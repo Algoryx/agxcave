@@ -1,3 +1,0 @@
-config is BundleConfig:
-    name: "excavator"
-    dependencies: ["DriveTrain", "Physics3D", "Visuals", "Simulation", "Terrain", "Vehicles"]
