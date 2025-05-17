@@ -14,3 +14,5 @@ class CartCfg:
     track_range: Tuple[float, float] = (0.0, 1.5)
     speed: float = -1.0
     force: float = 2000.0
+
+CART_CFG = CartCfg()

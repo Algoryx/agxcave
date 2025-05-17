@@ -26,3 +26,5 @@ class CameraCfg:
 
     # render only every k simulation steps (1 = every step)
     render_every: int = 1
+
+CAMERA_CFG = CameraCfg()
