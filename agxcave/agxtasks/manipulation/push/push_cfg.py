@@ -1,18 +1,22 @@
 from agxcave.agxenvs.utils import configclass
 from agxcave.agxenvs.managers import ObservationTermCfg, ObservationGroupCfg
 from agxcave.agxenvs.managers import RewardTermCfg
+from agxcave.agxenvs.managers import TerminationTermCfg
 from agxcave.agxtasks.manipulation.push import mdp
 from agxcave.agxenvs.assets.generic_robot import GENERIC_ROBOT_CFG
-from agxcave.agxenvs.assets.tool import TOOL_CFG
+from agxcave.agxenvs.assets.camera import CAMERA_CFG
+from agxcave.agxenvs.assets.cart import CART_CFG
+from agxcave.agxenvs import ManagerBasedEnv
 
 @configclass
-class PushSceneCfg(SceneEntityCfg):
+class PushSceneCfg:
     """Configuration for the scene with a robotic arm."""
 
     # robots
     robot = GENERIC_ROBOT_CFG
-    tool = TOOL_CFG 
-
+    cart = CART_CFG 
+    # camera
+    camera = CAMERA_CFG
 
 @configclass
 class RewardsCfg:
@@ -70,6 +74,21 @@ class ObservationsCfg:
     policy: PolicyCfg = PolicyCfg()
 
 
+@configclass
+class TerminationsCfg:
+    # a “hard” terminal state (e.g. cart out of bounds)
+    cart_oob = TerminationTermCfg(
+        func=mdp.cart_out_of_bounds,  # you implement this to return a BoolTensor
+        time_out=False,
+        params={"cart_name": "cart", "x_limit": 2.5},
+    )
+    # an externally-defined timeout (e.g. after 500 steps)
+    max_steps= TerminationTermCfg(
+        func=mdp.time_out,
+        time_out=True,
+        params={"limit": 500},
+    )
+
 class RobotPushingEnvCfg(ManagerBasedEnv):
     """Manager-based RL config for AGX Excavator + Rock task."""
 
@@ -77,3 +96,6 @@ class RobotPushingEnvCfg(ManagerBasedEnv):
     scene: PushSceneCfg = PushSceneCfg()
     observations:  ObservationsCfg   = ObservationsCfg()
     rewards:       RewardsCfg        = RewardsCfg()
+    terminations:  TerminationsCfg   = TerminationsCfg()
+
+    # --------------- environment settings -----------------------------------
