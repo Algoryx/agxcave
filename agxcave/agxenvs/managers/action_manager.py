@@ -1,0 +1,179 @@
+from __future__ import annotations
+
+import torch
+from abc import ABC, abstractmethod
+from typing import Any, Sequence, Dict
+from prettytable import PrettyTable
+import gymnasium as gym
+import numpy as np
+from typing import TYPE_CHECKING
+
+from agxcave.agxenvs import ManagerBasedEnv
+from agxcave.agxenvs.managers.manager_base import ManagerBase, ManagerTermBase
+
+if TYPE_CHECKING:
+    from agxcave.agxenvs.managers.manager_term_cfg import ActionTermCfg
+
+
+class ActionTerm(ManagerTermBase):
+    """
+    Base class for an action term in single-env AGX worlds.
+    Each term must process raw actions and apply them to simulation assets.
+    """
+    def __init__(self, cfg: ActionTermCfg, env: ManagerBasedEnv):
+        # config: includes .params and .class_type
+        self.cfg = cfg
+        self.env = env
+        self._resolve_asset()
+
+    def _resolve_asset(self):
+        # optionally resolve target asset; override if needed
+        asset_name = getattr(self.cfg, 'asset_name', None)
+        if asset_name:
+            self.asset = self.env.scene[asset_name]
+        else:
+            self.asset = None
+
+    @property
+    @abstractmethod
+    def action_dim(self) -> int:
+        """Dimension of this term's action."""
+        raise NotImplementedError
+
+    @abstractmethod
+    def process_actions(self, action: torch.Tensor) -> None:
+        """Called once per env.step: preprocess raw action slice."""
+        raise NotImplementedError
+
+    @abstractmethod
+    def apply_actions(self) -> None:
+        """Called every physics step: apply processed action to sim."""
+        raise NotImplementedError
+    
+
+class ActionManager(ManagerBase):
+    """
+    Simplified single-env ActionManager for AGX.
+    Parses ActionTermCfg entries, holds raw/prev action vectors, and
+    delegates to each term for processing and application.
+    """
+    def __init__(self, cfg: object, env: Any):
+        if cfg is None:
+            raise ValueError("Action manager configuration is None.")
+        super().__init__(cfg, env)
+        # single-env: action is 1D
+        self._action = None  # set on reset
+        self._prev_action = None
+        # prepare initial buffers
+        self.reset()
+
+    def __str__(self) -> str:
+        msg = f"<ActionManager> with {len(self._term_names)} terms, total dim={self.total_action_dim}\n"
+        table = PrettyTable(["Idx", "Name", "Dim"])
+        for idx, name in enumerate(self._term_names):
+            table.add_row([idx, name, self._terms[name].action_dim])
+        return msg + table.get_string() + "\n"
+
+    @property
+    def active_terms(self) -> Sequence[str]:
+        return self._term_names
+
+    @property
+    def action_term_dim(self) -> Sequence[int]:
+        return [term.action_dim for term in self._terms.values()]
+
+    @property
+    def total_action_dim(self) -> int:
+        return sum(self.action_term_dim)
+
+    @property
+    def action(self) -> torch.Tensor:
+        return self._action
+
+    @property
+    def prev_action(self) -> torch.Tensor:
+        return self._prev_action
+    
+    @property
+    def space(self) -> gym.Space:
+        return gym.spaces.Box(
+            low=-np.inf,
+            high=np.inf,
+            shape=(self.total_action_dim,),
+            dtype=np.float32
+        )
+
+    def reset(self) -> Dict[str, float]:
+        """
+        Clear action buffers and return empty log.
+        """
+        dim = self.total_action_dim
+        self._prev_action = torch.zeros((dim,), device=self.device)
+        self._action = torch.zeros((dim,), device=self.device)
+        # reset each term (if they have state)
+        for term in self._terms.values():
+            if hasattr(term, 'reset'):
+                term.reset()
+        return {}
+
+    def process_action(self, action: torch.Tensor) -> None:
+        """
+        Called once per env.step. 'action' shape: (total_dim,) or (1, total_dim).
+        """
+        # flatten batch if needed
+        a = action.flatten().to(self.device)
+        if a.numel() != self.total_action_dim:
+            raise ValueError(
+                f"Invalid action length: {a.numel()}, expected {self.total_action_dim}"
+            )
+        # store prev
+        self._prev_action.copy_(self._action)
+        self._action.copy_(a)
+        # split and dispatch
+        idx = 0
+        for term in self._terms.values():
+            d = term.action_dim
+            slice_ = a[idx: idx + d]
+            term.process_actions(slice_)
+            idx += d
+
+    def apply_action(self) -> None:
+        """
+        Called every physics step: tell each term to apply its action.
+        """
+        for term in self._terms.values():
+            term.apply_actions()
+
+    def get_active_iterable_terms(self) -> Sequence[tuple[str, Sequence[float]]]:
+        """
+        Return a list of (term_name, [values...]) for logging/debug.
+        """
+        terms = []
+        idx = 0
+        for name, term in self._terms.items():
+            d = term.action_dim
+            vals = self._action[idx: idx + d].cpu().tolist()
+            terms.append((name, vals))
+            idx += d
+        return terms
+
+    def _prepare_terms(self):
+        """
+        Parse cfg into term instances.
+        """
+        self._term_names = []
+        self._terms: Dict[str, ActionTerm] = {}
+        items = self.cfg.__dict__.items() if hasattr(self.cfg, '__dict__') else self.cfg.items()
+        for name, term_cfg in items:
+            if term_cfg is None:
+                continue
+            if not isinstance(term_cfg, ActionTermCfg):
+                raise TypeError(
+                    f"Term '{name}' is not ActionTermCfg, got {type(term_cfg)}"
+                )
+            # instantiate term class
+            term = term_cfg.class_type(term_cfg, self._env)
+            if not isinstance(term, ActionTerm):
+                raise TypeError(f"Action term '{name}' must subclass ActionTerm.")
+            self._term_names.append(name)
+            self._terms[name] = term

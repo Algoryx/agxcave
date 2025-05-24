@@ -1,0 +1,116 @@
+from __future__ import annotations
+
+import torch
+import copy
+import inspect
+from abc import ABC, abstractmethod
+from typing import TYPE_CHECKING, Any
+from collections.abc import Sequence
+
+from agxcave.agxenvs.manager_based_env import ManagerBasedEnv
+from agxcave.agxenvs.utils.string import string_to_callable, resolve_matching_names
+
+if TYPE_CHECKING:
+    from .manager_term_cfg import ManagerTermBaseCfg
+
+
+class ManagerTermBase(ABC):
+    """Parent for every manager term (reward, observation, action, …)."""
+
+    def __init__(self, cfg: ManagerTermBaseCfg, env: ManagerBasedEnv):
+        self.cfg = cfg
+        self._env = env
+
+    # convenience -----------------------------------------------------------
+    @property
+    def device(self) -> torch.device:
+        return getattr(self._env, "device", torch.device("cpu"))
+
+    # lifecycle -------------------------------------------------------------
+    def reset(self) -> None:
+        """Per-episode reset (override iff the term is stateful)."""
+        return
+    
+
+    # main interface --------------------------------------------------------
+    @abstractmethod
+    def __call__(self, *args, **kwargs) -> Any:
+        """Compute and return the term’s value."""
+        raise NotImplementedError
+
+
+class ManagerBase(ABC):
+    """Base class for all AGX managers (actions, observations, rewards, events, terminations)."""
+
+    def __init__(self, cfg: object, env: Any):
+        # deep copy the config to avoid external mutations
+        self.cfg = copy.deepcopy(cfg)
+        self._env = env
+        # parse config to instantiate terms
+        if self.cfg:
+            self._prepare_terms()
+
+    @property
+    def device(self) -> str:
+        """Device on which to perform computations."""
+        return getattr(self._env, 'device', 'cpu')
+
+    @property
+    @abstractmethod
+    def active_terms(self) -> list[str] | dict[str, list[str]]:
+        """Names of active terms handled by this manager."""
+        raise NotImplementedError
+
+    def reset(self, env_ids: Sequence[int] | None = None) -> dict[str, float]:
+        """Reset the manager state; return logging info."""
+        return {}
+
+    def find_terms(self, name_keys: str | Sequence[str]) -> list[str]:
+        """Find term names matching regex keys."""
+        if isinstance(self.active_terms, dict):
+            all_names = [n for names in self.active_terms.values() for n in names]
+        else:
+            all_names = self.active_terms
+        return resolve_matching_names(name_keys, all_names)[1]
+
+    @abstractmethod
+    def get_active_iterable_terms(self, env_idx: int) -> Sequence[tuple[str, Sequence[float]]]:
+        """Return iterable of (term_name, values) for a given env index."""
+        raise NotImplementedError
+
+    @abstractmethod
+    def _prepare_terms(self):
+        """Instantiate terms based on self.cfg."""
+        raise NotImplementedError
+
+    def _resolve_common_term_cfg(self, term_name: str, term_cfg: ManagerTermBaseCfg, min_argc: int = 1):
+        """
+        Common validation/resolution for a single term config.
+        Converts string->callable, instantiates classes, checks signature.
+        """
+        # validate config type
+        if not isinstance(term_cfg, ManagerTermBaseCfg):
+            raise TypeError(f"Term '{term_name}' cfg is not ManagerTermBaseCfg: {type(term_cfg)}")
+
+        # resolve callable
+        if isinstance(term_cfg.func, str):
+            term_cfg.func = string_to_callable(term_cfg.func)
+
+        # instantiate class-based terms
+        if inspect.isclass(term_cfg.func) and issubclass(term_cfg.func, ManagerBase):
+            term_cfg.func = term_cfg.func(cfg=term_cfg, env=self._env)
+
+        if not callable(term_cfg.func):
+            raise ValueError(f"Term '{term_name}' func is not callable: {term_cfg.func}")
+
+        # check parameters match function signature
+        sig = inspect.signature(term_cfg.func)
+        params = list(term_cfg.params.keys())
+        args = list(sig.parameters.keys())
+        # skip the first arg (env)
+        expected = args[min_argc:]
+        missing = set(expected) - set(params) - {k for k in args if sig.parameters[k].default is not inspect.Parameter.empty}
+        if missing:
+            raise ValueError(
+                f"Term '{term_name}' missing params: {missing}, signature expects {expected}"
+            )
