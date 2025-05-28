@@ -18,10 +18,13 @@ class MeshObject(AssetBase):
     """Loads *any* single-body convex mesh according to MeshObjectCfg."""
     cfg: MeshObjectCfg
 
-    def __init__(self, cfg: MeshObjectCfg):
+    def __init__(self, cfg: MeshObjectCfg, sim=None):
+        self.sim    = sim
         super().__init__(cfg)
 
     def _initialize_impl(self):
+        sim = self.sim
+        cfg = self.cfg
         # 1) Read raw vertices
         reader = agxIO.MeshReader()
         reader.readFile(self.cfg.mesh_file)
@@ -47,6 +50,7 @@ class MeshObject(AssetBase):
         body = agx.RigidBody(geom)
         body.setTransform(self._get_spawn_transform())
         self._body = body
+        sim.add(self._body)
 
     @property
     def body(self):

@@ -9,7 +9,8 @@ from agxcave.agxenvs.terrains import (
     TerrainGeneratorCfg
 )
 from agxcave.agxenvs.assets import MeshObject, MeshObjectCfg
-from agxcave.agxenvs.sim.tools import root, app, sim
+from agxcave.agxenvs.sim.tools import sim as default_sim
+from agxcave.agxenvs.sim.tools import root as default_root
 # Helpers --------------------------------------------------
 
 def init_camera():
@@ -41,8 +42,8 @@ def buildScene():
     )
     terrain = TerrainGenerator(
         cfg      = terr_cfg,
-        osg_root = _root,
-        sim      = _sim,
+        osg_root = default_root(),
+        sim      = default_sim(),
     ).generate()
     # 2) Spawn a stone mesh above the terrain
     # Spawn a gray stone
@@ -54,8 +55,8 @@ def buildScene():
         color      = (0.3, 0.3, 0.3),             # dark gray
         init_state = MeshObjectCfg.InitialStateCfg(pos=(0,0,5))
     )
-    stone = MeshObject(stone_cfg)
-    sim().add(stone.body)
+    stone = MeshObject(stone_cfg, default_sim())
+    #sim().add(stone.body)
     
     # set initial drop‐height
     stone.set_position(agx.Vec3(1.0, .0, .5))
@@ -69,8 +70,7 @@ def buildScene():
         color      = (0.3, 0.3, 0.3),             # dark gray
         init_state = MeshObjectCfg.InitialStateCfg(pos=(2,0,5))
     )
-    stone2 = MeshObject(stone_cfg2)
-    sim().add(stone2.body)
+    stone2 = MeshObject(stone_cfg2, default_sim())
     #stone2.set_position(agx.Vec3(3.0, .0, .2))
 
     # 3) Add terrain renderer (already done by TerrainGenerator)
@@ -78,10 +78,10 @@ def buildScene():
     terr_mat     = terrain.getMaterial(agxTerrain.Terrain.MaterialType_TERRAIN)
     part_mat     = terrain.getMaterial(agxTerrain.Terrain.MaterialType_PARTICLE)
     stone_mat    = stone2.get_material()
-    cm1 = sim().getMaterialManager().getOrCreateContactMaterial(stone_mat, terr_mat)
-    cm2 = sim().getMaterialManager().getOrCreateContactMaterial(stone_mat, part_mat)
-    sim().add(cm1)
-    sim().add(cm2)
+    cm1 = default_sim().getMaterialManager().getOrCreateContactMaterial(stone_mat, terr_mat)
+    cm2 = default_sim().getMaterialManager().getOrCreateContactMaterial(stone_mat, part_mat)
+    default_sim().add(cm1)
+    default_sim().add(cm2)
 
     # 4) Position camera
     init_camera()

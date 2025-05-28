@@ -6,12 +6,16 @@ from agxcave.agxenvs.utils.configclass import configclass
 from .mesh_object import MeshObject
 from dataclasses import MISSING
 
+from .mesh_object import MeshObject
 
 @configclass
 class AssetBaseCfg:
     """
     In real code this would include init_state, etc.
     """
+    # must point to your Python class that spawns it
+    class_type: type = MISSING
+    
     name: str = None
 
     @configclass
@@ -27,9 +31,12 @@ class AssetBaseCfg:
 
 @configclass
 class MeshObjectCfg(AssetBaseCfg):
+    
     """Config for any convex-mesh rigid object."""
     mesh_file: str
     """Path to the .obj/.ply/.stl file defining this body."""
+    
+    class_type: MeshObject
 
     scale: tuple[float, float, float] = (1.0, 1.0, 1.0)
     """Per-axis scaling applied to the raw mesh."""
@@ -49,9 +56,6 @@ class ArticulationCfg(AssetBaseCfg):
     """
     Base config for ANY multi-body asset (robot, excavator, …).
     """
-    # must point to your Python class that spawns it
-    class_type: type                                = MISSING
-
     # whether to auto-create visuals
     create_visual: bool                             = False
 
