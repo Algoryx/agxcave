@@ -1,15 +1,6 @@
-# test_sim_ctx.py
-"""
-Minimal end-to-end drive-test for SimulationContext
+# Karam Daaboul | daaboul@fzi.de
+# Inspired by IsaacLab: https://github.com/isaac-sim/IsaacLab
 
-✓ instantiates SimulationContext with a 5 ms step
-✓ spawns one static ground and one falling box
-✓ simulates 4 s, rendering every 20th step
-✓ calls reset() and shows that the world is clean
-✓ shuts everything down
-"""
-
-# test_scene.py ---------------------------------------------------------
 from agxcave.agxenvs.sim     import SimulationCfg, SimulationContext
 from agxcave.agxenvs.scene   import InteractiveSceneCfg, InteractiveScene
 from agxcave.agxenvs.assets.robot_cfg import GENERIC_ROBOT_CFG

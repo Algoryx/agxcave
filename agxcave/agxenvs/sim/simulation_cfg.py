@@ -1,3 +1,6 @@
+# Karam Daaboul | daaboul@fzi.de
+# Inspired by IsaacLab: https://github.com/isaac-sim/IsaacLab
+
 from dataclasses import dataclass
 from enum import IntEnum
 
