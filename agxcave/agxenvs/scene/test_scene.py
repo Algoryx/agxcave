@@ -4,33 +4,41 @@ import agx, agxIO, agxPython, agxOSG
 
 from agxcave.agxenvs.sim.tools import sim as default_sim
 from agxcave.agxenvs.sim.tools import root as default_root
-from agxcave.agxenvs.sim.tools import app as default_app
 
-from agxcave.agxenvs.assets.robot import GenericRobot
+from agxcave.agxenvs.assets.asset_cfg import MeshObjectCfg
 from agxcave.agxenvs.assets.robot_cfg import GENERIC_ROBOT_CFG
-
-from agxcave.agxenvs.assets.cart import Cart
 from agxcave.agxenvs.assets.cart_cfg import CART_CFG
-
-from agxcave.agxenvs.ui import Viewer
 from agxcave.agxenvs.common import VIEWER_CFG
 
 from agxcave.agxenvs.terrains import TerrainGeneratorCfg, FlatTerrainCfg
-from agxcave.agxenvs.terrains import TerrainGenerator
 
-from agxcave.agxenvs.scene import InteractiveSceneCfg
+from agxcave.agxenvs.scene import InteractiveSceneCfg, InteractiveScene
 from agxcave.agxenvs.utils.configclass import configclass
 
 @configclass
 class PushSceneCfg(InteractiveSceneCfg):
     """Configuration for the scene with a robotic arm."""
     # viewer
-    camera = VIEWER_CFG
-
+    viewer = VIEWER_CFG
     # assets
     robot = GENERIC_ROBOT_CFG
     cart = CART_CFG 
-
+    STONE_1_CFG = MeshObjectCfg(
+        name       = "stone1",
+        mesh_file  = "models/convex_stones/convex_rock2.obj",
+        scale      = (0.001, 0.001, 0.005),
+        density    = 2000.0,
+        color      = (0.4, 0.4, 0.4),
+        init_state = MeshObjectCfg.InitialStateCfg(pos=( 1, 0, 5)),
+    )
+    STONE_2_CFG = MeshObjectCfg(
+        name       = "stone2",
+        mesh_file  = "models/convex_stones/convex_rock5.obj",
+        scale      = (0.001, 0.001, 0.005),
+        density    = 2000.0,
+        color      = (0.3, 0.3, 0.3),
+        init_state = MeshObjectCfg.InitialStateCfg(pos=( 2, 0, 5)),
+    )
     # terrain
     terrain = TerrainGeneratorCfg(
     terrain_type      = "generator",
@@ -43,67 +51,13 @@ class PushSceneCfg(InteractiveSceneCfg):
         )
     )
 
-class InteractiveScene:
-    def __init__(self, cfg):
-        """Initializes the scene with the provided configuration."""
-        
-        print("[DEBUG] Initializing Push scene...")
-
-        self.sim = default_sim()  # Global AGX simulation
-        self.sim.setTimeStep(0.005)
-        agx.setNumThreads(8)
-        self.root = default_root() 
-        self.cfg = cfg
-        self._build_scene()
-    
-    def _build_scene(self):
-        # Define the viewer
-        self.viewer = Viewer(VIEWER_CFG, sim=self.sim)
-
-        # Define the assets
-        self.assets = {}
-        # Process the cfg fields to add assets to the simulation
-        print("the robot")
-        self.assets['robot'] = GenericRobot(self.cfg.robot, self.sim)  # Add robot asset
-        print("the cart")
-        self.assets['cart'] = Cart(self.cfg.cart, self.sim) 
-
-        # Define the terrain 
-        self.terrain = TerrainGenerator(self.cfg.terrain, self.root, self.sim).generate()
-        print("[DEBUG] Push scene initialization complete.")
-
-    def reset(self):
-        """Reset the scene to its initial state."""
-        print("[DEBUG] Resetting Push scene...")
-        for asset in self.assets.values():
-            if hasattr(asset, 'reset'):
-                asset.reset()
-
-    def update(self, dt: float):
-        """Update all assets in the scene."""
-        print(f"[DEBUG] Updating Push scene with dt={dt}...")
-        for asset in self.assets.values():
-            if hasattr(asset, 'update'):
-                asset.update(dt)
-
-    def update(self, dt: float):
-        """Update the scene."""
-        print(f"[DEBUG] Updating scene with dt={dt}")
-        # Update simulation (step simulation forward, etc.)
-        pass
-
-    def get_asset(self, name: str):
-        """Return any asset by name."""
-        return self.assets.get(name, None)
-
-
 # --- 2. the buildScene hook --------------------------------------------
 def buildScene():
     scene = InteractiveScene(PushSceneCfg)
     robot = scene.get_asset("robot")
-    cart  = scene.get_asset("cart")
+    cart  = scene.get_asset("stone2")
     print(f"[INFO] Robot hinge ‘{robot.cfg.action_joints[0]}’ angle is {robot.get_joint_speed(robot.cfg.action_joints[0]): .3f}")
-    print(f"[INFO] Cart initial Z-pos   is {cart.get_position().z(): .3f}")
+    #print(f"[INFO] Cart initial Z-pos   is {cart.get_position().z(): .3f}")
     scene.reset()
 
 

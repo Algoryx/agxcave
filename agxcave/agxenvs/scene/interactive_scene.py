@@ -1,26 +1,66 @@
+from __future__ import annotations
+
 import agxRender
-from agxcave.agxenvs.sim.tools import sim as default_sim
 from dataclasses import fields   # ← add this import at the top
+
+from agxcave.agxenvs.sim.tools import sim as default_sim
+from agxcave.agxenvs.sim.tools import root as default_root
+from agxcave.agxenvs.ui import Viewer
+from agxcave.agxenvs.assets.asset_cfg import AssetBaseCfg
+from agxcave.agxenvs.terrains         import TerrainGeneratorCfg, TerrainGenerator
+
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from agxcave.agxenvs.scene import InteractiveSceneCfg
 
 
 class InteractiveScene:
-    def __init__(self, cfg, sim=None):
+    def __init__(self, cfg: InteractiveSceneCfg, sim=None):
         """Initializes the scene with the provided configuration."""
         
         print("[DEBUG] Initializing Push scene...")
 
         self.sim =  sim or default_sim()  # Global AGX simulation
+        self.root =  default_root() 
         self.cfg = cfg
-        self.assets = {}
+        self._build_scene()
 
     def _build_scene(self):
-        # Process the cfg fields to add assets to the simulation
-        print("the robot")
-        self.assets['robot'] = Robot(self.sim, cfg.robot)  # Add robot asset
-        print("the cart")
-        self.assets['cart'] = Cart(self.sim, cfg.cart) 
+        """Parse cfg and build the whole simulation."""
+        self.viewer  = Viewer(self.cfg.viewer, sim=self.sim)
+
+        # Generic containers (you can specialise later if you wish)
+        self.assets   = {}
+        self.terrain  = None
+        self.sensors  = {}
+
+        self._add_entities_from_cfg()
+
+        # finally generate terrain if we have one
+        if self.terrain is not None:
+            self.terrain.generate()
 
         print("[DEBUG] Push scene initialization complete.")
+
+    def _add_entities_from_cfg(self):
+        """Instantiate everything that appears in cfg."""
+
+        for name, value in self.cfg.__dict__.items():
+            if value is None:
+                continue
+
+            # -------------------- terrain -----------------------------
+            if isinstance(value, TerrainGeneratorCfg):
+                self.terrain = TerrainGenerator(value, self.root, self.sim)
+                continue
+
+            # --------------------- assets -----------------------------
+            if isinstance(value, AssetBaseCfg):
+                asset_cls = value.class_type               # e.g. GenericRobot
+                asset     = asset_cls(value, sim=self.sim)     # pass the cfg
+                self.assets[name] = asset
+                continue
 
     def reset(self):
         """Reset the scene to its initial state."""
