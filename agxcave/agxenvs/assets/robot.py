@@ -110,7 +110,7 @@ class GenericRobot(Articulation):
             hinge = self.joints[name]
 
             # disable the built-in motor
-            hinge.getMotor1D().setEnable(False)
+            hinge.getMotor1D().setEnable(True) # False
 
             # engine
             engine = agxDriveTrain.Engine()

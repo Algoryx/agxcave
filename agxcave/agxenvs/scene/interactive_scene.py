@@ -8,7 +8,7 @@ from agxcave.agxenvs.sim.tools import root as default_root
 from agxcave.agxenvs.ui import Viewer
 from agxcave.agxenvs.assets.asset_cfg import AssetBaseCfg
 from agxcave.agxenvs.terrains         import TerrainGeneratorCfg, TerrainGenerator
-
+from agxcave.agxenvs.utils.string import resolve_matching_names
 from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:
@@ -16,13 +16,13 @@ if TYPE_CHECKING:
 
 
 class InteractiveScene:
-    def __init__(self, cfg: InteractiveSceneCfg, sim=None):
+    def __init__(self, cfg: InteractiveSceneCfg, sim=None, root= None):
         """Initializes the scene with the provided configuration."""
         
         print("[DEBUG] Initializing Push scene...")
 
         self.sim =  sim or default_sim()  # Global AGX simulation
-        self.root =  default_root() 
+        self.root = root or default_root() 
         self.cfg = cfg
         self._build_scene()
 
@@ -45,7 +45,6 @@ class InteractiveScene:
 
     def _add_entities_from_cfg(self):
         """Instantiate everything that appears in cfg."""
-
         for name, value in self.cfg.__dict__.items():
             if value is None:
                 continue
@@ -76,27 +75,25 @@ class InteractiveScene:
             if hasattr(asset, 'update'):
                 asset.update(dt)
 
-    def get_robot(self):
-        """Return the robot asset."""
-        return self.assets.get('robot', None)
-
-    def get_cart(self):
-        """Return the cart asset."""
-        return self.assets.get('cart', None)
-
     def get_asset(self, name: str):
         """Return any asset by name."""
         return self.assets.get(name, None)
 
     def update(self, dt: float):
         """Update the scene."""
-        print(f"[DEBUG] Updating scene with dt={dt}")
+        
+        #print(f"[DEBUG] Updating scene with dt={dt}")
         # Update simulation (step simulation forward, etc.)
         pass
 
-    def getObject(self, name):
-        try:
-            return self.assets[name]
-        except KeyError:
-            raise KeyError(f"No asset with name '{name}' in this scene. Available: {list(self.assets.keys())}")
-    
+    def getObject(self, name_or_pattern):
+        for asset in self.assets.values():
+            if hasattr(asset, "joints"):
+                names = resolve_matching_names(name_or_pattern, asset.joints)
+                if names:
+                    return asset.joints[names[0]]
+            if hasattr(asset, "bodies"):
+                names = resolve_matching_names(name_or_pattern, asset.bodies)
+                if names:
+                    return asset.bodies[names[0]]
+        return None

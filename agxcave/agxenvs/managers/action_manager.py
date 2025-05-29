@@ -10,9 +10,7 @@ from typing import TYPE_CHECKING
 
 from agxcave.agxenvs import ManagerBasedEnv
 from agxcave.agxenvs.managers.manager_base import ManagerBase, ManagerTermBase
-
-if TYPE_CHECKING:
-    from agxcave.agxenvs.managers.manager_term_cfg import ActionTermCfg
+from agxcave.agxenvs.managers.manager_term_cfg import ActionTermCfg
 
 
 class ActionTerm(ManagerTermBase):
@@ -30,7 +28,8 @@ class ActionTerm(ManagerTermBase):
         # optionally resolve target asset; override if needed
         asset_name = getattr(self.cfg, 'asset_name', None)
         if asset_name:
-            self.asset = self.env.scene[asset_name]
+            #self.asset = self.env.scene[asset_name]
+            self.asset = self.env.assets[asset_name]
         else:
             self.asset = None
 
@@ -158,22 +157,35 @@ class ActionManager(ManagerBase):
         return terms
 
     def _prepare_terms(self):
+        """Instantiate action terms from the cfg.
+
+        Works for plain attrs on the *instance* **and/or** on the *class* –
+        exactly the pattern Isaac Lab uses for its scene loader.
         """
-        Parse cfg into term instances.
-        """
-        self._term_names = []
-        self._terms: Dict[str, ActionTerm] = {}
-        items = self.cfg.__dict__.items() if hasattr(self.cfg, '__dict__') else self.cfg.items()
-        for name, term_cfg in items:
+        self._term_names: list[str]         = []
+        self._terms: dict[str, ActionTerm]  = {}
+
+        # 1. collect attributes
+        cfg_items: dict[str, object] = {
+            k: v
+            for k, v in vars(self.cfg.__class__).items()
+            if not k.startswith("__")
+        }
+        cfg_items.update(self.cfg.__dict__)     # instance overrides
+
+        # 2. instantiate terms
+        for name, term_cfg in cfg_items.items():
             if term_cfg is None:
                 continue
             if not isinstance(term_cfg, ActionTermCfg):
                 raise TypeError(
-                    f"Term '{name}' is not ActionTermCfg, got {type(term_cfg)}"
+                    f"Config entry '{name}' is not an ActionTermCfg "
+                    f"(got {type(term_cfg)})"
                 )
-            # instantiate term class
-            term = term_cfg.class_type(term_cfg, self._env)
+
+            term: ActionTerm = term_cfg.class_type(term_cfg, self._env)
             if not isinstance(term, ActionTerm):
-                raise TypeError(f"Action term '{name}' must subclass ActionTerm.")
+                raise TypeError(f"'{name}' did not return an ActionTerm")
+
             self._term_names.append(name)
             self._terms[name] = term
