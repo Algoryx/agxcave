@@ -1,11 +1,10 @@
 import torch
 import agxCollide
+from agxcave.agxenvs.managers.scene_entity_cfg import SceneEntityCfg
 
 def robot_push_reward(env,
-                      robot_name: str = "robot",
-                      tool_name: str = "tool",
-                      cart_name: str = "cart",
-                      track_name: str = "cart_track") -> torch.Tensor:
+                      robot_cfg: SceneEntityCfg,
+                      cart_cfg: SceneEntityCfg) -> torch.Tensor:
     """
     Computes the reward for the robot push task in Isaac Lab style.
 
@@ -16,36 +15,34 @@ def robot_push_reward(env,
 
     Args:
         env: The simulation environment.
-        robot_name: Name of the robot in the environment.
-        tool_name: Name of the robot's tool.
-        cart_name: Name of the cart object.
-        track_name: Name of the cart's track.
+        robot_cf: Config of the robot in the environment.
+        cart_name: Config of the cart object.
 
     Returns:
         torch.Tensor: The computed reward.
     """
-    # Retrieve objects from the environment
-    robot = env.getObject(robot_name)
-    tool = env.getObject(tool_name)
-    cart = env.getObject(cart_name)
-    cart_track = env.getObject(track_name)
 
-    # Get the tool's position
-    tool_pos = tool.getTransform().getTranslation()
+    # ------------------------------------------------------------------
+    # 1. fetch the real objects
+    # ------------------------------------------------------------------
+    robot = env.assets[robot_cfg.name]
+    cart = env.assets[cart_cfg.name]
+    tool_body  = robot.bodies["tool"] # RigidBody
+    cart_body   = cart.bodies["cart"] # RigidBody
 
-    # Initialize reward
-    reward = 0.0
+    # ------------------------------------------------------------------
+    # 2. reward logic
+    # ------------------------------------------------------------------
+    tool_pos = robot.get_tool_position()
 
-    # Check for collision between the tool and the cart
-    space = env.sim.getSpace()
+    space   = env.sim.getSpace()
     matches = agxCollide.GeometryContactPtrVector()
-    nb_contacts = space.getGeometryContacts(matches, tool, cart)
+    nb      = space.getGeometryContacts(matches, tool_body, cart_body)
 
-    if nb_contacts > 0:
-        # If in contact, reward is the cart's angle
-        reward = cart_track.getAngle()
+    reward = 0.0
+    if nb > 0:
+        reward = cart.get_track_angle()
     elif tool_pos.z() < 0.0:
-        # If tool is below ground level, penalize
         reward = -1.0
 
-    return torch.tensor(reward, device=env.device)
+    return torch.tensor(reward, device="cpu")
