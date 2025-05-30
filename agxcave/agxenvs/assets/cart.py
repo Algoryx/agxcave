@@ -66,4 +66,4 @@ class Cart(Articulation):
         self.motor.setSpeed(s)
 
     def get_track_angle(self):
-        return self.bodies["cart"].getAngle()
+        return self.joints["track"].getAngle()

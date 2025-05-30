@@ -205,12 +205,22 @@ class GenericRobot(Articulation):
         self.bodies[name].setRotation(rot)
 
     # --- convenience for hinge joints  -------------------------
+    
+    def get_joint_angle(self, name):
+        """Return the current angle (rad) of hinge `name`."""
+        return self.joints[name].getAngle()
 
-    def get_joint_speed(self, name: str) -> float:
+    def get_joint_angles(self, names):
+        """Return a list of angles (rad) for each hinge in `names`."""
+        return [self.get_joint_angle(n) for n in names]
+
+    def get_joint_speed(self, name):
+        """Return the current speed (rad/s) of hinge `name`."""
         return self.joints[name].getCurrentSpeed()
 
-    def set_joint_speed(self, name: str, speed: float):
-        self.joints[name].getMotor1D().setSpeed(speed)
+    def get_joint_speeds(self, names):
+        """Return a list of speeds (rad/s) for each hinge in `names`."""
+        return [self.get_joint_speed(n) for n in names]
 
     def set_torque(self, hinge_name: str, torque: float) -> None:
         """Apply `torque` [N·m] to the given hinge for *this* step only."""
