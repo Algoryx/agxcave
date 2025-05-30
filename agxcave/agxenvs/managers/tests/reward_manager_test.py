@@ -5,6 +5,7 @@ import math
 import torch
 
 # 1) core infra ---------------------------------------------------------
+from agxcave.agxenvs import ManagerBasedEnvCfg, ManagerBasedEnv
 from agxcave.agxenvs.managers    import ActionManager,RewardTermCfg, RewardManager
 from agxcave.agxtasks.manipulation.push.mdp import JointVelocityActionCfg
 from agxcave.agxenvs.sim     import SimulationCfg, SimulationContext
@@ -15,7 +16,6 @@ from agxcave.agxenvs.assets import MeshObjectCfg
 from agxcave.agxenvs.terrains         import TerrainGeneratorCfg, FlatTerrainCfg
 from agxcave.agxenvs.common           import VIEWER_CFG
 from agxcave.agxenvs.utils.configclass import configclass
-from agxcave.agxenvs import ManagerBasedEnvCfg, ManagerBasedEnv
 import agxcave.agxtasks.manipulation.push.mdp as mdp
 from agxcave.agxenvs.managers.scene_entity_cfg import SceneEntityCfg
 
@@ -44,16 +44,17 @@ class PushSceneCfg(InteractiveSceneCfg):
     )
 
 
+
 # 2) action-manager configuration --------------------------------------
 @configclass
 class ActionCfg:
     # a single 1-D term that controls hinge "bottomMiddle"
     joint_velocity = JointVelocityActionCfg(
         asset_name="robot",
-        joint_names=["bottomMiddle"],            # MUST match GenericRobot.hinge name
+        joint_names=["bottomMiddle","middleTop"],            # MUST match GenericRobot.hinge name
         scale       = 0.5,                # rad/s per unit action
         offset      = 0.0,
-        clip        = {"bottomMiddle": (-0.5,0.5)},
+        clip        = {"bottomMiddle": (-0.5,0.5),"middleTop": (-1.0,1.0)},
         use_default_offset = False,
     )
 
