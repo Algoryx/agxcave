@@ -1,10 +1,13 @@
-# agxcave/agxenvs/assets/articulation.py
+# Karam Daaboul | daaboul@fzi.de
+# Inspired by IsaacLab: https://github.com/isaac-sim/IsaacLab
 
 from __future__ import annotations
 from typing import TYPE_CHECKING
 import agxOSG
 import agx
-
+import re
+from collections.abc import Sequence
+from agxcave.agxenvs.utils.string import resolve_matching_names
 from agxcave.agxenvs.assets.asset_base import AssetBase
 from agxcave.agxenvs.sim.tools import root
 
@@ -62,3 +65,58 @@ class Articulation(AssetBase):
         Return the bodies/joints to their starting configuration.
         """
         raise NotImplementedError("Articulation subclasses must implement reset()")
+
+    """
+    Operations - Finders.
+    """
+
+    def find_bodies(self, name_keys: str | Sequence[str],
+                        preserve_order: bool = False) -> tuple[list[int], list[str]]:
+        """Return (indices, names) of bodies whose names match `name_keys`."""
+        body_name_list = list(self.bodies.keys())
+        matched_names  = _match_names(name_keys, body_name_list, preserve_order)
+        idxs           = [body_name_list.index(n) for n in matched_names]
+        return idxs, matched_names
+
+    def find_joints(self, name_keys, preserve_order=False):
+        joint_name_list = list(self.joints.keys())
+        matched_names   = _match_names(name_keys, joint_name_list, preserve_order)
+        idxs            = [joint_name_list.index(n) for n in matched_names]
+        return idxs, matched_names
+
+
+
+    # ---- required by SceneEntityCfg ----------------------------------
+    @property
+    def body_names(self):
+        return list(self.bodies.keys())
+
+    @property
+    def num_bodies(self):
+        return len(self.bodies)
+
+    @property
+    def joint_names(self):
+        return list(self.joints.keys())
+
+    @property
+    def num_joints(self):
+        return len(self.joints)
+
+def _match_names(patterns, name_list, preserve_order):
+    if isinstance(patterns, str):
+        patterns = [patterns]
+    matched = []
+    for pat in patterns:
+        rx = re.compile(pat)
+        matched += [n for n in name_list if rx.fullmatch(n)]
+    if not preserve_order:
+        matched = sorted(set(matched), key=name_list.index)
+    else:
+        # uniquify but preserve the regex order
+        seen = set(); uniq = []
+        for n in matched:
+            if n not in seen:
+                uniq.append(n); seen.add(n)
+        matched = uniq
+    return matched

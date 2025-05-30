@@ -1,3 +1,6 @@
+# Karam Daaboul | daaboul@fzi.de
+# Inspired by IsaacLab: https://github.com/isaac-sim/IsaacLab
+
 from __future__ import annotations
 
 import torch
@@ -8,8 +11,7 @@ from typing import TYPE_CHECKING
 from agxcave.agxenvs import ManagerBasedEnv
 from agxcave.agxenvs.managers.manager_base import ManagerBase, ManagerTermBase
 
-if TYPE_CHECKING:
-    from agxcave.agxenvs.managers.manager_term_cfg import RewardTermCfg
+from agxcave.agxenvs.managers.manager_term_cfg import RewardTermCfg
 
 class RewardManager(ManagerBase):
     """Manager for computing reward signals in a single-env AGX world."""
@@ -52,9 +54,10 @@ class RewardManager(ManagerBase):
                 term_cfg.func.reset()
         return extras
 
-    def compute(self) -> float:
+    def compute(self,dt) -> float:
+    #def compute(self) -> float:
         # dt from env
-        dt = self._env.physics_dt
+        dt = dt#self._env.physics_dt
         self._reward_buf = 0.0
         # compute each term
         for name, cfg in zip(self._term_names, self._term_cfgs):
@@ -85,16 +88,22 @@ class RewardManager(ManagerBase):
         return self._term_cfgs[self._term_names.index(term_name)]
 
     def _prepare_terms(self):
-        # iterate over config items
-        items = self.cfg.__dict__.items() if hasattr(self.cfg, '__dict__') else self.cfg.items()
-        for name, term_cfg in items:
+        # 1. collect attributes from class and instance
+        cfg_items = {
+            k: v
+            for k, v in vars(self.cfg.__class__).items()
+            if not k.startswith("__")
+        }
+        cfg_items.update(self.cfg.__dict__)  # instance overrides class
+
+        # 2. iterate over all terms
+        for name, term_cfg in cfg_items.items():
             if term_cfg is None:
                 continue
             if not isinstance(term_cfg, RewardTermCfg):
                 raise TypeError(f"Config for term '{name}' is not RewardTermCfg.")
             if not isinstance(term_cfg.weight, (float, int)):
                 raise TypeError(f"Weight for term '{name}' must be float or int.")
-            # common resolution
             self._resolve_common_term_cfg(name, term_cfg, min_argc=1)
             self._term_names.append(name)
             self._term_cfgs.append(term_cfg)

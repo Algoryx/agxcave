@@ -152,7 +152,8 @@ class GenericRobot(Articulation):
                 tool_rb = agx.RigidBody(geom)
                 tool_rb.setPosition(agx.Vec3(*tcfg.init_position))
                 sim.add(tool_rb)
-                self.tool = tool_rb                       # ← expose to the user
+                self._register_body("tool", tool_rb)
+                self.tool = tool_rb  
 
                 #
                 # (b) Weld it to the requested parent link with a Lock-joint
