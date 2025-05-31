@@ -82,13 +82,23 @@ class SimulationContext:
 
     # ---------------- public helpers ----------------------------------
     @property
-    def sim(self):     return self._sim
+    def sim(self):     
+        return self._sim
+    
     @property
-    def dt(self):      return self._dt
+    def dt(self):      
+        return self._dt
+    
     @property
     def root(self):    # OSG scene-graph root (valid even headless)
         return self._app.getSceneRoot() if self._app else agxOSG.Group()
-    def has_gui(self): return self._app is not None
+    
+    @property
+    def app(self):
+        return self._app
+
+    def has_gui(self): 
+        return self._app is not None
 
     # ------------------------------------------------------------------
     def step(self, render: bool = False):
@@ -101,6 +111,9 @@ class SimulationContext:
         """Soft reset – keep window, erase simulation state."""
         self._sim.cleanup(agxSDK.Simulation.CLEANUP_ALL, False)
         if self._app:
+            # initSimulation(..., True) uploads all existing
+            # scene-graph nodes (including each RenderToImage’s FBO) to the OpenGL
+            # context.
             self._app.initSimulation(self._sim, True)
 
     # ------------------------------------------------------------------

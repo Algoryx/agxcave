@@ -18,7 +18,7 @@ class Viewer:
         self.cfg = cfg
         self.sim = sim or default_sim()
         # note: fix here—use default_app(), not default_sim() again
-        self.app = app or default_app()
+        self.app = app #or default_app()
         self._apply_camera()
 
     def _apply_camera(self):
