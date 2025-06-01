@@ -14,22 +14,20 @@ if TYPE_CHECKING:
 
 
 class CameraSensor(Sensor):
+    """
+    • If cfg.depth_camera == False  → captures RGB,   returns (H, W, 3)  uint8
+    • If cfg.depth_camera == True   → captures depth, returns (H, W)     float32
+    """
     cfg: CameraSensorCfg
 
     # NOTE: __init__ does **not** build the camera anymore.
     def __init__(self, cfg: CameraSensorCfg, sim=None):
         # base class will call _initialize_impl()
-        super().__init__(cfg, sim)
-        self._image = None
+        super().__init__(cfg, sim)          # will call _initialize_impl
+        self._frame = None                  # numpy cache
 
-    # ------------------------------------------------------------------ #
-    # required override
-    # ------------------------------------------------------------------ #
+    # ------------------------------------------------------------------
     def _initialize_impl(self):
-        """
-        Allocate the AGX VirtualCameraSensor. Called automatically from
-        Sensor.__init__.
-        """
         self.camera = VirtualCameraSensor(
             width  = self.cfg.width,
             height = self.cfg.height,
@@ -42,20 +40,20 @@ class CameraSensor(Sensor):
             depth_camera = self.cfg.depth_camera
         )
 
-    # ------------------------------------------------------------------ #
-    # optional per-step hook
-    # ------------------------------------------------------------------ #
-    def update(self, dt: float = 0.0):
-        # add pose-tracking logic here if you later attach a follower
-        pass
-
-    # ------------------------------------------------------------------ #
-    # data accessor
-    # ------------------------------------------------------------------ #
+    # ------------------------------------------------------------------
     @property
-    def data(self):
-        # lazy fetch – identical to before
-        self._image = self.camera.image          # H×W×3  uint8
-        if self._image.size == 0:      # still no frame? return zeros
-            self._image = np.zeros((self.cfg.height, self.cfg.width, 3), np.uint8)
-        return self._image
+    def data(self) -> np.ndarray:
+        """
+        Return latest RGB *or* depth frame directly from AGX.
+        Shape:
+            • RGB   → (H , W , 3)  uint8   in [0,255]
+            • depth → (H , W)      float32 (meters)
+        """
+        img = self.camera.image              # already flipped & contiguous
+        if img.size == 0:                    # AGX has not rendered yet
+            if self.cfg.depth_camera:
+                img = np.zeros((self.cfg.height, self.cfg.width), np.float32)
+            else:
+                img = np.zeros((self.cfg.height, self.cfg.width, 3), np.uint8)
+        self._frame = img
+        return self._frame
