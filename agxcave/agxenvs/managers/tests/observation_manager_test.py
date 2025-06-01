@@ -38,7 +38,6 @@ class PushSceneCfg(InteractiveSceneCfg):
         )
     )
 
-
 # 2) action-manager configuration --------------------------------------
 @configclass
 class ActionCfg:
@@ -120,11 +119,9 @@ class RobotPushingEnvCfg(ManagerBasedEnvCfg):
 # 4) run the demo -------------------------------------------------------
 if __name__ == "__main__":
     # create global sim & scene
-    robot = RobotPushingEnvCfg
-    sim_ctx = SimulationContext(robot.sim)
-    scene   = InteractiveScene(PushSceneCfg)
-    # action manager controlling *this* scene
-
+    #robot = RobotPushingEnvCfg
+    sim_ctx = SimulationContext(SimulationCfg(dt=1/120, headless=False))
+    scene   = InteractiveScene(PushSceneCfg, sim=sim_ctx.sim, app=sim_ctx.app)
     act_man = ActionManager(ActionCfg(), env=scene)
     rew_man = RewardManager(RewardsCfg(), env=scene)
     print("reward active_terms", rew_man.active_terms)
@@ -136,10 +133,8 @@ if __name__ == "__main__":
     robot_name   = "robot"
     actuated_hinge_count = len(ActionCfg.joint_velocity.joint_names)
     physics_dt   = sim_ctx.dt
-    total_time   = 10.0                         # seconds
+    total_time   = 5.0                         # seconds
     n_steps      = int(total_time / physics_dt)
-
-
     for i in range(n_steps):
         t = i * physics_dt
 
@@ -165,23 +160,21 @@ if __name__ == "__main__":
         print(f"[{i}] Reward: {step_reward:.4f}")
         
         # Compute & print observation
-        obs = obs_man.compute()               # returns dict[group_name → tensor or dict]
-        policy_obs = obs["policy"]            # because you only have one group
-
+        obs = obs_man.compute()       # returns dict[group_name → tensor or dict]
+        policy_obs = obs["policy"]    # because you only have one group
+ 
         # 4) if you want to flatten / convert to list
         if isinstance(policy_obs, dict):
             # non-concatenated: print each term
             ja = policy_obs["joint_angles"].cpu().tolist()
             jv = policy_obs["joint_velocities"].cpu().tolist()
             tx = policy_obs["tool_pos_xz"].cpu().tolist()
-
             print(f"    joint_angles:     {ja}")
             print(f"    joint_velocities: {jv}")
             print(f"    tool_pos_xz:      {tx}")
         else:
             # concatenated: print the whole vector
             print("vec:", policy_obs.cpu().numpy().tolist())
-
 
     # At episode end, print episode reward summary
     episode_sums = rew_man.reset()
