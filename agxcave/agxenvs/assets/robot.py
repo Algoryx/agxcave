@@ -110,7 +110,7 @@ class GenericRobot(Articulation):
             hinge = self.joints[name]
 
             # disable the built-in motor
-            hinge.getMotor1D().setEnable(True) # False
+            hinge.getMotor1D().setEnable(False) # False
 
             # engine
             engine = agxDriveTrain.Engine()
@@ -178,13 +178,6 @@ class GenericRobot(Articulation):
                                                 tool_rb,
                                                 False)
 
-    def reset(self):
-        # for each hinge…
-        for name, q0 in self.cfg.init_joint_pos.items():
-            hinge = self.joints[name]
-            # stop any motion
-            m = hinge.getMotor1D()
-            m.setSpeed(0.0)
 
     # --- convenience accessors for link bodies  -----------------
 
@@ -205,7 +198,7 @@ class GenericRobot(Articulation):
         self.bodies[name].setRotation(rot)
 
     # --- convenience for hinge joints  -------------------------
-    
+
     def get_joint_angle(self, name):
         """Return the current angle (rad) of hinge `name`."""
         return self.joints[name].getAngle()
@@ -222,13 +215,11 @@ class GenericRobot(Articulation):
         """Return a list of speeds (rad/s) for each hinge in `names`."""
         return [self.get_joint_speed(n) for n in names]
 
-    def set_torque(self, hinge_name: str, torque: float) -> None:
-        """Apply `torque` [N·m] to the given hinge for *this* step only."""
-        for n, lut in self.actuators:
-            if n == hinge_name:
-                lut.clear()
-                lut.insertValue(0, torque)
-                break
+    def apply_torques(self, torques: list[float]):
+        # assumes self.actuators = list of (joint_name, lookupTable) for action joints
+        for (name, lut), tau in zip(self.actuators, torques):
+            lut.clear()
+            lut.insertValue(0, float(tau))
 
     def clear_all_torque(self) -> None:
         """Zero every lookup table – call once per PRE_STEP."""
