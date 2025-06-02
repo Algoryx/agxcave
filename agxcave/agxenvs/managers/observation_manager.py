@@ -1,15 +1,20 @@
 # Karam Daaboul | daaboul@fzi.de
 # Inspired by IsaacLab: https://github.com/isaac-sim/IsaacLab
 
+from __future__ import annotations
+
 import torch
 import numpy as np
 import gymnasium as gym
 from dataclasses import MISSING
+from typing import TYPE_CHECKING
 
-from agxcave.agxenvs import ManagerBasedEnv
 from agxcave.agxenvs.managers.manager_base import ManagerBase, ManagerTermBase
 from agxcave.agxenvs.managers.scene_entity_cfg import SceneEntityCfg
 from agxcave.agxenvs.managers.manager_term_cfg import ObservationGroupCfg, ObservationTermCfg
+
+if TYPE_CHECKING:
+    from agxcave.agxenvs import ManagerBasedEnv
 
 class ObservationManager(ManagerBase):
     """ Single-environment observation manager.
@@ -19,7 +24,7 @@ class ObservationManager(ManagerBase):
     # construction
     # ------------------------------------------------------------------
 
-    def __init__(self, cfg: object, env: "ManagerBasedEnv") -> None:
+    def __init__(self, cfg: object, env: ManagerBasedEnv) -> None:
         if cfg is None:
             raise ValueError("Observation manager configuration is None.")
 
@@ -179,7 +184,7 @@ class ObservationManager(ManagerBase):
                 for p_name, p_val in term_cfg.params.items():
                     if isinstance(p_val, SceneEntityCfg):
                         #p_val.resolve(self._env.scene)
-                        p_val.resolve(self._env)
+                        p_val.resolve(self._env.scene)
 
                 # 4) common resolution (noise, clipping, etc.)
                 self._resolve_common_term_cfg(f"{group_name}/{term_name}", term_cfg, min_argc=1)

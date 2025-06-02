@@ -1,20 +1,25 @@
+# Karam Daaboul | daaboul@fzi.de
+# Inspired by IsaacLab: https://github.com/isaac-sim/IsaacLab
+
 from __future__ import annotations
 
 import math
-from dataclasses import dataclass, field, MISSING
-from typing import Any, Callable, Dict, List, Optional, Tuple, TYPE_CHECKING
+from dataclasses import MISSING
+from typing import Any, Callable, Optional, TYPE_CHECKING
 
 import numpy as np
 import torch
 
 from agxcave.agxenvs.utils.configclass import configclass
-# --- Forward-reference glue for type checkers ---------------------------------
-from agxcave.agxenvs.managers.action_manager import ActionTerm
-from agxcave.agxenvs.managers.command_manager import CommandTerm
-from agxcave.agxenvs.managers.scene_entity_cfg import SceneEntityCfg
+from agxcave.agxenvs.utils.noise import NoiseCfg
 
+#--- Forward-reference glue for type checkers ---------------------------------
 if TYPE_CHECKING:
+    from .scene_entity_cfg import SceneEntityCfg
+    from .action_manager import ActionTerm
+    from .command_manager import CommandTerm
     from .manager_base import ManagerTermBase
+
 # -----------------------------------------------------------------------------#
 #  Base term                                                                    #
 # -----------------------------------------------------------------------------#
@@ -52,7 +57,7 @@ class ActionTermCfg:
     class_type: type["ActionTerm"] = MISSING          # required
     asset_name: str = MISSING                         # required
     debug_vis: bool = False                           # optional, has default
-    clip: Optional[Dict[str, Tuple[float, float]]] = None   # optional
+    clip: Optional[dict[str, tuple[float, float]]] = None   # optional
 
 
 # -----------------------------------------------------------------------------#
@@ -78,7 +83,7 @@ class CurriculumTermCfg(ManagerTermBaseCfg):
     Progressive-curriculum term that can modify environment parameters online
     and return optional metrics.
     """
-    func: Callable[..., float | Dict[str, float] | None] = MISSING
+    func: Callable[..., float | dict[str, float] | None] = MISSING
 
 
 # -----------------------------------------------------------------------------#
@@ -91,9 +96,9 @@ class ObservationTermCfg(ManagerTermBaseCfg):
     Generates one observation signal.
     """
     func: Callable[..., torch.Tensor] = MISSING
-    noise_std: Optional[float | torch.Tensor] = None      # simple Gaussian noise
-    history_length: int = 0
-    flatten_history_dim: bool = True
+    noise: NoiseCfg | None = None     # simple Gaussian noise
+    #history_length: int = 0
+    #flatten_history_dim: bool = False
 
 
 @configclass
@@ -104,8 +109,8 @@ class ObservationGroupCfg:
 
     concatenate_terms: bool = True
     enable_corruption: bool = False
-    history_length: Optional[int] = None
-    flatten_history_dim: bool = True
+    #history_length: Optional[int] = None
+    #flatten_history_dim: bool = False
 
 
 # -----------------------------------------------------------------------------#
@@ -120,7 +125,7 @@ class EventTermCfg(ManagerTermBaseCfg):
 
     func: Callable[..., None] = MISSING
     mode: str = MISSING                     # "reset", "interval", "custom"
-    interval_range_s: Optional[Tuple[float, float]] = None
+    interval_range_s: Optional[tuple[float, float]] = None
     is_global_time: bool = False
     min_step_count_between_reset: int = 0
 
@@ -150,7 +155,7 @@ class TerminationTermCfg(ManagerTermBaseCfg):
     """
 
     func: Callable[..., torch.Tensor] = MISSING
-    time_out: bool = False                  # contributes to time-out tracking?
+    time_out: bool = False                 # True → goes to "truncated", else "terminated"
 
 
 # -----------------------------------------------------------------------------#
@@ -165,20 +170,3 @@ class CostTermCfg(ManagerTermBaseCfg):
 
     func: Callable[..., torch.Tensor] = MISSING
     weight: float = MISSING                 # 0 ⇒ term ignored
-
-
-
-# -----------------------------------------------------------------------------#
-#  Fallback for Isaac-style @configclass decorator                              #
-# -----------------------------------------------------------------------------#
-
-if configclass is None:  # simple “do-nothing” wrapper around @dataclass
-    def configclass(_cls=None, **kwargs):  # type: ignore
-        def wrap(cls):                     # noqa: D401
-            return dataclass(cls, **kwargs)
-        return wrap if _cls is None else wrap(_cls)
-
-    # Re-apply the fallback to every class defined above
-    for _name, _obj in list(globals().items()):
-        if isinstance(_obj, type) and _obj.__name__.endswith("Cfg"):
-            globals()[_name] = configclass(_obj)         # re-decorate

@@ -5,11 +5,11 @@ from prettytable import PrettyTable
 from collections.abc import Sequence
 from typing import TYPE_CHECKING
 
-from agxcave.agxenvs import ManagerBasedEnv
 from agxcave.agxenvs.managers.manager_base import ManagerBase, ManagerTermBase
+from agxcave.agxenvs.managers.manager_term_cfg import CostTermCfg
 
 if TYPE_CHECKING:
-    from agxcave.agxenvs.managers.manager_term_cfg import CostTermCfg
+    from agxcave.agxenvs import ManagerBasedEnv
 
 class CostManager(ManagerBase):
     """Manager for computing cost signals in a single-env AGX world."""

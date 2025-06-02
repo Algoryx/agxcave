@@ -4,8 +4,10 @@ import torch
 from prettytable import PrettyTable
 from typing import TYPE_CHECKING
 
-from agxcave.agxenvs import ManagerBasedEnv
 from agxcave.agxenvs.managers.manager_base import ManagerBase, ManagerTermBase
+
+if TYPE_CHECKING:
+    from agxcave.agxenvs import ManagerBasedEnv
 
 if TYPE_CHECKING:
     from agxcave.agxenvs.managers.manager_term_cfg import CommandTermCfg
@@ -115,6 +117,13 @@ class CommandManager(ManagerBase):
     def compute(self, dt: float):
         for term in self._terms.values():
             term.compute(dt)
+
+    def get_active_iterable_terms(self):
+        """Return [(name, command-list), …] for the single AGX env."""
+        return [
+            (name, term.command.detach().cpu().tolist())
+            for name, term in self._terms.items()
+        ]
 
     # --------------------------------------------------------------------- #
     # Debug helpers

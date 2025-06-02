@@ -8,9 +8,11 @@ import gymnasium as gym
 import numpy as np
 from typing import TYPE_CHECKING
 
-from agxcave.agxenvs import ManagerBasedEnv
 from agxcave.agxenvs.managers.manager_base import ManagerBase, ManagerTermBase
 from agxcave.agxenvs.managers.manager_term_cfg import ActionTermCfg
+
+if TYPE_CHECKING:
+    from agxcave.agxenvs import ManagerBasedEnv
 
 
 class ActionTerm(ManagerTermBase):
@@ -28,8 +30,7 @@ class ActionTerm(ManagerTermBase):
         # optionally resolve target asset; override if needed
         asset_name = getattr(self.cfg, 'asset_name', None)
         if asset_name:
-            #self.asset = self.env.scene[asset_name]
-            self.asset = self.env.assets[asset_name]
+            self.asset = self.env.scene.assets[asset_name]
         else:
             self.asset = None
 

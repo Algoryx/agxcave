@@ -3,12 +3,11 @@ from __future__ import annotations
 import torch
 from typing import TYPE_CHECKING
 
-from agxcave.agxenvs import ManagerBasedEnv
 from agxcave.agxenvs.managers.manager_base import ManagerBase, ManagerTermBase
+from agxcave.agxenvs.managers.manager_term_cfg import CommandTermCfg
 
 if TYPE_CHECKING:
-    from agxcave.agxenvs.managers.manager_term_cfg import CommandTermCfg
-
+    from agxcave.agxenvs import ManagerBasedEnv
 
 class CommandTerm(ManagerTermBase):
     """Samples a command vector once per episode and keeps simple, optional metrics."""

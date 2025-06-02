@@ -1,3 +1,6 @@
+# Karam Daaboul | daaboul@fzi.de
+# Inspired by IsaacLab: https://github.com/isaac-sim/IsaacLab
+
 from __future__ import annotations
 
 import torch
@@ -7,24 +10,25 @@ from abc import ABC, abstractmethod
 from typing import TYPE_CHECKING, Any
 from collections.abc import Sequence
 
-from agxcave.agxenvs.manager_based_env import ManagerBasedEnv
 from agxcave.agxenvs.utils.string import string_to_callable, resolve_matching_names
+from .manager_term_cfg import ManagerTermBaseCfg
 
 if TYPE_CHECKING:
-    from .manager_term_cfg import ManagerTermBaseCfg
+    from agxcave.agxenvs import ManagerBasedEnv
 
 
 class ManagerTermBase(ABC):
     """Parent for every manager term (reward, observation, action, …)."""
 
-    def __init__(self, cfg: ManagerTermBaseCfg, env: ManagerBasedEnv):
+    def __init__(self, cfg: object, env: ManagerBasedEnv):
         self.cfg = cfg
         self._env = env
 
     # convenience -----------------------------------------------------------
     @property
     def device(self) -> torch.device:
-        return getattr(self._env, "device", torch.device("cpu"))
+        return "cpu"
+        #return getattr(self._env, "device", torch.device("cpu"))
 
     # lifecycle -------------------------------------------------------------
     def reset(self) -> None:
@@ -33,7 +37,6 @@ class ManagerTermBase(ABC):
     
 
     # main interface --------------------------------------------------------
-    @abstractmethod
     def __call__(self, *args, **kwargs) -> Any:
         """Compute and return the term’s value."""
         raise NotImplementedError
@@ -81,8 +84,13 @@ class ManagerBase(ABC):
     @abstractmethod
     def _prepare_terms(self):
         """Instantiate terms based on self.cfg."""
+        # Define the storage
         raise NotImplementedError
-
+    
+    """
+    Helper functions.
+    """
+    
     def _resolve_common_term_cfg(self, term_name: str, term_cfg: ManagerTermBaseCfg, min_argc: int = 1):
         """
         Common validation/resolution for a single term config.
