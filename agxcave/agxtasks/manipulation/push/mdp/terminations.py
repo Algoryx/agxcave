@@ -11,4 +11,4 @@ def cart_out_of_bounds(env, cart_name: str, x_limit: float):
 def time_out(env, limit: int):
     # env.step_count you track in your ManagerBasedEnv
     timed_out = env.step_count >= limit
-    return torch.tensor([timed_out], device=env.device)
+    return torch.tensor([timed_out], device='cpu')# device=env.device)

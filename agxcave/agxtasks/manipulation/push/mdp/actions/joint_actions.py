@@ -10,6 +10,8 @@ if TYPE_CHECKING:
         JointActionCfg, JointVelocityActionCfg, JointTorqueActionCfg
     )
 
+from agxcave.agxenvs.managers.scene_entity_cfg import SceneEntityCfg
+
 # ------------------------------------------------------------------ #
 #  base helper
 # ------------------------------------------------------------------ #
@@ -20,7 +22,9 @@ class JointActionTerm(ActionTerm):
         super().__init__(cfg, env)
 
         # hinges / bodies resolved via env.getObject(...)
-        self.handles = [env.getObject(n) for n in cfg.joint_names]
+        robot_cfg = SceneEntityCfg(cfg.asset_name)
+        self.robot = env.scene.assets[robot_cfg.name]
+        self.handles = [self.robot.joints[n] for n in cfg.joint_names]
         self._num_joints: int = len(cfg.joint_names)
         # buffers
         self.raw  = torch.zeros(self.action_dim, device=self.device)
@@ -85,9 +89,9 @@ class JointVelocityAction(JointActionTerm):
 
     def apply_actions(self):
         for h, v in zip(self.handles, self.proc.tolist()):
-            h.getMotor1D().setSpeed(v)
-
-    
+            motor = h.getMotor1D()
+            motor.setLockedAtZeroSpeed(False)  # always unlock before setSpeed
+            motor.setSpeed(v)
 
 # ------------------------------------------------------------------ #
 #  torque implementation
@@ -105,4 +109,4 @@ class JointTorqueActionTerm(JointActionTerm):
 
     def apply_actions(self):
         # ActuatedRobot already has a helper
-        self.env.scene.robot.apply_torques(self.proc.tolist())
+        self.env.scene.assets["robot"].apply_torques(self.proc.tolist())

@@ -25,8 +25,8 @@ def robot_push_reward(env,
     # ------------------------------------------------------------------
     # 1. fetch the real objects
     # ------------------------------------------------------------------
-    robot = env.assets[robot_cfg.name]
-    cart = env.assets[cart_cfg.name]
+    robot = env.scene.assets[robot_cfg.name]
+    cart = env.scene.assets[cart_cfg.name]
     tool_body  = robot.bodies["tool"] # RigidBody
     cart_body   = cart.bodies["cart"] # RigidBody
 
