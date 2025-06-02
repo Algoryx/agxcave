@@ -19,7 +19,7 @@ log = logging.getLogger(__name__)
 
 
 class SimulationContext:
-    _singleton: "SimulationContext | None" = None          # global handle
+    _singleton: SimulationContext | None = None          # global handle
 
     class RenderMode:
         HEADLESS = 0          # no window, no draw calls
@@ -39,7 +39,7 @@ class SimulationContext:
         return super().__new__(cls)
 
     # ------------------------------------------------------------------
-    def __init__(self, cfg:SimulationCfg, **kwargs):
+    def __init__(self, cfg:SimulationCfg, render_mode: str , **kwargs):
         # --- AGX global initialisation --------------------------------
         self.init = agx.AutoInit() # keep the AutoInit object alive for the whole lifetime
 
@@ -48,11 +48,22 @@ class SimulationContext:
         self._sim.setTimeStep(cfg.dt)
         self._dt  = cfg.dt
 
+        # 3) Decide: headless vs. viewer
+        #    if render_mode == "human", use FULL; else HEADLESS:
+        if render_mode == "human":
+            self._mode = SimulationContext.RenderMode.FULL
+            self._headless = False
+            print("human",self._mode,self._headless)
+        else:
+            # either "rgb_array" or None → only create a window if headless==False but render_mode!=None?
+            # Here, we’ll treat any non‐"human" as HEADLESS or PARTIAL.
+            self._mode = SimulationContext.RenderMode.PARTIAL
+            self._headless = cfg.headless
+
         # --- viewer ---------------------------------------------------
         self._app   : agxOSG.ExampleApplication | None = None
         self._timer : agx.HighAccuracyTimer    | None  = None
-        self._mode      = cfg.render_mode
-        self._headless  = cfg.headless
+        
         if self._mode != SimulationContext.RenderMode.HEADLESS:
             self._start_viewer()
 
@@ -108,13 +119,29 @@ class SimulationContext:
 
     # ------------------------------------------------------------------
     def reset(self):
-        """Soft reset – keep window, erase simulation state."""
-        self._sim.cleanup(agxSDK.Simulation.CLEANUP_ALL, False)
+        """
+        Soft reset of the AGX simulation:
+        - Remove all existing simulation elements (bodies, constraints, materials, etc.)
+        - Re‐initialize the ExampleApplication (OSG) so that visuals are rebuilt
+        """
+
+        # (1) Remove every body, constraint, material, and contact data from AGX
+        self._sim.cleanup(
+            agxSDK.Simulation.SYSTEM |
+            agxSDK.Simulation.SPACE |
+            agxSDK.Simulation.MATERIALS |
+            agxSDK.Simulation.ASSEMBLIES |
+            agxSDK.Simulation.PARTICLE_SYSTEMS |
+            agxSDK.Simulation.CONTACT_DATA,
+            False
+        )
+
+        # (2) If an OSG ExampleApplication exists, re‐initialize it so that new simulation
+        #     state is correctly mapped to graphical nodes
         if self._app:
-            # initSimulation(..., True) uploads all existing
-            # scene-graph nodes (including each RenderToImage’s FBO) to the OpenGL
-            # context.
-            self._app.initSimulation(self._sim, True)
+            self._app.initSimulation(self._sim, True)  # True → recreate all visual nodes :contentReference[oaicite:13]{index=13}
+
+        self._sim.stepForward() 
 
     # ------------------------------------------------------------------
     def close(self):
@@ -123,3 +150,8 @@ class SimulationContext:
             self._app = None
         self._sim.cleanup(agxSDK.Simulation.SYSTEM, False)
         SimulationContext._singleton = None
+        del self._sim
+        self._sim = None
+        del self.init
+        self.init = None
+        self.closed = True
