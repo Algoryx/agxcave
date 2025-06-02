@@ -54,7 +54,15 @@ class PushSceneCfg(InteractiveSceneCfg):
         fovy       = 50.0,        
         depth_camera = True
     )
-   
+
+    stone = MeshObjectCfg(
+        name       = "stone",
+        mesh_file  = "models/convex_stones/convex_rock2.obj",
+        scale      = (0.0005, 0.0005, 0.0008),
+        density    = 2000.0,
+        color      = (0.3, 0.3, 0.3),             # dark gray
+        init_state = MeshObjectCfg.InitialStateCfg(pos=(2,1,0.2))
+    )
 
 
 # 2) action-manager configuration --------------------------------------
