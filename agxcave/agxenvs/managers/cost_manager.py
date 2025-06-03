@@ -88,7 +88,7 @@ class CostManager(ManagerBase):
         # iterate over config items
         items = self.cfg.__dict__.items() if hasattr(self.cfg, '__dict__') else self.cfg.items()
         for name, term_cfg in items:
-            if term_cfg is None:
+            if term_cfg is None or callable(term_cfg):
                 continue
             if not isinstance(term_cfg, CostTermCfg):
                 raise TypeError(f"Config for term '{name}' is not CostTermCfg.")

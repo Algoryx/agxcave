@@ -176,7 +176,7 @@ class ActionManager(ManagerBase):
 
         # 2. instantiate terms
         for name, term_cfg in cfg_items.items():
-            if term_cfg is None:
+            if term_cfg is None or callable(term_cfg):   # ← NEW guard
                 continue
             if not isinstance(term_cfg, ActionTermCfg):
                 raise TypeError(

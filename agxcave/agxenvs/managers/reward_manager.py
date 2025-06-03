@@ -99,7 +99,7 @@ class RewardManager(ManagerBase):
 
         # 2. iterate over all terms
         for name, term_cfg in cfg_items.items():
-            if term_cfg is None:
+            if term_cfg is None or callable(term_cfg):
                 continue
             if not isinstance(term_cfg, RewardTermCfg):
                 raise TypeError(f"Config for term '{name}' is not RewardTermCfg.")

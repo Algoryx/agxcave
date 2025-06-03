@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import torch
 from typing import TYPE_CHECKING
+from prettytable import PrettyTable
 
 from agxcave.agxenvs.managers.manager_base import ManagerBase, ManagerTermBase
 from agxcave.agxenvs.managers.manager_term_cfg import EventTermCfg
@@ -35,15 +36,23 @@ class EventManager(ManagerBase):
         # containing only mode="reset" terms.
 
     def __str__(self) -> str:
-        """
-        Returns a short summary of how many reset‐mode terms we have and their names.
-        """
-        names = self._term_names
-        msg = f"<EventManager (AGX)> {len(names)} reset-mode term(s)\n"
-        for idx, n in enumerate(names):
-            msg += f"  [{idx}] {n}\n"
-        return msg
+        """Returns: A string representation for event manager."""
+        msg = f"<EventManager> contains {len(self._term_names)} active terms.\n"
 
+        # add info on each mode
+        # create table for term information
+        table = PrettyTable()
+        table.title = f"Active Event Terms in Mode: Reset"
+        # add table headers based on mode
+        table.field_names = ["Index", "Name"]
+        table.align["Name"] = "l"
+        for index, name in enumerate(self._term_names):
+            table.add_row([index, name])
+        # convert table to string
+        msg += table.get_string()
+        msg += "\n"
+
+        return msg
     @property
     def active_terms(self) -> list[str]:
         """
@@ -144,7 +153,7 @@ class EventManager(ManagerBase):
 
         # 2) Iterate over config entries
         for name, term_cfg in cfg_items.items():
-            if term_cfg is None:
+            if term_cfg is None or callable(term_cfg):
                 continue
 
             # a) Must be an EventTermCfg

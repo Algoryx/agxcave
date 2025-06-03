@@ -141,7 +141,7 @@ class TerminationManager(ManagerBase):
 
         # 2) iterate over every entry ---------------------------------------
         for name, term_cfg in cfg_items.items():
-            if term_cfg is None:          # allow disabled terms
+            if term_cfg is None or callable(term_cfg):          # allow disabled terms
                 continue
             if not isinstance(term_cfg, TerminationTermCfg):
                 raise TypeError(f"Config for term '{name}' is not TerminationTermCfg.")
