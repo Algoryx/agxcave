@@ -11,6 +11,7 @@ from agxcave.agxenvs import ManagerBasedEnvCfg, ManagerBasedEnv
 from agxcave.agxenvs.managers    import RewardTermCfg
 from agxcave.agxenvs.managers    import TerminationTermCfg
 from agxcave.agxenvs.managers    import ObservationTermCfg, ObservationGroupCfg
+from agxcave.agxenvs.managers    import EventTermCfg
 from agxcave.agxtasks.manipulation.push.mdp import JointTorqueActionCfg
 from agxcave.agxenvs.sim     import SimulationCfg
 from agxcave.agxenvs.scene   import InteractiveSceneCfg
@@ -156,12 +157,62 @@ class TerminationsCfg:
 
 
 @configclass
+class EventsCfg:
+    # 1) Position + orientation randomization (no geometry change)
+    reset_stone = EventTermCfg(
+            func=mdp.reset_asset_state_uniform,
+            mode="reset",
+            params={
+                # 1) Tell it which asset is the rock:
+                "asset_cfg": SceneEntityCfg(name="stone"),
+
+                # 2) Position ranges for x, y, z:
+                "position_range": {
+                    "x": (2.5, 4.5),
+                    "y": (0.5, 0.5),   # no variation in y
+                    "z": (0.5, 0.5),   # no variation in z
+                },
+
+                # 3) Orientation ranges for roll, pitch, yaw (in radians):
+                "orientation_range": {
+                    "roll":  (0.0,   0.0),    # no roll variation
+                    "pitch": (0.0,   0.0),    # no pitch variation
+                    "yaw":   (-math.pi, math.pi),  # full yaw variation
+                },
+            },
+        )
+    
+    # 2) Geometry randomization: swap among several meshes, sample scale ∈ [0.001, 0.002]
+    randomize_stone_geometry = EventTermCfg(
+        func=mdp.randomize_asset_geometry,
+        mode="reset",
+        params={
+            # Tell it which MeshObject to operate on:
+            "asset_cfg": SceneEntityCfg(name="stone"),
+
+            # List of possible .obj files for the stone. Replace these paths
+            # with the actual files you have on disk:
+            "asset_mesh_paths": [
+                "models/convex_stones/convex_rock2.obj",
+                "models/convex_stones/convex_rock3.obj",
+                "models/convex_stones/convex_rock4.obj",
+            ],
+
+            # Uniformly sample a scalar scale ∈ [0.001, 0.002].
+            # Each chosen mesh will be scaled by that same scalar on X/Y/Z.
+            "scale_range": (0.001, 0.002),
+        },
+    )
+
+
+@configclass
 class RobotPushingEnvCfg(ManagerBasedEnvCfg):
     scene: PushSceneCfg = PushSceneCfg()
     observations: ObservationsCfg = ObservationsCfg()
     actions: ActionCfg = ActionCfg()
     rewards: RewardsCfg = RewardsCfg()
     terminations: TerminationsCfg = TerminationsCfg()
+    events: EventsCfg = EventsCfg()
     sim: SimulationCfg = SimulationCfg(dt=1/120, headless=False)
     decimation: int = 1
 
@@ -185,9 +236,9 @@ if __name__ == "__main__":
     amplitude    = 0.01
     noise_std = 0.01   # standard deviation of noise
 
-
     for episode in range(n_episodes):
         obs, info = env.reset()
+        print("the stone pose",env.scene.assets["stone"].get_pose())
         for step in range(n_steps):
             t = env.step_count * physics_dt
 
@@ -223,16 +274,16 @@ if __name__ == "__main__":
             frame = np.concatenate([rgb_np, d_vis], axis=1)
             camera_frames.append(frame)
 
-            if env.step_count % 10 == 0:
-                if isinstance(policy_obs, dict):
-                    ja = policy_obs["joint_angles"].cpu().tolist()
-                    jv = policy_obs["joint_velocities"].cpu().tolist()
-                    tx = policy_obs["tool_pos_xz"].cpu().tolist()
-                    print(f"    joint_angles:     {ja}")
-                    print(f"    joint_velocities: {jv}")
-                    print(f"    tool_pos_xz:      {tx}")
-                else:
-                    print("vec:", policy_obs.cpu().numpy().tolist())
+           #if env.step_count % 10 == 0:
+           #    if isinstance(policy_obs, dict):
+           #        ja = policy_obs["joint_angles"].cpu().tolist()
+           #        jv = policy_obs["joint_velocities"].cpu().tolist()
+           #        tx = policy_obs["tool_pos_xz"].cpu().tolist()
+           #        print(f"    joint_angles:     {ja}")
+           #        print(f"    joint_velocities: {jv}")
+           #        print(f"    tool_pos_xz:      {tx}")
+           #    else:
+           #        print("vec:", policy_obs.cpu().numpy().tolist())
 
             if done:
                 break

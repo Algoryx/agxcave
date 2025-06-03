@@ -17,5 +17,6 @@ from .action_manager import ActionManager
 from .termination_manager import TerminationManager
 from .cost_manager import CostManager
 from .command_manager import CommandManager
+from .event_manager import EventManager
 from .action_manager import ActionTerm
 from .command_manager import CommandTerm
