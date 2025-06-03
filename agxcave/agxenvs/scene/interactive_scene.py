@@ -4,7 +4,7 @@
 from __future__ import annotations
 
 import agxRender
-from dataclasses import fields   # ← add this import at the top
+from dataclasses import fields, MISSING
 
 from agxcave.agxenvs.ui import Viewer
 from agxcave.agxenvs.assets.asset_cfg import AssetBaseCfg
@@ -49,30 +49,32 @@ class InteractiveScene:
 
     def _add_entities_from_cfg(self):
         """Instantiate everything that appears in cfg."""
+        for f in fields(self.cfg):                 # <– hier statt vars(...)
+            name  = f.name
+            value = getattr(self.cfg, name)
 
-        for name, value in  vars(self.cfg.__class__).items():
-            if value is None:
+            if value is None or value is MISSING:
                 continue
-            # -------------------- terrain -----------------------------
+
+            # -------- terrain -------------------------------------------------
             if isinstance(value, TerrainGeneratorCfg):
                 self.terrain = TerrainGenerator(value, self.root, self.sim)
                 continue
 
-            # --------------------- assets -----------------------------
+            # -------- assets --------------------------------------------------
             if isinstance(value, AssetBaseCfg):
-                asset_cls = value.class_type               # e.g. GenericRobot
-                asset     = asset_cls(value, sim=self.sim)     # pass the cfg
+                asset_cls = value.class_type        # z. B. GenericRobot
+                asset     = asset_cls(value, sim=self.sim)
                 self.assets[name] = asset
                 continue
 
-                 # --------------------- sensors ----------------------------
+            # -------- sensors -------------------------------------------------
             if isinstance(value, SensorCfg):
-                sensor_cls = value.class_type           # e.g. CameraSensor
+                sensor_cls = value.class_type
                 sensor     = sensor_cls(value, sim=self.sim)
-                self.assets[name]  = sensor             # store exactly like other assets
-                self.sensors[name] = sensor             # optional: keep a dedicated dict
+                self.assets[name]  = sensor
+                self.sensors[name] = sensor
                 continue
-    
     def reset(self):
         """Reset the scene to its initial state."""
         print("[DEBUG] Resetting Push scene...")
