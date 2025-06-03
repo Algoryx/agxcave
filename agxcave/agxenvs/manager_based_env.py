@@ -16,14 +16,15 @@ from agxcave.agxenvs.managers import (
 from .manger_based_env_cfg import ManagerBasedEnvCfg
 
 
-class ManagerBasedEnv(gym.Env):
+class ManagerBasedEnv(gym.Env,):
     """Single‐env wrapper that builds AGX simulation, scene, and managers from config."""
 
     metadata = {"render_modes": ["human", "rgb_array"]}
 
     def __init__(self,
                  cfg: ManagerBasedEnvCfg,
-                 render_mode: Optional[str] = None):
+                 render_mode: Optional[str] = None,
+                 **kwargs):
         super().__init__()
         cfg.validate()
         self.cfg = cfg
@@ -219,13 +220,6 @@ class ManagerBasedEnv(gym.Env):
             "ObservationManager must expose .space"
         self.observation_space = self.observation_manager.space
 
-        if self.action_manager is not None:
-            assert hasattr(self.action_manager, "space"), \
+        assert hasattr(self.action_manager, "space"), \
                 "ActionManager must expose .space"
-            self.action_space = self.action_manager.space
-        else:
-            # no actions → zero‐dimensional Box
-            self.action_space = gym.spaces.Box(
-                low = np.zeros(0, dtype=np.float32),
-                high = np.zeros(0, dtype=np.float32),
-            )
+        self.action_space = self.action_manager.space

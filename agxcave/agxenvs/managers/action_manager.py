@@ -97,8 +97,8 @@ class ActionManager(ManagerBase):
     @property
     def space(self) -> gym.Space:
         return gym.spaces.Box(
-            low=-np.inf,
-            high=np.inf,
+            low=-1,#-np.inf,
+            high=+1,#np.inf,
             shape=(self.total_action_dim,),
             dtype=np.float32
         )
