@@ -7,7 +7,7 @@ import sys
 import logging
 from typing import TYPE_CHECKING
 
-import agx, agxSDK, agxIO, agxOSG, agxPython
+import agx, agxSDK, agxIO, agxOSG
 from agxPythonModules.utils.environment import create_or_set_script_context
 from agxPythonModules.agxGym.utils import ExitException
 
@@ -95,15 +95,15 @@ class SimulationContext:
     @property
     def sim(self):     
         return self._sim
-    
+
     @property
     def dt(self):      
         return self._dt
-    
+
     @property
     def root(self):    # OSG scene-graph root (valid even headless)
         return self._app.getSceneRoot() if self._app else agxOSG.Group()
-    
+
     @property
     def app(self):
         return self._app

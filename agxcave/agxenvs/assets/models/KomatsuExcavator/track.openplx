@@ -1,0 +1,28 @@
+# Track Material
+const ExcavatorTrackMaterial is Physics.Charges.Material:
+    density: 1800
+
+# Properties of individual track links
+ExcavatorLinkDescription is Vehicles.Tracks.BoxLinkDescription:
+    width: 0.6
+    height: 0.1
+    contact_geometry.material: ExcavatorTrackMaterial
+
+# Properties of complete Track belt
+ExcavatorTrackBelt is Vehicles.Tracks.FixedLinkCountBelt:
+    link_count: 43
+    link_description becomes ExcavatorLinkDescription
+
+CenterAxis is Math.Vec3: -Math.Vec3.Z_AXIS()
+
+# Track system to generate the belt around the provided road wheels.
+ExcavatorTrack is Vehicles.Tracks.System:
+    .agx_set_enable_merge: true # .agx specific merge settings
+    belt becomes ExcavatorTrackBelt
+    belt.link_count: 43
+    initial_distance_tension: 1e-3
+    sprocket is Vehicles.Tracks.CylindricalSprocket:
+        local_center_axis: CenterAxis
+    roller is Vehicles.Tracks.CylindricalIdler:
+        local_center_axis: CenterAxis
+    road_wheels: [sprocket, roller]

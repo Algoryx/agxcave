@@ -57,6 +57,9 @@ class ArticulationCfg(AssetBaseCfg):
     # whether to auto-create visuals
     create_visual: bool                             = False
 
+    # the name of the signal interface
+    signal_interface_name = str
+
     # joint names & defaults
     joint_names: list[str]                          = []
     init_joint_pos: dict[str, float]                = {}

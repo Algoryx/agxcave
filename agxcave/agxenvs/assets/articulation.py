@@ -7,6 +7,7 @@ import agxOSG
 import agx
 import re
 from collections.abc import Sequence
+from agxPythonModules.utils.environment import simulation
 from agxcave.agxenvs.utils.string import resolve_matching_names
 from agxcave.agxenvs.assets.asset_base import AssetBase
 from agxcave.agxenvs.sim.tools import root
@@ -27,10 +28,8 @@ class Articulation(AssetBase):
     cfg: ArticulationCfg
 
     def __init__(self, cfg: ArticulationCfg, sim=None):
-        from agxcave.agxenvs.sim.tools import sim as default_sim
-
         # simulation handle
-        self.sim    = sim or default_sim()
+        self.sim    = sim or simulation()
         # containers for build()
         self.bodies = {}   # name -> agx.RigidBody
         self.joints = {}   # name -> agx.Constraint
