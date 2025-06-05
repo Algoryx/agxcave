@@ -33,10 +33,8 @@ class AssetBaseCfg:
 class MeshObjectCfg(AssetBaseCfg):
     
     """Config for any convex-mesh rigid object."""
-    mesh_file: str
+    mesh_file: str = MISSING 
     """Path to the .obj/.ply/.stl file defining this body."""
-    
-    class_type: MeshObject
 
     scale: tuple[float, float, float] = (1.0, 1.0, 1.0)
     """Per-axis scaling applied to the raw mesh."""

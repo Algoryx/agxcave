@@ -8,6 +8,7 @@ import numpy as np
 import gymnasium as gym
 from dataclasses import MISSING
 from typing import TYPE_CHECKING
+from prettytable import PrettyTable
 
 from agxcave.agxenvs.managers.manager_base import ManagerBase, ManagerTermBase
 from agxcave.agxenvs.managers.scene_entity_cfg import SceneEntityCfg
@@ -40,6 +41,36 @@ class ObservationManager(ManagerBase):
                 self._group_obs_dim[g] = dims
 
         self._obs_buffer: dict[str, torch.Tensor | dict[str, torch.Tensor]] | None = None
+
+    def __str__(self) -> str:
+        """Returns: A string representation for the observation manager."""
+        msg = f"<ObservationManager> contains {len(self._group_obs_term_names)} groups.\n"
+
+        # add info for each group
+        for group_name, group_dim in self._group_obs_dim.items():
+            # create table for term information
+            table = PrettyTable()
+            table.title = f"Active Observation Terms in Group: '{group_name}'"
+            if self._group_obs_concatenate[group_name]:
+                table.title += f" (shape: {group_dim})"
+            table.field_names = ["Index", "Name", "Shape"]
+            # set alignment of table columns
+            table.align["Name"] = "l"
+            # add info for each term
+            obs_terms = zip(
+                self._group_obs_term_names[group_name],
+                self._group_obs_term_dim[group_name],
+            )
+            for index, (name, dims) in enumerate(obs_terms):
+                # resolve inputs to simplify prints
+                tab_dims = tuple(dims)
+                # add row
+                table.add_row([index, name, tab_dims])
+            # convert table to string
+            msg += table.get_string()
+            msg += "\n"
+
+        return msg
 
     # ------------------------------------------------------------------
     # public properties
@@ -173,7 +204,7 @@ class ObservationManager(ManagerBase):
                 # skip group-level settings
                 if term_name in {"enable_corruption", "concatenate_terms"}:
                     continue
-                if term_cfg is None:
+                if term_cfg is None or callable(term_cfg):   # ← NEW guard
                     continue
                 if not isinstance(term_cfg, ObservationTermCfg):
                     raise TypeError(

@@ -9,7 +9,7 @@ from typing import TYPE_CHECKING
 
 import agx, agxSDK, agxIO, agxOSG
 from agxPythonModules.utils.environment import create_or_set_script_context
-from agxPythonModules.agxGym.utils import  ExitException
+from agxPythonModules.agxGym.utils import ExitException
 
 
 if TYPE_CHECKING:

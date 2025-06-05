@@ -11,19 +11,20 @@ from agxcave.agxenvs.sim import SimulationContext
 from agxcave.agxenvs.scene import InteractiveScene
 from agxcave.agxenvs.managers import (
     ActionManager, ObservationManager, RewardManager,
-    CostManager, CommandManager, TerminationManager
+    CostManager, CommandManager, TerminationManager, EventManager
 )
 from .manger_based_env_cfg import ManagerBasedEnvCfg
 
 
-class ManagerBasedEnv(gym.Env):
+class ManagerBasedEnv(gym.Env,):
     """Single‐env wrapper that builds AGX simulation, scene, and managers from config."""
 
     metadata = {"render_modes": ["human", "rgb_array"]}
 
     def __init__(self,
                  cfg: ManagerBasedEnvCfg,
-                 render_mode: Optional[str] = None):
+                 render_mode: Optional[str] = None,
+                 **kwargs):
         super().__init__()
         cfg.validate()
         self.cfg = cfg
@@ -56,7 +57,8 @@ class ManagerBasedEnv(gym.Env):
         print("[INFO] Reward Manager:", self.reward_manager)
         self.cost_manager        = CostManager(cfg.costs,           self)  if cfg.costs        else None
         self.command_manager     = CommandManager(cfg.commands,     self)  if cfg.commands     else None
-        self.event_manager       = None#EventManager(cfg.events,         self)  if cfg.events       else None
+        self.event_manager       = EventManager(cfg.events,         self)  if cfg.events       else None
+        print("[INFO] Event Manager:", self.event_manager)
         self.termination_manager = TerminationManager(cfg.terminations, self)
         print("[INFO] Termination Manager:", self.termination_manager)
     
@@ -157,8 +159,6 @@ class ManagerBasedEnv(gym.Env):
             self.cost_buf = self.cost_manager.compute(dt=self.step_dt)
         if self.command_manager:
             self.command_manager.compute(dt=self.step_dt)
-        if self.event_manager:
-            self.event_manager.compute(dt=self.step_dt)
 
         # 4) Termination check
         terminated = False
@@ -220,13 +220,6 @@ class ManagerBasedEnv(gym.Env):
             "ObservationManager must expose .space"
         self.observation_space = self.observation_manager.space
 
-        if self.action_manager is not None:
-            assert hasattr(self.action_manager, "space"), \
+        assert hasattr(self.action_manager, "space"), \
                 "ActionManager must expose .space"
-            self.action_space = self.action_manager.space
-        else:
-            # no actions → zero‐dimensional Box
-            self.action_space = gym.spaces.Box(
-                low = np.zeros(0, dtype=np.float32),
-                high = np.zeros(0, dtype=np.float32),
-            )
+        self.action_space = self.action_manager.space

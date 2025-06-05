@@ -1,38 +1,34 @@
 # Karam Daaboul | daaboul@fzi.de
 # Inspired by IsaacLab: https://github.com/isaac-sim/IsaacLab
 
-from dataclasses import dataclass, field, MISSING
+from dataclasses import field, MISSING
 from agxcave.agxenvs.utils.configclass import configclass
+
 
 @configclass
 class SceneEntityCfg:
     # ------------------------------------------------------------------ #
-    # user-settable fields
+    # user-settable Felder
     # ------------------------------------------------------------------ #
-    name = MISSING          # top-level asset key in scene.assets
+    name: str = MISSING                       # Schlüssel in scene.assets
 
-    joint_names = None      # str or list[str] or regex
-    joint_ids   = slice(None)
+    joint_names: str | list[str] | None = None  # str | list[str] | None
+    joint_ids: slice | list[int] = slice(None)  # slice | list[int]
 
-    body_names  = None      # str or list[str] or regex
-    body_ids    = slice(None)
+    body_names: str | list[str] | None = None   # str | list[str] | None
+    body_ids: slice | list[int] = slice(None)   # slice | list[int]
 
     preserve_order: bool = False
 
-    # internal flag – don’t touch
+    # interne Flags / Variablen
     _resolved: bool = field(default=False, init=False)
+    _body_ids: slice | list[int] = field(default=slice(None), init=False)
 
-    def __init__(self, name=MISSING, **kw):
-        if name is not MISSING:
-            object.__setattr__(self, "name", name)
-        for k, v in kw.items():
-            object.__setattr__(self, k, v)
-
-    # ================================================================= #
+    # ================================================================== #
     # public API
-    # ================================================================= #
-    def resolve(self, scene):
-        """Resolve regex → indices once per scene."""
+    # ================================================================== #
+    def resolve(self, scene) -> None:
+        """Resolve regex → Indizes nur einmal pro Szene."""
         if self._resolved:
             return
 
@@ -55,9 +51,9 @@ class SceneEntityCfg:
         self._resolved = True
 
     # ------------------------------------------------------------------ #
-    # helpers (ported – but without type hints)
+    # Hilfsfunktionen
     # ------------------------------------------------------------------ #
-    def _resolve_joint_names(self, entity):
+    def _resolve_joint_names(self, entity) -> None:
         if self.joint_names is not None and self.joint_ids != slice(None):
             names = _as_list(self.joint_names)
             ids   = _as_list(self.joint_ids)
@@ -78,7 +74,7 @@ class SceneEntityCfg:
             ids = _as_list(self.joint_ids)
             self.joint_names = [entity.joint_names[i] for i in ids]
 
-    def _resolve_body_names(self, entity):
+    def _resolve_body_names(self, entity) -> None:
         if self.body_names is not None and self.body_ids != slice(None):
             names = _as_list(self.body_names)
             ids   = _as_list(self.body_ids)
@@ -101,7 +97,7 @@ class SceneEntityCfg:
 
 
 # ---------------------------------------------------------------------- #
-# small utilities – no typing required
+# Hilfsfunktionen (ohne Typen-Anmerkungen)
 # ---------------------------------------------------------------------- #
 def _as_list(x):
     return [x] if isinstance(x, (str, int)) else list(x)

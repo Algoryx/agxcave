@@ -1,3 +1,5 @@
+# Karam Daaboul | daaboul@fzi.de
+# Inspired by IsaacLab: https://github.com/isaac-sim/IsaacLab
 
 import importlib, inspect, os, yaml
 import gymnasium as gym
