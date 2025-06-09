@@ -16,7 +16,7 @@ from agxcave.agxenvs.managers import (
 from .manger_based_env_cfg import ManagerBasedEnvCfg
 
 
-class ManagerBasedEnv(gym.Env,):
+class ManagerBasedEnv(gym.Env):
     """Single‐env wrapper that builds AGX simulation, scene, and managers from config."""
 
     metadata = {"render_modes": ["human", "rgb_array"]}
@@ -48,7 +48,8 @@ class ManagerBasedEnv(gym.Env,):
         # ────────────────────────────────────────────────────────────────────
         # 1) Instantiate all managers (most are optional)
         # ────────────────────────────────────────────────────────────────────
-
+        self.command_manager     = CommandManager(cfg.commands,     self) 
+        print("[INFO] Command Manager: ", self.command_manager)
         self.action_manager      = ActionManager(cfg.actions,       self)
         print("[INFO] Action Manager: ", self.action_manager)
         self.observation_manager = ObservationManager(cfg.observations, self)
@@ -56,7 +57,6 @@ class ManagerBasedEnv(gym.Env,):
         self.reward_manager      = RewardManager(cfg.rewards,       self)
         print("[INFO] Reward Manager:", self.reward_manager)
         self.cost_manager        = CostManager(cfg.costs,           self)  if cfg.costs        else None
-        self.command_manager     = CommandManager(cfg.commands,     self)  if cfg.commands     else None
         self.event_manager       = EventManager(cfg.events,         self)  if cfg.events       else None
         print("[INFO] Event Manager:", self.event_manager)
         self.termination_manager = TerminationManager(cfg.terminations, self)
