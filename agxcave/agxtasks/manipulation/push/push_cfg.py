@@ -13,7 +13,6 @@ from agxcave.agxtasks.manipulation.push.mdp import JointTorqueActionCfg
 from agxcave.agxenvs.sim     import SimulationCfg
 from agxcave.agxenvs.scene   import InteractiveSceneCfg
 from agxcave.agxenvs.assets.robot_cfg import GENERIC_ROBOT_CFG
-from agxcave.agxenvs.assets.cart_cfg  import CART_CFG
 from agxcave.agxenvs.assets           import MeshObjectCfg
 from agxcave.agxenvs.terrains         import TerrainGeneratorCfg, FlatTerrainCfg
 from agxcave.agxenvs.common           import VIEWER_CFG
@@ -24,10 +23,9 @@ from agxcave.agxenvs.managers.scene_entity_cfg import SceneEntityCfg
 from agxcave.agxenvs.utils.noise import AdditiveUniformNoiseCfg as Unoise
 
 @configclass
-class PushSceneCfg(InteractiveSceneCfg):
+class ReachSceneCfg(InteractiveSceneCfg):
     viewer  = VIEWER_CFG
     robot   = GENERIC_ROBOT_CFG
-    cart    = CART_CFG
     terrain = TerrainGeneratorCfg(
         terrain_type="generator",
         terrain_generator=FlatTerrainCfg(
@@ -53,40 +51,54 @@ class PushSceneCfg(InteractiveSceneCfg):
         depth_camera = True
     )
 
-    stone = MeshObjectCfg(
-        name       = "stone",
-        mesh_file  = "models/convex_stones/convex_rock2.obj",
-        scale      = (0.0005, 0.0005, 0.0008),
-        density    = 2000.0,
-        color      = (0.3, 0.3, 0.3),             # dark gray
-        init_state = MeshObjectCfg.InitialStateCfg(pos=(2,1,0.2))
+   #stone = MeshObjectCfg(
+   #    name       = "stone",
+   #    mesh_file  = "models/convex_stones/convex_rock2.obj",
+   #    scale      = (0.0005, 0.0005, 0.0008),
+   #    density    = 2000.0,
+   #    color      = (0.3, 0.3, 0.3),             # dark gray
+   #    init_state = MeshObjectCfg.InitialStateCfg(pos=(2,1,0.2))
+   #)
+
+@configclass
+class CommandsCfg:
+    """Command terms for the MDP."""
+    ee_pose = mdp.UniformPositionCommandCfg(
+        asset_name="robot",
+        tool_name="tool",
+        resampling_time_range=(4.0, 4.0),
+        debug_vis=True,
+        ranges=mdp.UniformPositionCommandCfg.Ranges(
+            x=(2.0, 2.0),
+            y=(0., 0.),
+            z=(0.15, 0.5),
+        ),
     )
 
-
-# 2) action-manager configuration --------------------------------------
+# 3) action-manager configuration --------------------------------------
 @configclass
 class ActionCfg:
     # a single 1-D term that controls hinge "bottomMiddle"
-    joint_velocity = JointTorqueActionCfg(
+    joint_torque = JointTorqueActionCfg(
         asset_name="robot",
         joint_names=["bottomMiddle","middleTop"], # MUST match GenericRobot.hinge name
         max_torque = (50.0, 50.0)            
     )
 
-# 3) reward-manager configuration --------------------------------------
+# 4) reward-manager configuration --------------------------------------
 
 @configclass
 class RewardsCfg:
-    robot_push_reward_cfg = RewardTermCfg(
-        func=mdp.robot_push_reward,
+    robot_reach = RewardTermCfg(
+        func=mdp.tool_reach_reward,
         weight=1000.0,
         params={
             "robot_cfg": SceneEntityCfg("robot"),
-            "cart_cfg": SceneEntityCfg("cart")
+            "command_name": "ee_pose"
         }
     )
 
-# 4) observation-manager configuration --------------------------------------
+# 5) observation-manager configuration --------------------------------------
 @configclass
 class ObservationsCfg:
     @configclass
@@ -119,6 +131,13 @@ class ObservationsCfg:
             )
         )
 
+        pose_command = ObservationTermCfg(func=mdp.generated_commands, 
+            params=dict(
+                command_name = "ee_pose"
+            )
+        )
+
+
         # Optional: group settings
         def __post_init__(self):
             self.enable_corruption = True      # no noise
@@ -143,7 +162,7 @@ class ObservationsCfg:
     policy: PolicyCfg = PolicyCfg()
     camera: CameraCfg = CameraCfg()
 
-
+# 6) termination-manager configuration --------------------------------------
 @configclass
 class TerminationsCfg:
     # an externally-defined timeout (e.g. after 500 steps)
@@ -153,7 +172,7 @@ class TerminationsCfg:
         params={"limit": 300},
     )
 
-
+# 6) event-manager configuration --------------------------------------
 @configclass
 class EventsCfg:
     # 1) Position + orientation randomization (no geometry change)
@@ -205,11 +224,12 @@ class EventsCfg:
 
 @configclass
 class RobotPushingEnvCfg(ManagerBasedEnvCfg):
-    scene: PushSceneCfg = PushSceneCfg()
+    scene: ReachSceneCfg = ReachSceneCfg()
     observations: ObservationsCfg = ObservationsCfg()
     actions: ActionCfg = ActionCfg()
+    commands: CommandsCfg = CommandsCfg()
     rewards: RewardsCfg = RewardsCfg()
     terminations: TerminationsCfg = TerminationsCfg()
-    events: EventsCfg = EventsCfg()
+    #events: EventsCfg = EventsCfg()
     sim: SimulationCfg = SimulationCfg(dt=1/120, headless=False)
     decimation: int = 2

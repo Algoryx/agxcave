@@ -1,3 +1,6 @@
+# Karam Daaboul | daaboul@fzi.de
+# Inspired by IsaacLab: https://github.com/isaac-sim/IsaacLab
+
 from dataclasses import MISSING
 from agxcave.agxenvs.utils.configclass import configclass
 from agxcave.agxenvs.managers.manager_term_cfg import ActionTermCfg
