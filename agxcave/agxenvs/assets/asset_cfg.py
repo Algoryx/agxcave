@@ -58,7 +58,8 @@ class ArticulationCfg(AssetBaseCfg):
     create_visual: bool                             = False
 
     # the name of the signal interface
-    signal_interface_name = None
+    signal_interface_name: str = None
+
 
     # joint names & defaults
     joint_names: list[str]                          = []
