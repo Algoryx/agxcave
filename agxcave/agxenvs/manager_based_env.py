@@ -56,11 +56,21 @@ class ManagerBasedEnv(gym.Env):
         print("[INFO] Observation Manager:", self.observation_manager)
         self.reward_manager      = RewardManager(cfg.rewards,       self)
         print("[INFO] Reward Manager:", self.reward_manager)
-        self.cost_manager        = CostManager(cfg.costs,           self)  if cfg.costs        else None
-        self.event_manager       = EventManager(cfg.events,         self)  if cfg.events       else None
-        print("[INFO] Event Manager:", self.event_manager)
-        self.termination_manager = TerminationManager(cfg.terminations, self)
-        print("[INFO] Termination Manager:", self.termination_manager)
+        if cfg.costs is not None:
+            self.cost_manager        = CostManager(cfg.costs,           self)
+            print("[INFO] Cost Manager:", self.cost_manager)
+        else:
+            self.cost_manager        = None
+        if cfg.events is not None:
+            self.event_manager       = EventManager(cfg.events,         self)
+            print("[INFO] Event Manager:", self.event_manager)
+        else:
+            self.event_manager       = None
+        if cfg.terminations is not None:    
+            self.termination_manager = TerminationManager(cfg.terminations, self)
+            print("[INFO] Termination Manager:", self.termination_manager)
+        else:
+            self.termination_manager = None
     
         # ────────────────────────────────────────────────────────────────────
         # 2) Internal buffers & counters
