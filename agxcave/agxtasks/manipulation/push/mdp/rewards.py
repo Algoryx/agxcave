@@ -46,3 +46,40 @@ def robot_push_reward(env,
         reward = -1.0
 
     return torch.tensor(reward, device="cpu")
+
+
+import torch
+from agxcave.agxenvs.managers.scene_entity_cfg import SceneEntityCfg
+
+
+def tool_reach_reward(env,
+                      robot_cfg: SceneEntityCfg,
+                      command_name: str) -> torch.Tensor:
+    """Reward the robot's tool for reaching a target position.
+
+    Computes a reward based on the negative L2 distance between the current
+    tool position and the desired target position provided by a command manager.
+
+    Args:
+        env: The simulation environment.
+        robot_cfg: Scene configuration of the robot.
+        command_name: Name of the position command managed by the command manager.
+
+    Returns:
+        torch.Tensor: The computed reward (negative distance to encourage minimization).
+    """
+    # Retrieve the robot asset
+    robot = env.scene.assets[robot_cfg.name]
+
+    # Current tool position (world coordinates)
+    current_tool_pos = robot.get_tool_position()
+    current_tool_pos_tensor = torch.tensor([current_tool_pos.x(), current_tool_pos.y(), current_tool_pos.z()],
+                                           device="cpu")
+
+    # Get the commanded target position from the command manager
+    target_pos_tensor = env.command_manager.get_command(command_name)
+
+    # Compute the negative distance (L2 norm) as reward
+    reward = -torch.norm(current_tool_pos_tensor - target_pos_tensor)
+
+    return reward

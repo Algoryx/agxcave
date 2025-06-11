@@ -7,19 +7,28 @@ from agxcave.agxenvs.managers.scene_entity_cfg import SceneEntityCfg
 def joint_angles(env, robot_cfg: SceneEntityCfg) -> torch.Tensor:
     robot  = env.scene.assets[robot_cfg.name]
     angles = robot.get_joint_angles(robot_cfg.joint_names)
-    return torch.tensor(angles, device="cpu")
+    return torch.tensor(angles, device="cpu").unsqueeze(0) 
 
 
 def joint_velocities(env, robot_cfg: SceneEntityCfg) -> torch.Tensor:
     robot = env.scene.assets[robot_cfg.name]
     vels  = robot.get_joint_speeds(robot_cfg.joint_names)
-    return torch.tensor(vels, device="cpu")
+    return torch.tensor(vels, device="cpu").unsqueeze(0) 
 
 
 def tool_pos_xz(env, robot_cfg: SceneEntityCfg) -> torch.Tensor:
     robot = env.scene.assets[robot_cfg.name]
     pos   = robot.get_tool_position()
-    return torch.tensor([pos.x(), pos.z()], device="cpu")
+    return torch.tensor([pos.x(), pos.z()], device="cpu").unsqueeze(0) 
+
+
+
+
+def generated_commands(env, command_name: str) -> torch.Tensor:
+    cmd = env.command_manager.get_command(command_name)        # (3,) or (1,3)
+    if cmd.dim() == 1:                                          # make sure batch axis exists
+        cmd = cmd.unsqueeze(0)                                  # (1,3)
+    return cmd.to(env.device)
 
 
 def tool_minus_cart_xz(env,

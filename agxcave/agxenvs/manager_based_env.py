@@ -16,7 +16,7 @@ from agxcave.agxenvs.managers import (
 from .manger_based_env_cfg import ManagerBasedEnvCfg
 
 
-class ManagerBasedEnv(gym.Env,):
+class ManagerBasedEnv(gym.Env):
     """Single‐env wrapper that builds AGX simulation, scene, and managers from config."""
 
     metadata = {"render_modes": ["human", "rgb_array"]}
@@ -48,19 +48,29 @@ class ManagerBasedEnv(gym.Env,):
         # ────────────────────────────────────────────────────────────────────
         # 1) Instantiate all managers (most are optional)
         # ────────────────────────────────────────────────────────────────────
-
+        self.command_manager     = CommandManager(cfg.commands,     self) 
+        print("[INFO] Command Manager: ", self.command_manager)
         self.action_manager      = ActionManager(cfg.actions,       self)
         print("[INFO] Action Manager: ", self.action_manager)
         self.observation_manager = ObservationManager(cfg.observations, self)
         print("[INFO] Observation Manager:", self.observation_manager)
         self.reward_manager      = RewardManager(cfg.rewards,       self)
         print("[INFO] Reward Manager:", self.reward_manager)
-        self.cost_manager        = CostManager(cfg.costs,           self)  if cfg.costs        else None
-        self.command_manager     = CommandManager(cfg.commands,     self)  if cfg.commands     else None
-        self.event_manager       = EventManager(cfg.events,         self)  if cfg.events       else None
-        print("[INFO] Event Manager:", self.event_manager)
-        self.termination_manager = TerminationManager(cfg.terminations, self)
-        print("[INFO] Termination Manager:", self.termination_manager)
+        if cfg.costs is not None:
+            self.cost_manager        = CostManager(cfg.costs,           self)
+            print("[INFO] Cost Manager:", self.cost_manager)
+        else:
+            self.cost_manager        = None
+        if cfg.events is not None:
+            self.event_manager       = EventManager(cfg.events,         self)
+            print("[INFO] Event Manager:", self.event_manager)
+        else:
+            self.event_manager       = None
+        if cfg.terminations is not None:    
+            self.termination_manager = TerminationManager(cfg.terminations, self)
+            print("[INFO] Termination Manager:", self.termination_manager)
+        else:
+            self.termination_manager = None
     
         # ────────────────────────────────────────────────────────────────────
         # 2) Internal buffers & counters

@@ -1,117 +1,151 @@
+# Karam Daaboul | daaboul@fzi.de
+# Inspired by IsaacLab: https://github.com/isaac-sim/IsaacLab
+
 from __future__ import annotations
 
 import torch
 from prettytable import PrettyTable
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Sequence, Dict, Any
+import agx
 
+import agxCollide, agxOSG
 from agxcave.agxenvs.managers.manager_base import ManagerBase, ManagerTermBase
+from agxcave.agxenvs.managers.manager_term_cfg import CommandTermCfg
 
 if TYPE_CHECKING:
     from agxcave.agxenvs import ManagerBasedEnv
 
-if TYPE_CHECKING:
-    from agxcave.agxenvs.managers.manager_term_cfg import CommandTermCfg
+# -----------------------------------------------------------------------------
+# Term base‑class
+# -----------------------------------------------------------------------------
 
 class CommandTerm(ManagerTermBase):
-    """Base-class: sample a command once per episode, keep optional metrics."""
+    """Sample a *task‑space* command once per episode and track metrics.
 
-    def __init__(self, cfg: CommandTermCfg, env: ManagerBasedEnv):
-        super().__init__(cfg, env)          # gives self.device, etc.
-        self.metrics: dict[str, torch.Tensor] = {}
+    Sub‑classes must implement:
+    * `self._resample()`   — choose a new command tensor and call
+                             `self._set_command(cmd)`
+    * `_update_metrics()`  — update `self.metrics` dict each physics step
+    """
 
-        # draw the very first command so .command is valid immediately
+    def __init__(self, cfg: CommandTermCfg, env: "ManagerBasedEnv"):
+        super().__init__(cfg, env)  # gives self.device, etc.
+        self.metrics: Dict[str, torch.Tensor] = {}
+        self._command: torch.Tensor | None = None
+        # Draw an initial command so that .command is immediately valid
         self._resample()
 
-    # ------------------------------------------------------------------ #
-    # Episode lifecycle
-    # ------------------------------------------------------------------ #
-    def reset(self) -> dict[str, float]:
-        """Resample command; return current averaged metrics (scalar floats)."""
+        if self.cfg.debug_vis:                 # turn marker on if requested
+            self.set_debug_vis(True)
+
+    # ------------------------------------------------------------------
+    # Public API
+    # ------------------------------------------------------------------
+
+    @property
+    def command(self) -> torch.Tensor:  # (d,)
+        assert self._command is not None, "Command tensor is not initialised."
+        return self._command
+
+    # ------------------------------------------------------------------
+    # RL‑loop hooks
+    # ------------------------------------------------------------------
+
+    def reset(self) -> Dict[str, float]:
+        """Resample command and return averaged metrics."""
         extras = {n: v.item() for n, v in self.metrics.items()}
-        for v in self.metrics.values():
+        for v in self.metrics.values():  # clear in‑place → keeps graph intact
             v.zero_()
         self._resample()
+        if self.cfg.debug_vis:
+            self.set_debug_vis(True)
         return extras
 
-    def compute(self, dt: float):
-        """Call every sim-step – subclasses usually refresh metrics here."""
+    def compute(self, dt: float):  # called every sim‑step AFTER physics
         self._update_metrics()
+        if hasattr(self, "_marker"):
+            p = self.command[:3].cpu().tolist()
+            self._marker.setPosition(agx.Vec3(*p))
 
-    # ------------------------------------------------------------------ #
-    # Internals
-    # ------------------------------------------------------------------ #
+    def set_debug_vis(self, debug_vis: bool):
+        pass          # ← base class now does nothing
+    # ------------------------------------------------------------------
+    # Helpers for sub‑classes
+    # ------------------------------------------------------------------
+
+    def _set_command(self, tensor: torch.Tensor):
+        if tensor.dim() != 1:
+            raise ValueError("Command tensors must be 1‑D (got shape %s)" % list(tensor.shape))
+        self._command = tensor.to(self.device)
+
+    # ------------------------------------------------------------------
+    # Abstracts to implement
+    # ------------------------------------------------------------------
+
     def _resample(self):
-        """Uniformly sample each element within its range."""
         raise NotImplementedError
-    
+
     def _update_metrics(self):
-        """Call every physics step **after** simulation to refresh self.error."""
         raise NotImplementedError
+
+# -----------------------------------------------------------------------------
+# Manager
+# -----------------------------------------------------------------------------
 
 class CommandManager(ManagerBase):
-    """Holds an arbitrary set of CommandTerm objects and drives them each step."""
+    """Collects *CommandTerm* objects and orchestrates them each frame."""
 
-    # --------------------------------------------------------------------- #
+    # ------------------------------------------------------------------
     # Construction
-    # --------------------------------------------------------------------- #
-    def __init__(self, cfg: object | dict[str, CommandTermCfg], env: ManagerBasedEnv):
-        """
-        Parameters
-        ----------
-        cfg : object | dict
-            Either a simple *dict*  (``{name: CommandTermCfg}``) **or** a
-            dataclass/namespace whose attributes are the term configs.
-        env : ManagerBasedRLEnv
-            The environment that owns this manager.
-        """
-        # container where _prepare_terms will store built terms
-        self._terms: dict[str, CommandTerm] = {}
+    # ------------------------------------------------------------------
 
-        # let the parent keep a reference to cfg / env *and* trigger _prepare_terms
-        super().__init__(cfg, env)
+    def __init__(self, cfg: object | Dict[str, "CommandTermCfg"], env: "ManagerBasedEnv"):
+        # Container for terms – needed before super().__init__ triggers _prepare_terms
+        self._terms: Dict[str, CommandTerm] = {}
+        self._term_names: list[str] = []
+        super().__init__(cfg, env)  # builds terms via _prepare_terms
+        # Aggregate flag after terms exist
+        self.debug_vis: bool = any(t.cfg.debug_vis for t in self._terms.values())
 
-        # convenience lookup: aggregated debug-vis flag
-        self.debug_vis = any(term.cfg.debug_vis for term in self._terms.values())
+    # ------------------------------------------------------------------
+    # Printable helper
+    # ------------------------------------------------------------------
 
-    # --------------------------------------------------------------------- #
-    # Printable
-    # --------------------------------------------------------------------- #
     def __str__(self) -> str:
-        tbl = PrettyTable()
-        tbl.title = "Active Command Terms"
-        tbl.field_names = ["#", "Name", "Type", "Debug-Vis"]
-        tbl.align["Name"] = "l"
+        tbl = PrettyTable(["#", "Name", "Type", "Debug‑Vis"])
+        for idx, name in enumerate(self._term_names):
+            term = self._terms[name]
+            tbl.add_row([idx, name, term.__class__.__name__, term.cfg.debug_vis])
+        return f"<CommandManager with {len(self._term_names)} terms>\n" + tbl.get_string()
 
-        for i, (n, t) in enumerate(self._terms.items()):
-            tbl.add_row([i, n, t.__class__.__name__, t.cfg.debug_vis])
-
-        return f"<CommandManager  with  {len(self._terms)}  terms>\n" + tbl.get_string()
-
-    # --------------------------------------------------------------------- #
+    # ------------------------------------------------------------------
     # Public helpers
-    # --------------------------------------------------------------------- #
+    # ------------------------------------------------------------------
+
     @property
-    def active_terms(self) -> list[str]:
-        """List of names of *enabled* terms."""
-        return list(self._terms.keys())
+    def active_terms(self) -> Sequence[str]:
+        return list(self._term_names)
 
     def get_command(self, name: str) -> torch.Tensor:
-        """Return the *current* command tensor of the named term."""
         return self._terms[name].command
 
     def get_term(self, name: str) -> CommandTerm:
-        """Return the term instance itself (for fine-grained control)."""
         return self._terms[name]
 
-    # ------------------------------------------------------------------ #
-    # RL-loop hooks
-    # ------------------------------------------------------------------ #
-    def reset(self) -> dict[str, float]:
-        extras = {}
+    @property
+    def total_command_dim(self) -> int:
+        return sum(term.command.numel() for term in self._terms.values())
+
+    # ------------------------------------------------------------------
+    # RL‑loop hooks
+    # ------------------------------------------------------------------
+
+    def reset(self) -> Dict[str, float]:
+        extras: Dict[str, float] = {}
         for name, term in self._terms.items():
-            metrics = term.reset()
-            for m, v in metrics.items():
-                extras[f"Metrics/{name}/{m}"] = v
+            stats = term.reset()
+            for k, v in stats.items():
+                extras[f"Metrics/{name}/{k}"] = v
         return extras
 
     def compute(self, dt: float):
@@ -119,38 +153,41 @@ class CommandManager(ManagerBase):
             term.compute(dt)
 
     def get_active_iterable_terms(self):
-        """Return [(name, command-list), …] for the single AGX env."""
-        return [
-            (name, term.command.detach().cpu().tolist())
-            for name, term in self._terms.items()
-        ]
+        return [(n, t.command.detach().cpu().tolist()) for n, t in self._terms.items()]
 
-    # --------------------------------------------------------------------- #
-    # Debug helpers
-    # --------------------------------------------------------------------- #
-    def set_debug_vis(self, debug_vis: bool):
-        """Enable/disable visualization for *all* terms (if supported)."""
-        for term in self._terms.values():
-            term.set_debug_vis(debug_vis)
+    # ------------------------------------------------------------------
+    # Debug‑vis passthrough
+    # ------------------------------------------------------------------
 
-    # ------------------------------------------------------------------ #
-    # Debug-vis passthrough
-    # ------------------------------------------------------------------ #
     def set_debug_vis(self, on: bool):
         for term in self._terms.values():
             term.set_debug_vis(on)
 
-    # ------------------------------------------------------------------ #
-    # Internal: build terms from cfg
-    # ------------------------------------------------------------------ #
+    # ------------------------------------------------------------------
+    # Internal – build terms
+    # ------------------------------------------------------------------
+
     def _prepare_terms(self):
-        cfg_items = self.cfg.items() if isinstance(self.cfg, dict) else vars(self.cfg).items()
+        """Instantiate terms from cfg exactly like ActionManager does."""
+        if isinstance(self.cfg, dict):
+            cfg_items = list(self.cfg.items())
+        else:  # dataclass or namespace – collect class attrs then instance attrs
+            cfg_items: Dict[str, Any] = {
+                k: v for k, v in vars(self.cfg.__class__).items() if not k.startswith("__")
+            }
+            cfg_items.update(self.cfg.__dict__)
+            cfg_items = list(cfg_items.items())
+
         for name, term_cfg in cfg_items:
-            if term_cfg is None:
-                continue
+            if term_cfg is None or callable(term_cfg):
+                continue  # ignore placeholders / functions
             if not isinstance(term_cfg, CommandTermCfg):
-                raise TypeError(f"Config for term '{name}' must derive from CommandTermCfg")
-            term = term_cfg.class_type(term_cfg, self._env)
+                raise TypeError(
+                    f"Config entry '{name}' is not a CommandTermCfg (got {type(term_cfg)})"
+                )
+            term: CommandTerm = term_cfg.class_type(term_cfg, self._env)
             if not isinstance(term, CommandTerm):
-                raise TypeError(f"'{name}' did not return a CommandTerm")
+                raise TypeError(f"'{name}' did not return a CommandTerm (got {type(term)})")
+
             self._terms[name] = term
+            self._term_names.append(name)
