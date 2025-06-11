@@ -14,6 +14,15 @@ class KomatsuExcavatorCfg(ArticulationCfg):
 
     # the name of the signal interface
     signal_interface_name = "rl_interface"
+    # specify signals corresponding to action space
+    input_signals = ['in_vel_l_boom_cyl',
+                     'in_vel_r_boom_cyl',
+                     'in_vel_arm_cyl',
+                     'in_vel_bucket_cyl',
+                     'in_vel_bucket_rot',
+                     'in_vel_l_tilt_cyl',
+                     'in_vel_r_tilt_cyl'
+                     ]
 
     # add the name of the robot
     name = "komatsu_excavator"

@@ -42,7 +42,7 @@ class KomatsuExcavator(Articulation):
         file_path = os.path.join(self.model_path, "excavator.openplx")
         result = application().loadOpenPlxFile(file_path, root())
 
-        # add visual for the tracks
+        # Adding visual for the tracks needs special attention
         tracks = [agxVehicle.Track.find(simulation(), "KomatsuExcavator.right_track"),
                   agxVehicle.Track.find(simulation(), "KomatsuExcavator.left_track")]
         self._setup_track_visual(tracks)
@@ -55,74 +55,17 @@ class KomatsuExcavator(Articulation):
         self._init_transforms = [rb.getLocalTransform() for rb in self._bodies]
 
         # add signals attribute
-        # TODO should we pass this to the parent or parents parent?
+        assert self.cfg.signal_interface_name, (
+            f"'signal_interface_name must' be set in cfg for {type(self).__name__}.")
         self.signals = Signals(result, self.cfg.signal_interface_name)
 
     def reset(self):
         reset_bodies(self._bodies, self._init_transforms)
         reset_constraints(self._constraints)
+        # Take a few simulation steps to get in a relaxed state
         for _ in range(10):
             simulation().stepForward()
         simulation().setTimeStamp(0.0)  # type: ignore
-
-    # Control methods delegate entirely to SignalHandler
-    def set_left_track_driving_speed(self, speed: float):
-        self.signals.send_input("drive_l", speed)
-
-    def set_right_track_driving_speed(self, speed: float):
-        self.signals.send_input("drive_r", speed)
-
-    def set_cyl_speed(self, speed: float, cyl_name: str):
-        key_map = {
-            "arm_cyl": "arm",
-            "bucket_cyl": "bucket",
-            "right_boom_cyl": "boom",
-            "left_boom_cyl": "boom",
-            "right_tilt_cyl": "tilt",
-            "left_tilt_cyl": "tilt",
-        }
-        self.signals.send_input(key_map.get(cyl_name, cyl_name), speed)
-
-    def set_body_rot_speed(self, speed: float):
-        self.signals.send_input("spin", speed)
-
-    def set_bucket_rot_speed(self, speed: float):
-        self.signals.send_input("bucket_rot", speed)
-
-    def set_cyl_force_range(self, min_f: float, max_f: float, cyl_name: str):
-        vec = openplx.Math.Vec2.from_xy(min_f, max_f)
-        key = cyl_name.replace("_cyl", "") + "_force_range"
-        self.signals.send_input(key, vec)
-
-    def get_body_rot_position(self) -> float:
-        return self.signals.get_angle("spin_angle")
-
-    def get_bucket_rot_position(self) -> float:
-        return self.signals.get_angle("bucket_rot_angle")
-
-    def get_body_rot_speed(self) -> float:
-        return self.signals.get_output("spin_speed")
-
-    def get_bucket_rot_speed(self) -> float:
-        return self.signals.get_output("bucket_rot_speed")
-
-    def get_cylinder_speed(self, cyl_name: str) -> float:
-        return self.signals.get_output(f"{cyl_name}_speed")
-
-    def get_cylinder_position(self, cyl_name: str) -> float:
-        return self.signals.get_output(f"{cyl_name}_pos")
-
-    def get_cylinder_force(self, cyl_name: str) -> float:
-        return self.signals.get_output(f"{cyl_name}_force")
-
-    def get_cylinder_force_range(self, cyl_name: str):
-        return self.signals.get_output(f"{cyl_name}_force_range")
-
-    def get_frame_position(self, name: str):
-        return self.signals.get_output(f"{name}_frame_pos")
-
-    def get_frame_rpy(self, name: str):
-        return self.signals.get_output(f"{name}_frame_rpy")
 
     def _setup_track_visual(self, tracks: List):
         # [0.001].scale in the name scales the obj mesh

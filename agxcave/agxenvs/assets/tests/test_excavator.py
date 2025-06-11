@@ -36,18 +36,10 @@ class HeuristicStepListener(agxSDK.StepEventListener):
         # PRE_STEP_EVENT will call our .pre() before each step
         super().__init__()
         self.robot = robot
-        self.input_keys = ['_in_vel_l_boom_cyl',
-                           '_in_vel_r_boom_cyl',
-                           '_in_vel_arm_cyl',
-                           '_in_vel_bucket_cyl',
-                           '_in_vel_bucket_rot',
-                           '_in_vel_left_tilt_cyl',
-                           '_in_vel_right_tilt_cyl',
-                           ]
 
     def pre(self, time: float):
         action = heuristic_control_policy(time)
-        d_action = dict(zip(self.input_keys, action))
+        d_action = dict(zip(self.robot.cfg.input_signals, action))
 
         for key, value in d_action.items():
             self.robot.signals.send(key, value)
