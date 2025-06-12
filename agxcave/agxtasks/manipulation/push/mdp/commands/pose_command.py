@@ -67,5 +67,6 @@ class UniformPositionCommand(CommandTerm):
             return
         if debug_vis:
             pos = agx.Vec3(*self.command[:3].cpu().tolist())
-            self._marker = create_sphere_marker(self._env, pos)
-            self._env.sim.add(self._marker)
+            if not hasattr(self, "_marker"):
+                self._marker = create_sphere_marker(self._env, pos)
+                self._env.sim.add(self._marker)

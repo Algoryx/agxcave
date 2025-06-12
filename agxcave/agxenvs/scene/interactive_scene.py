@@ -45,7 +45,7 @@ class InteractiveScene:
         if self.terrain is not None:
             self.terrain.generate()
 
-        print("[DEBUG] Push scene initialization complete.")
+        print("[DEBUG] Scene initialization complete.")
 
     def _add_entities_from_cfg(self):
         """Instantiate everything that appears in cfg."""
@@ -77,12 +77,11 @@ class InteractiveScene:
                 continue
     def reset(self):
         """Reset the scene to its initial state."""
-        print("[DEBUG] Resetting Push scene...")
-        self._build_scene()
-        #for asset in self.assets.values():
-        #    if hasattr(asset, 'reset'):
-        #        asset.reset()
-#
+        print("[DEBUG] Resetting Interactive scene...")
+
+        for asset in self.assets.values():
+           if hasattr(asset, 'reset'):
+               asset.reset()
 
     def get_asset(self, name: str):
         """Return any asset by name."""

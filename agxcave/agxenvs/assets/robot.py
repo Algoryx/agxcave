@@ -7,6 +7,10 @@ from typing import TYPE_CHECKING
 
 import agx, agxCollide, agxUtil, agxOSG
 import agxPowerLine, agxDriveTrain
+from agxPythonModules.agxGym.envs.models.model_utils import (
+    reset_bodies,
+    reset_constraints,
+)
 
 from agxcave.agxenvs.assets.articulation import Articulation
 
@@ -178,6 +182,16 @@ class GenericRobot(Articulation):
                                                 tool_rb,
                                                 False)
 
+        # Save the initial transforms
+        self._init_transforms = [rb.getLocalTransform() for rb in self.bodies.values()]
+
+    def reset(self):
+        reset_bodies(self.bodies.values(), self._init_transforms)
+        reset_constraints(self.joints.values())
+        # Take a few simulation steps to get in a relaxed state
+        for _ in range(10):
+            self.sim.stepForward()
+        self.sim.setTimeStamp(0.0)  # type: ignore
 
     # --- convenience accessors for link bodies  -----------------
 
