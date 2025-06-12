@@ -20,26 +20,44 @@ from agxcave.agxenvs.assets.komatsu_excavator import KomatsuExcavator
 # Test controller
 # ----------------------------------------------------------------------
 def heuristic_control_policy(t: float) -> np.ndarray:
-    if   t < 2.0:    return np.array([ 0.1, 0.1, 0.0, 0.0, 0.0, 0.0, 0.0])
-    elif t < 5.0:    return np.array([ 0.0, 0.0, 0.1, 0.0, 0.0, 0.0, 0.0])
-    elif t < 8.0:    return np.array([ 0.0, 0.0, 0.0, 0.1, 0.0, 0.0, 0.0])
-    elif t < 11.0:   return np.array([ 0.0, 0.0, 0.0, 0.0, 0.5, 0.0, 0.0])
-    elif t < 12.0:   return np.array([ 0.0, 0.0, 0.0, 0.0, 0.0, 0.1, -0.1])
-    elif t < 13.0:   return np.array([ 0.0, 0.0, 0.0, 0.0, 0.0, -0.1, 0.1])
-    else:            return np.array([ 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0])
+    if t < 2.0:
+        return np.array([0.1, 0.1, 0.0, 0.0, 0.0, 0.0, 0.0])
+    elif t < 5.0:
+        return np.array([0.0, 0.0, 0.1, 0.0, 0.0, 0.0, 0.0])
+    elif t < 8.0:
+        return np.array([0.0, 0.0, 0.0, 0.1, 0.0, 0.0, 0.0])
+    elif t < 11.0:
+        return np.array([0.0, 0.0, 0.0, 0.0, 0.5, 0.0, 0.0])
+    elif t < 12.0:
+        return np.array([0.0, 0.0, 0.0, 0.0, 0.0, 0.1, -0.1])
+    elif t < 13.0:
+        return np.array([0.0, 0.0, 0.0, 0.0, 0.0, -0.1, 0.1])
+    else:
+        return np.array([0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0])
+
 
 class HeuristicStepListener(agxSDK.StepEventListener):
     """
     On every PRE_STEP, query sim time and drive the robot.
     """
+
     def __init__(self, robot):
         # PRE_STEP_EVENT will call our .pre() before each step
         super().__init__()
         self.robot = robot
+        self.input_signals = [
+            "in_vel_l_boom_cyl",
+            "in_vel_r_boom_cyl",
+            "in_vel_arm_cyl",
+            "in_vel_bucket_cyl",
+            "in_vel_bucket_rot",
+            "in_vel_l_tilt_cyl",
+            "in_vel_r_tilt_cyl",
+        ]
 
     def pre(self, time: float):
         action = heuristic_control_policy(time)
-        d_action = dict(zip(self.robot.cfg.input_signals, action))
+        d_action = dict(zip(self.input_signals, action))
 
         for key, value in d_action.items():
             self.robot.signals.send(key, value)
@@ -51,6 +69,7 @@ class HeuristicStepListener(agxSDK.StepEventListener):
                 print(f"{k}: {v}")
             else:
                 print(f"{k}: {v.x()}, {v.y()}, {v.z()}")
+
 
 # ----------------------------------------------------------------------
 # Camera helper
@@ -64,29 +83,30 @@ def apply_camera_data(app):
     camera_data.farClippingPlane = 5000
     app.applyCameraData(camera_data)
 
+
 # ----------------------------------------------------------------------
 # Scene builder
 # ----------------------------------------------------------------------
 def build_scene():
-    sim  = simulation()
+    sim = simulation()
     scene_root = root()
     apply_camera_data(application())
 
     # 1) Flat terrain @ z=0
     terr_cfg = TerrainGeneratorCfg(
-        terrain_type      = "generator",
-        terrain_generator = FlatTerrainCfg(
-        terrain_size_x = 30.0,
-        terrain_size_y = 30.0,
-        element_size   = 0.2,
-        terrain_material="DIRT_1",
-        height         = 0.0,
-        )
+        terrain_type="generator",
+        terrain_generator=FlatTerrainCfg(
+            terrain_size_x=30.0,
+            terrain_size_y=30.0,
+            element_size=0.2,
+            terrain_material="DIRT_1",
+            height=0.0,
+        ),
     )
     _ = TerrainGenerator(
-        cfg      = terr_cfg,
-        osg_root = scene_root,
-        sim      = sim,
+        cfg=terr_cfg,
+        osg_root=scene_root,
+        sim=sim,
     ).generate()
 
     # 2) Spawn the GenericRobot
@@ -105,7 +125,6 @@ def build_scene():
     # attach our listener
     listener = HeuristicStepListener(robot)
     sim.add(listener)
-
 
 
 init = init_app(
