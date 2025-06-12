@@ -89,7 +89,7 @@ class ExcavationEnvCfg(ManagerBasedEnvCfg):
     rewards: RewardsCfg = RewardsCfg()
     observations: ObservationsCfg = ObservationsCfg()
     terminations: TerminationsCfg = TerminationsCfg()
-    decimation: int = 2
+    decimation: int = 10
 
     # Optional
     # commands: CommandsCfg = CommandsCfg()

@@ -4,7 +4,7 @@
 from dataclasses import MISSING
 from agxcave.agxenvs.utils.configclass import configclass
 from agxcave.agxenvs.managers.manager_term_cfg import ActionTermCfg
-from .joint_actions import JointVelocityAction
+from .joint_actions import JointVelocityActionTerm
 
 @configclass
 class JointActionCfg(ActionTermCfg):
@@ -16,5 +16,5 @@ class JointActionCfg(ActionTermCfg):
 
 @configclass
 class JointVelocityActionCfg(JointActionCfg):
-    class_type: type =  JointVelocityAction
+    class_type: type =  JointVelocityActionTerm
     use_default_offset: bool = True

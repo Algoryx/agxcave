@@ -26,7 +26,6 @@ class JointActionTerm(ActionTerm):
         # hinges / bodies resolved via env.getObject(...)
         robot_cfg = SceneEntityCfg(cfg.asset_name)
         self.robot = env.scene.assets[robot_cfg.name]
-        self.handles = [self.robot.signals.inputs[n] for n in cfg.signal_names]
         self._num_joints: int = len(cfg.signal_names)
         # buffers
         self.raw  = torch.zeros(self.action_dim, device=self.device)
@@ -51,8 +50,8 @@ class JointActionTerm(ActionTerm):
         else:
             return torch.tensor(item, device=self.device).expand(self.action_dim)
 
-    def process_actions(self, a: torch.Tensor):
-        self.raw.copy_(a)
+    def process_actions(self, action: torch.Tensor):
+        self.raw.copy_(action)
         self.proc.copy_(self.raw * self.scale + self.offset)
         if self.clip_lo is not None:
             torch.clamp(self.proc, self.clip_lo, self.clip_hi, out=self.proc)
@@ -76,14 +75,9 @@ class JointActionTerm(ActionTerm):
 # ------------------------------------------------------------------ #
 #  velocity implementation
 # ------------------------------------------------------------------ #
-class JointVelocityAction(JointActionTerm):
+class JointVelocityActionTerm(JointActionTerm):
     cfg: JointVelocityActionCfg
 
-    # def __init__(self, cfg, env):
-    #     super().__init__(cfg, env)
-
     def apply_actions(self):
-        for h, v in zip(self.handles, self.proc.tolist()):
-            # print(h, v)
-            # print("act value", v)
-            pass
+        for key, value in zip(self.cfg.signal_names, self.proc.tolist()):
+            self.robot.signals.send(key, value)
