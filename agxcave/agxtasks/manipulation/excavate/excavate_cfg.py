@@ -73,10 +73,10 @@ class ObservationsCfg:
 @configclass
 class TerminationsCfg:
     # an externally-defined timeout (e.g. after 500 steps)
-    max_steps= TerminationTermCfg(
+    max_steps = TerminationTermCfg(
         func=terminations.time_out,
         time_out=True,
-        params={"limit": 300},
+        params={"limit": 100},
     )
 
 

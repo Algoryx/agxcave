@@ -1,127 +1,213 @@
 # Karam Daaboul | daaboul@fzi.de
+# Viktor Wiberg | viktor.wiberg@algoryx.com
 # Inspired by IsaacLab: https://github.com/isaac-sim/IsaacLab
 
 import math
+import logging
+from typing import Callable, Mapping, Type, Any, Optional
+import numpy as np
+
 import agxCollide
 import agxTerrain
 import agxOSG
 import agx
-import agxPythonModules.agxGym.envs.models.terrains as terrain_module
 
-from agxcave.agxenvs.sim.tools import sim as default_sim
+from agxPythonModules.agxGym.envs.models.terrains import (
+    TerrainModel,
+    GravelPile,
+    LargePile,
+    FlatTerrain,
+    SlopeTerrain,
+)
+from agxPythonModules.utils.environment import simulation
+from agxPythonModules.utils.numpy_utils import wrap_vector_as_numpy_array
 
-from .terrain_generator_cfg import *
+from .terrain_generator_cfg import (
+    TerrainGeneratorCfg,
+    HeightFieldCfg,
+    GravelPileCfg,
+    LargePileCfg,
+    FlatTerrainCfg,
+    SlopeTerrainCfg,
+    FlatFnCfg,
+    GaussianFnCfg,
+    SinusoidFnCfg,
+    RadialFnCfg,
+)
+from .heighfield_cfg import BaseHeightFnCfg
 
-# map generator‐type → class
-_GENERATORS = {
-    "gravel_pile": terrain_module.GravelPile,
-    "large_pile":  terrain_module.LargePile,
-    "flat":        terrain_module.FlatTerrain,
-    "slope":       terrain_module.SlopeTerrain,
+log = logging.getLogger(__name__)
+
+# Terrain modem map keyed by the cfg.type strings
+_TERRAIN_MODELS: Mapping[str, Type[TerrainModel]] = {
+    "gravel_pile": GravelPile,
+    "large_pile": LargePile,
+    "flat": FlatTerrain,
+    "slope": SlopeTerrain,
 }
 
-def build_height_fn(cfg):
-    """Given one of the HeightFnCfg’s, return f(x,y)->z."""
-    if isinstance(cfg, FlatFnCfg):
-        return lambda x, y: 0.0
 
-    if isinstance(cfg, GaussianFnCfg):
-        A, sx, sy = cfg.amplitude, cfg.sigma_x, cfg.sigma_y
-        cx, cy = cfg.center
-        def fn(x, y):
-            return A * math.exp(-((x-cx)**2/(2*sx**2) + (y-cy)**2/(2*sy**2)))
-        return fn
+def build_height_fn(cfg: BaseHeightFnCfg) -> Callable[[float, float], float]:
+    """
+    Given either a HeightFnCfg subclass *or* an instance, return f(x,y) -> z.
+    """
 
-    if isinstance(cfg, SinusoidFnCfg):
-        A, fx, fy = cfg.amplitude, cfg.freq_x, cfg.freq_y
-        return lambda x, y: A * (math.sin(fx*x) + math.sin(fy*y)) / 2.0
+    match cfg:
+        case FlatFnCfg():
+            return lambda x, y: 0.0
 
-    if isinstance(cfg, RadialFnCfg):
-        A, R, dR, n, ox = cfg.amplitude, cfg.R, cfg.deltaR, cfg.n, cfg.offset_x
-        def fn(x, y):
-            # copy your heightFunction2 logic with parameters
-            xx, yy = x/(cfg.R*0 + cfg.R), y/(cfg.R*0 + cfg.R)  # just example
-            # ... implement the same radial profile ...
-            r = (xx**2 + yy**2)**0.2
-            # (you’d fill in the full code here using A,R,dR,n,ox)
-            return A * max(0.0, 1 - r)  # placeholder
-        return fn
+        case GaussianFnCfg(amplitude=A, sigma_x=sx, sigma_y=sy, center=(cx, cy)):
 
-    raise ValueError(f"Unsupported height_fn type: {cfg.type}")
+            def gaussian(x: float, y: float) -> float:
+                dx = x - cx
+                dy = y - cy
+                return A * math.exp(
+                    -((dx * dx) / (2 * sx * sx) + (dy * dy) / (2 * sy * sy))
+                )
+
+            return gaussian
+
+        case SinusoidFnCfg(amplitude=A, freq_x=fx, freq_y=fy):
+            return lambda x, y: A * 0.5 * (math.sin(fx * x) + math.sin(fy * y))
+
+        case RadialFnCfg(amplitude=A, R=R, deltaR=dR, n=n, offset_x=ox):
+
+            def fn(x: float, y: float) -> float:
+                r = math.hypot(x, y)
+                return A * max(0.0, ((R + ox) - r) / dR) ** n
+
+            return fn
+
+        case _:
+            raise ValueError(f"Unsupported height-fn config: {cfg!r}")
 
 
 class TerrainGenerator:
-    def __init__(self, cfg: TerrainGeneratorCfg, osg_root=None, sim=None):
-        self.cfg      = cfg
-        self.sim      = sim      or default_sim()
+    def __init__(
+        self, cfg: TerrainGeneratorCfg, osg_root: Any = None, sim: Any = None
+    ) -> None:
+        self.cfg = cfg
+        self.sim = sim or simulation()
         self.osg_root = osg_root
 
-    def generate(self):
+        self.terrain: Optional[agxTerrain.Terrain] = None
+        self.renderer: Optional[agxOSG.TerrainVoxelRenderer] = None
+        self._initial_heights: Optional[np.ndarray] = None
+
+    def reset(self) -> None:
+        if self.terrain is None:
+            raise RuntimeError("reset() called before terrain was generated")
+
         gen = self.cfg.terrain_generator
-        if not isinstance(gen, (HeightFieldCfg, GravelPileCfg, LargePileCfg, FlatTerrainCfg, SlopeTerrainCfg)):
-            raise ValueError("terrain_generator must be one of the supported generator configs")
 
-        # --- HeightField case: build raw HeightField + AGX Terrain ---
         if isinstance(gen, HeightFieldCfg):
-            # 1) create the raw HF
-            res_x, res_y = gen.resolution
-            size_x, size_y = gen.size
-            hf = agxCollide.HeightField(res_x, res_y, size_x, size_y)
+            # restore exactly what you cached at generation time:
+            if self._initial_heights is None:
+                raise RuntimeError(
+                    "No initial heights stored; cannot reset heightfield."
+                )
+            hf = self.terrain.getResizedHeightField(1, 1)  # type: ignore[attr-defined]
+            arr = wrap_vector_as_numpy_array(hf, np.float64)
+            arr[:] = self._initial_heights
+            self.terrain.setHeights(hf, resetCompaction=True)
+        elif isinstance(self.terrain, TerrainModel):
+            self.terrain.reset()
+        else:
+            raise RuntimeError(f"Unknown terrain type: {type(self.terrain).__name__!r}")
 
-            f = build_height_fn(gen.height_fn)
-            for i in range(res_x):
-                x = (i/(res_x-1) - 0.5) * size_x
-                for j in range(res_y):
-                    y = (j/(res_y-1) - 0.5) * size_y
-                    hf.setHeight(i, j, f(x, y))
+        if self.renderer:
+            self.renderer.last(self.sim.getTimeStamp())
 
-            # 2) turn into an agxTerrain.Terrain
-            terr = agxTerrain.Terrain.createFromHeightField(hf, gen.base_height)
+    def generate(self) -> agxTerrain.Terrain | TerrainModel:
+        gen = self.cfg.terrain_generator
 
-            # 3) material & compaction (port of your _setup_material)
-            terr.loadLibraryMaterial(gen.library_material)
-            cp = terr.getTerrainMaterial().getCompactionProperties()
-            cp.setAngleOfReposeCompactionRate(25.0)
-            props = terr.getProperties()
-            props.setAvalancheDecayFraction(0.05)
-            props.setAvalancheMaxHeightGrowth(0.01)
-            props.setMaximumParticleActivationVolume(1.0)
-            props.setPenetrationForceVelocityScaling(2.5)
-            grid = terr.getTerrainGridControl()
-            for i in range(terr.getResolutionX()):
-                for j in range(terr.getResolutionY()):
-                    idx = agx.Vec2i(i, j)
-                    z   = grid.findSurfaceIndex(idx)
-                    while z > 0:
-                        grid.setCompaction(idx, z, 1.1)
-                        z -= 1
+        # 1) Heightfield
+        if isinstance(gen, HeightFieldCfg):
+            terr = self._build_heightfield(gen)
 
-            # 4) add physics
-            self.sim.add(terr)
+        # 2) Procedural
+        elif isinstance(
+            gen, (GravelPileCfg, LargePileCfg, FlatTerrainCfg, SlopeTerrainCfg)
+        ):
+            try:
+                cls = _TERRAIN_MODELS[gen.type]
+            except KeyError as exc:
+                raise ValueError(f"Unknown procedural type: {gen.type!r}") from exc
+            # Ignore 'type' attribute
+            params = {k: v for k, v in vars(gen).items() if k != "type"}
+            terr = cls(**params)
 
-            # 5) voxel renderer
-            if self.osg_root:
+        else:
+            raise ValueError(f"Unsupported terrain_generator: {type(gen).__name__}")
+
+        # add to sim
+        self.terrain = terr
+        self.sim.add(terr)
+
+        # attach (or reuse) OSG renderer
+        if self.osg_root:
+            if isinstance(terr, TerrainModel):
+                self.renderer = terr.create_or_get_renderer(self.osg_root)
+                self.sim.add(self.renderer)
+            else:
                 r = agxOSG.TerrainVoxelRenderer(terr, self.osg_root)
-                # Enaple  height‐dependent coloring 
-                # r.setRenderHeights(True, agx.RangeReal(-1.25, 1.25))
-                # disable height‐dependent coloring
+                # your preferred defaults:
                 r.setRenderHeights(False)
                 r.setRenderSoilParticlesMesh(True)
                 r.setRenderCompaction(True, agx.RangeReal(0.85, 1.15))
                 self.sim.add(r)
-            return terr
+                self.renderer = r
 
-        # --- Other procedural terrains ---
-        cls    = _GENERATORS[gen.type]
-        params = {k: v for k, v in gen.__dict__.items() if k != "type"}
-        terrain = cls(**params)
+        return terr
 
-        # add physics body (TerrainModel is a subclass of agxTerrain.Terrain)
-        self.sim.add(terrain)
+    def _build_heightfield(self, gen: HeightFieldCfg) -> agxTerrain.Terrain:
+        # 1) make raw HeightField
+        rx, ry = gen.resolution
+        sx, sy = gen.size
+        hf = agxCollide.HeightField(rx, ry, sx, sy)
 
-        # attach its renderer
-        if self.osg_root:
-            renderer = terrain.create_or_get_renderer(self.osg_root)
-            self.sim.add(renderer)
+        # 2) fill heights
+        xs = np.linspace(-sx / 2, sx / 2, rx)
+        ys = np.linspace(-sy / 2, sy / 2, ry)
+        f = build_height_fn(gen.height_fn)
+        for i, x in enumerate(xs):
+            for j, y in enumerate(ys):
+                hf.setHeight(i, j, f(x, y))  # type: ignore
 
-        return terrain
+        # 3) wrap as agxTerrain.Terrain
+        terr = agxTerrain.Terrain.createFromHeightField(hf, gen.base_height)
+        self._configure_material(terr, gen.library_material)
+        self._compact_field(terr)
+
+        rf = terr.getResizedHeightField(1, 1)  # type: ignore[attr-defined]
+        self._initial_heights = wrap_vector_as_numpy_array(rf, np.float64).copy()
+
+        return terr
+
+    def _build_procedural(
+        self, gen: GravelPileCfg | LargePileCfg | FlatTerrainCfg | SlopeTerrainCfg
+    ) -> TerrainModel:
+        ctor = _TERRAIN_MODELS[gen.type]
+        params = {k: v for k, v in vars(gen).items() if k != "type"}
+        return ctor(**params)
+
+    # TODO We might want to have this configurable and not hardcoded.
+    def _configure_material(self, terr: agxTerrain.Terrain, mat: str) -> None:
+        terr.loadLibraryMaterial(mat)
+        cp = terr.getTerrainMaterial().getCompactionProperties()
+        cp.setAngleOfReposeCompactionRate(25.0)
+        props = terr.getProperties()
+        props.setAvalancheDecayFraction(0.05)
+        props.setAvalancheMaxHeightGrowth(0.01)
+        props.setMaximumParticleActivationVolume(1.0)
+        props.setPenetrationForceVelocityScaling(2.5)
+
+    def _compact_field(self, terr: agxTerrain.Terrain) -> None:
+        grid = terr.getTerrainGridControl()
+        for i in range(terr.getResolutionX()):
+            for j in range(terr.getResolutionY()):
+                idx = agx.Vec2i(i, j)
+                z = grid.findSurfaceIndex(idx)
+                while z > 0:
+                    grid.setCompaction(idx, z, 1.1)
+                    z -= 1

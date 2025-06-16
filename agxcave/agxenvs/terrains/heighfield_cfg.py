@@ -42,5 +42,3 @@ class RadialFnCfg(BaseHeightFnCfg):
 
 # union of all supported height-fn configs
 HeightFnCfg = FlatFnCfg | GaussianFnCfg | SinusoidFnCfg | RadialFnCfg
-
-
