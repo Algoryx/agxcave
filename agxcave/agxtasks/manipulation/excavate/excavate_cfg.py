@@ -9,34 +9,42 @@ from agxcave.agxenvs.managers import ObservationTermCfg, ObservationGroupCfg
 from agxcave.agxenvs.managers import TerminationTermCfg
 from agxcave.agxenvs.sim import SimulationCfg
 from agxcave.agxenvs.scene import InteractiveSceneCfg
-from agxcave.agxenvs.common import VIEWER_CFG
+from agxcave.agxenvs.common import ViewerCfg
 from agxcave.agxenvs.assets.komatsu_excavator_cfg import KOMATSU_EXCAVATOR_CFG
-from agxcave.agxenvs.terrains import TerrainGeneratorCfg, FlatTerrainCfg
+from agxcave.agxenvs.terrains import TerrainGeneratorCfg
 from agxcave.agxtasks.manipulation.excavate.mdp import JointVelocityActionCfg
 import agxcave.agxenvs.mdp.terminations as terminations
 
 # from agxcave.agxenvs.managers.scene_entity_cfg import SceneEntityCfg
 
+from agxcave.agxenvs.terrains import HeightFieldCfg
+from agxcave.agxenvs.terrains.heighfield_cfg import GaussianFnCfg
+
 
 @configclass
 class ExcavateSceneCfg(InteractiveSceneCfg):
-    viewer = VIEWER_CFG
+    viewer = ViewerCfg(
+        eye=(16, 3, 5),
+        center=(1, 3, 2),
+        up=(0, 0, 1),
+    )
     robot = KOMATSU_EXCAVATOR_CFG
     terrain = TerrainGeneratorCfg(
         terrain_type="generator",
-        terrain_generator=FlatTerrainCfg(
-            terrain_size_x=30,
-            terrain_size_y=30,
-            element_size=0.2,
-            terrain_material="DIRT_1",
-            height=0.0,
+        terrain_generator=HeightFieldCfg(
+            terrain_material="GRAVEL_1",
+            height_fn_cfg=GaussianFnCfg(
+                amplitude=1,
+                center=(0.0, 5.0),
+                sigma_x=2.0,
+                sigma_y=1.0,
+            ),
         ),
     )
 
 
 @configclass
 class ActionCfg:
-    # a single 1-D term that controls hinge "bottomMiddle"
     joint_velocity = JointVelocityActionCfg(
         asset_name="robot",
         signal_names=[
@@ -63,8 +71,6 @@ class RewardsCfg:
 class ObservationsCfg:
     @configclass
     class PolicyCfg(ObservationGroupCfg):
-        """Concatenated observation vector for the SAC policy."""
-
         joint_dummy = ObservationTermCfg(
             func=lambda: torch.tensor(1),
         )
@@ -72,7 +78,7 @@ class ObservationsCfg:
 
 @configclass
 class TerminationsCfg:
-    # an externally-defined timeout (e.g. after 500 steps)
+    # an externally-defined timeout (e.g. after 100 steps)
     max_steps = TerminationTermCfg(
         func=terminations.time_out,
         time_out=True,
