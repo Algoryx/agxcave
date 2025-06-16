@@ -37,6 +37,7 @@ python scripts/random_agent.py --task RobotPush-v1 --episodes 5
   - Available options:
     - `RobotPush-v1`: Standard robot pushing environment
     - `RobotPushSafe-v1`: Safe version with additional safety constraints
+    - `Excavate-v1`: WIP environment for excavation using the Komatsu PC138US. Observations and rewards are currently dummy.
 
 * `--episodes` (optional)
   - Number of episodes to run
