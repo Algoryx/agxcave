@@ -24,8 +24,9 @@ class ManagerBasedEnvCfg:
     costs: object | None = None
     events: object | None = None
     commands: object | None = None
+    teleoperation: object | None = None
     seed: Optional[int] = None
-
+    
     def validate(self):
         assert self.scene is not None,        "scene cfg required"
         assert self.observations is not None, "observations cfg required"

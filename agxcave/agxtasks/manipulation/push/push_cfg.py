@@ -16,6 +16,7 @@ from agxcave.agxenvs.assets.robot_cfg import GENERIC_ROBOT_CFG
 from agxcave.agxenvs.assets           import MeshObjectCfg
 from agxcave.agxenvs.terrains         import TerrainGeneratorCfg, FlatTerrainCfg
 from agxcave.agxenvs.common           import VIEWER_CFG
+from agxcave.agxenvs.ui import KeyboardControlCfg
 from agxcave.agxenvs.sensors          import CameraSensorCfg
 from agxcave.agxenvs.utils.configclass import configclass
 import agxcave.agxtasks.manipulation.push.mdp as mdp
@@ -36,20 +37,20 @@ class ReachSceneCfg(InteractiveSceneCfg):
             height=0.0
         )    
     )   
-    camera_rgb = CameraSensorCfg(
-        eye = ( 1.0, -3.0,  2.0), 
-        center =( 1.0,  0.0,  1.0),
-        up = ( 0.0,  0.0,  1.0),
-        fovy       = 50.0, 
-        depth_camera=False)
-    
-    camera_depth = CameraSensorCfg(
-        eye = ( 1.0, -3.0,  2.0), 
-        center =( 1.0,  0.0,  1.0),
-        up = ( 0.0,  0.0,  1.0),
-        fovy       = 50.0,        
-        depth_camera = True
-    )
+    #camera_rgb = CameraSensorCfg(
+    #    eye = ( 1.0, -3.0,  2.0), 
+    #    center =( 1.0,  0.0,  1.0),
+    #    up = ( 0.0,  0.0,  1.0),
+    #    fovy       = 50.0, 
+    #    depth_camera=False)
+    #
+    #camera_depth = CameraSensorCfg(
+    #    eye = ( 1.0, -3.0,  2.0), 
+    #    center =( 1.0,  0.0,  1.0),
+    #    up = ( 0.0,  0.0,  1.0),
+    #    fovy       = 50.0,        
+    #    depth_camera = True
+    #)
 
    #stone = MeshObjectCfg(
    #    name       = "stone",
@@ -160,7 +161,7 @@ class ObservationsCfg:
 
     # Single observation group consumed by the policy network
     policy: PolicyCfg = PolicyCfg()
-    camera: CameraCfg = CameraCfg()
+    #camera: CameraCfg = CameraCfg()
 
 # 6) termination-manager configuration --------------------------------------
 @configclass
@@ -221,6 +222,27 @@ class EventsCfg:
         },
     )
 
+# 7) keyboard-manager configuration --------------------------------------
+@configclass
+class KeyboardCfg:
+    keyboard_control = KeyboardControlCfg(
+        joint_mappings={
+            "bottomMiddle": KeyboardControlCfg.JointKeyMappingCfg(
+                key_positive='s',
+                key_negative='x',
+                doc="Bottom Middle Joint - 's'/'x' for positive/negative",
+                max_value=1.0,
+                min_value=0.0
+            ),
+            "middleTop": KeyboardControlCfg.JointKeyMappingCfg(
+                key_positive='a',
+                key_negative='d',
+                doc="Middle Top Joint - 'a'/'d' for positive/negative",
+                max_value=1.0,
+                min_value=0.0
+            )
+        }
+    )
 
 @configclass
 class RobotPushingEnvCfg(ManagerBasedEnvCfg):
@@ -230,6 +252,7 @@ class RobotPushingEnvCfg(ManagerBasedEnvCfg):
     commands: CommandsCfg = CommandsCfg()
     rewards: RewardsCfg = RewardsCfg()
     terminations: TerminationsCfg = TerminationsCfg()
+    teleoperation: KeyboardCfg = KeyboardCfg()
     #events: EventsCfg = EventsCfg()
     sim: SimulationCfg = SimulationCfg(dt=1/120, headless=False)
     decimation: int = 2

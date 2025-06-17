@@ -13,6 +13,7 @@ from agxcave.agxenvs.managers import (
     ActionManager, ObservationManager, RewardManager,
     CostManager, CommandManager, TerminationManager, EventManager
 )
+from agxcave.agxenvs.ui import KeyboardControl
 from .manger_based_env_cfg import ManagerBasedEnvCfg
 
 
@@ -70,8 +71,16 @@ class ManagerBasedEnv(gym.Env):
             self.termination_manager = TerminationManager(cfg.terminations, self)
             print("[INFO] Termination Manager:", self.termination_manager)
         else:
-            self.termination_manager = None
-    
+            self.termination_manager = None # type: ignore
+
+        # Initialize keyboard control if teleoperation is enabled
+        if cfg.teleoperation is not None:
+            self.teleop = KeyboardControl(cfg.teleoperation.keyboard_control)
+            print("\nKeyboard Control Configuration:")
+            print(self.teleop)
+        else:
+            self.teleop = None
+
         # ────────────────────────────────────────────────────────────────────
         # 2) Internal buffers & counters
         # ────────────────────────────────────────────────────────────────────
@@ -82,6 +91,7 @@ class ManagerBasedEnv(gym.Env):
         self._sim_step_count = 0
         self.step_count      = 0
         self._closed         = False
+        self._last_obs       = None  # Cache for idle frames
         # ────────────────────────────────────────────────────────────────────
         # 3) Build Gym-compatible spaces
         # ────────────────────────────────────────────────────────────────────
@@ -93,7 +103,6 @@ class ManagerBasedEnv(gym.Env):
     #  Required Gym API
     # ────────────────────────────────────────────────────────────────────────────
     def reset(self, *, seed: Optional[int] = None, options=None):
-
         # 1) Seed the RNG if provided
         if seed is not None:
             ManagerBasedEnv.seed(seed)
@@ -104,13 +113,7 @@ class ManagerBasedEnv(gym.Env):
         # 3) Reset the AGX simulation itself: destroy all AGX bodies, constraints, etc., then re-init
         self.scene.reset()
 
-        # Print what assets exist after scene reset
-
-        # 4) Advance one simulation step (with rendering) so that sensors re‐attach to new bodies
-        # print("[RESET] Stepping simulation one step for sensor binding")
-        # self._sim_ctx.step(render=True)  # (uncomment if needed)
-
-        # 5) Reset all managers (in any order)
+        # 4) Reset all managers (in any order)
         if self.command_manager:
             self.command_manager.reset()
         if self.action_manager:
@@ -125,8 +128,10 @@ class ManagerBasedEnv(gym.Env):
             self.event_manager.reset()
         if self.termination_manager:
             self.termination_manager.reset()
+        if self.teleop:
+            self.teleop.reset()
 
-        # 6) Compute initial observation and reward/cost (dt=0.0 indicates "instantaneous" reset)
+        # 5) Compute initial observation and reward/cost (dt=0.0 indicates "instantaneous" reset)
         self.obs_buf = self.observation_manager.compute()
         if self.reward_manager:
             self.reward = self.reward_manager.compute(dt=0.0)
@@ -135,50 +140,74 @@ class ManagerBasedEnv(gym.Env):
 
         info = {"cost": self.cost_buf} if self.cost_manager else {}
         self.step_count = 0
+        self._last_obs = self.obs_buf
         return self.obs_buf, info
 
-    def step(self, action: np.ndarray | torch.Tensor):
-        # 1) Process action
-        if self.action_manager:
-            self.action_manager.process_action(torch.as_tensor(action).to(self.device))
+    def step(self, action: np.ndarray | torch.Tensor | None):
+        # Handle keyboard control if enabled
+        if self.teleop is not None:
+            # Check for Ctrl+C
+            if self.teleop.should_close():
+                print("Closing application...")
+                self.close()
+                raise SystemExit(0)
 
-        # 2) “Inner physics loop” = apply + possibly draw + step + scene.update
+            # Get keyboard action
+            kb_action = self.teleop.get_action()
+            human_on = bool(np.any(kb_action))
+
+            # Use keyboard action if any key is pressed
+            if human_on:
+                action = torch.as_tensor(kb_action, device=self.device, dtype=torch.float32)
+                info = {"keyboard_override": 1, "keyboard_action": kb_action}
+            else:
+                info = {"keyboard_override": 0}
+        else:
+            info = {}
+
+        # If no action is provided, we don't need to compute observations, rewards, costs, events
+        if action is None:
+            # Advance one physics step of the simulation
+            self._sim_ctx.step(render=True)
+            return self._last_obs, 0.0, False, False, info
+
+        # Process action if provided, from keyboard or from agent
+        self.action_manager.process_action(torch.as_tensor(action).to(self.device))
+
+        # "Inner physics loop" = apply + possibly draw + step + scene.update
         for _ in range(self.cfg.decimation):
             self._sim_step_count += 1
             if self.action_manager:
                 self.action_manager.apply_action()
+
             # Decide whether to render this step
             do_render = True
             if (self._sim_step_count % self.cfg.sim.render_interval) == 0 \
                and (self.cfg.sim.render_mode is not None):
                 do_render = True
-
-            # Let the scene run any per-step logic (e.g. moving cameras, sensors, contacts)
-            #self.scene.update(self.physics_dt)
-
+                
             # Advance one physics step (with optional OSG draw)
             self._sim_ctx.step(render=do_render)
-
-
-        # 3) Post‐step: recompute observations, rewards, costs, events
+        
+        # Post‐step: recompute observations, rewards, costs, events
         self.obs_buf = self.observation_manager.compute()
-
         if self.reward_manager:
             self.reward = self.reward_manager.compute(dt=self.step_dt)
         if self.cost_manager:
             self.cost_buf = self.cost_manager.compute(dt=self.step_dt)
+            info["cost"] = self.cost_buf
         if self.command_manager:
             self.command_manager.compute(dt=self.step_dt)
 
-        # 4) Termination check
+        # Termination check
         terminated = False
-        truncated  = False
+        truncated = False
         if self.termination_manager:
             _ = self.termination_manager.compute()
             terminated = self.termination_manager.terminated
-            truncated  = self.termination_manager.time_outs
+            truncated = self.termination_manager.time_outs
 
-        info = {"cost": self.cost_buf} if self.cost_manager else {}
+        self._last_obs = self.obs_buf
         self.step_count += 1
         return self.obs_buf, float(self.reward), terminated, truncated, info
 
@@ -214,7 +243,7 @@ class ManagerBasedEnv(gym.Env):
             for attr in (
                 "action_manager", "observation_manager", "reward_manager",
                 "cost_manager", "command_manager", "event_manager", "termination_manager",
-                "scene"
+                "scene", "teleop"
             ):
                 if hasattr(self, attr):
                     delattr(self, attr)
