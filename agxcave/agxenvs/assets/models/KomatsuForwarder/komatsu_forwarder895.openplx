@@ -1,0 +1,139 @@
+import @"Forwarder_895.agx" as Forwarder895Basic
+
+const TireMaterial is Physics.Charges.Material:
+    unique_name: "Forwarder895_TireMaterial"
+
+FowarderCylinder is Physics3D.System:
+    main_prismatic is Physics3D.Interactions.Prismatic
+
+    cyl_motor is Physics3D.Interactions.LinearVelocityMotor:
+        charges: main_prismatic.charges
+        target_speed: 0
+        min_effort: -1000000
+        max_effort: 1000000
+        zero_speed_as_spring: true
+        force_output.enabled: true
+        force_range_output.enabled: true
+    
+    cyl_range is Physics3D.Interactions.LinearRange:
+        charges: main_prismatic.charges
+
+Forwarder895 is Forwarder895Basic:
+    with ForwarderSignalInterfaceTrait
+    # Front Tires
+    FrontTire_fr:
+        FrontTire_fr_CollisionCylinder_1.material: TireMaterial
+    RearTire_fr:
+        RearTire_fr_CollisionCylinder_1.material: TireMaterial
+    FrontTire_fl:
+        FrontTire_fl_CollisionCylinder_1.material: TireMaterial
+    RearTire_fl:
+        RearTire_fl_CollisionCylinder_1.material: TireMaterial
+    
+    # Rear tires
+    FrontTire_rr:
+        FrontTire_rr_CollisionCylinder_1.material: TireMaterial
+    RearTire_rr:
+        RearTire_rr_CollisionCylinder_1.material: TireMaterial
+    FrontTire_rl:
+        FrontTire_rl_CollisionCylinder_1.material: TireMaterial
+    RearTire_rl:
+        RearTire_rl_CollisionCylinder_1.material: TireMaterial
+
+    FrontFrame:
+        linear_velocity_world_output.enabled: true
+        position_output.enabled: true
+
+    hinge_front_frame_articulate_upper:
+        angle_output.enabled: true
+        angular_velocity_output.enabled: true
+    hinge_front_frame_articulate_upper_motor:
+        enabled: true
+        min_effort: -1000000
+        max_effort: 1000000
+    
+    hinge_rear_frame_articulate:
+        friction becomes Physics.Interactions.Dissipation.DryScaleBoxFriction:
+            coefficient: 0.4
+
+    drive_train is DriveTrain:
+        diff_gear_ratio: 6.0
+        forward_gear_ratio: 3.0
+
+    # Set up cylinders
+    prismatic_crane:
+        position_output.enabled: true
+        velocity_output.enabled: true
+    crane_cyl is FowarderCylinder:
+        main_prismatic: prismatic_crane
+        cyl_range:
+            start: 0
+            end: 0.65
+    
+    prismatic_crane_top:
+        position_output.enabled: true
+        velocity_output.enabled: true
+    crane_top_cyl is FowarderCylinder:
+        main_prismatic: prismatic_crane_top
+        cyl_range:
+            start: -0.92
+            end: 0.07
+
+    prismatic_crane_extend:
+        position_output.enabled: true
+        velocity_output.enabled: true
+    crane_extend_cyl is FowarderCylinder:
+        main_prismatic: prismatic_crane_extend
+        cyl_range:
+            start: -2.35
+            end: 0.0
+
+    # Hinge ranges
+    gripper_top_range is Physics3D.Interactions.RotationalRange:
+        charges: hinge_gripper_top.charges
+        start: -0.104720
+        end: 4.084070
+    gripper_swing_range is Physics3D.Interactions.RotationalRange:
+        charges: hinge_gripper_swing.charges
+        start: -1.605703
+        end: 1.605703
+    gripper_inner_range is Physics3D.Interactions.RotationalRange:
+        charges: hinge_gripper_inner.charges
+        start: -3.141592
+        end: 0
+    gripper_outer_range is Physics3D.Interactions.RotationalRange:
+        charges: hinge_gripper_outer.charges
+        start: -3.141592
+        end: 0
+
+    # Gripper control
+    hinge_gripper_inner:
+        angle_output.enabled: true
+        angular_velocity_output.enabled: true
+    gripper_control_motor is Physics3D.Interactions.RotationalVelocityMotor:
+        charges: hinge_gripper_inner.charges
+        min_effort: -10000
+        max_effort: 10000
+
+    hinge_gripper_rotate:
+        angle_output.enabled: true
+        angular_velocity_output.enabled: true
+    gripper_rotate_motor is Physics3D.Interactions.RotationalVelocityMotor:
+        charges: hinge_gripper_rotate.charges
+        min_effort: -10000
+        max_effort: 10000
+
+    hinge_crane_base_rotation:
+        angle_output.enabled: true
+        angular_velocity_output.enabled: true
+    crane_base_rotation_motor is Physics3D.Interactions.RotationalVelocityMotor:
+        charges: hinge_crane_base_rotation.charges
+        min_effort: -10000
+        max_effort: 10000
+
+    #Add gripper hinge friction
+    friction_coefficient is Real: 0.01
+    hinge_gripper_top.friction becomes Physics.Interactions.Dissipation.DryScaleBoxFriction:
+            coefficient: friction_coefficient
+    hinge_gripper_swing.friction becomes Physics.Interactions.Dissipation.DryScaleBoxFriction:
+            coefficient: friction_coefficient

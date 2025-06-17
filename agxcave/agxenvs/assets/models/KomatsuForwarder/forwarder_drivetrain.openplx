@@ -1,0 +1,45 @@
+ForwarderShaft is DriveTrain.Shaft:
+    inertia.inertia: 1.0
+
+DriveTrain is Physics3D.System:
+    diff_gear_ratio is Real
+    forward_gear_ratio is Real
+
+    engine_gear_box_shaft is ForwarderShaft
+    gear_box_center_diff_shaft is ForwarderShaft
+    diff_front_shaft is ForwarderShaft
+    diff_rear_shaft is ForwarderShaft
+    diff_shaft_fl is ForwarderShaft
+    diff_shaft_fr is ForwarderShaft
+    diff_shaft_rl is ForwarderShaft
+    diff_shaft_rr is ForwarderShaft
+
+    engine is Physics1D.Interactions.RotationalVelocityMotor:
+        target_speed: 0.0
+        charges: [engine_gear_box_shaft.input]
+        torque_output.enabled: true
+    
+    gear_box is DriveTrain.GearBox:
+        forward_gears: [forward_gear_ratio]
+        reverse_gears: [forward_gear_ratio]
+        initial_gear: 0
+        charges: [engine_gear_box_shaft.output, gear_box_center_diff_shaft.input]
+
+    center_diff is DriveTrain.Differential:
+        gear_ratio: 1.0
+        drive_shaft: gear_box_center_diff_shaft
+        left_axle_shaft: diff_front_shaft
+        right_axle_shaft: diff_rear_shaft
+        locked_up: true
+    
+    front_diff is DriveTrain.Differential:
+        drive_shaft: diff_front_shaft
+        left_axle_shaft: diff_shaft_fl
+        right_axle_shaft: diff_shaft_fr
+        gear_ratio: diff_gear_ratio
+    
+    rear_diff is DriveTrain.Differential:
+        drive_shaft: diff_rear_shaft
+        left_axle_shaft: diff_shaft_rl
+        right_axle_shaft: diff_shaft_rr
+        gear_ratio: diff_gear_ratio
