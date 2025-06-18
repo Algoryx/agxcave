@@ -14,6 +14,7 @@ from agxcave.agxenvs.managers.manager_term_cfg import RewardTermCfg
 if TYPE_CHECKING:
     from agxcave.agxenvs import ManagerBasedEnv
 
+
 class RewardManager(ManagerBase):
     """Manager for computing reward signals in a single-env AGX world."""
     def __init__(self, cfg: object, env: ManagerBasedEnv):
