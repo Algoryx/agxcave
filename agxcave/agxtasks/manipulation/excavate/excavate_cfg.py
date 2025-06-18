@@ -1,6 +1,7 @@
 # Viktor Wiberg | viktor.wiberg@algoryx.com
 
 import torch  # TODO remove later
+import agxSDK
 
 from agxcave.agxenvs.utils.configclass import configclass
 from agxcave.agxenvs import ManagerBasedEnvCfg
@@ -11,9 +12,12 @@ from agxcave.agxenvs.sim import SimulationCfg
 from agxcave.agxenvs.scene import InteractiveSceneCfg
 from agxcave.agxenvs.common import ViewerCfg
 from agxcave.agxenvs.assets.komatsu_excavator_cfg import KOMATSU_EXCAVATOR_CFG
+from agxcave.agxenvs.ui import KeyboardControlCfg
+import agxcave.agxenvs.assets.models.KomatsuExcavator.control_signals as ctrl_sgns
 from agxcave.agxenvs.terrains import TerrainGeneratorCfg
-from agxcave.agxtasks.manipulation.excavate.mdp import JointVelocityActionCfg
-import agxcave.agxenvs.mdp.terminations as terminations
+from agxcave.agxtasks.manipulation.excavate.mdp import JointActionCfg
+from agxcave.agxtasks.manipulation.excavate.mdp import JointActionTerm
+from agxcave.agxenvs.mdp import terminations
 
 # from agxcave.agxenvs.managers.scene_entity_cfg import SceneEntityCfg
 
@@ -45,17 +49,39 @@ class ExcavateSceneCfg(InteractiveSceneCfg):
 
 @configclass
 class ActionCfg:
-    joint_velocity = JointVelocityActionCfg(
+    boom = JointActionCfg(
         asset_name="robot",
-        signal_names=[
-            "in_vel_l_boom_cyl",
-            "in_vel_r_boom_cyl",
-            "in_vel_arm_cyl",
-            "in_vel_bucket_cyl",
-            "in_vel_bucket_rot",
-            "in_vel_l_tilt_cyl",
-            "in_vel_r_tilt_cyl",
-        ],  # MUST match signal interface in excavator.openplx
+        class_type=JointActionTerm,
+        control_signal=ctrl_sgns.boom_velocity_input,
+        scale=0.1,
+        clip=(-0.5, 0.5),
+    )
+    arm = JointActionCfg(
+        asset_name="robot",
+        class_type=JointActionTerm,
+        control_signal=ctrl_sgns.arm_velocity_input,
+        scale=0.1,
+        clip=(-0.5, 0.5),
+    )
+    bucket_curl = JointActionCfg(
+        asset_name="robot",
+        class_type=JointActionTerm,
+        control_signal=ctrl_sgns.bucket_curl_velocity_input,
+        scale=0.1,
+        clip=None,
+    )
+    bucket_rot = JointActionCfg(
+        asset_name="robot",
+        class_type=JointActionTerm,
+        control_signal=ctrl_sgns.bucket_rot_velocty_input,
+        scale=0.3,
+        clip=(-0.9, 0.9),
+    )
+    bucket_tilt = JointActionCfg(
+        asset_name="robot",
+        class_type=JointActionTerm,
+        control_signal=ctrl_sgns.bucket_tilt_velocity_input,
+        scale=0.1,
     )
 
 
@@ -85,6 +111,49 @@ class TerminationsCfg:
         params={"limit": 100},
     )
 
+@configclass
+class KeyboardCfg:
+    keyboard_control = KeyboardControlCfg(
+        joint_mappings={
+            "Boom": KeyboardControlCfg.JointKeyMappingCfg(
+                key_positive=agxSDK.GuiEventListener.KEY_F1,
+                key_negative=agxSDK.GuiEventListener.KEY_F2,
+                doc="Boom - 'F1'/'F2' for positive/negative",
+                max_value=1.0,
+                min_value=0.0
+            ),
+            "Arm": KeyboardControlCfg.JointKeyMappingCfg(
+                key_positive=agxSDK.GuiEventListener.KEY_F3,
+                key_negative=agxSDK.GuiEventListener.KEY_F4,
+                doc="Arm - 'F3'/'F4' for positive/negative",
+                max_value=1.0,
+                min_value=0.0
+            ),
+            "Bucket": KeyboardControlCfg.JointKeyMappingCfg(
+                key_positive=agxSDK.GuiEventListener.KEY_F5,
+                key_negative=agxSDK.GuiEventListener.KEY_F6,
+                doc="Bucket curl - 'F5'/'F6' for positive/negative",
+                max_value=1.0,
+                min_value=0.0
+            ),
+            "Bucket_rot": KeyboardControlCfg.JointKeyMappingCfg(
+                key_positive='a',
+                key_negative='z',
+                doc="Bucket rot - 'a'/'z' for positive/negative",
+                max_value=1.0,
+                min_value=0.0
+            ),
+            "Bucket_tilt": KeyboardControlCfg.JointKeyMappingCfg(
+                key_positive=agxSDK.GuiEventListener.KEY_F7,
+                key_negative=agxSDK.GuiEventListener.KEY_F8,
+                doc="Bucket tilt - 'F7'/'F8' for positive/negative",
+                max_value=1.0,
+                min_value=0.0
+            )
+        }
+    )
+
+
 
 @configclass
 class ExcavationEnvCfg(ManagerBasedEnvCfg):
@@ -98,6 +167,6 @@ class ExcavationEnvCfg(ManagerBasedEnvCfg):
     decimation: int = 10
 
     # Optional
+    teleoperation: KeyboardCfg = KeyboardCfg()
     # commands: CommandsCfg = CommandsCfg()
-    # teleoperation: KeyboardCfg = KeyboardCfg()
     # events: EventsCfg = EventsCfg()

@@ -6,7 +6,8 @@ import time
 from functools import partial
 from typing import Callable
 import numpy as np
-import sys
+
+import agxOSG
 from agxPythonModules.utils.callbacks import KeyboardCallback as Input
 
 from .keyboard_control_cfg import KeyboardControlCfg
@@ -25,16 +26,18 @@ class KeyboardControl:
     """
 
     # ------------------------------------------------------------------ init
-    def __init__(self, cfg: KeyboardControlCfg):
+    def __init__(
+        self, cfg: KeyboardControlCfg, app: agxOSG.ExampleApplication | None = None
+    ):
         self.cfg = cfg
-        self._last_update: float = 0.0  
+        self._last_update: float = 0.0
         # runtime state
         # Whether the key is currently pressed for each joint.
-        self._pressed: dict[str, bool]   = {j: False for j in cfg.joint_mappings}
+        self._pressed: dict[str, bool] = {j: False for j in cfg.joint_mappings}
         # Time of last press for each joint.
-        self._press_ts: dict[str, float] = {j: 0.0   for j in cfg.joint_mappings}
+        self._press_ts: dict[str, float] = {j: 0.0 for j in cfg.joint_mappings}
         # Direction (+1 or -1) indicating positive or negative movement.
-        self._sign:     dict[str, float] = {j: 0.0   for j in cfg.joint_mappings}
+        self._sign: dict[str, float] = {j: 0.0 for j in cfg.joint_mappings}
         self._should_close: bool = False
         # user callbacks (e.g. "R" to reset env)
         self._callbacks: dict[str, Callable] = {}
@@ -51,13 +54,14 @@ class KeyboardControl:
                 key=jm.key_negative,
                 callback=partial(self._on_key, joint=joint, direction=-1.0),
             )
-            
+
         # Add Ctrl+X to close
-        Input.bind(
-            name="close_app",
-            key="q",
-            callback=self._on_close
-        )
+        Input.bind(name="close_app", key="q", callback=self._on_close)
+
+        if app:
+            sd = app.getSceneDecorator()
+            app.getSceneDecorator().setFontSize(sd.getFontSize() / 2)
+            Input.printBindings(scene_decorator=sd)
 
     # fancy str (optional)
     def __str__(self):
@@ -77,9 +81,9 @@ class KeyboardControl:
     def reset(self):
         """Reset the keyboard control state."""
         for j in self._pressed:
-            self._pressed[j]   = False
-            self._press_ts[j]  = 0.0
-            self._sign[j]      = 0.0
+            self._pressed[j] = False
+            self._press_ts[j] = 0.0
+            self._sign[j] = 0.0
 
     def get_action(self) -> np.ndarray:
         """Return joint command array (zeros if nothing active)."""
@@ -87,7 +91,9 @@ class KeyboardControl:
         cmd: list[float] = []
 
         for j, jm in self.cfg.joint_mappings.items():
-            active = self._pressed[j] and (now - self._press_ts[j] >= self.cfg.hold_time)
+            active = self._pressed[j] and (
+                now - self._press_ts[j] >= self.cfg.hold_time
+            )
             val = (self._sign[j] * jm.max_value) if active else 0.0
             cmd.append(val)
 
@@ -103,12 +109,12 @@ class KeyboardControl:
         if data.down:
             if not self._pressed[joint]:
                 self._press_ts[joint] = time.perf_counter()
-                self._pressed[joint]  = True
-                self._sign[joint]     = direction
+                self._pressed[joint] = True
+                self._sign[joint] = direction
         else:  # key released
-            self._pressed[joint]  = False
+            self._pressed[joint] = False
             self._press_ts[joint] = 0.0
-            self._sign[joint]     = 0.0
+            self._sign[joint] = 0.0
 
         # user callbacks on key press
         if data.down and (kcb := self._callbacks.get(data.key)):
@@ -118,5 +124,4 @@ class KeyboardControl:
     def _on_close(self, data: Input.Data):
         """Callback for Ctrl+c to close the application."""
         if data.down:
-            self._should_close = True 
-
+            self._should_close = True

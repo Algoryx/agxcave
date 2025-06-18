@@ -9,9 +9,7 @@ from agxcave.agxenvs.managers import ActionTerm
 from agxcave.agxenvs.managers.scene_entity_cfg import SceneEntityCfg
 
 if TYPE_CHECKING:
-    from .actions_cfg import (
-        JointActionCfg, JointVelocityActionCfg
-    )
+    from .actions_cfg import JointActionCfg
 
 
 # ------------------------------------------------------------------ #
@@ -23,61 +21,26 @@ class JointActionTerm(ActionTerm):
     def __init__(self, cfg, env):
         super().__init__(cfg, env)
 
-        # hinges / bodies resolved via env.getObject(...)
         robot_cfg = SceneEntityCfg(cfg.asset_name)
         self.robot = env.scene.assets[robot_cfg.name]
-        self._num_joints: int = len(cfg.signal_names)
+        self._num_joints = 1
         # buffers
-        self.raw  = torch.zeros(self.action_dim, device=self.device)
+        self.raw = torch.zeros(self.action_dim, device=self.device)
         self.proc = torch.zeros_like(self.raw)
-
-        # broadcast scale / offset to 1-D
-        self.scale  = self._to_tensor(cfg.scale)
-        self.offset = self._to_tensor(cfg.offset)
-
-        if cfg.clip:
-            lo = torch.tensor([cfg.clip[n][0] for n in cfg.signal_names], device=self.device)
-            hi = torch.tensor([cfg.clip[n][1] for n in cfg.signal_names], device=self.device)
-            self.clip_lo, self.clip_hi = lo, hi
-        else:
-            self.clip_lo = self.clip_hi = None
 
     # ------------------------------------------------------------------ #
     def _to_tensor(self, item):
-        if isinstance(item, dict):
-            vals = [item[n] for n in self.cfg.signal_names]
-            return torch.tensor(vals, device=self.device)
-        else:
-            return torch.tensor(item, device=self.device).expand(self.action_dim)
+        return torch.tensor(item, device=self.device).expand(self.action_dim)
 
     def process_actions(self, action: torch.Tensor):
         self.raw.copy_(action)
-        self.proc.copy_(self.raw * self.scale + self.offset)
-        if self.clip_lo is not None:
-            torch.clamp(self.proc, self.clip_lo, self.clip_hi, out=self.proc)
+        self.proc.copy_(self.raw * self.cfg.scale + self.cfg.offset)
+        if self.cfg.clip is not None:
+            torch.clamp(self.proc, self.cfg.clip[0], self.cfg.clip[1], out=self.proc)
 
     def apply_actions(self):
-        raise NotImplementedError
+        self.cfg.control_signal(self.robot, self.proc.item())
 
     @property
     def action_dim(self) -> int:
         return self._num_joints
-
-    @property
-    def raw_actions(self) -> torch.Tensor:
-        return self._raw_actions
-
-    @property
-    def processed_actions(self) -> torch.Tensor:
-        return self._processed_actions
-
-
-# ------------------------------------------------------------------ #
-#  velocity implementation
-# ------------------------------------------------------------------ #
-class JointVelocityActionTerm(JointActionTerm):
-    cfg: JointVelocityActionCfg
-
-    def apply_actions(self):
-        for key, value in zip(self.cfg.signal_names, self.proc.tolist()):
-            self.robot.signals.send(key, value)

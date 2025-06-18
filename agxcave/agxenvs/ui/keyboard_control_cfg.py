@@ -4,8 +4,6 @@ from __future__ import annotations
 
 from dataclasses import MISSING
 from agxcave.agxenvs.utils.configclass import configclass
-import time
-import numpy as np
 
 
 @configclass
@@ -14,8 +12,8 @@ class KeyboardControlCfg:
     @configclass
     class JointKeyMappingCfg:
         """Configuration for a single joint's keyboard mapping"""
-        key_positive: str = MISSING
-        key_negative: str = MISSING
+        key_positive: str | int = MISSING
+        key_negative: str | int = MISSING
         doc: str = MISSING
         max_value: float = MISSING
         min_value: float = MISSING
