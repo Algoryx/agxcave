@@ -80,7 +80,7 @@ class ManagerBasedEnv(gym.Env):
 
         # Initialize keyboard control if teleoperation is enabled
         if cfg.teleoperation is not None:
-            self.teleop = KeyboardControl(cfg.teleoperation.keyboard_control, self.app)
+            self.teleop = KeyboardControl(cfg.teleoperation.keyboard_control, app=self.app)
             logger.info(self.teleop)
         else:
             self.teleop = None
@@ -158,12 +158,13 @@ class ManagerBasedEnv(gym.Env):
 
             # Get keyboard action
             kb_action = self.teleop.get_action()
-            human_on = bool(np.any(kb_action))
+            human_on = bool(np.any(kb_action)) or self.teleop.force_override
 
             # Use keyboard action if any key is pressed
             if human_on:
                 action = torch.as_tensor(kb_action, device=self.device, dtype=torch.float32)
                 info = {"keyboard_override": 1, "keyboard_action": kb_action}
+                self.teleop.force_override = False
             else:
                 info = {"keyboard_override": 0}
         else:

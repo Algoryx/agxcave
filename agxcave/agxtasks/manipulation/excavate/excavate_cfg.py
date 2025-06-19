@@ -74,7 +74,7 @@ class ActionCfg:
         asset_name="robot",
         class_type=JointActionTerm,
         control_signal=ctrl_sgns.bucket_rot_velocty_input,
-        scale=0.3,
+        scale=0.6,
         clip=(-0.9, 0.9),
     )
     bucket_tilt = JointActionCfg(
@@ -119,36 +119,41 @@ class KeyboardCfg:
                 key_positive=agxSDK.GuiEventListener.KEY_F1,
                 key_negative=agxSDK.GuiEventListener.KEY_F2,
                 doc="Boom - 'F1'/'F2' for positive/negative",
-                max_value=1.0,
-                min_value=0.0
+                increment=0.1,
+                max_value=0.5,
+                min_value=-0.5
             ),
             "Arm": KeyboardControlCfg.JointKeyMappingCfg(
                 key_positive=agxSDK.GuiEventListener.KEY_F3,
                 key_negative=agxSDK.GuiEventListener.KEY_F4,
                 doc="Arm - 'F3'/'F4' for positive/negative",
+                increment=0.1,
                 max_value=1.0,
-                min_value=0.0
+                min_value=-1.0
             ),
             "Bucket": KeyboardControlCfg.JointKeyMappingCfg(
                 key_positive=agxSDK.GuiEventListener.KEY_F5,
                 key_negative=agxSDK.GuiEventListener.KEY_F6,
                 doc="Bucket curl - 'F5'/'F6' for positive/negative",
+                increment=0.1,
                 max_value=1.0,
-                min_value=0.0
+                min_value=-1.0
             ),
             "Bucket_rot": KeyboardControlCfg.JointKeyMappingCfg(
                 key_positive='a',
                 key_negative='z',
                 doc="Bucket rot - 'a'/'z' for positive/negative",
+                increment=0.1,
                 max_value=1.0,
-                min_value=0.0
+                min_value=-1.0
             ),
             "Bucket_tilt": KeyboardControlCfg.JointKeyMappingCfg(
                 key_positive=agxSDK.GuiEventListener.KEY_F7,
                 key_negative=agxSDK.GuiEventListener.KEY_F8,
                 doc="Bucket tilt - 'F7'/'F8' for positive/negative",
+                increment=0.1,
                 max_value=1.0,
-                min_value=0.0
+                min_value=-1.0
             )
         }
     )

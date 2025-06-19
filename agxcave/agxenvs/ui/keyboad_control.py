@@ -1,127 +1,110 @@
 # Karam Daaboul | daaboul@fzi.de
+# Viktor Wiberg | viktor.wiberg@algoryx.com
+
 
 from __future__ import annotations
 
-import time
-from functools import partial
-from typing import Callable
+from typing import Callable, Dict, Union
 import numpy as np
-
 import agxOSG
-from agxPythonModules.utils.callbacks import KeyboardCallback as Input
 
+from agxPythonModules.utils.callbacks import KeyboardCallback as Input
 from .keyboard_control_cfg import KeyboardControlCfg
 
 
 class KeyboardControl:
-    """Keyboard tele-operation for *joint* commands.
+    """Keyboard tele-operation for joint commands, incremental per key-press."""
 
-    Key features
-    ------------
-    * A joint command is **active** only when its key has been held for
-      ``cfg.hold_time`` seconds.
-    * `get_action()` always returns an array (zeros ⇒ no override).
-    * Extra callbacks can be bound to arbitrary keys.
-    * Ctrl+X to close the application.
-    """
-
-    # ------------------------------------------------------------------ init
     def __init__(
-        self, cfg: KeyboardControlCfg, app: agxOSG.ExampleApplication | None = None
+        self,
+        cfg: KeyboardControlCfg,
+        app: agxOSG.ExampleApplication | None = None,
     ):
         self.cfg = cfg
-        self._last_update: float = 0.0
-        # runtime state
-        # Whether the key is currently pressed for each joint.
-        self._pressed: dict[str, bool] = {j: False for j in cfg.joint_mappings}
-        # Time of last press for each joint.
-        self._press_ts: dict[str, float] = {j: 0.0 for j in cfg.joint_mappings}
-        # Direction (+1 or -1) indicating positive or negative movement.
-        self._sign: dict[str, float] = {j: 0.0 for j in cfg.joint_mappings}
-        self._should_close: bool = False
-        # user callbacks (e.g. "R" to reset env)
-        self._callbacks: dict[str, Callable] = {}
+        self._value = {j: 0.0 for j in cfg.joint_mappings}
+        self._pressed = {j: False for j in cfg.joint_mappings}
 
-        # bind keys
+        self._callbacks: Dict[str, Callable] = {}
+        self._should_close = False
+        self.force_override = False
+
+        # build key to (joint, direction) map
+        bindings: Dict[Union[int, str], tuple[str, float]] = {}
         for joint, jm in cfg.joint_mappings.items():
+            bindings[jm.key_positive] = (joint, +1.0)
+            bindings[jm.key_negative] = (joint, -1.0)
+
+        for raw_key, (joint, direction) in bindings.items():
+            def _cb(evt, j=joint, d=direction):
+                jm = self.cfg.joint_mappings[j]
+                if evt.down:
+                    if not self._pressed[j]:
+                        new = self._value[j] + d * jm.increment
+                        self._value[j] = float(
+                            np.clip(new, jm.min_value, jm.max_value)
+                        )
+                        self._pressed[j] = True
+                else:
+                    self._pressed[j] = False
+
             Input.bind(
-                name=f"{joint}_pos",
-                key=jm.key_positive,
-                callback=partial(self._on_key, joint=joint, direction=+1.0),
-            )
-            Input.bind(
-                name=f"{joint}_neg",
-                key=jm.key_negative,
-                callback=partial(self._on_key, joint=joint, direction=-1.0),
+                name=f"kb_{joint}_{int(direction)}",
+                key=raw_key,
+                callback=_cb,
             )
 
-        # Add Ctrl+X to close
-        Input.bind(name="close_app", key="q", callback=self._on_close)
+        # q to quit
+        Input.bind(
+            name="close_app",
+            key="q",
+            callback=self._on_close,
+        )
 
+        # Print bindings on screen
+        self.sd = None
         if app:
-            sd = app.getSceneDecorator()
-            app.getSceneDecorator().setFontSize(sd.getFontSize() / 2)
-            Input.printBindings(scene_decorator=sd)
+            self.sd = app.getSceneDecorator()
+            self.sd.setFontSize(self.sd.getFontSize() / 2)
+            # Input.printBindings(scene_decorator=self.sd)
 
-    # fancy str (optional)
-    def __str__(self):
-        msg = "KeyboardControl (joint)\n"
-        msg += "----------------------------------------------\n"
-        for j, jm in self.cfg.joint_mappings.items():
-            msg += f"{j:<15s}: +[{jm.key_positive}]  -[{jm.key_negative}]  | {jm.doc}\n"
-        msg += "----------------------------------------------\n"
-        msg += "q: Close application\n"
-        return msg
-
-    # --------------------------------------------------------- public API --
-    def add_callback(self, key: str, func: Callable):
-        """Bind an extra callback to *key* (see carb key names)."""
-        self._callbacks[key] = func
-
-    def reset(self):
-        """Reset the keyboard control state."""
-        for j in self._pressed:
+    def reset(self) -> None:
+        for j in self._value:
+            self._value[j] = 0.0
             self._pressed[j] = False
-            self._press_ts[j] = 0.0
-            self._sign[j] = 0.0
+        self.force_override = True
+
+    def add_callback(self, key: str, func: Callable) -> None:
+        """Bind an extra callback to *key*, firing on key-down."""
+        def _cb(evt):
+            if evt.down:
+                func()
+
+        self._callbacks[key] = func
+        Input.bind(
+            name=f"usercb_{key}",
+            key=key,
+            callback=_cb,
+        )
 
     def get_action(self) -> np.ndarray:
-        """Return joint command array (zeros if nothing active)."""
-        now = time.perf_counter()
-        cmd: list[float] = []
-
-        for j, jm in self.cfg.joint_mappings.items():
-            active = self._pressed[j] and (
-                now - self._press_ts[j] >= self.cfg.hold_time
-            )
-            val = (self._sign[j] * jm.max_value) if active else 0.0
-            cmd.append(val)
-
-        return np.asarray(cmd, dtype=np.float32)
+        action = np.array([self._value[j] for j in self.cfg.joint_mappings])
+        if self.sd:
+            self.sd.setText(0, str(self))
+        return action
 
     def should_close(self) -> bool:
-        """Check if the application should be closed."""
         return self._should_close
 
-    # ---------------------------------------------------- internal helpers --
-    def _on_key(self, data: Input.Data, *, joint: str, direction: float):
-        """Callback for key press/release events."""
-        if data.down:
-            if not self._pressed[joint]:
-                self._press_ts[joint] = time.perf_counter()
-                self._pressed[joint] = True
-                self._sign[joint] = direction
-        else:  # key released
-            self._pressed[joint] = False
-            self._press_ts[joint] = 0.0
-            self._sign[joint] = 0.0
-
-        # user callbacks on key press
-        if data.down and (kcb := self._callbacks.get(data.key)):
-            kcb()
-
-    # ---------------------------------------------------- internal helpers --
-    def _on_close(self, data: Input.Data):
-        """Callback for Ctrl+c to close the application."""
-        if data.down:
+    def _on_close(self, evt) -> None:
+        if evt.down:
             self._should_close = True
+
+    def __str__(self) -> str:
+        lines = ["KeyboardControl (joint)", "-" * 50]
+        for j, jm in self.cfg.joint_mappings.items():
+            lines.append(
+                f"{j:<15s} {self._value[j]:.2f} | {jm.doc}"
+            )
+        lines.append("-" * 50)
+        lines.append("q: Close application")
+        return "\n".join(lines)

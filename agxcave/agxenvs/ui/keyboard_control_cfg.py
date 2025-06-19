@@ -15,8 +15,9 @@ class KeyboardControlCfg:
         key_positive: str | int = MISSING
         key_negative: str | int = MISSING
         doc: str = MISSING
-        max_value: float = MISSING
-        min_value: float = MISSING
+        increment: float = 0.1
+        max_value: float = 1.0
+        min_value: float = -1.0
 
     joint_mappings: dict[str, JointKeyMappingCfg] = MISSING
     hold_time: float = 0.1
