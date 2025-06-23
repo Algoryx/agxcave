@@ -140,9 +140,9 @@ class KeyboardCfg:
                 min_value=-1.0
             ),
             "Bucket_rot": KeyboardControlCfg.JointKeyMappingCfg(
-                key_positive='a',
-                key_negative='z',
-                doc="Bucket rot - 'a'/'z' for positive/negative",
+                key_positive=agxSDK.GuiEventListener.KEY_Left,
+                key_negative=agxSDK.GuiEventListener.KEY_Right,
+                doc="Bucket rot - 'Left arrow'/'Right arrow' for positive/negative",
                 increment=0.1,
                 max_value=1.0,
                 min_value=-1.0

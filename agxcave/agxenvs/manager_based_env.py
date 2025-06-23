@@ -150,21 +150,20 @@ class ManagerBasedEnv(gym.Env):
     def step(self, action: np.ndarray | torch.Tensor | None):
         # Handle keyboard control if enabled
         if self.teleop is not None:
+            # Add info text if there is an app
+            self.teleop.print_info()
+
             # Check for Ctrl+C
             if self.teleop.should_close():
-                print("Closing application...")
+                logger.info("Closing application...")
                 self.close()
                 raise SystemExit(0)
 
-            # Get keyboard action
-            kb_action = self.teleop.get_action()
-            human_on = bool(np.any(kb_action)) or self.teleop.force_override
-
-            # Use keyboard action if any key is pressed
-            if human_on:
+            # Use keyboard action if human enables
+            if self.teleop.human_enabled():
+                kb_action = self.teleop.get_action()
                 action = torch.as_tensor(kb_action, device=self.device, dtype=torch.float32)
                 info = {"keyboard_override": 1, "keyboard_action": kb_action}
-                self.teleop.force_override = False
             else:
                 info = {"keyboard_override": 0}
         else:

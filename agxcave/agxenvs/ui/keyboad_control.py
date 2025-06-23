@@ -26,7 +26,7 @@ class KeyboardControl:
 
         self._callbacks: Dict[str, Callable] = {}
         self._should_close = False
-        self.force_override = False
+        self._human_on = True
 
         # build key to (joint, direction) map
         bindings: Dict[Union[int, str], tuple[str, float]] = {}
@@ -60,6 +60,14 @@ class KeyboardControl:
             callback=self._on_close,
         )
 
+        # toggle human on/off
+        Input.bind(
+            name="toggle_human",
+            key="a",
+            callback=self._on_toggle,
+            mode=Input.Mode.NATIVE
+        )
+
         # Print bindings on screen
         self.sd = None
         if app:
@@ -71,7 +79,6 @@ class KeyboardControl:
         for j in self._value:
             self._value[j] = 0.0
             self._pressed[j] = False
-        self.force_override = True
 
     def add_callback(self, key: str, func: Callable) -> None:
         """Bind an extra callback to *key*, firing on key-down."""
@@ -86,10 +93,12 @@ class KeyboardControl:
             callback=_cb,
         )
 
-    def get_action(self) -> np.ndarray:
-        action = np.array([self._value[j] for j in self.cfg.joint_mappings])
+    def print_info(self):
         if self.sd:
             self.sd.setText(0, str(self))
+
+    def get_action(self) -> np.ndarray:
+        action = np.array([self._value[j] for j in self.cfg.joint_mappings])
         return action
 
     def should_close(self) -> bool:
@@ -99,6 +108,18 @@ class KeyboardControl:
         if evt.down:
             self._should_close = True
 
+    def _on_toggle(self, evt) -> None:
+        if not evt.down:
+            return
+
+        self._human_on = not self._human_on
+        # clear any leftover presses/values so next press really is “fresh”
+        self.reset()
+
+    def human_enabled(self) -> bool:
+        """Expose whether human teleop is currently enabled."""
+        return self._human_on
+
     def __str__(self) -> str:
         lines = ["KeyboardControl (joint)", "-" * 50]
         for j, jm in self.cfg.joint_mappings.items():
@@ -106,5 +127,6 @@ class KeyboardControl:
                 f"{j:<15s} {self._value[j]:.2f} | {jm.doc}"
             )
         lines.append("-" * 50)
+        lines.append(f"a: Toggle human on: {self._human_on}")
         lines.append("q: Close application")
         return "\n".join(lines)

@@ -6,11 +6,11 @@ import logging
 import gymnasium as gym
 
 from agxcave.agxenvs.utils.parse_cfg import parse_env_cfg
-import agxcave.agxtasks                                 # registers tasks
+import agxcave.agxtasks                                  # registers tasks
 
 
 logging.basicConfig(
-    level=logging.INFO,
+    level=logging.DEBUG,
     force=True
 )
 
