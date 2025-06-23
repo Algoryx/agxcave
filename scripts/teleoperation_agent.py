@@ -10,7 +10,7 @@ import agxcave.agxtasks                                  # registers tasks
 
 
 logging.basicConfig(
-    level=logging.DEBUG,
+    level=logging.WARNING,
     force=True
 )
 

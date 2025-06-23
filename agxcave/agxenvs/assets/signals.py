@@ -9,16 +9,19 @@ from openplx.Physics.Signals import (
 )
 import openplx
 import agx
+import agxSDK
 
 logger = logging.getLogger(__name__)
 
 
-class Signals:
+class Signals(agxSDK.StepEventListener):
 
     # TODO We will remove this when signal.is_x is available for these types.
     _EXTRACTORS: Tuple[str, ...] = ("as_real", "as_int", "as_bool", "as_vec2", "as_vec3")
 
-    def __init__(self, plx_load_result, signal_interface: str):
+    def __init__(self, sim: agxSDK.Simulation, plx_load_result, signal_interface: str):
+        super().__init__()
+        sim.add(self)
 
         self._scene = plx_load_result.scene()
         self._inq = plx_load_result.getInputSignalQueue()
@@ -29,7 +32,10 @@ class Signals:
         self.outputs = self.interface.getOutputs()
         self.output_values: Dict[str, Any] = dict.fromkeys(self.outputs, None)
 
-    def update_outputs(self):
+    def post(self, _):
+        self._update_outputs()
+
+    def _update_outputs(self):
         output_values = self._outq.getSignalsForInterface(self.interface)
 
         for key, signal in output_values.items():

@@ -46,13 +46,13 @@ class HeuristicStepListener(agxSDK.StepEventListener):
         super().__init__()
         self.robot = robot
         self.input_signals = [
-            "in_vel_l_boom_cyl",
-            "in_vel_r_boom_cyl",
-            "in_vel_arm_cyl",
-            "in_vel_bucket_cyl",
-            "in_vel_bucket_rot",
-            "in_vel_l_tilt_cyl",
-            "in_vel_r_tilt_cyl",
+            "boom_l_cyl_vel_input",
+            "boom_r_cyl_vel_input",
+            "arm_cyl_vel_input",
+            "bucket_cyl_vel_input",
+            "bucket_rot_vel_input",
+            "tilt_l_cyl_vel_input",
+            "tilt_r_cyl_vel_input",
         ]
 
     def pre(self, time: float):
@@ -63,12 +63,9 @@ class HeuristicStepListener(agxSDK.StepEventListener):
             self.robot.signals.send(key, value)
 
     def post(self, time: float):
-        self.robot.signals.update_outputs()
-        for k, v in self.robot.signals.outputs.items():
-            if isinstance(v, float):
-                print(f"{k}: {v}")
-            else:
-                print(f"{k}: {v.x()}, {v.y()}, {v.z()}")
+        outputs = self.robot.signals.output_values
+        for k, v in outputs.items():
+            print(f"{k}: {v}")
 
 
 # ----------------------------------------------------------------------

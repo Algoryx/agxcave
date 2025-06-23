@@ -57,7 +57,7 @@ class KomatsuExcavator(Articulation):
         # add signals attribute
         assert self.cfg.signal_interface_name, (
             f"'signal_interface_name must' be set in cfg for {type(self).__name__}.")
-        self.signals = Signals(result, self.cfg.signal_interface_name)
+        self.signals = Signals(simulation(), result, self.cfg.signal_interface_name)
 
     def reset(self):
         reset_bodies(self._bodies, self._init_transforms)
