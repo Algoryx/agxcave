@@ -26,7 +26,7 @@ class KeyboardControl:
 
         self._callbacks: Dict[str, Callable] = {}
         self._should_close = False
-        self._human_on = True
+        self._human_on = False
 
         # build key to (joint, direction) map
         bindings: Dict[Union[int, str], tuple[str, float]] = {}

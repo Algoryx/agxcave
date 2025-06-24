@@ -21,17 +21,23 @@ from agxcave.agxenvs.assets.komatsu_excavator import KomatsuExcavator
 # ----------------------------------------------------------------------
 def heuristic_control_policy(t: float) -> np.ndarray:
     if t < 2.0:
-        return np.array([0.1, 0.1, 0.0, 0.0, 0.0, 0.0, 0.0])
-    elif t < 5.0:
-        return np.array([0.0, 0.0, 0.1, 0.0, 0.0, 0.0, 0.0])
+        return np.array([-1, -1, 0.0, 0.0, 0.0, 0.0, 0.0])
+    elif t < 4.0:
+        return np.array([1, 1, 0.0, 0.0, 0.0, 0.0, 0.0])
+    elif t < 6.0:
+        return np.array([0.0, 0.0, 1, 0.0, 0.0, 0.0, 0.0])
     elif t < 8.0:
-        return np.array([0.0, 0.0, 0.0, 0.1, 0.0, 0.0, 0.0])
-    elif t < 11.0:
-        return np.array([0.0, 0.0, 0.0, 0.0, 0.5, 0.0, 0.0])
+        return np.array([0.0, 0.0, -1, 0.0, 0.0, 0.0, 0.0])
+    elif t < 10.0:
+        return np.array([0.0, 0.0, 0.0, -1, 0.0, 0.0, 0.0])
     elif t < 12.0:
-        return np.array([0.0, 0.0, 0.0, 0.0, 0.0, 0.1, -0.1])
-    elif t < 13.0:
-        return np.array([0.0, 0.0, 0.0, 0.0, 0.0, -0.1, 0.1])
+        return np.array([0.0, 0.0, 0.0, 1, 0.0, 0.0, 0.0])
+    elif t < 16.0:
+        return np.array([0.0, 0.0, 0.0, 0.0, np.pi, 0.0, 0.0])
+    elif t < 20.0:
+        return np.array([0.0, 0.0, 0.0, 0.0, 0.0, 1, -1])
+    elif t < 24.0:
+        return np.array([0.0, 0.0, 0.0, 0.0, 0.0, -1, 1])
     else:
         return np.array([0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0])
 
@@ -54,6 +60,15 @@ class HeuristicStepListener(agxSDK.StepEventListener):
             "tilt_l_cyl_vel_input",
             "tilt_r_cyl_vel_input",
         ]
+        hinge_names = [
+            "KomatsuExcavator.BoomHingeRight",
+            "KomatsuExcavator.Hinge4",
+            "KomatsuExcavator.Hinge28",
+            "KomatsuExcavator.Hinge18",
+            "KomatsuExcavator.TiltRotHinge",
+        ]
+        self.hinge_joints = {hn: robot._assembly.getConstraint(hn) for hn in hinge_names}
+        self.hinge_ranges = {hn: [+np.inf, -np.inf] for hn in hinge_names}
 
     def pre(self, time: float):
         action = heuristic_control_policy(time)
@@ -66,6 +81,13 @@ class HeuristicStepListener(agxSDK.StepEventListener):
         outputs = self.robot.signals.output_values
         for k, v in outputs.items():
             print(f"{k}: {v}")
+        for k, v in self.hinge_joints.items():
+            hinge = v.asHinge()
+            angle = hinge.getAngle()
+            c_min, c_max = self.hinge_ranges[k] 
+            self.hinge_ranges[k] = [min(c_min, angle), max(c_max, angle)]
+
+        print(self.hinge_ranges)
 
 
 # ----------------------------------------------------------------------

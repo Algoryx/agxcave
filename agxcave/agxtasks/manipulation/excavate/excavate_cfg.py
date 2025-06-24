@@ -1,13 +1,16 @@
 # Viktor Wiberg | viktor.wiberg@algoryx.com
 
 import torch  # TODO remove later
+import numpy as np
 import agxSDK
 
 from agxcave.agxenvs.utils.configclass import configclass
 from agxcave.agxenvs import ManagerBasedEnvCfg
 from agxcave.agxenvs.managers import RewardTermCfg
+from agxcave.agxenvs.managers    import EventTermCfg
 from agxcave.agxenvs.managers import ObservationTermCfg, ObservationGroupCfg
 from agxcave.agxenvs.managers import TerminationTermCfg
+from agxcave.agxenvs.managers.scene_entity_cfg import SceneEntityCfg
 from agxcave.agxenvs.sim import SimulationCfg
 from agxcave.agxenvs.scene import InteractiveSceneCfg
 from agxcave.agxenvs.common import ViewerCfg
@@ -17,7 +20,7 @@ import agxcave.agxenvs.assets.models.KomatsuExcavator.control_signals as ctrl_sg
 from agxcave.agxenvs.terrains import TerrainGeneratorCfg
 from agxcave.agxtasks.manipulation.excavate.mdp import JointActionCfg
 from agxcave.agxtasks.manipulation.excavate.mdp import JointActionTerm
-from agxcave.agxenvs.mdp import terminations
+import agxcave.agxenvs.mdp as mdp
 
 # from agxcave.agxenvs.managers.scene_entity_cfg import SceneEntityCfg
 
@@ -106,10 +109,29 @@ class ObservationsCfg:
 class TerminationsCfg:
     # an externally-defined timeout (e.g. after 100 steps)
     max_steps = TerminationTermCfg(
-        func=terminations.time_out,
+        func=mdp.time_out,
         time_out=True,
-        params={"limit": 100},
+        params={"limit": 10000},
     )
+
+
+@configclass
+class EventsCfg:
+    reset_manipulator = EventTermCfg(
+        func=mdp.reset_joints_from_range,
+        mode="reset",
+        params={
+            "asset_cfg": SceneEntityCfg(name="robot"),
+            "position_range": {
+                "KomatsuExcavator.BoomHingeRight": (-0.2, -0.2),
+                "KomatsuExcavator.Hinge4": (-0.8, -0.8),
+                "KomatsuExcavator.Hinge28": (0, 0),
+                "KomatsuExcavator.Hinge18": (0, 0),
+                "KomatsuExcavator.TiltRotHinge": (0, 0),
+            }
+        }
+    )
+
 
 @configclass
 class KeyboardCfg:
@@ -173,5 +195,5 @@ class ExcavationEnvCfg(ManagerBasedEnvCfg):
 
     # Optional
     teleoperation: KeyboardCfg = KeyboardCfg()
+    events: EventsCfg = EventsCfg()
     # commands: CommandsCfg = CommandsCfg()
-    # events: EventsCfg = EventsCfg()

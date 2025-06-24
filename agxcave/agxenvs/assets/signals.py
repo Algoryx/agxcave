@@ -44,8 +44,9 @@ class Signals(agxSDK.StepEventListener):
                     extractor = getattr(signal, method)
                     self.output_values[key] = extractor()
                     break
-                except RuntimeError as e:
-                    logger.debug("Extractor %s failed for key %r: %s", method, key, e)
+                except RuntimeError as _:
+                    pass
+                    # logger.error("Extractor %s failed for key %r: %s", method, key, e)
 
     def get_output_dict(self, *keys) -> Dict:
         return {k: self.output_values[k] for k in keys}
