@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 import torch
-from abc import ABC, abstractmethod
+from abc import abstractmethod
 from typing import Any, Sequence, Dict
 from prettytable import PrettyTable
 import gymnasium as gym

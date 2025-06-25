@@ -47,7 +47,7 @@ class Forwarder895:
         self.observer = agx.ObserverFrame('Observer', front_frame, transform)
         self.imu = InertialMeasurementUnit(self.observer, agx.EulerAngles(0, 0, -np.pi / 2, agx.EulerConvention.ZYXr))
 
-        self.signals = Signals(result, "signal_interface")
+        self.signals = Signals(simulation(), result, "signal_interface")
 
         self.engine_control = EngineControl(self.signals, self.imu)
         simulation().add(self.engine_control)

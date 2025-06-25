@@ -3,12 +3,11 @@
 
 from __future__ import annotations
 
+from typing import TYPE_CHECKING, Sequence, Dict, Any
 import torch
 from prettytable import PrettyTable
-from typing import TYPE_CHECKING, Sequence, Dict, Any
 import agx
 
-import agxCollide, agxOSG
 from agxcave.agxenvs.managers.manager_base import ManagerBase, ManagerTermBase
 from agxcave.agxenvs.managers.manager_term_cfg import CommandTermCfg
 

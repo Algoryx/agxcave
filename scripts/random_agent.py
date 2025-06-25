@@ -1,7 +1,15 @@
+import logging
+import gymnasium as gym
 import argparse
 import agxcave.agxtasks
 from agxcave.agxenvs.utils.parse_cfg import parse_env_cfg
-import gymnasium as gym
+
+logging.basicConfig(
+    level=logging.INFO,
+    force=True
+)
+
+logger = logging.getLogger(__name__)
 
 parser = argparse.ArgumentParser()
 parser.add_argument("--task", type=str, required=True, help="Name of the gym environment (e.g., RobotPush-v1)")
@@ -31,8 +39,8 @@ for ep in range(args.episodes):
             total_cost += info["cost"]
         done = terminated or truncated
 
-    print(f"Episode {ep + 1} finished. Total reward: {total_reward}")
+    logger.info(f"Episode {ep + 1} finished. Total reward: {total_reward}")
     if "cost" in info:
-        print(f"Total cost: {total_cost}")
+        logger.info(f"Total cost: {total_cost}")
 
 env.close()

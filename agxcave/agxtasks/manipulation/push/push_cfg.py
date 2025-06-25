@@ -232,14 +232,14 @@ class KeyboardCfg:
                 key_negative='x',
                 doc="Bottom Middle Joint - 's'/'x' for positive/negative",
                 max_value=1.0,
-                min_value=0.0
+                min_value=-1.0
             ),
             "middleTop": KeyboardControlCfg.JointKeyMappingCfg(
                 key_positive='a',
                 key_negative='d',
                 doc="Middle Top Joint - 'a'/'d' for positive/negative",
                 max_value=1.0,
-                min_value=0.0
+                min_value=-1.0
             )
         }
     )

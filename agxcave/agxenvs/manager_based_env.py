@@ -1,12 +1,15 @@
 # Karam Daaboul | daaboul@fzi.de
+# Viktor Wiberg | viktor.wiberg@algoryx.com
 # Inspired by IsaacLab: https://github.com/isaac-sim/IsaacLab
 
 from __future__ import annotations
 
+from typing import Optional
+import logging
+
 import gymnasium as gym
 import numpy as np
 import torch
-from typing import Optional
 from agxcave.agxenvs.sim import SimulationContext
 from agxcave.agxenvs.scene import InteractiveScene
 from agxcave.agxenvs.managers import (
@@ -15,6 +18,8 @@ from agxcave.agxenvs.managers import (
 )
 from agxcave.agxenvs.ui import KeyboardControl
 from .manger_based_env_cfg import ManagerBasedEnvCfg
+
+logger = logging.getLogger(__name__)
 
 
 class ManagerBasedEnv(gym.Env):
@@ -49,35 +54,34 @@ class ManagerBasedEnv(gym.Env):
         # ────────────────────────────────────────────────────────────────────
         # 1) Instantiate all managers (most are optional)
         # ────────────────────────────────────────────────────────────────────
-        self.command_manager     = CommandManager(cfg.commands,     self) 
-        print("[INFO] Command Manager: ", self.command_manager)
+        self.command_manager     = CommandManager(cfg.commands,     self)
+        logger.info(self.command_manager)
         self.action_manager      = ActionManager(cfg.actions,       self)
-        print("[INFO] Action Manager: ", self.action_manager)
+        logger.info(self.action_manager)
         self.observation_manager = ObservationManager(cfg.observations, self)
-        print("[INFO] Observation Manager:", self.observation_manager)
+        logger.info(self.observation_manager)
         self.reward_manager      = RewardManager(cfg.rewards,       self)
-        print("[INFO] Reward Manager:", self.reward_manager)
+        logger.info(self.reward_manager)
         if cfg.costs is not None:
             self.cost_manager        = CostManager(cfg.costs,           self)
-            print("[INFO] Cost Manager:", self.cost_manager)
+            logger.info(self.cost_manager)
         else:
             self.cost_manager        = None
         if cfg.events is not None:
             self.event_manager       = EventManager(cfg.events,         self)
-            print("[INFO] Event Manager:", self.event_manager)
+            logger.info(self.event_manager)
         else:
             self.event_manager       = None
         if cfg.terminations is not None:    
             self.termination_manager = TerminationManager(cfg.terminations, self)
-            print("[INFO] Termination Manager:", self.termination_manager)
+            logger.info(self.termination_manager)
         else:
             self.termination_manager = None # type: ignore
 
         # Initialize keyboard control if teleoperation is enabled
         if cfg.teleoperation is not None:
-            self.teleop = KeyboardControl(cfg.teleoperation.keyboard_control)
-            print("\nKeyboard Control Configuration:")
-            print(self.teleop)
+            self.teleop = KeyboardControl(cfg.teleoperation.keyboard_control, app=self.app)
+            logger.info(self.teleop)
         else:
             self.teleop = None
 
@@ -146,18 +150,18 @@ class ManagerBasedEnv(gym.Env):
     def step(self, action: np.ndarray | torch.Tensor | None):
         # Handle keyboard control if enabled
         if self.teleop is not None:
+            # Add info text if there is an app
+            self.teleop.print_info()
+
             # Check for Ctrl+C
             if self.teleop.should_close():
-                print("Closing application...")
+                logger.info("Closing application...")
                 self.close()
                 raise SystemExit(0)
 
-            # Get keyboard action
-            kb_action = self.teleop.get_action()
-            human_on = bool(np.any(kb_action))
-
-            # Use keyboard action if any key is pressed
-            if human_on:
+            # Use keyboard action if human enables
+            if self.teleop.human_enabled():
+                kb_action = self.teleop.get_action()
                 action = torch.as_tensor(kb_action, device=self.device, dtype=torch.float32)
                 info = {"keyboard_override": 1, "keyboard_action": kb_action}
             else:

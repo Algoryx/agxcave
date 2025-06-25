@@ -1,22 +1,21 @@
 # Karam Daaboul | daaboul@fzi.de
+# Viktor Wiberg | viktor.wiberg@algoryx.com
 # Inspired by IsaacLab: https://github.com/isaac-sim/IsaacLab
 
 import random
+from typing import Dict, Tuple
 import math
+import torch
+
 import agx
 import agxCollide
 import agxIO
 
-import torch
 from agxcave.agxenvs.managers.scene_entity_cfg import SceneEntityCfg
+from agxcave.agxenvs.manager_based_env import ManagerBasedEnv
 from agxcave.agxenvs.assets import MeshObject
+from agxcave.agxenvs.assets import Articulation
 
-import torch
-import math
-import random
-import agx
-
-from agxcave.agxenvs.managers.scene_entity_cfg import SceneEntityCfg
 
 def reset_asset_state_uniform(
     env,
@@ -120,3 +119,38 @@ def randomize_excavator_configuration(
     pos = agx.Vec3(new_xyz[0], new_xyz[1], new_xyz[2])
     excavator.setCmPosition(pos)
     excavator.setVelocity(agx.Vec3(0, 0, 0))
+
+def reset_joints_from_range(
+    env: ManagerBasedEnv,
+    position_range: Dict[str, Tuple[float, float]],
+    asset_cfg: SceneEntityCfg = SceneEntityCfg("robot"),
+) -> None:
+    """
+    Randomly sample and apply new joint positions for a given asset.
+
+    For each entry in `position_range`, this picks a value uniformly between
+    `min_value` and `max_value` and sets it on the specified robot articulation.
+
+    Parameters
+    ----------
+    env : ManagerBasedEnv
+        The environment whose scene contains the target articulation.
+    position_range : dict of str → (float, float)
+        A mapping from joint name to a `(min_angle, max_angle)` tuple; each joint
+        will be assigned a random position in that inclusive range.
+    asset_cfg : SceneEntityCfg, optional
+        Configuration identifying which asset in `env.scene.assets` to reset.
+        Defaults to `SceneEntityCfg("robot")`.
+
+    Returns
+    -------
+    None
+
+    Raises
+    ------
+    KeyError
+        If `asset_cfg.name` is not found in `env.scene.assets`.
+    """
+    asset: Articulation = env.scene.assets[asset_cfg.name]
+    joint_pos = {jn: random.uniform(*pr) for jn, pr in position_range.items()}
+    asset.set_joint_positions(joint_pos)

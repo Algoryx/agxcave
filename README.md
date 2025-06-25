@@ -6,7 +6,7 @@ AGXCave is a simulation environment for robotic manipulation tasks using the AGX
 
 ## Prerequisites
 
-- AGX Dynamics 2.40.1.0 or compatible version
+- AGX Dynamics >= 2.40.1.1
 - Python 3.10
 - Conda environment manager
 
@@ -14,7 +14,7 @@ AGXCave is a simulation environment for robotic manipulation tasks using the AGX
 
 1. Source the AGX environment:
 ```bash
-source /opt/Algoryx/AGX-2.40.1.0/setup_env.bash
+source /opt/Algoryx/AGX-x.xx.x.x/setup_env.bash
 ```
 
 2. Activate the conda environment:
@@ -37,6 +37,7 @@ python scripts/random_agent.py --task RobotPush-v1 --episodes 5
   - Available options:
     - `RobotPush-v1`: Standard robot pushing environment
     - `RobotPushSafe-v1`: Safe version with additional safety constraints
+    - `Excavate-v1`: WIP environment for excavation using the Komatsu PC138US. Observations and rewards are currently dummy.
 
 * `--episodes` (optional)
   - Number of episodes to run

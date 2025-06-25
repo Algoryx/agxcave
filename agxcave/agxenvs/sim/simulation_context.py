@@ -126,22 +126,22 @@ class SimulationContext:
         """
 
         # (1) Remove every body, constraint, material, and contact data from AGX
-        self._sim.cleanup(
-            agxSDK.Simulation.SYSTEM |
-            agxSDK.Simulation.SPACE |
-            agxSDK.Simulation.MATERIALS |
-            agxSDK.Simulation.ASSEMBLIES |
-            agxSDK.Simulation.PARTICLE_SYSTEMS |
-            agxSDK.Simulation.CONTACT_DATA,
-            False
-        )
+        # self._sim.cleanup(
+        #     agxSDK.Simulation.SYSTEM |
+        #     agxSDK.Simulation.SPACE |
+        #     agxSDK.Simulation.MATERIALS |
+        #     agxSDK.Simulation.ASSEMBLIES |
+        #     agxSDK.Simulation.PARTICLE_SYSTEMS |
+        #     agxSDK.Simulation.CONTACT_DATA,
+        #     False
+        # )
 
         # (2) If an OSG ExampleApplication exists, re‐initialize it so that new simulation
         #     state is correctly mapped to graphical nodes
         if self._app:
             self._app.initSimulation(self._sim, True)  # True → recreate all visual nodes :contentReference[oaicite:13]{index=13}
 
-        self._sim.stepForward() 
+        self._sim.stepForward()
 
     # ------------------------------------------------------------------
     def close(self):

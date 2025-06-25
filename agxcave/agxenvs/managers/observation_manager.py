@@ -6,7 +6,6 @@ from __future__ import annotations
 import torch
 import numpy as np
 import gymnasium as gym
-from dataclasses import MISSING
 from typing import TYPE_CHECKING
 from prettytable import PrettyTable
 
@@ -16,6 +15,7 @@ from agxcave.agxenvs.managers.manager_term_cfg import ObservationGroupCfg, Obser
 
 if TYPE_CHECKING:
     from agxcave.agxenvs import ManagerBasedEnv
+
 
 class ObservationManager(ManagerBase):
     """ Single-environment observation manager.

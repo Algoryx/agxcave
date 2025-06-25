@@ -1,0 +1,38 @@
+trait ExcavatorSignalInterfaceTrait:
+    rl_interface is Physics.Signals.SignalInterface:
+        enable: true
+
+        # ----------- output signals ------------
+        # crane cylinder positions
+        pos_l_boom_cyl is Physics.Signals.Output: left_boom_cyl.main_prismatic.position_output
+        pos_r_boom_cyl is Physics.Signals.Output: right_boom_cyl.main_prismatic.position_output
+        pos_left_tilt_cyl is Physics.Signals.Output: left_tilt_cyl.main_prismatic.position_output
+        pos_right_tilt_cyl is Physics.Signals.Output: right_tilt_cyl.main_prismatic.position_output
+        pos_arm_cyl is Physics.Signals.Output: arm_cyl.main_prismatic.position_output
+        # crane cylinder velocities
+        vel_l_boom_cyl is Physics.Signals.Output: left_boom_cyl.main_prismatic.velocity_output
+        vel_r_boom_cyl is Physics.Signals.Output: right_boom_cyl.main_prismatic.velocity_output
+        vel_l_tilt_cyl is Physics.Signals.Output: left_tilt_cyl.main_prismatic.velocity_output
+        vel_r_tilt_cyl is Physics.Signals.Output: right_tilt_cyl.main_prismatic.velocity_output
+        vel_arm_cyl is Physics.Signals.Output: arm_cyl.main_prismatic.velocity_output
+        #3 boom angle
+        angle_r_boom is Physics.Signals.Output: BoomHingeRight.angle_output
+        angle_l_boom is Physics.Signals.Output: BoomHingeLeft.angle_output
+        # _out_B3_pos is Physics3D.Signals.MateConnector.PositionOutput: arm_pos_output
+        B3_pos is Physics.Signals.Output: arm_pos_output
+        B3_rpy is Physics.Signals.Output: arm_rpy_output
+
+        # ----------- input signals ------------
+        # Tracks
+        drive_r_vel_input is Physics.Signals.Input: right_track_motor.target_angular_velocity_input
+        drive_l_vel_input is Physics.Signals.Input: left_track_motor.target_angular_velocity_input
+        # Body rotation
+        chassis_spin_vel_input is Physics.Signals.Input: body_rot_motor.target_angular_velocity_input
+        # Crane
+        boom_l_cyl_vel_input is Physics.Signals.Input: left_boom_cyl.cyl_motor.target_linear_velocity_input
+        boom_r_cyl_vel_input is Physics.Signals.Input: right_boom_cyl.cyl_motor.target_linear_velocity_input
+        arm_cyl_vel_input is Physics.Signals.Input: arm_cyl.cyl_motor.target_linear_velocity_input
+        bucket_cyl_vel_input is Physics.Signals.Input: bucket_cyl.cyl_motor.target_linear_velocity_input
+        bucket_rot_vel_input is Physics.Signals.Input: bucket_rot_motor.target_angular_velocity_input
+        tilt_l_cyl_vel_input is Physics.Signals.Input: left_tilt_cyl.cyl_motor.target_linear_velocity_input
+        tilt_r_cyl_vel_input is Physics.Signals.Input: right_tilt_cyl.cyl_motor.target_linear_velocity_input
