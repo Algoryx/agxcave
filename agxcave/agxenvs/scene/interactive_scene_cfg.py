@@ -1,6 +1,9 @@
+# Karam Daaboul | daaboul@fzi.de
+# Viktor Wiberg | viktor.wiberg@algoryx.com
+
 from agxcave.agxenvs.utils.configclass import configclass
+from agxcave.agxenvs.common import ViewerCfg, VIEWER_CFG
 
 @configclass
 class InteractiveSceneCfg:
-    # Optionally: global settings
-    pass
+    viewer: ViewerCfg = VIEWER_CFG

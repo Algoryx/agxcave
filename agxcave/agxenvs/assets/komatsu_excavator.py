@@ -30,6 +30,7 @@ class KomatsuExcavator(Articulation):
     cfg: KomatsuExcavatorCfg
     model_path: str
     ref_body: agx.RigidBody
+    bucket_body: agx.RigidBody
     signals: Signals
     _assembly: agxSDK.Assembly
     _bodies: List
@@ -55,8 +56,9 @@ class KomatsuExcavator(Articulation):
         self.signals = Signals(simulation(), result, self.cfg.signal_interface_name)
         self._rr = agxUtil.ReconfigureRequest()
 
-        # Reference body for reconfiguration
+        # Reference body for reconfiguration and bucket for convenience
         self.ref_body = self._assembly.getRigidBody("KomatsuExcavator.Body")  # type: ignore
+        self.bucket_body = self._assembly.getRigidBody("KomatsuExcavator.Bucket")  # type: ignore
         self._tracks = self._setup_tracks()
 
         # collect all bodies
@@ -67,6 +69,10 @@ class KomatsuExcavator(Articulation):
         # Cache constraints and transforms
         self._constraints = list(self._assembly.getConstraints())  # type: ignore
         self._init_transforms = [rb.getLocalTransform() for rb in bodies]
+
+    @property
+    def tracks(self):
+        return self._tracks
 
     def reset(self):
         reset_bodies(self._bodies, self._init_transforms)

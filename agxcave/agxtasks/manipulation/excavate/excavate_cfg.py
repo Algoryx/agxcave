@@ -1,18 +1,19 @@
 # Viktor Wiberg | viktor.wiberg@algoryx.com
 
 import torch  # TODO remove later
-import numpy as np
 import agxSDK
 
 from agxcave.agxenvs.utils.configclass import configclass
 from agxcave.agxenvs import ManagerBasedEnvCfg
 from agxcave.agxenvs.managers import RewardTermCfg
-from agxcave.agxenvs.managers    import EventTermCfg
+from agxcave.agxenvs.managers import EventTermCfg
 from agxcave.agxenvs.managers import ObservationTermCfg, ObservationGroupCfg
 from agxcave.agxenvs.managers import TerminationTermCfg
 from agxcave.agxenvs.managers.scene_entity_cfg import SceneEntityCfg
 from agxcave.agxenvs.sim import SimulationCfg
 from agxcave.agxenvs.scene import InteractiveSceneCfg
+from agxcave.agxenvs.scene.materials import ExcavatorTerrainContactMaterialCfg
+from agxcave.agxenvs.scene.materials import ExcavatorTerrainContactMaterial
 from agxcave.agxenvs.common import ViewerCfg
 from agxcave.agxenvs.assets.komatsu_excavator_cfg import KOMATSU_EXCAVATOR_CFG
 from agxcave.agxenvs.ui import KeyboardControlCfg
@@ -47,6 +48,10 @@ class ExcavateSceneCfg(InteractiveSceneCfg):
                 sigma_y=1.0,
             ),
         ),
+    )
+    contact_material = ExcavatorTerrainContactMaterialCfg(
+        asset_name = "robot",
+        class_type=ExcavatorTerrainContactMaterial
     )
 
 
@@ -128,8 +133,8 @@ class EventsCfg:
                 "KomatsuExcavator.BucketPrismatic": (0, 0),
                 "KomatsuExcavator.RightTiltPrismatic": (0, 0),
                 "KomatsuExcavator.TiltRotHinge": (0, 0),
-            }
-        }
+            },
+        },
     )
 
 
@@ -143,7 +148,7 @@ class KeyboardCfg:
                 doc="Boom - 'F1'/'F2' for positive/negative",
                 increment=0.1,
                 max_value=0.5,
-                min_value=-0.5
+                min_value=-0.5,
             ),
             "Arm": KeyboardControlCfg.JointKeyMappingCfg(
                 key_positive=agxSDK.GuiEventListener.KEY_F3,
@@ -151,7 +156,7 @@ class KeyboardCfg:
                 doc="Arm - 'F3'/'F4' for positive/negative",
                 increment=0.1,
                 max_value=1.0,
-                min_value=-1.0
+                min_value=-1.0,
             ),
             "Bucket": KeyboardControlCfg.JointKeyMappingCfg(
                 key_positive=agxSDK.GuiEventListener.KEY_F5,
@@ -159,7 +164,7 @@ class KeyboardCfg:
                 doc="Bucket curl - 'F5'/'F6' for positive/negative",
                 increment=0.1,
                 max_value=1.0,
-                min_value=-1.0
+                min_value=-1.0,
             ),
             "Bucket_rot": KeyboardControlCfg.JointKeyMappingCfg(
                 key_positive=agxSDK.GuiEventListener.KEY_Left,
@@ -167,7 +172,7 @@ class KeyboardCfg:
                 doc="Bucket rot - 'Left arrow'/'Right arrow' for positive/negative",
                 increment=0.1,
                 max_value=1.0,
-                min_value=-1.0
+                min_value=-1.0,
             ),
             "Bucket_tilt": KeyboardControlCfg.JointKeyMappingCfg(
                 key_positive=agxSDK.GuiEventListener.KEY_F7,
@@ -175,11 +180,10 @@ class KeyboardCfg:
                 doc="Bucket tilt - 'F7'/'F8' for positive/negative",
                 increment=0.1,
                 max_value=1.0,
-                min_value=-1.0
-            )
+                min_value=-1.0,
+            ),
         }
     )
-
 
 
 @configclass

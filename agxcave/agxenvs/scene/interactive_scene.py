@@ -4,7 +4,7 @@
 
 from __future__ import annotations
 
-from typing import Dict, Any, Type, TYPE_CHECKING
+from typing import Dict, TYPE_CHECKING
 from dataclasses import fields, MISSING
 import logging
 
@@ -12,7 +12,11 @@ from agxcave.agxenvs.ui import Viewer
 from agxcave.agxenvs.assets.asset_cfg import AssetBaseCfg
 from agxcave.agxenvs.assets.asset_base import AssetBase
 from agxcave.agxenvs.sensors import SensorCfg, Sensor
-from agxcave.agxenvs.terrains         import TerrainGeneratorCfg, TerrainGenerator
+from agxcave.agxenvs.scene.materials import (
+    ContactMaterialBaseCfg,
+    TerrainContactMaterial,
+)
+from agxcave.agxenvs.terrains import TerrainGeneratorCfg, TerrainGenerator
 from agxcave.agxenvs.utils.string import resolve_matching_names
 
 if TYPE_CHECKING:
@@ -23,14 +27,10 @@ logger = logging.getLogger(__name__)
 
 
 class InteractiveScene:
-    def __init__(self,
-                 cfg: InteractiveSceneCfg,
-                 sim=None,
-                 app = None,
-                 root=None) -> None:
+    def __init__(self, cfg: InteractiveSceneCfg, sim=None, app=None, root=None) -> None:
         """Initializes the scene with the provided configuration."""
 
-        self.sim =  sim # Global AGX simulation
+        self.sim = sim  # Global AGX simulation
         self.app = app
         self.root = root
         self.cfg: InteractiveSceneCfg = cfg
@@ -39,6 +39,7 @@ class InteractiveScene:
         self.assets: Dict[str, AssetBase | Sensor] = {}
         self.sensors: Dict[str, Sensor] = {}
         self.terrain: TerrainGenerator | None = None
+        self.contact_materials: Dict[str, TerrainContactMaterial] = {}
 
         logger.debug("Initializing InteractiveScene...")
         self._build_scene()
@@ -49,43 +50,61 @@ class InteractiveScene:
 
         # other enteties
         self._add_entities_from_cfg()
-
-        # finally generate terrain if we have one
-        if self.terrain:
-            self.terrain.generate()
+        # When the terrain and the assets are in place we set up the contact materials
+        self._configure_contact_materials()
 
         logger.debug("Scene initialization complete.")
 
     def _add_entities_from_cfg(self):
         """Instantiate everything that appears in cfg."""
-        for f in fields(self.cfg):                 # <– hier statt vars(...)
-            name  = f.name
+        for f in fields(self.cfg):  # <– hier statt vars(...)
+            name = f.name
             value = getattr(self.cfg, name)
 
-            if value is None or value is MISSING:
+            if value in (None, MISSING):
                 continue
 
             # -------- terrain -------------------------------------------------
             if isinstance(value, TerrainGeneratorCfg):
                 self.terrain = TerrainGenerator(value, self.root, self.sim)
+                self.terrain.generate()
                 continue
 
             # -------- assets --------------------------------------------------
             if isinstance(value, AssetBaseCfg):
-                asset_cls = value.class_type        # z. B. GenericRobot
-                asset     = asset_cls(value, sim=self.sim)
+                asset_cls = value.class_type  # z. B. GenericRobot
+                asset = asset_cls(value, sim=self.sim)
                 self.assets[name] = asset
                 continue
 
             # -------- sensors -------------------------------------------------
             if isinstance(value, SensorCfg):
                 sensor_cls = value.class_type
-                sensor     = sensor_cls(value, sim=self.sim)
-                self.assets[name]  = sensor
+                sensor = sensor_cls(value, sim=self.sim)
+                self.assets[name] = sensor
                 self.sensors[name] = sensor
                 continue
 
+            # -------- contact materials -------------------------------------------------
+            if isinstance(value, ContactMaterialBaseCfg):
+                cm_cls = value.class_type
+                assert (
+                    self.terrain
+                ), "Terrain must be initilized before contact material."
+                contact_material = cm_cls(value, self.sim, self.terrain.terrain)
+                self.contact_materials[name] = contact_material
+                continue
+
             logger.warning("skipping asset %r: %r", name, type(value))
+
+    def _configure_contact_materials(self) -> None:
+        for name, cm in self.contact_materials.items():
+            asset = self.get_asset(cm.cfg.asset_name)
+            if not isinstance(asset, AssetBase):
+                raise TypeError(
+                    f"Contact-material “{name}” points at non-Asset “{asset!r}”"
+                )
+            cm.configure_contact_materials(asset)
 
     def reset(self):
         """Reset the scene to its initial state."""
