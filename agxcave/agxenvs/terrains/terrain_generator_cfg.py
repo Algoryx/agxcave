@@ -72,3 +72,6 @@ class TerrainGeneratorCfg:
     terrain_generator: (
         HeightFieldCfg | GravelPileCfg | LargePileCfg | FlatTerrainCfg | SlopeTerrainCfg
     ) = MISSING
+
+    render_heights: bool = False
+    render_compaction: bool = True

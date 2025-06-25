@@ -40,7 +40,7 @@ class ExcavateSceneCfg(InteractiveSceneCfg):
     terrain = TerrainGeneratorCfg(
         terrain_type="generator",
         terrain_generator=HeightFieldCfg(
-            terrain_material="GRAVEL_1",
+            terrain_material="SAND_1",
             height_fn_cfg=GaussianFnCfg(
                 amplitude=1,
                 center=(0.0, 5.0),
@@ -48,6 +48,8 @@ class ExcavateSceneCfg(InteractiveSceneCfg):
                 sigma_y=1.0,
             ),
         ),
+        render_heights=False,
+        render_compaction=True,
     )
     contact_material = ExcavatorTerrainContactMaterialCfg(
         asset_name = "robot",

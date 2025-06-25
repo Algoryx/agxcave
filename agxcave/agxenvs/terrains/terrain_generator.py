@@ -6,6 +6,7 @@ import logging
 from typing import Mapping, Type, Any, Optional
 import numpy as np
 
+import agx
 import agxOSG
 
 from agxPythonModules.agxGym.envs.models.terrains import (
@@ -73,9 +74,10 @@ class TerrainGenerator:
         self.terrain = terr
         self.sim.add(terr)
 
-        # attach (or reuse) OSG renderer
         if self.osg_root:
             self.renderer = terr.create_or_get_renderer(self.osg_root)
+            self.renderer.setRenderCompaction(self.cfg.render_compaction)
+            self.renderer.setRenderHeights(self.cfg.render_heights, agx.RangeReal(-1.25, 1.25))
             self.sim.add(self.renderer)
 
         return terr
