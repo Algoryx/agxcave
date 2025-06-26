@@ -123,10 +123,10 @@ class EventsCfg:
         params={
             "asset_cfg": SceneEntityCfg(name="robot"),
             "position_range": {
-                "KomatsuExcavator.BoomHingeRight": (-0.2, -0.2),
-                "KomatsuExcavator.Hinge4": (-0.8, -0.8),
-                "KomatsuExcavator.Hinge28": (0, 0),
-                "KomatsuExcavator.Hinge18": (0, 0),
+                "KomatsuExcavator.RightBoomPrismatic": (0.15, 0.15),
+                "KomatsuExcavator.ArmPrismatic": (0.4, 0.4),
+                "KomatsuExcavator.BucketPrismatic": (0, 0),
+                "KomatsuExcavator.RightTiltPrismatic": (0, 0),
                 "KomatsuExcavator.TiltRotHinge": (0, 0),
             }
         }
