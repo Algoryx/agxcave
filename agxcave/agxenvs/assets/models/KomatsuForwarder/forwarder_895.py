@@ -2,6 +2,8 @@ import os
 import numpy as np
 
 import agx
+import agxOSG
+import agxIO
 
 from agxcave.agxenvs.assets.models.KomatsuForwarder.wheel_bogie import WheelBogie
 from agxcave.agxenvs.assets.models.KomatsuForwarder.inertial_measurement_unit import InertialMeasurementUnit
@@ -51,3 +53,27 @@ class Forwarder895:
 
         self.engine_control = EngineControl(self.signals, self.imu)
         simulation().add(self.engine_control)
+
+        # Read file with load bodies
+        agxIO.readFile("Load.agx", simulation(), self.assembly.get())
+        self.loads = [simulation().getRigidBody("LoadBottom"), simulation().getRigidBody("LoadTop")]
+        for load in self.loads:
+            load.setEnable(False)
+
+        self.rear_frame = self.assembly.getRigidBody(self.plx_model_name + ".RearFrame")
+
+
+    def add_load(self, half_load = False, visual = True):
+        """
+        Add a load that is a body with mass, that is attached to the rear frame. The body will not collide.
+        half_load - only half of the load will be added, default is full
+        visual - add a visual for the load. Default on.
+        """
+        inds = [0, 1]
+        if half_load:
+            inds = [0]
+        for i in inds:
+            self.loads[i].setEnable(True)
+            simulation().add(agx.LockJoint(self.loads[i], self.rear_frame))
+            if visual:
+                agxOSG.createVisual(self.loads[i], root())
