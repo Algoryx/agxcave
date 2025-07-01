@@ -19,8 +19,7 @@ from agxcave.agxenvs.scene.materials.contact_material_cfg import (
 
 class ContactMaterial:
     """
-    Encapsulates creation/configuration of a contact material between two entities,
-    handling both material resolution and optional friction model application.
+    Creates/configures a contact material between two entities.
     """
 
     def __init__(
@@ -50,6 +49,7 @@ class ContactMaterial:
         """
         Resolve a material reference and return the
         (material, optional friction_fn as implemented by the articulation asset).
+        TODO Add support for BodyRef and GeometryRef
         """
 
         if isinstance(entity_ref, ArticulationMaterialRef):

@@ -23,7 +23,6 @@ class ParamDirection(IntEnum):
     BOTH_PRIMARY_AND_SECONDARY = 2
 
 
-# outside your class
 DirectionalParam: TypeAlias = Tuple[float, ParamDirection]
 TwoDirectionalParams: TypeAlias = Tuple[DirectionalParam, DirectionalParam]
 DirectionalParamType: TypeAlias = DirectionalParam | TwoDirectionalParams
@@ -87,7 +86,7 @@ class ContactMaterialCfg:
 TOOL_TERRAIN_CFG = ContactMaterialCfg(
     entity1=ArticulationMaterialRef(asset_name="robot", asset_attribute="tool"),
     entity2=TerrainMaterialRef(variant="terrain"),  # NOTE
-    mode="create",  # beacuse this CM is not set up in the OpenPLX scene
+    mode="create",  # because this CM is not set up in the OpenPLX scene
     parameters=ContactMaterialParametersCfg(
         youngs_modulus=1.0e8,
         restitution=0.0,
@@ -98,7 +97,7 @@ TOOL_TERRAIN_CFG = ContactMaterialCfg(
 TOOL_PARTICLE_CFG = ContactMaterialCfg(
     entity1=ArticulationMaterialRef(asset_name="robot", asset_attribute="tool"),
     entity2=TerrainMaterialRef(variant="particle"),  # NOTE
-    mode="create",  # beacuse this CM is not set up in the OpenPLX scene
+    mode="create",  # beacause this CM is not set up in the OpenPLX scene
     parameters=ContactMaterialParametersCfg(
         youngs_modulus=1.0e9,
         restitution=0.0,
@@ -121,5 +120,5 @@ TRACK_TERRAIN_CFG = ContactMaterialCfg(
             (6.0e-6, ParamDirection.SECONDARY_DIRECTION),
         ),
     ),
-    mode="create",
+    mode="create",  # because this CM is not set up in the OpenPLX scene
 )
