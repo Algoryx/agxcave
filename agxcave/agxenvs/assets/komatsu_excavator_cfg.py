@@ -9,7 +9,7 @@ from agxcave.agxenvs.assets.asset_cfg import ArticulationCfg
 class KomatsuExcavatorCfg(ArticulationCfg):
     class_type: type = KomatsuExcavator
     create_visual: bool = True
-    signal_interface_name = "rl_interface"
+    signal_interface_name = "excavator.rl_interface"
     name = "komatsu_excavator"
     disable_gravity: bool = False
 

@@ -1,43 +1,125 @@
 # Viktor Wiberg | viktor.wiberg@algoryx.com
 
 from __future__ import annotations
-from typing import Type
+from typing import Literal, Tuple, Sequence, TypeAlias
+from enum import IntEnum
 from dataclasses import MISSING
-
-import agx
 
 from agxcave.agxenvs.utils.configclass import configclass
 
 
+TerrainMaterialVariant = Literal["terrain", "particle"]
+
+
+class ContactReductionMode(IntEnum):
+    REDUCE_NONE = 0
+    REDUCE_GEOMETRY = 1
+    REDUCE_ALL = 2
+
+
+class ParamDirection(IntEnum):
+    PRIMARY_DIRECTION = 0
+    SECONDARY_DIRECTION = 1
+    BOTH_PRIMARY_AND_SECONDARY = 2
+
+
+# outside your class
+DirectionalParam: TypeAlias = Tuple[float, ParamDirection]
+TwoDirectionalParams: TypeAlias = Tuple[DirectionalParam, DirectionalParam]
+DirectionalParamType: TypeAlias = DirectionalParam | TwoDirectionalParams
+
+
 @configclass
-class ContactMaterialBaseCfg:
+class ArticulationMaterialRef:
     asset_name: str = MISSING
-    class_type: Type = MISSING
+    asset_attribute: str = MISSING
 
 
 @configclass
-class ExcavatorTerrainContactMaterialCfg(ContactMaterialBaseCfg):
-    bucket_material_name: str = "excavator.bucket_material"
-    track_material_name: str = "excavator.track_material"
+class TerrainMaterialRef:
+    variant: TerrainMaterialVariant = MISSING
 
-    # -------- Track-terrain -----------#
-    track_terrain_restitution: float = 0.0
 
-    friction_coeff_primary: float = 1.0
-    friction_coeff_secondary: float = 0.25
+@configclass
+class ContactMaterialParametersCfg:
+    """
+    Contact material template: Just to se what we have to choose from.
+    For convenience we use CamelCase here because each param maps nicely to its
+    corresponding setter in the (swigged) AGX API.
+    """
 
-    surface_viscosity_primary: float = 1.0e-6
-    surface_viscosity_secondary: float = 6.0e-6
+    Adhesion: Tuple[float, float] | None = None
+    ContactReductionMode: ContactReductionMode | None = None
+    Damping: float | None = None
+    EnableSurfaceFriction: bool | None = None
+    FrictionCoefficient: DirectionalParamType | None = None
+    ImpactCompliance: float | None = None
+    MinMaxElasticRestLength: Tuple[float, float] | None = None
+    Restitution: float | None = None
+    RollingResistanceCoefficient: float | None = None
+    RollingResistanceCompliance: float | None = None
+    SurfaceViscosity: DirectionalParamType | None = None
+    TangentialCohesion: DirectionalParamType | None = None
+    TangentialRestitution: DirectionalParamType | None = None
+    TwistingResistanceCoefficient: float | None = None
+    TwistingResistanceCompliance: float | None = None
+    UseContactAreaApproach: bool | None = None
+    WireFrictionCoefficient: DirectionalParamType | None = None
+    YoungsModulus: float | None = None
 
-    friction_model_cls: Type[agx.FrictionModel] = agx.ConstantNormalForceOrientedBoxFrictionModel
 
-    # -------- bucket-terrain -----------#
-    bucket_terrain_restitution: float = 0.0
-    bucket_terrain_youngs: float = 1.0e8
-    bucket_terrain_friction_coeff: float = 0.4
+@configclass
+class ContactMaterialCfg:
+    entity1: ArticulationMaterialRef | TerrainMaterialRef = MISSING
+    entity2: ArticulationMaterialRef | TerrainMaterialRef = MISSING
 
-    # -------- bucket-particle -----------#
-    bucket_particle_youngs: float = 1e9
-    bucket_particle_restitution: float = 0.0
-    bucket_particle_friction_coeff: float = 0.7
-    bucket_particle_rr_coeff: float = 0.7  # rolling resistance
+    parameters: ContactMaterialParametersCfg = MISSING
+    mode: Literal["create", "configure"] = "configure"
+
+    def __post_init__(self):
+        # simple sanity: you can never do terrain↔terrain
+        if all(isinstance(e, TerrainMaterialRef) for e in (self.entity1, self.entity2)):
+            raise ValueError("ContactMaterial between two terrains is not supported")
+
+
+# ------------ some default contact materials that rarely needs modification ----------
+
+TOOL_TERRAIN_CFG = ContactMaterialCfg(
+    entity1=ArticulationMaterialRef(asset_name="robot", asset_attribute="tool"),
+    entity2=TerrainMaterialRef(variant="terrain"),  # NOTE
+    mode="create",  # beacuse this CM is not set up in the OpenPLX scene
+    parameters=ContactMaterialParametersCfg(
+        YoungsModulus=1.0e8,
+        Restitution=0.0,
+        FrictionCoefficient=(0.4, ParamDirection.BOTH_PRIMARY_AND_SECONDARY),
+    ),
+)
+
+TOOL_PARTICLE_CFG = ContactMaterialCfg(
+    entity1=ArticulationMaterialRef(asset_name="robot", asset_attribute="tool"),
+    entity2=TerrainMaterialRef(variant="particle"),  # NOTE
+    mode="create",  # beacuse this CM is not set up in the OpenPLX scene
+    parameters=ContactMaterialParametersCfg(
+        YoungsModulus=1.0e9,
+        Restitution=0.0,
+        FrictionCoefficient=(0.7, ParamDirection.BOTH_PRIMARY_AND_SECONDARY),
+        RollingResistanceCoefficient=0.7,
+    ),
+)
+
+TRACK_TERRAIN_CFG = ContactMaterialCfg(
+    entity1=ArticulationMaterialRef(asset_name="robot", asset_attribute="tracks"),
+    entity2=TerrainMaterialRef(variant="terrain"),
+    parameters=ContactMaterialParametersCfg(
+        Restitution=0.0,
+        FrictionCoefficient=(
+            (1.0, ParamDirection.PRIMARY_DIRECTION),
+            (0.25, ParamDirection.SECONDARY_DIRECTION),
+        ),
+        SurfaceViscosity=(
+            (1e-6, ParamDirection.PRIMARY_DIRECTION),
+            (6.0e-6, ParamDirection.SECONDARY_DIRECTION),
+        ),
+    ),
+    mode="create",
+)

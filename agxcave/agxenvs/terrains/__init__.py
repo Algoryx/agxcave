@@ -1,3 +1,4 @@
-from .terrain_generator import TerrainGenerator
+from .terrain_model import TerrainModel
+from .terrain_model_cfg import TerrainModelCfg
 from .heighfield_cfg import *
-from .terrain_generator_cfg import *
+from .terrain_model_cfg import *

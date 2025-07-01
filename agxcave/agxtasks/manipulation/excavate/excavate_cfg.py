@@ -12,21 +12,23 @@ from agxcave.agxenvs.managers import TerminationTermCfg
 from agxcave.agxenvs.managers.scene_entity_cfg import SceneEntityCfg
 from agxcave.agxenvs.sim import SimulationCfg
 from agxcave.agxenvs.scene import InteractiveSceneCfg
-from agxcave.agxenvs.scene.materials import ExcavatorTerrainContactMaterialCfg
-from agxcave.agxenvs.scene.materials import ExcavatorTerrainContactMaterial
+from agxcave.agxenvs.scene.materials.contact_material_cfg import (
+    TOOL_TERRAIN_CFG,
+    TOOL_PARTICLE_CFG,
+    TRACK_TERRAIN_CFG,
+)
 from agxcave.agxenvs.common import ViewerCfg
 from agxcave.agxenvs.assets.komatsu_excavator_cfg import KOMATSU_EXCAVATOR_CFG
 from agxcave.agxenvs.ui import KeyboardControlCfg
 import agxcave.agxenvs.assets.models.KomatsuExcavator.control_signals as ctrl_sgns
-from agxcave.agxenvs.terrains import TerrainGeneratorCfg
+from agxcave.agxenvs.terrains import TerrainModelCfg
 from agxcave.agxtasks.manipulation.excavate.mdp import JointActionCfg
 from agxcave.agxtasks.manipulation.excavate.mdp import JointActionTerm
 import agxcave.agxenvs.mdp as mdp
 
 # from agxcave.agxenvs.managers.scene_entity_cfg import SceneEntityCfg
 
-from agxcave.agxenvs.terrains import HeightFieldCfg
-from agxcave.agxenvs.terrains.heighfield_cfg import GaussianFnCfg
+from agxcave.agxenvs.terrains import GaussianFnCfg
 
 
 @configclass
@@ -37,24 +39,20 @@ class ExcavateSceneCfg(InteractiveSceneCfg):
         up=(0, 0, 1),
     )
     robot = KOMATSU_EXCAVATOR_CFG
-    terrain = TerrainGeneratorCfg(
-        terrain_type="generator",
-        terrain_generator=HeightFieldCfg(
-            terrain_material="SAND_1",
-            height_fn_cfg=GaussianFnCfg(
-                amplitude=1,
-                center=(0.0, 5.0),
-                sigma_x=2.0,
-                sigma_y=1.0,
-            ),
+    terrain = TerrainModelCfg(
+        terrain_material="sand_1",
+        height_fn_cfg=GaussianFnCfg(
+            amplitude=1,
+            center=(0.0, 5.0),
+            sigma_x=2.0,
+            sigma_y=1.0,
         ),
         render_heights=False,
         render_compaction=True,
     )
-    contact_material = ExcavatorTerrainContactMaterialCfg(
-        asset_name = "robot",
-        class_type=ExcavatorTerrainContactMaterial
-    )
+    bucket_terrain_cm = TOOL_TERRAIN_CFG
+    bucket_particle_cm = TOOL_PARTICLE_CFG
+    track_terrain_cm = TRACK_TERRAIN_CFG
 
 
 @configclass
@@ -130,11 +128,11 @@ class EventsCfg:
         params={
             "asset_cfg": SceneEntityCfg(name="robot"),
             "position_range": {
-                "KomatsuExcavator.RightBoomPrismatic": (0.15, 0.15),
-                "KomatsuExcavator.ArmPrismatic": (0.4, 0.4),
-                "KomatsuExcavator.BucketPrismatic": (0, 0),
-                "KomatsuExcavator.RightTiltPrismatic": (0, 0),
-                "KomatsuExcavator.TiltRotHinge": (0, 0),
+                "Scene.excavator.RightBoomPrismatic": (0.15, 0.15),
+                "Scene.excavator.ArmPrismatic": (0.4, 0.4),
+                "Scene.excavator.BucketPrismatic": (0, 0),
+                "Scene.excavator.RightTiltPrismatic": (0, 0),
+                "Scene.excavator.TiltRotHinge": (0, 0),
             },
         },
     )

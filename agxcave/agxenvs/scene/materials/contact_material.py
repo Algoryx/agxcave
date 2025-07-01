@@ -1,136 +1,128 @@
-# Viktor Wiberg | viktor.wiberg@algoryx.com
-
-from abc import ABC, abstractmethod
-from typing import Type, Iterable
+from typing import Callable, Optional, Tuple
+from dataclasses import fields
 
 import agx
-import agxCollide
-from agxTerrain import Terrain
 import agxSDK
 
-from agxcave.agxenvs.assets.asset_base import AssetBase
-from agxcave.agxenvs.assets.komatsu_excavator import KomatsuExcavator
 
-from .contact_material_cfg import ContactMaterialBaseCfg
-from .contact_material_cfg import ExcavatorTerrainContactMaterialCfg
+from agxcave.agxenvs.assets import Articulation
+from agxcave.agxenvs.terrains import TerrainModel
+
+from agxcave.agxenvs.scene.materials.contact_material_cfg import (
+    ContactMaterialParametersCfg,
+    ContactMaterialCfg,
+    TerrainMaterialRef,
+    ArticulationMaterialRef,
+)
 
 
-class TerrainContactMaterial(ABC):
+class ContactMaterial:
+    """
+    Encapsulates creation/configuration of a contact material between two entities,
+    handling both material resolution and optional friction model application.
+    """
+
     def __init__(
         self,
-        cfg: ContactMaterialBaseCfg,
+        cfg: ContactMaterialCfg,
         sim: agxSDK.Simulation,
-        terrain: Terrain,
-    ) -> None:
+        terrain: TerrainModel | None,
+        get_asset: Callable[[str], object],
+    ):
+        if not sim:
+            raise RuntimeError("Cannot setup contact materials without sim")
         self.cfg = cfg
         self.sim = sim
         self.terrain = terrain
+        self.get_asset = get_asset
+        self.mgr = sim.getMaterialManager()
+        self.factories = {
+            "configure": self.mgr.getContactMaterial,
+            "create": self.mgr.getOrCreateContactMaterial,
+        }
+        self.cm: Optional[agx.ContactMaterial] = None
 
-    @abstractmethod
-    def configure_contact_materials(self, asset: AssetBase):
-        raise NotImplementedError
-
-    def _apply_material(
-        self, material: agx.Material, geometries: Iterable[agxCollide.Geometry]
-    ) -> None:
-        """
-        Helper to apply material to all geometries that have collisions enabled.
-        """
-        for g in geometries:
-            if g.getEnableCollisions():
-                g.setMaterial(material)
-
-
-class ExcavatorTerrainContactMaterial(TerrainContactMaterial):
-    cfg: ExcavatorTerrainContactMaterialCfg
-
-    def __init__(
+    def _prepare_entity(
         self,
-        cfg: ExcavatorTerrainContactMaterialCfg,
-        sim: agxSDK.Simulation,
-        terrain: Terrain,
-    ) -> None:
-        super().__init__(cfg, sim, terrain)
-
-    def configure_contact_materials(self, asset: KomatsuExcavator):
-        self.configure_track_terrain_contact_material(asset)
-        bucket_material = self.set_tool_material(asset)
-        self.configure_bucket_terrain_contact_material(bucket_material)
-        self.configure_bucket_particle_contact_material(bucket_material)
-
-    def configure_track_terrain_contact_material(self, vehicle: KomatsuExcavator):
+        entity_ref,
+    ) -> Tuple[agx.Material, Optional[Callable[[agx.ContactMaterial], None]]]:
         """
-        Configure contact materials between the terrain and excavator tracks
+        Resolve a material reference and return the
+        (material, optional friction_fn as implemented by the articulation asset).
         """
-        cfg = self.cfg
-        mgr = self.sim.getMaterialManager()
-        terrain_material = self.terrain.getMaterial()
-        track_material = self.set_track_material(vehicle)
 
-        cm = mgr.getOrCreateContactMaterial(track_material, terrain_material)
+        if isinstance(entity_ref, ArticulationMaterialRef):
+            asset = self.get_asset(entity_ref.asset_name)
+            if not isinstance(asset, Articulation):
+                raise TypeError(
+                    f"Asset {entity_ref.asset_name!r} is not an Articulation"
+                )
+            mat = asset.get_material(entity_ref.asset_attribute)
+            friction = getattr(asset, "configure_friction_model", None)
+            return mat, friction
 
-        primary = agx.ContactMaterial.PRIMARY_DIRECTION
-        secondary = agx.ContactMaterial.SECONDARY_DIRECTION
+        if isinstance(entity_ref, TerrainMaterialRef):
+            if self.terrain is None:
+                raise RuntimeError("Cannot get terrain material before generation")
+            mat = self.terrain.get_material(entity_ref.variant)
+            return mat, None
 
-        cm.setRestitution(cfg.track_terrain_restitution)
-        cm.setFrictionCoefficient(cfg.friction_coeff_primary, primary)
-        cm.setFrictionCoefficient(cfg.friction_coeff_secondary, secondary)
-        cm.setSurfaceViscosity(cfg.surface_viscosity_primary, primary)
-        cm.setSurfaceViscosity(cfg.surface_viscosity_secondary, secondary)
+        raise TypeError(
+            f"Unsupported material-ref type {type(entity_ref).__name__!r}; "
+            "expected ArticulationMaterialRef or TerrainMaterialRef"
+        )
 
-        # instantiate the friction model
-        half_mass = 0.5 * vehicle.get_mass()
-        frame = vehicle.ref_body.getFrame()
-        primary_friction_direction = agx.Vec3.Y_AXIS()
-        model_cls: Type[agx.FrictionModel] = cfg.friction_model_cls
+    def setup(self) -> None:
+        """
+        Create or get the contact material and set up friction models.
+        """
+        mat1, friction_handle1 = self._prepare_entity(self.cfg.entity1)
+        mat2, friction_handle2 = self._prepare_entity(self.cfg.entity2)
 
-        try:
-            model = model_cls(
-                half_mass,
-                frame,
-                primary_friction_direction,
-                agx.FrictionModel.DIRECT,
-                False,
+        factory = self.factories.get(self.cfg.mode)
+        if factory is None:
+            valid = ", ".join(f"'{mode}'" for mode in self.factories)
+            raise ValueError(
+                f"Invalid contact material mode {self.cfg.mode!r}; expected one of {valid}"
             )
-        except Exception as e:
-            raise RuntimeError(f"Unsupported friction model {model_cls}: {e}") from e
 
-        cm.setFrictionModel(model)
+        cm = factory(mat1, mat2)
+        if cm is None:
+            raise RuntimeError(
+                f"No existing contact material between {mat1.getName()} and {mat2.getName()}"
+            )
 
-    def configure_bucket_terrain_contact_material(self, bucket_material: agx.Material):
-        terrain_material = self.terrain.getMaterial(Terrain.MaterialType_TERRAIN)
-        mgr = self.sim.getMaterialManager()
-        cm = mgr.getOrCreateContactMaterial(bucket_material, terrain_material)
+        # assets like articulation may require special friction models, e.g. between
+        # tracks and terrain.
+        for friction_handle in (friction_handle1, friction_handle2):
+            if friction_handle:
+                friction_handle(cm)
 
-        cfg = self.cfg
-        cm.setRestitution(cfg.bucket_terrain_restitution)
-        cm.setYoungsModulus(cfg.bucket_terrain_youngs)
-        cm.setFrictionCoefficient(cfg.bucket_particle_friction_coeff)
+        self.cm = cm
 
-    def configure_bucket_particle_contact_material(self, bucket_material: agx.Material):
-        particle_material = self.terrain.getMaterial(Terrain.MaterialType_PARTICLE)
-        mgr = self.sim.getMaterialManager()
-        cm = mgr.getOrCreateContactMaterial(bucket_material, particle_material)
+    def apply_parameters(self) -> None:
+        if self.cm is None:
+            raise RuntimeError("ContactMaterial.setup() must be called first")
 
-        cfg = self.cfg
-        cm.setRestitution(cfg.bucket_particle_restitution)
-        cm.setYoungsModulus(cfg.bucket_particle_youngs)
-        cm.setFrictionCoefficient(cfg.bucket_particle_friction_coeff)
-        cm.setRollingResistanceCoefficient(cfg.bucket_particle_rr_coeff)
+        cfg: ContactMaterialParametersCfg = self.cfg.parameters
 
-    def set_tool_material(self, vehicle) -> agx.Material:
-        material = agx.Material(self.cfg.bucket_material_name)
-        self._apply_material(material, vehicle.bucket_body.getGeometries())
-        return material
+        def _dispatch(setter, val):
+            # Recurse for tuple of tuples
+            if isinstance(val, tuple) and all(isinstance(v, tuple) for v in val):
+                for sub in val:
+                    _dispatch(setter, sub)
+            elif isinstance(val, tuple):
+                setter(*val)
+            elif isinstance(val, (float, bool)):
+                setter(val)
+            else:
+                raise ValueError(f"Unsupported parameter value: {val!r}")
 
-    def set_track_material(self, vehicle) -> agx.Material:
-        material = agx.Material(self.cfg.track_material_name)
-        for track in vehicle.tracks:
-            it = track.nodes().begin()
-            while it != track.nodes().end():
-                node = it.get()
-                body = node.getRigidBody()
-                self._apply_material(material, body.getGeometries())
-                it.inc()
+        for f in fields(cfg):
+            param_name = f.name
+            value = getattr(cfg, param_name)
+            if value is None:
+                continue
 
-        return material
+            setter = getattr(self.cm, f"set{param_name}")
+            _dispatch(setter, value)

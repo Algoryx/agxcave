@@ -2,11 +2,15 @@
 # Inspired by IsaacLab: https://github.com/isaac-sim/IsaacLab
 
 from __future__ import annotations
-from typing import TYPE_CHECKING
-import agxOSG
-import agx
-import re
+from typing import List, Dict, TYPE_CHECKING
 from collections.abc import Sequence
+import re
+
+import agx
+import agxOSG
+import agxCollide
+import agxVehicle
+
 from agxPythonModules.utils.environment import simulation
 from agxcave.agxenvs.utils.string import resolve_matching_names
 from agxcave.agxenvs.assets.asset_base import AssetBase
@@ -30,6 +34,9 @@ class Articulation(AssetBase):
     def __init__(self, cfg: ArticulationCfg, sim=None):
         # simulation handle
         self.sim    = sim or simulation()
+        self.tool: agx.RigidBody | None = None
+        self.tracks: List[agxVehicle.Track] | None = None
+        self.materials: Dict[str, agx.Material] = {}
         # containers for build()
         self.bodies = {}   # name -> agx.RigidBody
         self.joints = {}   # name -> agx.Constraint
@@ -39,6 +46,16 @@ class Articulation(AssetBase):
         # call the subclass build; it must fill self.bodies & self.joints
         raise NotImplementedError("Articulation subclasses must implement __initialize_impl()")
 
+    def apply_material(self, material: agx.Material, body: agx.RigidBody) -> None:
+        """
+        Helper to apply material to all geometries that have collisions enabled.
+        """
+        for g in body.getGeometries():  # type: ignore
+            if g.getEnableCollisions():
+                g.setMaterial(material)
+
+    def get_material(self, key):
+        return self.materials[key]
 
     def _create_visual(self):
         # create a visual for every registered body
@@ -82,8 +99,6 @@ class Articulation(AssetBase):
         matched_names   = _match_names(name_keys, joint_name_list, preserve_order)
         idxs            = [joint_name_list.index(n) for n in matched_names]
         return idxs, matched_names
-
-
 
     # ---- required by SceneEntityCfg ----------------------------------
     @property

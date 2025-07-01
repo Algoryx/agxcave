@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import os
 import logging
-from typing import TYPE_CHECKING, List, Iterable, Mapping
+from typing import TYPE_CHECKING, Dict, List, Iterable, Mapping
 from prettytable import PrettyTable
 
 import agx
@@ -32,9 +32,10 @@ class KomatsuExcavator(Articulation):
     ref_body: agx.RigidBody
     bucket_body: agx.RigidBody
     signals: Signals
+    materials: Dict[str, agx.Material]
     _assembly: agxSDK.Assembly
     _bodies: List
-    _tracks: List
+    tracks: List
     _constraints: List
     _init_transforms: List
     _rr: agxUtil.ReconfigureRequest
@@ -45,42 +46,63 @@ class KomatsuExcavator(Articulation):
     def _initialize_impl(self):
 
         # Load OpenPLX scene
-        dir_path = os.path.dirname(os.path.abspath(__file__))
-        self.model_path = os.path.join(dir_path, "models", "KomatsuExcavator")
-        file_path = os.path.join(self.model_path, "excavator.openplx")
-        result = application().loadOpenPlxFile(file_path, root())
-        assembly = result.assembly().get()
-        self._assembly = assembly
+        self.model_path = os.path.join(
+            os.path.dirname(os.path.abspath(__file__)), "models", "KomatsuExcavator"
+        )
+        scene_result = application().loadOpenPlxFile(
+            os.path.join(self.model_path, "excavator_scene.openplx"), root()
+        )
+        self._assembly = scene_result.assembly().getAssembly("Scene.excavator")
 
         # add signals attribute and reconfigure request
-        self.signals = Signals(simulation(), result, self.cfg.signal_interface_name)
+        self.signals = Signals(
+            simulation(), scene_result, self.cfg.signal_interface_name
+        )
         self._rr = agxUtil.ReconfigureRequest()
 
         # Reference body for reconfiguration and bucket for convenience
-        self.ref_body = self._assembly.getRigidBody("KomatsuExcavator.Body")  # type: ignore
-        self.bucket_body = self._assembly.getRigidBody("KomatsuExcavator.Bucket")  # type: ignore
-        self._tracks = self._setup_tracks()
+        self.ref_body = self._assembly.getRigidBody("Scene.excavator.Body")  # type: ignore
+        self.tool = self._assembly.getRigidBody("Scene.excavator.Bucket")  # type: ignore
+        self.tracks = self._setup_tracks()
 
-        # collect all bodies
-        bodies = list(self._assembly.getRigidBodies())  # type: ignore
-        for track in self._tracks:
-            bodies.extend(track.getRigidBodies())
-        self._bodies = bodies
-        # Cache constraints and transforms
+        # Cache constraints, bodies and transforms
+        self._bodies = self._collect_bodies()
         self._constraints = list(self._assembly.getConstraints())  # type: ignore
-        self._init_transforms = [rb.getLocalTransform() for rb in bodies]
+        self._init_transforms = [rb.getLocalTransform() for rb in self._bodies]
 
-    @property
-    def tracks(self):
-        return self._tracks
+        self.materials = self._setup_materials()
 
     def reset(self):
         reset_bodies(self._bodies, self._init_transforms)
         reset_constraints(self._constraints)
         # Take a few simulation steps to get in a relaxed state
-        for _ in range(10):
+        for _ in range(20):
             simulation().stepForward()
         simulation().setTimeStamp(0.0)  # type: ignore
+
+    def _setup_materials(self) -> Dict[str, agx.Material]:
+        bucket_material = agx.Material("KomatsuExcavator.bucket_material")
+        assert self.tool, "Cannot setup material for None type tool"
+        self.apply_material(bucket_material, self.tool)
+
+        # track material already exists
+        mgr = self.sim.getMaterialManager()
+        track_material = mgr.getMaterial("excavator.ExcavatorTrackMaterial")
+        assert track_material, "None type track material."
+
+        return {"tool": bucket_material, "tracks": track_material}
+
+    def configure_friction_model(self, cm: agx.ContactMaterial):
+        half_mass = 0.5 * self.get_mass()
+        ref_frame = self.ref_body.getFrame()
+        primary_direction = agx.Vec3.Y_AXIS()
+        solve_type = agx.FrictionModel.DIRECT
+        scale_with_depth = False
+
+        model = agx.ConstantNormalForceOrientedBoxFrictionModel(
+            half_mass, ref_frame, primary_direction, solve_type, scale_with_depth
+        )
+        cm.setFrictionModel(model)
 
     def set_joint_positions(self, joint_positions: Mapping[str, float]) -> None:
         """
@@ -135,6 +157,13 @@ class KomatsuExcavator(Articulation):
             len(tf_vec),  # type: ignore
         )
 
+    def _collect_bodies(self) -> List[agx.RigidBody]:
+        # collect all bodies
+        bodies = list(self._assembly.getRigidBodies())  # type: ignore
+        for track in self.tracks:
+            bodies.extend(track.getRigidBodies())
+        return bodies
+
     def _setup_tracks(self):
         # [0.001].scale in the name scales the obj mesh
         shoe_visual_data = agxOSG.readNodeFile(
@@ -146,8 +175,8 @@ class KomatsuExcavator(Articulation):
 
         sim = simulation()
         track_ids = [
-            "KomatsuExcavator.right_track",
-            "KomatsuExcavator.left_track",
+            "Scene.excavator.right_track",
+            "Scene.excavator.left_track",
         ]
         tracks = [agxVehicle.Track.find(sim, tid) for tid in track_ids]
 

@@ -1,4 +1,1 @@
-from .contact_material_cfg import ContactMaterialBaseCfg
-from .contact_material_cfg import ExcavatorTerrainContactMaterialCfg
-from .contact_material import TerrainContactMaterial
-from .contact_material import ExcavatorTerrainContactMaterial
+from .contact_material import ContactMaterial
