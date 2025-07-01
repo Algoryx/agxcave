@@ -7,6 +7,7 @@ import agxSDK
 
 from agxcave.agxenvs.assets import Articulation
 from agxcave.agxenvs.terrains import TerrainModel
+from agxcave.agxenvs.utils.string import to_camel_case
 
 from agxcave.agxenvs.scene.materials.contact_material_cfg import (
     ContactMaterialParametersCfg,
@@ -124,5 +125,6 @@ class ContactMaterial:
             if value is None:
                 continue
 
-            setter = getattr(self.cm, f"set{param_name}")
+            param_name_camel = to_camel_case(param_name, to='CC')
+            setter = getattr(self.cm, f"set{param_name_camel}")
             _dispatch(setter, value)

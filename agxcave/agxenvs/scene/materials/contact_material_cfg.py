@@ -44,28 +44,28 @@ class TerrainMaterialRef:
 class ContactMaterialParametersCfg:
     """
     Contact material template: Just to se what we have to choose from.
-    For convenience we use CamelCase here because each param maps nicely to its
+    During runtime these are converted to CamelCase, which maps to their
     corresponding setter in the (swigged) AGX API.
     """
 
-    Adhesion: Tuple[float, float] | None = None
-    ContactReductionMode: ContactReductionMode | None = None
-    Damping: float | None = None
-    EnableSurfaceFriction: bool | None = None
-    FrictionCoefficient: DirectionalParamType | None = None
-    ImpactCompliance: float | None = None
-    MinMaxElasticRestLength: Tuple[float, float] | None = None
-    Restitution: float | None = None
-    RollingResistanceCoefficient: float | None = None
-    RollingResistanceCompliance: float | None = None
-    SurfaceViscosity: DirectionalParamType | None = None
-    TangentialCohesion: DirectionalParamType | None = None
-    TangentialRestitution: DirectionalParamType | None = None
-    TwistingResistanceCoefficient: float | None = None
-    TwistingResistanceCompliance: float | None = None
-    UseContactAreaApproach: bool | None = None
-    WireFrictionCoefficient: DirectionalParamType | None = None
-    YoungsModulus: float | None = None
+    adhesion: Tuple[float, float] | None = None
+    contact_reduction_mode: ContactReductionMode | None = None
+    damping: float | None = None
+    enable_surface_friction: bool | None = None
+    friction_coefficient: DirectionalParamType | None = None
+    impact_compliance: float | None = None
+    min_max_elastic_rest_length: Tuple[float, float] | None = None
+    restitution: float | None = None
+    rolling_resistance_coefficient: float | None = None
+    rolling_resistance_compliance: float | None = None
+    surface_viscosity: DirectionalParamType | None = None
+    tangential_cohesion: DirectionalParamType | None = None
+    tangential_restitution: DirectionalParamType | None = None
+    twisting_resistance_coefficient: float | None = None
+    twisting_resistance_compliance: float | None = None
+    use_contact_area_approach: bool | None = None
+    wire_friction_coefficient: DirectionalParamType | None = None
+    youngs_modulus: float | None = None
 
 
 @configclass
@@ -89,9 +89,9 @@ TOOL_TERRAIN_CFG = ContactMaterialCfg(
     entity2=TerrainMaterialRef(variant="terrain"),  # NOTE
     mode="create",  # beacuse this CM is not set up in the OpenPLX scene
     parameters=ContactMaterialParametersCfg(
-        YoungsModulus=1.0e8,
-        Restitution=0.0,
-        FrictionCoefficient=(0.4, ParamDirection.BOTH_PRIMARY_AND_SECONDARY),
+        youngs_modulus=1.0e8,
+        restitution=0.0,
+        friction_coefficient=(0.4, ParamDirection.BOTH_PRIMARY_AND_SECONDARY),
     ),
 )
 
@@ -100,10 +100,10 @@ TOOL_PARTICLE_CFG = ContactMaterialCfg(
     entity2=TerrainMaterialRef(variant="particle"),  # NOTE
     mode="create",  # beacuse this CM is not set up in the OpenPLX scene
     parameters=ContactMaterialParametersCfg(
-        YoungsModulus=1.0e9,
-        Restitution=0.0,
-        FrictionCoefficient=(0.7, ParamDirection.BOTH_PRIMARY_AND_SECONDARY),
-        RollingResistanceCoefficient=0.7,
+        youngs_modulus=1.0e9,
+        restitution=0.0,
+        friction_coefficient=(0.7, ParamDirection.BOTH_PRIMARY_AND_SECONDARY),
+        rolling_resistance_coefficient=0.7,
     ),
 )
 
@@ -111,12 +111,12 @@ TRACK_TERRAIN_CFG = ContactMaterialCfg(
     entity1=ArticulationMaterialRef(asset_name="robot", asset_attribute="tracks"),
     entity2=TerrainMaterialRef(variant="terrain"),
     parameters=ContactMaterialParametersCfg(
-        Restitution=0.0,
-        FrictionCoefficient=(
+        restitution=0.0,
+        friction_coefficient=(
             (1.0, ParamDirection.PRIMARY_DIRECTION),
             (0.25, ParamDirection.SECONDARY_DIRECTION),
         ),
-        SurfaceViscosity=(
+        surface_viscosity=(
             (1e-6, ParamDirection.PRIMARY_DIRECTION),
             (6.0e-6, ParamDirection.SECONDARY_DIRECTION),
         ),
