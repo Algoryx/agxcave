@@ -1,7 +1,7 @@
 # Viktor Wiberg | viktor.wiberg@algoryx.com
 
 from __future__ import annotations
-from typing import Literal, Tuple, Sequence, TypeAlias
+from typing import Literal, Tuple, TypeAlias
 from enum import IntEnum
 from dataclasses import MISSING
 

@@ -3,18 +3,22 @@
 # Inspired by IsaacLab: https://github.com/isaac-sim/IsaacLab
 
 import random
+import logging
 from typing import Dict, Tuple
-import math
-import torch
+from dataclasses import fields
 
 import agx
-import agxCollide
-import agxIO
 
 from agxcave.agxenvs.managers.scene_entity_cfg import SceneEntityCfg
 from agxcave.agxenvs.manager_based_env import ManagerBasedEnv
 from agxcave.agxenvs.assets import MeshObject
 from agxcave.agxenvs.assets import Articulation
+from agxcave.agxenvs.scene.materials.material import TerrainBulkPropertiesCfg
+from agxcave.agxenvs.scene.materials.contact_material_cfg import ContactMaterialParametersCfg
+from agxcave.agxenvs.scene.materials.material import set_material_parameters_from_cfg
+
+
+logger = logging.getLogger(__name__)
 
 
 def reset_asset_state_uniform(
@@ -61,9 +65,9 @@ def reset_asset_state_uniform(
     pitch_min, pitch_max = orr.get("pitch", (0.0, 0.0))
     yaw_min, yaw_max = orr.get("yaw", (0.0, 0.0))
 
-    roll_val  = random.uniform(roll_min, roll_max)
+    roll_val = random.uniform(roll_min, roll_max)
     pitch_val = random.uniform(pitch_min, pitch_max)
-    yaw_val   = random.uniform(yaw_min, yaw_max)
+    yaw_val = random.uniform(yaw_min, yaw_max)
 
     asset.set_pose(x_val, y_val, z_val, roll_val, pitch_val, yaw_val)
 
@@ -72,7 +76,7 @@ def randomize_asset_geometry(
     env,
     asset_cfg: SceneEntityCfg,
     asset_mesh_paths: list[str],
-    scale_range: tuple[float, float] = (0.001, 0.002)
+    scale_range: tuple[float, float] = (0.001, 0.002),
 ) -> None:
     """
     Look up the MeshObject by name, then pick one mesh and a random uniform
@@ -108,7 +112,7 @@ def randomize_excavator_configuration(
     Assumes env._generate_excavator_configuration(rock_cm: agx.Vec3) → (x, y, z).
     """
     # Look up both rock and excavator
-    rock = env.scene.assets[excavator_cfg.rock_cfg.name]      # or pass rock_cfg separately
+    rock = env.scene.assets[excavator_cfg.rock_cfg.name]  # or pass rock_cfg separately
     excavator = env.scene.assets[excavator_cfg.name]
 
     # 1) Get rock’s CM position
@@ -119,6 +123,7 @@ def randomize_excavator_configuration(
     pos = agx.Vec3(new_xyz[0], new_xyz[1], new_xyz[2])
     excavator.setCmPosition(pos)
     excavator.setVelocity(agx.Vec3(0, 0, 0))
+
 
 def reset_joints_from_range(
     env: ManagerBasedEnv,
@@ -154,3 +159,49 @@ def reset_joints_from_range(
     asset: Articulation = env.scene.assets[asset_cfg.name]
     joint_pos = {jn: random.uniform(*pr) for jn, pr in position_range.items()}
     asset.set_joint_positions(joint_pos)
+
+
+def randomize_terrain_bulk_properties(
+    env: ManagerBasedEnv,
+    low: TerrainBulkPropertiesCfg,
+    high: TerrainBulkPropertiesCfg,
+) -> None:
+
+    terrain = env.scene.terrain
+    assert terrain
+    terrain_material = terrain.terrain.getTerrainMaterial()
+    bulk_properties = terrain_material.getBulkProperties()
+
+    new_params = TerrainBulkPropertiesCfg()
+
+    for field in fields(low):
+        param_name = field.name
+        val_low = getattr(low, param_name)
+        val_high = getattr(high, param_name)
+
+        if val_low is None or val_high is None:
+            continue
+
+        if val_low > val_high:
+            raise ValueError(
+                f"Invalid bounds for '{param_name}': low ({val_low}) > high ({val_high})"
+            )
+
+        val = random.uniform(val_low, val_high)
+        setattr(new_params, param_name, val)
+
+    set_material_parameters_from_cfg(new_params, bulk_properties)
+    logger.info(
+        "Finished applying randomized terrain bulk with updated properties: %s",
+        {
+            f.name: getattr(new_params, f.name)
+            for f in fields(new_params)
+            if getattr(new_params, f.name) is not None
+        },
+    )
+
+
+def randomize_contact_material_parameters(
+    env: ManagerBasedEnv, low: ContactMaterialParametersCfg, high: ContactMaterialParametersCfg
+) -> None:
+    pass

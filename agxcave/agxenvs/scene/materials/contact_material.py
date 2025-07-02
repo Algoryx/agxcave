@@ -1,13 +1,10 @@
 from typing import Callable, Optional, Tuple
-from dataclasses import fields
 
 import agx
 import agxSDK
 
-
 from agxcave.agxenvs.assets import Articulation
 from agxcave.agxenvs.terrains import TerrainModel
-from agxcave.agxenvs.utils.string import to_camel_case
 
 from agxcave.agxenvs.scene.materials.contact_material_cfg import (
     ContactMaterialParametersCfg,
@@ -15,6 +12,7 @@ from agxcave.agxenvs.scene.materials.contact_material_cfg import (
     TerrainMaterialRef,
     ArticulationMaterialRef,
 )
+from agxcave.agxenvs.scene.materials.material import set_material_parameters_from_cfg
 
 
 class ContactMaterial:
@@ -104,27 +102,5 @@ class ContactMaterial:
     def apply_parameters(self) -> None:
         if self.cm is None:
             raise RuntimeError("ContactMaterial.setup() must be called first")
-
         cfg: ContactMaterialParametersCfg = self.cfg.parameters
-
-        def _dispatch(setter, val):
-            # Recurse for tuple of tuples
-            if isinstance(val, tuple) and all(isinstance(v, tuple) for v in val):
-                for sub in val:
-                    _dispatch(setter, sub)
-            elif isinstance(val, tuple):
-                setter(*val)
-            elif isinstance(val, (float, bool)):
-                setter(val)
-            else:
-                raise ValueError(f"Unsupported parameter value: {val!r}")
-
-        for f in fields(cfg):
-            param_name = f.name
-            value = getattr(cfg, param_name)
-            if value is None:
-                continue
-
-            param_name_camel = to_camel_case(param_name, to='CC')
-            setter = getattr(self.cm, f"set{param_name_camel}")
-            _dispatch(setter, value)
+        set_material_parameters_from_cfg(cfg, self.cm)

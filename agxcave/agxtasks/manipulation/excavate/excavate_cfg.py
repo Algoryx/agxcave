@@ -2,6 +2,7 @@
 
 import torch  # TODO remove later
 import agxSDK
+import numpy as np
 
 from agxcave.agxenvs.utils.configclass import configclass
 from agxcave.agxenvs import ManagerBasedEnvCfg
@@ -16,7 +17,9 @@ from agxcave.agxenvs.scene.materials.contact_material_cfg import (
     TOOL_TERRAIN_CFG,
     TOOL_PARTICLE_CFG,
     TRACK_TERRAIN_CFG,
+    ParamDirection,
 )
+from agxcave.agxenvs.scene.materials.material import TerrainBulkPropertiesCfg
 from agxcave.agxenvs.common import ViewerCfg
 from agxcave.agxenvs.assets.komatsu_excavator_cfg import KOMATSU_EXCAVATOR_CFG
 from agxcave.agxenvs.ui import KeyboardControlCfg
@@ -134,6 +137,14 @@ class EventsCfg:
                 "Scene.excavator.RightTiltPrismatic": (0, 0),
                 "Scene.excavator.TiltRotHinge": (0, 0),
             },
+        },
+    )
+    randomize_terrain_bulk_props = EventTermCfg(
+        func=mdp.randomize_terrain_bulk_properties,
+        mode="reset",
+        params={
+            "low": TerrainBulkPropertiesCfg(cohesion=0, friction_angle=np.deg2rad(10)),
+            "high": TerrainBulkPropertiesCfg(cohesion=100, friction_angle=np.deg2rad(50)),
         },
     )
 
