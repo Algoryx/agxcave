@@ -51,19 +51,19 @@ class ContactMaterialParametersCfg:
     contact_reduction_mode: ContactReductionMode | None = None
     damping: float | None = None
     enable_surface_friction: bool | None = None
-    friction_coefficient: DirectionalParamType | None = None
+    friction_coefficient: float | DirectionalParamType | None = None
     impact_compliance: float | None = None
     min_max_elastic_rest_length: Tuple[float, float] | None = None
     restitution: float | None = None
     rolling_resistance_coefficient: float | None = None
     rolling_resistance_compliance: float | None = None
-    surface_viscosity: DirectionalParamType | None = None
-    tangential_cohesion: DirectionalParamType | None = None
-    tangential_restitution: DirectionalParamType | None = None
+    surface_viscosity: float | DirectionalParamType | None = None
+    tangential_cohesion: float | DirectionalParamType | None = None
+    tangential_restitution: float | DirectionalParamType | None = None
     twisting_resistance_coefficient: float | None = None
     twisting_resistance_compliance: float | None = None
     use_contact_area_approach: bool | None = None
-    wire_friction_coefficient: DirectionalParamType | None = None
+    wire_friction_coefficient: float | DirectionalParamType | None = None
     youngs_modulus: float | None = None
 
 

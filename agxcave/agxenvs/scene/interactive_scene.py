@@ -4,7 +4,7 @@
 
 from __future__ import annotations
 
-from typing import Dict, List, TYPE_CHECKING
+from typing import Dict, TYPE_CHECKING
 from dataclasses import fields, MISSING
 import logging
 
@@ -37,7 +37,9 @@ class InteractiveScene:
         self.assets: Dict[str, AssetBase] = {}
         self.sensors: Dict[str, Sensor] = {}
         self.terrain: TerrainModel | None = None
-        self.contact_material_cfgs: List[ContactMaterialCfg] = []
+
+        self.contact_materials: Dict[str, ContactMaterial] = {}
+        self.contact_material_cfgs: Dict[str, ContactMaterialCfg] = {}
 
         logger.debug("Initializing InteractiveScene...")
         self._build_scene()
@@ -83,7 +85,7 @@ class InteractiveScene:
 
             # -------- contact materials -------------------------------------------------
             if isinstance(value, ContactMaterialCfg):
-                self.contact_material_cfgs.append(value)
+                self.contact_material_cfgs[name] = value
                 continue
 
             logger.warning("skipping asset %r: %r", name, type(value))
@@ -92,10 +94,11 @@ class InteractiveScene:
         if self.sim is None:
             raise RuntimeError("Cannot setup contact material without sim.")
         # Loop through configs and delegate to ContactMaterial class
-        for cfg in self.contact_material_cfgs:
+        for name, cfg in self.contact_material_cfgs.items():
             handler = ContactMaterial(cfg, self.sim, self.terrain, self.get_asset)
             handler.setup()
             handler.apply_parameters()
+            self.contact_materials[name] = handler
 
     def reset(self):
         """Reset the scene to its initial state."""

@@ -1,3 +1,5 @@
+# Viktor Wiberg | viktor.wiberg@algoryx.com
+
 from typing import Callable, Optional, Tuple
 
 import agx
@@ -98,6 +100,10 @@ class ContactMaterial:
                 friction_handle(cm)
 
         self.cm = cm
+
+    def update_parameters(self, cfg: ContactMaterialParametersCfg) -> None:
+        self.cfg.parameters = cfg
+        self.apply_parameters()
 
     def apply_parameters(self) -> None:
         if self.cm is None:

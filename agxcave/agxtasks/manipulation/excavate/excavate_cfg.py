@@ -17,6 +17,7 @@ from agxcave.agxenvs.scene.materials.contact_material_cfg import (
     TOOL_TERRAIN_CFG,
     TOOL_PARTICLE_CFG,
     TRACK_TERRAIN_CFG,
+    ContactMaterialParametersCfg,
     ParamDirection,
 )
 from agxcave.agxenvs.scene.materials.material import TerrainBulkPropertiesCfg
@@ -29,7 +30,6 @@ from agxcave.agxtasks.manipulation.excavate.mdp import JointActionCfg
 from agxcave.agxtasks.manipulation.excavate.mdp import JointActionTerm
 import agxcave.agxenvs.mdp as mdp
 
-# from agxcave.agxenvs.managers.scene_entity_cfg import SceneEntityCfg
 
 from agxcave.agxenvs.terrains import GaussianFnCfg
 
@@ -129,7 +129,7 @@ class EventsCfg:
         func=mdp.reset_joints_from_range,
         mode="reset",
         params={
-            "asset_cfg": SceneEntityCfg(name="robot"),
+            "asset_cfg": SceneEntityCfg(name="robot"),  # name from SceneCfg
             "position_range": {
                 "Scene.excavator.RightBoomPrismatic": (0.15, 0.15),
                 "Scene.excavator.ArmPrismatic": (0.4, 0.4),
@@ -145,6 +145,19 @@ class EventsCfg:
         params={
             "low": TerrainBulkPropertiesCfg(cohesion=0, friction_angle=np.deg2rad(10)),
             "high": TerrainBulkPropertiesCfg(cohesion=100, friction_angle=np.deg2rad(50)),
+        },
+    )
+    randomize_tool_terrain_cm_params = EventTermCfg(
+        func=mdp.randomize_contact_material_parameters,
+        mode="reset",
+        params={
+            "cm_cfg": SceneEntityCfg(name="bucket_terrain_cm"),  # name from SceneCfg
+            "low": ContactMaterialParametersCfg(
+                friction_coefficient=(0.1, ParamDirection.BOTH_PRIMARY_AND_SECONDARY)
+            ),
+            "high": ContactMaterialParametersCfg(
+                friction_coefficient=(1.0, ParamDirection.BOTH_PRIMARY_AND_SECONDARY)
+            ),
         },
     )
 

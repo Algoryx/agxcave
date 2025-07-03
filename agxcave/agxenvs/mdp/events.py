@@ -4,7 +4,7 @@
 
 import random
 import logging
-from typing import Dict, Tuple
+from typing import Dict, Tuple, Any
 from dataclasses import fields
 
 import agx
@@ -14,8 +14,12 @@ from agxcave.agxenvs.manager_based_env import ManagerBasedEnv
 from agxcave.agxenvs.assets import MeshObject
 from agxcave.agxenvs.assets import Articulation
 from agxcave.agxenvs.scene.materials.material import TerrainBulkPropertiesCfg
-from agxcave.agxenvs.scene.materials.contact_material_cfg import ContactMaterialParametersCfg
+from agxcave.agxenvs.scene.materials.contact_material_cfg import (
+    ContactMaterialParametersCfg,
+    ParamDirection,
+)
 from agxcave.agxenvs.scene.materials.material import set_material_parameters_from_cfg
+from agxcave.agxenvs.mdp.utils import extract_non_none_params
 
 
 logger = logging.getLogger(__name__)
@@ -28,7 +32,7 @@ def reset_asset_state_uniform(
     orientation_range: dict[str, tuple[float, float]] = None,
 ) -> None:
     """
-    Reset the rock’s position and orientation by sampling uniformly from given ranges.
+    Reset the rock's position and orientation by sampling uniformly from given ranges.
     No velocity is applied (we zero out any existing velocity).
 
     Args:
@@ -193,15 +197,71 @@ def randomize_terrain_bulk_properties(
     set_material_parameters_from_cfg(new_params, bulk_properties)
     logger.info(
         "Finished applying randomized terrain bulk with updated properties: %s",
-        {
-            f.name: getattr(new_params, f.name)
-            for f in fields(new_params)
-            if getattr(new_params, f.name) is not None
-        },
+        extract_non_none_params(new_params),
     )
 
 
 def randomize_contact_material_parameters(
-    env: ManagerBasedEnv, low: ContactMaterialParametersCfg, high: ContactMaterialParametersCfg
+    env: ManagerBasedEnv,
+    low: ContactMaterialParametersCfg,
+    high: ContactMaterialParametersCfg,
+    cm_cfg: SceneEntityCfg,
 ) -> None:
-    pass
+    contact_material = env.scene.contact_materials[cm_cfg.name]
+    new_params = ContactMaterialParametersCfg()
+
+    def _rand_scalar(lo: float, hi: float) -> float:
+        if lo > hi:
+            raise ValueError(f"Invalid bounds: {lo} > {hi}")
+        return random.uniform(lo, hi)
+
+    def _rand_dir_pair(
+        dp_lo: Tuple[float, ParamDirection],
+        dp_hi: Tuple[float, ParamDirection],
+    ) -> Tuple[float, ParamDirection]:
+        lo_val, lo_dir = dp_lo
+        hi_val, hi_dir = dp_hi
+        if lo_dir is not hi_dir:
+            raise ValueError(f"Direction mismatch: {lo_dir} vs {hi_dir}")
+        return (_rand_scalar(lo_val, hi_val), lo_dir)
+
+    def _sample_param(lo: Any, hi: Any) -> Any:
+        # scalar float
+        if isinstance(lo, float):
+            return _rand_scalar(lo, hi)
+
+        # single-directional: (float, ParamDirection)
+        if isinstance(lo, tuple) and isinstance(lo[1], ParamDirection):
+            return _rand_dir_pair(lo, hi)
+
+        # two-directional: ((float,ParamDirection),(float,ParamDirection))
+        if (
+            isinstance(lo, tuple)
+            and isinstance(lo[0], tuple)
+            and isinstance(lo[0][1], ParamDirection)
+        ):
+            first = _rand_dir_pair(lo[0], hi[0])
+            second = _rand_dir_pair(lo[1], hi[1])
+            return (first, second)
+
+        # tuple of floats: Tuple[float,float])
+        if isinstance(lo, tuple):
+            return tuple(_rand_scalar(a, b) for a, b in zip(lo, hi))
+
+        raise TypeError(f"Unsupported parameter type: {type(lo)}")
+
+    # Loop through fields
+    for f in fields(low):
+        lo = getattr(low, f.name)
+        hi = getattr(high, f.name)
+        if lo is None or hi is None:
+            continue
+        new_val = _sample_param(lo, hi)
+        setattr(new_params, f.name, new_val)
+
+    contact_material.update_parameters(new_params)
+    logger.info(
+        "Finished randomizing contact material: %s, new params: %s",
+        cm_cfg.name,
+        extract_non_none_params(new_params),
+    )

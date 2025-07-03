@@ -27,8 +27,6 @@ TerrainMaterialLib = Literal[
     "coal_dry_loose",
 ]
 
-# ——— importer config for your scene ———
-
 
 @configclass
 class TerrainModelCfg:

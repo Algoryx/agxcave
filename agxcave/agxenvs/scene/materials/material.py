@@ -1,3 +1,5 @@
+# Viktor Wiberg | viktor.wiberg@algoryx.com
+
 from dataclasses import fields
 
 import agx
