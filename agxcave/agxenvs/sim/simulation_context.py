@@ -5,7 +5,7 @@ from __future__ import annotations
 
 import sys
 import logging
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, List
 
 import agx, agxSDK, agxIO, agxOSG
 from agxPythonModules.utils.environment import create_or_set_script_context
@@ -19,12 +19,12 @@ log = logging.getLogger(__name__)
 
 
 class SimulationContext:
-    _singleton: SimulationContext | None = None          # global handle
+    _singleton: SimulationContext | None = None  # global handle
 
     class RenderMode:
-        HEADLESS = 0          # no window, no draw calls
-        PARTIAL  = 1          # window; user decides when to render
-        FULL     = 2          # window; render every physics step
+        HEADLESS = 0  # no window, no draw calls
+        PARTIAL = 1  # window; user decides when to render
+        FULL = 2  # window; render every physics step
 
     # ------------------------------------------------------------------
     @staticmethod
@@ -34,26 +34,27 @@ class SimulationContext:
 
     def __new__(cls, *a, **kw):
         if SimulationContext._singleton is not None:
-            raise ExitException("A SimulationContext already exists "
-                                "in this process.")
+            raise ExitException("A SimulationContext already exists " "in this process.")
         return super().__new__(cls)
 
     # ------------------------------------------------------------------
-    def __init__(self, cfg:SimulationCfg, render_mode: str , **kwargs):
+    def __init__(
+        self, cfg: SimulationCfg, render_mode: str | None, agx_args: List[str] | None, **kwargs
+    ):
         # --- AGX global initialisation --------------------------------
-        self.init = agx.AutoInit() # keep the AutoInit object alive for the whole lifetime
+        self.init = agx.AutoInit()  # keep the AutoInit object alive for the whole lifetime
 
         # --- core simulation ------------------------------------------
         self._sim = agxSDK.Simulation()
         self._sim.setTimeStep(cfg.dt)
-        self._dt  = cfg.dt
+        self._dt = cfg.dt
 
         # 3) Decide: headless vs. viewer
         #    if render_mode == "human", use FULL; else HEADLESS:
         if render_mode == "human":
             self._mode = SimulationContext.RenderMode.FULL
             self._headless = False
-            print("human",self._mode,self._headless)
+            print("human", self._mode, self._headless)
         else:
             # either "rgb_array" or None → only create a window if headless==False but render_mode!=None?
             # Here, we’ll treat any non‐"human" as HEADLESS or PARTIAL.
@@ -61,23 +62,26 @@ class SimulationContext:
             self._headless = cfg.headless
 
         # --- viewer ---------------------------------------------------
-        self._app   : agxOSG.ExampleApplication | None = None
-        self._timer : agx.HighAccuracyTimer    | None  = None
-        
-        if self._mode != SimulationContext.RenderMode.HEADLESS:
-            self._start_viewer()
+        self._app: agxOSG.ExampleApplication | None = None
+        self._timer: agx.HighAccuracyTimer | None = None
+
+        self._start_viewer(agx_args)
 
         # register singleton *after* full init succeeds
         SimulationContext._singleton = self
 
     # ------------------------------------------------------------------
-    def _start_viewer(self):
+    def _start_viewer(self, agx_args: List[str] | None = None):
         """Create the OSG window and bind it to the simulation."""
-        self._app = agxOSG.ExampleApplication()
         argv = [sys.executable, "--targetFPS", "-1"]
         if self._headless:
             argv += ["--osgWindow", "0"]
-        self._app.init(agxIO.ArgumentParser(argv))
+
+        final_argv = list(argv) + list(agx_args or [])
+
+        parser = agxIO.ArgumentParser(final_argv)
+        self._app = agxOSG.ExampleApplication()
+        self._app.init(parser)
         self._app.setAutoStepping(False)
 
         old_dt = self._sim.getTimeStep()
@@ -87,28 +91,26 @@ class SimulationContext:
         self._timer = agx.HighAccuracyTimer(True)
 
         # one-liner that lets AGX sensors find the current script context
-        create_or_set_script_context(self._sim,
-                                     self._app,
-                                     self._app.getSceneRoot())
+        create_or_set_script_context(self._sim, self._app, self._app.getSceneRoot())
 
     # ---------------- public helpers ----------------------------------
     @property
-    def sim(self):     
+    def sim(self):
         return self._sim
 
     @property
-    def dt(self):      
+    def dt(self):
         return self._dt
 
     @property
-    def root(self):    # OSG scene-graph root (valid even headless)
+    def root(self):  # OSG scene-graph root (valid even headless)
         return self._app.getSceneRoot() if self._app else agxOSG.Group()
 
     @property
     def app(self):
         return self._app
 
-    def has_gui(self): 
+    def has_gui(self):
         return self._app is not None
 
     # ------------------------------------------------------------------
@@ -139,7 +141,9 @@ class SimulationContext:
         # (2) If an OSG ExampleApplication exists, re‐initialize it so that new simulation
         #     state is correctly mapped to graphical nodes
         if self._app:
-            self._app.initSimulation(self._sim, True)  # True → recreate all visual nodes :contentReference[oaicite:13]{index=13}
+            self._app.initSimulation(
+                self._sim, True
+            )  # True → recreate all visual nodes :contentReference[oaicite:13]{index=13}
 
         self._sim.stepForward()
 
