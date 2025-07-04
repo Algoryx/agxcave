@@ -108,9 +108,18 @@ class RewardsCfg:
 class ObservationsCfg:
     @configclass
     class PolicyCfg(ObservationGroupCfg):
-        joint_dummy = ObservationTermCfg(
-            func=lambda: torch.tensor(1),
+        #joint_dummy = ObservationTermCfg(
+        #    func=lambda _: torch.tensor(1),
+        #)
+        joint_angles = ObservationTermCfg(
+            func=mdp.joint_angles,
+            params={
+                "robot_cfg": SceneEntityCfg(name="robot"),
+                "signal_names": ["pos_l_boom_cyl"],
+            },
         )
+
+    policy: PolicyCfg = PolicyCfg()
 
 
 @configclass

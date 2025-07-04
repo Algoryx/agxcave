@@ -1,4 +1,6 @@
-# mdp.py ─ put this anywhere on Python path
+# Karam Daaboul | daaboul@fzi.de
+# Inspired by IsaacLab: https://github.com/isaac-sim/IsaacLab
+
 from __future__ import annotations
 
 import torch
@@ -29,3 +31,14 @@ def camera_depth(env, camera_cfg: SceneEntityCfg) -> torch.Tensor:
              .unsqueeze(0)                   # (1,1,H,W)
              .to(dtype=torch.float32))
     return t
+
+def joint_angles(env, robot_cfg: SceneEntityCfg, signal_names: list[str]) -> torch.Tensor:
+    robot  = env.scene.assets[robot_cfg.name]
+    angles = robot.signals.get_outputs(*signal_names)
+    return torch.tensor(angles, device=env.device).unsqueeze(0) 
+
+def generated_commands(env, command_name: str) -> torch.Tensor:
+    cmd = env.command_manager.get_command(command_name)        # (3,) or (1,3)
+    if cmd.dim() == 1:                                          # make sure batch axis exists
+        cmd = cmd.unsqueeze(0)                                  # (1,3)
+    return cmd.to(env.device)
