@@ -20,8 +20,8 @@ from agxcave.agxenvs.managers import (
     CommandManager,
     TerminationManager,
     EventManager,
+    TeleoperationManager
 )
-from agxcave.agxenvs.ui import KeyboardControl
 from .manger_based_env_cfg import ManagerBasedEnvCfg
 
 logger = logging.getLogger(__name__)
@@ -80,13 +80,12 @@ class ManagerBasedEnv(gym.Env):
             logger.info(self.termination_manager)
         else:
             self.termination_manager = None  # type: ignore
-
-        # Initialize keyboard control if teleoperation is enabled
+        # Initialize teleoperation manager if configured
         if cfg.teleoperation is not None:
-            self.teleop = KeyboardControl(cfg.teleoperation.keyboard_control, app=self.app)
-            logger.info(self.teleop)
+            self.teleoperation_manager = TeleoperationManager(cfg.teleoperation, self)
+            logger.info(self.teleoperation_manager)
         else:
-            self.teleop = None
+            self.teleoperation_manager = None
 
         # ────────────────────────────────────────────────────────────────────
         # 2) Internal buffers & counters
@@ -135,8 +134,8 @@ class ManagerBasedEnv(gym.Env):
             self.event_manager.reset()
         if self.termination_manager:
             self.termination_manager.reset()
-        if self.teleop:
-            self.teleop.reset()
+        if self.teleoperation_manager:
+            self.teleoperation_manager.reset()
 
         # 5) Compute initial observation and reward/cost (dt=0.0 indicates "instantaneous" reset)
         self.obs_buf = self.observation_manager.compute()
@@ -152,25 +151,12 @@ class ManagerBasedEnv(gym.Env):
 
     def step(self, action: np.ndarray | torch.Tensor | None):
         # Handle keyboard control if enabled
-        if self.teleop is not None:
-            # Add info text if there is an app
-            self.teleop.print_info()
-
-            # Check for Ctrl+C
-            if self.teleop.should_close():
-                logger.info("Closing application...")
-                self.close()
-                raise SystemExit(0)
-
-            # Use keyboard action if human enables
-            if self.teleop.human_enabled():
-                kb_action = self.teleop.get_action()
-                action = torch.as_tensor(kb_action, device=self.device, dtype=torch.float32)
-                info = {"keyboard_override": 1, "keyboard_action": kb_action}
-            else:
-                info = {"keyboard_override": 0}
-        else:
-            info = {}
+        info = {}
+        if self.teleoperation_manager is not None:
+            action_override, teleop_info = self.teleoperation_manager.compute()
+            info.update(teleop_info)
+            if action_override is not None:
+                action = action_override
 
         # If no action is provided, we don't need to compute observations, rewards, costs, events
         if action is None:
@@ -257,7 +243,7 @@ class ManagerBasedEnv(gym.Env):
                 "event_manager",
                 "termination_manager",
                 "scene",
-                "teleop",
+                "teleoperation_manager",
             ):
                 if hasattr(self, attr):
                     delattr(self, attr)
