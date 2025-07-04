@@ -3,7 +3,7 @@
 import torch  # TODO remove later
 import agxSDK
 import numpy as np
-
+import math
 from agxcave.agxenvs.utils.configclass import configclass
 from agxcave.agxenvs import ManagerBasedEnvCfg
 from agxcave.agxenvs.managers import RewardTermCfg
@@ -25,7 +25,7 @@ from agxcave.agxenvs.scene.materials.contact_material_cfg import (
 from agxcave.agxenvs.scene.materials.material import TerrainBulkPropertiesCfg
 from agxcave.agxenvs.common import ViewerCfg
 from agxcave.agxenvs.assets.komatsu_excavator_cfg import KOMATSU_EXCAVATOR_CFG
-from agxcave.agxenvs.ui import KeyboardControlCfg
+from agxcave.agxenvs.ui import JoystickControlCfg
 from agxcave.agxenvs.assets import MeshObjectCfg
 import agxcave.agxenvs.assets.models.KomatsuExcavator.control_signals as ctrl_sgns
 from agxcave.agxenvs.terrains import TerrainModelCfg
@@ -51,7 +51,7 @@ class RockCapturingSceneCfg(InteractiveSceneCfg):
             amplitude=1,
             center=(0.0, 5.0),
             sigma_x=2.0,
-            sigma_y=1.0,
+            sigma_y=2.0,
         ),
         render_heights=False,
         render_compaction=True,
@@ -147,7 +147,7 @@ class TerminationsCfg:
 
 @configclass
 class EventsCfg:
-    reset_manipulator = EventTermCfg(
+    randomize_attachment = EventTermCfg(
         func=mdp.reset_joints_from_range,
         mode="reset",
         params={
@@ -183,50 +183,66 @@ class EventsCfg:
         },
     )
 
+    reset_stone = EventTermCfg(
+        func=mdp.reset_asset_state_uniform,
+        mode="reset",
+        params={
+            # 1) Tell it which asset is the rock:
+            "asset_cfg": SceneEntityCfg(name="stone"),
 
+            # 2) Position ranges for x, y, z:
+            "position_range": {
+                "x": (.0, .0),
+                "y": (5, 5),   # no variation in y
+                "z": (1.5, 1.5),   # no variation in z
+            },
+
+            # 3) Orientation ranges for roll, pitch, yaw (in radians):
+            "orientation_range": {
+                "roll":  (0.0,   0.0),    # no roll variation
+                "pitch": (0.0,   0.0),    # no pitch variation
+                "yaw":   (-math.pi, math.pi),  # full yaw variation
+            },
+        },
+        )
+    
 @configclass
-class KeyboardCfg:
-    keyboard_control = KeyboardControlCfg(
+class JoystickCfg:
+    joytick_control = JoystickControlCfg(
         joint_mappings={
-            "Boom": KeyboardControlCfg.JointKeyMappingCfg(
-                key_positive=agxSDK.GuiEventListener.KEY_F1,
-                key_negative=agxSDK.GuiEventListener.KEY_F2,
-                doc="Boom - 'F1'/'F2' for positive/negative",
-                increment=0.1,
-                max_value=0.5,
-                min_value=-0.5,
+            "Boom": JoystickControlCfg.JointAxisMappingCfg(
+                axis_id   = 1,
+                doc       = "Boom – left stick up/down",
+                max_value = 0.5,
+                min_value = -0.5,
+                deadzone  = 0.1,
             ),
-            "Arm": KeyboardControlCfg.JointKeyMappingCfg(
-                key_positive=agxSDK.GuiEventListener.KEY_F3,
-                key_negative=agxSDK.GuiEventListener.KEY_F4,
-                doc="Arm - 'F3'/'F4' for positive/negative",
-                increment=0.1,
-                max_value=1.0,
-                min_value=-1.0,
+            "Arm": JoystickControlCfg.JointAxisMappingCfg(
+                axis_id   = 0,
+                doc       = "Arm – left stick left/right",
+                max_value = 1.0,
+                min_value = -1.0,
+                deadzone  = 0.1,
             ),
-            "Bucket": KeyboardControlCfg.JointKeyMappingCfg(
-                key_positive=agxSDK.GuiEventListener.KEY_F5,
-                key_negative=agxSDK.GuiEventListener.KEY_F6,
-                doc="Bucket curl - 'F5'/'F6' for positive/negative",
-                increment=0.1,
-                max_value=1.0,
-                min_value=-1.0,
+            "Bucket": JoystickControlCfg.JointAxisMappingCfg(
+                axis_id   = 4,        # change to 5 if your pad reports RT on axis 5
+                doc       = "Bucket curl – RT",
+                max_value = 1.0,
+                min_value = -1.0,      # trigger is one-sided
+                deadzone  = 0.1,
             ),
-            "Bucket_rot": KeyboardControlCfg.JointKeyMappingCfg(
-                key_positive=agxSDK.GuiEventListener.KEY_Left,
-                key_negative=agxSDK.GuiEventListener.KEY_Right,
-                doc="Bucket rot - 'Left arrow'/'Right arrow' for positive/negative",
-                increment=0.1,
-                max_value=1.0,
-                min_value=-1.0,
+            "Bucket_rot": JoystickControlCfg.JointAxisMappingCfg(
+                axis_id   = 3,
+                doc       = "Bucket rotate – right stick left/right",
+                max_value = 1.0,
+                min_value = -1.0,
+                deadzone  = 0.25,
             ),
-            "Bucket_tilt": KeyboardControlCfg.JointKeyMappingCfg(
-                key_positive=agxSDK.GuiEventListener.KEY_F7,
-                key_negative=agxSDK.GuiEventListener.KEY_F8,
-                doc="Bucket tilt - 'F7'/'F8' for positive/negative",
-                increment=0.1,
-                max_value=1.0,
-                min_value=-1.0,
+            "Bucket_tilt": JoystickControlCfg.JointAxisMappingCfg(
+                hat_axis  = 'y',      # up = +1 , down = –1  (or the opposite on some pads)
+                max_value = 0.5,
+                min_value = -0.5,
+                doc       = "Bucket tilt – D-Pad up/down",
             ),
         }
     )
@@ -242,8 +258,7 @@ class RockCapturingEnvCfg(ManagerBasedEnvCfg):
     observations: ObservationsCfg = ObservationsCfg()
     terminations: TerminationsCfg = TerminationsCfg()
     decimation: int = 10
-
     # Optional
-    teleoperation: KeyboardCfg = KeyboardCfg()
+    teleoperation: JoystickCfg = JoystickCfg()
     events: EventsCfg = EventsCfg()
     # commands: CommandsCfg = CommandsCfg()
