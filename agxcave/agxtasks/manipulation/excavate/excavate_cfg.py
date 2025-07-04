@@ -134,7 +134,7 @@ class TerminationsCfg:
 
 @configclass
 class EventsCfg:
-    reset_manipulator = EventTermCfg(
+    randomize_attachment = EventTermCfg(
         func=mdp.reset_joints_from_range,
         mode="reset",
         params={

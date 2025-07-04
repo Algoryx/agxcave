@@ -163,6 +163,7 @@ def reset_joints_from_range(
     asset: Articulation = env.scene.assets[asset_cfg.name]
     joint_pos = {jn: random.uniform(*pr) for jn, pr in position_range.items()}
     asset.set_joint_positions(joint_pos)
+    asset.cache_body_transforms()
 
 
 def randomize_terrain_bulk_properties(

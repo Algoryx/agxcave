@@ -14,4 +14,12 @@ class KomatsuExcavatorCfg(ArticulationCfg):
     disable_gravity: bool = False
 
 
-KOMATSU_EXCAVATOR_CFG = KomatsuExcavatorCfg()
+KOMATSU_EXCAVATOR_CFG = KomatsuExcavatorCfg(
+    init_joint_pos={
+        "Scene.excavator.RightBoomPrismatic": 0.15,
+        "Scene.excavator.ArmPrismatic": 0.4,
+        "Scene.excavator.BucketPrismatic": 0,
+        "Scene.excavator.RightTiltPrismatic": 0,
+        "Scene.excavator.TiltRotHinge": 0,
+    }
+)

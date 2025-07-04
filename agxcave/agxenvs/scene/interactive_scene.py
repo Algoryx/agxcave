@@ -102,14 +102,14 @@ class InteractiveScene:
 
     def reset(self):
         """Reset the scene to its initial state."""
+        if self.terrain:
+            self.terrain.reset()
+
         logger.debug("Resetting InteractiveScene...")
         for asset in self.assets.values():
             reset_fn = getattr(asset, "reset", None)
             if callable(reset_fn):
                 reset_fn()
-
-        if self.terrain:
-            self.terrain.reset()
 
     def get_asset(self, name: str) -> AssetBase | None:
         """Return any asset by name."""

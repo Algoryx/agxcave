@@ -29,7 +29,6 @@ parser.add_argument(
 )
 
 args = parser.parse_args()
-print(args.agx_args)
 
 # Parse config and create environment
 cfg = parse_env_cfg(args.task, device="cpu", headless=False, render_mode="human")

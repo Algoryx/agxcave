@@ -15,10 +15,14 @@ trait ExcavatorSignalInterfaceTrait:
         vel_l_tilt_cyl is Physics.Signals.Output: left_tilt_cyl.main_prismatic.velocity_output
         vel_r_tilt_cyl is Physics.Signals.Output: right_tilt_cyl.main_prismatic.velocity_output
         vel_arm_cyl is Physics.Signals.Output: arm_cyl.main_prismatic.velocity_output
-        #3 boom angle
+        # boom angle
         angle_r_boom is Physics.Signals.Output: BoomHingeRight.angle_output
         angle_l_boom is Physics.Signals.Output: BoomHingeLeft.angle_output
         # _out_B3_pos is Physics3D.Signals.MateConnector.PositionOutput: arm_pos_output
+        B1_pos is Physics.Signals.Output: base_pos_output
+        B1_rpy is Physics.Signals.Output: base_rpy_output
+        B2_pos is Physics.Signals.Output: boom_pos_output
+        B2_rpy is Physics.Signals.Output: boom_rpy_output
         B3_pos is Physics.Signals.Output: arm_pos_output
         B3_rpy is Physics.Signals.Output: arm_rpy_output
 
@@ -28,7 +32,7 @@ trait ExcavatorSignalInterfaceTrait:
         drive_l_vel_input is Physics.Signals.Input: left_track_motor.target_angular_velocity_input
         # Body rotation
         chassis_spin_vel_input is Physics.Signals.Input: body_rot_motor.target_angular_velocity_input
-        # Crane
+        # attachment
         boom_l_cyl_vel_input is Physics.Signals.Input: left_boom_cyl.cyl_motor.target_linear_velocity_input
         boom_r_cyl_vel_input is Physics.Signals.Input: right_boom_cyl.cyl_motor.target_linear_velocity_input
         arm_cyl_vel_input is Physics.Signals.Input: arm_cyl.cyl_motor.target_linear_velocity_input

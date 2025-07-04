@@ -12,11 +12,8 @@ import agxUtil
 import agxVehicle
 
 from agxPythonModules.utils.environment import simulation, application, root
-from agxPythonModules.agxGym.envs.models.model_utils import (
-    reset_bodies,
-    reset_constraints,
-)
 from agxcave.agxenvs.assets.articulation import Articulation
+from agxcave.agxenvs.assets.articulation import reset_bodies, reset_constraints
 from agxcave.agxenvs.assets.signals import Signals
 
 if TYPE_CHECKING:
@@ -37,7 +34,7 @@ class KomatsuExcavator(Articulation):
     _bodies: List
     tracks: List
     _constraints: List
-    _init_transforms: List
+    _body_transforms: List
     _rr: agxUtil.ReconfigureRequest
 
     def __init__(self, cfg: KomatsuExcavatorCfg, sim=None):
@@ -58,7 +55,6 @@ class KomatsuExcavator(Articulation):
         self.signals = Signals(
             simulation(), scene_result, self.cfg.signal_interface_name
         )
-        self._rr = agxUtil.ReconfigureRequest()
 
         # Reference body for reconfiguration and bucket for convenience
         self.ref_body = self._assembly.getRigidBody("Scene.excavator.Body")  # type: ignore
@@ -68,17 +64,27 @@ class KomatsuExcavator(Articulation):
         # Cache constraints, bodies and transforms
         self._bodies = self._collect_bodies()
         self._constraints = list(self._assembly.getConstraints())  # type: ignore
-        self._init_transforms = [rb.getLocalTransform() for rb in self._bodies]
+
+        self._rr = agxUtil.ReconfigureRequest()
+
+        if self.cfg.init_joint_pos:
+            self.set_joint_positions(self.cfg.init_joint_pos)
+        self.cache_body_transforms()
 
         self.materials = self._setup_materials()
 
     def reset(self):
-        reset_bodies(self._bodies, self._init_transforms)
-        reset_constraints(self._constraints)
+        reset_bodies(self._bodies, self._body_transforms)
+        reset_constraints(self._constraints, rebind=False)
+
         # Take a few simulation steps to get in a relaxed state
+        self._set_locked_at_zero_speed(True)
+
         for _ in range(20):
-            simulation().stepForward()
-        simulation().setTimeStamp(0.0)  # type: ignore
+            self.sim.stepForward()
+        self.sim.setTimeStamp(0.0)  # type: ignore
+
+        self._set_locked_at_zero_speed(False)
 
     def _setup_materials(self) -> Dict[str, agx.Material]:
         bucket_material = agx.Material("KomatsuExcavator.bucket_material")
@@ -91,6 +97,17 @@ class KomatsuExcavator(Articulation):
         assert track_material, "None type track material."
 
         return {"tool": bucket_material, "tracks": track_material}
+
+    def cache_body_transforms(self) -> None:
+        self._body_transforms = [rb.getLocalTransform() for rb in self._bodies]
+
+    def _set_locked_at_zero_speed(self, enabled: bool):
+        for constraint in self._constraints:
+            spec = constraint.asPrismatic() or constraint.asHinge()
+            if spec is None:
+                continue
+            spec.getMotor1D().setLockedAtZeroSpeed(enabled)
+
 
     def configure_friction_model(self, cm: agx.ContactMaterial):
         half_mass = 0.5 * self.get_mass()
