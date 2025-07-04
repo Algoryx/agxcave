@@ -12,8 +12,8 @@ class SceneEntityCfg:
     # ------------------------------------------------------------------ #
     name: str = MISSING                       # Schlüssel in scene.assets
 
-    joint_names: str | list[str] | None = None  # str | list[str] | None
-    joint_ids: slice | list[int] = slice(None)  # slice | list[int]
+    signal_names: str | list[str] | None = None  # str | list[str] | None
+    signal_ids: slice | list[int] = slice(None)  # slice | list[int]
 
     body_names: str | list[str] | None = None   # str | list[str] | None
     body_ids: slice | list[int] = slice(None)   # slice | list[int]
@@ -41,8 +41,8 @@ class SceneEntityCfg:
         entity = scene.assets[self.name]
 
         # ---------------- joints ----------------
-        if self.joint_names is not None or self.joint_ids != slice(None):
-            self._resolve_joint_names(entity)
+        if self.signal_names is not None or self.signal_ids != slice(None):
+            self._resolve_signal_names(entity)
 
         # ---------------- bodies ----------------
         if self.body_names is not None or self.body_ids != slice(None):
@@ -53,26 +53,26 @@ class SceneEntityCfg:
     # ------------------------------------------------------------------ #
     # Hilfsfunktionen
     # ------------------------------------------------------------------ #
-    def _resolve_joint_names(self, entity) -> None:
-        if self.joint_names is not None and self.joint_ids != slice(None):
-            names = _as_list(self.joint_names)
-            ids   = _as_list(self.joint_ids)
-            exp_ids, _ = entity.find_joints(names, preserve_order=self.preserve_order)
-            exp_names  = [entity.joint_names[i] for i in ids]
+    def _resolve_signal_names(self, entity) -> None:
+        if self.signal_names is not None and self.signal_ids != slice(None):
+            names = _as_list(self.signal_names)
+            ids   = _as_list(self.signal_ids)
+            exp_ids, _ = entity.find_signals(names, preserve_order=self.preserve_order)
+            exp_names  = [entity.signal_names[i] for i in ids]
             if exp_ids != ids or exp_names != names:
                 raise _inconsistent("joint", names, ids, exp_names, exp_ids)
 
-        elif self.joint_names is not None:
-            names = _as_list(self.joint_names)
-            self.joint_ids, self.joint_names = entity.find_joints(
+        elif self.signal_names is not None:
+            names = _as_list(self.signal_names)
+            self.signal_ids, self.signal_names = entity.find_signals(
                 names, preserve_order=self.preserve_order
             )
-            if len(self.joint_ids) == entity.num_joints and self.joint_names == entity.joint_names:
-                self.joint_ids = slice(None)
+            if len(self.signal_ids) == entity.num_signals and self.signal_names == entity.signal_names:
+                self.signal_ids = slice(None)
 
-        elif self.joint_ids != slice(None):
-            ids = _as_list(self.joint_ids)
-            self.joint_names = [entity.joint_names[i] for i in ids]
+        elif self.signal_ids != slice(None):
+            ids = _as_list(self.signal_ids)
+            self.signal_names = [entity.signal_names[i] for i in ids]
 
     def _resolve_body_names(self, entity) -> None:
         if self.body_names is not None and self.body_ids != slice(None):

@@ -46,13 +46,14 @@ class ManagerBasedEnv(gym.Env):
         # ────────────────────────────────────────────────────────────────────
 
         # SimulationContext constructor takes (SimulationCfg, render_mode)
-        self._sim_ctx = SimulationContext(cfg.sim, render_mode=render_mode)
-        self._sim_ctx.reset()
+        self._sim_ctx = SimulationContext(cfg.sim, render_mode=render_mode, agx_args=kwargs.get("agx_args", None))
         self.sim   = self._sim_ctx.sim        # agxSDK.Simulation instance
         self.app   = self._sim_ctx.app        # agxOSG.ExampleApplication or None
         self.root  = self._sim_ctx.root
         # Build the scene under that same sim & app
         self.scene = InteractiveScene(cfg.scene, sim=self.sim, app=self.app, root= self.root)
+        self._sim_ctx.reset()
+
         # ────────────────────────────────────────────────────────────────────
         # 1) Instantiate all managers (most are optional)
         # ────────────────────────────────────────────────────────────────────

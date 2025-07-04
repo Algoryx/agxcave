@@ -99,7 +99,7 @@ class EventManager(ManagerBase):
                         extras[m_name] = float(m_value.cpu().mean().item())
                     elif isinstance(m_value, (list, tuple)) and len(m_value) > 0:
                         # assume a list of float‐compatible entries
-                        extras[m_name] = float(torch.tensor(m_value, device="cpu").mean().item())
+                        extras[m_name] = float(torch.tensor(m_value, device=self.device).mean().item())
                     else:
                         # If it’s a single float or empty, just record as float(m_value)
                         try:
