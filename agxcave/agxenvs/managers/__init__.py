@@ -1,3 +1,6 @@
+# Karam Daaboul | daaboul@fzi.de
+# Viktor Wiberg | viktor.wiberg@algoryx.com
+
 from .manager_term_cfg import (
     ActionTermCfg,
     CommandTermCfg,
@@ -20,3 +23,4 @@ from .command_manager import CommandManager
 from .event_manager import EventManager
 from .action_manager import ActionTerm
 from .command_manager import CommandTerm
+from .teleopeartion_manger import TeleoperationManager
