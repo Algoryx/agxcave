@@ -13,8 +13,13 @@ import torch
 from agxcave.agxenvs.sim import SimulationContext
 from agxcave.agxenvs.scene import InteractiveScene
 from agxcave.agxenvs.managers import (
-    ActionManager, ObservationManager, RewardManager,
-    CostManager, CommandManager, TerminationManager, EventManager
+    ActionManager,
+    ObservationManager,
+    RewardManager,
+    CostManager,
+    CommandManager,
+    TerminationManager,
+    EventManager,
 )
 from agxcave.agxenvs.ui import KeyboardControl
 from .manger_based_env_cfg import ManagerBasedEnvCfg
@@ -27,10 +32,7 @@ class ManagerBasedEnv(gym.Env):
 
     metadata = {"render_modes": ["human", "rgb_array"]}
 
-    def __init__(self,
-                 cfg: ManagerBasedEnvCfg,
-                 render_mode: Optional[str] = None,
-                 **kwargs):
+    def __init__(self, cfg: ManagerBasedEnvCfg, render_mode: Optional[str] = None, **kwargs):
         super().__init__()
         cfg.validate()
         self.cfg = cfg
@@ -45,39 +47,38 @@ class ManagerBasedEnv(gym.Env):
 
         # SimulationContext constructor takes (SimulationCfg, render_mode)
         self._sim_ctx = SimulationContext(cfg.sim, render_mode=render_mode)
+        self._sim_ctx.reset()
         self.sim   = self._sim_ctx.sim        # agxSDK.Simulation instance
         self.app   = self._sim_ctx.app        # agxOSG.ExampleApplication or None
         self.root  = self._sim_ctx.root
         # Build the scene under that same sim & app
         self.scene = InteractiveScene(cfg.scene, sim=self.sim, app=self.app, root= self.root)
-        self._sim_ctx.reset()
-
         # ────────────────────────────────────────────────────────────────────
         # 1) Instantiate all managers (most are optional)
         # ────────────────────────────────────────────────────────────────────
-        self.command_manager     = CommandManager(cfg.commands,     self)
+        self.command_manager = CommandManager(cfg.commands, self)
         logger.info(self.command_manager)
-        self.action_manager      = ActionManager(cfg.actions,       self)
+        self.action_manager = ActionManager(cfg.actions, self)
         logger.info(self.action_manager)
         self.observation_manager = ObservationManager(cfg.observations, self)
         logger.info(self.observation_manager)
-        self.reward_manager      = RewardManager(cfg.rewards,       self)
+        self.reward_manager = RewardManager(cfg.rewards, self)
         logger.info(self.reward_manager)
         if cfg.costs is not None:
-            self.cost_manager        = CostManager(cfg.costs,           self)
+            self.cost_manager = CostManager(cfg.costs, self)
             logger.info(self.cost_manager)
         else:
-            self.cost_manager        = None
+            self.cost_manager = None
         if cfg.events is not None:
-            self.event_manager       = EventManager(cfg.events,         self)
+            self.event_manager = EventManager(cfg.events, self)
             logger.info(self.event_manager)
         else:
-            self.event_manager       = None
-        if cfg.terminations is not None:    
+            self.event_manager = None
+        if cfg.terminations is not None:
             self.termination_manager = TerminationManager(cfg.terminations, self)
             logger.info(self.termination_manager)
         else:
-            self.termination_manager = None # type: ignore
+            self.termination_manager = None  # type: ignore
 
         # Initialize keyboard control if teleoperation is enabled
         if cfg.teleoperation is not None:
@@ -90,13 +91,13 @@ class ManagerBasedEnv(gym.Env):
         # 2) Internal buffers & counters
         # ────────────────────────────────────────────────────────────────────
 
-        self.obs_buf         = {}
-        self.reward          = 0.0
-        self.cost_buf        = {}
+        self.obs_buf = {}
+        self.reward = 0.0
+        self.cost_buf = {}
         self._sim_step_count = 0
-        self.step_count      = 0
-        self._closed         = False
-        self._last_obs       = None  # Cache for idle frames
+        self.step_count = 0
+        self._closed = False
+        self._last_obs = None  # Cache for idle frames
         # ────────────────────────────────────────────────────────────────────
         # 3) Build Gym-compatible spaces
         # ────────────────────────────────────────────────────────────────────
@@ -187,13 +188,14 @@ class ManagerBasedEnv(gym.Env):
 
             # Decide whether to render this step
             do_render = True
-            if (self._sim_step_count % self.cfg.sim.render_interval) == 0 \
-               and (self.cfg.sim.render_mode is not None):
+            if (self._sim_step_count % self.cfg.sim.render_interval) == 0 and (
+                self.cfg.sim.render_mode is not None
+            ):
                 do_render = True
-                
+
             # Advance one physics step (with optional OSG draw)
             self._sim_ctx.step(render=do_render)
-        
+
         # Post‐step: recompute observations, rewards, costs, events
         self.obs_buf = self.observation_manager.compute()
         if self.reward_manager:
@@ -241,14 +243,20 @@ class ManagerBasedEnv(gym.Env):
     def close(self):
         if self._closed:
             return
-        
+
         else:
-            self._sim_ctx.close() 
+            self._sim_ctx.close()
             # Delete all managers & scene so SimulationContext can clean up AGX
             for attr in (
-                "action_manager", "observation_manager", "reward_manager",
-                "cost_manager", "command_manager", "event_manager", "termination_manager",
-                "scene", "teleop"
+                "action_manager",
+                "observation_manager",
+                "reward_manager",
+                "cost_manager",
+                "command_manager",
+                "event_manager",
+                "termination_manager",
+                "scene",
+                "teleop",
             ):
                 if hasattr(self, attr):
                     delattr(self, attr)
@@ -260,10 +268,8 @@ class ManagerBasedEnv(gym.Env):
     #  Internal – Build Gym spaces from managers
     # ────────────────────────────────────────────────────────────────────────────
     def _configure_gym_spaces(self):
-        assert hasattr(self.observation_manager, "space"), \
-            "ObservationManager must expose .space"
+        assert hasattr(self.observation_manager, "space"), "ObservationManager must expose .space"
         self.observation_space = self.observation_manager.space
 
-        assert hasattr(self.action_manager, "space"), \
-                "ActionManager must expose .space"
+        assert hasattr(self.action_manager, "space"), "ActionManager must expose .space"
         self.action_space = self.action_manager.space
