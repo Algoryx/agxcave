@@ -13,9 +13,10 @@ from agxcave.agxenvs.scene.materials.contact_material_cfg import (
     ContactMaterialCfg,
     TerrainMaterialRef,
     ArticulationMaterialRef,
+    RigidObjectMaterialRef,
 )
 from agxcave.agxenvs.scene.materials.material import set_material_parameters_from_cfg
-
+from agxcave.agxenvs.assets import MeshObject
 
 class ContactMaterial:
     """
@@ -66,6 +67,16 @@ class ContactMaterial:
             if self.terrain is None:
                 raise RuntimeError("Cannot get terrain material before generation")
             mat = self.terrain.get_material(entity_ref.variant)
+            return mat, None
+        
+        if isinstance(entity_ref, RigidObjectMaterialRef):
+            asset = self.get_asset(entity_ref.asset_name)
+            if not isinstance(asset, MeshObject):
+                raise TypeError(
+                    f"Asset {entity_ref.asset_name!r} is not a MeshObject/Rigid body"
+                )
+            # MeshObject creates one agx.Material per body in its constructor
+            mat = asset.get_material()
             return mat, None
 
         raise TypeError(

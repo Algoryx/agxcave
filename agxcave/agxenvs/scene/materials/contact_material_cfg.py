@@ -40,6 +40,11 @@ class TerrainMaterialRef:
 
 
 @configclass
+class RigidObjectMaterialRef:
+    asset_name: str = MISSING
+
+
+@configclass
 class ContactMaterialParametersCfg:
     """
     Contact material template: Just to se what we have to choose from.
@@ -69,8 +74,8 @@ class ContactMaterialParametersCfg:
 
 @configclass
 class ContactMaterialCfg:
-    entity1: ArticulationMaterialRef | TerrainMaterialRef = MISSING
-    entity2: ArticulationMaterialRef | TerrainMaterialRef = MISSING
+    entity1: ArticulationMaterialRef | TerrainMaterialRef | RigidObjectMaterialRef = MISSING
+    entity2: ArticulationMaterialRef | TerrainMaterialRef | RigidObjectMaterialRef = MISSING
 
     parameters: ContactMaterialParametersCfg = MISSING
     mode: Literal["create", "configure"] = "configure"
@@ -121,4 +126,30 @@ TRACK_TERRAIN_CFG = ContactMaterialCfg(
         ),
     ),
     mode="create",  # because this CM is not set up in the OpenPLX scene
+)
+
+
+# Stone ↔ deformable terrain height-field
+STONE_TERRAIN_CFG = ContactMaterialCfg(
+    entity1     = RigidObjectMaterialRef(asset_name="stone"),
+    entity2     = TerrainMaterialRef(variant="terrain"),
+    mode        = "create",                       # force creation at load time
+    parameters  = ContactMaterialParametersCfg(
+        youngs_modulus           = 3.0e10,        # Pa, stiff like granite
+        restitution              = 0.1,           # a bit of bounce
+        friction_coefficient     = 0.8,           # gritty sliding on soil
+        rolling_resistance_coefficient = 0.2,     # stops endless rolling
+    ),
+)
+
+# Stone ↔ loose soil particles
+STONE_PARTICLE_CFG = ContactMaterialCfg(
+    entity1     = RigidObjectMaterialRef(asset_name="stone"),
+    entity2     = TerrainMaterialRef(variant="particle"),
+    mode        = "create",
+    parameters  = ContactMaterialParametersCfg(
+        youngs_modulus       = 3.0e10,
+        restitution          = 0.05,
+        friction_coefficient = 0.9,               # high to keep stones from skating
+    ),
 )
