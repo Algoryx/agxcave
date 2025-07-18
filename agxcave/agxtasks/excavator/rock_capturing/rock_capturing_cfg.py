@@ -206,47 +206,6 @@ class EventsCfg:
         },
         )
     
-@configclass
-class JoystickCfg:
-    joytick_control = JoystickControlCfg(
-        joint_mappings={
-            "Boom": JoystickControlCfg.JointAxisMappingCfg(
-                axis_id   = 1,
-                doc       = "Boom – left stick up/down",
-                max_value = 0.5,
-                min_value = -0.5,
-                deadzone  = 0.1,
-            ),
-            "Arm": JoystickControlCfg.JointAxisMappingCfg(
-                axis_id   = 0,
-                doc       = "Arm – left stick left/right",
-                max_value = 1.0,
-                min_value = -1.0,
-                deadzone  = 0.1,
-            ),
-            "Bucket": JoystickControlCfg.JointAxisMappingCfg(
-                axis_id   = 4,        # change to 5 if your pad reports RT on axis 5
-                doc       = "Bucket curl – RT",
-                max_value = 1.0,
-                min_value = -1.0,      # trigger is one-sided
-                deadzone  = 0.1,
-            ),
-            "Bucket_rot": JoystickControlCfg.JointAxisMappingCfg(
-                axis_id   = 3,
-                doc       = "Bucket rotate – right stick left/right",
-                max_value = 1.0,
-                min_value = -1.0,
-                deadzone  = 0.25,
-            ),
-            "Bucket_tilt": JoystickControlCfg.JointAxisMappingCfg(
-                hat_axis  = 'y',      # up = +1 , down = –1  (or the opposite on some pads)
-                max_value = 0.5,
-                min_value = -0.5,
-                doc       = "Bucket tilt – D-Pad up/down",
-            ),
-        }
-    )
-
 
 @configclass
 class RockCapturingEnvCfg(ManagerBasedEnvCfg):
@@ -259,6 +218,5 @@ class RockCapturingEnvCfg(ManagerBasedEnvCfg):
     terminations: TerminationsCfg = TerminationsCfg()
     decimation: int = 10
     # Optional
-    teleoperation: JoystickCfg = JoystickCfg()
     events: EventsCfg = EventsCfg()
     # commands: CommandsCfg = CommandsCfg()
