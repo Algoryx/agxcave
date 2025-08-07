@@ -8,6 +8,8 @@ from typing import Dict, TYPE_CHECKING
 from dataclasses import fields, MISSING
 import logging
 
+import agx
+
 from agxcave.agxenvs.ui import Viewer
 from agxcave.agxenvs.assets.asset_cfg import AssetBaseCfg
 from agxcave.agxenvs.assets.asset_base import AssetBase
@@ -25,7 +27,7 @@ logger = logging.getLogger(__name__)
 
 
 class InteractiveScene:
-    def __init__(self, cfg: InteractiveSceneCfg, sim=None, app=None, root=None) -> None:
+    def __init__(self, cfg: InteractiveSceneCfg, sim, app, root=None) -> None:
         """Initializes the scene with the provided configuration."""
 
         self.sim = sim  # Global AGX simulation
@@ -47,6 +49,12 @@ class InteractiveScene:
     def _build_scene(self):
         """Parse cfg and build the whole simulation."""
         self.viewer = Viewer(self.cfg.viewer, sim=self.sim, app=self.app)
+
+        sd = self.app.getSceneDecorator()
+        sd.setBackgroundColor(agx.Vec4f(*self.cfg.scene_decorator.background_colour))
+        sd.setEnableLogo(self.cfg.scene_decorator.enable_logo)
+        sd.setEnableShadows(self.cfg.scene_decorator.enable_shadows)
+        sd.setShadowMethod(self.cfg.scene_decorator.shadow_method)
 
         # other enteties
         self._add_entities_from_cfg()

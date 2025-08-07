@@ -2,6 +2,7 @@ import agx
 import agxSDK
 import agxOSG
 import agxCollide
+import agxRender
 from agxPythonModules.utils.callbacks import KeyboardCallback as KeyboardInput
 
 from agxPythonModules.utils.environment import application, simulation, root, init_app
@@ -122,6 +123,8 @@ def buildScene():
     camera_data.nearClippingPlane = 0.1
     camera_data.farClippingPlane = 5000
     application().applyCameraData(camera_data)
+
+    application().getSceneDecorator().setBackgroundColor(agxRender.Color_LightSkyBlue().asVec4f())
 
 
 if __name__ == "__main__":

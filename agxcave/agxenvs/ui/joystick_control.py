@@ -3,6 +3,9 @@
 from __future__ import annotations
 import pygame
 import numpy as np
+
+import agxRender
+
 from .teleop_base import TeleopDeviceBase
 from .teleop_cfg import JoystickControlCfg
 
@@ -90,7 +93,7 @@ class JoystickControl(TeleopDeviceBase):
         if self.app is None: return
         sd = self.app.getSceneDecorator()
         # This will now correctly display the real-time values.
-        sd.setText(0, str(self))
+        sd.setText(0, str(self), agxRender.Color_Black().asVec4f())
 
     def __str__(self) -> str:
         lines = ["Joystick Control (State-Based)"]
