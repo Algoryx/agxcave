@@ -105,7 +105,7 @@ def buildScene():
     terrain = TerrainGenerator(cfg=terrain_cfg5, osg_root=root(), sim=sim()).generate()
 
     # 2) Drop a stone onto the terrain
-    #rock, rock_material = create_rock(agx.Vec3(-4, 1, 10), rock_file="models/convex_stones/convex_rock5.obj")
+    #rock, rock_material = create_rock(agx.Vec3(-4, 1, 10), rock_file="convex_stones/convex_rock5.obj")
     #simulation.add(rock)
 
     # 3) Position camera

@@ -1,4 +1,4 @@
-import @"Forwarder_895.agx" as Forwarder895Basic
+import @"../Forwarder_895.agx" as Forwarder895Basic
 
 const TireMaterial is Physics.Charges.Material:
     unique_name: "Forwarder895_TireMaterial"

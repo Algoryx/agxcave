@@ -22,13 +22,13 @@ from agxcave.agxenvs.scene.materials.contact_material_cfg import (
 )
 from agxcave.agxenvs.scene.materials.material import TerrainBulkPropertiesCfg
 from agxcave.agxenvs.common import ViewerCfg
-from agxcave.agxenvs.assets.komatsu_excavator_cfg import KOMATSU_EXCAVATOR_CFG
+from agxcave.agxenvs.assets.KomatsuExcavator.komatsu_excavator_cfg import KOMATSU_EXCAVATOR_CFG
 from agxcave.agxenvs.ui import KeyboardControlCfg
-import agxcave.agxenvs.assets.models.KomatsuExcavator.control_signals as ctrl_sgns
+import agxcave.agxenvs.assets.KomatsuExcavator.control_signals as ctrl_sgns
 from agxcave.agxenvs.terrains import TerrainModelCfg
 from agxcave.agxtasks.manipulation.excavate.mdp import JointActionCfg
 from agxcave.agxtasks.manipulation.excavate.mdp import JointActionTerm
-import agxcave.agxenvs.mdp as mdp
+from agxcave.agxenvs import mdp
 
 
 from agxcave.agxenvs.terrains import GaussianFnCfg

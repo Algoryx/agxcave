@@ -1,4 +1,4 @@
-from agxcave.agxenvs.assets.komatsu_excavator import KomatsuExcavator
+from agxcave.agxenvs.assets.KomatsuExcavator.komatsu_excavator import KomatsuExcavator
 
 
 def boom_velocity_input(excavator: KomatsuExcavator, velocity: float) -> None:

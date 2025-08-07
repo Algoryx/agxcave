@@ -25,7 +25,7 @@ class PushSceneCfg(InteractiveSceneCfg):
     cart = CART_CFG 
     STONE_1_CFG = MeshObjectCfg(
         name       = "stone1",
-        mesh_file  = "models/convex_stones/convex_rock2.obj",
+        mesh_file  = "convex_stones/convex_rock2.obj",
         scale      = (0.001, 0.001, 0.005),
         density    = 2000.0,
         color      = (0.4, 0.4, 0.4),
@@ -33,7 +33,7 @@ class PushSceneCfg(InteractiveSceneCfg):
     )
     STONE_2_CFG = MeshObjectCfg(
         name       = "stone2",
-        mesh_file  = "models/convex_stones/convex_rock5.obj",
+        mesh_file  = "convex_stones/convex_rock5.obj",
         scale      = (0.001, 0.001, 0.005),
         density    = 2000.0,
         color      = (0.3, 0.3, 0.3),

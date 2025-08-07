@@ -17,7 +17,7 @@ from agxcave.agxenvs.assets.articulation import reset_bodies, reset_constraints
 from agxcave.agxenvs.assets.signals import Signals
 
 if TYPE_CHECKING:
-    from agxcave.agxenvs.assets.komatsu_excavator_cfg import KomatsuExcavatorCfg
+    from agxcave.agxenvs.assets.KomatsuExcavator.komatsu_excavator_cfg import KomatsuExcavatorCfg
 
 logger = logging.getLogger(__name__)
 
@@ -43,18 +43,14 @@ class KomatsuExcavator(Articulation):
     def _initialize_impl(self):
 
         # Load OpenPLX scene
-        self.model_path = os.path.join(
-            os.path.dirname(os.path.abspath(__file__)), "models", "KomatsuExcavator"
-        )
+        self.model_path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "openPLX")
         scene_result = application().loadOpenPlxFile(
             os.path.join(self.model_path, "excavator_scene.openplx"), root()
         )
         self._assembly = scene_result.assembly().getAssembly("Scene.excavator")
 
         # add signals attribute and reconfigure request
-        self.signals = Signals(
-            simulation(), scene_result, self.cfg.signal_interface_name
-        )
+        self.signals = Signals(simulation(), scene_result, self.cfg.signal_interface_name)
 
         # Reference body for reconfiguration and bucket for convenience
         self.ref_body = self._assembly.getRigidBody("Scene.excavator.Body")  # type: ignore
@@ -107,7 +103,6 @@ class KomatsuExcavator(Articulation):
             if spec is None:
                 continue
             spec.getMotor1D().setLockedAtZeroSpeed(enabled)
-
 
     def configure_friction_model(self, cm: agx.ContactMaterial):
         half_mass = 0.5 * self.get_mass()
@@ -184,7 +179,7 @@ class KomatsuExcavator(Articulation):
     def _setup_tracks(self):
         # [0.001].scale in the name scales the obj mesh
         shoe_visual_data = agxOSG.readNodeFile(
-            os.path.join(self.model_path, "excavator_shoe.obj.[0.001].scale"),
+            os.path.join(os.path.dirname(__file__), "excavator_shoe.obj.[0.001].scale"),
             False,
         )
         shoe_visual_transform = agxOSG.Transform()

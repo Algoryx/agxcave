@@ -1,7 +1,7 @@
 # Viktor Wiberg | viktor.wiberg@algoryx.com
 
 from agxcave.agxenvs.utils.configclass import configclass
-from agxcave.agxenvs.assets.komatsu_excavator import KomatsuExcavator
+from agxcave.agxenvs.assets.KomatsuExcavator.komatsu_excavator import KomatsuExcavator
 from agxcave.agxenvs.assets.asset_cfg import ArticulationCfg
 
 

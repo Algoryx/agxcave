@@ -5,12 +5,15 @@ import agx
 import agxOSG
 import agxIO
 
-from agxcave.agxenvs.assets.models.KomatsuForwarder.wheel_bogie import WheelBogie
-from agxcave.agxenvs.assets.models.KomatsuForwarder.inertial_measurement_unit import InertialMeasurementUnit
-from agxcave.agxenvs.assets.models.KomatsuForwarder.engine_control import EngineControl
+from agxPythonModules.utils.environment import simulation, application, root
+
+from agxcave.agxenvs.assets.KomatsuForwarder.wheel_bogie import WheelBogie
+from agxcave.agxenvs.assets.KomatsuForwarder.inertial_measurement_unit import (
+    InertialMeasurementUnit,
+)
+from agxcave.agxenvs.assets.KomatsuForwarder.engine_control import EngineControl
 from agxcave.agxenvs.assets.signals import Signals
 
-from agxPythonModules.utils.environment import simulation, application, root
 
 class Forwarder895:
     """
@@ -31,8 +34,8 @@ class Forwarder895:
         self.openplx_scene = result.scene()
         self.assembly = result.assembly()
 
-        positions = ['fl', 'fr', 'rl', 'rr']
-        self.bogies : list[WheelBogie] = []
+        positions = ["fl", "fr", "rl", "rr"]
+        self.bogies: list[WheelBogie] = []
 
         for pos in positions:
             bogie = WheelBogie(pos, self.plx_model_name, self.assembly)
@@ -42,12 +45,16 @@ class Forwarder895:
         assert front_frame
         # Transform of front_frame is a bit twisted for some reason, this is the transform needed to
         # get the observer frame straight
-        transform = agx.AffineMatrix4x4(0.997841, 0.0631858, -0.0179085, 0,
-                                        -0.00855103, -0.145365, -0.989341, 0,
-                                        -0.0651156, 0.987358, -0.144511, 0,
-                                        0, 0, 0, 1)
-        self.observer = agx.ObserverFrame('Observer', front_frame, transform)
-        self.imu = InertialMeasurementUnit(self.observer, agx.EulerAngles(0, 0, -np.pi / 2, agx.EulerConvention.ZYXr))
+        transform = agx.AffineMatrix4x4(
+            0.997841, 0.0631858, -0.0179085, 0.0,
+            -0.00855103, -0.145365, -0.989341, 0.0,
+            -0.0651156, 0.987358, -0.144511, 0.0,
+            0.0, 0.0, 0.0, 1.0
+            )
+        self.observer = agx.ObserverFrame("Observer", front_frame, transform)
+        self.imu = InertialMeasurementUnit(
+            self.observer, agx.EulerAngles(0, 0, -np.pi / 2, agx.EulerConvention.ZYXr)
+        )
 
         self.signals = Signals(simulation(), result, "signal_interface")
 
@@ -62,8 +69,7 @@ class Forwarder895:
 
         self.rear_frame = self.assembly.getRigidBody(self.plx_model_name + ".RearFrame")
 
-
-    def add_load(self, half_load = False, visual = True):
+    def add_load(self, half_load=False, visual=True):
         """
         Add a load that is a body with mass, that is attached to the rear frame. The body will not collide.
         half_load - only half of the load will be added, default is full

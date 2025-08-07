@@ -24,7 +24,7 @@ from agxcave.agxenvs.scene.materials.contact_material_cfg import (
 )
 from agxcave.agxenvs.scene.materials.material import TerrainBulkPropertiesCfg
 from agxcave.agxenvs.common import ViewerCfg
-from agxcave.agxenvs.assets.komatsu_excavator_cfg import KOMATSU_EXCAVATOR_CFG
+from agxcave.agxenvs.assets.KomatsuExcavator.komatsu_excavator_cfg import KOMATSU_EXCAVATOR_CFG
 from agxcave.agxenvs.ui import JoystickControlCfg
 from agxcave.agxenvs.assets import MeshObjectCfg
 import agxcave.agxenvs.assets.models.KomatsuExcavator.control_signals as ctrl_sgns
@@ -58,7 +58,7 @@ class RockCapturingSceneCfg(InteractiveSceneCfg):
     )
     stone = MeshObjectCfg(
         name       = "stone",
-        mesh_file  = "models/convex_stones/convex_rock2.obj",
+        mesh_file  = "convex_stones/convex_rock2.obj",
         scale      = (0.0005, 0.0005, 0.0008),
         density    = 2000.0,
         color      = (0.3, 0.3, 0.3),             # dark gray

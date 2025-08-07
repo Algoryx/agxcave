@@ -1,4 +1,4 @@
-import @"excavator.agx" as KomatsuExcavatorBasic
+import @"../excavator.agx" as KomatsuExcavatorBasic
 
 ExcavatorCylinder is Physics3D.System:
     main_prismatic is Physics3D.Interactions.Prismatic

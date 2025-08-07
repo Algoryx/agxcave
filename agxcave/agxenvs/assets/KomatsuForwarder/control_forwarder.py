@@ -43,7 +43,7 @@ class ForwarderControl:
             target_velocity_input(self.forwarder, -self.target_speed)   # Move backward on key press
         else:
             target_velocity_input(self.forwarder, 0.0)  # Stop on key release
-    
+
     def handle_left(self, key) -> bool:
         """
         Handle left key press/release events.
@@ -55,7 +55,7 @@ class ForwarderControl:
             self.forwarder.signals.send("steer_vel_input", -self.steer_amplitude)
         else:
             self.forwarder.signals.send("steer_vel_input", 0.0)  # Stop on key release
-    
+
     def handle_right(self, key) -> bool:
         """
         Handle right key press/release events.
@@ -103,7 +103,7 @@ def setup_contact_material(ground, vehicle):
 # Build the simulation scene
 def buildScene():
     # Read and set up forwarder from OpenPLX-file
-    vehicle = Forwarder895("komatsu_forwarder895.openplx", "Forwarder895")
+    vehicle = Forwarder895("openPLX/komatsu_forwarder895.openplx", "Forwarder895")
     vehicle.assembly.setPosition(0,0,2)
 
     # Set up keyboard listener for controlling the vehicle

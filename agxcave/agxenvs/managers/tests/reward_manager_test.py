@@ -36,7 +36,7 @@ class PushSceneCfg(InteractiveSceneCfg):
     )
     stone_cfg2 = MeshObjectCfg(
         name       = "stone2",
-        mesh_file  = "models/convex_stones/convex_rock2.obj",
+        mesh_file  = "convex_stones/convex_rock2.obj",
         scale      = (0.001, 0.001, 0.005),
         density    = 2000.0,
         color      = (0.3, 0.3, 0.3),             # dark gray

@@ -58,7 +58,7 @@ class PushSceneCfg(InteractiveSceneCfg):
 
     stone = MeshObjectCfg(
         name       = "stone",
-        mesh_file  = "models/convex_stones/convex_rock2.obj",
+        mesh_file  = "convex_stones/convex_rock2.obj",
         scale      = (0.0005, 0.0005, 0.0008),
         density    = 2000.0,
         color      = (0.3, 0.3, 0.3),             # dark gray
@@ -193,9 +193,9 @@ class EventsCfg:
             # List of possible .obj files for the stone. Replace these paths
             # with the actual files you have on disk:
             "asset_mesh_paths": [
-                "models/convex_stones/convex_rock2.obj",
-                "models/convex_stones/convex_rock3.obj",
-                "models/convex_stones/convex_rock4.obj",
+                "convex_stones/convex_rock2.obj",
+                "convex_stones/convex_rock3.obj",
+                "convex_stones/convex_rock4.obj",
             ],
 
             # Uniformly sample a scalar scale ∈ [0.001, 0.002].
