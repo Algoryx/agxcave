@@ -5,7 +5,8 @@ DriveTrain is Physics3D.System:
     diff_gear_ratio is Real
     forward_gear_ratio is Real
 
-    engine_gear_box_shaft is ForwarderShaft
+    engine_gear_box_shaft is ForwarderShaft:
+        angular_velocity_output.enabled: true
     gear_box_center_diff_shaft is ForwarderShaft
     diff_front_shaft is ForwarderShaft
     diff_rear_shaft is ForwarderShaft

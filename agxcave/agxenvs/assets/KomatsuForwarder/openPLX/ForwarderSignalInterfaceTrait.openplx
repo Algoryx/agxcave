@@ -20,6 +20,7 @@ trait ForwarderSignalInterfaceTrait:
         gripper_rot_vel is Physics.Signals.Output: hinge_gripper_rotate.angular_velocity_output
         # engine
         engine_torque is Physics.Signals.Output: drive_train.engine.torque_output
+        engine_angular_vel is Physics.Signals.Output: drive_train.engine_gear_box_shaft.angular_velocity_output
         # steering
         steering_angle is Physics.Signals.Output: hinge_front_frame_articulate_upper.angle_output
         steering_vel is Physics.Signals.Output:hinge_front_frame_articulate_upper.angular_velocity_output

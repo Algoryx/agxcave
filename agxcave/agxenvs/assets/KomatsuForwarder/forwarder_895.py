@@ -11,7 +11,7 @@ import agxSDK
 import agxUtil
 import agxIO
 
-from agxPythonModules.utils.environment import simulation, application, root
+from agxPythonModules.utils.environment import application, root
 
 from agxcave.agxenvs.assets.articulation import Articulation
 from agxcave.agxenvs.assets.articulation import reset_bodies, reset_constraints
@@ -26,6 +26,8 @@ if TYPE_CHECKING:
     from agxcave.agxenvs.assets.KomatsuForwarder.forwarder_895_cfg import KomatsuForwarderCfg
 
 logger = logging.getLogger(__name__)
+
+from agxPythonModules.tools.read_file import SimulationFile
 
 
 class Forwarder895(Articulation):
@@ -85,10 +87,31 @@ class Forwarder895(Articulation):
             self.observer, agx.EulerAngles(0, 0, -np.pi / 2, agx.EulerConvention.ZYXr)
         )
 
-        self.signals = Signals(simulation(), scene_result, self.cfg.signal_interface_name)
+        self.signals = Signals(self.sim, scene_result, self.cfg.signal_interface_name)
 
         self.engine_control = EngineControl(self.signals, self.imu)
-        simulation().add(self.engine_control)
+        self.sim.add(self.engine_control)
+
+        self.rear_frame = self._assembly.getRigidBody(self._model_name + ".RearFrame")
+
+        # Read file with load bodies, needs to be read into temp-simulation to not overwrite things in current simulation
+        temp_sim = agxSDK.Simulation()
+        data = SimulationFile(simulation=temp_sim, root=root())
+        load_assembly = agxSDK.Assembly()
+        if not data.load("Load.agx", parent=load_assembly):
+            raise FileNotFoundError(f"Unable to load load model: Load.agx")
+        
+        del data
+        del temp_sim
+        self._assembly.add(load_assembly)
+        self.loads = [self.sim.getRigidBody("LoadBottom"), self.sim.getRigidBody("LoadTop")]
+        for load in self.loads:
+            load_lock = agx.LockJoint(load, self.rear_frame)
+            load_lock.setName(load.getName())
+            self._assembly.add(load_lock)
+        self.remove_load()
+
+        self.materials = self._setup_materials()
 
         # Cache constraints, bodies and transforms
         self._bodies = list(self._assembly.getRigidBodies())  # type: ignore
@@ -99,20 +122,6 @@ class Forwarder895(Articulation):
         if self.cfg.init_joint_pos:
             self.set_joint_positions(self.cfg.init_joint_pos)
         self.cache_body_transforms()
-
-        # Read file with load bodies
-        agxIO.readFile(
-            os.path.join(os.path.dirname(os.path.abspath(__file__)), "Load.agx"),
-            simulation(),
-            self._assembly,
-        )
-        self.loads = [simulation().getRigidBody("LoadBottom"), simulation().getRigidBody("LoadTop")]
-        for load in self.loads:
-            load.setEnable(False)
-
-        self.rear_frame = self._assembly.getRigidBody(self._model_name + ".RearFrame")
-
-        self.materials = self._setup_materials()
 
     def reset(self):
         reset_bodies(self._bodies, self._body_transforms)
@@ -148,6 +157,25 @@ class Forwarder895(Articulation):
             inds = [0]
         for i in inds:
             self.loads[i].setEnable(True)
-            simulation().add(agx.LockJoint(self.loads[i], self.rear_frame))
             if visual:
                 agxOSG.createVisual(self.loads[i], root())
+    
+    def remove_load(self, remove_all=True):
+        """
+        Remove load body/bodies from the forwarder.
+        remove_all - all loads are removed if True, otherwise remove the topmost enabled load body.
+                     Default True.
+        """
+        load_inds = [0, 1]
+        if not remove_all:
+            if self.loads[1].isEnabled():
+                load_inds = [1]
+            else:
+                load_inds = [0]
+        for i in load_inds:
+            self.loads[i].setEnable(False)
+            for geom in self.loads[i].getGeometries():
+                node = agxOSG.findGeometryNode(geom, root())
+                if node:
+                    node.removeFromParents()
+
