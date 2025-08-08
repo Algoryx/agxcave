@@ -106,9 +106,7 @@ class Forwarder895(Articulation):
         self._assembly.add(load_assembly)
         self.loads = [self.sim.getRigidBody("LoadBottom"), self.sim.getRigidBody("LoadTop")]
         for load in self.loads:
-            load_lock = agx.LockJoint(load, self.rear_frame)
-            load_lock.setName(load.getName())
-            self._assembly.add(load_lock)
+            self._assembly.add(agx.LockJoint(load, self.rear_frame))
         self.remove_load()
 
         self.materials = self._setup_materials()
