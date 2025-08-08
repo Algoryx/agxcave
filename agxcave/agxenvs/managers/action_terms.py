@@ -5,16 +5,12 @@ from __future__ import annotations
 from typing import TYPE_CHECKING
 import torch
 
-from agxcave.agxenvs.managers import ActionTerm
-from agxcave.agxenvs.managers.scene_entity_cfg import SceneEntityCfg
+from .action_manager import ActionTerm
+from .scene_entity_cfg import SceneEntityCfg
 
 if TYPE_CHECKING:
-    from .actions_cfg import JointActionCfg
+    from .action_cfg import JointActionCfg
 
-
-# ------------------------------------------------------------------ #
-#  base helper
-# ------------------------------------------------------------------ #
 class JointActionTerm(ActionTerm):
     cfg: JointActionCfg
 
@@ -44,3 +40,4 @@ class JointActionTerm(ActionTerm):
     @property
     def action_dim(self) -> int:
         return self._num_joints
+

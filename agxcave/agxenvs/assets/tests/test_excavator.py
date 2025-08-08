@@ -12,8 +12,8 @@ from agxcave.agxenvs.terrains import (
     FlatTerrainCfg,
     TerrainGeneratorCfg,
 )
-from agxcave.agxenvs.assets.komatsu_excavator_cfg import KOMATSU_EXCAVATOR_CFG
-from agxcave.agxenvs.assets.komatsu_excavator import KomatsuExcavator
+from agxcave.agxenvs.assets.KomatsuExcavator.komatsu_excavator_cfg import KOMATSU_EXCAVATOR_CFG
+from agxcave.agxenvs.assets.KomatsuExcavator.komatsu_excavator import KomatsuExcavator
 
 
 # ----------------------------------------------------------------------

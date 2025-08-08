@@ -1,12 +1,20 @@
+from __future__ import annotations
+
 import os
+import logging
+from typing import TYPE_CHECKING, Dict
 import numpy as np
 
 import agx
 import agxOSG
+import agxSDK
+import agxUtil
 import agxIO
 
 from agxPythonModules.utils.environment import simulation, application, root
 
+from agxcave.agxenvs.assets.articulation import Articulation
+from agxcave.agxenvs.assets.articulation import reset_bodies, reset_constraints
 from agxcave.agxenvs.assets.KomatsuForwarder.wheel_bogie import WheelBogie
 from agxcave.agxenvs.assets.KomatsuForwarder.inertial_measurement_unit import (
     InertialMeasurementUnit,
@@ -14,8 +22,13 @@ from agxcave.agxenvs.assets.KomatsuForwarder.inertial_measurement_unit import (
 from agxcave.agxenvs.assets.KomatsuForwarder.engine_control import EngineControl
 from agxcave.agxenvs.assets.signals import Signals
 
+if TYPE_CHECKING:
+    from agxcave.agxenvs.assets.KomatsuForwarder.forwarder_895_cfg import KomatsuForwarderCfg
 
-class Forwarder895:
+logger = logging.getLogger(__name__)
+
+
+class Forwarder895(Articulation):
     """
     Create a komatsu forwarder from a given plx-file. This class will set up:
     - Signals for controlling the forwarder (forward speed and steering speed)
@@ -25,53 +38,108 @@ class Forwarder895:
     - TwoBodyTires are set up for all wheels
     """
 
-    def __init__(self, openplx_file, model_name):
-        self.filename = openplx_file
-        self.plx_model_name = model_name
+    cfg: KomatsuForwarderCfg
+    model_path: str
+    signals: Signals
+    materials: Dict[str, agx.Material]
+    bogies: list[WheelBogie]
 
-        file_path = os.path.dirname(os.path.abspath(__file__))
-        result = application().loadOpenPlxFile(os.path.join(file_path, self.filename), root())
-        self.openplx_scene = result.scene()
-        self.assembly = result.assembly()
+    def __init__(self, cfg: KomatsuForwarderCfg, sim=None):
+        self._model_name: str = "Scene.forwarder"
+        super().__init__(cfg, sim)
+
+    def _initialize_impl(self):
+
+        self.model_path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "openPLX")
+        scene_result = application().loadOpenPlxFile(
+            os.path.join(self.model_path, "forwarder_scene.openplx"), root()
+        )
+        self._assembly = scene_result.assembly().getAssembly(self._model_name)
 
         positions = ["fl", "fr", "rl", "rr"]
-        self.bogies: list[WheelBogie] = []
+        self.bogies = [WheelBogie(p, self._model_name, self._assembly) for p in positions]
 
-        for pos in positions:
-            bogie = WheelBogie(pos, self.plx_model_name, self.assembly)
-            self.bogies.append(bogie)
-
-        front_frame = self.assembly.getRigidBody(self.plx_model_name + ".FrontFrame")
-        assert front_frame
+        front_frame = self._assembly.getRigidBody(self._model_name + ".FrontFrame")
         # Transform of front_frame is a bit twisted for some reason, this is the transform needed to
         # get the observer frame straight
         transform = agx.AffineMatrix4x4(
-            0.997841, 0.0631858, -0.0179085, 0.0,
-            -0.00855103, -0.145365, -0.989341, 0.0,
-            -0.0651156, 0.987358, -0.144511, 0.0,
-            0.0, 0.0, 0.0, 1.0
-            )
+            0.997841,
+            0.0631858,
+            -0.0179085,
+            0.0,
+            -0.00855103,
+            -0.145365,
+            -0.989341,
+            0.0,
+            -0.0651156,
+            0.987358,
+            -0.144511,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            1.0,
+        )
         self.observer = agx.ObserverFrame("Observer", front_frame, transform)
         self.imu = InertialMeasurementUnit(
             self.observer, agx.EulerAngles(0, 0, -np.pi / 2, agx.EulerConvention.ZYXr)
         )
 
-        self.signals = Signals(simulation(), result, "signal_interface")
+        self.signals = Signals(simulation(), scene_result, self.cfg.signal_interface_name)
 
         self.engine_control = EngineControl(self.signals, self.imu)
         simulation().add(self.engine_control)
 
+        # Cache constraints, bodies and transforms
+        self._bodies = list(self._assembly.getRigidBodies())  # type: ignore
+        self._constraints = list(self._assembly.getConstraints())  # type: ignore
+
+        self._rr = agxUtil.ReconfigureRequest()
+
+        if self.cfg.init_joint_pos:
+            self.set_joint_positions(self.cfg.init_joint_pos)
+        self.cache_body_transforms()
+
         # Read file with load bodies
-        agxIO.readFile("Load.agx", simulation(), self.assembly.get())
+        agxIO.readFile(
+            os.path.join(os.path.dirname(os.path.abspath(__file__)), "Load.agx"),
+            simulation(),
+            self._assembly,
+        )
         self.loads = [simulation().getRigidBody("LoadBottom"), simulation().getRigidBody("LoadTop")]
         for load in self.loads:
             load.setEnable(False)
 
-        self.rear_frame = self.assembly.getRigidBody(self.plx_model_name + ".RearFrame")
+        self.rear_frame = self._assembly.getRigidBody(self._model_name + ".RearFrame")
+
+        self.materials = self._setup_materials()
+
+    def reset(self):
+        reset_bodies(self._bodies, self._body_transforms)
+        reset_constraints(self._constraints, rebind=False)
+
+        # Take a few simulation steps to get in a relaxed state
+        self._set_locked_at_zero_speed(True)
+
+        for _ in range(20):
+            self.sim.stepForward()
+        self.sim.setTimeStamp(0.0)  # type: ignore
+
+        self._set_locked_at_zero_speed(False)
+
+    def configure_friction_model(self, cm: agx.ContactMaterial):
+        solve_type = agx.FrictionModel.DIRECT
+        model = agx.ScaleBoxFrictionModel(solve_type)
+        cm.setFrictionModel(model)
+
+    def _setup_materials(self) -> Dict[str, agx.Material]:
+        tire_material = self.bogies[0].tire_material
+        return {"tires": tire_material}
 
     def add_load(self, half_load=False, visual=True):
         """
-        Add a load that is a body with mass, that is attached to the rear frame. The body will not collide.
+        Add a load that is a body with mass, that is attached to the rear frame.
+        The body will not collide.
         half_load - only half of the load will be added, default is full
         visual - add a visual for the load. Default on.
         """

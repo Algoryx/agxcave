@@ -14,6 +14,9 @@ from .manager_term_cfg import (
     CostTermCfg,
 )
 
+from .action_cfg import JointActionCfg
+from .action_terms import JointActionTerm
+
 from .reward_manager import RewardManager
 from .observation_manager import ObservationManager
 from .action_manager import ActionManager

@@ -6,10 +6,15 @@ import numpy as np
 
 from agxcave.agxenvs.utils.configclass import configclass
 from agxcave.agxenvs import ManagerBasedEnvCfg
-from agxcave.agxenvs.managers import RewardTermCfg
-from agxcave.agxenvs.managers import EventTermCfg
-from agxcave.agxenvs.managers import ObservationTermCfg, ObservationGroupCfg
-from agxcave.agxenvs.managers import TerminationTermCfg
+from agxcave.agxenvs.managers import (
+    RewardTermCfg,
+    EventTermCfg,
+    ObservationTermCfg,
+    ObservationGroupCfg,
+    TerminationTermCfg,
+    JointActionTerm,
+    JointActionCfg,
+)
 from agxcave.agxenvs.managers.scene_entity_cfg import SceneEntityCfg
 from agxcave.agxenvs.sim import SimulationCfg
 from agxcave.agxenvs.scene import InteractiveSceneCfg
@@ -25,13 +30,8 @@ from agxcave.agxenvs.common import ViewerCfg
 from agxcave.agxenvs.assets.KomatsuExcavator.komatsu_excavator_cfg import KOMATSU_EXCAVATOR_CFG
 from agxcave.agxenvs.ui import KeyboardControlCfg
 import agxcave.agxenvs.assets.KomatsuExcavator.control_signals as ctrl_sgns
-from agxcave.agxenvs.terrains import TerrainModelCfg
-from agxcave.agxtasks.manipulation.excavate.mdp import JointActionCfg
-from agxcave.agxtasks.manipulation.excavate.mdp import JointActionTerm
+from agxcave.agxenvs.terrains import TerrainModelCfg, GaussianFnCfg
 from agxcave.agxenvs import mdp
-
-
-from agxcave.agxenvs.terrains import GaussianFnCfg
 
 
 @configclass
@@ -108,9 +108,9 @@ class RewardsCfg:
 class ObservationsCfg:
     @configclass
     class PolicyCfg(ObservationGroupCfg):
-        #joint_dummy = ObservationTermCfg(
+        # joint_dummy = ObservationTermCfg(
         #    func=lambda _: torch.tensor(1),
-        #)
+        # )
         joint_angles = ObservationTermCfg(
             func=mdp.joint_angles,
             params={

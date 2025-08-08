@@ -2,7 +2,7 @@ import gymnasium as gym
 
 
 gym.register(
-    id="Excavate-v1",
+    id="Excavate-v0",
     entry_point="agxcave.agxenvs:ManagerBasedEnv",
     disable_env_checker=True,
     kwargs={

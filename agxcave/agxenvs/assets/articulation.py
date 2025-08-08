@@ -2,12 +2,18 @@
 # Inspired by IsaacLab: https://github.com/isaac-sim/IsaacLab
 
 from __future__ import annotations
-from typing import List, Dict, TYPE_CHECKING
+
+import logging
+from typing import List, Dict, TYPE_CHECKING, Mapping, Iterable
 from collections.abc import Sequence
 import re
 
+from prettytable import PrettyTable
+
 import agx
+import agxUtil
 import agxOSG
+import agxSDK
 import agxVehicle
 import agxPowerLine
 
@@ -17,6 +23,9 @@ from agxcave.agxenvs.sim.tools import root
 
 if TYPE_CHECKING:
     from .asset_cfg import ArticulationCfg
+
+logger = logging.getLogger(__name__)
+
 
 class Articulation(AssetBase):
     """
@@ -29,6 +38,12 @@ class Articulation(AssetBase):
     """
 
     cfg: ArticulationCfg
+    ref_body: agx.RigidBody
+    _assembly: agxSDK.Assembly
+    _constraints: List
+    _bodies: List
+    _body_transforms: List
+    _rr: agxUtil.ReconfigureRequest
 
     def __init__(self, cfg: ArticulationCfg, sim=None):
         # simulation handle
@@ -64,6 +79,79 @@ class Articulation(AssetBase):
             if hasattr(self.cfg, "color_map") and body in self.cfg.color_map:
                 c = self.cfg.color_map[body]
                 agxOSG.setDiffuseColor(node, agxOSG.Vec4f(*c, 1.0))
+
+    def cache_body_transforms(self) -> None:
+        self._body_transforms = [rb.getLocalTransform() for rb in self._bodies]
+
+    def _set_locked_at_zero_speed(self, enabled: bool):
+        for constraint in self._constraints:
+            spec = constraint.asPrismatic() or constraint.asHinge()
+            if spec is None:
+                continue
+            spec.getMotor1D().setLockedAtZeroSpeed(enabled)
+
+    def get_mass(self) -> float:
+        """
+        Get total mass of robot
+        """
+        mass = 0
+        for body in self._bodies:
+            mass += body.getMassProperties().getMass()
+
+        return mass
+
+    def set_joint_positions(self, joint_positions: Mapping[str, float]) -> None:
+        """
+        Reconfigure so that the named joints take on the given positions.
+
+        Parameters
+        ----------
+        joint_positions : Mapping[str, float]
+            Map from joint constraint name → desired position (radians for hinges).
+
+        Raises
+        ------
+        KeyError
+            If one or more joint names are invalid.
+        RuntimeError
+            If AGX's computeTransforms fails.
+        """
+        # Check for invalid joints
+        all_constraints = {c.getName(): c for c in self._constraints}  # type: ignore
+        missing = [jn for jn in joint_positions if jn not in all_constraints]
+        if missing:
+            tbl = _build_joint_table(all_constraints.keys())
+            logger.error(
+                "Unknown joint name(s) %r in assembly %r:\n%s",
+                missing,
+                self._assembly.getName(),
+                tbl,
+            )
+            raise KeyError(f"Invalid joint name(s): {missing!r}")
+
+        # Wrap the assembly in a Collection
+        col = agxSDK.Collection()
+        col.add(self._assembly)
+
+        pos_vec = agxUtil.ConstraintPositionVector()
+        for jn, pos in joint_positions.items():
+            pos_vec.append(agxUtil.ConstraintPosition(all_constraints[jn], pos))  # type: ignore
+
+        # Compute transforms
+        tf_vec = agxUtil.BodyTransformVector()
+        ok = self._rr.computeTransforms(col, self.ref_body, pos_vec, tf_vec)
+        if not ok:
+            raise RuntimeError("AGX Reconfiguration failed in computeTransforms")
+
+        # Apply to the simulation
+        self._rr.applyTransforms(col, pos_vec, tf_vec)
+
+        # Debug log what has moved
+        logger.debug(
+            "Applied transforms to joints %s (count=%d)",
+            list(joint_positions),
+            len(tf_vec),  # type: ignore
+        )
 
     def _register_body(self, name: str, body: agx.RigidBody):
         self.bodies[name] = body
@@ -169,3 +257,12 @@ def reset_powerline(powerline: agxPowerLine.PowerLine):
             rb.setAngularVelocity(agx.Vec3())
             rb.setVelocity(agx.Vec3())
     return powerline
+
+
+def _build_joint_table(names: Iterable[str]) -> str:
+    """Helper to render a one-column PrettyTable of available joint names."""
+    tbl = PrettyTable(["Available joints"])
+    tbl.align["Available joints"] = "l"
+    for n in sorted(names):
+        tbl.add_row([n])
+    return str(tbl)

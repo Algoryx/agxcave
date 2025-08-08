@@ -2,12 +2,10 @@ from __future__ import annotations
 
 import os
 import logging
-from typing import TYPE_CHECKING, Dict, List, Iterable, Mapping
-from prettytable import PrettyTable
+from typing import TYPE_CHECKING, Dict, List
 
 import agx
 import agxOSG
-import agxSDK
 import agxUtil
 import agxVehicle
 
@@ -26,16 +24,10 @@ class KomatsuExcavator(Articulation):
 
     cfg: KomatsuExcavatorCfg
     model_path: str
-    ref_body: agx.RigidBody
-    bucket_body: agx.RigidBody
     signals: Signals
+    bucket_body: agx.RigidBody
     materials: Dict[str, agx.Material]
-    _assembly: agxSDK.Assembly
-    _bodies: List
     tracks: List
-    _constraints: List
-    _body_transforms: List
-    _rr: agxUtil.ReconfigureRequest
 
     def __init__(self, cfg: KomatsuExcavatorCfg, sim=None):
         super().__init__(cfg, sim)
@@ -94,16 +86,6 @@ class KomatsuExcavator(Articulation):
 
         return {"tool": bucket_material, "tracks": track_material}
 
-    def cache_body_transforms(self) -> None:
-        self._body_transforms = [rb.getLocalTransform() for rb in self._bodies]
-
-    def _set_locked_at_zero_speed(self, enabled: bool):
-        for constraint in self._constraints:
-            spec = constraint.asPrismatic() or constraint.asHinge()
-            if spec is None:
-                continue
-            spec.getMotor1D().setLockedAtZeroSpeed(enabled)
-
     def configure_friction_model(self, cm: agx.ContactMaterial):
         half_mass = 0.5 * self.get_mass()
         ref_frame = self.ref_body.getFrame()
@@ -115,59 +97,6 @@ class KomatsuExcavator(Articulation):
             half_mass, ref_frame, primary_direction, solve_type, scale_with_depth
         )
         cm.setFrictionModel(model)
-
-    def set_joint_positions(self, joint_positions: Mapping[str, float]) -> None:
-        """
-        Reconfigure so that the named joints take on the given positions.
-
-        Parameters
-        ----------
-        joint_positions : Mapping[str, float]
-            Map from joint constraint name → desired position (radians for hinges).
-
-        Raises
-        ------
-        KeyError
-            If one or more joint names are invalid.
-        RuntimeError
-            If AGX's computeTransforms fails.
-        """
-        # Check for invalid joints
-        all_constraints = {c.getName(): c for c in self._constraints}  # type: ignore
-        missing = [jn for jn in joint_positions if jn not in all_constraints]
-        if missing:
-            tbl = _build_joint_table(all_constraints.keys())
-            logger.error(
-                "Unknown joint name(s) %r in assembly %r:\n%s",
-                missing,
-                self._assembly.getName(),
-                tbl,
-            )
-            raise KeyError(f"Invalid joint name(s): {missing!r}")
-
-        # Wrap the assembly in a Collection
-        col = agxSDK.Collection()
-        col.add(self._assembly)
-
-        pos_vec = agxUtil.ConstraintPositionVector()
-        for jn, pos in joint_positions.items():
-            pos_vec.append(agxUtil.ConstraintPosition(all_constraints[jn], pos))  # type: ignore
-
-        # Compute transforms
-        tf_vec = agxUtil.BodyTransformVector()
-        ok = self._rr.computeTransforms(col, self.ref_body, pos_vec, tf_vec)
-        if not ok:
-            raise RuntimeError("AGX Reconfiguration failed in computeTransforms")
-
-        # Apply to the simulation
-        self._rr.applyTransforms(col, pos_vec, tf_vec)
-
-        # Debug log what has moved
-        logger.debug(
-            "Applied transforms to joints %s (count=%d)",
-            list(joint_positions),
-            len(tf_vec),  # type: ignore
-        )
 
     def _collect_bodies(self) -> List[agx.RigidBody]:
         # collect all bodies
@@ -208,22 +137,3 @@ class KomatsuExcavator(Articulation):
                 it.inc()
 
         return tracks
-
-    def get_mass(self) -> float:
-        """
-        Get total mass of excavator
-        """
-        mass = 0
-        for body in self._bodies:
-            mass += body.getMassProperties().getMass()
-
-        return mass
-
-
-def _build_joint_table(names: Iterable[str]) -> str:
-    """Helper to render a one-column PrettyTable of available joint names."""
-    tbl = PrettyTable(["Available joints"])
-    tbl.align["Available joints"] = "l"
-    for n in sorted(names):
-        tbl.add_row([n])
-    return str(tbl)

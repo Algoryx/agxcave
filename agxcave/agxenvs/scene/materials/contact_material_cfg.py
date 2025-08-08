@@ -129,6 +129,20 @@ TRACK_TERRAIN_CFG = ContactMaterialCfg(
 )
 
 
+TIRE_TERRAIN_CFG = ContactMaterialCfg(
+    entity1=ArticulationMaterialRef(asset_name="robot", asset_attribute="tires"),
+    entity2=TerrainMaterialRef(variant="terrain"),
+    parameters=ContactMaterialParametersCfg(
+        restitution=0.0,
+        friction_coefficient=(
+            (1.0, ParamDirection.PRIMARY_DIRECTION),
+            (1.0, ParamDirection.SECONDARY_DIRECTION),
+        ),
+    ),
+    mode="create",  # because this CM is not set up in the OpenPLX scene
+)
+
+
 # Stone ↔ deformable terrain height-field
 STONE_TERRAIN_CFG = ContactMaterialCfg(
     entity1     = RigidObjectMaterialRef(asset_name="stone"),
