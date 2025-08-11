@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import os
 import logging
-from typing import TYPE_CHECKING, Dict
+from typing import TYPE_CHECKING, Dict, List
 import numpy as np
 
 import agx
@@ -11,6 +11,7 @@ import agxSDK
 import agxUtil
 
 from agxPythonModules.utils.environment import application, root
+from agxPythonModules.tools.read_file import SimulationFile
 
 from agxcave.agxenvs.assets.articulation import Articulation
 from agxcave.agxenvs.assets.articulation import reset_bodies, reset_constraints
@@ -23,8 +24,6 @@ if TYPE_CHECKING:
     from agxcave.agxenvs.assets.KomatsuForwarder.forwarder_895_cfg import KomatsuForwarderCfg
 
 logger = logging.getLogger(__name__)
-
-from agxPythonModules.tools.read_file import SimulationFile
 
 
 class Forwarder895(Articulation):
@@ -93,19 +92,7 @@ class Forwarder895(Articulation):
 
         self.rear_frame = self._assembly.getRigidBody(self._model_name + ".RearFrame")
 
-        # Read file with load bodies, needs to be read into temp-simulation to not overwrite things in current simulation
-        temp_sim = agxSDK.Simulation()
-        data = SimulationFile(simulation=temp_sim, root=root())
-        load_assembly = agxSDK.Assembly()
-        if not data.load("Load.agx", parent=load_assembly):
-            raise FileNotFoundError(f"Unable to load load model: Load.agx")
-        
-        del data
-        del temp_sim
-        self._assembly.add(load_assembly)
-        self.loads = [self.sim.getRigidBody("LoadBottom"), self.sim.getRigidBody("LoadTop")]
-        for load in self.loads:
-            self._assembly.add(agx.LockJoint(load, self.rear_frame))
+        self.loads = self.setup_load()
         self.remove_load()
 
         self.materials = self._setup_materials()
@@ -144,6 +131,25 @@ class Forwarder895(Articulation):
         tire_material = self.bogies[0].tire_material
         return {"tires": tire_material}
 
+    def setup_load(self) -> List[agx.RigidBody]:
+        # Read file with load bodies, needs to be read into temp-simulation to not overwrite things
+        # in current simulation
+        temp_sim = agxSDK.Simulation()
+        data = SimulationFile(simulation=temp_sim, root=root())
+        load_assembly = agxSDK.Assembly()
+        load_dir = os.path.join(os.path.dirname(__file__), 'Load.agx')
+        if not data.load(load_dir, parent=load_assembly):
+            raise FileNotFoundError(f"Unable to load load model: {load_dir}")
+
+        del data
+        del temp_sim
+        self._assembly.add(load_assembly)
+        loads = [self.sim.getRigidBody("LoadBottom"), self.sim.getRigidBody("LoadTop")]
+        for load in loads:
+            self._assembly.add(agx.LockJoint(load, self.rear_frame))
+
+        return loads  # type: ignore
+
     def add_load(self, half_load=False, visual=True):
         """
         Add a load that is a body with mass, that is attached to the rear frame.
@@ -155,7 +161,7 @@ class Forwarder895(Articulation):
         if half_load:
             inds = [0]
         for i in inds:
-            self.loads[i].setEnable(True)
+            self.loads[i].setEnable(True)  # type: ignore
             if visual:
                 agxOSG.createVisual(self.loads[i], root())
     
