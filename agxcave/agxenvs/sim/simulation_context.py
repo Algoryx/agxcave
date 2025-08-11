@@ -54,12 +54,11 @@ class SimulationContext:
         if render_mode == "human":
             self._mode = SimulationContext.RenderMode.FULL
             self._headless = False
-            print("human", self._mode, self._headless)
         else:
             # either "rgb_array" or None → only create a window if headless==False but render_mode!=None?
             # Here, we’ll treat any non‐"human" as HEADLESS or PARTIAL.
             self._mode = SimulationContext.RenderMode.PARTIAL
-            self._headless = cfg.headless
+            self._headless = True #cfg.headless
 
         # --- viewer ---------------------------------------------------
         self._app: agxOSG.ExampleApplication | None = None

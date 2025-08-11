@@ -176,7 +176,7 @@ class ManagerBasedEnv(gym.Env):
                 self.action_manager.apply_action()
 
             # Decide whether to render this step
-            do_render = True
+            do_render = False
             if (self._sim_step_count % self.cfg.sim.render_interval) == 0 and (
                 self.cfg.sim.render_mode is not None
             ):
