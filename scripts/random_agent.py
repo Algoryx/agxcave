@@ -14,13 +14,20 @@ logger = logging.getLogger(__name__)
 parser = argparse.ArgumentParser()
 parser.add_argument("--task", type=str, required=True, help="Name of the gym environment (e.g., RobotPush-v1)")
 parser.add_argument("--episodes", type=int, default=5, help="Number of episodes to run")
+parser.add_argument("--headless", action="store_true", default=True, help="Whether to run in headless mode")
+
 args = parser.parse_args()
+
+if args.headless:
+    render_mode = None
+else:
+    render_mode = "human"
 
 cfg = parse_env_cfg(
     args.task,
     device="cpu",
-    headless=False,
-    render_mode="human"
+    headless=args.headless,
+    render_mode=render_mode
 )
 
 env = gym.make(args.task, cfg=cfg)
@@ -30,7 +37,7 @@ for ep in range(args.episodes):
     done = False
     total_reward = 0.0
     total_cost = 0.0
-
+    print(obs)
     while not done:
         action = env.action_space.sample()
         obs, reward, terminated, truncated, info = env.step(action)
@@ -38,6 +45,7 @@ for ep in range(args.episodes):
         if "cost" in info:
             total_cost += info["cost"]
         done = terminated or truncated
+        print(terminated, truncated)
 
     logger.info(f"Episode {ep + 1} finished. Total reward: {total_reward}")
     if "cost" in info:
