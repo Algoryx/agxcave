@@ -27,10 +27,10 @@ from agxcave.agxenvs.common import ViewerCfg
 from agxcave.agxenvs.assets.KomatsuExcavator.komatsu_excavator_cfg import KOMATSU_EXCAVATOR_CFG
 from agxcave.agxenvs.ui import JoystickControlCfg
 from agxcave.agxenvs.assets import MeshObjectCfg
-import agxcave.agxenvs.assets.models.KomatsuExcavator.control_signals as ctrl_sgns
+import agxcave.agxenvs.assets.KomatsuExcavator.control_signals as ctrl_sgns
 from agxcave.agxenvs.terrains import TerrainModelCfg
-from agxcave.agxtasks.manipulation.excavate.mdp import JointActionCfg
-from agxcave.agxtasks.manipulation.excavate.mdp import JointActionTerm
+from agxcave.agxtasks.excavator.excavate.mdp import JointActionCfg
+from agxcave.agxtasks.excavator.excavate.mdp import JointActionTerm
 import agxcave.agxenvs.mdp as mdp
 
 
@@ -141,7 +141,7 @@ class TerminationsCfg:
     max_steps = TerminationTermCfg(
         func=mdp.time_out,
         time_out=True,
-        params={"limit": 10000},
+        params={"limit": 100},
     )
 
 
@@ -216,7 +216,7 @@ class RockCapturingEnvCfg(ManagerBasedEnvCfg):
     rewards: RewardsCfg = RewardsCfg()
     observations: ObservationsCfg = ObservationsCfg()
     terminations: TerminationsCfg = TerminationsCfg()
-    decimation: int = 10
+    decimation: int = 2
     # Optional
     events: EventsCfg = EventsCfg()
     # commands: CommandsCfg = CommandsCfg()
