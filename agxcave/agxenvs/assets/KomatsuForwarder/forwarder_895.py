@@ -84,6 +84,8 @@ class Forwarder895(Articulation):
             self.observer, agx.EulerAngles(0, 0, -np.pi / 2, agx.EulerConvention.ZYXr)
         )
 
+        # Reference body for reconfiguration and bucket for convenience
+        self.ref_body = self._assembly.getRigidBody("Scene.forwarder.FrontFrame")  # type: ignore
         self.signals = Signals(self.sim, scene_result, self.cfg.signal_interface_name)
 
         self.engine_control = EngineControl(self.signals, self.imu)

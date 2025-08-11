@@ -14,4 +14,9 @@ class KomatsuForwarderCfg(ArticulationCfg):
     disable_gravity: bool = False
 
 
-KOMATSU_FORWARDER_CFG = KomatsuForwarderCfg()
+KOMATSU_FORWARDER_CFG = KomatsuForwarderCfg(
+    # init_joint_pos={
+    #     "Scene.forwarder.prismatic_crane": 0.41661,
+    #     "Scene.forwarder.prismatic_crane_top": -0.28916,
+    # }
+)
