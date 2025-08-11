@@ -101,7 +101,7 @@ class KeyboardCfg:
             "Drive": KeyboardControlCfg.JointKeyMappingCfg(
                 key_positive=agxSDK.GuiEventListener.KEY_Up,
                 key_negative=agxSDK.GuiEventListener.KEY_Down,
-                doc="Drive - 'F1'/'F2' for positive/negative",
+                doc="Drive - 'Up'/'Down' for positive/negative",
                 increment=0.5,
                 max_value=1.0,
                 min_value=-1.0,
@@ -109,7 +109,7 @@ class KeyboardCfg:
             "Steer": KeyboardControlCfg.JointKeyMappingCfg(
                 key_positive=agxSDK.GuiEventListener.KEY_Left,
                 key_negative=agxSDK.GuiEventListener.KEY_Right,
-                doc="Steer - 'F3'/'F4' for positive/negative",
+                doc="Steer - 'Left'/'Right' for positive/negative",
                 increment=0.1,
                 max_value=0.5,
                 min_value=-0.5,
