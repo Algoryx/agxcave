@@ -164,7 +164,7 @@ class Forwarder895(Articulation):
             self.loads[i].setEnable(True)  # type: ignore
             if visual:
                 agxOSG.createVisual(self.loads[i], root())
-    
+
     def remove_load(self, remove_all=True):
         """
         Remove load body/bodies from the forwarder.

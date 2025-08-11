@@ -1,0 +1,335 @@
+from __future__ import annotations
+
+import operator
+from typing import Dict, Iterator, Sequence, TYPE_CHECKING
+import random
+
+import numpy as np
+import agx
+import agxSDK
+import agxOSG
+import agxRender
+
+from agxPythonModules.utils.environment import root
+
+from agxcave.agxenvs.assets.asset_base import AssetBase
+from agxcave.agxenvs.assets.wood_logs.wood_log import log_info_dtype, pile_info_dtype
+from .wood_log import Log
+
+if TYPE_CHECKING:
+    from .log_pile_cfg import LogPileCfg
+
+
+class Pile(AssetBase):
+    """Pile base class"""
+
+    cfg: LogPileCfg
+    logs_dict: Dict[str, Log] | None
+    yaw: float
+    position: Sequence[float]
+    sim: agxSDK.Simulation
+
+    def __init__(self, cfg: LogPileCfg, sim):
+        self.sim = sim
+        super().__init__(cfg)
+
+    def _initialize_impl(self):
+
+        # Array for storing logs
+        self.logs_dict = None
+
+        self.assembly = None
+
+        self.sigma_pos = self.cfg.sigma_pos
+        self.sigma_rot = self.cfg.sigma_rot
+
+        self.set_position(self.cfg.position)
+        self.set_yaw(self.cfg.yaw)
+
+        self.logs = self.from_log_class()
+        self._add_to_simulation()
+
+    def __iter__(self) -> Iterator[Log]:
+        return iter(self.logs)
+
+    def __len__(self):
+        return len(self.logs)
+
+    def __getitem__(self, key):
+        if isinstance(key, slice):
+            cls = type(self)
+            return cls.from_list(self.logs[key])
+        index = operator.index(key)
+        return self.logs[index]
+
+    def __setitem__(self, position, log):
+        self.logs[position] = log
+
+    def get_name_to_log_dict(self):
+        # Construct log_dict if not already done
+        if self.logs_dict is None:
+            self.logs_dict = {}
+            for log in self:
+                self.logs_dict[log.rb.getName()] = log
+
+        return self.logs_dict
+
+    @classmethod
+    def from_list(cls, log_list):
+        """Return a Pile from a list of logs"""
+        pile_obj = cls()
+        pile_obj.logs = log_list
+        return pile_obj
+
+    def from_log_class(self):
+        """Return a Pile from a log_class, kwargs and num_logs"""
+
+        cfg = self.cfg
+        log_class = cfg.wood_log_cfg.class_type
+        return [log_class(cfg.wood_log_cfg) for _ in range(cfg.num_logs)]
+
+    @classmethod
+    def from_file(cls, filename):
+        """Return a Pile, from a file with saved pile information"""
+        # Load pile info, as a dict and a list of (class, kwargs) tuples
+        pile_info_dict, log_class_and_kwargs_list = load_pile_info(filename)
+
+        # Create a pile object
+        pile_obj = pile_info_dict["pile_type"]()
+
+        # Create logs and add to pile
+        for log_class, log_kwargs in log_class_and_kwargs_list:
+            log = log_class(**log_kwargs)
+            pile_obj.logs.append(log)
+
+        return pile_obj
+
+    def _add_to_simulation(self):
+        ''' Create pile in simulation '''
+        # Go through pile to create logs
+        for i, log in enumerate(self):
+            log.rb.setName(f"Log_{i:05d}")
+            self.sim.add(log.rb)
+
+    def _create_visual(self):
+        for log in self:
+            if log.visual is None:
+                log.visual = agxOSG.createVisual(log.rb, root())  # type: ignore
+                r, g, b = log.color
+                agxOSG.setDiffuseColor(log.visual, agxRender.Color(r, g, b))
+
+    def save(self, filename, info_dict={}):
+        """
+        Save pile to file
+
+        Args:
+          filename: (str) filename (path) to save to
+          info_dict: dict with additional information to save to header
+            can be used to store e.g. 'grip_position', and 'grip_direction'
+        """
+        # Write header, with number of logs and grip pose
+        with open(filename, "wb") as f:
+            f.seek(0, 0)
+            header = np.zeros((1,), dtype=pile_info_dtype)
+            header["pile_type_int"] = PILE_TYPES[type(self)]
+            header["terrain_type_int"] = 0  # not used for now
+            header["num_logs"] = len(self)
+
+            # Write some extra information to the header
+            # (not 100% sure I can do this dynamically)
+            for name, value in info_dict.items():
+                header[name] = value
+            # header['grip_position'] = grip_pose[0]
+            # header['grip_direction'] = grip_pose[1]
+
+            header.tofile(f)
+            f.close()
+
+        # Write log data
+        with open(filename, "ab") as f:
+            f.seek(0, 2)  # seek end of file
+            data = np.zeros((1,), dtype=log_info_dtype)
+            for log in self:
+                # Get log properties
+                properties = log.get_properties()
+                # Take log properties from dict to array
+                for key, value in properties.items():
+                    data[key] = value
+                f.write(data.tobytes())
+            f.close()
+
+    def activate(self):
+        """Make all logs dynamic"""
+        for log in self:
+            log.activate()
+
+    def deactivate(self):
+        """Make all logs static"""
+        for log in self:
+            log.deactivate()
+
+    def add_log(self, log):
+        """Add log"""
+        self.logs.append(log)
+
+    def remove_log(self, log):
+        """Remove log"""
+        self.logs.remove(log)
+
+    def transfer_log(self, log, other_pile):
+        """Transfer log to other pile"""
+        self.remove_log(log)
+        other_pile.add_log(log)
+
+    def assign_material(self, material):
+        for log in self:
+            for geom in log.rb.getGeometries():
+                geom.setMaterial(material)
+
+    def set_position(self, position: Sequence[float]):
+        # Make sure position is 3-vector...
+        self.position = np.array(position).astype(np.float64)
+
+    def set_yaw(self, yaw: float):
+        self.yaw = yaw
+
+    def set_pose(self, position=None, yaw=None):
+        if position is not None:
+            self.set_position(position)
+        if yaw is not None:
+            self.set_yaw(yaw)
+
+    def translate(self, delta_position=[0, 0, 0]):
+        """Add delta_position to all logs in pile"""
+        # Update pile general position
+        self.set_position(np.add(self.position, delta_position))
+        # Update position of every log rigidbody
+        for log in self:
+            log.rb.setPosition(log.rb.getPosition() + agx.Vec3(*delta_position))
+
+    def rotate(self, yaw=0):
+        # Construct rotation matrix
+        rotation_matrix = agx.Quat(agx.EulerAngles(0, 0, yaw, agx.EulerConvention.XYZs))
+
+        # Set pivot point, to rotate around
+        pivot_point = agx.Vec3(*self.position)
+
+        for log in self:
+            # Rotate the log positions
+            initial_position = log.rb.getPosition()
+            new_position = rotation_matrix * (initial_position - pivot_point) + pivot_point
+            log.rb.setPosition(new_position)
+
+            # Rotate the log angles
+            initial_rot = log.rb.getRotation()
+            new_rot = initial_rot * rotation_matrix
+            log.rb.setRotation(new_rot)
+
+    def reset(self):
+        """Drop pile again"""
+        # Take current position and yaw
+        x, y, z = self.position
+        yaw = self.yaw
+        # Use dz as a 'counter' for stacking logs on each other
+        dz = 0
+        # Shuffle log order
+        random.shuffle(self)
+        for i, log in enumerate(self):
+            # Add half-diameter
+            dz += log.diameter / 2
+            # Generate random x- and y- displacements
+            dx, dy = 2 * (np.random.rand(2) - 0.5) * self.sigma_pos
+            # Set position
+            log.rb.setPosition(agx.Vec3(x + dx, y + dy, z + dz))
+            # Set rotation
+            random_deviation = 2 * (np.random.rand() - 0.5) * self.sigma_rot
+            log.rb.setRotation(
+                agx.EulerAngles(yaw + random_deviation, 0, 0, agx.EulerConvention.ZYXr)
+            )
+            # Add second diameter of log to counter, to prepare for next layer
+            dz += log.diameter / 2
+
+    def get_mean_speed(self):
+        """Return mean speed of all logs"""
+        speeds = []
+        for log in self:
+            velocity = log.rb.getVelocity()
+            speeds.append(np.sqrt(np.sum(np.square(velocity))))
+        return np.mean(speeds)
+
+
+class SinglePile(Pile):
+    """'Pile' of single log"""
+
+    def __init__(self, **kwargs):
+        # Run parent init
+        super().__init__(**kwargs)
+        self.num_logs = 1
+
+
+class MultiPile(Pile):
+    """Test pile of multiple logs
+
+    Args:
+      num_logs: (int) Number of logs,
+      sigma_pos: (float) position variation,
+      (in terms of max_diameter)
+      sigma_rot: (float) rotation variation,
+    """
+
+    def __init__(self, num_logs=10, sigma_pos=0.5, sigma_rot=0.25, **kwargs):
+        # Run parent init
+        super().__init__(**kwargs)
+
+        self.num_logs = num_logs
+        self.logs = []
+        self.sigma_pos = sigma_pos
+        self.sigma_rot = sigma_rot
+
+
+PILES = {
+    "single": SinglePile,
+    "multi": MultiPile,
+}
+
+# Mapping between log-types and integers
+PILE_TYPES = {
+    SinglePile: 0,
+    MultiPile: 1,
+}
+
+# Inverse map
+PILE_TYPES_INV = {v: k for k, v in PILE_TYPES.items()}
+
+
+def load_pile_info(filename):
+    from agx_env.Log import log_info_dtype, pile_info_dtype
+    from agx_env.Log import process_log_info
+
+    # Open filen get header and load log-information
+    with open(filename, "rb") as f:
+        # Open header, and read number of logs
+        header = np.fromfile(f, pile_info_dtype, count=1)
+        pile_type_int = header["pile_type_int"][0]
+        terrain_type_int = header["terrain_type_int"][0]
+        num_logs = header["num_logs"][0]
+        grip_position = header["grip_position"][0]
+        grip_direction = header["grip_direction"][0]
+
+        log_info = np.fromfile(f, count=num_logs, dtype=log_info_dtype)
+
+    pile_info_dict = {
+        "pile_type_int": pile_type_int,
+        "pile_type": PILE_TYPES_INV[pile_type_int],
+        "terrain_type_int": terrain_type_int,
+        "grip_position": grip_position,
+        "grip_direction": grip_direction,
+    }
+
+    # Loop log_info
+    log_class_and_kwargs_list = []
+    for i in range(num_logs):
+        log_class, log_kwargs = process_log_info(log_info[i])
+        log_class_and_kwargs_list.append((log_class, log_kwargs))
+
+    return pile_info_dict, log_class_and_kwargs_list

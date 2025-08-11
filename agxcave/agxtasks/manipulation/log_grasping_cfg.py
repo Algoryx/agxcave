@@ -11,6 +11,8 @@ from agxcave.agxenvs.scene import InteractiveSceneCfg
 from agxcave.agxenvs.common import ViewerCfg
 from agxcave.agxenvs.assets.KomatsuForwarder.forwarder_895_cfg import KOMATSU_FORWARDER_CFG
 import agxcave.agxenvs.assets.KomatsuForwarder.control_signals as ctrl_sgns
+from agxcave.agxenvs.assets.wood_logs.log_pile_cfg import LogPileCfg, WoodLogCfg
+from agxcave.agxenvs.assets.wood_logs.wood_log import CylinderLog
 from agxcave.agxenvs.terrains import TerrainModelCfg, GaussianFnCfg
 from agxcave.agxenvs.managers import (
     RewardTermCfg,
@@ -44,6 +46,14 @@ class ForwarderNavigateSceneCfg(InteractiveSceneCfg):
         ),
         render_heights=False,
         render_compaction=True,
+    )
+    log_pile = LogPileCfg(
+        num_logs=3,
+        wood_log_cfg=WoodLogCfg(
+            class_type=CylinderLog,
+            diameter=0.2,
+            length=5.5
+        )
     )
     tire_terrain_cm = TIRE_TERRAIN_CFG
 
