@@ -14,7 +14,7 @@ logger = logging.getLogger(__name__)
 parser = argparse.ArgumentParser()
 parser.add_argument("--task", type=str, required=True, help="Name of the gym environment (e.g., RobotPush-v1)")
 parser.add_argument("--episodes", type=int, default=5, help="Number of episodes to run")
-parser.add_argument("--headless", action="store_true", default=True, help="Whether to run in headless mode")
+parser.add_argument("--headless", action="store_true", default=False, help="Whether to run in headless mode")
 
 args = parser.parse_args()
 

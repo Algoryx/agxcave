@@ -1,13 +1,17 @@
 # Karam Daaboul | daaboul@fzi.de
+# Viktor Wiberg | viktor.wiberg@algoryx.com
 # Inspired by IsaacLab: https://github.com/isaac-sim/IsaacLab
 
 from __future__ import annotations
 
+from typing import TYPE_CHECKING
 import torch
 import numpy as np
 import gymnasium as gym
-from typing import TYPE_CHECKING
 from prettytable import PrettyTable
+
+import agxRender
+from agxPythonModules.utils.environment import application
 
 from agxcave.agxenvs.managers.manager_base import ManagerBase, ManagerTermBase
 from agxcave.agxenvs.managers.scene_entity_cfg import SceneEntityCfg
@@ -100,6 +104,7 @@ class ObservationManager(ManagerBase):
     def compute(self):
         """Compute and cache observations for **all** groups."""
         self._obs_buffer = {g: self._compute_group(g) for g in self._group_obs_term_names}
+
         return self._obs_buffer
 
     def get_active_iterable_terms(self, env_idx: int | None = None):  # type: ignore[override]

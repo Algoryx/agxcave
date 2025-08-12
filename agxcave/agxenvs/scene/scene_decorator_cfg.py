@@ -1,0 +1,26 @@
+# Viktor Wiberg | viktor.wiberg@algoryx.com
+
+from typing import Literal, Tuple
+
+from agxcave.agxenvs.utils.configclass import configclass
+
+
+@configclass
+class SceneDecoratorCfg:
+    """
+    Configuration for decorating a scene with a specific AGX rendering style.
+    """
+
+    # a name to identify this camera
+    name: str = "scene_decorator"
+
+    # render background colour
+    # NOTE: Can also be vec3, or two colours, or four, to create gradients.
+    background_colour: Tuple[float, float, float, float] = (1.0, 1.0, 1.0, 1.0)
+
+    enable_logo: bool = False
+    enable_shadows: bool = False
+    shadow_method: Literal[0, 1, 2] = 0
+
+
+SCENE_DECORATOR_CFG = SceneDecoratorCfg()

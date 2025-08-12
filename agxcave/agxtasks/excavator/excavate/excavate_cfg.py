@@ -128,7 +128,7 @@ class TerminationsCfg:
     max_steps = TerminationTermCfg(
         func=mdp.time_out,
         time_out=True,
-        params={"limit": 10000},
+        params={"limit": 100},
     )
 
 

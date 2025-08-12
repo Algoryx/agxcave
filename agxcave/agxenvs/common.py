@@ -2,7 +2,7 @@
 # Viktor Wiberg | viktor.wiberg@algoryx.com
 # Inspired by IsaacLab: https://github.com/isaac-sim/IsaacLab
 
-from typing import Optional, Tuple, Literal
+from typing import Optional, Tuple
 
 from agxcave.agxenvs.utils.configclass import configclass
 from agxcave.agxenvs.ui import Viewer  # your Viewer class
@@ -37,23 +37,4 @@ class ViewerCfg:
     render_every: int              = 1
 
 
-@configclass
-class SceneDecoratorCfg:
-    """
-    Configuration for decorating a scene with a specific AGX rendering style.
-    """
-
-    # a name to identify this camera
-    name: str = "scene_decorator"
-
-    # render background colour
-    # NOTE: Can also be vec3, or two colours, or four, to create gradients.
-    background_colour: Tuple[float, float, float, float] = (1.0, 1.0, 1.0, 1.0)
-
-    enable_logo: bool = False
-    enable_shadows: bool = False
-    shadow_method: Literal[0, 1, 2] = 0
-
-
-SCENE_DECORATOR_CFG = SceneDecoratorCfg()
 VIEWER_CFG = ViewerCfg()

@@ -87,9 +87,6 @@ class TeleoperationManager(ManagerBase):
                 dev.get_action()
                 info["teleop_override"] = 0
 
-            # --- STEP 2: Now that the state is updated, print it ---
-            dev.print_info()
-
             # --- STEP 3: Check if the user wants to close ---
             if dev.should_close():
                 raise SystemExit(0)
