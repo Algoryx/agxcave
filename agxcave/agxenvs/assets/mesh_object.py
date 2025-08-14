@@ -7,9 +7,10 @@ from typing import TYPE_CHECKING
 import random
 
 import agx, agxCollide, agxIO, agxOSG
+from agxPythonModules.utils.environment import root
 
 from agxcave.agxenvs.assets.asset_base import AssetBase
-from agxcave.agxenvs.sim.tools import root
+
 
 if TYPE_CHECKING:
     from .asset_cfg import MeshObjectCfg

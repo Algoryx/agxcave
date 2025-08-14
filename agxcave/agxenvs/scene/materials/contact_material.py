@@ -68,7 +68,7 @@ class ContactMaterial:
                 raise RuntimeError("Cannot get terrain material before generation")
             mat = self.terrain.get_material(entity_ref.variant)
             return mat, None
-        
+
         if isinstance(entity_ref, RigidObjectMaterialRef):
             asset = self.get_asset(entity_ref.asset_name)
             if not isinstance(asset, MeshObject):

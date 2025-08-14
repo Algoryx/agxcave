@@ -8,12 +8,14 @@ from typing import Dict, TYPE_CHECKING
 from dataclasses import fields, MISSING
 import logging
 
+import agx
+
 from agxcave.agxenvs.ui import Viewer
 from agxcave.agxenvs.scene.scene_decorator import SceneDecorator
 from agxcave.agxenvs.assets.asset_cfg import AssetBaseCfg
 from agxcave.agxenvs.assets.asset_base import AssetBase
 from agxcave.agxenvs.sensors import SensorCfg, Sensor
-from agxcave.agxenvs.scene.materials import ContactMaterial
+from agxcave.agxenvs.scene.materials.contact_material import ContactMaterial
 from agxcave.agxenvs.scene.materials.contact_material_cfg import ContactMaterialCfg
 from agxcave.agxenvs.terrains import TerrainModelCfg, TerrainModel
 from agxcave.agxenvs.utils.string import resolve_matching_names

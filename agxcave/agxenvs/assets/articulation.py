@@ -20,6 +20,7 @@ import agxPowerLine
 from agxPythonModules.utils.environment import simulation
 from agxcave.agxenvs.assets.asset_base import AssetBase
 from agxcave.agxenvs.sim.tools import root
+from agxcave.agxenvs.scene.materials.material import apply_material
 
 if TYPE_CHECKING:
     from .asset_cfg import ArticulationCfg
@@ -48,25 +49,19 @@ class Articulation(AssetBase):
     def __init__(self, cfg: ArticulationCfg, sim=None):
         # simulation handle
         self.sim    = sim or simulation()
-        self.tool: agx.RigidBody | None = None
+        self.tool: agx.RigidBody | EndEffector | None = None
         self.tracks: List[agxVehicle.Track] | None = None
         self.materials: Dict[str, agx.Material] = {}
         # containers for build()
         self.bodies = {}   # name -> agx.RigidBody
         self.joints = {}   # name -> agx.Constraint
+        # class for transforming constrained bodies according to joint angles
+        self._rr = agxUtil.ReconfigureRequest()
         super().__init__(cfg)
 
     def _initialize_impl(self):
         # call the subclass build; it must fill self.bodies & self.joints
         raise NotImplementedError("Articulation subclasses must implement __initialize_impl()")
-
-    def apply_material(self, material: agx.Material, body: agx.RigidBody) -> None:
-        """
-        Helper to apply material to all geometries that have collisions enabled.
-        """
-        for g in body.getGeometries():  # type: ignore
-            if g.getEnableCollisions():
-                g.setMaterial(material)
 
     def get_material(self, key):
         return self.materials[key]
@@ -203,6 +198,18 @@ class Articulation(AssetBase):
     @property
     def num_joints(self):
         return len(self.joints)
+
+
+class EndEffector():
+    def __init__(self, body_name: str, tool_tip_observer: agx.ObserverFrame, material_name: str):
+        sim = simulation()
+        self.body: agx.RigidBody = sim.getRigidBody(body_name)  # type: ignore
+        self.tool_tip: agx.ObserverFrame = tool_tip_observer
+        self.material: agx.Material = agx.Material(material_name)
+
+        apply_material(self.material, self.body)
+        agxOSG.createVisual(self.tool_tip, root(), 0.5)
+
 
 def _match_names(patterns, name_list, preserve_order):
     if isinstance(patterns, str):

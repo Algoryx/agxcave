@@ -25,6 +25,7 @@ from agxcave.agxenvs.scene.materials.contact_material_cfg import (
 from agxcave.agxenvs.scene.materials.material import TerrainBulkPropertiesCfg
 from agxcave.agxenvs.common import ViewerCfg
 from agxcave.agxenvs.assets.KomatsuExcavator.komatsu_excavator_cfg import KOMATSU_EXCAVATOR_CFG
+from agxcave.agxenvs.ui import KeyboardControlCfg
 from agxcave.agxenvs.ui import JoystickControlCfg
 from agxcave.agxenvs.assets import MeshObjectCfg
 import agxcave.agxenvs.assets.KomatsuExcavator.control_signals as ctrl_sgns
@@ -57,12 +58,12 @@ class RockCapturingSceneCfg(InteractiveSceneCfg):
         render_compaction=True,
     )
     stone = MeshObjectCfg(
-        name       = "stone",
-        mesh_file  = "convex_stones/convex_rock2.obj",
-        scale      = (0.0005, 0.0005, 0.0008),
-        density    = 2000.0,
-        color      = (0.3, 0.3, 0.3),             # dark gray
-        init_state = MeshObjectCfg.InitialStateCfg(pos=(2,1,0.2))
+        name="stone",
+        mesh_file="convex_stones/convex_rock2.obj",
+        scale=(0.0005, 0.0005, 0.0008),
+        density=2000.0,
+        color=(0.3, 0.3, 0.3),  # dark gray
+        init_state=MeshObjectCfg.InitialStateCfg(pos=(2, 1, 0.2)),
     )
     bucket_terrain_cm = TOOL_TERRAIN_CFG
     bucket_particle_cm = TOOL_PARTICLE_CFG
@@ -121,15 +122,65 @@ class RewardsCfg:
 class ObservationsCfg:
     @configclass
     class PolicyCfg(ObservationGroupCfg):
-        #joint_dummy = ObservationTermCfg(
-        #    func=lambda _: torch.tensor(1),
-        #)
-        joint_angles = ObservationTermCfg(
-            func=mdp.joint_angles,
+        joint_positions = ObservationTermCfg(
+            func=mdp.signal_values,
+            params={
+                "asset_cfg": SceneEntityCfg(name="robot"),
+                "signal_names": [
+                    "pos_l_boom_cyl",  # pos_r_boom_cyl gives the same value
+                    "pos_arm_cyl",
+                    "pos_bucket_cyl",
+                    "pos_bucket_hinge",
+                    "pos_bucket_l_tilt_cyl",
+                ],
+            },
+        )
+        joint_velocities = ObservationTermCfg(
+            func=mdp.signal_values,
+            params={
+                "asset_cfg": SceneEntityCfg(name="robot"),
+                "signal_names": ["vel_l_boom_cyl",
+                                 "vel_arm_cyl",
+                                 "vel_bucket_cyl",
+                                 "vel_bucket_hinge",
+                                 "vel_bucket_l_tilt_cyl",
+                                 ],
+            },
+        )
+        # NOTE: These values are very large and might need normalization?
+        joint_forces = ObservationTermCfg(
+            func=mdp.signal_values,
+            params={
+                "asset_cfg": SceneEntityCfg(name="robot"),
+                "signal_names": ["force_l_boom_cyl",
+                                 "force_arm_cyl",
+                                 "force_bucket_cyl",
+                                 "torque_bucket_hinge",
+                                 "force_bucket_l_tilt_cyl",
+                                 ],
+            },
+        )
+        rock_pos_rel_bucket_tip = ObservationTermCfg(
+            func=mdp.target_pos_ee,
             params={
                 "robot_cfg": SceneEntityCfg(name="robot"),
-                "signal_names": ["pos_l_boom_cyl"],
+                "body_cfg": SceneEntityCfg(name="stone"),
             },
+        )
+        bucket_position_rel_cabin = ObservationTermCfg(
+            func=mdp.ee_lin_pos_c,
+            params={"robot_cfg": SceneEntityCfg(name="robot")}
+        )
+        bucket_velocity_rel_cabin = ObservationTermCfg(
+            func=mdp.ee_lin_vel_c,
+            params={"robot_cfg": SceneEntityCfg(name="robot")}
+        )
+        cabin_pitch = ObservationTermCfg(
+            func=mdp.robot_pitch_from_ypr,
+            params={
+                "robot_cfg": SceneEntityCfg(name="robot"),
+                "signal_name": "B1_rpy",
+            }
         )
 
     policy: PolicyCfg = PolicyCfg()
@@ -141,7 +192,7 @@ class TerminationsCfg:
     max_steps = TerminationTermCfg(
         func=mdp.time_out,
         time_out=True,
-        params={"limit": 100},
+        params={"limit": 1000},
     )
 
 
@@ -189,23 +240,69 @@ class EventsCfg:
         params={
             # 1) Tell it which asset is the rock:
             "asset_cfg": SceneEntityCfg(name="stone"),
-
             # 2) Position ranges for x, y, z:
             "position_range": {
-                "x": (.0, .0),
-                "y": (5, 5),   # no variation in y
-                "z": (1.5, 1.5),   # no variation in z
+                "x": (0.0, 0.0),
+                "y": (5, 5),  # no variation in y
+                "z": (1.5, 1.5),  # no variation in z
             },
-
             # 3) Orientation ranges for roll, pitch, yaw (in radians):
             "orientation_range": {
-                "roll":  (0.0,   0.0),    # no roll variation
-                "pitch": (0.0,   0.0),    # no pitch variation
-                "yaw":   (-math.pi, math.pi),  # full yaw variation
+                "roll": (0.0, 0.0),  # no roll variation
+                "pitch": (0.0, 0.0),  # no pitch variation
+                "yaw": (-math.pi, math.pi),  # full yaw variation
             },
         },
-        )
-    
+    )
+
+
+@configclass
+class KeyboardCfg:
+    keyboard_control = KeyboardControlCfg(
+        joint_mappings={
+            "Boom": KeyboardControlCfg.JointKeyMappingCfg(
+                key_positive=agxSDK.GuiEventListener.KEY_F1,
+                key_negative=agxSDK.GuiEventListener.KEY_F2,
+                doc="Boom - 'F1'/'F2' for positive/negative",
+                increment=0.1,
+                max_value=0.5,
+                min_value=-0.5,
+            ),
+            "Arm": KeyboardControlCfg.JointKeyMappingCfg(
+                key_positive=agxSDK.GuiEventListener.KEY_F3,
+                key_negative=agxSDK.GuiEventListener.KEY_F4,
+                doc="Arm - 'F3'/'F4' for positive/negative",
+                increment=0.1,
+                max_value=1.0,
+                min_value=-1.0,
+            ),
+            "Bucket": KeyboardControlCfg.JointKeyMappingCfg(
+                key_positive=agxSDK.GuiEventListener.KEY_F5,
+                key_negative=agxSDK.GuiEventListener.KEY_F6,
+                doc="Bucket curl - 'F5'/'F6' for positive/negative",
+                increment=0.1,
+                max_value=1.0,
+                min_value=-1.0,
+            ),
+            "Bucket_rot": KeyboardControlCfg.JointKeyMappingCfg(
+                key_positive=agxSDK.GuiEventListener.KEY_Left,
+                key_negative=agxSDK.GuiEventListener.KEY_Right,
+                doc="Bucket rot - 'Left arrow'/'Right arrow' for positive/negative",
+                increment=0.1,
+                max_value=1.0,
+                min_value=-1.0,
+            ),
+            "Bucket_tilt": KeyboardControlCfg.JointKeyMappingCfg(
+                key_positive=agxSDK.GuiEventListener.KEY_F7,
+                key_negative=agxSDK.GuiEventListener.KEY_F8,
+                doc="Bucket tilt - 'F7'/'F8' for positive/negative",
+                increment=0.1,
+                max_value=1.0,
+                min_value=-1.0,
+            ),
+        }
+    )
+
 
 @configclass
 class RockCapturingEnvCfg(ManagerBasedEnvCfg):
@@ -218,5 +315,6 @@ class RockCapturingEnvCfg(ManagerBasedEnvCfg):
     terminations: TerminationsCfg = TerminationsCfg()
     decimation: int = 2
     # Optional
+    teleoperation: KeyboardCfg = KeyboardCfg()
     events: EventsCfg = EventsCfg()
     # commands: CommandsCfg = CommandsCfg()

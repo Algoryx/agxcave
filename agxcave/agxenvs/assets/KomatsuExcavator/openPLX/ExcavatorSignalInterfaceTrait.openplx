@@ -3,22 +3,34 @@ trait ExcavatorSignalInterfaceTrait:
         enable: true
 
         # ----------- output signals ------------
-        # crane cylinder positions
+        # crane positions
         pos_l_boom_cyl is Physics.Signals.Output: left_boom_cyl.main_prismatic.position_output
         pos_r_boom_cyl is Physics.Signals.Output: right_boom_cyl.main_prismatic.position_output
-        pos_left_tilt_cyl is Physics.Signals.Output: left_tilt_cyl.main_prismatic.position_output
-        pos_right_tilt_cyl is Physics.Signals.Output: right_tilt_cyl.main_prismatic.position_output
         pos_arm_cyl is Physics.Signals.Output: arm_cyl.main_prismatic.position_output
-        # crane cylinder velocities
+        pos_bucket_l_tilt_cyl is Physics.Signals.Output: left_tilt_cyl.main_prismatic.position_output
+        pos_bucket_r_tilt_cyl is Physics.Signals.Output: right_tilt_cyl.main_prismatic.position_output
+        pos_bucket_cyl is Physics.Signals.Output: bucket_cyl.main_prismatic.position_output
+        pos_bucket_hinge is Physics.Signals.Output: TiltRotHinge.angle_output
+
+        # crane velocities
         vel_l_boom_cyl is Physics.Signals.Output: left_boom_cyl.main_prismatic.velocity_output
         vel_r_boom_cyl is Physics.Signals.Output: right_boom_cyl.main_prismatic.velocity_output
-        vel_l_tilt_cyl is Physics.Signals.Output: left_tilt_cyl.main_prismatic.velocity_output
-        vel_r_tilt_cyl is Physics.Signals.Output: right_tilt_cyl.main_prismatic.velocity_output
         vel_arm_cyl is Physics.Signals.Output: arm_cyl.main_prismatic.velocity_output
-        # boom angle
-        angle_r_boom is Physics.Signals.Output: BoomHingeRight.angle_output
-        angle_l_boom is Physics.Signals.Output: BoomHingeLeft.angle_output
-        # _out_B3_pos is Physics3D.Signals.MateConnector.PositionOutput: arm_pos_output
+        vel_bucket_l_tilt_cyl is Physics.Signals.Output: left_tilt_cyl.main_prismatic.velocity_output
+        vel_bucket_r_tilt_cyl is Physics.Signals.Output: right_tilt_cyl.main_prismatic.velocity_output
+        vel_bucket_cyl is Physics.Signals.Output: bucket_cyl.main_prismatic.velocity_output
+        vel_bucket_hinge is Physics.Signals.Output: TiltRotHinge.angular_velocity_output
+
+        # crane forces
+        force_l_boom_cyl is Physics.Signals.Output: left_boom_cyl.cyl_motor.force_output
+        force_r_boom_cyl is Physics.Signals.Output: right_boom_cyl.cyl_motor.force_output
+        force_arm_cyl is Physics.Signals.Output: arm_cyl.cyl_motor.force_output
+        force_bucket_l_tilt_cyl is Physics.Signals.Output: left_tilt_cyl.cyl_motor.force_output
+        force_bucket_r_tilt_cyl is Physics.Signals.Output: right_tilt_cyl.cyl_motor.force_output
+        force_bucket_cyl is Physics.Signals.Output: bucket_cyl.cyl_motor.force_output
+        torque_bucket_hinge is Physics.Signals.Output: bucket_rot_motor.torque_output
+
+        # _Observer frames, might not be necessary.
         B1_pos is Physics.Signals.Output: base_pos_output
         B1_rpy is Physics.Signals.Output: base_rpy_output
         B2_pos is Physics.Signals.Output: boom_pos_output

@@ -36,3 +36,12 @@ def set_material_parameters_from_cfg(
         param_name_camel = to_camel_case(param_name, to="CC")
         setter = getattr(material, f"set{param_name_camel}")
         _dispatch(setter, value)
+
+
+def apply_material(material: agx.Material, body: agx.RigidBody) -> None:
+    """
+    Helper to apply material to all geometries that have collisions enabled.
+    """
+    for g in body.getGeometries():  # type: ignore
+        if g.getEnableCollisions():
+            g.setMaterial(material)

@@ -9,16 +9,13 @@ import agx
 import agxOSG
 import agxSDK
 import agxUtil
-import agxIO
 
 from agxPythonModules.utils.environment import application, root
 
 from agxcave.agxenvs.assets.articulation import Articulation
 from agxcave.agxenvs.assets.articulation import reset_bodies, reset_constraints
 from agxcave.agxenvs.assets.KomatsuForwarder.wheel_bogie import WheelBogie
-from agxcave.agxenvs.assets.KomatsuForwarder.inertial_measurement_unit import (
-    InertialMeasurementUnit,
-)
+from agxcave.agxenvs.assets.inertial_measurement_unit import InertialMeasurementUnit
 from agxcave.agxenvs.assets.KomatsuForwarder.engine_control import EngineControl
 from agxcave.agxenvs.assets.signals import Signals
 
@@ -114,8 +111,6 @@ class Forwarder895(Articulation):
         # Cache constraints, bodies and transforms
         self._bodies = list(self._assembly.getRigidBodies())  # type: ignore
         self._constraints = list(self._assembly.getConstraints())  # type: ignore
-
-        self._rr = agxUtil.ReconfigureRequest()
 
         if self.cfg.init_joint_pos:
             self.set_joint_positions(self.cfg.init_joint_pos)

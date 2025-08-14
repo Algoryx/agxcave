@@ -115,7 +115,7 @@ class ObservationsCfg:
             func=mdp.joint_angles,
             params={
                 "robot_cfg": SceneEntityCfg(name="robot"),
-                "signal_names": ["pos_l_boom_cyl"],
+                "signal_names": ["pos_l_boom_cyl", "pos_arm_cyl", "pos_r_boom_cyl"],
             },
         )
 
@@ -128,7 +128,7 @@ class TerminationsCfg:
     max_steps = TerminationTermCfg(
         func=mdp.time_out,
         time_out=True,
-        params={"limit": 100},
+        params={"limit": 1000},
     )
 
 

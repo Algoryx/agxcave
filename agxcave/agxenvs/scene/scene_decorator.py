@@ -34,7 +34,7 @@ class SceneDecorator:
         # simple colors
         self.c_header = agxRender.Color_Black().asVec4f()
         self.c_act = agxRender.Color_Orange().asVec4f()
-        self.c_obs = agxRender.Color_Blue().asVec4f()
+        self.c_obs = agxRender.Color_Orange().asVec4f()
         self.c_misc   = agxRender.Color_Cyan().asVec4f()
 
         self._max_rows = getattr(self.cfg, "max_rows", 24)
