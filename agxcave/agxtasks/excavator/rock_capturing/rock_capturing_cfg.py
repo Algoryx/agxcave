@@ -13,6 +13,7 @@ from agxcave.agxenvs.managers import TerminationTermCfg
 from agxcave.agxenvs.managers.scene_entity_cfg import SceneEntityCfg
 from agxcave.agxenvs.sim import SimulationCfg
 from agxcave.agxenvs.scene import InteractiveSceneCfg
+from agxcave.agxenvs.scene.scene_decorator_cfg import SceneDecoratorCfg
 from agxcave.agxenvs.scene.materials.contact_material_cfg import (
     TOOL_TERRAIN_CFG,
     TOOL_PARTICLE_CFG,
@@ -26,7 +27,6 @@ from agxcave.agxenvs.scene.materials.material import TerrainBulkPropertiesCfg
 from agxcave.agxenvs.common import ViewerCfg
 from agxcave.agxenvs.assets.KomatsuExcavator.komatsu_excavator_cfg import KOMATSU_EXCAVATOR_CFG
 from agxcave.agxenvs.ui import KeyboardControlCfg
-from agxcave.agxenvs.ui import JoystickControlCfg
 from agxcave.agxenvs.assets import MeshObjectCfg
 import agxcave.agxenvs.assets.KomatsuExcavator.control_signals as ctrl_sgns
 from agxcave.agxenvs.terrains import TerrainModelCfg
@@ -45,6 +45,7 @@ class RockCapturingSceneCfg(InteractiveSceneCfg):
         center=(1, 3, 2),
         up=(0, 0, 1),
     )
+    scene_decorator = SceneDecoratorCfg(actions_to_screen=True, observations_to_screen=True)
     robot = KOMATSU_EXCAVATOR_CFG
     terrain = TerrainModelCfg(
         terrain_material="sand_1",
@@ -139,12 +140,13 @@ class ObservationsCfg:
             func=mdp.signal_values,
             params={
                 "asset_cfg": SceneEntityCfg(name="robot"),
-                "signal_names": ["vel_l_boom_cyl",
-                                 "vel_arm_cyl",
-                                 "vel_bucket_cyl",
-                                 "vel_bucket_hinge",
-                                 "vel_bucket_l_tilt_cyl",
-                                 ],
+                "signal_names": [
+                    "vel_l_boom_cyl",
+                    "vel_arm_cyl",
+                    "vel_bucket_cyl",
+                    "vel_bucket_hinge",
+                    "vel_bucket_l_tilt_cyl",
+                ],
             },
         )
         # NOTE: These values are very large and might need normalization?
@@ -152,12 +154,13 @@ class ObservationsCfg:
             func=mdp.signal_values,
             params={
                 "asset_cfg": SceneEntityCfg(name="robot"),
-                "signal_names": ["force_l_boom_cyl",
-                                 "force_arm_cyl",
-                                 "force_bucket_cyl",
-                                 "torque_bucket_hinge",
-                                 "force_bucket_l_tilt_cyl",
-                                 ],
+                "signal_names": [
+                    "force_l_boom_cyl",
+                    "force_arm_cyl",
+                    "force_bucket_cyl",
+                    "torque_bucket_hinge",
+                    "force_bucket_l_tilt_cyl",
+                ],
             },
         )
         rock_pos_rel_bucket_tip = ObservationTermCfg(
@@ -168,19 +171,16 @@ class ObservationsCfg:
             },
         )
         bucket_position_rel_cabin = ObservationTermCfg(
-            func=mdp.ee_lin_pos_c,
-            params={"robot_cfg": SceneEntityCfg(name="robot")}
+            func=mdp.ee_lin_pos_c, params={"robot_cfg": SceneEntityCfg(name="robot")}
         )
         bucket_velocity_rel_cabin = ObservationTermCfg(
-            func=mdp.ee_lin_vel_c,
-            params={"robot_cfg": SceneEntityCfg(name="robot")}
+            func=mdp.ee_lin_vel_c, params={"robot_cfg": SceneEntityCfg(name="robot")}
         )
         cabin_pitch = ObservationTermCfg(
             func=mdp.robot_pitch_from_ypr,
             params={
                 "robot_cfg": SceneEntityCfg(name="robot"),
-                "signal_name": "B1_rpy",
-            }
+            },
         )
 
     policy: PolicyCfg = PolicyCfg()
@@ -263,7 +263,7 @@ class KeyboardCfg:
             "Boom": KeyboardControlCfg.JointKeyMappingCfg(
                 key_positive=agxSDK.GuiEventListener.KEY_F1,
                 key_negative=agxSDK.GuiEventListener.KEY_F2,
-                doc="Boom - 'F1'/'F2' for positive/negative",
+                doc="'F1'/'F2' for positive/negative",
                 increment=0.1,
                 max_value=0.5,
                 min_value=-0.5,
@@ -271,7 +271,7 @@ class KeyboardCfg:
             "Arm": KeyboardControlCfg.JointKeyMappingCfg(
                 key_positive=agxSDK.GuiEventListener.KEY_F3,
                 key_negative=agxSDK.GuiEventListener.KEY_F4,
-                doc="Arm - 'F3'/'F4' for positive/negative",
+                doc="'F3'/'F4' for positive/negative",
                 increment=0.1,
                 max_value=1.0,
                 min_value=-1.0,
@@ -279,7 +279,7 @@ class KeyboardCfg:
             "Bucket": KeyboardControlCfg.JointKeyMappingCfg(
                 key_positive=agxSDK.GuiEventListener.KEY_F5,
                 key_negative=agxSDK.GuiEventListener.KEY_F6,
-                doc="Bucket curl - 'F5'/'F6' for positive/negative",
+                doc="'F5'/'F6' for positive/negative",
                 increment=0.1,
                 max_value=1.0,
                 min_value=-1.0,
@@ -287,7 +287,7 @@ class KeyboardCfg:
             "Bucket_rot": KeyboardControlCfg.JointKeyMappingCfg(
                 key_positive=agxSDK.GuiEventListener.KEY_Left,
                 key_negative=agxSDK.GuiEventListener.KEY_Right,
-                doc="Bucket rot - 'Left arrow'/'Right arrow' for positive/negative",
+                doc="'Left arrow'/'Right arrow' for positive/negative",
                 increment=0.1,
                 max_value=1.0,
                 min_value=-1.0,
@@ -295,7 +295,7 @@ class KeyboardCfg:
             "Bucket_tilt": KeyboardControlCfg.JointKeyMappingCfg(
                 key_positive=agxSDK.GuiEventListener.KEY_F7,
                 key_negative=agxSDK.GuiEventListener.KEY_F8,
-                doc="Bucket tilt - 'F7'/'F8' for positive/negative",
+                doc="'F7'/'F8' for positive/negative",
                 increment=0.1,
                 max_value=1.0,
                 min_value=-1.0,

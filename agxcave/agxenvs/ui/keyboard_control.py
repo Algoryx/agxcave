@@ -3,9 +3,8 @@
 
 from __future__ import annotations
 
-from typing import Callable, Union
+from typing import Callable, Union, Sequence
 import numpy as np
-import agxRender
 
 from agxPythonModules.utils.callbacks import KeyboardCallback as Input
 
@@ -35,7 +34,6 @@ class KeyboardControl(TeleopDeviceBase):
 
         # register callbacks
         for raw_key, (joint, direction) in bindings.items():
-
             def _cb(evt, j=joint, d=direction):
                 jm = self.cfg.joint_mappings[j]
                 if evt.down:
@@ -109,12 +107,16 @@ class KeyboardControl(TeleopDeviceBase):
         # if self.sd:
         #     self.sd.setText(0, str(self), agxRender.Color_Orange().asVec4f())
 
-    # nice string representation -----------------------------------------
-    def __str__(self) -> str:
+    def get_info(self) -> Sequence[str]:
         lines = ["KeyboardControl (joint)", "-" * 50]
         for j, jm in self.cfg.joint_mappings.items():
-            lines.append(f"{j:<15s} {self._value[j]:.2f} | {jm.doc}")
+            lines.append(f"{j:<15s} | {jm.doc}")
         lines.append("-" * 50)
         lines.append(f"a: Toggle human on: {self._human_on}")
         lines.append("q: Close application")
-        return "\n".join(lines)
+        return lines
+
+
+    # nice string representation -----------------------------------------
+    def __str__(self) -> str:
+        return "\n".join(self.get_info())

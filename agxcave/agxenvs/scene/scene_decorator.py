@@ -1,11 +1,10 @@
-
 from __future__ import annotations
 from dataclasses import dataclass
-from typing import TYPE_CHECKING, List, Tuple, Sequence
+from typing import TYPE_CHECKING, Tuple, Sequence
 
 import agx
 import agxRender
-from agxPythonModules.utils.environment import simulation, application, root
+from agxPythonModules.utils.environment import application
 
 if TYPE_CHECKING:
     from agxcave.agxenvs.scene.scene_decorator_cfg import SceneDecoratorCfg
@@ -15,9 +14,10 @@ if TYPE_CHECKING:
 @dataclass(frozen=True)
 class StepContext:
     """Keep only what the overlay needs, in insertion order."""
-    actions: Sequence[Tuple[str, Sequence[float]]]
-    observations: Sequence[Tuple[str, Sequence[float]]]
-    extras: Sequence[Tuple[str, Sequence[str]]] = ()
+
+    actions: Sequence[Tuple[str, Sequence[float]]] | None = None
+    observations: Sequence[Tuple[str, Sequence[float]]] | None = None
+    info: Sequence[str] | None = None
 
 
 class SceneDecorator:
@@ -32,41 +32,42 @@ class SceneDecorator:
         self.sd.setShadowMethod(self.cfg.shadow_method)
 
         # simple colors
-        self.c_header = agxRender.Color_Black().asVec4f()
-        self.c_act = agxRender.Color_Orange().asVec4f()
-        self.c_obs = agxRender.Color_Orange().asVec4f()
-        self.c_misc   = agxRender.Color_Cyan().asVec4f()
+        self.c_header = agxRender.Color_OrangeRed().asVec4f()
+        self.c_act = agxRender.Color_OrangeRed().asVec4f()
+        self.c_obs = agxRender.Color_OrangeRed().asVec4f()
+        self.c_info = agxRender.Color_OrangeRed().asVec4f()
 
         self._max_rows = getattr(self.cfg, "max_rows", 24)
 
     def _fmt(self, name: str, vals: Sequence[float], prec: int = 3) -> str:
         return f"{name}: " + " ".join(f"{v:.{prec}f}" for v in vals)
 
-    def on_context(self, step_ctx: StepContext) -> None:
+    def on_context(self, ctx: StepContext) -> None:
+        """Render HUD sections: info, actions, observations."""
         row = 0
+        sep = "-" * 50
 
-        # Header: Actions
-        self.sd.setText(row, "[actions]", self.c_header)
-        row += 1
+        def write_block(start_row: int, lines: list[str], color) -> int:
+            """Write a block at start_row and return how many rows to advance."""
+            if not lines:
+                return 0
+            self.sd.setText(start_row, "\n".join(lines), color)
+            return len(lines) // 2 + 1
 
-        for name, vals in step_ctx.actions:
-            self.sd.setText(row, self._fmt(name, vals), self.c_act)
-            row += 1
+        # Info (e.g., teleop)
+        if ctx.info:
+            row += write_block(row, list(ctx.info), self.c_info)
 
-        # Header: Observations
-        self.sd.setText(row, "[observations]", self.c_header)
-        row += 1
-        for name, vals in step_ctx.observations:
-            self.sd.setText(row, self._fmt(name, vals), self.c_obs)
-            row += 1
+        # Actions
+        if self.cfg.actions_to_screen and ctx.actions:
+            action_lns = ["Actions", sep, *(self._fmt(name, v) for name, v in ctx.actions)]
+            row += write_block(row, action_lns, self.c_act)
 
-        # extras (e.g., teleop)
-        for title, lines in step_ctx.extras:
-            self.sd.setText(row, f"[{title}]", self.c_header); row += 1
-            for ln in lines:
-                self.sd.setText(row, ln, self.c_misc); row += 1
+        # Observations
+        if self.cfg.observations_to_screen and ctx.observations:
+            obs_lns = ["Observations", sep, *(self._fmt(name, v) for name, v in ctx.observations)]
+            row += write_block(row, obs_lns, self.c_obs)
 
         # Clear remaining rows so old text doesn't linger
-        while row < self._max_rows:
-            self.sd.setText(row, "", self.c_header)
-            row += 1
+        for r in range(row, self._max_rows):
+            self.sd.setText(r, "", self.c_header)

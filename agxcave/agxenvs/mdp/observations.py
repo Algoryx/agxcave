@@ -44,9 +44,7 @@ def signal_values(
     return torch.tensor(values, device=env.device).unsqueeze(0)
 
 
-def robot_pitch_from_ypr(
-    env: ManagerBasedEnv, robot_cfg: SceneEntityCfg, signal_name: str
-) -> torch.Tensor:
+def robot_pitch_from_ypr(env: ManagerBasedEnv, robot_cfg: SceneEntityCfg) -> torch.Tensor:
     # TODO: The imu should also be a dedicated sensor.
     robot = env.scene.assets[robot_cfg.name]
     _, pitch, _ = robot.imu.get_ypr()

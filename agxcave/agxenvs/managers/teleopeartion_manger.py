@@ -2,14 +2,14 @@
 
 from __future__ import annotations
 
-from typing import List, TYPE_CHECKING, Sequence
+from typing import List, TYPE_CHECKING, Dict
 import torch
 from prettytable import PrettyTable
 
 from agxcave.agxenvs.managers.manager_base import ManagerBase
-from agxcave.agxenvs.ui.teleop_registry import build_teleop          
-from agxcave.agxenvs.ui.teleop_base import TeleopDeviceBase               
-from agxcave.agxenvs.ui.teleop_cfg import TeleopDeviceCfg              
+from agxcave.agxenvs.ui.teleop_registry import build_teleop
+from agxcave.agxenvs.ui.teleop_base import TeleopDeviceBase
+from agxcave.agxenvs.ui.teleop_cfg import TeleopDeviceCfg
 from agxcave.agxenvs.ui.teleop_cfg import KeyboardControlCfg, JoystickControlCfg
 
 if TYPE_CHECKING:
@@ -20,7 +20,7 @@ class TeleoperationManager(ManagerBase):
     """
     Manager that instantiates one or more human-interface devices
     (keyboard, game-pad, …) and lets the *active* device override
-    the agent’s action vector during roll-out.
+    the agent's action vector during roll-out.
     """
 
     # ------------------------------------------------------------------ #
@@ -51,10 +51,13 @@ class TeleoperationManager(ManagerBase):
     # ------------------------------------------------------------------ #
     # Gym-style hooks
     # ------------------------------------------------------------------ #
-    def reset(self):
+    def reset(self) -> Dict:
         """Call once per episode."""
+        info: dict = {}
         for device in self._devices.values():
             device.reset()
+            info.update(keybind_info=device.get_info())
+        return info
 
     def compute(self) -> tuple[torch.Tensor | None, dict]:
         """
@@ -64,6 +67,9 @@ class TeleoperationManager(ManagerBase):
         3. Check for closing.
         """
         info: dict = {}
+        for device in self._devices.values():
+            info.update(keybind_info=device.get_info())
+
         action_tensor: torch.Tensor | None = None
 
         if self._active and self._env.app:
@@ -128,7 +134,7 @@ class TeleoperationManager(ManagerBase):
         # term_name will be "joytick_control"
         # term_cfg will be the instance of JoystickControlCfg
         for term_name, term_cfg in manager_cfg_items.items():
-            
+
             # 2) We check the TYPE of the config object itself to determine the mode
             if isinstance(term_cfg, JoystickControlCfg):
                 mode = "joystick"
@@ -143,7 +149,7 @@ class TeleoperationManager(ManagerBase):
             # The config payload is the object itself: the JoystickControlCfg instance.
             device_name = term_name
             device = build_teleop(mode, term_cfg, app=self._env.app)
-            
+
             self._device_names.append(device_name)
             self._devices[device_name] = device
 

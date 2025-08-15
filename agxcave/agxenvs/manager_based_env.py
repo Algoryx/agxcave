@@ -139,7 +139,8 @@ class ManagerBasedEnv(gym.Env):
         if self.termination_manager:
             self.termination_manager.reset()
         if self.teleoperation_manager:
-            self.teleoperation_manager.reset()
+            teleopt_info = self.teleoperation_manager.reset()
+            self.scene.update(StepContext(info=teleopt_info.get("keybind_info")))
 
         # 5) Compute initial observation and reward/cost (dt=0.0 indicates "instantaneous" reset)
         self.obs_buf = self.observation_manager.compute()
@@ -159,8 +160,8 @@ class ManagerBasedEnv(gym.Env):
         action_source = "agent" if action is not None else "none"
 
         if self.teleoperation_manager is not None:
-            action_override, teleop_info = self.teleoperation_manager.compute()
-            info.update(teleop_info)
+            action_override, teleopt_info = self.teleoperation_manager.compute()
+            info.update(teleopt_info)
             if action_override is not None:
                 action = action_override
                 action_source = "teleop"
@@ -190,17 +191,12 @@ class ManagerBasedEnv(gym.Env):
 
             # Update HUD only when we actually render
             if do_render:
-                # act_terms = self.teleoperation_manager.get_active_iterable_terms()
-                act_terms = self.action_manager.get_active_iterable_terms()
-                obs_terms = self.observation_manager.get_active_iterable_terms()
-
-                teleop_section = None
-                if "hud" in info:  # from teleop manager
-                    teleop_section = info["hud"]  # ("teleop", [...])
-
-                extras = [teleop_section] if teleop_section else []
                 self.scene.update(
-                    StepContext(actions=act_terms, observations=obs_terms, extras=extras)
+                    StepContext(
+                        actions=self.action_manager.get_active_iterable_terms(),
+                        observations=self.observation_manager.get_active_iterable_terms(),
+                        info=info.get("keybind_info"),
+                    )
                 )
 
         # Post‐step: recompute observations, rewards, costs, events
