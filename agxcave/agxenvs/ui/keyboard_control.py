@@ -107,7 +107,7 @@ class KeyboardControl(TeleopDeviceBase):
     def print_info(self) -> None:
         """Write current joint values to the AGX overlay (if any)."""
         if self.sd:
-            self.sd.setText(0, str(self), agxRender.Color_Orange().asVec4f())
+            self.sd.setText(0, str(self), agxRender.Color.Orange().asVec4f())
 
     # nice string representation -----------------------------------------
     def __str__(self) -> str:
