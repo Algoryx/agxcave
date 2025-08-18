@@ -81,28 +81,6 @@ def target_pos_ee(
     return torch.tensor(list(pos_rel_tool_tip), device=env.device).unsqueeze(0)
 
 
-def target_vel_ee(
-    env: ManagerBasedEnv,
-    robot_cfg: SceneEntityCfg = SceneEntityCfg(name="robot"),
-    body_cfg: SceneEntityCfg = SceneEntityCfg(name="target"),
-) -> torch.Tensor:
-
-    # TODO: Make the ObserverFrame into a scene.sensor to avoid trying to access attributes
-    # that do not exist in AssetBase.
-    # Then we can do scene.sensors[sensor_cfg.name]
-    # However, for now this works.
-
-    robot = env.scene.assets[robot_cfg.name]
-    tool_tip = robot.tool.tool_tip
-
-    body = env.scene.assets[body_cfg.name]
-    body_pos_w = body.get_position()
-
-    pos_rel_tool_tip = tool_tip.transformPointToLocal(body_pos_w)
-
-    return torch.tensor(list(pos_rel_tool_tip), device=env.device).unsqueeze(0)
-
-
 def ee_lin_pos_c(
     env: ManagerBasedEnv,
     robot_cfg: SceneEntityCfg = SceneEntityCfg(name="robot"),
