@@ -32,10 +32,10 @@ class SceneDecorator:
         self.sd.setShadowMethod(self.cfg.shadow_method)
 
         # simple colors
-        self.c_header = agxRender.Color_OrangeRed().asVec4f()
-        self.c_act = agxRender.Color_OrangeRed().asVec4f()
-        self.c_obs = agxRender.Color_OrangeRed().asVec4f()
-        self.c_info = agxRender.Color_OrangeRed().asVec4f()
+        self.c_header = agxRender.Color.OrangeRed().asVec4f()
+        self.c_act = agxRender.Color.OrangeRed().asVec4f()
+        self.c_obs = agxRender.Color.OrangeRed().asVec4f()
+        self.c_info = agxRender.Color.OrangeRed().asVec4f()
 
         self._max_rows = getattr(self.cfg, "max_rows", 24)
 
