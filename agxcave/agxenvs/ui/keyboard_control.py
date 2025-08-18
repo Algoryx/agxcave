@@ -6,6 +6,7 @@ from __future__ import annotations
 from typing import Callable, Union, Sequence
 import numpy as np
 
+import agxRender
 from agxPythonModules.utils.callbacks import KeyboardCallback as Input
 
 from .teleop_base import TeleopDeviceBase      # template base
@@ -104,8 +105,8 @@ class KeyboardControl(TeleopDeviceBase):
 
     def print_info(self) -> None:
         """Write current joint values to the AGX overlay (if any)."""
-        # if self.sd:
-        #     self.sd.setText(0, str(self), agxRender.Color_Orange().asVec4f())
+        if self.sd:
+            self.sd.setText(0, str(self), agxRender.Color.Orange().asVec4f())
 
     def get_info(self) -> Sequence[str]:
         lines = ["KeyboardControl (joint)", "-" * 50]

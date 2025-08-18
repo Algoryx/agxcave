@@ -93,7 +93,7 @@ class TeleoperationManager(ManagerBase):
                 dev.get_action()
                 info["teleop_override"] = 0
 
-            # --- STEP 3: Check if the user wants to close ---
+            # --- STEP 2: Check if the user wants to close ---
             if dev.should_close():
                 raise SystemExit(0)
 

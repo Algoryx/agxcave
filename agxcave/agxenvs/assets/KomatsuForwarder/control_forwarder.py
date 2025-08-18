@@ -145,7 +145,7 @@ def buildScene():
     camera_data.farClippingPlane = 5000
     application().applyCameraData(camera_data)
 
-    application().getSceneDecorator().setBackgroundColor(agxRender.Color_LightSkyBlue().asVec4f())
+    application().getSceneDecorator().setBackgroundColor(agxRender.Color.LightSkyBlue().asVec4f())
 
 
 if __name__ == "__main__":
