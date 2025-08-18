@@ -44,6 +44,7 @@ class Articulation(AssetBase):
     _constraints: List
     _bodies: List
     _body_transforms: List
+    _assembly_transform: agx.AffineMatrix4x4
     _rr: agxUtil.ReconfigureRequest
 
     def __init__(self, cfg: ArticulationCfg, sim=None):
@@ -77,6 +78,7 @@ class Articulation(AssetBase):
 
     def cache_body_transforms(self) -> None:
         self._body_transforms = [rb.getLocalTransform() for rb in self._bodies]
+        self._assembly_transform = self._assembly.getFrame().getMatrix()  # type: ignore
 
     def _set_locked_at_zero_speed(self, enabled: bool):
         for constraint in self._constraints:
