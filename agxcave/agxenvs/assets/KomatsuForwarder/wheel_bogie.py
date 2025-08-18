@@ -90,7 +90,7 @@ class WheelBogie():
         # front_rim.setCmLocalTranslate(agx.Vec3(0, 0, 0))
 
         # Adjust the twobodytire's axis of rotation
-        rot = agx.AffineMatrix4x4_rotate(np.pi/2, np.pi/2, 0, 0)
+        rot = agx.AffineMatrix4x4.rotate(np.pi/2, np.pi/2, 0, 0)
 
         # TwoBodyTires
         self.m_tires.append(agxModel.TwoBodyTire(self.front_tire, self.wheel_radius,
@@ -108,7 +108,7 @@ class WheelBogie():
         for motor in self.motors:
             motor.setEnable(False)
             motor.setForceRange(agx.RangeReal(-4e4, 4e4))
-        
+
         self.update_tire_settings()
         self.setup_planetary_gear()
 
@@ -163,7 +163,7 @@ class WheelBogie():
     def get_speed(self):
         return self.motors[0].getSpeed()
 
-        
+
     def setup_planetary_gear(self):
         pl = agxPowerLine.PowerLine_find(simulation(), "OpenPlxPowerLine")
         shaft_unit = pl.getUnit(self.model_path + ".drive_train.diff_shaft_"+self.name)
@@ -244,7 +244,7 @@ class PlanetaryGear():
             super().__init__(carrier, carrier_frame, carrier2, carrier2_frame)
             self.customized_constraint = self.GenericElementaryConstraint(carrier_hinge, carrier_hinge2)
             self.addElementaryConstraint("SA", self.customized_constraint)
-    
+
         class GenericElementaryConstraint(agx.GenericElementaryConstraint):
             def __init__(self, hinge1, hinge2):
                 super().__init__(1)
@@ -274,19 +274,19 @@ class PlanetaryGear():
             super().__init__(sun, frame1, ring, frame2)
             self.customized_constraint = self.GenericElementaryConstraint(ring_hinge)
             self.addElementaryConstraint("SA", self.customized_constraint)
-    
+
         class GenericElementaryConstraint(agx.GenericElementaryConstraint):
             def __init__(self, hinge):
                 super().__init__(1)
                 self.hinge = hinge
                 self.getRegularizationParameters(0).setType(agx.RegularizationParameters.NONHOLONOMIC)
                 self.getRegularizationParameters(0).setCompliance(1e-12)
-                
+
             def onWriteData(self, constraintData: agx.GenericConstraintData):
                 rb1Data: agx.GenericConstraintBodyData = constraintData.getBodyDataAt(0)
                 rb2Data: agx.GenericConstraintBodyData = constraintData.getBodyDataAt(1)
                 n = self.hinge.getAttachmentPair().getAttachment1().get(agx.Attachment.N)
-                rb1Data.setJacobian(0, agx.Vec3(), agx.Vec3_Y_AXIS())
+                rb1Data.setJacobian(0, agx.Vec3(), agx.Vec3.Y_AXIS())
                 rb2Data.setJacobian(0, agx.Vec3(), -n)
 
 
@@ -297,16 +297,16 @@ class PlanetaryGear():
 
         In fact, this is the three-body constraint, among, sun, ring and carrier.
 
-        But we replace the ring rotation with the Sun's Y degree of freedom, then it becomes 
-        a binary constraint inbetween sun and the carrier. 
+        But we replace the ring rotation with the Sun's Y degree of freedom, then it becomes
+        a binary constraint inbetween sun and the carrier.
         """
         def __init__(self, sun, carrier, carrier_hinge, sun_teeth, ring_teeth):
             carrier_frame = carrier_hinge.getAttachment(0).getFrame()
             sun_frame = carrier_frame
             super().__init__(sun, sun_frame, carrier, carrier_frame)
             self.customized_constraint = self.GenericElementaryConstraint(carrier_hinge, sun_teeth, ring_teeth)
-            self.addElementaryConstraint("SA", self.customized_constraint) 
-    
+            self.addElementaryConstraint("SA", self.customized_constraint)
+
         class GenericElementaryConstraint(agx.GenericElementaryConstraint):
             """
             Add some notations.
@@ -319,7 +319,7 @@ class PlanetaryGear():
 
                 self.getRegularizationParameters(0).setType(agx.RegularizationParameters.NONHOLONOMIC)
                 self.getRegularizationParameters(0).setCompliance(1e-12)
-                
+
             def onWriteData(self, constraintData: agx.GenericConstraintData):
                 rb1Data: agx.GenericConstraintBodyData = constraintData.getBodyDataAt(0)
                 rb2Data: agx.GenericConstraintBodyData = constraintData.getBodyDataAt(1)

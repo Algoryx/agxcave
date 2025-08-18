@@ -89,7 +89,7 @@ class KomatsuExcavator(Articulation):
         local_transform = observer.getLocalTransform()  # type: ignore
 
         # rotate pi/2 about z axis.
-        rot = agx.Quat(agx.PI, agx.Vec3_Z_AXIS())
+        rot = agx.Quat(agx.PI, agx.Vec3.Z_AXIS())
         rotation_matrix = agx.AffineMatrix4x4(rot, agx.Vec3())
         new_local_transform = rotation_matrix * local_transform
 
