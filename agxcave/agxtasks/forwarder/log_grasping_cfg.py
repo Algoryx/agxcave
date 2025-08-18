@@ -8,6 +8,7 @@ from agxcave.agxenvs.utils.configclass import configclass
 from agxcave.agxenvs import ManagerBasedEnvCfg
 from agxcave.agxenvs.sim import SimulationCfg
 from agxcave.agxenvs.scene import InteractiveSceneCfg
+from agxcave.agxenvs.scene.scene_decorator_cfg import SceneDecoratorCfg
 from agxcave.agxenvs.common import ViewerCfg
 from agxcave.agxenvs.assets.KomatsuForwarder.forwarder_895_cfg import KOMATSU_FORWARDER_CFG
 import agxcave.agxenvs.assets.KomatsuForwarder.control_signals as ctrl_sgns
@@ -29,12 +30,13 @@ from agxcave.agxenvs import mdp
 
 
 @configclass
-class ForwarderNavigateSceneCfg(InteractiveSceneCfg):
+class LogGraspingSceneCfg(InteractiveSceneCfg):
     viewer = ViewerCfg(
         eye=(1, -30, 15),
         center=(1, 3, 2),
         up=(0, 0, 1),
     )
+    scene_decorator = SceneDecoratorCfg(actions_to_screen=True, observations_to_screen=True)
     robot = KOMATSU_FORWARDER_CFG
     terrain = TerrainModelCfg(
         terrain_material="sand_1",
@@ -111,9 +113,9 @@ class ObservationsCfg:
     @configclass
     class PolicyCfg(ObservationGroupCfg):
         joint_angles = ObservationTermCfg(
-            func=mdp.joint_angles,
+            func=mdp.signal_values,
             params={
-                "robot_cfg": SceneEntityCfg(name="robot"),
+                "asset_cfg": SceneEntityCfg(name="robot"),
                 "signal_names": [
                     "slew_angle",
                     "boom_cylinder_pos",
@@ -145,7 +147,7 @@ class KeyboardCfg:
             "Slew": KeyboardControlCfg.JointKeyMappingCfg(
                 key_positive=agxSDK.GuiEventListener.KEY_Left,
                 key_negative=agxSDK.GuiEventListener.KEY_Right,
-                doc="Slew - 'Left'/'Right' for positive/negative",
+                doc="'Left'/'Right' for positive/negative",
                 increment=0.3,
                 max_value=0.6,
                 min_value=-0.6,
@@ -153,7 +155,7 @@ class KeyboardCfg:
             "Boom": KeyboardControlCfg.JointKeyMappingCfg(
                 key_positive=agxSDK.GuiEventListener.KEY_Up,
                 key_negative=agxSDK.GuiEventListener.KEY_Down,
-                doc="Boom - 'Up'/'Down' for positive/negative",
+                doc="'Up'/'Down' for positive/negative",
                 increment=0.2,
                 max_value=0.4,
                 min_value=-0.4,
@@ -161,7 +163,7 @@ class KeyboardCfg:
             "Stick": KeyboardControlCfg.JointKeyMappingCfg(
                 key_positive=agxSDK.GuiEventListener.KEY_F1,
                 key_negative=agxSDK.GuiEventListener.KEY_F2,
-                doc="Stick - 'F1'/'F2' for positive/negative",
+                doc="'F1'/'F2' for positive/negative",
                 increment=0.25,
                 max_value=0.5,
                 min_value=-0.5,
@@ -169,7 +171,7 @@ class KeyboardCfg:
             "Extension": KeyboardControlCfg.JointKeyMappingCfg(
                 key_positive=agxSDK.GuiEventListener.KEY_F3,
                 key_negative=agxSDK.GuiEventListener.KEY_F4,
-                doc="Extension - 'F3'/'F4' for positive/negative",
+                doc="'F3'/'F4' for positive/negative",
                 increment=0.4,
                 max_value=0.8,
                 min_value=-0.8,
@@ -177,7 +179,7 @@ class KeyboardCfg:
             "Grapple grip": KeyboardControlCfg.JointKeyMappingCfg(
                 key_positive=agxSDK.GuiEventListener.KEY_F5,
                 key_negative=agxSDK.GuiEventListener.KEY_F6,
-                doc="Grapple grip - 'F5'/'F6' for positive/negative",
+                doc="'F5'/'F6' for positive/negative",
                 increment=0.4,
                 max_value=0.8,
                 min_value=-0.8,
@@ -185,7 +187,7 @@ class KeyboardCfg:
             "Grapple rotate": KeyboardControlCfg.JointKeyMappingCfg(
                 key_positive=agxSDK.GuiEventListener.KEY_F7,
                 key_negative=agxSDK.GuiEventListener.KEY_F8,
-                doc="Grapple rotate - 'F7'/'F8' for positive/negative",
+                doc="'F7'/'F8' for positive/negative",
                 increment=0.4,
                 max_value=0.8,
                 min_value=-0.8,
@@ -198,7 +200,7 @@ class KeyboardCfg:
 class LogGraspingEnvCfg(ManagerBasedEnvCfg):
     # required
     sim: SimulationCfg = SimulationCfg(dt=1 / 60, headless=False)
-    scene: ForwarderNavigateSceneCfg = ForwarderNavigateSceneCfg()
+    scene: LogGraspingSceneCfg = LogGraspingSceneCfg()
     actions: ActionCfg = ActionCfg()
     rewards: RewardsCfg = RewardsCfg()
     observations: ObservationsCfg = ObservationsCfg()
