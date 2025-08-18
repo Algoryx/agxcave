@@ -19,7 +19,7 @@ def drive_velocity_input(forwarder: Forwarder895, velocity: float):
 
 
 def articulation_velocity_input(forwarder: Forwarder895, angular_velocity: float):
-    forwarder.signals.send("articulation_vel_input", angular_velocity)
+    forwarder.signals.send("articulation_vel_input", -angular_velocity)
 
 
 def slew_velocity_input(forwarder: Forwarder895, angular_velocity: float):

@@ -3,6 +3,7 @@
 import torch  # TODO remove later
 import numpy as np
 import math
+import agxSDK
 from agxcave.agxenvs.utils.configclass import configclass
 from agxcave.agxenvs import ManagerBasedEnvCfg
 from agxcave.agxenvs.managers import RewardTermCfg

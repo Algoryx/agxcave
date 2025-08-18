@@ -5,10 +5,7 @@
 from __future__ import annotations
 
 import torch
-<<<<<<< HEAD
 from agxcave.agxenvs import ManagerBasedEnv
-=======
->>>>>>> af76a2b (add log grasping task without anything to grasp)
 from agxcave.agxenvs.managers.scene_entity_cfg import SceneEntityCfg
 
 
@@ -67,7 +64,6 @@ def robot_yaw_from_ypr(env: ManagerBasedEnv, robot_cfg: SceneEntityCfg) -> torch
     robot = env.scene.assets[robot_cfg.name]
     yaw, _, _ = robot.imu.get_ypr()
     return torch.tensor([yaw], device=env.device).unsqueeze(0)
-
 
 
 def generated_commands(env, command_name: str) -> torch.Tensor:
