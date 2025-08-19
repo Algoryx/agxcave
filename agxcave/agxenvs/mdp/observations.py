@@ -3,6 +3,7 @@
 
 from __future__ import annotations
 
+from typing import List
 import torch
 from agxcave.agxenvs import ManagerBasedEnv
 from agxcave.agxenvs.managers.scene_entity_cfg import SceneEntityCfg
@@ -37,7 +38,7 @@ def camera_depth(env, camera_cfg: SceneEntityCfg) -> torch.Tensor:
 
 
 def signal_values(
-    env: ManagerBasedEnv, asset_cfg: SceneEntityCfg, signal_names: list[str]
+    env: ManagerBasedEnv, asset_cfg: SceneEntityCfg, signal_names: List[str]
 ) -> torch.Tensor:
     asset = env.scene.assets[asset_cfg.name]
     values = asset.signals.get_outputs(*signal_names)
@@ -120,3 +121,28 @@ def ee_lin_vel_c(
     ee_vel_c = robot.imu.transform_vector_to_local(robot.tool.tool_tip.getVelocity())
 
     return torch.tensor(ee_vel_c, device=env.device).unsqueeze(0)
+
+
+def joint_effort_norm(
+        env: ManagerBasedEnv,
+        joint_motor_names: List[str],
+        clamp: bool = False,
+) -> torch.Tensor:
+    """
+    Forces/Torques in the joints normalized by max/min effort.
+    """
+    n_forces = []
+    for name in joint_motor_names:
+        c1d = env.sim.getConstraint1DOF(name)  # type: ignore
+        if c1d is None:
+            raise ValueError(f"Joint '{name}' is not a 1-DOF constraint or was not found.")
+
+        jm = c1d.getMotor1D()  # type: ignore
+        force = jm.getCurrentForce()
+
+        force_range = jm.getForceRange()
+        lo, hi = force_range.lower(), force_range.upper()
+        n_forces.append(force / lo if force < 0 else force / hi)
+
+    t = torch.tensor(n_forces, device=env.device).unsqueeze(0)
+    return t.clamp_(-1.0, 1.0) if clamp else t

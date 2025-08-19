@@ -163,6 +163,18 @@ class ObservationsCfg:
                 ],
             },
         )
+        normalized_joint_forces = ObservationTermCfg(
+            func=mdp.joint_effort_norm,
+            params={
+                "joint_motor_names": [
+                    "Scene.excavator.left_boom_cyl.cyl_motor",
+                    "Scene.excavator.arm_cyl.cyl_motor",
+                    "Scene.excavator.bucket_cyl.cyl_motor",
+                    "Scene.excavator.bucket_rot_motor",
+                    "Scene.excavator.left_tilt_cyl.cyl_motor",
+                ],
+            },
+        )
         rock_pos_rel_bucket_tip = ObservationTermCfg(
             func=mdp.target_pos_ee,
             params={
