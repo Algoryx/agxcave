@@ -6,7 +6,6 @@ from typing import TYPE_CHECKING, Dict, List
 
 import agx
 import agxOSG
-import agxUtil
 import agxVehicle
 
 from agxPythonModules.utils.environment import simulation, application, root, init_app
@@ -176,11 +175,6 @@ def build_scene():
     success = terrain.loadLibraryMaterial("dirt_1")  # type: ignore
     print("load terrain succes:", success)
 
-    import agxSDK
-
-    # agxSDK.event
-    print("GOAL FRAME POS", vehicle.signals.get_output("goal_frame_pos"))
-    print("GOAL FRAME POS", vehicle.signals.get_output("pos_l_boom_cyl"))
     # setup_contact_material(terrain, vehicle)
 
     # Fix near and far plane of camera to remove some flickering

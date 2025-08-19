@@ -53,7 +53,7 @@ class LogGraspingSceneCfg(InteractiveSceneCfg):
         num_logs=3,
         wood_log_cfg=WoodLogCfg(
             class_type=CylinderLog,
-            diameter=0.2,
+            diameter=0.4,
             length=5.5
         )
     )
@@ -136,7 +136,7 @@ class TerminationsCfg:
     max_steps = TerminationTermCfg(
         func=mdp.time_out,
         time_out=True,
-        params={"limit": 1000},
+        params={"limit": 100},
     )
 
 

@@ -14,10 +14,10 @@ from agxPythonModules.utils.environment import root
 
 from agxcave.agxenvs.assets.asset_base import AssetBase
 from agxcave.agxenvs.assets.wood_logs.wood_log import log_info_dtype, pile_info_dtype
-from .wood_log import Log
+from agxcave.agxenvs.assets.wood_logs.wood_log import Log
 
 if TYPE_CHECKING:
-    from .log_pile_cfg import LogPileCfg
+    from agxcave.agxenvs.assets.wood_logs.log_pile_cfg import LogPileCfg
 
 
 class Pile(AssetBase):
@@ -105,11 +105,12 @@ class Pile(AssetBase):
         return pile_obj
 
     def _add_to_simulation(self):
-        ''' Create pile in simulation '''
+        """Create pile in simulation"""
         # Go through pile to create logs
         for i, log in enumerate(self):
             log.rb.setName(f"Log_{i:05d}")
             self.sim.add(log.rb)
+
 
     def _create_visual(self):
         for log in self:
@@ -226,7 +227,6 @@ class Pile(AssetBase):
             log.rb.setRotation(new_rot)
 
     def reset(self):
-        """Drop pile again"""
         # Take current position and yaw
         x, y, z = self.position
         yaw = self.yaw
@@ -234,7 +234,8 @@ class Pile(AssetBase):
         dz = 0
         # Shuffle log order
         random.shuffle(self)
-        for i, log in enumerate(self):
+        for log in self:
+            log.reset()
             # Add half-diameter
             dz += log.diameter / 2
             # Generate random x- and y- displacements
@@ -248,6 +249,7 @@ class Pile(AssetBase):
             )
             # Add second diameter of log to counter, to prepare for next layer
             dz += log.diameter / 2
+
 
     def get_mean_speed(self):
         """Return mean speed of all logs"""
@@ -333,3 +335,42 @@ def load_pile_info(filename):
         log_class_and_kwargs_list.append((log_class, log_kwargs))
 
     return pile_info_dict, log_class_and_kwargs_list
+
+
+def build_scene():
+    # pylint: disable=import-outside-toplevel
+
+    from agxPythonModules.utils.environment import simulation, application
+    from agxcave.agxenvs.assets.wood_logs.wood_log import CylinderLog
+    from agxcave.agxenvs.assets.wood_logs.log_pile_cfg import LogPileCfg, WoodLogCfg
+
+    from agxcave.agxenvs.assets.KomatsuForwarder.forwarder_895 import Forwarder895
+    from agxcave.agxenvs.assets.KomatsuForwarder.forwarder_895_cfg import KOMATSU_FORWARDER_CFG
+
+    # Read and set up forwarder from OpenPLX-file
+    vehicle = Forwarder895(KOMATSU_FORWARDER_CFG, simulation())
+    vehicle.reset()
+
+    # Read and set up pile of logs
+    pile_cfg = LogPileCfg(
+        num_logs=3, wood_log_cfg=WoodLogCfg(class_type=CylinderLog, diameter=0.4, length=5.5)
+    )
+    log_pile = Pile(pile_cfg, simulation())
+    log_pile.reset()
+
+    # Fix near and far plane of camera to remove some flickering
+    camera_data = application().getCameraData()
+    camera_data.nearClippingPlane = 0.1
+    camera_data.farClippingPlane = 5000
+    application().applyCameraData(camera_data)
+
+    application().getSceneDecorator().setBackgroundColor(agxRender.Color_LightSkyBlue().asVec4f())
+
+
+if __name__ == "__main__":
+
+    # pylint: disable=import-outside-toplevel
+
+    from agxPythonModules.utils.environment import init_app
+
+    init = init_app(name="__main__", scenes=[(build_scene, "1")], autoStepping=True)

@@ -116,7 +116,7 @@ class Forwarder895(Articulation):
         # Take a few simulation steps to get in a relaxed state
         self._set_locked_at_zero_speed(True)
 
-        for _ in range(20):
+        for _ in range(5):
             self.sim.stepForward()
         self.sim.setTimeStamp(0.0)  # type: ignore
 

@@ -111,7 +111,7 @@ class CylinderLog(Log):
         # Create agx.RigidBody
         rb = agx.RigidBody(
             agxCollide.Geometry(
-                agxCollide.Cylinder(self.diameter, self.length)  # type: ignore
+                agxCollide.Cylinder(0.5 * self.diameter, self.length)  # type: ignore
             )
         )
 
