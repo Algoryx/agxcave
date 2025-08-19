@@ -18,6 +18,7 @@ from agxcave.agxenvs.managers import (
 from agxcave.agxenvs.managers.scene_entity_cfg import SceneEntityCfg
 from agxcave.agxenvs.sim import SimulationCfg
 from agxcave.agxenvs.scene import InteractiveSceneCfg
+from agxcave.agxenvs.scene.scene_decorator_cfg import SceneDecoratorCfg
 from agxcave.agxenvs.scene.materials.contact_material_cfg import (
     TOOL_TERRAIN_CFG,
     TOOL_PARTICLE_CFG,
@@ -41,6 +42,7 @@ class ExcavateSceneCfg(InteractiveSceneCfg):
         center=(1, 3, 2),
         up=(0, 0, 1),
     )
+    scene_decorator = SceneDecoratorCfg(actions_to_screen=True, observations_to_screen=True)
     robot = KOMATSU_EXCAVATOR_CFG
     terrain = TerrainModelCfg(
         terrain_material="sand_1",
@@ -112,9 +114,9 @@ class ObservationsCfg:
         #    func=lambda _: torch.tensor(1),
         # )
         joint_angles = ObservationTermCfg(
-            func=mdp.joint_angles,
+            func=mdp.signal_values,
             params={
-                "robot_cfg": SceneEntityCfg(name="robot"),
+                "asset_cfg": SceneEntityCfg(name="robot"),
                 "signal_names": ["pos_l_boom_cyl", "pos_arm_cyl", "pos_r_boom_cyl"],
             },
         )
