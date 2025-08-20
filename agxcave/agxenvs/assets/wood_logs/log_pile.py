@@ -28,6 +28,7 @@ class Pile(AssetBase):
     yaw: float
     position: Sequence[float]
     sim: agxSDK.Simulation
+    _log_material: agx.Material
 
     def __init__(self, cfg: LogPileCfg, sim):
         self.sim = sim
@@ -47,7 +48,11 @@ class Pile(AssetBase):
         self.set_yaw(self.cfg.yaw)
 
         self.logs = self.from_log_class()
+        self._log_material = agx.Material('wood_log_material')
+        self.apply_material(self._log_material)
+
         self._add_to_simulation()
+        self.reset()
 
     def __iter__(self) -> Iterator[Log]:
         return iter(self.logs)
@@ -182,10 +187,13 @@ class Pile(AssetBase):
         self.remove_log(log)
         other_pile.add_log(log)
 
-    def assign_material(self, material):
+    def apply_material(self, material):
         for log in self:
             for geom in log.rb.getGeometries():
                 geom.setMaterial(material)
+
+    def get_material(self, ref: str | None = None) -> agx.Material:
+        return self._log_material
 
     def set_position(self, position: Sequence[float]):
         # Make sure position is 3-vector...
@@ -341,7 +349,7 @@ def build_scene():
     # pylint: disable=import-outside-toplevel
 
     from agxPythonModules.utils.environment import simulation, application
-    from agxcave.agxenvs.assets.wood_logs.wood_log import CylinderLog
+    from agxcave.agxenvs.assets.wood_logs.wood_log import CylinderLog, SquareLog
     from agxcave.agxenvs.assets.wood_logs.log_pile_cfg import LogPileCfg, WoodLogCfg
 
     from agxcave.agxenvs.assets.KomatsuForwarder.forwarder_895 import Forwarder895
@@ -353,7 +361,7 @@ def build_scene():
 
     # Read and set up pile of logs
     pile_cfg = LogPileCfg(
-        num_logs=3, wood_log_cfg=WoodLogCfg(class_type=CylinderLog, diameter=0.4, length=5.5)
+        num_logs=5, wood_log_cfg=WoodLogCfg(class_type=SquareLog, diameter=0.4, length=5.5)
     )
     log_pile = Pile(pile_cfg, simulation())
     log_pile.reset()

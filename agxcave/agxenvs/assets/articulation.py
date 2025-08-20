@@ -1,4 +1,5 @@
 # Karam Daaboul | daaboul@fzi.de
+# Viktor Wiberg | viktor.wiberg@algoryx.com
 # Inspired by IsaacLab: https://github.com/isaac-sim/IsaacLab
 
 from __future__ import annotations
@@ -49,13 +50,13 @@ class Articulation(AssetBase):
 
     def __init__(self, cfg: ArticulationCfg, sim=None):
         # simulation handle
-        self.sim    = sim or simulation()
+        self.sim = sim or simulation()
         self.tool: agx.RigidBody | EndEffector | None = None
         self.tracks: List[agxVehicle.Track] | None = None
         self.materials: Dict[str, agx.Material] = {}
         # containers for build()
-        self.bodies = {}   # name -> agx.RigidBody
-        self.joints = {}   # name -> agx.Constraint
+        self.bodies = {}  # name -> agx.RigidBody
+        self.joints = {}  # name -> agx.Constraint
         # class for transforming constrained bodies according to joint angles
         self._rr = agxUtil.ReconfigureRequest()
         super().__init__(cfg)
@@ -170,18 +171,19 @@ class Articulation(AssetBase):
     Operations - Finders.
     """
 
-    def find_bodies(self, name_keys: str | Sequence[str],
-                        preserve_order: bool = False) -> tuple[list[int], list[str]]:
+    def find_bodies(
+        self, name_keys: str | Sequence[str], preserve_order: bool = False
+    ) -> tuple[list[int], list[str]]:
         """Return (indices, names) of bodies whose names match `name_keys`."""
         body_name_list = list(self.bodies.keys())
-        matched_names  = _match_names(name_keys, body_name_list, preserve_order)
-        idxs           = [body_name_list.index(n) for n in matched_names]
+        matched_names = _match_names(name_keys, body_name_list, preserve_order)
+        idxs = [body_name_list.index(n) for n in matched_names]
         return idxs, matched_names
 
     def find_joints(self, name_keys, preserve_order=False):
         joint_name_list = list(self.joints.keys())
-        matched_names   = _match_names(name_keys, joint_name_list, preserve_order)
-        idxs            = [joint_name_list.index(n) for n in matched_names]
+        matched_names = _match_names(name_keys, joint_name_list, preserve_order)
+        idxs = [joint_name_list.index(n) for n in matched_names]
         return idxs, matched_names
 
     # ---- required by SceneEntityCfg ----------------------------------
@@ -202,12 +204,15 @@ class Articulation(AssetBase):
         return len(self.joints)
 
 
-class EndEffector():
-    def __init__(self, body_name: str, tool_tip_observer: agx.ObserverFrame, material_name: str):
+class EndEffector:
+    def __init__(
+        self, body_name: str, material_name: str, tt_obs: agx.ObserverFrame | None = None
+    ):
         sim = simulation()
         self.body: agx.RigidBody = sim.getRigidBody(body_name)  # type: ignore
-        self.tool_tip: agx.ObserverFrame = tool_tip_observer
         self.material: agx.Material = agx.Material(material_name)
+        # If None, just use the body frame.
+        self.tool_tip = tt_obs if tt_obs else agx.ObserverFrame(self.body, agx.AffineMatrix4x4())
 
         apply_material(self.material, self.body)
         agxOSG.createVisual(self.tool_tip, root(), 0.5)
@@ -224,10 +229,12 @@ def _match_names(patterns, name_list, preserve_order):
         matched = sorted(set(matched), key=name_list.index)
     else:
         # uniquify but preserve the regex order
-        seen = set(); uniq = []
+        seen = set()
+        uniq = []
         for n in matched:
             if n not in seen:
-                uniq.append(n); seen.add(n)
+                uniq.append(n)
+                seen.add(n)
         matched = uniq
     return matched
 

@@ -31,7 +31,7 @@ from agxcave.agxenvs.ui import KeyboardControlCfg
 from agxcave.agxenvs.assets import MeshObjectCfg
 import agxcave.agxenvs.assets.KomatsuExcavator.control_signals as ctrl_sgns
 from agxcave.agxenvs.terrains import TerrainModelCfg
-import agxcave.agxenvs.mdp as mdp
+from agxcave.agxenvs import mdp
 
 
 from agxcave.agxenvs.terrains import GaussianFnCfg

@@ -1,10 +1,12 @@
-
 from typing import List, Sequence
 from dataclasses import MISSING
 import numpy as np
 
 from agxcave.agxenvs.utils.configclass import configclass
 from agxcave.agxenvs.assets.asset_cfg import AssetBaseCfg
+from agxcave.agxenvs.scene.materials.contact_material import (
+    ContactMaterialParametersCfg,
+)
 from .log_pile import Pile
 from .wood_log import Log
 
@@ -15,6 +17,7 @@ class WoodLogCfg(AssetBaseCfg):
     diameter: float = MISSING
     length: float = MISSING
     color: List[float] | None = None
+    num_boxes: int | None = None
 
 
 @configclass
@@ -24,6 +27,14 @@ class LogPileCfg(AssetBaseCfg):
 
     num_logs: int = 3
     yaw: float = 0.5 * np.pi
-    position: Sequence[float] = (-1.0, -4.0, 1.0)
+    position: Sequence[float] = (-1.0, -4.0, 0.0)
     sigma_pos: float = 0.0
     sigma_rot: float = 0.0
+
+
+LOG_LOG_CM_PARAMS = ContactMaterialParametersCfg(
+    youngs_modulus=11e8,  # Pa
+    restitution=0.0,  # a bit of bounce
+    friction_coefficient=1.0,
+    rolling_resistance_coefficient=0.2,  # stops endless rolling
+)

@@ -8,12 +8,11 @@ import numpy as np
 import agx
 import agxOSG
 import agxSDK
-import agxUtil
 
 from agxPythonModules.utils.environment import application, root
 from agxPythonModules.tools.read_file import SimulationFile
 
-from agxcave.agxenvs.assets.articulation import Articulation
+from agxcave.agxenvs.assets.articulation import Articulation, EndEffector
 from agxcave.agxenvs.assets.articulation import reset_bodies, reset_constraints
 from agxcave.agxenvs.assets.KomatsuForwarder.wheel_bogie import WheelBogie
 from agxcave.agxenvs.assets.inertial_measurement_unit import InertialMeasurementUnit
@@ -41,6 +40,7 @@ class Forwarder895(Articulation):
     signals: Signals
     materials: Dict[str, agx.Material]
     bogies: list[WheelBogie]
+    tool: EndEffector
 
     def __init__(self, cfg: KomatsuForwarderCfg, sim=None):
         self._model_name: str = "Scene.forwarder"
@@ -85,6 +85,7 @@ class Forwarder895(Articulation):
 
         # Reference body for reconfiguration and bucket for convenience
         self.ref_body = self._assembly.getRigidBody("Scene.forwarder.FrontFrame")  # type: ignore
+        self.tool = EndEffector(f"{self._model_name}.Gripper", "gripper_material")
         self.signals = Signals(self.sim, scene_result, self.cfg.signal_interface_name)
 
         self.engine_control = EngineControl(self.signals, self.imu)
@@ -129,7 +130,7 @@ class Forwarder895(Articulation):
 
     def _setup_materials(self) -> Dict[str, agx.Material]:
         tire_material = self.bogies[0].tire_material
-        return {"tires": tire_material}
+        return {"tool": self.tool.material, "tires": tire_material}
 
     def setup_load(self) -> List[agx.RigidBody]:
         # Read file with load bodies, needs to be read into temp-simulation to not overwrite things

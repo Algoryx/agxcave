@@ -45,6 +45,9 @@ class AssetBase:
                        self.cfg.init_state.rot[3])
         return agx.AffineMatrix4x4(rot, pos)
 
+    def get_material(self, ref: str | None = None) -> agx.Material:
+        raise NotImplementedError("Must implement in subclass")
+
     @property
     def body(self):
         """Return the underlying AGX body (RigidBody or Articulation)."""

@@ -97,11 +97,7 @@ class Log(ABC):
 
 class CylinderLog(Log):
 
-    def __init__(
-        self,
-        cfg: WoodLogCfg,
-        **kwargs,
-    ):
+    def __init__(self, cfg: WoodLogCfg, **kwargs):
         super().__init__(cfg, **kwargs)
         # self.density = density  # how use?
         self.transform = None
@@ -125,20 +121,17 @@ class CylinderLog(Log):
 
 
 class SquareLog(Log):
-    def __init__(self, diameter=0.1, length=3.5, transform=None, density=0.8, color=None, **kwargs):
-        super(SquareLog, self).__init__(**kwargs)
-        self.diameter = diameter
-        self.length = length
-        # self.density = density  # how use?
-        self.color = color
-        self.transform = transform
+    def __init__(self, cfg: WoodLogCfg, **kwargs):
+        super().__init__(cfg, **kwargs)
+        self.transform = None
+        self.rb = self.create_rb()
 
     def create_rb(self):
         # Create agx.RigidBody
         # Box uses half-extents. We divide all by 2
         rb = agx.RigidBody(
             agxCollide.Geometry(
-                agxCollide.Box(self.length / 2, self.diameter / 2, self.diameter / 2)
+                agxCollide.Box(self.diameter / 2, self.length / 2, self.diameter / 2)
             )
         )
         self.rb = rb
@@ -154,22 +147,12 @@ class SquareLog(Log):
 
 
 class MultiSquareLog(Log):
-    num_boxes = 2
 
-    def __init__(
-        self,
-        num_boxes=2,  # Number of boxes in the log.
-        diameter=0.1,
-        length=3.5,
-        transform=None,
-        color=None,
-        **kwargs,
-    ):
-        super(MultiSquareLog, self).__init__(**kwargs)
-        self.diameter = diameter
-        self.length = length
-        self.color = color
-        self.transform = transform
+    def __init__(self, cfg: WoodLogCfg, num_boxes: int = 3, **kwargs):
+        super().__init__(cfg, **kwargs)
+        self.transform = None
+        self.num_boxes = cfg.num_boxes if cfg.num_boxes else num_boxes
+        self.rb = self.create_rb()
 
     def create_rb(self):
         # Create a geometry which we can add box-shapes to.
@@ -177,13 +160,13 @@ class MultiSquareLog(Log):
         for i in range(self.num_boxes):
             # Box uses half-extents. We divide all by 2
             shape = agxCollide.Box(
-                self.length / 2, self.diameter / 2 / np.sqrt(2), self.diameter / 2 / np.sqrt(2)
+                self.diameter / 2 / np.sqrt(2), self.length / 2, self.diameter / 2 / np.sqrt(2)
             )
             # Rotate box around its x-axis.
             angle = 0.5 * np.pi / self.num_boxes * i
-            localTransform = agx.AffineMatrix4x4(agx.EulerAngles(angle, 0, 0))
+            local_transform = agx.AffineMatrix4x4(agx.Quat(angle, agx.Vec3.Y_AXIS()))
             # Add to geometry
-            geom.add(shape, localTransform)
+            geom.add(shape, local_transform)
 
         # Create agx.RigidBody
         self.rb = agx.RigidBody(geom)

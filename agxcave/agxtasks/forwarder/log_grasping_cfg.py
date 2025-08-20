@@ -1,6 +1,7 @@
 # Viktor Wiberg | viktor.wiberg@algoryx.com
 
 import torch  # TODO remove later
+import numpy as np
 
 import agxSDK
 
@@ -12,9 +13,9 @@ from agxcave.agxenvs.scene.scene_decorator_cfg import SceneDecoratorCfg
 from agxcave.agxenvs.common import ViewerCfg
 from agxcave.agxenvs.assets.KomatsuForwarder.forwarder_895_cfg import KOMATSU_FORWARDER_CFG
 import agxcave.agxenvs.assets.KomatsuForwarder.control_signals as ctrl_sgns
-from agxcave.agxenvs.assets.wood_logs.log_pile_cfg import LogPileCfg, WoodLogCfg
-from agxcave.agxenvs.assets.wood_logs.wood_log import CylinderLog
-from agxcave.agxenvs.terrains import TerrainModelCfg, GaussianFnCfg
+from agxcave.agxenvs.assets.wood_logs.log_pile_cfg import LogPileCfg, WoodLogCfg, LOG_LOG_CM_PARAMS
+from agxcave.agxenvs.assets.wood_logs.wood_log import CylinderLog, SquareLog, MultiSquareLog
+from agxcave.agxenvs.terrains import TerrainModelCfg
 from agxcave.agxenvs.managers import (
     RewardTermCfg,
     ObservationTermCfg,
@@ -24,7 +25,13 @@ from agxcave.agxenvs.managers import (
     JointActionCfg,
 )
 from agxcave.agxenvs.managers.scene_entity_cfg import SceneEntityCfg
-from agxcave.agxenvs.scene.materials.contact_material_cfg import TIRE_TERRAIN_CFG
+from agxcave.agxenvs.scene.materials.contact_material_cfg import (
+    AssetMaterialRef,
+    ContactMaterialCfg,
+    TIRE_TERRAIN_CFG,
+    LOG_TERRAIN_CFG,
+    TOOL_LOG_CFG,
+)
 from agxcave.agxenvs.ui import KeyboardControlCfg
 from agxcave.agxenvs import mdp
 
@@ -39,25 +46,24 @@ class LogGraspingSceneCfg(InteractiveSceneCfg):
     scene_decorator = SceneDecoratorCfg(actions_to_screen=True, observations_to_screen=True)
     robot = KOMATSU_FORWARDER_CFG
     terrain = TerrainModelCfg(
-        terrain_material="sand_1",
-        height_fn_cfg=GaussianFnCfg(
-            amplitude=1.5,
-            center=(9.0, 0.0),
-            sigma_x=2.0,
-            sigma_y=4.0,
-        ),
+        terrain_material="dirt_1",
         render_heights=False,
         render_compaction=True,
     )
     log_pile = LogPileCfg(
-        num_logs=3,
-        wood_log_cfg=WoodLogCfg(
-            class_type=CylinderLog,
-            diameter=0.4,
-            length=5.5
-        )
+        num_logs=11,
+        position=(-1, -6, 0),
+        sigma_pos=0.1,
+        sigma_rot=np.deg2rad(0),
+        wood_log_cfg=WoodLogCfg(class_type=MultiSquareLog, diameter=0.4, length=5.5),
     )
+    log_log_cm = ContactMaterialCfg(entity1=AssetMaterialRef(asset_name="log_pile"),
+                                    entity2=AssetMaterialRef(asset_name="log_pile"),
+                                    mode = "create",
+                                    parameters=LOG_LOG_CM_PARAMS)
+    log_terrain_cm = LOG_TERRAIN_CFG
     tire_terrain_cm = TIRE_TERRAIN_CFG
+    grapple_log_cm = TOOL_LOG_CFG
 
 
 @configclass

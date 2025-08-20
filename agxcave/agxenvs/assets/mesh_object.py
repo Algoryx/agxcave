@@ -101,7 +101,7 @@ class MeshObject(AssetBase):
     # ------------------------------------------------------------
     # Existing getters and setters (unchanged)
     # ------------------------------------------------------------
-    def get_material(self):
+    def get_material(self, ref: str | None = None) -> agx.Material:
         return self._mat
 
     def get_position(self) -> agx.Vec3:

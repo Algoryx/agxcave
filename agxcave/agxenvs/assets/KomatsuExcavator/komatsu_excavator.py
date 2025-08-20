@@ -1,3 +1,5 @@
+# Viktor Wiberg | viktor.wiberg@algoryx.com
+
 from __future__ import annotations
 
 import os
@@ -48,7 +50,7 @@ class KomatsuExcavator(Articulation):
         # Reference body for reconfiguration and bucket for convenience
         self.ref_body = self._assembly.getRigidBody("Scene.excavator.Body")  # type: ignore
         g_observer = self._set_bucket_tip()
-        self.tool = EndEffector("Scene.excavator.Bucket", g_observer, "bucket_material")
+        self.tool = EndEffector("Scene.excavator.Bucket", "bucket_material", g_observer)
         self.tracks = self._setup_tracks()
 
         # Cache constraints, bodies and transforms
