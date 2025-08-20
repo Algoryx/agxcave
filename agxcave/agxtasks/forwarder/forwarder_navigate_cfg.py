@@ -8,6 +8,7 @@ from agxcave.agxenvs.utils.configclass import configclass
 from agxcave.agxenvs import ManagerBasedEnvCfg
 from agxcave.agxenvs.sim import SimulationCfg
 from agxcave.agxenvs.scene import InteractiveSceneCfg
+from agxcave.agxenvs.scene.scene_decorator_cfg import SceneDecoratorCfg
 from agxcave.agxenvs.common import ViewerCfg
 from agxcave.agxenvs.assets.KomatsuForwarder.forwarder_895_cfg import KOMATSU_FORWARDER_CFG
 import agxcave.agxenvs.assets.KomatsuForwarder.control_signals as ctrl_sgns
@@ -32,6 +33,7 @@ class ForwarderNavigateSceneCfg(InteractiveSceneCfg):
         center=(1, 3, 2),
         up=(0, 0, 1),
     )
+    scene_decorator = SceneDecoratorCfg(actions_to_screen=True, observations_to_screen=True)
     robot = KOMATSU_FORWARDER_CFG
     terrain = TerrainModelCfg(
         terrain_material="sand_1",
@@ -78,7 +80,7 @@ class ObservationsCfg:
     @configclass
     class PolicyCfg(ObservationGroupCfg):
         joint_dummy = ObservationTermCfg(
-            func=lambda _: torch.tensor([1.0]),
+            func=lambda _: torch.tensor([1.0]).unsqueeze(0),
         )
 
     policy: PolicyCfg = PolicyCfg()
@@ -101,7 +103,7 @@ class KeyboardCfg:
             "Drive": KeyboardControlCfg.JointKeyMappingCfg(
                 key_positive=agxSDK.GuiEventListener.KEY_Up,
                 key_negative=agxSDK.GuiEventListener.KEY_Down,
-                doc="Drive - 'F1'/'F2' for positive/negative",
+                doc="'Up'/'Down' for positive/negative",
                 increment=0.5,
                 max_value=1.0,
                 min_value=-1.0,
@@ -109,7 +111,7 @@ class KeyboardCfg:
             "Steer": KeyboardControlCfg.JointKeyMappingCfg(
                 key_positive=agxSDK.GuiEventListener.KEY_Left,
                 key_negative=agxSDK.GuiEventListener.KEY_Right,
-                doc="Steer - 'F3'/'F4' for positive/negative",
+                doc="'Left'/'Right' for positive/negative",
                 increment=0.1,
                 max_value=0.5,
                 min_value=-0.5,

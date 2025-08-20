@@ -33,7 +33,7 @@ class TerrainModelCfg:
 
     # ------- terain model -----
     terrain_material: TerrainMaterialLib = "dirt_1"
-    height_fn_cfg: HeightFnCfg = MISSING
+    height_fn_cfg: HeightFnCfg = FlatFnCfg()
 
     # ----- rendering -----
     render_heights: bool = False

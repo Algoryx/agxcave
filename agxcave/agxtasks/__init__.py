@@ -1,2 +1,2 @@
 from .excavator import *
-from .navigation import *
+from .forwarder import *

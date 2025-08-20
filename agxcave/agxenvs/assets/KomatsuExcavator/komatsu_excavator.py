@@ -1,3 +1,5 @@
+# Viktor Wiberg | viktor.wiberg@algoryx.com
+
 from __future__ import annotations
 
 import os
@@ -6,7 +8,6 @@ from typing import TYPE_CHECKING, Dict, List
 
 import agx
 import agxOSG
-import agxUtil
 import agxVehicle
 
 from agxPythonModules.utils.environment import simulation, application, root, init_app
@@ -49,7 +50,7 @@ class KomatsuExcavator(Articulation):
         # Reference body for reconfiguration and bucket for convenience
         self.ref_body = self._assembly.getRigidBody("Scene.excavator.Body")  # type: ignore
         g_observer = self._set_bucket_tip()
-        self.tool = EndEffector("Scene.excavator.Bucket", g_observer, "bucket_material")
+        self.tool = EndEffector("Scene.excavator.Bucket", "bucket_material", g_observer)
         self.tracks = self._setup_tracks()
 
         # Cache constraints, bodies and transforms
@@ -176,11 +177,6 @@ def build_scene():
     success = terrain.loadLibraryMaterial("dirt_1")  # type: ignore
     print("load terrain succes:", success)
 
-    import agxSDK
-
-    # agxSDK.event
-    print("GOAL FRAME POS", vehicle.signals.get_output("goal_frame_pos"))
-    print("GOAL FRAME POS", vehicle.signals.get_output("pos_l_boom_cyl"))
     # setup_contact_material(terrain, vehicle)
 
     # Fix near and far plane of camera to remove some flickering

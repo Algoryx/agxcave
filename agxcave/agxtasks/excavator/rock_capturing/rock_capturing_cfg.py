@@ -1,15 +1,16 @@
 # Viktor Wiberg | viktor.wiberg@algoryx.com
 
-import torch  # TODO remove later
-import agxSDK
-import numpy as np
 import math
+import torch  # TODO remove later
+import numpy as np
+import agxSDK
 from agxcave.agxenvs.utils.configclass import configclass
 from agxcave.agxenvs import ManagerBasedEnvCfg
 from agxcave.agxenvs.managers import RewardTermCfg
 from agxcave.agxenvs.managers import EventTermCfg
 from agxcave.agxenvs.managers import ObservationTermCfg, ObservationGroupCfg
 from agxcave.agxenvs.managers import TerminationTermCfg
+from agxcave.agxenvs.managers import JointActionTerm, JointActionCfg
 from agxcave.agxenvs.managers.scene_entity_cfg import SceneEntityCfg
 from agxcave.agxenvs.sim import SimulationCfg
 from agxcave.agxenvs.scene import InteractiveSceneCfg
@@ -30,9 +31,7 @@ from agxcave.agxenvs.ui import KeyboardControlCfg
 from agxcave.agxenvs.assets import MeshObjectCfg
 import agxcave.agxenvs.assets.KomatsuExcavator.control_signals as ctrl_sgns
 from agxcave.agxenvs.terrains import TerrainModelCfg
-from agxcave.agxtasks.excavator.excavate.mdp import JointActionCfg
-from agxcave.agxtasks.excavator.excavate.mdp import JointActionTerm
-import agxcave.agxenvs.mdp as mdp
+from agxcave.agxenvs import mdp
 
 
 from agxcave.agxenvs.terrains import GaussianFnCfg
