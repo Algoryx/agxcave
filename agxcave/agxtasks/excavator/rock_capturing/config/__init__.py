@@ -6,7 +6,9 @@ gym.register(
     entry_point="agxcave.agxenvs:ManagerBasedEnv",
     disable_env_checker=True,
     kwargs={
-        "env_cfg_entry_point": f"{__name__}.rock_capturing_teleoperation_cfg:RockCapturingCfg"        
+        "env_cfg_entry_point": f"{__name__}.rock_capturing_teleoperation_cfg:RockCapturingCfg",
+        "sb3_cfg_entry_point": f"{__name__}.agents:sb3_ppo_cfg.yaml",
+        "rsl_rl_cfg_entry_point": f"{__name__}.agents.rsl_rl_ppo_cfg:BasePPORunnerCfg",
         },
 )
 

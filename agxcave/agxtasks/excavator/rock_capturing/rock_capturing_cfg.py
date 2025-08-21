@@ -31,8 +31,7 @@ import agxcave.agxenvs.assets.KomatsuExcavator.control_signals as ctrl_sgns
 from agxcave.agxenvs.terrains import TerrainModelCfg
 from agxcave.agxtasks.excavator.excavate.mdp import JointActionCfg
 from agxcave.agxtasks.excavator.excavate.mdp import JointActionTerm
-import agxcave.agxenvs.mdp as mdp
-
+import agxcave.agxtasks.excavator.rock_capturing.mdp as mdp
 
 from agxcave.agxenvs.terrains import GaussianFnCfg
 
@@ -112,7 +111,7 @@ class ActionCfg:
 @configclass
 class RewardsCfg:
     dummy = RewardTermCfg(
-        func=lambda _: torch.tensor(1),
+        func=mdp.dummy_reward_func,
         weight=1.0,
     )
 
@@ -165,23 +164,23 @@ class EventsCfg:
         func=mdp.randomize_terrain_bulk_properties,
         mode="reset",
         params={
-            "low": TerrainBulkPropertiesCfg(cohesion=0, friction_angle=np.deg2rad(10)),
-            "high": TerrainBulkPropertiesCfg(cohesion=100, friction_angle=np.deg2rad(50)),
+            "low": TerrainBulkPropertiesCfg(cohesion=0, friction_angle=math.radians(10)),
+            "high": TerrainBulkPropertiesCfg(cohesion=100, friction_angle=math.radians(50)),
         },
     )
-    randomize_tool_terrain_cm_params = EventTermCfg(
-        func=mdp.randomize_contact_material_parameters,
-        mode="reset",
-        params={
-            "cm_cfg": SceneEntityCfg(name="bucket_terrain_cm"),  # name from SceneCfg
-            "low": ContactMaterialParametersCfg(
-                friction_coefficient=(0.1, ParamDirection.BOTH_PRIMARY_AND_SECONDARY)
-            ),
-            "high": ContactMaterialParametersCfg(
-                friction_coefficient=(1.0, ParamDirection.BOTH_PRIMARY_AND_SECONDARY)
-            ),
-        },
-    )
+    #randomize_tool_terrain_cm_params = EventTermCfg(
+    #    func=mdp.randomize_contact_material_parameters,
+    #    mode="reset",
+    #    params={
+    #        "cm_cfg": SceneEntityCfg(name="bucket_terrain_cm"),  # name from SceneCfg
+    #        "low": ContactMaterialParametersCfg(
+    #            friction_coefficient=(0.1, ParamDirection.BOTH_PRIMARY_AND_SECONDARY)
+    #        ),
+    #        "high": ContactMaterialParametersCfg(
+    #            friction_coefficient=(1.0, ParamDirection.BOTH_PRIMARY_AND_SECONDARY)
+    #        ),
+    #    },
+    #)
 
     reset_stone = EventTermCfg(
         func=mdp.reset_asset_state_uniform,

@@ -45,7 +45,7 @@ for ep in range(args.episodes):
         if "cost" in info:
             total_cost += info["cost"]
         done = terminated or truncated
-        print(terminated, truncated)
+        print("truncated", truncated)
 
     logger.info(f"Episode {ep + 1} finished. Total reward: {total_reward}")
     if "cost" in info:

@@ -100,6 +100,8 @@ class ManagerBasedEnv(gym.Env):
         self.step_count = 0
         self._closed = False
         self._last_obs = None  # Cache for idle frames
+        self.episode_length_buf = torch.zeros(1, device=self.device, dtype=torch.long)
+
         # ────────────────────────────────────────────────────────────────────
         # 3) Build Gym-compatible spaces
         # ────────────────────────────────────────────────────────────────────
@@ -148,6 +150,7 @@ class ManagerBasedEnv(gym.Env):
 
         info = {"cost": self.cost_buf} if self.cost_manager else {}
         self.step_count = 0
+        self.episode_length_buf = torch.zeros((), device=self.device, dtype=torch.long)
         self._last_obs = self.obs_buf
         return self.obs_buf, info
 
@@ -184,6 +187,22 @@ class ManagerBasedEnv(gym.Env):
 
             # Advance one physics step (with optional OSG draw)
             self._sim_ctx.step(render=do_render)
+
+            # Update HUD only when we actually render
+            if do_render:
+                # act_terms = self.teleoperation_manager.get_active_iterable_terms()
+                act_terms = self.action_manager.get_active_iterable_terms()
+                obs_terms = self.observation_manager.get_active_iterable_terms()
+
+                teleop_section = None
+                if "hud" in info:  # from teleop manager
+                    teleop_section = info["hud"]  # ("teleop", [...])
+
+                extras = [teleop_section] if teleop_section else []
+                self.scene.update(
+                    StepContext(actions=act_terms, observations=obs_terms, extras=extras)
+                )
+        self.episode_length_buf += 1
 
         # Post‐step: recompute observations, rewards, costs, events
         self.obs_buf = self.observation_manager.compute()

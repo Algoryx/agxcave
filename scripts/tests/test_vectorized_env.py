@@ -15,7 +15,7 @@ def make_env(rank: int, task: str):
     """
     def _init():
         cfg = parse_env_cfg(task, device="cpu",
-                            headless=False,        # headless mandatory for RL
+                            headless=True,        # headless mandatory for RL
                             render_mode=None)     # no viewer in workers
         env = gym.make(task, cfg=cfg)
         #env.seed(rank)                           # deterministic starts
