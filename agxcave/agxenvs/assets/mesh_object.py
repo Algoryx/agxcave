@@ -7,9 +7,10 @@ from typing import TYPE_CHECKING
 import random
 
 import agx, agxCollide, agxIO, agxOSG
+from agxPythonModules.utils.environment import root
 
 from agxcave.agxenvs.assets.asset_base import AssetBase
-from agxcave.agxenvs.sim.tools import root
+
 
 if TYPE_CHECKING:
     from .asset_cfg import MeshObjectCfg
@@ -100,7 +101,7 @@ class MeshObject(AssetBase):
     # ------------------------------------------------------------
     # Existing getters and setters (unchanged)
     # ------------------------------------------------------------
-    def get_material(self):
+    def get_material(self, ref: str | None = None) -> agx.Material:
         return self._mat
 
     def get_position(self) -> agx.Vec3:

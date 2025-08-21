@@ -12,6 +12,7 @@ import numpy as np
 import torch
 from agxcave.agxenvs.sim import SimulationContext
 from agxcave.agxenvs.scene import InteractiveScene
+from agxcave.agxenvs.scene.scene_decorator import StepContext
 from agxcave.agxenvs.managers import (
     ActionManager,
     ObservationManager,
@@ -120,7 +121,8 @@ class ManagerBasedEnv(gym.Env):
         # 2) Reset the scene assets to their initial transforms
         self._sim_ctx.reset()
 
-        # 3) Reset the AGX simulation itself: destroy all AGX bodies, constraints, etc., then re-init
+        # 3) Reset the AGX simulation itself: destroy all AGX bodies, constraints,
+        # etc., then re-init
         self.scene.reset()
 
         # 4) Reset all managers (in any order)
@@ -139,7 +141,8 @@ class ManagerBasedEnv(gym.Env):
         if self.termination_manager:
             self.termination_manager.reset()
         if self.teleoperation_manager:
-            self.teleoperation_manager.reset()
+            teleopt_info = self.teleoperation_manager.reset()
+            self.scene.update(StepContext(info=teleopt_info.get("keybind_info")))
 
         # 5) Compute initial observation and reward/cost (dt=0.0 indicates "instantaneous" reset)
         self.obs_buf = self.observation_manager.compute()
@@ -157,16 +160,20 @@ class ManagerBasedEnv(gym.Env):
     def step(self, action: np.ndarray | torch.Tensor | None):
         # Handle keyboard control if enabled
         info = {}
+        action_source = "agent" if action is not None else "none"
+
         if self.teleoperation_manager is not None:
-            action_override, teleop_info = self.teleoperation_manager.compute()
-            info.update(teleop_info)
+            action_override, teleopt_info = self.teleoperation_manager.compute()
+            info.update(teleopt_info)
             if action_override is not None:
                 action = action_override
+                action_source = "teleop"
 
         # If no action is provided, we don't need to compute observations, rewards, costs, events
         if action is None:
             # Advance one physics step of the simulation
             self._sim_ctx.step(render=True)
+            info["action_source"] = action_source
             return self._last_obs, 0.0, False, False, info
 
         # Process action if provided, from keyboard or from agent
@@ -179,17 +186,15 @@ class ManagerBasedEnv(gym.Env):
                 self.action_manager.apply_action()
 
             # Decide whether to render this step
-            do_render = False
-            if (self._sim_step_count % self.cfg.sim.render_interval) == 0 and (
+            do_render = (self._sim_step_count % self.cfg.sim.render_interval) == 0 and (
                 self.cfg.sim.render_mode is not None
-            ):
-                do_render = True
-
+            )
             # Advance one physics step (with optional OSG draw)
             self._sim_ctx.step(render=do_render)
 
             # Update HUD only when we actually render
             if do_render:
+<<<<<<< HEAD
                 # act_terms = self.teleoperation_manager.get_active_iterable_terms()
                 act_terms = self.action_manager.get_active_iterable_terms()
                 obs_terms = self.observation_manager.get_active_iterable_terms()
@@ -203,6 +208,15 @@ class ManagerBasedEnv(gym.Env):
                     StepContext(actions=act_terms, observations=obs_terms, extras=extras)
                 )
         self.episode_length_buf += 1
+=======
+                self.scene.update(
+                    StepContext(
+                        actions=self.action_manager.get_active_iterable_terms(),
+                        observations=self.observation_manager.get_active_iterable_terms(),
+                        info=info.get("keybind_info"),
+                    )
+                )
+>>>>>>> 51a6d0c9ae99ed68b711fd87a08af551915be2b0
 
         # Post‐step: recompute observations, rewards, costs, events
         self.obs_buf = self.observation_manager.compute()
@@ -224,6 +238,7 @@ class ManagerBasedEnv(gym.Env):
 
         self._last_obs = self.obs_buf
         self.step_count += 1
+        info["action_source"] = action_source
         return self.obs_buf, float(self.reward), terminated, truncated, info
 
     # ────────────────────────────────────────────────────────────────────────────

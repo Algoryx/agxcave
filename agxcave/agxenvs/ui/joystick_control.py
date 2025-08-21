@@ -26,7 +26,7 @@ class JoystickControl(TeleopDeviceBase):
         self._human_on = True
 
         self._value = {j: 0.0 for j in self.cfg.joint_mappings}
-        
+
         # Auto-calibration for trigger axes
         self._trigger_axes = []
         pygame.event.pump()
@@ -93,7 +93,7 @@ class JoystickControl(TeleopDeviceBase):
         if self.app is None: return
         sd = self.app.getSceneDecorator()
         # This will now correctly display the real-time values.
-        sd.setText(0, str(self), agxRender.Color_Black().asVec4f())
+        sd.setText(0, str(self), agxRender.Color.Black().asVec4f())
 
     def __str__(self) -> str:
         lines = ["Joystick Control (State-Based)"]

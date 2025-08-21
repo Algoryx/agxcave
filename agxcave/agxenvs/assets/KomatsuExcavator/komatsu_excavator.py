@@ -1,3 +1,5 @@
+# Viktor Wiberg | viktor.wiberg@algoryx.com
+
 from __future__ import annotations
 
 import os
@@ -6,12 +8,12 @@ from typing import TYPE_CHECKING, Dict, List
 
 import agx
 import agxOSG
-import agxUtil
 import agxVehicle
 
-from agxPythonModules.utils.environment import simulation, application, root
-from agxcave.agxenvs.assets.articulation import Articulation
+from agxPythonModules.utils.environment import simulation, application, root, init_app
+from agxcave.agxenvs.assets.articulation import Articulation, EndEffector
 from agxcave.agxenvs.assets.articulation import reset_bodies, reset_constraints
+from agxcave.agxenvs.assets.inertial_measurement_unit import InertialMeasurementUnit
 from agxcave.agxenvs.assets.signals import Signals
 
 if TYPE_CHECKING:
@@ -28,6 +30,7 @@ class KomatsuExcavator(Articulation):
     bucket_body: agx.RigidBody
     materials: Dict[str, agx.Material]
     tracks: List
+    tool: EndEffector
 
     def __init__(self, cfg: KomatsuExcavatorCfg, sim=None):
         super().__init__(cfg, sim)
@@ -46,14 +49,16 @@ class KomatsuExcavator(Articulation):
 
         # Reference body for reconfiguration and bucket for convenience
         self.ref_body = self._assembly.getRigidBody("Scene.excavator.Body")  # type: ignore
-        self.tool = self._assembly.getRigidBody("Scene.excavator.Bucket")  # type: ignore
+        g_observer = self._set_bucket_tip()
+        self.tool = EndEffector("Scene.excavator.Bucket", "bucket_material", g_observer)
         self.tracks = self._setup_tracks()
 
         # Cache constraints, bodies and transforms
         self._bodies = self._collect_bodies()
         self._constraints = list(self._assembly.getConstraints())  # type: ignore
 
-        self._rr = agxUtil.ReconfigureRequest()
+        b1 = simulation().getObserver("Scene.excavator.Body.B1_ObserverBase")
+        self.imu = InertialMeasurementUnit(b1)  # type: ignore
 
         if self.cfg.init_joint_pos:
             self.set_joint_positions(self.cfg.init_joint_pos)
@@ -65,6 +70,10 @@ class KomatsuExcavator(Articulation):
         reset_bodies(self._bodies, self._body_transforms)
         reset_constraints(self._constraints, rebind=False)
 
+        # This is for the entire assembly relative to the world frame
+        self._assembly.setPosition(self._assembly_transform.getTranslate())
+        self._assembly.setRotation(self._assembly_transform.getRotate())
+
         # Take a few simulation steps to get in a relaxed state
         self._set_locked_at_zero_speed(True)
 
@@ -74,17 +83,28 @@ class KomatsuExcavator(Articulation):
 
         self._set_locked_at_zero_speed(False)
 
-    def _setup_materials(self) -> Dict[str, agx.Material]:
-        bucket_material = agx.Material("KomatsuExcavator.bucket_material")
-        assert self.tool, "Cannot setup material for None type tool"
-        self.apply_material(bucket_material, self.tool)
+    def _set_bucket_tip(self):
+        # get transform for cutting vector
+        observer = simulation().getObserver("Scene.excavator.Bucket.ForwardCutVector")
+        body = observer.getRigidBody()  # type: ignore
+        local_transform = observer.getLocalTransform()  # type: ignore
 
+        # rotate pi/2 about z axis.
+        rot = agx.Quat(agx.PI, agx.Vec3.Z_AXIS())
+        rotation_matrix = agx.AffineMatrix4x4(rot, agx.Vec3())
+        new_local_transform = rotation_matrix * local_transform
+
+        g_observer = agx.ObserverFrame("bucket_tip", body, new_local_transform)
+        simulation().add(g_observer)
+        return g_observer
+
+    def _setup_materials(self) -> Dict[str, agx.Material]:
         # track material already exists
         mgr = self.sim.getMaterialManager()
         track_material = mgr.getMaterial("excavator.ExcavatorTrackMaterial")
         assert track_material, "None type track material."
 
-        return {"tool": bucket_material, "tracks": track_material}
+        return {"tool": self.tool.material, "tracks": track_material}
 
     def configure_friction_model(self, cm: agx.ContactMaterial):
         half_mass = 0.5 * self.get_mass()
@@ -137,3 +157,36 @@ class KomatsuExcavator(Articulation):
                 it.inc()
 
         return tracks
+
+
+def build_scene():
+
+    # pylint: disable=import-outside-toplevel
+
+    import agxTerrain
+    import agxRender
+    from agxcave.agxenvs.assets.KomatsuExcavator.komatsu_excavator_cfg import KOMATSU_EXCAVATOR_CFG
+
+    # Read and set up forwarder from OpenPLX-file
+    vehicle = KomatsuExcavator(KOMATSU_EXCAVATOR_CFG, simulation())
+    bucket_frame = simulation().getObserverFrame("Scene.excavator.Bucket.ForwardCutVector")
+    agxOSG.createVisual(bucket_frame, root(), 0.5)
+    print(f"total mass: {vehicle.get_mass()} kg")
+
+    terrain: agxTerrain.Terrain = agxTerrain.Terrain.find(simulation(), "Scene.terrain")
+    success = terrain.loadLibraryMaterial("dirt_1")  # type: ignore
+    print("load terrain succes:", success)
+
+    # setup_contact_material(terrain, vehicle)
+
+    # Fix near and far plane of camera to remove some flickering
+    camera_data = application().getCameraData()
+    camera_data.nearClippingPlane = 0.1
+    camera_data.farClippingPlane = 5000
+    application().applyCameraData(camera_data)
+
+    application().getSceneDecorator().setBackgroundColor(agxRender.Color.LightSkyBlue().asVec4f())
+
+
+if __name__ == "__main__":
+    init = init_app(name="__main__", scenes=[(build_scene, "1")], autoStepping=True)

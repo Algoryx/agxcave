@@ -2,7 +2,8 @@
 # Viktor Wiberg | viktor.wiberg@algoryx.com
 
 from agxcave.agxenvs.utils.configclass import configclass
-from agxcave.agxenvs.common import ViewerCfg, VIEWER_CFG, SceneDecoratorCfg, SCENE_DECORATOR_CFG
+from agxcave.agxenvs.common import ViewerCfg, VIEWER_CFG
+from agxcave.agxenvs.scene.scene_decorator_cfg import SceneDecoratorCfg, SCENE_DECORATOR_CFG
 
 
 @configclass

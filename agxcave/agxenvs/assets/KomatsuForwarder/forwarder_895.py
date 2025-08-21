@@ -2,23 +2,20 @@ from __future__ import annotations
 
 import os
 import logging
-from typing import TYPE_CHECKING, Dict
+from typing import TYPE_CHECKING, Dict, List
 import numpy as np
 
 import agx
 import agxOSG
 import agxSDK
-import agxUtil
-import agxIO
 
 from agxPythonModules.utils.environment import application, root
+from agxPythonModules.tools.read_file import SimulationFile
 
-from agxcave.agxenvs.assets.articulation import Articulation
+from agxcave.agxenvs.assets.articulation import Articulation, EndEffector
 from agxcave.agxenvs.assets.articulation import reset_bodies, reset_constraints
 from agxcave.agxenvs.assets.KomatsuForwarder.wheel_bogie import WheelBogie
-from agxcave.agxenvs.assets.KomatsuForwarder.inertial_measurement_unit import (
-    InertialMeasurementUnit,
-)
+from agxcave.agxenvs.assets.inertial_measurement_unit import InertialMeasurementUnit
 from agxcave.agxenvs.assets.KomatsuForwarder.engine_control import EngineControl
 from agxcave.agxenvs.assets.signals import Signals
 
@@ -26,8 +23,6 @@ if TYPE_CHECKING:
     from agxcave.agxenvs.assets.KomatsuForwarder.forwarder_895_cfg import KomatsuForwarderCfg
 
 logger = logging.getLogger(__name__)
-
-from agxPythonModules.tools.read_file import SimulationFile
 
 
 class Forwarder895(Articulation):
@@ -45,6 +40,7 @@ class Forwarder895(Articulation):
     signals: Signals
     materials: Dict[str, agx.Material]
     bogies: list[WheelBogie]
+    tool: EndEffector
 
     def __init__(self, cfg: KomatsuForwarderCfg, sim=None):
         self._model_name: str = "Scene.forwarder"
@@ -87,6 +83,9 @@ class Forwarder895(Articulation):
             self.observer, agx.EulerAngles(0, 0, -np.pi / 2, agx.EulerConvention.ZYXr)
         )
 
+        # Reference body for reconfiguration and bucket for convenience
+        self.ref_body = self._assembly.getRigidBody("Scene.forwarder.FrontFrame")  # type: ignore
+        self.tool = EndEffector(f"{self._model_name}.Gripper", "gripper_material")
         self.signals = Signals(self.sim, scene_result, self.cfg.signal_interface_name)
 
         self.engine_control = EngineControl(self.signals, self.imu)
@@ -94,19 +93,7 @@ class Forwarder895(Articulation):
 
         self.rear_frame = self._assembly.getRigidBody(self._model_name + ".RearFrame")
 
-        # Read file with load bodies, needs to be read into temp-simulation to not overwrite things in current simulation
-        temp_sim = agxSDK.Simulation()
-        data = SimulationFile(simulation=temp_sim, root=root())
-        load_assembly = agxSDK.Assembly()
-        if not data.load("Load.agx", parent=load_assembly):
-            raise FileNotFoundError(f"Unable to load load model: Load.agx")
-        
-        del data
-        del temp_sim
-        self._assembly.add(load_assembly)
-        self.loads = [self.sim.getRigidBody("LoadBottom"), self.sim.getRigidBody("LoadTop")]
-        for load in self.loads:
-            self._assembly.add(agx.LockJoint(load, self.rear_frame))
+        self.loads = self.setup_load()
         self.remove_load()
 
         self.materials = self._setup_materials()
@@ -114,8 +101,6 @@ class Forwarder895(Articulation):
         # Cache constraints, bodies and transforms
         self._bodies = list(self._assembly.getRigidBodies())  # type: ignore
         self._constraints = list(self._assembly.getConstraints())  # type: ignore
-
-        self._rr = agxUtil.ReconfigureRequest()
 
         if self.cfg.init_joint_pos:
             self.set_joint_positions(self.cfg.init_joint_pos)
@@ -125,10 +110,14 @@ class Forwarder895(Articulation):
         reset_bodies(self._bodies, self._body_transforms)
         reset_constraints(self._constraints, rebind=False)
 
+        # This is for the entire assembly relative to the world frame
+        self._assembly.setPosition(self._assembly_transform.getTranslate())
+        self._assembly.setRotation(self._assembly_transform.getRotate())
+
         # Take a few simulation steps to get in a relaxed state
         self._set_locked_at_zero_speed(True)
 
-        for _ in range(20):
+        for _ in range(5):
             self.sim.stepForward()
         self.sim.setTimeStamp(0.0)  # type: ignore
 
@@ -141,7 +130,26 @@ class Forwarder895(Articulation):
 
     def _setup_materials(self) -> Dict[str, agx.Material]:
         tire_material = self.bogies[0].tire_material
-        return {"tires": tire_material}
+        return {"tool": self.tool.material, "tires": tire_material}
+
+    def setup_load(self) -> List[agx.RigidBody]:
+        # Read file with load bodies, needs to be read into temp-simulation to not overwrite things
+        # in current simulation
+        temp_sim = agxSDK.Simulation()
+        data = SimulationFile(simulation=temp_sim, root=root())
+        load_assembly = agxSDK.Assembly()
+        load_dir = os.path.join(os.path.dirname(__file__), 'Load.agx')
+        if not data.load(load_dir, parent=load_assembly):
+            raise FileNotFoundError(f"Unable to load load model: {load_dir}")
+
+        del data
+        del temp_sim
+        self._assembly.add(load_assembly)
+        loads = [self.sim.getRigidBody("LoadBottom"), self.sim.getRigidBody("LoadTop")]
+        for load in loads:
+            self._assembly.add(agx.LockJoint(load, self.rear_frame))
+
+        return loads  # type: ignore
 
     def add_load(self, half_load=False, visual=True):
         """
@@ -154,10 +162,10 @@ class Forwarder895(Articulation):
         if half_load:
             inds = [0]
         for i in inds:
-            self.loads[i].setEnable(True)
+            self.loads[i].setEnable(True)  # type: ignore
             if visual:
                 agxOSG.createVisual(self.loads[i], root())
-    
+
     def remove_load(self, remove_all=True):
         """
         Remove load body/bodies from the forwarder.

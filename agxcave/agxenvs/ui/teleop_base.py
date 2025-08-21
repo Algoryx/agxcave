@@ -39,3 +39,6 @@ class TeleopDeviceBase:
 
     def print_info(self):                          # on-screen help
         pass
+
+    def get_info(self):
+        return ['']

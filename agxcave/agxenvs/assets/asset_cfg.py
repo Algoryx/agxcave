@@ -6,7 +6,6 @@ from agxcave.agxenvs.utils.configclass import configclass
 from .mesh_object import MeshObject
 from dataclasses import MISSING
 
-from .mesh_object import MeshObject
 
 @configclass
 class AssetBaseCfg:
@@ -15,8 +14,8 @@ class AssetBaseCfg:
     """
     # must point to your Python class that spawns it
     class_type: type = MISSING
-    
-    name: str = None
+
+    name: str | None = None
 
     @configclass
     class InitialStateCfg:

@@ -33,19 +33,22 @@ TwoDirectionalParams: TypeAlias = Tuple[float, float]  # Simplified to tuple of 
 DirectionalParamType: TypeAlias = Union[float, Tuple[float, float]]  # Plain types only
 
 @configclass
-class ArticulationMaterialRef:
+class AssetMaterialRef:
     asset_name: str = MISSING
-    asset_attribute: str = MISSING
+    asset_attribute: str | None = None
 
 @configclass
 class TerrainMaterialRef:
     variant: TerrainMaterialVariant = MISSING
 
 @configclass
+<<<<<<< HEAD
 class RigidObjectMaterialRef:
     asset_name: str = MISSING
 
 @configclass
+=======
+>>>>>>> 51a6d0c9ae99ed68b711fd87a08af551915be2b0
 class ContactMaterialParametersCfg:
     """
     Contact material parameters configuration.
@@ -75,8 +78,14 @@ class ContactMaterialParametersCfg:
 
 @configclass
 class ContactMaterialCfg:
+<<<<<<< HEAD
     entity1: Union[ArticulationMaterialRef, TerrainMaterialRef, RigidObjectMaterialRef] = MISSING
     entity2: Union[ArticulationMaterialRef, TerrainMaterialRef, RigidObjectMaterialRef] = MISSING
+=======
+    entity1: AssetMaterialRef | TerrainMaterialRef = MISSING
+    entity2: AssetMaterialRef | TerrainMaterialRef = MISSING
+
+>>>>>>> 51a6d0c9ae99ed68b711fd87a08af551915be2b0
     parameters: ContactMaterialParametersCfg = MISSING
     mode: Literal["create", "configure"] = "configure"
 
@@ -88,9 +97,15 @@ class ContactMaterialCfg:
 # ------------ Default contact materials (Hydra-compatible) ----------
 
 TOOL_TERRAIN_CFG = ContactMaterialCfg(
+<<<<<<< HEAD
     entity1=ArticulationMaterialRef(asset_name="robot", asset_attribute="tool"),
     entity2=TerrainMaterialRef(variant="terrain"),
     mode="create",
+=======
+    entity1=AssetMaterialRef(asset_name="robot", asset_attribute="tool"),
+    entity2=TerrainMaterialRef(variant="terrain"),  # NOTE
+    mode="create",  # because this CM is not set up in the OpenPLX scene
+>>>>>>> 51a6d0c9ae99ed68b711fd87a08af551915be2b0
     parameters=ContactMaterialParametersCfg(
         youngs_modulus=1.0e8,
         restitution=0.0,
@@ -99,9 +114,15 @@ TOOL_TERRAIN_CFG = ContactMaterialCfg(
 )
 
 TOOL_PARTICLE_CFG = ContactMaterialCfg(
+<<<<<<< HEAD
     entity1=ArticulationMaterialRef(asset_name="robot", asset_attribute="tool"),
     entity2=TerrainMaterialRef(variant="particle"),
     mode="create",
+=======
+    entity1=AssetMaterialRef(asset_name="robot", asset_attribute="tool"),
+    entity2=TerrainMaterialRef(variant="particle"),  # NOTE
+    mode="create",  # beacause this CM is not set up in the OpenPLX scene
+>>>>>>> 51a6d0c9ae99ed68b711fd87a08af551915be2b0
     parameters=ContactMaterialParametersCfg(
         youngs_modulus=1.0e9,
         restitution=0.0,
@@ -111,7 +132,7 @@ TOOL_PARTICLE_CFG = ContactMaterialCfg(
 )
 
 TRACK_TERRAIN_CFG = ContactMaterialCfg(
-    entity1=ArticulationMaterialRef(asset_name="robot", asset_attribute="tracks"),
+    entity1=AssetMaterialRef(asset_name="robot", asset_attribute="tracks"),
     entity2=TerrainMaterialRef(variant="terrain"),
     parameters=ContactMaterialParametersCfg(
         restitution=0.0,
@@ -123,7 +144,7 @@ TRACK_TERRAIN_CFG = ContactMaterialCfg(
 
 
 TIRE_TERRAIN_CFG = ContactMaterialCfg(
-    entity1=ArticulationMaterialRef(asset_name="robot", asset_attribute="tires"),
+    entity1=AssetMaterialRef(asset_name="robot", asset_attribute="tires"),
     entity2=TerrainMaterialRef(variant="terrain"),
     parameters=ContactMaterialParametersCfg(
         restitution=0.0,
@@ -133,6 +154,7 @@ TIRE_TERRAIN_CFG = ContactMaterialCfg(
 )
 
 STONE_TERRAIN_CFG = ContactMaterialCfg(
+<<<<<<< HEAD
     entity1=RigidObjectMaterialRef(asset_name="stone"),
     entity2=TerrainMaterialRef(variant="terrain"),
     mode="create",
@@ -141,10 +163,21 @@ STONE_TERRAIN_CFG = ContactMaterialCfg(
         restitution=0.1,
         friction_coefficient=0.8,
         rolling_resistance_coefficient=0.2,
+=======
+    entity1     = AssetMaterialRef(asset_name="stone"),
+    entity2     = TerrainMaterialRef(variant="terrain"),
+    mode        = "create",                       # force creation at load time
+    parameters  = ContactMaterialParametersCfg(
+        youngs_modulus           = 3.0e10,        # Pa, stiff like granite
+        restitution              = 0.1,           # a bit of bounce
+        friction_coefficient     = 0.8,           # gritty sliding on soil
+        rolling_resistance_coefficient = 0.2,     # stops endless rolling
+>>>>>>> 51a6d0c9ae99ed68b711fd87a08af551915be2b0
     ),
 )
 
 STONE_PARTICLE_CFG = ContactMaterialCfg(
+<<<<<<< HEAD
     entity1=RigidObjectMaterialRef(asset_name="stone"),
     entity2=TerrainMaterialRef(variant="particle"),
     mode="create",
@@ -154,3 +187,37 @@ STONE_PARTICLE_CFG = ContactMaterialCfg(
         friction_coefficient=0.9,
     ),
 )
+=======
+    entity1     = AssetMaterialRef(asset_name="stone"),
+    entity2     = TerrainMaterialRef(variant="particle"),
+    mode        = "create",
+    parameters  = ContactMaterialParametersCfg(
+        youngs_modulus       = 3.0e10,
+        restitution          = 0.05,
+        friction_coefficient = 0.9,               # high to keep stones from skating
+    ),
+)
+
+LOG_TERRAIN_CFG = ContactMaterialCfg(
+    entity1     = AssetMaterialRef(asset_name="log_pile"),
+    entity2     = TerrainMaterialRef(variant="terrain"),
+    mode        = "create",                       # force creation at load time
+    parameters  = ContactMaterialParametersCfg(
+        youngs_modulus           = 10e7,
+        restitution              = 0.0,
+        friction_coefficient     = 1.0,           # gritty sliding on soil
+        rolling_resistance_coefficient = 1.0,     # stops endless rolling
+    ),
+)
+
+TOOL_LOG_CFG = ContactMaterialCfg(
+    entity1     = AssetMaterialRef(asset_name="robot", asset_attribute='tool'),
+    entity2     = AssetMaterialRef(asset_name="log_pile"),
+    mode        = "create",                       # force creation at load time
+    parameters  = ContactMaterialParametersCfg(
+        youngs_modulus           = 10e9,
+        restitution              = 0.0,
+        friction_coefficient     = 1.0,           # gritty sliding on soil
+    ),
+)
+>>>>>>> 51a6d0c9ae99ed68b711fd87a08af551915be2b0

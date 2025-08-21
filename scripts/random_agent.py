@@ -4,17 +4,25 @@ import argparse
 import agxcave.agxtasks
 from agxcave.agxenvs.utils.parse_cfg import parse_env_cfg
 
-logging.basicConfig(
-    level=logging.INFO,
-    force=True
-)
+logging.basicConfig(level=logging.INFO, force=True)
 
 logger = logging.getLogger(__name__)
 
 parser = argparse.ArgumentParser()
-parser.add_argument("--task", type=str, required=True, help="Name of the gym environment (e.g., RobotPush-v1)")
+parser.add_argument(
+    "--task", type=str, required=True, help="Name of the gym environment (e.g., Rock-Capturing-v0)"
+)
 parser.add_argument("--episodes", type=int, default=5, help="Number of episodes to run")
-parser.add_argument("--headless", action="store_true", default=True, help="Whether to run in headless mode")
+parser.add_argument("--headless", action="store_true", default=False, help="Run in headless mode")
+parser.add_argument(
+    "agx_args",
+    nargs=argparse.REMAINDER,
+    help=(
+        "All remaining flags after '--' go to AGX. \n"
+        "For example: -- --useShadows --captureVideo 1. \n"
+        "See agxViewer --help for available agx args."
+    ),
+)
 
 args = parser.parse_args()
 
@@ -23,14 +31,8 @@ if args.headless:
 else:
     render_mode = "human"
 
-cfg = parse_env_cfg(
-    args.task,
-    device="cpu",
-    headless=args.headless,
-    render_mode=render_mode
-)
-
-env = gym.make(args.task, cfg=cfg)
+cfg = parse_env_cfg(args.task, device="cpu", headless=args.headless, render_mode=render_mode)
+env = gym.make(args.task, cfg=cfg, agx_args=args.agx_args)
 
 for ep in range(args.episodes):
     obs, info = env.reset()
@@ -45,7 +47,10 @@ for ep in range(args.episodes):
         if "cost" in info:
             total_cost += info["cost"]
         done = terminated or truncated
+<<<<<<< HEAD
         print("truncated", truncated)
+=======
+>>>>>>> 51a6d0c9ae99ed68b711fd87a08af551915be2b0
 
     logger.info(f"Episode {ep + 1} finished. Total reward: {total_reward}")
     if "cost" in info:

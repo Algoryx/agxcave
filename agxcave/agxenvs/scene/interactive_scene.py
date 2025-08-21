@@ -11,17 +11,17 @@ import logging
 import agx
 
 from agxcave.agxenvs.ui import Viewer
+from agxcave.agxenvs.scene.scene_decorator import SceneDecorator
 from agxcave.agxenvs.assets.asset_cfg import AssetBaseCfg
 from agxcave.agxenvs.assets.asset_base import AssetBase
 from agxcave.agxenvs.sensors import SensorCfg, Sensor
-from agxcave.agxenvs.scene.materials import ContactMaterial
+from agxcave.agxenvs.scene.materials.contact_material import ContactMaterial
 from agxcave.agxenvs.scene.materials.contact_material_cfg import ContactMaterialCfg
 from agxcave.agxenvs.terrains import TerrainModelCfg, TerrainModel
 from agxcave.agxenvs.utils.string import resolve_matching_names
 
 if TYPE_CHECKING:
     from agxcave.agxenvs.scene import InteractiveSceneCfg
-
 
 logger = logging.getLogger(__name__)
 
@@ -49,12 +49,7 @@ class InteractiveScene:
     def _build_scene(self):
         """Parse cfg and build the whole simulation."""
         self.viewer = Viewer(self.cfg.viewer, sim=self.sim, app=self.app)
-
-        sd = self.app.getSceneDecorator()
-        sd.setBackgroundColor(agx.Vec4f(*self.cfg.scene_decorator.background_colour))
-        sd.setEnableLogo(self.cfg.scene_decorator.enable_logo)
-        sd.setEnableShadows(self.cfg.scene_decorator.enable_shadows)
-        sd.setShadowMethod(self.cfg.scene_decorator.shadow_method)
+        self.scene_decorator = SceneDecorator(self.cfg.scene_decorator)
 
         # other enteties
         self._add_entities_from_cfg()
@@ -79,7 +74,7 @@ class InteractiveScene:
 
             # -------- assets --------------------------------------------------
             if isinstance(value, AssetBaseCfg):
-                asset_cls = value.class_type  # z. B. GenericRobot
+                asset_cls = value.class_type
                 asset = asset_cls(value, sim=self.sim)
                 self.assets[name] = asset
                 continue
@@ -107,6 +102,9 @@ class InteractiveScene:
             handler.setup()
             handler.apply_parameters()
             self.contact_materials[name] = handler
+
+    def update(self, context):
+        self.scene_decorator.on_context(context)
 
     def reset(self):
         """Reset the scene to its initial state."""

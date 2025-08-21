@@ -5,9 +5,8 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
-import agx, agxOSG, agxRender
+import agx, agxRender
 
-from agxcave.agxenvs.sim.tools import sim as default_sim, app as default_app
 
 if TYPE_CHECKING:
     from agxcave.agxenvs.common import ViewerCfg
