@@ -1,56 +1,85 @@
-Here's a corrected version of your README:
 
 # AGXCave
 
-![AGXCave Overview](docs/figs/agxcave. a simulation environment for robotic manipulation tasks using the AGX Dynamics physics engine.
+A simulation environment for robotic manipulation tasks using the **AGX Dynamics** physics engine.
+
+![AGXCave Overview](docs/figs/agxcave.png)
 
 ## Prerequisites
 
 - AGX Dynamics >= 2.40.1.1
 - Python 3.10
-- Anaconda or Miniconda
+- Anaconda/Miniconda or Python venv/virtualenv
 
-## Setup
+## Quick start
 
-1. Source the AGX environment:
+#### 1) Source AGX
 ```bash
+# Adjust the peth/version to your local AGX install
 source /opt/Algoryx/AGX-2.40.1.1/setup_env.bash
 ```
 
-2. Activate the conda environment:
+#### 2a) Activate and activate (conda)
 ```bash
+# Create an environment (name as you like) using the same python version as AGX (check with agxViewer --version)
+conda create -n agxcave python=3.10
 conda activate env_agx
 ```
 
-3. Install the AGXCave package:
+#### 2b) Create and activate (python venv)
 ```bash
+# from the repo root
+python3 -m venv venv
+source venv/bin/activate
+```
+
+#### 3. Install package (editable)
+```bash
+pip install -U pip
 pip install -e .
 ```
 
-4. If you encounter an error with GLIBCXX_3.4.30, install the following:
+ **Troubleshooting (GLIBCXX\_3.4.30)**
+
+ If you hit a `GLIBCXX_3.4.30` error on Linux with conda, try:
+ `conda install -c conda-forge gcc=12.1.0`
+
+---
+
+## Running Environments
+
+AGXCave environemtns can bne launched in two ways:
+
+1. Teleoperation (interactive): control the agent with keyboard/gamepad.
+2. Random agent (baseline): run episodes with a random policy. 
+
+#### Special flag
+- `--`: Everything after this is forwarded to AGX arguments. See `agxViewer --help` for available options.
+
+### Examples
+Run teleoperation while capturing video:
+
 ```bash
-conda install -c conda-forge gcc=12.1.0
+python scripts/teleoperation_agent.py --task Rock-Capturing-v0 --episodes 1 -- --captureVideo 1
 ```
 
-## Running the Environment
-
-You can run multiple episodes in a chosen AGXCave gym environment using the provided script:
-
+Run the random agent headless:
 ```bash
 python scripts/random_agent.py --task Rock-Capturing-v0 --episodes 5 --headless
 ```
 
-### Command Line Arguments
+### Available enviroments
 
-* `--task` (required)
-  - The name of the gym environment to run
-  - Available options:
-    - `Excavate-v0`: WIP environment for excavation using the Komatsu PC138US
-    - `Rock-Capturing-v0`: WIP environment for rock capturing using the Komatsu PC138US
-    - `Forwarder-navigate-v0`: WIP environment for navigation with the Komatsu 895 forwarder
-  
-  *Note: Observations and rewards are currently dummy implementations for all environments.*
+- `Excavate-v0`- WIP excavation with Komatsu PC138US
+- `Rock-Capturing-v0`- WIP rock capturing with Komatsu PC138US
+- `Forwarder-navigate-v0`- WIP navigation with Komatsu 895 forwarder
+- `log-grasping-v0` - WIP log grasping with Komatsu 895 forwarder
 
-* `--episodes` (optional)
-  - Number of episodes to run
-  - Default: 5
+#### status & caveats
+ - All enviroments are **templates**: reward function are not yet well-defined or thoroughly tested for training.
+- `Rock-capturing-v0` is the only environment that exposes a full observation space.
+- All environments define an action space and support keyboard control
+
+## Support
+- Ensure AGX is properly licensed and sourced before running
+- Tested primarily on Linux, Ubuntu 22/24.
