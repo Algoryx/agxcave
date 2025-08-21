@@ -194,22 +194,6 @@ class ManagerBasedEnv(gym.Env):
 
             # Update HUD only when we actually render
             if do_render:
-<<<<<<< Updated upstream
-<<<<<<< HEAD
-                # act_terms = self.teleoperation_manager.get_active_iterable_terms()
-                act_terms = self.action_manager.get_active_iterable_terms()
-                obs_terms = self.observation_manager.get_active_iterable_terms()
-
-                teleop_section = None
-                if "hud" in info:  # from teleop manager
-                    teleop_section = info["hud"]  # ("teleop", [...])
-
-                extras = [teleop_section] if teleop_section else []
-                self.scene.update(
-                    StepContext(actions=act_terms, observations=obs_terms, extras=extras)
-                )
-        self.episode_length_buf += 1
-=======
                 self.scene.update(
                     StepContext(
                         actions=self.action_manager.get_active_iterable_terms(),
@@ -217,10 +201,7 @@ class ManagerBasedEnv(gym.Env):
                         info=info.get("keybind_info"),
                     )
                 )
->>>>>>> 51a6d0c9ae99ed68b711fd87a08af551915be2b0
 
-=======
->>>>>>> Stashed changes
         # Post‐step: recompute observations, rewards, costs, events
         self.obs_buf = self.observation_manager.compute()
         if self.reward_manager:
