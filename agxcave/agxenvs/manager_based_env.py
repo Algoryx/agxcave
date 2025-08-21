@@ -194,6 +194,7 @@ class ManagerBasedEnv(gym.Env):
 
             # Update HUD only when we actually render
             if do_render:
+<<<<<<< Updated upstream
 <<<<<<< HEAD
                 # act_terms = self.teleoperation_manager.get_active_iterable_terms()
                 act_terms = self.action_manager.get_active_iterable_terms()
@@ -218,6 +219,8 @@ class ManagerBasedEnv(gym.Env):
                 )
 >>>>>>> 51a6d0c9ae99ed68b711fd87a08af551915be2b0
 
+=======
+>>>>>>> Stashed changes
         # Post‐step: recompute observations, rewards, costs, events
         self.obs_buf = self.observation_manager.compute()
         if self.reward_manager:
