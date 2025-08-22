@@ -1,7 +1,5 @@
-# Copyright (c) 2022-2025, The Isaac Lab Project Developers (https://github.com/isaac-sim/IsaacLab/blob/main/CONTRIBUTORS.md).
-# All rights reserved.
-#
-# SPDX-License-Identifier: BSD-3-Clause
+# Karam Daaboul | daaboul@fzi.de
+# Inspired by the RSL-RL exporter in IsaacLab
 
 import copy
 import os

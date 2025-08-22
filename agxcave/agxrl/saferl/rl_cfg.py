@@ -6,20 +6,19 @@
 from __future__ import annotations
 
 from dataclasses import MISSING
-from typing import Literal
+from typing import Literal, Union
 
 from agxcave.agxenvs.utils.configclass import configclass
 
-#from .rnd_cfg import RslRlRndCfg
-#from .symmetry_cfg import RslRlSymmetryCfg
+#from .rnd_cfg import SafeRlRndCfg
+#from .symmetry_cfg import SafeRlSymmetryCfg
 
 #########################
 # Policy configurations #
 #########################
 
-
 @configclass
-class RslRlPpoActorCriticCfg:
+class SafeRlPpoActorCriticCfg:
     """Configuration for the PPO actor-critic networks."""
 
     class_name: str = "ActorCritic"
@@ -47,7 +46,7 @@ class RslRlPpoActorCriticCfg:
     """The privileged observation segments for the actor and critic networks."""
 
 @configclass
-class RslRlPpoActorCriticRecurrentCfg(RslRlPpoActorCriticCfg):
+class SafeRlPpoActorCriticRecurrentCfg(SafeRlPpoActorCriticCfg):
     """Configuration for the PPO actor-critic networks with recurrent layers."""
 
     class_name: str = "ActorCriticRecurrent"
@@ -63,7 +62,7 @@ class RslRlPpoActorCriticRecurrentCfg(RslRlPpoActorCriticCfg):
     """The number of RNN layers."""
 
 @configclass
-class RslRlP3oActorCriticCfg(RslRlPpoActorCriticCfg):
+class SafeRlP3oActorCriticCfg(SafeRlPpoActorCriticCfg):
     """Configuration for the P3O actor-critic networks."""
     
     class_name: str = "ActorCriticCost"
@@ -79,7 +78,7 @@ class RslRlP3oActorCriticCfg(RslRlPpoActorCriticCfg):
 
 
 @configclass
-class RslRlPpoAlgorithmCfg:
+class SafeRlPpoAlgorithmCfg:
     """Configuration for the PPO algorithm."""
 
     class_name: str = "PPO"
@@ -128,21 +127,21 @@ class RslRlPpoAlgorithmCfg:
     Otherwise, the advantage is normalized over the entire collected trajectories.
     """
 
-    #symmetry_cfg: RslRlSymmetryCfg | None = None
+    #symmetry_cfg: SafeRlSymmetryCfg | None = None
     """The symmetry configuration. Default is None, in which case symmetry is not used."""
 
-    #rnd_cfg: RslRlRndCfg | None = None
+    #rnd_cfg: SafeRlRndCfg | None = None
     """The configuration for the Random Network Distillation (RND) module. Default is None,
     in which case RND is not used.
     """
 
-    # estimator_cfg: RslRlEstimatorCfg | None = None
+    # estimator_cfg: SafeRlEstimatorCfg | None = None
     # """The configuration for the estimator module. Default is None,
     # in which case the estimator is not used.
     # """
 
 @configclass
-class RslRlP3oAlgorithmCfg(RslRlPpoAlgorithmCfg):
+class SafeRlP3oAlgorithmCfg(SafeRlPpoAlgorithmCfg):
     """Configuration for the P3O algorithm."""
 
     class_name: str = "P3O"
@@ -176,7 +175,7 @@ class RslRlP3oAlgorithmCfg(RslRlPpoAlgorithmCfg):
 
 
 @configclass
-class RslRlOnPolicyRunnerCfg:
+class SafeRlOnPolicyRunnerCfg:
     """Configuration of the runner for on-policy algorithms."""
 
     seed: int = 42
@@ -194,17 +193,17 @@ class RslRlOnPolicyRunnerCfg:
     empirical_normalization: bool = MISSING
     """Whether to use empirical normalization."""
 
-    policy: RslRlPpoActorCriticCfg | RslRlPpoActorCriticRecurrentCfg | RslRlP3oActorCriticCfg = MISSING
+    policy: SafeRlPpoActorCriticCfg | SafeRlPpoActorCriticRecurrentCfg | SafeRlP3oActorCriticCfg = MISSING
     """The policy configuration."""
 
-    algorithm: RslRlPpoAlgorithmCfg | RslRlP3oAlgorithmCfg = MISSING
+    algorithm: SafeRlPpoAlgorithmCfg | SafeRlP3oAlgorithmCfg = MISSING
     """The algorithm configuration."""
 
     clip_actions: float | None = None
     """The clipping value for actions. If ``None``, then no clipping is done.
 
     .. note::
-        This clipping is performed inside the :class:`RslRlVecEnvWrapper` wrapper.
+        This clipping is performed inside the :class:`SafeRlVecEnvWrapper` wrapper.
     """
 
     save_interval: int = MISSING
