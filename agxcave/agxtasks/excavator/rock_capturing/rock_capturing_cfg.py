@@ -31,14 +31,8 @@ from agxcave.agxenvs.ui import KeyboardControlCfg
 from agxcave.agxenvs.assets import MeshObjectCfg
 import agxcave.agxenvs.assets.KomatsuExcavator.control_signals as ctrl_sgns
 from agxcave.agxenvs.terrains import TerrainModelCfg
-<<<<<<< HEAD
-from agxcave.agxtasks.excavator.excavate.mdp import JointActionCfg
-from agxcave.agxtasks.excavator.excavate.mdp import JointActionTerm
 import agxcave.agxtasks.excavator.rock_capturing.mdp as mdp
-=======
-from agxcave.agxenvs import mdp
 
->>>>>>> 51a6d0c9ae99ed68b711fd87a08af551915be2b0
 
 from agxcave.agxenvs.terrains import GaussianFnCfg
 
@@ -199,6 +193,9 @@ class ObservationsCfg:
                 "robot_cfg": SceneEntityCfg(name="robot"),
             },
         )
+        last_action = ObservationTermCfg(
+            func=mdp.last_action
+        )
 
     policy: PolicyCfg = PolicyCfg()
 
@@ -229,14 +226,14 @@ class EventsCfg:
             },
         },
     )
-    randomize_terrain_bulk_props = EventTermCfg(
-        func=mdp.randomize_terrain_bulk_properties,
-        mode="reset",
-        params={
-            "low": TerrainBulkPropertiesCfg(cohesion=0, friction_angle=math.radians(10)),
-            "high": TerrainBulkPropertiesCfg(cohesion=100, friction_angle=math.radians(50)),
-        },
-    )
+    #randomize_terrain_bulk_props = EventTermCfg(
+    #    func=mdp.randomize_terrain_bulk_properties,
+    #    mode="reset",
+    #    params={
+    #        "low": TerrainBulkPropertiesCfg(cohesion=0, friction_angle=math.radians(10)),
+    #        "high": TerrainBulkPropertiesCfg(cohesion=100, friction_angle=math.radians(50)),
+    #    },
+    #)
     #randomize_tool_terrain_cm_params = EventTermCfg(
     #    func=mdp.randomize_contact_material_parameters,
     #    mode="reset",
