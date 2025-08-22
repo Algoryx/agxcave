@@ -110,6 +110,31 @@ class ManagerBasedEnv(gym.Env):
         self._configure_gym_spaces()
         print("[INFO] ManagerBasedEnv initialized.")
 
+    # --------------------------------------------------------------------------
+    # Introspection helpers (safe to use from subprocess workers)
+    # --------------------------------------------------------------------------
+    def get_manager_summaries(self) -> list[str]:
+        """Return printable summaries of available managers.
+
+        This returns only plain strings to remain picklable when called via
+        subprocess vectors (e.g., SB3's SubprocVecEnv.env_method).
+        """
+        summaries: list[str] = []
+        for attr_name in [
+            "action_manager",
+            "observation_manager",
+            "reward_manager",
+            "termination_manager",
+            "cost_manager",
+            "event_manager",
+            "command_manager",
+            "teleoperation_manager",
+        ]:
+            manager_obj = getattr(self, attr_name, None)
+            if manager_obj is not None:
+                summaries.append(str(manager_obj))
+        return summaries
+
     # ────────────────────────────────────────────────────────────────────────────
     #  Required Gym API
     # ────────────────────────────────────────────────────────────────────────────

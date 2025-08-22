@@ -39,10 +39,10 @@ class SafeRlPpoActorCriticCfg:
     activation: str = MISSING
     """The activation function for the actor and critic networks."""
 
-    obs_segments: list[str] = ["policy"]
+    #obs_segments: list[str] = ["policy"]
     """The observation segments for the actor and critic networks."""
     
-    privileged_obs_segments: list[str] = []
+    #privileged_obs_segments: list[str] = []
     """The privileged observation segments for the actor and critic networks."""
 
 @configclass

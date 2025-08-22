@@ -4,23 +4,23 @@
 # SPDX-License-Identifier: BSD-3-Clause
 
 from agxcave.agxenvs.utils.configclass import configclass
-from agxcave.agxrl.saferl import RslRlOnPolicyRunnerCfg, RslRlPpoActorCriticCfg, RslRlPpoAlgorithmCfg
+from agxcave.agxrl.saferl import SafeRlOnPolicyRunnerCfg, SafeRlPpoActorCriticCfg, SafeRlPpoAlgorithmCfg
 
 
 @configclass
-class BasePPORunnerCfg(RslRlOnPolicyRunnerCfg):
+class BasePPORunnerCfg(SafeRlOnPolicyRunnerCfg):
     num_steps_per_env = 24
     max_iterations = 50000
     save_interval = 100
     experiment_name = ""  # same as task name
     empirical_normalization = False
-    policy = RslRlPpoActorCriticCfg(
+    policy = SafeRlPpoActorCriticCfg(
         init_noise_std=1.0,
         actor_hidden_dims=[512, 256, 128],
         critic_hidden_dims=[512, 256, 128],
         activation="elu",
     )
-    algorithm = RslRlPpoAlgorithmCfg(
+    algorithm = SafeRlPpoAlgorithmCfg(
         value_loss_coef=1.0,
         use_clipped_value_loss=True,
         clip_param=0.2,

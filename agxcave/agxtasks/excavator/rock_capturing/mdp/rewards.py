@@ -65,14 +65,3 @@ def control_energy(env,
                           dtype=torch.float32, device=env.device)
     cost   = -(1/3) * (1/2e5)**2 * torch.norm(forces * acts)**2
     return torch.tensor(cost, device=env.device)        # scalar
-
-
-def success_bonus(env, bonus: float = 5.0) -> torch.Tensor:
-    return torch.tensor(float(bonus if env._condition_terminal_condition_2()
-                              else 0.0),
-                        device=env.device)              # scalar
-
-
-def dummy_reward_func(env):
-    """Dummy reward function that returns a constant reward."""
-    return torch.tensor(1.0, device=env.device)

@@ -1,4 +1,5 @@
-# Copyright (c) 2022-2025, The Isaac Lab Project Developers (https://github.com/isaac-sim/IsaacLab/blob/main/CONTRIBUTORS.md).
+# Copyright (c) 2022-2025, The Isaac Lab Project Developers
+# (https://github.com/isaac-sim/IsaacLab/blob/main/CONTRIBUTORS.md).
 # All rights reserved.
 #
 # SPDX-License-Identifier: BSD-3-Clause
@@ -12,7 +13,7 @@ from stable_baselines3.common.vec_env import SubprocVecEnv
 
 
 class SubprocSafeRlWrapper(VecEnv):
-    """Optimized RSL-RL wrapper using subprocess vectorization."""
+    """Optimized Safe-RL wrapper using subprocess vectorization."""
 
     def __init__(self, env_fns, clip_actions=None):
         """Initialize with environment factory functions."""
@@ -52,6 +53,7 @@ class SubprocSafeRlWrapper(VecEnv):
 
         # Initialize
         self._last_obs = None
+        self._print_manager_details()
         self.reset()
 
     def reset(self):
@@ -127,9 +129,9 @@ class SubprocSafeRlWrapper(VecEnv):
 
     def seed(self, seed: int = -1):
         return seed
-    
+
     def __str__(self):
-        """Returns the wrapper name and the :attr:`env` representation string."""
+        """Return the wrapper name and the env representation string."""
         return f"<{type(self).__name__}{self.sb3_vec_env}>"
 
     def __repr__(self):
@@ -138,20 +140,62 @@ class SubprocSafeRlWrapper(VecEnv):
 
     @classmethod
     def class_name(cls) -> str:
-        """Returns the class name of the wrapper."""
+        """Return the class name of the wrapper."""
         return cls.__name__
-    
+
     @property
     def render_mode(self) -> str | None:
-        """Returns the render mode."""
+        """Return the render mode."""
         return getattr(self.sb3_vec_env, 'render_mode', None)
 
     @property
     def observation_space(self) -> gym.Space:
-        """Returns the observation space."""
+        """Return the observation space."""
         return self.sb3_vec_env.observation_space
 
     @property
     def action_space(self) -> gym.Space:
-        """Returns the action space."""
+        """Return the action space."""
         return self.sb3_vec_env.action_space
+
+    # SB3-compatible passthroughs -------------------------------------
+    def get_attr(self, attr_name, indices=None):
+        """Return attribute from subprocess envs (SB3 API)."""
+        return self.sb3_vec_env.get_attr(attr_name, indices=indices)
+
+    def set_attr(self, attr_name, values, indices=None):
+        """Set attribute on subprocess envs (SB3 API)."""
+        return self.sb3_vec_env.set_attr(attr_name, values, indices=indices)
+
+    def env_method(
+        self,
+        method_name,
+        *method_args,
+        indices=None,
+        **method_kwargs,
+    ):
+        """Call method on subprocess envs (SB3 API)."""
+        return self.sb3_vec_env.env_method(
+            method_name, *method_args, indices=indices, **method_kwargs
+        )
+
+    def _print_manager_details(self):
+        """Fetch printable manager summaries from worker 0 and display them.
+
+        Uses a picklable list of strings to avoid sending AGX/Swig objects
+        across process boundaries.
+        """
+        try:
+            summaries_list = self.sb3_vec_env.env_method(
+                "get_manager_summaries", indices=[0]
+            )
+        except Exception:
+            summaries_list = []
+
+        # env_method returns a list of results for each index; for indices=[0]
+        # it is a one-element list containing the returned list[str].
+        if isinstance(summaries_list, list) and len(summaries_list) > 0:
+            summaries = summaries_list[0]
+            if isinstance(summaries, list):
+                for line in summaries:
+                    print(f"\n{line}")
