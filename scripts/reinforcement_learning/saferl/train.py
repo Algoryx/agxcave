@@ -8,7 +8,6 @@ import numpy as np
 import gymnasium as gym
 from datetime import datetime
 import multiprocessing as mp
-
 from rsl_rl.runners import OnPolicyRunner
 
 from agxcave.agxenvs.utils.hydra_utils import hydra_task_config
@@ -42,8 +41,9 @@ class PolicyObsWrapper(gym.ObservationWrapper):
     def observation(self, observation):
         policy_obs = observation["policy"]
         if torch.is_tensor(policy_obs):
-            policy_obs = policy_obs#.squeeze(0)#.cpu().numpy()
+            policy_obs = policy_obs.squeeze(0)#.cpu().numpy()
         return policy_obs
+
 
 def make_env(rank: int, task: str, env_cfg, seed=None):
     """Create optimized environment for training."""
@@ -68,7 +68,6 @@ def make_env(rank: int, task: str, env_cfg, seed=None):
 @hydra_task_config(TASK, AGENT)
 def main(env_cfg, agent_cfg):
     """Optimized RSL-RL training with fast collection."""
-
     print("[INFO] Starting optimized RSL-RL training...")
 
     # ========================================
@@ -82,11 +81,13 @@ def main(env_cfg, agent_cfg):
     env_cfg.decimation = 2     # Higher decimation for faster collection
 
     # 2. RSL-RL collection optimizations
-    num_envs = 18 # Optimal for most systems
-    agent_cfg.num_steps_per_env = 24  # Much larger than your current 24
-    # Reasonable target
-    agent_cfg.max_iterations = 500
-
+    # Use default values or values from agent_cfg
+    num_envs = getattr(agent_cfg, 'num_envs', 18)
+    agent_cfg.num_steps_per_env = getattr(agent_cfg, 'num_steps_per_env', 24)
+    agent_cfg.max_iterations = getattr(agent_cfg, 'max_iterations', 500)
+    agent_cfg.device = getattr(agent_cfg, 'device', 'cuda')
+    agent_cfg.seed = getattr(agent_cfg, 'seed', 42)
+    
     # 3. Set multiprocessing method
     mp.set_start_method("spawn", force=True)
 
@@ -98,6 +99,8 @@ def main(env_cfg, agent_cfg):
     print(f"  - Simulation dt: {env_cfg.sim.dt}")
     print(f"  - Decimation: {env_cfg.decimation}")
     print(f"  - Max iterations: {agent_cfg.max_iterations}")
+    print(f"  - Device: {agent_cfg.device}")
+    print(f"  - Seed: {agent_cfg.seed}")
 
     # ========================================
     # CREATE ENVIRONMENTS
@@ -111,7 +114,7 @@ def main(env_cfg, agent_cfg):
 
     # Use fast subprocess-based wrapper
     clip_actions = getattr(agent_cfg, 'clip_actions', None)
-    env = SubprocSafeRlWrapper(env_fns, clip_actions=clip_actions)
+    env = SubprocSafeRlWrapper(env_fns, env_cfg, clip_actions=clip_actions)
 
     print(f"[INFO] Created {env.num_envs} environments successfully")
 

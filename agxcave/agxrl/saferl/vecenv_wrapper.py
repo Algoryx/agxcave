@@ -15,10 +15,10 @@ from stable_baselines3.common.vec_env import SubprocVecEnv
 class SubprocSafeRlWrapper(VecEnv):
     """Optimized Safe-RL wrapper using subprocess vectorization."""
 
-    def __init__(self, env_fns, clip_actions=None):
+    def __init__(self, env_fns, cfg=None, clip_actions=None):
         """Initialize with environment factory functions."""
         self.clip_actions = clip_actions
-
+        self._cfg = cfg 
         # Use SB3's proven subprocess vectorization
         self.sb3_vec_env = SubprocVecEnv(env_fns, start_method="spawn")
 
@@ -157,6 +157,11 @@ class SubprocSafeRlWrapper(VecEnv):
     def action_space(self) -> gym.Space:
         """Return the action space."""
         return self.sb3_vec_env.action_space
+
+    @property
+    def cfg(self):
+        """Return the configuration."""
+        return self._cfg
 
     # SB3-compatible passthroughs -------------------------------------
     def get_attr(self, attr_name, indices=None):
