@@ -233,7 +233,9 @@ class ObservationManager(ManagerBase):
 
                 # 6) peek his output shape (strip batch dim)
                 sample = term_cfg.func(self._env, **term_cfg.params)
-                shape  = tuple(sample.shape)[1:]
+                # For single environment, tensors should not have a batch dimension
+                # So we just use the tensor shape as is
+                shape = tuple(sample.shape)
                 self._group_obs_term_dim[group_name].append(shape)
 
                 # 7) reset stateful terms
