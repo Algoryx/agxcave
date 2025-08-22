@@ -69,7 +69,7 @@ class ContactMaterial:
 
         raise TypeError(
             f"Unsupported material-ref type {type(entity_ref).__name__!r}; "
-            "expected ArticulationMaterialRef or TerrainMaterialRef"
+            "expected AssetMaterialRef or TerrainMaterialRef"
         )
 
     def setup(self) -> None:
