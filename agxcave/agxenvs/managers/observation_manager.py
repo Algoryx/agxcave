@@ -66,8 +66,8 @@ class ObservationManager(ManagerBase):
                 self._group_obs_term_dim[group_name],
             )
             for index, (name, dims) in enumerate(obs_terms):
-                # resolve inputs to simplify prints
-                tab_dims = tuple(dims)
+                # resolve inputs to simplify prints - remove batch dimension
+                tab_dims = tuple(dims[1:])
                 # add row
                 table.add_row([index, name, tab_dims])
             # convert table to string
