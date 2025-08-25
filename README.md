@@ -73,7 +73,7 @@ python scripts/random_agent.py --task Rock-Capturing-v0 --episodes 5 --headless
 - `Excavate-v0`- WIP excavation with Komatsu PC138US
 - `Rock-Capturing-v0`- WIP rock capturing with Komatsu PC138US
 - `Forwarder-navigate-v0`- WIP navigation with Komatsu 895 forwarder
-- `log-grasping-v0` - WIP log grasping with Komatsu 895 forwarder
+- `Forwarder-grasping-v0` - WIP log grasping with Komatsu 895 forwarder
 
 #### status & caveats
  - All enviroments are **templates**: reward function are not yet well-defined or thoroughly tested for training.
