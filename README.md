@@ -8,7 +8,7 @@ A simulation environment for robotic manipulation tasks using the **AGX Dynamics
 ## Prerequisites
 
 - AGX Dynamics >= 2.40.1.1
-- Python 3.10
+- Python >= 3.10
 - Anaconda/Miniconda or Python venv/virtualenv
 
 ## Quick start
@@ -22,11 +22,11 @@ source /opt/Algoryx/AGX-2.40.1.1/setup_env.bash
 #### 2a) Activate and activate (conda)
 ```bash
 # Create an environment (name as you like) using the same python version as AGX (check with agxViewer --version)
-conda create -n agxcave python=3.10
+conda create -n agxcave python=3.xx
 conda activate env_agx
 ```
 
-#### 2b) Create and activate (python venv)
+#### 2b) Create and activate (Python venv)
 ```bash
 # from the repo root
 python3 -m venv venv
@@ -48,7 +48,7 @@ pip install -e .
 
 ## Running Environments
 
-AGXCave environemtns can bne launched in two ways:
+AGXCave environments can be launched in two ways:
 
 1. Teleoperation (interactive): control the agent with keyboard/gamepad.
 2. Random agent (baseline): run episodes with a random policy. 
@@ -75,11 +75,11 @@ python scripts/random_agent.py --task Rock-Capturing-v0 --episodes 5 --headless
 - `Forwarder-navigate-v0`- WIP navigation with Komatsu 895 forwarder
 - `Forwarder-grasping-v0` - WIP log grasping with Komatsu 895 forwarder
 
-#### status & caveats
- - All enviroments are **templates**: reward function are not yet well-defined or thoroughly tested for training.
+#### Status & caveats
+ - All enviroments are **templates**: reward functions are not yet defined for training.
 - `Rock-capturing-v0` is the only environment that exposes a full observation space.
 - All environments define an action space and support keyboard control
 
 ## Support
 - Ensure AGX is properly licensed and sourced before running
-- Tested primarily on Linux, Ubuntu 22/24.
+- Tested primarily on Ubuntu 22/24.
