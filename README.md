@@ -68,6 +68,11 @@ Run the random agent headless:
 python scripts/random_agent.py --task Rock-Capturing-v0 --episodes 5 --headless
 ```
 
+Train the agent with `saferl` package:
+```bash
+python scripts/reinforcement_learning/saferl/train.py
+```
+
 ### Available enviroments
 
 - `Excavate-v0`- WIP excavation with Komatsu PC138US
@@ -79,6 +84,28 @@ python scripts/random_agent.py --task Rock-Capturing-v0 --episodes 5 --headless
  - All enviroments are **templates**: reward functions are not yet defined for training.
 - `Rock-capturing-v0` is the only environment that exposes a full observation space.
 - All environments define an action space and support keyboard control
+
+
+### Imitation Learning
+
+We added `LeRobot` support to our package, so you can collect data from the env and the collected data will be saved in `LeRobot` format, so you can train your policy directly with the algorithms available in `LeRobot` like Diffusion Policy and action chunking.
+
+To test the data collection script, you can collect data using a random policy:
+```
+python scripts/imitation_learning/data_collection/collect_random_lerobot_dataset.py \
+    --task Rock-Capturing-v0 \
+    --dataset_name agx_demo_random_1 \
+    --num_episodes 5
+```
+
+To collect an expert dataset using the integrated teleoperation manager:
+```
+python scripts/imitation_learning/data_collection/collect_teleoperation_lerobot_dataset.py \
+    --task Rock-Capturing-v0 \
+    --dataset_name agx_demo_expert_1 \
+    --num_episodes 5
+```
+For more information about LeRobot, visit: https://github.com/huggingface/lerobot
 
 ## Support
 - Ensure AGX is properly licensed and sourced before running
