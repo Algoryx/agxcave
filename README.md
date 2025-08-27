@@ -3,7 +3,7 @@
 
 A simulation environment for robotic manipulation tasks using the **AGX Dynamics** physics engine.
 
-![AGXCave Overview](docs/figs/agxcave.png)
+![AGXCave Overview](docs/figs/agxcave3.svg)
 
 ## Prerequisites
 

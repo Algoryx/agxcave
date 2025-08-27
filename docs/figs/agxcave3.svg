@@ -1,0 +1,537 @@
+<?xml version="1.0" encoding="UTF-8" standalone="no"?>
+<!-- Created with Inkscape (http://www.inkscape.org/) -->
+
+<svg
+   width="238.125mm"
+   height="152.0013mm"
+   viewBox="0 0 238.125 152.0013"
+   version="1.1"
+   id="svg5"
+   sodipodi:docname="agxcave3.svg"
+   inkscape:version="1.1.2 (0a00cf5339, 2022-02-04)"
+   xmlns:inkscape="http://www.inkscape.org/namespaces/inkscape"
+   xmlns:sodipodi="http://sodipodi.sourceforge.net/DTD/sodipodi-0.dtd"
+   xmlns="http://www.w3.org/2000/svg"
+   xmlns:svg="http://www.w3.org/2000/svg">
+  <sodipodi:namedview
+     id="namedview7"
+     pagecolor="#ffffff"
+     bordercolor="#666666"
+     borderopacity="1.0"
+     inkscape:pageshadow="2"
+     inkscape:pageopacity="0.0"
+     inkscape:pagecheckerboard="0"
+     inkscape:document-units="mm"
+     showgrid="false"
+     inkscape:zoom="0.90583672"
+     inkscape:cx="438.82081"
+     inkscape:cy="378.65544"
+     inkscape:window-width="1920"
+     inkscape:window-height="1163"
+     inkscape:window-x="2560"
+     inkscape:window-y="0"
+     inkscape:window-maximized="1"
+     inkscape:current-layer="g9695"
+     fit-margin-top="0"
+     fit-margin-left="0"
+     fit-margin-right="0"
+     fit-margin-bottom="0" />
+  <defs
+     id="defs2">
+    <marker
+       id="arrowhead"
+       markerWidth="10"
+       markerHeight="7"
+       refX="9"
+       refY="3.5"
+       orient="auto">
+      <polygon
+         points="0,7 0,0 10,3.5 "
+         fill="#666666"
+         id="polygon83" />
+    </marker>
+    <marker
+       id="arrowhead-1"
+       markerWidth="10"
+       markerHeight="7"
+       refX="9"
+       refY="3.5"
+       orient="auto">
+      <polygon
+         points="0,7 0,0 10,3.5 "
+         fill="#666666"
+         id="polygon9581" />
+    </marker>
+  </defs>
+  <g
+     inkscape:label="Layer 1"
+     inkscape:groupmode="layer"
+     id="layer1"
+     transform="translate(23.257889,-16.168218)">
+    <g
+       id="g197"
+       transform="matrix(0.26458333,0,0,0.26458333,-22.531528,49.816427)">
+      <g
+         id="g9695"
+         transform="translate(-2.7453021,-152.68124)">
+        <rect
+           width="900"
+           height="574.4931"
+           fill="#f8f9fa"
+           id="rect9507"
+           x="0"
+           y="25.506907"
+           style="stroke-width:0.978513" />
+        <text
+           x="446"
+           y="58"
+           text-anchor="middle"
+           font-size="18px"
+           font-weight="bold"
+           fill="#2c3e50"
+           id="text9509">AgxCave: Bridging Physics Simulation and Machine Learning</text>
+        <g
+           id="g9533"
+           transform="translate(2)">
+          <rect
+             x="50"
+             y="200"
+             width="180"
+             height="200"
+             rx="15"
+             fill="#ffebee"
+             stroke="#d32f2f"
+             stroke-width="2"
+             id="rect9511" />
+          <text
+             x="140"
+             y="240"
+             text-anchor="middle"
+             font-size="16px"
+             font-weight="bold"
+             fill="#d32f2f"
+             id="text9513">Algoryx Dynamics</text>
+          <text
+             x="140"
+             y="265"
+             text-anchor="middle"
+             font-size="12px"
+             fill="#666666"
+             id="text9515">Physics Simulation</text>
+          <!-- Features inside Algoryx -->
+          <circle
+             cx="90"
+             cy="300"
+             r="28"
+             fill="#f8bbd9"
+             stroke="#d32f2f"
+             id="circle9517" />
+          <text
+             x="90"
+             y="306"
+             text-anchor="middle"
+             font-size="10px"
+             fill="#333333"
+             id="text9519">Real-time</text>
+          <circle
+             cx="190"
+             cy="300"
+             r="28"
+             fill="#f8bbd9"
+             stroke="#d32f2f"
+             id="circle9521" />
+          <text
+             x="190"
+             y="306"
+             text-anchor="middle"
+             font-size="10px"
+             fill="#333333"
+             id="text9523">Multi-body</text>
+          <circle
+             cx="90"
+             cy="360"
+             r="28"
+             fill="#f8bbd9"
+             stroke="#d32f2f"
+             id="circle9525" />
+          <text
+             x="90"
+             y="366"
+             text-anchor="middle"
+             font-size="10px"
+             fill="#333333"
+             id="text9527">Contacts</text>
+          <circle
+             cx="190"
+             cy="360"
+             r="28"
+             fill="#f8bbd9"
+             stroke="#d32f2f"
+             id="circle9529" />
+          <text
+             x="190"
+             y="366"
+             text-anchor="middle"
+             font-size="10px"
+             fill="#333333"
+             id="text9531">Materials</text>
+        </g>
+        <g
+           id="g9545"
+           transform="translate(-4)">
+          <circle
+             cx="450"
+             cy="300"
+             r="80"
+             fill="#e3f2fd"
+             stroke="#1976d2"
+             stroke-width="4"
+             id="circle9535" />
+          <circle
+             cx="450"
+             cy="300"
+             r="60"
+             fill="#bbdefb"
+             stroke="#1976d2"
+             stroke-width="2"
+             stroke-dasharray="5, 5"
+             id="circle9537" />
+          <text
+             x="450"
+             y="285"
+             text-anchor="middle"
+             font-size="20px"
+             font-weight="bold"
+             fill="#1976d2"
+             id="text9539">AgxCave</text>
+          <text
+             x="450"
+             y="305"
+             text-anchor="middle"
+             font-size="12px"
+             fill="#1565c0"
+             id="text9541">Bridge Interface</text>
+          <text
+             x="450"
+             y="320"
+             text-anchor="middle"
+             font-size="11px"
+             fill="#666666"
+             id="text9543"><tspan
+               sodipodi:role="line"
+               id="tspan37971"
+               x="450"
+               y="320">Predefined Tasks</tspan><tspan
+               sodipodi:role="line"
+               id="tspan37973"
+               x="450"
+               y="333.75">&amp; API</tspan></text>
+        </g>
+        <g
+           id="g9579">
+          <!-- Reinforcement Learning -->
+          <rect
+             x="650"
+             y="120"
+             width="200"
+             height="80"
+             rx="10"
+             fill="#e8f5e8"
+             stroke="#4caf50"
+             stroke-width="2"
+             id="rect9547" />
+          <text
+             x="750"
+             y="145"
+             text-anchor="middle"
+             font-size="14px"
+             font-weight="bold"
+             fill="#2e7d32"
+             id="text9549">Reinforcement Learning</text>
+          <text
+             x="750"
+             y="165"
+             text-anchor="middle"
+             font-size="11px"
+             fill="#666666"
+             id="text9551">SafeRL Integration</text>
+          <text
+             x="750"
+             y="180"
+             text-anchor="middle"
+             font-size="11px"
+             fill="#666666"
+             id="text9553">PPO, SAC, P3O</text>
+          <!-- Imitation Learning -->
+          <rect
+             x="650"
+             y="220"
+             width="200"
+             height="80"
+             rx="10"
+             fill="#e8f5e8"
+             stroke="#4caf50"
+             stroke-width="2"
+             id="rect9555" />
+          <text
+             x="750"
+             y="245"
+             text-anchor="middle"
+             font-size="14px"
+             font-weight="bold"
+             fill="#2e7d32"
+             id="text9557">Imitation Learning</text>
+          <text
+             x="750"
+             y="265"
+             text-anchor="middle"
+             font-size="11px"
+             fill="#666666"
+             id="text9559">LeRobot Integration</text>
+          <text
+             x="750"
+             y="280"
+             text-anchor="middle"
+             font-size="11px"
+             fill="#666666"
+             id="text9561">Diffusion Policy, ACT</text>
+          <!-- Learning from Human Feedback -->
+          <rect
+             x="650"
+             y="320"
+             width="200"
+             height="80"
+             rx="10"
+             fill="#e8f5e8"
+             stroke="#4caf50"
+             stroke-width="2"
+             id="rect9563" />
+          <text
+             x="750"
+             y="345"
+             text-anchor="middle"
+             font-size="14px"
+             font-weight="bold"
+             fill="#2e7d32"
+             id="text9565"><tspan
+               sodipodi:role="line"
+               id="tspan30507"
+               x="750"
+               y="345">Human Feedback</tspan><tspan
+               sodipodi:role="line"
+               id="tspan30509"
+               x="750"
+               y="362.5">Learning</tspan></text>
+          <text
+             x="750"
+             y="383"
+             text-anchor="middle"
+             font-size="11px"
+             fill="#666666"
+             id="text9567">RLHF, Preference Learning</text>
+          <!-- Supervised Learning -->
+          <rect
+             x="650"
+             y="420"
+             width="200"
+             height="80"
+             rx="10"
+             fill="#e8f5e8"
+             stroke="#4caf50"
+             stroke-width="2"
+             id="rect9571" />
+          <text
+             x="750"
+             y="445"
+             text-anchor="middle"
+             font-size="14px"
+             font-weight="bold"
+             fill="#2e7d32"
+             id="text9573">Data Collection</text>
+          <text
+             x="750"
+             y="465"
+             text-anchor="middle"
+             font-size="11px"
+             fill="#666666"
+             id="text9575">Teleoperation Support</text>
+          <text
+             x="750"
+             y="480"
+             text-anchor="middle"
+             font-size="11px"
+             fill="#666666"
+             id="text9577">Expert Demonstrations</text>
+        </g>
+        <path
+           d="m 234,280 q 75,-30 130,0"
+           stroke="#666666"
+           stroke-width="3"
+           fill="none"
+           marker-end="url(#arrowhead-1)"
+           id="path9586"
+           style="marker-end:url(#arrowhead-1)" />
+        <path
+           d="m 364,320 q -55,30 -130,0"
+           stroke="#666666"
+           stroke-width="3"
+           fill="none"
+           marker-end="url(#arrowhead-1)"
+           id="path9588"
+           style="marker-end:url(#arrowhead-1)" />
+        <text
+           x="297"
+           y="260"
+           text-anchor="middle"
+           font-size="10px"
+           fill="#666666"
+           id="text9590">Simulation Data</text>
+        <text
+           x="299"
+           y="348"
+           text-anchor="middle"
+           font-size="10px"
+           fill="#666666"
+           id="text9592">Control Commands</text>
+        <path
+           d="M 526,270 Q 586,190 646,160"
+           stroke="#666666"
+           stroke-width="3"
+           fill="none"
+           marker-end="url(#arrowhead-1)"
+           id="path9594"
+           style="marker-end:url(#arrowhead-1)" />
+        <path
+           d="M 646,160 Q 586,190 526,270"
+           stroke="#666666"
+           stroke-width="3"
+           fill="none"
+           marker-end="url(#arrowhead-1)"
+           id="path9596"
+           style="marker-end:url(#arrowhead-1)" />
+        <path
+           d="M 526,290 646,260"
+           stroke="#666666"
+           stroke-width="3"
+           fill="none"
+           marker-end="url(#arrowhead-1)"
+           id="path9598"
+           style="marker-end:url(#arrowhead-1)" />
+        <path
+           d="M 646,260 526,290"
+           stroke="#666666"
+           stroke-width="3"
+           fill="none"
+           marker-end="url(#arrowhead-1)"
+           id="path9600"
+           style="marker-end:url(#arrowhead-1)" />
+        <path
+           d="m 526,310 120,50"
+           stroke="#666666"
+           stroke-width="3"
+           fill="none"
+           marker-end="url(#arrowhead-1)"
+           id="path9602"
+           style="marker-end:url(#arrowhead-1)" />
+        <path
+           d="M 646,360 526,310"
+           stroke="#666666"
+           stroke-width="3"
+           fill="none"
+           marker-end="url(#arrowhead-1)"
+           id="path9604"
+           style="marker-end:url(#arrowhead-1)" />
+        <path
+           d="m 526,330 q 60,80 120,130"
+           stroke="#666666"
+           stroke-width="3"
+           fill="none"
+           marker-end="url(#arrowhead-1)"
+           id="path9606"
+           style="marker-end:url(#arrowhead-1)" />
+        <path
+           d="M 646,460 Q 586,410 526,330"
+           stroke="#666666"
+           stroke-width="3"
+           fill="none"
+           marker-end="url(#arrowhead-1)"
+           id="path9608"
+           style="marker-end:url(#arrowhead-1)" />
+        <text
+           x="257.24948"
+           y="553.27728"
+           text-anchor="middle"
+           font-size="9px"
+           fill="#666666"
+           id="text9610"
+           transform="rotate(-45.085863)">States/Actions</text>
+        <text
+           x="501.61951"
+           y="405.82532"
+           text-anchor="middle"
+           font-size="9px"
+           fill="#666666"
+           id="text9612"
+           transform="rotate(-14.112021)">Training Data</text>
+        <text
+           x="668.48846"
+           y="99.788864"
+           text-anchor="middle"
+           font-size="9px"
+           fill="#666666"
+           id="text9614"
+           transform="rotate(20.924691)">Feedback</text>
+        <text
+           x="686.17273"
+           y="-176.54195"
+           text-anchor="middle"
+           font-size="9px"
+           fill="#666666"
+           id="text9616"
+           transform="rotate(48.600791)">Demo Data</text>
+        <rect
+           x="52.053986"
+           y="450.05399"
+           width="333.56088"
+           height="119.89204"
+           rx="11.118696"
+           fill="#fff3e0"
+           stroke="#ff9800"
+           stroke-width="2.10796"
+           id="rect9618" />
+        <text
+           x="212.53023"
+           y="475"
+           text-anchor="middle"
+           font-size="14px"
+           font-weight="bold"
+           fill="#f57c00"
+           id="text9620">Key Benefits of AgxCave</text>
+        <text
+           x="62"
+           y="500"
+           font-size="11px"
+           fill="#333333"
+           id="text9622">• Manager-based architecture</text>
+        <text
+           x="62"
+           y="520"
+           font-size="11px"
+           fill="#333333"
+           id="text9624">• Multi-task support</text>
+        <text
+           x="62"
+           y="540"
+           font-size="11px"
+           fill="#333333"
+           id="text9626">• Multi-framework compatibility</text>
+        <text
+           x="62"
+           y="560"
+           font-size="11px"
+           fill="#333333"
+           id="text9628">• Real-time physics integration</text>
+      </g>
+    </g>
+  </g>
+</svg>
