@@ -46,6 +46,7 @@ pip install -e .
 
 ---
 
+
 ## Running Environments
 
 AGXCave environments can be launched in two ways:
@@ -86,6 +87,26 @@ python scripts/reinforcement_learning/saferl/train.py
 - All environments define an action space and support keyboard control
 
 
+### Reinforcement Learning
+
+We added `stable-baselines3` support to our package, so you can train RL agents using popular algorithms like PPO, SAC, and DQN.
+
+#### SB3 Training
+
+Basic training command:
+```bash
+python scripts/reinforcement_learning/sb3/train.py --task Rock-Capturing-v0 --headless --logger wandb --num_envs 16 --device cuda
+```
+
+**Available options:**
+- `--task`: Environment to train on (e.g., `Rock-Capturing-v0`)
+- `--headless`: Run without graphics for faster training
+- `--logger`: Logging backend (`wandb`, `tensorboard`, or `none`)
+- `--num_envs`: Number of parallel environments for faster training
+- `--device`: Compute device (`cpu`, `cuda`, or `auto`)
+
+
+
 ### Imitation Learning
 
 We added `LeRobot` support to our package, so you can collect data from the env and the collected data will be saved in `LeRobot` format, so you can train your policy directly with the algorithms available in `LeRobot` like Diffusion Policy and action chunking.
@@ -106,6 +127,7 @@ python scripts/imitation_learning/data_collection/collect_teleoperation_lerobot_
     --num_episodes 5
 ```
 For more information about LeRobot, visit: https://github.com/huggingface/lerobot
+
 
 ## Support
 - Ensure AGX is properly licensed and sourced before running

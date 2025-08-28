@@ -39,10 +39,11 @@ env.bak/
 .idea/
 
 # AGX simulation outputs/logs
-output/
+outputs/
 runs/
 logs/
 tensorboard_logs/
+wandb/
 *.log
 *.tmp
 *.bak
@@ -77,3 +78,6 @@ AGX.lic
 
 # Video
 *.mp4
+
+# datasets
+/datasets
