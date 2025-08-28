@@ -48,12 +48,6 @@ class RockCapturingSceneCfg(InteractiveSceneCfg):
     robot = KOMATSU_EXCAVATOR_CFG
     terrain = TerrainModelCfg(
         terrain_material="sand_1",
-        height_fn_cfg=GaussianFnCfg(
-            amplitude=1,
-            center=(0.0, 5.0),
-            sigma_x=2.0,
-            sigma_y=2.0,
-        ),
         render_heights=False,
         render_compaction=True,
     )
@@ -112,9 +106,93 @@ class ActionCfg:
 
 @configclass
 class RewardsCfg:
-    dummy = RewardTermCfg(
-        func=mdp.dummy_reward_func,
+    # Primary task rewards
+    position_tracking = RewardTermCfg(
+        func=mdp.rock_position_tracking_reward,
+        weight=1.0,  # Primary objective
+        params={
+            "robot_cfg": SceneEntityCfg(name="robot"), 
+            "object_cfg": SceneEntityCfg(name="stone"),
+            "k_pos": 60.0,  # Sharpness of exponential
+            "reward_scale": 1.0
+        }
+    )
+    
+    velocity_tracking = RewardTermCfg(
+        func=mdp.velocity_tracking_reward, 
+        weight=0.3,  # Secondary objective
+        params={
+            "robot_cfg": SceneEntityCfg(name="robot"),
+            "k_vel": 10.0,
+            "reward_scale": 0.3
+        }
+    )
+    
+    # Control quality
+    action_smoothness = RewardTermCfg(
+        func=mdp.action_smoothness_penalty,
+        weight=0.5,  # Important for stable control
+        params={
+            "penalty_scale": 0.5,
+            "use_l2": False  # Set True for stronger penalty
+        }
+    )
+    
+    control_effort = RewardTermCfg(
+        func=mdp.control_effort_penalty,
+        weight=0.001,  # Small penalty for efficiency
+        params={
+            "penalty_scale": 0.001
+        }
+    )
+    
+    # Safety constraints
+    chassis_stability = RewardTermCfg(
+        func=mdp.chassis_stability_reward,
+        weight=0.2,  # Safety is important
+        params={
+            "robot_cfg": SceneEntityCfg(name="robot"),
+            "k_tilt": 5.0,
+            "reward_scale": 0.2
+        }
+    )
+    
+    joint_limits = RewardTermCfg(
+        func=mdp.joint_limit_penalty,
+        weight=1.0,  # Avoid joint limits
+        params={
+            "robot_cfg": SceneEntityCfg(name="robot"),
+            "soft_limit_ratio": 0.9,
+            "penalty_scale": 1.0
+        }
+    )
+    
+    # Task progress bonuses
+    grasp_bonus = RewardTermCfg(
+        func=mdp.rock_grasp_bonus,
+        weight=2.0,  # Strong incentive when close
+        params={
+            "robot_cfg": SceneEntityCfg(name="robot"),
+            "object_cfg": SceneEntityCfg(name="stone"),
+            "grasp_threshold": 0.3,  # meters
+            "bonus_scale": 2.0
+        }
+    )
+    
+    height_progress = RewardTermCfg(
+        func=mdp.rock_height_progress,
+        weight=0.5,  # Encourage lifting
+        params={
+            "object_cfg": SceneEntityCfg(name="stone"),
+            "reward_scale": 0.5
+        }
+    )
+    
+    # Baseline for stability
+    baseline_reward = RewardTermCfg(
+        func=mdp.constant_baseline_reward,
         weight=1.0,
+        params={"baseline": 0.025}
     )
 
 
@@ -145,20 +223,6 @@ class ObservationsCfg:
                     "vel_bucket_cyl",
                     "vel_bucket_hinge",
                     "vel_bucket_l_tilt_cyl",
-                ],
-            },
-        )
-        # NOTE: These values are very large and might need normalization?
-        joint_forces = ObservationTermCfg(
-            func=mdp.signal_values,
-            params={
-                "asset_cfg": SceneEntityCfg(name="robot"),
-                "signal_names": [
-                    "force_l_boom_cyl",
-                    "force_arm_cyl",
-                    "force_bucket_cyl",
-                    "torque_bucket_hinge",
-                    "force_bucket_l_tilt_cyl",
                 ],
             },
         )
@@ -206,7 +270,17 @@ class TerminationsCfg:
     max_steps = TerminationTermCfg(
         func=mdp.time_out,
         time_out=True,
-        params={"limit": 1000},
+        params={"limit": 400},
+    )
+    
+    # task completion when stone reaches target
+    task_done = TerminationTermCfg(
+        func=mdp.stone_position_reached,
+        time_out=False,  # This is a success termination, not a timeout
+        params={
+            "object_cfg": SceneEntityCfg(name="stone"),
+            "threshold": 0.1  # meters - stone must be within 0.1m of target
+        }
     )
 
 
