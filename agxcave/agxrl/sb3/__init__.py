@@ -11,6 +11,7 @@ from .utils import setup_logging_directory
 from .wrappers import EpisodeStatsWrapper
 from .vecenv_wrapper import Sb3VecEnvWrapper
 from .wandb_utils import setup_wandb_logging, get_wandb_callback
+from .callbacks import VecNormalizeCheckpointCallback
 
 __all__ = [
     "add_sb3_args",
@@ -22,4 +23,5 @@ __all__ = [
     "Sb3VecEnvWrapper",
     "setup_wandb_logging",
     "get_wandb_callback",
+    "VecNormalizeCheckpointCallback",
 ]

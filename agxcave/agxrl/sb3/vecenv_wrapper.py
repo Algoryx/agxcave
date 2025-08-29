@@ -15,12 +15,13 @@ class Sb3VecEnvWrapper:
     """Wrapper for creating and configuring SB3 vectorized environments."""
     
     @staticmethod
-    def create_vec_env(env_fns, agent_cfg: dict):
+    def create_vec_env(env_fns, agent_cfg: dict, normalize_obs: bool = None):
         """Create vectorized environment with optional normalization.
         
         Args:
             env_fns: List of environment factory functions
             agent_cfg: Agent configuration dictionary
+            normalize_obs: Whether to use VecNormalize wrapper (overrides config if provided)
             
         Returns:
             Configured vectorized environment
@@ -29,7 +30,8 @@ class Sb3VecEnvWrapper:
         vec_env = SubprocVecEnv(env_fns, start_method="spawn")
         
         # Add observation and reward normalization if enabled
-        if agent_cfg.get('normalize_obs', True):
+        use_normalize = normalize_obs if normalize_obs is not None else agent_cfg.get('normalize_obs', True)
+        if use_normalize:
             logger.info("Wrapping environment with VecNormalize...")
             vec_env = VecNormalize(
                 vec_env,

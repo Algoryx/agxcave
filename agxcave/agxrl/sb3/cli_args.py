@@ -36,6 +36,8 @@ def add_sb3_args(parser: argparse.ArgumentParser):
     parser.add_argument("--headless", action="store_true", help="Run simulation in headless mode")
     parser.add_argument("--device", type=str, default="cpu", choices=["cpu", "cuda"], help="Device for training")
     parser.add_argument("--logger", type=str, default="tensorboard", choices=["tensorboard", "wandb"], help="Logger to use for training metrics")
+    parser.add_argument("--save_freq", type=int, default=None, help="Save model checkpoint every N × num_envs steps")
+    parser.add_argument("--normalize", action="store_true", default=False, help="Use VecNormalize wrapper for observations")
 
 
 def get_task_and_clean_args():
@@ -57,11 +59,11 @@ def get_task_and_clean_args():
         if arg == "--task" and i + 1 < len(original_argv):
             task_name = original_argv[i + 1]
             i += 2  # Skip both --task and its value
-        elif arg in ["--headless", "--video", "--export_io_descriptors", "--keep_all_info"]:
+        elif arg in ["--headless", "--video", "--export_io_descriptors", "--keep_all_info", "--normalize"]:
             # These are flags, just skip them
             i += 1
         elif arg in ["--num_envs", "--seed", "--log_interval", "--checkpoint", "--max_iterations", 
-                     "--device", "--agent", "--video_length", "--video_interval", "--logger"]:
+                     "--device", "--agent", "--video_length", "--video_interval", "--logger", "--save_freq"]:
             # These have values, skip both arg and value
             if i + 1 < len(original_argv):
                 i += 2

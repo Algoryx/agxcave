@@ -1,12 +1,12 @@
-"""Clean SB3 training script using agxrl/sb3 utilities."""
+# Karam Daaboul | daaboul@fzi.de
 
 import argparse
 import logging
 import multiprocessing as mp
 
 from stable_baselines3 import PPO
-from stable_baselines3.common.callbacks import CheckpointCallback, LogEveryNTimesteps, EvalCallback
-from stable_baselines3.common.vec_env import VecVideoRecorder
+from stable_baselines3.common.callbacks import CheckpointCallback, LogEveryNTimesteps, EvalCallback, BaseCallback
+from stable_baselines3.common.vec_env import VecVideoRecorder, VecNormalize
 
 from agxcave.agxenvs.utils.hydra_utils import hydra_task_config
 from agxcave.agxrl.sb3 import (
@@ -16,7 +16,8 @@ from agxcave.agxrl.sb3 import (
     setup_logging_directory,
     Sb3VecEnvWrapper,
     setup_wandb_logging,
-    get_wandb_callback
+    get_wandb_callback,
+    VecNormalizeCheckpointCallback
 )
 import agxcave.agxtasks  # noqa: F401 - task registration
 
@@ -50,6 +51,10 @@ def main(env_cfg, agent_cfg):
     # Extract configuration with CLI overrides
     num_envs = args_cli.num_envs if args_cli.num_envs is not None else agent_cfg['num_envs']
     device = args_cli.device if args_cli.device != "cpu" else agent_cfg['device']  # Override if not default
+    save_freq_steps = args_cli.save_freq if args_cli.save_freq is not None else agent_cfg.get('save_freq', 0)
+    # Convert from steps to timesteps (steps × num_envs = timesteps)
+    save_freq = save_freq_steps * num_envs if save_freq_steps > 0 else 0
+    logger.info(f"Using save_freq: {save_freq} timesteps (every {save_freq_steps} steps × {num_envs} envs)")
     total_timesteps = agent_cfg.get('total_timesteps', 
                                    agent_cfg.get('max_iterations', 1000) * agent_cfg.get('n_steps', 2048) * num_envs)
     
@@ -68,7 +73,7 @@ def main(env_cfg, agent_cfg):
         for i in range(num_envs)
     ]
     
-    vec_env = Sb3VecEnvWrapper.create_vec_env(env_fns, agent_cfg)
+    vec_env = Sb3VecEnvWrapper.create_vec_env(env_fns, agent_cfg, normalize_obs=args_cli.normalize)
     
     logger.info(f"Successfully created {vec_env.num_envs} environments")
     logger.info(f"Observation space: {vec_env.observation_space}")
@@ -157,13 +162,23 @@ def main(env_cfg, agent_cfg):
     # Create callbacks
     callbacks = []
     
-    if agent_cfg.get('save_freq', 0) > 0:
-        checkpoint_callback = CheckpointCallback(
-            save_freq=agent_cfg['save_freq'],
-            save_path=log_dir,
-            name_prefix="model_checkpoint",
-            verbose=1
-        )
+    if save_freq > 0:
+        if args_cli.normalize:
+            # Use custom callback that also saves VecNormalize statistics
+            checkpoint_callback = VecNormalizeCheckpointCallback(
+                save_freq=save_freq,
+                save_path=log_dir,
+                name_prefix="model_checkpoint",
+                verbose=1
+            )
+        else:
+            # Use standard checkpoint callback
+            checkpoint_callback = CheckpointCallback(
+                save_freq=save_freq,
+                save_path=log_dir,
+                name_prefix="model_checkpoint",
+                verbose=1
+            )
         callbacks.append(checkpoint_callback)
     
     # Add wandb callback if using wandb
@@ -209,9 +224,8 @@ def main(env_cfg, agent_cfg):
         model.save(final_model_path)
         
         # Save VecNormalize statistics if used
-        from stable_baselines3.common.vec_env import VecNormalize
-        if isinstance(vec_env, VecNormalize):
-            logger.info("Saving normalization statistics")
+        if args_cli.normalize and isinstance(vec_env, VecNormalize):
+            logger.info("Saving final normalization statistics")
             vec_env.save(f"{log_dir}/vec_normalize.pkl")
         
         logger.info("Training completed successfully!")
