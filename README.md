@@ -91,20 +91,61 @@ python scripts/reinforcement_learning/saferl/train.py
 
 We added `stable-baselines3` support to our package, so you can train RL agents using popular algorithms like PPO, SAC, and DQN.
 
-#### SB3 Training
+#### Training a Model
 
-Basic training command:
+Train a basic RL agent on the Rock-Capturing environment:
+
 ```bash
-python scripts/reinforcement_learning/sb3/train.py --task Rock-Capturing-v0 --headless --logger wandb --num_envs 16 --device cuda
+python scripts/reinforcement_learning/sb3/train.py \
+  --task Rock-Capturing-v0 \
+  --headless \
+  --logger wandb \
+  --num_envs 16 \
+  --device cuda \
+  --save_freq 1000
 ```
 
-**Available options:**
-- `--task`: Environment to train on (e.g., `Rock-Capturing-v0`)
-- `--headless`: Run without graphics for faster training
-- `--logger`: Logging backend (`wandb`, `tensorboard`, or `none`)
-- `--num_envs`: Number of parallel environments for faster training
-- `--device`: Compute device (`cpu`, `cuda`, or `auto`)
 
+**Training Configuration**
+- `--task`: Environment name (e.g., `Rock-Capturing-v0`)
+- `--headless`: Run without graphics for faster training
+- `--num_envs`: Number of parallel environments (default: 1, recommended: 16+)
+- `--device`: Compute device (`cpu`, `cuda`, or `auto`)
+- `--logger`: Logging backend options:
+  - `wandb`: Weights & Biases (recommended for experiments)
+  - `tensorboard`: TensorBoard logging
+  - `none`: No logging
+- `--video`: Enable video recording during training
+- `--video_interval`: Record video every N episodes (default: 100)
+- `--video_length`: Video length in steps (default: 200)
+- `--save_freq`: Save checkpoints every N × num_envs steps
+
+**Advanced Options**
+- `--normalize`: Normalize the observation space using `VecNormalize`
+
+#### Evaluating a Trained Model
+
+Evaluate your trained policy:
+
+```bash
+python scripts/reinforcement_learning/sb3/play.py \
+  --task Rock-Capturing-v0 \
+  --checkpoint logs/sb3/rock_capturing_sb3/2025-08-28_13-45-05/model_checkpoint_1600000_steps.zip
+```
+
+**Required Parameters and Evaluation Settings**
+- `--task`: Environment to evaluate (must match training task)
+- `--checkpoint`: Path to trained model checkpoint (`.zip` file) 
+- `--num_episodes`: Number of episodes to run (default: 10)
+- `--deterministic`: Use deterministic policy without exploration
+- `--seed`: Random seed for reproducible results (default: 42)
+- `--device`: Compute device (default: `cpu`)
+- `--render`: Enable visual rendering (default: enabled)
+- `--video`: Record evaluation videos
+- `--video_length`: Video length in steps (default: 200)
+
+**Advanced Options**
+- `--vec_normalize_path`: Path to VecNormalize statistics (`.pkl` file) if used during training
 
 
 ### Imitation Learning
