@@ -167,7 +167,8 @@ class ManagerBasedEnv(gym.Env):
             self.termination_manager.reset()
         if self.teleoperation_manager:
             teleopt_info = self.teleoperation_manager.reset()
-            self.scene.update(StepContext(info=teleopt_info.get("keybind_info")))
+            if self.scene.scene_decorator is not None:
+                self.scene.update(StepContext(info=teleopt_info.get("keybind_info")))
 
         # 5) Compute initial observation and reward/cost (dt=0.0 indicates "instantaneous" reset)
         self.obs_buf = self.observation_manager.compute()
@@ -218,7 +219,7 @@ class ManagerBasedEnv(gym.Env):
             self._sim_ctx.step(render=do_render)
 
             # Update HUD only when we actually render
-            if do_render:
+            if do_render and self.scene.scene_decorator is not None:
                 self.scene.update(
                     StepContext(
                         actions=self.action_manager.get_active_iterable_terms(),
@@ -248,6 +249,12 @@ class ManagerBasedEnv(gym.Env):
         self._last_obs = self.obs_buf
         self.step_count += 1
         info["action_source"] = action_source
+        
+        # Add individual reward terms to info for logging
+        if self.reward_manager:
+            for name, reward_value in self.reward_manager._step_reward.items():
+                info[f"reward/{name}"] = float(reward_value)
+        
         return self.obs_buf, float(self.reward), terminated, truncated, info
 
     # ────────────────────────────────────────────────────────────────────────────
@@ -271,7 +278,7 @@ class ManagerBasedEnv(gym.Env):
         torch.manual_seed(seed)
         np.random.seed(seed)
         return seed
-
+    
     def close(self):
         if self._closed:
             return

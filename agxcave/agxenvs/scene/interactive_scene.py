@@ -36,6 +36,7 @@ class InteractiveScene:
         self.cfg: InteractiveSceneCfg = cfg
 
         self.viewer: Viewer | None = None
+        self.scene_decorator: SceneDecorator | None = None
         self.assets: Dict[str, AssetBase] = {}
         self.sensors: Dict[str, Sensor] = {}
         self.terrain: TerrainModel | None = None
@@ -48,8 +49,10 @@ class InteractiveScene:
 
     def _build_scene(self):
         """Parse cfg and build the whole simulation."""
-        self.viewer = Viewer(self.cfg.viewer, sim=self.sim, app=self.app)
-        self.scene_decorator = SceneDecorator(self.cfg.scene_decorator)
+        if self.cfg.viewer is not None:
+            self.viewer = Viewer(self.cfg.viewer, sim=self.sim, app=self.app)
+        if self.cfg.scene_decorator is not None:
+            self.scene_decorator = SceneDecorator(self.cfg.scene_decorator)
 
         # other enteties
         self._add_entities_from_cfg()
