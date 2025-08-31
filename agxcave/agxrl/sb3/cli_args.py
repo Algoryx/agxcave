@@ -59,11 +59,13 @@ def get_task_and_clean_args():
         if arg == "--task" and i + 1 < len(original_argv):
             task_name = original_argv[i + 1]
             i += 2  # Skip both --task and its value
-        elif arg in ["--headless", "--video", "--export_io_descriptors", "--keep_all_info", "--normalize"]:
+        elif arg in ["--headless", "--video", "--export_io_descriptors", "--keep_all_info", "--normalize", 
+                     "--deterministic", "--render"]:
             # These are flags, just skip them
             i += 1
         elif arg in ["--num_envs", "--seed", "--log_interval", "--checkpoint", "--max_iterations", 
-                     "--device", "--agent", "--video_length", "--video_interval", "--logger", "--save_freq"]:
+                     "--device", "--agent", "--video_length", "--video_interval", "--logger", "--save_freq",
+                     "--num_episodes", "--vec_normalize_path"]:
             # These have values, skip both arg and value
             if i + 1 < len(original_argv):
                 i += 2
