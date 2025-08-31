@@ -206,18 +206,30 @@ class ObservationsCfg:
                 "body_cfg": SceneEntityCfg(name="stone"),
             },
         )
+
+        target_pos_rel_cabin = ObservationTermCfg(
+            func=mdp.target_pos_relative_to_excavator,
+            params={
+                "robot_cfg": SceneEntityCfg(name="robot"),
+                "target_world_pos": [0.0, 5.0, 2.0]
+            }
+        )
+        
         bucket_position_rel_cabin = ObservationTermCfg(
             func=mdp.ee_lin_pos_c, params={"robot_cfg": SceneEntityCfg(name="robot")}
         )
+        
         bucket_velocity_rel_cabin = ObservationTermCfg(
             func=mdp.ee_lin_vel_c, params={"robot_cfg": SceneEntityCfg(name="robot")}
         )
+        
         cabin_pitch = ObservationTermCfg(
             func=mdp.robot_pitch_from_ypr,
             params={
                 "robot_cfg": SceneEntityCfg(name="robot"),
             },
         )
+        
         last_action = ObservationTermCfg(
             func=mdp.last_action
         )

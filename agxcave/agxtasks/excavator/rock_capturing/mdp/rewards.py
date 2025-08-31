@@ -1,5 +1,6 @@
 import torch
 import math
+import agx
 from agxcave.agxenvs.managers.scene_entity_cfg import SceneEntityCfg
 
 # ─────────────────── PHASE 1: APPROACH ─────────────────── #
@@ -16,12 +17,12 @@ def bucket_approach_stone_reward(
     robot = env.scene.assets[robot_cfg.name]
     stone = env.scene.assets[object_cfg.name]
     
-    bucket_pos_w = robot.tool.tool_tip.getPosition()
+    bucket_pos_w = robot.get_bucket_center()
     stone_pos_w = stone.get_position()
     
     # Calculate distance using torch operations consistently
     bucket_pos_t = torch.tensor(
-        [bucket_pos_w[0], bucket_pos_w[1], bucket_pos_w[2]], 
+        [bucket_pos_w.x(), bucket_pos_w.y(), bucket_pos_w.z()], 
         device=env.device, dtype=torch.float32)
     stone_pos_t = torch.tensor(
         [stone_pos_w[0], stone_pos_w[1], stone_pos_w[2]], 
@@ -37,7 +38,6 @@ def bucket_approach_stone_reward(
 
 # ─────────────────── PHASE 2: GRASP ─────────────────── #
 
-
 def rock_grasp_bonus(
     env,
     robot_cfg: SceneEntityCfg = SceneEntityCfg(name="robot"),
@@ -48,12 +48,12 @@ def rock_grasp_bonus(
     robot = env.scene.assets[robot_cfg.name]
     stone = env.scene.assets[object_cfg.name]
 
-    bucket_pos_w = robot.tool.tool_tip.getPosition()
+    bucket_pos_w = robot.get_bucket_center()
     stone_pos_w = stone.get_position()
 
     # Use torch operations consistently
     bucket_pos_t = torch.tensor(
-        [bucket_pos_w[0], bucket_pos_w[1], bucket_pos_w[2]], 
+        [bucket_pos_w.x(), bucket_pos_w.y(), bucket_pos_w.z()], 
         device=env.device, dtype=torch.float32)
     stone_pos_t = torch.tensor(
         [stone_pos_w[0], stone_pos_w[1], stone_pos_w[2]], 
@@ -65,8 +65,45 @@ def rock_grasp_bonus(
     reward = torch.clamp(1.0 - distance / grasp_threshold, 0.0, 1.0)
     return reward
 
-# ─────────────────── PHASE 3: TRANSPORT ─────────────────── #
 
+
+def bucket_orientation_for_scooping_reward(
+    env,
+    robot_cfg: SceneEntityCfg = SceneEntityCfg(name="robot"),
+    object_cfg: SceneEntityCfg = SceneEntityCfg(name="stone"),
+) -> torch.Tensor:
+    """Reward proper bucket orientation for scooping (bucket opening should face stone)"""
+    robot = env.scene.assets[robot_cfg.name]
+    stone = env.scene.assets[object_cfg.name]
+    
+    stone_pos_w = stone.get_position()
+    bucket_pos_w = robot.get_bucket_center()
+    
+    # Get bucket's forward direction (bucket opening direction)
+    bucket_forward_w = robot.get_bucket_opening_direction()
+    
+    # Direction from bucket to stone
+    stone_to_bucket_dir = torch.tensor(
+        [stone_pos_w[0] - bucket_pos_w.x(), 
+         stone_pos_w[1] - bucket_pos_w.y(), 
+         stone_pos_w[2] - bucket_pos_w.z()], 
+        device=env.device, dtype=torch.float32
+    )
+    stone_to_bucket_dir = stone_to_bucket_dir / (torch.norm(stone_to_bucket_dir) + 1e-6)
+    
+    bucket_forward_t = torch.tensor(
+        [bucket_forward_w.x(), bucket_forward_w.y(), bucket_forward_w.z()],
+        device=env.device, dtype=torch.float32
+    )
+    
+    # Reward when bucket opening faces toward the stone
+    alignment = torch.dot(bucket_forward_t, stone_to_bucket_dir)
+    # Convert from [-1,1] to [0,1]
+    orientation_reward = (alignment + 1.0) / 2.0
+    
+    return orientation_reward
+
+# ─────────────────── PHASE 3: TRANSPORT ─────────────────── #
 
 def rock_position_to_target_reward(
     env,
@@ -74,17 +111,15 @@ def rock_position_to_target_reward(
     object_cfg: SceneEntityCfg = SceneEntityCfg(name="stone"),
     k_pos: float = 1.0,
 ) -> torch.Tensor:
-    """Progressive reward for stone getting closer to target"""
+    """Progressive reward with graduated carrying detection"""
     robot = env.scene.assets[robot_cfg.name]
     stone = env.scene.assets[object_cfg.name]
-
-    bucket_pos_w = robot.tool.tool_tip.getPosition()
+    bucket_pos_w = robot.get_bucket_center()
     stone_pos_w = stone.get_position()
     target_pos = getattr(env, "target_position", [0.0, 5.0, 2.0])
     
-    # Use torch operations consistently
     bucket_pos_t = torch.tensor(
-        [bucket_pos_w[0], bucket_pos_w[1], bucket_pos_w[2]], 
+        [bucket_pos_w.x(), bucket_pos_w.y(), bucket_pos_w.z()], 
         device=env.device, dtype=torch.float32)
     stone_pos_t = torch.tensor(
         [stone_pos_w[0], stone_pos_w[1], stone_pos_w[2]], 
@@ -95,20 +130,24 @@ def rock_position_to_target_reward(
     bucket_stone_dist = torch.norm(stone_pos_t - bucket_pos_t)
     stone_target_dist = torch.norm(stone_pos_t - target_pos_t)
     
-    # Progressive reward based on stone-target distance
-    max_target_distance = 10.0  # Adjust based on your environment
-    base_reward = torch.clamp(
-        1.0 - stone_target_dist / max_target_distance, 0.0, 1.0)
-    
-    # Higher reward when stone is being carried (close to bucket)
-    carry_threshold = 0.4
-    if bucket_stone_dist < carry_threshold:
-        # Being carried - give full reward
-        reward = torch.exp(-k_pos * (stone_target_dist / max_target_distance))
+    max_target_distance = 10.0
+    # Graduated carrying strength based on distance
+    if bucket_stone_dist < 0.2:
+        # Perfect grasp
+        carry_strength = 1.0
+    elif bucket_stone_dist < 0.3:
+        # Good grasp (matches grasp_bonus threshold)
+        carry_strength = 0.8
+    elif bucket_stone_dist < 0.4:
+        # Loose grasp
+        carry_strength = 0.3
     else:
-        # Not being carried - give reduced reward
-        reward = 0.3 * base_reward
-    
+        # Not carrying
+        carry_strength = 0.0   
+    # Base reward from stone-target distance
+    base_reward = torch.exp(-k_pos * (stone_target_dist / max_target_distance))
+    # Multiply by carry strength
+    reward = carry_strength * base_reward
     return reward
 
 

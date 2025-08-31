@@ -5,6 +5,7 @@
 from __future__ import annotations
 
 import torch
+import agx
 from agxcave.agxenvs import ManagerBasedEnv
 from agxcave.agxenvs.managers.scene_entity_cfg import SceneEntityCfg
 
@@ -20,7 +21,6 @@ def camera_rgb(env, camera_cfg: SceneEntityCfg) -> torch.Tensor:
         / 255.0
     )
     return t
-
 
 def camera_depth(env, camera_cfg: SceneEntityCfg) -> torch.Tensor:
     """Return (1 , 1 , H , W)  float32  depth (meters)."""
@@ -62,55 +62,6 @@ def robot_yaw_from_ypr(env: ManagerBasedEnv, robot_cfg: SceneEntityCfg) -> torch
     robot = env.scene.assets[robot_cfg.name]
     yaw, _, _ = robot.imu.get_ypr()
     return torch.tensor([yaw], device=env.device).unsqueeze(0)
-
-def target_pos_ee(
-    env: ManagerBasedEnv,
-    robot_cfg: SceneEntityCfg = SceneEntityCfg(name="robot"),
-    body_cfg: SceneEntityCfg = SceneEntityCfg(name="target"),
-) -> torch.Tensor:
-
-    # TODO: Make the ObserverFrame into a scene.sensor to avoid trying to access attributes
-    # that do not exist in AssetBase.
-    # Then we can do scene.sensors[sensor_cfg.name]
-    # However, for now this works.
-
-    robot = env.scene.assets[robot_cfg.name]
-    tool_tip = robot.tool.tool_tip
-
-    body = env.scene.assets[body_cfg.name]
-    body_pos_w = body.get_position()
-
-    pos_rel_tool_tip = tool_tip.transformPointToLocal(body_pos_w)
-
-    return torch.tensor(list(pos_rel_tool_tip), device=env.device).unsqueeze(0)
-
-
-def ee_lin_pos_c(
-    env: ManagerBasedEnv,
-    robot_cfg: SceneEntityCfg = SceneEntityCfg(name="robot"),
-) -> torch.Tensor:
-    """
-    End-effector linear position expressed in the cabin frame.
-    Returns [x, y, z] in cabin coordinates.
-    """
-    robot = env.scene.assets[robot_cfg.name]
-    ee_pos_c = robot.imu.transform_point_to_local(robot.tool.tool_tip.getPosition())
-
-    return torch.tensor(ee_pos_c, device=env.device).unsqueeze(0)
-
-
-def ee_lin_vel_c(
-    env: ManagerBasedEnv,
-    robot_cfg: SceneEntityCfg = SceneEntityCfg(name="robot"),
-) -> torch.Tensor:
-    """
-    End-effector linear velocity expressed in the cabin frame.
-    Returns [vx, vy, vz] in cabin coordinates.
-    """
-    robot = env.scene.assets[robot_cfg.name]
-    ee_vel_c = robot.imu.transform_vector_to_local(robot.tool.tool_tip.getVelocity())
-
-    return torch.tensor(ee_vel_c, device=env.device).unsqueeze(0) 
 
 
 def joint_effort_norm(
