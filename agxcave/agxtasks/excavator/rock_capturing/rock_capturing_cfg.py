@@ -243,7 +243,7 @@ class TerminationsCfg:
     max_steps = TerminationTermCfg(
         func=mdp.time_out,
         time_out=True,
-        params={"limit": 400},
+        params={"limit": 600},
     )
     
     # task completion when stone reaches target
@@ -327,5 +327,5 @@ class RockCapturingEnvCfg(ManagerBasedEnvCfg):
     rewards: RewardsCfg = RewardsCfg()
     observations: ObservationsCfg = ObservationsCfg()
     terminations: TerminationsCfg = TerminationsCfg()
-    decimation: int = 2
+    decimation: int = 1
     events: EventsCfg = EventsCfg()

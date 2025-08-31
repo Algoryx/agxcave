@@ -2,7 +2,7 @@
 
 from agxcave.agxtasks.excavator.rock_capturing.rock_capturing_cfg import RockCapturingEnvCfg
 from agxcave.agxenvs.utils.configclass import configclass
-#from agxcave.agxenvs.scene.scene_decorator_cfg import SceneDecoratorCfg
+from agxcave.agxenvs.scene.materials.contact_material_cfg import ContactMaterialCfg, ContactMaterialParametersCfg, AssetMaterialRef, TerrainMaterialRef
 
 
 @configclass
@@ -16,14 +16,11 @@ class RockCapturingCfg(RockCapturingEnvCfg):
 class RockCapturingEasyEnvCfg(RockCapturingEnvCfg):
     def __post_init__(self):
         super().__post_init__()
-        #self.scene.scene_decorator = SceneDecoratorCfg(
-        #actions_to_screen=False, 
-        #observations_to_screen=True
-        #)
+
                 
         # Make task easier by placing stone much closer to excavator
         self.events.reset_stone.params["position_range"] = {
-            "x": (-0.2, -0.2),  # No randomization
+            "x": (0.0, 0.0),  # No randomization
             "y": (4, 4),  # Fixed position
             "z": (0.5, 0.5),  # Fixed height
         }
@@ -39,7 +36,25 @@ class RockCapturingEasyEnvCfg(RockCapturingEnvCfg):
             "Scene.excavator.ArmPrismatic": (-0.65, 0.0),          
             "Scene.excavator.BucketPrismatic": (-0.6, -0.4),          
         }
+
+        self.terminations.max_steps.params["limit"] = 1000
         
         # Disable bucket rotation and tilt to simplify action space
         self.actions.bucket_rot = None
         self.actions.bucket_tilt = None
+
+        self.scene.stone.density = 2500.0
+        self.scene.stone.scale = (0.00075, 0.00075, 0.00075)
+
+        # Update stone-particle contact material for better grip (prevent sliding)
+        self.scene.stone_particle_cm = ContactMaterialCfg(
+            entity1     = AssetMaterialRef(asset_name="stone"),
+            entity2     = TerrainMaterialRef(variant="particle"),
+            mode        = "create",
+            parameters  = ContactMaterialParametersCfg(
+                youngs_modulus           = 3.0e10,
+                restitution              = 0.05,
+                friction_coefficient     = 1.2,           # very high friction to prevent sliding
+                rolling_resistance_coefficient = 0.3,     # prevent rolling on loose particles
+            ),
+        )
