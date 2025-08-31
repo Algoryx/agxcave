@@ -5,6 +5,7 @@ import agxSDK
 from agxcave.agxtasks.excavator.rock_capturing.rock_capturing_cfg import RockCapturingEnvCfg
 from agxcave.agxenvs.ui.teleop_cfg import JoystickControlCfg, KeyboardControlCfg
 from agxcave.agxenvs.utils.configclass import configclass
+from agxcave.agxenvs.scene.scene_decorator_cfg import SceneDecoratorCfg
 
 @configclass
 class JoystickCfg:
@@ -55,7 +56,7 @@ class KeyboardCfg:
             "Boom": KeyboardControlCfg.JointKeyMappingCfg(
                 key_positive=agxSDK.GuiEventListener.KEY_F1,
                 key_negative=agxSDK.GuiEventListener.KEY_F2,
-                doc="Boom - 'F1'/'F2' for positive/negative",
+                doc="'F1'/'F2' for positive/negative",
                 increment=0.1,
                 max_value=0.5,
                 min_value=-0.5,
@@ -63,7 +64,7 @@ class KeyboardCfg:
             "Arm": KeyboardControlCfg.JointKeyMappingCfg(
                 key_positive=agxSDK.GuiEventListener.KEY_F3,
                 key_negative=agxSDK.GuiEventListener.KEY_F4,
-                doc="Arm - 'F3'/'F4' for positive/negative",
+                doc="'F3'/'F4' for positive/negative",
                 increment=0.1,
                 max_value=1.0,
                 min_value=-1.0,
@@ -71,7 +72,7 @@ class KeyboardCfg:
             "Bucket": KeyboardControlCfg.JointKeyMappingCfg(
                 key_positive=agxSDK.GuiEventListener.KEY_F5,
                 key_negative=agxSDK.GuiEventListener.KEY_F6,
-                doc="Bucket curl - 'F5'/'F6' for positive/negative",
+                doc="'F5'/'F6' for positive/negative",
                 increment=0.1,
                 max_value=1.0,
                 min_value=-1.0,
@@ -79,7 +80,7 @@ class KeyboardCfg:
             "Bucket_rot": KeyboardControlCfg.JointKeyMappingCfg(
                 key_positive=agxSDK.GuiEventListener.KEY_Left,
                 key_negative=agxSDK.GuiEventListener.KEY_Right,
-                doc="Bucket rot - 'Left arrow'/'Right arrow' for positive/negative",
+                doc="'Left arrow'/'Right arrow' for positive/negative",
                 increment=0.1,
                 max_value=1.0,
                 min_value=-1.0,
@@ -87,7 +88,7 @@ class KeyboardCfg:
             "Bucket_tilt": KeyboardControlCfg.JointKeyMappingCfg(
                 key_positive=agxSDK.GuiEventListener.KEY_F7,
                 key_negative=agxSDK.GuiEventListener.KEY_F8,
-                doc="Bucket tilt - 'F7'/'F8' for positive/negative",
+                doc="'F7'/'F8' for positive/negative",
                 increment=0.1,
                 max_value=1.0,
                 min_value=-1.0,
@@ -96,10 +97,11 @@ class KeyboardCfg:
     )
 
 @configclass
-class RockCapturingCfg(RockCapturingEnvCfg):
-    def __post_init__(self):
-        # post init of parent
-        super().__post_init__()
+class SceneDecoratorCfg:
+    scene_decorator = SceneDecoratorCfg(
+        actions_to_screen=True, 
+        observations_to_screen=True
+        )
 
 @configclass
 class RockCapturingKeyboardCfg(RockCapturingEnvCfg):
@@ -108,6 +110,7 @@ class RockCapturingKeyboardCfg(RockCapturingEnvCfg):
         super().__post_init__()
         # reduce action scale
         self.teleoperation = KeyboardCfg()
+        self.scene.scene_decorator = SceneDecoratorCfg()
 
 
 @configclass
@@ -117,3 +120,5 @@ class RockCapturingJoystickCfg(RockCapturingEnvCfg):
         super().__post_init__()
         # reduce action scale
         self.teleoperation = JoystickCfg()
+        self.scene.scene_decorator = SceneDecoratorCfg()
+

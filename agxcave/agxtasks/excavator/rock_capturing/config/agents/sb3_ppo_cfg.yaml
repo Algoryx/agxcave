@@ -4,10 +4,10 @@
 # Environment settings
 num_envs: 10
 seed: 42
-device: "cpu"  # Use "cuda" if GPU available
+device: "cuda"  # Use "cuda" if GPU available
 
 # Training parameters
-total_timesteps: 2000000  # 2M total timesteps
+total_timesteps: 5000000  # 5M total timesteps
 learning_rate: !!float 3e-4
 policy: 'MlpPolicy'
 

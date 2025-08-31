@@ -10,6 +10,7 @@ from agxcave.agxrl.saferl import SafeRlOnPolicyRunnerCfg, SafeRlPpoActorCriticCf
 @configclass
 class BasePPORunnerCfg(SafeRlOnPolicyRunnerCfg):
     num_steps_per_env = 24
+    num_envs = 10
     max_iterations = 50000
     save_interval = 100
     experiment_name = ""  # same as task name

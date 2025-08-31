@@ -14,27 +14,19 @@ from agxcave.agxenvs.managers import JointActionTerm, JointActionCfg
 from agxcave.agxenvs.managers.scene_entity_cfg import SceneEntityCfg
 from agxcave.agxenvs.sim import SimulationCfg
 from agxcave.agxenvs.scene import InteractiveSceneCfg
-from agxcave.agxenvs.scene.scene_decorator_cfg import SceneDecoratorCfg
 from agxcave.agxenvs.scene.materials.contact_material_cfg import (
     TOOL_TERRAIN_CFG,
     TOOL_PARTICLE_CFG,
     TRACK_TERRAIN_CFG,
     STONE_TERRAIN_CFG,
     STONE_PARTICLE_CFG,
-    ContactMaterialParametersCfg,
-    ParamDirection,
 )
-from agxcave.agxenvs.scene.materials.material import TerrainBulkPropertiesCfg
 from agxcave.agxenvs.common import ViewerCfg
 from agxcave.agxenvs.assets.KomatsuExcavator.komatsu_excavator_cfg import KOMATSU_EXCAVATOR_CFG
-from agxcave.agxenvs.ui import KeyboardControlCfg
 from agxcave.agxenvs.assets import MeshObjectCfg
 import agxcave.agxenvs.assets.KomatsuExcavator.control_signals as ctrl_sgns
 from agxcave.agxenvs.terrains import TerrainModelCfg
 import agxcave.agxtasks.excavator.rock_capturing.mdp as mdp
-
-
-from agxcave.agxenvs.terrains import GaussianFnCfg
 
 
 @configclass
@@ -44,7 +36,6 @@ class RockCapturingSceneCfg(InteractiveSceneCfg):
         center=(1, 3, 2),
         up=(0, 0, 1),
     )
-    scene_decorator = SceneDecoratorCfg(actions_to_screen=True, observations_to_screen=True)
     robot = KOMATSU_EXCAVATOR_CFG
     terrain = TerrainModelCfg(
         terrain_material="sand_1",
@@ -57,7 +48,7 @@ class RockCapturingSceneCfg(InteractiveSceneCfg):
         scale=(0.0005, 0.0005, 0.0008),
         density=2000.0,
         color=(0.3, 0.3, 0.3),  # dark gray
-        init_state=MeshObjectCfg.InitialStateCfg(pos=(2, 1, 0.2)),
+        init_state=MeshObjectCfg.InitialStateCfg(pos=(-0.2,4,0.5)),
     )
     bucket_terrain_cm = TOOL_TERRAIN_CFG
     bucket_particle_cm = TOOL_PARTICLE_CFG
@@ -107,92 +98,62 @@ class ActionCfg:
 @configclass
 class RewardsCfg:
     # Primary task rewards
-    position_tracking = RewardTermCfg(
-        func=mdp.rock_position_tracking_reward,
-        weight=1.0,  # Primary objective
-        params={
-            "robot_cfg": SceneEntityCfg(name="robot"), 
-            "object_cfg": SceneEntityCfg(name="stone"),
-            "k_pos": 60.0,  # Sharpness of exponential
-            "reward_scale": 1.0
-        }
-    )
-    
-    velocity_tracking = RewardTermCfg(
-        func=mdp.velocity_tracking_reward, 
-        weight=0.3,  # Secondary objective
+    bucket_approach_stone = RewardTermCfg(
+        func=mdp.bucket_approach_stone_reward,
+        weight=3.0,  # HIGH - this drives the bucket to stone
         params={
             "robot_cfg": SceneEntityCfg(name="robot"),
-            "k_vel": 10.0,
-            "reward_scale": 0.3
+            "object_cfg": SceneEntityCfg(name="stone"),
+            "k_approach": 5.0,
         }
     )
     
-    # Control quality
+    # Bonus when close enough to grasp
+    grasp_bonus = RewardTermCfg(
+        func=mdp.rock_grasp_bonus,
+        weight=5.0,  # Big bonus for achieving grasp
+        params={
+            "robot_cfg": SceneEntityCfg(name="robot"),
+            "object_cfg": SceneEntityCfg(name="stone"),
+            "grasp_threshold": 0.5,  # 50cm
+        }
+    )
+    
+    # Move stone to target (only active when carrying)
+    rock_to_target = RewardTermCfg(
+        func=mdp.rock_position_to_target_reward,
+        weight=2.0,
+        params={
+            "robot_cfg": SceneEntityCfg(name="robot"),
+            "object_cfg": SceneEntityCfg(name="stone"),
+            "k_pos": 10.0,
+        }
+    )
+    
+    # Big bonus for task completion
+    task_completion = RewardTermCfg(
+        func=mdp.task_completion_bonus,
+        weight=1.0,
+        params={
+            "object_cfg": SceneEntityCfg(name="stone"),
+            "target_threshold": 0.5,
+        }
+    )
+    
+    # Control smoothness
     action_smoothness = RewardTermCfg(
         func=mdp.action_smoothness_penalty,
-        weight=0.5,  # Important for stable control
-        params={
-            "penalty_scale": 0.5,
-            "use_l2": False  # Set True for stronger penalty
-        }
+        weight=0.1,  # Small weight
+        params={}
     )
-    
-    control_effort = RewardTermCfg(
-        func=mdp.control_effort_penalty,
-        weight=0.001,  # Small penalty for efficiency
-        params={
-            "penalty_scale": 0.001
-        }
-    )
-    
-    # Safety constraints
+
     chassis_stability = RewardTermCfg(
         func=mdp.chassis_stability_reward,
-        weight=0.2,  # Safety is important
+        weight=0.2,
         params={
             "robot_cfg": SceneEntityCfg(name="robot"),
             "k_tilt": 5.0,
-            "reward_scale": 0.2
         }
-    )
-    
-    joint_limits = RewardTermCfg(
-        func=mdp.joint_limit_penalty,
-        weight=1.0,  # Avoid joint limits
-        params={
-            "robot_cfg": SceneEntityCfg(name="robot"),
-            "soft_limit_ratio": 0.9,
-            "penalty_scale": 1.0
-        }
-    )
-    
-    # Task progress bonuses
-    grasp_bonus = RewardTermCfg(
-        func=mdp.rock_grasp_bonus,
-        weight=2.0,  # Strong incentive when close
-        params={
-            "robot_cfg": SceneEntityCfg(name="robot"),
-            "object_cfg": SceneEntityCfg(name="stone"),
-            "grasp_threshold": 0.3,  # meters
-            "bonus_scale": 2.0
-        }
-    )
-    
-    height_progress = RewardTermCfg(
-        func=mdp.rock_height_progress,
-        weight=0.5,  # Encourage lifting
-        params={
-            "object_cfg": SceneEntityCfg(name="stone"),
-            "reward_scale": 0.5
-        }
-    )
-    
-    # Baseline for stability
-    baseline_reward = RewardTermCfg(
-        func=mdp.constant_baseline_reward,
-        weight=1.0,
-        params={"baseline": 0.025}
     )
 
 
@@ -344,53 +305,6 @@ class EventsCfg:
     )
 
 
-@configclass
-class KeyboardCfg:
-    keyboard_control = KeyboardControlCfg(
-        joint_mappings={
-            "Boom": KeyboardControlCfg.JointKeyMappingCfg(
-                key_positive=agxSDK.GuiEventListener.KEY_F1,
-                key_negative=agxSDK.GuiEventListener.KEY_F2,
-                doc="'F1'/'F2' for positive/negative",
-                increment=0.1,
-                max_value=0.5,
-                min_value=-0.5,
-            ),
-            "Arm": KeyboardControlCfg.JointKeyMappingCfg(
-                key_positive=agxSDK.GuiEventListener.KEY_F3,
-                key_negative=agxSDK.GuiEventListener.KEY_F4,
-                doc="'F3'/'F4' for positive/negative",
-                increment=0.1,
-                max_value=1.0,
-                min_value=-1.0,
-            ),
-            "Bucket": KeyboardControlCfg.JointKeyMappingCfg(
-                key_positive=agxSDK.GuiEventListener.KEY_F5,
-                key_negative=agxSDK.GuiEventListener.KEY_F6,
-                doc="'F5'/'F6' for positive/negative",
-                increment=0.1,
-                max_value=1.0,
-                min_value=-1.0,
-            ),
-            "Bucket_rot": KeyboardControlCfg.JointKeyMappingCfg(
-                key_positive=agxSDK.GuiEventListener.KEY_Left,
-                key_negative=agxSDK.GuiEventListener.KEY_Right,
-                doc="'Left arrow'/'Right arrow' for positive/negative",
-                increment=0.1,
-                max_value=1.0,
-                min_value=-1.0,
-            ),
-            "Bucket_tilt": KeyboardControlCfg.JointKeyMappingCfg(
-                key_positive=agxSDK.GuiEventListener.KEY_F7,
-                key_negative=agxSDK.GuiEventListener.KEY_F8,
-                doc="'F7'/'F8' for positive/negative",
-                increment=0.1,
-                max_value=1.0,
-                min_value=-1.0,
-            ),
-        }
-    )
-
 
 @configclass
 class RockCapturingEnvCfg(ManagerBasedEnvCfg):
@@ -402,7 +316,4 @@ class RockCapturingEnvCfg(ManagerBasedEnvCfg):
     observations: ObservationsCfg = ObservationsCfg()
     terminations: TerminationsCfg = TerminationsCfg()
     decimation: int = 2
-    # Optional
-    teleoperation: KeyboardCfg = KeyboardCfg()
     events: EventsCfg = EventsCfg()
-    # commands: CommandsCfg = CommandsCfg()
