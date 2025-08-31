@@ -1,4 +1,5 @@
 # Viktor Wiberg | viktor.wiberg@algoryx.com
+# Karam Daaboul | daaboul@fzi.de
 
 from __future__ import annotations
 
@@ -89,6 +90,9 @@ class KomatsuExcavator(Articulation):
         body = observer.getRigidBody()  # type: ignore
         local_transform = observer.getLocalTransform()  # type: ignore
 
+        # Store bucket body for size calculations
+        self.bucket_body = body
+
         # rotate pi/2 about z axis.
         rot = agx.Quat(agx.PI, agx.Vec3.Z_AXIS())
         rotation_matrix = agx.AffineMatrix4x4(rot, agx.Vec3())
@@ -97,6 +101,31 @@ class KomatsuExcavator(Articulation):
         g_observer = agx.ObserverFrame("bucket_tip", body, new_local_transform)
         simulation().add(g_observer)
         return g_observer
+
+    def get_bucket_center(self) -> agx.Vec3:
+        """
+        Get the center position of the bucket in world coordinates.
+        Returns the center of mass position of the bucket body.
+        """
+        return self.bucket_body.getPosition()
+
+    def get_bucket_center_local(self, point_world: agx.Vec3) -> agx.Vec3:
+        """
+        Transform a world point to bucket-local coordinates.
+        Useful for checking if something is inside the bucket.
+        """
+        bucket_transform = self.bucket_body.getTransform()
+        return bucket_transform.transformPointToLocal(point_world)
+
+    def get_bucket_opening_direction(self) -> agx.Vec3:
+        """
+        Get the direction the bucket opening faces in world coordinates.
+        This is useful for scooping rewards.
+        """
+        bucket_transform = self.bucket_body.getTransform()
+        # Assume bucket opens in +X direction in local coordinates
+        local_forward = agx.Vec3(1.0, 0.0, 0.0)
+        return bucket_transform.transformVectorToWorld(local_forward)
 
     def _setup_materials(self) -> Dict[str, agx.Material]:
         # track material already exists
