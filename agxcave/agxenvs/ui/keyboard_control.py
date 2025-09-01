@@ -26,6 +26,7 @@ class KeyboardControl(TeleopDeviceBase):
         self._value   = {j: 0.0 for j in self.cfg.joint_mappings}
         self._pressed = {j: False for j in self.cfg.joint_mappings}
         self._callbacks: dict[str, Callable] = {}
+        self._terminate_episode = False
 
         # build "key → (joint, direction)" lookup
         bindings: dict[Union[int, str], tuple[str, float]] = {}
@@ -61,6 +62,7 @@ class KeyboardControl(TeleopDeviceBase):
             callback=self._on_toggle,
             mode=Input.Mode.NATIVE,
         )
+        Input.bind(name="terminate_episode", key="t", callback=self._on_terminate_episode)
 
     def _setup_bindings(self) -> None:
         """Optional on-screen helper text."""
@@ -76,6 +78,7 @@ class KeyboardControl(TeleopDeviceBase):
         for j in self._value:
             self._value[j] = 0.0
             self._pressed[j] = False
+        self._terminate_episode = False
 
     def get_action(self) -> np.ndarray:
         """Return current joint command vector (ordered as in cfg)."""
@@ -93,6 +96,14 @@ class KeyboardControl(TeleopDeviceBase):
         if evt.down:
             self._human_on = not self._human_on
             self.reset()                      # avoid stale key states
+
+    def _on_terminate_episode(self, evt) -> None:
+        if evt.down:
+            self._terminate_episode = True
+
+    def should_terminate_episode(self) -> bool:
+        """Check if episode termination was requested."""
+        return self._terminate_episode
 
     # extra utility -------------------------------------------------------
     def add_callback(self, key: str, func: Callable) -> None:
@@ -115,6 +126,7 @@ class KeyboardControl(TeleopDeviceBase):
         lines.append("-" * 50)
         lines.append(f"a: Toggle human on: {self._human_on}")
         lines.append("q: Close application")
+        lines.append("t: Terminate episode")
         return lines
 
 

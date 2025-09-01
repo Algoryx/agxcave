@@ -97,6 +97,10 @@ class TeleoperationManager(ManagerBase):
             if dev.should_close():
                 raise SystemExit(0)
 
+            # --- STEP 3: Check if the user wants to terminate the episode ---
+            if dev.should_terminate_episode():
+                info["teleop_terminate_episode"] = True
+
         return action_tensor, info
 
     # ------------------------------------------------------------------ #

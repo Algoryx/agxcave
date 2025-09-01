@@ -248,6 +248,10 @@ class ManagerBasedEnv(gym.Env):
             terminated = self.termination_manager.terminated
             truncated = self.termination_manager.time_outs
 
+        # Check for teleoperation episode termination
+        if info.get("teleop_terminate_episode", False):
+            terminated = True
+
         self._last_obs = self.obs_buf
         self.step_count += 1
         info["action_source"] = action_source

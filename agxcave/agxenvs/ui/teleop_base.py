@@ -37,6 +37,10 @@ class TeleopDeviceBase:
     def should_close(self) -> bool:
         return self._should_close
 
+    def should_terminate_episode(self) -> bool:
+        """Check if episode termination was requested. Override in subclasses."""
+        return False
+
     def print_info(self):                          # on-screen help
         pass
 
