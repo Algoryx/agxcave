@@ -200,6 +200,8 @@ class ManagerBasedEnv(gym.Env):
             # Advance one physics step of the simulation
             self._sim_ctx.step(render=True)
             info["action_source"] = action_source
+            if self.scene.scene_decorator is not None:
+                self.scene.update(StepContext(info=info.get("keybind_info")))
             return self._last_obs, 0.0, False, False, info
 
         # Process action if provided, from keyboard or from agent
@@ -249,12 +251,12 @@ class ManagerBasedEnv(gym.Env):
         self._last_obs = self.obs_buf
         self.step_count += 1
         info["action_source"] = action_source
-        
+
         # Add individual reward terms to info for logging
         if self.reward_manager:
             for name, reward_value in self.reward_manager._step_reward.items():
                 info[f"reward/{name}"] = float(reward_value)
-        
+
         return self.obs_buf, float(self.reward), terminated, truncated, info
 
     # ────────────────────────────────────────────────────────────────────────────
@@ -278,7 +280,7 @@ class ManagerBasedEnv(gym.Env):
         torch.manual_seed(seed)
         np.random.seed(seed)
         return seed
-    
+
     def close(self):
         if self._closed:
             return
