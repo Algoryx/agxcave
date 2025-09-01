@@ -125,7 +125,9 @@ class KomatsuExcavator(Articulation):
         bucket_transform = self.bucket_body.getTransform()
         # Assume bucket opens in +X direction in local coordinates
         local_forward = agx.Vec3(1.0, 0.0, 0.0)
-        return bucket_transform.transformVectorToWorld(local_forward)
+        # Use the rotation part of the transform to rotate the vector to world coordinates
+        world_forward = bucket_transform.getRotate() * local_forward
+        return world_forward
 
     def _setup_materials(self) -> Dict[str, agx.Material]:
         # track material already exists
