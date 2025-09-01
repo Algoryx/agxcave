@@ -74,6 +74,7 @@ def get_wandb_callback(video_folder: str = None, video_interval: int = 2000):
                 super().__init__(verbose)
                 self.episode_rewards = []
                 self.episode_lengths = []
+                self.episode_successes = []
                 self.episode_count = 0
                 self.video_folder = video_folder
                 self.video_interval = video_interval
@@ -85,6 +86,7 @@ def get_wandb_callback(video_folder: str = None, video_interval: int = 2000):
                 self.accumulated_reward_terms = {}  # {term_name: [values]}
                 self.rollout_episode_rewards = []   # Episodes completed this rollout
                 self.rollout_episode_lengths = []   # Episode lengths this rollout
+                self.rollout_episode_successes = [] # Episode successes this rollout
             
             def _on_step(self) -> bool:
                 # Accumulate reward terms from step info (don't log immediately)
@@ -109,12 +111,15 @@ def get_wandb_callback(video_folder: str = None, video_interval: int = 2000):
                             if "r" in ep_info:  # Standard SB3 episode reward key
                                 episode_reward = ep_info["r"]
                                 episode_length = ep_info.get("l", 0)
+                                episode_success = ep_info.get("success", 0)  # Extract success flag
                                 
                                 # Store in both global and rollout-specific buffers
                                 self.episode_rewards.append(episode_reward)
                                 self.episode_lengths.append(episode_length)
+                                self.episode_successes.append(episode_success)
                                 self.rollout_episode_rewards.append(episode_reward)
                                 self.rollout_episode_lengths.append(episode_length)
+                                self.rollout_episode_successes.append(episode_success)
                                 self.episode_count += 1
                 
                 return True
@@ -136,19 +141,24 @@ def get_wandb_callback(video_folder: str = None, video_interval: int = 2000):
                     if self.rollout_episode_rewards:
                         rollout_mean_reward = sum(self.rollout_episode_rewards) / len(self.rollout_episode_rewards)
                         rollout_mean_length = sum(self.rollout_episode_lengths) / len(self.rollout_episode_lengths)
+                        rollout_success_rate = sum(self.rollout_episode_successes) / len(self.rollout_episode_successes) if self.rollout_episode_successes else 0.0
                         rollout_log.update({
                             "rollout/episodes_this_rollout": len(self.rollout_episode_rewards),
                             "rollout/ep_reward_mean": rollout_mean_reward,
                             "rollout/ep_length_mean": rollout_mean_length,
+                            "rollout/success_rate": rollout_success_rate,
                         })
                     
                     # 3. Log overall episode statistics (recent 100 episodes)
                     if len(self.episode_rewards) > 0:
                         recent_rewards = self.episode_rewards[-100:]
                         recent_lengths = self.episode_lengths[-100:]
+                        recent_successes = self.episode_successes[-100:] if len(self.episode_successes) > 0 else []
+                        
                         rollout_log.update({
                             "episode/reward_mean_100": sum(recent_rewards) / len(recent_rewards),
                             "episode/length_mean_100": sum(recent_lengths) / len(recent_lengths),
+                            "episode/success_rate": sum(recent_successes) / len(recent_successes) if recent_successes else 0.0,
                             "episode/total_count": self.episode_count
                         })
                     
@@ -172,6 +182,7 @@ def get_wandb_callback(video_folder: str = None, video_interval: int = 2000):
                     self.accumulated_reward_terms.clear()
                     self.rollout_episode_rewards.clear()
                     self.rollout_episode_lengths.clear()
+                    self.rollout_episode_successes.clear()
             
             def _upload_latest_video(self):
                 """Upload the most recent video to wandb."""
