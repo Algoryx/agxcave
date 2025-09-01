@@ -16,12 +16,13 @@ import agxcave.agxtasks  # noqa: F401 - task registration
 
 def add_play_args(parser):
     parser.add_argument("--task", type=str, default=None, help="Name of the task.")
-    parser.add_argument("--checkpoint", type=str, required=True, help="Path to trained model checkpoint (.zip file)")
+    parser.add_argument("--load_run", type=str, required=True, help="Run directory path (e.g., rock_capturing_sb3/2025-09-01_11-01-50)")
+    parser.add_argument("--checkpoint", type=str, required=True, help="Checkpoint step number (e.g., 768000)")
     parser.add_argument("--num_episodes", type=int, default=10, help="Number of episodes to evaluate")
     parser.add_argument("--video", action="store_true", default=False, help="Record video during evaluation")
     parser.add_argument("--deterministic", action="store_true", default=False, help="Use deterministic policy")
     parser.add_argument("--device", type=str, default="cpu", choices=["cpu", "cuda"], help="Device to run on")
-    parser.add_argument("--vec_normalize_path", type=str, default=None, help="Path to VecNormalize statistics")
+    parser.add_argument("--normalize", action="store_true", default=False, help="Use VecNormalize with corresponding pkl file")
     parser.add_argument("agx_args", nargs=argparse.REMAINDER, help="Additional AGX arguments")
 
 
@@ -35,10 +36,22 @@ def main(env_cfg, agent_cfg):
     env_cfg.sim.headless = False
     cfg = parse_env_cfg(task_name, device="cpu", headless=False, render_mode="human")
     
+    # Construct paths from simplified arguments
+    run_dir = os.path.join("logs/sb3", args_cli.load_run)
+    checkpoint_path = os.path.join(run_dir, f"model_checkpoint_{args_cli.checkpoint}_steps.zip")
+    vec_normalize_path = os.path.join(run_dir, f"vec_normalize_{args_cli.checkpoint}_steps.pkl")
+    
+    # Verify checkpoint exists
+    if not os.path.exists(checkpoint_path):
+        raise FileNotFoundError(f"Checkpoint not found: {checkpoint_path}")
+    
+    # Check if normalize file exists when --normalize is used
+    if args_cli.normalize and not os.path.exists(vec_normalize_path):
+        raise FileNotFoundError(f"VecNormalize file not found: {vec_normalize_path}")
+    
     agx_args = list(args_cli.agx_args) if args_cli.agx_args else []
     if args_cli.video:
-        checkpoint_dir = os.path.dirname(args_cli.checkpoint)
-        video_dir = os.path.join(checkpoint_dir, "video")
+        video_dir = os.path.join(run_dir, "video")
         os.makedirs(video_dir, exist_ok=True)
         video_path = os.path.join(video_dir, "output")
         
@@ -51,7 +64,7 @@ def main(env_cfg, agent_cfg):
     wrapped_env = EpisodeStatsWrapper(base_env)
     env = DummyVecEnv([lambda: wrapped_env])
     
-    if args_cli.vec_normalize_path:
+    if args_cli.normalize:
         env = VecNormalize(
             env,
             training=False,
@@ -60,11 +73,11 @@ def main(env_cfg, agent_cfg):
             clip_obs=agent_cfg.get('clip_obs', 10.0),
             gamma=agent_cfg['gamma']
         )
-        env = VecNormalize.load(args_cli.vec_normalize_path, env)
+        env = VecNormalize.load(vec_normalize_path, env)
         env.training = False
         env.norm_reward = False
     
-    model = PPO.load(args_cli.checkpoint, env=env, device=args_cli.device)
+    model = PPO.load(checkpoint_path, env=env, device=args_cli.device)
     
     episode_rewards = []
     episode_lengths = []
@@ -106,8 +119,7 @@ def main(env_cfg, agent_cfg):
     print(f"Min/Max reward: {min(episode_rewards):.3f}/{max(episode_rewards):.3f}")
     
     if args_cli.video:
-        checkpoint_dir = os.path.dirname(args_cli.checkpoint)
-        video_path = os.path.join(checkpoint_dir, "video", "output.mp4")
+        video_path = os.path.join(run_dir, "video", "output.mp4")
         print(f"Video saved to: {video_path}")
     
     print("="*50)

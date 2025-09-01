@@ -128,24 +128,23 @@ python scripts/reinforcement_learning/sb3/train.py \
 Evaluate your trained policy:
 
 ```bash
-python scripts/reinforcement_learning/sb3/play.py \
-  --task Rock-Capturing-v0 \
-  --checkpoint logs/sb3/rock_capturing_sb3/2025-08-28_13-45-05/model_checkpoint_1600000_steps.zip
+python scripts/reinforcement_learning/sb3/train.py \
+  --task Rock-Capturing-Easy-v0 \
+  --load_run rock_capturing_sb3/2025-09-01_10-31-06  \
+  --checkpoint 1120000 \
+  --normalize \
+  --video
 ```
 
-**Required Parameters and Evaluation Settings**
-- `--task`: Environment to evaluate (must match training task)
-- `--checkpoint`: Path to trained model checkpoint (`.zip` file) 
+**Required Parameters**
+- `--task`: Environment to evaluate (if not specified, uses task from training config)
 - `--num_episodes`: Number of episodes to run (default: 10)
-- `--deterministic`: Use deterministic policy without exploration
-- `--seed`: Random seed for reproducible results (default: 42)
-- `--device`: Compute device (default: `cpu`)
-- `--render`: Enable visual rendering (default: enabled)
-- `--video`: Record evaluation videos
-- `--video_length`: Video length in steps (default: 200)
-
-**Advanced Options**
-- `--vec_normalize_path`: Path to VecNormalize statistics (`.pkl` file) if used during training
+- `--load_run`: Run directory path relative to `logs/sb3/` (e.g., `rock_capturing_sb3/2025-09-01_10-31-06`)
+- `--checkpoint`: Checkpoint step number (e.g., `1120000`)
+- `--deterministic`: Use deterministic policy without exploration (default: False)
+- `--device`: Compute device - `cpu` or `cuda` (default: `cpu`)
+- `--video`: Record evaluation videos (default: False)
+- `--normalize`: Set true to use VecNormalize with corresponding `.pkl` file (default: False)
 
 
 ### Imitation Learning
