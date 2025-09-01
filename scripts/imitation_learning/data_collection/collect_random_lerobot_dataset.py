@@ -30,151 +30,13 @@ from omegaconf import DictConfig
 # AGX Cave imports
 import agxcave.agxtasks
 from agxcave.agxenvs.utils.parse_cfg import parse_env_cfg
+from agxcave.agxrl.lerobot import RandomDataCollector
+import agxcave.agxtasks  # registers tasks
 
 # LeRobot imports
 from lerobot.datasets.lerobot_dataset import LeRobotDataset
-from lerobot.datasets.utils import DEFAULT_FEATURES
 
 logger = logging.getLogger(__name__)
-
-
-def get_features_from_env(env) -> dict[str, dict[str, Any]]:
-    """Extract feature definitions from the AGX Cave environment for LeRobot dataset.
-
-    Uses the gym spaces to infer shapes and types to avoid runtime heuristics.
-    """
-    features: dict[str, dict[str, Any]] = {}
-
-    obs_space = env.observation_space
-    action_space = env.action_space
-
-    # Observation features
-    if isinstance(obs_space, gym.spaces.Dict):
-        for key, space in obs_space.spaces.items():
-            is_image_like = key.startswith("camera") or ("image" in key.lower()) or ("rgb" in key.lower())
-            if is_image_like and isinstance(space, gym.spaces.Box) and len(space.shape) == 3:
-                h, w, c = space.shape
-                features[f"observation.{key}"] = {
-                    "dtype": "video",
-                    "shape": (c, h, w),  # CHW for LeRobot videos
-                    "names": ["channel", "height", "width"],
-                }
-            elif isinstance(space, gym.spaces.Box):
-                features[f"observation.{key}"] = {
-                    "dtype": "float32",
-                    "shape": space.shape,
-                    "names": [f"{key}_{i}" for i in range(space.shape[0])] if len(space.shape) == 1 else None,
-                }
-    elif isinstance(obs_space, gym.spaces.Box):
-        features["observation.state"] = {
-            "dtype": "float32",
-            "shape": obs_space.shape,
-            "names": [f"state_{i}" for i in range(obs_space.shape[0])] if len(obs_space.shape) == 1 else None,
-        }
-
-    # Action features
-    if isinstance(action_space, gym.spaces.Box):
-        features["action"] = {
-            "dtype": "float32",
-            "shape": action_space.shape,
-            "names": [f"action_{i}" for i in range(action_space.shape[0])] if len(action_space.shape) == 1 else None,
-        }
-
-    return features
-
-
-def build_frame_from_features(features: dict[str, dict[str, Any]], obs: Any, action: Any) -> dict[str, Any]:
-    """Encode a frame based on the provided features schema to avoid ad-hoc conditionals."""
-    frame: dict[str, Any] = {}
-
-    # Normalize tensors to numpy
-    if isinstance(action, torch.Tensor):
-        action = action.numpy()
-
-    # Handle dict or single observation
-    if isinstance(obs, dict):
-        for full_key, meta in features.items():
-            if not full_key.startswith("observation."):
-                continue
-            # Extract source key in env obs dict
-            src_key = full_key.split("observation.", 1)[1]
-            if src_key not in obs:
-                continue
-            value = obs[src_key]
-            if isinstance(value, torch.Tensor):
-                value = value.numpy()
-
-            dtype = meta.get("dtype")
-            shape = meta.get("shape")
-
-            if dtype == "video" and isinstance(shape, (list, tuple)) and len(shape) == 3:
-                # Expect env images are HWC; convert to CHW
-                if value.ndim == 3:
-                    frame[full_key] = np.transpose(value, (2, 0, 1))
-                else:
-                    frame[full_key] = value
-            else:
-                # Default: ensure 1D when needed
-                frame[full_key] = value.squeeze().flatten() if value.ndim > 1 else value.squeeze()
-    else:
-        # Single observation case
-        value = obs
-        if isinstance(value, torch.Tensor):
-            value = value.numpy()
-        # Map to the only observation feature key if present, else fallback
-        obs_keys = [k for k in features.keys() if k.startswith("observation.")]
-        target_key = obs_keys[0] if len(obs_keys) > 0 else "observation.state"
-        frame[target_key] = value.squeeze().flatten() if value.ndim > 1 else value.squeeze()
-
-    # Add action
-    frame["action"] = action
-
-    return frame
-
-
-def collect_episode(env, dataset: LeRobotDataset, task_name: str = "collect_data", features: Optional[dict[str, dict[str, Any]]] = None) -> bool:
-    """
-    Collect a single episode of data from the environment.
-    
-    Args:
-        env: AGX Cave environment
-        dataset: LeRobot dataset to save data to
-        task_name: Name of the task being performed
-        
-    Returns:
-        True if episode was collected successfully, False otherwise
-    """
-    obs, info = env.reset()
-    done = False
-    truncated = False
-    step_count = 0
-    
-    logger.info("Starting episode collection...")
-    
-    # If features not provided, derive once
-    if features is None:
-        features = get_features_from_env(env)
-
-    while not (done or truncated):
-        # Get action (for now, use random action - you can replace with policy/teleoperation)
-        action = env.action_space.sample()
-        
-        # Build frame based on features schema
-        frame = build_frame_from_features(features, obs, action)
-        
-        # Add frame to dataset
-        timestamp = step_count / 60.0  # 60 FPS = 1/60 seconds per frame
-        dataset.add_frame(frame, task_name, timestamp)
-        
-        # Take step in environment
-        obs, reward, done, truncated, info = env.step(action)
-        step_count += 1
-        
-        if step_count % 100 == 0:
-            logger.info(f"Collected {step_count} frames...")
-    
-    logger.info(f"Episode completed with {step_count} frames")
-    return True
 
 
 def main():
@@ -240,9 +102,10 @@ def main():
     cfg = parse_env_cfg(args.task, device="cpu", headless=args.headless, render_mode=render_mode)
     env = gym.make(args.task, cfg=cfg, agx_args=args.agx_args)
     
-    # Get features from environment
-    logger.info("Extracting features from environment...")
-    features = get_features_from_env(env)
+    # Create data collector
+    logger.info("Creating random data collector...")
+    collector = RandomDataCollector(env)
+    features = collector.features
     logger.info(f"Detected features: {list(features.keys())}")
     
     # Create LeRobot dataset
@@ -264,7 +127,7 @@ def main():
         for episode_idx in range(args.num_episodes):
             logger.info(f"Collecting episode {episode_idx + 1}/{args.num_episodes}")
             
-            if collect_episode(env, dataset, args.task_name):
+            if collector.collect_episode(dataset, args.task_name):
                 # Save the episode
                 dataset.save_episode()
                 successful_episodes += 1
