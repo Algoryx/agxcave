@@ -9,6 +9,7 @@ from dataclasses import fields, MISSING
 import logging
 
 import agx
+import agxOSG
 
 from agxcave.agxenvs.ui import Viewer
 from agxcave.agxenvs.scene.scene_decorator import SceneDecorator
@@ -58,6 +59,9 @@ class InteractiveScene:
         self._add_entities_from_cfg()
         # When the terrain and the assets are in place we set up the contact materials
         self._handle_contact_materials()
+        if hasattr(self.cfg, 'target_position') and self.cfg.target_position is not None:   
+            # Create target frame visualization if configured
+            self._create_target_frame_if_configured()
 
         logger.debug("Scene initialization complete.")
 
@@ -135,3 +139,21 @@ class InteractiveScene:
                 if names:
                     return asset.bodies[names[0]]
         return None
+
+    def _create_target_frame_if_configured(self):
+        """Create target frame visualization if target_position is configured"""
+        # Create observer frame with just a name (simplest approach)
+        self.target_frame = agx.ObserverFrame("target_frame")
+        
+        # Set position using transform
+        transform = agx.AffineMatrix4x4()
+        transform.setTranslate(agx.Vec3(*self.cfg.target_position))
+        self.target_frame.setLocalTransform(transform)
+        
+        # Add to simulation
+        self.sim.add(self.target_frame)
+        # Create visual representation with coordinate axes
+        agxOSG.createVisual(self.target_frame, self.root, 0.8)
+
+    def get_target_frame(self):
+        return self.target_frame

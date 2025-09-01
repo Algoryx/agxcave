@@ -34,6 +34,6 @@ def success_bonus(env, bonus: float = 5.0) -> torch.Tensor:
                         device=env.device)              # scalar
 
 
-def dummy_reward_func(env):
+def dummy_reward(env):
     """Dummy reward function that returns a constant reward."""
     return torch.tensor(1.0, device=env.device)

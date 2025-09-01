@@ -31,20 +31,7 @@ class JoystickCfg:
                 max_value = 1.0,
                 min_value = -1.0,      # trigger is one-sided
                 deadzone  = 0.1,
-            ),
-            "Bucket_rot": JoystickControlCfg.JointAxisMappingCfg(
-                axis_id   = 3,
-                doc       = "Bucket rotate – right stick left/right",
-                max_value = 1.0,
-                min_value = -1.0,
-                deadzone  = 0.25,
-            ),
-            "Bucket_tilt": JoystickControlCfg.JointAxisMappingCfg(
-                hat_axis  = 'y',      # up = +1 , down = –1  (or the opposite on some pads)
-                max_value = 0.5,
-                min_value = -0.5,
-                doc       = "Bucket tilt – D-Pad up/down",
-            ),
+            )
         }
     )
 
@@ -96,12 +83,11 @@ class KeyboardCfg:
         }
     )
 
-@configclass
-class SceneDecoratorCfg:
-    scene_decorator = SceneDecoratorCfg(
+def create_custom_scene_decorator():
+    return SceneDecoratorCfg(
         actions_to_screen=True, 
         observations_to_screen=True
-        )
+    )
 
 @configclass
 class RockCapturingKeyboardCfg(RockCapturingEnvCfg):
@@ -110,7 +96,7 @@ class RockCapturingKeyboardCfg(RockCapturingEnvCfg):
         super().__post_init__()
         # reduce action scale
         self.teleoperation = KeyboardCfg()
-        self.scene.scene_decorator = SceneDecoratorCfg()
+        self.scene.scene_decorator = create_custom_scene_decorator()
 
 
 @configclass
@@ -120,5 +106,10 @@ class RockCapturingJoystickCfg(RockCapturingEnvCfg):
         super().__post_init__()
         # reduce action scale
         self.teleoperation = JoystickCfg()
-        self.scene.scene_decorator = SceneDecoratorCfg()
+        self.scene.scene_decorator = create_custom_scene_decorator()
+        self.terminations.max_steps.params["limit"] = 2000
+
+        # Disable bucket rotation and tilt to simplify action space
+        self.actions.bucket_rot = None
+        self.actions.bucket_tilt = None
 

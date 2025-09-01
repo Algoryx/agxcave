@@ -1,9 +1,6 @@
 # Viktor Wiberg | viktor.wiberg@algoryx.com
-
+# Karam Daaboul | daaboul@fzi.de
 import math
-import torch  # TODO remove later
-import numpy as np
-import agxSDK
 from agxcave.agxenvs.utils.configclass import configclass
 from agxcave.agxenvs import ManagerBasedEnvCfg
 from agxcave.agxenvs.managers import RewardTermCfg
@@ -22,7 +19,9 @@ from agxcave.agxenvs.scene.materials.contact_material_cfg import (
     STONE_PARTICLE_CFG,
 )
 from agxcave.agxenvs.common import ViewerCfg
-from agxcave.agxenvs.assets.KomatsuExcavator.komatsu_excavator_cfg import KOMATSU_EXCAVATOR_CFG
+from agxcave.agxenvs.assets.KomatsuExcavator.komatsu_excavator_cfg import (
+    KOMATSU_EXCAVATOR_CFG,
+)
 from agxcave.agxenvs.assets import MeshObjectCfg
 import agxcave.agxenvs.assets.KomatsuExcavator.control_signals as ctrl_sgns
 from agxcave.agxenvs.terrains import TerrainModelCfg
@@ -31,6 +30,12 @@ import agxcave.agxtasks.excavator.rock_capturing.mdp as mdp
 
 @configclass
 class RockCapturingSceneCfg(InteractiveSceneCfg):
+    
+    def __post_init__(self):
+        """Initialize scene and create target frame visualization"""
+        super().__post_init__()
+        # Frame creation will be handled in InteractiveScene after all assets are loaded
+    
     viewer = ViewerCfg(
         eye=(16, 3, 5),
         center=(1, 3, 2),
@@ -48,13 +53,17 @@ class RockCapturingSceneCfg(InteractiveSceneCfg):
         scale=(0.0005, 0.0005, 0.0008),
         density=2000.0,
         color=(0.3, 0.3, 0.3),  # dark gray
-        init_state=MeshObjectCfg.InitialStateCfg(pos=(-0.2,4,0.5)),
+        init_state=MeshObjectCfg.InitialStateCfg(pos=(0.2, 4, 0.5)),
     )
     bucket_terrain_cm = TOOL_TERRAIN_CFG
     bucket_particle_cm = TOOL_PARTICLE_CFG
     track_terrain_cm = TRACK_TERRAIN_CFG
     stone_terrain_cm = STONE_TERRAIN_CFG
     stone_particle_cm = STONE_PARTICLE_CFG
+    
+    # Target position for visualization (to be used by environment to create marker)
+    target_position = (0.2, 4.0, 2.0)
+
 
 
 @configclass
@@ -98,64 +107,82 @@ class ActionCfg:
 @configclass
 class RewardsCfg:
     # Primary task rewards
-    bucket_approach_stone = RewardTermCfg(
-        func=mdp.bucket_approach_stone_reward,
-        weight=3.0,  # HIGH - this drives the bucket to stone
-        params={
-            "robot_cfg": SceneEntityCfg(name="robot"),
-            "object_cfg": SceneEntityCfg(name="stone"),
-            "k_approach": 5.0,
-        }
-    )
-    
+    #bucket_approach_stone = RewardTermCfg(
+    #    func=mdp.bucket_approach_stone_reward,
+    #    weight=3.0,  # HIGH - this drives the bucket to stone
+    #    params={
+    #        "robot_cfg": SceneEntityCfg(name="robot"),
+    #        "object_cfg": SceneEntityCfg(name="stone"),
+    #        "k_approach": 5.0,
+    #    }
+    #)
+
     # Bonus when close enough to grasp
-    grasp_bonus = RewardTermCfg(
-        func=mdp.rock_grasp_bonus,
-        weight=5.0,  # Big bonus for achieving grasp
-        params={
-            "robot_cfg": SceneEntityCfg(name="robot"),
-            "object_cfg": SceneEntityCfg(name="stone"),
-            "grasp_threshold": 0.5,  # 50cm
-        }
-    )
-    
-    # Move stone to target (only active when carrying)
-    rock_to_target = RewardTermCfg(
-        func=mdp.rock_position_to_target_reward,
-        weight=2.0,
-        params={
-            "robot_cfg": SceneEntityCfg(name="robot"),
-            "object_cfg": SceneEntityCfg(name="stone"),
-            "k_pos": 10.0,
-        }
-    )
-    
-    # Big bonus for task completion
-    task_completion = RewardTermCfg(
-        func=mdp.task_completion_bonus,
+    # grasp_bonus = RewardTermCfg(
+    #     func=mdp.rock_grasp_bonus,
+    #     weight=5.0,  # Big bonus for achieving grasp
+    #     params={
+    #         "robot_cfg": SceneEntityCfg(name="robot"),
+    #         "object_cfg": SceneEntityCfg(name="stone"),
+    #         "grasp_threshold": 0.5,  # 50cm
+    #     }
+    # )
+    # Bonus when stone is inside bucket
+    #stone_inside_bucket = RewardTermCfg(
+    #    func=mdp.stone_inside_bucket_reward,
+    #    weight=8.0,  # High reward for actual scooping
+    #    params={
+    #        "robot_cfg": SceneEntityCfg(name="robot"),
+    #        "object_cfg": SceneEntityCfg(name="stone")
+    #    }
+    #)
+#
+    ## Move stone to target (only active when carrying)
+    #rock_to_target = RewardTermCfg(
+    #    func=mdp.rock_position_to_target_reward,
+    #    weight=2.0,
+    #    params={
+    #        "robot_cfg": SceneEntityCfg(name="robot"),
+    #        "object_cfg": SceneEntityCfg(name="stone"),
+    #        "k_pos": 10.0,
+    #    }
+    #)
+#
+    ## bucket_orientation = RewardTermCfg(
+    ##     func=mdp.bucket_orientation_for_scooping_reward,
+    ##     weight=3.0,  # NEW: strong enough to matter near the rock
+    ##     params={"robot_cfg": SceneEntityCfg(name="robot"),
+    ##             "object_cfg": SceneEntityCfg(name="stone")}
+    ## )
+    ## Big bonus for task completion
+    #task_completion = RewardTermCfg(
+    #    func=mdp.task_completion_bonus,
+    #    weight=1.0,
+    #    params={
+    #        "object_cfg": SceneEntityCfg(name="stone"),
+    #        "target_threshold": 0.5,
+    #    }
+    #)
+    ## Control smoothness
+    #action_smoothness = RewardTermCfg(
+    #    func=mdp.action_smoothness_penalty,
+    #    weight=0.1,  # Small weight
+    #    params={}
+    #)
+#
+    #chassis_stability = RewardTermCfg(
+    #    func=mdp.chassis_stability_reward,
+    #    weight=0.2,
+    #    params={
+    #        "robot_cfg": SceneEntityCfg(name="robot"),
+    #        "k_tilt": 5.0,
+    #    }
+    #)
+    dummy_reward = RewardTermCfg(
+        func=mdp.dummy_reward,
         weight=1.0,
-        params={
-            "object_cfg": SceneEntityCfg(name="stone"),
-            "target_threshold": 0.5,
-        }
-    )
-    
-    # Control smoothness
-    action_smoothness = RewardTermCfg(
-        func=mdp.action_smoothness_penalty,
-        weight=0.1,  # Small weight
         params={}
     )
-
-    chassis_stability = RewardTermCfg(
-        func=mdp.chassis_stability_reward,
-        weight=0.2,
-        params={
-            "robot_cfg": SceneEntityCfg(name="robot"),
-            "k_tilt": 5.0,
-        }
-    )
-
 
 @configclass
 class ObservationsCfg:
@@ -211,28 +238,27 @@ class ObservationsCfg:
             func=mdp.target_pos_relative_to_excavator,
             params={
                 "robot_cfg": SceneEntityCfg(name="robot"),
-                "target_world_pos": [0.0, 5.0, 2.0]
+                "target_world_pos": [0.2, 4.0, 2.0],
             }
         )
-        
+    
         bucket_position_rel_cabin = ObservationTermCfg(
-            func=mdp.ee_lin_pos_c, params={"robot_cfg": SceneEntityCfg(name="robot")}
+            func=mdp.ee_lin_pos_c,
+            params={"robot_cfg": SceneEntityCfg(name="robot")},
         )
-        
         bucket_velocity_rel_cabin = ObservationTermCfg(
-            func=mdp.ee_lin_vel_c, params={"robot_cfg": SceneEntityCfg(name="robot")}
+            func=mdp.ee_lin_vel_c,
+            params={"robot_cfg": SceneEntityCfg(name="robot")},
         )
-        
+
         cabin_pitch = ObservationTermCfg(
             func=mdp.robot_pitch_from_ypr,
             params={
                 "robot_cfg": SceneEntityCfg(name="robot"),
             },
         )
-        
-        last_action = ObservationTermCfg(
-            func=mdp.last_action
-        )
+
+        last_action = ObservationTermCfg(func=mdp.last_action)
 
     policy: PolicyCfg = PolicyCfg()
 
@@ -245,7 +271,6 @@ class TerminationsCfg:
         time_out=True,
         params={"limit": 600},
     )
-    
     # task completion when stone reaches target
     task_done = TerminationTermCfg(
         func=mdp.stone_position_reached,
@@ -263,7 +288,7 @@ class EventsCfg:
         func=mdp.reset_joints_from_range,
         mode="reset",
         params={
-            "asset_cfg": SceneEntityCfg(name="robot"),  # name from SceneCfg
+            "asset_cfg": SceneEntityCfg(name="robot"),
             "position_range": {
                 "Scene.excavator.RightBoomPrismatic": (0.15, 0.15),
                 "Scene.excavator.ArmPrismatic": (0.4, 0.4),
@@ -273,41 +298,49 @@ class EventsCfg:
             },
         },
     )
-    #randomize_terrain_bulk_props = EventTermCfg(
-    #    func=mdp.randomize_terrain_bulk_properties,
-    #    mode="reset",
-    #    params={
-    #        "low": TerrainBulkPropertiesCfg(cohesion=0, friction_angle=math.radians(10)),
-    #        "high": TerrainBulkPropertiesCfg(cohesion=100, friction_angle=math.radians(50)),
-    #    },
-    #)
-    #randomize_tool_terrain_cm_params = EventTermCfg(
-    #    func=mdp.randomize_contact_material_parameters,
-    #    mode="reset",
-    #    params={
-    #        "cm_cfg": SceneEntityCfg(name="bucket_terrain_cm"),  # name from SceneCfg
-    #        "low": ContactMaterialParametersCfg(
-    #            friction_coefficient=(0.1, ParamDirection.BOTH_PRIMARY_AND_SECONDARY)
-    #        ),
-    #        "high": ContactMaterialParametersCfg(
-    #            friction_coefficient=(1.0, ParamDirection.BOTH_PRIMARY_AND_SECONDARY)
-    #        ),
-    #    },
-    #)
+    # randomize_terrain_bulk_props = EventTermCfg(
+    #     func=mdp.randomize_terrain_bulk_properties,
+    #     mode="reset",
+    #     params={
+    #         "low": TerrainBulkPropertiesCfg(
+    #             cohesion=0, friction_angle=math.radians(10)
+    #         ),
+    #         "high": TerrainBulkPropertiesCfg(
+    #             cohesion=100, friction_angle=math.radians(50)
+    #         ),
+    #     },
+    # )
+    # randomize_tool_terrain_cm_params = EventTermCfg(
+    #     func=mdp.randomize_contact_material_parameters,
+    #     mode="reset",
+    #     params={
+    #         "cm_cfg": SceneEntityCfg(name="bucket_terrain_cm"),
+    #         "low": ContactMaterialParametersCfg(
+    #             friction_coefficient=(
+    #                 0.1, ParamDirection.BOTH_PRIMARY_AND_SECONDARY
+    #             )
+    #         ),
+    #         "high": ContactMaterialParametersCfg(
+    #             friction_coefficient=(
+    #                 1.0, ParamDirection.BOTH_PRIMARY_AND_SECONDARY
+    #             )
+    #         ),
+    #     },
+    # )
 
     reset_stone = EventTermCfg(
         func=mdp.reset_asset_state_uniform,
         mode="reset",
         params={
-            # 1) Tell it which asset is the rock:
+            # Tell it which asset is the rock:
             "asset_cfg": SceneEntityCfg(name="stone"),
-            # 2) Position ranges for x, y, z:
+            # Position ranges for x, y, z:
             "position_range": {
-                "x": (0.0, 0.0),
-                "y": (5, 5),  # no variation in y
-                "z": (1.5, 1.5),  # no variation in z
+                "x": (0.2, 0.2),
+                "y": (4, 4),  # no variation in y
+                "z": (0.5, 0.5),  # no variation in z
             },
-            # 3) Orientation ranges for roll, pitch, yaw (in radians):
+            # Orientation ranges for roll, pitch, yaw (in radians):
             "orientation_range": {
                 "roll": (0.0, 0.0),  # no roll variation
                 "pitch": (0.0, 0.0),  # no pitch variation
@@ -315,7 +348,6 @@ class EventsCfg:
             },
         },
     )
-
 
 
 @configclass
