@@ -76,15 +76,10 @@ python scripts/reinforcement_learning/saferl/train.py
 
 ### Available enviroments
 
-- `Excavate-v0`- WIP excavation with Komatsu PC138US
-- `Rock-Capturing-v0`- WIP rock capturing with Komatsu PC138US
-- `Forwarder-navigate-v0`- WIP navigation with Komatsu 895 forwarder
-- `Forwarder-grasping-v0` - WIP log grasping with Komatsu 895 forwarder
-
-#### Status & caveats
- - All enviroments are **templates**: reward functions are not yet defined for training.
-- `Rock-capturing-v0` is the only environment that exposes a full observation space.
-- All environments define an action space and support keyboard control
+To list all tasks registered under AGXCave run:
+```bash
+python scripts/list_tasks.py
+```
 
 
 ### Reinforcement Learning
