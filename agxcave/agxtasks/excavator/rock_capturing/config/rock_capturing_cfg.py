@@ -1,17 +1,9 @@
 # PPO-optimized config for easier rock capturing learning
 
-from agxcave.agxtasks.excavator.rock_capturing.rock_capturing_cfg import RockCapturingEnvCfg
+from agxcave.agxtasks.excavator.rock_capturing.rock_capturing_cfg import RockCapturingEnvCfg as RockCapturingEnvCfg
 from agxcave.agxtasks.excavator.rock_capturing.rock_capturing_vision_cfg import RockCapturingEnvCfg as RockCapturingVisionEnvCfg
 from agxcave.agxenvs.utils.configclass import configclass
 from agxcave.agxenvs.scene.materials.contact_material_cfg import ContactMaterialCfg, ContactMaterialParametersCfg, AssetMaterialRef, TerrainMaterialRef
-
-
-@configclass
-class RockCapturingCfg(RockCapturingEnvCfg):
-    def __post_init__(self):
-        # post init of parent
-        super().__post_init__()
-
 
 @configclass
 class RockCapturingEasyEnvCfg(RockCapturingEnvCfg):

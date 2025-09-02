@@ -63,7 +63,7 @@ class RockCapturingSceneCfg(InteractiveSceneCfg):
     stone_terrain_cm = STONE_TERRAIN_CFG
     stone_particle_cm = STONE_PARTICLE_CFG
     
-    # Target position for visualization (to be used by environment to create marker)
+    # Target position
     target_position = (0.2, 4.0, 2.0)
 
 
