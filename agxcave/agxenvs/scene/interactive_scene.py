@@ -148,7 +148,7 @@ class InteractiveScene:
         # Set position using transform
         transform = agx.AffineMatrix4x4()
         transform.setTranslate(agx.Vec3(*self.cfg.target_position))
-        self.target_frame.setLocalTransform(transform)
+        self.target_frame.setTransform(transform)
         
         # Add to simulation
         self.sim.add(self.target_frame)

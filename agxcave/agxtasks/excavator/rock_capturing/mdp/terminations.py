@@ -1,3 +1,6 @@
+# Viktor Wiberg | viktor.wiberg@algoryx.com
+# Karam Daaboul | daaboul@fzi.de
+
 import torch
 import math
 from agxcave.agxenvs.managers.scene_entity_cfg import SceneEntityCfg
@@ -14,7 +17,6 @@ def stone_position_reached(env, object_cfg, threshold: float = 0.5):
 
     # Calculate distance to target
     distance = torch.norm(stone_pos_t[1:] - target_pos_t[1:])
-    
     # Task is done if stone is within threshold distance of target
     done = distance < threshold
     return torch.tensor([done], device=env.device)

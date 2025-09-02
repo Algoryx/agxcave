@@ -1,5 +1,6 @@
 # Viktor Wiberg | viktor.wiberg@algoryx.com
 # Karam Daaboul | daaboul@fzi.de
+
 import math
 from agxcave.agxenvs.utils.configclass import configclass
 from agxcave.agxenvs import ManagerBasedEnvCfg
@@ -54,6 +55,7 @@ class RockCapturingSceneCfg(InteractiveSceneCfg):
         density=2000.0,
         color=(0.3, 0.3, 0.3),  # dark gray
         init_state=MeshObjectCfg.InitialStateCfg(pos=(0.2, 4, 0.5)),
+        cm_frame_visual=True,
     )
     bucket_terrain_cm = TOOL_TERRAIN_CFG
     bucket_particle_cm = TOOL_PARTICLE_CFG

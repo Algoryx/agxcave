@@ -1,4 +1,5 @@
 # Karam Daaboul | daaboul@fzi.de
+# Viktor Wiberg | viktor.wiberg@algoryx.com
 # Inspired by IsaacLab: https://github.com/isaac-sim/IsaacLab
 
 from agxcave.agxenvs.utils.configclass import configclass
@@ -47,6 +48,8 @@ class MeshObjectCfg(AssetBaseCfg):
     color: tuple[float, float, float] = (0.7, 0.7, 0.7)
     """Diffuse color for the OSG visual (values 0–1)."""
 
+    cm_frame_visual: bool = False
+    """Visualize the center of mass frame """
 
 @configclass
 class ArticulationCfg(AssetBaseCfg):

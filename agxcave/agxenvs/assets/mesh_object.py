@@ -1,4 +1,6 @@
 # Karam Daaboul | daaboul@fzi.de
+# Viktor Wiberg | viktor.wiberg@algoryx.com
+
 # Inspired by IsaacLab: https://github.com/isaac-sim/IsaacLab
 
 from __future__ import annotations
@@ -105,20 +107,20 @@ class MeshObject(AssetBase):
         return self._mat
 
     def get_position(self) -> agx.Vec3:
-        """Get the world‐space center‐of‐mass position of the body."""
-        return self._body.getPosition()
+        """Get the world-space com position of the body."""
+        return self._body.getCmPosition()
 
     def get_rotation(self) -> agx.Quat:
-        """Get the world‐space orientation quaternion of the body."""
+        """Get the world-space orientation com quaternion of the body."""
         return self._body.getRotation()
 
     def get_pose(self) -> agx.AffineMatrix4x4:
-        """Get the full transform (pose) of the body."""
-        return self._body.getTransform()
+        """Get the full cm transform (pose) of the body."""
+        return self._body.getCmTransform()
 
     def set_position(self, x: float, y: float, z: float) -> None:
         """
-        Set the world‐space center‐of‐mass position of the body.
+        Set the world-space center-of-mass position of the body.
 
         Args:
             x: X coordinate in world units.
@@ -162,6 +164,9 @@ class MeshObject(AssetBase):
         node = agxOSG.createVisual(self._body, root())
         r, g, b = self.cfg.color  # cfg.color is a tuple of floats in [0,1]
         agxOSG.setDiffuseColor(node, agx.Vec4f(r, g, b, 1.0))
+        if self.cfg.cm_frame_visual:
+            agxOSG.createAxes(self._body, self._body.getCmFrame().getLocalMatrix(), root(), 1)
+
 
     # ------------------------------------------------------------
     # NEW: geometry‐replacement methods (no duplication)
