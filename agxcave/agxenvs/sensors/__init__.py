@@ -3,5 +3,5 @@
 
 from .sensor_cfg import SensorCfg
 from .sensor import Sensor
-from .camara_sensor import CameraSensor
+from .camera_sensor import CameraSensor
 from .camera_sensor_cfg import CameraSensorCfg
