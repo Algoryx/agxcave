@@ -2,7 +2,7 @@ import gymnasium as gym
 
 
 gym.register(
-    id="Forwarder-navigate-v0",
+    id="Forwarder-navigation-v0",
     entry_point="agxcave.agxenvs:ManagerBasedEnv",
     disable_env_checker=True,
     kwargs={
