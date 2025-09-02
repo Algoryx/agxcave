@@ -11,16 +11,35 @@ from agxcave.agxenvs.managers.scene_entity_cfg import SceneEntityCfg
 
 
 def camera_rgb(env, camera_cfg: SceneEntityCfg) -> torch.Tensor:
-    """Return (1 , 3 , H , W)  float32  in [0,1]  – only if depth_camera == False."""
-    cam = env.scene.assets[camera_cfg.name]
-    img = cam.data  # (H,W,3) uint8
-    if img.ndim != 3:  # camera running in depth mode
-        raise RuntimeError("requested RGB but sensor is depth-only")
-    t = (
-        torch.from_numpy(img).permute(2, 0, 1).to(dtype=torch.float32)  # (3,H,W)
-        / 255.0
-    )
-    return t
+    """Return (3, H, W) float32 in [0,1] – only if depth_camera == False."""
+    # Graceful handling if camera sensor is not available
+    if camera_cfg.name not in env.scene.sensors:
+        # Return a dummy black image with the expected camera dimensions
+        dummy_img = torch.zeros((3, 240, 320), dtype=torch.float32)
+        return dummy_img
+    
+    try:
+        cam = env.scene.sensors[camera_cfg.name]
+        img = cam.data  # (H,W,3) uint8
+        
+        # Check if we got valid image data
+        if img is None or img.size == 0:
+            # Return dummy image if no data yet
+            dummy_img = torch.zeros((3, 240, 320), dtype=torch.float32)
+            return dummy_img
+            
+        if img.ndim != 3:  # camera running in depth mode
+            raise RuntimeError("requested RGB but sensor is depth-only")
+        t = (
+            torch.from_numpy(img).permute(2, 0, 1).to(dtype=torch.float32)  # (3,H,W)
+            / 255.0
+        )
+        return t
+    except Exception as e:
+        # If anything goes wrong with camera, return dummy image
+        print(f"Camera error: {e}, returning dummy image")
+        dummy_img = torch.zeros((3, 240, 320), dtype=torch.float32)
+        return dummy_img
 
 def camera_depth(env, camera_cfg: SceneEntityCfg) -> torch.Tensor:
     """Return (1 , 1 , H , W)  float32  depth (meters)."""
@@ -40,7 +59,21 @@ def signal_values(
 ) -> torch.Tensor:
     asset = env.scene.assets[asset_cfg.name]
     values = asset.signals.get_outputs(*signal_names)
-    return torch.tensor(values, device=env.device).unsqueeze(0)
+    
+    # Handle case where signals are not ready yet
+    if values is None:
+        values = [0.0] * len(signal_names)
+    
+    # Ensure values is a list of numbers
+    if not isinstance(values, (list, tuple)):
+        values = [0.0] * len(signal_names)
+    
+    # Handle any None values in the list
+    values = [v if v is not None else 0.0 for v in values]
+    
+    # Use cpu as device if env.device is not available yet
+    device = getattr(env, 'device', 'cpu')
+    return torch.tensor(values, device=device, dtype=torch.float32).unsqueeze(0)
 
 
 def robot_ypr(env: ManagerBasedEnv, robot_cfg: SceneEntityCfg) -> torch.Tensor:

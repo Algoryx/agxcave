@@ -58,71 +58,115 @@ def rock_grasp_bonus(
     return reward
 
 
-
-def bucket_orientation_for_scooping_reward(
+def stone_inside_bucket_reward(
     env,
     robot_cfg: SceneEntityCfg = SceneEntityCfg(name="robot"),
     object_cfg: SceneEntityCfg = SceneEntityCfg(name="stone"),
 ) -> torch.Tensor:
-    """Reward proper bucket orientation for scooping (bucket opening should face stone)"""
+    """Reward when stone is actually inside the bucket opening (not just close)"""
     robot = env.scene.assets[robot_cfg.name]
     stone = env.scene.assets[object_cfg.name]
     
-    stone_pos_w = stone.get_position()
-    bucket_pos_w = robot.get_bucket_center()
+    bucket_tip_pos = robot.tool.tool_tip.getPosition()
+    bucket_tip_t = vec3_to_tensor(bucket_tip_pos, env.device)
+    stone_pos_t = vec3_to_tensor(stone.get_position(), env.device)
     
-    # Get bucket's forward direction (bucket opening direction)
-    bucket_forward_w = robot.get_bucket_opening_direction()
+    # Get bucket opening direction (should point toward stone when scooping)
+    bucket_opening_t = vec3_to_tensor(robot.get_bucket_opening_direction(), env.device)
+    bucket_opening_t = bucket_opening_t / (torch.norm(bucket_opening_t) + 1e-6)
     
-    # Direction from bucket to stone
-    stone_pos_t = vec3_to_tensor(stone_pos_w, env.device)
-    bucket_pos_t = vec3_to_tensor(bucket_pos_w, env.device)
-    stone_to_bucket_dir = stone_pos_t - bucket_pos_t
-    stone_to_bucket_dir = stone_to_bucket_dir / (torch.norm(stone_to_bucket_dir) + 1e-6)
+    # Vector from tip to stone
+    tip_to_stone = stone_pos_t - bucket_tip_t
+    distance = torch.norm(tip_to_stone)
     
-    bucket_forward_t = vec3_to_tensor(bucket_forward_w, env.device)
+    # Check if stone is "in front of" the bucket opening (inside the scoop zone)
+    tip_to_stone_normalized = tip_to_stone / (distance + 1e-6)
+    alignment = torch.dot(bucket_opening_t, tip_to_stone_normalized)
     
-    # Reward when bucket opening faces toward the stone
-    alignment = torch.dot(bucket_forward_t, stone_to_bucket_dir)
-    # Convert from [-1,1] to [0,1]
-    orientation_reward = (alignment + 1.0) / 2.0
+    # Reward only when stone is close AND in front of bucket opening
+    proximity_reward = torch.exp(-5.0 * distance)  # Close to tip
+    inside_bucket = torch.clamp(alignment, 0.0, 1.0)  # In front of opening
     
-    return orientation_reward
+    return proximity_reward * inside_bucket
+
+
+def proper_scooping_angle_reward(
+    env,
+    robot_cfg: SceneEntityCfg = SceneEntityCfg(name="robot"),  
+    object_cfg: SceneEntityCfg = SceneEntityCfg(name="stone"),
+) -> torch.Tensor:
+    """Reward proper scooping approach - bucket opening angled toward stone"""
+    robot = env.scene.assets[robot_cfg.name]
+    stone = env.scene.assets[object_cfg.name]
+    
+    bucket_tip_pos = robot.tool.tool_tip.getPosition()
+    bucket_tip_t = vec3_to_tensor(bucket_tip_pos, env.device)
+    stone_pos_t = vec3_to_tensor(stone.get_position(), env.device)
+    bucket_opening_t = vec3_to_tensor(robot.get_bucket_opening_direction(), env.device)
+    bucket_opening_t = bucket_opening_t / (torch.norm(bucket_opening_t) + 1e-6)
+    
+    # Direction from tip to stone  
+    to_stone = stone_pos_t - bucket_tip_t
+    distance = torch.norm(to_stone)
+    to_stone_normalized = to_stone / (distance + 1e-6)
+    
+    # Reward when bucket opening faces stone (alignment > 0)
+    alignment = torch.dot(bucket_opening_t, to_stone_normalized)
+    
+    # Only active when close (distance gate)
+    distance_gate = torch.sigmoid(-(distance - 0.3) * 10.0)
+    
+    # Reward positive alignment (opening faces stone)
+    scooping_reward = torch.clamp(alignment, 0.0, 1.0)
+    
+    return distance_gate * scooping_reward
+
+def bucket_orientation_for_scooping_reward(env,
+    robot_cfg: SceneEntityCfg = SceneEntityCfg(name="robot"),
+    object_cfg: SceneEntityCfg = SceneEntityCfg(name="stone"),
+) -> torch.Tensor:
+    robot = env.scene.assets[robot_cfg.name]
+    stone = env.scene.assets[object_cfg.name]
+
+    stone_pos_t  = vec3_to_tensor(stone.get_position(), env.device)
+    bucket_pos_t = vec3_to_tensor(robot.get_bucket_center(), env.device)
+    bucket_fwd_t = vec3_to_tensor(robot.get_bucket_opening_direction(), env.device)
+
+    to_stone = stone_pos_t - bucket_pos_t
+    dist = torch.norm(to_stone)
+    to_stone = to_stone / (dist + 1e-6)
+    bucket_fwd_t = bucket_fwd_t / (torch.norm(bucket_fwd_t) + 1e-6)  # FIX
+
+    # cosine in [-1,1] → [0,1]
+    alignment = torch.dot(bucket_fwd_t, to_stone)
+    orientation = (alignment + 1.0) * 0.5
+
+    # make orientation matter only when near (smooth gate)
+    near_gate = torch.exp(-10.0 * dist)           # weight grows within ~10–20 cm
+    return near_gate * orientation
 
 # ─────────────────── PHASE 3: TRANSPORT ─────────────────── #
 
-def rock_position_to_target_reward(
-    env,
+def rock_position_to_target_reward(env,
     robot_cfg: SceneEntityCfg = SceneEntityCfg(name="robot"),
     object_cfg: SceneEntityCfg = SceneEntityCfg(name="stone"),
     k_pos: float = 1.0,
+    d_scale: float = 2.0,      # ~initial distance scale
 ) -> torch.Tensor:
-    """
-    Progress reward: pay for reducing stone→target distance each step, 
-    smoothly gated by how close the bucket is to the stone (no hard thresholds).
-    """
     robot = env.scene.assets[robot_cfg.name]
     stone = env.scene.assets[object_cfg.name]
+    b = vec3_to_tensor(robot.get_bucket_center(), env.device)
+    s = vec3_to_tensor(stone.get_position(), env.device)
+    t = vec3_to_tensor(getattr(env, "target_position", [0.0, 5.0, 2.0]), env.device)
 
-    bucket_pos_w = robot.get_bucket_center()
-    stone_pos_w = stone.get_position()
-    target_pos = getattr(env, "target_position", [0.0, 5.0, 2.0])
-    
-    bucket_pos_t = vec3_to_tensor(bucket_pos_w, env.device)
-    stone_pos_t = vec3_to_tensor(stone_pos_w, env.device)
-    target_pos_t = vec3_to_tensor(target_pos, env.device)
-    
-    bucket_stone_dist = torch.norm(stone_pos_t - bucket_pos_t)
-    stone_target_dist = torch.norm(stone_pos_t - target_pos_t)
-    
-    # Smooth carry gate in [0,1] (sigmoid instead of if/elif steps)
-    carry_strength = torch.exp(-5.0 * bucket_stone_dist)
+    d_bucket = torch.norm(s - b)
+    d_target = torch.norm(s - t)
 
-    # Base reward from stone-target distance
-    base_reward = torch.exp(-k_pos * (stone_target_dist / max_target_distance))
-    # Multiply by carry strength
-    reward = carry_strength * base_reward
-    return reward
+    # very-near gate so transport reward only matters within ~20 cm
+    near_gate = torch.sigmoid(-(d_bucket - 0.20) * 20.0)  # 0..1
+
+    base = torch.exp(-k_pos * (d_target / d_scale))
+    return near_gate * base
 
 
 def task_completion_bonus(

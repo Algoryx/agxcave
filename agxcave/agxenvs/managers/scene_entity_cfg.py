@@ -32,13 +32,24 @@ class SceneEntityCfg:
         if self._resolved:
             return
 
-        if self.name not in scene.assets:
+        # Check both assets and sensors
+        if self.name in scene.assets:
+            entity = scene.assets[self.name]
+        elif hasattr(scene, 'sensors') and self.name in scene.sensors:
+            entity = scene.sensors[self.name]
+        else:
+            available_assets = list(scene.assets.keys())
+            available_sensors = list(scene.sensors.keys()) if hasattr(scene, 'sensors') else []
             raise ValueError(
                 f"Scene has no entity '{self.name}'. "
-                f"Available: {list(scene.assets.keys())}"
+                f"Available assets: {available_assets}, "
+                f"Available sensors: {available_sensors}"
             )
 
-        entity = scene.assets[self.name]
+        # For sensors, we don't need to resolve signals/bodies - just mark as resolved
+        if hasattr(scene, 'sensors') and self.name in scene.sensors:
+            self._resolved = True
+            return
 
         # ---------------- joints ----------------
         if self.signal_names is not None or self.signal_ids != slice(None):

@@ -5,6 +5,7 @@ import logging
 from pathlib import Path
 from typing import Any, Optional
 
+import cv2
 import gymnasium as gym
 import numpy as np
 import torch
@@ -16,6 +17,29 @@ from lerobot.datasets.lerobot_dataset import LeRobotDataset
 
 logger = logging.getLogger(__name__)
 
+
+def save_video(frames, output_path, fps=30):
+    """Save a list of frames as an MP4 video."""
+    if not frames:
+        logger.warning("No frames to save")
+        return
+    
+    # Get frame dimensions
+    height, width = frames[0].shape[:2]
+    
+    # Define the codec and create VideoWriter object
+    fourcc = cv2.VideoWriter_fourcc(*'mp4v')
+    out = cv2.VideoWriter(str(output_path), fourcc, fps, (width, height))
+    
+    # Write frames
+    for frame in frames:
+        # Convert RGB to BGR for OpenCV
+        frame_bgr = cv2.cvtColor(frame, cv2.COLOR_RGB2BGR)
+        out.write(frame_bgr)
+    
+    # Release everything
+    out.release()
+    logger.info(f"Video saved to {output_path}")
 
 
 def main():
@@ -57,6 +81,14 @@ def main():
     parser.add_argument(
         "--headless", action="store_true",
         help="Run simulation in headless mode (not recommended)"
+    )
+    parser.add_argument(
+        "--save_video", action="store_true",
+        help="Save camera images as MP4 videos in dataset folder"
+    )
+    parser.add_argument(
+        "--video_fps", type=int, default=10,
+        help="Video FPS (separate from dataset FPS)"
     )
     parser.add_argument(
         "agx_args",
@@ -152,12 +184,100 @@ def main():
             )
             logger.info(f"{'='*50}")
             
-            if collector.collect_episode(dataset, args.task_name, features):
+            # Initialize video recording if enabled
+            frames = []
+            if args.save_video:
+                logger.info("Video recording enabled for this episode")
+            
+            # Custom episode collection with video recording
+            obs, info = env.reset()
+            done = False
+            truncated = False
+            step_count = 0
+            
+            # Check if camera is available and capture first frame
+            has_camera = (isinstance(obs, dict) and "camera" in obs and args.save_video)
+            if has_camera:
+                logger.info("Camera detected - collecting frames")
+                # Add first frame
+                if "rgb" in obs["camera"]:
+                    frame = obs["camera"]["rgb"]
+                    if hasattr(frame, 'numpy'):
+                        frame = frame.numpy()
+                    # Convert from (3, H, W) to (H, W, 3) and scale to 0-255
+                    frame = np.transpose(frame, (1, 2, 0))
+                    frame = (frame * 255).astype(np.uint8)
+                    frames.append(frame)
+            
+            logger.info("Starting human demonstration episode collection...")
+            logger.info(
+                "Use teleoperation controls to demonstrate the task. "
+                "Press 't' (keyboard) or L2 button (joystick) to end episode early, "
+                "or Ctrl+C to interrupt."
+            )
+            
+            try:
+                while not (done or truncated):
+                    # Get action from human teleoperation (pass None to use teleoperation)
+                    obs, reward, done, truncated, info = env.step(None)
+                    
+                    # Get the actual action that was executed from the environment
+                    action = collector._extract_action_from_info(info)
+                    
+                    # Build frame for LeRobot dataset
+                    from agxcave.agxrl.lerobot.dataset_utils import build_frame_from_features
+                    frame = build_frame_from_features(features, obs, action)
+                    
+                    # Add frame to dataset
+                    timestamp = step_count / args.fps
+                    dataset.add_frame(frame, args.task_name, timestamp)
+                    
+                    # Collect video frame
+                    if has_camera and isinstance(obs, dict) and "camera" in obs:
+                        if "rgb" in obs["camera"]:
+                            frame_img = obs["camera"]["rgb"]
+                            if hasattr(frame_img, 'numpy'):
+                                frame_img = frame_img.numpy()
+                            frame_img = np.transpose(frame_img, (1, 2, 0))
+                            frame_img = (frame_img * 255).astype(np.uint8)
+                            frames.append(frame_img)
+                    
+                    step_count += 1
+                    
+                    # Log teleoperation control info if available
+                    if info.get("teleop_override", 0):
+                        logger.debug(
+                            f"Step {step_count}: Teleoperation action executed: {action}"
+                        )
+                    
+                    if step_count % 100 == 0:
+                        logger.info(f"Collected {step_count} frames...")
+                    
+                    # Check for episode termination from teleoperation
+                    if info.get("teleop_terminate_episode", False):
+                        logger.info("Episode terminated by teleoperation command")
+                        break
+                
+            except KeyboardInterrupt:
+                logger.info("Episode collection interrupted by user")
+                if step_count == 0:
+                    continue
+            
+            logger.info(f"Episode completed with {step_count} frames")
+            
+            # Save the episode to dataset
+            if step_count > 0:
                 dataset.save_episode()
                 successful_episodes += 1
-                logger.info(f"Episode {episode_idx + 1} saved successfully")
+                logger.info(f"Episode {episode_idx + 1} saved to dataset successfully")
+                
+                # Save video if enabled (in same folder as dataset)
+                if has_camera and frames:
+                    video_path = output_path / f"episode_{episode_idx+1:03d}.mp4"
+                    save_video(frames, video_path, args.video_fps)
+                    logger.info(f"Saved {len(frames)} frames to {video_path}")
             else:
-                logger.error(f"Failed to collect episode {episode_idx + 1}")
+                logger.error(f"Failed to collect episode {episode_idx + 1} - no frames collected")
                 
     except KeyboardInterrupt:
         logger.info("Collection interrupted by user")

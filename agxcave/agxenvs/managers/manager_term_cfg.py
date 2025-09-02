@@ -170,3 +170,16 @@ class CostTermCfg(ManagerTermBaseCfg):
 
     func: Callable[..., torch.Tensor] = MISSING
     weight: float = MISSING                 # 0 ⇒ term ignored
+
+
+# -----------------------------------------------------------------------------#
+#  Teleoperation                                                                      #
+# -----------------------------------------------------------------------------#
+
+@configclass
+class CurriculmTermCfg(ManagerTermBaseCfg):
+    """
+    Computes one scalar reward term.
+    """
+    func: Callable[..., float | dict[str, float] | None] = MISSING
+

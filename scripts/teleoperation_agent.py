@@ -17,7 +17,7 @@ logger = logging.getLogger(__name__)
 # ---------------------------------------------------------------- main
 parser = argparse.ArgumentParser()
 parser.add_argument("--task", required=True, help="AGX task name")
-parser.add_argument("--episodes", type=int, default=5)
+parser.add_argument("--num_episodes", type=int, default=5)
 parser.add_argument(
     "agx_args",
     nargs=argparse.REMAINDER,
@@ -35,8 +35,8 @@ cfg = parse_env_cfg(args.task, device="cpu", headless=False, render_mode="human"
 env = gym.make(args.task, cfg=cfg, agx_args=args.agx_args)
 
 # Main training loop
-for ep in range(args.episodes):
-    logger.info(f"Starting episode {ep + 1}/{args.episodes}")
+for ep in range(args.num_episodes):
+    logger.info(f"Starting episode {ep + 1}/{args.num_episodes}")
     obs, info = env.reset()
 
     done = False

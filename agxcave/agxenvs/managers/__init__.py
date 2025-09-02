@@ -24,6 +24,7 @@ from .termination_manager import TerminationManager
 from .cost_manager import CostManager
 from .command_manager import CommandManager
 from .event_manager import EventManager
+from .curriculum_manager import CurriculumManager
 from .action_manager import ActionTerm
 from .command_manager import CommandTerm
 from .teleopeartion_manger import TeleoperationManager

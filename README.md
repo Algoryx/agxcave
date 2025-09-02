@@ -22,7 +22,7 @@ source /opt/Algoryx/AGX-2.40.1.1/setup_env.bash
 #### 2a) Activate and activate (conda)
 ```bash
 # Create an environment (name as you like) using the same python version as AGX (check with agxViewer --version)
-conda create -n agxcave python=3.xx
+conda create -n env_agx python=3.xx
 conda activate env_agx
 ```
 
@@ -61,12 +61,12 @@ AGXCave environments can be launched in two ways:
 Run teleoperation while capturing video:
 
 ```bash
-python scripts/teleoperation_agent.py --task Rock-Capturing-v0 --episodes 1 -- --captureVideo 1
+python scripts/teleoperation_agent.py --task AgxCave-Rock-Capturing-v0 --num_episodes 1 -- --captureVideo 1
 ```
 
 Run the random agent headless:
 ```bash
-python scripts/random_agent.py --task Rock-Capturing-v0 --episodes 5 --headless
+python scripts/random_agent.py --task AgxCave-Rock-Capturing-v0 --num_episodes 5 --headless
 ```
 
 Train the agent with `saferl` package:
@@ -92,7 +92,7 @@ Train a basic RL agent on the Rock-Capturing environment:
 
 ```bash
 python scripts/reinforcement_learning/sb3/train.py \
-  --task Rock-Capturing-v0 \
+  --task AgxCave-Rock-Capturing-v0 \
   --headless \
   --logger wandb \
   --num_envs 16 \
@@ -102,7 +102,7 @@ python scripts/reinforcement_learning/sb3/train.py \
 
 
 **Training Configuration**
-- `--task`: Environment name (e.g., `Rock-Capturing-v0`)
+- `--task`: Environment name (e.g., `AgxCave-Rock-Capturing-v0`)
 - `--headless`: Run without graphics for faster training
 - `--num_envs`: Number of parallel environments (default: 1, recommended: 16+)
 - `--device`: Compute device (`cpu`, `cuda`, or `auto`)
@@ -124,7 +124,7 @@ Evaluate your trained policy:
 
 ```bash
 python scripts/reinforcement_learning/sb3/train.py \
-  --task Rock-Capturing-Easy-v0 \
+  --task AgxCave-Rock-Capturing-Easy-v0 \
   --load_run rock_capturing_sb3/2025-09-01_10-31-06  \
   --checkpoint 1120000 \
   --normalize \
@@ -149,15 +149,15 @@ We added `LeRobot` support to our package, so you can collect data from the env 
 To test the data collection script, you can collect data using a random policy:
 ```
 python scripts/imitation_learning/data_collection/collect_random_lerobot_dataset.py \
-    --task Rock-Capturing-v0 \
+    --task AgxCave-Rock-Capturing-v0 \
     --dataset_name agx_demo_random_1 \
     --num_episodes 5
 ```
 
 To collect an expert dataset using the integrated teleoperation manager:
 ```
-python scripts/imitation_learning/data_collection/collect_teleoperation_lerobot_dataset.py \
-    --task Rock-Capturing-v0 \
+python scripts/imitation_learning/data_collection/collect_human_lerobot_dataset.py \
+    --task Rock-Capturing-Joystick-v0 \
     --dataset_name agx_demo_expert_1 \
     --num_episodes 5
 ```
@@ -166,4 +166,4 @@ For more information about LeRobot, visit: https://github.com/huggingface/lerobo
 
 ## Support
 - Ensure AGX is properly licensed and sourced before running
-- Tested primarily on Ubuntu 22.04 LTS and 24.04 LTS.
+- Tested primarily on Ubuntu 22/24.
