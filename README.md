@@ -171,4 +171,4 @@ For more information about LeRobot, visit: https://github.com/huggingface/lerobo
 
 ## Support
 - Ensure AGX is properly licensed and sourced before running
-- Tested primarily on Ubuntu 22/24.
+- Tested primarily on Ubuntu 22.04 LTS and 24.04 LTS.
