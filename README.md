@@ -61,17 +61,19 @@ AGXCave environments can be launched in two ways:
 Run teleoperation while capturing video:
 
 ```bash
-python scripts/teleoperation_agent.py --task AgxCave-Rock-Capturing-v0 --num_episodes 1 -- --captureVideo 1
+python scripts/teleoperation_agent.py \
+    --task AgxCave-Rock-Capturing-v0 \
+    --device joystick \
+    --num_episodes 3 \
+    --video
 ```
 
 Run the random agent headless:
 ```bash
-python scripts/random_agent.py --task AgxCave-Rock-Capturing-v0 --num_episodes 5 --headless
-```
-
-Train the agent with `saferl` package:
-```bash
-python scripts/reinforcement_learning/saferl/train.py
+python scripts/random_agent.py \
+    --task AgxCave-Rock-Capturing-v0 \
+    --num_episodes 3 \
+    --headless
 ```
 
 ### Available enviroments

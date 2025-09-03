@@ -1,52 +1,79 @@
 # Karam Daaboul | daaboul@fzi.de
-# Viktor Wiberg | viktor.wiberg@algoryx.com
 
 import argparse
+import importlib
 import logging
+import os
 import gymnasium as gym
-
 from agxcave.agxenvs.utils.parse_cfg import parse_env_cfg
-import agxcave.agxtasks  # registers tasks
+import agxcave.agxtasks
 
-
-logging.basicConfig(level=logging.DEBUG, force=True)
-
+logging.basicConfig(level=logging.INFO, force=True)
 logger = logging.getLogger(__name__)
 
-
-# ---------------------------------------------------------------- main
-parser = argparse.ArgumentParser()
-parser.add_argument("--task", required=True, help="AGX task name")
-parser.add_argument("--num_episodes", type=int, default=5)
-parser.add_argument(
-    "agx_args",
-    nargs=argparse.REMAINDER,
-    help=(
-        "All remaining flags after '--' go to AGX. \n"
-        "For example: -- --useShadows --captureVideo 1. \n"
-        "See agxViewer --help for available agx args."
-    ),
-)
+parser = argparse.ArgumentParser(description="AGX Cave Teleoperation Agent")
+parser.add_argument("--task", required=True, help="AGX task name (e.g., AgxCave-Rock-Capturing-Vision-v0)")
+parser.add_argument("--device", choices=["keyboard", "joystick"], default="joystick", 
+                    help="Teleoperation device type")
+parser.add_argument("--num_episodes", type=int, default=3, help="Number of episodes")
+parser.add_argument("--video", action="store_true", default=False, help="Record video during evaluation")
+parser.add_argument("--video_dir", type=str, default="teleoperation_runs/video", help="Directory to save videos")
+parser.add_argument("agx_args", nargs=argparse.REMAINDER,
+                    help="Additional AGX arguments (e.g., -- --useShadows)")
 
 args = parser.parse_args()
 
-# Parse config and create environment
+# Setup video recording if requested
+run_dir = "teleoperation_runs"
+agx_args = list(args.agx_args) if args.agx_args else []
+
+if args.video:
+    video_dir = args.video_dir
+    os.makedirs(video_dir, exist_ok=True)
+    video_path = os.path.join(video_dir, "output")
+    
+    if "--captureVideo" not in agx_args:
+        agx_args.extend(["--captureVideo", "1"])
+    if "--videoName" not in agx_args:
+        agx_args.extend(["--videoName", video_path])
+
+# Create environment configuration
 cfg = parse_env_cfg(args.task, device="cpu", headless=False, render_mode="human")
-env = gym.make(args.task, cfg=cfg, agx_args=args.agx_args)
 
-# Main training loop
-for ep in range(args.num_episodes):
-    logger.info(f"Starting episode {ep + 1}/{args.num_episodes}")
+# Load teleoperation config from registry
+task_spec = gym.spec(args.task)
+teleop_entry_point = task_spec.kwargs.get("teleoperation_cfg_entry_point")
+
+if teleop_entry_point:
+    teleop_module = importlib.import_module(teleop_entry_point)
+    if hasattr(teleop_module, 'create_env_cfg_with_teleoperation'):
+        cfg = teleop_module.create_env_cfg_with_teleoperation(cfg, args.device)
+        logger.info(f"Teleoperation enabled: {args.device}")
+    else:
+        logger.error("Teleoperation module missing create_env_cfg_with_teleoperation")
+        exit(1)
+else:
+    logger.error(f"No teleoperation config for task: {args.task}")
+    exit(1)
+
+env = gym.make(args.task, cfg=cfg, agx_args=agx_args)
+
+# Run episodes
+for episode in range(args.num_episodes):
+    logger.info(f"Episode {episode + 1}/{args.num_episodes}")
     obs, info = env.reset()
-
+    
+    step_count = 0
+    total_reward = 0
     done = False
+    
     while not done:
-        # Pass None to use keyboard control
-        obs, rew, term, trunc, info = env.step(None)
-        done = term or trunc
+        obs, reward, terminated, truncated, info = env.step(None)
+        done = terminated or truncated
+        step_count += 1
+        total_reward += reward
+    
+    logger.info(f"Episode complete: {step_count} steps, reward: {total_reward:.2f}")
 
-        # Print keyboard control info if available
-        if info.get("keyboard_override", 0):
-            logger.info(f"Keyboard action: {info.get('keyboard_action')}")
-
+logger.info("Teleoperation session complete")
 env.close()
