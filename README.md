@@ -81,14 +81,13 @@ To list all tasks registered under AGXCave run:
 python scripts/list_tasks.py
 ```
 
-
 ### Reinforcement Learning
 
-We added `stable-baselines3` support to our package, so you can train RL agents using popular algorithms like PPO, SAC, and DQN.
+We've integrated `stable-baselines3` support into our package, enabling you to train RL agents using popular algorithms like PPO, SAC, and DQN.
 
 #### Training a Model
 
-Train a basic RL agent on the Rock-Capturing environment:
+Train an RL agent on the Rock-Capturing environment:
 
 ```bash
 python scripts/reinforcement_learning/sb3/train.py \
@@ -101,45 +100,57 @@ python scripts/reinforcement_learning/sb3/train.py \
 ```
 
 
-**Training Configuration**
+**Configuration Parameters**
+
+**Basic Settings**
+
 - `--task`: Environment name (e.g., `AgxCave-Rock-Capturing-v0`)
 - `--headless`: Run without graphics for faster training
-- `--num_envs`: Number of parallel environments (default: 1, recommended: 16+)
+- `--num_envs`: Number of parallel environments (default: 1, **recommended: 16+** for optimal performance)
 - `--device`: Compute device (`cpu`, `cuda`, or `auto`)
-- `--logger`: Logging backend options:
-  - `wandb`: Weights & Biases (recommended for experiments)
-  - `tensorboard`: TensorBoard logging
-  - `none`: No logging
-- `--video`: Enable video recording during training
-- `--video_interval`: Record video every N episodes (default: 100)
-- `--video_length`: Video length in steps (default: 200)
 - `--save_freq`: Save checkpoints every N × num_envs steps
 
+**Logging Options**
+
+- `--logger`: Choose your logging backend:
+    - `wandb`: Weights \& Biases (**recommended** for experiment tracking)
+    - `tensorboard`: TensorBoard logging
+    - `none`: Disable logging
+
 **Advanced Options**
-- `--normalize`: Normalize the observation space using `VecNormalize`
+
+- `--normalize`: Normalize observation space using `VecNormalize`
+
+> **Note**: Video logging during training is not currently supported.
 
 #### Evaluating a Trained Model
 
 Evaluate your trained policy:
 
 ```bash
-python scripts/reinforcement_learning/sb3/train.py \
+python scripts/reinforcement_learning/sb3/play.py \
   --task AgxCave-Rock-Capturing-Easy-v0 \
-  --load_run rock_capturing_sb3/2025-09-01_10-31-06  \
+  --load_run 2025-09-01_10-31-06 \
   --checkpoint 1120000 \
-  --normalize \
   --video
 ```
 
-**Required Parameters**
-- `--task`: Environment to evaluate (if not specified, uses task from training config)
-- `--num_episodes`: Number of episodes to run (default: 10)
+
+**Evaluation Parameters**
+
+**Required**
+
 - `--load_run`: Run directory path relative to `logs/sb3/` (e.g., `rock_capturing_sb3/2025-09-01_10-31-06`)
 - `--checkpoint`: Checkpoint step number (e.g., `1120000`)
+- `--task`: Environment to evaluate (if not specified, uses task from training config)
+
+**Optional**
+- `--num_episodes`: Number of episodes to run (default: 10)
 - `--deterministic`: Use deterministic policy without exploration (default: False)
 - `--device`: Compute device - `cpu` or `cuda` (default: `cpu`)
 - `--video`: Record evaluation videos (default: False)
-- `--normalize`: Set true to use VecNormalize with corresponding `.pkl` file (default: False)
+
+> **Note**: If you used the `--normalize` flag during training, the evaluation script will automatically detect and load the normalization parameters from the corresponding `.pkl` file at your checkpoint.
 
 
 ### Imitation Learning
@@ -147,7 +158,7 @@ python scripts/reinforcement_learning/sb3/train.py \
 We added `LeRobot` support to our package, so you can collect data from the env and the collected data will be saved in `LeRobot` format, so you can train your policy directly with the algorithms available in `LeRobot` like Diffusion Policy and action chunking.
 
 To test the data collection script, you can collect data using a random policy:
-```
+```bash
 python scripts/imitation_learning/data_collection/collect_random_lerobot_dataset.py \
     --task AgxCave-Rock-Capturing-v0 \
     --dataset_name agx_demo_random_1 \
@@ -155,7 +166,7 @@ python scripts/imitation_learning/data_collection/collect_random_lerobot_dataset
 ```
 
 To collect an expert dataset using the integrated teleoperation manager:
-```
+```bash
 python scripts/imitation_learning/data_collection/collect_human_lerobot_dataset.py \
     --task Rock-Capturing-Joystick-v0 \
     --dataset_name agx_demo_expert_1 \

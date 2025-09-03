@@ -16,14 +16,24 @@ import agxcave.agxtasks  # noqa: F401 - task registration
 
 def add_play_args(parser):
     parser.add_argument("--task", type=str, default=None, help="Name of the task.")
-    parser.add_argument("--load_run", type=str, required=True, help="Run directory path (e.g., rock_capturing_sb3/2025-09-01_11-01-50)")
+    parser.add_argument("--load_run", type=str, required=True, help="Run timestamp (e.g., 2025-09-01_10-31-06)")
     parser.add_argument("--checkpoint", type=str, required=True, help="Checkpoint step number (e.g., 768000)")
     parser.add_argument("--num_episodes", type=int, default=10, help="Number of episodes to evaluate")
     parser.add_argument("--video", action="store_true", default=False, help="Record video during evaluation")
     parser.add_argument("--deterministic", action="store_true", default=False, help="Use deterministic policy")
     parser.add_argument("--device", type=str, default="cpu", choices=["cpu", "cuda"], help="Device to run on")
-    parser.add_argument("--normalize", action="store_true", default=False, help="Use VecNormalize with corresponding pkl file")
     parser.add_argument("agx_args", nargs=argparse.REMAINDER, help="Additional AGX arguments")
+
+def task_name_to_folder(task_name):
+    """Convert task name to folder name format.
+    Example: AgxCave-Rock-Capturing-Easy-v0 -> rock_capturing_easy_sb3
+    """
+    # Remove AgxCave- prefix and -v0 suffix
+    name = task_name.replace("AgxCave-", "").replace("-v0", "")
+    # Convert to lowercase and replace hyphens with underscores
+    name = name.lower().replace("-", "_")
+    # Add sb3 suffix
+    return f"{name}_sb3"
 
 
 parser = argparse.ArgumentParser(description="Evaluate trained SB3 agent in AGX Cave environments.")
@@ -37,17 +47,25 @@ def main(env_cfg, agent_cfg):
     cfg = parse_env_cfg(task_name, device="cpu", headless=False, render_mode="human")
     
     # Construct paths from simplified arguments
-    run_dir = os.path.join("logs/sb3", args_cli.load_run)
+    folder_name = task_name_to_folder(task_name)
+    run_dir = os.path.join("logs/sb3", folder_name, args_cli.load_run)
     checkpoint_path = os.path.join(run_dir, f"model_checkpoint_{args_cli.checkpoint}_steps.zip")
     vec_normalize_path = os.path.join(run_dir, f"vec_normalize_{args_cli.checkpoint}_steps.pkl")
+    
+    print(f"Auto-generated folder: {folder_name}")
+    print(f"Full run directory: {run_dir}")
     
     # Verify checkpoint exists
     if not os.path.exists(checkpoint_path):
         raise FileNotFoundError(f"Checkpoint not found: {checkpoint_path}")
     
-    # Check if normalize file exists when --normalize is used
-    if args_cli.normalize and not os.path.exists(vec_normalize_path):
-        raise FileNotFoundError(f"VecNormalize file not found: {vec_normalize_path}")
+    # Auto-detect if normalization was used during training
+    use_normalize = os.path.exists(vec_normalize_path)
+    if use_normalize:
+        print(f"Found VecNormalize file: {vec_normalize_path}")
+        print("Using normalization during evaluation.")
+    else:
+        print("No VecNormalize file found. Training was not normalized.")
     
     agx_args = list(args_cli.agx_args) if args_cli.agx_args else []
     if args_cli.video:
@@ -64,7 +82,7 @@ def main(env_cfg, agent_cfg):
     wrapped_env = EpisodeStatsWrapper(base_env)
     env = DummyVecEnv([lambda: wrapped_env])
     
-    if args_cli.normalize:
+    if use_normalize:
         env = VecNormalize(
             env,
             training=False,
