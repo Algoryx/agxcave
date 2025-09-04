@@ -1,4 +1,0 @@
-Scene is Physics3D.System:
-    terrain is ForwarderTerrain
-    forwarder is Forwarder895:
-        local_transform.position.z: 1.0

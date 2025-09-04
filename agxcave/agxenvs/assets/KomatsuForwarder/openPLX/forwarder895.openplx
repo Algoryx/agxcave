@@ -20,6 +20,9 @@ FowarderCylinder is Physics3D.System:
 
 Forwarder895 is Forwarder895Basic:
     with ForwarderSignalInterfaceTrait
+
+    local_transform.position.z: 1.0
+
     # Front Tires
     FrontTire_fr:
         FrontTire_fr_CollisionCylinder_1.material: TireMaterial

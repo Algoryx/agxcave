@@ -25,9 +25,9 @@ class RockCapturingEasyEnvCfg(RockCapturingEnvCfg):
         
         # Fixed robot starting position for consistency
         self.events.randomize_attachment.params["position_range"] = {
-            "Scene.excavator.RightBoomPrismatic": (0.05, 0.33998),  
-            "Scene.excavator.ArmPrismatic": (-0.65, 0.0),          
-            "Scene.excavator.BucketPrismatic": (-0.6, -0.4),          
+            "RightBoomPrismatic": (0.05, 0.33998),  
+            "ArmPrismatic": (-0.65, 0.0),          
+            "BucketPrismatic": (-0.6, -0.4),          
         }
 
         self.terminations.max_steps.params["limit"] = 1000

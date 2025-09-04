@@ -36,28 +36,23 @@ class Forwarder895(Articulation):
     """
 
     cfg: KomatsuForwarderCfg
-    model_path: str
     signals: Signals
     materials: Dict[str, agx.Material]
     bogies: list[WheelBogie]
     tool: EndEffector
 
     def __init__(self, cfg: KomatsuForwarderCfg, sim=None):
-        self._model_name: str = "Scene.forwarder"
         super().__init__(cfg, sim)
 
     def _initialize_impl(self):
 
-        self.model_path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "openPLX")
-        scene_result = application().loadOpenPlxFile(
-            os.path.join(self.model_path, "forwarder_scene.openplx"), root()
-        )
-        self._assembly = scene_result.assembly().getAssembly(self._model_name)
+        model_result = application().loadOpenPlxFile(str(self.cfg.plx_model_path), root())
+        self._assembly = model_result.assembly()
 
         positions = ["fl", "fr", "rl", "rr"]
-        self.bogies = [WheelBogie(p, self._model_name, self._assembly) for p in positions]
+        self.bogies = [WheelBogie(p, self.cfg.plx_model_name, self._assembly) for p in positions]
 
-        front_frame = self._assembly.getRigidBody(self._model_name + ".FrontFrame")
+        front_frame = self._assembly.getRigidBody(self.cfg.plx_model_name + ".FrontFrame")
         # Transform of front_frame is a bit twisted for some reason, this is the transform needed to
         # get the observer frame straight
         transform = agx.AffineMatrix4x4(
@@ -84,14 +79,14 @@ class Forwarder895(Articulation):
         )
 
         # Reference body for reconfiguration and bucket for convenience
-        self.ref_body = self._assembly.getRigidBody("Scene.forwarder.FrontFrame")  # type: ignore
-        self.tool = EndEffector(f"{self._model_name}.Gripper", "gripper_material")
-        self.signals = Signals(self.sim, scene_result, self.cfg.signal_interface_name)
+        self.ref_body = self._assembly.getRigidBody(f"{self.cfg.plx_model_name}.FrontFrame")  # type: ignore
+        self.tool = EndEffector(f"{self.cfg.plx_model_name}.Gripper", "gripper_material")
+        self.signals = Signals(self.sim, model_result, self.cfg.plx_signal_interface_name)
 
         self.engine_control = EngineControl(self.signals, self.imu)
         self.sim.add(self.engine_control)
 
-        self.rear_frame = self._assembly.getRigidBody(self._model_name + ".RearFrame")
+        self.rear_frame = self._assembly.getRigidBody(self.cfg.plx_model_name + ".RearFrame")
 
         self.loads = self.setup_load()
         self.remove_load()
@@ -138,7 +133,7 @@ class Forwarder895(Articulation):
         temp_sim = agxSDK.Simulation()
         data = SimulationFile(simulation=temp_sim, root=root())
         load_assembly = agxSDK.Assembly()
-        load_dir = os.path.join(os.path.dirname(__file__), 'Load.agx')
+        load_dir = os.path.join(os.path.dirname(__file__), "Load.agx")
         if not data.load(load_dir, parent=load_assembly):
             raise FileNotFoundError(f"Unable to load load model: {load_dir}")
 
@@ -180,8 +175,7 @@ class Forwarder895(Articulation):
                 load_inds = [0]
         for i in load_inds:
             self.loads[i].setEnable(False)
-            for geom in self.loads[i].getGeometries():
+            for geom in self.loads[i].getGeometries():  # type: ignore
                 node = agxOSG.findGeometryNode(geom, root())
                 if node:
                     node.removeFromParents()
-

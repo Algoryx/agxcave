@@ -1,5 +1,5 @@
 trait ExcavatorSignalInterfaceTrait:
-    rl_interface is Physics.Signals.SignalInterface:
+    signal_interface is Physics.Signals.SignalInterface:
         enable: true
 
         # ----------- output signals ------------

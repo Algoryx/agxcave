@@ -142,11 +142,11 @@ class EventsCfg:
         params={
             "asset_cfg": SceneEntityCfg(name="robot"),  # name from SceneCfg
             "position_range": {
-                "Scene.excavator.RightBoomPrismatic": (0.15, 0.15),
-                "Scene.excavator.ArmPrismatic": (0.4, 0.4),
-                "Scene.excavator.BucketPrismatic": (0, 0),
-                "Scene.excavator.RightTiltPrismatic": (0, 0),
-                "Scene.excavator.TiltRotHinge": (0, 0),
+                "RightBoomPrismatic": (0.15, 0.15),
+                "ArmPrismatic": (0.4, 0.4),
+                "BucketPrismatic": (0, 0),
+                "RightTiltPrismatic": (0, 0),
+                "TiltRotHinge": (0, 0),
             },
         },
     )

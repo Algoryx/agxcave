@@ -22,6 +22,7 @@ from agxcave.agxenvs.sensors import CameraSensorCfg
 from agxcave.agxenvs.assets.KomatsuExcavator.komatsu_excavator_cfg import (
     KOMATSU_EXCAVATOR_CFG,
 )
+from agxcave.agxenvs.assets.KomatsuExcavator.komatsu_excavator import KomatsuExcavator
 from agxcave.agxenvs.assets import MeshObjectCfg
 import agxcave.agxenvs.assets.KomatsuExcavator.control_signals as ctrl_sgns
 from agxcave.agxenvs.terrains import TerrainModelCfg
@@ -114,11 +115,11 @@ class ObservationsCfg:
             func=mdp.joint_effort_norm,
             params={
                 "joint_motor_names": [
-                    "Scene.excavator.left_boom_cyl.cyl_motor",
-                    "Scene.excavator.arm_cyl.cyl_motor",
-                    "Scene.excavator.bucket_cyl.cyl_motor",
-                    "Scene.excavator.bucket_rot_motor",
-                    "Scene.excavator.left_tilt_cyl.cyl_motor",
+                    f"{KOMATSU_EXCAVATOR_CFG.plx_model_name}.left_boom_cyl.cyl_motor",
+                    f"{KOMATSU_EXCAVATOR_CFG.plx_model_name}.arm_cyl.cyl_motor",
+                    f"{KOMATSU_EXCAVATOR_CFG.plx_model_name}.bucket_cyl.cyl_motor",
+                    f"{KOMATSU_EXCAVATOR_CFG.plx_model_name}.bucket_rot_motor",
+                    f"{KOMATSU_EXCAVATOR_CFG.plx_model_name}.left_tilt_cyl.cyl_motor",
                 ],
             },
         )

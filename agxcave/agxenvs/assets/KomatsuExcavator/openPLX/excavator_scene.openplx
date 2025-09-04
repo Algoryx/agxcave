@@ -1,4 +1,0 @@
-Scene is Physics3D.System:
-    terrain is ExcavatorTerrain
-    excavator is KomatsuExcavator:
-        local_transform.position.z: 0.1

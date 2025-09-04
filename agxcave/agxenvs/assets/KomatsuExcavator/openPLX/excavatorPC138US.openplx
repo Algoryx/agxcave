@@ -18,6 +18,8 @@ ExcavatorCylinder is Physics3D.System:
 KomatsuExcavator is KomatsuExcavatorBasic:
     with ExcavatorSignalInterfaceTrait
 
+    local_transform.position.z: 0.1
+
     BucketPrismatic:
         position_output.enabled: true
         velocity_output.enabled: true

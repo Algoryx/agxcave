@@ -62,7 +62,7 @@ class RockCapturingSceneCfg(InteractiveSceneCfg):
     track_terrain_cm = TRACK_TERRAIN_CFG
     stone_terrain_cm = STONE_TERRAIN_CFG
     stone_particle_cm = STONE_PARTICLE_CFG
-    
+
     # Target position
     target_position = (0.2, 4.0, 2.0)
 
@@ -220,11 +220,11 @@ class ObservationsCfg:
             func=mdp.joint_effort_norm,
             params={
                 "joint_motor_names": [
-                    "Scene.excavator.left_boom_cyl.cyl_motor",
-                    "Scene.excavator.arm_cyl.cyl_motor",
-                    "Scene.excavator.bucket_cyl.cyl_motor",
-                    "Scene.excavator.bucket_rot_motor",
-                    "Scene.excavator.left_tilt_cyl.cyl_motor",
+                    f"{KOMATSU_EXCAVATOR_CFG.plx_model_name}.left_boom_cyl.cyl_motor",
+                    f"{KOMATSU_EXCAVATOR_CFG.plx_model_name}.arm_cyl.cyl_motor",
+                    f"{KOMATSU_EXCAVATOR_CFG.plx_model_name}.bucket_cyl.cyl_motor",
+                    f"{KOMATSU_EXCAVATOR_CFG.plx_model_name}.bucket_rot_motor",
+                    f"{KOMATSU_EXCAVATOR_CFG.plx_model_name}.left_tilt_cyl.cyl_motor",
                 ],
             },
         )
@@ -292,11 +292,11 @@ class EventsCfg:
         params={
             "asset_cfg": SceneEntityCfg(name="robot"),
             "position_range": {
-                "Scene.excavator.RightBoomPrismatic": (0.15, 0.15),
-                "Scene.excavator.ArmPrismatic": (0.4, 0.4),
-                "Scene.excavator.BucketPrismatic": (0, 0),
-                "Scene.excavator.RightTiltPrismatic": (0, 0),
-                "Scene.excavator.TiltRotHinge": (0, 0),
+                f"{KOMATSU_EXCAVATOR_CFG.plx_model_name}.RightBoomPrismatic": (0.15, 0.15),
+                f"{KOMATSU_EXCAVATOR_CFG.plx_model_name}.ArmPrismatic": (0.4, 0.4),
+                f"{KOMATSU_EXCAVATOR_CFG.plx_model_name}.BucketPrismatic": (0, 0),
+                f"{KOMATSU_EXCAVATOR_CFG.plx_model_name}.RightTiltPrismatic": (0, 0),
+                f"{KOMATSU_EXCAVATOR_CFG.plx_model_name}.TiltRotHinge": (0, 0),
             },
         },
     )

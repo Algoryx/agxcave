@@ -11,7 +11,7 @@ import agxOSG
 import agxTerrain
 
 from agxPythonModules.utils.numpy_utils import wrap_vector_as_numpy_array
-from agxPythonModules.utils.environment import simulation
+from agxPythonModules.utils.environment import simulation, root
 
 from agxcave.agxenvs.scene.materials.contact_material_cfg import TerrainMaterialVariant
 from .heightfield import build_height_fn
@@ -42,7 +42,10 @@ class TerrainModel:
         self.cfg = cfg
         self.sim = sim or simulation()
         self.osg_root = osg_root
-        self.terrain: agxTerrain.Terrain = agxTerrain.Terrain.find(sim, "Scene.terrain")
+        self.terrain: agxTerrain.Terrain = agxTerrain.Terrain(
+            cfg.num_elements_x, cfg.num_elements_y, cfg.element_size, cfg.max_depth
+        )
+        sim.add(self.terrain)
 
         # initialize and cache heights from func and load terrain material
         self._initial_heights = self.init_heightfield()
@@ -78,10 +81,11 @@ class TerrainModel:
     @property
     def renderer(self) -> agxOSG.TerrainVoxelRenderer:
         if not hasattr(self, "_renderer"):
-            r = agxOSG.TerrainVoxelRenderer.find(self.terrain, simulation())
+            r = agxOSG.TerrainVoxelRenderer(self.terrain, root())
             r.setRenderCompaction(self.cfg.render_compaction)
             r.setRenderHeights(self.cfg.render_heights, agx.RangeReal(-1.25, 1.25))
             self._renderer = r
+            self.sim.add(r)
         return self._renderer
 
     def reset(self):
@@ -104,8 +108,6 @@ class TerrainModel:
             mat_type = self._MATERIAL_MAP[variant]
         except KeyError as e:
             allowed = ", ".join(self._MATERIAL_MAP)
-            raise ValueError(
-                f"Unknown variant {variant!r}; choose one of {allowed}"
-            ) from e
+            raise ValueError(f"Unknown variant {variant!r}; choose one of {allowed}") from e
 
         return self.terrain.getMaterial(mat_type)  # type: ignore

@@ -26,7 +26,6 @@ logger = logging.getLogger(__name__)
 class KomatsuExcavator(Articulation):
 
     cfg: KomatsuExcavatorCfg
-    model_path: str
     signals: Signals
     bucket_body: agx.RigidBody
     materials: Dict[str, agx.Material]
@@ -39,26 +38,23 @@ class KomatsuExcavator(Articulation):
     def _initialize_impl(self):
 
         # Load OpenPLX scene
-        self.model_path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "openPLX")
-        scene_result = application().loadOpenPlxFile(
-            os.path.join(self.model_path, "excavator_scene.openplx"), root()
-        )
-        self._assembly = scene_result.assembly().getAssembly("Scene.excavator")
+        model_result = application().loadOpenPlxFile(str(self.cfg.plx_model_path), root())
+        self._assembly = model_result.assembly().get()
 
         # add signals attribute and reconfigure request
-        self.signals = Signals(simulation(), scene_result, self.cfg.signal_interface_name)
+        self.signals = Signals(self.sim, model_result, self.cfg.plx_signal_interface_name)
 
         # Reference body for reconfiguration and bucket for convenience
-        self.ref_body = self._assembly.getRigidBody("Scene.excavator.Body")  # type: ignore
+        self.ref_body = self._assembly.getRigidBody(f"{self.cfg.plx_model_name}.Body")  # type: ignore
         g_observer = self._set_bucket_tip()
-        self.tool = EndEffector("Scene.excavator.Bucket", "bucket_material", g_observer)
+        self.tool = EndEffector(f"{self.cfg.plx_model_name}.Bucket", "bucket_material", g_observer)
         self.tracks = self._setup_tracks()
 
         # Cache constraints, bodies and transforms
         self._bodies = self._collect_bodies()
         self._constraints = list(self._assembly.getConstraints())  # type: ignore
 
-        b1 = simulation().getObserver("Scene.excavator.Body.B1_ObserverBase")
+        b1 = simulation().getObserver(f"{self.cfg.plx_model_name}.Body.B1_ObserverBase")
         self.imu = InertialMeasurementUnit(b1)  # type: ignore
 
         if self.cfg.init_joint_pos:
@@ -86,7 +82,7 @@ class KomatsuExcavator(Articulation):
 
     def _set_bucket_tip(self):
         # get transform for cutting vector
-        observer = simulation().getObserver("Scene.excavator.Bucket.ForwardCutVector")
+        observer = simulation().getObserver(f"{self.cfg.plx_model_name}.Bucket.ForwardCutVector")
         body = observer.getRigidBody()  # type: ignore
         local_transform = observer.getLocalTransform()  # type: ignore
 
@@ -132,7 +128,7 @@ class KomatsuExcavator(Articulation):
     def _setup_materials(self) -> Dict[str, agx.Material]:
         # track material already exists
         mgr = self.sim.getMaterialManager()
-        track_material = mgr.getMaterial("excavator.ExcavatorTrackMaterial")
+        track_material = mgr.getMaterial(f"{self.cfg.plx_bundle_name}.ExcavatorTrackMaterial")
         assert track_material, "None type track material."
 
         return {"tool": self.tool.material, "tracks": track_material}
@@ -167,8 +163,8 @@ class KomatsuExcavator(Articulation):
 
         sim = simulation()
         track_ids = [
-            "Scene.excavator.right_track",
-            "Scene.excavator.left_track",
+            f"{self.cfg.plx_model_name}.right_track",
+            f"{self.cfg.plx_model_name}.left_track",
         ]
         tracks = [agxVehicle.Track.find(sim, tid) for tid in track_ids]
 
@@ -194,19 +190,21 @@ def build_scene():
 
     # pylint: disable=import-outside-toplevel
 
-    import agxTerrain
     import agxRender
     from agxcave.agxenvs.assets.KomatsuExcavator.komatsu_excavator_cfg import KOMATSU_EXCAVATOR_CFG
 
     # Read and set up forwarder from OpenPLX-file
     vehicle = KomatsuExcavator(KOMATSU_EXCAVATOR_CFG, simulation())
-    bucket_frame = simulation().getObserverFrame("Scene.excavator.Bucket.ForwardCutVector")
+    bucket_frame = simulation().getObserverFrame(
+        f"{vehicle.cfg.plx_model_name}.Bucket.ForwardCutVector"
+    )
     agxOSG.createVisual(bucket_frame, root(), 0.5)
     print(f"total mass: {vehicle.get_mass()} kg")
 
-    terrain: agxTerrain.Terrain = agxTerrain.Terrain.find(simulation(), "Scene.terrain")
-    success = terrain.loadLibraryMaterial("dirt_1")  # type: ignore
-    print("load terrain succes:", success)
+    from agxcave.agxenvs.terrains.terrain_model import TerrainModel
+    from agxcave.agxenvs.terrains.terrain_model_cfg import TerrainModelCfg
+
+    terrain = TerrainModel(TerrainModelCfg(), root(), simulation())
 
     # setup_contact_material(terrain, vehicle)
 
