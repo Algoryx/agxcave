@@ -1,0 +1,45 @@
+# SB3 PPO Configuration for Rock Capturing Task
+# Based on SafeRL configuration with appropriate SB3 adaptations
+
+# Environment settings
+num_envs: 10
+seed: 42
+device: "cuda"  # Use "cuda" if GPU available
+
+# Training parameters
+total_timesteps: 5000000  # 5M total timesteps
+learning_rate: !!float 3e-4
+policy: 'MlpPolicy'
+
+# PPO specific parameters (adapted from SafeRL config)
+n_steps: 240  # Steps per environment per update (24 * 10 envs = 240 total per update)
+batch_size: 64   # Mini-batch size for training (240/4 = 60, rounded to 64)
+n_epochs: 5      # Number of epochs per update (from SafeRL config)
+gamma: 0.99      # Discount factor
+gae_lambda: 0.95 # GAE lambda
+clip_range: !!float 0.2  # PPO clip range
+ent_coef: 0.01   # Entropy coefficient
+vf_coef: 0.5     # Value function coefficient (reduced from SafeRL's 1.0)
+max_grad_norm: 1.0  # Max gradient norm
+
+# Network architecture (adapted from SafeRL config)
+policy_kwargs: "dict(
+                  activation_fn=nn.ELU,
+                  net_arch=[512, 256, 128],
+                  squash_output=False,
+                )"
+
+# Normalization settings
+normalize_obs: true
+normalize_rewards: true
+clip_obs: 10.0
+clip_rewards: 10.0
+
+# Logging and saving
+experiment_name: "trenching_sb3"
+save_freq: 50000     # Save model every 50k steps
+log_interval: 10000  # Log every 10k steps
+
+# Evaluation settings
+eval_freq: 0         # Disable evaluation during training
+n_eval_episodes: 10

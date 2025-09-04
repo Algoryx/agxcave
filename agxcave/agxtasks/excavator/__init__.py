@@ -1,2 +1,64 @@
+import gymnasium as gym
 from .rock_capturing import *
-from .excavate import *
+from .trenching import *
+
+
+# wherever you register
+BASE = "agxcave.agxtasks.excavator"
+ROCK_CONFIG = f"{BASE}.rock_capturing.config"
+TRENCH_CONFIG = f"{BASE}.trenching.config"
+
+gym.register(
+    id="AgxCave-Rock-Capturing-v0",
+    entry_point="agxcave.agxenvs:ManagerBasedEnv",
+    disable_env_checker=True,
+    kwargs={
+        "env_cfg_entry_point": f"{ROCK_CONFIG}.rock_capturing_cfg:RockCapturingEnvCfg",
+        "sb3_cfg_entry_point": f"{ROCK_CONFIG}.agents:sb3_ppo_cfg.yaml",
+        "saferl_cfg_entry_point": f"{ROCK_CONFIG}.agents.saferl_ppo_cfg:BasePPORunnerCfg",
+        "teleoperation_cfg_entry_point": f"{BASE}.teleoperation_cfg",
+        },
+)
+
+gym.register(
+    id="AgxCave-Rock-Capturing-Easy-v0",
+    entry_point="agxcave.agxenvs:ManagerBasedEnv",
+    disable_env_checker=True,
+    kwargs={
+        "env_cfg_entry_point": f"{ROCK_CONFIG}.rock_capturing_easy_cfg:RockCapturingEasyEnvCfg",
+        "sb3_cfg_entry_point": f"{ROCK_CONFIG}.agents:sb3_ppo_cfg.yaml",
+        "teleoperation_cfg_entry_point": f"{BASE}.teleoperation_cfg",
+        },
+)
+
+gym.register(
+    id="AgxCave-Rock-Capturing-Vision-v0",
+    entry_point="agxcave.agxenvs:ManagerBasedEnv",
+    disable_env_checker=True,
+    kwargs={
+        "env_cfg_entry_point": f"{ROCK_CONFIG}.rock_capturing_vision_cfg:RockCapturingVisionEnvCfg",
+        "teleoperation_cfg_entry_point": f"{BASE}.teleoperation_cfg",
+        },
+)
+
+gym.register(
+    id="AgxCave-Trenching-v0",
+    entry_point="agxcave.agxenvs:ManagerBasedEnv",
+    disable_env_checker=True,
+    kwargs={
+        "env_cfg_entry_point": f"{TRENCH_CONFIG}.trenching_cfg:TrenchingEnvCfg",
+        "sb3_cfg_entry_point": f"{TRENCH_CONFIG}.agents:sb3_ppo_cfg.yaml",
+        "teleoperation_cfg_entry_point": f"{BASE}.teleoperation_cfg",
+        },
+)
+
+gym.register(
+    id="AgxCave-Trenching-Easy-v0",
+    entry_point="agxcave.agxenvs:ManagerBasedEnv",
+    disable_env_checker=True,
+    kwargs={
+        "env_cfg_entry_point": f"{TRENCH_CONFIG}.trenching_easy_cfg:TrenchingEasyEnvCfg",
+        "sb3_cfg_entry_point": f"{TRENCH_CONFIG}.agents:sb3_ppo_cfg.yaml",
+        "teleoperation_cfg_entry_point": f"{BASE}.teleoperation_cfg",
+        },
+)
