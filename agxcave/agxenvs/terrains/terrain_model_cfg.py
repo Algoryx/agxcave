@@ -42,6 +42,7 @@ class TerrainModelCfg:
     # ----- rendering -----
     render_heights: bool = False
     render_compaction: bool = True
+    render_particles: bool = True
 
 
 @configclass
