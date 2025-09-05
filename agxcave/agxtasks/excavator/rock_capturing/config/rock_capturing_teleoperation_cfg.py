@@ -1,0 +1,112 @@
+# Karam Daaboul | daaboul@fzi.de
+# Viktor Wiberg | viktor.wiberg@algoryx.com
+
+import agxSDK
+
+from agxcave.agxtasks.excavator.rock_capturing.config.rock_capturing_cfg import RockCapturingEnvCfg
+from agxcave.agxenvs.ui.teleop_cfg import JoystickControlCfg, KeyboardControlCfg
+from agxcave.agxenvs.utils.configclass import configclass
+from agxcave.agxenvs.scene.scene_decorator_cfg import SceneDecoratorCfg
+
+@configclass
+class JoystickCfg:
+    joytick_control = JoystickControlCfg(
+        joint_mappings={
+            "Boom": JoystickControlCfg.JointAxisMappingCfg(
+                axis_id   = 1,
+                doc       = "Boom - left stick up/down",
+                max_value = 0.5,
+                min_value = -0.5,
+                deadzone  = 0.1,
+            ),
+            "Arm": JoystickControlCfg.JointAxisMappingCfg(
+                axis_id   = 0,
+                doc       = "Arm - left stick left/right",
+                max_value = 1.0,
+                min_value = -1.0,
+                deadzone  = 0.1,
+            ),
+            "Bucket": JoystickControlCfg.JointAxisMappingCfg(
+                axis_id   = 4,        # change to 5 if your pad reports RT on axis 5
+                doc       = "Bucket curl - RT",
+                max_value = 1.0,
+                min_value = -1.0,      # trigger is one-sided
+                deadzone  = 0.1,
+            )
+        }
+    )
+
+
+@configclass
+class KeyboardCfg:
+    keyboard_control = KeyboardControlCfg(
+        joint_mappings={
+            "Boom": KeyboardControlCfg.JointKeyMappingCfg(
+                key_positive=agxSDK.GuiEventListener.KEY_F1,
+                key_negative=agxSDK.GuiEventListener.KEY_F2,
+                doc="'F1'/'F2' for positive/negative",
+                increment=0.1,
+                max_value=0.5,
+                min_value=-0.5,
+            ),
+            "Arm": KeyboardControlCfg.JointKeyMappingCfg(
+                key_positive=agxSDK.GuiEventListener.KEY_F3,
+                key_negative=agxSDK.GuiEventListener.KEY_F4,
+                doc="'F3'/'F4' for positive/negative",
+                increment=0.1,
+                max_value=1.0,
+                min_value=-1.0,
+            ),
+            "Bucket": KeyboardControlCfg.JointKeyMappingCfg(
+                key_positive=agxSDK.GuiEventListener.KEY_F5,
+                key_negative=agxSDK.GuiEventListener.KEY_F6,
+                doc="'F5'/'F6' for positive/negative",
+                increment=0.1,
+                max_value=1.0,
+                min_value=-1.0,
+            ),
+            "Bucket_rot": KeyboardControlCfg.JointKeyMappingCfg(
+                key_positive=agxSDK.GuiEventListener.KEY_Left,
+                key_negative=agxSDK.GuiEventListener.KEY_Right,
+                doc="'Left arrow'/'Right arrow' for positive/negative",
+                increment=0.1,
+                max_value=1.0,
+                min_value=-1.0,
+            ),
+            "Bucket_tilt": KeyboardControlCfg.JointKeyMappingCfg(
+                key_positive=agxSDK.GuiEventListener.KEY_F7,
+                key_negative=agxSDK.GuiEventListener.KEY_F8,
+                doc="'F7'/'F8' for positive/negative",
+                increment=0.1,
+                max_value=1.0,
+                min_value=-1.0,
+            ),
+        }
+    )
+
+def create_custom_scene_decorator():
+    return SceneDecoratorCfg(
+        actions_to_screen=True, 
+        observations_to_screen=True
+    )
+
+@configclass
+class RockCapturingKeyboardCfg(RockCapturingEnvCfg):
+    def __post_init__(self):
+        # reduce action scale
+        self.teleoperation = KeyboardCfg()
+        self.scene.scene_decorator = create_custom_scene_decorator()
+
+
+@configclass
+class RockCapturingJoystickCfg(RockCapturingEnvCfg):
+    def __post_init__(self):
+        # reduce action scale
+        self.teleoperation = JoystickCfg()
+        self.scene.scene_decorator = create_custom_scene_decorator()
+        self.terminations.max_steps.params["limit"] = 2000
+
+        # Disable bucket rotation and tilt to simplify action space
+        self.actions.bucket_rot = None
+        self.actions.bucket_tilt = None
+

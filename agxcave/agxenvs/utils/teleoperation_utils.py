@@ -14,14 +14,13 @@ def filter_teleoperation_by_actions(teleop_cfg, action_manager_cfg):
     # Get the list of available action names from action manager
     available_actions = []
     for attr_name in dir(action_manager_cfg):
-        if not attr_name.startswith('_') and hasattr(action_manager_cfg,
-                                                     attr_name):
+        if not attr_name.startswith("_") and hasattr(action_manager_cfg, attr_name):
             attr_value = getattr(action_manager_cfg, attr_name)
             if attr_value is not None:  # Only include non-None actions
                 available_actions.append(attr_name)
 
     # Filter joint mappings to only include available actions
-    if hasattr(teleop_cfg, 'joystick_control'):
+    if hasattr(teleop_cfg, "joystick_control"):
         original_mappings = teleop_cfg.joystick_control.joint_mappings
         filtered_mappings = {
             joint_name: mapping
@@ -30,11 +29,11 @@ def filter_teleoperation_by_actions(teleop_cfg, action_manager_cfg):
         }
         teleop_cfg.joystick_control.joint_mappings = filtered_mappings
 
-    if hasattr(teleop_cfg, 'keyboard_control'):
+    if hasattr(teleop_cfg, "keyboard_control"):
         original_mappings = teleop_cfg.keyboard_control.joint_mappings
         filtered_mappings = {
-            joint_name: mapping 
-            for joint_name, mapping in original_mappings.items() 
+            joint_name: mapping
+            for joint_name, mapping in original_mappings.items()
             if joint_name in available_actions
         }
         teleop_cfg.keyboard_control.joint_mappings = filtered_mappings
@@ -42,7 +41,13 @@ def filter_teleoperation_by_actions(teleop_cfg, action_manager_cfg):
     return teleop_cfg
 
 
-def create_env_cfg_with_teleoperation(cfg, teleop_cfg_keyboard, teleop_cfg_joystick, scene_decorator_cfg, device_type: str = "joystick"):
+def create_env_cfg_with_teleoperation(
+    cfg,
+    teleop_cfg_keyboard,
+    teleop_cfg_joystick,
+    scene_decorator_cfg,
+    device_type: str = "joystick",
+):
     """Create configuration with teleoperation support.
 
     Args:
@@ -73,7 +78,6 @@ def create_env_cfg_with_teleoperation(cfg, teleop_cfg_keyboard, teleop_cfg_joyst
         )
 
     # Filter teleoperation to match available actions
-    cfg.teleoperation = filter_teleoperation_by_actions(teleop_cfg,
-                                                        cfg.actions)
+    cfg.teleoperation = filter_teleoperation_by_actions(teleop_cfg, cfg.actions)
 
     return cfg

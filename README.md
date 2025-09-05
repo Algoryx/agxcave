@@ -15,7 +15,7 @@ A simulation environment for robotic manipulation tasks using the **AGX Dynamics
 
 #### 1) Source AGX
 ```bash
-# Adjust the peth/version to your local AGX install
+# Adjust the path/version to your local AGX install
 source /opt/Algoryx/AGX-2.40.1.1/setup_env.bash
 ```
 
@@ -47,15 +47,20 @@ pip install -e .
 ---
 
 
-## Running Environments
+## Environments and tasks
 
-AGXCave environments can be launched in two ways:
+### Available enviroments
+
+To list all tasks registered under AGXCave run:
+```bash
+python scripts/list_tasks.py
+```
+
+AGXCave tasks can be launched in two ways:
 
 1. Teleoperation (interactive): control the agent with keyboard/gamepad.
 2. Random agent (baseline): run episodes with a random policy. 
 
-#### Special flag
-- `--`: Everything after this is forwarded to AGX arguments. See `agxViewer --help` for available options.
 
 ### Examples
 Run teleoperation while capturing video:
@@ -76,12 +81,8 @@ python scripts/random_agent.py \
     --headless
 ```
 
-### Available enviroments
-
-To list all tasks registered under AGXCave run:
-```bash
-python scripts/list_tasks.py
-```
+#### Special flag
+- `--`: Everything after this is forwarded to AGX arguments. See `agxViewer --help` for available options.
 
 ### Reinforcement Learning
 

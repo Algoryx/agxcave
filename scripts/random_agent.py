@@ -39,7 +39,6 @@ for ep in range(args.num_episodes):
     done = False
     total_reward = 0.0
     total_cost = 0.0
-    print(obs)
     while not done:
         action = env.action_space.sample()
         obs, reward, terminated, truncated, info = env.step(action)
