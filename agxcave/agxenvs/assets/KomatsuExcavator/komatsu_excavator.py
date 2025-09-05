@@ -135,7 +135,10 @@ class KomatsuExcavator(Articulation):
 
     def configure_friction_model(self, cm: agx.ContactMaterial):
         half_mass = 0.5 * self.get_mass()
-        ref_frame = self.ref_body.getFrame()
+        # The body the tracks are attached to should be the reference: UnderCarriage
+        uc = self._assembly.getRigidBody(f"{self.cfg.plx_model_name}.UnderCarriage")
+        ref_frame = uc.getFrame()
+
         primary_direction = agx.Vec3.Y_AXIS()
         solve_type = agx.FrictionModel.DIRECT
         scale_with_depth = False
