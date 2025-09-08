@@ -39,7 +39,6 @@ class TrenchingSceneCfg(ExcavatorSceneCfg):
     )
 
 
-
 @configclass
 class TrenchingEventsCfg(EventsCfg):
     randomize_terrain_bulk_props: Optional[EventTermCfg] = EventTermCfg(
