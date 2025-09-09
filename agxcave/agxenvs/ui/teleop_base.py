@@ -41,8 +41,5 @@ class TeleopDeviceBase:
         """Check if episode termination was requested. Override in subclasses."""
         return False
 
-    def print_info(self):                          # on-screen help
-        pass
-
     def get_info(self):
         return ['']

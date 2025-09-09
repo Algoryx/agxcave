@@ -8,7 +8,6 @@ from agxPythonModules.utils.environment import application
 
 if TYPE_CHECKING:
     from agxcave.agxenvs.scene.scene_decorator_cfg import SceneDecoratorCfg
-    from agxcave.agxenvs.manager_based_env import ManagerBasedEnv
 
 
 @dataclass(frozen=True)
@@ -30,6 +29,7 @@ class SceneDecorator:
         self.sd.setEnableLogo(self.cfg.enable_logo)
         self.sd.setEnableShadows(self.cfg.enable_shadows)
         self.sd.setShadowMethod(self.cfg.shadow_method)
+        self.sd.setFontSize(self.cfg.font_size)
 
         # simple colors
         self.c_header = agxRender.Color.OrangeRed().asVec4f()
