@@ -1,21 +1,30 @@
 import gymnasium as gym
+from .log_grasping import *
+from .navigation import *
 
+BASE = "agxcave.agxtasks.forwarder"
+NAVIG_CONFIG = f"{BASE}.navigation.config"
+GRASP_CONFIG = f"{BASE}.log_grasping.config"
 
 gym.register(
-    id="AgxCave-Forwarder-navigation-v0",
+    id="AgxCave-Forwarder-Navigation-v0",
     entry_point="agxcave.agxenvs:ManagerBasedEnv",
     disable_env_checker=True,
     kwargs={
-        "env_cfg_entry_point": f"{__name__}.forwarder_navigate_cfg:NavigateEnvCfg",
+        "env_cfg_entry_point": f"{NAVIG_CONFIG}.navigation_cfg:NavigationEnvCfg",
+        "sb3_cfg_entry_point": f"{NAVIG_CONFIG}.agents:sb3_ppo_cfg.yaml",
+        "teleoperation_cfg_entry_point": f"{BASE}.teleoperation_cfg",
     },
 )
 
 
 gym.register(
-    id="AgxCave-Forwarder-grasping-v0",
+    id="AgxCave-Forwarder-Grasping-v0",
     entry_point="agxcave.agxenvs:ManagerBasedEnv",
     disable_env_checker=True,
     kwargs={
-        "env_cfg_entry_point": f"{__name__}.log_grasping_cfg:LogGraspingEnvCfg",
+        "env_cfg_entry_point": f"{GRASP_CONFIG}.log_grasping_cfg:LogGraspingEnvCfg",
+        "sb3_cfg_entry_point": f"{GRASP_CONFIG}.agents:sb3_ppo_cfg.yaml",
+        "teleoperation_cfg_entry_point": f"{BASE}.teleoperation_cfg",
     },
 )
