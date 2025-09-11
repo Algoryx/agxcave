@@ -72,6 +72,9 @@ for episode in range(args.num_episodes):
         done = terminated or truncated
         step_count += 1
         total_reward += reward
+        print("rock_local_y: ", info["extras"]["rock_local_y"])
+        print("rock_local_z: ", info["extras"]["rock_local_z"])
+        print("smooth_capture_score: ", info["extras"]["smooth_capture_score"])
     
     logger.info(f"Episode complete: {step_count} steps, reward: {total_reward:.2f}")
 

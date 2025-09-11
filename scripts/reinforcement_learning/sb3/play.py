@@ -3,6 +3,7 @@
 import argparse
 import os
 import torch
+import time
 import numpy as np
 from stable_baselines3 import PPO
 from stable_baselines3.common.vec_env import VecNormalize, DummyVecEnv
@@ -17,7 +18,7 @@ import agxcave.agxtasks  # noqa: F401 - task registration
 def add_play_args(parser):
     parser.add_argument("--task", type=str, default=None, help="Name of the task.")
     parser.add_argument("--load_run", type=str, required=True, help="Run timestamp (e.g., 2025-09-01_10-31-06)")
-    parser.add_argument("--checkpoint", type=str, required=True, help="Checkpoint step number (e.g., 768000)")
+    parser.add_argument("--checkpoint", type=str, default=None, help="Checkpoint step number (e.g., 768000). If not provided, uses final model.")
     parser.add_argument("--num_episodes", type=int, default=10, help="Number of episodes to evaluate")
     parser.add_argument("--video", action="store_true", default=False, help="Record video during evaluation")
     parser.add_argument("--deterministic", action="store_true", default=False, help="Use deterministic policy")
@@ -25,18 +26,13 @@ def add_play_args(parser):
     parser.add_argument("agx_args", nargs=argparse.REMAINDER, help="Additional AGX arguments")
 
 def task_name_to_folder(task_name):
-    """Convert task name to folder name format.
-    Example: AgxCave-Rock-Capturing-Easy-v0 -> rock_capturing_easy_sb3
-    """
-    # Remove AgxCave- prefix and -v0 suffix
-    name = task_name.replace("AgxCave-", "").replace("-v0", "")
-    # Convert to lowercase and replace hyphens with underscores
+    if "Play" in task_name: #remove play from task name if it exists
+        task_name = task_name.replace("-Play", "")
+    name = task_name.replace("AgxCave-", "").replace("-v0", "") # Remove AgxCave- prefix and -v0 suffix
     name = name.lower().replace("-", "_")
-    # Add sb3 suffix
-    return f"{name}_sb3"
+    return f"{name}_sb3" # Add sb3 suffix
 
-
-parser = argparse.ArgumentParser(description="Evaluate trained SB3 agent in AGX Cave environments.")
+parser = argparse.ArgumentParser(description="Evaluate trained SB3 agent in AGX Cave environments. If no checkpoint is specified, uses final model.")
 add_play_args(parser)
 task_name, original_argv = get_task_and_clean_args()
 args_cli = parser.parse_args(original_argv[1:])
@@ -49,15 +45,26 @@ def main(env_cfg, agent_cfg):
     # Construct paths from simplified arguments
     folder_name = task_name_to_folder(task_name)
     run_dir = os.path.join("logs/sb3", folder_name, args_cli.load_run)
-    checkpoint_path = os.path.join(run_dir, f"model_checkpoint_{args_cli.checkpoint}_steps.zip")
-    vec_normalize_path = os.path.join(run_dir, f"vec_normalize_{args_cli.checkpoint}_steps.pkl")
-    
+
+    # Determine if using final model or checkpoint
+    if args_cli.checkpoint is None or args_cli.checkpoint == "final":
+        # Use final model files
+        checkpoint_path = os.path.join(run_dir, "final_model.zip")
+        vec_normalize_path = os.path.join(run_dir, "vec_normalize.pkl")
+        model_type = "final model"
+    else:
+        # Use checkpoint files
+        checkpoint_path = os.path.join(run_dir, f"model_checkpoint_{args_cli.checkpoint}_steps.zip")
+        vec_normalize_path = os.path.join(run_dir, f"vec_normalize_{args_cli.checkpoint}_steps.pkl")
+        model_type = f"checkpoint {args_cli.checkpoint} steps"
+
     print(f"Auto-generated folder: {folder_name}")
     print(f"Full run directory: {run_dir}")
-    
+    print(f"Loading {model_type}")
+
     # Verify checkpoint exists
     if not os.path.exists(checkpoint_path):
-        raise FileNotFoundError(f"Checkpoint not found: {checkpoint_path}")
+        raise FileNotFoundError(f"Model file not found: {checkpoint_path}")
     
     # Auto-detect if normalization was used during training
     use_normalize = os.path.exists(vec_normalize_path)
@@ -65,13 +72,14 @@ def main(env_cfg, agent_cfg):
         print(f"Found VecNormalize file: {vec_normalize_path}")
         print("Using normalization during evaluation.")
     else:
-        print("No VecNormalize file found. Training was not normalized.")
+        print(f"No VecNormalize file found for {model_type}. Evaluation will not be normalized.")
     
     agx_args = list(args_cli.agx_args) if args_cli.agx_args else []
     if args_cli.video:
         video_dir = os.path.join(run_dir, "video")
         os.makedirs(video_dir, exist_ok=True)
-        video_path = os.path.join(video_dir, "output")
+        video_path = os.path.join(video_dir, f"output_{int(time.time())}")
+
         
         if "--captureVideo" not in agx_args:
             agx_args.extend(["--captureVideo", "1"])
@@ -137,8 +145,7 @@ def main(env_cfg, agent_cfg):
     print(f"Min/Max reward: {min(episode_rewards):.3f}/{max(episode_rewards):.3f}")
     
     if args_cli.video:
-        video_path = os.path.join(run_dir, "video", "output.mp4")
-        print(f"Video saved to: {video_path}")
+        print(f"Video saved to: {video_path}.mp4")
     
     print("="*50)
     

@@ -175,11 +175,3 @@ class CostTermCfg(ManagerTermBaseCfg):
 # -----------------------------------------------------------------------------#
 #  Teleoperation                                                                      #
 # -----------------------------------------------------------------------------#
-
-@configclass
-class CurriculmTermCfg(ManagerTermBaseCfg):
-    """
-    Computes one scalar reward term.
-    """
-    func: Callable[..., float | dict[str, float] | None] = MISSING
-

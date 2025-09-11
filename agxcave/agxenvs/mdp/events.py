@@ -30,16 +30,17 @@ def reset_asset_state_uniform(
     asset_cfg: SceneEntityCfg,
     position_range: dict[str, tuple[float, float]] = None,
     orientation_range: dict[str, tuple[float, float]] = None,
+    limit_range: dict[str, tuple[float, float]] = None,
 ) -> None:
     """
-    Reset the rock's position and orientation by sampling uniformly from given ranges.
-    No velocity is applied (we zero out any existing velocity).
+    Reset the asset's position and orientation by sampling uniformly from given ranges.
+    Now integrates with curriculum manager to use curriculum-determined position ranges.
 
     Args:
         env:
             Your ManagerBasedEnv (contains env.scene.assets).
         asset_cfg:
-            A SceneEntityCfg that tells us which asset name is “rock” (e.g. SceneEntityCfg(name="rock")).
+            A SceneEntityCfg that tells us which asset name (e.g. SceneEntityCfg(name="stone")).
         position_range:
             A dict mapping 'x','y','z' → (min, max).  If a key is missing, that axis is set to 0.0.
             Example:
@@ -49,12 +50,15 @@ def reset_asset_state_uniform(
             Example:
                 {"roll": (0, 0), "pitch": (0, 0), "yaw": (-math.pi, math.pi)}
     """
-    # 1) Look up the AGX body for the rock by name
+    # 1) Look up the AGX body for the asset by name
     asset = env.scene.assets[asset_cfg.name]
 
-    # 2) Build a 3‐vector (x, y, z)
+    # Use the provided position_range directly
+    curriculum_position_range = position_range
+
+    # 3) Build a 3‐vector (x, y, z)
     #    If any axis is missing, default to (0.0, 0.0) so it becomes zero displacement.
-    pr = position_range or {}
+    pr = curriculum_position_range or {}
     x_min, x_max = pr.get("x", (0.0, 0.0))
     y_min, y_max = pr.get("y", (0.0, 0.0))
     z_min, z_max = pr.get("z", (0.0, 0.0))
@@ -63,7 +67,7 @@ def reset_asset_state_uniform(
     y_val = random.uniform(y_min, y_max)
     z_val = random.uniform(z_min, z_max)
 
-    # 3) Build Euler angles (roll, pitch, yaw)
+    # 4) Build Euler angles (roll, pitch, yaw) - unchanged by curriculum
     orr = orientation_range or {}
     roll_min, roll_max = orr.get("roll", (0.0, 0.0))
     pitch_min, pitch_max = orr.get("pitch", (0.0, 0.0))
@@ -131,37 +135,31 @@ def randomize_excavator_configuration(
 
 def reset_joints_from_range(
     env: ManagerBasedEnv,
+    asset_cfg: SceneEntityCfg,
     position_range: Dict[str, Tuple[float, float]],
-    asset_cfg: SceneEntityCfg = SceneEntityCfg("robot"),
 ) -> None:
     """
     Randomly sample and apply new joint positions for a given asset.
-
-    For each entry in `position_range`, this picks a value uniformly between
-    `min_value` and `max_value` and sets it on the specified robot articulation.
 
     Parameters
     ----------
     env : ManagerBasedEnv
         The environment whose scene contains the target articulation.
-    position_range : dict of str → (float, float)
-        A mapping from joint name to a `(min_angle, max_angle)` tuple; each joint
-        will be assigned a random position in that inclusive range.
-    asset_cfg : SceneEntityCfg, optional
+    asset_cfg : SceneEntityCfg
         Configuration identifying which asset in `env.scene.assets` to reset.
-        Defaults to `SceneEntityCfg("robot")`.
+    position_range : dict of str → (float, float)
+        A mapping from joint name to a `(min_angle, max_angle)` tuple.
 
     Returns
     -------
     None
-
-    Raises
-    ------
-    KeyError
-        If `asset_cfg.name` is not found in `env.scene.assets`.
     """
     asset: Articulation = env.scene.assets[asset_cfg.name]
-    joint_pos = {jn: random.uniform(*pr) for jn, pr in position_range.items()}
+
+    # Sample random joint positions
+    joint_pos = {joint_name: random.uniform(min_pos, max_pos)
+                 for joint_name, (min_pos, max_pos) in position_range.items()}
+
     asset.set_joint_positions(joint_pos)
     asset.cache_body_transforms()
 

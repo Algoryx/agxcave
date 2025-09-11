@@ -6,26 +6,24 @@ from agxcave.agxenvs import ManagerBasedEnv
 from agxcave.agxenvs.managers.scene_entity_cfg import SceneEntityCfg
 
 
-def target_pos_ee(
+def rock_pos_rel_cabin(
     env: ManagerBasedEnv,
     robot_cfg: SceneEntityCfg = SceneEntityCfg(name="robot"),
-    body_cfg: SceneEntityCfg = SceneEntityCfg(name="target"),
+    body_cfg: SceneEntityCfg = SceneEntityCfg(name="stone"),  # Changed from "target"
 ) -> torch.Tensor:
-
-    # TODO: Make the ObserverFrame into a scene.sensor to avoid trying to access attributes
-    # that do not exist in AssetBase.
-    # Then we can do scene.sensors[sensor_cfg.name]
-    # However, for now this works.
-
+    """
+    Rock position expressed in the cabin frame (consistent with other observations).
+    Returns [x, y, z] in cabin coordinates.
+    """
     robot = env.scene.assets[robot_cfg.name]
-    tool_tip = robot.tool.tool_tip
-
+    
     body = env.scene.assets[body_cfg.name]
     body_pos_w = body.get_position()
 
-    pos_rel_tool_tip = tool_tip.transformPointToLocal(body_pos_w)
+    # Use IMU/cabin frame for consistency with other observations
+    pos_rel_cabin = robot.imu.transform_point_to_local(body_pos_w)
 
-    return torch.tensor(list(pos_rel_tool_tip), device=env.device).unsqueeze(0)
+    return torch.tensor(list(pos_rel_cabin), device=env.device).unsqueeze(0)
 
 
 def ee_lin_pos_c(

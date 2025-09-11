@@ -70,15 +70,15 @@ class ActionCfg:
         scale=0.1,
         clip=None,
     )
-    # NOTE We make these optional so that they can be turned off when digging is only in the plane.
-    bucket_rot: Optional[JointActionCfg] = JointActionCfg(
+
+    bucket_rot: JointActionCfg | None = JointActionCfg(
         asset_name="robot",
         class_type=JointActionTerm,
         control_signal=ctrl_sgns.bucket_rot_velocty_input,
-        scale=0.6,
+        scale=0.35,
         clip=(-0.9, 0.9),
     )
-    bucket_tilt: Optional[JointActionCfg] = JointActionCfg(
+    bucket_tilt: JointActionCfg | None = JointActionCfg(
         asset_name="robot",
         class_type=JointActionTerm,
         control_signal=ctrl_sgns.bucket_tilt_velocity_input,
@@ -93,7 +93,6 @@ class RewardsCfg:
         weight=1.0,
         params={}
     )
-
 
 @configclass
 class ObservationsCfg:
@@ -137,27 +136,27 @@ class ObservationsCfg:
                 ],
             },
         )
-
         bucket_position_rel_cabin = ObservationTermCfg(
-            func=mdp.ee_lin_pos_c,
-            params={"robot_cfg": SceneEntityCfg(name="robot")},
+            func=mdp.ee_lin_pos_c, params={"robot_cfg": SceneEntityCfg(name="robot")}
         )
         bucket_velocity_rel_cabin = ObservationTermCfg(
-            func=mdp.ee_lin_vel_c,
-            params={"robot_cfg": SceneEntityCfg(name="robot")},
+            func=mdp.ee_lin_vel_c, params={"robot_cfg": SceneEntityCfg(name="robot")}
         )
-
         cabin_pitch = ObservationTermCfg(
             func=mdp.robot_pitch_from_ypr,
             params={
                 "robot_cfg": SceneEntityCfg(name="robot"),
             },
         )
+        last_action = ObservationTermCfg(
+            func=mdp.last_action
+        )
 
-        last_action = ObservationTermCfg(func=mdp.last_action)
+        def __post_init__(self):
+            # Keep images separate, not concatenated
+            self.concatenate_terms = True
 
     policy: PolicyCfg = PolicyCfg()
-
 
 @configclass
 class TerminationsCfg:
@@ -176,15 +175,14 @@ class EventsCfg:
         params={
             "asset_cfg": SceneEntityCfg(name="robot"),
             "position_range": {
-                f"{KOMATSU_EXCAVATOR_CFG.plx_model_name}.RightBoomPrismatic": (0.15, 0.15),
-                f"{KOMATSU_EXCAVATOR_CFG.plx_model_name}.ArmPrismatic": (0.4, 0.4),
-                f"{KOMATSU_EXCAVATOR_CFG.plx_model_name}.BucketPrismatic": (0, 0),
+                f"{KOMATSU_EXCAVATOR_CFG.plx_model_name}.RightBoomPrismatic": (0.05, 0.06),
+                f"{KOMATSU_EXCAVATOR_CFG.plx_model_name}.ArmPrismatic": (0.0, 0.1),
+                f"{KOMATSU_EXCAVATOR_CFG.plx_model_name}.BucketPrismatic": (-0.55, -0.45),
                 f"{KOMATSU_EXCAVATOR_CFG.plx_model_name}.RightTiltPrismatic": (0, 0),
                 f"{KOMATSU_EXCAVATOR_CFG.plx_model_name}.TiltRotHinge": (0, 0),
             },
         },
     )
-
 
 @configclass
 class ExcavatorBaseEnvCfg(ManagerBasedEnvCfg):

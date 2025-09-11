@@ -105,7 +105,7 @@ class ManagerBase(ABC):
             term_cfg.func = string_to_callable(term_cfg.func)
 
         # instantiate class-based terms
-        if inspect.isclass(term_cfg.func) and issubclass(term_cfg.func, ManagerBase):
+        if inspect.isclass(term_cfg.func) and (issubclass(term_cfg.func, ManagerBase) or issubclass(term_cfg.func, ManagerTermBase)):
             term_cfg.func = term_cfg.func(cfg=term_cfg, env=self._env)
 
         if not callable(term_cfg.func):
@@ -115,8 +115,19 @@ class ManagerBase(ABC):
         sig = inspect.signature(term_cfg.func)
         params = list(term_cfg.params.keys())
         args = list(sig.parameters.keys())
-        # skip the first arg (env)
-        expected = args[min_argc:]
+        
+        # For class-based terms, the 'env' is already passed during instantiation
+        # and doesn't need to be in params when calling the __call__ method
+        if isinstance(term_cfg.func, ManagerTermBase):
+            # For class instances, we check the __call__ method signature
+            sig = inspect.signature(term_cfg.func.__call__)
+            args = list(sig.parameters.keys())
+            # Skip 'self' and 'env' for class-based terms
+            expected = args[2:]  # Skip 'self' and 'env'
+        else:
+            # For function-based terms, skip the first arg (env)
+            expected = args[min_argc:]
+            
         missing = set(expected) - set(params) - {k for k in args if sig.parameters[k].default is not inspect.Parameter.empty}
         if missing:
             raise ValueError(

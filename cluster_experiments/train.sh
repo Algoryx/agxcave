@@ -4,7 +4,7 @@
 #SBATCH --gpus=3g.40gb:1
 #SBATCH --nodes=1                   
 #SBATCH --ntasks-per-node=1
-#SBATCH --cpus-per-task=96          
+#SBATCH --cpus-per-task=10          
 #SBATCH --time=08:00:00              
 #SBATCH --output=logs/%x-%j.out
 #SBATCH --error=logs/%x-%j.err
@@ -24,4 +24,5 @@ conda activate env_agx
 export OMP_NUM_THREADS=$SLURM_CPUS_PER_TASK
 
 # Run your training script (GPU will be used automatically)
-python scripts/reinforcement_learning/sb3/train.py  --task Rock-Capturing-Easy-v0   --headless   --logger wandb   --num_envs 18   --device cuda   --save_freq 4000 --normalize
+python scripts/reinforcement_learning/sb3/train.py --task AgxCave-Rock-Capturing-Easy-v0  --headless ---normalize --save_freq 20000 --device cuda --logger wandb --num_envs 18
+

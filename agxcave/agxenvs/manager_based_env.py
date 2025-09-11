@@ -22,6 +22,7 @@ from agxcave.agxenvs.managers import (
     TerminationManager,
     EventManager,
     TeleoperationManager,
+    CurriculumManager,
 )
 from .manger_based_env_cfg import ManagerBasedEnvCfg
 
@@ -60,6 +61,7 @@ class ManagerBasedEnv(gym.Env):
         # ────────────────────────────────────────────────────────────────────
         # 1) Instantiate all managers (most are optional)
         # ────────────────────────────────────────────────────────────────────
+        
         self.command_manager = CommandManager(cfg.commands, self)
         logger.info(self.command_manager)
         self.action_manager = ActionManager(cfg.actions, self)
@@ -68,6 +70,12 @@ class ManagerBasedEnv(gym.Env):
         logger.info(self.observation_manager)
         self.reward_manager = RewardManager(cfg.rewards, self)
         logger.info(self.reward_manager)
+        # Initialize curriculum manager AFTER reward manager so it can access reward terms
+        if cfg.curriculums is not None:
+            self.curriculum_manager = CurriculumManager(cfg.curriculums, self)
+            logger.info(self.curriculum_manager)
+        else:
+            self.curriculum_manager = None
         if cfg.costs is not None:
             self.cost_manager = CostManager(cfg.costs, self)
             logger.info(self.cost_manager)
@@ -102,6 +110,10 @@ class ManagerBasedEnv(gym.Env):
         self._closed = False
         self._last_obs = None  # Cache for idle frames
         self.episode_length_buf = torch.zeros(1, device=self.device, dtype=torch.long)
+        
+        # Initialize extras dictionary for logging internal state
+        self.extras = {}
+        self.total_step_count = 0  # For curriculum learning
 
         # ────────────────────────────────────────────────────────────────────
         # 3) Build Gym-compatible spaces
@@ -128,6 +140,7 @@ class ManagerBasedEnv(gym.Env):
             "cost_manager",
             "event_manager",
             "command_manager",
+            "curriculum_manager",
             "teleoperation_manager",
         ]:
             manager_obj = getattr(self, attr_name, None)
@@ -150,23 +163,36 @@ class ManagerBasedEnv(gym.Env):
         # etc., then re-init
         self.scene.reset()
 
-        # 4) Reset all managers (in any order)
-        if self.command_manager:
-            self.command_manager.reset()
-        if self.action_manager:
-            self.action_manager.reset()
-        if self.observation_manager:
-            self.observation_manager.reset()
-        if self.reward_manager:
-            self.reward_manager.reset()
-        if self.cost_manager:
-            self.cost_manager.reset()
-        if self.event_manager:
-            self.event_manager.reset()
-        if self.termination_manager:
-            self.termination_manager.reset()
+        # 4) Reset all managers and collect logs (IsaacLab pattern)
+        self.extras["log"] = dict()
+        
+        # List of managers to reset and collect logs from
+        # Compute curriculum BEFORE reset to provide fresh curriculum state for events
+        if self.curriculum_manager is not None:
+            self.curriculum_manager.compute()
+        
+        managers = [
+            self.command_manager,
+            self.curriculum_manager,
+            self.action_manager, 
+            self.observation_manager,
+            self.reward_manager,
+            self.cost_manager,
+            self.event_manager,
+            self.termination_manager
+        ]
+        
+        for manager in managers:
+            if manager is not None:
+                manager_info = manager.reset()
+                if manager_info:
+                    self.extras["log"].update(manager_info)
+        
+        # Handle teleoperation separately due to scene update requirement
         if self.teleoperation_manager:
             teleopt_info = self.teleoperation_manager.reset()
+            if teleopt_info:
+                self.extras["log"].update(teleopt_info)
             if self.scene.scene_decorator is not None:
                 self.scene.update(StepContext(info=teleopt_info.get("keybind_info")))
 
@@ -178,6 +204,9 @@ class ManagerBasedEnv(gym.Env):
             self.cost_buf = self.cost_manager.compute(dt=0.0)
 
         info = {"cost": self.cost_buf} if self.cost_manager else {}
+        # Add extras to info for external access
+        info["extras"] = self.extras
+        
         self.step_count = 0
         self.episode_length_buf = torch.zeros((), device=self.device, dtype=torch.long)
         self._last_obs = self.obs_buf
@@ -247,6 +276,15 @@ class ManagerBasedEnv(gym.Env):
             _ = self.termination_manager.compute()
             terminated = self.termination_manager.terminated
             truncated = self.termination_manager.time_outs
+            
+            if terminated or truncated:
+                for name, flag in self.termination_manager._term_dones.items():
+                    self.extras[f"Episode_Termination/{name}"] = int(flag)
+
+            # Add current termination states to extras for wandb (when episode ends)
+            if terminated or truncated:
+                for name, flag in self.termination_manager._term_dones.items():
+                    self.extras[f"Episode_Termination/{name}"] = int(flag)
 
         # Check for teleoperation episode termination
         if info.get("teleop_terminate_episode", False):
@@ -256,10 +294,43 @@ class ManagerBasedEnv(gym.Env):
         self.step_count += 1
         info["action_source"] = action_source
 
-        # Add individual reward terms to info for logging
-        if self.reward_manager:
-            for name, reward_value in self.reward_manager._step_reward.items():
-                info[f"reward/{name}"] = float(reward_value)
+        # Individual reward terms are already captured in self.extras["log"] from managers
+        # Add step-level reward terms to extras for immediate monitoring
+        if self.reward_manager is not None:
+            for term_name in self.reward_manager._term_names:
+                step_reward = self.reward_manager._step_reward.get(term_name, 0.0)
+                self.extras[f"Step_Reward/{term_name}"] = step_reward
+                
+        # Add curriculum state to extras for monitoring
+        if self.curriculum_manager is not None:
+            for term_name, term_state in self.curriculum_manager._curriculum_state.items():
+                if term_state is not None:
+                    if isinstance(term_state, dict):
+                        for key, value in term_state.items():
+                            if isinstance(value, torch.Tensor):
+                                value = value.item()
+                            self.extras[f"Curriculum/{term_name}_{key}"] = value
+                    else:
+                        if isinstance(term_state, torch.Tensor):
+                            term_state = term_state.item()
+                        self.extras[f"Curriculum/{term_name}"] = term_state
+        
+        # Update total step count for curriculum learning
+        self.total_step_count += 1
+        
+        # Update extras with step-level internal state
+        self.extras["episode_length"] = self.step_count
+        self.extras["sim_step_count"] = self._sim_step_count
+        self.extras["total_step_count"] = self.total_step_count
+        self.extras["terminated"] = terminated
+        self.extras["truncated"] = truncated
+        
+        # Merge log data (including Episode_Termination data) into main extras for wandb
+        if "log" in self.extras:
+            self.extras.update(self.extras["log"])
+        
+        # Add extras to info for external access
+        info["extras"] = self.extras
 
         return self.obs_buf, float(self.reward), terminated, truncated, info
 
@@ -298,6 +369,7 @@ class ManagerBasedEnv(gym.Env):
                 "reward_manager",
                 "cost_manager",
                 "command_manager",
+                "curriculum_manager",
                 "event_manager",
                 "termination_manager",
                 "scene",

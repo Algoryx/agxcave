@@ -1,5 +1,5 @@
-# Viktor Wiberg | viktor.wiberg@algoryx.com
 # Karam Daaboul | daaboul@fzi.de
+# Viktor Wiberg | viktor.wiberg@algoryx.com
 
 from agxcave.agxenvs.utils.configclass import configclass
 from agxcave.agxenvs.managers import ObservationTermCfg, ObservationGroupCfg
