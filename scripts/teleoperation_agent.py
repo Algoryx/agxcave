@@ -13,7 +13,7 @@ logger = logging.getLogger(__name__)
 
 parser = argparse.ArgumentParser(description="AGX Cave Teleoperation Agent")
 parser.add_argument("--task", required=True, help="AGX task name (e.g., AgxCave-Rock-Capturing-Vision-v0)")
-parser.add_argument("--device", choices=["keyboard", "joystick"], default="joystick", 
+parser.add_argument("--device", choices=["keyboard", "joystick"], default="joystick",
                     help="Teleoperation device type")
 parser.add_argument("--num_episodes", type=int, default=3, help="Number of episodes")
 parser.add_argument("--video", action="store_true", default=False, help="Record video during evaluation")
@@ -31,7 +31,7 @@ if args.video:
     video_dir = args.video_dir
     os.makedirs(video_dir, exist_ok=True)
     video_path = os.path.join(video_dir, "output")
-    
+
     if "--captureVideo" not in agx_args:
         agx_args.extend(["--captureVideo", "1"])
     if "--videoName" not in agx_args:
@@ -62,20 +62,17 @@ env = gym.make(args.task, cfg=cfg, agx_args=agx_args)
 for episode in range(args.num_episodes):
     logger.info(f"Episode {episode + 1}/{args.num_episodes}")
     obs, info = env.reset()
-    
+
     step_count = 0
     total_reward = 0
     done = False
-    
+
     while not done:
         obs, reward, terminated, truncated, info = env.step(None)
         done = terminated or truncated
         step_count += 1
         total_reward += reward
-        print("rock_local_y: ", info["extras"]["rock_local_y"])
-        print("rock_local_z: ", info["extras"]["rock_local_z"])
-        print("smooth_capture_score: ", info["extras"]["smooth_capture_score"])
-    
+
     logger.info(f"Episode complete: {step_count} steps, reward: {total_reward:.2f}")
 
 logger.info("Teleoperation session complete")
