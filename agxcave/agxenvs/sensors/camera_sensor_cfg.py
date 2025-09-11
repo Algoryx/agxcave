@@ -1,4 +1,4 @@
-# Configuration for bucket camera sensor that follows rigid body frames
+# Karam Daaboul | daaboul@fzi.de
 
 from agxcave.agxenvs.utils.configclass import configclass
 from agxcave.agxenvs.sensors import SensorCfg

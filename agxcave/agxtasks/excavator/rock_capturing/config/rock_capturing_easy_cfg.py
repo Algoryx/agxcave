@@ -16,46 +16,24 @@ from agxcave.agxenvs.scene.materials.contact_material_cfg import (
 @configclass
 class RockCapturingEasyEnvCfg(RockCapturingEnvCfg):
     def __post_init__(self):
-        rs = self.events.reset_stone
-        if rs is None:
-            raise ValueError("reset_stone event not configured")
+        super().__post_init__()
 
-        rs.params["position_range"] = {
-            "x": (0.0, 0.0),
-            "y": (4, 4), 
-            "z": (0.5, 0.5),
-        }
-        rs.params["orientation_range"] = {
-            "roll": (0.0, 0.0),
-            "pitch": (0.0, 0.0),
-            "yaw": (0.0, 0.0),
-        }
-
-        # Fixed robot starting position for consistency
-        self.events.randomize_attachment.params["position_range"] = {
-            f"{self.scene.robot.plx_model_name}.RightBoomPrismatic": (0.05, 0.33998),
-            f"{self.scene.robot.plx_model_name}.ArmPrismatic": (-0.65, 0.0),
-            f"{self.scene.robot.plx_model_name}.BucketPrismatic": (-0.6, -0.4),
-        }
-
-        self.terminations.max_steps.params["limit"] = 1000
-
+        self.terminations.max_steps.params["limit"] = 500
         # Disable bucket rotation and tilt to simplify action space
-        self.actions.bucket_rot = None
+        self.actions.bucket_rot = None  
+        #self.actions.bucket_tilt = None
+        self.curriculums = None
+        self.scene.stone.density = 2000.0
+        self.scene.stone.scale = (0.0006, 0.0006, 0.0006)
+        #self.events.reset_stone.params["position_range"]["y"] = (4, 4)
+
+@configclass
+class RockCapturingEasy2EnvCfg(RockCapturingEnvCfg):
+    def __post_init__(self):
+        super().__post_init__()
+
+        self.terminations.max_steps.params["limit"] = 500
+        # Disable bucket rotation and tilt to simplify action space
         self.actions.bucket_tilt = None
-
-        self.scene.stone.density = 2500.0
-        self.scene.stone.scale = (0.00075, 0.00075, 0.00075)
-
-        # Update stone-particle contact material for better grip (prevent sliding)
-        self.scene.stone_particle_cm = ContactMaterialCfg(
-            entity1=AssetMaterialRef(asset_name="stone"),
-            entity2=TerrainMaterialRef(variant="particle"),
-            mode="create",
-            parameters=ContactMaterialParametersCfg(
-                youngs_modulus=3.0e10,
-                restitution=0.05,
-                friction_coefficient=1.2,  # very high friction to prevent sliding
-                rolling_resistance_coefficient=0.3,  # prevent rolling on loose particles
-            ),
-        )
+        self.scene.stone.density = 2000.0
+        self.scene.stone.scale = (0.0006, 0.0006, 0.0006)

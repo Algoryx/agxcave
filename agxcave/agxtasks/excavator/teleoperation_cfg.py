@@ -1,3 +1,4 @@
+# Karam Daaboul | daaboul@fzi.de
 # Viktor Wiberg | viktor.wiberg@algoryx.com
 
 import agxSDK

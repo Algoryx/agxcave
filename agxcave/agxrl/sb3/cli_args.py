@@ -65,7 +65,8 @@ def get_task_and_clean_args():
             i += 1
         elif arg in ["--num_envs", "--seed", "--log_interval", "--checkpoint", "--max_iterations", 
                      "--device", "--agent", "--video_length", "--video_interval", "--logger", "--save_freq",
-                     "--num_episodes", "--vec_normalize_path", "--total_timesteps", "--load_run"]:
+                     "--num_episodes", "--vec_normalize_path", "--total_timesteps", "--load_run", 
+                     "--video_freq", "--video_episodes"]:
             # These have values, skip both arg and value
             if i + 1 < len(original_argv):
                 i += 2

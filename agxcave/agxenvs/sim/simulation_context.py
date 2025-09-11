@@ -150,6 +150,14 @@ class SimulationContext:
     def close(self):
         """Hard shutdown.  After this you may create another context."""
         if self._app:
+            # Properly shutdown AGX application and close GUI windows
+            try:
+                if hasattr(self._app, 'shutdown'):
+                    self._app.shutdown()
+                elif hasattr(self._app, 'cleanup'):
+                    self._app.cleanup()
+            except Exception as e:
+                print(f"Warning: Error during app shutdown: {e}")
             self._app = None
         self._sim.cleanup(agxSDK.Simulation.SYSTEM, False)
         SimulationContext._singleton = None

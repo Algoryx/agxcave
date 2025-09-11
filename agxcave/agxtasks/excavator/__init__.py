@@ -32,6 +32,18 @@ gym.register(
 )
 
 gym.register(
+    id="AgxCave-Rock-Capturing-Easy-v1",
+    entry_point="agxcave.agxenvs:ManagerBasedEnv",
+    disable_env_checker=True,
+    kwargs={
+        "env_cfg_entry_point": f"{ROCK_CONFIG}.rock_capturing_easy_cfg:RockCapturingEasy2EnvCfg",
+        "sb3_cfg_entry_point": f"{ROCK_CONFIG}.agents:sb3_ppo_cfg.yaml",
+        "teleoperation_cfg_entry_point": f"{BASE}.teleoperation_cfg",
+        },
+)
+
+
+gym.register(
     id="AgxCave-Rock-Capturing-Vision-v0",
     entry_point="agxcave.agxenvs:ManagerBasedEnv",
     disable_env_checker=True,

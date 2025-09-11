@@ -1,0 +1,97 @@
+# Wandb sweep configuration for reward function optimization
+# Usage: wandb sweep sweeps/env_sweep.yaml
+#        wandb agent SWEEP_ID
+
+project: AgxCave-RewardSweep
+program: scripts/reinforcement_learning/sb3/train_sweep.py
+method: random
+metric:
+  goal: maximize  
+  name: episode/success_rate
+parameters:
+  # Reward function weights - based on new RewardsCfg in rock_capturing_cfg.py
+  excavation_weight:
+    min: 0.5
+    max: 2.0
+  
+  fast_movement_penalty_weight:
+    min: 0.01
+    max: 0.1
+  
+  too_deep_penalty_weight:
+    min: 0.5
+    max: 2.0
+  
+  base_reward_weight:
+    min: -0.02
+    max: -0.005
+
+  # ExcavationReward parameters
+  approach_threshold:
+    min: 0.2
+    max: 0.8
+  
+  lift_height:
+    min: 0.3
+    max: 0.8
+  
+  transport_threshold:
+    min: 0.05
+    max: 0.2
+
+  # ExcavationReward internal parameters (hardcoded values to optimize)
+  approach_tanh_scale:
+    min: 2.0
+    max: 8.0
+  
+  lift_reward_min_height:
+    min: 0.1
+    max: 0.4
+  
+  lift_reward_max_height:
+    min: 1.5
+    max: 3.0
+  
+  lift_reward_scale:
+    min: 0.005
+    max: 0.02
+  
+  transport_tanh_scale:
+    min: 2.0
+    max: 10.0
+  
+  success_bonus:
+    min: 5.0
+    max: 20.0
+
+  # fast_movement_penalty parameters
+  velocity_threshold:
+    min: 0.5
+    max: 1.0
+  
+  penalty_scale:
+    min: -0.1
+    max: -0.02
+
+  # too_deep_penalty parameters
+  depth_threshold:
+    min: -0.6
+    max: -0.2
+
+command:
+  - python
+  - ${program}
+  - --task
+  - AgxCave-Rock-Capturing-Easy-v0
+  - --num_envs
+  - "16"
+  - --logger
+  - wandb
+  - --device
+  - cuda
+  - --save_freq
+  - "4000" 
+  - --total_timesteps
+  - "1000000"
+  - --normalize
+  - --headless

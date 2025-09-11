@@ -72,9 +72,6 @@ def get_wandb_callback(video_folder: str = None, video_interval: int = 2000):
             
             def __init__(self, verbose: int = 0, video_folder: str = None, video_interval: int = 2000):
                 super().__init__(verbose)
-                self.episode_rewards = []
-                self.episode_lengths = []
-                self.episode_successes = []
                 self.episode_count = 0
                 self.video_folder = video_folder
                 self.video_interval = video_interval
@@ -89,17 +86,36 @@ def get_wandb_callback(video_folder: str = None, video_interval: int = 2000):
                 self.rollout_episode_successes = [] # Episode successes this rollout
             
             def _on_step(self) -> bool:
-                # Accumulate reward terms from step info (don't log immediately)
+                # Accumulate reward terms and extras from step info (don't log immediately)
                 if len(self.locals.get("infos", [])) > 0:
-                    # Collect reward terms from all environments this step
+                    # Collect reward terms and curriculum info from all environments this step
                     for info in self.locals["infos"]:
-                        # Accumulate individual reward terms
+                        # Check if extras exists and accumulate all relevant data
+                        if "extras" in info:
+                            extras = info["extras"]
+                            for key, value in extras.items():
+                                # Log Step_Reward, Curriculum, Episode_Reward, Episode_Termination, and phase data
+                                if (key.startswith(("Step_Reward/", "Curriculum/", "Episode_Reward/", "Episode_Termination/")) and 
+                                    isinstance(value, (int, float))):
+                                    if key not in self.accumulated_reward_terms:
+                                        self.accumulated_reward_terms[key] = []
+                                    self.accumulated_reward_terms[key].append(value)
+                                # Log phase tracking and reward component data
+                                elif (key.startswith(("current_phase", "reward_phase", "current_rock_height", 
+                                                    "readiness_total", "lift_reward_comp", "is_captured_flag", "curl_reward_comp", "bucket_curl",
+                                                    "heigth_rock_bucket_frame", "heigth_rock_world_frame", "y_rock_bucket_frame",
+                                                    "smooth_capture_score", "gated_lift_reward", "gated_curl_reward", "rock_local_y", "rock_local_z")) and
+                                      isinstance(value, (int, float, bool))):
+                                    if key not in self.accumulated_reward_terms:
+                                        self.accumulated_reward_terms[key] = []
+                                    self.accumulated_reward_terms[key].append(float(value))
+                        
+                        # Legacy support for direct reward/ keys
                         for key, value in info.items():
                             if key.startswith("reward/") and isinstance(value, (int, float)):
-                                term_name = key.replace('reward/', '')
-                                if term_name not in self.accumulated_reward_terms:
-                                    self.accumulated_reward_terms[term_name] = []
-                                self.accumulated_reward_terms[term_name].append(value)
+                                if key not in self.accumulated_reward_terms:
+                                    self.accumulated_reward_terms[key] = []
+                                self.accumulated_reward_terms[key].append(value)
                 
                 # Accumulate completed episodes (don't log immediately)
                 if len(self.locals.get("infos", [])) > 0:
@@ -113,10 +129,7 @@ def get_wandb_callback(video_folder: str = None, video_interval: int = 2000):
                                 episode_length = ep_info.get("l", 0)
                                 episode_success = ep_info.get("success", 0)  # Extract success flag
                                 
-                                # Store in both global and rollout-specific buffers
-                                self.episode_rewards.append(episode_reward)
-                                self.episode_lengths.append(episode_length)
-                                self.episode_successes.append(episode_success)
+                                # Store only in rollout-specific buffers
                                 self.rollout_episode_rewards.append(episode_reward)
                                 self.rollout_episode_lengths.append(episode_length)
                                 self.rollout_episode_successes.append(episode_success)
@@ -130,12 +143,29 @@ def get_wandb_callback(video_folder: str = None, video_interval: int = 2000):
                     self.rollout_count += 1
                     rollout_log = {}
                     
-                    # 1. Log aggregated reward terms from this rollout
+                    # 1. Log aggregated reward terms and curriculum info from this rollout
                     if self.accumulated_reward_terms:
                         for term_name, values in self.accumulated_reward_terms.items():
                             if values:
                                 mean_value = sum(values) / len(values)
-                                rollout_log[f"reward_terms/{term_name}"] = mean_value
+                                # Use the original key structure for better organization
+                                if term_name.startswith("Step_Reward/"):
+                                    rollout_log[term_name.replace("Step_Reward/", "reward_terms/")] = mean_value
+                                elif term_name.startswith("Curriculum/"):
+                                    rollout_log[term_name.lower()] = mean_value
+                                elif term_name.startswith("Episode_Reward/"):
+                                    rollout_log[term_name.replace("Episode_Reward/", "episode_rewards/")] = mean_value
+                                elif term_name.startswith("Episode_Termination/"):
+                                    rollout_log[term_name.replace("Episode_Termination/", "terminations/")] = mean_value
+                                elif term_name.startswith(("current_phase", "reward_phase")):
+                                    rollout_log[f"phases/{term_name}"] = mean_value
+                                elif term_name.startswith(("current_rock_height", "readiness_total", "lift_reward_comp", "is_captured_flag", "curl_reward_comp", "bucket_curl",
+                                                          "heigth_rock_bucket_frame", "heigth_rock_world_frame", "y_rock_bucket_frame",
+                                                          "smooth_capture_score", "gated_lift_reward", "gated_curl_reward", "rock_local_y", "rock_local_z")):
+                                    rollout_log[f"reward_components/{term_name}"] = mean_value
+                                else:
+                                    # Legacy reward/ keys
+                                    rollout_log[f"reward_terms/{term_name.replace('reward/', '')}"] = mean_value
                     
                     # 2. Log episodes completed during this rollout
                     if self.rollout_episode_rewards:
@@ -149,18 +179,10 @@ def get_wandb_callback(video_folder: str = None, video_interval: int = 2000):
                             "rollout/success_rate": rollout_success_rate,
                         })
                     
-                    # 3. Log overall episode statistics (recent 100 episodes)
-                    if len(self.episode_rewards) > 0:
-                        recent_rewards = self.episode_rewards[-100:]
-                        recent_lengths = self.episode_lengths[-100:]
-                        recent_successes = self.episode_successes[-100:] if len(self.episode_successes) > 0 else []
-                        
-                        rollout_log.update({
-                            "episode/reward_mean_100": sum(recent_rewards) / len(recent_rewards),
-                            "episode/length_mean_100": sum(recent_lengths) / len(recent_lengths),
-                            "episode/success_rate": sum(recent_successes) / len(recent_successes) if recent_successes else 0.0,
-                            "episode/total_count": self.episode_count
-                        })
+                    # 3. Log episode count only (rollout logs provide episode statistics)
+                    rollout_log.update({
+                        "episode/total_count": self.episode_count
+                    })
                     
                     # 4. Log training metrics from SB3
                     if hasattr(self.model, 'logger') and self.model.logger is not None:

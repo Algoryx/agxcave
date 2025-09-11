@@ -24,6 +24,7 @@ class ManagerBasedEnvCfg:
     costs: object | None = None
     events: object | None = None
     commands: object | None = None
+    curriculums: object | None = None
     teleoperation: object | None = None
     seed: Optional[int] = None
     

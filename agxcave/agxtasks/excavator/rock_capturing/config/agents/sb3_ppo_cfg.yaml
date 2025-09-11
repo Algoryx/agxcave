@@ -1,44 +1,46 @@
-# SB3 PPO Configuration for Rock Capturing Task
-# Based on SafeRL configuration with appropriate SB3 adaptations
-
+# SB3 PPO Configuration - Rock Capturing
 # Environment settings
-num_envs: 10
+num_envs: 20
 seed: 42
-device: "cuda"  # Use "cuda" if GPU available
+device: "cuda"
 
 # Training parameters
-total_timesteps: 5000000  # 5M total timesteps
-learning_rate: !!float 3e-4
+total_timesteps: 10000000
+learning_rate: 0.0001    # Balanced learning rate for stability and speed
 policy: 'MlpPolicy'
 
-# PPO specific parameters (adapted from SafeRL config)
-n_steps: 240  # Steps per environment per update (24 * 10 envs = 240 total per update)
-batch_size: 64   # Mini-batch size for training (240/4 = 60, rounded to 64)
-n_epochs: 5      # Number of epochs per update (from SafeRL config)
-gamma: 0.99      # Discount factor
-gae_lambda: 0.95 # GAE lambda
-clip_range: !!float 0.2  # PPO clip range
-ent_coef: 0.01   # Entropy coefficient
-vf_coef: 0.5     # Value function coefficient (reduced from SafeRL's 1.0)
-max_grad_norm: 1.0  # Max gradient norm
+# PPO parameters - Tuned for maximum stability
+n_steps: 4096             # MUCH larger rollout buffer for stable advantage estimates
+batch_size: 512           # Mini-batch size. (4096*20)/512 = 160 mini-batches per epoch.
+n_epochs: 10              # More epochs to learn from the large buffer of experience
+gamma: 0.99               # Standard discount factor
+gae_lambda: 0.95
+clip_range: 0.2           # Use the standard, slightly more permissive clipping range
+clip_range_vf: null       # Disable value function clipping unless you see it exploding
+ent_coef: 0.001           # Lower entropy bonus to encourage exploitation once it finds something
+vf_coef: 0.5              # CRITICAL: Increase value function importance (SB3 default)
+max_grad_norm: 0.5        # Standard gradient clipping
+target_kl: null           # CRITICAL: Disable target_kl. Let clip_range control policy updates.
+use_sde: True
 
-# Network architecture (adapted from SafeRL config)
-policy_kwargs: "dict(
-                  activation_fn=nn.ELU,
-                  net_arch=[512, 256, 128],
-                  squash_output=False,
-                )"
+# Network architecture - Slightly smaller to prevent initial overfitting
+policy_kwargs:
+  activation_fn: torch.nn.Tanh  # Tanh is often more stable than ReLU/ELU variants
+  net_arch: [256, 256]          # Smaller network is easier to train initially
+  squash_output: False
+  log_std_init: -2.0      # Start with even more conservative (less random) exploration
+  ortho_init: True        # Orthogonal initialization is great
 
-# Normalization settings
+# Normalization settings - CRITICAL FIXES
 normalize_obs: true
-normalize_rewards: true
+normalize_rewards: false  # <<< MOST IMPORTANT CHANGE! Do not scale your tuned rewards.
 clip_obs: 10.0
-clip_rewards: 10.0
+clip_rewards: 20.0        # If you have large penalties, give more room.
 
-# Logging and saving
-experiment_name: "rock_capturing_sb3"
-save_freq: 50000     # Save model every 50k steps
-log_interval: 10000  # Log every 10k steps
+# Logging and saving - more frequent for monitoring
+experiment_name: "rock_capturing_easy_sb3"
+save_freq: 2000         # More frequent saves
+log_interval: 5000       # More frequent logging for better monitoring
 
 # Evaluation settings
 eval_freq: 0         # Disable evaluation during training

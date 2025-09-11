@@ -5,8 +5,7 @@ from __future__ import annotations
 
 import os
 import logging
-from typing import TYPE_CHECKING, Dict, List
-
+from typing import TYPE_CHECKING
 import agx
 import agxOSG
 import agxVehicle
@@ -98,33 +97,6 @@ class KomatsuExcavator(Articulation):
         simulation().add(g_observer)
         return g_observer
 
-    def get_bucket_center(self) -> agx.Vec3:
-        """
-        Get the center position of the bucket in world coordinates.
-        Returns the center of mass position of the bucket body.
-        """
-        return self.bucket_body.getPosition()
-
-    def get_bucket_center_local(self, point_world: agx.Vec3) -> agx.Vec3:
-        """
-        Transform a world point to bucket-local coordinates.
-        Useful for checking if something is inside the bucket.
-        """
-        bucket_transform = self.bucket_body.getTransform()
-        return bucket_transform.transformPointToLocal(point_world)
-
-    def get_bucket_opening_direction(self) -> agx.Vec3:
-        """
-        Get the direction the bucket opening faces in world coordinates.
-        This is useful for scooping rewards.
-        """
-        bucket_transform = self.bucket_body.getTransform()
-        # Assume bucket opens in +X direction in local coordinates
-        local_forward = agx.Vec3(1.0, 0.0, 0.0)
-        # Use the rotation part of the transform to rotate the vector to world coordinates
-        world_forward = bucket_transform.getRotate() * local_forward
-        return world_forward
-
     def _setup_materials(self) -> Dict[str, agx.Material]:
         # track material already exists
         mgr = self.sim.getMaterialManager()
@@ -187,6 +159,65 @@ class KomatsuExcavator(Articulation):
                 it.inc()
 
         return tracks
+
+    #########################################################
+    # API Observations
+    #########################################################
+
+    def get_bucket_position(self) -> agx.Vec3:
+        """
+        Get the position of the tip of the bucket in world coordinates.
+        """
+        return self.tool.body.getPosition()
+
+    def get_bucket_rotation(self) -> agx.Quat:
+        """
+        Get the orientation of the bucket in world coordinates.
+        """
+        return self.tool.body.getRotation()
+
+    def get_tip_position(self) -> agx.Vec3:
+        """
+        Get the position of the tip of the bucket in world coordinates.
+        """
+        return self.tool.tool_tip.getPosition()
+    
+    def get_tip_rotation(self) -> agx.Quat:
+        """
+        Get the orientation of the tip of the bucket in world coordinates.
+        """
+        return self.tool.tool_tip.getRotation()
+
+    def get_joint_positions(self) -> list[float]:
+        """
+        Get the positions of the joints in the robot and return them as a list.
+        """
+        joint_positions = [self.signals.get_output("pos_l_boom_cyl"),  # pos_r_boom_cyl gives the same value
+                            self.signals.get_output("pos_arm_cyl"),
+                            self.signals.get_output("pos_bucket_cyl"),
+                            self.signals.get_output("pos_bucket_hinge"),
+                            self.signals.get_output("pos_bucket_l_tilt_cyl"),
+        ]
+        return joint_positions
+    
+    def get_joint_velocities(self) -> list[float]:
+        """
+        Get the velocities of the joints in the robot.
+        """
+        joint_velocities = [self.signals.get_output("vel_l_boom_cyl"),
+                            self.signals.get_output("vel_arm_cyl"),
+                            self.signals.get_output("vel_bucket_cyl"),
+                            self.signals.get_output("vel_bucket_hinge"),
+                            self.signals.get_output("vel_bucket_l_tilt_cyl"),
+        ]
+        return joint_velocities
+
+    def get_bucket_curl(self) -> float:
+        """
+        Get the curl of the bucket.
+        """
+        return self.signals.get_output("pos_bucket_cyl")
+
 
 
 def build_scene():
