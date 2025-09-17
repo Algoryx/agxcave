@@ -155,8 +155,8 @@ class MeshObject(AssetBase):
         then zero velocities. All logic is AGX calls internally; the event manager
         simply provides numeric arguments.
         """
-        self.set_position(x, y, z)
         self.set_orientation(roll, pitch, yaw)
+        self.set_position(x, y, z)
         self.set_zero_velocity()
 
     def _create_visual(self):
