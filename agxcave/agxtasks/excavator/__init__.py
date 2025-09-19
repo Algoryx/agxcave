@@ -74,3 +74,14 @@ gym.register(
         "teleoperation_cfg_entry_point": f"{BASE}.teleoperation_cfg",
         },
 )
+
+gym.register(
+    id="AgxCave-Trenching-Test-v0",
+    entry_point="agxcave.agxenvs:ManagerBasedEnv",
+    disable_env_checker=True,
+    kwargs={
+        "env_cfg_entry_point": f"{TRENCH_CONFIG}.trenching_test_cfg:TrenchingTestEnvCfg",
+        "sb3_cfg_entry_point": f"{TRENCH_CONFIG}.agents:sb3_ppo_cfg.yaml",
+        "teleoperation_cfg_entry_point": f"{BASE}.teleoperation_cfg",
+        },
+)

@@ -176,6 +176,12 @@ class KomatsuExcavator(Articulation):
         """
         return self.tool.body.getRotation()
 
+    def get_bucket_velocity(self) -> agx.Vec3:
+        """
+        Get the velocity of the tip of the bucket
+        """
+        return self.tool.body.getVelocity()
+
     def get_tip_position(self) -> agx.Vec3:
         """
         Get the position of the tip of the bucket in world coordinates.
@@ -220,6 +226,11 @@ class KomatsuExcavator(Articulation):
         """
         return self.signals.get_output("pos_bucket_cyl")
 
+    def get_bucket_curl_velocity(self) -> float:
+        """
+
+        """
+        return self.signals.get_output("vel_bucket_cyl")
 
 def build_scene():
     """

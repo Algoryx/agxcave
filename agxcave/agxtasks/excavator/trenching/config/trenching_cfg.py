@@ -20,7 +20,13 @@ from agxcave.agxtasks.excavator.excavate_base_cfg import (
     ExcavatorSceneCfg,
     EventsCfg,
     ExcavatorBaseEnvCfg,
+    TerminationsCfg,
 )
+from agxcave.agxenvs.managers import RewardTermCfg
+from agxcave.agxenvs.managers import TerminationTermCfg
+from agxcave.agxenvs.managers import CurriculumTermCfg
+
+from agxcave.agxtasks.excavator import mdp as excavator_mdp
 
 from agxcave.agxenvs.terrains.artificial_terrains_cfg import (
     FLAT, GAUSSIAN_HILL, GAUSSIAN_HILL_2, GAUSSIAN_HILL_RANDOM_3,
@@ -83,9 +89,188 @@ class TrenchingEventsCfg(EventsCfg):
 
 
 @configclass
+class TrenchingRewardsCfg:
+    # Sparse rewards
+    full_bucket_reward = RewardTermCfg(
+        func=excavator_mdp.full_bucket_reward,
+        weight=10.0,
+        params={"dt": 1/60.0},  # TODO: Get from some setting?
+    )
+
+    partially_filled_bucket_reward = RewardTermCfg(
+        func=excavator_mdp.partially_filled_bucket_reward,
+        weight=5.0,
+        params={"dt": 1/60.0},  # TODO: Get from some setting?
+    )
+
+    negative_termination_reward = RewardTermCfg(
+        func=excavator_mdp.negative_termination_reward,
+        weight=-1.0,
+        params={"dt": 1/60.0},  # TODO: Get from some setting?
+    )
+
+    # ## Dense rewards ###
+    # R1 Move down
+    move_down = RewardTermCfg(
+        func=excavator_mdp.move_down_reward,
+        weight=0.02,
+        params={
+            "robot_cfg": SceneEntityCfg("robot"),
+            "dt": 1/60.0,  # TODO: Get from some setting
+        }
+    )
+
+    # R2 Filling
+    filling = RewardTermCfg(
+        func=excavator_mdp.filling_reward,
+        weight=1.0,
+        params={
+            "robot_cfg": SceneEntityCfg("robot"),
+            "fill_threshold": 0.35,  # NOTE Must be same as for bucket_full_enough termination
+            "dt": 1/60.0,  # TODO: Get from some setting
+        }
+    )
+
+    # R3 Power
+    power = RewardTermCfg(
+        func=excavator_mdp.power_reward,
+        weight=0.2e-6,
+        params={
+            "robot_cfg": SceneEntityCfg("robot"),
+            "dt": 1/60.0,  # TODO: Get from some setting
+        }
+    )
+
+    # R5 Close bucket
+    close = RewardTermCfg(
+        func=excavator_mdp.bucket_curling_velocity_reward,
+        weight=0.1,
+        params={
+            "robot_cfg": SceneEntityCfg("robot"),
+            "fill_threshold": 0.35,
+            "dt": 1/60.0,  # TODO: Get from some setting
+        }
+    )
+
+    smooth_action = RewardTermCfg(
+        func=excavator_mdp.smooth_action_penalty,
+        weight=0.00075,
+        params={
+            "dt": 1/60.0,  # TODO: Get from some setting
+        }
+    )
+
+
+@configclass
+class TrenchingTerminationsCfg(TerminationsCfg):
+
+    # an externally-defined timeout (e.g. after 100 steps)
+    max_steps = TerminationTermCfg(
+        func=excavator_mdp.time_out,
+        time_out=True,
+        params={"limit": 600},
+    )
+
+    # T1 Full fucket
+    full_bucket = TerminationTermCfg(
+        func=excavator_mdp.full_bucket,
+        time_out=False,
+        params={
+            "robot_cfg": SceneEntityCfg("robot"),
+            "fill_threshold": 0.35,
+            "height_threshold": 1.25,
+            "terminal_bucket_height_range": [0.0, 0.8],
+            "terminal_fill_ratio_range": [0.25, 0.5],
+            # "difficulty": 0.5,  # XXX: test
+        },
+    )
+
+    # T2 Partially filled bucket
+    partially_filled_bucket = TerminationTermCfg(
+        func=excavator_mdp.partially_filled_bucket,
+        time_out=False,
+        params={
+            "robot_cfg": SceneEntityCfg("robot"),
+            "fill_threshold": 0.35,
+            "height_threshold": 1.25,
+            "terminal_bucket_height_range": [0.0, 0.8],
+            "terminal_fill_ratio_range": [0.25, 0.5],
+        },
+    )
+
+    # T3 Bucket velocity
+    # bucket_velocity = TerminationTermCfg(
+    #     func=excavator_mdp.bucket_velocity,
+    #     time_out=False,
+    #     params={
+    #         "robot_cfg": SceneEntityCfg("robot"),
+    #         "threshold": 1.0,
+    #     },
+    # )
+
+    # T5 Base motion
+    base_motion = TerminationTermCfg(
+        func=excavator_mdp.base_motion,
+        time_out=False,
+        params={
+            "robot_cfg": SceneEntityCfg("robot"),
+            "threshold": 0.2,
+        },
+    )
+
+    # T6: Max depth
+    max_depth = TerminationTermCfg(
+        func=excavator_mdp.max_depth,
+        time_out=False,
+        params={
+            "robot_cfg": SceneEntityCfg("robot"),
+            "threshold": -0.5,
+        },
+    )
+
+    # T7: Pullup distance
+    pullup_distance = TerminationTermCfg(
+        func=excavator_mdp.pullup_distance,
+        time_out=False,
+        params={
+            "robot_cfg": SceneEntityCfg("robot"),
+            "threshold": -0.5,
+        },
+    )
+
+    # T9: Bucket height above soil
+    bucket_height_above_soil = TerminationTermCfg(
+        func=excavator_mdp.bucket_height_above_soil,
+        time_out=False,
+        params={
+            "robot_cfg": SceneEntityCfg("robot"),
+            "threshold": 2.5,
+        },
+    )
+
+
+@configclass
+class TrenchingCurriculumCfg:
+    # Update difficulty parameter depending on success rate
+    difficulty = CurriculumTermCfg(
+        func=mdp.DifficultyCurriculum,
+        params={
+            "downgrade_level": 0.3,
+            "upgrade_level": 0.7,
+            "maxlen": 10,
+            "increment": 0.1,
+            "difficulty": 0.0,  # XXX: Initial difficulty
+        }
+    )
+
+
+@configclass
 class TrenchingEnvCfg(ExcavatorBaseEnvCfg):
     # override only those that we changed
-    # NOTE: We also want to change the observation, reward, and the termination, but this
+    # NOTE: We also want to change the observation, but this
     # is just to show an example
     scene: TrenchingSceneCfg = TrenchingSceneCfg()
     events: TrenchingEventsCfg = TrenchingEventsCfg()
+    rewards: TrenchingRewardsCfg = TrenchingRewardsCfg()
+    terminations: TrenchingTerminationsCfg = TrenchingTerminationsCfg()
+    curriculums: TrenchingCurriculumCfg = TrenchingCurriculumCfg()

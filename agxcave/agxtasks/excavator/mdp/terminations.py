@@ -3,6 +3,7 @@
 
 import torch
 import math
+import numpy as np
 from agxcave.agxenvs.managers.scene_entity_cfg import SceneEntityCfg
 from agxcave.agxenvs.utils.agx_utils import vec3_to_tensor
 
@@ -38,3 +39,211 @@ def stone_x_distance_termination(env,
     # Check if stone has moved too far from initial x position (0.1)
     x_distance = abs(stone_pos.x() - 0.1)
     return torch.tensor([x_distance > x_distance_threshold], device=env.device)
+
+
+def full_bucket(
+        env,
+        robot_cfg: SceneEntityCfg,
+        fill_threshold: float = 0.5,
+        height_threshold: float = 2.0,
+        terminal_bucket_height_range=[1.4, 2.0],
+        terminal_fill_ratio_range=[0.25, 0.5],
+):
+    """ T1: Full bucket """
+    if terminal_bucket_height_range is not None:
+        height_threshold = np.interp(
+            env.difficulty, [0, 1], terminal_bucket_height_range)
+
+    if terminal_fill_ratio_range is not None:
+        fill_threshold = np.interp(
+            env.difficulty, [0, 1], terminal_fill_ratio_range)
+
+    # Get robot
+    robot = env.scene.assets[robot_cfg.name]
+    shovel = env.scene.terrain.terrain.getShovels()[0]
+
+    # I: Full enough
+    shovel_fraction = shovel.getDeadLoadFraction()
+    condition_1 = (shovel_fraction > fill_threshold)
+
+    # II: Close enough
+
+
+    # III: Bucket edge high enough
+    robot = env.scene.assets[robot_cfg.name]
+    bucket_pos = robot.get_bucket_position()
+    condition_3 = (bucket_pos.z() > height_threshold)
+
+    # IV: Closed enough
+    # Vet inte exakt hur stängd som de menar i artikeln.
+    # Tog ett värde som såg rimligt och enkelt ut.
+    bucket_curl = robot.get_bucket_curl()
+    condition_4 = (bucket_curl > 0)
+
+    # extra condition, any content in shovel
+    # condition_6 = (shovel_fraction > 0.01)
+
+    # Calculate combined measure
+    full_bucket = float((condition_1 and condition_3 and condition_4))
+
+    if full_bucket:
+        env.extras["termination_reason"] = "success"
+
+    return torch.tensor(full_bucket, device=env.device)
+
+
+def partially_filled_bucket(
+        env,
+        robot_cfg: SceneEntityCfg,
+        fill_threshold: float = 0.5,
+        height_threshold: float = 2.0,
+        terminal_bucket_height_range=[1.4, 2.0],
+        terminal_fill_ratio_range=[0.25, 0.5],
+        pullup_zone_width=1.0,
+):
+    """ T2: Partially filled bucket """
+    if terminal_bucket_height_range is not None:
+        height_threshold = np.interp(
+            env.difficulty, [0, 1], terminal_bucket_height_range)
+
+    if terminal_fill_ratio_range is not None:
+        fill_threshold = np.interp(
+            env.difficulty, [0, 1], terminal_fill_ratio_range)
+
+    # Get robot
+    robot = env.scene.assets[robot_cfg.name]
+    shovel = env.scene.terrain.terrain.getShovels()[0]
+
+    # I: Full enough
+    shovel_fraction = shovel.getDeadLoadFraction()
+    condition_1 = (shovel_fraction > fill_threshold)
+
+    # II: Close enough
+    base_position = robot.imu.getPosition()
+    distance_to_base = (robot.get_bucket_position() - base_position).length()
+    PD = 3  # lite mer än minsta avståndet
+    condition_2 = (distance_to_base < PD + pullup_zone_width)
+
+    # III: Bucket edge high enough
+    robot = env.scene.assets[robot_cfg.name]
+    bucket_pos = robot.get_bucket_position()
+    condition_3 = (bucket_pos.z() > height_threshold)
+
+    # IV: Closed enough
+    # Vet inte exakt hur stängd som de menar i artikeln.
+    # Tog ett värde som såg rimligt och enkelt ut.
+    bucket_curl = robot.get_bucket_curl()
+    condition_4 = (bucket_curl > 0)
+
+    # extra condition, any content in shovel
+    condition_6 = (shovel_fraction > 0.01)
+
+    # Calculate combined measure
+    partially_full_bucket = float(
+        (not condition_1 and condition_2 and condition_3 and
+         condition_4 and condition_6))
+
+    if full_bucket:
+        env.extras["termination_reason"] = "success"
+
+    return torch.tensor(partially_full_bucket, device=env.device)
+
+
+def time_out(env, limit: int):
+    # env.step_count you track in your ManagerBasedEnv
+    timed_out = env.step_count >= limit
+
+    if timed_out:
+        env.extras["termination_reason"] = "fail"
+
+    return torch.tensor([timed_out], device=env.device)
+
+
+def bucket_velocity(
+        env,
+        robot_cfg: SceneEntityCfg,
+        threshold=0.75,
+):
+    """ T3: Bucket velocity """
+
+    # Get robot
+    robot = env.scene.assets[robot_cfg.name]
+
+    velocity = robot.get_bucket_velocity()
+    speed = velocity.length()
+
+    too_fast = (speed > threshold)
+
+    if too_fast:
+        env.extras["termination_reason"] = "fail"
+
+    return torch.tensor([too_fast], device=env.device)
+
+
+def base_motion(
+        env,
+        robot_cfg: SceneEntityCfg,
+        threshold=0.1,
+):
+    """ T5: Base motion """
+
+    # Get robot
+    robot = env.scene.assets[robot_cfg.name]
+
+    base_imu = robot.imu
+    velocity = base_imu.getVelocity()
+    speed = velocity.length()
+
+    too_fast = (speed > threshold)
+
+    if too_fast:
+        env.extras["termination_reason"] = "fail"
+
+    return torch.tensor([too_fast], device=env.device)
+
+
+def bucket_height_above_soil(
+        env,
+        robot_cfg: SceneEntityCfg,
+        threshold=2.5,
+):
+    """ T9: Bucket height above soil """
+    robot = env.scene.assets[robot_cfg.name]
+    position = robot.get_bucket_position()
+
+    shovel = env.scene.terrain.terrain.getShovels()[0]
+    shovel_fraction = shovel.getDeadLoadFraction()
+
+    too_hight_and_empty = position.z() > threshold and shovel_fraction < 0.01
+
+    return torch.tensor([too_hight_and_empty], device=env.device)
+
+
+def max_depth(
+        env,
+        robot_cfg: SceneEntityCfg,
+        threshold=-0.5,
+):
+    """ T6: Max depth """
+    robot = env.scene.assets[robot_cfg.name]
+    position = robot.get_bucket_position()
+
+    too_deep = position.z() < threshold
+
+    return torch.tensor([too_deep], device=env.device)
+
+
+def pullup_distance(
+        env,
+        robot_cfg: SceneEntityCfg,
+        threshold=-0.5,
+):
+    """ T7: Pullup distance """
+    robot = env.scene.assets[robot_cfg.name]
+
+    base_position = robot.imu.getPosition()
+    distance_to_base = (robot.get_bucket_position() - base_position).length()
+    PD = 3  # lite mer än minsta avståndet
+    too_close_to_base = distance_to_base < PD
+
+    return torch.tensor([too_close_to_base], device=env.device)
