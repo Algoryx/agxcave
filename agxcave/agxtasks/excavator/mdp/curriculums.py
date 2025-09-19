@@ -188,6 +188,11 @@ class DifficultyCurriculum(ManagerTermBase):
 
     The difficulty parameter can then be accessed from env.difficulty,
     for e.g. rewards or other terms.
+
+    Alternativly, it can be accessed through
+    env.extras['log']['Curriculum/<curriculum-name>/difficulty']
+    where <curriculum-name> is the name of the CurriculumTermCfg instance
+    in the CurriculumCfg.
     """
     def __init__(self, cfg: CurriculumTermCfg, env: ManagerBasedEnv):
         super().__init__(cfg, env)
