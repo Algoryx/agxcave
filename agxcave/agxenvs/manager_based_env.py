@@ -33,6 +33,7 @@ class ManagerBasedEnv(gym.Env):
     """Single‐env wrapper that builds AGX simulation, scene, and managers from config."""
 
     metadata = {"render_modes": ["human", "rgb_array"]}
+    difficulty: float
 
     def __init__(self, cfg: ManagerBasedEnvCfg, render_mode: Optional[str] = None, **kwargs):
         super().__init__()
