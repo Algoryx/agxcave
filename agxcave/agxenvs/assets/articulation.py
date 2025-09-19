@@ -144,6 +144,8 @@ class Articulation(AssetBase):
         # Apply to the simulation
         self._rr.applyTransforms(col, pos_vec, tf_vec)
 
+        col.remove(self._assembly)
+
         # Debug log what has moved
         logger.debug(
             "Applied transforms to joints %s (count=%d)",
