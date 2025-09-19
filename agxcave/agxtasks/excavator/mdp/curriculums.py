@@ -7,6 +7,8 @@ import math
 import random
 from typing import TYPE_CHECKING, Dict, Tuple, Any
 import numpy as np
+from collections import deque
+
 import torch
 
 from agxcave.agxenvs.managers.scene_entity_cfg import SceneEntityCfg
@@ -198,7 +200,6 @@ class DifficultyCurriculum(ManagerTermBase):
         maxlen = cfg.params.get("maxlen", 10)
         self.increment = cfg.params.get("increment", 1/100.0)
         # Make instance of list
-        from collections import deque
         self.success_list = deque(maxlen=maxlen)
 
     def __call__(self, env: ManagerBasedEnv, **kwargs) -> Dict[str, float]:
