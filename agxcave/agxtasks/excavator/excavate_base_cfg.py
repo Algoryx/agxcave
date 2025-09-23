@@ -175,9 +175,16 @@ class EventsCfg:
         params={
             "asset_cfg": SceneEntityCfg(name="robot"),
             "position_range": {
-                f"{KOMATSU_EXCAVATOR_CFG.plx_model_name}.RightBoomPrismatic": (0.05, 0.06),
-                f"{KOMATSU_EXCAVATOR_CFG.plx_model_name}.ArmPrismatic": (0.0, 0.1),
-                f"{KOMATSU_EXCAVATOR_CFG.plx_model_name}.BucketPrismatic": (-0.55, -0.45),
+                f"{KOMATSU_EXCAVATOR_CFG.plx_model_name}.RightBoomPrismatic": (0.05, 0.05),
+                f"{KOMATSU_EXCAVATOR_CFG.plx_model_name}.ArmPrismatic": (-0.65, 0.15),
+                f"{KOMATSU_EXCAVATOR_CFG.plx_model_name}.BucketPrismatic": (-0.6, -0.45),
+                f"{KOMATSU_EXCAVATOR_CFG.plx_model_name}.RightTiltPrismatic": (0, 0),
+                f"{KOMATSU_EXCAVATOR_CFG.plx_model_name}.TiltRotHinge": (0, 0),
+            },
+            "limit_range": {
+                f"{KOMATSU_EXCAVATOR_CFG.plx_model_name}.RightBoomPrismatic": (0.05, 0.125),
+                f"{KOMATSU_EXCAVATOR_CFG.plx_model_name}.ArmPrismatic": (0.3, 0.5),
+                f"{KOMATSU_EXCAVATOR_CFG.plx_model_name}.BucketPrismatic": (-0.2, -0.2),
                 f"{KOMATSU_EXCAVATOR_CFG.plx_model_name}.RightTiltPrismatic": (0, 0),
                 f"{KOMATSU_EXCAVATOR_CFG.plx_model_name}.TiltRotHinge": (0, 0),
             },

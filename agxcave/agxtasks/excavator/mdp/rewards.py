@@ -229,3 +229,87 @@ def lateral_stone_punishment(env,
     else:
         # No penalty if the stone is successfully lifted.
         return torch.tensor(0.0, device=env.device)
+
+
+
+
+def energy_regularization_penalty(env,
+                                  robot_cfg: SceneEntityCfg,
+                                  joint_motor_names: list = None) -> torch.Tensor:
+    """
+    Energy regularization penalty based on joint torques/forces.
+    Encourages efficient movement by penalizing high energy usage.
+    """
+    if joint_motor_names is None:
+        from agxcave.agxenvs.assets.KomatsuExcavator.komatsu_excavator_cfg import KOMATSU_EXCAVATOR_CFG
+        joint_motor_names = [
+            f"{KOMATSU_EXCAVATOR_CFG.plx_model_name}.left_boom_cyl.cyl_motor",
+            f"{KOMATSU_EXCAVATOR_CFG.plx_model_name}.arm_cyl.cyl_motor", 
+            f"{KOMATSU_EXCAVATOR_CFG.plx_model_name}.bucket_cyl.cyl_motor",
+            f"{KOMATSU_EXCAVATOR_CFG.plx_model_name}.bucket_rot_motor",
+            f"{KOMATSU_EXCAVATOR_CFG.plx_model_name}.left_tilt_cyl.cyl_motor",
+        ]
+    
+    total_energy = torch.tensor(0.0, device=env.device)
+    
+    # Get force/torque from each joint motor using the same method as joint_effort_norm
+    for motor_name in joint_motor_names:
+        c1d = env.sim.getConstraint1DOF(motor_name)
+        if c1d is not None:
+            jm = c1d.getMotor1D()
+            force = abs(jm.getCurrentForce())
+            total_energy += force ** 2
+    
+    # Convert to much smaller units and use proper scaling
+    total_energy_normalized = total_energy / 1e10  # Divide by 10 billion
+    avg_energy_normalized = total_energy_normalized / len(joint_motor_names)
+    
+    # Simple linear penalty that stays in reasonable range
+    penalty = torch.tensor(avg_energy_normalized, device=env.device)
+    
+    return torch.clamp(penalty, 0.0, 2.0)
+
+
+def bucket_orientation_reward(env,
+                             robot_cfg: SceneEntityCfg,
+                             joint_configs: dict) -> torch.Tensor:
+    """
+    Flexible reward function for desired bucket orientation based on joint configurations.
+
+    Args:
+        env: The environment
+        robot_cfg: Robot configuration
+        joint_configs: Dictionary with joint names as keys and desired values as values
+                      e.g., {"bucket_rot_motor": 0.0, "bucket_cyl.cyl_motor": -0.55}
+
+    Returns:
+        Combined reward for achieving desired joint configurations
+    """
+    robot = env.scene.assets[robot_cfg.name]
+
+    total_reward = torch.tensor(0.0, device=env.device)
+    num_joints = len(joint_configs)
+
+    for joint_name, desired_value in joint_configs.items():
+        constraint_name = f"{robot.cfg.plx_model_name}.{joint_name}"
+        c1d = env.sim.getConstraint1DOF(constraint_name)
+
+        if c1d is not None:
+            current_value = torch.tensor(c1d.getAngle(), device=env.device)
+
+            # Calculate reward for this joint using exponential decay
+            error = torch.abs(current_value - desired_value)
+            joint_reward = torch.exp(-10.0 * error**2)
+            total_reward += joint_reward
+
+            # Log for debugging
+            env.extras[f"{joint_name}_current"] = float(current_value)
+            env.extras[f"{joint_name}_reward"] = float(joint_reward)
+
+    # Average the rewards
+    if num_joints > 0:
+        total_reward = total_reward / num_joints
+
+    env.extras["bucket_orientation_total_reward"] = float(total_reward)
+
+    return total_reward
