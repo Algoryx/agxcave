@@ -7,15 +7,21 @@ from agxcave.agxenvs.managers.scene_entity_cfg import SceneEntityCfg
 from agxcave.agxenvs.sensors import CameraSensorCfg
 from agxcave.agxtasks.excavator import mdp
 from agxcave.agxtasks.excavator.rock_capturing.config.rock_capturing_cfg import (
-    RockCapturingSceneCfg,
-    RockObservationsCfg,
-    RockCapturingEnvCfg,
+    SceneCfg,
+    ObservationsCfg,
+    TerminationsCfg,
+    EventsCfg,
+    ActionCfg,
+    RockCapturingEnvCfg
+)
+from agxcave.agxenvs.assets.KomatsuExcavator.komatsu_excavator_cfg import (
+    KOMATSU_EXCAVATOR_CFG,
 )
 
 
 @configclass
-class RockCapturingVisionSceneCfg(RockCapturingSceneCfg):
-
+class RockCapturingVisionSceneCfg(SceneCfg):
+    # Update the scene to include the bucket camera
     bucket_camera = CameraSensorCfg(
         frame_name="bucket_tip",
         width=640,
@@ -24,15 +30,17 @@ class RockCapturingVisionSceneCfg(RockCapturingSceneCfg):
         near=0.1,
         far=100.0,
         depth_camera=False,
+        eye_relative=(0.0, -0.5, 0.3),
+        center_relative=(0.0, -3.0, -1.0),
+        up=(0.0, 0.0, 1.0)
     )
 
 @configclass
-class VisionObservationsCfg(RockObservationsCfg):
-
+class VisionObservationsCfg(ObservationsCfg):
+    # Update the observations to include the bucket camera
     @configclass
     class CameraCfg(ObservationGroupCfg):
-        """Camera observations from the bucket-mounted camera."""
-
+        """Camera observations from both bucket-mounted and stationary cameras."""
         rgb = ObservationTermCfg(
             func=mdp.camera_rgb, params={"camera_cfg": SceneEntityCfg(name="bucket_camera")}
         )
@@ -48,4 +56,4 @@ class VisionObservationsCfg(RockObservationsCfg):
 class RockCapturingVisionEnvCfg(RockCapturingEnvCfg):
     # Override only the scene and observations to add camera
     scene: RockCapturingVisionSceneCfg = RockCapturingVisionSceneCfg()
-    observations: RockObservationsCfg = VisionObservationsCfg()
+    observations: ObservationsCfg = VisionObservationsCfg()

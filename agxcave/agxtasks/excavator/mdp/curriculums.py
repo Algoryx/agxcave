@@ -53,8 +53,8 @@ class ExcavatorPositionCurriculum(ManagerTermBase):
         self.current_difficulty = progress
 
         # Get current and target ranges from event config
-        current_ranges = env.cfg.events.reset_manipulator.params['position_range']
-        limit_ranges = env.cfg.events.reset_manipulator.params['limit_range']
+        current_ranges = env.cfg.events.randomize_attachment.params['position_range']
+        limit_ranges = env.cfg.events.randomize_attachment.params['limit_range']
 
         # Interpolate toward limit ranges based on progress
         new_ranges = {}
@@ -66,7 +66,7 @@ class ExcavatorPositionCurriculum(ManagerTermBase):
             new_max = curr_max + progress * (limit_max - curr_max)
             new_ranges[joint_name] = (curr_min, new_max)
 
-        env.cfg.events.reset_manipulator.params['position_range'] = new_ranges
+        env.cfg.events.randomize_attachment.params['position_range'] = new_ranges
 
         return {
             "difficulty": progress,

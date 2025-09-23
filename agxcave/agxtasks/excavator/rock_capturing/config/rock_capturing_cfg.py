@@ -1,52 +1,108 @@
 # Karam Daaboul | daaboul@fzi.de
 # Viktor Wiberg | viktor.wiberg@algoryx.com
-
 import math
 from typing import Optional
+
 from agxcave.agxenvs.utils.configclass import configclass
-from agxcave.agxenvs.managers import CurriculumTermCfg
+from agxcave.agxenvs import ManagerBasedEnvCfg
 from agxcave.agxenvs.managers import RewardTermCfg
 from agxcave.agxenvs.managers import EventTermCfg
 from agxcave.agxenvs.managers import ObservationTermCfg, ObservationGroupCfg
 from agxcave.agxenvs.managers import TerminationTermCfg
+from agxcave.agxenvs.managers import CurriculumTermCfg
+from agxcave.agxenvs.managers import JointActionTerm, JointActionCfg
 from agxcave.agxenvs.managers.scene_entity_cfg import SceneEntityCfg
+from agxcave.agxenvs.assets import MeshObjectCfg
+from agxcave.agxenvs.sim import SimulationCfg
+from agxcave.agxenvs.scene import InteractiveSceneCfg
 from agxcave.agxenvs.scene.materials.contact_material_cfg import (
+    TOOL_TERRAIN_CFG,
+    TOOL_PARTICLE_CFG,
+    TRACK_TERRAIN_CFG,
     STONE_TERRAIN_CFG,
     STONE_PARTICLE_CFG,
 )
+from agxcave.agxenvs.common import ViewerCfg
 from agxcave.agxenvs.assets.KomatsuExcavator.komatsu_excavator_cfg import (
     KOMATSU_EXCAVATOR_CFG,
 )
-from agxcave.agxenvs.assets import MeshObjectCfg
+import agxcave.agxenvs.assets.KomatsuExcavator.control_signals as ctrl_sgns
+from agxcave.agxenvs.terrains import TerrainModelCfg
 from agxcave.agxtasks.excavator import mdp
-from agxcave.agxtasks.excavator.excavate_base_cfg import (
-    ExcavatorSceneCfg,
-    TerminationsCfg,
-    EventsCfg,
-    ExcavatorBaseEnvCfg,
-)
+
 
 
 @configclass
-class RockCapturingSceneCfg(ExcavatorSceneCfg):
+class SceneCfg(InteractiveSceneCfg):
+    viewer = ViewerCfg(
+        eye=(16, 3, 5),
+        center=(1, 3, 2),
+        up=(0, 0, 1),
+    )
+    robot = KOMATSU_EXCAVATOR_CFG
+    terrain = TerrainModelCfg(
+        terrain_material="sand_1",
+        render_heights=False,
+        render_compaction=True,
+    )
     stone = MeshObjectCfg(
         name="stone",
         mesh_file="convex_stones/convex_rock2.obj",
         scale=(0.0005, 0.0005, 0.0008),
         density=2000.0,
         color=(0.3, 0.3, 0.3),  # dark gray
-        init_state=MeshObjectCfg.InitialStateCfg(pos=(0.1, 4, 0.3)),
+        init_state=MeshObjectCfg.InitialStateCfg(pos=(0.1,4,0.5)),
         cm_frame_visual=True,
     )
+    bucket_terrain_cm = TOOL_TERRAIN_CFG
+    bucket_particle_cm = TOOL_PARTICLE_CFG
+    track_terrain_cm = TRACK_TERRAIN_CFG
     stone_terrain_cm = STONE_TERRAIN_CFG
     stone_particle_cm = STONE_PARTICLE_CFG
-
     # Target position
     target_position = (0.2, 4.0, 2.0)
 
 
 @configclass
-class RockObservationsCfg:
+class ActionCfg:
+    boom = JointActionCfg(
+        asset_name="robot",
+        class_type=JointActionTerm,
+        control_signal=ctrl_sgns.boom_velocity_input,
+        scale=0.1,
+        clip=(-0.5, 0.5),
+    )
+    arm = JointActionCfg(
+        asset_name="robot",
+        class_type=JointActionTerm,
+        control_signal=ctrl_sgns.arm_velocity_input,
+        scale=0.1,
+        clip=(-0.5, 0.5),
+    )
+    bucket_curl = JointActionCfg(
+        asset_name="robot",
+        class_type=JointActionTerm,
+        control_signal=ctrl_sgns.bucket_curl_velocity_input,
+        scale=0.1,
+        clip=None,
+    )
+
+    bucket_rot: JointActionCfg = JointActionCfg(
+        asset_name="robot",
+        class_type=JointActionTerm,
+        control_signal=ctrl_sgns.bucket_rot_velocty_input,
+        scale=0.35,
+        clip=(-0.9, 0.9),
+    )
+    bucket_tilt: JointActionCfg = JointActionCfg(
+        asset_name="robot",
+        class_type=JointActionTerm,
+        control_signal=ctrl_sgns.bucket_tilt_velocity_input,
+        scale=0.1,
+    )
+
+@configclass
+class ObservationsCfg:
     @configclass
     class RockPolicyCfg(ObservationGroupCfg):
         joint_positions = ObservationTermCfg(
@@ -118,8 +174,7 @@ class RockObservationsCfg:
 
 
 @configclass
-class RockTerminationsCfg(TerminationsCfg):
-
+class TerminationsCfg:
     # an externally-defined timeout (e.g. after 100 steps)
     max_steps = TerminationTermCfg(
         func=mdp.time_out,
@@ -141,13 +196,34 @@ class RockTerminationsCfg(TerminationsCfg):
         time_out=False,
         params={
             "stone_cfg": SceneEntityCfg("stone"),
-            "x_distance_threshold": 0.5,  # Terminate if stone moves more than 0.5 units away on x-axis
+            "x_distance_threshold": 0.7,  # Terminate if stone moves more than 0.5 units away on x-axis
         }
     )
 
 @configclass
-class RockEventsCfg(EventsCfg):
-    reset_stone: Optional[EventTermCfg] = EventTermCfg(
+class EventsCfg:
+    randomize_attachment = EventTermCfg(
+        func=mdp.reset_joints_from_range,
+        mode="reset",
+        params={
+            "asset_cfg": SceneEntityCfg(name="robot"),
+            "position_range": {
+                f"{KOMATSU_EXCAVATOR_CFG.plx_model_name}.RightBoomPrismatic": (0.05, 0.05),
+                f"{KOMATSU_EXCAVATOR_CFG.plx_model_name}.ArmPrismatic": (-0.65, 0.15),
+                f"{KOMATSU_EXCAVATOR_CFG.plx_model_name}.BucketPrismatic": (-0.6, -0.45),
+                f"{KOMATSU_EXCAVATOR_CFG.plx_model_name}.RightTiltPrismatic": (0, 0),
+                f"{KOMATSU_EXCAVATOR_CFG.plx_model_name}.TiltRotHinge": (0, 0),
+            },
+            "limit_range": {
+                f"{KOMATSU_EXCAVATOR_CFG.plx_model_name}.RightBoomPrismatic": (0.05, 0.125),
+                f"{KOMATSU_EXCAVATOR_CFG.plx_model_name}.ArmPrismatic": (0.3, 0.5),
+                f"{KOMATSU_EXCAVATOR_CFG.plx_model_name}.BucketPrismatic": (-0.2, -0.2),
+                f"{KOMATSU_EXCAVATOR_CFG.plx_model_name}.RightTiltPrismatic": (0, 0),
+                f"{KOMATSU_EXCAVATOR_CFG.plx_model_name}.TiltRotHinge": (0, 0),
+            },
+        },
+    )
+    reset_stone = EventTermCfg(
         func=mdp.reset_asset_state_uniform,
         mode="reset",
         params={
@@ -157,18 +233,18 @@ class RockEventsCfg(EventsCfg):
             "position_range": {
                 "x": (0.1, 0.1),
                 "y": (4, 4),  # no variation in y
-                "z": (0.3, 0.3),  # no variation in z
+                "z": (0.5, 0.5),  # no variation in z
             },
             "limit_range": {
                 "x": (0.1, 0.1),
                 "y": (2.5, 6.5),   # wide final variation
-                "z": (0.3, 0.3),   # wide final variation
+                "z": (0.5, 0.5),   # wide final variation
             },
             # Orientation ranges for roll, pitch, yaw (in radians):
             "orientation_range": {
                 "roll": (0.0, 0.0),  # no roll variation
                 "pitch": (0.0, 0.0),  # no pitch variation
-                "yaw": (-math.pi, math.pi),  # full yaw variation
+                "yaw": (0, 0),  # full yaw variation
             },
         },
     )
@@ -185,6 +261,7 @@ class RockRewardsCfg:
             "desired_height": 2.0,
         }
     )
+
     too_deep_penalty = RewardTermCfg(
         func=mdp.too_deep_penalty,
         # Increase penalty
@@ -194,6 +271,7 @@ class RockRewardsCfg:
             "depth_threshold": -0.8,
         }
     )
+    
     chassis_stability_penalty = RewardTermCfg(
         func=mdp.chassis_stability_penalty,
         # Significantly increase penalty for instability
@@ -217,9 +295,31 @@ class RockRewardsCfg:
     smooth_movement = RewardTermCfg(
         func=mdp.smooth_control_reward,
         # Increase reward for smooth actions
-        weight=0.05,
+        weight=0.2,
         params={}
     )
+    
+    energy_regularization = RewardTermCfg(
+        func=mdp.energy_regularization_penalty,
+        # Penalty for high energy usage
+        weight=-0.5,
+        params={
+            "robot_cfg": SceneEntityCfg("robot"),
+        }
+    )
+
+    bucket_orientation = RewardTermCfg(
+        func=mdp.bucket_orientation_reward,
+        weight=2.0,
+        params={
+            "robot_cfg": SceneEntityCfg("robot"),
+            "joint_configs": {
+                "bucket_rot_motor": 0.0,        # Desired rotation
+                "bucket_cyl.cyl_motor": -0.55    # Desired curl
+            }
+        }
+    )
+
 
 @configclass
 class RockCurriculumCfg:
@@ -227,7 +327,25 @@ class RockCurriculumCfg:
         func=mdp.modify_reward_weight,
         params={
             "term_name": "smooth_movement",
-            "weight": 1.0,  # Increase reward for smooth actions
+            "weight": 2.0,  # Increase reward for smooth actions
+            "num_steps": 150_000,
+        }
+    )
+
+    energy_regularization_weight = CurriculumTermCfg(
+        func=mdp.modify_reward_weight,
+        params={
+            "term_name": "energy_regularization",
+            "weight": -0.1,  # Increase reward for smooth actions
+            "num_steps": 150_000,
+        }
+    )
+
+    energy_regularization_weight = CurriculumTermCfg(
+        func=mdp.modify_reward_weight,
+        params={
+            "term_name": "energy_regularization",
+            "weight": -0.1,  # Increase reward for smooth actions
             "num_steps": 150_000,
         }
     )
@@ -245,16 +363,19 @@ class RockCurriculumCfg:
         func=mdp.RockPositionCurriculum,
         params={
             "start_steps_per_env": 150_000,
-            "end_steps_per_env": 350_000,
+            "end_steps_per_env": 300_000,
         }
     )
 
 @configclass
-class RockCapturingEnvCfg(ExcavatorBaseEnvCfg):
+class RockCapturingEnvCfg(ManagerBasedEnvCfg):
+    sim: SimulationCfg = SimulationCfg(dt=1 / 60, headless=False)
     # override only those we altered
-    scene: RockCapturingSceneCfg = RockCapturingSceneCfg()
-    observations: RockObservationsCfg = RockObservationsCfg()
-    terminations: RockTerminationsCfg = RockTerminationsCfg()
-    events: RockEventsCfg = RockEventsCfg()
+    scene: SceneCfg = SceneCfg()
+    observations: ObservationsCfg = ObservationsCfg()
+    actions: ActionCfg = ActionCfg()
+    terminations: TerminationsCfg = TerminationsCfg()
+    events: EventsCfg = EventsCfg()
     rewards: RockRewardsCfg = RockRewardsCfg()
     curriculums: RockCurriculumCfg = RockCurriculumCfg()
+    decimation: int = 1
