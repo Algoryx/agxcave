@@ -44,6 +44,11 @@ class TerrainModelCfg:
     render_compaction: bool = True
     render_particles: bool = True
 
+    # load
+    filename: str = None
+    artificial_terrains_cfg: list = []
+    regenerate: bool = False
+
 
 @configclass
 class TerrainBulkPropertiesCfg:

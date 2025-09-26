@@ -48,15 +48,53 @@ class TerrainModel:
         sim.add(self.terrain)
 
         # initialize and cache heights from func and load terrain material
-        self._initial_heights = self.init_heightfield()
+        if self.cfg.regenerate and self.cfg.artificial_terrains_cfg:
+            # Do nothing, a new terrain will be generated each reset
+            # Thus, we don't need to store any initial heightfield
+            pass
+        else:
+            self._initial_heights = self.init_heightfield()
         self.load_terrain_material(cfg.terrain_material)
         self.np_rng = np.random.default_rng(seed)
 
+    def evaluate_artificial_terrain_config(self):
+        import artificial_terrains as at
+
+        # Get size and resolution
+        rx, ry = self.terrain.getResolutionX(), self.terrain.getResolutionY()
+        sx, sy = self.terrain.getSize().x(), self.terrain.getSize().y()  # type: ignore
+
+        # Create base-config for Size (meters) and GridSize (number of points)
+        base_cfg = [
+            ('Size', [sx, sy]),
+            ('GridSize', [rx, ry]),
+        ]
+        # Combine configs
+        combined_cfg = base_cfg+self.cfg.artificial_terrains_cfg
+        # Run artificial terrains
+        at.run(combined_cfg, verbose=True)
+        # Get resultant terrain
+        terrain = at.get_terrain()
+
+        return terrain
+
     def init_heightfield(self) -> np.ndarray:
-        heights = self._compute_heights()
-        flat_heights = heights.flatten()
-        self.set_heights(flat_heights)
-        return flat_heights
+        if self.cfg.artificial_terrains_cfg:
+            terrain = self.evaluate_artificial_terrain_config()
+            flat_array = terrain.array.flatten()
+            self.set_heights(flat_array)
+
+            # Update xy of agx.Terrain from artificial-terrain extent/position
+            terrain_pos = self.terrain.getPosition()
+            terrain_pos[:2] = terrain.position
+            self.terrain.setPosition(terrain_pos)
+
+            return flat_array
+        else:
+            heights = self._compute_heights()
+            flat_heights = heights.flatten()
+            self.set_heights(flat_heights)
+            return flat_heights
 
     def _compute_heights(self) -> np.ndarray:
         rx, ry = self.terrain.getResolutionX(), self.terrain.getResolutionY()
@@ -93,7 +131,17 @@ class TerrainModel:
         ssi = self.terrain.getSoilSimulationInterface()
         ssi.getGranularBodySystem().clearAllParticles()
 
-        self.set_heights(self._initial_heights)
+        if self.cfg.regenerate and self.cfg.artificial_terrains_cfg:
+            terrain = self.evaluate_artificial_terrain_config()
+            flat_array = terrain.array.flatten()
+            self.set_heights(flat_array)
+
+            # Update xy of agx.Terrain from artificial-terrain extent/position
+            terrain_pos = self.terrain.getPosition()
+            terrain_pos[:2] = terrain.position
+            self.terrain.setPosition(terrain_pos)
+        else:
+            self.set_heights(self._initial_heights)
 
         if self.renderer:
             self.renderer.last(self.sim.getTimeStamp())
