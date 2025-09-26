@@ -5,7 +5,7 @@ from __future__ import annotations
 
 import os
 import logging
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, List, Dict
 import agx
 import agxOSG
 import agxVehicle
@@ -181,7 +181,7 @@ class KomatsuExcavator(Articulation):
         Get the position of the tip of the bucket in world coordinates.
         """
         return self.tool.tool_tip.getPosition()
-    
+
     def get_tip_rotation(self) -> agx.Quat:
         """
         Get the orientation of the tip of the bucket in world coordinates.
@@ -192,23 +192,25 @@ class KomatsuExcavator(Articulation):
         """
         Get the positions of the joints in the robot and return them as a list.
         """
-        joint_positions = [self.signals.get_output("pos_l_boom_cyl"),  # pos_r_boom_cyl gives the same value
-                            self.signals.get_output("pos_arm_cyl"),
-                            self.signals.get_output("pos_bucket_cyl"),
-                            self.signals.get_output("pos_bucket_hinge"),
-                            self.signals.get_output("pos_bucket_l_tilt_cyl"),
+        joint_positions = [
+            self.signals.get_output("pos_l_boom_cyl"),  # pos_r_boom_cyl gives the same value
+            self.signals.get_output("pos_arm_cyl"),
+            self.signals.get_output("pos_bucket_cyl"),
+            self.signals.get_output("pos_bucket_hinge"),
+            self.signals.get_output("pos_bucket_l_tilt_cyl"),
         ]
         return joint_positions
-    
+
     def get_joint_velocities(self) -> list[float]:
         """
         Get the velocities of the joints in the robot.
         """
-        joint_velocities = [self.signals.get_output("vel_l_boom_cyl"),
-                            self.signals.get_output("vel_arm_cyl"),
-                            self.signals.get_output("vel_bucket_cyl"),
-                            self.signals.get_output("vel_bucket_hinge"),
-                            self.signals.get_output("vel_bucket_l_tilt_cyl"),
+        joint_velocities = [
+            self.signals.get_output("vel_l_boom_cyl"),
+            self.signals.get_output("vel_arm_cyl"),
+            self.signals.get_output("vel_bucket_cyl"),
+            self.signals.get_output("vel_bucket_hinge"),
+            self.signals.get_output("vel_bucket_l_tilt_cyl"),
         ]
         return joint_velocities
 
@@ -219,8 +221,12 @@ class KomatsuExcavator(Articulation):
         return self.signals.get_output("pos_bucket_cyl")
 
 
-
 def build_scene():
+    """
+    Build a simple scene with a Komatsu Excavator and a terrain.
+    NOTE: This is just for testing and debugging the excavator model and not the standard entry
+    point when creating an environment.
+    """
 
     # pylint: disable=import-outside-toplevel
 
@@ -239,8 +245,7 @@ def build_scene():
     from agxcave.agxenvs.terrains.terrain_model_cfg import TerrainModelCfg
 
     terrain = TerrainModel(TerrainModelCfg(), root(), simulation())
-
-    # setup_contact_material(terrain, vehicle)
+    terrain.reset()
 
     # Fix near and far plane of camera to remove some flickering
     camera_data = application().getCameraData()

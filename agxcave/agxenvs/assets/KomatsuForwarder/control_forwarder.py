@@ -11,6 +11,8 @@ from agxPythonModules.utils.environment import application, simulation, root, in
 from forwarder_895 import Forwarder895
 from forwarder_895_cfg import KOMATSU_FORWARDER_CFG
 from control_signals import drive_velocity_input
+from agxcave.agxenvs.terrains.terrain_model import TerrainModel
+from agxcave.agxenvs.terrains.terrain_model_cfg import TerrainModelCfg
 
 
 class ForwarderControl:
@@ -56,9 +58,9 @@ class ForwarderControl:
         :return: True if key handling was successful
         """
         if key.down:
-            self.forwarder.signals.send("steer_vel_input", -self.steer_amplitude)
+            self.forwarder.signals.send("articulation_vel_input", -self.steer_amplitude)
         else:
-            self.forwarder.signals.send("steer_vel_input", 0.0)  # Stop on key release
+            self.forwarder.signals.send("articulation_vel_input", 0.0)  # Stop on key release
 
     def handle_right(self, key) -> bool:
         """
@@ -68,9 +70,9 @@ class ForwarderControl:
         :return: True if key handling was successful
         """
         if key.down:
-            self.forwarder.signals.send("steer_vel_input", self.steer_amplitude)
+            self.forwarder.signals.send("articulation_vel_input", self.steer_amplitude)
         else:
-            self.forwarder.signals.send("steer_vel_input", 0.0)  # Stop on key release
+            self.forwarder.signals.send("articulation_vel_input", 0.0)  # Stop on key release
 
     def setup_keyboard_listener(self):
         """
@@ -124,7 +126,12 @@ def add_ground():
 
 
 # Build the simulation scene
-def buildScene():
+def build_scene():
+    """
+    Build a simple scene with a forwarder and terrain.
+    NOTE: This is just for testing and debugging and not the standard entry point when creating an
+    environment.
+    """
     # Read and set up forwarder from OpenPLX-file
     vehicle = Forwarder895(KOMATSU_FORWARDER_CFG, simulation())
     print(f"total mass: {vehicle.get_mass()} kg")
@@ -133,11 +140,9 @@ def buildScene():
     vehicle_control = ForwarderControl(vehicle)
     vehicle_control.setup_keyboard_listener()
 
-    terrain: agxTerrain.Terrain = agxTerrain.Terrain.find(simulation(), "Scene.terrain")
-    success = terrain.loadLibraryMaterial("dirt_1")  # type: ignore
-    print("load terrain succes:", success)
-
-    setup_contact_material(terrain, vehicle)
+    terrain = TerrainModel(TerrainModelCfg(), root(), simulation())
+    terrain.reset()
+    setup_contact_material(terrain.terrain, vehicle)
 
     # Fix near and far plane of camera to remove some flickering
     camera_data = application().getCameraData()
@@ -149,4 +154,4 @@ def buildScene():
 
 
 if __name__ == "__main__":
-    init = init_app(name="__main__", scenes=[(buildScene, "1")], autoStepping=True)
+    init = init_app(name="__main__", scenes=[(build_scene, "1")], autoStepping=True)
