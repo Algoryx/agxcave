@@ -64,14 +64,6 @@ class KeyboardControl(TeleopDeviceBase):
         )
         Input.bind(name="terminate_episode", key="t", callback=self._on_terminate_episode)
 
-    def _setup_bindings(self) -> None:
-        """Optional on-screen helper text."""
-        if self.app:
-            self.sd = self.app.getSceneDecorator()
-            self.sd.setFontSize(self.sd.getFontSize() / 2)
-        else:
-            self.sd = None
-
     # ───────────────────────── public API ────────────────────────────────
     def reset(self) -> None:
         """Clear joint commands and key-pressed state."""
@@ -114,11 +106,6 @@ class KeyboardControl(TeleopDeviceBase):
         self._callbacks[key] = func
         Input.bind(name=f"usercb_{key}", key=key, callback=_cb)
 
-    def print_info(self) -> None:
-        """Write current joint values to the AGX overlay (if any)."""
-        if self.sd:
-            self.sd.setText(0, str(self), agxRender.Color.Orange().asVec4f())
-
     def get_info(self) -> Sequence[str]:
         lines = ["KeyboardControl (joint)", "-" * 50]
         for j, jm in self.cfg.joint_mappings.items():
@@ -128,7 +115,6 @@ class KeyboardControl(TeleopDeviceBase):
         lines.append("q: Close application")
         lines.append("t: Terminate episode")
         return lines
-
 
     # nice string representation -----------------------------------------
     def __str__(self) -> str:

@@ -21,7 +21,11 @@ class SceneDecoratorCfg:
     enable_logo: bool = False
     enable_shadows: bool = False
     shadow_method: Literal[0, 1, 2] = 0
+
+    font_size: float = 0.008
     actions_to_screen: bool = False
     observations_to_screen: bool = False
+
+
 
 SCENE_DECORATOR_CFG = SceneDecoratorCfg()
