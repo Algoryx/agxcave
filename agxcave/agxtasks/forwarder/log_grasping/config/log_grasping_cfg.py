@@ -4,26 +4,51 @@ import torch  # TODO remove later
 import numpy as np
 
 from agxcave.agxenvs.utils.configclass import configclass
+from agxcave.agxenvs import ManagerBasedEnvCfg
+from agxcave.agxenvs.sim import SimulationCfg
+from agxcave.agxenvs.assets.KomatsuForwarder.forwarder_895_cfg import KOMATSU_FORWARDER_CFG
+import agxcave.agxenvs.assets.KomatsuForwarder.control_signals as ctrl_sgns
 from agxcave.agxenvs.assets.wood_logs.log_pile_cfg import LogPileCfg, WoodLogCfg, LOG_LOG_CM_PARAMS
 from agxcave.agxenvs.assets.wood_logs.wood_log import MultiSquareLog
 from agxcave.agxenvs.managers import (
     RewardTermCfg,
     ObservationTermCfg,
     ObservationGroupCfg,
+    TerminationTermCfg,
+    JointActionTerm,
+    JointActionCfg,
 )
+
+from agxcave.agxenvs.scene import InteractiveSceneCfg
+from agxcave.agxenvs.scene.scene_decorator_cfg import SceneDecoratorCfg
 from agxcave.agxenvs.managers.scene_entity_cfg import SceneEntityCfg
 from agxcave.agxenvs.scene.materials.contact_material_cfg import (
     AssetMaterialRef,
     ContactMaterialCfg,
     LOG_TERRAIN_CFG,
     TOOL_LOG_CFG,
+    TIRE_TERRAIN_CFG
 )
+from agxcave.agxenvs.terrains import TerrainModelCfg
+from agxcave.agxenvs.common import ViewerCfg
 from agxcave.agxenvs import mdp
-from agxcave.agxtasks.forwarder.forwarder_base_cfg import ForwarderBaseEnvCfg, ForwarderSceneCfg
-
 
 @configclass
-class LogGraspingSceneCfg(ForwarderSceneCfg):
+class LogGraspingSceneCfg(InteractiveSceneCfg):
+    viewer = ViewerCfg(
+        eye=(1, -30, 15),
+        center=(1, 3, 2),
+        up=(0, 0, 1),
+    )
+    scene_decorator = SceneDecoratorCfg(actions_to_screen=True, observations_to_screen=True)
+    robot = KOMATSU_FORWARDER_CFG
+    terrain = TerrainModelCfg(
+        terrain_material="dirt_1",
+        element_size=0.2,
+        render_heights=False,
+        render_compaction=True,
+    )
+    tire_terrain_cm = TIRE_TERRAIN_CFG
     log_pile = LogPileCfg(
         num_logs=11,
         position=(-1, -6, 0),
@@ -40,6 +65,46 @@ class LogGraspingSceneCfg(ForwarderSceneCfg):
 
     log_terrain_cm = LOG_TERRAIN_CFG
     grapple_log_cm = TOOL_LOG_CFG
+
+
+@configclass
+class GraspingActionCfg:
+    slew: JointActionCfg | None = JointActionCfg(
+        asset_name="robot",
+        class_type=JointActionTerm,
+        control_signal=ctrl_sgns.slew_velocity_input,
+        scale=0.5,
+    )
+    boom: JointActionCfg | None = JointActionCfg(
+        asset_name="robot",
+        class_type=JointActionTerm,
+        control_signal=ctrl_sgns.boom_velocity_input,
+        scale=0.2,
+    )
+    stick: JointActionCfg | None = JointActionCfg(
+        asset_name="robot",
+        class_type=JointActionTerm,
+        control_signal=ctrl_sgns.stick_velocity_input,
+        scale=0.2,
+    )
+    extension: JointActionCfg | None = JointActionCfg(
+        asset_name="robot",
+        class_type=JointActionTerm,
+        control_signal=ctrl_sgns.extension_velocity_input,
+        scale=0.8,
+    )
+    grapple_grip: JointActionCfg | None = JointActionCfg(
+        asset_name="robot",
+        class_type=JointActionTerm,
+        control_signal=ctrl_sgns.grapple_grip_velocity_input,
+        scale=0.8,
+    )
+    grapple_rotate: JointActionCfg | None = JointActionCfg(
+        asset_name="robot",
+        class_type=JointActionTerm,
+        control_signal=ctrl_sgns.grapple_rotate_velocity_input,
+        scale=0.5,
+    )
 
 
 # TODO
@@ -75,15 +140,20 @@ class GraspingObservationsCfg:
 
 
 @configclass
-class LogGraspingEnvCfg(ForwarderBaseEnvCfg):
-    # Update the ones we changes
+class TerminationsCfg:
+    max_steps = TerminationTermCfg(
+        func=mdp.time_out,
+        time_out=True,
+        params={"limit": 600},
+    )
+
+
+@configclass
+class LogGraspingEnvCfg(ManagerBasedEnvCfg):
+    sim: SimulationCfg = SimulationCfg(dt=1 / 60, headless=False)
     scene: LogGraspingSceneCfg = LogGraspingSceneCfg()
+    actions: GraspingActionCfg = GraspingActionCfg()
     rewards: GrapsingRewardsCfg = GrapsingRewardsCfg()
     observations: GraspingObservationsCfg = GraspingObservationsCfg()
-
-    def __post_init__(self):
-        '''
-        Remove driving and turning action
-        '''
-        self.actions.drive = None
-        self.actions.steer = None
+    terminations: TerminationsCfg = TerminationsCfg()
+    decimation: int = 10
