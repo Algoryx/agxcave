@@ -212,3 +212,56 @@ FLAT_IN_CENTER = [
     ('ToPrimary', {}),
     ('Compose', {}),
 ]
+
+
+if __name__ == "__main__":
+    """
+    Script entry point for plot/renders of example configurations
+
+    Usage:
+    Run the script directly with Python:
+        python artificial_terrains_cfg.py
+    Or run it inside Blender in background mode:
+        blender --python artificial_terrains_cfg.py --background
+
+    Notes:
+    - Rendering requires Blender and artificial_terrains package
+    """
+    current_module = globals()
+    configs = {
+        name: value for name, value in current_module.items()
+        if name.isupper() and isinstance(value, list)
+    }
+
+    for name, config in configs.items():
+        print(f"\n=== Running config: {name} ===")
+        import artificial_terrains as at
+
+        base_cfg = [
+            ('Size', [30, 30]),
+            ('GridSize', [300, 300]),
+        ]
+
+        plot_cfg = [
+            ('Plot', {'filename_base': f'{name}',
+                      'folder': 'example_plots'}),
+        ]
+
+        render_cfg = [
+            ('BasicSetup', None),
+            ('Holdout', None),
+            ('Ground', {}),
+            ('Camera', 45),
+            ('Render', {'folder': 'example_renders',
+                        'filename': f'{name}.png'}),
+            ('ClearScene', None),
+        ]
+
+        # Run script for plots
+        at.run(base_cfg + config + plot_cfg, verbose=True)
+
+        # Try to run as blender script
+        try:
+            at.run(base_cfg + config + render_cfg, verbose=True)
+        except ModuleNotFoundError:
+            pass
