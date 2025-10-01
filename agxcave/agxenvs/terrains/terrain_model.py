@@ -71,7 +71,7 @@ class TerrainModel:
         # Combine configs
         combined_cfg = base_cfg+self.cfg.artificial_terrains_cfg
         # Run artificial terrains
-        at.run(combined_cfg, verbose=True)
+        at.run(combined_cfg)
         # Get resultant terrain
         terrain = at.get_terrain()
 
