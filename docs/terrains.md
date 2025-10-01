@@ -42,11 +42,10 @@ terrain = TerrainModelCfg(
     #     ('Random', 3),
     #     ('Gaussian', {}),
     #     ('Combine', {})],
-    regenerate=True,
+    regenerate_each_episode=True,
 )
-
-
 ```
+`regenerate_each_episode´ determines if the terrain is regenerated each episode, or if the same terrain is reused across multiple episodes.
 
 ### Installation and use
 The package is included in the requirements file (`agxcave/pyproject.toml`).
