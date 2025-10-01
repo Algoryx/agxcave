@@ -8,9 +8,6 @@ from typing import Literal
 from dataclasses import MISSING
 from agxcave.agxenvs.utils.configclass import configclass
 
-from .heighfield_cfg import FlatFnCfg, GaussianFnCfg, SinusoidFnCfg, RadialFnCfg
-
-HeightFnCfg = FlatFnCfg | GaussianFnCfg | SinusoidFnCfg | RadialFnCfg
 
 TerrainMaterialLib = Literal[
     "dirt_1",
@@ -37,17 +34,13 @@ class TerrainModelCfg:
 
     # ------- terain model -----
     terrain_material: TerrainMaterialLib = "dirt_1"
-    height_fn_cfg: HeightFnCfg = FlatFnCfg()
+    artificial_terrains_cfg: list = [('Plane', None)]
+    regenerate: bool = False
 
     # ----- rendering -----
     render_heights: bool = False
     render_compaction: bool = True
     render_particles: bool = True
-
-    # load
-    filename: str = None
-    artificial_terrains_cfg: list = []
-    regenerate: bool = False
 
 
 @configclass

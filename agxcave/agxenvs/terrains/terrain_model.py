@@ -14,7 +14,6 @@ from agxPythonModules.utils.numpy_utils import wrap_vector_as_numpy_array
 from agxPythonModules.utils.environment import simulation, root
 
 from agxcave.agxenvs.scene.materials.contact_material_cfg import TerrainMaterialVariant
-from .heightfield import build_height_fn
 from .terrain_model_cfg import TerrainModelCfg
 
 log = logging.getLogger(__name__)
@@ -90,22 +89,6 @@ class TerrainModel:
             self.terrain.setPosition(terrain_pos)
 
             return flat_array
-        else:
-            heights = self._compute_heights()
-            flat_heights = heights.flatten()
-            self.set_heights(flat_heights)
-            return flat_heights
-
-    def _compute_heights(self) -> np.ndarray:
-        rx, ry = self.terrain.getResolutionX(), self.terrain.getResolutionY()
-        sx, sy = self.terrain.getSize().x(), self.terrain.getSize().y()  # type: ignore
-
-        xs = np.linspace(-sx / 2, sx / 2, rx)
-        ys = np.linspace(-sy / 2, sy / 2, ry)
-        x_grid, y_grid = np.meshgrid(xs, ys, indexing="xy")
-        f = build_height_fn(self.cfg.height_fn_cfg)
-        heights = np.asarray(f(x_grid, y_grid), dtype=float)
-        return heights
 
     def load_terrain_material(self, name: str):
         success = self.terrain.loadLibraryMaterial(name)  # type: ignore

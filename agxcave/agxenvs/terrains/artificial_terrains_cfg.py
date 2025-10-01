@@ -214,6 +214,16 @@ FLAT_IN_CENTER = [
 ]
 
 
+# Same, but meant to add to any other setting
+AND_FLAT_IN_CENTER = [
+    ('Cube', {'width': 5}),
+    ('AsFactor', {}),
+    ('Plane', {}),
+    ('ToPrimary', {}),
+    ('Compose', {}),
+]
+
+
 if __name__ == "__main__":
     """
     Script entry point for plot/renders of example configurations
@@ -230,7 +240,7 @@ if __name__ == "__main__":
     current_module = globals()
     configs = {
         name: value for name, value in current_module.items()
-        if name.isupper() and isinstance(value, list)
+        if name.isupper() and isinstance(value, list) and not name.startswith("AND_")
     }
 
     for name, config in configs.items():
