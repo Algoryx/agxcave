@@ -25,7 +25,7 @@ class ViewerCfg:
 
     # clipping planes
     near_clip: float               = 0.1
-    far_clip:  float               = 100.0
+    far_clip:  float               = 200.0
 
     # optional horizontal field of view in degrees
     fov: Optional[float]           = None

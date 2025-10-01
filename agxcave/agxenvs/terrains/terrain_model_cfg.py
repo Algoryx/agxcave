@@ -30,7 +30,7 @@ class TerrainModelCfg:
     num_elements_x: int = 300
     num_elements_y: int = 300
     element_size: float = 0.1
-    max_depth: float = 5.0
+    max_depth: float = 15.0
 
     # ------- terain model -----
     terrain_material: TerrainMaterialLib = "dirt_1"
