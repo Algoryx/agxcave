@@ -47,7 +47,7 @@ class TerrainModel:
         sim.add(self.terrain)
 
         # initialize and cache heights from func and load terrain material
-        if self.cfg.regenerate_each_episode and self.cfg.artificial_terrains_cfg:
+        if self.cfg.regenerate_each_episode:
             # Do nothing, a new terrain will be generated each reset
             # Thus, we don't need to store any initial heightfield
             pass
@@ -78,17 +78,16 @@ class TerrainModel:
         return terrain
 
     def init_heightfield(self) -> np.ndarray:
-        if self.cfg.artificial_terrains_cfg:
-            terrain = self.evaluate_artificial_terrain_config()
-            flat_array = terrain.array.flatten()
-            self.set_heights(flat_array)
+        terrain = self.evaluate_artificial_terrain_config()
+        flat_array = terrain.array.flatten()
+        self.set_heights(flat_array)
 
-            # Update xy of agx.Terrain from artificial-terrain extent/position
-            terrain_pos = self.terrain.getPosition()
-            terrain_pos[:2] = terrain.position
-            self.terrain.setPosition(terrain_pos)
+        # Update xy of agx.Terrain from artificial-terrain extent/position
+        terrain_pos = self.terrain.getPosition()
+        terrain_pos[:2] = terrain.position
+        self.terrain.setPosition(terrain_pos)
 
-            return flat_array
+        return flat_array
 
     def load_terrain_material(self, name: str):
         success = self.terrain.loadLibraryMaterial(name)  # type: ignore
@@ -114,15 +113,8 @@ class TerrainModel:
         ssi = self.terrain.getSoilSimulationInterface()
         ssi.getGranularBodySystem().clearAllParticles()
 
-        if self.cfg.regenerate_each_episode and self.cfg.artificial_terrains_cfg:
-            terrain = self.evaluate_artificial_terrain_config()
-            flat_array = terrain.array.flatten()
-            self.set_heights(flat_array)
-
-            # Update xy of agx.Terrain from artificial-terrain extent/position
-            terrain_pos = self.terrain.getPosition()
-            terrain_pos[:2] = terrain.position
-            self.terrain.setPosition(terrain_pos)
+        if self.cfg.regenerate_each_episode:
+            self.init_heightfield()
         else:
             self.set_heights(self._initial_heights)
 
