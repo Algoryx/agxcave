@@ -179,6 +179,10 @@ python scripts/imitation_learning/data_collection/collect_human_lerobot_dataset.
 For more information about LeRobot, visit: https://github.com/huggingface/lerobot
 
 
+## Terrains
+Instructions for [terrain configuration](docs/terrains.md).
+
+
 ## Support
 - Ensure AGX is properly licensed and sourced before running
 - Tested primarily on Ubuntu 22.04 LTS and 24.04 LTS.
