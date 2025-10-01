@@ -224,7 +224,7 @@ AND_FLAT_IN_CENTER = [
 ]
 
 
-if __name__ == "__main__":
+def main():
     """
     Script entry point for plot/renders of example configurations
 
@@ -275,3 +275,7 @@ if __name__ == "__main__":
             at.run(base_cfg + config + render_cfg, verbose=True)
         except ModuleNotFoundError:
             pass
+
+
+if __name__ == "__main__":
+    main()
