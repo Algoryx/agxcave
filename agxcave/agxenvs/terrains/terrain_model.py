@@ -52,7 +52,7 @@ class TerrainModel:
             # Thus, we don't need to store any initial heightfield
             pass
         else:
-            self._initial_heights = self.init_heightfield()
+            self._initial_heights = self.build_heightfield()
         self.load_terrain_material(cfg.terrain_material)
         self.np_rng = np.random.default_rng(seed)
 
@@ -77,7 +77,7 @@ class TerrainModel:
 
         return terrain
 
-    def init_heightfield(self) -> np.ndarray:
+    def build_heightfield(self) -> np.ndarray:
         terrain = self.evaluate_artificial_terrain_config()
         flat_array = terrain.array.flatten()
         self.set_heights(flat_array)
@@ -114,7 +114,7 @@ class TerrainModel:
         ssi.getGranularBodySystem().clearAllParticles()
 
         if self.cfg.regenerate_each_episode:
-            self.init_heightfield()
+            self.build_heightfield()
         else:
             self.set_heights(self._initial_heights)
 
