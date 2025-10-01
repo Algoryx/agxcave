@@ -34,8 +34,6 @@ from agxcave.agxenvs.terrains.artificial_terrains_cfg import (
 )
 
 
-import artificial_terrains as at
-
 @configclass
 class TrenchingSceneCfg(ExcavatorSceneCfg):
     # override the terrain from Excavator Scene, basically just to show it can be done.
@@ -46,7 +44,7 @@ class TrenchingSceneCfg(ExcavatorSceneCfg):
         num_elements_x=300,
         num_elements_y=300,
         element_size=0.1,
-        artificial_terrains_cfg=SINUS_R+AND_FLAT_IN_CENTER,
+        artificial_terrains_cfg=FLAT,
         regenerate=True,
     )
 
