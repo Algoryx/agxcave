@@ -13,7 +13,7 @@ from agxcave.agxenvs.scene.materials.contact_material_cfg import (
     ParamDirection,
 )
 from agxcave.agxenvs.scene.materials.material import TerrainBulkPropertiesCfg
-from agxcave.agxenvs.terrains import TerrainModelCfg, GaussianFnCfg
+from agxcave.agxenvs.terrains import TerrainModelCfg
 from agxcave.agxenvs import mdp
 
 from agxcave.agxtasks.excavator.excavate_base_cfg import (
@@ -22,20 +22,33 @@ from agxcave.agxtasks.excavator.excavate_base_cfg import (
     ExcavatorBaseEnvCfg,
 )
 
+from agxcave.agxenvs.terrains.artificial_terrains_cfg import (
+    FLAT, GAUSSIAN_HILL, GAUSSIAN_HILL_2, GAUSSIAN_HILL_RANDOM_3,
+    ANGLED_PLANE, DONUT_HILL, GAUSSIAN_HILLS_WITH_SAMPLED_LOCATIONS,
+    MOUNTANS_IN_HORIZON, SINUS_X, SINUS_R, FUNCTION_XY,
+    ROCKS, SCATTERED_ROCKS, LUNAR, SAVE, LOAD, EXTENT,
+    GROUND_FROM_NOISE, GROUND_FROM_NOISE_SAVE, GROUND_FROM_NOISE_LOAD,
+    GROUND_FROM_NOISE_LOAD_SET_SLOPE_AND_ROUGHNESS,
+    GROUND_FROM_NOISE_LOAD_SAMPLE_SLOPE, SPLIT_AND_STACK,
+    FLAT_IN_CENTER, AND_FLAT_IN_CENTER
+)
+
 
 @configclass
 class TrenchingSceneCfg(ExcavatorSceneCfg):
     # override the terrain from Excavator Scene, basically just to show it can be done.
     terrain = TerrainModelCfg(
         terrain_material="sand_1",
-        height_fn_cfg=GaussianFnCfg(
-            amplitude=1,
-            center=(0.0, 5.0),
-            sigma_x=2.0,
-            sigma_y=1.0,
-        ),
         render_heights=False,
         render_compaction=True,
+        num_elements_x=300,
+        num_elements_y=300,
+        element_size=0.1,
+        artificial_terrains_cfg=[
+            ('Random', 3),
+            ('Gaussian', {}),
+            ('Combine', {})],
+        regenerate_each_episode=True,
     )
 
 

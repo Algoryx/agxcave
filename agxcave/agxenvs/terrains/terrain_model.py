@@ -14,7 +14,6 @@ from agxPythonModules.utils.numpy_utils import wrap_vector_as_numpy_array
 from agxPythonModules.utils.environment import simulation, root
 
 from agxcave.agxenvs.scene.materials.contact_material_cfg import TerrainMaterialVariant
-from .heightfield import build_height_fn
 from .terrain_model_cfg import TerrainModelCfg
 
 log = logging.getLogger(__name__)
@@ -48,26 +47,47 @@ class TerrainModel:
         sim.add(self.terrain)
 
         # initialize and cache heights from func and load terrain material
-        self._initial_heights = self.init_heightfield()
+        if self.cfg.regenerate_each_episode:
+            # Do nothing, a new terrain will be generated each reset
+            # Thus, we don't need to store any initial heightfield
+            pass
+        else:
+            self._initial_heights = self.build_heightfield()
         self.load_terrain_material(cfg.terrain_material)
         self.np_rng = np.random.default_rng(seed)
 
-    def init_heightfield(self) -> np.ndarray:
-        heights = self._compute_heights()
-        flat_heights = heights.flatten()
-        self.set_heights(flat_heights)
-        return flat_heights
+    def evaluate_artificial_terrain_config(self):
+        import artificial_terrains as at
 
-    def _compute_heights(self) -> np.ndarray:
+        # Get size and resolution
         rx, ry = self.terrain.getResolutionX(), self.terrain.getResolutionY()
         sx, sy = self.terrain.getSize().x(), self.terrain.getSize().y()  # type: ignore
 
-        xs = np.linspace(-sx / 2, sx / 2, rx)
-        ys = np.linspace(-sy / 2, sy / 2, ry)
-        x_grid, y_grid = np.meshgrid(xs, ys, indexing="xy")
-        f = build_height_fn(self.cfg.height_fn_cfg)
-        heights = np.asarray(f(x_grid, y_grid), dtype=float)
-        return heights
+        # Create base-config for Size (meters) and GridSize (number of points)
+        base_cfg = [
+            ('Size', [sx, sy]),
+            ('GridSize', [rx, ry]),
+        ]
+        # Combine configs
+        combined_cfg = base_cfg+self.cfg.artificial_terrains_cfg
+        # Run artificial terrains
+        at.run(combined_cfg)
+        # Get resultant terrain
+        terrain = at.get_terrain()
+
+        return terrain
+
+    def build_heightfield(self) -> np.ndarray:
+        terrain = self.evaluate_artificial_terrain_config()
+        flat_array = terrain.array.flatten()
+        self.set_heights(flat_array)
+
+        # Update xy of agx.Terrain from artificial-terrain extent/position
+        terrain_pos = self.terrain.getPosition()
+        terrain_pos[:2] = terrain.position
+        self.terrain.setPosition(terrain_pos)
+
+        return flat_array
 
     def load_terrain_material(self, name: str):
         success = self.terrain.loadLibraryMaterial(name)  # type: ignore
@@ -93,7 +113,10 @@ class TerrainModel:
         ssi = self.terrain.getSoilSimulationInterface()
         ssi.getGranularBodySystem().clearAllParticles()
 
-        self.set_heights(self._initial_heights)
+        if self.cfg.regenerate_each_episode:
+            self.build_heightfield()
+        else:
+            self.set_heights(self._initial_heights)
 
         if self.renderer:
             self.renderer.last(self.sim.getTimeStamp())
