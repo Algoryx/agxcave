@@ -44,7 +44,10 @@ class TrenchingSceneCfg(ExcavatorSceneCfg):
         num_elements_x=300,
         num_elements_y=300,
         element_size=0.1,
-        artificial_terrains_cfg=FLAT,
+        artificial_terrains_cfg=[
+            ('Random', 3),
+            ('Gaussian', {}),
+            ('Combine', {})],
         regenerate=True,
     )
 
