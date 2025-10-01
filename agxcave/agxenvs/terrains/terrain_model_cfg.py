@@ -35,7 +35,7 @@ class TerrainModelCfg:
     # ------- terain model -----
     terrain_material: TerrainMaterialLib = "dirt_1"
     artificial_terrains_cfg: list = [('Plane', None)]
-    regenerate: bool = False
+    regenerate_each_episode: bool = False
 
     # ----- rendering -----
     render_heights: bool = False

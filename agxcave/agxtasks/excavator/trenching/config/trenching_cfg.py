@@ -48,7 +48,7 @@ class TrenchingSceneCfg(ExcavatorSceneCfg):
             ('Random', 3),
             ('Gaussian', {}),
             ('Combine', {})],
-        regenerate=True,
+        regenerate_each_episode=True,
     )
 
 

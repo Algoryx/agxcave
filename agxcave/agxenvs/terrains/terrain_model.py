@@ -47,7 +47,7 @@ class TerrainModel:
         sim.add(self.terrain)
 
         # initialize and cache heights from func and load terrain material
-        if self.cfg.regenerate and self.cfg.artificial_terrains_cfg:
+        if self.cfg.regenerate_each_episode and self.cfg.artificial_terrains_cfg:
             # Do nothing, a new terrain will be generated each reset
             # Thus, we don't need to store any initial heightfield
             pass
@@ -114,7 +114,7 @@ class TerrainModel:
         ssi = self.terrain.getSoilSimulationInterface()
         ssi.getGranularBodySystem().clearAllParticles()
 
-        if self.cfg.regenerate and self.cfg.artificial_terrains_cfg:
+        if self.cfg.regenerate_each_episode and self.cfg.artificial_terrains_cfg:
             terrain = self.evaluate_artificial_terrain_config()
             flat_array = terrain.array.flatten()
             self.set_heights(flat_array)
