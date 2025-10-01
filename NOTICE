@@ -1,0 +1,34 @@
+AGX Cave uses third party libraries and/or resources
+that may be distributed under different terms than AGX Cave.
+
+-----------------------------------------------------------------
+
+
+The following files are provided under the following license:
+
+# Copyright (c) 2022-2025, The Isaac Lab Project Developers.
+# All rights reserved.
+#
+# SPDX-License-Identifier: BSD-3-Clause
+
+agxcave/agxenvs/utils/array.py
+agxcave/agxenvs/utils/configclass.py
+agxcave/agxenvs/utils/dict.py
+agxcave/agxenvs/utils/hydra_utils.py
+agxcave/agxenvs/utils/string.py
+agxcave/agxrl/saferl/rl_cfg.py
+agxcave/agxrl/saferl/vecenv_wrapper.py
+agxcave/agxrl/saferl/wrappers.py
+agxcave/agxrl/sb3/callbacks.py
+agxcave/agxrl/sb3/cli_args.py
+agxcave/agxrl/sb3/envs.py
+agxcave/agxrl/sb3/__init__.py
+agxcave/agxrl/sb3/utils.py
+agxcave/agxrl/sb3/vecenv_wrapper.py
+agxcave/agxrl/sb3/wandb_utils.py
+agxcave/agxrl/sb3/wrappers.py
+agxcave/agxtasks/excavator/rock_capturing/config/agents/saferl_ppo_cfg.py
+
+
+For the full license text, see license/bsd-3.txt
+
