@@ -2,6 +2,232 @@
 
 # Examples can easily be extended or combined.
 
+import os
+from agxcave.agxenvs.utils.configclass import configclass
+
+from dataclasses import field
+from typing import Any, List
+
+
+@configclass
+class ArtificialTerrainCfg:
+    @property
+    def modules(self) -> list:
+        """Each config must expose a list of modules."""
+        raise NotImplementedError(f"{type(self).__name__} must define a `modules` property")
+        # return []
+
+    # Needs to be iterable to behave as a list for artifical_terrains
+    def __iter__(self):
+        return iter(self.modules)
+
+    # Make sure cfg:s can be added, with the result being a 'Combined cfg'
+    def __add__(self, other: "ArtificialTerrainCfg") -> "CombinedArtificialTerrainCfg":
+        if not isinstance(other, (ArtificialTerrainCfg, list)):
+            return NotImplemented
+        return CombinedArtificialTerrainCfg(children=[self, other])
+
+    def __radd__(self, other):
+        if not isinstance(other, (ArtificialTerrainCfg, list)):
+            return NotImplemented
+        return CombinedArtificialTerrainCfg(children=[other, self])
+
+
+@configclass
+class CombinedArtificialTerrainCfg(ArtificialTerrainCfg):
+    """Composite config, holds children configs."""
+    children: list = field(default_factory=list)
+
+    @property
+    def modules(self):
+        # flatten children’s modules
+        combined = []
+        for child in self.children:
+            if isinstance(child, list):
+                combined.extend(child)
+            else:
+                combined.extend(child.modules)
+        return combined
+
+    def __setattr__(self, key, value):
+        """Try to propagate sets into children if they have the attribute."""
+        if key in {"children", "modules"}:
+            # Don't redirect for these two special attributes.
+            # They are "structural" parts of the composite.
+            object.__setattr__(self, key, value)
+            return
+        else:
+            # propagate to children only
+            for child in self.children:
+                if hasattr(child, key):
+                    setattr(child, key, value)
+
+
+@configclass
+class FlatCfg(ArtificialTerrainCfg):
+    @property
+    def modules(self):
+        return [
+            ('Plane', {}),
+        ]
+
+
+@configclass
+class AngledPlaneCfg(ArtificialTerrainCfg):
+    pitch_deg = 10
+
+    @property
+    def modules(self):
+        return [
+            ('Plane', {'pitch_deg': self.pitch_deg}),
+        ]
+
+
+@configclass
+class AndFlatInCenterCfg(ArtificialTerrainCfg):
+    width = 5
+
+    @property
+    def modules(self):
+        return [
+            ('Cube', {'width': self.width}),
+            ('AsFactor', {}),
+            ('Plane', {}),
+            ('ToPrimary', {}),
+            ('Compose', {}),
+        ]
+
+
+# Gaussian hill, fully parameterized
+@configclass
+class GaussianHillCfg(ArtificialTerrainCfg):
+    @property
+    def modules(self):
+        return [
+            ('Gaussian', {
+                'position': [5, 5],
+                'height': 2.5,
+                'width': 5,
+                'aspect': 1.5,
+                'yaw_deg': 45,
+                'pitch_deg': None,
+            }),
+        ]
+
+
+# N number of random Gaussian hills
+@configclass
+class GaussianHillRandomCfg(ArtificialTerrainCfg):
+    number = 3
+
+    @property
+    def modules(self):
+        return [
+            ('Random', self.number),
+            ('Gaussian', {}),
+            ('Combine', {})
+        ]
+
+
+# Mountain in horizon
+@configclass
+class MountansInHorizonCfg(ArtificialTerrainCfg):
+    width = 30
+
+    @property
+    def modules(self):
+        return [
+            ('Basic', 10),
+            ('Add', 1.5),  # Get noise in [1.5, 2.5]
+            ('Scale', 0.5),
+            ('Donut', {'width': self.width}),
+            ('Combine', 'Prod')
+        ]
+
+
+# Explicit function
+@configclass
+class ExplicitFunctionCfg(ArtificialTerrainCfg):
+    function = 'np.sin(2*np.pi*x/20.0)'
+
+    @property
+    def modules(self):
+        return [
+            ('Function', self.function),
+        ]
+
+
+# Save
+@configclass
+class AndSaveCfg(ArtificialTerrainCfg):
+    folder = 'Terrains/basic'
+
+    @property
+    def modules(self):
+        return [
+            ('Save', self.folder)
+        ]
+
+
+# Load
+@configclass
+class LoadCfg(ArtificialTerrainCfg):
+    folder = 'Terrains/basic'
+
+    @property
+    def modules(self):
+        return [
+            ('Load', self.folder)
+        ]
+
+
+@configclass
+class LoadOrGenerateAndSetSlopeCfg(ArtificialTerrainCfg):
+    ''' Example of some extended functionality'''
+    folder = 'Terrains/octaves'
+    slope_deg = 8
+    roughness = 1.03
+
+    @property
+    def modules(self):
+        modules = []
+        if os.path.exists(self.folder):
+            modules.extend(
+                [('Load', self.folder),
+                 ('Random', 'weights'),]
+            )
+        else:
+            modules.extend(
+                [('Octaves', {}),
+                 ('Save', self.folder),]
+            )
+        modules.extend(
+            [
+                ('Slope', {}),
+                ('SetSlope', self.slope_deg),
+                ('Roughness', {}),
+                ('SetRoughness', self.roughness),
+                ('WeightedSum', {}),
+            ]
+        )
+        return modules
+
+
+@configclass
+class AndSetDifficulty(ArtificialTerrainCfg):
+    ''' Curriculum thing, interpolating with Plane to set difficulty '''
+    difficulty = 0
+
+    @property
+    def modules(self):
+        return [
+            ('Set', f'factor={self.difficulty}'),
+            ('Plane', {}),
+            ('ToPrimary', {}),
+            ('Compose', 'Under')
+        ]
+
+
 # Flat ground
 FLAT = [
     ('Plane', {}),

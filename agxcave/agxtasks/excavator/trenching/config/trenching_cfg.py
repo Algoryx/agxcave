@@ -30,7 +30,15 @@ from agxcave.agxenvs.terrains.artificial_terrains_cfg import (
     GROUND_FROM_NOISE, GROUND_FROM_NOISE_SAVE, GROUND_FROM_NOISE_LOAD,
     GROUND_FROM_NOISE_LOAD_SET_SLOPE_AND_ROUGHNESS,
     GROUND_FROM_NOISE_LOAD_SAMPLE_SLOPE, SPLIT_AND_STACK,
-    FLAT_IN_CENTER, AND_FLAT_IN_CENTER
+    FLAT_IN_CENTER, AND_FLAT_IN_CENTER,
+)
+
+# Currently, these are the ones which one can parameterize
+from agxcave.agxenvs.terrains.artificial_terrains_cfg import (
+    FlatCfg, AngledPlaneCfg, AndFlatInCenterCfg, GaussianHillCfg,
+    GaussianHillRandomCfg, MountansInHorizonCfg, ExplicitFunctionCfg,
+    AndSaveCfg, LoadCfg, LoadOrGenerateAndSetSlopeCfg,
+    AndSetDifficulty
 )
 
 
@@ -44,10 +52,7 @@ class TrenchingSceneCfg(ExcavatorSceneCfg):
         num_elements_x=300,
         num_elements_y=300,
         element_size=0.1,
-        artificial_terrains_cfg=[
-            ('Random', 3),
-            ('Gaussian', {}),
-            ('Combine', {})],
+        artificial_terrains_cfg=FlatCfg(),
         regenerate_each_episode=True,
     )
 
