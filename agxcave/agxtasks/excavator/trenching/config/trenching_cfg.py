@@ -22,6 +22,9 @@ from agxcave.agxtasks.excavator.excavate_base_cfg import (
     ExcavatorBaseEnvCfg,
     TerminationsCfg,
 )
+from agxcave.agxenvs.assets.KomatsuExcavator.komatsu_excavator_cfg import (
+    KOMATSU_EXCAVATOR_CFG,
+)
 from agxcave.agxenvs.managers import RewardTermCfg
 from agxcave.agxenvs.managers import TerminationTermCfg
 from agxcave.agxenvs.managers import CurriculumTermCfg
@@ -84,6 +87,20 @@ class TrenchingEventsCfg(EventsCfg):
             "high": ContactMaterialParametersCfg(
                 friction_coefficient=(1.0, ParamDirection.BOTH_PRIMARY_AND_SECONDARY)
             ),
+        },
+    )
+    randomize_attachment = EventTermCfg(
+        func=mdp.reset_joints_from_range,
+        mode="reset",
+        params={
+            "asset_cfg": SceneEntityCfg(name="robot"),
+            "position_range": {
+                f"{KOMATSU_EXCAVATOR_CFG.plx_model_name}.RightBoomPrismatic": (0.05, 0.06),
+                f"{KOMATSU_EXCAVATOR_CFG.plx_model_name}.ArmPrismatic": (0.0, 0.1),
+                f"{KOMATSU_EXCAVATOR_CFG.plx_model_name}.BucketPrismatic": (-0.55, -0.45),
+                f"{KOMATSU_EXCAVATOR_CFG.plx_model_name}.RightTiltPrismatic": (0, 0),
+                f"{KOMATSU_EXCAVATOR_CFG.plx_model_name}.TiltRotHinge": (0, 0),
+            },
         },
     )
 
