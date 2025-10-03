@@ -205,8 +205,8 @@ class LoadOrGenerateAndSetSlopeCfg(ArtificialTerrainCfg):
             [
                 ('Slope', {}),
                 ('SetSlope', self.slope_deg),
-                ('Roughness', {}),
-                ('SetRoughness', self.roughness),
+                # ('Roughness', {}),
+                # ('SetRoughness', self.roughness),
                 ('WeightedSum', {}),
             ]
         )
@@ -220,11 +220,32 @@ class AndSetDifficulty(ArtificialTerrainCfg):
 
     @property
     def modules(self):
+        return [('Scale', self.difficulty)]
+
+
+@configclass
+class AndChanceOfAlreadyDug(ArtificialTerrainCfg):
+    ''' Add possibility of already dug trench '''
+    difficulty = 0
+
+    @property
+    def modules(self):
         return [
-            ('Set', f'factor={self.difficulty}'),
-            ('Plane', {}),
-            ('ToPrimary', {}),
-            ('Compose', 'Under')
+            # Cube defining the possible dig region
+            ('Cube', {
+                'position': [5, 0],
+                'height': -1.0,
+                'width': 3,
+                'aspect': 3,
+                'yaw_deg': 0,
+            }),
+            # Multiply by a step-function which might overlap
+            ('SetDistribution', 'height=uniform(0,0.5)'),
+            ('SetDistribution', 'position_x_distribution=uniform(0,15)'),
+            ('Random', 1),
+            ('Step', {'yaw_deg': 0}),
+            ('Combine', 'Prod'),
+            ('Combine', 'Add'),
         ]
 
 

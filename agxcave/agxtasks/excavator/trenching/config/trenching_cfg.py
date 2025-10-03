@@ -47,7 +47,7 @@ from agxcave.agxenvs.terrains.artificial_terrains_cfg import (
     FlatCfg, AngledPlaneCfg, AndFlatInCenterCfg, GaussianHillCfg,
     GaussianHillRandomCfg, MountansInHorizonCfg, ExplicitFunctionCfg,
     AndSaveCfg, LoadCfg, LoadOrGenerateAndSetSlopeCfg,
-    AndSetDifficulty
+    AndSetDifficulty, AndChanceOfAlreadyDug,
 )
 
 
@@ -61,7 +61,11 @@ class TrenchingSceneCfg(ExcavatorSceneCfg):
         num_elements_x=300,
         num_elements_y=300,
         element_size=0.1,
-        artificial_terrains_cfg=FlatCfg(),
+        # artificial_terrains_cfg=DONUT_HILL,
+        # artificial_terrains_cfg=AndChanceOfAlreadyDug(),
+        artificial_terrains_cfg=LoadOrGenerateAndSetSlopeCfg(slope_deg=1)
+        + AndFlatInCenterCfg() + AndSetDifficulty(difficulty=0.2)
+        + AndChanceOfAlreadyDug(),
         regenerate_each_episode=True,
     )
 
