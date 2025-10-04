@@ -76,8 +76,8 @@ class TrenchingEventsCfg(EventsCfg):
         func=mdp.randomize_terrain_bulk_properties,
         mode="reset",
         params={
-            "low": TerrainBulkPropertiesCfg(cohesion=0, friction_angle=np.deg2rad(10)),
-            "high": TerrainBulkPropertiesCfg(cohesion=100, friction_angle=np.deg2rad(50)),
+            "low": TerrainBulkPropertiesCfg(cohesion=0, friction_angle=float(np.deg2rad(10))),
+            "high": TerrainBulkPropertiesCfg(cohesion=100, friction_angle=float(np.deg2rad(50))),
         },
     )
     randomize_tool_terrain_cm_params: Optional[EventTermCfg] = EventTermCfg(
