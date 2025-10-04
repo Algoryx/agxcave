@@ -235,7 +235,7 @@ class TrenchingTerminationsCfg(TerminationsCfg):
         time_out=False,
         params={
             "robot_cfg": SceneEntityCfg("robot"),
-            "threshold": 0.5,
+            "threshold": 0.1,
         },
     )
 
