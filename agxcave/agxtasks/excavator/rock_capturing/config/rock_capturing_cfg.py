@@ -37,7 +37,11 @@ class SceneCfg(InteractiveSceneCfg):
         center=(1, 3, 2),
         up=(0, 0, 1),
     )
-    # viewer = VIEWER_CABIN_CFG  # NOTE Uncomment to use the cabin view
+
+    # NOTE Uncomment these to use the cabin view
+    # viewer = VIEWER_CABIN_CFG
+    # KOMATSU_EXCAVATOR_CFG.clean_cabin = True  # Remove windows and walls for better visibility
+
     robot = KOMATSU_EXCAVATOR_CFG
     terrain = TerrainModelCfg(
         terrain_material="sand_1",
