@@ -1,7 +1,5 @@
 # Karam Daaboul | daaboul@fzi.de
 # Viktor Wiberg | viktor.wiberg@algoryx.com
-import math
-from typing import Optional
 
 from agxcave.agxenvs.utils.configclass import configclass
 from agxcave.agxenvs import ManagerBasedEnvCfg
@@ -23,13 +21,13 @@ from agxcave.agxenvs.scene.materials.contact_material_cfg import (
     STONE_PARTICLE_CFG,
 )
 from agxcave.agxenvs.common import ViewerCfg
-from agxcave.agxenvs.assets.KomatsuExcavator.komatsu_excavator_cfg import (
-    KOMATSU_EXCAVATOR_CFG,
-)
+from agxcave.agxenvs.assets.KomatsuExcavator.komatsu_excavator_cfg import KOMATSU_EXCAVATOR_CFG
+# NOTE Use this for an operator view from the cabin
+# from agxcave.agxenvs.assets.KomatsuExcavator.komatsu_excavator_cfg import VIEWER_CABIN_CFG
+
 import agxcave.agxenvs.assets.KomatsuExcavator.control_signals as ctrl_sgns
 from agxcave.agxenvs.terrains import TerrainModelCfg
 from agxcave.agxtasks.excavator import mdp
-
 
 
 @configclass
@@ -39,6 +37,7 @@ class SceneCfg(InteractiveSceneCfg):
         center=(1, 3, 2),
         up=(0, 0, 1),
     )
+    # viewer = VIEWER_CABIN_CFG  # NOTE Uncomment to use the cabin view
     robot = KOMATSU_EXCAVATOR_CFG
     terrain = TerrainModelCfg(
         terrain_material="sand_1",
@@ -51,7 +50,7 @@ class SceneCfg(InteractiveSceneCfg):
         scale=(0.0005, 0.0005, 0.0008),
         density=2000.0,
         color=(0.3, 0.3, 0.3),  # dark gray
-        init_state=MeshObjectCfg.InitialStateCfg(pos=(0.1,4,0.5)),
+        init_state=MeshObjectCfg.InitialStateCfg(pos=(0.1, 4, 0.5)),
         cm_frame_visual=True,
     )
     bucket_terrain_cm = TOOL_TERRAIN_CFG
@@ -100,6 +99,7 @@ class ActionCfg:
         control_signal=ctrl_sgns.bucket_tilt_velocity_input,
         scale=0.1,
     )
+
 
 @configclass
 class ObservationsCfg:
@@ -162,10 +162,8 @@ class ObservationsCfg:
                 "robot_cfg": SceneEntityCfg(name="robot"),
             },
         )
-        last_action = ObservationTermCfg(
-            func=mdp.last_action
-        )
-        
+        last_action = ObservationTermCfg(func=mdp.last_action)
+
         def __post_init__(self):
             # Keep images separate, not concatenated
             self.concatenate_terms = True
@@ -188,17 +186,18 @@ class TerminationsCfg:
         params={
             "robot_cfg": SceneEntityCfg("robot"),
             "depth_threshold": -1.0,  # Terminate if bucket goes below this z-coordinate
-        }
+        },
     )
-    
+
     stone_x_distance_termination = TerminationTermCfg(
         func=mdp.stone_x_distance_termination,
         time_out=False,
         params={
             "stone_cfg": SceneEntityCfg("stone"),
             "x_distance_threshold": 0.7,  # Terminate if stone moves more than 0.5 units away on x-axis
-        }
+        },
     )
+
 
 @configclass
 class EventsCfg:
@@ -237,8 +236,8 @@ class EventsCfg:
             },
             "limit_range": {
                 "x": (0.1, 0.1),
-                "y": (2.5, 6.5),   # wide final variation
-                "z": (0.5, 0.5),   # wide final variation
+                "y": (2.5, 6.5),  # wide final variation
+                "z": (0.5, 0.5),  # wide final variation
             },
             # Orientation ranges for roll, pitch, yaw (in radians):
             "orientation_range": {
@@ -255,11 +254,11 @@ class RockRewardsCfg:
     rock_reach = RewardTermCfg(
         func=mdp.rock_reach_reward,
         # Increase the overall importance of the main task
-        weight=15, 
+        weight=15,
         params={
             "robot_cfg": SceneEntityCfg("robot"),
             "desired_height": 2.0,
-        }
+        },
     )
 
     too_deep_penalty = RewardTermCfg(
@@ -269,9 +268,9 @@ class RockRewardsCfg:
         params={
             "robot_cfg": SceneEntityCfg("robot"),
             "depth_threshold": -0.8,
-        }
+        },
     )
-    
+
     chassis_stability_penalty = RewardTermCfg(
         func=mdp.chassis_stability_penalty,
         # Significantly increase penalty for instability
@@ -279,7 +278,7 @@ class RockRewardsCfg:
         params={
             "robot_cfg": SceneEntityCfg("robot"),
             "min_threshold": 0.087,
-        }
+        },
     )
     lateral_stone_punishment = RewardTermCfg(
         func=mdp.lateral_stone_punishment,
@@ -290,22 +289,22 @@ class RockRewardsCfg:
             "target_y": 4.0,
             "tolerance": 0.75,
             "max_height_threshold": 0.5,
-        }
+        },
     )
     smooth_movement = RewardTermCfg(
         func=mdp.smooth_control_reward,
         # Increase reward for smooth actions
         weight=0.2,
-        params={}
+        params={},
     )
-    
+
     energy_regularization = RewardTermCfg(
         func=mdp.energy_regularization_penalty,
         # Penalty for high energy usage
         weight=-0.5,
         params={
             "robot_cfg": SceneEntityCfg("robot"),
-        }
+        },
     )
 
     bucket_orientation = RewardTermCfg(
@@ -314,10 +313,10 @@ class RockRewardsCfg:
         params={
             "robot_cfg": SceneEntityCfg("robot"),
             "joint_configs": {
-                "bucket_rot_motor": 0.0,        # Desired rotation
-                "bucket_cyl.cyl_motor": -0.55    # Desired curl
-            }
-        }
+                "bucket_rot_motor": 0.0,  # Desired rotation
+                "bucket_cyl.cyl_motor": -0.55,  # Desired curl
+            },
+        },
     )
 
 
@@ -329,7 +328,7 @@ class RockCurriculumCfg:
             "term_name": "smooth_movement",
             "weight": 2.0,  # Increase reward for smooth actions
             "num_steps": 150_000,
-        }
+        },
     )
 
     energy_regularization_weight = CurriculumTermCfg(
@@ -338,7 +337,7 @@ class RockCurriculumCfg:
             "term_name": "energy_regularization",
             "weight": -0.1,  # Increase reward for smooth actions
             "num_steps": 150_000,
-        }
+        },
     )
 
     energy_regularization_weight = CurriculumTermCfg(
@@ -347,7 +346,7 @@ class RockCurriculumCfg:
             "term_name": "energy_regularization",
             "weight": -0.1,  # Increase reward for smooth actions
             "num_steps": 150_000,
-        }
+        },
     )
 
     # Excavator position curriculum - starts with excavator in easier joint positions
@@ -356,7 +355,7 @@ class RockCurriculumCfg:
         params={
             "start_steps_per_env": 40_000,
             "end_steps_per_env": 200_000,
-        }
+        },
     )
     # Rock position curriculum - starts with rocks in easier positions
     rock_position = CurriculumTermCfg(
@@ -364,8 +363,9 @@ class RockCurriculumCfg:
         params={
             "start_steps_per_env": 150_000,
             "end_steps_per_env": 300_000,
-        }
+        },
     )
+
 
 @configclass
 class RockCapturingEnvCfg(ManagerBasedEnvCfg):
