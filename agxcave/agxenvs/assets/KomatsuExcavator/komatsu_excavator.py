@@ -243,6 +243,8 @@ def build_scene():
 
     import agxRender
     from agxcave.agxenvs.assets.KomatsuExcavator.komatsu_excavator_cfg import KOMATSU_EXCAVATOR_CFG
+    from agxcave.agxenvs.assets.KomatsuExcavator.komatsu_excavator_cfg import VIEWER_CABIN_CFG
+    from agxcave.agxenvs.ui.viewer import Viewer
 
     # remove cabin walls and windows for better visibility
     KOMATSU_EXCAVATOR_CFG.clean_cabin = True
@@ -261,24 +263,11 @@ def build_scene():
     terrain = TerrainModel(TerrainModelCfg(), root(), simulation())
     terrain.reset()
 
-    from agxcave.agxenvs.common import ViewerCfg
-    from agxcave.agxenvs.ui.viewer import Viewer
-
     # visualize the body frame. Helps to find the camera settings
     main_body = simulation().getRigidBody(f"{KOMATSU_EXCAVATOR_CFG.plx_model_name}.Body")
     agxOSG.createAxes(main_body, agx.AffineMatrix4x4(), root(), 2)
 
-    cabin_viewer = ViewerCfg(
-        origin_type="asset_body",
-        body_name=f"{KOMATSU_EXCAVATOR_CFG.plx_model_name}.Body",
-        eye=(-0.9, 0.0, 0.6),
-        center=(-2.7, 4, -0.7),
-        up=(0, 0, 1),
-        fov=80,
-    )
-
-    Viewer(cabin_viewer)
-    # Viewer(ViewerCfg(eye=(16, 3, 5), center=(1, 3, 2), up=(0, 0, 1)))
+    Viewer(VIEWER_CABIN_CFG)
 
     # Fix near and far plane of camera to remove some flickering
     camera_data = application().getCameraData()
