@@ -12,6 +12,7 @@ import numpy as np
 import torch
 from agxcave.agxenvs.sim import SimulationContext
 from agxcave.agxenvs.scene import InteractiveScene
+from agxcave.agxenvs.ui import Viewer
 from agxcave.agxenvs.scene.scene_decorator import StepContext
 from agxcave.agxenvs.managers import (
     ActionManager,
@@ -30,7 +31,7 @@ logger = logging.getLogger(__name__)
 
 
 class ManagerBasedEnv(gym.Env):
-    """Single‐env wrapper that builds AGX simulation, scene, and managers from config."""
+    """Single-env wrapper that builds AGX simulation, scene, and managers from config."""
 
     metadata = {"render_modes": ["human", "rgb_array"]}
     difficulty: float
@@ -59,10 +60,13 @@ class ManagerBasedEnv(gym.Env):
         self.scene = InteractiveScene(cfg.scene, sim=self.sim, app=self.app, root=self.root)
         self._sim_ctx.reset()
 
+        if self.cfg.scene.viewer is not None:
+            self.viewer = Viewer(self.cfg.scene.viewer)
+
         # ────────────────────────────────────────────────────────────────────
         # 1) Instantiate all managers (most are optional)
         # ────────────────────────────────────────────────────────────────────
-        
+
         self.command_manager = CommandManager(cfg.commands, self)
         logger.info(self.command_manager)
         self.action_manager = ActionManager(cfg.actions, self)
@@ -111,7 +115,7 @@ class ManagerBasedEnv(gym.Env):
         self._closed = False
         self._last_obs = None  # Cache for idle frames
         self.episode_length_buf = torch.zeros(1, device=self.device, dtype=torch.long)
-        
+
         # Initialize extras dictionary for logging internal state
         self.extras = {}
         self.total_step_count = 0  # For curriculum learning
@@ -166,29 +170,29 @@ class ManagerBasedEnv(gym.Env):
 
         # 4) Reset all managers and collect logs (IsaacLab pattern)
         self.extras["log"] = dict()
-        
+
         # List of managers to reset and collect logs from
         # Compute curriculum BEFORE reset to provide fresh curriculum state for events
         if self.curriculum_manager is not None:
             self.curriculum_manager.compute()
-        
+
         managers = [
             self.command_manager,
             self.curriculum_manager,
-            self.action_manager, 
+            self.action_manager,
             self.observation_manager,
             self.reward_manager,
             self.cost_manager,
             self.event_manager,
-            self.termination_manager
+            self.termination_manager,
         ]
-        
+
         for manager in managers:
             if manager is not None:
                 manager_info = manager.reset()
                 if manager_info:
                     self.extras["log"].update(manager_info)
-        
+
         # Handle teleoperation separately due to scene update requirement
         if self.teleoperation_manager:
             teleopt_info = self.teleoperation_manager.reset()
@@ -207,7 +211,7 @@ class ManagerBasedEnv(gym.Env):
         info = {"cost": self.cost_buf} if self.cost_manager else {}
         # Add extras to info for external access
         info["extras"] = self.extras
-        
+
         self.step_count = 0
         self.episode_length_buf = torch.zeros((), device=self.device, dtype=torch.long)
         self._last_obs = self.obs_buf
@@ -277,7 +281,7 @@ class ManagerBasedEnv(gym.Env):
             _ = self.termination_manager.compute()
             terminated = self.termination_manager.terminated
             truncated = self.termination_manager.time_outs
-            
+
             if terminated or truncated:
                 for name, flag in self.termination_manager._term_dones.items():
                     self.extras[f"Episode_Termination/{name}"] = int(flag)
@@ -301,7 +305,7 @@ class ManagerBasedEnv(gym.Env):
             for term_name in self.reward_manager._term_names:
                 step_reward = self.reward_manager._step_reward.get(term_name, 0.0)
                 self.extras[f"Step_Reward/{term_name}"] = step_reward
-                
+
         # Add curriculum state to extras for monitoring
         if self.curriculum_manager is not None:
             for term_name, term_state in self.curriculum_manager._curriculum_state.items():
@@ -315,25 +319,28 @@ class ManagerBasedEnv(gym.Env):
                         if isinstance(term_state, torch.Tensor):
                             term_state = term_state.item()
                         self.extras[f"Curriculum/{term_name}"] = term_state
-        
+
         # Update total step count for curriculum learning
         self.total_step_count += 1
-        
+
         # Update extras with step-level internal state
         self.extras["episode_length"] = self.step_count
         self.extras["sim_step_count"] = self._sim_step_count
         self.extras["total_step_count"] = self.total_step_count
         self.extras["terminated"] = terminated
         self.extras["truncated"] = truncated
-        
+
         # Merge log data (including Episode_Termination data) into main extras for wandb
         if "log" in self.extras:
             self.extras.update(self.extras["log"])
-        
+
         # Add extras to info for external access
         info["extras"] = self.extras
 
         return self.obs_buf, float(self.reward), terminated, truncated, info
+
+    def render(self):
+        pass
 
     # ────────────────────────────────────────────────────────────────────────────
     #  Misc helpers / properties

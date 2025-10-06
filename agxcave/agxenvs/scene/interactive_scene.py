@@ -11,7 +11,6 @@ import logging
 import agx
 import agxOSG
 
-from agxcave.agxenvs.ui import Viewer
 from agxcave.agxenvs.scene.scene_decorator import SceneDecorator
 from agxcave.agxenvs.assets.asset_cfg import AssetBaseCfg
 from agxcave.agxenvs.assets.asset_base import AssetBase
@@ -36,7 +35,6 @@ class InteractiveScene:
         self.root = root
         self.cfg: InteractiveSceneCfg = cfg
 
-        self.viewer: Viewer | None = None
         self.scene_decorator: SceneDecorator | None = None
         self.assets: Dict[str, AssetBase] = {}
         self.sensors: Dict[str, Sensor] = {}
@@ -50,8 +48,6 @@ class InteractiveScene:
 
     def _build_scene(self):
         """Parse cfg and build the whole simulation."""
-        if self.cfg.viewer is not None:
-            self.viewer = Viewer(self.cfg.viewer, sim=self.sim, app=self.app)
         if self.cfg.scene_decorator is not None:
             self.scene_decorator = SceneDecorator(self.cfg.scene_decorator)
 
@@ -59,7 +55,7 @@ class InteractiveScene:
         self._add_entities_from_cfg()
         # When the terrain and the assets are in place we set up the contact materials
         self._handle_contact_materials()
-        if hasattr(self.cfg, 'target_position') and self.cfg.target_position is not None:   
+        if hasattr(self.cfg, 'target_position') and self.cfg.target_position is not None:
             # Create target frame visualization if configured
             self._create_target_frame_if_configured()
 
@@ -111,7 +107,8 @@ class InteractiveScene:
             self.contact_materials[name] = handler
 
     def update(self, context):
-        self.scene_decorator.on_context(context)
+        if self.scene_decorator is not None:
+            self.scene_decorator.on_context(context)
 
     def reset(self):
         """Reset the scene to its initial state."""
