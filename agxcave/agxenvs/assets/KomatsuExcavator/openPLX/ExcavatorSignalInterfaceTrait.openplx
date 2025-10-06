@@ -39,6 +39,9 @@ trait ExcavatorSignalInterfaceTrait:
         B3_rpy is Physics.Signals.Output: arm_rpy_output
 
         # ----------- input signals ------------
+
+        # === Velocity control ===
+
         # Tracks
         drive_r_vel_input is Physics.Signals.Input: right_track_motor.target_angular_velocity_input
         drive_l_vel_input is Physics.Signals.Input: left_track_motor.target_angular_velocity_input
@@ -52,3 +55,14 @@ trait ExcavatorSignalInterfaceTrait:
         bucket_rot_vel_input is Physics.Signals.Input: bucket_rot_motor.target_angular_velocity_input
         tilt_l_cyl_vel_input is Physics.Signals.Input: left_tilt_cyl.cyl_motor.target_linear_velocity_input
         tilt_r_cyl_vel_input is Physics.Signals.Input: right_tilt_cyl.cyl_motor.target_linear_velocity_input
+
+        # === force control ===
+
+        # attachment
+        boom_l_cyl_force_input is Physics.Signals.Input: left_boom_cyl.cyl_motor.force_range_input
+        boom_r_cyl_force_input is Physics.Signals.Input: right_boom_cyl.cyl_motor.force_range_input
+        arm_cyl_force_input is Physics.Signals.Input: arm_cyl.cyl_motor.force_range_input
+        bucket_cyl_force_input is Physics.Signals.Input: bucket_cyl.cyl_motor.force_range_input
+        bucket_rot_torque_input is Physics.Signals.Input: bucket_rot_motor.torque_range_input
+        tilt_l_cyl_force_input is Physics.Signals.Input: left_tilt_cyl.cyl_motor.force_range_input
+        tilt_r_cyl_force_input is Physics.Signals.Input: right_tilt_cyl.cyl_motor.force_range_input
