@@ -262,13 +262,6 @@ class ManagerBasedEnv(gym.Env):
 
         # Post‐step: recompute observations, rewards, costs, events
         self.obs_buf = self.observation_manager.compute()
-        if self.reward_manager:
-            self.reward = self.reward_manager.compute(dt=self.step_dt)
-        if self.cost_manager:
-            self.cost_buf = self.cost_manager.compute(dt=self.step_dt)
-            info["cost"] = self.cost_buf
-        if self.command_manager:
-            self.command_manager.compute(dt=self.step_dt)
 
         # Termination check
         terminated = False
@@ -290,6 +283,15 @@ class ManagerBasedEnv(gym.Env):
         # Check for teleoperation episode termination
         if info.get("teleop_terminate_episode", False):
             terminated = True
+
+        # Reward/cost computations
+        if self.reward_manager:
+            self.reward = self.reward_manager.compute(dt=self.step_dt)
+        if self.cost_manager:
+            self.cost_buf = self.cost_manager.compute(dt=self.step_dt)
+            info["cost"] = self.cost_buf
+        if self.command_manager:
+            self.command_manager.compute(dt=self.step_dt)
 
         self._last_obs = self.obs_buf
         self.step_count += 1

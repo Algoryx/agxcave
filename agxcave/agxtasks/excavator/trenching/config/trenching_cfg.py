@@ -20,7 +20,16 @@ from agxcave.agxtasks.excavator.excavate_base_cfg import (
     ExcavatorSceneCfg,
     EventsCfg,
     ExcavatorBaseEnvCfg,
+    TerminationsCfg,
 )
+from agxcave.agxenvs.assets.KomatsuExcavator.komatsu_excavator_cfg import (
+    KOMATSU_EXCAVATOR_CFG,
+)
+from agxcave.agxenvs.managers import RewardTermCfg
+from agxcave.agxenvs.managers import TerminationTermCfg
+from agxcave.agxenvs.managers import CurriculumTermCfg
+
+from agxcave.agxtasks.excavator import mdp as excavator_mdp
 
 from agxcave.agxenvs.terrains.artificial_terrains_cfg import (
     FLAT, GAUSSIAN_HILL, GAUSSIAN_HILL_2, GAUSSIAN_HILL_RANDOM_3,
@@ -38,7 +47,7 @@ from agxcave.agxenvs.terrains.artificial_terrains_cfg import (
     FlatCfg, AngledPlaneCfg, AndFlatInCenterCfg, GaussianHillCfg,
     GaussianHillRandomCfg, MountansInHorizonCfg, ExplicitFunctionCfg,
     AndSaveCfg, LoadCfg, LoadOrGenerateAndSetSlopeCfg,
-    AndSetDifficulty
+    AndSetDifficulty, AndChanceOfAlreadyDug,
 )
 
 
@@ -52,7 +61,11 @@ class TrenchingSceneCfg(ExcavatorSceneCfg):
         num_elements_x=300,
         num_elements_y=300,
         element_size=0.1,
-        artificial_terrains_cfg=FlatCfg(),
+        # artificial_terrains_cfg=DONUT_HILL,
+        # artificial_terrains_cfg=AndChanceOfAlreadyDug(),
+        artificial_terrains_cfg=LoadOrGenerateAndSetSlopeCfg(slope_deg=1)
+        + AndFlatInCenterCfg() + AndSetDifficulty(difficulty=0.2)
+        + AndChanceOfAlreadyDug(),
         regenerate_each_episode=True,
     )
 
@@ -63,8 +76,8 @@ class TrenchingEventsCfg(EventsCfg):
         func=mdp.randomize_terrain_bulk_properties,
         mode="reset",
         params={
-            "low": TerrainBulkPropertiesCfg(cohesion=0, friction_angle=np.deg2rad(10)),
-            "high": TerrainBulkPropertiesCfg(cohesion=100, friction_angle=np.deg2rad(50)),
+            "low": TerrainBulkPropertiesCfg(cohesion=0, friction_angle=float(np.deg2rad(10))),
+            "high": TerrainBulkPropertiesCfg(cohesion=100, friction_angle=float(np.deg2rad(50))),
         },
     )
     randomize_tool_terrain_cm_params: Optional[EventTermCfg] = EventTermCfg(
@@ -80,12 +93,197 @@ class TrenchingEventsCfg(EventsCfg):
             ),
         },
     )
+    randomize_attachment = EventTermCfg(
+        func=mdp.reset_joints_from_range,
+        mode="reset",
+        params={
+            "asset_cfg": SceneEntityCfg(name="robot"),
+            "position_range": {
+                f"{KOMATSU_EXCAVATOR_CFG.plx_model_name}.RightBoomPrismatic": (0.05, 0.06),
+                f"{KOMATSU_EXCAVATOR_CFG.plx_model_name}.ArmPrismatic": (0.0, 0.1),
+                f"{KOMATSU_EXCAVATOR_CFG.plx_model_name}.BucketPrismatic": (-0.55, -0.45),
+                f"{KOMATSU_EXCAVATOR_CFG.plx_model_name}.RightTiltPrismatic": (0, 0),
+                f"{KOMATSU_EXCAVATOR_CFG.plx_model_name}.TiltRotHinge": (0, 0),
+            },
+        },
+    )
+
+
+@configclass
+class TrenchingRewardsCfg:
+    # Sparse rewards
+    full_bucket_reward = RewardTermCfg(
+        func=excavator_mdp.full_bucket_reward,
+        weight=10.0,
+        params={},
+    )
+
+    partially_filled_bucket_reward = RewardTermCfg(
+        func=excavator_mdp.partially_filled_bucket_reward,
+        weight=5.0,
+        params={},
+    )
+
+    negative_termination_reward = RewardTermCfg(
+        func=excavator_mdp.negative_termination_reward,
+        weight=-1.0,
+        params={},
+    )
+
+    # ## Dense rewards ###
+    # R1 Move down
+    move_down = RewardTermCfg(
+        func=excavator_mdp.move_down_reward,
+        weight=0.02,
+        params={
+            "robot_cfg": SceneEntityCfg("robot"),
+        }
+    )
+
+    # R2 Filling
+    filling = RewardTermCfg(
+        func=excavator_mdp.filling_reward,
+        weight=1.0,
+        params={
+            "robot_cfg": SceneEntityCfg("robot"),
+            "fill_threshold": 0.35,  # NOTE Must be same as for bucket_full_enough termination
+        }
+    )
+
+    # R3 Power
+    power = RewardTermCfg(
+        func=excavator_mdp.power_reward,
+        weight=0.2e-6,
+        params={
+            "robot_cfg": SceneEntityCfg("robot"),
+        }
+    )
+
+    # R5 Close bucket
+    close = RewardTermCfg(
+        func=excavator_mdp.bucket_curling_velocity_reward,
+        weight=0.1,
+        params={
+            "robot_cfg": SceneEntityCfg("robot"),
+        }
+    )
+
+    smooth_action = RewardTermCfg(
+        func=excavator_mdp.smooth_action_penalty,
+        weight=0.00075,
+        params={}
+    )
+
+
+@configclass
+class TrenchingTerminationsCfg(TerminationsCfg):
+
+    # an externally-defined timeout (e.g. after 100 steps)
+    max_steps = TerminationTermCfg(
+        func=excavator_mdp.time_out,
+        time_out=True,
+        params={"limit": 600},
+    )
+
+    # T1 Full fucket
+    full_bucket = TerminationTermCfg(
+        func=excavator_mdp.full_bucket_termination,
+        time_out=False,
+        params={
+            "robot_cfg": SceneEntityCfg("robot"),
+            "fill_threshold": 0.35,
+            "height_threshold": 1.25,
+            "terminal_bucket_height_range": [0.0, 0.8],
+            "terminal_fill_ratio_range": [0.25, 0.5],
+            # "difficulty": 0.5,  # XXX: test
+        },
+    )
+
+    # T2 Partially filled bucket
+    partially_filled_bucket = TerminationTermCfg(
+        func=excavator_mdp.partially_filled_bucket_termination,
+        time_out=False,
+        params={
+            "robot_cfg": SceneEntityCfg("robot"),
+            "fill_threshold": 0.35,
+            "height_threshold": 1.25,
+            "terminal_bucket_height_range": [0.0, 0.8],
+            "terminal_fill_ratio_range": [0.25, 0.5],
+        },
+    )
+
+    # T3 Bucket velocity
+    # bucket_velocity = TerminationTermCfg(
+    #     func=excavator_mdp.bucket_velocity_termination,
+    #     time_out=False,
+    #     params={
+    #         "robot_cfg": SceneEntityCfg("robot"),
+    #         "threshold": 1.0,
+    #     },
+    # )
+
+    # T5 Base motion
+    base_motion: TerminationTermCfg | None = TerminationTermCfg(
+        func=excavator_mdp.base_motion_termination,
+        time_out=False,
+        params={
+            "robot_cfg": SceneEntityCfg("robot"),
+            "threshold": 0.1,
+        },
+    )
+
+    # T6: Max depth
+    max_depth = TerminationTermCfg(
+        func=excavator_mdp.max_depth_termination,
+        time_out=False,
+        params={
+            "robot_cfg": SceneEntityCfg("robot"),
+            "threshold": -0.5,
+        },
+    )
+
+    # T7: Pullup distance
+    pullup_distance = TerminationTermCfg(
+        func=excavator_mdp.pullup_distance_termination,
+        time_out=False,
+        params={
+            "robot_cfg": SceneEntityCfg("robot"),
+        },
+    )
+
+    # T9: Bucket height above soil
+    bucket_height_above_soil: TerminationTermCfg | None = TerminationTermCfg(
+        func=excavator_mdp.bucket_height_above_soil_termination,
+        time_out=False,
+        params={
+            "robot_cfg": SceneEntityCfg("robot"),
+            "threshold": 2.5,
+        },
+    )
+
+
+@configclass
+class TrenchingCurriculumCfg:
+    # Update difficulty parameter depending on success rate
+    difficulty = CurriculumTermCfg(
+        func=mdp.DifficultyCurriculum,
+        params={
+            "downgrade_level": 0.3,
+            "upgrade_level": 0.7,
+            "maxlen": 10,
+            "increment": 0.1,
+            "difficulty": 0.0,  # XXX: Initial difficulty
+        }
+    )
 
 
 @configclass
 class TrenchingEnvCfg(ExcavatorBaseEnvCfg):
     # override only those that we changed
-    # NOTE: We also want to change the observation, reward, and the termination, but this
+    # NOTE: We also want to change the observation, but this
     # is just to show an example
     scene: TrenchingSceneCfg = TrenchingSceneCfg()
     events: TrenchingEventsCfg = TrenchingEventsCfg()
+    rewards: TrenchingRewardsCfg = TrenchingRewardsCfg()
+    terminations: TrenchingTerminationsCfg = TrenchingTerminationsCfg()
+    curriculums: TrenchingCurriculumCfg = TrenchingCurriculumCfg()
