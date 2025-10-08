@@ -41,13 +41,13 @@ def stone_x_distance_termination(env,
     return torch.tensor([x_distance > x_distance_threshold], device=env.device)
 
 
-def full_bucket(
+def full_bucket_termination(
         env,
         robot_cfg: SceneEntityCfg,
         fill_threshold: float = 0.5,
         height_threshold: float = 2.0,
-        terminal_bucket_height_range=[1.4, 2.0],
-        terminal_fill_ratio_range=[0.25, 0.5],
+        terminal_bucket_height_range=(1.4, 2.0),
+        terminal_fill_ratio_range=(0.25, 0.5),
 ):
     """ T1: Full bucket """
     if terminal_bucket_height_range is not None:
@@ -92,13 +92,13 @@ def full_bucket(
     return torch.tensor(full_bucket, device=env.device)
 
 
-def partially_filled_bucket(
+def partially_filled_bucket_termination(
         env,
         robot_cfg: SceneEntityCfg,
         fill_threshold: float = 0.5,
         height_threshold: float = 2.0,
-        terminal_bucket_height_range=[1.4, 2.0],
-        terminal_fill_ratio_range=[0.25, 0.5],
+        terminal_bucket_height_range=(1.4, 2.0),
+        terminal_fill_ratio_range=(0.25, 0.5),
         pullup_zone_width=1.0,
 ):
     """ T2: Partially filled bucket """
@@ -143,7 +143,7 @@ def partially_filled_bucket(
         (not condition_1 and condition_2 and condition_3 and
          condition_4 and condition_6))
 
-    if full_bucket:
+    if partially_full_bucket:
         env.extras["termination_reason"] = "success"
 
     return torch.tensor(partially_full_bucket, device=env.device)
@@ -159,7 +159,7 @@ def time_out(env, limit: int):
     return torch.tensor([timed_out], device=env.device)
 
 
-def bucket_velocity(
+def bucket_velocity_termination(
         env,
         robot_cfg: SceneEntityCfg,
         threshold=0.75,
@@ -180,7 +180,7 @@ def bucket_velocity(
     return torch.tensor([too_fast], device=env.device)
 
 
-def base_motion(
+def base_motion_termination(
         env,
         robot_cfg: SceneEntityCfg,
         threshold=0.1,
@@ -202,7 +202,7 @@ def base_motion(
     return torch.tensor([too_fast], device=env.device)
 
 
-def bucket_height_above_soil(
+def bucket_height_above_soil_termination(
         env,
         robot_cfg: SceneEntityCfg,
         threshold=2.5,
@@ -219,7 +219,7 @@ def bucket_height_above_soil(
     return torch.tensor([too_hight_and_empty], device=env.device)
 
 
-def max_depth(
+def max_depth_termination(
         env,
         robot_cfg: SceneEntityCfg,
         threshold=-0.5,
@@ -233,10 +233,9 @@ def max_depth(
     return torch.tensor([too_deep], device=env.device)
 
 
-def pullup_distance(
+def pullup_distance_termination(
         env,
         robot_cfg: SceneEntityCfg,
-        threshold=-0.5,
 ):
     """ T7: Pullup distance """
     robot = env.scene.assets[robot_cfg.name]

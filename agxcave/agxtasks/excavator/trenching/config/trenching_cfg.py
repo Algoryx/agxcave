@@ -115,19 +115,19 @@ class TrenchingRewardsCfg:
     full_bucket_reward = RewardTermCfg(
         func=excavator_mdp.full_bucket_reward,
         weight=10.0,
-        params={"dt": 1/60.0},  # TODO: Get from some setting?
+        params={},
     )
 
     partially_filled_bucket_reward = RewardTermCfg(
         func=excavator_mdp.partially_filled_bucket_reward,
         weight=5.0,
-        params={"dt": 1/60.0},  # TODO: Get from some setting?
+        params={},
     )
 
     negative_termination_reward = RewardTermCfg(
         func=excavator_mdp.negative_termination_reward,
         weight=-1.0,
-        params={"dt": 1/60.0},  # TODO: Get from some setting?
+        params={},
     )
 
     # ## Dense rewards ###
@@ -137,7 +137,6 @@ class TrenchingRewardsCfg:
         weight=0.02,
         params={
             "robot_cfg": SceneEntityCfg("robot"),
-            "dt": 1/60.0,  # TODO: Get from some setting
         }
     )
 
@@ -148,7 +147,6 @@ class TrenchingRewardsCfg:
         params={
             "robot_cfg": SceneEntityCfg("robot"),
             "fill_threshold": 0.35,  # NOTE Must be same as for bucket_full_enough termination
-            "dt": 1/60.0,  # TODO: Get from some setting
         }
     )
 
@@ -158,7 +156,6 @@ class TrenchingRewardsCfg:
         weight=0.2e-6,
         params={
             "robot_cfg": SceneEntityCfg("robot"),
-            "dt": 1/60.0,  # TODO: Get from some setting
         }
     )
 
@@ -168,17 +165,13 @@ class TrenchingRewardsCfg:
         weight=0.1,
         params={
             "robot_cfg": SceneEntityCfg("robot"),
-            "fill_threshold": 0.35,
-            "dt": 1/60.0,  # TODO: Get from some setting
         }
     )
 
     smooth_action = RewardTermCfg(
         func=excavator_mdp.smooth_action_penalty,
         weight=0.00075,
-        params={
-            "dt": 1/60.0,  # TODO: Get from some setting
-        }
+        params={}
     )
 
 
@@ -194,7 +187,7 @@ class TrenchingTerminationsCfg(TerminationsCfg):
 
     # T1 Full fucket
     full_bucket = TerminationTermCfg(
-        func=excavator_mdp.full_bucket,
+        func=excavator_mdp.full_bucket_termination,
         time_out=False,
         params={
             "robot_cfg": SceneEntityCfg("robot"),
@@ -208,7 +201,7 @@ class TrenchingTerminationsCfg(TerminationsCfg):
 
     # T2 Partially filled bucket
     partially_filled_bucket = TerminationTermCfg(
-        func=excavator_mdp.partially_filled_bucket,
+        func=excavator_mdp.partially_filled_bucket_termination,
         time_out=False,
         params={
             "robot_cfg": SceneEntityCfg("robot"),
@@ -221,7 +214,7 @@ class TrenchingTerminationsCfg(TerminationsCfg):
 
     # T3 Bucket velocity
     # bucket_velocity = TerminationTermCfg(
-    #     func=excavator_mdp.bucket_velocity,
+    #     func=excavator_mdp.bucket_velocity_termination,
     #     time_out=False,
     #     params={
     #         "robot_cfg": SceneEntityCfg("robot"),
@@ -230,8 +223,8 @@ class TrenchingTerminationsCfg(TerminationsCfg):
     # )
 
     # T5 Base motion
-    base_motion = TerminationTermCfg(
-        func=excavator_mdp.base_motion,
+    base_motion: TerminationTermCfg | None = TerminationTermCfg(
+        func=excavator_mdp.base_motion_termination,
         time_out=False,
         params={
             "robot_cfg": SceneEntityCfg("robot"),
@@ -241,7 +234,7 @@ class TrenchingTerminationsCfg(TerminationsCfg):
 
     # T6: Max depth
     max_depth = TerminationTermCfg(
-        func=excavator_mdp.max_depth,
+        func=excavator_mdp.max_depth_termination,
         time_out=False,
         params={
             "robot_cfg": SceneEntityCfg("robot"),
@@ -251,17 +244,16 @@ class TrenchingTerminationsCfg(TerminationsCfg):
 
     # T7: Pullup distance
     pullup_distance = TerminationTermCfg(
-        func=excavator_mdp.pullup_distance,
+        func=excavator_mdp.pullup_distance_termination,
         time_out=False,
         params={
             "robot_cfg": SceneEntityCfg("robot"),
-            "threshold": -0.5,
         },
     )
 
     # T9: Bucket height above soil
-    bucket_height_above_soil = TerminationTermCfg(
-        func=excavator_mdp.bucket_height_above_soil,
+    bucket_height_above_soil: TerminationTermCfg | None = TerminationTermCfg(
+        func=excavator_mdp.bucket_height_above_soil_termination,
         time_out=False,
         params={
             "robot_cfg": SceneEntityCfg("robot"),

@@ -11,6 +11,8 @@ from agxcave.agxenvs.managers.manager_base import ManagerTermBase
 from agxcave.agxenvs.managers import RewardTermCfg
 from agxcave.agxenvs.utils.agx_utils import vec3_to_tensor
 
+from agxPythonModules.utils.environment import simulation
+
 from typing import TYPE_CHECKING
 if TYPE_CHECKING:
     from agxcave.agxenvs import ManagerBasedEnv
@@ -314,10 +316,10 @@ def bucket_orientation_reward(env,
 
     return total_reward
 
+
 def full_bucket_reward(
         env,
         termination_term_name='full_bucket',
-        dt=1/60.0,
 ) -> torch.Tensor:
     """
     Positive termination reward for full or partially full bucket
@@ -325,17 +327,17 @@ def full_bucket_reward(
     """
     # Only give reward at termination
     if not env.termination_manager.terminated:
-        return 0
+        return torch.tensor(0, device=env.device)
 
     reward = env.termination_manager.get_term(termination_term_name)
+    dt = simulation().getTimeStep()
 
-    return reward/dt
+    return torch.tensor(reward/dt, device=env.device)
 
 
 def partially_filled_bucket_reward(
         env,
         termination_term_name='partially_filled_bucket',
-        dt=1/60.0,
 ) -> torch.Tensor:
     """
     Positive termination reward for partially full bucket
@@ -343,23 +345,23 @@ def partially_filled_bucket_reward(
     """
     # Only give reward at termination
     if not env.termination_manager.terminated:
-        return 0
+        return torch.tensor(0, device=env.device)
 
     reward = env.termination_manager.get_term(termination_term_name)
+    dt = simulation().getTimeStep()
 
-    return reward/dt
+    return torch.tensor(reward/dt, device=env.device)
 
 
 def move_down_reward(
         env,
         robot_cfg: SceneEntityCfg,
-        fill_threshold: float = 0.5,
-        dt: float = 1/60.0,
         pullup_zone_width=1.0,
 ) -> torch.Tensor:
     """ R1 """
     robot = env.scene.assets[robot_cfg.name]
     shovel = env.scene.terrain.terrain.getShovels()[0]
+    dt = simulation().getTimeStep()
 
     # Close enough
     base_position = robot.imu.getPosition()
@@ -376,24 +378,21 @@ def move_down_reward(
     move_down_velocity = bucket_velocity.z() * -1
 
     if condition_0 and not condition_2:
-        return move_down_velocity*(1/dt)
+        return torch.tensor(move_down_velocity*(1/dt), device=env.device)
     else:
-        return 0
+        return torch.tensor(0, device=env.device)
 
 
 def filling_reward(
         env,
         robot_cfg: SceneEntityCfg,
         fill_threshold: float = 0.5,
-        dt: float = 1/60.0,
 ) -> torch.Tensor:
     """
     + R2 scooped volume per timestep. 0 if already full, "or close enough to desired pullup distance"(?)
 
     V_t - V_{t-1}
     """
-    difficulty = env.difficulty
-
     robot = env.scene.assets[robot_cfg.name]
     # TODO: Viktor vill att shovel ska vara nåt som man får från robot 100%
     shovel = env.scene.terrain.terrain.getShovels()[0]
@@ -411,18 +410,17 @@ def filling_reward(
 
     condition_1 = (shovel_fraction > fill_threshold)
 
+    dt = simulation().getTimeStep()
     if not condition_1:
-        return filling*(1/dt)
+        return torch.tensor(filling*(1/dt), device=env.device)
     else:
-        return 0
+        return torch.tensor(0, device=env.device)
 
 
 def bucket_curling_velocity_reward(
         env,
         robot_cfg: SceneEntityCfg,
-        fill_threshold: float = 0.5,
-        dt=1/60.0,
-        fill_ration_bucket_closing=0.4,
+        fill_ratio_bucket_closing=0.4,
         pullup_zone_width=1.0,
 ) -> torch.Tensor:
     """
@@ -442,7 +440,7 @@ def bucket_curling_velocity_reward(
     condition_2 = (distance_to_base < PD + pullup_zone_width)
 
     # Full enough
-    condition_5 = (shovel_fraction > fill_ration_bucket_closing)
+    condition_5 = (shovel_fraction > fill_ratio_bucket_closing)
 
     bucket_curl = robot.get_bucket_curl()
     # Closed enough
@@ -452,15 +450,15 @@ def bucket_curling_velocity_reward(
 
     curling_velocity = robot.get_bucket_curl_velocity()
 
+    dt = simulation().getTimeStep()
     if (condition_2 or condition_5) and not condition_4:
-        return curling_velocity/dt
+        return torch.tensor(curling_velocity/dt, device=env.device)
     else:
-        return 0
+        return torch.tensor(0, device=env.device)
 
 
 def smooth_action_penalty(
         env,
-        dt: float = 1/60.0,
 ):
     """
     - R6 derivative of action is penalized
@@ -472,15 +470,15 @@ def smooth_action_penalty(
     current_actions = env.action_manager.action
     action_change = torch.norm(current_actions - env.action_manager.prev_action)
 
-    return -action_change*(1/dt)
+    dt = simulation().getTimeStep()
+
+    return torch.tensor(-action_change*(1/dt), device=env.device)
 
 
 def power_reward(
         env,
         robot_cfg: SceneEntityCfg,
         fill_threshold: float = 0.5,
-        dt=1/60.0,
-        fill_ration_bucket_closing=0.4,
         pullup_zone_width=1.0,
 ) -> torch.Tensor:
     """
@@ -501,7 +499,7 @@ def power_reward(
 
     # Early return 0 if full or close enough to base
     if condition_1 or condition_2:
-        return 0
+        return torch.tensor(0, device=env.device)
 
     # Accumulate power
     total_power = 0
@@ -512,20 +510,20 @@ def power_reward(
         force_name = f'force_{name}'
         total_power += signals_dict[vel_name] * signals_dict[force_name]
 
-    return total_power*(1/dt)
+    dt = simulation().getTimeStep()
+
+    return torch.tensor(total_power*(1/dt), device=env.device)
 
 
 def negative_termination_reward(
         env,
-        termination_term_name='full_bucket',
-        dt=1/60.0,
 ) -> torch.Tensor:
     """
     Collect all negative rewards?
     """
     # Only give reward at termination
     if not env.termination_manager.terminated:
-        return 0
+        return torch.tensor(0, device=env.device)
 
     # Find termination reason
     termination_reason = ""
@@ -540,4 +538,6 @@ def negative_termination_reward(
     else:
         reward = 1
 
-    return reward/dt
+    dt = simulation().getTimeStep()
+
+    return torch.tensor(reward/dt, device=env.device)
