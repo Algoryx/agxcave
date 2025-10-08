@@ -7,7 +7,10 @@ import sys
 import logging
 from typing import TYPE_CHECKING, List
 
-import agx, agxSDK, agxIO, agxOSG
+import agx
+import agxSDK
+import agxIO
+import agxOSG
 from agxPythonModules.utils.environment import create_or_set_script_context
 from agxPythonModules.agxGym.utils import ExitException
 
@@ -52,25 +55,31 @@ class SimulationContext:
         # 3) Decide: headless vs. viewer
         #    if render_mode == "human", use FULL; else HEADLESS:
         if render_mode == "human":
-            #self._mode = SimulationContext.RenderMode.FULL
+            # self._mode = SimulationContext.RenderMode.FULL
             self._headless = False
         else:
-            # either "rgb_array" or None → only create a window if headless==False but render_mode!=None?
+            # either "rgb_array" or None → only create a window if headless==False but
+            # render_mode!=None?
             # Here, we’ll treat any non‐"human" as HEADLESS or PARTIAL.
-            #self._mode = SimulationContext.RenderMode.PARTIAL
+            # self._mode = SimulationContext.RenderMode.PARTIAL
             self._headless = cfg.headless
 
         # --- viewer ---------------------------------------------------
-        self._app: agxOSG.ExampleApplication | None = None
-        self._timer: agx.HighAccuracyTimer | None = None
+        self._app: agxOSG.ExampleApplication
+        self._root: agxOSG.osg.Group
+        self._timer: agx.HighAccuracyTimer
 
-        self._start_viewer(agx_args)
+        self._app, self._timer, self._root = self._start_viewer(agx_args)
+        # one-liner that lets AGX sensors find the current script context
+        create_or_set_script_context(self._sim, self._app, self._root)
 
         # register singleton *after* full init succeeds
         SimulationContext._singleton = self
 
     # ------------------------------------------------------------------
-    def _start_viewer(self, agx_args: List[str] | None = None):
+    def _start_viewer(
+        self, agx_args: List[str] | None = None
+    ) -> tuple[agxOSG.ExampleApplication, agx.HighAccuracyTimer, agxOSG.osg.Group]:
         """Create the OSG window and bind it to the simulation."""
         argv = [sys.executable, "--targetFPS", "-1"]
         if self._headless:
@@ -79,18 +88,17 @@ class SimulationContext:
         final_argv = list(argv) + list(agx_args or [])
 
         parser = agxIO.ArgumentParser(final_argv)
-        self._app = agxOSG.ExampleApplication()
-        self._app.init(parser)
-        self._app.setAutoStepping(False)
+        app = agxOSG.ExampleApplication()
+        app.init(parser)
+        app.setAutoStepping(False)
 
         old_dt = self._sim.getTimeStep()
         # initSimulation(sim, **True**) told AGX to look for buildScene()
-        self._app.initSimulation(self._sim, False)
+        app.initSimulation(self._sim, False)
+        timer = agx.HighAccuracyTimer(True)
         self._sim.setTimeStep(old_dt)
-        self._timer = agx.HighAccuracyTimer(True)
 
-        # one-liner that lets AGX sensors find the current script context
-        create_or_set_script_context(self._sim, self._app, self._app.getSceneRoot())
+        return app, timer, app.getSceneRoot()
 
     # ---------------- public helpers ----------------------------------
     @property
@@ -103,7 +111,7 @@ class SimulationContext:
 
     @property
     def root(self):  # OSG scene-graph root (valid even headless)
-        return self._app.getSceneRoot() if self._app else agxOSG.Group()
+        return self._root
 
     @property
     def app(self):
@@ -123,22 +131,11 @@ class SimulationContext:
         """
         Soft reset of the AGX simulation:
         - Remove all existing simulation elements (bodies, constraints, materials, etc.)
-        - Re‐initialize the ExampleApplication (OSG) so that visuals are rebuilt
+        - Re-initialize the ExampleApplication (OSG) so that visuals are rebuilt
         """
 
-        # (1) Remove every body, constraint, material, and contact data from AGX
-        # self._sim.cleanup(
-        #     agxSDK.Simulation.SYSTEM |
-        #     agxSDK.Simulation.SPACE |
-        #     agxSDK.Simulation.MATERIALS |
-        #     agxSDK.Simulation.ASSEMBLIES |
-        #     agxSDK.Simulation.PARTICLE_SYSTEMS |
-        #     agxSDK.Simulation.CONTACT_DATA,
-        #     False
-        # )
-
-        # (2) If an OSG ExampleApplication exists, re‐initialize it so that new simulation
-        #     state is correctly mapped to graphical nodes
+        # If an OSG ExampleApplication exists, re‐initialize it so that new simulation
+        # state is correctly mapped to graphical nodes
         if self._app:
             self._app.initSimulation(
                 self._sim, True
@@ -152,9 +149,9 @@ class SimulationContext:
         if self._app:
             # Properly shutdown AGX application and close GUI windows
             try:
-                if hasattr(self._app, 'shutdown'):
+                if hasattr(self._app, "shutdown"):
                     self._app.shutdown()
-                elif hasattr(self._app, 'cleanup'):
+                elif hasattr(self._app, "cleanup"):
                     self._app.cleanup()
             except Exception as e:
                 print(f"Warning: Error during app shutdown: {e}")

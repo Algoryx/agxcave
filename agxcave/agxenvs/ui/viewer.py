@@ -1,43 +1,71 @@
 # Karam Daaboul | daaboul@fzi.de
+# Viktor Wiberg | viktor.wiberg@algoryx.com
+
 # Inspired by IsaacLab: https://github.com/isaac-sim/IsaacLab
 
 from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
-import agx, agxRender
-
+import agx
+import agxSDK
+from agxPythonModules.utils.environment import simulation, application, root
 
 if TYPE_CHECKING:
     from agxcave.agxenvs.common import ViewerCfg
+    from agxcave.agxenvs.manager_based_env import ManagerBasedEnv
 
 
 class Viewer:
-    def __init__(self, cfg: ViewerCfg, sim=None, app=None):
+    def __init__(
+        self,
+        cfg: ViewerCfg,
+    ) -> None:
         self.cfg = cfg
-        self.sim = sim or default_sim()
-        # note: fix here—use default_app(), not default_sim() again
-        self.app = app #or default_app()
-        self._apply_camera()
+        self._sim = simulation()
+        self._app = application()
+        self._root = root()
 
-    def _apply_camera(self):
-        # grab and mutate the camera data
-        cam = self.app.getCameraData()
-        cam.eye               = agx.Vec3(*self.cfg.eye)
-        cam.center            = agx.Vec3(*self.cfg.center)
-        cam.up                = agx.Vec3(*self.cfg.up)
+        cam = self._app.getCameraData()
         cam.nearClippingPlane = self.cfg.near_clip
-        cam.farClippingPlane  = self.cfg.far_clip
+        cam.farClippingPlane = self.cfg.far_clip
 
         if self.cfg.fov is not None:
-            w, h = self.cfg.resolution
-            cam.aspectRatio           = float(w) / float(h)
-            cam.horizontalFieldOfView = self.cfg.fov * (agxRender.MATH_PI / 180.0)
+            cam.fieldOfView = self.cfg.fov
 
-        self.app.applyCameraData(cam)
+        if self.cfg.origin_type == "world":
+            cam.eye = agx.Vec3(*self.cfg.eye)
+            cam.center = agx.Vec3(*self.cfg.center)
+            cam.up = agx.Vec3(*self.cfg.up)
 
-    def render(self, step: int):
-        """Advance one graphics step every `render_every` sim steps."""
-        if step % self.cfg.render_every == 0:
-            # if you want to both step sim+draw, use:
-            self.app.executeOneStepWithGraphics(None)
+        elif self.cfg.origin_type == "asset_body":
+            follow_viewer = FollowViewer(self._sim, self._app, self.cfg )
+            self._sim.add(follow_viewer)
+            cam.eye, cam.center = follow_viewer.evaluate_cam()
+
+        else:
+            raise ValueError(f"Unknown origin_type {self.cfg.origin_type}")
+
+        self._app.applyCameraData(cam)
+
+
+class FollowViewer(agxSDK.StepEventListener):
+    def __init__(self, sim, app, cfg) -> None:
+        super().__init__()
+        self._sim = sim
+        self._app = app
+        self._cfg = cfg
+        self.asset_body = sim.getRigidBody(cfg.body_name)
+
+    def evaluate_cam(self) -> tuple[agx.Vec3, agx.Vec3]:
+        eye = self.asset_body.getCmFrame().transformPointToWorld(agx.Vec3(*self._cfg.eye))
+        center = self.asset_body.getCmFrame().transformPointToWorld(agx.Vec3(*self._cfg.center))
+        return eye, center
+
+    def pre(self, _):
+        eye, center = self.evaluate_cam()
+
+        cam = self._app.getCameraData()
+        cam.eye = eye
+        cam.center = center
+        self._app.applyCameraData(cam)

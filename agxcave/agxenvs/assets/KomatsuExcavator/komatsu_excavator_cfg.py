@@ -7,6 +7,8 @@ from agxcave.agxenvs.utils.configclass import configclass
 from agxcave.agxenvs.assets.KomatsuExcavator.komatsu_excavator import KomatsuExcavator
 from agxcave.agxenvs.assets.asset_cfg import ArticulationCfg
 
+from agxcave.agxenvs.common import ViewerCfg
+
 
 @configclass
 class KomatsuExcavatorCfg(ArticulationCfg):
@@ -21,6 +23,9 @@ class KomatsuExcavatorCfg(ArticulationCfg):
     create_visual: bool = True
     disable_gravity: bool = False
 
+    # Removes walls and windows from the cabin for better visibility.
+    clean_cabin: bool = False
+
 
 KOMATSU_EXCAVATOR_CFG = KomatsuExcavatorCfg(
     init_joint_pos={
@@ -30,6 +35,17 @@ KOMATSU_EXCAVATOR_CFG = KomatsuExcavatorCfg(
         f"{KomatsuExcavatorCfg.plx_model_name}.RightTiltPrismatic": 0.0,
         f"{KomatsuExcavatorCfg.plx_model_name}.TiltRotHinge": 0.0,
     }
+)
+
+
+# Camera configuration for a view from the cabin, like an operator would see it.
+VIEWER_CABIN_CFG = ViewerCfg(
+    origin_type="asset_body",
+    body_name=f"{KOMATSU_EXCAVATOR_CFG.plx_model_name}.Body",
+    eye=(-0.9, 0.0, 0.6),
+    center=(-2.7, 4, -0.7),
+    up=(0, 0, 1),
+    fov=80,
 )
 
 
