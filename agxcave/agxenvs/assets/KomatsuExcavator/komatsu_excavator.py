@@ -187,6 +187,12 @@ class KomatsuExcavator(Articulation):
         """
         return self.tool.body.getRotation()
 
+    def get_bucket_velocity(self) -> agx.Vec3:
+        """
+        Get the velocity of the tip of the bucket
+        """
+        return self.tool.body.getVelocity()
+
     def get_tip_position(self) -> agx.Vec3:
         """
         Get the position of the tip of the bucket in world coordinates.
@@ -231,6 +237,11 @@ class KomatsuExcavator(Articulation):
         """
         return self.signals.get_output("pos_bucket_cyl")
 
+    def get_bucket_curl_velocity(self) -> float:
+        """
+
+        """
+        return self.signals.get_output("vel_bucket_cyl")
 
 def build_scene():
     """
@@ -268,9 +279,42 @@ def build_scene():
     agxOSG.createAxes(main_body, agx.AffineMatrix4x4(), root(), 2)
 
     Viewer(VIEWER_CABIN_CFG)
+    # ---------- Example/test force/torque control inputs using sine functions ----------
+
+    from agxPythonModules.utils.callbacks import StepEventCallback as sec
+    import math
+    from agxcave.agxenvs.assets.KomatsuExcavator.control_signals import (
+        boom_force_input,
+        arm_force_input,
+        bucket_curl_force_input,
+        bucket_rot_torque_input,
+        bucket_tilt_force_input,
+    )
+
+    def sine_source(sink, vehicle, amp=1.0, period=5.0, phase=0.0):
+        omega = math.tau / period
+        return lambda t, A=amp, omega=omega, phi=phase: sink(vehicle, A * math.sin(omega * t + phi))
+
+    boom_cb        = sine_source(boom_force_input,         vehicle, amp=1e5,  period=5.0)
+    arm_cb         = sine_source(arm_force_input,          vehicle, amp=-1e4, period=5.0)
+    bucket_curl_cb = sine_source(bucket_curl_force_input,  vehicle, amp=1e3,  period=5.0)
+    bucket_rot_cb  = sine_source(bucket_rot_torque_input,  vehicle, amp=1e2,  period=1.0)
+    bucket_tilt_cb = sine_source(bucket_tilt_force_input,  vehicle, amp=1e3,  period=3.0)
+
+
+    # sec.preCallback(boom_cb)
+    # sec.preCallback(arm_cb)
+    # sec.preCallback(bucket_curl_cb)
+    # sec.preCallback(bucket_rot_cb)
+    sec.preCallback(bucket_tilt_cb)
+
+    # -----------------------------------------------------------------------------------
 
     # Fix near and far plane of camera to remove some flickering
     camera_data = application().getCameraData()
+    camera_data.eye = agx.Vec3(20.8527, 0.6231, 5.6902)
+    camera_data.center = agx.Vec3(0.4578, 1.3170, 3.4971)
+    camera_data.up = agx.Vec3(-0.1073, -0.0106, 0.9942)
     camera_data.nearClippingPlane = 0.1
     camera_data.farClippingPlane = 5000
     application().applyCameraData(camera_data)

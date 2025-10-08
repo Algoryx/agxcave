@@ -11,6 +11,8 @@ from agxcave.agxenvs.managers.manager_base import ManagerTermBase
 from agxcave.agxenvs.managers import RewardTermCfg
 from agxcave.agxenvs.utils.agx_utils import vec3_to_tensor
 
+from agxPythonModules.utils.environment import simulation
+
 from typing import TYPE_CHECKING
 if TYPE_CHECKING:
     from agxcave.agxenvs import ManagerBasedEnv
@@ -313,3 +315,229 @@ def bucket_orientation_reward(env,
     env.extras["bucket_orientation_total_reward"] = float(total_reward)
 
     return total_reward
+
+
+def full_bucket_reward(
+        env,
+        termination_term_name='full_bucket',
+) -> torch.Tensor:
+    """
+    Positive termination reward for full or partially full bucket
+    T1, T2
+    """
+    # Only give reward at termination
+    if not env.termination_manager.terminated:
+        return torch.tensor(0, device=env.device)
+
+    reward = env.termination_manager.get_term(termination_term_name)
+    dt = simulation().getTimeStep()
+
+    return torch.tensor(reward/dt, device=env.device)
+
+
+def partially_filled_bucket_reward(
+        env,
+        termination_term_name='partially_filled_bucket',
+) -> torch.Tensor:
+    """
+    Positive termination reward for partially full bucket
+    T2
+    """
+    # Only give reward at termination
+    if not env.termination_manager.terminated:
+        return torch.tensor(0, device=env.device)
+
+    reward = env.termination_manager.get_term(termination_term_name)
+    dt = simulation().getTimeStep()
+
+    return torch.tensor(reward/dt, device=env.device)
+
+
+def move_down_reward(
+        env,
+        robot_cfg: SceneEntityCfg,
+        pullup_zone_width=1.0,
+) -> torch.Tensor:
+    """ R1 """
+    robot = env.scene.assets[robot_cfg.name]
+    shovel = env.scene.terrain.terrain.getShovels()[0]
+    dt = simulation().getTimeStep()
+
+    # Close enough
+    base_position = robot.imu.getPosition()
+    distance_to_base = (robot.get_bucket_position() - base_position).length()
+    PD = 3  # lite mer än minsta avståndet
+    condition_2 = (distance_to_base < PD + pullup_zone_width)
+
+    bucket_velocity = robot.get_bucket_velocity()
+    # Get shovel fraction
+    shovel_fraction = shovel.getDeadLoadFraction()
+
+    condition_0 = (shovel_fraction < 0.01)
+
+    move_down_velocity = bucket_velocity.z() * -1
+
+    if condition_0 and not condition_2:
+        return torch.tensor(move_down_velocity*(1/dt), device=env.device)
+    else:
+        return torch.tensor(0, device=env.device)
+
+
+def filling_reward(
+        env,
+        robot_cfg: SceneEntityCfg,
+        fill_threshold: float = 0.5,
+) -> torch.Tensor:
+    """
+    + R2 scooped volume per timestep. 0 if already full, "or close enough to desired pullup distance"(?)
+
+    V_t - V_{t-1}
+    """
+    robot = env.scene.assets[robot_cfg.name]
+    # TODO: Viktor vill att shovel ska vara nåt som man får från robot 100%
+    shovel = env.scene.terrain.terrain.getShovels()[0]
+
+    # Get shovel fraction
+    shovel_fraction = shovel.getDeadLoadFraction()
+
+    try:
+        filling = shovel_fraction - robot.last_shovel_fraction
+    except AttributeError:
+        filling = shovel_fraction
+
+    # Update last shovel fraction
+    robot.last_shovel_fraction = shovel_fraction
+
+    condition_1 = (shovel_fraction > fill_threshold)
+
+    dt = simulation().getTimeStep()
+    if not condition_1:
+        return torch.tensor(filling*(1/dt), device=env.device)
+    else:
+        return torch.tensor(0, device=env.device)
+
+
+def bucket_curling_velocity_reward(
+        env,
+        robot_cfg: SceneEntityCfg,
+        fill_ratio_bucket_closing=0.4,
+        pullup_zone_width=1.0,
+) -> torch.Tensor:
+    """
+    Per timestep reward for bucket curling velocity if bucket is full,
+    or close to full
+    """
+    robot = env.scene.assets[robot_cfg.name]
+    shovel = env.scene.terrain.terrain.getShovels()[0]
+    # Get shovel fraction
+    shovel_fraction = shovel.getDeadLoadFraction()
+
+    # Close enough
+    base_position = robot.imu.getPosition()
+    distance_to_base = (robot.get_bucket_position() - base_position).length()
+
+    PD = 3  # lite mer än minsta avståndet
+    condition_2 = (distance_to_base < PD + pullup_zone_width)
+
+    # Full enough
+    condition_5 = (shovel_fraction > fill_ratio_bucket_closing)
+
+    bucket_curl = robot.get_bucket_curl()
+    # Closed enough
+    # Vet inte exakt hur stängd som de menar i artikeln.
+    # Tog ett värde som såg rimligt och enkelt ut.
+    condition_4 = (bucket_curl > 0)
+
+    curling_velocity = robot.get_bucket_curl_velocity()
+
+    dt = simulation().getTimeStep()
+    if (condition_2 or condition_5) and not condition_4:
+        return torch.tensor(curling_velocity/dt, device=env.device)
+    else:
+        return torch.tensor(0, device=env.device)
+
+
+def smooth_action_penalty(
+        env,
+):
+    """
+    - R6 derivative of action is penalized
+    """
+    if not hasattr(env.action_manager, 'prev_action'):
+        env.action_manager.prev_action = env.action_manager.action.clone()
+        return torch.tensor(0.0, device=env.device, dtype=torch.float32)
+
+    current_actions = env.action_manager.action
+    action_change = torch.norm(current_actions - env.action_manager.prev_action)
+
+    dt = simulation().getTimeStep()
+
+    return torch.tensor(-action_change*(1/dt), device=env.device)
+
+
+def power_reward(
+        env,
+        robot_cfg: SceneEntityCfg,
+        fill_threshold: float = 0.5,
+        pullup_zone_width=1.0,
+) -> torch.Tensor:
+    """
+    R3 per-timestep reward for using power
+    """
+    robot = env.scene.assets[robot_cfg.name]
+
+    # Get shovel fraction
+    shovel = env.scene.terrain.terrain.getShovels()[0]
+    shovel_fraction = shovel.getDeadLoadFraction()
+
+    condition_1 = (shovel_fraction > fill_threshold)
+
+    base_position = robot.imu.getPosition()
+    distance_to_base = (robot.get_bucket_position() - base_position).length()
+    PD = 3  # lite mer än minsta avståndet
+    condition_2 = (distance_to_base < PD + pullup_zone_width)
+
+    # Early return 0 if full or close enough to base
+    if condition_1 or condition_2:
+        return torch.tensor(0, device=env.device)
+
+    # Accumulate power
+    total_power = 0
+    signals_dict = robot.signals.output_values
+
+    for name in ['arm_cyl', 'l_boom_cyl', 'r_boom_cyl', 'bucket_cyl']:
+        vel_name = f'vel_{name}'
+        force_name = f'force_{name}'
+        total_power += signals_dict[vel_name] * signals_dict[force_name]
+
+    dt = simulation().getTimeStep()
+
+    return torch.tensor(total_power*(1/dt), device=env.device)
+
+
+def negative_termination_reward(
+        env,
+) -> torch.Tensor:
+    """
+    Collect all negative rewards?
+    """
+    # Only give reward at termination
+    if not env.termination_manager.terminated:
+        return torch.tensor(0, device=env.device)
+
+    # Find termination reason
+    termination_reason = ""
+    for k, v in env.termination_manager._term_dones.items():
+        if v:
+            termination_reason = k
+
+    if termination_reason in [
+            'full_bucket', 'partially_filled_bucket',
+            'max_steps']:
+        reward = 0
+    else:
+        reward = 1
+
+    dt = simulation().getTimeStep()
+
+    return torch.tensor(reward/dt, device=env.device)
