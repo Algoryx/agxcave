@@ -4,6 +4,7 @@ from typing import Optional
 import numpy as np
 
 from agxcave.agxenvs.utils.configclass import configclass
+from agxcave.agxenvs.managers import ObservationTermCfg, ObservationGroupCfg
 from agxcave.agxenvs.managers import (
     EventTermCfg,
 )
@@ -21,6 +22,7 @@ from agxcave.agxtasks.excavator.excavate_base_cfg import (
     EventsCfg,
     ExcavatorBaseEnvCfg,
     TerminationsCfg,
+    ObservationsCfg,
 )
 from agxcave.agxenvs.assets.KomatsuExcavator.komatsu_excavator_cfg import (
     KOMATSU_EXCAVATOR_CFG,
@@ -32,23 +34,62 @@ from agxcave.agxenvs.managers import CurriculumTermCfg
 from agxcave.agxtasks.excavator import mdp as excavator_mdp
 
 from agxcave.agxenvs.terrains.artificial_terrains_cfg import (
-    FLAT, GAUSSIAN_HILL, GAUSSIAN_HILL_2, GAUSSIAN_HILL_RANDOM_3,
-    ANGLED_PLANE, DONUT_HILL, GAUSSIAN_HILLS_WITH_SAMPLED_LOCATIONS,
-    MOUNTANS_IN_HORIZON, SINUS_X, SINUS_R, FUNCTION_XY,
-    ROCKS, SCATTERED_ROCKS, LUNAR, SAVE, LOAD, EXTENT,
-    GROUND_FROM_NOISE, GROUND_FROM_NOISE_SAVE, GROUND_FROM_NOISE_LOAD,
+    FLAT,
+    GAUSSIAN_HILL,
+    GAUSSIAN_HILL_2,
+    GAUSSIAN_HILL_RANDOM_3,
+    ANGLED_PLANE,
+    DONUT_HILL,
+    GAUSSIAN_HILLS_WITH_SAMPLED_LOCATIONS,
+    MOUNTANS_IN_HORIZON,
+    SINUS_X,
+    SINUS_R,
+    FUNCTION_XY,
+    ROCKS,
+    SCATTERED_ROCKS,
+    LUNAR,
+    SAVE,
+    LOAD,
+    EXTENT,
+    GROUND_FROM_NOISE,
+    GROUND_FROM_NOISE_SAVE,
+    GROUND_FROM_NOISE_LOAD,
     GROUND_FROM_NOISE_LOAD_SET_SLOPE_AND_ROUGHNESS,
-    GROUND_FROM_NOISE_LOAD_SAMPLE_SLOPE, SPLIT_AND_STACK,
-    FLAT_IN_CENTER, AND_FLAT_IN_CENTER,
+    GROUND_FROM_NOISE_LOAD_SAMPLE_SLOPE,
+    SPLIT_AND_STACK,
+    FLAT_IN_CENTER,
+    AND_FLAT_IN_CENTER,
 )
 
 # Currently, these are the ones which one can parameterize
 from agxcave.agxenvs.terrains.artificial_terrains_cfg import (
-    FlatCfg, AngledPlaneCfg, AndFlatInCenterCfg, GaussianHillCfg,
-    GaussianHillRandomCfg, MountansInHorizonCfg, ExplicitFunctionCfg,
-    AndSaveCfg, LoadCfg, LoadOrGenerateAndSetSlopeCfg,
-    AndSetDifficulty, AndChanceOfAlreadyDug,
+    FlatCfg,
+    AngledPlaneCfg,
+    AndFlatInCenterCfg,
+    GaussianHillCfg,
+    GaussianHillRandomCfg,
+    MountansInHorizonCfg,
+    ExplicitFunctionCfg,
+    AndSaveCfg,
+    LoadCfg,
+    LoadOrGenerateAndSetSlopeCfg,
+    AndSetDifficulty,
+    AndChanceOfAlreadyDug,
+    FlatCfg,
+    AngledPlaneCfg,
+    AndFlatInCenterCfg,
+    GaussianHillCfg,
+    GaussianHillRandomCfg,
+    MountansInHorizonCfg,
+    ExplicitFunctionCfg,
+    AndSaveCfg,
+    LoadCfg,
+    LoadOrGenerateAndSetSlopeCfg,
+    AndSetDifficulty,
 )
+
+
+from agxcave.agxenvs.sensors import HeightScannerCfg
 
 
 @configclass
@@ -64,10 +105,30 @@ class TrenchingSceneCfg(ExcavatorSceneCfg):
         # artificial_terrains_cfg=DONUT_HILL,
         # artificial_terrains_cfg=AndChanceOfAlreadyDug(),
         artificial_terrains_cfg=LoadOrGenerateAndSetSlopeCfg(slope_deg=1)
-        + AndFlatInCenterCfg() + AndSetDifficulty(difficulty=0.2)
+        + AndFlatInCenterCfg()
+        + AndSetDifficulty(difficulty=0.2)
         + AndChanceOfAlreadyDug(),
         regenerate_each_episode=True,
     )
+    scanner = HeightScannerCfg(
+        frame_name="bucket_tip",
+        size=(3.0, 0.0),
+        shape=(5, 1),
+        debug_vis=True,
+        update_terrain_heights_every="reset",
+    )
+
+
+@configclass
+class TrenchingObservationsCfg:
+    @configclass
+    class TrenchingPolicy(ObservationsCfg.PolicyCfg):
+        scanner = ObservationTermCfg(
+            func=mdp.observations.height_scan,
+            params={"scanner_cfg": SceneEntityCfg(name="scanner")},
+        )
+
+    policy = TrenchingPolicy()
 
 
 @configclass
@@ -137,7 +198,7 @@ class TrenchingRewardsCfg:
         weight=0.02,
         params={
             "robot_cfg": SceneEntityCfg("robot"),
-        }
+        },
     )
 
     # R2 Filling
@@ -147,7 +208,7 @@ class TrenchingRewardsCfg:
         params={
             "robot_cfg": SceneEntityCfg("robot"),
             "fill_threshold": 0.35,  # NOTE Must be same as for bucket_full_enough termination
-        }
+        },
     )
 
     # R3 Power
@@ -156,7 +217,7 @@ class TrenchingRewardsCfg:
         weight=0.2e-6,
         params={
             "robot_cfg": SceneEntityCfg("robot"),
-        }
+        },
     )
 
     # R5 Close bucket
@@ -165,13 +226,11 @@ class TrenchingRewardsCfg:
         weight=0.1,
         params={
             "robot_cfg": SceneEntityCfg("robot"),
-        }
+        },
     )
 
     smooth_action = RewardTermCfg(
-        func=excavator_mdp.smooth_action_penalty,
-        weight=0.00075,
-        params={}
+        func=excavator_mdp.smooth_action_penalty, weight=0.00075, params={}
     )
 
 
@@ -273,7 +332,7 @@ class TrenchingCurriculumCfg:
             "maxlen": 10,
             "increment": 0.1,
             "difficulty": 0.0,  # XXX: Initial difficulty
-        }
+        },
     )
 
 
@@ -287,3 +346,4 @@ class TrenchingEnvCfg(ExcavatorBaseEnvCfg):
     rewards: TrenchingRewardsCfg = TrenchingRewardsCfg()
     terminations: TrenchingTerminationsCfg = TrenchingTerminationsCfg()
     curriculums: TrenchingCurriculumCfg = TrenchingCurriculumCfg()
+    observations: TrenchingObservationsCfg = TrenchingObservationsCfg()

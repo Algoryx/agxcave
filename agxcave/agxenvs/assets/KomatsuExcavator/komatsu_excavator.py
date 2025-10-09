@@ -45,7 +45,7 @@ class KomatsuExcavator(Articulation):
 
         # Reference body for reconfiguration and bucket for convenience
         self.ref_body = self._assembly.getRigidBody(f"{self.cfg.plx_model_name}.Body")  # type: ignore
-        g_observer = self._set_bucket_tip()
+        g_observer = self._set_bucket_tip("bucket_tip")
         self.tool = EndEffector(f"{self.cfg.plx_model_name}.Bucket", "bucket_material", g_observer)
         self.tracks = self._setup_tracks()
 
@@ -82,7 +82,7 @@ class KomatsuExcavator(Articulation):
 
         self._set_locked_at_zero_speed(False)
 
-    def _set_bucket_tip(self):
+    def _set_bucket_tip(self, name: str):
         # get transform for cutting vector
         observer = simulation().getObserver(f"{self.cfg.plx_model_name}.Bucket.ForwardCutVector")
         body = observer.getRigidBody()  # type: ignore
@@ -96,7 +96,7 @@ class KomatsuExcavator(Articulation):
         rotation_matrix = agx.AffineMatrix4x4(rot, agx.Vec3())
         new_local_transform = rotation_matrix * local_transform
 
-        g_observer = agx.ObserverFrame("bucket_tip", body, new_local_transform)
+        g_observer = agx.ObserverFrame(name, body, new_local_transform)
         simulation().add(g_observer)
         return g_observer
 
@@ -262,10 +262,6 @@ def build_scene():
 
     # Read and set up forwarder from OpenPLX-file
     vehicle = KomatsuExcavator(KOMATSU_EXCAVATOR_CFG, simulation())
-    bucket_frame = simulation().getObserverFrame(
-        f"{vehicle.cfg.plx_model_name}.Bucket.ForwardCutVector"
-    )
-    agxOSG.createVisual(bucket_frame, root(), 0.5)
     print(f"total mass: {vehicle.get_mass()} kg")
 
     from agxcave.agxenvs.terrains.terrain_model import TerrainModel
@@ -305,10 +301,22 @@ def build_scene():
     # sec.preCallback(boom_cb)
     # sec.preCallback(arm_cb)
     # sec.preCallback(bucket_curl_cb)
-    # sec.preCallback(bucket_rot_cb)
-    sec.preCallback(bucket_tilt_cb)
+    sec.preCallback(bucket_rot_cb)
+    # sec.preCallback(bucket_tilt_cb)
 
-    # -----------------------------------------------------------------------------------
+    # --------- Test height scanner ----------------------
+    from agxcave.agxenvs.sensors import HeightScanner, HeightScannerCfg
+    hs_cfg = HeightScannerCfg(frame_name='bucket_tip',
+                              size=(3.0, 0.0),
+                              shape=(5, 1),
+                              debug_vis=True)
+    scanner = HeightScanner(hs_cfg)
+
+    def _cb(_t):
+        _ = scanner.data
+        return False
+
+    sec.postCallback(_cb)
 
     # Fix near and far plane of camera to remove some flickering
     camera_data = application().getCameraData()

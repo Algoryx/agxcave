@@ -31,8 +31,9 @@ class CameraSensor(Sensor):
     cfg: CameraSensorCfg
     camera: VirtualCameraSensor
 
-    def __init__(self, cfg: CameraSensorCfg, sim=None):
-        super().__init__(cfg, sim)
+    def __init__(self, cfg: CameraSensorCfg):
+        super().__init__(cfg)
+        self._frame = None
         self.follower = None
         self._frame_initialized = False
         self._camera_initialized = False

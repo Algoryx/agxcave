@@ -53,23 +53,33 @@ def camera_depth(env, camera_cfg: SceneEntityCfg) -> torch.Tensor:
     )
     return t
 
+
+def height_scan(
+    env, scanner_cfg: SceneEntityCfg, flatten: bool = True, dtype: torch.dtype = torch.float32
+) -> torch.Tensor:
+    heights = env.scene.sensors[scanner_cfg.name].data
+    t = torch.from_numpy(heights)
+    t = t.reshape(1, -1) if flatten else t.unsqueeze(0)
+    return t.to(device=env.device, dtype=dtype)
+
+
 def signal_values(
     env: ManagerBasedEnv, asset_cfg: SceneEntityCfg, signal_names: list[str]
 ) -> torch.Tensor:
     asset = env.scene.assets[asset_cfg.name]
     values = asset.signals.get_outputs(*signal_names)
-    
+
     # Handle case where signals are not ready yet
     if values is None:
         values = [0.0] * len(signal_names)
-    
+
     # Ensure values is a list of numbers
     if not isinstance(values, (list, tuple)):
         values = [0.0] * len(signal_names)
-    
+
     # Handle any None values in the list
     values = [v if v is not None else 0.0 for v in values]
-    
+
     # Use cpu as device if env.device is not available yet
     device = getattr(env, 'device', 'cpu')
     return torch.tensor(values, device=device, dtype=torch.float32).unsqueeze(0)

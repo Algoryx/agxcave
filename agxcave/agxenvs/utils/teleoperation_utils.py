@@ -63,7 +63,7 @@ def create_env_cfg_with_teleoperation(
 
     # Add scene decorator for teleoperation display
     cfg.scene.scene_decorator = scene_decorator_cfg()
-    cfg.terminations.max_steps.params["limit"] = 2000
+    cfg.terminations.max_steps.params["limit"] = 4000
 
     if device_type.lower() == "keyboard":
         teleop_cfg = teleop_cfg_keyboard()
