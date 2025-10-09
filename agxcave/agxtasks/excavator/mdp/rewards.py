@@ -470,9 +470,9 @@ def smooth_action_penalty(
     current_actions = env.action_manager.action
     action_change = torch.norm(current_actions - env.action_manager.prev_action)
 
-    dt = simulation().getTimeStep()
+    dt:float = simulation().getTimeStep()  # type: ignore
 
-    return torch.tensor(-action_change*(1/dt), device=env.device)
+    return -action_change / dt
 
 
 def power_reward(
