@@ -1,6 +1,7 @@
-# Camera sensor that follows the excavator bucket frame
-# Based on agxcave.agxenvs.sensors.camara_sensor but with rigid body
-# following capability
+# Karam Daaboul | daaboul@fzi.de
+# Viktor Wiberg | viktor.wiberg@algoryx.com
+
+# Camera sensor that is either fixed or follows a body.
 
 from __future__ import annotations
 
@@ -8,7 +9,7 @@ from typing import TYPE_CHECKING
 import agx
 from agxPythonModules.sensors.camera_sensors import (
     VirtualCameraSensor,
-    VirtualCameraSensorRBFollower
+    VirtualCameraSensorRBFollower,
 )
 from agxPythonModules.utils.environment import simulation
 import numpy as np
@@ -26,124 +27,101 @@ class CameraSensor(Sensor):
     • If cfg.depth_camera == True   → captures depth, returns (H, W)
       float32
     """
+
     cfg: CameraSensorCfg
+    camera: VirtualCameraSensor
 
     def __init__(self, cfg: CameraSensorCfg, sim=None):
         super().__init__(cfg, sim)
-        self._frame = None
         self.follower = None
         self._frame_initialized = False
+        self._camera_initialized = False
+
+        self._zero_rgb = np.zeros((cfg.height, cfg.width, 3), np.uint8)
+        self._zero_depth = np.zeros((cfg.height, cfg.width), np.float32)
+
+        # Precompute local offsets (Vec3) once
+        self._eye_local = agx.Vec3(*cfg.eye_relative)
+        self._center_local = agx.Vec3(*cfg.center_relative)
+        self._up_local = agx.Vec3(*cfg.up)
 
     def _initialize_impl(self):
-        # Don't create the VirtualCameraSensor immediately - defer until
-        # first access
-        self.camera = None
-        self._camera_initialized = False
+        # Don't create the VirtualCameraSensor immediately - defer until first access
         # Defer rigid body following setup until later
-        self.follower = None
-        self._frame_initialized = False
+        pass
 
     def _ensure_camera_created(self):
         """Create the VirtualCameraSensor if not already created"""
-        if not self._camera_initialized:
-            # Create the virtual camera with initial position
-            initial_eye = agx.Vec3(*self.cfg.eye_relative)
-            initial_center = agx.Vec3(*self.cfg.center_relative)
+        if self._camera_initialized:
+            return
 
-            self.camera = VirtualCameraSensor(
-                width=self.cfg.width,
-                height=self.cfg.height,
-                eye=initial_eye,
-                center=initial_center,
-                up=agx.Vec3(*self.cfg.up),
-                fovy=self.cfg.fovy,
-                near=self.cfg.near,
-                far=self.cfg.far,
-                depth_camera=self.cfg.depth_camera
-            )
-            self._camera_initialized = True
+            # Create the virtual camera with initial position
+        self.camera = VirtualCameraSensor(
+            width=self.cfg.width,
+            height=self.cfg.height,
+            eye=self._eye_local,
+            center=self._center_local,
+            up=self._up_local,
+            fovy=self.cfg.fovy,
+            near=self.cfg.near,
+            far=self.cfg.far,
+            depth_camera=self.cfg.depth_camera,
+        )
+        self._camera_initialized = True
+
+        # create hud
+        if getattr(self.cfg, "show_in_viewer", False):
+            self.camera.create_hud_for_camera_image()
 
     def _setup_frame_following(self):
-        """Setup frame following after the simulation is fully
-        initialized"""
+        """Setup frame following after the simulation is fully initialized"""
         if self._frame_initialized:
             return
 
-        try:
-            # Get the rigid body to follow
-            observer_frame = simulation().getObserver(self.cfg.frame_name)
-            if observer_frame is None:
-                # Frame not ready yet, will try again next time
-                return
+        if not self.cfg.body_name:
+            raise ValueError("CameraSensorCfg.body_name must be set for frame following.")
 
-            rigid_body = observer_frame.getRigidBody()
-            if rigid_body is None:
-                return
+        # Get the rigid body to follow
+        rigid_body: agx.RigidBody = simulation().getRigidBody(self.cfg.body_name)  # type: ignore
+        if rigid_body is None:
+            raise ValueError(f"Rigid body '{self.cfg.body_name}' not found in the simulation. ")
 
-            # Get the frame to compute initial world positions
-            frame = rigid_body.getFrame()
+        # Get the frame to compute initial world positions
+        frame = rigid_body.getFrame()  # type: ignore
 
-            # Transform relative positions to world coordinates for
-            # initial setup
-            eye_world = frame.transformPointToWorld(
-                agx.Vec3(*self.cfg.eye_relative)
-            )
-            center_world = frame.transformPointToWorld(
-                agx.Vec3(*self.cfg.center_relative)
-            )
-            up_world = frame.transformVectorToWorld(
-                agx.Vec3(*self.cfg.up)
-            )
+        # Transform relative positions to world coordinates for
+        # initial setup
+        eye_world = frame.transformPointToWorld(self._eye_local)
+        center_world = frame.transformPointToWorld(self._center_local)
+        up_world = frame.transformVectorToWorld(self._up_local)
 
-            # Create the follower that will update camera position each frame
-            self.follower = VirtualCameraSensorRBFollower(
-                self.camera,
-                eye_world,
-                center_world,
-                up_world,
-                rigid_body
-            )
+        # Create the follower that will update camera position each frame
+        self.follower = VirtualCameraSensorRBFollower(
+            self.camera,
+            eye=eye_world,
+            center=center_world,
+            up=up_world,
+            rb_follow=rigid_body,
+        )
 
-            # Add the follower to the simulation as a step event listener
-            # This is required for the follower to receive callbacks
-            simulation().add(self.follower)
-
-            self._frame_initialized = True
-
-        except Exception as e:
-            # Frame not ready yet, will try again
-            print(f"Camera frame following setup failed: {e}")
-            pass
+        # Add the follower to the simulation as a step event listener
+        simulation().add(self.follower)
+        self._frame_initialized = True
 
     @property
     def data(self) -> np.ndarray:
         """
-        Return latest RGB or depth frame from the camera following the bucket
+        Return latest RGB or depth frame
         """
-        # Ensure camera is created first
         self._ensure_camera_created()
+        if self.cfg.origin_type == "asset_body":
+            self._setup_frame_following()
 
-        # If camera creation failed, return dummy data
-        if self.camera is None:
-            if self.cfg.depth_camera:
-                img = np.zeros((self.cfg.height, self.cfg.width), np.float32)
-            else:
-                img = np.zeros(
-                    (self.cfg.height, self.cfg.width, 3), np.uint8
-                )
-            self._frame = img
-            return self._frame
-
-        # Try to setup frame following if not already done
-        self._setup_frame_following()
+        if not self._camera_initialized:
+            return self._zero_depth if self.cfg.depth_camera else self._zero_rgb
 
         img = self.camera.image
-        if img.size == 0:
-            if self.cfg.depth_camera:
-                img = np.zeros((self.cfg.height, self.cfg.width), np.float32)
-            else:
-                img = np.zeros(
-                    (self.cfg.height, self.cfg.width, 3), np.uint8
-                )
-        self._frame = img
-        return self._frame
+        if img is None or getattr(img, "size", 0) == 0:
+            return self._zero_depth if self.cfg.depth_camera else self._zero_rgb
+
+        return img

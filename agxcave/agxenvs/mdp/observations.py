@@ -5,7 +5,6 @@
 from __future__ import annotations
 
 import torch
-import agx
 from agxcave.agxenvs import ManagerBasedEnv
 from agxcave.agxenvs.managers.scene_entity_cfg import SceneEntityCfg
 
@@ -17,17 +16,17 @@ def camera_rgb(env, camera_cfg: SceneEntityCfg) -> torch.Tensor:
         # Return a dummy black image with the expected camera dimensions
         dummy_img = torch.zeros((3, 240, 320), dtype=torch.float32)
         return dummy_img
-    
+
     try:
         cam = env.scene.sensors[camera_cfg.name]
         img = cam.data  # (H,W,3) uint8
-        
+
         # Check if we got valid image data
         if img is None or img.size == 0:
             # Return dummy image if no data yet
             dummy_img = torch.zeros((3, 240, 320), dtype=torch.float32)
             return dummy_img
-            
+
         if img.ndim != 3:  # camera running in depth mode
             raise RuntimeError("requested RGB but sensor is depth-only")
         t = (
