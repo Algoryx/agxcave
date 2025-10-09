@@ -112,8 +112,9 @@ class TrenchingSceneCfg(ExcavatorSceneCfg):
     )
     scanner = HeightScannerCfg(
         frame_name="bucket_tip",
-        size=(3.0, 0.0),
+        size=(1.0, 0.0),
         shape=(5, 1),
+        offset=(-0.5, 0),
         debug_vis=True,
         update_terrain_heights_every="reset",
     )
