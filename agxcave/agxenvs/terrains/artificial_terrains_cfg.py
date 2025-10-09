@@ -101,11 +101,13 @@ class AndFlatInCenterCfg(ArtificialTerrainCfg):
 # Gaussian hill, fully parameterized
 @configclass
 class GaussianHillCfg(ArtificialTerrainCfg):
+    position = (0, 5)
+
     @property
     def modules(self):
         return [
             ('Gaussian', {
-                'position': [5, 5],
+                'position': self.position,
                 'height': 2.5,
                 'width': 5,
                 'aspect': 1.5,

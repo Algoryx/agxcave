@@ -85,7 +85,7 @@ class InteractiveScene:
             # -------- sensors -------------------------------------------------
             if isinstance(value, SensorCfg):
                 sensor_cls = value.class_type
-                sensor = sensor_cls(value, sim=self.sim)
+                sensor = sensor_cls(value)
                 self.sensors[name] = sensor
                 continue
 
@@ -118,6 +118,11 @@ class InteractiveScene:
         logger.debug("Resetting InteractiveScene...")
         for asset in self.assets.values():
             reset_fn = getattr(asset, "reset", None)
+            if callable(reset_fn):
+                reset_fn()
+
+        for sensor in self.sensors.values():
+            reset_fn = getattr(sensor, "reset", None)
             if callable(reset_fn):
                 reset_fn()
 

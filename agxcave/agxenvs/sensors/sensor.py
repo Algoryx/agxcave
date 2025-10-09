@@ -17,9 +17,8 @@ class Sensor:
 
     cfg: "SensorCfg"             # type hint for subclasses
 
-    def __init__(self, cfg: "SensorCfg", sim=None):
+    def __init__(self, cfg: "SensorCfg"):
         self.cfg = cfg
-        self.sim = sim           # AGX sim handle if the sensor needs it
         self._initialize_impl()  # delegate construction
 
     # ---------------------------------------------------------------- #
