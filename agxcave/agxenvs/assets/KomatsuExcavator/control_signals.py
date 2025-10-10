@@ -1,5 +1,8 @@
+from __future__ import annotations
 import agx
-from agxcave.agxenvs.assets.KomatsuExcavator.komatsu_excavator import KomatsuExcavator
+from typing import TYPE_CHECKING
+if TYPE_CHECKING:
+    from agxcave.agxenvs.assets.KomatsuExcavator.komatsu_excavator import KomatsuExcavator
 
 
 # -------------- Velocity control inputs -----------------

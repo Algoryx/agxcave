@@ -15,6 +15,14 @@ from agxcave.agxenvs.assets.articulation import Articulation, EndEffector
 from agxcave.agxenvs.assets.articulation import reset_bodies, reset_constraints
 from agxcave.agxenvs.assets.inertial_measurement_unit import InertialMeasurementUnit
 from agxcave.agxenvs.assets.signals import Signals
+from agxcave.agxenvs.assets.KomatsuExcavator.control_signals import (
+    boom_velocity_input,
+    arm_velocity_input,
+    bucket_tilt_velocity_input,
+    bucket_curl_velocity_input,
+    bucket_rot_velocty_input,
+)
+
 
 if TYPE_CHECKING:
     from agxcave.agxenvs.assets.KomatsuExcavator.komatsu_excavator_cfg import KomatsuExcavatorCfg
@@ -76,8 +84,16 @@ class KomatsuExcavator(Articulation):
         # Take a few simulation steps to get in a relaxed state
         self._set_locked_at_zero_speed(True)
 
-        for _ in range(20):
+        # Reset signals
+        boom_velocity_input(self, 0.0)
+        arm_velocity_input(self, 0.0)
+        bucket_tilt_velocity_input(self, 0.0)
+        bucket_curl_velocity_input(self, 0.0)
+        bucket_rot_velocty_input(self, 0.0)
+
+        for i in range(60):
             self.sim.stepForward()
+
         self.sim.setTimeStamp(0.0)  # type: ignore
 
         self._set_locked_at_zero_speed(False)
