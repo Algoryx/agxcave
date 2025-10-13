@@ -284,7 +284,6 @@ def sample_parameter(
 
     # Sample
     values = distribution_func(*parameter_limits)
-    print(f"###### values:{values}")
 
     # Save to environment
     setattr(env, parameter_name, values)

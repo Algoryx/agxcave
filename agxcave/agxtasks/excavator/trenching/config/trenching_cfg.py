@@ -253,7 +253,7 @@ class TrenchingRewardsCfg:
     # R4 Max-depth tracking
     max_depth_tracking = RewardTermCfg(
         func=excavator_mdp.max_depth_tracking_reward,
-        weight=0.04,
+        weight=0.01,
         params={
             "robot_cfg": SceneEntityCfg("robot"),
             "scaling": -0.1,
