@@ -129,6 +129,16 @@ class TrenchingObservationsCfg:
             params={"scanner_cfg": SceneEntityCfg(name="scanner")},
         )
 
+        pullup_distance = ObservationTermCfg(
+            func=mdp.observations.get_parameter,
+            params={"parameter_name": "pullup_distance", "fill": 0},
+        )
+
+        maximum_depth = ObservationTermCfg(
+            func=mdp.observations.get_parameter,
+            params={"parameter_name": "maximum_depth", "fill": 0},
+        )
+
     policy = TrenchingPolicy()
 
 
@@ -170,6 +180,25 @@ class TrenchingEventsCfg(EventsCfg):
         },
     )
 
+    sample_pullup_distance = EventTermCfg(
+        func=mdp.sample_parameter,
+        mode="reset",
+        params={
+            'parameter_name': "pullup_distance",
+            'parameter_limits': [2.0, 3.5],
+            'distribution': 'uniform',
+        },
+    )
+
+    sample_maximum_depth = EventTermCfg(
+        func=mdp.sample_parameter,
+        mode="reset",
+        params={
+            'parameter_name': "maximum_depth",
+            'parameter_limits': [-1.0, 0.0],
+            'distribution': 'uniform',
+        },
+    )
 
 @configclass
 class TrenchingRewardsCfg:
@@ -218,6 +247,16 @@ class TrenchingRewardsCfg:
         weight=0.2e-6,
         params={
             "robot_cfg": SceneEntityCfg("robot"),
+        },
+    )
+
+    # R4 Max-depth tracking
+    max_depth_tracking = RewardTermCfg(
+        func=excavator_mdp.max_depth_tracking_reward,
+        weight=0.04,
+        params={
+            "robot_cfg": SceneEntityCfg("robot"),
+            "scaling": -0.1,
         },
     )
 
@@ -298,7 +337,7 @@ class TrenchingTerminationsCfg(TerminationsCfg):
         time_out=False,
         params={
             "robot_cfg": SceneEntityCfg("robot"),
-            "threshold": -0.5,
+            "threshold": "maximum_depth",
         },
     )
 

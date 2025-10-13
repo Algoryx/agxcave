@@ -6,6 +6,7 @@ import random
 import logging
 from typing import Dict, Tuple, Any
 from dataclasses import fields
+import numpy as np
 
 import agx
 
@@ -265,3 +266,25 @@ def randomize_contact_material_parameters(
         cm_cfg.name,
         extract_non_none_params(new_params),
     )
+
+
+def sample_parameter(
+    env,
+    parameter_name: str = "sampled_parameter",
+    parameter_limits: list = [0, 1],
+    distribution: str = 'uniform',
+    separate_values_for_env_instances: bool = True,
+) -> None:
+    """
+    Sample a paramters. Place in env.
+    """
+    if distribution == 'uniform':
+        distribution_func = np.random.uniform
+    # TODO: Add other distributions
+
+    # Sample
+    values = distribution_func(*parameter_limits)
+    print(f"###### values:{values}")
+
+    # Save to environment
+    setattr(env, parameter_name, values)

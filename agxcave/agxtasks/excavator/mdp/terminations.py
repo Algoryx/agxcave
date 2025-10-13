@@ -222,9 +222,14 @@ def bucket_height_above_soil_termination(
 def max_depth_termination(
         env,
         robot_cfg: SceneEntityCfg,
-        threshold=-0.5,
+        threshold: float | str = -0.5,
 ):
     """ T6: Max depth """
+    # If threshold is a str, extract parameter from env
+    if isinstance(threshold, str):
+        # Get parameter named <threshold> from env
+        threshold = getattr(env, threshold, None)
+
     robot = env.scene.assets[robot_cfg.name]
     position = robot.get_bucket_position()
 
