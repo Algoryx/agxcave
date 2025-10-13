@@ -8,3 +8,5 @@ from .camera_sensor import CameraSensor
 from .camera_sensor_cfg import CameraSensorCfg
 from .height_scanner import HeightScanner
 from .height_scanner_cfg import HeightScannerCfg
+from .lidar import Lidar
+from .lidar_cfg import LidarCfg
