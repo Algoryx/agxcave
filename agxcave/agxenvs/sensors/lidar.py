@@ -111,7 +111,7 @@ class Lidar(Sensor):
             # Transformation from origin body to reference frame
             T_body_to_ref = src.getLocalTransform()  # type: ignore
             lidar_observer = _make_observer(cfg.name, ref_body, T_rel * T_body_to_ref)
-            simulation().add(lidar_observer)
+            sim.add(lidar_observer)
 
         elif self.cfg.origin_type == "body":
             ref_body = sim.getRigidBody(cfg.origin_name)
