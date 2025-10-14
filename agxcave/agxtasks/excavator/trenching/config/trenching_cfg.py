@@ -195,7 +195,7 @@ class TrenchingEventsCfg(EventsCfg):
         mode="reset",
         params={
             'parameter_name': "maximum_depth",
-            'parameter_limits': [-1.0, 0.0],
+            'parameter_limits': [-1.0, -0.5],
             'distribution': 'uniform',
         },
     )
