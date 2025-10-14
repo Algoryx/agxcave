@@ -244,7 +244,7 @@ class TrenchingRewardsCfg:
     # R3 Power
     power = RewardTermCfg(
         func=excavator_mdp.power_reward,
-        weight=0.2e-6,
+        weight=1e-7,
         params={
             "robot_cfg": SceneEntityCfg("robot"),
         },
@@ -253,7 +253,7 @@ class TrenchingRewardsCfg:
     # R4 Max-depth tracking
     max_depth_tracking = RewardTermCfg(
         func=excavator_mdp.max_depth_tracking_reward,
-        weight=0.01,
+        weight=0.004,
         params={
             "robot_cfg": SceneEntityCfg("robot"),
             "scaling": -0.1,
