@@ -117,6 +117,8 @@ class TrenchingSceneCfg(ExcavatorSceneCfg):
         offset=(-0.5, 0),
         debug_vis=True,
         update_terrain_heights_every="reset",
+        bounds_error=False,
+        fill_value=0.0,
     )
 
 
