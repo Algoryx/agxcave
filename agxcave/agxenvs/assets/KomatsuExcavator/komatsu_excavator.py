@@ -94,8 +94,6 @@ class KomatsuExcavator(Articulation):
         for i in range(60):
             self.sim.stepForward()
 
-        self.sim.setTimeStamp(0.0)  # type: ignore
-
         self._set_locked_at_zero_speed(False)
 
     def _set_bucket_tip(self, name: str):
