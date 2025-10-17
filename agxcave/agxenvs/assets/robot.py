@@ -191,7 +191,6 @@ class GenericRobot(Articulation):
         # Take a few simulation steps to get in a relaxed state
         for _ in range(10):
             self.sim.stepForward()
-        self.sim.setTimeStamp(0.0)  # type: ignore
 
     # --- convenience accessors for link bodies  -----------------
 

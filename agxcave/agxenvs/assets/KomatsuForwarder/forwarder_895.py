@@ -114,7 +114,6 @@ class Forwarder895(Articulation):
 
         for _ in range(5):
             self.sim.stepForward()
-        self.sim.setTimeStamp(0.0)  # type: ignore
 
         self._set_locked_at_zero_speed(False)
 
