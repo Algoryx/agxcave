@@ -64,6 +64,7 @@ class ArticulationCfg(AssetBaseCfg):
     init_joint_pos: dict[str, float]                = {}
     joint_position_limits: dict[str, tuple[float,float]] = {}
     joint_velocity_limits: dict[str, tuple[float,float]] = {}
+    joint_force_limits: dict[str, tuple[float,float]] = {}
 
     # actuator parameters
     hinge_force_ranges: list[float]                 = []
