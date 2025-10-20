@@ -65,7 +65,9 @@ def build_scene():
     lidar = Lidar(lidar_cfg)
 
     def _cb(_t):
-        _ = lidar.data
+        point_data = lidar.data
+        # lidar returns None when there are no point returnshits.
+        print(f"Lidar data shape: {point_data.shape if point_data is not None else point_data}")
         return False
     sec.postCallback(_cb)
 

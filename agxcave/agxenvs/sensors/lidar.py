@@ -11,6 +11,8 @@ import agxOSG
 import agxSensor
 import agxTerrain
 from agxPythonModules.utils.environment import simulation, root
+from agxPythonModules.utils.numpy_utils import create_numpy_array
+
 
 from agxcave.agxenvs.sensors.sensor import Sensor
 
@@ -39,13 +41,17 @@ class Lidar(Sensor):
         return
 
     @property
-    def data(self) -> np.ndarray:
+    def data(self) -> np.ndarray | None:
         if self._renderer is None and self.cfg.render_pointcloud:
             self._start_rendering()
+
         view = self.output.view()
-        # NOTE: This is slow and we could use numpy buffers from the lidar.
-        arr = np.array([list(v) for v in view], dtype=np.float32)
-        return arr
+        # handle the case of no point returns
+        if (n_returns := view.size()) == 0:
+            return None
+
+        # efficient way to create np array from data pointed at by swig obj pointer.
+        return create_numpy_array(view.begin().ptr(), (n_returns, 4), np.float32)
 
     @property
     def sensor(self) -> agxSensor.Lidar:
