@@ -10,8 +10,7 @@ import numpy as np
 from agxPythonModules.utils.environment import create_or_set_script_context
 from agxcave.agxenvs.terrains.terrain_model_cfg import TerrainModelCfg
 # Currently, these are the ones which one can parameterize
-from agxcave.agxenvs.terrains.artificial_terrains_cfg import (
-    FlatCfg, LoadOrGenerateAndSetSlopeCfg)
+from agxcave.agxenvs.terrains.artificial_terrains_cfg import FlatCfg
 # from agxPythonModules.utils.environment import simulation, application, root
 # from agxcave.agxenvs.sim import SimulationContext, SimulationCfg
 from agxcave.agxenvs.scene import InteractiveSceneCfg, InteractiveScene
