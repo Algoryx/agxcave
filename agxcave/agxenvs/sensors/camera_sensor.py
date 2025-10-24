@@ -79,16 +79,26 @@ class CameraSensor(Sensor):
         if self._frame_initialized:
             return
 
-        if not self.cfg.body_name:
-            raise ValueError("CameraSensorCfg.body_name must be set for frame following.")
+        sim = simulation()
 
-        # Get the rigid body to follow
-        rigid_body: agx.RigidBody = simulation().getRigidBody(self.cfg.body_name)  # type: ignore
-        if rigid_body is None:
-            raise ValueError(f"Rigid body '{self.cfg.body_name}' not found in the simulation. ")
+        if self.cfg.origin_type == "body":
+            # Get the rigid body to follow
+            src: agx.RigidBody = sim.getRigidBody(self.cfg.origin_name)  # type: ignore
+            if src is None:
+                raise ValueError(f"Rigid body '{self.cfg.origin_name}' not found in the simulation. ")
+            rigid_body = src
+
+        elif self.cfg.origin_type == "observer":
+            src = sim.getObserverFrame(self.cfg.origin_name)  #type: ignore
+            if src is None:
+                raise RuntimeError(f"Observer frame: {self.cfg.origin_name} not in simulation")
+            rigid_body = src.getRigidBody()  # type: ignore
+
+        else:
+            raise RuntimeError(f"Unsupported origin type: {self.cfg.origin_type}")
 
         # Get the frame to compute initial world positions
-        frame = rigid_body.getFrame()  # type: ignore
+        frame = src.getFrame()  # type: ignore
 
         # Transform relative positions to world coordinates for
         # initial setup
@@ -115,7 +125,7 @@ class CameraSensor(Sensor):
         Return latest RGB or depth frame
         """
         self._ensure_camera_created()
-        if self.cfg.origin_type == "asset_body":
+        if self.cfg.origin_type in ("body", "observer"):
             self._setup_frame_following()
 
         if not self._camera_initialized:
