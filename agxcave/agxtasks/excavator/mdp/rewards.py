@@ -6,6 +6,7 @@ import torch
 import torch.nn.functional as F
 import math
 import agx
+import numpy as np
 from agxcave.agxenvs.managers.scene_entity_cfg import SceneEntityCfg
 from agxcave.agxenvs.managers.manager_base import ManagerTermBase
 from agxcave.agxenvs.managers import RewardTermCfg
@@ -513,6 +514,50 @@ def power_reward(
     dt = simulation().getTimeStep()
 
     return torch.tensor(total_power*(1/dt), device=env.device)
+
+
+def max_depth_tracking_reward(
+        env,
+        robot_cfg: SceneEntityCfg,
+        fill_threshold: float = 0.5,
+        pullup_zone_width=1.0,
+        scaling=-0.01,
+        max_depth_threshold=-0.5,
+) -> torch.Tensor:
+    """
+    R4 per-timestep reward for being close to max-depth
+    """
+    robot = env.scene.assets[robot_cfg.name]
+
+    # Get shovel fraction
+    shovel = env.scene.terrain.terrain.getShovels()[0]
+    shovel_fraction = shovel.getDeadLoadFraction()
+
+    condition_1 = (shovel_fraction > fill_threshold)
+
+    base_position = robot.imu.getPosition()
+    distance_to_base = (robot.get_bucket_position() - base_position).length()
+    PD = 3  # lite mer än minsta avståndet
+    condition_2 = (distance_to_base < PD + pullup_zone_width)
+
+    # Early return 0 if full or close enough to base
+    if condition_1 or condition_2:
+        return torch.tensor(0, device=env.device)
+
+    # Get max-depth
+    if isinstance(max_depth_threshold, str):
+        # Get parameter named <threshold> from env
+        max_depth_threshold = getattr(env, max_depth_threshold, None)
+
+    # Get shovel depth
+    position = robot.get_bucket_position()
+    depth = position.z()
+
+    value = np.exp(scaling * np.square(depth - max_depth_threshold))
+
+    dt = simulation().getTimeStep()
+
+    return torch.tensor(value*(1/dt), device=env.device)
 
 
 def negative_termination_reward(

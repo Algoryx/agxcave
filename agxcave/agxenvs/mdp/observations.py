@@ -156,3 +156,19 @@ def generated_commands(env, command_name: str) -> torch.Tensor:
 
     cmd = env.command_manager.get_command(command_name)
     return cmd.to(env.device).unsqueeze(0)
+
+
+def get_parameter(
+        env, parameter_name,
+        dtype: torch.dtype = torch.float32,
+        fill=None,
+) -> torch.Tensor:
+    value = getattr(env, parameter_name, None)
+
+    if value is None:
+        if fill is None:
+            raise AttributeError(f"Env. has no parameter '{parameter_name}'.")
+        else:
+            value = fill
+
+    return torch.tensor([value], device=env.device).unsqueeze(0)
