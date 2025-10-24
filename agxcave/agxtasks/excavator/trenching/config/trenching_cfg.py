@@ -117,8 +117,6 @@ class TrenchingSceneCfg(ExcavatorSceneCfg):
         offset=(-0.5, 0),
         debug_vis=True,
         update_terrain_heights_every="reset",
-        bounds_error=False,
-        fill_value=0.0,
     )
 
 
@@ -131,15 +129,15 @@ class TrenchingObservationsCfg:
             params={"scanner_cfg": SceneEntityCfg(name="scanner")},
         )
 
-        pullup_distance = ObservationTermCfg(
-            func=mdp.observations.get_parameter,
-            params={"parameter_name": "pullup_distance", "fill": 0},
-        )
-
-        maximum_depth = ObservationTermCfg(
-            func=mdp.observations.get_parameter,
-            params={"parameter_name": "maximum_depth", "fill": 0},
-        )
+        # pullup_distance = ObservationTermCfg(
+        #     func=mdp.observations.get_parameter,
+        #     params={"parameter_name": "pullup_distance", "fill": 0},
+        # )
+        #
+        # maximum_depth = ObservationTermCfg(
+        #     func=mdp.observations.get_parameter,
+        #     params={"parameter_name": "maximum_depth", "fill": 0},
+        # )
 
     policy = TrenchingPolicy()
 
@@ -246,22 +244,22 @@ class TrenchingRewardsCfg:
     # R3 Power
     power = RewardTermCfg(
         func=excavator_mdp.power_reward,
-        weight=1e-7,
+        weight=0.2e-6,
         params={
             "robot_cfg": SceneEntityCfg("robot"),
         },
     )
 
-    # R4 Max-depth tracking
-    max_depth_tracking = RewardTermCfg(
-        func=excavator_mdp.max_depth_tracking_reward,
-        weight=0.004,
-        params={
-            "robot_cfg": SceneEntityCfg("robot"),
-            "scaling": -0.1,
-            'max_depth_threshold': 'max_depth',
-        },
-    )
+    # # R4 Max-depth tracking
+    # max_depth_tracking = RewardTermCfg(
+    #     func=excavator_mdp.max_depth_tracking_reward,
+    #     weight=0.004,
+    #     params={
+    #         "robot_cfg": SceneEntityCfg("robot"),
+    #         "scaling": -0.1,
+    #         'max_depth_threshold': 'max_depth',
+    #     },
+    # )
 
     # R5 Close bucket
     close = RewardTermCfg(
@@ -340,7 +338,7 @@ class TrenchingTerminationsCfg(TerminationsCfg):
         time_out=False,
         params={
             "robot_cfg": SceneEntityCfg("robot"),
-            "threshold": "maximum_depth",
+            "threshold": -0.5,
         },
     )
 
