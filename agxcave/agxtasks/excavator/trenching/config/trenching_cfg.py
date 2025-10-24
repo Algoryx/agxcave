@@ -257,7 +257,7 @@ class TrenchingRewardsCfg:
     #     params={
     #         "robot_cfg": SceneEntityCfg("robot"),
     #         "scaling": -0.1,
-    #         'max_depth_threshold': 'max_depth',
+    #         'max_depth_threshold': 'maximum_depth',
     #     },
     # )
 
