@@ -25,6 +25,7 @@ class SceneDecoratorCfg:
     font_size: float = 0.008
     actions_to_screen: bool = False
     observations_to_screen: bool = False
+    rewards_to_screen: bool = False
 
 
 

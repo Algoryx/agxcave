@@ -1,6 +1,8 @@
 from __future__ import annotations
+
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Tuple, Sequence
+import numpy as np
 
 import agx
 import agxRender
@@ -16,6 +18,7 @@ class StepContext:
 
     actions: Sequence[Tuple[str, Sequence[float]]] | None = None
     observations: Sequence[Tuple[str, Sequence[float]]] | None = None
+    rewards: Sequence[Tuple[str, Sequence[float]]] | None = None
     info: Sequence[str] | None = None
 
 
@@ -35,12 +38,15 @@ class SceneDecorator:
         self.c_header = agxRender.Color.OrangeRed().asVec4f()
         self.c_act = agxRender.Color.OrangeRed().asVec4f()
         self.c_obs = agxRender.Color.OrangeRed().asVec4f()
+        self.c_rew = agxRender.Color.OrangeRed().asVec4f()
         self.c_info = agxRender.Color.OrangeRed().asVec4f()
 
         self._max_rows = getattr(self.cfg, "max_rows", 24)
 
-    def _fmt(self, name: str, vals: Sequence[float], prec: int = 3) -> str:
-        return f"{name}: " + " ".join(f"{v:.{prec}f}" for v in vals)
+    def _fmt(self, name: str, vals: np.ndarray, prec: int = 3) -> str:
+        if vals.ndim == 1:
+            return f"{name}: " + " ".join(f"{v:.{prec}f}" for v in vals)
+        return f"{name}: array w/ shape: {vals.shape}"
 
     def on_context(self, ctx: StepContext) -> None:
         """Render HUD sections: info, actions, observations."""
@@ -60,13 +66,22 @@ class SceneDecorator:
 
         # Actions
         if self.cfg.actions_to_screen and ctx.actions:
-            action_lns = ["Actions", sep, *(self._fmt(name, v) for name, v in ctx.actions)]
-            row += write_block(row, action_lns, self.c_act)
+            act_lns = ["Actions", sep, *(self._fmt(name, np.array(v)) for name, v in ctx.actions)]
+            row += write_block(row, act_lns, self.c_act)
 
         # Observations
         if self.cfg.observations_to_screen and ctx.observations:
-            obs_lns = ["Observations", sep, *(self._fmt(name, v) for name, v in ctx.observations)]
+            obs_lns = [
+                "Observations",
+                sep,
+                *(self._fmt(name, np.array(v)) for name, v in ctx.observations),
+            ]
             row += write_block(row, obs_lns, self.c_obs)
+
+        # rewards
+        if self.cfg.rewards_to_screen and ctx.rewards:
+            obs_lns = ["Rewards", sep, *(self._fmt(name, np.array(v)) for name, v in ctx.rewards)]
+            row += write_block(row, obs_lns, self.c_rew)
 
         # Clear remaining rows so old text doesn't linger
         for r in range(row, self._max_rows):

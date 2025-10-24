@@ -260,6 +260,7 @@ class ManagerBasedEnv(gym.Env):
                     StepContext(
                         actions=self.action_manager.get_active_iterable_terms(),
                         observations=self.observation_manager.get_active_iterable_terms(),
+                        rewards=self.reward_manager.get_active_iterable_terms(),
                         info=info.get("keybind_info"),
                     )
                 )

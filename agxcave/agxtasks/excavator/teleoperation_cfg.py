@@ -15,7 +15,9 @@ from agxcave.agxenvs.utils.teleoperation_utils import (
 
 class TeleopSceneDecoratorCfg(BaseSceneDecoratorCfg):
     def __init__(self):
-        super().__init__(actions_to_screen=True, observations_to_screen=False)
+        super().__init__(
+            actions_to_screen=True, observations_to_screen=True, rewards_to_screen=True
+        )
 
 
 @configclass
