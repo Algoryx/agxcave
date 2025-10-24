@@ -17,8 +17,14 @@ class BaseDataCollector:
     
     def __init__(self, env):
         self.env = env
-        self.features = get_features_from_env(env)
-    
+        self._features = None
+
+    @property
+    def features(self):
+        if self._features is None:
+            self._features = get_features_from_env(self.env)
+        return self._features
+
     def collect_episode(
         self, 
         dataset: LeRobotDataset, 
@@ -94,8 +100,8 @@ class HumanDataCollector(BaseDataCollector):
     """Collector for human teleoperation demonstrations."""
     
     def collect_episode(
-        self, 
-        dataset: LeRobotDataset, 
+        self,
+        dataset: LeRobotDataset,
         task_name: str = "collect_data",
         features: Optional[Dict[str, Dict[str, Any]]] = None
     ) -> bool:

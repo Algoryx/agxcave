@@ -211,12 +211,12 @@ def main():
             step_count = 0
 
             # Check if camera is available and capture first frame
-            has_camera = isinstance(obs, dict) and "camera" in obs and args.save_video
+            has_camera = isinstance(obs, dict) and "image" in obs and args.save_video
             if has_camera:
                 logger.info("Camera detected - collecting frames")
                 # Add first frame
-                if "rgb" in obs["camera"]:
-                    frame = obs["camera"]["rgb"]
+                if "rgb" in obs["image"]:
+                    frame = obs["image"]["rgb"]
                     if hasattr(frame, "numpy"):
                         frame = frame.numpy()
                     # Convert from (3, H, W) to (H, W, 3) and scale to 0-255
@@ -244,13 +244,13 @@ def main():
                     frame['task'] = args.task_name
 
                     # Add frame to dataset
-                    timestamp = step_count / args.fps
+                    # timestamp = step_count / args.fps
                     dataset.add_frame(frame)
 
                     # Collect video frame
                     if has_camera and isinstance(obs, dict) and "camera" in obs:
-                        if "rgb" in obs["camera"]:
-                            frame_img = obs["camera"]["rgb"]
+                        if "rgb" in obs["image"]:
+                            frame_img = obs["image"]["rgb"]
                             if hasattr(frame_img, "numpy"):
                                 frame_img = frame_img.numpy()
                             frame_img = np.transpose(frame_img, (1, 2, 0))

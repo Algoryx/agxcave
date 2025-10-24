@@ -7,11 +7,13 @@ import gymnasium as gym
 import numpy as np
 import torch
 
+from agxcave.agxenvs.managers.observation_manager import ObservationManager
+
 
 def get_features_from_env(env) -> Dict[str, Dict[str, Any]]:
     """Extract feature definitions from the AGX Cave environment for LeRobot.
 
-    Uses the gym spaces to infer shapes and types to avoid runtime heuristics.
+    Uses the ObservationManager to infer shapes and types to avoid runtime heuristics.
 
     Args:
         env: AGX Cave environment with observation_space and action_space
@@ -19,58 +21,53 @@ def get_features_from_env(env) -> Dict[str, Dict[str, Any]]:
     Returns:
         Dictionary of feature definitions compatible with LeRobot dataset format
     """
-    features: Dict[str, Dict[str, Any]] = {}
 
-    obs_space = env.observation_space
+    print(env)
+
+    mgr: ObservationManager = env.unwrapped.observation_manager
+    # TODO handle the same way as for observations
     action_space = env.action_space
 
+    dataset_features: Dict[str, Dict[str, Any]] = {}
+
     # Observation features
-    if isinstance(obs_space, gym.spaces.Dict):
-        for key, space in obs_space.spaces.items():
-            is_image_like = (
-                key.startswith("camera") or
-                ("image" in key.lower()) or
-                ("rgb" in key.lower())
-            )
-            if (is_image_like and isinstance(space, gym.spaces.Box) and
-                    len(space.shape) == 3):
-                h, w, c = space.shape
-                features[f"observation.{key}"] = {
+    # go through keys of group names aand values are list of names of the terms
+    # TODO handle rgbd, only depth, and case of not concatenaation
+    for group, terms in mgr.active_terms.items():
+        term_shapes = mgr.group_obs_term_dim[group]
+        concat = mgr.group_obs_concatenate[group]
+
+        # go through the names of the terms
+        for term, shp in zip(terms, term_shapes):
+            # handle the case of rgb image
+            if len(shp) == 3:
+                dataset_features[f"observation.{group}.{term}"] = {
                     "dtype": "video",
-                    "shape": (c, h, w),
+                    "shape": shp,
                     "names": ["channel", "height", "width"],
                 }
-            elif isinstance(space, gym.spaces.Box):
-                names = None
-                if len(space.shape) == 1:
-                    names = [f"{key}_{i}" for i in range(space.shape[0])]
-                features[f"observation.{key}"] = {
+
+        if concat:
+            names = []
+            for i, shape in enumerate(term_shapes):
+                names.extend([f"{terms[i]}_{j}" for j in range(shape[-1])])
+            dataset_features[f"observation.{group}"] = {
                     "dtype": "float32",
-                    "shape": space.shape,
-                    "names": names,
-                }
-    elif isinstance(obs_space, gym.spaces.Box):
-        names = None
-        if len(obs_space.shape) == 1:
-            names = [f"state_{i}" for i in range(obs_space.shape[0])]
-        features["observation.state"] = {
-            "dtype": "float32",
-            "shape": obs_space.shape,
-            "names": names,
-        }
+                    "shape": mgr.group_obs_dim[group],
+                    "names": names,}
 
     # Action features
     if isinstance(action_space, gym.spaces.Box):
         names = None
         if len(action_space.shape) == 1:
             names = [f"action_{i}" for i in range(action_space.shape[0])]
-        features["action"] = {
+        dataset_features["action"] = {
             "dtype": "float32",
             "shape": action_space.shape,
             "names": names,
         }
 
-    return features
+    return dataset_features
 
 
 def build_frame_from_features(
@@ -106,7 +103,7 @@ def build_frame_from_features(
             if not full_key.startswith("observation."):
                 continue
             # Extract source key in env obs dict
-            src_key = full_key.split("observation.", 1)[1]
+            src_key = full_key.split(".")[1]
             if src_key not in obs:
                 continue
             value = obs[src_key]
@@ -115,6 +112,10 @@ def build_frame_from_features(
 
             dtype = meta.get("dtype")
             shape = meta.get("shape")
+
+            if isinstance(value, dict):
+                frame[full_key] = value[full_key.split('.')[-1]]
+                continue
 
             if (dtype == "video" and isinstance(shape, (list, tuple)) and
                     len(shape) == 3):

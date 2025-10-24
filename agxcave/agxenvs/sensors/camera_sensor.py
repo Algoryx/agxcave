@@ -125,7 +125,7 @@ class CameraSensor(Sensor):
         Return latest RGB or depth frame
         """
         self._ensure_camera_created()
-        if self.cfg.origin_type in ("body", "observer"):
+        if self.cfg.origin_type in {"body", "observer"}:
             self._setup_frame_following()
 
         if not self._camera_initialized:
