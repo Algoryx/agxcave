@@ -36,11 +36,11 @@ KOMATSU_EXCAVATOR_CFG = KomatsuExcavatorCfg(
         f"{KomatsuExcavatorCfg.plx_model_name}.TiltRotHinge": 0.0,
     },
     joint_force_limits={
-        f"{KomatsuExcavatorCfg.plx_model_name}.RightBoomPrismatic": [-167000, 301000],
-        f"{KomatsuExcavatorCfg.plx_model_name}.ArmPrismatic": [-167000, 301000],
-        f"{KomatsuExcavatorCfg.plx_model_name}.BucketPrismatic": [-167000, 301000],
-        f"{KomatsuExcavatorCfg.plx_model_name}.RightTiltPrismatic": [-167000, 301000],
-        f"{KomatsuExcavatorCfg.plx_model_name}.TiltRotHinge": [-167000, 301000],
+        f"{KomatsuExcavatorCfg.plx_model_name}.RightBoomPrismatic": (-167000, 301000),
+        f"{KomatsuExcavatorCfg.plx_model_name}.ArmPrismatic": (-167000, 301000),
+        f"{KomatsuExcavatorCfg.plx_model_name}.BucketPrismatic": (-167000, 301000),
+        f"{KomatsuExcavatorCfg.plx_model_name}.RightTiltPrismatic": (-167000, 301000),
+        f"{KomatsuExcavatorCfg.plx_model_name}.TiltRotHinge": (-167000, 301000),
     }
 )
 
