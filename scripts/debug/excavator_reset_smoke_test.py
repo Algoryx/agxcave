@@ -1,3 +1,5 @@
+#  Do a number of resets, with manual stepping.
+
 import sys
 import agxPython
 import agx
@@ -53,7 +55,7 @@ class SceneCfg(InteractiveSceneCfg):
 
 def main(args):
     # Initialize sim, app and root in a manner in which things work
-    init, sim, app, root, timer = simple_env_setup(args)
+    _, sim, app, root, timer = simple_env_setup(args)
 
     # Decide which scene configuration to use
     from agxcave.agxtasks.excavator.excavate_base_cfg import ExcavatorSceneCfg
