@@ -8,6 +8,7 @@ import numpy as np
 import torch
 
 from agxcave.agxenvs.managers.observation_manager import ObservationManager
+from agxcave.agxenvs.managers.action_manager import ActionManager
 
 
 def get_features_from_env(env) -> Dict[str, Dict[str, Any]]:
@@ -22,52 +23,62 @@ def get_features_from_env(env) -> Dict[str, Dict[str, Any]]:
         Dictionary of feature definitions compatible with LeRobot dataset format
     """
 
-    print(env)
-
-    mgr: ObservationManager = env.unwrapped.observation_manager
-    # TODO handle the same way as for observations
+    obs_mgr: ObservationManager = env.unwrapped.observation_manager
+    action_mgr: ActionManager = env.unwrapped.action_manager
     action_space = env.action_space
 
-    dataset_features: Dict[str, Dict[str, Any]] = {}
+    features: Dict[str, Dict[str, Any]] = {}
 
     # Observation features
     # go through keys of group names aand values are list of names of the terms
-    # TODO handle rgbd, only depth, and case of not concatenaation
-    for group, terms in mgr.active_terms.items():
-        term_shapes = mgr.group_obs_term_dim[group]
-        concat = mgr.group_obs_concatenate[group]
+    for group, terms in obs_mgr.active_terms.items():
+        term_shapes = obs_mgr.group_obs_term_dim[group]
+        concat = obs_mgr.group_obs_concatenate[group]
 
-        # go through the names of the terms
-        for term, shp in zip(terms, term_shapes):
-            # handle the case of rgb image
-            if len(shp) == 3:
-                dataset_features[f"observation.{group}.{term}"] = {
-                    "dtype": "video",
-                    "shape": shp,
-                    "names": ["channel", "height", "width"],
-                }
-
+        # handle the case where one group has sever terms but all terms should be concatenated
         if concat:
             names = []
             for i, shape in enumerate(term_shapes):
                 names.extend([f"{terms[i]}_{j}" for j in range(shape[-1])])
-            dataset_features[f"observation.{group}"] = {
+            features[f"observation.{group}"] = {
                     "dtype": "float32",
-                    "shape": mgr.group_obs_dim[group],
+                    "shape": obs_mgr.group_obs_dim[group],
                     "names": names,}
+        # Group with terms that should not be concatenated, like different cameras:
+        # TODO handle rgbd, depth, and other terms that shoudld not be contacted?
+        else:
+            # go through the names of the terms
+            for term, shp in zip(terms, term_shapes):
+                # handle the case of rgb image
+                if len(shp) == 3:
+                    features[f"observation.{group}.{term}"] = {
+                        "dtype": "video",
+                        "shape": shp,
+                        "names": ["channel", "height", "width"],
+                    }
 
     # Action features
+    # TODO support other action spaces than Box
     if isinstance(action_space, gym.spaces.Box):
-        names = None
-        if len(action_space.shape) == 1:
-            names = [f"action_{i}" for i in range(action_space.shape[0])]
-        dataset_features["action"] = {
+        term_names = action_mgr.active_terms
+        term_dims = action_mgr.action_term_dim
+        expanded_names = []
+        for term_name, dim in zip(term_names, term_dims):
+            if dim == 1:
+                expanded_names.append(term_name)
+            else:
+                expanded_names.extend(f"{term_name}_{idx}" for idx in range(dim))
+        features["action"] = {
             "dtype": "float32",
-            "shape": action_space.shape,
-            "names": names,
+            "shape": (action_mgr.total_action_dim, ),
+            "names": expanded_names,
         }
+    else:
+        raise NotImplementedError(
+            f"Only Box space supported, got type: {type(action_space).__name__}."
+        )
 
-    return dataset_features
+    return features
 
 
 def build_frame_from_features(
@@ -110,62 +121,44 @@ def build_frame_from_features(
             if isinstance(value, torch.Tensor):
                 value = value.numpy()
 
-            dtype = meta.get("dtype")
             shape = meta.get("shape")
 
+            # this one will handle the images
             if isinstance(value, dict):
                 frame[full_key] = value[full_key.split('.')[-1]]
                 continue
 
-            if (dtype == "video" and isinstance(shape, (list, tuple)) and
-                    len(shape) == 3):
-                # Expect env images are HWC; convert to CHW
-                if value.ndim == 3:
-                    frame[full_key] = np.transpose(value, (2, 0, 1))
-                else:
-                    frame[full_key] = value
-            elif dtype == "float32":
-                # Ensure float32 dtype for state observations
-                if value.ndim > 1 and value.shape[0] == 1:
-                    processed_value = value.squeeze(0)
-                else:
-                    processed_value = value
-                if hasattr(processed_value, 'astype'):
-                    frame[full_key] = processed_value.astype(np.float32)
-                else:
-                    frame[full_key] = np.array(
-                        processed_value, dtype=np.float32
-                    )
-            else:
-                # Default: ensure 1D when needed
-                if value.ndim > 1 and value.shape[0] == 1:
-                    processed_value = value.squeeze(0)
-                else:
-                    processed_value = value
-                if hasattr(processed_value, 'astype'):
-                    frame[full_key] = processed_value.astype(np.float32)
-                else:
-                    frame[full_key] = np.array(
-                        processed_value, dtype=np.float32
-                    )
+            # handle state observation that are concatenated
+            frame[full_key] = value.reshape(shape)
     else:
-        # Single observation case
-        value = obs
-        if isinstance(value, torch.Tensor):
-            value = value.numpy()
-        # Map to the only observation feature key if present, else fallback
-        obs_keys = [k for k in features.keys() if k.startswith("observation.")]
-        target_key = obs_keys[0] if len(obs_keys) > 0 else "observation.state"
-        if value.ndim > 1:
-            processed_value = value.squeeze().flatten()
-        else:
-            processed_value = value.squeeze()
-        if hasattr(processed_value, 'astype'):
-            frame[target_key] = processed_value.astype(np.float32)
-        else:
-            frame[target_key] = np.array(processed_value, dtype=np.float32)
+        raise RuntimeError(f"Expected type of obs to be of type {dict} bur found {type(obs)}.")
 
     # Add action (already converted to float32 above)
     frame["action"] = action
 
     return frame
+
+
+def extract_action_from_info(env, info: Dict[str, Any]) -> np.ndarray:
+    """Extract the executed action from environment info.
+    
+    Args:
+        info: Information dictionary from environment step
+        
+    Returns:
+        Action array that was executed
+    """
+    # Try different possible action sources in info
+    if 'teleop_action' in info and info['teleop_action'] is not None:
+        action = info['teleop_action']
+    elif 'keyboard_action' in info and info['keyboard_action'] is not None:
+        action = info['keyboard_action']
+    else:
+        # If no teleoperation action was provided, use zeros
+        action = np.zeros(env.action_space.shape)
+
+    # Ensure proper format
+    if not isinstance(action, np.ndarray):
+        action = np.array(action, dtype=np.float32)
+
+    return action

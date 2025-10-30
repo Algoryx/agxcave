@@ -3,7 +3,7 @@
 """Data collectors for different types of demonstration collection."""
 
 import logging
-from typing import Any, Dict, Optional
+from typing import Any, Dict
 import numpy as np
 from lerobot.datasets.lerobot_dataset import LeRobotDataset
 
@@ -26,10 +26,10 @@ class BaseDataCollector:
         return self._features
 
     def collect_episode(
-        self, 
-        dataset: LeRobotDataset, 
+        self,
+        dataset: LeRobotDataset,
+        features: Dict[str, Dict[str, Any]],
         task_name: str = "collect_data",
-        features: Optional[Dict[str, Dict[str, Any]]] = None
     ) -> bool:
         """Collect a single episode of data.
         
@@ -46,12 +46,12 @@ class BaseDataCollector:
 
 class RandomDataCollector(BaseDataCollector):
     """Collector for random action demonstrations."""
-    
+
     def collect_episode(
-        self, 
-        dataset: LeRobotDataset, 
+        self,
+        dataset: LeRobotDataset,
+        features: Dict[str, Dict[str, Any]],
         task_name: str = "collect_data",
-        features: Optional[Dict[str, Dict[str, Any]]] = None
     ) -> bool:
         """Collect a single episode of random action data.
         
@@ -67,31 +67,27 @@ class RandomDataCollector(BaseDataCollector):
         done = False
         truncated = False
         step_count = 0
-        
+
         logger.info("Starting random action episode collection...")
-        
-        # Use provided features or default to instance features
-        if features is None:
-            features = self.features
 
         while not (done or truncated):
             # Get random action
             action = self.env.action_space.sample()
-            
+
             # Build frame based on features schema
             frame = build_frame_from_features(features, obs, action)
-            
+            frame['task'] = task_name
+
             # Add frame to dataset
-            timestamp = step_count / 60.0  # 60 FPS = 1/60 seconds per frame
-            dataset.add_frame(frame, task_name, timestamp)
-            
+            dataset.add_frame(frame)
+
             # Take step in environment
             obs, reward, done, truncated, info = self.env.step(action)
             step_count += 1
-            
+
             if step_count % 100 == 0:
                 logger.info(f"Collected {step_count} frames...")
-        
+
         logger.info(f"Episode completed with {step_count} frames")
         return True
 
@@ -102,8 +98,8 @@ class HumanDataCollector(BaseDataCollector):
     def collect_episode(
         self,
         dataset: LeRobotDataset,
+        features: Dict[str, Dict[str, Any]],
         task_name: str = "collect_data",
-        features: Optional[Dict[str, Dict[str, Any]]] = None
     ) -> bool:
         """Collect a single episode of human demonstration data.
 
@@ -126,7 +122,7 @@ class HumanDataCollector(BaseDataCollector):
             "Press 't' (keyboard) or L2 button (joystick) to end episode early, "
             "or Ctrl+C to interrupt."
         )
-        
+
         # Use provided features or default to instance features
         if features is None:
             features = self.features
@@ -135,41 +131,40 @@ class HumanDataCollector(BaseDataCollector):
             while not (done or truncated):
                 # Get action from human teleoperation (pass None to use teleoperation)
                 obs, reward, done, truncated, info = self.env.step(None)
-                
+
                 # Get the actual action that was executed from the environment
-                action = self._extract_action_from_info(info)
-                
+                action = self.extract_action_from_info(info)
+
                 # Build frame based on features schema
                 frame = build_frame_from_features(features, obs, action)
-                
+                frame['task'] = task_name
                 # Add frame to dataset
-                timestamp = step_count / 60.0  # 60 FPS = 1/60 seconds per frame
-                dataset.add_frame(frame, task_name, timestamp)
-                
+                dataset.add_frame(frame)
+
                 step_count += 1
-                
+
                 # Log teleoperation control info if available
                 if info.get("teleop_override", 0):
                     logger.debug(
                         f"Step {step_count}: Teleoperation action executed: {action}"
                     )
-                
+
                 if step_count % 100 == 0:
                     logger.info(f"Collected {step_count} frames...")
-                
+
                 # Check for episode termination from teleoperation
                 if info.get("teleop_terminate_episode", False):
                     logger.info("Episode terminated by teleoperation command")
                     break
-            
+
         except KeyboardInterrupt:
             logger.info("Episode collection interrupted by user")
             return step_count > 0
-        
+
         logger.info(f"Episode completed with {step_count} frames")
         return True
 
-    def _extract_action_from_info(self, info: Dict[str, Any]) -> np.ndarray:
+    def extract_action_from_info(self, info: Dict[str, Any]) -> np.ndarray:
         """Extract the executed action from environment info.
         
         Args:
@@ -186,9 +181,9 @@ class HumanDataCollector(BaseDataCollector):
         else:
             # If no teleoperation action was provided, use zeros
             action = np.zeros(self.env.action_space.shape)
-        
+
         # Ensure proper format
         if not isinstance(action, np.ndarray):
             action = np.array(action, dtype=np.float32)
-        
+
         return action
