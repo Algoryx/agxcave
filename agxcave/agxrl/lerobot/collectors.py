@@ -1,189 +1,136 @@
 # Karam Daaboul | daaboul@fzi.de
+# Viktor Wiberg | viktor.wiberg@algoryx.com
+
 
 """Data collectors for different types of demonstration collection."""
 
+from __future__ import annotations
+
 import logging
-from typing import Any, Dict
-import numpy as np
+from typing import Any, Dict, Literal, Callable
+
+import gymnasium as gym
 from lerobot.datasets.lerobot_dataset import LeRobotDataset
 
-from .dataset_utils import get_features_from_env, build_frame_from_features
+import agxcave.agxtasks  # registers tasks
+from agxcave.agxenvs.manager_based_env import ManagerBasedEnv
+from agxcave.agxrl.lerobot.dataset_utils import build_frame_from_features
+
 
 logger = logging.getLogger(__name__)
+ControlMode = Literal["human", "random", "policy"]
 
+class LeRobotCollector:
+    """
+    Minimal collector that:
+      - reads teleop actions from ManagerBasedEnv.action_manager
+      - builds frames from features
+      - appends to a LeRobotDataset
+    LeRobotDataset.add_frame() auto-adds frame_index/timestamp and pops "task".
+    """
 
-class BaseDataCollector:
-    """Base class for data collectors."""
-    
-    def __init__(self, env):
+    def __init__(
+        self,
+        env: gym.Env,
+        dataset: LeRobotDataset,
+        features: Dict[str, Any],
+        task_name: str,
+        control: ControlMode = "human",
+        policy: Callable[[Any, dict, int, gym.Env], Any] | None = None,
+    ) -> None:
         self.env = env
-        self._features = None
+        self.dataset = dataset
+        self.features = features
+        self.task_name = task_name
+        self.control = control
+        self.policy = policy
 
-    @property
-    def features(self):
-        if self._features is None:
-            self._features = get_features_from_env(self.env)
-        return self._features
+        self._man_env: ManagerBasedEnv = env.unwrapped  # type: ignore
 
-    def collect_episode(
-        self,
-        dataset: LeRobotDataset,
-        features: Dict[str, Dict[str, Any]],
-        task_name: str = "collect_data",
-    ) -> bool:
-        """Collect a single episode of data.
-        
-        Args:
-            dataset: LeRobot dataset to save data to
-            task_name: Name of the task being performed
-            features: Feature definitions for the dataset
-            
-        Returns:
-            True if episode was collected successfully, False otherwise
+        if self.control == "policy" and self.policy is None:
+            raise ValueError("control='policy' requires a policy callable")
+
+    def _sample_random_action(self):
+        space = self.env.action_space
+        if space is None:
+            raise RuntimeError("No action space found to sample random actions.")
+        return space.sample()
+
+    def _propose_action(self, obs: Any, info: Dict[str, Any], step_idx: int):
+        if self.control == "human":
+            return None  # env pulls human input internally
+        if self.control == "random":
+            return self._sample_random_action()
+        # control == "policy"
+        assert self.policy is not None
+        return self.policy(obs, info, step_idx, self.env)
+
+    def collect_episode(self) -> int:
         """
-        raise NotImplementedError("Subclasses must implement collect_episode")
-
-
-class RandomDataCollector(BaseDataCollector):
-    """Collector for random action demonstrations."""
-
-    def collect_episode(
-        self,
-        dataset: LeRobotDataset,
-        features: Dict[str, Dict[str, Any]],
-        task_name: str = "collect_data",
-    ) -> bool:
-        """Collect a single episode of random action data.
-        
-        Args:
-            dataset: LeRobot dataset to save data to
-            task_name: Name of the task being performed
-            features: Feature definitions for the dataset
-            
-        Returns:
-            True if episode was collected successfully, False otherwise
+        Collect a single teleoperated episode.
+        Returns the number of frames recorded.
         """
         obs, info = self.env.reset()
-        done = False
-        truncated = False
-        step_count = 0
-
-        logger.info("Starting random action episode collection...")
+        done = truncated = False
+        steps = 0
 
         while not (done or truncated):
-            # Get random action
-            action = self.env.action_space.sample()
+            action_cmd = self._propose_action(obs, info, steps)
 
-            # Build frame based on features schema
-            frame = build_frame_from_features(features, obs, action)
-            frame['task'] = task_name
+            # Let env step and if the proposed action is None teleop is in control
+            obs, reward, done, truncated, info = self.env.step(action_cmd)
 
-            # Add frame to dataset
-            dataset.add_frame(frame)
+            # Ground-truth action from manager (guaranteed by your env design)
+            action_exec = self._man_env.action_manager.action.numpy()
 
-            # Take step in environment
-            obs, reward, done, truncated, info = self.env.step(action)
-            step_count += 1
+            # Build and add frame; timestamp is handled internally by LeRobot
+            frame = build_frame_from_features(self.features, obs, action_exec)
+            frame["task"] = self.task_name
+            self.dataset.add_frame(frame)
 
-            if step_count % 100 == 0:
-                logger.info(f"Collected {step_count} frames...")
+            steps += 1
 
-        logger.info(f"Episode completed with {step_count} frames")
-        return True
+            if info.get("teleop_terminate_episode", False):
+                logger.info("Episode terminated by teleoperation")
+                break
 
+        return steps
 
-class HumanDataCollector(BaseDataCollector):
-    """Collector for human teleoperation demonstrations."""
-    
-    def collect_episode(
-        self,
-        dataset: LeRobotDataset,
-        features: Dict[str, Dict[str, Any]],
-        task_name: str = "collect_data",
-    ) -> bool:
-        """Collect a single episode of human demonstration data.
-
-        Args:
-            dataset: LeRobot dataset to save data to
-            task_name: Name of the task being performed
-            features: Feature definitions for the dataset
-
-        Returns:
-            True if episode was collected successfully, False otherwise
+    def collect_many(self, num_episodes: int) -> int:
         """
-        obs, info = self.env.reset()
-        done = False
-        truncated = False
-        step_count = 0
+        Collect multiple episodes, saving each episode after recording.
+        Returns the number of successfully saved episodes.
+        """
+        saved = 0
+        for ep in range(1, num_episodes + 1):
+            logger.info("Collecting episode %d/%d", ep, num_episodes)
+            logger.info("Operate robot. Keyboard 't' or joystick L2 ends episode. Ctrl+C to stop.")
 
-        logger.info("Starting human demonstration episode collection...")
-        logger.info(
-            "Use teleoperation controls to demonstrate the task. "
-            "Press 't' (keyboard) or L2 button (joystick) to end episode early, "
-            "or Ctrl+C to interrupt."
-        )
+            try:
+                n = self.collect_episode()
+            except KeyboardInterrupt:
+                logger.warning("Interrupted during episode; stopping collection.")
+                break
 
-        # Use provided features or default to instance features
-        if features is None:
-            features = self.features
+            logger.info("Episode finished with %d frames", n)
+            if n > 0:
+                self.dataset.save_episode()
+                saved += 1
+                logger.info("Episode %d saved.", ep)
+            else:
+                logger.warning("Episode %d had no frames; skipped.", ep)
 
+        return saved
+
+    # Allows to work with a "with" block and guaranteees cleanup and finalize
+    def close(self) -> None:
         try:
-            while not (done or truncated):
-                # Get action from human teleoperation (pass None to use teleoperation)
-                obs, reward, done, truncated, info = self.env.step(None)
+            self.env.close()
+        finally:
+            self.dataset.finalize()
 
-                # Get the actual action that was executed from the environment
-                action = self.extract_action_from_info(info)
+    def __enter__(self) -> "LeRobotCollector":
+        return self
 
-                # Build frame based on features schema
-                frame = build_frame_from_features(features, obs, action)
-                frame['task'] = task_name
-                # Add frame to dataset
-                dataset.add_frame(frame)
-
-                step_count += 1
-
-                # Log teleoperation control info if available
-                if info.get("teleop_override", 0):
-                    logger.debug(
-                        f"Step {step_count}: Teleoperation action executed: {action}"
-                    )
-
-                if step_count % 100 == 0:
-                    logger.info(f"Collected {step_count} frames...")
-
-                # Check for episode termination from teleoperation
-                if info.get("teleop_terminate_episode", False):
-                    logger.info("Episode terminated by teleoperation command")
-                    break
-
-        except KeyboardInterrupt:
-            logger.info("Episode collection interrupted by user")
-            return step_count > 0
-
-        logger.info(f"Episode completed with {step_count} frames")
-        return True
-
-    def extract_action_from_info(self, info: Dict[str, Any]) -> np.ndarray:
-        """Extract the executed action from environment info.
-        
-        Args:
-            info: Information dictionary from environment step
-            
-        Returns:
-            Action array that was executed
-        """
-        # Try different possible action sources in info
-        if 'teleop_action' in info and info['teleop_action'] is not None:
-            action = info['teleop_action']
-        elif 'keyboard_action' in info and info['keyboard_action'] is not None:
-            action = info['keyboard_action']
-        else:
-            # If no teleoperation action was provided, use zeros
-            action = np.zeros(self.env.action_space.shape)
-
-        # Ensure proper format
-        if not isinstance(action, np.ndarray):
-            action = np.array(action, dtype=np.float32)
-
-        return action
+    def __exit__(self, _exc_type, _exc, _tb) -> None:
+        self.close()

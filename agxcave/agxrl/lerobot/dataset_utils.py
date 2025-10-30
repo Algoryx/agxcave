@@ -1,14 +1,24 @@
 # Karam Daaboul | daaboul@fzi.de
+# Viktor Wiberg | viktor.wiberg@algoryx.com
+
 
 """Dataset utilities for converting AGX Cave environment data to LeRobot format."""
 
 from typing import Any, Dict
+import logging
+import shutil
+from pathlib import Path
+
 import gymnasium as gym
 import numpy as np
 import torch
+from lerobot.datasets.lerobot_dataset import LeRobotDataset
 
 from agxcave.agxenvs.managers.observation_manager import ObservationManager
 from agxcave.agxenvs.managers.action_manager import ActionManager
+
+
+logger = logging.getLogger(__name__)
 
 
 def get_features_from_env(env) -> Dict[str, Dict[str, Any]]:
@@ -41,9 +51,10 @@ def get_features_from_env(env) -> Dict[str, Dict[str, Any]]:
             for i, shape in enumerate(term_shapes):
                 names.extend([f"{terms[i]}_{j}" for j in range(shape[-1])])
             features[f"observation.{group}"] = {
-                    "dtype": "float32",
-                    "shape": obs_mgr.group_obs_dim[group],
-                    "names": names,}
+                "dtype": "float32",
+                "shape": obs_mgr.group_obs_dim[group],
+                "names": names,
+            }
         # Group with terms that should not be concatenated, like different cameras:
         # TODO handle rgbd, depth, and other terms that shoudld not be contacted?
         else:
@@ -70,7 +81,7 @@ def get_features_from_env(env) -> Dict[str, Dict[str, Any]]:
                 expanded_names.extend(f"{term_name}_{idx}" for idx in range(dim))
         features["action"] = {
             "dtype": "float32",
-            "shape": (action_mgr.total_action_dim, ),
+            "shape": (action_mgr.total_action_dim,),
             "names": expanded_names,
         }
     else:
@@ -84,7 +95,7 @@ def get_features_from_env(env) -> Dict[str, Dict[str, Any]]:
 def build_frame_from_features(
     features: Dict[str, Dict[str, Any]], obs: Any, action: Any
 ) -> Dict[str, Any]:
-    """Encode a frame based on the provided features schema.
+    """Build a lerobot frame based on the provided features schema.
 
     Args:
         features: Feature definitions from get_features_from_env()
@@ -96,7 +107,6 @@ def build_frame_from_features(
     """
     frame: Dict[str, Any] = {}
 
-    # Normalize tensors to numpy and ensure proper dtype
     if isinstance(action, torch.Tensor):
         action = action.numpy()
 
@@ -125,7 +135,7 @@ def build_frame_from_features(
 
             # this one will handle the images
             if isinstance(value, dict):
-                frame[full_key] = value[full_key.split('.')[-1]]
+                frame[full_key] = value[full_key.split(".")[-1]]
                 continue
 
             # handle state observation that are concatenated
@@ -133,32 +143,49 @@ def build_frame_from_features(
     else:
         raise RuntimeError(f"Expected type of obs to be of type {dict} bur found {type(obs)}.")
 
-    # Add action (already converted to float32 above)
     frame["action"] = action
 
     return frame
 
 
-def extract_action_from_info(env, info: Dict[str, Any]) -> np.ndarray:
-    """Extract the executed action from environment info.
-    
-    Args:
-        info: Information dictionary from environment step
-        
-    Returns:
-        Action array that was executed
+def ensure_output_path(root: Path, dataset_name: str, overwrite: bool) -> Path:
+    """Ensure parent exists; remove existing dataset dir if overwrite=True."""
+    out = root / dataset_name
+    if out.exists():
+        if not overwrite:
+            raise FileExistsError(
+                f"Dataset directory exists: {out}. Use --overwrite or change --dataset_name."
+            )
+        logger.warning("Overwriting existing dataset directory: %s", out)
+        shutil.rmtree(out)
+    out.parent.mkdir(parents=True, exist_ok=True)
+    return out
+
+
+def create_dataset(
+    *,
+    dataset_name: str,
+    fps: int,
+    features: Dict[str, Any],
+    output_root: Path,
+    robot_type: str = "agx_excavator",
+    use_videos: bool = True,
+    image_writer_processes: int = 0,
+    image_writer_threads: int = 0,
+    batch_encoding_size: int = 1,
+) -> LeRobotDataset:
     """
-    # Try different possible action sources in info
-    if 'teleop_action' in info and info['teleop_action'] is not None:
-        action = info['teleop_action']
-    elif 'keyboard_action' in info and info['keyboard_action'] is not None:
-        action = info['keyboard_action']
-    else:
-        # If no teleoperation action was provided, use zeros
-        action = np.zeros(env.action_space.shape)
-
-    # Ensure proper format
-    if not isinstance(action, np.ndarray):
-        action = np.array(action, dtype=np.float32)
-
-    return action
+    Create a LeRobot dataset with sensible defaults.
+    """
+    logger.info("Creating LeRobot dataset: %s", dataset_name)
+    return LeRobotDataset.create(
+        repo_id=dataset_name,
+        fps=fps,
+        features=features,
+        root=str(output_root),
+        robot_type=robot_type,
+        use_videos=use_videos,
+        image_writer_processes=image_writer_processes,
+        image_writer_threads=image_writer_threads,
+        batch_encoding_size=batch_encoding_size,
+    )
