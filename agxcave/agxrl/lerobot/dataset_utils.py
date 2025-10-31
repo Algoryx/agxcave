@@ -4,7 +4,7 @@
 
 """Dataset utilities for converting AGX Cave environment data to LeRobot format."""
 
-from typing import Any, Dict
+from typing import Any, Dict, Literal
 import logging
 import shutil
 from pathlib import Path
@@ -19,6 +19,7 @@ from agxcave.agxenvs.managers.action_manager import ActionManager
 
 
 logger = logging.getLogger(__name__)
+WriteMode = Literal["append", "overwrite", "error"]
 
 
 def get_features_from_env(env) -> Dict[str, Dict[str, Any]]:
@@ -148,23 +149,36 @@ def build_frame_from_features(
     return frame
 
 
-def ensure_output_path(root: Path, dataset_name: str, overwrite: bool) -> Path:
-    """Ensure parent exists; remove existing dataset dir if overwrite=True."""
-    out = root / dataset_name
+def ensure_output_path(root: Path, repo_id: str, *, on_exist: WriteMode = "error") -> Path:
+    """
+    Return the dataset dir <root>/<repo_id>. Behavior if it already exists:
+      - 'append'    -> add episodes/chunks
+      - 'overwrite' -> delete and recreate
+      - 'error'     -> raise FileExistsError
+    """
+    out = root / Path(repo_id)  # allow nested repo_ids like 'agx/run1'
     if out.exists():
-        if not overwrite:
+        if on_exist == "overwrite":
+            logger.warning("Overwriting existing dataset directory: %s", out)
+            shutil.rmtree(out)
+            out.mkdir(parents=True, exist_ok=True)
+        elif on_exist == "append":
+            logger.info("Appending to existing dataset directory: %s", out)
+            # no touching existing files
+        else:  # 'error'
             raise FileExistsError(
-                f"Dataset directory exists: {out}. Use --overwrite or change --dataset_name."
+                f"Dataset directory exists: {out}. "
+                + "Use --on-exist append/overwrite or change --dataset_id."
             )
-        logger.warning("Overwriting existing dataset directory: %s", out)
-        shutil.rmtree(out)
-    out.parent.mkdir(parents=True, exist_ok=True)
+    else:
+        # out.mkdir(parents=True, exist_ok=True)
+        logger.info("Dataset directory will be created at first write: %s", out)
     return out
 
 
-def create_dataset(
+def create_or_open_dataset(
     *,
-    dataset_name: str,
+    repo_id: str,
     fps: int,
     features: Dict[str, Any],
     output_root: Path,
@@ -173,13 +187,30 @@ def create_dataset(
     image_writer_processes: int = 0,
     image_writer_threads: int = 0,
     batch_encoding_size: int = 1,
+    on_exist: WriteMode = "error",
 ) -> LeRobotDataset:
     """
-    Create a LeRobot dataset with sensible defaults.
+    Create or open a LeRobot dataset depending on `on_exist`.
+    - overwrite/new -> create()
+    - append on existing -> open existing via constructor
+    - append on missing -> create()
     """
-    logger.info("Creating LeRobot dataset: %s", dataset_name)
+    logger.info(
+        "Preparing LeRobot dataset: repo_id=%s, root=%s (mode=%s)", repo_id, output_root, on_exist
+    )
+
+    exists = output_root.exists()
+    if on_exist == "append" and exists:
+        # open existing dataset for appending
+        ds = LeRobotDataset(repo_id=repo_id, root=str(output_root))
+        # sanity-check
+        if ds.meta.features != features:
+            raise ValueError("Feature schema mismatch when appending.")
+        return ds
+
+    # create dataset (either overwrite/new, or append on a new path)
     return LeRobotDataset.create(
-        repo_id=dataset_name,
+        repo_id=repo_id,
         fps=fps,
         features=features,
         root=str(output_root),

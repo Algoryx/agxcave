@@ -16,9 +16,10 @@ import gymnasium as gym
 from agxcave.agxenvs.utils.parse_cfg import parse_env_cfg
 from agxcave.agxrl.lerobot.collectors import LeRobotCollector, ControlMode
 from agxcave.agxrl.lerobot.dataset_utils import (
-    create_dataset,
+    create_or_open_dataset,
     ensure_output_path,
     get_features_from_env,
+    WriteMode
 )
 
 
@@ -30,16 +31,26 @@ def build_parser() -> argparse.ArgumentParser:
         "--task", default="Rock-Capturing-v0", help="Gym environment (e.g., Rock-Capturing-v0)"
     )
     p.add_argument(
+        "--dataset_root",
+        default=Path("./datasets"),
+        help="Base directoy under which the repo_id subpath is created",
+    )
+    p.add_argument("--dataset_id", required=True, help="repo_id")
+    p.add_argument(
         "--device",
         choices=["keyboard", "joystick"],
         default="joystick",
         help="Teleoperation device",
     )
-    p.add_argument("--dataset_name", required=True, help="Dataset name (repo_id and folder)")
     p.add_argument("--num_episodes", type=int, default=10)
     p.add_argument("--fps", type=int, default=60)
-    p.add_argument("--output_dir", type=Path, default=Path("./datasets"))
-    p.add_argument("--overwrite", action="store_true")
+    p.add_argument(
+        "--on-exist",
+        dest="on_exist",
+        choices=get_args(WriteMode),
+        default="error",
+        help="What to do if <dataset_root>/<dataset_id> already exists.",
+    )
     p.add_argument("--robot_type", default="agx_excavator")
     p.add_argument("--task_name", default="excavation_demo")
     p.add_argument("--control", default="human", choices=get_args(ControlMode))
@@ -60,13 +71,13 @@ def build_parser() -> argparse.ArgumentParser:
 def main() -> None:
     args = build_parser().parse_args()
     logging.basicConfig(
-        level=args.log_level,
+        level=getattr(logging, args.log_level),
         format="%(asctime)s | %(levelname)-8s | %(name)s | %(message)s",
         force=True,
     )
     logger = logging.getLogger(__name__)
 
-    out_root = ensure_output_path(args.output_dir, args.dataset_name, args.overwrite)
+    out_root = ensure_output_path(args.dataset_root, args.dataset_id, on_exist=args.on_exist)
 
     # Env and features
     env = create_env(args.task, args.device, args.agx_args, args.control)
@@ -74,8 +85,8 @@ def main() -> None:
     logger.info("Features: %s", list(features.keys()))
 
     # Dataset
-    dataset = create_dataset(
-        dataset_name=args.dataset_name,
+    dataset = create_or_open_dataset(
+        repo_id=args.dataset_id,
         fps=args.fps,
         features=features,
         output_root=out_root,
@@ -84,6 +95,7 @@ def main() -> None:
         image_writer_threads=args.image_writer_threads,
         batch_encoding_size=args.batch_encoding_size,
         use_videos=True,
+        on_exist=args.on_exist,
     )
 
     # Collect data
