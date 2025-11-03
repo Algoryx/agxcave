@@ -1,5 +1,30 @@
 # Viktor Wiberg | viktor.wiberg@algoryx.com
 
+"""
+Run a pretrained LeRobot DiffusionPolicy in an AGXCave environment.
+
+This script performs **synchronous** inference: the policy generates action chunks,
+queues them locally, and executes one action per env step. When the queue runs out,
+the loop waits for the next chunk, stalling the control.
+
+TODO
+NOTE For this we need an AGXCave Robot adapter and RobotClient.
+For **asynchronous** inference, compute the next chunk while executing the current one,
+use LeRobot's client-server setup:
+  1) Start a PolicyServer:
+       python -m lerobot.async_inference.policy_server --host 127.0.0.1 --port 8080
+  2) Run a RobotClient that wraps your AGXCave env (adapter needed) and points to the server.
+     This decouples planning from execution.
+
+Usage (sync, this script):
+  python scripts/imitation_learning/play_diffusion.py \
+    --task AgxCave-Trenching-Vision-Easy-v0 \
+    --dataset_id agx/human_trenching_vision \
+    --ckpt_dir outputs/lerobot/diffusion \
+    [--device cuda|cpu] [--num_episodes 1] [--max_steps 2000] [--log_level INFO] [-- ...]
+"""
+
+
 from __future__ import annotations
 
 import argparse
