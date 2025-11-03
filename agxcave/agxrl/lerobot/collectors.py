@@ -11,14 +11,17 @@ from typing import Any, Dict, Literal, Callable
 
 import gymnasium as gym
 from lerobot.datasets.lerobot_dataset import LeRobotDataset
+from lerobot.datasets.utils import build_dataset_frame
+from lerobot.utils.constants import OBS_STR, ACTION
 
 import agxcave.agxtasks  # registers tasks
 from agxcave.agxenvs.manager_based_env import ManagerBasedEnv
-from agxcave.agxrl.lerobot.dataset_utils import build_frame_from_features
+from agxcave.agxrl.lerobot.dataset_utils import prepare_obs_for_lerobot, prepare_act_for_lerobot
 
 
 logger = logging.getLogger(__name__)
 ControlMode = Literal["human", "random", "policy"]
+
 
 class LeRobotCollector:
     """
@@ -84,8 +87,12 @@ class LeRobotCollector:
             action_exec = self._man_env.action_manager.action.numpy()
 
             # Build and add frame; timestamp is handled internally by LeRobot
-            frame = build_frame_from_features(self.features, obs, action_exec)
-            frame["task"] = self.task_name
+            le_obs = prepare_obs_for_lerobot(obs, self.features)
+            le_obs_frame = build_dataset_frame(self.features, le_obs, prefix=OBS_STR)
+            le_act = prepare_act_for_lerobot(action_exec, self.features)
+            le_act_frame = build_dataset_frame(self.features, le_act, prefix=ACTION)
+
+            frame = {**le_obs_frame, **le_act_frame, "task": self.task_name}
             self.dataset.add_frame(frame)
 
             steps += 1

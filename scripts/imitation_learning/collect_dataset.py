@@ -1,7 +1,6 @@
 # Viktor Wiberg | viktor.wiberg@algoryx.com
 
-# collect_dataset.py
-# Minimal entry script that uses collectors.py
+# Entry script for collecting a LeRobotDataset using AGXCave enviroments
 
 from __future__ import annotations
 

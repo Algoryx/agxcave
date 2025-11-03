@@ -11,8 +11,8 @@ from pathlib import Path
 
 import gymnasium as gym
 import numpy as np
-import torch
 from lerobot.datasets.lerobot_dataset import LeRobotDataset
+from lerobot.utils.constants import OBS_STR, ACTION
 
 from agxcave.agxenvs.managers.observation_manager import ObservationManager
 from agxcave.agxenvs.managers.action_manager import ActionManager
@@ -93,60 +93,36 @@ def get_features_from_env(env) -> Dict[str, Dict[str, Any]]:
     return features
 
 
-def build_frame_from_features(
-    features: Dict[str, Dict[str, Any]], obs: Any, action: Any
-) -> Dict[str, Any]:
-    """Build a lerobot frame based on the provided features schema.
+def prepare_obs_for_lerobot(obs: dict, features: dict) -> dict:
+    lerobot_obs = {}
+    for obs_key, obs_val in obs.items():
 
-    Args:
-        features: Feature definitions from get_features_from_env()
-        obs: Observation from environment step
-        action: Action taken in environment
+        # make sure the observation exists among the observation features
+        for feat_key in features.keys():
+            if feat_key.startswith(OBS_STR) and obs_key in feat_key:
+                break
+        else:
+            continue
 
-    Returns:
-        Dictionary containing frame data formatted for LeRobot dataset
-    """
-    frame: Dict[str, Any] = {}
+        # non concatenated terms
+        if isinstance(obs_val, dict):
+            for kk, vv in obs_val.items():
+                # For images, LeRobot expects top-level keys like "rgb".
+                # It also assumes we have HWC and not CHW
+                lerobot_obs[kk] = vv.permute(1, 2, 0).contiguous().numpy()
+        else:
+            lerobot_key = f"observation.{obs_key}"
+            feature_dict = features[lerobot_key]
+            for i, name in enumerate(feature_dict['names']):
+                lerobot_obs[name] = obs_val[0, i].numpy()
+    return lerobot_obs
 
-    if isinstance(action, torch.Tensor):
-        action = action.numpy()
 
-    # Ensure action is float32 as expected by LeRobot
-    if isinstance(action, np.ndarray):
-        action = action.astype(np.float32)
-    elif isinstance(action, (list, tuple)):
-        action = np.array(action, dtype=np.float32)
-    else:
-        action = np.array([action], dtype=np.float32)
-
-    # Handle dict or single observation
-    if isinstance(obs, dict):
-        for full_key, meta in features.items():
-            if not full_key.startswith("observation."):
-                continue
-            # Extract source key in env obs dict
-            src_key = full_key.split(".")[1]
-            if src_key not in obs:
-                continue
-            value = obs[src_key]
-            if isinstance(value, torch.Tensor):
-                value = value.numpy()
-
-            shape = meta.get("shape")
-
-            # this one will handle the images
-            if isinstance(value, dict):
-                frame[full_key] = value[full_key.split(".")[-1]]
-                continue
-
-            # handle state observation that are concatenated
-            frame[full_key] = value.reshape(shape)
-    else:
-        raise RuntimeError(f"Expected type of obs to be of type {dict} bur found {type(obs)}.")
-
-    frame["action"] = action
-
-    return frame
+def prepare_act_for_lerobot(action: np.ndarray, features: dict) -> dict:
+    lerobot_act = {}
+    for i, name in enumerate(features[ACTION]["names"]):
+        lerobot_act[name] = action[i]
+    return lerobot_act
 
 
 def ensure_output_path(root: Path, repo_id: str, *, on_exist: WriteMode = "error") -> Path:
@@ -161,7 +137,6 @@ def ensure_output_path(root: Path, repo_id: str, *, on_exist: WriteMode = "error
         if on_exist == "overwrite":
             logger.warning("Overwriting existing dataset directory: %s", out)
             shutil.rmtree(out)
-            out.mkdir(parents=True, exist_ok=True)
         elif on_exist == "append":
             logger.info("Appending to existing dataset directory: %s", out)
             # no touching existing files
