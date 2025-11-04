@@ -40,4 +40,3 @@ class JointActionTerm(ActionTerm):
     @property
     def action_dim(self) -> int:
         return self._num_joints
-

@@ -177,11 +177,7 @@ def create_or_open_dataset(
     exists = output_root.exists()
     if on_exist == "append" and exists:
         # open existing dataset for appending
-        ds = LeRobotDataset(repo_id=repo_id, root=str(output_root))
-        # sanity-check
-        if ds.meta.features != features:
-            raise ValueError("Feature schema mismatch when appending.")
-        return ds
+        return LeRobotDataset(repo_id=repo_id, root=str(output_root))
 
     # create dataset (either overwrite/new, or append on a new path)
     return LeRobotDataset.create(

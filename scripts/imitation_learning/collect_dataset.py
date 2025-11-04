@@ -9,6 +9,7 @@ import logging
 import importlib
 from typing import get_args
 from pathlib import Path
+from dataclasses import fields
 
 import gymnasium as gym
 
@@ -132,6 +133,13 @@ def create_env(task: str, device: str, agx_args: list[str], control: ControlMode
         cfg.scene.scene_decorator.actions_to_screen = False
         cfg.scene.scene_decorator.observations_to_screen = False
         cfg.scene.scene_decorator.rewards_to_screen = False
+
+        # Let human decide when the episode is done.
+        # Remove all terminations except for time out.
+        for termination in fields(cfg.terminations):
+            name = termination.name
+            if name != "max_steps":
+                setattr(cfg.terminations, name, None)
 
     return gym.make(task, cfg=cfg, agx_args=agx_args)
 

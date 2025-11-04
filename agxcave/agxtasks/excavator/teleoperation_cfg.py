@@ -66,35 +66,35 @@ class JoystickTeleoperationCfg:
         joint_mappings={
             "boom": JoystickControlCfg.JointAxisMappingCfg(
                 axis_id=1,
-                doc="Boom – left stick up/down",
-                max_value=0.5,
-                min_value=-0.5,
+                doc="Boom - left stick up/down",
+                max_value=1.0,
+                min_value=-1.0,
                 deadzone=0.1,
             ),
             "arm": JoystickControlCfg.JointAxisMappingCfg(
                 axis_id=0,
-                doc="Arm – left stick left/right",
+                doc="Arm - left stick left/right",
                 max_value=1.0,
                 min_value=-1.0,
                 deadzone=0.1,
             ),
             "bucket_curl": JoystickControlCfg.JointAxisMappingCfg(
                 axis_id=4,  # change to 5 if your pad reports RT on axis 5
-                doc="Bucket curl – RT",
+                doc="Bucket curl - RT",
                 max_value=1.0,
                 min_value=-1.0,  # trigger is one-sided
                 deadzone=0.1,
             ),
             "bucket_rot": JoystickControlCfg.JointAxisMappingCfg(
                 axis_id=3,  # right stick left/right
-                doc="Bucket rotation – right stick left/right",
+                doc="Bucket rotation - right stick left/right",
                 max_value=1.0,
                 min_value=-1.0,
                 deadzone=0.1,
             ),
             "bucket_tilt": JoystickControlCfg.JointAxisMappingCfg(
                 hat_axis="y",  # D-pad up/down for discrete control
-                doc="Bucket tilt – D-pad up/down",
+                doc="Bucket tilt - D-pad up/down",
                 max_value=0.5,
                 min_value=-0.5,
             ),

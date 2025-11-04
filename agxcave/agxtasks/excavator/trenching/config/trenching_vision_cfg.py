@@ -19,6 +19,7 @@ from agxcave.agxenvs.scene.materials.contact_material_cfg import (
     TOOL_PARTICLE_CFG,
     TRACK_TERRAIN_CFG,
 )
+from agxcave.agxenvs.scene.scene_decorator_cfg import SceneDecoratorCfg
 from agxcave.agxenvs.scene.materials.material import TerrainBulkPropertiesCfg
 from agxcave.agxenvs.common import ViewerCfg
 from agxcave.agxenvs.assets.KomatsuExcavator.komatsu_excavator_cfg import (
@@ -45,6 +46,7 @@ from agxcave.agxenvs.sensors import HeightScannerCfg
 
 @configclass
 class TrenchingSceneCfg(InteractiveSceneCfg):
+    scene_decorator = SceneDecoratorCfg(enable_shadows=False, shadow_method=2)
     viewer = ViewerCfg(
         eye=(16, 3, 5),
         center=(1, 3, 2),
@@ -100,21 +102,21 @@ class ActionCfg:
         class_type=JointActionTerm,
         control_signal=ctrl_sgns.boom_velocity_input,
         scale=0.1,
-        clip=(-0.5, 0.5),
+        clip=(-1.0, 1.0),
     )
     arm = JointActionCfg(
         asset_name="robot",
         class_type=JointActionTerm,
         control_signal=ctrl_sgns.arm_velocity_input,
-        scale=0.1,
-        clip=(-0.5, 0.5),
+        scale=0.3,
+        clip=(-1.0, 1.0),
     )
     bucket_curl = JointActionCfg(
         asset_name="robot",
         class_type=JointActionTerm,
         control_signal=ctrl_sgns.bucket_curl_velocity_input,
-        scale=0.1,
-        clip=None,
+        scale=0.2,
+        clip=(-1.0, 1.0),
     )
     bucket_rot: JointActionCfg | None = JointActionCfg(
         asset_name="robot",
@@ -234,7 +236,7 @@ class EventsCfg:
             ),
         },
     )
-    randomize_attachment = EventTermCfg(
+    randomize_attachment: EventTermCfg | None = EventTermCfg(
         func=mdp.reset_joints_from_range,
         mode="reset",
         params={
