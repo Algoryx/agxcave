@@ -8,6 +8,7 @@ import gymnasium as gym
 from agxcave.agxenvs.utils.parse_cfg import parse_env_cfg
 import agxcave.agxtasks
 
+
 logging.basicConfig(level=logging.INFO, force=True)
 logger = logging.getLogger(__name__)
 
@@ -81,12 +82,16 @@ for episode in range(args.num_episodes):
         step_count += 1
         total_reward += reward
 
-    reason = info.get("extras", {}).get("termination_reason", "unknown")
+    reasons = [
+        k for k, v in info["extras"].items() if k.startswith("Episode_Termination") and v == 1
+    ]
+    outcome = info.get("extras", {}).get("termination_reason", "unknown")
     logger.info(
-        "Episode complete: %d steps, reward: %.2f, termination reason: %s",
+        "Episode complete: %d steps, reward: %.2f, termination : %s due to : %s",
         step_count,
         total_reward,
-        reason,
+        outcome,
+        reasons,
     )
 
 logger.info("Teleoperation session complete")
