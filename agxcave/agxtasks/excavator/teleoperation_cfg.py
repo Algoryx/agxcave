@@ -7,17 +7,9 @@ from agxcave.agxenvs.ui.teleop_cfg import (
     KeyboardControlCfg,
 )
 from agxcave.agxenvs.utils.configclass import configclass
-from agxcave.agxenvs.scene.scene_decorator_cfg import SceneDecoratorCfg as BaseSceneDecoratorCfg
 from agxcave.agxenvs.utils.teleoperation_utils import (
     create_env_cfg_with_teleoperation as _create_env_cfg_with_teleoperation,
 )
-
-
-class TeleopSceneDecoratorCfg(BaseSceneDecoratorCfg):
-    def __init__(self):
-        super().__init__(
-            actions_to_screen=True, observations_to_screen=True, rewards_to_screen=True
-        )
 
 
 @configclass
@@ -125,6 +117,5 @@ def create_env_cfg_with_teleoperation(cfg, device_type: str = "joystick"):
         cfg,
         KeyboardTeleoperationCfg,
         JoystickTeleoperationCfg,
-        TeleopSceneDecoratorCfg,
         device_type,
     )

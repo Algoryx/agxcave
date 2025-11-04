@@ -11,7 +11,7 @@ class SceneDecoratorCfg:
     Configuration for decorating a scene with a specific AGX rendering style.
     """
 
-    # a name to identify this camera
+    # a name to identify this entity
     name: str = "scene_decorator"
 
     # render background colour
