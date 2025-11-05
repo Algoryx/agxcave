@@ -46,7 +46,7 @@ def parse_args() -> argparse.Namespace:
         help="Override device; default picks 'cuda' if available",
     )
     p.add_argument("--batch_size", type=int, default=32)
-    p.add_argument("--steps", type=int, default=10, help="Number of training steps")
+    p.add_argument("--epochs", type=int, default=10, help="Number of training epochs")
     p.add_argument("--log_freq", type=int, default=1)
     p.add_argument("--num_workers", type=int, default=4)
     p.add_argument("--log_level", default="INFO",
@@ -119,22 +119,18 @@ def main() -> None:
     optimizer = cfg.get_optimizer_preset().build(policy.parameters())
 
     # Run training loop
-    step = 0
-    done = False
-    while not done:
-        for batch in dataloader:
+    for epoch in range(args.epochs):
+        for it, batch in enumerate(dataloader):
             batch = preprocessor(batch)
             loss, _ = policy.forward(batch)
             loss.backward()
             optimizer.step()
             optimizer.zero_grad()
 
-            if step % args.log_freq == 0:
-                logger.info(f"step: {step} loss: {loss.item():.3f}")
-            step += 1
-            if step >= args.steps:
-                done = True
-                break
+            if it % args.log_freq == 0:
+                logger.info(f"epoch: {epoch} iter: {it} loss: {loss.item():.3f}")
+
+        logger.info(f"finished epoch {epoch} ({len(dataloader)} iters)")
 
     # Save the policy checkpoint, alongside the pre/post processors
     policy.save_pretrained(output_directory)
