@@ -33,7 +33,6 @@ from pathlib import Path
 from typing import Optional
 
 import torch
-import gymnasium as gym
 
 from lerobot.datasets.lerobot_dataset import LeRobotDatasetMetadata
 from lerobot.policies.diffusion.modeling_diffusion import DiffusionPolicy
@@ -41,8 +40,7 @@ from lerobot.policies.factory import make_pre_post_processors
 from lerobot.policies.utils import build_inference_frame  # , make_robot_action
 
 import agxcave.agxtasks  # registers tasks
-from agxcave.agxrl.lerobot.dataset_utils import prepare_obs_for_lerobot
-from agxcave.agxenvs.utils.parse_cfg import parse_env_cfg
+from agxcave.agxrl.lerobot.dataset_utils import prepare_obs_for_lerobot, create_env
 
 
 log = logging.getLogger("eval_diffusion")
@@ -73,7 +71,7 @@ def parse_args() -> argparse.Namespace:
         help="Force device; default picks CUDA if available",
     )
     p.add_argument("--seed", type=int, default=0)
-    p.add_argument("--max_steps", type=int, default=2000)
+    p.add_argument("--max_steps", type=int, default=None)
     p.add_argument("--num_episodes", type=int, default=1, help="Number of episodes to evaluate")
     p.add_argument(
         "--log_level", default="INFO", choices=["DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL"]
@@ -113,21 +111,21 @@ def main() -> None:
     )
 
     # create AGXCave env on CPU
-    log.info("Creating environment: %s", args.task)
-    env_cfg = parse_env_cfg(args.task, device="cpu", headless=False, render_mode="human")
-    env = gym.make(args.task, cfg=env_cfg, agx_args=args.agx_args)
+    env = create_env(args.task, "policy", keep_only_max_steps=True, max_steps=args.max_steps)
     env_task = getattr(env.unwrapped, "task", None)
 
     #  Control loop
     for ep in range(args.num_episodes):
+        log.info(f"Episode {ep + 1}/{args.num_episodes}")
         obs, info = env.reset(seed=args.seed + ep)
+
         step = 0
         done = False
-        truncated = False
+        total_reward = 0
 
         # Inference-only cuts overhead
         with torch.inference_mode():
-            while not (done or truncated):
+            while not done:
                 # remove nested dicts
                 lerobot_obs = prepare_obs_for_lerobot(obs, meta.features)
 
@@ -144,12 +142,24 @@ def main() -> None:
                 action = model.select_action(model_input)
                 action = postproc(action)
 
-                obs, reward, done, truncated, info = env.step(action)
+                obs, reward, terminated, truncated, info = env.step(action)
+                done = terminated or truncated
                 step += 1
+                total_reward += reward  # type: ignore
 
-                if step >= args.max_steps:
-                    log.info("Reached max_steps=%d, stopping.", args.max_steps)
-                    break
+            reasons = [
+                k
+                for k, v in info["extras"].items()
+                if k.startswith("Episode_Termination") and v == 1
+            ]
+            outcome = info.get("extras", {}).get("termination_reason", "unknown")
+            log.info(
+                "Episode complete: %d steps, reward: %.2f, termination : %s due to : %s",
+                step,
+                total_reward,
+                outcome,
+                reasons,
+            )
 
     env.close()
     log.info("Evaluation finished after %d steps.", step)

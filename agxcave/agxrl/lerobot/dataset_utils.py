@@ -4,18 +4,25 @@
 
 """Dataset utilities for converting AGX Cave environment data to LeRobot format."""
 
-from typing import Any, Dict, Literal
+from __future__ import annotations
+
+from typing import Any, Dict, Literal, TYPE_CHECKING
 import logging
 import shutil
+import importlib
 from pathlib import Path
+from dataclasses import fields
 
 import gymnasium as gym
 import numpy as np
 from lerobot.datasets.lerobot_dataset import LeRobotDataset
 from lerobot.utils.constants import OBS_STR, ACTION
 
+from agxcave.agxenvs.utils.parse_cfg import parse_env_cfg
 from agxcave.agxenvs.managers.observation_manager import ObservationManager
 from agxcave.agxenvs.managers.action_manager import ActionManager
+if TYPE_CHECKING:
+    from agxcave.agxrl.lerobot.collectors import ControlMode
 
 
 logger = logging.getLogger(__name__)
@@ -64,7 +71,7 @@ def get_features_from_env(env) -> Dict[str, Dict[str, Any]]:
                 # handle the case of rgb image
                 if len(shp) == 3:
                     features[f"observation.{group}.{term}"] = {
-                        "dtype": "video",
+                        "dtype": "image",
                         "shape": shp,
                         "names": ["channel", "height", "width"],
                     }
@@ -96,7 +103,6 @@ def get_features_from_env(env) -> Dict[str, Dict[str, Any]]:
 def prepare_obs_for_lerobot(obs: dict, features: dict) -> dict:
     lerobot_obs = {}
     for obs_key, obs_val in obs.items():
-
         # make sure the observation exists among the observation features
         for feat_key in features.keys():
             if feat_key.startswith(OBS_STR) and obs_key in feat_key:
@@ -107,13 +113,13 @@ def prepare_obs_for_lerobot(obs: dict, features: dict) -> dict:
         # non concatenated terms
         if isinstance(obs_val, dict):
             for kk, vv in obs_val.items():
-                # For images, LeRobot expects top-level keys like "rgb".
+                # For images, LeRobot expects top-level keys like "rgb" or "cam_wrist".
                 # It also assumes we have HWC and not CHW
                 lerobot_obs[kk] = vv.permute(1, 2, 0).contiguous().numpy()
         else:
             lerobot_key = f"observation.{obs_key}"
             feature_dict = features[lerobot_key]
-            for i, name in enumerate(feature_dict['names']):
+            for i, name in enumerate(feature_dict["names"]):
                 lerobot_obs[name] = obs_val[0, i].numpy()
     return lerobot_obs
 
@@ -138,17 +144,90 @@ def ensure_output_path(root: Path, repo_id: str, *, on_exist: WriteMode = "error
             logger.warning("Overwriting existing dataset directory: %s", out)
             shutil.rmtree(out)
         elif on_exist == "append":
-            logger.info("Appending to existing dataset directory: %s", out)
             # no touching existing files
-        else:  # 'error'
+            logger.info("Appending to existing dataset directory: %s", out)
+        else:
             raise FileExistsError(
                 f"Dataset directory exists: {out}. "
                 + "Use --on-exist append/overwrite or change --dataset_id."
             )
     else:
-        # out.mkdir(parents=True, exist_ok=True)
         logger.info("Dataset directory will be created at first write: %s", out)
     return out
+
+
+def keep_only_max_steps_termination(cfg, max_steps: int | None):
+    terms = getattr(cfg, "terminations", None)
+    if terms is None:
+        raise TypeError("cfg.terminations must be a dataclass instance")
+
+    disabled = []
+    for f in fields(terms):
+        name = f.name
+        if name != "max_steps":
+            setattr(terms, name, None)
+            disabled.append(name)
+
+    if max_steps is not None:
+        ms = getattr(terms, "max_steps", None)
+        if ms is None:
+            raise ValueError("max_steps termination is missing or None, cannot overrride it.")
+
+        if not hasattr(ms, "params") or "limit" not in ms.params:
+            raise TypeError("max_steps must have a params dict containing the key 'limit'.")
+
+        ms.params["limit"] = max_steps
+        logger.info("Set max_steps limit to %s", max_steps)
+
+    logger.info(f"Disabled terminations (keeping only max_steps): {', '.join(disabled)}")
+
+    return cfg
+
+
+def apply_teleoperation(cfg, task, teleop_device):
+    teleop_entry = gym.spec(task).kwargs.get("teleoperation_cfg_entry_point")
+    if not teleop_entry:
+        raise RuntimeError(f"No teleoperation config for task: {task}")
+
+    teleop_mod = importlib.import_module(teleop_entry)
+    fn = getattr(teleop_mod, "create_env_cfg_with_teleoperation", None)
+    if fn is None:
+        raise RuntimeError("Teleoperation module missing 'create_env_cfg_with_teleoperation'")
+
+    cfg = fn(cfg, teleop_device)
+    return cfg
+
+
+def create_env(
+    task: str,
+    control: ControlMode,
+    teleop_device: str | None = None,
+    agx_args: dict | None = None,
+    clear_screen_text: bool = True,
+    keep_only_max_steps: bool = True,
+    max_steps: int | None = None,
+) -> gym.Env:
+    """
+    Create a ManagerBasedEnv with teleoperation enabled (keyboard/joystick).
+    Assumes the task registers a teleoperation config entry point.
+    """
+    logger.info("Creating environment: %s", task)
+    cfg = parse_env_cfg(task, device="cpu", headless=False, render_mode="human")
+
+    if control == "human":
+        if teleop_device is None:
+            raise ValueError("teleop_device must be provided when control='human'")
+        cfg = apply_teleoperation(cfg, task, teleop_device)
+    if clear_screen_text:
+        # reduce overhead
+        cfg.scene.scene_decorator.actions_to_screen = False
+        cfg.scene.scene_decorator.observations_to_screen = False
+        cfg.scene.scene_decorator.rewards_to_screen = False
+
+    if keep_only_max_steps:
+        cfg = keep_only_max_steps_termination(cfg, max_steps)
+
+    return gym.make(task, cfg=cfg, agx_args=agx_args if agx_args is not None else [])
 
 
 def create_or_open_dataset(

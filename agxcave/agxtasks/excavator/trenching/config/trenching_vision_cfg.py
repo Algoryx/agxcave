@@ -46,7 +46,7 @@ from agxcave.agxenvs.sensors import HeightScannerCfg
 
 @configclass
 class TrenchingSceneCfg(InteractiveSceneCfg):
-    scene_decorator = SceneDecoratorCfg(enable_shadows=False, shadow_method=2)
+    scene_decorator = SceneDecoratorCfg(enable_shadows=False, shadow_method=1)
     viewer = ViewerCfg(
         eye=(16, 3, 5),
         center=(1, 3, 2),
