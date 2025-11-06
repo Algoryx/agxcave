@@ -10,7 +10,7 @@ import agx
 import agxOSG
 import agxVehicle
 
-from agxPythonModules.utils.environment import simulation, application, root, init_app
+from agxPythonModules.utils.environment import simulation, application, root
 from agxcave.agxenvs.assets.articulation import Articulation, EndEffector
 from agxcave.agxenvs.assets.articulation import reset_bodies, reset_constraints
 from agxcave.agxenvs.assets.inertial_measurement_unit import InertialMeasurementUnit
@@ -272,93 +272,3 @@ class KomatsuExcavator(Articulation):
 
         """
         return self.signals.get_output("vel_bucket_cyl")
-
-def build_scene():
-    """
-    Build a simple scene with a Komatsu Excavator and a terrain.
-    NOTE: This is just for testing and debugging the excavator model and not the standard entry
-    point when creating an environment.
-    """
-
-    # pylint: disable=import-outside-toplevel
-
-    import agxRender
-    from agxcave.agxenvs.assets.KomatsuExcavator.komatsu_excavator_cfg import KOMATSU_EXCAVATOR_CFG
-    from agxcave.agxenvs.assets.KomatsuExcavator.komatsu_excavator_cfg import VIEWER_CABIN_CFG
-    from agxcave.agxenvs.ui.viewer import Viewer
-
-    # remove cabin walls and windows for better visibility
-    KOMATSU_EXCAVATOR_CFG.clean_cabin = True
-
-    # Read and set up forwarder from OpenPLX-file
-    vehicle = KomatsuExcavator(KOMATSU_EXCAVATOR_CFG, simulation())
-    print(f"total mass: {vehicle.get_mass()} kg")
-
-    from agxcave.agxenvs.terrains.terrain_model import TerrainModel
-    from agxcave.agxenvs.terrains.terrain_model_cfg import TerrainModelCfg
-
-    terrain = TerrainModel(TerrainModelCfg(), root(), simulation())
-    terrain.reset()
-
-    # visualize the body frame. Helps to find the camera settings
-    main_body = simulation().getRigidBody(f"{KOMATSU_EXCAVATOR_CFG.plx_model_name}.Body")
-    agxOSG.createAxes(main_body, agx.AffineMatrix4x4(), root(), 2)
-
-    Viewer(VIEWER_CABIN_CFG)
-    # ---------- Example/test force/torque control inputs using sine functions ----------
-
-    from agxPythonModules.utils.callbacks import StepEventCallback as sec
-    import math
-    from agxcave.agxenvs.assets.KomatsuExcavator.control_signals import (
-        boom_force_input,
-        arm_force_input,
-        bucket_curl_force_input,
-        bucket_rot_torque_input,
-        bucket_tilt_force_input,
-    )
-
-    def sine_source(sink, vehicle, amp=1.0, period=5.0, phase=0.0):
-        omega = math.tau / period
-        return lambda t, A=amp, omega=omega, phi=phase: sink(vehicle, A * math.sin(omega * t + phi))
-
-    boom_cb        = sine_source(boom_force_input,         vehicle, amp=1e5,  period=5.0)
-    arm_cb         = sine_source(arm_force_input,          vehicle, amp=-1e4, period=5.0)
-    bucket_curl_cb = sine_source(bucket_curl_force_input,  vehicle, amp=1e3,  period=5.0)
-    bucket_rot_cb  = sine_source(bucket_rot_torque_input,  vehicle, amp=1e2,  period=1.0)
-    bucket_tilt_cb = sine_source(bucket_tilt_force_input,  vehicle, amp=1e3,  period=3.0)
-
-
-    # sec.preCallback(boom_cb)
-    # sec.preCallback(arm_cb)
-    # sec.preCallback(bucket_curl_cb)
-    sec.preCallback(bucket_rot_cb)
-    # sec.preCallback(bucket_tilt_cb)
-
-    # --------- Test height scanner ----------------------
-    from agxcave.agxenvs.sensors import HeightScanner, HeightScannerCfg
-    hs_cfg = HeightScannerCfg(frame_name='bucket_tip',
-                              size=(3.0, 0.0),
-                              shape=(5, 1),
-                              debug_vis=True)
-    scanner = HeightScanner(hs_cfg)
-
-    def _cb(_t):
-        _ = scanner.data
-        return False
-
-    sec.postCallback(_cb)
-
-    # Fix near and far plane of camera to remove some flickering
-    camera_data = application().getCameraData()
-    camera_data.eye = agx.Vec3(20.8527, 0.6231, 5.6902)
-    camera_data.center = agx.Vec3(0.4578, 1.3170, 3.4971)
-    camera_data.up = agx.Vec3(-0.1073, -0.0106, 0.9942)
-    camera_data.nearClippingPlane = 0.1
-    camera_data.farClippingPlane = 5000
-    application().applyCameraData(camera_data)
-
-    application().getSceneDecorator().setBackgroundColor(agxRender.Color.LightSkyBlue().asVec4f())
-
-
-if __name__ == "__main__":
-    init = init_app(name="__main__", scenes=[(build_scene, "1")], autoStepping=True)
