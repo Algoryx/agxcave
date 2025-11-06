@@ -68,6 +68,22 @@ class KomatsuExcavator(Articulation):
             self.set_joint_positions(self.cfg.init_joint_pos)
         self.cache_body_transforms()
 
+        signal_to_joint_name_mapping = {
+            "boom_l_cyl_force_input": 'KomatsuExcavator.RightBoomPrismatic',
+            "boom_r_cyl_force_input": 'KomatsuExcavator.RightBoomPrismatic',
+            "arm_cyl_force_input": 'KomatsuExcavator.ArmPrismatic',
+            "bucket_cyl_force_input": 'KomatsuExcavator.BucketPrismatic',
+            "bucket_rot_torque_input": 'KomatsuExcavator.TiltRotHinge',
+            "tilt_l_cyl_force_input": 'KomatsuExcavator.RightTiltPrismatic',
+            "tilt_r_cyl_force_input": 'KomatsuExcavator.RightTiltPrismatic',
+        }
+
+        if self.cfg.joint_force_limits:
+            for signal, joint_name in signal_to_joint_name_mapping.items():
+                if joint_name in self.cfg.joint_force_limits:
+                    force_limit = self.cfg.joint_force_limits[joint_name]
+                    self.signals.send(signal, agx.Vec2(*force_limit))
+
         self.materials = self._setup_materials()
 
         if self.cfg.clean_cabin:

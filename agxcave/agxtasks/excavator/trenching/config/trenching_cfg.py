@@ -112,8 +112,9 @@ class TrenchingSceneCfg(ExcavatorSceneCfg):
     )
     scanner = HeightScannerCfg(
         frame_name="bucket_tip",
-        size=(3.0, 0.0),
+        size=(1.0, 0.0),
         shape=(5, 1),
+        offset=(-0.5, 0),
         debug_vis=True,
         update_terrain_heights_every="reset",
     )
@@ -127,6 +128,16 @@ class TrenchingObservationsCfg:
             func=mdp.observations.height_scan,
             params={"scanner_cfg": SceneEntityCfg(name="scanner")},
         )
+
+        # pullup_distance = ObservationTermCfg(
+        #     func=mdp.observations.get_parameter,
+        #     params={"parameter_name": "pullup_distance", "fill": 0},
+        # )
+        #
+        # maximum_depth = ObservationTermCfg(
+        #     func=mdp.observations.get_parameter,
+        #     params={"parameter_name": "maximum_depth", "fill": 0},
+        # )
 
     policy = TrenchingPolicy()
 
@@ -169,6 +180,25 @@ class TrenchingEventsCfg(EventsCfg):
         },
     )
 
+    sample_pullup_distance = EventTermCfg(
+        func=mdp.sample_parameter,
+        mode="reset",
+        params={
+            'parameter_name': "pullup_distance",
+            'parameter_limits': [2.0, 3.5],
+            'distribution': 'uniform',
+        },
+    )
+
+    sample_maximum_depth = EventTermCfg(
+        func=mdp.sample_parameter,
+        mode="reset",
+        params={
+            'parameter_name': "maximum_depth",
+            'parameter_limits': [-1.0, -0.5],
+            'distribution': 'uniform',
+        },
+    )
 
 @configclass
 class TrenchingRewardsCfg:
@@ -219,6 +249,17 @@ class TrenchingRewardsCfg:
             "robot_cfg": SceneEntityCfg("robot"),
         },
     )
+
+    # # R4 Max-depth tracking
+    # max_depth_tracking = RewardTermCfg(
+    #     func=excavator_mdp.max_depth_tracking_reward,
+    #     weight=0.004,
+    #     params={
+    #         "robot_cfg": SceneEntityCfg("robot"),
+    #         "scaling": -0.1,
+    #         'max_depth_threshold': 'maximum_depth',
+    #     },
+    # )
 
     # R5 Close bucket
     close = RewardTermCfg(

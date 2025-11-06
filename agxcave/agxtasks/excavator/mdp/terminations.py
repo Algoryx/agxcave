@@ -1,8 +1,10 @@
 # Karam Daaboul | daaboul@fzi.de
 # Viktor Wiberg | viktor.wiberg@algoryx.com
 
-import torch
 import math
+from typing import Union
+
+import torch
 import numpy as np
 from agxcave.agxenvs.managers.scene_entity_cfg import SceneEntityCfg
 from agxcave.agxenvs.utils.agx_utils import vec3_to_tensor
@@ -222,9 +224,19 @@ def bucket_height_above_soil_termination(
 def max_depth_termination(
         env,
         robot_cfg: SceneEntityCfg,
-        threshold=-0.5,
+        threshold: float | str = -0.5,
 ):
     """ T6: Max depth """
+
+    if isinstance(threshold, str):
+        try:
+            attr_value = getattr(env, threshold, None)
+        except AttributeError as e:
+            raise AttributeError(f"env has no attribute {threshold}") from e
+        if not isinstance(attr_value, (int, float)):
+            raise TypeError(f"env.{threshold} must be a number, got {type(attr_value).__name__}")
+        threshold = attr_value
+
     robot = env.scene.assets[robot_cfg.name]
     position = robot.get_bucket_position()
 
