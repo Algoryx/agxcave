@@ -21,6 +21,11 @@ dependencies = [
     "artificial_terrains>=0.1",
 ]
 
+[project.scripts]
+agxcave-train = "scripts.reinforcement_learning.sb3.train:main"
+agxcave-list_tasks = "scripts.list_tasks"
+
+
 
 [build-system]
 requires = ["setuptools>=61.0"]
