@@ -1,13 +1,18 @@
 # Viktor Wiberg | viktor.wiberg@algoryx.com
 
 from pathlib import Path
-from typing import ClassVar
+from typing import Literal, ClassVar
 
 from agxcave.agxenvs.utils.configclass import configclass
-from agxcave.agxenvs.assets.KomatsuExcavator.komatsu_excavator import KomatsuExcavator
 from agxcave.agxenvs.assets.asset_cfg import ArticulationCfg
+from agxcave.agxenvs.assets.KomatsuExcavator.komatsu_excavator import KomatsuExcavator
 
 from agxcave.agxenvs.common import ViewerCfg
+
+
+SignalInterfaceName = Literal[
+    "prismatic_joint_velocity", "hinge_joint_velocity", "prismatic_joint_effort"
+]
 
 
 @configclass
@@ -16,9 +21,9 @@ class KomatsuExcavatorCfg(ArticulationCfg):
 
     # Related to the OpenPLX model.
     plx_bundle_name: ClassVar[str] = "excavator"
-    plx_model_name: ClassVar[str] = "KomatsuExcavator"
-    plx_signal_interface_name: ClassVar[str] = "signal_interface"
+    plx_model_name: ClassVar[str] = "Excavator"
     plx_model_path: ClassVar[Path] = Path(__file__).parent / "openPLX/excavatorPC138US.openplx"
+    plx_signal_interface_name: str = "prismatic_joint_velocity"
 
     create_visual: bool = True
     disable_gravity: bool = False
@@ -41,7 +46,7 @@ KOMATSU_EXCAVATOR_CFG = KomatsuExcavatorCfg(
         f"{KomatsuExcavatorCfg.plx_model_name}.BucketPrismatic": (-167000, 301000),
         f"{KomatsuExcavatorCfg.plx_model_name}.RightTiltPrismatic": (-167000, 301000),
         f"{KomatsuExcavatorCfg.plx_model_name}.TiltRotHinge": (-167000, 301000),
-    }
+    },
 )
 
 
