@@ -1,6 +1,16 @@
 import argparse
-from scripts import list_tasks
-from scripts.reinforcement_learning.sb3 import train_cli
+import gymnasium as gym
+gym_envs = set(gym.registry.keys())
+
+import agxcave.agxtasks
+all_envs = set(gym.registry.keys())
+
+from . import train_cli
+
+def list_tasks():
+    print("\nRegistered AGXCave tasks:\n")
+    for key in sorted(all_envs - gym_envs):
+        print(f"  - {key}")
 
 def main():
     parser = argparse.ArgumentParser(prog="agxcave")
@@ -8,7 +18,7 @@ def main():
 
     # list-tasks
     list_parser = subparsers.add_parser("list-tasks", help="Lists all the registrated tasks")
-    list_parser.set_defaults(func=lambda args: list_tasks.main())
+    list_parser.set_defaults(func=lambda args: list_tasks())
 
     # train
     train_parser = subparsers.add_parser("train", help="Run training")

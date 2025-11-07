@@ -7,8 +7,6 @@ import agxcave.agxtasks  # pylint: disable=wrong-import-position, unused-import
 all_envs = set(gym.registry.keys())
 
 def main():
-    all_envs = set(gym.registry.keys())
-
     print("\nRegistered AGXCave tasks:\n")
     for key in sorted(all_envs - gym_envs):
         print(f"  - {key}")
