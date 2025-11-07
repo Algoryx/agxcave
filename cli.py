@@ -1,6 +1,6 @@
 import argparse
-from scripts.reinforcement_learning.sb3 import train_cli
 from scripts import list_tasks
+from scripts.reinforcement_learning.sb3 import train_cli
 
 def main():
     parser = argparse.ArgumentParser(prog="agxcave")

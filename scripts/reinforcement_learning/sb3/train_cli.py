@@ -5,7 +5,7 @@ from stable_baselines3 import PPO
 from stable_baselines3.common.callbacks import CheckpointCallback, BaseCallback
 from stable_baselines3.common.vec_env import VecNormalize
 
-from agxcave.agxenvs.utils.parse_cfg import _resolve_entry_point
+# from agxcave.agxenvs.utils.parse_cfg import _resolve_entry_point
 from agxcave.agxrl.sb3 import (
     get_task_and_clean_args,
     create_sb3_env,
