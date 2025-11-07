@@ -8,7 +8,7 @@ def main():
 
     # list-tasks
     list_parser = subparsers.add_parser("list-tasks", help="Lists all the registrated tasks")
-    list_parser.set_defaults(func=lambda args, rest: list_tasks.main())
+    list_parser.set_defaults(func=lambda args: list_tasks.main())
 
     # train
     train_parser = subparsers.add_parser("train", help="Run training")
@@ -25,7 +25,6 @@ def main():
     train_parser.add_argument("--video_episodes", type=int, default=1, help="Number of episodes per video evaluation")
     train_parser.set_defaults(func=lambda args: train_cli.main(**vars(args)))
 
-    # Parse known + unknown tokens. Unknowns go to `rest`.
     args = parser.parse_args()
     args.func(args)
 

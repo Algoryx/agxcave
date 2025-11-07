@@ -22,7 +22,7 @@ dependencies = [
 ]
 
 [project.scripts]
-agxcave = "cli:main"
+agxcave = "cli.cli:main"
 
 [build-system]
 requires = ["setuptools>=61.0"]
