@@ -2,18 +2,21 @@
 # Inspired by IsaacLab: https://github.com/isaac-sim/IsaacLab
 
 from dataclasses import dataclass
-from enum import IntEnum
-
-class RenderMode(IntEnum):
-    HEADLESS = 0          # no graphics
-    PARTIAL  = 1          # window only when env asks
-    FULL     = 2          # draw every sim-step
+from typing import Literal
 
 
 @dataclass
 class SimulationCfg:
     """Configuration handed to SimulationContext via ManagerBasedEnv."""
     dt: float = 1.0 / 120.0
-    render_mode: str | RenderMode | None = None   # "human", "rgb_array", None
+
+    # How to render. Only kept for compatibility with Gym
+    # 'human': render to a window (if there is one)
+    # 'rgb_array': render to array (not implemented)
+    render_mode: Literal["human"] = "human"
+
+    # headless: Should there not be a window
     headless: bool = False
-    render_interval: int = 1                      # sim-steps between draws
+
+    # sim-steps between draws
+    render_interval: int = 1

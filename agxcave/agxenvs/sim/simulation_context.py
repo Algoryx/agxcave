@@ -1,6 +1,3 @@
-# Karam Daaboul | daaboul@fzi.de
-# Inspired by IsaacLab: https://github.com/isaac-sim/IsaacLab
-
 from __future__ import annotations
 
 import sys
@@ -22,55 +19,56 @@ log = logging.getLogger(__name__)
 
 
 class SimulationContext:
-    _singleton: SimulationContext | None = None  # global handle
+    """
+    Thin wrapper that owns an AGX `Simulation` and (optionally) an OSG viewer.
 
-    class RenderMode:
-        HEADLESS = 0  # no window, no draw calls
-        PARTIAL = 1  # window; user decides when to render
-        FULL = 2  # window; render every physics step
+    Singleton by design: AGX/viewer/script context is effectively
+    process-global, so multiple concurrent SimulationContexts in one Python
+    process are not supported.
+    """
+    _singleton: SimulationContext | None = None
 
-    # ------------------------------------------------------------------
-    @staticmethod
-    def instance() -> "SimulationContext | None":
-        """Return the current SimulationContext (or *None*)."""
-        return SimulationContext._singleton
-
-    def __new__(cls, *a, **kw):
-        if SimulationContext._singleton is not None:
-            raise ExitException("A SimulationContext already exists " "in this process.")
-        return super().__new__(cls)
-
-    # ------------------------------------------------------------------
     def __init__(
-        self, cfg: SimulationCfg, render_mode: str | None, agx_args: List[str] | None, **kwargs
+            self,
+            cfg: SimulationCfg,
+            agx_args: List[str] | None,
+            **kwargs,
     ):
-        # --- AGX global initialisation --------------------------------
-        self.init = agx.AutoInit()  # keep the AutoInit object alive for the whole lifetime
+        """
+        Create and own an AGX Dynamics simulation, and optionally an OSG viewer.
+        """
+        # Make sure object is singleton
+        if type(self)._singleton is not None:
+            raise ExitException(
+                "A SimulationContext already exists in this process. "
+                "Close it before creating a new one."
+            )
 
-        # --- core simulation ------------------------------------------
+        # Initialize AGX. This object must be kept alive during the simulation
+        self.init = agx.AutoInit()
+
+        # Create the simulation
         self._sim = agxSDK.Simulation()
+
+        # Setup arguments for headless
+        argv = [sys.executable, "--targetFPS", "-1"]
+        if cfg.headless:
+            # suppress window creation
+            argv += ["--osgWindow", "0"]
+
+        # Combine input-args, allowing override
+        agx_args = list(argv) + list(agx_args or [])
+
+        self._app, self._timer, self._root = self._start_viewer(agx_args)
+
+        # Set timestep
+        # (placed after creation of timer, but I'm not sure if this is needed)
         self._sim.setTimeStep(cfg.dt)
         self._dt = cfg.dt
 
-        # 3) Decide: headless vs. viewer
-        #    if render_mode == "human", use FULL; else HEADLESS:
-        if render_mode == "human":
-            # self._mode = SimulationContext.RenderMode.FULL
-            self._headless = False
-        else:
-            # either "rgb_array" or None → only create a window if headless==False but
-            # render_mode!=None?
-            # Here, we’ll treat any non‐"human" as HEADLESS or PARTIAL.
-            # self._mode = SimulationContext.RenderMode.PARTIAL
-            self._headless = cfg.headless
-
-        # --- viewer ---------------------------------------------------
-        self._app: agxOSG.ExampleApplication
-        self._root: agxOSG.osg.Group
-        self._timer: agx.HighAccuracyTimer
-
-        self._app, self._timer, self._root = self._start_viewer(agx_args)
-        # one-liner that lets AGX sensors find the current script context
+        # Set up the Python script context so agxPython.getContext() works in
+        # callbacks or utilities. Without this, context-dependent calls
+        # (e.g. environment.getSceneRoot()) may fail.
         create_or_set_script_context(self._sim, self._app, self._root)
 
         # register singleton *after* full init succeeds
@@ -78,29 +76,26 @@ class SimulationContext:
 
     # ------------------------------------------------------------------
     def _start_viewer(
-        self, agx_args: List[str] | None = None
+            self,
+            agx_args: List[str]
     ) -> tuple[agxOSG.ExampleApplication, agx.HighAccuracyTimer, agxOSG.osg.Group]:
         """Create the OSG window and bind it to the simulation."""
-        argv = [sys.executable, "--targetFPS", "-1"]
-        if self._headless:
-            argv += ["--osgWindow", "0"]
-
-        final_argv = list(argv) + list(agx_args or [])
-
-        parser = agxIO.ArgumentParser(final_argv)
+        parser = agxIO.ArgumentParser(agx_args)
+        # Create an 'application'. Handles windows
         app = agxOSG.ExampleApplication()
+        # 'Initialize' the application
         app.init(parser)
+        # Turn of autostepping to enable manual control.
+        # (Otherwise app.executeOneStepWithGraphics steps simulation.)
         app.setAutoStepping(False)
-
-        old_dt = self._sim.getTimeStep()
-        # initSimulation(sim, **True**) told AGX to look for buildScene()
-        app.initSimulation(self._sim, False)
+        # Connect the simulation to the application
+        # (without this, the simulation runs without osg/rendering)
+        app.initSimulation(self._sim, True)
+        # Create a high-accuracy timer (passed to rendering step for frame timing)
         timer = agx.HighAccuracyTimer(True)
-        self._sim.setTimeStep(old_dt)
 
         return app, timer, app.getSceneRoot()
 
-    # ---------------- public helpers ----------------------------------
     @property
     def sim(self):
         return self._sim
@@ -110,7 +105,7 @@ class SimulationContext:
         return self._dt
 
     @property
-    def root(self):  # OSG scene-graph root (valid even headless)
+    def root(self):
         return self._root
 
     @property
@@ -120,46 +115,30 @@ class SimulationContext:
     def has_gui(self):
         return self._app is not None
 
-    # ------------------------------------------------------------------
     def step(self, render: bool = False):
         self._sim.stepForward()
         if render and self._app and self._timer:
+            # Does not step simulation, as autostepping is off.
+            # even if is sounds as if it will, by the name.
             self._app.executeOneStepWithGraphics(self._timer)
 
-    # ------------------------------------------------------------------
     def reset(self):
-        """
-        Soft reset of the AGX simulation:
-        - Remove all existing simulation elements (bodies, constraints, materials, etc.)
-        - Re-initialize the ExampleApplication (OSG) so that visuals are rebuilt
-        """
+        # [What does it mean to reset the simulation context?]
+        pass
 
-        # If an OSG ExampleApplication exists, re‐initialize it so that new simulation
-        # state is correctly mapped to graphical nodes
-        if self._app:
-            self._app.initSimulation(
-                self._sim, True
-            )  # True → recreate all visual nodes :contentReference[oaicite:13]{index=13}
-
-        self._sim.stepForward()
-
-    # ------------------------------------------------------------------
     def close(self):
-        """Hard shutdown.  After this you may create another context."""
-        if self._app:
-            # Properly shutdown AGX application and close GUI windows
-            try:
-                if hasattr(self._app, "shutdown"):
-                    self._app.shutdown()
-                elif hasattr(self._app, "cleanup"):
-                    self._app.cleanup()
-            except Exception as e:
-                print(f"Warning: Error during app shutdown: {e}")
-            self._app = None
-        self._sim.cleanup(agxSDK.Simulation.SYSTEM, False)
-        SimulationContext._singleton = None
-        del self._sim
+        if getattr(self, "_sim", None) is None:
+            return
+
+        # Drop viewer references first
+        self._app = None
+        self._timer = None
+        self._root = None
+
+        # Tear down sim (consider CLEANUP_ALL if you want a full teardown)
+        # if available in your build
+        self._sim.cleanup(agxSDK.Simulation.CLEANUP_ALL, False)
         self._sim = None
-        del self.init
         self.init = None
-        self.closed = True
+
+        type(self)._singleton = None

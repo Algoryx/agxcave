@@ -51,7 +51,7 @@ class ManagerBasedEnv(gym.Env):
 
         # SimulationContext constructor takes (SimulationCfg, render_mode)
         self._sim_ctx = SimulationContext(
-            cfg.sim, render_mode=render_mode, agx_args=kwargs.get("agx_args", None)
+            cfg.sim, agx_args=kwargs.get("agx_args", None)
         )
         self.sim = self._sim_ctx.sim  # agxSDK.Simulation instance
         self.app = self._sim_ctx.app  # agxOSG.ExampleApplication or None
