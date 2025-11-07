@@ -1,6 +1,6 @@
 [project]
 name = "agxcave"
-version = "0.1.0"
+version = "0.1.1"
 description = "AGX-based simulation tools for the XsCave project"
 authors = [
   { name="Karam Daaboul", email="daaboul@fzi.de" }
@@ -22,10 +22,7 @@ dependencies = [
 ]
 
 [project.scripts]
-agxcave-train = "scripts.reinforcement_learning.sb3.train:main"
-agxcave-list_tasks = "scripts.list_tasks"
-
-
+agxcave = "cli:main"
 
 [build-system]
 requires = ["setuptools>=61.0"]
