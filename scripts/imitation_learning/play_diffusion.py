@@ -111,7 +111,13 @@ def main() -> None:
     )
 
     # create AGXCave env on CPU
-    env = create_env(args.task, "policy", keep_only_max_steps=True, max_steps=args.max_steps)
+    env = create_env(
+        args.task,
+        "policy",
+        keep_only_max_steps=True,
+        max_steps=args.max_steps,
+        agx_args=args.agx_args,
+    )
     env_task = getattr(env.unwrapped, "task", None)
 
     #  Control loop
