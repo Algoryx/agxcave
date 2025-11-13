@@ -4,6 +4,7 @@ ExcavatorCylinder is Physics3D.System:
     main_prismatic is Physics3D.Interactions.Prismatic
 
     motor is Physics3D.Interactions.LinearVelocityMotor:
+        enabled: false
         charges: main_prismatic.charges
         target_speed: 0
         min_effort: -1000000
@@ -11,7 +12,7 @@ ExcavatorCylinder is Physics3D.System:
         zero_speed_as_spring: false
         force_output.enabled: true
         force_range_output.enabled: true
-    
+
     range is Physics3D.Interactions.LinearRange:
         charges: main_prismatic.charges
 
@@ -19,6 +20,7 @@ ExcavatorHinge is Physics3D.System:
     main_hinge is Physics3D.Interactions.Hinge
 
     motor is Physics3D.Interactions.RotationalVelocityMotor:
+        enabled: false
         charges: main_hinge.charges
         target_speed: 0
         min_effort: -1000000
@@ -126,6 +128,7 @@ KomatsuExcavator is KomatsuExcavatorBasic:
         angular_velocity_output.enabled: true
     body_rot_hinge is ExcavatorHinge:
         main_hinge: RotCenterHinge
+        motor.enabled: true  # let this motor always be enabled
 
     # ------ Drive, tracks, and shovel ------
     right_track_motor is Physics3D.Interactions.RotationalVelocityMotor:

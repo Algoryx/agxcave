@@ -48,32 +48,44 @@ trait CommonInterface:
 
 trait PrismaticVelocityControlSignals:
     prismatic_joint_velocity is Physics.Signals.SignalInterface with CommonInterface:
-        boom_l_cyl_vel_input is Physics.Signals.Input: left_boom_cyl.motor.target_linear_velocity_input
-        boom_r_cyl_vel_input is Physics.Signals.Input: right_boom_cyl.motor.target_linear_velocity_input
-        arm_cyl_vel_input is Physics.Signals.Input: arm_cyl.motor.target_linear_velocity_input
-        bucket_cyl_vel_input is Physics.Signals.Input: bucket_cyl.motor.target_linear_velocity_input
-        bucket_rot_vel_input is Physics.Signals.Input: bucket_rot_hinge.motor.target_angular_velocity_input
-        tilt_l_cyl_vel_input is Physics.Signals.Input: left_tilt_cyl.motor.target_linear_velocity_input
-        tilt_r_cyl_vel_input is Physics.Signals.Input: right_tilt_cyl.motor.target_linear_velocity_input
+        enable: true
+
+        boom_left_prismatic_velocity_input is Physics.Signals.Input: left_boom_cyl.motor.target_linear_velocity_input
+        boom_right_prismatic_velocity_input is Physics.Signals.Input: right_boom_cyl.motor.target_linear_velocity_input
+        arm_prismatic_velocity_input is Physics.Signals.Input: arm_cyl.motor.target_linear_velocity_input
+        bucket_curl_prismatic_velocity_input is Physics.Signals.Input: bucket_cyl.motor.target_linear_velocity_input
+        bucket_rot_hinge_velocity_input is Physics.Signals.Input: bucket_rot_hinge.motor.target_angular_velocity_input
+        bucket_tilt_left_prismatic_velocity_input is Physics.Signals.Input: left_tilt_cyl.motor.target_linear_velocity_input
+        bucket_tilt_right_prismatic_velocity_input is Physics.Signals.Input: right_tilt_cyl.motor.target_linear_velocity_input
+
+        # signals to enable / disable motors
+        boom_left_prismatic_motor_enable_input is Physics.Signals.Input: left_boom_cyl.motor.enable_interaction_input
+        boom_right_prismatic_motor_enable_input is Physics.Signals.Input: right_boom_cyl.motor.enable_interaction_input
+        arm_prismatic_motor_enable_input is Physics.Signals.Input: arm_cyl.motor.enable_interaction_input
+        bucket_curl_prismatic_motor_enable_input is Physics.Signals.Input: bucket_cyl.motor.enable_interaction_input
+        bucket_rot_hinge_motor_enable_input is Physics.Signals.Input: bucket_rot_hinge.motor.enable_interaction_input
+        bucket_tilt_left_prismatic_motor_enable_input is Physics.Signals.Input: left_tilt_cyl.motor.enable_interaction_input
+        bucket_tilt_right_prismatic_motor_enable_input is Physics.Signals.Input: right_tilt_cyl.motor.enable_interaction_input
 
 
 trait HingeVelocityControlSignals:
     hinge_joint_velocity is Physics.Signals.SignalInterface with CommonInterface:
-        boom_l_hinge_vel_input is Physics.Signals.Input: left_boom_hinge.motor.target_angular_velocity_input
-        boom_r_hinge_vel_input is Physics.Signals.Input: right_boom_hinge.motor.target_angular_velocity_input
-        arm_hinge_vel_input is Physics.Signals.Input: arm_hinge.motor.target_angular_velocity_input
-        bucket_hinge_vel_input is Physics.Signals.Input: bucket_hinge.motor.target_angular_velocity_input
-        bucket_rot_vel_input is Physics.Signals.Input: bucket_rot_hinge.motor.target_angular_velocity_input
+        boom_left_hinge_velocity_input is Physics.Signals.Input: left_boom_hinge.motor.target_angular_velocity_input
+        boom_right_hinge_velocity_input is Physics.Signals.Input: right_boom_hinge.motor.target_angular_velocity_input
+        arm_hinge_velocity_input is Physics.Signals.Input: arm_hinge.motor.target_angular_velocity_input
+        bucket_curl_hinge_velocity_input is Physics.Signals.Input: bucket_hinge.motor.target_angular_velocity_input
+        bucket_rot_hinge_velocity_input is Physics.Signals.Input: bucket_rot_hinge.motor.target_angular_velocity_input
         # Note that the tilt is still driven by prismatics, TODO?
-        tilt_l_cyl_vel_input is Physics.Signals.Input: left_tilt_cyl.motor.target_linear_velocity_input
-        tilt_r_cyl_vel_input is Physics.Signals.Input: right_tilt_cyl.motor.target_linear_velocity_input
+        bucket_tilt_left_prismatic_vel_input is Physics.Signals.Input: left_tilt_cyl.motor.target_linear_velocity_input
+        bucket_tilt_right_prismatic_vel_input is Physics.Signals.Input: right_tilt_cyl.motor.target_linear_velocity_input
+
 
 trait EffortControlSignals:
     prismatic_joint_effort is Physics.Signals.SignalInterface with CommonInterface:
-        boom_l_cyl_force_input is Physics.Signals.Input: left_boom_cyl.motor.force_range_input
-        boom_r_cyl_force_input is Physics.Signals.Input: right_boom_cyl.motor.force_range_input
-        arm_cyl_force_input is Physics.Signals.Input: arm_cyl.motor.force_range_input
-        bucket_cyl_force_input is Physics.Signals.Input: bucket_cyl.motor.force_range_input
-        bucket_rot_torque_input is Physics.Signals.Input: bucket_rot_hinge.motor.torque_range_input
-        tilt_l_cyl_force_input is Physics.Signals.Input: left_tilt_cyl.motor.force_range_input
-        tilt_r_cyl_force_input is Physics.Signals.Input: right_tilt_cyl.motor.force_range_input
+        boom_left_prismatic_effort_input is Physics.Signals.Input: left_boom_cyl.motor.force_range_input
+        boom_right_prismatic_effort_input is Physics.Signals.Input: right_boom_cyl.motor.force_range_input
+        arm_prismatic_effort_input is Physics.Signals.Input: arm_cyl.motor.force_range_input
+        bucket_curl_prismatic_effort_input is Physics.Signals.Input: bucket_cyl.motor.force_range_input
+        bucket_rot_hinge_effort_input is Physics.Signals.Input: bucket_rot_hinge.motor.torque_range_input
+        bucket_tilt_left_prismatic_effort_input is Physics.Signals.Input: left_tilt_cyl.motor.force_range_input
+        bucket_tilt_rright_prismatic_effort_input is Physics.Signals.Input: right_tilt_cyl.motor.force_range_input

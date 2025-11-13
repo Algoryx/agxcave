@@ -5,8 +5,9 @@
 from __future__ import annotations
 
 import logging
-from typing import List, Dict, TYPE_CHECKING, Mapping, Iterable
+from typing import List, TYPE_CHECKING, Mapping, Iterable, Any
 from collections.abc import Sequence
+import torch
 import re
 
 from prettytable import PrettyTable
@@ -15,10 +16,9 @@ import agx
 import agxUtil
 import agxOSG
 import agxSDK
-import agxVehicle
 import agxPowerLine
 
-from agxPythonModules.utils.environment import simulation
+from agxPythonModules.utils.environment import simulation, application
 from agxcave.agxenvs.assets.asset_base import AssetBase
 from agxcave.agxenvs.sim.tools import root
 from agxcave.agxenvs.scene.materials.material import apply_material
@@ -41,6 +41,7 @@ class Articulation(AssetBase):
 
     cfg: ArticulationCfg
     ref_body: agx.RigidBody
+    control_interface: Any
     _assembly: agxSDK.Assembly
     _constraints: List
     _bodies: List
@@ -48,15 +49,14 @@ class Articulation(AssetBase):
     _assembly_transform: agx.AffineMatrix4x4
     _rr: agxUtil.ReconfigureRequest
 
-    def __init__(self, cfg: ArticulationCfg, sim=None):
+    def __init__(self, cfg: ArticulationCfg):
         # simulation handle
-        self.sim = sim or simulation()
+        self.sim = simulation()
         self.tool: agx.RigidBody | EndEffector | None = None
-        self.tracks: List[agxVehicle.Track] | None = None
-        self.materials: Dict[str, agx.Material] = {}
-        # containers for build()
+        self.materials: dict[str, agx.Material] = {}
         self.bodies = {}  # name -> agx.RigidBody
         self.joints = {}  # name -> agx.Constraint
+
         # class for transforming constrained bodies according to joint angles
         self._rr = agxUtil.ReconfigureRequest()
         super().__init__(cfg)
@@ -65,17 +65,11 @@ class Articulation(AssetBase):
         # call the subclass build; it must fill self.bodies & self.joints
         raise NotImplementedError("Articulation subclasses must implement __initialize_impl()")
 
-    def get_material(self, key):
-        return self.materials[key]
+    def get_material(self, ref):
+        return self.materials[ref]
 
     def _create_visual(self):
-        # create a visual for every registered body
-        for body in self.bodies.values():
-            node = agxOSG.createVisual(body, root())
-            # optionally color them if cfg provides a dict of colors
-            if hasattr(self.cfg, "color_map") and body in self.cfg.color_map:
-                c = self.cfg.color_map[body]
-                agxOSG.setDiffuseColor(node, agxOSG.Vec4f(*c, 1.0))
+        pass
 
     def cache_body_transforms(self) -> None:
         self._body_transforms = [rb.getLocalTransform() for rb in self._bodies]
@@ -159,19 +153,11 @@ class Articulation(AssetBase):
     def _register_joint(self, name: str, joint: agx.Constraint):
         self.joints[name] = joint
 
-    ###########
-    # Subclasses MUST implement these two:
-    ###########
-
     def reset(self):
         """
         Return the bodies/joints to their starting configuration.
         """
         raise NotImplementedError("Articulation subclasses must implement reset()")
-
-    """
-    Operations - Finders.
-    """
 
     def find_bodies(
         self, name_keys: str | Sequence[str], preserve_order: bool = False
@@ -199,17 +185,15 @@ class Articulation(AssetBase):
 
     @property
     def joint_names(self):
-        return list(self.joints.keys())
+        return self.cfg.joint_names
 
     @property
     def num_joints(self):
-        return len(self.joints)
+        return len(self.cfg.joint_names)
 
 
 class EndEffector:
-    def __init__(
-        self, body_name: str, material_name: str, tt_obs: agx.ObserverFrame | None = None
-    ):
+    def __init__(self, body_name: str, material_name: str, tt_obs: agx.ObserverFrame | None = None):
         sim = simulation()
         self.body: agx.RigidBody = sim.getRigidBody(body_name)  # type: ignore
         self.material: agx.Material = agx.Material(material_name)

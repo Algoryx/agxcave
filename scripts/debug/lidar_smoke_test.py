@@ -29,7 +29,7 @@ def build_scene():
     """
 
     # Read and set up forwarder from OpenPLX-file
-    _ = KomatsuExcavator(KOMATSU_EXCAVATOR_CFG, simulation())
+    _ = KomatsuExcavator(KOMATSU_EXCAVATOR_CFG)
 
     # visualize the body frame. Helps to find the camera settings
     of = simulation().getObserverFrame(

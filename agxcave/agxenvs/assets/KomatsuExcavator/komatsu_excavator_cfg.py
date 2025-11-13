@@ -1,7 +1,7 @@
 # Viktor Wiberg | viktor.wiberg@algoryx.com
 
 from pathlib import Path
-from typing import Literal, ClassVar
+from typing import Literal
 
 from agxcave.agxenvs.utils.configclass import configclass
 from agxcave.agxenvs.assets.asset_cfg import ArticulationCfg
@@ -10,7 +10,7 @@ from agxcave.agxenvs.assets.KomatsuExcavator.komatsu_excavator import KomatsuExc
 from agxcave.agxenvs.common import ViewerCfg
 
 
-SignalInterfaceName = Literal[
+SignalInterface = Literal[
     "prismatic_joint_velocity", "hinge_joint_velocity", "prismatic_joint_effort"
 ]
 
@@ -20,13 +20,16 @@ class KomatsuExcavatorCfg(ArticulationCfg):
     class_type: type = KomatsuExcavator
 
     # Related to the OpenPLX model.
-    plx_bundle_name: ClassVar[str] = "excavator"
-    plx_model_name: ClassVar[str] = "Excavator"
-    plx_model_path: ClassVar[Path] = Path(__file__).parent / "openPLX/excavatorPC138US.openplx"
-    plx_signal_interface_name: str = "prismatic_joint_velocity"
+    plx_bundle_name = "excavator"
+    plx_model_name = "Excavator"
+    plx_model_path = Path(__file__).parent / "openPLX/excavatorPC138US.openplx"
+    # The signal interface defines if to use prismatics or hinges to control the joints where we
+    # have a choice, as well as the control type e.g. velocity or effort
+    plx_signal_interface_name: SignalInterface = "prismatic_joint_velocity"
+    # special case because the tilt uses push-pull pairs
+    plx_signal_signs: dict[str, float] = {"bucket_tilt_left": 1, "bucket_tilt_right": -1}
 
-    create_visual: bool = True
-    disable_gravity: bool = False
+    joint_names = ["boom", "arm", "bucket_curl", "bucket_rot", "bucket_tilt"]
 
     # Removes walls and windows from the cabin for better visibility.
     clean_cabin: bool = False

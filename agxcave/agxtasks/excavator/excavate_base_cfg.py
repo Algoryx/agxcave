@@ -1,10 +1,9 @@
 # Viktor Wiberg | viktor.wiberg@algoryx.com
 # Karam Daaboul | daaboul@fzi.de
 
-from typing import Optional
-
 from agxcave.agxenvs.utils.configclass import configclass
 from agxcave.agxenvs import ManagerBasedEnvCfg
+from agxcave.agxenvs.mdp.actions.joint_actions
 from agxcave.agxenvs.managers import RewardTermCfg
 from agxcave.agxenvs.managers import EventTermCfg
 from agxcave.agxenvs.managers import ObservationTermCfg, ObservationGroupCfg
@@ -47,12 +46,16 @@ class ExcavatorSceneCfg(InteractiveSceneCfg):
     track_terrain_cm = TRACK_TERRAIN_CFG
 
 
+
 @configclass
 class ActionCfg:
+    joint_velocity = mdp.JointVelocityActionCfg(asset_name="robot", joint_names=[".*"],
+                                                scale=0.5)
+
     boom = JointActionCfg(
         asset_name="robot",
         class_type=JointActionTerm,
-        control_signal=ctrl_sgns.boom_velocity_input,
+        control_signal=excavator_control.,
         scale=0.1,
         clip=(-0.5, 0.5),
     )

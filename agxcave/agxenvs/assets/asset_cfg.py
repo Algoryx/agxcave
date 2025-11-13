@@ -2,10 +2,12 @@
 # Viktor Wiberg | viktor.wiberg@algoryx.com
 # Inspired by IsaacLab: https://github.com/isaac-sim/IsaacLab
 
-from agxcave.agxenvs.utils.configclass import configclass
+from typing import ClassVar
+from pathlib import Path
+from dataclasses import MISSING
 
 from .mesh_object import MeshObject
-from dataclasses import MISSING
+from agxcave.agxenvs.utils.configclass import configclass
 
 
 @configclass
@@ -56,8 +58,14 @@ class ArticulationCfg(AssetBaseCfg):
     """
     Base config for ANY multi-body asset (robot, excavator, …).
     """
-    # whether to auto-create visuals
-    create_visual: bool                             = False
+
+    # Related to the OpenPLX model.
+    plx_bundle_name: ClassVar[str] = MISSING
+    plx_model_name: ClassVar[str] = MISSING
+    plx_model_path: ClassVar[Path] = MISSING
+    # The signal interface defines if to use prismatics or hinges to control the joints where we
+    # have a choice, as well as the control type e.g. velocity or effort
+    plx_signal_interface_name: str = MISSING
 
     # joint names & defaults
     joint_names: list[str]                          = []
@@ -73,4 +81,3 @@ class ArticulationCfg(AssetBaseCfg):
 
     # physics tweaks
     disable_gravity: bool                           = False
-    max_depenetration_velocity: float               = 5.0

@@ -49,7 +49,7 @@ class ActionTerm(ManagerTermBase):
     def apply_actions(self) -> None:
         """Called every physics step: apply processed action to sim."""
         raise NotImplementedError
-    
+
 
 class ActionManager(ManagerBase):
     """
