@@ -4,16 +4,24 @@
 # Autostepping sandbox to sanity-check different control interfaces for the Komatsu excavator
 
 import argparse
+import logging
+from typing import get_args
 
 import agx
 import agxSDK
 import agxRender
 from agxPythonModules.utils.environment import simulation, application, root, init_app
 
-from agxcave.agxenvs.assets.KomatsuExcavator.komatsu_excavator_cfg import KomatsuExcavatorCfg
+from agxcave.agxenvs.assets.KomatsuExcavator.komatsu_excavator_cfg import (
+    KomatsuExcavatorCfg,
+    ExcavatorControlModels,
+)
 from agxcave.agxenvs.assets.KomatsuExcavator.komatsu_excavator import KomatsuExcavator
 from agxcave.agxenvs.terrains.terrain_model import TerrainModel
 from agxcave.agxenvs.terrains.terrain_model_cfg import TerrainModelCfg
+
+logging.basicConfig(level=logging.INFO, force=True)
+logger = logging.getLogger(__name__)
 
 
 def build_scene():
@@ -24,7 +32,7 @@ def build_scene():
 
     args = parse_args()
 
-    excavator_cfg = KomatsuExcavatorCfg(plx_signal_interface_name=args.iface)
+    excavator_cfg = KomatsuExcavatorCfg(plx_model_name=args.model)
     vehicle = KomatsuExcavator(excavator_cfg)
 
     terrain = TerrainModel(TerrainModelCfg(), root(), simulation())
@@ -34,6 +42,7 @@ def build_scene():
         """
         Drives one joint at a time for a fixed duration. Then exits the app.
         """
+
         def __init__(self, vehicle, joints, amplitude: float, seg_duration: float):
             super().__init__()
             self.ci = vehicle.control_interface
@@ -66,18 +75,16 @@ def build_scene():
                 self.segment_start = time
 
     # for effort we need a completely different scale
-    amplitude = args.amplitude if args.iface != "prismatic_joint_effort" else args.amplitude * 1.0e6
+    amp = args.amplitude if args.model != "PrismaticEffortExcavator" else args.amplitude * 1e6
 
     controller = SequenceController(
         vehicle=vehicle,
         joints=excavator_cfg.joint_names,
-        amplitude=amplitude,
+        amplitude=amp,
         seg_duration=args.duration,
     )
     # Register callback (called every step before integration)
-    # simulation().add(controller)
-    vehicle.control_interface.signals.send("bucket_rot_hinge_velocity_input", -10.0)
-    # vehicle.control_interface.signals.send("boom_right_prismatic_velocity_input", -10.0)
+    simulation().add(controller)
 
     # Camera
     camera_data = application().getCameraData()
@@ -93,9 +100,9 @@ def build_scene():
 def parse_args():
     p = argparse.ArgumentParser(description="Komatsu excavator control interface debug sandbox")
     p.add_argument(
-        "--iface",
-        choices=["prismatic_joint_velocity", "hinge_joint_velocity", "prismatic_joint_effort"],
-        default="prismatic_joint_velocity",
+        "--model",
+        choices=get_args(ExcavatorControlModels),
+        default="HingeVelocityExcavator",
         help="Select the OpenPLX signal interface to test",
     )
     p.add_argument(
@@ -103,7 +110,7 @@ def parse_args():
         type=float,
         default=0.2,
         help="Actuation value to send to each joint during its segment "
-             "(velocity/effort depending on the interface)",
+        "(velocity/effort depending on the interface)",
     )
     p.add_argument(
         "--duration",
@@ -112,6 +119,7 @@ def parse_args():
         help="Seconds to actuate each joint before switching to the next",
     )
     return p.parse_args()
+
 
 if __name__ == "__main__":
     init = init_app(name="__main__", scenes=[(build_scene, "1")], autoStepping=True)

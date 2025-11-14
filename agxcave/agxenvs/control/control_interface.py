@@ -1,4 +1,5 @@
 import re
+import logging
 from typing import Literal, Callable, cast
 
 import agx
@@ -7,6 +8,7 @@ import agxOpenPLX
 from agxcave.agxenvs.assets.asset_cfg import ArticulationCfg
 from agxcave.agxenvs.control.signals import Signals
 
+logger = logging.getLogger(__name__)
 
 ControlType = Literal["velocity", "effort", "position", "motor_enable"]
 ActuatorType = Literal["hinge", "prismatic"]
@@ -122,7 +124,7 @@ class ControlInterface:
         self.actuated_joints = self._initialize()
         self.enable_joints(True)
 
-    def _check_signal_sign(self, joint: str, side: SideType | None) -> int:
+    def _check_signal_sign(self, joint: str, side: SideType | None, actuator: ActuatorType) -> int:
         """
         Handle special case when have two actuators that should move in different directions,
         e.g. push-pull cylinders.
@@ -130,7 +132,7 @@ class ControlInterface:
 
         if side is None:
             return 1
-        key = f"{joint}_{side}"
+        key = f"{joint}_{side}_{actuator}"
         return self._signal_signs.get(key, 1)
 
     def _initialize(self) -> dict[str, ActuatedJoint]:
@@ -141,11 +143,12 @@ class ControlInterface:
 
             # validate joint against config
             if joint not in actuated_joints:
-                raise KeyError(
-                    f"joint {joint} not in cfg joint names joint names: {self.cfg.joint_names}"
+                logger.warning(
+                    f"joint '{joint}' not in cfg.joint_names: {self.cfg.joint_names}"
                 )
+                continue
 
-            sign = self._check_signal_sign(joint, side) if self._signal_signs else 1
+            sign = self._check_signal_sign(joint, side, actuator) if self._signal_signs else 1
 
             aj = actuated_joints[joint]
             if control == "motor_enable":

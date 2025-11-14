@@ -1,7 +1,7 @@
 # Viktor Wiberg | viktor.wiberg@algoryx.com
 
 from pathlib import Path
-from typing import Literal
+from typing import Literal, Final, Mapping
 
 from agxcave.agxenvs.utils.configclass import configclass
 from agxcave.agxenvs.assets.asset_cfg import ArticulationCfg
@@ -10,9 +10,24 @@ from agxcave.agxenvs.assets.KomatsuExcavator.komatsu_excavator import KomatsuExc
 from agxcave.agxenvs.common import ViewerCfg
 
 
+# TODO use this when next AGX version is released
 SignalInterface = Literal[
-    "prismatic_joint_velocity", "hinge_joint_velocity", "prismatic_joint_effort"
+    "prismatic_joint_velocity_interface",
+    "hinge_joint_velocity_interface",
+    "prismatic_joint_effort_interface",
 ]
+
+ExcavatorControlModels = Literal[
+    "PrismaticVelocityExcavator",
+    "HingeVelocityExcavator",
+    "PrismaticEffortExcavator",
+]
+
+CONTROL_MAPPING: Final[Mapping[ExcavatorControlModels, SignalInterface]] = {
+    "PrismaticVelocityExcavator": "prismatic_joint_velocity_interface",
+    "PrismaticEffortExcavator": "prismatic_joint_effort_interface",
+    "HingeVelocityExcavator": "hinge_joint_velocity_interface",
+}
 
 
 @configclass
@@ -21,18 +36,28 @@ class KomatsuExcavatorCfg(ArticulationCfg):
 
     # Related to the OpenPLX model.
     plx_bundle_name = "excavator"
-    plx_model_name = "Excavator"
-    plx_model_path = Path(__file__).parent / "openPLX/excavatorPC138US.openplx"
-    # The signal interface defines if to use prismatics or hinges to control the joints where we
-    # have a choice, as well as the control type e.g. velocity or effort
-    plx_signal_interface_name: SignalInterface = "prismatic_joint_velocity"
-    # special case because the tilt uses push-pull pairs
-    plx_signal_signs: dict[str, float] = {"bucket_tilt_left": 1, "bucket_tilt_right": -1}
+    plx_model_name: ExcavatorControlModels = "PrismaticVelocityExcavator"
+    plx_model_path: Path | None = None
+    plx_signal_interface_name: SignalInterface | None = None
+    # special case because the tilt uses push-pull pairs and boom hinger go in opposite directions
+    plx_signal_signs: dict[str, float] = {
+        "bucket_tilt_left_prismatic": 1,
+        "bucket_tilt_right_prismatic": -1,
+        "boom_left_hinge": 1,
+        "boom_right_hinge": -1,
+    }
 
-    joint_names = ["boom", "arm", "bucket_curl", "bucket_rot", "bucket_tilt"]
+    joint_names = ("boom", "arm", "bucket_curl", "bucket_rot", "bucket_tilt")
 
     # Removes walls and windows from the cabin for better visibility.
     clean_cabin: bool = False
+
+    def __post_init__(self) -> None:
+        if self.plx_signal_interface_name is None:
+            self.plx_signal_interface_name = CONTROL_MAPPING[self.plx_model_name]
+
+        if self.plx_model_path is None:
+            self.plx_model_path = Path(__file__).parent / f"openPLX/{self.plx_model_name}.openplx"
 
 
 KOMATSU_EXCAVATOR_CFG = KomatsuExcavatorCfg(

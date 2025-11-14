@@ -35,7 +35,6 @@ class Signals(agxSDK.StepEventListener):
         self.inputs = self.interface.getInputs()
         self.outputs = self.interface.getOutputs()
         self.output_values: Dict[str, Any] = dict.fromkeys(self.outputs, None)
-        breakpoint()
 
     def post(self, _):
         self._update_outputs()
@@ -65,8 +64,6 @@ class Signals(agxSDK.StepEventListener):
     def send(self, key: str, value):
         if key not in self.inputs:
             raise KeyError(f"No input registered under key: {key}")
-
-        print(key, value)
 
         if isinstance(value, openplx.Math.Vec3):
             sig = Vec3InputSignal.create(value, self.inputs[key])

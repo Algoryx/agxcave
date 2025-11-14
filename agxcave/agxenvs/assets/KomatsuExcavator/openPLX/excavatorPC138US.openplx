@@ -205,11 +205,3 @@ KomatsuExcavator is KomatsuExcavatorBasic:
 
     roto_rpy_output is Physics3D.Signals.MateConnector.RPYOutput:
         source: Bucket.B6_ObserverRoto
-
-
-# This is the excavator model with three different signal interfaces.
-# When loading the file, we choose which interface to use.
-Excavator is KomatsuExcavator:
-    with PrismaticVelocityControlSignals
-    with HingeVelocityControlSignals
-    with EffortControlSignals
