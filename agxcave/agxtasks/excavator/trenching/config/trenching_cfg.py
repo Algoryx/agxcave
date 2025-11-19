@@ -75,17 +75,6 @@ from agxcave.agxenvs.terrains.artificial_terrains_cfg import (
     LoadOrGenerateAndSetSlopeCfg,
     AndSetDifficulty,
     AndChanceOfAlreadyDug,
-    FlatCfg,
-    AngledPlaneCfg,
-    AndFlatInCenterCfg,
-    GaussianHillCfg,
-    GaussianHillRandomCfg,
-    MountansInHorizonCfg,
-    ExplicitFunctionCfg,
-    AndSaveCfg,
-    LoadCfg,
-    LoadOrGenerateAndSetSlopeCfg,
-    AndSetDifficulty,
 )
 
 
@@ -171,11 +160,11 @@ class TrenchingEventsCfg(EventsCfg):
         params={
             "asset_cfg": SceneEntityCfg(name="robot"),
             "position_range": {
-                f"{KOMATSU_EXCAVATOR_CFG.plx_model_name}.RightBoomPrismatic": (0.05, 0.06),
-                f"{KOMATSU_EXCAVATOR_CFG.plx_model_name}.ArmPrismatic": (0.0, 0.1),
-                f"{KOMATSU_EXCAVATOR_CFG.plx_model_name}.BucketPrismatic": (-0.55, -0.45),
-                f"{KOMATSU_EXCAVATOR_CFG.plx_model_name}.RightTiltPrismatic": (0, 0),
-                f"{KOMATSU_EXCAVATOR_CFG.plx_model_name}.TiltRotHinge": (0, 0),
+                "boom": (0.05, 0.06),
+                "arm": (0.0, 0.1),
+                "bucket_curl": (-0.55, -0.45),
+                "bucket_tilt": (0, 0),
+                "bucket_rot": (0, 0),
             },
         },
     )
