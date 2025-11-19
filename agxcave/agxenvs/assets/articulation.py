@@ -5,11 +5,9 @@
 from __future__ import annotations
 
 import logging
-from typing import List, TYPE_CHECKING, Iterable, Any, Literal
+from typing import List, TYPE_CHECKING, Literal
 from collections.abc import Sequence
 import re
-
-from prettytable import PrettyTable
 
 import agx
 import agxUtil
@@ -25,6 +23,7 @@ from agxcave.agxenvs.scene.materials.material import apply_material
 
 if TYPE_CHECKING:
     from .asset_cfg import ArticulationCfg
+    from agxcave.agxenvs.control.control_interface import ControlInterface
 
 logger = logging.getLogger(__name__)
 
@@ -41,7 +40,7 @@ class Articulation(AssetBase):
 
     cfg: ArticulationCfg
     ref_body: agx.RigidBody
-    control_interface: Any
+    control_interface: ControlInterface
     _assembly: agxSDK.Assembly
     _openplx_result: agxOpenPLX.LoadResult
     _constraints: List
@@ -117,11 +116,8 @@ class Articulation(AssetBase):
         actuated_joints = self.control_interface.joints
         pos_vec = agxUtil.ConstraintPositionVector()
 
-        for jname, value in joint_positions.items():
-            try:
-                joint = actuated_joints[jname]
-            except KeyError as exc:
-                raise KeyError(f"Unknown joint {jname!r} in set_joint_positions") from exc
+        for jname, v in joint_positions.items():
+            joint = actuated_joints[jname]
 
             if prefer == "hinge":
                 actuators = joint.hinge_actuators or joint.prismatic_actuators
@@ -134,7 +130,7 @@ class Articulation(AssetBase):
                 raise ValueError(f"Joint {jname!r} has no actuators")
 
             for a in actuators:
-                c_pos = agxUtil.ConstraintPosition(a.constraint, a.direction * value)
+                c_pos = agxUtil.ConstraintPosition(a.constraint, a.direction * v)  # type: ignore
                 pos_vec.append(c_pos)
 
         # Wrap the assembly in a Collection
@@ -152,21 +148,18 @@ class Articulation(AssetBase):
         self._rr.applyTransforms(col, pos_vec, tf_vec)
         col.remove(self._assembly)
 
-        # Debug log what has moved
-        logger.debug(
-            "Applied transforms to joints %s (count=%d)",
-            list(joint_positions),
-            len(tf_vec),  # type: ignore
-        )
+    def set_joint_effort_limits(
+        self,
+        joint_effort_limits: dict[str, tuple[float, float]],
+    ) -> None:
+        actuated_joints = self.control_interface.joints
 
-    def set_joint_effort_limits(self, joint_effort_limits: dict[str, tuple[float, float]]):
-        pass
+        for jname, limit in joint_effort_limits.items():
+            joint = actuated_joints[jname]
+            active_actuators = joint.active_actuators
 
-    def _register_body(self, name: str, body: agx.RigidBody):
-        self.bodies[name] = body
-
-    def _register_joint(self, name: str, joint: agx.Constraint):
-        self.joints[name] = joint
+            for actuator in active_actuators:
+                actuator.motor.setForceRange(*limit)
 
     def reset(self):
         """
@@ -274,12 +267,3 @@ def reset_powerline(powerline: agxPowerLine.PowerLine):
             rb.setAngularVelocity(agx.Vec3())
             rb.setVelocity(agx.Vec3())
     return powerline
-
-
-def _build_joint_table(names: Iterable[str]) -> str:
-    """Helper to render a one-column PrettyTable of available joint names."""
-    tbl = PrettyTable(["Available joints"])
-    tbl.align["Available joints"] = "l"
-    for n in sorted(names):
-        tbl.add_row([n])
-    return str(tbl)
