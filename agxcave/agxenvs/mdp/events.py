@@ -138,7 +138,6 @@ def reset_joints_from_range(
     env: ManagerBasedEnv,
     asset_cfg: SceneEntityCfg,
     position_range: Dict[str, Tuple[float, float]],
-    limit_range: Dict[str, Tuple[float, float]] = None,
 ) -> None:
     """
     Randomly sample and apply new joint positions for a given asset.
@@ -156,12 +155,13 @@ def reset_joints_from_range(
     -------
     None
     """
-    asset: Articulation = env.scene.assets[asset_cfg.name]
+    asset = env.scene.assets[asset_cfg.name]
+    assert isinstance(asset, Articulation)
 
     # Sample random joint positions
-    joint_pos = {joint_name: random.uniform(min_pos, max_pos) 
+    joint_pos = {joint_name: random.uniform(min_pos, max_pos)
                  for joint_name, (min_pos, max_pos) in position_range.items()}
-    
+
     asset.set_joint_positions(joint_pos)
     asset.cache_body_transforms()
 
