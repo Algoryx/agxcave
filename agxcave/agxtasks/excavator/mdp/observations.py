@@ -16,7 +16,7 @@ def rock_pos_rel_cabin(
     Returns [x, y, z] in cabin coordinates.
     """
     robot = env.scene.assets[robot_cfg.name]
-    
+
     body = env.scene.assets[body_cfg.name]
     body_pos_w = body.get_position()
 

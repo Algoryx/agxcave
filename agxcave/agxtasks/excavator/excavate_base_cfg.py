@@ -3,7 +3,6 @@
 
 from agxcave.agxenvs.utils.configclass import configclass
 from agxcave.agxenvs import ManagerBasedEnvCfg
-from agxcave.agxenvs.mdp.actions.joint_actions
 from agxcave.agxenvs.managers import RewardTermCfg
 from agxcave.agxenvs.managers import EventTermCfg
 from agxcave.agxenvs.managers import ObservationTermCfg, ObservationGroupCfg
@@ -49,13 +48,10 @@ class ExcavatorSceneCfg(InteractiveSceneCfg):
 
 @configclass
 class ActionCfg:
-    joint_velocity = mdp.JointVelocityActionCfg(asset_name="robot", joint_names=[".*"],
-                                                scale=0.5)
-
     boom = JointActionCfg(
         asset_name="robot",
         class_type=JointActionTerm,
-        control_signal=excavator_control.,
+        control_signal=ctrl_sgns.boom_velocity_input,
         scale=0.1,
         clip=(-0.5, 0.5),
     )
@@ -130,12 +126,13 @@ class ObservationsCfg:
         normalized_joint_forces = ObservationTermCfg(
             func=mdp.joint_effort_norm,
             params={
-                "joint_motor_names": [
-                    f"{KOMATSU_EXCAVATOR_CFG.plx_model_name}.left_boom_cyl.cyl_motor",
-                    f"{KOMATSU_EXCAVATOR_CFG.plx_model_name}.arm_cyl.cyl_motor",
-                    f"{KOMATSU_EXCAVATOR_CFG.plx_model_name}.bucket_cyl.cyl_motor",
-                    f"{KOMATSU_EXCAVATOR_CFG.plx_model_name}.bucket_rot_motor",
-                    f"{KOMATSU_EXCAVATOR_CFG.plx_model_name}.left_tilt_cyl.cyl_motor",
+                "asset_cfg": SceneEntityCfg(name="robot"),
+                "joint_names": [
+                    "boom",
+                    "arm",
+                    "bucket_curl",
+                    "bucket_tilt",
+                    "bucket_rot",
                 ],
             },
         )
@@ -178,18 +175,11 @@ class EventsCfg:
         params={
             "asset_cfg": SceneEntityCfg(name="robot"),
             "position_range": {
-                f"{KOMATSU_EXCAVATOR_CFG.plx_model_name}.RightBoomPrismatic": (0.05, 0.05),
-                f"{KOMATSU_EXCAVATOR_CFG.plx_model_name}.ArmPrismatic": (-0.65, 0.15),
-                f"{KOMATSU_EXCAVATOR_CFG.plx_model_name}.BucketPrismatic": (-0.6, -0.45),
-                f"{KOMATSU_EXCAVATOR_CFG.plx_model_name}.RightTiltPrismatic": (0, 0),
-                f"{KOMATSU_EXCAVATOR_CFG.plx_model_name}.TiltRotHinge": (0, 0),
-            },
-            "limit_range": {
-                f"{KOMATSU_EXCAVATOR_CFG.plx_model_name}.RightBoomPrismatic": (0.05, 0.125),
-                f"{KOMATSU_EXCAVATOR_CFG.plx_model_name}.ArmPrismatic": (0.3, 0.5),
-                f"{KOMATSU_EXCAVATOR_CFG.plx_model_name}.BucketPrismatic": (-0.2, -0.2),
-                f"{KOMATSU_EXCAVATOR_CFG.plx_model_name}.RightTiltPrismatic": (0, 0),
-                f"{KOMATSU_EXCAVATOR_CFG.plx_model_name}.TiltRotHinge": (0, 0),
+                "boom": (0.05, 0.05),
+                "arm": (-0.65, 0.15),
+                "bucket_curl": (-0.6, -0.45),
+                "bucket_tilt": (0, 0),
+                "bucket_rot": (0, 0),
             },
         },
     )

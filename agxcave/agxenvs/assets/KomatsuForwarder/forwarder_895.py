@@ -41,8 +41,8 @@ class Forwarder895(Articulation):
     bogies: list[WheelBogie]
     tool: EndEffector
 
-    def __init__(self, cfg: KomatsuForwarderCfg, sim=None):
-        super().__init__(cfg, sim)
+    def __init__(self, cfg: KomatsuForwarderCfg):
+        super().__init__(cfg)
 
     def _initialize_impl(self):
 
@@ -81,7 +81,7 @@ class Forwarder895(Articulation):
         # Reference body for reconfiguration and bucket for convenience
         self.ref_body = self._assembly.getRigidBody(f"{self.cfg.plx_model_name}.FrontFrame")  # type: ignore
         self.tool = EndEffector(f"{self.cfg.plx_model_name}.Gripper", "gripper_material")
-        self.signals = Signals(self.sim, model_result, self.cfg.plx_signal_interface_name)
+        self.signals = Signals(model_result, self.cfg.plx_signal_interface_name)
 
         self.engine_control = EngineControl(self.signals, self.imu)
         self.sim.add(self.engine_control)
