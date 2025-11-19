@@ -5,9 +5,8 @@
 from __future__ import annotations
 
 import logging
-from typing import List, TYPE_CHECKING, Mapping, Iterable, Any
+from typing import List, TYPE_CHECKING, Iterable, Any
 from collections.abc import Sequence
-import torch
 import re
 
 from prettytable import PrettyTable
@@ -17,8 +16,9 @@ import agxUtil
 import agxOSG
 import agxSDK
 import agxPowerLine
+import agxOpenPLX
 
-from agxPythonModules.utils.environment import simulation, application
+from agxPythonModules.utils.environment import simulation
 from agxcave.agxenvs.assets.asset_base import AssetBase
 from agxcave.agxenvs.sim.tools import root
 from agxcave.agxenvs.scene.materials.material import apply_material
@@ -43,6 +43,7 @@ class Articulation(AssetBase):
     ref_body: agx.RigidBody
     control_interface: Any
     _assembly: agxSDK.Assembly
+    _openplx_result: agxOpenPLX.LoadResult
     _constraints: List
     _bodies: List
     _body_transforms: List
@@ -64,6 +65,10 @@ class Articulation(AssetBase):
     def _initialize_impl(self):
         # call the subclass build; it must fill self.bodies & self.joints
         raise NotImplementedError("Articulation subclasses must implement __initialize_impl()")
+
+    @property
+    def openplx_result(self) -> agxOpenPLX.LoadResult:
+        return self._openplx_result
 
     def get_material(self, ref):
         return self.materials[ref]
@@ -92,7 +97,7 @@ class Articulation(AssetBase):
 
         return mass
 
-    def set_joint_positions(self, joint_positions: Mapping[str, float]) -> None:
+    def set_joint_positions(self, joint_positions: dict[str, float]) -> None:
         """
         Reconfigure so that the named joints take on the given positions.
 
@@ -108,17 +113,24 @@ class Articulation(AssetBase):
         RuntimeError
             If AGX's computeTransforms fails.
         """
+        # add model name
+        prefix = f"{self.cfg.plx_model_name}"
+        constraint_positions: dict[str, float] = {}
+        mapping = self.cfg.joint_to_agx_constraint_mapping
+        if mapping is None:
+            raise AttributeError("joint_to_constraint_mapping is no initialized in cfg")
+
+        for jname, value in joint_positions.items():
+            constraints = mapping[jname]
+            for cname in constraints:
+                constraint_positions[f"{prefix}.{cname}"] = value
+
         # Check for invalid joints
-        all_constraints = {c.getName(): c for c in self._constraints}  # type: ignore
-        missing = [jn for jn in joint_positions if jn not in all_constraints]
+        all_constraints = {c.getName(): c for c in simulation().getConstraints()}  # type: ignore
+        missing = [jn for jn in constraint_positions if jn not in all_constraints]
         if missing:
             tbl = _build_joint_table(all_constraints.keys())
-            logger.error(
-                "Unknown joint name(s) %r in assembly %r:\n%s",
-                missing,
-                self._assembly.getName(),
-                tbl,
-            )
+            logger.error("Unknown constraint name(s) %r :\n%s", missing, tbl)
             raise KeyError(f"Invalid joint name(s): {missing!r}")
 
         # Wrap the assembly in a Collection
@@ -126,7 +138,7 @@ class Articulation(AssetBase):
         col.add(self._assembly)
 
         pos_vec = agxUtil.ConstraintPositionVector()
-        for jn, pos in joint_positions.items():
+        for jn, pos in constraint_positions.items():
             pos_vec.append(agxUtil.ConstraintPosition(all_constraints[jn], pos))  # type: ignore
 
         # Compute transforms
@@ -143,9 +155,12 @@ class Articulation(AssetBase):
         # Debug log what has moved
         logger.debug(
             "Applied transforms to joints %s (count=%d)",
-            list(joint_positions),
+            list(constraint_positions),
             len(tf_vec),  # type: ignore
         )
+
+    def set_joint_effort_limits(self, joint_effort_limits: dict[str, tuple[float, float]]):
+        pass
 
     def _register_body(self, name: str, body: agx.RigidBody):
         self.bodies[name] = body

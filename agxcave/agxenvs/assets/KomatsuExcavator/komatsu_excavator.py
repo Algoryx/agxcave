@@ -38,11 +38,13 @@ class KomatsuExcavator(Articulation):
     def _initialize_impl(self):
 
         # Load OpenPLX scene
-        model_result = application().loadOpenPlxFile(str(self.cfg.plx_model_path), root())
-        self._assembly = model_result.assembly().get()
+        self._openplx_result = application().loadOpenPlxFile(
+            str(self.cfg.plx_cfg.model_path), root()
+        )
+        self._assembly = self._openplx_result.assembly().get()  # type: ignore
 
-        # add signals attribute and reconfigure request
-        self.control_interface = ControlInterface(self.cfg, model_result)
+        # Control interface handles all the actuated joints and their signals
+        self.control_interface = ControlInterface(self)
 
         # Reference body for reconfiguration and bucket for convenience
         self.ref_body = self._assembly.getRigidBody(f"{self.cfg.plx_model_name}.Body")  # type: ignore
@@ -54,31 +56,16 @@ class KomatsuExcavator(Articulation):
         self._bodies = self._collect_bodies()
         self._constraints = list(self._assembly.getConstraints())  # type: ignore
 
-        self._configure_joint_motors()
-
         b1 = simulation().getObserver(f"{self.cfg.plx_model_name}.Body.B1_ObserverBase")
         self.imu = InertialMeasurementUnit(b1)  # type: ignore
 
         if self.cfg.init_joint_pos:
             self.set_joint_positions(self.cfg.init_joint_pos)
+
         self.cache_body_transforms()
 
-        signal_to_joint_name_mapping = {
-            "boom_l_cyl_force_input": 'KomatsuExcavator.RightBoomPrismatic',
-            "boom_r_cyl_force_input": 'KomatsuExcavator.RightBoomPrismatic',
-            "arm_cyl_force_input": 'KomatsuExcavator.ArmPrismatic',
-            "bucket_cyl_force_input": 'KomatsuExcavator.BucketPrismatic',
-            "bucket_rot_torque_input": 'KomatsuExcavator.TiltRotHinge',
-            "bucket_tilt_l_cyl_force_input": 'KomatsuExcavator.RightTiltPrismatic',
-            "bucket_tilt_r_cyl_force_input": 'KomatsuExcavator.RightTiltPrismatic',
-        }
-
-        # TODO How to handle this with the new kind of interface
-        # if self.cfg.joint_force_limits:
-        #     for signal, joint_name in signal_to_joint_name_mapping.items():
-        #         if joint_name in self.cfg.joint_force_limits:
-        #             force_limit = self.cfg.joint_force_limits[joint_name]
-        #             self.signals.send(signal, agx.Vec2(*force_limit))
+        if self.cfg.joint_force_limits:
+            self.set_joint_effort_limits(self.cfg.joint_force_limits)
 
         self.materials = self._setup_materials()
 
@@ -97,7 +84,7 @@ class KomatsuExcavator(Articulation):
         self._set_locked_at_zero_speed(True)
 
         # Reset signals
-        self.control_interface.send_actuation(dict.fromkeys(self.cfg.joint_names, 0))
+        self.control_interface.send_actuation(dict.fromkeys(self.cfg.joint_names, 0.0))
 
         for i in range(60):
             self.sim.stepForward()
@@ -125,7 +112,7 @@ class KomatsuExcavator(Articulation):
     def _setup_materials(self) -> Dict[str, agx.Material]:
         # track material already exists
         mgr = self.sim.getMaterialManager()
-        track_material = mgr.getMaterial(f"{self.cfg.plx_bundle_name}.ExcavatorTrackMaterial")
+        track_material = mgr.getMaterial(f"{self.cfg.plx_cfg.bundle_name}.ExcavatorTrackMaterial")
         assert track_material, "None type track material."
 
         return {"tool": self.tool.material, "tracks": track_material}
@@ -193,27 +180,6 @@ class KomatsuExcavator(Articulation):
             elif "window" in g_name:
                 simulation().remove(g)
 
-    def _configure_joint_motors(self):
-        """Disable duplicate hinge motors when using prismatic cylinder control."""
-        if self.cfg.plx_signal_interface_name != "prismatic_joint_velocity":
-            return
-
-        hinge_names = {
-            f"{self.cfg.plx_model_name}.BoomHingeLeft",
-            f"{self.cfg.plx_model_name}.BoomHingeRight",
-            f"{self.cfg.plx_model_name}.ArmHinge",
-            f"{self.cfg.plx_model_name}.BucketHinge",
-        }
-
-        for constraint in self._constraints:
-            if constraint.getName() not in hinge_names:
-                continue
-            hinge = constraint.asHinge()
-            if hinge is None:
-                continue
-            motor = hinge.getMotor1D()
-            motor.setEnable(False)
-            motor.setLockedAtZeroSpeed(False)
 
     #########################################################
     # API Observations
@@ -282,7 +248,5 @@ class KomatsuExcavator(Articulation):
         return self.control_interface.signals.get_output("pos_bucket_cyl")
 
     def get_bucket_curl_velocity(self) -> float:
-        """
-
-        """
+        """ """
         return self.control_interface.signals.get_output("vel_bucket_cyl")

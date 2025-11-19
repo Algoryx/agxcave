@@ -2,11 +2,10 @@
 # Viktor Wiberg | viktor.wiberg@algoryx.com
 # Inspired by IsaacLab: https://github.com/isaac-sim/IsaacLab
 
-from typing import ClassVar
-from pathlib import Path
 from dataclasses import MISSING
 
 from agxcave.agxenvs.utils.configclass import configclass
+from agxcave.agxenvs.assets.openplx_cfg import OpenplxCfg
 from .mesh_object import MeshObject
 
 
@@ -28,7 +27,7 @@ class AssetBaseCfg:
         pos: tuple[float, float, float] = (0.0, 0.0, 0.0) 
         rot: tuple[float, float, float, float] = (0.0, 0.0, 0.0, 1.0)
 
-    init_state: InitialStateCfg = InitialStateCfg() 
+    init_state: InitialStateCfg = InitialStateCfg()
 
 
 @configclass
@@ -59,13 +58,8 @@ class ArticulationCfg(AssetBaseCfg):
     Base config for ANY multi-body asset (robot, excavator, …).
     """
 
-    # Related to the OpenPLX model.
-    plx_bundle_name: ClassVar[str] = MISSING
-    plx_model_name: ClassVar[str] = MISSING
-    plx_model_path: ClassVar[Path] = MISSING
-    # The signal interface defines if to use prismatics or hinges to control the joints where we
-    # have a choice, as well as the control type e.g. velocity or effort
-    plx_signal_interface_name: str = MISSING
+    plx_model_name: str = MISSING
+    plx_cfg: OpenplxCfg = MISSING
 
     # joint names & defaults
     joint_names: tuple[str, ...]                    = ()

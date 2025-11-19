@@ -1,200 +1,149 @@
-import re
+from typing import Mapping
 import logging
-from typing import Literal, Callable, cast
 
 import agx
-import agxOpenPLX
+from agxPythonModules.utils.environment import simulation
 
-from agxcave.agxenvs.assets.asset_cfg import ArticulationCfg
 from agxcave.agxenvs.control.signals import Signals
+from agxcave.agxenvs.control.joint import Actuator, ActuatedJoint
+from agxcave.agxenvs.assets import Articulation
+from agxcave.agxenvs.assets.asset_cfg import ArticulationCfg
 
 logger = logging.getLogger(__name__)
 
-ControlType = Literal["velocity", "effort", "position", "motor_enable"]
-ActuatorType = Literal["hinge", "prismatic"]
-SideType = Literal["left", "right"]
-
-
-PATTERN = re.compile(
-    r"^(?P<joint>[a-z0-9]+(?:_[a-z0-9]+)*?)"  # joint (lazy so it doesn't swallow side/actuator)
-    r"(?:_(?P<side>left|right))?"  # optional side
-    r"(?:_(?P<actuator>hinge|prismatic))?"  # optional actuator
-    r"_(?P<control>velocity|effort|position|motor_enable)_input$",  # control
-    re.IGNORECASE,
-)
-
-
-def parse(name: str) -> tuple[str, ControlType, SideType | None, ActuatorType]:
-    """
-    Extract (joint, control, side, actuator) from a signal name.
-    Raises ValueError on mismatch.
-    """
-    m = PATTERN.match(name)
-    if not m:
-        raise ValueError(f"Unrecognized signal: {name}")
-    joint = m.group("joint").lower()
-    control_s = m.group("control").lower()
-    side_s = (m.group("side") or "").lower() or None
-    act_s = (m.group("actuator") or "").lower()
-
-    # Narrow the strings to the Literal types:
-    control: ControlType = cast(ControlType, control_s)
-    side: SideType | None = cast(SideType | None, side_s)
-    actuator: ActuatorType = cast(ActuatorType, act_s)
-
-    return joint, control, side, actuator
-
-
-class ActuatedJoint:
-    def __init__(self, name: str):
-        self.name: str = name
-        self._control_types: list[ControlType] = []
-        self._actuator_signals: list[str] = []
-        self._actuators: list[ActuatorType] = []
-        self._sides: list[SideType | None] = []
-        self._enable_signals: list[str] = []
-        self._sign: list[int] = []
-
-    def add_actuator(
-        self,
-        *,
-        control_type: ControlType,
-        actuator_type: ActuatorType,
-        actuator_signal: str,
-        side: SideType | None,
-        sign: int = 1,
-    ) -> None:
-        if actuator_signal in self.actuator_signals:
-            return
-
-        self._control_types.append(control_type)
-        self._actuator_signals.append(actuator_signal)
-        self._actuators.append(actuator_type)
-        self._sides.append(side)
-        self._sign.append(sign)
-
-    @property
-    def enable_signals(self):
-        return self._enable_signals
-
-    @property
-    def actuator_signals(self) -> list[str]:
-        return self._actuator_signals
-
-    @property
-    def actuators(self) -> list[ActuatorType]:
-        return self._actuators
-
-    def encoder(self, control_type: ControlType) -> Callable[[float, int], float | agx.Vec2]:
-        """
-        f(value, gain) -> message, effort uses Vec2(v, v), other use scalar
-        """
-
-        def vec2(v: float, sign: int = 1) -> agx.Vec2:
-            return agx.Vec2(sign * v, sign * v)
-
-        def scalar(v: float, sign: int = 1) -> float:
-            return sign * v
-
-        return vec2 if control_type == "effort" else scalar
-
-    def encode(self, value: float) -> dict[str, float | agx.Vec2]:
-        """
-        Map each actuator_signal -> encoded message usign the stored gain
-        """
-        out = {}
-        for sig, ctrl, sign in zip(self._actuator_signals, self._control_types, self._sign):
-            enc = self.encoder(ctrl)
-            out[sig] = enc(value, sign)
-
-        return out
-
 
 class ControlInterface:
-    def __init__(
-        self,
-        cfg: ArticulationCfg,
-        load_result: agxOpenPLX.LoadResult,
-    ):
-        self.cfg = cfg
-        self.signals = Signals(load_result, cfg.plx_signal_interface_name)
+    def __init__(self, articulation: Articulation) -> None:
+        self._articulation = articulation
+        self._cfg: ArticulationCfg = self._articulation.cfg
 
-        self._signal_signs = getattr(cfg, "plx_signal_signs")
+        self.signals = Signals(articulation.openplx_result, self._cfg.plx_cfg.signal_interface_name)
 
-        self.actuated_joints = self._initialize()
-        self.enable_joints(True)
+        self._joints: dict[str, ActuatedJoint] = {}
+        self._build_joints()
 
-    def _check_signal_sign(self, joint: str, side: SideType | None, actuator: ActuatorType) -> int:
-        """
-        Handle special case when have two actuators that should move in different directions,
-        e.g. push-pull cylinders.
-        """
+    @property
+    def joints(self) -> Mapping[str, ActuatedJoint]:
+        return self._joints
 
-        if side is None:
-            return 1
-        key = f"{joint}_{side}_{actuator}"
-        return self._signal_signs.get(key, 1)
+    def send_actuation(self, joint_action: dict[str, float]) -> None:
+        for jname, value in joint_action.items():
+            joint = self.joints.get(jname)
+            if joint is None:
+                raise KeyError(f"Joint with name {jname} not in Control Interface")
 
-    def _initialize(self) -> dict[str, ActuatedJoint]:
-        actuated_joints = {jname: ActuatedJoint(jname) for jname in self.cfg.joint_names}
+            active_actuators = joint.active_actuators
+            for act in active_actuators:
+                d = act.direction
+                self.signals.send(act.plx_signal_name, d * value)
 
-        for sig in self.signals.inputs:
-            joint, control, side, actuator = parse(sig)
 
-            # validate joint against config
-            if joint not in actuated_joints:
-                logger.warning(
-                    f"joint '{joint}' not in cfg.joint_names: {self.cfg.joint_names}"
-                )
-                continue
+    def _build_joints(self) -> None:
+        cfg = self._cfg
+        plx_cfg = cfg.plx_cfg
 
-            sign = self._check_signal_sign(joint, side, actuator) if self._signal_signs else 1
+        sim = simulation()
+        model_name = cfg.plx_model_name
 
-            aj = actuated_joints[joint]
-            if control == "motor_enable":
-                aj.enable_signals.append(sig)
-                continue
+        for joint_name in self._cfg.joint_names:
+            constraint_names = plx_cfg.joint_to_agx_constraint_mapping[joint_name]
 
-            aj.add_actuator(
-                control_type=control,
-                actuator_type=actuator,
-                actuator_signal=sig,
-                side=side,
-                sign=sign,
+            hinge_actuators: list[Actuator] = []
+            prism_actuators: list[Actuator] = []
+
+            for cname in constraint_names:
+                full_cname = f"{model_name}.{cname}"
+                constraint = sim.getConstraint(full_cname)
+                if constraint is None:
+                    raise KeyError(f"No constraint found for {full_cname!r}")
+
+                direction = plx_cfg.constraint_direction.get(cname, 1)
+
+                mc, plx_signal_string = self._find_motor(cname)
+
+                hinge = constraint.asHinge()  # type: ignore
+                prism = constraint.asPrismatic()  # type: ignore
+
+                if hinge is not None:
+                    actuator = Actuator(mc, hinge, direction, plx_signal_string)
+                    hinge_actuators.append(actuator)
+                elif prism is not None:
+                    actuator = Actuator(mc, prism, direction, plx_signal_string,)
+                    prism_actuators.append(actuator)
+                else:
+                    raise ValueError(f"joint {joint_name} has neither hinge or prismatic actuators")
+
+            self._joints[joint_name] = ActuatedJoint(
+                joint_name,
+                prismatic_actuators=prism_actuators,
+                hinge_actuators=hinge_actuators,
             )
 
-        return actuated_joints
+    def _find_motor(self, constraint_name: str) -> tuple[agx.Motor1D, str | None]:
+        sim = simulation()
+        model_name = self._cfg.plx_model_name
 
-    def enable_joints(self, enable: bool | list[bool], *joint_names: str) -> None:
-        """
-        Enable/disable motors for the given joints.
-        """
-        selected = list(joint_names) if joint_names else list(self.actuated_joints.keys())
+        motor_constraint_name = self._cfg.plx_cfg.constraint_to_motor_mapping[constraint_name]
+        base = f"{model_name}.{motor_constraint_name}"
 
-        if isinstance(enable, list):
-            if len(enable) != len(selected):
-                raise ValueError(
-                    f"'enable' length ({len(enable)}) must match number of selected joints "
-                    f"({len(selected)}): {selected}"
-                )
-            enables = enable
-        else:
-            enables = [enable] * len(selected)
+        selected_c1dof: agx.Constraint1DOF | None = None
+        selected_signal_string: str | None = None
 
-        for jname, en in zip(selected, enables):
-            aj = self.actuated_joints.get(jname)
-            if aj is None:
-                raise KeyError(
-                    f"Unknown joint '{jname}' among joints: {list(self.actuated_joints.keys())}"
-                )
+        for suffix in ("motor", "force_motor", "torque_motor"):
+            motor_name = f"{base}.{suffix}"
 
-            for sig in aj.enable_signals:
-                self.signals.send(sig, bool(en))
+            # first we check if the motor actually exists in simulation
+            c1dof: agx.Constraint1DOF | None = sim.getConstraint1DOF(motor_name)  # type: ignore
+            if c1dof is None:
+                continue
 
-    def send_actuation(self, joint_action: dict[str, float]):
-        for jname, value in joint_action.items():
-            aj = self.actuated_joints.get(jname)
-            if aj is None:
-                raise KeyError(f"Joint with name {jname} not in Control Interface")
-            for signal_name, message in aj.encode(value).items():
-                self.signals.send(signal_name, message)
+            # Try to find a open plx signal string in the signal interface
+            signal_string = self._find_input_signal_for_motor(motor_name)
+
+            # Best case: motor exists in simulation and in the signal interface
+            if signal_string is not None:
+                selected_c1dof = c1dof
+                selected_signal_string = signal_string
+                break
+
+            # No signal but motor exists
+            selected_c1dof = c1dof
+
+        if selected_c1dof is None:
+            raise ValueError(f"Constraint {constraint_name} has no corresponding motor")
+
+        mc: agx.Motor1D = selected_c1dof.getMotor1D()  # type: ignore
+
+        return mc, selected_signal_string
+
+    def _find_input_signal_for_motor(self, motor_key: str) -> str | None:
+
+        for sig_string, sig in self.signals.inputs.items():
+            sig_name = sig.getName()
+
+            motor_part, suffix = sig_name.rsplit('.', 1)
+
+            if suffix.startswith("enable"):
+                continue
+
+            if motor_key == motor_part and motor_part.endswith("motor"):
+                return sig_string
+
+        return None
+
+
+def build_scene():
+    from agxcave.agxenvs.assets.KomatsuExcavator.komatsu_excavator import KomatsuExcavator
+    from agxcave.agxenvs.assets.KomatsuExcavator.komatsu_excavator_cfg import KomatsuExcavatorCfg
+
+    excavator_cfg = KomatsuExcavatorCfg(plx_model_name="PrismaticEffortExcavator")
+    excavator = KomatsuExcavator(excavator_cfg)
+
+    ci = ControlInterface(excavator)
+    ci.send_actuation(joint_action={"bucket_tilt": 1e6})
+
+
+if __name__ == "__main__":
+    from agxPythonModules.utils.environment import init_app
+
+    init = init_app(name="__main__", scenes=[(build_scene, "1")], autoStepping=True)
