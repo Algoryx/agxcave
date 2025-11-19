@@ -3,9 +3,11 @@
 # Inspired by IsaacLab: https://github.com/isaac-sim/IsaacLab
 
 from __future__ import annotations
+from typing import Sequence
 
 import torch
 from agxcave.agxenvs import ManagerBasedEnv
+from agxcave.agxenvs.assets import Articulation
 from agxcave.agxenvs.managers.scene_entity_cfg import SceneEntityCfg
 
 
@@ -67,7 +69,8 @@ def signal_values(
     env: ManagerBasedEnv, asset_cfg: SceneEntityCfg, signal_names: list[str]
 ) -> torch.Tensor:
     asset = env.scene.assets[asset_cfg.name]
-    values = asset.signals.get_outputs(*signal_names)
+    assert isinstance(asset, Articulation)
+    values = asset.control_interface.signals.get_outputs(*signal_names)
 
     # Handle case where signals are not ready yet
     if values is None:
@@ -108,27 +111,36 @@ def robot_yaw_from_ypr(env: ManagerBasedEnv, robot_cfg: SceneEntityCfg) -> torch
 
 def joint_effort_norm(
         env: ManagerBasedEnv,
-        joint_motor_names: list[str],
+        asset_cfg: SceneEntityCfg,
+        joint_names: Sequence[str] | None = None,
         clamp: bool = False,
 ) -> torch.Tensor:
     """
     Forces/Torques in the joints normalized by max/min effort.
     """
+    robot = env.scene.assets[asset_cfg.name]
+    assert isinstance(robot, Articulation)
+
+    joint_names = robot.cfg.joint_names if joint_names is None else joint_names
+    actuated_joints = robot.control_interface.joints
+
     n_forces = []
-    for name in joint_motor_names:
-        c1d = env.sim.getConstraint1DOF(name)  # type: ignore
-        if c1d is None:
-            raise ValueError(f"Joint '{name}' is not a 1-DOF constraint or was not found.")
+    for jname in joint_names:
+        joint = actuated_joints[jname]
+        active_actuators = joint.active_actuators
 
-        jm = c1d.getMotor1D()  # type: ignore
-        force = jm.getCurrentForce()
+        a_forces = []
+        for actuator in active_actuators:
+            motor = actuator.motor
+            force = motor.getCurrentForce()
+            force_range = motor.getForceRange()
+            lo, hi = force_range.lower(), force_range.upper()
+            a_forces.append(force / lo if force < 0 else force / hi)
 
-        force_range = jm.getForceRange()
-        lo, hi = force_range.lower(), force_range.upper()
-        n_forces.append(force / lo if force < 0 else force / hi)
+        n_forces.append(sum(a_forces) / len(a_forces))
 
     t = torch.tensor(n_forces, device=env.device).unsqueeze(0)
-    return t.clamp_(-1.0, 1.0) if clamp else t  
+    return t.clamp_(-1.0, 1.0) if clamp else t
 
 
 """
