@@ -5,7 +5,7 @@
 from __future__ import annotations
 
 import logging
-from typing import List, TYPE_CHECKING, Iterable, Any
+from typing import List, TYPE_CHECKING, Iterable, Any, Literal
 from collections.abc import Sequence
 import re
 
@@ -97,65 +97,65 @@ class Articulation(AssetBase):
 
         return mass
 
-    def set_joint_positions(self, joint_positions: dict[str, float]) -> None:
+    def set_joint_positions(
+        self,
+        joint_positions: dict[str, float],
+        prefer: Literal["hinge", "prismatic"] = "prismatic",
+    ) -> None:
         """
-        Reconfigure so that the named joints take on the given positions.
+        Set joint positions by reconfiguring the AGX assembly.
 
         Parameters
         ----------
-        joint_positions : Mapping[str, float]
-            Map from joint constraint name → desired position (radians for hinges).
-
-        Raises
-        ------
-        KeyError
-            If one or more joint names are invalid.
-        RuntimeError
-            If AGX's computeTransforms fails.
+        joint_positions:
+            Mapping from joint name to target position (units depend on joint type).
+        prefer:
+            When a joint has both hinge and prismatic actuators, choose which set to use.
+            Falls back to the other type if the preferred one is missing.
         """
-        # add model name
-        prefix = f"{self.cfg.plx_model_name}"
-        constraint_positions: dict[str, float] = {}
-        mapping = self.cfg.joint_to_agx_constraint_mapping
-        if mapping is None:
-            raise AttributeError("joint_to_constraint_mapping is no initialized in cfg")
+
+        actuated_joints = self.control_interface.joints
+        pos_vec = agxUtil.ConstraintPositionVector()
 
         for jname, value in joint_positions.items():
-            constraints = mapping[jname]
-            for cname in constraints:
-                constraint_positions[f"{prefix}.{cname}"] = value
+            try:
+                joint = actuated_joints[jname]
+            except KeyError as exc:
+                raise KeyError(f"Unknown joint {jname!r} in set_joint_positions") from exc
 
-        # Check for invalid joints
-        all_constraints = {c.getName(): c for c in simulation().getConstraints()}  # type: ignore
-        missing = [jn for jn in constraint_positions if jn not in all_constraints]
-        if missing:
-            tbl = _build_joint_table(all_constraints.keys())
-            logger.error("Unknown constraint name(s) %r :\n%s", missing, tbl)
-            raise KeyError(f"Invalid joint name(s): {missing!r}")
+            if prefer == "hinge":
+                actuators = joint.hinge_actuators or joint.prismatic_actuators
+            elif prefer == "prismatic":
+                actuators = joint.prismatic_actuators or joint.hinge_actuators
+            else:
+                raise ValueError(f"Unknown 'prefer' value {prefer!r}")
+
+            if not actuators:
+                raise ValueError(f"Joint {jname!r} has no actuators")
+
+            for a in actuators:
+                c_pos = agxUtil.ConstraintPosition(a.constraint, a.direction * value)
+                pos_vec.append(c_pos)
 
         # Wrap the assembly in a Collection
         col = agxSDK.Collection()
         col.add(self._assembly)
 
-        pos_vec = agxUtil.ConstraintPositionVector()
-        for jn, pos in constraint_positions.items():
-            pos_vec.append(agxUtil.ConstraintPosition(all_constraints[jn], pos))  # type: ignore
-
         # Compute transforms
         tf_vec = agxUtil.BodyTransformVector()
         ok = self._rr.computeTransforms(col, self.ref_body, pos_vec, tf_vec)
         if not ok:
+            col.remove(self._assembly)
             raise RuntimeError("AGX Reconfiguration failed in computeTransforms")
 
         # Apply to the simulation
         self._rr.applyTransforms(col, pos_vec, tf_vec)
-
         col.remove(self._assembly)
 
         # Debug log what has moved
         logger.debug(
             "Applied transforms to joints %s (count=%d)",
-            list(constraint_positions),
+            list(joint_positions),
             len(tf_vec),  # type: ignore
         )
 
