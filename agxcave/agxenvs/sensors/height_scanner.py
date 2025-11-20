@@ -72,7 +72,7 @@ class HeightScanner(Sensor):
         if self._terrain_heights is None:
             heights_vec = self.terrain.getResizedHeightField(1, 1)
             sx, sy = self.terrain.getResolutionX(), self.terrain.getResolutionY()  # type: ignore
-            np_heights = wrap_vector_as_numpy_array(heights_vec, float).reshape((sx, sy))
+            np_heights = wrap_vector_as_numpy_array(heights_vec, float).reshape((sx, sy), order="F")
             self._terrain_heights = np_heights.copy()
         return self._terrain_heights
 
