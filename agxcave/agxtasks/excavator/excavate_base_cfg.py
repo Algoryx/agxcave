@@ -7,7 +7,7 @@ from agxcave.agxenvs.managers import RewardTermCfg
 from agxcave.agxenvs.managers import EventTermCfg
 from agxcave.agxenvs.managers import ObservationTermCfg, ObservationGroupCfg
 from agxcave.agxenvs.managers import TerminationTermCfg
-from agxcave.agxenvs.managers import JointActionTerm, JointActionCfg
+from agxcave.agxenvs.mdp.actions.actions_cfg import JointActionCfg
 from agxcave.agxenvs.managers.scene_entity_cfg import SceneEntityCfg
 from agxcave.agxenvs.sim import SimulationCfg
 from agxcave.agxenvs.scene import InteractiveSceneCfg
@@ -20,7 +20,6 @@ from agxcave.agxenvs.common import ViewerCfg
 from agxcave.agxenvs.assets.KomatsuExcavator.komatsu_excavator_cfg import (
     KOMATSU_EXCAVATOR_CFG,
 )
-import agxcave.agxenvs.assets.KomatsuExcavator.control_signals as ctrl_sgns
 from agxcave.agxenvs.terrains import TerrainModelCfg
 from agxcave.agxtasks.excavator import mdp
 
@@ -45,53 +44,19 @@ class ExcavatorSceneCfg(InteractiveSceneCfg):
     track_terrain_cm = TRACK_TERRAIN_CFG
 
 
-
 @configclass
 class ActionCfg:
-    boom = JointActionCfg(
+    joint_actions = JointActionCfg(
         asset_name="robot",
-        class_type=JointActionTerm,
-        control_signal=ctrl_sgns.boom_velocity_input,
-        scale=0.1,
-        clip=(-0.5, 0.5),
-    )
-    arm = JointActionCfg(
-        asset_name="robot",
-        class_type=JointActionTerm,
-        control_signal=ctrl_sgns.arm_velocity_input,
-        scale=0.1,
-        clip=(-0.5, 0.5),
-    )
-    bucket_curl = JointActionCfg(
-        asset_name="robot",
-        class_type=JointActionTerm,
-        control_signal=ctrl_sgns.bucket_curl_velocity_input,
-        scale=0.1,
-        clip=None,
-    )
-
-    bucket_rot: JointActionCfg | None = JointActionCfg(
-        asset_name="robot",
-        class_type=JointActionTerm,
-        control_signal=ctrl_sgns.bucket_rot_velocty_input,
-        scale=0.35,
-        clip=(-0.9, 0.9),
-    )
-    bucket_tilt: JointActionCfg | None = JointActionCfg(
-        asset_name="robot",
-        class_type=JointActionTerm,
-        control_signal=ctrl_sgns.bucket_tilt_velocity_input,
-        scale=0.1,
+        scale={"boom": 0.1, "arm": 0.1, "bucket_curl": 0.1, "bucket_rot": 0.35, "bucket_tilt": 0.1},
+        clip={"boom": (-0.5, 0.5), "arm": (-0.5, 0.5), "bucket_rot": (-0.9, 0.9)},
     )
 
 
 @configclass
 class RewardsCfg:
-    dummy_reward = RewardTermCfg(
-        func=mdp.dummy_reward,
-        weight=1.0,
-        params={}
-    )
+    dummy_reward = RewardTermCfg(func=mdp.dummy_reward, weight=1.0, params={})
+
 
 @configclass
 class ObservationsCfg:
@@ -148,15 +113,14 @@ class ObservationsCfg:
                 "robot_cfg": SceneEntityCfg(name="robot"),
             },
         )
-        last_action = ObservationTermCfg(
-            func=mdp.last_action
-        )
+        last_action = ObservationTermCfg(func=mdp.last_action)
 
         def __post_init__(self):
             # Keep images separate, not concatenated
             self.concatenate_terms = True
 
     policy: PolicyCfg = PolicyCfg()
+
 
 @configclass
 class TerminationsCfg:
@@ -166,6 +130,7 @@ class TerminationsCfg:
         time_out=True,
         params={"limit": 600},
     )
+
 
 @configclass
 class EventsCfg:
@@ -183,6 +148,7 @@ class EventsCfg:
             },
         },
     )
+
 
 @configclass
 class ExcavatorBaseEnvCfg(ManagerBasedEnvCfg):

@@ -28,8 +28,8 @@ class JointActionTerm(ActionTerm):
     def _to_tensor(self, item):
         return torch.tensor(item, device=self.device).expand(self.action_dim)
 
-    def process_actions(self, action: torch.Tensor):
-        self.raw.copy_(action)
+    def process_actions(self, actions: torch.Tensor):
+        self.raw.copy_(actions)
         self.proc.copy_(self.raw * self.cfg.scale + self.cfg.offset)
         if self.cfg.clip is not None:
             torch.clamp(self.proc, self.cfg.clip[0], self.cfg.clip[1], out=self.proc)
@@ -40,4 +40,3 @@ class JointActionTerm(ActionTerm):
     @property
     def action_dim(self) -> int:
         return self._num_joints
-
