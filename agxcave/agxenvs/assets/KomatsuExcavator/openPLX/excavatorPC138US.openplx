@@ -35,6 +35,9 @@ ExcavatorHinge is Physics3D.System:
         enabled: false
         charges: main_hinge.charges
 
+    range is Physics3D.Interactions.RotationalRange:
+        charges: main_hinge.charges
+
 KomatsuExcavator is KomatsuExcavatorBasic:
 
     local_transform.position.z: 0.1
@@ -95,40 +98,61 @@ KomatsuExcavator is KomatsuExcavatorBasic:
             end: 0.13209
 
     # ------ front attachment Hinges ------
+
+# PrismaticVelocityExcavator.LeftBoomPrismatic         : (-0.6324190308786378, 0.23581570706946106)
+# PrismaticVelocityExcavator.RightBoomPrismatic        : (-0.632418606504959, 0.2358118297847629)
+# PrismaticVelocityExcavator.BoomHingeLeft             : (-1.402114100898503, 0.6112885278198396)
+# PrismaticVelocityExcavator.BoomHingeRight            : (-0.6112885278800749, 1.4021141008399471)
+# PrismaticVelocityExcavator.ArmPrismatic              : (-0.6531753201966013, 0.5236612798781486)
+# PrismaticVelocityExcavator.ArmHinge                  : (-1.0418639188105314, 1.0905945489805797)
+# PrismaticVelocityExcavator.BucketPrismatic           : (-0.6090160262308377, 0.2778193675973351)
+# PrismaticVelocityExcavator.BucketHinge               : (-1.3963560185076194, 1.0957689027844009)
+
+
     BoomHingeRight:
         angle_output.enabled: true
         angular_velocity_output.enabled: true
     right_boom_hinge is ExcavatorHinge:
         main_hinge: BoomHingeRight
+        range:
+            start: -0.6
+            end: 1.4
 
     BoomHingeLeft:
         angle_output.enabled: true
         angular_velocity_output.enabled: true
     left_boom_hinge is ExcavatorHinge:
         main_hinge: BoomHingeLeft
+        range:
+            start: -1.4
+            end: 0.6
 
     ArmHinge:
         angle_output.enabled: true
         angular_velocity_output.enabled: true
     arm_hinge is ExcavatorHinge:
         main_hinge: ArmHinge
+        range:
+            start: -1.041
+            end: 1.090
 
     BucketHinge:
         angle_output.enabled: true
         angular_velocity_output.enabled: true
     bucket_hinge is ExcavatorHinge:
         main_hinge: BucketHinge
+        range:
+            start: -1.396
+            end: 1.095
 
     TiltRotHinge:
         angle_output.enabled: true
         angular_velocity_output.enabled: true
     bucket_rot_hinge is ExcavatorHinge:
         main_hinge: TiltRotHinge
-
-    boom_rot_range is Physics3D.Interactions.RotationalRange:
-        charges: BoomHingeRight.charges
-        start: -0.6
-        end: 1.4
+        range:
+            start: Math.PI
+            end: -Math.PI
 
     # ------ Chassis slew ------
     RotCenterHinge:
@@ -137,6 +161,9 @@ KomatsuExcavator is KomatsuExcavatorBasic:
     body_rot_hinge is ExcavatorHinge:
         main_hinge: RotCenterHinge
         motor.enabled: true  # let this motor always be enabled
+        range:
+            start: Math.PI
+            end: -Math.PI
 
     # ------ Drive, tracks, and shovel ------
     right_track_motor is Physics3D.Interactions.RotationalVelocityMotor:
