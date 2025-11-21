@@ -2,12 +2,12 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 import torch
-from agxcave.agxenvs import ManagerBasedEnv
 from agxcave.agxenvs.assets import Articulation
 from agxcave.agxenvs.managers.action_manager import ActionTerm
 
 if TYPE_CHECKING:
     from . import actions_cfg
+    from agxcave.agxenvs import ManagerBasedEnv
 
 
 class JointAction(ActionTerm):
@@ -29,9 +29,10 @@ class JointAction(ActionTerm):
         asset_joints = self._asset.control_interface.joints
 
         # Always build a new dict, in the desired order
-        joint_names = cfg.joint_names or asset_joints.keys()
+        joint_names = tuple(cfg.joint_names or asset_joints.keys())
         self._joints = {jname: asset_joints[jname] for jname in joint_names}
         self._num_joints = len(self._joints)
+        self._joint_names = joint_names
 
         # create tensors for raw and processed actions
         self._raw_actions = torch.zeros(self.action_dim, device=self.device)
@@ -46,14 +47,14 @@ class JointAction(ActionTerm):
         else:
             raise ValueError(f"Unsupported scale type: {type(cfg.scale)} among float and dict.")
 
-        # parse scale
+        # parse offset
         if isinstance(cfg.offset, (float, int)):
             self._offset = float(cfg.offset)
-        elif isinstance(cfg.scale, dict):
+        elif isinstance(cfg.offset, dict):
             offset_vals = [float(cfg.offset.get(name, 0)) for name in self._joints.keys()]
             self._offset = torch.tensor(offset_vals, device=self.device)
         else:
-            raise ValueError(f"Unsupported offset type: {type(cfg.scale)} among float and dict.")
+            raise ValueError(f"Unsupported offset type: {type(cfg.offset)} among float and dict.")
 
         # parse clip
         if cfg.clip is not None:
@@ -72,6 +73,10 @@ class JointAction(ActionTerm):
     @property
     def processed_actions(self) -> torch.Tensor:
         return self._processed_actions
+
+    @property
+    def joint_names(self) -> tuple[str, ...]:
+        return self._joint_names
 
     def process_actions(self, actions: torch.Tensor) -> None:
         self._raw_actions[:] = actions

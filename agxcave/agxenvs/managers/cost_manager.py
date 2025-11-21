@@ -1,9 +1,9 @@
 from __future__ import annotations
 
-import torch
-from prettytable import PrettyTable
 from collections.abc import Sequence
 from typing import TYPE_CHECKING
+import torch
+from prettytable import PrettyTable
 
 from agxcave.agxenvs.managers.manager_base import ManagerBase, ManagerTermBase
 from agxcave.agxenvs.managers.manager_term_cfg import CostTermCfg
@@ -70,7 +70,7 @@ class CostManager(ManagerBase):
             self._step_cost[name] = r / dt if dt != 0 else 0.0
         return self._cost_buf
 
-    def get_active_iterable_terms(self, env_idx: int) -> Sequence[tuple[str, list[float]]]:
+    def get_active_iterable_terms(self) -> Sequence[tuple[str, list[float]]]:
         # env_idx ignored in single-env
         return [(name, [self._step_cost[name]]) for name in self._term_names]
 

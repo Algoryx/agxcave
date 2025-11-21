@@ -2,10 +2,9 @@
 # Viktor Wiberg | viktor.wiberg@algoryx.com
 
 import agxSDK
-from agxcave.agxenvs.ui.teleop_cfg import (
-    JoystickControlCfg,
-    KeyboardControlCfg,
-)
+
+from agxcave.agxenvs import ManagerBasedEnvCfg
+from agxcave.agxenvs.ui.teleop_cfg import JoystickControlCfg, KeyboardControlCfg
 from agxcave.agxenvs.utils.configclass import configclass
 from agxcave.agxenvs.scene.scene_decorator_cfg import SceneDecoratorCfg as BaseSceneDecoratorCfg
 from agxcave.agxenvs.utils.teleoperation_utils import (
@@ -74,35 +73,35 @@ class JoystickTeleoperationCfg:
         joint_mappings={
             "boom": JoystickControlCfg.JointAxisMappingCfg(
                 axis_id=1,
-                doc="Boom – left stick up/down",
+                doc="Boom - left stick up/down",
                 max_value=0.5,
                 min_value=-0.5,
                 deadzone=0.1,
             ),
             "arm": JoystickControlCfg.JointAxisMappingCfg(
                 axis_id=0,
-                doc="Arm – left stick left/right",
+                doc="Arm - left stick left/right",
                 max_value=1.0,
                 min_value=-1.0,
                 deadzone=0.1,
             ),
             "bucket_curl": JoystickControlCfg.JointAxisMappingCfg(
                 axis_id=4,  # change to 5 if your pad reports RT on axis 5
-                doc="Bucket curl – RT",
+                doc="Bucket curl - RT",
                 max_value=1.0,
                 min_value=-1.0,  # trigger is one-sided
                 deadzone=0.1,
             ),
             "bucket_rot": JoystickControlCfg.JointAxisMappingCfg(
                 axis_id=3,  # right stick left/right
-                doc="Bucket rotation – right stick left/right",
+                doc="Bucket rotation - right stick left/right",
                 max_value=1.0,
                 min_value=-1.0,
                 deadzone=0.1,
             ),
             "bucket_tilt": JoystickControlCfg.JointAxisMappingCfg(
                 hat_axis="y",  # D-pad up/down for discrete control
-                doc="Bucket tilt – D-pad up/down",
+                doc="Bucket tilt - D-pad up/down",
                 max_value=0.5,
                 min_value=-0.5,
             ),
@@ -110,7 +109,7 @@ class JoystickTeleoperationCfg:
     )
 
 
-def create_env_cfg_with_teleoperation(cfg, device_type: str = "joystick"):
+def create_env_cfg_with_teleoperation(cfg: ManagerBasedEnvCfg, device_type: str = "joystick"):
     """Create rock capturing configuration with teleoperation support.
 
     Args:

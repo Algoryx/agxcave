@@ -3,12 +3,14 @@
 # Inspired by IsaacLab: https://github.com/isaac-sim/IsaacLab
 
 from __future__ import annotations
-from typing import Sequence
+from typing import Sequence, TYPE_CHECKING
 
 import torch
-from agxcave.agxenvs import ManagerBasedEnv
 from agxcave.agxenvs.assets import Articulation
 from agxcave.agxenvs.managers.scene_entity_cfg import SceneEntityCfg
+
+if TYPE_CHECKING:
+    from agxcave.agxenvs import ManagerBasedEnv
 
 
 def camera_rgb(env, camera_cfg: SceneEntityCfg) -> torch.Tensor:

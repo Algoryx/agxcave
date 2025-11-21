@@ -1,6 +1,7 @@
 # Karam Daaboul | daaboul@fzi.de
 
 from __future__ import annotations
+
 import pygame
 import numpy as np
 
@@ -14,14 +15,13 @@ class JoystickControl(TeleopDeviceBase):
         pygame.init()
         if pygame.joystick.get_count() == 0:
             raise RuntimeError(
-                "No joystick detected – please connect a controller."
+                "No joystick detected - please connect a controller."
             )
         self._joy = pygame.joystick.Joystick(0)
         self._joy.init()
         self._human_on = True
 
         self._value = {j: 0.0 for j in self.cfg.joint_mappings}
-        self._terminate_episode = False
 
         self._trigger_axes = []
         pygame.event.pump()
@@ -35,7 +35,6 @@ class JoystickControl(TeleopDeviceBase):
         self._terminate_episode = False
 
     def get_action(self) -> np.ndarray:
-        pygame.event.pump()
         for evt in pygame.event.get():
             if evt.type == pygame.QUIT:
                 self._should_close = True

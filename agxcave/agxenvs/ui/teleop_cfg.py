@@ -1,8 +1,7 @@
-# Karam Daaboul | daaboul@fzi.de
 
 from dataclasses import MISSING
 from agxcave.agxenvs.utils.configclass import configclass
-from typing import Optional
+
 
 @configclass
 class KeyboardControlCfg:
@@ -25,15 +24,16 @@ class JoystickControlCfg:
     @configclass
     class JointAxisMappingCfg:
         # --- For Analog Stick/Trigger Control ---
-        axis_id: Optional[int] = None       # The axis number for analog control.
+        axis_id: int | None = None       # The axis number for analog control.
         deadzone: float = 0.10
         # --- For D-Pad (Hat Switch) Control ---
-        hat_axis: Optional[str] = None      # 'x' or 'y' for D-Pad control.
+        hat_axis: str | None = None      # 'x' or 'y' for D-Pad control.
         increment: float = 0.05             # Step size for D-Pad.
         # --- Common parameters ---
         max_value: float = 1.0
         min_value: float = -1.0
         doc: str = ""
+
     joint_mappings: dict[str, JointAxisMappingCfg] = MISSING
 
 @configclass

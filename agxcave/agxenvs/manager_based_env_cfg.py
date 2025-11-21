@@ -1,9 +1,8 @@
 # Karam Daaboul | daaboul@fzi.de
 # Inspired by IsaacLab: https://github.com/isaac-sim/IsaacLab
 
-from agxcave.agxenvs.utils.configclass import configclass
-from typing import Any, Optional
 from dataclasses import MISSING
+from agxcave.agxenvs.utils.configclass import configclass
 
 from agxcave.agxenvs.sim import SimulationCfg
 from agxcave.agxenvs.scene import InteractiveSceneCfg
@@ -26,8 +25,8 @@ class ManagerBasedEnvCfg:
     commands: object | None = None
     curriculums: object | None = None
     teleoperation: object | None = None
-    seed: Optional[int] = None
-    
+    seed: int | None = None
+
     def validate(self):
         assert self.scene is not None,        "scene cfg required"
         assert self.observations is not None, "observations cfg required"

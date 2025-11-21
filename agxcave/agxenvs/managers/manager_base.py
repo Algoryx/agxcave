@@ -3,12 +3,12 @@
 
 from __future__ import annotations
 
-import torch
 import copy
 import inspect
 from abc import ABC, abstractmethod
 from typing import TYPE_CHECKING, Any
 from collections.abc import Sequence
+import torch
 
 from agxcave.agxenvs.utils.string import string_to_callable, resolve_matching_names
 from .manager_term_cfg import ManagerTermBaseCfg
@@ -38,7 +38,7 @@ class ManagerTermBase(ABC):
 
     # main interface --------------------------------------------------------
     def __call__(self, *args, **kwargs) -> Any:
-        """Compute and return the term’s value."""
+        """Compute and return the term's value."""
         raise NotImplementedError
 
 
@@ -64,7 +64,7 @@ class ManagerBase(ABC):
         """Names of active terms handled by this manager."""
         raise NotImplementedError
 
-    def reset(self, env_ids: Sequence[int] | None = None) -> dict[str, float]:
+    def reset(self) -> dict[str, float]:
         """Reset the manager state; return logging info."""
         return {}
 
@@ -77,7 +77,7 @@ class ManagerBase(ABC):
         return resolve_matching_names(name_keys, all_names)[1]
 
     @abstractmethod
-    def get_active_iterable_terms(self, env_idx: int) -> Sequence[tuple[str, Sequence[float]]]:
+    def get_active_iterable_terms(self) -> Sequence[tuple[str, Sequence[float]]]:
         """Return iterable of (term_name, values) for a given env index."""
         raise NotImplementedError
 

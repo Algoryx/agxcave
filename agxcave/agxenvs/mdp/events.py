@@ -1,17 +1,17 @@
 # Karam Daaboul | daaboul@fzi.de
 # Viktor Wiberg | viktor.wiberg@algoryx.com
 # Inspired by IsaacLab: https://github.com/isaac-sim/IsaacLab
+from __future__ import annotations
 
 import random
 import logging
-from typing import Dict, Tuple, Any
+from typing import Dict, Tuple, Any, TYPE_CHECKING
 from dataclasses import fields
 import numpy as np
 
 import agx
 
 from agxcave.agxenvs.managers.scene_entity_cfg import SceneEntityCfg
-from agxcave.agxenvs.manager_based_env import ManagerBasedEnv
 from agxcave.agxenvs.assets import MeshObject
 from agxcave.agxenvs.assets import Articulation
 from agxcave.agxenvs.scene.materials.material import TerrainBulkPropertiesCfg
@@ -21,6 +21,9 @@ from agxcave.agxenvs.scene.materials.contact_material_cfg import (
 )
 from agxcave.agxenvs.scene.materials.material import set_material_parameters_from_cfg
 from agxcave.agxenvs.mdp.utils import extract_non_none_params
+
+if TYPE_CHECKING:
+    from agxcave.agxenvs.manager_based_env import ManagerBasedEnv
 
 
 logger = logging.getLogger(__name__)

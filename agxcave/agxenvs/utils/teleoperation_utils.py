@@ -1,48 +1,69 @@
-# Karam Daaboul | daaboul@fzi.de
+from __future__ import annotations
+
+from typing import TYPE_CHECKING, Protocol, Any
+from dataclasses import is_dataclass, fields
+from agxcave.agxenvs.mdp.actions.actions_cfg import JointActionCfg
+from agxcave.agxenvs.mdp.actions.joint_actions import JointAction
+
+if TYPE_CHECKING:
+    from agxcave.agxenvs import ManagerBasedEnv
+    from agxcave.agxenvs import ManagerBasedEnvCfg
 
 
-def filter_teleoperation_by_actions(teleop_cfg, action_manager_cfg):
+class HasJointMappings(Protocol):
+    joint_mappings: dict[str, Any]
+
+
+def filter_teleoperation_by_actions(
+    env: ManagerBasedEnv,
+    teleop_cfg: HasJointMappings,
+) -> HasJointMappings:
     """Filter teleoperation configuration to match available actions.
 
-    Args:
-        teleop_cfg: Teleoperation configuration
-        action_manager_cfg: Action manager configuration
+    Parameters
+    ----------
+    env:
+        The environment containing the action manager and action config.
+    teleop_cfg:
+        Teleoperation *device* config (e.g. JoystickControlCfg/KeyboardControlCfg)
+        that must have a `joint_mappings` attribute.
 
-    Returns:
-        Filtered teleoperation configuration
+    Returns
+    -------
+    The same teleop_cfg instance, with `joint_mappings` filtered in-place.
     """
-    # Get the list of available action names from action manager
-    available_actions = []
-    for attr_name in dir(action_manager_cfg):
-        if not attr_name.startswith("_") and hasattr(action_manager_cfg, attr_name):
-            attr_value = getattr(action_manager_cfg, attr_name)
-            if attr_value is not None:  # Only include non-None actions
-                available_actions.append(attr_name)
+    action_cfg = env.cfg.actions
+    assert is_dataclass(action_cfg)
+    assert is_dataclass(teleop_cfg)
 
-    # Filter joint mappings to only include available actions
-    if hasattr(teleop_cfg, "joystick_control"):
-        original_mappings = teleop_cfg.joystick_control.joint_mappings
-        filtered_mappings = {
-            joint_name: mapping
-            for joint_name, mapping in original_mappings.items()
-            if joint_name in available_actions
-        }
-        teleop_cfg.joystick_control.joint_mappings = filtered_mappings
+    # determine which action exist
+    available_actions: list[str] = []
 
-    if hasattr(teleop_cfg, "keyboard_control"):
-        original_mappings = teleop_cfg.keyboard_control.joint_mappings
-        filtered_mappings = {
-            joint_name: mapping
-            for joint_name, mapping in original_mappings.items()
-            if joint_name in available_actions
-        }
-        teleop_cfg.keyboard_control.joint_mappings = filtered_mappings
+    for field in fields(action_cfg):
+        name = field.name
+        action_term_cfg = getattr(action_cfg, name)
 
+        if isinstance(action_term_cfg, JointActionCfg):
+            term = env.action_manager.get_term(name)
+            assert isinstance(term, JointAction)
+            # Use the joint names in the order the action term uses
+            available_actions = list(term.joint_names)
+            break
+
+        available_actions.append(name)
+
+    joint_mappings = teleop_cfg.joint_mappings
+    filtered_mappings = {
+        joint_name: mapping
+        for joint_name, mapping in joint_mappings.items()
+        if joint_name in available_actions
+    }
+    teleop_cfg.joint_mappings = filtered_mappings
     return teleop_cfg
 
 
 def create_env_cfg_with_teleoperation(
-    cfg,
+    cfg: ManagerBasedEnvCfg,
     teleop_cfg_keyboard,
     teleop_cfg_joystick,
     scene_decorator_cfg,
@@ -77,7 +98,6 @@ def create_env_cfg_with_teleoperation(
             "Must be 'keyboard', 'joystick', or None."
         )
 
-    # Filter teleoperation to match available actions
-    cfg.teleoperation = filter_teleoperation_by_actions(teleop_cfg, cfg.actions)
+    cfg.teleoperation = teleop_cfg
 
     return cfg

@@ -1,12 +1,12 @@
 from __future__ import annotations
 
-import torch
 from abc import abstractmethod
-from typing import Any, Sequence, Dict
+from typing import Any, Sequence, Dict, TYPE_CHECKING
 from prettytable import PrettyTable
+
+import torch
 import gymnasium as gym
 import numpy as np
-from typing import TYPE_CHECKING
 
 from agxcave.agxenvs.assets.asset_base import AssetBase
 from agxcave.agxenvs.managers.manager_base import ManagerBase, ManagerTermBase
@@ -147,6 +147,17 @@ class ActionManager(ManagerBase):
             terms.append((name, vals))
             idx += d
         return terms
+
+    def get_term(self, name: str) -> ActionTerm:
+        """Returns the action term with the specified name.
+
+        Args:
+            name: The name of the action term.
+
+        Returns:
+            The action term with the specified name.
+        """
+        return self._terms[name]
 
     def _prepare_terms(self):
         """Instantiate action terms from the cfg.
