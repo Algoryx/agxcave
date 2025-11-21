@@ -35,7 +35,7 @@ class ControlInterface:
             active_actuators = joint.active_actuators
             for act in active_actuators:
                 d = act.direction
-                self.signals.send(act.plx_signal_name, d * value)
+                self.signals.send(act.plx_signal_name, float(d * value))
 
 
     def _build_joints(self) -> None:
