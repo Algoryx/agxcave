@@ -37,7 +37,6 @@ class ControlInterface:
                 d = act.direction
                 self.signals.send(act.plx_signal_name, float(d * value))
 
-
     def _build_joints(self) -> None:
         cfg = self._cfg
         plx_cfg = cfg.plx_cfg
@@ -57,18 +56,32 @@ class ControlInterface:
                 if constraint is None:
                     raise KeyError(f"No constraint found for {full_cname!r}")
 
-                direction = plx_cfg.constraint_direction.get(cname, 1)
+                direction = plx_cfg.agx_constraint_direction.get(cname, 1)
 
                 mc, plx_signal_string = self._find_motor(cname)
+
+                rng = self._find_range(cname)
 
                 hinge = constraint.asHinge()  # type: ignore
                 prism = constraint.asPrismatic()  # type: ignore
 
                 if hinge is not None:
-                    actuator = Actuator(mc, hinge, direction, plx_signal_string)
+                    actuator = Actuator(
+                        motor=mc,
+                        constraint=hinge,
+                        direction=direction,
+                        plx_signal_name=plx_signal_string,
+                        range_limit=rng,
+                    )
                     hinge_actuators.append(actuator)
                 elif prism is not None:
-                    actuator = Actuator(mc, prism, direction, plx_signal_string,)
+                    actuator = Actuator(
+                        motor=mc,
+                        constraint=prism,
+                        direction=direction,
+                        plx_signal_name=plx_signal_string,
+                        range_limit=rng,
+                    )
                     prism_actuators.append(actuator)
                 else:
                     raise ValueError(f"joint {joint_name} has neither hinge or prismatic actuators")
@@ -83,7 +96,7 @@ class ControlInterface:
         sim = simulation()
         model_name = self._cfg.plx_model_name
 
-        motor_constraint_name = self._cfg.plx_cfg.constraint_to_motor_mapping[constraint_name]
+        motor_constraint_name = self._cfg.plx_cfg.agx_to_plx_constraint_mapping[constraint_name]
         base = f"{model_name}.{motor_constraint_name}"
 
         selected_c1dof: agx.Constraint1DOF | None = None
@@ -116,12 +129,25 @@ class ControlInterface:
 
         return mc, selected_signal_string
 
+    def _find_range(self, constraint_name: str) -> tuple[float, float]:
+        sim = simulation()
+        model_name = self._cfg.plx_model_name
+        plx_name = self._cfg.plx_cfg.agx_to_plx_constraint_mapping[constraint_name]
+        plx_base_name = f"{model_name}.{plx_name}.range"
+
+        c1dof: agx.Constraint1DOF | None = sim.getConstraint1DOF(plx_base_name)  # type: ignore
+        if c1dof is None:
+            return (-float("inf"), float("inf"))
+
+        rng: agx.RangeReal = c1dof.getRange1D().getRange()
+        return (rng.lower(), rng.upper())
+
     def _find_input_signal_for_motor(self, motor_key: str) -> str | None:
 
         for sig_string, sig in self.signals.inputs.items():
             sig_name = sig.getName()
 
-            motor_part, suffix = sig_name.rsplit('.', 1)
+            motor_part, suffix = sig_name.rsplit(".", 1)
 
             if suffix.startswith("enable"):
                 continue

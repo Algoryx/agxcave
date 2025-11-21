@@ -311,6 +311,7 @@ class RockCurriculumCfg:
     excavator_position = CurriculumTermCfg(
         func=mdp.ExcavatorPositionCurriculum,
         params={
+            "robot_cfg" : SceneEntityCfg(name="robot"),
             "start_steps_per_env": 40_000,
             "end_steps_per_env": 200_000,
         },

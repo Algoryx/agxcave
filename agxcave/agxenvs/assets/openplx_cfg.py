@@ -11,5 +11,5 @@ class OpenplxCfg:
     signal_interface_name: str = MISSING
 
     joint_to_agx_constraint_mapping: dict[str, tuple[str, ...]] = MISSING
-    constraint_to_motor_mapping: dict[str, str] = MISSING
-    constraint_direction: dict[str, int] = {}
+    agx_to_plx_constraint_mapping: dict[str, str] = MISSING
+    agx_constraint_direction: dict[str, int] = {}

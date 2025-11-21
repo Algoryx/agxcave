@@ -40,11 +40,11 @@ class KomatsuExcavatorCfg(ArticulationCfg):
             "bucket_rot": ("TiltRotHinge",),
             "bucket_tilt": ("LeftTiltPrismatic", "RightTiltPrismatic"),
         },
-        constraint_direction={
+        agx_constraint_direction={
             "BoomHingeRight": -1,
             "RightTiltPrismatic": -1,
         },
-        constraint_to_motor_mapping={
+        agx_to_plx_constraint_mapping={
             "RightBoomPrismatic": "right_boom_cyl",
             "LeftBoomPrismatic": "left_boom_cyl",
             "BoomHingeRight": "right_boom_hinge",
