@@ -6,6 +6,7 @@ import agxcave.agxtasks
 all_envs = set(gym.registry.keys())
 
 from . import train_cli
+from . import random_agent_cli
 
 def list_tasks():
     print("\nRegistered AGXCave tasks:\n")
@@ -34,6 +35,14 @@ def main():
     train_parser.add_argument("--video_freq", type=int, default=None, help="Record evaluation video every N steps")
     train_parser.add_argument("--video_episodes", type=int, default=1, help="Number of episodes per video evaluation")
     train_parser.set_defaults(func=lambda args: train_cli.main(**vars(args)))
+
+    # random agent
+    random_agent_parser = subparsers.add_parser("random-agent", help="Run training")
+    random_agent_parser.add_argument("task", type=str, default=None, help="Name of the task.")
+    random_agent_parser.add_argument("--headless", action="store_true", help="Run simulation in headless mode")
+    random_agent_parser.add_argument("--num_episodes", type=int, default=10, help="Run simulation in headless mode")
+    random_agent_parser.set_defaults(func=lambda args: random_agent_cli.main(**vars(args)))
+
 
     args = parser.parse_args()
     args.func(args)
