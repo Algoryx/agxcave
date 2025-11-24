@@ -38,11 +38,8 @@ def main():
 
     # random agent
     random_agent_parser = subparsers.add_parser("random-agent", help="Run training")
-    random_agent_parser.add_argument("task", type=str, default=None, help="Name of the task.")
-    random_agent_parser.add_argument("--headless", action="store_true", help="Run simulation in headless mode")
-    random_agent_parser.add_argument("--num_episodes", type=int, default=10, help="Run simulation in headless mode")
+    random_agent_parser = random_agent_cli.configure_parser(random_agent_parser)
     random_agent_parser.set_defaults(func=lambda args: random_agent_cli.main(**vars(args)))
-
 
     args = parser.parse_args()
     args.func(args)

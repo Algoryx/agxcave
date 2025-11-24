@@ -8,21 +8,11 @@ logging.basicConfig(level=logging.INFO, force=True)
 
 logger = logging.getLogger(__name__)
 
-# parser = argparse.ArgumentParser()
-# parser.add_argument(
-#     "--task", type=str, required=True, help="Name of the gym environment (e.g., AgxCave-Rock-Capturing-v0)"
-# )
-# parser.add_argument("--num_episodes", type=int, default=5, help="Number of episodes to run")
-# parser.add_argument("--headless", action="store_true", default=False, help="Run in headless mode")
-# parser.add_argument(
-#     "agx_args",
-#     nargs=argparse.REMAINDER,
-#     help=(
-#         "All remaining flags after '--' go to AGX. \n"
-#         "For example: -- --useShadows --captureVideo 1. \n"
-#         "See agxViewer --help for available agx args."
-#     ),
-# )
+def configure_parser(parser: argparse.ArgumentParser) -> argparse.ArgumentParser:
+    parser.add_argument("task", type=str, default=None, help="Name of the task.")
+    parser.add_argument("--headless", action="store_true", help="Run simulation in headless mode")
+    parser.add_argument("--num_episodes", type=int, default=10, help="Run simulation in headless mode")
+    return parser
 
 def main(task: str, headless: bool = False, num_episodes: int = 10, **kwargs):
     print(task, headless, num_episodes, kwargs)
@@ -53,4 +43,6 @@ def main(task: str, headless: bool = False, num_episodes: int = 10, **kwargs):
 
 
 if __name__ == "__main__":
-    main()
+    parser = argparse.ArgumentParser()
+    parser = configure_parser(parser)
+    main(**vars(parser.parse_args()))
