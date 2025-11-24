@@ -27,11 +27,17 @@ class ActuatedJoint:
 
     @property
     def range_limit(self) -> tuple[float, float]:
+        """Return the joint range as the union of all active actuator ranges."""
         active = self.active_actuators
-
-        lo, hi = active[0].range_limit
-        for a in active[1:]:
-            l, h = a.range_limit
-            lo = min(lo, l)
-            hi = max(hi, h)
+        lo = min(a.range_limit[0] for a in active)
+        hi = max(a.range_limit[1] for a in active)
         return (lo, hi)
+
+    def __str__(self) -> str:
+        lo, hi = self.range_limit
+        return (
+            f"ActuatedJoint(name={self.name!r}, "
+            f"range=({lo: .3g}, {hi: .3g}), "
+            f"actuators={len(self.actuators)}, "
+            f"active={len(self.active_actuators)})"
+        )
