@@ -3,7 +3,9 @@ from __future__ import annotations
 from typing import TYPE_CHECKING, Protocol, Any
 from dataclasses import is_dataclass, fields
 from agxcave.agxenvs.mdp.actions.actions_cfg import JointActionCfg
+from agxcave.agxenvs.mdp.actions.actions_cfg import VehicleActionCfg
 from agxcave.agxenvs.mdp.actions.joint_actions import JointAction
+from agxcave.agxenvs.mdp.actions.vehicle_actions import VehicleAction
 
 if TYPE_CHECKING:
     from agxcave.agxenvs import ManagerBasedEnv
@@ -37,7 +39,7 @@ def filter_teleoperation_by_actions(
     assert is_dataclass(teleop_cfg)
 
     # determine which action exist
-    available_actions: list[str] = []
+    available: set[str] = set()
 
     for field in fields(action_cfg):
         name = field.name
@@ -46,17 +48,19 @@ def filter_teleoperation_by_actions(
         if isinstance(action_term_cfg, JointActionCfg):
             term = env.action_manager.get_term(name)
             assert isinstance(term, JointAction)
-            # Use the joint names in the order the action term uses
-            available_actions = list(term.joint_names)
-            break
+            available.update(term.joint_names)
 
-        available_actions.append(name)
+        elif isinstance(action_term_cfg, VehicleActionCfg):
+            term = env.action_manager.get_term(name)
+            assert isinstance(term, VehicleAction)
+            available.update(term.command_names)
+
 
     joint_mappings = teleop_cfg.joint_mappings
     filtered_mappings = {
         joint_name: mapping
         for joint_name, mapping in joint_mappings.items()
-        if joint_name in available_actions
+        if joint_name in available
     }
     teleop_cfg.joint_mappings = filtered_mappings
     return teleop_cfg

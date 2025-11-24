@@ -85,7 +85,8 @@ class Forwarder895(Articulation):
 
         # Reference body for reconfiguration and bucket for convenience
         self.ref_body = self._assembly.getRigidBody(
-            f"{self.cfg.plx_model_name}.FrontFrame")  # type: ignore
+            f"{self.cfg.plx_model_name}.FrontFrame"
+        )  # type: ignore
         self.tool = EndEffector(f"{self.cfg.plx_model_name}.Gripper", "gripper_material")
 
         self.engine_control = EngineControl(self.control_interface.signals, self.imu)
@@ -121,6 +122,26 @@ class Forwarder895(Articulation):
             self.sim.stepForward()
 
         self._set_locked_at_zero_speed(False)
+
+    def apply_vehicle_command(self, cmd: dict[str, float]) -> None:
+        speed = cmd.get("speed", 0.0)
+        steering = cmd.get("steering", 0.0)
+
+        # drive
+        self.engine_control.set_target_speed(speed)
+        angular_speed = speed / self.bogies[0].wheel_radius  # type: ignore
+
+        final_ratio = float(np.prod([6.0, 3.0]))
+        self.control_interface.signals.send(
+            "engine_velocity_input", abs(final_ratio * angular_speed)
+        )
+        if speed < 0:
+            self.control_interface.signals.send("gear_input", -1)
+        elif speed > 0:
+            self.control_interface.signals.send("gear_input", 1)
+
+        # steering
+        self.control_interface.signals.send("articulation_hinge_velocity_input", -steering)
 
     def configure_friction_model(self, cm: agx.ContactMaterial):
         solve_type = agx.FrictionModel.DIRECT
