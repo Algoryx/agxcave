@@ -3,10 +3,10 @@
 
 from __future__ import annotations
 
-import torch
+from typing import TYPE_CHECKING
 from collections.abc import Sequence
 from prettytable import PrettyTable
-from typing import TYPE_CHECKING
+import torch
 
 from .manager_base import ManagerBase, ManagerTermBase
 from .manager_term_cfg import CurriculumTermCfg
@@ -134,7 +134,7 @@ class CurriculumManager(ManagerBase):
             state = term_cfg.func(self._env, **term_cfg.params)
             self._curriculum_state[name] = state
 
-    def get_active_iterable_terms(self, env_idx: int) -> Sequence[tuple[str, Sequence[float]]]:
+    def get_active_iterable_terms(self) -> Sequence[tuple[str, Sequence[float]]]:
         """Returns the active terms as iterable sequence of tuples.
 
         The first element of the tuple is the name of the term and the second element is the raw value(s) of the term.

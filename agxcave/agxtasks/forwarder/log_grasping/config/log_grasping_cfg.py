@@ -15,10 +15,8 @@ from agxcave.agxenvs.managers import (
     ObservationTermCfg,
     ObservationGroupCfg,
     TerminationTermCfg,
-    JointActionTerm,
-    JointActionCfg,
 )
-
+from agxcave.agxenvs.mdp.actions.actions_cfg import JointActionCfg
 from agxcave.agxenvs.scene import InteractiveSceneCfg
 from agxcave.agxenvs.scene.scene_decorator_cfg import SceneDecoratorCfg
 from agxcave.agxenvs.managers.scene_entity_cfg import SceneEntityCfg
@@ -27,11 +25,12 @@ from agxcave.agxenvs.scene.materials.contact_material_cfg import (
     ContactMaterialCfg,
     LOG_TERRAIN_CFG,
     TOOL_LOG_CFG,
-    TIRE_TERRAIN_CFG
+    TIRE_TERRAIN_CFG,
 )
 from agxcave.agxenvs.terrains import TerrainModelCfg
 from agxcave.agxenvs.common import ViewerCfg
 from agxcave.agxenvs import mdp
+
 
 @configclass
 class LogGraspingSceneCfg(InteractiveSceneCfg):
@@ -68,43 +67,19 @@ class LogGraspingSceneCfg(InteractiveSceneCfg):
 
 
 @configclass
-class GraspingActionCfg:
-    slew: JointActionCfg | None = JointActionCfg(
+class ActionCfg:
+    joint_actions = JointActionCfg(
         asset_name="robot",
-        class_type=JointActionTerm,
-        control_signal=ctrl_sgns.slew_velocity_input,
-        scale=0.5,
+        scale={
+            "slew": 0.5,
+            "boom": 0.2,
+            "stick": 0.2,
+            "extension": 0.8,
+            "grapple_grip": 0.8,
+            "grapple_rotate": 0.5,
+        },
     )
-    boom: JointActionCfg | None = JointActionCfg(
-        asset_name="robot",
-        class_type=JointActionTerm,
-        control_signal=ctrl_sgns.boom_velocity_input,
-        scale=0.2,
-    )
-    stick: JointActionCfg | None = JointActionCfg(
-        asset_name="robot",
-        class_type=JointActionTerm,
-        control_signal=ctrl_sgns.stick_velocity_input,
-        scale=0.2,
-    )
-    extension: JointActionCfg | None = JointActionCfg(
-        asset_name="robot",
-        class_type=JointActionTerm,
-        control_signal=ctrl_sgns.extension_velocity_input,
-        scale=0.8,
-    )
-    grapple_grip: JointActionCfg | None = JointActionCfg(
-        asset_name="robot",
-        class_type=JointActionTerm,
-        control_signal=ctrl_sgns.grapple_grip_velocity_input,
-        scale=0.8,
-    )
-    grapple_rotate: JointActionCfg | None = JointActionCfg(
-        asset_name="robot",
-        class_type=JointActionTerm,
-        control_signal=ctrl_sgns.grapple_rotate_velocity_input,
-        scale=0.5,
-    )
+
 
 
 # TODO
@@ -152,7 +127,7 @@ class TerminationsCfg:
 class LogGraspingEnvCfg(ManagerBasedEnvCfg):
     sim: SimulationCfg = SimulationCfg(dt=1 / 60, headless=False)
     scene: LogGraspingSceneCfg = LogGraspingSceneCfg()
-    actions: GraspingActionCfg = GraspingActionCfg()
+    actions: ActionCfg = ActionCfg()
     rewards: GrapsingRewardsCfg = GrapsingRewardsCfg()
     observations: GraspingObservationsCfg = GraspingObservationsCfg()
     terminations: TerminationsCfg = TerminationsCfg()

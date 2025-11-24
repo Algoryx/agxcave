@@ -26,5 +26,5 @@ from .command_manager import CommandManager
 from .event_manager import EventManager
 from .action_manager import ActionTerm
 from .command_manager import CommandTerm
-from .teleopeartion_manger import TeleoperationManager
+from .teleoperation_manger import TeleoperationManager
 from .curriculum_manager import CurriculumManager

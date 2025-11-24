@@ -87,10 +87,53 @@ class KeyboardTeleoperationCfg:
     )
 
 
-# TODO Fix this for the forwarder as well.
 @configclass
 class JoystickTeleoperationCfg:
-    joystick_control = None
+    joystick_control: JoystickControlCfg = JoystickControlCfg(
+        joint_mappings={
+            "slew": JoystickControlCfg.JointAxisMappingCfg(
+                hat_axis="y",  # D-pad up/down for discrete control
+                doc="Slew - D-pad up/down",
+                max_value=0.5,
+                min_value=-0.5,
+            ),
+            "boom": JoystickControlCfg.JointAxisMappingCfg(
+                axis_id=1,  # left stick up/down
+                doc="Boom - left stick up/down",
+                max_value=0.5,
+                min_value=-0.5,
+                deadzone=0.1,
+            ),
+            "stick": JoystickControlCfg.JointAxisMappingCfg(
+                axis_id=0,  # left stick left/right
+                doc="Stick - left stick left/right",
+                max_value=1.0,
+                min_value=-1.0,
+                deadzone=0.1,
+            ),
+            "extension": JoystickControlCfg.JointAxisMappingCfg(
+                axis_id=4,
+                doc="Extension - RT",
+                max_value=1.0,
+                min_value=-1.0,
+                deadzone=0.1,
+            ),
+            "grapple_grip": JoystickControlCfg.JointAxisMappingCfg(
+                hat_axis="x",  # D-pad move left/right
+                doc="Grapple grip",
+                max_value=1.0,
+                min_value=-1.0,
+            ),
+            "grapple_rotate": JoystickControlCfg.JointAxisMappingCfg(
+                axis_id=3,  # right stick left/right
+                doc="Grapple rotation - right stick left/right",
+                max_value=1.0,
+                min_value=-1.0,
+                deadzone=0.1,
+            ),
+        }
+    )
+
 
 def create_env_cfg_with_teleoperation(cfg, device_type: str = "joystick"):
     """Create rock capturing configuration with teleoperation support.

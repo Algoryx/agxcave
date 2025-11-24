@@ -8,8 +8,10 @@ from openplx.Physics.Signals import (
     IntInputSignal,
 )
 import openplx
+import agxOpenPLX
 import agx
 import agxSDK
+from agxPythonModules.utils.environment import simulation
 
 logger = logging.getLogger(__name__)
 
@@ -19,9 +21,11 @@ class Signals(agxSDK.StepEventListener):
     # TODO We will remove this when signal.is_x is available for these types.
     _EXTRACTORS: Tuple[str, ...] = ("as_real", "as_int", "as_bool", "as_vec2", "as_vec3")
 
-    def __init__(self, sim: agxSDK.Simulation, plx_load_result, signal_interface: str):
+    def __init__(
+        self, plx_load_result: agxOpenPLX.LoadResult, signal_interface: str
+    ):
         super().__init__()
-        sim.add(self)
+        simulation().add(self)
 
         self._scene = plx_load_result.scene()
         self._inq = plx_load_result.getInputSignalQueue()
@@ -59,7 +63,7 @@ class Signals(agxSDK.StepEventListener):
 
     def send(self, key: str, value):
         if key not in self.inputs:
-            raise KeyError(f"No input registered under key '{key}'")
+            raise KeyError(f"No input registered under key: {key}")
 
         if isinstance(value, openplx.Math.Vec3):
             sig = Vec3InputSignal.create(value, self.inputs[key])

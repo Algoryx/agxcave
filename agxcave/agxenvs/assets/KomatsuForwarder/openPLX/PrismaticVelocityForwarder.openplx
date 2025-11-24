@@ -1,0 +1,19 @@
+
+PrismaticVelocityForwarder is ForwarderWithCommonSignals:
+
+    crane_cyl.motor.enabled: true
+    crane_extend_cyl.motor.enabled: true
+    crane_top_cyl.motor.enabled: true
+    gripper_rotate_hinge.motor.enabled: true
+    gripper_grip_hinge.motor.enabled: true
+    crane_slew_hinge.motor.enabled: true
+
+    signal_interface:
+        ##  crane
+        # hinges
+        grapple_grip_hinge_velocity_input is Physics.Signals.Input: gripper_grip_hinge.motor.target_angular_velocity_input
+        grapple_rot_hinge_velocity_input is Physics.Signals.Input: gripper_rotate_hinge.motor.target_angular_velocity_input
+        # cylinders
+        boom_prismatic_velocity_input is Physics.Signals.Input: crane_cyl.motor.target_linear_velocity_input
+        stick_prismatic_velocity_input is Physics.Signals.Input: crane_top_cyl.motor.target_linear_velocity_input
+        extension_prismatic_velocity_input is Physics.Signals.Input: crane_extend_cyl.motor.target_linear_velocity_input

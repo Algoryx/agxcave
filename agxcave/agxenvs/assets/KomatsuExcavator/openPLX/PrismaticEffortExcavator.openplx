@@ -1,0 +1,21 @@
+PrismaticEffortExcavator is ExcavatorWithCommonSignals:
+
+    left_boom_cyl.force_motor.enabled: true
+    right_boom_cyl.force_motor.enabled: true
+    arm_cyl.force_motor.enabled: true
+    bucket_cyl.force_motor.enabled: true
+    bucket_rot_hinge.torque_motor.enabled: true
+    left_tilt_cyl.force_motor.enabled: true
+    right_tilt_cyl.force_motor.enabled: true
+
+    # ----------- Joint effort input signals using prismatic actuator where available ------------
+    signal_interface:
+        boom_left_prismatic_effort_input is Physics.Signals.Input: left_boom_cyl.force_motor.force_input
+        boom_right_prismatic_effort_input is Physics.Signals.Input: right_boom_cyl.force_motor.force_input
+        arm_prismatic_effort_input is Physics.Signals.Input: arm_cyl.force_motor.force_input
+        bucket_curl_prismatic_effort_input is Physics.Signals.Input: bucket_cyl.force_motor.force_input
+        bucket_rot_hinge_effort_input is Physics.Signals.Input: bucket_rot_hinge.torque_motor.torque_input
+        bucket_tilt_left_prismatic_effort_input is Physics.Signals.Input: left_tilt_cyl.force_motor.force_input
+        bucket_tilt_right_prismatic_effort_input is Physics.Signals.Input: right_tilt_cyl.force_motor.force_input
+
+        # TODO: add signalas to enable / disable motor

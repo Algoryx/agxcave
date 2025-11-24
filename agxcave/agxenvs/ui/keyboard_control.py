@@ -6,11 +6,8 @@ from __future__ import annotations
 from typing import Callable, Union, Sequence
 import numpy as np
 
-import agxRender
 from agxPythonModules.utils.callbacks import KeyboardCallback as Input
-
-from .teleop_base import TeleopDeviceBase      # template base
-from .teleop_cfg import KeyboardControlCfg  # per-joint config
+from agxcave.agxenvs.ui.teleop_base import TeleopDeviceBase
 
 
 class KeyboardControl(TeleopDeviceBase):

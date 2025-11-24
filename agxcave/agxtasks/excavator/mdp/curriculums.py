@@ -4,12 +4,8 @@
 from __future__ import annotations
 
 import math
-import random
-from typing import TYPE_CHECKING, Dict, Tuple, Any
+from typing import TYPE_CHECKING, Dict
 
-import torch
-
-from agxcave.agxenvs.managers.scene_entity_cfg import SceneEntityCfg
 from agxcave.agxenvs.managers.manager_base import ManagerTermBase
 from agxcave.agxenvs.managers import CurriculumTermCfg
 
@@ -36,6 +32,7 @@ class ExcavatorPositionCurriculum(ManagerTermBase):
         # Curriculum parameters
         self.start_steps_per_env = cfg.params.get("start_steps_per_env", 50_000)
         self.end_steps_per_env = cfg.params.get("end_steps_per_env", 500_000)
+        self.robot = env.scene.assets[cfg.params.get("robot_cfg").name]
 
         # Store current curriculum state
         self.current_difficulty = 0.0
@@ -54,7 +51,12 @@ class ExcavatorPositionCurriculum(ManagerTermBase):
 
         # Get current and target ranges from event config
         current_ranges = env.cfg.events.randomize_attachment.params['position_range']
-        limit_ranges = env.cfg.events.randomize_attachment.params['limit_range']
+
+        actuated_joints = self.robot.control_interface.joints
+        limit_ranges = {}
+        for jname in current_ranges:
+            joint = actuated_joints[jname]
+            limit_ranges[jname] = joint.range_limit
 
         # Interpolate toward limit ranges based on progress
         new_ranges = {}

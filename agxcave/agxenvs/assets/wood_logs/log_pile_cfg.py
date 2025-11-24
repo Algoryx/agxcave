@@ -34,7 +34,7 @@ class LogPileCfg(AssetBaseCfg):
 
 LOG_LOG_CM_PARAMS = ContactMaterialParametersCfg(
     youngs_modulus=11e8,  # Pa
-    restitution=0.0,  # a bit of bounce
+    restitution=0.0,
     friction_coefficient=1.0,
     rolling_resistance_coefficient=0.2,  # stops endless rolling
 )

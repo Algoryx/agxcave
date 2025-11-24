@@ -78,7 +78,7 @@ class InteractiveScene:
             # -------- assets --------------------------------------------------
             if isinstance(value, AssetBaseCfg):
                 asset_cls = value.class_type
-                asset = asset_cls(value, sim=self.sim)
+                asset = asset_cls(value)
                 self.assets[name] = asset
                 continue
 

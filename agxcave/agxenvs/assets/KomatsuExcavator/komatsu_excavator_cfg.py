@@ -1,47 +1,86 @@
 # Viktor Wiberg | viktor.wiberg@algoryx.com
 
 from pathlib import Path
-from typing import ClassVar
+from typing import Literal, ClassVar
 
 from agxcave.agxenvs.utils.configclass import configclass
-from agxcave.agxenvs.assets.KomatsuExcavator.komatsu_excavator import KomatsuExcavator
+from agxcave.agxenvs.assets.openplx_cfg import OpenplxCfg
 from agxcave.agxenvs.assets.asset_cfg import ArticulationCfg
+from agxcave.agxenvs.assets.KomatsuExcavator.komatsu_excavator import KomatsuExcavator
 
 from agxcave.agxenvs.common import ViewerCfg
 
 
+ExcavatorControlModels = Literal[
+    "PrismaticVelocityExcavator",
+    "HingeVelocityExcavator",
+    "PrismaticEffortExcavator",
+]
+
+
 @configclass
 class KomatsuExcavatorCfg(ArticulationCfg):
-    class_type: type = KomatsuExcavator
+    class_type: ClassVar[type[KomatsuExcavator]] = KomatsuExcavator
 
     # Related to the OpenPLX model.
-    plx_bundle_name: ClassVar[str] = "excavator"
-    plx_model_name: ClassVar[str] = "KomatsuExcavator"
-    plx_signal_interface_name: ClassVar[str] = "signal_interface"
-    plx_model_path: ClassVar[Path] = Path(__file__).parent / "openPLX/excavatorPC138US.openplx"
-
-    create_visual: bool = True
-    disable_gravity: bool = False
-
+    plx_model_name: ExcavatorControlModels = "PrismaticVelocityExcavator"
     # Removes walls and windows from the cabin for better visibility.
     clean_cabin: bool = False
+
+    joint_names: tuple[str, ...] = ("boom", "arm", "bucket_curl", "bucket_rot", "bucket_tilt")
+
+    # Connects OpenPLX model to agx
+    plx_cfg = OpenplxCfg(
+        bundle_name="excavator",
+        signal_interface_name="signal_interface",
+        joint_to_agx_constraint_mapping={
+            "boom": ("LeftBoomPrismatic", "RightBoomPrismatic", "BoomHingeLeft", "BoomHingeRight"),
+            "arm": ("ArmPrismatic", "ArmHinge"),
+            "bucket_curl": ("BucketPrismatic", "BucketHinge"),
+            "bucket_rot": ("TiltRotHinge",),
+            "bucket_tilt": ("LeftTiltPrismatic", "RightTiltPrismatic"),
+        },
+        agx_constraint_direction={
+            "BoomHingeRight": -1,
+            "RightTiltPrismatic": -1,
+        },
+        agx_to_plx_constraint_mapping={
+            "RightBoomPrismatic": "right_boom_cyl",
+            "LeftBoomPrismatic": "left_boom_cyl",
+            "BoomHingeRight": "right_boom_hinge",
+            "BoomHingeLeft": "left_boom_hinge",
+            "ArmPrismatic": "arm_cyl",
+            "ArmHinge": "arm_hinge",
+            "BucketPrismatic": "bucket_cyl",
+            "BucketHinge": "bucket_hinge",
+            "TiltRotHinge": "bucket_rot_hinge",
+            "LeftTiltPrismatic": "left_tilt_cyl",
+            "RightTiltPrismatic": "right_tilt_cyl",
+        },
+    )
+
+    def __post_init__(self) -> None:
+        if self.plx_cfg.model_path is None:
+            self.plx_cfg.model_path = (
+                Path(__file__).parent / f"openPLX/{self.plx_model_name}.openplx"
+            )
 
 
 KOMATSU_EXCAVATOR_CFG = KomatsuExcavatorCfg(
     init_joint_pos={
-        f"{KomatsuExcavatorCfg.plx_model_name}.RightBoomPrismatic": 0.15,
-        f"{KomatsuExcavatorCfg.plx_model_name}.ArmPrismatic": 0.4,
-        f"{KomatsuExcavatorCfg.plx_model_name}.BucketPrismatic": 0.0,
-        f"{KomatsuExcavatorCfg.plx_model_name}.RightTiltPrismatic": 0.0,
-        f"{KomatsuExcavatorCfg.plx_model_name}.TiltRotHinge": 0.0,
+        "boom": 0.15,
+        "arm": 0.4,
+        "bucket_curl": 0.0,
+        "bucket_rot": 0.0,
+        "bucket_tilt": 0.0,
     },
     joint_force_limits={
-        f"{KomatsuExcavatorCfg.plx_model_name}.RightBoomPrismatic": (-167000, 301000),
-        f"{KomatsuExcavatorCfg.plx_model_name}.ArmPrismatic": (-167000, 301000),
-        f"{KomatsuExcavatorCfg.plx_model_name}.BucketPrismatic": (-167000, 301000),
-        f"{KomatsuExcavatorCfg.plx_model_name}.RightTiltPrismatic": (-167000, 301000),
-        f"{KomatsuExcavatorCfg.plx_model_name}.TiltRotHinge": (-167000, 301000),
-    }
+        "boom": (-167000, 301000),
+        "arm": (-167000, 301000),
+        "bucket_curl": (-167000, 301000),
+        "bucket_rot": (-167000, 301000),
+        "bucket_tilt": (-167000, 301000),
+    },
 )
 
 

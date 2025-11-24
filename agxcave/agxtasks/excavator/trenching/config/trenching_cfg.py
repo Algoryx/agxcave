@@ -4,96 +4,50 @@ from typing import Optional
 import numpy as np
 
 from agxcave.agxenvs.utils.configclass import configclass
-from agxcave.agxenvs.managers import ObservationTermCfg, ObservationGroupCfg
-from agxcave.agxenvs.managers import (
-    EventTermCfg,
-)
+from agxcave.agxenvs import ManagerBasedEnvCfg
+from agxcave.agxenvs.sim import SimulationCfg
+from agxcave.agxenvs.managers import EventTermCfg
+from agxcave.agxenvs.managers import RewardTermCfg
+from agxcave.agxenvs.managers import TerminationTermCfg
+from agxcave.agxenvs.managers import CurriculumTermCfg
+from agxcave.agxenvs.managers import ObservationGroupCfg, ObservationTermCfg
+from agxcave.agxenvs.scene import InteractiveSceneCfg
 from agxcave.agxenvs.managers.scene_entity_cfg import SceneEntityCfg
 from agxcave.agxenvs.scene.materials.contact_material_cfg import (
     ContactMaterialParametersCfg,
     ParamDirection,
 )
+from agxcave.agxenvs.scene.materials.contact_material_cfg import (
+    TOOL_TERRAIN_CFG,
+    TOOL_PARTICLE_CFG,
+    TRACK_TERRAIN_CFG,
+)
 from agxcave.agxenvs.scene.materials.material import TerrainBulkPropertiesCfg
-from agxcave.agxenvs.terrains import TerrainModelCfg
 from agxcave.agxenvs import mdp
-
-from agxcave.agxtasks.excavator.excavate_base_cfg import (
-    ExcavatorSceneCfg,
-    EventsCfg,
-    ExcavatorBaseEnvCfg,
-    TerminationsCfg,
-    ObservationsCfg,
-)
-from agxcave.agxenvs.assets.KomatsuExcavator.komatsu_excavator_cfg import (
-    KOMATSU_EXCAVATOR_CFG,
-)
-from agxcave.agxenvs.managers import RewardTermCfg
-from agxcave.agxenvs.managers import TerminationTermCfg
-from agxcave.agxenvs.managers import CurriculumTermCfg
-
+from agxcave.agxenvs.common import ViewerCfg
+from agxcave.agxenvs.sensors import HeightScannerCfg
+from agxcave.agxenvs.assets.KomatsuExcavator.komatsu_excavator_cfg import KOMATSU_EXCAVATOR_CFG
+from agxcave.agxenvs.mdp.actions.actions_cfg import JointActionCfg
 from agxcave.agxtasks.excavator import mdp as excavator_mdp
 
-from agxcave.agxenvs.terrains.artificial_terrains_cfg import (
-    FLAT,
-    GAUSSIAN_HILL,
-    GAUSSIAN_HILL_2,
-    GAUSSIAN_HILL_RANDOM_3,
-    ANGLED_PLANE,
-    DONUT_HILL,
-    GAUSSIAN_HILLS_WITH_SAMPLED_LOCATIONS,
-    MOUNTANS_IN_HORIZON,
-    SINUS_X,
-    SINUS_R,
-    FUNCTION_XY,
-    ROCKS,
-    SCATTERED_ROCKS,
-    LUNAR,
-    SAVE,
-    LOAD,
-    EXTENT,
-    GROUND_FROM_NOISE,
-    GROUND_FROM_NOISE_SAVE,
-    GROUND_FROM_NOISE_LOAD,
-    GROUND_FROM_NOISE_LOAD_SET_SLOPE_AND_ROUGHNESS,
-    GROUND_FROM_NOISE_LOAD_SAMPLE_SLOPE,
-    SPLIT_AND_STACK,
-    FLAT_IN_CENTER,
-    AND_FLAT_IN_CENTER,
-)
-
 # Currently, these are the ones which one can parameterize
+from agxcave.agxenvs.terrains import TerrainModelCfg
 from agxcave.agxenvs.terrains.artificial_terrains_cfg import (
-    FlatCfg,
-    AngledPlaneCfg,
     AndFlatInCenterCfg,
-    GaussianHillCfg,
-    GaussianHillRandomCfg,
-    MountansInHorizonCfg,
-    ExplicitFunctionCfg,
-    AndSaveCfg,
-    LoadCfg,
     LoadOrGenerateAndSetSlopeCfg,
     AndSetDifficulty,
     AndChanceOfAlreadyDug,
-    FlatCfg,
-    AngledPlaneCfg,
-    AndFlatInCenterCfg,
-    GaussianHillCfg,
-    GaussianHillRandomCfg,
-    MountansInHorizonCfg,
-    ExplicitFunctionCfg,
-    AndSaveCfg,
-    LoadCfg,
-    LoadOrGenerateAndSetSlopeCfg,
-    AndSetDifficulty,
 )
 
 
-from agxcave.agxenvs.sensors import HeightScannerCfg
-
-
 @configclass
-class TrenchingSceneCfg(ExcavatorSceneCfg):
+class SceneCfg(InteractiveSceneCfg):
+    viewer = ViewerCfg(
+        eye=(16, 3, 5),
+        center=(1, 3, 2),
+        up=(0, 0, 1),
+    )
+    robot = KOMATSU_EXCAVATOR_CFG
     # override the terrain from Excavator Scene, basically just to show it can be done.
     terrain = TerrainModelCfg(
         terrain_material="sand_1",
@@ -118,32 +72,90 @@ class TrenchingSceneCfg(ExcavatorSceneCfg):
         debug_vis=True,
         update_terrain_heights_every="reset",
     )
+    bucket_terrain_cm = TOOL_TERRAIN_CFG
+    bucket_particle_cm = TOOL_PARTICLE_CFG
+    track_terrain_cm = TRACK_TERRAIN_CFG
 
 
 @configclass
-class TrenchingObservationsCfg:
+class ActionCfg:
+    joint_actions = JointActionCfg(
+        asset_name="robot",
+        scale={"boom": 0.1, "arm": 0.1, "bucket_curl": 0.1, "bucket_rot": 0.35, "bucket_tilt": 0.1},
+        clip={"boom": (-0.5, 0.5), "arm": (-0.5, 0.5), "bucket_rot": (-0.9, 0.9)},
+    )
+
+
+@configclass
+class ObservationsCfg:
     @configclass
-    class TrenchingPolicy(ObservationsCfg.PolicyCfg):
+    class PolicyCfg(ObservationGroupCfg):
+        joint_positions = ObservationTermCfg(
+            func=mdp.signal_values,
+            params={
+                "asset_cfg": SceneEntityCfg(name="robot"),
+                "signal_names": [
+                    "pos_l_boom_cyl",  # pos_r_boom_cyl gives the same value
+                    "pos_arm_cyl",
+                    "pos_bucket_cyl",
+                    "pos_bucket_hinge",
+                    "pos_bucket_l_tilt_cyl",
+                ],
+            },
+        )
+        joint_velocities = ObservationTermCfg(
+            func=mdp.signal_values,
+            params={
+                "asset_cfg": SceneEntityCfg(name="robot"),
+                "signal_names": [
+                    "vel_l_boom_cyl",
+                    "vel_arm_cyl",
+                    "vel_bucket_cyl",
+                    "vel_bucket_hinge",
+                    "vel_bucket_l_tilt_cyl",
+                ],
+            },
+        )
+        normalized_joint_forces = ObservationTermCfg(
+            func=mdp.joint_effort_norm,
+            params={
+                "asset_cfg": SceneEntityCfg(name="robot"),
+                "joint_names": [
+                    "boom",
+                    "arm",
+                    "bucket_curl",
+                    "bucket_tilt",
+                    "bucket_rot",
+                ],
+            },
+        )
+        bucket_position_rel_cabin = ObservationTermCfg(
+            func=excavator_mdp.ee_lin_pos_c, params={"robot_cfg": SceneEntityCfg(name="robot")}
+        )
+        bucket_velocity_rel_cabin = ObservationTermCfg(
+            func=excavator_mdp.ee_lin_vel_c, params={"robot_cfg": SceneEntityCfg(name="robot")}
+        )
+        cabin_pitch = ObservationTermCfg(
+            func=mdp.robot_pitch_from_ypr,
+            params={
+                "robot_cfg": SceneEntityCfg(name="robot"),
+            },
+        )
+        last_action = ObservationTermCfg(func=mdp.last_action)
         scanner = ObservationTermCfg(
             func=mdp.observations.height_scan,
             params={"scanner_cfg": SceneEntityCfg(name="scanner")},
         )
 
-        # pullup_distance = ObservationTermCfg(
-        #     func=mdp.observations.get_parameter,
-        #     params={"parameter_name": "pullup_distance", "fill": 0},
-        # )
-        #
-        # maximum_depth = ObservationTermCfg(
-        #     func=mdp.observations.get_parameter,
-        #     params={"parameter_name": "maximum_depth", "fill": 0},
-        # )
+        def __post_init__(self):
+            # Keep images separate, not concatenated
+            self.concatenate_terms = True
 
-    policy = TrenchingPolicy()
+    policy: PolicyCfg = PolicyCfg()
 
 
 @configclass
-class TrenchingEventsCfg(EventsCfg):
+class EventsCfg:
     randomize_terrain_bulk_props: Optional[EventTermCfg] = EventTermCfg(
         func=mdp.randomize_terrain_bulk_properties,
         mode="reset",
@@ -171,11 +183,11 @@ class TrenchingEventsCfg(EventsCfg):
         params={
             "asset_cfg": SceneEntityCfg(name="robot"),
             "position_range": {
-                f"{KOMATSU_EXCAVATOR_CFG.plx_model_name}.RightBoomPrismatic": (0.05, 0.06),
-                f"{KOMATSU_EXCAVATOR_CFG.plx_model_name}.ArmPrismatic": (0.0, 0.1),
-                f"{KOMATSU_EXCAVATOR_CFG.plx_model_name}.BucketPrismatic": (-0.55, -0.45),
-                f"{KOMATSU_EXCAVATOR_CFG.plx_model_name}.RightTiltPrismatic": (0, 0),
-                f"{KOMATSU_EXCAVATOR_CFG.plx_model_name}.TiltRotHinge": (0, 0),
+                "boom": (0.05, 0.06),
+                "arm": (0.0, 0.1),
+                "bucket_curl": (-0.55, -0.45),
+                "bucket_tilt": (0, 0),
+                "bucket_rot": (0, 0),
             },
         },
     )
@@ -184,9 +196,9 @@ class TrenchingEventsCfg(EventsCfg):
         func=mdp.sample_parameter,
         mode="reset",
         params={
-            'parameter_name': "pullup_distance",
-            'parameter_limits': [2.0, 3.5],
-            'distribution': 'uniform',
+            "parameter_name": "pullup_distance",
+            "parameter_limits": [2.0, 3.5],
+            "distribution": "uniform",
         },
     )
 
@@ -194,14 +206,15 @@ class TrenchingEventsCfg(EventsCfg):
         func=mdp.sample_parameter,
         mode="reset",
         params={
-            'parameter_name': "maximum_depth",
-            'parameter_limits': [-1.0, -0.5],
-            'distribution': 'uniform',
+            "parameter_name": "maximum_depth",
+            "parameter_limits": [-1.0, -0.5],
+            "distribution": "uniform",
         },
     )
 
+
 @configclass
-class TrenchingRewardsCfg:
+class RewardsCfg:
     # Sparse rewards
     full_bucket_reward = RewardTermCfg(
         func=excavator_mdp.full_bucket_reward,
@@ -276,7 +289,7 @@ class TrenchingRewardsCfg:
 
 
 @configclass
-class TrenchingTerminationsCfg(TerminationsCfg):
+class TerminationsCfg:
 
     # an externally-defined timeout (e.g. after 100 steps)
     max_steps = TerminationTermCfg(
@@ -363,7 +376,7 @@ class TrenchingTerminationsCfg(TerminationsCfg):
 
 
 @configclass
-class TrenchingCurriculumCfg:
+class CurriculumCfg:
     # Update difficulty parameter depending on success rate
     difficulty = CurriculumTermCfg(
         func=mdp.DifficultyCurriculum,
@@ -378,13 +391,14 @@ class TrenchingCurriculumCfg:
 
 
 @configclass
-class TrenchingEnvCfg(ExcavatorBaseEnvCfg):
-    # override only those that we changed
-    # NOTE: We also want to change the observation, but this
-    # is just to show an example
-    scene: TrenchingSceneCfg = TrenchingSceneCfg()
-    events: TrenchingEventsCfg = TrenchingEventsCfg()
-    rewards: TrenchingRewardsCfg = TrenchingRewardsCfg()
-    terminations: TrenchingTerminationsCfg = TrenchingTerminationsCfg()
-    curriculums: TrenchingCurriculumCfg = TrenchingCurriculumCfg()
-    observations: TrenchingObservationsCfg = TrenchingObservationsCfg()
+class TrenchingEnvCfg(ManagerBasedEnvCfg):
+
+    sim: SimulationCfg = SimulationCfg(dt=1 / 60, headless=False)
+    scene: SceneCfg = SceneCfg()
+    actions: ActionCfg = ActionCfg()
+    rewards: RewardsCfg = RewardsCfg()
+    observations: ObservationsCfg = ObservationsCfg()
+    terminations: TerminationsCfg = TerminationsCfg()
+    events: EventsCfg = EventsCfg()
+    curriculums: CurriculumCfg = CurriculumCfg()
+    decimation: int = 1

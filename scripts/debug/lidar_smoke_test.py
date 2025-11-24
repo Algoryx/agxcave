@@ -29,7 +29,7 @@ def build_scene():
     """
 
     # Read and set up forwarder from OpenPLX-file
-    _ = KomatsuExcavator(KOMATSU_EXCAVATOR_CFG, simulation())
+    _ = KomatsuExcavator(KOMATSU_EXCAVATOR_CFG)
 
     # visualize the body frame. Helps to find the camera settings
     of = simulation().getObserverFrame(
@@ -51,7 +51,7 @@ def build_scene():
         init_state=MeshObjectCfg.InitialStateCfg(pos=(0.1, 4, 0.5)),
         cm_frame_visual=True,
     )
-    _ = MeshObject(stone_cfg, sim=simulation())
+    _ = MeshObject(stone_cfg)
 
     # --------- smoke test lidar ----------------------
 
