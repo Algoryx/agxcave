@@ -29,6 +29,9 @@ class JoystickControlCfg:
         # --- For D-Pad (Hat Switch) Control ---
         hat_axis: str | None = None      # 'x' or 'y' for D-Pad control.
         increment: float = 0.05             # Step size for D-Pad.
+        # ------ For buttons (R1, L1, X, O) ----
+        button_positive: int | None = None
+        button_negative: int | None = None
         # --- Common parameters ---
         max_value: float = 1.0
         min_value: float = -1.0

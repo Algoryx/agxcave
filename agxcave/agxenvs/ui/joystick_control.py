@@ -66,6 +66,21 @@ class JoystickControl(TeleopDeviceBase):
                 direction = hat_x if jm.hat_axis == 'x' else hat_y
                 self._value[joint] = float(direction * jm.max_value)
 
+            # 3) Button mapping ---------------------------------------------------
+            elif jm.button_positive is not None or jm.button_negative is not None:
+                pos_pressed = (
+                    jm.button_positive is not None
+                    and self._joy.get_button(jm.button_positive)
+                )
+                neg_pressed = (
+                    jm.button_negative is not None
+                    and self._joy.get_button(jm.button_negative)
+                )
+                # +1 if positive pressed, -1 if negative pressed, 0 if none/both
+                raw = float(pos_pressed) - float(neg_pressed)
+                scaled = np.clip(raw * jm.max_value, jm.min_value, jm.max_value)
+                self._value[joint] = float(scaled)
+
         return np.asarray(
             [self._value[name] for name in self.cfg.joint_mappings],
             dtype=np.float32,
@@ -82,6 +97,10 @@ class JoystickControl(TeleopDeviceBase):
                 lines.append(f"{joint:<15s} | Axis {jm.axis_id}")
             elif jm.hat_axis is not None:
                 lines.append(f"{joint:<15s} | D-Pad {jm.hat_axis}")
+            elif jm.button_positive is not None or jm.button_negative is not None:
+                lines.append(
+                    f"{joint:<15s} | Buttons +{jm.button_positive}, -{jm.button_negative}"
+                )
         lines.append("-" * 50)
         lines.append("L2 button (button 6): Terminate episode")
         lines.append("R2 button (button 7): Close application")
