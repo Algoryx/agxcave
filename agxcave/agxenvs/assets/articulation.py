@@ -87,9 +87,6 @@ class Articulation(AssetBase):
             spec.getMotor1D().setLockedAtZeroSpeed(enabled)
 
     def get_mass(self) -> float:
-        """
-        Get total mass of robot
-        """
         mass = 0
         for body in self._bodies:
             mass += body.getMassProperties().getMass()
