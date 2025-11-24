@@ -39,7 +39,7 @@ def build_scene():
     terrain = TerrainModel(terrain_cfg, root(), simulation())
     terrain.reset()
 
-    # Add a stone
+    # Add a stone. The height scanner won't see it.
     stone_cfg = MeshObjectCfg(
         name="stone",
         mesh_file="convex_stones/convex_rock2.obj",
@@ -51,7 +51,7 @@ def build_scene():
     )
     _ = MeshObject(stone_cfg)
 
-    # --------- smoke test lidar ----------------------
+    # --------- smoke height scanner ----------------------
 
     scanner_cfg = HeightScannerCfg(
         frame_name="bucket_tip",
