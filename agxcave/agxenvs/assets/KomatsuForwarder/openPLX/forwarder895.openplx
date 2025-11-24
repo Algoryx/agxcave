@@ -6,7 +6,8 @@ const TireMaterial is Physics.Charges.Material:
 FowarderCylinder is Physics3D.System:
     main_prismatic is Physics3D.Interactions.Prismatic
 
-    cyl_motor is Physics3D.Interactions.LinearVelocityMotor:
+    motor is Physics3D.Interactions.LinearVelocityMotor:
+        enabled: false
         charges: main_prismatic.charges
         target_speed: 0
         min_effort: -1000000
@@ -15,11 +16,28 @@ FowarderCylinder is Physics3D.System:
         force_output.enabled: true
         force_range_output.enabled: true
     
-    cyl_range is Physics3D.Interactions.LinearRange:
+    range is Physics3D.Interactions.LinearRange:
         charges: main_prismatic.charges
 
+ForwarderHinge is Physics3D.System:
+    main_hinge is Physics3D.Interactions.Hinge
+
+    motor is Physics3D.Interactions.RotationalVelocityMotor:
+        enabled: false
+        charges: main_hinge.charges
+        target_speed: 0
+        min_effort: -1000000
+        max_effort: 1000000
+        torque_output.enabled: true
+
+    torque_motor is Physics3D.Interactions.TorqueMotor:
+        enabled: false
+        charges: main_hinge.charges
+
+    range is Physics3D.Interactions.RotationalRange:
+        charges: main_hinge.charges
+
 Forwarder895 is Forwarder895Basic:
-    with ForwarderSignalInterfaceTrait
 
     local_transform.position.z: 1.0
 
@@ -69,7 +87,7 @@ Forwarder895 is Forwarder895Basic:
         velocity_output.enabled: true
     crane_cyl is FowarderCylinder:
         main_prismatic: prismatic_crane
-        cyl_range:
+        range:
             start: 0
             end: 0.65
     
@@ -78,7 +96,7 @@ Forwarder895 is Forwarder895Basic:
         velocity_output.enabled: true
     crane_top_cyl is FowarderCylinder:
         main_prismatic: prismatic_crane_top
-        cyl_range:
+        range:
             start: -0.92
             end: 0.07
 
@@ -87,7 +105,7 @@ Forwarder895 is Forwarder895Basic:
         velocity_output.enabled: true
     crane_extend_cyl is FowarderCylinder:
         main_prismatic: prismatic_crane_extend
-        cyl_range:
+        range:
             start: -2.35
             end: 0.0
 
@@ -113,26 +131,29 @@ Forwarder895 is Forwarder895Basic:
     hinge_gripper_inner:
         angle_output.enabled: true
         angular_velocity_output.enabled: true
-    gripper_control_motor is Physics3D.Interactions.RotationalVelocityMotor:
-        charges: hinge_gripper_inner.charges
-        min_effort: -10000
-        max_effort: 10000
+    gripper_grip_hinge is ForwarderHinge:
+        main_hinge: hinge_gripper_inner
+        range:
+            start: -Math.PI
+            end: 0
 
     hinge_gripper_rotate:
         angle_output.enabled: true
         angular_velocity_output.enabled: true
-    gripper_rotate_motor is Physics3D.Interactions.RotationalVelocityMotor:
-        charges: hinge_gripper_rotate.charges
-        min_effort: -10000
-        max_effort: 10000
+    gripper_rotate_hinge is ForwarderHinge:
+        main_hinge: hinge_gripper_rotate
+        range:
+            start: -Math.PI
+            end: Math.PI
 
     hinge_crane_base_rotation:
         angle_output.enabled: true
         angular_velocity_output.enabled: true
-    crane_base_rotation_motor is Physics3D.Interactions.RotationalVelocityMotor:
-        charges: hinge_crane_base_rotation.charges
-        min_effort: -10000
-        max_effort: 10000
+    crane_slew_hinge is ForwarderHinge:
+        main_hinge: hinge_crane_base_rotation
+        range:
+            start: -Math.PI
+            end: Math.PI
 
     #Add gripper hinge friction
     friction_coefficient is Real: 0.01
@@ -140,3 +161,41 @@ Forwarder895 is Forwarder895Basic:
             coefficient: friction_coefficient
     hinge_gripper_swing.friction becomes Physics.Interactions.Dissipation.DryScaleBoxFriction:
             coefficient: friction_coefficient
+
+
+ForwarderWithCommonSignals is Forwarder895:
+    signal_interface is Physics.Signals.SignalInterface:
+        enable: true
+        # ----------- output signals ------------
+        # cyl positions
+        boom_cylinder_pos is Physics.Signals.Output: crane_cyl.main_prismatic.position_output
+        stick_cylinder_pos is Physics.Signals.Output: crane_top_cyl.main_prismatic.position_output
+        extension_pos is Physics.Signals.Output: crane_extend_cyl.main_prismatic.position_output
+        # cyl velocities
+        boom_cylinder_vel is Physics.Signals.Output: crane_cyl.main_prismatic.velocity_output
+        stick_cylinder_vel is Physics.Signals.Output: crane_top_cyl.main_prismatic.velocity_output
+        extension_vel is Physics.Signals.Output: crane_extend_cyl.main_prismatic.velocity_output
+        # crane base
+        slew_angle is Physics.Signals.Output: hinge_crane_base_rotation.angle_output
+        slew_vel is Physics.Signals.Output: hinge_crane_base_rotation.angular_velocity_output
+        # gripper
+        grapple_angle is Physics.Signals.Output: hinge_gripper_inner.angle_output
+        grapple_rot_angle is Physics.Signals.Output: hinge_gripper_rotate.angle_output
+        grapple_vel is Physics.Signals.Output: hinge_gripper_inner.angular_velocity_output
+        grapple_rot_vel is Physics.Signals.Output: hinge_gripper_rotate.angular_velocity_output
+        # engine
+        engine_torque is Physics.Signals.Output: drive_train.engine.torque_output
+        engine_angular_vel is Physics.Signals.Output: drive_train.engine_gear_box_shaft.angular_velocity_output
+        # steering
+        articulation_angle is Physics.Signals.Output: hinge_front_frame_articulate_upper.angle_output
+        articulation_rot_vel is Physics.Signals.Output: hinge_front_frame_articulate_upper.angular_velocity_output
+        # front frame position/vel
+        vehicle_vel is Physics.Signals.Output: FrontFrame.linear_velocity_world_output
+        vehicle_position is Physics.Signals.Output: FrontFrame.position_output
+
+        # ----------- Common input signals ------------
+        engine_velocity_input is Physics.Signals.Input: drive_train.engine.target_angular_velocity_input
+        engine_torque_range_input is Physics.Signals.Input: drive_train.engine.torque_range_input
+        gear_input is Physics.Signals.Input: drive_train.gear_box.gear_selection_input
+        articulation_hinge_velocity_input is Physics.Signals.Input: hinge_front_frame_articulate_upper_motor.target_angular_velocity_input
+        slew_hinge_velocity_input is Physics.Signals.Input: crane_slew_hinge.motor.target_angular_velocity_input

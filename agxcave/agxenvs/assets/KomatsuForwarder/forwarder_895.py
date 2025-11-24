@@ -17,7 +17,8 @@ from agxcave.agxenvs.assets.articulation import reset_bodies, reset_constraints
 from agxcave.agxenvs.assets.KomatsuForwarder.wheel_bogie import WheelBogie
 from agxcave.agxenvs.assets.inertial_measurement_unit import InertialMeasurementUnit
 from agxcave.agxenvs.assets.KomatsuForwarder.engine_control import EngineControl
-from agxcave.agxenvs.control.signals import Signals
+from agxcave.agxenvs.control.control_interface import ControlInterface
+
 
 if TYPE_CHECKING:
     from agxcave.agxenvs.assets.KomatsuForwarder.forwarder_895_cfg import KomatsuForwarderCfg
@@ -36,7 +37,7 @@ class Forwarder895(Articulation):
     """
 
     cfg: KomatsuForwarderCfg
-    signals: Signals
+    control_interface: ControlInterface
     materials: Dict[str, agx.Material]
     bogies: list[WheelBogie]
     tool: EndEffector
@@ -46,8 +47,12 @@ class Forwarder895(Articulation):
 
     def _initialize_impl(self):
 
-        model_result = application().loadOpenPlxFile(str(self.cfg.plx_model_path), root())
-        self._assembly = model_result.assembly()
+        self._openplx_result = application().loadOpenPlxFile(
+            str(self.cfg.plx_cfg.model_path), root()
+        )
+        self._assembly = self._openplx_result.assembly().get()  # type: ignore
+
+        self.control_interface = ControlInterface(self)
 
         positions = ["fl", "fr", "rl", "rr"]
         self.bogies = [WheelBogie(p, self.cfg.plx_model_name, self._assembly) for p in positions]
@@ -79,11 +84,11 @@ class Forwarder895(Articulation):
         )
 
         # Reference body for reconfiguration and bucket for convenience
-        self.ref_body = self._assembly.getRigidBody(f"{self.cfg.plx_model_name}.FrontFrame")  # type: ignore
+        self.ref_body = self._assembly.getRigidBody(
+            f"{self.cfg.plx_model_name}.FrontFrame")  # type: ignore
         self.tool = EndEffector(f"{self.cfg.plx_model_name}.Gripper", "gripper_material")
-        self.signals = Signals(model_result, self.cfg.plx_signal_interface_name)
 
-        self.engine_control = EngineControl(self.signals, self.imu)
+        self.engine_control = EngineControl(self.control_interface.signals, self.imu)
         self.sim.add(self.engine_control)
 
         self.rear_frame = self._assembly.getRigidBody(self.cfg.plx_model_name + ".RearFrame")
