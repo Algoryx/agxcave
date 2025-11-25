@@ -10,7 +10,6 @@ from agxPythonModules.utils.environment import application, simulation, root, in
 
 from forwarder_895 import Forwarder895
 from forwarder_895_cfg import KOMATSU_FORWARDER_CFG
-from control_signals import drive_velocity_input
 from agxcave.agxenvs.terrains.terrain_model import TerrainModel
 from agxcave.agxenvs.terrains.terrain_model_cfg import TerrainModelCfg
 
@@ -20,75 +19,80 @@ class ForwarderControl:
     Simple class for controlling a forwarder with keyboard inputs
     """
 
-    def __init__(self, forwarder):
+    def __init__(self, forwarder: Forwarder895):
         super().__init__()
         self.target_speed = 1.5  # Speed amplitude for the vehicle (m/s)
         self.steer_amplitude = 0.5  # Angular velocity of turning hinge
         self.forwarder = forwarder
 
-    def handle_forward(self, key) -> bool:
-        """
-        Handle forward key press/release events.
+        self._forward_pressed = False
+        self._backward_pressed = False
+        self._left_pressed = False
+        self._right_pressed = False
 
-        :param key: Key event object
-        :return: True if key handling was successful
-        """
-        if key.down:
-            drive_velocity_input(self.forwarder, self.target_speed)  # Move forward on key press
+        self._cmd = {"speed": 0.0, "steering": 0.0}
+
+    def _update_speed(self) -> None:
+        if self._forward_pressed and not self._backward_pressed:
+            speed = self.target_speed
+        elif self._backward_pressed and not self._forward_pressed:
+            speed = -self.target_speed
         else:
-            drive_velocity_input(self.forwarder, 0.0)  # Stop on key release
+            speed = 0.0
 
-    def handle_backward(self, key) -> bool:
-        """
-        Handle backward key press/release events.
+        self._cmd["speed"] = speed
+        self.forwarder.apply_vehicle_command(self._cmd)
 
-        :param key: Key event object
-        :return: True if key handling was successful
-        """
-        if key.down:
-            drive_velocity_input(self.forwarder, -self.target_speed)  # Move backward on key press
+    def _update_steering(self) -> None:
+        if self._left_pressed and not self._right_pressed:
+            steering = self.steer_amplitude
+        elif self._right_pressed and not self._left_pressed:
+            steering = -self.steer_amplitude
         else:
-            drive_velocity_input(self.forwarder, 0.0)  # Stop on key release
+            steering = 0.0
 
-    def handle_left(self, key) -> bool:
-        """
-        Handle left key press/release events.
+        self._cmd["steering"] = steering
+        self.forwarder.apply_vehicle_command(self._cmd)
 
-        :param key: Key event object
-        :return: True if key handling was successful
-        """
-        if key.down:
-            self.forwarder.signals.send("articulation_vel_input", -self.steer_amplitude)
-        else:
-            self.forwarder.signals.send("articulation_vel_input", 0.0)  # Stop on key release
+    def handle_forward(self, key) -> None:
+        self._forward_pressed = key.down
+        self._update_speed()
 
-    def handle_right(self, key) -> bool:
-        """
-        Handle right key press/release events.
+    def handle_backward(self, key) -> None:
+        self._backward_pressed = key.down
+        self._update_speed()
 
-        :param key: Key event object
-        :return: True if key handling was successful
-        """
-        if key.down:
-            self.forwarder.signals.send("articulation_vel_input", self.steer_amplitude)
-        else:
-            self.forwarder.signals.send("articulation_vel_input", 0.0)  # Stop on key release
+    def handle_left(self, key) -> None:
+        self._left_pressed = key.down
+        self._update_steering()
+
+    def handle_right(self, key) -> None:
+        self._right_pressed = key.down
+        self._update_steering()
 
     def setup_keyboard_listener(self):
         """
         Set up keyboard listeners for forward and backward controls.
         """
         KeyboardInput.bind(
-            name="forward", key=agxSDK.GuiEventListener.KEY_Up, callback=self.handle_forward
+            name="forward",
+            key=agxSDK.GuiEventListener.KEY_Up,
+            callback=self.handle_forward,
         )
         KeyboardInput.bind(
-            name="backward", key=agxSDK.GuiEventListener.KEY_Down, callback=self.handle_backward
+            name="backward",
+            key=agxSDK.GuiEventListener.KEY_Down,
+            callback=self.handle_backward,
         )
         KeyboardInput.bind(
-            name="left", key=agxSDK.GuiEventListener.KEY_Left, callback=self.handle_left
+            name="left",
+            key=agxSDK.GuiEventListener.KEY_Left,
+            callback=self.handle_left,
         )
         KeyboardInput.bind(
-            name="right", key=agxSDK.GuiEventListener.KEY_Right, callback=self.handle_right
+            name="right",
+            key=agxSDK.GuiEventListener.KEY_Right,
+            callback=self.handle_right,
         )
 
 
@@ -119,7 +123,7 @@ def setup_contact_material(terrain, vehicle):
 
 def add_ground():
     texture = "data/textures/grid.png"
-    ground = agxCollide.Geometry(agxCollide.Box(100, 100, 0.1))
+    ground = agxCollide.Geometry(agxCollide.Box(200, 200, 0.1))
     simulation().add(ground)
     node = agxOSG.createVisual(ground, root())
     agxOSG.setTexture(node, texture, True, 0, 10, 10)
@@ -133,7 +137,7 @@ def build_scene():
     environment.
     """
     # Read and set up forwarder from OpenPLX-file
-    vehicle = Forwarder895(KOMATSU_FORWARDER_CFG, simulation())
+    vehicle = Forwarder895(KOMATSU_FORWARDER_CFG)
     print(f"total mass: {vehicle.get_mass()} kg")
 
     # Set up keyboard listener for controlling the vehicle
