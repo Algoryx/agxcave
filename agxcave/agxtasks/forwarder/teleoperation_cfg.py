@@ -93,11 +93,11 @@ class JoystickTeleoperationCfg:
         joint_mappings={
             # base -------------------------------------------------------------
             "speed": JoystickControlCfg.JointAxisMappingCfg(
-                axis_id=1,
+                button_positive=7,  # R2
+                button_negative=6,  # L2
                 doc="Vehicle speed - left stick up/down",
                 max_value=2.0,
                 min_value=-2.0,
-                deadzone=0.1,
             ),
             "steering": JoystickControlCfg.JointAxisMappingCfg(
                 axis_id=0,
@@ -131,8 +131,8 @@ class JoystickTeleoperationCfg:
 
             # extension: L1 / R1 ----------------------------------------------
             "extension": JoystickControlCfg.JointAxisMappingCfg(
-                button_positive=5,  # R1: extend
-                button_negative=4,  # L1: retract
+                button_positive=4,  # L1
+                button_negative=5,  # R1
                 doc="Extension - R1/L1",
                 max_value=1.0,
                 min_value=-1.0,
@@ -140,8 +140,8 @@ class JoystickTeleoperationCfg:
 
             # grapple grip: X / O ---------------------------------------------
             "grapple_grip": JoystickControlCfg.JointAxisMappingCfg(
-                button_positive=1,  # O / circle: close
-                button_negative=0,  # X / cross: open
+                button_positive=0,  # X / cross: open
+                button_negative=1,  # O / circle: close
                 doc="Grapple grip - X/O",
                 max_value=1.0,
                 min_value=-1.0,
