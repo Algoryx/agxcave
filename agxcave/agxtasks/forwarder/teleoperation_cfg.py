@@ -91,7 +91,7 @@ class KeyboardTeleoperationCfg:
 class JoystickTeleoperationCfg:
     joystick_control: JoystickControlCfg = JoystickControlCfg(
         joint_mappings={
-            # base -------------------------------------------------------------
+            # base
             "speed": JoystickControlCfg.JointAxisMappingCfg(
                 button_positive=7,  # R2
                 button_negative=6,  # L2
@@ -106,8 +106,7 @@ class JoystickTeleoperationCfg:
                 min_value=-0.5,
                 deadzone=0.1,
             ),
-
-            # crane ------------------------------------------------------------
+            # crane
             "slew": JoystickControlCfg.JointAxisMappingCfg(
                 hat_axis="x",
                 doc="Slew - D-pad left/right",
@@ -115,7 +114,7 @@ class JoystickTeleoperationCfg:
                 min_value=-0.5,
             ),
             "boom": JoystickControlCfg.JointAxisMappingCfg(
-                axis_id=4,   # right stick up/down (depending on your pad)
+                axis_id=4,   # right stick up/down
                 doc="Boom - right stick up/down",
                 max_value=0.5,
                 min_value=-0.5,
@@ -128,8 +127,6 @@ class JoystickTeleoperationCfg:
                 min_value=-1.0,
                 deadzone=0.1,
             ),
-
-            # extension: L1 / R1 ----------------------------------------------
             "extension": JoystickControlCfg.JointAxisMappingCfg(
                 button_positive=4,  # L1
                 button_negative=5,  # R1
@@ -137,8 +134,6 @@ class JoystickTeleoperationCfg:
                 max_value=1.0,
                 min_value=-1.0,
             ),
-
-            # grapple grip: X / O ---------------------------------------------
             "grapple_grip": JoystickControlCfg.JointAxisMappingCfg(
                 button_positive=0,  # X / cross: open
                 button_negative=1,  # O / circle: close
@@ -146,8 +141,6 @@ class JoystickTeleoperationCfg:
                 max_value=1.0,
                 min_value=-1.0,
             ),
-
-            # grapple rotation: keep on axis or change as you like ------------
             "grapple_rotate": JoystickControlCfg.JointAxisMappingCfg(
                 hat_axis="y",
                 doc="Grapple rotation",
