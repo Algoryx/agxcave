@@ -15,6 +15,7 @@ from agxcave.agxenvs.assets.articulation import Articulation, EndEffector
 from agxcave.agxenvs.assets.articulation import reset_bodies, reset_constraints
 from agxcave.agxenvs.assets.inertial_measurement_unit import InertialMeasurementUnit
 from agxcave.agxenvs.control.control_interface import ControlInterface
+from agxcave.agxenvs.control.control_interface import ControlInterface2
 
 
 if TYPE_CHECKING:
@@ -26,7 +27,7 @@ logger = logging.getLogger(__name__)
 class KomatsuExcavator(Articulation):
 
     cfg: KomatsuExcavatorCfg
-    control_interface: ControlInterface
+    control_interface: ControlInterface2
     bucket_body: agx.RigidBody
     materials: Dict[str, agx.Material]
     tracks: List
@@ -44,7 +45,8 @@ class KomatsuExcavator(Articulation):
         self._assembly = self._openplx_result.assembly().get()  # type: ignore
 
         # Control interface handles all the actuated joints and their signals
-        self.control_interface = ControlInterface(self)
+        # self.control_interface = ControlInterface(self)
+        self.control_interface = ControlInterface2(self)
 
         # Reference body for reconfiguration and bucket for convenience
         self.ref_body = self._assembly.getRigidBody(f"{self.cfg.plx_model_name}.Body")  # type: ignore

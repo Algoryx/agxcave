@@ -33,6 +33,26 @@ class KomatsuExcavatorCfg(ArticulationCfg):
     plx_cfg = OpenplxCfg(
         bundle_name="excavator",
         signal_interface_name="signal_interface",
+        # This mapping connects our joint names with the actuated joints defined in the
+        # openplx model. It is only used during initialization of python Joint Objects.
+        joint_to_plx_joints={
+            "boom": (
+                "boom_right_hinge_joint",
+                "boom_left_hinge_joint",
+            ),
+            "arm": ("arm_hinge_joint",),
+            "bucket_curl": ("bucket_curl_hinge_joint",),
+            "bucket_rot": ("bucket_rot_hinge_joint",),
+            "bucket_tilt": (
+                "bucket_right_tilt_prismatic_joint",
+                "bucket_left_tilt_prismatic_joint",
+            ),
+        },
+        plx_joint_direction={
+            "boom_right_hinge_joint": -1,
+            "bucket_right_tilt_prismatic_joint": -1,
+        },
+
         joint_to_agx_constraint_mapping={
             "boom": ("LeftBoomPrismatic", "RightBoomPrismatic", "BoomHingeLeft", "BoomHingeRight"),
             "arm": ("ArmPrismatic", "ArmHinge"),

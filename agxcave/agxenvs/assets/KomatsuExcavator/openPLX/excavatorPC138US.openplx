@@ -97,6 +97,20 @@ KomatsuExcavator is KomatsuExcavatorBasic:
             start: -0.14791
             end: 0.13209
 
+    bucket_right_tilt_prismatic_joint is Robotics.Joints.PrismaticJoint:
+        links: []
+        mate: RightTiltPrismatic
+        range:
+            start: -0.14791
+            end: 0.13209
+
+    bucket_left_tilt_prismatic_joint is Robotics.Joints.PrismaticJoint:
+        links: []
+        mate: LeftTiltPrismatic
+        range:
+            start: -0.14791
+            end: 0.13209
+
     # ------ front attachment Hinges ------
 
 # PrismaticVelocityExcavator.LeftBoomPrismatic         : (-0.6324190308786378, 0.23581570706946106)
@@ -108,6 +122,41 @@ KomatsuExcavator is KomatsuExcavatorBasic:
 # PrismaticVelocityExcavator.BucketPrismatic           : (-0.6090160262308377, 0.2778193675973351)
 # PrismaticVelocityExcavator.BucketHinge               : (-1.3963560185076194, 1.0957689027844009)
 
+
+    boom_right_hinge_joint is Robotics.Joints.HingeJoint:
+        links: []
+        mate: BoomHingeRight
+        range:
+            start: -0.6
+            end: 1.4
+
+    boom_left_hinge_joint is Robotics.Joints.HingeJoint:
+        links: []
+        mate: BoomHingeLeft
+        range:
+            start: -1.4
+            end: 0.6
+
+    arm_hinge_joint is Robotics.Joints.HingeJoint:
+        links: []
+        mate: ArmHinge
+        range:
+            start: -1.041
+            end: 1.090
+
+    bucket_curl_hinge_joint is Robotics.Joints.HingeJoint:
+        links: []
+        mate: BucketHinge
+        range:
+            start: -1.396
+            end: 1.095
+
+    bucket_rot_hinge_joint is Robotics.Joints.HingeJoint:
+        links: []
+        mate: TiltRotHinge
+        range:
+            start: Math.PI
+            end: -Math.PI
 
     BoomHingeRight:
         angle_output.enabled: true
