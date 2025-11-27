@@ -110,24 +110,24 @@ class Articulation(AssetBase):
             Falls back to the other type if the preferred one is missing.
         """
 
-        actuated_joints = self.control_interface.joints
+        joint_groups = self.control_interface.joints
         pos_vec = agxUtil.ConstraintPositionVector()
 
         for jname, v in joint_positions.items():
-            joint = actuated_joints[jname]
+            joint_group = joint_groups[jname]
 
             if prefer == "hinge":
-                actuators = joint.hinge_actuators or joint.prismatic_actuators
+                joints = joint_group.hinge_joints or joint_group.prismatic_joints
             elif prefer == "prismatic":
-                actuators = joint.prismatic_actuators or joint.hinge_actuators
+                joints = joint_group.prismatic_joints or joint_group.hinge_joints
             else:
                 raise ValueError(f"Unknown 'prefer' value {prefer!r}")
 
-            if not actuators:
-                raise ValueError(f"Joint {jname!r} has no actuators")
+            if not joints:
+                raise ValueError(f"Joint group {jname!r} has no joints")
 
-            for a in actuators:
-                c_pos = agxUtil.ConstraintPosition(a.constraint, a.direction * v)  # type: ignore
+            for joint in joints:
+                c_pos = agxUtil.ConstraintPosition(joint.constraint, joint.sign * v)  # type: ignore
                 pos_vec.append(c_pos)
 
         # Wrap the assembly in a Collection
@@ -149,14 +149,14 @@ class Articulation(AssetBase):
         self,
         joint_effort_limits: dict[str, tuple[float, float]],
     ) -> None:
-        actuated_joints = self.control_interface.joints
+        joint_groups = self.control_interface.joints
 
         for jname, limit in joint_effort_limits.items():
-            joint = actuated_joints[jname]
-            active_actuators = joint.active_actuators
+            joint_group = joint_groups[jname]
+            active_joints = joint_group.actuated_joints
 
-            for actuator in active_actuators:
-                actuator.motor.setForceRange(*limit)
+            for joint in active_joints:
+                joint.actuator.setForceRange(*limit)
 
     def reset(self):
         """

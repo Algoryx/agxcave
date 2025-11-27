@@ -124,16 +124,16 @@ def joint_effort_norm(
     assert isinstance(robot, Articulation)
 
     joint_names = robot.cfg.joint_names if joint_names is None else joint_names
-    actuated_joints = robot.control_interface.joints
+    joint_groups = robot.control_interface.joints
 
     n_forces = []
     for jname in joint_names:
-        joint = actuated_joints[jname]
-        active_actuators = joint.active_actuators
+        joint_group = joint_groups[jname]
+        active_joints = joint_group.actuated_joints
 
         a_forces = []
-        for actuator in active_actuators:
-            motor = actuator.motor
+        for joint in active_joints:
+            motor = joint.actuator
             force = motor.getCurrentForce()
             force_range = motor.getForceRange()
             lo, hi = force_range.lower(), force_range.upper()

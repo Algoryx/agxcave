@@ -254,17 +254,17 @@ def energy_regularization_penalty(
     assert isinstance(robot, Articulation)
 
     joint_names = joint_names if joint_names is not None else robot.cfg.joint_names
-    actuated_joints = robot.control_interface.joints
+    joint_groups = robot.control_interface.joints
 
     total_energy = torch.tensor(0.0, device=env.device)
 
     # Get force/torque from each joint motor using the same method as joint_effort_norm
     for jname in joint_names:
-        joint = actuated_joints[jname]
-        active_actuators = joint.active_actuators
+        joint_group = joint_groups[jname]
+        actuated_joints = joint_group.actuated_joints
 
-        for actuator in active_actuators:
-            motor = actuator.motor
+        for joint in actuated_joints:
+            motor = joint.actuator
             force = abs(motor.getCurrentForce())
             total_energy += force**2
 
@@ -507,12 +507,14 @@ def power_reward(
 
     # Accumulate power
     total_power = 0
-    signals_dict = robot.control_interface.signals.output_values
+    joint_groups = robot.control_interface.joints
 
-    for name in ["arm_cyl", "l_boom_cyl", "r_boom_cyl", "bucket_cyl"]:
-        vel_name = f"vel_{name}"
-        force_name = f"force_{name}"
-        total_power += signals_dict[vel_name] * signals_dict[force_name]
+    for name in ["arm", "boom", "bucket_curl"]:
+        joint_group = joint_groups[name]
+        for aj in joint_group.actuated_joints:
+            vel = aj.actuator.getSpeed()
+            force = aj.actuator.getCurrentForce()
+            total_power += vel * force
 
     dt = simulation().getTimeStep()
 

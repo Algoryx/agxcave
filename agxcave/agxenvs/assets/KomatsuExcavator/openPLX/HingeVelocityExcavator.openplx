@@ -1,6 +1,3 @@
-VelocityPrismaticJoint is Robotics.Joints.PrismaticJoint:
-    actuator becomes Physics3D.Interactions.LinearVelocityMotor:
-        target_speed: 0
 
 HingeVelocityExcavator is ExcavatorWithCommonSignals:
 
@@ -31,6 +28,7 @@ HingeVelocityExcavator is ExcavatorWithCommonSignals:
     bucket_rot_hinge_joint becomes Robotics.Joints.VelocityHingeJoint:
         actuator:
             enabled: true
+            torque_output.enabled: true
             min_effort: -1000000
             max_effort: 1000000
 
@@ -54,8 +52,8 @@ HingeVelocityExcavator is ExcavatorWithCommonSignals:
         arm_hinge_joint_velocity_input is Physics.Signals.Input: arm_hinge_joint.actuator.target_angular_velocity_input
         bucket_curl_hinge_joint_velocity_input is Physics.Signals.Input: bucket_curl_hinge_joint.actuator.target_angular_velocity_input
         bucket_rot_hinge_joint_velocity_input is Physics.Signals.Input: bucket_rot_hinge_joint.actuator.target_angular_velocity_input
+
         # Note that the tilt is still driven by prismatics, TODO?
         bucket_tilt_left_prismatic_velocity_input is Physics.Signals.Input: bucket_left_tilt_prismatic_joint.actuator.target_linear_velocity_input
         bucket_tilt_right_prismatic_velocity_input is Physics.Signals.Input: bucket_right_tilt_prismatic_joint.actuator.target_linear_velocity_input
 
-        # TODO add signals to enable / disable motor

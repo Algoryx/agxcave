@@ -33,15 +33,22 @@ class KomatsuExcavatorCfg(ArticulationCfg):
     plx_cfg = OpenplxCfg(
         bundle_name="excavator",
         signal_interface_name="signal_interface",
-        # This mapping connects our joint names with the actuated joints defined in the
-        # openplx model. It is only used during initialization of python Joint Objects.
+
         joint_to_plx_joints={
             "boom": (
                 "boom_right_hinge_joint",
                 "boom_left_hinge_joint",
+                "boom_right_prismatic_joint",
+                "boom_left_prismatic_joint",
             ),
-            "arm": ("arm_hinge_joint",),
-            "bucket_curl": ("bucket_curl_hinge_joint",),
+            "arm": (
+                "arm_hinge_joint",
+                "arm_prismatic_joint",
+            ),
+            "bucket_curl": (
+                "bucket_curl_hinge_joint",
+                "bucket_curl_prismatic_joint",
+            ),
             "bucket_rot": ("bucket_rot_hinge_joint",),
             "bucket_tilt": (
                 "bucket_right_tilt_prismatic_joint",
@@ -51,31 +58,6 @@ class KomatsuExcavatorCfg(ArticulationCfg):
         plx_joint_direction={
             "boom_right_hinge_joint": -1,
             "bucket_right_tilt_prismatic_joint": -1,
-        },
-
-        joint_to_agx_constraint_mapping={
-            "boom": ("LeftBoomPrismatic", "RightBoomPrismatic", "BoomHingeLeft", "BoomHingeRight"),
-            "arm": ("ArmPrismatic", "ArmHinge"),
-            "bucket_curl": ("BucketPrismatic", "BucketHinge"),
-            "bucket_rot": ("TiltRotHinge",),
-            "bucket_tilt": ("LeftTiltPrismatic", "RightTiltPrismatic"),
-        },
-        agx_constraint_direction={
-            "BoomHingeRight": -1,
-            "RightTiltPrismatic": -1,
-        },
-        agx_to_plx_constraint_mapping={
-            "RightBoomPrismatic": "right_boom_cyl",
-            "LeftBoomPrismatic": "left_boom_cyl",
-            "BoomHingeRight": "right_boom_hinge",
-            "BoomHingeLeft": "left_boom_hinge",
-            "ArmPrismatic": "arm_cyl",
-            "ArmHinge": "arm_hinge",
-            "BucketPrismatic": "bucket_cyl",
-            "BucketHinge": "bucket_hinge",
-            "TiltRotHinge": "bucket_rot_hinge",
-            "LeftTiltPrismatic": "left_tilt_cyl",
-            "RightTiltPrismatic": "right_tilt_cyl",
         },
     )
 
