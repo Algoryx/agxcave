@@ -137,9 +137,11 @@ class SimulationContext:
         # If an OSG ExampleApplication exists, re‐initialize it so that new simulation
         # state is correctly mapped to graphical nodes
         if self._app:
+            old_dt = self._sim.getTimeStep()
             self._app.initSimulation(
                 self._sim, True
             )  # True → recreate all visual nodes :contentReference[oaicite:13]{index=13}
+            self._sim.setTimeStep(old_dt)
 
         self._sim.stepForward()
 
