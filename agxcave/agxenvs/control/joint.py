@@ -1,4 +1,5 @@
 from typing import Protocol, cast
+from collections.abc import Iterator
 from dataclasses import dataclass
 
 import agx
@@ -54,6 +55,12 @@ class JointGroup:
         lo = min(a.range_limit[0] for a in active)
         hi = max(a.range_limit[1] for a in active)
         return (lo, hi)
+
+    def __iter__(self) -> Iterator[Joint]:
+        return iter(self.joints)
+
+    def __len__(self) -> int:
+        return len(self.joints)
 
     def __str__(self) -> str:
         lo, hi = self.range_limit
