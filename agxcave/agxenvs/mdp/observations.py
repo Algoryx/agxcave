@@ -3,7 +3,7 @@
 # Inspired by IsaacLab: https://github.com/isaac-sim/IsaacLab
 
 from __future__ import annotations
-from typing import Sequence, TYPE_CHECKING
+from typing import Sequence, TYPE_CHECKING, Literal
 
 import torch
 from agxcave.agxenvs.assets import Articulation
@@ -90,11 +90,43 @@ def signal_values(
     return torch.tensor(values, device=device, dtype=torch.float32).unsqueeze(0)
 
 
+def robot_joint_positions(
+    env: ManagerBasedEnv,
+    asset_cfg: SceneEntityCfg,
+    joint_names: Sequence[str],
+    prefer: Literal["hinge", "prismatic"] = "prismatic",
+) -> torch.Tensor:
+    asset = env.scene.assets[asset_cfg.name]
+    assert isinstance(asset, Articulation)
+
+    positions = asset.control_interface.joint_positions(joint_names, prefer=prefer)
+    # ensure order matches joint_names explicitly
+    vals = [positions[jname] for jname in joint_names]
+
+    return torch.tensor(vals, device=env.device, dtype=torch.float32).unsqueeze(0)
+
+
+def robot_joint_velocities(
+    env: ManagerBasedEnv,
+    asset_cfg: SceneEntityCfg,
+    joint_names: Sequence[str],
+    prefer: Literal["hinge", "prismatic"] = "prismatic",
+) -> torch.Tensor:
+    asset = env.scene.assets[asset_cfg.name]
+    assert isinstance(asset, Articulation)
+
+    velocities = asset.control_interface.joint_velocities(joint_names, prefer=prefer)
+    # ensure order matches joint_names explicitly
+    vals = [velocities[jname] for jname in joint_names]
+
+    return torch.tensor(vals, device=env.device, dtype=torch.float32).unsqueeze(0)
+
+
 def robot_ypr(env: ManagerBasedEnv, robot_cfg: SceneEntityCfg) -> torch.Tensor:
     # TODO: The imu should also be a dedicated sensor.
     robot = env.scene.assets[robot_cfg.name]
     ypr = robot.imu.get_ypr()
-    return torch.tensor(ypr, device=env.device).unsqueeze(0)  
+    return torch.tensor(ypr, device=env.device).unsqueeze(0)
 
 
 def robot_pitch_from_ypr(env: ManagerBasedEnv, robot_cfg: SceneEntityCfg) -> torch.Tensor:

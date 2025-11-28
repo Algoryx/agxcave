@@ -1,5 +1,6 @@
-from typing import Mapping
+from typing import Mapping, Literal
 import logging
+from collections.abc import Iterable
 
 import agx
 import agxSDK
@@ -35,6 +36,26 @@ class ControlInterface:
                 raise KeyError(f"Joint with name {jname} not in Control Interface")
             for aj in joint.active_joints:
                 self.signals.send(aj.signal_alias, float(aj.sign * value))
+
+    def joint_positions(
+        self,
+        joint_names: Iterable[str],
+        prefer: Literal["hinge", "prismatic"] = "prismatic",
+    ) -> dict[str, float]:
+        return {
+            jname: self.joints[jname].joint_position(prefer=prefer)
+            for jname in joint_names
+        }
+
+    def joint_velocities(
+        self,
+        joint_names,
+        prefer: Literal["hinge", "prismatic"] = "prismatic",
+    ) -> dict[str, float]:
+        return {
+            jname: self.joints[jname].joint_velocity(prefer=prefer)
+            for jname in joint_names
+        }
 
     def _build_joints(self) -> None:
         plx_cfg = self._cfg.plx_cfg

@@ -1,4 +1,4 @@
-from typing import Protocol, cast
+from typing import Protocol, cast,  Literal
 from collections.abc import Iterator
 from dataclasses import dataclass
 
@@ -8,7 +8,7 @@ import agx
 @dataclass
 class Joint:
     actuator: agx.Motor1D | None
-    constraint: agx.Constraint
+    constraint: agx.Constraint1DOF
     sign: int
     signal_alias: str | None
     range_limit: tuple[float, float]
@@ -16,7 +16,7 @@ class Joint:
 
 class ActuatedJoint(Protocol):
     actuator: agx.Motor1D
-    constraint: agx.Constraint
+    constraint: agx.Constraint1DOF
     sign: int
     signal_alias: str | None
     range_limit: tuple[float, float]
@@ -24,7 +24,7 @@ class ActuatedJoint(Protocol):
 
 class JointWithSignal(Protocol):
     actuator: agx.Motor1D
-    constraint: agx.Constraint
+    constraint: agx.Constraint1DOF
     sign: int
     signal_alias: str
     range_limit: tuple[float, float]
@@ -55,6 +55,27 @@ class JointGroup:
         lo = min(a.range_limit[0] for a in active)
         hi = max(a.range_limit[1] for a in active)
         return (lo, hi)
+
+    def joint_position(self, prefer: Literal["hinge", "prismatic"]) -> float:
+        joints = self._select_joints(prefer)
+        return sum(j.constraint.getAngle() * j.sign for j in joints) / len(joints)
+
+    def joint_velocity(self, prefer: Literal["hinge", "prismatic"]) -> float:
+        joints = self._select_joints(prefer)
+        return sum(j.constraint.getCurrentSpeed() * j.sign for j in joints) / len(joints)
+
+    def _select_joints(self, prefer: Literal["hinge", "prismatic"]) -> list[Joint]:
+        if prefer == "hinge":
+            joints = self.hinge_joints or self.prismatic_joints
+        elif prefer == "prismatic":
+            joints = self.prismatic_joints or self.hinge_joints
+        else:
+            raise ValueError(f"Invalid joint preference {prefer!r}")
+
+        if not joints:
+            raise RuntimeError(f"JointGroup {self.name!r} has no joints to compute from")
+
+        return joints
 
     def __iter__(self) -> Iterator[Joint]:
         return iter(self.joints)
