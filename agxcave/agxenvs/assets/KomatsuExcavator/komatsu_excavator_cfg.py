@@ -55,7 +55,7 @@ class KomatsuExcavatorCfg(ArticulationCfg):
                 "bucket_left_tilt_prismatic_joint",
             ),
         },
-        plx_joint_direction={
+        plx_joint_sign={
             "boom_right_hinge_joint": -1,
             "bucket_right_tilt_prismatic_joint": -1,
         },

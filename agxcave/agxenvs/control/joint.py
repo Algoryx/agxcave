@@ -49,7 +49,7 @@ class JointGroup:
 
     @property
     def range_limit(self) -> tuple[float, float]:
-        """Return the joint range as the union of all active actuator ranges."""
+        """Return the joint range as the union of all active joint ranges."""
         active = self.active_joints
         lo = min(a.range_limit[0] for a in active)
         hi = max(a.range_limit[1] for a in active)

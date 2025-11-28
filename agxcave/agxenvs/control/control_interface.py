@@ -73,7 +73,7 @@ class ControlInterface:
                 actuated_joint = Joint(
                     actuator=mc,
                     constraint=joint_constraint,
-                    sign=plx_cfg.plx_joint_direction.get(jname, 1),
+                    sign=plx_cfg.plx_joint_sign.get(jname, 1),
                     signal_alias=plx_signal_string,
                     range_limit=self._find_range(full_jname),
                 )
