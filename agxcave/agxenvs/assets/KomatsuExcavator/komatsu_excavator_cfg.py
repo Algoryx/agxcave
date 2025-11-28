@@ -33,29 +33,31 @@ class KomatsuExcavatorCfg(ArticulationCfg):
     plx_cfg = OpenplxCfg(
         bundle_name="excavator",
         signal_interface_name="signal_interface",
-        joint_to_agx_constraint_mapping={
-            "boom": ("LeftBoomPrismatic", "RightBoomPrismatic", "BoomHingeLeft", "BoomHingeRight"),
-            "arm": ("ArmPrismatic", "ArmHinge"),
-            "bucket_curl": ("BucketPrismatic", "BucketHinge"),
-            "bucket_rot": ("TiltRotHinge",),
-            "bucket_tilt": ("LeftTiltPrismatic", "RightTiltPrismatic"),
+
+        joint_to_plx_joints={
+            "boom": (
+                "boom_right_hinge_joint",
+                "boom_left_hinge_joint",
+                "boom_right_prismatic_joint",
+                "boom_left_prismatic_joint",
+            ),
+            "arm": (
+                "arm_hinge_joint",
+                "arm_prismatic_joint",
+            ),
+            "bucket_curl": (
+                "bucket_curl_hinge_joint",
+                "bucket_curl_prismatic_joint",
+            ),
+            "bucket_rot": ("bucket_rot_hinge_joint",),
+            "bucket_tilt": (
+                "bucket_right_tilt_prismatic_joint",
+                "bucket_left_tilt_prismatic_joint",
+            ),
         },
-        agx_constraint_direction={
-            "BoomHingeRight": -1,
-            "RightTiltPrismatic": -1,
-        },
-        agx_to_plx_constraint_mapping={
-            "RightBoomPrismatic": "right_boom_cyl",
-            "LeftBoomPrismatic": "left_boom_cyl",
-            "BoomHingeRight": "right_boom_hinge",
-            "BoomHingeLeft": "left_boom_hinge",
-            "ArmPrismatic": "arm_cyl",
-            "ArmHinge": "arm_hinge",
-            "BucketPrismatic": "bucket_cyl",
-            "BucketHinge": "bucket_hinge",
-            "TiltRotHinge": "bucket_rot_hinge",
-            "LeftTiltPrismatic": "left_tilt_cyl",
-            "RightTiltPrismatic": "right_tilt_cyl",
+        plx_joint_sign={
+            "boom_right_hinge_joint": -1,
+            "bucket_right_tilt_prismatic_joint": -1,
         },
     )
 

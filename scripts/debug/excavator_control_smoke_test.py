@@ -53,11 +53,11 @@ def build_scene():
             self.segment_start = None
             self.idx = 0
 
-            actuated_joints = [self.ci.joints[jname] for jname in joints]
+            joint_groups = [self.ci.joints[jname] for jname in joints]
             self.constraint_ranges = {}
-            for aj in actuated_joints:
-                for act in aj.actuators:
-                    aname = act.constraint.getName()
+            for jg in joint_groups:
+                for j in jg.joints:
+                    aname = j.constraint.getName()
                     self.constraint_ranges[aname] = (float("inf"), -float("inf"))
 
         def post(self, time: float):
@@ -87,10 +87,9 @@ def build_scene():
 
             self.get_range(joint)
 
-        def get_range(self, joint):
-            aj = self.ci.joints[joint]
-            actuators = aj.actuators
-            for a in actuators:
+        def get_range(self, joint: str) -> None:
+            joint_group = self.ci.joints[joint]
+            for a in joint_group.joints:
                 aname = a.constraint.getName()
                 lo, hi = self.constraint_ranges[aname]
                 curr = a.constraint.getAngle()

@@ -1,29 +1,57 @@
 
 PrismaticVelocityExcavator is ExcavatorWithCommonSignals:
 
-    left_boom_cyl.motor.enabled: true
-    right_boom_cyl.motor.enabled: true
-    arm_cyl.motor.enabled: true
-    bucket_cyl.motor.enabled: true
-    bucket_rot_hinge.motor.enabled: true
-    left_tilt_cyl.motor.enabled: true
-    right_tilt_cyl.motor.enabled: true
+    boom_right_prismatic_joint becomes VelocityPrismaticJoint:
+        actuator:
+            enabled: true
+            force_output.enabled: true
+            min_effort: -1000000
+            max_effort: 1000000
+
+    boom_left_prismatic_joint becomes VelocityPrismaticJoint:
+        actuator:
+            enabled: true
+            force_output.enabled: true
+            min_effort: -1000000
+            max_effort: 1000000
+
+    arm_prismatic_joint becomes VelocityPrismaticJoint:
+        actuator:
+            enabled: true
+            min_effort: -1000000
+            max_effort: 1000000
+
+    bucket_curl_prismatic_joint becomes VelocityPrismaticJoint:
+        actuator:
+            enabled: true
+            min_effort: -1000000
+            max_effort: 1000000
+
+    bucket_rot_hinge_joint becomes Robotics.Joints.VelocityHingeJoint:
+        actuator:
+            enabled: true
+            min_effort: -1000000
+            max_effort: 1000000
+
+    bucket_left_tilt_prismatic_joint becomes VelocityPrismaticJoint:
+        actuator:
+            enabled: true
+            min_effort: -1000000
+            max_effort: 1000000
+
+    bucket_right_tilt_prismatic_joint becomes VelocityPrismaticJoint:
+        actuator:
+            enabled: true
+            min_effort: -1000000
+            max_effort: 1000000
 
     # ----------- Joint velocity input signals using prismatic actuator where available ------------
     signal_interface:
-        boom_left_prismatic_velocity_input is Physics.Signals.Input: left_boom_cyl.motor.target_linear_velocity_input
-        boom_right_prismatic_velocity_input is Physics.Signals.Input: right_boom_cyl.motor.target_linear_velocity_input
-        arm_prismatic_velocity_input is Physics.Signals.Input: arm_cyl.motor.target_linear_velocity_input
-        bucket_curl_prismatic_velocity_input is Physics.Signals.Input: bucket_cyl.motor.target_linear_velocity_input
-        bucket_rot_hinge_velocity_input is Physics.Signals.Input: bucket_rot_hinge.motor.target_angular_velocity_input
-        bucket_tilt_left_prismatic_velocity_input is Physics.Signals.Input: left_tilt_cyl.motor.target_linear_velocity_input
-        bucket_tilt_right_prismatic_velocity_input is Physics.Signals.Input: right_tilt_cyl.motor.target_linear_velocity_input
+        boom_left_prismatic_velocity_input is Physics.Signals.Input: boom_left_prismatic_joint.actuator.target_linear_velocity_input
+        boom_right_prismatic_velocity_input is Physics.Signals.Input: boom_right_prismatic_joint.actuator.target_linear_velocity_input
+        arm_prismatic_velocity_input is Physics.Signals.Input: arm_prismatic_joint.actuator.target_linear_velocity_input
+        bucket_curl_prismatic_velocity_input is Physics.Signals.Input: bucket_curl_prismatic_joint.actuator.target_linear_velocity_input
+        bucket_rot_hinge_velocity_input is Physics.Signals.Input: bucket_rot_hinge_joint.actuator.target_angular_velocity_input
 
-        # signals to enable / disable motors
-        boom_left_prismatic_motor_enable_input is Physics.Signals.Input: left_boom_cyl.motor.enable_interaction_input
-        boom_right_prismatic_motor_enable_input is Physics.Signals.Input: right_boom_cyl.motor.enable_interaction_input
-        arm_prismatic_motor_enable_input is Physics.Signals.Input: arm_cyl.motor.enable_interaction_input
-        bucket_curl_prismatic_motor_enable_input is Physics.Signals.Input: bucket_cyl.motor.enable_interaction_input
-        bucket_rot_hinge_motor_enable_input is Physics.Signals.Input: bucket_rot_hinge.motor.enable_interaction_input
-        bucket_tilt_left_prismatic_motor_enable_input is Physics.Signals.Input: left_tilt_cyl.motor.enable_interaction_input
-        bucket_tilt_right_prismatic_motor_enable_input is Physics.Signals.Input: right_tilt_cyl.motor.enable_interaction_input
+        bucket_tilt_left_prismatic_velocity_input is Physics.Signals.Input: bucket_left_tilt_prismatic_joint.actuator.target_linear_velocity_input
+        bucket_tilt_right_prismatic_velocity_input is Physics.Signals.Input: bucket_right_tilt_prismatic_joint.actuator.target_linear_velocity_input

@@ -32,22 +32,13 @@ class KomatsuForwarderCfg(ArticulationCfg):
     plx_cfg = OpenplxCfg(
         bundle_name="forwarder",
         signal_interface_name="signal_interface",
-        joint_to_agx_constraint_mapping={
-            "slew": ("hinge_crane_base_rotation",),
-            "boom": ("prismatic_crane",),
-            "stick": ("prismatic_crane_top",),
-            "extension": ("prismatic_crane_extend",),
-            "grapple_grip": ("hinge_gripper_inner",),
-            "grapple_rotate": ("hinge_gripper_rotate",),
-        },
-        agx_constraint_direction={},
-        agx_to_plx_constraint_mapping={
-            "hinge_crane_base_rotation": "crane_slew_hinge",
-            "prismatic_crane": "crane_cyl",
-            "prismatic_crane_top": "crane_top_cyl",
-            "prismatic_crane_extend": "crane_extend_cyl",
-            "hinge_gripper_inner": "gripper_grip_hinge",
-            "hinge_gripper_rotate": "gripper_rotate_hinge",
+        joint_to_plx_joints={
+            "slew": ("slew_hinge_joint",),
+            "boom": ("boom_prismatic_joint",),
+            "stick": ("stick_prismatic_joint",),
+            "extension": ("extension_prismatic_joint",),
+            "grapple_grip": ("grapple_grip_hinge_joint",),
+            "grapple_rotate": ("grapple_rotate_hinge_joint",),
         },
     )
 

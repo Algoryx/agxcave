@@ -1,19 +1,56 @@
 
 PrismaticVelocityForwarder is ForwarderWithCommonSignals:
 
-    crane_cyl.motor.enabled: true
-    crane_extend_cyl.motor.enabled: true
-    crane_top_cyl.motor.enabled: true
-    gripper_rotate_hinge.motor.enabled: true
-    gripper_grip_hinge.motor.enabled: true
-    crane_slew_hinge.motor.enabled: true
+    boom_prismatic_joint becomes VelocityPrismaticJoint:
+        actuator:
+            enabled: true
+            force_output.enabled: true
+            min_effort: -1000000
+            max_effort: 1000000
 
+    stick_prismatic_joint becomes VelocityPrismaticJoint:
+        actuator:
+            enabled: true
+            force_output.enabled: true
+            min_effort: -1000000
+            max_effort: 1000000
+
+    extension_prismatic_joint becomes VelocityPrismaticJoint:
+        actuator:
+            enabled: true
+            force_output.enabled: true
+            min_effort: -1000000
+            max_effort: 1000000
+
+    grapple_grip_hinge_joint becomes Robotics.Joints.VelocityHingeJoint:
+        actuator:
+            enabled: true
+            torque_output.enabled: true
+            min_effort: -1000000
+            max_effort: 1000000
+
+    grapple_rotate_hinge_joint  becomes Robotics.Joints.VelocityHingeJoint:
+        actuator:
+            enabled: true
+            torque_output.enabled: true
+            min_effort: -1000000
+            max_effort: 1000000
+
+    slew_hinge_joint becomes Robotics.Joints.VelocityHingeJoint:
+        actuator:
+            enabled: true
+            torque_output.enabled: true
+            min_effort: -1000000
+            max_effort: 1000000
+
+    # ----------- Joint velocity input signals using prismatic actuator where available ------------
     signal_interface:
-        ##  crane
-        # hinges
-        grapple_grip_hinge_velocity_input is Physics.Signals.Input: gripper_grip_hinge.motor.target_angular_velocity_input
-        grapple_rot_hinge_velocity_input is Physics.Signals.Input: gripper_rotate_hinge.motor.target_angular_velocity_input
         # cylinders
-        boom_prismatic_velocity_input is Physics.Signals.Input: crane_cyl.motor.target_linear_velocity_input
-        stick_prismatic_velocity_input is Physics.Signals.Input: crane_top_cyl.motor.target_linear_velocity_input
-        extension_prismatic_velocity_input is Physics.Signals.Input: crane_extend_cyl.motor.target_linear_velocity_input
+        boom_prismatic_velocity_input is Physics.Signals.Input: boom_prismatic_joint.actuator.target_linear_velocity_input
+        stick_prismatic_velocity_input is Physics.Signals.Input: stick_prismatic_joint.actuator.target_linear_velocity_input
+        extension_prismatic_velocity_input is Physics.Signals.Input: extension_prismatic_joint.actuator.target_linear_velocity_input
+        # hinges
+        grapple_grip_hinge_velocity_input is Physics.Signals.Input: grapple_grip_hinge_joint.actuator.target_angular_velocity_input
+        grapple_rot_hinge_velocity_input is Physics.Signals.Input: grapple_rotate_hinge_joint.actuator.target_angular_velocity_input
+        # base rotate for forwarder crane /  slew
+        slew_hinge_velocity_input is Physics.Signals.Input: slew_hinge_joint.actuator.target_angular_velocity_input

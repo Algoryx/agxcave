@@ -44,6 +44,7 @@ class KomatsuExcavator(Articulation):
         self._assembly = self._openplx_result.assembly().get()  # type: ignore
 
         # Control interface handles all the actuated joints and their signals
+        # self.control_interface = ControlInterface(self)
         self.control_interface = ControlInterface(self)
 
         # Reference body for reconfiguration and bucket for convenience
