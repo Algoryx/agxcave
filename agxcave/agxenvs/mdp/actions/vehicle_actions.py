@@ -89,7 +89,7 @@ class VehicleAction(ActionTerm):
         apply_cmd = getattr(asset, "apply_vehicle_command", None)
 
         if isinstance(apply_cmd, Callable):
-            apply_cmd(cmd)
+            apply_cmd(**cmd)
         else:
             raise RuntimeError(
                 f"Asset {type(asset).__name__} uses VehicleAction without implementing " +
