@@ -91,7 +91,7 @@ class ControlInterface:
                         f"joint {joint_name!r} has neither hinge or prismatic actuators"
                     )
 
-                actuated_joint = Joint(
+                joint = Joint(
                     actuator=mc,
                     constraint=joint_constraint,
                     sign=plx_cfg.plx_joint_sign.get(jname, 1),
@@ -100,9 +100,9 @@ class ControlInterface:
                 )
 
                 if hinge is not None:
-                    hinge_joints.append(actuated_joint)
+                    hinge_joints.append(joint)
                 elif prism is not None:
-                    hinge_joints.append(actuated_joint)
+                    prism_joints.append(joint)
 
             self._joints[joint_name] = JointGroup(
                 joint_name,
