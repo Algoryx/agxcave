@@ -34,7 +34,7 @@ class ControlInterface:
             joint: JointGroup | None = self.joints.get(jname)
             if joint is None:
                 raise KeyError(f"Joint with name {jname} not in Control Interface")
-            for aj in joint.active_joints:
+            for aj in joint.actuated_joints:
                 self.signals.send(aj.signal_alias, float(aj.sign * value))
 
     def joint_positions(
@@ -42,20 +42,26 @@ class ControlInterface:
         joint_names: Iterable[str],
         prefer: Literal["hinge", "prismatic"] = "prismatic",
     ) -> dict[str, float]:
-        return {
-            jname: self.joints[jname].joint_position(prefer=prefer)
-            for jname in joint_names
-        }
+        return {jname: self.joints[jname].joint_position(prefer=prefer) for jname in joint_names}
 
     def joint_velocities(
         self,
-        joint_names,
+        joint_names: Iterable[str],
         prefer: Literal["hinge", "prismatic"] = "prismatic",
     ) -> dict[str, float]:
-        return {
-            jname: self.joints[jname].joint_velocity(prefer=prefer)
-            for jname in joint_names
-        }
+        return {jname: self.joints[jname].joint_velocity(prefer=prefer) for jname in joint_names}
+
+    def joint_effort(
+        self,
+        joint_names: Iterable[str],
+    ) -> dict[str, float]:
+        return {jname: self.joints[jname].joint_effort() for jname in joint_names}
+
+    def joint_effort_limits(
+        self,
+        joint_names: Iterable[str],
+    ) -> dict[str, tuple[float, float]]:
+        return {jname: self.joints[jname].effort_limit for jname in joint_names}
 
     def _build_joints(self) -> None:
         plx_cfg = self._cfg.plx_cfg
@@ -96,7 +102,7 @@ class ControlInterface:
                     constraint=joint_constraint,
                     sign=plx_cfg.plx_joint_sign.get(jname, 1),
                     signal_alias=plx_signal_string,
-                    range_limit=self._find_range(full_jname),
+                    range=self._find_range(full_jname),
                 )
 
                 if hinge is not None:
@@ -127,14 +133,13 @@ class ControlInterface:
 
         return mc, signal_alias
 
-    def _find_range(self, plx_constraint_name: str) -> tuple[float, float]:
+    def _find_range(self, plx_constraint_name: str) -> agx.RangeController | None:
         range_name = f"{plx_constraint_name}.range"
         c1dof: agx.Constraint1DOF | None = self._sim.getConstraint1DOF(range_name)  # type: ignore
         if c1dof is None:
-            return (-float("inf"), float("inf"))
+            return None
 
-        rng: agx.RangeReal = c1dof.getRange1D().getRange()
-        return (rng.lower(), rng.upper())
+        return c1dof.getRange1D()
 
     def _find_input_signal_for_motor(self, motor_key: str) -> str | None:
         for sig_string, sig in self.signals.inputs.items():

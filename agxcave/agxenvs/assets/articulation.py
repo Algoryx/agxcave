@@ -153,11 +153,7 @@ class Articulation(AssetBase):
         joint_groups = self.control_interface.joints
 
         for jname, limit in joint_effort_limits.items():
-            joint_group = joint_groups[jname]
-            active_joints = joint_group.actuated_joints
-
-            for joint in active_joints:
-                joint.actuator.setForceRange(*limit)
+            joint_groups[jname].effort_limit = limit
 
     def reset(self):
         """

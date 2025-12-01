@@ -122,22 +122,22 @@ KomatsuExcavator is KomatsuExcavatorBasic:
     right_track is ExcavatorTrack:
         sprocket:
             body: RightSprocket
-            radius: RightSprocket.RightSprocket_RightSprocketCollision_3.radius
-            width: RightSprocket.RightSprocket_RightSprocketCollision_3.height
+            radius: RightSprocket.RightSprocket_RightSprocketCollision_3.radius  # remove name_: 2.41
+            width: RightSprocket.RightSprocket_RightSprocketCollision_3.height  # remove name_: 2.41
         roller: 
             body: RightRoller
-            radius: RightRoller.RightRoller_RightRollerCollision_1.radius
-            width: RightRoller.RightRoller_RightRollerCollision_1.height
+            radius: RightRoller.RightRoller_RightRollerCollision_1.radius  # remove name_: 2.41
+            width: RightRoller.RightRoller_RightRollerCollision_1.height  # remove name_: 2.41
 
     left_track is ExcavatorTrack:
         sprocket:
             body: LeftSprocket
-            radius: LeftSprocket.LeftSprocket_LeftSprocketCollision_1.radius
-            width: LeftSprocket.LeftSprocket_LeftSprocketCollision_1.height
+            radius: LeftSprocket.LeftSprocket_LeftSprocketCollision_1.radius  # remove name_: 2.41
+            width: LeftSprocket.LeftSprocket_LeftSprocketCollision_1.height  # remove name_: 2.41
         roller: 
             body: LeftRoller
-            radius: LeftRoller.LeftRoller_LeftRollerCollision_1.radius
-            width: LeftRoller.LeftRoller_LeftRollerCollision_1.height
+            radius: LeftRoller.LeftRoller_LeftRollerCollision_1.radius  # remove name_: 2.41
+            width: LeftRoller.LeftRoller_LeftRollerCollision_1.height  # remove name_: 2.41
 
     shovel is Terrain.Shovel:
         body: Bucket
