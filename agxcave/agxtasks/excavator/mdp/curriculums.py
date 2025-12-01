@@ -56,7 +56,7 @@ class ExcavatorPositionCurriculum(ManagerTermBase):
         limit_ranges = {}
         for jname in current_ranges:
             joint_group = joint_groups[jname]
-            limit_ranges[jname] = joint_group.range_limit
+            limit_ranges[jname] = joint_group.joint_range_limit
 
         # Interpolate toward limit ranges based on progress
         new_ranges = {}

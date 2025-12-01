@@ -23,7 +23,7 @@ from agxcave.agxenvs.scene.materials.material import apply_material
 
 if TYPE_CHECKING:
     from .asset_cfg import ArticulationCfg
-    from agxcave.agxenvs.control.joint_interface import JointInterface
+    from agxcave.agxenvs.control import JointInterface
 
 logger = logging.getLogger(__name__)
 
@@ -153,7 +153,7 @@ class Articulation(AssetBase):
         joint_groups = self.joint_interface.joints
 
         for jname, limit in joint_effort_limits.items():
-            joint_groups[jname].effort_limit = limit
+            joint_groups[jname].joint_effort_limit = limit
 
     def reset(self):
         """

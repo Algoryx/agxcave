@@ -1,4 +1,4 @@
-from typing import Protocol, cast,  Literal
+from typing import Protocol, cast, Literal
 from collections.abc import Iterator
 from dataclasses import dataclass
 
@@ -11,7 +11,7 @@ class Joint:
     constraint: agx.Constraint1DOF
     sign: int
     signal_alias: str | None
-    range: agx.RangeController | None
+    range_controller: agx.RangeController | None
 
     @property
     def position(self) -> float:
@@ -29,16 +29,16 @@ class Joint:
 
     @property
     def range_limit(self) -> tuple[float, float]:
-        if self.range is None:
+        if self.range_controller is None:
             return (-float("inf"), float("inf"))
-        rng: agx.RangeReal = self.range.getRange()
+        rng: agx.RangeReal = self.range_controller.getRange()
         return (rng.lower(), rng.upper())
 
     @range_limit.setter
-    def range_limit(self, new_range:  tuple[float, float]) -> None:
-        if self.range is None:
+    def range_limit(self, new_range: tuple[float, float]) -> None:
+        if self.range_controller is None:
             raise RuntimeError("Cannot set range limit on joint w/o RangeController")
-        self.range.setRange(*new_range)
+        self.range_controller.setRange(*new_range)
 
     @property
     def effort_limit(self) -> tuple[float, float] | None:
@@ -76,26 +76,11 @@ class JointGroup:
 
     @property
     def actuated_joints(self) -> list[ActuatedJoint]:
-        return [cast(ActuatedJoint, j) for j in self.joints if j.actuator is not None]
-
-    @property
-    def range_limit(self) -> tuple[float, float]:
-        active = self.actuated_joints
-        lo = min(a.range_limit[0] for a in active)
-        hi = max(a.range_limit[1] for a in active)
-        return (lo, hi)
-
-    @property
-    def effort_limit(self) -> tuple[float, float]:
-        limits = [j.effort_limit for j in self.actuated_joints]
-        lo = min(l[0] for l in limits)
-        hi = max(l[1] for l in limits)
-        return (lo, hi)
-
-    @effort_limit.setter
-    def effort_limit(self, new_limit: tuple[float, float]) -> None:
-        for j in self.actuated_joints:
-            j.effort_limit = new_limit
+        return [
+            cast(ActuatedJoint, j)
+            for j in self.joints
+            if j.actuator is not None and j.signal_alias is not None
+        ]
 
     def joint_position(self, prefer: Literal["hinge", "prismatic"]) -> float:
         joints = self._select_joints(prefer)
@@ -103,11 +88,29 @@ class JointGroup:
 
     def joint_velocity(self, prefer: Literal["hinge", "prismatic"]) -> float:
         joints = self._select_joints(prefer)
-        return sum(j.velocity * j.sign for j in joints) / len(joints)
+        return sum(j.velocity for j in joints) / len(joints)
 
     def joint_effort(self) -> float:
         joints = self.actuated_joints
-        return sum(j.effort * j.sign for j in joints) / len(joints)
+        return sum(j.effort for j in joints) / len(joints)
+
+    def joint_range_limit(self, prefer: Literal["hinge", "prismatic"]) -> tuple[float, float]:
+        joints = self._select_joints(prefer)
+        lo = min(j.range_limit[0] for j in joints)
+        hi = max(j.range_limit[1] for j in joints)
+        return (lo, hi)
+
+    @property
+    def joint_effort_limit(self) -> tuple[float, float]:
+        limits = [j.effort_limit for j in self.actuated_joints]
+        lo = min(l[0] for l in limits)
+        hi = max(l[1] for l in limits)
+        return (lo, hi)
+
+    @joint_effort_limit.setter
+    def joint_effort_limit(self, new_limit: tuple[float, float]) -> None:
+        for j in self.actuated_joints:
+            j.effort_limit = new_limit
 
     def _select_joints(self, prefer: Literal["hinge", "prismatic"]) -> list[Joint]:
         if prefer == "hinge":
@@ -127,12 +130,3 @@ class JointGroup:
 
     def __len__(self) -> int:
         return len(self.joints)
-
-    def __str__(self) -> str:
-        lo, hi = self.range_limit
-        return (
-            f"JointGroup(name={self.name!r}, "
-            f"range=({lo: .3g}, {hi: .3g}), "
-            f"joints={len(self.joints)}, "
-            f"actuated={len(self.actuated_joints)})"
-        )

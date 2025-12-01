@@ -17,7 +17,7 @@ from agxcave.agxenvs.assets.articulation import reset_bodies, reset_constraints
 from agxcave.agxenvs.assets.KomatsuForwarder.wheel_bogie import WheelBogie
 from agxcave.agxenvs.assets.inertial_measurement_unit import InertialMeasurementUnit
 from agxcave.agxenvs.assets.KomatsuForwarder.engine_control import EngineControl
-from agxcave.agxenvs.control.joint_interface import JointInterface
+from agxcave.agxenvs.control import JointInterface
 
 
 if TYPE_CHECKING:

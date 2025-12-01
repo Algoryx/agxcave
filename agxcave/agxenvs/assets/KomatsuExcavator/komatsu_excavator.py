@@ -14,7 +14,7 @@ from agxPythonModules.utils.environment import simulation, application, root
 from agxcave.agxenvs.assets.articulation import Articulation, EndEffector
 from agxcave.agxenvs.assets.articulation import reset_bodies, reset_constraints
 from agxcave.agxenvs.assets.inertial_measurement_unit import InertialMeasurementUnit
-from agxcave.agxenvs.control.joint_interface import JointInterface
+from agxcave.agxenvs.control import JointInterface
 
 
 if TYPE_CHECKING:
