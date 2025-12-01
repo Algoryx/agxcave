@@ -30,7 +30,6 @@ def build_joint_group(
     for plx_joint_name in plx_joints:
         full_joint_name = f"{cfg.plx_model_name}.{plx_joint_name}"
 
-        # The plx object can point us to the name of agx constraint
         constraint = find_constraint(sim, plx_joint_name, scene)
 
         hinge = constraint.asHinge()  # type: ignore
@@ -74,6 +73,7 @@ def find_constraint(
 
     constraint_name = plx_obj.getName()
     constraint: agx.Constraint | None = sim.getConstraint(constraint_name)  # type: ignore
+
     if constraint is None:
         raise KeyError(f"No constraint with name {constraint_name!r} in simulation")
 
@@ -106,9 +106,8 @@ def find_actuator(
     suffix: str = ".actuator",
 ) -> agx.Motor1D | None:
     act_name = f"{constraint_name}{suffix}"
-
-    #  Check if the motor actually exists in simulation
     c1dof: agx.Constraint1DOF | None = sim.getConstraint1DOF(act_name)  # type: ignore
+
     if c1dof is None:
         logger.warning("No actuator with name %r in simulation", act_name)
         return None
@@ -123,6 +122,7 @@ def find_range(
 ) -> agx.RangeController | None:
     range_name = f"{plx_constraint_name}{suffix}"
     c1dof: agx.Constraint1DOF | None = sim.getConstraint1DOF(range_name)  # type: ignore
+
     if c1dof is None:
         return None
 
@@ -135,6 +135,7 @@ def find_actuator_input_signal(
     suffix: str = ".actuator",
 ) -> str | None:
     actuator_name: str = actuator.getName()
+
     for sig_string, sig in signals.inputs.items():
         sig_name = sig.getName()
 
