@@ -52,14 +52,8 @@ class JointInterface:
     ) -> dict[str, float]:
         return {jname: self.joints[jname].joint_velocity(prefer=prefer) for jname in joint_names}
 
-    def joint_effort(
+    def joint_efforts(
         self,
         joint_names: Iterable[str],
     ) -> dict[str, float]:
         return {jname: self.joints[jname].joint_effort() for jname in joint_names}
-
-    def joint_effort_limits(
-        self,
-        joint_names: Iterable[str],
-    ) -> dict[str, tuple[float, float]]:
-        return {jname: self.joints[jname].joint_effort_limit for jname in joint_names}

@@ -146,8 +146,8 @@ def joint_effort_norm(
     joint_names = robot.cfg.joint_names if joint_names is None else joint_names
     ji = robot.joint_interface
 
-    efforts = ji.joint_effort(joint_names)
-    limits = ji.joint_effort_limits(joint_names)
+    efforts = ji.joint_efforts(joint_names)
+    limits = {name: ji.joints[name].joint_effort_limit for name in joint_names}
 
     n_forces: list[float] = []
     for jname in joint_names:
