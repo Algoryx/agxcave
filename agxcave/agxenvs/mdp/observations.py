@@ -72,7 +72,7 @@ def signal_values(
 ) -> torch.Tensor:
     asset = env.scene.assets[asset_cfg.name]
     assert isinstance(asset, Articulation)
-    values = asset.control_interface.signals.get_outputs(*signal_names)
+    values = asset.joint_interface.signals.get_outputs(*signal_names)
 
     # Handle case where signals are not ready yet
     if values is None:
@@ -102,7 +102,7 @@ def robot_joint_positions(
     asset = env.scene.assets[asset_cfg.name]
     assert isinstance(asset, Articulation)
 
-    positions = asset.control_interface.joint_positions(joint_names, prefer=prefer)
+    positions = asset.joint_interface.joint_positions(joint_names, prefer=prefer)
     # ensure order matches joint_names explicitly
     vals = [positions[jname] for jname in joint_names]
 
@@ -121,7 +121,7 @@ def robot_joint_velocities(
     asset = env.scene.assets[asset_cfg.name]
     assert isinstance(asset, Articulation)
 
-    velocities = asset.control_interface.joint_velocities(joint_names, prefer=prefer)
+    velocities = asset.joint_interface.joint_velocities(joint_names, prefer=prefer)
     # ensure order matches joint_names explicitly
     vals = [velocities[jname] for jname in joint_names]
 
@@ -144,10 +144,10 @@ def joint_effort_norm(
     assert isinstance(robot, Articulation)
 
     joint_names = robot.cfg.joint_names if joint_names is None else joint_names
-    ci = robot.control_interface
+    ji = robot.joint_interface
 
-    efforts = ci.joint_effort(joint_names)
-    limits = ci.joint_effort_limits(joint_names)
+    efforts = ji.joint_effort(joint_names)
+    limits = ji.joint_effort_limits(joint_names)
 
     n_forces: list[float] = []
     for jname in joint_names:

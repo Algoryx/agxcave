@@ -81,7 +81,7 @@ def main(args):
             # Set random signals
             s = np.random.uniform(-1, 1, 3)
             ctrl = {"boom": s[0], "arm": s[1], "bucket_tilt": s[2]}
-            robot.control_interface.send_actuation(ctrl)
+            robot.joint_interface.send_actuation(ctrl)
             # Render one frame and process window events
             app.executeOneStepWithGraphics(timer)
             # Take a simulation step
@@ -129,7 +129,7 @@ def reset(self):
 
     # Reset signals
     zero = dict.fromkeys(self.cfg.joint_names, 0.0)
-    self.control_interface.send_actuation(zero)
+    self.joint_interface.send_actuation(zero)
 
     # for i in range(60):
     #     self.sim.stepForward()

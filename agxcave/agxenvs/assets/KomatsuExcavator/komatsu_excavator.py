@@ -14,7 +14,7 @@ from agxPythonModules.utils.environment import simulation, application, root
 from agxcave.agxenvs.assets.articulation import Articulation, EndEffector
 from agxcave.agxenvs.assets.articulation import reset_bodies, reset_constraints
 from agxcave.agxenvs.assets.inertial_measurement_unit import InertialMeasurementUnit
-from agxcave.agxenvs.control.control_interface import ControlInterface
+from agxcave.agxenvs.control.joint_interface import JointInterface
 
 
 if TYPE_CHECKING:
@@ -26,7 +26,7 @@ logger = logging.getLogger(__name__)
 class KomatsuExcavator(Articulation):
 
     cfg: KomatsuExcavatorCfg
-    control_interface: ControlInterface
+    joint_interface: JointInterface
     bucket_body: agx.RigidBody
     materials: Dict[str, agx.Material]
     tracks: List
@@ -43,9 +43,8 @@ class KomatsuExcavator(Articulation):
         )
         self._assembly = self._openplx_result.assembly().get()  # type: ignore
 
-        # Control interface handles all the actuated joints and their signals
-        # self.control_interface = ControlInterface(self)
-        self.control_interface = ControlInterface(self)
+        # Joint interface handles all the actuated joints and their signals
+        self.joint_interface = JointInterface(self)
 
         # Reference body for reconfiguration and bucket for convenience
         self.ref_body = self._assembly.getRigidBody(f"{self.cfg.plx_model_name}.Body")  # type: ignore
@@ -85,7 +84,7 @@ class KomatsuExcavator(Articulation):
         self._set_locked_at_zero_speed(True)
 
         # Reset signals
-        self.control_interface.send_actuation(dict.fromkeys(self.cfg.joint_names, 0.0))
+        self.joint_interface.send_actuation(dict.fromkeys(self.cfg.joint_names, 0.0))
 
         for i in range(60):
             self.sim.stepForward()
@@ -122,7 +121,7 @@ class KomatsuExcavator(Articulation):
         half_mass = 0.5 * self.get_mass()
         # The body the tracks are attached to should be the reference: UnderCarriage
         uc = self._assembly.getRigidBody(f"{self.cfg.plx_model_name}.UnderCarriage")
-        ref_frame = uc.getFrame()
+        ref_frame = uc.getFrame()  # type: ignore
 
         primary_direction = agx.Vec3.Y_AXIS()
         solve_type = agx.FrictionModel.DIRECT
@@ -221,11 +220,11 @@ class KomatsuExcavator(Articulation):
         Get the positions of the joints in the robot and return them as a list.
         """
         joint_positions = [
-            self.control_interface.signals.get_output("pos_l_boom_cyl"),
-            self.control_interface.signals.get_output("pos_arm_cyl"),
-            self.control_interface.signals.get_output("pos_bucket_cyl"),
-            self.control_interface.signals.get_output("pos_bucket_hinge"),
-            self.control_interface.signals.get_output("pos_bucket_l_tilt_cyl"),
+            self.joint_interface.signals.get_output("pos_l_boom_cyl"),
+            self.joint_interface.signals.get_output("pos_arm_cyl"),
+            self.joint_interface.signals.get_output("pos_bucket_cyl"),
+            self.joint_interface.signals.get_output("pos_bucket_hinge"),
+            self.joint_interface.signals.get_output("pos_bucket_l_tilt_cyl"),
         ]
         return joint_positions
 
@@ -234,11 +233,11 @@ class KomatsuExcavator(Articulation):
         Get the velocities of the joints in the robot.
         """
         joint_velocities = [
-            self.control_interface.signals.get_output("vel_l_boom_cyl"),
-            self.control_interface.signals.get_output("vel_arm_cyl"),
-            self.control_interface.signals.get_output("vel_bucket_cyl"),
-            self.control_interface.signals.get_output("vel_bucket_hinge"),
-            self.control_interface.signals.get_output("vel_bucket_l_tilt_cyl"),
+            self.joint_interface.signals.get_output("vel_l_boom_cyl"),
+            self.joint_interface.signals.get_output("vel_arm_cyl"),
+            self.joint_interface.signals.get_output("vel_bucket_cyl"),
+            self.joint_interface.signals.get_output("vel_bucket_hinge"),
+            self.joint_interface.signals.get_output("vel_bucket_l_tilt_cyl"),
         ]
         return joint_velocities
 
@@ -246,8 +245,8 @@ class KomatsuExcavator(Articulation):
         """
         Get the curl of the bucket.
         """
-        return self.control_interface.signals.get_output("pos_bucket_cyl")
+        return self.joint_interface.signals.get_output("pos_bucket_cyl")
 
     def get_bucket_curl_velocity(self) -> float:
         """ """
-        return self.control_interface.signals.get_output("vel_bucket_cyl")
+        return self.joint_interface.signals.get_output("vel_bucket_cyl")

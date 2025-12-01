@@ -14,7 +14,7 @@ from agxcave.agxenvs.assets.asset_cfg import ArticulationCfg
 logger = logging.getLogger(__name__)
 
 
-class ControlInterface:
+class JointInterface:
     def __init__(self, articulation: Articulation) -> None:
         self._sim: agxSDK.Simulation = simulation()
         self._articulation = articulation
@@ -29,7 +29,7 @@ class ControlInterface:
     def joints(self) -> Mapping[str, JointGroup]:
         return self._joints
 
-    def send_actuation(self, joint_action: dict[str, float]) -> None:
+    def send_actuation(self, joint_action: Mapping[str, float]) -> None:
         for jname, value in joint_action.items():
             joint: JointGroup | None = self.joints.get(jname)
             if joint is None:
@@ -162,8 +162,8 @@ def build_scene():
     excavator_cfg = KomatsuExcavatorCfg(plx_model_name="PrismaticEffortExcavator")
     excavator = KomatsuExcavator(excavator_cfg)
 
-    ci = ControlInterface(excavator)
-    ci.send_actuation(joint_action={"bucket_tilt": 1e6})
+    ji = JointInterface(excavator)
+    ji.send_actuation(joint_action={"bucket_tilt": 1e6})
 
 
 if __name__ == "__main__":

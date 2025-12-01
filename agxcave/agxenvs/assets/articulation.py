@@ -23,7 +23,7 @@ from agxcave.agxenvs.scene.materials.material import apply_material
 
 if TYPE_CHECKING:
     from .asset_cfg import ArticulationCfg
-    from agxcave.agxenvs.control.control_interface import ControlInterface
+    from agxcave.agxenvs.control.joint_interface import JointInterface
 
 logger = logging.getLogger(__name__)
 
@@ -40,7 +40,7 @@ class Articulation(AssetBase):
 
     cfg: ArticulationCfg
     ref_body: agx.RigidBody
-    control_interface: ControlInterface
+    joint_interface: JointInterface
     _assembly: agxSDK.Assembly
     _openplx_result: agxOpenPLX.LoadResult
     _constraints: List
@@ -111,7 +111,7 @@ class Articulation(AssetBase):
             Falls back to the other type if the preferred one is missing.
         """
 
-        joint_groups = self.control_interface.joints
+        joint_groups = self.joint_interface.joints
         pos_vec = agxUtil.ConstraintPositionVector()
 
         for jname, v in joint_positions.items():
@@ -150,7 +150,7 @@ class Articulation(AssetBase):
         self,
         joint_effort_limits: dict[str, tuple[float, float]],
     ) -> None:
-        joint_groups = self.control_interface.joints
+        joint_groups = self.joint_interface.joints
 
         for jname, limit in joint_effort_limits.items():
             joint_groups[jname].effort_limit = limit

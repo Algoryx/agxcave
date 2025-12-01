@@ -26,7 +26,7 @@ class JointAction(ActionTerm):
     def __init__(self, cfg: actions_cfg.JointActionCfg, env: ManagerBasedEnv) -> None:
         super().__init__(cfg, env)
 
-        asset_joints = self._asset.control_interface.joints
+        asset_joints = self._asset.joint_interface.joints
 
         # Always build a new dict, in the desired order
         joint_names = tuple(cfg.joint_names or asset_joints.keys())
@@ -90,4 +90,4 @@ class JointAction(ActionTerm):
         joint_action = {
             jname: float(val) for jname, val in zip(self._joints, self._processed_actions)
         }
-        self._asset.control_interface.send_actuation(joint_action)
+        self._asset.joint_interface.send_actuation(joint_action)

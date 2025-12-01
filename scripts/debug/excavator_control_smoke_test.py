@@ -46,14 +46,14 @@ def build_scene():
 
         def __init__(self, vehicle, joints, amplitude: list[float], seg_duration: float):
             super().__init__()
-            self.ci = vehicle.control_interface
+            self.ji = vehicle.joint_interface
             self.joints = joints
             self.amp = amplitude
             self.seg_duration = float(seg_duration)
             self.segment_start = None
             self.idx = 0
 
-            joint_groups = [self.ci.joints[jname] for jname in joints]
+            joint_groups = [self.ji.joints[jname] for jname in joints]
             self.constraint_ranges = {}
             for jg in joint_groups:
                 for j in jg.joints:
@@ -78,17 +78,17 @@ def build_scene():
             elapsed = time - self.segment_start
 
             if elapsed < self.seg_duration:
-                self.ci.send_actuation({joint: amp})
+                self.ji.send_actuation({joint: amp})
             else:
                 # zero current, move to next
-                self.ci.send_actuation({joint: 0.0})
+                self.ji.send_actuation({joint: 0.0})
                 self.idx += 1
                 self.segment_start = time
 
             self.get_range(joint)
 
         def get_range(self, joint: str) -> None:
-            joint_group = self.ci.joints[joint]
+            joint_group = self.ji.joints[joint]
             for a in joint_group.joints:
                 aname = a.constraint.getName()
                 lo, hi = self.constraint_ranges[aname]
