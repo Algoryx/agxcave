@@ -17,7 +17,7 @@ from agxcave.agxenvs.assets.articulation import reset_bodies, reset_constraints
 from agxcave.agxenvs.assets.KomatsuForwarder.wheel_bogie import WheelBogie
 from agxcave.agxenvs.assets.inertial_measurement_unit import InertialMeasurementUnit
 from agxcave.agxenvs.assets.KomatsuForwarder.engine_control import EngineControl
-from agxcave.agxenvs.control.control_interface import ControlInterface
+from agxcave.agxenvs.control import JointInterface
 
 
 if TYPE_CHECKING:
@@ -37,7 +37,7 @@ class Forwarder895(Articulation):
     """
 
     cfg: KomatsuForwarderCfg
-    control_interface: ControlInterface
+    joint_interface: JointInterface
     materials: Dict[str, agx.Material]
     bogies: list[WheelBogie]
     tool: EndEffector
@@ -52,7 +52,7 @@ class Forwarder895(Articulation):
         )
         self._assembly = self._openplx_result.assembly().get()  # type: ignore
 
-        self.control_interface = ControlInterface(self)
+        self.joint_interface = JointInterface(self)
 
         positions = ["fl", "fr", "rl", "rr"]
         self.bogies = [WheelBogie(p, self.cfg.plx_model_name, self._assembly) for p in positions]
@@ -89,7 +89,7 @@ class Forwarder895(Articulation):
         )  # type: ignore
         self.tool = EndEffector(f"{self.cfg.plx_model_name}.Gripper", "gripper_material")
 
-        self.engine_control = EngineControl(self.control_interface.signals, self.imu)
+        self.engine_control = EngineControl(self.joint_interface.signals, self.imu)
         self.sim.add(self.engine_control)
 
         self.rear_frame = self._assembly.getRigidBody(self.cfg.plx_model_name + ".RearFrame")
@@ -132,16 +132,16 @@ class Forwarder895(Articulation):
         angular_speed = speed / self.bogies[0].wheel_radius  # type: ignore
 
         final_ratio = float(np.prod([6.0, 3.0]))
-        self.control_interface.signals.send(
+        self.joint_interface.signals.send(
             "engine_velocity_input", abs(final_ratio * angular_speed)
         )
         if speed < 0:
-            self.control_interface.signals.send("gear_input", -1)
+            self.joint_interface.signals.send("gear_input", -1)
         elif speed > 0:
-            self.control_interface.signals.send("gear_input", 1)
+            self.joint_interface.signals.send("gear_input", 1)
 
         # steering
-        self.control_interface.signals.send("articulation_hinge_velocity_input", -steering)
+        self.joint_interface.signals.send("articulation_hinge_velocity_input", -steering)
 
     def configure_friction_model(self, cm: agx.ContactMaterial):
         solve_type = agx.FrictionModel.DIRECT

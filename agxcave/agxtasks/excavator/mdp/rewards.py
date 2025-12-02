@@ -254,7 +254,7 @@ def energy_regularization_penalty(
     assert isinstance(robot, Articulation)
 
     joint_names = joint_names if joint_names is not None else robot.cfg.joint_names
-    joint_groups = robot.control_interface.joints
+    joint_groups = robot.joint_interface.joints
 
     total_energy = torch.tensor(0.0, device=env.device)
 
@@ -507,7 +507,7 @@ def power_reward(
 
     # Accumulate power
     total_power = 0
-    joint_groups = robot.control_interface.joints
+    joint_groups = robot.joint_interface.joints
 
     for name in ["arm", "boom", "bucket_curl"]:
         joint_group = joint_groups[name]

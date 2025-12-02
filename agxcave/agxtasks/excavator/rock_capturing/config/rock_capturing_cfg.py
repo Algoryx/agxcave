@@ -79,34 +79,27 @@ class ObservationsCfg:
     @configclass
     class RockPolicyCfg(ObservationGroupCfg):
         joint_positions = ObservationTermCfg(
-            func=mdp.signal_values,
+            func=mdp.robot_joint_positions,
             params={
                 "asset_cfg": SceneEntityCfg(name="robot"),
-                "signal_names": [
-                    "pos_l_boom_cyl",  # pos_r_boom_cyl gives the same value
-                    "pos_arm_cyl",
-                    "pos_bucket_cyl",
-                    "pos_bucket_hinge",
-                    "pos_bucket_l_tilt_cyl",
-                ],
+                "joint_names": ("boom", "arm", "bucket_curl", "bucket_rot", "bucket_tilt"),
+                "prefer": "prismatic",
             },
         )
         joint_velocities = ObservationTermCfg(
-            func=mdp.signal_values,
+            func=mdp.robot_joint_velocities,
             params={
                 "asset_cfg": SceneEntityCfg(name="robot"),
-                "signal_names": [
-                    "vel_l_boom_cyl",
-                    "vel_arm_cyl",
-                    "vel_bucket_cyl",
-                    "vel_bucket_hinge",
-                    "vel_bucket_l_tilt_cyl",
-                ],
+                "joint_names": ("boom", "arm", "bucket_curl", "bucket_rot", "bucket_tilt"),
+                "prefer": "prismatic",
             },
         )
         normalized_joint_forces = ObservationTermCfg(
             func=mdp.joint_effort_norm,
-            params={"asset_cfg": SceneEntityCfg(name="robot")},
+            params={
+                "asset_cfg": SceneEntityCfg(name="robot"),
+                "joint_names": ("boom", "arm", "bucket_curl", "bucket_tilt", "bucket_rot"),
+            },
         )
         rock_pos_rel_cabin = ObservationTermCfg(
             func=mdp.rock_pos_rel_cabin,
