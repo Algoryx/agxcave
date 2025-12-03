@@ -3,10 +3,14 @@
 # Inspired by IsaacLab: https://github.com/isaac-sim/IsaacLab
 
 from __future__ import annotations
+from typing import Sequence, TYPE_CHECKING, Literal
 
 import torch
-from agxcave.agxenvs import ManagerBasedEnv
+from agxcave.agxenvs.assets import Articulation
 from agxcave.agxenvs.managers.scene_entity_cfg import SceneEntityCfg
+
+if TYPE_CHECKING:
+    from agxcave.agxenvs import ManagerBasedEnv
 
 
 def camera_rgb(env, camera_cfg: SceneEntityCfg) -> torch.Tensor:
@@ -67,7 +71,8 @@ def signal_values(
     env: ManagerBasedEnv, asset_cfg: SceneEntityCfg, signal_names: list[str]
 ) -> torch.Tensor:
     asset = env.scene.assets[asset_cfg.name]
-    values = asset.signals.get_outputs(*signal_names)
+    assert isinstance(asset, Articulation)
+    values = asset.joint_interface.signals.get_outputs(*signal_names)
 
     # Handle case where signals are not ready yet
     if values is None:
@@ -85,11 +90,81 @@ def signal_values(
     return torch.tensor(values, device=device, dtype=torch.float32).unsqueeze(0)
 
 
+def robot_joint_positions(
+    env: ManagerBasedEnv,
+    asset_cfg: SceneEntityCfg,
+    joint_names: Sequence[str],
+    prefer: Literal["hinge", "prismatic"] = "prismatic",
+) -> torch.Tensor:
+    if isinstance(joint_names, str):
+        raise TypeError(f"joint_names must be sequence of strings not {joint_names!r}")
+
+    asset = env.scene.assets[asset_cfg.name]
+    assert isinstance(asset, Articulation)
+
+    positions = asset.joint_interface.joint_positions(joint_names, prefer=prefer)
+    # ensure order matches joint_names explicitly
+    vals = [positions[jname] for jname in joint_names]
+
+    return torch.tensor(vals, device=env.device, dtype=torch.float32).unsqueeze(0)
+
+
+def robot_joint_velocities(
+    env: ManagerBasedEnv,
+    asset_cfg: SceneEntityCfg,
+    joint_names: Sequence[str],
+    prefer: Literal["hinge", "prismatic"] = "prismatic",
+) -> torch.Tensor:
+    if isinstance(joint_names, str):
+        raise TypeError(f"joint_names must be sequence of strings not {joint_names!r}")
+
+    asset = env.scene.assets[asset_cfg.name]
+    assert isinstance(asset, Articulation)
+
+    velocities = asset.joint_interface.joint_velocities(joint_names, prefer=prefer)
+    # ensure order matches joint_names explicitly
+    vals = [velocities[jname] for jname in joint_names]
+
+    return torch.tensor(vals, device=env.device, dtype=torch.float32).unsqueeze(0)
+
+
+def joint_effort_norm(
+        env: ManagerBasedEnv,
+        asset_cfg: SceneEntityCfg,
+        joint_names: Sequence[str] | None = None,
+        clamp: bool = False,
+) -> torch.Tensor:
+    """
+    Forces/Torques in the joints normalized by max/min effort.
+    """
+    if isinstance(joint_names, str):
+        raise TypeError(f"joint_names must be sequence of strings not {joint_names!r}")
+
+    robot = env.scene.assets[asset_cfg.name]
+    assert isinstance(robot, Articulation)
+
+    joint_names = robot.cfg.joint_names if joint_names is None else joint_names
+    ji = robot.joint_interface
+
+    efforts = ji.joint_efforts(joint_names)
+    limits = {name: ji.joints[name].joint_effort_limit for name in joint_names}
+
+    n_forces: list[float] = []
+    for jname in joint_names:
+        effort = efforts[jname]
+        lo, hi = limits[jname]
+        denom = lo if effort < 0.0 else hi
+        n_forces.append(effort / denom)
+
+    t = torch.tensor(n_forces, device=env.device, dtype=torch.float32).unsqueeze(0)
+    return t.clamp_(-1.0, 1.0) if clamp else t
+
+
 def robot_ypr(env: ManagerBasedEnv, robot_cfg: SceneEntityCfg) -> torch.Tensor:
     # TODO: The imu should also be a dedicated sensor.
     robot = env.scene.assets[robot_cfg.name]
     ypr = robot.imu.get_ypr()
-    return torch.tensor(ypr, device=env.device).unsqueeze(0)  
+    return torch.tensor(ypr, device=env.device).unsqueeze(0)
 
 
 def robot_pitch_from_ypr(env: ManagerBasedEnv, robot_cfg: SceneEntityCfg) -> torch.Tensor:
@@ -104,31 +179,6 @@ def robot_yaw_from_ypr(env: ManagerBasedEnv, robot_cfg: SceneEntityCfg) -> torch
     robot = env.scene.assets[robot_cfg.name]
     yaw, _, _ = robot.imu.get_ypr()
     return torch.tensor([yaw], device=env.device).unsqueeze(0)
-
-
-def joint_effort_norm(
-        env: ManagerBasedEnv,
-        joint_motor_names: list[str],
-        clamp: bool = False,
-) -> torch.Tensor:
-    """
-    Forces/Torques in the joints normalized by max/min effort.
-    """
-    n_forces = []
-    for name in joint_motor_names:
-        c1d = env.sim.getConstraint1DOF(name)  # type: ignore
-        if c1d is None:
-            raise ValueError(f"Joint '{name}' is not a 1-DOF constraint or was not found.")
-
-        jm = c1d.getMotor1D()  # type: ignore
-        force = jm.getCurrentForce()
-
-        force_range = jm.getForceRange()
-        lo, hi = force_range.lower(), force_range.upper()
-        n_forces.append(force / lo if force < 0 else force / hi)
-
-    t = torch.tensor(n_forces, device=env.device).unsqueeze(0)
-    return t.clamp_(-1.0, 1.0) if clamp else t  
 
 
 """

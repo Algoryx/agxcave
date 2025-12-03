@@ -8,7 +8,7 @@ from agxcave.agxenvs.managers import EventTermCfg
 from agxcave.agxenvs.managers import ObservationTermCfg, ObservationGroupCfg
 from agxcave.agxenvs.managers import TerminationTermCfg
 from agxcave.agxenvs.managers import CurriculumTermCfg
-from agxcave.agxenvs.managers import JointActionTerm, JointActionCfg
+from agxcave.agxenvs.mdp.actions.actions_cfg import JointActionCfg
 from agxcave.agxenvs.managers.scene_entity_cfg import SceneEntityCfg
 from agxcave.agxenvs.assets import MeshObjectCfg
 from agxcave.agxenvs.sim import SimulationCfg
@@ -25,7 +25,6 @@ from agxcave.agxenvs.assets.KomatsuExcavator.komatsu_excavator_cfg import KOMATS
 # NOTE Use this for an operator view from the cabin
 # from agxcave.agxenvs.assets.KomatsuExcavator.komatsu_excavator_cfg import VIEWER_CABIN_CFG
 
-import agxcave.agxenvs.assets.KomatsuExcavator.control_signals as ctrl_sgns
 from agxcave.agxenvs.terrains import TerrainModelCfg
 from agxcave.agxtasks.excavator import mdp
 
@@ -68,40 +67,10 @@ class SceneCfg(InteractiveSceneCfg):
 
 @configclass
 class ActionCfg:
-    boom = JointActionCfg(
+    joint_actions = JointActionCfg(
         asset_name="robot",
-        class_type=JointActionTerm,
-        control_signal=ctrl_sgns.boom_velocity_input,
-        scale=0.1,
-        clip=(-0.5, 0.5),
-    )
-    arm = JointActionCfg(
-        asset_name="robot",
-        class_type=JointActionTerm,
-        control_signal=ctrl_sgns.arm_velocity_input,
-        scale=0.1,
-        clip=(-0.5, 0.5),
-    )
-    bucket_curl = JointActionCfg(
-        asset_name="robot",
-        class_type=JointActionTerm,
-        control_signal=ctrl_sgns.bucket_curl_velocity_input,
-        scale=0.1,
-        clip=None,
-    )
-
-    bucket_rot: JointActionCfg = JointActionCfg(
-        asset_name="robot",
-        class_type=JointActionTerm,
-        control_signal=ctrl_sgns.bucket_rot_velocty_input,
-        scale=0.35,
-        clip=(-0.9, 0.9),
-    )
-    bucket_tilt: JointActionCfg = JointActionCfg(
-        asset_name="robot",
-        class_type=JointActionTerm,
-        control_signal=ctrl_sgns.bucket_tilt_velocity_input,
-        scale=0.1,
+        scale={"boom": 0.1, "arm": 0.1, "bucket_curl": 0.1, "bucket_rot": 0.35, "bucket_tilt": 0.1},
+        clip={"boom": (-0.5, 0.5), "arm": (-0.5, 0.5), "bucket_rot": (-0.9, 0.9)},
     )
 
 
@@ -110,41 +79,26 @@ class ObservationsCfg:
     @configclass
     class RockPolicyCfg(ObservationGroupCfg):
         joint_positions = ObservationTermCfg(
-            func=mdp.signal_values,
+            func=mdp.robot_joint_positions,
             params={
                 "asset_cfg": SceneEntityCfg(name="robot"),
-                "signal_names": [
-                    "pos_l_boom_cyl",  # pos_r_boom_cyl gives the same value
-                    "pos_arm_cyl",
-                    "pos_bucket_cyl",
-                    "pos_bucket_hinge",
-                    "pos_bucket_l_tilt_cyl",
-                ],
+                "joint_names": ("boom", "arm", "bucket_curl", "bucket_rot", "bucket_tilt"),
+                "prefer": "prismatic",
             },
         )
         joint_velocities = ObservationTermCfg(
-            func=mdp.signal_values,
+            func=mdp.robot_joint_velocities,
             params={
                 "asset_cfg": SceneEntityCfg(name="robot"),
-                "signal_names": [
-                    "vel_l_boom_cyl",
-                    "vel_arm_cyl",
-                    "vel_bucket_cyl",
-                    "vel_bucket_hinge",
-                    "vel_bucket_l_tilt_cyl",
-                ],
+                "joint_names": ("boom", "arm", "bucket_curl", "bucket_rot", "bucket_tilt"),
+                "prefer": "prismatic",
             },
         )
         normalized_joint_forces = ObservationTermCfg(
             func=mdp.joint_effort_norm,
             params={
-                "joint_motor_names": [
-                    f"{KOMATSU_EXCAVATOR_CFG.plx_model_name}.left_boom_cyl.cyl_motor",
-                    f"{KOMATSU_EXCAVATOR_CFG.plx_model_name}.arm_cyl.cyl_motor",
-                    f"{KOMATSU_EXCAVATOR_CFG.plx_model_name}.bucket_cyl.cyl_motor",
-                    f"{KOMATSU_EXCAVATOR_CFG.plx_model_name}.bucket_rot_motor",
-                    f"{KOMATSU_EXCAVATOR_CFG.plx_model_name}.left_tilt_cyl.cyl_motor",
-                ],
+                "asset_cfg": SceneEntityCfg(name="robot"),
+                "joint_names": ("boom", "arm", "bucket_curl", "bucket_tilt", "bucket_rot"),
             },
         )
         rock_pos_rel_cabin = ObservationTermCfg(
@@ -211,18 +165,11 @@ class EventsCfg:
         params={
             "asset_cfg": SceneEntityCfg(name="robot"),
             "position_range": {
-                f"{KOMATSU_EXCAVATOR_CFG.plx_model_name}.RightBoomPrismatic": (0.05, 0.05),
-                f"{KOMATSU_EXCAVATOR_CFG.plx_model_name}.ArmPrismatic": (-0.65, 0.15),
-                f"{KOMATSU_EXCAVATOR_CFG.plx_model_name}.BucketPrismatic": (-0.6, -0.45),
-                f"{KOMATSU_EXCAVATOR_CFG.plx_model_name}.RightTiltPrismatic": (0, 0),
-                f"{KOMATSU_EXCAVATOR_CFG.plx_model_name}.TiltRotHinge": (0, 0),
-            },
-            "limit_range": {
-                f"{KOMATSU_EXCAVATOR_CFG.plx_model_name}.RightBoomPrismatic": (0.05, 0.125),
-                f"{KOMATSU_EXCAVATOR_CFG.plx_model_name}.ArmPrismatic": (0.3, 0.5),
-                f"{KOMATSU_EXCAVATOR_CFG.plx_model_name}.BucketPrismatic": (-0.2, -0.2),
-                f"{KOMATSU_EXCAVATOR_CFG.plx_model_name}.RightTiltPrismatic": (0, 0),
-                f"{KOMATSU_EXCAVATOR_CFG.plx_model_name}.TiltRotHinge": (0, 0),
+                "boom": (0.05, 0.05),
+                "arm": (-0.65, 0.15),
+                "bucket_curl": (-0.6, -0.45),
+                "bucket_tilt": (0, 0),
+                "bucket_rot": (0, 0),
             },
         },
     )
@@ -357,6 +304,7 @@ class RockCurriculumCfg:
     excavator_position = CurriculumTermCfg(
         func=mdp.ExcavatorPositionCurriculum,
         params={
+            "robot_cfg" : SceneEntityCfg(name="robot"),
             "start_steps_per_env": 40_000,
             "end_steps_per_env": 200_000,
         },

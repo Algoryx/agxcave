@@ -25,7 +25,7 @@ from agxcave.agxenvs.managers import (
     TeleoperationManager,
     CurriculumManager,
 )
-from .manger_based_env_cfg import ManagerBasedEnvCfg
+from .manager_based_env_cfg import ManagerBasedEnvCfg
 
 logger = logging.getLogger(__name__)
 

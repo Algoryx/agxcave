@@ -4,20 +4,14 @@ from __future__ import annotations
 
 import torch
 import torch.nn.functional as F
-import math
-import agx
 import numpy as np
-from agxcave.agxenvs.managers.scene_entity_cfg import SceneEntityCfg
-from agxcave.agxenvs.managers.manager_base import ManagerTermBase
-from agxcave.agxenvs.managers import RewardTermCfg
-from agxcave.agxenvs.utils.agx_utils import vec3_to_tensor
+from typing import Sequence
 
 from agxPythonModules.utils.environment import simulation
 
-from typing import TYPE_CHECKING
-if TYPE_CHECKING:
-    from agxcave.agxenvs import ManagerBasedEnv
-
+from agxcave.agxenvs.assets import Articulation
+from agxcave.agxenvs.managers.scene_entity_cfg import SceneEntityCfg
+from agxcave.agxenvs.utils.agx_utils import vec3_to_tensor
 
 
 def rotate_vector_by_quat_xyzw(q_xyzw, v, inverse=False):
@@ -26,15 +20,17 @@ def rotate_vector_by_quat_xyzw(q_xyzw, v, inverse=False):
     q[..., 0] = q_xyzw[..., 3]
     q[..., 1:] = q_xyzw[..., :3]
     if inverse:
-        q[..., 1:] *= -1 # Conjugate for inverse rotation
+        q[..., 1:] *= -1  # Conjugate for inverse rotation
     q = F.normalize(q, p=2, dim=-1)
-    w = q[..., 0:1]; qv = q[..., 1:4]
+    w = q[..., 0:1]
+    qv = q[..., 1:4]
     t = 2.0 * torch.cross(qv, v, dim=-1)
     return v + w * t + torch.cross(qv, t, dim=-1)
 
 
-def bucket_pointing_reward_torch(bucket_pos, rock_pos, bucket_quat_xyzw,
-                                 local_axis=None, reward_type="gaussian"):
+def bucket_pointing_reward_torch(
+    bucket_pos, rock_pos, bucket_quat_xyzw, local_axis=None, reward_type="gaussian"
+):
     """
     bucket_pos, rock_pos: (...,3) tensors (can be (3,) or (B,3))
     bucket_quat_xyzw: (...,4) tensors in [x,y,z,w]
@@ -72,10 +68,9 @@ def bucket_pointing_reward_torch(bucket_pos, rock_pos, bucket_quat_xyzw,
     return reward
 
 
-def rock_reach_reward(env,
-                      robot_cfg: SceneEntityCfg,
-                      desired_height: float = 2.0,
-                      target_bucket_curl: float = -0.55) -> torch.Tensor:
+def rock_reach_reward(
+    env, robot_cfg: SceneEntityCfg, desired_height: float = 2.0, target_bucket_curl: float = -0.55
+) -> torch.Tensor:
     """
     A reward function with a SMOOTH capture score to eliminate instability.
     """
@@ -88,8 +83,12 @@ def rock_reach_reward(env,
 
     # Convert positions to tensors
     tip_pos = torch.tensor([tip_pos_agx.x(), tip_pos_agx.y(), tip_pos_agx.z()], device=env.device)
-    tip_rot_xyzw = torch.tensor([tip_rot_agx.x(), tip_rot_agx.y(), tip_rot_agx.z(), tip_rot_agx.w()], device=env.device)
-    rock_pos = torch.tensor([rock_pos_agx.x(), rock_pos_agx.y(), rock_pos_agx.z()], device=env.device)
+    tip_rot_xyzw = torch.tensor(
+        [tip_rot_agx.x(), tip_rot_agx.y(), tip_rot_agx.z(), tip_rot_agx.w()], device=env.device
+    )
+    rock_pos = torch.tensor(
+        [rock_pos_agx.x(), rock_pos_agx.y(), rock_pos_agx.z()], device=env.device
+    )
 
     # --- 1. SMOOTH CAPTURE SCORE ---
     # Convert rock position to the bucket's local coordinate frame.
@@ -100,7 +99,9 @@ def rock_reach_reward(env,
     smooth_past_tip = 0.5 * (torch.tanh(80 * (vec_to_rock_local[0] - 0.15)) + 1.0)
 
     # 1b. Smooth score for being at the right height inside the bucket (up-down)
-    height_in_bucket_error = torch.abs(vec_to_rock_local[2] - 0.3) # Target center of 0.1-0.5 window
+    height_in_bucket_error = torch.abs(
+        vec_to_rock_local[2] - 0.3
+    )  # Target center of 0.1-0.5 window
     smooth_above_floor = torch.exp(-30.0 * height_in_bucket_error**2)
 
     # 1c. Final capture score is the product of the two
@@ -115,7 +116,7 @@ def rock_reach_reward(env,
 
     # 2b. Curl Reward: Encourages curling the bucket.
     curl_error = torch.abs(bucket_curl - target_bucket_curl)
-    curl_reward = torch.exp(-10.0 * curl_error**2) # Using squared error is more stable
+    curl_reward = torch.exp(-10.0 * curl_error**2)  # Using squared error is more stable
 
     # 2c. Lift Reward: The ultimate prize.
     rock_height_error = torch.abs(rock_pos[2] - desired_height)
@@ -126,11 +127,11 @@ def rock_reach_reward(env,
 
     total_reward = (
         # A tiny nudge to get started.
-        0.1 * approach_bonus +
-
+        0.1 * approach_bonus
+        +
         # A large reward for curling, which smoothly activates as the rock is captured.
-        4.0 * curl_reward * smooth_capture_score +
-
+        4.0 * curl_reward * smooth_capture_score
+        +
         # The biggest reward for lifting, which also smoothly activates.
         8.0 * lift_reward * smooth_capture_score
     )
@@ -140,18 +141,20 @@ def rock_reach_reward(env,
     env.extras["gated_lift_reward"] = float(lift_reward * smooth_capture_score)
     env.extras["gated_curl_reward"] = float(curl_reward * smooth_capture_score)
     env.extras["bucket_curl"] = float(bucket_curl)
-    env.extras["rock_local_y"] = float(vec_to_rock_local[0]) # Assuming [0] is Y
-    env.extras["rock_local_z"] = float(vec_to_rock_local[2]) # Assuming [2] is Z
+    env.extras["rock_local_y"] = float(vec_to_rock_local[0])  # Assuming [0] is Y
+    env.extras["rock_local_z"] = float(vec_to_rock_local[2])  # Assuming [2] is Z
 
     return total_reward
 
+
 # ─────────────────── SIMPLE BEHAVIORAL REWARDS ─────────────────── #
+
 
 def smooth_control_reward(env):
     """
     Smooth movement reward.
     """
-    if not hasattr(env.action_manager, 'prev_action'):
+    if not hasattr(env.action_manager, "prev_action"):
         env.action_manager.prev_action = env.action_manager.action.clone()
         return torch.tensor(0.0, device=env.device, dtype=torch.float32)
 
@@ -162,9 +165,7 @@ def smooth_control_reward(env):
     return smooth_reward
 
 
-def too_deep_penalty(env,
-                      robot_cfg: SceneEntityCfg,
-                      depth_threshold: float = -1.0) -> torch.Tensor:
+def too_deep_penalty(env, robot_cfg: SceneEntityCfg, depth_threshold: float = -1.0) -> torch.Tensor:
     """
     Depth penalty with smooth transition instead of binary penalty.
     """
@@ -179,9 +180,10 @@ def too_deep_penalty(env,
 
     return torch.tensor(0.0, device=env.device)
 
-def chassis_stability_penalty(env,
-                             robot_cfg: SceneEntityCfg,
-                             min_threshold: float = 0.087) -> torch.Tensor:
+
+def chassis_stability_penalty(
+    env, robot_cfg: SceneEntityCfg, min_threshold: float = 0.087
+) -> torch.Tensor:
     """
     Chassis stability with smooth penalty.
     """
@@ -192,22 +194,27 @@ def chassis_stability_penalty(env,
     if pitch > min_threshold:
         # Smooth quadratic penalty
         excess_pitch = pitch - min_threshold
-        penalty = torch.tensor(2.0 * (excess_pitch / min_threshold)**2, device=env.device)  # Quadratic growth
+        penalty = torch.tensor(
+            2.0 * (excess_pitch / min_threshold) ** 2, device=env.device
+        )  # Quadratic growth
         return torch.clamp(penalty, 0.0, 2.0)
 
     return torch.tensor(0.0, device=env.device)
 
+
 def success_bonus(env, bonus: float = 5.0) -> torch.Tensor:
-    return torch.tensor(float(bonus if env._condition_terminal_condition_2()
-                              else 0.0),
-                        device=env.device)              # scalar
+    return torch.tensor(
+        float(bonus if env._condition_terminal_condition_2() else 0.0), device=env.device
+    )  # scalar
 
 
-def lateral_stone_punishment(env,
-                             stone_cfg: SceneEntityCfg,
-                             target_y: float = 4.0,
-                             tolerance: float = 0.5,
-                             max_height_threshold: float = 0.5) -> torch.Tensor:
+def lateral_stone_punishment(
+    env,
+    stone_cfg: SceneEntityCfg,
+    target_y: float = 4.0,
+    tolerance: float = 0.5,
+    max_height_threshold: float = 0.5,
+) -> torch.Tensor:
     """
     Reward function to penalize lateral stone movement when stone is not lifted.
     """
@@ -225,7 +232,7 @@ def lateral_stone_punishment(env,
         # The core of the smooth penalty: (deviation / tolerance)^2
         # Normalizing by `tolerance` makes the penalty scale-invariant.
         # The penalty grows quadratically with the excess deviation.
-        penalty = (excess_deviation / tolerance)**2
+        penalty = (excess_deviation / tolerance) ** 2
 
         # Clamp the penalty to prevent extreme values from destabilizing training.
         return torch.clamp(penalty, 0.0, 5.0)
@@ -234,48 +241,44 @@ def lateral_stone_punishment(env,
         return torch.tensor(0.0, device=env.device)
 
 
-
-
-def energy_regularization_penalty(env,
-                                  robot_cfg: SceneEntityCfg,
-                                  joint_motor_names: list = None) -> torch.Tensor:
+def energy_regularization_penalty(
+    env,
+    robot_cfg: SceneEntityCfg,
+    joint_names: Sequence[str] | None = None,
+) -> torch.Tensor:
     """
     Energy regularization penalty based on joint torques/forces.
     Encourages efficient movement by penalizing high energy usage.
     """
-    if joint_motor_names is None:
-        from agxcave.agxenvs.assets.KomatsuExcavator.komatsu_excavator_cfg import KOMATSU_EXCAVATOR_CFG
-        joint_motor_names = [
-            f"{KOMATSU_EXCAVATOR_CFG.plx_model_name}.left_boom_cyl.cyl_motor",
-            f"{KOMATSU_EXCAVATOR_CFG.plx_model_name}.arm_cyl.cyl_motor", 
-            f"{KOMATSU_EXCAVATOR_CFG.plx_model_name}.bucket_cyl.cyl_motor",
-            f"{KOMATSU_EXCAVATOR_CFG.plx_model_name}.bucket_rot_motor",
-            f"{KOMATSU_EXCAVATOR_CFG.plx_model_name}.left_tilt_cyl.cyl_motor",
-        ]
-    
+    robot = env.scene.assets[robot_cfg.name]
+    assert isinstance(robot, Articulation)
+
+    joint_names = joint_names if joint_names is not None else robot.cfg.joint_names
+    joint_groups = robot.joint_interface.joints
+
     total_energy = torch.tensor(0.0, device=env.device)
-    
+
     # Get force/torque from each joint motor using the same method as joint_effort_norm
-    for motor_name in joint_motor_names:
-        c1d = env.sim.getConstraint1DOF(motor_name)
-        if c1d is not None:
-            jm = c1d.getMotor1D()
-            force = abs(jm.getCurrentForce())
-            total_energy += force ** 2
-    
+    for jname in joint_names:
+        joint_group = joint_groups[jname]
+        actuated_joints = joint_group.actuated_joints
+
+        for joint in actuated_joints:
+            motor = joint.actuator
+            force = abs(motor.getCurrentForce())
+            total_energy += force**2
+
     # Convert to much smaller units and use proper scaling
     total_energy_normalized = total_energy / 1e10  # Divide by 10 billion
-    avg_energy_normalized = total_energy_normalized / len(joint_motor_names)
-    
+    avg_energy_normalized = total_energy_normalized / len(joint_names)
+
     # Simple linear penalty that stays in reasonable range
     penalty = torch.tensor(avg_energy_normalized, device=env.device)
-    
+
     return torch.clamp(penalty, 0.0, 2.0)
 
 
-def bucket_orientation_reward(env,
-                             robot_cfg: SceneEntityCfg,
-                             joint_configs: dict) -> torch.Tensor:
+def bucket_orientation_reward(env, robot_cfg: SceneEntityCfg, joint_configs: dict) -> torch.Tensor:
     """
     Flexible reward function for desired bucket orientation based on joint configurations.
 
@@ -319,8 +322,8 @@ def bucket_orientation_reward(env,
 
 
 def full_bucket_reward(
-        env,
-        termination_term_name='full_bucket',
+    env,
+    termination_term_name="full_bucket",
 ) -> torch.Tensor:
     """
     Positive termination reward for full or partially full bucket
@@ -333,12 +336,12 @@ def full_bucket_reward(
     reward = env.termination_manager.get_term(termination_term_name)
     dt = simulation().getTimeStep()
 
-    return torch.tensor(reward/dt, device=env.device)
+    return torch.tensor(reward / dt, device=env.device)
 
 
 def partially_filled_bucket_reward(
-        env,
-        termination_term_name='partially_filled_bucket',
+    env,
+    termination_term_name="partially_filled_bucket",
 ) -> torch.Tensor:
     """
     Positive termination reward for partially full bucket
@@ -351,15 +354,15 @@ def partially_filled_bucket_reward(
     reward = env.termination_manager.get_term(termination_term_name)
     dt = simulation().getTimeStep()
 
-    return torch.tensor(reward/dt, device=env.device)
+    return torch.tensor(reward / dt, device=env.device)
 
 
 def move_down_reward(
-        env,
-        robot_cfg: SceneEntityCfg,
-        pullup_zone_width=1.0,
+    env,
+    robot_cfg: SceneEntityCfg,
+    pullup_zone_width=1.0,
 ) -> torch.Tensor:
-    """ R1 """
+    """R1"""
     robot = env.scene.assets[robot_cfg.name]
     shovel = env.scene.terrain.terrain.getShovels()[0]
     dt = simulation().getTimeStep()
@@ -368,26 +371,26 @@ def move_down_reward(
     base_position = robot.imu.getPosition()
     distance_to_base = (robot.get_bucket_position() - base_position).length()
     PD = 3  # lite mer än minsta avståndet
-    condition_2 = (distance_to_base < PD + pullup_zone_width)
+    condition_2 = distance_to_base < PD + pullup_zone_width
 
     bucket_velocity = robot.get_bucket_velocity()
     # Get shovel fraction
     shovel_fraction = shovel.getDeadLoadFraction()
 
-    condition_0 = (shovel_fraction < 0.01)
+    condition_0 = shovel_fraction < 0.01
 
     move_down_velocity = bucket_velocity.z() * -1
 
     if condition_0 and not condition_2:
-        return torch.tensor(move_down_velocity*(1/dt), device=env.device)
+        return torch.tensor(move_down_velocity * (1 / dt), device=env.device)
     else:
         return torch.tensor(0, device=env.device)
 
 
 def filling_reward(
-        env,
-        robot_cfg: SceneEntityCfg,
-        fill_threshold: float = 0.5,
+    env,
+    robot_cfg: SceneEntityCfg,
+    fill_threshold: float = 0.5,
 ) -> torch.Tensor:
     """
     + R2 scooped volume per timestep. 0 if already full, "or close enough to desired pullup distance"(?)
@@ -409,20 +412,20 @@ def filling_reward(
     # Update last shovel fraction
     robot.last_shovel_fraction = shovel_fraction
 
-    condition_1 = (shovel_fraction > fill_threshold)
+    condition_1 = shovel_fraction > fill_threshold
 
     dt = simulation().getTimeStep()
     if not condition_1:
-        return torch.tensor(filling*(1/dt), device=env.device)
+        return torch.tensor(filling * (1 / dt), device=env.device)
     else:
         return torch.tensor(0, device=env.device)
 
 
 def bucket_curling_velocity_reward(
-        env,
-        robot_cfg: SceneEntityCfg,
-        fill_ratio_bucket_closing=0.4,
-        pullup_zone_width=1.0,
+    env,
+    robot_cfg: SceneEntityCfg,
+    fill_ratio_bucket_closing=0.4,
+    pullup_zone_width=1.0,
 ) -> torch.Tensor:
     """
     Per timestep reward for bucket curling velocity if bucket is full,
@@ -438,49 +441,49 @@ def bucket_curling_velocity_reward(
     distance_to_base = (robot.get_bucket_position() - base_position).length()
 
     PD = 3  # lite mer än minsta avståndet
-    condition_2 = (distance_to_base < PD + pullup_zone_width)
+    condition_2 = distance_to_base < PD + pullup_zone_width
 
     # Full enough
-    condition_5 = (shovel_fraction > fill_ratio_bucket_closing)
+    condition_5 = shovel_fraction > fill_ratio_bucket_closing
 
     bucket_curl = robot.get_bucket_curl()
     # Closed enough
     # Vet inte exakt hur stängd som de menar i artikeln.
     # Tog ett värde som såg rimligt och enkelt ut.
-    condition_4 = (bucket_curl > 0)
+    condition_4 = bucket_curl > 0
 
     curling_velocity = robot.get_bucket_curl_velocity()
 
     dt = simulation().getTimeStep()
     if (condition_2 or condition_5) and not condition_4:
-        return torch.tensor(curling_velocity/dt, device=env.device)
+        return torch.tensor(curling_velocity / dt, device=env.device)
     else:
         return torch.tensor(0, device=env.device)
 
 
 def smooth_action_penalty(
-        env,
+    env,
 ):
     """
     - R6 derivative of action is penalized
     """
-    if not hasattr(env.action_manager, 'prev_action'):
+    if not hasattr(env.action_manager, "prev_action"):
         env.action_manager.prev_action = env.action_manager.action.clone()
         return torch.tensor(0.0, device=env.device, dtype=torch.float32)
 
     current_actions = env.action_manager.action
     action_change = torch.norm(current_actions - env.action_manager.prev_action)
 
-    dt:float = simulation().getTimeStep()  # type: ignore
+    dt: float = simulation().getTimeStep()  # type: ignore
 
     return -action_change / dt
 
 
 def power_reward(
-        env,
-        robot_cfg: SceneEntityCfg,
-        fill_threshold: float = 0.5,
-        pullup_zone_width=1.0,
+    env,
+    robot_cfg: SceneEntityCfg,
+    fill_threshold: float = 0.5,
+    pullup_zone_width=1.0,
 ) -> torch.Tensor:
     """
     R3 per-timestep reward for using power
@@ -491,12 +494,12 @@ def power_reward(
     shovel = env.scene.terrain.terrain.getShovels()[0]
     shovel_fraction = shovel.getDeadLoadFraction()
 
-    condition_1 = (shovel_fraction > fill_threshold)
+    condition_1 = shovel_fraction > fill_threshold
 
     base_position = robot.imu.getPosition()
     distance_to_base = (robot.get_bucket_position() - base_position).length()
     PD = 3  # lite mer än minsta avståndet
-    condition_2 = (distance_to_base < PD + pullup_zone_width)
+    condition_2 = distance_to_base < PD + pullup_zone_width
 
     # Early return 0 if full or close enough to base
     if condition_1 or condition_2:
@@ -504,25 +507,27 @@ def power_reward(
 
     # Accumulate power
     total_power = 0
-    signals_dict = robot.signals.output_values
+    joint_groups = robot.joint_interface.joints
 
-    for name in ['arm_cyl', 'l_boom_cyl', 'r_boom_cyl', 'bucket_cyl']:
-        vel_name = f'vel_{name}'
-        force_name = f'force_{name}'
-        total_power += signals_dict[vel_name] * signals_dict[force_name]
+    for name in ["arm", "boom", "bucket_curl"]:
+        joint_group = joint_groups[name]
+        for aj in joint_group.actuated_joints:
+            vel = aj.actuator.getSpeed()
+            force = aj.actuator.getCurrentForce()
+            total_power += vel * force
 
     dt = simulation().getTimeStep()
 
-    return torch.tensor(total_power*(1/dt), device=env.device)
+    return torch.tensor(total_power * (1 / dt), device=env.device)
 
 
 def max_depth_tracking_reward(
-        env,
-        robot_cfg: SceneEntityCfg,
-        fill_threshold: float = 0.5,
-        pullup_zone_width=1.0,
-        scaling=-0.01,
-        max_depth_threshold=-0.5,
+    env,
+    robot_cfg: SceneEntityCfg,
+    fill_threshold: float = 0.5,
+    pullup_zone_width=1.0,
+    scaling=-0.01,
+    max_depth_threshold=-0.5,
 ) -> torch.Tensor:
     """
     R4 per-timestep reward for being close to max-depth
@@ -533,12 +538,12 @@ def max_depth_tracking_reward(
     shovel = env.scene.terrain.terrain.getShovels()[0]
     shovel_fraction = shovel.getDeadLoadFraction()
 
-    condition_1 = (shovel_fraction > fill_threshold)
+    condition_1 = shovel_fraction > fill_threshold
 
     base_position = robot.imu.getPosition()
     distance_to_base = (robot.get_bucket_position() - base_position).length()
     PD = 3  # lite mer än minsta avståndet
-    condition_2 = (distance_to_base < PD + pullup_zone_width)
+    condition_2 = distance_to_base < PD + pullup_zone_width
 
     # Early return 0 if full or close enough to base
     if condition_1 or condition_2:
@@ -557,11 +562,11 @@ def max_depth_tracking_reward(
 
     dt = simulation().getTimeStep()
 
-    return torch.tensor(value*(1/dt), device=env.device)
+    return torch.tensor(value * (1 / dt), device=env.device)
 
 
 def negative_termination_reward(
-        env,
+    env,
 ) -> torch.Tensor:
     """
     Collect all negative rewards?
@@ -576,13 +581,11 @@ def negative_termination_reward(
         if v:
             termination_reason = k
 
-    if termination_reason in [
-            'full_bucket', 'partially_filled_bucket',
-            'max_steps']:
+    if termination_reason in ["full_bucket", "partially_filled_bucket", "max_steps"]:
         reward = 0
     else:
         reward = 1
 
     dt = simulation().getTimeStep()
 
-    return torch.tensor(reward/dt, device=env.device)
+    return torch.tensor(reward / dt, device=env.device)

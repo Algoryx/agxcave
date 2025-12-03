@@ -9,7 +9,6 @@ from agxcave.agxenvs.scene import InteractiveSceneCfg
 from agxcave.agxenvs.common import ViewerCfg
 from agxcave.agxenvs.scene.scene_decorator_cfg import SceneDecoratorCfg
 from agxcave.agxenvs.assets.KomatsuForwarder.forwarder_895_cfg import KOMATSU_FORWARDER_CFG
-import agxcave.agxenvs.assets.KomatsuForwarder.control_signals as ctrl_sgns
 from agxcave.agxenvs.terrains import TerrainModelCfg
 from agxcave.agxenvs.scene.materials.contact_material_cfg import TIRE_TERRAIN_CFG
 from agxcave.agxenvs.managers import (
@@ -17,9 +16,8 @@ from agxcave.agxenvs.managers import (
     ObservationTermCfg,
     ObservationGroupCfg,
     TerminationTermCfg,
-    JointActionTerm,
-    JointActionCfg,
 )
+from agxcave.agxenvs.mdp.actions.actions_cfg import VehicleActionCfg
 from agxcave.agxenvs import mdp
 
 
@@ -43,19 +41,9 @@ class NavigationSceneCfg(InteractiveSceneCfg):
 
 @configclass
 class NavigationActionCfg:
-    drive: JointActionCfg = JointActionCfg(
+    vehicle_actions = VehicleActionCfg(
         asset_name="robot",
-        class_type=JointActionTerm,
-        control_signal=ctrl_sgns.drive_velocity_input,
-        scale=1,
-        clip=None,
-    )
-    steer: JointActionCfg = JointActionCfg(
-        asset_name="robot",
-        class_type=JointActionTerm,
-        control_signal=ctrl_sgns.articulation_velocity_input,
-        scale=1,
-        clip=None,
+        command_names=("speed", "steering"),
     )
 
 

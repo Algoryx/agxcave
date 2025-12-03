@@ -2,10 +2,9 @@
 # Viktor Wiberg | viktor.wiberg@algoryx.com
 
 import agxSDK
-from agxcave.agxenvs.ui.teleop_cfg import (
-    JoystickControlCfg,
-    KeyboardControlCfg,
-)
+
+from agxcave.agxenvs import ManagerBasedEnvCfg
+from agxcave.agxenvs.ui.teleop_cfg import JoystickControlCfg, KeyboardControlCfg
 from agxcave.agxenvs.utils.configclass import configclass
 from agxcave.agxenvs.utils.teleoperation_utils import (
     create_env_cfg_with_teleoperation as _create_env_cfg_with_teleoperation,
@@ -102,7 +101,7 @@ class JoystickTeleoperationCfg:
     )
 
 
-def create_env_cfg_with_teleoperation(cfg, device_type: str = "joystick"):
+def create_env_cfg_with_teleoperation(cfg: ManagerBasedEnvCfg, device_type: str = "joystick"):
     """Create rock capturing configuration with teleoperation support.
 
     Args:

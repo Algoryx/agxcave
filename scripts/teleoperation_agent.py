@@ -73,14 +73,14 @@ for episode in range(args.num_episodes):
     obs, info = env.reset()
 
     step_count = 0
-    total_reward = 0
+    total_reward = 0.0
     done = False
 
     while not done:
         obs, reward, terminated, truncated, info = env.step(None)
         done = terminated or truncated
         step_count += 1
-        total_reward += reward
+        total_reward += float(reward)
 
     reasons = [
         k for k, v in info["extras"].items() if k.startswith("Episode_Termination") and v == 1

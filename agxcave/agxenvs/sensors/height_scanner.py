@@ -15,6 +15,7 @@ import agxOSG
 import agxRender
 import agxTerrain
 from agxPythonModules.utils.environment import simulation, root
+from agxPythonModules.utils.numpy_utils import wrap_vector_as_numpy_array
 
 from agxcave.agxenvs.sensors.sensor import Sensor
 
@@ -71,8 +72,8 @@ class HeightScanner(Sensor):
         if self._terrain_heights is None:
             heights_vec = self.terrain.getResizedHeightField(1, 1)
             sx, sy = self.terrain.getResolutionX(), self.terrain.getResolutionY()  # type: ignore
-            np_heights = np.array([*heights_vec]).reshape((sx, sy), order="F")  # type: ignore
-            self._terrain_heights = np_heights
+            np_heights = wrap_vector_as_numpy_array(heights_vec, float).reshape((sx, sy), order="F")
+            self._terrain_heights = np_heights.copy()
         return self._terrain_heights
 
     @property

@@ -8,8 +8,11 @@ from __future__ import annotations
 from typing import TYPE_CHECKING
 import random
 
-import agx, agxCollide, agxIO, agxOSG
-from agxPythonModules.utils.environment import root
+import agx
+import agxIO
+import agxOSG
+import agxCollide
+from agxPythonModules.utils.environment import root, simulation
 
 from agxcave.agxenvs.assets.asset_base import AssetBase
 
@@ -19,21 +22,20 @@ if TYPE_CHECKING:
 
 
 class MeshObject(AssetBase):
-    """Loads *any* single‐body convex mesh according to MeshObjectCfg,
+    """Loads *any* single-body convex mesh according to MeshObjectCfg,
        and allows dynamic replacement of its geometry without duplicating code."""
 
     cfg: MeshObjectCfg
 
-    def __init__(self, cfg: MeshObjectCfg, sim=None):
-        self.sim = sim
+    def __init__(self, cfg: MeshObjectCfg):
         super().__init__(cfg)
 
     def _initialize_impl(self):
         """
-        Called once at scene‐build time. We build the initial geometry from self.cfg.mesh_file,
+        Called once at scene-build time. We build the initial geometry from self.cfg.mesh_file,
         attach it to a new RigidBody, and add that body to the AGX sim.
         """
-        sim = self.sim
+        sim = simulation()
 
         # Build the initial Convex shape (reads + scales via self.cfg.scale)
         initial_convex = self._build_convex_shape(self.cfg.mesh_file)
@@ -135,9 +137,9 @@ class MeshObject(AssetBase):
         Set the world‐space orientation of the body via Euler angles.
 
         Args:
-            roll:  Rotation about the body’s local X axis (radians).
-            pitch: Rotation about the body’s local Y axis (radians).
-            yaw:   Rotation about the body’s local Z axis (radians).
+            roll:  Rotation about the body's local X axis (radians).
+            pitch: Rotation about the body's local Y axis (radians).
+            yaw:   Rotation about the body's local Z axis (radians).
         """
         euler = agx.EulerAngles(roll, pitch, yaw)
         self._body.setCmRotation(euler)
@@ -167,40 +169,37 @@ class MeshObject(AssetBase):
         if self.cfg.cm_frame_visual:
             agxOSG.createAxes(self._body, self._body.getCmFrame().getLocalMatrix(), root(), 1)
 
-
     # ------------------------------------------------------------
     # NEW: geometry‐replacement methods (no duplication)
     # ------------------------------------------------------------
     def replace_geometry_from_mesh(
-            self,
-            mesh_file: str,
-            scale_range: tuple[float, float] | None = None
-        ) -> None:
-            """
-            1) Build a fresh Convex via _build_convex_shape(mesh_file, scale_range)
-            2) shallowCopy() that Convex to get an independent shape
-            3) Replace the old shape in geos[0].replace(0, new_shape)
-            4) updateMassProperties()
+        self, mesh_file: str, scale_range: tuple[float, float] | None = None
+    ) -> None:
+        """
+        1) Build a fresh Convex via _build_convex_shape(mesh_file, scale_range)
+        2) shallowCopy() that Convex to get an independent shape
+        3) Replace the old shape in geos[0].replace(0, new_shape)
+        4) updateMassProperties()
 
-            Args:
-                mesh_file:   Path to a .obj/.ply/.stl file.
-                scale_range: If not None, a tuple (min, max) from which to sample a uniform scale.
-                            If None, uses self.cfg.scale.
-            """
-            # 1) Build a new Convex (no Geometry)
-            fresh_convex = self._build_convex_shape(mesh_file, scale_range)
+        Args:
+            mesh_file:   Path to a .obj/.ply/.stl file.
+            scale_range: If not None, a tuple (min, max) from which to sample a uniform scale.
+                        If None, uses self.cfg.scale.
+        """
+        # 1) Build a new Convex (no Geometry)
+        fresh_convex = self._build_convex_shape(mesh_file, scale_range)
 
-            # 2) shallowCopy() to avoid “shape already part of another geometry”
-            new_shape = fresh_convex.shallowCopy()
+        # 2) shallowCopy() to avoid “shape already part of another geometry”
+        new_shape = fresh_convex.shallowCopy()
 
-            # 3) Swap into the existing Geometry on this body
-            geos = self._body.getGeometries()
-            if not geos:
-                raise RuntimeError(f"MeshObject '{self.cfg.name}' has no geometries to replace.")
-            geos[0].replace(0, new_shape)
+        # 3) Swap into the existing Geometry on this body
+        geos = self._body.getGeometries()
+        if not geos:
+            raise RuntimeError(f"MeshObject '{self.cfg.name}' has no geometries to replace.")
+        geos[0].replace(0, new_shape)
 
-            # 4) Recompute mass/inertia for the new shape
-            self._body.updateMassProperties()
+        # 4) Recompute mass/inertia for the new shape
+        self._body.updateMassProperties()
 
     def randomize_geometry(
         self,

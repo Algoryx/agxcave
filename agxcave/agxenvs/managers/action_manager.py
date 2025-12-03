@@ -1,13 +1,14 @@
 from __future__ import annotations
 
-import torch
 from abc import abstractmethod
-from typing import Any, Sequence, Dict
+from typing import Any, Sequence, Dict, TYPE_CHECKING
 from prettytable import PrettyTable
+
+import torch
 import gymnasium as gym
 import numpy as np
-from typing import TYPE_CHECKING
 
+from agxcave.agxenvs.assets.asset_base import AssetBase
 from agxcave.agxenvs.managers.manager_base import ManagerBase, ManagerTermBase
 from agxcave.agxenvs.managers.manager_term_cfg import ActionTermCfg
 
@@ -21,18 +22,8 @@ class ActionTerm(ManagerTermBase):
     Each term must process raw actions and apply them to simulation assets.
     """
     def __init__(self, cfg: ActionTermCfg, env: ManagerBasedEnv):
-        # config: includes .params and .class_type
-        self.cfg = cfg
-        self.env = env
-        self._resolve_asset()
-
-    def _resolve_asset(self):
-        # optionally resolve target asset; override if needed
-        asset_name = getattr(self.cfg, 'asset_name', None)
-        if asset_name:
-            self.asset = self.env.scene.assets[asset_name]
-        else:
-            self.asset = None
+        super().__init__(cfg, env)
+        self._asset: AssetBase = self._env.scene.assets[self.cfg.asset_name]
 
     @property
     @abstractmethod
@@ -41,7 +32,7 @@ class ActionTerm(ManagerTermBase):
         raise NotImplementedError
 
     @abstractmethod
-    def process_actions(self, action: torch.Tensor) -> None:
+    def process_actions(self, actions: torch.Tensor) -> None:
         """Called once per env.step: preprocess raw action slice."""
         raise NotImplementedError
 
@@ -49,7 +40,7 @@ class ActionTerm(ManagerTermBase):
     def apply_actions(self) -> None:
         """Called every physics step: apply processed action to sim."""
         raise NotImplementedError
-    
+
 
 class ActionManager(ManagerBase):
     """
@@ -156,6 +147,17 @@ class ActionManager(ManagerBase):
             terms.append((name, vals))
             idx += d
         return terms
+
+    def get_term(self, name: str) -> ActionTerm:
+        """Returns the action term with the specified name.
+
+        Args:
+            name: The name of the action term.
+
+        Returns:
+            The action term with the specified name.
+        """
+        return self._terms[name]
 
     def _prepare_terms(self):
         """Instantiate action terms from the cfg.

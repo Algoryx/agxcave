@@ -107,7 +107,7 @@ class ObservationManager(ManagerBase):
 
         return self._obs_buffer
 
-    def get_active_iterable_terms(self, env_idx: int | None = None):  # type: ignore[override]
+    def get_active_iterable_terms(self):
         """Return list of (term_name, values) for logging.
 
         The *env_idx* argument is ignored because AGX Cave supports only one

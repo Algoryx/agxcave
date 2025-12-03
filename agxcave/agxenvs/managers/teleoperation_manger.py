@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from typing import List, TYPE_CHECKING, Dict
+from typing import List, TYPE_CHECKING, Dict, Sequence
 import torch
 from prettytable import PrettyTable
 
@@ -29,7 +29,7 @@ class TeleoperationManager(ManagerBase):
     def __init__(self, cfg: object, env: ManagerBasedEnv):
         # bookkeeping
         self._device_names: List[str] = []
-        self._device_cfgs:  List[TeleopDeviceCfg] = []
+        self._device_cfgs: List[TeleopDeviceCfg] = []
         self._devices: dict[str, TeleopDeviceBase] = {}
         self._active: str | None = None
         super().__init__(cfg, env)
@@ -45,9 +45,14 @@ class TeleoperationManager(ManagerBase):
         table.align["Mode"] = "l"
         for i, name in enumerate(self._device_names):
             dev = self._devices[name]
-            mode = "joystick" if isinstance(dev.cfg, JoystickControlCfg) else "keyboard" if isinstance(dev.cfg, KeyboardControlCfg) else "unknown"
-            table.add_row([i, name, mode, "✅" if name == self._active else ""])
+            mode = (
+                "joystick"
+                if isinstance(dev.cfg, JoystickControlCfg)
+                else "keyboard" if isinstance(dev.cfg, KeyboardControlCfg) else "unknown"
+            )
+            table.add_row([i, name, mode, "OK" if name == self._active else ""])
         return "<TeleoperationManager>\n" + table.get_string() + "\n"
+
     # ------------------------------------------------------------------ #
     # Gym-style hooks
     # ------------------------------------------------------------------ #
@@ -118,7 +123,8 @@ class TeleoperationManager(ManagerBase):
     def active_terms(self) -> List[str]:
         return []
 
-    def get_active_iterable_terms(self) -> Iterable[Tuple[str, Any]]:
+    def get_active_iterable_terms(self) -> Sequence[tuple[str, Sequence[float]]]:
+        """Return iterable of (term_name, values) for a given env index."""
         return []
 
     # ------------------------------------------------------------------ #
@@ -152,7 +158,7 @@ class TeleoperationManager(ManagerBase):
             # The name is the attribute name: "joytick_control"
             # The config payload is the object itself: the JoystickControlCfg instance.
             device_name = term_name
-            device = build_teleop(mode, term_cfg, app=self._env.app)
+            device = build_teleop(self._env, mode, term_cfg)
 
             self._device_names.append(device_name)
             self._devices[device_name] = device
