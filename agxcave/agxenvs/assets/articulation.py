@@ -5,18 +5,16 @@
 from __future__ import annotations
 
 import logging
-from typing import List, Dict, TYPE_CHECKING, Mapping, Iterable
+from typing import List, TYPE_CHECKING, Literal
 from collections.abc import Sequence
 import re
-
-from prettytable import PrettyTable
 
 import agx
 import agxUtil
 import agxOSG
 import agxSDK
-import agxVehicle
 import agxPowerLine
+import agxOpenPLX
 
 from agxPythonModules.utils.environment import simulation
 from agxcave.agxenvs.assets.asset_base import AssetBase
@@ -25,6 +23,7 @@ from agxcave.agxenvs.scene.materials.material import apply_material
 
 if TYPE_CHECKING:
     from .asset_cfg import ArticulationCfg
+    from agxcave.agxenvs.control import JointInterface
 
 logger = logging.getLogger(__name__)
 
@@ -41,22 +40,23 @@ class Articulation(AssetBase):
 
     cfg: ArticulationCfg
     ref_body: agx.RigidBody
+    joint_interface: JointInterface
     _assembly: agxSDK.Assembly
+    _openplx_result: agxOpenPLX.LoadResult
     _constraints: List
     _bodies: List
     _body_transforms: List
     _assembly_transform: agx.AffineMatrix4x4
     _rr: agxUtil.ReconfigureRequest
 
-    def __init__(self, cfg: ArticulationCfg, sim=None):
+    def __init__(self, cfg: ArticulationCfg):
         # simulation handle
-        self.sim = sim or simulation()
+        self.sim = simulation()
         self.tool: agx.RigidBody | EndEffector | None = None
-        self.tracks: List[agxVehicle.Track] | None = None
-        self.materials: Dict[str, agx.Material] = {}
-        # containers for build()
+        self.materials: dict[str, agx.Material] = {}
         self.bodies = {}  # name -> agx.RigidBody
         self.joints = {}  # name -> agx.Constraint
+
         # class for transforming constrained bodies according to joint angles
         self._rr = agxUtil.ReconfigureRequest()
         super().__init__(cfg)
@@ -65,17 +65,16 @@ class Articulation(AssetBase):
         # call the subclass build; it must fill self.bodies & self.joints
         raise NotImplementedError("Articulation subclasses must implement __initialize_impl()")
 
-    def get_material(self, key):
-        return self.materials[key]
+    @property
+    def openplx_result(self) -> agxOpenPLX.LoadResult:
+        return self._openplx_result
+
+    def get_material(self, ref: str | None  = None) -> agx.Material:
+        assert ref is not None
+        return self.materials[ref]
 
     def _create_visual(self):
-        # create a visual for every registered body
-        for body in self.bodies.values():
-            node = agxOSG.createVisual(body, root())
-            # optionally color them if cfg provides a dict of colors
-            if hasattr(self.cfg, "color_map") and body in self.cfg.color_map:
-                c = self.cfg.color_map[body]
-                agxOSG.setDiffuseColor(node, agxOSG.Vec4f(*c, 1.0))
+        pass
 
     def cache_body_transforms(self) -> None:
         self._body_transforms = [rb.getLocalTransform() for rb in self._bodies]
@@ -89,89 +88,78 @@ class Articulation(AssetBase):
             spec.getMotor1D().setLockedAtZeroSpeed(enabled)
 
     def get_mass(self) -> float:
-        """
-        Get total mass of robot
-        """
         mass = 0
         for body in self._bodies:
             mass += body.getMassProperties().getMass()
 
         return mass
 
-    def set_joint_positions(self, joint_positions: Mapping[str, float]) -> None:
+    def set_joint_positions(
+        self,
+        joint_positions: dict[str, float],
+        prefer: Literal["hinge", "prismatic"] = "prismatic",
+    ) -> None:
         """
-        Reconfigure so that the named joints take on the given positions.
+        Set joint positions by reconfiguring the AGX assembly.
 
         Parameters
         ----------
-        joint_positions : Mapping[str, float]
-            Map from joint constraint name → desired position (radians for hinges).
-
-        Raises
-        ------
-        KeyError
-            If one or more joint names are invalid.
-        RuntimeError
-            If AGX's computeTransforms fails.
+        joint_positions:
+            Mapping from joint name to target position (units depend on joint type).
+        prefer:
+            When a joint has both hinge and prismatic actuators, choose which set to use.
+            Falls back to the other type if the preferred one is missing.
         """
-        # Check for invalid joints
-        all_constraints = {c.getName(): c for c in self._constraints}  # type: ignore
-        missing = [jn for jn in joint_positions if jn not in all_constraints]
-        if missing:
-            tbl = _build_joint_table(all_constraints.keys())
-            logger.error(
-                "Unknown joint name(s) %r in assembly %r:\n%s",
-                missing,
-                self._assembly.getName(),
-                tbl,
-            )
-            raise KeyError(f"Invalid joint name(s): {missing!r}")
+
+        joint_groups = self.joint_interface.joints
+        pos_vec = agxUtil.ConstraintPositionVector()
+
+        for jname, v in joint_positions.items():
+            joint_group = joint_groups[jname]
+
+            if prefer == "hinge":
+                joints = joint_group.hinge_joints or joint_group.prismatic_joints
+            elif prefer == "prismatic":
+                joints = joint_group.prismatic_joints or joint_group.hinge_joints
+            else:
+                raise ValueError(f"Unknown 'prefer' value {prefer!r}")
+
+            if not joints:
+                raise ValueError(f"Joint group {jname!r} has no joints")
+
+            for joint in joints:
+                c_pos = agxUtil.ConstraintPosition(joint.constraint, joint.sign * v)  # type: ignore
+                pos_vec.append(c_pos)
 
         # Wrap the assembly in a Collection
         col = agxSDK.Collection()
         col.add(self._assembly)
 
-        pos_vec = agxUtil.ConstraintPositionVector()
-        for jn, pos in joint_positions.items():
-            pos_vec.append(agxUtil.ConstraintPosition(all_constraints[jn], pos))  # type: ignore
-
         # Compute transforms
         tf_vec = agxUtil.BodyTransformVector()
         ok = self._rr.computeTransforms(col, self.ref_body, pos_vec, tf_vec)
         if not ok:
+            col.remove(self._assembly)
             raise RuntimeError("AGX Reconfiguration failed in computeTransforms")
 
         # Apply to the simulation
         self._rr.applyTransforms(col, pos_vec, tf_vec)
-
         col.remove(self._assembly)
 
-        # Debug log what has moved
-        logger.debug(
-            "Applied transforms to joints %s (count=%d)",
-            list(joint_positions),
-            len(tf_vec),  # type: ignore
-        )
+    def set_joint_effort_limits(
+        self,
+        joint_effort_limits: dict[str, tuple[float, float]],
+    ) -> None:
+        joint_groups = self.joint_interface.joints
 
-    def _register_body(self, name: str, body: agx.RigidBody):
-        self.bodies[name] = body
-
-    def _register_joint(self, name: str, joint: agx.Constraint):
-        self.joints[name] = joint
-
-    ###########
-    # Subclasses MUST implement these two:
-    ###########
+        for jname, limit in joint_effort_limits.items():
+            joint_groups[jname].joint_effort_limit = limit
 
     def reset(self):
         """
         Return the bodies/joints to their starting configuration.
         """
         raise NotImplementedError("Articulation subclasses must implement reset()")
-
-    """
-    Operations - Finders.
-    """
 
     def find_bodies(
         self, name_keys: str | Sequence[str], preserve_order: bool = False
@@ -199,17 +187,15 @@ class Articulation(AssetBase):
 
     @property
     def joint_names(self):
-        return list(self.joints.keys())
+        return self.cfg.joint_names
 
     @property
     def num_joints(self):
-        return len(self.joints)
+        return len(self.cfg.joint_names)
 
 
 class EndEffector:
-    def __init__(
-        self, body_name: str, material_name: str, tt_obs: agx.ObserverFrame | None = None
-    ):
+    def __init__(self, body_name: str, material_name: str, tt_obs: agx.ObserverFrame | None = None):
         sim = simulation()
         self.body: agx.RigidBody = sim.getRigidBody(body_name)  # type: ignore
         self.material: agx.Material = agx.Material(material_name)
@@ -275,12 +261,3 @@ def reset_powerline(powerline: agxPowerLine.PowerLine):
             rb.setAngularVelocity(agx.Vec3())
             rb.setVelocity(agx.Vec3())
     return powerline
-
-
-def _build_joint_table(names: Iterable[str]) -> str:
-    """Helper to render a one-column PrettyTable of available joint names."""
-    tbl = PrettyTable(["Available joints"])
-    tbl.align["Available joints"] = "l"
-    for n in sorted(names):
-        tbl.add_row([n])
-    return str(tbl)

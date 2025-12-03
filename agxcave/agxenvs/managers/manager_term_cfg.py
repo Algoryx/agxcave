@@ -54,10 +54,10 @@ class ActionTermCfg:
     Configuration for an *action* term that converts a policy output into
     low-level AGX actuator commands.
     """
-    class_type: type["ActionTerm"] = MISSING          # required
-    asset_name: str = MISSING                         # required
-    debug_vis: bool = False                           # optional, has default
-    clip: Optional[dict[str, tuple[float, float]]] = None   # optional
+    class_type: type["ActionTerm"] = MISSING
+    asset_name: str = MISSING
+    debug_vis: bool = False
+    clip: dict[str, tuple[float, float]] | None = None
 
 
 # -----------------------------------------------------------------------------#

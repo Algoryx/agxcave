@@ -2,10 +2,11 @@
 # Viktor Wiberg | viktor.wiberg@algoryx.com
 # Inspired by IsaacLab: https://github.com/isaac-sim/IsaacLab
 
-from agxcave.agxenvs.utils.configclass import configclass
-
-from .mesh_object import MeshObject
 from dataclasses import MISSING
+
+from agxcave.agxenvs.utils.configclass import configclass
+from agxcave.agxenvs.assets.openplx_cfg import OpenplxCfg
+from .mesh_object import MeshObject
 
 
 @configclass
@@ -25,13 +26,13 @@ class AssetBaseCfg:
         """
         pos: tuple[float, float, float] = (0.0, 0.0, 0.0) 
         rot: tuple[float, float, float, float] = (0.0, 0.0, 0.0, 1.0)
-        
-    init_state: InitialStateCfg = InitialStateCfg() 
+
+    init_state: InitialStateCfg = InitialStateCfg()
 
 
 @configclass
 class MeshObjectCfg(AssetBaseCfg):
-    
+
     """Config for any convex-mesh rigid object."""
     mesh_file: str = MISSING 
     """Path to the .obj/.ply/.stl file defining this body."""
@@ -46,7 +47,7 @@ class MeshObjectCfg(AssetBaseCfg):
     """Points the spawner to our MeshObject class."""
 
     color: tuple[float, float, float] = (0.7, 0.7, 0.7)
-    """Diffuse color for the OSG visual (values 0–1)."""
+    """Diffuse color for the OSG visual (values 0-1)."""
 
     cm_frame_visual: bool = False
     """Visualize the center of mass frame """
@@ -56,11 +57,12 @@ class ArticulationCfg(AssetBaseCfg):
     """
     Base config for ANY multi-body asset (robot, excavator, …).
     """
-    # whether to auto-create visuals
-    create_visual: bool                             = False
+
+    plx_model_name: str = MISSING
+    plx_cfg: OpenplxCfg = MISSING
 
     # joint names & defaults
-    joint_names: list[str]                          = []
+    joint_names: tuple[str, ...]                    = ()
     init_joint_pos: dict[str, float]                = {}
     joint_position_limits: dict[str, tuple[float,float]] = {}
     joint_velocity_limits: dict[str, tuple[float,float]] = {}
@@ -73,4 +75,3 @@ class ArticulationCfg(AssetBaseCfg):
 
     # physics tweaks
     disable_gravity: bool                           = False
-    max_depenetration_velocity: float               = 5.0

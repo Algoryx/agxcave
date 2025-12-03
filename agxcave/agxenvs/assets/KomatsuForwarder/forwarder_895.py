@@ -17,7 +17,8 @@ from agxcave.agxenvs.assets.articulation import reset_bodies, reset_constraints
 from agxcave.agxenvs.assets.KomatsuForwarder.wheel_bogie import WheelBogie
 from agxcave.agxenvs.assets.inertial_measurement_unit import InertialMeasurementUnit
 from agxcave.agxenvs.assets.KomatsuForwarder.engine_control import EngineControl
-from agxcave.agxenvs.assets.signals import Signals
+from agxcave.agxenvs.control import JointInterface
+
 
 if TYPE_CHECKING:
     from agxcave.agxenvs.assets.KomatsuForwarder.forwarder_895_cfg import KomatsuForwarderCfg
@@ -36,18 +37,22 @@ class Forwarder895(Articulation):
     """
 
     cfg: KomatsuForwarderCfg
-    signals: Signals
+    joint_interface: JointInterface
     materials: Dict[str, agx.Material]
     bogies: list[WheelBogie]
     tool: EndEffector
 
-    def __init__(self, cfg: KomatsuForwarderCfg, sim=None):
-        super().__init__(cfg, sim)
+    def __init__(self, cfg: KomatsuForwarderCfg):
+        super().__init__(cfg)
 
     def _initialize_impl(self):
 
-        model_result = application().loadOpenPlxFile(str(self.cfg.plx_model_path), root())
-        self._assembly = model_result.assembly()
+        self._openplx_result = application().loadOpenPlxFile(
+            str(self.cfg.plx_cfg.model_path), root()
+        )
+        self._assembly = self._openplx_result.assembly().get()  # type: ignore
+
+        self.joint_interface = JointInterface(self)
 
         positions = ["fl", "fr", "rl", "rr"]
         self.bogies = [WheelBogie(p, self.cfg.plx_model_name, self._assembly) for p in positions]
@@ -79,11 +84,12 @@ class Forwarder895(Articulation):
         )
 
         # Reference body for reconfiguration and bucket for convenience
-        self.ref_body = self._assembly.getRigidBody(f"{self.cfg.plx_model_name}.FrontFrame")  # type: ignore
+        self.ref_body = self._assembly.getRigidBody(
+            f"{self.cfg.plx_model_name}.FrontFrame"
+        )  # type: ignore
         self.tool = EndEffector(f"{self.cfg.plx_model_name}.Gripper", "gripper_material")
-        self.signals = Signals(self.sim, model_result, self.cfg.plx_signal_interface_name)
 
-        self.engine_control = EngineControl(self.signals, self.imu)
+        self.engine_control = EngineControl(self.joint_interface.signals, self.imu)
         self.sim.add(self.engine_control)
 
         self.rear_frame = self._assembly.getRigidBody(self.cfg.plx_model_name + ".RearFrame")
@@ -116,6 +122,26 @@ class Forwarder895(Articulation):
             self.sim.stepForward()
 
         self._set_locked_at_zero_speed(False)
+
+    def apply_vehicle_command(self, cmd: dict[str, float]) -> None:
+        speed = cmd.get("speed", 0.0)
+        steering = cmd.get("steering", 0.0)
+
+        # drive
+        self.engine_control.set_target_speed(speed)
+        angular_speed = speed / self.bogies[0].wheel_radius  # type: ignore
+
+        final_ratio = float(np.prod([6.0, 3.0]))
+        self.joint_interface.signals.send(
+            "engine_velocity_input", abs(final_ratio * angular_speed)
+        )
+        if speed < 0:
+            self.joint_interface.signals.send("gear_input", -1)
+        elif speed > 0:
+            self.joint_interface.signals.send("gear_input", 1)
+
+        # steering
+        self.joint_interface.signals.send("articulation_hinge_velocity_input", -steering)
 
     def configure_friction_model(self, cm: agx.ContactMaterial):
         solve_type = agx.FrictionModel.DIRECT

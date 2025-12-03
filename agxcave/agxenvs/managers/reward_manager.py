@@ -75,9 +75,7 @@ class RewardManager(ManagerBase):
             self._step_reward[name] = r / dt if dt != 0 else 0.0
         return self._reward_buf
 
-    def get_active_iterable_terms(
-        self, env_idx: int | None = None
-    ) -> Sequence[tuple[str, list[float]]]:
+    def get_active_iterable_terms(self) -> Sequence[tuple[str, list[float]]]:
         # env_idx ignored in single-env
         return [(name, [self._step_reward[name]]) for name in self._term_names]
 

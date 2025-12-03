@@ -3,23 +3,12 @@ import @"../Forwarder_895.agx" as Forwarder895Basic
 const TireMaterial is Physics.Charges.Material:
     unique_name: "Forwarder895_TireMaterial"
 
-FowarderCylinder is Physics3D.System:
-    main_prismatic is Physics3D.Interactions.Prismatic
-
-    cyl_motor is Physics3D.Interactions.LinearVelocityMotor:
-        charges: main_prismatic.charges
+# TODO: We remove these when the are added to the robotics bundle
+VelocityPrismaticJoint is Robotics.Joints.PrismaticJoint:
+    actuator becomes Physics3D.Interactions.LinearVelocityMotor:
         target_speed: 0
-        min_effort: -1000000
-        max_effort: 1000000
-        zero_speed_as_spring: true
-        force_output.enabled: true
-        force_range_output.enabled: true
-    
-    cyl_range is Physics3D.Interactions.LinearRange:
-        charges: main_prismatic.charges
 
 Forwarder895 is Forwarder895Basic:
-    with ForwarderSignalInterfaceTrait
 
     local_transform.position.z: 1.0
 
@@ -63,31 +52,24 @@ Forwarder895 is Forwarder895Basic:
         diff_gear_ratio: 6.0
         forward_gear_ratio: 3.0
 
-    # Set up cylinders
-    prismatic_crane:
-        position_output.enabled: true
-        velocity_output.enabled: true
-    crane_cyl is FowarderCylinder:
-        main_prismatic: prismatic_crane
-        cyl_range:
+    boom_prismatic_joint is Robotics.Joints.PrismaticJoint:
+        links: []
+        mate: prismatic_crane
+        range:
             start: 0
             end: 0.65
-    
-    prismatic_crane_top:
-        position_output.enabled: true
-        velocity_output.enabled: true
-    crane_top_cyl is FowarderCylinder:
-        main_prismatic: prismatic_crane_top
-        cyl_range:
+
+    stick_prismatic_joint is Robotics.Joints.PrismaticJoint:
+        links: []
+        mate: prismatic_crane_top
+        range:
             start: -0.92
             end: 0.07
 
-    prismatic_crane_extend:
-        position_output.enabled: true
-        velocity_output.enabled: true
-    crane_extend_cyl is FowarderCylinder:
-        main_prismatic: prismatic_crane_extend
-        cyl_range:
+    extension_prismatic_joint is Robotics.Joints.PrismaticJoint:
+        links: []
+        mate: prismatic_crane_extend
+        range:
             start: -2.35
             end: 0.0
 
@@ -109,30 +91,26 @@ Forwarder895 is Forwarder895Basic:
         start: -3.141592
         end: 0
 
-    # Gripper control
-    hinge_gripper_inner:
-        angle_output.enabled: true
-        angular_velocity_output.enabled: true
-    gripper_control_motor is Physics3D.Interactions.RotationalVelocityMotor:
-        charges: hinge_gripper_inner.charges
-        min_effort: -10000
-        max_effort: 10000
+    grapple_grip_hinge_joint is  Robotics.Joints.HingeJoint:
+        links: []
+        mate: hinge_gripper_inner
+        range:
+            start: -Math.PI
+            end: 0
 
-    hinge_gripper_rotate:
-        angle_output.enabled: true
-        angular_velocity_output.enabled: true
-    gripper_rotate_motor is Physics3D.Interactions.RotationalVelocityMotor:
-        charges: hinge_gripper_rotate.charges
-        min_effort: -10000
-        max_effort: 10000
+    grapple_rotate_hinge_joint is Robotics.Joints.HingeJoint:
+        links: []
+        mate: hinge_gripper_rotate
+        range:
+            start: -Math.PI
+            end: Math.PI
 
-    hinge_crane_base_rotation:
-        angle_output.enabled: true
-        angular_velocity_output.enabled: true
-    crane_base_rotation_motor is Physics3D.Interactions.RotationalVelocityMotor:
-        charges: hinge_crane_base_rotation.charges
-        min_effort: -10000
-        max_effort: 10000
+    slew_hinge_joint is Robotics.Joints.HingeJoint:
+        links: []
+        mate: hinge_crane_base_rotation
+        range:
+            start: -Math.PI
+            end: Math.PI
 
     #Add gripper hinge friction
     friction_coefficient is Real: 0.01
@@ -140,3 +118,40 @@ Forwarder895 is Forwarder895Basic:
             coefficient: friction_coefficient
     hinge_gripper_swing.friction becomes Physics.Interactions.Dissipation.DryScaleBoxFriction:
             coefficient: friction_coefficient
+
+
+ForwarderWithCommonSignals is Forwarder895:
+    signal_interface is Physics.Signals.SignalInterface:
+        enable: true
+        # ----------- output signals ------------
+        # cyl positions
+        boom_cylinder_pos is Physics.Signals.Output: boom_prismatic_joint.mate.position_output
+        stick_cylinder_pos is Physics.Signals.Output: stick_prismatic_joint.mate.position_output
+        extension_pos is Physics.Signals.Output: extension_prismatic_joint.mate.position_output
+        # cyl velocities
+        boom_cylinder_vel is Physics.Signals.Output: boom_prismatic_joint.mate.velocity_output
+        stick_cylinder_vel is Physics.Signals.Output: stick_prismatic_joint.mate.velocity_output
+        extension_vel is Physics.Signals.Output: extension_prismatic_joint.mate.velocity_output
+        # crane base
+        slew_angle is Physics.Signals.Output: slew_hinge_joint.mate.angle_output
+        slew_vel is Physics.Signals.Output: slew_hinge_joint.mate.angular_velocity_output
+        # gripper
+        grapple_angle is Physics.Signals.Output: grapple_grip_hinge_joint.mate.angle_output
+        grapple_rot_angle is Physics.Signals.Output: grapple_rotate_hinge_joint.mate.angle_output
+        grapple_vel is Physics.Signals.Output: grapple_grip_hinge_joint.mate.angular_velocity_output
+        grapple_rot_vel is Physics.Signals.Output: grapple_rotate_hinge_joint.mate.angular_velocity_output
+        # engine
+        engine_torque is Physics.Signals.Output: drive_train.engine.torque_output
+        engine_angular_vel is Physics.Signals.Output: drive_train.engine_gear_box_shaft.angular_velocity_output
+        # steering
+        articulation_angle is Physics.Signals.Output: hinge_front_frame_articulate_upper.angle_output
+        articulation_rot_vel is Physics.Signals.Output: hinge_front_frame_articulate_upper.angular_velocity_output
+        # front frame position/vel
+        vehicle_vel is Physics.Signals.Output: FrontFrame.linear_velocity_world_output
+        vehicle_position is Physics.Signals.Output: FrontFrame.position_output
+
+        # ----------- Common input signals ------------
+        engine_velocity_input is Physics.Signals.Input: drive_train.engine.target_angular_velocity_input
+        engine_torque_range_input is Physics.Signals.Input: drive_train.engine.torque_range_input
+        gear_input is Physics.Signals.Input: drive_train.gear_box.gear_selection_input
+        articulation_hinge_velocity_input is Physics.Signals.Input: hinge_front_frame_articulate_upper_motor.target_angular_velocity_input
