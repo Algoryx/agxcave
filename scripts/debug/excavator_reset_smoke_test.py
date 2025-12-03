@@ -21,14 +21,8 @@ from agxcave.agxenvs.common import ViewerCfg
 from agxcave.agxenvs.assets.KomatsuExcavator.komatsu_excavator_cfg import (
     KOMATSU_EXCAVATOR_CFG,
 )
+from agxcave.agxenvs.assets.articulation import Articulation
 from agxcave.agxenvs.assets.articulation import reset_bodies, reset_constraints
-from agxcave.agxenvs.assets.KomatsuExcavator.control_signals import (
-    boom_velocity_input,
-    arm_velocity_input,
-    bucket_tilt_velocity_input,
-    bucket_curl_velocity_input,
-    bucket_rot_velocty_input,
-)
 
 
 @configclass
@@ -58,8 +52,8 @@ def main(args):
     _, sim, app, root, timer = simple_env_setup(args)
 
     # Decide which scene configuration to use
-    from agxcave.agxtasks.excavator.excavate_base_cfg import ExcavatorSceneCfg
-    scene_cfg = ExcavatorSceneCfg()
+    from agxcave.agxtasks.excavator.trenching.config.trenching_cfg import SceneCfg
+    scene_cfg = SceneCfg()
     # from agxcave.agxtasks.excavator.trenching.config.trenching_cfg import TrenchingSceneCfg
     # scene_cfg = TrenchingSceneCfg()
     # scene_cfg = SceneCfg()
@@ -74,6 +68,7 @@ def main(args):
 
     # Get robot, reset terrain
     robot = scene.assets['robot']
+    assert isinstance(robot, Articulation)
     scene.terrain.reset()
 
     num_resets = 10
@@ -85,9 +80,8 @@ def main(args):
         for i in range(10):
             # Set random signals
             s = np.random.uniform(-1, 1, 3)
-            boom_velocity_input(robot, s[0])
-            arm_velocity_input(robot, s[1])
-            bucket_tilt_velocity_input(robot, s[2])
+            ctrl = {"boom": s[0], "arm": s[1], "bucket_tilt": s[2]}
+            robot.joint_interface.send_actuation(ctrl)
             # Render one frame and process window events
             app.executeOneStepWithGraphics(timer)
             # Take a simulation step
@@ -134,11 +128,8 @@ def reset(self):
     self._set_locked_at_zero_speed(True)
 
     # Reset signals
-    boom_velocity_input(self, 0.0)
-    arm_velocity_input(self, 0.0)
-    bucket_tilt_velocity_input(self, 0.0)
-    bucket_curl_velocity_input(self, 0.0)
-    bucket_rot_velocty_input(self, 0.0)
+    zero = dict.fromkeys(self.cfg.joint_names, 0.0)
+    self.joint_interface.send_actuation(zero)
 
     # for i in range(60):
     #     self.sim.stepForward()

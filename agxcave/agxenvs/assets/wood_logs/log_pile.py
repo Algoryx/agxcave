@@ -10,7 +10,7 @@ import agxSDK
 import agxOSG
 import agxRender
 
-from agxPythonModules.utils.environment import root
+from agxPythonModules.utils.environment import simulation, root
 
 from agxcave.agxenvs.assets.asset_base import AssetBase
 from agxcave.agxenvs.assets.wood_logs.wood_log import log_info_dtype, pile_info_dtype
@@ -30,8 +30,8 @@ class Pile(AssetBase):
     sim: agxSDK.Simulation
     _log_material: agx.Material
 
-    def __init__(self, cfg: LogPileCfg, sim):
-        self.sim = sim
+    def __init__(self, cfg: LogPileCfg):
+        self.sim = simulation()
         super().__init__(cfg)
 
     def _initialize_impl(self):
@@ -348,7 +348,7 @@ def load_pile_info(filename):
 def build_scene():
     # pylint: disable=import-outside-toplevel
 
-    from agxPythonModules.utils.environment import simulation, application
+    from agxPythonModules.utils.environment import application
     from agxcave.agxenvs.assets.wood_logs.wood_log import CylinderLog, SquareLog
     from agxcave.agxenvs.assets.wood_logs.log_pile_cfg import LogPileCfg, WoodLogCfg
 
@@ -356,14 +356,14 @@ def build_scene():
     from agxcave.agxenvs.assets.KomatsuForwarder.forwarder_895_cfg import KOMATSU_FORWARDER_CFG
 
     # Read and set up forwarder from OpenPLX-file
-    vehicle = Forwarder895(KOMATSU_FORWARDER_CFG, simulation())
+    vehicle = Forwarder895(KOMATSU_FORWARDER_CFG)
     vehicle.reset()
 
     # Read and set up pile of logs
     pile_cfg = LogPileCfg(
         num_logs=5, wood_log_cfg=WoodLogCfg(class_type=SquareLog, diameter=0.4, length=5.5)
     )
-    log_pile = Pile(pile_cfg, simulation())
+    log_pile = Pile(pile_cfg)
     log_pile.reset()
 
     # Fix near and far plane of camera to remove some flickering

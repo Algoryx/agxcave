@@ -1,112 +1,118 @@
 import @"../excavator.agx" as KomatsuExcavatorBasic
 
-ExcavatorCylinder is Physics3D.System:
-    main_prismatic is Physics3D.Interactions.Prismatic
-
-    cyl_motor is Physics3D.Interactions.LinearVelocityMotor:
-        charges: main_prismatic.charges
+# TODO: We remove these when the are added to the robotics bundle
+VelocityPrismaticJoint is Robotics.Joints.PrismaticJoint:
+    actuator becomes Physics3D.Interactions.LinearVelocityMotor:
         target_speed: 0
-        min_effort: -1000000
-        max_effort: 1000000
-        zero_speed_as_spring: false
-        force_output.enabled: true
-        force_range_output.enabled: true
-    
-    cyl_range is Physics3D.Interactions.LinearRange:
-        charges: main_prismatic.charges
+
+ForcePrismaticJoint is Robotics.Joints.PrismaticJoint:
+    actuator becomes Physics3D.Interactions.ForceMotor:
+        default_force: 0
+# ----------------------------------------------------- #
 
 KomatsuExcavator is KomatsuExcavatorBasic:
-    with ExcavatorSignalInterfaceTrait
 
     local_transform.position.z: 0.1
 
-    BucketPrismatic:
-        position_output.enabled: true
-        velocity_output.enabled: true
-    bucket_cyl is ExcavatorCylinder:
-        main_prismatic: BucketPrismatic
-        cyl_range:
+    # ------ Front attachment prismatics ------
+    bucket_curl_prismatic_joint is Robotics.Joints.PrismaticJoint:
+        links: []
+        mate: BucketPrismatic
+        range:
             start: -0.60706
             end: 0.27694
 
-    ArmPrismatic:
-        position_output.enabled: true
-        velocity_output.enabled: true
-    arm_cyl is ExcavatorCylinder:
-        main_prismatic: ArmPrismatic
-        cyl_range:
+    arm_prismatic_joint is Robotics.Joints.PrismaticJoint:
+        links: []
+        mate: ArmPrismatic
+        range:
             start: -0.65083
             end: 0.52117
 
-    RightBoomPrismatic:
-        position_output.enabled: true
-        velocity_output.enabled: true
-    right_boom_cyl is ExcavatorCylinder:
-        main_prismatic: RightBoomPrismatic
-        cyl_range:
-            start: -0.70802
-            end: 0.33998
-    
-    LeftBoomPrismatic:
-        position_output.enabled: true
-        velocity_output.enabled: true
-    left_boom_cyl is ExcavatorCylinder:
-        main_prismatic: LeftBoomPrismatic
-        cyl_range:
+    boom_right_prismatic_joint is Robotics.Joints.PrismaticJoint:
+        links: []
+        mate: RightBoomPrismatic
+        range:
             start: -0.70802
             end: 0.33998
 
-    RightTiltPrismatic:
-        position_output.enabled: true
-        velocity_output.enabled: true
-    right_tilt_cyl is ExcavatorCylinder:
-        main_prismatic: RightTiltPrismatic
-        cyl_range:
+    boom_left_prismatic_joint is Robotics.Joints.PrismaticJoint:
+        links: []
+        mate: LeftBoomPrismatic
+        range:
+            start: -0.70802
+            end: 0.33998
+
+    bucket_right_tilt_prismatic_joint is Robotics.Joints.PrismaticJoint:
+        links: []
+        mate: RightTiltPrismatic
+        range:
             start: -0.14791
             end: 0.13209
 
-    LeftTiltPrismatic:
-        position_output.enabled: true
-        velocity_output.enabled: true
-    left_tilt_cyl is ExcavatorCylinder:
-        main_prismatic: LeftTiltPrismatic
-        cyl_range:
+    bucket_left_tilt_prismatic_joint is Robotics.Joints.PrismaticJoint:
+        links: []
+        mate: LeftTiltPrismatic
+        range:
             start: -0.14791
             end: 0.13209
-    
-    TiltRotHinge:
-        angle_output.enabled: true
-        angular_velocity_output.enabled: true
-    bucket_rot_motor is Physics3D.Interactions.RotationalVelocityMotor:
-        charges: TiltRotHinge.charges
-        target_speed: 0
-        min_effort: -1000000
-        max_effort: 1000000
-        torque_output.enabled: true
-        torque_range_output.enabled: true
-    
-    RotCenterHinge:
-        angle_output.enabled: true
-        angular_velocity_output.enabled: true
-    body_rot_motor is Physics3D.Interactions.RotationalVelocityMotor:
-        charges: RotCenterHinge.charges
-        target_speed: 0
-        min_effort: -10000000
-        max_effort: 10000000
-        torque_output.enabled: true
-        torque_range_output.enabled: true
 
-    boom_rot_range is Physics3D.Interactions.RotationalRange:
-        charges: BoomHingeRight.charges
-        start: -0.6
-        end: 1.4
-    
+    # ------ front attachment Hinges ------
+
+    boom_right_hinge_joint is Robotics.Joints.HingeJoint:
+        links: []
+        mate: BoomHingeRight
+        range:
+            start: -0.6
+            end: 1.4
+
+    boom_left_hinge_joint is Robotics.Joints.HingeJoint:
+        links: []
+        mate: BoomHingeLeft
+        range:
+            start: -1.4
+            end: 0.6
+
+    arm_hinge_joint is Robotics.Joints.HingeJoint:
+        links: []
+        mate: ArmHinge
+        range:
+            start: -1.041
+            end: 1.090
+
+    bucket_curl_hinge_joint is Robotics.Joints.HingeJoint:
+        links: []
+        mate: BucketHinge
+        range:
+            start: -1.396
+            end: 1.095
+
+    bucket_rot_hinge_joint is Robotics.Joints.HingeJoint:
+        links: []
+        mate: TiltRotHinge
+        range:
+            start: Math.PI
+            end: -Math.PI
+
+    # ------ Chassis slew ------
+    slew_hinge_joint is Robotics.Joints.VelocityHingeJoint:
+        links: []
+        mate: RotCenterHinge
+        range:
+            start: Math.PI
+            end: -Math.PI
+        actuator:
+            enabled: true
+            min_effort: -1000000
+            max_effort: 1000000
+
+    # ------ Drive, tracks, and shovel ------
     right_track_motor is Physics3D.Interactions.RotationalVelocityMotor:
         charges: RightSprocketHinge.charges
         target_speed: 0
         min_effort: -10000000
         max_effort: 10000000
-    
+
     left_track_motor is Physics3D.Interactions.RotationalVelocityMotor:
         charges: LeftSprocketHinge.charges
         target_speed: 0
@@ -116,22 +122,22 @@ KomatsuExcavator is KomatsuExcavatorBasic:
     right_track is ExcavatorTrack:
         sprocket:
             body: RightSprocket
-            radius: RightSprocket.RightSprocket_RightSprocketCollision_3.radius
-            width: RightSprocket.RightSprocket_RightSprocketCollision_3.height
+            radius: RightSprocket.RightSprocket_RightSprocketCollision_3.radius  # remove name_: 2.41
+            width: RightSprocket.RightSprocket_RightSprocketCollision_3.height  # remove name_: 2.41
         roller: 
             body: RightRoller
-            radius: RightRoller.RightRoller_RightRollerCollision_1.radius
-            width: RightRoller.RightRoller_RightRollerCollision_1.height
+            radius: RightRoller.RightRoller_RightRollerCollision_1.radius  # remove name_: 2.41
+            width: RightRoller.RightRoller_RightRollerCollision_1.height  # remove name_: 2.41
 
     left_track is ExcavatorTrack:
         sprocket:
             body: LeftSprocket
-            radius: LeftSprocket.LeftSprocket_LeftSprocketCollision_1.radius
-            width: LeftSprocket.LeftSprocket_LeftSprocketCollision_1.height
+            radius: LeftSprocket.LeftSprocket_LeftSprocketCollision_1.radius  # remove name_: 2.41
+            width: LeftSprocket.LeftSprocket_LeftSprocketCollision_1.height  # remove name_: 2.41
         roller: 
             body: LeftRoller
-            radius: LeftRoller.LeftRoller_LeftRollerCollision_1.radius
-            width: LeftRoller.LeftRoller_LeftRollerCollision_1.height
+            radius: LeftRoller.LeftRoller_LeftRollerCollision_1.radius  # remove name_: 2.41
+            width: LeftRoller.LeftRoller_LeftRollerCollision_1.height  # remove name_: 2.41
 
     shovel is Terrain.Shovel:
         body: Bucket
@@ -175,3 +181,37 @@ KomatsuExcavator is KomatsuExcavatorBasic:
 
     roto_rpy_output is Physics3D.Signals.MateConnector.RPYOutput:
         source: Bucket.B6_ObserverRoto
+
+
+ExcavatorWithCommonSignals is KomatsuExcavator:
+    signal_interface is Physics.Signals.SignalInterface:
+        enable: true
+
+        # ----------- output signals: Common for all interfaces  ------------
+
+        # front attachment positions
+        pos_l_boom_cyl is Physics.Signals.Output: boom_left_prismatic_joint.mate.position_output
+        pos_r_boom_cyl is Physics.Signals.Output: boom_right_prismatic_joint.mate.position_output
+        pos_arm_cyl is Physics.Signals.Output: arm_prismatic_joint.mate.position_output
+        pos_bucket_l_tilt_cyl is Physics.Signals.Output: bucket_left_tilt_prismatic_joint.mate.position_output
+        pos_bucket_r_tilt_cyl is Physics.Signals.Output: bucket_right_tilt_prismatic_joint.mate.position_output
+        pos_bucket_cyl is Physics.Signals.Output: bucket_curl_prismatic_joint.mate.position_output
+        pos_bucket_hinge is Physics.Signals.Output: bucket_rot_hinge_joint.mate.angle_output
+
+        # front attachment velocities
+        vel_l_boom_cyl is Physics.Signals.Output: boom_left_prismatic_joint.mate.velocity_output
+        vel_r_boom_cyl is Physics.Signals.Output: boom_right_prismatic_joint.mate.velocity_output
+        vel_arm_cyl is Physics.Signals.Output: arm_prismatic_joint.mate.velocity_output
+        vel_bucket_l_tilt_cyl is Physics.Signals.Output: bucket_left_tilt_prismatic_joint.mate.velocity_output
+        vel_bucket_r_tilt_cyl is Physics.Signals.Output: bucket_right_tilt_prismatic_joint.mate.velocity_output
+        vel_bucket_cyl is Physics.Signals.Output: bucket_curl_prismatic_joint.mate.velocity_output
+        vel_bucket_hinge is Physics.Signals.Output: bucket_rot_hinge_joint.mate.angular_velocity_output
+
+        # ----------- Common input signals: For driving and slew ------------
+        # Tracks
+        track_right_velocity_input is Physics.Signals.Input: right_track_motor.target_angular_velocity_input
+        track_left_velocity_input is Physics.Signals.Input: left_track_motor.target_angular_velocity_input
+
+        # Chassis rotation
+        chassis_slew_hinge_velocity_input is Physics.Signals.Input: slew_hinge_joint.actuator.target_angular_velocity_input
+

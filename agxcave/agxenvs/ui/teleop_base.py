@@ -1,14 +1,26 @@
-# Karam Daaboul | daaboul@fzi.de
+from __future__ import annotations
+
+from typing import TYPE_CHECKING
+from agxPythonModules.utils.environment import application
+from agxcave.agxenvs.utils.teleoperation_utils import filter_teleoperation_by_actions
+
+if TYPE_CHECKING:
+    from agxcave.agxenvs.manager_based_env import ManagerBasedEnv
+
 
 class TeleopDeviceBase:
     """Base class with the same template pattern used in AssetBase."""
 
-    def __init__(self, cfg, app=None):
-        self.cfg = cfg
-        self.app = app
+    def __init__(self, env: ManagerBasedEnv, cfg):
+        self.cfg = filter_teleoperation_by_actions(env, cfg)
+        env.cfg.teleoperation = self.cfg
+        self._env = env
+        self.app = application()
+
         self._should_close = False
         self._human_on = False
-        self._initialize_impl()       # ← mirror AssetBase
+        self._terminate_episode: bool = False
+        self._initialize_impl()
         self._setup_bindings()
 
     # ------------------------------------------------------------------

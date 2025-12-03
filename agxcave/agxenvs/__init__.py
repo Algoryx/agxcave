@@ -2,4 +2,4 @@
 # Inspired by IsaacLab: https://github.com/isaac-sim/IsaacLab
 
 from .manager_based_env import ManagerBasedEnv
-from .manger_based_env_cfg import ManagerBasedEnvCfg
+from .manager_based_env_cfg import ManagerBasedEnvCfg

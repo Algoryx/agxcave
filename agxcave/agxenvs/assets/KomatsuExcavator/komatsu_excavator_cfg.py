@@ -1,47 +1,88 @@
 # Viktor Wiberg | viktor.wiberg@algoryx.com
 
 from pathlib import Path
-from typing import ClassVar
+from typing import Literal, ClassVar
 
 from agxcave.agxenvs.utils.configclass import configclass
-from agxcave.agxenvs.assets.KomatsuExcavator.komatsu_excavator import KomatsuExcavator
+from agxcave.agxenvs.assets.openplx_cfg import OpenplxCfg
 from agxcave.agxenvs.assets.asset_cfg import ArticulationCfg
+from agxcave.agxenvs.assets.KomatsuExcavator.komatsu_excavator import KomatsuExcavator
 
 from agxcave.agxenvs.common import ViewerCfg
 
 
+ExcavatorControlModels = Literal[
+    "PrismaticVelocityExcavator",
+    "HingeVelocityExcavator",
+    "PrismaticEffortExcavator",
+]
+
+
 @configclass
 class KomatsuExcavatorCfg(ArticulationCfg):
-    class_type: type = KomatsuExcavator
+    class_type: ClassVar[type[KomatsuExcavator]] = KomatsuExcavator
 
     # Related to the OpenPLX model.
-    plx_bundle_name: ClassVar[str] = "excavator"
-    plx_model_name: ClassVar[str] = "KomatsuExcavator"
-    plx_signal_interface_name: ClassVar[str] = "signal_interface"
-    plx_model_path: ClassVar[Path] = Path(__file__).parent / "openPLX/excavatorPC138US.openplx"
-
-    create_visual: bool = True
-    disable_gravity: bool = False
-
+    plx_model_name: ExcavatorControlModels = "PrismaticVelocityExcavator"
     # Removes walls and windows from the cabin for better visibility.
     clean_cabin: bool = False
+
+    joint_names: tuple[str, ...] = ("boom", "arm", "bucket_curl", "bucket_rot", "bucket_tilt")
+
+    # Connects OpenPLX model to agx
+    plx_cfg = OpenplxCfg(
+        bundle_name="excavator",
+        signal_interface_name="signal_interface",
+
+        joint_to_plx_joints={
+            "boom": (
+                "boom_right_hinge_joint",
+                "boom_left_hinge_joint",
+                "boom_right_prismatic_joint",
+                "boom_left_prismatic_joint",
+            ),
+            "arm": (
+                "arm_hinge_joint",
+                "arm_prismatic_joint",
+            ),
+            "bucket_curl": (
+                "bucket_curl_hinge_joint",
+                "bucket_curl_prismatic_joint",
+            ),
+            "bucket_rot": ("bucket_rot_hinge_joint",),
+            "bucket_tilt": (
+                "bucket_right_tilt_prismatic_joint",
+                "bucket_left_tilt_prismatic_joint",
+            ),
+        },
+        plx_joint_sign={
+            "boom_right_hinge_joint": -1,
+            "bucket_right_tilt_prismatic_joint": -1,
+        },
+    )
+
+    def __post_init__(self) -> None:
+        if self.plx_cfg.model_path is None:
+            self.plx_cfg.model_path = (
+                Path(__file__).parent / f"openPLX/{self.plx_model_name}.openplx"
+            )
 
 
 KOMATSU_EXCAVATOR_CFG = KomatsuExcavatorCfg(
     init_joint_pos={
-        f"{KomatsuExcavatorCfg.plx_model_name}.RightBoomPrismatic": 0.15,
-        f"{KomatsuExcavatorCfg.plx_model_name}.ArmPrismatic": 0.4,
-        f"{KomatsuExcavatorCfg.plx_model_name}.BucketPrismatic": 0.0,
-        f"{KomatsuExcavatorCfg.plx_model_name}.RightTiltPrismatic": 0.0,
-        f"{KomatsuExcavatorCfg.plx_model_name}.TiltRotHinge": 0.0,
+        "boom": 0.15,
+        "arm": 0.4,
+        "bucket_curl": 0.0,
+        "bucket_rot": 0.0,
+        "bucket_tilt": 0.0,
     },
     joint_force_limits={
-        f"{KomatsuExcavatorCfg.plx_model_name}.RightBoomPrismatic": (-167000, 301000),
-        f"{KomatsuExcavatorCfg.plx_model_name}.ArmPrismatic": (-167000, 301000),
-        f"{KomatsuExcavatorCfg.plx_model_name}.BucketPrismatic": (-167000, 301000),
-        f"{KomatsuExcavatorCfg.plx_model_name}.RightTiltPrismatic": (-167000, 301000),
-        f"{KomatsuExcavatorCfg.plx_model_name}.TiltRotHinge": (-167000, 301000),
-    }
+        "boom": (-167000, 301000),
+        "arm": (-167000, 301000),
+        "bucket_curl": (-167000, 301000),
+        "bucket_rot": (-167000, 301000),
+        "bucket_tilt": (-167000, 301000),
+    },
 )
 
 

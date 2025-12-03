@@ -4,6 +4,7 @@ import argparse
 import importlib
 import logging
 import os
+import sys
 import gymnasium as gym
 from agxcave.agxenvs.utils.parse_cfg import parse_env_cfg
 import agxcave.agxtasks
@@ -51,10 +52,10 @@ if teleop_entry_point:
         logger.info(f"Teleoperation enabled: {args.device}")
     else:
         logger.error("Teleoperation module missing create_env_cfg_with_teleoperation")
-        exit(1)
+        sys.exit(1)
 else:
     logger.error(f"No teleoperation config for task: {args.task}")
-    exit(1)
+    sys.exit(1)
 
 env = gym.make(args.task, cfg=cfg, agx_args=agx_args)
 
@@ -64,14 +65,14 @@ for episode in range(args.num_episodes):
     obs, info = env.reset()
 
     step_count = 0
-    total_reward = 0
+    total_reward = 0.0
     done = False
 
     while not done:
         obs, reward, terminated, truncated, info = env.step(None)
         done = terminated or truncated
         step_count += 1
-        total_reward += reward
+        total_reward += float(reward)
 
     logger.info(f"Episode complete: {step_count} steps, reward: {total_reward:.2f}")
 

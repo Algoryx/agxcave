@@ -1,0 +1,56 @@
+PrismaticEffortExcavator is ExcavatorWithCommonSignals:
+
+    boom_right_prismatic_joint becomes ForcePrismaticJoint:
+        actuator:
+            enabled: true
+            force_output.enabled: true
+            min_effort: -1000000
+            max_effort: 1000000
+
+    boom_left_prismatic_joint becomes ForcePrismaticJoint:
+        actuator:
+            enabled: true
+            force_output.enabled: true
+            min_effort: -1000000
+            max_effort: 1000000
+
+    arm_prismatic_joint becomes ForcePrismaticJoint:
+        actuator:
+            enabled: true
+            min_effort: -1000000
+            max_effort: 1000000
+
+    bucket_curl_prismatic_joint becomes ForcePrismaticJoint:
+        actuator:
+            enabled: true
+            min_effort: -1000000
+            max_effort: 1000000
+
+    bucket_rot_hinge_joint becomes Robotics.Joints.TorqueHingeJoint:
+        actuator:
+            enabled: true
+            min_effort: -1000000
+            max_effort: 1000000
+
+    bucket_left_tilt_prismatic_joint becomes ForcePrismaticJoint:
+        actuator:
+            enabled: true
+            min_effort: -1000000
+            max_effort: 1000000
+
+    bucket_right_tilt_prismatic_joint becomes ForcePrismaticJoint:
+        actuator:
+            enabled: true
+            min_effort: -1000000
+            max_effort: 1000000
+
+    # ----------- Joint effort input signals using prismatic actuator where available ------------
+    signal_interface:
+        boom_left_prismatic_effort_input is Physics.Signals.Input: boom_left_prismatic_joint.actuator.force_input
+        boom_right_prismatic_effort_input is Physics.Signals.Input: boom_right_prismatic_joint.actuator.force_input
+        arm_prismatic_effort_input is Physics.Signals.Input: arm_prismatic_joint.actuator.force_input
+        bucket_curl_prismatic_effort_input is Physics.Signals.Input: bucket_curl_prismatic_joint.actuator.force_input
+        bucket_rot_hinge_effort_input is Physics.Signals.Input: bucket_rot_hinge_joint.actuator.torque_input
+
+        bucket_tilt_left_prismatic_effort_input is Physics.Signals.Input: bucket_left_tilt_prismatic_joint.actuator.force_input
+        bucket_tilt_right_prismatic_effort_input is Physics.Signals.Input: bucket_right_tilt_prismatic_joint.actuator.force_input
