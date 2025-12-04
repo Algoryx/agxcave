@@ -27,7 +27,7 @@ class TrenchingVisionSceneCfg(SceneCfg):
     scene_decorator = SceneDecoratorCfg(enable_shadows=False, shadow_method=1)
     robot = KOMATSU_EXCAVATOR_CFG  # override
     # extend with camera
-    bucket_camera = CameraSensorCfg(
+    cabin_camera = CameraSensorCfg(
         origin_type="observer",
         origin_name=f"{KOMATSU_EXCAVATOR_CFG.plx_model_name}.Body.B1_ObserverBase",
         show_in_viewer=True,
@@ -51,7 +51,7 @@ class VisionObservationsCfg():
         """Camera observations from both bucket-mounted and stationary cameras."""
 
         rgb = ObservationTermCfg(
-            func=mdp.camera_rgb, params={"camera_cfg": SceneEntityCfg(name="bucket_camera")}
+            func=mdp.camera_rgb, params={"camera_cfg": SceneEntityCfg(name="cabin_camera")}
         )
 
         def __post_init__(self):
