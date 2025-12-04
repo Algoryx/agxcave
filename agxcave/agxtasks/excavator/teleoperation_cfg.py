@@ -73,15 +73,15 @@ class JoystickTeleoperationCfg:
             "arm": JoystickControlCfg.JointAxisMappingCfg(
                 axis_id=0,
                 doc="Arm - left stick left/right",
-                max_value=1.0,
-                min_value=-1.0,
+                max_value=2.0,
+                min_value=-2.0,
                 deadzone=0.1,
             ),
             "bucket_curl": JoystickControlCfg.JointAxisMappingCfg(
                 axis_id=4,  # change to 5 if your pad reports RT on axis 5
                 doc="Bucket curl - RT",
-                max_value=1.0,
-                min_value=-1.0,  # trigger is one-sided
+                max_value=2.0,
+                min_value=-2.0,  # trigger is one-sided
                 deadzone=0.1,
             ),
             "bucket_rot": JoystickControlCfg.JointAxisMappingCfg(
@@ -101,7 +101,11 @@ class JoystickTeleoperationCfg:
     )
 
 
-def create_env_cfg_with_teleoperation(cfg: ManagerBasedEnvCfg, device_type: str = "joystick"):
+def create_env_cfg_with_teleoperation(
+    cfg: ManagerBasedEnvCfg,
+    device_type: str = "joystick",
+    show_transitions: bool = False,
+):
     """Create rock capturing configuration with teleoperation support.
 
     Args:
@@ -117,4 +121,5 @@ def create_env_cfg_with_teleoperation(cfg: ManagerBasedEnvCfg, device_type: str 
         KeyboardTeleoperationCfg,
         JoystickTeleoperationCfg,
         device_type,
+        show_transitions,
     )

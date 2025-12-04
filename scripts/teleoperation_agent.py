@@ -6,7 +6,7 @@ import logging
 import os
 import gymnasium as gym
 from agxcave.agxenvs.utils.parse_cfg import parse_env_cfg
-import agxcave.agxtasks
+import agxcave.agxtasks  # noqa: F401
 
 
 logging.basicConfig(level=logging.INFO, force=True)
@@ -23,6 +23,11 @@ parser.add_argument(
     help="Teleoperation device type",
 )
 parser.add_argument("--num_episodes", type=int, default=3, help="Number of episodes")
+parser.add_argument(
+    "--show_transitions",
+    action="store_true",
+    help="Overlay rewards, actions, and observations to screen",
+)
 parser.add_argument(
     "--video", action="store_true", default=False, help="Record video during evaluation"
 )
@@ -62,7 +67,7 @@ teleop_module = importlib.import_module(teleop_entry_point)
 if not hasattr(teleop_module, "create_env_cfg_with_teleoperation"):
     raise RuntimeError("Teleoperation module missing create_env_cfg_with_teleoperation")
 
-cfg = teleop_module.create_env_cfg_with_teleoperation(cfg, args.device)
+cfg = teleop_module.create_env_cfg_with_teleoperation(cfg, args.device, args.show_transitions)
 logger.info(f"Teleoperation enabled: {args.device}")
 
 env = gym.make(args.task, cfg=cfg, agx_args=agx_args)
