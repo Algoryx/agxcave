@@ -9,7 +9,7 @@ import collections
 
 import yaml
 import gymnasium as gym
-from agxcave.agxenvs.manger_based_env_cfg import ManagerBasedEnvCfg
+from agxcave.agxenvs import ManagerBasedEnvCfg
 
 
 # --------------------------------------------------------------------------- #
