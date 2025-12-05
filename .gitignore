@@ -30,6 +30,7 @@ pip-delete-this-directory.txt
 # Virtual environments
 env/
 venv/
+*venv/
 ENV/
 env.bak/
 .venv/

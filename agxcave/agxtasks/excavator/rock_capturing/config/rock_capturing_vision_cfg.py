@@ -20,8 +20,8 @@ from agxcave.agxenvs.assets.KomatsuExcavator.komatsu_excavator_cfg import (
 class RockCapturingVisionSceneCfg(SceneCfg):
     # Update the scene to include the bucket camera
     bucket_camera = CameraSensorCfg(
-        origin_type="asset_body",
-        body_name=f"{KOMATSU_EXCAVATOR_CFG.plx_model_name}.Bucket",
+        origin_type="body",
+        origin_name=f"{KOMATSU_EXCAVATOR_CFG.plx_model_name}.Bucket",
         show_in_viewer=True,
         width=640,
         height=480,

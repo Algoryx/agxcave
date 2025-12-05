@@ -34,4 +34,3 @@ class ManagerBasedEnvCfg:
         assert self.rewards is not None,      "rewards cfg required"
         assert self.terminations is not None, "terminations cfg required"
         assert self.decimation >= 1,          "decimation must be ≥1"
-

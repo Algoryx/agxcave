@@ -88,7 +88,7 @@ class DifficultyCurriculum(ManagerTermBase):
             self.success_list.append(termination_int)
 
         is_full = (len(self.success_list) == self.success_list.maxlen)
-        mean = np.mean(self.success_list)
+        mean = float(np.mean(self.success_list)) if self.success_list else 0.0
 
         # Increase or decrease difficulty
         if is_full and mean > self.upgrade_level:

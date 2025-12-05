@@ -278,12 +278,10 @@ class ManagerBasedEnv(gym.Env):
 
             if terminated or truncated:
                 for name, flag in self.termination_manager._term_dones.items():
-                    self.extras[f"Episode_Termination/{name}"] = int(flag)
-
-            # Add current termination states to extras for wandb (when episode ends)
-            if terminated or truncated:
-                for name, flag in self.termination_manager._term_dones.items():
-                    self.extras[f"Episode_Termination/{name}"] = int(flag)
+                    value = int(flag)
+                    self.extras[f"Episode_Termination/{name}"] = value
+                    if "log" in self.extras:
+                        self.extras["log"][f"Episode_Termination/{name}"] = value
 
         # Check for teleoperation episode termination
         if info.get("teleop_terminate_episode", False):

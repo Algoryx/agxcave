@@ -4,15 +4,9 @@ import agxSDK
 
 from agxcave.agxenvs.utils.configclass import configclass
 from agxcave.agxenvs.ui.teleop_cfg import JoystickControlCfg, KeyboardControlCfg
-from agxcave.agxenvs.scene.scene_decorator_cfg import SceneDecoratorCfg as BaseSceneDecoratorCfg
 from agxcave.agxenvs.utils.teleoperation_utils import (
     create_env_cfg_with_teleoperation as _create_env_cfg_with_teleoperation,
 )
-
-
-class TeleopSceneDecoratorCfg(BaseSceneDecoratorCfg):
-    def __init__(self):
-        super().__init__(actions_to_screen=True, observations_to_screen=False)
 
 
 @configclass
@@ -114,14 +108,14 @@ class JoystickTeleoperationCfg:
                 min_value=-0.5,
             ),
             "boom": JoystickControlCfg.JointAxisMappingCfg(
-                axis_id=4,   # right stick up/down
+                axis_id=4,  # right stick up/down
                 doc="Boom - right stick up/down",
                 max_value=0.5,
                 min_value=-0.5,
                 deadzone=0.1,
             ),
             "stick": JoystickControlCfg.JointAxisMappingCfg(
-                axis_id=3,   # right stick left/right
+                axis_id=3,  # right stick left/right
                 doc="Stick - right stick left/right",
                 max_value=1.0,
                 min_value=-1.0,
@@ -151,7 +145,11 @@ class JoystickTeleoperationCfg:
     )
 
 
-def create_env_cfg_with_teleoperation(cfg, device_type: str = "joystick"):
+def create_env_cfg_with_teleoperation(
+    cfg,
+    device_type: str = "joystick",
+    show_transitions: bool = False,
+):
     """Create rock capturing configuration with teleoperation support.
 
     Args:
@@ -166,6 +164,6 @@ def create_env_cfg_with_teleoperation(cfg, device_type: str = "joystick"):
         cfg,
         KeyboardTeleoperationCfg,
         JoystickTeleoperationCfg,
-        TeleopSceneDecoratorCfg,
         device_type,
+        show_transitions,
     )

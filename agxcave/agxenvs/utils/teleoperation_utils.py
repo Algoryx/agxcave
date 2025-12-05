@@ -70,8 +70,8 @@ def create_env_cfg_with_teleoperation(
     cfg: ManagerBasedEnvCfg,
     teleop_cfg_keyboard,
     teleop_cfg_joystick,
-    scene_decorator_cfg,
     device_type: str = "joystick",
+    show_transitions: bool = False,
 ):
     """Create configuration with teleoperation support.
 
@@ -87,7 +87,11 @@ def create_env_cfg_with_teleoperation(
     """
 
     # Add scene decorator for teleoperation display
-    cfg.scene.scene_decorator = scene_decorator_cfg()
+    if show_transitions:
+        cfg.scene.scene_decorator.actions_to_screen = True
+        cfg.scene.scene_decorator.observations_to_screen = True
+        cfg.scene.scene_decorator.rewards_to_screen = True
+
     cfg.terminations.max_steps.params["limit"] = 4000
 
     if device_type.lower() == "keyboard":

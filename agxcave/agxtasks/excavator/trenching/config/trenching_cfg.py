@@ -1,6 +1,5 @@
 # Viktor Wiberg | viktor.wiberg@algoryx.com
 
-from typing import Optional
 import numpy as np
 
 from agxcave.agxenvs.utils.configclass import configclass
@@ -140,7 +139,7 @@ class ObservationsCfg:
 
 @configclass
 class EventsCfg:
-    randomize_terrain_bulk_props: Optional[EventTermCfg] = EventTermCfg(
+    randomize_terrain_bulk_props: EventTermCfg | None = EventTermCfg(
         func=mdp.randomize_terrain_bulk_properties,
         mode="reset",
         params={
@@ -148,7 +147,7 @@ class EventsCfg:
             "high": TerrainBulkPropertiesCfg(cohesion=100, friction_angle=float(np.deg2rad(50))),
         },
     )
-    randomize_tool_terrain_cm_params: Optional[EventTermCfg] = EventTermCfg(
+    randomize_tool_terrain_cm_params: EventTermCfg | None = EventTermCfg(
         func=mdp.randomize_contact_material_parameters,
         mode="reset",
         params={
@@ -161,7 +160,7 @@ class EventsCfg:
             ),
         },
     )
-    randomize_attachment = EventTermCfg(
+    randomize_attachment: EventTermCfg | None = EventTermCfg(
         func=mdp.reset_joints_from_range,
         mode="reset",
         params={
@@ -176,7 +175,7 @@ class EventsCfg:
         },
     )
 
-    sample_pullup_distance = EventTermCfg(
+    sample_pullup_distance: EventTermCfg | None = EventTermCfg(
         func=mdp.sample_parameter,
         mode="reset",
         params={
@@ -186,7 +185,7 @@ class EventsCfg:
         },
     )
 
-    sample_maximum_depth = EventTermCfg(
+    sample_maximum_depth: EventTermCfg | None = EventTermCfg(
         func=mdp.sample_parameter,
         mode="reset",
         params={

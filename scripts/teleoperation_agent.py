@@ -4,23 +4,39 @@ import argparse
 import importlib
 import logging
 import os
-import sys
 import gymnasium as gym
 from agxcave.agxenvs.utils.parse_cfg import parse_env_cfg
-import agxcave.agxtasks
+import agxcave.agxtasks  # noqa: F401
+
 
 logging.basicConfig(level=logging.INFO, force=True)
 logger = logging.getLogger(__name__)
 
 parser = argparse.ArgumentParser(description="AGX Cave Teleoperation Agent")
-parser.add_argument("--task", required=True, help="AGX task name (e.g., AgxCave-Rock-Capturing-Vision-v0)")
-parser.add_argument("--device", choices=["keyboard", "joystick"], default="joystick",
-                    help="Teleoperation device type")
+parser.add_argument(
+    "--task", required=True, help="AGX task name (e.g., AgxCave-Rock-Capturing-Vision-v0)"
+)
+parser.add_argument(
+    "--device",
+    choices=["keyboard", "joystick"],
+    default="joystick",
+    help="Teleoperation device type",
+)
 parser.add_argument("--num_episodes", type=int, default=3, help="Number of episodes")
-parser.add_argument("--video", action="store_true", default=False, help="Record video during evaluation")
-parser.add_argument("--video_dir", type=str, default="teleoperation_runs/video", help="Directory to save videos")
-parser.add_argument("agx_args", nargs=argparse.REMAINDER,
-                    help="Additional AGX arguments (e.g., -- --useShadows)")
+parser.add_argument(
+    "--show_transitions",
+    action="store_true",
+    help="Overlay rewards, actions, and observations to screen",
+)
+parser.add_argument(
+    "--video", action="store_true", default=False, help="Record video during evaluation"
+)
+parser.add_argument(
+    "--video_dir", type=str, default="teleoperation_runs/video", help="Directory to save videos"
+)
+parser.add_argument(
+    "agx_args", nargs=argparse.REMAINDER, help="Additional AGX arguments (e.g., -- --useShadows)"
+)
 
 args = parser.parse_args()
 
@@ -44,18 +60,15 @@ cfg = parse_env_cfg(args.task, device="cpu", headless=False, render_mode="human"
 # Load teleoperation config from registry
 task_spec = gym.spec(args.task)
 teleop_entry_point = task_spec.kwargs.get("teleoperation_cfg_entry_point")
+if not teleop_entry_point:
+    raise RuntimeError(f"No teleoperation config for task: {args.task}")
 
-if teleop_entry_point:
-    teleop_module = importlib.import_module(teleop_entry_point)
-    if hasattr(teleop_module, 'create_env_cfg_with_teleoperation'):
-        cfg = teleop_module.create_env_cfg_with_teleoperation(cfg, args.device)
-        logger.info(f"Teleoperation enabled: {args.device}")
-    else:
-        logger.error("Teleoperation module missing create_env_cfg_with_teleoperation")
-        sys.exit(1)
-else:
-    logger.error(f"No teleoperation config for task: {args.task}")
-    sys.exit(1)
+teleop_module = importlib.import_module(teleop_entry_point)
+if not hasattr(teleop_module, "create_env_cfg_with_teleoperation"):
+    raise RuntimeError("Teleoperation module missing create_env_cfg_with_teleoperation")
+
+cfg = teleop_module.create_env_cfg_with_teleoperation(cfg, args.device, args.show_transitions)
+logger.info(f"Teleoperation enabled: {args.device}")
 
 env = gym.make(args.task, cfg=cfg, agx_args=agx_args)
 
@@ -74,7 +87,17 @@ for episode in range(args.num_episodes):
         step_count += 1
         total_reward += float(reward)
 
-    logger.info(f"Episode complete: {step_count} steps, reward: {total_reward:.2f}")
+    reasons = [
+        k for k, v in info["extras"].items() if k.startswith("Episode_Termination") and v == 1
+    ]
+    outcome = info.get("extras", {}).get("termination_reason", "unknown")
+    logger.info(
+        "Episode complete: %d steps, reward: %.2f, termination : %s due to : %s",
+        step_count,
+        total_reward,
+        outcome,
+        reasons,
+    )
 
 logger.info("Teleoperation session complete")
 env.close()

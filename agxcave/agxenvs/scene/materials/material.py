@@ -4,7 +4,7 @@ from dataclasses import fields
 
 import agx
 import agxTerrain
-from enum import IntEnum 
+from enum import IntEnum
 from agxcave.agxenvs.scene.materials.contact_material_cfg import ContactMaterialParametersCfg
 from agxcave.agxenvs.utils.string import to_camel_case
 from agxcave.agxenvs.terrains.terrain_model_cfg import TerrainBulkPropertiesCfg
@@ -12,7 +12,7 @@ from agxcave.agxenvs.terrains.terrain_model_cfg import TerrainBulkPropertiesCfg
 
 def set_material_parameters_from_cfg(
     cfg: ContactMaterialParametersCfg | TerrainBulkPropertiesCfg,
-    material: agx.ContactMaterial | agx.Material | agxTerrain.BulkProperties
+    material: agx.ContactMaterial | agx.Material | agxTerrain.BulkProperties,
 ) -> None:
 
     for f in fields(cfg):
@@ -24,17 +24,17 @@ def set_material_parameters_from_cfg(
         param_name_camel = to_camel_case(param_name, to="CC")
         setter = getattr(material, f"set{param_name_camel}")
 
-        # =================================================================
-        # START: CORRECTED DISPATCH LOGIC
-        # =================================================================
-
         # Case for nested structures like track friction, e.g., ([v, e], [v, e]) or ((v, e), (v, e))
         # The key fix is checking for `isinstance(v, (list, tuple))`.
         if isinstance(value, (list, tuple)) and value and isinstance(value[0], (list, tuple)):
             for sub_sequence in value:
                 # sub_sequence is a pair like [1.0, <Enum>]
                 arg1 = sub_sequence[0]
-                arg2 = sub_sequence[1].value if isinstance(sub_sequence[1], IntEnum) else sub_sequence[1]
+                arg2 = (
+                    sub_sequence[1].value
+                    if isinstance(sub_sequence[1], IntEnum)
+                    else sub_sequence[1]
+                )
                 setter(arg1, arg2)
 
         # Case for a simple pair, e.g., (0.4, <Enum>)
