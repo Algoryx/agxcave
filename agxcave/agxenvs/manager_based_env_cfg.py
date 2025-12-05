@@ -4,7 +4,6 @@
 from dataclasses import MISSING
 from agxcave.agxenvs.utils.configclass import configclass
 
-from agxcave.agxenvs.utils.configclass import configclass
 from agxcave.agxenvs.sim import SimulationCfg
 from agxcave.agxenvs.scene import InteractiveSceneCfg
 
