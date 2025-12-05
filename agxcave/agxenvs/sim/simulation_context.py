@@ -26,13 +26,14 @@ class SimulationContext:
     process-global, so multiple concurrent SimulationContexts in one Python
     process are not supported.
     """
+
     _singleton: SimulationContext | None = None
 
     def __init__(
-            self,
-            cfg: SimulationCfg,
-            agx_args: List[str] | None,
-            **kwargs,
+        self,
+        cfg: SimulationCfg,
+        agx_args: List[str] | None,
+        **kwargs,
     ):
         """
         Create and own an AGX Dynamics simulation, and optionally an OSG viewer.
@@ -76,8 +77,8 @@ class SimulationContext:
 
     # ------------------------------------------------------------------
     def _start_viewer(
-            self,
-            agx_args: List[str]
+        self,
+        agx_args: List[str],
     ) -> tuple[agxOSG.ExampleApplication, agx.HighAccuracyTimer, agxOSG.osg.Group]:
         """Create the OSG window and bind it to the simulation."""
         parser = agxIO.ArgumentParser(agx_args)
@@ -85,7 +86,7 @@ class SimulationContext:
         app = agxOSG.ExampleApplication()
         # 'Initialize' the application
         app.init(parser)
-        # Turn of autostepping to enable manual control.
+        # Turn off autostepping to enable manual control.
         # (Otherwise app.executeOneStepWithGraphics steps simulation.)
         app.setAutoStepping(False)
         # Connect the simulation to the application
