@@ -60,7 +60,6 @@ class ManagerBasedEnv(gym.Env):
         self.root = self._sim_ctx.root
         # Build the scene under that same sim & app
         self.scene = InteractiveScene(cfg.scene, sim=self.sim, app=self.app, root=self.root)
-        self._sim_ctx.reset()
 
         if self.cfg.scene.viewer is not None:
             self.viewer = Viewer(self.cfg.scene.viewer)
@@ -163,14 +162,10 @@ class ManagerBasedEnv(gym.Env):
         if seed is not None:
             ManagerBasedEnv.seed(seed)
 
-        # 2) Reset the scene assets to their initial transforms
-        self._sim_ctx.reset()
-
-        # 3) Reset the AGX simulation itself: destroy all AGX bodies, constraints,
-        # etc., then re-init
+        # 2) Reset terrain, assets and sensors in scene
         self.scene.reset()
 
-        # 4) Reset all managers and collect logs (IsaacLab pattern)
+        # 3) Reset all managers and collect logs (IsaacLab pattern)
         self.extras["log"] = dict()
 
         # List of managers to reset and collect logs from
@@ -203,7 +198,7 @@ class ManagerBasedEnv(gym.Env):
             if self.scene.scene_decorator is not None:
                 self.scene.update(StepContext(info=teleopt_info.get("keybind_info")))
 
-        # 5) Compute initial observation and reward/cost (dt=0.0 indicates "instantaneous" reset)
+        # 4) Compute initial observation and reward/cost (dt=0.0 indicates "instantaneous" reset)
         self.obs_buf = self.observation_manager.compute()
         if self.reward_manager:
             self.reward = self.reward_manager.compute(dt=0.0)
