@@ -368,7 +368,7 @@ def move_down_reward(
     dt = simulation().getTimeStep()
 
     # Close enough
-    base_position = robot.imu.getPosition()
+    base_position = robot.imu.get_position()
     distance_to_base = (robot.get_bucket_position() - base_position).length()
     PD = 3  # lite mer än minsta avståndet
     condition_2 = distance_to_base < PD + pullup_zone_width
@@ -437,7 +437,7 @@ def bucket_curling_velocity_reward(
     shovel_fraction = shovel.getDeadLoadFraction()
 
     # Close enough
-    base_position = robot.imu.getPosition()
+    base_position = robot.imu.get_position()
     distance_to_base = (robot.get_bucket_position() - base_position).length()
 
     PD = 3  # lite mer än minsta avståndet
@@ -496,7 +496,7 @@ def power_reward(
 
     condition_1 = shovel_fraction > fill_threshold
 
-    base_position = robot.imu.getPosition()
+    base_position = robot.imu.get_position()
     distance_to_base = (robot.get_bucket_position() - base_position).length()
     PD = 3  # lite mer än minsta avståndet
     condition_2 = distance_to_base < PD + pullup_zone_width
@@ -540,7 +540,7 @@ def max_depth_tracking_reward(
 
     condition_1 = shovel_fraction > fill_threshold
 
-    base_position = robot.imu.getPosition()
+    base_position = robot.imu.get_position()
     distance_to_base = (robot.get_bucket_position() - base_position).length()
     PD = 3  # lite mer än minsta avståndet
     condition_2 = distance_to_base < PD + pullup_zone_width

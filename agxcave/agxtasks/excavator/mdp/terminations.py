@@ -14,7 +14,7 @@ def stone_position_reached(env, object_cfg, threshold: float = 0.5):
     # Get stone (object) position
     stone = env.scene.assets[object_cfg.name]
     stone_pos_t = vec3_to_tensor(stone.get_position(), env.device)
-    
+
     target = env.scene.get_target_frame()
     target_pos_t = vec3_to_tensor(target.getPosition(), env.device)
 
@@ -121,7 +121,7 @@ def partially_filled_bucket_termination(
     condition_1 = (shovel_fraction > fill_threshold)
 
     # II: Close enough
-    base_position = robot.imu.getPosition()
+    base_position = robot.imu.get_position()
     distance_to_base = (robot.get_bucket_position() - base_position).length()
     PD = 3  # lite mer än minsta avståndet
     condition_2 = (distance_to_base < PD + pullup_zone_width)
@@ -252,7 +252,7 @@ def pullup_distance_termination(
     """ T7: Pullup distance """
     robot = env.scene.assets[robot_cfg.name]
 
-    base_position = robot.imu.getPosition()
+    base_position = robot.imu.get_position()
     distance_to_base = (robot.get_bucket_position() - base_position).length()
     PD = 3  # lite mer än minsta avståndet
     too_close_to_base = distance_to_base < PD
