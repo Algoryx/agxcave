@@ -43,7 +43,7 @@ class InertialMeasurementUnit:
         rpy = agx.EulerAngles(angle, agx.EulerConvention.XYZs)
         return rpy.x(), rpy.y(), rpy.z()
 
-    def getYawPitchRollDiff(self, imu) -> agx.EulerAngles:
+    def get_yaw_pitch_roll_diff(self, imu) -> agx.EulerAngles:
         quaternion1: agx.Quat = self.attachment_frame.getRotation()
         quaternion2: agx.Quat = imu.attachment_frame.getRotation()
         quaternion_diff: agx.Quat = quaternion2 * quaternion1.inverse()
@@ -54,39 +54,42 @@ class InertialMeasurementUnit:
         )
         return agx.EulerAngles(angle, agx.EulerConvention.ZYXr)
 
-    def get2dDistanceTo(self, point: agx.Vec2) -> float:
+    def get_2d_distance_to(self, point: agx.Vec2) -> float:
         p_frame = self.attachment_frame.getPosition()
         p_frame = agx.Vec2(p_frame.x(), p_frame.y())
         return p_frame.distance(point)
 
-    def getPosition(self) -> agx.Vec3:
+    def get_position(self) -> agx.Vec3:
         return self.attachment_frame.getPosition()
 
     def transform_point_to_local(self, point: agx.Vec3) -> Tuple[float, float, float]:
         pos = self.attachment_frame.transformPointToLocal(point)
         return pos.x(), pos.y(), pos.z()
 
-    def transformPointToWorld(self, point: agx.Vec3) -> agx.Vec3:
+    def transform_point_to_world(self, point: agx.Vec3) -> agx.Vec3:
         return self.attachment_frame.transformPointToWorld(point)
+
+    def transform_vector_to_world(self, point: agx.Vec3) -> agx.Vec3:
+        return self.attachment_frame.transformVectorToWorld(point)
 
     def transform_vector_to_local(self, vec: agx.Vec3) -> Tuple[float, float, float]:
         vec = self.attachment_frame.transformVectorToLocal(vec)
         return vec.x(), vec.y(), vec.z()
 
-    def getVelocity(self) -> agx.Vec3:
+    def get_velocity(self) -> agx.Vec3:
         return self.attachment_frame.getVelocity()
 
-    def getLocalVelocity(self) -> agx.Vec3:
-        return self.transform_vector_to_local(self.getVelocity())
+    def get_local_velocity(self) -> agx.Vec3:
+        return self.transform_vector_to_local(self.get_velocity())
 
-    def getRollVelocity(self) -> agx.Vec3:
+    def get_roll_velocity(self) -> agx.Vec3:
         return self.attachment_frame.getAngularVelocity()[0]
 
     def get_pitch_rate(self) -> agx.Vec3:
         return self.attachment_frame.getAngularVelocity().y()
 
-    def getAcceleration(self) -> agx.Vec3:
+    def get_acceleration(self) -> agx.Vec3:
         return self.attachment_frame.getAcceleration()
 
-    def getAccelerationMagnitude(self) -> float:
-        return self.getAcceleration().length()
+    def get_acceleration_magnitude(self) -> float:
+        return self.get_acceleration().length()
