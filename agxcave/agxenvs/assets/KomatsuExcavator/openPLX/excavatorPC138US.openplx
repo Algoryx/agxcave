@@ -108,13 +108,13 @@ KomatsuExcavator is KomatsuExcavatorBasic:
 
     # ------ Drive, tracks, and shovel ------
     right_track_motor is Physics3D.Interactions.RotationalVelocityMotor:
-        charges: RightSprocketHinge.charges
+        connectors: RightSprocketHinge.connectors
         target_speed: 0
         min_effort: -10000000
         max_effort: 10000000
 
     left_track_motor is Physics3D.Interactions.RotationalVelocityMotor:
-        charges: LeftSprocketHinge.charges
+        connectors: LeftSprocketHinge.connectors
         target_speed: 0
         min_effort: -10000000
         max_effort: 10000000
@@ -122,28 +122,27 @@ KomatsuExcavator is KomatsuExcavatorBasic:
     right_track is ExcavatorTrack:
         sprocket:
             body: RightSprocket
-            radius: RightSprocket.RightSprocket_RightSprocketCollision_3.radius  # remove name_: 2.41
-            width: RightSprocket.RightSprocket_RightSprocketCollision_3.height  # remove name_: 2.41
+            radius: RightSprocket.RightSprocketCollision_3.radius 
+            width: RightSprocket.RightSprocketCollision_3.height
         roller: 
             body: RightRoller
-            radius: RightRoller.RightRoller_RightRollerCollision_1.radius  # remove name_: 2.41
-            width: RightRoller.RightRoller_RightRollerCollision_1.height  # remove name_: 2.41
+            radius: RightRoller.RightRollerCollision_1.radius
+            width: RightRoller.RightRollerCollision_1.height
 
     left_track is ExcavatorTrack:
         sprocket:
             body: LeftSprocket
-            radius: LeftSprocket.LeftSprocket_LeftSprocketCollision_1.radius  # remove name_: 2.41
-            width: LeftSprocket.LeftSprocket_LeftSprocketCollision_1.height  # remove name_: 2.41
+            radius: LeftSprocket.LeftSprocketCollision_1.radius
+            width: LeftSprocket.LeftSprocketCollision_1.height
         roller: 
             body: LeftRoller
-            radius: LeftRoller.LeftRoller_LeftRollerCollision_1.radius  # remove name_: 2.41
-            width: LeftRoller.LeftRoller_LeftRollerCollision_1.height  # remove name_: 2.41
+            radius: LeftRoller.LeftRollerCollision_1.radius
+            width: LeftRoller.LeftRollerCollision_1.height
 
     shovel is Terrain.Shovel:
         body: Bucket
         top_edge: Math.Line.from_points(Bucket.TopEdgeBegin.position, Bucket.TopEdgeEnd.position)
         cutting_edge: Math.Line.from_points(Bucket.CuttingEdgeBegin.position, Bucket.CuttingEdgeEnd.position)
-        cutting_direction: Bucket.ForwardCutVector.normal
 
     # Observer frame outputs
     base_pos_output is Physics3D.Signals.MateConnector.PositionOutput:

@@ -1,17 +1,38 @@
 # Karam Daaboul | daaboul@fzi.de
+# Viktor Wiberg | viktor.wiberg@algoryx.com
+
 
 """Dataset utilities for converting AGX Cave environment data to LeRobot format."""
 
-from typing import Any, Dict
+from __future__ import annotations
+
+from typing import Any, Dict, Literal, TYPE_CHECKING
+import logging
+import shutil
+import importlib
+from pathlib import Path
+from dataclasses import fields
+
 import gymnasium as gym
 import numpy as np
-import torch
+from lerobot.datasets.lerobot_dataset import LeRobotDataset
+from lerobot.utils.constants import OBS_STR, ACTION
+
+from agxcave.agxenvs.utils.parse_cfg import parse_env_cfg
+from agxcave.agxenvs.managers.observation_manager import ObservationManager
+from agxcave.agxenvs.managers.action_manager import ActionManager
+if TYPE_CHECKING:
+    from agxcave.agxrl.lerobot.collectors import ControlMode
+
+
+logger = logging.getLogger(__name__)
+WriteMode = Literal["append", "overwrite", "error"]
 
 
 def get_features_from_env(env) -> Dict[str, Dict[str, Any]]:
     """Extract feature definitions from the AGX Cave environment for LeRobot.
 
-    Uses the gym spaces to infer shapes and types to avoid runtime heuristics.
+    Uses the ObservationManager to infer shapes and types to avoid runtime heuristics.
 
     Args:
         env: AGX Cave environment with observation_space and action_space
@@ -19,152 +40,233 @@ def get_features_from_env(env) -> Dict[str, Dict[str, Any]]:
     Returns:
         Dictionary of feature definitions compatible with LeRobot dataset format
     """
-    features: Dict[str, Dict[str, Any]] = {}
 
-    obs_space = env.observation_space
+    obs_mgr: ObservationManager = env.unwrapped.observation_manager
+    action_mgr: ActionManager = env.unwrapped.action_manager
     action_space = env.action_space
 
+    features: Dict[str, Dict[str, Any]] = {}
+
     # Observation features
-    if isinstance(obs_space, gym.spaces.Dict):
-        for key, space in obs_space.spaces.items():
-            is_image_like = (
-                key.startswith("camera") or
-                ("image" in key.lower()) or
-                ("rgb" in key.lower())
-            )
-            if (is_image_like and isinstance(space, gym.spaces.Box) and
-                    len(space.shape) == 3):
-                h, w, c = space.shape
-                features[f"observation.{key}"] = {
-                    "dtype": "video",
-                    "shape": (c, h, w),
-                    "names": ["channel", "height", "width"],
-                }
-            elif isinstance(space, gym.spaces.Box):
-                names = None
-                if len(space.shape) == 1:
-                    names = [f"{key}_{i}" for i in range(space.shape[0])]
-                features[f"observation.{key}"] = {
-                    "dtype": "float32",
-                    "shape": space.shape,
-                    "names": names,
-                }
-    elif isinstance(obs_space, gym.spaces.Box):
-        names = None
-        if len(obs_space.shape) == 1:
-            names = [f"state_{i}" for i in range(obs_space.shape[0])]
-        features["observation.state"] = {
-            "dtype": "float32",
-            "shape": obs_space.shape,
-            "names": names,
-        }
+    # go through keys of group names aand values are list of names of the terms
+    for group, terms in obs_mgr.active_terms.items():
+        term_shapes = obs_mgr.group_obs_term_dim[group]
+        concat = obs_mgr.group_obs_concatenate[group]
+
+        # handle the case where one group has sever terms but all terms should be concatenated
+        if concat:
+            names = []
+            for i, shape in enumerate(term_shapes):
+                names.extend([f"{terms[i]}_{j}" for j in range(shape[-1])])
+            features[f"observation.{group}"] = {
+                "dtype": "float32",
+                "shape": obs_mgr.group_obs_dim[group],
+                "names": names,
+            }
+        # Group with terms that should not be concatenated, like different cameras:
+        # TODO handle rgbd, depth, and other terms that shoudld not be contacted?
+        else:
+            # go through the names of the terms
+            for term, shp in zip(terms, term_shapes):
+                # handle the case of rgb image
+                if len(shp) == 3:
+                    features[f"observation.{group}.{term}"] = {
+                        "dtype": "image",
+                        "shape": shp,
+                        "names": ["channel", "height", "width"],
+                    }
 
     # Action features
+    # TODO support other action spaces than Box
     if isinstance(action_space, gym.spaces.Box):
-        names = None
-        if len(action_space.shape) == 1:
-            names = [f"action_{i}" for i in range(action_space.shape[0])]
+        term_names = action_mgr.active_terms
+        term_dims = action_mgr.action_term_dim
+        expanded_names = []
+        for term_name, dim in zip(term_names, term_dims):
+            if dim == 1:
+                expanded_names.append(term_name)
+            else:
+                expanded_names.extend(f"{term_name}_{idx}" for idx in range(dim))
         features["action"] = {
             "dtype": "float32",
-            "shape": action_space.shape,
-            "names": names,
+            "shape": (action_mgr.total_action_dim,),
+            "names": expanded_names,
         }
+    else:
+        raise NotImplementedError(
+            f"Only Box space supported, got type: {type(action_space).__name__}."
+        )
 
     return features
 
 
-def build_frame_from_features(
-    features: Dict[str, Dict[str, Any]], obs: Any, action: Any
-) -> Dict[str, Any]:
-    """Encode a frame based on the provided features schema.
+def prepare_obs_for_lerobot(obs: dict, features: dict) -> dict:
+    lerobot_obs = {}
+    for obs_key, obs_val in obs.items():
+        # make sure the observation exists among the observation features
+        for feat_key in features.keys():
+            if feat_key.startswith(OBS_STR) and obs_key in feat_key:
+                break
+        else:
+            continue
 
-    Args:
-        features: Feature definitions from get_features_from_env()
-        obs: Observation from environment step
-        action: Action taken in environment
+        # non concatenated terms
+        if isinstance(obs_val, dict):
+            for kk, vv in obs_val.items():
+                # For images, LeRobot expects top-level keys like "rgb" or "cam_wrist".
+                # It also assumes we have HWC and not CHW
+                lerobot_obs[kk] = vv.permute(1, 2, 0).contiguous().numpy()
+        else:
+            lerobot_key = f"observation.{obs_key}"
+            feature_dict = features[lerobot_key]
+            for i, name in enumerate(feature_dict["names"]):
+                lerobot_obs[name] = obs_val[0, i].numpy()
+    return lerobot_obs
 
-    Returns:
-        Dictionary containing frame data formatted for LeRobot dataset
+
+def prepare_act_for_lerobot(action: np.ndarray, features: dict) -> dict:
+    lerobot_act = {}
+    for i, name in enumerate(features[ACTION]["names"]):
+        lerobot_act[name] = action[i]
+    return lerobot_act
+
+
+def ensure_output_path(root: Path, repo_id: str, *, on_exist: WriteMode = "error") -> Path:
     """
-    frame: Dict[str, Any] = {}
-
-    # Normalize tensors to numpy and ensure proper dtype
-    if isinstance(action, torch.Tensor):
-        action = action.numpy()
-
-    # Ensure action is float32 as expected by LeRobot
-    if isinstance(action, np.ndarray):
-        action = action.astype(np.float32)
-    elif isinstance(action, (list, tuple)):
-        action = np.array(action, dtype=np.float32)
-    else:
-        action = np.array([action], dtype=np.float32)
-
-    # Handle dict or single observation
-    if isinstance(obs, dict):
-        for full_key, meta in features.items():
-            if not full_key.startswith("observation."):
-                continue
-            # Extract source key in env obs dict
-            src_key = full_key.split("observation.", 1)[1]
-            if src_key not in obs:
-                continue
-            value = obs[src_key]
-            if isinstance(value, torch.Tensor):
-                value = value.numpy()
-
-            dtype = meta.get("dtype")
-            shape = meta.get("shape")
-
-            if (dtype == "video" and isinstance(shape, (list, tuple)) and
-                    len(shape) == 3):
-                # Expect env images are HWC; convert to CHW
-                if value.ndim == 3:
-                    frame[full_key] = np.transpose(value, (2, 0, 1))
-                else:
-                    frame[full_key] = value
-            elif dtype == "float32":
-                # Ensure float32 dtype for state observations
-                if value.ndim > 1 and value.shape[0] == 1:
-                    processed_value = value.squeeze(0)
-                else:
-                    processed_value = value
-                if hasattr(processed_value, 'astype'):
-                    frame[full_key] = processed_value.astype(np.float32)
-                else:
-                    frame[full_key] = np.array(
-                        processed_value, dtype=np.float32
-                    )
-            else:
-                # Default: ensure 1D when needed
-                if value.ndim > 1 and value.shape[0] == 1:
-                    processed_value = value.squeeze(0)
-                else:
-                    processed_value = value
-                if hasattr(processed_value, 'astype'):
-                    frame[full_key] = processed_value.astype(np.float32)
-                else:
-                    frame[full_key] = np.array(
-                        processed_value, dtype=np.float32
-                    )
-    else:
-        # Single observation case
-        value = obs
-        if isinstance(value, torch.Tensor):
-            value = value.numpy()
-        # Map to the only observation feature key if present, else fallback
-        obs_keys = [k for k in features.keys() if k.startswith("observation.")]
-        target_key = obs_keys[0] if len(obs_keys) > 0 else "observation.state"
-        if value.ndim > 1:
-            processed_value = value.squeeze().flatten()
+    Return the dataset dir <root>/<repo_id>. Behavior if it already exists:
+      - 'append'    -> add episodes/chunks
+      - 'overwrite' -> delete and recreate
+      - 'error'     -> raise FileExistsError
+    """
+    out = root / Path(repo_id)  # allow nested repo_ids like 'agx/run1'
+    if out.exists():
+        if on_exist == "overwrite":
+            logger.warning("Overwriting existing dataset directory: %s", out)
+            shutil.rmtree(out)
+        elif on_exist == "append":
+            # no touching existing files
+            logger.info("Appending to existing dataset directory: %s", out)
         else:
-            processed_value = value.squeeze()
-        if hasattr(processed_value, 'astype'):
-            frame[target_key] = processed_value.astype(np.float32)
-        else:
-            frame[target_key] = np.array(processed_value, dtype=np.float32)
+            raise FileExistsError(
+                f"Dataset directory exists: {out}. "
+                + "Use --on-exist append/overwrite or change --dataset_id."
+            )
+    else:
+        logger.info("Dataset directory will be created at first write: %s", out)
+    return out
 
-    # Add action (already converted to float32 above)
-    frame["action"] = action
 
-    return frame
+def keep_only_max_steps_termination(cfg, max_steps: int | None):
+    terms = getattr(cfg, "terminations", None)
+    if terms is None:
+        raise TypeError("cfg.terminations must be a dataclass instance")
+
+    disabled = []
+    for f in fields(terms):
+        name = f.name
+        if name != "max_steps":
+            setattr(terms, name, None)
+            disabled.append(name)
+
+    if max_steps is not None:
+        ms = getattr(terms, "max_steps", None)
+        if ms is None:
+            raise ValueError("max_steps termination is missing or None, cannot overrride it.")
+
+        if not hasattr(ms, "params") or "limit" not in ms.params:
+            raise TypeError("max_steps must have a params dict containing the key 'limit'.")
+
+        ms.params["limit"] = max_steps
+        logger.info("Set max_steps limit to %s", max_steps)
+
+    logger.info(f"Disabled terminations (keeping only max_steps): {', '.join(disabled)}")
+
+    return cfg
+
+
+def apply_teleoperation(cfg, task, teleop_device):
+    teleop_entry = gym.spec(task).kwargs.get("teleoperation_cfg_entry_point")
+    if not teleop_entry:
+        raise RuntimeError(f"No teleoperation config for task: {task}")
+
+    teleop_mod = importlib.import_module(teleop_entry)
+    fn = getattr(teleop_mod, "create_env_cfg_with_teleoperation", None)
+    if fn is None:
+        raise RuntimeError("Teleoperation module missing 'create_env_cfg_with_teleoperation'")
+
+    cfg = fn(cfg, teleop_device)
+    return cfg
+
+
+def create_env(
+    task: str,
+    control: ControlMode,
+    teleop_device: str | None = None,
+    agx_args: dict | None = None,
+    clear_screen_text: bool = True,
+    keep_only_max_steps: bool = True,
+    max_steps: int | None = None,
+) -> gym.Env:
+    """
+    Create a ManagerBasedEnv with teleoperation enabled (keyboard/joystick).
+    Assumes the task registers a teleoperation config entry point.
+    """
+    logger.info("Creating environment: %s", task)
+    cfg = parse_env_cfg(task, device="cpu", headless=False, render_mode="human")
+
+    if control == "human":
+        if teleop_device is None:
+            raise ValueError("teleop_device must be provided when control='human'")
+        cfg = apply_teleoperation(cfg, task, teleop_device)
+    if clear_screen_text:
+        # reduce overhead
+        cfg.scene.scene_decorator.actions_to_screen = False
+        cfg.scene.scene_decorator.observations_to_screen = False
+        cfg.scene.scene_decorator.rewards_to_screen = False
+
+    if keep_only_max_steps:
+        cfg = keep_only_max_steps_termination(cfg, max_steps)
+
+    return gym.make(task, cfg=cfg, agx_args=agx_args if agx_args is not None else [])
+
+
+def create_or_open_dataset(
+    *,
+    repo_id: str,
+    fps: int,
+    features: Dict[str, Any],
+    output_root: Path,
+    robot_type: str = "agx_excavator",
+    use_videos: bool = True,
+    image_writer_processes: int = 0,
+    image_writer_threads: int = 0,
+    batch_encoding_size: int = 1,
+    on_exist: WriteMode = "error",
+) -> LeRobotDataset:
+    """
+    Create or open a LeRobot dataset depending on `on_exist`.
+    - overwrite/new -> create()
+    - append on existing -> open existing via constructor
+    - append on missing -> create()
+    """
+    logger.info(
+        "Preparing LeRobot dataset: repo_id=%s, root=%s (mode=%s)", repo_id, output_root, on_exist
+    )
+
+    exists = output_root.exists()
+    if on_exist == "append" and exists:
+        # open existing dataset for appending
+        return LeRobotDataset(repo_id=repo_id, root=str(output_root))
+
+    # create dataset (either overwrite/new, or append on a new path)
+    return LeRobotDataset.create(
+        repo_id=repo_id,
+        fps=fps,
+        features=features,
+        root=str(output_root),
+        robot_type=robot_type,
+        use_videos=use_videos,
+        image_writer_processes=image_writer_processes,
+        image_writer_threads=image_writer_threads,
+        batch_encoding_size=batch_encoding_size,
+    )

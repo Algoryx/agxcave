@@ -1,16 +1,15 @@
 # Karam Daaboul | daaboul@fzi.de
 # Inspired by IsaacLab: https://github.com/isaac-sim/IsaacLab
 
-import importlib, inspect, os, yaml
-import gymnasium as gym
-from typing import Any
-import gymnasium as gym
 import importlib
 import inspect
 import os
-import yaml
+from typing import Any
 import collections
-from agxcave.agxenvs import ManagerBasedEnv
+
+import yaml
+import gymnasium as gym
+from agxcave.agxenvs import ManagerBasedEnvCfg
 
 
 # --------------------------------------------------------------------------- #
@@ -50,7 +49,7 @@ def parse_env_cfg(
     device: str | None = None,
     headless: bool | None = None,
     render_mode: str | None = None,
-) -> ManagerBasedEnv:
+) -> ManagerBasedEnvCfg:
     """
     Load the default cfg from `gym.registry` and override a few common flags.
 

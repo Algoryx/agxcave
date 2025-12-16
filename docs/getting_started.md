@@ -157,26 +157,72 @@ python scripts/reinforcement_learning/sb3/play.py \
 > **Note**: If you used the `--normalize` flag during training, the evaluation script will automatically detect and load the normalization parameters from the corresponding `.pkl` file at your checkpoint.
 
 
-### Imitation Learning
+### Imitation Learning: Diffusion Policy
 
-We added `LeRobot` support to our package, so you can collect data from the env and the collected data will be saved in `LeRobot` format, so you can train your policy directly with the algorithms available in `LeRobot` like Diffusion Policy and action chunking.
+AGXCave integrates with `LeRobot` to collect demonstration, store them in the `LeRobotDataset` format, and train Diffusion Policies.
 
-To test the data collection script, you can collect data using a random policy:
+A *Diffusion Policy* is a generative model that predicts actions by iteratively denoising action trajectories.
+
+#### Data collection and visualization
+To collect a dataset using human demonstrations via gamepad control:
 ```bash
-python scripts/imitation_learning/data_collection/collect_random_lerobot_dataset.py \
-    --task AgxCave-Rock-Capturing-v0 \
-    --dataset_name agx_demo_random_1 \
-    --num_episodes 5
+python scripts/imitation_learning/collect_dataset.py \
+    --task AgxCave-Trenching-Vision-Easy-v0 \
+    --dataset_id agx/teleop_trenching_vision \
+    --teleop_device  joystick \
+    --control human \
+    --num_episodes 10 \
+    --on-exist append
 ```
 
-To collect an expert dataset using the integrated teleoperation manager:
+You can visualize an episode using the LeRobot dataset viewer:
 ```bash
-python scripts/imitation_learning/data_collection/collect_human_lerobot_dataset.py \
-    --task Rock-Capturing-Joystick-v0 \
-    --dataset_name agx_demo_expert_1 \
-    --num_episodes 5
+lerobot-dataset-viz \
+    --mode local \
+    --root datasets/agx/teleop_trenching_vision \
+    --repo-id agx/teleop_trenching_vision \
+    --episode-index 0
 ```
-For more information about LeRobot, visit: https://github.com/huggingface/lerobot
+
+#### Training
+To train a Diffusion policy on the collected dataset:
+```bash
+python scripts/imitation_learning/train_diffusion.py \
+    --dataset_id agx/teleop_trenching_vision \
+    --batch_size 64 \
+    --epochs 10 \
+    --output_dir outputs/lerobot/trenching_diffusion
+```
+Training requires a GPU for reasonable speed, especially when using visual observations.
+
+#### Inference
+To evaluate or "play" a trained policy:
+```bash
+python scripts/imitation_learning/play_diffusion.py \
+    --task AgxCave-Trenching-Vision-Easy-v0 \
+    --dataset_id agx/teleop_trenching_vision \
+    --ckpt_dir outputs/lerobot/trenching_diffusion \
+    -- --captureVideo 1
+```
+
+which also records a video `agx_mov.mp4` in the current working directory, since the `--` forwards `--captureVideo 1` directly to the AGX application.
+
+You may notice that the simulation slows down significantly.
+This is expected because Diffusion Policies require multiple denoising steps per action, making synchronous inference slower than real time.
+
+To alleviate this, LeRobot supports asynchronous inference, see https://huggingface.co/docs/lerobot/en/async, but AGXCave does not yet implement this mode.
+
+#### How many demonstrations do I need?
+There is no single answer because it depends on the quality of the demonstrations, task difficulty, domain randomization, etc.
+
+As a guideline, start with 30-50 good demonstrations without domain randomization and check for "signs of life".
+For more complex or long-horizon tasks, aim for at least 100-200 demos.
+
+For further details, see the original paper [Diffusion Policy: Visuomotor Policy Learning via Action Diffusion](https://arxiv.org/pdf/2303.04137).
+
+
+#### Further resources
+- LeRobot documentation: https://github.com/huggingface/lerobot
 
 
 ## Terrains

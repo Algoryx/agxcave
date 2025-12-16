@@ -19,7 +19,7 @@ class CameraSensorCfg(SensorCfg):
     far: float = 1000.0
     depth_camera: bool = False
 
-    origin_type: Literal["world", "asset_body"] = "world"
+    origin_type: Literal["world", "body", "observer"] = "world"
 
     # Camera position relative to the origin
     eye_relative: tuple = (0.0, -0.5, 0.3)  # Camera: behind, side, above
@@ -27,7 +27,12 @@ class CameraSensorCfg(SensorCfg):
     up: tuple = (0.0, 0.0, 1.0)  # Up direction (usually world Z)
 
     # Frame following parameters
-    body_name: str | None = None # Name of the rigid body to follow
+    origin_name: str | None = None # Name of the rigid body to follow
 
     # If we want to add a heads-up display in the main viewer window
     show_in_viewer: bool = True
+
+    def __post_init__(self):
+        # Validate origin_name presence
+        if self.origin_type in ("body", "observer") and not self.origin_name:
+            raise ValueError("origin_name must be set when origin_type is 'body' or 'observer'.")
