@@ -46,7 +46,7 @@ class SimulationContext:
             )
 
         # Initialize AGX. This object must be kept alive during the simulation
-        self.init = agx.AutoInit()
+        self._init = agx.AutoInit()
 
         # Create the simulation
         self._sim = agxSDK.Simulation()
@@ -123,10 +123,6 @@ class SimulationContext:
             # even if is sounds as if it will, by the name.
             self._app.executeOneStepWithGraphics(self._timer)
 
-    def reset(self):
-        # [What does it mean to reset the simulation context?]
-        pass
-
     def close(self):
         if getattr(self, "_sim", None) is None:
             return
@@ -140,6 +136,6 @@ class SimulationContext:
         # if available in your build
         self._sim.cleanup(agxSDK.Simulation.CLEANUP_ALL, False)
         self._sim = None
-        self.init = None
+        self._init = None
 
         type(self)._singleton = None
