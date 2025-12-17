@@ -8,7 +8,7 @@
 
 ## Prerequisites
 
-- AGX Dynamics >= 2.40.1.1
+- AGX Dynamics >= 2.41.1
 - Python >= 3.10
 - Anaconda/Miniconda or Python venv/virtualenv
 
