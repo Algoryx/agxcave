@@ -8,7 +8,7 @@ from agxcave.agxenvs.control.signals import Signals
 from agxcave.agxenvs.control.joint import JointGroup
 from agxcave.agxenvs.control.joint_builder import build_joint_group
 from agxcave.agxenvs.assets import Articulation
-from agxcave.agxenvs.assets.asset_cfg import ArticulationCfg
+from agxcave.agxenvs.assets import ArticulationCfg
 
 
 logger = logging.getLogger(__name__)

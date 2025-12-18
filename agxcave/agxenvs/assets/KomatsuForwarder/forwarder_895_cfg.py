@@ -6,7 +6,7 @@ from typing import ClassVar, Literal
 from agxcave.agxenvs.utils.configclass import configclass
 from agxcave.agxenvs.assets.openplx_cfg import OpenplxCfg
 from agxcave.agxenvs.assets.KomatsuForwarder.forwarder_895 import Forwarder895
-from agxcave.agxenvs.assets.asset_cfg import ArticulationCfg
+from agxcave.agxenvs.assets import ArticulationCfg
 
 
 # Add when we create other OpenPLX models

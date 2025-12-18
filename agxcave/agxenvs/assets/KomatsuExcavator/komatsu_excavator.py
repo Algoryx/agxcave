@@ -59,8 +59,12 @@ class KomatsuExcavator(Articulation):
         b1 = simulation().getObserver(f"{self.cfg.plx_model_name}.Body.B1_ObserverBase")
         self.imu = InertialMeasurementUnit(b1)  # type: ignore
 
-        if self.cfg.init_joint_pos:
-            self.set_joint_positions(self.cfg.init_joint_pos)
+        if self.cfg.init_state.joint_pos is not None:
+            self.set_joint_positions(
+                self.cfg.init_state.joint_pos,
+                prefer=self.cfg.init_state.prefer,
+                rebind=self.cfg.init_state.rebind,
+            )
 
         self.cache_body_transforms()
 
@@ -179,7 +183,6 @@ class KomatsuExcavator(Articulation):
                 simulation().remove(g)
             elif "window" in g_name:
                 simulation().remove(g)
-
 
     #########################################################
     # API Observations

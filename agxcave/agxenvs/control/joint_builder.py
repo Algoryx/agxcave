@@ -5,7 +5,7 @@ import agxSDK
 
 from agxcave.agxenvs.control.joint import Joint, JointGroup
 from agxcave.agxenvs.assets import Articulation
-from agxcave.agxenvs.assets.asset_cfg import ArticulationCfg
+from agxcave.agxenvs.assets import ArticulationCfg
 from agxcave.agxenvs.control.signals import Signals
 
 

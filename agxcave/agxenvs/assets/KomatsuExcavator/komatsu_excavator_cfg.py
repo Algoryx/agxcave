@@ -5,7 +5,7 @@ from typing import Literal, ClassVar
 
 from agxcave.agxenvs.utils.configclass import configclass
 from agxcave.agxenvs.assets.openplx_cfg import OpenplxCfg
-from agxcave.agxenvs.assets.asset_cfg import ArticulationCfg
+from agxcave.agxenvs.assets import ArticulationCfg
 from agxcave.agxenvs.assets.KomatsuExcavator.komatsu_excavator import KomatsuExcavator
 
 from agxcave.agxenvs.common import ViewerCfg
@@ -33,7 +33,6 @@ class KomatsuExcavatorCfg(ArticulationCfg):
     plx_cfg = OpenplxCfg(
         bundle_name="excavator",
         signal_interface_name="signal_interface",
-
         joint_to_plx_joints={
             "boom": (
                 "boom_right_hinge_joint",
@@ -69,13 +68,16 @@ class KomatsuExcavatorCfg(ArticulationCfg):
 
 
 KOMATSU_EXCAVATOR_CFG = KomatsuExcavatorCfg(
-    init_joint_pos={
-        "boom": 0.15,
-        "arm": 0.4,
-        "bucket_curl": 0.0,
-        "bucket_rot": 0.0,
-        "bucket_tilt": 0.0,
-    },
+    init_state=ArticulationCfg.InitialStateCfg(
+        joint_pos={
+            "boom": 0.15,
+            "arm": 0.4,
+            "bucket_curl": 0.0,
+            "bucket_rot": 0.0,
+            "bucket_tilt": 0.0,
+        },
+        prefer="prismatic",
+    ),
     joint_force_limits={
         "boom": (-167000, 301000),
         "arm": (-167000, 301000),

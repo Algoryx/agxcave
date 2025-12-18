@@ -51,27 +51,3 @@ class MeshObjectCfg(AssetBaseCfg):
 
     cm_frame_visual: bool = False
     """Visualize the center of mass frame """
-
-@configclass
-class ArticulationCfg(AssetBaseCfg):
-    """
-    Base config for ANY multi-body asset (robot, excavator, …).
-    """
-
-    plx_model_name: str = MISSING
-    plx_cfg: OpenplxCfg = MISSING
-
-    # joint names & defaults
-    joint_names: tuple[str, ...]                    = ()
-    init_joint_pos: dict[str, float]                = {}
-    joint_position_limits: dict[str, tuple[float,float]] = {}
-    joint_velocity_limits: dict[str, tuple[float,float]] = {}
-    joint_force_limits: dict[str, tuple[float,float]] = {}
-
-    # actuator parameters
-    hinge_force_ranges: list[float]                 = []
-    motor_inertia: list[float]                      = []
-    gear_ratio: list[float]                         = []
-
-    # physics tweaks
-    disable_gravity: bool                           = False

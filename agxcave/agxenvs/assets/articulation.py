@@ -98,6 +98,7 @@ class Articulation(AssetBase):
         self,
         joint_positions: dict[str, float],
         prefer: Literal["hinge", "prismatic"] = "prismatic",
+        rebind: bool = False,
     ) -> None:
         """
         Set joint positions by reconfiguring the AGX assembly.
@@ -145,6 +146,10 @@ class Articulation(AssetBase):
         # Apply to the simulation
         self._rr.applyTransforms(col, pos_vec, tf_vec)
         col.remove(self._assembly)
+
+        if rebind:
+            for cp in pos_vec:
+                cp.constraint.rebind()
 
     def set_joint_effort_limits(
         self,
