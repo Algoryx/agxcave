@@ -17,14 +17,14 @@ DriveTrain is Physics3D.System:
 
     engine is Physics1D.Interactions.RotationalVelocityMotor:
         target_speed: 0.0
-        charges: [engine_gear_box_shaft.input]
+        connectors: [engine_gear_box_shaft.input]
         torque_output.enabled: true
     
     gear_box is DriveTrain.GearBox:
         forward_gears: [forward_gear_ratio]
         reverse_gears: [forward_gear_ratio]
         initial_gear: 0
-        charges: [engine_gear_box_shaft.output, gear_box_center_diff_shaft.input]
+        connectors: [engine_gear_box_shaft.output, gear_box_center_diff_shaft.input]
 
     center_diff is DriveTrain.Differential:
         gear_ratio: 1.0

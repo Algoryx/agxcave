@@ -1,6 +1,6 @@
 import @"../Forwarder_895.agx" as Forwarder895Basic
 
-const TireMaterial is Physics.Charges.Material:
+const TireMaterial is Physics.Geometries.Material:
     unique_name: "Forwarder895_TireMaterial"
 
 # TODO: We remove these when the are added to the robotics bundle
@@ -13,24 +13,16 @@ Forwarder895 is Forwarder895Basic:
     local_transform.position.z: 1.0
 
     # Front Tires
-    FrontTire_fr:
-        FrontTire_fr_CollisionCylinder_1.material: TireMaterial
-    RearTire_fr:
-        RearTire_fr_CollisionCylinder_1.material: TireMaterial
-    FrontTire_fl:
-        FrontTire_fl_CollisionCylinder_1.material: TireMaterial
-    RearTire_fl:
-        RearTire_fl_CollisionCylinder_1.material: TireMaterial
+    FrontTire_fr.CollisionCylinder_1.material: TireMaterial
+    RearTire_fr.CollisionCylinder_1.material: TireMaterial
+    FrontTire_fl.CollisionCylinder_1.material: TireMaterial
+    RearTire_fl.CollisionCylinder_1.material: TireMaterial
     
     # Rear tires
-    FrontTire_rr:
-        FrontTire_rr_CollisionCylinder_1.material: TireMaterial
-    RearTire_rr:
-        RearTire_rr_CollisionCylinder_1.material: TireMaterial
-    FrontTire_rl:
-        FrontTire_rl_CollisionCylinder_1.material: TireMaterial
-    RearTire_rl:
-        RearTire_rl_CollisionCylinder_1.material: TireMaterial
+    FrontTire_rr.CollisionCylinder_1.material: TireMaterial
+    RearTire_rr.CollisionCylinder_1.material: TireMaterial
+    FrontTire_rl.CollisionCylinder_1.material: TireMaterial
+    RearTire_rl.CollisionCylinder_1.material: TireMaterial
 
     FrontFrame:
         linear_velocity_world_output.enabled: true
@@ -75,19 +67,19 @@ Forwarder895 is Forwarder895Basic:
 
     # Hinge ranges
     gripper_top_range is Physics3D.Interactions.RotationalRange:
-        charges: hinge_gripper_top.charges
+        connectors: hinge_gripper_top.connectors
         start: -0.104720
         end: 4.084070
     gripper_swing_range is Physics3D.Interactions.RotationalRange:
-        charges: hinge_gripper_swing.charges
+        connectors: hinge_gripper_swing.connectors
         start: -1.605703
         end: 1.605703
     gripper_inner_range is Physics3D.Interactions.RotationalRange:
-        charges: hinge_gripper_inner.charges
+        connectors: hinge_gripper_inner.connectors
         start: -3.141592
         end: 0
     gripper_outer_range is Physics3D.Interactions.RotationalRange:
-        charges: hinge_gripper_outer.charges
+        connectors: hinge_gripper_outer.connectors
         start: -3.141592
         end: 0
 

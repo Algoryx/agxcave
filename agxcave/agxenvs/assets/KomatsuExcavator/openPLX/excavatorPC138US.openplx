@@ -1,4 +1,5 @@
-import @"../excavator.agx" as KomatsuExcavatorBasic
+import @"../excavator.agx" as KomatsuExcavatorBasic:
+    .discard_rigid_body_positions: true
 
 # TODO: We remove these when the are added to the robotics bundle
 VelocityPrismaticJoint is Robotics.Joints.PrismaticJoint:
@@ -11,6 +12,10 @@ ForcePrismaticJoint is Robotics.Joints.PrismaticJoint:
 # ----------------------------------------------------- #
 
 KomatsuExcavator is KomatsuExcavatorBasic:
+    # Need to set position of one body as a start for SNAP (transform taken from agx-file)
+    UnderCarriage:
+        kinematics.local_transform.position: {-3.728624117e-07, -0.0375245706111516, 0.4643637934384682}
+        kinematics.local_transform.rotation: {-0.0030369989308744023, -2.653430199302542e-08, -1.1794143770957228e-07, 0.9999953883081057}
 
     local_transform.position.z: 0.1
 
@@ -108,13 +113,13 @@ KomatsuExcavator is KomatsuExcavatorBasic:
 
     # ------ Drive, tracks, and shovel ------
     right_track_motor is Physics3D.Interactions.RotationalVelocityMotor:
-        charges: RightSprocketHinge.charges
+        connectors: RightSprocketHinge.connectors
         target_speed: 0
         min_effort: -10000000
         max_effort: 10000000
 
     left_track_motor is Physics3D.Interactions.RotationalVelocityMotor:
-        charges: LeftSprocketHinge.charges
+        connectors: LeftSprocketHinge.connectors
         target_speed: 0
         min_effort: -10000000
         max_effort: 10000000
@@ -122,28 +127,27 @@ KomatsuExcavator is KomatsuExcavatorBasic:
     right_track is ExcavatorTrack:
         sprocket:
             body: RightSprocket
-            radius: RightSprocket.RightSprocket_RightSprocketCollision_3.radius  # remove name_: 2.41
-            width: RightSprocket.RightSprocket_RightSprocketCollision_3.height  # remove name_: 2.41
+            radius: RightSprocket.RightSprocketCollision_3.radius 
+            width: RightSprocket.RightSprocketCollision_3.height
         roller: 
             body: RightRoller
-            radius: RightRoller.RightRoller_RightRollerCollision_1.radius  # remove name_: 2.41
-            width: RightRoller.RightRoller_RightRollerCollision_1.height  # remove name_: 2.41
+            radius: RightRoller.RightRollerCollision_1.radius
+            width: RightRoller.RightRollerCollision_1.height
 
     left_track is ExcavatorTrack:
         sprocket:
             body: LeftSprocket
-            radius: LeftSprocket.LeftSprocket_LeftSprocketCollision_1.radius  # remove name_: 2.41
-            width: LeftSprocket.LeftSprocket_LeftSprocketCollision_1.height  # remove name_: 2.41
+            radius: LeftSprocket.LeftSprocketCollision_1.radius
+            width: LeftSprocket.LeftSprocketCollision_1.height
         roller: 
             body: LeftRoller
-            radius: LeftRoller.LeftRoller_LeftRollerCollision_1.radius  # remove name_: 2.41
-            width: LeftRoller.LeftRoller_LeftRollerCollision_1.height  # remove name_: 2.41
+            radius: LeftRoller.LeftRollerCollision_1.radius
+            width: LeftRoller.LeftRollerCollision_1.height
 
     shovel is Terrain.Shovel:
         body: Bucket
         top_edge: Math.Line.from_points(Bucket.TopEdgeBegin.position, Bucket.TopEdgeEnd.position)
         cutting_edge: Math.Line.from_points(Bucket.CuttingEdgeBegin.position, Bucket.CuttingEdgeEnd.position)
-        cutting_direction: Bucket.ForwardCutVector.normal
 
     # Observer frame outputs
     base_pos_output is Physics3D.Signals.MateConnector.PositionOutput:

@@ -93,7 +93,7 @@ class KomatsuExcavator(Articulation):
 
     def _set_bucket_tip(self, name: str):
         # get transform for cutting vector
-        observer = simulation().getObserver(f"{self.cfg.plx_model_name}.Bucket.ForwardCutVector")
+        observer = simulation().getObserver(f"{self.cfg.plx_model_name}.Bucket.G_ObserverBucketEdge")
         body = observer.getRigidBody()  # type: ignore
         local_transform = observer.getLocalTransform()  # type: ignore
 
