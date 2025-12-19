@@ -20,24 +20,38 @@
 source /opt/Algoryx/AGX-2.40.1.1/setup_env.bash
 ```
 
-#### 2a) Activate and activate (conda)
+#### 2a) Create and activatate a Conda environment
 ```bash
-# Create an environment (name as you like) using the same python version as AGX (check with agxViewer --version)
+# Use the same python version as AGX (check with agxViewer --version)
 conda create -n env_agx python=3.xx
 conda activate env_agx
 ```
 
-#### 2b) Create and activate (Python venv)
+#### 2b) Create and activate a Python venv
 ```bash
-# from the repo root
+# From the repo root
 python3 -m venv venv
 source venv/bin/activate
 ```
 
-#### 3. Install package (editable)
+#### 3. Install AGXCAVE (editable)
+#####  Basic installation
 ```bash
-pip install -U pip
 pip install -e .
+```
+
+##### With RL/imitation learning extras (`stable-baselines3`, `LeRobot`):
+```bash
+pip install -e .[learn]
+```
+
+##### Using AGXCave from another repository
+Add a Git depencency in your `pyproject.toml`:
+```toml
+[project]
+dependencies = [
+  "agxcave @ git+ssh://git@git.algoryx.se/algoryx/external/xscave/agxcave.git@main",
+]
 ```
 
  **Troubleshooting (GLIBCXX\_3.4.30)**
