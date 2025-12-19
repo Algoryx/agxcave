@@ -1,4 +1,5 @@
-import @"../excavator.agx" as KomatsuExcavatorBasic
+import @"../excavator.agx" as KomatsuExcavatorBasic:
+    .discard_rigid_body_positions: true
 
 # TODO: We remove these when the are added to the robotics bundle
 VelocityPrismaticJoint is Robotics.Joints.PrismaticJoint:
@@ -11,6 +12,10 @@ ForcePrismaticJoint is Robotics.Joints.PrismaticJoint:
 # ----------------------------------------------------- #
 
 KomatsuExcavator is KomatsuExcavatorBasic:
+    # Need to set position of one body as a start for SNAP (transform taken from agx-file)
+    UnderCarriage:
+        kinematics.local_transform.position: {-3.728624117e-07, -0.0375245706111516, 0.4643637934384682}
+        kinematics.local_transform.rotation: {-0.0030369989308744023, -2.653430199302542e-08, -1.1794143770957228e-07, 0.9999953883081057}
 
     local_transform.position.z: 0.1
 
