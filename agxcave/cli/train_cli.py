@@ -95,7 +95,7 @@ def _run_sb3_training(env_cfg, agent_cfg, args_cli):
     print(f"Training {args_cli.task} for {total_timesteps:,} timesteps with {num_envs} envs")
 
     env_fns = [
-        create_sb3_env(i, args_cli.task, env_cfg, agent_cfg["seed"], profile=args.profile_envs)
+        create_sb3_env(i, args_cli.task, env_cfg, agent_cfg["seed"], profile=args_cli.profile_envs)
         for i in range(num_envs)
     ]
     vec_env = Sb3VecEnvWrapper.create_vec_env(
