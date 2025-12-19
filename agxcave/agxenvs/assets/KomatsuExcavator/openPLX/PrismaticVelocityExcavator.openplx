@@ -5,27 +5,27 @@ PrismaticVelocityExcavator is ExcavatorWithCommonSignals:
         actuator:
             enabled: true
             force_output.enabled: true
-            min_effort: -1000000
-            max_effort: 1000000
+            min_effort: -36079.22813
+            max_effort: 151532.7582
 
     boom_left_prismatic_joint becomes VelocityPrismaticJoint:
         actuator:
             enabled: true
             force_output.enabled: true
-            min_effort: -1000000
-            max_effort: 1000000
+            min_effort: -36079.22813
+            max_effort: 151532.7582
 
     arm_prismatic_joint becomes VelocityPrismaticJoint:
         actuator:
             enabled: true
-            min_effort: -1000000
-            max_effort: 1000000
+            min_effort: -88995.42939
+            max_effort: 142549.7667
 
     bucket_curl_prismatic_joint becomes VelocityPrismaticJoint:
         actuator:
             enabled: true
-            min_effort: -1000000
-            max_effort: 1000000
+            min_effort: -56548.66776
+            max_effort: 88602.73031
 
     bucket_rot_hinge_joint becomes Robotics.Joints.VelocityHingeJoint:
         actuator:
