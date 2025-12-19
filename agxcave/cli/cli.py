@@ -34,6 +34,7 @@ def main():
     train_parser.add_argument("--save_freq", type=int, default=None, help="Save checkpoint every N steps")
     train_parser.add_argument("--video_freq", type=int, default=None, help="Record evaluation video every N steps")
     train_parser.add_argument("--video_episodes", type=int, default=1, help="Number of episodes per video evaluation")
+    train_parser.add_argument("--profile_envs", action="store_true", help="cProfile to profile all the environment processes")
     train_parser.set_defaults(func=lambda args: train_cli.main(**vars(args)))
 
     # random agent
