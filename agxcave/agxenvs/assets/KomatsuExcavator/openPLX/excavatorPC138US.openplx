@@ -63,29 +63,29 @@ KomatsuExcavator is KomatsuExcavatorBasic:
         links: []
         mate: BoomHingeRight
         range:
-            start: -0.6
-            end: 1.4
+            start: -0.95
+            end: 1.248
 
     boom_left_hinge_joint is Robotics.Joints.HingeJoint:
         links: []
         mate: BoomHingeLeft
         range:
-            start: -1.4
-            end: 0.6
+            start: -1.248
+            end: 0.95
 
     arm_hinge_joint is Robotics.Joints.HingeJoint:
         links: []
         mate: ArmHinge
         range:
-            start: -1.041
-            end: 1.090
+            start: -0.978
+            end: 1.130
 
     bucket_curl_hinge_joint is Robotics.Joints.HingeJoint:
         links: []
         mate: BucketHinge
         range:
-            start: -1.396
-            end: 1.095
+            start: -1.413
+            end: 1.347
 
     bucket_rot_hinge_joint is Robotics.Joints.HingeJoint:
         links: []

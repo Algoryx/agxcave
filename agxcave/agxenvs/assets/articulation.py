@@ -69,7 +69,7 @@ class Articulation(AssetBase):
     def openplx_result(self) -> agxOpenPLX.LoadResult:
         return self._openplx_result
 
-    def get_material(self, ref: str | None  = None) -> agx.Material:
+    def get_material(self, ref: str | None = None) -> agx.Material:
         assert ref is not None
         return self.materials[ref]
 
@@ -129,7 +129,10 @@ class Articulation(AssetBase):
                 raise ValueError(f"Joint group {jname!r} has no joints")
 
             for joint in joints:
-                c_pos = agxUtil.ConstraintPosition(joint.constraint, joint.sign * v)  # type: ignore
+                c_pos = agxUtil.ConstraintPosition(
+                    joint.constraint,
+                    joint.affine.sign * v,  # type: ignore
+                )
                 pos_vec.append(c_pos)
 
         # Wrap the assembly in a Collection

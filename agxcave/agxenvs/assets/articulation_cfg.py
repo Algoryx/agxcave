@@ -50,6 +50,3 @@ class ArticulationCfg(AssetBaseCfg):
     joint_names: tuple[str, ...] = ()
 
     init_state: InitialStateCfg = InitialStateCfg()
-
-    # TODO Should be set only in the openplx model.
-    joint_force_limits: dict[str, tuple[float, float]] = {}

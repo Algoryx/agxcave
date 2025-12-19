@@ -36,7 +36,7 @@ class JointInterface:
             if joint is None:
                 raise KeyError(f"Joint with name {jname!r} not in Control Interface")
             for aj in joint.actuated_joints:
-                self.signals.send(aj.signal_alias, float(aj.sign * value))
+                self.signals.send(aj.signal_alias, float(aj.affine.sign * value))
 
     def joint_positions(
         self,

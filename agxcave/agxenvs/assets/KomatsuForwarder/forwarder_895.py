@@ -103,8 +103,13 @@ class Forwarder895(Articulation):
         self._bodies = list(self._assembly.getRigidBodies())  # type: ignore
         self._constraints = list(self._assembly.getConstraints())  # type: ignore
 
-        if self.cfg.init_joint_pos:
-            self.set_joint_positions(self.cfg.init_joint_pos)
+        if self.cfg.init_state.joint_pos is not None:
+            self.set_joint_positions(
+                self.cfg.init_state.joint_pos,
+                prefer=self.cfg.init_state.prefer,
+                rebind=self.cfg.init_state.rebind,
+            )
+
         self.cache_body_transforms()
 
     def reset(self):

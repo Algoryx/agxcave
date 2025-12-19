@@ -68,9 +68,6 @@ class KomatsuExcavator(Articulation):
 
         self.cache_body_transforms()
 
-        if self.cfg.joint_force_limits:
-            self.set_joint_effort_limits(self.cfg.joint_force_limits)
-
         self.materials = self._setup_materials()
 
         if self.cfg.clean_cabin:
