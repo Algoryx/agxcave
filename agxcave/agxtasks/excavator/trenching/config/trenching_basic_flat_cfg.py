@@ -15,6 +15,7 @@ from agxcave.agxenvs.scene.materials.contact_material_cfg import (
 )
 from agxcave.agxenvs import mdp
 from agxcave.agxenvs.common import ViewerCfg
+from agxcave.agxenvs.assets import ArticulationCfg
 from agxcave.agxenvs.assets.KomatsuExcavator.komatsu_excavator_cfg import KomatsuExcavatorCfg
 from agxcave.agxenvs.mdp.actions.actions_cfg import JointActionCfg
 from agxcave.agxtasks.excavator import mdp as excavator_mdp
@@ -30,7 +31,17 @@ class SceneCfg(InteractiveSceneCfg):
         center=(1, 3, 2),
         up=(0, 0, 1),
     )
-    robot = KomatsuExcavatorCfg(plx_model_name="HingeVelocityExcavator")
+    robot = KomatsuExcavatorCfg(
+        plx_model_name="HingeVelocityExcavator",
+        init_state=ArticulationCfg.InitialStateCfg(
+            joint_pos={
+                "boom": 0.8,
+                "arm": -2.0,
+                "bucket_curl": -1.0,
+            },
+            prefer="hinge"
+        ),
+    )
     terrain = TerrainModelCfg(terrain_material="sand_1")
     bucket_terrain_cm = TOOL_TERRAIN_CFG
     bucket_particle_cm = TOOL_PARTICLE_CFG
@@ -98,6 +109,7 @@ class ObservationsCfg:
 class RewardsCfg:
     # Sparse rewards
     dummy = RewardTermCfg(mdp.dummy_reward, weight=1.0)
+
 
 @configclass
 class TerminationsCfg:

@@ -131,7 +131,7 @@ class Articulation(AssetBase):
             for joint in joints:
                 c_pos = agxUtil.ConstraintPosition(
                     joint.constraint,
-                    joint.affine.sign * v,  # type: ignore
+                    joint.affine.inv_map(v),  # type: ignore
                 )
                 pos_vec.append(c_pos)
 
