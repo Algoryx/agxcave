@@ -67,6 +67,7 @@ def configure_parser(parser: argparse.ArgumentParser | None = None) -> argparse.
     parser.add_argument(
         "--video_episodes", type=int, default=1, help="Number of episodes per video evaluation batch."
     )
+    parser.add_argument("--profile_envs", action="store_true", help="cProfile to profile all the environment processes")
 
     return parser
 
@@ -94,7 +95,7 @@ def _run_sb3_training(env_cfg, agent_cfg, args_cli):
     print(f"Training {args_cli.task} for {total_timesteps:,} timesteps with {num_envs} envs")
 
     env_fns = [
-        create_sb3_env(i, args_cli.task, env_cfg, agent_cfg["seed"])
+        create_sb3_env(i, args_cli.task, env_cfg, agent_cfg["seed"], profile=args.profile_envs)
         for i in range(num_envs)
     ]
     vec_env = Sb3VecEnvWrapper.create_vec_env(
