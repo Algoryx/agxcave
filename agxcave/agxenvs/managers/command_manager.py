@@ -111,7 +111,7 @@ class CommandManager(ManagerBase):
     # ------------------------------------------------------------------
 
     def __str__(self) -> str:
-        tbl = PrettyTable(["#", "Name", "Type", "Debug‑Vis"])
+        tbl = PrettyTable(["#", "Name", "Type", "Debug-Vis"])
         for idx, name in enumerate(self._term_names):
             term = self._terms[name]
             tbl.add_row([idx, name, term.__class__.__name__, term.cfg.debug_vis])
