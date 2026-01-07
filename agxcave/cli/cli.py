@@ -7,6 +7,7 @@ all_envs = set(gym.registry.keys())
 
 from . import train_cli
 from . import random_agent_cli
+from . import play_cli
 
 def list_tasks():
     print("\nRegistered AGXCave tasks:\n")
@@ -23,24 +24,17 @@ def main():
 
     # train
     train_parser = subparsers.add_parser("train", help="Run training")
-    train_parser.add_argument("--task", type=str, default=None, help="Name of the task.")
-    train_parser.add_argument("--num_envs", type=int, default=None, help="Number of environments.")
-    train_parser.add_argument("--device", type=str, default="cpu", choices=["cpu", "cuda"], help="Device for training")
-    train_parser.add_argument("--headless", action="store_true", help="Run simulation in headless mode")
-    train_parser.add_argument("--logger", type=str, default="tensorboard", choices=["tensorboard", "wandb"], help="Logger to use")
-    train_parser.add_argument("--normalize", action="store_true", default=False, help="Use VecNormalize wrapper")
-    train_parser.add_argument("--checkpoint", type=str, default=None, help="Continue training from checkpoint.")
-    train_parser.add_argument("--total_timesteps", type=int, default=None, help="Total timesteps to train")
-    train_parser.add_argument("--save_freq", type=int, default=None, help="Save checkpoint every N steps")
-    train_parser.add_argument("--video_freq", type=int, default=None, help="Record evaluation video every N steps")
-    train_parser.add_argument("--video_episodes", type=int, default=1, help="Number of episodes per video evaluation")
-    train_parser.add_argument("--profile_envs", action="store_true", help="cProfile to profile all the environment processes")
+    train_parser = train_cli.configure_parser(train_parser)
     train_parser.set_defaults(func=lambda args: train_cli.main(**vars(args)))
 
     # random agent
     random_agent_parser = subparsers.add_parser("random-agent", help="Run training")
     random_agent_parser = random_agent_cli.configure_parser(random_agent_parser)
     random_agent_parser.set_defaults(func=lambda args: random_agent_cli.main(**vars(args)))
+
+    play_parser = subparsers.add_parser("play", help="Play back a trained SB3 policy")
+    play_parser = play_cli.configure_parser(play_parser)
+    play_parser.set_defaults(func=lambda args: play_cli.main(**vars(args)))
 
     args = parser.parse_args()
     args.func(args)
