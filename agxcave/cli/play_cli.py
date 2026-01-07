@@ -33,7 +33,6 @@ def configure_parser(parser: argparse.ArgumentParser | None = None) -> argparse.
     parser.add_argument("--video", action="store_true", default=False, help="Record video during evaluation.")
     parser.add_argument("--deterministic", action="store_true", default=False, help="Use deterministic policy.")
     parser.add_argument("--device", type=str, default="cpu", choices=["cpu", "cuda"], help="Device to run on.")
-    parser.add_argument("--headless", action="store_true", help="Run the simulation without rendering.")
     parser.add_argument(
         "agx_args",
         nargs=argparse.REMAINDER,
@@ -77,9 +76,12 @@ def _build_vec_normalized_env(env: DummyVecEnv, vec_normalize_path: str, agent_c
 
 
 def _run_play(env_cfg, agent_cfg, args_cli):
-    if hasattr(env_cfg.sim, "headless"):
-        env_cfg.sim.headless = args_cli.headless
-    render_mode = None if args_cli.headless else "human"
+    # override env_cfg to always create a window and use render_mode human with reasonable render_interval.
+    env_cfg.sim.headless = False
+    env_cfg.sim.render_mode = "human"
+    dt = env_cfg.sim.dt
+    env_cfg.sim.render_interval = int((1/60.0) / dt)
+
     agx_args = list(args_cli.agx_args) if args_cli.agx_args else []
     experiment_name = _agent_cfg_value(agent_cfg, "experiment_name", None)
     run_dir = os.path.join("logs", "sb3", experiment_name, args_cli.load_run)
@@ -117,7 +119,9 @@ def _run_play(env_cfg, agent_cfg, args_cli):
         if "--videoName" not in agx_args:
             agx_args.extend(["--videoName", video_path])
 
-    env = _construct_env(args_cli.task, render_mode, args_cli.headless, agx_args)
+    base_env = gym.make(args_cli.task, cfg=env_cfg, render_mode="human", agx_args=agx_args)
+    wrapped_env = EpisodeStatsWrapper(base_env)
+    env = DummyVecEnv([lambda: wrapped_env])
 
     if use_normalize:
         env = _build_vec_normalized_env(env, vec_normalize_path, agent_cfg)
