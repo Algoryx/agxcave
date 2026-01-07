@@ -43,16 +43,6 @@ def configure_parser(parser: argparse.ArgumentParser | None = None) -> argparse.
     return parser
 
 
-def task_name_to_folder(task_name: str) -> str:
-    """Auto-generate the log folder name used for SB3 playback."""
-
-    if "Play" in task_name:
-        task_name = task_name.replace("-Play", "")
-    name = task_name.replace("AgxCave-", "").replace("-v0", "")
-    name = name.lower().replace("-", "_")
-    return f"{name}_sb3"
-
-
 def _construct_env(task_name: str, render_mode: str | None, headless: bool, agx_args: list[str]) -> DummyVecEnv:
     cfg = parse_env_cfg(task_name, device="cpu", headless=headless, render_mode=render_mode)
     base_env = gym.make(task_name, cfg=cfg, render_mode=render_mode, agx_args=agx_args)
@@ -91,8 +81,8 @@ def _run_play(env_cfg, agent_cfg, args_cli):
         env_cfg.sim.headless = args_cli.headless
     render_mode = None if args_cli.headless else "human"
     agx_args = list(args_cli.agx_args) if args_cli.agx_args else []
-    folder_name = task_name_to_folder(args_cli.task)
-    run_dir = os.path.join("logs", "sb3", folder_name, args_cli.load_run)
+    experiment_name = _agent_cfg_value(agent_cfg, "experiment_name", None)
+    run_dir = os.path.join("logs", "sb3", experiment_name, args_cli.load_run)
 
     if args_cli.checkpoint is None or args_cli.checkpoint == "final":
         checkpoint_path = os.path.join(run_dir, "final_model.zip")
@@ -103,7 +93,7 @@ def _run_play(env_cfg, agent_cfg, args_cli):
         vec_normalize_path = os.path.join(run_dir, f"vec_normalize_{args_cli.checkpoint}_steps.pkl")
         model_type = f"checkpoint {args_cli.checkpoint} steps"
 
-    print(f"Auto-generated folder: {folder_name}")
+    print(f"Auto-generated folder: {experiment_name}")
     print(f"Full run directory: {run_dir}")
     print(f"Loading {model_type}")
 
