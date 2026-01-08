@@ -1,5 +1,5 @@
 # Track Material
-const ExcavatorTrackMaterial is Physics.Charges.Material:
+const ExcavatorTrackMaterial is Physics.Geometries.Material:
     density: 1800
 
 # Properties of individual track links
