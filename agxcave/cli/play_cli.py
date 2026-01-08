@@ -10,7 +10,7 @@ from stable_baselines3.common.vec_env import DummyVecEnv, VecNormalize
 
 from agxcave.agxenvs.utils.hydra_utils import hydra_task_config
 from agxcave.agxenvs.utils.parse_cfg import parse_env_cfg
-from agxcave.agxrl.sb3.wrappers import EpisodeStatsWrapper
+from agxcave.agxrl.sb3.wrappers import EpisodeStatsWrapper, KeyBoardListenerWrapper
 import agxcave.agxtasks  # noqa: F401 - task registration
 
 
@@ -120,7 +120,7 @@ def _run_play(env_cfg, agent_cfg, args_cli):
             agx_args.extend(["--videoName", video_path])
 
     base_env = gym.make(args_cli.task, cfg=env_cfg, render_mode="human", agx_args=agx_args)
-    wrapped_env = EpisodeStatsWrapper(base_env)
+    wrapped_env = KeyBoardListenerWrapper(EpisodeStatsWrapper(base_env))
     env = DummyVecEnv([lambda: wrapped_env])
 
     if use_normalize:
