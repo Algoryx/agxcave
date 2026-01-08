@@ -19,9 +19,9 @@ if TYPE_CHECKING:
 # -----------------------------------------------------------------------------
 
 class CommandTerm(ManagerTermBase):
-    """Sample a *task‑space* command once per episode and track metrics.
+    """Sample a *task-space* command once per episode and track metrics.
 
-    Sub‑classes must implement:
+    Sub-classes must implement:
     * `self._resample()`   — choose a new command tensor and call
                              `self._set_command(cmd)`
     * `_update_metrics()`  — update `self.metrics` dict each physics step
@@ -74,7 +74,7 @@ class CommandTerm(ManagerTermBase):
 
     def _set_command(self, tensor: torch.Tensor):
         if tensor.dim() != 1:
-            raise ValueError("Command tensors must be 1‑D (got shape %s)" % list(tensor.shape))
+            raise ValueError("Command tensors must be 1-D (got shape %s)" % list(tensor.shape))
         self._command = tensor.to(self.device)
 
     # ------------------------------------------------------------------
