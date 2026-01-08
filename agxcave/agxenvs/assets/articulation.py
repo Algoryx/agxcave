@@ -22,7 +22,7 @@ from agxcave.agxenvs.sim.tools import root
 from agxcave.agxenvs.scene.materials.material import apply_material
 
 if TYPE_CHECKING:
-    from .asset_cfg import ArticulationCfg
+    from .articulation_cfg import ArticulationCfg
     from agxcave.agxenvs.control import JointInterface
 
 logger = logging.getLogger(__name__)
