@@ -79,8 +79,6 @@ def _run_play(env_cfg, agent_cfg, args_cli):
     # override env_cfg to always create a window and use render_mode human with reasonable render_interval.
     env_cfg.sim.headless = False
     env_cfg.sim.render_mode = "human"
-    dt = env_cfg.sim.dt
-    env_cfg.sim.render_interval = min(1, int((1/60.0) / dt))
 
     agx_args = list(args_cli.agx_args) if args_cli.agx_args else []
     experiment_name = _agent_cfg_value(agent_cfg, "experiment_name", None)
