@@ -10,7 +10,7 @@ from stable_baselines3.common.vec_env import DummyVecEnv, VecNormalize
 
 from agxcave.agxenvs.utils.hydra_utils import hydra_task_config
 from agxcave.agxenvs.utils.parse_cfg import parse_env_cfg
-from agxcave.agxrl.sb3.wrappers import EpisodeStatsWrapper, KeyBoardListenerWrapper
+from agxcave.agxrl.sb3.wrappers import EpisodeStatsWrapper, KeyBoardListenerWrapper, ExitException
 import agxcave.agxtasks  # noqa: F401 - task registration
 
 
@@ -129,15 +129,27 @@ def _run_play(env_cfg, agent_cfg, args_cli):
     episode_rewards: list[float] = []
     episode_lengths: list[int] = []
 
+    exit_early = False
+
     for episode in range(args_cli.num_episodes):
+        if exit_early:
+            break
+
         print(f"Episode {episode + 1}/{args_cli.num_episodes}")
+
         obs = env.reset()
         episode_reward = 0.0
         episode_length = 0
         done = False
         while not done:
             action, _states = model.predict(obs, deterministic=args_cli.deterministic)
-            obs, reward, done, info = env.step(action)
+            try:
+                obs, reward, done, info = env.step(action)
+            except ExitException as e:
+                print(e)
+                exit_early = True
+                break
+
             if isinstance(reward, np.ndarray):
                 reward = reward[0]
             if isinstance(done, np.ndarray):
