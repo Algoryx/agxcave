@@ -12,7 +12,7 @@ import gymnasium as gym
 from agxcave.agxenvs.utils.hydra_utils import hydra_task_config
 from agxcave.agxenvs.utils.parse_cfg import parse_env_cfg
 from agxcave.agxrl.sb3 import get_task_and_clean_args
-from agxcave.agxrl.sb3.wrappers import EpisodeStatsWrapper
+from agxcave.agxrl.sb3.wrappers import EpisodeStatsWrapper, KeyBoardListenerWrapper, ExitException
 import agxcave.agxtasks  # noqa: F401 - task registration
 
 def add_play_args(parser):
@@ -41,7 +41,7 @@ args_cli = parser.parse_args(original_argv[1:])
 def main(env_cfg, agent_cfg):
     env_cfg.sim.headless = False
     cfg = parse_env_cfg(task_name, device="cpu", headless=False, render_mode="human")
-    
+
     # Construct paths from simplified arguments
     folder_name = task_name_to_folder(task_name)
     run_dir = os.path.join("logs/sb3", folder_name, args_cli.load_run)
@@ -65,7 +65,7 @@ def main(env_cfg, agent_cfg):
     # Verify checkpoint exists
     if not os.path.exists(checkpoint_path):
         raise FileNotFoundError(f"Model file not found: {checkpoint_path}")
-    
+
     # Auto-detect if normalization was used during training
     use_normalize = os.path.exists(vec_normalize_path)
     if use_normalize:
@@ -73,23 +73,24 @@ def main(env_cfg, agent_cfg):
         print("Using normalization during evaluation.")
     else:
         print(f"No VecNormalize file found for {model_type}. Evaluation will not be normalized.")
-    
+
     agx_args = list(args_cli.agx_args) if args_cli.agx_args else []
     if args_cli.video:
         video_dir = os.path.join(run_dir, "video")
         os.makedirs(video_dir, exist_ok=True)
         video_path = os.path.join(video_dir, f"output_{int(time.time())}")
 
-        
+
         if "--captureVideo" not in agx_args:
             agx_args.extend(["--captureVideo", "1"])
         if "--videoName" not in agx_args:
             agx_args.extend(["--videoName", video_path])
-    
+
     base_env = gym.make(task_name, cfg=cfg, render_mode="human", agx_args=agx_args)
-    wrapped_env = EpisodeStatsWrapper(base_env)
+    wrapped_env = KeyBoardListenerWrapper(EpisodeStatsWrapper(base_env))
+    # wrapped_env = EpisodeStatsWrapper(base_env)
     env = DummyVecEnv([lambda: wrapped_env])
-    
+
     if use_normalize:
         env = VecNormalize(
             env,
@@ -102,40 +103,51 @@ def main(env_cfg, agent_cfg):
         env = VecNormalize.load(vec_normalize_path, env)
         env.training = False
         env.norm_reward = False
-    
+
     model = PPO.load(checkpoint_path, env=env, device=args_cli.device)
-    
+
     episode_rewards = []
     episode_lengths = []
-    
+
+    exit_early = False
+
     for episode in range(args_cli.num_episodes):
+        if exit_early:
+            break
+
         print(f"Episode {episode + 1}/{args_cli.num_episodes}")
-        
+
         obs = env.reset()
         episode_reward = 0.0
         episode_length = 0
         done = False
-        
+
         while not done:
             action, _states = model.predict(obs, deterministic=args_cli.deterministic)
-            obs, reward, done, info = env.step(action)
-            
+            try:
+                obs, reward, done, info = env.step(action)
+            except ExitException as e:
+                print(e)
+                exit_early = True
+                break
+
+
             if isinstance(reward, np.ndarray):
                 reward = reward[0]
             if isinstance(done, np.ndarray):
                 done = done[0]
-            
+
             episode_reward += reward
             episode_length += 1
-        
+
         episode_rewards.append(episode_reward)
         episode_lengths.append(episode_length)
         print(f"  Reward: {episode_reward:.3f}, Length: {episode_length} steps")
-    
+
     mean_reward = np.mean(episode_rewards)
     std_reward = np.std(episode_rewards)
     mean_length = np.mean(episode_lengths)
-    
+
     print("\n" + "="*50)
     print("EVALUATION RESULTS")
     print("="*50)
@@ -143,12 +155,12 @@ def main(env_cfg, agent_cfg):
     print(f"Mean reward: {mean_reward:.3f} +/- {std_reward:.3f}")
     print(f"Mean length: {mean_length:.1f} steps")
     print(f"Min/Max reward: {min(episode_rewards):.3f}/{max(episode_rewards):.3f}")
-    
+
     if args_cli.video:
         print(f"Video saved to: {video_path}.mp4")
-    
+
     print("="*50)
-    
+
     env.close()
 
 

@@ -45,8 +45,10 @@ class KeyBoardListenerWrapper(gym.Wrapper):
             callback=self._on_toggle_stepping,
         )
         kc.bind(name="RESET", key="n", mode=kc.Mode.NATIVE, callback=self._on_reset)
+        kc.bind(name="Step once", key=kc.KEY_Page_Up, mode=kc.Mode.NATIVE, callback=self._on_toggle_step_once)
 
         self.environment_stepping_enabled = True
+        self.step_once = False
         # obs, reward, done, info
         self.prev_obs = None
         self.prev_reward = None
@@ -65,6 +67,11 @@ class KeyBoardListenerWrapper(gym.Wrapper):
     def _on_toggle_stepping(self, data):
         if data.down:
             self.environment_stepping_enabled = not self.environment_stepping_enabled
+            self.prev_reward = 0
+
+    def _on_toggle_step_once(self, data):
+        if data.down:
+            self.step_once = True
             self.prev_reward = 0
 
     def _on_reset(self, data):
@@ -96,6 +103,14 @@ class KeyBoardListenerWrapper(gym.Wrapper):
 
     def step(self, action):
 
+        if application() is not None:
+            if application().done():
+                raise ExitException("*** User has closed the application.")
+        else:
+            raise ExitException(
+                "*** ExampleApplication must exist for KeyBoardListenerWrapper exists."
+            )
+
         if self._first_step:
             self._first_step = False
             self._init_wall_clock_time = time.monotonic()
@@ -108,7 +123,7 @@ class KeyBoardListenerWrapper(gym.Wrapper):
         _ = self._wait_until(target, self._dt / 4)
 
         # enter here if stepping is enabled. This may or may not render depending on the rendering interval
-        if self.environment_stepping_enabled:
+        if self.environment_stepping_enabled or self.step_once:
             (
                 self.prev_obs,
                 self.prev_reward,
@@ -116,15 +131,9 @@ class KeyBoardListenerWrapper(gym.Wrapper):
                 self.prev_truncated,
                 self.prev_info,
             ) = super().step(action)
+            self.step_once = False
         # enter here if simulation is paused. This always renders since we want the graphics to stay interactive.
         else:
-            if application() is not None:
-                if application().done():
-                    raise ExitException("*** User has closed the application.")
-            else:
-                raise ExitException(
-                    "*** ExampleApplication must exist for KeyBoardListenerWrapper exists."
-                )
             application().executeOneStepWithGraphics(self._timer)
             self.prev_reward = 0
             # Reset the reference timers while paused.
