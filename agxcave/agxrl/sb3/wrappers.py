@@ -96,6 +96,14 @@ class KeyBoardListenerWrapper(gym.Wrapper):
 
     def step(self, action):
 
+        if application() is not None:
+            if application().done():
+                raise ExitException("*** User has closed the application.")
+        else:
+            raise ExitException(
+                "*** ExampleApplication must exist for KeyBoardListenerWrapper exists."
+            )
+
         if self._first_step:
             self._first_step = False
             self._init_wall_clock_time = time.monotonic()
@@ -118,13 +126,6 @@ class KeyBoardListenerWrapper(gym.Wrapper):
             ) = super().step(action)
         # enter here if simulation is paused. This always renders since we want the graphics to stay interactive.
         else:
-            if application() is not None:
-                if application().done():
-                    raise ExitException("*** User has closed the application.")
-            else:
-                raise ExitException(
-                    "*** ExampleApplication must exist for KeyBoardListenerWrapper exists."
-                )
             application().executeOneStepWithGraphics(self._timer)
             self.prev_reward = 0
             # Reset the reference timers while paused.
