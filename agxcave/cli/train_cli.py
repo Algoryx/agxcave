@@ -68,6 +68,11 @@ def configure_parser(parser: argparse.ArgumentParser | None = None) -> argparse.
         "--video_episodes", type=int, default=1, help="Number of episodes per video evaluation batch."
     )
     parser.add_argument("--profile_envs", action="store_true", help="cProfile to profile all the environment processes")
+    parser.add_argument(
+        "hydra_args",
+        nargs=argparse.REMAINDER,
+        help="Hydra overrides (use '--' to separate).",
+    )
 
     return parser
 
@@ -95,7 +100,13 @@ def _run_sb3_training(env_cfg, agent_cfg, args_cli):
     print(f"Training {args_cli.task} for {total_timesteps:,} timesteps with {num_envs} envs")
 
     env_fns = [
-        create_sb3_env(i, args_cli.task, env_cfg, agent_cfg["seed"], profile=args_cli.profile_envs)
+        create_sb3_env(
+            i,
+            args_cli.task,
+            env_cfg,
+            agent_cfg["seed"],
+            profile=args_cli.profile_envs,
+        )
         for i in range(num_envs)
     ]
     vec_env = Sb3VecEnvWrapper.create_vec_env(
@@ -238,7 +249,7 @@ def _run_sb3_training(env_cfg, agent_cfg, args_cli):
             pass
 
 
-def main(**kwargs):
+def main(hydra_args: list[str] | None = None, **kwargs):
     filtered_kwargs = {k: v for k, v in kwargs.items() if k not in _IGNORED_MAIN_ARGS}
     args_namespace = argparse.Namespace(**filtered_kwargs)
 
@@ -246,7 +257,10 @@ def main(**kwargs):
         raise ValueError("You must provide --task to train a PPO agent.")
 
     original_argv = sys.argv.copy()
-    sys.argv = [sys.argv[0]]
+    resolved_hydra_args = list(hydra_args or [])
+    if resolved_hydra_args[:1] == ["--"]:
+        resolved_hydra_args = resolved_hydra_args[1:]
+    sys.argv = [sys.argv[0]] + resolved_hydra_args
     try:
         @hydra_task_config(args_namespace.task, "sb3_cfg_entry_point")
         def _train(env_cfg, agent_cfg, cli_args):
@@ -261,4 +275,4 @@ def main(**kwargs):
 if __name__ == "__main__":
     parser = configure_parser()
     args = parser.parse_args()
-    main(**vars(args))
+    main(hydra_args=args.hydra_args, **vars(args))

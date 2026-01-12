@@ -20,12 +20,17 @@ def main():
 
     # list-tasks
     list_parser = subparsers.add_parser("list-tasks", help="Lists all the registrated tasks")
-    list_parser.set_defaults(func=lambda args: list_tasks())
+    list_parser.set_defaults(func=list_tasks)
 
     # train
     train_parser = subparsers.add_parser("train", help="Run training")
     train_parser = train_cli.configure_parser(train_parser)
-    train_parser.set_defaults(func=lambda args: train_cli.main(**vars(args)))
+    train_parser.set_defaults(
+        func=lambda args: train_cli.main(
+            hydra_args=args.hydra_args,
+            **{k: v for k, v in vars(args).items() if k != "hydra_args"},
+        )
+    )
 
     # random agent
     random_agent_parser = subparsers.add_parser("random-agent", help="Run training")
