@@ -9,7 +9,7 @@ from . import train_cli
 from . import random_agent_cli
 from . import play_cli
 
-def list_tasks():
+def list_tasks(_):
     print("\nRegistered AGXCave tasks:\n")
     for key in sorted(all_envs - gym_envs):
         print(f"  - {key}")
