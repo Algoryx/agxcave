@@ -68,6 +68,7 @@ def configure_parser(parser: argparse.ArgumentParser | None = None) -> argparse.
         "--video_episodes", type=int, default=1, help="Number of episodes per video evaluation batch."
     )
     parser.add_argument("--profile_envs", action="store_true", help="cProfile to profile all the environment processes")
+    parser.add_argument("--wandb_project_name", default="AGXCave", help="The project name used with W&B logging. Defaults to AGXCave")
     parser.add_argument(
         "hydra_args",
         nargs=argparse.REMAINDER,
@@ -128,7 +129,7 @@ def _run_sb3_training(env_cfg, agent_cfg, args_cli):
         }
         task_clean = args_cli.task.lower().replace("-v0", "").replace("_", "-")
         wandb_run = setup_wandb_logging(
-            project_name="AgxCave",
+            project_name=args_cli.wandb_project_name,
             experiment_name=agent_cfg["experiment_name"],
             config=wandb_config,
             run_name=f"ppo_{task_clean}_sb3",
