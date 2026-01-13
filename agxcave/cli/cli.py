@@ -25,21 +25,16 @@ def main():
     # train
     train_parser = subparsers.add_parser("train", help="Run training")
     train_parser = train_cli.configure_parser(train_parser)
-    train_parser.set_defaults(
-        func=lambda args: train_cli.main(
-            hydra_args=args.hydra_args,
-            **{k: v for k, v in vars(args).items() if k != "hydra_args"},
-        )
-    )
+    train_parser.set_defaults(func=train_cli.main)
 
     # random agent
     random_agent_parser = subparsers.add_parser("random-agent", help="Run training")
     random_agent_parser = random_agent_cli.configure_parser(random_agent_parser)
-    random_agent_parser.set_defaults(func=lambda args: random_agent_cli.main(**vars(args)))
+    random_agent_parser.set_defaults(func=random_agent_cli.main)
 
     play_parser = subparsers.add_parser("play", help="Play back a trained SB3 policy")
     play_parser = play_cli.configure_parser(play_parser)
-    play_parser.set_defaults(func=lambda args: play_cli.main(**vars(args)))
+    play_parser.set_defaults(func=play_cli.main)
 
     args = parser.parse_args()
     args.func(args)

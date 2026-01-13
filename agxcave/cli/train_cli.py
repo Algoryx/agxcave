@@ -19,6 +19,7 @@ from agxcave.agxrl.sb3 import (
     Sb3VecEnvWrapper,
 )
 from agxcave.agxrl.sb3.callbacks import VideoEvalCallback
+from .hydra_cli_utils import add_hydra_args, build_hydra_argv
 
 import agxcave.agxtasks  # noqa: F401 - task registration
 
@@ -37,9 +38,6 @@ class SimpleCheckpointCallback(BaseCallback):
             self.last_save = self.num_timesteps
             print(f"Saved checkpoint: {model_path}.zip")
         return True
-
-
-_IGNORED_MAIN_ARGS = {"command", "func"}
 
 
 def configure_parser(parser: argparse.ArgumentParser | None = None) -> argparse.ArgumentParser:
@@ -68,11 +66,16 @@ def configure_parser(parser: argparse.ArgumentParser | None = None) -> argparse.
         "--video_episodes", type=int, default=1, help="Number of episodes per video evaluation batch."
     )
     parser.add_argument("--profile_envs", action="store_true", help="cProfile to profile all the environment processes")
-    parser.add_argument("--wandb_project_name", default="AGXCave", help="The project name used with W&B logging. Defaults to AGXCave")
+    add_hydra_args(parser)
     parser.add_argument(
-        "hydra_args",
+        "--wandb_project_name",
+        default="AGXCave",
+        help="The project name used with W&B logging. Defaults to AGXCave",
+    )
+    parser.add_argument(
+        "agx_args",
         nargs=argparse.REMAINDER,
-        help="Hydra overrides (use '--' to separate).",
+        help="Additional AGX arguments (use '--' to separate).",
     )
 
     return parser
@@ -100,6 +103,7 @@ def _run_sb3_training(env_cfg, agent_cfg, args_cli):
 
     print(f"Training {args_cli.task} for {total_timesteps:,} timesteps with {num_envs} envs")
 
+    agx_args = list(args_cli.agx_args[1:]) if args_cli.agx_args else []
     env_fns = [
         create_sb3_env(
             i,
@@ -107,6 +111,7 @@ def _run_sb3_training(env_cfg, agent_cfg, args_cli):
             env_cfg,
             agent_cfg["seed"],
             profile=args_cli.profile_envs,
+            agx_args=agx_args,
         )
         for i in range(num_envs)
     ]
@@ -250,18 +255,12 @@ def _run_sb3_training(env_cfg, agent_cfg, args_cli):
             pass
 
 
-def main(hydra_args: list[str] | None = None, **kwargs):
-    filtered_kwargs = {k: v for k, v in kwargs.items() if k not in _IGNORED_MAIN_ARGS}
-    args_namespace = argparse.Namespace(**filtered_kwargs)
-
+def main(args_namespace: argparse.Namespace):
     if not getattr(args_namespace, "task", None):
         raise ValueError("You must provide --task to train a PPO agent.")
 
     original_argv = sys.argv.copy()
-    resolved_hydra_args = list(hydra_args or [])
-    if resolved_hydra_args[:1] == ["--"]:
-        resolved_hydra_args = resolved_hydra_args[1:]
-    sys.argv = [sys.argv[0]] + resolved_hydra_args
+    sys.argv = [sys.argv[0]] + build_hydra_argv(args_namespace)
     try:
         @hydra_task_config(args_namespace.task, "sb3_cfg_entry_point")
         def _train(env_cfg, agent_cfg, cli_args):
@@ -276,4 +275,4 @@ def main(hydra_args: list[str] | None = None, **kwargs):
 if __name__ == "__main__":
     parser = configure_parser()
     args = parser.parse_args()
-    main(hydra_args=args.hydra_args, **vars(args))
+    main(args_namespace=args)

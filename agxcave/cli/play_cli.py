@@ -12,9 +12,7 @@ from agxcave.agxenvs.utils.hydra_utils import hydra_task_config
 from agxcave.agxenvs.utils.parse_cfg import parse_env_cfg
 from agxcave.agxrl.sb3.wrappers import EpisodeStatsWrapper, KeyBoardListenerWrapper, ExitException
 import agxcave.agxtasks  # noqa: F401 - task registration
-
-
-_IGNORED_MAIN_ARGS = {"command", "func"}
+from .hydra_cli_utils import add_hydra_args, build_hydra_argv
 
 
 def configure_parser(parser: argparse.ArgumentParser | None = None) -> argparse.ArgumentParser:
@@ -33,6 +31,7 @@ def configure_parser(parser: argparse.ArgumentParser | None = None) -> argparse.
     parser.add_argument("--video", action="store_true", default=False, help="Record video during evaluation.")
     parser.add_argument("--deterministic", action="store_true", default=False, help="Use deterministic policy.")
     parser.add_argument("--device", type=str, default="cpu", choices=["cpu", "cuda"], help="Device to run on.")
+    add_hydra_args(parser)
     parser.add_argument(
         "agx_args",
         nargs=argparse.REMAINDER,
@@ -80,7 +79,8 @@ def _run_play(env_cfg, agent_cfg, args_cli):
     env_cfg.sim.headless = False
     env_cfg.sim.render_mode = "human"
 
-    agx_args = list(args_cli.agx_args) if args_cli.agx_args else []
+    agx_args = list(args_cli.agx_args[1:]) if args_cli.agx_args else []
+    print(agx_args)
     experiment_name = _agent_cfg_value(agent_cfg, "experiment_name", None)
     run_dir = os.path.join("logs", "sb3", experiment_name, args_cli.load_run)
 
@@ -117,6 +117,7 @@ def _run_play(env_cfg, agent_cfg, args_cli):
         if "--videoName" not in agx_args:
             agx_args.extend(["--videoName", video_path])
 
+    print(agx_args)
     base_env = gym.make(args_cli.task, cfg=env_cfg, render_mode="human", agx_args=agx_args)
     wrapped_env = KeyBoardListenerWrapper(EpisodeStatsWrapper(base_env))
     env = DummyVecEnv([lambda: wrapped_env])
@@ -179,17 +180,14 @@ def _run_play(env_cfg, agent_cfg, args_cli):
     env.close()
 
 
-def main(**kwargs):
-    filtered_kwargs = {k: v for k, v in kwargs.items() if k not in _IGNORED_MAIN_ARGS}
-    args_namespace = argparse.Namespace(**filtered_kwargs)
-
+def main(args_namespace: argparse.Namespace):
     if not getattr(args_namespace, "task", None):
         raise ValueError("You must provide --task to play a trained model.")
     if not getattr(args_namespace, "load_run", None):
         raise ValueError("You must provide --load_run to locate the saved model directory.")
 
     original_argv = sys.argv.copy()
-    sys.argv = [sys.argv[0]]
+    sys.argv = [sys.argv[0]] + build_hydra_argv(args_namespace)
     try:
         @hydra_task_config(args_namespace.task, "sb3_cfg_entry_point")
         def _play(env_cfg, agent_cfg):
@@ -203,4 +201,4 @@ def main(**kwargs):
 if __name__ == "__main__":
     parser = configure_parser()
     args = parser.parse_args()
-    main(**vars(args))
+    main(args_namespace=args)
