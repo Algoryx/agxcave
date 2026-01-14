@@ -131,6 +131,7 @@ def _run_sb3_training(env_cfg, agent_cfg, args_cli):
             "device": device,
             "agent": agent_cfg,
             "env": env_cfg.to_dict(),
+            "log_dir": log_dir,
         }
         task_clean = args_cli.task.lower().replace("-v0", "").replace("_", "-")
         wandb_run = setup_wandb_logging(
@@ -140,6 +141,12 @@ def _run_sb3_training(env_cfg, agent_cfg, args_cli):
             run_name=f"ppo_{task_clean}_sb3",
             tags=["sb3", "ppo", task_clean],
         )
+        if wandb_run is not None:
+            wandb_info_path = os.path.join(log_dir, "wandb_run.txt")
+            with open(wandb_info_path, "w", encoding="utf-8") as handle:
+                handle.write(f"id: {wandb_run.id}\n")
+                handle.write(f"name: {wandb_run.name}\n")
+                handle.write(f"url: {wandb_run.url}\n")
 
     if args_cli.checkpoint and args_cli.normalize:
         checkpoint_dir = os.path.dirname(args_cli.checkpoint)
