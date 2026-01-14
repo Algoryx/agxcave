@@ -131,6 +131,7 @@ def _run_play(env_cfg, agent_cfg, args_cli):
     episode_lengths: list[int] = []
 
     exit_early = False
+    obs = env.reset()
 
     for episode in range(args_cli.num_episodes):
         if exit_early:
@@ -138,7 +139,6 @@ def _run_play(env_cfg, agent_cfg, args_cli):
 
         print(f"Episode {episode + 1}/{args_cli.num_episodes}")
 
-        obs = env.reset()
         episode_reward = 0.0
         episode_length = 0
         done = False
