@@ -151,8 +151,6 @@ class KeyBoardListenerWrapper(gym.Wrapper):
     def reset(
         self, *, seed: Optional[int] = None, options: Optional[Dict[str, Any]] = None
     ):
-        print(f"simulation time: {simulation().getTimeStamp() - self._init_simulation_time}")
-        print(f"wall clock time: {time.monotonic() - self._init_wall_clock_time}")
         r = super().reset(seed=seed, options=options)
         self.should_reset = False
 
