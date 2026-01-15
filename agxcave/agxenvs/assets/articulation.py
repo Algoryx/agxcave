@@ -22,7 +22,7 @@ from agxcave.agxenvs.sim.tools import root
 from agxcave.agxenvs.scene.materials.material import apply_material
 
 if TYPE_CHECKING:
-    from .asset_cfg import ArticulationCfg
+    from .articulation_cfg import ArticulationCfg
     from agxcave.agxenvs.control import JointInterface
 
 logger = logging.getLogger(__name__)
@@ -69,7 +69,7 @@ class Articulation(AssetBase):
     def openplx_result(self) -> agxOpenPLX.LoadResult:
         return self._openplx_result
 
-    def get_material(self, ref: str | None  = None) -> agx.Material:
+    def get_material(self, ref: str | None = None) -> agx.Material:
         assert ref is not None
         return self.materials[ref]
 
@@ -98,6 +98,7 @@ class Articulation(AssetBase):
         self,
         joint_positions: dict[str, float],
         prefer: Literal["hinge", "prismatic"] = "prismatic",
+        rebind: bool = False,
     ) -> None:
         """
         Set joint positions by reconfiguring the AGX assembly.
@@ -128,7 +129,10 @@ class Articulation(AssetBase):
                 raise ValueError(f"Joint group {jname!r} has no joints")
 
             for joint in joints:
-                c_pos = agxUtil.ConstraintPosition(joint.constraint, joint.sign * v)  # type: ignore
+                c_pos = agxUtil.ConstraintPosition(
+                    joint.constraint,
+                    joint.affine.inv_map(v),  # type: ignore
+                )
                 pos_vec.append(c_pos)
 
         # Wrap the assembly in a Collection
@@ -145,6 +149,10 @@ class Articulation(AssetBase):
         # Apply to the simulation
         self._rr.applyTransforms(col, pos_vec, tf_vec)
         col.remove(self._assembly)
+
+        if rebind:
+            for cp in pos_vec:
+                cp.constraint.rebind()
 
     def set_joint_effort_limits(
         self,

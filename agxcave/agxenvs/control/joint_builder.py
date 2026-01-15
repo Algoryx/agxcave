@@ -3,9 +3,9 @@ import logging
 import agx
 import agxSDK
 
-from agxcave.agxenvs.control.joint import Joint, JointGroup
+from agxcave.agxenvs.control.joint import Joint, JointGroup, Affine
 from agxcave.agxenvs.assets import Articulation
-from agxcave.agxenvs.assets.asset_cfg import ArticulationCfg
+from agxcave.agxenvs.assets import ArticulationCfg
 from agxcave.agxenvs.control.signals import Signals
 
 
@@ -28,9 +28,9 @@ def build_joint_group(
     prism_joints: list[Joint] = []
 
     for plx_joint_name in plx_joints:
-        full_joint_name = f"{cfg.plx_model_name}.{plx_joint_name}"
+        full_plx_joint_name = f"{cfg.plx_model_name}.{plx_joint_name}"
 
-        constraint = find_constraint(sim, plx_joint_name, scene)
+        constraint = find_agx_constraint_from(sim, plx_joint_name, scene)
 
         hinge = constraint.asHinge()  # type: ignore
         prism = constraint.asPrismatic()  # type: ignore
@@ -39,12 +39,15 @@ def build_joint_group(
         if joint_constraint is None:
             raise ValueError(f"joint {joint_name!r} has neither hinge or prismatic actuators")
 
+        joint_scale = cfg.plx_cfg.joint_scale.get(plx_joint_name, 1.0)
+        joint_offset = cfg.plx_cfg.joint_offset.get(plx_joint_name, 0.0)
+
         joint = build_joint(
             sim=sim,
             signals=signals,
-            full_joint_name=full_joint_name,
+            full_plx_joint_name=full_plx_joint_name,
             joint_constraint=joint_constraint,
-            joint_sign=cfg.plx_cfg.plx_joint_sign.get(plx_joint_name, 1),
+            affine=Affine(scale=joint_scale, offset=joint_offset),
         )
 
         if hinge is not None:
@@ -59,7 +62,7 @@ def build_joint_group(
     )
 
 
-def find_constraint(
+def find_agx_constraint_from(
     sim: agxSDK.Simulation,
     joint_name: str,
     plx_scene,
@@ -83,29 +86,29 @@ def find_constraint(
 def build_joint(
     sim: agxSDK.Simulation,
     signals: Signals,
-    full_joint_name: str,
+    full_plx_joint_name: str,
     joint_constraint: agx.Constraint1DOF,
-    joint_sign: int,
+    affine: Affine,
 ) -> Joint:
-    actuator = find_actuator(sim, full_joint_name)
+    actuator = find_actuator(sim, full_plx_joint_name)
     signal_alias = find_actuator_input_signal(signals, actuator) if actuator is not None else None
-    range_controller = find_range(sim, full_joint_name)
+    range_controller = find_range(sim, full_plx_joint_name)
 
     return Joint(
         actuator=actuator,
         constraint=joint_constraint,
-        sign=joint_sign,
         signal_alias=signal_alias,
         range_controller=range_controller,
+        affine=affine,
     )
 
 
 def find_actuator(
     sim: agxSDK.Simulation,
-    constraint_name: str,
+    base_name: str,
     suffix: str = ".actuator",
 ) -> agx.Motor1D | None:
-    act_name = f"{constraint_name}{suffix}"
+    act_name = f"{base_name}{suffix}"
     c1dof: agx.Constraint1DOF | None = sim.getConstraint1DOF(act_name)  # type: ignore
 
     if c1dof is None:
@@ -117,10 +120,10 @@ def find_actuator(
 
 def find_range(
     sim: agxSDK.Simulation,
-    plx_constraint_name: str,
+    base_name: str,
     suffix: str = ".range",
 ) -> agx.RangeController | None:
-    range_name = f"{plx_constraint_name}{suffix}"
+    range_name = f"{base_name}{suffix}"
     c1dof: agx.Constraint1DOF | None = sim.getConstraint1DOF(range_name)  # type: ignore
 
     if c1dof is None:

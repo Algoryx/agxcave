@@ -35,4 +35,5 @@ class OpenplxCfg:
     signal_interface_name: str = MISSING
 
     joint_to_plx_joints: dict[str, tuple[str, ...]] = MISSING
-    plx_joint_sign: dict[str, int] = {}
+    joint_scale: dict[str, float] = {}
+    joint_offset: dict[str, float] = {}

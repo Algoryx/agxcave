@@ -92,14 +92,15 @@ def build_scene():
             for a in joint_group.joints:
                 aname = a.constraint.getName()
                 lo, hi = self.constraint_ranges[aname]
-                curr = a.constraint.getAngle()
+                curr = a.position
 
                 self.constraint_ranges[aname] = (
                     curr if curr < lo else lo,
                     curr if curr > hi else hi,
                 )
+            # for a in joint_group.actuated_joints:
+            #     print(joint, a.effort)
 
-    # for effort we need a completely different scale
     joints = args.joints or excavator_cfg.joint_names
     amps = args.amplitude
 
