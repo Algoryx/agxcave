@@ -13,17 +13,13 @@ import torch
 import gymnasium as gym
 
 from agxcave.agxenvs.manager_based_env import ManagerBasedEnv
+from agxcave.agxenvs.sim.simulation_context import ExitException
 
 import agx
 from agxPythonModules.utils.environment import simulation, application
 from agxPythonModules.utils.callbacks import KeyboardCallback as kc
 
 logger = logging.getLogger(__name__)
-
-
-class ExitException(Exception):
-    def __init__(self, msg):
-        super().__init__(msg)
 
 
 class KeyBoardListenerWrapper(gym.Wrapper):

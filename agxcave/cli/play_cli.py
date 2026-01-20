@@ -10,7 +10,8 @@ from stable_baselines3.common.vec_env import DummyVecEnv, VecNormalize
 
 from agxcave.agxenvs.utils.hydra_utils import hydra_task_config
 from agxcave.agxenvs.utils.parse_cfg import parse_env_cfg
-from agxcave.agxrl.sb3.wrappers import EpisodeStatsWrapper, KeyBoardListenerWrapper, ExitException
+from agxcave.agxrl.sb3.wrappers import EpisodeStatsWrapper, KeyBoardListenerWrapper
+from agxcave.agxenvs.sim.simulation_context import ExitException
 import agxcave.agxtasks  # noqa: F401 - task registration
 from .hydra_cli_utils import add_hydra_args, build_hydra_argv
 

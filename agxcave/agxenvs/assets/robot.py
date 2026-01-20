@@ -7,12 +7,8 @@ from typing import TYPE_CHECKING
 
 import agx, agxCollide, agxUtil, agxOSG
 import agxPowerLine, agxDriveTrain
-from agxPythonModules.agxGym.envs.models.model_utils import (
-    reset_bodies,
-    reset_constraints,
-)
 
-from agxcave.agxenvs.assets.articulation import Articulation
+from agxcave.agxenvs.assets.articulation import Articulation, reset_bodies, reset_constraints
 
 if TYPE_CHECKING:
     from agxcave.agxenvs.assets.robot_cfg import GenericRobotCfg
@@ -107,7 +103,7 @@ class GenericRobot(Articulation):
         # 4) install power-line → engine → gear → actuator on the action hinges
         pl = agxPowerLine.PowerLine()
         sim.add(pl)
-        
+
         # store (hinge, lookupTable) pairs for torque control
         self.actuators = []
         for i, name in enumerate(cfg.action_joints):
@@ -157,7 +153,7 @@ class GenericRobot(Articulation):
                 tool_rb.setPosition(agx.Vec3(*tcfg.init_position))
                 sim.add(tool_rb)
                 self._register_body("tool", tool_rb)
-                self.tool = tool_rb  
+                self.tool = tool_rb
 
                 #
                 # (b) Weld it to the requested parent link with a Lock-joint
@@ -243,4 +239,4 @@ class GenericRobot(Articulation):
     def get_tool_position(self) -> agx.Vec3:
         """World-space CM position of the named rigid body."""
         return self.tool.getPosition()
-    
+
