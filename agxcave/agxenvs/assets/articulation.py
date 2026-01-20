@@ -82,7 +82,7 @@ class Articulation(AssetBase):
 
     def _collect_bodies(self) -> List[agx.RigidBody]:
         '''
-        Utility class for collecting all the bodies in the self._assembly into the self._bodies list
+        Utility method for collecting all the bodies in the self._assembly
         '''
         bodies = []
 
@@ -97,22 +97,22 @@ class Articulation(AssetBase):
 
     def _collect_constraints(self) -> List[agx.Constraint]:
         '''
-        Utility class for collecting all the bodies in the self._assembly into the self._constraints list
+        Utility method for collecting all the constraints in the self._assembly
         '''
         constraints = []
 
-        def _recursive_add_rigid_constraints_in_assembly(assembly, constraints):
+        def _recursive_add_constraints_in_assembly(assembly, constraints):
             constraints.extend(assembly.getConstraints())
             for a in assembly.getAssemblies():
-                _recursive_add_rigid_constraints_in_assembly(a, constraints)
+                _recursive_add_constraints_in_assembly(a, constraints)
 
-        _recursive_add_rigid_constraints_in_assembly(self._assembly, constraints)
+        _recursive_add_constraints_in_assembly(self._assembly, constraints)
 
         return constraints
 
     def _collect_materials(self) -> Dict[str, agx.Material]:
         '''
-        Utility class for collecting all the bodies in the self._assembly into the self._materials dict
+        Utility method for collecting all unique materials in the self._assembly
         '''
         ms = {}
 
