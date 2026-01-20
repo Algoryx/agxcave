@@ -193,7 +193,7 @@ def base_motion_termination(
     robot = env.scene.assets[robot_cfg.name]
 
     base_imu = robot.imu
-    velocity = base_imu.getVelocity()
+    velocity = base_imu.get_velocity()
     speed = velocity.length()
 
     too_fast = (speed > threshold)
