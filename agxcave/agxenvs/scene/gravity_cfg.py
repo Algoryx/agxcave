@@ -6,12 +6,12 @@ class GravityFieldCfg:
 
 @configclass
 class UniformGravityFieldCfg(GravityFieldCfg):
-    x: float
-    y: float
-    z: float
+    x: float = 0.0
+    y: float = 0.0
+    z: float = -9.82
 
 class PointGravityFieldCfg(GravityFieldCfg):
-    x: float
-    y: float
-    z: float
-    magnitude: float
+    x: float = 0.0
+    y: float = 0.0
+    z: float = 0.0
+    magnitude: float = 9.82
