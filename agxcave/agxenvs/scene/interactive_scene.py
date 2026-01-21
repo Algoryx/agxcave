@@ -9,6 +9,7 @@ from dataclasses import fields, MISSING
 import logging
 
 import agx
+import agxSDK
 import agxOSG
 
 from agxcave.agxenvs.scene.scene_decorator import SceneDecorator
@@ -19,6 +20,7 @@ from agxcave.agxenvs.scene.materials.contact_material import ContactMaterial
 from agxcave.agxenvs.scene.materials.contact_material_cfg import ContactMaterialCfg
 from agxcave.agxenvs.terrains import TerrainModelCfg, TerrainModel
 from agxcave.agxenvs.utils.string import resolve_matching_names
+from agxcave.agxenvs.scene.gravity_cfg import GravityFieldCfg, UniformGravityFieldCfg, PointGravityFieldCfg
 
 if TYPE_CHECKING:
     from agxcave.agxenvs.scene import InteractiveSceneCfg
@@ -30,7 +32,7 @@ class InteractiveScene:
     def __init__(self, cfg: InteractiveSceneCfg, sim, app, root=None) -> None:
         """Initializes the scene with the provided configuration."""
 
-        self.sim = sim  # Global AGX simulation
+        self.sim: agxSDK.Simulation = sim  # Global AGX simulation
         self.app = app
         self.root = root
         self.cfg: InteractiveSceneCfg = cfg
@@ -58,6 +60,12 @@ class InteractiveScene:
         if hasattr(self.cfg, 'target_position') and self.cfg.target_position is not None:
             # Create target frame visualization if configured
             self._create_target_frame_if_configured()
+
+        if self.cfg.gravity is not None:
+            if isinstance(self.cfg.gravity, UniformGravityFieldCfg):
+                self.sim.setGravityField(agx.UniformGravityField(agx.Vec3(self.cfg.gravity.x, self.cfg.gravity.y, self.cfg.gravity.z)))
+            elif isinstance(self.cfg.gravity, PointGravityFieldCfg):
+                self.sim.setGravityField(agx.PointGravityField(agx.Vec3(self.cfg.gravity.x, self.cfg.gravity.y, self.cfg.gravity.z), self.cfg.magnitude))
 
         logger.debug("Scene initialization complete.")
 
@@ -146,12 +154,12 @@ class InteractiveScene:
         """Create target frame visualization if target_position is configured"""
         # Create observer frame with just a name (simplest approach)
         self.target_frame = agx.ObserverFrame("target_frame")
-        
+
         # Set position using transform
         transform = agx.AffineMatrix4x4()
         transform.setTranslate(agx.Vec3(*self.cfg.target_position))
         self.target_frame.setTransform(transform)
-        
+
         # Add to simulation
         self.sim.add(self.target_frame)
         # Create visual representation with coordinate axes
