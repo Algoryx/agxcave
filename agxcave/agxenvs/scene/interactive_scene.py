@@ -65,7 +65,7 @@ class InteractiveScene:
             if isinstance(self.cfg.gravity, UniformGravityFieldCfg):
                 self.sim.setGravityField(agx.UniformGravityField(agx.Vec3(self.cfg.gravity.x, self.cfg.gravity.y, self.cfg.gravity.z)))
             elif isinstance(self.cfg.gravity, PointGravityFieldCfg):
-                self.sim.setGravityField(agx.PointGravityField(agx.Vec3(self.cfg.gravity.x, self.cfg.gravity.y, self.cfg.gravity.z), self.cfg.magnitude))
+                self.sim.setGravityField(agx.PointGravityField(agx.Vec3(self.cfg.gravity.x, self.cfg.gravity.y, self.cfg.gravity.z), self.cfg.gravity.magnitude))
 
         logger.debug("Scene initialization complete.")
 
