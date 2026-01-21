@@ -136,6 +136,26 @@ def randomize_excavator_configuration(
     excavator.setCmPosition(pos)
     excavator.setVelocity(agx.Vec3(0, 0, 0))
 
+def merge_scene_prop(env: ManagerBasedEnv, asset_cfg: SceneEntityCfg):
+    asset = env.scene.assets[asset_cfg.name]
+    if isinstance(asset, Articulation):
+        asset: Articulation
+        asset.create_and_add_merged_body()
+    else:
+        logger.warning("Trying to merge the scene asset: %s. Which is not Articulation asset. Ignoring", asset_cfg.name)
+
+def split_scene_prop(env: ManagerBasedEnv, asset_cfg: SceneEntityCfg):
+    asset = env.scene.assets[asset_cfg.name]
+    if isinstance(asset, Articulation):
+        asset: Articulation
+        asset.remove_merged_body()
+    else:
+        logger.warning("Trying to split the scene asset: %s. Which is not Articulation asset. Ignoring", asset_cfg.name)
+
+def relax_system(env: ManagerBasedEnv, t: float):
+    env.sim.setTimeStamp(0.0)
+    env.sim.stepTo(t)
+    env.sim.setTimeStamp(0.0)
 
 def reset_joints_from_range(
     env: ManagerBasedEnv,

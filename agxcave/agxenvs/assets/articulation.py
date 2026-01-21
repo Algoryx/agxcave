@@ -54,8 +54,9 @@ class Articulation(AssetBase):
         self.sim = simulation()
         self.tool: agx.RigidBody | EndEffector | None = None
         self.materials: dict[str, agx.Material] = {}
-        self.bodies = {}  # name -> agx.RigidBody
-        self.joints = {}  # name -> agx.Constraint
+        self._merged_body: agx.MergedBody = None
+        # self.bodies = {}  # name -> agx.RigidBody
+        # self.joints = {}  # name -> agx.Constraint
 
         # class for transforming constrained bodies according to joint angles
         self._rr = agxUtil.ReconfigureRequest()
@@ -79,6 +80,32 @@ class Articulation(AssetBase):
     def cache_body_transforms(self) -> None:
         self._body_transforms = [rb.getLocalTransform() for rb in self._bodies]
         self._assembly_transform = self._assembly.getFrame().getMatrix()  # type: ignore
+
+    def create_and_add_merged_body(self):
+        '''
+        Creates a agx::MergedBody and adds all the bodies in the self._bodies list to that merged body
+        '''
+        # assume that all bodies already as been added to the merged body. Re-adding it to the simulation
+        # will make the merged body active again
+        if self._merged_body is not None:
+            simulation().add(self._merged_body)
+        # A merged body has not been created yet. Make sure to add all the bodies in the articulation
+        # to a merged body that is merged with the parent body
+        else:
+            self._merged_body = agx.MergedBody()
+
+            pb = self._bodies[0]
+            for rb in self._bodies[1:]:
+                # bodies can already be in a merged body. For example tracks. How should that be handled?
+                # for only ignore
+                if agx.MergedBody.get(rb) is None:
+                    assert self._merged_body.add(agx.MergedBodyEmptyEdgeInteraction(rb, pb))
+
+            simulation().add(self._merged_body)
+
+    def remove_merged_body(self):
+        if self._merged_body is not None:
+            simulation().remove(self._merged_body)
 
     def _collect_bodies(self) -> List[agx.RigidBody]:
         '''
