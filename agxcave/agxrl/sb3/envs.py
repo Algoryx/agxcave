@@ -9,33 +9,44 @@ import gymnasium as gym
 from stable_baselines3.common.monitor import Monitor
 
 from .wrappers import EpisodeStatsWrapper
+from .profiler_helper import enable_child_profiler
 
 
-def create_sb3_env(rank: int, task_name: str, cfg, seed: int | None = None):
+def create_sb3_env(
+    rank: int,
+    task_name: str,
+    cfg,
+    seed: int | None = None,
+    profile: bool = False,
+    agx_args: list[str] | None = None,
+):
     """Create environment factory function for subprocess vectorization.
-    
+
     Args:
         rank: Environment rank for seeding
         task_name: Name of the task environment
         cfg: Environment configuration
         seed: Random seed (optional)
-        
+
     Returns:
         Environment factory function
     """
     def _init():
-        env = gym.make(task_name, cfg=cfg)
+        env = gym.make(task_name, cfg=cfg, agx_args=list(agx_args or []))
         env = EpisodeStatsWrapper(env)
-        
+
         # Wrap with Monitor for SB3 episode statistics
         env = Monitor(env)
-        
+
+        if profile:
+            enable_child_profiler("profiles/sb3")
+
         if seed is not None:
             try:
                 env.seed(seed + rank)
             except (AttributeError, NotImplementedError):
                 pass
-        
+
         return env
-    
+
     return _init

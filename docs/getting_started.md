@@ -45,6 +45,11 @@ pip install -e .
 pip install -e .[learn]
 ```
 
+##### For developers:
+```bash
+pip install -e .[dev]
+```
+
 ##### Using AGXCave from another repository
 Add a Git depencency in your `pyproject.toml`:
 ```toml

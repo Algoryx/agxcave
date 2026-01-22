@@ -1,6 +1,6 @@
 [project]
 name = "agxcave"
-version = "0.1.0"
+version = "0.1.1"
 description = "AGX-based simulation tools for the XsCave project"
 authors = [
   { name="Karam Daaboul", email="daaboul@fzi.de" },
@@ -22,6 +22,9 @@ dependencies = [
     "artificial_terrains>=0.1.2",
 ]
 
+[project.scripts]
+agxcave = "agxcave.cli.cli:main"
+
 [project.optional-dependencies]
 learn = [
     "stable-baselines3>=2.7.0",
@@ -29,6 +32,14 @@ learn = [
     "tensorboard>=2.9.1",
     "tqdm>=4.67.1",
 ]
+dev = [
+    "pytest>=7.4",
+    "snakeviz>=2.2.2"
+]
+
+[tool.pytest.ini_options]
+addopts = "-ra"
+testpaths = ["tests"]
 
 [tool.setuptools]
 include-package-data = true

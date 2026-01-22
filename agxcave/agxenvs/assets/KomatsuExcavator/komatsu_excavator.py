@@ -54,7 +54,7 @@ class KomatsuExcavator(Articulation):
 
         # Cache constraints, bodies and transforms
         self._bodies = self._collect_bodies()
-        self._constraints = list(self._assembly.getConstraints())  # type: ignore
+        self._constraints = self._collect_constraints()
 
         b1 = simulation().getObserver(f"{self.cfg.plx_model_name}.Body.B1_ObserverBase")
         self.imu = InertialMeasurementUnit(b1)  # type: ignore
@@ -132,13 +132,6 @@ class KomatsuExcavator(Articulation):
             half_mass, ref_frame, primary_direction, solve_type, scale_with_depth
         )
         cm.setFrictionModel(model)
-
-    def _collect_bodies(self) -> List[agx.RigidBody]:
-        # collect all bodies
-        bodies = list(self._assembly.getRigidBodies())  # type: ignore
-        for track in self.tracks:
-            bodies.extend(track.getRigidBodies())
-        return bodies
 
     def _setup_tracks(self):
         # [0.001].scale in the name scales the obj mesh

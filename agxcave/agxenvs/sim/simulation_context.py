@@ -9,13 +9,17 @@ import agxSDK
 import agxIO
 import agxOSG
 from agxPythonModules.utils.environment import create_or_set_script_context
-from agxPythonModules.agxGym.utils import ExitException
 
 
 if TYPE_CHECKING:
     from .simulation_cfg import SimulationCfg
 
 log = logging.getLogger(__name__)
+
+
+class ExitException(Exception):
+    def __init__(self, msg):
+        super().__init__(msg)
 
 
 class SimulationContext:
@@ -44,9 +48,6 @@ class SimulationContext:
                 "A SimulationContext already exists in this process. "
                 "Close it before creating a new one."
             )
-
-        # Initialize AGX. This object must be kept alive during the simulation
-        self._init = agx.AutoInit()
 
         # Create the simulation
         self._sim = agxSDK.Simulation()
@@ -136,6 +137,5 @@ class SimulationContext:
         # if available in your build
         self._sim.cleanup(agxSDK.Simulation.CLEANUP_ALL, False)
         self._sim = None
-        self._init = None
 
         type(self)._singleton = None

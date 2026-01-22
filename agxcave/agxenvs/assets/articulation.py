@@ -5,7 +5,7 @@
 from __future__ import annotations
 
 import logging
-from typing import List, TYPE_CHECKING, Literal
+from typing import List, TYPE_CHECKING, Literal, Dict
 from collections.abc import Sequence
 import re
 
@@ -79,6 +79,63 @@ class Articulation(AssetBase):
     def cache_body_transforms(self) -> None:
         self._body_transforms = [rb.getLocalTransform() for rb in self._bodies]
         self._assembly_transform = self._assembly.getFrame().getMatrix()  # type: ignore
+
+    def _collect_bodies(self) -> List[agx.RigidBody]:
+        '''
+        Utility method for collecting all the bodies in the self._assembly
+        '''
+        bodies = []
+
+        def _recursive_add_rigid_bodies_in_assembly(assembly, bodies):
+            bodies.extend(assembly.getRigidBodies())
+            for a in assembly.getAssemblies():
+                _recursive_add_rigid_bodies_in_assembly(a, bodies)
+
+        _recursive_add_rigid_bodies_in_assembly(self._assembly, bodies)
+
+        return bodies
+
+    def _collect_constraints(self) -> List[agx.Constraint]:
+        '''
+        Utility method for collecting all the constraints in the self._assembly
+        '''
+        constraints = []
+
+        def _recursive_add_constraints_in_assembly(assembly, constraints):
+            constraints.extend(assembly.getConstraints())
+            for a in assembly.getAssemblies():
+                _recursive_add_constraints_in_assembly(a, constraints)
+
+        _recursive_add_constraints_in_assembly(self._assembly, constraints)
+
+        return constraints
+
+    def _collect_materials(self) -> Dict[str, agx.Material]:
+        '''
+        Utility method for collecting all unique materials in the self._assembly
+        '''
+        ms = {}
+
+        def _it_and_add_geom(rb):
+            for g in rb.getGeometries():
+                mat = g.getMaterial()
+                if mat is None:
+                    continue
+                if mat.getName() not in ms:
+                    ms[mat.getName()] = mat
+
+        def _it_rbs(a):
+            for rb in a.getRigidBodies():
+                _it_and_add_geom(rb)
+
+        def _add_all_unique_materials_in_assembly(assembly):
+            _it_rbs(assembly)
+            for a in assembly.getAssemblies():
+                _add_all_unique_materials_in_assembly(a)
+
+        _add_all_unique_materials_in_assembly(self._assembly)
+
+        return ms
 
     def _set_locked_at_zero_speed(self, enabled: bool):
         for constraint in self._constraints:
