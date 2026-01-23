@@ -20,7 +20,7 @@ from agxcave.agxenvs.scene.materials.contact_material import ContactMaterial
 from agxcave.agxenvs.scene.materials.contact_material_cfg import ContactMaterialCfg
 from agxcave.agxenvs.terrains import TerrainModelCfg, TerrainModel
 from agxcave.agxenvs.utils.string import resolve_matching_names
-from agxcave.agxenvs.scene.gravity_cfg import GravityFieldCfg, UniformGravityFieldCfg, PointGravityFieldCfg
+from agxcave.agxenvs.scene.gravity_cfg import UniformGravityFieldCfg, PointGravityFieldCfg, GravityFieldCfg
 
 if TYPE_CHECKING:
     from agxcave.agxenvs.scene import InteractiveSceneCfg
@@ -61,12 +61,6 @@ class InteractiveScene:
             # Create target frame visualization if configured
             self._create_target_frame_if_configured()
 
-        if self.cfg.gravity is not None:
-            if isinstance(self.cfg.gravity, UniformGravityFieldCfg):
-                self.sim.setGravityField(agx.UniformGravityField(agx.Vec3(self.cfg.gravity.x, self.cfg.gravity.y, self.cfg.gravity.z)))
-            elif isinstance(self.cfg.gravity, PointGravityFieldCfg):
-                self.sim.setGravityField(agx.PointGravityField(agx.Vec3(self.cfg.gravity.x, self.cfg.gravity.y, self.cfg.gravity.z), self.cfg.gravity.magnitude))
-
         logger.debug("Scene initialization complete.")
 
     def _add_entities_from_cfg(self):
@@ -101,6 +95,13 @@ class InteractiveScene:
             if isinstance(value, ContactMaterialCfg):
                 self.contact_material_cfgs[name] = value
                 continue
+
+            # -------- gravity fields ----------------
+            if isinstance(value, GravityFieldCfg):
+                if isinstance(self.cfg.gravity, UniformGravityFieldCfg):
+                    self.sim.setGravityField(agx.UniformGravityField(agx.Vec3(self.cfg.gravity.x, self.cfg.gravity.y, self.cfg.gravity.z)))
+                elif isinstance(self.cfg.gravity, PointGravityFieldCfg):
+                    self.sim.setGravityField(agx.PointGravityField(agx.Vec3(self.cfg.gravity.x, self.cfg.gravity.y, self.cfg.gravity.z), self.cfg.gravity.magnitude))
 
             logger.warning("skipping asset %r: %r", name, type(value))
 
