@@ -97,7 +97,7 @@ class Articulation(AssetBase):
             pb = self._bodies[0]
             for rb in self._bodies[1:]:
                 # bodies can already be in a merged body. For example tracks. How should that be handled?
-                # for only ignore
+                # for now only ignore
                 if agx.MergedBody.get(rb) is None:
                     assert self._merged_body.add(agx.MergedBodyEmptyEdgeInteraction(rb, pb))
 
