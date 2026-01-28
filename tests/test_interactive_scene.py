@@ -18,7 +18,8 @@ def test_uniform_gravity_scene(simulation: agxSDK.Simulation, application: agxOS
     gravity = simulation.getUniformGravity()
     assert agx.equivalent(agx.Vec3(0, 0, -1.62), gravity), "Uniform gravity not set correctly"
 
-# # TODO: Add the PointGravityField when it is possible to cast GravityField to PointGravityField in python
+# TODO: Add the PointGravityField when it is possible to cast GravityField to PointGravityField in python.
+# This requires updated AGX version with swig bindings for `.asPointGravityField()`
 # def test_point_gravity_scene(simulation: agxSDK.Simulation, application: agxOSG.ExampleApplication):
 #     @configclass
 #     class SceneCfg(InteractiveSceneCfg):
