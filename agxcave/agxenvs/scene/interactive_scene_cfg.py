@@ -12,3 +12,4 @@ class InteractiveSceneCfg:
     viewer: ViewerCfg = VIEWER_CFG
     scene_decorator: SceneDecoratorCfg = SCENE_DECORATOR_CFG
     gravity: GravityFieldCfg = UniformGravityFieldCfg()
+

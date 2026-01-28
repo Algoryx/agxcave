@@ -3,13 +3,16 @@ from typing import TYPE_CHECKING
 
 import agx
 from agxPythonModules.utils.environment import simulation
+
 if TYPE_CHECKING:
     from agxcave.agxenvs.scene.gravity_cfg import UniformGravityFieldCfg, PointGravityFieldCfg
 
-class UniformGravityField():
+
+class UniformGravityField:
     def __init__(self, cfg: UniformGravityFieldCfg) -> None:
         gravity = agx.UniformGravityField(agx.Vec3(cfg.x, cfg.y, cfg.z))
         simulation().setGravityField(gravity)
+
 
 class PointGravityField:
     def __init__(self, cfg: PointGravityFieldCfg) -> None:
