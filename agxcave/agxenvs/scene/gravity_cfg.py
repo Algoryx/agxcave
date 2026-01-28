@@ -20,5 +20,4 @@ class UniformGravityFieldCfg(GravityFieldCfg):
 class PointGravityFieldCfg(GravityFieldCfg):
     class_type = PointGravityField
     magnitude: float = agx.GRAVITY_ACCELERATION
-    class_type = PointGravityField
     
