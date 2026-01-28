@@ -55,8 +55,6 @@ class Articulation(AssetBase):
         self.tool: agx.RigidBody | EndEffector | None = None
         self.materials: dict[str, agx.Material] = {}
         self._merged_body: agx.MergedBody = None
-        # self.bodies = {}  # name -> agx.RigidBody
-        # self.joints = {}  # name -> agx.Constraint
 
         # class for transforming constrained bodies according to joint angles
         self._rr = agxUtil.ReconfigureRequest()
