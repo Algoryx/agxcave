@@ -40,7 +40,8 @@ class EngineControl(agxSDK.StepEventListener):
 
     def pre(self, time):
         # get torque range center point from PI-controller
-        torque_c, torque_curve_max = self.pid.get_torque_range_midpoint(self.target_speed, self.imu.getLocalVelocity()[0])
+        torque_c, torque_curve_max = self.pid.get_torque_range_midpoint(
+            self.target_speed, self.imu.get_local_velocity()[0])
 
         # calculate torque range endpoints
         torque_min = torque_c - self.interval_size

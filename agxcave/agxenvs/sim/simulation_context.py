@@ -49,9 +49,6 @@ class SimulationContext:
                 "Close it before creating a new one."
             )
 
-        # Initialize AGX. This object must be kept alive during the simulation
-        self._init = agx.AutoInit()
-
         # Create the simulation
         self._sim = agxSDK.Simulation()
 
@@ -140,6 +137,5 @@ class SimulationContext:
         # if available in your build
         self._sim.cleanup(agxSDK.Simulation.CLEANUP_ALL, False)
         self._sim = None
-        self._init = None
 
         type(self)._singleton = None

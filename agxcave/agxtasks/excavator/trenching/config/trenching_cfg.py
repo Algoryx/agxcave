@@ -339,7 +339,7 @@ class TerminationsCfg:
     )
 
     # T7: Pullup distance
-    pullup_distance = TerminationTermCfg(
+    pullup_distance: TerminationTermCfg | None = TerminationTermCfg(
         func=excavator_mdp.pullup_distance_termination,
         time_out=False,
         params={

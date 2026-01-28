@@ -8,7 +8,7 @@ from agxcave.agxenvs.control.signals import Signals
 from agxcave.agxenvs.control.joint import JointGroup
 from agxcave.agxenvs.control.joint_builder import build_joint_group
 from agxcave.agxenvs.assets import Articulation
-from agxcave.agxenvs.assets.asset_cfg import ArticulationCfg
+from agxcave.agxenvs.assets import ArticulationCfg
 
 
 logger = logging.getLogger(__name__)
@@ -36,7 +36,7 @@ class JointInterface:
             if joint is None:
                 raise KeyError(f"Joint with name {jname!r} not in Control Interface")
             for aj in joint.actuated_joints:
-                self.signals.send(aj.signal_alias, float(aj.sign * value))
+                self.signals.send(aj.signal_alias, float(aj.affine.sign * value))
 
     def joint_positions(
         self,

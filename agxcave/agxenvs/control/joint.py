@@ -1,63 +1,87 @@
 from typing import Protocol, cast, Literal
 from collections.abc import Iterator
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 import agx
+
+
+@dataclass
+class Affine:
+    scale: float = 1.0
+    offset: float = 0.0
+
+    @property
+    def sign(self) -> float:
+        return 1.0 if self.scale >=  0.0 else -1.0
+
+    def map(self, sim_value: float) -> float:
+        return self.scale * sim_value + self.offset
+
+    def inv_map(self, real_value: float) -> float:
+        return (real_value - self.offset) / self.scale
 
 
 @dataclass
 class Joint:
     actuator: agx.Motor1D | None
     constraint: agx.Constraint1DOF
-    sign: int
     signal_alias: str | None
     range_controller: agx.RangeController | None
+    affine: Affine = field(default_factory=Affine)
 
     @property
     def position(self) -> float:
-        return float(self.constraint.getAngle() * self.sign)
+        return float(self.affine.map(self.constraint.getAngle()))
 
     @property
     def velocity(self) -> float:
-        return float(self.constraint.getCurrentSpeed() * self.sign)
+        return float(self.constraint.getCurrentSpeed() * self.affine.scale)
 
     @property
     def effort(self) -> float:
         if self.actuator is None:
             raise RuntimeError("Cannot compute effort on unactuated joint")
-        return float(self.actuator.getCurrentForce() * self.sign)
+        return float(self.actuator.getCurrentForce() * self.affine.sign)
 
     @property
     def range_limit(self) -> tuple[float, float]:
         if self.range_controller is None:
             return (-float("inf"), float("inf"))
         rng: agx.RangeReal = self.range_controller.getRange()
-        return (rng.lower(), rng.upper())
+        lo = self.affine.map(rng.lower())
+        hi = self.affine.map(rng.upper())
+        return (min(lo, hi), max(lo, hi))
 
     @range_limit.setter
     def range_limit(self, new_range: tuple[float, float]) -> None:
         if self.range_controller is None:
             raise RuntimeError("Cannot set range limit on joint w/o RangeController")
-        self.range_controller.setRange(*new_range)
+        lo, hi = map(self.affine.inv_map, new_range)
+        mapped_range = (min(lo, hi), max(lo, hi))
+        self.range_controller.setRange(*mapped_range)
 
     @property
     def effort_limit(self) -> tuple[float, float] | None:
         if self.actuator is None:
             return None
         fr: agx.RangeReal = self.actuator.getForceRange()
-        return (fr.lower(), fr.upper())
+        lo = self.affine.sign * fr.lower()
+        hi = self.affine.sign * fr.upper()
+        return (min(lo, hi), max(lo, hi))
 
     @effort_limit.setter
     def effort_limit(self, new_limit: tuple[float, float]) -> None:
         if self.actuator is None:
             raise RuntimeError("Cannot set effort limit on unactuated joint")
-        self.actuator.setForceRange(*new_limit)
+        lo, hi = map(lambda x: x * self.affine.sign, new_limit)
+        mapped_limit = (min(lo, hi), max(lo, hi))
+        self.actuator.setForceRange(*mapped_limit)
 
 
 class ActuatedJoint(Protocol):
     actuator: agx.Motor1D
     constraint: agx.Constraint1DOF
-    sign: int
+    affine: Affine
     signal_alias: str
     range_limit: tuple[float, float]
     effort: float
