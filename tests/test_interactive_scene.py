@@ -11,7 +11,7 @@ from agxcave.agxenvs.scene import InteractiveSceneCfg, InteractiveScene
 def test_uniform_gravity_scene(simulation: agxSDK.Simulation, application: agxOSG.ExampleApplication):
     @configclass
     class SceneCfg(InteractiveSceneCfg):
-        gravity = UniformGravityFieldCfg(x=0, y=0, z=-1.62)
+        gravity = UniformGravityFieldCfg(z = -1.62)
 
     scene = InteractiveScene(cfg = SceneCfg(), sim=simulation, app=application, root=application.getSceneRoot())
     scene._build_scene()

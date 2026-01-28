@@ -3,6 +3,7 @@
 
 from __future__ import annotations
 
+from typing import Type, Any
 from dataclasses import MISSING
 from agxcave.agxenvs.utils.configclass import configclass
 
@@ -15,7 +16,7 @@ class SensorCfg:
     the same way you extend AssetBaseCfg for meshes / robots.
     """
     # Python class that implements the sensor (must inherit Sensor)
-    class_type: type = MISSING
+    class_type: Type[Any] = MISSING
 
     # Optional symbolic name – lets you refer to this sensor via
     # SceneEntityCfg or env.assets["<name>"]

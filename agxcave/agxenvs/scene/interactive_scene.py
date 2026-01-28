@@ -98,10 +98,9 @@ class InteractiveScene:
 
             # -------- gravity fields ----------------
             if isinstance(value, GravityFieldCfg):
-                if isinstance(self.cfg.gravity, UniformGravityFieldCfg):
-                    self.sim.setGravityField(agx.UniformGravityField(agx.Vec3(self.cfg.gravity.x, self.cfg.gravity.y, self.cfg.gravity.z)))
-                elif isinstance(self.cfg.gravity, PointGravityFieldCfg):
-                    self.sim.setGravityField(agx.PointGravityField(agx.Vec3(self.cfg.gravity.x, self.cfg.gravity.y, self.cfg.gravity.z), self.cfg.gravity.magnitude))
+                gravity_cls = value.class_type 
+                gravity = gravity_cls(value)
+                continue
 
             logger.warning("skipping asset %r: %r", name, type(value))
 
