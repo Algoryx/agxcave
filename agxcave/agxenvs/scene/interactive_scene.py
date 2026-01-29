@@ -138,18 +138,6 @@ class InteractiveScene:
         """Return any asset by name."""
         return self.assets.get(name, None)
 
-    def getObject(self, name_or_pattern):
-        for asset in self.assets.values():
-            if hasattr(asset, "joints"):
-                names = resolve_matching_names(name_or_pattern, asset.joints)
-                if names:
-                    return asset.joints[names[0]]
-            if hasattr(asset, "bodies"):
-                names = resolve_matching_names(name_or_pattern, asset.bodies)
-                if names:
-                    return asset.bodies[names[0]]
-        return None
-
     def _create_target_frame_if_configured(self):
         """Create target frame visualization if target_position is configured"""
         # Create observer frame with just a name (simplest approach)
