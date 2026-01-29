@@ -6,8 +6,6 @@ from __future__ import annotations
 
 import logging
 from typing import List, TYPE_CHECKING, Literal, Dict
-from collections.abc import Sequence
-import re
 
 import agx
 import agxUtil
@@ -249,30 +247,6 @@ class Articulation(AssetBase):
         """
         raise NotImplementedError("Articulation subclasses must implement reset()")
 
-    def find_bodies(
-        self, name_keys: str | Sequence[str], preserve_order: bool = False
-    ) -> tuple[list[int], list[str]]:
-        """Return (indices, names) of bodies whose names match `name_keys`."""
-        body_name_list = list(self.bodies.keys())
-        matched_names = _match_names(name_keys, body_name_list, preserve_order)
-        idxs = [body_name_list.index(n) for n in matched_names]
-        return idxs, matched_names
-
-    def find_joints(self, name_keys, preserve_order=False):
-        joint_name_list = list(self.joints.keys())
-        matched_names = _match_names(name_keys, joint_name_list, preserve_order)
-        idxs = [joint_name_list.index(n) for n in matched_names]
-        return idxs, matched_names
-
-    # ---- required by SceneEntityCfg ----------------------------------
-    @property
-    def body_names(self):
-        return list(self.bodies.keys())
-
-    @property
-    def num_bodies(self):
-        return len(self.bodies)
-
     @property
     def joint_names(self):
         return self.cfg.joint_names
@@ -292,27 +266,6 @@ class EndEffector:
 
         apply_material(self.material, self.body)
         agxOSG.createVisual(self.tool_tip, root(), 0.5)
-
-
-def _match_names(patterns, name_list, preserve_order):
-    if isinstance(patterns, str):
-        patterns = [patterns]
-    matched = []
-    for pat in patterns:
-        rx = re.compile(pat)
-        matched += [n for n in name_list if rx.fullmatch(n)]
-    if not preserve_order:
-        matched = sorted(set(matched), key=name_list.index)
-    else:
-        # uniquify but preserve the regex order
-        seen = set()
-        uniq = []
-        for n in matched:
-            if n not in seen:
-                uniq.append(n)
-                seen.add(n)
-        matched = uniq
-    return matched
 
 
 def reset_bodies(rbs: List[agx.RigidBody], ts: List[agx.AffineMatrix4x4]):
