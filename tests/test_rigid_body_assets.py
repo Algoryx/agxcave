@@ -1,0 +1,53 @@
+import pytest
+
+from agxcave.agxenvs.assets import (
+    RigidBodyCfg,
+    RigidBodyCollectionCfg,
+    RigidBodyGeometryCfg,
+    RigidBody,
+    RigidBodyCollection,
+)
+
+try:
+    import agx  # noqa: F401
+except Exception as exc:  # pragma: no cover
+    raise RuntimeError(
+        "AGX Dynamics bindings are required for tests in test_rigid_body_assets.py. "
+        "Install AGX and ensure the environment is configured."
+    ) from exc
+
+
+def test_rigid_body_box_creation(application):
+    cfg = RigidBodyCfg(
+        name="box",
+        geometry=RigidBodyGeometryCfg(shape="box", size=(0.2, 0.3, 0.4)),
+        init_state=RigidBodyCfg.InitialStateCfg(pos=(1.0, 2.0, 3.0)),
+    )
+    asset = RigidBody(cfg)
+
+    assert asset.body is not None
+    assert asset.body.getName() == "box"
+    assert len(asset.body.getGeometries()) == 1
+
+
+def test_rigid_body_collection_creation(application):
+    a_cfg = RigidBodyCfg(
+        name="a",
+        geometry=RigidBodyGeometryCfg(shape="sphere", radius=0.1),
+    )
+    b_cfg = RigidBodyCfg(
+        name="b",
+        geometry=RigidBodyGeometryCfg(shape="cylinder", radius=0.05, height=0.2),
+    )
+    cfg = RigidBodyCollectionCfg(
+        rigid_bodies={"a": a_cfg, "b": b_cfg},
+    )
+    collection = RigidBodyCollection(cfg)
+
+    assert set(collection.assets.keys()) == {"a", "b"}
+    assert set(collection.bodies.keys()) == {"a", "b"}
+    assert collection.get_material("a") is not None
+    assert collection.get_material("b") is not None
+
+    with pytest.raises(ValueError):
+        collection.get_material()
