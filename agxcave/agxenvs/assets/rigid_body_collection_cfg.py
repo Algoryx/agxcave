@@ -14,4 +14,4 @@ class RigidBodyCollectionCfg(AssetBaseCfg):
     """Config for a collection of rigid bodies."""
 
     class_type: type = RigidBodyCollection
-    rigid_bodies: dict[str, RigidBodyCfg] = MISSING
+    rigid_bodies: dict[str, RigidBodyCfg] = {}
