@@ -33,8 +33,7 @@ class Articulation(AssetBase):
     Base for any multi-body AGX asset (Cart, Robot, …).
     Subclasses implement:
       - build(self, sim, cfg)  → should create bodies & joints and call
-           self._register_body(name, body)
-           self._register_joint(name, joint)
+           and then populate self._bodies / self._constraints
       - reset(self)            → put it back to its initial pose
     """
 
@@ -61,8 +60,7 @@ class Articulation(AssetBase):
         super().__init__(cfg)
 
     def _initialize_impl(self):
-        # call the subclass build; it must fill self.bodies & self.joints
-        raise NotImplementedError("Articulation subclasses must implement __initialize_impl()")
+        raise NotImplementedError("Articulation subclasses must implement _initialize_impl()")
 
     @property
     def openplx_result(self) -> agxOpenPLX.LoadResult:
