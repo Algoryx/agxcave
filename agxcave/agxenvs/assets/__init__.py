@@ -2,6 +2,10 @@
 # Inspired by IsaacLab: https://github.com/isaac-sim/IsaacLab
 
 from .asset_cfg import AssetBaseCfg, MeshObjectCfg
-from .articulation_cfg  import ArticulationCfg
+from .articulation_cfg import ArticulationCfg
 from .articulation import Articulation
 from .mesh_object import MeshObject
+from .rigid_body_cfg import RigidBodyCfg, RigidBodyGeometryCfg
+from .rigid_body import RigidBody
+from .rigid_body_collection_cfg import RigidBodyCollectionCfg
+from .rigid_body_collection import RigidBodyCollection
