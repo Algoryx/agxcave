@@ -7,6 +7,8 @@ from agxcave.agxenvs.assets import (
     RigidBody,
     RigidBodyCollection,
 )
+from agxcave.agxenvs.assets.wood_logs.log_pile_cfg import WoodLogCfg
+from agxcave.agxenvs.assets.wood_logs.wood_log import MultiSquareLog
 
 try:
     import agx  # noqa: F401
@@ -51,3 +53,19 @@ def test_rigid_body_collection_creation(application):
 
     with pytest.raises(ValueError):
         collection.get_material()
+
+
+def test_log_motion_control_helpers(application):
+    cfg = WoodLogCfg(
+        class_type=MultiSquareLog,
+        diameter=0.2,
+        length=1.0,
+        num_boxes=3,
+    )
+    log = MultiSquareLog(cfg)
+
+    log.activate()
+    assert log.body.getMotionControl() == agx.RigidBody.DYNAMICS
+
+    log.deactivate()
+    assert log.body.getMotionControl() == agx.RigidBody.KINEMATICS

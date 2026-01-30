@@ -28,7 +28,6 @@ class WoodLogCfg(RigidBodyCfg):
 class LogPileCfg(RigidBodyCollectionCfg):
     class_type: type = Pile
     wood_log_cfg: WoodLogCfg = MISSING
-    rigid_bodies: dict[str, RigidBodyCfg] = {}
 
     num_logs: int = 3
     yaw: float = 0.5 * np.pi
