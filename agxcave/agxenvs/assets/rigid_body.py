@@ -46,8 +46,6 @@ class RigidBody(AssetBase):
         self._body = body
         sim.add(self._body)
 
-        self.bodies = {self._body.getName(): self._body}
-
     def _build_geometry(self) -> agxCollide.Geometry:
         cfg = self.cfg.geometry
         shape = cfg.shape
