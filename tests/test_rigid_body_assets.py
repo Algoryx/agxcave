@@ -6,6 +6,8 @@ from agxcave.agxenvs.assets import (
     RigidBodyGeometryCfg,
     RigidBody,
     RigidBodyCollection,
+    BrickWallCfg,
+    BrickWall,
 )
 from agxcave.agxenvs.assets.wood_logs.log_pile_cfg import WoodLogCfg
 from agxcave.agxenvs.assets.wood_logs.wood_log import MultiSquareLog
@@ -69,3 +71,18 @@ def test_log_motion_control_helpers(application):
 
     log.deactivate()
     assert log.body.getMotionControl() == agx.RigidBody.KINEMATICS
+
+
+def test_brick_wall_cfg_spawns(application):
+    cfg = BrickWallCfg(
+        rows=2,
+        cols=3,
+        box_size=(0.2, 0.1, 0.1),
+        origin=(0.0, 0.0, 0.0),
+        wall_axis="x",
+        up_axis="z",
+        stagger=True,
+        stagger_fraction=0.5,
+    )
+    wall = BrickWall(cfg)
+    assert len(wall.bodies) == 6

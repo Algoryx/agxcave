@@ -1,0 +1,45 @@
+from __future__ import annotations
+
+from typing import Literal
+
+from agxcave.agxenvs.utils.configclass import configclass
+from agxcave.agxenvs.assets import RigidBodyCfg, RigidBodyCollectionCfg, RigidBodyGeometryCfg
+from agxcave.agxenvs.assets.brick_wall import BrickWall
+
+
+@configclass
+class BrickWallCfg(RigidBodyCollectionCfg):
+    """Config for a brick wall built from rigid body boxes."""
+
+    class_type: type = BrickWall
+
+    rows: int = 5
+    cols: int = 10
+    box_size: tuple[float, float, float] = (0.2, 0.1, 0.1)
+    gap: float = 0.0
+    origin: tuple[float, float, float] = (0.0, 0.0, 0.0)
+    wall_axis: Literal["x", "y"] = "x"
+    up_axis: Literal["z"] = "z"
+    stagger: bool = True
+    stagger_fraction: float = 0.5
+
+    density: float = 1000.0
+    color: tuple[float, float, float] = (0.7, 0.2, 0.2)
+    motion_control: Literal["dynamics", "kinematics", "static"] = "dynamics"
+
+    def base_body_cfg(self) -> RigidBodyCfg:
+        return RigidBodyCfg(
+            geometry=RigidBodyGeometryCfg(shape="box", size=self.box_size),
+            density=self.density,
+            color=self.color,
+            motion_control=self.motion_control,
+        )
+
+
+if __name__ == "__main__":
+
+    def build_scene():
+        brick_wall = BrickWall(BrickWallCfg())
+    from agxPythonModules.utils.environment import init_app, application, simulation
+    init = init_app(name = __name__,
+             scenes = [(build_scene, 1)])

@@ -9,3 +9,5 @@ from .rigid_body_cfg import RigidBodyCfg, RigidBodyGeometryCfg
 from .rigid_body import RigidBody
 from .rigid_body_collection_cfg import RigidBodyCollectionCfg
 from .rigid_body_collection import RigidBodyCollection
+from .brick_wall_cfg import BrickWallCfg
+from .brick_wall import BrickWall
