@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
+import agx
 from agxcave.agxenvs.assets.rigid_body_collection import RigidBodyCollection
 
 if TYPE_CHECKING:
@@ -13,7 +14,13 @@ class BrickWall(RigidBodyCollection):
 
     def __init__(self, cfg: BrickWallCfg):
         super().__init__(cfg)
-
+        # TODO: can we have some utility that does this automagically?
+        # NOTE: In the Cfg files we do not want to use agx stuff.
+        # for example the agx.Vec3 etc. Because it will not be possible
+        # to configure with the hydra and config files?
+        # Also separate away AGX related stuff. But the implementation files
+        # it must be ok. So then we can do this sort of copying?
+    
     def _initialize_impl(self) -> None:
         self.cfg.rigid_bodies = self._build_brick_cfgs()
         super()._initialize_impl()
@@ -40,41 +47,13 @@ class BrickWall(RigidBodyCollection):
         return cfgs
 
     def _axis_sizes(self):
-        sx, sy, sz = self.cfg.box_size
-        if self.cfg.wall_axis == "x":
-            length = sx
-            depth = sy
-        else:
-            length = sy
-            depth = sx
-
-        if self.cfg.up_axis == "z":
-            height = sz
-        elif self.cfg.up_axis == "y":
-            height = sy
-        else:
-            height = sx
-
+        length, depth, height = self.cfg.box_size
         return length, depth, height
 
     def _make_position(self, row, col, step_length, step_height, offset):
         ox, oy, oz = self.cfg.origin
-
-        if self.cfg.wall_axis == "x":
-            x = ox + col * step_length + offset
-            y = oy
-        else:
-            x = ox
-            y = oy + col * step_length + offset
-
-        if self.cfg.up_axis == "z":
-            z = oz + row * step_height
-        elif self.cfg.up_axis == "y":
-            y = oy + row * step_height
-            z = oz
-        else:
-            x = ox + row * step_height
-            z = oz
-
+        x = ox + col * step_length + offset
+        y = oy
+        z = oz + row * step_height
         return (x, y, z)
 

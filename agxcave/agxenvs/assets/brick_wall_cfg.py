@@ -5,7 +5,7 @@ from typing import Literal
 from agxcave.agxenvs.utils.configclass import configclass
 from agxcave.agxenvs.assets import RigidBodyCfg, RigidBodyCollectionCfg, RigidBodyGeometryCfg
 from agxcave.agxenvs.assets.brick_wall import BrickWall
-
+from agxcave.agxenvs.assets import AssetBaseCfg
 
 @configclass
 class BrickWallCfg(RigidBodyCollectionCfg):
@@ -18,8 +18,6 @@ class BrickWallCfg(RigidBodyCollectionCfg):
     box_size: tuple[float, float, float] = (0.2, 0.1, 0.1)
     gap: float = 0.0
     origin: tuple[float, float, float] = (0.0, 0.0, 0.0)
-    wall_axis: Literal["x", "y"] = "x"
-    up_axis: Literal["z"] = "z"
     stagger: bool = True
     stagger_fraction: float = 0.5
 
@@ -39,7 +37,8 @@ class BrickWallCfg(RigidBodyCollectionCfg):
 if __name__ == "__main__":
 
     def build_scene():
-        brick_wall = BrickWall(BrickWallCfg())
+        brick_wall = BrickWall(BrickWallCfg(init_state=AssetBaseCfg.InitialStateCfg(pos=(0, 0, 3), rot=(0.0, 0.0, 0.74, 0.74))))
+        brick_wall.reset()
     from agxPythonModules.utils.environment import init_app, application, simulation
     init = init_app(name = __name__,
              scenes = [(build_scene, 1)])

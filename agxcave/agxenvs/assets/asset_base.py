@@ -16,6 +16,7 @@ class AssetBase:
 
     def __init__(self, cfg: AssetBaseCfg):
         self.cfg = cfg
+        # TODO: Remove
         self._body: agx.RigidBody = None
         # in actual code you'd defer initialize until the mesh stage,
         # but here we just call the stub immediately:

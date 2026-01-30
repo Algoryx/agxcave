@@ -4,6 +4,8 @@ import logging
 from typing import TYPE_CHECKING
 
 import agx
+import agxSDK
+from agxPythonModules.utils.environment import simulation
 
 from agxcave.agxenvs.assets.asset_base import AssetBase
 
@@ -22,6 +24,7 @@ class RigidBodyCollection(AssetBase):
     def __init__(self, cfg: RigidBodyCollectionCfg):
         self.assets: dict[str, RigidBody] = {}
         self.bodies: dict[str, agx.RigidBody] = {}
+        self._assembly = agxSDK.Assembly()
         super().__init__(cfg)
 
     def _initialize_impl(self) -> None:
@@ -35,7 +38,10 @@ class RigidBodyCollection(AssetBase):
             asset = cfg.class_type(cfg)
             self.assets[name] = asset
             self.bodies[name] = asset.body
-
+            self._assembly.add(asset.body)
+        
+        simulation().add(self._assembly)
+        # TODO Remove
         self._body = None
 
     def _create_visual(self) -> None:
@@ -61,3 +67,5 @@ class RigidBodyCollection(AssetBase):
             reset_fn = getattr(asset, "reset", None)
             if callable(reset_fn):
                 reset_fn()
+        self._assembly.setPosition(agx.Vec3(*self.cfg.init_state.pos))
+        self._assembly.setRotation(agx.Quat(*self.cfg.init_state.rot))
