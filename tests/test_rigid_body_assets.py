@@ -1,10 +1,18 @@
+import os
 import pytest
 
 from agxcave.agxenvs.assets import (
-    RigidBodyCfg,
+    BoxRigidBodyCfg,
+    SphereRigidBodyCfg,
+    CylinderRigidBodyCfg,
+    CapsuleRigidBodyCfg,
+    MeshRigidBodyCfg,
+    BoxRigidBody,
+    SphereRigidBody,
+    CylinderRigidBody,
+    CapsuleRigidBody,
+    MeshRigidBody,
     RigidBodyCollectionCfg,
-    RigidBodyGeometryCfg,
-    RigidBody,
     RigidBodyCollection,
     BrickWallCfg,
     BrickWall,
@@ -21,27 +29,87 @@ except Exception as exc:  # pragma: no cover
     ) from exc
 
 
-def test_rigid_body_box_creation(application):
-    cfg = RigidBodyCfg(
+def test_box_rigid_body_creation(application):
+    cfg = BoxRigidBodyCfg(
         name="box",
-        geometry=RigidBodyGeometryCfg(shape="box", size=(0.2, 0.3, 0.4)),
-        init_state=RigidBodyCfg.InitialStateCfg(pos=(1.0, 2.0, 3.0)),
+        size=(0.2, 0.3, 0.4),
+        init_state=BoxRigidBodyCfg.InitialStateCfg(pos=(1.0, 2.0, 3.0)),
     )
-    asset = RigidBody(cfg)
+    asset = BoxRigidBody(cfg)
 
     assert asset.body is not None
     assert asset.body.getName() == "box"
     assert len(asset.body.getGeometries()) == 1
 
 
-def test_rigid_body_collection_creation(application):
-    a_cfg = RigidBodyCfg(
-        name="a",
-        geometry=RigidBodyGeometryCfg(shape="sphere", radius=0.1),
+def test_sphere_rigid_body_creation(application):
+    cfg = SphereRigidBodyCfg(
+        name="sphere",
+        radius=0.1,
     )
-    b_cfg = RigidBodyCfg(
+    asset = SphereRigidBody(cfg)
+
+    assert asset.body is not None
+    assert asset.body.getName() == "sphere"
+    assert len(asset.body.getGeometries()) == 1
+
+
+def test_cylinder_rigid_body_creation(application):
+    cfg = CylinderRigidBodyCfg(
+        name="cylinder",
+        radius=0.05,
+        height=0.2,
+    )
+    asset = CylinderRigidBody(cfg)
+
+    assert asset.body is not None
+    assert asset.body.getName() == "cylinder"
+    assert len(asset.body.getGeometries()) == 1
+
+
+def test_capsule_rigid_body_creation(application):
+    cfg = CapsuleRigidBodyCfg(
+        name="capsule",
+        radius=0.04,
+        height=0.3,
+    )
+    asset = CapsuleRigidBody(cfg)
+
+    assert asset.body is not None
+    assert asset.body.getName() == "capsule"
+    assert len(asset.body.getGeometries()) == 1
+
+
+def test_mesh_rigid_body_creation(application):
+    mesh_path = os.path.join(
+        os.path.dirname(__file__),
+        "..",
+        "agxcave",
+        "agxenvs",
+        "assets",
+        "convex_stones",
+        "convex_rock2.obj",
+    )
+    cfg = MeshRigidBodyCfg(
+        name="mesh",
+        mesh_file=os.path.abspath(mesh_path),
+    )
+    asset = MeshRigidBody(cfg)
+
+    assert asset.body is not None
+    assert asset.body.getName() == "mesh"
+    assert len(asset.body.getGeometries()) == 1
+
+
+def test_rigid_body_collection_creation(application):
+    a_cfg = SphereRigidBodyCfg(
+        name="a",
+        radius=0.1,
+    )
+    b_cfg = CylinderRigidBodyCfg(
         name="b",
-        geometry=RigidBodyGeometryCfg(shape="cylinder", radius=0.05, height=0.2),
+        radius=0.05,
+        height=0.2,
     )
     cfg = RigidBodyCollectionCfg(
         rigid_bodies={"a": a_cfg, "b": b_cfg},

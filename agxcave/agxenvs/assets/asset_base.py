@@ -2,7 +2,7 @@
 # Inspired by IsaacLab: https://github.com/isaac-sim/IsaacLab
 from __future__ import annotations
 
-from typing import  TYPE_CHECKING
+from typing import TYPE_CHECKING
 
 import agx
 

@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from typing import TYPE_CHECKING
+from abc import ABC, abstractmethod
 
 import agx
 import agxCollide
@@ -11,13 +12,18 @@ from agxPythonModules.utils.environment import root, simulation
 from agxcave.agxenvs.assets.asset_base import AssetBase
 
 if TYPE_CHECKING:
-    from .rigid_body_cfg import RigidBodyCfg
+    from .rigid_body_cfg import (
+        RigidBodyCfg,
+        BoxRigidBodyCfg,
+        SphereRigidBodyCfg,
+        CylinderRigidBodyCfg,
+        CapsuleRigidBodyCfg,
+        MeshRigidBodyCfg,
+    )
 
 
-class RigidBody(AssetBase):
+class RigidBody(AssetBase, ABC):
     """Rigid body asset backed by a single agx.RigidBody."""
-
-    cfg: RigidBodyCfg
 
     def __init__(self, cfg: RigidBodyCfg):
         super().__init__(cfg)
@@ -27,6 +33,9 @@ class RigidBody(AssetBase):
 
         geom = self._build_geometry()
 
+        # TODO: How should materials be handeled...
+        # Now all the bodies gets its own material. Not very convinient
+        # when have a collection of the same bodies. And with CM etc...
         mat_name = f"mat_{self.cfg.name or 'rigid_body'}"
         self._mat = agx.Material(mat_name)
         self._mat.getBulkMaterial().setDensity(self.cfg.density)
@@ -46,27 +55,9 @@ class RigidBody(AssetBase):
         self._body = body
         sim.add(self._body)
 
+    @abstractmethod
     def _build_geometry(self) -> agxCollide.Geometry:
-        cfg = self.cfg.geometry
-        shape = cfg.shape
-
-        if shape == "box":
-            sx, sy, sz = cfg.size
-            shape_obj = agxCollide.Box(sx * 0.5, sy * 0.5, sz * 0.5)
-            return agxCollide.Geometry(shape_obj)
-        if shape == "sphere":
-            return agxCollide.Geometry(agxCollide.Sphere(cfg.radius))
-        if shape == "cylinder":
-            return agxCollide.Geometry(agxCollide.Cylinder(cfg.radius, cfg.height))
-        if shape == "capsule":
-            return agxCollide.Geometry(agxCollide.Capsule(cfg.radius, cfg.height))
-        if shape == "mesh":
-            if not cfg.mesh_file:
-                raise ValueError("RigidBody geometry 'mesh' requires mesh_file to be set.")
-            convex_shape = self._build_convex_shape(cfg.mesh_file, cfg.scale)
-            return agxCollide.Geometry(convex_shape)
-
-        raise ValueError(f"Unsupported rigid body geometry shape: {shape!r}")
+        raise NotImplementedError
 
     def _build_convex_shape(self, mesh_file: str, scale: tuple[float, float, float]) -> agxCollide.Convex:
         reader = agxIO.MeshReader()
@@ -106,3 +97,42 @@ class RigidBody(AssetBase):
         self._body.setVelocity(agx.Vec3(*self.cfg.init_state.lin_vel))
         self._body.setAngularVelocity(agx.Vec3(*self.cfg.init_state.ang_vel))
 
+
+class BoxRigidBody(RigidBody):
+    cfg: BoxRigidBodyCfg
+
+    def _build_geometry(self) -> agxCollide.Geometry:
+        sx, sy, sz = self.cfg.size
+        shape_obj = agxCollide.Box(sx * 0.5, sy * 0.5, sz * 0.5)
+        return agxCollide.Geometry(shape_obj)
+
+
+class SphereRigidBody(RigidBody):
+    cfg: SphereRigidBodyCfg
+
+    def _build_geometry(self) -> agxCollide.Geometry:
+        return agxCollide.Geometry(agxCollide.Sphere(self.cfg.radius))
+
+
+class CylinderRigidBody(RigidBody):
+    cfg: CylinderRigidBodyCfg
+
+    def _build_geometry(self) -> agxCollide.Geometry:
+        return agxCollide.Geometry(agxCollide.Cylinder(self.cfg.radius, self.cfg.height))
+
+
+class CapsuleRigidBody(RigidBody):
+    cfg: CapsuleRigidBodyCfg
+
+    def _build_geometry(self) -> agxCollide.Geometry:
+        return agxCollide.Geometry(agxCollide.Capsule(self.cfg.radius, self.cfg.height))
+
+
+class MeshRigidBody(RigidBody):
+    cfg: MeshRigidBodyCfg
+
+    def _build_geometry(self) -> agxCollide.Geometry:
+        if self.cfg.mesh_file is None:
+            raise ValueError("MeshRigidBody requires mesh_file to be set.")
+        convex_shape = self._build_convex_shape(self.cfg.mesh_file, self.cfg.scale)
+        return agxCollide.Geometry(convex_shape)

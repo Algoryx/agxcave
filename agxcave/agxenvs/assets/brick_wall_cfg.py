@@ -2,8 +2,10 @@ from __future__ import annotations
 
 from typing import Literal
 
+from dataclasses import _MISSING_TYPE
+
 from agxcave.agxenvs.utils.configclass import configclass
-from agxcave.agxenvs.assets import RigidBodyCfg, RigidBodyCollectionCfg, RigidBodyGeometryCfg
+from agxcave.agxenvs.assets import BoxRigidBodyCfg, RigidBodyCollectionCfg
 from agxcave.agxenvs.assets.brick_wall import BrickWall
 from agxcave.agxenvs.assets import AssetBaseCfg
 
@@ -11,7 +13,7 @@ from agxcave.agxenvs.assets import AssetBaseCfg
 class BrickWallCfg(RigidBodyCollectionCfg):
     """Config for a brick wall built from rigid body boxes."""
 
-    class_type: type = BrickWall
+    class_type: type | _MISSING_TYPE = BrickWall
 
     rows: int = 5
     cols: int = 10
@@ -25,9 +27,9 @@ class BrickWallCfg(RigidBodyCollectionCfg):
     color: tuple[float, float, float] = (0.7, 0.2, 0.2)
     motion_control: Literal["dynamics", "kinematics", "static"] = "dynamics"
 
-    def base_body_cfg(self) -> RigidBodyCfg:
-        return RigidBodyCfg(
-            geometry=RigidBodyGeometryCfg(shape="box", size=self.box_size),
+    def base_body_cfg(self) -> BoxRigidBodyCfg:
+        return BoxRigidBodyCfg(
+            size=self.box_size,
             density=self.density,
             color=self.color,
             motion_control=self.motion_control,
