@@ -72,7 +72,7 @@ class Pile(RigidBodyCollection):
         if self.logs_dict is None:
             self.logs_dict = {}
             for log in self:
-                self.logs_dict[log.rb.getName()] = log
+                self.logs_dict[log.body.getName()] = log
 
         return self.logs_dict
 
@@ -211,7 +211,7 @@ class Pile(RigidBodyCollection):
 
     def apply_material(self, material):
         for log in self:
-            for geom in log.rb.getGeometries():
+            for geom in log.body.getGeometries():
                 geom.setMaterial(material)
 
     def get_material(self, ref: str | None = None) -> agx.Material:
@@ -236,7 +236,7 @@ class Pile(RigidBodyCollection):
         self.set_position(np.add(self.position, delta_position))
         # Update position of every log rigidbody
         for log in self:
-            log.rb.setPosition(log.rb.getPosition() + agx.Vec3(*delta_position))
+            log.body.setPosition(log.body.getPosition() + agx.Vec3(*delta_position))
 
     def rotate(self, yaw=0):
         # Construct rotation matrix
@@ -247,14 +247,14 @@ class Pile(RigidBodyCollection):
 
         for log in self:
             # Rotate the log positions
-            initial_position = log.rb.getPosition()
+            initial_position = log.body.getPosition()
             new_position = rotation_matrix * (initial_position - pivot_point) + pivot_point
-            log.rb.setPosition(new_position)
+            log.body.setPosition(new_position)
 
             # Rotate the log angles
-            initial_rot = log.rb.getRotation()
+            initial_rot = log.body.getRotation()
             new_rot = initial_rot * rotation_matrix
-            log.rb.setRotation(new_rot)
+            log.body.setRotation(new_rot)
 
     def reset(self):
         # Take current position and yaw
@@ -271,10 +271,10 @@ class Pile(RigidBodyCollection):
             # Generate random x- and y- displacements
             dx, dy = 2 * (np.random.rand(2) - 0.5) * self.sigma_pos
             # Set position
-            log.rb.setPosition(agx.Vec3(x + dx, y + dy, z + dz))
+            log.body.setPosition(agx.Vec3(x + dx, y + dy, z + dz))
             # Set rotation
             random_deviation = 2 * (np.random.rand() - 0.5) * self.sigma_rot
-            log.rb.setRotation(
+            log.body.setRotation(
                 agx.EulerAngles(yaw + random_deviation, 0, 0, agx.EulerConvention.ZYXr)
             )
             # Add second diameter of log to counter, to prepare for next layer
@@ -285,7 +285,7 @@ class Pile(RigidBodyCollection):
         """Return mean speed of all logs"""
         speeds = []
         for log in self:
-            velocity = log.rb.getVelocity()
+            velocity = log.body.getVelocity()
             speeds.append(np.sqrt(np.sum(np.square(velocity))))
         return np.mean(speeds)
 

@@ -97,6 +97,10 @@ class RigidBody(AssetBase, ABC):
         self._body.setVelocity(agx.Vec3(*self.cfg.init_state.lin_vel))
         self._body.setAngularVelocity(agx.Vec3(*self.cfg.init_state.ang_vel))
 
+    @property
+    def body(self) -> agx.RigidBody:
+        return self._body
+
 
 class BoxRigidBody(RigidBody):
     cfg: BoxRigidBodyCfg

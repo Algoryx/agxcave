@@ -16,8 +16,6 @@ class AssetBase:
 
     def __init__(self, cfg):
         self.cfg = cfg
-        # TODO: Remove
-        self._body: agx.RigidBody = None
         # in actual code you'd defer initialize until the mesh stage,
         # but here we just call the stub immediately:
         self._initialize_impl()
@@ -49,7 +47,3 @@ class AssetBase:
     def get_material(self, ref: str | None = None) -> agx.Material:
         raise NotImplementedError("Must implement in subclass")
 
-    @property
-    def body(self) -> agx.RigidBody:
-        """Return the underlying AGX body (RigidBody or Articulation)."""
-        return self._body

@@ -33,19 +33,14 @@ class Log(RigidBody):
             cfg.color = color_distribution(variation=0.5)
         self.color = cfg.color
         super().__init__(cfg)
-        self.rb = self.body
 
     @abstractmethod
     def _build_geometry(self) -> agxCollide.Geometry:
         raise NotImplementedError
 
-    def get_rb(self):
-        """Return agx.RigidBody object"""
-        return self.body
-
     def reset(self):
         """Reset log, here means set velocities to 0"""
-        body = self.get_rb()
+        body = self.body
         if body is not None:
             body.setVelocity(agx.Vec3(0, 0, 0))
             body.setAngularVelocity(agx.Vec3(0, 0, 0))
@@ -86,7 +81,7 @@ class Log(RigidBody):
 
     def get_endpoints(self) -> Tuple[agx.Vec3, agx.Vec3]:
         """Return positions of log endpoints, in world frame"""
-        rb = self.get_rb()
+        rb = self.body
         center_position = rb.getPosition()
         # Get rotation quaternion
         rot_quat = rb.getTransform().getRotate()
