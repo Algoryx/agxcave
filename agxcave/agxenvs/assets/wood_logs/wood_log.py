@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from typing import Tuple, TYPE_CHECKING
+from typing import Tuple, TYPE_CHECKING, Optional
 from abc import abstractmethod
 import numpy as np
 
@@ -147,14 +147,17 @@ class MultiSkewLog(Log):
 
     def __init__(
         self,
+        cfg: Optional[WoodLogCfg] = None,
         num_boxes=2,
         **kwargs,
     ):
-        if "cfg" in kwargs:
-            cfg = kwargs["cfg"]
-            if cfg.num_boxes is None:
-                cfg.num_boxes = num_boxes
-        super().__init__(**kwargs)
+        if cfg is None:
+            cfg = kwargs.pop("cfg", None)
+        if cfg is None:
+            raise TypeError("MultiSkewLog requires cfg as a positional argument or keyword argument.")
+        if cfg.num_boxes is None:
+            cfg.num_boxes = num_boxes
+        super().__init__(cfg, **kwargs)
         self.skew = self.cfg.skew
 
     def _build_geometry(self) -> agxCollide.Geometry:
@@ -187,13 +190,16 @@ class TestLog(Log):
 
     def __init__(
         self,
+        cfg: Optional[WoodLogCfg] = None,
         **kwargs,
     ):
-        if "cfg" in kwargs:
-            cfg = kwargs["cfg"]
-            sigma = cfg.sigma
-            cfg.diameter = cfg.diameter * (1 + sigma * 2 * (np.random.rand() - 0.5))
-        super().__init__(**kwargs)
+        if cfg is None:
+            cfg = kwargs.pop("cfg", None)
+        if cfg is None:
+            raise TypeError("TestLog requires cfg as a positional argument or keyword argument.")
+        sigma = cfg.sigma
+        cfg.diameter = cfg.diameter * (1 + sigma * 2 * (np.random.rand() - 0.5))
+        super().__init__(cfg, **kwargs)
         # Add random part to diameter
         self.diameter = self.diameter * (1 + self.cfg.sigma * 2 * (np.random.rand() - 0.5))
 
@@ -207,9 +213,14 @@ class MeshLog(Log):
 
     def __init__(
         self,
+        cfg: Optional[WoodLogCfg] = None,
         **kwargs,
     ):
-        super().__init__(**kwargs)
+        if cfg is None:
+            cfg = kwargs.pop("cfg", None)
+        if cfg is None:
+            raise TypeError("MeshLog requires cfg as a positional argument or keyword argument.")
+        super().__init__(cfg, **kwargs)
         self.log_mesh = self.cfg.log_mesh
 
     def get_properties(self):
