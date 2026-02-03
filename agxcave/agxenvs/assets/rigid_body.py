@@ -1,9 +1,11 @@
 from __future__ import annotations
 
 from typing import TYPE_CHECKING
+from dataclasses import MISSING, _MISSING_TYPE
 from abc import ABC, abstractmethod
 
 import agx
+import agxSDK
 import agxCollide
 import agxIO
 import agxOSG
@@ -33,13 +35,11 @@ class RigidBody(AssetBase, ABC):
 
         geom = self._build_geometry()
 
-        # TODO: How should materials be handeled...
-        # Now all the bodies gets its own material. Not very convinient
-        # when have a collection of the same bodies. And with CM etc...
-        mat_name = f"mat_{self.cfg.name or 'rigid_body'}"
-        self._mat = agx.Material(mat_name)
+        mm: agxSDK.MaterialManager = simulation().getMaterialManager()
+        self._mat: agx.Material = mm.getMaterial(self.cfg.material_name)
+        if self._mat is None:
+            self._mat = agx.Material(self.cfg.material_name)
         self._mat.getBulkMaterial().setDensity(self.cfg.density)
-        geom.setMaterial(self._mat)
 
         body = agx.RigidBody(geom)
         if self.cfg.name is not None:
@@ -132,7 +132,8 @@ class MeshRigidBody(RigidBody):
     cfg: MeshRigidBodyCfg
 
     def _build_geometry(self) -> agxCollide.Geometry:
-        if self.cfg.mesh_file is None:
+        mesh_file = self.cfg.mesh_file
+        if mesh_file is None or isinstance(mesh_file, _MISSING_TYPE) or mesh_file is MISSING:
             raise ValueError("MeshRigidBody requires mesh_file to be set.")
-        convex_shape = self._build_convex_shape(self.cfg.mesh_file, self.cfg.scale)
+        convex_shape = self._build_convex_shape(mesh_file, self.cfg.scale)
         return agxCollide.Geometry(convex_shape)

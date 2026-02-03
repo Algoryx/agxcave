@@ -27,6 +27,7 @@ class RigidBodyCfg(AssetBaseCfg):
         ang_vel: tuple[float, float, float] = (0.0, 0.0, 0.0)
 
     class_type: type | _MISSING_TYPE = MISSING
+    material_name: str | _MISSING_TYPE = MISSING
 
     density: float = 1000.0
     color: tuple[float, float, float] = (0.7, 0.7, 0.7)
@@ -42,6 +43,7 @@ class BoxRigidBodyCfg(RigidBodyCfg):
 
     class_type: type | _MISSING_TYPE = BoxRigidBody
     size: tuple[float, float, float] = (1.0, 1.0, 1.0)
+    material_name = "BoxMaterial"
 
 
 @configclass
@@ -50,6 +52,7 @@ class SphereRigidBodyCfg(RigidBodyCfg):
 
     class_type: type | _MISSING_TYPE = SphereRigidBody
     radius: float = 0.5
+    material_name = "SphereMaterial"
 
 
 @configclass
@@ -59,6 +62,8 @@ class CylinderRigidBodyCfg(RigidBodyCfg):
     class_type: type | _MISSING_TYPE = CylinderRigidBody
     radius: float = 0.5
     height: float = 1.0
+    material_name = "CylinderMaterial"
+
 
 
 @configclass
@@ -68,6 +73,7 @@ class CapsuleRigidBodyCfg(RigidBodyCfg):
     class_type: type | _MISSING_TYPE = CapsuleRigidBody
     radius: float = 0.5
     height: float = 1.0
+    material_name = "CapsuleMaterial"
 
 
 @configclass
@@ -77,3 +83,4 @@ class MeshRigidBodyCfg(RigidBodyCfg):
     class_type: type | _MISSING_TYPE = MeshRigidBody
     mesh_file: str | _MISSING_TYPE = MISSING
     scale: tuple[float, float, float] = (1.0, 1.0, 1.0)
+    material_name = "MeshMaterial"

@@ -14,20 +14,21 @@ from .wood_log import Log
 @configclass
 class WoodLogCfg(RigidBodyCfg):
     class_type: type | _MISSING_TYPE = Log
-    diameter: float = MISSING
-    length: float = MISSING
-    color: List[float] | None = None
+    diameter: float = 0.4
+    length: float = 5.5
     num_boxes: int | None = None
+    color = (0.4, 0.2, 0.2)
     skew: float = 1.1
     sigma: float = 0.5
     log_mesh: int | None = None
     mesh_file: str | None = None
+    material_name = "LogMaterial"
 
 
 @configclass
 class LogPileCfg(RigidBodyCollectionCfg):
     class_type: type | _MISSING_TYPE = Pile
-    wood_log_cfg: WoodLogCfg = MISSING
+    wood_log_cfg: WoodLogCfg | _MISSING_TYPE = MISSING
 
     num_logs: int = 3
     yaw: float = 0.5 * np.pi

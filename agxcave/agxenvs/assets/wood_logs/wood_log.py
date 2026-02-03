@@ -195,7 +195,7 @@ class TestLog(Log):
             cfg.diameter = cfg.diameter * (1 + sigma * 2 * (np.random.rand() - 0.5))
         super().__init__(**kwargs)
         # Add random part to diameter
-        self.diameter = self.diameter * (1 + self.sigma * 2 * (np.random.rand() - 0.5))
+        self.diameter = self.diameter * (1 + self.cfg.sigma * 2 * (np.random.rand() - 0.5))
 
     def _build_geometry(self) -> agxCollide.Geometry:
         shape = agxCollide.Box(self.length / 2, self.diameter / 2, self.diameter / 2)

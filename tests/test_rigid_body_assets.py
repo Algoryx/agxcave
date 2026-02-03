@@ -147,8 +147,6 @@ def test_brick_wall_cfg_spawns(application):
         cols=3,
         box_size=(0.2, 0.1, 0.1),
         origin=(0.0, 0.0, 0.0),
-        wall_axis="x",
-        up_axis="z",
         stagger=True,
         stagger_fraction=0.5,
     )

@@ -14,7 +14,7 @@ class AssetBase:
     Base class for any mesh- or articulation-based asset.
     """
 
-    def __init__(self, cfg: AssetBaseCfg):
+    def __init__(self, cfg):
         self.cfg = cfg
         # TODO: Remove
         self._body: agx.RigidBody = None
