@@ -32,9 +32,9 @@ logger = logging.getLogger(__name__)
 def reset_asset_state_uniform(
     env,
     asset_cfg: SceneEntityCfg,
-    position_range: dict[str, tuple[float, float]] = None,
-    orientation_range: dict[str, tuple[float, float]] = None,
-    limit_range: dict[str, tuple[float, float]] = None,
+    position_range: dict[str, tuple[float, float]] | None = None,
+    orientation_range: dict[str, tuple[float, float]] | None = None,
+    limit_range: dict[str, tuple[float, float]] | None = None,
 ) -> None:
     """
     Reset the asset's position and orientation by sampling uniformly from given ranges.
@@ -104,7 +104,7 @@ def randomize_rock_density(
     density_range: tuple[float, float] = (1500.0, 3000.0),
 ) -> None:
     """
-    Pick density ∈ density_range, set it on rock’s bulk material, then call updateMassProperties().
+    Pick density ∈ density_range, set it on rock's bulk material, then call updateMassProperties().
     """
     rock = env.scene.assets[rock_cfg.name]
     chosen_density = random.uniform(density_range[0], density_range[1])
@@ -136,26 +136,34 @@ def randomize_excavator_configuration(
     excavator.setCmPosition(pos)
     excavator.setVelocity(agx.Vec3(0, 0, 0))
 
+
 def merge_scene_prop(env: ManagerBasedEnv, asset_cfg: SceneEntityCfg):
     asset = env.scene.assets[asset_cfg.name]
     if isinstance(asset, Articulation):
-        asset: Articulation
         asset.create_and_add_merged_body()
     else:
-        logger.warning("Trying to merge the scene asset: %s. Which is not Articulation asset. Ignoring", asset_cfg.name)
+        logger.warning(
+            "Trying to merge the scene asset: %s. Which is not Articulation asset. Ignoring",
+            asset_cfg.name,
+        )
+
 
 def split_scene_prop(env: ManagerBasedEnv, asset_cfg: SceneEntityCfg):
     asset = env.scene.assets[asset_cfg.name]
     if isinstance(asset, Articulation):
-        asset: Articulation
         asset.remove_merged_body()
     else:
-        logger.warning("Trying to split the scene asset: %s. Which is not Articulation asset. Ignoring", asset_cfg.name)
+        logger.warning(
+            "Trying to split the scene asset: %s. Which is not Articulation asset. Ignoring",
+            asset_cfg.name,
+        )
+
 
 def relax_system(env: ManagerBasedEnv, t: float):
     env.sim.setTimeStamp(0.0)
     env.sim.stepTo(t)
     env.sim.setTimeStamp(0.0)
+
 
 def reset_joints_from_range(
     env: ManagerBasedEnv,
