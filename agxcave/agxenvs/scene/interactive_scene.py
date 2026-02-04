@@ -19,8 +19,7 @@ from agxcave.agxenvs.sensors import SensorCfg, Sensor
 from agxcave.agxenvs.scene.materials.contact_material import ContactMaterial
 from agxcave.agxenvs.scene.materials.contact_material_cfg import ContactMaterialCfg
 from agxcave.agxenvs.terrains import TerrainModelCfg, TerrainModel
-from agxcave.agxenvs.utils.string import resolve_matching_names
-from agxcave.agxenvs.scene.gravity_cfg import UniformGravityFieldCfg, PointGravityFieldCfg, GravityFieldCfg
+from agxcave.agxenvs.scene.gravity_cfg import GravityFieldCfg
 
 if TYPE_CHECKING:
     from agxcave.agxenvs.scene import InteractiveSceneCfg
@@ -98,7 +97,7 @@ class InteractiveScene:
 
             # -------- gravity fields ----------------
             if isinstance(value, GravityFieldCfg):
-                gravity_cls = value.class_type 
+                gravity_cls = value.class_type
                 gravity = gravity_cls(value)
                 continue
 
