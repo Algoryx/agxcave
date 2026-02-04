@@ -1,30 +1,22 @@
-# Karam Daaboul | daaboul@fzi.de
-# Inspired by IsaacLab: https://github.com/isaac-sim/IsaacLab
 from __future__ import annotations
 
+from abc import ABC, abstractmethod
 from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:                # avoid circular import at runtime
     from .sensor_cfg import SensorCfg
 
 
-class Sensor:
+class Sensor(ABC):
     """
-    Lightweight analogue to AssetBase, but for virtual sensors.
-    Sub-classes create the actual AGX sensor (camera, lidar, …)
-    inside `_initialize_impl()` and expose data via `.data`.
+    Base class for implementing a sensor
     """
 
-    cfg: "SensorCfg"             # type hint for subclasses
-
-    def __init__(self, cfg: "SensorCfg"):
+    def __init__(self, cfg: SensorCfg,):
         self.cfg = cfg
         self._initialize_impl()  # delegate construction
 
-    # ---------------------------------------------------------------- #
-    # mandatory overrides by concrete sensor classes
-    # ---------------------------------------------------------------- #
-
+    @abstractmethod
     def _initialize_impl(self):
         """
         Sub-classes must build their AGX sensor here and store any
@@ -36,8 +28,7 @@ class Sensor:
     def update(self, dt: float = 0.0):
         pass
 
-    # concrete subclasses should expose the latest reading
-    # (tensor, ndarray, scalar, …) through this property
     @property
+    @abstractmethod
     def data(self):
         raise NotImplementedError
