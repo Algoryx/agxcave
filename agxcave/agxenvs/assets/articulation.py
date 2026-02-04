@@ -51,7 +51,7 @@ class Articulation(AssetBase):
         self.sim = simulation()
         self.tool: agx.RigidBody | EndEffector | None = None
         self.materials: dict[str, agx.Material] = {}
-        self._merged_body: agx.MergedBody = None
+        self._merged_body: agx.MergedBody | None = None
 
         # class for transforming constrained bodies according to joint angles
         self._rr = agxUtil.ReconfigureRequest()
@@ -77,21 +77,21 @@ class Articulation(AssetBase):
 
     def create_and_add_merged_body(self):
         '''
-        Creates a agx::MergedBody and adds all the bodies in the self._bodies list to that merged body
+        Creates a agx::MergedBody and adds all the bodies in the self._bodies list to it.
         '''
-        # assume that all bodies already as been added to the merged body. Re-adding it to the simulation
-        # will make the merged body active again
+        # assume that all bodies already as been added to the merged body.
+        # Re-adding it to the simulation will make the merged body active again
         if self._merged_body is not None:
             simulation().add(self._merged_body)
-        # A merged body has not been created yet. Make sure to add all the bodies in the articulation
-        # to a merged body that is merged with the parent body
+        # A merged body has not been created yet. Make sure to add all the bodies in the
+        # articulation to a merged body that is merged with the parent body
         else:
             self._merged_body = agx.MergedBody()
 
             pb = self._bodies[0]
             for rb in self._bodies[1:]:
-                # bodies can already be in a merged body. For example tracks. How should that be handled?
-                # for now only ignore
+                # bodies can already be in a merged body. For example tracks. How should that be
+                # handled? for now only ignore
                 if agx.MergedBody.get(rb) is None:
                     assert self._merged_body.add(agx.MergedBodyEmptyEdgeInteraction(rb, pb))
 
