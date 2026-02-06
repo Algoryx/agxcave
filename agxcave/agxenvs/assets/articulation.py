@@ -6,8 +6,6 @@ from __future__ import annotations
 
 import logging
 from typing import List, TYPE_CHECKING, Literal, Dict
-from collections.abc import Sequence
-import re
 
 import agx
 import agxUtil
@@ -33,8 +31,7 @@ class Articulation(AssetBase):
     Base for any multi-body AGX asset (Cart, Robot, …).
     Subclasses implement:
       - build(self, sim, cfg)  → should create bodies & joints and call
-           self._register_body(name, body)
-           self._register_joint(name, joint)
+           and then populate self._bodies / self._constraints
       - reset(self)            → put it back to its initial pose
     """
 
@@ -54,16 +51,14 @@ class Articulation(AssetBase):
         self.sim = simulation()
         self.tool: agx.RigidBody | EndEffector | None = None
         self.materials: dict[str, agx.Material] = {}
-        self.bodies = {}  # name -> agx.RigidBody
-        self.joints = {}  # name -> agx.Constraint
+        self._merged_body: agx.MergedBody | None = None
 
         # class for transforming constrained bodies according to joint angles
         self._rr = agxUtil.ReconfigureRequest()
         super().__init__(cfg)
 
     def _initialize_impl(self):
-        # call the subclass build; it must fill self.bodies & self.joints
-        raise NotImplementedError("Articulation subclasses must implement __initialize_impl()")
+        raise NotImplementedError("Articulation subclasses must implement _initialize_impl()")
 
     @property
     def openplx_result(self) -> agxOpenPLX.LoadResult:
@@ -79,6 +74,32 @@ class Articulation(AssetBase):
     def cache_body_transforms(self) -> None:
         self._body_transforms = [rb.getLocalTransform() for rb in self._bodies]
         self._assembly_transform = self._assembly.getFrame().getMatrix()  # type: ignore
+
+    def create_and_add_merged_body(self):
+        '''
+        Creates a agx::MergedBody and adds all the bodies in the self._bodies list to it.
+        '''
+        # assume that all bodies already as been added to the merged body.
+        # Re-adding it to the simulation will make the merged body active again
+        if self._merged_body is not None:
+            simulation().add(self._merged_body)
+        # A merged body has not been created yet. Make sure to add all the bodies in the
+        # articulation to a merged body that is merged with the parent body
+        else:
+            self._merged_body = agx.MergedBody()
+
+            pb = self._bodies[0]
+            for rb in self._bodies[1:]:
+                # bodies can already be in a merged body. For example tracks. How should that be
+                # handled? for now only ignore
+                if agx.MergedBody.get(rb) is None:
+                    assert self._merged_body.add(agx.MergedBodyEmptyEdgeInteraction(rb, pb))
+
+            simulation().add(self._merged_body)
+
+    def remove_merged_body(self):
+        if self._merged_body is not None:
+            simulation().remove(self._merged_body)
 
     def _collect_bodies(self) -> List[agx.RigidBody]:
         '''
@@ -226,30 +247,6 @@ class Articulation(AssetBase):
         """
         raise NotImplementedError("Articulation subclasses must implement reset()")
 
-    def find_bodies(
-        self, name_keys: str | Sequence[str], preserve_order: bool = False
-    ) -> tuple[list[int], list[str]]:
-        """Return (indices, names) of bodies whose names match `name_keys`."""
-        body_name_list = list(self.bodies.keys())
-        matched_names = _match_names(name_keys, body_name_list, preserve_order)
-        idxs = [body_name_list.index(n) for n in matched_names]
-        return idxs, matched_names
-
-    def find_joints(self, name_keys, preserve_order=False):
-        joint_name_list = list(self.joints.keys())
-        matched_names = _match_names(name_keys, joint_name_list, preserve_order)
-        idxs = [joint_name_list.index(n) for n in matched_names]
-        return idxs, matched_names
-
-    # ---- required by SceneEntityCfg ----------------------------------
-    @property
-    def body_names(self):
-        return list(self.bodies.keys())
-
-    @property
-    def num_bodies(self):
-        return len(self.bodies)
-
     @property
     def joint_names(self):
         return self.cfg.joint_names
@@ -269,27 +266,6 @@ class EndEffector:
 
         apply_material(self.material, self.body)
         agxOSG.createVisual(self.tool_tip, root(), 0.5)
-
-
-def _match_names(patterns, name_list, preserve_order):
-    if isinstance(patterns, str):
-        patterns = [patterns]
-    matched = []
-    for pat in patterns:
-        rx = re.compile(pat)
-        matched += [n for n in name_list if rx.fullmatch(n)]
-    if not preserve_order:
-        matched = sorted(set(matched), key=name_list.index)
-    else:
-        # uniquify but preserve the regex order
-        seen = set()
-        uniq = []
-        for n in matched:
-            if n not in seen:
-                uniq.append(n)
-                seen.add(n)
-        matched = uniq
-    return matched
 
 
 def reset_bodies(rbs: List[agx.RigidBody], ts: List[agx.AffineMatrix4x4]):

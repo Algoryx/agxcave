@@ -9,6 +9,7 @@ from dataclasses import fields, MISSING
 import logging
 
 import agx
+import agxSDK
 import agxOSG
 
 from agxcave.agxenvs.scene.scene_decorator import SceneDecorator
@@ -18,7 +19,7 @@ from agxcave.agxenvs.sensors import SensorCfg, Sensor
 from agxcave.agxenvs.scene.materials.contact_material import ContactMaterial
 from agxcave.agxenvs.scene.materials.contact_material_cfg import ContactMaterialCfg
 from agxcave.agxenvs.terrains import TerrainModelCfg, TerrainModel
-from agxcave.agxenvs.utils.string import resolve_matching_names
+from agxcave.agxenvs.scene.gravity_cfg import GravityFieldCfg
 
 if TYPE_CHECKING:
     from agxcave.agxenvs.scene import InteractiveSceneCfg
@@ -30,7 +31,7 @@ class InteractiveScene:
     def __init__(self, cfg: InteractiveSceneCfg, sim, app, root=None) -> None:
         """Initializes the scene with the provided configuration."""
 
-        self.sim = sim  # Global AGX simulation
+        self.sim: agxSDK.Simulation = sim  # Global AGX simulation
         self.app = app
         self.root = root
         self.cfg: InteractiveSceneCfg = cfg
@@ -94,6 +95,12 @@ class InteractiveScene:
                 self.contact_material_cfgs[name] = value
                 continue
 
+            # -------- gravity fields ----------------
+            if isinstance(value, GravityFieldCfg):
+                gravity_cls = value.class_type
+                gravity = gravity_cls(value)
+                continue
+
             logger.warning("skipping asset %r: %r", name, type(value))
 
     def _handle_contact_materials(self) -> None:
@@ -130,28 +137,16 @@ class InteractiveScene:
         """Return any asset by name."""
         return self.assets.get(name, None)
 
-    def getObject(self, name_or_pattern):
-        for asset in self.assets.values():
-            if hasattr(asset, "joints"):
-                names = resolve_matching_names(name_or_pattern, asset.joints)
-                if names:
-                    return asset.joints[names[0]]
-            if hasattr(asset, "bodies"):
-                names = resolve_matching_names(name_or_pattern, asset.bodies)
-                if names:
-                    return asset.bodies[names[0]]
-        return None
-
     def _create_target_frame_if_configured(self):
         """Create target frame visualization if target_position is configured"""
         # Create observer frame with just a name (simplest approach)
         self.target_frame = agx.ObserverFrame("target_frame")
-        
+
         # Set position using transform
         transform = agx.AffineMatrix4x4()
         transform.setTranslate(agx.Vec3(*self.cfg.target_position))
         self.target_frame.setTransform(transform)
-        
+
         # Add to simulation
         self.sim.add(self.target_frame)
         # Create visual representation with coordinate axes
