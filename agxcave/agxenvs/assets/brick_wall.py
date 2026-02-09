@@ -14,12 +14,6 @@ class BrickWall(RigidBodyCollection):
 
     def __init__(self, cfg: BrickWallCfg):
         super().__init__(cfg)
-        # TODO: can we have some utility that does this automagically?
-        # NOTE: In the Cfg files we do not want to use agx stuff.
-        # for example the agx.Vec3 etc. Because it will not be possible
-        # to configure with the hydra and config files?
-        # Also separate away AGX related stuff. But the implementation files
-        # it must be ok. So then we can do this sort of copying?
     
     def _initialize_impl(self) -> None:
         self.cfg.rigid_bodies = self._build_brick_cfgs()
@@ -54,6 +48,6 @@ class BrickWall(RigidBodyCollection):
         ox, oy, oz = self.cfg.origin
         x = ox + col * step_length + offset
         y = oy
-        z = oz + row * step_height
+        z = oz + step_height/2 + row * step_height
         return (x, y, z)
 
