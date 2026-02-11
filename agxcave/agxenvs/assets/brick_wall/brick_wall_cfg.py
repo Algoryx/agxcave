@@ -2,8 +2,6 @@ from __future__ import annotations
 
 from typing import Literal
 
-from dataclasses import _MISSING_TYPE
-
 from agxcave.agxenvs.utils.configclass import configclass
 from agxcave.agxenvs.assets.rigid_body_cfg import BoxRigidBodyCfg 
 from agxcave.agxenvs.assets.rigid_body_collection_cfg import RigidBodyCollectionCfg
@@ -14,7 +12,7 @@ from agxcave.agxenvs.assets.asset_cfg import AssetBaseCfg
 class BrickWallCfg(RigidBodyCollectionCfg):
     """Config for a brick wall built from rigid body boxes."""
 
-    class_type: type | _MISSING_TYPE = BrickWall
+    class_type: type[BrickWall] = BrickWall
 
     rows: int = 5
     cols: int = 10
