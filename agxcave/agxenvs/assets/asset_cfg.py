@@ -5,7 +5,6 @@
 from dataclasses import MISSING, _MISSING_TYPE
 
 from agxcave.agxenvs.utils.configclass import configclass
-from agxcave.agxenvs.assets.openplx_cfg import OpenplxCfg
 from .mesh_object import MeshObject
 
 @configclass

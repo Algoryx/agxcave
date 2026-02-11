@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from typing import Tuple, TYPE_CHECKING, Optional
+from typing import Tuple, TYPE_CHECKING
 from abc import abstractmethod
 import numpy as np
 
@@ -142,7 +142,7 @@ class MultiSkewLog(Log):
 
     def __init__(
         self,
-        cfg: Optional[WoodLogCfg] = None,
+        cfg: WoodLogCfg | None = None,
         num_boxes=2,
         **kwargs,
     ):
@@ -185,7 +185,7 @@ class TestLog(Log):
 
     def __init__(
         self,
-        cfg: Optional[WoodLogCfg] = None,
+        cfg: WoodLogCfg | None = None,
         **kwargs,
     ):
         if cfg is None:
@@ -208,7 +208,7 @@ class MeshLog(Log):
 
     def __init__(
         self,
-        cfg: Optional[WoodLogCfg] = None,
+        cfg: WoodLogCfg | None = None,
         **kwargs,
     ):
         if cfg is None:
