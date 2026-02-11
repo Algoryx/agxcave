@@ -2,7 +2,6 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
-import agx
 from agxcave.agxenvs.assets.rigid_body_collection import RigidBodyCollection
 
 if TYPE_CHECKING:
@@ -12,9 +11,6 @@ if TYPE_CHECKING:
 class BrickWall(RigidBodyCollection):
     """RigidBodyCollection that spawns a staggered brick wall."""
 
-    def __init__(self, cfg: BrickWallCfg):
-        super().__init__(cfg)
-    
     def _initialize_impl(self) -> None:
         self.cfg.rigid_bodies = self._build_brick_cfgs()
         super()._initialize_impl()

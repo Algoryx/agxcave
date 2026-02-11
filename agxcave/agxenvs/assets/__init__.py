@@ -1,6 +1,3 @@
-# Karam Daaboul | daaboul@fzi.de
-# Inspired by IsaacLab: https://github.com/isaac-sim/IsaacLab
-
 from .asset_cfg import AssetBaseCfg, MeshObjectCfg
 from .articulation_cfg import ArticulationCfg
 from .articulation import Articulation
@@ -23,5 +20,5 @@ from .rigid_body import (
 )
 from .rigid_body_collection_cfg import RigidBodyCollectionCfg
 from .rigid_body_collection import RigidBodyCollection
-from .brick_wall_cfg import BrickWallCfg
-from .brick_wall import BrickWall
+from .brick_wall.brick_wall_cfg import BrickWallCfg
+from .brick_wall.brick_wall import BrickWall

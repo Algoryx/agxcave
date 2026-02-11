@@ -5,9 +5,10 @@ from typing import Literal
 from dataclasses import _MISSING_TYPE
 
 from agxcave.agxenvs.utils.configclass import configclass
-from agxcave.agxenvs.assets import BoxRigidBodyCfg, RigidBodyCollectionCfg
-from agxcave.agxenvs.assets.brick_wall import BrickWall
-from agxcave.agxenvs.assets import AssetBaseCfg
+from agxcave.agxenvs.assets.rigid_body_cfg import BoxRigidBodyCfg 
+from agxcave.agxenvs.assets.rigid_body_collection_cfg import RigidBodyCollectionCfg
+from agxcave.agxenvs.assets.brick_wall.brick_wall import BrickWall
+from agxcave.agxenvs.assets.asset_cfg import AssetBaseCfg
 
 @configclass
 class BrickWallCfg(RigidBodyCollectionCfg):

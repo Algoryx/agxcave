@@ -27,9 +27,6 @@ if TYPE_CHECKING:
 class RigidBody(AssetBase, ABC):
     """Rigid body asset backed by a single agx.RigidBody."""
 
-    def __init__(self, cfg: RigidBodyCfg):
-        super().__init__(cfg)
-
     def _initialize_impl(self) -> None:
         sim = simulation()
 

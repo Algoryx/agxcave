@@ -14,7 +14,7 @@ class AssetBase:
     Base class for any mesh- or articulation-based asset.
     """
 
-    def __init__(self, cfg):
+    def __init__(self, cfg: AssetBaseCfg):
         self.cfg = cfg
         # in actual code you'd defer initialize until the mesh stage,
         # but here we just call the stub immediately:
