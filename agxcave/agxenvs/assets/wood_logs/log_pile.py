@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 import operator
-from typing import Dict, Iterator, Sequence, TYPE_CHECKING
+from typing import Iterator, Sequence, TYPE_CHECKING
 import random
 
 import numpy as np
@@ -23,7 +23,7 @@ class Pile(RigidBodyCollection):
     """Pile base class"""
 
     cfg: LogPileCfg
-    logs_dict: Dict[str, Log] | None
+    logs_dict: dict[str, Log] | None
     yaw: float
     position: Sequence[float]
     sim: agxSDK.Simulation
@@ -100,7 +100,7 @@ class Pile(RigidBodyCollection):
             log.set_properties(src.get_properties())
         return pile_obj
 
-    def _build_log_cfgs(self) -> Dict[str, "WoodLogCfg"]:
+    def _build_log_cfgs(self) -> dict[str, "WoodLogCfg"]:
         cfgs = {}
         x, y, z = self.position
         dz = 0.0

@@ -46,4 +46,3 @@ class BrickWall(RigidBodyCollection):
         y = oy
         z = oz + step_height/2 + row * step_height
         return (x, y, z)
-

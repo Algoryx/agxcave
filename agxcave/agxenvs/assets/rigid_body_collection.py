@@ -37,7 +37,7 @@ class RigidBodyCollection(AssetBase):
             self.assets[name] = asset
             self.bodies[name] = asset.body
             self._assembly.add(asset.body)
-        
+
         simulation().add(self._assembly)
         # TODO Remove
         self._body = None

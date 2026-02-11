@@ -3,7 +3,11 @@ import numpy as np
 # Distributions are mappings from random values in [0, 1) to desired ranges
 
 
-def color_distribution(mean_color=(0.5, 0.5, 0.5), variation=0.1, random_list=None) -> tuple[float, float, float]:
+def color_distribution(
+    mean_color=(0.5, 0.5, 0.5),
+    variation=0.1,
+    random_list=None,
+) -> tuple[float, float, float]:
     """Return distribution of colors
 
     Args:

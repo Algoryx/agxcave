@@ -1,4 +1,4 @@
-from typing import List, Sequence
+from typing import Sequence
 from dataclasses import MISSING, _MISSING_TYPE
 import numpy as np
 
