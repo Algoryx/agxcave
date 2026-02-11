@@ -2,12 +2,10 @@
 # Viktor Wiberg | viktor.wiberg@algoryx.com
 # Inspired by IsaacLab: https://github.com/isaac-sim/IsaacLab
 
-from dataclasses import MISSING
+from dataclasses import MISSING, _MISSING_TYPE
 
 from agxcave.agxenvs.utils.configclass import configclass
-from agxcave.agxenvs.assets.openplx_cfg import OpenplxCfg
-from .mesh_object import MeshObject
-
+from agxcave.agxenvs.assets.mesh_object import MeshObject
 
 @configclass
 class AssetBaseCfg:
@@ -15,10 +13,11 @@ class AssetBaseCfg:
     In real code this would include init_state, etc.
     """
     # must point to your Python class that spawns it
-    class_type: type = MISSING
+    class_type: type | _MISSING_TYPE = MISSING
 
     name: str | None = None
 
+    # TODO: This should be placed outside of this class?
     @configclass
     class InitialStateCfg:
         """
@@ -34,7 +33,7 @@ class AssetBaseCfg:
 class MeshObjectCfg(AssetBaseCfg):
 
     """Config for any convex-mesh rigid object."""
-    mesh_file: str = MISSING 
+    mesh_file: str | _MISSING_TYPE = MISSING
     """Path to the .obj/.ply/.stl file defining this body."""
 
     scale: tuple[float, float, float] = (1.0, 1.0, 1.0)
@@ -43,7 +42,7 @@ class MeshObjectCfg(AssetBaseCfg):
     density: float = 1000.0
     """Material density (kg/m³)."""
 
-    class_type: type = MeshObject
+    class_type: type | _MISSING_TYPE = MeshObject
     """Points the spawner to our MeshObject class."""
 
     color: tuple[float, float, float] = (0.7, 0.7, 0.7)

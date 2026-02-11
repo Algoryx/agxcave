@@ -2,7 +2,7 @@
 # Inspired by IsaacLab: https://github.com/isaac-sim/IsaacLab
 from __future__ import annotations
 
-from typing import  TYPE_CHECKING
+from typing import TYPE_CHECKING
 
 import agx
 
@@ -16,7 +16,6 @@ class AssetBase:
 
     def __init__(self, cfg: AssetBaseCfg):
         self.cfg = cfg
-        self._body = None
         # in actual code you'd defer initialize until the mesh stage,
         # but here we just call the stub immediately:
         self._initialize_impl()
@@ -48,7 +47,3 @@ class AssetBase:
     def get_material(self, ref: str | None = None) -> agx.Material:
         raise NotImplementedError("Must implement in subclass")
 
-    @property
-    def body(self):
-        """Return the underlying AGX body (RigidBody or Articulation)."""
-        return self._body

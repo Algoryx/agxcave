@@ -1,18 +1,17 @@
 from __future__ import annotations
 
 import operator
-from typing import Dict, Iterator, Sequence, TYPE_CHECKING
+from typing import Iterator, Sequence, TYPE_CHECKING
 import random
 
 import numpy as np
 import agx
 import agxSDK
-import agxOSG
 import agxRender
 
-from agxPythonModules.utils.environment import simulation, root
+from agxPythonModules.utils.environment import simulation
 
-from agxcave.agxenvs.assets.asset_base import AssetBase
+from agxcave.agxenvs.assets.rigid_body_collection import RigidBodyCollection
 from agxcave.agxenvs.assets.wood_logs.wood_log import log_info_dtype, pile_info_dtype
 from agxcave.agxenvs.assets.wood_logs.wood_log import Log
 
@@ -20,11 +19,11 @@ if TYPE_CHECKING:
     from agxcave.agxenvs.assets.wood_logs.log_pile_cfg import LogPileCfg
 
 
-class Pile(AssetBase):
+class Pile(RigidBodyCollection):
     """Pile base class"""
 
     cfg: LogPileCfg
-    logs_dict: Dict[str, Log] | None
+    logs_dict: dict[str, Log] | None
     yaw: float
     position: Sequence[float]
     sim: agxSDK.Simulation
@@ -35,10 +34,7 @@ class Pile(AssetBase):
         super().__init__(cfg)
 
     def _initialize_impl(self):
-
-        # Array for storing logs
         self.logs_dict = None
-
         self.assembly = None
 
         self.sigma_pos = self.cfg.sigma_pos
@@ -47,11 +43,12 @@ class Pile(AssetBase):
         self.set_position(self.cfg.position)
         self.set_yaw(self.cfg.yaw)
 
-        self.logs = self.from_log_class()
-        self._log_material = agx.Material('wood_log_material')
-        self.apply_material(self._log_material)
+        self.cfg.rigid_bodies = self._build_log_cfgs()
+        super()._initialize_impl()
 
-        self._add_to_simulation()
+        self.logs = list(self.assets.values())
+        self._log_material = agx.Material("wood_log_material")
+        self.apply_material(self._log_material)
         self.reset()
 
     def __iter__(self) -> Iterator[Log]:
@@ -75,23 +72,47 @@ class Pile(AssetBase):
         if self.logs_dict is None:
             self.logs_dict = {}
             for log in self:
-                self.logs_dict[log.rb.getName()] = log
+                self.logs_dict[log.body.getName()] = log
 
         return self.logs_dict
 
     @classmethod
     def from_list(cls, log_list):
-        """Return a Pile from a list of logs"""
-        pile_obj = cls()
-        pile_obj.logs = log_list
+        """Return a Pile from a list of logs (spawns new logs with same properties)."""
+        if not log_list:
+            raise ValueError("from_list requires at least one log.")
+
+        from .log_pile_cfg import LogPileCfg
+
+        base_cfg = log_list[0].cfg.copy()
+        pile_cfg = LogPileCfg(
+            wood_log_cfg=base_cfg,
+            num_logs=len(log_list),
+        )
+        pile_cfg.rigid_bodies = {}
+        for i, log in enumerate(log_list):
+            cfg = log.cfg.copy()
+            cfg.name = f"Log_{i:05d}"
+            pile_cfg.rigid_bodies[cfg.name] = cfg
+
+        pile_obj = cls(pile_cfg)
+        for log, src in zip(pile_obj.logs, log_list):
+            log.set_properties(src.get_properties())
         return pile_obj
 
-    def from_log_class(self):
-        """Return a Pile from a log_class, kwargs and num_logs"""
-
-        cfg = self.cfg
-        log_class = cfg.wood_log_cfg.class_type
-        return [log_class(cfg.wood_log_cfg) for _ in range(cfg.num_logs)]
+    def _build_log_cfgs(self) -> dict[str, "WoodLogCfg"]:
+        cfgs = {}
+        x, y, z = self.position
+        dz = 0.0
+        for i in range(self.cfg.num_logs):
+            log_cfg = self.cfg.wood_log_cfg.copy()
+            log_cfg.name = f"Log_{i:05d}"
+            dz += log_cfg.diameter / 2
+            log_cfg.init_state.pos = (x, y, z + dz)
+            log_cfg.init_state.rot = (1.0, 0.0, 0.0, 0.0)
+            dz += log_cfg.diameter / 2
+            cfgs[log_cfg.name] = log_cfg
+        return cfgs
 
     @classmethod
     def from_file(cls, filename):
@@ -99,30 +120,31 @@ class Pile(AssetBase):
         # Load pile info, as a dict and a list of (class, kwargs) tuples
         pile_info_dict, log_class_and_kwargs_list = load_pile_info(filename)
 
-        # Create a pile object
-        pile_obj = pile_info_dict["pile_type"]()
+        from .log_pile_cfg import LogPileCfg
 
-        # Create logs and add to pile
-        for log_class, log_kwargs in log_class_and_kwargs_list:
-            log = log_class(**log_kwargs)
-            pile_obj.logs.append(log)
+        if not log_class_and_kwargs_list:
+            raise ValueError("No logs found in file.")
+
+        first_cfg = log_class_and_kwargs_list[0][1].copy()
+        pile_cfg = LogPileCfg(
+            wood_log_cfg=first_cfg,
+            num_logs=len(log_class_and_kwargs_list),
+        )
+        pile_cfg.rigid_bodies = {}
+        for i, (_, log_cfg, _) in enumerate(log_class_and_kwargs_list):
+            cfg = log_cfg.copy()
+            cfg.name = f"Log_{i:05d}"
+            pile_cfg.rigid_bodies[cfg.name] = cfg
+
+        pile_obj = cls(pile_cfg)
+        for log, (_, _, transform) in zip(pile_obj.logs, log_class_and_kwargs_list):
+            log.body.setTransform(transform)
 
         return pile_obj
 
-    def _add_to_simulation(self):
-        """Create pile in simulation"""
-        # Go through pile to create logs
-        for i, log in enumerate(self):
-            log.rb.setName(f"Log_{i:05d}")
-            self.sim.add(log.rb)
-
-
     def _create_visual(self):
-        for log in self:
-            if log.visual is None:
-                log.visual = agxOSG.createVisual(log.rb, root())  # type: ignore
-                r, g, b = log.color
-                agxOSG.setDiffuseColor(log.visual, agxRender.Color(r, g, b))
+        # Visuals are created by each rigid body asset.
+        pass
 
     def save(self, filename, info_dict={}):
         """
@@ -189,7 +211,7 @@ class Pile(AssetBase):
 
     def apply_material(self, material):
         for log in self:
-            for geom in log.rb.getGeometries():
+            for geom in log.body.getGeometries():
                 geom.setMaterial(material)
 
     def get_material(self, ref: str | None = None) -> agx.Material:
@@ -214,7 +236,7 @@ class Pile(AssetBase):
         self.set_position(np.add(self.position, delta_position))
         # Update position of every log rigidbody
         for log in self:
-            log.rb.setPosition(log.rb.getPosition() + agx.Vec3(*delta_position))
+            log.body.setPosition(log.body.getPosition() + agx.Vec3(*delta_position))
 
     def rotate(self, yaw=0):
         # Construct rotation matrix
@@ -225,14 +247,14 @@ class Pile(AssetBase):
 
         for log in self:
             # Rotate the log positions
-            initial_position = log.rb.getPosition()
+            initial_position = log.body.getPosition()
             new_position = rotation_matrix * (initial_position - pivot_point) + pivot_point
-            log.rb.setPosition(new_position)
+            log.body.setPosition(new_position)
 
             # Rotate the log angles
-            initial_rot = log.rb.getRotation()
+            initial_rot = log.body.getRotation()
             new_rot = initial_rot * rotation_matrix
-            log.rb.setRotation(new_rot)
+            log.body.setRotation(new_rot)
 
     def reset(self):
         # Take current position and yaw
@@ -249,10 +271,10 @@ class Pile(AssetBase):
             # Generate random x- and y- displacements
             dx, dy = 2 * (np.random.rand(2) - 0.5) * self.sigma_pos
             # Set position
-            log.rb.setPosition(agx.Vec3(x + dx, y + dy, z + dz))
+            log.body.setPosition(agx.Vec3(x + dx, y + dy, z + dz))
             # Set rotation
             random_deviation = 2 * (np.random.rand() - 0.5) * self.sigma_rot
-            log.rb.setRotation(
+            log.body.setRotation(
                 agx.EulerAngles(yaw + random_deviation, 0, 0, agx.EulerConvention.ZYXr)
             )
             # Add second diameter of log to counter, to prepare for next layer
@@ -263,7 +285,7 @@ class Pile(AssetBase):
         """Return mean speed of all logs"""
         speeds = []
         for log in self:
-            velocity = log.rb.getVelocity()
+            velocity = log.body.getVelocity()
             speeds.append(np.sqrt(np.sum(np.square(velocity))))
         return np.mean(speeds)
 
@@ -339,8 +361,8 @@ def load_pile_info(filename):
     # Loop log_info
     log_class_and_kwargs_list = []
     for i in range(num_logs):
-        log_class, log_kwargs = process_log_info(log_info[i])
-        log_class_and_kwargs_list.append((log_class, log_kwargs))
+        log_class, log_cfg, log_transform = process_log_info(log_info[i])
+        log_class_and_kwargs_list.append((log_class, log_cfg, log_transform))
 
     return pile_info_dict, log_class_and_kwargs_list
 

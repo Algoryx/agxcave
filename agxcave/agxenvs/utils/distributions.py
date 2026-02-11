@@ -1,10 +1,13 @@
-from typing import List
 import numpy as np
 
 # Distributions are mappings from random values in [0, 1) to desired ranges
 
 
-def color_distribution(mean_color=(0.5, 0.5, 0.5), variation=0.1, random_list=None) -> List[float]:
+def color_distribution(
+    mean_color=(0.5, 0.5, 0.5),
+    variation=0.1,
+    random_list=None,
+) -> tuple[float, float, float]:
     """Return distribution of colors
 
     Args:
@@ -13,7 +16,7 @@ def color_distribution(mean_color=(0.5, 0.5, 0.5), variation=0.1, random_list=No
       random_list (None) set random values explicitly as [r1, r2, r3] list
 
     Return:
-      List (r, g, b)
+      Tuple (r, g, b)
     """
     mean_color = np.array(mean_color, dtype=float)
 
@@ -28,4 +31,4 @@ def color_distribution(mean_color=(0.5, 0.5, 0.5), variation=0.1, random_list=No
     color = mean_color + variation * (random_list - 0.5)
     color = np.clip(color, 0.0, 1.0)
 
-    return color.tolist()
+    return tuple(*color.tolist())
