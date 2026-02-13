@@ -1,14 +1,16 @@
-# Viktor Wiberg | viktor.wiberg@algoryx.com
-
 from pathlib import Path
 from typing import Literal, ClassVar
 
 from agxcave.agxenvs.utils.configclass import configclass
 from agxcave.agxenvs.assets.openplx_cfg import OpenplxCfg
+from agxcave.agxenvs.common import ViewerCfg
 from agxcave.agxenvs.assets import ArticulationCfg
 from agxcave.agxenvs.assets.KomatsuExcavator.komatsu_excavator import KomatsuExcavator
-
-from agxcave.agxenvs.common import ViewerCfg
+from agxcave.agxenvs.control.controllers import (
+    ImplicitJointControllerCfg,
+    DelayedImplicitJointControllerCfg,
+    MimicJointControllerCfg,
+)
 
 
 ExcavatorControlModels = Literal[
@@ -27,69 +29,121 @@ class KomatsuExcavatorCfg(ArticulationCfg):
     # Removes walls and windows from the cabin for better visibility.
     clean_cabin: bool = False
 
-    joint_names: tuple[str, ...] = ("boom", "arm", "bucket_curl", "bucket_rot", "bucket_tilt")
+    joint_names: tuple[str, ...] = (
+        "boom_right_hinge_joint",
+        "boom_left_hinge_joint",
+        "boom_right_prismatic_joint",
+        "boom_left_prismatic_joint",
+        "arm_hinge_joint",
+        "arm_prismatic_joint",
+        "bucket_curl_hinge_joint",
+        "bucket_curl_prismatic_joint",
+        "bucket_rot_hinge_joint",
+        "bucket_right_tilt_prismatic_joint",
+        "bucket_left_tilt_prismatic_joint",
+    )
+
+    # Used to map hinge command to prismatics
+    hinge_to_prismatic: dict[str, str] = {
+        "boom_right_hinge_joint": "boom_right_prismatic_joint",
+        "boom_left_hinge_joint": "boom_left_prismatic_joint",
+        "arm_hinge_joint": "arm_prismatic_joint",
+        "bucket_curl_hinge_joint": "bucket_curl_prismatic_joint",
+    }
 
     # Connects OpenPLX model to agx
     plx_cfg = OpenplxCfg(
         bundle_name="excavator",
         signal_interface_name="signal_interface",
-        joint_to_plx_joints={
-            "boom": (
-                "boom_right_hinge_joint",
-                "boom_left_hinge_joint",
-                "boom_right_prismatic_joint",
-                "boom_left_prismatic_joint",
-            ),
-            "arm": (
-                "arm_hinge_joint",
-                "arm_prismatic_joint",
-            ),
-            "bucket_curl": (
-                "bucket_curl_hinge_joint",
-                "bucket_curl_prismatic_joint",
-            ),
-            "bucket_rot": ("bucket_rot_hinge_joint",),
-            "bucket_tilt": (
-                "bucket_right_tilt_prismatic_joint",
-                "bucket_left_tilt_prismatic_joint",
-            ),
-        },
-
-        joint_scale={
-            "boom_right_hinge_joint": -1.0,
-            "bucket_right_tilt_prismatic_joint": -1.0,
-            "bucket_curl_hinge_joint": -1.0
-        },
         joint_offset={
-            "boom_left_hinge_joint": 0.47979002320337905,
-            "boom_right_hinge_joint": 0.47979002320337905,
-            "arm_hinge_joint": -1.6368110668446803,
-            "bucket_curl_hinge_joint": -0.8327670103859011
+            "arm_hinge_joint": -1.636811,
+            "boom_left_hinge_joint": 0.479787,
+            "boom_right_hinge_joint": 0.479787,
+            "bucket_curl_hinge_joint": 0.008209,
         },
     )
 
-    def __post_init__(self) -> None:
-        if self.plx_cfg.model_path is None:
-            self.plx_cfg.model_path = (
-                Path(__file__).parent / f"openPLX/{self.plx_model_name}.openplx"
-            )
-
-
-KOMATSU_EXCAVATOR_CFG = KomatsuExcavatorCfg(
-    init_state=ArticulationCfg.InitialStateCfg(
+    init_state = ArticulationCfg.InitialStateCfg(
         joint_pos={
-            "boom": 0.15,
-            "arm": 0.4,
-            "bucket_curl": 0.0,
-            "bucket_rot": 0.0,
-            "bucket_tilt": 0.0,
+            "boom_left_hinge_joint": 0.5,
+            "boom_right_hinge_joint": 0.5,
+            "arm_hinge_joint": -1.5,
+            "bucket_curl_hinge_joint": -1.0,
         },
-        prefer="prismatic",
+    )
+
+    controllers = {
+        "boom_right_prismatic_joint": DelayedImplicitJointControllerCfg(
+            min_delay=9,  # 0.15 s at 60 Hz
+            max_delay=18,  # 0.30 s at 60 Hz
+        ),
+        "boom_left_prismatic_joint": MimicJointControllerCfg(
+            mimic="boom_right_prismatic_joint",
+        ),
+        "arm_prismatic_joint": DelayedImplicitJointControllerCfg(
+            min_delay=8,  # 0.13 s at 60 Hz
+            max_delay=13,  # 0.22 s at 60 Hz
+        ),
+        "bucket_curl_prismatic_joint": DelayedImplicitJointControllerCfg(
+            min_delay=6,  # 0.10 s at 60 Hz
+            max_delay=9,  # 0.15 s at 60 Hz
+        ),
+        "bucket_rot_hinge_joint": DelayedImplicitJointControllerCfg(
+            min_delay=0,  # TODO
+            max_delay=0,
+        ),
+        "bucket_right_tilt_prismatic_joint": DelayedImplicitJointControllerCfg(
+            min_delay=0,  # TODO
+            max_delay=0,
+        ),
+        "bucket_left_tilt_prismatic_joint": MimicJointControllerCfg(
+            mimic="bucket_right_tilt_prismatic_joint",
+            control_sign=-1.0,  # NOTE
+        ),
+    }
+
+    # Polynomial coefficients for kinematic mapping from hinge angle -> prismatic position.
+    # Only active when use_kinematic_mapping is true and model is PrismaticVelocityExcavator.
+    use_kinematic_mapping: bool = True
+    # Coeffs found by fitting data generated from the OpenPLX excavator model using
+    # scripts/excavator_model/{excavator_track_kinematics, excavator_kinematics_polyfit}.
+    kinematics_poly_coeffs: dict[str, tuple[float, ...]] | None = {
+        "boom_right_hinge_joint": (-0.22304134, 0.48563857, -0.00870497, -0.07801982, 0.01309348),
+        "boom_left_hinge_joint": (-0.22304134, 0.48563857, -0.00870497, -0.07801982, 0.01309348),
+        "arm_hinge_joint": (-0.7056808, 0.23935628, 0.74112597, 0.23927621, 0.02245433),
+        "bucket_curl_hinge_joint": (0.00346087, -0.43516196, 0.05515209, 0.0906984,  0.01771411),
+    }
+
+    def set_model(self, model_name: ExcavatorControlModels) -> None:
+        self.plx_model_name = model_name
+        self.plx_cfg.model_path = Path(__file__).parent / f"openPLX/{self.plx_model_name}.openplx"
+
+    def __post_init__(self) -> None:
+        self.set_model(self.plx_model_name)
+
+
+KOMATSU_EXCAVATOR_CFG = KomatsuExcavatorCfg()
+""" Configuration for the real komatsu excavator with hinge commands -> prismatic actuators"""
+
+
+HINGE_KOMATSU_EXCAVATOR_CFG: KomatsuExcavatorCfg = KOMATSU_EXCAVATOR_CFG.copy()
+HINGE_KOMATSU_EXCAVATOR_CFG.set_model("HingeVelocityExcavator")
+HINGE_KOMATSU_EXCAVATOR_CFG.use_kinematic_mapping = False
+HINGE_KOMATSU_EXCAVATOR_CFG.controllers = {
+    "boom_right_hinge_joint": ImplicitJointControllerCfg(),
+    "boom_left_hinge_joint": MimicJointControllerCfg(mimic="boom_right_hinge_joint"),
+    "arm_hinge_joint": ImplicitJointControllerCfg(),
+    "bucket_curl_hinge_joint": ImplicitJointControllerCfg(),
+    "bucket_rot_hinge_joint": ImplicitJointControllerCfg(),
+    "bucket_right_tilt_prismatic_joint": ImplicitJointControllerCfg(),
+    "bucket_left_tilt_prismatic_joint": MimicJointControllerCfg(
+        mimic="bucket_right_tilt_prismatic_joint",
+        control_sign=-1.0,
     ),
-)
+}
+""" Simplified configuration with direct hinge commands and no delays"""
 
 
-# Camera configuration for a view from the cabin, like an operator would see it.
 VIEWER_CABIN_CFG = ViewerCfg(
     origin_type="asset_body",
     body_name=f"{KOMATSU_EXCAVATOR_CFG.plx_model_name}.Body",
@@ -98,7 +152,4 @@ VIEWER_CABIN_CFG = ViewerCfg(
     up=(0, 0, 1),
     fov=80,
 )
-
-
-if __name__ == "__main__":
-    print(KomatsuExcavatorCfg.plx_model_name)
+""" Camera configuration for a view from the cabin, like an operator would see it. """

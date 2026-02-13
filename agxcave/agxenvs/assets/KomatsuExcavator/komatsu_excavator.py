@@ -5,7 +5,12 @@ from __future__ import annotations
 
 import os
 import logging
-from typing import TYPE_CHECKING, List, Dict
+from typing import TYPE_CHECKING
+from collections.abc import Callable
+from dataclasses import dataclass
+from functools import cached_property
+from numpy.polynomial import polynomial as poly
+
 import agx
 import agxOSG
 import agxVehicle
@@ -23,13 +28,19 @@ if TYPE_CHECKING:
 logger = logging.getLogger(__name__)
 
 
+@dataclass(frozen=True, slots=True)
+class Kinematics:
+    position: Callable[[float], float]
+    velocity: Callable[[float, float], float]
+
+
 class KomatsuExcavator(Articulation):
 
     cfg: KomatsuExcavatorCfg
     joint_interface: JointInterface
     bucket_body: agx.RigidBody
-    materials: Dict[str, agx.Material]
-    tracks: List
+    materials: dict[str, agx.Material]
+    tracks: list
     tool: EndEffector
 
     def __init__(self, cfg: KomatsuExcavatorCfg):
@@ -47,8 +58,12 @@ class KomatsuExcavator(Articulation):
         self.joint_interface = JointInterface(self)
 
         # Reference body for reconfiguration and bucket for convenience
-        self.ref_body = self._assembly.getRigidBody(f"{self.cfg.plx_model_name}.Body")  # type: ignore
-        g_observer = self._set_bucket_tip("bucket_tip")
+        self.ref_body = self._assembly.getRigidBody(
+            f"{self.cfg.plx_model_name}.Body"
+        )  # type: ignore
+        g_observer: agx.ObserverFrame = simulation().getObserver(
+            f"{self.cfg.plx_model_name}.Bucket.G_ObserverBucketEdge"
+        )  # type: ignore
         self.tool = EndEffector(f"{self.cfg.plx_model_name}.Bucket", "bucket_material", g_observer)
         self.tracks = self._setup_tracks()
 
@@ -62,7 +77,6 @@ class KomatsuExcavator(Articulation):
         if self.cfg.init_state.joint_pos is not None:
             self.set_joint_positions(
                 self.cfg.init_state.joint_pos,
-                prefer=self.cfg.init_state.prefer,
                 rebind=self.cfg.init_state.rebind,
             )
 
@@ -72,6 +86,65 @@ class KomatsuExcavator(Articulation):
 
         if self.cfg.clean_cabin:
             self._clean_cabin()
+
+    def set_joint_position_target(self, target: dict[str, float]) -> None:
+        if self._needs_kinematic_mapping():
+            kin_map = self.kinematics_map()
+            mapped = {}
+            for name, tar in target.items():
+                kine = kin_map.get(name)
+                if kine is not None:
+                    mapped[self.cfg.hinge_to_prismatic[name]] = kine.position(tar)
+                else:
+                    mapped[name] = tar
+            target = mapped
+
+        return super().set_joint_position_target(target)
+
+    def set_joint_velocity_target(self, target: dict[str, float]) -> None:
+        if self._needs_kinematic_mapping():
+            kin_map = self.kinematics_map()
+            mapped = {}
+            for name, tar in target.items():
+                kine = kin_map.get(name)
+                if kine is not None:
+                    theta = self.joint_interface.position(name)
+                    mapped[self.cfg.hinge_to_prismatic[name]] = kine.velocity(theta, tar)
+                else:
+                    mapped[name] = tar
+            target = mapped
+
+        return super().set_joint_velocity_target(target)
+
+    def _needs_kinematic_mapping(self) -> bool:
+        return (
+            self.cfg.plx_model_name == "PrismaticVelocityExcavator"
+            and self.cfg.use_kinematic_mapping
+        )
+
+    @cached_property
+    def _kinematics_map(self) -> dict[str, Kinematics]:
+        assert self.cfg.kinematics_poly_coeffs is not None
+
+        polys = {
+            name: poly.Polynomial(coeffs)
+            for name, coeffs in self.cfg.kinematics_poly_coeffs.items()
+        }
+        dpolys = {name: p.deriv(1) for name, p in polys.items()}
+
+        def pos_fun(p: poly.Polynomial) -> Callable[[float], float]:
+            return lambda th, p=p: float(p(th))
+
+        def vel_fun(dp: poly.Polynomial) -> Callable[[float, float], float]:
+            return lambda th, th_dot, dp=dp: float(dp(th) * th_dot)
+
+        return {
+            name: Kinematics(position=pos_fun(polys[name]), velocity=vel_fun(dpolys[name]))
+            for name in polys
+        }
+
+    def kinematics_map(self) -> dict[str, Kinematics]:
+        return self._kinematics_map
 
     def reset(self):
         reset_bodies(self._bodies, self._body_transforms)
@@ -85,32 +158,17 @@ class KomatsuExcavator(Articulation):
         self._set_locked_at_zero_speed(True)
 
         # Reset signals
-        self.joint_interface.send_actuation(dict.fromkeys(self.cfg.joint_names, 0.0))
+        # TODO: Move to JointInterface?
+        self.joint_interface.set_velocity_target(
+            dict.fromkeys(self.joint_interface.controllers, 0.0)
+        )
 
-        for i in range(60):
+        for _ in range(60):
             self.sim.stepForward()
 
         self._set_locked_at_zero_speed(False)
 
-    def _set_bucket_tip(self, name: str):
-        # get transform for cutting vector
-        observer = simulation().getObserver(f"{self.cfg.plx_model_name}.Bucket.G_ObserverBucketEdge")
-        body = observer.getRigidBody()  # type: ignore
-        local_transform = observer.getLocalTransform()  # type: ignore
-
-        # Store bucket body for size calculations
-        self.bucket_body = body
-
-        # rotate pi/2 about z axis.
-        rot = agx.Quat(agx.PI, agx.Vec3.Z_AXIS())
-        rotation_matrix = agx.AffineMatrix4x4(rot, agx.Vec3())
-        new_local_transform = rotation_matrix * local_transform
-
-        g_observer = agx.ObserverFrame(name, body, new_local_transform)
-        simulation().add(g_observer)
-        return g_observer
-
-    def _setup_materials(self) -> Dict[str, agx.Material]:
+    def _setup_materials(self) -> dict[str, agx.Material]:
         # track material already exists
         mgr = self.sim.getMaterialManager()
         track_material = mgr.getMaterial(f"{self.cfg.plx_cfg.bundle_name}.ExcavatorTrackMaterial")
@@ -208,32 +266,6 @@ class KomatsuExcavator(Articulation):
         """
         return self.tool.tool_tip.getRotation()
 
-    def get_joint_positions(self) -> list[float]:
-        """
-        Get the positions of the joints in the robot and return them as a list.
-        """
-        joint_positions = [
-            self.joint_interface.signals.get_output("pos_l_boom_cyl"),
-            self.joint_interface.signals.get_output("pos_arm_cyl"),
-            self.joint_interface.signals.get_output("pos_bucket_cyl"),
-            self.joint_interface.signals.get_output("pos_bucket_hinge"),
-            self.joint_interface.signals.get_output("pos_bucket_l_tilt_cyl"),
-        ]
-        return joint_positions
-
-    def get_joint_velocities(self) -> list[float]:
-        """
-        Get the velocities of the joints in the robot.
-        """
-        joint_velocities = [
-            self.joint_interface.signals.get_output("vel_l_boom_cyl"),
-            self.joint_interface.signals.get_output("vel_arm_cyl"),
-            self.joint_interface.signals.get_output("vel_bucket_cyl"),
-            self.joint_interface.signals.get_output("vel_bucket_hinge"),
-            self.joint_interface.signals.get_output("vel_bucket_l_tilt_cyl"),
-        ]
-        return joint_velocities
-
     def get_bucket_curl(self) -> float:
         """
         Get the curl of the bucket.
@@ -241,5 +273,7 @@ class KomatsuExcavator(Articulation):
         return self.joint_interface.signals.get_output("pos_bucket_cyl")
 
     def get_bucket_curl_velocity(self) -> float:
-        """ """
+        """
+        Get the curl speed of the bucket.
+        """
         return self.joint_interface.signals.get_output("vel_bucket_cyl")

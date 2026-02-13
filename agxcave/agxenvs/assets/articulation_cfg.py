@@ -1,8 +1,8 @@
-from typing import Literal
 from dataclasses import MISSING, _MISSING_TYPE
 
 from agxcave.agxenvs.utils.configclass import configclass
 from agxcave.agxenvs.assets.openplx_cfg import OpenplxCfg
+from agxcave.agxenvs.control.controllers import JointControllerBaseCfg
 
 from .asset_cfg import AssetBaseCfg
 from .articulation import Articulation
@@ -35,12 +35,6 @@ class ArticulationCfg(AssetBaseCfg):
         rebind: bool = False
         """If true, use this 'state' as the zero reference for the constraints """
 
-        prefer: Literal["hinge", "prismatic"] = "prismatic"
-        """
-        Some joint groups have both prismatic and hinge constraints, e.g. an excavator boom
-        joint with two hinges and two prismatics
-        """
-
     class_type: type | _MISSING_TYPE = Articulation
 
     plx_model_name: str | _MISSING_TYPE = MISSING
@@ -50,3 +44,5 @@ class ArticulationCfg(AssetBaseCfg):
     joint_names: tuple[str, ...] = ()
 
     init_state: InitialStateCfg = InitialStateCfg()
+
+    controllers: dict[str, JointControllerBaseCfg] = MISSING

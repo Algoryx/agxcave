@@ -15,7 +15,7 @@ from agxcave.agxenvs.managers import (
     ObservationGroupCfg,
     TerminationTermCfg,
 )
-from agxcave.agxenvs.mdp.actions.actions_cfg import JointActionCfg
+from agxcave.agxenvs.mdp.actions.actions_cfg import JointVelocityActionCfg
 from agxcave.agxenvs.scene import InteractiveSceneCfg
 from agxcave.agxenvs.scene.scene_decorator_cfg import SceneDecoratorCfg
 from agxcave.agxenvs.managers.scene_entity_cfg import SceneEntityCfg
@@ -67,15 +67,15 @@ class LogGraspingSceneCfg(InteractiveSceneCfg):
 
 @configclass
 class ActionCfg:
-    joint_actions = JointActionCfg(
+    joint_actions = JointVelocityActionCfg(
         asset_name="robot",
         scale={
-            "slew": 0.5,
-            "boom": 0.2,
-            "stick": 0.2,
-            "extension": 0.8,
-            "grapple_grip": 0.8,
-            "grapple_rotate": 0.5,
+            "slew_hinge_joint": 0.5,
+            "boom_prismatic_joint": 0.2,
+            "stick_prismatic_joint": 0.2,
+            "extension_prismatic_joint": 0.8,
+            "grapple_grip_hinge_joint": 0.8,
+            "grapple_rotate_hinge_joint": 0.5,
         },
     )
 

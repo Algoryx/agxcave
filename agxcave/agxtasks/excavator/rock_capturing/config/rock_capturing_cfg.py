@@ -8,7 +8,9 @@ from agxcave.agxenvs.managers import EventTermCfg
 from agxcave.agxenvs.managers import ObservationTermCfg, ObservationGroupCfg
 from agxcave.agxenvs.managers import TerminationTermCfg
 from agxcave.agxenvs.managers import CurriculumTermCfg
-from agxcave.agxenvs.mdp.actions.actions_cfg import JointActionCfg
+from agxcave.agxtasks.excavator.mdp.actions.excavator_action_cfg import (
+    ExcavatorJointVelocityActionCfg,
+)
 from agxcave.agxenvs.managers.scene_entity_cfg import SceneEntityCfg
 from agxcave.agxenvs.assets import MeshObjectCfg
 from agxcave.agxenvs.sim import SimulationCfg
@@ -21,7 +23,10 @@ from agxcave.agxenvs.scene.materials.contact_material_cfg import (
     STONE_PARTICLE_CFG,
 )
 from agxcave.agxenvs.common import ViewerCfg
-from agxcave.agxenvs.assets.KomatsuExcavator.komatsu_excavator_cfg import KOMATSU_EXCAVATOR_CFG
+from agxcave.agxenvs.assets.KomatsuExcavator.komatsu_excavator_cfg import (
+    HINGE_KOMATSU_EXCAVATOR_CFG,
+)
+
 # NOTE Use this for an operator view from the cabin
 # from agxcave.agxenvs.assets.KomatsuExcavator.komatsu_excavator_cfg import VIEWER_CABIN_CFG
 
@@ -39,9 +44,8 @@ class SceneCfg(InteractiveSceneCfg):
 
     # NOTE Uncomment these to use the cabin view
     # viewer = VIEWER_CABIN_CFG
-    # KOMATSU_EXCAVATOR_CFG.clean_cabin = True  # Remove windows and walls for better visibility
 
-    robot = KOMATSU_EXCAVATOR_CFG
+    robot = HINGE_KOMATSU_EXCAVATOR_CFG
     terrain = TerrainModelCfg(
         terrain_material="sand_1",
         render_heights=False,
@@ -67,10 +71,27 @@ class SceneCfg(InteractiveSceneCfg):
 
 @configclass
 class ActionCfg:
-    joint_actions = JointActionCfg(
+    joint_actions = ExcavatorJointVelocityActionCfg(
         asset_name="robot",
-        scale={"boom": 0.1, "arm": 0.1, "bucket_curl": 0.1, "bucket_rot": 0.35, "bucket_tilt": 0.1},
-        clip={"boom": (-0.5, 0.5), "arm": (-0.5, 0.5), "bucket_rot": (-0.9, 0.9)},
+        joint_names=(
+            "boom_left_hinge_joint",
+            "arm_hinge_joint",
+            "bucket_curl_hinge_joint",
+            "bucket_rot_hinge_joint",
+            "bucket_left_tilt_prismatic_joint",
+        ),
+        scale={
+            "boom_left_hinge_joint": 0.3,
+            "arm_hinge_joint": 0.3,
+            "bucket_curl_hinge_joint": 0.8,
+            "bucket_rot_hinge_joint": 0.35,
+            "bucket_left_tilt_prismatic_joint": 0.1,
+        },
+        clip={
+            "boom_left_hinge_joint": (-0.5, 0.5),
+            "arm_hinge_joint": (-0.5, 0.5),
+            "bucket_rot_hinge_joint": (-0.9, 0.9),
+        },
     )
 
 
@@ -82,23 +103,41 @@ class ObservationsCfg:
             func=mdp.robot_joint_positions,
             params={
                 "asset_cfg": SceneEntityCfg(name="robot"),
-                "joint_names": ("boom", "arm", "bucket_curl", "bucket_rot", "bucket_tilt"),
-                "prefer": "prismatic",
+                "joint_names": (
+                    "boom_left_hinge_joint",
+                    "arm_hinge_joint",
+                    "bucket_curl_hinge_joint",
+                    "bucket_rot_hinge_joint",
+                    "bucket_left_tilt_prismatic_joint",
+                ),
             },
         )
         joint_velocities = ObservationTermCfg(
             func=mdp.robot_joint_velocities,
             params={
                 "asset_cfg": SceneEntityCfg(name="robot"),
-                "joint_names": ("boom", "arm", "bucket_curl", "bucket_rot", "bucket_tilt"),
-                "prefer": "prismatic",
+                "joint_names": (
+                    "boom_left_hinge_joint",
+                    "arm_hinge_joint",
+                    "bucket_curl_hinge_joint",
+                    "bucket_rot_hinge_joint",
+                    "bucket_left_tilt_prismatic_joint",
+                ),
             },
         )
         normalized_joint_forces = ObservationTermCfg(
             func=mdp.joint_effort_norm,
             params={
                 "asset_cfg": SceneEntityCfg(name="robot"),
-                "joint_names": ("boom", "arm", "bucket_curl", "bucket_tilt", "bucket_rot"),
+                "joint_names": (
+                    "boom_left_hinge_joint",
+                    "boom_right_hinge_joint",
+                    "arm_hinge_joint",
+                    "bucket_curl_hinge_joint",
+                    "bucket_rot_hinge_joint",
+                    "bucket_left_tilt_prismatic_joint",
+                    "bucket_right_tilt_prismatic_joint",
+                ),
             },
         )
         rock_pos_rel_cabin = ObservationTermCfg(
@@ -165,11 +204,13 @@ class EventsCfg:
         params={
             "asset_cfg": SceneEntityCfg(name="robot"),
             "position_range": {
-                "boom": (0.05, 0.05),
-                "arm": (-0.65, 0.15),
-                "bucket_curl": (-0.6, -0.45),
-                "bucket_tilt": (0, 0),
-                "bucket_rot": (0, 0),
+                "boom_left_hinge_joint": (0.6, 0.6),
+                "boom_right_hinge_joint": (0.6, 0.6),
+                "arm_hinge_joint": (-1.0, -1.8),
+                "bucket_curl_hinge_joint": (-0.6, -0.45),
+                "bucket_left_tilt_prismatic_joint": (0, 0),
+                "bucket_right_tilt_prismatic_joint": (0, 0),
+                "bucket_rot_hinge_joint": (0, 0),
             },
         },
     )
@@ -304,7 +345,7 @@ class RockCurriculumCfg:
     excavator_position = CurriculumTermCfg(
         func=mdp.ExcavatorPositionCurriculum,
         params={
-            "robot_cfg" : SceneEntityCfg(name="robot"),
+            "robot_cfg": SceneEntityCfg(name="robot"),
             "start_steps_per_env": 40_000,
             "end_steps_per_env": 200_000,
         },

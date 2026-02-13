@@ -1,11 +1,7 @@
-# Karam Daaboul | daaboul@fzi.de
-# Viktor Wiberg | viktor.wiberg@algoryx.com
-# Inspired by IsaacLab: https://github.com/isaac-sim/IsaacLab
-
 from __future__ import annotations
 
 import logging
-from typing import List, TYPE_CHECKING, Literal, Dict
+from typing import List, TYPE_CHECKING, Dict
 
 import agx
 import agxUtil
@@ -18,6 +14,7 @@ from agxPythonModules.utils.environment import simulation
 from agxcave.agxenvs.assets.asset_base import AssetBase
 from agxcave.agxenvs.sim.tools import root
 from agxcave.agxenvs.scene.materials.material import apply_material
+
 
 if TYPE_CHECKING:
     from .articulation_cfg import ArticulationCfg
@@ -40,9 +37,9 @@ class Articulation(AssetBase):
     joint_interface: JointInterface
     _assembly: agxSDK.Assembly
     _openplx_result: agxOpenPLX.LoadResult
-    _constraints: List
-    _bodies: List
-    _body_transforms: List
+    _constraints: list
+    _bodies: list
+    _body_transforms: list
     _assembly_transform: agx.AffineMatrix4x4
     _rr: agxUtil.ReconfigureRequest
 
@@ -58,7 +55,16 @@ class Articulation(AssetBase):
         super().__init__(cfg)
 
     def _initialize_impl(self):
-        raise NotImplementedError("Articulation subclasses must implement _initialize_impl()")
+        raise NotImplementedError
+
+    def set_joint_position_target(self, target: dict[str, float]) -> None:
+        self.joint_interface.set_position_target(target)
+
+    def set_joint_velocity_target(self, target: dict[str, float]) -> None:
+        self.joint_interface.set_velocity_target(target)
+
+    def set_joint_effort_target(self, target: dict[str, float]) -> None:
+        self.joint_interface.set_effort_target(target)
 
     @property
     def openplx_result(self) -> agxOpenPLX.LoadResult:
@@ -175,7 +181,6 @@ class Articulation(AssetBase):
     def set_joint_positions(
         self,
         joint_positions: dict[str, float],
-        prefer: Literal["hinge", "prismatic"] = "prismatic",
         rebind: bool = False,
     ) -> None:
         """
@@ -190,56 +195,41 @@ class Articulation(AssetBase):
             Falls back to the other type if the preferred one is missing.
         """
 
-        joint_groups = self.joint_interface.joints
         pos_vec = agxUtil.ConstraintPositionVector()
 
-        for jname, v in joint_positions.items():
-            joint_group = joint_groups[jname]
-
-            if prefer == "hinge":
-                joints = joint_group.hinge_joints or joint_group.prismatic_joints
-            elif prefer == "prismatic":
-                joints = joint_group.prismatic_joints or joint_group.hinge_joints
-            else:
-                raise ValueError(f"Unknown 'prefer' value {prefer!r}")
-
-            if not joints:
-                raise ValueError(f"Joint group {jname!r} has no joints")
-
-            for joint in joints:
-                c_pos = agxUtil.ConstraintPosition(
-                    joint.constraint,
-                    joint.affine.inv_map(v),  # type: ignore
-                )
-                pos_vec.append(c_pos)
+        for jname, target_position in joint_positions.items():
+            joint = self.joint_interface.joints[jname]
+            c_pos = agxUtil.ConstraintPosition(
+                joint.constraints.main,
+                joint.affine.inv_map(target_position),  # type: ignore
+            )
+            pos_vec.append(c_pos)
 
         # Wrap the assembly in a Collection
         col = agxSDK.Collection()
         col.add(self._assembly)
 
-        # Compute transforms
-        tf_vec = agxUtil.BodyTransformVector()
-        ok = self._rr.computeTransforms(col, self.ref_body, pos_vec, tf_vec)
-        if not ok:
+        try:
+            # Compute transforms
+            tf_vec = agxUtil.BodyTransformVector()
+            ok = self._rr.computeTransforms(col, self.ref_body, pos_vec, tf_vec)
+            if not ok:
+                raise RuntimeError("AGX Reconfiguration failed in computeTransforms")
+
+            # Apply to the simulation
+            self._rr.applyTransforms(col, pos_vec, tf_vec)
+
+            if rebind:
+                for cp in pos_vec:
+                    cp.constraint.rebind()
+        finally:
             col.remove(self._assembly)
-            raise RuntimeError("AGX Reconfiguration failed in computeTransforms")
-
-        # Apply to the simulation
-        self._rr.applyTransforms(col, pos_vec, tf_vec)
-        col.remove(self._assembly)
-
-        if rebind:
-            for cp in pos_vec:
-                cp.constraint.rebind()
 
     def set_joint_effort_limits(
         self,
         joint_effort_limits: dict[str, tuple[float, float]],
     ) -> None:
-        joint_groups = self.joint_interface.joints
-
-        for jname, limit in joint_effort_limits.items():
-            joint_groups[jname].joint_effort_limit = limit
+        self.joint_interface.set_joint_effort_limits(joint_effort_limits)
 
     def reset(self):
         """

@@ -1,15 +1,14 @@
-# Karam Daaboul | daaboul@fzi.de
-# Inspired by IsaacLab: https://github.com/isaac-sim/IsaacLab
 from __future__ import annotations
 
-from typing import TYPE_CHECKING
+from typing import  TYPE_CHECKING
+from abc import ABC, abstractmethod
 
 import agx
 
 if TYPE_CHECKING:
     from .asset_cfg import AssetBaseCfg
 
-class AssetBase:
+class AssetBase(ABC):
     """
     Base class for any mesh- or articulation-based asset.
     """
@@ -44,6 +43,6 @@ class AssetBase:
                        self.cfg.init_state.rot[3])
         return agx.AffineMatrix4x4(rot, pos)
 
+    @abstractmethod
     def get_material(self, ref: str | None = None) -> agx.Material:
         raise NotImplementedError("Must implement in subclass")
-

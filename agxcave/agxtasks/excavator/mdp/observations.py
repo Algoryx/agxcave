@@ -72,15 +72,15 @@ def target_pos_relative_to_excavator(
         target_world_pos: Target position in world coordinates [x, y, z]
     """
     robot = env.scene.assets[robot_cfg.name]
-    
+
     # Convert target world position to AGX Vec3
     target_pos_w = agx.Vec3(
         target_world_pos[0], 
         target_world_pos[1], 
         target_world_pos[2]
     )
-    
+
     # Transform world position to excavator-relative coordinates
     target_pos_rel = robot.imu.transform_point_to_local(target_pos_w)
-    
-    return torch.tensor(target_pos_rel, device=env.device).unsqueeze(0) 
+
+    return torch.tensor(target_pos_rel, device=env.device).unsqueeze(0)

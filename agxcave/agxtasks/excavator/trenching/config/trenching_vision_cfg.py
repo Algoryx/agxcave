@@ -6,9 +6,8 @@ from agxcave.agxenvs.managers.scene_entity_cfg import SceneEntityCfg
 from agxcave.agxenvs.sensors import CameraSensorCfg
 
 from agxcave.agxenvs.scene.scene_decorator_cfg import SceneDecoratorCfg
-from agxcave.agxenvs.assets.KomatsuExcavator.komatsu_excavator_cfg import KomatsuExcavatorCfg
+from agxcave.agxenvs.assets.KomatsuExcavator.komatsu_excavator_cfg import KOMATSU_EXCAVATOR_CFG
 from agxcave.agxenvs import mdp
-
 from agxcave.agxtasks.excavator.trenching.config.trenching_cfg import (
     SceneCfg,
     ObservationsCfg,
@@ -16,16 +15,10 @@ from agxcave.agxtasks.excavator.trenching.config.trenching_cfg import (
 )
 
 
-KOMATSU_EXCAVATOR_CFG = KomatsuExcavatorCfg(
-    clean_cabin=True,
-    plx_model_name="PrismaticVelocityExcavator",
-)
-
-
 @configclass
 class TrenchingVisionSceneCfg(SceneCfg):
     scene_decorator = SceneDecoratorCfg(enable_shadows=False, shadow_method=1)
-    robot = KOMATSU_EXCAVATOR_CFG  # override
+    robot = KOMATSU_EXCAVATOR_CFG
     # extend with camera
     cabin_camera = CameraSensorCfg(
         origin_type="observer",
@@ -37,8 +30,8 @@ class TrenchingVisionSceneCfg(SceneCfg):
         near=0.1,
         far=100.0,
         depth_camera=False,
-        eye_relative=(0.0, 0.5, 1.0),
-        center_relative=(3.0, 0.0, 0.0),
+        eye_relative=(0.0, 0.7, 1.0),
+        center_relative=(3.0, 0.5, 0.0),
         up=(0.0, 0.0, 1.0),
     )
 

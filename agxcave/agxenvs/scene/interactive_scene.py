@@ -1,7 +1,3 @@
-# Karam Daaboul | daaboul@fzi.de
-# Viktor Wiberg | viktor.wiberg@algoryx.com
-# Inspired by IsaacLab: https://github.com/isaac-sim/IsaacLab
-
 from __future__ import annotations
 
 from typing import Dict, TYPE_CHECKING
@@ -127,6 +123,10 @@ class InteractiveScene:
             reset_fn = getattr(asset, "reset", None)
             if callable(reset_fn):
                 reset_fn()
+
+            joint_interface = getattr(asset, "joint_interface", None)
+            if joint_interface is not None:
+                joint_interface.reset()
 
         for sensor in self.sensors.values():
             reset_fn = getattr(sensor, "reset", None)

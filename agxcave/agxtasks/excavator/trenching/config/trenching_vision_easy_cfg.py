@@ -3,17 +3,30 @@
 from agxcave.agxenvs.utils.configclass import configclass
 from agxcave.agxtasks.excavator.trenching.config.trenching_vision_cfg import TrenchingVisionEnvCfg
 from agxcave.agxenvs.terrains.artificial_terrains_cfg import FlatCfg
-from agxcave.agxenvs.mdp.actions.actions_cfg import JointActionCfg
+from agxcave.agxtasks.excavator.mdp.actions.excavator_action_cfg import (
+    ExcavatorJointVelocityActionCfg,
+)
 
 
 
 @configclass
 class Action2DCfg:
-    joint_actions = JointActionCfg(
+    joint_actions = ExcavatorJointVelocityActionCfg(
         asset_name="robot",
-        joint_names=("boom", "arm", "bucket_curl"),
-        scale={"boom": 0.1, "arm": 0.1, "bucket_curl": 0.1},
-        clip={"boom": (-0.5, 0.5), "arm": (-0.5, 0.5)},
+        joint_names=(
+            "boom_left_prismatic_joint",
+            "arm_prismatic_joint",
+            "bucket_curl_prismatic_joint",
+        ),
+        scale={
+            "boom_left_prismatic_joint": 0.1,
+            "arm_prismatic_joint": 0.1,
+            "bucket_curl_prismatic_joint": 0.1,
+        },
+        clip={
+            "boom_left_prismatic_joint": (-0.5, 0.5),
+            "arm_prismatic_joint": (-0.5, 0.5),
+        },
     )
 
 

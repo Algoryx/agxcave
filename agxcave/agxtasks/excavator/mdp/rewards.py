@@ -3,13 +3,14 @@
 from __future__ import annotations
 
 import torch
+from typing import Sequence
 import torch.nn.functional as F
 import numpy as np
-from typing import Sequence
 
 from agxPythonModules.utils.environment import simulation
 
 from agxcave.agxenvs.assets import Articulation
+from agxcave.agxenvs.assets.KomatsuExcavator.komatsu_excavator import KomatsuExcavator
 from agxcave.agxenvs.managers.scene_entity_cfg import SceneEntityCfg
 from agxcave.agxenvs.utils.agx_utils import vec3_to_tensor
 
@@ -253,29 +254,20 @@ def energy_regularization_penalty(
     robot = env.scene.assets[robot_cfg.name]
     assert isinstance(robot, Articulation)
 
-    joint_names = joint_names if joint_names is not None else robot.cfg.joint_names
-    joint_groups = robot.joint_interface.joints
+    joint_names = (
+        joint_names
+        if joint_names is not None
+        else list(robot.joint_interface.actuated_joints.keys())
+    )
 
-    total_energy = torch.tensor(0.0, device=env.device)
-
-    # Get force/torque from each joint motor using the same method as joint_effort_norm
-    for jname in joint_names:
-        joint_group = joint_groups[jname]
-        actuated_joints = joint_group.actuated_joints
-
-        for joint in actuated_joints:
-            motor = joint.actuator
-            force = abs(motor.getCurrentForce())
-            total_energy += force**2
-
+    efforts = robot.joint_interface.joint_efforts(joint_names)
+    total_energy = torch.tensor(
+        sum((effort**2 for effort in efforts.values())),
+        device=env.device,
+    )
     # Convert to much smaller units and use proper scaling
-    total_energy_normalized = total_energy / 1e10  # Divide by 10 billion
-    avg_energy_normalized = total_energy_normalized / len(joint_names)
-
-    # Simple linear penalty that stays in reasonable range
-    penalty = torch.tensor(avg_energy_normalized, device=env.device)
-
-    return torch.clamp(penalty, 0.0, 2.0)
+    avg_energy_normalized = (total_energy / 1e10) / len(joint_names)
+    return avg_energy_normalized.clamp(0.0, 2.0)
 
 
 def bucket_orientation_reward(env, robot_cfg: SceneEntityCfg, joint_configs: dict) -> torch.Tensor:
@@ -488,7 +480,7 @@ def power_reward(
     """
     R3 per-timestep reward for using power
     """
-    robot = env.scene.assets[robot_cfg.name]
+    robot: KomatsuExcavator = env.scene.assets[robot_cfg.name]
 
     # Get shovel fraction
     shovel = env.scene.terrain.terrain.getShovels()[0]
@@ -506,19 +498,23 @@ def power_reward(
         return torch.tensor(0, device=env.device)
 
     # Accumulate power
-    total_power = 0
-    joint_groups = robot.joint_interface.joints
+    names = [
+        "boom_left_prismatic_joint",
+        "boom_right_prismatic_joint",
+        "arm_prismatic_joint",
+        "bucket_curl_prismatic_joint",
+    ]
 
-    for name in ["arm", "boom", "bucket_curl"]:
-        joint_group = joint_groups[name]
-        for aj in joint_group.actuated_joints:
-            vel = aj.actuator.getSpeed()
-            force = aj.actuator.getCurrentForce()
-            total_power += vel * force
+    speeds = robot.joint_interface.velocities(names)
+    efforts = robot.joint_interface.joint_efforts(names)
+
+    total_power = 0.0
+    for name, vel in speeds.items():
+        total_power += vel * efforts[name]
 
     dt = simulation().getTimeStep()
 
-    return torch.tensor(total_power * (1 / dt), device=env.device)
+    return torch.tensor(total_power * (1.0 / dt), device=env.device)
 
 
 def max_depth_tracking_reward(

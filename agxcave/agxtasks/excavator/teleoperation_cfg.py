@@ -15,7 +15,7 @@ from agxcave.agxenvs.utils.teleoperation_utils import (
 class KeyboardTeleoperationCfg:
     keyboard_control = KeyboardControlCfg(
         joint_mappings={
-            "boom": KeyboardControlCfg.JointKeyMappingCfg(
+            "boom_left_hinge_joint": KeyboardControlCfg.JointKeyMappingCfg(
                 key_positive=agxSDK.GuiEventListener.KEY_F1,
                 key_negative=agxSDK.GuiEventListener.KEY_F2,
                 doc="'F1'/'F2' for positive/negative",
@@ -23,7 +23,7 @@ class KeyboardTeleoperationCfg:
                 max_value=0.5,
                 min_value=-0.5,
             ),
-            "arm": KeyboardControlCfg.JointKeyMappingCfg(
+            "arm_hinge_joint": KeyboardControlCfg.JointKeyMappingCfg(
                 key_positive=agxSDK.GuiEventListener.KEY_F3,
                 key_negative=agxSDK.GuiEventListener.KEY_F4,
                 doc="'F3'/'F4' for positive/negative",
@@ -31,7 +31,7 @@ class KeyboardTeleoperationCfg:
                 max_value=1.0,
                 min_value=-1.0,
             ),
-            "bucket_curl": KeyboardControlCfg.JointKeyMappingCfg(
+            "bucket_curl_hinge_joint": KeyboardControlCfg.JointKeyMappingCfg(
                 key_positive=agxSDK.GuiEventListener.KEY_F5,
                 key_negative=agxSDK.GuiEventListener.KEY_F6,
                 doc="'F5'/'F6' for positive/negative",
@@ -39,7 +39,7 @@ class KeyboardTeleoperationCfg:
                 max_value=1.0,
                 min_value=-1.0,
             ),
-            "bucket_rot": KeyboardControlCfg.JointKeyMappingCfg(
+            "bucket_rot_hinge_joint": KeyboardControlCfg.JointKeyMappingCfg(
                 key_positive=agxSDK.GuiEventListener.KEY_Left,
                 key_negative=agxSDK.GuiEventListener.KEY_Right,
                 doc="'Left arrow'/'Right arrow' for positive/negative",
@@ -47,7 +47,7 @@ class KeyboardTeleoperationCfg:
                 max_value=1.0,
                 min_value=-1.0,
             ),
-            "bucket_tilt": KeyboardControlCfg.JointKeyMappingCfg(
+            "bucket_left_tilt_prismatic_joint": KeyboardControlCfg.JointKeyMappingCfg(
                 key_positive=agxSDK.GuiEventListener.KEY_F7,
                 key_negative=agxSDK.GuiEventListener.KEY_F8,
                 doc="'F7'/'F8' for positive/negative",
@@ -63,35 +63,35 @@ class KeyboardTeleoperationCfg:
 class JoystickTeleoperationCfg:
     joystick_control = JoystickControlCfg(
         joint_mappings={
-            "boom": JoystickControlCfg.JointAxisMappingCfg(
+            "boom_left_hinge_joint": JoystickControlCfg.JointAxisMappingCfg(
                 axis_id=1,
                 doc="Boom - left stick up/down",
                 max_value=1.0,
                 min_value=-1.0,
                 deadzone=0.1,
             ),
-            "arm": JoystickControlCfg.JointAxisMappingCfg(
+            "arm_hinge_joint": JoystickControlCfg.JointAxisMappingCfg(
                 axis_id=0,
                 doc="Arm - left stick left/right",
                 max_value=2.0,
                 min_value=-2.0,
                 deadzone=0.1,
             ),
-            "bucket_curl": JoystickControlCfg.JointAxisMappingCfg(
+            "bucket_curl_hinge_joint": JoystickControlCfg.JointAxisMappingCfg(
                 axis_id=4,  # change to 5 if your pad reports RT on axis 5
                 doc="Bucket curl - RT",
-                max_value=2.0,
-                min_value=-2.0,  # trigger is one-sided
+                max_value=1.0,
+                min_value=-1.0,  # trigger is one-sided
                 deadzone=0.1,
             ),
-            "bucket_rot": JoystickControlCfg.JointAxisMappingCfg(
+            "bucket_rot_hinge_joint": JoystickControlCfg.JointAxisMappingCfg(
                 axis_id=3,  # right stick left/right
                 doc="Bucket rotation - right stick left/right",
                 max_value=1.0,
                 min_value=-1.0,
                 deadzone=0.1,
             ),
-            "bucket_tilt": JoystickControlCfg.JointAxisMappingCfg(
+            "bucket_left_tilt_prismatic_joint": JoystickControlCfg.JointAxisMappingCfg(
                 hat_axis="y",  # D-pad up/down for discrete control
                 doc="Bucket tilt - D-pad up/down",
                 max_value=0.5,

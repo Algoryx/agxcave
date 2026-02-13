@@ -20,27 +20,22 @@ class KomatsuForwarderCfg(ArticulationCfg):
     # Related to the OpenPLX model.
     plx_model_name: ForwarderControlModels = "PrismaticVelocityForwarder"
 
-    joint_names: tuple[str, ...] = (
-        "slew",
-        "boom",
-        "stick",
-        "extension",
-        "grapple_grip",
-        "grapple_rotate",
+    joint_names = (
+        "slew_hinge_joint",
+        "boom_prismatic_joint",
+        "stick_prismatic_joint",
+        "extension_prismatic_joint",
+        "grapple_grip_hinge_joint",
+        "grapple_rotate_hinge_joint",
     )
 
     plx_cfg = OpenplxCfg(
         bundle_name="forwarder",
         signal_interface_name="signal_interface",
-        joint_to_plx_joints={
-            "slew": ("slew_hinge_joint",),
-            "boom": ("boom_prismatic_joint",),
-            "stick": ("stick_prismatic_joint",),
-            "extension": ("extension_prismatic_joint",),
-            "grapple_grip": ("grapple_grip_hinge_joint",),
-            "grapple_rotate": ("grapple_rotate_hinge_joint",),
-        },
     )
+
+    # Use implicit controllers for all actuated joints by default.
+    controllers: dict = {}
 
     def __post_init__(self) -> None:
         if self.plx_cfg.model_path is None:
