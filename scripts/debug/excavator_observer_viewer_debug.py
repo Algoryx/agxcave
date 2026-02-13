@@ -1,0 +1,48 @@
+"""
+INTERNAL DEBUG SCRIPT.
+Created for testing observer-based viewer origin on the excavator scene.
+"""
+
+from agxPythonModules.utils.environment import simulation, application, root, init_app
+
+from agxcave.agxenvs.utils.configclass import configclass
+from agxcave.agxenvs.assets.KomatsuExcavator.komatsu_excavator_cfg import (
+    KOMATSU_EXCAVATOR_CFG,
+    VIEWER_CABIN_CFG,
+)
+from agxcave.agxenvs.assets.KomatsuExcavator.komatsu_excavator import KomatsuExcavator
+from agxcave.agxenvs.terrains.terrain_model_cfg import TerrainModelCfg
+from agxcave.agxenvs.terrains.artificial_terrains_cfg import MountansInHorizonCfg
+from agxcave.agxenvs.scene.materials.contact_material_cfg import (
+    TOOL_TERRAIN_CFG,
+    TOOL_PARTICLE_CFG,
+    TRACK_TERRAIN_CFG,
+)
+from agxcave.agxenvs.scene import InteractiveSceneCfg
+from agxcave.agxenvs.scene import InteractiveScene
+from agxcave.agxenvs.ui import Viewer
+
+from scripts.excavator_model.gamepad_control import GamepadControl
+
+
+def build_scene():
+
+    @configclass
+    class SceneCfg(InteractiveSceneCfg):
+        viewer = VIEWER_CABIN_CFG
+        robot = KOMATSU_EXCAVATOR_CFG
+        terrain = TerrainModelCfg(artificial_terrains_cfg=MountansInHorizonCfg())
+        bucket_terrain_cm = TOOL_TERRAIN_CFG
+        bucket_particle_cm = TOOL_PARTICLE_CFG
+        track_terrain_cm = TRACK_TERRAIN_CFG
+
+    scene = InteractiveScene(SceneCfg(), sim=simulation(), app=application(), root=root())
+    _ = Viewer(scene.cfg.viewer)
+    scene.reset()
+
+    robot: KomatsuExcavator = scene.get_asset("robot")  # type: ignore
+    _ = GamepadControl(robot)
+
+
+if __name__ == "__main__":
+    _ = init_app(name="__main__", scenes=[(build_scene, "1")], autoStepping=True)
