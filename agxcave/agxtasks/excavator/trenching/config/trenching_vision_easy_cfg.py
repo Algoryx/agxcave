@@ -14,18 +14,18 @@ class Action2DCfg:
     joint_actions = ExcavatorJointVelocityActionCfg(
         asset_name="robot",
         joint_names=(
-            "boom_left_prismatic_joint",
-            "arm_prismatic_joint",
-            "bucket_curl_prismatic_joint",
+            "boom_left_hinge_joint",
+            "arm_hinge_joint",
+            "bucket_curl_hinge_joint",
         ),
         scale={
-            "boom_left_prismatic_joint": 0.1,
-            "arm_prismatic_joint": 0.1,
-            "bucket_curl_prismatic_joint": 0.1,
+            "boom_left_hinge_joint": 0.3,
+            "arm_hinge_joint": 0.3,
+            "bucket_curl_hinge_joint": 0.8,
         },
         clip={
-            "boom_left_prismatic_joint": (-0.5, 0.5),
-            "arm_prismatic_joint": (-0.5, 0.5),
+            "boom_left_hinge_joint": (-0.5, 0.5),
+            "arm_hinge_joint": (-0.5, 0.5),
         },
     )
 
