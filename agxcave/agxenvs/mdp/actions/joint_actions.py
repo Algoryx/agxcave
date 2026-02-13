@@ -86,8 +86,38 @@ class JointAction(ActionTerm):
                 self._processed_actions, min=self._clip[:, 0], max=self._clip[:, 1]
             )
 
-    def apply_actions(self) -> None:
+
+class JointVelocityAction(JointAction):
+    """
+    Joint action term that applies the processed actions to the articulation's joints as velocity
+    commands.
+    """
+
+    cfg: actions_cfg.JointVelocityActionCfg
+    """The configuration of the action term."""
+
+    def apply_actions(self):
         joint_action = {
-            jname: float(val) for jname, val in zip(self._joints, self._processed_actions)
+            jname: float(val)
+            for jname, val in zip(self._joints, self._processed_actions)
         }
-        self._asset.joint_interface.send_actuation(joint_action)
+        # set joint velocity targets
+        self._asset.set_joint_velocity_target(joint_action)
+
+
+class JointEffortAction(JointAction):
+    """
+    Joint action term that applies the processed actions to the articulation's joints as effort
+    commands.
+    """
+
+    cfg: actions_cfg.JointVelocityActionCfg
+    """The configuration of the action term."""
+
+    def apply_actions(self):
+        joint_action = {
+            jname: float(val)
+            for jname, val in zip(self._joints, self._processed_actions)
+        }
+        # set joint velocity targets
+        self._asset.set_joint_effort_target(joint_action)

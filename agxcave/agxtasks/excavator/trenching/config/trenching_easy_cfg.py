@@ -2,16 +2,29 @@
 
 from agxcave.agxenvs.utils.configclass import configclass
 from agxcave.agxtasks.excavator.trenching.config.trenching_cfg import TrenchingEnvCfg
-from agxcave.agxenvs.mdp.actions.actions_cfg import JointActionCfg
+from agxcave.agxtasks.excavator.mdp.actions.excavator_action_cfg import (
+    ExcavatorJointVelocityActionCfg,
+)
 
 
 @configclass
 class ActionCfg:
-    joint_actions = JointActionCfg(
+    joint_actions = ExcavatorJointVelocityActionCfg(
         asset_name="robot",
-        joint_names=("boom", "arm", "bucket_curl"),
-        scale={"boom": 0.1, "arm": 0.1, "bucket_curl": 0.1},
-        clip={"boom": (-0.5, 0.5), "arm": (-0.5, 0.5)},
+        joint_names=(
+            "boom_left_hinge_joint",
+            "arm_hinge_joint",
+            "bucket_curl_hinge_joint",
+        ),
+        scale={
+            "boom_left_hinge_joint": 0.4,
+            "arm_hinge_joint": 0.4,
+            "bucket_curl_hinge_joint": 0.8,
+        },
+        clip={
+            "boom_left_hinge_joint": (-0.5, 0.5),
+            "arm_hinge_joint": (-0.5, 0.5),
+        },
     )
 
 

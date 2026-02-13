@@ -5,26 +5,55 @@
 
 from agxcave.agxenvs.utils.configclass import configclass
 from agxcave.agxtasks.excavator.rock_capturing.config.rock_capturing_cfg import RockCapturingEnvCfg
-from agxcave.agxenvs.mdp.actions.actions_cfg import JointActionCfg
+from agxcave.agxtasks.excavator.mdp.actions.excavator_action_cfg import (
+    ExcavatorJointVelocityActionCfg,
+)
 
 
 @configclass
 class ActionWithoutRotCfg:
-    joint_actions = JointActionCfg(
+    joint_actions = ExcavatorJointVelocityActionCfg(
         asset_name="robot",
-        joint_names=("boom", "arm", "bucket_curl", "bucket_tilt"),
-        scale={"boom": 0.1, "arm": 0.1, "bucket_curl": 0.1, "bucket_tilt": 0.1},
-        clip={"boom": (-0.5, 0.5), "arm": (-0.5, 0.5)},
+        joint_names=(
+            "boom_left_hinge_joint",
+            "arm_hinge_joint",
+            "bucket_curl_hinge_joint",
+            "bucket_left_tilt_prismatic_joint",
+        ),
+        scale={
+            "boom_left_hinge_joint": 0.1,
+            "arm_hinge_joint": 0.1,
+            "bucket_curl_hinge_joint": 0.1,
+            "bucket_left_tilt_prismatic_joint": 0.1,
+        },
+        clip={
+            "boom_left_hinge_joint": (-0.5, 0.5),
+            "arm_hinge_joint": (-0.5, 0.5),
+        },
     )
 
 
 @configclass
 class ActionWithoutTiltCfg:
-    joint_actions = JointActionCfg(
+    joint_actions = ExcavatorJointVelocityActionCfg(
         asset_name="robot",
-        joint_names=("boom", "arm", "bucket_curl", "bucket_rot"),
-        scale={"boom": 0.1, "arm": 0.1, "bucket_curl": 0.1, "bucket_rot": 0.35},
-        clip={"boom": (-0.5, 0.5), "arm": (-0.5, 0.5), "bucket_rot": (-0.9, 0.9)},
+        joint_names=(
+            "boom_left_hinge_joint",
+            "arm_hinge_joint",
+            "bucket_curl_hinge_joint",
+            "bucket_rot_hinge_joint",
+        ),
+        scale={
+            "boom_left_hinge_joint": 0.1,
+            "arm_hinge_joint": 0.1,
+            "bucket_curl_hinge_joint": 0.1,
+            "bucket_rot_hinge_joint": 0.35,
+        },
+        clip={
+            "boom_left_hinge_joint": (-0.5, 0.5),
+            "arm_hinge_joint": (-0.5, 0.5),
+            "bucket_rot_hinge_joint": (-0.9, 0.9),
+        },
     )
 
 

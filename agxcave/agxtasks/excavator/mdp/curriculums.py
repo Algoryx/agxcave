@@ -52,11 +52,7 @@ class ExcavatorPositionCurriculum(ManagerTermBase):
         # Get current and target ranges from event config
         current_ranges = env.cfg.events.randomize_attachment.params['position_range']
 
-        joint_groups = self.robot.joint_interface.joints
-        limit_ranges = {}
-        for jname in current_ranges:
-            joint_group = joint_groups[jname]
-            limit_ranges[jname] = joint_group.joint_range_limit(prefer="prismatic")
+        limit_ranges = self.robot.joint_interface.joint_range_limits(current_ranges)
 
         # Interpolate toward limit ranges based on progress
         new_ranges = {}

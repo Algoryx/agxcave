@@ -26,7 +26,9 @@ from agxcave.agxenvs import mdp
 from agxcave.agxenvs.common import ViewerCfg
 from agxcave.agxenvs.sensors import HeightScannerCfg
 from agxcave.agxenvs.assets.KomatsuExcavator.komatsu_excavator_cfg import KOMATSU_EXCAVATOR_CFG
-from agxcave.agxenvs.mdp.actions.actions_cfg import JointActionCfg
+from agxcave.agxtasks.excavator.mdp.actions.excavator_action_cfg import (
+    ExcavatorJointVelocityActionCfg,
+)
 from agxcave.agxtasks.excavator import mdp as excavator_mdp
 
 # Currently, these are the ones which one can parameterize
@@ -64,7 +66,7 @@ class SceneCfg(InteractiveSceneCfg):
         regenerate_each_episode=True,
     )
     scanner = HeightScannerCfg(
-        frame_name="bucket_tip",
+        frame_name=f"{KOMATSU_EXCAVATOR_CFG.plx_model_name}.Bucket.G_ObserverBucketEdge",
         size=(1.0, 0.0),
         shape=(5, 1),
         offset=(-0.5, 0),
@@ -78,10 +80,27 @@ class SceneCfg(InteractiveSceneCfg):
 
 @configclass
 class ActionCfg:
-    joint_actions = JointActionCfg(
+    joint_actions = ExcavatorJointVelocityActionCfg(
         asset_name="robot",
-        scale={"boom": 0.1, "arm": 0.1, "bucket_curl": 0.1, "bucket_rot": 0.35, "bucket_tilt": 0.1},
-        clip={"boom": (-0.5, 0.5), "arm": (-0.5, 0.5), "bucket_rot": (-0.9, 0.9)},
+        joint_names=(
+            "boom_left_hinge_joint",
+            "arm_hinge_joint",
+            "bucket_curl_hinge_joint",
+            "bucket_rot_hinge_joint",
+            "bucket_left_tilt_prismatic_joint",
+        ),
+        scale={
+            "boom_left_hinge_joint": 0.3,
+            "arm_hinge_joint": 0.3,
+            "bucket_curl_hinge_joint": 0.8,
+            "bucket_rot_hinge_joint": 0.35,
+            "bucket_left_tilt_prismatic_joint": 0.1,
+        },
+        clip={
+            "boom_left_hinge_joint": (-0.5, 0.5),
+            "arm_hinge_joint": (-0.5, 0.5),
+            "bucket_rot_hinge_joint": (-0.9, 0.9),
+        },
     )
 
 
@@ -93,23 +112,41 @@ class ObservationsCfg:
             func=mdp.robot_joint_positions,
             params={
                 "asset_cfg": SceneEntityCfg(name="robot"),
-                "joint_names": ("boom", "arm", "bucket_curl", "bucket_rot", "bucket_tilt"),
-                "prefer": "prismatic",
+                "joint_names": (
+                    "boom_left_hinge_joint",
+                    "arm_hinge_joint",
+                    "bucket_curl_hinge_joint",
+                    "bucket_rot_hinge_joint",
+                    "bucket_left_tilt_prismatic_joint",
+                ),
             },
         )
         joint_velocities = ObservationTermCfg(
             func=mdp.robot_joint_velocities,
             params={
                 "asset_cfg": SceneEntityCfg(name="robot"),
-                "joint_names": ("boom", "arm", "bucket_curl", "bucket_rot", "bucket_tilt"),
-                "prefer": "prismatic",
+                "joint_names": (
+                    "boom_left_hinge_joint",
+                    "arm_hinge_joint",
+                    "bucket_curl_hinge_joint",
+                    "bucket_rot_hinge_joint",
+                    "bucket_left_tilt_prismatic_joint",
+                ),
             },
         )
         normalized_joint_forces = ObservationTermCfg(
             func=mdp.joint_effort_norm,
             params={
                 "asset_cfg": SceneEntityCfg(name="robot"),
-                "joint_names": ("boom", "arm", "bucket_curl", "bucket_tilt", "bucket_rot"),
+                "joint_names": (
+                    "boom_left_prismatic_joint",
+                    "boom_right_prismatic_joint",
+                    "arm_prismatic_joint",
+                    "bucket_curl_prismatic_joint",
+                    "bucket_rot_hinge_joint",
+                    "bucket_left_tilt_prismatic_joint",
+                    "bucket_right_tilt_prismatic_joint",
+                ),
             },
         )
         bucket_position_rel_cabin = ObservationTermCfg(
@@ -166,11 +203,13 @@ class EventsCfg:
         params={
             "asset_cfg": SceneEntityCfg(name="robot"),
             "position_range": {
-                "boom": (0.05, 0.06),
-                "arm": (0.0, 0.1),
-                "bucket_curl": (-0.55, -0.45),
-                "bucket_tilt": (0, 0),
-                "bucket_rot": (0, 0),
+                "boom_left_hinge_joint": (0.6, 0.65),
+                "boom_right_hinge_joint": (0.6, 0.65),
+                "arm_hinge_joint": (-1.5, -1.6),
+                "bucket_curl_hinge_joint": (-0.55, -0.45),
+                "bucket_left_tilt_prismatic_joint": (0, 0),
+                "bucket_right_tilt_prismatic_joint": (0, 0),
+                "bucket_rot_hinge_joint": (0, 0),
             },
         },
     )

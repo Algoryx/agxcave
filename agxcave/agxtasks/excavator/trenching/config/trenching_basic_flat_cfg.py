@@ -15,12 +15,11 @@ from agxcave.agxenvs.scene.materials.contact_material_cfg import (
 )
 from agxcave.agxenvs import mdp
 from agxcave.agxenvs.common import ViewerCfg
-from agxcave.agxenvs.assets import ArticulationCfg
-from agxcave.agxenvs.assets.KomatsuExcavator.komatsu_excavator_cfg import KomatsuExcavatorCfg
-from agxcave.agxenvs.mdp.actions.actions_cfg import JointActionCfg
+from agxcave.agxenvs.assets.KomatsuExcavator.komatsu_excavator_cfg import KOMATSU_EXCAVATOR_CFG
+from agxcave.agxtasks.excavator.mdp.actions.excavator_action_cfg import (
+    ExcavatorJointVelocityActionCfg,
+)
 from agxcave.agxtasks.excavator import mdp as excavator_mdp
-
-# Currently, these are the ones which one can parameterize
 from agxcave.agxenvs.terrains import TerrainModelCfg
 
 
@@ -31,17 +30,7 @@ class SceneCfg(InteractiveSceneCfg):
         center=(1, 3, 2),
         up=(0, 0, 1),
     )
-    robot = KomatsuExcavatorCfg(
-        plx_model_name="HingeVelocityExcavator",
-        init_state=ArticulationCfg.InitialStateCfg(
-            joint_pos={
-                "boom": 0.8,
-                "arm": -2.0,
-                "bucket_curl": -1.0,
-            },
-            prefer="hinge"
-        ),
-    )
+    robot = KOMATSU_EXCAVATOR_CFG
     terrain = TerrainModelCfg(terrain_material="sand_1")
     bucket_terrain_cm = TOOL_TERRAIN_CFG
     bucket_particle_cm = TOOL_PARTICLE_CFG
@@ -50,10 +39,23 @@ class SceneCfg(InteractiveSceneCfg):
 
 @configclass
 class ActionCfg:
-    joint_actions = JointActionCfg(
+    joint_actions = ExcavatorJointVelocityActionCfg(
+        joint_names=(
+            "boom_left_hinge_joint",
+            "arm_hinge_joint",
+            "bucket_curl_hinge_joint",
+            "bucket_rot_hinge_joint",
+            "bucket_left_tilt_prismatic_joint",
+        ),
         asset_name="robot",
-        scale={"boom": 0.1, "arm": 0.1, "bucket_curl": 0.1},
-        clip={"boom": (-0.5, 0.5), "arm": (-0.5, 0.5)},
+        scale={
+            "boom_left_hinge_joint": 0.5,
+            "arm_hinge_joint": 0.5,
+            "bucket_curl_hinge_joint": 1.0,
+        },
+        clip={
+            "boom_left_hinge_joint": (-0.5, 0.5),
+        },
     )
 
 
@@ -65,23 +67,41 @@ class ObservationsCfg:
             func=mdp.robot_joint_positions,
             params={
                 "asset_cfg": SceneEntityCfg(name="robot"),
-                "joint_names": ("boom", "arm", "bucket_curl", "bucket_rot", "bucket_tilt"),
-                "prefer": "prismatic",
+                "joint_names": (
+                    "boom_left_hinge_joint",
+                    "arm_hinge_joint",
+                    "bucket_curl_hinge_joint",
+                    "bucket_rot_hinge_joint",
+                    "bucket_left_tilt_prismatic_joint",
+                ),
             },
         )
         joint_velocities = ObservationTermCfg(
             func=mdp.robot_joint_velocities,
             params={
                 "asset_cfg": SceneEntityCfg(name="robot"),
-                "joint_names": ("boom", "arm", "bucket_curl", "bucket_rot", "bucket_tilt"),
-                "prefer": "prismatic",
+                "joint_names": (
+                    "boom_left_hinge_joint",
+                    "arm_hinge_joint",
+                    "bucket_curl_hinge_joint",
+                    "bucket_rot_hinge_joint",
+                    "bucket_left_tilt_prismatic_joint",
+                ),
             },
         )
         normalized_joint_forces = ObservationTermCfg(
             func=mdp.joint_effort_norm,
             params={
                 "asset_cfg": SceneEntityCfg(name="robot"),
-                "joint_names": ("boom", "arm", "bucket_curl", "bucket_tilt", "bucket_rot"),
+                "joint_names": (
+                    "boom_left_prismatic_joint",
+                    "boom_right_prismatic_joint",
+                    "arm_prismatic_joint",
+                    "bucket_curl_prismatic_joint",
+                    "bucket_rot_hinge_joint",
+                    "bucket_left_tilt_prismatic_joint",
+                    "bucket_right_tilt_prismatic_joint",
+                ),
             },
         )
         bucket_position_rel_cabin = ObservationTermCfg(
@@ -125,10 +145,10 @@ class TerminationsCfg:
 @configclass
 class TrenchingBasicFlatEnvCfg(ManagerBasedEnvCfg):
 
-    sim: SimulationCfg = SimulationCfg(dt=1 / 60, headless=False)
+    sim: SimulationCfg = SimulationCfg(dt=1 / 100, headless=False)
     scene: SceneCfg = SceneCfg()
     actions: ActionCfg = ActionCfg()
     rewards: RewardsCfg = RewardsCfg()
     observations: ObservationsCfg = ObservationsCfg()
     terminations: TerminationsCfg = TerminationsCfg()
-    decimation: int = 1
+    decimation: int = 10

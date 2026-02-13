@@ -3,11 +3,12 @@
 # Inspired by IsaacLab: https://github.com/isaac-sim/IsaacLab
 
 from __future__ import annotations
-from typing import Sequence, TYPE_CHECKING, Literal
+from typing import Sequence, TYPE_CHECKING
 
 import torch
 from agxcave.agxenvs.assets import Articulation
 from agxcave.agxenvs.managers.scene_entity_cfg import SceneEntityCfg
+from agxcave.agxenvs.control.joint import JointType
 
 if TYPE_CHECKING:
     from agxcave.agxenvs import ManagerBasedEnv
@@ -94,7 +95,6 @@ def robot_joint_positions(
     env: ManagerBasedEnv,
     asset_cfg: SceneEntityCfg,
     joint_names: Sequence[str],
-    prefer: Literal["hinge", "prismatic"] = "prismatic",
 ) -> torch.Tensor:
     if isinstance(joint_names, str):
         raise TypeError(f"joint_names must be sequence of strings not {joint_names!r}")
@@ -102,7 +102,7 @@ def robot_joint_positions(
     asset = env.scene.assets[asset_cfg.name]
     assert isinstance(asset, Articulation)
 
-    positions = asset.joint_interface.joint_positions(joint_names, prefer=prefer)
+    positions = asset.joint_interface.positions(joint_names)
     # ensure order matches joint_names explicitly
     vals = [positions[jname] for jname in joint_names]
 
@@ -113,7 +113,6 @@ def robot_joint_velocities(
     env: ManagerBasedEnv,
     asset_cfg: SceneEntityCfg,
     joint_names: Sequence[str],
-    prefer: Literal["hinge", "prismatic"] = "prismatic",
 ) -> torch.Tensor:
     if isinstance(joint_names, str):
         raise TypeError(f"joint_names must be sequence of strings not {joint_names!r}")
@@ -121,7 +120,7 @@ def robot_joint_velocities(
     asset = env.scene.assets[asset_cfg.name]
     assert isinstance(asset, Articulation)
 
-    velocities = asset.joint_interface.joint_velocities(joint_names, prefer=prefer)
+    velocities = asset.joint_interface.velocities(joint_names)
     # ensure order matches joint_names explicitly
     vals = [velocities[jname] for jname in joint_names]
 
@@ -147,7 +146,7 @@ def joint_effort_norm(
     ji = robot.joint_interface
 
     efforts = ji.joint_efforts(joint_names)
-    limits = {name: ji.joints[name].joint_effort_limit for name in joint_names}
+    limits = ji.joint_effort_limits(joint_names)
 
     n_forces: list[float] = []
     for jname in joint_names:

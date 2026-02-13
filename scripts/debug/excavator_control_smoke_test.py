@@ -20,6 +20,10 @@ from agxcave.agxenvs.assets.KomatsuExcavator.komatsu_excavator_cfg import (
 from agxcave.agxenvs.assets.KomatsuExcavator.komatsu_excavator import KomatsuExcavator
 from agxcave.agxenvs.terrains.terrain_model import TerrainModel
 from agxcave.agxenvs.terrains.terrain_model_cfg import TerrainModelCfg
+from agxcave.agxenvs.control.controllers import ImplicitJointControllerCfg
+from agxcave.agxenvs.assets import ArticulationCfg
+from agxcave.agxenvs.control.joint import JointType, JointState
+
 
 logging.basicConfig(level=logging.INFO, force=True)
 logger = logging.getLogger(__name__)
@@ -33,32 +37,52 @@ def build_scene():
 
     args = parse_args()
 
-    excavator_cfg = KomatsuExcavatorCfg(plx_model_name=args.model)
-    vehicle = KomatsuExcavator(excavator_cfg)
-
+    # excavator_cfg = KomatsuExcavatorCfg(plx_model_name=args.model)
+    excavator_cfg = KomatsuExcavatorCfg(
+        plx_model_name="HingeVelocityExcavator",
+        init_state=ArticulationCfg.InitialStateCfg(
+            joint_pos={
+                "boom": 1.0,
+                "arm": -2.0,
+                "bucket_curl": -1.0,
+            },
+            prefer=JointType.HINGE,
+        ),
+        controllers={
+            "boom": ImplicitJointControllerCfg(stiffness=5.0e5, damping=5.0e4),
+            "arm": ImplicitJointControllerCfg(stiffness=None, damping=None),
+            "bucket_curl": ImplicitJointControllerCfg(stiffness=None, damping=None),
+            "bucket_rot": ImplicitJointControllerCfg(stiffness=None, damping=None),
+            "bucket_tilt": ImplicitJointControllerCfg(stiffness=None, damping=None),
+        },
+    )
     terrain = TerrainModel(TerrainModelCfg(), root(), simulation())
     terrain.reset()
+
+    vehicle = KomatsuExcavator(excavator_cfg)
+    inactive_joint_names = [n for n in excavator_cfg.joint_names if n not in args.joints]
+    vehicle.joint_interface.lock_joints(inactive_joint_names, True)
+    # vehicle.reset()
 
     class SequenceController(agxSDK.StepEventListener):
         """
         Drives one joint at a time for a fixed duration. Then exits the app.
         """
 
-        def __init__(self, vehicle, joints, amplitude: list[float], seg_duration: float):
+        def __init__(
+            self,
+            vehicle,
+            joints,
+            amplitude: list[float],
+            seg_duration: list[float],
+        ):
             super().__init__()
             self.ji = vehicle.joint_interface
             self.joints = joints
             self.amp = amplitude
-            self.seg_duration = float(seg_duration)
+            self.seg_duration = seg_duration
             self.segment_start = None
             self.idx = 0
-
-            joint_groups = [self.ji.joints[jname] for jname in joints]
-            self.constraint_ranges = {}
-            for jg in joint_groups:
-                for j in jg.joints:
-                    aname = j.constraint.getName()
-                    self.constraint_ranges[aname] = (float("inf"), -float("inf"))
 
         def post(self, time: float):
             if self.segment_start is None:
@@ -68,41 +92,24 @@ def build_scene():
             if self.idx >= len(self.joints):
                 simulation().remove(self)
                 application().stop()
-                for key, value in self.constraint_ranges.items():
-                    print(f"{key:<60}: {value}")
-                return
 
             # current joint
-            joint = self.joints[self.idx]
+            joint_name = self.joints[self.idx]
             amp = self.amp[self.idx]
+            dur = self.seg_duration[self.idx]
             elapsed = time - self.segment_start
 
-            if elapsed < self.seg_duration:
-                self.ji.send_actuation({joint: amp})
+            if elapsed < dur:
+                self.ji.set_target({joint_name: JointState(velocity=0.2)})
             else:
                 # zero current, move to next
-                self.ji.send_actuation({joint: 0.0})
+                self.ji.set_target({joint_name: JointState(position=0.0)})
                 self.idx += 1
                 self.segment_start = time
 
-            self.get_range(joint)
-
-        def get_range(self, joint: str) -> None:
-            joint_group = self.ji.joints[joint]
-            for a in joint_group.joints:
-                aname = a.constraint.getName()
-                lo, hi = self.constraint_ranges[aname]
-                curr = a.position
-
-                self.constraint_ranges[aname] = (
-                    curr if curr < lo else lo,
-                    curr if curr > hi else hi,
-                )
-            # for a in joint_group.actuated_joints:
-            #     print(joint, a.effort)
-
     joints = args.joints or excavator_cfg.joint_names
     amps = args.amplitude
+    durations = args.duration
 
     if len(amps) == 1:
         amp = amps * len(joints)
@@ -111,11 +118,14 @@ def build_scene():
     else:
         raise ValueError(f"--amplitude expects 1 value or {len(joints)} values")
 
+    if len(durations) == 1:
+        durations = durations * len(joints)
+
     controller = SequenceController(
         vehicle=vehicle,
         joints=joints,
         amplitude=amp,
-        seg_duration=args.duration,
+        seg_duration=durations,
     )
     # Register callback (called every step before integration)
     simulation().add(controller)
@@ -149,8 +159,9 @@ def parse_args():
     )
     p.add_argument(
         "--duration",
+        nargs="+",
         type=float,
-        default=3.0,
+        default=[3.0],
         help="Seconds to actuate each joint before switching to the next",
     )
     p.add_argument(
@@ -161,6 +172,7 @@ def parse_args():
         help="Which joints to actuate. Defaults to those in the vehicle cfg (all)",
     )
     return p.parse_args()
+
 
 if __name__ == "__main__":
     init = init_app(name="__main__", scenes=[(build_scene, "1")], autoStepping=True)

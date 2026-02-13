@@ -14,6 +14,16 @@ class JointActionCfg(ActionTermCfg):
 
 
 @configclass
+class JointVelocityActionCfg(JointActionCfg):
+    class_type: type[ActionTerm] = joint_actions.JointVelocityAction
+
+
+@configclass
+class JointEffortActionCfg(JointActionCfg):
+    class_type: type[ActionTerm] = joint_actions.JointEffortAction
+
+
+@configclass
 class VehicleActionCfg(ActionTermCfg):
     class_type: type[ActionTerm] = vehicle_actions.VehicleAction
     command_names: tuple[str, ...] = ("speed", "steering")
