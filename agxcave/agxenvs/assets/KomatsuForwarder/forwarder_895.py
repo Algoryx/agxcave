@@ -106,7 +106,6 @@ class Forwarder895(Articulation):
         if self.cfg.init_state.joint_pos is not None:
             self.set_joint_positions(
                 self.cfg.init_state.joint_pos,
-                prefer=self.cfg.init_state.prefer,
                 rebind=self.cfg.init_state.rebind,
             )
 
