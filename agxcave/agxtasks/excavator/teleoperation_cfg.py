@@ -55,6 +55,14 @@ class KeyboardTeleoperationCfg:
                 max_value=1.0,
                 min_value=-1.0,
             ),
+            "slew_hinge_joint": KeyboardControlCfg.JointKeyMappingCfg(
+                key_positive=agxSDK.GuiEventListener.KEY_F9,
+                key_negative=agxSDK.GuiEventListener.KEY_F10,
+                doc="'F9'/'F10' for positive/negative",
+                increment=0.1,
+                max_value=1.0,
+                min_value=-1.0,
+            ),
         }
     )
 
@@ -64,32 +72,39 @@ class JoystickTeleoperationCfg:
     joystick_control = JoystickControlCfg(
         joint_mappings={
             "boom_left_hinge_joint": JoystickControlCfg.JointAxisMappingCfg(
-                axis_id=1,
-                doc="Boom - left stick up/down",
+                axis_id=4,
+                doc="Boom - right stick up/down (ISO)",
                 max_value=1.0,
                 min_value=-1.0,
                 deadzone=0.1,
             ),
             "arm_hinge_joint": JoystickControlCfg.JointAxisMappingCfg(
-                axis_id=0,
-                doc="Arm - left stick left/right",
+                axis_id=1,
+                doc="Arm - left stick up/down (ISO)",
                 max_value=2.0,
                 min_value=-2.0,
                 deadzone=0.1,
             ),
             "bucket_curl_hinge_joint": JoystickControlCfg.JointAxisMappingCfg(
-                axis_id=4,  # change to 5 if your pad reports RT on axis 5
-                doc="Bucket curl - RT",
-                max_value=1.0,
-                min_value=-1.0,  # trigger is one-sided
-                deadzone=0.1,
-            ),
-            "bucket_rot_hinge_joint": JoystickControlCfg.JointAxisMappingCfg(
-                axis_id=3,  # right stick left/right
-                doc="Bucket rotation - right stick left/right",
+                axis_id=3,
+                doc="Bucket curl - right stick left/right (ISO)",
                 max_value=1.0,
                 min_value=-1.0,
                 deadzone=0.1,
+            ),
+            "slew_hinge_joint": JoystickControlCfg.JointAxisMappingCfg(
+                axis_id=0,
+                doc="Slew - left stick left/right (ISO)",
+                max_value=1.0,
+                min_value=-1.0,
+                deadzone=0.1,
+            ),
+            "bucket_rot_hinge_joint": JoystickControlCfg.JointAxisMappingCfg(
+                button_positive=5,  # R1
+                button_negative=4,  # L1
+                doc="Bucket rotation - R1/L1",
+                max_value=1.0,
+                min_value=-1.0,
             ),
             "bucket_left_tilt_prismatic_joint": JoystickControlCfg.JointAxisMappingCfg(
                 hat_axis="y",  # D-pad up/down for discrete control

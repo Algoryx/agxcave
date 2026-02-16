@@ -12,6 +12,10 @@ class GamepadControl:
     ISO excavator controls:
     left stick x = slew, left stick y = arm(stick),
     right stick x = bucket, right stick y = boom.
+
+    Additional convenient controls:
+    left/right trigger = bucket tilt,
+    left/right bumper = bucket rotation.
     '''
 
     def __init__(
@@ -27,6 +31,8 @@ class GamepadControl:
                 "boom_right_hinge_joint",
                 "arm_hinge_joint",
                 "bucket_curl_hinge_joint",
+                "bucket_rot_hinge_joint",
+                "bucket_right_tilt_prismatic_joint",
                 "slew_hinge_joint",
             )
         else:
@@ -36,10 +42,17 @@ class GamepadControl:
         self.vel_scale = vel_scale
 
         # Command only primary joints; mimics are handled by controllers.
-        self._boom_joint = self._find_joint("boom")
-        self._arm_joint = self._find_joint("arm")
-        self._bucket_joint = self._find_joint("bucket")
-        self._slew_joint = self._find_joint("slew")
+        self._boom_joint = self._find_joint("boom_right_hinge_joint", "boom_left_hinge_joint")
+        self._arm_joint = self._find_joint("arm_hinge_joint")
+        self._bucket_curl_joint = self._find_joint("bucket_curl_hinge_joint")
+        self._bucket_rot_joint = self._find_joint("bucket_rot_hinge_joint")
+        self._bucket_tilt_joint = self._find_joint(
+            "bucket_right_tilt_prismatic_joint",
+            "bucket_left_tilt_prismatic_joint",
+        )
+        self._slew_joint = self._find_joint("slew_hinge_joint")
+        self._left_trigger_value = 0.0
+        self._right_trigger_value = 0.0
 
         self._last_cmd: dict[str, float] = {j: 0.0 for j in self._joints}
 
@@ -59,12 +72,32 @@ class GamepadControl:
                 self.axis_callback(-float(data.value), self._arm_joint)
 
         def bucket_axis(data) -> None:
-            if self._bucket_joint is not None:
-                self.axis_callback(float(data.value), self._bucket_joint)
+            if self._bucket_curl_joint is not None:
+                self.axis_callback(float(data.value), self._bucket_curl_joint)
 
         def slew_axis(data) -> None:
             if self._slew_joint is not None:
                 self.axis_callback(float(data.value), self._slew_joint)
+
+        def bucket_tilt_left_trigger(data) -> None:
+            if self._bucket_tilt_joint is None:
+                return
+            self._left_trigger_value = abs(float(data.value))
+            self._update_bucket_tilt()
+
+        def bucket_tilt_right_trigger(data) -> None:
+            if self._bucket_tilt_joint is None:
+                return
+            self._right_trigger_value = abs(float(data.value))
+            self._update_bucket_tilt()
+
+        def left_bumper_button(data) -> None:
+            if self._bucket_rot_joint is not None:
+                self.axis_callback(-1.0 if data.down else 0.0, self._bucket_rot_joint)
+
+        def right_bumper_button(data) -> None:
+            if self._bucket_rot_joint is not None:
+                self.axis_callback(1.0 if data.down else 0.0, self._bucket_rot_joint)
 
         Gamepad.bind(
             name="boom_axis",
@@ -86,6 +119,26 @@ class GamepadControl:
             axis=Gamepad.Axis.LeftHorizontal,
             callback=slew_axis,
         )
+        Gamepad.bind(
+            name="bucket_tilt_trigger_left",
+            axis=Gamepad.Axis.LeftTrigger,
+            callback=bucket_tilt_left_trigger,
+        )
+        Gamepad.bind(
+            name="bucket_tilt_trigger_right",
+            axis=Gamepad.Axis.RightTrigger,
+            callback=bucket_tilt_right_trigger,
+        )
+        Gamepad.bind(
+            name="bucket_rot_left_bumper",
+            button=Gamepad.Button.LeftBumper,
+            callback=left_bumper_button,
+        )
+        Gamepad.bind(
+            name="bucket_rot_right_bumper",
+            button=Gamepad.Button.RightBumper,
+            callback=right_bumper_button,
+        )
 
     def axis_callback(self, value: float, joint_name: str) -> None:
         if abs(value) < self.deadzone:
@@ -98,8 +151,16 @@ class GamepadControl:
     def last_cmd(self) -> dict[str, float]:
         return self._last_cmd
 
-    def _find_joint(self, token: str) -> str | None:
-        for joint_name in self._joints:
-            if token in joint_name:
-                return joint_name
+    def _find_joint(self, *candidates: str) -> str | None:
+        for candidate in candidates:
+            if candidate in self._joints:
+                return candidate
         return None
+
+    def _update_bucket_tilt(self) -> None:
+        if self._bucket_tilt_joint is None:
+            return
+        self.axis_callback(
+            self._left_trigger_value - self._right_trigger_value,
+            self._bucket_tilt_joint,
+        )
