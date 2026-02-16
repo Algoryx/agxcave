@@ -24,7 +24,7 @@ class GamepadControl:
         self.robot = robot
         if joints is None:
             self._joints = (
-                "boom_left_hinge_joint",
+                "boom_right_hinge_joint",
                 "arm_hinge_joint",
                 "bucket_curl_hinge_joint",
                 "slew_hinge_joint",
@@ -35,11 +35,11 @@ class GamepadControl:
         self.deadzone = deadzone
         self.vel_scale = vel_scale
 
-        # Precompute joint groups once.
-        self._boom_joints = tuple(j for j in self._joints if "boom" in j)
-        self._arm_joints = tuple(j for j in self._joints if "arm" in j)
-        self._bucket_joints = tuple(j for j in self._joints if "bucket" in j)
-        self._slew_joints = tuple(j for j in self._joints if "slew" in j)
+        # Command only primary joints; mimics are handled by controllers.
+        self._boom_joint = self._find_joint("boom")
+        self._arm_joint = self._find_joint("arm")
+        self._bucket_joint = self._find_joint("bucket")
+        self._slew_joint = self._find_joint("slew")
 
         self._last_cmd: dict[str, float] = {j: 0.0 for j in self._joints}
 
@@ -49,29 +49,22 @@ class GamepadControl:
             self.axis_callback(0.0, jname)
 
     def _bind_gamepad(self) -> None:
-        # ISO excavator controls:
-        # left stick x = slew, left stick y = arm(stick),
-        # right stick x = bucket, right stick y = boom.
 
         def boom_axis(data) -> None:
-            v = float(data.value)
-            for jname in self._boom_joints:
-                self.axis_callback(v, jname)
+            if self._boom_joint is not None:
+                self.axis_callback(float(data.value), self._boom_joint)
 
         def arm_axis(data) -> None:
-            v = -float(data.value)
-            for jname in self._arm_joints:
-                self.axis_callback(v, jname)
+            if self._arm_joint is not None:
+                self.axis_callback(-float(data.value), self._arm_joint)
 
         def bucket_axis(data) -> None:
-            v = float(data.value)
-            for jname in self._bucket_joints:
-                self.axis_callback(v, jname)
+            if self._bucket_joint is not None:
+                self.axis_callback(float(data.value), self._bucket_joint)
 
         def slew_axis(data) -> None:
-            v = float(data.value)
-            for jname in self._slew_joints:
-                self.axis_callback(v, jname)
+            if self._slew_joint is not None:
+                self.axis_callback(float(data.value), self._slew_joint)
 
         Gamepad.bind(
             name="boom_axis",
@@ -104,3 +97,9 @@ class GamepadControl:
     @property
     def last_cmd(self) -> dict[str, float]:
         return self._last_cmd
+
+    def _find_joint(self, token: str) -> str | None:
+        for joint_name in self._joints:
+            if token in joint_name:
+                return joint_name
+        return None
