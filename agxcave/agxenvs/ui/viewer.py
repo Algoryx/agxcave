@@ -1,8 +1,3 @@
-# Karam Daaboul | daaboul@fzi.de
-# Viktor Wiberg | viktor.wiberg@algoryx.com
-
-# Inspired by IsaacLab: https://github.com/isaac-sim/IsaacLab
-
 from __future__ import annotations
 
 from typing import TYPE_CHECKING
@@ -13,7 +8,6 @@ from agxPythonModules.utils.environment import simulation, application, root
 
 if TYPE_CHECKING:
     from agxcave.agxenvs.common import ViewerCfg
-    from agxcave.agxenvs.manager_based_env import ManagerBasedEnv
 
 
 class Viewer:
@@ -38,8 +32,8 @@ class Viewer:
             cam.center = agx.Vec3(*self.cfg.center)
             cam.up = agx.Vec3(*self.cfg.up)
 
-        elif self.cfg.origin_type == "asset_body":
-            follow_viewer = FollowViewer(self._sim, self._app, self.cfg )
+        elif self.cfg.origin_type in {"body", "observer"}:
+            follow_viewer = FollowViewer(self._sim, self._app, self.cfg)
             self._sim.add(follow_viewer)
             cam.eye, cam.center = follow_viewer.evaluate_cam()
 
@@ -55,11 +49,28 @@ class FollowViewer(agxSDK.StepEventListener):
         self._sim = sim
         self._app = app
         self._cfg = cfg
-        self.asset_body = sim.getRigidBody(cfg.body_name)
+        self.body = None
+        self.observer_frame = None
+
+        if cfg.origin_type == "body":
+            self.body = sim.getRigidBody(cfg.origin_name)
+            if self.body is None:
+                raise RuntimeError(f"Rigid body '{cfg.origin_name}' not found in simulation.")
+        elif cfg.origin_type == "observer":
+            self.observer_frame = sim.getObserverFrame(cfg.origin_name)
+            if self.observer_frame is None:
+                raise RuntimeError(f"Observer frame '{cfg.origin_name}' not found in simulation.")
 
     def evaluate_cam(self) -> tuple[agx.Vec3, agx.Vec3]:
-        eye = self.asset_body.getCmFrame().transformPointToWorld(agx.Vec3(*self._cfg.eye))
-        center = self.asset_body.getCmFrame().transformPointToWorld(agx.Vec3(*self._cfg.center))
+        if self._cfg.origin_type == "body":
+            frame = self.body.getCmFrame()  # type: ignore[union-attr]
+        elif self._cfg.origin_type == "observer":
+            frame = self.observer_frame.getFrame()  # type: ignore[union-attr]
+        else:
+            raise RuntimeError(f"Unsupported origin type for FollowViewer: {self._cfg.origin_type}")
+
+        eye = frame.transformPointToWorld(agx.Vec3(*self._cfg.eye))
+        center = frame.transformPointToWorld(agx.Vec3(*self._cfg.center))
         return eye, center
 
     def pre(self, _):
