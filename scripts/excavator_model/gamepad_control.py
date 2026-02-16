@@ -5,10 +5,10 @@ from agxcave.agxenvs.assets.KomatsuExcavator.komatsu_excavator import KomatsuExc
 
 
 class GamepadControl:
-    '''
+    """
     Implements gamepad control for the excavator folloing iso standard as close as possible:
     https://en.wikipedia.org/wiki/Excavator_controls
-    
+
     ISO excavator controls:
     left stick x = slew, left stick y = arm(stick),
     right stick x = bucket, right stick y = boom.
@@ -16,7 +16,12 @@ class GamepadControl:
     Additional convenient controls:
     left/right trigger = bucket tilt,
     left/right bumper = bucket rotation.
-    '''
+
+
+    TODO
+    Stale values at initalization cause movement before we "touch" all controls.
+    I cannot figure out a nice solutions right now.
+    """
 
     def __init__(
         self,
@@ -65,30 +70,30 @@ class GamepadControl:
 
         def boom_axis(data) -> None:
             if self._boom_joint is not None:
-                self.axis_callback(float(data.value), self._boom_joint)
+                self.axis_callback(data.value, self._boom_joint)
 
         def arm_axis(data) -> None:
             if self._arm_joint is not None:
-                self.axis_callback(-float(data.value), self._arm_joint)
+                self.axis_callback(-data.value, self._arm_joint)
 
         def bucket_axis(data) -> None:
             if self._bucket_curl_joint is not None:
-                self.axis_callback(float(data.value), self._bucket_curl_joint)
+                self.axis_callback(data.value, self._bucket_curl_joint)
 
         def slew_axis(data) -> None:
             if self._slew_joint is not None:
-                self.axis_callback(float(data.value), self._slew_joint)
+                self.axis_callback(data.value, self._slew_joint)
 
         def bucket_tilt_left_trigger(data) -> None:
             if self._bucket_tilt_joint is None:
                 return
-            self._left_trigger_value = abs(float(data.value))
+            self._left_trigger_value = data.value
             self._update_bucket_tilt()
 
         def bucket_tilt_right_trigger(data) -> None:
             if self._bucket_tilt_joint is None:
                 return
-            self._right_trigger_value = abs(float(data.value))
+            self._right_trigger_value = data.value
             self._update_bucket_tilt()
 
         def left_bumper_button(data) -> None:
@@ -143,7 +148,7 @@ class GamepadControl:
     def axis_callback(self, value: float, joint_name: str) -> None:
         if abs(value) < self.deadzone:
             value = 0.0
-        target = float(value) * self.vel_scale
+        target = value * self.vel_scale
         self.robot.set_joint_velocity_target({joint_name: target})
         self._last_cmd[joint_name] = target
 
