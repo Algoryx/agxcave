@@ -195,11 +195,11 @@ class Articulation(AssetBase):
             Falls back to the other type if the preferred one is missing.
         """
 
-        pos_vec = agxUtil.ConstraintPositionVector()
+        pos_vec = agxModel.ConstraintPositionVector()
 
         for jname, target_position in joint_positions.items():
             joint = self.joint_interface.joints[jname]
-            c_pos = agxUtil.ConstraintPosition(
+            c_pos = agxModel.ConstraintPosition(
                 joint.constraints.main,
                 joint.affine.inv_map(target_position),  # type: ignore
             )
@@ -211,7 +211,7 @@ class Articulation(AssetBase):
 
         try:
             # Compute transforms
-            tf_vec = agxUtil.BodyTransformVector()
+            tf_vec = agxModel.BodyTransformVector()
             ok = self._rr.computeTransforms(col, self.ref_body, pos_vec, tf_vec)
             if not ok:
                 raise RuntimeError("AGX Reconfiguration failed in computeTransforms")
