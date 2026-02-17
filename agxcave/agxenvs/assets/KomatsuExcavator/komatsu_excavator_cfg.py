@@ -41,6 +41,7 @@ class KomatsuExcavatorCfg(ArticulationCfg):
         "bucket_rot_hinge_joint",
         "bucket_right_tilt_prismatic_joint",
         "bucket_left_tilt_prismatic_joint",
+        "slew_hinge_joint",
     )
 
     # Used to map hinge command to prismatics
@@ -100,6 +101,10 @@ class KomatsuExcavatorCfg(ArticulationCfg):
             mimic="bucket_right_tilt_prismatic_joint",
             control_sign=-1.0,  # NOTE
         ),
+        "slew_hinge_joint": DelayedImplicitJointControllerCfg(
+            min_delay=0,  # TODO
+            max_delay=0,
+        ),
     }
 
     # Polynomial coefficients for kinematic mapping from hinge angle -> prismatic position.
@@ -140,6 +145,7 @@ HINGE_KOMATSU_EXCAVATOR_CFG.controllers = {
         mimic="bucket_right_tilt_prismatic_joint",
         control_sign=-1.0,
     ),
+    "slew_hinge_joint": ImplicitJointControllerCfg(),
 }
 """ Simplified configuration with direct hinge commands and no delays"""
 

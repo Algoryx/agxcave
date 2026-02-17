@@ -73,6 +73,7 @@ def build_scene():
     overlay.add_line("boom_l", lambda: ji.position("boom_left_hinge_joint"))
     overlay.add_line("arm", lambda: ji.position("arm_hinge_joint"))
     overlay.add_line("bucket_curl", lambda: ji.position("bucket_curl_hinge_joint"))
+    overlay.add_line("slew", lambda: ji.position("slew_hinge_joint"))
 
     overlay.add_blank()
     overlay.add_header("Prismatic positions")
