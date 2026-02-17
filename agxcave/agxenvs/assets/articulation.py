@@ -4,7 +4,7 @@ import logging
 from typing import List, TYPE_CHECKING, Dict
 
 import agx
-import agxUtil
+import agxModel
 import agxOSG
 import agxSDK
 import agxPowerLine
@@ -41,7 +41,7 @@ class Articulation(AssetBase):
     _bodies: list
     _body_transforms: list
     _assembly_transform: agx.AffineMatrix4x4
-    _rr: agxUtil.ReconfigureRequest
+    _rr: agxModel.ReconfigureRequest
 
     def __init__(self, cfg: ArticulationCfg):
         # simulation handle
@@ -51,7 +51,7 @@ class Articulation(AssetBase):
         self._merged_body: agx.MergedBody | None = None
 
         # class for transforming constrained bodies according to joint angles
-        self._rr = agxUtil.ReconfigureRequest()
+        self._rr = agxModel.ReconfigureRequest()
         super().__init__(cfg)
 
     def _initialize_impl(self):
