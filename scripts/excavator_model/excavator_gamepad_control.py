@@ -90,6 +90,7 @@ def build_scene():
         arm_control=ExcavatorArmGamepadController(robot),
         driver_control=ExcavatorDriveGamepadController(robot),
     )
+    control.enable(True)
 
     ji = robot.joint_interface
 

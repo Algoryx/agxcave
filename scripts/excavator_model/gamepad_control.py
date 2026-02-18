@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import logging
 from dataclasses import dataclass, asdict
 from typing import Any, Callable
 from abc import ABC, abstractmethod
@@ -7,6 +8,8 @@ from abc import ABC, abstractmethod
 from agxPythonModules.utils.callbacks import GamepadCallback as Gamepad
 
 from agxcave.agxenvs.assets.KomatsuExcavator.komatsu_excavator import KomatsuExcavator
+
+logger = logging.getLogger(__name__)
 
 
 @dataclass(slots=True)
@@ -108,9 +111,7 @@ class ExcavatorArmGamepadController(ExcavatorGamepadBase):
             value = self._apply_deadzone(data.value)
             target = value * sign * self.vel_scale
             self._last_cmd[joint] = target
-            self.robot.set_joint_velocity_target({
-                joint: target
-            })
+            self.robot.set_joint_velocity_target({joint: target})
 
         def trigger_callback(data, key) -> None:
             value = self._apply_deadzone(data.value)
@@ -158,9 +159,7 @@ class ExcavatorArmGamepadController(ExcavatorGamepadBase):
 
     def _update_bucket_tilt(self) -> None:
         value = (self._state["lt"] - self._state["rt"]) * self.vel_scale
-        self.robot.set_joint_velocity_target(
-            {"bucket_right_tilt_prismatic_joint": value}
-        )
+        self.robot.set_joint_velocity_target({"bucket_right_tilt_prismatic_joint": value})
         self._last_cmd["bucket_right_tilt_prismatic_joint"] = value
 
     def _update_bucket_rot(self) -> None:
@@ -177,8 +176,9 @@ class ExcavatorDriveGamepadController(ExcavatorGamepadBase):
     """Gamepad control for tracked driving only.
 
     Mapping:
-    - Left trigger: left track speed
-    - Right trigger: right track speed
+    - Left stick vertical: left track speed
+    - Right stick vertical: right track speed
+      (forward on stick -> forward track velocity)
     """
 
     def __init__(
@@ -189,7 +189,7 @@ class ExcavatorDriveGamepadController(ExcavatorGamepadBase):
     ):
         super().__init__(robot, deadzone, speed_scale)
         self.name = "drive"
-        self._state: dict[str, float] = {"left_trigger": 0.0, "right_trigger": 0.0}
+        self._state: dict[str, float] = {"left_axis": 0.0, "right_axis": 0.0}
         self._last_cmd = {"v_left": 0.0, "v_right": 0.0}
 
         self._register = self._create_register()
@@ -197,27 +197,28 @@ class ExcavatorDriveGamepadController(ExcavatorGamepadBase):
 
     def _create_register(self) -> list[GamepadBinding]:
         def send_track_command(data: Any, side: str) -> None:
-            value = self._apply_deadzone(data.value) * self.vel_scale
+            # Most gamepads report forward stick as negative values.
+            value = -self._apply_deadzone(data.value) * self.vel_scale
             self.robot.joint_interface.signals.send(f"track_{side}_velocity_input", value)
-            self._state[f"{side}_trigger"] = data.value
+            self._state[f"{side}_axis"] = data.value
             self._last_cmd[f"v_{side}"] = value
 
         return [
             GamepadBinding(
-                name=f"{self.name}_left_trigger",
+                name=f"{self.name}_left_stick_vertical",
                 callback=lambda data, side="left": send_track_command(data, side),
-                axis=Gamepad.Axis.LeftTrigger,
+                axis=Gamepad.Axis.LeftVertical,
             ),
             GamepadBinding(
-                name=f"{self.name}_right_trigger",
+                name=f"{self.name}_right_stick_vertical",
                 callback=lambda data, side="right": send_track_command(data, side),
-                axis=Gamepad.Axis.RightTrigger,
+                axis=Gamepad.Axis.RightVertical,
             ),
         ]
 
     def reset(self) -> None:
         self._last_cmd = dict.fromkeys(self._last_cmd, 0.0)
-        self._state.update(left_trigger=0.0, right_trigger=0.0)
+        self._state.update(left_axis=0.0, right_axis=0.0)
 
 
 class GamepadControl:
@@ -230,43 +231,68 @@ class GamepadControl:
     ):
         self.arm_control = arm_control
         self.drive_control = driver_control
+        self.is_enabled = False
 
-        self.arm_control.activate()
-        self.drive_control.deactivate()
         self._pending_toggle = False
 
-        self._last_cmd: dict[str, float] = {
+    def enable(self, enable: bool) -> None:
+        if enable == self.is_enabled:
+            logger.info(
+                "Gamepad controller already %s.",
+                "enabled" if enable else "disabled",
+            )
+            return
+
+        self.is_enabled = enable
+
+        if enable:
+            self.arm_control.activate()
+            self.drive_control.deactivate()
+            self._bind()
+            logger.info("Gamepad controller enabled (arm mode).")
+        else:
+            self._pending_toggle = False
+            self.arm_control.deactivate()
+            self.drive_control.deactivate()
+            self._unbind()
+            logger.info("Gamepad controller disabled.")
+
+    def switch(self, data) -> None:
+        if not (self.is_enabled and data.isKeyDown):
+            return
+        # Defer callback rebinding to avoid mutating callback dictionaries
+        # while AGX is iterating them.
+        self._pending_toggle = True
+
+    @property
+    def last_cmd(self) -> dict[str, float]:
+        self._apply_pending_toggle()
+        return {
             **self.arm_control.last_cmd,
             **self.drive_control.last_cmd,
         }
 
+    def _controllers(self) -> tuple[ExcavatorGamepadBase, ExcavatorGamepadBase]:
+        return (
+            (self.arm_control, self.drive_control)
+            if self.arm_control.is_active
+            else (self.drive_control, self.arm_control)
+        )
+
+    def _apply_pending_toggle(self) -> None:
+        if not self._pending_toggle:
+            return
+        self._pending_toggle = False
+        active, inactive = self._controllers()
+        active.deactivate()
+        inactive.activate()
+
+    def _bind(self) -> None:
         Gamepad.bind(
             name="controller_switch",
             button=Gamepad.Button.X,
             callback=self.switch,
         )
 
-    def switch(self, data) -> None:
-        if not data.isKeyDown:
-            return
-        # Defer callback rebinding to avoid mutating callback dictionaries
-        # while AGX is iterating them.
-        self._pending_toggle = not self._pending_toggle
-
-    def _apply_pending_toggle(self) -> None:
-        if not self._pending_toggle:
-            return
-        self._pending_toggle = False
-        if self.arm_control.is_active:
-            self.arm_control.deactivate()
-            self.drive_control.activate()
-        else:
-            self.drive_control.deactivate()
-            self.arm_control.activate()
-
-    @property
-    def last_cmd(self) -> dict[str, float]:
-        self._apply_pending_toggle()
-        self._last_cmd.update(self.arm_control.last_cmd)
-        self._last_cmd.update(self.drive_control.last_cmd)
-        return self._last_cmd
+    def _unbind(self) -> None:
+        Gamepad.unbind("controller_switch")
