@@ -8,31 +8,43 @@ NOTE: Run excavator_frames.py first to compute offsets/ranges and update the PLX
 import argparse
 import logging
 
-import agx
-from agxPythonModules.utils.environment import init_app
+from agxPythonModules.utils.environment import simulation, application, root, init_app
 
-from agxcave.agxenvs.assets.KomatsuExcavator.komatsu_excavator_cfg import KOMATSU_EXCAVATOR_CFG
+from agxcave.agxenvs.assets.KomatsuExcavator.komatsu_excavator import KomatsuExcavator
+from agxcave.agxenvs.assets.KomatsuExcavator.komatsu_excavator_cfg import (
+    KOMATSU_EXCAVATOR_CFG,
+    VIEWER_CABIN_CFG,
+)
+from agxcave.agxenvs.utils.configclass import configclass
+from agxcave.agxenvs.scene import InteractiveSceneCfg
+from agxcave.agxenvs.scene import InteractiveScene
+from agxcave.agxenvs.ui import Viewer
+from agxcave.agxenvs.common import ViewerCfg
+from agxcave.agxenvs.terrains.terrain_model_cfg import TerrainModelCfg
+from agxcave.agxenvs.terrains.artificial_terrains_cfg import MountansInHorizonCfg
+from agxcave.agxenvs.scene.materials.contact_material_cfg import (
+    TOOL_TERRAIN_CFG,
+    TOOL_PARTICLE_CFG,
+    TRACK_TERRAIN_CFG,
+)
 
-from scripts.excavator_model.modelling_utils import decorate_scene
 from scripts.excavator_model.joint_overlay import JointOverlay
-from scripts.excavator_model.gamepad_control import GamepadControl
+from scripts.excavator_model.gamepad_control import (
+    GamepadControl,
+    ExcavatorArmGamepadController,
+    ExcavatorDriveGamepadController,
+)
 from scripts.excavator_model.plot_window import PlotWindow
+
 
 logging.basicConfig(level=logging.INFO, force=True)
 logger = logging.getLogger(__name__)
 
 
-"""
-Joint   Positive u	Chamber	    Motion              joint range
-Boom    extend      A           boom up             (-0.768, 1.430)
-Arm     retract     B           arm pulls inward    (-2.616, -0.507)
-Bucket	extend      A           bucket curl         (-2.180, 0.580)
-"""
-
-
 def parse_args():
     p = argparse.ArgumentParser(description="Komatsu excavator endpoint sweep")
     p.add_argument("--model", type=str, default="HingeVelocityExcavator", help="Excavator model.")
+    p.add_argument("--cabin-view", action="store_true", help="Uses cabin view.")
     p.add_argument(
         "--plot-joint",
         type=str,
@@ -49,17 +61,37 @@ def build_scene():
 
     args = parse_args()
 
-    robot = KOMATSU_EXCAVATOR_CFG.class_type(KOMATSU_EXCAVATOR_CFG)
-    robot.ref_body.setMotionControl(agx.RigidBody.STATIC)
+    viewer_cfg = (
+        VIEWER_CABIN_CFG
+        if args.cabin_view
+        else ViewerCfg(
+            eye=(16, 3, 5),
+            center=(1, 3, 2),
+            up=(0, 0, 1),
+        )
+    )
+
+    @configclass
+    class SceneCfg(InteractiveSceneCfg):
+        viewer = viewer_cfg
+        robot = KOMATSU_EXCAVATOR_CFG
+        terrain = TerrainModelCfg(artificial_terrains_cfg=MountansInHorizonCfg())
+        bucket_terrain_cm = TOOL_TERRAIN_CFG
+        bucket_particle_cm = TOOL_PARTICLE_CFG
+        track_terrain_cm = TRACK_TERRAIN_CFG
+
+    scene = InteractiveScene(SceneCfg(), sim=simulation(), app=application(), root=root())
+    _ = Viewer(scene.cfg.viewer)
+    scene.reset()
+
+    robot: KomatsuExcavator = scene.get_asset("robot")  # type: ignore
+
+    control = GamepadControl(
+        arm_control=ExcavatorArmGamepadController(robot),
+        driver_control=ExcavatorDriveGamepadController(robot),
+    )
+
     ji = robot.joint_interface
-
-    control = GamepadControl(robot)
-
-    decorate_scene()
-
-    # from scripts.excavator_model.modelling_utils import print_contacting_bodies
-    # from agxPythonModules.utils.callbacks import StepEventCallback as sec
-    # sec.postCallback(lambda t: print_contacting_bodies())
 
     # Print stuff to screen
     overlay = JointOverlay()

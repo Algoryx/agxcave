@@ -200,7 +200,7 @@ class KomatsuExcavator(Articulation):
         frame = uc.getFrame()  # type: ignore
         right_local = frame.transformPointToLocal(right_roller.getPosition())  # type: ignore
         left_local = frame.transformPointToLocal(left_roller.getPosition())  # type: ignore
-        return right_local - left_local
+        return (right_local - left_local).x()
 
     def configure_friction_model(self, cm: agx.ContactMaterial):
         half_mass = 0.5 * self.get_mass()
