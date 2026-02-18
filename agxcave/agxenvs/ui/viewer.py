@@ -35,7 +35,7 @@ class Viewer:
         elif self.cfg.origin_type in {"body", "observer"}:
             follow_viewer = FollowViewer(self._sim, self._app, self.cfg)
             self._sim.add(follow_viewer)
-            cam.eye, cam.center = follow_viewer.evaluate_cam()
+            cam.eye, cam.center, cam.up = follow_viewer.evaluate_cam()
 
         else:
             raise ValueError(f"Unknown origin_type {self.cfg.origin_type}")
@@ -45,38 +45,56 @@ class Viewer:
 
 class FollowViewer(agxSDK.StepEventListener):
     def __init__(self, sim, app, cfg) -> None:
-        super().__init__()
+        super().__init__(agxSDK.StepEventListener.POST_STEP)
         self._sim = sim
         self._app = app
         self._cfg = cfg
-        self.body = None
-        self.observer_frame = None
+
+        self._rb_follow = None
+
+        eye_local = agx.Vec3(*cfg.eye)
+        center_local = agx.Vec3(*cfg.center)
+        up_local = agx.Vec3(*cfg.up)
 
         if cfg.origin_type == "body":
-            self.body = sim.getRigidBody(cfg.origin_name)
-            if self.body is None:
+            body = sim.getRigidBody(cfg.origin_name)
+            if body is None:
                 raise RuntimeError(f"Rigid body '{cfg.origin_name}' not found in simulation.")
+            frame = body.getFrame()
+            self._rb_follow = body
+
         elif cfg.origin_type == "observer":
-            self.observer_frame = sim.getObserverFrame(cfg.origin_name)
-            if self.observer_frame is None:
+            observer_frame = sim.getObserverFrame(cfg.origin_name)
+            if observer_frame is None:
                 raise RuntimeError(f"Observer frame '{cfg.origin_name}' not found in simulation.")
-
-    def evaluate_cam(self) -> tuple[agx.Vec3, agx.Vec3]:
-        if self._cfg.origin_type == "body":
-            frame = self.body.getCmFrame()  # type: ignore[union-attr]
-        elif self._cfg.origin_type == "observer":
-            frame = self.observer_frame.getFrame()  # type: ignore[union-attr]
+            frame = observer_frame.getFrame()
+            self._rb_follow = observer_frame.getRigidBody()
         else:
-            raise RuntimeError(f"Unsupported origin type for FollowViewer: {self._cfg.origin_type}")
+            raise RuntimeError(f"Unsupported origin type for FollowViewer: {cfg.origin_type}")
 
-        eye = frame.transformPointToWorld(agx.Vec3(*self._cfg.eye))
-        center = frame.transformPointToWorld(agx.Vec3(*self._cfg.center))
-        return eye, center
+        eye_world = frame.transformPointToWorld(eye_local)
+        center_world = frame.transformPointToWorld(center_local)
+        up_world = frame.transformVectorToWorld(up_local)
 
-    def pre(self, _):
-        eye, center = self.evaluate_cam()
+        rb_frame = self._rb_follow.getFrame()
+        self._eye_relative = rb_frame.transformPointToLocal(eye_world)
+        self._forward_relative = rb_frame.transformVectorToLocal(
+            (center_world - eye_world).normal()
+        )
+        self._up_relative = rb_frame.transformVectorToLocal(up_world)
+
+    def evaluate_cam(self) -> tuple[agx.Vec3, agx.Vec3, agx.Vec3]:
+        frame = self._rb_follow.getFrame()  # type: ignore[union-attr]
+        eye = frame.transformPointToWorld(self._eye_relative)
+        center = eye + frame.transformVectorToWorld(self._forward_relative)
+        up = frame.transformVectorToWorld(self._up_relative)
+        return eye, center, up
+
+    def post(self, _):
+        eye, center, up = self.evaluate_cam()
 
         cam = self._app.getCameraData()
         cam.eye = eye
         cam.center = center
+        cam.up = up
         self._app.applyCameraData(cam)
