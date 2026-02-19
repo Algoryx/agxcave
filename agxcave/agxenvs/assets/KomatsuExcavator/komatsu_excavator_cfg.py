@@ -153,8 +153,8 @@ HINGE_KOMATSU_EXCAVATOR_CFG.controllers = {
 VIEWER_CABIN_CFG = ViewerCfg(
     origin_type="observer",
     origin_name=f"{KOMATSU_EXCAVATOR_CFG.plx_model_name}.Body.B1_ObserverBase",
-    eye=(0.0, 0.7, 1.0),
-    center=(3.0, 0.5, 0.0),
+    eye=(0.0, 0.7, 0.7),
+    center=(3.0, 0.6, 0.3),
     up=(0, 0, 1),
     fov=80,
 )

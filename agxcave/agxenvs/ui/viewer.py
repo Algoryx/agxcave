@@ -50,44 +50,31 @@ class FollowViewer(agxSDK.StepEventListener):
         self._app = app
         self._cfg = cfg
 
-        self._rb_follow = None
+        self._ref_frame = None
 
-        eye_local = agx.Vec3(*cfg.eye)
-        center_local = agx.Vec3(*cfg.center)
-        up_local = agx.Vec3(*cfg.up)
+        self._eye_local = agx.Vec3(*cfg.eye)
+        self._center_local = agx.Vec3(*cfg.center)
+        self._up_local = agx.Vec3(*cfg.up)
 
         if cfg.origin_type == "body":
             body = sim.getRigidBody(cfg.origin_name)
             if body is None:
                 raise RuntimeError(f"Rigid body '{cfg.origin_name}' not found in simulation.")
             frame = body.getFrame()
-            self._rb_follow = body
-
         elif cfg.origin_type == "observer":
             observer_frame = sim.getObserverFrame(cfg.origin_name)
             if observer_frame is None:
                 raise RuntimeError(f"Observer frame '{cfg.origin_name}' not found in simulation.")
             frame = observer_frame.getFrame()
-            self._rb_follow = observer_frame.getRigidBody()
         else:
             raise RuntimeError(f"Unsupported origin type for FollowViewer: {cfg.origin_type}")
 
-        eye_world = frame.transformPointToWorld(eye_local)
-        center_world = frame.transformPointToWorld(center_local)
-        up_world = frame.transformVectorToWorld(up_local)
-
-        rb_frame = self._rb_follow.getFrame()
-        self._eye_relative = rb_frame.transformPointToLocal(eye_world)
-        self._forward_relative = rb_frame.transformVectorToLocal(
-            (center_world - eye_world).normal()
-        )
-        self._up_relative = rb_frame.transformVectorToLocal(up_world)
+        self._frame = frame
 
     def evaluate_cam(self) -> tuple[agx.Vec3, agx.Vec3, agx.Vec3]:
-        frame = self._rb_follow.getFrame()  # type: ignore[union-attr]
-        eye = frame.transformPointToWorld(self._eye_relative)
-        center = eye + frame.transformVectorToWorld(self._forward_relative)
-        up = frame.transformVectorToWorld(self._up_relative)
+        eye = self._frame.transformPointToWorld(self._eye_local)
+        center = self._frame.transformPointToWorld(self._center_local)
+        up = self._frame.transformVectorToWorld(self._up_local)
         return eye, center, up
 
     def post(self, _):
