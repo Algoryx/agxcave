@@ -95,17 +95,11 @@ KomatsuExcavator is KomatsuExcavatorBasic:
     bucket_rot_hinge_joint is Robotics.Joints.HingeJoint:
         links: []
         mate: TiltRotHinge
-        range:
-            start: Math.PI
-            end: -Math.PI
 
     # ------ Chassis slew ------
     slew_hinge_joint is Robotics.Joints.VelocityHingeJoint:
         links: []
         mate: RotCenterHinge
-        range:
-            start: Math.PI
-            end: -Math.PI
         actuator:
             enabled: true
             min_effort: -1000000
