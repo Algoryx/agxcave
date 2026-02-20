@@ -80,7 +80,7 @@ def full_bucket_termination(
     # Vet inte exakt hur stängd som de menar i artikeln.
     # Tog ett värde som såg rimligt och enkelt ut.
     bucket_curl = robot.get_bucket_curl()
-    condition_4 = (bucket_curl > 0)
+    condition_4 = (bucket_curl > 0.40)
 
     # extra condition, any content in shovel
     # condition_6 = (shovel_fraction > 0.01)
@@ -135,7 +135,7 @@ def partially_filled_bucket_termination(
     # Vet inte exakt hur stängd som de menar i artikeln.
     # Tog ett värde som såg rimligt och enkelt ut.
     bucket_curl = robot.get_bucket_curl()
-    condition_4 = (bucket_curl > 0)
+    condition_4 = (bucket_curl > 0.40)
 
     # extra condition, any content in shovel
     condition_6 = (shovel_fraction > 0.01)
