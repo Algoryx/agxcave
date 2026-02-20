@@ -220,25 +220,25 @@ class EventsCfg:
         },
     )
 
-    sample_pullup_distance: EventTermCfg | None = EventTermCfg(
-        func=mdp.sample_parameter,
-        mode="reset",
-        params={
-            "parameter_name": "pullup_distance",
-            "parameter_limits": [2.0, 3.5],
-            "distribution": "uniform",
-        },
-    )
-
-    sample_maximum_depth: EventTermCfg | None = EventTermCfg(
-        func=mdp.sample_parameter,
-        mode="reset",
-        params={
-            "parameter_name": "maximum_depth",
-            "parameter_limits": [-1.0, -0.5],
-            "distribution": "uniform",
-        },
-    )
+    # sample_pullup_distance: EventTermCfg | None = EventTermCfg(
+    #     func=mdp.sample_parameter,
+    #     mode="reset",
+    #     params={
+    #         "parameter_name": "pullup_distance",
+    #         "parameter_limits": [2.0, 3.5],
+    #         "distribution": "uniform",
+    #     },
+    # )
+    #
+    # sample_maximum_depth: EventTermCfg | None = EventTermCfg(
+    #     func=mdp.sample_parameter,
+    #     mode="reset",
+    #     params={
+    #         "parameter_name": "maximum_depth",
+    #         "parameter_limits": [-1.0, -0.5],
+    #         "distribution": "uniform",
+    #     },
+    # )
 
 
 @configclass
