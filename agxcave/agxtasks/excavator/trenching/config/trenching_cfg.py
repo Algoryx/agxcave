@@ -49,6 +49,12 @@ class SceneCfg(InteractiveSceneCfg):
         up=(0, 0, 1),
     )
     robot = KOMATSU_EXCAVATOR_CFG
+
+    # Set delays to 0
+    for controller in robot.controllers.values():
+        controller.min_delay = 0
+        controller.max_delay = 0
+
     # override the terrain from Excavator Scene, basically just to show it can be done.
     terrain = TerrainModelCfg(
         terrain_material="sand_1",
