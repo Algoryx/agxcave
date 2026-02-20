@@ -374,23 +374,23 @@ class TerminationsCfg:
     )
 
     # T6: Max depth
-    max_depth = TerminationTermCfg(
-        func=excavator_mdp.max_depth_termination,
-        time_out=False,
-        params={
-            "robot_cfg": SceneEntityCfg("robot"),
-            "threshold": -0.5,
-        },
-    )
-
-    # T7: Pullup distance
-    pullup_distance: TerminationTermCfg | None = TerminationTermCfg(
-        func=excavator_mdp.pullup_distance_termination,
-        time_out=False,
-        params={
-            "robot_cfg": SceneEntityCfg("robot"),
-        },
-    )
+    # max_depth = TerminationTermCfg(
+    #     func=excavator_mdp.max_depth_termination,
+    #     time_out=False,
+    #     params={
+    #         "robot_cfg": SceneEntityCfg("robot"),
+    #         "threshold": -0.5,
+    #     },
+    # )
+    #
+    # # T7: Pullup distance
+    # pullup_distance: TerminationTermCfg | None = TerminationTermCfg(
+    #     func=excavator_mdp.pullup_distance_termination,
+    #     time_out=False,
+    #     params={
+    #         "robot_cfg": SceneEntityCfg("robot"),
+    #     },
+    # )
 
     # T9: Bucket height above soil
     bucket_height_above_soil: TerminationTermCfg | None = TerminationTermCfg(
