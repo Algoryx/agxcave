@@ -285,7 +285,7 @@ class RewardsCfg:
     # R3 Power
     power = RewardTermCfg(
         func=excavator_mdp.power_reward,
-        weight=0.2e-6,
+        weight=0.2e-7,
         params={
             "robot_cfg": SceneEntityCfg("robot"),
         },
