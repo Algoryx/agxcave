@@ -1,12 +1,14 @@
 import gymnasium as gym
 from .rock_capturing import *
 from .trenching import *
+from .reaching import *
 
 
 # wherever you register
 BASE = "agxcave.agxtasks.excavator"
 ROCK_CONFIG = f"{BASE}.rock_capturing.config"
 TRENCH_CONFIG = f"{BASE}.trenching.config"
+REACH_CONFIG = f"{BASE}.reaching.config"
 
 gym.register(
     id="AgxCave-Rock-Capturing-v0",
@@ -117,4 +119,30 @@ gym.register(
         "sb3_cfg_entry_point": f"{TRENCH_CONFIG}.agents:sb3_ppo_cfg.yaml",
         "teleoperation_cfg_entry_point": f"{BASE}.teleoperation_cfg",
         },
+)
+
+
+# -- Excavator Reach
+gym.register(
+    id="AgxCave-Excavator-Reach-v0",
+    entry_point="agxcave.agxenvs:ManagerBasedEnv",
+    disable_env_checker=True,
+    kwargs={
+        "env_cfg_entry_point": f"{REACH_CONFIG}.reaching_cfg:ExcavatorReachEnvCfg",
+        "sb3_cfg_entry_point": f"{REACH_CONFIG}.agents:sb3_ppo_cfg.yaml",
+        "saferl_cfg_entry_point": f"{REACH_CONFIG}.agents.saferl_ppo_cfg:BasePPORunnerCfg",
+        "teleoperation_cfg_entry_point": f"{BASE}.teleoperation_cfg",
+    },
+)
+
+gym.register(
+    id="AgxCave-Excavator-Reach-Easy-v0",
+    entry_point="agxcave.agxenvs:ManagerBasedEnv",
+    disable_env_checker=True,
+    kwargs={
+        "env_cfg_entry_point": f"{REACH_CONFIG}.reaching_cfg:ExcavatorReachEasyEnvCfg",
+        "sb3_cfg_entry_point": f"{REACH_CONFIG}.agents:sb3_ppo_cfg.yaml",
+        "saferl_cfg_entry_point": f"{REACH_CONFIG}.agents.saferl_ppo_cfg:BasePPORunnerCfg",
+        "teleoperation_cfg_entry_point": f"{BASE}.teleoperation_cfg",
+    },
 )

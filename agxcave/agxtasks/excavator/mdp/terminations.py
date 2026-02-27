@@ -24,6 +24,33 @@ def stone_position_reached(env, object_cfg, threshold: float = 0.5):
     done = distance < threshold
     return torch.tensor([done], device=env.device)
 
+
+def ee_position_reached(
+    env,
+    robot_cfg: SceneEntityCfg,
+    target_attr: str = "reach_target_pos",
+    threshold: float = 0.3,
+) -> torch.Tensor:
+    """
+    Terminate successfully when the end-effector tip is within `threshold` metres
+    of the reach target position (read from env.<target_attr>).
+    """
+    robot = env.scene.assets[robot_cfg.name]
+    ee_pos = robot.tool.tool_tip.getPosition()
+    target = getattr(env, target_attr, [0.0, 5.0, 2.0])
+
+    ee_t = torch.tensor([ee_pos.x(), ee_pos.y(), ee_pos.z()], dtype=torch.float32, device=env.device)
+    tgt_t = torch.tensor(target, dtype=torch.float32, device=env.device)
+
+    dist = torch.norm(ee_t - tgt_t)
+    reached = bool(dist < threshold)
+
+    if reached:
+        env.extras["termination_reason"] = "success"
+
+    return torch.tensor([reached], device=env.device)
+
+
 def too_deep_termination(env,
                       robot_cfg: SceneEntityCfg,
                       depth_threshold: float = -1.0) -> torch.Tensor:

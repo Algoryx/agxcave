@@ -166,6 +166,52 @@ def smooth_control_reward(env):
     return smooth_reward
 
 
+def ee_position_tracking_reward(
+    env,
+    robot_cfg: SceneEntityCfg,
+    target_attr: str = "reach_target_pos",
+    std: float = 0.5,
+) -> torch.Tensor:
+    """
+    Reward for moving the end-effector close to a target position.
+    Returns exp(-dist / std), which is 1.0 at the target and decays smoothly.
+    """
+    robot = env.scene.assets[robot_cfg.name]
+    ee_pos = robot.tool.tool_tip.getPosition()
+    target = getattr(env, target_attr, [0.0, 5.0, 2.0])
+
+    ee_t = torch.tensor([ee_pos.x(), ee_pos.y(), ee_pos.z()], dtype=torch.float32, device=env.device)
+    tgt_t = torch.tensor(target, dtype=torch.float32, device=env.device)
+
+    dist = torch.norm(ee_t - tgt_t)
+    reward = torch.exp(-dist / std)
+
+    env.extras["ee_dist_to_target"] = float(dist)
+    env.extras["ee_position_tracking_reward"] = float(reward)
+    return reward
+
+
+def ee_position_tracking_fine_reward(
+    env,
+    robot_cfg: SceneEntityCfg,
+    target_attr: str = "reach_target_pos",
+    std: float = 0.1,
+) -> torch.Tensor:
+    """
+    Fine-grained reward for being very close to the target position.
+    Uses a tighter Gaussian (smaller std) to reward precision.
+    """
+    robot = env.scene.assets[robot_cfg.name]
+    ee_pos = robot.tool.tool_tip.getPosition()
+    target = getattr(env, target_attr, [0.0, 5.0, 2.0])
+
+    ee_t = torch.tensor([ee_pos.x(), ee_pos.y(), ee_pos.z()], dtype=torch.float32, device=env.device)
+    tgt_t = torch.tensor(target, dtype=torch.float32, device=env.device)
+
+    dist = torch.norm(ee_t - tgt_t)
+    return torch.exp(-dist / std)
+
+
 def too_deep_penalty(env, robot_cfg: SceneEntityCfg, depth_threshold: float = -1.0) -> torch.Tensor:
     """
     Depth penalty with smooth transition instead of binary penalty.

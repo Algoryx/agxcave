@@ -1,0 +1,320 @@
+# Inspired by IsaacLab reach_env_cfg.py
+# https://github.com/isaac-sim/IsaacLab/blob/main/source/isaaclab_tasks/isaaclab_tasks/manager_based/manipulation/reach/reach_env_cfg.py
+
+from agxcave.agxenvs.utils.configclass import configclass
+from agxcave.agxenvs import ManagerBasedEnvCfg
+from agxcave.agxenvs.managers import RewardTermCfg
+from agxcave.agxenvs.managers import EventTermCfg
+from agxcave.agxenvs.managers import ObservationTermCfg, ObservationGroupCfg
+from agxcave.agxenvs.managers import TerminationTermCfg
+from agxcave.agxenvs.managers import CurriculumTermCfg
+from agxcave.agxenvs.mdp.actions.actions_cfg import JointActionCfg
+from agxcave.agxenvs.mdp import UniformPositionCommandCfg
+from agxcave.agxenvs.managers.scene_entity_cfg import SceneEntityCfg
+from agxcave.agxenvs.sim import SimulationCfg
+from agxcave.agxenvs.scene import InteractiveSceneCfg
+from agxcave.agxenvs.scene.materials.contact_material_cfg import (
+    TOOL_TERRAIN_CFG,
+    TRACK_TERRAIN_CFG,
+)
+from agxcave.agxenvs.common import ViewerCfg
+from agxcave.agxenvs.assets.KomatsuExcavator.komatsu_excavator_cfg import KOMATSU_EXCAVATOR_CFG
+from agxcave.agxenvs.terrains import TerrainModelCfg
+from agxcave.agxtasks.excavator import mdp
+
+
+# ─────────────────────────────────────────────────────────────────────────────
+# Scene
+# ─────────────────────────────────────────────────────────────────────────────
+
+@configclass
+class SceneCfg(InteractiveSceneCfg):
+    viewer = ViewerCfg(
+        eye=(16, 3, 5),
+        center=(1, 3, 2),
+        up=(0, 0, 1),
+    )
+
+    robot = KOMATSU_EXCAVATOR_CFG
+
+    # Flat, non-deformable terrain — no soil simulation needed for reaching.
+    terrain = TerrainModelCfg(
+        terrain_material="sand_1",
+        render_heights=False,
+        render_compaction=False,
+    )
+
+    # Minimal contact materials (no stone).
+    bucket_terrain_cm = TOOL_TERRAIN_CFG
+    track_terrain_cm = TRACK_TERRAIN_CFG
+
+
+# ─────────────────────────────────────────────────────────────────────────────
+# Actions  (all 5 DoF)
+# ─────────────────────────────────────────────────────────────────────────────
+
+@configclass
+class ActionCfg:
+    joint_actions = JointActionCfg(
+        asset_name="robot",
+        scale={
+            "boom": 0.1,
+            "arm": 0.1,
+            "bucket_curl": 0.1,
+            "bucket_rot": 0.35,
+            "bucket_tilt": 0.1,
+        },
+        clip={
+            "boom": (-0.5, 0.5),
+            "arm": (-0.5, 0.5),
+            "bucket_rot": (-0.9, 0.9),
+        },
+    )
+
+
+# ─────────────────────────────────────────────────────────────────────────────
+# Observations
+# ─────────────────────────────────────────────────────────────────────────────
+
+@configclass
+class ObservationsCfg:
+    @configclass
+    class PolicyCfg(ObservationGroupCfg):
+        # 5 joint positions (prismatic/angle)
+        joint_positions = ObservationTermCfg(
+            func=mdp.robot_joint_positions,
+            params={
+                "asset_cfg": SceneEntityCfg(name="robot"),
+                "joint_names": ("boom", "arm", "bucket_curl", "bucket_rot", "bucket_tilt"),
+            },
+        )
+        # 5 joint velocities
+        joint_velocities = ObservationTermCfg(
+            func=mdp.robot_joint_velocities,
+            params={
+                "asset_cfg": SceneEntityCfg(name="robot"),
+                "joint_names": ("boom", "arm", "bucket_curl", "bucket_rot", "bucket_tilt"),
+            },
+        )
+        # EE position in cabin frame (3-D)
+        ee_position_c = ObservationTermCfg(
+            func=mdp.ee_lin_pos_c,
+            params={"robot_cfg": SceneEntityCfg(name="robot")},
+        )
+        # EE velocity in cabin frame (3-D)
+        ee_velocity_c = ObservationTermCfg(
+            func=mdp.ee_lin_vel_c,
+            params={"robot_cfg": SceneEntityCfg(name="robot")},
+        )
+        # Goal position (3-D) from CommandManager
+        ee_to_target = ObservationTermCfg(
+            func=mdp.generated_commands,
+            params={"command_name": "ee_pose"},
+        )
+        # Previous action (5-D)
+        last_action = ObservationTermCfg(func=mdp.last_action)
+
+        def __post_init__(self):
+            self.concatenate_terms = True  # flat 24-D vector
+
+    policy: PolicyCfg = PolicyCfg()
+
+
+# ─────────────────────────────────────────────────────────────────────────────
+# Rewards  (inspired by IsaacLab reach_env_cfg)
+# ─────────────────────────────────────────────────────────────────────────────
+
+@configclass
+class RewardsCfg:
+    # Coarse tracking: exp(-dist / 0.5) — reaches 0.6 at 0.5 m distance
+    ee_position_tracking = RewardTermCfg(
+        func=mdp.ee_position_tracking_reward,
+        weight=1.0,
+        params={
+            "robot_cfg": SceneEntityCfg("robot"),
+            "std": 0.5,
+        },
+    )
+    # Fine-grained tracking: exp(-dist / 0.1) — rewards < 0.1 m precision
+    ee_position_tracking_fine = RewardTermCfg(
+        func=mdp.ee_position_tracking_fine_reward,
+        weight=0.5,
+        params={
+            "robot_cfg": SceneEntityCfg("robot"),
+            "std": 0.1,
+        },
+    )
+    # Penalise jerky control (mirrors IsaacLab's action_rate penalty)
+    smooth_movement = RewardTermCfg(
+        func=mdp.smooth_control_reward,
+        weight=-0.01,
+        params={},
+    )
+    # Penalise high joint-effort (energy cost)
+    energy_regularization = RewardTermCfg(
+        func=mdp.energy_regularization_penalty,
+        weight=-0.001,
+        params={"robot_cfg": SceneEntityCfg("robot")},
+    )
+
+
+# ─────────────────────────────────────────────────────────────────────────────
+# Terminations
+# ─────────────────────────────────────────────────────────────────────────────
+
+@configclass
+class TerminationsCfg:
+    # Episode timeout (truncation)
+    max_steps = TerminationTermCfg(
+        func=mdp.time_out,
+        time_out=True,
+        params={"limit": 500},
+    )
+    # Success: EE within 0.3 m of target
+    ee_reached = TerminationTermCfg(
+        func=mdp.ee_position_reached,
+        time_out=False,
+        params={
+            "robot_cfg": SceneEntityCfg("robot"),
+            "threshold": 0.3,
+        },
+    )
+    # Safety: bucket must not go underground
+    too_deep = TerminationTermCfg(
+        func=mdp.too_deep_termination,
+        time_out=False,
+        params={
+            "robot_cfg": SceneEntityCfg("robot"),
+            "depth_threshold": -0.5,
+        },
+    )
+
+
+# ─────────────────────────────────────────────────────────────────────────────
+# Events (domain randomisation at reset)
+# ─────────────────────────────────────────────────────────────────────────────
+
+@configclass
+class CommandsCfg:
+    ee_pose = UniformPositionCommandCfg(
+        position_range={"x": (-0.3, 0.3), "y": (2.0, 6.0), "z": (0.3, 3.5)},
+        resampling_time_range=(float("inf"), float("inf")),
+        debug_vis=True,
+    )
+
+
+@configclass
+class EventsCfg:
+    # Randomise starting joint configuration
+    randomize_joints = EventTermCfg(
+        func=mdp.reset_joints_from_range,
+        mode="reset",
+        params={
+            "asset_cfg": SceneEntityCfg(name="robot"),
+            "position_range": {
+                "boom": (0.0, 0.1),
+                "arm": (-0.8, 0.2),
+                "bucket_curl": (-0.6, -0.3),
+                "bucket_tilt": (0, 0),
+                "bucket_rot": (0, 0),
+            },
+        },
+    )
+
+
+# ─────────────────────────────────────────────────────────────────────────────
+# Curriculum
+# ─────────────────────────────────────────────────────────────────────────────
+
+@configclass
+class CurriculumCfg:
+    # Gradually tighten the smooth-movement penalty (mirrors IsaacLab's action-rate curriculum)
+    action_smoothness_weight = CurriculumTermCfg(
+        func=mdp.modify_reward_weight,
+        params={
+            "term_name": "smooth_movement",
+            "weight": -0.1,
+            "num_steps": 100_000,
+        },
+    )
+    # Gradually tighten the energy penalty
+    energy_weight = CurriculumTermCfg(
+        func=mdp.modify_reward_weight,
+        params={
+            "term_name": "energy_regularization",
+            "weight": -0.01,
+            "num_steps": 150_000,
+        },
+    )
+
+
+# ─────────────────────────────────────────────────────────────────────────────
+# Main env config
+# ─────────────────────────────────────────────────────────────────────────────
+
+@configclass
+class ExcavatorReachEnvCfg(ManagerBasedEnvCfg):
+    sim: SimulationCfg = SimulationCfg(dt=1 / 60, headless=False)
+    scene: SceneCfg = SceneCfg()
+    observations: ObservationsCfg = ObservationsCfg()
+    actions: ActionCfg = ActionCfg()
+    rewards: RewardsCfg = RewardsCfg()
+    terminations: TerminationsCfg = TerminationsCfg()
+    events: EventsCfg = EventsCfg()
+    commands: CommandsCfg = CommandsCfg()
+    curriculums: CurriculumCfg = CurriculumCfg()
+    decimation: int = 1
+
+
+# ─────────────────────────────────────────────────────────────────────────────
+# Easy variant: 3-DoF actions (no rotation/tilt), fixed target height,
+#               tighter target range, shorter timeout
+# ─────────────────────────────────────────────────────────────────────────────
+
+@configclass
+class ActionEasyCfg:
+    """Simplified 3-DoF action space: boom + arm + bucket_curl only."""
+    joint_actions = JointActionCfg(
+        asset_name="robot",
+        joint_names=("boom", "arm", "bucket_curl"),
+        scale={"boom": 0.1, "arm": 0.1, "bucket_curl": 0.1},
+        clip={"boom": (-0.5, 0.5), "arm": (-0.5, 0.5)},
+    )
+
+
+@configclass
+class ExcavatorReachEasyEnvCfg(ExcavatorReachEnvCfg):
+    """
+    Easy variant:
+      - 3-DoF (boom, arm, bucket_curl) — no rotation or tilt
+      - Target restricted to a smaller, always-reachable region
+      - 300-step timeout
+      - No curriculum (not needed for the easy task)
+    """
+    actions: ActionEasyCfg = ActionEasyCfg()
+
+    def __post_init__(self):
+        super().__post_init__()
+
+        # Shorter episode
+        self.terminations.max_steps.params["limit"] = 300
+
+        # Disable curriculum for the easy variant
+        self.curriculums = None
+
+        # Smaller, more consistent target region (always reachable at 3 DoF)
+        self.commands.ee_pose.position_range = {
+            "x": (-0.1, 0.1),
+            "y": (3.0, 5.0),
+            "z": (0.5, 2.5),
+        }
+
+        # Loosen the EE-reached threshold slightly
+        self.terminations.ee_reached.params["threshold"] = 0.4
+
+        # Simpler starting configuration
+        self.events.randomize_joints.params["position_range"] = {
+            "boom": (0.05, 0.05),
+            "arm": (-0.5, 0.0),
+            "bucket_curl": (-0.5, -0.4),
+        }
