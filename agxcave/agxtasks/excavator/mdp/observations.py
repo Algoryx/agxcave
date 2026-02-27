@@ -59,16 +59,16 @@ def ee_lin_vel_c(
 def ee_to_target_c(
     env: ManagerBasedEnv,
     robot_cfg: SceneEntityCfg = SceneEntityCfg(name="robot"),
-    target_attr: str = "reach_target_pos",
+    command_name: str = "ee_pose",
 ) -> torch.Tensor:
     """
     Vector from the end-effector tip to the reach target, expressed in the cabin frame.
-    The target position is read from env.<target_attr> (set by a reset event).
+    The target position is read from the CommandManager via command_name.
     Returns [dx, dy, dz] in cabin coordinates.
     """
     robot = env.scene.assets[robot_cfg.name]
     ee_pos_w = robot.tool.tool_tip.getPosition()
-    target = getattr(env, target_attr, [0.0, 5.0, 2.0])
+    target = env.command_manager.get_command(command_name).float()
 
     target_agx = agx.Vec3(float(target[0]), float(target[1]), float(target[2]))
     ee_agx = agx.Vec3(ee_pos_w.x(), ee_pos_w.y(), ee_pos_w.z())

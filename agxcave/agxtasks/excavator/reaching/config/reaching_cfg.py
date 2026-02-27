@@ -8,7 +8,7 @@ from agxcave.agxenvs.managers import EventTermCfg
 from agxcave.agxenvs.managers import ObservationTermCfg, ObservationGroupCfg
 from agxcave.agxenvs.managers import TerminationTermCfg
 from agxcave.agxenvs.managers import CurriculumTermCfg
-from agxcave.agxenvs.mdp.actions.actions_cfg import JointActionCfg
+from agxcave.agxtasks.excavator.mdp.actions.excavator_action_cfg import ExcavatorJointVelocityActionCfg
 from agxcave.agxenvs.mdp import UniformPositionCommandCfg
 from agxcave.agxenvs.managers.scene_entity_cfg import SceneEntityCfg
 from agxcave.agxenvs.sim import SimulationCfg
@@ -55,19 +55,26 @@ class SceneCfg(InteractiveSceneCfg):
 
 @configclass
 class ActionCfg:
-    joint_actions = JointActionCfg(
+    joint_actions = ExcavatorJointVelocityActionCfg(
         asset_name="robot",
+        joint_names=(
+            "boom_left_hinge_joint",
+            "arm_hinge_joint",
+            "bucket_curl_hinge_joint",
+            "bucket_rot_hinge_joint",
+            "bucket_left_tilt_prismatic_joint",
+        ),
         scale={
-            "boom": 0.1,
-            "arm": 0.1,
-            "bucket_curl": 0.1,
-            "bucket_rot": 0.35,
-            "bucket_tilt": 0.1,
+            "boom_left_hinge_joint": 0.1,
+            "arm_hinge_joint": 0.1,
+            "bucket_curl_hinge_joint": 0.1,
+            "bucket_rot_hinge_joint": 0.35,
+            "bucket_left_tilt_prismatic_joint": 0.1,
         },
         clip={
-            "boom": (-0.5, 0.5),
-            "arm": (-0.5, 0.5),
-            "bucket_rot": (-0.9, 0.9),
+            "boom_left_hinge_joint": (-0.5, 0.5),
+            "arm_hinge_joint": (-0.5, 0.5),
+            "bucket_rot_hinge_joint": (-0.9, 0.9),
         },
     )
 
@@ -85,7 +92,13 @@ class ObservationsCfg:
             func=mdp.robot_joint_positions,
             params={
                 "asset_cfg": SceneEntityCfg(name="robot"),
-                "joint_names": ("boom", "arm", "bucket_curl", "bucket_rot", "bucket_tilt"),
+                "joint_names": (
+                    "boom_left_hinge_joint",
+                    "arm_hinge_joint",
+                    "bucket_curl_hinge_joint",
+                    "bucket_rot_hinge_joint",
+                    "bucket_left_tilt_prismatic_joint",
+                ),
             },
         )
         # 5 joint velocities
@@ -93,7 +106,13 @@ class ObservationsCfg:
             func=mdp.robot_joint_velocities,
             params={
                 "asset_cfg": SceneEntityCfg(name="robot"),
-                "joint_names": ("boom", "arm", "bucket_curl", "bucket_rot", "bucket_tilt"),
+                "joint_names": (
+                    "boom_left_hinge_joint",
+                    "arm_hinge_joint",
+                    "bucket_curl_hinge_joint",
+                    "bucket_rot_hinge_joint",
+                    "bucket_left_tilt_prismatic_joint",
+                ),
             },
         )
         # EE position in cabin frame (3-D)
@@ -106,10 +125,13 @@ class ObservationsCfg:
             func=mdp.ee_lin_vel_c,
             params={"robot_cfg": SceneEntityCfg(name="robot")},
         )
-        # Goal position (3-D) from CommandManager
+        # EE-to-target vector in cabin frame (3-D)
         ee_to_target = ObservationTermCfg(
-            func=mdp.generated_commands,
-            params={"command_name": "ee_pose"},
+            func=mdp.ee_to_target_c,
+            params={
+                "robot_cfg": SceneEntityCfg(name="robot"),
+                "command_name": "ee_pose",
+            },
         )
         # Previous action (5-D)
         last_action = ObservationTermCfg(func=mdp.last_action)
@@ -132,6 +154,7 @@ class RewardsCfg:
         weight=1.0,
         params={
             "robot_cfg": SceneEntityCfg("robot"),
+            "command_name": "ee_pose",
             "std": 0.5,
         },
     )
@@ -141,6 +164,7 @@ class RewardsCfg:
         weight=0.5,
         params={
             "robot_cfg": SceneEntityCfg("robot"),
+            "command_name": "ee_pose",
             "std": 0.1,
         },
     )
@@ -176,6 +200,7 @@ class TerminationsCfg:
         time_out=False,
         params={
             "robot_cfg": SceneEntityCfg("robot"),
+            "command_name": "ee_pose",
             "threshold": 0.3,
         },
     )
@@ -212,11 +237,13 @@ class EventsCfg:
         params={
             "asset_cfg": SceneEntityCfg(name="robot"),
             "position_range": {
-                "boom": (0.0, 0.1),
-                "arm": (-0.8, 0.2),
-                "bucket_curl": (-0.6, -0.3),
-                "bucket_tilt": (0, 0),
-                "bucket_rot": (0, 0),
+                "boom_left_hinge_joint": (0.6, 0.6),
+                "boom_right_hinge_joint": (0.6, 0.6),
+                "arm_hinge_joint": (-1.0, -1.8),
+                "bucket_curl_hinge_joint": (-0.6, -0.45),
+                "bucket_left_tilt_prismatic_joint": (0, 0),
+                "bucket_right_tilt_prismatic_joint": (0, 0),
+                "bucket_rot_hinge_joint": (0, 0),
             },
         },
     )
@@ -274,11 +301,11 @@ class ExcavatorReachEnvCfg(ManagerBasedEnvCfg):
 @configclass
 class ActionEasyCfg:
     """Simplified 3-DoF action space: boom + arm + bucket_curl only."""
-    joint_actions = JointActionCfg(
+    joint_actions = ExcavatorJointVelocityActionCfg(
         asset_name="robot",
-        joint_names=("boom", "arm", "bucket_curl"),
-        scale={"boom": 0.1, "arm": 0.1, "bucket_curl": 0.1},
-        clip={"boom": (-0.5, 0.5), "arm": (-0.5, 0.5)},
+        joint_names=("boom_left_hinge_joint", "arm_hinge_joint", "bucket_curl_hinge_joint"),
+        scale={"boom_left_hinge_joint": 0.1, "arm_hinge_joint": 0.1, "bucket_curl_hinge_joint": 0.1},
+        clip={"boom_left_hinge_joint": (-0.5, 0.5), "arm_hinge_joint": (-0.5, 0.5)},
     )
 
 
@@ -314,7 +341,11 @@ class ExcavatorReachEasyEnvCfg(ExcavatorReachEnvCfg):
 
         # Simpler starting configuration
         self.events.randomize_joints.params["position_range"] = {
-            "boom": (0.05, 0.05),
-            "arm": (-0.5, 0.0),
-            "bucket_curl": (-0.5, -0.4),
+            "boom_left_hinge_joint": (0.6, 0.6),
+            "boom_right_hinge_joint": (0.6, 0.6),
+            "arm_hinge_joint": (-1.0, -1.8),
+            "bucket_curl_hinge_joint": (-0.6, -0.45),
+            "bucket_left_tilt_prismatic_joint": (0, 0),
+            "bucket_right_tilt_prismatic_joint": (0, 0),
+            "bucket_rot_hinge_joint": (0, 0),
         }

@@ -28,19 +28,18 @@ def stone_position_reached(env, object_cfg, threshold: float = 0.5):
 def ee_position_reached(
     env,
     robot_cfg: SceneEntityCfg,
-    target_attr: str = "reach_target_pos",
+    command_name: str = "ee_pose",
     threshold: float = 0.3,
 ) -> torch.Tensor:
     """
     Terminate successfully when the end-effector tip is within `threshold` metres
-    of the reach target position (read from env.<target_attr>).
+    of the reach target position (read from the CommandManager via command_name).
     """
     robot = env.scene.assets[robot_cfg.name]
     ee_pos = robot.tool.tool_tip.getPosition()
-    target = getattr(env, target_attr, [0.0, 5.0, 2.0])
 
     ee_t = torch.tensor([ee_pos.x(), ee_pos.y(), ee_pos.z()], dtype=torch.float32, device=env.device)
-    tgt_t = torch.tensor(target, dtype=torch.float32, device=env.device)
+    tgt_t = env.command_manager.get_command(command_name).to(env.device).float()
 
     dist = torch.norm(ee_t - tgt_t)
     reached = bool(dist < threshold)
