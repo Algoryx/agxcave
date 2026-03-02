@@ -13,6 +13,7 @@ from numpy.polynomial import polynomial as poly
 
 import agx
 import agxOSG
+import agxControl
 import agxVehicle
 
 from agxPythonModules.utils.environment import simulation, application, root
@@ -68,6 +69,7 @@ class KomatsuExcavator(Articulation):
         self.tool = EndEffector(f"{self.cfg.plx_model_name}.Bucket", "bucket_material", g_observer)
         self.tracks = self._setup_tracks()
         self.track_width = self._resolve_lateral_track_distance()
+        self.steering_info = self._set_steering_info(self.track_width)
 
         # Cache constraints, bodies and transforms
         self._bodies = self._collect_bodies()
@@ -201,6 +203,24 @@ class KomatsuExcavator(Articulation):
         right_local = frame.transformPointToLocal(right_roller.getPosition())  # type: ignore
         left_local = frame.transformPointToLocal(left_roller.getPosition())  # type: ignore
         return (right_local - left_local).x()
+
+    def _set_steering_info(
+        self,
+        track_to_track_m: float,
+    ) -> agxControl.TrackedVehicleSteeringInformation:
+        under_carriage: agx.RigidBody | None = simulation().getRigidBody(
+            f"{self.cfg.plx_model_name}.UnderCarriage"
+        )  # type: ignore
+        assert under_carriage is not None
+
+        pp_frame = agx.Frame()
+        pp_frame.setLocalRotate(agx.Quat())
+
+        return agxControl.TrackedVehicleSteeringInformation(
+            under_carriage,
+            pp_frame,
+            track_to_track_m,
+        )
 
     def configure_friction_model(self, cm: agx.ContactMaterial):
         half_mass = 0.5 * self.get_mass()
