@@ -50,7 +50,7 @@ class SceneCfg(InteractiveSceneCfg):
 
 
 # ─────────────────────────────────────────────────────────────────────────────
-# Actions  (all 5 DoF)
+# Actions  (4-DoF: boom, arm, bucket_curl, cabin slew)
 # ─────────────────────────────────────────────────────────────────────────────
 
 @configclass
@@ -61,20 +61,18 @@ class ActionCfg:
             "boom_left_hinge_joint",
             "arm_hinge_joint",
             "bucket_curl_hinge_joint",
-            "bucket_rot_hinge_joint",
-            "bucket_left_tilt_prismatic_joint",
+            "slew_hinge_joint",
         ),
         scale={
             "boom_left_hinge_joint": 0.1,
             "arm_hinge_joint": 0.1,
             "bucket_curl_hinge_joint": 0.1,
-            "bucket_rot_hinge_joint": 0.35,
-            "bucket_left_tilt_prismatic_joint": 0.1,
+            "slew_hinge_joint": 0.15,
         },
         clip={
             "boom_left_hinge_joint": (-0.5, 0.5),
             "arm_hinge_joint": (-0.5, 0.5),
-            "bucket_rot_hinge_joint": (-0.9, 0.9),
+            "slew_hinge_joint": (-0.5, 0.5),
         },
     )
 
@@ -87,7 +85,6 @@ class ActionCfg:
 class ObservationsCfg:
     @configclass
     class PolicyCfg(ObservationGroupCfg):
-        # 5 joint positions (prismatic/angle)
         joint_positions = ObservationTermCfg(
             func=mdp.robot_joint_positions,
             params={
@@ -96,12 +93,10 @@ class ObservationsCfg:
                     "boom_left_hinge_joint",
                     "arm_hinge_joint",
                     "bucket_curl_hinge_joint",
-                    "bucket_rot_hinge_joint",
-                    "bucket_left_tilt_prismatic_joint",
+                    "slew_hinge_joint",
                 ),
             },
         )
-        # 5 joint velocities
         joint_velocities = ObservationTermCfg(
             func=mdp.robot_joint_velocities,
             params={
@@ -110,8 +105,7 @@ class ObservationsCfg:
                     "boom_left_hinge_joint",
                     "arm_hinge_joint",
                     "bucket_curl_hinge_joint",
-                    "bucket_rot_hinge_joint",
-                    "bucket_left_tilt_prismatic_joint",
+                    "slew_hinge_joint",
                 ),
             },
         )
@@ -133,11 +127,10 @@ class ObservationsCfg:
                 "command_name": "ee_pose",
             },
         )
-        # Previous action (5-D)
         last_action = ObservationTermCfg(func=mdp.last_action)
 
         def __post_init__(self):
-            self.concatenate_terms = True  # flat 24-D vector
+            self.concatenate_terms = True
 
     policy: PolicyCfg = PolicyCfg()
 
@@ -198,11 +191,11 @@ class RewardsCfg:
 
 @configclass
 class TerminationsCfg:
-    # Episode timeout (truncation)
+    # Episode timeout (truncation) — 1000 steps, 3 goals per episode
     max_steps = TerminationTermCfg(
         func=mdp.time_out,
         time_out=True,
-        params={"limit": 500},
+        params={"limit": 1000},
     )
     # Safety: bucket must not go underground
     too_deep = TerminationTermCfg(
@@ -216,14 +209,15 @@ class TerminationsCfg:
 
 
 # ─────────────────────────────────────────────────────────────────────────────
-# Events (domain randomisation at reset)
+# Commands & Events
 # ─────────────────────────────────────────────────────────────────────────────
 
 @configclass
 class CommandsCfg:
+    # 1000 steps at 60Hz → ~16.67s; resample every ~5.56s → 3 goals per episode
     ee_pose = UniformPositionCommandCfg(
-        position_range={"x": (-0.3, 0.3), "y": (2.0, 6.0), "z": (0.3, 3.5)},
-        resampling_time_range=(5.0, 5.0),
+        position_range={"x": (-2.0, 2.0), "y": (2.0, 6.0), "z": (0.3, 3.5)},
+        resampling_time_range=(1000 / 60.0 / 3, 1000 / 60.0 / 3),
         reached_threshold=0.2,
         debug_vis=True,
     )
@@ -231,7 +225,6 @@ class CommandsCfg:
 
 @configclass
 class EventsCfg:
-    # Randomise starting joint configuration
     randomize_joints = EventTermCfg(
         func=mdp.reset_joints_from_range,
         mode="reset",
@@ -245,6 +238,7 @@ class EventsCfg:
                 "bucket_left_tilt_prismatic_joint": (0, 0),
                 "bucket_right_tilt_prismatic_joint": (0, 0),
                 "bucket_rot_hinge_joint": (0, 0),
+                "slew_hinge_joint": (-0.3, 0.3),
             },
         },
     )
@@ -277,7 +271,7 @@ class CurriculumCfg:
 
 
 # ─────────────────────────────────────────────────────────────────────────────
-# Main env config
+# Main env config (4-DoF: boom, arm, bucket_curl, slew — 3D reaching)
 # ─────────────────────────────────────────────────────────────────────────────
 
 @configclass
@@ -295,13 +289,12 @@ class ExcavatorReachEnvCfg(ManagerBasedEnvCfg):
 
 
 # ─────────────────────────────────────────────────────────────────────────────
-# Easy variant: 3-DoF actions (no rotation/tilt), fixed target height,
-#               tighter target range, shorter timeout
+# Easy variant: 3-DoF (boom, arm, bucket_curl) — 2D reaching in the arm plane
 # ─────────────────────────────────────────────────────────────────────────────
 
 @configclass
 class ActionEasyCfg:
-    """Simplified 3-DoF action space: boom + arm + bucket_curl only."""
+    """3-DoF action space: boom + arm + bucket_curl (no cabin rotation)."""
     joint_actions = ExcavatorJointVelocityActionCfg(
         asset_name="robot",
         joint_names=("boom_left_hinge_joint", "arm_hinge_joint", "bucket_curl_hinge_joint"),
@@ -311,37 +304,83 @@ class ActionEasyCfg:
 
 
 @configclass
+class ObservationsEasyCfg:
+    @configclass
+    class PolicyCfg(ObservationGroupCfg):
+        joint_positions = ObservationTermCfg(
+            func=mdp.robot_joint_positions,
+            params={
+                "asset_cfg": SceneEntityCfg(name="robot"),
+                "joint_names": (
+                    "boom_left_hinge_joint",
+                    "arm_hinge_joint",
+                    "bucket_curl_hinge_joint",
+                ),
+            },
+        )
+        joint_velocities = ObservationTermCfg(
+            func=mdp.robot_joint_velocities,
+            params={
+                "asset_cfg": SceneEntityCfg(name="robot"),
+                "joint_names": (
+                    "boom_left_hinge_joint",
+                    "arm_hinge_joint",
+                    "bucket_curl_hinge_joint",
+                ),
+            },
+        )
+        ee_position_c = ObservationTermCfg(
+            func=mdp.ee_lin_pos_c,
+            params={"robot_cfg": SceneEntityCfg(name="robot")},
+        )
+        ee_velocity_c = ObservationTermCfg(
+            func=mdp.ee_lin_vel_c,
+            params={"robot_cfg": SceneEntityCfg(name="robot")},
+        )
+        ee_to_target = ObservationTermCfg(
+            func=mdp.ee_to_target_c,
+            params={
+                "robot_cfg": SceneEntityCfg(name="robot"),
+                "command_name": "ee_pose",
+            },
+        )
+        last_action = ObservationTermCfg(func=mdp.last_action)
+
+        def __post_init__(self):
+            self.concatenate_terms = True
+
+    policy: PolicyCfg = PolicyCfg()
+
+
+@configclass
 class ExcavatorReachEasyEnvCfg(ExcavatorReachEnvCfg):
     """
-    Easy variant:
-      - 3-DoF (boom, arm, bucket_curl) — no rotation or tilt
-      - Target restricted to a smaller, always-reachable region
-      - 300-step timeout
-      - No curriculum (not needed for the easy task)
+    Easy (2D) variant:
+      - 3-DoF (boom, arm, bucket_curl) — no cabin rotation, reaching in the arm plane
+      - Narrow X target range (targets stay in front of the arm)
+      - 600-step episodes with 200-step goal resampling
+      - No curriculum
     """
     actions: ActionEasyCfg = ActionEasyCfg()
+    observations: ObservationsEasyCfg = ObservationsEasyCfg()
 
     def __post_init__(self):
         super().__post_init__()
 
-        # 600-step episode with 3 goal resamples (200 steps = 200/60 s each)
         self.terminations.max_steps.params["limit"] = 600
         self.commands.ee_pose.resampling_time_range = (200 / 60, 200 / 60)
 
-        # Disable curriculum for the easy variant
         self.curriculums = None
 
-        # Smaller, more consistent target region (always reachable at 3 DoF)
         self.commands.ee_pose.position_range = {
             "x": (-0.1, 0.1),
             "y": (3.0, 5.0),
             "z": (0.5, 2.5),
         }
 
-        # Loosen the EE-reached threshold slightly
         self.commands.ee_pose.reached_threshold = 0.3
 
-        # Simpler starting configuration
+        # No slew randomization for the 2D variant
         self.events.randomize_joints.params["position_range"] = {
             "boom_left_hinge_joint": (0.6, 0.6),
             "boom_right_hinge_joint": (0.6, 0.6),
@@ -350,4 +389,5 @@ class ExcavatorReachEasyEnvCfg(ExcavatorReachEnvCfg):
             "bucket_left_tilt_prismatic_joint": (0, 0),
             "bucket_right_tilt_prismatic_joint": (0, 0),
             "bucket_rot_hinge_joint": (0, 0),
+            "slew_hinge_joint": (0, 0),
         }

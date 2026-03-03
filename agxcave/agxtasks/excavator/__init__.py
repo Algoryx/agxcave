@@ -29,6 +29,7 @@ gym.register(
     kwargs={
         "env_cfg_entry_point": f"{ROCK_CONFIG}.rock_capturing_easy_cfg:RockCapturingEasyEnvCfg",
         "sb3_cfg_entry_point": f"{ROCK_CONFIG}.agents:sb3_ppo_cfg.yaml",
+        "saferl_cfg_entry_point": f"{ROCK_CONFIG}.agents.saferl_ppo_cfg:BasePPORunnerCfg",
         "teleoperation_cfg_entry_point": f"{BASE}.teleoperation_cfg",
         },
 )
@@ -141,6 +142,19 @@ gym.register(
     disable_env_checker=True,
     kwargs={
         "env_cfg_entry_point": f"{REACH_CONFIG}.reaching_cfg:ExcavatorReachEasyEnvCfg",
+        "sb3_cfg_entry_point": f"{REACH_CONFIG}.agents:sb3_ppo_cfg.yaml",
+        "saferl_cfg_entry_point": f"{REACH_CONFIG}.agents.saferl_ppo_cfg:BasePPORunnerCfg",
+        "saferl_sac_cfg_entry_point": f"{REACH_CONFIG}.agents.saferl_sac_cfg:BaseSACRunnerCfg",
+        "teleoperation_cfg_entry_point": f"{BASE}.teleoperation_cfg",
+    },
+)
+
+gym.register(
+    id="AgxCave-Excavator-Reach-3d-v0",
+    entry_point="agxcave.agxenvs:ManagerBasedEnv",
+    disable_env_checker=True,
+    kwargs={
+        "env_cfg_entry_point": f"{REACH_CONFIG}.reaching_cfg:ExcavatorReachEnvCfg",
         "sb3_cfg_entry_point": f"{REACH_CONFIG}.agents:sb3_ppo_cfg.yaml",
         "saferl_cfg_entry_point": f"{REACH_CONFIG}.agents.saferl_ppo_cfg:BasePPORunnerCfg",
         "teleoperation_cfg_entry_point": f"{BASE}.teleoperation_cfg",

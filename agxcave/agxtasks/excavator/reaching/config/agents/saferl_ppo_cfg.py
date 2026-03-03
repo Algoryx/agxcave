@@ -4,17 +4,24 @@ from agxcave.agxrl.saferl import SafeRlOnPolicyRunnerCfg, SafeRlPpoActorCriticCf
 
 @configclass
 class BasePPORunnerCfg(SafeRlOnPolicyRunnerCfg):
-    num_steps_per_env = 24
-    num_envs = 10
-    max_iterations = 50000
-    save_interval = 100
+    num_steps_per_env = 2048
+    num_envs = 16
+    max_iterations = 100
+    save_interval = 10
     experiment_name = ""  # same as task name
     empirical_normalization = False
     policy = SafeRlPpoActorCriticCfg(
-        init_noise_std=1.0,
-        actor_hidden_dims=[256, 256, 128],
-        critic_hidden_dims=[256, 256, 128],
-        activation="elu",
+        actor_type="gaussian",
+        actor_kwargs={
+            "hidden_dims": [256, 256, 128],
+            "activation": "elu",
+            "init_noise_std": 1.0,
+            "noise_std_type": "scalar",
+        },
+        critic_kwargs={
+            "hidden_dims": [256, 256, 128],
+            "activation": "elu",
+        },
     )
     algorithm = SafeRlPpoAlgorithmCfg(
         value_loss_coef=1.0,
