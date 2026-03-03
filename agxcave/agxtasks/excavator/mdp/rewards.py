@@ -166,6 +166,21 @@ def smooth_control_reward(env):
     return smooth_reward
 
 
+def ee_position_error(
+    env,
+    robot_cfg: SceneEntityCfg,
+    command_name: str = "ee_pose",
+) -> torch.Tensor:
+    """Returns the raw L2 distance between the end-effector and the target.
+    Use with a negative weight so the agent is always penalized for distance.
+    """
+    robot = env.scene.assets[robot_cfg.name]
+    ee_pos = robot.tool.tool_tip.getPosition()
+    ee_t = torch.tensor([ee_pos.x(), ee_pos.y(), ee_pos.z()], dtype=torch.float32, device=env.device)
+    tgt_t = env.command_manager.get_command(command_name).to(env.device).float()
+    return torch.norm(ee_t - tgt_t)
+
+
 def ee_position_tracking_reward(
     env,
     robot_cfg: SceneEntityCfg,
@@ -631,3 +646,27 @@ def negative_termination_reward(
     dt = simulation().getTimeStep()
 
     return torch.tensor(reward / dt, device=env.device)
+
+
+def bucket_curl_reward(
+    env,
+    robot_cfg: SceneEntityCfg,
+    desired_curl: float,
+    std: float = 0.1,
+) -> torch.Tensor:
+    """
+    Reward for matching the bucket curl joint to a desired angle.
+
+    Uses a Gaussian kernel exp(-(error^2) / (2 * std^2)) so the reward
+    is 1.0 when the curl matches exactly and falls off with std.
+
+    Args:
+        desired_curl: Target curl angle (radians). Set in RewardTermCfg params —
+                      not a command, so it is fixed for the life of the config.
+        std:          Width of the Gaussian (default 0.1 rad ≈ 5.7°).
+    """
+    robot = env.scene.assets[robot_cfg.name]
+    current_curl = robot.get_bucket_curl()
+    error = current_curl - desired_curl
+    reward = torch.exp(torch.tensor(-error ** 2 / (2 * std ** 2), device=env.device))
+    return reward

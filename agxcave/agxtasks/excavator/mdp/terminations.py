@@ -56,7 +56,10 @@ def too_deep_termination(env,
     """Terminate episode if bucket goes too deep underground."""
     robot = env.scene.assets[robot_cfg.name]
     bucket_pos = robot.get_bucket_position()
-    return torch.tensor([bucket_pos.z() < depth_threshold], device= env.device)
+    too_deep = bucket_pos.z() < depth_threshold
+    if too_deep:
+        env.extras["termination_reason"] = "fail"
+    return torch.tensor([too_deep], device=env.device)
 
 def stone_x_distance_termination(env,
                                 stone_cfg: SceneEntityCfg,

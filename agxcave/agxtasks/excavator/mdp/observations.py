@@ -36,7 +36,6 @@ def ee_lin_pos_c(
     """
     robot = env.scene.assets[robot_cfg.name]
     ee_pos_c = robot.imu.transform_point_to_local(robot.tool.tool_tip.getPosition())
-
     return torch.tensor(ee_pos_c, device=env.device).unsqueeze(0)
 
 

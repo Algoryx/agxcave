@@ -148,20 +148,20 @@ class ObservationsCfg:
 
 @configclass
 class RewardsCfg:
-    # Coarse tracking: exp(-dist / 0.5) — reaches 0.6 at 0.5 m distance
+    # Coarse tracking: raw L2 distance with negative weight — always penalises distance.
+    # Being far is bad; being at the goal gives 0 penalty (not a bonus that fades to 0).
     ee_position_tracking = RewardTermCfg(
-        func=mdp.ee_position_tracking_reward,
-        weight=1.0,
+        func=mdp.ee_position_error,
+        weight=-0.2,
         params={
             "robot_cfg": SceneEntityCfg("robot"),
             "command_name": "ee_pose",
-            "std": 0.5,
         },
     )
-    # Fine-grained tracking: exp(-dist / 0.1) — rewards < 0.1 m precision
+    # Fine-grained tracking: exp(-dist / 0.1) — positive bonus only when very close.
     ee_position_tracking_fine = RewardTermCfg(
         func=mdp.ee_position_tracking_fine_reward,
-        weight=0.5,
+        weight=0.1,
         params={
             "robot_cfg": SceneEntityCfg("robot"),
             "command_name": "ee_pose",
@@ -180,6 +180,16 @@ class RewardsCfg:
         weight=-0.001,
         params={"robot_cfg": SceneEntityCfg("robot")},
     )
+    # Desired bucket curl orientation (fixed config value, not a command)
+    bucket_curl = RewardTermCfg(
+        func=mdp.bucket_curl_reward,
+        weight=0.5,
+        params={
+            "robot_cfg": SceneEntityCfg("robot"),
+            "desired_curl": -0.27,
+            "std": 0.1,
+        },
+    )
 
 
 # ─────────────────────────────────────────────────────────────────────────────
@@ -193,16 +203,6 @@ class TerminationsCfg:
         func=mdp.time_out,
         time_out=True,
         params={"limit": 500},
-    )
-    # Success: EE within 0.3 m of target
-    ee_reached = TerminationTermCfg(
-        func=mdp.ee_position_reached,
-        time_out=False,
-        params={
-            "robot_cfg": SceneEntityCfg("robot"),
-            "command_name": "ee_pose",
-            "threshold": 0.3,
-        },
     )
     # Safety: bucket must not go underground
     too_deep = TerminationTermCfg(
@@ -223,7 +223,8 @@ class TerminationsCfg:
 class CommandsCfg:
     ee_pose = UniformPositionCommandCfg(
         position_range={"x": (-0.3, 0.3), "y": (2.0, 6.0), "z": (0.3, 3.5)},
-        resampling_time_range=(float("inf"), float("inf")),
+        resampling_time_range=(5.0, 5.0),
+        reached_threshold=0.2,
         debug_vis=True,
     )
 
@@ -323,8 +324,9 @@ class ExcavatorReachEasyEnvCfg(ExcavatorReachEnvCfg):
     def __post_init__(self):
         super().__post_init__()
 
-        # Shorter episode
-        self.terminations.max_steps.params["limit"] = 300
+        # 600-step episode with 3 goal resamples (200 steps = 200/60 s each)
+        self.terminations.max_steps.params["limit"] = 600
+        self.commands.ee_pose.resampling_time_range = (200 / 60, 200 / 60)
 
         # Disable curriculum for the easy variant
         self.curriculums = None
@@ -337,7 +339,7 @@ class ExcavatorReachEasyEnvCfg(ExcavatorReachEnvCfg):
         }
 
         # Loosen the EE-reached threshold slightly
-        self.terminations.ee_reached.params["threshold"] = 0.4
+        self.commands.ee_pose.reached_threshold = 0.3
 
         # Simpler starting configuration
         self.events.randomize_joints.params["position_range"] = {
