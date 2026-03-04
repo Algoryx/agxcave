@@ -5,9 +5,11 @@ import torch
 Action penalties.
 """
 # smoothness reward
-def action_rate_l2(env) -> torch.Tensor: 
+def action_rate_l2(env) -> torch.Tensor:
     """Penalize the rate of change of the actions using L2 squared kernel."""
-    return torch.sum(torch.square(env.action_manager.action - env.action_manager.prev_action), dim=1)
+    diff = torch.square(env.action_manager.action - env.action_manager.prev_action)
+    # Support both batched (N, D) and single-env (D,) action tensors
+    return torch.sum(diff, dim=-1) if diff.dim() > 0 else diff
 
 
 def action_l2(env) -> torch.Tensor:

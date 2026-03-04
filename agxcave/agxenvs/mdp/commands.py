@@ -1,3 +1,4 @@
+import math
 import random
 
 import torch
@@ -14,11 +15,17 @@ class UniformPositionCommand(CommandTerm):
 
     Writes ``env.reach_target_pos`` so that existing reward/termination functions
     (``ee_position_tracking_reward``, ``ee_position_reached``, etc.) work without change.
+
+    When ``cfg.reached_threshold > 0``, a new target is immediately resampled each time
+    the end-effector comes within that distance of the current target (Isaac Lab style).
     """
 
     def __init__(self, cfg: "UniformPositionCommandCfg", env):
         self._time_left: float = 0.0
         self._marker_frame = None
+        self._num_reached: int = 0
+        self._cos_yaw: float | None = None
+        self._sin_yaw: float | None = None
         super().__init__(cfg, env)
 
     # ------------------------------------------------------------------
@@ -53,11 +60,21 @@ class UniformPositionCommand(CommandTerm):
         dist = torch.norm(self._command.to(self.device) - ee_t)
         self.metrics["ee_dist_to_target"] = dist
 
+    def reset(self) -> dict:
+        extras = super().reset()
+        extras["num_reached"] = self._num_reached
+        self._num_reached = 0
+        return extras
+
     def compute(self, dt: float) -> None:
         self._time_left -= dt
         if self._time_left <= 0.0:
             self._resample()
         super().compute(dt)
+        # Count reaches for metrics — no resampling on reach (timer-only, like Isaac Lab)
+        if self.cfg.reached_threshold > 0.0 and "ee_dist_to_target" in self.metrics:
+            if float(self.metrics["ee_dist_to_target"]) < self.cfg.reached_threshold:
+                self._num_reached += 1
 
     # ------------------------------------------------------------------
     # Debug visualisation
@@ -98,3 +115,5 @@ class UniformPositionCommand(CommandTerm):
 class UniformPositionCommandCfg(CommandTermCfg):
     class_type: type = UniformPositionCommand
     position_range: dict = MISSING
+    reached_threshold: float = 0.0
+    """Resample a new target when the EE comes within this distance (metres). 0 = disabled."""
