@@ -181,9 +181,11 @@ class KomatsuExcavator(Articulation):
         self.joint_interface.signals.send("track_right_velocity_input", v_r)
 
     def _setup_materials(self) -> dict[str, agx.Material]:
-        # track material already exists
-        mgr = self.sim.getMaterialManager()
-        track_material = mgr.getMaterial(f"{self.cfg.plx_cfg.bundle_name}.ExcavatorTrackMaterial")
+        # Get track material from the first node of the first track.
+        # This is more robust than looking it up by name in the material manager,
+        # which is sensitive to AGX/OpenPLX version-specific naming conventions.
+        first_node = self.tracks[0].nodes().begin().get()
+        track_material = first_node.getRigidBody().getGeometries()[0].getMaterial()
         assert track_material, "None type track material."
 
         return {"tool": self.tool.material, "tracks": track_material}
@@ -296,10 +298,10 @@ class KomatsuExcavator(Articulation):
         """
         Get the curl of the bucket.
         """
-        return self.joint_interface.signals.get_output("pos_bucket_cyl")
+        return self.joint_interface.position("bucket_curl_hinge_joint")
 
     def get_bucket_curl_velocity(self) -> float:
         """
         Get the curl speed of the bucket.
         """
-        return self.joint_interface.signals.get_output("vel_bucket_cyl")
+        return self.joint_interface.velocity("bucket_curl_hinge_joint")
