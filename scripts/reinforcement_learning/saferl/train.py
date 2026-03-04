@@ -124,11 +124,9 @@ def main(env_cfg, agent_cfg):
     mp.set_start_method("spawn", force=True)
 
     # Apply CLI overrides to env config
-    env_cfg.sim.headless = True
-    env_cfg.sim.render_mode = None
+    env_cfg.sim.headless = args_cli.headless
+    env_cfg.sim.render_mode = None if args_cli.headless else "human"
     env_cfg.sim.device = "cpu"
-    env_cfg.sim.dt = 1.0 / 60.0
-    env_cfg.decimation = 2
 
     # Apply CLI overrides to agent config
     num_envs = args_cli.num_envs or getattr(agent_cfg, 'num_envs', 10)
