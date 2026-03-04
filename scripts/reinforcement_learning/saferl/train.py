@@ -184,14 +184,11 @@ def main(env_cfg, agent_cfg):
     if algorithm == "sac":
         flat = agent_cfg.to_dict()
         alg = flat["algorithm"].copy()
+        # These are runner-level params, not SAC algorithm params
+        alg.pop("buffer_size", None)
+        alg.pop("learning_starts", None)
         sac_train_cfg = {
-            "runner": {
-                "max_size": alg.pop("buffer_size", 1_000_000),
-                "update_after": alg.pop("learning_starts", 1000),
-                "save_interval": flat.get("save_interval", 10000),
-                "log_interval": flat.get("log_interval", 1),
-                "empirical_normalization": flat.get("empirical_normalization", False),
-            },
+            "runner": flat,
             "algorithm": alg,
             "policy": flat["policy"],
         }
