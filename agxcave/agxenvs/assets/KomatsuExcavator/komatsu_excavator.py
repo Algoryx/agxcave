@@ -13,6 +13,7 @@ from numpy.polynomial import polynomial as poly
 
 import agx
 import agxOSG
+import agxModel
 import agxControl
 import agxVehicle
 
@@ -70,6 +71,7 @@ class KomatsuExcavator(Articulation):
         self.tracks = self._setup_tracks()
         self.track_width = self._resolve_lateral_track_distance()
         self.steering_info = self._set_steering_info(self.track_width)
+        self.kinematic_chain = self._create_chain()
 
         # Cache constraints, bodies and transforms
         self._bodies = self._collect_bodies()
@@ -221,6 +223,25 @@ class KomatsuExcavator(Articulation):
             pp_frame,
             track_to_track_m,
         )
+
+    def _create_chain(self) -> agxModel.SerialKinematicChain:
+        sim = simulation()
+        under_carriage = sim.getRigidBody(f"{self.cfg.plx_model_name}.UnderCarriage")
+        plate = sim.getRigidBody(f"{self.cfg.plx_model_name}.TiltRotAttachmentPlate")
+        teeth = sim.getObserverFrame(f"{self.cfg.plx_model_name}.Bucket.G_ObserverBucketEdge")
+        last_link = sim.getRigidBody(f"{self.cfg.plx_model_name}.Bucket")
+
+        assert all(
+            [under_carriage, plate, teeth, last_link]
+        ), "unable to find all object to create chain"
+
+        teeth_world_transform = teeth.getFrame().getMatrix()  # type: ignore
+        last_link_world_transform = last_link.getFrame().getMatrix()  # type: ignore
+        last_link_inv = last_link_world_transform.inverse()
+        offset = teeth_world_transform * last_link_inv
+
+        return agxModel.SerialKinematicChain(sim, under_carriage, last_link, offset)
+
 
     def configure_friction_model(self, cm: agx.ContactMaterial):
         half_mass = 0.5 * self.get_mass()
