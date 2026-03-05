@@ -132,6 +132,7 @@ gym.register(
         "env_cfg_entry_point": f"{REACH_CONFIG}.reaching_cfg:ExcavatorReachEnvCfg",
         "sb3_cfg_entry_point": f"{REACH_CONFIG}.agents:sb3_ppo_cfg.yaml",
         "saferl_cfg_entry_point": f"{REACH_CONFIG}.agents.saferl_ppo_cfg:BasePPORunnerCfg",
+        "saferl_sac_cfg_entry_point": f"{REACH_CONFIG}.agents.saferl_sac_cfg:BaseSACRunnerCfg",
         "teleoperation_cfg_entry_point": f"{BASE}.teleoperation_cfg",
     },
 )

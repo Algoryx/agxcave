@@ -176,7 +176,7 @@ class RewardsCfg:
     # Desired bucket curl orientation (fixed config value, not a command)
     bucket_curl = RewardTermCfg(
         func=mdp.bucket_curl_reward,
-        weight=0.5,
+        weight=0.1,
         params={
             "robot_cfg": SceneEntityCfg("robot"),
             "desired_curl": -0.27,

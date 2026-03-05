@@ -305,8 +305,11 @@ class SafeRlOffPolicyRunnerCfg:
     max_iterations: int = MISSING
     """The maximum number of training iterations (gradient updates)."""
 
-    empirical_normalization: bool = MISSING
-    """Whether to use empirical normalization."""
+    empirical_normalization: bool = False
+    """Whether to use empirical normalization. Default is False."""
+
+    reward_normalization: bool = False
+    """Whether to normalize rewards by running std. Default is False."""
 
     policy: SafeRlSacActorCriticCfg = MISSING
     """The policy configuration."""
