@@ -1,5 +1,3 @@
-# Inspired by https://github.com/isaac-sim/IsaacLab/blob/main/isaaclab/rl/saferl/rl_cfg.py
-
 from __future__ import annotations
 
 from dataclasses import MISSING
@@ -268,10 +266,10 @@ class SafeRlOnPolicyRunnerCfg:
     """The logger to use. Default is tensorboard."""
 
     neptune_project: str = "saferl"
-    """The neptune project name. Default is "isaaclab"."""
+    """The neptune project name. Default is "saferl"."""
 
     wandb_project: str = "saferl"
-    """The wandb project name. Default is "isaaclab"."""
+    """The wandb project name. Default is "saferl"."""
 
     resume: bool = False
     """Whether to resume. Default is False."""
@@ -341,10 +339,10 @@ class SafeRlOffPolicyRunnerCfg:
     """The logger to use. Default is tensorboard."""
 
     neptune_project: str = "saferl"
-    """The neptune project name. Default is "isaaclab"."""
+    """The neptune project name. Default is "saferl"."""
 
     wandb_project: str = "saferl"
-    """The wandb project name. Default is "isaaclab"."""
+    """The wandb project name. Default is "saferl"."""
 
     resume: bool = False
     """Whether to resume. Default is False."""

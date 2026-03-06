@@ -1,6 +1,3 @@
-# Inspired by IsaacLab reach_env_cfg.py
-# https://github.com/isaac-sim/IsaacLab/blob/main/source/isaaclab_tasks/isaaclab_tasks/manager_based/manipulation/reach/reach_env_cfg.py
-
 from agxcave.agxenvs.utils.configclass import configclass
 from agxcave.agxenvs import ManagerBasedEnvCfg
 from agxcave.agxenvs.managers import RewardTermCfg
@@ -163,7 +160,7 @@ class RewardsCfg:
     )
     # Penalise jerky control (mirrors IsaacLab's action_rate penalty)
     smooth_movement = RewardTermCfg(
-        func=mdp.smooth_control_reward,
+        func=mdp.action_rate_l2,
         weight=-0.01,
         params={},
     )
@@ -285,7 +282,7 @@ class ExcavatorReachEnvCfg(ManagerBasedEnvCfg):
     events: EventsCfg = EventsCfg()
     commands: CommandsCfg = CommandsCfg()
     curriculums: CurriculumCfg = CurriculumCfg()
-    decimation: int = 1
+    decimation: int = 4
 
 
 # ─────────────────────────────────────────────────────────────────────────────
