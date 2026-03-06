@@ -359,7 +359,7 @@ class TerminationsCfg:
         time_out=False,
         params={
             "robot_cfg": SceneEntityCfg("robot"),
-            "threshold": 1.0,
+            "threshold": [3.0, 1.0],
         },
     )
 
