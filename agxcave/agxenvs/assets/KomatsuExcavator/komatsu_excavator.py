@@ -41,6 +41,7 @@ class KomatsuExcavator(Articulation):
     bucket_body: agx.RigidBody
     materials: dict[str, agx.Material]
     tracks: list
+    lateral_track_distance: float
     tool: EndEffector
 
     def __init__(self, cfg: KomatsuExcavatorCfg):
@@ -66,6 +67,7 @@ class KomatsuExcavator(Articulation):
         )  # type: ignore
         self.tool = EndEffector(f"{self.cfg.plx_model_name}.Bucket", "bucket_material", g_observer)
         self.tracks = self._setup_tracks()
+        self.track_width = self._resolve_lateral_track_distance()
 
         # Cache constraints, bodies and transforms
         self._bodies = self._collect_bodies()
@@ -158,7 +160,6 @@ class KomatsuExcavator(Articulation):
         self._set_locked_at_zero_speed(True)
 
         # Reset signals
-        # TODO: Move to JointInterface?
         self.joint_interface.set_velocity_target(
             dict.fromkeys(self.joint_interface.controllers, 0.0)
         )
@@ -168,6 +169,17 @@ class KomatsuExcavator(Articulation):
 
         self._set_locked_at_zero_speed(False)
 
+    def apply_vehicle_command(self, cmd: dict[str, float]) -> None:
+        speed = cmd.get("speed", 0.0)
+        steering = cmd.get("steering", 0.0)
+
+        # Simple differential drive
+        v_l = speed + steering * 0.5 * self.track_width
+        v_r = speed - steering * 0.5 * self.track_width
+
+        self.joint_interface.signals.send("track_left_velocity_input", v_l)
+        self.joint_interface.signals.send("track_right_velocity_input", v_r)
+
     def _setup_materials(self) -> dict[str, agx.Material]:
         # track material already exists
         mgr = self.sim.getMaterialManager()
@@ -175,6 +187,20 @@ class KomatsuExcavator(Articulation):
         assert track_material, "None type track material."
 
         return {"tool": self.tool.material, "tracks": track_material}
+
+    def _resolve_lateral_track_distance(self) -> float:
+        """Resolve center-to-track-middle from roller positions in undercarriage frame."""
+        uc = self._assembly.getRigidBody(f"{self.cfg.plx_model_name}.UnderCarriage")
+        if uc is None:
+            raise RuntimeError("Failed to resolve undercarriage body for track distance.")
+
+        right_roller = self._assembly.getRigidBody(f"{self.cfg.plx_model_name}.RightRoller4")
+        left_roller = self._assembly.getRigidBody(f"{self.cfg.plx_model_name}.LeftRoller4")
+
+        frame = uc.getFrame()  # type: ignore
+        right_local = frame.transformPointToLocal(right_roller.getPosition())  # type: ignore
+        left_local = frame.transformPointToLocal(left_roller.getPosition())  # type: ignore
+        return (right_local - left_local).x()
 
     def configure_friction_model(self, cm: agx.ContactMaterial):
         half_mass = 0.5 * self.get_mass()

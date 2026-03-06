@@ -5,6 +5,7 @@
 import logging
 from typing import Any, Optional, ClassVar, Mapping
 import numpy as np
+import artificial_terrains as at
 
 import agx
 import agxOSG
@@ -57,7 +58,6 @@ class TerrainModel:
         self.np_rng = np.random.default_rng(seed)
 
     def evaluate_artificial_terrain_config(self):
-        import artificial_terrains as at
 
         # Get size and resolution
         rx, ry = self.terrain.getResolutionX(), self.terrain.getResolutionY()
@@ -94,7 +94,7 @@ class TerrainModel:
         if not success:
             available = self.terrain.getAvailableLibraryMaterials()
             raise RuntimeError(
-                f"Could not load terrain‐library material {name!r}. "
+                f"Could not load terrain-library material {name!r}. "
                 f"Available names are:\n  " + "\n  ".join(sorted(available))  # type: ignore
             )
 
@@ -120,6 +120,8 @@ class TerrainModel:
 
         if self.renderer:
             self.renderer.last(self.sim.getTimeStamp())
+
+        self.terrain.triggerForceAvalancheAll()
 
     def set_heights(self, new_heights: np.ndarray):
         heights: agx.RealVector = self.terrain.getResizedHeightField(1, 1)  # type: ignore
