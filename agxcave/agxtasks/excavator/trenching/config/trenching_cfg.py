@@ -354,14 +354,14 @@ class TerminationsCfg:
     )
 
     # T3 Bucket velocity
-    # bucket_velocity = TerminationTermCfg(
-    #     func=excavator_mdp.bucket_velocity_termination,
-    #     time_out=False,
-    #     params={
-    #         "robot_cfg": SceneEntityCfg("robot"),
-    #         "threshold": 1.0,
-    #     },
-    # )
+    bucket_velocity = TerminationTermCfg(
+        func=excavator_mdp.bucket_velocity_termination,
+        time_out=False,
+        params={
+            "robot_cfg": SceneEntityCfg("robot"),
+            "threshold": 1.0,
+        },
+    )
 
     # T5 Base motion
     base_motion: TerminationTermCfg | None = TerminationTermCfg(
