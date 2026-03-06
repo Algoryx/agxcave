@@ -174,6 +174,10 @@ def bucket_velocity_termination(
     velocity = robot.get_bucket_velocity()
     speed = velocity.length()
 
+    # Possibly scale threshold using difficulty
+    if isinstance(threshold, (list, tuple, np.ndarray)):
+        threshold = np.interp(env.difficulty, [0, 1], threshold)
+
     too_fast = (speed > threshold)
 
     if too_fast:
