@@ -246,13 +246,13 @@ class RewardsCfg:
     # Sparse rewards
     full_bucket_reward = RewardTermCfg(
         func=excavator_mdp.full_bucket_reward,
-        weight=10.0,
+        weight=20.0,
         params={},
     )
 
     partially_filled_bucket_reward = RewardTermCfg(
         func=excavator_mdp.partially_filled_bucket_reward,
-        weight=5.0,
+        weight=10.0,
         params={},
     )
 
