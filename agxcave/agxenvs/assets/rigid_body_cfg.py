@@ -65,7 +65,6 @@ class CylinderRigidBodyCfg(RigidBodyCfg):
     material_name = "CylinderMaterial"
 
 
-
 @configclass
 class CapsuleRigidBodyCfg(RigidBodyCfg):
     """Config for a capsule-shaped rigid body."""

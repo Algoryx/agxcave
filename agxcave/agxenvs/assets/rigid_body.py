@@ -57,7 +57,6 @@ class RigidBody(AssetBase, ABC):
     def _build_geometry(self) -> agxCollide.Geometry:
         raise NotImplementedError
 
-
     def _apply_motion_control(self, body: agx.RigidBody) -> None:
         mode = self.cfg.motion_control
         if mode == "static":
