@@ -57,12 +57,6 @@ class RigidBody(AssetBase, ABC):
     def _build_geometry(self) -> agxCollide.Geometry:
         raise NotImplementedError
 
-    def _build_trimesh_shape(self, mesh_file:str, scale: tuple[float, float, float]) -> agxCollide.Trimesh:
-        m = agx.Matrix3x3(agx.Vec3(*scale))
-        mesh: agxCollide.Trimesh = agxUtil.createTrimesh(mesh_file, agxCollide.Trimesh.REMOVE_DUPLICATE_VERTICES, m, agx.Vec3())
-        render_data = agxUtil.createRenderData(mesh_file, m, agx.Vec3())
-        mesh.setRenderData(render_data)
-        return mesh
 
     def _apply_motion_control(self, body: agx.RigidBody) -> None:
         mode = self.cfg.motion_control
@@ -128,7 +122,15 @@ class MeshRigidBody(RigidBody):
 
     def _build_geometry(self) -> agxCollide.Geometry:
         mesh_file = self.cfg.mesh_file
+        visual_mesh_file = self.cfg.visual_mesh_file if self.cfg.visual_mesh_file else mesh_file
         if mesh_file is None or isinstance(mesh_file, _MISSING_TYPE) or mesh_file is MISSING:
             raise ValueError("MeshRigidBody requires mesh_file to be set.")
-        convex_shape = self._build_trimesh_shape(mesh_file, self.cfg.scale)
+        convex_shape = self._build_trimesh_shape(mesh_file, visual_mesh_file, self.cfg.scale)
         return agxCollide.Geometry(convex_shape)
+
+    def _build_trimesh_shape(self, mesh_file: str, visual_mesh_file: str, scale: tuple[float, float, float]) -> agxCollide.Trimesh:
+        m = agx.Matrix3x3(agx.Vec3(*scale))
+        mesh: agxCollide.Trimesh = agxUtil.createTrimesh(mesh_file, agxCollide.Trimesh.REMOVE_DUPLICATE_VERTICES, m, agx.Vec3())
+        render_data = agxUtil.createRenderData(visual_mesh_file, m, agx.Vec3())
+        mesh.setRenderData(render_data)
+        return mesh
