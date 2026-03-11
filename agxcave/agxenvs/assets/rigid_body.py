@@ -124,8 +124,8 @@ class MeshRigidBody(RigidBody):
         visual_mesh_file = self.cfg.visual_mesh_file if self.cfg.visual_mesh_file else mesh_file
         if mesh_file is None or isinstance(mesh_file, _MISSING_TYPE) or mesh_file is MISSING:
             raise ValueError("MeshRigidBody requires mesh_file to be set.")
-        convex_shape = self._build_trimesh_shape(mesh_file, visual_mesh_file, self.cfg.scale)
-        return agxCollide.Geometry(convex_shape)
+        mesh_shape = self._build_trimesh_shape(mesh_file, visual_mesh_file, self.cfg.scale)
+        return agxCollide.Geometry(mesh_shape)
 
     def _build_trimesh_shape(self, mesh_file: str, visual_mesh_file: str, scale: tuple[float, float, float]) -> agxCollide.Trimesh:
         m = agx.Matrix3x3(agx.Vec3(*scale))
