@@ -50,9 +50,7 @@ class RigidBodyCollection(AssetBase):
         if ref is None:
             if len(self.assets) == 1:
                 return next(iter(self.assets.values())).get_material()
-            raise ValueError(
-                "RigidBodyCollection.get_material requires a ref when multiple bodies exist."
-            )
+            raise ValueError("RigidBodyCollection.get_material requires a ref when multiple bodies exist.")
 
         asset = self.assets.get(ref)
         if asset is None:

@@ -65,7 +65,6 @@ class CylinderRigidBodyCfg(RigidBodyCfg):
     material_name = "CylinderMaterial"
 
 
-
 @configclass
 class CapsuleRigidBodyCfg(RigidBodyCfg):
     """Config for a capsule-shaped rigid body."""
@@ -82,5 +81,6 @@ class MeshRigidBodyCfg(RigidBodyCfg):
 
     class_type: type | _MISSING_TYPE = MeshRigidBody
     mesh_file: str | _MISSING_TYPE = MISSING
+    visual_mesh_file: str | None = None
     scale: tuple[float, float, float] = (1.0, 1.0, 1.0)
     material_name = "MeshMaterial"
