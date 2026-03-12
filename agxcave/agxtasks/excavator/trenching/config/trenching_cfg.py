@@ -246,13 +246,13 @@ class RewardsCfg:
     # Sparse rewards
     full_bucket_reward = RewardTermCfg(
         func=excavator_mdp.full_bucket_reward,
-        weight=20.0,
+        weight=10.0,
         params={},
     )
 
     partially_filled_bucket_reward = RewardTermCfg(
         func=excavator_mdp.partially_filled_bucket_reward,
-        weight=10.0,
+        weight=5.0,
         params={},
     )
 
@@ -354,14 +354,14 @@ class TerminationsCfg:
     )
 
     # T3 Bucket velocity
-    # bucket_velocity = TerminationTermCfg(
-    #     func=excavator_mdp.bucket_velocity_termination,
-    #     time_out=False,
-    #     params={
-    #         "robot_cfg": SceneEntityCfg("robot"),
-    #         "threshold": [5.0, 2.0],
-    #     },
-    # )
+    bucket_velocity = TerminationTermCfg(
+        func=excavator_mdp.bucket_velocity_termination,
+        time_out=False,
+        params={
+            "robot_cfg": SceneEntityCfg("robot"),
+            "threshold": [3.0, 1.0],
+        },
+    )
 
     # T5 Base motion
     base_motion: TerminationTermCfg | None = TerminationTermCfg(
@@ -374,14 +374,14 @@ class TerminationsCfg:
     )
 
     # T6: Max depth
-    max_depth = TerminationTermCfg(
-        func=excavator_mdp.max_depth_termination,
-        time_out=False,
-        params={
-            "robot_cfg": SceneEntityCfg("robot"),
-            "threshold": -0.5,
-        },
-    )
+    # max_depth = TerminationTermCfg(
+    #     func=excavator_mdp.max_depth_termination,
+    #     time_out=False,
+    #     params={
+    #         "robot_cfg": SceneEntityCfg("robot"),
+    #         "threshold": -0.5,
+    #     },
+    # )
     #
     # # T7: Pullup distance
     # pullup_distance: TerminationTermCfg | None = TerminationTermCfg(
