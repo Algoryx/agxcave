@@ -83,6 +83,17 @@ class SceneCfg(InteractiveSceneCfg):
     bucket_particle_cm = TOOL_PARTICLE_CFG
     track_terrain_cm = TRACK_TERRAIN_CFG
 
+    # height scanner from base,
+    scanner2 = HeightScannerCfg(
+        frame_name=f"{KOMATSU_EXCAVATOR_CFG.plx_model_name}.Body.B1_ObserverBase",
+        size=(-5.0, 0.0),
+        shape=(10, 1),
+        offset=(5, 0),
+        debug_vis=True,
+        update_terrain_heights_every="reset",
+    )
+
+
 
 @configclass
 class ActionCfg:
@@ -173,6 +184,11 @@ class ObservationsCfg:
             params={"scanner_cfg": SceneEntityCfg(name="scanner")},
         )
 
+        scanner2 = ObservationTermCfg(
+            func=mdp.observations.height_scan,
+            params={"scanner_cfg": SceneEntityCfg(name="scanner2")},
+        )
+
         def __post_init__(self):
             # Keep images separate, not concatenated
             self.concatenate_terms = True
@@ -203,20 +219,14 @@ class EventsCfg:
             ),
         },
     )
+
     randomize_attachment: EventTermCfg | None = EventTermCfg(
-        func=mdp.reset_joints_from_range,
+        func=mdp.reset_joints_to_ground_pose,
         mode="reset",
         params={
             "asset_cfg": SceneEntityCfg(name="robot"),
-            "position_range": {
-                "boom_left_hinge_joint": (0.6, 0.65),
-                "boom_right_hinge_joint": (0.6, 0.65),
-                "arm_hinge_joint": (-1.5, -1.6),
-                "bucket_curl_hinge_joint": (-0.55, -0.45),
-                "bucket_left_tilt_prismatic_joint": (0, 0),
-                "bucket_right_tilt_prismatic_joint": (0, 0),
-                "bucket_rot_hinge_joint": (0, 0),
-            },
+            "distance_range": (2.0, 4.5),
+            "scanner_cfg": SceneEntityCfg(name="scanner2"),
         },
     )
 

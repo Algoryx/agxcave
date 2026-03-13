@@ -32,11 +32,12 @@ class HeightScanner(Sensor):
 
     def __init__(self, cfg: HeightScannerCfg):
         super().__init__(cfg)
-        self._observer_frame: agx.ObserverFrame | None = None
+        self._observer_frame: agx.ObserverFrame = self._find_observerframe(cfg.frame_name)
         self._grid_points = self._setup_grid()
         self._interpolator: RegularGridInterpolator | None = None
         self._terrain: agxTerrain.Terrain | None = None
         self._terrain_heights: np.ndarray | None = None
+        self._debug_vis: bool = self.cfg.debug_vis
 
     def _initialize_impl(self) -> None:
         return
@@ -52,7 +53,7 @@ class HeightScanner(Sensor):
 
         heights, grid_points = self.scan_heights(yaw, self.observer_frame.getPosition())
 
-        if self.cfg.debug_vis:
+        if self.debug_vis:
             self.debug_grid(heights, grid_points)
 
         return heights
@@ -78,13 +79,13 @@ class HeightScanner(Sensor):
 
     @property
     def observer_frame(self):
-        if self._observer_frame is None:
-            self._observer_frame = simulation().getObserverFrame(
-                self.cfg.frame_name
-            )  # type: ignore
-            if self._observer_frame is None:
-                raise RuntimeError(f"ObserverFrame '{self.cfg.frame_name}' not found")
         return self._observer_frame
+
+    def _find_observerframe(self, frame_name: str) -> agx.ObserverFrame:
+        frame: agx.ObserverFrame | None = simulation().getObserverFrame(frame_name)  # type: ignore
+        if frame is None:
+            raise RuntimeError(f"ObserverFrame '{frame_name}' not found")
+        return frame
 
     @property
     def interpolator(self):
@@ -109,6 +110,14 @@ class HeightScanner(Sensor):
         if self.cfg.update_terrain_heights_every == "reset":
             self.interpolator.values = None
             self._terrain_heights = None
+
+    @property
+    def debug_vis(self) -> bool:
+        return self._debug_vis
+
+    @debug_vis.setter
+    def debug_vis(self, enable: bool) -> None:
+        self._debug_vis = enable
 
     @staticmethod
     def wrap_to_pi(a: float) -> float:

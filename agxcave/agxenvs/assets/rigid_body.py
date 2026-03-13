@@ -7,6 +7,7 @@ from abc import ABC, abstractmethod
 import agx
 import agxSDK
 import agxCollide
+import agxUtil
 import agxIO
 import agxOSG
 from agxPythonModules.utils.environment import root, simulation
@@ -55,20 +56,6 @@ class RigidBody(AssetBase, ABC):
     @abstractmethod
     def _build_geometry(self) -> agxCollide.Geometry:
         raise NotImplementedError
-
-    def _build_convex_shape(self, mesh_file: str, scale: tuple[float, float, float]) -> agxCollide.Convex:
-        reader = agxIO.MeshReader()
-        reader.readFile(mesh_file)
-        raw_vertices = reader.getVertices()
-        indices = reader.getIndices()
-
-        sx, sy, sz = scale
-        scale_vec = agx.Vec3(sx, sy, sz)
-        scaled = agx.Vec3Vector()
-        for v in raw_vertices:
-            scaled.append(agx.Vec3.mul(v, scale_vec))
-
-        return agxCollide.Convex(scaled, indices, f"convex_{self.cfg.name}")
 
     def _apply_motion_control(self, body: agx.RigidBody) -> None:
         mode = self.cfg.motion_control
@@ -134,7 +121,15 @@ class MeshRigidBody(RigidBody):
 
     def _build_geometry(self) -> agxCollide.Geometry:
         mesh_file = self.cfg.mesh_file
+        visual_mesh_file = self.cfg.visual_mesh_file if self.cfg.visual_mesh_file else mesh_file
         if mesh_file is None or isinstance(mesh_file, _MISSING_TYPE) or mesh_file is MISSING:
             raise ValueError("MeshRigidBody requires mesh_file to be set.")
-        convex_shape = self._build_convex_shape(mesh_file, self.cfg.scale)
-        return agxCollide.Geometry(convex_shape)
+        mesh_shape = self._build_trimesh_shape(mesh_file, visual_mesh_file, self.cfg.scale)
+        return agxCollide.Geometry(mesh_shape)
+
+    def _build_trimesh_shape(self, mesh_file: str, visual_mesh_file: str, scale: tuple[float, float, float]) -> agxCollide.Trimesh:
+        m = agx.Matrix3x3(agx.Vec3(*scale))
+        mesh: agxCollide.Trimesh = agxUtil.createTrimesh(mesh_file, agxCollide.Trimesh.REMOVE_DUPLICATE_VERTICES, m, agx.Vec3())
+        render_data = agxUtil.createRenderData(visual_mesh_file, m, agx.Vec3())
+        mesh.setRenderData(render_data)
+        return mesh

@@ -54,7 +54,7 @@ def build_scene():
     # --------- smoke height scanner ----------------------
 
     scanner_cfg = HeightScannerCfg(
-        frame_name="bucket_tip",
+        frame_name=f"{KOMATSU_EXCAVATOR_CFG.plx_model_name}.Bucket.G_ObserverBucketEdge",
         size=(1.0, 0.0),
         shape=(5, 1),
         offset=(-0.5, 0),
