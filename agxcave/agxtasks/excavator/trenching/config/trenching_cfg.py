@@ -439,4 +439,4 @@ class TrenchingEnvCfg(ManagerBasedEnvCfg):
     terminations: TerminationsCfg = TerminationsCfg()
     events: EventsCfg = EventsCfg()
     curriculums: CurriculumCfg = CurriculumCfg()
-    decimation: int = 1
+    decimation: int = 4
