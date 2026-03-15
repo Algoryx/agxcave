@@ -184,10 +184,10 @@ class ObservationsCfg:
             params={"scanner_cfg": SceneEntityCfg(name="scanner")},
         )
 
-        scanner2 = ObservationTermCfg(
-            func=mdp.observations.height_scan,
-            params={"scanner_cfg": SceneEntityCfg(name="scanner2")},
-        )
+        # scanner2 = ObservationTermCfg(
+        #     func=mdp.observations.height_scan,
+        #     params={"scanner_cfg": SceneEntityCfg(name="scanner2")},
+        # )
 
         def __post_init__(self):
             # Keep images separate, not concatenated
