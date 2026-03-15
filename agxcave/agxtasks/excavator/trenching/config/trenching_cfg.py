@@ -325,6 +325,17 @@ class RewardsCfg:
         func=excavator_mdp.smooth_action_penalty, weight=0.00075, params={}
     )
 
+    # digging direction
+    dig_direction = RewardTermCfg(
+        func=excavator_mdp.digging_direction_reward,
+        weight=0.05,
+        params={
+            "robot_cfg": SceneEntityCfg("robot"),
+            "frame_name": f"{KOMATSU_EXCAVATOR_CFG.plx_model_name}.Bucket.G_ObserverBucketEdge",
+        },
+    )
+
+
 
 @configclass
 class TerminationsCfg:

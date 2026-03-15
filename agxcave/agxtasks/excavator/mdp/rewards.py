@@ -7,6 +7,8 @@ from typing import Sequence
 import torch.nn.functional as F
 import numpy as np
 
+import agx
+
 from agxPythonModules.utils.environment import simulation
 
 from agxcave.agxenvs.assets import Articulation
@@ -585,3 +587,49 @@ def negative_termination_reward(
     dt = simulation().getTimeStep()
 
     return torch.tensor(reward / dt, device=env.device)
+
+
+def digging_direction_reward(
+    env,
+    robot_cfg: SceneEntityCfg,
+    frame_name: str = None,
+) -> torch.Tensor:
+    """
+    Reward digging in teeth direction.
+    Punish pushing down transverse
+    OK to lift up transverse
+
+    """
+    robot = env.scene.assets[robot_cfg.name]
+
+    # Get shovel fraction
+    shovel = env.scene.terrain.terrain.getShovels()[0]
+    if not shovel.isDigging():
+        # No digging, return 0
+        return torch.tensor(0, device=env.device)
+
+    # Get bucket velocity
+    bucket_velocity_w = robot.get_bucket_velocity()
+
+    # Get bucket observer frame
+    obs_frame = env.sim.getObserverFrame(frame_name)
+    # Get velocity in bucket-frame
+    v_local = obs_frame.transformVectorToLocal(bucket_velocity_w)
+
+    v_x = v_local.x()
+    # v_y = v_local.y()
+    v_z = v_local.z()
+    # comps = (abs(v_x), abs(v_y), abs(v_z))
+    # max_axis = ("x", "y", "z")[int(np.argmax(comps))]
+    # print(f"bucket_v_local=(x={v_x:.3f}, y={v_y:.3f}, z={v_z:.3f}) max_axis={max_axis}")
+
+    # dig direction is -x, z is up
+    dig_reward = -v_x
+    down_penalty = -max(0.0, -v_z)
+
+    value = dig_reward + down_penalty
+    # print(f"value:{value}")
+
+    dt = simulation().getTimeStep()
+
+    return torch.tensor(value * (1 / dt), device=env.device)
