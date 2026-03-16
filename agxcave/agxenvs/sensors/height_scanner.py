@@ -39,6 +39,13 @@ class HeightScanner(Sensor):
         self._terrain_heights: np.ndarray | None = None
         self._debug_vis: bool = self.cfg.debug_vis
 
+        # If to calculate heights relative some frame
+        if cfg.relative_heights_frame_name:
+            # Find that frame
+            self._relative_heights_frame = self._find_observerframe(cfg.relative_heights_frame_name)
+        else:
+            self._relative_heights_frame = None
+
     def _initialize_impl(self) -> None:
         return
 
@@ -158,6 +165,14 @@ class HeightScanner(Sensor):
         xy = (self._grid_points @ R.T) + np.array([translate.x(), translate.y()])
         heights = self.interpolator(xy)
         height_map = heights.reshape(self.cfg.shape)
+
+        # Possibly adjust heights using height of reference frame
+        if self._relative_heights_frame is not None:
+            obs_frame_height = self._relative_heights_frame.getPosition().z()
+            # Add offset
+            obs_frame_height += self.cfg.heights_offset
+            # Adjust heights
+            height_map = height_map - obs_frame_height
 
         return height_map, xy
 
