@@ -85,6 +85,7 @@ class KomatsuExcavator(Articulation):
                 self.cfg.init_state.joint_pos,
                 rebind=self.cfg.init_state.rebind,
             )
+        self.set_root_pose()
 
         self.cache_body_transforms()
 
