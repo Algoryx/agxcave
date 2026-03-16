@@ -237,8 +237,6 @@ class AndSetDifficulty(ArtificialTerrainCfg):
 @configclass
 class AndChanceOfAlreadyDug(ArtificialTerrainCfg):
     ''' Add possibility of already dug trench '''
-    difficulty = 0
-
     @property
     def modules(self):
         return [
