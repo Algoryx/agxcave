@@ -74,7 +74,7 @@ def full_bucket_termination(
     # III: Bucket edge high enough
     robot = env.scene.assets[robot_cfg.name]
     bucket_pos = robot.get_bucket_position()
-    condition_3 = (bucket_pos.z() > height_threshold)
+    condition_3 = (bucket_pos.z() - robot.get_elevation() > height_threshold)
 
     # IV: Closed enough
     # Vet inte exakt hur stängd som de menar i artikeln.
@@ -129,7 +129,7 @@ def partially_filled_bucket_termination(
     # III: Bucket edge high enough
     robot = env.scene.assets[robot_cfg.name]
     bucket_pos = robot.get_bucket_position()
-    condition_3 = (bucket_pos.z() > height_threshold)
+    condition_3 = (bucket_pos.z() - robot.get_elevation() > height_threshold)
 
     # IV: Closed enough
     # Vet inte exakt hur stängd som de menar i artikeln.
@@ -220,7 +220,7 @@ def bucket_height_above_soil_termination(
     shovel = env.scene.terrain.terrain.getShovels()[0]
     shovel_fraction = shovel.getDeadLoadFraction()
 
-    too_hight_and_empty = position.z() > threshold and shovel_fraction < 0.01
+    too_hight_and_empty = position.z() - robot.get_elevation() > threshold and shovel_fraction < 0.01
 
     return torch.tensor([too_hight_and_empty], device=env.device)
 
@@ -244,7 +244,7 @@ def max_depth_termination(
     robot = env.scene.assets[robot_cfg.name]
     position = robot.get_bucket_position()
 
-    too_deep = position.z() < threshold
+    too_deep = position.z() - robot.get_elevation() < threshold
 
     return torch.tensor([too_deep], device=env.device)
 

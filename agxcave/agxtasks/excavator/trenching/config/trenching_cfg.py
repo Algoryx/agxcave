@@ -78,6 +78,8 @@ class SceneCfg(InteractiveSceneCfg):
         offset=(-0.5, 0),
         debug_vis=True,
         update_terrain_heights_every="reset",
+        relative_heights_frame_name=f"{KOMATSU_EXCAVATOR_CFG.plx_model_name}.Body.B1_ObserverBase",
+        heights_offset=-1.4859372405066245,  # lower to ground level
     )
     bucket_terrain_cm = TOOL_TERRAIN_CFG
     bucket_particle_cm = TOOL_PARTICLE_CFG

@@ -17,14 +17,15 @@ class AssetBaseCfg:
 
     name: str | None = None
 
-    # TODO: This should be placed outside of this class?
     @configclass
     class InitialStateCfg:
         """
         In real code this would include init_state, etc.
         """
-        pos: tuple[float, float, float] = (0.0, 0.0, 0.0) 
+        pos: tuple[float, float, float] = (0.0, 0.0, 0.0)
+        """Root position in world coordinates."""
         rot: tuple[float, float, float, float] = (0.0, 0.0, 0.0, 1.0)
+        """Root rotation quaternion stored as ``(x, y, z, w)``."""
 
     init_state: InitialStateCfg = InitialStateCfg()
 
