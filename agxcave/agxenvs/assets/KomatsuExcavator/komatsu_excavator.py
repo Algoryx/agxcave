@@ -344,3 +344,10 @@ class KomatsuExcavator(Articulation):
         Get the curl speed of the bucket.
         """
         return self.joint_interface.signals.get_output("vel_bucket_cyl")
+
+    def get_elevation(self) -> float:
+        """
+        Get approximate elevation of the vehicle,
+        """
+        approximate_IMU_height = 1.4859372405066245
+        return self.imu.get_position().z() - approximate_IMU_height
