@@ -57,10 +57,19 @@ class CombinedArtificialTerrainCfg(ArtificialTerrainCfg):
             object.__setattr__(self, key, value)
             return
         else:
+            def _propagate(target):
+                if isinstance(target, CombinedArtificialTerrainCfg):
+                    for sub in target.children:
+                        _propagate(sub)
+                elif isinstance(target, list):
+                    for sub in target:
+                        _propagate(sub)
+                elif hasattr(target, key):
+                    setattr(target, key, value)
+
             # propagate to children only
             for child in self.children:
-                if hasattr(child, key):
-                    setattr(child, key, value)
+                _propagate(child)
 
 
 @configclass
