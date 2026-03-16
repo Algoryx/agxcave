@@ -450,3 +450,11 @@ def sample_parameter(
 
     # Save to environment
     setattr(env, parameter_name, values)
+
+
+def update_terrain_difficulty(
+    env: ManagerBasedEnv,
+    terrain_cfg: SceneEntityCfg,
+) -> None:
+    # Set artificial terrains difficulty
+    env.cfg.scene.terrain.artificial_terrains_cfg.difficulty = env.difficulty

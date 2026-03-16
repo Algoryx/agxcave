@@ -232,6 +232,14 @@ class EventsCfg:
         },
     )
 
+    update_terrain_difficulty: EventTermCfg | None = EventTermCfg(
+        func=mdp.update_terrain_difficulty,
+        mode="reset",
+        params={
+            "terrain_cfg": SceneEntityCfg(name="terrain"),
+        },
+    )
+
     # sample_pullup_distance: EventTermCfg | None = EventTermCfg(
     #     func=mdp.sample_parameter,
     #     mode="reset",
