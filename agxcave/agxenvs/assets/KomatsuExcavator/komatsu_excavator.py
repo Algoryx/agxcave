@@ -12,6 +12,7 @@ from functools import cached_property
 from numpy.polynomial import polynomial as poly
 
 import agx
+import agxIO
 import agxOSG
 import agxModel
 import agxControl
@@ -50,6 +51,7 @@ class KomatsuExcavator(Articulation):
         super().__init__(cfg)
 
     def _initialize_impl(self):
+        self._register_asset_file_paths()  # Let's agx find textures in added path
 
         # Load OpenPLX scene
         self._openplx_result = application().loadOpenPlxFile(
@@ -184,6 +186,12 @@ class KomatsuExcavator(Articulation):
 
         self.joint_interface.signals.send("track_left_velocity_input", v_l)
         self.joint_interface.signals.send("track_right_velocity_input", v_r)
+
+    def _register_asset_file_paths(self) -> None:
+        """Register AGX search path needed by the .agx to load textures."""
+        file_paths = agxIO.Environment.instance().getFilePath()
+        asset_dir = self.cfg.plx_cfg.model_path.parent.parent
+        file_paths.addFilePath(str(asset_dir))
 
     def _setup_materials(self) -> dict[str, agx.Material]:
         # track material already exists
