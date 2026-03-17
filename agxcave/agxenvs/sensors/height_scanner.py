@@ -28,9 +28,13 @@ class HeightScanner(Sensor):
     Sensor that samples terrain heights on a regular grid around a frame.
     """
 
+    _instance_counter = 0
+
     cfg: HeightScannerCfg
 
     def __init__(self, cfg: HeightScannerCfg):
+        self._instance_id = HeightScanner._instance_counter
+        HeightScanner._instance_counter += 1
         super().__init__(cfg)
         self._observer_frame: agx.ObserverFrame = self._find_observerframe(cfg.frame_name)
         self._grid_points = self._setup_grid()
@@ -213,31 +217,39 @@ class HeightScanner(Sensor):
         c, s = np.cos(theta), np.sin(theta)
         return np.array([[c, -s], [s, c]])
 
+    def _debug_grid_name(self) -> str:
+        return f"height_scanner_debug_grid_{self._instance_id}"
+
     def debug_grid(
         self,
         heights: np.ndarray,
         grid_points: np.ndarray,
-        grid_name: str = "grid",
         sphere_radius: float = 0.1,
-    ):
+    ) -> None:
         heights = heights.ravel()
+
+        grid_name = self._debug_grid_name()
         assembly = simulation().getAssembly(grid_name)
+
+        # Update position if assembly exists
         if assembly is not None:
             for i, rb in enumerate(assembly.getRigidBodies()):
                 rb.setPosition(grid_points[i, 0], grid_points[i, 1], heights[i])
-        else:
-            assembly = agxSDK.Assembly()
-            assembly.setName(grid_name)  # type: ignore
+            return
 
-            for p, h in zip(grid_points, heights):
-                rb = agx.RigidBody()
-                rb.add(agxCollide.Geometry(agxCollide.Sphere(sphere_radius)))
-                rb.setPosition(p[0], p[1], h)
-                rb.setMotionControl(agx.RigidBody.STATIC)
-                assembly.add(rb)
-                agxUtil.setEnableCollisions(rb, False)
+        # create assemblu of spheres for debug purposes.
+        assembly = agxSDK.Assembly()
+        assembly.setName(grid_name)  # type: ignore
 
-            simulation().add(assembly)
-            if root() is not None:
-                vis = agxOSG.createVisual(assembly, root())
-                agxOSG.setDiffuseColor(vis, agxRender.Color.Red())
+        for p, h in zip(grid_points, heights):
+            rb = agx.RigidBody()
+            rb.add(agxCollide.Geometry(agxCollide.Sphere(sphere_radius)))
+            rb.setPosition(p[0], p[1], h)
+            rb.setMotionControl(agx.RigidBody.STATIC)
+            assembly.add(rb)
+            agxUtil.setEnableCollisions(rb, False)
+
+        simulation().add(assembly)
+        if root() is not None:
+            vis = agxOSG.createVisual(assembly, root())
+            agxOSG.setDiffuseColor(vis, agxRender.Color.Red())
