@@ -209,6 +209,8 @@ def reset_joints_to_ground_pose(
     scanner_cfg: SceneEntityCfg,
     distance_range: Tuple[float, float] = [3, 5],
     debug_logging: bool = False,
+    height_above_range: Tuple[float, float] = [0.1, 0.4],
+    angle_range: Tuple[float, float] = [-np.pi*0.25, -np.pi*0.15],
 ) -> None:
     """
     Set joints so bucket is dig-ready at sampled distance from base
@@ -252,8 +254,12 @@ def reset_joints_to_ground_pose(
     x = np.interp(distance, distance_points, x_y_values[:, 0])
     y = np.interp(distance, distance_points, x_y_values[:, 1])
 
+    # sample random height above, and angle
+    height_above = random.uniform(*height_above_range)
+    angle = random.uniform(*angle_range)
+
     # Point in world coordinates, 20 cm above ground
-    p_w = agx.Vec3(x, y, z+0.2)
+    p_w = agx.Vec3(x, y, z+height_above)
 
     if debug_logging:
         # Debug sphere
@@ -279,7 +285,7 @@ def reset_joints_to_ground_pose(
 
     # Set rotation of the bucket.
     # The bucket rotation is constant in the chassis-frame
-    bucket_rotation_b1 = agx.Quat(-np.pi/5, agx.Vec3(0, 1, 0))
+    bucket_rotation_b1 = agx.Quat(angle, agx.Vec3(0, 1, 0))
 
     # We can use the observer_frame of the sensor (which is also attaches to chassis)
     # to transform this to the world frame
