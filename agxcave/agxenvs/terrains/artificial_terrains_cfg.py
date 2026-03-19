@@ -7,6 +7,8 @@ from agxcave.agxenvs.utils.configclass import configclass
 
 from dataclasses import field
 from typing import Any, List
+import numpy as np
+
 
 
 @configclass
@@ -88,20 +90,25 @@ class AngledPlaneCfg(ArtificialTerrainCfg):
     @property
     def modules(self):
         return [
-            ('Plane', {'pitch_deg': self.pitch_deg}),
+            ('Plane', {'pitch_deg': self.pitch_deg*np.random.uniform(0, 1),
+                       'yaw_deg': np.random.uniform(0, 180)
+                       }),
         ]
 
 
 @configclass
 class AndFlatInCenterCfg(ArtificialTerrainCfg):
     width = 5
+    pitch_deg = 0
 
     @property
     def modules(self):
         return [
             ('Cube', {'width': self.width}),
             ('AsFactor', {}),
-            ('Plane', {}),
+            ('Plane', {'pitch_deg': self.pitch_deg*np.random.uniform(0, 1),
+                       'yaw_deg': np.random.uniform(0, 180)
+                       }),
             ('ToPrimary', {}),
             ('Compose', {}),
         ]

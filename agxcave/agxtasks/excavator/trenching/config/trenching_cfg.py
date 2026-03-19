@@ -60,13 +60,13 @@ class SceneCfg(InteractiveSceneCfg):
         terrain_material="sand_1",
         render_heights=False,
         render_compaction=True,
-        num_elements_x=300,
-        num_elements_y=300,
-        element_size=0.1,
+        num_elements_x=150,
+        num_elements_y=150,
+        element_size=0.2,
         # artificial_terrains_cfg=DONUT_HILL,
         # artificial_terrains_cfg=AndChanceOfAlreadyDug(),
         artificial_terrains_cfg=LoadOrGenerateAndSetSlopeCfg(slope_deg=1)
-        + AndFlatInCenterCfg()
+        + AndFlatInCenterCfg(pitch_deg=10)
         + AndSetDifficulty(difficulty=0.2)
         + AndChanceOfAlreadyDug(),
         regenerate_each_episode=True,
