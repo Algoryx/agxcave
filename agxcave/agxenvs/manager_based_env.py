@@ -228,8 +228,12 @@ class ManagerBasedEnv(gym.Env):
 
         # If no action is provided, we don't need to compute observations, rewards, costs, events
         if action is None:
+            self._sim_step_count += 1
+            do_render = (self._sim_step_count % self.cfg.sim.render_interval) == 0 and (
+                self.cfg.sim.render_mode is not None
+            )
             # Advance one physics step of the simulation
-            self._sim_ctx.step(render=True)
+            self._sim_ctx.step(render=do_render)
             info["action_source"] = action_source
             if self.scene.scene_decorator is not None:
                 self.scene.update(StepContext(info=info.get("keybind_info")))
