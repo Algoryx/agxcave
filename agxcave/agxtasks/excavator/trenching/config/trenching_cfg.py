@@ -66,7 +66,7 @@ class SceneCfg(InteractiveSceneCfg):
         # artificial_terrains_cfg=DONUT_HILL,
         # artificial_terrains_cfg=AndChanceOfAlreadyDug(),
         artificial_terrains_cfg=LoadOrGenerateAndSetSlopeCfg(slope_deg=1)
-        + AndFlatInCenterCfg(pitch_deg=10)
+        + AndFlatInCenterCfg(pitch_deg=5)
         + AndSetDifficulty(difficulty=0.2)
         + AndChanceOfAlreadyDug(),
         regenerate_each_episode=True,
@@ -229,6 +229,8 @@ class EventsCfg:
             "asset_cfg": SceneEntityCfg(name="robot"),
             "distance_range": (2.0, 4.5),
             "scanner_cfg": SceneEntityCfg(name="scanner2"),
+            "height_above_range": [0.2, 0.2],
+            "angle_range": [-np.pi*0.2, -np.pi*0.2],
         },
     )
 
