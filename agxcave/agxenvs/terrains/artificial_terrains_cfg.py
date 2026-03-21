@@ -107,7 +107,7 @@ class AndFlatInCenterCfg(ArtificialTerrainCfg):
             ('Cube', {'width': self.width}),
             ('AsFactor', {}),
             ('Plane', {'pitch_deg': self.pitch_deg*np.random.uniform(0, 1),
-                       'yaw_deg': np.random.uniform(0, 180)
+                       'yaw_deg': np.random.uniform(0, 360)
                        }),
             ('ToPrimary', {}),
             ('Compose', {}),
