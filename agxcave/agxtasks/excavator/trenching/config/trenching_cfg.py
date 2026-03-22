@@ -284,6 +284,14 @@ class RewardsCfg:
         params={},
     )
 
+    final_state_reward = RewardTermCfg(
+        func=excavator_mdp.final_state_reward,
+        weight=2.0,
+        params={
+            "robot_cfg": SceneEntityCfg("robot"),
+        },
+    )
+
     # ## Dense rewards ###
     # R1 Move down
     move_down = RewardTermCfg(
