@@ -394,6 +394,104 @@ def final_state_reward(
     return torch.tensor(value / dt, device=env.device)
 
 
+def slow_down_reward(
+    env,
+    robot_cfg: SceneEntityCfg,
+    terminal_bucket_height_range=(0, 0.8),
+    terminal_fill_ratio_range=(0.25, 0.5),
+):
+    robot = env.scene.assets[robot_cfg.name]
+    bucket_velocity = robot.get_bucket_velocity()
+    bucket_speed = bucket_velocity.length()
+
+    try:
+        last_bucket_velocity = env.last_bucket_velocity
+    except AttributeError:
+        env.last_bucket_velocity = bucket_velocity
+        return torch.tensor(0, device=env.device)
+
+    if terminal_bucket_height_range is not None:
+        height_threshold = np.interp(
+            env.difficulty, [0, 1], terminal_bucket_height_range)
+
+    if terminal_fill_ratio_range is not None:
+        fill_threshold = np.interp(
+            env.difficulty, [0, 1], terminal_fill_ratio_range)
+
+    shovel = env.scene.terrain.terrain.getShovels()[0]
+
+    # I: Full enough
+    shovel_fraction = shovel.getDeadLoadFraction()
+    condition_1 = (shovel_fraction > fill_threshold)
+
+    # III: Bucket edge high enough
+    bucket_pos = robot.get_bucket_position()
+    condition_3 = (bucket_pos.z() - robot.get_elevation() > height_threshold)
+
+    env.last_bucket_velocity = bucket_velocity
+
+    if not (condition_1 and condition_3):
+        return torch.tensor(0, device=env.device)
+
+    dt = simulation().getTimeStep()
+    last_bucket_speed = last_bucket_velocity.length()
+    speed_delta = last_bucket_speed - bucket_speed
+    value = speed_delta / dt
+
+    return torch.tensor(value, device=env.device)
+
+
+def bucket_angle_target_reward(
+    env,
+    robot_cfg: SceneEntityCfg,
+    target_angle_deg: float = 40.0,
+    terminal_bucket_height_range=(0, 0.8),
+    terminal_fill_ratio_range=(0.25, 0.5),
+) -> torch.Tensor:
+    robot = env.scene.assets[robot_cfg.name]
+
+    rot = robot.get_tip_rotation()
+    x_axis = rot * agx.Vec3(1.0, 0.0, 0.0)
+    down_world = agx.Vec3(0.0, 0.0, -1.0)
+    dot = x_axis.x() * down_world.x() + x_axis.y() * down_world.y() + x_axis.z() * down_world.z()
+    dot = max(-1.0, min(1.0, dot))
+    angle_deg = math.degrees(math.acos(dot))
+    angle_error = angle_deg - target_angle_deg
+
+    try:
+        last_bucket_angle_error = env.last_bucket_angle_error
+    except AttributeError:
+        env.last_bucket_angle_error = angle_error
+        return torch.tensor(0, device=env.device)
+
+    if terminal_bucket_height_range is not None:
+        height_threshold = np.interp(
+            env.difficulty, [0, 1], terminal_bucket_height_range)
+
+    if terminal_fill_ratio_range is not None:
+        fill_threshold = np.interp(
+            env.difficulty, [0, 1], terminal_fill_ratio_range)
+
+    shovel = env.scene.terrain.terrain.getShovels()[0]
+
+    shovel_fraction = shovel.getDeadLoadFraction()
+    condition_1 = (shovel_fraction > fill_threshold)
+
+    bucket_pos = robot.get_bucket_position()
+    condition_3 = (bucket_pos.z() - robot.get_elevation() > height_threshold)
+
+    env.last_bucket_angle_error = angle_error
+
+    if not (condition_1 and condition_3):
+        return torch.tensor(0, device=env.device)
+
+    dt = simulation().getTimeStep()
+    angle_error_delta = abs(last_bucket_angle_error) - abs(angle_error)
+    value = angle_error_delta / dt
+
+    return torch.tensor(value, device=env.device)
+
+
 def move_down_reward(
     env,
     robot_cfg: SceneEntityCfg,

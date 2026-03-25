@@ -4,6 +4,7 @@
 import math
 from typing import Union
 
+import agx
 import torch
 import numpy as np
 from agxcave.agxenvs.managers.scene_entity_cfg import SceneEntityCfg
@@ -50,6 +51,13 @@ def full_bucket_termination(
         height_threshold: float = 2.0,
         terminal_bucket_height_range=(1.4, 2.0),
         terminal_fill_ratio_range=(0.25, 0.5),
+        speed_target=None,
+        speed_threshold=None,
+        speed_threshold_range=None,
+        angle_target=None,
+        angle_threshold=None,
+        angle_threshold_range=None,
+
 ):
     """ T1: Full bucket """
     if terminal_bucket_height_range is not None:
@@ -59,6 +67,14 @@ def full_bucket_termination(
     if terminal_fill_ratio_range is not None:
         fill_threshold = np.interp(
             env.difficulty, [0, 1], terminal_fill_ratio_range)
+
+    if speed_threshold_range is not None:
+        speed_threshold = np.interp(
+            env.difficulty, [0, 1], speed_threshold_range)
+
+    if angle_threshold_range is not None:
+        angle_threshold = np.interp(
+            env.difficulty, [0, 1], angle_threshold_range)
 
     # Get robot
     robot = env.scene.assets[robot_cfg.name]
@@ -82,11 +98,23 @@ def full_bucket_termination(
     bucket_curl = robot.get_bucket_curl()
     condition_4 = (bucket_curl > 0.30)
 
-    # extra condition, any content in shovel
-    # condition_6 = (shovel_fraction > 0.01)
+    condition_5 = True
+    if speed_target is not None and speed_threshold is not None:
+        bucket_speed = robot.get_bucket_velocity().length()
+        condition_5 = bucket_speed <= speed_target + speed_threshold
+
+    condition_6 = True
+    if angle_target is not None and angle_threshold is not None:
+        rot = robot.get_tip_rotation()
+        x_axis = rot * agx.Vec3(1.0, 0.0, 0.0)
+        down_world = agx.Vec3(0.0, 0.0, -1.0)
+        dot = x_axis.x() * down_world.x() + x_axis.y() * down_world.y() + x_axis.z() * down_world.z()
+        dot = max(-1.0, min(1.0, dot))
+        angle_deg = math.degrees(math.acos(dot))
+        condition_6 = abs(angle_deg - angle_target) <= angle_threshold
 
     # Calculate combined measure
-    full_bucket = float((condition_1 and condition_3 and condition_4))
+    full_bucket = float((condition_1 and condition_3 and condition_4 and condition_5 and condition_6))
 
     if full_bucket:
         env.extras["termination_reason"] = "success"

@@ -284,11 +284,23 @@ class RewardsCfg:
         params={},
     )
 
-    final_state_reward = RewardTermCfg(
-        func=excavator_mdp.final_state_reward,
-        weight=2.0,
+    slow_down_reward = RewardTermCfg(
+        func=excavator_mdp.slow_down_reward,
+        weight=1.0/5,
         params={
             "robot_cfg": SceneEntityCfg("robot"),
+            "terminal_bucket_height_range": [0.0, 0.8],
+            "terminal_fill_ratio_range": [0.25, 0.5],
+        },
+    )
+
+    bucket_angle_target_reward = RewardTermCfg(
+        func=excavator_mdp.bucket_angle_target_reward,
+        weight=1.0/90,
+        params={
+            "robot_cfg": SceneEntityCfg("robot"),
+            "terminal_bucket_height_range": [0.0, 0.8],
+            "terminal_fill_ratio_range": [0.25, 0.5],
         },
     )
 
@@ -377,7 +389,10 @@ class TerminationsCfg:
             "height_threshold": 1.25,
             "terminal_bucket_height_range": [0.0, 0.8],
             "terminal_fill_ratio_range": [0.25, 0.5],
-            # "difficulty": 0.5,  # XXX: test
+            "speed_target": 0.0,
+            "speed_threshold_range": [1.0, 0.1],
+            "angle_target": 40.0,
+            "angle_threshold": 10.0,
         },
     )
 
