@@ -4,7 +4,6 @@
 import math
 from typing import Union
 
-import agx
 import torch
 import numpy as np
 from agxcave.agxenvs.managers.scene_entity_cfg import SceneEntityCfg
@@ -105,12 +104,7 @@ def full_bucket_termination(
 
     condition_6 = True
     if angle_target is not None and angle_threshold is not None:
-        rot = robot.get_tip_rotation()
-        x_axis = rot * agx.Vec3(1.0, 0.0, 0.0)
-        down_world = agx.Vec3(0.0, 0.0, -1.0)
-        dot = x_axis.x() * down_world.x() + x_axis.y() * down_world.y() + x_axis.z() * down_world.z()
-        dot = max(-1.0, min(1.0, dot))
-        angle_deg = math.degrees(math.acos(dot))
+        angle_deg = robot.get_bucket_carry_angle_deg()
         condition_6 = abs(angle_deg - angle_target) <= angle_threshold
 
     # Calculate combined measure

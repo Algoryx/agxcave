@@ -17,7 +17,6 @@ from agxcave.agxenvs.assets.KomatsuExcavator.komatsu_excavator import KomatsuExc
 from agxcave.agxenvs.managers.scene_entity_cfg import SceneEntityCfg
 from agxcave.agxenvs.utils.agx_utils import vec3_to_tensor
 
-
 def rotate_vector_by_quat_xyzw(q_xyzw, v, inverse=False):
     # TODO: Make AGX style instead
     q = torch.empty_like(q_xyzw)
@@ -373,19 +372,13 @@ def final_state_reward(
     reward = env.termination_manager.get_term(termination_term_name)
     dt = simulation().getTimeStep()
 
-    # DONE: Implement the
     # Factor which approaches 1 for zero bucket velocity/angular velocity
     bucket_speed = robot.get_bucket_velocity().length()
     bucket_ang_speed = robot.tool.body.getAngularVelocity().length()
     motion_factor = math.exp(speed_value * (bucket_speed + bucket_ang_speed))
 
     # Factor which approaches 1 for target bucket tilt (use tool tip frame)
-    rot = robot.get_tip_rotation()
-    x_axis = rot * agx.Vec3(1.0, 0.0, 0.0)
-    down_world = agx.Vec3(0.0, 0.0, -1.0)
-    dot = x_axis.x() * down_world.x() + x_axis.y() * down_world.y() + x_axis.z() * down_world.z()
-    dot = max(-1.0, min(1.0, dot))
-    angle_deg = math.degrees(math.acos(dot))
+    angle_deg = robot.get_bucket_carry_angle_deg()
     angle_diff = abs(angle_deg - target_angle_deg)
     angle_factor = max(0.0, 1.0 - (angle_diff / 30.0))
 
@@ -444,18 +437,13 @@ def slow_down_reward(
 def bucket_angle_target_reward(
     env,
     robot_cfg: SceneEntityCfg,
-    target_angle_deg: float = 40.0,
+    target_angle_deg: float = 0.0,
     terminal_bucket_height_range=(0, 0.8),
     terminal_fill_ratio_range=(0.25, 0.5),
 ) -> torch.Tensor:
     robot = env.scene.assets[robot_cfg.name]
 
-    rot = robot.get_tip_rotation()
-    x_axis = rot * agx.Vec3(1.0, 0.0, 0.0)
-    down_world = agx.Vec3(0.0, 0.0, -1.0)
-    dot = x_axis.x() * down_world.x() + x_axis.y() * down_world.y() + x_axis.z() * down_world.z()
-    dot = max(-1.0, min(1.0, dot))
-    angle_deg = math.degrees(math.acos(dot))
+    angle_deg = robot.get_bucket_carry_angle_deg()
     angle_error = angle_deg - target_angle_deg
 
     try:
