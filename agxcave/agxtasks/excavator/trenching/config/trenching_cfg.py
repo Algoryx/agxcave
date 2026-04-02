@@ -186,11 +186,6 @@ class ObservationsCfg:
             params={"scanner_cfg": SceneEntityCfg(name="scanner")},
         )
 
-        # scanner2 = ObservationTermCfg(
-        #     func=mdp.observations.height_scan,
-        #     params={"scanner_cfg": SceneEntityCfg(name="scanner2")},
-        # )
-
         def __post_init__(self):
             # Keep images separate, not concatenated
             self.concatenate_terms = True
@@ -241,26 +236,6 @@ class EventsCfg:
             "terrain_cfg": SceneEntityCfg(name="terrain"),
         },
     )
-
-    # sample_pullup_distance: EventTermCfg | None = EventTermCfg(
-    #     func=mdp.sample_parameter,
-    #     mode="reset",
-    #     params={
-    #         "parameter_name": "pullup_distance",
-    #         "parameter_limits": [2.0, 3.5],
-    #         "distribution": "uniform",
-    #     },
-    # )
-    #
-    # sample_maximum_depth: EventTermCfg | None = EventTermCfg(
-    #     func=mdp.sample_parameter,
-    #     mode="reset",
-    #     params={
-    #         "parameter_name": "maximum_depth",
-    #         "parameter_limits": [-1.0, -0.5],
-    #         "distribution": "uniform",
-    #     },
-    # )
 
 
 @configclass
@@ -332,17 +307,6 @@ class RewardsCfg:
             "robot_cfg": SceneEntityCfg("robot"),
         },
     )
-
-    # # R4 Max-depth tracking
-    # max_depth_tracking = RewardTermCfg(
-    #     func=excavator_mdp.max_depth_tracking_reward,
-    #     weight=0.004,
-    #     params={
-    #         "robot_cfg": SceneEntityCfg("robot"),
-    #         "scaling": -0.1,
-    #         'max_depth_threshold': 'maximum_depth',
-    #     },
-    # )
 
     # R5 Close bucket
     close = RewardTermCfg(
@@ -428,25 +392,6 @@ class TerminationsCfg:
             "threshold": 0.1,
         },
     )
-
-    # T6: Max depth
-    # max_depth = TerminationTermCfg(
-    #     func=excavator_mdp.max_depth_termination,
-    #     time_out=False,
-    #     params={
-    #         "robot_cfg": SceneEntityCfg("robot"),
-    #         "threshold": -0.5,
-    #     },
-    # )
-    #
-    # # T7: Pullup distance
-    # pullup_distance: TerminationTermCfg | None = TerminationTermCfg(
-    #     func=excavator_mdp.pullup_distance_termination,
-    #     time_out=False,
-    #     params={
-    #         "robot_cfg": SceneEntityCfg("robot"),
-    #     },
-    # )
 
     # T9: Bucket height above soil
     bucket_height_above_soil: TerminationTermCfg | None = TerminationTermCfg(

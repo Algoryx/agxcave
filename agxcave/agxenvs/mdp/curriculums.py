@@ -94,14 +94,9 @@ class DifficultyCurriculum(ManagerTermBase):
         if is_full and mean > self.upgrade_level:
             env.difficulty += self.increment
             self.success_list.clear()
-            if env.difficulty > 0:
-                print(f"## downgrade difficulty:{env.difficulty}")
-
         if is_full and mean < self.downgrade_level:
             env.difficulty -= self.increment
             self.success_list.clear()
-            if env.difficulty < 1:
-                print(f"## upgrade difficulty:{env.difficulty}")
 
         # Make sure difficulty is in [0, 1]
         env.difficulty = np.clip(env.difficulty, 0, 1)

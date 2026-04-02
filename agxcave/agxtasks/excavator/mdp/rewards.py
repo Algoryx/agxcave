@@ -351,42 +351,6 @@ def partially_filled_bucket_reward(
     return torch.tensor(reward / dt, device=env.device)
 
 
-def final_state_reward(
-    env,
-    robot_cfg: SceneEntityCfg,
-    termination_term_name="full_bucket",
-    speed_value=-1,  # 1.5 in total speed gives factor 0.2
-    target_angle_deg: float = 40.0,
-) -> torch.Tensor:
-    """
-    Additional positive termination reward, for tuning the behaviour
-
-    Make slow down, make have bucket in goot angle
-    """
-    # Only give reward at termination
-    if not env.termination_manager.terminated:
-        return torch.tensor(0, device=env.device)
-
-    robot = env.scene.assets[robot_cfg.name]
-
-    reward = env.termination_manager.get_term(termination_term_name)
-    dt = simulation().getTimeStep()
-
-    # Factor which approaches 1 for zero bucket velocity/angular velocity
-    bucket_speed = robot.get_bucket_velocity().length()
-    bucket_ang_speed = robot.tool.body.getAngularVelocity().length()
-    motion_factor = math.exp(speed_value * (bucket_speed + bucket_ang_speed))
-
-    # Factor which approaches 1 for target bucket tilt (use tool tip frame)
-    angle_deg = robot.get_bucket_carry_angle_deg()
-    angle_diff = abs(angle_deg - target_angle_deg)
-    angle_factor = max(0.0, 1.0 - (angle_diff / 30.0))
-
-    value = reward * motion_factor * angle_factor
-
-    return torch.tensor(value / dt, device=env.device)
-
-
 def slow_down_reward(
     env,
     robot_cfg: SceneEntityCfg,
