@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import os
+import math
 import logging
 from typing import TYPE_CHECKING
 from collections.abc import Callable
@@ -333,6 +334,40 @@ class KomatsuExcavator(Articulation):
         Get the orientation of the tip of the bucket in world coordinates.
         """
         return self.tool.tool_tip.getRotation()
+
+    def get_bucket_carry_angle_deg(self, reference_angle_deg: float = -120.0) -> float:
+        """
+        Get the bucket carry angle in world coordinates, in degrees.
+
+        This is the world-frame angle of the bucket opening as a load-carrying
+        container:
+        - `0` means the bucket opening is level/horizontal.
+        - Positive values mean the bucket is overcurled backward, which is
+          better for retaining material.
+        - Negative values mean the bucket is tipped forward.
+
+        `reference_angle_deg` is subtracted from the raw carry-plane angle
+        before normalization to `[-180, 180]`. Use this to calibrate a known
+        bucket pose, e.g. pass the measured angle of a level bucket if you want
+        that pose to map to `0`.
+        """
+        rot = self.get_tip_rotation()
+        opening_dir = rot * agx.Vec3(1.0, 0.0, 0.0)
+        lateral_axis = rot * agx.Vec3(0.0, 1.0, 0.0)
+        world_up = agx.Vec3(0.0, 0.0, 1.0)
+
+        # Build the level reference direction in the bucket carry plane.
+        level_dir = world_up.cross(lateral_axis)
+        level_norm = level_dir.length()
+        if level_norm < 1e-8:
+            return 0.0
+        level_dir /= level_norm
+
+        dot = max(-1.0, min(1.0, opening_dir * level_dir))
+        det = lateral_axis * level_dir.cross(opening_dir)
+        raw_angle_deg = math.degrees(math.atan2(det, dot))
+        angle_deg = raw_angle_deg - reference_angle_deg
+        return ((angle_deg + 180.0) % 360.0) - 180.0
 
     def get_bucket_curl(self) -> float:
         """

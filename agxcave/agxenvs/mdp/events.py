@@ -10,6 +10,12 @@ from dataclasses import fields
 import numpy as np
 
 import agx
+import agxCollide
+import agxSDK
+import agxOSG
+import agxRender
+from agxPythonModules.utils.environment import simulation, root
+import agxUtil
 
 from agxcave.agxenvs.managers.scene_entity_cfg import SceneEntityCfg
 from agxcave.agxenvs.assets import MeshObject
@@ -197,6 +203,138 @@ def reset_joints_from_range(
     asset.cache_body_transforms()
 
 
+def reset_joints_to_ground_pose(
+    env: ManagerBasedEnv,
+    asset_cfg: SceneEntityCfg,
+    scanner_cfg: SceneEntityCfg,
+    distance_range: Tuple[float, float] = [3, 5],
+    debug_logging: bool = False,
+    height_above_range: Tuple[float, float] = [0.1, 0.4],
+    angle_range: Tuple[float, float] = [-np.pi*0.25, -np.pi*0.15],
+) -> None:
+    """
+    Set joints so bucket is dig-ready at sampled distance from base
+
+    Parameters
+    ----------
+    env : ManagerBasedEnv
+        The environment whose scene contains the target articulation.
+    asset_cfg : SceneEntityCfg
+        Configuration identifying which asset in `env.scene.assets` to reset.
+    distance_range : (min_distance, max_distance)
+
+    Returns
+    -------
+    None
+    """
+    # the vehicle stands with the bucket in the +y direction.
+    # camera looks from +x direction
+    # scanner2 is connected to observer frame.
+    asset = env.scene.assets[asset_cfg.name]
+    assert isinstance(asset, Articulation)
+
+    # Get kinematic chain and current angles
+    chain = asset.kinematic_chain
+    current_angles = [j.asConstraint1DOF().getAngle() for j in chain.getJoints()]
+
+    # Sample a random distance
+    distance = random.uniform(*distance_range)
+
+    # Get heights from height-scanner
+    sensor = env.scene.sensors[scanner_cfg.name]
+
+    # Get data from sensor, in world coordinates
+    yaw = sensor.yaw_from_xy_projection(sensor.observer_frame)
+    z_values, x_y_values = sensor.scan_heights(
+        yaw, sensor.observer_frame.getPosition())
+
+    # Sample ground point, 'distance' away (measured in sensor 'frame')
+    distance_points = np.linspace(0.0, 5.0, x_y_values.shape[0])
+    z = np.interp(distance, distance_points, z_values.ravel())
+    x = np.interp(distance, distance_points, x_y_values[:, 0])
+    y = np.interp(distance, distance_points, x_y_values[:, 1])
+
+    # sample random height above, and angle
+    height_above = random.uniform(*height_above_range)
+    angle = random.uniform(*angle_range)
+
+    # Point in world coordinates, 20 cm above ground
+    p_w = agx.Vec3(x, y, z+height_above)
+
+    if debug_logging:
+        # Debug sphere
+        try:
+            simulation().remove(env.rb)
+        except Exception:
+            pass
+
+        rb = agx.RigidBody()
+        rb.add(agxCollide.Geometry(agxCollide.Sphere(0.1)))
+        rb.setPosition(p_w)
+        rb.setMotionControl(agx.RigidBody.KINEMATICS)
+        agxUtil.setEnableCollisions(rb, False)
+        if root() is not None:
+            vis = agxOSG.createVisual(rb, root())
+            agxOSG.setDiffuseColor(vis, agxRender.Color(0.0, 0.0, 0.0))
+        simulation().add(rb)
+        env.rb = rb
+
+    # Get the transform of the undercarriage
+    undercarriage = chain.getLinks()[0]
+    T_uw = undercarriage.getTransform()
+
+    # Set rotation of the bucket.
+    # The bucket rotation is constant in the chassis-frame
+    bucket_rotation_b1 = agx.Quat(angle, agx.Vec3(0, 1, 0))
+
+    # We can use the observer_frame of the sensor (which is also attaches to chassis)
+    # to transform this to the world frame
+    obs_frame_quat = sensor.observer_frame.getRotation()
+    bucket_rotation_world = bucket_rotation_b1*obs_frame_quat  #
+
+    # Build bucket pose, in world coordinates
+    bucket_pose_w = agx.AffineMatrix4x4(bucket_rotation_world, p_w)
+    # Show axes for debugging
+    if debug_logging and root() is not None:
+        agxOSG.createAxes(bucket_pose_w, root())
+
+    # Transform pose to undercarriage frame, needed for IK
+    # agx.AffineMatrix4x4 have position as last row
+    # (and not last column as is common in robotics)
+    # and we need to multiply with the matrix from the right.
+    bucket_pose_u = bucket_pose_w * T_uw.inverse()
+    # Do IK to get list of angles
+    status, q = chain.computeInverseKinematics(
+        bucket_pose_u, current_angles)
+
+    # Names of hinges, in same order as a joints
+    name_list = [
+        'slew_hinge_joint',
+        'boom_left_hinge_joint',
+        'arm_hinge_joint',
+        'bucket_curl_hinge_joint',
+        'bucket_left_tilt_prismatic_joint',  # ?? don't know which this should be
+        'bucket_rot_hinge_joint',
+    ]
+
+    # Construct dict
+    joint_pos = {}
+    for name, angle in zip(name_list, q):
+        # Map angles, as robot.set_joint_position will inverse-map them
+        # in the controller.
+        joint_pos[name] = asset.joint_interface.joints[name].affine.map(angle)
+
+    # Reset some
+    joint_pos['slew_hinge_joint'] = 0
+    joint_pos['bucket_left_tilt_prismatic_joint'] = 0
+    joint_pos['bucket_rot_hinge_joint'] = 0
+
+    # This is probably wrong, as it probably acts on pistons?
+    asset.set_joint_positions(joint_pos)
+    # asset.set_joint_position_target(joint_pos)
+    asset.cache_body_transforms()
+
+
 def randomize_terrain_bulk_properties(
     env: ManagerBasedEnv,
     low: TerrainBulkPropertiesCfg,
@@ -318,3 +456,11 @@ def sample_parameter(
 
     # Save to environment
     setattr(env, parameter_name, values)
+
+
+def update_terrain_difficulty(
+    env: ManagerBasedEnv,
+    terrain_cfg: SceneEntityCfg,
+) -> None:
+    # Set artificial terrains difficulty
+    env.cfg.scene.terrain.artificial_terrains_cfg.difficulty = env.difficulty

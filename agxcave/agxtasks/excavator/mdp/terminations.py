@@ -50,6 +50,13 @@ def full_bucket_termination(
         height_threshold: float = 2.0,
         terminal_bucket_height_range=(1.4, 2.0),
         terminal_fill_ratio_range=(0.25, 0.5),
+        speed_target=None,
+        speed_threshold=None,
+        speed_threshold_range=None,
+        angle_target=None,
+        angle_threshold=None,
+        angle_threshold_range=None,
+
 ):
     """ T1: Full bucket """
     if terminal_bucket_height_range is not None:
@@ -59,6 +66,14 @@ def full_bucket_termination(
     if terminal_fill_ratio_range is not None:
         fill_threshold = np.interp(
             env.difficulty, [0, 1], terminal_fill_ratio_range)
+
+    if speed_threshold_range is not None:
+        speed_threshold = np.interp(
+            env.difficulty, [0, 1], speed_threshold_range)
+
+    if angle_threshold_range is not None:
+        angle_threshold = np.interp(
+            env.difficulty, [0, 1], angle_threshold_range)
 
     # Get robot
     robot = env.scene.assets[robot_cfg.name]
@@ -80,13 +95,20 @@ def full_bucket_termination(
     # Vet inte exakt hur stängd som de menar i artikeln.
     # Tog ett värde som såg rimligt och enkelt ut.
     bucket_curl = robot.get_bucket_curl()
-    condition_4 = (bucket_curl > 0)
+    condition_4 = (bucket_curl > 0.30)
 
-    # extra condition, any content in shovel
-    # condition_6 = (shovel_fraction > 0.01)
+    condition_5 = True
+    if speed_target is not None and speed_threshold is not None:
+        bucket_speed = robot.get_bucket_velocity().length()
+        condition_5 = bucket_speed <= speed_target + speed_threshold
+
+    condition_6 = True
+    if angle_target is not None and angle_threshold is not None:
+        angle_deg = robot.get_bucket_carry_angle_deg()
+        condition_6 = abs(angle_deg - angle_target) <= angle_threshold
 
     # Calculate combined measure
-    full_bucket = float((condition_1 and condition_3 and condition_4))
+    full_bucket = float((condition_1 and condition_3 and condition_4 and condition_5 and condition_6))
 
     if full_bucket:
         env.extras["termination_reason"] = "success"
@@ -135,7 +157,7 @@ def partially_filled_bucket_termination(
     # Vet inte exakt hur stängd som de menar i artikeln.
     # Tog ett värde som såg rimligt och enkelt ut.
     bucket_curl = robot.get_bucket_curl()
-    condition_4 = (bucket_curl > 0)
+    condition_4 = (bucket_curl > 0.30)
 
     # extra condition, any content in shovel
     condition_6 = (shovel_fraction > 0.01)
@@ -173,6 +195,10 @@ def bucket_velocity_termination(
 
     velocity = robot.get_bucket_velocity()
     speed = velocity.length()
+
+    # Possibly scale threshold using difficulty
+    if isinstance(threshold, (list, tuple, np.ndarray)):
+        threshold = np.interp(env.difficulty, [0, 1], threshold)
 
     too_fast = (speed > threshold)
 
