@@ -200,7 +200,7 @@ def bucket_velocity_termination(
     if isinstance(threshold, (list, tuple, np.ndarray)):
         threshold = np.interp(env.difficulty, [0, 1], threshold)
 
-    too_fast = (speed > threshold)
+    too_fast = bool(speed > threshold)
 
     if too_fast:
         env.extras["termination_reason"] = "fail"
