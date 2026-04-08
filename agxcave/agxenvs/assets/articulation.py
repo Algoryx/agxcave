@@ -178,6 +178,17 @@ class Articulation(AssetBase):
 
         return mass
 
+    def set_root_pose(self) -> None:
+        pos = self.cfg.init_state.pos
+        rot = self.cfg.init_state.rot
+
+        q = agx.Quat(*rot)
+        agx_pos = agx.Vec3(*pos)
+
+        self._assembly.setRotation(q)
+        self._assembly.setPosition(agx_pos)
+
+
     def set_joint_positions(
         self,
         joint_positions: dict[str, float],

@@ -7,6 +7,8 @@ from agxcave.agxenvs.utils.configclass import configclass
 
 from dataclasses import field
 from typing import Any, List
+import numpy as np
+
 
 
 @configclass
@@ -57,10 +59,19 @@ class CombinedArtificialTerrainCfg(ArtificialTerrainCfg):
             object.__setattr__(self, key, value)
             return
         else:
+            def _propagate(target):
+                if isinstance(target, CombinedArtificialTerrainCfg):
+                    for sub in target.children:
+                        _propagate(sub)
+                elif isinstance(target, list):
+                    for sub in target:
+                        _propagate(sub)
+                elif hasattr(target, key):
+                    setattr(target, key, value)
+
             # propagate to children only
             for child in self.children:
-                if hasattr(child, key):
-                    setattr(child, key, value)
+                _propagate(child)
 
 
 @configclass
@@ -79,20 +90,25 @@ class AngledPlaneCfg(ArtificialTerrainCfg):
     @property
     def modules(self):
         return [
-            ('Plane', {'pitch_deg': self.pitch_deg}),
+            ('Plane', {'pitch_deg': self.pitch_deg*np.random.uniform(0, 1),
+                       'yaw_deg': np.random.uniform(0, 180)
+                       }),
         ]
 
 
 @configclass
 class AndFlatInCenterCfg(ArtificialTerrainCfg):
     width = 5
+    pitch_deg = 0
 
     @property
     def modules(self):
         return [
             ('Cube', {'width': self.width}),
             ('AsFactor', {}),
-            ('Plane', {}),
+            ('Plane', {'pitch_deg': self.pitch_deg*np.random.uniform(0, 1),
+                       'yaw_deg': np.random.uniform(0, 360)
+                       }),
             ('ToPrimary', {}),
             ('Compose', {}),
         ]
@@ -228,8 +244,6 @@ class AndSetDifficulty(ArtificialTerrainCfg):
 @configclass
 class AndChanceOfAlreadyDug(ArtificialTerrainCfg):
     ''' Add possibility of already dug trench '''
-    difficulty = 0
-
     @property
     def modules(self):
         return [

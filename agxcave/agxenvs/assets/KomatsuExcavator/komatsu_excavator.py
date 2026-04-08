@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import os
+import math
 import logging
 from typing import TYPE_CHECKING
 from collections.abc import Callable
@@ -13,6 +14,8 @@ from numpy.polynomial import polynomial as poly
 
 import agx
 import agxOSG
+import agxModel
+import agxControl
 import agxVehicle
 
 from agxPythonModules.utils.environment import simulation, application, root
@@ -68,6 +71,8 @@ class KomatsuExcavator(Articulation):
         self.tool = EndEffector(f"{self.cfg.plx_model_name}.Bucket", "bucket_material", g_observer)
         self.tracks = self._setup_tracks()
         self.track_width = self._resolve_lateral_track_distance()
+        self.steering_info = self._set_steering_info(self.track_width)
+        self.kinematic_chain = self._create_chain()
 
         # Cache constraints, bodies and transforms
         self._bodies = self._collect_bodies()
@@ -81,6 +86,7 @@ class KomatsuExcavator(Articulation):
                 self.cfg.init_state.joint_pos,
                 rebind=self.cfg.init_state.rebind,
             )
+        self.set_root_pose()
 
         self.cache_body_transforms()
 
@@ -204,6 +210,43 @@ class KomatsuExcavator(Articulation):
         left_local = frame.transformPointToLocal(left_roller.getPosition())  # type: ignore
         return (right_local - left_local).x()
 
+    def _set_steering_info(
+        self,
+        track_to_track_m: float,
+    ) -> agxControl.TrackedVehicleSteeringInformation:
+        under_carriage: agx.RigidBody | None = simulation().getRigidBody(
+            f"{self.cfg.plx_model_name}.UnderCarriage"
+        )  # type: ignore
+        assert under_carriage is not None
+
+        pp_frame = agx.Frame()
+        pp_frame.setLocalRotate(agx.Quat())
+
+        return agxControl.TrackedVehicleSteeringInformation(
+            under_carriage,
+            pp_frame,
+            track_to_track_m,
+        )
+
+    def _create_chain(self) -> agxModel.SerialKinematicChain:
+        sim = simulation()
+        under_carriage = sim.getRigidBody(f"{self.cfg.plx_model_name}.UnderCarriage")
+        plate = sim.getRigidBody(f"{self.cfg.plx_model_name}.TiltRotAttachmentPlate")
+        teeth = sim.getObserverFrame(f"{self.cfg.plx_model_name}.Bucket.G_ObserverBucketEdge")
+        last_link = sim.getRigidBody(f"{self.cfg.plx_model_name}.Bucket")
+
+        assert all(
+            [under_carriage, plate, teeth, last_link]
+        ), "unable to find all object to create chain"
+
+        teeth_world_transform = teeth.getFrame().getMatrix()  # type: ignore
+        last_link_world_transform = last_link.getFrame().getMatrix()  # type: ignore
+        last_link_inv = last_link_world_transform.inverse()
+        offset = teeth_world_transform * last_link_inv
+
+        return agxModel.SerialKinematicChain(sim, under_carriage, last_link, offset)
+
+
     def configure_friction_model(self, cm: agx.ContactMaterial):
         half_mass = 0.5 * self.get_mass()
         # The body the tracks are attached to should be the reference: UnderCarriage
@@ -294,6 +337,40 @@ class KomatsuExcavator(Articulation):
         """
         return self.tool.tool_tip.getRotation()
 
+    def get_bucket_carry_angle_deg(self, reference_angle_deg: float = -120.0) -> float:
+        """
+        Get the bucket carry angle in world coordinates, in degrees.
+
+        This is the world-frame angle of the bucket opening as a load-carrying
+        container:
+        - `0` means the bucket opening is level/horizontal.
+        - Positive values mean the bucket is overcurled backward, which is
+          better for retaining material.
+        - Negative values mean the bucket is tipped forward.
+
+        `reference_angle_deg` is subtracted from the raw carry-plane angle
+        before normalization to `[-180, 180]`. Use this to calibrate a known
+        bucket pose, e.g. pass the measured angle of a level bucket if you want
+        that pose to map to `0`.
+        """
+        rot = self.get_tip_rotation()
+        opening_dir = rot * agx.Vec3(1.0, 0.0, 0.0)
+        lateral_axis = rot * agx.Vec3(0.0, 1.0, 0.0)
+        world_up = agx.Vec3(0.0, 0.0, 1.0)
+
+        # Build the level reference direction in the bucket carry plane.
+        level_dir = world_up.cross(lateral_axis)
+        level_norm = level_dir.length()
+        if level_norm < 1e-8:
+            return 0.0
+        level_dir /= level_norm
+
+        dot = max(-1.0, min(1.0, opening_dir * level_dir))
+        det = lateral_axis * level_dir.cross(opening_dir)
+        raw_angle_deg = math.degrees(math.atan2(det, dot))
+        angle_deg = raw_angle_deg - reference_angle_deg
+        return ((angle_deg + 180.0) % 360.0) - 180.0
+
     def get_bucket_curl(self) -> float:
         """
         Get the curl of the bucket.
@@ -304,4 +381,11 @@ class KomatsuExcavator(Articulation):
         """
         Get the curl speed of the bucket.
         """
-        return self.joint_interface.velocity("bucket_curl_hinge_joint")
+        return self.joint_interface.signals.get_output("vel_bucket_cyl")
+
+    def get_elevation(self) -> float:
+        """
+        Get approximate elevation of the vehicle,
+        """
+        approximate_IMU_height = 1.4859372405066245
+        return self.imu.get_position().z() - approximate_IMU_height
