@@ -189,7 +189,6 @@ def bucket_velocity_termination(
         threshold=0.75,
 ):
     """ T3: Bucket velocity """
-
     # Get robot
     robot = env.scene.assets[robot_cfg.name]
 
@@ -198,7 +197,7 @@ def bucket_velocity_termination(
 
     # Possibly scale threshold using difficulty
     if isinstance(threshold, (list, tuple, np.ndarray)):
-        threshold = np.interp(env.difficulty, [0, 1], threshold)
+        threshold = float(np.interp(env.difficulty, [0, 1], threshold))
 
     too_fast = (speed > threshold)
 
