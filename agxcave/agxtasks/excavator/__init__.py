@@ -17,7 +17,6 @@ gym.register(
     kwargs={
         "env_cfg_entry_point": f"{ROCK_CONFIG}.rock_capturing_cfg:RockCapturingEnvCfg",
         "sb3_cfg_entry_point": f"{ROCK_CONFIG}.agents:sb3_ppo_cfg.yaml",
-        "saferl_cfg_entry_point": f"{ROCK_CONFIG}.agents.saferl_ppo_cfg:BasePPORunnerCfg",
         "teleoperation_cfg_entry_point": f"{BASE}.teleoperation_cfg",
         },
 )
@@ -29,7 +28,6 @@ gym.register(
     kwargs={
         "env_cfg_entry_point": f"{ROCK_CONFIG}.rock_capturing_easy_cfg:RockCapturingEasyEnvCfg",
         "sb3_cfg_entry_point": f"{ROCK_CONFIG}.agents:sb3_ppo_cfg.yaml",
-        "saferl_cfg_entry_point": f"{ROCK_CONFIG}.agents.saferl_ppo_cfg:BasePPORunnerCfg",
         "teleoperation_cfg_entry_point": f"{BASE}.teleoperation_cfg",
         },
 )
