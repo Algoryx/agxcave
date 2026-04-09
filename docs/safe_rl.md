@@ -2,6 +2,8 @@
 
 AGXCave integrates a Safe RL framework that supports constrained optimization algorithms, including **PPO-Lagrangian** and **SAC-Lagrangian**. These algorithms jointly maximize task reward while satisfying safety cost constraints.
 
+Installation note: the Git package is published with the distribution name `safe-rl-lib`, while the Python import path remains `safe_rl`.
+
 ## Training
 
 Train a Safe RL agent using the `scripts/reinforcement_learning/saferl/train.py` script.
