@@ -66,6 +66,145 @@ dependencies = [
 
 ---
 
+## CLI
+
+In addition to the scripts in `scripts/`, AGXCave also installs an `agxcave` command line tool:
+
+```bash
+agxcave --help
+```
+
+This CLI is installed together with the package when you run `pip install -e .` and provides a single entry point for listing tasks, running a random agent, training SB3 agents, and playing back trained policies.
+
+### Available commands
+
+```bash
+agxcave list-tasks
+agxcave random-agent <task>
+agxcave train <task> ...
+agxcave play <task> <run> ...
+```
+
+### List registered tasks
+
+To print all AGXCave tasks registered with Gymnasium:
+
+```bash
+agxcave list-tasks
+```
+
+### Run a random agent
+
+Use the `random-agent` subcommand to sample random actions in an environment:
+
+```bash
+agxcave random-agent AgxCave-Rock-Capturing-v0 --num_episodes 3
+```
+
+Run headless:
+
+```bash
+agxcave random-agent AgxCave-Rock-Capturing-v0 --num_episodes 3 --headless
+```
+
+### Train an SB3 agent
+
+The `train` subcommand currently trains a Stable-Baselines3 PPO agent:
+
+```bash
+agxcave train \
+  AgxCave-Rock-Capturing-v0 \
+  --headless \
+  --logger wandb \
+  --num_envs 16 \
+  --device cuda \
+  --save_freq 1000
+```
+
+Common options:
+
+- `<task>`: Task to train on.
+- `--num_envs`: Number of parallel environments.
+- `--device`: Training device, either `cpu` or `cuda`.
+- `--headless`: Disable the viewer during training.
+- `--logger`: Logging backend, either `tensorboard` or `wandb`.
+- `--normalize`: Enable `VecNormalize`.
+- `--checkpoint`: Resume from a saved checkpoint `.zip`.
+- `--total_timesteps`: Override the total number of training timesteps.
+- `--save_freq`: Save checkpoints every `N * num_envs` steps.
+- `--video_freq`: Record evaluation videos every `N * num_envs` steps.
+- `--video_episodes`: Number of episodes to record for each video evaluation.
+- `--wandb_project_name`: Override the default W&B project name `AGXCave`.
+
+### Play a trained policy
+
+Use the `play` subcommand to evaluate or visualize a trained PPO policy:
+
+```bash
+agxcave play \
+  AgxCave-Rock-Capturing-v0 \
+  2025-09-01_10-31-06 \
+  --checkpoint final
+```
+
+To load an intermediate checkpoint instead of the final model:
+
+```bash
+agxcave play \
+  AgxCave-Rock-Capturing-v0 \
+  2025-09-01_10-31-06 \
+  --checkpoint 1120000
+```
+
+Useful options:
+
+- `<task>`: Task to evaluate.
+- `<load_run>`: Run directory name under `logs/sb3/<experiment_name>/`.
+- `--checkpoint`: Checkpoint step number, or `final` for `final_model.zip`.
+- `--num_episodes`: Number of evaluation episodes.
+- `--deterministic`: Use deterministic actions during evaluation.
+- `--device`: Inference device, either `cpu` or `cuda`.
+- `--video`: Record a video into the run directory.
+
+### Hydra configuration overrides
+
+The `train` and `play` commands also support Hydra config selection:
+
+```bash
+agxcave train \
+  AgxCave-Rock-Capturing-v0 \
+  --hydra_config conf/sweeps/rock_capture
+```
+
+or equivalently:
+
+```bash
+agxcave train \
+  AgxCave-Rock-Capturing-v0 \
+  --hydra_config_path conf/sweeps \
+  --hydra_config_name rock_capture
+```
+
+Available Hydra-related options:
+
+- `--hydra_config`: Config path or name.
+- `--hydra_config_path`: Config directory.
+- `--hydra_config_name`: Config file name.
+- `--hydra_multirun`: Enable Hydra multirun mode.
+
+### Forwarding AGX arguments
+
+Like the scripts, the CLI forwards extra AGX viewer or simulator arguments after `--`.
+
+Example:
+
+```bash
+agxcave play \
+  AgxCave-Rock-Capturing-v0 \
+  2025-09-01_10-31-06 \
+  -- --captureVideo 1
+```
+
 
 ## Environments and tasks
 

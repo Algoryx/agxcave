@@ -44,7 +44,7 @@ def configure_parser(parser: argparse.ArgumentParser | None = None) -> argparse.
     if parser is None:
         parser = argparse.ArgumentParser(description="Train an SB3 PPO agent on an AgxCave task.")
 
-    parser.add_argument("--task", required=True, type=str, help="Name of the task to train.")
+    parser.add_argument("task", type=str, help="Name of the task to train.")
     parser.add_argument("--num_envs", type=int, default=None, help="Number of parallel environments.")
     parser.add_argument(
         "--device", type=str, default="cpu", choices=["cpu", "cuda"], help="Device to run training on."
@@ -264,7 +264,7 @@ def _run_sb3_training(env_cfg, agent_cfg, args_cli):
 
 def main(args_namespace: argparse.Namespace):
     if not getattr(args_namespace, "task", None):
-        raise ValueError("You must provide --task to train a PPO agent.")
+        raise ValueError("You must provide a task to train a PPO agent.")
 
     original_argv = sys.argv.copy()
     sys.argv = [sys.argv[0]] + build_hydra_argv(args_namespace)

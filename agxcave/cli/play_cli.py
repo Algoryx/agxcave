@@ -20,8 +20,8 @@ def configure_parser(parser: argparse.ArgumentParser | None = None) -> argparse.
     if parser is None:
         parser = argparse.ArgumentParser(description="Play a pre-trained SB3 agent in AGX Cave.")
 
-    parser.add_argument("--task", type=str, required=True, help="Name of the task.")
-    parser.add_argument("--load_run", type=str, required=True, help="Run timestamp (e.g., 2025-09-01_10-31-06).")
+    parser.add_argument("task", type=str, help="Name of the task.")
+    parser.add_argument("load_run", type=str, help="Run timestamp (e.g., 2025-09-01_10-31-06).")
     parser.add_argument(
         "--checkpoint",
         type=str,
@@ -183,9 +183,9 @@ def _run_play(env_cfg, agent_cfg, args_cli):
 
 def main(args_namespace: argparse.Namespace):
     if not getattr(args_namespace, "task", None):
-        raise ValueError("You must provide --task to play a trained model.")
+        raise ValueError("You must provide a task to play a trained model.")
     if not getattr(args_namespace, "load_run", None):
-        raise ValueError("You must provide --load_run to locate the saved model directory.")
+        raise ValueError("You must provide a run identifier to locate the saved model directory.")
 
     original_argv = sys.argv.copy()
     sys.argv = [sys.argv[0]] + build_hydra_argv(args_namespace)
