@@ -13,7 +13,7 @@ from agxcave.agxenvs.utils.parse_cfg import parse_env_cfg
 from agxcave.agxrl.sb3.wrappers import EpisodeStatsWrapper, KeyBoardListenerWrapper
 from agxcave.agxenvs.sim.simulation_context import ExitException
 import agxcave.agxtasks  # noqa: F401 - task registration
-from .hydra_cli_utils import add_hydra_args, build_hydra_argv
+from .hydra_cli_utils import add_hydra_args, build_hydra_argv, split_passthrough_args
 
 
 def configure_parser(parser: argparse.ArgumentParser | None = None) -> argparse.ArgumentParser:
@@ -33,12 +33,6 @@ def configure_parser(parser: argparse.ArgumentParser | None = None) -> argparse.
     parser.add_argument("--deterministic", action="store_true", default=False, help="Use deterministic policy.")
     parser.add_argument("--device", type=str, default="cpu", choices=["cpu", "cuda"], help="Device to run on.")
     add_hydra_args(parser)
-    parser.add_argument(
-        "agx_args",
-        nargs=argparse.REMAINDER,
-        help="Additional AGX arguments (use '--' to separate).",
-    )
-
     return parser
 
 
@@ -80,7 +74,7 @@ def _run_play(env_cfg, agent_cfg, args_cli):
     env_cfg.sim.headless = False
     env_cfg.sim.render_mode = "human"
 
-    agx_args = list(args_cli.agx_args[1:]) if args_cli.agx_args else []
+    agx_args = list(args_cli.agx_args) if getattr(args_cli, "agx_args", None) else []
     print(agx_args)
     experiment_name = _agent_cfg_value(agent_cfg, "experiment_name", None)
     run_dir = os.path.join("logs", "sb3", experiment_name, args_cli.load_run)
@@ -201,5 +195,7 @@ def main(args_namespace: argparse.Namespace):
 
 if __name__ == "__main__":
     parser = configure_parser()
-    args = parser.parse_args()
+    cli_argv, agx_args = split_passthrough_args(sys.argv[1:])
+    args = parser.parse_args(cli_argv)
+    args.agx_args = agx_args
     main(args_namespace=args)

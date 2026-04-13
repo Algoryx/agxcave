@@ -1,4 +1,5 @@
 import argparse
+import sys
 import gymnasium as gym
 gym_envs = set(gym.registry.keys())
 
@@ -8,6 +9,7 @@ all_envs = set(gym.registry.keys())
 from . import train_cli
 from . import random_agent_cli
 from . import play_cli
+from .hydra_cli_utils import split_passthrough_args
 
 def list_tasks(_):
     print("\nRegistered AGXCave tasks:\n")
@@ -36,7 +38,10 @@ def main():
     play_parser = play_cli.configure_parser(play_parser)
     play_parser.set_defaults(func=play_cli.main)
 
-    args = parser.parse_args()
+    cli_argv, agx_args = split_passthrough_args(sys.argv[1:])
+    args = parser.parse_args(cli_argv)
+    if hasattr(args, "agx_args"):
+        args.agx_args = agx_args
     args.func(args)
 
 if __name__ == "__main__":
