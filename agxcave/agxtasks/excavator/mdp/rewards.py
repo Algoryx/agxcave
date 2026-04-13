@@ -168,6 +168,67 @@ def smooth_control_reward(env):
     return smooth_reward
 
 
+def ee_position_error(
+    env,
+    robot_cfg: SceneEntityCfg,
+    command_name: str = "ee_pose",
+) -> torch.Tensor:
+    """Returns the raw L2 distance between the end-effector and the target.
+    Use with a negative weight so the agent is always penalized for distance.
+    """
+    robot = env.scene.assets[robot_cfg.name]
+    ee_pos = robot.tool.tool_tip.getPosition()
+    ee_t = torch.tensor([ee_pos.x(), ee_pos.y(), ee_pos.z()], dtype=torch.float32, device=env.device)
+    tgt_t = env.command_manager.get_command(command_name).to(env.device).float()
+    return torch.norm(ee_t - tgt_t)
+
+
+def ee_position_tracking_reward(
+    env,
+    robot_cfg: SceneEntityCfg,
+    command_name: str = "ee_pose",
+    std: float = 0.5,
+) -> torch.Tensor:
+    """
+    Reward for moving the end-effector close to a target position.
+    Returns exp(-dist / std), which is 1.0 at the target and decays smoothly.
+    Target is read from the CommandManager via command_name.
+    """
+    robot = env.scene.assets[robot_cfg.name]
+    ee_pos = robot.tool.tool_tip.getPosition()
+
+    ee_t = torch.tensor([ee_pos.x(), ee_pos.y(), ee_pos.z()], dtype=torch.float32, device=env.device)
+    tgt_t = env.command_manager.get_command(command_name).to(env.device).float()
+
+    dist = torch.norm(ee_t - tgt_t)
+    reward = torch.exp(-dist / std)
+
+    env.extras["ee_dist_to_target"] = float(dist)
+    env.extras["ee_position_tracking_reward"] = float(reward)
+    return reward
+
+
+def ee_position_tracking_fine_reward(
+    env,
+    robot_cfg: SceneEntityCfg,
+    command_name: str = "ee_pose",
+    std: float = 0.1,
+) -> torch.Tensor:
+    """
+    Fine-grained reward for being very close to the target position.
+    Uses a tighter Gaussian (smaller std) to reward precision.
+    Target is read from the CommandManager via command_name.
+    """
+    robot = env.scene.assets[robot_cfg.name]
+    ee_pos = robot.tool.tool_tip.getPosition()
+
+    ee_t = torch.tensor([ee_pos.x(), ee_pos.y(), ee_pos.z()], dtype=torch.float32, device=env.device)
+    tgt_t = env.command_manager.get_command(command_name).to(env.device).float()
+
+    dist = torch.norm(ee_t - tgt_t)
+    return torch.exp(-dist / std)
+
+
 def too_deep_penalty(env, robot_cfg: SceneEntityCfg, depth_threshold: float = -1.0) -> torch.Tensor:
     """
     Depth penalty with smooth transition instead of binary penalty.
@@ -680,6 +741,199 @@ def negative_termination_reward(
     dt = simulation().getTimeStep()
 
     return torch.tensor(reward / dt, device=env.device)
+
+
+# ─────────────────── ISAAC-LAB STYLE MODULAR REWARDS ─────────────────── #
+
+
+def bucket_stone_distance(
+    env,
+    robot_cfg: SceneEntityCfg,
+    stone_cfg: SceneEntityCfg,
+    std: float = 0.5,
+) -> torch.Tensor:
+    """Distance-based reward guiding the bucket toward the stone.
+
+    Returns ``1 - tanh(dist / std)`` so the reward is 1.0 when the bucket tip
+    touches the stone and decays smoothly with distance.
+    """
+    robot = env.scene.assets[robot_cfg.name]
+    stone = env.scene.assets[stone_cfg.name]
+
+    tip_pos_agx = robot.tool.tool_tip.getPosition()
+    tip_pos = torch.tensor(
+        [tip_pos_agx.x(), tip_pos_agx.y(), tip_pos_agx.z()], device=env.device
+    )
+    stone_pos = vec3_to_tensor(stone.get_position(), env.device)
+
+    dist = torch.norm(tip_pos - stone_pos)
+    reward = 1.0 - torch.tanh(dist / std)
+
+    env.extras["bucket_stone_dist"] = float(dist)
+    return reward
+
+
+def stone_capture_score(
+    env,
+    robot_cfg: SceneEntityCfg,
+    stone_cfg: SceneEntityCfg,
+) -> torch.Tensor:
+    """Smooth capture gate: product of *past-tip* and *above-floor* sigmoids.
+
+    Reuses the local-frame logic from the original ``rock_reach_reward``.
+    Returns a value in [0, 1] that is high when the stone sits inside the
+    bucket's scoop volume.
+    """
+    robot = env.scene.assets[robot_cfg.name]
+    stone = env.scene.assets[stone_cfg.name]
+
+    tip_pos_agx = robot.tool.tool_tip.getPosition()
+    tip_rot_agx = robot.tool.tool_tip.getRotation().asVec4()
+
+    tip_pos = torch.tensor(
+        [tip_pos_agx.x(), tip_pos_agx.y(), tip_pos_agx.z()], device=env.device
+    )
+    tip_rot_xyzw = torch.tensor(
+        [tip_rot_agx.x(), tip_rot_agx.y(), tip_rot_agx.z(), tip_rot_agx.w()],
+        device=env.device,
+    )
+    rock_pos = vec3_to_tensor(stone.get_position(), env.device)
+
+    # Rock position in bucket-local frame
+    vec_to_rock_world = rock_pos - tip_pos
+    vec_to_rock_local = rotate_vector_by_quat_xyzw(
+        tip_rot_xyzw, vec_to_rock_world, inverse=True
+    )
+
+    # Smooth score for being past the tip (front-to-back)
+    smooth_past_tip = 0.5 * (torch.tanh(80 * (vec_to_rock_local[0] - 0.15)) + 1.0)
+
+    # Smooth score for correct height inside the bucket
+    height_in_bucket_error = torch.abs(vec_to_rock_local[2] - 0.3)
+    smooth_above_floor = torch.exp(-30.0 * height_in_bucket_error**2)
+
+    score = smooth_past_tip * smooth_above_floor
+
+    env.extras["smooth_capture_score"] = float(score)
+    return score
+
+
+def stone_is_lifted(
+    env,
+    stone_cfg: SceneEntityCfg,
+    min_height: float = 1.5,
+) -> torch.Tensor:
+    """Binary reward: 1.0 when the stone's z-coordinate exceeds *min_height*."""
+    stone = env.scene.assets[stone_cfg.name]
+    stone_z = stone.get_position().z()
+    return torch.tensor(1.0 if stone_z > min_height else 0.0, device=env.device)
+
+
+def stone_goal_tracking(
+    env,
+    stone_cfg: SceneEntityCfg,
+    robot_cfg: SceneEntityCfg,
+    std: float = 0.3,
+    min_height: float = 1.0,
+) -> torch.Tensor:
+    """Gated goal-tracking: ``(stone_z > min_height) * (1 - tanh(d / std))``.
+
+    The target position is read from ``env.scene.cfg.target_position``.
+    """
+    stone = env.scene.assets[stone_cfg.name]
+    stone_pos = vec3_to_tensor(stone.get_position(), env.device)
+
+    target = torch.tensor(env.scene.cfg.target_position, device=env.device, dtype=torch.float32)
+    dist = torch.norm(stone_pos - target)
+    tracking = 1.0 - torch.tanh(dist / std)
+
+    gate = 1.0 if stone_pos[2].item() > min_height else 0.0
+    reward = gate * tracking
+
+    env.extras["stone_goal_dist"] = float(dist)
+    env.extras["stone_goal_tracking"] = float(reward)
+    return reward
+
+
+# ─────────────────── ISAAC-LAB STYLE REGULARIZATION ─────────────────── #
+
+
+def action_rate_l2(env) -> torch.Tensor:
+    """L2-squared penalty on the rate of change of actions (scalar-safe)."""
+    return torch.sum(
+        torch.square(env.action_manager.action - env.action_manager.prev_action)
+    )
+
+
+def joint_torques_l2(
+    env,
+    robot_cfg: SceneEntityCfg,
+    joint_names: Sequence[str] | None = None,
+) -> torch.Tensor:
+    """Normalized mean of squared joint efforts (torques / forces).
+
+    AGX hydraulic torques can be ~1e5 N·m, so raw squared sums explode.
+    We normalize by 1e10 and average over joints, then clamp to [0, 2].
+    """
+    robot = env.scene.assets[robot_cfg.name]
+    assert isinstance(robot, Articulation)
+
+    joint_names = (
+        joint_names
+        if joint_names is not None
+        else list(robot.joint_interface.actuated_joints.keys())
+    )
+    efforts = robot.joint_interface.joint_efforts(joint_names)
+    total = sum(effort**2 for effort in efforts.values())
+    normalized = (total / 1e10) / max(len(joint_names), 1)
+    return torch.tensor(normalized, device=env.device, dtype=torch.float32).clamp(0.0, 2.0)
+
+
+def joint_vel_l2(
+    env,
+    robot_cfg: SceneEntityCfg,
+    joint_names: Sequence[str] | None = None,
+) -> torch.Tensor:
+    """Normalized mean of squared joint velocities.
+
+    Averaged over joints and clamped to prevent reward explosion.
+    """
+    robot = env.scene.assets[robot_cfg.name]
+    assert isinstance(robot, Articulation)
+
+    joint_names = (
+        joint_names
+        if joint_names is not None
+        else list(robot.joint_interface.actuated_joints.keys())
+    )
+    vels = robot.joint_interface.velocities(joint_names)
+    total = sum(v**2 for v in vels.values())
+    normalized = total / max(len(joint_names), 1)
+    return torch.tensor(normalized, device=env.device, dtype=torch.float32).clamp(0.0, 2.0)
+
+
+def bucket_curl_reward(
+    env,
+    robot_cfg: SceneEntityCfg,
+    desired_curl: float,
+    std: float = 0.1,
+) -> torch.Tensor:
+    """
+    Reward for matching the bucket curl joint to a desired angle.
+
+    Uses a Gaussian kernel exp(-(error^2) / (2 * std^2)) so the reward
+    is 1.0 when the curl matches exactly and falls off with std.
+
+    Args:
+        desired_curl: Target curl angle (radians). Set in RewardTermCfg params —
+                      not a command, so it is fixed for the life of the config.
+        std:          Width of the Gaussian (default 0.1 rad ≈ 5.7°).
+    """
+    robot = env.scene.assets[robot_cfg.name]
+    current_curl = robot.get_bucket_curl()
+    error = current_curl - desired_curl
+    reward = torch.exp(torch.tensor(-error ** 2 / (2 * std ** 2), device=env.device))
+    return reward
 
 
 def digging_direction_reward(

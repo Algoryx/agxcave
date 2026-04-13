@@ -1,6 +1,3 @@
-# Karam Daaboul | daaboul@fzi.de
-# Inspired by the RSL-RL exporter in IsaacLab
-
 import copy
 import os
 import torch

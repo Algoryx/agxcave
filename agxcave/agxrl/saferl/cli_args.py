@@ -1,6 +1,3 @@
-# Karam Daaboul | daaboul@fzi.de
-# Inspired by the Safe-RL CLI arguments
-
 from __future__ import annotations
 
 import argparse

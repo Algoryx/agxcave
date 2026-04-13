@@ -36,7 +36,6 @@ def ee_lin_pos_c(
     """
     robot = env.scene.assets[robot_cfg.name]
     ee_pos_c = robot.imu.transform_point_to_local(robot.tool.tool_tip.getPosition())
-
     return torch.tensor(ee_pos_c, device=env.device).unsqueeze(0)
 
 
@@ -54,6 +53,28 @@ def ee_lin_vel_c(
     )
 
     return torch.tensor(ee_vel_c, device=env.device).unsqueeze(0)
+
+
+def ee_to_target_c(
+    env: ManagerBasedEnv,
+    robot_cfg: SceneEntityCfg = SceneEntityCfg(name="robot"),
+    command_name: str = "ee_pose",
+) -> torch.Tensor:
+    """
+    Vector from the end-effector tip to the reach target, expressed in the cabin frame.
+    The target position is read from the CommandManager via command_name.
+    Returns [dx, dy, dz] in cabin coordinates.
+    """
+    robot = env.scene.assets[robot_cfg.name]
+    ee_pos_w = robot.tool.tool_tip.getPosition()
+    target = env.command_manager.get_command(command_name).float()
+
+    target_agx = agx.Vec3(float(target[0]), float(target[1]), float(target[2]))
+    ee_agx = agx.Vec3(ee_pos_w.x(), ee_pos_w.y(), ee_pos_w.z())
+    delta_w = target_agx - ee_agx
+
+    delta_c = robot.imu.transform_vector_to_local(delta_w)
+    return torch.tensor(delta_c, device=env.device).unsqueeze(0)
 
 
 def target_pos_relative_to_excavator(

@@ -71,6 +71,7 @@ class CommandTermCfg:
     """
     class_type: type["CommandTerm"] = MISSING
     debug_vis: bool = False
+    resampling_time_range: tuple = (float("inf"), float("inf"))
 
 
 # -----------------------------------------------------------------------------#

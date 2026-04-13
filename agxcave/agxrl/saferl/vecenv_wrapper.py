@@ -1,30 +1,35 @@
-# Copyright (c) 2022-2025, The Isaac Lab Project Developers
-# (https://github.com/isaac-sim/IsaacLab/blob/main/CONTRIBUTORS.md).
-# All rights reserved.
-#
-# SPDX-License-Identifier: BSD-3-Clause
-
 import gymnasium as gym
 import torch
 import numpy as np
 
-from rsl_rl.env import VecEnv
-from stable_baselines3.common.vec_env import SubprocVecEnv
+from safe_rl.env import VecEnv
+from stable_baselines3.common.vec_env import SubprocVecEnv, DummyVecEnv
 
 
 class SubprocSafeRlWrapper(VecEnv):
     """Optimized Safe-RL wrapper using subprocess vectorization."""
 
-    def __init__(self, env_fns, cfg=None, clip_actions=None):
-        """Initialize with environment factory functions."""
+    def __init__(self, env_fns, cfg=None, clip_actions=None, use_subproc=True):
+        """Initialize with environment factory functions.
+
+        Args:
+            env_fns: List of callables that create environments.
+            cfg: Environment configuration.
+            clip_actions: Optional action clipping value.
+            use_subproc: If True, use SubprocVecEnv (multiprocessing). If False,
+                use DummyVecEnv (single process). DummyVecEnv is more robust when
+                the environment cannot be pickled across processes (e.g. AGX).
+        """
         self.clip_actions = clip_actions
-        self._cfg = cfg 
-        # Use SB3's proven subprocess vectorization
-        self.sb3_vec_env = SubprocVecEnv(env_fns, start_method="spawn")
+        self._cfg = cfg
+        if use_subproc:
+            self.sb3_vec_env = SubprocVecEnv(env_fns, start_method="spawn")
+        else:
+            self.sb3_vec_env = DummyVecEnv(env_fns)
 
         # RSL-RL required attributes
         self.num_envs = self.sb3_vec_env.num_envs
-        self.device = torch.device('cuda')
+        self.device = torch.device('cuda' if torch.cuda.is_available() else 'cpu')
         self.max_episode_length = 1000
 
         # Get dimensions from environment spaces
@@ -103,17 +108,36 @@ class SubprocSafeRlWrapper(VecEnv):
         # Prepare extras
         extras = {"observations": {"policy": obs}}
 
-        # Handle timeouts
+        # Handle timeouts and collect episode log data from done envs
         timeouts = []
+        log_data = {}
         for info in infos:
-            if isinstance(info, dict) and "TimeLimit.truncated" in info:
-                timeouts.append(info["TimeLimit.truncated"])
-            else:
+            if not isinstance(info, dict):
                 timeouts.append(False)
+                continue
+
+            timeouts.append(info.get("TimeLimit.truncated", False))
+
+            # Collect episode-level info from environments that are done
+            env_extras = info.get("extras", {})
+            if env_extras.get("terminated", False) or env_extras.get("truncated", False):
+                for key, value in env_extras.items():
+                    if isinstance(value, (int, float, bool)):
+                        if key not in log_data:
+                            log_data[key] = []
+                        log_data[key].append(float(value))
 
         extras["time_outs"] = torch.tensor(
             timeouts, device=self.device, dtype=torch.bool
         )
+
+        # Aggregate episode log data (mean across done envs) for the runner
+        if log_data:
+            aggregated = {}
+            for key, values in log_data.items():
+                aggregated[key] = torch.tensor(values, dtype=torch.float32).mean()
+            extras["log"] = aggregated
+
         self._last_obs = obs
 
         return obs, rewards_tensor, dones_tensor, extras

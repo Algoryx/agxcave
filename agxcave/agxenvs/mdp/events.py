@@ -10,9 +10,8 @@ from dataclasses import fields
 import numpy as np
 
 import agx
-import agxCollide
-import agxSDK
 import agxOSG
+import agxCollide
 import agxRender
 from agxPythonModules.utils.environment import simulation, root
 import agxUtil
@@ -456,6 +455,32 @@ def sample_parameter(
 
     # Save to environment
     setattr(env, parameter_name, values)
+
+
+def sample_reach_target_pos(
+    env,
+    position_range: dict[str, tuple[float, float]] = None,
+    target_attr: str = "reach_target_pos",
+) -> None:
+    """
+    Sample a random 3-D reaching target and store it as env.<target_attr>.
+    Call this at episode reset to generate a new goal each episode.
+    """
+    pr = position_range or {}
+    x = random.uniform(*pr.get("x", (0.0, 0.0)))
+    y = random.uniform(*pr.get("y", (4.0, 6.0)))
+    z = random.uniform(*pr.get("z", (1.0, 3.0)))
+    setattr(env, target_attr, [x, y, z])
+
+    if not hasattr(env.scene, "target_frame") or env.scene.target_frame is None:
+        env.scene.target_frame = agx.ObserverFrame("reach_target_frame")
+        env.scene.sim.add(env.scene.target_frame)
+        if env.scene.root is not None:
+            agxOSG.createVisual(env.scene.target_frame, env.scene.root, 0.8)
+
+    transform = agx.AffineMatrix4x4()
+    transform.setTranslate(agx.Vec3(x, y, z))
+    env.scene.target_frame.setTransform(transform)
 
 
 def update_terrain_difficulty(

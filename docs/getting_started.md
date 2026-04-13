@@ -176,6 +176,10 @@ python scripts/reinforcement_learning/sb3/play.py \
 > **Note**: If you used the `--normalize` flag during training, the evaluation script will automatically detect and load the normalization parameters from the corresponding `.pkl` file at your checkpoint.
 
 
+### Safe Reinforcement Learning
+
+AGXCave supports Safe RL training using constrained optimization algorithms (PPO-Lagrangian and SAC-Lagrangian). See the dedicated [Safe RL guide](safe_rl.md) for full details on training and evaluation.
+
 ### Imitation Learning: Diffusion Policy
 
 AGXCave integrates with `LeRobot` to collect demonstration, store them in the `LeRobotDataset` format, and train Diffusion Policies.

@@ -31,6 +31,7 @@ learn = [
     "lerobot>=0.3.4",
     "tensorboard>=2.9.1",
     "tqdm>=4.67.1",
+    "safe-rl-lib @ git+https://github.com/karamdaaboul/safe_rl.git",
 ]
 dev = [
     "pytest>=7.4",
