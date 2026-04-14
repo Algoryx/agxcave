@@ -1,0 +1,388 @@
+import @"../resources/robots/h1/urdf/h1.urdf" as humanoid.UnitreeH1
+
+const FootMaterial is Physics.Geometries.Material
+const FloorMaterial is Physics.Geometries.Material
+
+FootFloorModel is Physics.Interactions.SurfaceContact.Model:
+    material_1: FootMaterial
+    material_2: FloorMaterial
+    tangential_restitution: 0.0
+    normal_restitution: 0.0
+    friction becomes Physics.Interactions.Dissipation.DryScaleBoxFriction:
+        coefficient: 0.6
+
+const GroundVisualMaterial is Visuals.Materials.TextureMaterial:
+    path: @"ground.png"
+    repeat: true
+    scale_u: 1
+    scale_v: 1
+
+
+GroundPlane is Physics3D.Bodies.RigidBody:
+    geometry is Physics3D.Geometries.Box:
+        size:
+            x: 20
+            y: 20
+            z: 0.05
+        material: FloorMaterial
+    is_dynamic: false  # Ground plane is static
+    # the ground plane is defined at z = -1.074.The pelvis height will then be 0 since it is the reference body.
+    kinematics.local_transform.position.z: -1.074 # this is the exact length from the bottom of the foot to the pelvis
+
+
+UnitreeH1Tool is humanoid.UnitreeH1:
+    urdf_package is Urdf.PackagePath:
+        name: "meshes"
+        path: @"../resources/robots/h1/meshes"
+
+    surface_contact_model is FootFloorModel
+    reference_body: pelvis
+
+    # To peform tests on the PD controllers we need to be able to spawn the robot in the air so we can see it fall and check if the PD controllers are doing their job of stabilizing the robot. So for testing purposes we can change the initial Z position of the robot to be higher than the ground plane. We also set the pelvis to be static so it doesn't fall due to gravity and we can test the PD controllers in a controlled manner. 
+    # Change the Z position from -1.074 to something higher
+    # local_transform.position.z: 1.5
+    # pelvis.is_dynamic: false
+
+    left_ankle_link.contact_geometry.material: FootMaterial
+    right_ankle_link.contact_geometry.material: FootMaterial
+    collision_group is Simulation.CollisionGroup:
+        systems: [this]
+
+    disable_collisions is Simulation.DisableCollisionPair:
+        group1: collision_group
+        group2: collision_group
+
+
+trait H1InitialJointStates:
+    left_hip_yaw_joint.initial_angle: 0.0
+    left_hip_roll_joint.initial_angle: 0.0
+    left_hip_pitch_joint.initial_angle: -0.1
+    left_knee_joint.initial_angle: 0.3
+    left_ankle_joint.initial_angle: -0.2
+
+    right_hip_yaw_joint.initial_angle: 0.0
+    right_hip_roll_joint.initial_angle: 0.0
+    right_hip_pitch_joint.initial_angle: -0.1
+    right_knee_joint.initial_angle: 0.3
+    right_ankle_joint.initial_angle: -0.2
+
+    torso_joint.initial_angle: 0.0 
+
+    left_shoulder_pitch_joint.initial_angle: 0.0
+    left_shoulder_roll_joint.initial_angle: 0.0
+    left_shoulder_yaw_joint.initial_angle: 0.0
+    left_elbow_joint.initial_angle: 1.2
+
+    right_shoulder_pitch_joint.initial_angle: 0.0
+    right_shoulder_roll_joint.initial_angle: 0.0
+    right_shoulder_yaw_joint.initial_angle: 0.0
+    right_elbow_joint.initial_angle: 1.2
+
+    # enable the output signals for the joint angles and velocities. We will need these for the observation space of our RL agent. Note that we can enable only the signals we care about to save computational resources, especially if the robot has a large number of joints.
+
+    left_hip_yaw_joint.angle_output.enabled: true
+    left_hip_roll_joint.angle_output.enabled: true
+    left_hip_pitch_joint.angle_output.enabled: true
+    left_knee_joint.angle_output.enabled: true
+    left_ankle_joint.angle_output.enabled: true
+
+    right_hip_yaw_joint.angle_output.enabled: true
+    right_hip_roll_joint.angle_output.enabled: true
+    right_hip_pitch_joint.angle_output.enabled: true
+    right_knee_joint.angle_output.enabled: true
+    right_ankle_joint.angle_output.enabled: true
+
+    torso_joint.angle_output.enabled: true
+
+    left_shoulder_pitch_joint.angle_output.enabled: true
+    left_shoulder_roll_joint.angle_output.enabled: true
+    left_shoulder_yaw_joint.angle_output.enabled: true
+    left_elbow_joint.angle_output.enabled: true
+
+    right_shoulder_pitch_joint.angle_output.enabled: true
+    right_shoulder_roll_joint.angle_output.enabled: true
+    right_shoulder_yaw_joint.angle_output.enabled: true
+    right_elbow_joint.angle_output.enabled: true
+
+    # enable the velocity output signals as well.
+
+    left_hip_yaw_joint.angular_velocity_output.enabled: true
+    left_hip_roll_joint.angular_velocity_output.enabled: true
+    left_hip_pitch_joint.angular_velocity_output.enabled: true
+    left_knee_joint.angular_velocity_output.enabled: true
+    left_ankle_joint.angular_velocity_output.enabled: true
+
+    right_hip_yaw_joint.angular_velocity_output.enabled: true
+    right_hip_roll_joint.angular_velocity_output.enabled: true
+    right_hip_pitch_joint.angular_velocity_output.enabled: true
+    right_knee_joint.angular_velocity_output.enabled: true
+    right_ankle_joint.angular_velocity_output.enabled: true
+
+    torso_joint.angular_velocity_output.enabled: true
+
+    left_shoulder_pitch_joint.angular_velocity_output.enabled: true
+    left_shoulder_roll_joint.angular_velocity_output.enabled: true
+    left_shoulder_yaw_joint.angular_velocity_output.enabled: true
+    left_elbow_joint.angular_velocity_output.enabled: true
+
+    right_shoulder_pitch_joint.angular_velocity_output.enabled: true
+    right_shoulder_roll_joint.angular_velocity_output.enabled: true
+    right_shoulder_yaw_joint.angular_velocity_output.enabled: true
+    right_elbow_joint.angular_velocity_output.enabled: true
+
+
+# we define 3 traits for position, velocity and torque control. We first upgrade the blank actuators to the desired type of motor, then we wire the input control signal to the appropriate input of the motor. For the input signals I chose to prefix them with "cmd_" to differentiate them from the output state signals as is common RL convention.
+
+trait H1VelocityControl is H1InitialJointStates:
+
+    # Upgrade the blank actuators into rotational Velocity Motors
+    left_hip_yaw_joint_actuator becomes Physics3D.Interactions.RotationalVelocityMotor
+    left_hip_roll_joint_actuator becomes Physics3D.Interactions.RotationalVelocityMotor
+    left_hip_pitch_joint_actuator becomes Physics3D.Interactions.RotationalVelocityMotor
+    left_knee_joint_actuator becomes Physics3D.Interactions.RotationalVelocityMotor
+    left_ankle_joint_actuator becomes Physics3D.Interactions.RotationalVelocityMotor
+
+    right_hip_yaw_joint_actuator becomes Physics3D.Interactions.RotationalVelocityMotor
+    right_hip_roll_joint_actuator becomes Physics3D.Interactions.RotationalVelocityMotor
+    right_hip_pitch_joint_actuator becomes Physics3D.Interactions.RotationalVelocityMotor
+    right_knee_joint_actuator becomes Physics3D.Interactions.RotationalVelocityMotor
+    right_ankle_joint_actuator becomes Physics3D.Interactions.RotationalVelocityMotor
+
+    torso_joint_actuator becomes Physics3D.Interactions.RotationalVelocityMotor
+
+    left_shoulder_pitch_joint_actuator becomes Physics3D.Interactions.RotationalVelocityMotor
+    left_shoulder_roll_joint_actuator becomes Physics3D.Interactions.RotationalVelocityMotor
+    left_shoulder_yaw_joint_actuator becomes Physics3D.Interactions.RotationalVelocityMotor
+    left_elbow_joint_actuator becomes Physics3D.Interactions.RotationalVelocityMotor
+
+    right_shoulder_pitch_joint_actuator becomes Physics3D.Interactions.RotationalVelocityMotor
+    right_shoulder_roll_joint_actuator becomes Physics3D.Interactions.RotationalVelocityMotor
+    right_shoulder_yaw_joint_actuator becomes Physics3D.Interactions.RotationalVelocityMotor
+    right_elbow_joint_actuator becomes Physics3D.Interactions.RotationalVelocityMotor
+
+    # Wire the velocity signal
+    cmd_left_hip_yaw_vel is Physics.Signals.Input: left_hip_yaw_joint_actuator.target_angular_velocity_input
+    cmd_left_hip_roll_vel is Physics.Signals.Input: left_hip_roll_joint_actuator.target_angular_velocity_input
+    cmd_left_hip_pitch_vel is Physics.Signals.Input: left_hip_pitch_joint_actuator.target_angular_velocity_input
+    cmd_left_knee_vel is Physics.Signals.Input: left_knee_joint_actuator.target_angular_velocity_input
+    cmd_left_ankle_vel is Physics.Signals.Input: left_ankle_joint_actuator.target_angular_velocity_input
+
+    cmd_right_hip_yaw_vel is Physics.Signals.Input: right_hip_yaw_joint_actuator.target_angular_velocity_input
+    cmd_right_hip_roll_vel is Physics.Signals.Input: right_hip_roll_joint_actuator.target_angular_velocity_input
+    cmd_right_hip_pitch_vel is Physics.Signals.Input: right_hip_pitch_joint_actuator.target_angular_velocity_input
+    cmd_right_knee_vel is Physics.Signals.Input: right_knee_joint_actuator.target_angular_velocity_input
+    cmd_right_ankle_vel is Physics.Signals.Input: right_ankle_joint_actuator.target_angular_velocity_input
+
+    cmd_torso_vel is Physics.Signals.Input: torso_joint_actuator.target_angular_velocity_input
+
+    cmd_left_shoulder_pitch_vel is Physics.Signals.Input: left_shoulder_pitch_joint_actuator.target_angular_velocity_input
+    cmd_left_shoulder_roll_vel is Physics.Signals.Input: left_shoulder_roll_joint_actuator.target_angular_velocity_input
+    cmd_left_shoulder_yaw_vel is Physics.Signals.Input: left_shoulder_yaw_joint_actuator.target_angular_velocity_input
+    cmd_left_elbow_vel is Physics.Signals.Input: left_elbow_joint_actuator.target_angular_velocity_input
+
+    cmd_right_shoulder_pitch_vel is Physics.Signals.Input: right_shoulder_pitch_joint_actuator.target_angular_velocity_input
+    cmd_right_shoulder_roll_vel is Physics.Signals.Input: right_shoulder_roll_joint_actuator.target_angular_velocity_input
+    cmd_right_shoulder_yaw_vel is Physics.Signals.Input: right_shoulder_yaw_joint_actuator.target_angular_velocity_input
+    cmd_right_elbow_vel is Physics.Signals.Input: right_elbow_joint_actuator.target_angular_velocity_input
+
+trait H1TorqueControl is H1InitialJointStates:
+
+    # Upgrade the built-in blank motor into a Torque Motor
+    left_hip_yaw_joint_actuator becomes Physics3D.Interactions.TorqueMotor
+    left_hip_roll_joint_actuator becomes Physics3D.Interactions.TorqueMotor
+    left_hip_pitch_joint_actuator becomes Physics3D.Interactions.TorqueMotor
+    left_knee_joint_actuator becomes Physics3D.Interactions.TorqueMotor
+    left_ankle_joint_actuator becomes Physics3D.Interactions.TorqueMotor
+
+    right_hip_yaw_joint_actuator becomes Physics3D.Interactions.TorqueMotor
+    right_hip_roll_joint_actuator becomes Physics3D.Interactions.TorqueMotor
+    right_hip_pitch_joint_actuator becomes Physics3D.Interactions.TorqueMotor
+    right_knee_joint_actuator becomes Physics3D.Interactions.TorqueMotor
+    right_ankle_joint_actuator becomes Physics3D.Interactions.TorqueMotor
+
+    torso_joint_actuator becomes Physics3D.Interactions.TorqueMotor
+
+    left_shoulder_pitch_joint_actuator becomes Physics3D.Interactions.TorqueMotor
+    left_shoulder_roll_joint_actuator becomes Physics3D.Interactions.TorqueMotor
+    left_shoulder_yaw_joint_actuator becomes Physics3D.Interactions.TorqueMotor
+    left_elbow_joint_actuator becomes Physics3D.Interactions.TorqueMotor
+
+    right_shoulder_pitch_joint_actuator becomes Physics3D.Interactions.TorqueMotor
+    right_shoulder_roll_joint_actuator becomes Physics3D.Interactions.TorqueMotor
+    right_shoulder_yaw_joint_actuator becomes Physics3D.Interactions.TorqueMotor
+    right_elbow_joint_actuator becomes Physics3D.Interactions.TorqueMotor
+
+
+trait H1PositionControl is H1InitialJointStates:
+    # Upgrade the blank actuator to a Spring
+    left_hip_yaw_joint_actuator becomes Physics3D.Interactions.TorsionSpring
+    left_hip_roll_joint_actuator becomes Physics3D.Interactions.TorsionSpring
+    left_hip_pitch_joint_actuator becomes Physics3D.Interactions.TorsionSpring
+    left_knee_joint_actuator becomes Physics3D.Interactions.TorsionSpring
+    left_ankle_joint_actuator becomes Physics3D.Interactions.TorsionSpring
+
+    right_hip_yaw_joint_actuator becomes Physics3D.Interactions.TorsionSpring
+    right_hip_roll_joint_actuator becomes Physics3D.Interactions.TorsionSpring
+    right_hip_pitch_joint_actuator becomes Physics3D.Interactions.TorsionSpring
+    right_knee_joint_actuator becomes Physics3D.Interactions.TorsionSpring
+    right_ankle_joint_actuator becomes Physics3D.Interactions.TorsionSpring
+
+    torso_joint_actuator becomes Physics3D.Interactions.TorsionSpring
+
+    left_shoulder_pitch_joint_actuator becomes Physics3D.Interactions.TorsionSpring
+    left_shoulder_roll_joint_actuator becomes Physics3D.Interactions.TorsionSpring
+    left_shoulder_yaw_joint_actuator becomes Physics3D.Interactions.TorsionSpring
+    left_elbow_joint_actuator becomes Physics3D.Interactions.TorsionSpring
+
+    right_shoulder_pitch_joint_actuator becomes Physics3D.Interactions.TorsionSpring
+    right_shoulder_roll_joint_actuator becomes Physics3D.Interactions.TorsionSpring
+    right_shoulder_yaw_joint_actuator becomes Physics3D.Interactions.TorsionSpring
+    right_elbow_joint_actuator becomes Physics3D.Interactions.TorsionSpring
+    
+    # Wire the position signal
+    cmd_left_hip_yaw_angle is Physics.Signals.Input: left_hip_yaw_joint_actuator.target_angle_input
+    cmd_left_hip_roll_angle is Physics.Signals.Input: left_hip_roll_joint_actuator.target_angle_input
+    cmd_left_hip_pitch_angle is Physics.Signals.Input: left_hip_pitch_joint_actuator.target_angle_input
+    cmd_left_knee_angle is Physics.Signals.Input: left_knee_joint_actuator.target_angle_input
+    cmd_left_ankle_angle is Physics.Signals.Input: left_ankle_joint_actuator.target_angle_input
+
+    cmd_right_hip_yaw_angle is Physics.Signals.Input: right_hip_yaw_joint_actuator.target_angle_input
+    cmd_right_hip_roll_angle is Physics.Signals.Input: right_hip_roll_joint_actuator.target_angle_input
+    cmd_right_hip_pitch_angle is Physics.Signals.Input: right_hip_pitch_joint_actuator.target_angle_input
+    cmd_right_knee_angle is Physics.Signals.Input: right_knee_joint_actuator.target_angle_input
+    cmd_right_ankle_angle is Physics.Signals.Input: right_ankle_joint_actuator.target_angle_input
+
+    cmd_torso_angle is Physics.Signals.Input: torso_joint_actuator.target_angle_input
+
+    cmd_left_shoulder_pitch_angle is Physics.Signals.Input: left_shoulder_pitch_joint_actuator.target_angle_input
+    cmd_left_shoulder_roll_angle is Physics.Signals.Input: left_shoulder_roll_joint_actuator.target_angle_input
+    cmd_left_shoulder_yaw_angle is Physics.Signals.Input: left_shoulder_yaw_joint_actuator.target_angle_input
+    cmd_left_elbow_angle is Physics.Signals.Input: left_elbow_joint_actuator.target_angle_input
+
+    cmd_right_shoulder_pitch_angle is Physics.Signals.Input: right_shoulder_pitch_joint_actuator.target_angle_input
+    cmd_right_shoulder_roll_angle is Physics.Signals.Input: right_shoulder_roll_joint_actuator.target_angle_input
+    cmd_right_shoulder_yaw_angle is Physics.Signals.Input: right_shoulder_yaw_joint_actuator.target_angle_input
+    cmd_right_elbow_angle is Physics.Signals.Input: right_elbow_joint_actuator.target_angle_input
+
+trait H1SignalInterfaceTrait:
+    # NOTE: we will inject this into the scene at the end. The scene will only see the frictionModel, unitreeH1 and the ground. So it will have no idea what left_hip_yaw_joint is. This is why we need to append the prefix unitreeH1 to all inputs and outputs.
+
+    rl_interface is Physics.Signals.SignalInterface:
+        enable: true
+
+        # ----------- OUTPUT signals ------------
+        
+        # Joint positions (angles)
+        state_left_hip_yaw_angle      is Physics.Signals.Output:  unitreeH1.left_hip_yaw_joint.angle_output
+        state_left_hip_roll_angle     is Physics.Signals.Output:  unitreeH1.left_hip_roll_joint.angle_output
+        state_left_hip_pitch_angle    is Physics.Signals.Output:  unitreeH1.left_hip_pitch_joint.angle_output
+        state_left_knee_angle         is Physics.Signals.Output:  unitreeH1.left_knee_joint.angle_output
+        state_left_ankle_angle        is Physics.Signals.Output:  unitreeH1.left_ankle_joint.angle_output
+
+        state_right_hip_yaw_angle     is Physics.Signals.Output:  unitreeH1.right_hip_yaw_joint.angle_output
+        state_right_hip_roll_angle    is Physics.Signals.Output:  unitreeH1.right_hip_roll_joint.angle_output
+        state_right_hip_pitch_angle   is Physics.Signals.Output:  unitreeH1.right_hip_pitch_joint.angle_output
+        state_right_knee_angle        is Physics.Signals.Output:  unitreeH1.right_knee_joint.angle_output
+        state_right_ankle_angle       is Physics.Signals.Output:  unitreeH1.right_ankle_joint.angle_output
+
+        state_torso_angle             is Physics.Signals.Output:  unitreeH1.torso_joint.angle_output
+
+        state_left_shoulder_pitch_angle is Physics.Signals.Output: unitreeH1.left_shoulder_pitch_joint.angle_output
+        state_left_shoulder_roll_angle  is Physics.Signals.Output: unitreeH1.left_shoulder_roll_joint.angle_output
+        state_left_shoulder_yaw_angle   is Physics.Signals.Output: unitreeH1.left_shoulder_yaw_joint.angle_output
+        state_left_elbow_angle          is Physics.Signals.Output: unitreeH1.left_elbow_joint.angle_output
+
+        state_right_shoulder_pitch_angle is Physics.Signals.Output: unitreeH1.right_shoulder_pitch_joint.angle_output
+        state_right_shoulder_roll_angle  is Physics.Signals.Output: unitreeH1.right_shoulder_roll_joint.angle_output
+        state_right_shoulder_yaw_angle   is Physics.Signals.Output: unitreeH1.right_shoulder_yaw_joint.angle_output
+        state_right_elbow_angle          is Physics.Signals.Output: unitreeH1.right_elbow_joint.angle_output
+
+
+        # Joint angular velocities
+        state_left_hip_yaw_vel      is Physics.Signals.Output: unitreeH1.left_hip_yaw_joint.angular_velocity_output
+        state_left_hip_roll_vel     is Physics.Signals.Output: unitreeH1.left_hip_roll_joint.angular_velocity_output
+        state_left_hip_pitch_vel    is Physics.Signals.Output: unitreeH1.left_hip_pitch_joint.angular_velocity_output
+        state_left_knee_vel         is Physics.Signals.Output: unitreeH1.left_knee_joint.angular_velocity_output
+        state_left_ankle_vel        is Physics.Signals.Output: unitreeH1.left_ankle_joint.angular_velocity_output
+
+        state_right_hip_yaw_vel     is Physics.Signals.Output: unitreeH1.right_hip_yaw_joint.angular_velocity_output
+        state_right_hip_roll_vel    is Physics.Signals.Output: unitreeH1.right_hip_roll_joint.angular_velocity_output
+        state_right_hip_pitch_vel   is Physics.Signals.Output: unitreeH1.right_hip_pitch_joint.angular_velocity_output
+        state_right_knee_vel        is Physics.Signals.Output: unitreeH1.right_knee_joint.angular_velocity_output
+        state_right_ankle_vel       is Physics.Signals.Output: unitreeH1.right_ankle_joint.angular_velocity_output
+
+        state_torso_vel             is Physics.Signals.Output: unitreeH1.torso_joint.angular_velocity_output
+
+        state_left_shoulder_pitch_vel is Physics.Signals.Output: unitreeH1.left_shoulder_pitch_joint.angular_velocity_output
+        state_left_shoulder_roll_vel  is Physics.Signals.Output: unitreeH1.left_shoulder_roll_joint.angular_velocity_output
+        state_left_shoulder_yaw_vel   is Physics.Signals.Output: unitreeH1.left_shoulder_yaw_joint.angular_velocity_output
+        state_left_elbow_vel          is Physics.Signals.Output: unitreeH1.left_elbow_joint.angular_velocity_output
+
+        state_right_shoulder_pitch_vel is Physics.Signals.Output: unitreeH1.right_shoulder_pitch_joint.angular_velocity_output
+        state_right_shoulder_roll_vel  is Physics.Signals.Output: unitreeH1.right_shoulder_roll_joint.angular_velocity_output
+        state_right_shoulder_yaw_vel   is Physics.Signals.Output: unitreeH1.right_shoulder_yaw_joint.angular_velocity_output
+        state_right_elbow_vel          is Physics.Signals.Output: unitreeH1.right_elbow_joint.angular_velocity_output
+
+        # ----------- INPUT signals ------------
+
+        # Wire the signal to send torque commands
+        cmd_left_hip_yaw_torque is Physics.Signals.Input: unitreeH1.left_hip_yaw_joint_actuator.torque_input
+        cmd_left_hip_roll_torque is Physics.Signals.Input: unitreeH1.left_hip_roll_joint_actuator.torque_input
+        cmd_left_hip_pitch_torque is Physics.Signals.Input: unitreeH1.left_hip_pitch_joint_actuator.torque_input
+        cmd_left_knee_torque is Physics.Signals.Input: unitreeH1.left_knee_joint_actuator.torque_input
+        cmd_left_ankle_torque is Physics.Signals.Input: unitreeH1.left_ankle_joint_actuator.torque_input
+
+        cmd_right_hip_yaw_torque is Physics.Signals.Input: unitreeH1.right_hip_yaw_joint_actuator.torque_input
+        cmd_right_hip_roll_torque is Physics.Signals.Input: unitreeH1.right_hip_roll_joint_actuator.torque_input
+        cmd_right_hip_pitch_torque is Physics.Signals.Input: unitreeH1.right_hip_pitch_joint_actuator.torque_input
+        cmd_right_knee_torque is Physics.Signals.Input: unitreeH1.right_knee_joint_actuator.torque_input
+        cmd_right_ankle_torque is Physics.Signals.Input: unitreeH1.right_ankle_joint_actuator.torque_input
+
+        cmd_torso_torque is Physics.Signals.Input: unitreeH1.torso_joint_actuator.torque_input    
+        
+        cmd_left_shoulder_pitch_torque is Physics.Signals.Input: unitreeH1.left_shoulder_pitch_joint_actuator.torque_input
+        cmd_left_shoulder_roll_torque is Physics.Signals.Input: unitreeH1.left_shoulder_roll_joint_actuator.torque_input
+        cmd_left_shoulder_yaw_torque is Physics.Signals.Input: unitreeH1.left_shoulder_yaw_joint_actuator.torque_input
+        cmd_left_elbow_torque is Physics.Signals.Input: unitreeH1.left_elbow_joint_actuator.torque_input
+        
+        cmd_right_shoulder_pitch_torque is Physics.Signals.Input: unitreeH1.right_shoulder_pitch_joint_actuator.torque_input
+        cmd_right_shoulder_roll_torque is Physics.Signals.Input: unitreeH1.right_shoulder_roll_joint_actuator.torque_input
+        cmd_right_shoulder_yaw_torque is Physics.Signals.Input: unitreeH1.right_shoulder_yaw_joint_actuator.torque_input
+        cmd_right_elbow_torque is Physics.Signals.Input: unitreeH1.right_elbow_joint_actuator.torque_input
+
+
+# we are making 3 versions of the robot with the 3 different control interfaces, each one is a composition of the base robot tool with one of the control traits. This allows us to easily swap the control interface while keeping the same underlying robot definition and signal interface. Otherwise we would have conflicts in the actuator definitions if we tried to combine all 3 control traits in the same robot tool.
+
+UnitreeH1ToolPositionControl is UnitreeH1Tool:
+    with H1PositionControl
+
+UnitreeH1ToolTorqueControl is UnitreeH1Tool:
+    with H1TorqueControl
+    
+
+UnitreeH1ToolVelocityControl is UnitreeH1Tool:
+    with H1VelocityControl
+
+SceneUnitreeH1Tool is Physics3D.System:
+    # frictionModel is FootFloorModel
+    unitreeH1 is UnitreeH1Tool
+    # ground is GroundPlane
+
+# so we also need to define 3 versions of the scene to go with the 3 different control interfaces, each one is a composition of the base scene with one of the robot tool variants. This allows us to easily swap the control interface while keeping the same underlying scene definition and signal interface. 
+# but we dont actually need the velocity and position control so we comment them out for now.
+
+# SceneUnitreeH1ToolVelocityControl is SceneUnitreeH1Tool:
+#     unitreeH1 becomes UnitreeH1ToolVelocityControl
+
+# SceneUnitreeH1ToolPositionControl is SceneUnitreeH1Tool:
+#    unitreeH1 becomes UnitreeH1ToolPositionControl
+
+# note: apparently the following NEEDS to be the last one defined in the file because openplx processes the scenes fro, the bottom and if this is the scene we actually load in signal.py. But this is weird. I might need to find a better solution.
+
+SceneUnitreeH1ToolTorqueControl is SceneUnitreeH1Tool:
+    unitreeH1 becomes UnitreeH1ToolTorqueControl
+    with H1SignalInterfaceTrait
+
+
+
+        

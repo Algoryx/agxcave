@@ -2,6 +2,7 @@ from importlib.metadata import entry_points
 
 from .excavator import *
 from .forwarder import *
+from .humanoid import *
 
 # This discovers external "task providers".
 # external task providers must make sure to add the source

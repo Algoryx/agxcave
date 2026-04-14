@@ -86,7 +86,7 @@ def _resolve_mimics(
 def find_agx_actuator_input_from(
     signals: Signals,
     actuator: agx.Motor1D,
-    suffix: str = ".actuator",
+    suffix: str = "_actuator",
 ) -> str:
     actuator_name: str = actuator.getName()
 

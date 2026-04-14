@@ -79,7 +79,7 @@ def find_agx_constraint_from(
     sim: agxSDK.Simulation,
     joint_name: str,
     plx_scene,
-    suffix: str = ".mate",
+    suffix: str = "",
 ) -> agx.Constraint:
     plx_constraint_name = f"{joint_name}{suffix}"
     plx_obj = plx_scene.getObject(plx_constraint_name)
@@ -99,7 +99,7 @@ def find_agx_constraint_from(
 def find_agx_actuator(
     sim: agxSDK.Simulation,
     base_name: str,
-    suffix: str = ".actuator",
+    suffix: str = "_actuator",
 ) -> agx.Motor1D | None:
     act_name = f"{base_name}{suffix}"
     c1dof: agx.Constraint1DOF | None = sim.getConstraint1DOF(act_name)  # type: ignore

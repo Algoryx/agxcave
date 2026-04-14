@@ -1,0 +1,40 @@
+# SB3 PPO Configuration - LAPTOP OPTIMIZED (Ryzen 9 4900HS / 32GB RAM / RTX 2060)
+
+num_envs: 12             # Optimized for 16 CPU threads
+seed: 42
+device: "cuda"           # Uses your RTX 2060
+
+# Shorter training for local laptop testing
+total_timesteps: 5000000 #5M 
+learning_rate: 0.0003    
+policy: 'MlpPolicy'
+
+n_steps: 96              
+# Batch size formula: (96 * 12) / 8 mini-batches
+batch_size: 144           
+
+n_epochs: 10             
+gamma: 0.99              
+gae_lambda: 0.95         
+clip_range: 0.2          
+ent_coef: 0.01           
+vf_coef: 1.0             
+max_grad_norm: 1.0       
+target_kl: 0.01          
+
+policy_kwargs:
+  activation_fn: torch.nn.ELU  
+  net_arch:
+    pi: [512, 256, 128]        
+    vf: [512, 256, 128]        
+  squash_output: False
+  log_std_init: 0.0 
+
+normalize_obs: false # need to consult Algoryx
+normalize_rewards: false 
+clip_obs: 10.0
+clip_rewards: 100.0      
+
+experiment_name: "humanoid_locomotion_laptop"
+save_freq: 100000    
+log_interval: 10
