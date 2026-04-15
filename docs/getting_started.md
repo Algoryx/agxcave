@@ -68,7 +68,7 @@ dependencies = [
 
 ## CLI
 
-In addition to the scripts in `scripts/`, AGXCave also installs an `agxcave` command line tool:
+AGXCave also installs an `agxcave` command line tool:
 
 ```bash
 agxcave --help
@@ -116,8 +116,8 @@ agxcave train \
   AgxCave-Rock-Capturing-v0 \
   --headless \
   --logger wandb \
-  --num_envs 16 \
-  --device cuda \
+  --num_envs 8 \
+  --device cpu \
   --save_freq 1000
 ```
 
@@ -194,7 +194,7 @@ Available Hydra-related options:
 
 ### Forwarding AGX arguments
 
-Like the scripts, the CLI forwards extra AGX viewer or simulator arguments after `--`.
+The CLI forwards extra agxViewer or simulator arguments after `--`.
 
 Example:
 
@@ -206,7 +206,9 @@ agxcave play \
 ```
 
 
-## Environments and tasks
+## Example scripts for developers
+Lists a number of example scripts available to developers that have checked out the agxcave repository.
+There is some overlap with the cli documented above, but these scripts include other functionality as well.
 
 ### Available enviroments
 

@@ -112,10 +112,8 @@ class Articulation(AssetBase):
         Utility method for collecting all the bodies in the self._assembly
         '''
         bodies = []
-        print("hje")
 
         def _recursive_add_rigid_bodies_in_assembly(assembly, bodies):
-            print(assembly.getName())
             bodies.extend(assembly.getRigidBodies())
             for a in assembly.getAssemblies():
                 _recursive_add_rigid_bodies_in_assembly(a, bodies)

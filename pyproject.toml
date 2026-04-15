@@ -27,7 +27,7 @@ agxcave = "agxcave.cli.cli:main"
 
 [project.optional-dependencies]
 learn = [
-    "stable-baselines3>=2.7.0",
+    "stable-baselines3[extra]>=2.7.0",
     "lerobot>=0.3.4",
     "tensorboard>=2.9.1",
     "tqdm>=4.67.1",
