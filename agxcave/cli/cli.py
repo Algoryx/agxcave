@@ -40,8 +40,7 @@ def main():
 
     cli_argv, agx_args = split_passthrough_args(sys.argv[1:])
     args = parser.parse_args(cli_argv)
-    if hasattr(args, "agx_args"):
-        args.agx_args = agx_args
+    args.agx_args = agx_args
     args.func(args)
 
 if __name__ == "__main__":

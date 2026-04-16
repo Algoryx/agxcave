@@ -75,7 +75,6 @@ def _run_play(env_cfg, agent_cfg, args_cli):
     env_cfg.sim.render_mode = "human"
 
     agx_args = list(args_cli.agx_args) if getattr(args_cli, "agx_args", None) else []
-    print(agx_args)
     experiment_name = _agent_cfg_value(agent_cfg, "experiment_name", None)
     run_dir = os.path.join("logs", "sb3", experiment_name, args_cli.load_run)
 
@@ -112,7 +111,6 @@ def _run_play(env_cfg, agent_cfg, args_cli):
         if "--videoName" not in agx_args:
             agx_args.extend(["--videoName", video_path])
 
-    print(agx_args)
     base_env = gym.make(args_cli.task, cfg=env_cfg, render_mode="human", agx_args=agx_args)
     wrapped_env = KeyBoardListenerWrapper(EpisodeStatsWrapper(base_env))
     env = DummyVecEnv([lambda: wrapped_env])

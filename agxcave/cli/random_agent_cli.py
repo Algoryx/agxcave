@@ -25,7 +25,6 @@ def main(args_namespace: argparse.Namespace):
     agx_args = list(args_namespace.agx_args) if getattr(args_namespace, "agx_args", None) else []
     if task is None:
         raise ValueError("You must provide task to run a random agent.")
-    print(task, headless, num_episodes)
     if headless:
         render_mode = None
     else:
@@ -33,7 +32,9 @@ def main(args_namespace: argparse.Namespace):
     render_mode = "human"
     cfg = parse_env_cfg(task, device="cpu", headless=headless, render_mode=render_mode)
     base_env = gym.make(task, cfg=cfg, agx_args=agx_args)
-    env = KeyBoardListenerWrapper(EpisodeStatsWrapper(base_env))
+    env = EpisodeStatsWrapper(base_env)
+    if not headless:
+        env = KeyBoardListenerWrapper(env)
 
     exit_early = False
 
