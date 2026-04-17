@@ -19,7 +19,7 @@ from agxcave.agxrl.sb3 import (
     Sb3VecEnvWrapper,
 )
 from agxcave.agxrl.sb3.callbacks import VideoEvalCallback
-from .hydra_cli_utils import add_hydra_args, build_hydra_argv
+from .hydra_cli_utils import add_hydra_args, build_hydra_argv, split_passthrough_args
 
 import agxcave.agxtasks  # noqa: F401 - task registration
 
@@ -44,7 +44,7 @@ def configure_parser(parser: argparse.ArgumentParser | None = None) -> argparse.
     if parser is None:
         parser = argparse.ArgumentParser(description="Train an SB3 PPO agent on an AgxCave task.")
 
-    parser.add_argument("--task", required=True, type=str, help="Name of the task to train.")
+    parser.add_argument("task", type=str, help="Name of the task to train.")
     parser.add_argument("--num_envs", type=int, default=None, help="Number of parallel environments.")
     parser.add_argument(
         "--device", type=str, default="cpu", choices=["cpu", "cuda"], help="Device to run training on."
@@ -72,12 +72,6 @@ def configure_parser(parser: argparse.ArgumentParser | None = None) -> argparse.
         default="AGXCave",
         help="The project name used with W&B logging. Defaults to AGXCave",
     )
-    parser.add_argument(
-        "agx_args",
-        nargs=argparse.REMAINDER,
-        help="Additional AGX arguments (use '--' to separate).",
-    )
-
     return parser
 
 
@@ -103,7 +97,7 @@ def _run_sb3_training(env_cfg, agent_cfg, args_cli):
 
     print(f"Training {args_cli.task} for {total_timesteps:,} timesteps with {num_envs} envs")
 
-    agx_args = list(args_cli.agx_args[1:]) if args_cli.agx_args else []
+    agx_args = list(args_cli.agx_args) if getattr(args_cli, "agx_args", None) else []
     env_fns = [
         create_sb3_env(
             i,
@@ -264,7 +258,7 @@ def _run_sb3_training(env_cfg, agent_cfg, args_cli):
 
 def main(args_namespace: argparse.Namespace):
     if not getattr(args_namespace, "task", None):
-        raise ValueError("You must provide --task to train a PPO agent.")
+        raise ValueError("You must provide a task to train a PPO agent.")
 
     original_argv = sys.argv.copy()
     sys.argv = [sys.argv[0]] + build_hydra_argv(args_namespace)
@@ -281,5 +275,7 @@ def main(args_namespace: argparse.Namespace):
 
 if __name__ == "__main__":
     parser = configure_parser()
-    args = parser.parse_args()
+    cli_argv, agx_args = split_passthrough_args(sys.argv[1:])
+    args = parser.parse_args(cli_argv)
+    args.agx_args = agx_args
     main(args_namespace=args)
