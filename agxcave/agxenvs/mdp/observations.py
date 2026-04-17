@@ -221,3 +221,7 @@ def get_parameter(
             value = fill
 
     return torch.tensor([value], device=env.device).unsqueeze(0)
+
+
+def dummy_observation(env: ManagerBasedEnv) -> torch.Tensor:
+    return torch.tensor([1.0], device=env.device).unsqueeze(0)

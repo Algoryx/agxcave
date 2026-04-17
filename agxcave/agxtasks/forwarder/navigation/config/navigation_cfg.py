@@ -1,7 +1,5 @@
 # Viktor Wiberg | viktor.wiberg@algoryx.com
 
-import torch  # TODO remove later
-
 from agxcave.agxenvs.utils.configclass import configclass
 from agxcave.agxenvs import ManagerBasedEnvCfg
 from agxcave.agxenvs.sim import SimulationCfg
@@ -51,7 +49,7 @@ class NavigationActionCfg:
 @configclass
 class NavigationRewardsCfg:
     dummy = RewardTermCfg(
-        func=lambda _: torch.tensor(1),
+        func=mdp.dummy_reward,
         weight=1.0,
     )
 
@@ -62,7 +60,7 @@ class NavigationObservationsCfg:
     @configclass
     class PolicyCfg(ObservationGroupCfg):
         joint_dummy = ObservationTermCfg(
-            func=lambda _: torch.tensor([1.0]).unsqueeze(0),
+            func=mdp.dummy_observation,
         )
 
     policy: PolicyCfg = PolicyCfg()

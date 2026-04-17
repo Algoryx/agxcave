@@ -1,6 +1,4 @@
 # Viktor Wiberg | viktor.wiberg@algoryx.com
-
-import torch  # TODO remove later
 import numpy as np
 
 from agxcave.agxenvs.utils.configclass import configclass
@@ -85,7 +83,7 @@ class ActionCfg:
 @configclass
 class GrapsingRewardsCfg:
     dummy = RewardTermCfg(
-        func=lambda _: torch.tensor(1),
+        func=mdp.dummy_reward,
         weight=1.0,
     )
 
