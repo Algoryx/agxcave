@@ -11,6 +11,7 @@ from agxcave.agxenvs.terrains import TerrainModel
 from agxcave.agxenvs.scene.materials.contact_material_cfg import (
     ContactMaterialParametersCfg,
     ContactMaterialCfg,
+    FrictionModelCfg,
     AssetMaterialRef,
     TerrainMaterialRef,
 )
@@ -44,11 +45,9 @@ class ContactMaterial:
     def _prepare_entity(
         self,
         entity_ref,
-    ) -> Tuple[agx.Material, Optional[Callable[[agx.ContactMaterial], None]]]:
+    ) -> agx.Material:
         """
-        Resolve a material reference and return the
-        (material, optional friction_fn as implemented by the articulation asset).
-        TODO Add support for BodyRef and GeometryRef
+        Resolve a material reference and return the material
         """
 
         if isinstance(entity_ref, AssetMaterialRef):
@@ -58,14 +57,13 @@ class ContactMaterial:
                     f"Asset {entity_ref.asset_name!r}: {asset} is not an Asset"
                 )
             mat = asset.get_material(entity_ref.asset_attribute)
-            friction = getattr(asset, "configure_friction_model", None)
-            return mat, friction
+            return mat
 
         if isinstance(entity_ref, TerrainMaterialRef):
             if self.terrain is None:
                 raise RuntimeError("Cannot get terrain material before generation")
             mat = self.terrain.get_material(entity_ref.variant)
-            return mat, None
+            return mat
 
         raise TypeError(
             f"Unsupported material-ref type {type(entity_ref).__name__!r}; "
@@ -76,8 +74,8 @@ class ContactMaterial:
         """
         Create or get the contact material and set up friction models.
         """
-        mat1, friction_handle1 = self._prepare_entity(self.cfg.entity1)
-        mat2, friction_handle2 = self._prepare_entity(self.cfg.entity2)
+        mat1 = self._prepare_entity(self.cfg.entity1)
+        mat2 = self._prepare_entity(self.cfg.entity2)
 
         factory = self.factories.get(self.cfg.mode)
         if factory is None:
@@ -92,11 +90,10 @@ class ContactMaterial:
                 f"No existing contact material between {mat1.getName()} and {mat2.getName()}"
             )
 
-        # assets like articulation may require special friction models, e.g. between
-        # tracks and terrain.
-        for friction_handle in (friction_handle1, friction_handle2):
-            if friction_handle:
-                friction_handle(cm)
+        if self.cfg.friction_model is not None:
+            fm_cfg = self.cfg.friction_model
+            model = fm_cfg.model(fm_cfg.solve)
+            cm.setFrictionModel(model)
 
         self.cm = cm
 

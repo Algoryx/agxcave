@@ -147,11 +147,6 @@ class Forwarder895(Articulation):
         # steering
         self.joint_interface.signals.send("articulation_hinge_velocity_input", -steering)
 
-    def configure_friction_model(self, cm: agx.ContactMaterial):
-        solve_type = agx.FrictionModel.DIRECT
-        model = agx.ScaleBoxFrictionModel(solve_type)
-        cm.setFrictionModel(model)
-
     def _setup_materials(self) -> Dict[str, agx.Material]:
         tire_material = self.bogies[0].tire_material
         return {"tool": self.tool.material, "tires": tire_material}

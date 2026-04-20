@@ -5,6 +5,8 @@ from typing import Literal, Tuple, TypeAlias
 from enum import IntEnum
 from dataclasses import MISSING
 
+import agx
+
 from agxcave.agxenvs.utils.configclass import configclass
 
 
@@ -67,12 +69,23 @@ class ContactMaterialParametersCfg:
     youngs_modulus: float | None = None
 
 
+# NOTE: There are a lot more options here
+friction_models = agx.ScaleBoxFrictionModel | agx.IterativeProjectedConeFriction
+
+
+@configclass
+class FrictionModelCfg:
+    model: type[friction_models] = agx.ScaleBoxFrictionModel
+    solve: agx.FrictionModel = agx.FrictionModel.DIRECT
+
+
 @configclass
 class ContactMaterialCfg:
     entity1: AssetMaterialRef | TerrainMaterialRef = MISSING
     entity2: AssetMaterialRef | TerrainMaterialRef = MISSING
 
     parameters: ContactMaterialParametersCfg = MISSING
+    friction_model: FrictionModelCfg | None = None
     mode: Literal["create", "configure"] = "configure"
 
     def __post_init__(self):
@@ -184,4 +197,5 @@ TOOL_LOG_CFG = ContactMaterialCfg(
         restitution              = 0.0,
         friction_coefficient     = 1.0,           # gritty sliding on soil
     ),
+    friction_model=FrictionModelCfg()
 )
