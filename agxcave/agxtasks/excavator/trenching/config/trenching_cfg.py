@@ -19,13 +19,15 @@ from agxcave.agxenvs.scene.materials.contact_material_cfg import (
 from agxcave.agxenvs.scene.materials.contact_material_cfg import (
     TOOL_TERRAIN_CFG,
     TOOL_PARTICLE_CFG,
-    TRACK_TERRAIN_CFG,
 )
 from agxcave.agxenvs.scene.materials.material import TerrainBulkPropertiesCfg
 from agxcave.agxenvs import mdp
 from agxcave.agxenvs.common import ViewerCfg
 from agxcave.agxenvs.sensors import HeightScannerCfg
-from agxcave.agxenvs.assets.KomatsuExcavator.komatsu_excavator_cfg import KOMATSU_EXCAVATOR_CFG
+from agxcave.agxenvs.assets.KomatsuExcavator.komatsu_excavator_cfg import (
+    KOMATSU_EXCAVATOR_CFG,
+    TRACK_TERRAIN_CFG,
+)
 from agxcave.agxtasks.excavator.mdp.actions.excavator_action_cfg import (
     ExcavatorJointVelocityActionCfg,
 )
@@ -94,7 +96,6 @@ class SceneCfg(InteractiveSceneCfg):
         debug_vis=True,
         update_terrain_heights_every="reset",
     )
-
 
 
 @configclass
@@ -225,7 +226,7 @@ class EventsCfg:
             "distance_range": (2.0, 4.5),
             "scanner_cfg": SceneEntityCfg(name="scanner2"),
             "height_above_range": [0.2, 0.2],
-            "angle_range": [-np.pi*0.2, -np.pi*0.2],
+            "angle_range": [-np.pi * 0.2, -np.pi * 0.2],
         },
     )
 
@@ -261,7 +262,7 @@ class RewardsCfg:
 
     slow_down_reward = RewardTermCfg(
         func=excavator_mdp.slow_down_reward,
-        weight=1.0/5,
+        weight=1.0 / 5,
         params={
             "robot_cfg": SceneEntityCfg("robot"),
             "terminal_bucket_height_range": [0.0, 0.8],
@@ -271,7 +272,7 @@ class RewardsCfg:
 
     bucket_angle_target_reward = RewardTermCfg(
         func=excavator_mdp.bucket_angle_target_reward,
-        weight=1.0/90,
+        weight=1.0 / 90,
         params={
             "robot_cfg": SceneEntityCfg("robot"),
             "terminal_bucket_height_range": [0.0, 0.8],
@@ -330,7 +331,6 @@ class RewardsCfg:
             "frame_name": f"{KOMATSU_EXCAVATOR_CFG.plx_model_name}.Bucket.G_ObserverBucketEdge",
         },
     )
-
 
 
 @configclass

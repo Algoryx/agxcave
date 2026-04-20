@@ -5,7 +5,11 @@ from agxcave.agxenvs.utils.configclass import configclass
 from agxcave.agxenvs.assets.openplx_cfg import OpenplxCfg
 from agxcave.agxenvs.common import ViewerCfg
 from agxcave.agxenvs.assets import ArticulationCfg
-from agxcave.agxenvs.assets.KomatsuExcavator.komatsu_excavator import KomatsuExcavator
+import agxcave.agxenvs.scene.materials.contact_material_cfg as cm_cfg
+from agxcave.agxenvs.assets.KomatsuExcavator.komatsu_excavator import (
+    KomatsuExcavator,
+    apply_track_friction_model,
+)
 from agxcave.agxenvs.control.controllers import (
     ImplicitJointControllerCfg,
     DelayedImplicitJointControllerCfg,
@@ -116,7 +120,7 @@ class KomatsuExcavatorCfg(ArticulationCfg):
         "boom_right_hinge_joint": (-0.22304134, 0.48563857, -0.00870497, -0.07801982, 0.01309348),
         "boom_left_hinge_joint": (-0.22304134, 0.48563857, -0.00870497, -0.07801982, 0.01309348),
         "arm_hinge_joint": (-0.7056808, 0.23935628, 0.74112597, 0.23927621, 0.02245433),
-        "bucket_curl_hinge_joint": (0.00346087, -0.43516196, 0.05515209, 0.0906984,  0.01771411),
+        "bucket_curl_hinge_joint": (0.00346087, -0.43516196, 0.05515209, 0.0906984, 0.01771411),
     }
 
     def set_model(self, model_name: ExcavatorControlModels) -> None:
@@ -159,3 +163,23 @@ VIEWER_CABIN_CFG = ViewerCfg(
     fov=80,
 )
 """ Camera configuration for a view from the cabin, like an operator would see it. """
+
+
+TRACK_TERRAIN_CFG = cm_cfg.ContactMaterialCfg(
+    entity1=cm_cfg.AssetMaterialRef(asset_name="robot", asset_attribute="tracks"),
+    entity2=cm_cfg.TerrainMaterialRef(variant="terrain"),
+    parameters=cm_cfg.ContactMaterialParametersCfg(
+        restitution=0.0,
+        friction_coefficient=(
+            (1.0, cm_cfg.ParamDirection.PRIMARY_DIRECTION),
+            (0.25, cm_cfg.ParamDirection.SECONDARY_DIRECTION),
+        ),
+        surface_viscosity=(
+            (1e-6, cm_cfg.ParamDirection.PRIMARY_DIRECTION),
+            (6.0e-6, cm_cfg.ParamDirection.SECONDARY_DIRECTION),
+        ),
+    ),
+    mode="create",
+    friction_model=cm_cfg.FrictionModelCfg(custom=apply_track_friction_model),
+)
+""" Contact material for track-terrain, which requires a custom friction model """

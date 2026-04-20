@@ -14,6 +14,7 @@ from agxcave.agxenvs.assets.KomatsuExcavator.komatsu_excavator import KomatsuExc
 from agxcave.agxenvs.assets.KomatsuExcavator.komatsu_excavator_cfg import (
     KOMATSU_EXCAVATOR_CFG,
     VIEWER_CABIN_CFG,
+    TRACK_TERRAIN_CFG
 )
 from agxcave.agxenvs.utils.configclass import configclass
 from agxcave.agxenvs.scene import InteractiveSceneCfg
@@ -25,7 +26,6 @@ from agxcave.agxenvs.terrains.artificial_terrains_cfg import MountansInHorizonCf
 from agxcave.agxenvs.scene.materials.contact_material_cfg import (
     TOOL_TERRAIN_CFG,
     TOOL_PARTICLE_CFG,
-    TRACK_TERRAIN_CFG,
 )
 
 from scripts.excavator_model.joint_overlay import JointOverlay

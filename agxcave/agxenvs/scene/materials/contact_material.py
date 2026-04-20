@@ -1,6 +1,4 @@
-# Viktor Wiberg | viktor.wiberg@algoryx.com
-
-from typing import Callable, Optional, Tuple
+from typing import Callable
 
 import agx
 import agxSDK
@@ -10,8 +8,8 @@ from agxcave.agxenvs.terrains import TerrainModel
 
 from agxcave.agxenvs.scene.materials.contact_material_cfg import (
     ContactMaterialParametersCfg,
-    ContactMaterialCfg,
     FrictionModelCfg,
+    ContactMaterialCfg,
     AssetMaterialRef,
     TerrainMaterialRef,
 )
@@ -40,14 +38,14 @@ class ContactMaterial:
             "configure": self.mgr.getContactMaterial,
             "create": self.mgr.getOrCreateContactMaterial,
         }
-        self.cm: Optional[agx.ContactMaterial] = None
+        self.cm: agx.ContactMaterial | None = None
 
     def _prepare_entity(
         self,
-        entity_ref,
-    ) -> agx.Material:
+        entity_ref: AssetMaterialRef | TerrainMaterialRef,
+    ) -> tuple[AssetBase | None, agx.Material]:
         """
-        Resolve a material reference and return the material
+        Resolve a material reference and return the owning asset and material.
         """
 
         if isinstance(entity_ref, AssetMaterialRef):
@@ -56,14 +54,12 @@ class ContactMaterial:
                 raise TypeError(
                     f"Asset {entity_ref.asset_name!r}: {asset} is not an Asset"
                 )
-            mat = asset.get_material(entity_ref.asset_attribute)
-            return mat
+            return asset, asset.get_material(entity_ref.asset_attribute)
 
         if isinstance(entity_ref, TerrainMaterialRef):
             if self.terrain is None:
                 raise RuntimeError("Cannot get terrain material before generation")
-            mat = self.terrain.get_material(entity_ref.variant)
-            return mat
+            return None, self.terrain.get_material(entity_ref.variant)
 
         raise TypeError(
             f"Unsupported material-ref type {type(entity_ref).__name__!r}; "
@@ -74,8 +70,8 @@ class ContactMaterial:
         """
         Create or get the contact material and set up friction models.
         """
-        mat1 = self._prepare_entity(self.cfg.entity1)
-        mat2 = self._prepare_entity(self.cfg.entity2)
+        asset1, mat1 = self._prepare_entity(self.cfg.entity1)
+        _, mat2 = self._prepare_entity(self.cfg.entity2)
 
         factory = self.factories.get(self.cfg.mode)
         if factory is None:
@@ -91,9 +87,7 @@ class ContactMaterial:
             )
 
         if self.cfg.friction_model is not None:
-            fm_cfg = self.cfg.friction_model
-            model = fm_cfg.model(fm_cfg.solve)
-            cm.setFrictionModel(model)
+            set_friction_model(cm, self.cfg.friction_model, asset1)
 
         self.cm = cm
 
@@ -106,3 +100,17 @@ class ContactMaterial:
             raise RuntimeError("ContactMaterial.setup() must be called first")
         cfg: ContactMaterialParametersCfg = self.cfg.parameters
         set_material_parameters_from_cfg(cfg, self.cm)
+
+
+def set_friction_model(
+    cm: agx.ContactMaterial,
+    fm_cfg: FrictionModelCfg,
+    asset: AssetBase | None,
+) -> None:
+    if fm_cfg.custom is not None:
+        assert asset is not None
+        fm_cfg.custom(asset, cm)
+        return
+
+    model = fm_cfg.model(fm_cfg.solve)
+    cm.setFrictionModel(model)
