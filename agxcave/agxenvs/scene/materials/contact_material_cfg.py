@@ -1,14 +1,13 @@
 # Viktor Wiberg | viktor.wiberg@algoryx.com
 
 from __future__ import annotations
-from typing import Literal, Tuple, TypeAlias, Callable
+from typing import Any, Literal, Tuple, TypeAlias, Callable
 from enum import IntEnum
 from dataclasses import MISSING
 
 import agx
 
 from agxcave.agxenvs.utils.configclass import configclass
-from agxcave.agxenvs.assets.asset_base import AssetBase
 
 
 TerrainMaterialVariant = Literal["terrain", "particle"]
@@ -76,9 +75,14 @@ friction_models = agx.ScaleBoxFrictionModel | agx.IterativeProjectedConeFriction
 
 @configclass
 class FrictionModelCfg:
+    """Friction model setup for a contact material."""
+
     model: type[friction_models] = agx.ScaleBoxFrictionModel
     solve: agx.FrictionModel = agx.FrictionModel.DIRECT
-    custom: Callable[[AssetBase, agx.ContactMaterial], None] | None = None
+
+    # Rare escape hatch for scene-dependent friction models.
+    factory: Callable[..., agx.FrictionModel] | None = None
+    params: dict[str, Any] = dict()
 
 
 @configclass

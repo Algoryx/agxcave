@@ -104,7 +104,7 @@ class InteractiveScene:
             raise RuntimeError("Cannot setup contact material without sim.")
         # Loop through configs and delegate to ContactMaterial class
         for name, cfg in self.contact_material_cfgs.items():
-            handler = ContactMaterial(cfg, self.sim, self.terrain, self.get_asset)
+            handler = ContactMaterial(cfg, self.sim, self)
             handler.setup()
             handler.apply_parameters()
             self.contact_materials[name] = handler

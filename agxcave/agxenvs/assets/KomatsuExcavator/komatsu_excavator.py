@@ -28,6 +28,7 @@ from agxcave.agxenvs.control import JointInterface
 
 if TYPE_CHECKING:
     from agxcave.agxenvs.assets.KomatsuExcavator.komatsu_excavator_cfg import KomatsuExcavatorCfg
+    from agxcave.agxenvs.scene.interactive_scene import InteractiveScene
 
 logger = logging.getLogger(__name__)
 
@@ -376,21 +377,27 @@ class KomatsuExcavator(Articulation):
         return self.imu.get_position().z() - approximate_IMU_height
 
 
-def apply_track_friction_model(asset: AssetBase, cm: agx.ContactMaterial) -> None:
+def create_track_friction_model(
+    scene: InteractiveScene,
+    asset_name: str,
+    ref_body_name: str,
+    primary_direction: tuple[float, float, float] = (0.0, 1.0, 0.0),
+    mass_scale: float = 0.5,
+    solve_type: agx.FrictionModel = agx.FrictionModel.DIRECT,
+    scale_with_depth: bool = False,
+) -> agx.ConstantNormalForceOrientedBoxFrictionModel:
+    asset = scene.assets.get(asset_name)
     if not isinstance(asset, KomatsuExcavator):
         raise TypeError(f"Expected KomatsuExcavator, got {type(asset).__name__}")
 
-    excavator = asset
-    half_mass = 0.5 * excavator.get_mass()
-    # The body the tracks are attached to should be the reference: UnderCarriage
-    uc = excavator.assembly.getRigidBody(f"{excavator.cfg.plx_model_name}.UnderCarriage")
-    ref_frame = uc.getFrame()  # type: ignore
+    body = asset.assembly.getRigidBody(f"{asset.cfg.plx_model_name}.{ref_body_name}")
+    if body is None:
+        raise RuntimeError(f"Rigid body {ref_body_name!r} not found on {asset_name!r}")
 
-    primary_direction = agx.Vec3.Y_AXIS()
-    solve_type = agx.FrictionModel.DIRECT
-    scale_with_depth = False
-
-    model = agx.ConstantNormalForceOrientedBoxFrictionModel(
-        half_mass, ref_frame, primary_direction, solve_type, scale_with_depth
+    return agx.ConstantNormalForceOrientedBoxFrictionModel(
+        mass_scale * asset.get_mass(),
+        body.getFrame(),  # type: ignore[arg-type]
+        agx.Vec3(*primary_direction),
+        solve_type,
+        scale_with_depth,
     )
-    cm.setFrictionModel(model)

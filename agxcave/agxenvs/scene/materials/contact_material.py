@@ -1,10 +1,10 @@
-from typing import Callable
+from __future__ import annotations
+from typing import TYPE_CHECKING
 
 import agx
 import agxSDK
 
 from agxcave.agxenvs.assets.asset_base import AssetBase
-from agxcave.agxenvs.terrains import TerrainModel
 
 from agxcave.agxenvs.scene.materials.contact_material_cfg import (
     ContactMaterialParametersCfg,
@@ -15,6 +15,9 @@ from agxcave.agxenvs.scene.materials.contact_material_cfg import (
 )
 from agxcave.agxenvs.scene.materials.material import set_material_parameters_from_cfg
 
+if TYPE_CHECKING:
+    from agxcave.agxenvs.scene.interactive_scene import InteractiveScene
+
 class ContactMaterial:
     """
     Creates/configures a contact material between two entities.
@@ -24,15 +27,11 @@ class ContactMaterial:
         self,
         cfg: ContactMaterialCfg,
         sim: agxSDK.Simulation,
-        terrain: TerrainModel | None,
-        get_asset: Callable[[str], object],
+        scene: InteractiveScene,
     ):
-        if not sim:
-            raise RuntimeError("Cannot setup contact materials without sim")
         self.cfg = cfg
         self.sim = sim
-        self.terrain = terrain
-        self.get_asset = get_asset
+        self.scene = scene
         self.mgr = sim.getMaterialManager()
         self.factories = {
             "configure": self.mgr.getContactMaterial,
@@ -43,23 +42,23 @@ class ContactMaterial:
     def _prepare_entity(
         self,
         entity_ref: AssetMaterialRef | TerrainMaterialRef,
-    ) -> tuple[AssetBase | None, agx.Material]:
+    ) -> agx.Material:
         """
-        Resolve a material reference and return the owning asset and material.
+        Resolve a material reference and return the material.
         """
 
         if isinstance(entity_ref, AssetMaterialRef):
-            asset = self.get_asset(entity_ref.asset_name)
+            asset = self.scene.get_asset(entity_ref.asset_name)
             if not isinstance(asset, AssetBase):
                 raise TypeError(
                     f"Asset {entity_ref.asset_name!r}: {asset} is not an Asset"
                 )
-            return asset, asset.get_material(entity_ref.asset_attribute)
+            return asset.get_material(entity_ref.asset_attribute)
 
         if isinstance(entity_ref, TerrainMaterialRef):
-            if self.terrain is None:
+            if self.scene.terrain is None:
                 raise RuntimeError("Cannot get terrain material before generation")
-            return None, self.terrain.get_material(entity_ref.variant)
+            return self.scene.terrain.get_material(entity_ref.variant)
 
         raise TypeError(
             f"Unsupported material-ref type {type(entity_ref).__name__!r}; "
@@ -70,16 +69,10 @@ class ContactMaterial:
         """
         Create or get the contact material and set up friction models.
         """
-        asset1, mat1 = self._prepare_entity(self.cfg.entity1)
-        _, mat2 = self._prepare_entity(self.cfg.entity2)
+        mat1 = self._prepare_entity(self.cfg.entity1)
+        mat2 = self._prepare_entity(self.cfg.entity2)
 
-        factory = self.factories.get(self.cfg.mode)
-        if factory is None:
-            valid = ", ".join(f"'{mode}'" for mode in self.factories)
-            raise ValueError(
-                f"Invalid contact material mode {self.cfg.mode!r}; expected one of {valid}"
-            )
-
+        factory = self.factories[self.cfg.mode]
         cm = factory(mat1, mat2)
         if cm is None:
             raise RuntimeError(
@@ -87,7 +80,7 @@ class ContactMaterial:
             )
 
         if self.cfg.friction_model is not None:
-            set_friction_model(cm, self.cfg.friction_model, asset1)
+            set_friction_model(cm, self.cfg.friction_model, self.scene)
 
         self.cm = cm
 
@@ -105,11 +98,10 @@ class ContactMaterial:
 def set_friction_model(
     cm: agx.ContactMaterial,
     fm_cfg: FrictionModelCfg,
-    asset: AssetBase | None,
+    scene: InteractiveScene,
 ) -> None:
-    if fm_cfg.custom is not None:
-        assert asset is not None
-        fm_cfg.custom(asset, cm)
+    if fm_cfg.factory is not None:
+        cm.setFrictionModel(fm_cfg.factory(scene, **fm_cfg.params))
         return
 
     model = fm_cfg.model(fm_cfg.solve)

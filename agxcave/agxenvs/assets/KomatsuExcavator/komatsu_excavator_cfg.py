@@ -8,7 +8,7 @@ from agxcave.agxenvs.assets import ArticulationCfg
 import agxcave.agxenvs.scene.materials.contact_material_cfg as cm_cfg
 from agxcave.agxenvs.assets.KomatsuExcavator.komatsu_excavator import (
     KomatsuExcavator,
-    apply_track_friction_model,
+    create_track_friction_model,
 )
 from agxcave.agxenvs.control.controllers import (
     ImplicitJointControllerCfg,
@@ -180,6 +180,12 @@ TRACK_TERRAIN_CFG = cm_cfg.ContactMaterialCfg(
         ),
     ),
     mode="create",
-    friction_model=cm_cfg.FrictionModelCfg(custom=apply_track_friction_model),
+    friction_model=cm_cfg.FrictionModelCfg(
+        factory=create_track_friction_model,
+        params={
+            "asset_name": "robot",
+            "ref_body_name": "UnderCarriage",
+        },
+    ),
 )
 """ Contact material for track-terrain, which requires a custom friction model """
