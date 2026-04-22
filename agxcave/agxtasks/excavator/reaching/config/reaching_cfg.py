@@ -5,17 +5,19 @@ from agxcave.agxenvs.managers import EventTermCfg
 from agxcave.agxenvs.managers import ObservationTermCfg, ObservationGroupCfg
 from agxcave.agxenvs.managers import TerminationTermCfg
 from agxcave.agxenvs.managers import CurriculumTermCfg
-from agxcave.agxtasks.excavator.mdp.actions.excavator_action_cfg import ExcavatorJointVelocityActionCfg
+from agxcave.agxtasks.excavator.mdp.actions.excavator_action_cfg import (
+    ExcavatorJointVelocityActionCfg,
+)
 from agxcave.agxenvs.mdp import UniformPositionCommandCfg
 from agxcave.agxenvs.managers.scene_entity_cfg import SceneEntityCfg
 from agxcave.agxenvs.sim import SimulationCfg
 from agxcave.agxenvs.scene import InteractiveSceneCfg
-from agxcave.agxenvs.scene.materials.contact_material_cfg import (
-    TOOL_TERRAIN_CFG,
+from agxcave.agxenvs.scene.materials.contact_material_cfg import TOOL_TERRAIN_CFG
+from agxcave.agxenvs.common import ViewerCfg
+from agxcave.agxenvs.assets.KomatsuExcavator.komatsu_excavator_cfg import (
+    KOMATSU_EXCAVATOR_CFG,
     TRACK_TERRAIN_CFG,
 )
-from agxcave.agxenvs.common import ViewerCfg
-from agxcave.agxenvs.assets.KomatsuExcavator.komatsu_excavator_cfg import KOMATSU_EXCAVATOR_CFG
 from agxcave.agxenvs.terrains import TerrainModelCfg
 from agxcave.agxtasks.excavator import mdp
 
@@ -23,6 +25,7 @@ from agxcave.agxtasks.excavator import mdp
 # ─────────────────────────────────────────────────────────────────────────────
 # Scene
 # ─────────────────────────────────────────────────────────────────────────────
+
 
 @configclass
 class SceneCfg(InteractiveSceneCfg):
@@ -49,6 +52,7 @@ class SceneCfg(InteractiveSceneCfg):
 # ─────────────────────────────────────────────────────────────────────────────
 # Actions  (4-DoF: boom, arm, bucket_curl, cabin slew)
 # ─────────────────────────────────────────────────────────────────────────────
+
 
 @configclass
 class ActionCfg:
@@ -77,6 +81,7 @@ class ActionCfg:
 # ─────────────────────────────────────────────────────────────────────────────
 # Observations
 # ─────────────────────────────────────────────────────────────────────────────
+
 
 @configclass
 class ObservationsCfg:
@@ -136,6 +141,7 @@ class ObservationsCfg:
 # Rewards  (inspired by IsaacLab reach_env_cfg)
 # ─────────────────────────────────────────────────────────────────────────────
 
+
 @configclass
 class RewardsCfg:
     # Coarse tracking: raw L2 distance with negative weight — always penalises distance.
@@ -186,6 +192,7 @@ class RewardsCfg:
 # Terminations
 # ─────────────────────────────────────────────────────────────────────────────
 
+
 @configclass
 class TerminationsCfg:
     # Episode timeout (truncation) — 1000 steps, 3 goals per episode
@@ -208,6 +215,7 @@ class TerminationsCfg:
 # ─────────────────────────────────────────────────────────────────────────────
 # Commands & Events
 # ─────────────────────────────────────────────────────────────────────────────
+
 
 @configclass
 class CommandsCfg:
@@ -245,6 +253,7 @@ class EventsCfg:
 # Curriculum
 # ─────────────────────────────────────────────────────────────────────────────
 
+
 @configclass
 class CurriculumCfg:
     # Gradually tighten the smooth-movement penalty (mirrors IsaacLab's action-rate curriculum)
@@ -271,6 +280,7 @@ class CurriculumCfg:
 # Main env config (4-DoF: boom, arm, bucket_curl, slew — 3D reaching)
 # ─────────────────────────────────────────────────────────────────────────────
 
+
 @configclass
 class ExcavatorReachEnvCfg(ManagerBasedEnvCfg):
     sim: SimulationCfg = SimulationCfg(dt=1 / 60, headless=False)
@@ -289,13 +299,19 @@ class ExcavatorReachEnvCfg(ManagerBasedEnvCfg):
 # Easy variant: 3-DoF (boom, arm, bucket_curl) — 2D reaching in the arm plane
 # ─────────────────────────────────────────────────────────────────────────────
 
+
 @configclass
 class ActionEasyCfg:
     """3-DoF action space: boom + arm + bucket_curl (no cabin rotation)."""
+
     joint_actions = ExcavatorJointVelocityActionCfg(
         asset_name="robot",
         joint_names=("boom_left_hinge_joint", "arm_hinge_joint", "bucket_curl_hinge_joint"),
-        scale={"boom_left_hinge_joint": 0.1, "arm_hinge_joint": 0.1, "bucket_curl_hinge_joint": 0.1},
+        scale={
+            "boom_left_hinge_joint": 0.1,
+            "arm_hinge_joint": 0.1,
+            "bucket_curl_hinge_joint": 0.1,
+        },
         clip={"boom_left_hinge_joint": (-0.5, 0.5), "arm_hinge_joint": (-0.5, 0.5)},
     )
 
@@ -358,6 +374,7 @@ class ExcavatorReachEasyEnvCfg(ExcavatorReachEnvCfg):
       - 600-step episodes with 200-step goal resampling
       - No curriculum
     """
+
     actions: ActionEasyCfg = ActionEasyCfg()
     observations: ObservationsEasyCfg = ObservationsEasyCfg()
 

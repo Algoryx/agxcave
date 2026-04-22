@@ -1,9 +1,11 @@
 # Viktor Wiberg | viktor.wiberg@algoryx.com
 
 from __future__ import annotations
-from typing import Literal, Tuple, TypeAlias
+from typing import Any, Literal, Tuple, TypeAlias, Callable
 from enum import IntEnum
 from dataclasses import MISSING
+
+import agx
 
 from agxcave.agxenvs.utils.configclass import configclass
 
@@ -67,18 +69,30 @@ class ContactMaterialParametersCfg:
     youngs_modulus: float | None = None
 
 
+# NOTE: There are a lot more options here
+friction_models = agx.ScaleBoxFrictionModel | agx.IterativeProjectedConeFriction
+
+
+@configclass
+class FrictionModelCfg:
+    """Friction model setup for a contact material."""
+
+    model: type[friction_models] = agx.ScaleBoxFrictionModel
+    solve: agx.FrictionModel = agx.FrictionModel.DIRECT
+
+    # Rare escape hatch for scene-dependent friction models.
+    factory: Callable[..., agx.FrictionModel] | None = None
+    params: dict[str, Any] = dict()
+
+
 @configclass
 class ContactMaterialCfg:
-    entity1: AssetMaterialRef | TerrainMaterialRef = MISSING
+    entity1: AssetMaterialRef = MISSING
     entity2: AssetMaterialRef | TerrainMaterialRef = MISSING
 
     parameters: ContactMaterialParametersCfg = MISSING
+    friction_model: FrictionModelCfg | None = None
     mode: Literal["create", "configure"] = "configure"
-
-    def __post_init__(self):
-        # simple sanity: you can never do terrain↔terrain
-        if all(isinstance(e, TerrainMaterialRef) for e in (self.entity1, self.entity2)):
-            raise ValueError("ContactMaterial between two terrains is not supported")
 
 
 # ------------ some default contact materials that rarely needs modification ----------
@@ -106,23 +120,6 @@ TOOL_PARTICLE_CFG = ContactMaterialCfg(
     ),
 )
 
-TRACK_TERRAIN_CFG = ContactMaterialCfg(
-    entity1=AssetMaterialRef(asset_name="robot", asset_attribute="tracks"),
-    entity2=TerrainMaterialRef(variant="terrain"),
-    parameters=ContactMaterialParametersCfg(
-        restitution=0.0,
-        friction_coefficient=(
-            (1.0, ParamDirection.PRIMARY_DIRECTION),
-            (0.25, ParamDirection.SECONDARY_DIRECTION),
-        ),
-        surface_viscosity=(
-            (1e-6, ParamDirection.PRIMARY_DIRECTION),
-            (6.0e-6, ParamDirection.SECONDARY_DIRECTION),
-        ),
-    ),
-    mode="create",  # because this CM is not set up in the OpenPLX scene
-)
-
 
 TIRE_TERRAIN_CFG = ContactMaterialCfg(
     entity1=AssetMaterialRef(asset_name="robot", asset_attribute="tires"),
@@ -135,6 +132,7 @@ TIRE_TERRAIN_CFG = ContactMaterialCfg(
         ),
     ),
     mode="create",  # because this CM is not set up in the OpenPLX scene
+    friction_model=FrictionModelCfg()
 )
 
 
@@ -149,6 +147,7 @@ STONE_TERRAIN_CFG = ContactMaterialCfg(
         friction_coefficient     = 0.8,           # gritty sliding on soil
         rolling_resistance_coefficient = 0.2,     # stops endless rolling
     ),
+    friction_model=FrictionModelCfg()
 )
 
 # Stone ↔ loose soil particles
@@ -173,6 +172,7 @@ LOG_TERRAIN_CFG = ContactMaterialCfg(
         friction_coefficient     = 1.0,           # gritty sliding on soil
         rolling_resistance_coefficient = 1.0,     # stops endless rolling
     ),
+    friction_model=FrictionModelCfg()
 )
 
 TOOL_LOG_CFG = ContactMaterialCfg(
@@ -184,4 +184,5 @@ TOOL_LOG_CFG = ContactMaterialCfg(
         restitution              = 0.0,
         friction_coefficient     = 1.0,           # gritty sliding on soil
     ),
+    friction_model=FrictionModelCfg()
 )

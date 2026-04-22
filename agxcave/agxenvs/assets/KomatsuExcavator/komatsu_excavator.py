@@ -19,6 +19,7 @@ import agxControl
 import agxVehicle
 
 from agxPythonModules.utils.environment import simulation, application, root
+from agxcave.agxenvs.assets.asset_base import AssetBase
 from agxcave.agxenvs.assets.articulation import Articulation, EndEffector
 from agxcave.agxenvs.assets.articulation import reset_bodies, reset_constraints
 from agxcave.agxenvs.assets.inertial_measurement_unit import InertialMeasurementUnit
@@ -27,6 +28,7 @@ from agxcave.agxenvs.control import JointInterface
 
 if TYPE_CHECKING:
     from agxcave.agxenvs.assets.KomatsuExcavator.komatsu_excavator_cfg import KomatsuExcavatorCfg
+    from agxcave.agxenvs.scene.interactive_scene import InteractiveScene
 
 logger = logging.getLogger(__name__)
 
@@ -246,22 +248,6 @@ class KomatsuExcavator(Articulation):
 
         return agxModel.SerialKinematicChain(sim, under_carriage, last_link, offset)
 
-
-    def configure_friction_model(self, cm: agx.ContactMaterial):
-        half_mass = 0.5 * self.get_mass()
-        # The body the tracks are attached to should be the reference: UnderCarriage
-        uc = self._assembly.getRigidBody(f"{self.cfg.plx_model_name}.UnderCarriage")
-        ref_frame = uc.getFrame()  # type: ignore
-
-        primary_direction = agx.Vec3.Y_AXIS()
-        solve_type = agx.FrictionModel.DIRECT
-        scale_with_depth = False
-
-        model = agx.ConstantNormalForceOrientedBoxFrictionModel(
-            half_mass, ref_frame, primary_direction, solve_type, scale_with_depth
-        )
-        cm.setFrictionModel(model)
-
     def _setup_tracks(self):
         # [0.001].scale in the name scales the obj mesh
         shoe_visual_data = agxOSG.readNodeFile(
@@ -389,3 +375,29 @@ class KomatsuExcavator(Articulation):
         """
         approximate_IMU_height = 1.4859372405066245
         return self.imu.get_position().z() - approximate_IMU_height
+
+
+def create_track_friction_model(
+    scene: InteractiveScene,
+    asset_name: str,
+    ref_body_name: str,
+    primary_direction: tuple[float, float, float] = (0.0, 1.0, 0.0),
+    mass_scale: float = 0.5,
+    solve_type: agx.FrictionModel = agx.FrictionModel.DIRECT,
+    scale_with_depth: bool = False,
+) -> agx.ConstantNormalForceOrientedBoxFrictionModel:
+    asset = scene.assets.get(asset_name)
+    if not isinstance(asset, KomatsuExcavator):
+        raise TypeError(f"Expected KomatsuExcavator, got {type(asset).__name__}")
+
+    body = asset.assembly.getRigidBody(f"{asset.cfg.plx_model_name}.{ref_body_name}")
+    if body is None:
+        raise RuntimeError(f"Rigid body {ref_body_name!r} not found on {asset_name!r}")
+
+    return agx.ConstantNormalForceOrientedBoxFrictionModel(
+        mass_scale * asset.get_mass(),
+        body.getFrame(),  # type: ignore[arg-type]
+        agx.Vec3(*primary_direction),
+        solve_type,
+        scale_with_depth,
+    )

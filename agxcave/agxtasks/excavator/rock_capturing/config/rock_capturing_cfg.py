@@ -18,13 +18,13 @@ from agxcave.agxenvs.scene import InteractiveSceneCfg
 from agxcave.agxenvs.scene.materials.contact_material_cfg import (
     TOOL_TERRAIN_CFG,
     TOOL_PARTICLE_CFG,
-    TRACK_TERRAIN_CFG,
     STONE_TERRAIN_CFG,
     STONE_PARTICLE_CFG,
 )
 from agxcave.agxenvs.common import ViewerCfg
 from agxcave.agxenvs.assets.KomatsuExcavator.komatsu_excavator_cfg import (
     HINGE_KOMATSU_EXCAVATOR_CFG,
+    TRACK_TERRAIN_CFG
 )
 
 # NOTE Use this for an operator view from the cabin
