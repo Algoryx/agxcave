@@ -5,11 +5,11 @@
 import os
 import sys
 import argparse
-from datetime import datetime
-import multiprocessing as mp
 import torch
 import numpy as np
 import gymnasium as gym
+from datetime import datetime
+import multiprocessing as mp
 from safe_rl.runners import OnPolicyRunner, OffPolicyRunner
 
 from agxcave.agxenvs.utils.hydra_utils import hydra_task_config
@@ -20,12 +20,13 @@ import agxcave.agxtasks  # noqa: F401 - task registration
 AGENT_ENTRY_POINTS = {
     "ppo": "saferl_cfg_entry_point",
     "sac": "saferl_sac_cfg_entry_point",
+    "p3o": "saferl_p3o_cfg_entry_point",
 }
 
 
 def add_training_args(parser):
     parser.add_argument("--task", type=str, default=None, help="Name of the task.")
-    parser.add_argument("--algorithm", type=str, default="ppo", choices=["ppo", "sac"],
+    parser.add_argument("--algorithm", type=str, default="ppo", choices=["ppo", "sac", "p3o"],
                         help="RL algorithm to use (default: ppo)")
     parser.add_argument("--num_envs", type=int, default=None, help="Number of environments.")
     parser.add_argument("--device", type=str, default=None, help="Device for training (cpu/cuda)")
@@ -150,6 +151,9 @@ def main(env_cfg, agent_cfg):
     if args_cli.logger in {"wandb", "neptune"} and args_cli.log_project_name:
         agent_cfg.wandb_project = args_cli.log_project_name
         agent_cfg.neptune_project = args_cli.log_project_name
+    if agent_cfg.logger == "wandb":
+        tags = [task_name, algorithm, f"seed{agent_cfg.seed}"]
+        os.environ["WANDB_TAGS"] = ",".join(tags)
 
     print("[INFO] Configuration:")
     print(f"  - Task: {task_name}")
@@ -200,19 +204,9 @@ def main(env_cfg, agent_cfg):
             env, agent_cfg.to_dict(), log_dir=log_dir, device=agent_cfg.device
         )
 
-    if args_cli.resume:
-        if not args_cli.load_run:
-            raise ValueError("--resume requires --load_run.")
-        if args_cli.checkpoint is None:
-            raise ValueError("--resume requires --checkpoint.")
-
-        resume_dir = os.path.join("logs", "saferl", task_name, algorithm, args_cli.load_run)
-        checkpoint_path = os.path.join(resume_dir, f"model_{args_cli.checkpoint}.pt")
-        if not os.path.exists(checkpoint_path):
-            raise FileNotFoundError(f"Checkpoint file not found: {checkpoint_path}")
-
-        print(f"[INFO] Resuming from checkpoint: {checkpoint_path}")
-        runner.load(checkpoint_path)
+    if args_cli.resume and args_cli.checkpoint:
+        print(f"[INFO] Resuming from checkpoint: {args_cli.checkpoint}")
+        runner.load(args_cli.checkpoint)
 
     runner.learn(
         num_learning_iterations=agent_cfg.max_iterations,
