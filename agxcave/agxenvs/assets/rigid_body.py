@@ -8,11 +8,11 @@ import agx
 import agxSDK
 import agxCollide
 import agxUtil
-import agxIO
 import agxOSG
 from agxPythonModules.utils.environment import root, simulation
 
 from agxcave.agxenvs.assets.asset_base import AssetBase
+from agxcave.agxenvs.scene.materials.material import apply_material
 
 if TYPE_CHECKING:
     from .rigid_body_cfg import (
@@ -28,13 +28,15 @@ if TYPE_CHECKING:
 class RigidBody(AssetBase, ABC):
     """Rigid body asset backed by a single agx.RigidBody."""
 
+    cfg: RigidBodyCfg
+
     def _initialize_impl(self) -> None:
         sim = simulation()
 
         geom = self._build_geometry()
 
         mm: agxSDK.MaterialManager = simulation().getMaterialManager()
-        self._mat: agx.Material = mm.getMaterial(self.cfg.material_name)
+        self._mat: agx.Material = mm.getMaterial(self.cfg.material_name)  # type: ignore
         if self._mat is None:
             self._mat = agx.Material(self.cfg.material_name)
         self._mat.getBulkMaterial().setDensity(self.cfg.density)
@@ -49,6 +51,7 @@ class RigidBody(AssetBase, ABC):
 
         body.setVelocity(agx.Vec3(*self.cfg.init_state.lin_vel))
         body.setAngularVelocity(agx.Vec3(*self.cfg.init_state.ang_vel))
+        apply_material(self._mat, body)
 
         self._body = body
         sim.add(self._body)
