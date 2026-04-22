@@ -70,6 +70,10 @@ class Articulation(AssetBase):
     def openplx_result(self) -> agxOpenPLX.LoadResult:
         return self._openplx_result
 
+    @property
+    def assembly(self) -> agxSDK.Assembly:
+        return self._assembly
+
     def get_material(self, ref: str | None = None) -> agx.Material:
         assert ref is not None
         return self.materials[ref]
