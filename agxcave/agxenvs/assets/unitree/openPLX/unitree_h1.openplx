@@ -377,8 +377,6 @@ SceneUnitreeH1Tool is Physics3D.System:
 # SceneUnitreeH1ToolPositionControl is SceneUnitreeH1Tool:
 #    unitreeH1 becomes UnitreeH1ToolPositionControl
 
-# note: apparently the following NEEDS to be the last one defined in the file because openplx processes the scenes fro, the bottom and if this is the scene we actually load in signal.py. But this is weird. I might need to find a better solution.
-
 SceneUnitreeH1ToolTorqueControl is SceneUnitreeH1Tool:
     unitreeH1 becomes UnitreeH1ToolTorqueControl
     with H1SignalInterfaceTrait

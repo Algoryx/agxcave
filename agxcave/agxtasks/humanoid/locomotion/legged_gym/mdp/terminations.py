@@ -1,7 +1,7 @@
 import torch
 from agxcave.agxenvs.manager_based_env import ManagerBasedEnv
 from agxcave.agxenvs.managers.scene_entity_cfg import SceneEntityCfg
-from agxcave.agxenvs.assets.Humanoid.humanoid import Humanoid
+from agxcave.agxenvs.assets.unitree.unitree import UnitreeH1
 
 def base_height(
     env: ManagerBasedEnv, 
@@ -10,7 +10,7 @@ def base_height(
 ) -> torch.Tensor:
     """Terminate when the robot's base falls too far from the origin."""
 
-    robot: Humanoid = env.scene.assets[robot_cfg.name]
+    robot: UnitreeH1 = env.scene.assets[robot_cfg.name]
     
     # Get absolute Z of the pelvis
     pelvis_z = robot.ref_body.getPosition().z()

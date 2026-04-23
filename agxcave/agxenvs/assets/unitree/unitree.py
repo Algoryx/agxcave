@@ -7,10 +7,10 @@ from typing import TYPE_CHECKING
 import torch
 
 if TYPE_CHECKING:
-    from agxcave.agxenvs.assets.Humanoid.humanoid_cfg import HumanoidCfg
+    from agxcave.agxenvs.assets.unitree.unitree_cfg import UnitreeH1Cfg
 
-class Humanoid(Articulation):
-    cfg: 'HumanoidCfg'
+class UnitreeH1(Articulation):
+    cfg: 'UnitreeH1Cfg'
     joint_interface: JointInterface
 
     def __init__(self, cfg):

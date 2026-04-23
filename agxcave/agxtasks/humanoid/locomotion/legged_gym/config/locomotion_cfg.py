@@ -8,22 +8,20 @@ from agxcave.agxenvs.managers import ObservationTermCfg, ObservationGroupCfg
 from agxcave.agxenvs import mdp as core_mdp
 
 # Import our custom math and the Humanoid asset blueprint
-from agxcave.agxtasks.humanoid.mdp import observations as humanoid_mdp_obs
-from agxcave.agxenvs.assets.Humanoid.humanoid_cfg import HumanoidCfg
+from agxcave.agxtasks.humanoid.locomotion.legged_gym.mdp import observations as obs
+from agxcave.agxenvs.assets.unitree.unitree_cfg import UnitreeH1Cfg
 from agxcave.agxenvs.managers.scene_entity_cfg import SceneEntityCfg
 
-from agxcave.agxtasks.humanoid.mdp.actions.humanoid_action_cfg import HumanoidJointPositionActionCfg
+from agxcave.agxtasks.humanoid.locomotion.legged_gym.mdp.actions.humanoid_action_cfg import HumanoidJointPositionActionCfg
 
 from agxcave.agxenvs.managers.manager_term_cfg import RewardTermCfg
-from agxcave.agxtasks.humanoid.mdp.commands.velocity_command_cfg import UniformVelocityCommandCfg
+from agxcave.agxtasks.humanoid.locomotion.legged_gym.mdp.commands.velocity_command_cfg import UniformVelocityCommandCfg
 
-# Your exact alias for the rewards file
-from agxcave.agxtasks.humanoid.mdp import rewards as humanoid_mdp
 
+from agxcave.agxtasks.humanoid.locomotion.legged_gym.mdp import rewards 
 from agxcave.agxenvs.managers import TerminationTermCfg, CurriculumTermCfg, EventTermCfg
-from agxcave.agxtasks.humanoid.mdp import terminations as humanoid_terms
-from agxcave.agxtasks.humanoid.mdp import curriculums as humanoid_curriculums
-
+from agxcave.agxtasks.humanoid.locomotion.legged_gym.mdp import terminations 
+from agxcave.agxtasks.humanoid.locomotion.legged_gym.mdp import curriculums 
 
 
 # =========================================================================
@@ -41,7 +39,7 @@ class SceneCfg(InteractiveSceneCfg):
     )
     
     # Spawn the robot using our custom blueprint!
-    robot = HumanoidCfg()
+    robot = UnitreeH1Cfg()
 
     # For now, a simple flat terrain for walking
     terrain = TerrainModelCfg(
@@ -58,16 +56,16 @@ class ActionCfg:
     
     joint_pos = HumanoidJointPositionActionCfg(
         asset_name="robot",
-        joint_names=HumanoidCfg.joint_names,
+        joint_names=UnitreeH1Cfg.joint_names,
         
         # Matches Omar's 'action_scale = 0.25' exactly
         scale=0.25, 
 
-        ref_p=HumanoidCfg.joint_positions,
+        ref_p=UnitreeH1Cfg.joint_positions,
         
         # ADD THIS TO REPLICATE OMAR'S [-10.0, 10.0] ACTION SPACE!
         # This tells agxcave to automatically build a Box space and clip the network outputs.
-        clip={j: (-10.0, 10.0) for j in HumanoidCfg.joint_names}
+        clip={j: (-10.0, 10.0) for j in UnitreeH1Cfg.joint_names}
     )
 
 @configclass
@@ -77,11 +75,11 @@ class ObservationsCfg:
     class WalkPolicyCfg(ObservationGroupCfg):
         
         base_lin_vel = ObservationTermCfg(
-            func=humanoid_mdp_obs.base_lin_vel,
+            func=obs.base_lin_vel,
             params={"robot_cfg": SceneEntityCfg(name="robot")},
         )
         base_ang_vel = ObservationTermCfg(
-            func=humanoid_mdp_obs.base_ang_vel,
+            func=obs.base_ang_vel,
             params={"robot_cfg": SceneEntityCfg(name="robot")},
         )
         commands = ObservationTermCfg(
@@ -89,35 +87,35 @@ class ObservationsCfg:
             params={"command_name": "base_velocity"},
         )
         projected_gravity = ObservationTermCfg(
-            func=humanoid_mdp_obs.projected_gravity,
+            func=obs.projected_gravity,
             params={"robot_cfg": SceneEntityCfg(name="robot")}
         )
         dof_pos_rel = ObservationTermCfg(
-            func=humanoid_mdp_obs.joint_pos_rel,
+            func=obs.joint_pos_rel,
             params={
                 "robot_cfg": SceneEntityCfg(name="robot"),
-                "joint_names": HumanoidCfg.joint_names,
-                "ref_p": HumanoidCfg.joint_positions
+                "joint_names": UnitreeH1Cfg.joint_names,
+                "ref_p": UnitreeH1Cfg.joint_positions
             },
         )
         dof_vel = ObservationTermCfg(
             func=core_mdp.robot_joint_velocities, 
             params={
                 "asset_cfg": core_mdp.SceneEntityCfg(name="robot"), 
-                "joint_names": HumanoidCfg.joint_names
+                "joint_names": UnitreeH1Cfg.joint_names
             },
         )
         last_actions = ObservationTermCfg(
             func=core_mdp.last_action 
         )
         sin_cos_phase = ObservationTermCfg(
-            func=humanoid_mdp_obs.gait_phase,
+            func=obs.gait_phase,
         )
         stance_mask = ObservationTermCfg(
-            func=humanoid_mdp_obs.stance_mask,
+            func=obs.stance_mask,
         )
         foot_contact = ObservationTermCfg(
-            func=humanoid_mdp_obs.foot_contact
+            func=obs.foot_contact
         )
 
     # Instantiate the policy observation group
@@ -150,7 +148,7 @@ class RewardsCfg:
     # Tracking Rewards (Your Original)
     # ---------------------------------------------------------
     tracking_lin_vel = RewardTermCfg(
-        func=humanoid_mdp.tracking_lin_vel,
+        func=rewards.tracking_lin_vel,
         weight=1.2,
         params={
             "robot_cfg": SceneEntityCfg("robot"),
@@ -160,7 +158,7 @@ class RewardsCfg:
     )
     
     tracking_ang_vel = RewardTermCfg(
-        func=humanoid_mdp.tracking_ang_vel,
+        func=rewards.tracking_ang_vel,
         weight=1.2, 
         params={
             "robot_cfg": SceneEntityCfg("robot"),
@@ -170,7 +168,7 @@ class RewardsCfg:
     )
     
     base_height_tracking = RewardTermCfg(
-        func=humanoid_mdp.base_height_tracking,
+        func=rewards.base_height_tracking,
         weight=0.2,
         params={
             "robot_cfg": SceneEntityCfg("robot"),
@@ -186,7 +184,7 @@ class RewardsCfg:
     # Posture and Smoothness Penalties (Your Original)
     # ---------------------------------------------------------
     postural_stability = RewardTermCfg(
-        func=humanoid_mdp.postural_stability,
+        func=rewards.postural_stability,
         weight=0.5, 
         params={
             "robot_cfg": SceneEntityCfg("robot")
@@ -194,7 +192,7 @@ class RewardsCfg:
     )
     
     action_rate = RewardTermCfg(
-        func=humanoid_mdp.action_rate,
+        func=rewards.action_rate,
         weight=-0.01 
     )
 
@@ -202,7 +200,7 @@ class RewardsCfg:
     # Gait and Foot Contact Rewards (Your Original)
     # ---------------------------------------------------------
     feet_air_time = RewardTermCfg(
-        func=humanoid_mdp.feet_air_time, 
+        func=rewards.feet_air_time, 
         weight=1.0, 
         params={
             "robot_cfg": SceneEntityCfg("robot"),
@@ -210,7 +208,7 @@ class RewardsCfg:
     )
     
     feet_clearance = RewardTermCfg(
-        func=humanoid_mdp.feet_clearance,
+        func=rewards.feet_clearance,
         weight=1.0,  # Matches Omar exactly
         params={
             "robot_cfg": SceneEntityCfg("robot"),
@@ -220,7 +218,7 @@ class RewardsCfg:
     )
 
     contact_strikes = RewardTermCfg(
-        func=humanoid_mdp.contact,
+        func=rewards.contact,
         weight=1.2, 
         params={
             "robot_cfg": SceneEntityCfg("robot"),
@@ -228,7 +226,7 @@ class RewardsCfg:
     )
     
     limb_synchronization = RewardTermCfg(
-        func=humanoid_mdp.limb_synchronization,
+        func=rewards.limb_synchronization,
         weight=1.0,
         params={
             "robot_cfg": SceneEntityCfg("robot"),
@@ -240,7 +238,7 @@ class RewardsCfg:
     # Rest Pose and Velocity Penalties (Your Original)
     # ---------------------------------------------------------
     lower_rest_pose = RewardTermCfg(
-        func=humanoid_mdp.rest_pose_penalty,
+        func=rewards.rest_pose_penalty,
         weight=-2.0, 
         params={
             "robot_cfg": SceneEntityCfg("robot"),
@@ -252,7 +250,7 @@ class RewardsCfg:
     )
     
     upper_rest_pose = RewardTermCfg(
-        func=humanoid_mdp.rest_pose_penalty,
+        func=rewards.rest_pose_penalty,
         weight=-2.0, 
         params={
             "robot_cfg": SceneEntityCfg("robot"),
@@ -264,7 +262,7 @@ class RewardsCfg:
     )
     
     torso_rest_pose = RewardTermCfg(
-        func=humanoid_mdp.rest_pose_penalty,
+        func=rewards.rest_pose_penalty,
         weight=-2.0, 
         params={
             "robot_cfg": SceneEntityCfg("robot"),
@@ -273,7 +271,7 @@ class RewardsCfg:
     )
     
     dof_vel_penalty = RewardTermCfg(
-        func=humanoid_mdp.dof_vel_penalty,
+        func=rewards.dof_vel_penalty,
         weight=-0.0005 
     )
 
@@ -281,25 +279,25 @@ class RewardsCfg:
     # NEW: Advanced Posture & Alignment (Added Today)
     # ---------------------------------------------------------
     joint_position_tracking = RewardTermCfg(
-        func=humanoid_mdp.joint_position_tracking, 
+        func=rewards.joint_position_tracking, 
         weight=1.6,
-        params={"ref_p": HumanoidCfg.joint_positions} 
+        params={"ref_p": UnitreeH1Cfg.joint_positions} 
     )
     
     rest_alignment = RewardTermCfg(
-        func=humanoid_mdp.rest_alignment, 
+        func=rewards.rest_alignment, 
         weight=0.5,
         params={
             "align_joint_names": [
                 "left_hip_yaw_joint", "left_hip_roll_joint", 
                 "right_hip_yaw_joint", "right_hip_roll_joint"
             ],
-            "ref_p": HumanoidCfg.joint_positions
+            "ref_p": UnitreeH1Cfg.joint_positions
         }
     )
     
     orientation = RewardTermCfg(
-        func=humanoid_mdp.orientation,
+        func=rewards.orientation,
         weight=-1.0,
         params={"robot_cfg": SceneEntityCfg("robot")}
     )
@@ -308,18 +306,18 @@ class RewardsCfg:
     # NEW: Dynamics & Penalties
     # ---------------------------------------------------------
     collision = RewardTermCfg(
-        func=humanoid_mdp.collision, 
+        func=rewards.collision, 
         weight=-1.0,
         params={"penalize_body_names": ["hip", "knee", "torso"]}
     )
     
     dof_acc = RewardTermCfg(
-        func=humanoid_mdp.dof_acc, 
+        func=rewards.dof_acc, 
         weight=-1e-7
     )
     
     angular_momentum_regularization = RewardTermCfg(
-        func=humanoid_mdp.angular_momentum_regularization, 
+        func=rewards.angular_momentum_regularization, 
         weight=0.05
     )
 
@@ -327,14 +325,14 @@ class RewardsCfg:
     # NEW: True Physics Torques (Using joint_interface.efforts)
     # ---------------------------------------------------------
     torques = RewardTermCfg(
-        func=humanoid_mdp.torques, 
+        func=rewards.torques, 
         weight=-0.00001
     )
     
     # Note that Omar forgot to add a weight in his h1_config.py so this reward was never used
     # I am also keeping this at 0 for the moment.
     torque_limits = RewardTermCfg(
-        func=humanoid_mdp.torque_limits, 
+        func=rewards.torque_limits, 
         weight=0.0,
         params={
             "soft_ratio": 1.0
@@ -347,14 +345,14 @@ class TerminationsCfg:
     
     # 1. Base height threshold (Fallen)
     base_height = TerminationTermCfg(
-        func=humanoid_terms.base_height,
+        func=terminations.base_height,
         time_out=False,
         params={"robot_cfg": SceneEntityCfg("robot"), "limit": 0.9}
     )
     
     # 2. Time out (Max steps)
     max_steps = TerminationTermCfg(
-        func=humanoid_terms.time_out,
+        func=terminations.time_out,
         time_out=True,
         # Omar's max_episode_steps = 5000. 
         # Since decimation is 10, that's 500 policy steps.
@@ -368,7 +366,7 @@ class CurriculumCfg:
     
     # Matches Omar's velocity expansion logic
     velocity_progression = CurriculumTermCfg(
-        func=humanoid_curriculums.walking_curriculum
+        func=curriculums.walking_curriculum
     )
 
 @configclass

@@ -4,7 +4,7 @@ from typing import Sequence, Dict
 import agx
 from agxcave.agxenvs.manager_based_env import ManagerBasedEnv
 from agxcave.agxenvs.managers.scene_entity_cfg import SceneEntityCfg
-from agxcave.agxenvs.assets.Humanoid.humanoid import Humanoid
+from agxcave.agxenvs.assets.unitree.unitree import UnitreeH1
 from agxcave.agxenvs.mdp import observations as core_mdp_obs
 
 
@@ -36,7 +36,7 @@ from agxcave.agxenvs.mdp import observations as core_mdp_obs
 # we defined ref_body in humanoid.py
 def base_lin_vel(env: ManagerBasedEnv, robot_cfg: SceneEntityCfg = SceneEntityCfg(name="robot")) -> torch.Tensor:
     """Matches Omar's transformVectorToLocal(getVelocity()) using the cached pelvis."""
-    robot: Humanoid = env.scene.assets[robot_cfg.name]
+    robot: UnitreeH1 = env.scene.assets[robot_cfg.name]
     pelvis = robot.ref_body # <--- Directly grabbing the cached pelvis!
     
     local_vel = pelvis.getFrame().transformVectorToLocal(pelvis.getVelocity())
@@ -44,7 +44,7 @@ def base_lin_vel(env: ManagerBasedEnv, robot_cfg: SceneEntityCfg = SceneEntityCf
 
 def base_ang_vel(env: ManagerBasedEnv, robot_cfg: SceneEntityCfg = SceneEntityCfg(name="robot")) -> torch.Tensor:
     """Matches Omar's transformVectorToLocal(getAngularVelocity())"""
-    robot: Humanoid = env.scene.assets[robot_cfg.name]
+    robot: UnitreeH1 = env.scene.assets[robot_cfg.name]
     pelvis = robot.ref_body
     
     local_ang_vel = pelvis.getFrame().transformVectorToLocal(pelvis.getAngularVelocity())
@@ -53,7 +53,7 @@ def base_ang_vel(env: ManagerBasedEnv, robot_cfg: SceneEntityCfg = SceneEntityCf
 # this was re-written to avoid using quaternions
 def projected_gravity(env: ManagerBasedEnv, robot_cfg: SceneEntityCfg = SceneEntityCfg(name="robot")) -> torch.Tensor:
     """Matches Omar's gravity projection."""
-    robot: Humanoid = env.scene.assets[robot_cfg.name]
+    robot: UnitreeH1 = env.scene.assets[robot_cfg.name]
     pelvis = robot.ref_body
     
     gravity_world = agx.Vec3(0.0, 0.0, -1.0)
@@ -63,7 +63,7 @@ def projected_gravity(env: ManagerBasedEnv, robot_cfg: SceneEntityCfg = SceneEnt
 # this is from omar's observe function in h1__env_openplx.py. we need the relative joint positions to feed to the neural network, not the absolute ones.
 def joint_pos_rel(env: ManagerBasedEnv, joint_names: Sequence[str], ref_p: Dict[str, float], robot_cfg: SceneEntityCfg = SceneEntityCfg(name="robot")) -> torch.Tensor:
     """Returns joint positions subtracted by their default rest angles."""
-    robot: Humanoid = env.scene.assets[robot_cfg.name]
+    robot: UnitreeH1 = env.scene.assets[robot_cfg.name]
     
     positions = robot.joint_interface.positions(joint_names)
     vals = [positions[jname] - ref_p[jname] for jname in joint_names]
@@ -104,7 +104,7 @@ def foot_contact(env: ManagerBasedEnv, robot_cfg: SceneEntityCfg = SceneEntityCf
     import agxCollide
     import numpy as np
     
-    robot: Humanoid = env.scene.assets[robot_cfg.name]
+    robot: UnitreeH1 = env.scene.assets[robot_cfg.name]
     sim = env.sim
     
     contact_forces = np.zeros(2)

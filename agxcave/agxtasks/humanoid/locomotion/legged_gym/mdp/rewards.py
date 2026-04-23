@@ -3,8 +3,8 @@ import numpy as np
 import agx
 from agxcave.agxenvs.manager_based_env import ManagerBasedEnv
 from agxcave.agxenvs.managers.scene_entity_cfg import SceneEntityCfg
-from agxcave.agxenvs.assets.Humanoid.humanoid import Humanoid
-import agxcave.agxtasks.humanoid.mdp.observations as obs
+from agxcave.agxenvs.assets.unitree.unitree import UnitreeH1
+import agxcave.agxtasks.humanoid.locomotion.legged_gym.mdp.observations as obs
 
 from agxcave.agxenvs.managers.manager_base import ManagerTermBase
 from typing import Sequence
@@ -19,7 +19,7 @@ def tracking_lin_vel(
     command_name: str = "base_velocity", 
     sigma: float = 0.25
 ) -> torch.Tensor:
-    robot: Humanoid = env.scene.assets[robot_cfg.name]
+    robot: UnitreeH1 = env.scene.assets[robot_cfg.name]
     pelvis = robot.ref_body
     
     local_vel = pelvis.getFrame().transformVectorToLocal(pelvis.getVelocity())
@@ -40,7 +40,7 @@ def tracking_ang_vel(
     command_name: str = "base_velocity", 
     sigma: float = 0.25
 ) -> torch.Tensor:
-    robot: Humanoid = env.scene.assets[robot_cfg.name]
+    robot: UnitreeH1 = env.scene.assets[robot_cfg.name]
     pelvis = robot.ref_body
     
     pelvis_ang_vel = pelvis.getFrame().transformVectorToLocal(pelvis.getAngularVelocity())
@@ -61,7 +61,7 @@ def postural_stability(
     env: ManagerBasedEnv, 
     robot_cfg: SceneEntityCfg = SceneEntityCfg("robot")
 ) -> torch.Tensor:
-    robot: Humanoid = env.scene.assets[robot_cfg.name]
+    robot: UnitreeH1 = env.scene.assets[robot_cfg.name]
     pelvis = robot.ref_body
     
     local_ang_vel = pelvis.getFrame().transformVectorToLocal(pelvis.getAngularVelocity())
@@ -86,7 +86,7 @@ def base_height_tracking(
 ) -> torch.Tensor:
     """ Tracking of linear velocity commands (xy axes) combined with adaptive crouching based on forward speed. The faster the command, the more the robot should crouch to maintain stability. """
 
-    robot: Humanoid = env.scene.assets[robot_cfg.name]
+    robot: UnitreeH1 = env.scene.assets[robot_cfg.name]
     pelvis = robot.ref_body
     
     # 1. Calculate Stance Mask (Exactly like in observations.py)
@@ -191,7 +191,7 @@ class feet_air_time(ManagerTermBase):
 
     def __call__(self, robot_cfg: SceneEntityCfg) -> torch.Tensor:
         import agxCollide
-        robot: Humanoid = self._env.scene.assets[robot_cfg.name]
+        robot: UnitreeH1 = self._env.scene.assets[robot_cfg.name]
         
         cycle_time = getattr(self._env, 'cycle_time', 0.64)
         # 1. Get Force Contacts
@@ -244,7 +244,7 @@ def contact(
 ) -> torch.Tensor:
     """Rewards striking the ground at the correct phase, penalizes striking early."""
     import agxCollide
-    robot: Humanoid = env.scene.assets[robot_cfg.name]
+    robot: UnitreeH1 = env.scene.assets[robot_cfg.name]
     
     cycle_time = getattr(env, 'cycle_time', 0.64)
     # Get Force
@@ -281,7 +281,7 @@ def limb_synchronization(
     sigma: float = 0.25
 ) -> torch.Tensor:
     """Cross-limb (Left Hip to Right Shoulder) synchronization."""
-    robot: Humanoid = env.scene.assets[robot_cfg.name]
+    robot: UnitreeH1 = env.scene.assets[robot_cfg.name]
     
     # Fetch exactly the 4 joints we need
     lh = robot.joint_interface.positions(["left_hip_pitch_joint"])["left_hip_pitch_joint"]
@@ -308,7 +308,7 @@ def rest_pose_penalty(
     """
 
     # this will take the correct joints from the walking_cfg! They will be in joint names there: left and right hip yaw, left and right hip roll and torso. These are the 5 joints which we want to stay at 0.0 always and penalize deviations.
-    robot: Humanoid = env.scene.assets[robot_cfg.name]
+    robot: UnitreeH1 = env.scene.assets[robot_cfg.name]
     
     positions = robot.joint_interface.positions(joint_names)
     pos_array = torch.tensor([positions[j] for j in joint_names], device=env.device, dtype=torch.float32)
@@ -324,7 +324,7 @@ def dof_vel_penalty(
     robot_cfg: SceneEntityCfg = SceneEntityCfg("robot"),
 ) -> torch.Tensor:
     """Penalizes excessive joint velocity across the entire robot."""
-    robot: Humanoid = env.scene.assets[robot_cfg.name]
+    robot: UnitreeH1 = env.scene.assets[robot_cfg.name]
     
     # Fetch all joint velocities
     velocities = robot.joint_interface.velocities(robot.cfg.joint_names)
@@ -358,7 +358,7 @@ class feet_clearance(ManagerTermBase):
         max_lin_vel: float = 2.0
     ) -> torch.Tensor:
         import agxCollide
-        robot: Humanoid = self._env.scene.assets[robot_cfg.name]
+        robot: UnitreeH1 = self._env.scene.assets[robot_cfg.name]
         
         cycle_time = getattr(self._env, 'cycle_time', 0.64)
         # 1. Contact Detection (> 0.1 N)
@@ -429,7 +429,7 @@ def joint_position_tracking(
     Reward encouraging accurate joint position tracking with velocity-based stride adaptation.
     """
 
-    robot: Humanoid = env.scene.assets[robot_cfg.name]
+    robot: UnitreeH1 = env.scene.assets[robot_cfg.name]
     
     positions = robot.joint_interface.positions(robot.cfg.joint_names)
     velocities = robot.joint_interface.velocities(robot.cfg.joint_names)
@@ -453,7 +453,7 @@ def orientation(env: ManagerBasedEnv, robot_cfg: SceneEntityCfg = SceneEntityCfg
     """
     Penalizes the robot for tilting away from upright gravity alignment. If the robot is perfectly upright (aligned with gravity), the X and Y components of gravity_orientation should be close to 0, and only the Z component should be dominant.If the robot leans or tilts, the X and Y components will grow, increasing the reward value (which might be used as a penalty).
     """
-    robot: Humanoid = env.scene.assets[robot_cfg.name]
+    robot: UnitreeH1 = env.scene.assets[robot_cfg.name]
     pelvis = robot.ref_body
     
     gravity_world = agx.Vec3(0.0, 0.0, -1.0)
@@ -467,7 +467,7 @@ def orientation(env: ManagerBasedEnv, robot_cfg: SceneEntityCfg = SceneEntityCfg
 # ---------------------------------------------------------
 def angular_momentum_regularization(env: ManagerBasedEnv, robot_cfg: SceneEntityCfg = SceneEntityCfg("robot")) -> torch.Tensor:
     """Encourages the upper body to counter-balance the lower body's momentum."""
-    robot: Humanoid = env.scene.assets[robot_cfg.name]
+    robot: UnitreeH1 = env.scene.assets[robot_cfg.name]
     
     L_total = np.zeros(3)
     for rb in robot._bodies:
@@ -486,7 +486,7 @@ def collision(
     penalize_body_names: Sequence[str] = ["hip", "knee", "torso"]
 ) -> torch.Tensor:
     import agxCollide
-    robot: Humanoid = env.scene.assets[robot_cfg.name]
+    robot: UnitreeH1 = env.scene.assets[robot_cfg.name]
     
     contacts = agxCollide.GeometryContactPtrVector()
     collisions = 0
@@ -518,7 +518,7 @@ def collision(
 # 16. JOINT ACCELERATION (Stateful memory)
 # ---------------------------------------------------------
 def dof_acc(env: ManagerBasedEnv, robot_cfg: SceneEntityCfg = SceneEntityCfg("robot")) -> torch.Tensor:
-    robot: Humanoid = env.scene.assets[robot_cfg.name]
+    robot: UnitreeH1 = env.scene.assets[robot_cfg.name]
     
     velocities = robot.joint_interface.velocities(robot.cfg.joint_names)
     dof_v = torch.tensor([velocities[j] for j in robot.cfg.joint_names], device=env.device, dtype=torch.float32)
@@ -541,7 +541,7 @@ def rest_alignment(
     align_joint_names: Sequence[str] = [],
     ref_p: Sequence[float] = []
 ) -> torch.Tensor:
-    robot: Humanoid = env.scene.assets[robot_cfg.name]
+    robot: UnitreeH1 = env.scene.assets[robot_cfg.name]
     
     # 1. Fetch ALL position errors to calculate global diff
     positions = robot.joint_interface.positions(robot.cfg.joint_names)
@@ -566,7 +566,7 @@ def torques(
     env: ManagerBasedEnv, 
     robot_cfg: SceneEntityCfg = SceneEntityCfg("robot")
 ) -> torch.Tensor:
-    robot: Humanoid = env.scene.assets[robot_cfg.name]
+    robot: UnitreeH1 = env.scene.assets[robot_cfg.name]
     
     # The safe list keeps the physics engine from crashing!
     actuated_names = list(robot.joint_interface.actuated_joints.keys())
@@ -581,7 +581,7 @@ def torque_limits(
     soft_ratio: float = 1.0,
     robot_cfg: SceneEntityCfg = SceneEntityCfg("robot")
 ) -> torch.Tensor:
-    robot: Humanoid = env.scene.assets[robot_cfg.name]
+    robot: UnitreeH1 = env.scene.assets[robot_cfg.name]
     
     # 1. Safe list of motorized joints
     actuated_names = list(robot.joint_interface.actuated_joints.keys())

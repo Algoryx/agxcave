@@ -2,7 +2,7 @@ from pathlib import Path
 from typing import ClassVar, Literal
 from agxcave.agxenvs.utils.configclass import configclass
 from agxcave.agxenvs.assets import ArticulationCfg
-from agxcave.agxenvs.assets.Humanoid.humanoid import Humanoid
+from agxcave.agxenvs.assets.unitree.unitree import UnitreeH1
 from agxcave.agxenvs.control.controllers import IdealPDJointControllerCfg
 from agxcave.agxenvs.assets.openplx_cfg import OpenplxCfg
 
@@ -15,14 +15,14 @@ HumanoidControlModels = Literal[
 ]
 
 @configclass
-class HumanoidCfg(ArticulationCfg):
-    class_type: ClassVar[type[Humanoid]] = Humanoid
+class UnitreeH1Cfg(ArticulationCfg):
+    class_type: ClassVar[type[UnitreeH1]] = UnitreeH1
 
     plx_model_name: HumanoidControlModels = "SceneUnitreeH1ToolTorqueControl"
 
     plx_cfg = OpenplxCfg(  
         bundle_name="", # Or try None if "" doesn't work
-        model_path=Path(__file__).parent / "openPLX/humanoid.openplx",
+        model_path=Path(__file__).parent / "openPLX/unitree_h1.openplx",
         signal_interface_name="rl_interface" 
     )
 
