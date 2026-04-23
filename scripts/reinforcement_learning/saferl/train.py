@@ -1,5 +1,3 @@
-# Karam Daaboul | daaboul@fzi.de
-
 """Safe-RL training script for AGX Cave environments."""
 
 import os
@@ -26,8 +24,13 @@ AGENT_ENTRY_POINTS = {
 
 def add_training_args(parser):
     parser.add_argument("--task", type=str, default=None, help="Name of the task.")
-    parser.add_argument("--algorithm", type=str, default="ppo", choices=["ppo", "sac", "p3o"],
-                        help="RL algorithm to use (default: ppo)")
+    parser.add_argument(
+        "--algorithm",
+        type=str,
+        default="ppo",
+        choices=["ppo", "sac", "p3o"],
+        help="RL algorithm to use (default: ppo)",
+    )
     parser.add_argument("--num_envs", type=int, default=None, help="Number of environments.")
     parser.add_argument("--device", type=str, default=None, help="Device for training (cpu/cuda)")
     parser.add_argument("--headless", action="store_true", help="Run simulation in headless mode")
@@ -49,9 +52,19 @@ def get_task_and_clean_args():
             i += 2
         elif arg in ["--headless", "--resume"]:
             i += 1
-        elif arg in ["--num_envs", "--device", "--max_iterations", "--seed",
-                      "--algorithm", "--logger", "--log_project_name", "--run_name",
-                      "--experiment_name", "--load_run", "--checkpoint"]:
+        elif arg in [
+            "--num_envs",
+            "--device",
+            "--max_iterations",
+            "--seed",
+            "--algorithm",
+            "--logger",
+            "--log_project_name",
+            "--run_name",
+            "--experiment_name",
+            "--load_run",
+            "--checkpoint",
+        ]:
             if i + 1 < len(original_argv):
                 i += 2
             else:
@@ -71,14 +84,15 @@ class PolicyObsWrapper(gym.ObservationWrapper):
         super().__init__(env)
         policy_space = env.observation_space["policy"]
 
-        if hasattr(policy_space, 'shape') and len(policy_space.shape) > 1:
+        if hasattr(policy_space, "shape") and len(policy_space.shape) > 1:
             from gymnasium.spaces import Box
+
             flat_size = np.prod(policy_space.shape)
             self.observation_space = Box(
                 low=np.full(flat_size, policy_space.low.min()),
                 high=np.full(flat_size, policy_space.high.max()),
                 shape=(flat_size,),
-                dtype=policy_space.dtype
+                dtype=policy_space.dtype,
             )
         else:
             self.observation_space = policy_space
@@ -130,7 +144,7 @@ def main(env_cfg, agent_cfg):
     env_cfg.sim.device = "cpu"
 
     # Apply CLI overrides to agent config
-    num_envs = args_cli.num_envs or getattr(agent_cfg, 'num_envs', 10)
+    num_envs = args_cli.num_envs or getattr(agent_cfg, "num_envs", 10)
     agent_cfg.num_envs = num_envs
 
     default_device = "cuda" if torch.cuda.is_available() else "cpu"
@@ -159,7 +173,7 @@ def main(env_cfg, agent_cfg):
     print(f"  - Task: {task_name}")
     print(f"  - Algorithm: {algorithm.upper()}")
     print(f"  - Environments: {num_envs}")
-    if hasattr(agent_cfg, 'num_steps_per_env'):
+    if hasattr(agent_cfg, "num_steps_per_env"):
         print(f"  - Steps per env: {agent_cfg.num_steps_per_env}")
     print(f"  - Max iterations: {agent_cfg.max_iterations}")
     print(f"  - Device: {agent_cfg.device}")
@@ -167,12 +181,9 @@ def main(env_cfg, agent_cfg):
     print(f"  - Seed: {agent_cfg.seed}")
 
     # Create environments
-    env_fns = [
-        make_env(i, task_name, env_cfg, agent_cfg.seed)
-        for i in range(num_envs)
-    ]
+    env_fns = [make_env(i, task_name, env_cfg, agent_cfg.seed) for i in range(num_envs)]
 
-    clip_actions = getattr(agent_cfg, 'clip_actions', None)
+    clip_actions = getattr(agent_cfg, "clip_actions", None)
     env = SubprocSafeRlWrapper(env_fns, env_cfg, clip_actions=clip_actions)
 
     print(f"[INFO] Created {env.num_envs} environments successfully")
@@ -196,22 +207,15 @@ def main(env_cfg, agent_cfg):
             "algorithm": alg,
             "policy": flat["policy"],
         }
-        runner = OffPolicyRunner(
-            env, sac_train_cfg, log_dir=log_dir, device=agent_cfg.device
-        )
+        runner = OffPolicyRunner(env, sac_train_cfg, log_dir=log_dir, device=agent_cfg.device)
     else:
-        runner = OnPolicyRunner(
-            env, agent_cfg.to_dict(), log_dir=log_dir, device=agent_cfg.device
-        )
+        runner = OnPolicyRunner(env, agent_cfg.to_dict(), log_dir=log_dir, device=agent_cfg.device)
 
     if args_cli.resume and args_cli.checkpoint:
         print(f"[INFO] Resuming from checkpoint: {args_cli.checkpoint}")
         runner.load(args_cli.checkpoint)
 
-    runner.learn(
-        num_learning_iterations=agent_cfg.max_iterations,
-        init_at_random_ep_len=True
-    )
+    runner.learn(num_learning_iterations=agent_cfg.max_iterations, init_at_random_ep_len=True)
 
     env.close()
     print(f"[INFO] Training completed! Logs saved to: {log_dir}")

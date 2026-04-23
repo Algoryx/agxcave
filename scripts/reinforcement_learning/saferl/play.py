@@ -1,5 +1,3 @@
-# Karam Daaboul | daaboul@fzi.de
-
 """Evaluate a trained Safe-RL agent in AGX Cave environments."""
 
 import argparse
@@ -23,16 +21,34 @@ AGENT_ENTRY_POINTS = {
 
 def add_play_args(parser):
     parser.add_argument("--task", type=str, default=None, help="Name of the task.")
-    parser.add_argument("--algorithm", type=str, default="ppo", choices=["ppo", "p3o", "sac"],
-                        help="Algorithm used during training (default: ppo)")
-    parser.add_argument("--load_run", type=str, required=True,
-                        help="Run directory or timestamp (e.g., 2026-03-02_23-02-27)")
-    parser.add_argument("--checkpoint", type=str, default=None,
-                        help="Model iteration (e.g., 5000). Uses latest if not provided.")
-    parser.add_argument("--num_episodes", type=int, default=10, help="Number of episodes to evaluate")
-    parser.add_argument("--device", type=str, default=None, help="Inference device (default: from agent config)")
-    parser.add_argument("--deterministic", action="store_true", default=False,
-                        help="Use deterministic policy")
+    parser.add_argument(
+        "--algorithm",
+        type=str,
+        default="ppo",
+        choices=["ppo", "p3o", "sac"],
+        help="Algorithm used during training (default: ppo)",
+    )
+    parser.add_argument(
+        "--load_run",
+        type=str,
+        required=True,
+        help="Run directory or timestamp (e.g., 2026-03-02_23-02-27)",
+    )
+    parser.add_argument(
+        "--checkpoint",
+        type=str,
+        default=None,
+        help="Model iteration (e.g., 5000). Uses latest if not provided.",
+    )
+    parser.add_argument(
+        "--num_episodes", type=int, default=10, help="Number of episodes to evaluate"
+    )
+    parser.add_argument(
+        "--device", type=str, default=None, help="Inference device (default: from agent config)"
+    )
+    parser.add_argument(
+        "--deterministic", action="store_true", default=False, help="Use deterministic policy"
+    )
     parser.add_argument("--video", action="store_true", default=False, help="Record video")
     parser.add_argument("--headless", action="store_true", help="Run without viewer")
     parser.add_argument("agx_args", nargs=argparse.REMAINDER, help="Additional AGX arguments")
@@ -67,7 +83,8 @@ def find_latest_model(run_dir):
     candidates = [
         (int(f.replace("model_", "").replace(".pt", "")), f)
         for f in os.listdir(run_dir)
-        if f.startswith("model_") and f.endswith(".pt")
+        if f.startswith("model_")
+        and f.endswith(".pt")
         and f.replace("model_", "").replace(".pt", "").isdigit()
     ]
     if not candidates:
@@ -95,6 +112,7 @@ def make_env(task: str, env_cfg, render_mode: str | None, agx_args: list[str]):
         env = gym.make(task, cfg=env_cfg, render_mode=render_mode, agx_args=agx_args)
         env = PolicyObsWrapper(env)
         return env
+
     return _init
 
 
@@ -160,13 +178,18 @@ def main(env_cfg, agent_cfg):
 
     if args_cli.algorithm == "sac":
         from safe_rl.modules import SACActorCritic
+
         policy = SACActorCritic(num_obs, num_obs, num_actions, **policy_cfg).to(device)
     elif policy_class_name == "ActorCriticCost":
         from safe_rl.modules import ActorCriticCost
+
         num_costs = len(env.cost_limits) if env.cost_limits else 1
-        policy = ActorCriticCost(num_obs, num_obs, num_actions, num_costs=num_costs, **policy_cfg).to(device)
+        policy = ActorCriticCost(
+            num_obs, num_obs, num_actions, num_costs=num_costs, **policy_cfg
+        ).to(device)
     else:
         from safe_rl.modules import ActorCritic
+
         policy = ActorCritic(num_obs, num_obs, num_actions, **policy_cfg).to(device)
 
     policy.load_state_dict(loaded["model_state_dict"])
@@ -175,12 +198,15 @@ def main(env_cfg, agent_cfg):
     obs_normalizer = torch.nn.Identity()
     if getattr(agent_cfg, "empirical_normalization", False) and "obs_norm_state_dict" in loaded:
         from safe_rl.modules import EmpiricalNormalization
+
         obs_normalizer = EmpiricalNormalization(shape=[num_obs]).to(device)
         obs_normalizer.load_state_dict(loaded["obs_norm_state_dict"])
         obs_normalizer.eval()
 
-    print(f"[eval] model={model_path}  algo={args_cli.algorithm.upper()}  device={device}"
-          f"  episodes={args_cli.num_episodes}")
+    print(
+        f"[eval] model={model_path}  algo={args_cli.algorithm.upper()}  device={device}"
+        f"  episodes={args_cli.num_episodes}"
+    )
 
     episode_rewards, episode_lengths = [], []
 
@@ -223,8 +249,10 @@ def main(env_cfg, agent_cfg):
     mean_length = np.mean(episode_lengths)
 
     print(f"\nEpisodes : {len(episode_rewards)}")
-    print(f"Reward   : {mean_reward:.3f} ± {std_reward:.3f}"
-          f"  (min {min(episode_rewards):.3f} / max {max(episode_rewards):.3f})")
+    print(
+        f"Reward   : {mean_reward:.3f} ± {std_reward:.3f}"
+        f"  (min {min(episode_rewards):.3f} / max {max(episode_rewards):.3f})"
+    )
     print(f"Length   : {mean_length:.1f} steps")
     if args_cli.video:
         print(f"Video    : {video_path}.mp4")
