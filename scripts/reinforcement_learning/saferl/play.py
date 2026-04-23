@@ -163,7 +163,7 @@ def main(env_cfg, agent_cfg):
     env = SubprocSafeRlWrapper(
         [make_env(task_name, env_cfg, render_mode, agx_args)],
         cfg=env_cfg,
-        clip_actions=None,
+        clip_actions=getattr(agent_cfg, "clip_actions", None),
         use_subproc=False,
     )
 
@@ -214,8 +214,6 @@ def main(env_cfg, agent_cfg):
         print(f"Episode {episode + 1}/{args_cli.num_episodes}")
 
         obs, _ = env.reset()
-        if not torch.is_tensor(obs):
-            obs = torch.tensor(obs, dtype=torch.float32)
         obs = obs.to(device)
 
         episode_reward, episode_length, done = 0.0, 0, False
