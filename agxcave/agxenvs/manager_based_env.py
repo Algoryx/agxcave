@@ -316,7 +316,7 @@ class ManagerBasedEnv(gym.Env):
                         for key, value in term_state.items():
                             if isinstance(value, torch.Tensor):
                                 value = value.item()
-                            self.extras[f"Curriculum/{term_name}_{key}"] = value
+                            self.extras[f"Curriculum/{term_name}/{key}"] = value
                     else:
                         if isinstance(term_state, torch.Tensor):
                             term_state = term_state.item()
