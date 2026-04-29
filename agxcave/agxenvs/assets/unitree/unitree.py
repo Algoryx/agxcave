@@ -21,6 +21,9 @@ class UnitreeH1(Articulation):
         self._openplx_result = application().loadOpenPlxFile(str(self.cfg.plx_cfg.model_path), root())
         self._assembly = self._openplx_result.assembly().get()
 
+        # apply initial state from config
+        self.set_root_pose()
+
         # 2. Map the joints
         self.joint_interface = JointInterface(self)
 

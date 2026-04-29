@@ -21,7 +21,9 @@ from agxcave.agxtasks.humanoid.locomotion.legged_gym.mdp.commands.velocity_comma
 from agxcave.agxtasks.humanoid.locomotion.legged_gym.mdp import rewards 
 from agxcave.agxenvs.managers import TerminationTermCfg, CurriculumTermCfg, EventTermCfg
 from agxcave.agxtasks.humanoid.locomotion.legged_gym.mdp import terminations 
-from agxcave.agxtasks.humanoid.locomotion.legged_gym.mdp import curriculums 
+from agxcave.agxtasks.humanoid.locomotion.legged_gym.mdp import curriculums
+from agxcave.agxtasks.humanoid.locomotion.legged_gym.mdp import events
+
 
 
 # =========================================================================
@@ -83,9 +85,10 @@ class ObservationsCfg:
             params={"robot_cfg": SceneEntityCfg(name="robot")},
         )
         commands = ObservationTermCfg(
-            func=core_mdp.generated_commands, 
+            func=obs.scaled_commands,
             params={"command_name": "base_velocity"},
         )
+
         projected_gravity = ObservationTermCfg(
             func=obs.projected_gravity,
             params={"robot_cfg": SceneEntityCfg(name="robot")}
@@ -99,10 +102,10 @@ class ObservationsCfg:
             },
         )
         dof_vel = ObservationTermCfg(
-            func=core_mdp.robot_joint_velocities, 
+            func=obs.scaled_joint_velocities,
             params={
-                "asset_cfg": core_mdp.SceneEntityCfg(name="robot"), 
-                "joint_names": UnitreeH1Cfg.joint_names
+                "asset_cfg": core_mdp.SceneEntityCfg(name="robot"),
+                "joint_names": UnitreeH1Cfg.joint_names,
             },
         )
         last_actions = ObservationTermCfg(
@@ -129,16 +132,19 @@ class CommandsCfg:
     # It automatically inherits the -0.5 to 0.5 ranges from the velocity_command_cfg.py file
     base_velocity = UniformVelocityCommandCfg(
         # Resamples every 10 physics seconds
-        resampling_time_range=(10.0, 10.0) 
+        resampling_time_range=(10.0, 10.0), 
+        curriculum=True
     )
 
 @configclass
 class EventsCfg:
-    """Randomizations and Resets."""
-    # We can leave this completely blank for now (just pass). 
-    # agxcave automatically handles resetting the robot to its default 
-    # joint positions when a termination is triggered!
-    pass
+    """Randomizations and reset-time task state."""
+    reset_gait_phase = EventTermCfg(
+        func=events.reset_gait_phase,
+        mode="reset",
+        params={"base_cycle_time": 0.64},
+    )
+
 
 @configclass
 class RewardsCfg:
@@ -243,9 +249,10 @@ class RewardsCfg:
         params={
             "robot_cfg": SceneEntityCfg("robot"),
             "joint_names": [
-                "left_hip_yaw_joint", "left_hip_roll_joint", 
-                "right_hip_yaw_joint", "right_hip_roll_joint"
+                "unitreeH1.left_hip_yaw_joint", "unitreeH1.left_hip_roll_joint",
+                "unitreeH1.right_hip_yaw_joint", "unitreeH1.right_hip_roll_joint"
             ]
+
         }
     )
     
@@ -255,8 +262,8 @@ class RewardsCfg:
         params={
             "robot_cfg": SceneEntityCfg("robot"),
             "joint_names": [
-                "left_shoulder_yaw_joint", "left_shoulder_roll_joint",
-                "right_shoulder_yaw_joint", "right_shoulder_roll_joint"
+                "unitreeH1.left_shoulder_yaw_joint", "unitreeH1.left_shoulder_roll_joint",
+                "unitreeH1.right_shoulder_yaw_joint", "unitreeH1.right_shoulder_roll_joint"
             ]
         }
     )
@@ -266,7 +273,7 @@ class RewardsCfg:
         weight=-2.0, 
         params={
             "robot_cfg": SceneEntityCfg("robot"),
-            "joint_names": ["torso_joint"]
+            "joint_names": ["unitreeH1.torso_joint"]
         }
     )
     
@@ -289,8 +296,8 @@ class RewardsCfg:
         weight=0.5,
         params={
             "align_joint_names": [
-                "left_hip_yaw_joint", "left_hip_roll_joint", 
-                "right_hip_yaw_joint", "right_hip_roll_joint"
+                "unitreeH1.left_hip_yaw_joint", "unitreeH1.left_hip_roll_joint", 
+                "unitreeH1.right_hip_yaw_joint", "unitreeH1.right_hip_roll_joint"
             ],
             "ref_p": UnitreeH1Cfg.joint_positions
         }
@@ -347,16 +354,14 @@ class TerminationsCfg:
     base_height = TerminationTermCfg(
         func=terminations.base_height,
         time_out=False,
-        params={"robot_cfg": SceneEntityCfg("robot"), "limit": 0.9}
+        params={"robot_cfg": SceneEntityCfg("robot"), "limit": 0.6}
     )
     
     # 2. Time out (Max steps)
     max_steps = TerminationTermCfg(
         func=terminations.time_out,
         time_out=True,
-        # Omar's max_episode_steps = 5000. 
-        # Since decimation is 10, that's 500 policy steps.
-        params={"limit": 5000} 
+        params={"limit": 2000} 
     )
 
 
@@ -374,7 +379,7 @@ class LocomotionEnvCfg(ManagerBasedEnvCfg):
     """THE MASTER MANIFEST: Ties all configurations together."""
     
     # Simulation physics loop timing (Matches Omar's 500Hz sim / 50Hz control)
-    sim: SimulationCfg = SimulationCfg(dt=0.002, headless=False)
+    sim: SimulationCfg = SimulationCfg(dt=0.002, headless=False, render_mode=None)
     decimation: int = 10
     
     # Inject all the manager classes

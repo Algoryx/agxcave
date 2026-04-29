@@ -5,6 +5,7 @@ from agxcave.agxenvs.manager_based_env import ManagerBasedEnv
 from agxcave.agxenvs.managers.scene_entity_cfg import SceneEntityCfg
 from agxcave.agxenvs.assets.unitree.unitree import UnitreeH1
 import agxcave.agxtasks.humanoid.locomotion.legged_gym.mdp.observations as obs
+from agxcave.agxtasks.humanoid.locomotion.legged_gym.mdp import contact_utils
 
 from agxcave.agxenvs.managers.manager_base import ManagerTermBase
 from typing import Sequence
@@ -25,7 +26,7 @@ def tracking_lin_vel(
     local_vel = pelvis.getFrame().transformVectorToLocal(pelvis.getVelocity())
     local_vel_xy = torch.tensor([local_vel.x(), local_vel.y()], device=env.device, dtype=torch.float32)
     
-    command = env.command_manager.get_command(command_name)[0]
+    command = env.command_manager.get_command(command_name)
     target_vel_xy = command[:2]
     
     error = torch.sum(torch.square(target_vel_xy - local_vel_xy))
@@ -47,7 +48,7 @@ def tracking_ang_vel(
     torso = next((rb for rb in robot._bodies if rb.getName().endswith("torso_link")), pelvis)
     torso_ang_vel = torso.getFrame().transformVectorToLocal(torso.getAngularVelocity())
     
-    target_yaw_vel = env.command_manager.get_command(command_name)[0, 2]
+    target_yaw_vel = env.command_manager.get_command(command_name)[2]
     
     pelvis_error = torch.square(torch.tensor(target_yaw_vel - pelvis_ang_vel.z(), device=env.device))
     torso_error = torch.square(torch.tensor(target_yaw_vel - torso_ang_vel.z(), device=env.device))
@@ -89,12 +90,8 @@ def base_height_tracking(
     robot: UnitreeH1 = env.scene.assets[robot_cfg.name]
     pelvis = robot.ref_body
     
-    # 1. Calculate Stance Mask (Exactly like in observations.py)
-    cycle_time = getattr(env, 'cycle_time', 0.64)
-    step = getattr(env, 'episode_length_buf', 0)
-    dt = env.step_dt
-    phase = (step * dt) / cycle_time
-    phase = phase - np.floor(phase)
+    # 1. Calculate Stance Mask using phase from observations
+    phase = obs.get_gait_phase(env)
     sin_pos = np.sin(2 * np.pi * phase)
     
     stance_mask = np.array([
@@ -117,7 +114,7 @@ def base_height_tracking(
     live_pelvis_height = pelvis.getPosition().z() - stance_foot_z
     actual_crouch = target_height - live_pelvis_height
     
-    command = env.command_manager.get_command(command_name)[0]
+    command = env.command_manager.get_command(command_name)
 
     # by adding .item(), you are telling PyTorch: "Reach inside the Tensor, extract the raw number, and give it to me as a standard Python float."
     vt_cmd = torch.linalg.norm(command[:2]).item()
@@ -189,30 +186,18 @@ class feet_air_time(ManagerTermBase):
         self.air_time.zero_()
         self.last_contact.zero_()
 
-    def __call__(self, robot_cfg: SceneEntityCfg) -> torch.Tensor:
-        import agxCollide
+    def __call__(self, env: ManagerBasedEnv, robot_cfg: SceneEntityCfg) -> torch.Tensor:
         robot: UnitreeH1 = self._env.scene.assets[robot_cfg.name]
         
-        cycle_time = getattr(self._env, 'cycle_time', 0.64)
         # 1. Get Force Contacts
-        contact_forces = np.zeros(2)
-        contacts = agxCollide.GeometryContactPtrVector()
-        for i, rb in enumerate([robot.left_foot_body, robot.right_foot_body]):
-            if rb:
-                self._env.sim.getSpace().getGeometryContacts(contacts, rb)
-                for contact in contacts:
-                    for point in contact.points():
-                        geo = contact.geometry(0).getRigidBody()
-                        if geo and geo.getName() == rb.getName():
-                            contact_forces[i] += point.getNormalForce().z() + point.getTangentialForce().z()
-        
-        current_contact = torch.tensor(contact_forces > 1.0, device=self.device, dtype=torch.bool)
+        foot_forces = contact_utils.foot_contact_forces(self._env, robot_cfg)
+        current_contact = torch.tensor(foot_forces[:, 2] > 1.0, device=self.device, dtype=torch.bool)
+
         
         # 2. Get Stance Mask
-        step = getattr(self._env, 'episode_length_buf', 0)
-        phase = (step * self._env.step_dt) / cycle_time
-        phase = phase - np.floor(phase)
+        phase = obs.get_gait_phase(self._env)
         sin_pos = np.sin(2 * np.pi * phase)
+
         stance_mask = torch.tensor([sin_pos >= -0.1, sin_pos < 0.1], device=self.device, dtype=torch.bool)
         
         # 3. Omar's Debounce Filter & Logic
@@ -243,29 +228,16 @@ def contact(
     robot_cfg: SceneEntityCfg = SceneEntityCfg("robot"),
 ) -> torch.Tensor:
     """Rewards striking the ground at the correct phase, penalizes striking early."""
-    import agxCollide
     robot: UnitreeH1 = env.scene.assets[robot_cfg.name]
     
-    cycle_time = getattr(env, 'cycle_time', 0.64)
     # Get Force
-    contact_forces = np.zeros(2)
-    contacts = agxCollide.GeometryContactPtrVector()
-    for i, rb in enumerate([robot.left_foot_body, robot.right_foot_body]):
-        if rb:
-            env.sim.getSpace().getGeometryContacts(contacts, rb)
-            for contact in contacts:
-                for point in contact.points():
-                    geo = contact.geometry(0).getRigidBody()
-                    if geo and geo.getName() == rb.getName():
-                        contact_forces[i] += point.getNormalForce().z() + point.getTangentialForce().z()
-                        
-    is_contacting = torch.tensor(contact_forces > 1.0, device=env.device, dtype=torch.float32)
+    foot_forces = contact_utils.foot_contact_forces(env, robot_cfg)
+    is_contacting = torch.tensor(foot_forces[:, 2] > 1.0, device=env.device, dtype=torch.float32)
     
     # Get Phase Mask
-    step = getattr(env, 'episode_length_buf', 0)
-    phase = (step * env.step_dt) / cycle_time
-    phase = phase - np.floor(phase)
+    phase = obs.get_gait_phase(env)
     sin_pos = np.sin(2 * np.pi * phase)
+
     is_stance = torch.tensor([1.0 if sin_pos >= -0.1 else 0.0, 1.0 if sin_pos < 0.1 else 0.0], device=env.device)
     
     # Omar's reward logic
@@ -284,10 +256,11 @@ def limb_synchronization(
     robot: UnitreeH1 = env.scene.assets[robot_cfg.name]
     
     # Fetch exactly the 4 joints we need
-    lh = robot.joint_interface.positions(["left_hip_pitch_joint"])["left_hip_pitch_joint"]
-    rh = robot.joint_interface.positions(["right_hip_pitch_joint"])["right_hip_pitch_joint"]
-    ls = robot.joint_interface.positions(["left_shoulder_pitch_joint"])["left_shoulder_pitch_joint"]
-    rs = robot.joint_interface.positions(["right_shoulder_pitch_joint"])["right_shoulder_pitch_joint"]
+    lh = robot.joint_interface.positions(["unitreeH1.left_hip_pitch_joint"])["unitreeH1.left_hip_pitch_joint"]
+    rh = robot.joint_interface.positions(["unitreeH1.right_hip_pitch_joint"])["unitreeH1.right_hip_pitch_joint"]
+    ls = robot.joint_interface.positions(["unitreeH1.left_shoulder_pitch_joint"])["unitreeH1.left_shoulder_pitch_joint"]
+    rs = robot.joint_interface.positions(["unitreeH1.right_shoulder_pitch_joint"])["unitreeH1.right_shoulder_pitch_joint"]
+
     
     err1 = (lh - rs) ** 2
     err2 = (rh - ls) ** 2
@@ -353,27 +326,16 @@ class feet_clearance(ManagerTermBase):
 
     def __call__(
         self, 
+        env: ManagerBasedEnv,
         robot_cfg: SceneEntityCfg, 
         command_name: str, 
         max_lin_vel: float = 2.0
     ) -> torch.Tensor:
-        import agxCollide
         robot: UnitreeH1 = self._env.scene.assets[robot_cfg.name]
         
-        cycle_time = getattr(self._env, 'cycle_time', 0.64)
         # 1. Contact Detection (> 0.1 N)
-        contact_forces = np.zeros(2)
-        contacts = agxCollide.GeometryContactPtrVector()
-        for i, rb in enumerate([robot.left_foot_body, robot.right_foot_body]):
-            if rb:
-                self._env.sim.getSpace().getGeometryContacts(contacts, rb)
-                for contact in contacts:
-                    for point in contact.points():
-                        geo = contact.geometry(0).getRigidBody()
-                        if geo and geo.getName() == rb.getName():
-                            contact_forces[i] += point.getNormalForce().z() + point.getTangentialForce().z()
-        
-        contact_mask = torch.tensor(contact_forces > 0.1, device=self.device, dtype=torch.bool)
+        foot_forces = contact_utils.foot_contact_forces(self._env, robot_cfg)
+        contact_mask = torch.tensor(foot_forces[:, 2] > 0.1, device=self.device, dtype=torch.bool)
         
         # 2. Track Vertical Displacement
         current_feet_z = torch.tensor([
@@ -390,23 +352,21 @@ class feet_clearance(ManagerTermBase):
         self.last_feet_z = current_feet_z.clone()
         
         # 3. Phase and Swing Mask
-        step = getattr(self._env, 'episode_length_buf', 0)
-        phase = (step * self._env.step_dt) / cycle_time
-        phase = phase - np.floor(phase)
+        phase = obs.get_gait_phase(self._env)
         sin_pos = np.sin(2 * np.pi * phase)
         
         stance_mask = torch.tensor([sin_pos >= -0.1, sin_pos < 0.1], device=self.device, dtype=torch.float32)
         swing_mask = 1.0 - stance_mask
         
         # 4. Target height scaling based on command speed
-        command = self._env.command_manager.get_command(command_name)[0]
+        command = self._env.command_manager.get_command(command_name)
         v_cmd = torch.linalg.norm(command[:2]).item()
         scale = min(1.0, v_cmd / max_lin_vel)
         target_clearance = 0.06 * scale
         
-        # 5. Gaussian Reward
-        height_error = torch.square(self.feet_height - target_clearance)
-        reward = torch.exp(-500.0 * height_error) * swing_mask
+       # 5. Omar's active hard reward: close enough or not
+        height_close = torch.abs(self.feet_height - target_clearance) <= 0.01
+        reward = height_close.to(torch.float32) * swing_mask
         
         # 6. Reset accumulator on ground contact
         self.feet_height[contact_mask] = 0.0
@@ -485,33 +445,18 @@ def collision(
     robot_cfg: SceneEntityCfg = SceneEntityCfg("robot"),
     penalize_body_names: Sequence[str] = ["hip", "knee", "torso"]
 ) -> torch.Tensor:
-    import agxCollide
+ 
     robot: UnitreeH1 = env.scene.assets[robot_cfg.name]
     
-    contacts = agxCollide.GeometryContactPtrVector()
+    body_forces = contact_utils.body_contact_forces(env, robot_cfg)
     collisions = 0
-    
+
     for rb in robot._bodies:
         if any(bad_name in rb.getName() for bad_name in penalize_body_names):
-            env.sim.getSpace().getGeometryContacts(contacts, rb)
-            
-            total_normal_force = 0.0
-            collision_detected = False
-            
-            for contact in contacts:
-                for point in contact.points():
-                    # Keep a running sum of the scalar magnitudes!
-                    total_normal_force += point.getNormalForce().length()
-                    
-                    # The instant the sum crosses the weight of a strawberry, penalize and abort!
-                    if total_normal_force > 0.1:
-                        collisions += 1
-                        collision_detected = True
-                        break 
-                
-                if collision_detected:
-                    break # Break the outer loop to move to the next rigid body
-                        
+            total_force = body_forces.get(rb.getName(), np.zeros(3, dtype=np.float32))
+            if np.linalg.norm(total_force) > 0.1:
+                collisions += 1
+
     return torch.tensor(collisions, device=env.device, dtype=torch.float32)
 
 # ---------------------------------------------------------

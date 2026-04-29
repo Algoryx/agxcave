@@ -20,6 +20,10 @@ class UnitreeH1Cfg(ArticulationCfg):
 
     plx_model_name: HumanoidControlModels = "SceneUnitreeH1ToolTorqueControl"
 
+    # Omar's setup effectively placed the ground about 1.07 m below the pelvis.
+    # AGXCave's flat terrain sits at z=0, so we spawn the robot above it explicitly.
+    init_state = ArticulationCfg.InitialStateCfg(pos=(0.0, 0.0, 1.0742))
+
     plx_cfg = OpenplxCfg(  
         bundle_name="", # Or try None if "" doesn't work
         model_path=Path(__file__).parent / "openPLX/unitree_h1.openplx",
@@ -92,12 +96,18 @@ class UnitreeH1Cfg(ArticulationCfg):
         "unitreeH1.left_elbow_joint": IdealPDJointControllerCfg(stiffness=100.0, damping=2.0),
         "unitreeH1.right_elbow_joint": IdealPDJointControllerCfg(stiffness=100.0, damping=2.0),
     }
+    
+    
+    
+    
+    
+    # Use these if I plan to implement the other control modes. For now, the plx_cfg is doing the heavy lifting of setting up the signal interface and model path for me, so I don't need to mess with these.
+    
+    # def set_model(self, model_name: HumanoidControlModels) -> None:
+    #     self.plx_model_name = model_name
+    #     # Using the native agxcave plx_cfg object!
+    #     self.plx_cfg.model_path = Path(__file__).parent / "openPLX/unitree_h1.openplx"
+    #     self.plx_cfg.signal_interface_name = "rl_interface"
 
-    def set_model(self, model_name: HumanoidControlModels) -> None:
-        self.plx_model_name = model_name
-        # Using the native agxcave plx_cfg object!
-        self.plx_cfg.model_path = Path(__file__).parent / "openPLX/humanoid.openplx"
-        self.plx_cfg.signal_interface_name = "rl_interface"
-
-    def __post_init__(self) -> None:
-        self.set_model(self.plx_model_name)
+    # def __post_init__(self) -> None:
+    #     self.set_model(self.plx_model_name)

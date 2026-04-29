@@ -6,6 +6,8 @@ from agxcave.agxenvs.manager_based_env import ManagerBasedEnv
 from agxcave.agxenvs.managers.scene_entity_cfg import SceneEntityCfg
 from agxcave.agxenvs.assets.unitree.unitree import UnitreeH1
 from agxcave.agxenvs.mdp import observations as core_mdp_obs
+from agxcave.agxtasks.humanoid.locomotion.legged_gym.mdp import contact_utils
+
 
 
 # Note: Consult Algoryx team regarding hardcoded scales for Sim-to-Real transfer
@@ -31,6 +33,7 @@ from agxcave.agxenvs.mdp import observations as core_mdp_obs
 
 
 # these are based on the corresponding functions in h1_env_openplx.py, but rewritten to be general-purpose and use our new helper math function. I need to compare with those if I get any bugs.
+
 # --- Custom Observation Functions ---
 
 # we defined ref_body in humanoid.py
@@ -42,6 +45,7 @@ def base_lin_vel(env: ManagerBasedEnv, robot_cfg: SceneEntityCfg = SceneEntityCf
     local_vel = pelvis.getFrame().transformVectorToLocal(pelvis.getVelocity())
     return 2.0 * torch.tensor([local_vel.x(), local_vel.y(), local_vel.z()], device=env.device, dtype=torch.float32).unsqueeze(0)
 
+
 def base_ang_vel(env: ManagerBasedEnv, robot_cfg: SceneEntityCfg = SceneEntityCfg(name="robot")) -> torch.Tensor:
     """Matches Omar's transformVectorToLocal(getAngularVelocity())"""
     robot: UnitreeH1 = env.scene.assets[robot_cfg.name]
@@ -49,6 +53,7 @@ def base_ang_vel(env: ManagerBasedEnv, robot_cfg: SceneEntityCfg = SceneEntityCf
     
     local_ang_vel = pelvis.getFrame().transformVectorToLocal(pelvis.getAngularVelocity())
     return 0.25 * torch.tensor([local_ang_vel.x(), local_ang_vel.y(), local_ang_vel.z()], device=env.device, dtype=torch.float32).unsqueeze(0)
+
 
 # this was re-written to avoid using quaternions
 def projected_gravity(env: ManagerBasedEnv, robot_cfg: SceneEntityCfg = SceneEntityCfg(name="robot")) -> torch.Tensor:
@@ -60,6 +65,7 @@ def projected_gravity(env: ManagerBasedEnv, robot_cfg: SceneEntityCfg = SceneEnt
     proj_grav = pelvis.getFrame().transformVectorToLocal(gravity_world)
     return torch.tensor([proj_grav.x(), proj_grav.y(), proj_grav.z()], device=env.device, dtype=torch.float32).unsqueeze(0)
 
+
 # this is from omar's observe function in h1__env_openplx.py. we need the relative joint positions to feed to the neural network, not the absolute ones.
 def joint_pos_rel(env: ManagerBasedEnv, joint_names: Sequence[str], ref_p: Dict[str, float], robot_cfg: SceneEntityCfg = SceneEntityCfg(name="robot")) -> torch.Tensor:
     """Returns joint positions subtracted by their default rest angles."""
@@ -69,63 +75,50 @@ def joint_pos_rel(env: ManagerBasedEnv, joint_names: Sequence[str], ref_p: Dict[
     vals = [positions[jname] - ref_p[jname] for jname in joint_names]
     return 1.0 * torch.tensor(vals, device=env.device, dtype=torch.float32).unsqueeze(0)
 
+
+# helper for gait_phase and stance_mask.
+def get_gait_phase(env: ManagerBasedEnv) -> float:
+    """Returns the normalized gait phase in [0, 1)."""
+    cycle_time = getattr(env, "cycle_time", 0.64)
+    phase_offset = getattr(env, "gait_phase_offset", 0.0)
+
+    step = getattr(env, "step_count", 0) 
+
+    phase = phase_offset + (float(step) * env.step_dt) / cycle_time
+    return float(phase - np.floor(phase))
+
+
 def gait_phase(env: ManagerBasedEnv) -> torch.Tensor:
     """Returns the sin/cos phase of the gait cycle."""
-
-    cycle_time = getattr(env, 'cycle_time', 0.64)
-    step = getattr(env, 'episode_length_buf', 0)
-    dt = env.step_dt
-    phase = (step * dt) / cycle_time
-    
-    phase = phase - np.floor(phase) # Numerical stability
+    phase = get_gait_phase(env)
     sin_p = np.sin(2 * np.pi * phase)
     cos_p = np.cos(2 * np.pi * phase)
     return torch.tensor([sin_p, cos_p], device=env.device, dtype=torch.float32).unsqueeze(0)
 
-def stance_mask(env: ManagerBasedEnv) -> torch.Tensor:
-    """Returns [left_stance, right_stance] using Omar's precise double-support logic."""
 
-    cycle_time = getattr(env, 'cycle_time', 0.64)
-    step = getattr(env, 'episode_length_buf', 0)
-    dt = env.step_dt
-    phase = (step * dt) / cycle_time
-    
-    phase = phase - np.floor(phase) # Added for numerical stability
+def stance_mask(env: ManagerBasedEnv) -> torch.Tensor:
+    """Returns [left_stance, right_stance] using double-support logic also."""
+    phase = get_gait_phase(env)
     sin_pos = np.sin(2 * np.pi * phase)
-    
+
     left_stance = 1.0 if sin_pos >= -0.1 else 0.0
     right_stance = 1.0 if sin_pos < 0.1 else 0.0
-    
+
     return torch.tensor([left_stance, right_stance], device=env.device, dtype=torch.float32).unsqueeze(0)
+
+
 
 # this is a combination of get_feet_contact_forces() and the foot contact logic in observe() in h1_env_openplx
 def foot_contact(env: ManagerBasedEnv, robot_cfg: SceneEntityCfg = SceneEntityCfg(name="robot")) -> torch.Tensor:
-    """Returns exact contact based on >1 Newton force using the cached feet bodies."""
-    import agxCollide
-    import numpy as np
-    
-    robot: UnitreeH1 = env.scene.assets[robot_cfg.name]
-    sim = env.sim
-    
-    contact_forces = np.zeros(2)
-    contacts = agxCollide.GeometryContactPtrVector()
-    
-    # We use the explicitly cached bodies from humanoid.py!
-    for i, rb in enumerate([robot.left_foot_body, robot.right_foot_body]):
-        if rb is None:
-            continue
-        sim.getSpace().getGeometryContacts(contacts, rb)
-        for contact in contacts:
-            for point in contact.points():
-                force_z = point.getNormalForce().z() + point.getTangentialForce().z()
-                geo = contact.geometry(0).getRigidBody()
-                if geo and geo.getName() == rb.getName():
-                    contact_forces[i] += force_z
-                    
-    left_contact = 1.0 if contact_forces[0] > 1.0 else 0.0
-    right_contact = 1.0 if contact_forces[1] > 1.0 else 0.0
-    
+    """Returns exact contact based on >1 Newton force using cached signed foot forces."""
+    foot_forces = contact_utils.foot_contact_forces(env, robot_cfg)
+
+    left_contact = 1.0 if foot_forces[0, 2] > 1.0 else 0.0
+    right_contact = 1.0 if foot_forces[1, 2] > 1.0 else 0.0
+
     return torch.tensor([left_contact, right_contact], device=env.device, dtype=torch.float32).unsqueeze(0)
+
+
 
 # I use this wrapper for this core observations function so that I can use the scale parameter. Otherwise I would need to mess the core function.
 def scaled_joint_velocities(env, asset_cfg, joint_names) -> torch.Tensor:
@@ -136,3 +129,10 @@ def scaled_joint_velocities(env, asset_cfg, joint_names) -> torch.Tensor:
     
     # 2. Apply Omar's scale (0.05) and return it
     return raw_vel * 0.05   
+
+def scaled_commands(env: ManagerBasedEnv, command_name: str) -> torch.Tensor:
+    """Returns Omar-style command observations: [vx, vy, wz] with observation scaling."""
+    command = env.command_manager.get_command(command_name)
+
+    scale = torch.tensor([2.0, 2.0, 0.25], device=env.device, dtype=torch.float32)
+    return (command[:3].to(env.device) * scale).unsqueeze(0)

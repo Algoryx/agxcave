@@ -1,49 +1,25 @@
-# SB3 PPO Configuration - Humanoid Locomotion
-# Mathematically matched to Omar's h1_config.py and train.py execution states
+# SB3 PPO configuration matching train_threadripper_56.py
 
-# Environment settings
-num_envs: 192            # Confirmed via train.py
+num_envs: 56
 seed: 42
-device: "cuda"
+device: "cpu"
 
-# Training parameters
-total_timesteps: 60000000 # Confirmed via train.py
-learning_rate: 0.0003    # Omar: algorithm.learning_rate = 3.e-4
-policy: 'MlpPolicy'
+total_timesteps: 5000000
+learning_rate: 0.0003
+policy: "MlpPolicy"
 
-# PPO parameters
-n_steps: 96              # Omar: runner.num_steps_per_env = 96
+n_steps: 90
+batch_size: 560
+n_epochs: 10
+gamma: 0.99
+gae_lambda: 0.95
+clip_range: 0.2
+ent_coef: 0.01
+vf_coef: 0.5
+max_grad_norm: 0.5
 
-# CRITICAL BATCH SIZE FORMULA from train.py: (n_steps * num_envs) / 32 mini_batches
-# Current calculation: (96 * 192) / 32 = 576
-batch_size: 576           
-
-n_epochs: 10             # Omar: algorithm.num_learning_epochs = 10
-gamma: 0.99              # Omar: algorithm.gamma = 0.99
-gae_lambda: 0.95         # Omar: algorithm.lam = 0.95
-clip_range: 0.2          # Omar: algorithm.clip_param = 0.2
-ent_coef: 0.01           # Standard entropy coefficient
-vf_coef: 1.0             # Omar: algorithm.value_loss_coef = 1.0
-max_grad_norm: 1.0       # Omar: algorithm.max_grad_norm = 1.0
-target_kl: 0.01          # Omar: algorithm.desired_kl = 0.01
-
-# Network architecture
-policy_kwargs:
-  activation_fn: torch.nn.ELU  # Omar: policy.activation = 'elu'
-  net_arch:
-    pi: [512, 256, 128]        # Omar: policy.actor_hidden_dims
-    vf: [512, 256, 128]        # Omar: policy.critic_hidden_dims
-  squash_output: False
-  # Omar: policy.init_noise_std = 1.0. (In SB3, log(1.0) = 0.0)
-  log_std_init: 0.0 
-
-# Normalization settings (Handled by agxcave environment, not the SB3 wrapper)
-normalize_obs: false # need to consult Algoryx
-normalize_rewards: false 
-clip_obs: 10.0
-clip_rewards: 100.0      
-
-# Logging
-experiment_name: "humanoid_locomotion"
-save_freq: 2000000         
+experiment_name: "humanoid_locomotion_threadripper56"
+save_freq: 10000
+eval_freq: 4000
+n_eval_episodes: 4
 log_interval: 100

@@ -8,7 +8,10 @@ from . import velocity_command
 class UniformVelocityCommandCfg(CommandTermCfg):
     """Configuration for Humanoid Velocity Commands."""
     class_type: type = velocity_command.UniformVelocityCommand
-    
+
+    # curriculum flag to turn on/off    
+    curriculum: bool = True
+
     # This tells the class to expect a tuple, and sets a default value just in case.
     resampling_time_range: tuple[float, float] = (10.0, 10.0)
     
