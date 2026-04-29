@@ -49,6 +49,12 @@ def configure_parser(parser: argparse.ArgumentParser | None = None) -> argparse.
     parser.add_argument("--device", type=str, default="cpu", choices=["cpu", "cuda"], help="Device to run training on.")
     parser.add_argument("--headless", action="store_true", help="Run simulation in headless mode.")
     parser.add_argument(
+        "--disable_graphics",
+        action="store_true",
+        help="Disable AGX graphics initialization for faster training when no cameras or rendering are needed.",
+    )
+
+    parser.add_argument(
         "--logger",
         type=str,
         default="tensorboard",
@@ -82,6 +88,11 @@ def _run_sb3_training(env_cfg, agent_cfg, args_cli):
 
     if args_cli.headless:
         env_cfg.sim.headless = True
+
+    if args_cli.disable_graphics:
+        env_cfg.sim.enable_graphics = False
+        env_cfg.sim.render_mode = None
+
 
     num_envs = args_cli.num_envs or agent_cfg["num_envs"]
     device = args_cli.device if args_cli.device != "cpu" else agent_cfg["device"]

@@ -61,8 +61,14 @@ class ManagerBasedEnv(gym.Env):
         # Build the scene under that same sim & app
         self.scene = InteractiveScene(cfg.scene, sim=self.sim, app=self.app, root=self.root)
 
-        if self.cfg.scene.viewer is not None:
+        self.viewer = None
+        if (
+            self.cfg.sim.enable_graphics
+            and self.cfg.sim.render_mode is not None
+            and self.cfg.scene.viewer is not None
+        ):
             self.viewer = Viewer(self.cfg.scene.viewer)
+
 
         # ────────────────────────────────────────────────────────────────────
         # 1) Instantiate all managers (most are optional)
@@ -229,8 +235,10 @@ class ManagerBasedEnv(gym.Env):
         # If no action is provided, we don't need to compute observations, rewards, costs, events
         if action is None:
             self._sim_step_count += 1
-            do_render = (self._sim_step_count % self.cfg.sim.render_interval) == 0 and (
-                self.cfg.sim.render_mode is not None
+            do_render = (
+                self.cfg.sim.enable_graphics
+                and self.cfg.sim.render_mode is not None
+                and (self._sim_step_count % self.cfg.sim.render_interval) == 0
             )
             # Advance one physics step of the simulation
             self._sim_ctx.step(render=do_render)
@@ -249,9 +257,12 @@ class ManagerBasedEnv(gym.Env):
                 self.action_manager.apply_action()
 
             # Decide whether to render this step
-            do_render = (self._sim_step_count % self.cfg.sim.render_interval) == 0 and (
-                self.cfg.sim.render_mode is not None
+            do_render = (
+                self.cfg.sim.enable_graphics
+                and self.cfg.sim.render_mode is not None
+                and (self._sim_step_count % self.cfg.sim.render_interval) == 0
             )
+
             # Advance one physics step (with optional OSG draw)
             self._sim_ctx.step(render=do_render)
 
@@ -266,6 +277,7 @@ class ManagerBasedEnv(gym.Env):
                     )
                 )
 
+        self.step_count += 1
         # Post‐step: recompute observations, rewards, costs, events
         self.obs_buf = self.observation_manager.compute()
 
@@ -298,7 +310,6 @@ class ManagerBasedEnv(gym.Env):
             self.command_manager.compute(dt=self.step_dt)
 
         self._last_obs = self.obs_buf
-        self.step_count += 1
         info["action_source"] = action_source
 
         # Individual reward terms are already captured in self.extras["log"] from managers
