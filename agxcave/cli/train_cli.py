@@ -18,7 +18,7 @@ from agxcave.agxrl.sb3 import (
     setup_wandb_logging,
     Sb3VecEnvWrapper,
 )
-from agxcave.agxrl.sb3.callbacks import VideoEvalCallback
+from agxcave.agxrl.sb3.callbacks import VideoEvalCallback, RewardBreakdownCallback
 from .hydra_cli_utils import add_hydra_args, build_hydra_argv
 
 import agxcave.agxtasks  # noqa: F401 - task registration
@@ -95,7 +95,11 @@ def configure_parser(parser: argparse.ArgumentParser | None = None) -> argparse.
         action="store_true",
         help="Disable AGX graphics initialization for faster training when no cameras or rendering are needed.",
     )
-
+    parser.add_argument(
+        "--log_reward_terms",
+        action="store_true",
+        help="Log per-term episode reward breakdowns and curriculum values.",
+    )
     parser.add_argument(
         "--logger",
         type=str,
@@ -159,7 +163,7 @@ def _run_sb3_training(env_cfg, agent_cfg, args_cli):
 
     use_normalize = args_cli.normalize
     if use_normalize is None:
-        use_normalize = agent_cfg.get("normalize_obs", True)
+        use_normalize = agent_cfg.get("normalize_obs", False)
 
 
     print(f"Training {args_cli.task} for {total_timesteps:,} timesteps with {num_envs} envs")
@@ -304,6 +308,11 @@ def _run_sb3_training(env_cfg, agent_cfg, args_cli):
             f"{video_episodes} episode(s) per eval"
         )
 
+    if args_cli.log_reward_terms:
+        reward_callback = RewardBreakdownCallback(verbose=1)
+        callbacks.append(reward_callback)
+        print("Reward-term logging enabled.")
+    
     if args_cli.logger == "wandb" and wandb_run:
         wandb_callback = get_wandb_callback()
         if wandb_callback:

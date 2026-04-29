@@ -45,6 +45,84 @@ class VecNormalizeCheckpointCallback(BaseCallback):
         return True
 
 
+class RewardBreakdownCallback(BaseCallback):
+    """Logs per-term reward breakdowns and curriculum values."""
+
+    def __init__(self, verbose: int = 0):
+        super().__init__(verbose)
+
+    @staticmethod
+    def _short_curriculum_key(key: str) -> str:
+        """Convert long framework curriculum keys into stdout-safe logger keys."""
+        key = key.removeprefix("Curriculum/")
+
+        replacements = {
+            "velocity_progression": "vel_prog",
+            "max_cmd_vel_fwd": "vx_fwd",
+            "max_cmd_vel_bwd": "vx_bwd",
+            "gait_cycle_time": "cycle_t",
+            "range_expanded": "expanded",
+        }
+
+        parts = key.split("/")
+        short_parts = [replacements.get(part, part) for part in parts]
+        return "curr/" + "/".join(short_parts)
+
+    def _on_step(self) -> bool:
+        infos = self.locals.get("infos", [])
+
+        finished_envs = 0
+        reward_totals = {}
+        reward_per_step_totals = {}
+
+        curriculum_totals = {}
+        curriculum_counts = {}
+
+        for info in infos:
+            episode = info.get("episode")
+            if episode is not None:
+                reward_keys = [k for k in episode.keys() if k.startswith("reward_")]
+                if reward_keys:
+                    finished_envs += 1
+                    episode_length = max(1, int(episode.get("l", 1)))
+
+                    for key in reward_keys:
+                        term_name = key[len("reward_"):]
+                        reward_value = float(episode[key])
+
+                        reward_totals[term_name] = reward_totals.get(term_name, 0.0) + reward_value
+                        reward_per_step_totals[term_name] = (
+                            reward_per_step_totals.get(term_name, 0.0) + reward_value / episode_length
+                        )
+
+            extras = info.get("extras", {})
+            for key, value in extras.items():
+                if not key.startswith("Curriculum/"):
+                    continue
+
+                try:
+                    curriculum_value = float(value)
+                except (TypeError, ValueError):
+                    continue
+
+                logger_key = self._short_curriculum_key(key)
+                curriculum_totals[logger_key] = curriculum_totals.get(logger_key, 0.0) + curriculum_value
+                curriculum_counts[logger_key] = curriculum_counts.get(logger_key, 0) + 1
+
+        if finished_envs > 0:
+            for term_name, total in reward_totals.items():
+                self.logger.record_mean(f"reward_components/{term_name}", total / finished_envs)
+
+            for term_name, total in reward_per_step_totals.items():
+                self.logger.record_mean(f"reward_components_per_step/{term_name}", total / finished_envs)
+
+        for key, total in curriculum_totals.items():
+            self.logger.record_mean(key, total / curriculum_counts[key])
+
+        return True
+
+
+
 class VideoEvalCallback(BaseCallback):
     """Custom callback to evaluate policy and save video recordings using AGX captureVideo during training."""
     

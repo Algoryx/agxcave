@@ -203,48 +203,41 @@ class EpisodeStatsWrapper(gym.ObservationWrapper):
 
     def _extract_reward_components(self):
         """Extract individual reward component values for detailed logging."""
-        if hasattr(self.env, 'reward_manager') and self.env.reward_manager:
-            for term_name in self.env.reward_manager.active_terms:
-                if term_name not in self.episode_reward_components:
-                    self.episode_reward_components[term_name] = 0.0
+        try:
+            reward_manager = self.get_wrapper_attr("reward_manager")
+        except AttributeError:
+            return
 
-                # Get current step reward for this term
-                try:
-                    step_rewards = (
-                        self.env.reward_manager.get_active_iterable_terms(0)
-                    )
-                    for name, rewards in step_rewards:
-                        if name == term_name and rewards:
-                            self.episode_reward_components[term_name] += (
-                                float(rewards[0])
-                            )
-                except (AttributeError, IndexError):
-                    pass  # Skip if reward components not accessible
+        if reward_manager is None:
+            return
+
+        for name, rewards in reward_manager.get_active_iterable_terms():
+            if name not in self.episode_reward_components:
+                self.episode_reward_components[name] = 0.0
+            if rewards:
+                self.episode_reward_components[name] += float(rewards[0])
+
 
     def _enhance_episode_info(self, info: dict):
-        """Add reward component breakdown to episode info."""
+        """Add reward component breakdown to episode info after Monitor has created it."""
         episode_time = time.time() - self.episode_start_time
 
-        enhancement_data = {
-            "episode_time": episode_time,
-            "total_reward": self.episode_reward_sum,
-        }
+        if "episode" not in info:
+            info["episode"] = {}
 
-        # Add reward component breakdown
+        info["episode"]["episode_time"] = episode_time
+        info["episode"]["total_reward"] = self.episode_reward_sum
+
         for term_name, total in self.episode_reward_components.items():
-            enhancement_data[f"reward_{term_name}"] = total
-
-        # Enhance existing episode data or create new
-        if "episode" in info:
-            info["episode"].update(enhancement_data)
-        else:
-            info["episode"] = enhancement_data
+            info["episode"][f"reward_{term_name}"] = total
 
         logger.info(
             f"[ENV-{id(self)%1000}] Episode completed: "
             f"reward={self.episode_reward_sum:.2f}, time={episode_time:.2f}s"
         )
         self._reset_episode_tracking()
+
+
 
     def _reset_episode_tracking(self):
         """Reset episode tracking variables."""
