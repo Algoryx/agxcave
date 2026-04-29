@@ -54,9 +54,15 @@ class SimulationContext:
 
         # Setup arguments for headless
         argv = [sys.executable, "--targetFPS", "-1"]
-        if cfg.headless:
-            # suppress window creation
+
+        # Match AGXGym semantics:
+        # - enable_graphics=False => initialize without graphics using "-a"
+        # - headless=True with graphics enabled => create graphics without visible window
+        if not cfg.enable_graphics:
+            argv += ["-a"]
+        elif cfg.headless:
             argv += ["--osgWindow", "0"]
+
 
         # Combine input-args, allowing override
         agx_args = list(argv) + list(agx_args or [])
