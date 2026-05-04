@@ -86,7 +86,7 @@ def _resolve_mimics(
 def find_agx_actuator_input_from(
     signals: Signals,
     actuator: agx.Motor1D,
-    suffix: str = "_actuator",
+    suffixes: tuple[str, ...] = ("_actuator", ".actuator"),
 ) -> str:
     actuator_name: str = actuator.getName()
 
@@ -101,7 +101,7 @@ def find_agx_actuator_input_from(
         if sig_suffix.startswith("enable"):
             continue
 
-        if actuator_name == actuator_part and actuator_part.endswith(suffix):
+        if actuator_name == actuator_part and any(actuator_part.endswith(sfx) for sfx in suffixes):
             return sig_string
 
-    raise ValueError(f"Actuator {actuator.getName()!r} without correspondiong signal alias")
+    raise ValueError(f"Actuator {actuator.getName()!r} without corresponding signal alias")

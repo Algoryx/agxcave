@@ -79,36 +79,44 @@ def find_agx_constraint_from(
     sim: agxSDK.Simulation,
     joint_name: str,
     plx_scene,
-    suffix: str = "",
+    suffixes: tuple[str, ...] = ("", ".mate"),
 ) -> agx.Constraint:
-    plx_constraint_name = f"{joint_name}{suffix}"
-    plx_obj = plx_scene.getObject(plx_constraint_name)
+    last_tried = []
 
-    if plx_obj is None:
-        raise KeyError(f"No plx object found for {plx_constraint_name!r}")
+    for suffix in suffixes:
+        plx_constraint_name = f"{joint_name}{suffix}"
+        last_tried.append(plx_constraint_name)
 
-    constraint_name = plx_obj.getName()
-    constraint: agx.Constraint | None = sim.getConstraint(constraint_name)  # type: ignore
+        plx_obj = plx_scene.getObject(plx_constraint_name)
+        if plx_obj is None:
+            continue
 
-    if constraint is None:
-        raise KeyError(f"No constraint with name {constraint_name!r} in simulation")
+        constraint_name = plx_obj.getName()
+        constraint: agx.Constraint | None = sim.getConstraint(constraint_name)  # type: ignore
+        if constraint is not None:
+            return constraint
 
-    return constraint
+    raise KeyError(f"No constraint found for any of: {last_tried!r}")
 
 
 def find_agx_actuator(
     sim: agxSDK.Simulation,
     base_name: str,
-    suffix: str = "_actuator",
+    suffixes: tuple[str, ...] = ("_actuator", ".actuator"),
 ) -> agx.Motor1D | None:
-    act_name = f"{base_name}{suffix}"
-    c1dof: agx.Constraint1DOF | None = sim.getConstraint1DOF(act_name)  # type: ignore
+    tried = []
 
-    if c1dof is None:
-        logger.warning("No actuator with name %r in simulation", act_name)
-        return None
+    for suffix in suffixes:
+        act_name = f"{base_name}{suffix}"
+        tried.append(act_name)
 
-    return c1dof.getMotor1D()
+        c1dof: agx.Constraint1DOF | None = sim.getConstraint1DOF(act_name)  # type: ignore
+        if c1dof is not None:
+            return c1dof.getMotor1D()
+
+    logger.warning("No actuator found in simulation for any of %r", tried)
+    return None
+
 
 
 def find_range(
