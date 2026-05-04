@@ -57,8 +57,9 @@ class walking_curriculum(ManagerTermBase):
                     env.cycle_time = max(self.min_cycle_time, current_cycle * 0.95)
 
         return {
-            "curriculum/max_commanded_lin_vel_forward": current_forward_limit,
-            "curriculum/max_commanded_lin_vel_backward": current_backward_limit,
-            "curriculum/gait_cycle_time": getattr(env, "cycle_time", self.base_cycle_time),
-            "curriculum/range_expanded": range_expanded,
+            "max_cmd_vel_fwd": current_forward_limit,
+            "max_cmd_vel_bwd": current_backward_limit,
+            "gait_cycle_time": getattr(env, "cycle_time", self.base_cycle_time),
+            "range_expanded": range_expanded,
         }
+

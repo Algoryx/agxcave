@@ -12,6 +12,9 @@ gym.register(
     kwargs={
         "env_cfg_entry_point": f"{CONFIG}.locomotion_cfg:LocomotionEnvCfg",
         "sb3_cfg_entry_point": f"{CONFIG}.agents:sb3_ppo_cfg.yaml",
+        "command_play_cfg_entry_point": (
+            "agxcave.agxtasks.humanoid.locomotion.legged_gym.command_play_cfg:CommandPlayCfg"
+        ),
     },
 )
 
@@ -22,5 +25,8 @@ gym.register(
     kwargs={
         "env_cfg_entry_point": f"{CONFIG}.locomotion_cfg:LocomotionEnvCfg",
         "sb3_cfg_entry_point": f"{CONFIG}.agents:sb3_ppo_cfg_laptop.yaml",
+        "command_play_cfg_entry_point": (
+            "agxcave.agxtasks.humanoid.locomotion.legged_gym.command_play_cfg:CommandPlayCfg"
+        ),
     },
 )

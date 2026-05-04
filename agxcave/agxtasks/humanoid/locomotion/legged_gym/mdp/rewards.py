@@ -50,8 +50,8 @@ def tracking_ang_vel(
     
     target_yaw_vel = env.command_manager.get_command(command_name)[2]
     
-    pelvis_error = torch.square(torch.tensor(target_yaw_vel - pelvis_ang_vel.z(), device=env.device))
-    torso_error = torch.square(torch.tensor(target_yaw_vel - torso_ang_vel.z(), device=env.device))
+    pelvis_error = torch.square(target_yaw_vel - pelvis_ang_vel.z())
+    torso_error = torch.square(target_yaw_vel - torso_ang_vel.z())
     
     return torch.exp(-pelvis_error / sigma) + torch.exp(-torso_error / sigma)
 
