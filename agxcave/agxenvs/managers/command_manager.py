@@ -131,6 +131,12 @@ class CommandManager(ManagerBase):
     def get_term(self, name: str) -> CommandTerm:
         return self._terms[name]
 
+    def set_command(self, name: str, command: torch.Tensor):
+        """Override the current value of a command term."""
+        self._terms[name]._set_command(
+            torch.as_tensor(command, device=self._env.device, dtype=torch.float32)
+        )
+
     @property
     def total_command_dim(self) -> int:
         return sum(term.command.numel() for term in self._terms.values())
