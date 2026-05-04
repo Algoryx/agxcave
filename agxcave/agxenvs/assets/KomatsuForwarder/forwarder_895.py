@@ -78,7 +78,8 @@ class Forwarder895(Articulation):
             0.0,
             1.0,
         )
-        self.observer = agx.ObserverFrame("Observer", front_frame, transform)
+        self.observer = agx.ObserverFrame("front_frame_observer", front_frame, transform)
+        self.sim.add(self.observer)
         self.imu = InertialMeasurementUnit(
             self.observer, agx.EulerAngles(0, 0, -np.pi / 2, agx.EulerConvention.ZYXr)
         )
