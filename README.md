@@ -15,8 +15,8 @@ Prefer to use uv as Python package and project manager.
 TODO: Add more uv usage instructions
 
 ```bash
-# install dependenciews
-uv sync
+# install all dependencies required for learning
+uv sync --extra learn
 
 # run tests
 uv run pytest
