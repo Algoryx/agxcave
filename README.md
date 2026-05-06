@@ -12,7 +12,12 @@ Installation instructions, [getting started](docs/getting_started.md), and [Safe
 ### UV
 Prefer to use uv as Python package and project manager.
 
-TODO: <Insert uv instructions here>
+TODO: Add more uv usage instructions
+
+```bash
+# install dependenciews
+uv sync
+```
 
 #### Notes
 
