@@ -33,14 +33,13 @@ learn = [
     "tqdm>=4.67.1",
     "safe-rl-lib @ git+https://github.com/karamdaaboul/safe_rl.git",
 ]
-dev = [
-    "pytest>=7.4",
-    "snakeviz>=2.2.2"
-]
 
 [tool.pytest.ini_options]
 addopts = "-ra"
 testpaths = ["tests"]
+filterwarnings = [
+    "ignore::UserWarning:pygame\\.pkgdata"
+]
 
 [tool.setuptools]
 include-package-data = true
@@ -58,5 +57,6 @@ build-backend = "setuptools.build_meta"
 
 [dependency-groups]
 dev = [
-    "pytest>=9.0.3",
+    "pytest>=7.4",
+    "snakeviz>=2.2.2"
 ]

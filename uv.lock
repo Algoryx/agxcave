@@ -88,10 +88,6 @@ dependencies = [
 ]
 
 [package.optional-dependencies]
-dev = [
-    { name = "pytest" },
-    { name = "snakeviz" },
-]
 learn = [
     { name = "lerobot", version = "0.4.4", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.12'" },
     { name = "lerobot", version = "0.5.1", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version >= '3.12'" },
@@ -104,6 +100,7 @@ learn = [
 [package.dev-dependencies]
 dev = [
     { name = "pytest" },
+    { name = "snakeviz" },
 ]
 
 [package.metadata]
@@ -116,21 +113,22 @@ requires-dist = [
     { name = "pdbpp", specifier = ">=0.11.6" },
     { name = "prettytable", specifier = ">=3.11.0" },
     { name = "pygame", specifier = ">=2.6.1" },
-    { name = "pytest", marker = "extra == 'dev'", specifier = ">=7.4" },
     { name = "pyyaml", specifier = ">=6.0.3" },
     { name = "safe-rl-lib", marker = "extra == 'learn'", git = "https://github.com/karamdaaboul/safe_rl.git" },
     { name = "scipy", specifier = ">=1.10.1,<1.17.0" },
-    { name = "snakeviz", marker = "extra == 'dev'", specifier = ">=2.2.2" },
     { name = "stable-baselines3", extras = ["extra"], marker = "extra == 'learn'", specifier = ">=2.7.0" },
     { name = "tensorboard", marker = "extra == 'learn'", specifier = ">=2.9.1" },
     { name = "torch", specifier = ">=2.5.1" },
     { name = "tqdm", marker = "extra == 'learn'", specifier = ">=4.67.1" },
     { name = "warp-lang", specifier = ">=1.7.2" },
 ]
-provides-extras = ["learn", "dev"]
+provides-extras = ["learn"]
 
 [package.metadata.requires-dev]
-dev = [{ name = "pytest", specifier = ">=9.0.3" }]
+dev = [
+    { name = "pytest", specifier = ">=7.4" },
+    { name = "snakeviz", specifier = ">=2.2.2" },
+]
 
 [[package]]
 name = "aiohappyeyeballs"

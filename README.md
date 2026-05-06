@@ -17,6 +17,9 @@ TODO: Add more uv usage instructions
 ```bash
 # install dependenciews
 uv sync
+
+# run tests
+uv run pytest
 ```
 
 #### Notes
