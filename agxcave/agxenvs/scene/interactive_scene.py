@@ -94,7 +94,7 @@ class InteractiveScene:
             # -------- gravity fields ----------------
             if isinstance(value, GravityFieldCfg):
                 gravity_cls = value.class_type
-                gravity = gravity_cls(value)
+                gravity_cls(value)
                 continue
 
             logger.warning("skipping asset %r: %r", name, type(value))

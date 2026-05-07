@@ -25,9 +25,9 @@ class SceneEntityCfg:
 
         # Check both assets and sensors
         if self.name in scene.assets:
-            entity = scene.assets[self.name]
+            pass
         elif hasattr(scene, 'sensors') and self.name in scene.sensors:
-            entity = scene.sensors[self.name]
+            pass
         else:
             available_assets = list(scene.assets.keys())
             available_sensors = list(scene.sensors.keys()) if hasattr(scene, 'sensors') else []

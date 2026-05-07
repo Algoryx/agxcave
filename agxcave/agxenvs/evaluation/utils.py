@@ -332,7 +332,7 @@ def integrate_with_wandb(results: dict, project_name: str = "agxcave-benchmark",
         import wandb
         
         # Initialize wandb run
-        run = wandb.init(
+        wandb.init(
             project=project_name,
             name=run_name,
             tags=tags,
