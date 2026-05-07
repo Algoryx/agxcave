@@ -20,7 +20,7 @@ source /opt/Algoryx/AGX-2.40.1.1/setup_env.bash
 # Use the same python version as AGX (check with agxViewer --version)
 uv python pin 3.xx
 # Create venv and install learning extras and dev dependencies
-uv sync --group learn
+uv sync --extra learn
 ```
 
 ### 2b) Create and activate a Conda environment
