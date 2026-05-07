@@ -3,6 +3,7 @@ gym_envs = set(gym.registry.keys())
 
 # This will probably not work with cli tool if it anywhere imports agxtask
 # So the registry already is populated when we get here?
+import agxcave.agxtasks  # noqa: F401 - register tasks
 all_envs = set(gym.registry.keys())
 
 def main():

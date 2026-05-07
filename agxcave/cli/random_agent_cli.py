@@ -4,6 +4,7 @@ import argparse
 import sys
 from agxcave.agxenvs.sim.simulation_context import ExitException
 from agxcave.agxrl.sb3.wrappers import EpisodeStatsWrapper, KeyBoardListenerWrapper
+import agxcave.agxtasks  # noqa: F401 - register tasks
 from agxcave.agxenvs.utils.parse_cfg import parse_env_cfg
 from .hydra_cli_utils import split_passthrough_args
 

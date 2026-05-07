@@ -1,13 +1,13 @@
 import argparse
 import sys
 import gymnasium as gym
+import agxcave.agxtasks  # noqa: F401 - register tasks
 from . import train_cli
 from . import random_agent_cli
 from . import play_cli
 from .hydra_cli_utils import split_passthrough_args
 
 gym_envs = set(gym.registry.keys())
-
 all_envs = set(gym.registry.keys())
 
 
