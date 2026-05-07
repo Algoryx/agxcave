@@ -1,80 +1,96 @@
 # AGXCave - Getting started
 
 
-![AGXCave Overview](figs/agxcave3.svg)
-
-
-
-
 ## Prerequisites
 
 - AGX Dynamics >= 2.41.1
 - Python >= 3.10
-- Anaconda/Miniconda or Python venv/virtualenv
+- [uv](https://github.com/astral-sh/uv), Anaconda/Miniconda, or Python venv/virtualenv
 
-## Quick start
+## Installation
 
-#### 1) Source AGX
+### 1) Source AGX
 ```bash
 # Adjust the path/version to your local AGX install
 source /opt/Algoryx/AGX-2.40.1.1/setup_env.bash
 ```
 
-#### 2a) Create and activatate a Conda environment
+### 2a) Create and activatate a Python venv using uv (recommended - very fast!)
+```bash
+# Use the same python version as AGX (check with agxViewer --version)
+uv python pin 3.xx
+# Create venv and install learning extras and dev dependencies
+uv sync --group learn
+```
+
+### 2b) Create and activate a Conda environment
 ```bash
 # Use the same python version as AGX (check with agxViewer --version)
 conda create -n env_agx python=3.xx
 conda activate env_agx
+# Install learning extras and dev dependencies
+pip install -e . --extra learn --group dev
 ```
 
-#### 2b) Create and activate a Python venv
+### 2c) Create and activate a Python venv
 ```bash
-# From the repo root
-python3 -m venv venv
-source venv/bin/activate
+# Use the same python version as AGX (check with agxViewer --version)
+python3.xx -m venv .venv
+source .venv/bin/activate
+# Install learning extras and dev dependencies
+pip install -e . --extra learn --group dev
 ```
 
-#### 3. Install AGXCAVE (editable)
-#####  Basic installation
-```bash
-pip install -e .
-```
-
-##### With RL/imitation learning extras (`stable-baselines3`, `LeRobot`):
-```bash
-pip install -e .[learn]
-```
-
-##### For developers:
-```bash
-pip install -e .[dev]
-```
-
-##### Using AGXCave from another repository
-Add a Git depencency in your `pyproject.toml`:
-```toml
-[project]
-dependencies = [
-  "agxcave @ git+ssh://git@git.algoryx.se/algoryx/external/xscave/agxcave.git@main",
-]
-```
-
- **Troubleshooting (GLIBCXX\_3.4.30)**
+ ### Troubleshooting conda (GLIBCXX\_3.4.30)
 
  If you hit a `GLIBCXX_3.4.30` error on Linux with conda, try:
  `conda install -c conda-forge gcc=12.1.0`
 
 ---
 
-## CLI
+## Running tests
+
+### With UV
+```bash
+uv run pytest
+```
+
+### From within conda or Python venv
+```bash
+pytest
+```
+
+---
+
+## Using AGXCave from another repository
+Add a Git depencency in your `pyproject.toml` (change 0.1.7 to your preferred version or main):
+```toml
+[project]
+dependencies = [
+  "agxcave @ git+ssh://git@git.algoryx.se/algoryx/external/xscave/agxcave.git@0.1.7",
+]
+```
+or including learning extras
+```toml
+[project]
+dependencies = [
+  "agxcave[learn] @ git+ssh://git@git.algoryx.se/algoryx/external/xscave/agxcave.git@0.1.7",
+]
+```
+
+---
+
+## Using agxave CLI
 
 AGXCave also installs an `agxcave` command line tool:
+
+**NOTE**: With uv use `uv run agcave` instead of `agxcave`
 
 ```bash
 agxcave --help
 ```
 
-This CLI is installed together with the package when you run `pip install -e .` and provides a single entry point for listing tasks, running a random agent, training SB3 agents, and playing back trained policies.
+This CLI is installed with the package and provides a single entry point for listing tasks, running a random agent, training SB3 agents, and playing back trained policies.
 
 ### Available commands
 
@@ -205,10 +221,13 @@ agxcave play \
   -- --captureVideo 1
 ```
 
+---
 
 ## Example scripts for developers
-Lists a number of example scripts available to developers that have checked out the agxcave repository.
-There is some overlap with the cli documented above, but these scripts include other functionality as well.
+As an alternative to `agxcave` you can invoke scripts directly.
+There is some overlap with the `agxcave` cli documented above, but these scripts include other functionality as well.
+
+**NOTE**: With uv use `uv run python` instead of `python`
 
 ### Available enviroments
 
@@ -220,7 +239,7 @@ python scripts/list_tasks.py
 AGXCave tasks can be launched in two ways:
 
 1. Teleoperation (interactive): control the agent with keyboard/gamepad.
-2. Random agent (baseline): run episodes with a random policy. 
+2. Random agent (baseline): run episodes with a random policy.
 
 
 ### Examples

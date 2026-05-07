@@ -22,6 +22,7 @@ var/
 *.egg-info/
 .installed.cfg
 *.egg
+# In order to support multiple python versions, we .gitignore the uv .python-version file.
 .python-version
 
 # Installer logs
