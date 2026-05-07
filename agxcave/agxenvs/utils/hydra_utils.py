@@ -32,7 +32,7 @@ def convert_numpy_types_minimal(data):
     elif isinstance(data, (list, tuple)):
         try:
             return type(data)(convert_numpy_types_minimal(item) for item in data)
-        except:
+        except Exception:
             return data
     elif isinstance(data, (np.floating, np.integer, np.bool_)):
         if isinstance(data, np.floating):

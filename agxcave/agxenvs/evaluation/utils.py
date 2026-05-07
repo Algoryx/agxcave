@@ -97,7 +97,7 @@ def get_agxcave_version() -> str:
     try:
         import agxcave
         return getattr(agxcave, '__version__', 'unknown')
-    except:
+    except Exception:
         return 'unknown'
 
 
@@ -308,7 +308,7 @@ if __name__ == "__main__":
         import stat
         os.chmod(script_path, stat.S_IRUSR | stat.S_IWUSR | stat.S_IXUSR | 
                              stat.S_IRGRP | stat.S_IXGRP | stat.S_IROTH | stat.S_IXOTH)
-    except:
+    except Exception:
         pass
     
     print(f"Benchmark script created: {script_path}")

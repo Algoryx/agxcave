@@ -419,7 +419,7 @@ def main(env_cfg, agent_cfg):
         try:
             import wandb
             wandb.finish()
-        except:
+        except Exception:
             pass
 
 
