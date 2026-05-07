@@ -1,6 +1,8 @@
 # test_viewer.py
 
-import agx, agxCollide, agxOSG, agxSDK, agxPython, agxTerrain
+import agx
+import agxCollide
+import agxOSG
 from agxRender import Color
 
 from agxcave.agxenvs.sim.tools import root, sim

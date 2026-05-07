@@ -1,7 +1,6 @@
 import logging
 import gymnasium as gym
 import argparse
-import agxcave.agxtasks
 from agxcave.agxenvs.utils.parse_cfg import parse_env_cfg
 
 logging.basicConfig(level=logging.INFO, force=True)

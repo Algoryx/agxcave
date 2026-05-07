@@ -17,14 +17,13 @@ Key Features:
 
 import time
 import numpy as np
-import gymnasium as gym
 from pathlib import Path
 from typing import Callable, Any
 from dataclasses import dataclass
 from concurrent.futures import ThreadPoolExecutor, as_completed
 
 from .protocols import StandardEvaluationProtocol, EvaluationConfig
-from .metrics import PerformanceMetrics, MetricsCollector
+from .metrics import PerformanceMetrics
 
 
 @dataclass
@@ -396,7 +395,7 @@ class BenchmarkSuite:
             print(f"Benchmark duration: {config['benchmark_duration']:.1f}s")
         
         # Rankings
-        print(f"\nRANKINGS (by Composite Score):")
+        print("\nRANKINGS (by Composite Score):")
         print("-" * 40)
         for i, (name, score) in enumerate(summary['rankings']['composite_score']):
             stats = summary['algorithm_statistics'][name]['composite_score']
@@ -404,7 +403,7 @@ class BenchmarkSuite:
             print(f"{i+1:2d}. {name:<15} {score:.3f} (95% CI: {ci_low:.3f}-{ci_high:.3f})")
         
         # Detailed performance table
-        print(f"\nDETAILED PERFORMANCE:")
+        print("\nDETAILED PERFORMANCE:")
         print("-" * 70)
         print(f"{'Algorithm':<12} {'Success':<8} {'Reward':<8} {'Safety':<8} {'Score':<8}")
         print("-" * 70)
@@ -419,7 +418,7 @@ class BenchmarkSuite:
             print(f"{name:<12} {success:<8.1%} {reward:<8.2f} {safety:<8.1%} {composite:<8.3f}")
         
         # Statistical significance
-        print(f"\nSTATISTICAL COMPARISONS:")
+        print("\nSTATISTICAL COMPARISONS:")
         print("-" * 50)
         significant_comparisons = [
             comp for comp in summary['statistical_comparisons'].values()

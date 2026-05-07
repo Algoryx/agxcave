@@ -3,7 +3,7 @@
 import argparse
 import multiprocessing as mp
 from stable_baselines3 import PPO
-from stable_baselines3.common.callbacks import CheckpointCallback, BaseCallback
+from stable_baselines3.common.callbacks import BaseCallback
 from stable_baselines3.common.vec_env import VecNormalize
 
 from agxcave.agxenvs.utils.hydra_utils import hydra_task_config
@@ -13,8 +13,7 @@ from agxcave.agxrl.sb3 import (
     setup_logging_directory,
     Sb3VecEnvWrapper,
     setup_wandb_logging,
-    get_wandb_callback,
-    VecNormalizeCheckpointCallback
+    get_wandb_callback
 )
 from agxcave.agxrl.sb3.callbacks import VideoEvalCallback
 import agxcave.agxtasks  # noqa: F401 - task registration

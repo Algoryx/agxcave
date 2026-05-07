@@ -10,8 +10,6 @@ import numpy as np
 import gymnasium as gym
 from prettytable import PrettyTable
 
-import agxRender
-from agxPythonModules.utils.environment import application
 
 from agxcave.agxenvs.managers.manager_base import ManagerBase, ManagerTermBase
 from agxcave.agxenvs.managers.scene_entity_cfg import SceneEntityCfg

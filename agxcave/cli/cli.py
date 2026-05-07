@@ -3,7 +3,6 @@ import sys
 import gymnasium as gym
 gym_envs = set(gym.registry.keys())
 
-import agxcave.agxtasks
 all_envs = set(gym.registry.keys())
 
 from . import train_cli

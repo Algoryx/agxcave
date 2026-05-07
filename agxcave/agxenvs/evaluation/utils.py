@@ -11,7 +11,6 @@ This module provides helper functions for:
 import json
 import numpy as np
 from pathlib import Path
-from typing import Union, Any
 from datetime import datetime
 
 
@@ -148,7 +147,7 @@ def generate_standard_report(results: dict) -> str:
         f"  Episode Length: {results.get('average_episode_length', 0):.1f} ± {results.get('episode_length_std', 0):.1f}",
         f"  Composite Score: {results.get('composite_score', 0):.3f}",
         "",
-        f"EVALUATION DETAILS:",
+        "EVALUATION DETAILS:",
         f"  Episodes: {results.get('num_episodes', 0)}",
         f"  Duration: {results.get('total_evaluation_time', 0):.1f}s",
         f"  Speed: {results.get('episodes_per_second', 0):.1f} eps/s",

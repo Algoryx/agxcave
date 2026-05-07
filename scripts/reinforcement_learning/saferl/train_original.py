@@ -12,7 +12,6 @@ from rsl_rl.runners import OnPolicyRunner
 
 from agxcave.agxenvs.utils.hydra_utils import hydra_task_config
 from agxcave.agxrl.saferl.vecenv_wrapper import SubprocSafeRlWrapper
-import agxcave.agxtasks
 
 # Constants
 TASK = "AgxCave-Rock-Capturing-v0"

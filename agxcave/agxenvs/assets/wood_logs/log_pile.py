@@ -371,7 +371,7 @@ def build_scene():
     # pylint: disable=import-outside-toplevel
 
     from agxPythonModules.utils.environment import application
-    from agxcave.agxenvs.assets.wood_logs.wood_log import CylinderLog, SquareLog
+    from agxcave.agxenvs.assets.wood_logs.wood_log import SquareLog
     from agxcave.agxenvs.assets.wood_logs.log_pile_cfg import LogPileCfg, WoodLogCfg
 
     from agxcave.agxenvs.assets.KomatsuForwarder.forwarder_895 import Forwarder895

@@ -3,11 +3,9 @@
 
 from __future__ import annotations
 
-import math
 from dataclasses import MISSING
 from typing import Any, Callable, Optional, TYPE_CHECKING
 
-import numpy as np
 import torch
 
 from agxcave.agxenvs.utils.configclass import configclass

@@ -11,7 +11,6 @@ from agxPythonModules.utils.environment import simulation, application, root, in
 from agxcave.agxenvs.utils.configclass import configclass
 from agxcave.agxenvs.assets.KomatsuExcavator.komatsu_excavator_cfg import KomatsuExcavatorCfg
 from agxcave.agxenvs.assets.KomatsuExcavator.komatsu_excavator import KomatsuExcavator
-from agxcave.agxenvs.control.joint import JointType
 from agxcave.agxenvs.terrains.terrain_model_cfg import TerrainModelCfg
 from agxcave.agxenvs.terrains.artificial_terrains_cfg import MountansInHorizonCfg
 from agxcave.agxenvs.scene.materials.contact_material_cfg import (

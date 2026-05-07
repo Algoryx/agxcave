@@ -3,12 +3,10 @@
 from __future__ import annotations
 
 import torch
-import math
 from typing import Sequence
 import torch.nn.functional as F
 import numpy as np
 
-import agx
 
 from agxPythonModules.utils.environment import simulation
 

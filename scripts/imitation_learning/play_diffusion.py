@@ -39,7 +39,6 @@ from lerobot.policies.diffusion.modeling_diffusion import DiffusionPolicy
 from lerobot.policies.factory import make_pre_post_processors
 from lerobot.policies.utils import build_inference_frame  # , make_robot_action
 
-import agxcave.agxtasks  # registers tasks
 from agxcave.agxrl.lerobot.dataset_utils import prepare_obs_for_lerobot, create_env
 
 

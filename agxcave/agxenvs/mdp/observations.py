@@ -8,7 +8,6 @@ from typing import Sequence, TYPE_CHECKING
 import torch
 from agxcave.agxenvs.assets import Articulation
 from agxcave.agxenvs.managers.scene_entity_cfg import SceneEntityCfg
-from agxcave.agxenvs.control.joint import JointType
 
 if TYPE_CHECKING:
     from agxcave.agxenvs import ManagerBasedEnv
