@@ -12,7 +12,6 @@ import numpy as np
 import torch
 import gymnasium as gym
 
-from agxcave.agxenvs.manager_based_env import ManagerBasedEnv
 from agxcave.agxenvs.sim.simulation_context import ExitException
 
 import agx

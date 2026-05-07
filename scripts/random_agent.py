@@ -1,7 +1,7 @@
 import logging
 import gymnasium as gym
 import argparse
-import agxcave.agxtasks
+import agxcave.agxtasks  # noqa: F401 - register tasks
 from agxcave.agxenvs.utils.parse_cfg import parse_env_cfg
 
 logging.basicConfig(level=logging.INFO, force=True)

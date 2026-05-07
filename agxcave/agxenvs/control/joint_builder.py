@@ -7,7 +7,6 @@ import agx
 import agxSDK
 
 from agxcave.agxenvs.control.joint import Joint, JointType, AGXConstraints, Affine
-from agxcave.agxenvs.control.signals import Signals
 
 if TYPE_CHECKING:
     from agxcave.agxenvs.assets import Articulation, ArticulationCfg

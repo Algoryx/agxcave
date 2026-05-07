@@ -170,8 +170,8 @@ def demo_single_evaluation(env_name: str = "AgxCave-Rock-Capturing-v0"):
     # Save results
     save_results(results, "demo_results/single_evaluation.json")
     
-    print(f"\nEvaluation completed!")
-    print(f"Results saved to: demo_results/single_evaluation.json")
+    print("\nEvaluation completed!")
+    print("Results saved to: demo_results/single_evaluation.json")
     
     env.close()
     return results
@@ -243,7 +243,7 @@ def demo_benchmark_suite(env_name: str = "AgxCave-Rock-Capturing-v0", quick: boo
     suite.save_results(output_dir / "benchmark_results.json")
     suite.generate_report(output_dir / "benchmark_report.txt")
     
-    print(f"\nBenchmark completed!")
+    print("\nBenchmark completed!")
     print(f"Results saved to: {output_dir}/")
     
     return results

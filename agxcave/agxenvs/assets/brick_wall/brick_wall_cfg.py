@@ -40,6 +40,6 @@ if __name__ == "__main__":
     def build_scene():
         brick_wall = BrickWall(BrickWallCfg(init_state=AssetBaseCfg.InitialStateCfg(pos=(0, 0, 3), rot=(0.0, 0.0, 0.74, 0.74))))
         brick_wall.reset()
-    from agxPythonModules.utils.environment import init_app, application, simulation
+    from agxPythonModules.utils.environment import init_app
     init = init_app(name = __name__,
              scenes = [(build_scene, 1)])

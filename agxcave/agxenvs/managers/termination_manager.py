@@ -3,7 +3,6 @@
 
 from __future__ import annotations
 
-import torch
 from prettytable import PrettyTable
 from typing import TYPE_CHECKING
 

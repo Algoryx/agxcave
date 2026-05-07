@@ -1,6 +1,8 @@
 # test_viewer.py
 
-import agx, agxCollide, agxOSG, agxSDK, agxPython, agxTerrain
+import agx
+import agxCollide
+import agxOSG
 from agxRender import Color
 
 from agxcave.agxenvs.sim.tools import root, sim
@@ -49,7 +51,7 @@ def buildScene():
         height         = 0.0,
         )
     )
-    terrain = TerrainGenerator(
+    TerrainGenerator(
         cfg      = terr_cfg,
         osg_root = _root,
         sim      = _sim,
@@ -63,4 +65,4 @@ def buildScene():
     # 3) Set up Viewer from config
     VIEWER_CFG.eye = ( -2.0, -9.0,  2.0)   # moved 2 m left and 1 m back
     VIEWER_CFG.center = ( 0.0,  0.0,  1.0)   # also shift look-at point
-    viewer = Viewer(VIEWER_CFG, sim=_sim)
+    Viewer(VIEWER_CFG, sim=_sim)

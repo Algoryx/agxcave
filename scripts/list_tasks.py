@@ -1,9 +1,9 @@
 import gymnasium as gym
+import agxcave.agxtasks  # noqa: F401 - register tasks
 gym_envs = set(gym.registry.keys())
 
 # This will probably not work with cli tool if it anywhere imports agxtask
 # So the registry already is populated when we get here?
-import agxcave.agxtasks  # pylint: disable=wrong-import-position, unused-import
 all_envs = set(gym.registry.keys())
 
 def main():

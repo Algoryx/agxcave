@@ -11,7 +11,6 @@ This module provides helper functions for:
 import json
 import numpy as np
 from pathlib import Path
-from typing import Union, Any
 from datetime import datetime
 
 
@@ -98,7 +97,7 @@ def get_agxcave_version() -> str:
     try:
         import agxcave
         return getattr(agxcave, '__version__', 'unknown')
-    except:
+    except Exception:
         return 'unknown'
 
 
@@ -148,7 +147,7 @@ def generate_standard_report(results: dict) -> str:
         f"  Episode Length: {results.get('average_episode_length', 0):.1f} ± {results.get('episode_length_std', 0):.1f}",
         f"  Composite Score: {results.get('composite_score', 0):.3f}",
         "",
-        f"EVALUATION DETAILS:",
+        "EVALUATION DETAILS:",
         f"  Episodes: {results.get('num_episodes', 0)}",
         f"  Duration: {results.get('total_evaluation_time', 0):.1f}s",
         f"  Speed: {results.get('episodes_per_second', 0):.1f} eps/s",
@@ -309,7 +308,7 @@ if __name__ == "__main__":
         import stat
         os.chmod(script_path, stat.S_IRUSR | stat.S_IWUSR | stat.S_IXUSR | 
                              stat.S_IRGRP | stat.S_IXGRP | stat.S_IROTH | stat.S_IXOTH)
-    except:
+    except Exception:
         pass
     
     print(f"Benchmark script created: {script_path}")
@@ -333,7 +332,7 @@ def integrate_with_wandb(results: dict, project_name: str = "agxcave-benchmark",
         import wandb
         
         # Initialize wandb run
-        run = wandb.init(
+        wandb.init(
             project=project_name,
             name=run_name,
             tags=tags,

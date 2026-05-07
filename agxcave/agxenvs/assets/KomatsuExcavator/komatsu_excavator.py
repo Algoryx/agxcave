@@ -19,7 +19,6 @@ import agxControl
 import agxVehicle
 
 from agxPythonModules.utils.environment import simulation, application, root
-from agxcave.agxenvs.assets.asset_base import AssetBase
 from agxcave.agxenvs.assets.articulation import Articulation, EndEffector
 from agxcave.agxenvs.assets.articulation import reset_bodies, reset_constraints
 from agxcave.agxenvs.assets.inertial_measurement_unit import InertialMeasurementUnit

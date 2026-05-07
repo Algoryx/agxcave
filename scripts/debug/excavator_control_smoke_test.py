@@ -95,7 +95,6 @@ def build_scene():
 
             # current joint
             joint_name = self.joints[self.idx]
-            amp = self.amp[self.idx]
             dur = self.seg_duration[self.idx]
             elapsed = time - self.segment_start
 

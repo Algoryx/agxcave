@@ -1,7 +1,8 @@
 # Karam Daaboul | daaboul@fzi.de
 # Inspired by IsaacLab: https://github.com/isaac-sim/IsaacLab
 
-import agxPython, agxOSG
+import agxPython
+import agxOSG
 
 def root():
     return agxPython.getContext().environment.getSceneRoot()

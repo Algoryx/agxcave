@@ -17,9 +17,7 @@ Usage:
 
 import argparse
 import multiprocessing as mp
-import copy
 import os
-from typing import Dict, Any
 from stable_baselines3 import PPO
 from stable_baselines3.common.callbacks import CheckpointCallback
 from stable_baselines3.common.vec_env import VecNormalize
@@ -421,7 +419,7 @@ def main(env_cfg, agent_cfg):
         try:
             import wandb
             wandb.finish()
-        except:
+        except Exception:
             pass
 
 

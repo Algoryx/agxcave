@@ -5,7 +5,7 @@ from typing import TYPE_CHECKING
 from agxcave.agxenvs.assets.rigid_body_collection import RigidBodyCollection
 
 if TYPE_CHECKING:
-    from .brick_wall_cfg import BrickWallCfg
+    from .brick_wall_cfg import BrickWallCfg  # noqa: F401 - ignore unused import
 
 
 class BrickWall(RigidBodyCollection):

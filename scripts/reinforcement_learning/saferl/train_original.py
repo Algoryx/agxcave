@@ -12,7 +12,7 @@ from rsl_rl.runners import OnPolicyRunner
 
 from agxcave.agxenvs.utils.hydra_utils import hydra_task_config
 from agxcave.agxrl.saferl.vecenv_wrapper import SubprocSafeRlWrapper
-import agxcave.agxtasks
+import agxcave.agxtasks  # noqa: F401 - register tasks
 
 # Constants
 TASK = "AgxCave-Rock-Capturing-v0"
@@ -87,7 +87,7 @@ def main(env_cfg, agent_cfg):
     agent_cfg.max_iterations = getattr(agent_cfg, 'max_iterations', 500)
     agent_cfg.device = getattr(agent_cfg, 'device', 'cuda')
     agent_cfg.seed = getattr(agent_cfg, 'seed', 42)
-    
+
     # 3. Set multiprocessing method
     mp.set_start_method("spawn", force=True)
 

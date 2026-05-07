@@ -42,7 +42,7 @@ class EventManager(ManagerBase):
         # add info on each mode
         # create table for term information
         table = PrettyTable()
-        table.title = f"Active Event Terms in Mode: Reset"
+        table.title = "Active Event Terms in Mode: Reset"
         # add table headers based on mode
         table.field_names = ["Index", "Name"]
         table.align["Name"] = "l"
