@@ -48,20 +48,6 @@ pip install -e . --extra learn --group dev
 
 ---
 
-## Running tests
-
-### With UV
-```bash
-uv run pytest
-```
-
-### From within conda or Python venv
-```bash
-pytest
-```
-
----
-
 ## Using AGXCave from another repository
 Add a Git depencency in your `pyproject.toml` (change 0.1.7 to your preferred version or main):
 ```toml
