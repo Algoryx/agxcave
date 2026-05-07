@@ -41,6 +41,12 @@ filterwarnings = [
     "ignore::UserWarning:pygame\\.pkgdata"
 ]
 
+[tool.ruff.lint.per-file-ignores]
+# Package initializers intentionally re-export public APIs via wildcard imports,
+# --> ignore Ruff's unused-import and wildcard-import checks
+# TODO: Decide whether we go pythonic and define __all__ instead.
+"__init__.py" = ["F401", "F403"]
+
 [tool.setuptools]
 include-package-data = true
 
