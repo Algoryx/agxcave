@@ -89,7 +89,7 @@ class CameraSensor(Sensor):
             rigid_body = src
 
         elif self.cfg.origin_type == "observer":
-            src = sim.getObserverFrame(self.cfg.origin_name)  #type: ignore
+            src = sim.getObserverFrame(self.cfg.origin_name)  # type: ignore
             if src is None:
                 raise RuntimeError(f"Observer frame: {self.cfg.origin_name} not in simulation")
             rigid_body = src.getRigidBody()  # type: ignore

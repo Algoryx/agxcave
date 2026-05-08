@@ -26,14 +26,15 @@ class PolicyObsWrapper(gym.ObservationWrapper):
         super().__init__(env)
         policy_space = env.observation_space["policy"]
 
-        if hasattr(policy_space, 'shape') and len(policy_space.shape) > 1:
+        if hasattr(policy_space, "shape") and len(policy_space.shape) > 1:
             from gymnasium.spaces import Box
+
             flat_size = np.prod(policy_space.shape)
             self.observation_space = Box(
                 low=np.full(flat_size, policy_space.low.min()),
                 high=np.full(flat_size, policy_space.high.max()),
                 shape=(flat_size,),
-                dtype=policy_space.dtype
+                dtype=policy_space.dtype,
             )
         else:
             self.observation_space = policy_space
@@ -41,7 +42,7 @@ class PolicyObsWrapper(gym.ObservationWrapper):
     def observation(self, observation):
         policy_obs = observation["policy"]
         if torch.is_tensor(policy_obs):
-            policy_obs = policy_obs.squeeze(0)#.cpu().numpy()
+            policy_obs = policy_obs.squeeze(0)  # .cpu().numpy()
         return policy_obs
 
 
@@ -77,16 +78,16 @@ def main(env_cfg, agent_cfg):
     # 1. AGX Simulation optimizations
     env_cfg.sim.headless = True
     env_cfg.sim.device = "cpu"
-    env_cfg.sim.dt = 1.0/60.0  # Faster timestep (was probably 1/240)
-    env_cfg.decimation = 2     # Higher decimation for faster collection
+    env_cfg.sim.dt = 1.0 / 60.0  # Faster timestep (was probably 1/240)
+    env_cfg.decimation = 2  # Higher decimation for faster collection
 
     # 2. RSL-RL collection optimizations
     # Use default values or values from agent_cfg
-    num_envs = getattr(agent_cfg, 'num_envs', 18)
-    agent_cfg.num_steps_per_env = getattr(agent_cfg, 'num_steps_per_env', 24)
-    agent_cfg.max_iterations = getattr(agent_cfg, 'max_iterations', 500)
-    agent_cfg.device = getattr(agent_cfg, 'device', 'cuda')
-    agent_cfg.seed = getattr(agent_cfg, 'seed', 42)
+    num_envs = getattr(agent_cfg, "num_envs", 18)
+    agent_cfg.num_steps_per_env = getattr(agent_cfg, "num_steps_per_env", 24)
+    agent_cfg.max_iterations = getattr(agent_cfg, "max_iterations", 500)
+    agent_cfg.device = getattr(agent_cfg, "device", "cuda")
+    agent_cfg.seed = getattr(agent_cfg, "seed", 42)
 
     # 3. Set multiprocessing method
     mp.set_start_method("spawn", force=True)
@@ -94,8 +95,7 @@ def main(env_cfg, agent_cfg):
     print("[INFO] Configuration:")
     print(f"  - Environments: {num_envs}")
     print(f"  - Steps per env: {agent_cfg.num_steps_per_env}")
-    print(f"  - Total steps per iteration: "
-          f"{agent_cfg.num_steps_per_env * num_envs}")
+    print(f"  - Total steps per iteration: {agent_cfg.num_steps_per_env * num_envs}")
     print(f"  - Simulation dt: {env_cfg.sim.dt}")
     print(f"  - Decimation: {env_cfg.decimation}")
     print(f"  - Max iterations: {agent_cfg.max_iterations}")
@@ -107,13 +107,10 @@ def main(env_cfg, agent_cfg):
     # ========================================
 
     # Create environment factory functions (like your working SB3 code)
-    env_fns = [
-        make_env(i, TASK, env_cfg, agent_cfg.seed)
-        for i in range(num_envs)
-    ]
+    env_fns = [make_env(i, TASK, env_cfg, agent_cfg.seed) for i in range(num_envs)]
 
     # Use fast subprocess-based wrapper
-    clip_actions = getattr(agent_cfg, 'clip_actions', None)
+    clip_actions = getattr(agent_cfg, "clip_actions", None)
     env = SubprocSafeRlWrapper(env_fns, env_cfg, clip_actions=clip_actions)
 
     print(f"[INFO] Created {env.num_envs} environments successfully")
@@ -139,13 +136,8 @@ def main(env_cfg, agent_cfg):
     print(f"[INFO] Expected collection speed: ~{expected_speed:.0f} steps/s")
 
     # Create runner and start training
-    runner = OnPolicyRunner(
-        env, agent_cfg.to_dict(), log_dir=log_dir, device=agent_cfg.device
-    )
-    runner.learn(
-        num_learning_iterations=agent_cfg.max_iterations,
-        init_at_random_ep_len=True
-    )
+    runner = OnPolicyRunner(env, agent_cfg.to_dict(), log_dir=log_dir, device=agent_cfg.device)
+    runner.learn(num_learning_iterations=agent_cfg.max_iterations, init_at_random_ep_len=True)
 
     # Cleanup
     env.close()

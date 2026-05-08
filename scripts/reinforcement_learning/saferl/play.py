@@ -40,15 +40,9 @@ def add_play_args(parser):
         default=None,
         help="Model iteration (e.g., 5000). Uses latest if not provided.",
     )
-    parser.add_argument(
-        "--num_episodes", type=int, default=10, help="Number of episodes to evaluate"
-    )
-    parser.add_argument(
-        "--device", type=str, default=None, help="Inference device (default: from agent config)"
-    )
-    parser.add_argument(
-        "--deterministic", action="store_true", default=False, help="Use deterministic policy"
-    )
+    parser.add_argument("--num_episodes", type=int, default=10, help="Number of episodes to evaluate")
+    parser.add_argument("--device", type=str, default=None, help="Inference device (default: from agent config)")
+    parser.add_argument("--deterministic", action="store_true", default=False, help="Use deterministic policy")
     parser.add_argument("--video", action="store_true", default=False, help="Record video")
     parser.add_argument("--headless", action="store_true", help="Run without viewer")
     parser.add_argument("agx_args", nargs=argparse.REMAINDER, help="Additional AGX arguments")
@@ -83,9 +77,7 @@ def find_latest_model(run_dir):
     candidates = [
         (int(f.replace("model_", "").replace(".pt", "")), f)
         for f in os.listdir(run_dir)
-        if f.startswith("model_")
-        and f.endswith(".pt")
-        and f.replace("model_", "").replace(".pt", "").isdigit()
+        if f.startswith("model_") and f.endswith(".pt") and f.replace("model_", "").replace(".pt", "").isdigit()
     ]
     if not candidates:
         raise FileNotFoundError(f"No model files found in {run_dir}")
@@ -184,9 +176,7 @@ def main(env_cfg, agent_cfg):
         from safe_rl.modules import ActorCriticCost
 
         num_costs = len(env.cost_limits) if env.cost_limits else 1
-        policy = ActorCriticCost(
-            num_obs, num_obs, num_actions, num_costs=num_costs, **policy_cfg
-        ).to(device)
+        policy = ActorCriticCost(num_obs, num_obs, num_actions, num_costs=num_costs, **policy_cfg).to(device)
     else:
         from safe_rl.modules import ActorCritic
 

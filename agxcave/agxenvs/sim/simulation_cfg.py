@@ -8,6 +8,7 @@ from typing import Literal
 @dataclass
 class SimulationCfg:
     """Configuration handed to SimulationContext via ManagerBasedEnv."""
+
     dt: float = 1.0 / 60.0
 
     # How to render. Only kept for compatibility with Gym

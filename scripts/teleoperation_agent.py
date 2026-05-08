@@ -13,9 +13,7 @@ logging.basicConfig(level=logging.INFO, force=True)
 logger = logging.getLogger(__name__)
 
 parser = argparse.ArgumentParser(description="AGX Cave Teleoperation Agent")
-parser.add_argument(
-    "--task", required=True, help="AGX task name (e.g., AgxCave-Rock-Capturing-Vision-v0)"
-)
+parser.add_argument("--task", required=True, help="AGX task name (e.g., AgxCave-Rock-Capturing-Vision-v0)")
 parser.add_argument(
     "--device",
     choices=["keyboard", "joystick"],
@@ -28,15 +26,9 @@ parser.add_argument(
     action="store_true",
     help="Overlay rewards, actions, and observations to screen",
 )
-parser.add_argument(
-    "--video", action="store_true", default=False, help="Record video during evaluation"
-)
-parser.add_argument(
-    "--video_dir", type=str, default="teleoperation_runs/video", help="Directory to save videos"
-)
-parser.add_argument(
-    "agx_args", nargs=argparse.REMAINDER, help="Additional AGX arguments (e.g., -- --useShadows)"
-)
+parser.add_argument("--video", action="store_true", default=False, help="Record video during evaluation")
+parser.add_argument("--video_dir", type=str, default="teleoperation_runs/video", help="Directory to save videos")
+parser.add_argument("agx_args", nargs=argparse.REMAINDER, help="Additional AGX arguments (e.g., -- --useShadows)")
 
 args = parser.parse_args()
 
@@ -87,9 +79,7 @@ for episode in range(args.num_episodes):
         step_count += 1
         total_reward += float(reward)
 
-    reasons = [
-        k for k, v in info["extras"].items() if k.startswith("Episode_Termination") and v == 1
-    ]
+    reasons = [k for k, v in info["extras"].items() if k.startswith("Episode_Termination") and v == 1]
     outcome = info.get("extras", {}).get("termination_reason", "unknown")
     logger.info(
         "Episode complete: %d steps, reward: %.2f, termination : %s due to : %s",

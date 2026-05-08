@@ -132,57 +132,57 @@ TIRE_TERRAIN_CFG = ContactMaterialCfg(
         ),
     ),
     mode="create",  # because this CM is not set up in the OpenPLX scene
-    friction_model=FrictionModelCfg()
+    friction_model=FrictionModelCfg(),
 )
 
 
 # Stone ↔ deformable terrain height-field
 STONE_TERRAIN_CFG = ContactMaterialCfg(
-    entity1     = AssetMaterialRef(asset_name="stone"),
-    entity2     = TerrainMaterialRef(variant="terrain"),
-    mode        = "create",                       # force creation at load time
-    parameters  = ContactMaterialParametersCfg(
-        youngs_modulus           = 3.0e10,        # Pa, stiff like granite
-        restitution              = 0.1,           # a bit of bounce
-        friction_coefficient     = 0.8,           # gritty sliding on soil
-        rolling_resistance_coefficient = 0.2,     # stops endless rolling
+    entity1=AssetMaterialRef(asset_name="stone"),
+    entity2=TerrainMaterialRef(variant="terrain"),
+    mode="create",  # force creation at load time
+    parameters=ContactMaterialParametersCfg(
+        youngs_modulus=3.0e10,  # Pa, stiff like granite
+        restitution=0.1,  # a bit of bounce
+        friction_coefficient=0.8,  # gritty sliding on soil
+        rolling_resistance_coefficient=0.2,  # stops endless rolling
     ),
-    friction_model=FrictionModelCfg()
+    friction_model=FrictionModelCfg(),
 )
 
 # Stone ↔ loose soil particles
 STONE_PARTICLE_CFG = ContactMaterialCfg(
-    entity1     = AssetMaterialRef(asset_name="stone"),
-    entity2     = TerrainMaterialRef(variant="particle"),
-    mode        = "create",
-    parameters  = ContactMaterialParametersCfg(
-        youngs_modulus       = 3.0e10,
-        restitution          = 0.05,
-        friction_coefficient = 0.9,               # high to keep stones from skating
+    entity1=AssetMaterialRef(asset_name="stone"),
+    entity2=TerrainMaterialRef(variant="particle"),
+    mode="create",
+    parameters=ContactMaterialParametersCfg(
+        youngs_modulus=3.0e10,
+        restitution=0.05,
+        friction_coefficient=0.9,  # high to keep stones from skating
     ),
 )
 
 LOG_TERRAIN_CFG = ContactMaterialCfg(
-    entity1     = AssetMaterialRef(asset_name="log_pile"),
-    entity2     = TerrainMaterialRef(variant="terrain"),
-    mode        = "create",                       # force creation at load time
-    parameters  = ContactMaterialParametersCfg(
-        youngs_modulus           = 10e7,
-        restitution              = 0.0,
-        friction_coefficient     = 1.0,           # gritty sliding on soil
-        rolling_resistance_coefficient = 1.0,     # stops endless rolling
+    entity1=AssetMaterialRef(asset_name="log_pile"),
+    entity2=TerrainMaterialRef(variant="terrain"),
+    mode="create",  # force creation at load time
+    parameters=ContactMaterialParametersCfg(
+        youngs_modulus=10e7,
+        restitution=0.0,
+        friction_coefficient=1.0,  # gritty sliding on soil
+        rolling_resistance_coefficient=1.0,  # stops endless rolling
     ),
-    friction_model=FrictionModelCfg()
+    friction_model=FrictionModelCfg(),
 )
 
 TOOL_LOG_CFG = ContactMaterialCfg(
-    entity1     = AssetMaterialRef(asset_name="robot", asset_attribute='tool'),
-    entity2     = AssetMaterialRef(asset_name="log_pile"),
-    mode        = "create",                       # force creation at load time
-    parameters  = ContactMaterialParametersCfg(
-        youngs_modulus           = 10e9,
-        restitution              = 0.0,
-        friction_coefficient     = 1.0,           # gritty sliding on soil
+    entity1=AssetMaterialRef(asset_name="robot", asset_attribute="tool"),
+    entity2=AssetMaterialRef(asset_name="log_pile"),
+    mode="create",  # force creation at load time
+    parameters=ContactMaterialParametersCfg(
+        youngs_modulus=10e9,
+        restitution=0.0,
+        friction_coefficient=1.0,  # gritty sliding on soil
     ),
-    friction_model=FrictionModelCfg()
+    friction_model=FrictionModelCfg(),
 )

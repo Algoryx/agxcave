@@ -26,7 +26,7 @@ class TeleopDeviceBase:
     # ------------------------------------------------------------------
     # Template methods — subclasses override only what they need
     # ------------------------------------------------------------------
-    def _initialize_impl(self):                    # like loading meshes
+    def _initialize_impl(self):  # like loading meshes
         """Open joystick / init pygame / bind keys, etc."""
         raise NotImplementedError
 
@@ -37,7 +37,7 @@ class TeleopDeviceBase:
     # ------------------------------------------------------------------
     # Public API expected by TeleoperationManager
     # ------------------------------------------------------------------
-    def reset(self):                               # clear state every episode
+    def reset(self):  # clear state every episode
         raise NotImplementedError
 
     def get_action(self):
@@ -54,4 +54,4 @@ class TeleopDeviceBase:
         return False
 
     def get_info(self):
-        return ['']
+        return [""]

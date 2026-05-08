@@ -57,9 +57,7 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--image_writer_threads", type=int, default=0)
     p.add_argument("--batch_encoding_size", type=int, default=1)
 
-    p.add_argument(
-        "--log_level", default="INFO", choices=["DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL"]
-    )
+    p.add_argument("--log_level", default="INFO", choices=["DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL"])
     p.add_argument("agx_args", nargs=argparse.REMAINDER, help="Args after '--' are passed to AGX")
     return p
 

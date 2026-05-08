@@ -26,20 +26,14 @@ class InertialMeasurementUnit:
     def get_ypr(self) -> Tuple[float, float, float]:
         quaternion = self.attachment_frame.getRotation()
         # adjust the yaw, pitch and roll if necessary
-        angle = (
-            agx.EulerAngles(quaternion, agx.EulerConvention.ZYXr).asVec3()
-            + self.euler_angle_adjustment.asVec3()
-        )
+        angle = agx.EulerAngles(quaternion, agx.EulerConvention.ZYXr).asVec3() + self.euler_angle_adjustment.asVec3()
         ypr = agx.EulerAngles(angle, agx.EulerConvention.XYZs)
         return ypr.x(), ypr.y(), ypr.z()
 
     def get_rpy(self) -> Tuple[float, float, float]:
         quaternion = self.attachment_frame.getRotation()
         # adjust the yaw, pitch and roll if necessary
-        angle = (
-            agx.EulerAngles(quaternion, agx.EulerConvention.XYZs).asVec3()
-            + self.euler_angle_adjustment.asVec3()
-        )
+        angle = agx.EulerAngles(quaternion, agx.EulerConvention.XYZs).asVec3() + self.euler_angle_adjustment.asVec3()
         rpy = agx.EulerAngles(angle, agx.EulerConvention.XYZs)
         return rpy.x(), rpy.y(), rpy.z()
 
@@ -49,8 +43,7 @@ class InertialMeasurementUnit:
         quaternion_diff: agx.Quat = quaternion2 * quaternion1.inverse()
         # adjust the yaw, pitch and roll if necessary
         angle = (
-            agx.EulerAngles(quaternion_diff, agx.EulerConvention.ZYXr).asVec3()
-            + self.euler_angle_adjustment.asVec3()
+            agx.EulerAngles(quaternion_diff, agx.EulerConvention.ZYXr).asVec3() + self.euler_angle_adjustment.asVec3()
         )
         return agx.EulerAngles(angle, agx.EulerConvention.ZYXr)
 

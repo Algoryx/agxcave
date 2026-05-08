@@ -15,6 +15,7 @@ from agxcave.agxenvs.assets.KomatsuExcavator.komatsu_excavator import KomatsuExc
 from agxcave.agxenvs.managers.scene_entity_cfg import SceneEntityCfg
 from agxcave.agxenvs.utils.agx_utils import vec3_to_tensor
 
+
 def rotate_vector_by_quat_xyzw(q_xyzw, v, inverse=False):
     # TODO: Make AGX style instead
     q = torch.empty_like(q_xyzw)
@@ -29,9 +30,7 @@ def rotate_vector_by_quat_xyzw(q_xyzw, v, inverse=False):
     return v + w * t + torch.cross(qv, t, dim=-1)
 
 
-def bucket_pointing_reward_torch(
-    bucket_pos, rock_pos, bucket_quat_xyzw, local_axis=None, reward_type="gaussian"
-):
+def bucket_pointing_reward_torch(bucket_pos, rock_pos, bucket_quat_xyzw, local_axis=None, reward_type="gaussian"):
     """
     bucket_pos, rock_pos: (...,3) tensors (can be (3,) or (B,3))
     bucket_quat_xyzw: (...,4) tensors in [x,y,z,w]
@@ -84,12 +83,8 @@ def rock_reach_reward(
 
     # Convert positions to tensors
     tip_pos = torch.tensor([tip_pos_agx.x(), tip_pos_agx.y(), tip_pos_agx.z()], device=env.device)
-    tip_rot_xyzw = torch.tensor(
-        [tip_rot_agx.x(), tip_rot_agx.y(), tip_rot_agx.z(), tip_rot_agx.w()], device=env.device
-    )
-    rock_pos = torch.tensor(
-        [rock_pos_agx.x(), rock_pos_agx.y(), rock_pos_agx.z()], device=env.device
-    )
+    tip_rot_xyzw = torch.tensor([tip_rot_agx.x(), tip_rot_agx.y(), tip_rot_agx.z(), tip_rot_agx.w()], device=env.device)
+    rock_pos = torch.tensor([rock_pos_agx.x(), rock_pos_agx.y(), rock_pos_agx.z()], device=env.device)
 
     # --- 1. SMOOTH CAPTURE SCORE ---
     # Convert rock position to the bucket's local coordinate frame.
@@ -100,9 +95,7 @@ def rock_reach_reward(
     smooth_past_tip = 0.5 * (torch.tanh(80 * (vec_to_rock_local[0] - 0.15)) + 1.0)
 
     # 1b. Smooth score for being at the right height inside the bucket (up-down)
-    height_in_bucket_error = torch.abs(
-        vec_to_rock_local[2] - 0.3
-    )  # Target center of 0.1-0.5 window
+    height_in_bucket_error = torch.abs(vec_to_rock_local[2] - 0.3)  # Target center of 0.1-0.5 window
     smooth_above_floor = torch.exp(-30.0 * height_in_bucket_error**2)
 
     # 1c. Final capture score is the product of the two
@@ -243,9 +236,7 @@ def too_deep_penalty(env, robot_cfg: SceneEntityCfg, depth_threshold: float = -1
     return torch.tensor(0.0, device=env.device)
 
 
-def chassis_stability_penalty(
-    env, robot_cfg: SceneEntityCfg, min_threshold: float = 0.087
-) -> torch.Tensor:
+def chassis_stability_penalty(env, robot_cfg: SceneEntityCfg, min_threshold: float = 0.087) -> torch.Tensor:
     """
     Chassis stability with smooth penalty.
     """
@@ -256,18 +247,14 @@ def chassis_stability_penalty(
     if pitch > min_threshold:
         # Smooth quadratic penalty
         excess_pitch = pitch - min_threshold
-        penalty = torch.tensor(
-            2.0 * (excess_pitch / min_threshold) ** 2, device=env.device
-        )  # Quadratic growth
+        penalty = torch.tensor(2.0 * (excess_pitch / min_threshold) ** 2, device=env.device)  # Quadratic growth
         return torch.clamp(penalty, 0.0, 2.0)
 
     return torch.tensor(0.0, device=env.device)
 
 
 def success_bonus(env, bonus: float = 5.0) -> torch.Tensor:
-    return torch.tensor(
-        float(bonus if env._condition_terminal_condition_2() else 0.0), device=env.device
-    )  # scalar
+    return torch.tensor(float(bonus if env._condition_terminal_condition_2() else 0.0), device=env.device)  # scalar
 
 
 def lateral_stone_punishment(
@@ -315,11 +302,7 @@ def energy_regularization_penalty(
     robot = env.scene.assets[robot_cfg.name]
     assert isinstance(robot, Articulation)
 
-    joint_names = (
-        joint_names
-        if joint_names is not None
-        else list(robot.joint_interface.actuated_joints.keys())
-    )
+    joint_names = joint_names if joint_names is not None else list(robot.joint_interface.actuated_joints.keys())
 
     efforts = robot.joint_interface.joint_efforts(joint_names)
     total_energy = torch.tensor(
@@ -427,22 +410,20 @@ def slow_down_reward(
         return torch.tensor(0, device=env.device)
 
     if terminal_bucket_height_range is not None:
-        height_threshold = np.interp(
-            env.difficulty, [0, 1], terminal_bucket_height_range)
+        height_threshold = np.interp(env.difficulty, [0, 1], terminal_bucket_height_range)
 
     if terminal_fill_ratio_range is not None:
-        fill_threshold = np.interp(
-            env.difficulty, [0, 1], terminal_fill_ratio_range)
+        fill_threshold = np.interp(env.difficulty, [0, 1], terminal_fill_ratio_range)
 
     shovel = env.scene.terrain.terrain.getShovels()[0]
 
     # I: Full enough
     shovel_fraction = shovel.getDeadLoadFraction()
-    condition_1 = (shovel_fraction > fill_threshold)
+    condition_1 = shovel_fraction > fill_threshold
 
     # III: Bucket edge high enough
     bucket_pos = robot.get_bucket_position()
-    condition_3 = (bucket_pos.z() - robot.get_elevation() > height_threshold)
+    condition_3 = bucket_pos.z() - robot.get_elevation() > height_threshold
 
     env.last_bucket_velocity = bucket_velocity
 
@@ -476,20 +457,18 @@ def bucket_angle_target_reward(
         return torch.tensor(0, device=env.device)
 
     if terminal_bucket_height_range is not None:
-        height_threshold = np.interp(
-            env.difficulty, [0, 1], terminal_bucket_height_range)
+        height_threshold = np.interp(env.difficulty, [0, 1], terminal_bucket_height_range)
 
     if terminal_fill_ratio_range is not None:
-        fill_threshold = np.interp(
-            env.difficulty, [0, 1], terminal_fill_ratio_range)
+        fill_threshold = np.interp(env.difficulty, [0, 1], terminal_fill_ratio_range)
 
     shovel = env.scene.terrain.terrain.getShovels()[0]
 
     shovel_fraction = shovel.getDeadLoadFraction()
-    condition_1 = (shovel_fraction > fill_threshold)
+    condition_1 = shovel_fraction > fill_threshold
 
     bucket_pos = robot.get_bucket_position()
-    condition_3 = (bucket_pos.z() - robot.get_elevation() > height_threshold)
+    condition_3 = bucket_pos.z() - robot.get_elevation() > height_threshold
 
     env.last_bucket_angle_error = angle_error
 
@@ -759,9 +738,7 @@ def bucket_stone_distance(
     stone = env.scene.assets[stone_cfg.name]
 
     tip_pos_agx = robot.tool.tool_tip.getPosition()
-    tip_pos = torch.tensor(
-        [tip_pos_agx.x(), tip_pos_agx.y(), tip_pos_agx.z()], device=env.device
-    )
+    tip_pos = torch.tensor([tip_pos_agx.x(), tip_pos_agx.y(), tip_pos_agx.z()], device=env.device)
     stone_pos = vec3_to_tensor(stone.get_position(), env.device)
 
     dist = torch.norm(tip_pos - stone_pos)
@@ -788,9 +765,7 @@ def stone_capture_score(
     tip_pos_agx = robot.tool.tool_tip.getPosition()
     tip_rot_agx = robot.tool.tool_tip.getRotation().asVec4()
 
-    tip_pos = torch.tensor(
-        [tip_pos_agx.x(), tip_pos_agx.y(), tip_pos_agx.z()], device=env.device
-    )
+    tip_pos = torch.tensor([tip_pos_agx.x(), tip_pos_agx.y(), tip_pos_agx.z()], device=env.device)
     tip_rot_xyzw = torch.tensor(
         [tip_rot_agx.x(), tip_rot_agx.y(), tip_rot_agx.z(), tip_rot_agx.w()],
         device=env.device,
@@ -799,9 +774,7 @@ def stone_capture_score(
 
     # Rock position in bucket-local frame
     vec_to_rock_world = rock_pos - tip_pos
-    vec_to_rock_local = rotate_vector_by_quat_xyzw(
-        tip_rot_xyzw, vec_to_rock_world, inverse=True
-    )
+    vec_to_rock_local = rotate_vector_by_quat_xyzw(tip_rot_xyzw, vec_to_rock_world, inverse=True)
 
     # Smooth score for being past the tip (front-to-back)
     smooth_past_tip = 0.5 * (torch.tanh(80 * (vec_to_rock_local[0] - 0.15)) + 1.0)
@@ -858,9 +831,7 @@ def stone_goal_tracking(
 
 def action_rate_l2(env) -> torch.Tensor:
     """L2-squared penalty on the rate of change of actions (scalar-safe)."""
-    return torch.sum(
-        torch.square(env.action_manager.action - env.action_manager.prev_action)
-    )
+    return torch.sum(torch.square(env.action_manager.action - env.action_manager.prev_action))
 
 
 def joint_torques_l2(
@@ -876,11 +847,7 @@ def joint_torques_l2(
     robot = env.scene.assets[robot_cfg.name]
     assert isinstance(robot, Articulation)
 
-    joint_names = (
-        joint_names
-        if joint_names is not None
-        else list(robot.joint_interface.actuated_joints.keys())
-    )
+    joint_names = joint_names if joint_names is not None else list(robot.joint_interface.actuated_joints.keys())
     efforts = robot.joint_interface.joint_efforts(joint_names)
     total = sum(effort**2 for effort in efforts.values())
     normalized = (total / 1e10) / max(len(joint_names), 1)
@@ -899,11 +866,7 @@ def joint_vel_l2(
     robot = env.scene.assets[robot_cfg.name]
     assert isinstance(robot, Articulation)
 
-    joint_names = (
-        joint_names
-        if joint_names is not None
-        else list(robot.joint_interface.actuated_joints.keys())
-    )
+    joint_names = joint_names if joint_names is not None else list(robot.joint_interface.actuated_joints.keys())
     vels = robot.joint_interface.velocities(joint_names)
     total = sum(v**2 for v in vels.values())
     normalized = total / max(len(joint_names), 1)
@@ -930,7 +893,7 @@ def bucket_curl_reward(
     robot = env.scene.assets[robot_cfg.name]
     current_curl = robot.get_bucket_curl()
     error = current_curl - desired_curl
-    reward = torch.exp(torch.tensor(-error ** 2 / (2 * std ** 2), device=env.device))
+    reward = torch.exp(torch.tensor(-(error**2) / (2 * std**2), device=env.device))
     return reward
 
 

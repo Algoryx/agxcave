@@ -4,6 +4,7 @@ import cProfile
 
 PROFILING_ENVIRONMENT = None
 
+
 def enable_child_profiler(prefix="profiles/sb3"):
     """Enable cProfile in the current process and dump on exit."""
     global PROFILING_ENVIRONMENT

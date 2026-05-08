@@ -44,5 +44,5 @@ class BrickWall(RigidBodyCollection):
         ox, oy, oz = self.cfg.origin
         x = ox + col * step_length + offset
         y = oy
-        z = oz + step_height/2 + row * step_height
+        z = oz + step_height / 2 + row * step_height
         return (x, y, z)

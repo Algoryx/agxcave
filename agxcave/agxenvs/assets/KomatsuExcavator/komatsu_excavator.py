@@ -39,7 +39,6 @@ class Kinematics:
 
 
 class KomatsuExcavator(Articulation):
-
     cfg: KomatsuExcavatorCfg
     joint_interface: JointInterface
     bucket_body: agx.RigidBody
@@ -54,18 +53,14 @@ class KomatsuExcavator(Articulation):
     def _initialize_impl(self):
 
         # Load OpenPLX scene
-        self._openplx_result = application().loadOpenPlxFile(
-            str(self.cfg.plx_cfg.model_path), root()
-        )
+        self._openplx_result = application().loadOpenPlxFile(str(self.cfg.plx_cfg.model_path), root())
         self._assembly = self._openplx_result.assembly().get()  # type: ignore
 
         # Joint interface handles all the actuated joints and their signals
         self.joint_interface = JointInterface(self)
 
         # Reference body for reconfiguration and bucket for convenience
-        self.ref_body = self._assembly.getRigidBody(
-            f"{self.cfg.plx_model_name}.Body"
-        )  # type: ignore
+        self.ref_body = self._assembly.getRigidBody(f"{self.cfg.plx_model_name}.Body")  # type: ignore
         g_observer: agx.ObserverFrame = simulation().getObserver(
             f"{self.cfg.plx_model_name}.Bucket.G_ObserverBucketEdge"
         )  # type: ignore
@@ -126,19 +121,13 @@ class KomatsuExcavator(Articulation):
         return super().set_joint_velocity_target(target)
 
     def _needs_kinematic_mapping(self) -> bool:
-        return (
-            self.cfg.plx_model_name == "PrismaticVelocityExcavator"
-            and self.cfg.use_kinematic_mapping
-        )
+        return self.cfg.plx_model_name == "PrismaticVelocityExcavator" and self.cfg.use_kinematic_mapping
 
     @cached_property
     def _kinematics_map(self) -> dict[str, Kinematics]:
         assert self.cfg.kinematics_poly_coeffs is not None
 
-        polys = {
-            name: poly.Polynomial(coeffs)
-            for name, coeffs in self.cfg.kinematics_poly_coeffs.items()
-        }
+        polys = {name: poly.Polynomial(coeffs) for name, coeffs in self.cfg.kinematics_poly_coeffs.items()}
         dpolys = {name: p.deriv(1) for name, p in polys.items()}
 
         def pos_fun(p: poly.Polynomial) -> Callable[[float], float]:
@@ -147,10 +136,7 @@ class KomatsuExcavator(Articulation):
         def vel_fun(dp: poly.Polynomial) -> Callable[[float, float], float]:
             return lambda th, th_dot, dp=dp: float(dp(th) * th_dot)
 
-        return {
-            name: Kinematics(position=pos_fun(polys[name]), velocity=vel_fun(dpolys[name]))
-            for name in polys
-        }
+        return {name: Kinematics(position=pos_fun(polys[name]), velocity=vel_fun(dpolys[name])) for name in polys}
 
     def kinematics_map(self) -> dict[str, Kinematics]:
         return self._kinematics_map
@@ -167,9 +153,7 @@ class KomatsuExcavator(Articulation):
         self._set_locked_at_zero_speed(True)
 
         # Reset signals
-        self.joint_interface.set_velocity_target(
-            dict.fromkeys(self.joint_interface.controllers, 0.0)
-        )
+        self.joint_interface.set_velocity_target(dict.fromkeys(self.joint_interface.controllers, 0.0))
 
         for _ in range(60):
             self.sim.stepForward()
@@ -215,9 +199,7 @@ class KomatsuExcavator(Articulation):
         self,
         track_to_track_m: float,
     ) -> agxControl.TrackedVehicleSteeringInformation:
-        under_carriage: agx.RigidBody | None = simulation().getRigidBody(
-            f"{self.cfg.plx_model_name}.UnderCarriage"
-        )  # type: ignore
+        under_carriage: agx.RigidBody | None = simulation().getRigidBody(f"{self.cfg.plx_model_name}.UnderCarriage")  # type: ignore
         assert under_carriage is not None
 
         pp_frame = agx.Frame()
@@ -236,9 +218,7 @@ class KomatsuExcavator(Articulation):
         teeth = sim.getObserverFrame(f"{self.cfg.plx_model_name}.Bucket.G_ObserverBucketEdge")
         last_link = sim.getRigidBody(f"{self.cfg.plx_model_name}.Bucket")
 
-        assert all(
-            [under_carriage, plate, teeth, last_link]
-        ), "unable to find all object to create chain"
+        assert all([under_carriage, plate, teeth, last_link]), "unable to find all object to create chain"
 
         teeth_world_transform = teeth.getFrame().getMatrix()  # type: ignore
         last_link_world_transform = last_link.getFrame().getMatrix()  # type: ignore

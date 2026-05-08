@@ -45,8 +45,7 @@ class SimulationContext:
         # Make sure object is singleton
         if type(self)._singleton is not None:
             raise ExitException(
-                "A SimulationContext already exists in this process. "
-                "Close it before creating a new one."
+                "A SimulationContext already exists in this process. Close it before creating a new one."
             )
 
         # Create the simulation

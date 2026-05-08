@@ -47,9 +47,7 @@ class Forwarder895(Articulation):
 
     def _initialize_impl(self):
 
-        self._openplx_result = application().loadOpenPlxFile(
-            str(self.cfg.plx_cfg.model_path), root()
-        )
+        self._openplx_result = application().loadOpenPlxFile(str(self.cfg.plx_cfg.model_path), root())
         self._assembly = self._openplx_result.assembly().get()  # type: ignore
 
         self.joint_interface = JointInterface(self)
@@ -80,14 +78,10 @@ class Forwarder895(Articulation):
         )
         self.observer = agx.ObserverFrame("front_frame_observer", front_frame, transform)
         self.sim.add(self.observer)
-        self.imu = InertialMeasurementUnit(
-            self.observer, agx.EulerAngles(0, 0, -np.pi / 2, agx.EulerConvention.ZYXr)
-        )
+        self.imu = InertialMeasurementUnit(self.observer, agx.EulerAngles(0, 0, -np.pi / 2, agx.EulerConvention.ZYXr))
 
         # Reference body for reconfiguration and bucket for convenience
-        self.ref_body = self._assembly.getRigidBody(
-            f"{self.cfg.plx_model_name}.FrontFrame"
-        )  # type: ignore
+        self.ref_body = self._assembly.getRigidBody(f"{self.cfg.plx_model_name}.FrontFrame")  # type: ignore
         self.tool = EndEffector(f"{self.cfg.plx_model_name}.Gripper", "gripper_material")
 
         self.engine_control = EngineControl(self.joint_interface.signals, self.imu)
@@ -137,9 +131,7 @@ class Forwarder895(Articulation):
         angular_speed = speed / self.bogies[0].wheel_radius  # type: ignore
 
         final_ratio = float(np.prod([6.0, 3.0]))
-        self.joint_interface.signals.send(
-            "engine_velocity_input", abs(final_ratio * angular_speed)
-        )
+        self.joint_interface.signals.send("engine_velocity_input", abs(final_ratio * angular_speed))
         if speed < 0:
             self.joint_interface.signals.send("gear_input", -1)
         elif speed > 0:

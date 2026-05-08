@@ -52,9 +52,7 @@ class JointControllerBase(ABC):
         raise NotImplementedError
 
     @abstractmethod
-    def compute(
-        self
-    ) -> float:
+    def compute(self) -> float:
         """Process the actuator group actions and compute the articulation actions.
 
         It computes the articulation actions based on the actuator model type

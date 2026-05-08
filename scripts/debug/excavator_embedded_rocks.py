@@ -31,9 +31,7 @@ logger = logging.getLogger(__name__)
 
 def parse_args():
     p = argparse.ArgumentParser(description="Komatsu excavator endpoint sweep")
-    p.add_argument(
-        "--model", type=str, default="PrismaticVelocityExcavator", help="Excavator model."
-    )
+    p.add_argument("--model", type=str, default="PrismaticVelocityExcavator", help="Excavator model.")
     return p.parse_args()
 
 
@@ -63,7 +61,6 @@ def build_scene():
         bucket_terrain_cm = TOOL_TERRAIN_CFG
         bucket_particle_cm = TOOL_PARTICLE_CFG
         track_terrain_cm = TRACK_TERRAIN_CFG
-
 
     scene = InteractiveScene(SceneCfg(), sim=simulation(), app=application(), root=root())
     _ = Viewer(scene.cfg.viewer)

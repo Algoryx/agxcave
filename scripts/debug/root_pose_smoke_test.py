@@ -9,7 +9,7 @@ from agxcave.agxenvs.assets.KomatsuExcavator.komatsu_excavator_cfg import (
 
 
 def build_scene() -> None:
-    robot_cfg:KomatsuExcavatorCfg = KOMATSU_EXCAVATOR_CFG.copy()
+    robot_cfg: KomatsuExcavatorCfg = KOMATSU_EXCAVATOR_CFG.copy()
     robot_cfg.init_state = ArticulationCfg.InitialStateCfg(
         joint_pos={
             "boom_left_hinge_joint": 1.2,
@@ -20,7 +20,6 @@ def build_scene() -> None:
         rot=quat_from_rpy(0.0, 0.0, 0.0),
         pos=(0.0, 0.0, 2.0),
     )
-
 
     robot = robot_cfg.class_type(robot_cfg)
     robot.ref_body.setMotionControl(agx.RigidBody.STATIC)  # NOTE

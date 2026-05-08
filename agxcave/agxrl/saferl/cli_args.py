@@ -33,6 +33,7 @@ def add_saferl_args(parser: argparse.ArgumentParser):
         "--log_project_name", type=str, default=None, help="Name of the logging project when using wandb or neptune."
     )
 
+
 def parse_saferl_cfg(task_name: str, args_cli: argparse.Namespace) -> SafeRlOnPolicyRunnerCfg:
     """Parse configuration for Safe-RL agent based on inputs.
 

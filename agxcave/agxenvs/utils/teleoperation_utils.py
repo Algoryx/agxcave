@@ -55,12 +55,9 @@ def filter_teleoperation_by_actions(
             assert isinstance(term, VehicleAction)
             available.update(term.command_names)
 
-
     joint_mappings = teleop_cfg.joint_mappings
     filtered_mappings = {
-        joint_name: mapping
-        for joint_name, mapping in joint_mappings.items()
-        if joint_name in available
+        joint_name: mapping for joint_name, mapping in joint_mappings.items() if joint_name in available
     }
     teleop_cfg.joint_mappings = filtered_mappings
     return teleop_cfg
@@ -101,10 +98,7 @@ def create_env_cfg_with_teleoperation(
         teleop_cfg = teleop_cfg_joystick()
 
     else:
-        raise ValueError(
-            f"Unknown teleoperation device type: {device_type}. "
-            "Must be 'keyboard', 'joystick', or None."
-        )
+        raise ValueError(f"Unknown teleoperation device type: {device_type}. Must be 'keyboard', 'joystick', or None.")
 
     cfg.teleoperation = teleop_cfg
 

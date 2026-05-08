@@ -3,7 +3,7 @@ from __future__ import annotations
 from abc import ABC, abstractmethod
 from typing import TYPE_CHECKING
 
-if TYPE_CHECKING:                # avoid circular import at runtime
+if TYPE_CHECKING:  # avoid circular import at runtime
     from .sensor_cfg import SensorCfg
 
 
@@ -12,7 +12,10 @@ class Sensor(ABC):
     Base class for implementing a sensor
     """
 
-    def __init__(self, cfg: SensorCfg,):
+    def __init__(
+        self,
+        cfg: SensorCfg,
+    ):
         self.cfg = cfg
         self._initialize_impl()  # delegate construction
 

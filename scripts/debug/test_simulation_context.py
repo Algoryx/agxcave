@@ -15,7 +15,7 @@ from agxcave.agxenvs.sim.simulation_cfg import SimulationCfg
 def main(args):
     # Setup simulation config
     simulation_cfg = SimulationCfg(
-        dt=1/60.0,
+        dt=1 / 60.0,
         headless=False,
     )
 
@@ -24,7 +24,7 @@ def main(args):
 
     # Setup very simple physics scene
     objects = physics_setup_02(simulation_context.sim, simulation_context.root)
-    sphere = objects['sphere']
+    sphere = objects["sphere"]
 
     # Render mode is both in config, and as input to SimulationContext...
     for i in range(100):
@@ -39,7 +39,7 @@ def main(args):
 def main2(args):
     # Setup simulation config
     simulation_cfg = SimulationCfg(
-        dt=1/60.0,
+        dt=1 / 60.0,
         headless=True,
     )
 
@@ -48,7 +48,7 @@ def main2(args):
 
     # Setup very simple physics scene
     objects = physics_setup_02(simulation_context.sim, simulation_context.root)
-    sphere = objects['sphere']
+    sphere = objects["sphere"]
 
     # Render mode is both in config, and as input to SimulationContext...
     for i in range(100):
@@ -57,7 +57,6 @@ def main2(args):
 
         # a render option here as well. Have we not set 'render-mode' already!?
         simulation_context.step(render=False)
-
 
 
 def physics_setup_02(sim, root):
@@ -72,8 +71,8 @@ def physics_setup_02(sim, root):
     agxOSG.createVisual(floor, root)
 
     return {
-        'sphere': rb,
-        'floor': floor,
+        "sphere": rb,
+        "floor": floor,
     }
 
 

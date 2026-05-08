@@ -274,12 +274,9 @@ class Pile(RigidBodyCollection):
             log.body.setPosition(agx.Vec3(x + dx, y + dy, z + dz))
             # Set rotation
             random_deviation = 2 * (np.random.rand() - 0.5) * self.sigma_rot
-            log.body.setRotation(
-                agx.EulerAngles(yaw + random_deviation, 0, 0, agx.EulerConvention.ZYXr)
-            )
+            log.body.setRotation(agx.EulerAngles(yaw + random_deviation, 0, 0, agx.EulerConvention.ZYXr))
             # Add second diameter of log to counter, to prepare for next layer
             dz += log.diameter / 2
-
 
     def get_mean_speed(self):
         """Return mean speed of all logs"""
@@ -382,9 +379,7 @@ def build_scene():
     vehicle.reset()
 
     # Read and set up pile of logs
-    pile_cfg = LogPileCfg(
-        num_logs=5, wood_log_cfg=WoodLogCfg(class_type=SquareLog, diameter=0.4, length=5.5)
-    )
+    pile_cfg = LogPileCfg(num_logs=5, wood_log_cfg=WoodLogCfg(class_type=SquareLog, diameter=0.4, length=5.5))
     log_pile = Pile(pile_cfg)
     log_pile.reset()
 
@@ -398,7 +393,6 @@ def build_scene():
 
 
 if __name__ == "__main__":
-
     # pylint: disable=import-outside-toplevel
 
     from agxPythonModules.utils.environment import init_app

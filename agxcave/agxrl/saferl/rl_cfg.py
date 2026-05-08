@@ -22,6 +22,7 @@ class SafeRlPpoActorCriticCfg:
     critic_kwargs: dict = MISSING
     """Critic-specific parameters (hidden_dims, activation)."""
 
+
 @configclass
 class SafeRlPpoActorCriticRecurrentCfg(SafeRlPpoActorCriticCfg):
     """Configuration for the PPO actor-critic networks with recurrent layers."""
@@ -38,13 +39,14 @@ class SafeRlPpoActorCriticRecurrentCfg(SafeRlPpoActorCriticCfg):
     rnn_num_layers: int = MISSING
     """The number of RNN layers."""
 
+
 @configclass
 class SafeRlP3oActorCriticCfg(SafeRlPpoActorCriticCfg):
     """Configuration for the P3O actor-critic networks."""
-    
+
     class_name: str = "ActorCriticCost"
     """The policy class name. Default is ActorCriticCost."""
-    
+
     critic_hidden_dims: list[int] = MISSING
     """The hidden dimensions of the critic network."""
 
@@ -104,10 +106,10 @@ class SafeRlPpoAlgorithmCfg:
     Otherwise, the advantage is normalized over the entire collected trajectories.
     """
 
-    #symmetry_cfg: SafeRlSymmetryCfg | None = None
+    # symmetry_cfg: SafeRlSymmetryCfg | None = None
     """The symmetry configuration. Default is None, in which case symmetry is not used."""
 
-    #rnd_cfg: SafeRlRndCfg | None = None
+    # rnd_cfg: SafeRlRndCfg | None = None
     """The configuration for the Random Network Distillation (RND) module. Default is None,
     in which case RND is not used.
     """
@@ -117,33 +119,34 @@ class SafeRlPpoAlgorithmCfg:
     # in which case the estimator is not used.
     # """
 
+
 @configclass
 class SafeRlP3oAlgorithmCfg(SafeRlPpoAlgorithmCfg):
     """Configuration for the P3O algorithm."""
 
     class_name: str = "P3O"
     """The algorithm class name. Default is P3O."""
-    
-    kappa_max: Union[float, list[float]] = MISSING  
+
+    kappa_max: Union[float, list[float]] = MISSING
     """Maximum penalty factor(s)."""
-    
+
     rho: float = 1.5
     """Penalty factor multiplier (ρ > 1)."""
 
     adaptive_penalty: bool = True
     """Whether to use adaptive penalty updates."""
-    
+
     constraint_margin: float = 0.85
     """Constraint violation detection margin."""
-    
+
     # Cost-specific parameters
     use_clipped_cost_loss: bool = True
     """Whether to use clipped cost value loss."""
-    
+
     cost_loss_coef: float = 1.0
     """Coefficient for cost value loss."""
-    
-    #constraint_delay: int = 0
+
+    # constraint_delay: int = 0
     """Iterations to delay constraint enforcement."""
 
 

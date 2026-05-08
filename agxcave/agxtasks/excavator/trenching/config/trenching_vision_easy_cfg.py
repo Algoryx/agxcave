@@ -8,7 +8,6 @@ from agxcave.agxtasks.excavator.mdp.actions.excavator_action_cfg import (
 )
 
 
-
 @configclass
 class Action2DCfg:
     joint_actions = ExcavatorJointVelocityActionCfg(
@@ -32,9 +31,9 @@ class Action2DCfg:
 
 @configclass
 class TrenchingVisionEasyEnvCfg(TrenchingVisionEnvCfg):
-    '''
+    """
     Class that removes/overrides attributes from parent to make the task easier.
-    '''
+    """
 
     # override action cfg
     actions: Action2DCfg = Action2DCfg()
@@ -49,7 +48,7 @@ class TrenchingVisionEasyEnvCfg(TrenchingVisionEnvCfg):
         self.events.randomize_attachment = None
 
         # Make the terrain completely flat
-        self.scene.terrain.artificial_terrains_cfg=FlatCfg()
+        self.scene.terrain.artificial_terrains_cfg = FlatCfg()
 
         # Give render_mode any value, to get output if running
         # train.py without --headless
