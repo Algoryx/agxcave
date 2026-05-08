@@ -16,7 +16,7 @@ from agxcave.agxenvs.assets.wood_logs.wood_log import log_info_dtype, pile_info_
 from agxcave.agxenvs.assets.wood_logs.wood_log import Log
 
 if TYPE_CHECKING:
-    from agxcave.agxenvs.assets.wood_logs.log_pile_cfg import LogPileCfg
+    from agxcave.agxenvs.assets.wood_logs.log_pile_cfg import LogPileCfg, WoodLogCfg
 
 
 class Pile(RigidBodyCollection):
@@ -100,7 +100,7 @@ class Pile(RigidBodyCollection):
             log.set_properties(src.get_properties())
         return pile_obj
 
-    def _build_log_cfgs(self) -> dict[str, "WoodLogCfg"]:
+    def _build_log_cfgs(self) -> dict[str, WoodLogCfg]:
         cfgs = {}
         x, y, z = self.position
         dz = 0.0
