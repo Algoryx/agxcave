@@ -43,14 +43,15 @@ class ExcavatorPositionCurriculum(ManagerTermBase):
 
         # Calculate curriculum progress based on steps per environment
         steps_per_env = env.total_step_count  # Assume this is already per-env steps
-        progress = max(0.0, min(1.0,
-                               (steps_per_env - self.start_steps_per_env) /
-                               (self.end_steps_per_env - self.start_steps_per_env)))
+        progress = max(
+            0.0,
+            min(1.0, (steps_per_env - self.start_steps_per_env) / (self.end_steps_per_env - self.start_steps_per_env)),
+        )
 
         self.current_difficulty = progress
 
         # Get current and target ranges from event config
-        current_ranges = env.cfg.events.randomize_attachment.params['position_range']
+        current_ranges = env.cfg.events.randomize_attachment.params["position_range"]
 
         limit_ranges = self.robot.joint_interface.joint_range_limits(current_ranges)
 
@@ -64,7 +65,7 @@ class ExcavatorPositionCurriculum(ManagerTermBase):
             new_max = curr_max + progress * (limit_max - curr_max)
             new_ranges[joint_name] = (curr_min, new_max)
 
-        env.cfg.events.randomize_attachment.params['position_range'] = new_ranges
+        env.cfg.events.randomize_attachment.params["position_range"] = new_ranges
 
         return {
             "difficulty": progress,
@@ -95,13 +96,14 @@ class RockPositionCurriculum(ManagerTermBase):
 
         # Calculate progress
         steps_per_env = env.total_step_count
-        progress = max(0.0, min(1.0,
-                               (steps_per_env - self.start_steps_per_env) /
-                               (self.end_steps_per_env - self.start_steps_per_env)))
+        progress = max(
+            0.0,
+            min(1.0, (steps_per_env - self.start_steps_per_env) / (self.end_steps_per_env - self.start_steps_per_env)),
+        )
 
         # Get current and target ranges from event config
-        current_ranges = env.cfg.events.reset_stone.params['position_range']
-        limit_ranges = env.cfg.events.reset_stone.params['limit_range']
+        current_ranges = env.cfg.events.reset_stone.params["position_range"]
+        limit_ranges = env.cfg.events.reset_stone.params["limit_range"]
 
         # Interpolate toward limit ranges based on progress
         new_ranges = {}
@@ -114,7 +116,7 @@ class RockPositionCurriculum(ManagerTermBase):
             new_max = curr_max + progress * (limit_max - curr_max)
             new_ranges[axis] = (new_min, new_max)
 
-        env.cfg.events.reset_stone.params['position_range'] = new_ranges
+        env.cfg.events.reset_stone.params["position_range"] = new_ranges
 
         return {
             "progress": progress,
@@ -167,20 +169,23 @@ class RockReachDifficultyCurriculum(ManagerTermBase):
     def reset(self):
         """Reset curriculum state and phase tracking."""
         # Reset phase state at the beginning of each episode
-        if hasattr(self._env, 'extras'):
+        if hasattr(self._env, "extras"):
             self._env.extras["phase"] = 1
+
 
 # ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 # Utility Functions for Curriculum
 # ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
 
-def linear_weight_schedule(step_count: int,
-                          start_weight: float,
-                          end_weight: float,
-                          start_steps: int = 1_000_000,
-                          end_steps: int = 10_000_000,
-                          num_envs: int = 20) -> float:
+def linear_weight_schedule(
+    step_count: int,
+    start_weight: float,
+    end_weight: float,
+    start_steps: int = 1_000_000,
+    end_steps: int = 10_000_000,
+    num_envs: int = 20,
+) -> float:
     """
     Linear interpolation schedule for weight changes.
 
@@ -201,17 +206,18 @@ def linear_weight_schedule(step_count: int,
     elif steps_per_env >= end_steps / num_envs:
         return end_weight
     else:
-        progress = ((steps_per_env - start_steps / num_envs) /
-                   ((end_steps - start_steps) / num_envs))
+        progress = (steps_per_env - start_steps / num_envs) / ((end_steps - start_steps) / num_envs)
         return start_weight + progress * (end_weight - start_weight)
 
 
-def exponential_difficulty_schedule(step_count: int,
-                                  min_difficulty: float = 0.0,
-                                  max_difficulty: float = 1.0,
-                                  growth_rate: float = 0.001,
-                                  start_steps: int = 1_000_000,
-                                  num_envs: int = 20) -> float:
+def exponential_difficulty_schedule(
+    step_count: int,
+    min_difficulty: float = 0.0,
+    max_difficulty: float = 1.0,
+    growth_rate: float = 0.001,
+    start_steps: int = 1_000_000,
+    num_envs: int = 20,
+) -> float:
     """
     Exponential schedule for difficulty progression.
 
@@ -231,7 +237,6 @@ def exponential_difficulty_schedule(step_count: int,
         return min_difficulty
 
     progress_steps = steps_per_env - start_steps / num_envs
-    difficulty = min_difficulty + (max_difficulty - min_difficulty) * (
-        1 - math.exp(-growth_rate * progress_steps))
+    difficulty = min_difficulty + (max_difficulty - min_difficulty) * (1 - math.exp(-growth_rate * progress_steps))
 
     return min(difficulty, max_difficulty)

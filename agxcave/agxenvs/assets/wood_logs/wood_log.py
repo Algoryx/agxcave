@@ -93,7 +93,6 @@ class Log(RigidBody):
 
 
 class CylinderLog(Log):
-
     def __init__(self, cfg: WoodLogCfg, **kwargs):
         super().__init__(cfg, **kwargs)
 
@@ -113,7 +112,6 @@ class SquareLog(Log):
 
 
 class MultiSquareLog(Log):
-
     def __init__(self, cfg: WoodLogCfg, num_boxes: int = 3, **kwargs):
         if cfg.num_boxes is None:
             cfg.num_boxes = num_boxes
@@ -125,9 +123,7 @@ class MultiSquareLog(Log):
         geom = agxCollide.Geometry()
         for i in range(num_boxes):
             # Box uses half-extents. We divide all by 2
-            shape = agxCollide.Box(
-                self.diameter / 2 / np.sqrt(2), self.length / 2, self.diameter / 2 / np.sqrt(2)
-            )
+            shape = agxCollide.Box(self.diameter / 2 / np.sqrt(2), self.length / 2, self.diameter / 2 / np.sqrt(2))
             # Rotate box around its x-axis.
             angle = 0.5 * np.pi / num_boxes * i
             local_transform = agx.AffineMatrix4x4(agx.Quat(angle, agx.Vec3.Y_AXIS()))

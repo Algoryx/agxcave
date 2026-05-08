@@ -34,7 +34,7 @@ class TerrainModelCfg:
     # ------- terain model -----
     terrain_material: TerrainMaterialLib = "dirt_1"
     terrain_npz_file: str | None = None
-    artificial_terrains_cfg: list | ArtificialTerrainCfg = [('Plane', None)]
+    artificial_terrains_cfg: list | ArtificialTerrainCfg = [("Plane", None)]
     regenerate_each_episode: bool = False
 
     # ----- rendering -----

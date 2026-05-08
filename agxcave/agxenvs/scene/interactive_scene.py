@@ -52,7 +52,7 @@ class InteractiveScene:
         self._add_entities_from_cfg()
         # When the terrain and the assets are in place we set up the contact materials
         self._handle_contact_materials()
-        if hasattr(self.cfg, 'target_position') and self.cfg.target_position is not None:
+        if hasattr(self.cfg, "target_position") and self.cfg.target_position is not None:
             # Create target frame visualization if configured
             self._create_target_frame_if_configured()
 

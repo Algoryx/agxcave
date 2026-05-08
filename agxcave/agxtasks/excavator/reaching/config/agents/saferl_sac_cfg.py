@@ -1,8 +1,8 @@
-from agxcave.agxenvs.utils.configclass import configclass                                                                                                                                                                                    
-from agxcave.agxrl.saferl import SafeRlOffPolicyRunnerCfg, SafeRlSacActorCriticCfg, SafeRlSacAlgorithmCfg                                                                                                                                    
-                                                                                                                                                                                                                                            
-                
-@configclass                                                                                                                                                                                                                                 
+from agxcave.agxenvs.utils.configclass import configclass
+from agxcave.agxrl.saferl import SafeRlOffPolicyRunnerCfg, SafeRlSacActorCriticCfg, SafeRlSacAlgorithmCfg
+
+
+@configclass
 class BaseSACRunnerCfg(SafeRlOffPolicyRunnerCfg):
     num_envs = 16
     max_iterations = 200000
@@ -37,4 +37,3 @@ class BaseSACRunnerCfg(SafeRlOffPolicyRunnerCfg):
         num_updates_per_step=4,
         max_grad_norm=1.0,
     )
-

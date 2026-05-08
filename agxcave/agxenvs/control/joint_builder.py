@@ -41,9 +41,7 @@ def build_joints(
         elif prism is not None:
             joint_type = JointType.PRISMATIC
         else:
-            raise ValueError(
-                f"Joint {joint_name!r} has neither hinge nor prismatic constraints"
-            )
+            raise ValueError(f"Joint {joint_name!r} has neither hinge nor prismatic constraints")
 
         c1dof = hinge or prism
 

@@ -1,6 +1,5 @@
 import argparse
 import sys
-
 from agxcave.agxtasks import get_registered_task_ids
 
 from . import play_cli, random_agent_cli, train_cli

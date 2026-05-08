@@ -9,10 +9,10 @@ from agxcave.agxtasks.excavator import mdp
 from agxcave.agxtasks.excavator.rock_capturing.config.rock_capturing_cfg import (
     SceneCfg,
     ObservationsCfg,
-    RockCapturingEnvCfg
+    RockCapturingEnvCfg,
 )
 from agxcave.agxenvs.assets.KomatsuExcavator.komatsu_excavator_cfg import (
-HINGE_KOMATSU_EXCAVATOR_CFG,
+    HINGE_KOMATSU_EXCAVATOR_CFG,
 )
 
 
@@ -31,8 +31,9 @@ class RockCapturingVisionSceneCfg(SceneCfg):
         depth_camera=False,
         eye_relative=(0.0, -0.5, 0.3),
         center_relative=(0.0, -3.0, -1.0),
-        up=(0.0, 0.0, 1.0)
+        up=(0.0, 0.0, 1.0),
     )
+
 
 @configclass
 class VisionObservationsCfg(ObservationsCfg):
@@ -40,9 +41,8 @@ class VisionObservationsCfg(ObservationsCfg):
     @configclass
     class CameraCfg(ObservationGroupCfg):
         """Camera observations from both bucket-mounted and stationary cameras."""
-        rgb = ObservationTermCfg(
-            func=mdp.camera_rgb, params={"camera_cfg": SceneEntityCfg(name="bucket_camera")}
-        )
+
+        rgb = ObservationTermCfg(func=mdp.camera_rgb, params={"camera_cfg": SceneEntityCfg(name="bucket_camera")})
 
         def __post_init__(self):
             # Keep images separate, not concatenated

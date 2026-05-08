@@ -10,7 +10,7 @@ class SceneEntityCfg:
     # ------------------------------------------------------------------ #
     # user-settable Felder
     # ------------------------------------------------------------------ #
-    name: str = MISSING                       # Schlüssel in scene.assets
+    name: str = MISSING  # Schlüssel in scene.assets
 
     # interne Flags / Variablen
     _resolved: bool = field(default=False, init=False)

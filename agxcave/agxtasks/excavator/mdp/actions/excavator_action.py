@@ -7,6 +7,7 @@ from agxcave.agxenvs.mdp.actions.joint_actions import JointAction
 if TYPE_CHECKING:
     from . import excavator_action_cfg
 
+
 class ExcavatorJointVelocityAction(JointAction):
     """
     Joint action term that applies the processed actions to the articulation's joints as velocity

@@ -3,11 +3,13 @@ from agxcave.agxenvs.utils.configclass import configclass
 from .controller_base_cfg import JointControllerBaseCfg
 from . import controller_pd
 
+
 @configclass
 class IdealPDJointControllerCfg(JointControllerBaseCfg):
     """Configuration for an ideal PD controller."""
 
     class_type: type = controller_pd.IdealPDJointController
+
 
 @configclass
 class ImplicitJointControllerCfg(JointControllerBaseCfg):

@@ -15,27 +15,38 @@ from agxcave.agxrl.sb3.wrappers import EpisodeStatsWrapper, KeyBoardListenerWrap
 from agxcave.agxenvs.sim.simulation_context import ExitException
 import agxcave.agxtasks  # noqa: F401 - task registration
 
+
 def add_play_args(parser):
     parser.add_argument("--task", type=str, default=None, help="Name of the task.")
     parser.add_argument("--load_run", type=str, required=True, help="Run timestamp (e.g., 2025-09-01_10-31-06)")
-    parser.add_argument("--checkpoint", type=str, default=None, help="Checkpoint step number (e.g., 768000). If not provided, uses final model.")
+    parser.add_argument(
+        "--checkpoint",
+        type=str,
+        default=None,
+        help="Checkpoint step number (e.g., 768000). If not provided, uses final model.",
+    )
     parser.add_argument("--num_episodes", type=int, default=10, help="Number of episodes to evaluate")
     parser.add_argument("--video", action="store_true", default=False, help="Record video during evaluation")
     parser.add_argument("--deterministic", action="store_true", default=False, help="Use deterministic policy")
     parser.add_argument("--device", type=str, default="cpu", choices=["cpu", "cuda"], help="Device to run on")
     parser.add_argument("agx_args", nargs=argparse.REMAINDER, help="Additional AGX arguments")
 
+
 def task_name_to_folder(task_name):
-    if "Play" in task_name: #remove play from task name if it exists
+    if "Play" in task_name:  # remove play from task name if it exists
         task_name = task_name.replace("-Play", "")
     name = task_name.rsplit("/", 1)[-1].rsplit("-v", 1)[0]
     name = name.lower().replace("-", "_")
-    return f"{name}_sb3" # Add sb3 suffix
+    return f"{name}_sb3"  # Add sb3 suffix
 
-parser = argparse.ArgumentParser(description="Evaluate trained SB3 agent in AGX Cave environments. If no checkpoint is specified, uses final model.")
+
+parser = argparse.ArgumentParser(
+    description="Evaluate trained SB3 agent in AGX Cave environments. If no checkpoint is specified, uses final model."
+)
 add_play_args(parser)
 task_name, original_argv = get_task_and_clean_args()
 args_cli = parser.parse_args(original_argv[1:])
+
 
 @hydra_task_config(task_name, "sb3_cfg_entry_point")
 def main(env_cfg, agent_cfg):
@@ -80,7 +91,6 @@ def main(env_cfg, agent_cfg):
         os.makedirs(video_dir, exist_ok=True)
         video_path = os.path.join(video_dir, f"output_{int(time.time())}")
 
-
         if "--captureVideo" not in agx_args:
             agx_args.extend(["--captureVideo", "1"])
         if "--videoName" not in agx_args:
@@ -97,8 +107,8 @@ def main(env_cfg, agent_cfg):
             training=False,
             norm_obs=True,
             norm_reward=False,
-            clip_obs=agent_cfg.get('clip_obs', 10.0),
-            gamma=agent_cfg['gamma']
+            clip_obs=agent_cfg.get("clip_obs", 10.0),
+            gamma=agent_cfg["gamma"],
         )
         env = VecNormalize.load(vec_normalize_path, env)
         env.training = False
@@ -131,7 +141,6 @@ def main(env_cfg, agent_cfg):
                 exit_early = True
                 break
 
-
             if isinstance(reward, np.ndarray):
                 reward = reward[0]
             if isinstance(done, np.ndarray):
@@ -148,9 +157,9 @@ def main(env_cfg, agent_cfg):
     std_reward = np.std(episode_rewards)
     mean_length = np.mean(episode_lengths)
 
-    print("\n" + "="*50)
+    print("\n" + "=" * 50)
     print("EVALUATION RESULTS")
-    print("="*50)
+    print("=" * 50)
     print(f"Episodes: {args_cli.num_episodes}")
     print(f"Mean reward: {mean_reward:.3f} +/- {std_reward:.3f}")
     print(f"Mean length: {mean_length:.1f} steps")
@@ -159,7 +168,7 @@ def main(env_cfg, agent_cfg):
     if args_cli.video:
         print(f"Video saved to: {video_path}.mp4")
 
-    print("="*50)
+    print("=" * 50)
 
     env.close()
 

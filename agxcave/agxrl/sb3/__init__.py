@@ -15,7 +15,7 @@ from .callbacks import VecNormalizeCheckpointCallback
 
 __all__ = [
     "add_sb3_args",
-    "parse_sb3_cfg", 
+    "parse_sb3_cfg",
     "get_task_and_clean_args",
     "create_sb3_env",
     "setup_logging_directory",

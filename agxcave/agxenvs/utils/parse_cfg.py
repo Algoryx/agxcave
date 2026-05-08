@@ -32,7 +32,7 @@ def _resolve_entry_point(entry: str) -> Any:
     # Python object
     if ":" in entry:
         mod_name, attr_name = entry.split(":")
-        mod  = importlib.import_module(mod_name)
+        mod = importlib.import_module(mod_name)
         attr = getattr(mod, attr_name)
     else:
         # entry is already a callable / class
@@ -72,9 +72,7 @@ def parse_env_cfg(
     spec = gym.spec(task_name)
     cfg_entry = spec.kwargs.get("env_cfg_entry_point")
     if cfg_entry is None:
-        raise ValueError(
-            f"Gym spec '{task_name}' does not define 'env_cfg_entry_point' in kwargs."
-        )
+        raise ValueError(f"Gym spec '{task_name}' does not define 'env_cfg_entry_point' in kwargs.")
 
     # ------------------------------------------------------------------ #
     # 2) load & instantiate
@@ -106,18 +104,18 @@ def parse_env_cfg(
 
 def load_cfg_from_registry(task_name: str, entry_point_key: str):
     """Load configuration from registry.
-    
+
     Args:
         task_name: The name of the environment.
         entry_point_key: The key of the entry point.
-    
+
     Returns:
         The configuration from the registry.
     """
     # Get the environment spec and extract kwargs
     env_spec = gym.spec(task_name.split(":")[-1])
     cfg_entry_point = env_spec.kwargs.get(entry_point_key)
-    
+
     # Check if entry point exists
     if cfg_entry_point is None:
         # Get existing agents and algorithms
@@ -142,7 +140,7 @@ def load_cfg_from_registry(task_name: str, entry_point_key: str):
             f"\nPlease check that the gym registry has the entry point: '{entry_point_key}'."
             f"{msg if agents else ''}"
         )
-    
+
     # Parse the config based on type
     if isinstance(cfg_entry_point, str) and cfg_entry_point.endswith(".yaml"):
         if os.path.exists(cfg_entry_point):
@@ -152,7 +150,7 @@ def load_cfg_from_registry(task_name: str, entry_point_key: str):
             mod_name, file_name = cfg_entry_point.split(":")
             mod_path = os.path.dirname(importlib.import_module(mod_name).__file__)
             config_file = os.path.join(mod_path, file_name)
-        
+
         print(f"[INFO]: Parsing configuration from: {config_file}")
         with open(config_file, encoding="utf-8") as f:
             cfg = yaml.full_load(f)
@@ -166,11 +164,11 @@ def load_cfg_from_registry(task_name: str, entry_point_key: str):
             cfg_cls = getattr(mod, attr_name)
         else:
             cfg_cls = cfg_entry_point
-        
+
         print(f"[INFO]: Parsing configuration from: {cfg_entry_point}")
         if callable(cfg_cls):
             cfg = cfg_cls()
         else:
             cfg = cfg_cls
-    
+
     return cfg

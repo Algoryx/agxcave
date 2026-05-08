@@ -21,6 +21,7 @@ class EventManager(ManagerBase):
     – On each call to reset(), loops over all these terms and calls `func(env, **params)`.
     – If a term’s func is a ManagerTermBase subclass, it may hold .metrics; we collect & zero them.
     """
+
     def __init__(self, cfg: object, env: ManagerBasedEnv):
         """
         Args:
@@ -53,21 +54,20 @@ class EventManager(ManagerBase):
         msg += "\n"
 
         return msg
+
     @property
     def active_terms(self) -> list[str]:
         """
         The list of reset-mode term names.
         """
         return list(self._term_names)
-    
+
     # ------------------------------------------------------------------
     # manager API
     # ------------------------------------------------------------------
-    
+
     def get_active_iterable_terms(self, *_, **__) -> list[tuple[str, list[int]]]:
         return [(name, [int(flag)]) for name, flag in self._term_dones.items()]
-
-
 
     def reset(self) -> dict[str, float]:
         """
@@ -144,11 +144,7 @@ class EventManager(ManagerBase):
         self._class_term_cfgs: list[EventTermCfg] = []
 
         # 1) Collect both class‐level and instance‐level attributes from cfg
-        cfg_items = {
-            k: v
-            for k, v in vars(self.cfg.__class__).items()
-            if not k.startswith("__")
-        }
+        cfg_items = {k: v for k, v in vars(self.cfg.__class__).items() if not k.startswith("__")}
         cfg_items.update(self.cfg.__dict__)
 
         # 2) Iterate over config entries

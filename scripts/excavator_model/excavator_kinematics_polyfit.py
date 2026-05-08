@@ -16,14 +16,10 @@ def parse_args():
         "file",
         help="file with data",
     )
-    p.add_argument(
-        "--degree",
-        type=int,
-        default=4,
-        help="degree of polyfit"
-    )
+    p.add_argument("--degree", type=int, default=4, help="degree of polyfit")
 
     return p.parse_args()
+
 
 def main():
     args = parse_args()
@@ -50,6 +46,7 @@ def main():
     result = poly.polyfit(theta, x, args.degree)
     x_fun = poly.Polynomial(result)
     df_dtheta = x_fun.deriv(1)
+
     def x_dot_func(th, th_dot):
         return df_dtheta(th) * th_dot
 
@@ -63,20 +60,20 @@ def main():
     def plot_scatter(ax, x, y, label, scatter_kwargs):
         ax.scatter(x, y, label=label, **scatter_kwargs)
 
-    idx = (0,0)
+    idx = (0, 0)
     plot_scatter(axs[idx], time, theta, "hinge position", scatter_kwargs)
     plot_scatter(axs[idx], time, x, "prismatic_positions", scatter_kwargs)
     plot_scatter(axs[idx], time, x_fun(theta), "fitted data", scatter_kwargs)
     axs[idx].set_xlabel("Time (s)")
     axs[idx].set_ylabel("Position (m) / (rad)")
 
-    idx = (1,0)
+    idx = (1, 0)
     plot_scatter(axs[idx], theta, x, "positions", scatter_kwargs)
     plot_scatter(axs[idx], theta, x_fun(theta), "polyfit", scatter_kwargs)
     axs[idx].set_xlabel("angle (rad)")
     axs[idx].set_ylabel("Position (m)")
 
-    idx = (0,1)
+    idx = (0, 1)
     plot_scatter(axs[idx], time, cmd, "velocity command", scatter_kwargs)
     plot_scatter(axs[idx], time, theta_dot, "hinge vel", scatter_kwargs)
     plot_scatter(axs[idx], time, x_dot, "prismatic_vel", scatter_kwargs)
@@ -92,7 +89,7 @@ def main():
     axs[idx].set_xlabel("Time (s)")
     axs[idx].set_ylabel("Speed (m/s) / (rad/s)")
 
-    idx = (1,1)
+    idx = (1, 1)
     plot_scatter(axs[idx], theta_dot, x_dot, "speeds", scatter_kwargs)
     plot_scatter(axs[idx], theta_dot, x_dot_func(theta, theta_dot), "fitted data", scatter_kwargs)
     axs[idx].set_xlabel("Angular speed (rad/s)")

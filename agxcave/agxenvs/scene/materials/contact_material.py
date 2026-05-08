@@ -18,6 +18,7 @@ from agxcave.agxenvs.scene.materials.material import set_material_parameters_fro
 if TYPE_CHECKING:
     from agxcave.agxenvs.scene.interactive_scene import InteractiveScene
 
+
 class ContactMaterial:
     """
     Creates/configures a contact material between two entities.
@@ -50,9 +51,7 @@ class ContactMaterial:
         if isinstance(entity_ref, AssetMaterialRef):
             asset = self.scene.get_asset(entity_ref.asset_name)
             if not isinstance(asset, AssetBase):
-                raise TypeError(
-                    f"Asset {entity_ref.asset_name!r}: {asset} is not an Asset"
-                )
+                raise TypeError(f"Asset {entity_ref.asset_name!r}: {asset} is not an Asset")
             return asset.get_material(entity_ref.asset_attribute)
 
         if isinstance(entity_ref, TerrainMaterialRef):
@@ -75,9 +74,7 @@ class ContactMaterial:
         factory = self.factories[self.cfg.mode]
         cm = factory(mat1, mat2)
         if cm is None:
-            raise RuntimeError(
-                f"No existing contact material between {mat1.getName()} and {mat2.getName()}"
-            )
+            raise RuntimeError(f"No existing contact material between {mat1.getName()} and {mat2.getName()}")
 
         if self.cfg.friction_model is not None:
             set_friction_model(cm, self.cfg.friction_model, self.scene)

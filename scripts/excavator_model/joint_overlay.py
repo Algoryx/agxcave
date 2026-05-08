@@ -3,7 +3,7 @@ from dataclasses import dataclass
 
 import agxSDK
 import agxRender
-from agxPythonModules.utils.environment import simulation,  application
+from agxPythonModules.utils.environment import simulation, application
 
 
 class JointOverlay(agxSDK.StepEventListener):

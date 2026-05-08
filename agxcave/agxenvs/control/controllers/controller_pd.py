@@ -21,6 +21,7 @@ if TYPE_CHECKING:
 
 class IdealPDJointController(JointControllerBase):
     """Ideal PD controller over joint state with optional feedforward effort."""
+
     cfg: IdealPDJointControllerCfg
     stiffness: float
     damping: float
@@ -54,6 +55,7 @@ class IdealPDJointController(JointControllerBase):
 
 class ImplicitJointController(JointControllerBase):
     """Drive AGX actuator targets directly using position/velocity/effort inputs."""
+
     cfg: ImplicitJointControllerCfg
 
     def __init__(self, cfg: JointControllerBaseCfg, joint: Joint, signal_alias: str):
@@ -93,6 +95,7 @@ class ImplicitJointController(JointControllerBase):
 
 class DelayedImplicitJointController(ImplicitJointController):
     """Implicit controller that applies a randomized target delay in steps."""
+
     cfg: DelayedImplicitJointControllerCfg
 
     def __init__(

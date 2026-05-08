@@ -37,15 +37,12 @@ class TrenchingVisionSceneCfg(SceneCfg):
 
 
 @configclass
-class VisionObservationsCfg():
-
+class VisionObservationsCfg:
     @configclass
     class CameraCfg(ObservationGroupCfg):
         """Camera observations from both bucket-mounted and stationary cameras."""
 
-        rgb = ObservationTermCfg(
-            func=mdp.camera_rgb, params={"camera_cfg": SceneEntityCfg(name="cabin_camera")}
-        )
+        rgb = ObservationTermCfg(func=mdp.camera_rgb, params={"camera_cfg": SceneEntityCfg(name="cabin_camera")})
 
         def __post_init__(self):
             # Keep images separate, not concatenated

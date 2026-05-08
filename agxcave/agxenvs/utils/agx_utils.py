@@ -25,15 +25,15 @@ def list_to_agx_affine_matrix4x4(data: List) -> agx.AffineMatrix4x4:
 
 def vec3_to_tensor(vec_or_xyz, device):
     """Convert AGX Vec3 or array-like (x,y,z) to torch tensor.
-    
+
     Args:
         vec_or_xyz: Either an AGX Vec3 object with x(), y(), z() methods,
                    or an array-like object (list, tuple, numpy array) with 3 elements
         device: torch device to place the tensor on
-        
+
     Returns:
         torch.Tensor: 3D tensor with (x, y, z) coordinates
-        
+
     Raises:
         ValueError: If vec_or_xyz doesn't have 3 elements when array-like
         AttributeError: If vec_or_xyz doesn't have x,y,z methods when AGX object
@@ -52,5 +52,5 @@ def vec3_to_tensor(vec_or_xyz, device):
             xyz = [vec_or_xyz[0], vec_or_xyz[1], vec_or_xyz[2]]
         except (TypeError, IndexError) as e:
             raise ValueError(f"vec_or_xyz must be array-like with 3 elements: {e}")
-    
+
     return torch.as_tensor(xyz, device=device, dtype=torch.float32)

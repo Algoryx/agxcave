@@ -130,9 +130,13 @@ class MeshRigidBody(RigidBody):
         mesh_shape = self._build_trimesh_shape(mesh_file, visual_mesh_file, self.cfg.scale)
         return agxCollide.Geometry(mesh_shape)
 
-    def _build_trimesh_shape(self, mesh_file: str, visual_mesh_file: str, scale: tuple[float, float, float]) -> agxCollide.Trimesh:
+    def _build_trimesh_shape(
+        self, mesh_file: str, visual_mesh_file: str, scale: tuple[float, float, float]
+    ) -> agxCollide.Trimesh:
         m = agx.Matrix3x3(agx.Vec3(*scale))
-        mesh: agxCollide.Trimesh = agxUtil.createTrimesh(mesh_file, agxCollide.Trimesh.REMOVE_DUPLICATE_VERTICES, m, agx.Vec3())
+        mesh: agxCollide.Trimesh = agxUtil.createTrimesh(
+            mesh_file, agxCollide.Trimesh.REMOVE_DUPLICATE_VERTICES, m, agx.Vec3()
+        )
         render_data = agxUtil.createRenderData(visual_mesh_file, m, agx.Vec3())
         mesh.setRenderData(render_data)
         return mesh

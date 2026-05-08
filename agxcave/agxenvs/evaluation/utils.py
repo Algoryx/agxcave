@@ -43,16 +43,16 @@ def save_results(results: dict, filepath: str, include_timestamp: bool = True):
 
     # Add metadata
     save_data = {
-        'results': results,
-        'metadata': {
-            'saved_at': datetime.now().isoformat(),
-            'agxcave_version': get_agxcave_version(),
-            'numpy_version': np.__version__
-        }
+        "results": results,
+        "metadata": {
+            "saved_at": datetime.now().isoformat(),
+            "agxcave_version": get_agxcave_version(),
+            "numpy_version": np.__version__,
+        },
     }
 
     # Save with proper formatting
-    with open(filepath, 'w') as f:
+    with open(filepath, "w") as f:
         json.dump(save_data, f, indent=2, default=convert_numpy_types)
 
     print(f"Results saved to {filepath}")
@@ -74,12 +74,12 @@ def load_results(filepath: str) -> dict:
     if not filepath.exists():
         raise FileNotFoundError(f"Results file not found: {filepath}")
 
-    with open(filepath, 'r') as f:
+    with open(filepath, "r") as f:
         data = json.load(f)
 
     # Handle both old and new format
-    if 'results' in data:
-        return data['results']
+    if "results" in data:
+        return data["results"]
     else:
         return data
 
@@ -102,12 +102,13 @@ def get_agxcave_version() -> str:
     """Get AGX Cave version string."""
     try:
         import agxcave
-        return getattr(agxcave, '__version__', 'unknown')
+
+        return getattr(agxcave, "__version__", "unknown")
     except Exception:
-        return 'unknown'
+        return "unknown"
 
 
-def generate_report(results: dict, template: str = 'standard') -> str:
+def generate_report(results: dict, template: str = "standard") -> str:
     """
     Generate formatted evaluation report from results.
 
@@ -118,9 +119,9 @@ def generate_report(results: dict, template: str = 'standard') -> str:
     Returns:
         Formatted report string
     """
-    if template == 'summary':
+    if template == "summary":
         return generate_summary_report(results)
-    elif template == 'detailed':
+    elif template == "detailed":
         return generate_detailed_report(results)
     else:
         return generate_standard_report(results)
@@ -133,7 +134,7 @@ def generate_summary_report(results: dict) -> str:
         f"Success Rate: {results.get('success_rate', 0):.1%}",
         f"Average Reward: {results.get('average_reward', 0):.2f}",
         f"Composite Score: {results.get('composite_score', 0):.3f}",
-        f"Episodes: {results.get('num_episodes', 0)}"
+        f"Episodes: {results.get('num_episodes', 0)}",
     ]
     return "\n".join(lines)
 
@@ -160,21 +161,15 @@ def generate_standard_report(results: dict) -> str:
     ]
 
     # Add reward components if available
-    if 'reward_components' in results and results['reward_components']:
-        lines.extend([
-            "",
-            "REWARD COMPONENTS:"
-        ])
-        for component, stats in results['reward_components'].items():
+    if "reward_components" in results and results["reward_components"]:
+        lines.extend(["", "REWARD COMPONENTS:"])
+        for component, stats in results["reward_components"].items():
             lines.append(f"  {component}: {stats['mean']:.3f} ± {stats['std']:.3f}")
 
     # Add termination reasons if available
-    if 'termination_reasons' in results and results['termination_reasons']:
-        lines.extend([
-            "",
-            "TERMINATION REASONS:"
-        ])
-        for reason, fraction in results['termination_reasons'].items():
+    if "termination_reasons" in results and results["termination_reasons"]:
+        lines.extend(["", "TERMINATION REASONS:"])
+        for reason, fraction in results["termination_reasons"].items():
             lines.append(f"  {reason.capitalize()}: {fraction:.1%}")
 
     lines.append("=" * 50)
@@ -189,40 +184,46 @@ def generate_detailed_report(results: dict) -> str:
     detailed_sections = []
 
     # Action statistics
-    if 'average_action_magnitude' in results:
-        detailed_sections.extend([
-            "",
-            "ACTION STATISTICS:",
-            f"  Average Magnitude: {results['average_action_magnitude']:.3f} ± {results.get('action_magnitude_std', 0):.3f}",
-            f"  Average Smoothness: {results.get('average_action_smoothness', 0):.3f}"
-        ])
+    if "average_action_magnitude" in results:
+        detailed_sections.extend(
+            [
+                "",
+                "ACTION STATISTICS:",
+                f"  Average Magnitude: {results['average_action_magnitude']:.3f} ± {results.get('action_magnitude_std', 0):.3f}",
+                f"  Average Smoothness: {results.get('average_action_smoothness', 0):.3f}",
+            ]
+        )
 
     # Safety metrics
-    if 'total_safety_violations' in results:
-        detailed_sections.extend([
-            "",
-            "SAFETY METRICS:",
-            f"  Total Violations: {results['total_safety_violations']}",
-            f"  Violations per Episode: {results['total_safety_violations'] / max(results.get('num_episodes', 1), 1):.2f}"
-        ])
+    if "total_safety_violations" in results:
+        detailed_sections.extend(
+            [
+                "",
+                "SAFETY METRICS:",
+                f"  Total Violations: {results['total_safety_violations']}",
+                f"  Violations per Episode: {results['total_safety_violations'] / max(results.get('num_episodes', 1), 1):.2f}",
+            ]
+        )
 
     # Reward distribution
-    if 'min_reward' in results and 'max_reward' in results:
-        detailed_sections.extend([
-            "",
-            "REWARD DISTRIBUTION:",
-            f"  Minimum: {results['min_reward']:.2f}",
-            f"  Median: {results.get('median_reward', 0):.2f}",
-            f"  Maximum: {results['max_reward']:.2f}",
-            f"  Range: {results['max_reward'] - results['min_reward']:.2f}"
-        ])
+    if "min_reward" in results and "max_reward" in results:
+        detailed_sections.extend(
+            [
+                "",
+                "REWARD DISTRIBUTION:",
+                f"  Minimum: {results['min_reward']:.2f}",
+                f"  Median: {results.get('median_reward', 0):.2f}",
+                f"  Maximum: {results['max_reward']:.2f}",
+                f"  Range: {results['max_reward'] - results['min_reward']:.2f}",
+            ]
+        )
 
     # Combine with main report
     if detailed_sections:
-        report_lines = report.split('\n')
+        report_lines = report.split("\n")
         # Insert before final separator
         report_lines = report_lines[:-1] + detailed_sections + report_lines[-1:]
-        report = '\n'.join(report_lines)
+        report = "\n".join(report_lines)
 
     return report
 
@@ -244,7 +245,7 @@ Quick benchmark script for {env_name} environment.
 Generated by AGX Cave evaluation utilities.
 
 Usage:
-    python benchmark_{env_name.lower().replace('-', '_')}.py
+    python benchmark_{env_name.lower().replace("-", "_")}.py
 """
 
 import gymnasium as gym
@@ -305,15 +306,18 @@ if __name__ == "__main__":
     script_filename = f"benchmark_{env_name.lower().replace('-', '_')}.py"
     script_path = Path(script_filename)
 
-    with open(script_path, 'w') as f:
+    with open(script_path, "w") as f:
         f.write(script_content)
 
     # Make executable on Unix systems
     try:
         import os
         import stat
-        os.chmod(script_path, stat.S_IRUSR | stat.S_IWUSR | stat.S_IXUSR |
-                             stat.S_IRGRP | stat.S_IXGRP | stat.S_IROTH | stat.S_IXOTH)
+
+        os.chmod(
+            script_path,
+            stat.S_IRUSR | stat.S_IWUSR | stat.S_IXUSR | stat.S_IRGRP | stat.S_IXGRP | stat.S_IROTH | stat.S_IXOTH,
+        )
     except Exception:
         pass
 
@@ -323,8 +327,9 @@ if __name__ == "__main__":
     return str(script_path)
 
 
-def integrate_with_wandb(results: dict, project_name: str = "agxcave-benchmark",
-                        run_name: str = None, tags: list = None):
+def integrate_with_wandb(
+    results: dict, project_name: str = "agxcave-benchmark", run_name: str = None, tags: list = None
+):
     """
     Log evaluation results to Weights & Biases.
 
@@ -338,33 +343,28 @@ def integrate_with_wandb(results: dict, project_name: str = "agxcave-benchmark",
         import wandb
 
         # Initialize wandb run
-        wandb.init(
-            project=project_name,
-            name=run_name,
-            tags=tags,
-            reinit=True
-        )
+        wandb.init(project=project_name, name=run_name, tags=tags, reinit=True)
 
         # Log core metrics
         wandb_data = {
-            'eval/success_rate': results.get('success_rate', 0),
-            'eval/average_reward': results.get('average_reward', 0),
-            'eval/safety_rate': results.get('average_safety_rate', 1),
-            'eval/composite_score': results.get('composite_score', 0),
-            'eval/episode_length': results.get('average_episode_length', 0),
-            'eval/num_episodes': results.get('num_episodes', 0),
-            'eval/evaluation_time': results.get('total_evaluation_time', 0)
+            "eval/success_rate": results.get("success_rate", 0),
+            "eval/average_reward": results.get("average_reward", 0),
+            "eval/safety_rate": results.get("average_safety_rate", 1),
+            "eval/composite_score": results.get("composite_score", 0),
+            "eval/episode_length": results.get("average_episode_length", 0),
+            "eval/num_episodes": results.get("num_episodes", 0),
+            "eval/evaluation_time": results.get("total_evaluation_time", 0),
         }
 
         # Add reward components
-        if 'reward_components' in results:
-            for component, stats in results['reward_components'].items():
-                wandb_data[f'eval/reward_{component}'] = stats['mean']
+        if "reward_components" in results:
+            for component, stats in results["reward_components"].items():
+                wandb_data[f"eval/reward_{component}"] = stats["mean"]
 
         # Add termination reasons
-        if 'termination_reasons' in results:
-            for reason, fraction in results['termination_reasons'].items():
-                wandb_data[f'eval/termination_{reason}'] = fraction
+        if "termination_reasons" in results:
+            for reason, fraction in results["termination_reasons"].items():
+                wandb_data[f"eval/termination_{reason}"] = fraction
 
         # Log to wandb
         wandb.log(wandb_data)
@@ -391,32 +391,24 @@ def compare_with_baselines(results: dict, baseline_results: dict) -> dict:
     Returns:
         Dictionary with comparison metrics
     """
-    comparison = {
-        'current': {},
-        'baseline': {},
-        'improvements': {},
-        'regressions': {}
-    }
+    comparison = {"current": {}, "baseline": {}, "improvements": {}, "regressions": {}}
 
     # Core metrics to compare
-    metrics = [
-        'success_rate', 'average_reward', 'average_safety_rate',
-        'composite_score', 'average_episode_length'
-    ]
+    metrics = ["success_rate", "average_reward", "average_safety_rate", "composite_score", "average_episode_length"]
 
     for metric in metrics:
         current_value = results.get(metric, 0)
         baseline_value = baseline_results.get(metric, 0)
 
-        comparison['current'][metric] = current_value
-        comparison['baseline'][metric] = baseline_value
+        comparison["current"][metric] = current_value
+        comparison["baseline"][metric] = baseline_value
 
         if baseline_value != 0:
             improvement = (current_value - baseline_value) / baseline_value
             if improvement > 0.05:  # >5% improvement
-                comparison['improvements'][metric] = improvement
+                comparison["improvements"][metric] = improvement
             elif improvement < -0.05:  # >5% regression
-                comparison['regressions'][metric] = improvement
+                comparison["regressions"][metric] = improvement
 
     return comparison
 
@@ -440,27 +432,29 @@ def export_to_csv(results_list: list, filepath: str, include_metadata: bool = Tr
     rows = []
     for i, results in enumerate(results_list):
         row = {
-            'run_index': i,
-            'success_rate': results.get('success_rate', 0),
-            'average_reward': results.get('average_reward', 0),
-            'reward_std': results.get('reward_std', 0),
-            'safety_rate': results.get('average_safety_rate', 1),
-            'composite_score': results.get('composite_score', 0),
-            'episode_length': results.get('average_episode_length', 0),
-            'num_episodes': results.get('num_episodes', 0)
+            "run_index": i,
+            "success_rate": results.get("success_rate", 0),
+            "average_reward": results.get("average_reward", 0),
+            "reward_std": results.get("reward_std", 0),
+            "safety_rate": results.get("average_safety_rate", 1),
+            "composite_score": results.get("composite_score", 0),
+            "episode_length": results.get("average_episode_length", 0),
+            "num_episodes": results.get("num_episodes", 0),
         }
 
         if include_metadata:
-            row.update({
-                'evaluation_time': results.get('total_evaluation_time', 0),
-                'episodes_per_second': results.get('episodes_per_second', 0)
-            })
+            row.update(
+                {
+                    "evaluation_time": results.get("total_evaluation_time", 0),
+                    "episodes_per_second": results.get("episodes_per_second", 0),
+                }
+            )
 
         # Add reward components as separate columns
-        if 'reward_components' in results:
-            for component, stats in results['reward_components'].items():
-                row[f'reward_{component}_mean'] = stats['mean']
-                row[f'reward_{component}_std'] = stats['std']
+        if "reward_components" in results:
+            for component, stats in results["reward_components"].items():
+                row[f"reward_{component}_mean"] = stats["mean"]
+                row[f"reward_{component}_std"] = stats["std"]
 
         rows.append(row)
 
@@ -484,16 +478,17 @@ def create_evaluation_config_from_file(config_file: str) -> EvaluationConfig:
 
     config_path = Path(config_file)
 
-    if config_path.suffix.lower() in ['.yaml', '.yml']:
+    if config_path.suffix.lower() in [".yaml", ".yml"]:
         try:
             import yaml
-            with open(config_path, 'r') as f:
+
+            with open(config_path, "r") as f:
                 config_dict = yaml.safe_load(f)
         except ImportError:
             raise ImportError("PyYAML required for YAML config files. Install with: pip install pyyaml")
 
-    elif config_path.suffix.lower() == '.json':
-        with open(config_path, 'r') as f:
+    elif config_path.suffix.lower() == ".json":
+        with open(config_path, "r") as f:
             config_dict = json.load(f)
 
     else:
@@ -516,27 +511,27 @@ def validate_results(results: dict) -> list:
     issues = []
 
     # Required fields
-    required_fields = ['success_rate', 'average_reward', 'num_episodes']
+    required_fields = ["success_rate", "average_reward", "num_episodes"]
     for field in required_fields:
         if field not in results:
             issues.append(f"Missing required field: {field}")
 
     # Value ranges
-    if 'success_rate' in results:
-        if not 0 <= results['success_rate'] <= 1:
+    if "success_rate" in results:
+        if not 0 <= results["success_rate"] <= 1:
             issues.append(f"Success rate out of range [0,1]: {results['success_rate']}")
 
-    if 'average_safety_rate' in results:
-        if not 0 <= results['average_safety_rate'] <= 1:
+    if "average_safety_rate" in results:
+        if not 0 <= results["average_safety_rate"] <= 1:
             issues.append(f"Safety rate out of range [0,1]: {results['average_safety_rate']}")
 
-    if 'num_episodes' in results:
-        if results['num_episodes'] <= 0:
+    if "num_episodes" in results:
+        if results["num_episodes"] <= 0:
             issues.append(f"Invalid episode count: {results['num_episodes']}")
 
     # Consistency checks
-    if 'episode_rewards' in results and 'num_episodes' in results:
-        if len(results['episode_rewards']) != results['num_episodes']:
+    if "episode_rewards" in results and "num_episodes" in results:
+        if len(results["episode_rewards"]) != results["num_episodes"]:
             issues.append("Episode rewards length doesn't match num_episodes")
 
     return issues

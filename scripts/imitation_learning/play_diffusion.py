@@ -24,7 +24,6 @@ Usage (sync, this script):
     [--device cuda|cpu] [--num_episodes 1] [--max_steps 2000] [--log_level INFO] [-- ...]
 """
 
-
 from __future__ import annotations
 
 import argparse
@@ -48,9 +47,7 @@ log = logging.getLogger("eval_diffusion")
 
 def parse_args() -> argparse.Namespace:
     p = argparse.ArgumentParser(description="Evaluate a DiffusionPolicy in an environment.")
-    p.add_argument(
-        "--task", required=True, help="Gym environment (e.g., agxcave/Trenching-Vision-Easy-v0)"
-    )
+    p.add_argument("--task", required=True, help="Gym environment (e.g., agxcave/Trenching-Vision-Easy-v0)")
     p.add_argument("--dataset_id", required=True, help="Dataset repo_id used for training")
     p.add_argument(
         "--dataset_root",
@@ -73,9 +70,7 @@ def parse_args() -> argparse.Namespace:
     p.add_argument("--seed", type=int, default=0)
     p.add_argument("--max_steps", type=int, default=None)
     p.add_argument("--num_episodes", type=int, default=1, help="Number of episodes to evaluate")
-    p.add_argument(
-        "--log_level", default="INFO", choices=["DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL"]
-    )
+    p.add_argument("--log_level", default="INFO", choices=["DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL"])
     p.add_argument("agx_args", nargs=argparse.REMAINDER, help="Args after '--' are passed to AGX")
 
     return p.parse_args()
@@ -106,9 +101,7 @@ def main() -> None:
     ckpt_dir = args.ckpt_dir
     model = DiffusionPolicy.from_pretrained(ckpt_dir)
 
-    preproc, postproc = make_pre_post_processors(
-        model.config, pretrained_path=ckpt_dir, dataset_stats=meta.stats
-    )
+    preproc, postproc = make_pre_post_processors(model.config, pretrained_path=ckpt_dir, dataset_stats=meta.stats)
 
     # create AGXCave env on CPU
     env = create_env(
@@ -153,11 +146,7 @@ def main() -> None:
                 step += 1
                 total_reward += reward  # type: ignore
 
-            reasons = [
-                k
-                for k, v in info["extras"].items()
-                if k.startswith("Episode_Termination") and v == 1
-            ]
+            reasons = [k for k, v in info["extras"].items() if k.startswith("Episode_Termination") and v == 1]
             outcome = info.get("extras", {}).get("termination_reason", "unknown")
             log.info(
                 "Episode complete: %d steps, reward: %.2f, termination : %s due to : %s",

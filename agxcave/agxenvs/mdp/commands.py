@@ -53,9 +53,7 @@ class UniformPositionCommand(CommandTerm):
         if robot is None:
             return
         ee_pos = robot.tool.tool_tip.getPosition()
-        ee_t = torch.tensor(
-            [ee_pos.x(), ee_pos.y(), ee_pos.z()], dtype=torch.float32, device=self.device
-        )
+        ee_t = torch.tensor([ee_pos.x(), ee_pos.y(), ee_pos.z()], dtype=torch.float32, device=self.device)
         dist = torch.norm(self._command.to(self.device) - ee_t)
         self.metrics["ee_dist_to_target"] = dist
 
