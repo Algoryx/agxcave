@@ -1,4 +1,6 @@
 import gymnasium as gym
+
+from ..registry import agxcave_task_id
 from .log_grasping import *
 from .navigation import *
 
@@ -7,7 +9,7 @@ NAVIG_CONFIG = f"{BASE}.navigation.config"
 GRASP_CONFIG = f"{BASE}.log_grasping.config"
 
 gym.register(
-    id="AgxCave-Forwarder-Navigation-v0",
+    id=agxcave_task_id("Forwarder-Navigation", version=0),
     entry_point="agxcave.agxenvs:ManagerBasedEnv",
     disable_env_checker=True,
     kwargs={
@@ -19,7 +21,7 @@ gym.register(
 
 
 gym.register(
-    id="AgxCave-Forwarder-Grasping-v0",
+    id=agxcave_task_id("Forwarder-Grasping", version=0),
     entry_point="agxcave.agxenvs:ManagerBasedEnv",
     disable_env_checker=True,
     kwargs={

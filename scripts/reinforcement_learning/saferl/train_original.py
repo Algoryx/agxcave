@@ -15,7 +15,7 @@ from agxcave.agxrl.saferl.vecenv_wrapper import SubprocSafeRlWrapper
 import agxcave.agxtasks  # noqa: F401 - register tasks
 
 # Constants
-TASK = "AgxCave-Rock-Capturing-v0"
+TASK = "agxcave/Rock-Capturing-v0"
 AGENT = "saferl_cfg_entry_point"
 
 

@@ -14,7 +14,7 @@ logger = logging.getLogger(__name__)
 
 parser = argparse.ArgumentParser(description="AGX Cave Teleoperation Agent")
 parser.add_argument(
-    "--task", required=True, help="AGX task name (e.g., AgxCave-Rock-Capturing-Vision-v0)"
+    "--task", required=True, help="AGX task name (e.g., agxcave/Rock-Capturing-Vision-v0)"
 )
 parser.add_argument(
     "--device",

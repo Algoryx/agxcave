@@ -4,25 +4,36 @@ from pathlib import Path
 
 
 EXPECTED_TASK_IDS = {
-    "AgxCave-Rock-Capturing-v0",
-    "AgxCave-Rock-Capturing-Easy-v0",
-    "AgxCave-Rock-Capturing-Easy-v1",
-    "AgxCave-Rock-Capturing-Vision-v0",
-    "AgxCave-Trenching-v0",
-    "AgxCave-Trenching-Easy-v0",
-    "AgxCave-Trenching-Test-v0",
-    "AgxCave-Trenching-Basic-Flat-v0",
-    "AgxCave-Trenching-Vision-v0",
-    "AgxCave-Trenching-Vision-Easy-v0",
-    "AgxCave-Excavator-Reach-v0",
-    "AgxCave-Excavator-Reach-Easy-v0",
-    "AgxCave-Excavator-Reach-3d-v0",
-    "AgxCave-Forwarder-Navigation-v0",
-    "AgxCave-Forwarder-Grasping-v0",
+    "agxcave/Rock-Capturing-v0",
+    "agxcave/Rock-Capturing-Easy-v0",
+    "agxcave/Rock-Capturing-Easy-v1",
+    "agxcave/Rock-Capturing-Vision-v0",
+    "agxcave/Trenching-v0",
+    "agxcave/Trenching-Easy-v0",
+    "agxcave/Trenching-Test-v0",
+    "agxcave/Trenching-Basic-Flat-v0",
+    "agxcave/Trenching-Vision-v0",
+    "agxcave/Trenching-Vision-Easy-v0",
+    "agxcave/Excavator-Reach-v0",
+    "agxcave/Excavator-Reach-Easy-v0",
+    "agxcave/Excavator-Reach-3d-v0",
+    "agxcave/Forwarder-Navigation-v0",
+    "agxcave/Forwarder-Grasping-v0",
 }
 
 
-def test_list_tasks_prints_registered_agxcave_tasks():
+def _assert_lists_expected_tasks(output: str):
+    printed_task_ids = {line.removeprefix("  - ").strip() for line in output.splitlines() if line.startswith("  - ")}
+    present_task_ids = EXPECTED_TASK_IDS & printed_task_ids
+
+    assert len(present_task_ids) >= 5, (
+        "Expected task listing to print at least five known AGXCave tasks, "
+        f"but found {len(present_task_ids)}: {sorted(present_task_ids)}\n\n"
+        f"Output:\n{output}"
+    )
+
+
+def test_list_tasks_script_prints_registered_agxcave_tasks():
     repo_root = Path(__file__).resolve().parents[1]
     result = subprocess.run(
         [sys.executable, "scripts/list_tasks.py"],
@@ -32,13 +43,17 @@ def test_list_tasks_prints_registered_agxcave_tasks():
         text=True,
     )
 
-    printed_task_ids = {
-        line.removeprefix("  - ").strip() for line in result.stdout.splitlines() if line.startswith("  - ")
-    }
-    present_task_ids = EXPECTED_TASK_IDS & printed_task_ids
+    _assert_lists_expected_tasks(result.stdout)
 
-    assert len(present_task_ids) >= 5, (
-        "Expected scripts/list_tasks.py to print at least five known AGXCave tasks, "
-        f"but found {len(present_task_ids)}: {sorted(present_task_ids)}\n\n"
-        f"Script output:\n{result.stdout}"
+
+def test_list_tasks_cli_prints_registered_agxcave_tasks():
+    repo_root = Path(__file__).resolve().parents[1]
+    result = subprocess.run(
+        [sys.executable, "-m", "agxcave.cli.cli", "list-tasks"],
+        cwd=repo_root,
+        check=True,
+        capture_output=True,
+        text=True,
     )
+
+    _assert_lists_expected_tasks(result.stdout)

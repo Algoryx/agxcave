@@ -77,7 +77,7 @@ class BenchmarkSuite:
         suite.add_algorithm('Random', lambda obs: env.action_space.sample())
         
         # Run benchmark
-        results = suite.run_benchmark(env_factory=lambda: gym.make('AgxCave-Rock-Capturing-v0'))
+        results = suite.run_benchmark(env_factory=lambda: gym.make('agxcave/Rock-Capturing-v0'))
         
         # Generate reports
         suite.generate_report()
@@ -116,7 +116,7 @@ class BenchmarkSuite:
         
         Args:
             env_factory: Function that creates environment instances
-                        (e.g., lambda: gym.make('AgxCave-Rock-Capturing-v0'))
+                        (e.g., lambda: gym.make('agxcave/Rock-Capturing-v0'))
             
         Returns:
             Dictionary with complete benchmark results including statistical analysis

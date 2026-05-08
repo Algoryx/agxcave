@@ -235,7 +235,7 @@ def create_quick_benchmark_script(env_name: str, output_dir: str = "benchmark_re
     algorithms on the specified environment.
 
     Args:
-        env_name: Name of the AGX Cave environment (e.g., 'AgxCave-Rock-Capturing-v0')
+        env_name: Name of the AGX Cave environment (e.g., 'agxcave/Rock-Capturing-v0')
         output_dir: Directory to save benchmark results
     """
     script_content = f'''#!/usr/bin/env python3

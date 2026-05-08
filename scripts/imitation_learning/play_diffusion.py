@@ -18,7 +18,7 @@ use LeRobot's client-server setup:
 
 Usage (sync, this script):
   python scripts/imitation_learning/play_diffusion.py \
-    --task AgxCave-Trenching-Vision-Easy-v0 \
+    --task agxcave/Trenching-Vision-Easy-v0 \
     --dataset_id agx/human_trenching_vision \
     --ckpt_dir outputs/lerobot/diffusion \
     [--device cuda|cpu] [--num_episodes 1] [--max_steps 2000] [--log_level INFO] [-- ...]
@@ -49,7 +49,7 @@ log = logging.getLogger("eval_diffusion")
 def parse_args() -> argparse.Namespace:
     p = argparse.ArgumentParser(description="Evaluate a DiffusionPolicy in an environment.")
     p.add_argument(
-        "--task", required=True, help="Gym environment (e.g., AgxCave-Trenching-Vision-Easy-v0)"
+        "--task", required=True, help="Gym environment (e.g., agxcave/Trenching-Vision-Easy-v0)"
     )
     p.add_argument("--dataset_id", required=True, help="Dataset repo_id used for training")
     p.add_argument(

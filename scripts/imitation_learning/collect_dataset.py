@@ -23,7 +23,7 @@ def build_parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(description="Collect a LeRobot dataset from an AGXCave environment")
     p.add_argument(
         "--task",
-        default="AgxCave-Trenching-Vision-Easy-v0",
+        default="agxcave/Trenching-Vision-Easy-v0",
         help="Gym environment (e.g., Rock-Capturing-v0)",
     )
     p.add_argument(
