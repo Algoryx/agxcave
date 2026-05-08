@@ -1,0 +1,26 @@
+# SB3 PPO configuration for Unitree H1 locomotion with 16 parallel environments.
+
+num_envs: 16
+seed: 42
+device: "cpu"
+
+total_timesteps: 1_000_000
+learning_rate: 0.0003
+policy: "MlpPolicy"
+
+n_steps: 96
+batch_size: 256
+n_epochs: 10
+gamma: 0.99
+gae_lambda: 0.95
+clip_range: 0.2
+ent_coef: 0.01
+vf_coef: 0.5
+max_grad_norm: 0.5
+target_kl: 0.02
+
+experiment_name: "unitree_h1_locomotion_16"
+save_freq: 10000
+eval_freq: 4000
+n_eval_episodes: 2
+log_interval: 10

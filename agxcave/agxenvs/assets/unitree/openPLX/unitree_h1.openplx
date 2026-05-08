@@ -364,7 +364,7 @@ UnitreeH1ToolVelocityControl is UnitreeH1Tool:
     with H1VelocityControl
 
 SceneUnitreeH1Tool is Physics3D.System:
-    # frictionModel is FootFloorModel
+    frictionModel is FootFloorModel
     unitreeH1 is UnitreeH1Tool
     # ground is GroundPlane
 

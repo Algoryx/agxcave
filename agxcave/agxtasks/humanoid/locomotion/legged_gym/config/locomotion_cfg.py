@@ -3,7 +3,6 @@ from agxcave.agxenvs import ManagerBasedEnvCfg
 from agxcave.agxenvs.sim import SimulationCfg
 from agxcave.agxenvs.scene import InteractiveSceneCfg
 from agxcave.agxenvs.common import ViewerCfg
-from agxcave.agxenvs.terrains import TerrainModelCfg
 from agxcave.agxenvs.managers import ObservationTermCfg, ObservationGroupCfg
 from agxcave.agxenvs import mdp as core_mdp
 
@@ -24,6 +23,8 @@ from agxcave.agxtasks.humanoid.locomotion.legged_gym.mdp import terminations
 from agxcave.agxtasks.humanoid.locomotion.legged_gym.mdp import curriculums
 from agxcave.agxtasks.humanoid.locomotion.legged_gym.mdp import events
 
+from agxcave.agxenvs.assets.rigid_body_cfg import BoxRigidBodyCfg
+
 
 
 # =========================================================================
@@ -43,14 +44,20 @@ class SceneCfg(InteractiveSceneCfg):
     # Spawn the robot using our custom blueprint!
     robot = UnitreeH1Cfg()
 
-    # For now, a simple flat terrain for walking
-    terrain = TerrainModelCfg(
-        terrain_material="dirt_1",
-        render_heights=False,
-        num_elements_x=100,
-        num_elements_y=100,
-        element_size=0.5,
+    terrain = None
+
+    # Use a rigid floor instead of AGX terrain/soil to keep humanoid foot contacts stable.
+    ground = BoxRigidBodyCfg(
+        name="ground",
+        size=(50.0, 50.0, 0.1),
+        motion_control="static",
+        material_name="FloorMaterial",
+        color=(0.48, 0.40, 0.28),
+        texture_file="agxcave/agxenvs/assets/textures/grid_floor.png",
+        texture_scale=(50.0, 50.0),
+        init_state=BoxRigidBodyCfg.InitialStateCfg(pos=(0.0, 0.0, -0.05)),
     )
+
 
 @configclass
 class ActionCfg:
@@ -60,13 +67,14 @@ class ActionCfg:
         asset_name="robot",
         joint_names=UnitreeH1Cfg.joint_names,
         
-        # Matches Omar's 'action_scale = 0.25' exactly
-        scale=0.25, 
+        # Matches Omar's joint target scaling. The raw policy action bounds are
+        # defined by ActionManager.space, not by this scale.
+        scale=0.25,
 
         ref_p=UnitreeH1Cfg.joint_positions,
         
-        # ADD THIS TO REPLICATE OMAR'S [-10.0, 10.0] ACTION SPACE!
-        # This tells agxcave to automatically build a Box space and clip the network outputs.
+        # Safety clamp on the processed joint target offsets after scaling.
+        # This does not define the raw policy action space.
         clip={j: (-10.0, 10.0) for j in UnitreeH1Cfg.joint_names}
     )
 

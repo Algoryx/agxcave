@@ -4,29 +4,31 @@ from .config import *
 
 BASE = "agxcave.agxtasks.humanoid.locomotion.legged_gym"
 CONFIG = f"{BASE}.config"
+COMMAND_PLAY_CFG = f"{BASE}.command_play_cfg:CommandPlayCfg"
+ENV_CFG = f"{CONFIG}.locomotion_cfg:LocomotionEnvCfg"
 
-gym.register(
-    id="AgxCave-Locomotion-v0",
-    entry_point="agxcave.agxenvs:ManagerBasedEnv",
-    disable_env_checker=True,
-    kwargs={
-        "env_cfg_entry_point": f"{CONFIG}.locomotion_cfg:LocomotionEnvCfg",
-        "sb3_cfg_entry_point": f"{CONFIG}.agents:sb3_ppo_cfg.yaml",
-        "command_play_cfg_entry_point": (
-            "agxcave.agxtasks.humanoid.locomotion.legged_gym.command_play_cfg:CommandPlayCfg"
-        ),
-    },
-)
 
-gym.register(
-    id="AgxCave-Locomotion-Laptop-v0",
-    entry_point="agxcave.agxenvs:ManagerBasedEnv",
-    disable_env_checker=True,
-    kwargs={
-        "env_cfg_entry_point": f"{CONFIG}.locomotion_cfg:LocomotionEnvCfg",
-        "sb3_cfg_entry_point": f"{CONFIG}.agents:sb3_ppo_cfg_laptop.yaml",
-        "command_play_cfg_entry_point": (
-            "agxcave.agxtasks.humanoid.locomotion.legged_gym.command_play_cfg:CommandPlayCfg"
-        ),
-    },
+def _register_locomotion_task(task_id: str, agent_cfg: str) -> None:
+    gym.register(
+        id=task_id,
+        entry_point="agxcave.agxenvs:ManagerBasedEnv",
+        disable_env_checker=True,
+        kwargs={
+            "env_cfg_entry_point": ENV_CFG,
+            "sb3_cfg_entry_point": f"{CONFIG}.agents:{agent_cfg}",
+            "command_play_cfg_entry_point": COMMAND_PLAY_CFG,
+        },
+    )
+
+
+for num_envs in (12, 16, 48, 64, 96, 192):
+    _register_locomotion_task(
+        task_id=f"UnitreeH1-Locomotion-{num_envs}-v0",
+        agent_cfg=f"sb3_ppo_h1_{num_envs}.yaml",
+    )
+
+# Temporary legacy alias for showing the existing 192-env trained model.
+_register_locomotion_task(
+    task_id="AgxCave-Locomotion-Threadripper192-v0",
+    agent_cfg="sb3_ppo_h1_192_legacy_threadripper.yaml",
 )

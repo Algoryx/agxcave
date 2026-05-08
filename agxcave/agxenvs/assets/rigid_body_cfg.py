@@ -31,6 +31,9 @@ class RigidBodyCfg(AssetBaseCfg):
 
     density: float = 1000.0
     color: tuple[float, float, float] = (0.7, 0.7, 0.7)
+    texture_file: str | None = None
+    texture_repeat: bool = True
+    texture_scale: tuple[float, float] = (1.0, 1.0)
     cm_frame_visual: bool = False
     motion_control: Literal["dynamics", "kinematics", "static"] = "dynamics"
 

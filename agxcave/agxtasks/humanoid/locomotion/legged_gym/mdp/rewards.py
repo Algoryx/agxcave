@@ -128,36 +128,35 @@ def base_height_tracking(
 # ---------------------------------------------------------
 # 5. ACTION SMOOTHNESS (Action Rate & Jerk)
 # ---------------------------------------------------------
-def action_rate(env: ManagerBasedEnv) -> torch.Tensor:
-    """Penalizes first-order (smoothness), second-order (jerk), and magnitude of actions."""
-    
-    current = env.action_manager.action
-    
-    # 1. Initialize custom history buffers if this is the very first step
-    if not hasattr(env, "_custom_last_action"):
-        env._custom_last_action = current.clone()
-        env._custom_last_last_action = current.clone()
-        return torch.tensor(0.0, device=env.device, dtype=torch.float32)
-        
-    # Grab our cached history
-    last_action = env._custom_last_action
-    last_last_action = env._custom_last_last_action
-    
-    # 2. OMAR'S EXACT MATH RESTORED
-    # Term 1: First-order differences
-    term_1 = torch.sum(torch.square(last_action - current))
-    
-    # Term 2: Second-order differences (Jerkiness)
-    term_2 = torch.sum(torch.square(current + last_last_action - 2.0 * last_action))
-    
-    # Term 3: Magnitude penalty
-    term_3 = 0.05 * torch.sum(torch.abs(current))
-    
-    # 3. Shift the history buffers for the NEXT millisecond
-    env._custom_last_last_action = last_action.clone()
-    env._custom_last_action = current.clone()
-    
-    return term_1 + term_2 + term_3
+class action_rate(ManagerTermBase):
+    """Penalizes first-order smoothness, second-order jerk, and action magnitude."""
+
+    def __init__(self, cfg, env):
+        super().__init__(cfg, env)
+        self.last_action = None
+        self.last_last_action = None
+
+    def reset(self):
+        self.last_action = None
+        self.last_last_action = None
+
+    def __call__(self, env: ManagerBasedEnv) -> torch.Tensor:
+        current = env.action_manager.action
+
+        if self.last_action is None or self.last_last_action is None:
+            self.last_action = current.clone()
+            self.last_last_action = current.clone()
+            return torch.tensor(0.0, device=env.device, dtype=torch.float32)
+
+        # Omar's exact terms: first-order difference, jerk, and magnitude.
+        term_1 = torch.sum(torch.square(self.last_action - current))
+        term_2 = torch.sum(torch.square(current + self.last_last_action - 2.0 * self.last_action))
+        term_3 = 0.05 * torch.sum(torch.abs(current))
+
+        self.last_last_action = self.last_action.clone()
+        self.last_action = current.clone()
+
+        return term_1 + term_2 + term_3
 
 
 # ---------------------------------------------------------
@@ -462,20 +461,34 @@ def collision(
 # ---------------------------------------------------------
 # 16. JOINT ACCELERATION (Stateful memory)
 # ---------------------------------------------------------
-def dof_acc(env: ManagerBasedEnv, robot_cfg: SceneEntityCfg = SceneEntityCfg("robot")) -> torch.Tensor:
-    robot: UnitreeH1 = env.scene.assets[robot_cfg.name]
-    
-    velocities = robot.joint_interface.velocities(robot.cfg.joint_names)
-    dof_v = torch.tensor([velocities[j] for j in robot.cfg.joint_names], device=env.device, dtype=torch.float32)
-    
-    if not hasattr(env, "_custom_last_dof_v"):
-        env._custom_last_dof_v = dof_v.clone()
-        return torch.tensor(0.0, device=env.device, dtype=torch.float32)
-        
-    acc = (env._custom_last_dof_v - dof_v) / env.step_dt
-    env._custom_last_dof_v = dof_v.clone()
-    
-    return torch.sum(torch.square(acc))
+class dof_acc(ManagerTermBase):
+    """Penalizes joint acceleration using resettable per-episode velocity history."""
+
+    def __init__(self, cfg, env):
+        super().__init__(cfg, env)
+        self.last_dof_v = None
+
+    def reset(self):
+        self.last_dof_v = None
+
+    def __call__(
+        self,
+        env: ManagerBasedEnv,
+        robot_cfg: SceneEntityCfg = SceneEntityCfg("robot"),
+    ) -> torch.Tensor:
+        robot: UnitreeH1 = env.scene.assets[robot_cfg.name]
+
+        velocities = robot.joint_interface.velocities(robot.cfg.joint_names)
+        dof_v = torch.tensor([velocities[j] for j in robot.cfg.joint_names], device=env.device, dtype=torch.float32)
+
+        if self.last_dof_v is None:
+            self.last_dof_v = dof_v.clone()
+            return torch.tensor(0.0, device=env.device, dtype=torch.float32)
+
+        acc = (self.last_dof_v - dof_v) / env.step_dt
+        self.last_dof_v = dof_v.clone()
+
+        return torch.sum(torch.square(acc))
 
 # ---------------------------------------------------------
 # 17. REST ALIGNMENT (Combines Hip and Shoulder)

@@ -194,13 +194,15 @@ class KeyboardCommandControlWrapper(gym.Wrapper):
         if scene_decorator is None or getattr(scene_decorator, "_command_play_hooked", False):
             return
 
-        # Use a darker HUD color so command-play remains readable on the bright default background.
-        scene_decorator.c_info = agx.Vec4f(0.07, 0.18, 0.42, 1.0)
+        # Keep command-play readable over bright backgrounds.
+        scene_decorator.c_info = agx.Vec4f(0.0, 0.0, 0.0, 1.0)
 
         original_on_context = scene_decorator.on_context
 
         def _wrapped_on_context(ctx):
-            info_lines = self._build_info_lines()
+            # SceneDecorator only exposes row-based text placement, so indent the
+            # command block to keep the left side free for AGXViewer metrics.
+            info_lines = [f"{' ' * 70}{line}" for line in self._build_info_lines()]
             merged_info = list(ctx.info) if ctx.info else []
             if merged_info:
                 merged_info.append("")
@@ -400,12 +402,14 @@ class EpisodeStatsWrapper(gym.ObservationWrapper):
         if reward_manager is None:
             return
 
-        for name, rewards in reward_manager.get_active_iterable_terms():
+        step_dt = self.get_wrapper_attr("step_dt")
+
+        for name in reward_manager.active_terms:
             if name not in self.episode_reward_components:
                 self.episode_reward_components[name] = 0.0
-            if rewards:
-                self.episode_reward_components[name] += float(rewards[0])
 
+            step_reward_rate = reward_manager._step_reward.get(name, 0.0)
+            self.episode_reward_components[name] += float(step_reward_rate) * step_dt
 
     def _enhance_episode_info(self, info: dict):
         """Add reward component breakdown to episode info after Monitor has created it."""

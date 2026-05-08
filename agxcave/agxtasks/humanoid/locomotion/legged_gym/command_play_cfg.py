@@ -1,3 +1,6 @@
+import agx
+import agxCollide
+import agxOSG
 import agxSDK
 
 from agxcave.agxenvs.ui.command_control_cfg import KeyboardCommandControlCfg
@@ -41,3 +44,27 @@ class CommandPlayCfg:
         },
         reset_key="z",
     )
+
+    def setup_viewer(self, env) -> None:
+        """Use AGXViewer's orbit camera around a tiny marker attached to the pelvis."""
+        base_env = env.unwrapped
+        robot = base_env.scene.assets["robot"]
+        pelvis = robot.ref_body
+
+        marker = agxCollide.Geometry(agxCollide.Sphere(0.001))
+        marker.setEnableCollisions(False)
+        pelvis.add(marker)
+        base_env.sim.add(marker)
+
+        marker_node = agxOSG.createVisual(marker, base_env.root)
+        agxOSG.setOrbitCamera(
+            base_env.app.getViewer(),
+            marker_node,
+            agx.Vec3(-3.0, 0.0, 1.0),
+            agx.Vec3(0.0, 0.0, 0.0),
+            agx.Vec3(0.0, 0.0, 1.0),
+        )
+
+        # Keep references alive for the duration of command-play.
+        base_env._command_play_camera_marker = marker
+        base_env._command_play_camera_marker_node = marker_node

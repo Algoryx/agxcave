@@ -54,17 +54,8 @@ def configure_parser(parser: argparse.ArgumentParser | None = None) -> argparse.
     return parser
 
 
-def _load_command_control_cfg(task_name: str, command_device: str):
-    command_play_cfg = load_cfg_from_registry(task_name, "command_play_cfg_entry_point")
-
-    if command_device == "keyboard":
-        cfg = getattr(command_play_cfg, "keyboard_command_control", None)
-    else:
-        cfg = None
-
-    if cfg is None:
-        raise RuntimeError(f"No {command_device} command-play configuration found for task {task_name}.")
-    return cfg
+def _load_command_play_cfg(task_name: str):
+    return load_cfg_from_registry(task_name, "command_play_cfg_entry_point")
 
 
 def _print_command_bindings(command_cfg) -> None:
@@ -82,9 +73,17 @@ def _run_command_play(env_cfg, agent_cfg, args_cli):
     env_cfg.sim.headless = False
     env_cfg.sim.render_mode = "human"
     env_cfg.sim.enable_graphics = True
-    env_cfg.scene.scene_decorator.font_size = 0.0115
+    env_cfg.scene.scene_decorator.font_size = 0.014
 
-    command_cfg = _load_command_control_cfg(args_cli.task, args_cli.command_device)
+    command_play_cfg = _load_command_play_cfg(args_cli.task)
+    if args_cli.command_device == "keyboard":
+        command_cfg = getattr(command_play_cfg, "keyboard_command_control", None)
+    else:
+        command_cfg = None
+
+    if command_cfg is None:
+        raise RuntimeError(f"No {args_cli.command_device} command-play configuration found for task {args_cli.task}.")
+
     _print_command_bindings(command_cfg)
 
     # If the command term supports stochastic resampling/curriculum, disable it for manual command play.
@@ -135,6 +134,11 @@ def _run_command_play(env_cfg, agent_cfg, args_cli):
         render_mode="human",
         agx_args=agx_args,
     )
+
+    setup_viewer = getattr(command_play_cfg, "setup_viewer", None)
+    if callable(setup_viewer):
+        setup_viewer(base_env)
+
     policy_env = KeyboardCommandControlWrapper(base_env, command_cfg)
     policy_env = EpisodeStatsWrapper(policy_env)
     wrapped_env = KeyBoardListenerWrapper(policy_env)
