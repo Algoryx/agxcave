@@ -12,11 +12,13 @@ logging.basicConfig(level=logging.INFO, force=True)
 
 logger = logging.getLogger(__name__)
 
+
 def configure_parser(parser: argparse.ArgumentParser) -> argparse.ArgumentParser:
     parser.add_argument("task", type=str, default=None, help="Name of the task.")
     parser.add_argument("--headless", action="store_true", help="Run simulation in headless mode")
     parser.add_argument("--num_episodes", type=int, default=10, help="Run simulation in headless mode")
     return parser
+
 
 def main(args_namespace: argparse.Namespace):
     task = args_namespace.task

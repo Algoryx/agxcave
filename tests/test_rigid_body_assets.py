@@ -6,17 +6,17 @@ from agxcave.agxenvs.assets.rigid_body_cfg import (
     SphereRigidBodyCfg,
     CylinderRigidBodyCfg,
     CapsuleRigidBodyCfg,
-    MeshRigidBodyCfg
+    MeshRigidBodyCfg,
 )
 from agxcave.agxenvs.assets.rigid_body import (
     BoxRigidBody,
     SphereRigidBody,
     CylinderRigidBody,
     CapsuleRigidBody,
-    MeshRigidBody
+    MeshRigidBody,
 )
 from agxcave.agxenvs.assets.rigid_body_collection_cfg import RigidBodyCollectionCfg, RigidBodyCollection
-from agxcave.agxenvs.assets.brick_wall.brick_wall import BrickWall 
+from agxcave.agxenvs.assets.brick_wall.brick_wall import BrickWall
 from agxcave.agxenvs.assets.brick_wall.brick_wall_cfg import BrickWallCfg
 from agxcave.agxenvs.assets.wood_logs.log_pile_cfg import WoodLogCfg
 from agxcave.agxenvs.assets.wood_logs.wood_log import MultiSquareLog

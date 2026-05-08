@@ -17,13 +17,10 @@ logger = logging.getLogger(__name__)
 
 
 class Signals(agxSDK.StepEventListener):
-
     # TODO We will remove this when signal.is_x is available for these types.
     _EXTRACTORS: Tuple[str, ...] = ("as_real", "as_int", "as_bool", "as_vec2", "as_vec3")
 
-    def __init__(
-        self, plx_load_result: agxOpenPLX.LoadResult, signal_interface: str
-    ):
+    def __init__(self, plx_load_result: agxOpenPLX.LoadResult, signal_interface: str):
         super().__init__()
         simulation().add(self)
 

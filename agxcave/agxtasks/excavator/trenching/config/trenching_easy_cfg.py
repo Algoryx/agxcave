@@ -30,7 +30,8 @@ class ActionCfg:
 
 @configclass
 class TrenchingEasyEnvCfg(TrenchingEnvCfg):
-    '''
+    """
     Class that removes changes attributes from parent to make the task easier.
-    '''
+    """
+
     actions: ActionCfg = ActionCfg()

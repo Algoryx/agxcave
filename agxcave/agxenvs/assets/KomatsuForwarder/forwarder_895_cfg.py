@@ -39,9 +39,7 @@ class KomatsuForwarderCfg(ArticulationCfg):
 
     def __post_init__(self) -> None:
         if self.plx_cfg.model_path is None:
-            self.plx_cfg.model_path = (
-                Path(__file__).parent / f"openPLX/{self.plx_model_name}.openplx"
-            )
+            self.plx_cfg.model_path = Path(__file__).parent / f"openPLX/{self.plx_model_name}.openplx"
 
 
 KOMATSU_FORWARDER_CFG = KomatsuForwarderCfg()

@@ -26,7 +26,6 @@ log = logging.getLogger(__name__)
 
 
 class TerrainModel:
-
     _MATERIAL_MAP: ClassVar[Mapping[TerrainMaterialVariant, int]] = {
         "terrain": agxTerrain.Terrain.MaterialType_TERRAIN,
         "particle": agxTerrain.Terrain.MaterialType_PARTICLE,

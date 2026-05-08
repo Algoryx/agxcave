@@ -58,7 +58,7 @@ class LogGraspingSceneCfg(InteractiveSceneCfg):
         entity2=AssetMaterialRef(asset_name="log_pile"),
         mode="create",
         parameters=LOG_LOG_CM_PARAMS,
-        friction_model=FrictionModelCfg()
+        friction_model=FrictionModelCfg(),
     )
 
     log_terrain_cm = LOG_TERRAIN_CFG
@@ -78,7 +78,6 @@ class ActionCfg:
             "grapple_rotate_hinge_joint": 0.5,
         },
     )
-
 
 
 # TODO

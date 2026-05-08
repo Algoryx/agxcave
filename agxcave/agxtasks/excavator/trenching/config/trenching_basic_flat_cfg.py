@@ -135,7 +135,6 @@ class RewardsCfg:
 
 @configclass
 class TerminationsCfg:
-
     # an externally-defined timeout (e.g. after 100 steps)
     max_steps = TerminationTermCfg(
         func=excavator_mdp.time_out,
@@ -146,7 +145,6 @@ class TerminationsCfg:
 
 @configclass
 class TrenchingBasicFlatEnvCfg(ManagerBasedEnvCfg):
-
     sim: SimulationCfg = SimulationCfg(dt=1 / 100, headless=False)
     scene: SceneCfg = SceneCfg()
     actions: ActionCfg = ActionCfg()

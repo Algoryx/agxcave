@@ -27,7 +27,7 @@ class CameraSensorCfg(SensorCfg):
     up: tuple = (0.0, 0.0, 1.0)  # Up direction (usually world Z)
 
     # Frame following parameters
-    origin_name: str | None = None # Name of the rigid body to follow
+    origin_name: str | None = None  # Name of the rigid body to follow
 
     # If we want to add a heads-up display in the main viewer window
     show_in_viewer: bool = True

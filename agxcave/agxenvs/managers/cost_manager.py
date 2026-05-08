@@ -11,8 +11,10 @@ from agxcave.agxenvs.managers.manager_term_cfg import CostTermCfg
 if TYPE_CHECKING:
     from agxcave.agxenvs import ManagerBasedEnv
 
+
 class CostManager(ManagerBase):
     """Manager for computing cost signals in a single-env AGX world."""
+
     def __init__(self, cfg: object, env: ManagerBasedEnv):
         # parse term configs
         self._term_names = []
@@ -86,11 +88,7 @@ class CostManager(ManagerBase):
 
     def _prepare_terms(self):
         # 1. collect attributes from class and instance
-        cfg_items = {
-            k: v
-            for k, v in vars(self.cfg.__class__).items()
-            if not k.startswith("__")
-        }
+        cfg_items = {k: v for k, v in vars(self.cfg.__class__).items() if not k.startswith("__")}
         cfg_items.update(self.cfg.__dict__)  # instance overrides class
 
         # 2. iterate over all terms

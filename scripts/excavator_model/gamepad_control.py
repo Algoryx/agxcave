@@ -21,7 +21,6 @@ class GamepadBinding:
 
 
 class ExcavatorGamepadBase(ABC):
-
     _register: list[GamepadBinding]
     _last_cmd: dict[str, float]
 

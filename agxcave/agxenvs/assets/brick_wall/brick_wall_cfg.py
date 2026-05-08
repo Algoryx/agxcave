@@ -3,10 +3,11 @@ from __future__ import annotations
 from typing import Literal
 
 from agxcave.agxenvs.utils.configclass import configclass
-from agxcave.agxenvs.assets.rigid_body_cfg import BoxRigidBodyCfg 
+from agxcave.agxenvs.assets.rigid_body_cfg import BoxRigidBodyCfg
 from agxcave.agxenvs.assets.rigid_body_collection_cfg import RigidBodyCollectionCfg
 from agxcave.agxenvs.assets.brick_wall.brick_wall import BrickWall
 from agxcave.agxenvs.assets.asset_cfg import AssetBaseCfg
+
 
 @configclass
 class BrickWallCfg(RigidBodyCollectionCfg):
@@ -38,8 +39,11 @@ class BrickWallCfg(RigidBodyCollectionCfg):
 if __name__ == "__main__":
 
     def build_scene():
-        brick_wall = BrickWall(BrickWallCfg(init_state=AssetBaseCfg.InitialStateCfg(pos=(0, 0, 3), rot=(0.0, 0.0, 0.74, 0.74))))
+        brick_wall = BrickWall(
+            BrickWallCfg(init_state=AssetBaseCfg.InitialStateCfg(pos=(0, 0, 3), rot=(0.0, 0.0, 0.74, 0.74)))
+        )
         brick_wall.reset()
+
     from agxPythonModules.utils.environment import init_app
-    init = init_app(name = __name__,
-             scenes = [(build_scene, 1)])
+
+    init = init_app(name=__name__, scenes=[(build_scene, 1)])

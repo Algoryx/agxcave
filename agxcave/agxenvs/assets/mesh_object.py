@@ -23,7 +23,7 @@ if TYPE_CHECKING:
 
 class MeshObject(AssetBase):
     """Loads *any* single-body convex mesh according to MeshObjectCfg,
-       and allows dynamic replacement of its geometry without duplicating code."""
+    and allows dynamic replacement of its geometry without duplicating code."""
 
     cfg: MeshObjectCfg
 
@@ -54,9 +54,7 @@ class MeshObject(AssetBase):
         sim.add(self._body)
 
     def _build_convex_shape(
-        self,
-        mesh_file: str,
-        scale_range: tuple[float, float] | None = None
+        self, mesh_file: str, scale_range: tuple[float, float] | None = None
     ) -> agxCollide.Geometry:
         """
         1) Read raw vertices + indices from `mesh_file`.
@@ -77,8 +75,8 @@ class MeshObject(AssetBase):
         # (1) Read raw vertices via MeshReader
         reader = agxIO.MeshReader()
         reader.readFile(mesh_file)
-        raw_vertices = reader.getVertices()   # Vec3Vector
-        indices       = reader.getIndices()    # index buffer
+        raw_vertices = reader.getVertices()  # Vec3Vector
+        indices = reader.getIndices()  # index buffer
 
         # (2) Determine scale_vec
         if scale_range is not None:
@@ -172,9 +170,7 @@ class MeshObject(AssetBase):
     # ------------------------------------------------------------
     # NEW: geometry‐replacement methods (no duplication)
     # ------------------------------------------------------------
-    def replace_geometry_from_mesh(
-        self, mesh_file: str, scale_range: tuple[float, float] | None = None
-    ) -> None:
+    def replace_geometry_from_mesh(self, mesh_file: str, scale_range: tuple[float, float] | None = None) -> None:
         """
         1) Build a fresh Convex via _build_convex_shape(mesh_file, scale_range)
         2) shallowCopy() that Convex to get an independent shape
@@ -201,11 +197,7 @@ class MeshObject(AssetBase):
         # 4) Recompute mass/inertia for the new shape
         self._body.updateMassProperties()
 
-    def randomize_geometry(
-        self,
-        mesh_paths: list[str],
-        scale_range: tuple[float, float] | None = None
-    ) -> None:
+    def randomize_geometry(self, mesh_paths: list[str], scale_range: tuple[float, float] | None = None) -> None:
         """
         Convenience wrapper: pick one filename from mesh_paths uniformly at random,
         then call replace_geometry_from_mesh(...) on it.

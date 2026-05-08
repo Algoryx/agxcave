@@ -153,8 +153,7 @@ def parse_args():
         nargs="+",
         type=float,
         default=[0.2],
-        help="Actuation value to send to each joint during its segment "
-        "(velocity/effort depending on the interface)",
+        help="Actuation value to send to each joint during its segment (velocity/effort depending on the interface)",
     )
     p.add_argument(
         "--duration",

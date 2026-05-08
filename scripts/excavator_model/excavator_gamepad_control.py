@@ -14,7 +14,7 @@ from agxcave.agxenvs.assets.KomatsuExcavator.komatsu_excavator import KomatsuExc
 from agxcave.agxenvs.assets.KomatsuExcavator.komatsu_excavator_cfg import (
     KOMATSU_EXCAVATOR_CFG,
     VIEWER_CABIN_CFG,
-    TRACK_TERRAIN_CFG
+    TRACK_TERRAIN_CFG,
 )
 from agxcave.agxenvs.utils.configclass import configclass
 from agxcave.agxenvs.scene import InteractiveSceneCfg

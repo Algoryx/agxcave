@@ -48,9 +48,7 @@ def ee_lin_vel_c(
     Returns [vx, vy, vz] in cabin coordinates.
     """
     robot = env.scene.assets[robot_cfg.name]
-    ee_vel_c = robot.imu.transform_vector_to_local(
-        robot.tool.tool_tip.getVelocity()
-    )
+    ee_vel_c = robot.imu.transform_vector_to_local(robot.tool.tool_tip.getVelocity())
 
     return torch.tensor(ee_vel_c, device=env.device).unsqueeze(0)
 
@@ -86,7 +84,7 @@ def target_pos_relative_to_excavator(
     Target position expressed relative to the excavator base frame.
     Takes a world position and transforms it to excavator-relative coordinates.
     Returns [x, y, z] in excavator coordinates.
-    
+
     Args:
         env: The environment instance
         robot_cfg: Configuration for the robot asset
@@ -95,11 +93,7 @@ def target_pos_relative_to_excavator(
     robot = env.scene.assets[robot_cfg.name]
 
     # Convert target world position to AGX Vec3
-    target_pos_w = agx.Vec3(
-        target_world_pos[0], 
-        target_world_pos[1], 
-        target_world_pos[2]
-    )
+    target_pos_w = agx.Vec3(target_world_pos[0], target_world_pos[1], target_world_pos[2])
 
     # Transform world position to excavator-relative coordinates
     target_pos_rel = robot.imu.transform_point_to_local(target_pos_w)

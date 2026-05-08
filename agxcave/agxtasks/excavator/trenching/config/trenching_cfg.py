@@ -209,12 +209,8 @@ class EventsCfg:
         mode="reset",
         params={
             "cm_cfg": SceneEntityCfg(name="bucket_terrain_cm"),  # name from SceneCfg
-            "low": ContactMaterialParametersCfg(
-                friction_coefficient=(0.1, ParamDirection.BOTH_PRIMARY_AND_SECONDARY)
-            ),
-            "high": ContactMaterialParametersCfg(
-                friction_coefficient=(1.0, ParamDirection.BOTH_PRIMARY_AND_SECONDARY)
-            ),
+            "low": ContactMaterialParametersCfg(friction_coefficient=(0.1, ParamDirection.BOTH_PRIMARY_AND_SECONDARY)),
+            "high": ContactMaterialParametersCfg(friction_coefficient=(1.0, ParamDirection.BOTH_PRIMARY_AND_SECONDARY)),
         },
     )
 
@@ -318,9 +314,7 @@ class RewardsCfg:
         },
     )
 
-    smooth_action = RewardTermCfg(
-        func=excavator_mdp.smooth_action_penalty, weight=0.00075, params={}
-    )
+    smooth_action = RewardTermCfg(func=excavator_mdp.smooth_action_penalty, weight=0.00075, params={})
 
     # digging direction
     dig_direction = RewardTermCfg(
@@ -335,7 +329,6 @@ class RewardsCfg:
 
 @configclass
 class TerminationsCfg:
-
     # an externally-defined timeout (e.g. after 100 steps)
     max_steps = TerminationTermCfg(
         func=excavator_mdp.time_out,
@@ -421,7 +414,6 @@ class CurriculumCfg:
 
 @configclass
 class TrenchingEnvCfg(ManagerBasedEnvCfg):
-
     sim: SimulationCfg = SimulationCfg(dt=1 / 60, headless=False)
     scene: SceneCfg = SceneCfg()
     actions: ActionCfg = ActionCfg()

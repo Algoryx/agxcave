@@ -46,9 +46,7 @@ def configure_parser(parser: argparse.ArgumentParser | None = None) -> argparse.
 
     parser.add_argument("task", type=str, help="Name of the task to train.")
     parser.add_argument("--num_envs", type=int, default=None, help="Number of parallel environments.")
-    parser.add_argument(
-        "--device", type=str, default="cpu", choices=["cpu", "cuda"], help="Device to run training on."
-    )
+    parser.add_argument("--device", type=str, default="cpu", choices=["cpu", "cuda"], help="Device to run training on.")
     parser.add_argument("--headless", action="store_true", help="Run simulation in headless mode.")
     parser.add_argument(
         "--logger",
@@ -62,9 +60,7 @@ def configure_parser(parser: argparse.ArgumentParser | None = None) -> argparse.
     parser.add_argument("--total_timesteps", type=int, default=None, help="Total number of timesteps to train.")
     parser.add_argument("--save_freq", type=int, default=None, help="Save checkpoints every N steps.")
     parser.add_argument("--video_freq", type=int, default=None, help="Record evaluation videos every N steps.")
-    parser.add_argument(
-        "--video_episodes", type=int, default=1, help="Number of episodes per video evaluation batch."
-    )
+    parser.add_argument("--video_episodes", type=int, default=1, help="Number of episodes per video evaluation batch.")
     parser.add_argument("--profile_envs", action="store_true", help="cProfile to profile all the environment processes")
     add_hydra_args(parser)
     parser.add_argument(
@@ -109,9 +105,7 @@ def _run_sb3_training(env_cfg, agent_cfg, args_cli):
         )
         for i in range(num_envs)
     ]
-    vec_env = Sb3VecEnvWrapper.create_vec_env(
-        env_fns, agent_cfg, normalize_obs=args_cli.normalize
-    )
+    vec_env = Sb3VecEnvWrapper.create_vec_env(env_fns, agent_cfg, normalize_obs=args_cli.normalize)
 
     log_dir = setup_logging_directory(agent_cfg["experiment_name"])
 
@@ -198,9 +192,7 @@ def _run_sb3_training(env_cfg, agent_cfg, args_cli):
 
     callbacks = []
     effective_save_freq = save_freq if save_freq > 0 else 500_000
-    checkpoint_callback = SimpleCheckpointCallback(
-        save_freq=effective_save_freq, save_path=log_dir, verbose=1
-    )
+    checkpoint_callback = SimpleCheckpointCallback(save_freq=effective_save_freq, save_path=log_dir, verbose=1)
     callbacks.append(checkpoint_callback)
     if effective_save_freq:
         print(f"Checkpoint callback added: saving every {effective_save_freq:,} steps")
@@ -221,10 +213,7 @@ def _run_sb3_training(env_cfg, agent_cfg, args_cli):
             force_headless=args_cli.headless,
         )
         callbacks.append(video_callback)
-        print(
-            f"Video evaluation enabled: every {eval_freq:,} steps, "
-            f"{video_episodes} episode(s) per eval"
-        )
+        print(f"Video evaluation enabled: every {eval_freq:,} steps, {video_episodes} episode(s) per eval")
 
     if args_cli.logger == "wandb" and wandb_run:
         wandb_callback = get_wandb_callback()
@@ -263,6 +252,7 @@ def main(args_namespace: argparse.Namespace):
     original_argv = sys.argv.copy()
     sys.argv = [sys.argv[0]] + build_hydra_argv(args_namespace)
     try:
+
         @hydra_task_config(args_namespace.task, "sb3_cfg_entry_point")
         def _train(env_cfg, agent_cfg, cli_args):
             _run_sb3_training(env_cfg, agent_cfg, cli_args)
