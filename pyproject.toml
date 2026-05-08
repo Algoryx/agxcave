@@ -41,6 +41,9 @@ filterwarnings = [
     "ignore::UserWarning:pygame\\.pkgdata"
 ]
 
+[tool.ruff]
+line-length = 120
+
 [tool.ruff.lint.per-file-ignores]
 # Package initializers intentionally re-export public APIs via wildcard imports,
 # --> ignore Ruff's unused-import and wildcard-import checks
