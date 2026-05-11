@@ -7,7 +7,17 @@ from gymnasium.envs.registration import EnvSpec
 AGXCAVE_NAMESPACE = "agxcave"
 
 
-def agxcave_task_id(name: str, version: int) -> str:
+def agxcave_task_id(name: str, version: int = 0) -> str:
+    """Return the canonical Gymnasium environment ID for an AgxCave task.
+
+    Args:
+        name: Task name without the namespace or version suffix.
+        version: Gymnasium task version appended as ``-v<version>``. Optional, Defaults to 0.
+
+    Returns:
+        A namespaced task ID such as ``agxcave/Excavator-Demo-v0``.
+    """
+
     return f"{AGXCAVE_NAMESPACE}/{name}-v{version}"
 
 

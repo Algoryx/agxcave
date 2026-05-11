@@ -1,6 +1,6 @@
 import gymnasium as gym
 
-from ..registry import agxcave_task_id
+from agxcave.agxtasks.registry import agxcave_task_id
 from .rock_capturing import *
 from .trenching import *
 from .reaching import *
