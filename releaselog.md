@@ -1,6 +1,6 @@
 # Releases
 
-0.1.8-SNAPSHOT:
+0.1.8:
   - tasks now uses namespace `agxcave` instead of prefix "AgxCave-" to make it easier to find all agxcave tasks. This means:
     - **You have to rename your external tasks**:
     - All agxcave task id:s should be defined using `agxcave.agxtasks.registry.agxcave_task_id()`, see [__init__.py](agxcave/agxtasks/excavator/__init__.py) for examples, e.g.
