@@ -47,7 +47,7 @@ log = logging.getLogger("eval_diffusion")
 
 def parse_args() -> argparse.Namespace:
     p = argparse.ArgumentParser(description="Evaluate a DiffusionPolicy in an environment.")
-    p.add_argument("--task", required=True, help="Gym environment (e.g., agxcave/Trenching-Vision-Easy-v0)")
+    p.add_argument("--task", required=True, help="Task name (e.g., agxcave/Trenching-Vision-Easy-v0)")
     p.add_argument("--dataset_id", required=True, help="Dataset repo_id used for training")
     p.add_argument(
         "--dataset_root",

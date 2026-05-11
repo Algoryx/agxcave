@@ -273,7 +273,7 @@ python scripts/reinforcement_learning/sb3/train.py \
 
 **Basic Settings**
 
-- `--task`: Environment name (e.g., `agxcave/Rock-Capturing-v0`)
+- `--task`: Task name (e.g., `agxcave/Rock-Capturing-v0`)
 - `--headless`: Run without graphics for faster training
 - `--num_envs`: Number of parallel environments (default: 1, **recommended: 16+** for optimal performance)
 - `--device`: Compute device (`cpu`, `cuda`, or `auto`)
