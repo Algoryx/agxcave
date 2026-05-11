@@ -35,7 +35,7 @@ def add_play_args(parser):
 def task_name_to_folder(task_name):
     if "Play" in task_name:  # remove play from task name if it exists
         task_name = task_name.replace("-Play", "")
-    name = task_name.replace("AgxCave-", "").replace("-v0", "")  # Remove AgxCave- prefix and -v0 suffix
+    name = task_name.rsplit("/", 1)[-1].rsplit("-v", 1)[0]
     name = name.lower().replace("-", "_")
     return f"{name}_sb3"  # Add sb3 suffix
 

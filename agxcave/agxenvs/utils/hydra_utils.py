@@ -72,6 +72,14 @@ def convert_python_types_to_numpy(data, reference_data):
         return data
 
 
+def _store_task_config(task_name: str, cfg_dict: dict):
+    namespace, separator, name = task_name.rpartition("/")
+    if separator:
+        ConfigStore.instance().store(group=namespace, name=name, node=cfg_dict, package="_global_")
+    else:
+        ConfigStore.instance().store(name=task_name, node=cfg_dict)
+
+
 def register_task_to_hydra(task_name: str, agent_cfg_entry_point: str) -> tuple[ManagerBasedEnvCfg, dict]:
     spec = gym.spec(task_name)
     env_cfg_entry = spec.kwargs.get("env_cfg_entry_point")
@@ -91,7 +99,7 @@ def register_task_to_hydra(task_name: str, agent_cfg_entry_point: str) -> tuple[
     cfg_dict = {"env": env_cfg_dict, "agent": agent_cfg_dict}
     cfg_dict = replace_slices_with_strings(cfg_dict)
     cfg_dict = convert_numpy_types_minimal(cfg_dict)
-    ConfigStore.instance().store(name=task_name, node=cfg_dict)
+    _store_task_config(task_name, cfg_dict)
     return env_cfg, agent_cfg
 
 

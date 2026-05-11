@@ -16,8 +16,8 @@ Usage:
     python benchmark_example.py [--env ENV_NAME] [--wandb] [--quick]
 
 Examples:
-    python benchmark_example.py --env AgxCave-Rock-Capturing-v0
-    python benchmark_example.py --env AgxCave-Rock-Capturing-v0 --wandb --quick
+    python benchmark_example.py --env agxcave/Rock-Capturing-v0
+    python benchmark_example.py --env agxcave/Rock-Capturing-v0 --wandb --quick
 """
 
 import argparse
@@ -107,19 +107,19 @@ def load_trained_models():
     """
     try:
         from stable_baselines3 import PPO, SAC
-        
+
         # Load PPO model
         ppo_path = "path/to/your/ppo_model.zip"
         if Path(ppo_path).exists():
             models['PPO'] = PPO.load(ppo_path)
             print(f"Loaded PPO model from {ppo_path}")
-        
+
         # Load SAC model
         sac_path = "path/to/your/sac_model.zip"
         if Path(sac_path).exists():
             models['SAC'] = SAC.load(sac_path)
             print(f"Loaded SAC model from {sac_path}")
-            
+
     except ImportError:
         print("SB3 not available for model loading")
     except Exception as e:
@@ -129,7 +129,7 @@ def load_trained_models():
     return models
 
 
-def demo_single_evaluation(env_name: str = "AgxCave-Rock-Capturing-v0"):
+def demo_single_evaluation(env_name: str = "agxcave/Rock-Capturing-v0"):
     """
     Demonstrate evaluation of a single agent with detailed analysis.
 
@@ -177,7 +177,7 @@ def demo_single_evaluation(env_name: str = "AgxCave-Rock-Capturing-v0"):
     return results
 
 
-def demo_benchmark_suite(env_name: str = "AgxCave-Rock-Capturing-v0", quick: bool = False):
+def demo_benchmark_suite(env_name: str = "agxcave/Rock-Capturing-v0", quick: bool = False):
     """
     Demonstrate multi-algorithm benchmarking with statistical comparison.
 
@@ -249,7 +249,7 @@ def demo_benchmark_suite(env_name: str = "AgxCave-Rock-Capturing-v0", quick: boo
     return results
 
 
-def demo_metrics_collection(env_name: str = "AgxCave-Rock-Capturing-v0"):
+def demo_metrics_collection(env_name: str = "agxcave/Rock-Capturing-v0"):
     """
     Demonstrate real-time metrics collection during training/evaluation.
 
@@ -344,7 +344,7 @@ def main():
     """Main function demonstrating the complete benchmarking framework."""
 
     parser = argparse.ArgumentParser(description="AGX Cave Benchmarking Demo")
-    parser.add_argument("--env", default="AgxCave-Rock-Capturing-v0", help="Environment name to benchmark")
+    parser.add_argument("--env", default="agxcave/Rock-Capturing-v0", help="Environment name to benchmark")
     parser.add_argument("--wandb", action="store_true", help="Enable wandb logging demo")
     parser.add_argument("--quick", action="store_true", help="Run quick demo with fewer episodes")
     parser.add_argument("--skip-single", action="store_true", help="Skip single agent evaluation demo")
