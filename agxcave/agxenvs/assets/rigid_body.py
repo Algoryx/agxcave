@@ -72,7 +72,21 @@ class RigidBody(AssetBase, ABC):
     def _create_visual(self) -> None:
         node = agxOSG.createVisual(self._body, root())
         r, g, b = self.cfg.color
-        agxOSG.setDiffuseColor(node, agx.Vec4f(r, g, b, 1.0))
+
+        if self.cfg.texture_file:
+            agxOSG.setDiffuseColor(node, agx.Vec4f(1.0, 1.0, 1.0, 1.0))
+            scale_u, scale_v = self.cfg.texture_scale
+            agxOSG.setTexture(
+                node,
+                self.cfg.texture_file,
+                self.cfg.texture_repeat,
+                agxOSG.DIFFUSE_TEXTURE,
+                scale_u,
+                scale_v,
+            )
+        else:
+            agxOSG.setDiffuseColor(node, agx.Vec4f(r, g, b, 1.0))
+
         if self.cfg.cm_frame_visual:
             agxOSG.createAxes(self._body, self._body.getCmFrame().getLocalMatrix(), root(), 1)
 
