@@ -99,8 +99,9 @@ class PolicyObsWrapper(gym.ObservationWrapper):
         return obs
 
 
-def make_env(task: str, env_cfg, render_mode: str | None, agx_args: list[str]):
+def make_env(task: str, env_cfg, agx_args: list[str]):
     def _init():
+        render_mode = None if env_cfg.sim.headless else "human"
         env = gym.make(task, cfg=env_cfg, render_mode=render_mode, agx_args=agx_args)
         env = PolicyObsWrapper(env)
         return env
@@ -150,9 +151,8 @@ def main(env_cfg, agent_cfg):
         if "--videoName" not in agx_args:
             agx_args.extend(["--videoName", video_path])
 
-    render_mode = None if env_cfg.sim.headless else "human"
     env = SubprocSafeRlWrapper(
-        [make_env(task_name, env_cfg, render_mode, agx_args)],
+        [make_env(task_name, env_cfg, agx_args)],
         cfg=env_cfg,
         clip_actions=getattr(agent_cfg, "clip_actions", None),
         use_subproc=False,
