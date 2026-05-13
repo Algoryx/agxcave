@@ -1,20 +1,14 @@
 import argparse
 import sys
-import gymnasium as gym
+from agxcave.agxtasks import get_registered_task_ids
 
-gym_envs = set(gym.registry.keys())
-import agxcave.agxtasks  # noqa: F401 - register tasks
-
-all_envs = set(gym.registry.keys())
-from . import train_cli
-from . import random_agent_cli
-from . import play_cli
+from . import play_cli, random_agent_cli, train_cli
 from .hydra_cli_utils import split_passthrough_args
 
 
 def list_tasks(_):
     print("\nRegistered AGXCave tasks:\n")
-    for key in sorted(all_envs - gym_envs):
+    for key in sorted(get_registered_task_ids()):
         print(f"  - {key}")
 
 

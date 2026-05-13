@@ -1,7 +1,7 @@
 import pytest
 import gymnasium as gym
 
-import agxcave.agxtasks  # noqa: F401 - task registration
+from agxcave.agxtasks import get_registered_task_ids
 from agxcave.agxenvs.utils.parse_cfg import parse_env_cfg
 
 try:
@@ -12,12 +12,7 @@ except Exception as exc:
         "Install AGX and ensure the environment is configured."
     ) from exc
 
-gym_envs = set(gym.registry.keys())
-registered_envs = set(gym.registry.keys())
-agxcave_envs = registered_envs - gym_envs
-if not agxcave_envs:
-    agxcave_envs = {env_id for env_id in registered_envs if env_id.startswith("AgxCave-")}
-AGXCAVE_ENV_IDS = sorted(agxcave_envs)
+AGXCAVE_ENV_IDS = sorted(get_registered_task_ids())
 
 if not AGXCAVE_ENV_IDS:
     pytest.skip("No AgxCave environments registered.", allow_module_level=True)
