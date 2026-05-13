@@ -58,7 +58,6 @@ class SimulationContext:
         if cfg.headless:
             argv += ["--osgWindow", "0"]
 
-
         # Combine input-args, allowing override
         agx_args = list(argv) + list(agx_args or [])
 

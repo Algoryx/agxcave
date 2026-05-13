@@ -61,12 +61,8 @@ class ManagerBasedEnv(gym.Env):
         self.scene = InteractiveScene(cfg.scene, sim=self.sim, app=self.app, root=self.root)
 
         self.viewer = None
-        if (
-            self.cfg.sim.render_interval > 0
-            and self.cfg.scene.viewer is not None
-        ):
+        if self.cfg.sim.render_interval > 0 and self.cfg.scene.viewer is not None:
             self.viewer = Viewer(self.cfg.scene.viewer)
-
 
         # ────────────────────────────────────────────────────────────────────
         # 1) Instantiate all managers (most are optional)
@@ -233,9 +229,8 @@ class ManagerBasedEnv(gym.Env):
         # If no action is provided, we don't need to compute observations, rewards, costs, events
         if action is None:
             self._sim_step_count += 1
-            do_render = (
-                self.cfg.sim.render_interval > 0
-                and ((self._sim_step_count % self.cfg.sim.render_interval) == 0)
+            do_render = self.cfg.sim.render_interval > 0 and (
+                (self._sim_step_count % self.cfg.sim.render_interval) == 0
             )
             # Advance one physics step of the simulation
             self._sim_ctx.step(render=do_render)
@@ -254,10 +249,7 @@ class ManagerBasedEnv(gym.Env):
                 self.action_manager.apply_action()
 
             # Decide whether to render this step
-            do_render = (
-                self.cfg.sim.render_interval > 0
-                and (self._sim_step_count % self.cfg.sim.render_interval) == 0
-            )
+            do_render = self.cfg.sim.render_interval > 0 and (self._sim_step_count % self.cfg.sim.render_interval) == 0
 
             # Advance one physics step (with optional OSG draw)
             self._sim_ctx.step(render=do_render)

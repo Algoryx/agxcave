@@ -49,9 +49,11 @@ def configure_parser(parser: argparse.ArgumentParser | None = None) -> argparse.
     parser.add_argument("--device", type=str, default="cpu", choices=["cpu", "cuda"], help="Device to run training on.")
     parser.add_argument("--headless", action="store_true", help="Run simulation in headless mode.")
     parser.add_argument(
-        "--render-interval", type=int, default=1,
-        help="How many simulation steps to pause between renderings, 1 = every timestep, 0 = never"
-)
+        "--render-interval",
+        type=int,
+        default=1,
+        help="How many simulation steps to do between renderings, 1 = every timestep, 0 = never",
+    )
 
     parser.add_argument(
         "--logger",
