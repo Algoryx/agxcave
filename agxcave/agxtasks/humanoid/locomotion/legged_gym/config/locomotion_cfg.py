@@ -396,7 +396,8 @@ class LocomotionEnvCfg(ManagerBasedEnvCfg):
     """THE MASTER MANIFEST: Ties all configurations together."""
     
     # Simulation physics loop timing (Matches Omar's 500Hz sim / 50Hz control)
-    sim: SimulationCfg = SimulationCfg(dt=0.002, headless=False, render_mode="human")
+    sim: SimulationCfg = SimulationCfg(dt=0.002, headless=False, render_interval=1)
+
     decimation: int = 10
     
     # Inject all the manager classes

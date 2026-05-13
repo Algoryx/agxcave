@@ -1,5 +1,7 @@
 import gymnasium as gym
 
+from agxcave.agxtasks.registry import agxcave_task_id
+
 from .config import *
 
 BASE = "agxcave.agxtasks.humanoid.locomotion.legged_gym"
@@ -23,12 +25,12 @@ def _register_locomotion_task(task_id: str, agent_cfg: str) -> None:
 
 for num_envs in (12, 16, 48, 64, 96, 192):
     _register_locomotion_task(
-        task_id=f"UnitreeH1-Locomotion-{num_envs}-v0",
+        task_id=agxcave_task_id(f"UnitreeH1-Locomotion-{num_envs}", version=0),
         agent_cfg=f"sb3_ppo_h1_{num_envs}.yaml",
     )
 
 # Temporary legacy alias for showing the existing 192-env trained model.
 _register_locomotion_task(
-    task_id="AgxCave-Locomotion-Threadripper192-v0",
+    task_id=agxcave_task_id("UnitreeH1-Locomotion-Threadripper192", version=0),
     agent_cfg="sb3_ppo_h1_192_legacy_threadripper.yaml",
 )

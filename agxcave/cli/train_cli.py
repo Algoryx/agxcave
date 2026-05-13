@@ -140,10 +140,6 @@ def _run_sb3_training(env_cfg, agent_cfg, args_cli):
         env_cfg.sim.headless = True
     env_cfg.sim.render_interval = args_cli.render_interval
 
-    if args_cli.disable_graphics:
-        env_cfg.sim.enable_graphics = False
-        env_cfg.sim.render_mode = None
-
 
     num_envs = args_cli.num_envs or agent_cfg["num_envs"]
     device = args_cli.device if args_cli.device != "cpu" else agent_cfg["device"]
