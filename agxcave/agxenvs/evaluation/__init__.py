@@ -30,25 +30,25 @@ Example Usage:
 
     # Quick evaluation of a single algorithm
     from agxcave.agxenvs.evaluation import StandardEvaluationProtocol, EvaluationConfig
-    
+
     config = EvaluationConfig(num_episodes=100, verbose=True)
     protocol = StandardEvaluationProtocol(config)
     results = protocol.evaluate_agent(your_agent, your_env)
-    
+
     # Full benchmark suite comparing multiple algorithms
     from agxcave.agxenvs.evaluation import BenchmarkSuite, BenchmarkConfig
-    
+
     suite = BenchmarkSuite(BenchmarkConfig(num_evaluation_runs=5, episodes_per_run=50))
     suite.add_algorithm('PPO', ppo_model)
-    suite.add_algorithm('SAC', sac_model) 
+    suite.add_algorithm('SAC', sac_model)
     suite.add_algorithm('Random', lambda obs: env.action_space.sample())
-    
-    results = suite.run_benchmark(lambda: gym.make('AgxCave-Rock-Capturing-v0'))
+
+    results = suite.run_benchmark(lambda: gym.make('agxcave/Rock-Capturing-v0'))
     suite.generate_report('benchmark_report.txt')
-    
+
     # Real-time metrics collection during training
     from agxcave.agxenvs.evaluation import MetricsCollector
-    
+
     collector = MetricsCollector()
     collector.start_episode()
     # ... training loop with collector.record_step(action, reward, info) ...
@@ -60,37 +60,34 @@ from .protocols import EvaluationProtocol, StandardEvaluationProtocol, Evaluatio
 from .metrics import MetricsCollector, PerformanceMetrics, MetricsBuffer
 from .benchmarks import BenchmarkSuite, BenchmarkConfig, AlgorithmComparison
 from .utils import (
-    save_results, 
-    load_results, 
+    save_results,
+    load_results,
     generate_report,
     integrate_with_wandb,
     create_quick_benchmark_script,
     export_to_csv,
-    validate_results
+    validate_results,
 )
 
 __all__ = [
     # Core evaluation
     "EvaluationProtocol",
-    "StandardEvaluationProtocol", 
+    "StandardEvaluationProtocol",
     "EvaluationConfig",
-    
     # Metrics collection
     "MetricsCollector",
     "PerformanceMetrics",
     "MetricsBuffer",
-    
     # Benchmarking
     "BenchmarkSuite",
     "BenchmarkConfig",
     "AlgorithmComparison",
-    
     # Utilities
     "save_results",
     "load_results",
     "generate_report",
     "integrate_with_wandb",
-    "create_quick_benchmark_script", 
+    "create_quick_benchmark_script",
     "export_to_csv",
-    "validate_results"
+    "validate_results",
 ]

@@ -2,7 +2,7 @@ from typing import Sequence
 
 import agx
 import agxRender
-from agxPythonModules.utils.environment import simulation,  application
+from agxPythonModules.utils.environment import simulation, application
 
 from agxcave.agxenvs.assets import Articulation
 from agxcave.agxenvs.assets.KomatsuExcavator.komatsu_excavator import KomatsuExcavator

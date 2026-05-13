@@ -6,9 +6,7 @@ import os
 from agxcave.agxenvs.utils.configclass import configclass
 
 from dataclasses import field
-from typing import Any, List
 import numpy as np
-
 
 
 @configclass
@@ -38,6 +36,7 @@ class ArtificialTerrainCfg:
 @configclass
 class CombinedArtificialTerrainCfg(ArtificialTerrainCfg):
     """Composite config, holds children configs."""
+
     children: list = field(default_factory=list)
 
     @property
@@ -59,6 +58,7 @@ class CombinedArtificialTerrainCfg(ArtificialTerrainCfg):
             object.__setattr__(self, key, value)
             return
         else:
+
             def _propagate(target):
                 if isinstance(target, CombinedArtificialTerrainCfg):
                     for sub in target.children:
@@ -79,7 +79,7 @@ class FlatCfg(ArtificialTerrainCfg):
     @property
     def modules(self):
         return [
-            ('Plane', {}),
+            ("Plane", {}),
         ]
 
 
@@ -90,9 +90,7 @@ class AngledPlaneCfg(ArtificialTerrainCfg):
     @property
     def modules(self):
         return [
-            ('Plane', {'pitch_deg': self.pitch_deg*np.random.uniform(0, 1),
-                       'yaw_deg': np.random.uniform(0, 180)
-                       }),
+            ("Plane", {"pitch_deg": self.pitch_deg * np.random.uniform(0, 1), "yaw_deg": np.random.uniform(0, 180)}),
         ]
 
 
@@ -104,13 +102,11 @@ class AndFlatInCenterCfg(ArtificialTerrainCfg):
     @property
     def modules(self):
         return [
-            ('Cube', {'width': self.width}),
-            ('AsFactor', {}),
-            ('Plane', {'pitch_deg': self.pitch_deg*np.random.uniform(0, 1),
-                       'yaw_deg': np.random.uniform(0, 360)
-                       }),
-            ('ToPrimary', {}),
-            ('Compose', {}),
+            ("Cube", {"width": self.width}),
+            ("AsFactor", {}),
+            ("Plane", {"pitch_deg": self.pitch_deg * np.random.uniform(0, 1), "yaw_deg": np.random.uniform(0, 360)}),
+            ("ToPrimary", {}),
+            ("Compose", {}),
         ]
 
 
@@ -122,14 +118,17 @@ class GaussianHillCfg(ArtificialTerrainCfg):
     @property
     def modules(self):
         return [
-            ('Gaussian', {
-                'position': self.position,
-                'height': 2.5,
-                'width': 5,
-                'aspect': 1.5,
-                'yaw_deg': 45,
-                'pitch_deg': None,
-            }),
+            (
+                "Gaussian",
+                {
+                    "position": self.position,
+                    "height": 2.5,
+                    "width": 5,
+                    "aspect": 1.5,
+                    "yaw_deg": 45,
+                    "pitch_deg": None,
+                },
+            ),
         ]
 
 
@@ -140,11 +139,7 @@ class GaussianHillRandomCfg(ArtificialTerrainCfg):
 
     @property
     def modules(self):
-        return [
-            ('Random', self.number),
-            ('Gaussian', {}),
-            ('Combine', {})
-        ]
+        return [("Random", self.number), ("Gaussian", {}), ("Combine", {})]
 
 
 # Mountain in horizon
@@ -155,54 +150,51 @@ class MountansInHorizonCfg(ArtificialTerrainCfg):
     @property
     def modules(self):
         return [
-            ('Basic', 10),
-            ('Add', 1.5),  # Get noise in [1.5, 2.5]
-            ('Scale', 0.5),
-            ('Donut', {'width': self.width}),
-            ('Combine', 'Prod')
+            ("Basic", 10),
+            ("Add", 1.5),  # Get noise in [1.5, 2.5]
+            ("Scale", 0.5),
+            ("Donut", {"width": self.width}),
+            ("Combine", "Prod"),
         ]
 
 
 # Explicit function
 @configclass
 class ExplicitFunctionCfg(ArtificialTerrainCfg):
-    function = 'np.sin(2*np.pi*x/20.0)'
+    function = "np.sin(2*np.pi*x/20.0)"
 
     @property
     def modules(self):
         return [
-            ('Function', self.function),
+            ("Function", self.function),
         ]
 
 
 # Save
 @configclass
 class AndSaveCfg(ArtificialTerrainCfg):
-    folder = 'Terrains/basic'
+    folder = "Terrains/basic"
 
     @property
     def modules(self):
-        return [
-            ('Save', self.folder)
-        ]
+        return [("Save", self.folder)]
 
 
 # Load
 @configclass
 class LoadCfg(ArtificialTerrainCfg):
-    folder = 'Terrains/basic'
+    folder = "Terrains/basic"
 
     @property
     def modules(self):
-        return [
-            ('Load', self.folder)
-        ]
+        return [("Load", self.folder)]
 
 
 @configclass
 class LoadOrGenerateAndSetSlopeCfg(ArtificialTerrainCfg):
-    ''' Example of some extended functionality'''
-    folder = 'Terrains/octaves'
+    """Example of some extended functionality"""
+
+    folder = "Terrains/octaves"
     slope_deg = 8
     roughness = 1.03
 
@@ -211,21 +203,25 @@ class LoadOrGenerateAndSetSlopeCfg(ArtificialTerrainCfg):
         modules = []
         if os.path.exists(self.folder):
             modules.extend(
-                [('Load', self.folder),
-                 ('Random', 'weights'),]
+                [
+                    ("Load", self.folder),
+                    ("Random", "weights"),
+                ]
             )
         else:
             modules.extend(
-                [('Octaves', {}),
-                 ('Save', self.folder),]
+                [
+                    ("Octaves", {}),
+                    ("Save", self.folder),
+                ]
             )
         modules.extend(
             [
-                ('Slope', {}),
-                ('SetSlope', self.slope_deg),
+                ("Slope", {}),
+                ("SetSlope", self.slope_deg),
                 # ('Roughness', {}),
                 # ('SetRoughness', self.roughness),
-                ('WeightedSum', {}),
+                ("WeightedSum", {}),
             ]
         )
         return modules
@@ -233,257 +229,269 @@ class LoadOrGenerateAndSetSlopeCfg(ArtificialTerrainCfg):
 
 @configclass
 class AndSetDifficulty(ArtificialTerrainCfg):
-    ''' Curriculum thing, interpolating with Plane to set difficulty '''
+    """Curriculum thing, interpolating with Plane to set difficulty"""
+
     difficulty = 0
 
     @property
     def modules(self):
-        return [('Scale', self.difficulty)]
+        return [("Scale", self.difficulty)]
 
 
 @configclass
 class AndChanceOfAlreadyDug(ArtificialTerrainCfg):
-    ''' Add possibility of already dug trench '''
+    """Add possibility of already dug trench"""
+
     @property
     def modules(self):
         return [
             # Cube defining the possible dig region
-            ('Cube', {
-                'position': [5, 0],
-                'height': -1.0,
-                'width': 3,
-                'aspect': 3,
-                'yaw_deg': 0,
-            }),
+            (
+                "Cube",
+                {
+                    "position": [5, 0],
+                    "height": -1.0,
+                    "width": 3,
+                    "aspect": 3,
+                    "yaw_deg": 0,
+                },
+            ),
             # Multiply by a step-function which might overlap
-            ('SetDistribution', 'height=uniform(0,0.5)'),
-            ('SetDistribution', 'position_x_distribution=uniform(0,15)'),
-            ('Random', 1),
-            ('Step', {'yaw_deg': 0}),
-            ('Combine', 'Prod'),
-            ('Combine', 'Add'),
+            ("SetDistribution", "height=uniform(0,0.5)"),
+            ("SetDistribution", "position_x_distribution=uniform(0,15)"),
+            ("Random", 1),
+            ("Step", {"yaw_deg": 0}),
+            ("Combine", "Prod"),
+            ("Combine", "Add"),
         ]
 
 
 # Flat ground
 FLAT = [
-    ('Plane', {}),
+    ("Plane", {}),
 ]
 
 
 # Flat ground
 ANGLED_PLANE = [
-    ('Plane', {'pitch_deg': 10}),
+    ("Plane", {"pitch_deg": 10}),
 ]
 
 
 # Gaussian hill, fully parameterized
 GAUSSIAN_HILL = [
-    ('Gaussian', {
-        'position': [5, 5],
-        'height': 2.5,
-        'width': 5,
-        'aspect': 1.5,
-        'yaw_deg': 45,
-        'pitch_deg': None,
-    }),
+    (
+        "Gaussian",
+        {
+            "position": [5, 5],
+            "height": 2.5,
+            "width": 5,
+            "aspect": 1.5,
+            "yaw_deg": 45,
+            "pitch_deg": None,
+        },
+    ),
 ]
 
 
 # One way to get two Gaussian hills
 GAUSSIAN_HILL_2 = [
-    ('Gaussian', {
-        'position': [[5, 5], [-5, 5]],
-        'height': [2.5, 1.5],
-        'width': 5,
-        'aspect': 1.5,
-        'yaw_deg': 45,
-        'pitch_deg': None,
-    }),
-    ('Combine', {})
+    (
+        "Gaussian",
+        {
+            "position": [[5, 5], [-5, 5]],
+            "height": [2.5, 1.5],
+            "width": 5,
+            "aspect": 1.5,
+            "yaw_deg": 45,
+            "pitch_deg": None,
+        },
+    ),
+    ("Combine", {}),
 ]
 
 # Three random Gaussian hills
-GAUSSIAN_HILL_RANDOM_3 = [
-    ('Random', 3),
-    ('Gaussian', {}),
-    ('Combine', {})
-]
+GAUSSIAN_HILL_RANDOM_3 = [("Random", 3), ("Gaussian", {}), ("Combine", {})]
 
 
 # Large donut
 DONUT_HILL = [
-    ('Donut', {'width': 20}),
+    ("Donut", {"width": 20}),
 ]
 
 
 # Sample gaussian hills, along a circle
 GAUSSIAN_HILLS_WITH_SAMPLED_LOCATIONS = [
-    ('Donut', {'width': 20}),
-    ('AsProbability', {}),  # Use donut as distribution,
-    ('Random', 5),  # when sampling positions
-    ('Gaussian', {'width': [2, 2, 2, 2, 2],  # We override the widths and heights
-                  'height': [1, 1, 1, 1, 1]}),
-    ('Combine', 'Max')  # combine with 'max', such that hills don't add to each other
+    ("Donut", {"width": 20}),
+    ("AsProbability", {}),  # Use donut as distribution,
+    ("Random", 5),  # when sampling positions
+    (
+        "Gaussian",
+        {
+            "width": [2, 2, 2, 2, 2],  # We override the widths and heights
+            "height": [1, 1, 1, 1, 1],
+        },
+    ),
+    ("Combine", "Max"),  # combine with 'max', such that hills don't add to each other
 ]
 
 
 # Mountain in horizon
 MOUNTANS_IN_HORIZON = [
-    ('Basic', 10),
-    ('Add', 1.5),  # Get noise in [1.5, 2.5]
-    ('Scale', 0.5),
-    ('Donut', {'width': 30}),
-    ('Combine', 'Prod')
+    ("Basic", 10),
+    ("Add", 1.5),  # Get noise in [1.5, 2.5]
+    ("Scale", 0.5),
+    ("Donut", {"width": 30}),
+    ("Combine", "Prod"),
 ]
 
 
 # Explicit function of x
 SINUS_X = [
-    ('Function', 'np.sin(2*np.pi*x/20.0)'),
+    ("Function", "np.sin(2*np.pi*x/20.0)"),
 ]
 
 
 # Explicit function of r=np.sqrt(x^2+y^2)
 SINUS_R = [
-    ('Function', 'np.sin(2*np.pi*r/10.0)'),
+    ("Function", "np.sin(2*np.pi*r/10.0)"),
 ]
 
 # Explicit function of x and y
 FUNCTION_XY = [
-    ('Function', '5*(x/np.max(x))**2+np.sin(y/2)'),
+    ("Function", "5*(x/np.max(x))**2+np.sin(y/2)"),
 ]
 
 # Rocks of different size
 ROCKS = [
-    ('Rocks', {}),
-    ('Combine', {}),
+    ("Rocks", {}),
+    ("Combine", {}),
 ]
 
 
 # Rocks, unevenly scattered
 SCATTERED_ROCKS = [
-    ('Basic', 10),
-    ('Scale', 10),
-    ('Clip', {}),
-    ('AsFactor', {}),
-    ('Rocks', {}),
-    ('Combine', {}),
-    ('Scale', {}),
+    ("Basic", 10),
+    ("Scale", 10),
+    ("Clip", {}),
+    ("AsFactor", {}),
+    ("Rocks", {}),
+    ("Combine", {}),
+    ("Scale", {}),
 ]
 
 
 # Toy lunar surface example
 LUNAR = [
-    ('SetDistribution', 'height=uniform(0,0.5)'),
-    ('SetDistribution', 'width=uniform(5,10)'),
-    ('Random', 10),
-    ('Donut', {}),
-    ('Combine', 'Max'),
-    ('Sphere', {'width': 500}),
-    ('ToPrimary', {}),
-    ('Combine', {}),
+    ("SetDistribution", "height=uniform(0,0.5)"),
+    ("SetDistribution", "width=uniform(5,10)"),
+    ("Random", 10),
+    ("Donut", {}),
+    ("Combine", "Max"),
+    ("Sphere", {"width": 500}),
+    ("ToPrimary", {}),
+    ("Combine", {}),
 ]
 
 
 # Save to folder
 SAVE = [
-    ('Basic', 15),
-    ('Save', 'Terrains/basic'),
+    ("Basic", 15),
+    ("Save", "Terrains/basic"),
 ]
 
 # Load from folder
 LOAD = [
-    ('Load', 'Terrains/basic'),
+    ("Load", "Terrains/basic"),
 ]
 
 
 # Set position/extent
 EXTENT = [
-    ('Extent', [-10, 20, -10, 20]),
-    ('Plane', {}),
+    ("Extent", [-10, 20, -10, 20]),
+    ("Plane", {}),
 ]
 
 
 # Use Octaves
 GROUND_FROM_NOISE = [
-    ('Octaves', {}),
-    ('WeightedSum', {}),
+    ("Octaves", {}),
+    ("WeightedSum", {}),
 ]
 
 
 # Use Octaves, and save
 GROUND_FROM_NOISE_SAVE = [
-    ('Octaves', {}),
-    ('Save', 'Terrains/octaves'),
-    ('WeightedSum', {}),
+    ("Octaves", {}),
+    ("Save", "Terrains/octaves"),
+    ("WeightedSum", {}),
 ]
 
 # Load from single octaves, and construct different results
 GROUND_FROM_NOISE_LOAD = [
-    ('Load', 'Terrains/octaves'),
-    ('Random', 'weights'),  # Special command to generate new weights
-    ('WeightedSum', {}),
+    ("Load", "Terrains/octaves"),
+    ("Random", "weights"),  # Special command to generate new weights
+    ("WeightedSum", {}),
 ]
 
 
 # Load from single octaves, and construct different results with set (approximate) slope and roughness
 GROUND_FROM_NOISE_LOAD_SET_SLOPE_AND_ROUGHNESS = [
-    ('Load', 'Terrains/octaves'),
-    ('Random', 'weights'),  # Special command to generate new weights
-    ('Slope', {}),
-    ('SetSlope', 5),
-    ('Roughness', {}),
-    ('SetRoughness', 1.03),
-    ('WeightedSum', {}),
+    ("Load", "Terrains/octaves"),
+    ("Random", "weights"),  # Special command to generate new weights
+    ("Slope", {}),
+    ("SetSlope", 5),
+    ("Roughness", {}),
+    ("SetRoughness", 1.03),
+    ("WeightedSum", {}),
 ]
 
 
 # Sample slope from some distribution
 GROUND_FROM_NOISE_LOAD_SAMPLE_SLOPE = [
-    ('Load', 'Terrains/octaves'),
-    ('Random', 'weights'),  # Special command to generate new weights
-    ('Slope', {}),
-    ('SetDistribution', 'target_slope_deg=uniform(0,10)'),
-    ('Sample', 'target_slope_deg'),
-    ('SetSlope', {}),
-    ('Roughness', {}),
-    ('SetRoughness', 1.03),
-    ('WeightedSum', {}),
+    ("Load", "Terrains/octaves"),
+    ("Random", "weights"),  # Special command to generate new weights
+    ("Slope", {}),
+    ("SetDistribution", "target_slope_deg=uniform(0,10)"),
+    ("Sample", "target_slope_deg"),
+    ("SetSlope", {}),
+    ("Roughness", {}),
+    ("SetRoughness", 1.03),
+    ("WeightedSum", {}),
 ]
 
 # Use Loop:2x2 and Stack.
 # Could be used for parallelization, but is currently not
 SPLIT_AND_STACK = [
-    ('GridSize', 150),  # Hack, must half this
-    ('Loop', '2x2'),
-    ('Seed', 'persistent_random'),  # Get same seed each loop, but different each run
-    ('Basic', {}),
-    ('WeightedSum', {}),
-    ('EndLoop', {}),
-    ('Stack', {}),
+    ("GridSize", 150),  # Hack, must half this
+    ("Loop", "2x2"),
+    ("Seed", "persistent_random"),  # Get same seed each loop, but different each run
+    ("Basic", {}),
+    ("WeightedSum", {}),
+    ("EndLoop", {}),
+    ("Stack", {}),
 ]
 
 
 # Use Over to make flat at machine
 FLAT_IN_CENTER = [
-    ('Basic', {}),
-    ('WeightedSum', {}),
-    ('Cube', {'width': 5}),
-    ('AsFactor', {}),
-    ('Plane', {}),
-    ('ToPrimary', {}),
-    ('Compose', {}),
+    ("Basic", {}),
+    ("WeightedSum", {}),
+    ("Cube", {"width": 5}),
+    ("AsFactor", {}),
+    ("Plane", {}),
+    ("ToPrimary", {}),
+    ("Compose", {}),
 ]
 
 
 # Same, but meant to add to any other setting
 AND_FLAT_IN_CENTER = [
-    ('Cube', {'width': 5}),
-    ('AsFactor', {}),
-    ('Plane', {}),
-    ('ToPrimary', {}),
-    ('Compose', {}),
+    ("Cube", {"width": 5}),
+    ("AsFactor", {}),
+    ("Plane", {}),
+    ("ToPrimary", {}),
+    ("Compose", {}),
 ]
 
 
@@ -502,7 +510,8 @@ def main():
     """
     current_module = globals()
     configs = {
-        name: value for name, value in current_module.items()
+        name: value
+        for name, value in current_module.items()
         if name.isupper() and isinstance(value, list) and not name.startswith("AND_")
     }
 
@@ -511,23 +520,21 @@ def main():
         import artificial_terrains as at
 
         base_cfg = [
-            ('Size', [30, 30]),
-            ('GridSize', [300, 300]),
+            ("Size", [30, 30]),
+            ("GridSize", [300, 300]),
         ]
 
         plot_cfg = [
-            ('Plot', {'filename_base': f'{name}',
-                      'folder': 'example_plots'}),
+            ("Plot", {"filename_base": f"{name}", "folder": "example_plots"}),
         ]
 
         render_cfg = [
-            ('BasicSetup', None),
-            ('Holdout', None),
-            ('Ground', {}),
-            ('Camera', 45),
-            ('Render', {'folder': 'example_renders',
-                        'filename': f'{name}.png'}),
-            ('ClearScene', None),
+            ("BasicSetup", None),
+            ("Holdout", None),
+            ("Ground", {}),
+            ("Camera", 45),
+            ("Render", {"folder": "example_renders", "filename": f"{name}.png"}),
+            ("ClearScene", None),
         ]
 
         # Run script for plots

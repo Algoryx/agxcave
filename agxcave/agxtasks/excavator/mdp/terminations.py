@@ -1,13 +1,12 @@
 # Karam Daaboul | daaboul@fzi.de
 # Viktor Wiberg | viktor.wiberg@algoryx.com
 
-import math
-from typing import Union
 
 import torch
 import numpy as np
 from agxcave.agxenvs.managers.scene_entity_cfg import SceneEntityCfg
 from agxcave.agxenvs.utils.agx_utils import vec3_to_tensor
+
 
 def stone_position_reached(env, object_cfg, threshold: float = 0.5):
     """Task completion when stone reaches target position."""
@@ -24,17 +23,43 @@ def stone_position_reached(env, object_cfg, threshold: float = 0.5):
     done = distance < threshold
     return torch.tensor([done], device=env.device)
 
-def too_deep_termination(env,
-                      robot_cfg: SceneEntityCfg,
-                      depth_threshold: float = -1.0) -> torch.Tensor:
+
+def ee_position_reached(
+    env,
+    robot_cfg: SceneEntityCfg,
+    command_name: str = "ee_pose",
+    threshold: float = 0.3,
+) -> torch.Tensor:
+    """
+    Terminate successfully when the end-effector tip is within `threshold` metres
+    of the reach target position (read from the CommandManager via command_name).
+    """
+    robot = env.scene.assets[robot_cfg.name]
+    ee_pos = robot.tool.tool_tip.getPosition()
+
+    ee_t = torch.tensor([ee_pos.x(), ee_pos.y(), ee_pos.z()], dtype=torch.float32, device=env.device)
+    tgt_t = env.command_manager.get_command(command_name).to(env.device).float()
+
+    dist = torch.norm(ee_t - tgt_t)
+    reached = bool(dist < threshold)
+
+    if reached:
+        env.extras["termination_reason"] = "success"
+
+    return torch.tensor([reached], device=env.device)
+
+
+def too_deep_termination(env, robot_cfg: SceneEntityCfg, depth_threshold: float = -1.0) -> torch.Tensor:
     """Terminate episode if bucket goes too deep underground."""
     robot = env.scene.assets[robot_cfg.name]
     bucket_pos = robot.get_bucket_position()
-    return torch.tensor([bucket_pos.z() < depth_threshold], device= env.device)
+    too_deep = bucket_pos.z() < depth_threshold
+    if too_deep:
+        env.extras["termination_reason"] = "fail"
+    return torch.tensor([too_deep], device=env.device)
 
-def stone_x_distance_termination(env,
-                                stone_cfg: SceneEntityCfg,
-                                x_distance_threshold: float = 2.0) -> torch.Tensor:
+
+def stone_x_distance_termination(env, stone_cfg: SceneEntityCfg, x_distance_threshold: float = 2.0) -> torch.Tensor:
     """Terminate episode if stone moves too far away on the x-axis."""
     stone = env.scene.assets[stone_cfg.name]
     stone_pos = stone.get_position()
@@ -44,36 +69,31 @@ def stone_x_distance_termination(env,
 
 
 def full_bucket_termination(
-        env,
-        robot_cfg: SceneEntityCfg,
-        fill_threshold: float = 0.5,
-        height_threshold: float = 2.0,
-        terminal_bucket_height_range=(1.4, 2.0),
-        terminal_fill_ratio_range=(0.25, 0.5),
-        speed_target=None,
-        speed_threshold=None,
-        speed_threshold_range=None,
-        angle_target=None,
-        angle_threshold=None,
-        angle_threshold_range=None,
-
+    env,
+    robot_cfg: SceneEntityCfg,
+    fill_threshold: float = 0.5,
+    height_threshold: float = 2.0,
+    terminal_bucket_height_range=(1.4, 2.0),
+    terminal_fill_ratio_range=(0.25, 0.5),
+    speed_target=None,
+    speed_threshold=None,
+    speed_threshold_range=None,
+    angle_target=None,
+    angle_threshold=None,
+    angle_threshold_range=None,
 ):
-    """ T1: Full bucket """
+    """T1: Full bucket"""
     if terminal_bucket_height_range is not None:
-        height_threshold = np.interp(
-            env.difficulty, [0, 1], terminal_bucket_height_range)
+        height_threshold = np.interp(env.difficulty, [0, 1], terminal_bucket_height_range)
 
     if terminal_fill_ratio_range is not None:
-        fill_threshold = np.interp(
-            env.difficulty, [0, 1], terminal_fill_ratio_range)
+        fill_threshold = np.interp(env.difficulty, [0, 1], terminal_fill_ratio_range)
 
     if speed_threshold_range is not None:
-        speed_threshold = np.interp(
-            env.difficulty, [0, 1], speed_threshold_range)
+        speed_threshold = np.interp(env.difficulty, [0, 1], speed_threshold_range)
 
     if angle_threshold_range is not None:
-        angle_threshold = np.interp(
-            env.difficulty, [0, 1], angle_threshold_range)
+        angle_threshold = np.interp(env.difficulty, [0, 1], angle_threshold_range)
 
     # Get robot
     robot = env.scene.assets[robot_cfg.name]
@@ -81,21 +101,20 @@ def full_bucket_termination(
 
     # I: Full enough
     shovel_fraction = shovel.getDeadLoadFraction()
-    condition_1 = (shovel_fraction > fill_threshold)
+    condition_1 = shovel_fraction > fill_threshold
 
     # II: Close enough
-
 
     # III: Bucket edge high enough
     robot = env.scene.assets[robot_cfg.name]
     bucket_pos = robot.get_bucket_position()
-    condition_3 = (bucket_pos.z() - robot.get_elevation() > height_threshold)
+    condition_3 = bucket_pos.z() - robot.get_elevation() > height_threshold
 
     # IV: Closed enough
     # Vet inte exakt hur stängd som de menar i artikeln.
     # Tog ett värde som såg rimligt och enkelt ut.
     bucket_curl = robot.get_bucket_curl()
-    condition_4 = (bucket_curl > 0.30)
+    condition_4 = bucket_curl > 0.30
 
     condition_5 = True
     if speed_target is not None and speed_threshold is not None:
@@ -117,22 +136,20 @@ def full_bucket_termination(
 
 
 def partially_filled_bucket_termination(
-        env,
-        robot_cfg: SceneEntityCfg,
-        fill_threshold: float = 0.5,
-        height_threshold: float = 2.0,
-        terminal_bucket_height_range=(1.4, 2.0),
-        terminal_fill_ratio_range=(0.25, 0.5),
-        pullup_zone_width=1.0,
+    env,
+    robot_cfg: SceneEntityCfg,
+    fill_threshold: float = 0.5,
+    height_threshold: float = 2.0,
+    terminal_bucket_height_range=(1.4, 2.0),
+    terminal_fill_ratio_range=(0.25, 0.5),
+    pullup_zone_width=1.0,
 ):
-    """ T2: Partially filled bucket """
+    """T2: Partially filled bucket"""
     if terminal_bucket_height_range is not None:
-        height_threshold = np.interp(
-            env.difficulty, [0, 1], terminal_bucket_height_range)
+        height_threshold = np.interp(env.difficulty, [0, 1], terminal_bucket_height_range)
 
     if terminal_fill_ratio_range is not None:
-        fill_threshold = np.interp(
-            env.difficulty, [0, 1], terminal_fill_ratio_range)
+        fill_threshold = np.interp(env.difficulty, [0, 1], terminal_fill_ratio_range)
 
     # Get robot
     robot = env.scene.assets[robot_cfg.name]
@@ -140,32 +157,30 @@ def partially_filled_bucket_termination(
 
     # I: Full enough
     shovel_fraction = shovel.getDeadLoadFraction()
-    condition_1 = (shovel_fraction > fill_threshold)
+    condition_1 = shovel_fraction > fill_threshold
 
     # II: Close enough
     base_position = robot.imu.get_position()
     distance_to_base = (robot.get_bucket_position() - base_position).length()
     PD = 3  # lite mer än minsta avståndet
-    condition_2 = (distance_to_base < PD + pullup_zone_width)
+    condition_2 = distance_to_base < PD + pullup_zone_width
 
     # III: Bucket edge high enough
     robot = env.scene.assets[robot_cfg.name]
     bucket_pos = robot.get_bucket_position()
-    condition_3 = (bucket_pos.z() - robot.get_elevation() > height_threshold)
+    condition_3 = bucket_pos.z() - robot.get_elevation() > height_threshold
 
     # IV: Closed enough
     # Vet inte exakt hur stängd som de menar i artikeln.
     # Tog ett värde som såg rimligt och enkelt ut.
     bucket_curl = robot.get_bucket_curl()
-    condition_4 = (bucket_curl > 0.30)
+    condition_4 = bucket_curl > 0.30
 
     # extra condition, any content in shovel
-    condition_6 = (shovel_fraction > 0.01)
+    condition_6 = shovel_fraction > 0.01
 
     # Calculate combined measure
-    partially_full_bucket = float(
-        (not condition_1 and condition_2 and condition_3 and
-         condition_4 and condition_6))
+    partially_full_bucket = float((not condition_1 and condition_2 and condition_3 and condition_4 and condition_6))
 
     if partially_full_bucket:
         env.extras["termination_reason"] = "success"
@@ -184,12 +199,11 @@ def time_out(env, limit: int):
 
 
 def bucket_velocity_termination(
-        env,
-        robot_cfg: SceneEntityCfg,
-        threshold=0.75,
+    env,
+    robot_cfg: SceneEntityCfg,
+    threshold=0.75,
 ):
-    """ T3: Bucket velocity """
-
+    """T3: Bucket velocity"""
     # Get robot
     robot = env.scene.assets[robot_cfg.name]
 
@@ -198,9 +212,9 @@ def bucket_velocity_termination(
 
     # Possibly scale threshold using difficulty
     if isinstance(threshold, (list, tuple, np.ndarray)):
-        threshold = np.interp(env.difficulty, [0, 1], threshold)
+        threshold = float(np.interp(env.difficulty, [0, 1], threshold))
 
-    too_fast = (speed > threshold)
+    too_fast = speed > threshold
 
     if too_fast:
         env.extras["termination_reason"] = "fail"
@@ -209,11 +223,11 @@ def bucket_velocity_termination(
 
 
 def base_motion_termination(
-        env,
-        robot_cfg: SceneEntityCfg,
-        threshold=0.1,
+    env,
+    robot_cfg: SceneEntityCfg,
+    threshold=0.1,
 ):
-    """ T5: Base motion """
+    """T5: Base motion"""
 
     # Get robot
     robot = env.scene.assets[robot_cfg.name]
@@ -222,7 +236,7 @@ def base_motion_termination(
     velocity = base_imu.get_velocity()
     speed = velocity.length()
 
-    too_fast = (speed > threshold)
+    too_fast = speed > threshold
 
     if too_fast:
         env.extras["termination_reason"] = "fail"
@@ -231,11 +245,11 @@ def base_motion_termination(
 
 
 def bucket_height_above_soil_termination(
-        env,
-        robot_cfg: SceneEntityCfg,
-        threshold=2.5,
+    env,
+    robot_cfg: SceneEntityCfg,
+    threshold=2.5,
 ):
-    """ T9: Bucket height above soil """
+    """T9: Bucket height above soil"""
     robot = env.scene.assets[robot_cfg.name]
     position = robot.get_bucket_position()
 
@@ -248,11 +262,11 @@ def bucket_height_above_soil_termination(
 
 
 def max_depth_termination(
-        env,
-        robot_cfg: SceneEntityCfg,
-        threshold: float | str = -0.5,
+    env,
+    robot_cfg: SceneEntityCfg,
+    threshold: float | str = -0.5,
 ):
-    """ T6: Max depth """
+    """T6: Max depth"""
 
     if isinstance(threshold, str):
         try:
@@ -272,10 +286,10 @@ def max_depth_termination(
 
 
 def pullup_distance_termination(
-        env,
-        robot_cfg: SceneEntityCfg,
+    env,
+    robot_cfg: SceneEntityCfg,
 ):
-    """ T7: Pullup distance """
+    """T7: Pullup distance"""
     robot = env.scene.assets[robot_cfg.name]
 
     base_position = robot.imu.get_position()

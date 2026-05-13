@@ -1,15 +1,11 @@
-import gymnasium as gym
-gym_envs = set(gym.registry.keys())
+from agxcave.agxtasks import get_registered_task_ids
 
-# This will probably not work with cli tool if it anywhere imports agxtask
-# So the registry already is populated when we get here?
-import agxcave.agxtasks  # pylint: disable=wrong-import-position, unused-import
-all_envs = set(gym.registry.keys())
 
 def main():
     print("\nRegistered AGXCave tasks:\n")
-    for key in sorted(all_envs - gym_envs):
+    for key in sorted(get_registered_task_ids()):
         print(f"  - {key}")
+
 
 if __name__ == "__main__":
     main()

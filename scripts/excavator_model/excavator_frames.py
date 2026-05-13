@@ -82,16 +82,14 @@ def build_scene():
     frame_pairs = [
         (base, b2),  # boom_right_hinge_joint
         (base, b2),  # boom_left_hinge_joint
-        (b2, b3),    # arm_hinge_joint
-        (b3, b4),    # bucket_curl_hinge_joint
+        (b2, b3),  # arm_hinge_joint
+        (b3, b4),  # bucket_curl_hinge_joint
     ]
 
     # filter out the hinge joints
     hinge_joints = robot.joint_interface.hinge_joints
     hinge_joints = {
-        name: hinge_joints[name]
-        for name in joint_names
-        if name in hinge_joints and name.endswith("hinge_joint")
+        name: hinge_joints[name] for name in joint_names if name in hinge_joints and name.endswith("hinge_joint")
     }
 
     joint_offsets = {

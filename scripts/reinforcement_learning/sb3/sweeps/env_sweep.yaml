@@ -82,7 +82,7 @@ command:
   - python
   - ${program}
   - --task
-  - AgxCave-Rock-Capturing-Easy-v0
+  - agxcave/Rock-Capturing-Easy-v0
   - --num_envs
   - "16"
   - --logger

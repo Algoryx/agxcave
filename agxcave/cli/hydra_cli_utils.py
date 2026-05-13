@@ -1,5 +1,6 @@
 import argparse
 import os
+from collections.abc import Sequence
 
 
 def add_hydra_args(parser: argparse.ArgumentParser) -> argparse.ArgumentParser:
@@ -63,3 +64,12 @@ def build_hydra_argv(args_namespace) -> list[str]:
         resolved_hydra_args.append("-m")
 
     return resolved_hydra_args
+
+
+def split_passthrough_args(argv: Sequence[str]) -> tuple[list[str], list[str]]:
+    """Split CLI args into parser args and passthrough args after `--`."""
+    argv = list(argv)
+    if "--" not in argv:
+        return argv, []
+    separator_index = argv.index("--")
+    return argv[:separator_index], argv[separator_index + 1 :]

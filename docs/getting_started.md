@@ -1,73 +1,219 @@
 # AGXCave - Getting started
 
 
-![AGXCave Overview](figs/agxcave3.svg)
-
-
-
-
 ## Prerequisites
 
 - AGX Dynamics >= 2.41.1
 - Python >= 3.10
-- Anaconda/Miniconda or Python venv/virtualenv
+- [uv](https://github.com/astral-sh/uv), Anaconda/Miniconda, or Python venv/virtualenv
 
-## Quick start
+## Installation
 
-#### 1) Source AGX
+### 1) Source AGX
 ```bash
 # Adjust the path/version to your local AGX install
 source /opt/Algoryx/AGX-2.40.1.1/setup_env.bash
 ```
 
-#### 2a) Create and activatate a Conda environment
+### 2a) Create and activatate a Python venv using uv (recommended - very fast!)
+```bash
+# Use the same python version as AGX (check with agxViewer --version)
+uv python pin 3.xx
+# Create venv and install learning extras and dev dependencies
+uv sync --extra learn
+```
+
+### 2b) Create and activate a Conda environment
 ```bash
 # Use the same python version as AGX (check with agxViewer --version)
 conda create -n env_agx python=3.xx
 conda activate env_agx
+# Install learning extras and dev dependencies
+pip install -e . --extra learn --group dev
 ```
 
-#### 2b) Create and activate a Python venv
+### 2c) Create and activate a Python venv
 ```bash
-# From the repo root
-python3 -m venv venv
-source venv/bin/activate
+# Use the same python version as AGX (check with agxViewer --version)
+python3.xx -m venv .venv
+source .venv/bin/activate
+# Install learning extras and dev dependencies
+pip install -e . --extra learn --group dev
 ```
 
-#### 3. Install AGXCAVE (editable)
-#####  Basic installation
-```bash
-pip install -e .
-```
-
-##### With RL/imitation learning extras (`stable-baselines3`, `LeRobot`):
-```bash
-pip install -e .[learn]
-```
-
-##### For developers:
-```bash
-pip install -e .[dev]
-```
-
-##### Using AGXCave from another repository
-Add a Git depencency in your `pyproject.toml`:
-```toml
-[project]
-dependencies = [
-  "agxcave @ git+ssh://git@git.algoryx.se/algoryx/external/xscave/agxcave.git@main",
-]
-```
-
- **Troubleshooting (GLIBCXX\_3.4.30)**
+ ### Troubleshooting conda (GLIBCXX\_3.4.30)
 
  If you hit a `GLIBCXX_3.4.30` error on Linux with conda, try:
  `conda install -c conda-forge gcc=12.1.0`
 
 ---
 
+## Using AGXCave from another repository
+Add a Git depencency in your `pyproject.toml` (change 0.1.7 to your preferred version or main):
+```toml
+[project]
+dependencies = [
+  "agxcave @ git+ssh://git@git.algoryx.se/algoryx/external/xscave/agxcave.git@0.1.7",
+]
+```
+or including learning extras
+```toml
+[project]
+dependencies = [
+  "agxcave[learn] @ git+ssh://git@git.algoryx.se/algoryx/external/xscave/agxcave.git@0.1.7",
+]
+```
 
-## Environments and tasks
+---
+
+## Using agxave CLI
+
+AGXCave also installs an `agxcave` command line tool:
+
+**NOTE**: With uv use `uv run agcave` instead of `agxcave`
+
+```bash
+agxcave --help
+```
+
+This CLI is installed with the package and provides a single entry point for listing tasks, running a random agent, training SB3 agents, and playing back trained policies.
+
+### Available commands
+
+```bash
+agxcave list-tasks
+agxcave random-agent <task>
+agxcave train <task> ...
+agxcave play <task> <run> ...
+```
+
+### List registered tasks
+
+To print all AGXCave tasks registered with Gymnasium:
+
+```bash
+agxcave list-tasks
+```
+
+### Run a random agent
+
+Use the `random-agent` subcommand to sample random actions in an environment:
+
+```bash
+agxcave random-agent agxcave/Rock-Capturing-v0 --num_episodes 3
+```
+
+Run headless:
+
+```bash
+agxcave random-agent agxcave/Rock-Capturing-v0 --num_episodes 3 --headless
+```
+
+### Train an SB3 agent
+
+The `train` subcommand currently trains a Stable-Baselines3 PPO agent:
+
+```bash
+agxcave train \
+  agxcave/Rock-Capturing-v0 \
+  --headless \
+  --logger wandb \
+  --num_envs 8 \
+  --device cpu \
+  --save_freq 1000
+```
+
+Common options:
+
+- `<task>`: Task to train on.
+- `--num_envs`: Number of parallel environments.
+- `--device`: Training device, either `cpu` or `cuda`.
+- `--headless`: Disable the viewer during training.
+- `--logger`: Logging backend, either `tensorboard` or `wandb`.
+- `--normalize`: Enable `VecNormalize`.
+- `--checkpoint`: Resume from a saved checkpoint `.zip`.
+- `--total_timesteps`: Override the total number of training timesteps.
+- `--save_freq`: Save checkpoints every `N * num_envs` steps.
+- `--video_freq`: Record evaluation videos every `N * num_envs` steps.
+- `--video_episodes`: Number of episodes to record for each video evaluation.
+- `--wandb_project_name`: Override the default W&B project name `AGXCave`.
+
+### Play a trained policy
+
+Use the `play` subcommand to evaluate or visualize a trained PPO policy:
+
+```bash
+agxcave play \
+  agxcave/Rock-Capturing-v0 \
+  2025-09-01_10-31-06 \
+  --checkpoint final
+```
+
+To load an intermediate checkpoint instead of the final model:
+
+```bash
+agxcave play \
+  agxcave/Rock-Capturing-v0 \
+  2025-09-01_10-31-06 \
+  --checkpoint 1120000
+```
+
+Useful options:
+
+- `<task>`: Task to evaluate.
+- `<load_run>`: Run directory name under `logs/sb3/<experiment_name>/`.
+- `--checkpoint`: Checkpoint step number, or `final` for `final_model.zip`.
+- `--num_episodes`: Number of evaluation episodes.
+- `--deterministic`: Use deterministic actions during evaluation.
+- `--device`: Inference device, either `cpu` or `cuda`.
+- `--video`: Record a video into the run directory.
+
+### Hydra configuration overrides
+
+The `train` and `play` commands also support Hydra config selection:
+
+```bash
+agxcave train \
+  agxcave/Rock-Capturing-v0 \
+  --hydra_config conf/sweeps/rock_capture
+```
+
+or equivalently:
+
+```bash
+agxcave train \
+  agxcave/Rock-Capturing-v0 \
+  --hydra_config_path conf/sweeps \
+  --hydra_config_name rock_capture
+```
+
+Available Hydra-related options:
+
+- `--hydra_config`: Config path or name.
+- `--hydra_config_path`: Config directory.
+- `--hydra_config_name`: Config file name.
+- `--hydra_multirun`: Enable Hydra multirun mode.
+
+### Forwarding AGX arguments
+
+The CLI forwards extra agxViewer or simulator arguments after `--`.
+
+Example:
+
+```bash
+agxcave play \
+  agxcave/Rock-Capturing-v0 \
+  2025-09-01_10-31-06 \
+  -- --captureVideo 1
+```
+
+---
+
+## Example scripts for developers
+As an alternative to `agxcave` you can invoke scripts directly.
+There is some overlap with the `agxcave` cli documented above, but these scripts include other functionality as well.
+
+**NOTE**: With uv use `uv run python` instead of `python`
 
 ### Available enviroments
 
@@ -79,7 +225,7 @@ python scripts/list_tasks.py
 AGXCave tasks can be launched in two ways:
 
 1. Teleoperation (interactive): control the agent with keyboard/gamepad.
-2. Random agent (baseline): run episodes with a random policy. 
+2. Random agent (baseline): run episodes with a random policy.
 
 
 ### Examples
@@ -87,7 +233,7 @@ Run teleoperation while capturing video:
 
 ```bash
 python scripts/teleoperation_agent.py \
-    --task AgxCave-Rock-Capturing-v0 \
+    --task agxcave/Rock-Capturing-v0 \
     --device joystick \
     --num_episodes 3 \
     --video
@@ -96,7 +242,7 @@ python scripts/teleoperation_agent.py \
 Run the random agent headless:
 ```bash
 python scripts/random_agent.py \
-    --task AgxCave-Rock-Capturing-v0 \
+    --task agxcave/Rock-Capturing-v0 \
     --num_episodes 3 \
     --headless
 ```
@@ -114,7 +260,7 @@ Train an RL agent on the Rock-Capturing environment:
 
 ```bash
 python scripts/reinforcement_learning/sb3/train.py \
-  --task AgxCave-Rock-Capturing-v0 \
+  --task agxcave/Rock-Capturing-v0 \
   --headless \
   --logger wandb \
   --num_envs 16 \
@@ -127,7 +273,7 @@ python scripts/reinforcement_learning/sb3/train.py \
 
 **Basic Settings**
 
-- `--task`: Environment name (e.g., `AgxCave-Rock-Capturing-v0`)
+- `--task`: Task name (e.g., `agxcave/Rock-Capturing-v0`)
 - `--headless`: Run without graphics for faster training
 - `--num_envs`: Number of parallel environments (default: 1, **recommended: 16+** for optimal performance)
 - `--device`: Compute device (`cpu`, `cuda`, or `auto`)
@@ -152,7 +298,7 @@ Evaluate your trained policy:
 
 ```bash
 python scripts/reinforcement_learning/sb3/play.py \
-  --task AgxCave-Rock-Capturing-Easy-v0 \
+  --task agxcave/Rock-Capturing-Easy-v0 \
   --load_run 2025-09-01_10-31-06 \
   --checkpoint 1120000 \
   --video
@@ -176,6 +322,10 @@ python scripts/reinforcement_learning/sb3/play.py \
 > **Note**: If you used the `--normalize` flag during training, the evaluation script will automatically detect and load the normalization parameters from the corresponding `.pkl` file at your checkpoint.
 
 
+### Safe Reinforcement Learning
+
+AGXCave supports Safe RL training using constrained optimization algorithms (PPO-Lagrangian and SAC-Lagrangian). See the dedicated [Safe RL guide](safe_rl.md) for full details on training and evaluation.
+
 ### Imitation Learning: Diffusion Policy
 
 AGXCave integrates with `LeRobot` to collect demonstration, store them in the `LeRobotDataset` format, and train Diffusion Policies.
@@ -186,7 +336,7 @@ A *Diffusion Policy* is a generative model that predicts actions by iteratively 
 To collect a dataset using human demonstrations via gamepad control:
 ```bash
 python scripts/imitation_learning/collect_dataset.py \
-    --task AgxCave-Trenching-Vision-Easy-v0 \
+    --task agxcave/Trenching-Vision-Easy-v0 \
     --dataset_id agx/teleop_trenching_vision \
     --teleop_device  joystick \
     --control human \
@@ -218,7 +368,7 @@ Training requires a GPU for reasonable speed, especially when using visual obser
 To evaluate or "play" a trained policy:
 ```bash
 python scripts/imitation_learning/play_diffusion.py \
-    --task AgxCave-Trenching-Vision-Easy-v0 \
+    --task agxcave/Trenching-Vision-Easy-v0 \
     --dataset_id agx/teleop_trenching_vision \
     --ckpt_dir outputs/lerobot/trenching_diffusion \
     -- --captureVideo 1

@@ -12,7 +12,6 @@ import numpy as np
 import torch
 import gymnasium as gym
 
-from agxcave.agxenvs.manager_based_env import ManagerBasedEnv
 from agxcave.agxenvs.sim.simulation_context import ExitException
 
 import agx
@@ -78,12 +77,12 @@ class KeyBoardListenerWrapper(gym.Wrapper):
             self.should_reset = True
 
     def _wait_until(self, target, guard):
-        '''
+        """
         python time.sleep have a tendency to oversleep. Escpcially on windows.
         This will be more noticably in simulation with timesteps in ms range.
         This tries to mitigate the oversleep by sleeping 0 in while loop when the remaining
         time to sleep is small.
-        '''
+        """
         while True:
             remaining = target - time.monotonic()
             if remaining <= 0:
@@ -99,16 +98,13 @@ class KeyBoardListenerWrapper(gym.Wrapper):
             pass
         return 0.0
 
-
     def step(self, action):
 
         if application() is not None:
             if application().done():
                 raise ExitException("*** User has closed the application.")
         else:
-            raise ExitException(
-                "*** ExampleApplication must exist for KeyBoardListenerWrapper exists."
-            )
+            raise ExitException("*** ExampleApplication must exist for KeyBoardListenerWrapper exists.")
 
         if self._first_step:
             self._first_step = False
@@ -147,9 +143,7 @@ class KeyBoardListenerWrapper(gym.Wrapper):
             self.prev_info,
         )
 
-    def reset(
-        self, *, seed: Optional[int] = None, options: Optional[Dict[str, Any]] = None
-    ):
+    def reset(self, *, seed: Optional[int] = None, options: Optional[Dict[str, Any]] = None):
         r = super().reset(seed=seed, options=options)
         self.should_reset = False
 
@@ -355,14 +349,15 @@ class EpisodeStatsWrapper(gym.ObservationWrapper):
         policy_space = env.observation_space["policy"]
 
         # Flatten observation space if needed for SB3 compatibility
-        if hasattr(policy_space, 'shape') and len(policy_space.shape) > 1:
+        if hasattr(policy_space, "shape") and len(policy_space.shape) > 1:
             from gymnasium.spaces import Box
+
             flat_size = np.prod(policy_space.shape)
             self.observation_space = Box(
                 low=np.full(flat_size, policy_space.low.min()),
                 high=np.full(flat_size, policy_space.high.max()),
                 shape=(flat_size,),
-                dtype=policy_space.dtype
+                dtype=policy_space.dtype,
             )
         else:
             self.observation_space = policy_space
@@ -425,8 +420,7 @@ class EpisodeStatsWrapper(gym.ObservationWrapper):
             info["episode"][f"reward_{term_name}"] = total
 
         logger.info(
-            f"[ENV-{id(self)%1000}] Episode completed: "
-            f"reward={self.episode_reward_sum:.2f}, time={episode_time:.2f}s"
+            f"[ENV-{id(self) % 1000}] Episode completed: reward={self.episode_reward_sum:.2f}, time={episode_time:.2f}s"
         )
         self._reset_episode_tracking()
 

@@ -4,8 +4,8 @@ A simulation environment for robotic manipulation tasks using the **AGX Dynamics
 
 ![AGXCave Overview](docs/figs/agxcave3.svg)
 
+## Resources
 
-Installation instructions and [getting started](docs/getting_started.md).
-
-
-
+- [Getting started](docs/getting_started.md)
+- [Safe RL training guide](docs/safe_rl.md).
+- [Developer Guidelines](docs/developer_guidelines.md)

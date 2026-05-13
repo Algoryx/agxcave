@@ -8,7 +8,6 @@ from typing import Sequence, TYPE_CHECKING
 import torch
 from agxcave.agxenvs.assets import Articulation
 from agxcave.agxenvs.managers.scene_entity_cfg import SceneEntityCfg
-from agxcave.agxenvs.control.joint import JointType
 
 if TYPE_CHECKING:
     from agxcave.agxenvs import ManagerBasedEnv
@@ -45,6 +44,7 @@ def camera_rgb(env, camera_cfg: SceneEntityCfg) -> torch.Tensor:
         dummy_img = torch.zeros((3, 240, 320), dtype=torch.float32)
         return dummy_img
 
+
 def camera_depth(env, camera_cfg: SceneEntityCfg) -> torch.Tensor:
     """Return (1 , 1 , H , W)  float32  depth (meters)."""
     cam = env.scene.assets[camera_cfg.name]
@@ -68,9 +68,7 @@ def height_scan(
     return t.to(device=env.device, dtype=dtype)
 
 
-def signal_values(
-    env: ManagerBasedEnv, asset_cfg: SceneEntityCfg, signal_names: list[str]
-) -> torch.Tensor:
+def signal_values(env: ManagerBasedEnv, asset_cfg: SceneEntityCfg, signal_names: list[str]) -> torch.Tensor:
     asset = env.scene.assets[asset_cfg.name]
     assert isinstance(asset, Articulation)
     values = asset.joint_interface.signals.get_outputs(*signal_names)
@@ -87,7 +85,7 @@ def signal_values(
     values = [v if v is not None else 0.0 for v in values]
 
     # Use cpu as device if env.device is not available yet
-    device = getattr(env, 'device', 'cpu')
+    device = getattr(env, "device", "cpu")
     return torch.tensor(values, device=device, dtype=torch.float32).unsqueeze(0)
 
 
@@ -128,10 +126,10 @@ def robot_joint_velocities(
 
 
 def joint_effort_norm(
-        env: ManagerBasedEnv,
-        asset_cfg: SceneEntityCfg,
-        joint_names: Sequence[str] | None = None,
-        clamp: bool = False,
+    env: ManagerBasedEnv,
+    asset_cfg: SceneEntityCfg,
+    joint_names: Sequence[str] | None = None,
+    clamp: bool = False,
 ) -> torch.Tensor:
     """
     Forces/Torques in the joints normalized by max/min effort.
@@ -183,6 +181,8 @@ def robot_yaw_from_ypr(env: ManagerBasedEnv, robot_cfg: SceneEntityCfg) -> torch
 """
 Actions.
 """
+
+
 def last_action(env: ManagerBasedEnv, action_name: str | None = None) -> torch.Tensor:
     """The last input action to the environment.
 
@@ -200,6 +200,7 @@ def last_action(env: ManagerBasedEnv, action_name: str | None = None) -> torch.T
 Rewards.
 """
 
+
 def generated_commands(env, command_name: str) -> torch.Tensor:
     """Returns the generated command from command term in the command manager with the given name."""
 
@@ -208,9 +209,10 @@ def generated_commands(env, command_name: str) -> torch.Tensor:
 
 
 def get_parameter(
-        env, parameter_name,
-        dtype: torch.dtype = torch.float32,
-        fill=None,
+    env,
+    parameter_name,
+    dtype: torch.dtype = torch.float32,
+    fill=None,
 ) -> torch.Tensor:
     value = getattr(env, parameter_name, None)
 
@@ -221,3 +223,7 @@ def get_parameter(
             value = fill
 
     return torch.tensor([value], device=env.device).unsqueeze(0)
+
+
+def dummy_observation(env: ManagerBasedEnv) -> torch.Tensor:
+    return torch.tensor([1.0], device=env.device).unsqueeze(0)

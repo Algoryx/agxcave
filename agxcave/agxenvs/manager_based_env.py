@@ -33,7 +33,6 @@ logger = logging.getLogger(__name__)
 class ManagerBasedEnv(gym.Env):
     """Single-env wrapper that builds AGX simulation, scene, and managers from config."""
 
-    metadata = {"render_modes": ["human", "rgb_array"]}
     difficulty: float
 
     def __init__(
@@ -53,7 +52,7 @@ class ManagerBasedEnv(gym.Env):
         # 0) Build SimulationContext + InteractiveScene
         # ────────────────────────────────────────────────────────────────────
 
-        # SimulationContext constructor takes (SimulationCfg, render_mode)
+        # SimulationContext constructor takes (SimulationCfg)
         self._sim_ctx = SimulationContext(cfg.sim, agx_args=kwargs.get("agx_args", None))
         self.sim = self._sim_ctx.sim  # agxSDK.Simulation instance
         self.app = self._sim_ctx.app  # agxOSG.ExampleApplication or None
@@ -62,11 +61,7 @@ class ManagerBasedEnv(gym.Env):
         self.scene = InteractiveScene(cfg.scene, sim=self.sim, app=self.app, root=self.root)
 
         self.viewer = None
-        if (
-            self.cfg.sim.enable_graphics
-            and self.cfg.sim.render_mode is not None
-            and self.cfg.scene.viewer is not None
-        ):
+        if self.cfg.sim.render_interval > 0 and self.cfg.scene.viewer is not None:
             self.viewer = Viewer(self.cfg.scene.viewer)
 
 
@@ -238,10 +233,8 @@ class ManagerBasedEnv(gym.Env):
         # If no action is provided, we don't need to compute observations, rewards, costs, events
         if action is None:
             self._sim_step_count += 1
-            do_render = (
-                self.cfg.sim.enable_graphics
-                and self.cfg.sim.render_mode is not None
-                and (self._sim_step_count % self.cfg.sim.render_interval) == 0
+            do_render = self.cfg.sim.render_interval > 0 and (
+                (self._sim_step_count % self.cfg.sim.render_interval) == 0
             )
             # Advance one physics step of the simulation
             self._sim_ctx.step(render=do_render)
@@ -260,11 +253,7 @@ class ManagerBasedEnv(gym.Env):
                 self.action_manager.apply_action()
 
             # Decide whether to render this step
-            do_render = (
-                self.cfg.sim.enable_graphics
-                and self.cfg.sim.render_mode is not None
-                and (self._sim_step_count % self.cfg.sim.render_interval) == 0
-            )
+            do_render = self.cfg.sim.render_interval > 0 and (self._sim_step_count % self.cfg.sim.render_interval) == 0
 
             # Advance one physics step (with optional OSG draw)
             self._sim_ctx.step(render=do_render)

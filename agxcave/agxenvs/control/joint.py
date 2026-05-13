@@ -57,9 +57,7 @@ class Joint:
 
     @property
     def velocity(self) -> float:
-        return float(
-            self.constraints.main.getCurrentSpeed() * self.affine.scale * self.control_sign
-        )
+        return float(self.constraints.main.getCurrentSpeed() * self.affine.scale * self.control_sign)
 
     @property
     def effort(self) -> float:
@@ -109,5 +107,5 @@ class Joint:
         mapped_limit = (min(lo, hi), max(lo, hi))
         self.constraints.actuator.setForceRange(*mapped_limit)
 
-    def enable_lock(self, enable:bool):
+    def enable_lock(self, enable: bool):
         self.constraints.lock.setEnable(enable)

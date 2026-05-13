@@ -24,9 +24,7 @@ def make_delta_timestamps(delta_indices: list[int] | None, fps: int) -> list[flo
 
 def parse_args() -> argparse.Namespace:
     p = argparse.ArgumentParser(description="Train a DiffusionPolicy on a LeRobot dataset")
-    p.add_argument(
-        "--dataset_id", required=True, help="Dataset repo_id, e.g. 'agx/human_trenching_vision_0'"
-    )
+    p.add_argument("--dataset_id", required=True, help="Dataset repo_id, e.g. 'agx/human_trenching_vision_0'")
     p.add_argument(
         "--dataset_root",
         type=Path,
@@ -49,8 +47,7 @@ def parse_args() -> argparse.Namespace:
     p.add_argument("--epochs", type=int, default=10, help="Number of training epochs")
     p.add_argument("--log_freq", type=int, default=1)
     p.add_argument("--num_workers", type=int, default=4)
-    p.add_argument("--log_level", default="INFO",
-                   choices=["DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL"])
+    p.add_argument("--log_level", default="INFO", choices=["DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL"])
     return p.parse_args()
 
 
@@ -67,11 +64,7 @@ def main() -> None:
     output_directory.mkdir(parents=True, exist_ok=True)
 
     # Device
-    device = (
-        torch.device(args.device)
-        if args.device
-        else torch.device("cuda" if torch.cuda.is_available() else "cpu")
-    )
+    device = torch.device(args.device) if args.device else torch.device("cuda" if torch.cuda.is_available() else "cpu")
 
     # Resolve dataset path like from the collection: <dataset_root><repo_id>
     ds_root = args.dataset_root / Path(args.dataset_id)
@@ -97,14 +90,11 @@ def main() -> None:
     }
     # add image features if they are present
     delta_timestamps |= {
-        k: make_delta_timestamps(cfg.observation_delta_indices, metadata.fps)
-        for k in cfg.image_features
+        k: make_delta_timestamps(cfg.observation_delta_indices, metadata.fps) for k in cfg.image_features
     }
 
     # Instantiate the dataset
-    dataset = LeRobotDataset(
-        repo_id=args.dataset_id, root=str(ds_root), delta_timestamps=delta_timestamps
-    )
+    dataset = LeRobotDataset(repo_id=args.dataset_id, root=str(ds_root), delta_timestamps=delta_timestamps)
 
     # Create the optimizer and dataloader for offline training
     dataloader = torch.utils.data.DataLoader(
@@ -113,7 +103,7 @@ def main() -> None:
         shuffle=True,
         pin_memory=(device.type == "cuda"),
         drop_last=True,
-        num_workers=args.num_workers
+        num_workers=args.num_workers,
     )
 
     optimizer = cfg.get_optimizer_preset().build(policy.parameters())

@@ -31,6 +31,7 @@ def create_sb3_env(
     Returns:
         Environment factory function
     """
+
     def _init():
         env = gym.make(task_name, cfg=cfg, agx_args=list(agx_args or []))
 

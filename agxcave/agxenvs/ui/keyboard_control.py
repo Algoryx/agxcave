@@ -20,7 +20,7 @@ class KeyboardControl(TeleopDeviceBase):
         Called automatically from TeleopDeviceBase.__init__().
         """
         # value buffers
-        self._value   = {j: 0.0 for j in self.cfg.joint_mappings}
+        self._value = {j: 0.0 for j in self.cfg.joint_mappings}
         self._pressed = {j: False for j in self.cfg.joint_mappings}
         self._callbacks: dict[str, Callable] = {}
         self._terminate_episode = False
@@ -33,14 +33,13 @@ class KeyboardControl(TeleopDeviceBase):
 
         # register callbacks
         for raw_key, (joint, direction) in bindings.items():
+
             def _cb(evt, j=joint, d=direction):
                 jm = self.cfg.joint_mappings[j]
                 if evt.down:
                     if not self._pressed[j]:
                         new = self._value[j] + d * jm.increment
-                        self._value[j] = float(
-                            np.clip(new, jm.min_value, jm.max_value)
-                        )
+                        self._value[j] = float(np.clip(new, jm.min_value, jm.max_value))
                         self._pressed[j] = True
                 else:
                     self._pressed[j] = False
@@ -52,7 +51,7 @@ class KeyboardControl(TeleopDeviceBase):
             )
 
         # global shortcuts
-        Input.bind(name="close_app",  key="q", callback=self._on_close)
+        Input.bind(name="close_app", key="q", callback=self._on_close)
         Input.bind(
             name="toggle_human",
             key="a",
@@ -71,8 +70,7 @@ class KeyboardControl(TeleopDeviceBase):
 
     def get_action(self) -> np.ndarray:
         """Return current joint command vector (ordered as in cfg)."""
-        return np.array([self._value[j] for j in self.cfg.joint_mappings],
-                        dtype=np.float32)
+        return np.array([self._value[j] for j in self.cfg.joint_mappings], dtype=np.float32)
 
     # human_enabled() and should_close() inherited from base ──────────────
     # we only need small helpers to update the internal flags
@@ -84,7 +82,7 @@ class KeyboardControl(TeleopDeviceBase):
     def _on_toggle(self, evt) -> None:
         if evt.down:
             self._human_on = not self._human_on
-            self.reset()                      # avoid stale key states
+            self.reset()  # avoid stale key states
 
     def _on_terminate_episode(self, evt) -> None:
         if evt.down:
@@ -97,9 +95,11 @@ class KeyboardControl(TeleopDeviceBase):
     # extra utility -------------------------------------------------------
     def add_callback(self, key: str, func: Callable) -> None:
         """Bind an extra callback to *key* (fires on key-down)."""
+
         def _cb(evt):
             if evt.down:
                 func()
+
         self._callbacks[key] = func
         Input.bind(name=f"usercb_{key}", key=key, callback=_cb)
 

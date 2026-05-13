@@ -11,8 +11,10 @@ import numpy as np
 
 from agxPythonModules.utils.environment import create_or_set_script_context
 from agxcave.agxenvs.terrains.terrain_model_cfg import TerrainModelCfg
+
 # Currently, these are the ones which one can parameterize
 from agxcave.agxenvs.terrains.artificial_terrains_cfg import FlatCfg
+
 # from agxPythonModules.utils.environment import simulation, application, root
 # from agxcave.agxenvs.sim import SimulationContext, SimulationCfg
 from agxcave.agxenvs.scene import InteractiveSceneCfg, InteractiveScene
@@ -53,6 +55,7 @@ def main(args):
 
     # Decide which scene configuration to use
     from agxcave.agxtasks.excavator.trenching.config.trenching_cfg import SceneCfg
+
     scene_cfg = SceneCfg()
     # from agxcave.agxtasks.excavator.trenching.config.trenching_cfg import TrenchingSceneCfg
     # scene_cfg = TrenchingSceneCfg()
@@ -64,10 +67,11 @@ def main(args):
     # and some extra things to set up viewer
     if scene_cfg.viewer is not None:
         from agxcave.agxenvs.ui import Viewer
+
         scene.viewer = Viewer(scene_cfg.viewer)
 
     # Get robot, reset terrain
-    robot = scene.assets['robot']
+    robot = scene.assets["robot"]
     assert isinstance(robot, Articulation)
     scene.terrain.reset()
 
@@ -113,9 +117,9 @@ def main(args):
 
 
 def reset(self):
-    '''
+    """
     Reset function/method copied from Komatsu excavator
-    '''
+    """
 
     reset_bodies(self._bodies, self._body_transforms)
     reset_constraints(self._constraints, rebind=False)
@@ -137,10 +141,10 @@ def reset(self):
 
 
 def simple_env_setup(args):
-    '''
+    """
     Setup sim, app, and root in a simple way.
     Same as in 02_simple_manual_step
-    '''
+    """
     # Initialize AGX (licensing and core setup?)
     init = agx.AutoInit()
     # Create the simulation

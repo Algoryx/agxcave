@@ -58,9 +58,7 @@ def build_scene():
         excavator_cfg = KOMATSU_EXCAVATOR_CFG.copy()
         excavator_cfg.controllers = {
             "boom_right_prismatic_joint": ImplicitJointControllerCfg(),
-            "boom_left_prismatic_joint": MimicJointControllerCfg(
-                mimic="boom_right_prismatic_joint"
-            ),
+            "boom_left_prismatic_joint": MimicJointControllerCfg(mimic="boom_right_prismatic_joint"),
             "arm_prismatic_joint": ImplicitJointControllerCfg(),
             "bucket_curl_prismatic_joint": ImplicitJointControllerCfg(),
             "bucket_rot_hinge_joint": ImplicitJointControllerCfg(),
@@ -85,10 +83,7 @@ def build_scene():
 
     timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
     duration_tag = f"{args.duration:.1f}s"
-    filename = (
-        f"{robot.cfg.plx_model_name}_{controller.hinge_joint_name}_dur_{duration_tag}_"
-        f"{timestamp}.npz"
-    )
+    filename = f"{robot.cfg.plx_model_name}_{controller.hinge_joint_name}_dur_{duration_tag}_{timestamp}.npz"
     output_path = Path(args.output_dir) / filename
 
     data_logger = DataLogger(output_path=output_path)
@@ -200,6 +195,7 @@ class StepController(agxSDK.StepEventListener):
             f"Joint {joint_name!r} not in hinge_to_prismatic mapping; "
             "pass a hinge or prismatic joint name from that mapping."
         )
+
 
 if __name__ == "__main__":
     init = init_app(name="__main__", scenes=[(build_scene, "1")], autoStepping=True)

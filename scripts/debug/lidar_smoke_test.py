@@ -32,9 +32,7 @@ def build_scene():
     _ = KomatsuExcavator(KOMATSU_EXCAVATOR_CFG)
 
     # visualize the body frame. Helps to find the camera settings
-    of = simulation().getObserverFrame(
-        f"{KOMATSU_EXCAVATOR_CFG.plx_model_name}.Body.B1_ObserverBase"
-    )
+    of = simulation().getObserverFrame(f"{KOMATSU_EXCAVATOR_CFG.plx_model_name}.Body.B1_ObserverBase")
     agxOSG.createVisual(of, root(), 2)
 
     terrain_cfg = TerrainModelCfg(artificial_terrains_cfg=MountansInHorizonCfg())
@@ -69,6 +67,7 @@ def build_scene():
         # lidar returns None when there are no point returnshits.
         print(f"Lidar data shape: {point_data.shape if point_data is not None else point_data}")
         return False
+
     sec.postCallback(_cb)
 
     application().getSceneDecorator().setBackgroundColor(agxRender.Color.LightSkyBlue().asVec4f())
@@ -86,6 +85,4 @@ def setup_camera(app: agxOSG.ExampleApplication):
 
 
 if __name__ == "__main__":
-    init = init_app(
-        name=__name__, scenes=[(build_scene, "1")], onInitialized=setup_camera, autoStepping=True
-    )
+    init = init_app(name=__name__, scenes=[(build_scene, "1")], onInitialized=setup_camera, autoStepping=True)

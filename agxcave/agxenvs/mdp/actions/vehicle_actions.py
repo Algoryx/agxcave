@@ -11,7 +11,6 @@ if TYPE_CHECKING:
 
 
 class VehicleAction(ActionTerm):
-
     cfg: actions_cfg.VehicleActionCfg
     """The configuration of the action term."""
     _asset: Articulation
@@ -78,9 +77,7 @@ class VehicleAction(ActionTerm):
         self._raw_actions[:] = actions
         self._processed_actions = self._raw_actions * self._scale + self._offset
         if self.cfg.clip is not None:
-            self._processed_actions = torch.clamp(
-                self._processed_actions, min=self._clip[:, 0], max=self._clip[:, 1]
-            )
+            self._processed_actions = torch.clamp(self._processed_actions, min=self._clip[:, 0], max=self._clip[:, 1])
 
     def apply_actions(self) -> None:
         cmd = {name: float(val) for name, val in zip(self._command_names, self._processed_actions)}
@@ -92,6 +89,5 @@ class VehicleAction(ActionTerm):
             apply_cmd(cmd)
         else:
             raise RuntimeError(
-                f"Asset {type(asset).__name__} uses VehicleAction without implementing " +
-                "'apply_vehicle_command'."
+                f"Asset {type(asset).__name__} uses VehicleAction without implementing " + "'apply_vehicle_command'."
             )

@@ -59,7 +59,6 @@ class ActionWithoutTiltCfg:
 
 @configclass
 class RockCapturingEasyEnvCfg(RockCapturingEnvCfg):
-
     actions: ActionWithoutRotCfg = ActionWithoutRotCfg()
 
     def __post_init__(self):
@@ -67,15 +66,15 @@ class RockCapturingEasyEnvCfg(RockCapturingEnvCfg):
 
         self.terminations.max_steps.params["limit"] = 500
         # Disable bucket rotation and tilt to simplify action space
-        #self.actions.bucket_tilt = None
+        # self.actions.bucket_tilt = None
         self.curriculums = None
         self.scene.stone.density = 2000.0
         self.scene.stone.scale = (0.0006, 0.0006, 0.0006)
-        #self.events.reset_stone.params["position_range"]["y"] = (4, 4)
+        # self.events.reset_stone.params["position_range"]["y"] = (4, 4)
+
 
 @configclass
 class RockCapturingEasy2EnvCfg(RockCapturingEnvCfg):
-
     actions: ActionWithoutTiltCfg = ActionWithoutTiltCfg()
 
     def __post_init__(self):

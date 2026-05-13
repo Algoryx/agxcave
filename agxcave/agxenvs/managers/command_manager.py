@@ -18,6 +18,7 @@ if TYPE_CHECKING:
 # Term base‑class
 # -----------------------------------------------------------------------------
 
+
 class CommandTerm(ManagerTermBase):
     """Sample a *task-space* command once per episode and track metrics.
 
@@ -34,7 +35,7 @@ class CommandTerm(ManagerTermBase):
         # Draw an initial command so that .command is immediately valid
         self._resample()
 
-        if self.cfg.debug_vis:                 # turn marker on if requested
+        if self.cfg.debug_vis:  # turn marker on if requested
             self.set_debug_vis(True)
 
     # ------------------------------------------------------------------
@@ -67,7 +68,8 @@ class CommandTerm(ManagerTermBase):
             self._marker.setPosition(agx.Vec3(*p))
 
     def set_debug_vis(self, debug_vis: bool):
-        pass          # ← base class now does nothing
+        pass  # ← base class now does nothing
+
     # ------------------------------------------------------------------
     # Helpers for sub‑classes
     # ------------------------------------------------------------------
@@ -87,9 +89,11 @@ class CommandTerm(ManagerTermBase):
     def _update_metrics(self):
         raise NotImplementedError
 
+
 # -----------------------------------------------------------------------------
 # Manager
 # -----------------------------------------------------------------------------
+
 
 class CommandManager(ManagerBase):
     """Collects *CommandTerm* objects and orchestrates them each frame."""
@@ -177,9 +181,7 @@ class CommandManager(ManagerBase):
         if isinstance(self.cfg, dict):
             cfg_items = list(self.cfg.items())
         else:  # dataclass or namespace – collect class attrs then instance attrs
-            cfg_items: Dict[str, Any] = {
-                k: v for k, v in vars(self.cfg.__class__).items() if not k.startswith("__")
-            }
+            cfg_items: Dict[str, Any] = {k: v for k, v in vars(self.cfg.__class__).items() if not k.startswith("__")}
             cfg_items.update(self.cfg.__dict__)
             cfg_items = list(cfg_items.items())
 
@@ -187,9 +189,7 @@ class CommandManager(ManagerBase):
             if term_cfg is None or callable(term_cfg):
                 continue  # ignore placeholders / functions
             if not isinstance(term_cfg, CommandTermCfg):
-                raise TypeError(
-                    f"Config entry '{name}' is not a CommandTermCfg (got {type(term_cfg)})"
-                )
+                raise TypeError(f"Config entry '{name}' is not a CommandTermCfg (got {type(term_cfg)})")
             term: CommandTerm = term_cfg.class_type(term_cfg, self._env)
             if not isinstance(term, CommandTerm):
                 raise TypeError(f"'{name}' did not return a CommandTerm (got {type(term)})")

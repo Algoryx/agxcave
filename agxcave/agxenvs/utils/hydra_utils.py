@@ -7,7 +7,6 @@
 """Sub-module with utilities for the hydra configuration system."""
 
 import functools
-from collections.abc import Callable
 
 try:
     import hydra
@@ -22,6 +21,7 @@ import gymnasium as gym
 from agxcave.agxenvs import ManagerBasedEnvCfg
 from agxcave.agxenvs.utils.parse_cfg import _resolve_entry_point
 from agxcave.agxenvs.utils.dict import replace_slices_with_strings, replace_strings_with_slices
+
 # Import the Enum class we need to reconstruct
 from agxcave.agxenvs.scene.materials.contact_material_cfg import ParamDirection
 
@@ -33,7 +33,7 @@ def convert_numpy_types_minimal(data):
     elif isinstance(data, (list, tuple)):
         try:
             return type(data)(convert_numpy_types_minimal(item) for item in data)
-        except:
+        except Exception:
             return data
     elif isinstance(data, (np.floating, np.integer, np.bool_)):
         if isinstance(data, np.floating):
@@ -58,8 +58,7 @@ def convert_python_types_to_numpy(data, reference_data):
     elif isinstance(data, (list, tuple)) and isinstance(reference_data, (list, tuple)):
         if len(data) == len(reference_data):
             return type(data)(
-                convert_python_types_to_numpy(item, ref_item)
-                for item, ref_item in zip(data, reference_data)
+                convert_python_types_to_numpy(item, ref_item) for item, ref_item in zip(data, reference_data)
             )
         else:
             return data
@@ -73,15 +72,19 @@ def convert_python_types_to_numpy(data, reference_data):
         return data
 
 
-def register_task_to_hydra(
-    task_name: str, agent_cfg_entry_point: str
-) -> tuple[ManagerBasedEnvCfg, dict]:
+def _store_task_config(task_name: str, cfg_dict: dict):
+    namespace, separator, name = task_name.rpartition("/")
+    if separator:
+        ConfigStore.instance().store(group=namespace, name=name, node=cfg_dict, package="_global_")
+    else:
+        ConfigStore.instance().store(name=task_name, node=cfg_dict)
+
+
+def register_task_to_hydra(task_name: str, agent_cfg_entry_point: str) -> tuple[ManagerBasedEnvCfg, dict]:
     spec = gym.spec(task_name)
     env_cfg_entry = spec.kwargs.get("env_cfg_entry_point")
     if env_cfg_entry is None:
-        raise ValueError(
-            f"Gym spec '{task_name}' does not define 'env_cfg_entry_point' in kwargs."
-        )
+        raise ValueError(f"Gym spec '{task_name}' does not define 'env_cfg_entry_point' in kwargs.")
     env_cfg = _resolve_entry_point(env_cfg_entry)
     agent_cfg = None
     if agent_cfg_entry_point:
@@ -96,8 +99,9 @@ def register_task_to_hydra(
     cfg_dict = {"env": env_cfg_dict, "agent": agent_cfg_dict}
     cfg_dict = replace_slices_with_strings(cfg_dict)
     cfg_dict = convert_numpy_types_minimal(cfg_dict)
-    ConfigStore.instance().store(name=task_name, node=cfg_dict)
+    _store_task_config(task_name, cfg_dict)
     return env_cfg, agent_cfg
+
 
 def hydra_task_config(task_name: str, agent_cfg_entry_point: str):
     """Decorator to handle the Hydra configuration for a task."""
@@ -118,12 +122,12 @@ def hydra_task_config(task_name: str, agent_cfg_entry_point: str):
                     if isinstance(data, dict):
                         return {k: reconstruct_enums_in_config(v) for k, v in data.items()}
                     elif isinstance(data, (list, tuple)) and len(data) > 0 and isinstance(data[0], (list, tuple)):
-                         return type(data)(reconstruct_enums_in_config(item) for item in data)
+                        return type(data)(reconstruct_enums_in_config(item) for item in data)
                     elif isinstance(data, (list, tuple)) and len(data) == 2 and isinstance(data[1], dict):
                         value = data[0]
                         enum_dict = data[1]
-                        if '_name_' in enum_dict:
-                            enum_name = enum_dict['_name_']
+                        if "_name_" in enum_dict:
+                            enum_name = enum_dict["_name_"]
                             try:
                                 reconstructed_enum = ParamDirection[enum_name]
                                 # Add a print here to confirm the fix is happening
@@ -135,7 +139,6 @@ def hydra_task_config(task_name: str, agent_cfg_entry_point: str):
                             return data
                     else:
                         return data
-
 
                 hydra_cfg_dict["env"] = reconstruct_enums_in_config(hydra_cfg_dict["env"])
 
@@ -150,4 +153,5 @@ def hydra_task_config(task_name: str, agent_cfg_entry_point: str):
             hydra_main()
 
         return wrapper
+
     return decorator

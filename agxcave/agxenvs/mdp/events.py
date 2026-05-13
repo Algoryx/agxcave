@@ -10,9 +10,8 @@ from dataclasses import fields
 import numpy as np
 
 import agx
-import agxCollide
-import agxSDK
 import agxOSG
+import agxCollide
 import agxRender
 from agxPythonModules.utils.environment import simulation, root
 import agxUtil
@@ -196,8 +195,9 @@ def reset_joints_from_range(
     assert isinstance(asset, Articulation)
 
     # Sample random joint positions
-    joint_pos = {joint_name: random.uniform(min_pos, max_pos)
-                 for joint_name, (min_pos, max_pos) in position_range.items()}
+    joint_pos = {
+        joint_name: random.uniform(min_pos, max_pos) for joint_name, (min_pos, max_pos) in position_range.items()
+    }
 
     asset.set_joint_positions(joint_pos)
     asset.cache_body_transforms()
@@ -210,7 +210,7 @@ def reset_joints_to_ground_pose(
     distance_range: Tuple[float, float] = [3, 5],
     debug_logging: bool = False,
     height_above_range: Tuple[float, float] = [0.1, 0.4],
-    angle_range: Tuple[float, float] = [-np.pi*0.25, -np.pi*0.15],
+    angle_range: Tuple[float, float] = [-np.pi * 0.25, -np.pi * 0.15],
 ) -> None:
     """
     Set joints so bucket is dig-ready at sampled distance from base
@@ -245,8 +245,7 @@ def reset_joints_to_ground_pose(
 
     # Get data from sensor, in world coordinates
     yaw = sensor.yaw_from_xy_projection(sensor.observer_frame)
-    z_values, x_y_values = sensor.scan_heights(
-        yaw, sensor.observer_frame.getPosition())
+    z_values, x_y_values = sensor.scan_heights(yaw, sensor.observer_frame.getPosition())
 
     # Sample ground point, 'distance' away (measured in sensor 'frame')
     distance_points = np.linspace(0.0, 5.0, x_y_values.shape[0])
@@ -259,7 +258,7 @@ def reset_joints_to_ground_pose(
     angle = random.uniform(*angle_range)
 
     # Point in world coordinates, 20 cm above ground
-    p_w = agx.Vec3(x, y, z+height_above)
+    p_w = agx.Vec3(x, y, z + height_above)
 
     if debug_logging:
         # Debug sphere
@@ -290,7 +289,7 @@ def reset_joints_to_ground_pose(
     # We can use the observer_frame of the sensor (which is also attaches to chassis)
     # to transform this to the world frame
     obs_frame_quat = sensor.observer_frame.getRotation()
-    bucket_rotation_world = bucket_rotation_b1*obs_frame_quat  #
+    bucket_rotation_world = bucket_rotation_b1 * obs_frame_quat  #
 
     # Build bucket pose, in world coordinates
     bucket_pose_w = agx.AffineMatrix4x4(bucket_rotation_world, p_w)
@@ -304,17 +303,16 @@ def reset_joints_to_ground_pose(
     # and we need to multiply with the matrix from the right.
     bucket_pose_u = bucket_pose_w * T_uw.inverse()
     # Do IK to get list of angles
-    status, q = chain.computeInverseKinematics(
-        bucket_pose_u, current_angles)
+    status, q = chain.computeInverseKinematics(bucket_pose_u, current_angles)
 
     # Names of hinges, in same order as a joints
     name_list = [
-        'slew_hinge_joint',
-        'boom_left_hinge_joint',
-        'arm_hinge_joint',
-        'bucket_curl_hinge_joint',
-        'bucket_left_tilt_prismatic_joint',  # ?? don't know which this should be
-        'bucket_rot_hinge_joint',
+        "slew_hinge_joint",
+        "boom_left_hinge_joint",
+        "arm_hinge_joint",
+        "bucket_curl_hinge_joint",
+        "bucket_left_tilt_prismatic_joint",  # ?? don't know which this should be
+        "bucket_rot_hinge_joint",
     ]
 
     # Construct dict
@@ -325,9 +323,9 @@ def reset_joints_to_ground_pose(
         joint_pos[name] = asset.joint_interface.joints[name].affine.map(angle)
 
     # Reset some
-    joint_pos['slew_hinge_joint'] = 0
-    joint_pos['bucket_left_tilt_prismatic_joint'] = 0
-    joint_pos['bucket_rot_hinge_joint'] = 0
+    joint_pos["slew_hinge_joint"] = 0
+    joint_pos["bucket_left_tilt_prismatic_joint"] = 0
+    joint_pos["bucket_rot_hinge_joint"] = 0
 
     # This is probably wrong, as it probably acts on pistons?
     asset.set_joint_positions(joint_pos)
@@ -357,9 +355,7 @@ def randomize_terrain_bulk_properties(
             continue
 
         if val_low > val_high:
-            raise ValueError(
-                f"Invalid bounds for '{param_name}': low ({val_low}) > high ({val_high})"
-            )
+            raise ValueError(f"Invalid bounds for '{param_name}': low ({val_low}) > high ({val_high})")
 
         val = random.uniform(val_low, val_high)
         setattr(new_params, param_name, val)
@@ -405,11 +401,7 @@ def randomize_contact_material_parameters(
             return _rand_dir_pair(lo, hi)
 
         # two-directional: ((float,ParamDirection),(float,ParamDirection))
-        if (
-            isinstance(lo, tuple)
-            and isinstance(lo[0], tuple)
-            and isinstance(lo[0][1], ParamDirection)
-        ):
+        if isinstance(lo, tuple) and isinstance(lo[0], tuple) and isinstance(lo[0][1], ParamDirection):
             first = _rand_dir_pair(lo[0], hi[0])
             second = _rand_dir_pair(lo[1], hi[1])
             return (first, second)
@@ -441,13 +433,13 @@ def sample_parameter(
     env,
     parameter_name: str = "sampled_parameter",
     parameter_limits: list = [0, 1],
-    distribution: str = 'uniform',
+    distribution: str = "uniform",
     separate_values_for_env_instances: bool = True,
 ) -> None:
     """
     Sample a paramters. Place in env.
     """
-    if distribution == 'uniform':
+    if distribution == "uniform":
         distribution_func = np.random.uniform
     # TODO: Add other distributions
 
@@ -456,6 +448,32 @@ def sample_parameter(
 
     # Save to environment
     setattr(env, parameter_name, values)
+
+
+def sample_reach_target_pos(
+    env,
+    position_range: dict[str, tuple[float, float]] = None,
+    target_attr: str = "reach_target_pos",
+) -> None:
+    """
+    Sample a random 3-D reaching target and store it as env.<target_attr>.
+    Call this at episode reset to generate a new goal each episode.
+    """
+    pr = position_range or {}
+    x = random.uniform(*pr.get("x", (0.0, 0.0)))
+    y = random.uniform(*pr.get("y", (4.0, 6.0)))
+    z = random.uniform(*pr.get("z", (1.0, 3.0)))
+    setattr(env, target_attr, [x, y, z])
+
+    if not hasattr(env.scene, "target_frame") or env.scene.target_frame is None:
+        env.scene.target_frame = agx.ObserverFrame("reach_target_frame")
+        env.scene.sim.add(env.scene.target_frame)
+        if env.scene.root is not None:
+            agxOSG.createVisual(env.scene.target_frame, env.scene.root, 0.8)
+
+    transform = agx.AffineMatrix4x4()
+    transform.setTranslate(agx.Vec3(x, y, z))
+    env.scene.target_frame.setTransform(transform)
 
 
 def update_terrain_difficulty(

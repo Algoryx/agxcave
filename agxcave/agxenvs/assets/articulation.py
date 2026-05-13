@@ -70,6 +70,10 @@ class Articulation(AssetBase):
     def openplx_result(self) -> agxOpenPLX.LoadResult:
         return self._openplx_result
 
+    @property
+    def assembly(self) -> agxSDK.Assembly:
+        return self._assembly
+
     def get_material(self, ref: str | None = None) -> agx.Material:
         assert ref is not None
         return self.materials[ref]
@@ -82,9 +86,9 @@ class Articulation(AssetBase):
         self._assembly_transform = self._assembly.getFrame().getMatrix()  # type: ignore
 
     def create_and_add_merged_body(self):
-        '''
+        """
         Creates a agx::MergedBody and adds all the bodies in the self._bodies list to it.
-        '''
+        """
         # assume that all bodies already as been added to the merged body.
         # Re-adding it to the simulation will make the merged body active again
         if self._merged_body is not None:
@@ -108,9 +112,9 @@ class Articulation(AssetBase):
             simulation().remove(self._merged_body)
 
     def _collect_bodies(self) -> List[agx.RigidBody]:
-        '''
+        """
         Utility method for collecting all the bodies in the self._assembly
-        '''
+        """
         bodies = []
 
         def _recursive_add_rigid_bodies_in_assembly(assembly, bodies):
@@ -123,9 +127,9 @@ class Articulation(AssetBase):
         return bodies
 
     def _collect_constraints(self) -> List[agx.Constraint]:
-        '''
+        """
         Utility method for collecting all the constraints in the self._assembly
-        '''
+        """
         constraints = []
 
         def _recursive_add_constraints_in_assembly(assembly, constraints):
@@ -138,9 +142,9 @@ class Articulation(AssetBase):
         return constraints
 
     def _collect_materials(self) -> Dict[str, agx.Material]:
-        '''
+        """
         Utility method for collecting all unique materials in the self._assembly
-        '''
+        """
         ms = {}
 
         def _it_and_add_geom(rb):
@@ -187,7 +191,6 @@ class Articulation(AssetBase):
 
         self._assembly.setRotation(q)
         self._assembly.setPosition(agx_pos)
-
 
     def set_joint_positions(
         self,

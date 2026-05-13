@@ -19,13 +19,15 @@ from agxcave.agxenvs.scene.materials.contact_material_cfg import (
 from agxcave.agxenvs.scene.materials.contact_material_cfg import (
     TOOL_TERRAIN_CFG,
     TOOL_PARTICLE_CFG,
-    TRACK_TERRAIN_CFG,
 )
 from agxcave.agxenvs.scene.materials.material import TerrainBulkPropertiesCfg
 from agxcave.agxenvs import mdp
 from agxcave.agxenvs.common import ViewerCfg
 from agxcave.agxenvs.sensors import HeightScannerCfg
-from agxcave.agxenvs.assets.KomatsuExcavator.komatsu_excavator_cfg import KOMATSU_EXCAVATOR_CFG
+from agxcave.agxenvs.assets.KomatsuExcavator.komatsu_excavator_cfg import (
+    KOMATSU_EXCAVATOR_CFG,
+    TRACK_TERRAIN_CFG,
+)
 from agxcave.agxtasks.excavator.mdp.actions.excavator_action_cfg import (
     ExcavatorJointVelocityActionCfg,
 )
@@ -94,7 +96,6 @@ class SceneCfg(InteractiveSceneCfg):
         debug_vis=True,
         update_terrain_heights_every="reset",
     )
-
 
 
 @configclass
@@ -208,12 +209,8 @@ class EventsCfg:
         mode="reset",
         params={
             "cm_cfg": SceneEntityCfg(name="bucket_terrain_cm"),  # name from SceneCfg
-            "low": ContactMaterialParametersCfg(
-                friction_coefficient=(0.1, ParamDirection.BOTH_PRIMARY_AND_SECONDARY)
-            ),
-            "high": ContactMaterialParametersCfg(
-                friction_coefficient=(1.0, ParamDirection.BOTH_PRIMARY_AND_SECONDARY)
-            ),
+            "low": ContactMaterialParametersCfg(friction_coefficient=(0.1, ParamDirection.BOTH_PRIMARY_AND_SECONDARY)),
+            "high": ContactMaterialParametersCfg(friction_coefficient=(1.0, ParamDirection.BOTH_PRIMARY_AND_SECONDARY)),
         },
     )
 
@@ -225,7 +222,7 @@ class EventsCfg:
             "distance_range": (2.0, 4.5),
             "scanner_cfg": SceneEntityCfg(name="scanner2"),
             "height_above_range": [0.2, 0.2],
-            "angle_range": [-np.pi*0.2, -np.pi*0.2],
+            "angle_range": [-np.pi * 0.2, -np.pi * 0.2],
         },
     )
 
@@ -261,7 +258,7 @@ class RewardsCfg:
 
     slow_down_reward = RewardTermCfg(
         func=excavator_mdp.slow_down_reward,
-        weight=1.0/5,
+        weight=1.0 / 5,
         params={
             "robot_cfg": SceneEntityCfg("robot"),
             "terminal_bucket_height_range": [0.0, 0.8],
@@ -271,7 +268,7 @@ class RewardsCfg:
 
     bucket_angle_target_reward = RewardTermCfg(
         func=excavator_mdp.bucket_angle_target_reward,
-        weight=1.0/90,
+        weight=1.0 / 90,
         params={
             "robot_cfg": SceneEntityCfg("robot"),
             "terminal_bucket_height_range": [0.0, 0.8],
@@ -317,9 +314,7 @@ class RewardsCfg:
         },
     )
 
-    smooth_action = RewardTermCfg(
-        func=excavator_mdp.smooth_action_penalty, weight=0.00075, params={}
-    )
+    smooth_action = RewardTermCfg(func=excavator_mdp.smooth_action_penalty, weight=0.00075, params={})
 
     # digging direction
     dig_direction = RewardTermCfg(
@@ -332,10 +327,8 @@ class RewardsCfg:
     )
 
 
-
 @configclass
 class TerminationsCfg:
-
     # an externally-defined timeout (e.g. after 100 steps)
     max_steps = TerminationTermCfg(
         func=excavator_mdp.time_out,
@@ -421,7 +414,6 @@ class CurriculumCfg:
 
 @configclass
 class TrenchingEnvCfg(ManagerBasedEnvCfg):
-
     sim: SimulationCfg = SimulationCfg(dt=1 / 60, headless=False)
     scene: SceneCfg = SceneCfg()
     actions: ActionCfg = ActionCfg()

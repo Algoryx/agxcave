@@ -7,11 +7,13 @@ from agxPythonModules.utils.environment import simulation
 
 import openplx
 
+
 class EngineControl(agxSDK.StepEventListener):
     """
     Class for controlling the engine force range. This is to simulate the variable torque available
     at different engine RPM. The torque is decided using a lookup table and a PID controller.
     """
+
     def __init__(self, signals, imu):
         super().__init__(agxSDK.StepEventListener.PRE_STEP)
 
@@ -21,9 +23,31 @@ class EngineControl(agxSDK.StepEventListener):
         self.target_speed = 0
 
         torque_table_rpms = [
-                0, 10, 100, 200, 300, 400, 500, 600, 700, 800, 900, 1000,
-                1100, 1200, 1300, 1400, 1500, 1750, 2000, 2500, 3000, 3500,
-                4500, 17000]
+            0,
+            10,
+            100,
+            200,
+            300,
+            400,
+            500,
+            600,
+            700,
+            800,
+            900,
+            1000,
+            1100,
+            1200,
+            1300,
+            1400,
+            1500,
+            1750,
+            2000,
+            2500,
+            3000,
+            3500,
+            4500,
+            17000,
+        ]
         self.torque_table = agxPowerLine.LinearLookupTable(None)
         for rpm in torque_table_rpms:
             tau = self.parametric_torque(rpm, tau0=5000, omega1=2000, tau1=5500, alpha=0.0003)
@@ -37,11 +61,11 @@ class EngineControl(agxSDK.StepEventListener):
         max_speed = 2.2
         self.pid = PID(k_p_alpha, k_i, max_speed, self.torque_table, self.signals)
 
-
     def pre(self, time):
         # get torque range center point from PI-controller
         torque_c, torque_curve_max = self.pid.get_torque_range_midpoint(
-            self.target_speed, self.imu.get_local_velocity()[0])
+            self.target_speed, self.imu.get_local_velocity()[0]
+        )
 
         # calculate torque range endpoints
         torque_min = torque_c - self.interval_size
@@ -54,24 +78,20 @@ class EngineControl(agxSDK.StepEventListener):
         # update torque range
         self.set_engine_torque_range(torque_min, torque_max)
 
-
     def set_target_speed(self, target_speed):
         """
         Set target speed for vehicle
         """
         self.target_speed = target_speed
 
-
     def set_engine_torque_range(self, torque_min, torque_max):
-        """ 
+        """
         Set available torque range for engine
         """
         torque_range = openplx.Math.Vec2.from_xy(torque_min, torque_max)
         self.signals.send("engine_torque_range_input", torque_range)
 
-
-    def parametric_torque(self, rpm, tau0=1500, omega1=600, tau1=2000, alpha=1e-4,
-                          **kwargs):
+    def parametric_torque(self, rpm, tau0=1500, omega1=600, tau1=2000, alpha=1e-4, **kwargs):
         """
         Parametric curve to define engine's torque curve
 
@@ -86,15 +106,14 @@ class EngineControl(agxSDK.StepEventListener):
         """
 
         # Masks for each phase (to vectorize)
-        mask_a = rpm < 2*omega1
+        mask_a = rpm < 2 * omega1
         mask_b = 1 - mask_a
 
-        # First segment is quaratic between (0, tau0) -- (2*omega1, tau0) 
-        torque_a = (tau0 - tau1)/omega1**2 * (rpm**2 - 2*omega1*rpm) + tau0
-        torque_b = tau0 * np.exp(-alpha*(rpm - 2*omega1))
+        # First segment is quaratic between (0, tau0) -- (2*omega1, tau0)
+        torque_a = (tau0 - tau1) / omega1**2 * (rpm**2 - 2 * omega1 * rpm) + tau0
+        torque_b = tau0 * np.exp(-alpha * (rpm - 2 * omega1))
 
         return mask_a * torque_a + mask_b * torque_b
-
 
 
 class PID:
@@ -103,6 +122,7 @@ class PID:
     the torque directly, only set a range of available values.
     Hence, we need to use a custom PID (currently PI)
     """
+
     def __init__(self, k_p_alpha, k_i, max_speed, torque_table, signals):
         self.table = torque_table
         self.dt = simulation().getTimeStep()
@@ -117,16 +137,14 @@ class PID:
 
         self.signals = signals
 
-
     def compute_error(self, target_speed, current_speed):
         """
         Differce between vehicle target speed and actual speed
         """
-        err = (target_speed - current_speed)
+        err = target_speed - current_speed
         if target_speed < 0 or (current_speed < 0 and target_speed == 0):
             err = -err
         return err
-
 
     def get_torque_range_midpoint(self, target_speed, current_speed):
         """
@@ -137,11 +155,11 @@ class PID:
         engine_torque = self.signals.get_output("engine_torque")
         if engine_torque is None:
             engine_torque = 0
-        
+
         tau_max = self.table.lookup(engine_torque)
 
         # Update P-coefficient
-        k_p = self.alpha*tau_max*self.vmax
+        k_p = self.alpha * tau_max * self.vmax
 
         # Update P and I terms
         err = self.compute_error(target_speed, current_speed)

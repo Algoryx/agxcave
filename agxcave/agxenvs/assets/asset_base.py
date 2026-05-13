@@ -1,12 +1,13 @@
 from __future__ import annotations
 
-from typing import  TYPE_CHECKING
+from typing import TYPE_CHECKING
 from abc import ABC, abstractmethod
 
 import agx
 
 if TYPE_CHECKING:
     from .asset_cfg import AssetBaseCfg
+
 
 class AssetBase(ABC):
     """
@@ -37,10 +38,12 @@ class AssetBase(ABC):
         """Build an AffineMatrix4x4 from cfg.init_state."""
         pos = agx.Vec3(*self.cfg.init_state.pos)
         # AGX Quat expects (w,x,y,z)
-        rot = agx.Quat(self.cfg.init_state.rot[0],
-                       self.cfg.init_state.rot[1],
-                       self.cfg.init_state.rot[2],
-                       self.cfg.init_state.rot[3])
+        rot = agx.Quat(
+            self.cfg.init_state.rot[0],
+            self.cfg.init_state.rot[1],
+            self.cfg.init_state.rot[2],
+            self.cfg.init_state.rot[3],
+        )
         return agx.AffineMatrix4x4(rot, pos)
 
     @abstractmethod

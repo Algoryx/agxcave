@@ -1,6 +1,4 @@
 # Viktor Wiberg | viktor.wiberg@algoryx.com
-
-import torch  # TODO remove later
 import numpy as np
 
 from agxcave.agxenvs.utils.configclass import configclass
@@ -22,6 +20,7 @@ from agxcave.agxenvs.managers.scene_entity_cfg import SceneEntityCfg
 from agxcave.agxenvs.scene.materials.contact_material_cfg import (
     AssetMaterialRef,
     ContactMaterialCfg,
+    FrictionModelCfg,
     LOG_TERRAIN_CFG,
     TOOL_LOG_CFG,
     TIRE_TERRAIN_CFG,
@@ -59,6 +58,7 @@ class LogGraspingSceneCfg(InteractiveSceneCfg):
         entity2=AssetMaterialRef(asset_name="log_pile"),
         mode="create",
         parameters=LOG_LOG_CM_PARAMS,
+        friction_model=FrictionModelCfg(),
     )
 
     log_terrain_cm = LOG_TERRAIN_CFG
@@ -80,12 +80,11 @@ class ActionCfg:
     )
 
 
-
 # TODO
 @configclass
 class GrapsingRewardsCfg:
     dummy = RewardTermCfg(
-        func=lambda _: torch.tensor(1),
+        func=mdp.dummy_reward,
         weight=1.0,
     )
 

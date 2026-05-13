@@ -3,17 +3,15 @@
 
 from __future__ import annotations
 
-import math
 from dataclasses import MISSING
 from typing import Any, Callable, Optional, TYPE_CHECKING
 
-import numpy as np
 import torch
 
 from agxcave.agxenvs.utils.configclass import configclass
 from agxcave.agxenvs.utils.noise import NoiseCfg
 
-#--- Forward-reference glue for type checkers ---------------------------------
+# --- Forward-reference glue for type checkers ---------------------------------
 if TYPE_CHECKING:
     from .scene_entity_cfg import SceneEntityCfg
     from .action_manager import ActionTerm
@@ -23,6 +21,7 @@ if TYPE_CHECKING:
 # -----------------------------------------------------------------------------#
 #  Base term                                                                    #
 # -----------------------------------------------------------------------------#
+
 
 @configclass
 class ManagerTermBaseCfg:
@@ -41,12 +40,15 @@ class ManagerTermBaseCfg:
         may be supplied via :class:`SceneEntityCfg` to allow automatic lookup
         inside the AGX simulation world.
     """
+
     func: Callable | ManagerTermBase = MISSING
     params: dict[str, Any | SceneEntityCfg] = dict()
+
 
 # -----------------------------------------------------------------------------#
 #  Action                                                                       #
 # -----------------------------------------------------------------------------#
+
 
 @configclass
 class ActionTermCfg:
@@ -54,6 +56,7 @@ class ActionTermCfg:
     Configuration for an *action* term that converts a policy output into
     low-level AGX actuator commands.
     """
+
     class_type: type["ActionTerm"] = MISSING
     asset_name: str = MISSING
     debug_vis: bool = False
@@ -64,18 +67,22 @@ class ActionTermCfg:
 #  Command (high-level goals / trajectories)                                    #
 # -----------------------------------------------------------------------------#
 
+
 @configclass
 class CommandTermCfg:
     """
     Generates high-level commands that are fed into lower-layer controllers.
     """
+
     class_type: type["CommandTerm"] = MISSING
     debug_vis: bool = False
+    resampling_time_range: tuple = (float("inf"), float("inf"))
 
 
 # -----------------------------------------------------------------------------#
 #  Curriculum (progressive difficulty)                                          #
 # -----------------------------------------------------------------------------#
+
 
 @configclass
 class CurriculumTermCfg(ManagerTermBaseCfg):
@@ -83,6 +90,7 @@ class CurriculumTermCfg(ManagerTermBaseCfg):
     Progressive-curriculum term that can modify environment parameters online
     and return optional metrics.
     """
+
     func: Callable[..., float | dict[str, float] | None] = MISSING
 
 
@@ -90,15 +98,17 @@ class CurriculumTermCfg(ManagerTermBaseCfg):
 #  Observations                                                                 #
 # -----------------------------------------------------------------------------#
 
+
 @configclass
 class ObservationTermCfg(ManagerTermBaseCfg):
     """
     Generates one observation signal.
     """
+
     func: Callable[..., torch.Tensor] = MISSING
-    noise: NoiseCfg | None = None     # simple Gaussian noise
-    #history_length: int = 0
-    #flatten_history_dim: bool = False
+    noise: NoiseCfg | None = None  # simple Gaussian noise
+    # history_length: int = 0
+    # flatten_history_dim: bool = False
 
 
 @configclass
@@ -109,13 +119,14 @@ class ObservationGroupCfg:
 
     concatenate_terms: bool = True
     enable_corruption: bool = False
-    #history_length: Optional[int] = None
-    #flatten_history_dim: bool = False
+    # history_length: Optional[int] = None
+    # flatten_history_dim: bool = False
 
 
 # -----------------------------------------------------------------------------#
 #  Events & Randomizations                                                      #
 # -----------------------------------------------------------------------------#
+
 
 @configclass
 class EventTermCfg(ManagerTermBaseCfg):
@@ -124,7 +135,7 @@ class EventTermCfg(ManagerTermBaseCfg):
     """
 
     func: Callable[..., None] = MISSING
-    mode: str = MISSING                     # "reset", "interval", "custom"
+    mode: str = MISSING  # "reset", "interval", "custom"
     interval_range_s: Optional[tuple[float, float]] = None
     is_global_time: bool = False
     min_step_count_between_reset: int = 0
@@ -134,6 +145,7 @@ class EventTermCfg(ManagerTermBaseCfg):
 #  Rewards                                                                      #
 # -----------------------------------------------------------------------------#
 
+
 @configclass
 class RewardTermCfg(ManagerTermBaseCfg):
     """
@@ -141,12 +153,13 @@ class RewardTermCfg(ManagerTermBaseCfg):
     """
 
     func: Callable[..., torch.Tensor] = MISSING
-    weight: float = MISSING                 # 0 ⇒ term ignored
+    weight: float = MISSING  # 0 ⇒ term ignored
 
 
 # -----------------------------------------------------------------------------#
 #  Termination                                                                  #
 # -----------------------------------------------------------------------------#
+
 
 @configclass
 class TerminationTermCfg(ManagerTermBaseCfg):
@@ -155,12 +168,13 @@ class TerminationTermCfg(ManagerTermBaseCfg):
     """
 
     func: Callable[..., torch.Tensor] = MISSING
-    time_out: bool = False                 # True → goes to "truncated", else "terminated"
+    time_out: bool = False  # True → goes to "truncated", else "terminated"
 
 
 # -----------------------------------------------------------------------------#
 #  Costs                                                                      #
 # -----------------------------------------------------------------------------#
+
 
 @configclass
 class CostTermCfg(ManagerTermBaseCfg):
@@ -169,7 +183,7 @@ class CostTermCfg(ManagerTermBaseCfg):
     """
 
     func: Callable[..., torch.Tensor] = MISSING
-    weight: float = MISSING                 # 0 ⇒ term ignored
+    weight: float = MISSING  # 0 ⇒ term ignored
 
 
 # -----------------------------------------------------------------------------#

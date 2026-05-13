@@ -19,7 +19,7 @@ from agxcave.agxrl.sb3 import (
     Sb3VecEnvWrapper,
 )
 from agxcave.agxrl.sb3.callbacks import VideoEvalCallback, RewardBreakdownCallback
-from .hydra_cli_utils import add_hydra_args, build_hydra_argv
+from .hydra_cli_utils import add_hydra_args, build_hydra_argv, split_passthrough_args
 
 import agxcave.agxtasks  # noqa: F401 - task registration
 
@@ -84,22 +84,21 @@ def configure_parser(parser: argparse.ArgumentParser | None = None) -> argparse.
     if parser is None:
         parser = argparse.ArgumentParser(description="Train an SB3 PPO agent on an AgxCave task.")
 
-    parser.add_argument("--task", required=True, type=str, help="Name of the task to train.")
+    parser.add_argument("task", type=str, help="Name of the task to train.")
     parser.add_argument("--num_envs", type=int, default=None, help="Number of parallel environments.")
-    parser.add_argument(
-        "--device", type=str, default="cpu", choices=["cpu", "cuda"], help="Device to run training on."
-    )
+    parser.add_argument("--device", type=str, default="cpu", choices=["cpu", "cuda"], help="Device to run training on.")
     parser.add_argument("--headless", action="store_true", help="Run simulation in headless mode.")
     parser.add_argument(
-        "--disable_graphics",
-        action="store_true",
-        help="Disable AGX graphics initialization for faster training when no cameras or rendering are needed.",
+        "--render-interval",
+        type=int,
+        default=1,
+        help="How many simulation steps to do between renderings, 1 = every timestep, 0 = never",
     )
     parser.add_argument(
         "--log_reward_terms",
         action="store_true",
         help="Log per-term episode reward breakdowns and curriculum values.",
-    )
+        )
     parser.add_argument(
         "--logger",
         type=str,
@@ -117,9 +116,7 @@ def configure_parser(parser: argparse.ArgumentParser | None = None) -> argparse.
     parser.add_argument("--total_timesteps", type=int, default=None, help="Total number of timesteps to train.")
     parser.add_argument("--save_freq", type=int, default=None, help="Save checkpoints every N steps.")
     parser.add_argument("--video_freq", type=int, default=None, help="Record evaluation videos every N steps.")
-    parser.add_argument(
-        "--video_episodes", type=int, default=1, help="Number of episodes per video evaluation batch."
-    )
+    parser.add_argument("--video_episodes", type=int, default=1, help="Number of episodes per video evaluation batch.")
     parser.add_argument("--profile_envs", action="store_true", help="cProfile to profile all the environment processes")
     add_hydra_args(parser)
     parser.add_argument(
@@ -127,12 +124,6 @@ def configure_parser(parser: argparse.ArgumentParser | None = None) -> argparse.
         default="AGXCave",
         help="The project name used with W&B logging. Defaults to AGXCave",
     )
-    parser.add_argument(
-        "agx_args",
-        nargs=argparse.REMAINDER,
-        help="Additional AGX arguments (use '--' to separate).",
-    )
-
     return parser
 
 
@@ -147,6 +138,7 @@ def _run_sb3_training(env_cfg, agent_cfg, args_cli):
 
     if args_cli.headless:
         env_cfg.sim.headless = True
+    env_cfg.sim.render_interval = args_cli.render_interval
 
     if args_cli.disable_graphics:
         env_cfg.sim.enable_graphics = False
@@ -168,7 +160,7 @@ def _run_sb3_training(env_cfg, agent_cfg, args_cli):
 
     print(f"Training {args_cli.task} for {total_timesteps:,} timesteps with {num_envs} envs")
 
-    agx_args = list(args_cli.agx_args[1:]) if args_cli.agx_args else []
+    agx_args = list(args_cli.agx_args) if getattr(args_cli, "agx_args", None) else []
     env_fns = [
         create_sb3_env(
             i,
@@ -280,9 +272,7 @@ def _run_sb3_training(env_cfg, agent_cfg, args_cli):
 
     callbacks = []
     effective_save_freq = save_freq if save_freq > 0 else 500_000
-    checkpoint_callback = SimpleCheckpointCallback(
-        save_freq=effective_save_freq, save_path=log_dir, verbose=1
-    )
+    checkpoint_callback = SimpleCheckpointCallback(save_freq=effective_save_freq, save_path=log_dir, verbose=1)
     callbacks.append(checkpoint_callback)
     if effective_save_freq:
         print(f"Checkpoint callback added: saving every {effective_save_freq:,} steps")
@@ -303,10 +293,7 @@ def _run_sb3_training(env_cfg, agent_cfg, args_cli):
             force_headless=args_cli.headless,
         )
         callbacks.append(video_callback)
-        print(
-            f"Video evaluation enabled: every {eval_freq:,} steps, "
-            f"{video_episodes} episode(s) per eval"
-        )
+        print(f"Video evaluation enabled: every {eval_freq:,} steps, {video_episodes} episode(s) per eval")
 
     if args_cli.log_reward_terms:
         reward_callback = RewardBreakdownCallback(verbose=1)
@@ -350,11 +337,12 @@ def _run_sb3_training(env_cfg, agent_cfg, args_cli):
 
 def main(args_namespace: argparse.Namespace):
     if not getattr(args_namespace, "task", None):
-        raise ValueError("You must provide --task to train a PPO agent.")
+        raise ValueError("You must provide a task to train a PPO agent.")
 
     original_argv = sys.argv.copy()
     sys.argv = [sys.argv[0]] + build_hydra_argv(args_namespace)
     try:
+
         @hydra_task_config(args_namespace.task, "sb3_cfg_entry_point")
         def _train(env_cfg, agent_cfg, cli_args):
             _run_sb3_training(env_cfg, agent_cfg, cli_args)
@@ -367,5 +355,7 @@ def main(args_namespace: argparse.Namespace):
 
 if __name__ == "__main__":
     parser = configure_parser()
-    args = parser.parse_args()
+    cli_argv, agx_args = split_passthrough_args(sys.argv[1:])
+    args = parser.parse_args(cli_argv)
+    args.agx_args = agx_args
     main(args_namespace=args)

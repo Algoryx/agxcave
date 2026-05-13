@@ -1,6 +1,3 @@
-# Karam Daaboul | daaboul@fzi.de
-# Inspired by the Safe-RL CLI arguments
-
 from __future__ import annotations
 
 import argparse
@@ -35,6 +32,7 @@ def add_saferl_args(parser: argparse.ArgumentParser):
     arg_group.add_argument(
         "--log_project_name", type=str, default=None, help="Name of the logging project when using wandb or neptune."
     )
+
 
 def parse_saferl_cfg(task_name: str, args_cli: argparse.Namespace) -> SafeRlOnPolicyRunnerCfg:
     """Parse configuration for Safe-RL agent based on inputs.
