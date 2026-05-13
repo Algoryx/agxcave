@@ -54,12 +54,8 @@ class SimulationContext:
         # Setup arguments for headless
         argv = [sys.executable, "--targetFPS", "-1"]
 
-        # Match AGXGym semantics:
-        # - enable_graphics=False => initialize without graphics using "-a"
-        # - headless=True with graphics enabled => create graphics without visible window
-        if not cfg.enable_graphics:
-            argv += ["-a"]
-        elif cfg.headless:
+        # Supress window creation
+        if cfg.headless:
             argv += ["--osgWindow", "0"]
 
 
