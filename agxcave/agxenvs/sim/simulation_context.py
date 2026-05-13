@@ -55,8 +55,11 @@ class SimulationContext:
         argv = [sys.executable, "--targetFPS", "-1"]
 
         # Supress window creation
-        if cfg.headless:
+        if cfg.headless and cfg.render_interval > 0:
             argv += ["--osgWindow", "0"]
+        # With render_interval 0 we have no use of graphics context
+        if cfg.headless and cfg.render_interval == 0:
+            argv += ["-a"]
 
         # Combine input-args, allowing override
         agx_args = list(argv) + list(agx_args or [])
