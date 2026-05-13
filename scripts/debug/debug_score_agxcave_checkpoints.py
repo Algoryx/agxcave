@@ -59,9 +59,81 @@ OMAR_SCENARIOS = [
 ]
 
 
+YAW_BIAS_SCENARIOS = [
+    Scenario("zero", (0.0, 0.0, 0.0), 200),
+    Scenario("fwd03_yaw_n03", (0.3, 0.0, -0.3), 200),
+    Scenario("fwd03_yaw_n02", (0.3, 0.0, -0.2), 200),
+    Scenario("fwd03_yaw_n01", (0.3, 0.0, -0.1), 200),
+    Scenario("fwd03_yaw_00", (0.3, 0.0, 0.0), 200),
+    Scenario("fwd03_yaw_p01", (0.3, 0.0, 0.1), 200),
+    Scenario("fwd03_yaw_p02", (0.3, 0.0, 0.2), 200),
+    Scenario("fwd03_yaw_p03", (0.3, 0.0, 0.3), 200),
+    Scenario("fwd06_yaw_n03", (0.6, 0.0, -0.3), 200),
+    Scenario("fwd06_yaw_n02", (0.6, 0.0, -0.2), 200),
+    Scenario("fwd06_yaw_n01", (0.6, 0.0, -0.1), 200),
+    Scenario("fwd06_yaw_00", (0.6, 0.0, 0.0), 200),
+    Scenario("fwd06_yaw_p01", (0.6, 0.0, 0.1), 200),
+    Scenario("fwd06_yaw_p02", (0.6, 0.0, 0.2), 200),
+    Scenario("fwd06_yaw_p03", (0.6, 0.0, 0.3), 200),
+]
+
+
+SPEED_SCENARIOS = [
+    Scenario("zero", (0.0, 0.0, 0.0), 160),
+    Scenario("fwd_03", (0.3, 0.0, 0.0), 180),
+    Scenario("fwd_06", (0.6, 0.0, 0.0), 180),
+    Scenario("fwd_10", (1.0, 0.0, 0.0), 180),
+    Scenario("fwd_14", (1.4, 0.0, 0.0), 180),
+    Scenario("fwd_18", (1.8, 0.0, 0.0), 180),
+    Scenario("fwd_20", (2.0, 0.0, 0.0), 180),
+    Scenario("yaw_p05", (0.0, 0.0, 0.5), 180),
+    Scenario("yaw_n05", (0.0, 0.0, -0.5), 180),
+    Scenario("fwd10_yaw_p03", (1.0, 0.0, 0.3), 180),
+    Scenario("fwd10_yaw_n03", (1.0, 0.0, -0.3), 180),
+    Scenario("fwd16_yaw_p03", (1.6, 0.0, 0.3), 180),
+    Scenario("fwd16_yaw_n03", (1.6, 0.0, -0.3), 180),
+]
+
+
+YAW_BIAS_SPEED_SCENARIOS = [
+    Scenario("zero", (0.0, 0.0, 0.0), 160),
+    Scenario("fwd06_yaw_n10", (0.6, 0.0, -1.0), 180),
+    Scenario("fwd06_yaw_n06", (0.6, 0.0, -0.6), 180),
+    Scenario("fwd06_yaw_n03", (0.6, 0.0, -0.3), 180),
+    Scenario("fwd06_yaw_00", (0.6, 0.0, 0.0), 180),
+    Scenario("fwd06_yaw_p03", (0.6, 0.0, 0.3), 180),
+    Scenario("fwd06_yaw_p06", (0.6, 0.0, 0.6), 180),
+    Scenario("fwd06_yaw_p10", (0.6, 0.0, 1.0), 180),
+    Scenario("fwd10_yaw_n10", (1.0, 0.0, -1.0), 180),
+    Scenario("fwd10_yaw_n06", (1.0, 0.0, -0.6), 180),
+    Scenario("fwd10_yaw_n03", (1.0, 0.0, -0.3), 180),
+    Scenario("fwd10_yaw_00", (1.0, 0.0, 0.0), 180),
+    Scenario("fwd10_yaw_p03", (1.0, 0.0, 0.3), 180),
+    Scenario("fwd10_yaw_p06", (1.0, 0.0, 0.6), 180),
+    Scenario("fwd10_yaw_p10", (1.0, 0.0, 1.0), 180),
+    Scenario("fwd14_yaw_n10", (1.4, 0.0, -1.0), 180),
+    Scenario("fwd14_yaw_n06", (1.4, 0.0, -0.6), 180),
+    Scenario("fwd14_yaw_n03", (1.4, 0.0, -0.3), 180),
+    Scenario("fwd14_yaw_00", (1.4, 0.0, 0.0), 180),
+    Scenario("fwd14_yaw_p03", (1.4, 0.0, 0.3), 180),
+    Scenario("fwd14_yaw_p06", (1.4, 0.0, 0.6), 180),
+    Scenario("fwd14_yaw_p10", (1.4, 0.0, 1.0), 180),
+    Scenario("fwd18_yaw_n10", (1.8, 0.0, -1.0), 180),
+    Scenario("fwd18_yaw_n06", (1.8, 0.0, -0.6), 180),
+    Scenario("fwd18_yaw_n03", (1.8, 0.0, -0.3), 180),
+    Scenario("fwd18_yaw_00", (1.8, 0.0, 0.0), 180),
+    Scenario("fwd18_yaw_p03", (1.8, 0.0, 0.3), 180),
+    Scenario("fwd18_yaw_p06", (1.8, 0.0, 0.6), 180),
+    Scenario("fwd18_yaw_p10", (1.8, 0.0, 1.0), 180),
+]
+
+
 SCENARIO_SETS = {
     "agxcave": DEFAULT_SCENARIOS,
     "omar": OMAR_SCENARIOS,
+    "speed": SPEED_SCENARIOS,
+    "yaw_bias": YAW_BIAS_SCENARIOS,
+    "yaw_bias_speed": YAW_BIAS_SPEED_SCENARIOS,
 }
 
 
@@ -94,7 +166,31 @@ def configure_parser() -> argparse.ArgumentParser:
         default=50,
         help="Ignore this many initial samples in each command window when averaging velocities.",
     )
+    parser.add_argument(
+        "--reset_per_scenario",
+        action="store_true",
+        help="Reset the environment before each command scenario instead of chaining all scenarios in one episode.",
+    )
     parser.add_argument("--render", action="store_true", help="Enable graphics while scoring.")
+    parser.add_argument(
+        "--pipeline_check",
+        action="store_true",
+        help="Run a short verbose command/observation/action/reward pipeline check.",
+    )
+    parser.add_argument(
+        "--pipeline_steps",
+        type=int,
+        default=5,
+        help="Number of steps to print when --pipeline_check is enabled.",
+    )
+    parser.add_argument(
+        "--pipeline_command",
+        type=float,
+        nargs=3,
+        default=(0.8, 0.0, 0.0),
+        metavar=("VX", "VY", "WZ"),
+        help="Fixed command used by --pipeline_check.",
+    )
     add_hydra_args(parser)
     parser.add_argument(
         "agx_args",
@@ -195,6 +291,122 @@ def _predict_raw_action(model: PPO, obs) -> np.ndarray:
     with torch.no_grad():
         raw_action = model.policy._predict(obs_tensor, deterministic=True)
     return raw_action.cpu().numpy().reshape(-1)
+
+
+def _flat_obs_array(obs) -> np.ndarray:
+    if isinstance(obs, dict):
+        obs = obs["policy"]
+    return np.asarray(obs, dtype=np.float64).reshape(-1)
+
+
+def _tracking_rewards_from_state(command: np.ndarray, lin_vel: np.ndarray, ang_vel: np.ndarray) -> tuple[float, float]:
+    lin_error = float(np.sum(np.square(command[:2] - lin_vel[:2])))
+    ang_error = float(np.square(command[2] - ang_vel[2]))
+    return float(np.exp(-lin_error / 0.25)), float(np.exp(-ang_error / 0.25))
+
+
+def _pipeline_check(
+    base_env,
+    wrapped_env,
+    model: PPO,
+    seed: int,
+    command_term: str,
+    command_xyz: tuple[float, float, float],
+    steps: int,
+) -> None:
+    """Print the key AGXCave humanoid policy pipeline boundaries for a few steps."""
+
+    obs, _ = wrapped_env.reset(seed=seed)
+    command_np = np.asarray(command_xyz, dtype=np.float64)
+    low = np.asarray(base_env.action_space.low, dtype=np.float64).reshape(-1)
+    high = np.asarray(base_env.action_space.high, dtype=np.float64).reshape(-1)
+    joint_term = base_env.unwrapped.action_manager.get_term("joint_pos")
+
+    print("\nPIPELINE CHECK")
+    print(f"seed={seed} command=({command_np[0]:+.3f},{command_np[1]:+.3f},{command_np[2]:+.3f}) steps={steps}")
+    print("Expected humanoid observation scales:")
+    print("  base_lin_vel * [2,2,2], base_ang_vel * [0.25,0.25,0.25], command * [2,2,0.25]")
+    print("Expected action processing:")
+    print("  clipped_raw_action -> processed_action = clipped_raw_action * action_scale -> target = ref_p + processed_action")
+
+    for step_idx in range(steps):
+        _set_command(base_env, command_term, command_xyz)
+        obs = _flat_obs(wrapped_env, base_env)
+        obs_flat = _flat_obs_array(obs)
+
+        stored_command = base_env.unwrapped.command_manager.get_command(command_term).detach().cpu().numpy()
+        lin_pre, ang_pre = _local_pelvis_velocity(base_env)
+        reward_lin_pre, reward_ang_pre = _tracking_rewards_from_state(command_np, lin_pre, ang_pre)
+
+        raw_action = _predict_raw_action(model, obs)
+        action, _ = model.predict(obs, deterministic=True)
+        action = np.asarray(action, dtype=np.float64).reshape(-1)
+        clipped_raw = np.clip(raw_action, low, high)
+        expected_processed = clipped_raw * 0.25
+
+        obs_base_lin = obs_flat[0:3]
+        obs_base_ang = obs_flat[3:6]
+        obs_command = obs_flat[6:9]
+        obs_last_action = obs_flat[50:69]
+
+        obs, _, terminated, truncated, info = wrapped_env.step(action)
+        lin_post, ang_post = _local_pelvis_velocity(base_env)
+        processed = joint_term.processed_actions.detach().cpu().numpy().reshape(-1)
+        current_action = base_env.unwrapped.action_manager.action.detach().cpu().numpy().reshape(-1)
+        previous_action = base_env.unwrapped.action_manager.prev_action.detach().cpu().numpy().reshape(-1)
+        reward_lin_post, reward_ang_post = _tracking_rewards_from_state(command_np, lin_post, ang_post)
+
+        print(f"\nstep={step_idx}")
+        print(
+            "  command stored/raw      "
+            f"= ({stored_command[0]:+.3f},{stored_command[1]:+.3f},{stored_command[2]:+.3f})"
+        )
+        print(
+            "  obs command slice       "
+            f"= ({obs_command[0]:+.3f},{obs_command[1]:+.3f},{obs_command[2]:+.3f}) "
+            f"expected=({2.0 * command_np[0]:+.3f},{2.0 * command_np[1]:+.3f},{0.25 * command_np[2]:+.3f})"
+        )
+        print(
+            "  pre vel raw             "
+            f"lin=({lin_pre[0]:+.3f},{lin_pre[1]:+.3f},{lin_pre[2]:+.3f}) "
+            f"ang_z={ang_pre[2]:+.3f}"
+        )
+        print(
+            "  obs velocity slices     "
+            f"lin=({obs_base_lin[0]:+.3f},{obs_base_lin[1]:+.3f},{obs_base_lin[2]:+.3f}) "
+            f"ang=({obs_base_ang[0]:+.3f},{obs_base_ang[1]:+.3f},{obs_base_ang[2]:+.3f})"
+        )
+        print(
+            "  tracking reward manual  "
+            f"pre=(lin {reward_lin_pre:.3f}, yaw {reward_ang_pre:.3f}) "
+            f"post=(lin {reward_lin_post:.3f}, yaw {reward_ang_post:.3f})"
+        )
+        print(
+            "  action stats            "
+            f"raw_abs_mean={np.mean(np.abs(raw_action)):.3f} "
+            f"clipped_abs_mean={np.mean(np.abs(action)):.3f} "
+            f"raw_outside={100.0 * np.mean((raw_action < low) | (raw_action > high)):.1f}%"
+        )
+        print(
+            "  processed action check  "
+            f"max_abs_diff={np.max(np.abs(processed - expected_processed)):.6f} "
+            f"processed_abs_mean={np.mean(np.abs(processed)):.3f}"
+        )
+        print(
+            "  action timing check     "
+            f"obs_last_abs_mean={np.mean(np.abs(obs_last_action)):.3f} "
+            f"prev_abs_mean={np.mean(np.abs(previous_action)):.3f} "
+            f"current_abs_mean={np.mean(np.abs(current_action)):.3f}"
+        )
+        print(
+            "  post vel raw            "
+            f"lin=({lin_post[0]:+.3f},{lin_post[1]:+.3f},{lin_post[2]:+.3f}) "
+            f"ang_z={ang_post[2]:+.3f}"
+        )
+
+        if terminated or truncated:
+            print(f"  stopped early terminated={terminated} truncated={truncated} extras={info.get('extras', {})}")
+            break
 
 
 def _action_limit_stats(actions: list[np.ndarray], raw_actions: list[np.ndarray], low: np.ndarray, high: np.ndarray):
@@ -391,6 +603,8 @@ def _scenario_stats(name: str, command: tuple[float, float, float], samples: dic
         warmup,
     )
     foot_stats = _foot_stats(samples, warmup)
+    step_dt = float(samples.get("step_dt", 0.0))
+    yaw_integral = float(np.sum(ang_eval[:, 2]) * step_dt) if len(ang_eval) else 0.0
 
     return {
         "name": name,
@@ -410,6 +624,7 @@ def _scenario_stats(name: str, command: tuple[float, float, float], samples: dic
         "rmse_wz": float(np.sqrt(np.mean(err_samples[:, 2] ** 2))) if len(err_samples) else 0.0,
         "disp_x": float(end_pos[0] - start_pos[0]),
         "disp_y": float(end_pos[1] - start_pos[1]),
+        "yaw_int": yaw_integral,
         "fell": bool(samples["fell"]),
         "timeout": bool(samples["timeout"]),
         **action_stats,
@@ -453,6 +668,7 @@ def run_episode(
             "foot_vel_xy_norm": [],
             "foot_contact": [],
             "foot_force_z": [],
+            "step_dt": base_env.unwrapped.step_dt,
             "fell": False,
             "timeout": False,
         }
@@ -524,6 +740,7 @@ def _print_row(seed: int, row: dict) -> None:
         f"mean=({row['mean_vx']:+.3f},{row['mean_vy']:+.3f},{row['mean_wz']:+.3f}) "
         f"mae=({row['mae_vx']:.3f},{row['mae_vy']:.3f},{row['mae_wz']:.3f}) "
         f"disp=({row['disp_x']:+.2f},{row['disp_y']:+.2f}) "
+        f"yaw_int={row['yaw_int']:+.2f} "
         f"near_limit={100.0 * row['near_limit_frac']:.1f}% "
         f"fz=({row['left_force_z_mean']:.1f}/{row['right_force_z_mean']:.1f}|"
         f"{row['left_force_z_max']:.1f}/{row['right_force_z_max']:.1f}) "
@@ -549,6 +766,7 @@ def _print_summary(label: str, rows: list[dict], scenarios: list[Scenario]) -> N
             f"median_mae=({np.median([r['mae_vx'] for r in matching]):.3f},"
             f"{np.median([r['mae_vy'] for r in matching]):.3f},"
             f"{np.median([r['mae_wz'] for r in matching]):.3f}) "
+            f"median_yaw_int={np.median([r['yaw_int'] for r in matching]):+.2f} "
             f"median_lr_delta=("
             f"duty {np.median([r['contact_duty_delta'] for r in matching]):+.2f}, "
             f"force_z {np.median([r['force_z_mean_delta'] for r in matching]):+.1f}, "
@@ -598,17 +816,44 @@ def _run_score(env_cfg, agent_cfg, args_cli) -> None:
             print(f"\n=== {label}: {checkpoint_path} ===")
             model = PPO.load(checkpoint_path, device=args_cli.device)
 
-            all_rows = []
-            for seed in args_cli.seeds:
-                rows = run_episode(
+            if args_cli.pipeline_check:
+                _pipeline_check(
                     base_env=base_env,
                     wrapped_env=wrapped_env,
                     model=model,
-                    seed=seed,
+                    seed=args_cli.seeds[0],
                     command_term=args_cli.command_term,
-                    warmup=args_cli.warmup,
-                    scenarios=scenarios,
+                    command_xyz=tuple(args_cli.pipeline_command),
+                    steps=args_cli.pipeline_steps,
                 )
+                continue
+
+            all_rows = []
+            for seed in args_cli.seeds:
+                if args_cli.reset_per_scenario:
+                    rows = []
+                    for scenario in scenarios:
+                        rows.extend(
+                            run_episode(
+                                base_env=base_env,
+                                wrapped_env=wrapped_env,
+                                model=model,
+                                seed=seed,
+                                command_term=args_cli.command_term,
+                                warmup=args_cli.warmup,
+                                scenarios=[scenario],
+                            )
+                        )
+                else:
+                    rows = run_episode(
+                        base_env=base_env,
+                        wrapped_env=wrapped_env,
+                        model=model,
+                        seed=seed,
+                        command_term=args_cli.command_term,
+                        warmup=args_cli.warmup,
+                        scenarios=scenarios,
+                    )
                 all_rows.extend(rows)
                 for row in rows:
                     _print_row(seed, row)

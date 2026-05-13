@@ -364,9 +364,9 @@ UnitreeH1ToolVelocityControl is UnitreeH1Tool:
     with H1VelocityControl
 
 SceneUnitreeH1Tool is Physics3D.System:
-    frictionModel is FootFloorModel
+    #frictionModel is FootFloorModel
     unitreeH1 is UnitreeH1Tool
-    # ground is GroundPlane
+    #ground is GroundPlane
 
 # so we also need to define 3 versions of the scene to go with the 3 different control interfaces, each one is a composition of the base scene with one of the robot tool variants. This allows us to easily swap the control interface while keeping the same underlying scene definition and signal interface. 
 # but we dont actually need the velocity and position control so we comment them out for now.

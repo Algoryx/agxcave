@@ -1,6 +1,4 @@
 from __future__ import annotations
-
-import os
 from typing import TYPE_CHECKING
 from dataclasses import MISSING, _MISSING_TYPE
 from abc import ABC, abstractmethod
@@ -9,11 +7,11 @@ import agx
 import agxSDK
 import agxCollide
 import agxUtil
-import agxIO
 import agxOSG
 from agxPythonModules.utils.environment import root, simulation
 
 from agxcave.agxenvs.assets.asset_base import AssetBase
+from agxcave.agxenvs.scene.materials.material import apply_material
 
 if TYPE_CHECKING:
     from .rigid_body_cfg import (
@@ -29,13 +27,15 @@ if TYPE_CHECKING:
 class RigidBody(AssetBase, ABC):
     """Rigid body asset backed by a single agx.RigidBody."""
 
+    cfg: RigidBodyCfg
+
     def _initialize_impl(self) -> None:
         sim = simulation()
 
         geom = self._build_geometry()
 
         mm: agxSDK.MaterialManager = simulation().getMaterialManager()
-        self._mat: agx.Material = mm.getMaterial(self.cfg.material_name)
+        self._mat: agx.Material = mm.getMaterial(self.cfg.material_name)  # type: ignore
         if self._mat is None:
             self._mat = agx.Material(self.cfg.material_name)
         self._mat.getBulkMaterial().setDensity(self.cfg.density)
@@ -50,6 +50,7 @@ class RigidBody(AssetBase, ABC):
 
         body.setVelocity(agx.Vec3(*self.cfg.init_state.lin_vel))
         body.setAngularVelocity(agx.Vec3(*self.cfg.init_state.ang_vel))
+        apply_material(self._mat, body)
 
         self._body = body
         sim.add(self._body)
@@ -70,13 +71,13 @@ class RigidBody(AssetBase, ABC):
     def _create_visual(self) -> None:
         node = agxOSG.createVisual(self._body, root())
         r, g, b = self.cfg.color
+
         if self.cfg.texture_file:
             agxOSG.setDiffuseColor(node, agx.Vec4f(1.0, 1.0, 1.0, 1.0))
-            texture_file = os.path.abspath(self.cfg.texture_file)
             scale_u, scale_v = self.cfg.texture_scale
             agxOSG.setTexture(
                 node,
-                texture_file,
+                self.cfg.texture_file,
                 self.cfg.texture_repeat,
                 agxOSG.DIFFUSE_TEXTURE,
                 scale_u,
@@ -84,6 +85,7 @@ class RigidBody(AssetBase, ABC):
             )
         else:
             agxOSG.setDiffuseColor(node, agx.Vec4f(r, g, b, 1.0))
+
         if self.cfg.cm_frame_visual:
             agxOSG.createAxes(self._body, self._body.getCmFrame().getLocalMatrix(), root(), 1)
 
@@ -141,9 +143,13 @@ class MeshRigidBody(RigidBody):
         mesh_shape = self._build_trimesh_shape(mesh_file, visual_mesh_file, self.cfg.scale)
         return agxCollide.Geometry(mesh_shape)
 
-    def _build_trimesh_shape(self, mesh_file: str, visual_mesh_file: str, scale: tuple[float, float, float]) -> agxCollide.Trimesh:
+    def _build_trimesh_shape(
+        self, mesh_file: str, visual_mesh_file: str, scale: tuple[float, float, float]
+    ) -> agxCollide.Trimesh:
         m = agx.Matrix3x3(agx.Vec3(*scale))
-        mesh: agxCollide.Trimesh = agxUtil.createTrimesh(mesh_file, agxCollide.Trimesh.REMOVE_DUPLICATE_VERTICES, m, agx.Vec3())
+        mesh: agxCollide.Trimesh = agxUtil.createTrimesh(
+            mesh_file, agxCollide.Trimesh.REMOVE_DUPLICATE_VERTICES, m, agx.Vec3()
+        )
         render_data = agxUtil.createRenderData(visual_mesh_file, m, agx.Vec3())
         mesh.setRenderData(render_data)
         return mesh

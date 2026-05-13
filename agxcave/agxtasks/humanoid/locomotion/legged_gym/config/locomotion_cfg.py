@@ -24,6 +24,8 @@ from agxcave.agxtasks.humanoid.locomotion.legged_gym.mdp import curriculums
 from agxcave.agxtasks.humanoid.locomotion.legged_gym.mdp import events
 
 from agxcave.agxenvs.assets.rigid_body_cfg import BoxRigidBodyCfg
+from agxcave.agxenvs.scene.scene_decorator_cfg import SceneDecoratorCfg
+
 
 
 
@@ -41,6 +43,12 @@ class SceneCfg(InteractiveSceneCfg):
         up=(0.0, 0.0, 1.0),
     )
     
+    scene_decorator = SceneDecoratorCfg(
+    background_colour=(0.58, 0.74, 0.92, 1.0),  # soft sky blue
+    enable_logo=False,
+    enable_shadows=False,
+    )
+
     # Spawn the robot using our custom blueprint!
     robot = UnitreeH1Cfg()
 
@@ -51,7 +59,7 @@ class SceneCfg(InteractiveSceneCfg):
         name="ground",
         size=(50.0, 50.0, 0.1),
         motion_control="static",
-        material_name="FloorMaterial",
+        material_name="UnitreeH1.FloorMaterial",
         color=(0.48, 0.40, 0.28),
         texture_file="agxcave/agxenvs/assets/textures/grid_floor.png",
         texture_scale=(50.0, 50.0),
@@ -146,7 +154,7 @@ class CommandsCfg:
 
 @configclass
 class EventsCfg:
-    """Randomizations and reset-time task state."""
+    """Randomization and reset-time task state."""
     reset_gait_phase = EventTermCfg(
         func=events.reset_gait_phase,
         mode="reset",
@@ -167,7 +175,8 @@ class RewardsCfg:
         params={
             "robot_cfg": SceneEntityCfg("robot"),
             "command_name": "base_velocity",
-            "sigma": 0.25
+            "x_sigma": 0.25,
+            "y_sigma": 0.05,
         }
     )
     
@@ -177,7 +186,7 @@ class RewardsCfg:
         params={
             "robot_cfg": SceneEntityCfg("robot"),
             "command_name": "base_velocity",
-            "sigma": 0.25
+            "sigma": 0.05
         }
     )
     
@@ -387,7 +396,7 @@ class LocomotionEnvCfg(ManagerBasedEnvCfg):
     """THE MASTER MANIFEST: Ties all configurations together."""
     
     # Simulation physics loop timing (Matches Omar's 500Hz sim / 50Hz control)
-    sim: SimulationCfg = SimulationCfg(dt=0.002, headless=False, render_mode=None)
+    sim: SimulationCfg = SimulationCfg(dt=0.002, headless=False, render_mode="human")
     decimation: int = 10
     
     # Inject all the manager classes

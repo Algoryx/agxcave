@@ -15,10 +15,11 @@ from typing import Sequence
 # 1. LINEAR VELOCITY TRACKING
 # ---------------------------------------------------------
 def tracking_lin_vel(
-    env: ManagerBasedEnv, 
-    robot_cfg: SceneEntityCfg = SceneEntityCfg("robot"), 
-    command_name: str = "base_velocity", 
-    sigma: float = 0.25
+    env: ManagerBasedEnv,
+    robot_cfg: SceneEntityCfg = SceneEntityCfg("robot"),
+    command_name: str = "base_velocity",
+    x_sigma: float = 0.25,
+    y_sigma: float = 0.05,
 ) -> torch.Tensor:
     robot: UnitreeH1 = env.scene.assets[robot_cfg.name]
     pelvis = robot.ref_body
@@ -29,8 +30,10 @@ def tracking_lin_vel(
     command = env.command_manager.get_command(command_name)
     target_vel_xy = command[:2]
     
-    error = torch.sum(torch.square(target_vel_xy - local_vel_xy))
-    return torch.exp(-error / sigma)
+    x_error = torch.square(target_vel_xy[0] - local_vel_xy[0])
+    y_error = torch.square(target_vel_xy[1] - local_vel_xy[1])
+    return torch.exp(-x_error / x_sigma - y_error / y_sigma)
+
 
 # ---------------------------------------------------------
 # 2. ANGULAR VELOCITY TRACKING (YAW)

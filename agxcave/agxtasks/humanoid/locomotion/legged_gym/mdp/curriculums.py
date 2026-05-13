@@ -29,7 +29,7 @@ class walking_curriculum(ManagerTermBase):
         truncated = bool(env.extras.get("truncated", False))
         episode_length = int(env.extras.get("episode_length", 0))
 
-        # Match Omar's intent: only level up when the robot survives the full episode.
+        # only level up when the robot survives the full episode.
         # We keep >= 2000 as a relaxed sanity check rather than a brittle exact equality.
         if curriculum_enabled and truncated and episode_length >= 2000:
             ep_sums = getattr(env.reward_manager, "_episode_sums", {})
@@ -38,7 +38,7 @@ class walking_curriculum(ManagerTermBase):
                 weight = env.reward_manager.get_term_cfg("tracking_lin_vel").weight
 
                 # RewardManager stores episode sums multiplied by dt, so divide by
-                # (episode_length * step_dt) to recover Omar's mean per-step reward.
+                # (episode_length * step_dt) to recover mean per-step reward.
                 mean_tracking_rew = ep_sums["tracking_lin_vel"] / (episode_length * env.step_dt)
                 reward_threshold = self.curriculum_threshold * weight
 
