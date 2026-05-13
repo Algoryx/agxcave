@@ -25,13 +25,7 @@ parser.add_argument(
 )
 
 args = parser.parse_args()
-
-if args.headless:
-    render_mode = None
-else:
-    render_mode = "human"
-
-cfg = parse_env_cfg(args.task, device="cpu", headless=args.headless, render_mode=render_mode)
+cfg = parse_env_cfg(args.task, device="cpu", headless=args.headless)
 env = gym.make(args.task, cfg=cfg, agx_args=args.agx_args)
 
 for ep in range(args.num_episodes):

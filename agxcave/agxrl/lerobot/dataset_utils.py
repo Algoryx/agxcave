@@ -210,7 +210,7 @@ def create_env(
     Assumes the task registers a teleoperation config entry point.
     """
     logger.info("Creating environment: %s", task)
-    cfg = parse_env_cfg(task, device="cpu", headless=False, render_mode="human")
+    cfg = parse_env_cfg(task, device="cpu", headless=False)
 
     if control == "human":
         if teleop_device is None:

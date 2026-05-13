@@ -139,7 +139,6 @@ def main(env_cfg, agent_cfg):
         raise FileNotFoundError(f"Model file not found: {model_path}")
 
     env_cfg.sim.headless = args_cli.headless
-    env_cfg.sim.render_mode = None if args_cli.headless else "human"
 
     agx_args = list(args_cli.agx_args) if args_cli.agx_args else []
     if args_cli.video:
@@ -151,7 +150,7 @@ def main(env_cfg, agent_cfg):
         if "--videoName" not in agx_args:
             agx_args.extend(["--videoName", video_path])
 
-    render_mode = env_cfg.sim.render_mode
+    render_mode = None if env_cfg.sim.headless else "human"
     env = SubprocSafeRlWrapper(
         [make_env(task_name, env_cfg, render_mode, agx_args)],
         cfg=env_cfg,

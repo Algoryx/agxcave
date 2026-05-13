@@ -51,7 +51,7 @@ args_cli = parser.parse_args(original_argv[1:])
 @hydra_task_config(task_name, "sb3_cfg_entry_point")
 def main(env_cfg, agent_cfg):
     env_cfg.sim.headless = False
-    cfg = parse_env_cfg(task_name, device="cpu", headless=False, render_mode="human")
+    cfg = parse_env_cfg(task_name, device="cpu", headless=False)
 
     # Construct paths from simplified arguments
     folder_name = task_name_to_folder(task_name)

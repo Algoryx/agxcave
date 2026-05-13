@@ -47,7 +47,7 @@ if args.video:
         agx_args.extend(["--videoName", video_path])
 
 # Create environment configuration
-cfg = parse_env_cfg(args.task, device="cpu", headless=False, render_mode="human")
+cfg = parse_env_cfg(args.task, device="cpu", headless=False)
 
 # Load teleoperation config from registry
 task_spec = gym.spec(args.task)
