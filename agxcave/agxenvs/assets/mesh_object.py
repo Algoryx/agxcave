@@ -142,12 +142,22 @@ class MeshObject(AssetBase):
         euler = agx.EulerAngles(roll, pitch, yaw)
         self._body.setCmRotation(euler)
 
-    def set_zero_velocity(self) -> None:
-        """
-        Zero out both linear and angular velocities so the body remains at rest.
-        """
-        self._body.setVelocity(agx.Vec3(0.0, 0.0, 0.0))
-        self._body.setAngularVelocity(agx.Vec3(0.0, 0.0, 0.0))
+    def set_root_pose(
+        self,
+        pos: tuple[float, float, float],
+        rot: tuple[float, float, float, float],
+    ) -> None:
+        agx_pos = agx.Vec3(*pos)
+        self._body.setCmPosition(agx_pos)
+        self._body.setCmRotation(agx.Quat(*rot))
+
+    def set_root_velocity(
+        self,
+        lin_vel: tuple[float, float, float],
+        ang_vel: tuple[float, float, float],
+    ) -> None:
+        self._body.setVelocity(agx.Vec3(*lin_vel))
+        self._body.setAngularVelocity(agx.Vec3(*ang_vel))
 
     def set_pose(self, x: float, y: float, z: float, roll: float, pitch: float, yaw: float) -> None:
         """
@@ -157,7 +167,7 @@ class MeshObject(AssetBase):
         """
         self.set_orientation(roll, pitch, yaw)
         self.set_position(x, y, z)
-        self.set_zero_velocity()
+        self.set_root_velocity((0.0, 0.0, 0.0), (0.0, 0.0, 0.0))
 
     def _create_visual(self):
         """Attach an OSG node to visualize this body, then color it."""

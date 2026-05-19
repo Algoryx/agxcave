@@ -1,0 +1,4 @@
+CustomGripper:
+    finger_1 is Panda.Assets.Finger
+    finger_2 is Panda.Assets.Finger
+    finger_3 is Panda.Assets.Finger

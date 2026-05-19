@@ -84,6 +84,21 @@ class JointAction(ActionTerm):
             self._processed_actions = torch.clamp(self._processed_actions, min=self._clip[:, 0], max=self._clip[:, 1])
 
 
+class JointPositionAction(JointAction):
+    """
+    Joint action term that applies the processed actions to the articulation's joints as position
+    commands.
+    """
+
+    cfg: actions_cfg.JointPositionActionCfg
+    """The configuration of the action term."""
+
+    def apply_actions(self):
+        joint_action = {jname: float(val) for jname, val in zip(self._joints, self._processed_actions)}
+        # set joint velocity targets
+        self._asset.set_joint_position_target(joint_action)
+
+
 class JointVelocityAction(JointAction):
     """
     Joint action term that applies the processed actions to the articulation's joints as velocity

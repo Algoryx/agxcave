@@ -3,6 +3,7 @@ from importlib.metadata import entry_points
 from .registry import AGXCAVE_NAMESPACE, agxcave_task_id, get_registered_task_ids, iter_registered_task_specs
 from .excavator import *
 from .forwarder import *
+from .Franka import *
 
 
 # This discovers external "task providers".
