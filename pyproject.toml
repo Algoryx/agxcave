@@ -24,6 +24,7 @@ dependencies = [
 
 [project.scripts]
 agxcave = "agxcave.cli.cli:main"
+create-agxcave-project = "agxcave.cli.create_project_cli:main"
 
 [project.optional-dependencies]
 learn = [
@@ -58,7 +59,14 @@ where = ["."]
 include = ["agxcave*"]
 
 [tool.setuptools.package-data]
-"agxcave" = ["**/*.openplx", "**/*.agx", "**/*.obj", "**/*.mtl", "**/*.yaml"]
+"agxcave" = [
+    "**/*.openplx",
+    "**/*.agx",
+    "**/*.obj",
+    "**/*.mtl",
+    "**/*.yaml",
+    "**/*.template",
+]
 
 [build-system]
 requires = ["setuptools>=61.0"]
