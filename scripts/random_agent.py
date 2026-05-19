@@ -9,9 +9,7 @@ logging.basicConfig(level=logging.INFO, force=True)
 logger = logging.getLogger(__name__)
 
 parser = argparse.ArgumentParser()
-parser.add_argument(
-    "--task", type=str, required=True, help="Name of the gym environment (e.g., AgxCave-Rock-Capturing-v0)"
-)
+parser.add_argument("--task", type=str, required=True, help="Name of the task (e.g., agxcave/Rock-Capturing-v0)")
 parser.add_argument("--num_episodes", type=int, default=5, help="Number of episodes to run")
 parser.add_argument("--headless", action="store_true", default=False, help="Run in headless mode")
 parser.add_argument(
@@ -25,13 +23,7 @@ parser.add_argument(
 )
 
 args = parser.parse_args()
-
-if args.headless:
-    render_mode = None
-else:
-    render_mode = "human"
-
-cfg = parse_env_cfg(args.task, device="cpu", headless=args.headless, render_mode=render_mode)
+cfg = parse_env_cfg(args.task, device="cpu", headless=args.headless)
 env = gym.make(args.task, cfg=cfg, agx_args=args.agx_args)
 
 for ep in range(args.num_episodes):

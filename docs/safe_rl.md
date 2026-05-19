@@ -12,7 +12,7 @@ Train a Safe RL agent using the `scripts/reinforcement_learning/saferl/train.py`
 
 ```bash
 python scripts/reinforcement_learning/saferl/train.py \
-    --task AgxCave-Excavator-Reach-Easy-v0 \
+    --task agxcave/Excavator-Reach-Easy-v0 \
     --algorithm ppo \
     --headless \
     --num_envs 16 \
@@ -24,7 +24,7 @@ python scripts/reinforcement_learning/saferl/train.py \
 
 ```bash
 python scripts/reinforcement_learning/saferl/train.py \
-    --task AgxCave-Excavator-Reach-Easy-v0 \
+    --task agxcave/Excavator-Reach-Easy-v0 \
     --algorithm sac \
     --headless \
     --num_envs 16 \
@@ -36,7 +36,7 @@ python scripts/reinforcement_learning/saferl/train.py \
 
 **Basic Settings**
 
-- `--task`: Environment name (e.g., `AgxCave-Excavator-Reach-Easy-v0`)
+- `--task`: Task name (e.g., `agxcave/Excavator-Reach-Easy-v0`)
 - `--algorithm`: RL algorithm — `ppo` or `sac` (default: `ppo`)
 - `--headless`: Run without graphics for faster training
 - `--num_envs`: Number of parallel environments (default from config, **recommended: 16+**)
@@ -78,7 +78,7 @@ Evaluate a trained Safe RL policy using `scripts/reinforcement_learning/saferl/p
 
 ```bash
 python scripts/reinforcement_learning/saferl/play.py \
-    --task AgxCave-Excavator-Reach-Easy-v0 \
+    --task agxcave/Excavator-Reach-Easy-v0 \
     --algorithm ppo \
     --load_run 2026-03-05_13-34-25 \
     --num_episodes 5 \
@@ -89,7 +89,7 @@ python scripts/reinforcement_learning/saferl/play.py \
 
 ```bash
 python scripts/reinforcement_learning/saferl/play.py \
-    --task AgxCave-Excavator-Reach-Easy-v0 \
+    --task agxcave/Excavator-Reach-Easy-v0 \
     --algorithm sac \
     --load_run 2026-03-05_13-34-25 \
     --num_episodes 5 \
@@ -100,7 +100,7 @@ python scripts/reinforcement_learning/saferl/play.py \
 
 **Required**
 
-- `--task`: Environment name (e.g., `AgxCave-Excavator-Reach-Easy-v0`)
+- `--task`: Task name (e.g., `agxcave/Excavator-Reach-Easy-v0`)
 - `--algorithm`: Algorithm used during training — `ppo` or `sac` (default: `ppo`)
 - `--load_run`: Run timestamp directory (e.g., `2026-03-05_13-34-25`)
 

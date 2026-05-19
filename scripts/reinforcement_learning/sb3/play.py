@@ -35,7 +35,7 @@ def add_play_args(parser):
 def task_name_to_folder(task_name):
     if "Play" in task_name:  # remove play from task name if it exists
         task_name = task_name.replace("-Play", "")
-    name = task_name.replace("AgxCave-", "").replace("-v0", "")  # Remove AgxCave- prefix and -v0 suffix
+    name = task_name.rsplit("/", 1)[-1].rsplit("-v", 1)[0]
     name = name.lower().replace("-", "_")
     return f"{name}_sb3"  # Add sb3 suffix
 
@@ -51,7 +51,7 @@ args_cli = parser.parse_args(original_argv[1:])
 @hydra_task_config(task_name, "sb3_cfg_entry_point")
 def main(env_cfg, agent_cfg):
     env_cfg.sim.headless = False
-    cfg = parse_env_cfg(task_name, device="cpu", headless=False, render_mode="human")
+    cfg = parse_env_cfg(task_name, device="cpu", headless=False)
 
     # Construct paths from simplified arguments
     folder_name = task_name_to_folder(task_name)

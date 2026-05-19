@@ -6,6 +6,9 @@ from enum import Enum, auto
 import agx
 
 
+AGXActuator = agx.Motor1D | agx.LockController
+
+
 @dataclass
 class Affine:
     scale: float = 1.0
@@ -37,7 +40,7 @@ class JointState:
 @dataclass
 class AGXConstraints:
     main: agx.Constraint1DOF
-    actuator: agx.Motor1D | None
+    actuator: AGXActuator | None
     range: agx.RangeController | None
     lock: agx.LockController
 

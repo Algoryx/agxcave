@@ -176,7 +176,7 @@ class VideoEvalCallback(BaseCallback):
             from agxcave.agxrl.sb3.wrappers import EpisodeStatsWrapper
 
             # Create evaluation environment with GUI for video recording
-            cfg = parse_env_cfg(self.task_name, device="cpu", headless=False, render_mode="human")
+            cfg = parse_env_cfg(self.task_name, device="cpu", headless=False)
             # Note: We'll set video capture per evaluation, not here
             base_env = gym.make(self.task_name, cfg=cfg, render_mode="human")
             wrapped_env = EpisodeStatsWrapper(base_env)
@@ -251,7 +251,7 @@ class VideoEvalCallback(BaseCallback):
             from agxcave.agxrl.sb3.wrappers import EpisodeStatsWrapper
 
             # Create temporary evaluation environment with video recording
-            cfg = parse_env_cfg(self.task_name, device="cpu", headless=False, render_mode="human")
+            cfg = parse_env_cfg(self.task_name, device="cpu", headless=False)
             logger.info(f"Creating environment with video capture: {video_path}")
             logger.info(f"AGX args: {agx_args}")
             base_env = gym.make(self.task_name, cfg=cfg, render_mode="human", agx_args=agx_args)

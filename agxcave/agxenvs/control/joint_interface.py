@@ -37,6 +37,7 @@ class JointInterface(agxSDK.StepEventListener):
             sim,
             articulation,
             self._cfg.joint_names,
+            self._cfg.plx_cfg.read_mode,
         )
 
         self._joints = {j.name: j for j in joints}
@@ -44,7 +45,11 @@ class JointInterface(agxSDK.StepEventListener):
         self._prism_joints = {j.name: j for j in joints if j.kind is JointType.PRISMATIC}
         self._actuated_joints = {j.name: j for j in joints if j.constraints.actuator is not None}
 
-        self._controllers = build_controllers(self.joints.values(), self.signals, self._cfg)
+        self._controllers = build_controllers(
+            self.joints.values(),
+            self.signals,
+            self._cfg,
+        )
 
     def __repr__(self) -> str:
         return (

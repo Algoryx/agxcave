@@ -43,7 +43,7 @@ Example Usage:
     suite.add_algorithm('SAC', sac_model)
     suite.add_algorithm('Random', lambda obs: env.action_space.sample())
 
-    results = suite.run_benchmark(lambda: gym.make('AgxCave-Rock-Capturing-v0'))
+    results = suite.run_benchmark(lambda: gym.make('agxcave/Rock-Capturing-v0'))
     suite.generate_report('benchmark_report.txt')
 
     # Real-time metrics collection during training

@@ -15,7 +15,7 @@
 source /opt/Algoryx/AGX-2.40.1.1/setup_env.bash
 ```
 
-### 2a) Create and activatate a Python venv using uv (recommended - very fast!)
+### 2a) Create and activate a Python venv using uv (recommended - very fast!)
 ```bash
 # Use the same python version as AGX (check with agxViewer --version)
 uv python pin 3.xx
@@ -100,13 +100,13 @@ agxcave list-tasks
 Use the `random-agent` subcommand to sample random actions in an environment:
 
 ```bash
-agxcave random-agent AgxCave-Rock-Capturing-v0 --num_episodes 3
+agxcave random-agent agxcave/Rock-Capturing-v0 --num_episodes 3
 ```
 
 Run headless:
 
 ```bash
-agxcave random-agent AgxCave-Rock-Capturing-v0 --num_episodes 3 --headless
+agxcave random-agent agxcave/Rock-Capturing-v0 --num_episodes 3 --headless
 ```
 
 ### Train an SB3 agent
@@ -115,7 +115,7 @@ The `train` subcommand currently trains a Stable-Baselines3 PPO agent:
 
 ```bash
 agxcave train \
-  AgxCave-Rock-Capturing-v0 \
+  agxcave/Rock-Capturing-v0 \
   --headless \
   --logger wandb \
   --num_envs 8 \
@@ -144,7 +144,7 @@ Use the `play` subcommand to evaluate or visualize a trained PPO policy:
 
 ```bash
 agxcave play \
-  AgxCave-Rock-Capturing-v0 \
+  agxcave/Rock-Capturing-v0 \
   2025-09-01_10-31-06 \
   --checkpoint final
 ```
@@ -153,7 +153,7 @@ To load an intermediate checkpoint instead of the final model:
 
 ```bash
 agxcave play \
-  AgxCave-Rock-Capturing-v0 \
+  agxcave/Rock-Capturing-v0 \
   2025-09-01_10-31-06 \
   --checkpoint 1120000
 ```
@@ -174,7 +174,7 @@ The `train` and `play` commands also support Hydra config selection:
 
 ```bash
 agxcave train \
-  AgxCave-Rock-Capturing-v0 \
+  agxcave/Rock-Capturing-v0 \
   --hydra_config conf/sweeps/rock_capture
 ```
 
@@ -182,7 +182,7 @@ or equivalently:
 
 ```bash
 agxcave train \
-  AgxCave-Rock-Capturing-v0 \
+  agxcave/Rock-Capturing-v0 \
   --hydra_config_path conf/sweeps \
   --hydra_config_name rock_capture
 ```
@@ -202,7 +202,7 @@ Example:
 
 ```bash
 agxcave play \
-  AgxCave-Rock-Capturing-v0 \
+  agxcave/Rock-Capturing-v0 \
   2025-09-01_10-31-06 \
   -- --captureVideo 1
 ```
@@ -233,7 +233,7 @@ Run teleoperation while capturing video:
 
 ```bash
 python scripts/teleoperation_agent.py \
-    --task AgxCave-Rock-Capturing-v0 \
+    --task agxcave/Rock-Capturing-v0 \
     --device joystick \
     --num_episodes 3 \
     --video
@@ -242,7 +242,7 @@ python scripts/teleoperation_agent.py \
 Run the random agent headless:
 ```bash
 python scripts/random_agent.py \
-    --task AgxCave-Rock-Capturing-v0 \
+    --task agxcave/Rock-Capturing-v0 \
     --num_episodes 3 \
     --headless
 ```
@@ -260,7 +260,7 @@ Train an RL agent on the Rock-Capturing environment:
 
 ```bash
 python scripts/reinforcement_learning/sb3/train.py \
-  --task AgxCave-Rock-Capturing-v0 \
+  --task agxcave/Rock-Capturing-v0 \
   --headless \
   --logger wandb \
   --num_envs 16 \
@@ -273,7 +273,7 @@ python scripts/reinforcement_learning/sb3/train.py \
 
 **Basic Settings**
 
-- `--task`: Environment name (e.g., `AgxCave-Rock-Capturing-v0`)
+- `--task`: Task name (e.g., `agxcave/Rock-Capturing-v0`)
 - `--headless`: Run without graphics for faster training
 - `--num_envs`: Number of parallel environments (default: 1, **recommended: 16+** for optimal performance)
 - `--device`: Compute device (`cpu`, `cuda`, or `auto`)
@@ -298,7 +298,7 @@ Evaluate your trained policy:
 
 ```bash
 python scripts/reinforcement_learning/sb3/play.py \
-  --task AgxCave-Rock-Capturing-Easy-v0 \
+  --task agxcave/Rock-Capturing-Easy-v0 \
   --load_run 2025-09-01_10-31-06 \
   --checkpoint 1120000 \
   --video
@@ -336,7 +336,7 @@ A *Diffusion Policy* is a generative model that predicts actions by iteratively 
 To collect a dataset using human demonstrations via gamepad control:
 ```bash
 python scripts/imitation_learning/collect_dataset.py \
-    --task AgxCave-Trenching-Vision-Easy-v0 \
+    --task agxcave/Trenching-Vision-Easy-v0 \
     --dataset_id agx/teleop_trenching_vision \
     --teleop_device  joystick \
     --control human \
@@ -368,7 +368,7 @@ Training requires a GPU for reasonable speed, especially when using visual obser
 To evaluate or "play" a trained policy:
 ```bash
 python scripts/imitation_learning/play_diffusion.py \
-    --task AgxCave-Trenching-Vision-Easy-v0 \
+    --task agxcave/Trenching-Vision-Easy-v0 \
     --dataset_id agx/teleop_trenching_vision \
     --ckpt_dir outputs/lerobot/trenching_diffusion \
     -- --captureVideo 1

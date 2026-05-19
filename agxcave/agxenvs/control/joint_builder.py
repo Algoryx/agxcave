@@ -6,7 +6,8 @@ import logging
 import agx
 import agxSDK
 
-from agxcave.agxenvs.control.joint import Joint, JointType, AGXConstraints, Affine
+from agxcave.agxenvs.control.joint import Joint, JointType, AGXConstraints, Affine, AGXActuator
+from agxcave.agxenvs.assets.openplx_cfg import BundleReadMode, RoboticsReadMode
 
 if TYPE_CHECKING:
     from agxcave.agxenvs.assets import Articulation, ArticulationCfg
@@ -19,19 +20,20 @@ def build_joints(
     sim: agxSDK.Simulation,
     articulation: Articulation,
     joint_names: str | Sequence[str],
+    read_mode: BundleReadMode = RoboticsReadMode(),
 ) -> list[Joint]:
 
     cfg: ArticulationCfg = articulation.cfg
     scene = articulation.openplx_result.scene()
 
     if isinstance(joint_names, str):
-        joint_name = (joint_names,)
+        joint_names = (joint_names,)
     joints: list[Joint] = []
 
     for joint_name in joint_names:
         plx_joint_name = f"{cfg.plx_model_name}.{joint_name}"
 
-        constraint = find_agx_constraint_from(sim, joint_name, scene)
+        constraint = find_agx_constraint_from(sim, joint_name, scene, suffix=read_mode.main_suffix)
 
         hinge = constraint.asHinge()
         prism = constraint.asPrismatic()
@@ -45,8 +47,8 @@ def build_joints(
 
         c1dof = hinge or prism
 
-        agx_actuator = find_agx_actuator(sim, plx_joint_name)
-        range_controller = find_range(sim, plx_joint_name)
+        agx_actuator = find_agx_actuator(sim, plx_joint_name, suffix=read_mode.actuator_suffix)
+        range_controller = find_range(sim, plx_joint_name, suffix=read_mode.range_suffix)
 
         joint_scale = cfg.plx_cfg.joint_scale.get(joint_name, 1.0)
         joint_offset = cfg.plx_cfg.joint_offset.get(joint_name, 0.0)
@@ -97,15 +99,18 @@ def find_agx_actuator(
     sim: agxSDK.Simulation,
     base_name: str,
     suffix: str = ".actuator",
-) -> agx.Motor1D | None:
+) -> AGXActuator | None:
     act_name = f"{base_name}{suffix}"
     c1dof: agx.Constraint1DOF | None = sim.getConstraint1DOF(act_name)  # type: ignore
-
     if c1dof is None:
         logger.warning("No actuator with name %r in simulation", act_name)
         return None
 
-    return c1dof.getMotor1D()
+    actuator = c1dof.getMotor1D()
+    if actuator is not None:
+        return actuator
+
+    return c1dof.getLock1D()
 
 
 def find_range(

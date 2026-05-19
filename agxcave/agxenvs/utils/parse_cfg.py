@@ -44,12 +44,7 @@ def _resolve_entry_point(entry: str) -> Any:
 # --------------------------------------------------------------------------- #
 # Public API
 # --------------------------------------------------------------------------- #
-def parse_env_cfg(
-    task_name: str,
-    device: str | None = None,
-    headless: bool | None = None,
-    render_mode: str | None = None,
-) -> ManagerBasedEnvCfg:
+def parse_env_cfg(task_name: str, device: str | None = None, headless: bool | None = None) -> ManagerBasedEnvCfg:
     """
     Load the default cfg from `gym.registry` and override a few common flags.
 
@@ -96,8 +91,6 @@ def parse_env_cfg(
         cfg.sim.device = device
     if headless is not None and hasattr(cfg.sim, "headless"):
         cfg.sim.headless = headless
-    if render_mode is not None and hasattr(cfg.sim, "render_mode"):
-        cfg.sim.render_mode = render_mode
 
     return cfg
 

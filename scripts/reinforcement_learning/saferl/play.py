@@ -42,7 +42,12 @@ def add_play_args(parser):
     )
     parser.add_argument("--num_episodes", type=int, default=10, help="Number of episodes to evaluate")
     parser.add_argument("--device", type=str, default=None, help="Inference device (default: from agent config)")
-    parser.add_argument("--deterministic", action="store_true", default=False, help="Use deterministic policy")
+    parser.add_argument(
+        "--deterministic",
+        action=argparse.BooleanOptionalAction,
+        default=True,
+        help="Use deterministic policy. Disable with --no-deterministic.",
+    )
     parser.add_argument("--video", action="store_true", default=False, help="Record video")
     parser.add_argument("--headless", action="store_true", help="Run without viewer")
     parser.add_argument("agx_args", nargs=argparse.REMAINDER, help="Additional AGX arguments")
@@ -60,7 +65,7 @@ def get_task_and_clean_args():
         if arg == "--task" and i + 1 < len(original_argv):
             task_name = original_argv[i + 1]
             i += 2
-        elif arg in ["--deterministic", "--video", "--headless"]:
+        elif arg in ["--deterministic", "--no-deterministic", "--video", "--headless"]:
             i += 1
         elif arg in ["--load_run", "--checkpoint", "--num_episodes", "--device", "--algorithm"]:
             i += 2 if i + 1 < len(original_argv) else 1
@@ -99,8 +104,9 @@ class PolicyObsWrapper(gym.ObservationWrapper):
         return obs
 
 
-def make_env(task: str, env_cfg, render_mode: str | None, agx_args: list[str]):
+def make_env(task: str, env_cfg, agx_args: list[str]):
     def _init():
+        render_mode = None if env_cfg.sim.headless else "human"
         env = gym.make(task, cfg=env_cfg, render_mode=render_mode, agx_args=agx_args)
         env = PolicyObsWrapper(env)
         return env
@@ -139,7 +145,6 @@ def main(env_cfg, agent_cfg):
         raise FileNotFoundError(f"Model file not found: {model_path}")
 
     env_cfg.sim.headless = args_cli.headless
-    env_cfg.sim.render_mode = None if args_cli.headless else "human"
 
     agx_args = list(args_cli.agx_args) if args_cli.agx_args else []
     if args_cli.video:
@@ -151,9 +156,8 @@ def main(env_cfg, agent_cfg):
         if "--videoName" not in agx_args:
             agx_args.extend(["--videoName", video_path])
 
-    render_mode = env_cfg.sim.render_mode
     env = SubprocSafeRlWrapper(
-        [make_env(task_name, env_cfg, render_mode, agx_args)],
+        [make_env(task_name, env_cfg, agx_args)],
         cfg=env_cfg,
         clip_actions=getattr(agent_cfg, "clip_actions", None),
         use_subproc=False,
@@ -195,7 +199,7 @@ def main(env_cfg, agent_cfg):
 
     print(
         f"[eval] model={model_path}  algo={args_cli.algorithm.upper()}  device={device}"
-        f"  episodes={args_cli.num_episodes}"
+        f"  episodes={args_cli.num_episodes}  deterministic={args_cli.deterministic}"
     )
 
     episode_rewards, episode_lengths = [], []
@@ -210,7 +214,13 @@ def main(env_cfg, agent_cfg):
 
         while not done:
             with torch.no_grad():
-                action = policy.act_inference(obs_normalizer(obs))
+                normalized_obs = obs_normalizer(obs)
+                if args_cli.deterministic:
+                    action = policy.act_inference(normalized_obs)
+                elif args_cli.algorithm == "sac":
+                    action = policy.act(normalized_obs, deterministic=False)
+                else:
+                    action = policy.act(normalized_obs)
 
             try:
                 obs, reward, dones, info = env.step(action)

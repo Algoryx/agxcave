@@ -16,7 +16,13 @@ logger = logging.getLogger(__name__)
 def configure_parser(parser: argparse.ArgumentParser) -> argparse.ArgumentParser:
     parser.add_argument("task", type=str, default=None, help="Name of the task.")
     parser.add_argument("--headless", action="store_true", help="Run simulation in headless mode")
-    parser.add_argument("--num_episodes", type=int, default=10, help="Run simulation in headless mode")
+    parser.add_argument("--num_episodes", type=int, default=10, help="Number of episodes")
+    parser.add_argument(
+        "--render-interval",
+        type=int,
+        default=1,
+        help="How many simulation steps to do between renderings, 1 = every timestep, 0 = never",
+    )
     return parser
 
 
@@ -27,12 +33,8 @@ def main(args_namespace: argparse.Namespace):
     agx_args = list(args_namespace.agx_args) if getattr(args_namespace, "agx_args", None) else []
     if task is None:
         raise ValueError("You must provide task to run a random agent.")
-    if headless:
-        render_mode = None
-    else:
-        render_mode = "human"
-    render_mode = "human"
-    cfg = parse_env_cfg(task, device="cpu", headless=headless, render_mode=render_mode)
+    cfg = parse_env_cfg(task, device="cpu", headless=headless)
+    cfg.sim.render_interval = args_namespace.render_interval
     base_env = gym.make(task, cfg=cfg, agx_args=agx_args)
     env = EpisodeStatsWrapper(base_env)
     if not headless:
@@ -44,7 +46,7 @@ def main(args_namespace: argparse.Namespace):
         if exit_early:
             break
 
-        obs, info = env.reset()
+        _, info = env.reset()
         done = False
         total_reward = 0.0
         total_cost = 0.0
@@ -69,7 +71,7 @@ def main(args_namespace: argparse.Namespace):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser = configure_parser(parser)
-    cli_argv, agx_args = split_passthrough_args(sys.argv[1:])
+    cli_argv, agx_extra_args = split_passthrough_args(sys.argv[1:])
     args = parser.parse_args(cli_argv)
-    args.agx_args = agx_args
+    args.agx_args = agx_extra_args
     main(args_namespace=args)
