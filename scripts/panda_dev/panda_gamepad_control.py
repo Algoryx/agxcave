@@ -1,0 +1,54 @@
+"""
+INTERNAL DEV SCRIPT.
+Use this to validate direct gamepad control of the Franka Panda joints.
+"""
+
+import logging
+
+from agxPythonModules.utils.environment import application, init_app, simulation
+
+from agxcave.agxtasks.Franka.lift.config import SceneCfg as TableSceneCfg
+from agxcave.agxenvs.assets.Franka import FrankaPanda
+from agxcave.agxenvs.scene import InteractiveScene
+
+from scripts.excavator_model.joint_overlay import JointOverlay
+from scripts.panda_dev.gamepad_control import PandaGamepadController
+
+
+logging.basicConfig(level=logging.INFO, force=True)
+logger = logging.getLogger(__name__)
+
+
+def build_scene():
+
+    scene = InteractiveScene(TableSceneCfg(), sim=simulation(), app=application())
+    scene.reset()
+
+    robot: FrankaPanda = scene.get_asset("robot")  # type: ignore
+
+    control = PandaGamepadController(robot)
+    control.activate()
+
+    ji = robot.joint_interface
+
+    overlay = JointOverlay()
+    overlay.add_header("Gamepad rate cmd")
+    for joint_name in control.last_cmd:
+        overlay.add_line(joint_name, lambda joint_name=joint_name: control.last_cmd[joint_name])
+
+    overlay.add_blank()
+    overlay.add_header("Joint positions")
+    for joint_name in control.last_cmd:
+        overlay.add_line(joint_name, lambda joint_name=joint_name: ji.position(joint_name))
+
+    overlay.add_blank()
+    overlay.add_header("Target positions")
+    for joint_name in control.target_positions:
+        overlay.add_line(
+            joint_name,
+            lambda joint_name=joint_name: control.target_positions[joint_name],
+        )
+
+
+if __name__ == "__main__":
+    init = init_app(name="__main__", scenes=[(build_scene, "1")], autoStepping=True)

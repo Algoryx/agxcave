@@ -1,25 +1,36 @@
+from __future__ import annotations
+
 import random
+from typing import TYPE_CHECKING
 
 import torch
 
-from dataclasses import MISSING
+import agx
+from agxPythonModules.utils.environment import simulation
 
-from agxcave.agxenvs.utils.configclass import configclass
-from agxcave.agxenvs.managers.manager_term_cfg import CommandTermCfg
 from agxcave.agxenvs.managers.command_manager import CommandTerm
+
+if TYPE_CHECKING:
+    from agxcave.agxenvs import ManagerBasedEnv
+    from . import commands_cfg
 
 
 class UniformPositionCommand(CommandTerm):
     """Samples a random [x, y, z] target position each episode (or at fixed intervals).
 
     Writes ``env.reach_target_pos`` so that existing reward/termination functions
-    (``ee_position_tracking_reward``, ``ee_position_reached``, etc.) work without change.
+    (``ref_position_tracking_reward``, ``ref_position_reached``, etc.) work without change.
 
     When ``cfg.reached_threshold > 0``, a new target is immediately resampled each time
     the end-effector comes within that distance of the current target (Isaac Lab style).
     """
 
-    def __init__(self, cfg: "UniformPositionCommandCfg", env):
+    cfg: commands_cfg.UniformPositionCommandCfg
+
+    def __init__(self, cfg: commands_cfg.UniformPositionCommandCfg, env: ManagerBasedEnv):
+        sim = simulation()
+        self.frame: agx.ObserverFrame = sim.getObserverFrame(cfg.frame_name)  # type: ignore
+
         self._time_left: float = 0.0
         self._marker_frame = None
         self._num_reached: int = 0
@@ -49,12 +60,9 @@ class UniformPositionCommand(CommandTerm):
         self._move_marker()
 
     def _update_metrics(self) -> None:
-        robot = self._env.scene.assets.get("robot")
-        if robot is None:
-            return
-        ee_pos = robot.tool.tool_tip.getPosition()
-        ee_t = torch.tensor([ee_pos.x(), ee_pos.y(), ee_pos.z()], dtype=torch.float32, device=self.device)
-        dist = torch.norm(self._command.to(self.device) - ee_t)
+        ref_pos = self.frame.getPosition()
+        pos_t = torch.tensor([ref_pos.x(), ref_pos.y(), ref_pos.z()], dtype=torch.float32, device=self.device)
+        dist = torch.norm(self._command.to(self.device) - pos_t)
         self.metrics["ee_dist_to_target"] = dist
 
     def reset(self) -> dict:
@@ -79,7 +87,6 @@ class UniformPositionCommand(CommandTerm):
 
     def set_debug_vis(self, debug_vis: bool) -> None:
         try:
-            import agx
             import agxOSG
 
             if self._marker_frame is None:
@@ -96,8 +103,6 @@ class UniformPositionCommand(CommandTerm):
 
     def _move_marker(self) -> None:
         try:
-            import agx
-
             if self._marker_frame is None or self._command is None:
                 return
             pos = self._command.tolist()
@@ -106,11 +111,3 @@ class UniformPositionCommand(CommandTerm):
             self._marker_frame.setTransform(transform)
         except Exception:
             pass
-
-
-@configclass
-class UniformPositionCommandCfg(CommandTermCfg):
-    class_type: type = UniformPositionCommand
-    position_range: dict = MISSING
-    reached_threshold: float = 0.0
-    """Resample a new target when the EE comes within this distance (metres). 0 = disabled."""

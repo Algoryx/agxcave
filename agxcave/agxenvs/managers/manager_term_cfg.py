@@ -11,7 +11,6 @@ import torch
 from agxcave.agxenvs.utils.configclass import configclass
 from agxcave.agxenvs.utils.noise import NoiseCfg
 
-# --- Forward-reference glue for type checkers ---------------------------------
 if TYPE_CHECKING:
     from .scene_entity_cfg import SceneEntityCfg
     from .action_manager import ActionTerm
@@ -74,7 +73,7 @@ class CommandTermCfg:
     Generates high-level commands that are fed into lower-layer controllers.
     """
 
-    class_type: type["CommandTerm"] = MISSING
+    class_type: type[CommandTerm] = MISSING
     debug_vis: bool = False
     resampling_time_range: tuple = (float("inf"), float("inf"))
 

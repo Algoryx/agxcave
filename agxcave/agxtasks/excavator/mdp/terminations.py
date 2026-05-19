@@ -1,7 +1,3 @@
-# Karam Daaboul | daaboul@fzi.de
-# Viktor Wiberg | viktor.wiberg@algoryx.com
-
-
 import torch
 import numpy as np
 from agxcave.agxenvs.managers.scene_entity_cfg import SceneEntityCfg

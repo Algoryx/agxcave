@@ -1,7 +1,9 @@
+from dataclasses import MISSING
 from agxcave.agxenvs.utils.configclass import configclass
 from agxcave.agxenvs.managers.action_manager import ActionTerm, ActionTermCfg
 
 from . import joint_actions
+from . import binary_joint_actions
 from . import vehicle_actions
 
 
@@ -14,6 +16,11 @@ class JointActionCfg(ActionTermCfg):
 
 
 @configclass
+class JointPositionActionCfg(JointActionCfg):
+    class_type: type[ActionTerm] = joint_actions.JointPositionAction
+
+
+@configclass
 class JointVelocityActionCfg(JointActionCfg):
     class_type: type[ActionTerm] = joint_actions.JointVelocityAction
 
@@ -21,6 +28,19 @@ class JointVelocityActionCfg(JointActionCfg):
 @configclass
 class JointEffortActionCfg(JointActionCfg):
     class_type: type[ActionTerm] = joint_actions.JointEffortAction
+
+
+@configclass
+class BinaryJointActionCfg(ActionTermCfg):
+    class_type: type[ActionTerm] = binary_joint_actions.BinaryJointAction
+    joint_names: tuple[str, ...] | None = None
+    open_command: dict[str, float] = MISSING
+    close_command: dict[str, float] = MISSING
+
+
+@configclass
+class BinaryJointPositionActionCfg(BinaryJointActionCfg):
+    class_type: type[ActionTerm] = binary_joint_actions.BinaryJointPositionAction
 
 
 @configclass

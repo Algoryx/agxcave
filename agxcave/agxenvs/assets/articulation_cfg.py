@@ -37,8 +37,8 @@ class ArticulationCfg(AssetBaseCfg):
 
     class_type: type | _MISSING_TYPE = Articulation
 
-    plx_model_name: str | _MISSING_TYPE = MISSING
-    plx_cfg: OpenplxCfg | _MISSING_TYPE = MISSING
+    plx_model_name: str = MISSING
+    plx_cfg: OpenplxCfg = MISSING
 
     # joint names & defaults
     joint_names: tuple[str, ...] = ()
