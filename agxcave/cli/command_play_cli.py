@@ -71,8 +71,7 @@ def _print_command_bindings(command_cfg) -> None:
 
 def _run_command_play(env_cfg, agent_cfg, args_cli):
     env_cfg.sim.headless = False
-    env_cfg.sim.render_mode = "human"
-    env_cfg.sim.enable_graphics = True
+    env_cfg.sim.render_interval = 1
     env_cfg.scene.scene_decorator.font_size = 0.014
 
     command_play_cfg = _load_command_play_cfg(args_cli.task)
@@ -131,7 +130,6 @@ def _run_command_play(env_cfg, agent_cfg, args_cli):
     base_env = gym.make(
         args_cli.task,
         cfg=env_cfg,
-        render_mode="human",
         agx_args=agx_args,
     )
 

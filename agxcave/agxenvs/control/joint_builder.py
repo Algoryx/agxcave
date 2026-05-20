@@ -99,6 +99,9 @@ def find_agx_constraint_from(
 def find_agx_actuator(
     sim: agxSDK.Simulation,
     base_name: str,
+    # TODO: Temporary compatibility until !102 is merged. After OpenplxCfg supports
+    # read_mode=Physics3DReadMode(), use that on the asset config and remove the
+    # ".actuator" fallback.
     suffixes: tuple[str, ...] = ("_actuator", ".actuator"),
 ) -> agx.Motor1D | None:
     tried = []

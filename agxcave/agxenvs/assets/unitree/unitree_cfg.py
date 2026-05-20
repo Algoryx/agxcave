@@ -24,7 +24,11 @@ class UnitreeH1Cfg(ArticulationCfg):
     # AGXCave's flat terrain sits at z=0, so we spawn the robot above it explicitly.
     init_state = ArticulationCfg.InitialStateCfg(pos=(0.0, 0.0, 1.0742))
 
-    plx_cfg = OpenplxCfg(  
+    # TODO: After merging !102, import with:
+    # from agxcave.agxenvs.assets.openplx_cfg import OpenplxCfg, Physics3DReadMode
+    # Then add read_mode=Physics3DReadMode() here and remove the temporary actuator
+    # suffix fallback in joint_builder.py.
+    plx_cfg = OpenplxCfg(
         bundle_name="", # Or try None if "" doesn't work
         model_path=Path(__file__).parent / "openPLX/unitree_h1.openplx",
         signal_interface_name="rl_interface" 
