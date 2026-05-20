@@ -346,7 +346,7 @@ def main(args_namespace: argparse.Namespace):
         _train(args_namespace)
     finally:
         sys.argv = original_argv
-    print("exitinga")
+    print("Exiting")
 
 
 if __name__ == "__main__":
