@@ -2,10 +2,20 @@
 
 from __future__ import annotations
 
-import pygame
 import numpy as np
 
 from .teleop_base import TeleopDeviceBase
+
+_pygame = None
+
+# Only import pygame if Joystick is actually used
+def _load_pygame():
+    global _pygame
+    if _pygame is None:
+        import pygame
+
+        _pygame = pygame
+    return _pygame
 
 
 CROSS_BUTTON = 0
@@ -34,6 +44,7 @@ class JoystickControl(TeleopDeviceBase):
     """Human control with a joystick using state-based polling."""
 
     def _initialize_impl(self) -> None:
+        pygame = _load_pygame()
         pygame.init()
         if pygame.joystick.get_count() == 0:
             raise RuntimeError("No joystick detected - please connect a controller.")
@@ -55,6 +66,7 @@ class JoystickControl(TeleopDeviceBase):
         self._terminate_episode = False
 
     def get_action(self) -> np.ndarray:
+        pygame = _load_pygame()
         for evt in pygame.event.get():
             if evt.type == pygame.QUIT:
                 self._should_close = True
