@@ -182,15 +182,27 @@ class Articulation(AssetBase):
 
         return mass
 
-    def set_root_pose(self) -> None:
-        pos = self.cfg.init_state.pos
-        rot = self.cfg.init_state.rot
-
-        q = agx.Quat(*rot)
+    def set_root_pose(
+        self,
+        pos: tuple[float, float, float],
+        rot: tuple[float, float, float, float],
+    ) -> None:
         agx_pos = agx.Vec3(*pos)
+        agx_rot = agx.Quat(*rot)
 
-        self._assembly.setRotation(q)
+        self._assembly.setRotation(agx_rot)
         self._assembly.setPosition(agx_pos)
+
+    def set_root_velocity(
+        self,
+        lin_vel: tuple[float, float, float],
+        ang_vel: tuple[float, float, float],
+    ) -> None:
+        agx_lin_vel = agx.Vec3(*lin_vel)
+        agx_ang_vel = agx.Vec3(*ang_vel)
+        for body in self._bodies:
+            body.setVelocity(agx_lin_vel)
+            body.setAngularVelocity(agx_ang_vel)
 
     def set_joint_positions(
         self,

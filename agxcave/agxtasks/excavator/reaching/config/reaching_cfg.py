@@ -221,6 +221,7 @@ class TerminationsCfg:
 class CommandsCfg:
     # 1000 steps at 60Hz → ~16.67s; resample every ~5.56s → 3 goals per episode
     ee_pose = UniformPositionCommandCfg(
+        frame_name=f"{KOMATSU_EXCAVATOR_CFG.plx_model_name}.Bucket.G_ObserverBucketEdge",
         position_range={"x": (-2.0, 2.0), "y": (2.0, 6.0), "z": (0.3, 3.5)},
         resampling_time_range=(1000 / 60.0 / 3, 1000 / 60.0 / 3),
         reached_threshold=0.2,

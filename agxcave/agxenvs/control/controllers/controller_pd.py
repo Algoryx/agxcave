@@ -28,14 +28,8 @@ class IdealPDJointController(JointControllerBase):
 
     def __init__(self, cfg: JointControllerBaseCfg, joint: Joint, signal_alias: str):
         super().__init__(cfg, joint, signal_alias)
-        if self._cfg.stiffness is None:
-            self.stiffness = 0.0
-        else:
-            self.stiffness = self._cfg.stiffness
-        if self._cfg.damping is None:
-            self.damping = 0.0
-        else:
-            self.damping = self._cfg.damping
+        self.stiffness = self._cfg.stiffness if self._cfg.stiffness is not None else 0.0
+        self.damping = self._cfg.damping if self._cfg.damping is not None else 0.0
 
     def compute(self) -> float:
         state = self.joint.state
@@ -66,7 +60,8 @@ class ImplicitJointController(JointControllerBase):
         super().__init__(cfg, joint, signal_alias)
 
         actuator = self.joint.constraints.actuator
-        assert actuator is not None
+        if actuator is None:
+            raise ValueError(f"Missing actuator for joint {joint.name!r}")
 
         if self._cfg.stiffness is None:
             return

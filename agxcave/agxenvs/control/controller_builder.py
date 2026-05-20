@@ -3,8 +3,6 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Iterable
 
-import agx
-
 from agxcave.agxenvs.control.joint import Joint
 from agxcave.agxenvs.control.signals import Signals
 from .controllers import (
@@ -33,13 +31,9 @@ def build_controllers(
     mimic_specs: list[MimicSpec] = []
 
     for joint in joints:
-        if joint.constraints.actuator is None:
+        signal_alias = find_input_signal_from(signals, joint)
+        if signal_alias is None:
             continue
-
-        signal_alias = find_agx_actuator_input_from(
-            signals,
-            joint.constraints.actuator,
-        )
 
         controller_cfg = cfg.controllers.get(joint.name)
         if controller_cfg is None:
@@ -83,12 +77,19 @@ def _resolve_mimics(
     return controllers
 
 
-def find_agx_actuator_input_from(
+def find_input_signal_from(
     signals: Signals,
-    actuator: agx.Motor1D,
-    suffixes: tuple[str, ...] = ("_actuator", ".actuator"),
-) -> str:
-    actuator_name: str = actuator.getName()
+    joint: Joint,
+) -> str | None:
+    direct_alias = f"{joint.name}_input"
+    if direct_alias in signals.inputs:
+        return direct_alias
+
+    actuator = joint.constraints.actuator
+    if actuator is None:
+        return None
+
+    expected_tail = actuator.getName()
 
     for sig_string, sig in signals.inputs.items():
         sig_name = sig.getName()
@@ -101,7 +102,7 @@ def find_agx_actuator_input_from(
         if sig_suffix.startswith("enable"):
             continue
 
-        if actuator_name == actuator_part and any(actuator_part.endswith(sfx) for sfx in suffixes):
+        if actuator_part == expected_tail or actuator_part.endswith(f".{expected_tail}"):
             return sig_string
 
     raise ValueError(f"Actuator {actuator.getName()!r} without corresponding signal alias")

@@ -1,0 +1,29 @@
+PandaWithHand is Panda.Variants.ScenePandaWithTool:
+    panda becomes Panda.Variants.PlxPandaDetachedTool:
+        local_transform.position: {0, 0, 0}
+
+    hand is Panda.Assets.ThreeFingerGripper
+
+    hand_lock is Physics3D.Interactions.Lock:
+        connectors: [panda.panda_link7.panda_joint8_mc, hand.connector]
+
+    collision_group is Simulation.CollisionGroup:
+        systems: [hand]
+        bodies: [panda.panda_link7]
+
+    disable_collisions is Simulation.DisableCollisionPair:
+        group1: collision_group
+        group2: collision_group
+
+PandaWithHandTorqueControl is PandaWithHand:
+    panda becomes Panda.Variants.PlxPandaDetachedToolTorqueControl
+
+    signal_interface is Physics.Signals.SignalInterface:
+        enable: true
+        panda_joint1_input is Physics.Signals.Input: panda.panda_joint1_actuator.torque_input
+        panda_joint2_input is Physics.Signals.Input: panda.panda_joint2_actuator.torque_input
+        panda_joint3_input is Physics.Signals.Input: panda.panda_joint3_actuator.torque_input
+        panda_joint4_input is Physics.Signals.Input: panda.panda_joint4_actuator.torque_input
+        panda_joint5_input is Physics.Signals.Input: panda.panda_joint5_actuator.torque_input
+        panda_joint6_input is Physics.Signals.Input: panda.panda_joint6_actuator.torque_input
+        panda_joint7_input is Physics.Signals.Input: panda.panda_joint7_actuator.torque_input

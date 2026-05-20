@@ -125,6 +125,42 @@ def robot_joint_velocities(
     return torch.tensor(vals, device=env.device, dtype=torch.float32).unsqueeze(0)
 
 
+def joint_pos_rel(
+    env: ManagerBasedEnv,
+    asset_cfg: SceneEntityCfg,
+    joint_names: Sequence[str],
+) -> torch.Tensor:
+    if isinstance(joint_names, str):
+        raise TypeError(f"joint_names must be sequence of strings not {joint_names!r}")
+
+    asset = env.scene.assets[asset_cfg.name]
+    assert isinstance(asset, Articulation)
+
+    positions = asset.joint_interface.positions(joint_names)
+    default_positions = asset.cfg.init_state.joint_pos or {}
+    vals = [positions[jname] - default_positions.get(jname, 0.0) for jname in joint_names]
+
+    return torch.tensor(vals, device=env.device, dtype=torch.float32).unsqueeze(0)
+
+
+def joint_vel_rel(
+    env: ManagerBasedEnv,
+    asset_cfg: SceneEntityCfg,
+    joint_names: Sequence[str],
+) -> torch.Tensor:
+    if isinstance(joint_names, str):
+        raise TypeError(f"joint_names must be sequence of strings not {joint_names!r}")
+
+    asset = env.scene.assets[asset_cfg.name]
+    assert isinstance(asset, Articulation)
+
+    velocities = asset.joint_interface.velocities(joint_names)
+    default_velocities = asset.cfg.init_state.joint_vel or {}
+    vals = [velocities[jname] - default_velocities.get(jname, 0.0) for jname in joint_names]
+
+    return torch.tensor(vals, device=env.device, dtype=torch.float32).unsqueeze(0)
+
+
 def joint_effort_norm(
     env: ManagerBasedEnv,
     asset_cfg: SceneEntityCfg,

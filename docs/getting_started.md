@@ -15,7 +15,7 @@
 source /opt/Algoryx/AGX-2.40.1.1/setup_env.bash
 ```
 
-### 2a) Create and activatate a Python venv using uv (recommended - very fast!)
+### 2a) Create and activate a Python venv using uv (recommended - very fast!)
 ```bash
 # Use the same python version as AGX (check with agxViewer --version)
 uv python pin 3.xx

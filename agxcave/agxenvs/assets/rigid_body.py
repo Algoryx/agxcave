@@ -92,6 +92,27 @@ class RigidBody(AssetBase, ABC):
     def get_material(self, ref: str | None = None) -> agx.Material:
         return self._mat
 
+    def set_root_pose(
+        self,
+        pos: tuple[float, float, float],
+        rot: tuple[float, float, float, float],
+    ) -> None:
+
+        agx_pos = agx.Vec3(*pos)
+        agx_rot = agx.Quat(*rot)
+        self._body.setRotation(agx_rot)
+        self._body.setPosition(agx_pos)
+
+    def set_root_velocity(
+        self,
+        lin_vel: tuple[float, float, float],
+        ang_vel: tuple[float, float, float],
+    ) -> None:
+        agx_lin_vel = agx.Vec3(*lin_vel)
+        agx_ang_vel = agx.Vec3(*ang_vel)
+        self._body.setVelocity(agx_lin_vel)
+        self._body.setAngularVelocity(agx_ang_vel)
+
     def reset(self) -> None:
         self._body.setTransform(self._spawn_transform)
         self._body.setVelocity(agx.Vec3(*self.cfg.init_state.lin_vel))
