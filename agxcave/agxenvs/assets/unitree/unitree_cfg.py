@@ -4,7 +4,7 @@ from agxcave.agxenvs.utils.configclass import configclass
 from agxcave.agxenvs.assets import ArticulationCfg
 from agxcave.agxenvs.assets.unitree.unitree import UnitreeH1
 from agxcave.agxenvs.control.controllers import IdealPDJointControllerCfg
-from agxcave.agxenvs.assets.openplx_cfg import OpenplxCfg
+from agxcave.agxenvs.assets.openplx_cfg import OpenplxCfg, Physics3DReadMode
 
 
 # Matching Omar's 3 exact scenes from humanoid.openplx
@@ -24,16 +24,13 @@ class UnitreeH1Cfg(ArticulationCfg):
     # AGXCave's flat terrain sits at z=0, so we spawn the robot above it explicitly.
     init_state = ArticulationCfg.InitialStateCfg(pos=(0.0, 0.0, 1.0742))
 
-    # TODO: After merging !102, import with:
-    # from agxcave.agxenvs.assets.openplx_cfg import OpenplxCfg, Physics3DReadMode
-    # Then add read_mode=Physics3DReadMode() here and remove the temporary actuator
-    # suffix fallback in joint_builder.py.
-    plx_cfg = OpenplxCfg(
-        bundle_name="", # Or try None if "" doesn't work
-        model_path=Path(__file__).parent / "openPLX/unitree_h1.openplx",
-        signal_interface_name="rl_interface" 
-    )
 
+    plx_cfg = OpenplxCfg(
+        bundle_name="",
+        model_path=Path(__file__).parent / "openPLX/unitree_h1.openplx",
+        signal_interface_name="rl_interface",
+        read_mode=Physics3DReadMode(),
+    )
 
 
     joint_names: ClassVar[tuple[str, ...]] = (

@@ -22,7 +22,7 @@ class UnitreeH1(Articulation):
         self._assembly = self._openplx_result.assembly().get()
 
         # apply initial state from config
-        self.set_root_pose()
+        self.set_root_pose(self.cfg.init_state.pos, self.cfg.init_state.rot)
 
         # 2. Map the joints
         self.joint_interface = JointInterface(self)

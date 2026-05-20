@@ -78,24 +78,21 @@ def find_agx_constraint_from(
     sim: agxSDK.Simulation,
     joint_name: str,
     plx_scene,
-    suffixes: tuple[str, ...] = ("", ".mate"),
+    suffix: str = ".mate",
 ) -> agx.Constraint:
-    last_tried = []
+    plx_constraint_name = f"{joint_name}{suffix}"
+    plx_obj = plx_scene.getObject(plx_constraint_name)
 
-    for suffix in suffixes:
-        plx_constraint_name = f"{joint_name}{suffix}"
-        last_tried.append(plx_constraint_name)
+    if plx_obj is None:
+        raise KeyError(f"No plx object found for {plx_constraint_name!r}")
 
-        plx_obj = plx_scene.getObject(plx_constraint_name)
-        if plx_obj is None:
-            continue
+    constraint_name = plx_obj.getName()
+    constraint: agx.Constraint | None = sim.getConstraint(constraint_name)  # type: ignore
 
-        constraint_name = plx_obj.getName()
-        constraint: agx.Constraint | None = sim.getConstraint(constraint_name)  # type: ignore
-        if constraint is not None:
-            return constraint
+    if constraint is None:
+        raise KeyError(f"No constraint with name {constraint_name!r} in simulation")
 
-    raise KeyError(f"No constraint found for any of: {last_tried!r}")
+    return constraint
 
 
 def find_agx_actuator(
