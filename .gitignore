@@ -82,8 +82,7 @@ AGX.lic
 # Video
 *.mp4
 
-# datasets
+# application
 /datasets
-
-# private
 private/
+/Terrains
