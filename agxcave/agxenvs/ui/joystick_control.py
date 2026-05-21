@@ -8,6 +8,7 @@ from .teleop_base import TeleopDeviceBase
 
 _pygame = None
 
+
 # Only import pygame if Joystick is actually used for faster load time and to remove duplicate SDLApplication on macos
 def _load_pygame():
     global _pygame

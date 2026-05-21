@@ -76,13 +76,9 @@ def normalize_package_name(value: str) -> str:
     words = _words(_require_non_empty(value, "package name"))
     normalized = "_".join(words).lower()
     if not normalized:
-        raise ProjectCreationError(
-            "package name must contain at least one letter or digit."
-        )
+        raise ProjectCreationError("package name must contain at least one letter or digit.")
     if not normalized.isidentifier() or keyword.iskeyword(normalized):
-        raise ProjectCreationError(
-            f"package name {normalized!r} is not a valid Python identifier."
-        )
+        raise ProjectCreationError(f"package name {normalized!r} is not a valid Python identifier.")
     return normalized
 
 
@@ -90,27 +86,21 @@ def normalize_distribution_name(value: str) -> str:
     words = _words(_require_non_empty(value, "project name"))
     normalized = "-".join(words).lower()
     if not normalized:
-        raise ProjectCreationError(
-            "project name must contain at least one letter or digit."
-        )
+        raise ProjectCreationError("project name must contain at least one letter or digit.")
     return normalized
 
 
 def _title_identifier(value: str) -> str:
     words = _words(_require_non_empty(value, "project name"))
     if not words:
-        raise ProjectCreationError(
-            "project name must contain at least one letter or digit."
-        )
+        raise ProjectCreationError("project name must contain at least one letter or digit.")
     return "".join(part[:1].upper() + part[1:] for part in words)
 
 
 def _env_label(value: str) -> str:
     words = _words(_require_non_empty(value, "task name"))
     if not words:
-        raise ProjectCreationError(
-            "task name must contain at least one letter or digit."
-        )
+        raise ProjectCreationError("task name must contain at least one letter or digit.")
     return "-".join(part[:1].upper() + part[1:] for part in words)
 
 
@@ -126,10 +116,7 @@ def default_env_id(project_name: str, task_name: str = DEFAULT_TASK_NAME) -> str
 def validate_env_id(env_id: str) -> str:
     env_id = _require_non_empty(env_id, "env id")
     if not ENV_ID_RE.fullmatch(env_id):
-        raise ProjectCreationError(
-            f"env id {env_id!r} must be non-empty and end with '-vN', "
-            "where N is an integer."
-        )
+        raise ProjectCreationError(f"env id {env_id!r} must be non-empty and end with '-vN', where N is an integer.")
     return env_id
 
 
@@ -139,9 +126,7 @@ def _agxcave_task_id_parts(env_id: str) -> tuple[str, int]:
     if "/" in base:
         namespace, task_id_name = base.split("/", 1)
         if namespace != AGXCAVE_NAMESPACE:
-            raise ProjectCreationError(
-                f"env id namespace must be {AGXCAVE_NAMESPACE!r}."
-            )
+            raise ProjectCreationError(f"env id namespace must be {AGXCAVE_NAMESPACE!r}.")
     else:
         task_id_name = base
     if not task_id_name:
@@ -159,9 +144,7 @@ def validate_training_algorithm(value: str) -> str:
     normalized = TRAINING_ALGORITHM_ALIASES.get(normalized, normalized)
     if normalized not in TRAINING_ALGORITHMS:
         choices = ", ".join(TRAINING_ALGORITHMS)
-        raise ProjectCreationError(
-            f"training algorithm {value!r} is not supported. Choose one of: {choices}."
-        )
+        raise ProjectCreationError(f"training algorithm {value!r} is not supported. Choose one of: {choices}.")
     return normalized
 
 
@@ -196,16 +179,12 @@ def _is_relative_to(path: Path, parent: Path) -> bool:
 
 def _project_paths(output_dir: Path, project_name: str) -> tuple[Path, Path]:
     if _has_path_separator(project_name):
-        raise ProjectCreationError(
-            "project_name must be a directory name, not an absolute path or nested path."
-        )
+        raise ProjectCreationError("project_name must be a directory name, not an absolute path or nested path.")
 
     resolved_output_dir = output_dir.expanduser().resolve(strict=False)
     project_dir = (resolved_output_dir / project_name).resolve(strict=False)
     if not _is_relative_to(project_dir, resolved_output_dir):
-        raise ProjectCreationError(
-            "project directory must stay inside output directory."
-        )
+        raise ProjectCreationError("project directory must stay inside output directory.")
     return resolved_output_dir, project_dir
 
 
@@ -229,13 +208,9 @@ def create_project_spec(
     config_module = f"{task_module}_cfg"
     config_class = _config_class_name(task_name)
     env_id = _canonical_agxcave_env_id(
-        env_id.strip()
-        if env_id is not None
-        else default_env_id(project_name, task_name)
+        env_id.strip() if env_id is not None else default_env_id(project_name, task_name)
     )
-    distribution_name = _validate_toml_string(
-        normalize_distribution_name(project_name), "project distribution name"
-    )
+    distribution_name = _validate_toml_string(normalize_distribution_name(project_name), "project distribution name")
     agxcave_url = _validate_toml_string(agxcave_url, "AGXCave URL")
     agxcave_ref = _validate_toml_string(agxcave_ref, "AGXCave ref")
     training_algorithm = validate_training_algorithm(training_algorithm)
@@ -364,9 +339,7 @@ def _render_readme(spec: ProjectSpec) -> str:
         environment setup, and full CLI documentation.
         """
     ).lstrip()
-    return readme.replace("{training_note}", training_note).replace(
-        "{training_section}", training_section
-    )
+    return readme.replace("{training_note}", training_note).replace("{training_section}", training_section)
 
 
 def _render_training_readme_note(spec: ProjectSpec) -> str:
@@ -418,15 +391,10 @@ def _render_root_package_init(spec: ProjectSpec) -> str:
 
 
 def _render_registration_kwargs(spec: ProjectSpec) -> str:
-    lines = [
-        f'"env_cfg_entry_point": f"{{CONFIG_BASE}}.{spec.config_module}:{spec.config_class}",'
-    ]
+    lines = [f'"env_cfg_entry_point": f"{{CONFIG_BASE}}.{spec.config_module}:{spec.config_class}",']
     if spec.training_algorithm == TRAINING_ALGORITHM_SB3_PPO:
         lines.append('"sb3_cfg_entry_point": f"{CONFIG_BASE}:sb3_ppo_cfg.yaml",')
-    lines.append(
-        '"teleoperation_cfg_entry_point": '
-        '"agxcave.agxtasks.excavator.teleoperation_cfg",'
-    )
+    lines.append('"teleoperation_cfg_entry_point": "agxcave.agxtasks.excavator.teleoperation_cfg",')
     return "\n".join(f"        {line}" for line in lines)
 
 
@@ -470,13 +438,9 @@ def _project_files(spec: ProjectSpec) -> dict[Path, str]:
         package_root / "__init__.py": _render_root_package_init(spec),
         package_root / f"{spec.config_module}.py": _render_env_config(spec),
         package_root / "mdp" / "__init__.py": _render_mdp_init(),
-        package_root / "mdp" / "observations.py": _render_mdp_placeholder(
-            "observations"
-        ),
+        package_root / "mdp" / "observations.py": _render_mdp_placeholder("observations"),
         package_root / "mdp" / "rewards.py": _render_mdp_placeholder("rewards"),
-        package_root / "mdp" / "terminations.py": _render_mdp_placeholder(
-            "terminations"
-        ),
+        package_root / "mdp" / "terminations.py": _render_mdp_placeholder("terminations"),
     }
     if spec.training_algorithm == TRAINING_ALGORITHM_SB3_PPO:
         files[package_root / "sb3_ppo_cfg.yaml"] = _render_agent_config(spec)
@@ -490,9 +454,7 @@ def _resolve_target(project_dir: Path, relative_path: Path) -> Path:
     project_dir = project_dir.resolve(strict=False)
     target = (project_dir / relative_path).resolve(strict=False)
     if not _is_relative_to(target, project_dir):
-        raise ProjectCreationError(
-            f"template path escapes project directory: {relative_path}"
-        )
+        raise ProjectCreationError(f"template path escapes project directory: {relative_path}")
     return target
 
 
@@ -505,9 +467,7 @@ def create_project(spec: ProjectSpec) -> Path:
     for relative_path, content in _project_files(spec).items():
         target = _resolve_target(spec.project_dir, relative_path)
         if target.exists() and target.is_dir():
-            raise ProjectCreationError(
-                f"cannot overwrite directory with file: {target}"
-            )
+            raise ProjectCreationError(f"cannot overwrite directory with file: {target}")
         target.parent.mkdir(parents=True, exist_ok=True)
         target.write_text(content, encoding="utf-8")
 
@@ -603,9 +563,7 @@ def _fill_interactive_args(
 
 
 def _parse_args(argv: list[str] | None = None) -> argparse.Namespace:
-    parser = argparse.ArgumentParser(
-        description="Create a standalone AGXCave project with a starter task."
-    )
+    parser = argparse.ArgumentParser(description="Create a standalone AGXCave project with a starter task.")
     parser.add_argument(
         "project_name",
         nargs="?",
