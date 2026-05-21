@@ -11,7 +11,7 @@ This step shows how to train the task and play the trained policy.
 To start the training with the default settings, run the following command:
 
 ```bash
-uv run agxcave train agxcave/PandaSandbox-Custom-Task-v0 --headless --num_envs 16 --device cuda --total_timesteps 100000 --log_reward_terms
+uv run agxcave train agxcave/PandaSandbox-Custom-Task-v0 --headless --num_envs 16 --device cuda --total_timesteps 100000
 ```
 
 The command will print the configuration for each environment, you can read this output to make sure that the configuration is correct. Then it will start training the policy which should take about a minute, depending on the speed of the computer.

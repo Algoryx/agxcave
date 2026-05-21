@@ -49,11 +49,6 @@ def configure_parser(parser: argparse.ArgumentParser | None = None) -> argparse.
     parser.add_argument("--device", type=str, default="cpu", choices=["cpu", "cuda"], help="Device to run training on.")
     parser.add_argument("--headless", action="store_true", help="Run simulation in headless mode.")
     parser.add_argument(
-        "--log_reward_terms",
-        action="store_true",
-        help="Log per-term episode reward breakdowns and curriculum values.",
-    )
-    parser.add_argument(
         "--render-interval",
         type=int,
         default=1,
@@ -228,10 +223,8 @@ def _run_sb3_training(env_cfg, agent_cfg, args_cli):
         callbacks.append(video_callback)
         print(f"Video evaluation enabled: every {eval_freq:,} steps, {video_episodes} episode(s) per eval")
 
-    if args_cli.log_reward_terms:
-        reward_callback = RewardBreakdownCallback(verbose=1)
-        callbacks.append(reward_callback)
-        print("Reward-term logging enabled.")
+    reward_callback = RewardBreakdownCallback(verbose=1)
+    callbacks.append(reward_callback)
     
     if args_cli.logger == "wandb" and wandb_run:
         wandb_callback = get_wandb_callback()
