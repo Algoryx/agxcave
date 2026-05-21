@@ -49,11 +49,6 @@ def configure_parser(parser: argparse.ArgumentParser | None = None) -> argparse.
     parser.add_argument("--device", type=str, default="cpu", choices=["cpu", "cuda"], help="Device to run training on.")
     parser.add_argument("--headless", action="store_true", help="Run simulation in headless mode.")
     parser.add_argument(
-        "--disable_graphics",
-        action="store_true",
-        help="Disable AGX graphics initialization for faster training when no cameras or rendering are needed.",
-    )
-    parser.add_argument(
         "--log_reward_terms",
         action="store_true",
         help="Log per-term episode reward breakdowns and curriculum values.",
@@ -108,11 +103,6 @@ def _run_sb3_training(env_cfg, agent_cfg, args_cli):
         "total_timesteps",
         agent_cfg.get("max_iterations", 1000) * agent_cfg.get("n_steps", 2048) * num_envs,
     )
-
-    use_normalize = args_cli.normalize
-    if use_normalize is None:
-        use_normalize = agent_cfg.get("normalize_obs", False)
-
 
     print(f"Training {args_cli.task} for {total_timesteps:,} timesteps with {num_envs} envs")
 
