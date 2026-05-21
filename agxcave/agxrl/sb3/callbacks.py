@@ -7,6 +7,8 @@
 
 import logging
 import os
+from itertools import compress
+
 import numpy as np
 import gymnasium as gym
 from stable_baselines3.common.callbacks import BaseCallback
@@ -40,6 +42,43 @@ class VecNormalizeCheckpointCallback(BaseCallback):
             else:
                 if self.verbose > 0:
                     logger.info(f"Saved model checkpoint: {model_path}.zip")
+
+        return True
+
+
+class RewardBreakdownCallback(BaseCallback):
+    """Logs per-term reward breakdowns and curriculum values."""
+
+    def __init__(self, verbose: int = 0):
+        super().__init__(verbose)
+
+    def _on_step(self) -> bool:
+        # There will be one info and done for each vectorized environment.
+        # We only collect statistics at the end of each episode (done=true).
+        for info in compress(self.locals["infos"], self.locals["dones"]):
+            # The EpisodeStatsWrapper adds the episode metadata if stepping the environment
+            # returns a done or truncated state. Otherwise the episode metadata is None.
+            episode = info.get("episode")
+
+            # EpisodeStatsWrapper has already aggregated the reward for each step in the episode.
+            reward_keys = [k for k in episode.keys() if k.startswith("reward_")]
+
+            for key in reward_keys:
+                term_name = key[len("reward_") :]
+                reward_value = float(episode[key])
+                episode_length = max(1, int(episode.get("l", 1)))
+
+                # Log the episode reward. (Multiple episodes finnishing in the same
+                # log dump interval are automatically averaged by `record_mean`.)
+                self.logger.record_mean(f"episode_reward/{term_name}", reward_value)
+
+                # Log the per step reward. This is useful for comparing episodes of different lengths.
+                self.logger.record_mean(f"episode_reward_per_step/{term_name}", reward_value / episode_length)
+
+            extras = info.get("extras", {})
+            for key, value in ((key, value) for key, value in extras.items() if key.startswith("Curriculum/")):
+                curriculum_value = float(value)
+                self.logger.record_mean(key, curriculum_value)
 
         return True
 

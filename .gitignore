@@ -50,6 +50,7 @@ wandb/
 *.log
 *.tmp
 *.bak
+Terrain/
 
 # OS files
 .DS_Store

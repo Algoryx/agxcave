@@ -18,7 +18,7 @@ from agxcave.agxrl.sb3 import (
     setup_wandb_logging,
     Sb3VecEnvWrapper,
 )
-from agxcave.agxrl.sb3.callbacks import VideoEvalCallback
+from agxcave.agxrl.sb3.callbacks import VideoEvalCallback, RewardBreakdownCallback
 from .hydra_cli_utils import add_hydra_args, build_hydra_argv, split_passthrough_args
 
 import agxcave.agxtasks  # noqa: F401 - task registration
@@ -223,6 +223,9 @@ def _run_sb3_training(env_cfg, agent_cfg, args_cli):
         callbacks.append(video_callback)
         print(f"Video evaluation enabled: every {eval_freq:,} steps, {video_episodes} episode(s) per eval")
 
+    reward_callback = RewardBreakdownCallback(verbose=1)
+    callbacks.append(reward_callback)
+    
     if args_cli.logger == "wandb" and wandb_run:
         wandb_callback = get_wandb_callback()
         if wandb_callback:
