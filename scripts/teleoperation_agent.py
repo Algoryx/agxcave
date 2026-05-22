@@ -13,7 +13,7 @@ logging.basicConfig(level=logging.INFO, force=True)
 logger = logging.getLogger(__name__)
 
 parser = argparse.ArgumentParser(description="AGX Cave Teleoperation Agent")
-parser.add_argument("--task", required=True, help="AGX task name (e.g., AgxCave-Rock-Capturing-Vision-v0)")
+parser.add_argument("--task", required=True, help="AGX task name (e.g., agxcave/Rock-Capturing-Vision-v0)")
 parser.add_argument(
     "--device",
     choices=["keyboard", "joystick"],
@@ -47,7 +47,7 @@ if args.video:
         agx_args.extend(["--videoName", video_path])
 
 # Create environment configuration
-cfg = parse_env_cfg(args.task, device="cpu", headless=False, render_mode="human")
+cfg = parse_env_cfg(args.task, device="cpu", headless=False)
 
 # Load teleoperation config from registry
 task_spec = gym.spec(args.task)

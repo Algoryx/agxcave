@@ -50,6 +50,7 @@ wandb/
 *.log
 *.tmp
 *.bak
+Terrain/
 
 # OS files
 .DS_Store
@@ -82,8 +83,7 @@ AGX.lic
 # Video
 *.mp4
 
-# datasets
+# application
 /datasets
-
-# private
 private/
+/Terrains

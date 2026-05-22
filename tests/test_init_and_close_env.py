@@ -1,7 +1,8 @@
+import sys
 import pytest
 import gymnasium as gym
 
-import agxcave.agxtasks  # noqa: F401 - task registration
+from agxcave.agxtasks import get_registered_task_ids
 from agxcave.agxenvs.utils.parse_cfg import parse_env_cfg
 
 try:
@@ -12,12 +13,7 @@ except Exception as exc:
         "Install AGX and ensure the environment is configured."
     ) from exc
 
-gym_envs = set(gym.registry.keys())
-registered_envs = set(gym.registry.keys())
-agxcave_envs = registered_envs - gym_envs
-if not agxcave_envs:
-    agxcave_envs = {env_id for env_id in registered_envs if env_id.startswith("AgxCave-")}
-AGXCAVE_ENV_IDS = sorted(agxcave_envs)
+AGXCAVE_ENV_IDS = sorted(get_registered_task_ids())
 
 if not AGXCAVE_ENV_IDS:
     pytest.skip("No AgxCave environments registered.", allow_module_level=True)
@@ -37,12 +33,20 @@ def _cleanup_simulation_context():
             pass
 
 
+# Ignoring warnings from numpy 2.2.6 on macos (Fixed in numpy 2.3.1 and later but we support python 3.10 so must stay on 2.2.x)
+if sys.platform == "darwin":
+    pytestmark = [
+        pytest.mark.filterwarnings("ignore:divide by zero encountered in matmul:RuntimeWarning"),
+        pytest.mark.filterwarnings("ignore:overflow encountered in matmul:RuntimeWarning"),
+        pytest.mark.filterwarnings("ignore:invalid value encountered in matmul:RuntimeWarning"),
+    ]
+
+
 @pytest.mark.parametrize("env_id", AGXCAVE_ENV_IDS)
 def test_init_and_close_env_smoke(env_id):
     try:
         cfg = parse_env_cfg(env_id, headless=True)
-        if hasattr(cfg.sim, "render_mode"):
-            cfg.sim.render_mode = None
+        cfg.sim.render_interval = 0
         env = gym.make(env_id, cfg=cfg)
     except Exception:
         _cleanup_simulation_context()

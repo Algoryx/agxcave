@@ -9,7 +9,6 @@ from stable_baselines3 import PPO
 from stable_baselines3.common.vec_env import DummyVecEnv, VecNormalize
 
 from agxcave.agxenvs.utils.hydra_utils import hydra_task_config
-from agxcave.agxenvs.utils.parse_cfg import parse_env_cfg
 from agxcave.agxrl.sb3.wrappers import EpisodeStatsWrapper, KeyBoardListenerWrapper
 from agxcave.agxenvs.sim.simulation_context import ExitException
 import agxcave.agxtasks  # noqa: F401 - task registration
@@ -34,13 +33,6 @@ def configure_parser(parser: argparse.ArgumentParser | None = None) -> argparse.
     parser.add_argument("--device", type=str, default="cpu", choices=["cpu", "cuda"], help="Device to run on.")
     add_hydra_args(parser)
     return parser
-
-
-def _construct_env(task_name: str, render_mode: str | None, headless: bool, agx_args: list[str]) -> DummyVecEnv:
-    cfg = parse_env_cfg(task_name, device="cpu", headless=headless, render_mode=render_mode)
-    base_env = gym.make(task_name, cfg=cfg, render_mode=render_mode, agx_args=agx_args)
-    wrapped_env = EpisodeStatsWrapper(base_env)
-    return DummyVecEnv([lambda: wrapped_env])
 
 
 def _agent_cfg_value(agent_cfg, key: str, default):
@@ -70,9 +62,8 @@ def _build_vec_normalized_env(env: DummyVecEnv, vec_normalize_path: str, agent_c
 
 
 def _run_play(env_cfg, agent_cfg, args_cli):
-    # override env_cfg to always create a window and use render_mode human with reasonable render_interval.
+    # override env_cfg to always create a window and use reasonable render_interval.
     env_cfg.sim.headless = False
-    env_cfg.sim.render_mode = "human"
 
     agx_args = list(args_cli.agx_args) if getattr(args_cli, "agx_args", None) else []
     experiment_name = _agent_cfg_value(agent_cfg, "experiment_name", None)

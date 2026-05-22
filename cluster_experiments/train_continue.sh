@@ -35,7 +35,7 @@ export CUDA_DEVICE_ORDER=PCI_BUS_ID
 export PYTORCH_CUDA_ALLOC_CONF=max_split_size_mb:128
 
 python scripts/reinforcement_learning/sb3/train.py \
-    --task AgxCave-Rock-Capturing-Easy-v0 \
+    --task agxcave/Rock-Capturing-Easy-v0 \
     --headless \
     --logger wandb \
     --device cuda \

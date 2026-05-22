@@ -49,7 +49,3 @@ class TrenchingVisionEasyEnvCfg(TrenchingVisionEnvCfg):
 
         # Make the terrain completely flat
         self.scene.terrain.artificial_terrains_cfg = FlatCfg()
-
-        # Give render_mode any value, to get output if running
-        # train.py without --headless
-        self.sim.render_mode = "any_value_except_None"

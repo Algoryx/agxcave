@@ -82,7 +82,7 @@ class KomatsuExcavator(Articulation):
                 self.cfg.init_state.joint_pos,
                 rebind=self.cfg.init_state.rebind,
             )
-        self.set_root_pose()
+        self.set_root_pose(self.cfg.init_state.pos, self.cfg.init_state.rot)
 
         self.cache_body_transforms()
 
@@ -228,6 +228,20 @@ class KomatsuExcavator(Articulation):
         return agxModel.SerialKinematicChain(sim, under_carriage, last_link, offset)
 
     def _setup_tracks(self):
+        """
+        Replaces the track geometries with obj and returns the tracks
+        """
+        sim = simulation()
+        track_ids = [
+            f"{self.cfg.plx_model_name}.right_track",
+            f"{self.cfg.plx_model_name}.left_track",
+        ]
+        tracks = [agxVehicle.Track.find(sim, tid) for tid in track_ids]
+
+        if not application().getEnableOSGRenderer():
+            print("Skipping track visuals - no OSG Renderer")
+            return tracks
+
         # [0.001].scale in the name scales the obj mesh
         shoe_visual_data = agxOSG.readNodeFile(
             os.path.join(os.path.dirname(__file__), "excavator_shoe.obj.[0.001].scale"),
@@ -235,13 +249,6 @@ class KomatsuExcavator(Articulation):
         )
         shoe_visual_transform = agxOSG.Transform()
         shoe_visual_transform.addChild(shoe_visual_data)
-
-        sim = simulation()
-        track_ids = [
-            f"{self.cfg.plx_model_name}.right_track",
-            f"{self.cfg.plx_model_name}.left_track",
-        ]
-        tracks = [agxVehicle.Track.find(sim, tid) for tid in track_ids]
 
         for track in tracks:
             it = track.nodes().begin()

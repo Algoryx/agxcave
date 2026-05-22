@@ -19,12 +19,14 @@ import agxUtil
 from agxcave.agxenvs.managers.scene_entity_cfg import SceneEntityCfg
 from agxcave.agxenvs.assets import MeshObject
 from agxcave.agxenvs.assets import Articulation
+from agxcave.agxenvs.assets.rigid_body import RigidBody
 from agxcave.agxenvs.scene.materials.material import TerrainBulkPropertiesCfg
 from agxcave.agxenvs.scene.materials.contact_material_cfg import (
     ContactMaterialParametersCfg,
     ParamDirection,
 )
 from agxcave.agxenvs.scene.materials.material import set_material_parameters_from_cfg
+from agxcave.agxenvs.utils.agx_math import quat_from_rpy
 from agxcave.agxenvs.mdp.utils import extract_non_none_params
 
 if TYPE_CHECKING:
@@ -86,7 +88,12 @@ def reset_asset_state_uniform(
     pitch_val = random.uniform(pitch_min, pitch_max)
     yaw_val = random.uniform(yaw_min, yaw_max)
 
-    asset.set_pose(x_val, y_val, z_val, roll_val, pitch_val, yaw_val)
+    rot = quat_from_rpy(roll_val, pitch_val, yaw_val)
+    if isinstance(asset, (RigidBody, Articulation, MeshObject)):
+        asset.set_root_pose(pos=(x_val, y_val, z_val), rot=rot)
+        asset.set_root_velocity((0.0, 0.0, 0.0), (0.0, 0.0, 0.0))
+    else:
+        raise TypeError(f"Asset '{asset_cfg.name}' does not support root-pose resets: {type(asset)}")
 
 
 def randomize_asset_geometry(

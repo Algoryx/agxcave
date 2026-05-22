@@ -140,7 +140,6 @@ def main(env_cfg, agent_cfg):
 
     # Apply CLI overrides to env config
     env_cfg.sim.headless = args_cli.headless
-    env_cfg.sim.render_mode = None if args_cli.headless else "human"
     env_cfg.sim.device = "cpu"
 
     # Apply CLI overrides to agent config
