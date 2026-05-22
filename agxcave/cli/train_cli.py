@@ -95,11 +95,6 @@ def configure_parser(parser: argparse.ArgumentParser | None = None) -> argparse.
         help="How many simulation steps to do between renderings, 1 = every timestep, 0 = never",
     )
     parser.add_argument(
-        "--log_reward_terms",
-        action="store_true",
-        help="Log per-term episode reward breakdowns and curriculum values.",
-        )
-    parser.add_argument(
         "--logger",
         type=str,
         default="tensorboard",

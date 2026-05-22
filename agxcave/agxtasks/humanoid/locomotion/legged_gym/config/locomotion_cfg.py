@@ -169,24 +169,46 @@ class RewardsCfg:
     # ---------------------------------------------------------
     # Tracking Rewards (Your Original)
     # ---------------------------------------------------------
-    tracking_lin_vel = RewardTermCfg(
-        func=rewards.tracking_lin_vel,
-        weight=1.2,
+    tracking_lin_vel_x = RewardTermCfg(
+        func=rewards.tracking_lin_vel_x,
+        weight=1.4,
+        params={
+            "robot_cfg": SceneEntityCfg("robot"),
+            "command_name": "base_velocity",
+            "sigma": 0.25,
+        }
+    )
+
+    tracking_lin_vel_x_high_speed = RewardTermCfg(
+        func=rewards.tracking_lin_vel_x_high_speed,
+        weight=0.4,
         params={
             "robot_cfg": SceneEntityCfg("robot"),
             "command_name": "base_velocity",
             "x_sigma": 0.25,
-            "y_sigma": 0.05,
+            "y_gate_sigma": 0.20,
+            "min_speed": 1.0,
+            "max_speed": 2.0,
+        },
+    )
+
+    tracking_lin_vel_y = RewardTermCfg(
+        func=rewards.tracking_lin_vel_y,
+        weight=1.0,
+        params={
+            "robot_cfg": SceneEntityCfg("robot"),
+            "command_name": "base_velocity",
+            "sigma": 0.05,
         }
     )
     
     tracking_ang_vel = RewardTermCfg(
         func=rewards.tracking_ang_vel,
-        weight=1.2, 
+        weight=3.0, 
         params={
             "robot_cfg": SceneEntityCfg("robot"),
             "command_name": "base_velocity",
-            "sigma": 0.05
+            "sigma": 0.10
         }
     )
     
@@ -384,10 +406,9 @@ class TerminationsCfg:
 
 @configclass
 class CurriculumCfg:
-    """How the difficulty scales up over time."""
+    """Velocity progression: How the difficulty scales up over time."""
     
-    # Matches Omar's velocity expansion logic
-    velocity_progression = CurriculumTermCfg(
+    vel_prog = CurriculumTermCfg(
         func=curriculums.walking_curriculum
     )
 

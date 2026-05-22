@@ -11,11 +11,11 @@ FootFloorModel is Physics.Interactions.SurfaceContact.Model:
     friction becomes Physics.Interactions.Dissipation.DryScaleBoxFriction:
         coefficient: 0.6
 
-const GroundVisualMaterial is Visuals.Materials.TextureMaterial:
-    path: @"ground.png"
-    repeat: true
-    scale_u: 1
-    scale_v: 1
+# const GroundVisualMaterial is Visuals.Materials.TextureMaterial:
+#     path: @"ground.png"
+#     repeat: true
+#     scale_u: 1
+#     scale_v: 1
 
 
 GroundPlane is Physics3D.Bodies.RigidBody:

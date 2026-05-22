@@ -14,25 +14,70 @@ from typing import Sequence
 # ---------------------------------------------------------
 # 1. LINEAR VELOCITY TRACKING
 # ---------------------------------------------------------
-def tracking_lin_vel(
+def tracking_lin_vel_x(
+    env: ManagerBasedEnv,
+    robot_cfg: SceneEntityCfg = SceneEntityCfg("robot"),
+    command_name: str = "base_velocity",
+    sigma: float = 0.25,
+) -> torch.Tensor:
+    robot: UnitreeH1 = env.scene.assets[robot_cfg.name]
+    pelvis = robot.ref_body
+
+    local_vel = pelvis.getFrame().transformVectorToLocal(pelvis.getVelocity())
+    vx = torch.tensor(local_vel.x(), device=env.device, dtype=torch.float32)
+
+    command = env.command_manager.get_command(command_name)
+    target_vx = command[0]
+
+    error = torch.square(target_vx - vx)
+    return torch.exp(-error / sigma)
+
+
+def tracking_lin_vel_x_high_speed(
     env: ManagerBasedEnv,
     robot_cfg: SceneEntityCfg = SceneEntityCfg("robot"),
     command_name: str = "base_velocity",
     x_sigma: float = 0.25,
-    y_sigma: float = 0.05,
+    y_gate_sigma: float = 0.10,
+    min_speed: float = 1.0,
+    max_speed: float = 2.0,
 ) -> torch.Tensor:
     robot: UnitreeH1 = env.scene.assets[robot_cfg.name]
     pelvis = robot.ref_body
-    
+
     local_vel = pelvis.getFrame().transformVectorToLocal(pelvis.getVelocity())
-    local_vel_xy = torch.tensor([local_vel.x(), local_vel.y()], device=env.device, dtype=torch.float32)
-    
+    local_vel_x = torch.tensor(local_vel.x(), device=env.device, dtype=torch.float32)
+    local_vel_y = torch.tensor(local_vel.y(), device=env.device, dtype=torch.float32)
+
     command = env.command_manager.get_command(command_name)
-    target_vel_xy = command[:2]
-    
-    x_error = torch.square(target_vel_xy[0] - local_vel_xy[0])
-    y_error = torch.square(target_vel_xy[1] - local_vel_xy[1])
-    return torch.exp(-x_error / x_sigma - y_error / y_sigma)
+    target_vx = command[0]
+    target_vy = command[1]
+
+    speed_scale = torch.clamp((target_vx - min_speed) / (max_speed - min_speed), 0.0, 1.0)
+
+    x_error = torch.square(target_vx - local_vel_x)
+    y_error = torch.square(target_vy - local_vel_y)
+
+    return speed_scale * torch.exp(-x_error / x_sigma) * torch.exp(-y_error / y_gate_sigma)
+
+
+def tracking_lin_vel_y(
+    env: ManagerBasedEnv,
+    robot_cfg: SceneEntityCfg = SceneEntityCfg("robot"),
+    command_name: str = "base_velocity",
+    sigma: float = 0.05,
+) -> torch.Tensor:
+    robot: UnitreeH1 = env.scene.assets[robot_cfg.name]
+    pelvis = robot.ref_body
+
+    local_vel = pelvis.getFrame().transformVectorToLocal(pelvis.getVelocity())
+    vy = torch.tensor(local_vel.y(), device=env.device, dtype=torch.float32)
+
+    command = env.command_manager.get_command(command_name)
+    target_vy = command[1]
+
+    error = torch.square(target_vy - vy)
+    return torch.exp(-error / sigma)
 
 
 # ---------------------------------------------------------

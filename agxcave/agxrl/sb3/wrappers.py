@@ -399,12 +399,11 @@ class EpisodeStatsWrapper(gym.ObservationWrapper):
 
         step_dt = self.get_wrapper_attr("step_dt")
 
-        for name in reward_manager.active_terms:
+        for name, rewards in reward_manager.get_active_iterable_terms():
             if name not in self.episode_reward_components:
                 self.episode_reward_components[name] = 0.0
-
-            step_reward_rate = reward_manager._step_reward.get(name, 0.0)
-            self.episode_reward_components[name] += float(step_reward_rate) * step_dt
+            if rewards:
+                self.episode_reward_components[name] += float(rewards[0]) * step_dt
 
     def _enhance_episode_info(self, info: dict):
         """Add reward component breakdown to episode info after Monitor has created it."""
