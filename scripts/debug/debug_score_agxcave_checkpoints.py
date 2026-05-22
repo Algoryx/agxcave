@@ -128,8 +128,24 @@ YAW_BIAS_SPEED_SCENARIOS = [
 ]
 
 
+LATERAL_SPEED_SCENARIOS = [
+    Scenario("zero", (0.0, 0.0, 0.0), 160),
+    Scenario("lat_n05", (0.0, -0.5, 0.0), 180),
+    Scenario("lat_n03", (0.0, -0.3, 0.0), 180),
+    Scenario("lat_p03", (0.0, 0.3, 0.0), 180),
+    Scenario("lat_p05", (0.0, 0.5, 0.0), 180),
+    Scenario("fwd06_lat_n03", (0.6, -0.3, 0.0), 180),
+    Scenario("fwd06_lat_p03", (0.6, 0.3, 0.0), 180),
+    Scenario("fwd10_lat_n03", (1.0, -0.3, 0.0), 180),
+    Scenario("fwd10_lat_p03", (1.0, 0.3, 0.0), 180),
+    Scenario("lat_n03_yaw_p03", (0.0, -0.3, 0.3), 180),
+    Scenario("lat_p03_yaw_n03", (0.0, 0.3, -0.3), 180),
+]
+
+
 SCENARIO_SETS = {
     "agxcave": DEFAULT_SCENARIOS,
+    "lateral_speed": LATERAL_SPEED_SCENARIOS,
     "omar": OMAR_SCENARIOS,
     "speed": SPEED_SCENARIOS,
     "yaw_bias": YAW_BIAS_SCENARIOS,
