@@ -117,19 +117,23 @@ class SimulationContext:
     def app(self):
         return self._app
 
-    def has_gui(self):
-        return self._app is not None
-
     def step(self, render: bool = False):
+        # Crash if step() is called after close()
+        assert self._sim is not None
+        assert self._app is not None
+        assert self._timer is not None
+
         self._sim.stepForward()
-        if render and self._app and self._timer:
+        if render:
             # Does not step simulation, as autostepping is off.
             # even if is sounds as if it will, by the name.
             self._app.executeOneStepWithGraphics(self._timer)
+        else:
+            self._app.executeOneStepWithoutGraphics()
 
     def close(self):
-        if getattr(self, "_sim", None) is None:
-            return
+        # Crash if close is called twice
+        assert self._sim is not None
 
         # Drop viewer references first
         self._app = None

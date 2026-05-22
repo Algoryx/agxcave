@@ -13,6 +13,12 @@ parser.add_argument("--task", type=str, required=True, help="Name of the task (e
 parser.add_argument("--num_episodes", type=int, default=5, help="Number of episodes to run")
 parser.add_argument("--headless", action="store_true", default=False, help="Run in headless mode")
 parser.add_argument(
+        "--render-interval",
+        type=int,
+        default=1,
+        help="How many simulation steps to do between renderings, 1 = every timestep, 0 = never",
+    )
+parser.add_argument(
     "agx_args",
     nargs=argparse.REMAINDER,
     help=(
@@ -23,7 +29,7 @@ parser.add_argument(
 )
 
 args = parser.parse_args()
-cfg = parse_env_cfg(args.task, device="cpu", headless=args.headless)
+cfg = parse_env_cfg(args.task, device="cpu", headless=args.headless, render_interval=args.render_interval)
 env = gym.make(args.task, cfg=cfg, agx_args=args.agx_args)
 
 for ep in range(args.num_episodes):
