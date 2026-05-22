@@ -7,6 +7,8 @@
 
 import logging
 import os
+from itertools import compress
+
 import numpy as np
 import gymnasium as gym
 from stable_baselines3.common.callbacks import BaseCallback
@@ -50,76 +52,35 @@ class RewardBreakdownCallback(BaseCallback):
     def __init__(self, verbose: int = 0):
         super().__init__(verbose)
 
-    @staticmethod
-    def _short_curriculum_key(key: str) -> str:
-        """Convert long framework curriculum keys into stdout-safe logger keys."""
-        key = key.removeprefix("Curriculum/")
-
-        replacements = {
-            "velocity_progression": "vel_prog",
-            "max_cmd_vel_fwd": "vx_fwd",
-            "max_cmd_vel_bwd": "vx_bwd",
-            "gait_cycle_time": "cycle_t",
-            "range_expanded": "expanded",
-        }
-
-        parts = key.split("/")
-        short_parts = [replacements.get(part, part) for part in parts]
-        return "curr/" + "/".join(short_parts)
-
     def _on_step(self) -> bool:
-        infos = self.locals.get("infos", [])
-
-        finished_envs = 0
-        reward_totals = {}
-        reward_per_step_totals = {}
-
-        curriculum_totals = {}
-        curriculum_counts = {}
-
-        for info in infos:
+        # There will be one info and done for each vectorized environment.
+        # We only collect statistics at the end of each episode (done=true).
+        for info in compress(self.locals["infos"], self.locals["dones"]):
+            # The EpisodeStatsWrapper adds the episode metadata if stepping the environment
+            # returns a done or truncated state. Otherwise the episode metadata is None.
             episode = info.get("episode")
-            if episode is not None:
-                reward_keys = [k for k in episode.keys() if k.startswith("reward_")]
-                if reward_keys:
-                    finished_envs += 1
-                    episode_length = max(1, int(episode.get("l", 1)))
 
-                    for key in reward_keys:
-                        term_name = key[len("reward_"):]
-                        reward_value = float(episode[key])
+            # EpisodeStatsWrapper has already aggregated the reward for each step in the episode.
+            reward_keys = [k for k in episode.keys() if k.startswith("reward_")]
 
-                        reward_totals[term_name] = reward_totals.get(term_name, 0.0) + reward_value
-                        reward_per_step_totals[term_name] = (
-                            reward_per_step_totals.get(term_name, 0.0) + reward_value / episode_length
-                        )
+            for key in reward_keys:
+                term_name = key[len("reward_") :]
+                reward_value = float(episode[key])
+                episode_length = max(1, int(episode.get("l", 1)))
+
+                # Log the episode reward. (Multiple episodes finnishing in the same
+                # log dump interval are automatically averaged by `record_mean`.)
+                self.logger.record_mean(f"episode_reward/{term_name}", reward_value)
+
+                # Log the per step reward. This is useful for comparing episodes of different lengths.
+                self.logger.record_mean(f"episode_reward_per_step/{term_name}", reward_value / episode_length)
 
             extras = info.get("extras", {})
-            for key, value in extras.items():
-                if not key.startswith("Curriculum/"):
-                    continue
-
-                try:
-                    curriculum_value = float(value)
-                except (TypeError, ValueError):
-                    continue
-
-                logger_key = self._short_curriculum_key(key)
-                curriculum_totals[logger_key] = curriculum_totals.get(logger_key, 0.0) + curriculum_value
-                curriculum_counts[logger_key] = curriculum_counts.get(logger_key, 0) + 1
-
-        if finished_envs > 0:
-            for term_name, total in reward_totals.items():
-                self.logger.record_mean(f"reward_components/{term_name}", total / finished_envs)
-
-            for term_name, total in reward_per_step_totals.items():
-                self.logger.record_mean(f"reward_components_per_step/{term_name}", total / finished_envs)
-
-        for key, total in curriculum_totals.items():
-            self.logger.record_mean(key, total / curriculum_counts[key])
+            for key, value in ((key, value) for key, value in extras.items() if key.startswith("Curriculum/")):
+                curriculum_value = float(value)
+                self.logger.record_mean(key, curriculum_value)
 
         return True
-
 
 
 class VideoEvalCallback(BaseCallback):
