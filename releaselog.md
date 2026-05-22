@@ -19,6 +19,7 @@
   - Import `pygame` only when joystick/gamepad support is used
   - filter known NumPy 2.2.x warnings in pytest on macOS, and fix small CLI/doc typos.
   - Added generic code-agent instructions in `AGENTS.md` and `CLAUDE.md`.
+  - Reward terms are logged by default when using the `train` CLI command.
 
 0.1.8:
   - tasks now uses namespace `agxcave` instead of prefix "AgxCave-" to make it easier to find all agxcave tasks. This means:
