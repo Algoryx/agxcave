@@ -1,14 +1,21 @@
 # Releases
 
 0.1.9:
-  - Added a Franka Panda cube-lift task, registered as `agxcave/Lift-Cube-Franka-v0`, with Panda asset configs, lift-task observations, rewards, terminations, and SB3/SafeRL PPO configs.
+  - Added a Franka Panda cube-lift task, registered as `agxcave/Lift-Cube-Franka-v0`:
+    - Panda asset
+    - `JointPositionAction`
+    - `BinaryJointAction`
+    - Refactor `UniformPositionCommand`
+    - Reusable robot-style observations, rewards, terminations
+    - (untuned) SB3/SafeRL PPO configs
+  - Configurable `friction_model` for contact materials (crucial for grasping)
+  - Fix: Apply material to rigid body assets
   - Added the `create-agxcave-project` CLI wizard for generating standalone AGXCave task projects, including package scaffolding, Gymnasium task registration, environment config templates, and optional SB3 PPO config.
   - Added a robotic arm tutorial that walks through project setup, scene/action/command/observation/reward/termination/curriculum config, training, and play.
   - Improved headless workflows:
     - `SimulationCfg.render_mode` was removed; use `SimulationCfg.render_interval = 0` to disable rendering and avoid creating a graphics context.
     - `agxcave train` and `agxcave random-agent` now support `--render-interval`.
     - Viewer and track visuals are skipped when no graphics context is available, and the init/close smoke test runs without rendering.
-  - Added reusable MDP utilities for robotic-arm style tasks, including binary joint actions, pose command configuration, extra observations, and reset/event helpers.
   - Import `pygame` only when joystick/gamepad support is used
   - filter known NumPy 2.2.x warnings in pytest on macOS, and fix small CLI/doc typos.
   - Added generic code-agent instructions in `AGENTS.md` and `CLAUDE.md`.
