@@ -40,7 +40,7 @@ class SimpleCheckpointCallback(BaseCallback):
         return True
 
 
-def _add_if_present(target: dict, source: dict, key: str):
+def _add_optional_cfg(target: dict, source: dict, key: str):
     """Forward optional PPO kwargs only when explicitly present in config."""
     if key in source and source[key] is not None:
         target[key] = source[key]
@@ -232,6 +232,7 @@ def _run_sb3_training(env_cfg, agent_cfg, args_cli):
         model = PPO.load(args_cli.checkpoint, env=vec_env, device=device)
         model.set_env(vec_env)
     else:
+        # Add required settings defined in sb3_ppo_cfg.yaml
         ppo_kwargs = dict(
             policy=agent_cfg["policy"],
             env=vec_env,
@@ -250,9 +251,10 @@ def _run_sb3_training(env_cfg, agent_cfg, args_cli):
             device=device,
         )
 
-        _add_if_present(ppo_kwargs, agent_cfg, "target_kl")
-        _add_if_present(ppo_kwargs, agent_cfg, "clip_range_vf")
-        _add_if_present(ppo_kwargs, agent_cfg, "use_sde")
+        # Add optional settings definied in sb3_ppo_cfg.yaml
+        _add_optional_cfg(ppo_kwargs, agent_cfg, "target_kl")
+        _add_optional_cfg(ppo_kwargs, agent_cfg, "clip_range_vf")
+        _add_optional_cfg(ppo_kwargs, agent_cfg, "use_sde")
 
         policy_kwargs = _parse_policy_kwargs(agent_cfg.get("policy_kwargs"))
         if policy_kwargs is not None:
