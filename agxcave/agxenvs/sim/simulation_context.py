@@ -128,8 +128,6 @@ class SimulationContext:
             # Does not step simulation, as autostepping is off.
             # even if is sounds as if it will, by the name.
             self._app.executeOneStepWithGraphics(self._timer)
-        else:
-            self._app.executeOneStepWithoutGraphics()
 
     def close(self):
         # Crash if close is called twice
