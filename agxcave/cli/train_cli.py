@@ -48,23 +48,24 @@ def _add_optional_cfg(target: dict, source: dict, key: str):
 
 def _resolve_policy_value(value):
     """Recursively resolve policy_kwargs values from config-friendly forms."""
-    if isinstance(value, dict):
-        return {k: _resolve_policy_value(v) for k, v in value.items()}
-    if isinstance(value, list):
-        return [_resolve_policy_value(v) for v in value]
-    if isinstance(value, tuple):
-        return tuple(_resolve_policy_value(v) for v in value)
-    if isinstance(value, str):
-        torch_nn_name = None
-        # Right now we only support torch.nn functions in the sb3_ppo_cfg.yaml
-        if value.startswith("torch.nn."):
-            torch_nn_name = value.removeprefix("torch.nn.")
-        if value.startswith("nn."):
-            torch_nn_name = value.removeprefix("nn.")
-        if torch_nn_name is not None:
-            if not hasattr(torch.nn, torch_nn_name):
-                raise ValueError(f"Unknown torch.nn symbol in policy_kwargs: {value}")
-            return getattr(torch.nn, torch_nn_name)
+    match value:
+        case dict():
+            return {k: _resolve_policy_value(v) for k, v in value.items()}
+        case list():
+            return [_resolve_policy_value(v) for v in value]
+        case tuple():
+            return tuple(_resolve_policy_value(v) for v in value)
+        case str():
+            torch_nn_name = None
+            # Right now we only support torch.nn functions in the sb3_ppo_cfg.yaml
+            if value.startswith("torch.nn."):
+                torch_nn_name = value.removeprefix("torch.nn.")
+            if value.startswith("nn."):
+                torch_nn_name = value.removeprefix("nn.")
+            if torch_nn_name is not None:
+                if not hasattr(torch.nn, torch_nn_name):
+                    raise ValueError(f"Unknown torch.nn symbol in policy_kwargs: {value}")
+                return getattr(torch.nn, torch_nn_name)
     return value
 
 
