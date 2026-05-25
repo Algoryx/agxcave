@@ -11,7 +11,7 @@ import gymnasium as gym
 from agxcave.agxenvs.utils.hydra_utils import hydra_task_config
 from agxcave.agxenvs.utils.parse_cfg import parse_env_cfg
 from agxcave.agxrl.sb3 import get_task_and_clean_args
-from agxcave.agxrl.sb3.wrappers import EpisodeStatsWrapper, KeyBoardListenerWrapper
+from agxcave.agxrl.sb3.wrappers import EpisodeStatsWrapper, KeyBoardListenerWrapper, RealtimeWrapper
 from agxcave.agxenvs.sim.simulation_context import ExitException
 import agxcave.agxtasks  # noqa: F401 - task registration
 
@@ -97,7 +97,7 @@ def main(env_cfg, agent_cfg):
             agx_args.extend(["--videoName", video_path])
 
     base_env = gym.make(task_name, cfg=cfg, render_mode="human", agx_args=agx_args)
-    wrapped_env = KeyBoardListenerWrapper(EpisodeStatsWrapper(base_env))
+    wrapped_env = RealtimeWrapper(KeyBoardListenerWrapper(EpisodeStatsWrapper(base_env)))
     # wrapped_env = EpisodeStatsWrapper(base_env)
     env = DummyVecEnv([lambda: wrapped_env])
 

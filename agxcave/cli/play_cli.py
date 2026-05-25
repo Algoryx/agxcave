@@ -9,7 +9,7 @@ from stable_baselines3 import PPO
 from stable_baselines3.common.vec_env import DummyVecEnv, VecNormalize
 
 from agxcave.agxenvs.utils.hydra_utils import hydra_task_config
-from agxcave.agxrl.sb3.wrappers import EpisodeStatsWrapper, KeyBoardListenerWrapper
+from agxcave.agxrl.sb3.wrappers import EpisodeStatsWrapper, KeyBoardListenerWrapper, RealtimeWrapper
 from agxcave.agxenvs.sim.simulation_context import ExitException
 import agxcave.agxtasks  # noqa: F401 - task registration
 from .hydra_cli_utils import add_hydra_args, build_hydra_argv, split_passthrough_args
@@ -103,7 +103,7 @@ def _run_play(env_cfg, agent_cfg, args_cli):
             agx_args.extend(["--videoName", video_path])
 
     base_env = gym.make(args_cli.task, cfg=env_cfg, render_mode="human", agx_args=agx_args)
-    wrapped_env = KeyBoardListenerWrapper(EpisodeStatsWrapper(base_env))
+    wrapped_env = RealtimeWrapper(KeyBoardListenerWrapper(EpisodeStatsWrapper(base_env)))
     env = DummyVecEnv([lambda: wrapped_env])
 
     if use_normalize:

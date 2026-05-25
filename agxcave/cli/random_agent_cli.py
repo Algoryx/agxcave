@@ -3,7 +3,7 @@ import gymnasium as gym
 import argparse
 import sys
 from agxcave.agxenvs.sim.simulation_context import ExitException
-from agxcave.agxrl.sb3.wrappers import EpisodeStatsWrapper, KeyBoardListenerWrapper
+from agxcave.agxrl.sb3.wrappers import EpisodeStatsWrapper, KeyBoardListenerWrapper, RealtimeWrapper
 import agxcave.agxtasks  # noqa: F401 - register tasks
 from agxcave.agxenvs.utils.parse_cfg import parse_env_cfg
 from .hydra_cli_utils import split_passthrough_args
@@ -37,7 +37,7 @@ def main(args_namespace: argparse.Namespace):
     base_env = gym.make(task, cfg=cfg, agx_args=agx_args)
     env = EpisodeStatsWrapper(base_env)
     if not headless:
-        env = KeyBoardListenerWrapper(env)
+        env = RealtimeWrapper(KeyBoardListenerWrapper(env))
 
     exit_early = False
 
