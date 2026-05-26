@@ -40,6 +40,52 @@ class SimpleCheckpointCallback(BaseCallback):
         return True
 
 
+def _add_optional_cfg(target: dict, source: dict, key: str):
+    """Forward optional PPO kwargs only when explicitly present in config."""
+    if key in source and source[key] is not None:
+        target[key] = source[key]
+
+
+def _resolve_policy_value(value):
+    """Recursively resolve policy_kwargs values from config-friendly forms."""
+    match value:
+        case dict():
+            return {k: _resolve_policy_value(v) for k, v in value.items()}
+        case list():
+            return [_resolve_policy_value(v) for v in value]
+        case tuple():
+            return tuple(_resolve_policy_value(v) for v in value)
+        case str():
+            torch_nn_name = None
+            # Right now we only support torch.nn functions in the sb3_ppo_cfg.yaml
+            if value.startswith("torch.nn."):
+                torch_nn_name = value.removeprefix("torch.nn.")
+            if value.startswith("nn."):
+                torch_nn_name = value.removeprefix("nn.")
+            if torch_nn_name is not None:
+                if not hasattr(torch.nn, torch_nn_name):
+                    raise ValueError(f"Unknown torch.nn symbol in policy_kwargs: {value}")
+                return getattr(torch.nn, torch_nn_name)
+    return value
+
+
+def _parse_policy_kwargs(policy_kwargs):
+    """Parse YAML mapping policy_kwargs into SB3-compatible values."""
+    if policy_kwargs is None:
+        raise ValueError("policy_kwargs cannot be null. Omit the key or configure it as a YAML mapping.")
+
+    if isinstance(policy_kwargs, dict):
+        return _resolve_policy_value(policy_kwargs)
+
+    if isinstance(policy_kwargs, str):
+        raise TypeError(
+            "String policy_kwargs are no longer supported. Configure policy_kwargs as a YAML mapping, "
+            "for example: policy_kwargs: {activation_fn: nn.ELU, net_arch: [512, 256, 128]}"
+        )
+
+    raise TypeError(f"policy_kwargs must be a YAML mapping, got {type(policy_kwargs)}")
+
+
 def configure_parser(parser: argparse.ArgumentParser | None = None) -> argparse.ArgumentParser:
     if parser is None:
         parser = argparse.ArgumentParser(description="Train an SB3 PPO agent on an AgxCave task.")
@@ -62,7 +108,12 @@ def configure_parser(parser: argparse.ArgumentParser | None = None) -> argparse.
         choices=["tensorboard", "wandb"],
         help="Logger to use for monitoring.",
     )
-    parser.add_argument("--normalize", action="store_true", default=False, help="Use VecNormalize wrapper.")
+    parser.add_argument(
+        "--normalize",
+        action=argparse.BooleanOptionalAction,
+        default=None,
+        help="Override VecNormalize usage. By default, follow the agent config.",
+    )
     parser.add_argument("--checkpoint", type=str, default=None, help="Restore weights from a checkpoint.")
     parser.add_argument("--total_timesteps", type=int, default=None, help="Total number of timesteps to train.")
     parser.add_argument("--save_freq", type=int, default=None, help="Save checkpoints every N steps.")
@@ -99,6 +150,10 @@ def _run_sb3_training(env_cfg, agent_cfg, args_cli):
         agent_cfg.get("max_iterations", 1000) * agent_cfg.get("n_steps", 2048) * num_envs,
     )
 
+    use_normalize = args_cli.normalize
+    if use_normalize is None:
+        use_normalize = agent_cfg.get("normalize_obs", True)
+
     print(f"Training {args_cli.task} for {total_timesteps:,} timesteps with {num_envs} envs")
 
     agx_args = list(args_cli.agx_args) if getattr(args_cli, "agx_args", None) else []
@@ -113,7 +168,7 @@ def _run_sb3_training(env_cfg, agent_cfg, args_cli):
         )
         for i in range(num_envs)
     ]
-    vec_env = Sb3VecEnvWrapper.create_vec_env(env_fns, agent_cfg, normalize_obs=args_cli.normalize)
+    vec_env = Sb3VecEnvWrapper.create_vec_env(env_fns, agent_cfg, normalize_obs=use_normalize)
 
     log_dir = setup_logging_directory(agent_cfg["experiment_name"])
 
@@ -144,7 +199,7 @@ def _run_sb3_training(env_cfg, agent_cfg, args_cli):
                 handle.write(f"name: {wandb_run.name}\n")
                 handle.write(f"url: {wandb_run.url}\n")
 
-    if args_cli.checkpoint and args_cli.normalize:
+    if args_cli.checkpoint and use_normalize:
         checkpoint_dir = os.path.dirname(args_cli.checkpoint)
 
         vec_normalize_paths = [
@@ -180,7 +235,8 @@ def _run_sb3_training(env_cfg, agent_cfg, args_cli):
         model = PPO.load(args_cli.checkpoint, env=vec_env, device=device)
         model.set_env(vec_env)
     else:
-        model = PPO(
+        # Add required settings defined in sb3_ppo_cfg.yaml
+        ppo_kwargs = dict(
             policy=agent_cfg["policy"],
             env=vec_env,
             learning_rate=agent_cfg["learning_rate"],
@@ -197,6 +253,17 @@ def _run_sb3_training(env_cfg, agent_cfg, args_cli):
             tensorboard_log=log_dir if args_cli.logger == "tensorboard" else None,
             device=device,
         )
+
+        # Add optional settings definied in sb3_ppo_cfg.yaml
+        _add_optional_cfg(ppo_kwargs, agent_cfg, "target_kl")
+        _add_optional_cfg(ppo_kwargs, agent_cfg, "clip_range_vf")
+        _add_optional_cfg(ppo_kwargs, agent_cfg, "use_sde")
+
+        # Add optional PPO arguments
+        if "policy_kwargs" in agent_cfg:
+            ppo_kwargs["policy_kwargs"] = _parse_policy_kwargs(agent_cfg["policy_kwargs"])
+
+        model = PPO(**ppo_kwargs)
 
     callbacks = []
     effective_save_freq = save_freq if save_freq > 0 else 500_000
@@ -225,22 +292,27 @@ def _run_sb3_training(env_cfg, agent_cfg, args_cli):
 
     reward_callback = RewardBreakdownCallback(verbose=1)
     callbacks.append(reward_callback)
-    
+
     if args_cli.logger == "wandb" and wandb_run:
         wandb_callback = get_wandb_callback()
         if wandb_callback:
             callbacks.append(wandb_callback)
 
     print(f"Starting training - Logs: {log_dir}")
-    model.learn(
+    learn_kwargs = dict(
         total_timesteps=total_timesteps,
         callback=callbacks,
         progress_bar=True,
         reset_num_timesteps=False if args_cli.checkpoint else True,
     )
 
+    if "log_interval" in agent_cfg and agent_cfg["log_interval"] is not None:
+        learn_kwargs["log_interval"] = agent_cfg["log_interval"]
+
+    model.learn(**learn_kwargs)
+
     model.save(f"{log_dir}/final_model")
-    if args_cli.normalize and isinstance(vec_env, VecNormalize):
+    if use_normalize and isinstance(vec_env, VecNormalize):
         vec_env.save(f"{log_dir}/vec_normalize.pkl")
 
     print(f"Training completed! Model saved to: {log_dir}/final_model.zip")
