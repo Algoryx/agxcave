@@ -61,6 +61,9 @@ class TerrainModel:
         self.load_terrain_material(cfg.terrain_material)
         self.np_rng = np.random.default_rng(seed)
 
+        # Enable sending terrain to browser/SimulationView
+        agxTerrain.TerrainJournalRecorder.addTerrainJournalRecorders(sim, useLiveUpdates=True)
+
     def evaluate_artificial_terrain_config(self):
 
         # Get size and resolution

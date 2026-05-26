@@ -12,7 +12,7 @@ from agxcave.agxenvs.utils.hydra_utils import hydra_task_config
 from agxcave.agxrl.sb3.wrappers import EpisodeStatsWrapper, KeyBoardListenerWrapper, optional_realtime_wrapper
 from agxcave.agxenvs.sim.simulation_context import ExitException
 import agxcave.agxtasks  # noqa: F401 - task registration
-from .argparse_helper import add_realtime_arg, resolve_realtime_arg, split_passthrough_args
+from .argparse_helper import add_rcs_arg, add_realtime_arg, build_agx_args, resolve_realtime_arg, split_passthrough_args
 from .hydra_cli_utils import (
     add_hydra_args,
     build_hydra_argv,
@@ -36,6 +36,7 @@ def configure_parser(parser: argparse.ArgumentParser | None = None) -> argparse.
     parser.add_argument("--deterministic", action="store_true", default=False, help="Use deterministic policy.")
     parser.add_argument("--device", type=str, default="cpu", choices=["cpu", "cuda"], help="Device to run on.")
     add_realtime_arg(parser)
+    add_rcs_arg(parser)
     add_hydra_args(parser)
     return parser
 
@@ -70,7 +71,7 @@ def _run_play(env_cfg, agent_cfg, args_cli):
     # override env_cfg to always create a window and use reasonable render_interval.
     env_cfg.sim.headless = False
 
-    agx_args = list(args_cli.agx_args) if getattr(args_cli, "agx_args", None) else []
+    agx_args = build_agx_args(getattr(args_cli, "agx_args", None), rcs=getattr(args_cli, "rcs", False))
     experiment_name = _agent_cfg_value(agent_cfg, "experiment_name", None)
     run_dir = os.path.join("logs", "sb3", experiment_name, args_cli.load_run)
 

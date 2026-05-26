@@ -44,7 +44,9 @@ def _resolve_entry_point(entry: str) -> Any:
 # --------------------------------------------------------------------------- #
 # Public API
 # --------------------------------------------------------------------------- #
-def parse_env_cfg(task_name: str, device: str | None = None, headless: bool | None = None, render_interval: int = 1) -> ManagerBasedEnvCfg:
+def parse_env_cfg(
+    task_name: str, device: str | None = None, headless: bool | None = None, render_interval: int = 1
+) -> ManagerBasedEnvCfg:
     """
     Load the default cfg from `gym.registry` and override a few common flags.
 

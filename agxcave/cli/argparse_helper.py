@@ -1,6 +1,8 @@
 import argparse
 from collections.abc import Sequence
 
+RCS_PORT_RANGE_ARGS = ["--portRange", "5656", "5658"]
+
 
 def add_realtime_arg(parser: argparse.ArgumentParser) -> argparse.ArgumentParser:
     parser.add_argument(
@@ -13,10 +15,37 @@ def add_realtime_arg(parser: argparse.ArgumentParser) -> argparse.ArgumentParser
     return parser
 
 
+def add_rcs_arg(parser: argparse.ArgumentParser) -> argparse.ArgumentParser:
+    parser.add_argument(
+        "--rcs",
+        action="store_true",
+        default=False,
+        help="Enable the AGX remote command server, e.g. for watching simulation in browser. "
+        + "Adds hardcoded '--portRange 5656 5658' to AGX args.",
+    )
+    return parser
+
+
 def resolve_realtime_arg(real_time: int | None, *, headless: bool) -> bool:
     if real_time is None:
         return not headless
     return bool(real_time)
+
+
+def build_agx_args(agx_args: Sequence[str] | None, *, rcs: bool = False) -> list[str]:
+    agx_args = list(agx_args or [])
+    if agx_args and agx_args[0] == "--":
+        agx_args = agx_args[1:]
+
+    enable_rcs = rcs or "--rcs" in agx_args
+    if not enable_rcs:
+        return agx_args
+
+    if "--rcs" not in agx_args:
+        agx_args.append("--rcs")
+    if "--portRange" not in agx_args:
+        agx_args.extend(RCS_PORT_RANGE_ARGS)
+    return agx_args
 
 
 def split_passthrough_args(argv: Sequence[str]) -> tuple[list[str], list[str]]:

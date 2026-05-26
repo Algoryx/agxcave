@@ -6,7 +6,7 @@ from agxcave.agxenvs.sim.simulation_context import ExitException
 from agxcave.agxrl.sb3.wrappers import EpisodeStatsWrapper, KeyBoardListenerWrapper, optional_realtime_wrapper
 import agxcave.agxtasks  # noqa: F401 - register tasks
 from agxcave.agxenvs.utils.parse_cfg import parse_env_cfg
-from .argparse_helper import add_realtime_arg, resolve_realtime_arg, split_passthrough_args
+from .argparse_helper import add_rcs_arg, add_realtime_arg, build_agx_args, resolve_realtime_arg, split_passthrough_args
 
 logging.basicConfig(level=logging.INFO, force=True)
 
@@ -18,6 +18,7 @@ def configure_parser(parser: argparse.ArgumentParser) -> argparse.ArgumentParser
     parser.add_argument("--headless", action="store_true", help="Run simulation in headless mode")
     parser.add_argument("--num_episodes", type=int, default=10, help="Number of episodes")
     add_realtime_arg(parser)
+    add_rcs_arg(parser)
     parser.add_argument(
         "--render-interval",
         type=int,
@@ -31,7 +32,7 @@ def main(args_namespace: argparse.Namespace):
     task = args_namespace.task
     headless = args_namespace.headless
     num_episodes = args_namespace.num_episodes
-    agx_args = list(args_namespace.agx_args) if getattr(args_namespace, "agx_args", None) else []
+    agx_args = build_agx_args(getattr(args_namespace, "agx_args", None), rcs=getattr(args_namespace, "rcs", False))
     if task is None:
         raise ValueError("You must provide task to run a random agent.")
     cfg = parse_env_cfg(task, device="cpu", headless=headless, render_interval=args_namespace.render_interval)
