@@ -78,7 +78,7 @@ class KeyBoardListenerWrapper(gym.Wrapper):
 
     def _wait_until(self, target, guard):
         """
-        python time.sleep have a tendency to oversleep. Escpcially on windows.
+        python time.sleep have a tendency to oversleep. Especially on windows.
         This will be more noticably in simulation with timesteps in ms range.
         This tries to mitigate the oversleep by sleeping 0 in while loop when the remaining
         time to sleep is small.

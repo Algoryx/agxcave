@@ -40,7 +40,7 @@ class SimpleCheckpointCallback(BaseCallback):
         return True
 
 
-def _add_if_present(target: dict, source: dict, key: str):
+def _add_optional_cfg(target: dict, source: dict, key: str):
     """Forward optional PPO kwargs only when explicitly present in config."""
     if key in source and source[key] is not None:
         target[key] = source[key]
@@ -48,36 +48,42 @@ def _add_if_present(target: dict, source: dict, key: str):
 
 def _resolve_policy_value(value):
     """Recursively resolve policy_kwargs values from config-friendly forms."""
-    if isinstance(value, dict):
-        return {k: _resolve_policy_value(v) for k, v in value.items()}
-    if isinstance(value, list):
-        return [_resolve_policy_value(v) for v in value]
-    if isinstance(value, tuple):
-        return tuple(_resolve_policy_value(v) for v in value)
-    if isinstance(value, str):
-        if value.startswith("torch.nn."):
-            return eval(value, {"__builtins__": {}}, {"torch": torch})
-        if value.startswith("nn."):
-            return getattr(torch.nn, value.split(".", 1)[1])
+    match value:
+        case dict():
+            return {k: _resolve_policy_value(v) for k, v in value.items()}
+        case list():
+            return [_resolve_policy_value(v) for v in value]
+        case tuple():
+            return tuple(_resolve_policy_value(v) for v in value)
+        case str():
+            torch_nn_name = None
+            # Right now we only support torch.nn functions in the sb3_ppo_cfg.yaml
+            if value.startswith("torch.nn."):
+                torch_nn_name = value.removeprefix("torch.nn.")
+            if value.startswith("nn."):
+                torch_nn_name = value.removeprefix("nn.")
+            if torch_nn_name is not None:
+                if not hasattr(torch.nn, torch_nn_name):
+                    raise ValueError(f"Unknown torch.nn symbol in policy_kwargs: {value}")
+                return getattr(torch.nn, torch_nn_name)
     return value
 
 
 def _parse_policy_kwargs(policy_kwargs):
-    """Support both dict-style YAML and legacy string-style policy_kwargs."""
+    """Parse YAML mapping policy_kwargs into SB3-compatible values."""
     if policy_kwargs is None:
-        return None
+        raise ValueError("policy_kwargs cannot be null. Omit the key or configure it as a YAML mapping.")
 
     if isinstance(policy_kwargs, dict):
         return _resolve_policy_value(policy_kwargs)
 
     if isinstance(policy_kwargs, str):
-        return eval(
-            policy_kwargs,
-            {"__builtins__": {}},
-            {"torch": torch, "nn": torch.nn, "dict": dict},
+        raise TypeError(
+            "String policy_kwargs are no longer supported. Configure policy_kwargs as a YAML mapping, "
+            "for example: policy_kwargs: {activation_fn: nn.ELU, net_arch: [512, 256, 128]}"
         )
 
-    raise TypeError(f"Unsupported policy_kwargs type: {type(policy_kwargs)}")
+    raise TypeError(f"policy_kwargs must be a YAML mapping, got {type(policy_kwargs)}")
 
 
 def configure_parser(parser: argparse.ArgumentParser | None = None) -> argparse.ArgumentParser:
@@ -163,9 +169,7 @@ def _run_sb3_training(env_cfg, agent_cfg, args_cli):
         )
         for i in range(num_envs)
     ]
-    vec_env = Sb3VecEnvWrapper.create_vec_env(
-        env_fns, agent_cfg, normalize_obs=use_normalize
-    )
+    vec_env = Sb3VecEnvWrapper.create_vec_env(env_fns, agent_cfg, normalize_obs=use_normalize)
 
     log_dir = setup_logging_directory(agent_cfg["experiment_name"])
 
@@ -232,6 +236,7 @@ def _run_sb3_training(env_cfg, agent_cfg, args_cli):
         model = PPO.load(args_cli.checkpoint, env=vec_env, device=device)
         model.set_env(vec_env)
     else:
+        # Add required settings defined in sb3_ppo_cfg.yaml
         ppo_kwargs = dict(
             policy=agent_cfg["policy"],
             env=vec_env,
@@ -250,16 +255,16 @@ def _run_sb3_training(env_cfg, agent_cfg, args_cli):
             device=device,
         )
 
-        _add_if_present(ppo_kwargs, agent_cfg, "target_kl")
-        _add_if_present(ppo_kwargs, agent_cfg, "clip_range_vf")
-        _add_if_present(ppo_kwargs, agent_cfg, "use_sde")
+        # Add optional settings definied in sb3_ppo_cfg.yaml
+        _add_optional_cfg(ppo_kwargs, agent_cfg, "target_kl")
+        _add_optional_cfg(ppo_kwargs, agent_cfg, "clip_range_vf")
+        _add_optional_cfg(ppo_kwargs, agent_cfg, "use_sde")
 
-        policy_kwargs = _parse_policy_kwargs(agent_cfg.get("policy_kwargs"))
-        if policy_kwargs is not None:
-            ppo_kwargs["policy_kwargs"] = policy_kwargs
+        # Add optional PPO arguments
+        if "policy_kwargs" in agent_cfg:
+            ppo_kwargs["policy_kwargs"] = _parse_policy_kwargs(agent_cfg["policy_kwargs"])
 
         model = PPO(**ppo_kwargs)
-
 
     callbacks = []
     effective_save_freq = save_freq if save_freq > 0 else 500_000
@@ -288,7 +293,7 @@ def _run_sb3_training(env_cfg, agent_cfg, args_cli):
 
     reward_callback = RewardBreakdownCallback(verbose=1)
     callbacks.append(reward_callback)
-    
+
     if args_cli.logger == "wandb" and wandb_run:
         wandb_callback = get_wandb_callback()
         if wandb_callback:
