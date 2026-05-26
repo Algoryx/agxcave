@@ -20,6 +20,15 @@
   - filter known NumPy 2.2.x warnings in pytest on macOS, and fix small CLI/doc typos.
   - Added generic code-agent instructions in `AGENTS.md` and `CLAUDE.md`.
   - Reward terms are logged by default when using the `train` CLI command.
+  - The `agxcave train` command now supports the following parameters in `sb3_ppo_cfg.yaml`: `target_kl`, `clip_range_vf`, `use_sde` and `policy_kwargs`.
+    - **Note**: `policy_kwargs` must follow the dictionary style, (string is not supported). For example:
+      ```yaml
+        policy_kwargs:
+          activation_fn: "nn.ELU"
+          net_arch:
+            pi: [256, 128, 64]
+            vf: [256, 128, 64]
+      ```
 
 0.1.8:
   - tasks now uses namespace `agxcave` instead of prefix "AgxCave-" to make it easier to find all agxcave tasks. This means:
