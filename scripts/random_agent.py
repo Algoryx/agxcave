@@ -3,6 +3,8 @@ import gymnasium as gym
 import argparse
 import agxcave.agxtasks  # noqa: F401 - register tasks
 from agxcave.agxenvs.utils.parse_cfg import parse_env_cfg
+from agxcave.cli.argparse_helper import add_realtime_arg, resolve_realtime_arg
+from agxcave.agxrl.sb3.wrappers import KeyBoardListenerWrapper, optional_realtime_wrapper
 
 logging.basicConfig(level=logging.INFO, force=True)
 
@@ -12,6 +14,7 @@ parser = argparse.ArgumentParser()
 parser.add_argument("--task", type=str, required=True, help="Name of the task (e.g., agxcave/Rock-Capturing-v0)")
 parser.add_argument("--num_episodes", type=int, default=5, help="Number of episodes to run")
 parser.add_argument("--headless", action="store_true", default=False, help="Run in headless mode")
+add_realtime_arg(parser)
 parser.add_argument(
         "--render-interval",
         type=int,
@@ -31,6 +34,11 @@ parser.add_argument(
 args = parser.parse_args()
 cfg = parse_env_cfg(args.task, device="cpu", headless=args.headless, render_interval=args.render_interval)
 env = gym.make(args.task, cfg=cfg, agx_args=args.agx_args)
+headless = getattr(args, "headless", False)
+if not headless:
+    env = KeyBoardListenerWrapper(env)
+real_time = resolve_realtime_arg(getattr(args, "realtime", None), headless=headless)
+env = optional_realtime_wrapper(env, real_time=real_time)
 
 for ep in range(args.num_episodes):
     obs, info = env.reset()
