@@ -172,3 +172,28 @@ def test_keyboard_listener_wrapper_does_not_use_wall_clock(wrappers_module, monk
     assert info == {}
     assert not hasattr(wrapper, "_init_wall_clock_time")
     assert not hasattr(wrapper, "_dt")
+
+
+def test_optional_realtime_wrapper_uses_realtime_by_default(wrappers_module, monkeypatch):
+    wrappers = wrappers_module.module
+    install_clock(monkeypatch, wrappers, [1.0])
+
+    base_env = DummyEnv(wrappers_module.sim)
+    env = wrappers.optional_realtime_wrapper(base_env)
+
+    assert isinstance(env, wrappers.RealtimeWrapper)
+    assert env.env is base_env
+
+
+def test_optional_realtime_wrapper_can_disable_realtime(wrappers_module, monkeypatch):
+    wrappers = wrappers_module.module
+
+    def fail_monotonic():
+        raise AssertionError("RealtimeWrapper should not be created when real_time is disabled")
+
+    monkeypatch.setattr(wrappers, "time", types.SimpleNamespace(monotonic=fail_monotonic, sleep=lambda _: None))
+
+    base_env = DummyEnv(wrappers_module.sim)
+    env = wrappers.optional_realtime_wrapper(base_env, real_time=False)
+
+    assert env is base_env

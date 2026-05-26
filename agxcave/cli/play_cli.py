@@ -9,10 +9,14 @@ from stable_baselines3 import PPO
 from stable_baselines3.common.vec_env import DummyVecEnv, VecNormalize
 
 from agxcave.agxenvs.utils.hydra_utils import hydra_task_config
-from agxcave.agxrl.sb3.wrappers import EpisodeStatsWrapper, KeyBoardListenerWrapper, RealtimeWrapper
+from agxcave.agxrl.sb3.wrappers import EpisodeStatsWrapper, KeyBoardListenerWrapper, optional_realtime_wrapper
 from agxcave.agxenvs.sim.simulation_context import ExitException
 import agxcave.agxtasks  # noqa: F401 - task registration
-from .hydra_cli_utils import add_hydra_args, build_hydra_argv, split_passthrough_args
+from .argparse_helper import add_realtime_arg, resolve_realtime_arg, split_passthrough_args
+from .hydra_cli_utils import (
+    add_hydra_args,
+    build_hydra_argv,
+)
 
 
 def configure_parser(parser: argparse.ArgumentParser | None = None) -> argparse.ArgumentParser:
@@ -31,6 +35,7 @@ def configure_parser(parser: argparse.ArgumentParser | None = None) -> argparse.
     parser.add_argument("--video", action="store_true", default=False, help="Record video during evaluation.")
     parser.add_argument("--deterministic", action="store_true", default=False, help="Use deterministic policy.")
     parser.add_argument("--device", type=str, default="cpu", choices=["cpu", "cuda"], help="Device to run on.")
+    add_realtime_arg(parser)
     add_hydra_args(parser)
     return parser
 
@@ -103,7 +108,9 @@ def _run_play(env_cfg, agent_cfg, args_cli):
             agx_args.extend(["--videoName", video_path])
 
     base_env = gym.make(args_cli.task, cfg=env_cfg, render_mode="human", agx_args=agx_args)
-    wrapped_env = RealtimeWrapper(KeyBoardListenerWrapper(EpisodeStatsWrapper(base_env)))
+    wrapped_env = KeyBoardListenerWrapper(EpisodeStatsWrapper(base_env))
+    real_time = resolve_realtime_arg(getattr(args_cli, "realtime", None), headless=False)
+    wrapped_env = optional_realtime_wrapper(wrapped_env, real_time=real_time)
     env = DummyVecEnv([lambda: wrapped_env])
 
     if use_normalize:

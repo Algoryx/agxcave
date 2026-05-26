@@ -3,10 +3,10 @@ import gymnasium as gym
 import argparse
 import sys
 from agxcave.agxenvs.sim.simulation_context import ExitException
-from agxcave.agxrl.sb3.wrappers import EpisodeStatsWrapper, KeyBoardListenerWrapper, RealtimeWrapper
+from agxcave.agxrl.sb3.wrappers import EpisodeStatsWrapper, KeyBoardListenerWrapper, optional_realtime_wrapper
 import agxcave.agxtasks  # noqa: F401 - register tasks
 from agxcave.agxenvs.utils.parse_cfg import parse_env_cfg
-from .hydra_cli_utils import split_passthrough_args
+from .argparse_helper import add_realtime_arg, resolve_realtime_arg, split_passthrough_args
 
 logging.basicConfig(level=logging.INFO, force=True)
 
@@ -17,6 +17,7 @@ def configure_parser(parser: argparse.ArgumentParser) -> argparse.ArgumentParser
     parser.add_argument("task", type=str, default=None, help="Name of the task.")
     parser.add_argument("--headless", action="store_true", help="Run simulation in headless mode")
     parser.add_argument("--num_episodes", type=int, default=10, help="Number of episodes")
+    add_realtime_arg(parser)
     parser.add_argument(
         "--render-interval",
         type=int,
@@ -37,7 +38,9 @@ def main(args_namespace: argparse.Namespace):
     base_env = gym.make(task, cfg=cfg, agx_args=agx_args)
     env = EpisodeStatsWrapper(base_env)
     if not headless:
-        env = RealtimeWrapper(KeyBoardListenerWrapper(env))
+        env = KeyBoardListenerWrapper(env)
+    real_time = resolve_realtime_arg(getattr(args_namespace, "realtime", None), headless=headless)
+    env = optional_realtime_wrapper(env, real_time=real_time)
 
     exit_early = False
 

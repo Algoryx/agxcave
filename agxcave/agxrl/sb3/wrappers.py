@@ -167,6 +167,13 @@ class RealtimeWrapper(gym.Wrapper):
         return r
 
 
+def optional_realtime_wrapper(env: gym.Env, *, real_time: bool = True) -> gym.Env:
+    """Optionally synchronize environment stepping to AGX simulation time."""
+    if real_time:
+        env = RealtimeWrapper(env)
+    return env
+
+
 class EpisodeStatsWrapper(gym.ObservationWrapper):
     """Wrapper that flattens policy observations and tracks episode stats."""
 

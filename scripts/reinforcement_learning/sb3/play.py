@@ -11,8 +11,9 @@ import gymnasium as gym
 from agxcave.agxenvs.utils.hydra_utils import hydra_task_config
 from agxcave.agxenvs.utils.parse_cfg import parse_env_cfg
 from agxcave.agxrl.sb3 import get_task_and_clean_args
-from agxcave.agxrl.sb3.wrappers import EpisodeStatsWrapper, KeyBoardListenerWrapper, RealtimeWrapper
+from agxcave.agxrl.sb3.wrappers import EpisodeStatsWrapper, KeyBoardListenerWrapper, optional_realtime_wrapper
 from agxcave.agxenvs.sim.simulation_context import ExitException
+from agxcave.cli.argparse_helper import add_realtime_arg, resolve_realtime_arg
 import agxcave.agxtasks  # noqa: F401 - task registration
 
 
@@ -29,6 +30,7 @@ def add_play_args(parser):
     parser.add_argument("--video", action="store_true", default=False, help="Record video during evaluation")
     parser.add_argument("--deterministic", action="store_true", default=False, help="Use deterministic policy")
     parser.add_argument("--device", type=str, default="cpu", choices=["cpu", "cuda"], help="Device to run on")
+    add_realtime_arg(parser)
     parser.add_argument("agx_args", nargs=argparse.REMAINDER, help="Additional AGX arguments")
 
 
@@ -97,7 +99,9 @@ def main(env_cfg, agent_cfg):
             agx_args.extend(["--videoName", video_path])
 
     base_env = gym.make(task_name, cfg=cfg, render_mode="human", agx_args=agx_args)
-    wrapped_env = RealtimeWrapper(KeyBoardListenerWrapper(EpisodeStatsWrapper(base_env)))
+    wrapped_env = KeyBoardListenerWrapper(EpisodeStatsWrapper(base_env))
+    real_time = resolve_realtime_arg(getattr(args_cli, "realtime", None), headless=False)
+    wrapped_env = optional_realtime_wrapper(wrapped_env, real_time=real_time)
     # wrapped_env = EpisodeStatsWrapper(base_env)
     env = DummyVecEnv([lambda: wrapped_env])
 
