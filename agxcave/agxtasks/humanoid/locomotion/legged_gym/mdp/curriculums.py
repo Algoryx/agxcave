@@ -1,4 +1,3 @@
-from typing import Dict
 from agxcave.agxenvs.manager_based_env import ManagerBasedEnv
 from agxcave.agxenvs.managers.manager_base import ManagerTermBase
 from agxcave.agxenvs.managers import CurriculumTermCfg
@@ -10,7 +9,6 @@ class walking_curriculum(ManagerTermBase):
     def __init__(self, cfg: CurriculumTermCfg, env: ManagerBasedEnv):
         super().__init__(cfg, env)
 
-        # Match Omar's curriculum settings
         self.curriculum_threshold = 0.9
         self.curriculum_increment = 0.25
         self.max_lin_vel = 2.0
@@ -18,7 +16,7 @@ class walking_curriculum(ManagerTermBase):
         self.min_cycle_time = 0.54872
         self.base_cycle_time = 0.64
 
-    def __call__(self, env: ManagerBasedEnv, **kwargs) -> Dict[str, float]:
+    def __call__(self, env: ManagerBasedEnv, **kwargs) -> dict[str, float]:
         cmd_term = env.command_manager.get_term("base_velocity")
 
         current_backward_limit = cmd_term.cfg.ranges.lin_vel_x[0]
@@ -29,7 +27,7 @@ class walking_curriculum(ManagerTermBase):
         truncated = bool(env.extras.get("truncated", False))
         episode_length = int(env.extras.get("episode_length", 0))
 
-        # Match Omar's intent: only level up when the robot survives the full episode.
+        # Only level up when the robot survives the full episode.
         # We keep >= 2000 as a relaxed sanity check rather than a brittle exact equality.
         if curriculum_enabled and truncated and episode_length >= 2000:
             ep_sums = getattr(env.reward_manager, "_episode_sums", {})
@@ -40,7 +38,7 @@ class walking_curriculum(ManagerTermBase):
                 weight = env.reward_manager.get_term_cfg(tracking_term).weight
 
                 # RewardManager stores episode sums multiplied by dt, so divide by
-                # (episode_length * step_dt) to recover Omar's mean per-step reward.
+                # (episode_length * step_dt) to recover mean weighted reward rate.
                 mean_tracking_rew = ep_sums[tracking_term] / (episode_length * env.step_dt)
                 reward_threshold = self.curriculum_threshold * weight
 

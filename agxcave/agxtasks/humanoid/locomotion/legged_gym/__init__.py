@@ -28,9 +28,3 @@ for num_envs in (12, 16, 48, 64, 96, 192):
         task_id=agxcave_task_id(f"UnitreeH1-Locomotion-{num_envs}", version=0),
         agent_cfg=f"sb3_ppo_h1_{num_envs}.yaml",
     )
-
-# Temporary legacy alias for showing the existing 192-env trained model.
-_register_locomotion_task(
-    task_id=agxcave_task_id("UnitreeH1-Locomotion-Threadripper192", version=0),
-    agent_cfg="sb3_ppo_h1_192_legacy_threadripper.yaml",
-)

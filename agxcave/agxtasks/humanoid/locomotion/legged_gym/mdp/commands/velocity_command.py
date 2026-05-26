@@ -11,6 +11,7 @@ from typing import TYPE_CHECKING
 if TYPE_CHECKING:
     from . import velocity_command_cfg
 
+
 class UniformVelocityCommand(CommandTerm):
     cfg: velocity_command_cfg.UniformVelocityCommandCfg
 
@@ -22,10 +23,10 @@ class UniformVelocityCommand(CommandTerm):
         super().__init__(cfg, env)
 
     def _resample(self):
-        """Generates a new command for our single robot."""
+        """Generates a new command and resets the timer."""
         ranges = self.cfg.ranges
 
-        # If curriculum is turned off, we can just set everything to 0. Otherwise, we sample new commands.
+        # If curriculum is disabled, hold a zero command instead of sampling.
         if not self.cfg.curriculum:
             vx = 0.0
             vy = 0.0
@@ -42,7 +43,7 @@ class UniformVelocityCommand(CommandTerm):
                 heading = 0.0
                 wz = np.random.uniform(*ranges.ang_vel_z)
 
-            # Omar's deadzone
+            # Deadzone for near-zero planar velocity commands.
             if np.linalg.norm([vx, vy]) <= 0.2:
                 vx = 0.0
                 vy = 0.0
@@ -58,8 +59,6 @@ class UniformVelocityCommand(CommandTerm):
         self._current_resample_time = float(np.random.uniform(*self.cfg.resampling_time_range))
         self._elapsed_time = 0.0
 
-
-
     def compute(self, dt: float):
         """Runs once per policy step, before the inner decimation loop."""
 
@@ -68,7 +67,6 @@ class UniformVelocityCommand(CommandTerm):
         if self.cfg.curriculum and self._elapsed_time >= self._current_resample_time:
             self._resample()
 
-        # ACTIVE HEADING MATH
         if self.cfg.heading_command:
             pelvis = self.robot.ref_body
 
@@ -87,7 +85,6 @@ class UniformVelocityCommand(CommandTerm):
             self._command[2] = max(-1.0, min(1.0, 0.5 * error))
 
         self._elapsed_time += float(dt)
-
 
     def _update_metrics(self):
         pass
