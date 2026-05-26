@@ -6,17 +6,13 @@ from agxcave.agxenvs.common import ViewerCfg
 from agxcave.agxenvs.managers import ObservationTermCfg, ObservationGroupCfg
 from agxcave.agxenvs import mdp as core_mdp
 
-# Import our custom math and the Humanoid asset blueprint
 from agxcave.agxtasks.humanoid.locomotion.legged_gym.mdp import observations as obs
 from agxcave.agxenvs.assets.unitree.unitree_cfg import UnitreeH1Cfg
 from agxcave.agxenvs.managers.scene_entity_cfg import SceneEntityCfg
+from agxcave.agxenvs.managers.manager_term_cfg import RewardTermCfg
 
 from agxcave.agxtasks.humanoid.locomotion.legged_gym.mdp.actions.humanoid_action_cfg import HumanoidJointPositionActionCfg
-
-from agxcave.agxenvs.managers.manager_term_cfg import RewardTermCfg
 from agxcave.agxtasks.humanoid.locomotion.legged_gym.mdp.commands.velocity_command_cfg import UniformVelocityCommandCfg
-
-
 from agxcave.agxtasks.humanoid.locomotion.legged_gym.mdp import rewards 
 from agxcave.agxenvs.managers import TerminationTermCfg, CurriculumTermCfg, EventTermCfg
 from agxcave.agxtasks.humanoid.locomotion.legged_gym.mdp import terminations 
@@ -28,12 +24,6 @@ from agxcave.agxenvs.scene.scene_decorator_cfg import SceneDecoratorCfg
 
 
 
-
-# =========================================================================
-# CONSTANTS 
-# =========================================================================
-
-
 @configclass
 class SceneCfg(InteractiveSceneCfg):
     """The objects that physically exist in the simulation."""
@@ -42,14 +32,14 @@ class SceneCfg(InteractiveSceneCfg):
         center=(0.0, 0.0, 1.0),
         up=(0.0, 0.0, 1.0),
     )
-    
+    # A simple scene decorator to set background color and disable shadows for better visibility.
     scene_decorator = SceneDecoratorCfg(
-    background_colour=(0.58, 0.74, 0.92, 1.0),  # soft sky blue
-    enable_logo=False,
-    enable_shadows=False,
+        background_colour=(0.58, 0.74, 0.92, 1.0),  # soft sky blue
+        enable_logo=False,
+        enable_shadows=False,
     )
 
-    # Spawn the robot using our custom blueprint!
+    # Spawn the robot
     robot = UnitreeH1Cfg()
 
     terrain = None
@@ -74,9 +64,8 @@ class ActionCfg:
     joint_pos = HumanoidJointPositionActionCfg(
         asset_name="robot",
         joint_names=UnitreeH1Cfg.joint_names,
-        
-        # Matches Omar's joint target scaling. The raw policy action bounds are
-        # defined by ActionManager.space, not by this scale.
+
+        # This scales the raw action output from the policy before it's applied to the robot.
         scale=0.25,
 
         ref_p=UnitreeH1Cfg.joint_positions,
@@ -144,8 +133,6 @@ class ObservationsCfg:
 @configclass
 class CommandsCfg:
     """The commands/targets given to the robot."""
-    # this takes the commands from the velocity_command.py that I wrote.
-    # It automatically inherits the -0.5 to 0.5 ranges from the velocity_command_cfg.py file
     base_velocity = UniformVelocityCommandCfg(
         # Resamples every 10 physics seconds
         resampling_time_range=(10.0, 10.0), 
@@ -167,7 +154,7 @@ class RewardsCfg:
     """How the robot scores points."""
     
     # ---------------------------------------------------------
-    # Tracking Rewards (Your Original)
+    # Tracking Rewards 
     # ---------------------------------------------------------
     tracking_lin_vel_x = RewardTermCfg(
         func=rewards.tracking_lin_vel_x,
@@ -179,6 +166,7 @@ class RewardsCfg:
         }
     )
 
+    # Extra high-speed forward tracking reward, gated by lateral tracking to avoid sideways drift.
     tracking_lin_vel_x_high_speed = RewardTermCfg(
         func=rewards.tracking_lin_vel_x_high_speed,
         weight=0.4,
@@ -226,7 +214,7 @@ class RewardsCfg:
     )
 
     # ---------------------------------------------------------
-    # Posture and Smoothness Penalties (Your Original)
+    # Posture and Smoothness Penalties
     # ---------------------------------------------------------
     postural_stability = RewardTermCfg(
         func=rewards.postural_stability,
@@ -242,7 +230,7 @@ class RewardsCfg:
     )
 
     # ---------------------------------------------------------
-    # Gait and Foot Contact Rewards (Your Original)
+    # Gait and Foot Contact Rewards
     # ---------------------------------------------------------
     feet_air_time = RewardTermCfg(
         func=rewards.feet_air_time, 
@@ -254,7 +242,7 @@ class RewardsCfg:
     
     feet_clearance = RewardTermCfg(
         func=rewards.feet_clearance,
-        weight=1.0,  # Matches Omar exactly
+        weight=1.0,
         params={
             "robot_cfg": SceneEntityCfg("robot"),
             "command_name": "base_velocity",
@@ -280,7 +268,7 @@ class RewardsCfg:
     )
 
     # ---------------------------------------------------------
-    # Rest Pose and Velocity Penalties (Your Original)
+    # Rest Pose and Velocity Penalties 
     # ---------------------------------------------------------
     lower_rest_pose = RewardTermCfg(
         func=rewards.rest_pose_penalty,
@@ -322,7 +310,7 @@ class RewardsCfg:
     )
 
     # ---------------------------------------------------------
-    # NEW: Advanced Posture & Alignment (Added Today)
+    # Advanced Posture & Alignment
     # ---------------------------------------------------------
     joint_position_tracking = RewardTermCfg(
         func=rewards.joint_position_tracking, 
@@ -349,7 +337,7 @@ class RewardsCfg:
     )
 
     # ---------------------------------------------------------
-    # NEW: Dynamics & Penalties
+    # Dynamics & Penalties
     # ---------------------------------------------------------
     collision = RewardTermCfg(
         func=rewards.collision, 
@@ -368,15 +356,14 @@ class RewardsCfg:
     )
 
     # ---------------------------------------------------------
-    # NEW: True Physics Torques (Using joint_interface.efforts)
+    # True Physics Torques (Using joint_interface.efforts)
     # ---------------------------------------------------------
     torques = RewardTermCfg(
         func=rewards.torques, 
         weight=-0.00001
     )
     
-    # Note that Omar forgot to add a weight in his h1_config.py so this reward was never used
-    # I am also keeping this at 0 for the moment.
+    # Disabled for training; kept as an example soft penalty for torque-limit violations.
     torque_limits = RewardTermCfg(
         func=rewards.torque_limits, 
         weight=0.0,
@@ -407,7 +394,7 @@ class TerminationsCfg:
 @configclass
 class CurriculumCfg:
     """Velocity progression: How the difficulty scales up over time."""
-    
+    # Short key keeps TensorBoard stdout logging from truncating curriculum names.
     vel_prog = CurriculumTermCfg(
         func=curriculums.walking_curriculum
     )
@@ -416,7 +403,7 @@ class CurriculumCfg:
 class LocomotionEnvCfg(ManagerBasedEnvCfg):
     """THE MASTER MANIFEST: Ties all configurations together."""
     
-    # Simulation physics loop timing (Matches Omar's 500Hz sim / 50Hz control)
+    # Simulation physics loop timing (500Hz sim / 50Hz control)
     sim: SimulationCfg = SimulationCfg(dt=0.002, headless=False, render_interval=1)
 
     decimation: int = 10

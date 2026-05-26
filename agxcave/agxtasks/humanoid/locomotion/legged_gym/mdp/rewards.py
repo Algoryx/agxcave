@@ -8,7 +8,7 @@ import agxcave.agxtasks.humanoid.locomotion.legged_gym.mdp.observations as obs
 from agxcave.agxtasks.humanoid.locomotion.legged_gym.mdp import contact_utils
 
 from agxcave.agxenvs.managers.manager_base import ManagerTermBase
-from typing import Sequence
+from typing import Mapping, Sequence
 
 
 # ---------------------------------------------------------
@@ -103,6 +103,7 @@ def tracking_ang_vel(
     
     return torch.exp(-pelvis_error / sigma) + torch.exp(-torso_error / sigma)
 
+
 # ---------------------------------------------------------
 # 3. POSTURAL STABILITY
 # ---------------------------------------------------------
@@ -120,6 +121,7 @@ def postural_stability(
     z_lin_sq = torch.tensor(local_lin_vel.z() ** 2, device=env.device)
     
     return (torch.exp(-xy_ang_norm * 5.0) + torch.exp(-z_lin_sq * 10.0)) / 2.0
+
 
 # ---------------------------------------------------------
 # 4. BASE HEIGHT TRACKING (Adaptive Crouching)
@@ -164,7 +166,6 @@ def base_height_tracking(
     
     command = env.command_manager.get_command(command_name)
 
-    # by adding .item(), you are telling PyTorch: "Reach inside the Tensor, extract the raw number, and give it to me as a standard Python float."
     vt_cmd = torch.linalg.norm(command[:2]).item()
     g_scale = vt_cmd / max_lin_vel
     
@@ -172,6 +173,7 @@ def base_height_tracking(
     crouch_error = actual_crouch - desired_crouch
     
     return torch.tensor(np.exp(-beta_tb * (crouch_error ** 2)), device=env.device, dtype=torch.float32)
+
 
 # ---------------------------------------------------------
 # 5. ACTION SMOOTHNESS (Action Rate & Jerk)
@@ -196,7 +198,7 @@ class action_rate(ManagerTermBase):
             self.last_last_action = current.clone()
             return torch.tensor(0.0, device=env.device, dtype=torch.float32)
 
-        # Omar's exact terms: first-order difference, jerk, and magnitude.
+        # first-order difference, jerk, and magnitude.
         term_1 = torch.sum(torch.square(self.last_action - current))
         term_2 = torch.sum(torch.square(current + self.last_last_action - 2.0 * self.last_action))
         term_3 = 0.05 * torch.sum(torch.abs(current))
@@ -211,8 +213,7 @@ class action_rate(ManagerTermBase):
 # 6. FEET AIR TIME (Stateful Class Reward)
 # ---------------------------------------------------------
 
-# This is a perfect example of why we needed to create ManagerTermBase. This reward needs to remember how long each foot has been in the air, and it needs to reset that timer when the robot falls and resets. By making it a class that inherits from ManagerTermBase, we get all that for free!
-# The Stateful Class: Notice how feet_air_time is a class that inherits from ManagerTermBase? This is the officially sanctioned way in agxcave to handle memory. We define self.air_time in __init__, we clear it in reset(), and we do the math in __call__().
+# Stateful reward term: tracks per-foot air time across control steps and resets each episode.
 class feet_air_time(ManagerTermBase):
     """
     Computes the reward based on the time the feet spend in the air before making contact.
@@ -224,7 +225,6 @@ class feet_air_time(ManagerTermBase):
 
     def __init__(self, cfg, env):
         super().__init__(cfg, env)
-        # Give the reward permanent memory!
         self.air_time = torch.zeros(2, device=self.device, dtype=torch.float32)
         self.last_contact = torch.zeros(2, device=self.device, dtype=torch.bool)
 
@@ -239,7 +239,6 @@ class feet_air_time(ManagerTermBase):
         # 1. Get Force Contacts
         foot_forces = contact_utils.foot_contact_forces(self._env, robot_cfg)
         current_contact = torch.tensor(foot_forces[:, 2] > 1.0, device=self.device, dtype=torch.bool)
-
         
         # 2. Get Stance Mask
         phase = obs.get_gait_phase(self._env)
@@ -247,8 +246,10 @@ class feet_air_time(ManagerTermBase):
 
         stance_mask = torch.tensor([sin_pos >= -0.1, sin_pos < 0.1], device=self.device, dtype=torch.bool)
         
-        # 3. Omar's Debounce Filter & Logic
-        # this logic is a bit tricky, so let's break it down: current_contact is whether we're currently sensing contact. stance_mask is whether we should be in contact according to the gait phase. last_contact is whether we were in contact on the last step. The debounce filter says: if we're currently in the air but should be on the ground (according to the gait), we don't trust that contact reading and we keep counting air time until we get a reliable contact reading. This prevents false positives from noisy contact readings during stance phases. 
+        # 3. Debounce Filter & Logic: current_contact is whether we're currently sensing contact. 
+        # stance_mask is whether we should be in contact according to the gait phase. 
+        # last_contact is whether we were in contact on the last step. 
+        # The debounce filter says: if we're currently in the air but should be on the ground (according to the gait), we don't trust that contact reading and we keep counting air time until we get a reliable contact reading. This prevents false positives from noisy contact readings during stance phases. 
 
         contact_filtered = current_contact | stance_mask | self.last_contact
         self.last_contact = current_contact.clone()
@@ -266,6 +267,7 @@ class feet_air_time(ManagerTermBase):
         self.air_time *= ~contact_filtered
         
         return torch.sum(rew_airTime)
+
 
 # ---------------------------------------------------------
 # 7. FOOT CONTACT STRIKES
@@ -287,9 +289,9 @@ def contact(
 
     is_stance = torch.tensor([1.0 if sin_pos >= -0.1 else 0.0, 1.0 if sin_pos < 0.1 else 0.0], device=env.device)
     
-    # Omar's reward logic
     res = torch.where(is_contacting == is_stance, 1.0, -0.3)
     return torch.mean(res)
+
 
 # ---------------------------------------------------------
 # 8. LIMB SYNCHRONIZATION
@@ -308,7 +310,6 @@ def limb_synchronization(
     ls = robot.joint_interface.positions(["unitreeH1.left_shoulder_pitch_joint"])["unitreeH1.left_shoulder_pitch_joint"]
     rs = robot.joint_interface.positions(["unitreeH1.right_shoulder_pitch_joint"])["unitreeH1.right_shoulder_pitch_joint"]
 
-    
     err1 = (lh - rs) ** 2
     err2 = (rh - ls) ** 2
     
@@ -320,21 +321,25 @@ def limb_synchronization(
 def rest_pose_penalty(
     env: ManagerBasedEnv, 
     robot_cfg: SceneEntityCfg = SceneEntityCfg("robot"),
-    joint_names: Sequence[str] = []
+    joint_names: Sequence[str] | None = None
 ) -> torch.Tensor:
     """
-    Consolidates Omar's _reward_lower_rest_pose, _reward_upper_rest_pose, 
-    and _reward_torso_rest_pose into one highly reusable function!
+    Combines lower-body, upper-body, and torso rest-pose penalties
     """
 
-    # this will take the correct joints from the walking_cfg! They will be in joint names there: left and right hip yaw, left and right hip roll and torso. These are the 5 joints which we want to stay at 0.0 always and penalize deviations.
+    # Joints: left and right hip yaw, left and right hip roll and torso. 
+    # These are the 5 joints which we want to stay at 0.0 always and penalize deviations.
+    if joint_names is None:
+        joint_names = ()
+
     robot: UnitreeH1 = env.scene.assets[robot_cfg.name]
     
     positions = robot.joint_interface.positions(joint_names)
     pos_array = torch.tensor([positions[j] for j in joint_names], device=env.device, dtype=torch.float32)
     
-    # Omar penalized deviation from 0.0 for these specific joints
+    # penalized deviation from 0.0 for these specific joints
     return torch.sum(torch.square(pos_array))
+
 
 # ---------------------------------------------------------
 # 10. JOINT VELOCITY PENALTY
@@ -411,7 +416,7 @@ class feet_clearance(ManagerTermBase):
         scale = min(1.0, v_cmd / max_lin_vel)
         target_clearance = 0.06 * scale
         
-       # 5. Omar's active hard reward: close enough or not
+        # 5. active hard reward: close enough or not
         height_close = torch.abs(self.feet_height - target_clearance) <= 0.01
         reward = height_close.to(torch.float32) * swing_mask
         
@@ -426,7 +431,7 @@ class feet_clearance(ManagerTermBase):
 def joint_position_tracking(
     env: ManagerBasedEnv, 
     robot_cfg: SceneEntityCfg = SceneEntityCfg("robot"),
-    ref_p: Sequence[float] = [],
+    ref_p: Mapping[str, float] | None = None,
     beta_p: float = -2.0,
     gamma_p: float = 0.2,
     c1: float = 0.0,
@@ -440,10 +445,13 @@ def joint_position_tracking(
     
     positions = robot.joint_interface.positions(robot.cfg.joint_names)
     velocities = robot.joint_interface.velocities(robot.cfg.joint_names)
+
+    if ref_p is None:
+        ref_p = {}
     
     dof_p = torch.tensor([positions[j] for j in robot.cfg.joint_names], device=env.device, dtype=torch.float32)
     dof_v = torch.tensor([velocities[j] for j in robot.cfg.joint_names], device=env.device, dtype=torch.float32)
-    ref_tensor = torch.tensor(list(ref_p.values()), device=env.device, dtype=torch.float32)
+    ref_tensor = torch.tensor([ref_p[j] for j in robot.cfg.joint_names], device=env.device, dtype=torch.float32)
     
     pos_error = ref_tensor - dof_p
     vel_weight = torch.exp(-torch.abs(dof_v))
@@ -458,7 +466,7 @@ def joint_position_tracking(
 # ---------------------------------------------------------
 def orientation(env: ManagerBasedEnv, robot_cfg: SceneEntityCfg = SceneEntityCfg("robot")) -> torch.Tensor:
     """
-    Penalizes the robot for tilting away from upright gravity alignment. If the robot is perfectly upright (aligned with gravity), the X and Y components of gravity_orientation should be close to 0, and only the Z component should be dominant.If the robot leans or tilts, the X and Y components will grow, increasing the reward value (which might be used as a penalty).
+    Penalizes the robot for tilting away from upright gravity alignment. If the robot is perfectly upright (aligned with gravity), the X and Y components of gravity_orientation should be close to 0, and only the Z component should be dominant. If the robot leans or tilts, the X and Y components will grow, increasing the reward value (which might be used as a penalty).
     """
     robot: UnitreeH1 = env.scene.assets[robot_cfg.name]
     pelvis = robot.ref_body
@@ -544,22 +552,26 @@ class dof_acc(ManagerTermBase):
 def rest_alignment(
     env: ManagerBasedEnv, 
     robot_cfg: SceneEntityCfg = SceneEntityCfg("robot"),
-    align_joint_names: Sequence[str] = [],
-    ref_p: Sequence[float] = []
+    align_joint_names: Sequence[str] | None = None,
+    ref_p: Mapping[str, float] | None = None
 ) -> torch.Tensor:
     robot: UnitreeH1 = env.scene.assets[robot_cfg.name]
+
+    if align_joint_names is None:
+        align_joint_names = ()
+    if ref_p is None:
+        ref_p = {}
     
     # 1. Fetch ALL position errors to calculate global diff
     positions = robot.joint_interface.positions(robot.cfg.joint_names)
     dof_p = torch.tensor([positions[j] for j in robot.cfg.joint_names], device=env.device, dtype=torch.float32)
-    ref_tensor = torch.tensor(list(ref_p.values()), device=env.device, dtype=torch.float32)
+    ref_tensor = torch.tensor([ref_p[j] for j in robot.cfg.joint_names], device=env.device, dtype=torch.float32)
     diff_norm = torch.linalg.norm(dof_p - ref_tensor)
     
     # 2. Fetch specific target joints (e.g. Yaw/Roll of Hip)
     align_p = torch.tensor([positions[j] for j in align_joint_names], device=env.device, dtype=torch.float32)
     yaw_roll_norm = torch.linalg.norm(align_p)
     
-    # Omar's exact mathematical clip and exp
     clipped_val = torch.clip(yaw_roll_norm - 0.1, 0.0, 50.0)
     reward = torch.exp(-clipped_val * 100.0) - (0.01 * diff_norm)
     return reward
@@ -574,7 +586,7 @@ def torques(
 ) -> torch.Tensor:
     robot: UnitreeH1 = env.scene.assets[robot_cfg.name]
     
-    # The safe list keeps the physics engine from crashing!
+    # The safe list keeps the physics engine from crashing
     actuated_names = list(robot.joint_interface.actuated_joints.keys())
     
     efforts_dict = robot.joint_interface.joint_efforts(actuated_names)
@@ -596,7 +608,7 @@ def torque_limits(
     efforts_dict = robot.joint_interface.joint_efforts(actuated_names)
     applied_torques = torch.tensor(list(efforts_dict.values()), device=env.device, dtype=torch.float32)
     
-    # 3. Get the TRUE limits from the physics engine!
+    # 3. Get the limits from the physics engine
     # joint_effort_limits returns a tuple of (min_limit, max_limit). We take the max limit (index 1).
     limits_dict = robot.joint_interface.joint_effort_limits(actuated_names)
     max_limits = [abs(limits_dict[name][1]) for name in actuated_names]
