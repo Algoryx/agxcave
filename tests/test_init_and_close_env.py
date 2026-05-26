@@ -45,8 +45,7 @@ if sys.platform == "darwin":
 @pytest.mark.parametrize("env_id", AGXCAVE_ENV_IDS)
 def test_init_and_close_env_smoke(env_id):
     try:
-        cfg = parse_env_cfg(env_id, headless=True)
-        cfg.sim.render_interval = 0
+        cfg = parse_env_cfg(env_id, headless=True, render_interval=0)
         env = gym.make(env_id, cfg=cfg)
     except Exception:
         _cleanup_simulation_context()
