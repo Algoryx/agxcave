@@ -56,10 +56,12 @@ class ImplicitJointController(JointControllerBase):
 
     def __init__(self, cfg: JointControllerBaseCfg, joint: Joint, signal_alias: str):
         super().__init__(cfg, joint, signal_alias)
-        self.joint.configure_actuator_gains(
-            stiffness=self._cfg.stiffness,
-            damping=self._cfg.damping,
-        )
+
+        if self._cfg.stiffness is not None:
+            self.joint.actuator_stiffness = self._cfg.stiffness
+
+        if self._cfg.damping is not None:
+            self.joint.actuator_damping = self._cfg.damping
 
     def compute(self) -> float:
         target = self.target

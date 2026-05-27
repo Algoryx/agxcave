@@ -4,7 +4,10 @@ from dataclasses import dataclass, field
 from enum import Enum, auto
 
 import agx
-from agxUtil import convertDampingCoefficientToSpookDamping
+from agxUtil import (
+    convertDampingCoefficientToSpookDamping,
+    convertSpookDampingToDampingCoefficient,
+)
 
 
 AGXActuator = agx.Motor1D | agx.LockController
@@ -57,17 +60,22 @@ class Joint:
 
     @property
     def position(self) -> float:
-        return float(self.affine.map(self.constraints.main.getAngle()))
+        return self.affine.map(self.constraints.main.getAngle())
 
     @property
     def velocity(self) -> float:
-        return float(self.constraints.main.getCurrentSpeed() * self.affine.scale * self.control_sign)
+        return self.constraints.main.getCurrentSpeed() * self.affine.scale * self.control_sign
+
+    @property
+    def actuator(self) -> AGXActuator:
+        actuator = self.constraints.actuator
+        if actuator is None:
+            raise RuntimeError(f"Joint {self.name!r} has no actuator")
+        return actuator
 
     @property
     def effort(self) -> float:
-        if self.constraints.actuator is None:
-            raise RuntimeError("Cannot compute effort on unactuated joint")
-        return float(self.constraints.actuator.getCurrentForce() * self.affine.sign)
+        return self.actuator.getCurrentForce() * self.affine.sign
 
     @property
     def state(self) -> JointState:
@@ -96,39 +104,39 @@ class Joint:
 
     @property
     def effort_limit(self) -> tuple[float, float]:
-        if self.constraints.actuator is None:
-            raise ValueError(f"Unable to compute effort of unactuated joint: {self.name}")
-        fr: agx.RangeReal = self.constraints.actuator.getForceRange()
+        fr: agx.RangeReal = self.actuator.getForceRange()
         lo = self.affine.sign * fr.lower()
         hi = self.affine.sign * fr.upper()
         return (min(lo, hi), max(lo, hi))
 
     @effort_limit.setter
     def effort_limit(self, new_limit: tuple[float, float]) -> None:
-        if self.constraints.actuator is None:
-            raise RuntimeError("Cannot set effort limit on unactuated joint")
         lo, hi = map(lambda x: x * self.affine.sign, new_limit)
         mapped_limit = (min(lo, hi), max(lo, hi))
-        self.constraints.actuator.setForceRange(*mapped_limit)
+        self.actuator.setForceRange(*mapped_limit)
 
-    def configure_actuator_gains(
+    @property
+    def actuator_stiffness(self) -> float:
+        return self.actuator.getElasticity()
+
+    @property
+    def actuator_damping(self) -> float:
+        spook_damping: float = self.actuator.getDamping()
+        return convertSpookDampingToDampingCoefficient(spook_damping, self.actuator_stiffness)  # type: ignore
+
+    @actuator_stiffness.setter
+    def actuator_stiffness(
         self,
-        stiffness: float | None = None,
-        damping: float | None = None,
+        stiffness: float,
     ) -> None:
-        actuator = self.constraints.actuator
-        if actuator is None:
-            raise ValueError(f"Missing actuator for joint {self.name!r}")
+        self.actuator.setElasticity(stiffness)
 
-        if stiffness is None:
-            return
-
-        actuator.setElasticity(stiffness)
-
-        if damping is None:
-            return
-
-        actuator.setDamping(convertDampingCoefficientToSpookDamping(damping, stiffness))  # type: ignore
+    @actuator_damping.setter
+    def actuator_damping(
+        self,
+        damping: float,
+        ) -> None:
+        self.actuator.setDamping(convertDampingCoefficientToSpookDamping(damping, self.actuator_stiffness))  # type: ignore
 
     def enable_lock(self, enable: bool):
         self.constraints.lock.setEnable(enable)
