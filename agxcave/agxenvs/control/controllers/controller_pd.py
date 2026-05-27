@@ -4,8 +4,6 @@ from typing import TYPE_CHECKING
 from collections import deque
 import random
 
-from agxUtil import convertDampingCoefficientToSpookDamping
-
 from agxcave.agxenvs.control.controllers.controller_base_cfg import JointControllerBaseCfg
 from agxcave.agxenvs.control.joint import Joint
 from .controller_base import JointControllerBase
@@ -58,22 +56,9 @@ class ImplicitJointController(JointControllerBase):
 
     def __init__(self, cfg: JointControllerBaseCfg, joint: Joint, signal_alias: str):
         super().__init__(cfg, joint, signal_alias)
-
-        actuator = self.joint.constraints.actuator
-        if actuator is None:
-            raise ValueError(f"Missing actuator for joint {joint.name!r}")
-
-        if self._cfg.stiffness is None:
-            return
-        actuator.setElasticity(self._cfg.stiffness)
-
-        if self._cfg.damping is None:
-            return
-        actuator.setDamping(
-            convertDampingCoefficientToSpookDamping(
-                self._cfg.damping,  # type: ignore
-                self._cfg.stiffness,  # type: ignore
-            )
+        self.joint.configure_actuator_gains(
+            stiffness=self._cfg.stiffness,
+            damping=self._cfg.damping,
         )
 
     def compute(self) -> float:

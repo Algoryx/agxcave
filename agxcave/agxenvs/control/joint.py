@@ -4,6 +4,7 @@ from dataclasses import dataclass, field
 from enum import Enum, auto
 
 import agx
+from agxUtil import convertDampingCoefficientToSpookDamping
 
 
 AGXActuator = agx.Motor1D | agx.LockController
@@ -109,6 +110,25 @@ class Joint:
         lo, hi = map(lambda x: x * self.affine.sign, new_limit)
         mapped_limit = (min(lo, hi), max(lo, hi))
         self.constraints.actuator.setForceRange(*mapped_limit)
+
+    def configure_actuator_gains(
+        self,
+        stiffness: float | None = None,
+        damping: float | None = None,
+    ) -> None:
+        actuator = self.constraints.actuator
+        if actuator is None:
+            raise ValueError(f"Missing actuator for joint {self.name!r}")
+
+        if stiffness is None:
+            return
+
+        actuator.setElasticity(stiffness)
+
+        if damping is None:
+            return
+
+        actuator.setDamping(convertDampingCoefficientToSpookDamping(damping, stiffness))  # type: ignore
 
     def enable_lock(self, enable: bool):
         self.constraints.lock.setEnable(enable)
