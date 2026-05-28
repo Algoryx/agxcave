@@ -18,40 +18,33 @@ from agxcave.agxenvs.scene.materials.contact_material_cfg import (
     FrictionModelCfg,
     AssetMaterialRef,
 )
-from agxcave.agxenvs.assets.GoFa.gofa_cfg import GOFA_CFG
-from agxcave.agxenvs.control.controllers import ImplicitJointControllerCfg
+from agxcave.agxenvs.assets.GoFa import ARM_JOINT_NAMES, GOFA_CFG, GRIPPER_JOINT_NAME
 from agxcave.agxtasks.Franka import mdp
 from agxcave.agxenvs.mdp.actions.actions_cfg import (
-    JointPositionActionCfg,
+    BinaryJointEffortActionCfg,
     BinaryJointPositionActionCfg,
+    BinaryJointVelocityActionCfg,
+    JointEffortActionCfg,
+    JointPositionActionCfg,
+    JointVelocityActionCfg,
 )
 from agxcave.agxenvs.assets.rigid_body_cfg import BoxRigidBodyCfg
 
 
-GOFA_LIFT_CFG = GOFA_CFG.copy()
-GOFA_LIFT_CFG.set_model("GoFaWideGapParallelGripperVelocityControl")
-GOFA_LIFT_CFG.joint_names = (
-    "joint1",
-    "joint2",
-    "joint3",
-    "joint4",
-    "joint5",
-    "joint6",
-    "tool.joint_left_finger",
-)
-GOFA_LIFT_CFG.controllers["tool.joint_left_finger"] = ImplicitJointControllerCfg(stiffness=1e6, damping=1e5)
-GOFA_LIFT_CFG.init_state.joint_pos["tool.joint_left_finger"] = 0.0
+def _make_gofa_lift_cfg(control_mode: str):
+    cfg = GOFA_CFG.copy()
+    cfg.configure(control_mode=control_mode, tool_version="wide_gap_parallel_gripper")
+    return cfg
 
-GOFA_ARM_JOINTS = (
-    "joint1",
-    "joint2",
-    "joint3",
-    "joint4",
-    "joint5",
-    "joint6",
-)
 
-GOFA_ARM_DEFAULTS = {joint_name: GOFA_LIFT_CFG.init_state.joint_pos[joint_name] for joint_name in GOFA_ARM_JOINTS}
+GOFA_POSITION_LIFT_CFG = _make_gofa_lift_cfg("position")
+GOFA_VELOCITY_LIFT_CFG = _make_gofa_lift_cfg("velocity")
+GOFA_TORQUE_LIFT_CFG = _make_gofa_lift_cfg("torque")
+
+GOFA_ARM_DEFAULTS = {
+    joint_name: GOFA_POSITION_LIFT_CFG.init_state.joint_pos[joint_name] for joint_name in ARM_JOINT_NAMES
+}
+GOFA_ALL_JOINTS = GOFA_POSITION_LIFT_CFG.joint_names
 CUBE_TABLE_CM = ContactMaterialCfg(
     entity1=AssetMaterialRef(asset_name="cube"),
     entity2=AssetMaterialRef(asset_name="table"),
@@ -84,7 +77,7 @@ RIGHT_FINGER_CUBE_CM = ContactMaterialCfg(
 
 @configclass
 class SceneCfg(InteractiveSceneCfg):
-    robot = GOFA_LIFT_CFG
+    robot = GOFA_POSITION_LIFT_CFG
     table = BoxRigidBodyCfg(
         name="table",
         size=(0.91, 1.28, 1.0),
@@ -115,18 +108,48 @@ class SceneCfg(InteractiveSceneCfg):
 
 
 @configclass
-class ActionCfg:
+class PositionActionCfg:
     arm_action = JointPositionActionCfg(
         asset_name="robot",
-        joint_names=GOFA_ARM_JOINTS,
+        joint_names=ARM_JOINT_NAMES,
         scale=0.5,
         offset=GOFA_ARM_DEFAULTS,
     )
     gripper_action = BinaryJointPositionActionCfg(
         asset_name="robot",
-        joint_names=("tool.joint_left_finger",),
-        open_command={"tool.joint_left_finger": 0.0},
-        close_command={"tool.joint_left_finger": 0.02},
+        joint_names=(GRIPPER_JOINT_NAME,),
+        open_command={GRIPPER_JOINT_NAME: 0.0},
+        close_command={GRIPPER_JOINT_NAME: 0.02},
+    )
+
+
+@configclass
+class VelocityActionCfg:
+    arm_action = JointVelocityActionCfg(
+        asset_name="robot",
+        joint_names=ARM_JOINT_NAMES,
+        scale=1.0,
+    )
+    gripper_action = BinaryJointVelocityActionCfg(
+        asset_name="robot",
+        joint_names=(GRIPPER_JOINT_NAME,),
+        open_command={GRIPPER_JOINT_NAME: 0.05},
+        close_command={GRIPPER_JOINT_NAME: -0.05},
+    )
+
+
+@configclass
+class TorqueActionCfg:
+    arm_action = JointEffortActionCfg(
+        asset_name="robot",
+        joint_names=ARM_JOINT_NAMES,
+        scale=20.0,
+    )
+    gripper_action = BinaryJointEffortActionCfg(
+        asset_name="robot",
+        joint_names=(GRIPPER_JOINT_NAME,),
+        open_command={GRIPPER_JOINT_NAME: 20.0},
+        close_command={GRIPPER_JOINT_NAME: -20.0},
     )
 
 
@@ -138,14 +161,14 @@ class ObservationsCfg:
             func=mdp.joint_pos_rel,
             params={
                 "asset_cfg": SceneEntityCfg("robot"),
-                "joint_names": GOFA_LIFT_CFG.joint_names,
+                "joint_names": GOFA_ALL_JOINTS,
             },
         )
         joint_vel = ObservationTermCfg(
             func=mdp.joint_vel_rel,
             params={
                 "asset_cfg": SceneEntityCfg("robot"),
-                "joint_names": GOFA_LIFT_CFG.joint_names,
+                "joint_names": GOFA_ALL_JOINTS,
             },
         )
         object_position = ObservationTermCfg(
@@ -230,7 +253,7 @@ class RewardsCfg:
         weight=-1.0e-4,
         params={
             "asset_cfg": SceneEntityCfg("robot"),
-            "joint_names": GOFA_ARM_JOINTS,
+            "joint_names": ARM_JOINT_NAMES,
         },
     )
 
@@ -291,9 +314,30 @@ class GoFaCubeLiftEnvCfg(ManagerBasedEnvCfg):
     decimation: int = 2
     scene: SceneCfg = SceneCfg()
     observations: ObservationsCfg = ObservationsCfg()
-    actions: ActionCfg = ActionCfg()
+    actions: PositionActionCfg = PositionActionCfg()
     commands: CommandsCfg = CommandsCfg()
     terminations: TerminationsCfg = TerminationsCfg()
     events: EventsCfg = EventsCfg()
     rewards: RewardsCfg = RewardsCfg()
     curriculums: CurriculumCfg = CurriculumCfg()
+
+
+@configclass
+class GoFaCubeLiftPositionEnvCfg(GoFaCubeLiftEnvCfg):
+    scene: SceneCfg = SceneCfg()
+    scene.robot = GOFA_POSITION_LIFT_CFG
+    actions: PositionActionCfg = PositionActionCfg()
+
+
+@configclass
+class GoFaCubeLiftVelocityEnvCfg(GoFaCubeLiftEnvCfg):
+    scene: SceneCfg = SceneCfg()
+    scene.robot = GOFA_VELOCITY_LIFT_CFG
+    actions: VelocityActionCfg = VelocityActionCfg()
+
+
+@configclass
+class GoFaCubeLiftTorqueEnvCfg(GoFaCubeLiftEnvCfg):
+    scene: SceneCfg = SceneCfg()
+    scene.robot = GOFA_TORQUE_LIFT_CFG
+    actions: TorqueActionCfg = TorqueActionCfg()
