@@ -37,10 +37,10 @@ GOFA_LIFT_CFG.joint_names = (
     "joint4",
     "joint5",
     "joint6",
-    "joint_left_finger",
+    "tool.joint_left_finger",
 )
-GOFA_LIFT_CFG.controllers["joint_left_finger"] = ImplicitJointControllerCfg(stiffness=1e6, damping=1e5)
-GOFA_LIFT_CFG.init_state.joint_pos["joint_left_finger"] = 0.0
+GOFA_LIFT_CFG.controllers["tool.joint_left_finger"] = ImplicitJointControllerCfg(stiffness=1e6, damping=1e5)
+GOFA_LIFT_CFG.init_state.joint_pos["tool.joint_left_finger"] = 0.0
 
 GOFA_ARM_JOINTS = (
     "joint1",
@@ -124,9 +124,9 @@ class ActionCfg:
     )
     gripper_action = BinaryJointPositionActionCfg(
         asset_name="robot",
-        joint_names=("joint_left_finger",),
-        open_command={"joint_left_finger": 0.0},
-        close_command={"joint_left_finger": 0.02},
+        joint_names=("tool.joint_left_finger",),
+        open_command={"tool.joint_left_finger": 0.0},
+        close_command={"tool.joint_left_finger": 0.02},
     )
 
 
