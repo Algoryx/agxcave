@@ -3,15 +3,15 @@ sequence:
 
   - move_to:
       target: cube
-      offset: [0.0, 0.0, 0.14]
+      offset: [0.0, 0.0, 0.00]
       orientation: down
       tolerance: 0.08
       timeout_s: 3.0
 
   - grasp:
       target: cube
-      approach_offset: [0.0, 0.0, 0.10]
-      grasp_offset: [0.0, 0.0, 0.03]
+      approach_offset: [0.0, 0.0, 0.025]
+      grasp_offset: [0.0, 0.0, 0.002]
       orientation: down
       tolerance: 0.06
       timeout_s: 3.0
@@ -21,7 +21,7 @@ sequence:
 
   - move_to:
       target: cube
-      offset: [0.0, 0.0, 0.18]
+      offset: [0.0, 0.0, 0.06]
       orientation: down
       tolerance: 0.08
       timeout_s: 3.0

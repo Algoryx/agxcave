@@ -91,14 +91,14 @@ class SceneCfg(InteractiveSceneCfg):
     )
     cube = BoxRigidBodyCfg(
         name="cube",
-        size=(0.048, 0.048, 0.048),
+        size=(0.02, 0.02, 0.02),
         material_name="BoxMaterial",
         density=1000.0,
         color=(0.8, 0.2, 0.2),
         cm_frame_visual=True,
         motion_control="dynamics",
         init_state=BoxRigidBodyCfg.InitialStateCfg(
-            pos=(0.5, 0.0, 0.055),
+            pos=(0.5, 0.0, 0.036),
             rot=(0.0, 0.0, 0.0, 1.0),
         ),
     )
