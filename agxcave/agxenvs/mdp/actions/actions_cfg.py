@@ -44,6 +44,16 @@ class BinaryJointPositionActionCfg(BinaryJointActionCfg):
 
 
 @configclass
+class BinaryJointVelocityActionCfg(BinaryJointActionCfg):
+    class_type: type[ActionTerm] = binary_joint_actions.BinaryJointVelocityAction
+
+
+@configclass
+class BinaryJointEffortActionCfg(BinaryJointActionCfg):
+    class_type: type[ActionTerm] = binary_joint_actions.BinaryJointEffortAction
+
+
+@configclass
 class VehicleActionCfg(ActionTermCfg):
     class_type: type[ActionTerm] = vehicle_actions.VehicleAction
     command_names: tuple[str, ...] = ("speed", "steering")
