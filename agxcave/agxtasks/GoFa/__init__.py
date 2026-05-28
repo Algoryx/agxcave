@@ -17,6 +17,7 @@ gym.register(
         "sb3_cfg_entry_point": f"{LIFT_CONFIG}.agents:sb3_ppo_cfg.yaml",
         "saferl_cfg_entry_point": f"{LIFT_CONFIG}.agents.saferl_ppo_cfg:BasePPORunnerCfg",
         "teleoperation_cfg_entry_point": f"{BASE}.teleoperation_cfg",
+        "scripted_control_cfg_entry_point": f"{BASE}.scripted_control_cfg",
     },
 )
 
@@ -29,6 +30,7 @@ gym.register(
         "sb3_cfg_entry_point": f"{LIFT_CONFIG}.agents:sb3_ppo_cfg.yaml",
         "saferl_cfg_entry_point": f"{LIFT_CONFIG}.agents.saferl_ppo_cfg:BasePPORunnerCfg",
         "teleoperation_cfg_entry_point": f"{BASE}.teleoperation_cfg",
+        "scripted_control_cfg_entry_point": f"{BASE}.scripted_control_cfg",
     },
 )
 
