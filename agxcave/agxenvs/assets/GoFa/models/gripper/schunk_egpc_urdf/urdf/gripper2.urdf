@@ -1,0 +1,69 @@
+<?xml version="1.0"?>
+<robot name="schunk_egpc_40">
+
+  <!-- Base gripper body -->
+  <link name="gripper_module">
+    <visual>
+      <geometry>
+        <mesh filename="package://gripper/schunk_egpc_urdf/meshes/schunk_gripper.stl" scale="0.001 0.001 0.001"/>
+      </geometry>
+    </visual>
+    <collision>
+      <geometry>
+        <mesh filename="package://gripper/schunk_egpc_urdf/meshes/schunk_gripper.stl" scale="0.001 0.001 0.001"/>
+      </geometry>
+    </collision>
+    <inertial>
+      <mass value="0.6"/>
+      <origin xyz="0 0 0"/>
+      <inertia ixx="0.01" iyy="0.01" izz="0.01" ixy="0" ixz="0" iyz="0"/>
+    </inertial>
+  </link>
+
+
+
+  <!-- Left finger -->
+  <link name="left_finger">
+    <visual>
+      <geometry>
+        <mesh filename="package://gripper/schunk_egpc_urdf/meshes/schunk_finger2.stl" scale="0.001 0.001 0.001"/>
+      </geometry>
+    </visual>
+    <collision>
+      <geometry>
+        <mesh filename="package://gripper/schunk_egpc_urdf/meshes/schunk_finger2.stl" scale="0.001 0.001 0.001"/>
+      </geometry>
+    </collision>
+  </link>
+
+  <joint name="left_finger_joint" type="prismatic">
+    <parent link="gripper_module"/>
+    <child link="left_finger"/>
+    <origin xyz="-0.0255 0 0.05" rpy="-1.570796327 0 0"/>
+    <axis xyz="-1 0 0"/>
+    <limit lower="0.0" upper="0.006" effort="50" velocity="0.01"/>
+  </joint>
+
+  <!-- Right finger -->
+  <link name="right_finger">
+    <visual>
+      <geometry>
+        <mesh filename="package://gripper/schunk_egpc_urdf/meshes/schunk_finger2.stl" scale="0.001 0.001 0.001"/>
+      </geometry>
+    </visual>
+    <collision>
+      <geometry>
+        <mesh filename="package://gripper/schunk_egpc_urdf/meshes/schunk_finger2.stl" scale="0.001 0.001 0.001"/>
+      </geometry>
+    </collision>
+  </link>
+
+  <joint name="right_finger_joint" type="prismatic">
+    <parent link="gripper_module"/>
+    <child link="right_finger"/>
+    <origin xyz="0.0255 0 0.05" rpy="-1.570796327 0 3.141592654"/>
+    <axis xyz="-1 0 0"/>
+    <limit lower="0.0" upper="0.006" effort="50" velocity="0.01"/>
+  </joint>
+
+</robot>

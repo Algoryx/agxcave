@@ -1,0 +1,7 @@
+GoFaThinGapParallelGripperTorqueControl is GoFaThinGapParallelGripper:
+    with GoFaTorqueControl
+    tool becomes ThinGapParallelGripper with GripperTorqueControl
+
+    signal_interface:
+        fingers_torque_output is Physics.Signals.Output: tool.joint_left_finger.actuator.torque_output
+        fingers_torque_input is Physics.Signals.Input: tool.joint_left_finger.actuator.torque_input

@@ -1,0 +1,6 @@
+GoFaThinGapParallelGripperVelocityControl is GoFaThinGapParallelGripper:
+    with GoFaVelocityControl
+    tool becomes ThinGapParallelGripper with GripperVelocityControl
+
+    signal_interface:
+        fingers_vel_input is Physics.Signals.Input: tool.joint_left_finger.actuator.target_linear_velocity_input
