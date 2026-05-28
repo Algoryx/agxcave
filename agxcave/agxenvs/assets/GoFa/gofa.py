@@ -130,9 +130,7 @@ class GoFa(Articulation):
     def _require_body(self, body_name: str) -> agx.RigidBody:
         body = self._get_body(body_name)
         if body is None:
-            raise RuntimeError(
-                f"Rigid body {body_name!r} was not found in GoFa model {self.cfg.plx_model_name!r}."
-            )
+            raise RuntimeError(f"Rigid body {body_name!r} was not found in GoFa model {self.cfg.plx_model_name!r}.")
         return body
 
     def _get_body(self, body_name: str) -> agx.RigidBody | None:

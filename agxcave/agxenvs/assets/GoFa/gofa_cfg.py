@@ -107,9 +107,7 @@ class GoFaCfg(ArticulationCfg):
         read_mode=RoboticsReadMode(),
     )
 
-    init_state: ArticulationCfg.InitialStateCfg = ArticulationCfg.InitialStateCfg(
-        joint_pos=READY_JOINT_POS.copy()
-    )
+    init_state: ArticulationCfg.InitialStateCfg = ArticulationCfg.InitialStateCfg(joint_pos=READY_JOINT_POS.copy())
 
     controllers: dict = {}
 
