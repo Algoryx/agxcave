@@ -66,7 +66,6 @@ class FrankaPanda(Articulation):
                 rebind=self.cfg.init_state.rebind,
             )
             self.joint_interface.set_position_target(self.cfg.init_state.joint_pos)
-            self.joint_interface.set_velocity_target(dict.fromkeys(self.joint_interface.controllers, 0.0))
         self.set_root_pose(self.cfg.init_state.pos, self.cfg.init_state.rot)
 
         self.cache_body_transforms()
@@ -81,7 +80,6 @@ class FrankaPanda(Articulation):
 
         if self.cfg.init_state.joint_pos is not None:
             self.joint_interface.set_position_target(self.cfg.init_state.joint_pos)
-        self.joint_interface.set_velocity_target(dict.fromkeys(self.joint_interface.controllers, 0.0))
 
     def _setup_materials(self) -> dict[str, agx.Material]:
         gripper_material = agx.Material(f"material_gripper_{self.cfg.plx_model_name}")
