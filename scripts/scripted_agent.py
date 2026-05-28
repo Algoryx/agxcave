@@ -3,6 +3,8 @@ import importlib
 import logging
 
 import gymnasium as gym
+from agxPythonModules.utils.callbacks import KeyboardCallback as kc
+import agxSDK
 
 from agxcave.agxenvs.utils.parse_cfg import parse_env_cfg
 import agxcave.agxtasks  # noqa: F401
@@ -41,6 +43,22 @@ cfg = scripted_module.create_env_cfg_with_scripted_control(cfg, args.sequence_pa
 logger.info("Scripted control enabled")
 
 env = gym.make(args.task, cfg=cfg, agx_args=args.agx_args)
+should_close = False
+
+
+def _on_close(evt):
+    global should_close
+    if evt.down:
+        should_close = True
+
+
+if getattr(env.unwrapped, "app", None) is not None:
+    kc.bind(
+        name="scripted_agent_close",
+        key=agxSDK.GuiEventListener.KEY_Escape,
+        mode=kc.Mode.NATIVE,
+        callback=_on_close,
+    )
 
 for episode in range(args.num_episodes):
     logger.info("Episode %d/%d", episode + 1, args.num_episodes)
@@ -50,11 +68,15 @@ for episode in range(args.num_episodes):
     total_reward = 0.0
     done = False
 
-    while not done:
+    while not done and not should_close:
         obs, reward, terminated, truncated, info = env.step(None)
         done = terminated or truncated
         step_count += 1
         total_reward += float(reward)
+
+    if should_close:
+        logger.info("Escape pressed, closing scripted control session")
+        break
 
     logger.info("Episode complete: %d steps, reward: %.2f", step_count, total_reward)
 

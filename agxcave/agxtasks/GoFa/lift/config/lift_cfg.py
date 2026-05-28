@@ -128,8 +128,8 @@ class PositionActionCfg:
     gripper_action = BinaryJointPositionActionCfg(
         asset_name="robot",
         joint_names=(GRIPPER_JOINT_NAME,),
-        open_command={GRIPPER_JOINT_NAME: 0.0},
-        close_command={GRIPPER_JOINT_NAME: 0.02},
+        open_command={GRIPPER_JOINT_NAME: 0.02},
+        close_command={GRIPPER_JOINT_NAME: 0.0},
     )
 
 
