@@ -1,0 +1,46 @@
+sequence:
+  - type: gripper
+    command: open
+    duration_s: 0.6
+
+  - type: move_joints
+    positions:
+      joint1: 0.0
+      joint2: -0.7
+      joint3: 0.15
+      joint4: 0.9
+      joint5: 0.0
+      joint6: 0.5
+    tolerance: 0.08
+    timeout_s: 3.0
+
+  - type: sleep
+    duration_s: 0.4
+
+  - type: move_joints
+    positions:
+      joint2: -0.95
+      joint3: 0.05
+      joint4: 0.55
+      joint6: 0.25
+    tolerance: 0.06
+    timeout_s: 3.0
+
+  - type: sleep
+    duration_s: 0.3
+
+  - type: gripper
+    command: close
+    duration_s: 0.8
+
+  - type: sleep
+    duration_s: 0.5
+
+  - type: move_joints
+    positions:
+      joint2: -0.75
+      joint3: 0.2
+      joint4: 0.95
+      joint6: 0.55
+    tolerance: 0.08
+    timeout_s: 3.0
