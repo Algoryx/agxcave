@@ -2,6 +2,8 @@ from __future__ import annotations
 
 from pathlib import Path
 
+import agx
+import agxModel
 import yaml
 
 from agxcave.agxenvs import ManagerBasedEnvCfg
@@ -15,6 +17,7 @@ class GoFaJointSequenceController(ScriptedControllerBase):
 
     def _initialize_impl(self) -> None:
         self._robot = self._env.scene.assets["robot"]
+        self._chain: agxModel.SerialKinematicChain = self._robot.kinematic_chain
         self._arm_action_cfg = self._env.cfg.actions.arm_action
         self._gripper_action_cfg = self._env.cfg.actions.gripper_action
         self._sequence = self._load_sequence()
@@ -48,6 +51,15 @@ class GoFaJointSequenceController(ScriptedControllerBase):
 
         if step_type == "move_joints":
             target_positions = self._resolve_joint_targets(step)
+            self._last_target_positions = target_positions
+            if self._joints_reached(target_positions, float(step.get("tolerance", self.cfg.default_tolerance))):
+                self._advance(now)
+            elif self._timed_out(step, now):
+                self._advance(now)
+            return self._build_action(target_positions, self._gripper_state)
+
+        if step_type == "move_to":
+            target_positions = self._resolve_move_to_targets(step)
             self._last_target_positions = target_positions
             if self._joints_reached(target_positions, float(step.get("tolerance", self.cfg.default_tolerance))):
                 self._advance(now)
@@ -98,6 +110,36 @@ class GoFaJointSequenceController(ScriptedControllerBase):
         target_positions.update({name: float(value) for name, value in step["positions"].items()})
         return target_positions
 
+    def _resolve_move_to_targets(self, step: dict) -> dict[str, float]:
+        target_name = step.get("target")
+        if not target_name:
+            raise ValueError("move_to step requires a 'target'")
+
+        target_asset = self._env.scene.assets[target_name]
+        if not hasattr(target_asset, "body"):
+            raise ValueError(f"Target asset {target_name!r} does not expose a rigid body")
+
+        world_position = target_asset.body.getPosition()
+        local_position = self._robot.ref_body.getFrame().transformPointToLocal(world_position)
+
+        offset = step.get("offset", (0.0, 0.0, 0.0))
+        target_translation = agx.Vec3(
+            local_position.x() + float(offset[0]),
+            local_position.y() + float(offset[1]),
+            local_position.z() + float(offset[2]),
+        )
+
+        current_q = self._robot.get_joint_positions(self._arm_joint_names)
+        _, target_pose = self._chain.computeForwardKinematics(list(current_q))
+        target_pose.setTranslate(target_translation)
+        target_pose.setRotate(self._resolve_orientation(step.get("orientation")))
+
+        status, output_q = self._chain.computeInverseKinematics(target_pose, list(current_q))
+        if status != agxModel.KinematicChain.SUCCESS:
+            return dict(self._last_target_positions)
+
+        return {name: float(value) for name, value in zip(self._arm_joint_names, output_q, strict=True)}
+
     def _joints_reached(self, target_positions: dict[str, float], tolerance: float) -> bool:
         current_positions = self._robot.get_joint_positions(self._arm_joint_names)
         current_positions_by_name = dict(zip(self._arm_joint_names, current_positions, strict=True))
@@ -119,7 +161,7 @@ class GoFaJointSequenceController(ScriptedControllerBase):
 
     def _load_sequence(self) -> list[dict]:
         if self.cfg.sequence:
-            return [dict(item) for item in self.cfg.sequence]
+            return self._expand_sequence(self.cfg.sequence)
         if self.cfg.sequence_path is None:
             raise ValueError("GoFa scripted control requires either 'sequence' or 'sequence_path'")
 
@@ -132,7 +174,110 @@ class GoFaJointSequenceController(ScriptedControllerBase):
             sequence = data
         if not isinstance(sequence, list) or not sequence:
             raise ValueError("GoFa scripted control sequence must be a non-empty list")
-        return [dict(item) for item in sequence]
+        return self._expand_sequence(sequence)
+
+    def _expand_sequence(self, sequence: list) -> list[dict]:
+        expanded: list[dict] = []
+        for item in sequence:
+            expanded.extend(self._expand_step(item))
+        return expanded
+
+    def _expand_step(self, item) -> list[dict]:
+        if isinstance(item, str):
+            if item in {"open", "close"}:
+                return [{"type": "gripper", "command": item}]
+            raise ValueError(f"Unsupported scripted action string: {item!r}")
+
+        if not isinstance(item, dict):
+            raise ValueError(f"Unsupported scripted action format: {item!r}")
+
+        if "type" in item:
+            step = dict(item)
+            if step["type"] == "grasp":
+                return self._expand_grasp_step(step)
+            return [step]
+
+        if len(item) != 1:
+            raise ValueError(f"Scripted action dict must contain exactly one key: {item!r}")
+
+        action_name, action_value = next(iter(item.items()))
+        if action_name in {"open", "close"}:
+            step = {"type": "gripper", "command": action_name}
+            if isinstance(action_value, dict):
+                if "duration" in action_value:
+                    step["duration_s"] = float(action_value["duration"])
+                if "duration_s" in action_value:
+                    step["duration_s"] = float(action_value["duration_s"])
+            return [step]
+        if action_name == "sleep":
+            duration = action_value["duration"] if isinstance(action_value, dict) else action_value
+            return [{"type": "sleep", "duration_s": float(duration)}]
+        if action_name == "move_to":
+            step = {"type": "move_to"}
+            if not isinstance(action_value, dict):
+                raise ValueError("move_to action requires a mapping")
+            step.update(action_value)
+            return [step]
+        if action_name == "grasp":
+            if not isinstance(action_value, dict):
+                raise ValueError("grasp action requires a mapping")
+            return self._expand_grasp_step({"type": "grasp", **action_value})
+        if action_name == "move_joints":
+            step = {"type": "move_joints"}
+            if not isinstance(action_value, dict):
+                raise ValueError("move_joints action requires a mapping")
+            step.update(action_value)
+            return [step]
+
+        raise ValueError(f"Unsupported scripted action: {action_name!r}")
+
+    def _expand_grasp_step(self, step: dict) -> list[dict]:
+        target = step.get("target")
+        if not target:
+            raise ValueError("grasp step requires a 'target'")
+        approach_offset = tuple(step.get("approach_offset", (0.0, 0.0, 0.12)))
+        grasp_offset = tuple(step.get("grasp_offset", (0.0, 0.0, 0.02)))
+        orientation = step.get("orientation", "down")
+        tolerance = float(step.get("tolerance", self.cfg.default_tolerance))
+        timeout_s = float(step.get("timeout_s", 3.0))
+        return [
+            {"type": "gripper", "command": "open", "duration_s": float(step.get("open_duration_s", 0.5))},
+            {
+                "type": "move_to",
+                "target": target,
+                "offset": approach_offset,
+                "orientation": orientation,
+                "tolerance": tolerance,
+                "timeout_s": timeout_s,
+            },
+            {
+                "type": "move_to",
+                "target": target,
+                "offset": grasp_offset,
+                "orientation": orientation,
+                "tolerance": tolerance,
+                "timeout_s": timeout_s,
+            },
+            {"type": "gripper", "command": "close", "duration_s": float(step.get("close_duration_s", 0.8))},
+        ]
+
+    def _resolve_orientation(self, orientation):
+        if orientation in (None, "current"):
+            current_q = self._robot.get_joint_positions(self._arm_joint_names)
+            _, target_pose = self._chain.computeForwardKinematics(list(current_q))
+            return agx.Quat(target_pose.getRotate())
+        if orientation == "down":
+            return agx.Quat(
+                0,
+                agx.Vec3(0, 0, 1),
+                agx.PI,
+                agx.Vec3(0, 1, 0),
+                0,
+                agx.Vec3(1, 0, 0),
+            )
+        if orientation == "up":
+            return agx.Quat()
+        raise ValueError(f"Unsupported move_to orientation: {orientation!r}")
 
     def _validate_action_cfg(self) -> None:
         if tuple(self._arm_action_cfg.joint_names) != ARM_JOINT_NAMES:
