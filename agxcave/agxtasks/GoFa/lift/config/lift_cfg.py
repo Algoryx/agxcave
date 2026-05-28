@@ -108,6 +108,16 @@ class SceneCfg(InteractiveSceneCfg):
 
 
 @configclass
+class VelocitySceneCfg(SceneCfg):
+    robot = GOFA_VELOCITY_LIFT_CFG
+
+
+@configclass
+class TorqueSceneCfg(SceneCfg):
+    robot = GOFA_TORQUE_LIFT_CFG
+
+
+@configclass
 class PositionActionCfg:
     arm_action = JointPositionActionCfg(
         asset_name="robot",
@@ -325,19 +335,16 @@ class GoFaCubeLiftEnvCfg(ManagerBasedEnvCfg):
 @configclass
 class GoFaCubeLiftPositionEnvCfg(GoFaCubeLiftEnvCfg):
     scene: SceneCfg = SceneCfg()
-    scene.robot = GOFA_POSITION_LIFT_CFG
     actions: PositionActionCfg = PositionActionCfg()
 
 
 @configclass
 class GoFaCubeLiftVelocityEnvCfg(GoFaCubeLiftEnvCfg):
-    scene: SceneCfg = SceneCfg()
-    scene.robot = GOFA_VELOCITY_LIFT_CFG
+    scene: VelocitySceneCfg = VelocitySceneCfg()
     actions: VelocityActionCfg = VelocityActionCfg()
 
 
 @configclass
 class GoFaCubeLiftTorqueEnvCfg(GoFaCubeLiftEnvCfg):
-    scene: SceneCfg = SceneCfg()
-    scene.robot = GOFA_TORQUE_LIFT_CFG
+    scene: TorqueSceneCfg = TorqueSceneCfg()
     actions: TorqueActionCfg = TorqueActionCfg()
