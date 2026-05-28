@@ -4,6 +4,7 @@ from .registry import AGXCAVE_NAMESPACE, agxcave_task_id, get_registered_task_id
 from .excavator import *
 from .forwarder import *
 from .Franka import *
+from .GoFa import *
 
 
 # This discovers external "task providers".

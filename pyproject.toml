@@ -64,6 +64,8 @@ include = ["agxcave*"]
     "**/*.agx",
     "**/*.obj",
     "**/*.mtl",
+    "**/*.stl",
+    "**/*.urdf",
     "**/*.yaml",
     "**/*.template",
 ]
