@@ -100,7 +100,10 @@ class GoFaJointSequenceController(ScriptedControllerBase):
 
     def _joints_reached(self, target_positions: dict[str, float], tolerance: float) -> bool:
         current_positions = self._robot.get_joint_positions(self._arm_joint_names)
-        return all(abs(current_positions[name] - target_positions[name]) <= tolerance for name in self._arm_joint_names)
+        current_positions_by_name = dict(zip(self._arm_joint_names, current_positions, strict=True))
+        return all(
+            abs(current_positions_by_name[name] - target_positions[name]) <= tolerance for name in self._arm_joint_names
+        )
 
     def _build_action(self, target_positions: dict[str, float], gripper_state: str) -> list[float]:
         action = []
