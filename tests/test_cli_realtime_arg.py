@@ -2,7 +2,7 @@ import argparse
 
 import pytest
 
-from agxcave.cli.argparse_helper import add_rcs_arg, add_realtime_arg, build_agx_args, resolve_realtime_arg
+from agxcave.cli.argparse_helper import add_rcs_arg, add_realtime_arg, build_agx_args, realtime_from_args
 
 
 def parse_realtime_args(args: list[str]):
@@ -33,14 +33,27 @@ def test_realtime_arg_rejects_other_values():
         parse_realtime_args(["--realtime", "2"])
 
 
-def test_resolve_realtime_arg_defaults_to_not_headless():
-    assert resolve_realtime_arg(None, headless=False) is True
-    assert resolve_realtime_arg(None, headless=True) is False
+def test_realtime_from_args_defaults_to_not_headless():
+    args = argparse.Namespace(realtime=None, headless=False)
+
+    assert realtime_from_args(args) is True
 
 
-def test_resolve_realtime_arg_respects_explicit_values():
-    assert resolve_realtime_arg(1, headless=True) is True
-    assert resolve_realtime_arg(0, headless=False) is False
+def test_realtime_from_args_defaults_to_not_realtime_when_headless():
+    args = argparse.Namespace(realtime=None, headless=True)
+
+    assert realtime_from_args(args) is False
+
+
+def test_realtime_from_args_defaults_to_not_headless_when_args_are_missing():
+    args = argparse.Namespace()
+
+    assert realtime_from_args(args) is True
+
+
+def test_realtime_from_args_respects_explicit_values():
+    assert realtime_from_args(argparse.Namespace(realtime=1, headless=True)) is True
+    assert realtime_from_args(argparse.Namespace(realtime=0, headless=False)) is False
 
 
 def test_rcs_arg_is_false_when_omitted():

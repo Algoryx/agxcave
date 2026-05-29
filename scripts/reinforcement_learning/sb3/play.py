@@ -13,7 +13,7 @@ from agxcave.agxenvs.utils.parse_cfg import parse_env_cfg
 from agxcave.agxrl.sb3 import get_task_and_clean_args
 from agxcave.agxrl.sb3.wrappers import EpisodeStatsWrapper, KeyBoardListenerWrapper, optional_realtime_wrapper
 from agxcave.agxenvs.sim.simulation_context import ExitException
-from agxcave.cli.argparse_helper import add_rcs_arg, add_realtime_arg, build_agx_args, resolve_realtime_arg
+from agxcave.cli.argparse_helper import add_rcs_arg, add_realtime_arg, build_agx_args, realtime_from_args
 import agxcave.agxtasks  # noqa: F401 - task registration
 
 
@@ -101,7 +101,7 @@ def main(env_cfg, agent_cfg):
 
     base_env = gym.make(task_name, cfg=cfg, render_mode="human", agx_args=agx_args)
     wrapped_env = KeyBoardListenerWrapper(EpisodeStatsWrapper(base_env))
-    real_time = resolve_realtime_arg(getattr(args_cli, "realtime", None), headless=False)
+    real_time = realtime_from_args(args_cli)
     wrapped_env = optional_realtime_wrapper(wrapped_env, real_time=real_time)
     # wrapped_env = EpisodeStatsWrapper(base_env)
     env = DummyVecEnv([lambda: wrapped_env])

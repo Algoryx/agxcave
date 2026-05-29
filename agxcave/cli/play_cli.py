@@ -12,7 +12,7 @@ from agxcave.agxenvs.utils.hydra_utils import hydra_task_config
 from agxcave.agxrl.sb3.wrappers import EpisodeStatsWrapper, KeyBoardListenerWrapper, optional_realtime_wrapper
 from agxcave.agxenvs.sim.simulation_context import ExitException
 import agxcave.agxtasks  # noqa: F401 - task registration
-from .argparse_helper import add_rcs_arg, add_realtime_arg, build_agx_args, resolve_realtime_arg, split_passthrough_args
+from .argparse_helper import add_rcs_arg, add_realtime_arg, build_agx_args, realtime_from_args, split_passthrough_args
 from .hydra_cli_utils import (
     add_hydra_args,
     build_hydra_argv,
@@ -110,7 +110,7 @@ def _run_play(env_cfg, agent_cfg, args_cli):
 
     base_env = gym.make(args_cli.task, cfg=env_cfg, render_mode="human", agx_args=agx_args)
     wrapped_env = KeyBoardListenerWrapper(EpisodeStatsWrapper(base_env))
-    real_time = resolve_realtime_arg(getattr(args_cli, "realtime", None), headless=False)
+    real_time = realtime_from_args(args_cli)
     wrapped_env = optional_realtime_wrapper(wrapped_env, real_time=real_time)
     env = DummyVecEnv([lambda: wrapped_env])
 

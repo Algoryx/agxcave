@@ -6,7 +6,7 @@ from agxcave.agxenvs.sim.simulation_context import ExitException
 from agxcave.agxrl.sb3.wrappers import EpisodeStatsWrapper, KeyBoardListenerWrapper, optional_realtime_wrapper
 import agxcave.agxtasks  # noqa: F401 - register tasks
 from agxcave.agxenvs.utils.parse_cfg import parse_env_cfg
-from .argparse_helper import add_rcs_arg, add_realtime_arg, build_agx_args, resolve_realtime_arg, split_passthrough_args
+from .argparse_helper import add_rcs_arg, add_realtime_arg, build_agx_args, realtime_from_args, split_passthrough_args
 
 logging.basicConfig(level=logging.INFO, force=True)
 
@@ -40,7 +40,7 @@ def main(args_namespace: argparse.Namespace):
     env = EpisodeStatsWrapper(base_env)
     if not headless:
         env = KeyBoardListenerWrapper(env)
-    real_time = resolve_realtime_arg(getattr(args_namespace, "realtime", None), headless=headless)
+    real_time = realtime_from_args(args_namespace)
     env = optional_realtime_wrapper(env, real_time=real_time)
 
     exit_early = False
