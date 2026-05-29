@@ -26,6 +26,7 @@ class MimicJointController(JointControllerBase):
 
         self.joint.actuator_stiffness = self.source_controller.joint.actuator_stiffness
         self.joint.actuator_damping = self.source_controller.joint.actuator_damping
+        self.joint.actuator_locked_at_zero_speed = self.source_controller.joint.actuator_locked_at_zero_speed
 
     def compute(self) -> float:
         return self.cfg.control_sign * self.source_controller.compute()

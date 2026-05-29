@@ -74,6 +74,13 @@ class Joint:
         return actuator
 
     @property
+    def motor_actuator(self) -> agx.Motor1D:
+        actuator = self.actuator
+        if not isinstance(actuator, agx.Motor1D):
+            raise RuntimeError(f"Joint {self.name!r} actuator is not a Motor1D")
+        return actuator
+
+    @property
     def effort(self) -> float:
         return self.actuator.getCurrentForce() * self.affine.sign
 
@@ -135,8 +142,16 @@ class Joint:
     def actuator_damping(
         self,
         damping: float,
-        ) -> None:
+    ) -> None:
         self.actuator.setDamping(convertDampingCoefficientToSpookDamping(damping, self.actuator_stiffness))  # type: ignore
+
+    @property
+    def actuator_locked_at_zero_speed(self) -> bool:
+        return self.motor_actuator.getLockedAtZeroSpeed()
+
+    @actuator_locked_at_zero_speed.setter
+    def actuator_locked_at_zero_speed(self, enable: bool) -> None:
+        self.motor_actuator.setLockedAtZeroSpeed(enable)
 
     def enable_lock(self, enable: bool):
         self.constraints.lock.setEnable(enable)
