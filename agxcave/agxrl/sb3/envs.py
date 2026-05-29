@@ -40,8 +40,6 @@ def create_sb3_env(
 
         env = EpisodeStatsWrapper(env)
 
-
-
         if profile:
             enable_child_profiler("profiles/sb3")
 

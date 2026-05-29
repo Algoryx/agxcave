@@ -3,7 +3,7 @@ import sys
 from agxcave.agxtasks import get_registered_task_ids
 
 from . import play_cli, random_agent_cli, train_cli
-from .hydra_cli_utils import split_passthrough_args
+from .argparse_helper import split_passthrough_args
 
 
 def list_tasks(_):

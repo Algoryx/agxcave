@@ -84,6 +84,7 @@ def get_task_and_clean_args():
             "--normalize",
             "--deterministic",
             "--render",
+            "--rcs",
         ]:
             # These are flags, just skip them
             i += 1
@@ -105,6 +106,7 @@ def get_task_and_clean_args():
             "--load_run",
             "--video_freq",
             "--video_episodes",
+            "--realtime",
         ]:
             # These have values, skip both arg and value
             if i + 1 < len(original_argv):
