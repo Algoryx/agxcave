@@ -24,9 +24,10 @@ class MimicJointController(JointControllerBase):
         super().__init__(cfg, joint, signal_alias)
         self.source_controller = source
 
-        self.joint.actuator_stiffness = self.source_controller.joint.actuator_stiffness
-        self.joint.actuator_damping = self.source_controller.joint.actuator_damping
-        self.joint.actuator_locked_at_zero_speed = self.source_controller.joint.actuator_locked_at_zero_speed
+        self.joint.actuator_stiffness = source.joint.actuator_stiffness
+        self.joint.actuator_damping = source.joint.actuator_damping
+        if self.joint.has_motor_actuator:
+            self.joint.actuator_locked_at_zero_speed = source.joint.actuator_locked_at_zero_speed
 
     def compute(self) -> float:
         return self.cfg.control_sign * self.source_controller.compute()

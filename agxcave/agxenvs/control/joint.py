@@ -81,6 +81,10 @@ class Joint:
         return actuator
 
     @property
+    def has_motor_actuator(self) -> bool:
+        return isinstance(self.constraints.actuator, agx.Motor1D)
+
+    @property
     def effort(self) -> float:
         return self.actuator.getCurrentForce() * self.affine.sign
 
