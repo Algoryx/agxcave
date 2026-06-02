@@ -1,22 +1,33 @@
 from __future__ import annotations
 
+from typing import TYPE_CHECKING
+
 from agxcave.agxenvs.control.joint import Joint
-from agxcave.agxenvs.control.controllers.controller_base_cfg import JointControllerBaseCfg
 from .controller_base import JointControllerBase
+
+if TYPE_CHECKING:
+    from .controller_mimic_cfg import MimicJointControllerCfg
 
 
 class MimicJointController(JointControllerBase):
     """Mirror another controller output with optional sign flip."""
 
+    cfg: MimicJointControllerCfg
+
     def __init__(
         self,
-        cfg: JointControllerBaseCfg,
+        cfg: MimicJointControllerCfg,
         joint: Joint,
         signal_alias: str,
         source: JointControllerBase,
     ):
         super().__init__(cfg, joint, signal_alias)
         self.source_controller = source
+
+        self.joint.actuator_stiffness = source.joint.actuator_stiffness
+        self.joint.actuator_damping = source.joint.actuator_damping
+        if self.joint.has_motor_actuator:
+            self.joint.actuator_locked_at_zero_speed = source.joint.actuator_locked_at_zero_speed
 
     def compute(self) -> float:
         return self.cfg.control_sign * self.source_controller.compute()

@@ -16,6 +16,7 @@ class ImplicitJointControllerCfg(JointControllerBaseCfg):
     """Configuration for an implicit constriant based controller."""
 
     class_type: type = controller_pd.ImplicitJointController
+    locked_at_zero_speed: bool = False
 
 
 @configclass
