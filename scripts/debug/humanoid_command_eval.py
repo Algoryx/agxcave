@@ -1,8 +1,8 @@
-"""Score AGXCave humanoid checkpoints on fixed velocity-command scenarios.
+"""Score humanoid checkpoints on fixed velocity-command scenarios.
 
-This is the AGXCave counterpart of Omar's debug_score_checkpoints.py. It runs
-headless by default, applies fixed high-level velocity commands, and prints how
-closely the robot's measured pelvis velocity follows those commands.
+This script runs headless by default, applies fixed high-level velocity commands,
+and prints how closely the robot's measured pelvis velocity follows those
+commands.
 """
 
 from __future__ import annotations
@@ -43,19 +43,6 @@ DEFAULT_SCENARIOS = [
     Scenario("yaw_n02", (0.0, 0.0, -0.2), 250),
     Scenario("yaw_p05", (0.0, 0.0, 0.5), 250),
     Scenario("yaw_n05", (0.0, 0.0, -0.5), 250),
-]
-
-
-OMAR_SCENARIOS = [
-    Scenario("zero", (0.0, 0.0, 0.0), 150),
-    Scenario("fwd_03", (0.3, 0.0, 0.0), 150),
-    Scenario("fwd_08", (0.8, 0.0, 0.0), 150),
-    Scenario("lat_p01", (0.0, 0.1, 0.0), 150),
-    Scenario("lat_n01", (0.0, -0.1, 0.0), 150),
-    Scenario("yaw_p02", (0.0, 0.0, 0.2), 150),
-    Scenario("yaw_n02", (0.0, 0.0, -0.2), 150),
-    Scenario("yaw_p08", (0.0, 0.0, 0.8), 150),
-    Scenario("yaw_n08", (0.0, 0.0, -0.8), 150),
 ]
 
 
@@ -144,9 +131,8 @@ LATERAL_SPEED_SCENARIOS = [
 
 
 SCENARIO_SETS = {
-    "agxcave": DEFAULT_SCENARIOS,
+    "default": DEFAULT_SCENARIOS,
     "lateral_speed": LATERAL_SPEED_SCENARIOS,
-    "omar": OMAR_SCENARIOS,
     "speed": SPEED_SCENARIOS,
     "yaw_bias": YAW_BIAS_SCENARIOS,
     "yaw_bias_speed": YAW_BIAS_SPEED_SCENARIOS,
@@ -172,8 +158,8 @@ def configure_parser() -> argparse.ArgumentParser:
         "--scenario_set",
         type=str,
         choices=sorted(SCENARIO_SETS.keys()),
-        default="agxcave",
-        help="Command scenario set to run. Use 'omar' for direct comparison with Omar's scorer.",
+        default="default",
+        help="Command scenario set to run. Defaults to a compact smoke-test set.",
     )
     parser.add_argument("--seeds", type=int, nargs="+", default=[0, 1, 2])
     parser.add_argument(
