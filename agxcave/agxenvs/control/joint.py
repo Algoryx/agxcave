@@ -4,6 +4,13 @@ from dataclasses import dataclass, field
 from enum import Enum, auto
 
 import agx
+from agxUtil import (
+    convertDampingCoefficientToSpookDamping,
+    convertSpookDampingToDampingCoefficient,
+)
+
+
+AGXActuator = agx.Motor1D | agx.LockController
 
 
 @dataclass
@@ -37,7 +44,7 @@ class JointState:
 @dataclass
 class AGXConstraints:
     main: agx.Constraint1DOF
-    actuator: agx.Motor1D | None
+    actuator: AGXActuator | None
     range: agx.RangeController | None
     lock: agx.LockController
 
@@ -53,19 +60,33 @@ class Joint:
 
     @property
     def position(self) -> float:
-        return float(self.affine.map(self.constraints.main.getAngle()))
+        return self.affine.map(self.constraints.main.getAngle())
 
     @property
     def velocity(self) -> float:
-        return float(
-            self.constraints.main.getCurrentSpeed() * self.affine.scale * self.control_sign
-        )
+        return self.constraints.main.getCurrentSpeed() * self.affine.scale * self.control_sign
+
+    @property
+    def actuator(self) -> AGXActuator:
+        actuator = self.constraints.actuator
+        if actuator is None:
+            raise RuntimeError(f"Joint {self.name!r} has no actuator")
+        return actuator
+
+    @property
+    def motor_actuator(self) -> agx.Motor1D:
+        actuator = self.actuator
+        if not isinstance(actuator, agx.Motor1D):
+            raise RuntimeError(f"Joint {self.name!r} actuator is not a Motor1D")
+        return actuator
+
+    @property
+    def has_motor_actuator(self) -> bool:
+        return isinstance(self.constraints.actuator, agx.Motor1D)
 
     @property
     def effort(self) -> float:
-        if self.constraints.actuator is None:
-            raise RuntimeError("Cannot compute effort on unactuated joint")
-        return float(self.constraints.actuator.getCurrentForce() * self.affine.sign)
+        return self.actuator.getCurrentForce() * self.affine.sign
 
     @property
     def state(self) -> JointState:
@@ -94,20 +115,47 @@ class Joint:
 
     @property
     def effort_limit(self) -> tuple[float, float]:
-        if self.constraints.actuator is None:
-            raise ValueError(f"Unable to compute effort of unactuated joint: {self.name}")
-        fr: agx.RangeReal = self.constraints.actuator.getForceRange()
+        fr: agx.RangeReal = self.actuator.getForceRange()
         lo = self.affine.sign * fr.lower()
         hi = self.affine.sign * fr.upper()
         return (min(lo, hi), max(lo, hi))
 
     @effort_limit.setter
     def effort_limit(self, new_limit: tuple[float, float]) -> None:
-        if self.constraints.actuator is None:
-            raise RuntimeError("Cannot set effort limit on unactuated joint")
         lo, hi = map(lambda x: x * self.affine.sign, new_limit)
         mapped_limit = (min(lo, hi), max(lo, hi))
-        self.constraints.actuator.setForceRange(*mapped_limit)
+        self.actuator.setForceRange(*mapped_limit)
 
-    def enable_lock(self, enable:bool):
+    @property
+    def actuator_stiffness(self) -> float:
+        return self.actuator.getElasticity()
+
+    @property
+    def actuator_damping(self) -> float:
+        spook_damping: float = self.actuator.getDamping()
+        return convertSpookDampingToDampingCoefficient(spook_damping, self.actuator_stiffness)  # type: ignore
+
+    @actuator_stiffness.setter
+    def actuator_stiffness(
+        self,
+        stiffness: float,
+    ) -> None:
+        self.actuator.setElasticity(stiffness)
+
+    @actuator_damping.setter
+    def actuator_damping(
+        self,
+        damping: float,
+    ) -> None:
+        self.actuator.setDamping(convertDampingCoefficientToSpookDamping(damping, self.actuator_stiffness))  # type: ignore
+
+    @property
+    def actuator_locked_at_zero_speed(self) -> bool:
+        return self.motor_actuator.getLockedAtZeroSpeed()
+
+    @actuator_locked_at_zero_speed.setter
+    def actuator_locked_at_zero_speed(self, enable: bool) -> None:
+        self.motor_actuator.setLockedAtZeroSpeed(enable)
+
+    def enable_lock(self, enable: bool):
         self.constraints.lock.setEnable(enable)

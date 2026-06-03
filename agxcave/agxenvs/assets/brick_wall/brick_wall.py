@@ -5,7 +5,7 @@ from typing import TYPE_CHECKING
 from agxcave.agxenvs.assets.rigid_body_collection import RigidBodyCollection
 
 if TYPE_CHECKING:
-    from .brick_wall_cfg import BrickWallCfg
+    from .brick_wall_cfg import BrickWallCfg  # noqa: F401 - ignore unused import
 
 
 class BrickWall(RigidBodyCollection):
@@ -44,5 +44,5 @@ class BrickWall(RigidBodyCollection):
         ox, oy, oz = self.cfg.origin
         x = ox + col * step_length + offset
         y = oy
-        z = oz + step_height/2 + row * step_height
+        z = oz + step_height / 2 + row * step_height
         return (x, y, z)

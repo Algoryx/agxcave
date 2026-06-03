@@ -1,5 +1,5 @@
 from agxcave.agxenvs.utils.configclass import configclass
-from agxcave.agxenvs.scene.gravity_cfg import UniformGravityFieldCfg, PointGravityFieldCfg
+from agxcave.agxenvs.scene.gravity_cfg import UniformGravityFieldCfg
 from agxcave.agxenvs.scene import InteractiveSceneCfg, InteractiveScene
 
 try:
@@ -13,20 +13,19 @@ except Exception as exc:
     ) from exc
 
 
-
-
 def test_uniform_gravity_scene(
     simulation: agxSDK.Simulation,
     application: agxOSG.ExampleApplication,
 ):
     @configclass
     class SceneCfg(InteractiveSceneCfg):
-        gravity = UniformGravityFieldCfg(z = -1.62)
+        gravity = UniformGravityFieldCfg(z=-1.62)
 
-    scene = InteractiveScene(cfg = SceneCfg(), sim=simulation, app=application, root=application.getSceneRoot())
+    scene = InteractiveScene(cfg=SceneCfg(), sim=simulation, app=application, root=application.getSceneRoot())
     scene._build_scene()
     gravity = simulation.getUniformGravity()
     assert agx.equivalent(agx.Vec3(0, 0, -1.62), gravity), "Uniform gravity not set correctly"
+
 
 # TODO: Add the PointGravityField when it is possible to cast GravityField to PointGravityField in python.
 # This requires updated AGX version with swig bindings for `.asPointGravityField()`

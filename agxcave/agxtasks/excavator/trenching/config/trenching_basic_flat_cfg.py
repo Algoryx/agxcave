@@ -11,11 +11,13 @@ from agxcave.agxenvs.managers.scene_entity_cfg import SceneEntityCfg
 from agxcave.agxenvs.scene.materials.contact_material_cfg import (
     TOOL_TERRAIN_CFG,
     TOOL_PARTICLE_CFG,
-    TRACK_TERRAIN_CFG,
 )
 from agxcave.agxenvs import mdp
 from agxcave.agxenvs.common import ViewerCfg
-from agxcave.agxenvs.assets.KomatsuExcavator.komatsu_excavator_cfg import KOMATSU_EXCAVATOR_CFG
+from agxcave.agxenvs.assets.KomatsuExcavator.komatsu_excavator_cfg import (
+    KOMATSU_EXCAVATOR_CFG,
+    TRACK_TERRAIN_CFG,
+)
 from agxcave.agxtasks.excavator.mdp.actions.excavator_action_cfg import (
     ExcavatorJointVelocityActionCfg,
 )
@@ -133,7 +135,6 @@ class RewardsCfg:
 
 @configclass
 class TerminationsCfg:
-
     # an externally-defined timeout (e.g. after 100 steps)
     max_steps = TerminationTermCfg(
         func=excavator_mdp.time_out,
@@ -144,7 +145,6 @@ class TerminationsCfg:
 
 @configclass
 class TrenchingBasicFlatEnvCfg(ManagerBasedEnvCfg):
-
     sim: SimulationCfg = SimulationCfg(dt=1 / 100, headless=False)
     scene: SceneCfg = SceneCfg()
     actions: ActionCfg = ActionCfg()

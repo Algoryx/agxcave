@@ -11,7 +11,6 @@ if TYPE_CHECKING:
 
 
 class JointAction(ActionTerm):
-
     cfg: actions_cfg.JointActionCfg
     """The configuration of the action term."""
     _asset: Articulation
@@ -82,9 +81,22 @@ class JointAction(ActionTerm):
         self._raw_actions[:] = actions
         self._processed_actions = self._raw_actions * self._scale + self._offset
         if self.cfg.clip is not None:
-            self._processed_actions = torch.clamp(
-                self._processed_actions, min=self._clip[:, 0], max=self._clip[:, 1]
-            )
+            self._processed_actions = torch.clamp(self._processed_actions, min=self._clip[:, 0], max=self._clip[:, 1])
+
+
+class JointPositionAction(JointAction):
+    """
+    Joint action term that applies the processed actions to the articulation's joints as position
+    commands.
+    """
+
+    cfg: actions_cfg.JointPositionActionCfg
+    """The configuration of the action term."""
+
+    def apply_actions(self):
+        joint_action = {jname: float(val) for jname, val in zip(self._joints, self._processed_actions)}
+        # set joint velocity targets
+        self._asset.set_joint_position_target(joint_action)
 
 
 class JointVelocityAction(JointAction):
@@ -97,10 +109,7 @@ class JointVelocityAction(JointAction):
     """The configuration of the action term."""
 
     def apply_actions(self):
-        joint_action = {
-            jname: float(val)
-            for jname, val in zip(self._joints, self._processed_actions)
-        }
+        joint_action = {jname: float(val) for jname, val in zip(self._joints, self._processed_actions)}
         # set joint velocity targets
         self._asset.set_joint_velocity_target(joint_action)
 
@@ -115,9 +124,6 @@ class JointEffortAction(JointAction):
     """The configuration of the action term."""
 
     def apply_actions(self):
-        joint_action = {
-            jname: float(val)
-            for jname, val in zip(self._joints, self._processed_actions)
-        }
+        joint_action = {jname: float(val) for jname, val in zip(self._joints, self._processed_actions)}
         # set joint velocity targets
         self._asset.set_joint_effort_target(joint_action)

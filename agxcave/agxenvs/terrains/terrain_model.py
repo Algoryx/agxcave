@@ -16,12 +16,16 @@ from agxPythonModules.utils.environment import simulation, root
 
 from agxcave.agxenvs.scene.materials.contact_material_cfg import TerrainMaterialVariant
 from .terrain_model_cfg import TerrainModelCfg
+from .terrain_numpy_io import (
+    load_npz_terrain,
+    validate_extent_size_against_terrain_and_cfg,
+    validate_heights_shape_against_terrain,
+)
 
 log = logging.getLogger(__name__)
 
 
 class TerrainModel:
-
     _MATERIAL_MAP: ClassVar[Mapping[TerrainMaterialVariant, int]] = {
         "terrain": agxTerrain.Terrain.MaterialType_TERRAIN,
         "particle": agxTerrain.Terrain.MaterialType_PARTICLE,
@@ -57,6 +61,9 @@ class TerrainModel:
         self.load_terrain_material(cfg.terrain_material)
         self.np_rng = np.random.default_rng(seed)
 
+        # Enable sending terrain to browser/SimulationView
+        agxTerrain.TerrainJournalRecorder.addTerrainJournalRecorders(sim, useLiveUpdates=True)
+
     def evaluate_artificial_terrain_config(self):
 
         # Get size and resolution
@@ -65,11 +72,11 @@ class TerrainModel:
 
         # Create base-config for Size (meters) and GridSize (number of points)
         base_cfg = [
-            ('Size', [sx, sy]),
-            ('GridSize', [rx, ry]),
+            ("Size", [sx, sy]),
+            ("GridSize", [rx, ry]),
         ]
         # Combine configs
-        combined_cfg = base_cfg+self.cfg.artificial_terrains_cfg
+        combined_cfg = base_cfg + self.cfg.artificial_terrains_cfg
         # Run artificial terrains
         at.run(combined_cfg)
         # Get resultant terrain
@@ -78,13 +85,37 @@ class TerrainModel:
         return terrain
 
     def build_heightfield(self) -> np.ndarray:
-        terrain = self.evaluate_artificial_terrain_config()
-        flat_array = terrain.array.flatten()
+        if self.cfg.terrain_npz_file:
+            heights, extent = load_npz_terrain(self.cfg.terrain_npz_file)
+            x_min, x_max, y_min, y_max = extent
+            position_xy = np.array(
+                [(x_min + x_max) * 0.5, (y_min + y_max) * 0.5],
+                dtype=np.float64,
+            )
+        else:
+            terrain = self.evaluate_artificial_terrain_config()
+            assert terrain is not None
+            heights = np.asarray(terrain.array, dtype=np.float64)
+            extent = np.asarray(terrain.extent, dtype=np.float64)
+            position_xy = np.asarray(terrain.position, dtype=np.float64)
+
+        validate_heights_shape_against_terrain(
+            heights,
+            self.terrain,
+        )
+        validate_extent_size_against_terrain_and_cfg(
+            extent,
+            heights.shape,
+            self.terrain,
+            self.cfg,
+        )
+        flat_array = heights.ravel()
+
         self.set_heights(flat_array)
 
         # Update xy of agx.Terrain from artificial-terrain extent/position
-        terrain_pos = self.terrain.getPosition()
-        terrain_pos[:2] = terrain.position
+        terrain_pos: agx.Vec3 = self.terrain.getPosition()  # type: ignore
+        terrain_pos[:2] = position_xy
         self.terrain.setPosition(terrain_pos)
 
         return flat_array

@@ -23,50 +23,91 @@ def add_sb3_args(parser: argparse.ArgumentParser):
     """
     parser.add_argument("--video", action="store_true", default=False, help="Record videos during training.")
     parser.add_argument("--video_length", type=int, default=200, help="Length of the recorded video (in steps).")
-    parser.add_argument("--video_interval", type=int, default=2000, help="Interval between video recordings (in steps).")
+    parser.add_argument(
+        "--video_interval", type=int, default=2000, help="Interval between video recordings (in steps)."
+    )
     parser.add_argument("--num_envs", type=int, default=None, help="Number of environments to simulate.")
     parser.add_argument("--task", type=str, default=None, help="Name of the task.")
-    parser.add_argument("--agent", type=str, default="sb3_cfg_entry_point", help="Name of the RL agent configuration entry point.")
+    parser.add_argument(
+        "--agent", type=str, default="sb3_cfg_entry_point", help="Name of the RL agent configuration entry point."
+    )
     parser.add_argument("--seed", type=int, default=None, help="Seed used for the environment")
     parser.add_argument("--log_interval", type=int, default=100_000, help="Log data every n timesteps.")
     parser.add_argument("--checkpoint", type=str, default=None, help="Continue the training from checkpoint.")
     parser.add_argument("--max_iterations", type=int, default=None, help="RL Policy training iterations.")
     parser.add_argument("--export_io_descriptors", action="store_true", default=False, help="Export IO descriptors.")
-    parser.add_argument("--keep_all_info", action="store_true", default=False, help="Use a slower SB3 wrapper but keep all the extra training info.")
+    parser.add_argument(
+        "--keep_all_info",
+        action="store_true",
+        default=False,
+        help="Use a slower SB3 wrapper but keep all the extra training info.",
+    )
     parser.add_argument("--headless", action="store_true", help="Run simulation in headless mode")
     parser.add_argument("--device", type=str, default="cpu", choices=["cpu", "cuda"], help="Device for training")
-    parser.add_argument("--logger", type=str, default="tensorboard", choices=["tensorboard", "wandb"], help="Logger to use for training metrics")
+    parser.add_argument(
+        "--logger",
+        type=str,
+        default="tensorboard",
+        choices=["tensorboard", "wandb"],
+        help="Logger to use for training metrics",
+    )
     parser.add_argument("--save_freq", type=int, default=None, help="Save model checkpoint every N × num_envs steps")
-    parser.add_argument("--normalize", action="store_true", default=False, help="Use VecNormalize wrapper for observations")
+    parser.add_argument(
+        "--normalize", action="store_true", default=False, help="Use VecNormalize wrapper for observations"
+    )
 
 
 def get_task_and_clean_args():
     """Parse CLI args and remove custom args before Hydra processes them.
-    
+
     Returns:
         tuple: (task_name, original_argv) where task_name is extracted from CLI
                and original_argv contains the original arguments for parsing.
     """
     task_name = None
-    
+
     # Parse our custom arguments and remove them from sys.argv
     original_argv = sys.argv.copy()
     cleaned_argv = [sys.argv[0]]  # Keep script name
-    
+
     i = 1
     while i < len(original_argv):
         arg = original_argv[i]
         if arg == "--task" and i + 1 < len(original_argv):
             task_name = original_argv[i + 1]
             i += 2  # Skip both --task and its value
-        elif arg in ["--headless", "--video", "--export_io_descriptors", "--keep_all_info", "--normalize", 
-                     "--deterministic", "--render"]:
+        elif arg in [
+            "--headless",
+            "--video",
+            "--export_io_descriptors",
+            "--keep_all_info",
+            "--normalize",
+            "--deterministic",
+            "--render",
+            "--rcs",
+        ]:
             # These are flags, just skip them
             i += 1
-        elif arg in ["--num_envs", "--seed", "--log_interval", "--checkpoint", "--max_iterations", 
-                     "--device", "--agent", "--video_length", "--video_interval", "--logger", "--save_freq",
-                     "--num_episodes", "--vec_normalize_path", "--total_timesteps", "--load_run", 
-                     "--video_freq", "--video_episodes"]:
+        elif arg in [
+            "--num_envs",
+            "--seed",
+            "--log_interval",
+            "--checkpoint",
+            "--max_iterations",
+            "--device",
+            "--agent",
+            "--video_length",
+            "--video_interval",
+            "--logger",
+            "--save_freq",
+            "--num_episodes",
+            "--vec_normalize_path",
+            "--total_timesteps",
+            "--load_run",
+            "--video_freq",
+            "--video_episodes",
+            "--realtime",
+        ]:
             # These have values, skip both arg and value
             if i + 1 < len(original_argv):
                 i += 2
@@ -76,10 +117,10 @@ def get_task_and_clean_args():
             # Keep this argument for Hydra
             cleaned_argv.append(arg)
             i += 1
-    
+
     # Update sys.argv for Hydra
     sys.argv = cleaned_argv
-    
+
     return task_name, original_argv
 
 
@@ -94,11 +135,11 @@ def parse_sb3_cfg(task_name: str, args_cli: argparse.Namespace):
         The parsed configuration for SB3 agent based on inputs.
     """
     from agxcave.agxenvs.utils.parse_cfg import load_cfg_from_registry
-    
+
     # Load the default configuration
     try:
         agent_cfg = load_cfg_from_registry(task_name, args_cli.agent)
     except ValueError as e:
         raise ValueError(f"Could not load agent config: {e}")
-    
+
     return agent_cfg

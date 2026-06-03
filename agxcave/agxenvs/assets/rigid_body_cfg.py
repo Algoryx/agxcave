@@ -31,6 +31,9 @@ class RigidBodyCfg(AssetBaseCfg):
 
     density: float = 1000.0
     color: tuple[float, float, float] = (0.7, 0.7, 0.7)
+    texture_file: str | None = None
+    texture_scale: tuple[float, float] = (1.0, 1.0)
+    texture_repeat: bool = True
     cm_frame_visual: bool = False
     motion_control: Literal["dynamics", "kinematics", "static"] = "dynamics"
 
@@ -65,7 +68,6 @@ class CylinderRigidBodyCfg(RigidBodyCfg):
     material_name = "CylinderMaterial"
 
 
-
 @configclass
 class CapsuleRigidBodyCfg(RigidBodyCfg):
     """Config for a capsule-shaped rigid body."""
@@ -82,5 +84,6 @@ class MeshRigidBodyCfg(RigidBodyCfg):
 
     class_type: type | _MISSING_TYPE = MeshRigidBody
     mesh_file: str | _MISSING_TYPE = MISSING
+    visual_mesh_file: str | None = None
     scale: tuple[float, float, float] = (1.0, 1.0, 1.0)
     material_name = "MeshMaterial"

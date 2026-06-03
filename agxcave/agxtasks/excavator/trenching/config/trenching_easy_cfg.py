@@ -17,9 +17,9 @@ class ActionCfg:
             "bucket_curl_hinge_joint",
         ),
         scale={
-            "boom_left_hinge_joint": 0.4,
-            "arm_hinge_joint": 0.4,
-            "bucket_curl_hinge_joint": 0.8,
+            "boom_left_hinge_joint": 0.2,
+            "arm_hinge_joint": 0.2,
+            "bucket_curl_hinge_joint": 0.4,
         },
         clip={
             "boom_left_hinge_joint": (-0.5, 0.5),
@@ -30,7 +30,8 @@ class ActionCfg:
 
 @configclass
 class TrenchingEasyEnvCfg(TrenchingEnvCfg):
-    '''
+    """
     Class that removes changes attributes from parent to make the task easier.
-    '''
+    """
+
     actions: ActionCfg = ActionCfg()

@@ -10,8 +10,6 @@ import numpy as np
 import gymnasium as gym
 from prettytable import PrettyTable
 
-import agxRender
-from agxPythonModules.utils.environment import application
 
 from agxcave.agxenvs.managers.manager_base import ManagerBase, ManagerTermBase
 from agxcave.agxenvs.managers.scene_entity_cfg import SceneEntityCfg
@@ -22,8 +20,7 @@ if TYPE_CHECKING:
 
 
 class ObservationManager(ManagerBase):
-    """ Single-environment observation manager.
-    """
+    """Single-environment observation manager."""
 
     # ------------------------------------------------------------------
     # construction
@@ -96,7 +93,6 @@ class ObservationManager(ManagerBase):
     def group_obs_concatenate(self):  # noqa: D401
         return self._group_obs_concatenate
 
-
     # ------------------------------------------------------------------
     # manager API
     # ------------------------------------------------------------------
@@ -149,16 +145,15 @@ class ObservationManager(ManagerBase):
             self._group_obs_term_cfgs[group_name],
         ):
             obs = term_cfg.func(self._env, **term_cfg.params).clone()
-            
+
             if term_cfg.noise is not None:
                 obs = term_cfg.noise.func(obs, term_cfg.noise)
-            
+
             group_obs[term_name] = obs
 
         if self._group_obs_concatenate[group_name]:
             return torch.cat(list(group_obs.values()), dim=-1)
         return group_obs
-
 
     # ------------------------------------------------------------------
     # term parsing
@@ -175,17 +170,13 @@ class ObservationManager(ManagerBase):
         """
 
         # initialize containers
-        self._group_obs_term_names   = {}
-        self._group_obs_term_dim     = {}
-        self._group_obs_term_cfgs    = {}
-        self._group_obs_concatenate  = {}
+        self._group_obs_term_names = {}
+        self._group_obs_term_dim = {}
+        self._group_obs_term_cfgs = {}
+        self._group_obs_concatenate = {}
 
         # 1) collect top-level groups (class attrs + instance overrides)
-        group_items = (
-            self.cfg.items()
-            if isinstance(self.cfg, dict)
-            else self.cfg.__dict__.items()
-        )
+        group_items = self.cfg.items() if isinstance(self.cfg, dict) else self.cfg.__dict__.items()
         for group_name, group_cfg in group_items:
             if group_cfg is None:
                 continue
@@ -193,15 +184,13 @@ class ObservationManager(ManagerBase):
                 raise TypeError(f"Group '{group_name}' is not ObservationGroupCfg (got {type(group_cfg)}).")
 
             # prepare per-group lists
-            self._group_obs_term_names[group_name]  = []
-            self._group_obs_term_dim[group_name]    = []
-            self._group_obs_term_cfgs[group_name]   = []
+            self._group_obs_term_names[group_name] = []
+            self._group_obs_term_dim[group_name] = []
+            self._group_obs_term_cfgs[group_name] = []
             self._group_obs_concatenate[group_name] = group_cfg.concatenate_terms
 
             # 2) gather all term configs (merge class & instance attrs)
-            cls_items  = {
-                k: v for k, v in vars(group_cfg.__class__).items() if not k.startswith("__")
-            }
+            cls_items = {k: v for k, v in vars(group_cfg.__class__).items() if not k.startswith("__")}
             inst_items = group_cfg.__dict__
             term_items = {**cls_items, **inst_items}.items()
 
@@ -209,7 +198,7 @@ class ObservationManager(ManagerBase):
                 # skip group-level settings
                 if term_name in {"enable_corruption", "concatenate_terms"}:
                     continue
-                if term_cfg is None or callable(term_cfg):   # ← NEW guard
+                if term_cfg is None or callable(term_cfg):  # ← NEW guard
                     continue
                 if not isinstance(term_cfg, ObservationTermCfg):
                     raise TypeError(
@@ -219,7 +208,7 @@ class ObservationManager(ManagerBase):
                 # 3) resolve any SceneEntityCfg in the term params
                 for p_name, p_val in term_cfg.params.items():
                     if isinstance(p_val, SceneEntityCfg):
-                        #p_val.resolve(self._env.scene)
+                        # p_val.resolve(self._env.scene)
                         p_val.resolve(self._env.scene)
 
                 # 4) common resolution (noise, clipping, etc.)
@@ -242,8 +231,7 @@ class ObservationManager(ManagerBase):
                 if isinstance(term_cfg.func, ManagerTermBase):
                     term_cfg.func.reset()
 
-
-   # ------------------------------------------------------------------ #
+    # ------------------------------------------------------------------ #
     # observation space helper
     # ------------------------------------------------------------------ #
     @property
@@ -251,12 +239,10 @@ class ObservationManager(ManagerBase):
         obs_space = gym.spaces.Dict()
         for g, names in self._group_obs_term_names.items():
             if self._group_obs_concatenate[g]:
-                obs_space[g] = gym.spaces.Box(low=-np.inf, high=np.inf,
-                                              shape=self._group_obs_dim[g])
+                obs_space[g] = gym.spaces.Box(low=-np.inf, high=np.inf, shape=self._group_obs_dim[g])
             else:
                 shapes = self._group_obs_term_dim[g]
-                obs_space[g] = gym.spaces.Dict({
-                    n: gym.spaces.Box(low=-np.inf, high=np.inf, shape=s)
-                    for n, s in zip(names, shapes)
-                })
+                obs_space[g] = gym.spaces.Dict(
+                    {n: gym.spaces.Box(low=-np.inf, high=np.inf, shape=s) for n, s in zip(names, shapes)}
+                )
         return obs_space

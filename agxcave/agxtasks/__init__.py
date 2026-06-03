@@ -1,7 +1,10 @@
 from importlib.metadata import entry_points
 
+from .registry import AGXCAVE_NAMESPACE, agxcave_task_id, get_registered_task_ids, iter_registered_task_specs
 from .excavator import *
 from .forwarder import *
+from .Franka import *
+
 
 # This discovers external "task providers".
 # external task providers must make sure to add the source
@@ -9,4 +12,6 @@ from .forwarder import *
 def _load_external_tasks():
     for ep in entry_points(group="agxcave.tasks"):
         ep.load()
+
+
 _load_external_tasks()

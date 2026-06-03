@@ -5,7 +5,6 @@
 from __future__ import annotations
 
 from typing import Literal
-from dataclasses import MISSING
 from agxcave.agxenvs.utils.configclass import configclass
 from agxcave.agxenvs.terrains.artificial_terrains_cfg import ArtificialTerrainCfg
 
@@ -34,7 +33,8 @@ class TerrainModelCfg:
 
     # ------- terain model -----
     terrain_material: TerrainMaterialLib = "dirt_1"
-    artificial_terrains_cfg: list | ArtificialTerrainCfg = [('Plane', None)]
+    terrain_npz_file: str | None = None
+    artificial_terrains_cfg: list | ArtificialTerrainCfg = [("Plane", None)]
     regenerate_each_episode: bool = False
 
     # ----- rendering -----

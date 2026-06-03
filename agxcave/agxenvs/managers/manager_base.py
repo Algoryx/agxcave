@@ -28,13 +28,12 @@ class ManagerTermBase(ABC):
     @property
     def device(self) -> torch.device:
         return "cpu"
-        #return getattr(self._env, "device", torch.device("cpu"))
+        # return getattr(self._env, "device", torch.device("cpu"))
 
     # lifecycle -------------------------------------------------------------
     def reset(self) -> None:
         """Per-episode reset (override iff the term is stateful)."""
         return
-    
 
     # main interface --------------------------------------------------------
     def __call__(self, *args, **kwargs) -> Any:
@@ -56,7 +55,7 @@ class ManagerBase(ABC):
     @property
     def device(self) -> str:
         """Device on which to perform computations."""
-        return getattr(self._env, 'device', 'cpu')
+        return getattr(self._env, "device", "cpu")
 
     @property
     @abstractmethod
@@ -86,11 +85,11 @@ class ManagerBase(ABC):
         """Instantiate terms based on self.cfg."""
         # Define the storage
         raise NotImplementedError
-    
+
     """
     Helper functions.
     """
-    
+
     def _resolve_common_term_cfg(self, term_name: str, term_cfg: ManagerTermBaseCfg, min_argc: int = 1):
         """
         Common validation/resolution for a single term config.
@@ -105,7 +104,9 @@ class ManagerBase(ABC):
             term_cfg.func = string_to_callable(term_cfg.func)
 
         # instantiate class-based terms
-        if inspect.isclass(term_cfg.func) and (issubclass(term_cfg.func, ManagerBase) or issubclass(term_cfg.func, ManagerTermBase)):
+        if inspect.isclass(term_cfg.func) and (
+            issubclass(term_cfg.func, ManagerBase) or issubclass(term_cfg.func, ManagerTermBase)
+        ):
             term_cfg.func = term_cfg.func(cfg=term_cfg, env=self._env)
 
         if not callable(term_cfg.func):
@@ -115,7 +116,7 @@ class ManagerBase(ABC):
         sig = inspect.signature(term_cfg.func)
         params = list(term_cfg.params.keys())
         args = list(sig.parameters.keys())
-        
+
         # For class-based terms, the 'env' is already passed during instantiation
         # and doesn't need to be in params when calling the __call__ method
         if isinstance(term_cfg.func, ManagerTermBase):
@@ -127,9 +128,9 @@ class ManagerBase(ABC):
         else:
             # For function-based terms, skip the first arg (env)
             expected = args[min_argc:]
-            
-        missing = set(expected) - set(params) - {k for k in args if sig.parameters[k].default is not inspect.Parameter.empty}
+
+        missing = (
+            set(expected) - set(params) - {k for k in args if sig.parameters[k].default is not inspect.Parameter.empty}
+        )
         if missing:
-            raise ValueError(
-                f"Term '{term_name}' missing params: {missing}, signature expects {expected}"
-            )
+            raise ValueError(f"Term '{term_name}' missing params: {missing}, signature expects {expected}")

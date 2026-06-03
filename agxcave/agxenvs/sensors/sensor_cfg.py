@@ -14,6 +14,7 @@ class SensorCfg:
     Extend this in concrete cfgs (e.g. CameraSensorCfg) exactly
     the same way you extend AssetBaseCfg for meshes / robots.
     """
+
     # Python class that implements the sensor (must inherit Sensor)
     class_type: type[Sensor] = MISSING
 

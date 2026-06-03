@@ -30,11 +30,7 @@ def set_material_parameters_from_cfg(
             for sub_sequence in value:
                 # sub_sequence is a pair like [1.0, <Enum>]
                 arg1 = sub_sequence[0]
-                arg2 = (
-                    sub_sequence[1].value
-                    if isinstance(sub_sequence[1], IntEnum)
-                    else sub_sequence[1]
-                )
+                arg2 = sub_sequence[1].value if isinstance(sub_sequence[1], IntEnum) else sub_sequence[1]
                 setter(arg1, arg2)
 
         # Case for a simple pair, e.g., (0.4, <Enum>)

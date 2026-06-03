@@ -3,7 +3,6 @@
 
 from __future__ import annotations
 
-import torch
 from prettytable import PrettyTable
 from typing import TYPE_CHECKING
 
@@ -12,6 +11,7 @@ from agxcave.agxenvs.managers.manager_term_cfg import TerminationTermCfg
 
 if TYPE_CHECKING:
     from agxcave.agxenvs import ManagerBasedEnv
+
 
 class TerminationManager(ManagerBase):
     """Aggregates multiple TerminationTermCfg into a single-env done / timeout."""
@@ -22,14 +22,14 @@ class TerminationManager(ManagerBase):
     def __init__(self, cfg: object, env: ManagerBasedEnv):
         # lists populated by _prepare_terms()
         self._term_names: list[str] = []
-        self._term_cfgs:  list[TerminationTermCfg] = []
+        self._term_cfgs: list[TerminationTermCfg] = []
         self._class_term_cfgs: list[TerminationTermCfg] = []
         super().__init__(cfg, env)
 
         # per-term done flags (bool) and aggregated flags
-        self._term_dones   = {name: False for name in self._term_names}
-        self._truncated    = False   # timeout
-        self._terminated   = False   # non-timeout
+        self._term_dones = {name: False for name in self._term_names}
+        self._truncated = False  # timeout
+        self._terminated = False  # non-timeout
 
     # ------------------------------------------------------------------ #
     # Printable
@@ -72,7 +72,7 @@ class TerminationManager(ManagerBase):
             self._term_dones[name] = False
 
         self._terminated = False
-        self._truncated  = False
+        self._truncated = False
 
         # reset any stateful objects
         for cfg in self._class_term_cfgs:
@@ -83,14 +83,14 @@ class TerminationManager(ManagerBase):
 
     def compute(self) -> bool:
         """Evaluate all terms, update internal flags, return union."""
-        self._truncated  = False
+        self._truncated = False
         self._terminated = False
 
         for name, cfg in zip(self._term_names, self._term_cfgs):
             val = bool(cfg.func(self._env, **cfg.params))
             self._term_dones[name] = val
             if cfg.time_out:
-                self._truncated  |= val
+                self._truncated |= val
             else:
                 self._terminated |= val
 
@@ -133,15 +133,15 @@ class TerminationManager(ManagerBase):
         """
         # 1) grab *both* class-level and instance-level attributes -----------
         cfg_items = {
-            k: v                     # attributes defined on the dataclass *class*
+            k: v  # attributes defined on the dataclass *class*
             for k, v in vars(self.cfg.__class__).items()
             if not k.startswith("__")
         }
-        cfg_items.update(self.cfg.__dict__)   # instance overrides class
+        cfg_items.update(self.cfg.__dict__)  # instance overrides class
 
         # 2) iterate over every entry ---------------------------------------
         for name, term_cfg in cfg_items.items():
-            if term_cfg is None or callable(term_cfg):          # allow disabled terms
+            if term_cfg is None or callable(term_cfg):  # allow disabled terms
                 continue
             if not isinstance(term_cfg, TerminationTermCfg):
                 raise TypeError(f"Config for term '{name}' is not TerminationTermCfg.")

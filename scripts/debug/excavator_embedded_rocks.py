@@ -11,7 +11,6 @@ from agxPythonModules.utils.environment import simulation, application, root, in
 from agxcave.agxenvs.utils.configclass import configclass
 from agxcave.agxenvs.assets.KomatsuExcavator.komatsu_excavator_cfg import KomatsuExcavatorCfg
 from agxcave.agxenvs.assets.KomatsuExcavator.komatsu_excavator import KomatsuExcavator
-from agxcave.agxenvs.control.joint import JointType
 from agxcave.agxenvs.terrains.terrain_model_cfg import TerrainModelCfg
 from agxcave.agxenvs.terrains.artificial_terrains_cfg import MountansInHorizonCfg
 from agxcave.agxenvs.scene.materials.contact_material_cfg import (
@@ -32,9 +31,7 @@ logger = logging.getLogger(__name__)
 
 def parse_args():
     p = argparse.ArgumentParser(description="Komatsu excavator endpoint sweep")
-    p.add_argument(
-        "--model", type=str, default="PrismaticVelocityExcavator", help="Excavator model."
-    )
+    p.add_argument("--model", type=str, default="PrismaticVelocityExcavator", help="Excavator model.")
     return p.parse_args()
 
 
@@ -64,7 +61,6 @@ def build_scene():
         bucket_terrain_cm = TOOL_TERRAIN_CFG
         bucket_particle_cm = TOOL_PARTICLE_CFG
         track_terrain_cm = TRACK_TERRAIN_CFG
-
 
     scene = InteractiveScene(SceneCfg(), sim=simulation(), app=application(), root=root())
     _ = Viewer(scene.cfg.viewer)

@@ -48,7 +48,9 @@ class TeleoperationManager(ManagerBase):
             mode = (
                 "joystick"
                 if isinstance(dev.cfg, JoystickControlCfg)
-                else "keyboard" if isinstance(dev.cfg, KeyboardControlCfg) else "unknown"
+                else "keyboard"
+                if isinstance(dev.cfg, KeyboardControlCfg)
+                else "unknown"
             )
             table.add_row([i, name, mode, "OK" if name == self._active else ""])
         return "<TeleoperationManager>\n" + table.get_string() + "\n"
@@ -84,9 +86,7 @@ class TeleoperationManager(ManagerBase):
             if dev.human_enabled():
                 # Get the action from the device, which updates its internal values.
                 action_np = dev.get_action()
-                action_tensor = torch.as_tensor(
-                    action_np, device=self._env.device, dtype=torch.float32
-                )
+                action_tensor = torch.as_tensor(action_np, device=self._env.device, dtype=torch.float32)
                 info.update(
                     teleop_override=1,
                     teleop_device=self._active,
@@ -144,7 +144,6 @@ class TeleoperationManager(ManagerBase):
         # term_name will be "joytick_control"
         # term_cfg will be the instance of JoystickControlCfg
         for term_name, term_cfg in manager_cfg_items.items():
-
             # 2) We check the TYPE of the config object itself to determine the mode
             if isinstance(term_cfg, JoystickControlCfg):
                 mode = "joystick"

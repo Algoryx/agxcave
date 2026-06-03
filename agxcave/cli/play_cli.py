@@ -9,19 +9,22 @@ from stable_baselines3 import PPO
 from stable_baselines3.common.vec_env import DummyVecEnv, VecNormalize
 
 from agxcave.agxenvs.utils.hydra_utils import hydra_task_config
-from agxcave.agxenvs.utils.parse_cfg import parse_env_cfg
-from agxcave.agxrl.sb3.wrappers import EpisodeStatsWrapper, KeyBoardListenerWrapper
+from agxcave.agxrl.sb3.wrappers import EpisodeStatsWrapper, KeyBoardListenerWrapper, optional_realtime_wrapper
 from agxcave.agxenvs.sim.simulation_context import ExitException
 import agxcave.agxtasks  # noqa: F401 - task registration
-from .hydra_cli_utils import add_hydra_args, build_hydra_argv
+from .argparse_helper import add_rcs_arg, add_realtime_arg, build_agx_args, realtime_from_args, split_passthrough_args
+from .hydra_cli_utils import (
+    add_hydra_args,
+    build_hydra_argv,
+)
 
 
 def configure_parser(parser: argparse.ArgumentParser | None = None) -> argparse.ArgumentParser:
     if parser is None:
         parser = argparse.ArgumentParser(description="Play a pre-trained SB3 agent in AGX Cave.")
 
-    parser.add_argument("--task", type=str, required=True, help="Name of the task.")
-    parser.add_argument("--load_run", type=str, required=True, help="Run timestamp (e.g., 2025-09-01_10-31-06).")
+    parser.add_argument("task", type=str, help="Name of the task.")
+    parser.add_argument("load_run", type=str, help="Run timestamp (e.g., 2025-09-01_10-31-06).")
     parser.add_argument(
         "--checkpoint",
         type=str,
@@ -32,21 +35,10 @@ def configure_parser(parser: argparse.ArgumentParser | None = None) -> argparse.
     parser.add_argument("--video", action="store_true", default=False, help="Record video during evaluation.")
     parser.add_argument("--deterministic", action="store_true", default=False, help="Use deterministic policy.")
     parser.add_argument("--device", type=str, default="cpu", choices=["cpu", "cuda"], help="Device to run on.")
+    add_realtime_arg(parser)
+    add_rcs_arg(parser)
     add_hydra_args(parser)
-    parser.add_argument(
-        "agx_args",
-        nargs=argparse.REMAINDER,
-        help="Additional AGX arguments (use '--' to separate).",
-    )
-
     return parser
-
-
-def _construct_env(task_name: str, render_mode: str | None, headless: bool, agx_args: list[str]) -> DummyVecEnv:
-    cfg = parse_env_cfg(task_name, device="cpu", headless=headless, render_mode=render_mode)
-    base_env = gym.make(task_name, cfg=cfg, render_mode=render_mode, agx_args=agx_args)
-    wrapped_env = EpisodeStatsWrapper(base_env)
-    return DummyVecEnv([lambda: wrapped_env])
 
 
 def _agent_cfg_value(agent_cfg, key: str, default):
@@ -76,12 +68,10 @@ def _build_vec_normalized_env(env: DummyVecEnv, vec_normalize_path: str, agent_c
 
 
 def _run_play(env_cfg, agent_cfg, args_cli):
-    # override env_cfg to always create a window and use render_mode human with reasonable render_interval.
+    # override env_cfg to always create a window and use reasonable render_interval.
     env_cfg.sim.headless = False
-    env_cfg.sim.render_mode = "human"
 
-    agx_args = list(args_cli.agx_args[1:]) if args_cli.agx_args else []
-    print(agx_args)
+    agx_args = build_agx_args(getattr(args_cli, "agx_args", None), rcs=getattr(args_cli, "rcs", False))
     experiment_name = _agent_cfg_value(agent_cfg, "experiment_name", None)
     run_dir = os.path.join("logs", "sb3", experiment_name, args_cli.load_run)
 
@@ -118,9 +108,10 @@ def _run_play(env_cfg, agent_cfg, args_cli):
         if "--videoName" not in agx_args:
             agx_args.extend(["--videoName", video_path])
 
-    print(agx_args)
     base_env = gym.make(args_cli.task, cfg=env_cfg, render_mode="human", agx_args=agx_args)
     wrapped_env = KeyBoardListenerWrapper(EpisodeStatsWrapper(base_env))
+    real_time = realtime_from_args(args_cli)
+    wrapped_env = optional_realtime_wrapper(wrapped_env, real_time=real_time)
     env = DummyVecEnv([lambda: wrapped_env])
 
     if use_normalize:
@@ -183,13 +174,14 @@ def _run_play(env_cfg, agent_cfg, args_cli):
 
 def main(args_namespace: argparse.Namespace):
     if not getattr(args_namespace, "task", None):
-        raise ValueError("You must provide --task to play a trained model.")
+        raise ValueError("You must provide a task to play a trained model.")
     if not getattr(args_namespace, "load_run", None):
-        raise ValueError("You must provide --load_run to locate the saved model directory.")
+        raise ValueError("You must provide a run identifier to locate the saved model directory.")
 
     original_argv = sys.argv.copy()
     sys.argv = [sys.argv[0]] + build_hydra_argv(args_namespace)
     try:
+
         @hydra_task_config(args_namespace.task, "sb3_cfg_entry_point")
         def _play(env_cfg, agent_cfg):
             _run_play(env_cfg, agent_cfg, args_namespace)
@@ -201,5 +193,7 @@ def main(args_namespace: argparse.Namespace):
 
 if __name__ == "__main__":
     parser = configure_parser()
-    args = parser.parse_args()
+    cli_argv, agx_args = split_passthrough_args(sys.argv[1:])
+    args = parser.parse_args(cli_argv)
+    args.agx_args = agx_args
     main(args_namespace=args)

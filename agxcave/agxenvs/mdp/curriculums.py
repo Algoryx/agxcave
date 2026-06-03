@@ -48,7 +48,7 @@ class modify_reward_weight(ManagerTermBase):
 
 
 class DifficultyCurriculum(ManagerTermBase):
-    """ Curriculum which increments a difficulty based on success or not
+    """Curriculum which increments a difficulty based on success or not
 
     Looks for 'termination_reason' in env.extras, and keeps a rolling list
     of the last 'maxlen' success/fail, coded as 1/0.
@@ -66,6 +66,7 @@ class DifficultyCurriculum(ManagerTermBase):
     where <curriculum-name> is the name of the CurriculumTermCfg instance
     in the CurriculumCfg.
     """
+
     def __init__(self, cfg: CurriculumTermCfg, env: ManagerBasedEnv):
         super().__init__(cfg, env)
 
@@ -75,19 +76,19 @@ class DifficultyCurriculum(ManagerTermBase):
         self.downgrade_level = cfg.params.get("downgrade_level", 0.3)
         self.upgrade_level = cfg.params.get("upgrade_level", 0.7)
         maxlen = cfg.params.get("maxlen", 10)
-        self.increment = cfg.params.get("increment", 1/100.0)
+        self.increment = cfg.params.get("increment", 1 / 100.0)
         # Make instance of list
         self.success_list = deque(maxlen=maxlen)
 
     def __call__(self, env: ManagerBasedEnv, **kwargs) -> Dict[str, float]:
         """Update difficulty based on success rate."""
 
-        if 'termination_reason' in env.extras:
-            termination_reason = env.extras['termination_reason']
-            termination_int = 1 if termination_reason == 'success' else 0
+        if "termination_reason" in env.extras:
+            termination_reason = env.extras["termination_reason"]
+            termination_int = 1 if termination_reason == "success" else 0
             self.success_list.append(termination_int)
 
-        is_full = (len(self.success_list) == self.success_list.maxlen)
+        is_full = len(self.success_list) == self.success_list.maxlen
         mean = float(np.mean(self.success_list)) if self.success_list else 0.0
 
         # Increase or decrease difficulty

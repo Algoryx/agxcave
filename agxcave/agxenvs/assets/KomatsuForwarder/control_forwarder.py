@@ -108,9 +108,7 @@ def setup_contact_material(terrain, vehicle):
 
     # Set contact material's friction coeffs
     tire_ground_contact_material.setFrictionCoefficient(1.0, agx.ContactMaterial.PRIMARY_DIRECTION)
-    tire_ground_contact_material.setFrictionCoefficient(
-        1.0, agx.ContactMaterial.SECONDARY_DIRECTION
-    )
+    tire_ground_contact_material.setFrictionCoefficient(1.0, agx.ContactMaterial.SECONDARY_DIRECTION)
 
     # Set contact material restitution
     tire_ground_contact_material.setRestitution(0.0)

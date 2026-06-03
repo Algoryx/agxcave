@@ -28,5 +28,4 @@ class SceneDecoratorCfg:
     rewards_to_screen: bool = False
 
 
-
 SCENE_DECORATOR_CFG = SceneDecoratorCfg()

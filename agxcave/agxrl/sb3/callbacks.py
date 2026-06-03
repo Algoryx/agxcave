@@ -7,6 +7,8 @@
 
 import logging
 import os
+from itertools import compress
+
 import numpy as np
 import gymnasium as gym
 from stable_baselines3.common.callbacks import BaseCallback
@@ -17,20 +19,19 @@ logger = logging.getLogger(__name__)
 
 class VecNormalizeCheckpointCallback(BaseCallback):
     """Custom callback to save VecNormalize statistics with model checkpoints."""
-    
-    def __init__(self, save_freq: int, save_path: str,
-                 name_prefix: str = "model_checkpoint", verbose: int = 1):
+
+    def __init__(self, save_freq: int, save_path: str, name_prefix: str = "model_checkpoint", verbose: int = 1):
         super().__init__(verbose)
         self.save_freq = save_freq
         self.save_path = save_path
         self.name_prefix = name_prefix
-        
+
     def _on_step(self) -> bool:
         if self.num_timesteps % self.save_freq == 0:
             # Save model checkpoint
             model_path = f"{self.save_path}/{self.name_prefix}_{self.num_timesteps}_steps"
             self.model.save(model_path)
-            
+
             # Save VecNormalize statistics if used
             if isinstance(self.model.env, VecNormalize):
                 vec_normalize_path = f"{self.save_path}/vec_normalize_{self.num_timesteps}_steps.pkl"
@@ -41,22 +42,61 @@ class VecNormalizeCheckpointCallback(BaseCallback):
             else:
                 if self.verbose > 0:
                     logger.info(f"Saved model checkpoint: {model_path}.zip")
-                    
+
+        return True
+
+
+class RewardBreakdownCallback(BaseCallback):
+    """Logs per-term reward breakdowns and curriculum values."""
+
+    def __init__(self, verbose: int = 0):
+        super().__init__(verbose)
+
+    def _on_step(self) -> bool:
+        # There will be one info and done for each vectorized environment.
+        # We only collect statistics at the end of each episode (done=true).
+        for info in compress(self.locals["infos"], self.locals["dones"]):
+            # The EpisodeStatsWrapper adds the episode metadata if stepping the environment
+            # returns a done or truncated state. Otherwise the episode metadata is None.
+            episode = info.get("episode")
+
+            # EpisodeStatsWrapper has already aggregated the reward for each step in the episode.
+            reward_keys = [k for k in episode.keys() if k.startswith("reward_")]
+
+            for key in reward_keys:
+                term_name = key[len("reward_") :]
+                reward_value = float(episode[key])
+                episode_length = max(1, int(episode.get("l", 1)))
+
+                # Log the episode reward. (Multiple episodes finnishing in the same
+                # log dump interval are automatically averaged by `record_mean`.)
+                self.logger.record_mean(f"episode_reward/{term_name}", reward_value)
+
+                # Log the per step reward. This is useful for comparing episodes of different lengths.
+                self.logger.record_mean(f"episode_reward_per_step/{term_name}", reward_value / episode_length)
+
+            extras = info.get("extras", {})
+            for key, value in ((key, value) for key, value in extras.items() if key.startswith("Curriculum/")):
+                curriculum_value = float(value)
+                self.logger.record_mean(key, curriculum_value)
+
         return True
 
 
 class VideoEvalCallback(BaseCallback):
     """Custom callback to evaluate policy and save video recordings using AGX captureVideo during training."""
-    
-    def __init__(self,
-                 task_name: str,
-                 env_cfg,
-                 eval_freq: int,
-                 save_path: str,
-                 n_eval_episodes: int = 1,
-                 deterministic: bool = True,
-                 verbose: int = 1,
-                 force_headless: bool = False):
+
+    def __init__(
+        self,
+        task_name: str,
+        env_cfg,
+        eval_freq: int,
+        save_path: str,
+        n_eval_episodes: int = 1,
+        deterministic: bool = True,
+        verbose: int = 1,
+        force_headless: bool = False,
+    ):
         super().__init__(verbose)
         self.task_name = task_name
         self.env_cfg = env_cfg
@@ -67,14 +107,14 @@ class VideoEvalCallback(BaseCallback):
         self.eval_count = 0
         self.force_headless = force_headless
         self.eval_env = None  # Reusable evaluation environment
-        
+
         # Create video directory
         self.video_dir = os.path.join(save_path, "training_videos")
         os.makedirs(self.video_dir, exist_ok=True)
-        
+
         # Simple logic: skip videos if no DISPLAY available (cluster), otherwise use GUI for videos
-        has_display = os.environ.get('DISPLAY') is not None
-        
+        has_display = os.environ.get("DISPLAY") is not None
+
         if not has_display:
             # No display available (cluster) - skip videos
             self.skip_videos = True
@@ -85,24 +125,24 @@ class VideoEvalCallback(BaseCallback):
             self.skip_videos = False
             if verbose > 0:
                 logger.info("Video recording enabled with GUI (local mode)")
-    
+
     def _create_eval_env(self):
         """Create evaluation environment once for reuse."""
         if self.eval_env is not None:
             return  # Already created
-            
+
         try:
             # Import required modules
             from agxcave.agxenvs.utils.parse_cfg import parse_env_cfg
             from agxcave.agxrl.sb3.wrappers import EpisodeStatsWrapper
-            
+
             # Create evaluation environment with GUI for video recording
-            cfg = parse_env_cfg(self.task_name, device="cpu", headless=False, render_mode="human") 
+            cfg = parse_env_cfg(self.task_name, device="cpu", headless=False)
             # Note: We'll set video capture per evaluation, not here
             base_env = gym.make(self.task_name, cfg=cfg, render_mode="human")
             wrapped_env = EpisodeStatsWrapper(base_env)
             self.eval_env = DummyVecEnv([lambda: wrapped_env])
-            
+
             # Apply same normalization as training environment if needed
             if isinstance(self.model.env, VecNormalize):
                 self.eval_env = VecNormalize(
@@ -111,20 +151,20 @@ class VideoEvalCallback(BaseCallback):
                     norm_obs=True,
                     norm_reward=False,
                     clip_obs=self.model.env.clip_obs,
-                    gamma=self.model.env.gamma
+                    gamma=self.model.env.gamma,
                 )
                 self.eval_env.obs_rms = self.model.env.obs_rms
                 self.eval_env.ret_rms = self.model.env.ret_rms
                 self.eval_env.training = False
                 self.eval_env.norm_reward = False
-                
+
             if self.verbose > 0:
                 logger.info("Created reusable evaluation environment")
-                
+
         except Exception as e:
             logger.error(f"Failed to create evaluation environment: {e}")
             self.eval_env = None
-        
+
     def _on_step(self) -> bool:
         if self.num_timesteps % self.eval_freq == 0:
             if self.skip_videos:
@@ -134,7 +174,7 @@ class VideoEvalCallback(BaseCallback):
             else:
                 self._evaluate_and_record()
         return True
-        
+
     def _evaluate_and_record(self):
         """Evaluate the model and record video using AGX captureVideo."""
         self.eval_count += 1
@@ -145,14 +185,15 @@ class VideoEvalCallback(BaseCallback):
             # Check for existing AGX processes before starting
             try:
                 import subprocess
-                result = subprocess.run(['pgrep', '-f', 'agxViewer'], capture_output=True, text=True)
+
+                result = subprocess.run(["pgrep", "-f", "agxViewer"], capture_output=True, text=True)
                 if result.returncode == 0:
-                    agx_processes = len(result.stdout.strip().split('\n')) if result.stdout.strip() else 0
+                    agx_processes = len(result.stdout.strip().split("\n")) if result.stdout.strip() else 0
                     logger.warning(f"Found {agx_processes} existing agxViewer processes before evaluation")
 
-                result = subprocess.run(['pgrep', '-f', 'AGX Dynamics'], capture_output=True, text=True)
+                result = subprocess.run(["pgrep", "-f", "AGX Dynamics"], capture_output=True, text=True)
                 if result.returncode == 0:
-                    agx_dyn_processes = len(result.stdout.strip().split('\n')) if result.stdout.strip() else 0
+                    agx_dyn_processes = len(result.stdout.strip().split("\n")) if result.stdout.strip() else 0
                     logger.warning(f"Found {agx_dyn_processes} existing AGX Dynamics processes before evaluation")
             except Exception as e:
                 logger.debug(f"Could not check existing AGX processes: {e}")
@@ -171,7 +212,7 @@ class VideoEvalCallback(BaseCallback):
             from agxcave.agxrl.sb3.wrappers import EpisodeStatsWrapper
 
             # Create temporary evaluation environment with video recording
-            cfg = parse_env_cfg(self.task_name, device="cpu", headless=False, render_mode="human")
+            cfg = parse_env_cfg(self.task_name, device="cpu", headless=False)
             logger.info(f"Creating environment with video capture: {video_path}")
             logger.info(f"AGX args: {agx_args}")
             base_env = gym.make(self.task_name, cfg=cfg, render_mode="human", agx_args=agx_args)
@@ -187,7 +228,7 @@ class VideoEvalCallback(BaseCallback):
                     norm_obs=True,
                     norm_reward=False,
                     clip_obs=self.model.env.clip_obs,
-                    gamma=self.model.env.gamma
+                    gamma=self.model.env.gamma,
                 )
                 temp_eval_env.obs_rms = self.model.env.obs_rms
                 temp_eval_env.ret_rms = self.model.env.ret_rms
@@ -229,6 +270,7 @@ class VideoEvalCallback(BaseCallback):
                     logger.warning(f"AGX video file not found: {video_file_mp4}")
                     # Check for other possible video files
                     import glob
+
                     possible_videos = glob.glob(f"{video_path}*")
                     if possible_videos:
                         logger.info(f"Found alternative video files: {possible_videos}")
@@ -238,7 +280,7 @@ class VideoEvalCallback(BaseCallback):
             # Close the environment first
             logger.info("Closing evaluation environment...")
             temp_eval_env.close()
-            if hasattr(base_env, 'close'):
+            if hasattr(base_env, "close"):
                 base_env.close()
             logger.info("Environment closed, starting AGX cleanup...")
 
@@ -254,7 +296,7 @@ class VideoEvalCallback(BaseCallback):
                 logger.info("Cleaning up AGX processes...")
                 try:
                     # Kill agxViewer processes that might be left from video recording
-                    result = subprocess.run(['pkill', '-f', 'agxViewer'], capture_output=True, timeout=1)
+                    result = subprocess.run(["pkill", "-f", "agxViewer"], capture_output=True, timeout=1)
                     if result.returncode == 0:
                         logger.info("Successfully terminated agxViewer processes")
                 except (subprocess.TimeoutExpired, subprocess.CalledProcessError):
@@ -262,7 +304,7 @@ class VideoEvalCallback(BaseCallback):
 
                 try:
                     # Kill AGX Dynamics processes
-                    result = subprocess.run(['pkill', '-f', 'AGX Dynamics'], capture_output=True, timeout=1)
+                    result = subprocess.run(["pkill", "-f", "AGX Dynamics"], capture_output=True, timeout=1)
                     if result.returncode == 0:
                         logger.info("Successfully terminated AGX Dynamics processes")
                 except (subprocess.TimeoutExpired, subprocess.CalledProcessError):
@@ -270,6 +312,7 @@ class VideoEvalCallback(BaseCallback):
 
                 # Force garbage collection
                 import gc
+
                 gc.collect()
 
                 # Brief pause for cleanup
@@ -282,24 +325,25 @@ class VideoEvalCallback(BaseCallback):
             logger.error(f"Error during video evaluation: {e}")
             # Ensure cleanup happens even on error
             try:
-                if 'temp_eval_env' in locals():
+                if "temp_eval_env" in locals():
                     temp_eval_env.close()
-                if 'base_env' in locals() and hasattr(base_env, 'close'):
+                if "base_env" in locals() and hasattr(base_env, "close"):
                     base_env.close()
 
                 # Force cleanup AGX processes even on error
                 logger.info("Emergency cleanup: terminating AGX processes...")
                 import subprocess
                 import time
+
                 time.sleep(0.1)
                 try:
-                    result = subprocess.run(['pkill', '-f', 'agxViewer'], capture_output=True, timeout=1)
+                    result = subprocess.run(["pkill", "-f", "agxViewer"], capture_output=True, timeout=1)
                     if result.returncode == 0:
                         logger.info("Emergency: terminated agxViewer processes")
                 except (subprocess.TimeoutExpired, subprocess.CalledProcessError):
                     pass
                 try:
-                    result = subprocess.run(['pkill', '-f', 'AGX Dynamics'], capture_output=True, timeout=1)
+                    result = subprocess.run(["pkill", "-f", "AGX Dynamics"], capture_output=True, timeout=1)
                     if result.returncode == 0:
                         logger.info("Emergency: terminated AGX Dynamics processes")
                 except (subprocess.TimeoutExpired, subprocess.CalledProcessError):

@@ -1,0 +1,97 @@
+"""Environment configuration placeholder for {task_name}.
+
+The task is registered as {env_id}. Replace this file with a real
+ManagerBasedEnvCfg implementation before running or training the task.
+"""
+
+from agxcave.agxenvs import ManagerBasedEnvCfg
+from agxcave.agxenvs.managers import (
+    CurriculumTermCfg,
+    RewardTermCfg,
+    ObservationGroupCfg,
+    ObservationTermCfg,
+    TerminationTermCfg
+)
+from agxcave.agxenvs.mdp import UniformPositionCommandCfg
+from agxcave.agxenvs.scene import InteractiveSceneCfg
+from agxcave.agxenvs.sim import SimulationCfg
+from agxcave.agxenvs.utils.configclass import configclass
+from . import mdp
+
+
+@configclass
+class SceneCfg(InteractiveSceneCfg):
+    """Scene assets, terrain, materials, and viewer settings."""
+
+    # TODO: define the task scene.
+    pass
+
+
+@configclass
+class ActionCfg:
+    """Robot or tool actions available to the policy."""
+
+    # TODO: define task actions.
+    pass
+
+
+@configclass
+class CommandsCfg:
+    """High-level task commands and goals."""
+
+    # TODO: define commands.
+    pass
+
+
+@configclass
+class ObservationCfg:
+    """Policy and critic observations."""
+
+    # TODO: define observations (and remove dummy code).
+    @configclass
+    class PolicyCfg(ObservationGroupCfg):
+        joint_dummy = ObservationTermCfg(
+            func=mdp.dummy_observation,
+        )
+
+    policy: PolicyCfg = PolicyCfg()
+
+
+@configclass
+class RewardCfg:
+    """Reward terms."""
+
+    # TODO: define rewards.
+    pass
+
+
+@configclass
+class TerminationCfg:
+    """Episode termination terms."""
+
+    # TODO: define terminations.
+    pass
+
+
+@configclass
+class CurriculumCfg:
+    """Progressive task difficulty and reward schedules."""
+
+    # TODO: define curriculum.
+    pass
+
+
+@configclass
+class {config_class}(ManagerBasedEnvCfg):
+    """Top-level environment config for {task_name}."""
+
+    sim = SimulationCfg()
+    decimation = 1
+
+    scene = SceneCfg()
+    actions = ActionCfg()
+    observations = ObservationCfg()
+    rewards = RewardCfg()
+    terminations = TerminationCfg()
+    commands = CommandsCfg()
+    curriculums = CurriculumCfg()

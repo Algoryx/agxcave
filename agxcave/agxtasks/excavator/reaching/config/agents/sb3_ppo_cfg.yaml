@@ -1,0 +1,48 @@
+# SB3 PPO Configuration - Excavator Reach
+# Observation: 24-D flat vector  (5 joint pos + 5 vel + 3 ee pos + 3 ee vel + 3 ee-to-target + 5 last action)
+# Action: 5-D  (boom, arm, bucket_curl, bucket_rot, bucket_tilt)
+
+# Environment
+num_envs: 16
+seed: 42
+device: "cuda"
+
+# Training
+total_timesteps: 5000000
+learning_rate: 0.0003
+policy: "MlpPolicy"
+
+# PPO
+n_steps: 2048
+batch_size: 256
+n_epochs: 10
+gamma: 0.99
+gae_lambda: 0.95
+clip_range: 0.2
+clip_range_vf: null
+ent_coef: 0.0
+vf_coef: 0.5
+max_grad_norm: 0.5
+target_kl: null
+use_sde: True
+
+# Network architecture
+policy_kwargs:
+  activation_fn: torch.nn.Tanh
+  net_arch: [256, 256]
+  squash_output: False
+  log_std_init: -2.0
+  ortho_init: True
+
+# Normalisation
+normalize_obs: true
+normalize_rewards: false
+clip_obs: 10.0
+clip_rewards: 10.0
+
+# Logging / saving
+experiment_name: "excavator_reach_sb3"
+save_freq: 2000
+log_interval: 5000
+eval_freq: 0
+n_eval_episodes: 10

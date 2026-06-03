@@ -95,7 +95,6 @@ def build_scene():
 
             # current joint
             joint_name = self.joints[self.idx]
-            amp = self.amp[self.idx]
             dur = self.seg_duration[self.idx]
             elapsed = time - self.segment_start
 
@@ -154,8 +153,7 @@ def parse_args():
         nargs="+",
         type=float,
         default=[0.2],
-        help="Actuation value to send to each joint during its segment "
-        "(velocity/effort depending on the interface)",
+        help="Actuation value to send to each joint during its segment (velocity/effort depending on the interface)",
     )
     p.add_argument(
         "--duration",

@@ -20,6 +20,7 @@ class ExcavatorJointVelocityActionCfg(JointActionCfg):
             "bucket_curl_prismatic_joint",
             "bucket_rot_hinge_joint",
             "bucket_left_tilt_prismatic_joint",
+            "slew_hinge_joint",
         ],
         ...,
     ] = (

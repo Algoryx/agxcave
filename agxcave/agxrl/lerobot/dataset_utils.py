@@ -21,6 +21,7 @@ from lerobot.utils.constants import OBS_STR, ACTION
 from agxcave.agxenvs.utils.parse_cfg import parse_env_cfg
 from agxcave.agxenvs.managers.observation_manager import ObservationManager
 from agxcave.agxenvs.managers.action_manager import ActionManager
+
 if TYPE_CHECKING:
     from agxcave.agxrl.lerobot.collectors import ControlMode
 
@@ -93,9 +94,7 @@ def get_features_from_env(env) -> Dict[str, Dict[str, Any]]:
             "names": expanded_names,
         }
     else:
-        raise NotImplementedError(
-            f"Only Box space supported, got type: {type(action_space).__name__}."
-        )
+        raise NotImplementedError(f"Only Box space supported, got type: {type(action_space).__name__}.")
 
     return features
 
@@ -148,8 +147,7 @@ def ensure_output_path(root: Path, repo_id: str, *, on_exist: WriteMode = "error
             logger.info("Appending to existing dataset directory: %s", out)
         else:
             raise FileExistsError(
-                f"Dataset directory exists: {out}. "
-                + "Use --on-exist append/overwrite or change --dataset_id."
+                f"Dataset directory exists: {out}. " + "Use --on-exist append/overwrite or change --dataset_id."
             )
     else:
         logger.info("Dataset directory will be created at first write: %s", out)
@@ -212,7 +210,7 @@ def create_env(
     Assumes the task registers a teleoperation config entry point.
     """
     logger.info("Creating environment: %s", task)
-    cfg = parse_env_cfg(task, device="cpu", headless=False, render_mode="human")
+    cfg = parse_env_cfg(task, device="cpu", headless=False)
 
     if control == "human":
         if teleop_device is None:
@@ -249,9 +247,7 @@ def create_or_open_dataset(
     - append on existing -> open existing via constructor
     - append on missing -> create()
     """
-    logger.info(
-        "Preparing LeRobot dataset: repo_id=%s, root=%s (mode=%s)", repo_id, output_root, on_exist
-    )
+    logger.info("Preparing LeRobot dataset: repo_id=%s, root=%s (mode=%s)", repo_id, output_root, on_exist)
 
     exists = output_root.exists()
     if on_exist == "append" and exists:

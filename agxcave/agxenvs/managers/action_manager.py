@@ -21,6 +21,7 @@ class ActionTerm(ManagerTermBase):
     Base class for an action term in single-env AGX worlds.
     Each term must process raw actions and apply them to simulation assets.
     """
+
     def __init__(self, cfg: ActionTermCfg, env: ManagerBasedEnv):
         super().__init__(cfg, env)
         self._asset: AssetBase = self._env.scene.assets[self.cfg.asset_name]
@@ -48,6 +49,7 @@ class ActionManager(ManagerBase):
     Parses ActionTermCfg entries, holds raw/prev action vectors, and
     delegates to each term for processing and application.
     """
+
     def __init__(self, cfg: object, env: Any):
         if cfg is None:
             raise ValueError("Action manager configuration is None.")
@@ -84,14 +86,14 @@ class ActionManager(ManagerBase):
     @property
     def prev_action(self) -> torch.Tensor:
         return self._prev_action
-    
+
     @property
     def space(self) -> gym.Space:
         return gym.spaces.Box(
-            low=-2.0,#-np.inf,
-            high=+2.0,#np.inf,
+            low=-2.0,  # -np.inf,
+            high=+2.0,  # np.inf,
             shape=(self.total_action_dim,),
-            dtype=np.float32
+            dtype=np.float32,
         )
 
     def reset(self) -> Dict[str, float]:
@@ -103,7 +105,7 @@ class ActionManager(ManagerBase):
         self._action = torch.zeros((dim,), device=self.device)
         # reset each term (if they have state)
         for term in self._terms.values():
-            if hasattr(term, 'reset'):
+            if hasattr(term, "reset"):
                 term.reset()
         return {}
 
@@ -114,9 +116,7 @@ class ActionManager(ManagerBase):
         # flatten batch if needed
         a = action.flatten().to(self.device)
         if a.numel() != self.total_action_dim:
-            raise ValueError(
-                f"Invalid action length: {a.numel()}, expected {self.total_action_dim}"
-            )
+            raise ValueError(f"Invalid action length: {a.numel()}, expected {self.total_action_dim}")
         # store prev
         self._prev_action.copy_(self._action)
         self._action.copy_(a)
@@ -124,7 +124,7 @@ class ActionManager(ManagerBase):
         idx = 0
         for term in self._terms.values():
             d = term.action_dim
-            slice_ = a[idx: idx + d]
+            slice_ = a[idx : idx + d]
             term.process_actions(slice_)
             idx += d
 
@@ -143,7 +143,7 @@ class ActionManager(ManagerBase):
         idx = 0
         for name, term in self._terms.items():
             d = term.action_dim
-            vals = self._action[idx: idx + d].cpu().tolist()
+            vals = self._action[idx : idx + d].cpu().tolist()
             terms.append((name, vals))
             idx += d
         return terms
@@ -165,26 +165,19 @@ class ActionManager(ManagerBase):
         Works for plain attrs on the *instance* **and/or** on the *class* –
         exactly the pattern Isaac Lab uses for its scene loader.
         """
-        self._term_names: list[str]         = []
-        self._terms: dict[str, ActionTerm]  = {}
+        self._term_names: list[str] = []
+        self._terms: dict[str, ActionTerm] = {}
 
         # 1. collect attributes
-        cfg_items: dict[str, object] = {
-            k: v
-            for k, v in vars(self.cfg.__class__).items()
-            if not k.startswith("__")
-        }
-        cfg_items.update(self.cfg.__dict__)     # instance overrides
+        cfg_items: dict[str, object] = {k: v for k, v in vars(self.cfg.__class__).items() if not k.startswith("__")}
+        cfg_items.update(self.cfg.__dict__)  # instance overrides
 
         # 2. instantiate terms
         for name, term_cfg in cfg_items.items():
-            if term_cfg is None or callable(term_cfg):   # ← NEW guard
+            if term_cfg is None or callable(term_cfg):  # ← NEW guard
                 continue
             if not isinstance(term_cfg, ActionTermCfg):
-                raise TypeError(
-                    f"Config entry '{name}' is not an ActionTermCfg "
-                    f"(got {type(term_cfg)})"
-                )
+                raise TypeError(f"Config entry '{name}' is not an ActionTermCfg (got {type(term_cfg)})")
 
             term: ActionTerm = term_cfg.class_type(term_cfg, self._env)
             if not isinstance(term, ActionTerm):

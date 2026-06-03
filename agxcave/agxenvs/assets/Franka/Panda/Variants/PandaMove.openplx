@@ -1,0 +1,5 @@
+NoTool is Panda.Variants.ScenePandaDetachedToolTorqueControl
+
+Hand is Panda.Variants.PandaWithHandTorqueControl
+
+Tool is Panda.Variants.ScenePandaWithToolTorqueControl

@@ -31,12 +31,14 @@ def create_sb3_env(
     Returns:
         Environment factory function
     """
+
     def _init():
         env = gym.make(task_name, cfg=cfg, agx_args=list(agx_args or []))
-        env = EpisodeStatsWrapper(env)
 
         # Wrap with Monitor for SB3 episode statistics
         env = Monitor(env)
+
+        env = EpisodeStatsWrapper(env)
 
         if profile:
             enable_child_profiler("profiles/sb3")

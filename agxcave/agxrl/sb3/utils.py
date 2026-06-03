@@ -11,10 +11,10 @@ from datetime import datetime
 
 def setup_logging_directory(experiment_name: str) -> str:
     """Setup logging directory with timestamp.
-    
+
     Args:
         experiment_name: Name of the experiment
-        
+
     Returns:
         Path to the created logging directory
     """

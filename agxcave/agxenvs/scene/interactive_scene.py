@@ -52,7 +52,7 @@ class InteractiveScene:
         self._add_entities_from_cfg()
         # When the terrain and the assets are in place we set up the contact materials
         self._handle_contact_materials()
-        if hasattr(self.cfg, 'target_position') and self.cfg.target_position is not None:
+        if hasattr(self.cfg, "target_position") and self.cfg.target_position is not None:
             # Create target frame visualization if configured
             self._create_target_frame_if_configured()
 
@@ -94,7 +94,7 @@ class InteractiveScene:
             # -------- gravity fields ----------------
             if isinstance(value, GravityFieldCfg):
                 gravity_cls = value.class_type
-                gravity = gravity_cls(value)
+                gravity_cls(value)
                 continue
 
             logger.warning("skipping asset %r: %r", name, type(value))
@@ -104,7 +104,7 @@ class InteractiveScene:
             raise RuntimeError("Cannot setup contact material without sim.")
         # Loop through configs and delegate to ContactMaterial class
         for name, cfg in self.contact_material_cfgs.items():
-            handler = ContactMaterial(cfg, self.sim, self.terrain, self.get_asset)
+            handler = ContactMaterial(cfg, self.sim, self)
             handler.setup()
             handler.apply_parameters()
             self.contact_materials[name] = handler

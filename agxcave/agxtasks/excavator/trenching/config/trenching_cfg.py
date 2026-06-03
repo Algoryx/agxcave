@@ -19,13 +19,15 @@ from agxcave.agxenvs.scene.materials.contact_material_cfg import (
 from agxcave.agxenvs.scene.materials.contact_material_cfg import (
     TOOL_TERRAIN_CFG,
     TOOL_PARTICLE_CFG,
-    TRACK_TERRAIN_CFG,
 )
 from agxcave.agxenvs.scene.materials.material import TerrainBulkPropertiesCfg
 from agxcave.agxenvs import mdp
 from agxcave.agxenvs.common import ViewerCfg
 from agxcave.agxenvs.sensors import HeightScannerCfg
-from agxcave.agxenvs.assets.KomatsuExcavator.komatsu_excavator_cfg import KOMATSU_EXCAVATOR_CFG
+from agxcave.agxenvs.assets.KomatsuExcavator.komatsu_excavator_cfg import (
+    KOMATSU_EXCAVATOR_CFG,
+    TRACK_TERRAIN_CFG,
+)
 from agxcave.agxtasks.excavator.mdp.actions.excavator_action_cfg import (
     ExcavatorJointVelocityActionCfg,
 )
@@ -49,18 +51,24 @@ class SceneCfg(InteractiveSceneCfg):
         up=(0, 0, 1),
     )
     robot = KOMATSU_EXCAVATOR_CFG
+
+    # Set delays to 0
+    for controller in robot.controllers.values():
+        controller.min_delay = 0
+        controller.max_delay = 0
+
     # override the terrain from Excavator Scene, basically just to show it can be done.
     terrain = TerrainModelCfg(
         terrain_material="sand_1",
         render_heights=False,
         render_compaction=True,
-        num_elements_x=300,
-        num_elements_y=300,
-        element_size=0.1,
+        num_elements_x=150,
+        num_elements_y=150,
+        element_size=0.2,
         # artificial_terrains_cfg=DONUT_HILL,
         # artificial_terrains_cfg=AndChanceOfAlreadyDug(),
         artificial_terrains_cfg=LoadOrGenerateAndSetSlopeCfg(slope_deg=1)
-        + AndFlatInCenterCfg()
+        + AndFlatInCenterCfg(pitch_deg=5)
         + AndSetDifficulty(difficulty=0.2)
         + AndChanceOfAlreadyDug(),
         regenerate_each_episode=True,
@@ -72,10 +80,22 @@ class SceneCfg(InteractiveSceneCfg):
         offset=(-0.5, 0),
         debug_vis=True,
         update_terrain_heights_every="reset",
+        relative_heights_frame_name=f"{KOMATSU_EXCAVATOR_CFG.plx_model_name}.Body.B1_ObserverBase",
+        heights_offset=-1.4859372405066245,  # lower to ground level
     )
     bucket_terrain_cm = TOOL_TERRAIN_CFG
     bucket_particle_cm = TOOL_PARTICLE_CFG
     track_terrain_cm = TRACK_TERRAIN_CFG
+
+    # height scanner from base,
+    scanner2 = HeightScannerCfg(
+        frame_name=f"{KOMATSU_EXCAVATOR_CFG.plx_model_name}.Body.B1_ObserverBase",
+        size=(-5.0, 0.0),
+        shape=(10, 1),
+        offset=(5, 0),
+        debug_vis=True,
+        update_terrain_heights_every="reset",
+    )
 
 
 @configclass
@@ -189,48 +209,28 @@ class EventsCfg:
         mode="reset",
         params={
             "cm_cfg": SceneEntityCfg(name="bucket_terrain_cm"),  # name from SceneCfg
-            "low": ContactMaterialParametersCfg(
-                friction_coefficient=(0.1, ParamDirection.BOTH_PRIMARY_AND_SECONDARY)
-            ),
-            "high": ContactMaterialParametersCfg(
-                friction_coefficient=(1.0, ParamDirection.BOTH_PRIMARY_AND_SECONDARY)
-            ),
+            "low": ContactMaterialParametersCfg(friction_coefficient=(0.1, ParamDirection.BOTH_PRIMARY_AND_SECONDARY)),
+            "high": ContactMaterialParametersCfg(friction_coefficient=(1.0, ParamDirection.BOTH_PRIMARY_AND_SECONDARY)),
         },
     )
+
     randomize_attachment: EventTermCfg | None = EventTermCfg(
-        func=mdp.reset_joints_from_range,
+        func=mdp.reset_joints_to_ground_pose,
         mode="reset",
         params={
             "asset_cfg": SceneEntityCfg(name="robot"),
-            "position_range": {
-                "boom_left_hinge_joint": (0.6, 0.65),
-                "boom_right_hinge_joint": (0.6, 0.65),
-                "arm_hinge_joint": (-1.5, -1.6),
-                "bucket_curl_hinge_joint": (-0.55, -0.45),
-                "bucket_left_tilt_prismatic_joint": (0, 0),
-                "bucket_right_tilt_prismatic_joint": (0, 0),
-                "bucket_rot_hinge_joint": (0, 0),
-            },
+            "distance_range": (2.0, 4.5),
+            "scanner_cfg": SceneEntityCfg(name="scanner2"),
+            "height_above_range": [0.2, 0.2],
+            "angle_range": [-np.pi * 0.2, -np.pi * 0.2],
         },
     )
 
-    sample_pullup_distance: EventTermCfg | None = EventTermCfg(
-        func=mdp.sample_parameter,
+    update_terrain_difficulty: EventTermCfg | None = EventTermCfg(
+        func=mdp.update_terrain_difficulty,
         mode="reset",
         params={
-            "parameter_name": "pullup_distance",
-            "parameter_limits": [2.0, 3.5],
-            "distribution": "uniform",
-        },
-    )
-
-    sample_maximum_depth: EventTermCfg | None = EventTermCfg(
-        func=mdp.sample_parameter,
-        mode="reset",
-        params={
-            "parameter_name": "maximum_depth",
-            "parameter_limits": [-1.0, -0.5],
-            "distribution": "uniform",
+            "terrain_cfg": SceneEntityCfg(name="terrain"),
         },
     )
 
@@ -256,6 +256,26 @@ class RewardsCfg:
         params={},
     )
 
+    slow_down_reward = RewardTermCfg(
+        func=excavator_mdp.slow_down_reward,
+        weight=1.0 / 5,
+        params={
+            "robot_cfg": SceneEntityCfg("robot"),
+            "terminal_bucket_height_range": [0.0, 0.8],
+            "terminal_fill_ratio_range": [0.25, 0.5],
+        },
+    )
+
+    bucket_angle_target_reward = RewardTermCfg(
+        func=excavator_mdp.bucket_angle_target_reward,
+        weight=1.0 / 90,
+        params={
+            "robot_cfg": SceneEntityCfg("robot"),
+            "terminal_bucket_height_range": [0.0, 0.8],
+            "terminal_fill_ratio_range": [0.25, 0.5],
+        },
+    )
+
     # ## Dense rewards ###
     # R1 Move down
     move_down = RewardTermCfg(
@@ -279,22 +299,11 @@ class RewardsCfg:
     # R3 Power
     power = RewardTermCfg(
         func=excavator_mdp.power_reward,
-        weight=0.2e-6,
+        weight=0.2e-7,
         params={
             "robot_cfg": SceneEntityCfg("robot"),
         },
     )
-
-    # # R4 Max-depth tracking
-    # max_depth_tracking = RewardTermCfg(
-    #     func=excavator_mdp.max_depth_tracking_reward,
-    #     weight=0.004,
-    #     params={
-    #         "robot_cfg": SceneEntityCfg("robot"),
-    #         "scaling": -0.1,
-    #         'max_depth_threshold': 'maximum_depth',
-    #     },
-    # )
 
     # R5 Close bucket
     close = RewardTermCfg(
@@ -305,14 +314,21 @@ class RewardsCfg:
         },
     )
 
-    smooth_action = RewardTermCfg(
-        func=excavator_mdp.smooth_action_penalty, weight=0.00075, params={}
+    smooth_action = RewardTermCfg(func=excavator_mdp.smooth_action_penalty, weight=0.00075, params={})
+
+    # digging direction
+    dig_direction = RewardTermCfg(
+        func=excavator_mdp.digging_direction_reward,
+        weight=0.05,
+        params={
+            "robot_cfg": SceneEntityCfg("robot"),
+            "frame_name": f"{KOMATSU_EXCAVATOR_CFG.plx_model_name}.Bucket.G_ObserverBucketEdge",
+        },
     )
 
 
 @configclass
 class TerminationsCfg:
-
     # an externally-defined timeout (e.g. after 100 steps)
     max_steps = TerminationTermCfg(
         func=excavator_mdp.time_out,
@@ -330,7 +346,10 @@ class TerminationsCfg:
             "height_threshold": 1.25,
             "terminal_bucket_height_range": [0.0, 0.8],
             "terminal_fill_ratio_range": [0.25, 0.5],
-            # "difficulty": 0.5,  # XXX: test
+            "speed_target": 0.0,
+            "speed_threshold_range": [1.0, 0.1],
+            "angle_target": 0.0,
+            "angle_threshold": 10.0,
         },
     )
 
@@ -348,14 +367,14 @@ class TerminationsCfg:
     )
 
     # T3 Bucket velocity
-    # bucket_velocity = TerminationTermCfg(
-    #     func=excavator_mdp.bucket_velocity_termination,
-    #     time_out=False,
-    #     params={
-    #         "robot_cfg": SceneEntityCfg("robot"),
-    #         "threshold": 1.0,
-    #     },
-    # )
+    bucket_velocity = TerminationTermCfg(
+        func=excavator_mdp.bucket_velocity_termination,
+        time_out=False,
+        params={
+            "robot_cfg": SceneEntityCfg("robot"),
+            "threshold": [3.0, 1.5],
+        },
+    )
 
     # T5 Base motion
     base_motion: TerminationTermCfg | None = TerminationTermCfg(
@@ -364,25 +383,6 @@ class TerminationsCfg:
         params={
             "robot_cfg": SceneEntityCfg("robot"),
             "threshold": 0.1,
-        },
-    )
-
-    # T6: Max depth
-    max_depth = TerminationTermCfg(
-        func=excavator_mdp.max_depth_termination,
-        time_out=False,
-        params={
-            "robot_cfg": SceneEntityCfg("robot"),
-            "threshold": -0.5,
-        },
-    )
-
-    # T7: Pullup distance
-    pullup_distance: TerminationTermCfg | None = TerminationTermCfg(
-        func=excavator_mdp.pullup_distance_termination,
-        time_out=False,
-        params={
-            "robot_cfg": SceneEntityCfg("robot"),
         },
     )
 
@@ -414,7 +414,6 @@ class CurriculumCfg:
 
 @configclass
 class TrenchingEnvCfg(ManagerBasedEnvCfg):
-
     sim: SimulationCfg = SimulationCfg(dt=1 / 60, headless=False)
     scene: SceneCfg = SceneCfg()
     actions: ActionCfg = ActionCfg()
@@ -423,4 +422,4 @@ class TrenchingEnvCfg(ManagerBasedEnvCfg):
     terminations: TerminationsCfg = TerminationsCfg()
     events: EventsCfg = EventsCfg()
     curriculums: CurriculumCfg = CurriculumCfg()
-    decimation: int = 1
+    decimation: int = 4

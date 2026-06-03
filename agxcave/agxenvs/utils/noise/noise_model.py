@@ -14,6 +14,7 @@ if TYPE_CHECKING:
 # Noise as functions.
 ##
 
+
 def constant_noise(data: torch.Tensor, cfg: noise_cfg.ConstantNoiseCfg) -> torch.Tensor:
     """Applies a constant noise bias to a given data set.
 

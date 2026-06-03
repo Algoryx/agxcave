@@ -2,10 +2,21 @@
 
 from __future__ import annotations
 
-import pygame
 import numpy as np
 
 from .teleop_base import TeleopDeviceBase
+
+_pygame = None
+
+
+# Only import pygame if Joystick is actually used for faster load time and to remove duplicate SDLApplication on macos
+def _load_pygame():
+    global _pygame
+    if _pygame is None:
+        import pygame
+
+        _pygame = pygame
+    return _pygame
 
 
 CROSS_BUTTON = 0
@@ -19,27 +30,25 @@ R2_BUTTON = 7
 
 
 BUTTON_NAMES = {
-    CIRLCLE_BUTTON:  "Circle",
-    CROSS_BUTTON:    "Cross",
+    CIRLCLE_BUTTON: "Circle",
+    CROSS_BUTTON: "Cross",
     TRIANGLE_BUTTON: "Triangle",
-    SQUARE_BUTTON:   "Square",
-    L1_BUTTON:       "L1",
-    R1_BUTTON:       "R1",
-    L2_BUTTON:       "L2",
-    R2_BUTTON:       "R2",
+    SQUARE_BUTTON: "Square",
+    L1_BUTTON: "L1",
+    R1_BUTTON: "R1",
+    L2_BUTTON: "L2",
+    R2_BUTTON: "R2",
 }
-
 
 
 class JoystickControl(TeleopDeviceBase):
     """Human control with a joystick using state-based polling."""
 
     def _initialize_impl(self) -> None:
+        pygame = _load_pygame()
         pygame.init()
         if pygame.joystick.get_count() == 0:
-            raise RuntimeError(
-                "No joystick detected - please connect a controller."
-            )
+            raise RuntimeError("No joystick detected - please connect a controller.")
         self._joy = pygame.joystick.Joystick(0)
         self._joy.init()
         self._human_on = True
@@ -58,6 +67,7 @@ class JoystickControl(TeleopDeviceBase):
         self._terminate_episode = False
 
     def get_action(self) -> np.ndarray:
+        pygame = _load_pygame()
         for evt in pygame.event.get():
             if evt.type == pygame.QUIT:
                 self._should_close = True
@@ -81,25 +91,17 @@ class JoystickControl(TeleopDeviceBase):
                 if abs(raw) < jm.deadzone:
                     raw = 0.0
 
-                scaled = np.clip(
-                    raw * jm.max_value, jm.min_value, jm.max_value
-                )
+                scaled = np.clip(raw * jm.max_value, jm.min_value, jm.max_value)
                 self._value[joint] = float(scaled)
 
             elif jm.hat_axis is not None:
-                direction = hat_x if jm.hat_axis == 'x' else hat_y
+                direction = hat_x if jm.hat_axis == "x" else hat_y
                 self._value[joint] = float(direction * jm.max_value)
 
             # 3) Button mapping ---------------------------------------------------
             elif jm.button_positive is not None or jm.button_negative is not None:
-                pos_pressed = (
-                    jm.button_positive is not None
-                    and self._joy.get_button(jm.button_positive)
-                )
-                neg_pressed = (
-                    jm.button_negative is not None
-                    and self._joy.get_button(jm.button_negative)
-                )
+                pos_pressed = jm.button_positive is not None and self._joy.get_button(jm.button_positive)
+                neg_pressed = jm.button_negative is not None and self._joy.get_button(jm.button_negative)
                 # +1 if positive pressed, -1 if negative pressed, 0 if none/both
                 raw = float(pos_pressed) - float(neg_pressed)
                 scaled = np.clip(raw * jm.max_value, jm.min_value, jm.max_value)
@@ -122,20 +124,10 @@ class JoystickControl(TeleopDeviceBase):
             elif jm.hat_axis is not None:
                 lines.append(f"{joint:<15s} | D-Pad {jm.hat_axis}")
             elif jm.button_positive is not None or jm.button_negative is not None:
-                pos_name = (
-                    BUTTON_NAMES.get(jm.button_positive)
-                    if jm.button_positive is not None
-                    else None
-                )
-                neg_name = (
-                    BUTTON_NAMES.get(jm.button_negative)
-                    if jm.button_negative is not None
-                    else None
-                )
+                pos_name = BUTTON_NAMES.get(jm.button_positive) if jm.button_positive is not None else None
+                neg_name = BUTTON_NAMES.get(jm.button_negative) if jm.button_negative is not None else None
                 lines.append(
-                    f"{joint:<15s} | "
-                    f"Buttons {pos_name or jm.button_positive}/"
-                    f"{neg_name or jm.button_negative}"
+                    f"{joint:<15s} | Buttons {pos_name or jm.button_positive}/{neg_name or jm.button_negative}"
                 )
         lines.append("-" * 50)
         lines.append(f"Square button (button {SQUARE_BUTTON}): Terminate episode")

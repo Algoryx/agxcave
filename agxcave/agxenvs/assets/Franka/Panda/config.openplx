@@ -1,0 +1,4 @@
+
+config is BundleConfig:
+    name: "Panda"
+    dependencies: ["Physics3D", "Robotics", "Visuals", "Simulation", "Urdf", "DriveTrain", "Math"]

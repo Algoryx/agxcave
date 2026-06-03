@@ -31,7 +31,7 @@ class NoiseCfg:
 class ConstantNoiseCfg(NoiseCfg):
     """Configuration for an additive constant noise term."""
 
-    func : Callable[[torch.Tensor, NoiseCfg], torch.Tensor] = noise_model.constant_noise
+    func: Callable[[torch.Tensor, NoiseCfg], torch.Tensor] = noise_model.constant_noise
 
     bias: torch.Tensor | float = 0.0
     """The bias to add. Defaults to 0.0."""
@@ -53,7 +53,7 @@ class UniformNoiseCfg(NoiseCfg):
 class GaussianNoiseCfg(NoiseCfg):
     """Configuration for an additive gaussian noise term."""
 
-    func : Callable[[torch.Tensor, NoiseCfg], torch.Tensor] = noise_model.gaussian_noise
+    func: Callable[[torch.Tensor, NoiseCfg], torch.Tensor] = noise_model.gaussian_noise
 
     mean: torch.Tensor | float = 0.0
     """The mean of the noise. Defaults to 0.0."""

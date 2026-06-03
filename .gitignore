@@ -22,6 +22,8 @@ var/
 *.egg-info/
 .installed.cfg
 *.egg
+# In order to support multiple python versions, we .gitignore the uv .python-version file.
+.python-version
 
 # Installer logs
 pip-log.txt
@@ -48,6 +50,7 @@ wandb/
 *.log
 *.tmp
 *.bak
+Terrain/
 
 # OS files
 .DS_Store
@@ -80,8 +83,7 @@ AGX.lic
 # Video
 *.mp4
 
-# datasets
+# application
 /datasets
-
-# private
 private/
+/Terrains

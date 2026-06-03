@@ -18,7 +18,8 @@ from agxcave.agxrl.sb3 import (
     setup_wandb_logging,
     Sb3VecEnvWrapper,
 )
-from agxcave.agxrl.sb3.callbacks import VideoEvalCallback
+from agxcave.agxrl.sb3.callbacks import VideoEvalCallback, RewardBreakdownCallback
+from .argparse_helper import split_passthrough_args
 from .hydra_cli_utils import add_hydra_args, build_hydra_argv
 
 import agxcave.agxtasks  # noqa: F401 - task registration
@@ -40,16 +41,67 @@ class SimpleCheckpointCallback(BaseCallback):
         return True
 
 
+def _add_optional_cfg(target: dict, source: dict, key: str):
+    """Forward optional PPO kwargs only when explicitly present in config."""
+    if key in source and source[key] is not None:
+        target[key] = source[key]
+
+
+def _resolve_policy_value(value):
+    """Recursively resolve policy_kwargs values from config-friendly forms."""
+    match value:
+        case dict():
+            return {k: _resolve_policy_value(v) for k, v in value.items()}
+        case list():
+            return [_resolve_policy_value(v) for v in value]
+        case tuple():
+            return tuple(_resolve_policy_value(v) for v in value)
+        case str():
+            torch_nn_name = None
+            # Right now we only support torch.nn functions in the sb3_ppo_cfg.yaml
+            if value.startswith("torch.nn."):
+                torch_nn_name = value.removeprefix("torch.nn.")
+            if value.startswith("nn."):
+                torch_nn_name = value.removeprefix("nn.")
+            if torch_nn_name is not None:
+                if not hasattr(torch.nn, torch_nn_name):
+                    raise ValueError(f"Unknown torch.nn symbol in policy_kwargs: {value}")
+                return getattr(torch.nn, torch_nn_name)
+    return value
+
+
+def _parse_policy_kwargs(policy_kwargs):
+    """Parse YAML mapping policy_kwargs into SB3-compatible values."""
+    if policy_kwargs is None:
+        raise ValueError("policy_kwargs cannot be null. Omit the key or configure it as a YAML mapping.")
+
+    if isinstance(policy_kwargs, dict):
+        return _resolve_policy_value(policy_kwargs)
+
+    if isinstance(policy_kwargs, str):
+        raise TypeError(
+            "String policy_kwargs are no longer supported. Configure policy_kwargs as a YAML mapping, "
+            "for example: policy_kwargs: {activation_fn: nn.ELU, net_arch: [512, 256, 128]}"
+        )
+
+    raise TypeError(f"policy_kwargs must be a YAML mapping, got {type(policy_kwargs)}")
+
+
 def configure_parser(parser: argparse.ArgumentParser | None = None) -> argparse.ArgumentParser:
     if parser is None:
         parser = argparse.ArgumentParser(description="Train an SB3 PPO agent on an AgxCave task.")
 
-    parser.add_argument("--task", required=True, type=str, help="Name of the task to train.")
+    parser.add_argument("task", type=str, help="Name of the task to train.")
     parser.add_argument("--num_envs", type=int, default=None, help="Number of parallel environments.")
-    parser.add_argument(
-        "--device", type=str, default="cpu", choices=["cpu", "cuda"], help="Device to run training on."
-    )
+    parser.add_argument("--device", type=str, default="cpu", choices=["cpu", "cuda"], help="Device to run training on.")
     parser.add_argument("--headless", action="store_true", help="Run simulation in headless mode.")
+    parser.add_argument(
+        "--render-interval",
+        type=int,
+        default=1,
+        help="How many simulation steps to do between renderings, 1 = every timestep, 0 = never",
+    )
+
     parser.add_argument(
         "--logger",
         type=str,
@@ -57,14 +109,17 @@ def configure_parser(parser: argparse.ArgumentParser | None = None) -> argparse.
         choices=["tensorboard", "wandb"],
         help="Logger to use for monitoring.",
     )
-    parser.add_argument("--normalize", action="store_true", default=False, help="Use VecNormalize wrapper.")
+    parser.add_argument(
+        "--normalize",
+        action=argparse.BooleanOptionalAction,
+        default=None,
+        help="Override VecNormalize usage. By default, follow the agent config.",
+    )
     parser.add_argument("--checkpoint", type=str, default=None, help="Restore weights from a checkpoint.")
     parser.add_argument("--total_timesteps", type=int, default=None, help="Total number of timesteps to train.")
     parser.add_argument("--save_freq", type=int, default=None, help="Save checkpoints every N steps.")
     parser.add_argument("--video_freq", type=int, default=None, help="Record evaluation videos every N steps.")
-    parser.add_argument(
-        "--video_episodes", type=int, default=1, help="Number of episodes per video evaluation batch."
-    )
+    parser.add_argument("--video_episodes", type=int, default=1, help="Number of episodes per video evaluation batch.")
     parser.add_argument("--profile_envs", action="store_true", help="cProfile to profile all the environment processes")
     add_hydra_args(parser)
     parser.add_argument(
@@ -72,12 +127,6 @@ def configure_parser(parser: argparse.ArgumentParser | None = None) -> argparse.
         default="AGXCave",
         help="The project name used with W&B logging. Defaults to AGXCave",
     )
-    parser.add_argument(
-        "agx_args",
-        nargs=argparse.REMAINDER,
-        help="Additional AGX arguments (use '--' to separate).",
-    )
-
     return parser
 
 
@@ -92,6 +141,7 @@ def _run_sb3_training(env_cfg, agent_cfg, args_cli):
 
     if args_cli.headless:
         env_cfg.sim.headless = True
+    env_cfg.sim.render_interval = args_cli.render_interval
 
     num_envs = args_cli.num_envs or agent_cfg["num_envs"]
     device = args_cli.device if args_cli.device != "cpu" else agent_cfg["device"]
@@ -101,9 +151,13 @@ def _run_sb3_training(env_cfg, agent_cfg, args_cli):
         agent_cfg.get("max_iterations", 1000) * agent_cfg.get("n_steps", 2048) * num_envs,
     )
 
+    use_normalize = args_cli.normalize
+    if use_normalize is None:
+        use_normalize = agent_cfg.get("normalize_obs", True)
+
     print(f"Training {args_cli.task} for {total_timesteps:,} timesteps with {num_envs} envs")
 
-    agx_args = list(args_cli.agx_args[1:]) if args_cli.agx_args else []
+    agx_args = list(args_cli.agx_args) if getattr(args_cli, "agx_args", None) else []
     env_fns = [
         create_sb3_env(
             i,
@@ -115,9 +169,7 @@ def _run_sb3_training(env_cfg, agent_cfg, args_cli):
         )
         for i in range(num_envs)
     ]
-    vec_env = Sb3VecEnvWrapper.create_vec_env(
-        env_fns, agent_cfg, normalize_obs=args_cli.normalize
-    )
+    vec_env = Sb3VecEnvWrapper.create_vec_env(env_fns, agent_cfg, normalize_obs=use_normalize)
 
     log_dir = setup_logging_directory(agent_cfg["experiment_name"])
 
@@ -148,7 +200,7 @@ def _run_sb3_training(env_cfg, agent_cfg, args_cli):
                 handle.write(f"name: {wandb_run.name}\n")
                 handle.write(f"url: {wandb_run.url}\n")
 
-    if args_cli.checkpoint and args_cli.normalize:
+    if args_cli.checkpoint and use_normalize:
         checkpoint_dir = os.path.dirname(args_cli.checkpoint)
 
         vec_normalize_paths = [
@@ -184,7 +236,8 @@ def _run_sb3_training(env_cfg, agent_cfg, args_cli):
         model = PPO.load(args_cli.checkpoint, env=vec_env, device=device)
         model.set_env(vec_env)
     else:
-        model = PPO(
+        # Add required settings defined in sb3_ppo_cfg.yaml
+        ppo_kwargs = dict(
             policy=agent_cfg["policy"],
             env=vec_env,
             learning_rate=agent_cfg["learning_rate"],
@@ -202,11 +255,20 @@ def _run_sb3_training(env_cfg, agent_cfg, args_cli):
             device=device,
         )
 
+        # Add optional settings definied in sb3_ppo_cfg.yaml
+        _add_optional_cfg(ppo_kwargs, agent_cfg, "target_kl")
+        _add_optional_cfg(ppo_kwargs, agent_cfg, "clip_range_vf")
+        _add_optional_cfg(ppo_kwargs, agent_cfg, "use_sde")
+
+        # Add optional PPO arguments
+        if "policy_kwargs" in agent_cfg:
+            ppo_kwargs["policy_kwargs"] = _parse_policy_kwargs(agent_cfg["policy_kwargs"])
+
+        model = PPO(**ppo_kwargs)
+
     callbacks = []
     effective_save_freq = save_freq if save_freq > 0 else 500_000
-    checkpoint_callback = SimpleCheckpointCallback(
-        save_freq=effective_save_freq, save_path=log_dir, verbose=1
-    )
+    checkpoint_callback = SimpleCheckpointCallback(save_freq=effective_save_freq, save_path=log_dir, verbose=1)
     callbacks.append(checkpoint_callback)
     if effective_save_freq:
         print(f"Checkpoint callback added: saving every {effective_save_freq:,} steps")
@@ -227,10 +289,10 @@ def _run_sb3_training(env_cfg, agent_cfg, args_cli):
             force_headless=args_cli.headless,
         )
         callbacks.append(video_callback)
-        print(
-            f"Video evaluation enabled: every {eval_freq:,} steps, "
-            f"{video_episodes} episode(s) per eval"
-        )
+        print(f"Video evaluation enabled: every {eval_freq:,} steps, {video_episodes} episode(s) per eval")
+
+    reward_callback = RewardBreakdownCallback(verbose=1)
+    callbacks.append(reward_callback)
 
     if args_cli.logger == "wandb" and wandb_run:
         wandb_callback = get_wandb_callback()
@@ -238,15 +300,20 @@ def _run_sb3_training(env_cfg, agent_cfg, args_cli):
             callbacks.append(wandb_callback)
 
     print(f"Starting training - Logs: {log_dir}")
-    model.learn(
+    learn_kwargs = dict(
         total_timesteps=total_timesteps,
         callback=callbacks,
         progress_bar=True,
         reset_num_timesteps=False if args_cli.checkpoint else True,
     )
 
+    if "log_interval" in agent_cfg and agent_cfg["log_interval"] is not None:
+        learn_kwargs["log_interval"] = agent_cfg["log_interval"]
+
+    model.learn(**learn_kwargs)
+
     model.save(f"{log_dir}/final_model")
-    if args_cli.normalize and isinstance(vec_env, VecNormalize):
+    if use_normalize and isinstance(vec_env, VecNormalize):
         vec_env.save(f"{log_dir}/vec_normalize.pkl")
 
     print(f"Training completed! Model saved to: {log_dir}/final_model.zip")
@@ -264,11 +331,12 @@ def _run_sb3_training(env_cfg, agent_cfg, args_cli):
 
 def main(args_namespace: argparse.Namespace):
     if not getattr(args_namespace, "task", None):
-        raise ValueError("You must provide --task to train a PPO agent.")
+        raise ValueError("You must provide a task to train a PPO agent.")
 
     original_argv = sys.argv.copy()
     sys.argv = [sys.argv[0]] + build_hydra_argv(args_namespace)
     try:
+
         @hydra_task_config(args_namespace.task, "sb3_cfg_entry_point")
         def _train(env_cfg, agent_cfg, cli_args):
             _run_sb3_training(env_cfg, agent_cfg, cli_args)
@@ -276,10 +344,12 @@ def main(args_namespace: argparse.Namespace):
         _train(args_namespace)
     finally:
         sys.argv = original_argv
-    print("exitinga")
+    print("Exiting")
 
 
 if __name__ == "__main__":
     parser = configure_parser()
-    args = parser.parse_args()
+    cli_argv, agx_args = split_passthrough_args(sys.argv[1:])
+    args = parser.parse_args(cli_argv)
+    args.agx_args = agx_args
     main(args_namespace=args)

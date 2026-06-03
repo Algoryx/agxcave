@@ -7,32 +7,36 @@ from dataclasses import MISSING, _MISSING_TYPE
 from agxcave.agxenvs.utils.configclass import configclass
 from agxcave.agxenvs.assets.mesh_object import MeshObject
 
+
 @configclass
 class AssetBaseCfg:
     """
     In real code this would include init_state, etc.
     """
+
     # must point to your Python class that spawns it
     class_type: type | _MISSING_TYPE = MISSING
 
     name: str | None = None
 
-    # TODO: This should be placed outside of this class?
     @configclass
     class InitialStateCfg:
         """
         In real code this would include init_state, etc.
         """
-        pos: tuple[float, float, float] = (0.0, 0.0, 0.0) 
+
+        pos: tuple[float, float, float] = (0.0, 0.0, 0.0)
+        """Root position in world coordinates."""
         rot: tuple[float, float, float, float] = (0.0, 0.0, 0.0, 1.0)
+        """Root rotation quaternion stored as ``(x, y, z, w)``."""
 
     init_state: InitialStateCfg = InitialStateCfg()
 
 
 @configclass
 class MeshObjectCfg(AssetBaseCfg):
-
     """Config for any convex-mesh rigid object."""
+
     mesh_file: str | _MISSING_TYPE = MISSING
     """Path to the .obj/.ply/.stl file defining this body."""
 

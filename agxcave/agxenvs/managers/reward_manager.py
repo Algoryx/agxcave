@@ -17,6 +17,7 @@ if TYPE_CHECKING:
 
 class RewardManager(ManagerBase):
     """Manager for computing reward signals in a single-env AGX world."""
+
     def __init__(self, cfg: object, env: ManagerBasedEnv):
         # parse term configs
         self._term_names = []
@@ -56,10 +57,10 @@ class RewardManager(ManagerBase):
                 term_cfg.func.reset()
         return extras
 
-    def compute(self,dt) -> float:
+    def compute(self, dt) -> float:
         # def compute(self) -> float:
         # dt from env
-        dt = dt#self._env.physics_dt
+        dt = dt  # self._env.physics_dt
         self._reward_buf = 0.0
         # compute each term
         for name, cfg in zip(self._term_names, self._term_cfgs):
@@ -91,11 +92,7 @@ class RewardManager(ManagerBase):
 
     def _prepare_terms(self):
         # 1. collect attributes from class and instance
-        cfg_items = {
-            k: v
-            for k, v in vars(self.cfg.__class__).items()
-            if not k.startswith("__")
-        }
+        cfg_items = {k: v for k, v in vars(self.cfg.__class__).items() if not k.startswith("__")}
         cfg_items.update(self.cfg.__dict__)  # instance overrides class
 
         # 2. iterate over all terms

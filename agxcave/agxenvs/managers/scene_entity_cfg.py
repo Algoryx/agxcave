@@ -10,7 +10,7 @@ class SceneEntityCfg:
     # ------------------------------------------------------------------ #
     # user-settable Felder
     # ------------------------------------------------------------------ #
-    name: str = MISSING                       # Schlüssel in scene.assets
+    name: str = MISSING  # Schlüssel in scene.assets
 
     # interne Flags / Variablen
     _resolved: bool = field(default=False, init=False)
@@ -23,23 +23,14 @@ class SceneEntityCfg:
         if self._resolved:
             return
 
-        # Check both assets and sensors
-        if self.name in scene.assets:
-            entity = scene.assets[self.name]
-        elif hasattr(scene, 'sensors') and self.name in scene.sensors:
-            entity = scene.sensors[self.name]
-        else:
+        sensors = getattr(scene, "sensors", {})
+        if self.name not in scene.assets and self.name not in sensors:
             available_assets = list(scene.assets.keys())
-            available_sensors = list(scene.sensors.keys()) if hasattr(scene, 'sensors') else []
+            available_sensors = list(sensors.keys())
             raise ValueError(
                 f"Scene has no entity '{self.name}'. "
                 f"Available assets: {available_assets}, "
                 f"Available sensors: {available_sensors}"
             )
-
-        # For sensors, we don't need to resolve asset internals - just mark as resolved
-        if hasattr(scene, 'sensors') and self.name in scene.sensors:
-            self._resolved = True
-            return
 
         self._resolved = True

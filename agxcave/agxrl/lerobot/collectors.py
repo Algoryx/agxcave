@@ -14,7 +14,7 @@ from lerobot.datasets.lerobot_dataset import LeRobotDataset
 from lerobot.datasets.utils import build_dataset_frame
 from lerobot.utils.constants import OBS_STR, ACTION
 
-import agxcave.agxtasks  # registers tasks
+import agxcave.agxtasks  # noqa: F401 - register tasks
 from agxcave.agxenvs.manager_based_env import ManagerBasedEnv
 from agxcave.agxrl.lerobot.dataset_utils import prepare_obs_for_lerobot, prepare_act_for_lerobot
 
