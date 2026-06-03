@@ -25,9 +25,9 @@ class CommandPlayCfg:
             ),
             "lin_vel_y": KeyboardCommandControlCfg.CommandKeyMappingCfg(
                 index=1,
-                key_positive="d",
-                key_negative="a",
-                doc="d/a: increase/decrease lateral velocity",
+                key_positive="a",
+                key_negative="d",
+                doc="a/d: increase/decrease lateral velocity",
                 increment=0.1,
                 min_value=-0.5,
                 max_value=0.5,

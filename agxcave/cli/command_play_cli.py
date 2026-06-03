@@ -14,9 +14,11 @@ from agxcave.agxrl.sb3.wrappers import (
     EpisodeStatsWrapper,
     KeyBoardListenerWrapper,
     KeyboardCommandControlWrapper,
+    optional_realtime_wrapper,
 )
 from agxcave.agxenvs.sim.simulation_context import ExitException
 import agxcave.agxtasks  # noqa: F401 - task registration
+from .argparse_helper import add_rcs_arg, add_realtime_arg, build_agx_args, realtime_from_args
 from .hydra_cli_utils import add_hydra_args, build_hydra_argv
 from .play_cli import _agent_cfg_value, _build_vec_normalized_env
 
@@ -25,8 +27,8 @@ def configure_parser(parser: argparse.ArgumentParser | None = None) -> argparse.
     if parser is None:
         parser = argparse.ArgumentParser(description="Play a trained policy while steering command terms by keyboard.")
 
-    parser.add_argument("--task", type=str, required=True, help="Name of the task.")
-    parser.add_argument("--load_run", type=str, required=True, help="Run timestamp (e.g., 2025-09-01_10-31-06).")
+    parser.add_argument("task", type=str, help="Name of the task.")
+    parser.add_argument("load_run", type=str, help="Run timestamp (e.g., 2025-09-01_10-31-06).")
     parser.add_argument(
         "--checkpoint",
         type=str,
@@ -37,6 +39,8 @@ def configure_parser(parser: argparse.ArgumentParser | None = None) -> argparse.
     parser.add_argument("--video", action="store_true", default=False, help="Record video during evaluation.")
     parser.add_argument("--deterministic", action="store_true", default=False, help="Use deterministic policy.")
     parser.add_argument("--device", type=str, default="cpu", choices=["cpu", "cuda"], help="Device to run on.")
+    add_realtime_arg(parser)
+    add_rcs_arg(parser)
     parser.add_argument(
         "--command_device",
         type=str,
@@ -90,7 +94,7 @@ def _run_command_play(env_cfg, agent_cfg, args_cli):
     if command_term_cfg is not None and hasattr(command_term_cfg, "curriculum"):
         command_term_cfg.curriculum = False
 
-    agx_args = list(args_cli.agx_args[1:]) if args_cli.agx_args else []
+    agx_args = build_agx_args(getattr(args_cli, "agx_args", None), rcs=getattr(args_cli, "rcs", False))
     experiment_name = _agent_cfg_value(agent_cfg, "experiment_name", None)
     run_dir = os.path.join("logs", "sb3", experiment_name, args_cli.load_run)
 
@@ -140,6 +144,8 @@ def _run_command_play(env_cfg, agent_cfg, args_cli):
     policy_env = KeyboardCommandControlWrapper(base_env, command_cfg)
     policy_env = EpisodeStatsWrapper(policy_env)
     wrapped_env = KeyBoardListenerWrapper(policy_env)
+    real_time = realtime_from_args(args_cli)
+    wrapped_env = optional_realtime_wrapper(wrapped_env, real_time=real_time)
     env = DummyVecEnv([lambda: wrapped_env])
 
     if use_normalize:
@@ -203,9 +209,9 @@ def _run_command_play(env_cfg, agent_cfg, args_cli):
 
 def main(args_namespace: argparse.Namespace):
     if not getattr(args_namespace, "task", None):
-        raise ValueError("You must provide --task to play a trained model.")
+        raise ValueError("You must provide a task to play a trained model.")
     if not getattr(args_namespace, "load_run", None):
-        raise ValueError("You must provide --load_run to locate the saved model directory.")
+        raise ValueError("You must provide a run identifier to locate the saved model directory.")
 
     original_argv = sys.argv.copy()
     sys.argv = [sys.argv[0]] + build_hydra_argv(args_namespace)
