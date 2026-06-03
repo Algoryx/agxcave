@@ -4,8 +4,6 @@ from typing import TYPE_CHECKING
 from collections import deque
 import random
 
-from agxUtil import convertDampingCoefficientToSpookDamping
-
 from agxcave.agxenvs.control.controllers.controller_base_cfg import JointControllerBaseCfg
 from agxcave.agxenvs.control.joint import Joint
 from .controller_base import JointControllerBase
@@ -56,25 +54,17 @@ class ImplicitJointController(JointControllerBase):
 
     cfg: ImplicitJointControllerCfg
 
-    def __init__(self, cfg: JointControllerBaseCfg, joint: Joint, signal_alias: str):
+    def __init__(self, cfg: ImplicitJointControllerCfg, joint: Joint, signal_alias: str):
         super().__init__(cfg, joint, signal_alias)
 
-        actuator = self.joint.constraints.actuator
-        if actuator is None:
-            raise ValueError(f"Missing actuator for joint {joint.name!r}")
+        if cfg.stiffness is not None:
+            self.joint.actuator_stiffness = cfg.stiffness
 
-        if self._cfg.stiffness is None:
-            return
-        actuator.setElasticity(self._cfg.stiffness)
+        if cfg.damping is not None:
+            self.joint.actuator_damping = cfg.damping
 
-        if self._cfg.damping is None:
-            return
-        actuator.setDamping(
-            convertDampingCoefficientToSpookDamping(
-                self._cfg.damping,  # type: ignore
-                self._cfg.stiffness,  # type: ignore
-            )
-        )
+        if cfg.locked_at_zero_speed:
+            self.joint.actuator_locked_at_zero_speed = True
 
     def compute(self) -> float:
         target = self.target
@@ -104,21 +94,19 @@ class DelayedImplicitJointController(ImplicitJointController):
         signal_alias: str,
     ):
         super().__init__(cfg, joint, signal_alias)
-        self._cfg = cfg
-
         self._delay_steps = 0
-        self._target_history: deque[JointState] = deque(maxlen=self._cfg.max_delay + 1)
+        self._target_history: deque[JointState] = deque(maxlen=cfg.max_delay + 1)
         self.reset()
 
     def reset(self) -> None:
-        self._delay_steps = random.randint(self._cfg.min_delay, self._cfg.max_delay)
+        self._delay_steps = random.randint(self.cfg.min_delay, self.cfg.max_delay)
         self._target_history.clear()
         initial_target = JointState(
             position=self.target.position,
             velocity=self.target.velocity,
             effort=self.target.effort,
         )
-        for _ in range(self._cfg.max_delay + 1):
+        for _ in range(self.cfg.max_delay + 1):
             self._target_history.append(initial_target)
 
     def set_target(

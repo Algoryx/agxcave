@@ -14,8 +14,14 @@ Run the wizard using the command for your Python environment.
 
 ### 1a) Start the wizard with uv
 
+From the agxcave project directory:
 ```bash
 uv run create-agxcave-project
+```
+
+or from anywhere:
+```bash
+uvx --from "git+ssh://git@git.algoryx.se/algoryx/external/xscave/agxcave.git" create-agxcave-project
 ```
 
 ### 1b) Start the wizard from a Conda environment

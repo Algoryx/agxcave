@@ -57,11 +57,6 @@ class KeyBoardListenerWrapper(gym.Wrapper):
         self.should_reset = False
         self._timer = agx.HighAccuracyTimer(True)
 
-        self._init_wall_clock_time = time.monotonic()
-        self._init_simulation_time = simulation().getTimeStamp()
-        self._first_step = True
-        self._dt = simulation().getTimeStep()
-
     def _on_toggle_stepping(self, data):
         if data.down:
             self.environment_stepping_enabled = not self.environment_stepping_enabled
@@ -76,28 +71,6 @@ class KeyBoardListenerWrapper(gym.Wrapper):
         if data.down:
             self.should_reset = True
 
-    def _wait_until(self, target, guard):
-        """
-        python time.sleep have a tendency to oversleep. Especially on windows.
-        This will be more noticably in simulation with timesteps in ms range.
-        This tries to mitigate the oversleep by sleeping 0 in while loop when the remaining
-        time to sleep is small.
-        """
-        while True:
-            remaining = target - time.monotonic()
-            if remaining <= 0:
-                return remaining
-            if remaining > guard:
-                time.sleep(remaining - guard)
-            else:
-                break
-
-        # just spin the reminder of the time. This is bad practice. But python and windows are also
-        # bad at sleeping so...
-        while time.monotonic() < target:
-            pass
-        return 0.0
-
     def step(self, action):
 
         if application() is not None:
@@ -105,17 +78,6 @@ class KeyBoardListenerWrapper(gym.Wrapper):
                 raise ExitException("*** User has closed the application.")
         else:
             raise ExitException("*** ExampleApplication must exist for KeyBoardListenerWrapper exists.")
-
-        if self._first_step:
-            self._first_step = False
-            self._init_wall_clock_time = time.monotonic()
-            self._init_simulation_time = simulation().getTimeStamp()
-
-        # Let the wall clock time track the simulation time in an absolute way.
-        # This can lead to jittering stepping with sleeping long some timesteps and then not sleeping at all
-        # for other timesteps. Seems to work fine though.
-        target = self._init_wall_clock_time + (simulation().getTimeStamp() - self._init_simulation_time)
-        _ = self._wait_until(target, self._dt / 4)
 
         # enter here if stepping is enabled. This may or may not render depending on the rendering interval
         if self.environment_stepping_enabled or self.step_once:
@@ -131,9 +93,6 @@ class KeyBoardListenerWrapper(gym.Wrapper):
         else:
             application().executeOneStepWithGraphics(self._timer)
             self.prev_reward = 0
-            # Reset the reference timers while paused.
-            self._init_wall_clock_time = time.monotonic()
-            self._init_simulation_time = simulation().getTimeStamp()
 
         return (
             self.prev_obs,
@@ -146,10 +105,6 @@ class KeyBoardListenerWrapper(gym.Wrapper):
     def reset(self, *, seed: Optional[int] = None, options: Optional[Dict[str, Any]] = None):
         r = super().reset(seed=seed, options=options)
         self.should_reset = False
-
-        self._first_step = False
-        self._init_simulation_time = simulation().getTimeStamp()
-        self._init_wall_clock_time = time.monotonic()
         return r
 
 
@@ -340,6 +295,74 @@ class KeyboardCommandControlWrapper(gym.Wrapper):
         return obs, info
 
 
+class RealtimeWrapper(gym.Wrapper):
+    """Synchronize environment stepping to AGX simulation time."""
+
+    def __init__(self, env: gym.Env):
+        super().__init__(env)
+        self._first_step = True
+        self._init_wall_clock_time = time.monotonic()
+        self._init_simulation_time: float = simulation().getTimeStamp()
+        self._dt: float = simulation().getTimeStep()
+
+    def _reset_reference_time(self):
+        self._init_wall_clock_time = time.monotonic()
+        self._init_simulation_time: float = simulation().getTimeStamp()
+        self._dt: float = simulation().getTimeStep()
+
+    def _wait_until(self, target, guard):
+        """
+        Python time.sleep has a tendency to oversleep, especially on Windows.
+        This is noticeable in simulations with timesteps in the ms range.
+        """
+        while True:
+            remaining = target - time.monotonic()
+            if remaining <= 0:
+                return remaining
+            if remaining > guard:
+                time.sleep(remaining - guard)
+            else:
+                break
+
+        # Spin the remainder to avoid sleep overshoot for small timesteps.
+        while time.monotonic() < target:
+            pass
+        return 0.0
+
+    def step(self, action):
+        if self._first_step:
+            self._first_step = False
+            self._reset_reference_time()
+
+        sim_time_before_step: float = simulation().getTimeStamp()
+
+        # Let wall clock time track simulation time in an absolute way. This can lead to jittery stepping
+        # with long sleeps on some timesteps and no sleep on others, but avoids accumulating drift.
+        target = self._init_wall_clock_time + (sim_time_before_step - self._init_simulation_time)
+        _ = self._wait_until(target, self._dt / 4)
+
+        result = super().step(action)
+
+        # If a wrapped environment renders without stepping the simulation, reset the reference clocks so
+        # resuming does not try to catch up by running faster than real time.
+        if simulation().getTimeStamp() == sim_time_before_step:
+            self._reset_reference_time()
+
+        return result
+
+    def reset(self, *, seed: Optional[int] = None, options: Optional[Dict[str, Any]] = None):
+        r = super().reset(seed=seed, options=options)
+        self._first_step = False
+        self._reset_reference_time()
+        return r
+
+
+def optional_realtime_wrapper(env: gym.Env, *, real_time: bool = True) -> gym.Env:
+    """Optionally synchronize environment stepping to AGX simulation time."""
+    if real_time:
+        env = RealtimeWrapper(env)
+    return env
+
 
 class EpisodeStatsWrapper(gym.ObservationWrapper):
     """Wrapper that flattens policy observations and tracks episode stats."""
@@ -403,7 +426,7 @@ class EpisodeStatsWrapper(gym.ObservationWrapper):
             if name not in self.episode_reward_components:
                 self.episode_reward_components[name] = 0.0
             if rewards:
-                self.episode_reward_components[name] += float(rewards[0]) * step_dt
+                self.episode_reward_components[name] += float(rewards[0])
 
     def _enhance_episode_info(self, info: dict):
         """Add reward component breakdown to episode info after Monitor has created it."""
@@ -422,8 +445,6 @@ class EpisodeStatsWrapper(gym.ObservationWrapper):
             f"[ENV-{id(self) % 1000}] Episode completed: reward={self.episode_reward_sum:.2f}, time={episode_time:.2f}s"
         )
         self._reset_episode_tracking()
-
-
 
     def _reset_episode_tracking(self):
         """Reset episode tracking variables."""

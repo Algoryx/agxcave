@@ -1,0 +1,100 @@
+import agx
+import pytest
+
+from agxcave.agxenvs.control.controller_builder import build_controllers
+from agxcave.agxenvs.control.controllers import (
+    ImplicitJointControllerCfg,
+    MimicJointControllerCfg,
+)
+from agxcave.agxenvs.assets import ArticulationCfg
+from agxcave.agxenvs.control.joint import AGXConstraints, Joint, JointType
+from agxcave.agxenvs.control.signals import Signals
+
+
+def make_joint(name: str) -> Joint:
+    hinge = agx.Hinge()
+    return Joint(
+        name=name,
+        group_name=name,
+        kind=JointType.HINGE,
+        constraints=AGXConstraints(
+            main=hinge,
+            actuator=hinge.getMotor1D(),
+            range=hinge.getRange1D(),
+            lock=hinge.getLock1D(),
+        ),
+    )
+
+
+def make_signals(*aliases: str) -> Signals:
+    """Create a real Signals instance without requiring an OpenPLX-loaded scene.
+
+    build_controllers only needs the input alias mapping, while Signals.__init__
+    requires a full OpenPLX load result and simulation context.
+    """
+    signals = Signals.__new__(Signals)
+    signals.inputs = dict.fromkeys(aliases, object())
+    return signals
+
+
+@pytest.fixture()
+def test_setup() -> tuple[Joint, Joint, Signals, ArticulationCfg]:
+    source_joint = make_joint("source_joint")
+    mimic_joint = make_joint("mimic_joint")
+
+    signals = make_signals(
+        "source_joint_input",
+        "mimic_joint_input",
+    )
+
+    cfg = ArticulationCfg(
+        controllers={
+            source_joint.name: ImplicitJointControllerCfg(
+                stiffness=10.0,
+                damping=2.0,
+                locked_at_zero_speed=True,
+            ),
+            mimic_joint.name: MimicJointControllerCfg(
+                mimic=source_joint.name,
+                control_sign=-1.0,
+            ),
+        }
+    )
+
+    return source_joint, mimic_joint, signals, cfg
+
+
+def test_joint_with_mimic_controller_should_inherit_joint_properties(
+    test_setup: tuple[Joint, Joint, Signals, ArticulationCfg],
+):
+    source_joint, mimic_joint, signals, cfg = test_setup
+
+    build_controllers(
+        [source_joint, mimic_joint],
+        signals,
+        cfg,
+    )
+
+    assert mimic_joint.actuator_stiffness == source_joint.actuator_stiffness == 10.0
+    assert mimic_joint.actuator_damping == source_joint.actuator_damping == 2.0
+    assert mimic_joint.actuator_locked_at_zero_speed is True
+
+
+def test_mimic_controller_should_mimic_source_controller(
+    test_setup: tuple[Joint, Joint, Signals, ArticulationCfg],
+):
+    source_joint, mimic_joint, signals, cfg = test_setup
+
+    controllers = build_controllers(
+        [source_joint, mimic_joint],
+        signals,
+        cfg,
+    )
+
+    source_controller = controllers[source_joint.name]
+    mimic_controller = controllers[mimic_joint.name]
+
+    source_controller.set_target(velocity=3.0)
+
+    assert source_controller.compute() == 3.0
+    assert mimic_controller.compute() == -3.0
