@@ -8,6 +8,7 @@ import numpy as np
 import agx
 import agxOSG
 import agxSDK
+import agxOpenPLX
 
 from agxPythonModules.utils.environment import application, root
 from agxPythonModules.tools.read_file import SimulationFile
@@ -47,7 +48,8 @@ class Forwarder895(Articulation):
 
     def _initialize_impl(self):
 
-        self._openplx_result = application().loadOpenPlxFile(str(self.cfg.plx_cfg.model_path), root())
+        opt_params = agxOpenPLX.OptParams().withModelName(self.cfg.plx_model_name).withSignalQueues()
+        self._openplx_result = application().loadOpenPlxFile(str(self.cfg.plx_cfg.model_path), root(), opt_params)
         self._assembly = self._openplx_result.assembly().get()  # type: ignore
 
         self.joint_interface = JointInterface(self)

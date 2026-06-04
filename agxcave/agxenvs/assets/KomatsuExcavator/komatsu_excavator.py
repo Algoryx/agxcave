@@ -18,6 +18,7 @@ import agxOSG
 import agxModel
 import agxControl
 import agxVehicle
+import agxOpenPLX
 
 from agxPythonModules.utils.environment import simulation, application, root
 from agxcave.agxenvs.assets.articulation import Articulation, EndEffector
@@ -55,7 +56,8 @@ class KomatsuExcavator(Articulation):
         self._register_asset_file_paths()  # Let's agx find textures in added path
 
         # Load OpenPLX scene
-        self._openplx_result = application().loadOpenPlxFile(str(self.cfg.plx_cfg.model_path), root())
+        opt_params = agxOpenPLX.OptParams().withModelName(self.cfg.plx_model_name).withSignalQueues()
+        self._openplx_result = application().loadOpenPlxFile(str(self.cfg.plx_cfg.model_path), root(), opt_params)
         self._assembly = self._openplx_result.assembly().get()  # type: ignore
 
         # Joint interface handles all the actuated joints and their signals
