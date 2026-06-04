@@ -127,6 +127,7 @@ KomatsuExcavator is KomatsuExcavatorBasic:
             body: RightRoller
             radius: RightRoller.RightRollerCollision_1.radius
             width: RightRoller.RightRollerCollision_1.height
+        chassis_body: UnderCarriage
 
     left_track is ExcavatorTrack:
         sprocket:
@@ -137,6 +138,7 @@ KomatsuExcavator is KomatsuExcavatorBasic:
             body: LeftRoller
             radius: LeftRoller.LeftRollerCollision_1.radius
             width: LeftRoller.LeftRollerCollision_1.height
+        chassis_body: UnderCarriage
 
     shovel is Terrain.Shovel:
         body: Bucket
@@ -212,4 +214,3 @@ ExcavatorWithCommonSignals is KomatsuExcavator:
 
         # Chassis rotation
         chassis_slew_hinge_velocity_input is Physics.Signals.Input: slew_hinge_joint.actuator.target_angular_velocity_input
-

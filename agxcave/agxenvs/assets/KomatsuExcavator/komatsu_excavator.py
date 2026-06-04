@@ -208,14 +208,14 @@ class KomatsuExcavator(Articulation):
     def _set_steering_info(
         self,
         track_to_track_m: float,
-    ) -> agxControl.TrackedVehicleSteeringInformation:
+    ) -> agxVehicle.TrackedVehicleSteeringInformation:
         under_carriage: agx.RigidBody | None = simulation().getRigidBody(f"{self.cfg.plx_model_name}.UnderCarriage")  # type: ignore
         assert under_carriage is not None
 
         pp_frame = agx.Frame()
         pp_frame.setLocalRotate(agx.Quat())
 
-        return agxControl.TrackedVehicleSteeringInformation(
+        return agxVehicle.TrackedVehicleSteeringInformation(
             under_carriage,
             pp_frame,
             track_to_track_m,
@@ -267,7 +267,10 @@ class KomatsuExcavator(Articulation):
                 geom = node.getRigidBody().getGeometries()[0]
                 # Remove the box visual create by plx
                 old_gn = agxOSG.findGeometryNode(geom, root())
-                old_gn.removeFromParents()
+                if old_gn:
+                    old_gn.removeFromParents()
+                else:
+                    logger.warning(f"SKIPPING REMOVAL: findGeometryNode of {geom} returned {old_gn}")
                 # Add new visual, using obj-file
                 gn = agxOSG.GeometryNode(geom)
                 gn.addChild(shoe_visual_transform)
