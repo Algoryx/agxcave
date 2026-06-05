@@ -17,12 +17,13 @@ CenterAxis is Math.Vec3: -Math.Vec3.Z_AXIS()
 
 # Track system to generate the belt around the provided road wheels.
 ExcavatorTrack is Vehicles.TrackSystem.Base:
-    .agx_set_enable_merge: true # .agx specific merge settings
+    .agx_set_enable_merge: false # .agx specific merge settings
+    .agx_enable_full_dof: true # Use old full dof tracks model
     tracks becomes ExcavatorTrackBelt
     tracks.link_count: 43
     tension_initialization.node_distance: 1e-3
     sprocket is Vehicles.TrackSystem.Components.TrackWheels.Sprocket:
         local_center_axis: CenterAxis
-    roller is Vehicles.TrackSystem.Components.TrackWheels.Roller:
+    roller is Vehicles.TrackSystem.Components.TrackWheels.Idler:
         local_center_axis: CenterAxis
     track_wheels: [sprocket, roller]
