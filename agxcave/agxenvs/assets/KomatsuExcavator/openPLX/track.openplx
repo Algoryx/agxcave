@@ -4,6 +4,7 @@ const ExcavatorTrackMaterial is Physics.Geometries.Material:
 
 # Properties of individual track links
 ExcavatorLinkDescription is Vehicles.TrackSystem.Components.Tracks.LinkDescription.Box:
+    with Vehicles.TrackSystem.Components.Tracks.Traits.BoxVisual
     width: 0.6
     height: 0.1
 
