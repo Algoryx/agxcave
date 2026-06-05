@@ -33,10 +33,6 @@ def build_asset_copies_in_region(
         cfg = template_cfg.copy()
         cfg.name = f"{name_prefix}_{index:03d}"
 
-        plx_model_name = getattr(cfg, "plx_model_name", None)
-        if isinstance(plx_model_name, str) and plx_model_name:
-            cfg.plx_model_name = f"{plx_model_name}_{index:03d}"
-
         cfg.init_state.pos = (
             random.uniform(*position_range.get("x", (0.0, 0.0))),
             random.uniform(*position_range.get("y", (0.0, 0.0))),
