@@ -62,10 +62,10 @@ GOFA_ALL_JOINTS = GOFA_POSITION_LIFT_CFG.joint_names
 WARA_PARTS_ASSET_DIR = Path(__file__).resolve().parents[4] / "agxenvs" / "assets" / "wara_parts"
 PART_CONFIGS: dict[PartVariant, dict[str, object]] = {
     "part_a_002": {
-        "dir_name": "part_a_002",
-        "model_path": "Parts.openplx",
-        "bundle_name": "Parts",
-        "plx_model_name": "Parts",
+        "dir_name": "part_a.002",
+        "model_path": "part_a.002.openplx",
+        "bundle_name": "part_a_002",
+        "plx_model_name": "part_a_002",
         "body_name": "part_a_002",
         "spawn_pos": (0.5, 0.0, 0.036),
     },
