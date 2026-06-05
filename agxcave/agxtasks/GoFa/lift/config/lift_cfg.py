@@ -1,4 +1,5 @@
 from pathlib import Path
+from typing import Literal
 
 from agxcave.agxenvs.utils.configclass import configclass
 from agxcave.agxenvs import ManagerBasedEnvCfg
@@ -45,6 +46,8 @@ def _make_gofa_lift_cfg(control_mode: str):
 GOFA_POSITION_LIFT_CFG = _make_gofa_lift_cfg("position")
 GOFA_VELOCITY_LIFT_CFG = _make_gofa_lift_cfg("velocity")
 GOFA_TORQUE_LIFT_CFG = _make_gofa_lift_cfg("torque")
+PartVariant = Literal["part_a_002", "part_b", "part_c"]
+SELECTED_PART: PartVariant = "part_a_002"
 PART_COLLECTION_COUNT = 9
 PART_REGION = {
     "x": (0.4, 0.6),
@@ -56,16 +59,44 @@ GOFA_ARM_DEFAULTS = {
     joint_name: GOFA_POSITION_LIFT_CFG.init_state.joint_pos[joint_name] for joint_name in ARM_JOINT_NAMES
 }
 GOFA_ALL_JOINTS = GOFA_POSITION_LIFT_CFG.joint_names
-PART_A_002_ASSET_DIR = Path(__file__).resolve().parents[4] / "agxenvs" / "assets" / "wara_parts" / "part_a_002"
-PART_A_002_OPENPLX = PART_A_002_ASSET_DIR / "Parts.openplx"
-PART_A_002_CFG = OpenPlxRigidBodyCfg(
+WARA_PARTS_ASSET_DIR = Path(__file__).resolve().parents[4] / "agxenvs" / "assets" / "wara_parts"
+PART_CONFIGS: dict[PartVariant, dict[str, object]] = {
+    "part_a_002": {
+        "dir_name": "part_a_002",
+        "model_path": "Parts.openplx",
+        "bundle_name": "Parts",
+        "plx_model_name": "Parts",
+        "body_name": "part_a_002",
+        "spawn_pos": (0.5, 0.0, 0.036),
+    },
+    "part_b": {
+        "dir_name": "part_b",
+        "model_path": "part_b.openplx",
+        "bundle_name": "part_b",
+        "plx_model_name": "part_b",
+        "body_name": "part_b",
+        "spawn_pos": (0.5, 0.0, 0.055),
+    },
+    "part_c": {
+        "dir_name": "part_c",
+        "model_path": "part_c.openplx",
+        "bundle_name": "part_c",
+        "plx_model_name": "part_c",
+        "body_name": "part_c",
+        "spawn_pos": (0.5, 0.0, 0.11),
+    },
+}
+PART_CFG = PART_CONFIGS[SELECTED_PART]
+PART_ASSET_DIR = WARA_PARTS_ASSET_DIR / str(PART_CFG["dir_name"])
+PART_MODEL_PATH = PART_ASSET_DIR / str(PART_CFG["model_path"])
+PART_OBJECT_CFG = OpenPlxRigidBodyCfg(
     plx_cfg=OpenplxCfg(
-        bundle_name="Parts",
-        model_path=PART_A_002_OPENPLX,
+        bundle_name=str(PART_CFG["bundle_name"]),
+        model_path=PART_MODEL_PATH,
         signal_interface_name="",
     ),
-    plx_model_name="Parts",
-    body_name="part_a_002",
+    plx_model_name=str(PART_CFG["plx_model_name"]),
+    body_name=str(PART_CFG["body_name"]),
 )
 CUBE_TABLE_CM = ContactMaterialCfg(
     entity1=AssetMaterialRef(asset_name="cube"),
@@ -113,17 +144,17 @@ class SceneCfg(InteractiveSceneCfg):
     )
     cube = OpenPlxRigidBodyCfg(
         name="cube",
-        plx_cfg=PART_A_002_CFG.plx_cfg.copy(),
-        plx_model_name=PART_A_002_CFG.plx_model_name,
-        body_name=PART_A_002_CFG.body_name,
+        plx_cfg=PART_OBJECT_CFG.plx_cfg.copy(),
+        plx_model_name=PART_OBJECT_CFG.plx_model_name,
+        body_name=PART_OBJECT_CFG.body_name,
         init_state=OpenPlxRigidBodyCfg.InitialStateCfg(
-            pos=(0.5, 0.0, 0.036),
+            pos=tuple(PART_CFG["spawn_pos"]),
             rot=(0.0, 0.0, 0.0, 1.0),
         ),
     )
     parts = AssetCollectionCfg(
         assets=build_asset_copies_in_region(
-            PART_A_002_CFG,
+            PART_OBJECT_CFG,
             PART_COLLECTION_COUNT,
             name_prefix="part",
             position_range=PART_REGION,
