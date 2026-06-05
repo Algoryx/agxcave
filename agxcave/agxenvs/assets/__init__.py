@@ -1,6 +1,8 @@
 from .asset_cfg import AssetBaseCfg, MeshObjectCfg
 from .articulation_cfg import ArticulationCfg
 from .articulation import Articulation
+from .openplx_rigid_body_cfg import OpenPlxRigidBodyCfg
+from .openplx_rigid_body import OpenPlxRigidBody
 from .mesh_object import MeshObject
 from .rigid_body_cfg import (
     RigidBodyCfg,

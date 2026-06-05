@@ -19,7 +19,6 @@ import agxUtil
 from agxcave.agxenvs.managers.scene_entity_cfg import SceneEntityCfg
 from agxcave.agxenvs.assets import MeshObject
 from agxcave.agxenvs.assets import Articulation
-from agxcave.agxenvs.assets.rigid_body import RigidBody
 from agxcave.agxenvs.scene.materials.material import TerrainBulkPropertiesCfg
 from agxcave.agxenvs.scene.materials.contact_material_cfg import (
     ContactMaterialParametersCfg,
@@ -34,6 +33,10 @@ if TYPE_CHECKING:
 
 
 logger = logging.getLogger(__name__)
+
+
+def _supports_root_state_reset(asset: Any) -> bool:
+    return callable(getattr(asset, "set_root_pose", None)) and callable(getattr(asset, "set_root_velocity", None))
 
 
 def reset_asset_state_uniform(
@@ -89,7 +92,7 @@ def reset_asset_state_uniform(
     yaw_val = random.uniform(yaw_min, yaw_max)
 
     rot = quat_from_rpy(roll_val, pitch_val, yaw_val)
-    if isinstance(asset, (RigidBody, Articulation, MeshObject)):
+    if _supports_root_state_reset(asset):
         asset.set_root_pose(pos=(x_val, y_val, z_val), rot=rot)
         asset.set_root_velocity((0.0, 0.0, 0.0), (0.0, 0.0, 0.0))
     else:

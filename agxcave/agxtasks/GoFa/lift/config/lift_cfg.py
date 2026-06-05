@@ -1,3 +1,5 @@
+from pathlib import Path
+
 from agxcave.agxenvs.utils.configclass import configclass
 from agxcave.agxenvs import ManagerBasedEnvCfg
 from agxcave.agxenvs.managers import (
@@ -19,6 +21,8 @@ from agxcave.agxenvs.scene.materials.contact_material_cfg import (
     AssetMaterialRef,
 )
 from agxcave.agxenvs.assets.GoFa import ARM_JOINT_NAMES, GOFA_CFG, GRIPPER_JOINT_NAME
+from agxcave.agxenvs.assets.openplx_cfg import OpenplxCfg
+from agxcave.agxenvs.assets.openplx_rigid_body_cfg import OpenPlxRigidBodyCfg
 from agxcave.agxtasks.Franka import mdp
 from agxcave.agxenvs.mdp.actions.actions_cfg import (
     BinaryJointEffortActionCfg,
@@ -45,6 +49,8 @@ GOFA_ARM_DEFAULTS = {
     joint_name: GOFA_POSITION_LIFT_CFG.init_state.joint_pos[joint_name] for joint_name in ARM_JOINT_NAMES
 }
 GOFA_ALL_JOINTS = GOFA_POSITION_LIFT_CFG.joint_names
+PART_A_002_ASSET_DIR = Path(__file__).resolve().parents[4] / "agxenvs" / "assets" / "wara_parts" / "part_a_002"
+PART_A_002_OPENPLX = PART_A_002_ASSET_DIR / "Parts.openplx"
 CUBE_TABLE_CM = ContactMaterialCfg(
     entity1=AssetMaterialRef(asset_name="cube"),
     entity2=AssetMaterialRef(asset_name="table"),
@@ -89,15 +95,16 @@ class SceneCfg(InteractiveSceneCfg):
             rot=(0.0, 0.0, 0.70710678, 0.70710678),
         ),
     )
-    cube = BoxRigidBodyCfg(
+    cube = OpenPlxRigidBodyCfg(
         name="cube",
-        size=(0.02, 0.02, 0.02),
-        material_name="BoxMaterial",
-        density=1000.0,
-        color=(0.8, 0.2, 0.2),
-        cm_frame_visual=True,
-        motion_control="dynamics",
-        init_state=BoxRigidBodyCfg.InitialStateCfg(
+        plx_cfg=OpenplxCfg(
+            bundle_name="Parts",
+            model_path=PART_A_002_OPENPLX,
+            signal_interface_name="",
+        ),
+        plx_model_name="Parts",
+        body_name="part_a_002",
+        init_state=OpenPlxRigidBodyCfg.InitialStateCfg(
             pos=(0.5, 0.0, 0.036),
             rot=(0.0, 0.0, 0.0, 1.0),
         ),

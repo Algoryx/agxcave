@@ -8,6 +8,8 @@ from agxcave.agxenvs.assets.rigid_body_cfg import (
     CapsuleRigidBodyCfg,
     MeshRigidBodyCfg,
 )
+from agxcave.agxenvs.assets.openplx_cfg import OpenplxCfg
+from agxcave.agxenvs.assets.openplx_rigid_body_cfg import OpenPlxRigidBodyCfg
 from agxcave.agxenvs.assets.rigid_body import (
     BoxRigidBody,
     SphereRigidBody,
@@ -15,6 +17,7 @@ from agxcave.agxenvs.assets.rigid_body import (
     CapsuleRigidBody,
     MeshRigidBody,
 )
+from agxcave.agxenvs.assets.openplx_rigid_body import OpenPlxRigidBody
 from agxcave.agxenvs.assets.rigid_body_collection_cfg import RigidBodyCollectionCfg, RigidBodyCollection
 from agxcave.agxenvs.assets.brick_wall.brick_wall import BrickWall
 from agxcave.agxenvs.assets.brick_wall.brick_wall_cfg import BrickWallCfg
@@ -100,6 +103,34 @@ def test_mesh_rigid_body_creation(application):
     assert asset.body is not None
     assert asset.body.getName() == "mesh"
     assert len(asset.body.getGeometries()) == 1
+
+
+def test_openplx_rigid_body_creation(application):
+    openplx_path = os.path.join(
+        os.path.dirname(__file__),
+        "..",
+        "agxcave",
+        "agxenvs",
+        "assets",
+        "wara_parts",
+        "part_a_002",
+        "Parts.openplx",
+    )
+    cfg = OpenPlxRigidBodyCfg(
+        name="part",
+        plx_cfg=OpenplxCfg(
+            bundle_name="Parts",
+            model_path=os.path.abspath(openplx_path),
+            signal_interface_name="",
+        ),
+        plx_model_name="Parts",
+        body_name="part_a_002",
+    )
+    asset = OpenPlxRigidBody(cfg)
+
+    assert asset.body is not None
+    assert asset.body.getName().endswith("part_a_002")
+    assert len(asset.body.getGeometries()) >= 1
 
 
 def test_rigid_body_collection_creation(application):
