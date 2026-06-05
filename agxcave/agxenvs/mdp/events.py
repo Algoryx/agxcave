@@ -99,6 +99,39 @@ def reset_asset_state_uniform(
         raise TypeError(f"Asset '{asset_cfg.name}' does not support root-pose resets: {type(asset)}")
 
 
+def reset_collection_asset_state_uniform(
+    env,
+    asset_cfg: SceneEntityCfg,
+    position_range: dict[str, tuple[float, float]] | None = None,
+    orientation_range: dict[str, tuple[float, float]] | None = None,
+) -> None:
+    """Reset each child asset in a collection by sampling poses uniformly from the given ranges."""
+
+    collection = env.scene.assets[asset_cfg.name]
+    assets = getattr(collection, "assets", None)
+    if not isinstance(assets, dict):
+        raise TypeError(f"Asset '{asset_cfg.name}' does not expose a child asset mapping: {type(collection)}")
+
+    for child_asset in assets.values():
+        if not _supports_root_state_reset(child_asset):
+            raise TypeError(f"Collection asset child does not support root-pose resets: {type(child_asset)}")
+
+        pr = position_range or {}
+        x_val = random.uniform(*pr.get("x", (0.0, 0.0)))
+        y_val = random.uniform(*pr.get("y", (0.0, 0.0)))
+        z_val = random.uniform(*pr.get("z", (0.0, 0.0)))
+
+        orr = orientation_range or {}
+        rot = quat_from_rpy(
+            random.uniform(*orr.get("roll", (0.0, 0.0))),
+            random.uniform(*orr.get("pitch", (0.0, 0.0))),
+            random.uniform(*orr.get("yaw", (0.0, 0.0))),
+        )
+
+        child_asset.set_root_pose(pos=(x_val, y_val, z_val), rot=rot)
+        child_asset.set_root_velocity((0.0, 0.0, 0.0), (0.0, 0.0, 0.0))
+
+
 def randomize_asset_geometry(
     env,
     asset_cfg: SceneEntityCfg,
