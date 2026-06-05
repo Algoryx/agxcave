@@ -4,6 +4,7 @@ const ExcavatorTrackMaterial is Physics.Geometries.Material:
 
 # Properties of individual track links
 ExcavatorLinkDescription is Vehicles.TrackSystem.Components.Tracks.LinkDescription.Box:
+    with Vehicles.TrackSystem.Components.Tracks.Traits.BoxVisual
     width: 0.6
     height: 0.1
 
@@ -18,6 +19,7 @@ CenterAxis is Math.Vec3: -Math.Vec3.Z_AXIS()
 # Track system to generate the belt around the provided road wheels.
 ExcavatorTrack is Vehicles.TrackSystem.Base:
     .agx_set_enable_merge: true # .agx specific merge settings
+    # .agx_enable_full_dof: true # use full dof (old track system)
     tracks becomes ExcavatorTrackBelt
     tracks.link_count: 43
     tension_initialization.node_distance: 1e-3
