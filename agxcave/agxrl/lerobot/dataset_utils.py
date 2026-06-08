@@ -244,7 +244,7 @@ def create_or_open_dataset(
     """
     Create or open a LeRobot dataset depending on `on_exist`.
     - overwrite/new -> create()
-    - append on existing -> open existing via constructor
+    - append on existing -> resume()
     - append on missing -> create()
     """
     logger.info("Preparing LeRobot dataset: repo_id=%s, root=%s (mode=%s)", repo_id, output_root, on_exist)
@@ -252,7 +252,7 @@ def create_or_open_dataset(
     exists = output_root.exists()
     if on_exist == "append" and exists:
         # open existing dataset for appending
-        return LeRobotDataset(repo_id=repo_id, root=str(output_root))
+        return LeRobotDataset.resume(repo_id=repo_id, root=str(output_root))
 
     # create dataset (either overwrite/new, or append on a new path)
     return LeRobotDataset.create(
