@@ -6,6 +6,7 @@ from agxcave.agxenvs.control.controllers import JointControllerBaseCfg
 
 from .asset_cfg import AssetBaseCfg
 from .articulation import Articulation
+from .kinematics_cfg import KinematicChainCfg
 
 
 @configclass
@@ -40,9 +41,10 @@ class ArticulationCfg(AssetBaseCfg):
     plx_model_name: str = MISSING
     plx_cfg: OpenplxCfg = MISSING
 
-    # joint names & defaults
     joint_names: tuple[str, ...] = ()
 
     init_state: InitialStateCfg = InitialStateCfg()
 
     controllers: dict[str, JointControllerBaseCfg] = MISSING
+
+    kinematic_chain: KinematicChainCfg | None = None
