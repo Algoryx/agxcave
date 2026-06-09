@@ -2,9 +2,9 @@
 # Viktor Wiberg | viktor.wiberg@algoryx.com
 # Inspired by IsaacLab: https://github.com/isaac-sim/IsaacLab
 
-from dataclasses import MISSING, _MISSING_TYPE
+from dataclasses import _MISSING_TYPE
 
-from agxcave.agxenvs.utils.configclass import configclass
+from agxcave.agxenvs.utils.configclass import MISSING, configclass
 from agxcave.agxenvs.assets.mesh_object import MeshObject
 
 

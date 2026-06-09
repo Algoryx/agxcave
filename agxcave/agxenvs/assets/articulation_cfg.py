@@ -1,6 +1,6 @@
-from dataclasses import MISSING, _MISSING_TYPE
+from dataclasses import _MISSING_TYPE
 
-from agxcave.agxenvs.utils.configclass import configclass
+from agxcave.agxenvs.utils.configclass import MISSING, configclass
 from agxcave.agxenvs.assets.openplx_cfg import OpenplxCfg
 from agxcave.agxenvs.control.controllers import JointControllerBaseCfg
 

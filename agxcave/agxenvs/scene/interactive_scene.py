@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 from typing import Dict, TYPE_CHECKING
-from dataclasses import fields, MISSING
+from dataclasses import fields
 import logging
 
 import agx
@@ -16,6 +16,7 @@ from agxcave.agxenvs.scene.materials.contact_material import ContactMaterial
 from agxcave.agxenvs.scene.materials.contact_material_cfg import ContactMaterialCfg
 from agxcave.agxenvs.terrains import TerrainModelCfg, TerrainModel
 from agxcave.agxenvs.scene.gravity_cfg import GravityFieldCfg
+from agxcave.agxenvs.utils.configclass import MISSING
 
 if TYPE_CHECKING:
     from agxcave.agxenvs.scene import InteractiveSceneCfg

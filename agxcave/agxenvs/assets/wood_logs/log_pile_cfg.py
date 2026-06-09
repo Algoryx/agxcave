@@ -1,8 +1,8 @@
 from typing import Sequence
-from dataclasses import MISSING, _MISSING_TYPE
+from dataclasses import _MISSING_TYPE
 import numpy as np
 
-from agxcave.agxenvs.utils.configclass import configclass
+from agxcave.agxenvs.utils.configclass import MISSING, configclass
 from agxcave.agxenvs.assets import RigidBodyCfg, RigidBodyCollectionCfg
 from agxcave.agxenvs.scene.materials.contact_material import (
     ContactMaterialParametersCfg,

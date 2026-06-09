@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 from typing import TYPE_CHECKING
-from dataclasses import MISSING, _MISSING_TYPE
+from dataclasses import _MISSING_TYPE
 from abc import ABC, abstractmethod
 
 import agx
@@ -13,6 +13,7 @@ from agxPythonModules.utils.environment import root, simulation
 
 from agxcave.agxenvs.assets.asset_base import AssetBase
 from agxcave.agxenvs.scene.materials.material import apply_material
+from agxcave.agxenvs.utils.configclass import MISSING
 
 if TYPE_CHECKING:
     from .rigid_body_cfg import (
