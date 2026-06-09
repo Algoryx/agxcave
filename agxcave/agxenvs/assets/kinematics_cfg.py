@@ -24,5 +24,17 @@ class KinematicChainCfg:
     class_type: type[KinematicChain] = KinematicChain
 
     base_body: str = MISSING
+
     end_body: str = MISSING
+
     ee_offset: OffsetCfg | None = None
+
+    offset_from_observer: str | None = None
+    """Compute the local end-effector offset from an already existing observer frame"""
+
+    def __post_init__(self):
+        if self.ee_offset is not None and self.offset_from_observer is not None:
+            raise ValueError(
+                "KinematicChainCfg accepts only one offset definition: "
+                "set either `ee_offset` or `offset_from_observer`, not both."
+            )

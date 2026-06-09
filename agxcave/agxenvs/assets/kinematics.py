@@ -3,8 +3,8 @@ from __future__ import annotations
 from typing import TYPE_CHECKING
 
 import agx
+import agxSDK
 import agxModel
-
 
 if TYPE_CHECKING:
     from .articulation import Articulation
@@ -20,6 +20,14 @@ class KinematicChain:
         self._cfg = cfg
         self._chain = _create_chain(articulation, cfg)
 
+    @property
+    def cfg(self) -> KinematicChainCfg:
+        return self._cfg
+
+    @property
+    def chain(self) -> agxModel.SerialKinematicChain:
+        return self._chain
+
 
 def _create_chain(
     articulation: Articulation,
@@ -27,25 +35,89 @@ def _create_chain(
 ) -> agxModel.SerialKinematicChain:
     prefix = articulation.cfg.plx_model_name
     assembly = articulation.assembly
-    base_name = f"{prefix}.{cfg.base_body}"
-    end_name = f"{prefix}.{cfg.end_body}"
 
-    base = assembly.getRigidBody(base_name)
-    end = assembly.getRigidBody(end_name)
+    base = _get_rigid_body(
+        assembly,
+        f"{prefix}.{cfg.base_body}",
+    )
+    end = _get_rigid_body(
+        assembly,
+        f"{prefix}.{cfg.end_body}",
+    )
 
-    if base is None:
-        raise RuntimeError(f"Failed to create kinematic chain: body {base_name!r} not in assembly.")
-    if end is None:
-        raise RuntimeError(f"Failed to create kinematic chain: body {end_name!r} not in assembly.")
+    end_effector_offset = _get_end_effector_offset(
+        assembly=assembly,
+        prefix=prefix,
+        end=end,
+        cfg=cfg,
+    )
 
-    ee_offset = agx.AffineMatrix4x4()
-    if cfg.ee_offset is not None:
-        ee_offset = agx.AffineMatrix4x4(
-            agx.Quat(*cfg.ee_offset.rot),
-            agx.Vec3(*cfg.ee_offset.pos),
+    chain = agxModel.SerialKinematicChain(
+        articulation.sim,
+        base,
+        end,
+        end_effector_offset,
+    )
+
+    if not chain.isValid():
+        raise RuntimeError(f"Failed to create kinematic chain: base={base.getName()!r}, end={end.getName()!r}.")
+
+    return chain
+
+
+def _get_rigid_body(
+    assembly: agxSDK.Assembly,
+    name: str,
+) -> agx.RigidBody:
+    body = assembly.getRigidBody(name)
+
+    if body is None:
+        raise RuntimeError(f"Failed to create kinematic chain: body {name!r} not found in assembly.")
+
+    return body
+
+
+def _get_end_effector_offset(
+    assembly: agxSDK.Assembly,
+    prefix: str,
+    end: agx.RigidBody,
+    cfg: KinematicChainCfg,
+) -> agx.AffineMatrix4x4:
+    if cfg.offset_from_observer is not None:
+        observer_name = f"{prefix}.{cfg.offset_from_observer}"
+
+        return _get_offset_from_observer(
+            assembly=assembly,
+            observer_name=observer_name,
+            end=end,
         )
 
-    chain = agxModel.SerialKinematicChain(articulation.sim, base, end, ee_offset)
-    if not chain.isValid():
-        raise RuntimeError("Failed to create kinematic chain.")
-    return chain
+    if cfg.ee_offset is not None:
+        return _get_offset_from_cfg(cfg.ee_offset)
+
+    return agx.AffineMatrix4x4()
+
+
+def _get_offset_from_observer(
+    assembly: agxSDK.Assembly,
+    observer_name: str,
+    end: agx.RigidBody,
+) -> agx.AffineMatrix4x4:
+    observer = assembly.getObserverFrame(observer_name)
+
+    if observer is None:
+        raise RuntimeError(f"Failed to create kinematic chain: observer frame {observer_name!r} not found in assembly.")
+
+    observer_world_transform = observer.getFrame().getMatrix()
+    end_world_transform = end.getFrame().getMatrix()
+
+    return observer_world_transform * end_world_transform.inverse()
+
+
+def _get_offset_from_cfg(
+    ee_offset: KinematicChainCfg.OffsetCfg,
+) -> agx.AffineMatrix4x4:
+    return agx.AffineMatrix4x4(
+        agx.Quat(*ee_offset.rot),
+        agx.Vec3(*ee_offset.pos),
+    )
