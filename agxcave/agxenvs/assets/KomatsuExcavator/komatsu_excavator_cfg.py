@@ -115,7 +115,7 @@ class KomatsuExcavatorCfg(ArticulationCfg):
     kinematic_chain = KinematicChainCfg(
         base_body="UnderCarriage",
         end_body="Bucket",
-        offset_from_observer="Bucket.G_ObserverBucketEdge",
+        offset_from_observer="G_ObserverBucketEdge",
     )
 
     # Polynomial coefficients for kinematic mapping from hinge angle -> prismatic position.

@@ -80,7 +80,7 @@ class FrankaPandaCfg(ArticulationCfg):
     kinematic_chain = KinematicChainCfg(
         base_body="panda_link0",
         end_body="panda_hand",
-        ee_offset=KinematicChainCfg.OffsetCfg(pos=(0.0, 0.0, 0.1034))
+        offset_from_observer="ee_frame"
     )
 
     def set_model(self, model_name: PandaControlModels) -> None:

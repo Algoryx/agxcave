@@ -84,7 +84,7 @@ def _get_end_effector_offset(
     cfg: KinematicChainCfg,
 ) -> agx.AffineMatrix4x4:
     if cfg.offset_from_observer is not None:
-        observer_name = f"{prefix}.{cfg.offset_from_observer}"
+        observer_name = f"{prefix}.{cfg.end_body}.{cfg.offset_from_observer}"
 
         return _get_offset_from_observer(
             assembly=assembly,
