@@ -34,8 +34,6 @@ class FrankaPanda(Articulation):
     right_finger: agx.RigidBody
     kinematic_chain: KinematicChain
 
-    EE_OFFSET: agx.AffineMatrix4x4 = agx.AffineMatrix4x4.translate(agx.Vec3(0.0, 0.0, 0.1034))
-
     def __init__(self, cfg: FrankaPandaCfg):
         super().__init__(cfg)
 
@@ -51,7 +49,10 @@ class FrankaPanda(Articulation):
         self.left_finger = self._assembly.getRigidBody(f"{self.cfg.plx_model_name}.panda_leftfinger")  # type: ignore
 
         # set up end-effector frame and kinematic chain
-        self.ee_frame = self._create_ee_frame(self.panda_hand)
+        self.ee_frame = self.sim.getObserverFrame(f"{self.cfg.plx_model_name}.panda_hand.ee_frame")  # type: ignore
+        if self.ee_frame is None:
+            raise RuntimeError("Observer frame, ee_frame, for panda hand not found in simulation.")
+
         assert self.cfg.kinematic_chain is not None
         self.kinematic_chain = KinematicChain(self, self.cfg.kinematic_chain)
 
@@ -87,12 +88,3 @@ class FrankaPanda(Articulation):
         apply_material(gripper_material, self.right_finger)  # type: ignore
         apply_material(gripper_material, self.left_finger)  # type: ignore
         return {"left_finger": gripper_material, "right_finger": gripper_material}
-
-    def _create_ee_frame(
-        self,
-        ee_body: agx.RigidBody,
-        name: str = "ee_frame",
-    ) -> agx.ObserverFrame:
-        frame = agx.ObserverFrame(name, ee_body, FrankaPanda.EE_OFFSET)
-        self.sim.add(frame)
-        return frame
