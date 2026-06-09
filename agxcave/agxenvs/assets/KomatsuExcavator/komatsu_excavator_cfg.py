@@ -30,8 +30,6 @@ class KomatsuExcavatorCfg(ArticulationCfg):
 
     # Related to the OpenPLX model.
     plx_model_name: ExcavatorControlModels = "PrismaticVelocityExcavator"
-    # Removes walls and windows from the cabin for better visibility.
-    clean_cabin: bool = False
 
     joint_names: tuple[str, ...] = (
         "boom_right_hinge_joint",
@@ -59,6 +57,7 @@ class KomatsuExcavatorCfg(ArticulationCfg):
     # Connects OpenPLX model to agx
     plx_cfg = OpenplxCfg(
         bundle_name="excavator",
+        model_path=Path(__file__).parent / Path("openPLX/ExcavatorVariants.openplx"),
         signal_interface_name="signal_interface",
         joint_offset={
             "arm_hinge_joint": -1.636811,
@@ -123,20 +122,13 @@ class KomatsuExcavatorCfg(ArticulationCfg):
         "bucket_curl_hinge_joint": (0.00346087, -0.43516196, 0.05515209, 0.0906984, 0.01771411),
     }
 
-    def set_model(self, model_name: ExcavatorControlModels) -> None:
-        self.plx_model_name = model_name
-        self.plx_cfg.model_path = Path(__file__).parent / f"openPLX/{self.plx_model_name}.openplx"
-
-    def __post_init__(self) -> None:
-        self.set_model(self.plx_model_name)
-
 
 KOMATSU_EXCAVATOR_CFG = KomatsuExcavatorCfg()
 """ Configuration for the real komatsu excavator with hinge commands -> prismatic actuators"""
 
 
 HINGE_KOMATSU_EXCAVATOR_CFG: KomatsuExcavatorCfg = KOMATSU_EXCAVATOR_CFG.copy()
-HINGE_KOMATSU_EXCAVATOR_CFG.set_model("HingeVelocityExcavator")
+HINGE_KOMATSU_EXCAVATOR_CFG.plx_model_name = "HingeVelocityExcavator"
 HINGE_KOMATSU_EXCAVATOR_CFG.use_kinematic_mapping = False
 HINGE_KOMATSU_EXCAVATOR_CFG.controllers = {
     "boom_right_hinge_joint": ImplicitJointControllerCfg(),
@@ -154,14 +146,26 @@ HINGE_KOMATSU_EXCAVATOR_CFG.controllers = {
 """ Simplified configuration with direct hinge commands and no delays"""
 
 
-VIEWER_CABIN_CFG = ViewerCfg(
-    origin_type="observer",
-    origin_name=f"{KOMATSU_EXCAVATOR_CFG.plx_model_name}.Body.B1_ObserverBase",
-    eye=(0.0, 0.7, 0.7),
-    center=(3.0, 0.6, 0.3),
-    up=(0, 0, 1),
-    fov=80,
-)
+def base_observer_name(robot_cfg: KomatsuExcavatorCfg) -> str:
+    return f"{robot_cfg.plx_model_name}.Body.B1_ObserverBase"
+
+
+def bucket_edge_frame_name(robot_cfg: KomatsuExcavatorCfg) -> str:
+    return f"{robot_cfg.plx_model_name}.Bucket.G_ObserverBucketEdge"
+
+
+def viewer_cabin_cfg(robot_cfg: KomatsuExcavatorCfg) -> ViewerCfg:
+    return ViewerCfg(
+        origin_type="observer",
+        origin_name=base_observer_name(robot_cfg),
+        eye=(0.0, 0.7, 0.7),
+        center=(3.0, 0.6, 0.3),
+        up=(0, 0, 1),
+        fov=80,
+    )
+
+
+VIEWER_CABIN_CFG = viewer_cabin_cfg(KOMATSU_EXCAVATOR_CFG)
 """ Camera configuration for a view from the cabin, like an operator would see it. """
 
 

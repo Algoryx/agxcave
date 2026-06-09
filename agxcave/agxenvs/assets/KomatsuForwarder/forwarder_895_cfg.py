@@ -31,15 +31,12 @@ class KomatsuForwarderCfg(ArticulationCfg):
 
     plx_cfg = OpenplxCfg(
         bundle_name="forwarder",
+        model_path=Path(__file__).parent / Path("openPLX/ForwarderVariants.openplx"),
         signal_interface_name="signal_interface",
     )
 
     # Use implicit controllers for all actuated joints by default.
     controllers: dict = {}
-
-    def __post_init__(self) -> None:
-        if self.plx_cfg.model_path is None:
-            self.plx_cfg.model_path = Path(__file__).parent / f"openPLX/{self.plx_model_name}.openplx"
 
 
 KOMATSU_FORWARDER_CFG = KomatsuForwarderCfg()

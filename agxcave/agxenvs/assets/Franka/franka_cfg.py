@@ -18,13 +18,6 @@ PandaControlModels = Literal[
 ]
 
 
-MODEL_FILES: dict[PandaControlModels, Path] = {
-    "PlxPandaWithToolTorqueControl": Path("Panda/Variants/PandaWithTool.openplx"),
-    "PlxPandaWithToolPositionControl": Path("Panda/Variants/PandaWithTool.openplx"),
-    "PlxPandaWithToolVelocityControl": Path("Panda/Variants/PandaWithTool.openplx"),
-}
-
-
 @configclass
 class FrankaPandaCfg(ArticulationCfg):
     class_type: ClassVar[type[FrankaPanda]] = FrankaPanda
@@ -46,6 +39,7 @@ class FrankaPandaCfg(ArticulationCfg):
     # Connects OpenPLX model to agx
     plx_cfg: OpenplxCfg = OpenplxCfg(
         bundle_name="Panda",
+        model_path=Path(__file__).parent / Path("Panda/Variants/PandaWithTool.openplx"),
         signal_interface_name="signal_interface",
         read_mode=Physics3DReadMode(),
     )
@@ -75,13 +69,6 @@ class FrankaPandaCfg(ArticulationCfg):
         "panda_finger_joint1": ImplicitJointControllerCfg(stiffness=1e6, damping=1e5),
         "panda_finger_joint2": MimicJointControllerCfg(mimic="panda_finger_joint1"),
     }
-
-    def set_model(self, model_name: PandaControlModels) -> None:
-        self.plx_model_name = model_name
-        self.plx_cfg.model_path = Path(__file__).parent / MODEL_FILES[model_name]
-
-    def __post_init__(self) -> None:
-        self.set_model(self.plx_model_name)
 
 
 FRANKA_PANDA_CFG = FrankaPandaCfg()

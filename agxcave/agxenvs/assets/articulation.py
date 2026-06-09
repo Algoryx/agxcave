@@ -10,9 +10,8 @@ import agxSDK
 import agxPowerLine
 import agxOpenPLX
 
-from agxPythonModules.utils.environment import simulation
+from agxPythonModules.utils.environment import simulation, root
 from agxcave.agxenvs.assets.asset_base import AssetBase
-from agxcave.agxenvs.sim.tools import root
 from agxcave.agxenvs.scene.materials.material import apply_material
 
 
