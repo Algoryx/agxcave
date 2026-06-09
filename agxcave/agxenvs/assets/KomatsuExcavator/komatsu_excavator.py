@@ -15,7 +15,6 @@ from numpy.polynomial import polynomial as poly
 import agx
 import agxIO
 import agxOSG
-import agxModel
 import agxControl
 import agxVehicle
 
