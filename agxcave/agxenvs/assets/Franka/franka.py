@@ -4,13 +4,13 @@ import logging
 from typing import TYPE_CHECKING
 
 import agx
-import agxModel
 import agxOpenPLX
 
 from agxPythonModules.utils.environment import application, root
 
 from agxcave.agxenvs.assets.articulation import Articulation
 from agxcave.agxenvs.assets.articulation import reset_bodies, reset_constraints
+from agxcave.agxenvs.assets import KinematicChain
 from agxcave.agxenvs.scene.materials.material import apply_material
 from agxcave.agxenvs.control import JointInterface
 
@@ -31,9 +31,7 @@ class FrankaPanda(Articulation):
     panda_hand: agx.RigidBody
     left_finger: agx.RigidBody
     right_finger: agx.RigidBody
-    kinematic_chain: agxModel.SerialKinematicChain
-
-    EE_OFFSET: agx.AffineMatrix4x4 = agx.AffineMatrix4x4.translate(agx.Vec3(0.0, 0.0, 0.1034))
+    kinematic_chain: KinematicChain
 
     def __init__(self, cfg: FrankaPandaCfg):
         super().__init__(cfg)
@@ -50,12 +48,12 @@ class FrankaPanda(Articulation):
         self.left_finger = self._assembly.getRigidBody(f"{self.cfg.model_name}.panda_leftfinger")  # type: ignore
 
         # set up end-effector frame and kinematic chain
-        self.ee_frame = self._create_ee_frame(self.panda_hand)
-        self.kinematic_chain = self._create_chain(
-            self.ref_body,
-            self.panda_hand,
-            FrankaPanda.EE_OFFSET,
-        )
+        if self.cfg.ee_frame_name is None:
+            raise RuntimeError("FrankaPandaCfg must define ee_frame_name.")
+        self.ee_frame = self.get_observer_frame(self.cfg.ee_frame_name)
+
+        assert self.cfg.kinematic_chain is not None
+        self.kinematic_chain = KinematicChain(self, self.cfg.kinematic_chain)
 
         self._bodies = self._collect_bodies()
         self._constraints = self._collect_constraints()
@@ -89,24 +87,3 @@ class FrankaPanda(Articulation):
         apply_material(gripper_material, self.right_finger)  # type: ignore
         apply_material(gripper_material, self.left_finger)  # type: ignore
         return {"left_finger": gripper_material, "right_finger": gripper_material}
-
-    def _create_ee_frame(
-        self,
-        ee_body: agx.RigidBody,
-        name: str = "ee_frame",
-    ) -> agx.ObserverFrame:
-        frame = agx.ObserverFrame(name, ee_body, FrankaPanda.EE_OFFSET)
-        self.sim.add(frame)
-        return frame
-
-    def _create_chain(
-        self,
-        base: agx.RigidBody,
-        end: agx.RigidBody,
-        ee_offset: agx.AffineMatrix4x4 | None = None,
-    ) -> agxModel.SerialKinematicChain:
-        ee_offset = ee_offset if ee_offset is not None else agx.AffineMatrix4x4()
-        chain = agxModel.SerialKinematicChain(self.sim, base, end, ee_offset)
-        if not chain.isValid():
-            raise RuntimeError("Failed to create Panda kinematic chain.")
-        return chain

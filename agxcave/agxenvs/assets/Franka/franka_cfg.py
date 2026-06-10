@@ -2,6 +2,7 @@ from pathlib import Path
 from typing import ClassVar, Literal
 
 from agxcave.agxenvs.assets import ArticulationCfg
+from agxcave.agxenvs.assets import KinematicChainCfg
 from agxcave.agxenvs.assets.Franka import FrankaPanda
 from agxcave.agxenvs.assets.openplx_cfg import OpenplxCfg, Physics3DReadMode
 from agxcave.agxenvs.control.controllers import (
@@ -24,6 +25,8 @@ class FrankaPandaCfg(ArticulationCfg):
 
     # Related to the OpenPLX model.
     model_name: PandaControlModels = "PlxPandaWithToolPositionControl"
+    ee_frame_name: str = "panda_hand.ee_frame"
+
     joint_names: tuple[str, ...] = (
         "panda_joint1",
         "panda_joint2",
@@ -69,6 +72,8 @@ class FrankaPandaCfg(ArticulationCfg):
         "panda_finger_joint1": ImplicitJointControllerCfg(stiffness=1e6, damping=1e5),
         "panda_finger_joint2": MimicJointControllerCfg(mimic="panda_finger_joint1"),
     }
+
+    kinematic_chain = KinematicChainCfg(base_body="panda_link0", end_body="panda_hand")
 
 
 FRANKA_PANDA_CFG = FrankaPandaCfg()

@@ -172,7 +172,7 @@ class ObservationsCfg:
 @configclass
 class CommandsCfg:
     object_goal = UniformPositionCommandCfg(
-        frame_name="ee_frame",
+        frame_name=f"{FRANKA_PANDA_CFG.plx_model_name}.panda_hand.ee_frame",
         resampling_time_range=(
             5.0,
             5.0,
