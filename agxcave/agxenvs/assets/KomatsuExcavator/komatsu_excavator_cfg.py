@@ -31,6 +31,7 @@ class KomatsuExcavatorCfg(ArticulationCfg):
 
     # Related to the OpenPLX model.
     plx_model_name: ExcavatorControlModels = "PrismaticVelocityExcavator"
+    ee_frame_name: str = "Bucket.G_ObserverBucketEdge"
     # Removes walls and windows from the cabin for better visibility.
     clean_cabin: bool = False
 
@@ -115,7 +116,6 @@ class KomatsuExcavatorCfg(ArticulationCfg):
     kinematic_chain = KinematicChainCfg(
         base_body="UnderCarriage",
         end_body="Bucket",
-        offset_from_observer="G_ObserverBucketEdge",
     )
 
     # Polynomial coefficients for kinematic mapping from hinge angle -> prismatic position.

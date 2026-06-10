@@ -16,11 +16,11 @@ class KinematicChain:
 
     The chain is constructed from an :class:`Articulation` instance together with a
     :class:`KinematicChainCfg`. The configuration specifies the base and end body,
-    and optionally either:
+    and optionally a fixed end-effector offset relative to the end body.
 
-    - a fixed end-effector offset relative to the end body, or
-    - an observer frame on the end body whose relative transform should be used as the
-      end-effector offset.
+    If no explicit ``ee_offset`` is provided, the chain uses
+    ``articulation.cfg.ee_frame_name`` when available to derive the local end-effector
+    offset from an existing observer frame in the OpenPLX model.
 
     Example:
         In an articulation config:
@@ -30,7 +30,6 @@ class KinematicChain:
             kinematic_chain = KinematicChainCfg(
                 base_body="panda_link0",
                 end_body="panda_hand",
-                offset_from_observer="ee_frame",
             )
 
         Access the underlying AGX chain through :attr:`chain`.
@@ -84,17 +83,16 @@ def _get_end_effector_offset(
     end: agx.RigidBody,
     cfg: KinematicChainCfg,
 ) -> agx.AffineMatrix4x4:
-
-    if cfg.offset_from_observer is not None:
-        observer = articulation.get_observer_frame(f"{cfg.end_body}.{cfg.offset_from_observer}")
-        observer_world_transform = observer.getFrame().getMatrix()
-        end_world_transform = end.getFrame().getMatrix()
-        return observer_world_transform * end_world_transform.inverse()
-
     if cfg.ee_offset is not None:
         return agx.AffineMatrix4x4(
             agx.Quat(*cfg.ee_offset.rot),
             agx.Vec3(*cfg.ee_offset.pos),
         )
+
+    if articulation.cfg.ee_frame_name is not None:
+        observer = articulation.get_observer_frame(articulation.cfg.ee_frame_name)
+        observer_world_transform = observer.getFrame().getMatrix()
+        end_world_transform = end.getFrame().getMatrix()
+        return observer_world_transform * end_world_transform.inverse()
 
     return agx.AffineMatrix4x4()

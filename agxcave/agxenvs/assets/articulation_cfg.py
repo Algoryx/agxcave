@@ -41,6 +41,9 @@ class ArticulationCfg(AssetBaseCfg):
     plx_model_name: str = MISSING
     plx_cfg: OpenplxCfg = MISSING
 
+    ee_frame_name: str | None = None
+    """Optional observer frame used as the articulation end-effector frame."""
+
     joint_names: tuple[str, ...] = ()
 
     init_state: InitialStateCfg = InitialStateCfg()

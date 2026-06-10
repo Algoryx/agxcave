@@ -29,14 +29,3 @@ class KinematicChainCfg:
     end_body: str = MISSING
 
     ee_offset: OffsetCfg | None = None
-
-    offset_from_observer: str | None = None
-    """Name of an observer frame on ``end_body`` used to compute the local end-effector offset.
-    This typically comes from an OpenPLX MateConnector with ``.agx_observer_frame: true``."""
-
-    def __post_init__(self):
-        if self.ee_offset is not None and self.offset_from_observer is not None:
-            raise ValueError(
-                "KinematicChainCfg accepts only one offset definition: "
-                "set either `ee_offset` or `offset_from_observer`, not both."
-            )
