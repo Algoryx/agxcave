@@ -33,6 +33,12 @@ PlxPandaWithTool is panda_with_tool.panda:
         min_effort: -10
         max_effort: 10
 
+    panda_hand:
+        ee_frame is Physics3D.Interactions.MateConnector:
+            .agx_observer_frame: true
+            normal: {1, 0, 0}
+            position: {0, 0, 0.1034}
+
     panda_link7.panda_joint8_mc.position: {0,0,0.105}
 
 trait PandaInitialJointStates:

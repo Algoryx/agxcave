@@ -4,6 +4,7 @@ from typing import TYPE_CHECKING
 from abc import ABC, abstractmethod
 
 import agx
+from agxPythonModules.utils.environment import simulation
 
 if TYPE_CHECKING:
     from .asset_cfg import AssetBaseCfg
@@ -15,6 +16,7 @@ class AssetBase(ABC):
     """
 
     def __init__(self, cfg: AssetBaseCfg):
+        self.sim = simulation()
         self.cfg = cfg
         # in actual code you'd defer initialize until the mesh stage,
         # but here we just call the stub immediately:
@@ -37,7 +39,7 @@ class AssetBase(ABC):
     def _get_spawn_transform(self):
         """Build an AffineMatrix4x4 from cfg.init_state."""
         pos = agx.Vec3(*self.cfg.init_state.pos)
-        # AGX Quat expects (w,x,y,z)
+        # AGX Quat expects (x,y,z,w)
         rot = agx.Quat(
             self.cfg.init_state.rot[0],
             self.cfg.init_state.rot[1],

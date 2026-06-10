@@ -5,6 +5,7 @@ from agxcave.agxenvs.utils.configclass import configclass
 from agxcave.agxenvs.assets.openplx_cfg import OpenplxCfg
 from agxcave.agxenvs.common import ViewerCfg
 from agxcave.agxenvs.assets import ArticulationCfg
+from agxcave.agxenvs.assets import KinematicChainCfg
 import agxcave.agxenvs.scene.materials.contact_material_cfg as cm_cfg
 from agxcave.agxenvs.assets.KomatsuExcavator.komatsu_excavator import (
     KomatsuExcavator,
@@ -109,6 +110,12 @@ class KomatsuExcavatorCfg(ArticulationCfg):
             max_delay=0,
         ),
     }
+
+    kinematic_chain = KinematicChainCfg(
+        base_body="UnderCarriage",
+        end_body="Bucket",
+        offset_from_observer="G_ObserverBucketEdge",
+    )
 
     # Polynomial coefficients for kinematic mapping from hinge angle -> prismatic position.
     # Only active when use_kinematic_mapping is true and model is PrismaticVelocityExcavator.

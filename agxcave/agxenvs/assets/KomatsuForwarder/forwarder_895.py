@@ -8,9 +8,8 @@ import numpy as np
 import agx
 import agxOSG
 import agxSDK
-import agxOpenPLX
 
-from agxPythonModules.utils.environment import application, root
+from agxPythonModules.utils.environment import root
 from agxPythonModules.tools.read_file import SimulationFile
 
 from agxcave.agxenvs.assets.articulation import Articulation, EndEffector
@@ -18,7 +17,6 @@ from agxcave.agxenvs.assets.articulation import reset_bodies, reset_constraints
 from agxcave.agxenvs.assets.KomatsuForwarder.wheel_bogie import WheelBogie
 from agxcave.agxenvs.assets.inertial_measurement_unit import InertialMeasurementUnit
 from agxcave.agxenvs.assets.KomatsuForwarder.engine_control import EngineControl
-from agxcave.agxenvs.control import JointInterface
 
 
 if TYPE_CHECKING:
@@ -38,7 +36,6 @@ class Forwarder895(Articulation):
     """
 
     cfg: KomatsuForwarderCfg
-    joint_interface: JointInterface
     materials: Dict[str, agx.Material]
     bogies: list[WheelBogie]
     tool: EndEffector
@@ -47,36 +44,20 @@ class Forwarder895(Articulation):
         super().__init__(cfg)
 
     def _initialize_impl(self):
-        opt_params = agxOpenPLX.OptParams().withModelName(self.cfg.plx_model_name)
-        self._openplx_result = application().loadOpenPlxFile(str(self.cfg.plx_cfg.model_path), root(), opt_params)
-        self._assembly = self._openplx_result.assembly().get()  # type: ignore
-
-        self.joint_interface = JointInterface(self)
 
         positions = ["fl", "fr", "rl", "rr"]
         self.bogies = [WheelBogie(p, self.cfg.plx_model_name, self._assembly) for p in positions]
 
         front_frame = self._assembly.getRigidBody(self.cfg.plx_model_name + ".FrontFrame")
-        # Transform of front_frame is a bit twisted for some reason, this is the transform needed to
-        # get the observer frame straight
+        # Transform of front_frame is a bit twisted for some reason, transform  to get the observer frame straight
+        # fmt: off
         transform = agx.AffineMatrix4x4(
-            0.997841,
-            0.0631858,
-            -0.0179085,
-            0.0,
-            -0.00855103,
-            -0.145365,
-            -0.989341,
-            0.0,
-            -0.0651156,
-            0.987358,
-            -0.144511,
-            0.0,
-            0.0,
-            0.0,
-            0.0,
-            1.0,
+            0.997841,    0.0631858, -0.0179085, 0.0,
+           -0.00855103, -0.145365,  -0.989341,  0.0,
+           -0.0651156,   0.987358,  -0.144511,  0.0,
+            0.0,          0.0,        0.0,       1.0,
         )
+        # fmt: on
         self.observer = agx.ObserverFrame("front_frame_observer", front_frame, transform)
         self.sim.add(self.observer)
         self.imu = InertialMeasurementUnit(self.observer, agx.EulerAngles(0, 0, -np.pi / 2, agx.EulerConvention.ZYXr))

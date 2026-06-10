@@ -1,6 +1,3 @@
-# Viktor Wiberg | viktor.wiberg@algoryx.com
-# Karam Daaboul | daaboul@fzi.de
-
 from __future__ import annotations
 
 import os
@@ -15,17 +12,14 @@ from numpy.polynomial import polynomial as poly
 import agx
 import agxIO
 import agxOSG
-import agxModel
 import agxControl
 import agxVehicle
-import agxOpenPLX
 
 from agxPythonModules.utils.environment import simulation, application, root
 from agxcave.agxenvs.assets.articulation import Articulation, EndEffector
 from agxcave.agxenvs.assets.articulation import reset_bodies, reset_constraints
+from agxcave.agxenvs.assets import KinematicChain
 from agxcave.agxenvs.assets.inertial_measurement_unit import InertialMeasurementUnit
-from agxcave.agxenvs.control import JointInterface
-
 
 if TYPE_CHECKING:
     from agxcave.agxenvs.assets.KomatsuExcavator.komatsu_excavator_cfg import KomatsuExcavatorCfg
@@ -42,26 +36,18 @@ class Kinematics:
 
 class KomatsuExcavator(Articulation):
     cfg: KomatsuExcavatorCfg
-    joint_interface: JointInterface
     bucket_body: agx.RigidBody
     materials: dict[str, agx.Material]
     tracks: list
     lateral_track_distance: float
     tool: EndEffector
+    kinematic_chain: KinematicChain
 
     def __init__(self, cfg: KomatsuExcavatorCfg):
         super().__init__(cfg)
 
     def _initialize_impl(self):
         self._register_asset_file_paths()  # Let's agx find textures in added path
-
-        # Load OpenPLX scene
-        opt_params = agxOpenPLX.OptParams().withModelName(self.cfg.plx_model_name)
-        self._openplx_result = application().loadOpenPlxFile(str(self.cfg.plx_cfg.model_path), root(), opt_params)
-        self._assembly = self._openplx_result.assembly().get()  # type: ignore
-
-        # Joint interface handles all the actuated joints and their signals
-        self.joint_interface = JointInterface(self)
 
         # Reference body for reconfiguration and bucket for convenience
         self.ref_body = self._assembly.getRigidBody(f"{self.cfg.plx_model_name}.Body")  # type: ignore
@@ -72,7 +58,9 @@ class KomatsuExcavator(Articulation):
         self.tracks = self._setup_tracks()
         self.track_width = self._resolve_lateral_track_distance()
         self.steering_info = self._set_steering_info(self.track_width)
-        self.kinematic_chain = self._create_chain()
+
+        assert self.cfg.kinematic_chain is not None
+        self.kinematic_chain = KinematicChain(self, self.cfg.kinematic_chain)
 
         # Cache constraints, bodies and transforms
         self._bodies = self._collect_bodies()
@@ -217,22 +205,6 @@ class KomatsuExcavator(Articulation):
             pp_frame,
             track_to_track_m,
         )
-
-    def _create_chain(self) -> agxModel.SerialKinematicChain:
-        sim = simulation()
-        under_carriage = sim.getRigidBody(f"{self.cfg.plx_model_name}.UnderCarriage")
-        plate = sim.getRigidBody(f"{self.cfg.plx_model_name}.TiltRotAttachmentPlate")
-        teeth = sim.getObserverFrame(f"{self.cfg.plx_model_name}.Bucket.G_ObserverBucketEdge")
-        last_link = sim.getRigidBody(f"{self.cfg.plx_model_name}.Bucket")
-
-        assert all([under_carriage, plate, teeth, last_link]), "unable to find all object to create chain"
-
-        teeth_world_transform = teeth.getFrame().getMatrix()  # type: ignore
-        last_link_world_transform = last_link.getFrame().getMatrix()  # type: ignore
-        last_link_inv = last_link_world_transform.inverse()
-        offset = teeth_world_transform * last_link_inv
-
-        return agxModel.SerialKinematicChain(sim, under_carriage, last_link, offset)
 
     def _setup_tracks(self):
         """

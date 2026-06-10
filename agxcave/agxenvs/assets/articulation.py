@@ -10,14 +10,13 @@ import agxSDK
 import agxPowerLine
 import agxOpenPLX
 
-from agxPythonModules.utils.environment import simulation, root
+from agxPythonModules.utils.environment import simulation, root, application
 from agxcave.agxenvs.assets.asset_base import AssetBase
 from agxcave.agxenvs.scene.materials.material import apply_material
-
+from agxcave.agxenvs.control import JointInterface
 
 if TYPE_CHECKING:
     from .articulation_cfg import ArticulationCfg
-    from agxcave.agxenvs.control import JointInterface
 
 logger = logging.getLogger(__name__)
 
@@ -40,21 +39,29 @@ class Articulation(AssetBase):
     _bodies: list
     _body_transforms: list
     _assembly_transform: agx.AffineMatrix4x4
-    _rr: agxUtil.ReconfigureRequest
 
     def __init__(self, cfg: ArticulationCfg):
-        # simulation handle
-        self.sim = simulation()
+        super().__init__(cfg)
+
+    def _initialize_impl(self):
+        # Load OpenPLX scene
+        opt_params = agxOpenPLX.OptParams().withModelName(self.cfg.plx_model_name)
+        self._openplx_result = application().loadOpenPlxFile(str(self.cfg.plx_cfg.model_path), root(), opt_params)
+        self._assembly = self._openplx_result.assembly().get()  # type: ignore
+
+        # Joint interface handles all the actuated joints and their signals
+        self.joint_interface = JointInterface(self)
+
+        # class for transforming constrained bodies according to joint angles
+        self._rr = agxUtil.ReconfigureRequest()
+
+
         self.tool: agx.RigidBody | EndEffector | None = None
         self.materials: dict[str, agx.Material] = {}
         self._merged_body: agx.MergedBody | None = None
 
-        # class for transforming constrained bodies according to joint angles
-        self._rr = agxUtil.ReconfigureRequest()
-        super().__init__(cfg)
 
-    def _initialize_impl(self):
-        raise NotImplementedError
+
 
     def set_joint_position_target(self, target: dict[str, float]) -> None:
         self.joint_interface.set_position_target(target)
