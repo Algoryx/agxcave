@@ -4,6 +4,7 @@ from agxcave.agxenvs.control.controllers import JointControllerBaseCfg
 
 from .asset_cfg import AssetBaseCfg
 from .articulation import Articulation
+from .kinematic_chain_cfg import KinematicChainCfg
 
 
 @configclass
@@ -38,9 +39,13 @@ class ArticulationCfg(AssetBaseCfg):
     plx_model_name: str = MISSING
     plx_cfg: OpenplxCfg = MISSING
 
-    # joint names & defaults
+    ee_frame_name: str | None = None
+    """Optional mate connector (observer frame) used as the articulation end-effector frame."""
+
     joint_names: tuple[str, ...] = ()
 
     init_state: InitialStateCfg = InitialStateCfg()
 
     controllers: dict[str, JointControllerBaseCfg] = MISSING
+
+    kinematic_chain: KinematicChainCfg | None = None
