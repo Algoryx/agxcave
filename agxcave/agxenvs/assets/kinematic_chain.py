@@ -19,7 +19,7 @@ class KinematicChain:
 
     If no explicit ``ee_offset`` is provided, the chain uses
     ``articulation.cfg.ee_frame_name`` when available to derive the local end-effector
-    offset from an existing observer frame in the OpenPLX model.
+    offset from an existing mate connector (observer frame) in the OpenPLX model.
 
     Example:
         In an articulation config:
