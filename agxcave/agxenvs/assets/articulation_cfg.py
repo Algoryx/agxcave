@@ -6,7 +6,7 @@ from agxcave.agxenvs.control.controllers import JointControllerBaseCfg
 
 from .asset_cfg import AssetBaseCfg
 from .articulation import Articulation
-from .kinematics_cfg import KinematicChainCfg
+from .kinematic_chain_cfg import KinematicChainCfg
 
 
 @configclass

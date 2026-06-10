@@ -2,7 +2,8 @@ from dataclasses import MISSING
 
 from agxcave.agxenvs.utils.configclass import configclass
 
-from .kinematics import KinematicChain
+from .kinematic_chain import KinematicChain
+
 
 @configclass
 class KinematicChainCfg:
