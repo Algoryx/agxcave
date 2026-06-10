@@ -16,6 +16,9 @@ from agxcave.agxenvs.terrains.artificial_terrains_cfg import MountansInHorizonCf
 from agxcave.agxenvs.scene.materials.contact_material_cfg import (
     TOOL_TERRAIN_CFG,
     TOOL_PARTICLE_CFG,
+)
+from agxcave.agxenvs.assets.KomatsuExcavator.komatsu_excavator_cfg import (
+    # KOMATSU_EXCAVATOR_CFG,
     TRACK_TERRAIN_CFG,
 )
 from agxcave.agxenvs.scene import InteractiveSceneCfg
@@ -68,7 +71,12 @@ def build_scene():
 
     robot: KomatsuExcavator = scene.get_asset("robot")  # type: ignore
 
-    _ = GamepadControl(robot)
+    slew_hinge_joint = robot.joint_interface.joints["slew_hinge_joint"]
+    robot.set_joint_positions({slew_hinge_joint.name: 0.1})
+    # robot.cache_body_transforms()
+    # robot.reset()
+
+    # _ = GamepadControl(robot)
 
 
 if __name__ == "__main__":
