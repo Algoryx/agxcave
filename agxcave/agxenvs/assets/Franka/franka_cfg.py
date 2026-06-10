@@ -23,7 +23,7 @@ class FrankaPandaCfg(ArticulationCfg):
     class_type: ClassVar[type[FrankaPanda]] = FrankaPanda
 
     # Related to the OpenPLX model.
-    plx_model_name: PandaControlModels = "PlxPandaWithToolPositionControl"
+    model_name: PandaControlModels = "PlxPandaWithToolPositionControl"
     joint_names: tuple[str, ...] = (
         "panda_joint1",
         "panda_joint2",
