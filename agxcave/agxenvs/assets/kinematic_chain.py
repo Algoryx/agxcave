@@ -42,7 +42,7 @@ class KinematicChain:
         cfg: KinematicChainCfg,
     ) -> None:
         self._cfg = cfg
-        self._chain = _create_chain(articulation, cfg)
+        self._chain = _create_agx_serial_chain(articulation, cfg)
 
     @property
     def cfg(self) -> KinematicChainCfg:
@@ -53,21 +53,15 @@ class KinematicChain:
         return self._chain
 
 
-def _create_chain(
+def _create_agx_serial_chain(
     articulation: Articulation,
     cfg: KinematicChainCfg,
 ) -> agxModel.SerialKinematicChain:
     prefix = articulation.cfg.plx_model_name
     assembly = articulation.assembly
 
-    base = _get_rigid_body(
-        assembly,
-        f"{prefix}.{cfg.base_body}",
-    )
-    end = _get_rigid_body(
-        assembly,
-        f"{prefix}.{cfg.end_body}",
-    )
+    base = articulation.get_rigid_body(f"{prefix}.{cfg.base_body}")
+    end = articulation.get_rigid_body(f"{prefix}.{cfg.end_body}")
 
     end_effector_offset = _get_end_effector_offset(
         assembly=assembly,
@@ -87,19 +81,6 @@ def _create_chain(
         raise RuntimeError(f"Failed to create kinematic chain: base={base.getName()!r}, end={end.getName()!r}.")
 
     return chain
-
-
-def _get_rigid_body(
-    assembly: agxSDK.Assembly,
-    name: str,
-) -> agx.RigidBody:
-    body = assembly.getRigidBody(name)
-
-    if body is None:
-        raise RuntimeError(f"Failed to create kinematic chain: body {name!r} not found in assembly.")
-
-    return body
-
 
 def _get_end_effector_offset(
     assembly: agxSDK.Assembly,
