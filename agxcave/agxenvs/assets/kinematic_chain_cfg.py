@@ -31,7 +31,8 @@ class KinematicChainCfg:
     ee_offset: OffsetCfg | None = None
 
     offset_from_observer: str | None = None
-    """Compute the local end-effector offset from an already existing observer frame"""
+    """Name of an observer frame on ``end_body`` used to compute the local end-effector offset.
+    This typically comes from an OpenPLX MateConnector with ``.agx_observer_frame: true``."""
 
     def __post_init__(self):
         if self.ee_offset is not None and self.offset_from_observer is not None:
