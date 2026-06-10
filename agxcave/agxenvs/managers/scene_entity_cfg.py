@@ -1,8 +1,9 @@
 # Karam Daaboul | daaboul@fzi.de
 # Inspired by IsaacLab: https://github.com/isaac-sim/IsaacLab
 
-from dataclasses import field, MISSING
-from agxcave.agxenvs.utils.configclass import configclass
+from dataclasses import field
+
+from agxcave.agxenvs.utils.configclass import MISSING, configclass
 
 
 @configclass

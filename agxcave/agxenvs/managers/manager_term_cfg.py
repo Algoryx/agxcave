@@ -3,12 +3,11 @@
 
 from __future__ import annotations
 
-from dataclasses import MISSING
 from typing import Any, Callable, Optional, TYPE_CHECKING
 
 import torch
 
-from agxcave.agxenvs.utils.configclass import configclass
+from agxcave.agxenvs.utils.configclass import MISSING, configclass
 from agxcave.agxenvs.utils.noise import NoiseCfg
 
 if TYPE_CHECKING:

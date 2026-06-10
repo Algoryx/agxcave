@@ -1,7 +1,7 @@
 from pathlib import Path
 from typing import Protocol
-from dataclasses import dataclass, MISSING
-from agxcave.agxenvs.utils.configclass import configclass
+from dataclasses import dataclass
+from agxcave.agxenvs.utils.configclass import MISSING, configclass
 
 
 class BundleReadMode(Protocol):
