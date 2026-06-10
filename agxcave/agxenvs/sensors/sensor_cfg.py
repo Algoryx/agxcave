@@ -1,7 +1,6 @@
 from __future__ import annotations
 
-from dataclasses import MISSING
-from agxcave.agxenvs.utils.configclass import configclass
+from agxcave.agxenvs.utils.configclass import MISSING, configclass
 
 from .sensor import Sensor
 

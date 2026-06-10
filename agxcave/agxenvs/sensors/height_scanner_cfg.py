@@ -1,9 +1,8 @@
 # Viktor Wiberg | viktor.wiberg@algoryx.com
 
 from typing import Tuple, Literal
-from dataclasses import MISSING
 
-from agxcave.agxenvs.utils.configclass import configclass
+from agxcave.agxenvs.utils.configclass import MISSING, configclass
 from agxcave.agxenvs.sensors import SensorCfg
 from .height_scanner import HeightScanner
 

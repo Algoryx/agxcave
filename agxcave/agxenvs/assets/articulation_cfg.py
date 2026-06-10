@@ -1,6 +1,4 @@
-from dataclasses import MISSING, _MISSING_TYPE
-
-from agxcave.agxenvs.utils.configclass import configclass
+from agxcave.agxenvs.utils.configclass import MISSING, configclass
 from agxcave.agxenvs.assets.openplx_cfg import OpenplxCfg
 from agxcave.agxenvs.control.controllers import JointControllerBaseCfg
 
@@ -35,7 +33,7 @@ class ArticulationCfg(AssetBaseCfg):
         rebind: bool = False
         """If true, use this 'state' as the zero reference for the constraints """
 
-    class_type: type | _MISSING_TYPE = Articulation
+    class_type: type = Articulation
 
     plx_model_name: str = MISSING
     plx_cfg: OpenplxCfg = MISSING
