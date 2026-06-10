@@ -57,15 +57,11 @@ def _create_agx_serial_chain(
     articulation: Articulation,
     cfg: KinematicChainCfg,
 ) -> agxModel.SerialKinematicChain:
-    prefix = articulation.cfg.plx_model_name
-    assembly = articulation.assembly
-
-    base = articulation.get_rigid_body(f"{prefix}.{cfg.base_body}")
-    end = articulation.get_rigid_body(f"{prefix}.{cfg.end_body}")
+    base = articulation.get_rigid_body(cfg.base_body)
+    end = articulation.get_rigid_body(cfg.end_body)
 
     end_effector_offset = _get_end_effector_offset(
-        assembly=assembly,
-        prefix=prefix,
+        articulation=articulation,
         end=end,
         cfg=cfg,
     )
@@ -82,47 +78,23 @@ def _create_agx_serial_chain(
 
     return chain
 
+
 def _get_end_effector_offset(
-    assembly: agxSDK.Assembly,
-    prefix: str,
+    articulation: Articulation,
     end: agx.RigidBody,
     cfg: KinematicChainCfg,
 ) -> agx.AffineMatrix4x4:
-    if cfg.offset_from_observer is not None:
-        observer_name = f"{prefix}.{cfg.end_body}.{cfg.offset_from_observer}"
 
-        return _get_offset_from_observer(
-            assembly=assembly,
-            observer_name=observer_name,
-            end=end,
-        )
+    if cfg.offset_from_observer is not None:
+        observer = articulation.get_observer_frame(f"{cfg.end_body}.{cfg.offset_from_observer}")
+        observer_world_transform = observer.getFrame().getMatrix()
+        end_world_transform = end.getFrame().getMatrix()
+        return observer_world_transform * end_world_transform.inverse()
 
     if cfg.ee_offset is not None:
-        return _get_offset_from_cfg(cfg.ee_offset)
+        return agx.AffineMatrix4x4(
+            agx.Quat(*cfg.ee_offset.rot),
+            agx.Vec3(*cfg.ee_offset.pos),
+        )
 
     return agx.AffineMatrix4x4()
-
-
-def _get_offset_from_observer(
-    assembly: agxSDK.Assembly,
-    observer_name: str,
-    end: agx.RigidBody,
-) -> agx.AffineMatrix4x4:
-    observer = assembly.getObserverFrame(observer_name)
-
-    if observer is None:
-        raise RuntimeError(f"Failed to create kinematic chain: observer frame {observer_name!r} not found in assembly.")
-
-    observer_world_transform = observer.getFrame().getMatrix()
-    end_world_transform = end.getFrame().getMatrix()
-
-    return observer_world_transform * end_world_transform.inverse()
-
-
-def _get_offset_from_cfg(
-    ee_offset: KinematicChainCfg.OffsetCfg,
-) -> agx.AffineMatrix4x4:
-    return agx.AffineMatrix4x4(
-        agx.Quat(*ee_offset.rot),
-        agx.Vec3(*ee_offset.pos),
-    )
