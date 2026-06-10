@@ -74,6 +74,12 @@ class Articulation(AssetBase):
     def assembly(self) -> agxSDK.Assembly:
         return self._assembly
 
+    def get_rigid_body(self, name: str) -> agx.RigidBody:
+        body = self._assembly.getRigidBody(f"{self.cfg.plx_model_name}.{name}")
+        if body is None:
+            raise RuntimeError(f"Rigid body {self.cfg.plx_model_name}.{name!s} not found in assembly.")
+        return body
+
     def get_material(self, ref: str | None = None) -> agx.Material:
         assert ref is not None
         return self.materials[ref]

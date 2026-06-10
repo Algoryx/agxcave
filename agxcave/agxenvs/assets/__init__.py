@@ -23,4 +23,4 @@ from .rigid_body_collection import RigidBodyCollection
 from .brick_wall.brick_wall_cfg import BrickWallCfg
 from .brick_wall.brick_wall import BrickWall
 from .kinematic_chain_cfg import KinematicChainCfg
-from .kinematics import KinematicChain
+from .kinematic_chain import KinematicChain
