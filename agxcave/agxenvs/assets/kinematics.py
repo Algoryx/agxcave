@@ -12,6 +12,30 @@ if TYPE_CHECKING:
 
 
 class KinematicChain:
+    """Wrapper around ``agxModel.SerialKinematicChain`` for articulated assets.
+
+    The chain is constructed from an :class:`Articulation` instance together with a
+    :class:`KinematicChainCfg`. The configuration specifies the base and end body,
+    and optionally either:
+
+    - a fixed end-effector offset relative to the end body, or
+    - an observer frame on the end body whose relative transform should be used as the
+      end-effector offset.
+
+    Example:
+        In an articulation config:
+
+        .. code-block:: python
+
+            kinematic_chain = KinematicChainCfg(
+                base_body="panda_link0",
+                end_body="panda_hand",
+                offset_from_observer="ee_frame",
+            )
+
+        Access the underlying AGX chain through :attr:`chain`.
+    """
+
     def __init__(
         self,
         articulation: Articulation,
