@@ -68,7 +68,7 @@ def build_scene():
 
     robot: KomatsuExcavator = scene.get_asset("robot")  # type: ignore
 
-    # _ = GamepadControl(robot)
+    _ = GamepadControl(robot)
 
 
 if __name__ == "__main__":

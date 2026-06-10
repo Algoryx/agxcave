@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 from typing import TYPE_CHECKING
-from dataclasses import _MISSING_TYPE
 from abc import ABC, abstractmethod
 
 import agx
@@ -161,7 +160,7 @@ class MeshRigidBody(RigidBody):
     def _build_geometry(self) -> agxCollide.Geometry:
         mesh_file = self.cfg.mesh_file
         visual_mesh_file = self.cfg.visual_mesh_file if self.cfg.visual_mesh_file else mesh_file
-        if mesh_file is None or isinstance(mesh_file, _MISSING_TYPE) or mesh_file is MISSING:
+        if mesh_file is None or mesh_file is MISSING:
             raise ValueError("MeshRigidBody requires mesh_file to be set.")
         mesh_shape = self._build_trimesh_shape(mesh_file, visual_mesh_file, self.cfg.scale)
         return agxCollide.Geometry(mesh_shape)

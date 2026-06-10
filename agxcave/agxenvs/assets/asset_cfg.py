@@ -2,8 +2,6 @@
 # Viktor Wiberg | viktor.wiberg@algoryx.com
 # Inspired by IsaacLab: https://github.com/isaac-sim/IsaacLab
 
-from dataclasses import _MISSING_TYPE
-
 from agxcave.agxenvs.utils.configclass import MISSING, configclass
 from agxcave.agxenvs.assets.mesh_object import MeshObject
 
@@ -15,7 +13,7 @@ class AssetBaseCfg:
     """
 
     # must point to your Python class that spawns it
-    class_type: type | _MISSING_TYPE = MISSING
+    class_type: type = MISSING
 
     name: str | None = None
 
@@ -37,7 +35,7 @@ class AssetBaseCfg:
 class MeshObjectCfg(AssetBaseCfg):
     """Config for any convex-mesh rigid object."""
 
-    mesh_file: str | _MISSING_TYPE = MISSING
+    mesh_file: str = MISSING
     """Path to the .obj/.ply/.stl file defining this body."""
 
     scale: tuple[float, float, float] = (1.0, 1.0, 1.0)
@@ -46,7 +44,7 @@ class MeshObjectCfg(AssetBaseCfg):
     density: float = 1000.0
     """Material density (kg/m³)."""
 
-    class_type: type | _MISSING_TYPE = MeshObject
+    class_type: type = MeshObject
     """Points the spawner to our MeshObject class."""
 
     color: tuple[float, float, float] = (0.7, 0.7, 0.7)

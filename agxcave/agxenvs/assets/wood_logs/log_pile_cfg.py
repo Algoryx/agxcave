@@ -1,5 +1,4 @@
 from typing import Sequence
-from dataclasses import _MISSING_TYPE
 import numpy as np
 
 from agxcave.agxenvs.utils.configclass import MISSING, configclass
@@ -13,7 +12,7 @@ from .wood_log import Log
 
 @configclass
 class WoodLogCfg(RigidBodyCfg):
-    class_type: type | _MISSING_TYPE = Log
+    class_type: type = Log
     diameter: float = 0.4
     length: float = 5.5
     num_boxes: int | None = None
@@ -27,8 +26,8 @@ class WoodLogCfg(RigidBodyCfg):
 
 @configclass
 class LogPileCfg(RigidBodyCollectionCfg):
-    class_type: type | _MISSING_TYPE = Pile
-    wood_log_cfg: WoodLogCfg | _MISSING_TYPE = MISSING
+    class_type: type = Pile
+    wood_log_cfg: WoodLogCfg = MISSING
 
     num_logs: int = 3
     yaw: float = 0.5 * np.pi
