@@ -77,11 +77,7 @@ class FrankaPandaCfg(ArticulationCfg):
         "panda_finger_joint2": MimicJointControllerCfg(mimic="panda_finger_joint1"),
     }
 
-    kinematic_chain = KinematicChainCfg(
-        base_body="panda_link0",
-        end_body="panda_hand",
-        offset_from_observer="ee_frame"
-    )
+    kinematic_chain = KinematicChainCfg(base_body="panda_link0", end_body="panda_hand", offset_from_observer="ee_frame")
 
     def set_model(self, model_name: PandaControlModels) -> None:
         self.plx_model_name = model_name
