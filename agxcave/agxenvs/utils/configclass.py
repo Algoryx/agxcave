@@ -142,7 +142,7 @@ def _update_class_from_dict(obj, data: dict[str, Any]) -> None:
     update_class_from_dict(obj, data, _ns="")
 
 
-def _replace_class_with_kwargs(obj: object, **kwargs: Any) -> Any:
+def _replace_class_with_kwargs(obj: object, **kwargs: Any) -> object:
     """Return a new object replacing specified fields with new values.
 
     This is especially useful for frozen classes.  Example usage:
