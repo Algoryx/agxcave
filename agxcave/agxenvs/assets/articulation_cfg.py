@@ -42,7 +42,7 @@ class ArticulationCfg(AssetBaseCfg):
     plx_cfg: OpenplxCfg = MISSING
 
     ee_frame_name: str | None = None
-    """Optional observer frame used as the articulation end-effector frame."""
+    """Optional mate connector (observer frame) used as the articulation end-effector frame."""
 
     joint_names: tuple[str, ...] = ()
 
