@@ -104,7 +104,7 @@ class Forwarder895(Articulation):
                 rebind=self.cfg.init_state.rebind,
             )
 
-        self.cache_body_transforms()
+        self._cache_body_transforms()
 
     def reset(self):
         reset_bodies(self._bodies, self._body_transforms)

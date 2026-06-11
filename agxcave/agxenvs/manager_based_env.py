@@ -7,6 +7,7 @@ from __future__ import annotations
 from typing import Optional
 import logging
 
+import agxSDK
 import gymnasium as gym
 import numpy as np
 import torch
@@ -54,7 +55,7 @@ class ManagerBasedEnv(gym.Env):
 
         # SimulationContext constructor takes (SimulationCfg)
         self._sim_ctx = SimulationContext(cfg.sim, agx_args=kwargs.get("agx_args", None))
-        self.sim = self._sim_ctx.sim  # agxSDK.Simulation instance
+        self.sim: agxSDK.Simulation = self._sim_ctx.sim  # agxSDK.Simulation instance
         self.app = self._sim_ctx.app  # agxOSG.ExampleApplication or None
         self.root = self._sim_ctx.root
         # Build the scene under that same sim & app
