@@ -24,6 +24,7 @@ class KeyboardControl(TeleopDeviceBase):
         self._pressed = {j: False for j in self.cfg.joint_mappings}
         self._callbacks: dict[str, Callable] = {}
         self._terminate_episode = False
+        self._terminate_pressed = False
 
         # build "key → (joint, direction)" lookup
         bindings: dict[Union[int, str], tuple[str, float]] = {}
@@ -85,8 +86,9 @@ class KeyboardControl(TeleopDeviceBase):
             self.reset()  # avoid stale key states
 
     def _on_terminate_episode(self, evt) -> None:
-        if evt.down:
+        if evt.down and not self._terminate_pressed:
             self._terminate_episode = True
+        self._terminate_pressed = evt.down
 
     def should_terminate_episode(self) -> bool:
         """Check if episode termination was requested."""
