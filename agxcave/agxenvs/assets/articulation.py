@@ -4,6 +4,7 @@ import logging
 from typing import List, TYPE_CHECKING, Dict
 
 import agx
+import agxIO
 import agxUtil
 import agxOSG
 import agxSDK
@@ -14,6 +15,8 @@ from agxPythonModules.utils.environment import simulation, root, application
 from agxcave.agxenvs.assets.asset_base import AssetBase
 from agxcave.agxenvs.scene.materials.material import apply_material
 from agxcave.agxenvs.control import JointInterface
+
+from .kinematics import KinematicChain
 
 if TYPE_CHECKING:
     from .articulation_cfg import ArticulationCfg
@@ -39,29 +42,49 @@ class Articulation(AssetBase):
     _bodies: list
     _body_transforms: list
     _assembly_transform: agx.AffineMatrix4x4
+    kinematic_chain: KinematicChain | None
 
     def __init__(self, cfg: ArticulationCfg):
         super().__init__(cfg)
 
     def _initialize_impl(self):
+        cfg = self.cfg
+        self._register_asset_file_paths()  # Let's agx find textures in added path
+
         # Load OpenPLX scene
-        opt_params = agxOpenPLX.OptParams().withModelName(self.cfg.model_name)
-        self._openplx_result = application().loadOpenPlxFile(str(self.cfg.plx_cfg.model_path), root(), opt_params)
+        opt_params = agxOpenPLX.OptParams().withModelName(cfg.model_name)
+        self._openplx_result = application().loadOpenPlxFile(str(cfg.plx_cfg.model_path), root(), opt_params)
         self._assembly = self._openplx_result.assembly().get()  # type: ignore
 
         # Joint interface handles all the actuated joints and their signals
         self.joint_interface = JointInterface(self)
 
+        self.kinematic_chain = None
+        if cfg.kinematic_chain is not None:
+            self.kinematic_chain = KinematicChain(self, cfg.kinematic_chain)
+
+        # Cache constraints, bodies and transforms
+        self._bodies = self._collect_bodies()
+        self._constraints = self._collect_constraints()
+
+        self.ref_body = self._assembly.getRigidBody(f"{cfg.model_name}.{cfg.reference_body_name}")  # type: ignore
+        if self.ref_body is None:
+            raise RuntimeError(f"Reference body {cfg.model_name}.{cfg.reference_body_name!s} not found.")
+
         # class for transforming constrained bodies according to joint angles
         self._rr = agxUtil.ReconfigureRequest()
 
+        if self.cfg.init_state.joint_pos is not None:
+            self.set_joint_positions(
+                self.cfg.init_state.joint_pos,
+                rebind=self.cfg.init_state.rebind,
+            )
+        self.set_root_pose(self.cfg.init_state.pos, self.cfg.init_state.rot)
 
-        self.tool: agx.RigidBody | EndEffector | None = None
+        self._cache_body_transforms()
+
         self.materials: dict[str, agx.Material] = {}
         self._merged_body: agx.MergedBody | None = None
-
-
-
 
     def set_joint_position_target(self, target: dict[str, float]) -> None:
         self.joint_interface.set_position_target(target)
@@ -200,6 +223,12 @@ class Articulation(AssetBase):
                 continue
             spec.getMotor1D().setLockedAtZeroSpeed(enabled)
 
+    def _register_asset_file_paths(self) -> None:
+        """Register AGX search path needed by the .agx to load textures."""
+        file_paths = agxIO.Environment.instance().getFilePath()
+        asset_dir = self.cfg.plx_cfg.model_path.parent.parent
+        file_paths.addFilePath(str(asset_dir))
+
     def get_mass(self) -> float:
         mass = 0
         for body in self._bodies:
@@ -276,17 +305,15 @@ class Articulation(AssetBase):
         finally:
             col.remove(self._assembly)
 
-    def set_joint_effort_limits(
-        self,
-        joint_effort_limits: dict[str, tuple[float, float]],
-    ) -> None:
-        self.joint_interface.set_joint_effort_limits(joint_effort_limits)
-
     def reset(self):
-        """
-        Return the bodies/joints to their starting configuration.
-        """
-        raise NotImplementedError("Articulation subclasses must implement reset()")
+        reset_bodies(self._bodies, self._body_transforms)
+        reset_constraints(self._constraints, rebind=False)
+
+        self._assembly.setPosition(self._assembly_transform.getTranslate())
+        self._assembly.setRotation(self._assembly_transform.getRotate())
+
+        if self.cfg.init_state.joint_pos is not None:
+            self.joint_interface.set_position_target(self.cfg.init_state.joint_pos)
 
     @property
     def joint_names(self):

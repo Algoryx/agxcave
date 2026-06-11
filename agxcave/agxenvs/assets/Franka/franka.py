@@ -6,8 +6,6 @@ from typing import TYPE_CHECKING
 import agx
 
 from agxcave.agxenvs.assets.articulation import Articulation
-from agxcave.agxenvs.assets.articulation import reset_bodies, reset_constraints
-from agxcave.agxenvs.assets import KinematicChain
 from agxcave.agxenvs.scene.materials.material import apply_material
 
 if TYPE_CHECKING:
@@ -26,50 +24,21 @@ class FrankaPanda(Articulation):
     panda_hand: agx.RigidBody
     left_finger: agx.RigidBody
     right_finger: agx.RigidBody
-    kinematic_chain: KinematicChain
-
     def __init__(self, cfg: FrankaPandaCfg):
         super().__init__(cfg)
 
     def _initialize_impl(self) -> None:
-        self.ref_body = self._assembly.getRigidBody(f"{self.cfg.plx_model_name}.panda_link0")  # type: ignore
+        super()._initialize_impl()
+
         self.panda_hand = self._assembly.getRigidBody(f"{self.cfg.plx_model_name}.panda_hand")  # type: ignore
         self.right_finger = self._assembly.getRigidBody(f"{self.cfg.plx_model_name}.panda_rightfinger")  # type: ignore
         self.left_finger = self._assembly.getRigidBody(f"{self.cfg.plx_model_name}.panda_leftfinger")  # type: ignore
 
-        # set up end-effector frame and kinematic chain
-        if self.cfg.ee_frame_name is None:
-            raise RuntimeError("FrankaPandaCfg must define ee_frame_name.")
-        self.ee_frame = self.get_observer_frame(self.cfg.ee_frame_name)
+        self.ee_frame = self.sim.getObserverFrame(f"{self.cfg.plx_model_name}.panda_hand.ee_frame")  # type: ignore
+        if self.ee_frame is None:
+            raise RuntimeError("Observer frame, ee_frame, for panda hand not found in simulation.")
 
-        assert self.cfg.kinematic_chain is not None
-        self.kinematic_chain = KinematicChain(self, self.cfg.kinematic_chain)
-
-        self._bodies = self._collect_bodies()
-        self._constraints = self._collect_constraints()
-
-        if self.cfg.init_state.joint_pos is not None:
-            self.set_joint_positions(
-                self.cfg.init_state.joint_pos,
-                rebind=self.cfg.init_state.rebind,
-            )
-            self.joint_interface.set_position_target(self.cfg.init_state.joint_pos)
-            self.joint_interface.set_velocity_target(dict.fromkeys(self.joint_interface.controllers, 0.0))
-        self.set_root_pose(self.cfg.init_state.pos, self.cfg.init_state.rot)
-
-        self._cache_body_transforms()
         self.materials = self._setup_materials()
-
-    def reset(self) -> None:
-        reset_bodies(self._bodies, self._body_transforms)
-        reset_constraints(self._constraints, rebind=False)
-
-        self._assembly.setPosition(self._assembly_transform.getTranslate())
-        self._assembly.setRotation(self._assembly_transform.getRotate())
-
-        if self.cfg.init_state.joint_pos is not None:
-            self.joint_interface.set_position_target(self.cfg.init_state.joint_pos)
-        self.joint_interface.set_velocity_target(dict.fromkeys(self.joint_interface.controllers, 0.0))
 
     def _setup_materials(self) -> dict[str, agx.Material]:
         gripper_material = agx.Material(f"material_gripper_{self.cfg.model_name}")

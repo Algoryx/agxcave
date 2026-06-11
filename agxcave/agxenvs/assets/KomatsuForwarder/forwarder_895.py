@@ -44,6 +44,7 @@ class Forwarder895(Articulation):
         super().__init__(cfg)
 
     def _initialize_impl(self):
+        super()._initialize_impl()
 
         positions = ["fl", "fr", "rl", "rr"]
         self.bogies = [WheelBogie(p, self.cfg.model_name, self._assembly) for p in positions]
@@ -62,9 +63,7 @@ class Forwarder895(Articulation):
         self.sim.add(self.observer)
         self.imu = InertialMeasurementUnit(self.observer, agx.EulerAngles(0, 0, -np.pi / 2, agx.EulerConvention.ZYXr))
 
-        # Reference body for reconfiguration and bucket for convenience
-        self.ref_body = self._assembly.getRigidBody(f"{self.cfg.model_name}.FrontFrame")  # type: ignore
-        self.tool = EndEffector(f"{self.cfg.model_name}.Gripper", "gripper_material")
+        self.tool = EndEffector(f"{self.cfg.plx_model_name}.Gripper", "gripper_material")
 
         self.engine_control = EngineControl(self.joint_interface.signals, self.imu)
         self.sim.add(self.engine_control)
@@ -76,17 +75,8 @@ class Forwarder895(Articulation):
 
         self.materials = self._setup_materials()
 
-        # Cache constraints, bodies and transforms
-        self._bodies = list(self._assembly.getRigidBodies())  # type: ignore
-        self._constraints = list(self._assembly.getConstraints())  # type: ignore
-
-        if self.cfg.init_state.joint_pos is not None:
-            self.set_joint_positions(
-                self.cfg.init_state.joint_pos,
-                rebind=self.cfg.init_state.rebind,
-            )
-
-        self._cache_body_transforms()
+        self._bodies = self._collect_bodies()
+        self._constraints = self._collect_constraints()
 
     def reset(self):
         reset_bodies(self._bodies, self._body_transforms)
