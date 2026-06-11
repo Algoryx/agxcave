@@ -21,7 +21,6 @@ class MimicSpec:
     cfg: MimicJointControllerCfg
     joint: Joint
     signal_alias: str
-    command_mode: CommandMode
 
 
 def build_controllers(
@@ -48,7 +47,6 @@ def build_controllers(
                     cfg=controller_cfg,
                     joint=joint,
                     signal_alias=signal_alias,
-                    command_mode=command_mode,
                 )
             )
             continue
@@ -76,7 +74,6 @@ def _resolve_mimics(
             src_cfg_copy,
             mimic_spec.joint,
             mimic_spec.signal_alias,
-            mimic_spec.command_mode,
             src_controller,
         )
 

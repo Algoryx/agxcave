@@ -6,7 +6,6 @@ from agxcave.agxenvs.control.joint import Joint
 from .controller_base import JointControllerBase
 
 if TYPE_CHECKING:
-    from .controller_base import CommandMode
     from .controller_mimic_cfg import MimicJointControllerCfg
 
 
@@ -20,10 +19,9 @@ class MimicJointController(JointControllerBase):
         cfg: MimicJointControllerCfg,
         joint: Joint,
         signal_alias: str,
-        command_mode: CommandMode,
         source: JointControllerBase,
     ):
-        super().__init__(cfg, joint, signal_alias, command_mode)
+        super().__init__(cfg, joint, signal_alias, source.command_mode)
         self.source_controller = source
 
         self.joint.actuator_stiffness = source.joint.actuator_stiffness
