@@ -79,13 +79,7 @@ class Forwarder895(Articulation):
         self._constraints = self._collect_constraints()
 
     def reset(self):
-        reset_bodies(self._bodies, self._body_transforms)
-        reset_constraints(self._constraints, rebind=False)
-
-        # This is for the entire assembly relative to the world frame
-        self._assembly.setPosition(self._assembly_transform.getTranslate())
-        self._assembly.setRotation(self._assembly_transform.getRotate())
-
+        super().reset()
         # Take a few simulation steps to get in a relaxed state
         self._set_locked_at_zero_speed(True)
 
