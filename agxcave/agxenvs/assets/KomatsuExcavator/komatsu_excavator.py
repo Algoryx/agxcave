@@ -45,13 +45,13 @@ class KomatsuExcavator(Articulation):
     def _initialize_impl(self):
         super()._initialize_impl()
 
-        g_observer: agx.ObserverFrame = simulation().getObserver(f"{self.cfg.model_name}.Bucket.G_ObserverBucketEdge")  # type: ignore
+        g_observer = self.get_observer_frame("Bucket.G_ObserverBucketEdge")  # type: ignore
         self.tool = EndEffector(f"{self.cfg.model_name}.Bucket", "bucket_material", g_observer)
         self.tracks = self._setup_tracks()
         self.track_width = self._resolve_lateral_track_distance()
         self.steering_info = self._set_steering_info(self.track_width)
 
-        b1 = simulation().getObserver(f"{self.cfg.model_name}.Body.B1_ObserverBase")
+        b1 = self.get_observer_frame("Body.B1_ObserverBase")
         self.imu = InertialMeasurementUnit(b1)  # type: ignore
 
         self.materials = self._setup_materials()
@@ -140,12 +140,9 @@ class KomatsuExcavator(Articulation):
 
     def _resolve_lateral_track_distance(self) -> float:
         """Resolve center-to-track-middle from roller positions in undercarriage frame."""
-        uc = self._assembly.getRigidBody(f"{self.cfg.model_name}.UnderCarriage")
-        if uc is None:
-            raise RuntimeError("Failed to resolve undercarriage body for track distance.")
-
-        right_roller = self._assembly.getRigidBody(f"{self.cfg.model_name}.RightRoller4")
-        left_roller = self._assembly.getRigidBody(f"{self.cfg.model_name}.LeftRoller4")
+        uc = self.get_rigid_body("UnderCarriage")
+        right_roller = self.get_rigid_body("RightRoller4")
+        left_roller = self.get_rigid_body("LeftRoller4")
 
         frame = uc.getFrame()  # type: ignore
         right_local = frame.transformPointToLocal(right_roller.getPosition())  # type: ignore
@@ -156,8 +153,7 @@ class KomatsuExcavator(Articulation):
         self,
         track_to_track_m: float,
     ) -> agxControl.TrackedVehicleSteeringInformation:
-        under_carriage: agx.RigidBody | None = simulation().getRigidBody(f"{self.cfg.model_name}.UnderCarriage")  # type: ignore
-        assert under_carriage is not None
+        under_carriage = self.get_rigid_body("UnderCarriage")
 
         pp_frame = agx.Frame()
         pp_frame.setLocalRotate(agx.Quat())

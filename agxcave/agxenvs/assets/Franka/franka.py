@@ -31,13 +31,11 @@ class FrankaPanda(Articulation):
     def _initialize_impl(self) -> None:
         super()._initialize_impl()
 
-        self.panda_hand = self._assembly.getRigidBody(f"{self.cfg.model_name}.panda_hand")  # type: ignore
-        self.right_finger = self._assembly.getRigidBody(f"{self.cfg.model_name}.panda_rightfinger")  # type: ignore
-        self.left_finger = self._assembly.getRigidBody(f"{self.cfg.model_name}.panda_leftfinger")  # type: ignore
+        self.panda_hand = self.get_rigid_body("panda_hand")
+        self.right_finger = self.get_rigid_body("panda_rightfinger")
+        self.left_finger = self.get_rigid_body("panda_leftfinger")
 
-        self.ee_frame = self.sim.getObserverFrame(f"{self.cfg.model_name}.panda_hand.ee_frame")  # type: ignore
-        if self.ee_frame is None:
-            raise RuntimeError("Observer frame, ee_frame, for panda hand not found in simulation.")
+        self.ee_frame = self.get_observer_frame("panda_hand.ee_frame")
 
         self.materials = self._setup_materials()
 

@@ -48,7 +48,7 @@ class Forwarder895(Articulation):
         positions = ["fl", "fr", "rl", "rr"]
         self.bogies = [WheelBogie(p, self.cfg.model_name, self._assembly) for p in positions]
 
-        front_frame = self._assembly.getRigidBody(self.cfg.model_name + ".FrontFrame")
+        front_frame = self.get_rigid_body("FrontFrame")
         # Transform of front_frame is a bit twisted for some reason, this is the transform needed to
         # get the observer frame straight.
         # fmt:off
@@ -68,7 +68,7 @@ class Forwarder895(Articulation):
         self.engine_control = EngineControl(self.joint_interface.signals, self.imu)
         self.sim.add(self.engine_control)
 
-        self.rear_frame = self._assembly.getRigidBody(self.cfg.model_name + ".RearFrame")
+        self.rear_frame = self.get_rigid_body("RearFrame")
 
         self.loads = self.setup_load()
         self.remove_load()
