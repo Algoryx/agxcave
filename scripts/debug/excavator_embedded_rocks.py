@@ -76,7 +76,7 @@ def build_scene():
     # robot.cache_body_transforms()
     # robot.reset()
 
-    # _ = GamepadControl(robot)
+    _ = GamepadControl(robot)
 
 
 if __name__ == "__main__":

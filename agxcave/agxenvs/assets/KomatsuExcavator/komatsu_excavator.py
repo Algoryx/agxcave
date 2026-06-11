@@ -148,7 +148,6 @@ class KomatsuExcavator(Articulation):
         reset_bodies(self._bodies, self._body_transforms)
         reset_constraints(self._constraints, rebind=False)
 
-
         # This is for the entire assembly relative to the world frame
         self._assembly.setPosition(self._assembly_transform.getTranslate())
         self._assembly.setRotation(self._assembly_transform.getRotate())
@@ -265,7 +264,9 @@ class KomatsuExcavator(Articulation):
                 if old_gn:
                     old_gn.removeFromParents()
                 else:
-                    logger.warning(f"SKIPPING REMOVAL: findGeometryNode of {geom} returned {old_gn}")
+                    logger.warning(
+                        "Skipping removal of track shoe visuals since there were no such visuals - are you missing a visual trait in LinkDescription?"
+                    )
                 # Add new visual, using obj-file
                 gn = agxOSG.GeometryNode(geom)
                 gn.addChild(shoe_visual_transform)
