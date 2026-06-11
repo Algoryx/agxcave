@@ -95,7 +95,12 @@ class Articulation(AssetBase):
     def _create_visual(self):
         pass
 
-    def cache_body_transforms(self) -> None:
+    def _cache_body_transforms(self) -> None:
+        if not self._is_initializing:
+            raise RuntimeError(
+                "_cache_body_transforms() may only be called while an asset is being initialized. "
+                "Recaching after init changes the reset baseline and can e.g. accumulate relaxation drift etc."
+            )
         self._body_transforms = [rb.getLocalTransform() for rb in self._bodies]
         self._assembly_transform = self._assembly.getFrame().getMatrix()  # type: ignore
 

@@ -67,7 +67,7 @@ class FrankaPanda(Articulation):
             self.joint_interface.set_velocity_target(dict.fromkeys(self.joint_interface.controllers, 0.0))
         self.set_root_pose(self.cfg.init_state.pos, self.cfg.init_state.rot)
 
-        self.cache_body_transforms()
+        self._cache_body_transforms()
         self.materials = self._setup_materials()
 
     def reset(self) -> None:

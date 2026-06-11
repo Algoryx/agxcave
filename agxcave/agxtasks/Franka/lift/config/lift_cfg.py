@@ -46,6 +46,7 @@ FRANKA_ARM_JOINTS = (
 FRANKA_ARM_DEFAULTS = {
     joint_name: FRANKA_PANDA_CFG.init_state.joint_pos[joint_name] for joint_name in FRANKA_ARM_JOINTS
 }
+
 CUBE_TABLE_CM = ContactMaterialCfg(
     entity1=AssetMaterialRef(asset_name="cube"),
     entity2=AssetMaterialRef(asset_name="table"),
