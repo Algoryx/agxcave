@@ -38,9 +38,9 @@ class FrankaPanda(Articulation):
         self.left_finger = self._assembly.getRigidBody(f"{self.cfg.plx_model_name}.panda_leftfinger")  # type: ignore
 
         # set up end-effector frame and kinematic chain
-        self.ee_frame = self.sim.getObserverFrame(f"{self.cfg.plx_model_name}.panda_hand.ee_frame")  # type: ignore
-        if self.ee_frame is None:
-            raise RuntimeError("Observer frame, ee_frame, for panda hand not found in simulation.")
+        if self.cfg.ee_frame_name is None:
+            raise RuntimeError("FrankaPandaCfg must define ee_frame_name.")
+        self.ee_frame = self.get_observer_frame(self.cfg.ee_frame_name)
 
         assert self.cfg.kinematic_chain is not None
         self.kinematic_chain = KinematicChain(self, self.cfg.kinematic_chain)
@@ -57,7 +57,7 @@ class FrankaPanda(Articulation):
             self.joint_interface.set_velocity_target(dict.fromkeys(self.joint_interface.controllers, 0.0))
         self.set_root_pose(self.cfg.init_state.pos, self.cfg.init_state.rot)
 
-        self.cache_body_transforms()
+        self._cache_body_transforms()
         self.materials = self._setup_materials()
 
     def reset(self) -> None:
@@ -72,7 +72,7 @@ class FrankaPanda(Articulation):
         self.joint_interface.set_velocity_target(dict.fromkeys(self.joint_interface.controllers, 0.0))
 
     def _setup_materials(self) -> dict[str, agx.Material]:
-        gripper_material = agx.Material(f"material_gripper_{self.cfg.plx_model_name}")
+        gripper_material = agx.Material(f"material_gripper_{self.cfg.model_name}")
         self.sim.add(gripper_material)
         apply_material(gripper_material, self.right_finger)  # type: ignore
         apply_material(gripper_material, self.left_finger)  # type: ignore

@@ -1,9 +1,8 @@
 from __future__ import annotations
 
-from dataclasses import MISSING
-from typing import Literal, Union
+from typing import Any, Literal, Union
 
-from agxcave.agxenvs.utils.configclass import configclass
+from agxcave.agxenvs.utils.configclass import MISSING, configclass
 
 
 @configclass
@@ -16,7 +15,7 @@ class SafeRlPpoActorCriticCfg:
     actor_type: str = "gaussian"
     """Type of actor: 'gaussian' (stochastic, required for PPO) or 'deterministic'."""
 
-    actor_kwargs: dict = MISSING
+    actor_kwargs: dict[str, Any] = MISSING
     """Actor-specific parameters (hidden_dims, activation, init_noise_std, noise_std_type)."""
 
     critic_kwargs: dict = MISSING

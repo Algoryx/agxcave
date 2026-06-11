@@ -20,7 +20,11 @@ class AssetBase(ABC):
         self.cfg = cfg
         # in actual code you'd defer initialize until the mesh stage,
         # but here we just call the stub immediately:
-        self._initialize_impl()
+        self._is_initializing = True
+        try:
+            self._initialize_impl()
+        finally:
+            self._is_initializing = False
         self._create_visual()
 
     def _initialize_impl(self):

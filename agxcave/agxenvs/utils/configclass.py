@@ -9,10 +9,13 @@ import inspect
 import types
 from collections.abc import Callable
 from copy import deepcopy
-from dataclasses import MISSING, Field, dataclass, field, replace
+from dataclasses import MISSING as _DATACLASS_MISSING, Field, dataclass, field, replace
 from typing import Any, ClassVar
 
 from .dict import class_to_dict, update_class_from_dict
+
+MISSING: Any = _DATACLASS_MISSING
+"""Required-field marker for AGXCave config classes."""
 
 _CONFIGCLASS_METHODS = ["to_dict", "from_dict", "replace", "copy", "validate"]
 """List of class methods added at runtime to dataclass."""
@@ -45,9 +48,7 @@ def configclass(cls, **kwargs):
 
     .. code-block:: python
 
-        from dataclasses import MISSING
-
-        from isaaclab.utils.configclass import configclass
+        from agxcave.agxenvs.utils.configclass import MISSING, configclass
 
 
         @configclass
@@ -141,7 +142,7 @@ def _update_class_from_dict(obj, data: dict[str, Any]) -> None:
     update_class_from_dict(obj, data, _ns="")
 
 
-def _replace_class_with_kwargs(obj: object, **kwargs) -> object:
+def _replace_class_with_kwargs(obj: object, **kwargs: Any) -> object:
     """Return a new object replacing specified fields with new values.
 
     This is especially useful for frozen classes.  Example usage:
@@ -222,7 +223,7 @@ def _add_annotation_types(cls):
                 if key not in hints:
                     # check if var type is not MISSING
                     # we cannot deduce type from MISSING!
-                    if value is MISSING:
+                    if value is _DATACLASS_MISSING:
                         raise TypeError(
                             f"Missing type annotation for '{key}' in class '{cls.__name__}'."
                             " Please add a type annotation or set a default value."
@@ -259,7 +260,7 @@ def _validate(obj: object, prefix: str = "") -> list[str]:
     """
     missing_fields = []
 
-    if type(obj) is type(MISSING):
+    if type(obj) is type(_DATACLASS_MISSING):
         missing_fields.append(prefix)
         return missing_fields
     elif isinstance(obj, (list, tuple)):
@@ -346,12 +347,12 @@ def _process_mutable_types(cls):
         raise ValueError(
             f"In class '{cls.__name__}', number of annotations ({len(ann)}) does not match number of class members"
             f" ({len(class_members)}). Please check that all class members have type annotations and/or a default"
-            " value. If you don't want to specify a default value, please use the literal `dataclasses.MISSING`."
+            " value. If you don't want to specify a default value, please use the literal `MISSING`."
         )
     # iterate over annotations and add field factory for mutable types
     for key in ann:
         # find matching field in class
-        value = class_members.get(key, MISSING)
+        value = class_members.get(key, _DATACLASS_MISSING)
         # check if key belongs to ClassVar
         # in that case, we cannot use default_factory!
         origin = getattr(ann[key], "__origin__", None)
@@ -477,7 +478,7 @@ def _return_f(f: Any) -> Callable[[], Any]:
 
     def _wrap():
         if isinstance(f, Field):
-            if f.default_factory is MISSING:
+            if f.default_factory is _DATACLASS_MISSING:
                 return deepcopy(f.default)
             else:
                 return f.default_factory

@@ -24,7 +24,9 @@ class FrankaPandaCfg(ArticulationCfg):
     class_type: ClassVar[type[FrankaPanda]] = FrankaPanda
 
     # Related to the OpenPLX model.
-    plx_model_name: PandaControlModels = "PlxPandaWithToolPositionControl"
+    model_name: PandaControlModels = "PlxPandaWithToolPositionControl"
+    ee_frame_name: str = "panda_hand.ee_frame"
+
     joint_names: tuple[str, ...] = (
         "panda_joint1",
         "panda_joint2",
@@ -71,11 +73,7 @@ class FrankaPandaCfg(ArticulationCfg):
         "panda_finger_joint2": MimicJointControllerCfg(mimic="panda_finger_joint1"),
     }
 
-    kinematic_chain = KinematicChainCfg(
-        base_body="panda_link0",
-        end_body="panda_hand",
-        offset_from_observer="ee_frame"
-    )
+    kinematic_chain = KinematicChainCfg(base_body="panda_link0", end_body="panda_hand")
 
 
 FRANKA_PANDA_CFG = FrankaPandaCfg()

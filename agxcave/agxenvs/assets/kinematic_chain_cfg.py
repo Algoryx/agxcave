@@ -2,7 +2,8 @@ from dataclasses import MISSING
 
 from agxcave.agxenvs.utils.configclass import configclass
 
-from .kinematics import KinematicChain
+from .kinematic_chain import KinematicChain
+
 
 @configclass
 class KinematicChainCfg:
@@ -28,13 +29,3 @@ class KinematicChainCfg:
     end_body: str = MISSING
 
     ee_offset: OffsetCfg | None = None
-
-    offset_from_observer: str | None = None
-    """Compute the local end-effector offset from an already existing observer frame"""
-
-    def __post_init__(self):
-        if self.ee_offset is not None and self.offset_from_observer is not None:
-            raise ValueError(
-                "KinematicChainCfg accepts only one offset definition: "
-                "set either `ee_offset` or `offset_from_observer`, not both."
-            )

@@ -22,7 +22,7 @@ class RockCapturingVisionSceneCfg(SceneCfg):
     # Update the scene to include the bucket camera
     bucket_camera = CameraSensorCfg(
         origin_type="body",
-        origin_name=f"{HINGE_KOMATSU_EXCAVATOR_CFG.plx_model_name}.Bucket",
+        origin_name=f"{HINGE_KOMATSU_EXCAVATOR_CFG.model_name}.Bucket",
         show_in_viewer=True,
         width=640,
         height=480,

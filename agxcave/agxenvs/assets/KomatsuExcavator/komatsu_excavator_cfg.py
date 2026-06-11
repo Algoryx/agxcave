@@ -30,7 +30,8 @@ class KomatsuExcavatorCfg(ArticulationCfg):
     class_type: ClassVar[type[KomatsuExcavator]] = KomatsuExcavator
 
     # Related to the OpenPLX model.
-    plx_model_name: ExcavatorControlModels = "PrismaticVelocityExcavator"
+    model_name: ExcavatorControlModels = "PrismaticVelocityExcavator"
+    ee_frame_name: str = "Bucket.G_ObserverBucketEdge"
 
     joint_names: tuple[str, ...] = (
         "boom_right_hinge_joint",
@@ -114,7 +115,6 @@ class KomatsuExcavatorCfg(ArticulationCfg):
     kinematic_chain = KinematicChainCfg(
         base_body="UnderCarriage",
         end_body="Bucket",
-        offset_from_observer="G_ObserverBucketEdge",
     )
 
     # Polynomial coefficients for kinematic mapping from hinge angle -> prismatic position.
@@ -135,7 +135,7 @@ KOMATSU_EXCAVATOR_CFG = KomatsuExcavatorCfg()
 
 
 HINGE_KOMATSU_EXCAVATOR_CFG: KomatsuExcavatorCfg = KOMATSU_EXCAVATOR_CFG.copy()
-HINGE_KOMATSU_EXCAVATOR_CFG.plx_model_name = "HingeVelocityExcavator"
+HINGE_KOMATSU_EXCAVATOR_CFG.model_name = "HingeVelocityExcavator"
 HINGE_KOMATSU_EXCAVATOR_CFG.use_kinematic_mapping = False
 HINGE_KOMATSU_EXCAVATOR_CFG.controllers = {
     "boom_right_hinge_joint": ImplicitJointControllerCfg(),
@@ -154,11 +154,11 @@ HINGE_KOMATSU_EXCAVATOR_CFG.controllers = {
 
 
 def base_observer_name(robot_cfg: KomatsuExcavatorCfg) -> str:
-    return f"{robot_cfg.plx_model_name}.Body.B1_ObserverBase"
+    return f"{robot_cfg.model_name}.Body.B1_ObserverBase"
 
 
 def bucket_edge_frame_name(robot_cfg: KomatsuExcavatorCfg) -> str:
-    return f"{robot_cfg.plx_model_name}.Bucket.G_ObserverBucketEdge"
+    return f"{robot_cfg.model_name}.Bucket.G_ObserverBucketEdge"
 
 
 def viewer_cabin_cfg(robot_cfg: KomatsuExcavatorCfg) -> ViewerCfg:

@@ -46,11 +46,11 @@ class Forwarder895(Articulation):
     def _initialize_impl(self):
 
         positions = ["fl", "fr", "rl", "rr"]
-        self.bogies = [WheelBogie(p, self.cfg.plx_model_name, self._assembly) for p in positions]
+        self.bogies = [WheelBogie(p, self.cfg.model_name, self._assembly) for p in positions]
 
-        front_frame = self._assembly.getRigidBody(self.cfg.plx_model_name + ".FrontFrame")
-        # Transform of front_frame is a bit twisted for some reason, transform  to get the observer frame straight
-        # fmt: off
+        front_frame = self._assembly.getRigidBody(self.cfg.model_name + ".FrontFrame")
+        # Transform of front_frame is a bit twisted for some reason, this is the transform needed to
+        # get the observer frame straight
         transform = agx.AffineMatrix4x4(
             0.997841,    0.0631858, -0.0179085, 0.0,
            -0.00855103, -0.145365,  -0.989341,  0.0,
@@ -63,13 +63,13 @@ class Forwarder895(Articulation):
         self.imu = InertialMeasurementUnit(self.observer, agx.EulerAngles(0, 0, -np.pi / 2, agx.EulerConvention.ZYXr))
 
         # Reference body for reconfiguration and bucket for convenience
-        self.ref_body = self._assembly.getRigidBody(f"{self.cfg.plx_model_name}.FrontFrame")  # type: ignore
-        self.tool = EndEffector(f"{self.cfg.plx_model_name}.Gripper", "gripper_material")
+        self.ref_body = self._assembly.getRigidBody(f"{self.cfg.model_name}.FrontFrame")  # type: ignore
+        self.tool = EndEffector(f"{self.cfg.model_name}.Gripper", "gripper_material")
 
         self.engine_control = EngineControl(self.joint_interface.signals, self.imu)
         self.sim.add(self.engine_control)
 
-        self.rear_frame = self._assembly.getRigidBody(self.cfg.plx_model_name + ".RearFrame")
+        self.rear_frame = self._assembly.getRigidBody(self.cfg.model_name + ".RearFrame")
 
         self.loads = self.setup_load()
         self.remove_load()
@@ -86,7 +86,7 @@ class Forwarder895(Articulation):
                 rebind=self.cfg.init_state.rebind,
             )
 
-        self.cache_body_transforms()
+        self._cache_body_transforms()
 
     def reset(self):
         reset_bodies(self._bodies, self._body_transforms)

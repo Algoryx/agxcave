@@ -1,7 +1,7 @@
 from pathlib import Path
 from typing import Protocol
-from dataclasses import dataclass, MISSING
-from agxcave.agxenvs.utils.configclass import configclass
+from dataclasses import dataclass
+from agxcave.agxenvs.utils.configclass import MISSING, configclass
 
 
 class BundleReadMode(Protocol):
@@ -27,33 +27,35 @@ class Physics3DReadMode:
 @configclass
 class OpenplxCfg:
     """
-    The bridge between an OpenPLX model and the python control interface.
+    Configuration for the bridge between an OpenPLX model and the Python control layer.
 
-    It specifies which OpenPLX bundle or model to load and how joint values are read from it.
+    This specifies which ``.openplx`` file to load, which OpenPLX signal interface to use,
+    how joint-related simulation objects are looked up, and how joint values are mapped
+    between the OpenPLX model and Python.
 
     Attributes
     ----------
     bundle_name:
-        Name of the OpenPLX bundle to load as defined in the file config.openplx.
+        Name of the OpenPLX bundle for the asset. This is mainly descriptive and follows
+        the bundle name defined in the corresponding ``config.openplx`` file.
     model_path:
-        Optional explicit path to the ``.openplx`` file. If ``None`` (recommended), it is derived
-        based on a default file structure.
+        Path to the ``.openplx`` file containing the model definitions to load.
     signal_interface_name:
-        Name of the OpenPLX signal interface block that exposes inputs/outputs
-        used by the control interface, usually ``signal_interface``.
+        Name of the OpenPLX signal interface block exposing the inputs/outputs used
+        by the Python control interface, usually ``signal_interface``.
     read_mode:
-        Naming convention used to find the main joint, actuator, and range objects in the
-        OpenPLX bundle.
+        Naming convention used when looking up the main joint constraint, actuator,
+        and range objects for each configured joint.
     joint_scale:
-        Optional per-joint scale applied when mapping values between OpenPLX and the control
-        interface.
+        Optional per-joint scale applied when mapping values between the OpenPLX
+        simulation objects and the Python control interface.
     joint_offset:
-        Optional per-joint offset applied when mapping values between OpenPLX and the control
-        interface.
+        Optional per-joint offset applied when mapping values between the OpenPLX
+        simulation objects and the Python control interface.
     """
 
     bundle_name: str = MISSING
-    model_path: Path | None = None
+    model_path: Path = MISSING
     signal_interface_name: str = MISSING
     read_mode: BundleReadMode = RoboticsReadMode()
 

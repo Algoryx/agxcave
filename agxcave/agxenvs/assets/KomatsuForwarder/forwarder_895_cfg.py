@@ -18,7 +18,7 @@ class KomatsuForwarderCfg(ArticulationCfg):
     class_type: ClassVar[type[Forwarder895]] = Forwarder895
 
     # Related to the OpenPLX model.
-    plx_model_name: ForwarderControlModels = "PrismaticVelocityForwarder"
+    model_name: ForwarderControlModels = "PrismaticVelocityForwarder"
 
     joint_names = (
         "slew_hinge_joint",

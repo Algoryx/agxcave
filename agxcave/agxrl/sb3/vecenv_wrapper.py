@@ -30,7 +30,7 @@ class Sb3VecEnvWrapper:
         vec_env = SubprocVecEnv(env_fns, start_method="spawn")
 
         # Add observation and reward normalization if enabled
-        use_normalize = normalize_obs if normalize_obs is not None else agent_cfg.get('normalize_obs', False)
+        use_normalize = normalize_obs if normalize_obs is not None else agent_cfg.get("normalize_obs", False)
         if use_normalize:
             logger.info("Wrapping environment with VecNormalize...")
             vec_env = VecNormalize(

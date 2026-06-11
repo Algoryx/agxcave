@@ -1,9 +1,8 @@
 from __future__ import annotations
 
 from typing import Literal
-from dataclasses import MISSING, _MISSING_TYPE
 
-from agxcave.agxenvs.utils.configclass import configclass
+from agxcave.agxenvs.utils.configclass import MISSING, configclass
 from .asset_cfg import AssetBaseCfg
 from .rigid_body import (
     BoxRigidBody,
@@ -26,8 +25,8 @@ class RigidBodyCfg(AssetBaseCfg):
         lin_vel: tuple[float, float, float] = (0.0, 0.0, 0.0)
         ang_vel: tuple[float, float, float] = (0.0, 0.0, 0.0)
 
-    class_type: type | _MISSING_TYPE = MISSING
-    material_name: str | _MISSING_TYPE = MISSING
+    class_type: type = MISSING
+    material_name: str = MISSING
 
     density: float = 1000.0
     color: tuple[float, float, float] = (0.7, 0.7, 0.7)
@@ -44,7 +43,7 @@ class RigidBodyCfg(AssetBaseCfg):
 class BoxRigidBodyCfg(RigidBodyCfg):
     """Config for a box-shaped rigid body."""
 
-    class_type: type | _MISSING_TYPE = BoxRigidBody
+    class_type: type = BoxRigidBody
     size: tuple[float, float, float] = (1.0, 1.0, 1.0)
     material_name = "BoxMaterial"
 
@@ -53,7 +52,7 @@ class BoxRigidBodyCfg(RigidBodyCfg):
 class SphereRigidBodyCfg(RigidBodyCfg):
     """Config for a sphere-shaped rigid body."""
 
-    class_type: type | _MISSING_TYPE = SphereRigidBody
+    class_type: type = SphereRigidBody
     radius: float = 0.5
     material_name = "SphereMaterial"
 
@@ -62,7 +61,7 @@ class SphereRigidBodyCfg(RigidBodyCfg):
 class CylinderRigidBodyCfg(RigidBodyCfg):
     """Config for a cylinder-shaped rigid body."""
 
-    class_type: type | _MISSING_TYPE = CylinderRigidBody
+    class_type: type = CylinderRigidBody
     radius: float = 0.5
     height: float = 1.0
     material_name = "CylinderMaterial"
@@ -72,7 +71,7 @@ class CylinderRigidBodyCfg(RigidBodyCfg):
 class CapsuleRigidBodyCfg(RigidBodyCfg):
     """Config for a capsule-shaped rigid body."""
 
-    class_type: type | _MISSING_TYPE = CapsuleRigidBody
+    class_type: type = CapsuleRigidBody
     radius: float = 0.5
     height: float = 1.0
     material_name = "CapsuleMaterial"
@@ -82,8 +81,8 @@ class CapsuleRigidBodyCfg(RigidBodyCfg):
 class MeshRigidBodyCfg(RigidBodyCfg):
     """Config for a mesh-based rigid body."""
 
-    class_type: type | _MISSING_TYPE = MeshRigidBody
-    mesh_file: str | _MISSING_TYPE = MISSING
+    class_type: type = MeshRigidBody
+    mesh_file: str = MISSING
     visual_mesh_file: str | None = None
     scale: tuple[float, float, float] = (1.0, 1.0, 1.0)
     material_name = "MeshMaterial"
