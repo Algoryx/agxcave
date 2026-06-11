@@ -18,4 +18,3 @@ gym.register(
         "saferl_cfg_entry_point": f"{LIFT_CONFIG}.agents.saferl_ppo_cfg:BasePPORunnerCfg",
     },
 )
-

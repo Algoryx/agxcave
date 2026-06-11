@@ -8,7 +8,6 @@ from agxcave.agxenvs.managers.scene_entity_cfg import SceneEntityCfg
 from agxcave.agxenvs.sim import SimulationContext
 from agxcave.agxtasks.Franka import mdp
 from agxcave.agxtasks.Franka.lift.config.lift_cfg import FrankaCubeLiftEnvCfg
-from agxcave.agxenvs.mdp import events as mdp_events
 
 
 PANDA_JOINT4 = "panda_joint4"
@@ -52,6 +51,7 @@ def test_reset_joints_from_range_event_randomizes_panda_joint4_across_episodes(m
     #         return next(joint4_values)
     #     return (low + high) / 2.0
 
+    # from agxcave.agxenvs.mdp import events as mdp_events
     # monkeypatch.setattr(mdp_events.random, "uniform", deterministic_uniform)
 
     env = None
