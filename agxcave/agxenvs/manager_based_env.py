@@ -6,6 +6,7 @@ from __future__ import annotations
 
 from typing import Optional
 import logging
+import random
 
 import gymnasium as gym
 import numpy as np
@@ -44,7 +45,7 @@ class ManagerBasedEnv(gym.Env):
         cfg.validate()
         self.cfg = cfg
 
-        # Seed PyTorch / NumPy
+        # Seed all RNGs used by reset randomization and policies.
         if cfg.seed is not None:
             ManagerBasedEnv.seed(cfg.seed)
 
@@ -363,6 +364,7 @@ class ManagerBasedEnv(gym.Env):
     def seed(seed: int):
         torch.manual_seed(seed)
         np.random.seed(seed)
+        random.seed(seed)
         return seed
 
     def close(self):

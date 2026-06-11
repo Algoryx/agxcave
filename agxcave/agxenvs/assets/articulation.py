@@ -316,9 +316,13 @@ def reset_constraints(cs: List[agx.Constraint], rebind: bool = False):
             p.getLock1D().setPosition(0.0)
             p.getMotor1D().setLockedAtZeroSpeed(False)
         elif c.asHinge():
-            h = c.asHinge()
+            h: agx.Hinge = c.asHinge()
             hinge_angle = agx.RotationalAngle.safeCast(h.getAttachmentPair().getAngle(0))
+
             hinge_angle.setWindingNumber(0)
+            hinge_angle.setLastAngle(0)
+            h.getAttachmentPair().transform()
+
             h.getLock1D().setPosition(0.0)
             h.getMotor1D().setLockedAtZeroSpeed(False)
     return cs
