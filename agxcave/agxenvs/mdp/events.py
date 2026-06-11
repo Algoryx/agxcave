@@ -207,7 +207,6 @@ def reset_joints_from_range(
     }
 
     asset.set_joint_positions(joint_pos)
-    asset.cache_body_transforms()
 
 
 def reset_joints_to_ground_pose(
@@ -336,8 +335,6 @@ def reset_joints_to_ground_pose(
 
     # This is probably wrong, as it probably acts on pistons?
     asset.set_joint_positions(joint_pos)
-    # asset.set_joint_position_target(joint_pos)
-    asset.cache_body_transforms()
 
 
 def randomize_terrain_bulk_properties(
