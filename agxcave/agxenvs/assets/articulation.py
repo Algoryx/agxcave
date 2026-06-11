@@ -82,7 +82,7 @@ class Articulation(AssetBase):
         pass
 
     def _cache_body_transforms(self) -> None:
-        if not getattr(self, "_is_initializing", False):
+        if not self._is_initializing:
             raise RuntimeError(
                 "_cache_body_transforms() may only be called while an asset is being initialized. "
                 "Recaching after init changes the reset baseline and can e.g. accumulate relaxation drift etc."
