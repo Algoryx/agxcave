@@ -6,6 +6,7 @@ from typing import TYPE_CHECKING, Iterable
 from agxcave.agxenvs.control.joint import Joint
 from agxcave.agxenvs.control.signals import Signals
 from .controllers import (
+    CommandMode,
     JointControllerBase,
     ImplicitJointControllerCfg,
     MimicJointControllerCfg,
@@ -20,6 +21,7 @@ class MimicSpec:
     cfg: MimicJointControllerCfg
     joint: Joint
     signal_alias: str
+    command_mode: CommandMode
 
 
 def build_controllers(
@@ -34,6 +36,7 @@ def build_controllers(
         signal_alias = find_input_signal_from(signals, joint)
         if signal_alias is None:
             continue
+        command_mode = resolve_command_mode(signals, signal_alias)
 
         controller_cfg = cfg.controllers.get(joint.name)
         if controller_cfg is None:
@@ -45,6 +48,7 @@ def build_controllers(
                     cfg=controller_cfg,
                     joint=joint,
                     signal_alias=signal_alias,
+                    command_mode=command_mode,
                 )
             )
             continue
@@ -53,6 +57,7 @@ def build_controllers(
             controller_cfg,
             joint,
             signal_alias,
+            command_mode,
         )
 
     return _resolve_mimics(controllers, mimic_specs)
@@ -71,10 +76,25 @@ def _resolve_mimics(
             src_cfg_copy,
             mimic_spec.joint,
             mimic_spec.signal_alias,
+            mimic_spec.command_mode,
             src_controller,
         )
 
     return controllers
+
+
+def resolve_command_mode(
+    signals: Signals,
+    signal_alias: str,
+) -> CommandMode:
+    signal_name = signals.inputs[signal_alias].getName().lower()
+    if "velocity" in signal_name:
+        return CommandMode.VELOCITY
+    if "angle" in signal_name or "position" in signal_name:
+        return CommandMode.POSITION
+    if "torque" in signal_name or "force" in signal_name:
+        return CommandMode.EFFORT
+    raise ValueError(f"Unable to resolve command mode from signal {signal_name!r}.")
 
 
 def find_input_signal_from(

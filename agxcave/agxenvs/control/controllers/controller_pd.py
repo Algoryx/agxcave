@@ -10,6 +10,7 @@ from .controller_base import JointControllerBase
 from ..joint import JointState
 
 if TYPE_CHECKING:
+    from .controller_base import CommandMode
     from .controller_pd_cfg import (
         IdealPDJointControllerCfg,
         ImplicitJointControllerCfg,
@@ -24,8 +25,8 @@ class IdealPDJointController(JointControllerBase):
     stiffness: float
     damping: float
 
-    def __init__(self, cfg: JointControllerBaseCfg, joint: Joint, signal_alias: str):
-        super().__init__(cfg, joint, signal_alias)
+    def __init__(self, cfg: JointControllerBaseCfg, joint: Joint, signal_alias: str, command_mode: CommandMode):
+        super().__init__(cfg, joint, signal_alias, command_mode)
         self.stiffness = self._cfg.stiffness if self._cfg.stiffness is not None else 0.0
         self.damping = self._cfg.damping if self._cfg.damping is not None else 0.0
 
@@ -54,8 +55,8 @@ class ImplicitJointController(JointControllerBase):
 
     cfg: ImplicitJointControllerCfg
 
-    def __init__(self, cfg: ImplicitJointControllerCfg, joint: Joint, signal_alias: str):
-        super().__init__(cfg, joint, signal_alias)
+    def __init__(self, cfg: ImplicitJointControllerCfg, joint: Joint, signal_alias: str, command_mode: CommandMode):
+        super().__init__(cfg, joint, signal_alias, command_mode)
 
         if cfg.stiffness is not None:
             self.joint.actuator_stiffness = cfg.stiffness
@@ -92,8 +93,9 @@ class DelayedImplicitJointController(ImplicitJointController):
         cfg: DelayedImplicitJointControllerCfg,
         joint: Joint,
         signal_alias: str,
+        command_mode: CommandMode,
     ):
-        super().__init__(cfg, joint, signal_alias)
+        super().__init__(cfg, joint, signal_alias, command_mode)
         self._delay_steps = 0
         self._target_history: deque[JointState] = deque(maxlen=cfg.max_delay + 1)
         self.reset()

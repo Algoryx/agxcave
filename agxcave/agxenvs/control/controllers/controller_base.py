@@ -1,12 +1,19 @@
 from __future__ import annotations
 
 from abc import ABC, abstractmethod
+from enum import Enum, auto
 from typing import TYPE_CHECKING
 
 from ..joint import Joint, JointState
 
 if TYPE_CHECKING:
     from .controller_base_cfg import JointControllerBaseCfg
+
+
+class CommandMode(Enum):
+    POSITION = auto()
+    VELOCITY = auto()
+    EFFORT = auto()
 
 
 class JointControllerBase(ABC):
@@ -17,10 +24,12 @@ class JointControllerBase(ABC):
         cfg: JointControllerBaseCfg,
         joint: Joint,
         signal_alias: str,
+        command_mode: CommandMode,
     ):
         self._cfg = cfg
         self.joint = joint
         self.signal_alias = signal_alias
+        self._command_mode = command_mode
 
         self._target = JointState(velocity=0.0)
 
@@ -31,6 +40,10 @@ class JointControllerBase(ABC):
     @property
     def cfg(self) -> JointControllerBaseCfg:
         return self._cfg
+
+    @property
+    def command_mode(self) -> CommandMode:
+        return self._command_mode
 
     def set_target(
         self,

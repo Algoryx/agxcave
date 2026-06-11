@@ -51,6 +51,10 @@ class JointInterface(agxSDK.StepEventListener):
             self._cfg,
         )
 
+        ## NOTE DEBUG
+        for c in self.controllers.values():
+            print(c.joint.name, c.signal_alias, c.command_mode)
+
     def __repr__(self) -> str:
         return (
             f"JointInterface("
