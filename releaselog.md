@@ -1,5 +1,24 @@
 # Releases
 
+0.1.10:
+  - Refactored OpenPLX model selection for articulated assets:
+    - `ArticulationCfg.plx_model_name` was renamed to `model_name`.
+    - `OpenplxCfg.model_path` is now required and points to the OpenPLX file that contains the selectable models.
+    - Franka, excavator, and forwarder assets now load the configured `model_name` through OpenPLX optional parameters.
+  - Added reusable articulation kinematic chains, see `KinematicChainCfg` and `KinematicChain`.
+  - Improved reset/event behavior:
+    - `reset_joints_from_range` and `reset_joints_to_ground_pose` no longer recache articulation body transforms during reset, thereby removing relaxation drag.
+    - Articulation body-transform caching is now private and restricted to initialization to avoid changing the reset baseline.
+  - Improved realtime and remote-viewing workflows:
+    - `agxcave random-agent` and `agxcave play` now support `--realtime 0|1`.
+    - `agxcave random-agent` and `agxcave play` now support `--rcs`, which enables the AGX remote command server and default port range.
+  - Improved controller behavior -  `ImplicitJointControllerCfg` now supports `locked_at_zero_speed`.
+  - Restored and extended rigid body texture support:
+    - `RigidBodyCfg` now supports `texture_file`, `texture_scale`, and `texture_repeat`.
+    - The excavator asset texture and AGX texture search path handling were updated.
+  - Fix: SB3 observation normalization now defaults to the agent config value, with the vector-env fallback changed to `False`.
+  - Added `pyright` as a developer dependency and cleaned up type annotations around `MISSING`.
+
 0.1.9:
   - Added a Franka Panda cube-lift task, registered as `agxcave/Lift-Cube-Franka-v0`:
     - Panda asset
