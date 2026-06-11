@@ -319,6 +319,9 @@ def reset_constraints(cs: List[agx.Constraint], rebind: bool = False):
             h: agx.Hinge = c.asHinge()
             hinge_angle = agx.RotationalAngle.safeCast(h.getAttachmentPair().getAngle(0))
 
+            # Both windingNumber together with lastAngle keeps the history of how the hinge
+            # has been rotated before. Needs to reset them both. And tranform then updates
+            # the angle value.
             hinge_angle.setWindingNumber(0)
             hinge_angle.setLastAngle(0)
             h.getAttachmentPair().transform()
