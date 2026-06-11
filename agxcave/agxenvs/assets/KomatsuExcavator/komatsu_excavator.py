@@ -10,14 +10,12 @@ from functools import cached_property
 from numpy.polynomial import polynomial as poly
 
 import agx
-import agxIO
 import agxOSG
 import agxControl
 import agxVehicle
 
 from agxPythonModules.utils.environment import simulation, application, root
 from agxcave.agxenvs.assets.articulation import Articulation, EndEffector
-from agxcave.agxenvs.assets.articulation import reset_bodies, reset_constraints
 from agxcave.agxenvs.assets.inertial_measurement_unit import InertialMeasurementUnit
 
 if TYPE_CHECKING:
@@ -47,9 +45,7 @@ class KomatsuExcavator(Articulation):
     def _initialize_impl(self):
         super()._initialize_impl()
 
-        g_observer: agx.ObserverFrame = simulation().getObserver(
-            f"{self.cfg.model_name}.Bucket.G_ObserverBucketEdge"
-        )  # type: ignore
+        g_observer: agx.ObserverFrame = simulation().getObserver(f"{self.cfg.model_name}.Bucket.G_ObserverBucketEdge")  # type: ignore
         self.tool = EndEffector(f"{self.cfg.model_name}.Bucket", "bucket_material", g_observer)
         self.tracks = self._setup_tracks()
         self.track_width = self._resolve_lateral_track_distance()

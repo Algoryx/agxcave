@@ -24,6 +24,7 @@ class FrankaPanda(Articulation):
     panda_hand: agx.RigidBody
     left_finger: agx.RigidBody
     right_finger: agx.RigidBody
+
     def __init__(self, cfg: FrankaPandaCfg):
         super().__init__(cfg)
 

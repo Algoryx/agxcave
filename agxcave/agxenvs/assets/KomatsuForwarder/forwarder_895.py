@@ -13,7 +13,6 @@ from agxPythonModules.utils.environment import root
 from agxPythonModules.tools.read_file import SimulationFile
 
 from agxcave.agxenvs.assets.articulation import Articulation, EndEffector
-from agxcave.agxenvs.assets.articulation import reset_bodies, reset_constraints
 from agxcave.agxenvs.assets.KomatsuForwarder.wheel_bogie import WheelBogie
 from agxcave.agxenvs.assets.inertial_measurement_unit import InertialMeasurementUnit
 from agxcave.agxenvs.assets.KomatsuForwarder.engine_control import EngineControl
@@ -51,7 +50,8 @@ class Forwarder895(Articulation):
 
         front_frame = self._assembly.getRigidBody(self.cfg.model_name + ".FrontFrame")
         # Transform of front_frame is a bit twisted for some reason, this is the transform needed to
-        # get the observer frame straight
+        # get the observer frame straight.
+        # fmt:off
         transform = agx.AffineMatrix4x4(
             0.997841,    0.0631858, -0.0179085, 0.0,
            -0.00855103, -0.145365,  -0.989341,  0.0,
