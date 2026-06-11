@@ -116,9 +116,6 @@ class KomatsuExcavator(Articulation):
         # Take a few simulation steps to get in a relaxed state
         self._set_locked_at_zero_speed(True)
 
-        # Reset signals
-        self.joint_interface.set_velocity_target(dict.fromkeys(self.joint_interface.controllers, 0.0))
-
         for _ in range(60):
             self.sim.stepForward()
 

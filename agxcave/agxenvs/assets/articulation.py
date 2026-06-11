@@ -312,9 +312,6 @@ class Articulation(AssetBase):
         self._assembly.setPosition(self._assembly_transform.getTranslate())
         self._assembly.setRotation(self._assembly_transform.getRotate())
 
-        if self.cfg.init_state.joint_pos is not None:
-            self.joint_interface.set_position_target(self.cfg.init_state.joint_pos)
-
     @property
     def joint_names(self):
         return self.cfg.joint_names
