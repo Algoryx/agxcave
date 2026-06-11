@@ -68,9 +68,7 @@ class KomatsuExcavator(Articulation):
             f"{self.cfg.plx_model_name}.Bucket.G_ObserverBucketEdge"
         )  # type: ignore
         self.tool = EndEffector(f"{self.cfg.plx_model_name}.Bucket", "bucket_material", g_observer)
-        # Cache tracks
-        self.tracks = self._collect_tracks()
-        self._setup_tracks()
+        self.tracks = self._setup_tracks()
         self.track_width = self._resolve_lateral_track_distance()
         self.steering_info = self._set_steering_info(self.track_width)
         self.kinematic_chain = self._create_chain()
@@ -243,9 +241,11 @@ class KomatsuExcavator(Articulation):
         """
         Replaces the track geometries with obj and returns the tracks
         """
+        tracks = self._collect_tracks()
+
         if not application().getEnableOSGRenderer():
             print("Skipping track visuals - no OSG Renderer")
-            return self.tracks
+            return tracks
 
         # [0.001].scale in the name scales the obj mesh
         shoe_visual_data = agxOSG.readNodeFile(
@@ -255,7 +255,7 @@ class KomatsuExcavator(Articulation):
         shoe_visual_transform = agxOSG.Transform()
         shoe_visual_transform.addChild(shoe_visual_data)
 
-        for track in self.tracks:
+        for track in tracks:
             it = track.nodes().begin()
             while it != track.nodes().end():
                 node = it.get()
@@ -273,7 +273,7 @@ class KomatsuExcavator(Articulation):
 
                 it.inc()
 
-        return self.tracks
+        return tracks
 
     def _clean_cabin(self):
         for g in self.ref_body.getGeometries():  # type: ignore
