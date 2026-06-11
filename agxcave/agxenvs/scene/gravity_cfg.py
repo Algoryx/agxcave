@@ -1,8 +1,7 @@
-from dataclasses import MISSING
 from typing import Any, Type, ClassVar
 
 import agx
-from agxcave.agxenvs.utils.configclass import configclass
+from agxcave.agxenvs.utils.configclass import MISSING, configclass
 from agxcave.agxenvs.scene.gravity import UniformGravityField, PointGravityField
 
 

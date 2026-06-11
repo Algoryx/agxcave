@@ -1,5 +1,4 @@
-from dataclasses import MISSING
-from agxcave.agxenvs.utils.configclass import configclass
+from agxcave.agxenvs.utils.configclass import MISSING, configclass
 from agxcave.agxenvs.managers.manager_term_cfg import CommandTermCfg
 
 from . import pose_commands

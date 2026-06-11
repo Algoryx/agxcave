@@ -102,7 +102,9 @@ class SimulationContext:
         return app, timer, app.getSceneRoot()
 
     @property
-    def sim(self):
+    def sim(self) -> agxSDK.Simulation:
+        if self._sim is None:
+            raise RuntimeError("Simulation Context has been closed")
         return self._sim
 
     @property

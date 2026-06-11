@@ -11,9 +11,8 @@ import agxVehicle
 import agxPowerLine
 import agxOpenPLX
 
-from agxPythonModules.utils.environment import simulation
+from agxPythonModules.utils.environment import simulation, root
 from agxcave.agxenvs.assets.asset_base import AssetBase
-from agxcave.agxenvs.sim.tools import root
 from agxcave.agxenvs.scene.materials.material import apply_material
 
 
@@ -75,6 +74,20 @@ class Articulation(AssetBase):
     def assembly(self) -> agxSDK.Assembly:
         return self._assembly
 
+    def get_rigid_body(self, name: str) -> agx.RigidBody:
+        full_name = f"{self.cfg.model_name}.{name}"
+        body: agx.RigidBody | None = self._assembly.getRigidBody(full_name)  # type: ignore
+        if body is None:
+            raise RuntimeError(f"Rigid body {self.cfg.model_name}.{name!s} not found in assembly.")
+        return body
+
+    def get_observer_frame(self, name: str) -> agx.ObserverFrame:
+        full_name = f"{self.cfg.model_name}.{name}"
+        observer: agx.ObserverFrame | None = self._assembly.getObserverFrame(full_name)  # type: ignore
+        if observer is None:
+            raise RuntimeError(f"Observer frame {self.cfg.model_name}.{name!s} not found in assembly.")
+        return observer
+
     def get_material(self, ref: str | None = None) -> agx.Material:
         assert ref is not None
         return self.materials[ref]
@@ -82,7 +95,12 @@ class Articulation(AssetBase):
     def _create_visual(self):
         pass
 
-    def cache_body_transforms(self) -> None:
+    def _cache_body_transforms(self) -> None:
+        if not self._is_initializing:
+            raise RuntimeError(
+                "_cache_body_transforms() may only be called while an asset is being initialized. "
+                "Recaching after init changes the reset baseline and can e.g. accumulate relaxation drift etc."
+            )
         self._body_transforms = [rb.getLocalTransform() for rb in self._bodies]
         self._assembly_transform = self._assembly.getFrame().getMatrix()  # type: ignore
 

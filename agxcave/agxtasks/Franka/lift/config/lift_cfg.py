@@ -46,6 +46,7 @@ FRANKA_ARM_JOINTS = (
 FRANKA_ARM_DEFAULTS = {
     joint_name: FRANKA_PANDA_CFG.init_state.joint_pos[joint_name] for joint_name in FRANKA_ARM_JOINTS
 }
+
 CUBE_TABLE_CM = ContactMaterialCfg(
     entity1=AssetMaterialRef(asset_name="cube"),
     entity2=AssetMaterialRef(asset_name="table"),
@@ -172,7 +173,7 @@ class ObservationsCfg:
 @configclass
 class CommandsCfg:
     object_goal = UniformPositionCommandCfg(
-        frame_name="ee_frame",
+        frame_name=f"{FRANKA_PANDA_CFG.model_name}.panda_hand.ee_frame",
         resampling_time_range=(
             5.0,
             5.0,

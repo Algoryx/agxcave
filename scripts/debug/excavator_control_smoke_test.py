@@ -37,9 +37,9 @@ def build_scene():
 
     args = parse_args()
 
-    # excavator_cfg = KomatsuExcavatorCfg(plx_model_name=args.model)
+    # excavator_cfg = KomatsuExcavatorCfg(model_name=args.model)
     excavator_cfg = KomatsuExcavatorCfg(
-        plx_model_name="HingeVelocityExcavator",
+        model_name="HingeVelocityExcavator",
         init_state=ArticulationCfg.InitialStateCfg(
             joint_pos={
                 "boom": 1.0,

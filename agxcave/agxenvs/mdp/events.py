@@ -207,7 +207,6 @@ def reset_joints_from_range(
     }
 
     asset.set_joint_positions(joint_pos)
-    asset.cache_body_transforms()
 
 
 def reset_joints_to_ground_pose(
@@ -241,7 +240,7 @@ def reset_joints_to_ground_pose(
     assert isinstance(asset, Articulation)
 
     # Get kinematic chain and current angles
-    chain = asset.kinematic_chain
+    chain = asset.kinematic_chain.chain
     current_angles = [j.asConstraint1DOF().getAngle() for j in chain.getJoints()]
 
     # Sample a random distance
@@ -336,8 +335,6 @@ def reset_joints_to_ground_pose(
 
     # This is probably wrong, as it probably acts on pistons?
     asset.set_joint_positions(joint_pos)
-    # asset.set_joint_position_target(joint_pos)
-    asset.cache_body_transforms()
 
 
 def randomize_terrain_bulk_properties(

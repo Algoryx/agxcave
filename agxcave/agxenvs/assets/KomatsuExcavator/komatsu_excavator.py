@@ -15,13 +15,13 @@ from numpy.polynomial import polynomial as poly
 import agx
 import agxIO
 import agxOSG
-import agxModel
 import agxVehicle
 import agxOpenPLX
 
 from agxPythonModules.utils.environment import simulation, application, root
 from agxcave.agxenvs.assets.articulation import Articulation, EndEffector
 from agxcave.agxenvs.assets.articulation import reset_bodies, reset_constraints
+from agxcave.agxenvs.assets import KinematicChain
 from agxcave.agxenvs.assets.inertial_measurement_unit import InertialMeasurementUnit
 from agxcave.agxenvs.control import JointInterface
 
@@ -47,6 +47,7 @@ class KomatsuExcavator(Articulation):
     tracks: list
     lateral_track_distance: float
     tool: EndEffector
+    kinematic_chain: KinematicChain
 
     def __init__(self, cfg: KomatsuExcavatorCfg):
         super().__init__(cfg)
@@ -55,7 +56,7 @@ class KomatsuExcavator(Articulation):
         self._register_asset_file_paths()  # Let's agx find textures in added path
 
         # Load OpenPLX scene
-        opt_params = agxOpenPLX.OptParams().withModelName(self.cfg.plx_model_name).withSignalQueues()
+        opt_params = agxOpenPLX.OptParams().withModelName(self.cfg.model_name).withSignalQueues()
         self._openplx_result = application().loadOpenPlxFile(str(self.cfg.plx_cfg.model_path), root(), opt_params)
         self._assembly = self._openplx_result.assembly().get()  # type: ignore
 
@@ -63,21 +64,21 @@ class KomatsuExcavator(Articulation):
         self.joint_interface = JointInterface(self)
 
         # Reference body for reconfiguration and bucket for convenience
-        self.ref_body = self._assembly.getRigidBody(f"{self.cfg.plx_model_name}.Body")  # type: ignore
-        g_observer: agx.ObserverFrame = simulation().getObserver(
-            f"{self.cfg.plx_model_name}.Bucket.G_ObserverBucketEdge"
-        )  # type: ignore
-        self.tool = EndEffector(f"{self.cfg.plx_model_name}.Bucket", "bucket_material", g_observer)
+        self.ref_body = self._assembly.getRigidBody(f"{self.cfg.model_name}.Body")  # type: ignore
+        g_observer: agx.ObserverFrame = simulation().getObserver(f"{self.cfg.model_name}.Bucket.G_ObserverBucketEdge")  # type: ignore
+        self.tool = EndEffector(f"{self.cfg.model_name}.Bucket", "bucket_material", g_observer)
         self.tracks = self._setup_tracks()
         self.track_width = self._resolve_lateral_track_distance()
         self.steering_info = self._set_steering_info(self.track_width)
-        self.kinematic_chain = self._create_chain()
+
+        assert self.cfg.kinematic_chain is not None
+        self.kinematic_chain = KinematicChain(self, self.cfg.kinematic_chain)
 
         # Cache constraints, bodies and transforms
         self._bodies = self._collect_bodies()
         self._constraints = self._collect_constraints()
 
-        b1 = simulation().getObserver(f"{self.cfg.plx_model_name}.Body.B1_ObserverBase")
+        b1 = simulation().getObserver(f"{self.cfg.model_name}.Body.B1_ObserverBase")
         self.imu = InertialMeasurementUnit(b1)  # type: ignore
 
         if self.cfg.init_state.joint_pos is not None:
@@ -87,12 +88,9 @@ class KomatsuExcavator(Articulation):
             )
         self.set_root_pose(self.cfg.init_state.pos, self.cfg.init_state.rot)
 
-        self.cache_body_transforms()
+        self._cache_body_transforms()
 
         self.materials = self._setup_materials()
-
-        if self.cfg.clean_cabin:
-            self._clean_cabin()
 
     def set_joint_position_target(self, target: dict[str, float]) -> None:
         if self._needs_kinematic_mapping():
@@ -124,7 +122,7 @@ class KomatsuExcavator(Articulation):
         return super().set_joint_velocity_target(target)
 
     def _needs_kinematic_mapping(self) -> bool:
-        return self.cfg.plx_model_name == "PrismaticVelocityExcavator" and self.cfg.use_kinematic_mapping
+        return self.cfg.model_name == "PrismaticVelocityExcavator" and self.cfg.use_kinematic_mapping
 
     @cached_property
     def _kinematics_map(self) -> dict[str, Kinematics]:
@@ -192,12 +190,12 @@ class KomatsuExcavator(Articulation):
 
     def _resolve_lateral_track_distance(self) -> float:
         """Resolve center-to-track-middle from roller positions in undercarriage frame."""
-        uc = self._assembly.getRigidBody(f"{self.cfg.plx_model_name}.UnderCarriage")
+        uc = self._assembly.getRigidBody(f"{self.cfg.model_name}.UnderCarriage")
         if uc is None:
             raise RuntimeError("Failed to resolve undercarriage body for track distance.")
 
-        right_roller = self._assembly.getRigidBody(f"{self.cfg.plx_model_name}.RightRoller4")
-        left_roller = self._assembly.getRigidBody(f"{self.cfg.plx_model_name}.LeftRoller4")
+        right_roller = self._assembly.getRigidBody(f"{self.cfg.model_name}.RightRoller4")
+        left_roller = self._assembly.getRigidBody(f"{self.cfg.model_name}.LeftRoller4")
 
         frame = uc.getFrame()  # type: ignore
         right_local = frame.transformPointToLocal(right_roller.getPosition())  # type: ignore
@@ -208,7 +206,7 @@ class KomatsuExcavator(Articulation):
         self,
         track_to_track_m: float,
     ) -> agxVehicle.TrackedVehicleSteeringInformation:
-        under_carriage: agx.RigidBody | None = simulation().getRigidBody(f"{self.cfg.plx_model_name}.UnderCarriage")  # type: ignore
+        under_carriage: agx.RigidBody | None = simulation().getRigidBody(f"{self.cfg.model_name}.UnderCarriage")  # type: ignore
         assert under_carriage is not None
 
         pp_frame = agx.Frame()
@@ -219,22 +217,6 @@ class KomatsuExcavator(Articulation):
             pp_frame,
             track_to_track_m,
         )
-
-    def _create_chain(self) -> agxModel.SerialKinematicChain:
-        sim = simulation()
-        under_carriage = sim.getRigidBody(f"{self.cfg.plx_model_name}.UnderCarriage")
-        plate = sim.getRigidBody(f"{self.cfg.plx_model_name}.TiltRotAttachmentPlate")
-        teeth = sim.getObserverFrame(f"{self.cfg.plx_model_name}.Bucket.G_ObserverBucketEdge")
-        last_link = sim.getRigidBody(f"{self.cfg.plx_model_name}.Bucket")
-
-        assert all([under_carriage, plate, teeth, last_link]), "unable to find all object to create chain"
-
-        teeth_world_transform = teeth.getFrame().getMatrix()  # type: ignore
-        last_link_world_transform = last_link.getFrame().getMatrix()  # type: ignore
-        last_link_inv = last_link_world_transform.inverse()
-        offset = teeth_world_transform * last_link_inv
-
-        return agxModel.SerialKinematicChain(sim, under_carriage, last_link, offset)
 
     def _setup_tracks(self):
         """
@@ -275,14 +257,6 @@ class KomatsuExcavator(Articulation):
                 it.inc()
 
         return tracks
-
-    def _clean_cabin(self):
-        for g in self.ref_body.getGeometries():  # type: ignore
-            g_name = g.getName().lower()
-            if "darkcabinparts" in g_name:
-                simulation().remove(g)
-            elif "window" in g_name:
-                simulation().remove(g)
 
     #########################################################
     # API Observations
@@ -385,7 +359,7 @@ def create_track_friction_model(
     if not isinstance(asset, KomatsuExcavator):
         raise TypeError(f"Expected KomatsuExcavator, got {type(asset).__name__}")
 
-    body = asset.assembly.getRigidBody(f"{asset.cfg.plx_model_name}.{ref_body_name}")
+    body = asset.assembly.getRigidBody(f"{asset.cfg.model_name}.{ref_body_name}")
     if body is None:
         raise RuntimeError(f"Rigid body {ref_body_name!r} not found on {asset_name!r}")
 

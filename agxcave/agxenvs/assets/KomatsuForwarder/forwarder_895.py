@@ -48,16 +48,16 @@ class Forwarder895(Articulation):
 
     def _initialize_impl(self):
 
-        opt_params = agxOpenPLX.OptParams().withModelName(self.cfg.plx_model_name).withSignalQueues()
+        opt_params = agxOpenPLX.OptParams().withModelName(self.cfg.model_name).withSignalQueues()
         self._openplx_result = application().loadOpenPlxFile(str(self.cfg.plx_cfg.model_path), root(), opt_params)
         self._assembly = self._openplx_result.assembly().get()  # type: ignore
 
         self.joint_interface = JointInterface(self)
 
         positions = ["fl", "fr", "rl", "rr"]
-        self.bogies = [WheelBogie(p, self.cfg.plx_model_name, self._assembly) for p in positions]
+        self.bogies = [WheelBogie(p, self.cfg.model_name, self._assembly) for p in positions]
 
-        front_frame = self._assembly.getRigidBody(self.cfg.plx_model_name + ".FrontFrame")
+        front_frame = self._assembly.getRigidBody(self.cfg.model_name + ".FrontFrame")
         # Transform of front_frame is a bit twisted for some reason, this is the transform needed to
         # get the observer frame straight
         transform = agx.AffineMatrix4x4(
@@ -83,13 +83,13 @@ class Forwarder895(Articulation):
         self.imu = InertialMeasurementUnit(self.observer, agx.EulerAngles(0, 0, -np.pi / 2, agx.EulerConvention.ZYXr))
 
         # Reference body for reconfiguration and bucket for convenience
-        self.ref_body = self._assembly.getRigidBody(f"{self.cfg.plx_model_name}.FrontFrame")  # type: ignore
-        self.tool = EndEffector(f"{self.cfg.plx_model_name}.Gripper", "gripper_material")
+        self.ref_body = self._assembly.getRigidBody(f"{self.cfg.model_name}.FrontFrame")  # type: ignore
+        self.tool = EndEffector(f"{self.cfg.model_name}.Gripper", "gripper_material")
 
         self.engine_control = EngineControl(self.joint_interface.signals, self.imu)
         self.sim.add(self.engine_control)
 
-        self.rear_frame = self._assembly.getRigidBody(self.cfg.plx_model_name + ".RearFrame")
+        self.rear_frame = self._assembly.getRigidBody(self.cfg.model_name + ".RearFrame")
 
         self.loads = self.setup_load()
         self.remove_load()
@@ -106,7 +106,7 @@ class Forwarder895(Articulation):
                 rebind=self.cfg.init_state.rebind,
             )
 
-        self.cache_body_transforms()
+        self._cache_body_transforms()
 
     def reset(self):
         reset_bodies(self._bodies, self._body_transforms)
