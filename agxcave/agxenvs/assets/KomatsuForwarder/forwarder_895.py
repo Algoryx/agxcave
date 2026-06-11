@@ -63,7 +63,7 @@ class Forwarder895(Articulation):
         self.sim.add(self.observer)
         self.imu = InertialMeasurementUnit(self.observer, agx.EulerAngles(0, 0, -np.pi / 2, agx.EulerConvention.ZYXr))
 
-        self.tool = EndEffector(f"{self.cfg.plx_model_name}.Gripper", "gripper_material")
+        self.tool = EndEffector(f"{self.cfg.model_name}.Gripper", "gripper_material")
 
         self.engine_control = EngineControl(self.joint_interface.signals, self.imu)
         self.sim.add(self.engine_control)
