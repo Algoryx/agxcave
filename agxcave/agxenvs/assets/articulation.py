@@ -16,7 +16,7 @@ from agxcave.agxenvs.assets.asset_base import AssetBase
 from agxcave.agxenvs.scene.materials.material import apply_material
 from agxcave.agxenvs.control import JointInterface
 
-from .kinematics import KinematicChain
+from .kinematic_chain import KinematicChain
 
 if TYPE_CHECKING:
     from .articulation_cfg import ArticulationCfg
