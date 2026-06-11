@@ -118,9 +118,10 @@ class ActionCfg:
         joint_names=FRANKA_ARM_JOINTS,
         scale=0.5,
         offset=FRANKA_ARM_DEFAULTS,
+        action_bounds=(-100, 100),
     )
 
-    # Because of mimic controller, we only need one finger
+    # Because of the mimic controller, we only need one finger
     gripper_action = BinaryJointPositionActionCfg(
         asset_name="robot",
         joint_names=("panda_finger_joint1",),
@@ -248,7 +249,7 @@ class CurriculumCfg:
         params={
             "term_name": "action_rate",
             "weight": -1e-1,
-            "num_steps": 921_600,
+            "num_steps": 625_000,
         },
     )
 
@@ -257,7 +258,7 @@ class CurriculumCfg:
         params={
             "term_name": "joint_vel_penalty",
             "weight": -1e-1,
-            "num_steps": 921_600,
+            "num_steps": 625_000,
         },
     )
 
