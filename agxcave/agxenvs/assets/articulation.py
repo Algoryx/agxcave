@@ -45,7 +45,7 @@ class Articulation(AssetBase):
 
     def _initialize_impl(self):
         # Load OpenPLX scene
-        opt_params = agxOpenPLX.OptParams().withModelName(self.cfg.plx_model_name)
+        opt_params = agxOpenPLX.OptParams().withModelName(self.cfg.model_name)
         self._openplx_result = application().loadOpenPlxFile(str(self.cfg.plx_cfg.model_path), root(), opt_params)
         self._assembly = self._openplx_result.assembly().get()  # type: ignore
 
