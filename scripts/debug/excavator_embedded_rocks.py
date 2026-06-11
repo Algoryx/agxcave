@@ -45,7 +45,7 @@ def build_scene():
 
     # load the excavator
     komatsu_cfg = KomatsuExcavatorCfg(
-        plx_model_name=args.model,
+        model_name=args.model,
         use_kinematic_mapping=args.model == "PrismaticVelocityExcavator",
     )
 

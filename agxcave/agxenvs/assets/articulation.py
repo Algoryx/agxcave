@@ -10,9 +10,8 @@ import agxSDK
 import agxPowerLine
 import agxOpenPLX
 
-from agxPythonModules.utils.environment import simulation
+from agxPythonModules.utils.environment import simulation, root
 from agxcave.agxenvs.assets.asset_base import AssetBase
-from agxcave.agxenvs.sim.tools import root
 from agxcave.agxenvs.scene.materials.material import apply_material
 
 
@@ -75,17 +74,17 @@ class Articulation(AssetBase):
         return self._assembly
 
     def get_rigid_body(self, name: str) -> agx.RigidBody:
-        full_name = f"{self.cfg.plx_model_name}.{name}"
+        full_name = f"{self.cfg.model_name}.{name}"
         body: agx.RigidBody | None = self._assembly.getRigidBody(full_name)  # type: ignore
         if body is None:
-            raise RuntimeError(f"Rigid body {self.cfg.plx_model_name}.{name!s} not found in assembly.")
+            raise RuntimeError(f"Rigid body {self.cfg.model_name}.{name!s} not found in assembly.")
         return body
 
     def get_observer_frame(self, name: str) -> agx.ObserverFrame:
-        full_name = f"{self.cfg.plx_model_name}.{name}"
+        full_name = f"{self.cfg.model_name}.{name}"
         observer: agx.ObserverFrame | None = self._assembly.getObserverFrame(full_name)  # type: ignore
         if observer is None:
-            raise RuntimeError(f"Observer frame {self.cfg.plx_model_name}.{name!s} not found in assembly.")
+            raise RuntimeError(f"Observer frame {self.cfg.model_name}.{name!s} not found in assembly.")
         return observer
 
     def get_material(self, ref: str | None = None) -> agx.Material:
