@@ -103,7 +103,8 @@ class SimulationContext:
 
     @property
     def sim(self) -> agxSDK.Simulation:
-        assert self._sim, "Simulation Context has been closed"
+        if self._sim is None:
+            raise RuntimeError("Simulation Context has been closed")
         return self._sim
 
     @property
