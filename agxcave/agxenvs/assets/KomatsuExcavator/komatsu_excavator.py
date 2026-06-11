@@ -16,7 +16,6 @@ import agx
 import agxIO
 import agxOSG
 import agxModel
-import agxControl
 import agxVehicle
 import agxOpenPLX
 
@@ -69,7 +68,9 @@ class KomatsuExcavator(Articulation):
             f"{self.cfg.plx_model_name}.Bucket.G_ObserverBucketEdge"
         )  # type: ignore
         self.tool = EndEffector(f"{self.cfg.plx_model_name}.Bucket", "bucket_material", g_observer)
-        self.tracks = self._setup_tracks()
+        # Cache tracks
+        self.tracks = self._collect_tracks()
+        self._setup_tracks()
         self.track_width = self._resolve_lateral_track_distance()
         self.steering_info = self._set_steering_info(self.track_width)
         self.kinematic_chain = self._create_chain()
@@ -148,6 +149,7 @@ class KomatsuExcavator(Articulation):
     def reset(self):
         reset_bodies(self._bodies, self._body_transforms)
         reset_constraints(self._constraints, rebind=False)
+
 
         # This is for the entire assembly relative to the world frame
         self._assembly.setPosition(self._assembly_transform.getTranslate())
@@ -241,16 +243,9 @@ class KomatsuExcavator(Articulation):
         """
         Replaces the track geometries with obj and returns the tracks
         """
-        sim = simulation()
-        track_ids = [
-            f"{self.cfg.plx_model_name}.right_track",
-            f"{self.cfg.plx_model_name}.left_track",
-        ]
-        tracks = [agxVehicle.Track.find(sim, tid) for tid in track_ids]
-
         if not application().getEnableOSGRenderer():
             print("Skipping track visuals - no OSG Renderer")
-            return tracks
+            return self.tracks
 
         # [0.001].scale in the name scales the obj mesh
         shoe_visual_data = agxOSG.readNodeFile(
@@ -260,7 +255,7 @@ class KomatsuExcavator(Articulation):
         shoe_visual_transform = agxOSG.Transform()
         shoe_visual_transform.addChild(shoe_visual_data)
 
-        for track in tracks:
+        for track in self.tracks:
             it = track.nodes().begin()
             while it != track.nodes().end():
                 node = it.get()
@@ -278,7 +273,7 @@ class KomatsuExcavator(Articulation):
 
                 it.inc()
 
-        return tracks
+        return self.tracks
 
     def _clean_cabin(self):
         for g in self.ref_body.getGeometries():  # type: ignore

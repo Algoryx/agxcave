@@ -7,6 +7,7 @@ import agx
 import agxModel
 import agxOSG
 import agxSDK
+import agxVehicle
 import agxPowerLine
 import agxOpenPLX
 
@@ -140,6 +141,13 @@ class Articulation(AssetBase):
         _recursive_add_constraints_in_assembly(self._assembly, constraints)
 
         return constraints
+
+    def _collect_tracks(self) -> List[agxVehicle.Track]:
+        """
+        Utility method for collecting all tracks in the simulation.
+        """
+        tracks = agxVehicle.Track.findAll(self.sim)
+        return [tracks[i] for i in range(len(tracks))]
 
     def _collect_materials(self) -> Dict[str, agx.Material]:
         """
