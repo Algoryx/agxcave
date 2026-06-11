@@ -1,0 +1,287 @@
+# Specification: Scene-Owned Reset Relaxation
+
+## Goal
+
+Move all reset-time simulation stepping to a single scene-owned method:
+`InteractiveScene.post_reset_relaxation()`.
+
+After this change, `scene.reset()` restores canonical state only, reset events
+apply per-episode initialization only, and the scene owns every AGX step used to
+settle the reset state before the first observation.
+
+## Current State
+
+Reset-time relaxation is currently hidden in several places:
+
+- `KomatsuExcavator.reset()` restores the cached articulation baseline, locks
+  actuators at zero speed, calls `sim.stepForward()` 60 times, and unlocks
+  actuators.
+- `Forwarder895.reset()` restores the cached articulation baseline, locks
+  actuators at zero speed, calls `sim.stepForward()` 5 times, and unlocks
+  actuators.
+- `agxcave.agxenvs.mdp.events.relax_system()` can be configured as a reset
+  event. It sets the simulation timestamp to zero, calls `sim.stepTo(t)`, and
+  sets the timestamp back to zero.
+
+This makes reset ordering ambiguous. `ManagerBasedEnv.reset()` currently calls
+`scene.reset()` before `EventManager.reset()`. That ordering is only correct if
+`scene.reset()` does not step, because event reset terms are the phase that
+applies random root poses, random joint poses, terrain randomization, material
+randomization, and target sampling for the new episode.
+
+## Target Reset Phases
+
+### 1. Restore Phase
+
+`scene.reset()` restores canonical state only.
+
+Requirements:
+
+- Terrain restores terrain-owned state.
+- Each asset restores a fixed, known-good baseline snapshot.
+- Asset controllers and sensors clear their reset-time state.
+- No simulation stepping is allowed.
+- Asset reset must not refresh the baseline snapshot.
+
+### 2. Episode Initialization Phase
+
+`EventManager.reset()` applies per-episode changes.
+
+Examples:
+
+- random joint positions;
+- random root poses;
+- terrain randomization;
+- material randomization;
+- target sampling.
+
+Requirements:
+
+- Event changes are episodic and must not become the next reset baseline.
+- Events must not step the simulation.
+- `relax_system` must not be used as a reset event after this migration.
+
+### 3. Relaxation Phase
+
+`scene.post_reset_relaxation()` owns reset-time stepping.
+
+Requirements:
+
+- The scene asks assets to prepare for relaxation before stepping.
+- Asset preparation may lock motors at zero speed, send neutral targets, clear
+  temporary forces, or clear transient controller/actuator state.
+- Asset preparation must not step the simulation.
+- The scene steps the simulation and asks participating assets whether they are
+  relaxed after each step.
+- The scene accepts the reset only when all required participants report relaxed
+  for the configured number of consecutive stable steps.
+- Fixed step counts are safety budgets and compatibility fallbacks, not the
+  primary definition of relaxed.
+- The scene asks assets to finalize relaxation after stepping.
+- Asset finalization may unlock motors or restore runtime actuator settings.
+- Asset finalization must run even if stepping fails, so temporary locks are not
+  left enabled.
+
+## Target Environment Reset Order
+
+The required relative order is:
+
+```python
+self.scene.reset()
+self.event_manager.reset()
+self.scene.post_reset_relaxation()
+# compute observations, rewards, costs, and termination state
+```
+
+Other manager reset calls may remain around this sequence if they only clear
+bookkeeping. Any manager reset or compute operation that depends on settled AGX
+state must happen after `scene.post_reset_relaxation()`.
+
+Curriculum state needed by reset events may still be computed before
+`EventManager.reset()`, as long as it does not step or mutate reset baselines.
+
+## Scene API
+
+Add a method on `InteractiveScene`:
+
+```python
+def post_reset_relaxation(self) -> ResetRelaxationResult:
+    ...
+```
+
+The method:
+
+1. Collects relaxation participants from scene assets.
+2. Calls `prepare_reset_relaxation()` on participants that implement it.
+3. Determines the maximum step budget.
+4. Steps the simulation centrally with `self.sim.stepForward()`.
+5. Collects relaxation status from participating assets after each step.
+6. Stops after all required participants have reported relaxed for the required
+   number of consecutive stable steps.
+7. Calls `finalize_reset_relaxation()` on participants that implement it.
+8. Returns a small result object for logging and tests.
+
+Suggested status and result shape:
+
+```python
+@dataclass
+class ResetRelaxationStatus:
+    relaxed: bool
+    name: str
+    reason: str | None = None
+    metrics: dict[str, float] | None = None
+
+
+@dataclass
+class ResetRelaxationResult:
+    steps: int
+    stable: bool
+    statuses: tuple[ResetRelaxationStatus, ...] = ()
+    reason: str | None = None
+```
+
+The scene owns the aggregate decision. Assets only report their own state.
+
+## Configuration
+
+Add reset relaxation configuration to `InteractiveSceneCfg`, and add a reusable
+`RelaxedCfg` that assets can embed in their configs.
+
+Suggested shape:
+
+```python
+@configclass
+class ResetRelaxationCfg:
+    enabled: bool = True
+    max_steps: int = 120
+    stable_steps: int = 3
+    min_steps: int = 0
+    fail_on_unstable: bool = True
+
+
+@configclass
+class RelaxedBodyCfg:
+    body: str
+    max_linear_velocity: float = 0.05
+    max_angular_velocity: float = 0.05
+
+
+@configclass
+class RelaxedCfg:
+    enabled: bool = True
+    bodies: tuple[RelaxedBodyCfg, ...] = ()
+    required: bool = True
+```
+
+Semantics:
+
+- `enabled=False` skips reset relaxation entirely.
+- `max_steps` is the safety budget for the scene-owned relaxation loop.
+- `stable_steps` is the number of consecutive aggregate-relaxed steps required
+  before the scene accepts the reset.
+- `min_steps` can enforce a minimum number of settling steps before status is
+  allowed to pass.
+- `fail_on_unstable=True` raises if `max_steps` is reached without convergence.
+- `RelaxedCfg.enabled=False` opts an asset out of status-based relaxation.
+- `RelaxedCfg.required=False` lets an asset report diagnostics without blocking
+  aggregate relaxation.
+- `RelaxedBodyCfg.body` names a body the asset can resolve, for example a body
+  inside an articulation assembly.
+- `max_linear_velocity` and `max_angular_velocity` are per-body velocity
+  thresholds.
+
+`RelaxedCfg` is intentionally asset-local. The scene should not know how to
+resolve body names for every asset type. It should ask the asset for status and
+aggregate the answers.
+
+For backward compatibility, vehicle assets can initially set scene
+`max_steps` high enough to cover current behavior:
+
+- `KomatsuExcavator`: current fixed behavior is 60 steps.
+- `Forwarder895`: current fixed behavior is 5 steps.
+
+Those numbers should not be treated as the definition of relaxed once body
+velocity criteria are available.
+
+## Asset Hook API
+
+Use optional hooks rather than requiring every asset to inherit a new concrete
+base method immediately.
+
+Suggested hooks:
+
+```python
+def prepare_reset_relaxation(self) -> None:
+    ...
+
+def reset_relaxation_status(self) -> ResetRelaxationStatus:
+    ...
+
+def finalize_reset_relaxation(self) -> None:
+    ...
+```
+
+Hook requirements:
+
+- Hooks must not call `sim.stepForward()` or `sim.stepTo(...)`.
+- Hooks must be idempotent across failed resets.
+- `finalize_reset_relaxation()` must tolerate being called after a partial
+  preparation failure.
+- `reset_relaxation_status()` must report only the asset's own state.
+- Any asset that needs `prepare_reset_relaxation()` or
+  `finalize_reset_relaxation()` must also provide `reset_relaxation_status()`,
+  `RelaxedCfg`, or an explicit temporary fixed-step migration hint. Otherwise
+  the scene has no defensible way to decide when that asset has settled.
+- Assets with `RelaxedCfg.bodies` should implement the default velocity-based
+  check by resolving configured bodies and testing linear and angular velocity
+  against the configured thresholds.
+- Existing vehicle zero-speed motor locking should move from `reset()` into the
+  prepare/finalize hooks.
+
+Fixed-step hints may be kept temporarily as migration helpers, but they should
+not be the primary hook. The long-term API should be status-based.
+
+## Event API Changes
+
+`relax_system` should be removed from task reset-event configs. It can remain
+temporarily as a deprecated compatibility function, but it must not be used by
+the built-in tasks after this migration.
+
+Preferred compatibility behavior:
+
+- Log a deprecation warning if `relax_system` is called.
+- Do not advertise it as the reset relaxation path.
+- Remove it in a later cleanup once configs have migrated.
+
+## Failure Policy
+
+Default behavior should fail fast.
+
+If relaxation cannot complete or stability is not reached within the configured
+budget, raise a `RuntimeError` with enough context to identify the task, number
+of steps, required participants, failing participants, and last reported
+metrics. Do not silently retry from baseline by default, because automatic
+retries can hide nondeterministic or physically invalid reset states.
+
+An explicit retry policy can be added later if a task has a known recoverable
+failure mode. That policy should be configured and logged, not implicit.
+
+## Acceptance Criteria
+
+- `InteractiveScene.reset()` does not call `sim.stepForward()` or `sim.stepTo`.
+- Asset `reset()` methods do not call `sim.stepForward()` or `sim.stepTo`.
+- Built-in reset events do not call `sim.stepForward()` or `sim.stepTo`.
+- All reset-time stepping goes through `InteractiveScene.post_reset_relaxation()`.
+- `ManagerBasedEnv.reset()` applies reset events before calling
+  `scene.post_reset_relaxation()`.
+- Initial observations, rewards, costs, and termination state are computed after
+  `scene.post_reset_relaxation()`.
+- Scene relaxation aggregates per-asset `reset_relaxation_status()` results and
+  requires all required participants to be relaxed for the configured stable
+  step count.
+- `RelaxedCfg` supports body-level linear and angular velocity thresholds.
+- Reset events that set joints or root poses do not refresh asset reset
+  baselines.
+- Tests cover reset ordering, centralized stepping, asset prepare/finalize
+  hooks, per-asset status aggregation, `RelaxedCfg` velocity checks, and the
+  baseline immutability rule.
