@@ -69,6 +69,8 @@ include = ["agxcave*"]
     "**/*.mtl",
     "**/*.yaml",
     "**/*.template",
+    "**/*.zip",
+    "**/*.pkl",
 ]
 
 [build-system]

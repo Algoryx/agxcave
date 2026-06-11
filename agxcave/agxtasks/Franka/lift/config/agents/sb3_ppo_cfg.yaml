@@ -17,6 +17,10 @@ clip_range: 0.2
 clip_range_vf: 0.2
 target_kl: 0.01
 max_grad_norm: 1.0
+normalize_obs: true
+normalize_rewards: true
+clip_obs: 10.0
+clip_rewards: 10.0
 policy_kwargs:
   activation_fn: "nn.ELU"
   net_arch:

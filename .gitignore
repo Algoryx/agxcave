@@ -78,7 +78,6 @@ configs/*.local.yaml
 AGX.lic
 *.deb
 *.tar.gz
-*.zip
 
 # Video
 *.mp4

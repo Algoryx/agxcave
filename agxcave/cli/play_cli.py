@@ -5,10 +5,12 @@ import time
 
 import gymnasium as gym
 import numpy as np
+import yaml
 from stable_baselines3 import PPO
-from stable_baselines3.common.vec_env import DummyVecEnv, VecNormalize
+from stable_baselines3.common.vec_env import DummyVecEnv, VecNormalize, VecEnvWrapper
 
 from agxcave.agxenvs.utils.hydra_utils import hydra_task_config
+from agxcave.agxrl.sb3 import expected_vec_normalize_path, normalize_obs_enabled
 from agxcave.agxrl.sb3.wrappers import EpisodeStatsWrapper, KeyBoardListenerWrapper, optional_realtime_wrapper
 from agxcave.agxenvs.sim.simulation_context import ExitException
 import agxcave.agxtasks  # noqa: F401 - task registration
@@ -24,13 +26,7 @@ def configure_parser(parser: argparse.ArgumentParser | None = None) -> argparse.
         parser = argparse.ArgumentParser(description="Play a pre-trained SB3 agent in AGX Cave.")
 
     parser.add_argument("task", type=str, help="Name of the task.")
-    parser.add_argument("load_run", type=str, help="Run timestamp (e.g., 2025-09-01_10-31-06).")
-    parser.add_argument(
-        "--checkpoint",
-        type=str,
-        default=None,
-        help="Checkpoint step number (e.g., 768000); use 'final' or leave empty for the final model.",
-    )
+    parser.add_argument("model_path", type=str, help="Full path to a trained SB3 model .zip file.")
     parser.add_argument("--num_episodes", type=int, default=10, help="Number of episodes to evaluate.")
     parser.add_argument("--video", action="store_true", default=False, help="Record video during evaluation.")
     parser.add_argument("--deterministic", action="store_true", default=False, help="Use deterministic policy.")
@@ -49,11 +45,51 @@ def _agent_cfg_value(agent_cfg, key: str, default):
     return getattr(agent_cfg, key, default)
 
 
-def _build_vec_normalized_env(env: DummyVecEnv, vec_normalize_path: str, agent_cfg) -> DummyVecEnv:
+def _expand_path(path: str) -> str:
+    return os.path.abspath(os.path.expanduser(path))
+
+
+def _resolve_model_path(model_path: str) -> str:
+    resolved_path = _expand_path(model_path)
+    if not resolved_path.endswith(".zip"):
+        raise ValueError(f"Model path must point to an SB3 .zip file: {model_path}")
+    if not os.path.isfile(resolved_path):
+        raise FileNotFoundError(f"Model file not found: {model_path}")
+    return resolved_path
+
+
+def _agent_yaml_path(model_path: str) -> str:
+    return os.path.join(os.path.dirname(model_path), "agent.yaml")
+
+
+def _load_play_agent_cfg(model_path: str, registered_agent_cfg, task: str):
+    agent_yaml_path = _agent_yaml_path(model_path)
+    if os.path.isfile(agent_yaml_path):
+        with open(agent_yaml_path, encoding="utf-8") as handle:
+            agent_cfg = yaml.safe_load(handle)
+        if not isinstance(agent_cfg, dict):
+            raise ValueError(f"Expected {agent_yaml_path} to contain a YAML mapping.")
+        print(f"Using agent config: {agent_yaml_path}")
+        return agent_cfg
+
+    print(f"Using registered task agent config for {task}")
+    return registered_agent_cfg
+
+
+def _required_vec_normalize_path(model_path: str) -> str:
+    vec_normalize_path = expected_vec_normalize_path(model_path)
+    if not os.path.isfile(vec_normalize_path):
+        raise FileNotFoundError(
+            f"agent.normalize_obs is true, but the expected VecNormalize file was not found: {vec_normalize_path}"
+        )
+    return vec_normalize_path
+
+
+def _build_vec_normalized_env(env: DummyVecEnv, vec_normalize_path: str, agent_cfg) -> VecEnvWrapper:
     clip_obs = _agent_cfg_value(agent_cfg, "clip_obs", 10.0)
     gamma = _agent_cfg_value(agent_cfg, "gamma", 0.99)
 
-    env = VecNormalize(
+    venv = VecNormalize(
         env,
         training=False,
         norm_obs=True,
@@ -61,10 +97,10 @@ def _build_vec_normalized_env(env: DummyVecEnv, vec_normalize_path: str, agent_c
         clip_obs=clip_obs,
         gamma=gamma,
     )
-    env = VecNormalize.load(vec_normalize_path, env)
-    env.training = False
-    env.norm_reward = False
-    return env
+    venv = VecNormalize.load(vec_normalize_path, venv)
+    venv.training = False
+    venv.norm_reward = False
+    return venv
 
 
 def _run_play(env_cfg, agent_cfg, args_cli):
@@ -72,35 +108,21 @@ def _run_play(env_cfg, agent_cfg, args_cli):
     env_cfg.sim.headless = False
 
     agx_args = build_agx_args(getattr(args_cli, "agx_args", None), rcs=getattr(args_cli, "rcs", False))
-    experiment_name = _agent_cfg_value(agent_cfg, "experiment_name", None)
-    run_dir = os.path.join("logs", "sb3", experiment_name, args_cli.load_run)
+    checkpoint_path = _resolve_model_path(args_cli.model_path)
+    agent_cfg = _load_play_agent_cfg(checkpoint_path, agent_cfg, args_cli.task)
 
-    if args_cli.checkpoint is None or args_cli.checkpoint == "final":
-        checkpoint_path = os.path.join(run_dir, "final_model.zip")
-        vec_normalize_path = os.path.join(run_dir, "vec_normalize.pkl")
-        model_type = "final model"
-    else:
-        checkpoint_path = os.path.join(run_dir, f"model_checkpoint_{args_cli.checkpoint}_steps.zip")
-        vec_normalize_path = os.path.join(run_dir, f"vec_normalize_{args_cli.checkpoint}_steps.pkl")
-        model_type = f"checkpoint {args_cli.checkpoint} steps"
-
-    print(f"Auto-generated folder: {experiment_name}")
-    print(f"Full run directory: {run_dir}")
-    print(f"Loading {model_type}")
-
-    if not os.path.exists(checkpoint_path):
-        raise FileNotFoundError(f"Model file not found: {checkpoint_path}")
-
-    use_normalize = os.path.exists(vec_normalize_path)
+    print(f"Loading model: {checkpoint_path}")
+    use_normalize = normalize_obs_enabled(agent_cfg)
     if use_normalize:
-        print(f"Found VecNormalize file: {vec_normalize_path}")
-        print("Using VecNormalize during evaluation.")
+        vec_normalize_path = _required_vec_normalize_path(checkpoint_path)
+        print(f"agent.normalize_obs is true. Loading VecNormalize file: {vec_normalize_path}")
     else:
-        print(f"No VecNormalize file found for {model_type}. Evaluation will not be normalized.")
+        vec_normalize_path = None
+        print("agent.normalize_obs is false. Evaluation will not be normalized.")
 
     video_path = None
     if args_cli.video:
-        video_dir = os.path.join(run_dir, "video")
+        video_dir = os.path.join(os.path.dirname(checkpoint_path), "video")
         os.makedirs(video_dir, exist_ok=True)
         video_path = os.path.join(video_dir, f"output_{int(time.time())}")
         if "--captureVideo" not in agx_args:
@@ -115,6 +137,7 @@ def _run_play(env_cfg, agent_cfg, args_cli):
     env = DummyVecEnv([lambda: wrapped_env])
 
     if use_normalize:
+        assert vec_normalize_path is not None
         env = _build_vec_normalized_env(env, vec_normalize_path, agent_cfg)
 
     model = PPO.load(checkpoint_path, env=env, device=args_cli.device)
@@ -175,8 +198,10 @@ def _run_play(env_cfg, agent_cfg, args_cli):
 def main(args_namespace: argparse.Namespace):
     if not getattr(args_namespace, "task", None):
         raise ValueError("You must provide a task to play a trained model.")
-    if not getattr(args_namespace, "load_run", None):
-        raise ValueError("You must provide a run identifier to locate the saved model directory.")
+    if not getattr(args_namespace, "model_path", None):
+        raise ValueError("You must provide the full path to a trained SB3 model .zip file.")
+
+    args_namespace.model_path = _resolve_model_path(args_namespace.model_path)
 
     original_argv = sys.argv.copy()
     sys.argv = [sys.argv[0]] + build_hydra_argv(args_namespace)
