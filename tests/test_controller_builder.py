@@ -1,8 +1,10 @@
 import agx
 import pytest
+from types import SimpleNamespace
 
 from agxcave.agxenvs.control.controller_builder import build_controllers
 from agxcave.agxenvs.control.controllers import (
+    CommandMode,
     ImplicitJointControllerCfg,
     MimicJointControllerCfg,
 )
@@ -26,14 +28,17 @@ def make_joint(name: str) -> Joint:
     )
 
 
-def make_signals(*aliases: str) -> Signals:
+def make_signals(*aliases: str, mode_suffix: str = "velocity") -> Signals:
     """Create a real Signals instance without requiring an OpenPLX-loaded scene.
 
     build_controllers only needs the input alias mapping, while Signals.__init__
     requires a full OpenPLX load result and simulation context.
     """
     signals = Signals.__new__(Signals)
-    signals.inputs = dict.fromkeys(aliases, object())
+    signals.inputs = {
+        alias: SimpleNamespace(getName=lambda alias=alias: alias.replace("_input", f"_{mode_suffix}_input"))
+        for alias in aliases
+    }
     return signals
 
 
@@ -98,3 +103,44 @@ def test_mimic_controller_should_mimic_source_controller(
 
     assert source_controller.compute() == 3.0
     assert mimic_controller.compute() == -3.0
+
+
+def test_controller_builder_should_resolve_velocity_command_mode(
+    test_setup: tuple[Joint, Joint, Signals, ArticulationCfg],
+):
+    source_joint, mimic_joint, signals, cfg = test_setup
+
+    controllers = build_controllers(
+        [source_joint, mimic_joint],
+        signals,
+        cfg,
+    )
+
+    assert controllers[source_joint.name].command_mode is CommandMode.VELOCITY
+    assert controllers[mimic_joint.name].command_mode is CommandMode.VELOCITY
+
+
+@pytest.mark.parametrize("mode_suffix", ["angle", "position"])
+def test_controller_builder_should_resolve_position_command_mode(
+    mode_suffix: str,
+):
+    joint = make_joint("joint")
+    signals = make_signals("joint_input", mode_suffix=mode_suffix)
+    cfg = ArticulationCfg(controllers={joint.name: ImplicitJointControllerCfg()})
+
+    controllers = build_controllers([joint], signals, cfg)
+
+    assert controllers[joint.name].command_mode is CommandMode.POSITION
+
+
+@pytest.mark.parametrize("mode_suffix", ["torque", "force"])
+def test_controller_builder_should_resolve_effort_command_mode(
+    mode_suffix: str,
+):
+    joint = make_joint("joint")
+    signals = make_signals("joint_input", mode_suffix=mode_suffix)
+    cfg = ArticulationCfg(controllers={joint.name: ImplicitJointControllerCfg()})
+
+    controllers = build_controllers([joint], signals, cfg)
+
+    assert controllers[joint.name].command_mode is CommandMode.EFFORT
