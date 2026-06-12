@@ -8,9 +8,11 @@
 import collections.abc
 import hashlib
 import json
+import sys
+import types
 import torch
 from collections.abc import Iterable, Mapping
-from typing import Any
+from typing import Any, Union, get_args, get_origin
 
 from .array import TENSOR_TYPE_CONVERSIONS, TENSOR_TYPES
 from .string import callable_to_string, string_to_callable, string_to_slice
@@ -91,15 +93,33 @@ def update_class_from_dict(obj, data: dict[str, Any], _ns: str = "") -> None:
         # key_ns is the full namespace of the key
         key_ns = _ns + "/" + key
         # check if key is present in the object
-        if hasattr(obj, key) or isinstance(obj, dict):
-            obj_mem = obj[key] if isinstance(obj, dict) else getattr(obj, key)
-            if isinstance(value, Mapping):
-                # recursively call if it is a dictionary
+        if isinstance(obj, dict):
+            if key not in obj:
+                obj[key] = value
+                continue
+            obj_mem = obj[key]
+        elif hasattr(obj, key):
+            obj_mem = getattr(obj, key)
+        else:
+            raise KeyError(f"[Config]: Key not found under namespace: {key_ns}.")
+
+        if isinstance(value, Mapping):
+            if isinstance(obj_mem, dict) or hasattr(obj_mem, "__dict__"):
+                # recursively call if it is a dictionary or nested config object
                 update_class_from_dict(obj_mem, value, _ns=key_ns)
                 continue
-            if isinstance(value, Iterable) and not isinstance(value, str):
-                # check length of value to be safe
-                if len(obj_mem) != len(value) and obj_mem is not None:
+            if not _field_allows_mapping_value(obj, key):
+                raise ValueError(
+                    f"[Config]: Incorrect type under namespace: {key_ns}."
+                    f" Expected: {type(obj_mem)}, Received: {type(value)}."
+                )
+            value = dict(value)
+        if isinstance(value, dict) and not isinstance(obj_mem, dict):
+            pass
+        elif isinstance(value, Iterable) and not isinstance(value, str):
+            # check length of value to be safe
+            if obj_mem is not None and isinstance(obj_mem, Iterable) and not isinstance(obj_mem, str):
+                if len(obj_mem) != len(value):
                     raise ValueError(
                         f"[Config]: Incorrect length under namespace: {key_ns}."
                         f" Expected: {len(obj_mem)}, Received: {len(value)}."
@@ -116,23 +136,71 @@ def update_class_from_dict(obj, data: dict[str, Any], _ns: str = "") -> None:
                     # do not set value to obj, otherwise it overwrites the cfg class with the dict
                     if not set_obj:
                         continue
-            elif callable(obj_mem):
-                # update function name
-                value = string_to_callable(value)
-            elif isinstance(value, type(obj_mem)) or value is None:
-                pass
-            else:
+            elif obj_mem is not None:
                 raise ValueError(
                     f"[Config]: Incorrect type under namespace: {key_ns}."
                     f" Expected: {type(obj_mem)}, Received: {type(value)}."
                 )
-            # set value
-            if isinstance(obj, dict):
-                obj[key] = value
-            else:
-                setattr(obj, key, value)
+        elif callable(obj_mem):
+            # update function name
+            value = string_to_callable(value)
+        elif isinstance(value, type(obj_mem)) or value is None:
+            pass
         else:
-            raise KeyError(f"[Config]: Key not found under namespace: {key_ns}.")
+            raise ValueError(
+                f"[Config]: Incorrect type under namespace: {key_ns}."
+                f" Expected: {type(obj_mem)}, Received: {type(value)}."
+            )
+        # set value
+        if isinstance(obj, dict):
+            obj[key] = value
+        else:
+            setattr(obj, key, value)
+
+
+_UNRESOLVED_ANNOTATION = object()
+
+
+def _field_allows_mapping_value(obj: object, key: str) -> bool:
+    """Return whether a config field annotation explicitly accepts mappings."""
+    if isinstance(obj, dict):
+        return True
+
+    for cls in obj.__class__.__mro__:
+        annotations = cls.__dict__.get("__annotations__", {})
+        if key not in annotations:
+            continue
+        annotation = _resolve_field_annotation(cls, annotations[key])
+        if annotation is _UNRESOLVED_ANNOTATION:
+            continue
+        return _annotation_allows_mapping_value(annotation)
+    return False
+
+
+def _resolve_field_annotation(cls: type, annotation: Any) -> Any:
+    """Resolve one annotation string without evaluating unrelated fields."""
+    if not isinstance(annotation, str):
+        return annotation
+
+    module = sys.modules.get(cls.__module__)
+    globalns = vars(module) if module is not None else {}
+    localns = dict(vars(cls))
+    try:
+        return eval(annotation, globalns, localns)
+    except (AttributeError, NameError, SyntaxError, TypeError):
+        return _UNRESOLVED_ANNOTATION
+
+
+def _annotation_allows_mapping_value(annotation: Any) -> bool:
+    origin = get_origin(annotation)
+    if origin in (Union, types.UnionType):
+        return any(_annotation_allows_mapping_value(arg) for arg in get_args(annotation))
+
+    mapping_type = origin or annotation
+    try:
+        return issubclass(mapping_type, collections.abc.Mapping)
+    except TypeError:
+        return False
 
 
 """

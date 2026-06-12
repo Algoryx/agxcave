@@ -47,6 +47,8 @@ class ManagerTermBaseCfg:
 #  Action                                                                       #
 # -----------------------------------------------------------------------------#
 
+ActionBounds = tuple[float, float] | dict[str, tuple[float, float]]
+
 
 @configclass
 class ActionTermCfg:
@@ -59,6 +61,7 @@ class ActionTermCfg:
     asset_name: str = MISSING
     debug_vis: bool = False
     clip: dict[str, tuple[float, float]] | None = None
+    action_bounds: ActionBounds = (-2.0, 2.0)
 
 
 # -----------------------------------------------------------------------------#

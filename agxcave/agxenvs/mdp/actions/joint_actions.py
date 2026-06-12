@@ -77,6 +77,10 @@ class JointAction(ActionTerm):
     def joint_names(self) -> tuple[str, ...]:
         return self._joint_names
 
+    @property
+    def action_names(self) -> tuple[str, ...]:
+        return self._joint_names
+
     def process_actions(self, actions: torch.Tensor) -> None:
         self._raw_actions[:] = actions
         self._processed_actions = self._raw_actions * self._scale + self._offset
