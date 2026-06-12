@@ -57,7 +57,7 @@ def load_excavator(
             )
 
     excavator_cfg = KomatsuExcavatorCfg(
-        plx_model_name=model,
+        model_name=model,
         use_kinematic_mapping=model == "PrismaticVelocityExcavator",
         init_state=ArticulationCfg.InitialStateCfg(
             joint_pos=init_angles,

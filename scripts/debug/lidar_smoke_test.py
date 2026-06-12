@@ -12,7 +12,10 @@ from agxPythonModules.utils.environment import simulation, application, root, in
 from agxPythonModules.utils.callbacks import StepEventCallback as sec
 
 from agxcave.agxenvs.assets.KomatsuExcavator.komatsu_excavator import KomatsuExcavator
-from agxcave.agxenvs.assets.KomatsuExcavator.komatsu_excavator_cfg import KOMATSU_EXCAVATOR_CFG
+from agxcave.agxenvs.assets.KomatsuExcavator.komatsu_excavator_cfg import (
+    KOMATSU_EXCAVATOR_CFG,
+    base_observer_name,
+)
 from agxcave.agxenvs.terrains.terrain_model import TerrainModel
 from agxcave.agxenvs.terrains.terrain_model_cfg import TerrainModelCfg
 from agxcave.agxenvs.sensors import Lidar, LidarCfg
@@ -32,7 +35,7 @@ def build_scene():
     _ = KomatsuExcavator(KOMATSU_EXCAVATOR_CFG)
 
     # visualize the body frame. Helps to find the camera settings
-    of = simulation().getObserverFrame(f"{KOMATSU_EXCAVATOR_CFG.plx_model_name}.Body.B1_ObserverBase")
+    of = simulation().getObserverFrame(base_observer_name(KOMATSU_EXCAVATOR_CFG))
     agxOSG.createVisual(of, root(), 2)
 
     terrain_cfg = TerrainModelCfg(artificial_terrains_cfg=MountansInHorizonCfg())
@@ -55,7 +58,7 @@ def build_scene():
 
     lidar_cfg = LidarCfg(
         origin_type="observer",
-        origin_name=f"{KOMATSU_EXCAVATOR_CFG.plx_model_name}.Body.B1_ObserverBase",
+        origin_name=base_observer_name(KOMATSU_EXCAVATOR_CFG),
         origin_offset=(0.9, 0.74, 1.4),
         origin_rotation=(0.25 * math.pi, (0, 1, 0)),  # No rotate
         debug_vis=True,

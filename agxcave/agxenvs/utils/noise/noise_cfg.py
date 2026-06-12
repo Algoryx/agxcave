@@ -5,10 +5,9 @@ from __future__ import annotations
 
 import torch
 from collections.abc import Callable
-from dataclasses import MISSING
 from typing import Literal
 
-from agxcave.agxenvs.utils.configclass import configclass
+from agxcave.agxenvs.utils.configclass import MISSING, configclass
 
 from . import noise_model
 

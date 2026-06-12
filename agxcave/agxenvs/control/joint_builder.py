@@ -31,7 +31,7 @@ def build_joints(
     joints: list[Joint] = []
 
     for joint_name in joint_names:
-        plx_joint_name = f"{cfg.plx_model_name}.{joint_name}"
+        plx_joint_name = f"{cfg.model_name}.{joint_name}"
 
         constraint = find_agx_constraint_from(sim, joint_name, scene, suffix=read_mode.main_suffix)
 
