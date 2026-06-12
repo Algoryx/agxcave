@@ -58,16 +58,12 @@ class TaskSpaceAction(ActionTerm):
     def joint_names(self) -> tuple[str, ...]:
         return self._joint_names
 
-    @property
-    def chain(self) -> KinematicChain:
-        return self._chain
-
     def process_actions(self, actions: torch.Tensor) -> None:
         self._raw_actions[:] = actions
         self._processed_actions = self._raw_actions * self._scale
 
     def _resolve_joint_names(self) -> tuple[str, ...]:
-        controllable_joints = self.chain.controllable_joints
+        controllable_joints = self._chain.controllable_joints
         joint_names = tuple(
             joint.getName().removeprefix(f"{self._asset.cfg.model_name}.") for joint in controllable_joints
         )
@@ -80,10 +76,10 @@ class TaskSpaceAction(ActionTerm):
         return [joint.affine.inv_map(joint.position) for joint in self._joints.values()]
 
     def _get_end_effector_pose_fk_b(self) -> tuple[list[float], list[float]]:
-        return self.chain.compute_FK_b(q=self._get_current_q())
+        return self._chain.compute_FK_b(q=self._get_current_q())
 
     def _get_end_effector_pose_fk_w(self) -> tuple[list[float], list[float]]:
-        return self.chain.compute_FK_w(q=self._get_current_q())
+        return self._chain.compute_FK_w(q=self._get_current_q())
 
     def _resolve_position_target_b(self, current_pos_b: list[float]) -> list[float]:
         command = self._processed_actions.tolist()
@@ -112,7 +108,7 @@ class TaskSpacePositionAction(TaskSpaceAction):
         q = self._get_current_q()
         ee_rot_current, ee_pos_current = self._get_end_effector_pose_fk_b()
         position_target = self._resolve_position_target_b(ee_pos_current)
-        new = self.chain.compute_IK_b(q_current=q, p_target=position_target, rot_target=ee_rot_current)
+        new = self._chain.compute_IK_b(q_current=q, p_target=position_target, rot_target=ee_rot_current)
         if new is None:
             new = q
         joint_action = {jname: self._joints[jname].affine.map(v) for jname, v in zip(self._joints, new, strict=True)}
