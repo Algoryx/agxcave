@@ -78,9 +78,12 @@ class _TargetSequenceController(agxSDK.StepEventListener):
     def _start_target(self) -> None:
         label, target = self._targets[self._target_idx]
         self._scene.reset()
+        q_start = self._action._get_current_q()
+        _, pos_b_start = self._action.chain.compute_FK_b(q_start)
         sample = torch.tensor(target, device=self._action.device)
         self._action.process_actions(sample)
         print(f"Target {label}: {target}")
+        print("  Start EE pos b:", pos_b_start)
         print("  Raw action:", self._action.raw_actions.tolist())
         print("  Processed action:", self._action.processed_actions.tolist())
 
@@ -104,8 +107,8 @@ def build_scene() -> None:
     cfg = TaskSpacePositionActionCfg(
         asset_name="robot",
         scale=1.0,
-        relative_mode=False,
-        method="differential_ik",
+        relative_mode=True,
+        method="ik",
     )
     action = _DebugTaskSpacePositionAction(cfg, env)
 
@@ -113,10 +116,10 @@ def build_scene() -> None:
     rot_b_current, pos_b_current = action.chain.compute_FK_b(q_current)
 
     targets = [
-        ("hold", pos_b_current),
-        ("x+", [pos_b_current[0] + 0.1, pos_b_current[1], pos_b_current[2]]),
-        ("z+", [pos_b_current[0], pos_b_current[1], pos_b_current[2] + 0.1]),
-        ("x-z+", [pos_b_current[0] + 0.1, pos_b_current[1], pos_b_current[2] - 0.1]),
+        ("hold", [0.0, 0.0, 0.0]),
+        ("x+", [0.02, 0.0, 0.0]),
+        ("z+", [0.0, 0.0, 0.02]),
+        ("x-z+", [0.02, 0.0, -0.02]),
     ]
 
     robot = scene.assets["robot"]

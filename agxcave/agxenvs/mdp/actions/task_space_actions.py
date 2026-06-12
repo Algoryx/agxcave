@@ -83,13 +83,11 @@ class TaskSpaceAction(ActionTerm):
     def _get_end_effector_pose_fk_w(self) -> tuple[list[float], list[float]]:
         return self.chain.compute_FK_w(q=self._get_current_q())
 
-    def _get_end_effector_pose_actual_w(self) -> tuple[list[float], list[float]]:
-        if self._asset.ee_frame is None:
-            raise RuntimeError("Actual end-effector pose requires the asset to define an ee_frame.")
-        return (
-            list(*self._asset.ee_frame.getRotation()),
-            list(*self._asset.ee_frame.getPosition()),
-        )
+    def _resolve_position_target_b(self, current_pos_b: list[float]) -> list[float]:
+        command = self._processed_actions.tolist()
+        if self.cfg.relative_mode:
+            return [current + delta for current, delta in zip(current_pos_b, command, strict=True)]
+        return command
 
     @staticmethod
     def _get_chain(asset) -> KinematicChain:
@@ -107,9 +105,9 @@ class TaskSpacePositionAction(TaskSpaceAction):
         return 3
 
     def apply_actions(self) -> None:
-        position_target = self._processed_actions.tolist()
         q = self._get_current_q()
-        ee_rot_current, _ = self._get_end_effector_pose_fk_b()
+        ee_rot_current, ee_pos_current = self._get_end_effector_pose_fk_b()
+        position_target = self._resolve_position_target_b(ee_pos_current)
         new = self.chain.compute_IK_b(q_current=q, p_target=position_target, rot_target=ee_rot_current)
         if new is None:
             new = q
