@@ -83,7 +83,10 @@ class LeRobotCollector:
             # Let env step and if the proposed action is None teleop is in control
             obs, reward, done, truncated, info = self.env.step(action_cmd)
 
-            # Ground-truth action from manager (guaranteed by your env design)
+            # Since no observations are being updated in ManagerBasedEnv when action is None, do it manually
+            if action_cmd is None and info.get("teleop_override") == 0:
+                obs = self._man_env.observation_manager.compute()
+
             action_exec = self._man_env.action_manager.action.numpy()
 
             # Build and add frame; timestamp is handled internally by LeRobot
