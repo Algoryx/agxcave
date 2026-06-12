@@ -29,10 +29,12 @@ def panda_scene(simulation, application):
 
 def _current_chain_q(robot) -> list[float]:
     joint_names = tuple(
-        joint.getName().removeprefix(f"{robot.cfg.model_name}.")
-        for joint in robot.kinematic_chain.controllable_joints
+        joint.getName().removeprefix(f"{robot.cfg.model_name}.") for joint in robot.kinematic_chain.controllable_joints
     )
-    return [robot.joint_interface.joints[name].affine.inv_map(robot.joint_interface.joints[name].position) for name in joint_names]
+    return [
+        robot.joint_interface.joints[name].affine.inv_map(robot.joint_interface.joints[name].position)
+        for name in joint_names
+    ]
 
 
 def _assert_vec_close(actual: list[float], expected: list[float], tol: float) -> None:

@@ -62,7 +62,7 @@ class TaskSpaceActionCfg(ActionTermCfg):
     offset: float | dict[str, float] = 0.0
     command_type: Literal["position", "pose"] = MISSING
     relative_mode: bool = False
-    method: Literal["ik", "differential_ik"] =  "ik"
+    method: Literal["ik", "differential_ik"] = "ik"
 
 
 @configclass
