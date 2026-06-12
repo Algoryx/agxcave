@@ -108,9 +108,8 @@ class TaskSpacePositionAction(TaskSpaceAction):
         q = self._get_current_q()
         ee_rot_current, ee_pos_current = self._get_end_effector_pose_fk_b()
         position_target = self._resolve_position_target_b(ee_pos_current)
-        new = self._chain.compute_IK_b(q_current=q, p_target=position_target, rot_target=ee_rot_current)
-        if new is None:
-            new = q
+        candidate = self._chain.compute_IK_b(q_current=q, p_target=position_target, rot_target=ee_rot_current)
+        new = candidate if candidate is not None else q
         joint_action = {jname: self._joints[jname].affine.map(v) for jname, v in zip(self._joints, new, strict=True)}
         self._asset.set_joint_position_target(joint_action)
 
