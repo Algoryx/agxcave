@@ -19,7 +19,7 @@ class TaskSpaceAction(ActionTerm):
     """The configuration of the action term."""
     _asset: Articulation
     """The articulation asset on which the action term is applied."""
-    _scale: torch.Tensor | float
+    _scale: torch.Tensor
     """The scaling factor applied to the input action."""
 
     def __init__(self, cfg: actions_cfg.TaskSpaceActionCfg, env: ManagerBasedEnv) -> None:
@@ -96,7 +96,10 @@ class TaskSpaceAction(ActionTerm):
 
 
 class TaskSpacePositionAction(TaskSpaceAction):
-    """Command end-effector position in the chain base frame."""
+    """Command end-effector position in the chain base frame.
+
+    The current end-effector orientation is held fixed during IK.
+    """
 
     cfg: actions_cfg.TaskSpacePositionActionCfg
 
@@ -114,7 +117,7 @@ class TaskSpacePositionAction(TaskSpaceAction):
         self._asset.set_joint_position_target(joint_action)
 
 
-class TaskSpacePoseAction(ActionTerm):
+class TaskSpacePoseAction(TaskSpaceAction):
     cfg: actions_cfg.TaskSpacePoseActionCfg
 
     @property
