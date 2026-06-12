@@ -55,6 +55,8 @@ class VehicleActionCfg(ActionTermCfg):
 
 @configclass
 class TaskSpaceActionCfg(ActionTermCfg):
+    """Common configuration for task-space actions."""
+
     class_type: type[ActionTerm] = task_space_actions.TaskSpaceAction
     scale: float | tuple[float, ...] = 1.0
     offset: float | dict[str, float] = 0.0
@@ -65,6 +67,8 @@ class TaskSpaceActionCfg(ActionTermCfg):
 
 @configclass
 class TaskSpacePositionActionCfg(TaskSpaceActionCfg):
+    """Configuration for task-space position actions."""
+
     class_type: type[ActionTerm] = task_space_actions.TaskSpacePositionAction
     command_type = "position"
 

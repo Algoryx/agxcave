@@ -44,14 +44,14 @@ class KinematicChain:
         self._chain_agx = _create_agx_serial_chain(articulation, cfg)
 
     def compute_FK_b(self, q: list[float]) -> tuple[list[float], list[float]]:
-        """Return the end-effector pose in the chain base frame as ``(rotation, position)``."""
+        """Compute forward kinematics in the chain base frame."""
         status, pose = self._chain_agx.computeForwardKinematics(q)
         if status != agxModel.KinematicChain.SUCCESS:
             raise RuntimeError("Failed to compute forward kinematics.")
         return list(pose.getRotate()), list(pose.getTranslate())
 
     def compute_FK_w(self, q: list[float]) -> tuple[list[float], list[float]]:
-        """Return the end-effector pose in the world frame as ``(rotation, position)``."""
+        """Compute forward kinematics in the world frame."""
         rot_b, pos_b = self.compute_FK_b(q)
         ee_base = agx.AffineMatrix4x4(agx.Quat(*rot_b), agx.Vec3(*pos_b))
         ee_world = ee_base * self.base_transform_w
@@ -64,6 +64,7 @@ class KinematicChain:
         p_target: Sequence[float],
         rot_target: Sequence[float],
     ) -> list[float] | None:
+        """Solve IK for a target pose in the chain base frame."""
         agx_position = agx.Vec3(*p_target)
         agx_rot = agx.Quat(*rot_target)
         target_pose = agx.AffineMatrix4x4(agx_rot, agx_position)
@@ -91,6 +92,7 @@ class KinematicChain:
 
     @property
     def controllable_joints(self) -> list[agx.Constraint]:
+        """Chain joints that contribute scalar DoFs to FK/IK."""
         joints = [joint for joint in self.joints if joint.getNumDOF() != 6]
         if len(joints) != self._chain_agx.getNumJoints():
             raise RuntimeError(f"Expected {self._chain_agx.getNumJoints()} controllable joints, got {len(joints)}.")

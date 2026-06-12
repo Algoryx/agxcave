@@ -13,6 +13,8 @@ if TYPE_CHECKING:
 
 
 class TaskSpaceAction(ActionTerm):
+    """Base class for task-space actions driven by a kinematic chain."""
+
     cfg: actions_cfg.TaskSpaceActionCfg
     """The configuration of the action term."""
     _asset: Articulation
@@ -98,6 +100,8 @@ class TaskSpaceAction(ActionTerm):
 
 
 class TaskSpacePositionAction(TaskSpaceAction):
+    """Command end-effector position in the chain base frame."""
+
     cfg: actions_cfg.TaskSpacePositionActionCfg
 
     @property
@@ -122,4 +126,5 @@ class TaskSpacePoseAction(ActionTerm):
     def action_dim(self) -> int:
         return 6
 
-    def apply_actions(self) -> None: ...
+    def apply_actions(self) -> None:
+        raise NotImplementedError("TaskSpacePoseAction is not implemented yet.")
