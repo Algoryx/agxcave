@@ -23,6 +23,9 @@ class TaskSpaceAction(ActionTerm):
     def __init__(self, cfg: actions_cfg.TaskSpaceActionCfg, env: ManagerBasedEnv) -> None:
         super().__init__(cfg, env)
 
+        if cfg.method != "ik":
+            raise NotImplementedError(f"Task-space action method {cfg.method!r} is not implemented yet.")
+
         asset_joints = self._asset.joint_interface.joints
 
         self._chain = self._get_chain(self._asset)
