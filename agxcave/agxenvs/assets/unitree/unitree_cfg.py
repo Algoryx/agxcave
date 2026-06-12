@@ -23,6 +23,9 @@ class UnitreeH1Cfg(ArticulationCfg):
     # AGXCave's flat terrain sits at z=0, so we spawn the robot above it explicitly.
     init_state = ArticulationCfg.InitialStateCfg(pos=(0.0, 0.0, 1.0742))
 
+    visual_body_color: tuple[float, float, float] | None = (0.45, 0.02, 0.015)
+    visual_logo_color: tuple[float, float, float] | None = (1.0, 1.0, 1.0)
+
     plx_cfg = OpenplxCfg(
         bundle_name="",
         model_path=Path(__file__).parent / "openPLX/unitree_h1.openplx",

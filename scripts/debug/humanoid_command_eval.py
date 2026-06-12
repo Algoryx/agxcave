@@ -143,8 +143,8 @@ def configure_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         description="Score AGXCave humanoid velocity-command tracking for trained SB3 checkpoints."
     )
-    parser.add_argument("--task", type=str, required=True, help="Name of the AGXCave task.")
-    parser.add_argument("--load_run", type=str, required=True, help="Run timestamp folder to load.")
+    parser.add_argument("task", type=str, help="Name of the AGXCave task.")
+    parser.add_argument("load_run", type=str, help="Run timestamp folder to load.")
     parser.add_argument(
         "--checkpoint",
         type=str,

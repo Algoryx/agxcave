@@ -1,10 +1,12 @@
-from agxcave.agxenvs.assets.articulation import Articulation
-from agxPythonModules.utils.environment import application, root
-from agxcave.agxenvs.control import JointInterface
-from agxcave.agxenvs.assets.articulation import reset_bodies, reset_constraints
-
 from typing import TYPE_CHECKING
+import agx
+import agxOSG
 import torch
+
+from agxPythonModules.utils.environment import application, root
+from agxcave.agxenvs.assets.articulation import Articulation
+from agxcave.agxenvs.assets.articulation import reset_bodies, reset_constraints
+from agxcave.agxenvs.control import JointInterface
 
 if TYPE_CHECKING:
     from agxcave.agxenvs.assets.unitree.unitree_cfg import UnitreeH1Cfg
@@ -32,6 +34,7 @@ class UnitreeH1(Articulation):
         self.ref_body = self._assembly.getRigidBody(f"{self.cfg.plx_model_name}.unitreeH1.pelvis")
         self._bodies = self._collect_bodies()
         self._constraints = self._collect_constraints()
+        self._apply_visual_colors()
         
         # Native AGX caching: Save the actual RigidBody objects for the feet
         self.left_foot_body = None
@@ -45,6 +48,24 @@ class UnitreeH1(Articulation):
 
         # Takes a "snapshot" of the robot's initial pose so reset() can use it later
         self.cache_body_transforms()
+
+    def _apply_visual_colors(self) -> None:
+        """Override imported URDF visual colors for better command-play readability."""
+        body_color = self.cfg.visual_body_color
+        logo_color = self.cfg.visual_logo_color
+        if body_color is None and logo_color is None:
+            return
+
+        for body in self._bodies:
+            color = logo_color if "logo_link" in body.getName() else body_color
+            if color is None:
+                continue
+
+            rgba = agx.Vec4f(color[0], color[1], color[2], 1.0)
+            for geometry in body.getGeometries():
+                node = agxOSG.findGeometryNode(geometry, root())
+                if node:
+                    agxOSG.setDiffuseColor(node, rgba)
 
  
     @property

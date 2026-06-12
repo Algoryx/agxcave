@@ -192,7 +192,7 @@ class RewardsCfg:
     
     tracking_ang_vel = RewardTermCfg(
         func=rewards.tracking_ang_vel,
-        weight=3.0, 
+        weight=2.5, 
         params={
             "robot_cfg": SceneEntityCfg("robot"),
             "command_name": "base_velocity",
