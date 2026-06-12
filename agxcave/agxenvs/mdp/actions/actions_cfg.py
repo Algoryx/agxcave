@@ -1,9 +1,12 @@
+from typing import Literal
+
 from agxcave.agxenvs.utils.configclass import MISSING, configclass
 from agxcave.agxenvs.managers.action_manager import ActionTerm, ActionTermCfg
 
 from . import joint_actions
 from . import binary_joint_actions
 from . import vehicle_actions
+from . import task_space_actions
 
 
 @configclass
@@ -48,3 +51,25 @@ class VehicleActionCfg(ActionTermCfg):
     command_names: tuple[str, ...] = ("speed", "steering")
     scale: float | dict[str, float] = 1.0
     offset: float | dict[str, float] = 0.0
+
+
+@configclass
+class TaskSpaceActionCfg(ActionTermCfg):
+    class_type: type[ActionTerm] = task_space_actions.TaskSpaceAction
+    scale: float | tuple[float, ...] = 1.0
+    offset: float | dict[str, float] = 0.0
+    command_type: Literal["position", "pose"] = MISSING
+    relative_mode: bool = False
+    method: Literal["ik", "differential_ik"] =  "ik"
+
+
+@configclass
+class TaskSpacePositionActionCfg(TaskSpaceActionCfg):
+    class_type: type[ActionTerm] = task_space_actions.TaskSpacePositionAction
+    command_type = "position"
+
+
+@configclass
+class TaskSpacePoseActionCfg(TaskSpaceActionCfg):
+    class_type: type[ActionTerm] = task_space_actions.TaskSpacePositionAction
+    command_type = "pose"

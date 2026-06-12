@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Sequence
 
 import agx
 import agxModel
@@ -40,15 +40,61 @@ class KinematicChain:
         cfg: KinematicChainCfg,
     ) -> None:
         self._cfg = cfg
-        self._chain = _create_agx_serial_chain(articulation, cfg)
+        self._base = articulation.get_rigid_body(cfg.base_body)
+        self._chain_agx = _create_agx_serial_chain(articulation, cfg)
+
+    def compute_FK_b(self, q: list[float]) -> tuple[list[float], list[float]]:
+        """Return the end-effector pose in the chain base frame as ``(rotation, position)``."""
+        status, pose = self._chain_agx.computeForwardKinematics(q)
+        if status != agxModel.KinematicChain.SUCCESS:
+            raise RuntimeError("Failed to compute forward kinematics.")
+        return list(pose.getRotate()), list(pose.getTranslate())
+
+    def compute_FK_w(self, q: list[float]) -> tuple[list[float], list[float]]:
+        """Return the end-effector pose in the world frame as ``(rotation, position)``."""
+        rot_b, pos_b = self.compute_FK_b(q)
+        ee_base = agx.AffineMatrix4x4(agx.Quat(*rot_b), agx.Vec3(*pos_b))
+        ee_world = ee_base * self.base_transform_w
+        return list(ee_world.getRotate()), list(ee_world.getTranslate())
+
+    def compute_IK_b(
+        self,
+        *,
+        q_current: Sequence[float],
+        p_target: Sequence[float],
+        rot_target: Sequence[float],
+    ) -> list[float] | None:
+        agx_position = agx.Vec3(*p_target)
+        agx_rot = agx.Quat(*rot_target)
+        target_pose = agx.AffineMatrix4x4(agx_rot, agx_position)
+        status, angles = self._chain_agx.computeInverseKinematics(target_pose, q_current)
+        if status != agxModel.KinematicChain.SUCCESS:
+            return None
+        return list(angles)
 
     @property
     def cfg(self) -> KinematicChainCfg:
         return self._cfg
 
     @property
-    def chain(self) -> agxModel.SerialKinematicChain:
-        return self._chain
+    def chain_agx(self) -> agxModel.SerialKinematicChain:
+        return self._chain_agx
+
+    @property
+    def base_transform_w(self) -> agx.AffineMatrix4x4:
+        return self._base.getFrame().getMatrix()
+
+    @property
+    def joints(self) -> list[agx.Constraint]:
+        jvec: agx.ConstraintRefVector = self._chain_agx.getJoints()  # type: ignore
+        return list(jvec)
+
+    @property
+    def controllable_joints(self) -> list[agx.Constraint]:
+        joints = [joint for joint in self.joints if joint.getNumDOF() != 6]
+        if len(joints) != self._chain_agx.getNumJoints():
+            raise RuntimeError(f"Expected {self._chain_agx.getNumJoints()} controllable joints, got {len(joints)}.")
+        return joints
 
 
 def _create_agx_serial_chain(
