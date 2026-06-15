@@ -1,5 +1,18 @@
 # Releases
 
+0.1.11:
+  - Uses AGX 2.42.0.2:
+    - Excavator uses the new reduced-DOF track model and AGX 2.42 `Vehicles.TrackSystem` OpenPLX definitions.
+    - Still using the "old" OpenPLX signal interface, will use the new one in a later release.
+  - Added configurable action bounds:
+    - `ActionTermCfg.action_bounds` accepts a single `(low, high)` pair or a dictionary keyed by action/joint/command name.
+    - Joint, binary-joint, and vehicle actions expose action names for per-action bounds.
+    - Franka lift and the robotic-arm tutorial now show how policy action bounds relate to `scale`, `offset`, and `clip`.
+  - Fix: reset hinge angles consistently by clearing both winding number and last angle before refreshing the attachment pair transform.
+  - Improved configuration and reproducibility support:
+    - `from_dict` now supports nested config updates and mapping-valued union fields such as per-action bounds while preserving validation.
+    - `ManagerBasedEnv.seed` now seeds Python's `random` module in addition to NumPy and PyTorch.
+
 0.1.10:
   - Refactored OpenPLX model selection for articulated assets:
     - `ArticulationCfg.plx_model_name` was renamed to `model_name`.
