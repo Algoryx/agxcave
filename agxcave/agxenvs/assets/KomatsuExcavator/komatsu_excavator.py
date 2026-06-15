@@ -13,7 +13,7 @@ import agx
 import agxOSG
 import agxVehicle
 
-from agxPythonModules.utils.environment import simulation, application, root
+from agxPythonModules.utils.environment import application, root
 from agxcave.agxenvs.assets.articulation import Articulation, EndEffector
 from agxcave.agxenvs.assets.inertial_measurement_unit import InertialMeasurementUnit
 
