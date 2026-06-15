@@ -1,5 +1,37 @@
 # Releases
 
+0.1.11:
+  - Uses AGX 2.42.0.2:
+    - Excavator uses the new reduced-DOF track model and AGX 2.42 `Vehicles.TrackSystem` OpenPLX definitions.
+    - Still using the "old" OpenPLX signal interface, will use the new one in a later release.
+  - Added configurable action bounds:
+    - `ActionTermCfg.action_bounds` accepts a single `(low, high)` pair or a dictionary keyed by action/joint/command name.
+    - Joint, binary-joint, and vehicle actions expose action names for per-action bounds.
+    - Franka lift and the robotic-arm tutorial now show how policy action bounds relate to `scale`, `offset`, and `clip`.
+  - Fix: reset hinge angles consistently by clearing both winding number and last angle before refreshing the attachment pair transform.
+  - Improved configuration and reproducibility support:
+    - `from_dict` now supports nested config updates and mapping-valued union fields such as per-action bounds while preserving validation.
+    - `ManagerBasedEnv.seed` now seeds Python's `random` module in addition to NumPy and PyTorch.
+
+0.1.10:
+  - Refactored OpenPLX model selection for articulated assets:
+    - `ArticulationCfg.plx_model_name` was renamed to `model_name`.
+    - `OpenplxCfg.model_path` is now required and points to the OpenPLX file that contains the selectable models.
+    - Franka, excavator, and forwarder assets now load the configured `model_name` through OpenPLX optional parameters.
+  - Added reusable articulation kinematic chains, see `KinematicChainCfg` and `KinematicChain`.
+  - Improved reset/event behavior:
+    - `reset_joints_from_range` and `reset_joints_to_ground_pose` no longer recache articulation body transforms during reset, thereby removing relaxation drag.
+    - Articulation body-transform caching is now private and restricted to initialization to avoid changing the reset baseline.
+  - Improved realtime and remote-viewing workflows:
+    - `agxcave random-agent` and `agxcave play` now support `--realtime 0|1`.
+    - `agxcave random-agent` and `agxcave play` now support `--rcs`, which enables the AGX remote command server and default port range.
+  - Improved controller behavior -  `ImplicitJointControllerCfg` now supports `locked_at_zero_speed`.
+  - Restored and extended rigid body texture support:
+    - `RigidBodyCfg` now supports `texture_file`, `texture_scale`, and `texture_repeat`.
+    - The excavator asset texture and AGX texture search path handling were updated.
+  - Fix: SB3 observation normalization now defaults to the agent config value, with the vector-env fallback changed to `False`.
+  - Added `pyright` as a developer dependency and cleaned up type annotations around `MISSING`.
+
 0.1.9:
   - Added a Franka Panda cube-lift task, registered as `agxcave/Lift-Cube-Franka-v0`:
     - Panda asset

@@ -5,9 +5,10 @@ from typing import List, TYPE_CHECKING, Dict
 
 import agx
 import agxIO
-import agxUtil
+import agxModel
 import agxOSG
 import agxSDK
+import agxVehicle
 import agxPowerLine
 import agxOpenPLX
 
@@ -52,7 +53,7 @@ class Articulation(AssetBase):
         self._register_asset_file_paths()  # Let's agx find textures in added path
 
         # Load OpenPLX scene
-        opt_params = agxOpenPLX.OptParams().withModelName(cfg.model_name)
+        opt_params = agxOpenPLX.OptParams().withModelName(cfg.model_name).withSignalQueues()
         self._openplx_result = application().loadOpenPlxFile(str(cfg.plx_cfg.model_path), root(), opt_params)
         self._assembly = self._openplx_result.assembly().get()  # type: ignore
 
@@ -72,7 +73,7 @@ class Articulation(AssetBase):
             raise RuntimeError(f"Reference body {cfg.model_name}.{cfg.reference_body_name!s} not found.")
 
         # class for transforming constrained bodies according to joint angles
-        self._rr = agxUtil.ReconfigureRequest()
+        self._rr = agxModel.ReconfigureRequest()
 
         if self.cfg.init_state.joint_pos is not None:
             self.set_joint_positions(
@@ -189,6 +190,13 @@ class Articulation(AssetBase):
 
         return constraints
 
+    def _collect_tracks(self) -> List[agxVehicle.Track]:
+        """
+        Utility method for collecting all tracks in the simulation.
+        """
+        tracks = agxVehicle.Track.findAll(self.sim)
+        return [tracks[i] for i in range(len(tracks))]
+
     def _collect_materials(self) -> Dict[str, agx.Material]:
         """
         Utility method for collecting all unique materials in the self._assembly
@@ -275,11 +283,11 @@ class Articulation(AssetBase):
             Falls back to the other type if the preferred one is missing.
         """
 
-        pos_vec = agxUtil.ConstraintPositionVector()
+        pos_vec = agxModel.ConstraintPositionVector()
 
         for jname, target_position in joint_positions.items():
             joint = self.joint_interface.joints[jname]
-            c_pos = agxUtil.ConstraintPosition(
+            c_pos = agxModel.ConstraintPosition(
                 joint.constraints.main,
                 joint.affine.inv_map(target_position),  # type: ignore
             )
@@ -291,7 +299,7 @@ class Articulation(AssetBase):
 
         try:
             # Compute transforms
-            tf_vec = agxUtil.BodyTransformVector()
+            tf_vec = agxModel.BodyTransformVector()
             ok = self._rr.computeTransforms(col, self.ref_body, pos_vec, tf_vec)
             if not ok:
                 raise RuntimeError("AGX Reconfiguration failed in computeTransforms")
@@ -351,9 +359,16 @@ def reset_constraints(cs: List[agx.Constraint], rebind: bool = False):
             p.getLock1D().setPosition(0.0)
             p.getMotor1D().setLockedAtZeroSpeed(False)
         elif c.asHinge():
-            h = c.asHinge()
+            h: agx.Hinge = c.asHinge()
             hinge_angle = agx.RotationalAngle.safeCast(h.getAttachmentPair().getAngle(0))
+
+            # Both windingNumber together with lastAngle keeps the history of how the hinge
+            # has been rotated before. Needs to reset them both. And tranform then updates
+            # the angle value.
             hinge_angle.setWindingNumber(0)
+            hinge_angle.setLastAngle(0)
+            h.getAttachmentPair().transform()
+
             h.getLock1D().setPosition(0.0)
             h.getMotor1D().setLockedAtZeroSpeed(False)
     return cs

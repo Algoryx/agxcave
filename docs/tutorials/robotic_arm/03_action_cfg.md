@@ -43,6 +43,7 @@ Add the following to `ActionCfg`:
         joint_names=FRANKA_ARM_JOINTS,
         scale=0.5,
         offset=FRANKA_ARM_DEFAULTS,
+        action_bounds=(-100, 100)
     )
 
     # Because of the mimic controller, we only need one finger
@@ -53,6 +54,21 @@ Add the following to `ActionCfg`:
         close_command={"panda_finger_joint1": 0.0},
     )
 ```
+
+`action_bounds` defines the policy action range exposed through
+`env.action_space`. A single `(low, high)` pair applies to every joint in the
+term. To use different bounds per joint, pass a dictionary keyed by joint
+name; omitted joints use the default `(-2.0, 2.0)` bounds. Some RL libraries
+use these bounds when producing actions, for example stable-baselines3 clips
+predicted Box actions to `action_space.low/high` in its default non-squashed
+policy path, while other libraries or custom callers may not. `scale` and `offset`
+still map policy actions to joint targets, while `clip` can be used to clamp the
+processed target commands.
+
+**Note:** Changing `scale`/`offset` is not equivalent to changing `action_bounds`: for a
+Gaussian policy, scaling the action before applying it to the robot changes the
+effective command variance, and offset shifts the command mean, so they affect
+exploration in target-command space.
 
 If you run the random-agent command again, you can see the robot move around. It
 will still not be able to learn because there is no reward function.

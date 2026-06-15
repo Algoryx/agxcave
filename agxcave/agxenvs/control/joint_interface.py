@@ -3,6 +3,7 @@ from __future__ import annotations
 from typing import TYPE_CHECKING, Sequence
 import logging
 import agxSDK
+import agxOpenPLX
 from agxPythonModules.utils.environment import simulation
 
 from agxcave.agxenvs.control.signals import Signals
@@ -21,9 +22,11 @@ logger = logging.getLogger(__name__)
 
 class JointInterface(agxSDK.StepEventListener):
     def __init__(self, articulation: Articulation) -> None:
-        super().__init__()
+        super().__init__(agxSDK.StepEventListener.PRE_COLLIDE)
         sim = simulation()
-        sim.add(self)
+        # Important to have prio before InputSignalListener so that
+        # any signals are sent to the queue before it runs
+        sim.add(self, agxOpenPLX.InputSignalListener.SEND_SIGNAL_PRIO)
 
         self._articulation = articulation
         self._cfg: ArticulationCfg = self._articulation.cfg
@@ -59,7 +62,7 @@ class JointInterface(agxSDK.StepEventListener):
             f"controllers={len(self._controllers)})"
         )
 
-    def pre(self, _t: float) -> None:
+    def preCollide(self, _t: float) -> None:
         self._update()
 
     def _update(self) -> None:
