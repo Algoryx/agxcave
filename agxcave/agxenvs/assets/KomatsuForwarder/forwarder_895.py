@@ -75,9 +75,6 @@ class Forwarder895(Articulation):
 
         self.materials = self._setup_materials()
 
-        self._bodies = self._collect_bodies()
-        self._constraints = self._collect_constraints()
-
     def reset(self):
         super().reset()
         # Take a few simulation steps to get in a relaxed state
