@@ -2,6 +2,7 @@
 # Viktor Wiberg | viktor.wiberg@algoryx.com
 
 from .manager_term_cfg import (
+    ActionBounds,
     ActionTermCfg,
     CommandTermCfg,
     CurriculumTermCfg,

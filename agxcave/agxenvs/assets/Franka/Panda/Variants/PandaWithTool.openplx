@@ -27,11 +27,11 @@ PlxPandaWithTool is panda_with_tool.panda:
     panda_finger_joint1.initial_position: initial_finger_position
     panda_finger_joint2.initial_position: initial_finger_position
 
-    tool_actuator is Physics3D.Interactions.LinearSpring:
-        connectors: panda_finger_joint1.connectors
-        position: initial_finger_position
-        min_effort: -10
-        max_effort: 10
+    panda_hand:
+        ee_frame is Physics3D.Interactions.MateConnector:
+            .agx_observer_frame: true
+            normal: {1, 0, 0}
+            position: {0, 0, 0.1034}
 
     panda_link7.panda_joint8_mc.position: {0,0,0.105}
 
@@ -120,7 +120,6 @@ PlxPandaWithToolTorqueControl is PlxPandaWithTool:
         panda_joint7_input is Physics.Signals.Input: panda_joint7_actuator.torque_input
         panda_finger_joint1_input is Physics.Signals.Input: panda_finger_joint1_actuator.force_input
         panda_finger_joint2_input is Physics.Signals.Input: panda_finger_joint2_actuator.force_input
-        gripper_input is Physics.Signals.Input: tool_actuator.target_position_input
 
 PlxPandaWithToolVelocityControl is PlxPandaWithTool:
     with PandaVelocityControl

@@ -10,7 +10,11 @@ from agxPythonModules.utils.environment import simulation, application, root, in
 from agxPythonModules.utils.callbacks import StepEventCallback as sec
 
 from agxcave.agxenvs.assets.KomatsuExcavator.komatsu_excavator import KomatsuExcavator
-from agxcave.agxenvs.assets.KomatsuExcavator.komatsu_excavator_cfg import KOMATSU_EXCAVATOR_CFG
+from agxcave.agxenvs.assets.KomatsuExcavator.komatsu_excavator_cfg import (
+    KOMATSU_EXCAVATOR_CFG,
+    base_observer_name,
+    bucket_edge_frame_name,
+)
 from agxcave.agxenvs.terrains.terrain_model import TerrainModel
 from agxcave.agxenvs.terrains.terrain_model_cfg import TerrainModelCfg
 from agxcave.agxenvs.sensors import HeightScanner, HeightScannerCfg
@@ -30,7 +34,7 @@ def build_scene():
     _ = KomatsuExcavator(KOMATSU_EXCAVATOR_CFG)
 
     # visualize the body frame. Helps to find the camera settings
-    of = simulation().getObserverFrame(f"{KOMATSU_EXCAVATOR_CFG.plx_model_name}.Body.B1_ObserverBase")
+    of = simulation().getObserverFrame(base_observer_name(KOMATSU_EXCAVATOR_CFG))
     agxOSG.createVisual(of, root(), 2)
 
     terrain_cfg = TerrainModelCfg(artificial_terrains_cfg=MountansInHorizonCfg())
@@ -52,7 +56,7 @@ def build_scene():
     # --------- smoke height scanner ----------------------
 
     scanner_cfg = HeightScannerCfg(
-        frame_name=f"{KOMATSU_EXCAVATOR_CFG.plx_model_name}.Bucket.G_ObserverBucketEdge",
+        frame_name=bucket_edge_frame_name(KOMATSU_EXCAVATOR_CFG),
         size=(1.0, 0.0),
         shape=(5, 1),
         offset=(-0.5, 0),

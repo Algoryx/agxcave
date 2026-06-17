@@ -4,15 +4,15 @@ import logging
 from typing import List, TYPE_CHECKING, Dict
 
 import agx
-import agxUtil
+import agxModel
 import agxOSG
 import agxSDK
+import agxVehicle
 import agxPowerLine
 import agxOpenPLX
 
-from agxPythonModules.utils.environment import simulation
+from agxPythonModules.utils.environment import simulation, root
 from agxcave.agxenvs.assets.asset_base import AssetBase
-from agxcave.agxenvs.sim.tools import root
 from agxcave.agxenvs.scene.materials.material import apply_material
 
 
@@ -41,7 +41,7 @@ class Articulation(AssetBase):
     _bodies: list
     _body_transforms: list
     _assembly_transform: agx.AffineMatrix4x4
-    _rr: agxUtil.ReconfigureRequest
+    _rr: agxModel.ReconfigureRequest
 
     def __init__(self, cfg: ArticulationCfg):
         # simulation handle
@@ -51,7 +51,7 @@ class Articulation(AssetBase):
         self._merged_body: agx.MergedBody | None = None
 
         # class for transforming constrained bodies according to joint angles
-        self._rr = agxUtil.ReconfigureRequest()
+        self._rr = agxModel.ReconfigureRequest()
         super().__init__(cfg)
 
     def _initialize_impl(self):
@@ -74,6 +74,20 @@ class Articulation(AssetBase):
     def assembly(self) -> agxSDK.Assembly:
         return self._assembly
 
+    def get_rigid_body(self, name: str) -> agx.RigidBody:
+        full_name = f"{self.cfg.model_name}.{name}"
+        body: agx.RigidBody | None = self._assembly.getRigidBody(full_name)  # type: ignore
+        if body is None:
+            raise RuntimeError(f"Rigid body {self.cfg.model_name}.{name!s} not found in assembly.")
+        return body
+
+    def get_observer_frame(self, name: str) -> agx.ObserverFrame:
+        full_name = f"{self.cfg.model_name}.{name}"
+        observer: agx.ObserverFrame | None = self._assembly.getObserverFrame(full_name)  # type: ignore
+        if observer is None:
+            raise RuntimeError(f"Observer frame {self.cfg.model_name}.{name!s} not found in assembly.")
+        return observer
+
     def get_material(self, ref: str | None = None) -> agx.Material:
         assert ref is not None
         return self.materials[ref]
@@ -81,7 +95,12 @@ class Articulation(AssetBase):
     def _create_visual(self):
         pass
 
-    def cache_body_transforms(self) -> None:
+    def _cache_body_transforms(self) -> None:
+        if not self._is_initializing:
+            raise RuntimeError(
+                "_cache_body_transforms() may only be called while an asset is being initialized. "
+                "Recaching after init changes the reset baseline and can e.g. accumulate relaxation drift etc."
+            )
         self._body_transforms = [rb.getLocalTransform() for rb in self._bodies]
         self._assembly_transform = self._assembly.getFrame().getMatrix()  # type: ignore
 
@@ -140,6 +159,13 @@ class Articulation(AssetBase):
         _recursive_add_constraints_in_assembly(self._assembly, constraints)
 
         return constraints
+
+    def _collect_tracks(self) -> List[agxVehicle.Track]:
+        """
+        Utility method for collecting all tracks in the simulation.
+        """
+        tracks = agxVehicle.Track.findAll(self.sim)
+        return [tracks[i] for i in range(len(tracks))]
 
     def _collect_materials(self) -> Dict[str, agx.Material]:
         """
@@ -221,11 +247,11 @@ class Articulation(AssetBase):
             Falls back to the other type if the preferred one is missing.
         """
 
-        pos_vec = agxUtil.ConstraintPositionVector()
+        pos_vec = agxModel.ConstraintPositionVector()
 
         for jname, target_position in joint_positions.items():
             joint = self.joint_interface.joints[jname]
-            c_pos = agxUtil.ConstraintPosition(
+            c_pos = agxModel.ConstraintPosition(
                 joint.constraints.main,
                 joint.affine.inv_map(target_position),  # type: ignore
             )
@@ -237,7 +263,7 @@ class Articulation(AssetBase):
 
         try:
             # Compute transforms
-            tf_vec = agxUtil.BodyTransformVector()
+            tf_vec = agxModel.BodyTransformVector()
             ok = self._rr.computeTransforms(col, self.ref_body, pos_vec, tf_vec)
             if not ok:
                 raise RuntimeError("AGX Reconfiguration failed in computeTransforms")
@@ -302,9 +328,16 @@ def reset_constraints(cs: List[agx.Constraint], rebind: bool = False):
             p.getLock1D().setPosition(0.0)
             p.getMotor1D().setLockedAtZeroSpeed(False)
         elif c.asHinge():
-            h = c.asHinge()
+            h: agx.Hinge = c.asHinge()
             hinge_angle = agx.RotationalAngle.safeCast(h.getAttachmentPair().getAngle(0))
+
+            # Both windingNumber together with lastAngle keeps the history of how the hinge
+            # has been rotated before. Needs to reset them both. And tranform then updates
+            # the angle value.
             hinge_angle.setWindingNumber(0)
+            hinge_angle.setLastAngle(0)
+            h.getAttachmentPair().transform()
+
             h.getLock1D().setPosition(0.0)
             h.getMotor1D().setLockedAtZeroSpeed(False)
     return cs

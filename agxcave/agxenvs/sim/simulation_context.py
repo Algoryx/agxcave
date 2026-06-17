@@ -102,7 +102,9 @@ class SimulationContext:
         return app, timer, app.getSceneRoot()
 
     @property
-    def sim(self):
+    def sim(self) -> agxSDK.Simulation:
+        if self._sim is None:
+            raise RuntimeError("Simulation Context has been closed")
         return self._sim
 
     @property
@@ -128,6 +130,8 @@ class SimulationContext:
             # Does not step simulation, as autostepping is off.
             # even if is sounds as if it will, by the name.
             self._app.executeOneStepWithGraphics(self._timer)
+        else:
+            self._app.executeOneStepWithoutGraphics()
 
     def close(self):
         # Crash if close is called twice

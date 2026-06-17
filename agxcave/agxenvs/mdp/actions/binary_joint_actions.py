@@ -64,6 +64,12 @@ class BinaryJointAction(ActionTerm):
     def joint_names(self) -> tuple[str, ...]:
         return self._joint_names
 
+    @property
+    def action_names(self) -> tuple[str, ...] | None:
+        if self.action_dim == len(self._joint_names):
+            return self._joint_names
+        return None
+
     def process_actions(self, actions: torch.Tensor) -> None:
         actions = actions.flatten()
         self._raw_actions[:] = actions

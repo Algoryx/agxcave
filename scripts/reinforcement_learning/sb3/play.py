@@ -11,8 +11,9 @@ import gymnasium as gym
 from agxcave.agxenvs.utils.hydra_utils import hydra_task_config
 from agxcave.agxenvs.utils.parse_cfg import parse_env_cfg
 from agxcave.agxrl.sb3 import get_task_and_clean_args
-from agxcave.agxrl.sb3.wrappers import EpisodeStatsWrapper, KeyBoardListenerWrapper
+from agxcave.agxrl.sb3.wrappers import EpisodeStatsWrapper, KeyBoardListenerWrapper, optional_realtime_wrapper
 from agxcave.agxenvs.sim.simulation_context import ExitException
+from agxcave.cli.argparse_helper import add_rcs_arg, add_realtime_arg, build_agx_args, realtime_from_args
 import agxcave.agxtasks  # noqa: F401 - task registration
 
 
@@ -29,6 +30,8 @@ def add_play_args(parser):
     parser.add_argument("--video", action="store_true", default=False, help="Record video during evaluation")
     parser.add_argument("--deterministic", action="store_true", default=False, help="Use deterministic policy")
     parser.add_argument("--device", type=str, default="cpu", choices=["cpu", "cuda"], help="Device to run on")
+    add_realtime_arg(parser)
+    add_rcs_arg(parser)
     parser.add_argument("agx_args", nargs=argparse.REMAINDER, help="Additional AGX arguments")
 
 
@@ -85,7 +88,7 @@ def main(env_cfg, agent_cfg):
     else:
         print(f"No VecNormalize file found for {model_type}. Evaluation will not be normalized.")
 
-    agx_args = list(args_cli.agx_args) if args_cli.agx_args else []
+    agx_args = build_agx_args(args_cli.agx_args, rcs=args_cli.rcs)
     if args_cli.video:
         video_dir = os.path.join(run_dir, "video")
         os.makedirs(video_dir, exist_ok=True)
@@ -98,6 +101,8 @@ def main(env_cfg, agent_cfg):
 
     base_env = gym.make(task_name, cfg=cfg, render_mode="human", agx_args=agx_args)
     wrapped_env = KeyBoardListenerWrapper(EpisodeStatsWrapper(base_env))
+    real_time = realtime_from_args(args_cli)
+    wrapped_env = optional_realtime_wrapper(wrapped_env, real_time=real_time)
     # wrapped_env = EpisodeStatsWrapper(base_env)
     env = DummyVecEnv([lambda: wrapped_env])
 

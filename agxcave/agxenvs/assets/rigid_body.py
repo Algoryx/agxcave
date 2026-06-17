@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 from typing import TYPE_CHECKING
-from dataclasses import MISSING, _MISSING_TYPE
 from abc import ABC, abstractmethod
 
 import agx
@@ -13,6 +12,7 @@ from agxPythonModules.utils.environment import root, simulation
 
 from agxcave.agxenvs.assets.asset_base import AssetBase
 from agxcave.agxenvs.scene.materials.material import apply_material
+from agxcave.agxenvs.utils.configclass import MISSING
 
 if TYPE_CHECKING:
     from .rigid_body_cfg import (
@@ -72,7 +72,21 @@ class RigidBody(AssetBase, ABC):
     def _create_visual(self) -> None:
         node = agxOSG.createVisual(self._body, root())
         r, g, b = self.cfg.color
-        agxOSG.setDiffuseColor(node, agx.Vec4f(r, g, b, 1.0))
+
+        if self.cfg.texture_file:
+            agxOSG.setDiffuseColor(node, agx.Vec4f(1.0, 1.0, 1.0, 1.0))
+            scale_u, scale_v = self.cfg.texture_scale
+            agxOSG.setTexture(
+                node,
+                self.cfg.texture_file,
+                self.cfg.texture_repeat,
+                agxOSG.DIFFUSE_TEXTURE,
+                scale_u,
+                scale_v,
+            )
+        else:
+            agxOSG.setDiffuseColor(node, agx.Vec4f(r, g, b, 1.0))
+
         if self.cfg.cm_frame_visual:
             agxOSG.createAxes(self._body, self._body.getCmFrame().getLocalMatrix(), root(), 1)
 
@@ -146,7 +160,7 @@ class MeshRigidBody(RigidBody):
     def _build_geometry(self) -> agxCollide.Geometry:
         mesh_file = self.cfg.mesh_file
         visual_mesh_file = self.cfg.visual_mesh_file if self.cfg.visual_mesh_file else mesh_file
-        if mesh_file is None or isinstance(mesh_file, _MISSING_TYPE) or mesh_file is MISSING:
+        if mesh_file is None or mesh_file is MISSING:
             raise ValueError("MeshRigidBody requires mesh_file to be set.")
         mesh_shape = self._build_trimesh_shape(mesh_file, visual_mesh_file, self.cfg.scale)
         return agxCollide.Geometry(mesh_shape)

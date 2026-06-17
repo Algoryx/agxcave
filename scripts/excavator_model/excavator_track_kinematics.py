@@ -83,7 +83,7 @@ def build_scene():
 
     timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
     duration_tag = f"{args.duration:.1f}s"
-    filename = f"{robot.cfg.plx_model_name}_{controller.hinge_joint_name}_dur_{duration_tag}_{timestamp}.npz"
+    filename = f"{robot.cfg.model_name}_{controller.hinge_joint_name}_dur_{duration_tag}_{timestamp}.npz"
     output_path = Path(args.output_dir) / filename
 
     data_logger = DataLogger(output_path=output_path)

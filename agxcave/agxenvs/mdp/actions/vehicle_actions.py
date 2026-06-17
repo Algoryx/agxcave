@@ -73,6 +73,10 @@ class VehicleAction(ActionTerm):
     def command_names(self) -> tuple[str, ...]:
         return self._command_names
 
+    @property
+    def action_names(self) -> tuple[str, ...]:
+        return self._command_names
+
     def process_actions(self, actions: torch.Tensor) -> None:
         self._raw_actions[:] = actions
         self._processed_actions = self._raw_actions * self._scale + self._offset

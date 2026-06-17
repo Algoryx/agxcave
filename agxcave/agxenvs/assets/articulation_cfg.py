@@ -1,11 +1,10 @@
-from dataclasses import MISSING, _MISSING_TYPE
-
-from agxcave.agxenvs.utils.configclass import configclass
+from agxcave.agxenvs.utils.configclass import MISSING, configclass
 from agxcave.agxenvs.assets.openplx_cfg import OpenplxCfg
 from agxcave.agxenvs.control.controllers import JointControllerBaseCfg
 
 from .asset_cfg import AssetBaseCfg
 from .articulation import Articulation
+from .kinematic_chain_cfg import KinematicChainCfg
 
 
 @configclass
@@ -35,14 +34,20 @@ class ArticulationCfg(AssetBaseCfg):
         rebind: bool = False
         """If true, use this 'state' as the zero reference for the constraints """
 
-    class_type: type | _MISSING_TYPE = Articulation
+    class_type: type = Articulation
 
-    plx_model_name: str = MISSING
+    model_name: str = MISSING
+    """Name of the model to load and resolve inside the OpenPLX files."""
+
     plx_cfg: OpenplxCfg = MISSING
 
-    # joint names & defaults
+    ee_frame_name: str | None = None
+    """Optional mate connector (observer frame) used as the articulation end-effector frame."""
+
     joint_names: tuple[str, ...] = ()
 
     init_state: InitialStateCfg = InitialStateCfg()
 
     controllers: dict[str, JointControllerBaseCfg] = MISSING
+
+    kinematic_chain: KinematicChainCfg | None = None

@@ -3,12 +3,11 @@
 
 from __future__ import annotations
 
-from dataclasses import MISSING
 from typing import Any, Callable, Optional, TYPE_CHECKING
 
 import torch
 
-from agxcave.agxenvs.utils.configclass import configclass
+from agxcave.agxenvs.utils.configclass import MISSING, configclass
 from agxcave.agxenvs.utils.noise import NoiseCfg
 
 if TYPE_CHECKING:
@@ -48,6 +47,8 @@ class ManagerTermBaseCfg:
 #  Action                                                                       #
 # -----------------------------------------------------------------------------#
 
+ActionBounds = tuple[float, float] | dict[str, tuple[float, float]]
+
 
 @configclass
 class ActionTermCfg:
@@ -60,6 +61,7 @@ class ActionTermCfg:
     asset_name: str = MISSING
     debug_vis: bool = False
     clip: dict[str, tuple[float, float]] | None = None
+    action_bounds: ActionBounds = (-2.0, 2.0)
 
 
 # -----------------------------------------------------------------------------#

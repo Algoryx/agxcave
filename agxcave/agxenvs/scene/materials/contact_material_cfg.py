@@ -3,11 +3,10 @@
 from __future__ import annotations
 from typing import Any, Literal, Tuple, TypeAlias, Callable
 from enum import IntEnum
-from dataclasses import MISSING
 
 import agx
 
-from agxcave.agxenvs.utils.configclass import configclass
+from agxcave.agxenvs.utils.configclass import MISSING, configclass
 
 
 TerrainMaterialVariant = Literal["terrain", "particle"]
