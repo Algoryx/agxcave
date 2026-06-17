@@ -18,7 +18,7 @@ HumanoidControlModels = Literal[
 class UnitreeH1Cfg(ArticulationCfg):
     class_type: ClassVar[type[UnitreeH1]] = UnitreeH1
 
-    plx_model_name: HumanoidControlModels = "SceneUnitreeH1ToolTorqueControl"
+    model_name: HumanoidControlModels = "SceneUnitreeH1ToolTorqueControl"
 
     # AGXCave's flat terrain sits at z=0, so we spawn the robot above it explicitly.
     init_state = ArticulationCfg.InitialStateCfg(pos=(0.0, 0.0, 1.0742))
