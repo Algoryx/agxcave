@@ -8,6 +8,7 @@ A simulation environment for robotic manipulation tasks, heavy machines, etc usi
 
 AGXCave Version | Recommended AGX Version
 ----------------|------------------------
+0.1.11 -        | 2.42.0.2
 0.1.2 - 0.1.10  | 2.41.3.2
 
 ## Resources

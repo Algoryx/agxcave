@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from abc import abstractmethod
+from collections.abc import Mapping
 from typing import Any, Sequence, Dict, TYPE_CHECKING
 from prettytable import PrettyTable
 
@@ -8,12 +9,15 @@ import torch
 import gymnasium as gym
 import numpy as np
 
-from agxcave.agxenvs.assets.asset_base import AssetBase
 from agxcave.agxenvs.managers.manager_base import ManagerBase, ManagerTermBase
 from agxcave.agxenvs.managers.manager_term_cfg import ActionTermCfg
 
 if TYPE_CHECKING:
     from agxcave.agxenvs import ManagerBasedEnv
+    from agxcave.agxenvs.assets.asset_base import AssetBase
+
+
+DEFAULT_ACTION_BOUNDS = (-2.0, 2.0)
 
 
 class ActionTerm(ManagerTermBase):
@@ -31,6 +35,11 @@ class ActionTerm(ManagerTermBase):
     def action_dim(self) -> int:
         """Dimension of this term's action."""
         raise NotImplementedError
+
+    @property
+    def action_names(self) -> Sequence[str] | None:
+        """Optional names for each action-space dimension."""
+        return None
 
     @abstractmethod
     def process_actions(self, actions: torch.Tensor) -> None:
@@ -89,12 +98,64 @@ class ActionManager(ManagerBase):
 
     @property
     def space(self) -> gym.Space:
+        low, high = self._action_space_bounds()
         return gym.spaces.Box(
-            low=-5.0,  # -np.inf,
-            high=+5.0,  # np.inf,
-            shape=(self.total_action_dim,),
+            low=low,
+            high=high,
             dtype=np.float32,
         )
+
+    def _action_space_bounds(self) -> tuple[np.ndarray, np.ndarray]:
+        lows = []
+        highs = []
+        for name, term in self._terms.items():
+            term_lows, term_highs = self._expand_action_bounds(name, term)
+            lows.extend(term_lows)
+            highs.extend(term_highs)
+        return np.asarray(lows, dtype=np.float32), np.asarray(highs, dtype=np.float32)
+
+    def _expand_action_bounds(self, term_name: str, term: ActionTerm) -> tuple[list[float], list[float]]:
+        bounds = term.cfg.action_bounds
+        if isinstance(bounds, Mapping):
+            names = term.action_names
+            # Named action_bounds are only valid when each action dimension maps one-to-one to
+            # an action name. For example, BinaryJointAction has action_dim=1 but can control
+            # multiple joints from that single open/close command, so joint-name bounds would be
+            # ambiguous. This also protects future ActionTerm implementations with non-one-to-one mappings.
+            if names is None or len(names) != term.action_dim:
+                raise ValueError(
+                    f"Action term '{term_name}' does not support named action_bounds because its "
+                    "action dimensions do not map one-to-one to action_names."
+                )
+            unknown_names = sorted(set(bounds) - set(names))
+            if unknown_names:
+                raise ValueError(
+                    f"Action term '{term_name}' action_bounds contains unknown names: {unknown_names}. "
+                    f"Known names: {list(names)}."
+                )
+
+            pairs = [bounds.get(name, DEFAULT_ACTION_BOUNDS) for name in names]
+            labels = [f"action_bounds[{name!r}]" for name in names]
+        else:
+            pairs = [bounds] * term.action_dim
+            labels = ["action_bounds"] * term.action_dim
+
+        lows = []
+        highs = []
+        for pair, label in zip(pairs, labels):
+            low, high = self._validate_action_bound_pair(pair, term_name, label)
+            lows.append(low)
+            highs.append(high)
+        return lows, highs
+
+    @staticmethod
+    def _validate_action_bound_pair(pair: Sequence[float], term_name: str, label: str) -> tuple[float, float]:
+        low, high = pair
+        low = float(low)
+        high = float(high)
+        if low > high:
+            raise ValueError(f"Action term '{term_name}' {label} must satisfy low <= high")
+        return low, high
 
     def reset(self) -> Dict[str, float]:
         """

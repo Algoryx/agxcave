@@ -15,7 +15,6 @@ from numpy.polynomial import polynomial as poly
 import agx
 import agxIO
 import agxOSG
-import agxControl
 import agxVehicle
 import agxOpenPLX
 
@@ -57,7 +56,7 @@ class KomatsuExcavator(Articulation):
         self._register_asset_file_paths()  # Let's agx find textures in added path
 
         # Load OpenPLX scene
-        opt_params = agxOpenPLX.OptParams().withModelName(self.cfg.model_name)
+        opt_params = agxOpenPLX.OptParams().withModelName(self.cfg.model_name).withSignalQueues()
         self._openplx_result = application().loadOpenPlxFile(str(self.cfg.plx_cfg.model_path), root(), opt_params)
         self._assembly = self._openplx_result.assembly().get()  # type: ignore
 
@@ -206,14 +205,14 @@ class KomatsuExcavator(Articulation):
     def _set_steering_info(
         self,
         track_to_track_m: float,
-    ) -> agxControl.TrackedVehicleSteeringInformation:
+    ) -> agxVehicle.TrackedVehicleSteeringInformation:
         under_carriage: agx.RigidBody | None = simulation().getRigidBody(f"{self.cfg.model_name}.UnderCarriage")  # type: ignore
         assert under_carriage is not None
 
         pp_frame = agx.Frame()
         pp_frame.setLocalRotate(agx.Quat())
 
-        return agxControl.TrackedVehicleSteeringInformation(
+        return agxVehicle.TrackedVehicleSteeringInformation(
             under_carriage,
             pp_frame,
             track_to_track_m,
@@ -223,12 +222,7 @@ class KomatsuExcavator(Articulation):
         """
         Replaces the track geometries with obj and returns the tracks
         """
-        sim = simulation()
-        track_ids = [
-            f"{self.cfg.model_name}.right_track",
-            f"{self.cfg.model_name}.left_track",
-        ]
-        tracks = [agxVehicle.Track.find(sim, tid) for tid in track_ids]
+        tracks = self._collect_tracks()
 
         if not application().getEnableOSGRenderer():
             print("Skipping track visuals - no OSG Renderer")
@@ -249,7 +243,12 @@ class KomatsuExcavator(Articulation):
                 geom = node.getRigidBody().getGeometries()[0]
                 # Remove the box visual create by plx
                 old_gn = agxOSG.findGeometryNode(geom, root())
-                old_gn.removeFromParents()
+                if old_gn:
+                    old_gn.removeFromParents()
+                else:
+                    logger.warning(
+                        "Skipping removal of track shoe visuals since there were no such visuals - are you missing a visual trait in LinkDescription?"
+                    )
                 # Add new visual, using obj-file
                 gn = agxOSG.GeometryNode(geom)
                 gn.addChild(shoe_visual_transform)

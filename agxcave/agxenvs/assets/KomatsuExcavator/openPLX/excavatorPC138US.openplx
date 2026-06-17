@@ -117,26 +117,72 @@ KomatsuExcavator is KomatsuExcavatorBasic:
         target_speed: 0
         min_effort: -10000000
         max_effort: 10000000
-    
+
+    RightUpperRoller becomes Physics3D.Bodies.RigidBody with Vehicles.TrackSystem.Components.Traits.TrackSupportGeometry:
+        track_system: right_track
+    RightRoller1 becomes Physics3D.Bodies.RigidBody with Vehicles.TrackSystem.Components.Traits.TrackSupportGeometry:
+        track_system: right_track
+    RightRoller2 becomes Physics3D.Bodies.RigidBody with Vehicles.TrackSystem.Components.Traits.TrackSupportGeometry:
+        track_system: right_track
+    RightRoller3 becomes Physics3D.Bodies.RigidBody with Vehicles.TrackSystem.Components.Traits.TrackSupportGeometry:
+        track_system: right_track
+    RightRoller4 becomes Physics3D.Bodies.RigidBody with Vehicles.TrackSystem.Components.Traits.TrackSupportGeometry:
+        track_system: right_track
+    RightRoller5 becomes Physics3D.Bodies.RigidBody with Vehicles.TrackSystem.Components.Traits.TrackSupportGeometry:
+        track_system: right_track
+    RightRoller6 becomes Physics3D.Bodies.RigidBody with Vehicles.TrackSystem.Components.Traits.TrackSupportGeometry:
+        track_system: right_track
+    RightRoller7 becomes Physics3D.Bodies.RigidBody with Vehicles.TrackSystem.Components.Traits.TrackSupportGeometry:
+        track_system: right_track
+
+    LeftUpperRoller becomes Physics3D.Bodies.RigidBody with Vehicles.TrackSystem.Components.Traits.TrackSupportGeometry:
+        track_system: left_track
+    LeftRoller1 becomes Physics3D.Bodies.RigidBody with Vehicles.TrackSystem.Components.Traits.TrackSupportGeometry:
+        track_system: left_track
+    LeftRoller2 becomes Physics3D.Bodies.RigidBody with Vehicles.TrackSystem.Components.Traits.TrackSupportGeometry:
+        track_system: left_track
+    LeftRoller3 becomes Physics3D.Bodies.RigidBody with Vehicles.TrackSystem.Components.Traits.TrackSupportGeometry:
+        track_system: left_track
+    LeftRoller4 becomes Physics3D.Bodies.RigidBody with Vehicles.TrackSystem.Components.Traits.TrackSupportGeometry:
+        track_system: left_track
+    LeftRoller5 becomes Physics3D.Bodies.RigidBody with Vehicles.TrackSystem.Components.Traits.TrackSupportGeometry:
+        track_system: left_track
+    LeftRoller6 becomes Physics3D.Bodies.RigidBody with Vehicles.TrackSystem.Components.Traits.TrackSupportGeometry:
+        track_system: left_track
+    LeftRoller7 becomes Physics3D.Bodies.RigidBody with Vehicles.TrackSystem.Components.Traits.TrackSupportGeometry:
+        track_system: left_track
+
     right_track is ExcavatorTrack:
         sprocket:
             body: RightSprocket
-            radius: RightSprocket.RightSprocketCollision_3.radius 
+            radius: RightSprocket.RightSprocketCollision_3.radius
             width: RightSprocket.RightSprocketCollision_3.height
-        roller: 
+        roller:
             body: RightRoller
             radius: RightRoller.RightRollerCollision_1.radius
             width: RightRoller.RightRollerCollision_1.height
+        chassis_body: UnderCarriage
+
+    undercarriage_collision_group is Simulation.CollisionGroup:
+        bodies: [UnderCarriage]
+
+    tracks_collision_group is Simulation.CollisionGroup:
+        systems: [right_track, left_track]
+
+    disable_undercarriage_track_collisions is Simulation.DisableCollisionPair:
+        group1: undercarriage_collision_group
+        group2: tracks_collision_group
 
     left_track is ExcavatorTrack:
         sprocket:
             body: LeftSprocket
             radius: LeftSprocket.LeftSprocketCollision_1.radius
             width: LeftSprocket.LeftSprocketCollision_1.height
-        roller: 
+        roller:
             body: LeftRoller
             radius: LeftRoller.LeftRollerCollision_1.radius
             width: LeftRoller.LeftRollerCollision_1.height
+        chassis_body: UnderCarriage
 
     shovel is Terrain.Shovel:
         body: Bucket
@@ -212,4 +258,3 @@ ExcavatorWithCommonSignals is KomatsuExcavator:
 
         # Chassis rotation
         chassis_slew_hinge_velocity_input is Physics.Signals.Input: slew_hinge_joint.actuator.target_angular_velocity_input
-
