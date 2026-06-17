@@ -62,7 +62,7 @@ class GoFa(Articulation):
         self._apply_default_targets()
         self.set_root_pose(self.cfg.init_state.pos, self.cfg.init_state.rot)
 
-        self.cache_body_transforms()
+        self._cache_body_transforms()
         self.materials = self._setup_materials()
 
     def reset(self) -> None:
