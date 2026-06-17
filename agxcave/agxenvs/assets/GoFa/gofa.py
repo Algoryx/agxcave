@@ -36,7 +36,7 @@ class GoFa(Articulation):
         super().__init__(cfg)
 
     def _initialize_impl(self) -> None:
-        opt_params = agxOpenPLX.OptParams().withModelName(self.cfg.plx_model_name)
+        opt_params = agxOpenPLX.OptParams().withModelName(self.cfg.model_name).withSignalQueues()
         self._openplx_result = application().loadOpenPlxFile(str(self.cfg.plx_cfg.model_path), root(), opt_params)
         self._assembly = self._openplx_result.assembly().get()  # type: ignore
         self.joint_interface = JointInterface(self)
@@ -96,7 +96,7 @@ class GoFa(Articulation):
         for name, body in finger_bodies.items():
             if body is None:
                 continue
-            material = agx.Material(f"material_{name}_{self.cfg.plx_model_name}")
+            material = agx.Material(f"material_{name}_{self.cfg.model_name}")
             self.sim.add(material)
             apply_material(material, body)
             materials[name] = material
@@ -130,11 +130,11 @@ class GoFa(Articulation):
     def _require_body(self, body_name: str) -> agx.RigidBody:
         body = self._get_body(body_name)
         if body is None:
-            raise RuntimeError(f"Rigid body {body_name!r} was not found in GoFa model {self.cfg.plx_model_name!r}.")
+            raise RuntimeError(f"Rigid body {body_name!r} was not found in GoFa model {self.cfg.model_name!r}.")
         return body
 
     def _get_body(self, body_name: str) -> agx.RigidBody | None:
-        return self._assembly.getRigidBody(f"{self.cfg.plx_model_name}.{body_name}")  # type: ignore
+        return self._assembly.getRigidBody(f"{self.cfg.model_name}.{body_name}")  # type: ignore
 
     def get_joint_names(self) -> list[str]:
         return list(self.cfg.joint_names)

@@ -90,7 +90,7 @@ def _resolve_model_name(
 class GoFaCfg(ArticulationCfg):
     class_type: ClassVar[type[GoFa]] = GoFa
 
-    plx_model_name: GoFaControlModels = "GoFaNoToolVelocityControl"
+    model_name: GoFaControlModels = "GoFaNoToolVelocityControl"
     control_mode: GoFaControlMode = "position"
     tool_version: GoFaToolVersion = "none"
     position_controller_mode: GoFaPositionControllerMode = "velocity_pd"
@@ -136,7 +136,7 @@ class GoFaCfg(ArticulationCfg):
         self._configure_controllers()
 
     def set_model(self, model_name: GoFaControlModels) -> None:
-        self.plx_model_name = model_name
+        self.model_name = model_name
         self.plx_cfg.model_path = Path(__file__).parent / MODEL_FILES[model_name]
 
         if "ParallelGripper" in model_name:
