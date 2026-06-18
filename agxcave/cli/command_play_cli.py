@@ -18,7 +18,7 @@ from agxcave.agxrl.sb3.wrappers import (
 )
 from agxcave.agxenvs.sim.simulation_context import ExitException
 import agxcave.agxtasks  # noqa: F401 - task registration
-from .argparse_helper import add_rcs_arg, add_realtime_arg, build_agx_args, realtime_from_args
+from .argparse_helper import add_rcs_arg, add_realtime_arg, build_agx_args, realtime_from_args, split_passthrough_args
 from .hydra_cli_utils import add_hydra_args, build_hydra_argv
 from .play_cli import _agent_cfg_value, _build_vec_normalized_env
 
@@ -49,12 +49,6 @@ def configure_parser(parser: argparse.ArgumentParser | None = None) -> argparse.
         help="Interactive command control device.",
     )
     add_hydra_args(parser)
-    parser.add_argument(
-        "agx_args",
-        nargs=argparse.REMAINDER,
-        help="Additional AGX arguments (use '--' to separate).",
-    )
-
     return parser
 
 
@@ -227,5 +221,7 @@ def main(args_namespace: argparse.Namespace):
 
 if __name__ == "__main__":
     parser = configure_parser()
-    args = parser.parse_args()
+    cli_argv, agx_args = split_passthrough_args(sys.argv[1:])
+    args = parser.parse_args(cli_argv)
+    args.agx_args = agx_args
     main(args_namespace=args)

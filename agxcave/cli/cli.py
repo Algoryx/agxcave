@@ -48,7 +48,6 @@ def main():
     command_play_parser.set_defaults(func=command_play_cli.main)
 
 
-    args = parser.parse_args()
     cli_argv, agx_args = split_passthrough_args(sys.argv[1:])
     args = parser.parse_args(cli_argv)
     args.agx_args = agx_args
