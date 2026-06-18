@@ -50,7 +50,7 @@ class SceneCfg(InteractiveSceneCfg):
         size=(50.0, 50.0, 0.1),
         motion_control="static",
         material_name="UnitreeH1.FloorMaterial",
-        color=(0.48, 0.40, 0.28),
+        color=(0.88, 0.74, 0.46),
         texture_file="agxcave/agxenvs/assets/textures/grid_floor.png",
         texture_scale=(50.0, 50.0),
         init_state=BoxRigidBodyCfg.InitialStateCfg(pos=(0.0, 0.0, -0.05)),
@@ -64,6 +64,7 @@ class ActionCfg:
     joint_pos = HumanoidJointPositionActionCfg(
         asset_name="robot",
         joint_names=UnitreeH1Cfg.joint_names,
+        action_bounds=(-5.0, 5.0),
 
         # This scales the raw action output from the policy before it's applied to the robot.
         scale=0.25,
@@ -401,7 +402,7 @@ class CurriculumCfg:
 
 @configclass
 class LocomotionEnvCfg(ManagerBasedEnvCfg):
-    """THE MASTER MANIFEST: Ties all configurations together."""
+    """Ties all configurations together."""
     
     # Simulation physics loop timing (500Hz sim / 50Hz control)
     sim: SimulationCfg = SimulationCfg(dt=0.002, headless=False, render_interval=1)

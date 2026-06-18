@@ -1,5 +1,6 @@
 from typing import TYPE_CHECKING
 import agx
+import agxOpenPLX
 import agxOSG
 import torch
 
@@ -21,7 +22,8 @@ class UnitreeH1(Articulation):
         
     def _initialize_impl(self):
         # Load OpenPLX scene
-        self._openplx_result = application().loadOpenPlxFile(str(self.cfg.plx_cfg.model_path), root())
+        opt_params = agxOpenPLX.OptParams().withModelName(self.cfg.model_name).withSignalQueues()
+        self._openplx_result = application().loadOpenPlxFile(str(self.cfg.plx_cfg.model_path), root(), opt_params)
         self._assembly = self._openplx_result.assembly().get()
 
         # Apply initial state from config
