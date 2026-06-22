@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Iterable
+from openplx.Physics.Signals import Input, AngularVelocity1DInput, LinearVelocity1DInput, AngleInput, Force1DInput, Torque1DInput
 
 from agxcave.agxenvs.control.joint import Joint
 from agxcave.agxenvs.control.signals import Signals
@@ -85,11 +86,11 @@ def resolve_command_mode(
     signal_alias: str,
 ) -> CommandMode:
     signal_name = signals.inputs[signal_alias].getName().lower()
-    if "velocity" in signal_name:
+    if isinstance(signals.inputs[signal_alias], LinearVelocity1DInput) or isinstance(signals.inputs[signal_alias], AngularVelocity1DInput):
         return CommandMode.VELOCITY
-    if "angle" in signal_name or "position" in signal_name:
+    if isinstance(signals.inputs[signal_alias], AngleInput):
         return CommandMode.POSITION
-    if "torque" in signal_name or "force" in signal_name:
+    if isinstance(signals.inputs[signal_alias], Force1DInput) or isinstance(signals.inputs[signal_alias], Torque1DInput):
         return CommandMode.EFFORT
     raise ValueError(f"Unable to resolve command mode from signal {signal_name!r}.")
 
