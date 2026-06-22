@@ -92,7 +92,7 @@ def resolve_command_mode(
         return CommandMode.POSITION
     if isinstance(signals.inputs[signal_alias], Force1DInput) or isinstance(signals.inputs[signal_alias], Torque1DInput):
         return CommandMode.EFFORT
-    raise ValueError(f"Unable to resolve command mode from signal {signal_name!r}.")
+    raise ValueError(f"Unable to resolve command mode from signal {signal_name!r} with type {signals.inputs[signal_alias].getTypeList().pop()}.")
 
 
 def find_input_signal_from(
