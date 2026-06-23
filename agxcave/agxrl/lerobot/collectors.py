@@ -11,7 +11,11 @@ from typing import Any, Dict, Literal, Callable
 
 import gymnasium as gym
 from lerobot.datasets.lerobot_dataset import LeRobotDataset
-from lerobot.datasets.utils import build_dataset_frame
+
+try:
+    from lerobot.utils.feature_utils import build_dataset_frame
+except ImportError:  # pragma: no cover - compatibility with older LeRobot releases
+    from lerobot.datasets.utils import build_dataset_frame  # TODO: Remove when LeRobot bumps offical release.
 from lerobot.utils.constants import OBS_STR, ACTION
 
 import agxcave.agxtasks  # noqa: F401 - register tasks
