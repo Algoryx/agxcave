@@ -4,9 +4,8 @@ from agxcave.agxenvs.managers.scene_entity_cfg import SceneEntityCfg
 from agxcave.agxenvs.sensors import CameraSensorCfg
 
 from agxcave.agxenvs.scene.scene_decorator_cfg import SceneDecoratorCfg
-from agxcave.agxenvs.assets.GoFa import ARM_JOINT_NAMES, GOFA_CFG, GRIPPER_JOINT_NAME
 from agxcave.agxenvs import mdp
-from agxcave.agxtasks.GoFa.lift import SceneCfg, ObservationsCfg, GoFaCubeLiftPositionEnvCfg, GOFA_POSITION_LIFT_CFG
+from agxcave.agxtasks.GoFa.lift.config.lift_basic_cfg import SceneCfg, ObservationsCfg, GoFaCubeLiftPositionEnvCfg, GOFA_POSITION_LIFT_CFG
 
 
 @configclass
@@ -15,7 +14,7 @@ class LiftVisionSceneCfg(SceneCfg):
 
     third_person_view = CameraSensorCfg(
         origin_type="world",
-        origin_name=f"{GOFA_POSITION_LIFT_CFG.plx_model_name}.base_link",
+        origin_name=f"{GOFA_POSITION_LIFT_CFG.model_name}.base_link",
         show_in_viewer=True,
         width=640,
         height=480,
