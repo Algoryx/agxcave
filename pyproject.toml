@@ -38,7 +38,7 @@ learn = [
     "zmq",
 ]
 lerobot-learn = [
-    "lerobot[groot,peft,dataset] @ git+https://github.com/huggingface/lerobot.git@73782447f2ca420f8d71c9bd0a169ece5968d2d6",
+    "lerobot[groot,peft,dataset,async] @ git+https://github.com/huggingface/lerobot.git@73782447f2ca420f8d71c9bd0a169ece5968d2d6",
     "torch==2.8.0 ; sys_platform == 'linux' and platform_machine == 'x86_64' and python_version == '3.12'",
     "torchvision==0.23.0 ; sys_platform == 'linux' and platform_machine == 'x86_64' and python_version == '3.12'",
     "torchcodec>=0.7,<0.8 ; sys_platform == 'linux' and platform_machine == 'x86_64' and python_version == '3.12'",
