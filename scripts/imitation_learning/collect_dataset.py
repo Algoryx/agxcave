@@ -40,6 +40,7 @@ def build_parser() -> argparse.ArgumentParser:
     )
     p.add_argument("--num_episodes", type=int, default=10)
     p.add_argument("--fps", type=int, default=60)
+    p.add_argument("--use_videos", action="store_true", help="Save videos in .mp4 format.")
     p.add_argument(
         "--on-exist",
         dest="on_exist",
@@ -82,7 +83,8 @@ def main() -> None:
         clear_screen_text=True,
         keep_only_max_steps=True,
     )
-    features = get_features_from_env(env)
+    image_type = "video" if args.use_videos else "image"
+    features = get_features_from_env(env, image_type)
     logger.info("Features: %s", list(features.keys()))
 
     # Dataset
@@ -95,7 +97,7 @@ def main() -> None:
         image_writer_processes=args.image_writer_processes,
         image_writer_threads=args.image_writer_threads,
         batch_encoding_size=args.batch_encoding_size,
-        use_videos=False,
+        use_videos=args.use_videos,
         on_exist=args.on_exist,
     )
 

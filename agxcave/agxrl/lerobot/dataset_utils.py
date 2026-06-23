@@ -30,7 +30,7 @@ logger = logging.getLogger(__name__)
 WriteMode = Literal["append", "overwrite", "error"]
 
 
-def get_features_from_env(env) -> Dict[str, Dict[str, Any]]:
+def get_features_from_env(env, image_type: Literal["image", "video"] = "image") -> Dict[str, Dict[str, Any]]:
     """Extract feature definitions from the AGX Cave environment for LeRobot.
 
     Uses the ObservationManager to infer shapes and types to avoid runtime heuristics.
@@ -72,7 +72,7 @@ def get_features_from_env(env) -> Dict[str, Dict[str, Any]]:
                 # handle the case of rgb image
                 if len(shp) == 3:
                     features[f"observation.{group}.{term}"] = {
-                        "dtype": "image",
+                        "dtype": image_type,
                         "shape": shp,
                         "names": ["channel", "height", "width"],
                     }
