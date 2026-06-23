@@ -1,7 +1,13 @@
 import agx
 import pytest
-from types import SimpleNamespace
-
+from openplx.Physics.Signals import (
+    AngularVelocity1DInput,
+    AngleInput,
+    Force1DInput,
+    LinearVelocity1DInput,
+    Position1DInput,
+    Torque1DInput,
+)
 from agxcave.agxenvs.control.controller_builder import build_controllers
 from agxcave.agxenvs.control.controllers import (
     CommandMode,
@@ -28,7 +34,13 @@ def make_joint(name: str) -> Joint:
     )
 
 
-def make_signals(*aliases: str, mode_suffix: str = "velocity") -> Signals:
+def make_input_signal(signal_name: str, signal_type: type) -> object:
+    signal = signal_type()
+    signal.getName = lambda: signal_name
+    return signal
+
+
+def make_signals(*aliases: str, signal_type: type = LinearVelocity1DInput, signal_name: str | None = None) -> Signals:
     """Create a real Signals instance without requiring an OpenPLX-loaded scene.
 
     build_controllers only needs the input alias mapping, while Signals.__init__
@@ -36,7 +48,7 @@ def make_signals(*aliases: str, mode_suffix: str = "velocity") -> Signals:
     """
     signals = Signals.__new__(Signals)
     signals.inputs = {
-        alias: SimpleNamespace(getName=lambda alias=alias: alias.replace("_input", f"_{mode_suffix}_input"))
+        alias: make_input_signal(signal_name or alias, signal_type)
         for alias in aliases
     }
     return signals
@@ -50,6 +62,7 @@ def test_setup() -> tuple[Joint, Joint, Signals, ArticulationCfg]:
     signals = make_signals(
         "source_joint_input",
         "mimic_joint_input",
+        signal_type=LinearVelocity1DInput,
     )
 
     cfg = ArticulationCfg(
@@ -105,10 +118,17 @@ def test_mimic_controller_should_mimic_source_controller(
     assert mimic_controller.compute() == -3.0
 
 
+@pytest.mark.parametrize("signal_type", [LinearVelocity1DInput, AngularVelocity1DInput])
 def test_controller_builder_should_resolve_velocity_command_mode(
+    signal_type: type,
     test_setup: tuple[Joint, Joint, Signals, ArticulationCfg],
 ):
-    source_joint, mimic_joint, signals, cfg = test_setup
+    source_joint, mimic_joint, _, cfg = test_setup
+    signals = make_signals(
+        "source_joint_input",
+        "mimic_joint_input",
+        signal_type=signal_type,
+    )
 
     controllers = build_controllers(
         [source_joint, mimic_joint],
@@ -120,12 +140,12 @@ def test_controller_builder_should_resolve_velocity_command_mode(
     assert controllers[mimic_joint.name].command_mode is CommandMode.VELOCITY
 
 
-@pytest.mark.parametrize("mode_suffix", ["angle", "position"])
+@pytest.mark.parametrize("signal_type", [AngleInput, Position1DInput])
 def test_controller_builder_should_resolve_position_command_mode(
-    mode_suffix: str,
+    signal_type: type,
 ):
     joint = make_joint("joint")
-    signals = make_signals("joint_input", mode_suffix=mode_suffix)
+    signals = make_signals("joint_input", signal_type=signal_type)
     cfg = ArticulationCfg(controllers={joint.name: ImplicitJointControllerCfg()})
 
     controllers = build_controllers([joint], signals, cfg)
@@ -133,12 +153,12 @@ def test_controller_builder_should_resolve_position_command_mode(
     assert controllers[joint.name].command_mode is CommandMode.POSITION
 
 
-@pytest.mark.parametrize("mode_suffix", ["torque", "force"])
+@pytest.mark.parametrize("signal_type", [Torque1DInput, Force1DInput])
 def test_controller_builder_should_resolve_effort_command_mode(
-    mode_suffix: str,
+    signal_type: type,
 ):
     joint = make_joint("joint")
-    signals = make_signals("joint_input", mode_suffix=mode_suffix)
+    signals = make_signals("joint_input", signal_type=signal_type)
     cfg = ArticulationCfg(controllers={joint.name: ImplicitJointControllerCfg()})
 
     controllers = build_controllers([joint], signals, cfg)
