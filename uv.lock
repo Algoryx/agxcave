@@ -66,7 +66,8 @@ learn = [
 ]
 lerobot-learn = [
     { name = "flash-attn", marker = "python_full_version < '3.13' and platform_machine == 'x86_64' and sys_platform == 'linux'" },
-    { name = "lerobot", extra = ["dataset", "groot", "peft"], marker = "python_full_version < '3.13' and platform_machine == 'x86_64' and sys_platform == 'linux'" },
+    { name = "lerobot", extra = ["async", "dataset", "groot", "peft"], marker = "python_full_version < '3.13' and platform_machine == 'x86_64' and sys_platform == 'linux'" },
+    { name = "lerobot-robot-agxcave", marker = "python_full_version < '3.13' and platform_machine == 'x86_64' and sys_platform == 'linux'" },
     { name = "torch", marker = "python_full_version < '3.13' and platform_machine == 'x86_64' and sys_platform == 'linux'" },
     { name = "torchcodec", marker = "python_full_version < '3.13' and platform_machine == 'x86_64' and sys_platform == 'linux'" },
     { name = "torchvision", marker = "python_full_version < '3.13' and platform_machine == 'x86_64' and sys_platform == 'linux'" },
@@ -86,7 +87,8 @@ requires-dist = [
     { name = "gymnasium", specifier = ">=1.1.1" },
     { name = "hydra-core", specifier = ">=1.3.2" },
     { name = "lerobot", marker = "extra == 'learn'", specifier = ">=0.5.0" },
-    { name = "lerobot", extras = ["groot", "peft", "dataset"], marker = "extra == 'lerobot-learn'", git = "https://github.com/huggingface/lerobot.git?rev=73782447f2ca420f8d71c9bd0a169ece5968d2d6" },
+    { name = "lerobot", extras = ["groot", "peft", "dataset", "async"], marker = "extra == 'lerobot-learn'", git = "https://github.com/huggingface/lerobot.git?rev=73782447f2ca420f8d71c9bd0a169ece5968d2d6" },
+    { name = "lerobot-robot-agxcave", marker = "extra == 'lerobot-learn'", editable = "plugins/lerobot_robot_agxcave" },
     { name = "msgpack", marker = "extra == 'learn'" },
     { name = "msgpack-numpy", marker = "extra == 'learn'" },
     { name = "numpy", specifier = ">=1.24.4" },
@@ -808,6 +810,12 @@ dependencies = [
 ]
 
 [package.optional-dependencies]
+async = [
+    { name = "contourpy", marker = "python_full_version < '3.13' and platform_machine == 'x86_64' and sys_platform == 'linux'" },
+    { name = "grpcio", marker = "python_full_version < '3.13' and platform_machine == 'x86_64' and sys_platform == 'linux'" },
+    { name = "matplotlib", marker = "python_full_version < '3.13' and platform_machine == 'x86_64' and sys_platform == 'linux'" },
+    { name = "protobuf", marker = "python_full_version < '3.13' and platform_machine == 'x86_64' and sys_platform == 'linux'" },
+]
 dataset = [
     { name = "av", marker = "python_full_version < '3.13' and platform_machine == 'x86_64' and sys_platform == 'linux'" },
     { name = "datasets", marker = "python_full_version < '3.13' and platform_machine == 'x86_64' and sys_platform == 'linux'" },
@@ -829,6 +837,21 @@ groot = [
 peft = [
     { name = "peft", marker = "python_full_version < '3.13' and platform_machine == 'x86_64' and sys_platform == 'linux'" },
     { name = "transformers", marker = "python_full_version < '3.13' and platform_machine == 'x86_64' and sys_platform == 'linux'" },
+]
+
+[[package]]
+name = "lerobot-robot-agxcave"
+version = "0.1.0"
+source = { editable = "plugins/lerobot_robot_agxcave" }
+dependencies = [
+    { name = "agxcave", marker = "python_full_version < '3.13' and platform_machine == 'x86_64' and sys_platform == 'linux'" },
+    { name = "lerobot", marker = "python_full_version < '3.13' and platform_machine == 'x86_64' and sys_platform == 'linux'" },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "agxcave" },
+    { name = "lerobot" },
 ]
 
 [[package]]
