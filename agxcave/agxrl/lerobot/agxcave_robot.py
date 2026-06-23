@@ -123,10 +123,9 @@ class AgxCaveRobot(Robot):
         if not self._is_connected or self.env is None:
             raise RuntimeError("AGXCave robot is not connected.")
 
-        action_array = np.array(
-            [action[name] for name in self.meta.features["action"]["names"]],
-            dtype=np.float32,
-        )
+        action_names = self.meta.features["action"]["names"]
+        action_array = np.array([action[name] for name in action_names], dtype=np.float32)
+
         try:
             self.obs, reward, terminated, truncated, self.info = self.env.step(action_array)
         except BaseException:

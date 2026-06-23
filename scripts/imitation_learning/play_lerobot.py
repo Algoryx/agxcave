@@ -13,10 +13,7 @@ import numpy as np
 import torch
 
 from lerobot.datasets.lerobot_dataset import LeRobotDatasetMetadata
-from lerobot.policies.diffusion.modeling_diffusion import DiffusionPolicy
-from lerobot.policies.factory import make_pre_post_processors
-from lerobot.policies.groot.modeling_groot import GrootPolicy
-from lerobot.policies.groot.processor_groot import make_groot_pre_post_processors
+from lerobot.policies.factory import get_policy_class, make_pre_post_processors
 from lerobot.policies.utils import build_inference_frame
 
 import agxcave.agxtasks  # noqa: F401 - register tasks
@@ -29,7 +26,7 @@ log = logging.getLogger("play_lerobot")
 def parse_args() -> argparse.Namespace:
     p = argparse.ArgumentParser(description="Evaluate a LeRobot policy synchronously in AGXCave.")
     p.add_argument("--task", required=True, help="Task name, e.g. agxcave/Lift-Cube-GoFa-Position-Vision-v0")
-    p.add_argument("--policy", choices=["groot", "gr00t", "diffusion"], required=True)
+    p.add_argument("--policy", required=True, help="LeRobot policy type, e.g. groot, diffusion, act, smolvla")
     p.add_argument("--task_prompt", default="", help="Language instruction for language-conditioned policies")
     p.add_argument("--dataset_id", required=True, help="Dataset repo_id used for training")
     p.add_argument("--dataset_root", type=Path, default=Path("datasets"))
@@ -50,7 +47,7 @@ def get_device(force: Optional[str]) -> torch.device:
     return torch.device("cuda" if torch.cuda.is_available() else "cpu")
 
 
-def action_tensor_to_robot_action(action: torch.Tensor | np.ndarray, action_names: list[str]) -> dict[str, float]:
+def policy_action_to_robot_action(action: torch.Tensor | np.ndarray, action_names: list[str]) -> dict[str, float]:
     if isinstance(action, torch.Tensor):
         action = action.detach().cpu().numpy()
 
@@ -86,22 +83,15 @@ def main() -> None:
     robot_type = meta.info.get("robot_type")
     action_names = meta.features["action"]["names"]
     policy_cli_overrides = [f"--device={device.type}"]
+    policy_type = "groot" if args.policy == "gr00t" else args.policy
 
-    if args.policy.lower() in ("groot", "gr00t"):
-        policy = GrootPolicy.from_pretrained(
-            pretrained_name_or_path=args.ckpt_dir,
-            cli_overrides=policy_cli_overrides,
-        )
-        preproc, postproc = make_groot_pre_post_processors(policy.config, dataset_stats=meta.stats)
-    elif args.policy.lower() == "diffusion":
-        policy = DiffusionPolicy.from_pretrained(args.ckpt_dir, cli_overrides=policy_cli_overrides)
-        preproc, postproc = make_pre_post_processors(
-            policy.config,
-            pretrained_path=args.ckpt_dir,
-            dataset_stats=meta.stats,
-        )
-    else:
-        raise ValueError("You must choose either groot/gr00t or diffusion policy.")
+    policy_class = get_policy_class(policy_type)
+    policy = policy_class.from_pretrained(args.ckpt_dir, cli_overrides=policy_cli_overrides)
+    preproc, postproc = make_pre_post_processors(
+        policy.config,
+        pretrained_path=args.ckpt_dir,
+        dataset_stats=meta.stats,
+    )
 
     robot = AgxCaveRobot(
         AgxCaveRobotConfig(
@@ -141,7 +131,7 @@ def main() -> None:
 
                     action = policy.select_action(model_input)
                     action = postproc(action)
-                    robot.send_action(action_tensor_to_robot_action(action, action_names))
+                    robot.send_action(policy_action_to_robot_action(action, action_names))
 
                     done = robot.last_terminated or robot.last_truncated
                     step += 1
