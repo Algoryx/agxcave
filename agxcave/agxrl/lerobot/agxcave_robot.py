@@ -26,6 +26,7 @@ class AgxCaveRobotConfig(RobotConfig):
     seed: int = 0
     num_episodes: int | None = None
     max_steps: int | None = None
+    auto_reset: bool = True
     agx_args: list[str] | None = None
 
 
@@ -43,6 +44,9 @@ class AgxCaveRobot(Robot):
         self.env = None
         self.obs: dict[str, Any] | None = None
         self.info: dict[str, Any] = {}
+        self.last_reward = 0.0
+        self.last_terminated = False
+        self.last_truncated = False
         self._is_connected = False
         self._episode_index = 0
 
@@ -87,8 +91,20 @@ class AgxCaveRobot(Robot):
             agx_args=self.config.agx_args,
         )
         self.obs, self.info = self.env.reset(seed=self.config.seed)
+        self.last_reward = 0.0
+        self.last_terminated = False
+        self.last_truncated = False
         self._is_connected = True
         logger.info("Connected AGXCave robot env: %s", self.config.task)
+
+    def reset(self, seed: int | None = None) -> None:
+        if not self._is_connected or self.env is None:
+            raise RuntimeError("AGXCave robot is not connected.")
+
+        self.obs, self.info = self.env.reset(seed=seed)
+        self.last_reward = 0.0
+        self.last_terminated = False
+        self.last_truncated = False
 
     def calibrate(self) -> None:
         return None
@@ -111,16 +127,27 @@ class AgxCaveRobot(Robot):
             [action[name] for name in self.meta.features["action"]["names"]],
             dtype=np.float32,
         )
-        self.obs, _reward, terminated, truncated, self.info = self.env.step(action_array)
+        try:
+            self.obs, reward, terminated, truncated, self.info = self.env.step(action_array)
+        except BaseException:
+            logger.info("Closing AGXCave robot env after interrupted step.")
+            self.disconnect()
+            raise
+
+        self.last_reward = float(reward)
+        self.last_terminated = bool(terminated)
+        self.last_truncated = bool(truncated)
 
         if terminated or truncated:
             self._episode_index += 1
             if self.config.num_episodes is not None and self._episode_index >= self.config.num_episodes:
                 logger.info("AGXCave completed %d episode(s); stopping client.", self._episode_index)
+                self.disconnect()
                 raise KeyboardInterrupt
 
-            logger.info("AGXCave episode %d ended; resetting env.", self._episode_index)
-            self.obs, self.info = self.env.reset(seed=self.config.seed + self._episode_index)
+            if self.config.auto_reset:
+                logger.info("AGXCave episode %d ended; resetting env.", self._episode_index)
+                self.reset(seed=self.config.seed + self._episode_index)
 
         return action
 

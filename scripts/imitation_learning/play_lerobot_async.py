@@ -58,12 +58,6 @@ def parse_args() -> argparse.Namespace:
         choices=["weighted_average", "latest_only", "average", "conservative"],
     )
     p.add_argument("--debug_visualize_queue_size", action="store_true")
-    p.add_argument(
-        "--queue_plot_path",
-        type=Path,
-        default=None,
-        help="Optional path to also save the queue-size plot when --debug_visualize_queue_size is set.",
-    )
     p.add_argument("--num_episodes", type=int, default=None)
     p.add_argument("--seed", type=int, default=0)
     p.add_argument("--max_steps", type=int, default=None)
@@ -124,7 +118,7 @@ def main() -> None:
         client.stop()
         action_receiver_thread.join(timeout=2)
         if args.debug_visualize_queue_size:
-            visualize_action_queue_size(client.action_queue_size, args.queue_plot_path)
+            visualize_action_queue_size(client.action_queue_size)
 
 
 if __name__ == "__main__":
