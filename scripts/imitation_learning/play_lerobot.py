@@ -30,7 +30,7 @@ def parse_args() -> argparse.Namespace:
     p.add_argument("--task_prompt", default="", help="Language instruction for language-conditioned policies")
     p.add_argument("--dataset_id", required=True, help="Dataset repo_id used for training")
     p.add_argument("--dataset_root", type=Path, default=Path("datasets"))
-    p.add_argument("--ckpt_dir", type=Path, default=Path("outputs/lerobot/diffusion"))
+    p.add_argument("--ckpt_dir", type=Path, required=True, help="Path to the model you want to run.")
     p.add_argument("--device", choices=["cpu", "cuda"], default=None)
     p.add_argument("--seed", type=int, default=0)
     p.add_argument("--max_steps", type=int, default=None)
@@ -68,9 +68,10 @@ def main() -> None:
 
     agx_args = args.agx_args
     if args.video:
-        video_dir = os.path.join("outputs/lerobot_policy_eval", "video")
+        model_dir = Path(args.ckpt_dir).parent.absolute()
+        video_dir = os.path.join(model_dir, "video")
         os.makedirs(video_dir, exist_ok=True)
-        video_name = (args.task_prompt or Path(args.task).name).replace(" ", "_").replace("/", "_")
+        video_name = args.task_prompt.replace(" ", "_").replace("/", "_")
         video_path = os.path.join(video_dir, f"{video_name}_{int(time.time())}")
 
         if "--captureVideo" not in agx_args:

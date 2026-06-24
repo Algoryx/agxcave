@@ -207,6 +207,7 @@ uv run scripts/imitation_learning/play_lerobot.py \
   --num_episodes 1 \
   --video
 ```
+The video will be saved in the parent directory of `--ckpt_dir`.
 
 ## Run Asynchronous Inference
 
