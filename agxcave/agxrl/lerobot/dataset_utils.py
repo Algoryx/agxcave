@@ -200,7 +200,7 @@ def create_env(
     task: str,
     control: ControlMode,
     teleop_device: str | None = None,
-    agx_args: dict | None = None,
+    agx_args: list[str] | None = None,
     clear_screen_text: bool = True,
     keep_only_max_steps: bool = True,
     max_steps: int | None = None,

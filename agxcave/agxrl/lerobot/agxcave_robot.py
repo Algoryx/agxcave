@@ -49,11 +49,14 @@ class AgxCaveRobot(Robot):
 
     @property
     def observation_features(self) -> dict[str, type | tuple[int, int, int]]:
-        features: dict[str, type | tuple[int, int, int]] = {}
+        features = {}
+
+        # Add state feature
         state_feature = self.meta.features.get("observation.state")
         if state_feature is not None:
-            features.update({name: float for name in state_feature["names"]})
+            features.update(dict.fromkeys(state_feature["names"], float))
 
+        # Add images features
         for key, feature in self.meta.features.items():
             if not key.startswith("observation.images."):
                 continue
@@ -78,8 +81,7 @@ class AgxCaveRobot(Robot):
         return True
 
     def connect(self, calibrate: bool = True) -> None:
-        if self._is_connected:
-            return
+        """Start AgxCave task in simulation."""
         import agxcave.agxtasks  # noqa: F401 - register tasks
         from agxcave.agxrl.lerobot.dataset_utils import create_env
 
@@ -113,13 +115,15 @@ class AgxCaveRobot(Robot):
         return None
 
     def get_observation(self) -> dict[str, Any]:
-        if not self._is_connected or self.obs is None:
+        if not self._is_connected or self.env is None:
             raise RuntimeError("AGXCave robot is not connected.")
+        if self.obs is None:
+            raise RuntimeError("Missing observation")
 
         from agxcave.agxrl.lerobot.dataset_utils import prepare_obs_for_lerobot
 
-        raw_obs = prepare_obs_for_lerobot(self.obs, self.meta.features)
-        return raw_obs
+        lerobot_obs = prepare_obs_for_lerobot(self.obs, self.meta.features)
+        return lerobot_obs
 
     def send_action(self, action: dict[str, Any]) -> dict[str, Any]:
         if not self._is_connected or self.env is None:
@@ -128,16 +132,11 @@ class AgxCaveRobot(Robot):
         action_names = self.meta.features["action"]["names"]
         action_array = np.array([action[name] for name in action_names], dtype=np.float32)
 
-        try:
-            self.obs, reward, terminated, truncated, self.info = self.env.step(action_array)
-        except BaseException:
-            logger.info("Closing AGXCave robot env after interrupted step.")
-            self.disconnect()
-            raise
+        self.obs, reward, terminated, truncated, self.info = self.env.step(action_array)
 
-        self.last_reward = float(reward)
-        self.last_terminated = bool(terminated)
-        self.last_truncated = bool(truncated)
+        self.last_reward = reward
+        self.last_terminated = terminated
+        self.last_truncated = truncated
 
         if terminated or truncated:
             self._episode_index += 1
@@ -146,10 +145,8 @@ class AgxCaveRobot(Robot):
                 self.disconnect()
                 raise KeyboardInterrupt
 
-            if self.config.auto_reset:
-                logger.info("AGXCave episode %d ended; resetting env.", self._episode_index)
-                self.reset(seed=self.config.seed + self._episode_index)
-
+            logger.info("AGXCave episode %d ended; resetting env.", self._episode_index)
+            self.reset(seed=self.config.seed + self._episode_index)
         return action
 
     def disconnect(self) -> None:
