@@ -10,9 +10,6 @@ from lerobot.datasets.lerobot_dataset import LeRobotDatasetMetadata
 from lerobot.robots.config import RobotConfig
 from lerobot.robots.robot import Robot
 
-import agxcave.agxtasks  # noqa: F401 - register tasks
-from agxcave.agxrl.lerobot.dataset_utils import create_env, prepare_obs_for_lerobot
-
 
 logger = logging.getLogger(__name__)
 
@@ -83,6 +80,9 @@ class AgxCaveRobot(Robot):
     def connect(self, calibrate: bool = True) -> None:
         if self._is_connected:
             return
+        import agxcave.agxtasks  # noqa: F401 - register tasks
+        from agxcave.agxrl.lerobot.dataset_utils import create_env
+
         self.env = create_env(
             self.config.task,
             "policy",
@@ -115,6 +115,8 @@ class AgxCaveRobot(Robot):
     def get_observation(self) -> dict[str, Any]:
         if not self._is_connected or self.obs is None:
             raise RuntimeError("AGXCave robot is not connected.")
+
+        from agxcave.agxrl.lerobot.dataset_utils import prepare_obs_for_lerobot
 
         raw_obs = prepare_obs_for_lerobot(self.obs, self.meta.features)
         return raw_obs
