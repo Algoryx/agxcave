@@ -21,5 +21,8 @@ def test_uniform_position_command_raises_clear_error_for_missing_observer_frame(
     cfg = UniformPositionCommandCfg(frame_name="missing_frame", position_range={})
     env = cast(ManagerBasedEnv, SimpleNamespace())
 
-    with pytest.raises(RuntimeError, match="ObserverFrame 'missing_frame' configured in UniformPositionCommandCfg was not found in simulation!"):
+    with pytest.raises(
+        RuntimeError,
+        match="ObserverFrame 'missing_frame' configured in UniformPositionCommandCfg was not found in simulation!",
+    ):
         pose_commands.UniformPositionCommand(cfg, env)
