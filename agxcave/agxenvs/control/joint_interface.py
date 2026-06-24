@@ -10,7 +10,7 @@ from agxcave.agxenvs.control.signals import Signals
 from agxcave.agxenvs.control.joint import Joint, JointType
 from agxcave.agxenvs.control.joint_builder import build_joints
 from agxcave.agxenvs.control.controller_builder import build_controllers
-from .controllers import CommandMode, JointControllerBase
+from .controllers import JointControllerBase
 
 if TYPE_CHECKING:
     from agxcave.agxenvs.assets import Articulation
@@ -72,12 +72,6 @@ class JointInterface(agxSDK.StepEventListener):
 
     def reset(self) -> None:
         for controller in self._controllers.values():
-            if controller.command_mode is CommandMode.POSITION:
-                controller.set_target(position=controller.joint.position)
-            elif controller.command_mode is CommandMode.VELOCITY:
-                controller.set_target(velocity=0.0)
-            else:
-                controller.set_target(effort=0.0)
             controller.reset()
 
     def position(

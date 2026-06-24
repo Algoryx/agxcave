@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from dataclasses import replace
 from typing import TYPE_CHECKING
 from collections import deque
 import random
@@ -46,9 +47,6 @@ class IdealPDJointController(JointControllerBase):
 
         return self.stiffness * error_pos + self.damping * error_vel + ff_effort
 
-    def reset(self):
-        pass
-
 
 class ImplicitJointController(JointControllerBase):
     """Drive AGX actuator targets directly using position/velocity/effort inputs."""
@@ -79,9 +77,6 @@ class ImplicitJointController(JointControllerBase):
 
         raise ValueError("JointState has no position, velocity, or effort")
 
-    def reset(self):
-        pass
-
 
 class DelayedImplicitJointController(ImplicitJointController):
     """Implicit controller that applies a randomized target delay in steps."""
@@ -96,20 +91,14 @@ class DelayedImplicitJointController(ImplicitJointController):
         command_mode: CommandMode,
     ):
         super().__init__(cfg, joint, signal_alias, command_mode)
-        self._delay_steps = 0
         self._target_history: deque[JointState] = deque(maxlen=cfg.max_delay + 1)
-        self.reset()
+        self._delay_steps = self._sample_delay_steps()
+        self._seed_target_history()
 
     def reset(self) -> None:
-        self._delay_steps = random.randint(self.cfg.min_delay, self.cfg.max_delay)
-        self._target_history.clear()
-        initial_target = JointState(
-            position=self.target.position,
-            velocity=self.target.velocity,
-            effort=self.target.effort,
-        )
-        for _ in range(self.cfg.max_delay + 1):
-            self._target_history.append(initial_target)
+        super().reset()
+        self._delay_steps = self._sample_delay_steps()
+        self._seed_target_history()
 
     def set_target(
         self,
@@ -119,13 +108,16 @@ class DelayedImplicitJointController(ImplicitJointController):
         effort: float | None = None,
     ) -> None:
         super().set_target(position=position, velocity=velocity, effort=effort)
-        self._target_history.append(
-            JointState(
-                position=self.target.position,
-                velocity=self.target.velocity,
-                effort=self.target.effort,
-            )
-        )
+        self._target_history.append(replace(self.target))
+
+    def _sample_delay_steps(self) -> int:
+        return random.randint(self.cfg.min_delay, self.cfg.max_delay)
+
+    def _seed_target_history(self) -> None:
+        self._target_history.clear()
+        initial_target = replace(self.target)
+        for _ in range(self.cfg.max_delay + 1):
+            self._target_history.append(initial_target)
 
     def compute(self) -> float:
         delayed_target = self._target_history[-1 - self._delay_steps]

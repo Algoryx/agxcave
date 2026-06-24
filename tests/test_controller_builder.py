@@ -11,6 +11,7 @@ from openplx.Physics.Signals import (
 from agxcave.agxenvs.control.controller_builder import build_controllers
 from agxcave.agxenvs.control.controllers import (
     CommandMode,
+    DelayedImplicitJointControllerCfg,
     ImplicitJointControllerCfg,
     MimicJointControllerCfg,
 )
@@ -47,10 +48,7 @@ def make_signals(*aliases: str, signal_type: type = LinearVelocity1DInput, signa
     requires a full OpenPLX load result and simulation context.
     """
     signals = Signals.__new__(Signals)
-    signals.inputs = {
-        alias: make_input_signal(signal_name or alias, signal_type)
-        for alias in aliases
-    }
+    signals.inputs = {alias: make_input_signal(signal_name or alias, signal_type) for alias in aliases}
     return signals
 
 
@@ -164,3 +162,36 @@ def test_controller_builder_should_resolve_effort_command_mode(
     controllers = build_controllers([joint], signals, cfg)
 
     assert controllers[joint.name].command_mode is CommandMode.EFFORT
+
+
+@pytest.mark.parametrize(
+    ("signal_type", "controller_cfg", "expected_attr", "expected_value"),
+    [
+        (AngleInput, ImplicitJointControllerCfg(), "position", "joint_position"),
+        (Position1DInput, ImplicitJointControllerCfg(), "position", "joint_position"),
+        (LinearVelocity1DInput, ImplicitJointControllerCfg(), "velocity", 0.0),
+        (AngularVelocity1DInput, DelayedImplicitJointControllerCfg(min_delay=0, max_delay=0), "velocity", 0.0),
+        (Force1DInput, ImplicitJointControllerCfg(), "effort", 0.0),
+        (Torque1DInput, ImplicitJointControllerCfg(), "effort", 0.0),
+    ],
+)
+def test_controller_reset_should_initialize_default_target(
+    signal_type: type,
+    controller_cfg: ImplicitJointControllerCfg,
+    expected_attr: str,
+    expected_value: float | str,
+):
+    joint = make_joint("joint")
+    signals = make_signals("joint_input", signal_type=signal_type)
+    cfg = ArticulationCfg(controllers={joint.name: controller_cfg})
+
+    controller = build_controllers([joint], signals, cfg)[joint.name]
+    controller.set_target(position=1.0, velocity=2.0, effort=3.0)
+
+    controller.reset()
+
+    expected = joint.position if expected_value == "joint_position" else expected_value
+    assert getattr(controller.target, expected_attr) == expected
+
+    for attr in {"position", "velocity", "effort"} - {expected_attr}:
+        assert getattr(controller.target, attr) is None
