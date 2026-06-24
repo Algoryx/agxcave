@@ -29,7 +29,12 @@ class UniformPositionCommand(CommandTerm):
 
     def __init__(self, cfg: commands_cfg.UniformPositionCommandCfg, env: ManagerBasedEnv):
         sim = simulation()
-        self.frame: agx.ObserverFrame = sim.getObserverFrame(cfg.frame_name)  # type: ignore
+        frame: agx.ObserverFrame | None = sim.getObserverFrame(cfg.frame_name)  # type: ignore
+        if frame is None:
+            raise RuntimeError(
+                f"ObserverFrame {cfg.frame_name!r} configured in UniformPositionCommandCfg was not found in simulation!"
+            )
+        self.frame: agx.ObserverFrame = frame
 
         self._time_left: float = 0.0
         self._marker_frame = None
@@ -60,6 +65,7 @@ class UniformPositionCommand(CommandTerm):
         self._move_marker()
 
     def _update_metrics(self) -> None:
+        assert self._command is not None
         ref_pos = self.frame.getPosition()
         pos_t = torch.tensor([ref_pos.x(), ref_pos.y(), ref_pos.z()], dtype=torch.float32, device=self.device)
         dist = torch.norm(self._command.to(self.device) - pos_t)
