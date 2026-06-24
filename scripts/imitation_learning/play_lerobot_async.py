@@ -1,19 +1,4 @@
-"""
-Run a LeRobot policy asynchronously in an AGXCave environment using RobotClient.
-
-Start the policy server first, for example:
-
-    uv run python -m lerobot.async_inference.policy_server --host 127.0.0.1 --port 8080 --fps 60
-
-Then run this client:
-
-    uv run scripts/imitation_learning/play_lerobot_async.py \
-        --task agxcave/Lift-Cube-GoFa-Position-Vision-v0 \
-        --policy groot \
-        --dataset_id agx/teleop_gofa_vision \
-        --ckpt_dir outputs/train/my_groot/my_groot/checkpoints/last/pretrained_model \
-        --task_prompt "lift cube"
-"""
+"""Run a LeRobot policy asynchronously in an AGXCave environment using RobotClient."""
 
 from __future__ import annotations
 
