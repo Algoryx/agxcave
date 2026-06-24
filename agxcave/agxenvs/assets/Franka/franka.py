@@ -20,7 +20,6 @@ class FrankaPanda(Articulation):
 
     cfg: FrankaPandaCfg
     materials: dict[str, agx.Material]
-    ee_frame: agx.ObserverFrame
     panda_hand: agx.RigidBody
     left_finger: agx.RigidBody
     right_finger: agx.RigidBody
@@ -34,8 +33,6 @@ class FrankaPanda(Articulation):
         self.panda_hand = self.get_rigid_body("panda_hand")
         self.right_finger = self.get_rigid_body("panda_rightfinger")
         self.left_finger = self.get_rigid_body("panda_leftfinger")
-
-        self.ee_frame = self.get_observer_frame("panda_hand.ee_frame")
 
         self.materials = self._setup_materials()
 
