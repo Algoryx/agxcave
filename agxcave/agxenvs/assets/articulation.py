@@ -319,6 +319,7 @@ class Articulation(AssetBase):
 
         self._assembly.setPosition(self._assembly_transform.getTranslate())
         self._assembly.setRotation(self._assembly_transform.getRotate())
+        self.joint_interface.reset()
 
     @property
     def joint_names(self):
