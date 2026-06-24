@@ -36,7 +36,9 @@ class ArticulationCfg(AssetBaseCfg):
 
     class_type: type = Articulation
 
-    plx_model_name: str = MISSING
+    model_name: str = MISSING
+    """Name of the model to load and resolve inside the OpenPLX files."""
+
     plx_cfg: OpenplxCfg = MISSING
 
     ee_frame_name: str | None = None

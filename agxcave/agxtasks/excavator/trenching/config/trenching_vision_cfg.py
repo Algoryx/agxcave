@@ -6,7 +6,10 @@ from agxcave.agxenvs.managers.scene_entity_cfg import SceneEntityCfg
 from agxcave.agxenvs.sensors import CameraSensorCfg
 
 from agxcave.agxenvs.scene.scene_decorator_cfg import SceneDecoratorCfg
-from agxcave.agxenvs.assets.KomatsuExcavator.komatsu_excavator_cfg import KOMATSU_EXCAVATOR_CFG
+from agxcave.agxenvs.assets.KomatsuExcavator.komatsu_excavator_cfg import (
+    KOMATSU_EXCAVATOR_CFG,
+    base_observer_name,
+)
 from agxcave.agxenvs import mdp
 from agxcave.agxtasks.excavator.trenching.config.trenching_cfg import (
     SceneCfg,
@@ -22,7 +25,7 @@ class TrenchingVisionSceneCfg(SceneCfg):
     # extend with camera
     cabin_camera = CameraSensorCfg(
         origin_type="observer",
-        origin_name=f"{KOMATSU_EXCAVATOR_CFG.plx_model_name}.Body.B1_ObserverBase",
+        origin_name=base_observer_name(KOMATSU_EXCAVATOR_CFG),
         show_in_viewer=True,
         width=640,
         height=480,

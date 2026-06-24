@@ -27,6 +27,8 @@ from agxcave.agxenvs.sensors import HeightScannerCfg
 from agxcave.agxenvs.assets.KomatsuExcavator.komatsu_excavator_cfg import (
     KOMATSU_EXCAVATOR_CFG,
     TRACK_TERRAIN_CFG,
+    base_observer_name,
+    bucket_edge_frame_name,
 )
 from agxcave.agxtasks.excavator.mdp.actions.excavator_action_cfg import (
     ExcavatorJointVelocityActionCfg,
@@ -74,13 +76,13 @@ class SceneCfg(InteractiveSceneCfg):
         regenerate_each_episode=True,
     )
     scanner = HeightScannerCfg(
-        frame_name=f"{KOMATSU_EXCAVATOR_CFG.plx_model_name}.Bucket.G_ObserverBucketEdge",
+        frame_name=bucket_edge_frame_name(KOMATSU_EXCAVATOR_CFG),
         size=(1.0, 0.0),
         shape=(5, 1),
         offset=(-0.5, 0),
         debug_vis=True,
         update_terrain_heights_every="reset",
-        relative_heights_frame_name=f"{KOMATSU_EXCAVATOR_CFG.plx_model_name}.Body.B1_ObserverBase",
+        relative_heights_frame_name=base_observer_name(KOMATSU_EXCAVATOR_CFG),
         heights_offset=-1.4859372405066245,  # lower to ground level
     )
     bucket_terrain_cm = TOOL_TERRAIN_CFG
@@ -89,7 +91,7 @@ class SceneCfg(InteractiveSceneCfg):
 
     # height scanner from base,
     scanner2 = HeightScannerCfg(
-        frame_name=f"{KOMATSU_EXCAVATOR_CFG.plx_model_name}.Body.B1_ObserverBase",
+        frame_name=base_observer_name(KOMATSU_EXCAVATOR_CFG),
         size=(-5.0, 0.0),
         shape=(10, 1),
         offset=(5, 0),
@@ -322,7 +324,7 @@ class RewardsCfg:
         weight=0.05,
         params={
             "robot_cfg": SceneEntityCfg("robot"),
-            "frame_name": f"{KOMATSU_EXCAVATOR_CFG.plx_model_name}.Bucket.G_ObserverBucketEdge",
+            "frame_name": bucket_edge_frame_name(KOMATSU_EXCAVATOR_CFG),
         },
     )
 

@@ -37,15 +37,15 @@ class FrankaPanda(Articulation):
         super().__init__(cfg)
 
     def _initialize_impl(self) -> None:
-        opt_params = agxOpenPLX.OptParams().withModelName(self.cfg.plx_model_name)
+        opt_params = agxOpenPLX.OptParams().withModelName(self.cfg.model_name).withSignalQueues()
         self._openplx_result = application().loadOpenPlxFile(str(self.cfg.plx_cfg.model_path), root(), opt_params)
         self._assembly = self._openplx_result.assembly().get()  # type: ignore
         self.joint_interface = JointInterface(self)
 
-        self.ref_body = self._assembly.getRigidBody(f"{self.cfg.plx_model_name}.panda_link0")  # type: ignore
-        self.panda_hand = self._assembly.getRigidBody(f"{self.cfg.plx_model_name}.panda_hand")  # type: ignore
-        self.right_finger = self._assembly.getRigidBody(f"{self.cfg.plx_model_name}.panda_rightfinger")  # type: ignore
-        self.left_finger = self._assembly.getRigidBody(f"{self.cfg.plx_model_name}.panda_leftfinger")  # type: ignore
+        self.ref_body = self._assembly.getRigidBody(f"{self.cfg.model_name}.panda_link0")  # type: ignore
+        self.panda_hand = self._assembly.getRigidBody(f"{self.cfg.model_name}.panda_hand")  # type: ignore
+        self.right_finger = self._assembly.getRigidBody(f"{self.cfg.model_name}.panda_rightfinger")  # type: ignore
+        self.left_finger = self._assembly.getRigidBody(f"{self.cfg.model_name}.panda_leftfinger")  # type: ignore
 
         # set up end-effector frame and kinematic chain
         if self.cfg.ee_frame_name is None:
@@ -67,7 +67,7 @@ class FrankaPanda(Articulation):
             self.joint_interface.set_velocity_target(dict.fromkeys(self.joint_interface.controllers, 0.0))
         self.set_root_pose(self.cfg.init_state.pos, self.cfg.init_state.rot)
 
-        self.cache_body_transforms()
+        self._cache_body_transforms()
         self.materials = self._setup_materials()
 
     def reset(self) -> None:
@@ -82,7 +82,7 @@ class FrankaPanda(Articulation):
         self.joint_interface.set_velocity_target(dict.fromkeys(self.joint_interface.controllers, 0.0))
 
     def _setup_materials(self) -> dict[str, agx.Material]:
-        gripper_material = agx.Material(f"material_gripper_{self.cfg.plx_model_name}")
+        gripper_material = agx.Material(f"material_gripper_{self.cfg.model_name}")
         self.sim.add(gripper_material)
         apply_material(gripper_material, self.right_finger)  # type: ignore
         apply_material(gripper_material, self.left_finger)  # type: ignore
