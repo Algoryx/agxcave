@@ -16,4 +16,5 @@ AGXCave Version | Recommended AGX Version
 - [Getting started](docs/getting_started.md)
 - [Robotic arm tutorial](docs/tutorials/robotic_arm.md)
 - [Safe RL training guide](docs/safe_rl.md).
+- [Imitation Learning with LeRobot](docs/lerobot_ecosystem.md)
 - [Developer Guidelines](docs/developer_guidelines.md)
