@@ -41,11 +41,9 @@ class MimicJointController(JointControllerBase):
         position: float | None = None,
         velocity: float | None = None,
         effort: float | None = None,
-        replace: bool = True,
     ) -> None:
         self.source_controller.set_target(
             position=position,
             velocity=velocity,
             effort=effort,
-            replace=replace,
         )

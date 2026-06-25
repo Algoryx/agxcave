@@ -115,9 +115,8 @@ class DelayedImplicitJointController(ImplicitJointController):
         position: float | None = None,
         velocity: float | None = None,
         effort: float | None = None,
-        replace: bool = True,
     ) -> None:
-        super().set_target(position=position, velocity=velocity, effort=effort, replace=replace)
+        super().set_target(position=position, velocity=velocity, effort=effort)
         self._target_history.append(
             JointState(
                 position=self.target.position,

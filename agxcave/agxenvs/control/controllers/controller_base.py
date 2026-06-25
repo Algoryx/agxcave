@@ -38,10 +38,8 @@ class JointControllerBase(ABC):
         position: float | None = None,
         velocity: float | None = None,
         effort: float | None = None,
-        replace: bool = True,
     ) -> None:
-        if replace:
-            self._target = JointState()
+        self._target = JointState()
         if position is not None:
             self._target.position = position
         if velocity is not None:

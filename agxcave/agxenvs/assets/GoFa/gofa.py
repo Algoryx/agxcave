@@ -4,7 +4,6 @@ import logging
 from typing import TYPE_CHECKING
 
 import agx
-import agxOSG
 import agxOpenPLX
 
 from agxPythonModules.utils.environment import application, root
