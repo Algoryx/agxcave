@@ -81,6 +81,8 @@ class Articulation(AssetBase):
                 rebind=self.cfg.init_state.rebind,
             )
         self.set_root_pose(self.cfg.init_state.pos, self.cfg.init_state.rot)
+        # Controllers capture reset targets at construction, so resync them after init joints are applied.
+        self.joint_interface.reset()
 
         self._cache_body_transforms()
 
