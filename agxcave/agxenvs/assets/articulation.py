@@ -75,6 +75,10 @@ class Articulation(AssetBase):
         return self._assembly
 
     def get_rigid_body(self, name: str) -> agx.RigidBody:
+        """
+        Returns the rigid body with name relative to articulation
+        throws if body cannot be found
+        """
         full_name = f"{self.cfg.model_name}.{name}"
         body: agx.RigidBody | None = self._assembly.getRigidBody(full_name)  # type: ignore
         if body is None:

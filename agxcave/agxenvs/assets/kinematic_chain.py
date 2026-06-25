@@ -103,6 +103,10 @@ def _create_agx_serial_chain(
     articulation: Articulation,
     cfg: KinematicChainCfg,
 ) -> agxModel.SerialKinematicChain:
+    """
+    Factory method for building a SerialKinematicChain
+    throws if invalid
+    """
     base = articulation.get_rigid_body(cfg.base_body)
     end = articulation.get_rigid_body(cfg.end_body)
 
