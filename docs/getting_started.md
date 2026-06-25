@@ -159,7 +159,6 @@ Useful options:
 
 - `<task>`: Task to evaluate.
 - `<model-path>`: Full path to the SB3 `.zip` model file.
-- `agent.normalize_obs`: Controls whether the CLI loads matching sibling `VecNormalize` stats.
 - `--num_episodes`: Number of evaluation episodes.
 - `--deterministic`: Use deterministic actions during evaluation.
 - `--device`: Inference device, either `cpu` or `cuda`.
