@@ -23,8 +23,8 @@ vf_coef: 0.5
 max_grad_norm: 0.5
 
 # Normalization
-normalize_obs: true
-normalize_rewards: true
+normalize_obs: false
+normalize_rewards: false
 clip_obs: 10.0
 clip_rewards: 10.0
 
