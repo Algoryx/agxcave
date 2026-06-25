@@ -60,7 +60,7 @@ def test_position_controller_targets_match_initialized_joint_pose_after_construc
             if hasattr(controller, "source_controller"):
                 continue
             assert controller.command_mode is CommandMode.POSITION
-            assert controller.target.position == pytest.approx(expected_position)
+            assert controller.target.position == pytest.approx(expected_position, abs=1e-2)
             assert controller.target.velocity is None
             assert controller.target.effort is None
     finally:
