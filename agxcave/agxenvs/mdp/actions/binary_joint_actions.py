@@ -100,23 +100,3 @@ class BinaryJointPositionAction(BinaryJointAction):
     def apply_actions(self):
         joint_action = {jname: float(val) for jname, val in zip(self._joints, self._processed_actions)}
         self._asset.set_joint_position_target(joint_action)
-
-
-class BinaryJointVelocityAction(BinaryJointAction):
-    """Binary joint action that sets the binary action into joint velocity targets."""
-
-    cfg: actions_cfg.BinaryJointVelocityActionCfg
-
-    def apply_actions(self):
-        joint_action = {jname: float(val) for jname, val in zip(self._joints, self._processed_actions)}
-        self._asset.set_joint_velocity_target(joint_action)
-
-
-class BinaryJointEffortAction(BinaryJointAction):
-    """Binary joint action that sets the binary action into joint effort targets."""
-
-    cfg: actions_cfg.BinaryJointEffortActionCfg
-
-    def apply_actions(self):
-        joint_action = {jname: float(val) for jname, val in zip(self._joints, self._processed_actions)}
-        self._asset.set_joint_effort_target(joint_action)

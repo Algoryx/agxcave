@@ -2,14 +2,10 @@ import agxSDK
 
 from agxcave.agxenvs import ManagerBasedEnvCfg
 from agxcave.agxenvs.assets.GoFa.gofa_cfg import GOFA_WIDE_GRIPPER_CFG
-from agxcave.agxenvs.ui.teleop_cfg import CartesianJoystickControlCfg, JoystickControlCfg, KeyboardControlCfg
+from agxcave.agxenvs.ui.teleop_cfg import KeyboardControlCfg
 from agxcave.agxenvs.utils.configclass import configclass
-from agxcave.agxenvs.utils.teleoperation_utils import (
-    create_env_cfg_with_teleoperation as _create_env_cfg_with_teleoperation,
-)
 
 
-GOFA_ARM_JOINT_NAMES = GOFA_WIDE_GRIPPER_CFG.joint_names[:-1]
 GOFA_GRIPPER_JOINT_NAME = GOFA_WIDE_GRIPPER_CFG.joint_names[-1]
 NO_LIMIT = float("inf")
 
@@ -78,32 +74,20 @@ class KeyboardTeleoperationCfg:
     )
 
 
-def _dummy_joint_mappings() -> dict[str, JoystickControlCfg.JointAxisMappingCfg]:
-    return {
-        joint_name: JoystickControlCfg.JointAxisMappingCfg(doc=joint_name) for joint_name in GOFA_ARM_JOINT_NAMES
-    } | {GOFA_GRIPPER_JOINT_NAME: JoystickControlCfg.JointAxisMappingCfg(doc="gripper")}
-
-
-@configclass
-class JoystickTeleoperationCfg:
-    joystick_control = CartesianJoystickControlCfg(
-        joint_mappings=_dummy_joint_mappings(),
-        position_step=0.002,
-        rotation_step=1.5,
-        workspace_min=(-NO_LIMIT, -NO_LIMIT, -NO_LIMIT),
-        workspace_max=(NO_LIMIT, NO_LIMIT, NO_LIMIT),
-    )
-
-
 def create_env_cfg_with_teleoperation(
     cfg: ManagerBasedEnvCfg,
     device_type: str = "joystick",
     show_transitions: bool = False,
 ):
-    return _create_env_cfg_with_teleoperation(
-        cfg,
-        KeyboardTeleoperationCfg,
-        JoystickTeleoperationCfg,
-        device_type,
-        show_transitions,
-    )
+    if show_transitions:
+        cfg.scene.scene_decorator.actions_to_screen = True
+        cfg.scene.scene_decorator.observations_to_screen = True
+        cfg.scene.scene_decorator.rewards_to_screen = True
+
+    cfg.terminations.max_steps.params["limit"] = 4000
+
+    if device_type.lower() != "keyboard":
+        raise ValueError("GoFa teleoperation only supports keyboard in the current state.")
+
+    cfg.teleoperation = KeyboardTeleoperationCfg()
+    return cfg

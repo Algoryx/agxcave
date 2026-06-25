@@ -19,6 +19,7 @@ import agxUtil
 from agxcave.agxenvs.managers.scene_entity_cfg import SceneEntityCfg
 from agxcave.agxenvs.assets import MeshObject
 from agxcave.agxenvs.assets import Articulation
+from agxcave.agxenvs.assets import RigidBody
 from agxcave.agxenvs.scene.materials.material import TerrainBulkPropertiesCfg
 from agxcave.agxenvs.scene.materials.contact_material_cfg import (
     ContactMaterialParametersCfg,
@@ -33,10 +34,6 @@ if TYPE_CHECKING:
 
 
 logger = logging.getLogger(__name__)
-
-
-def _supports_root_state_reset(asset: Any) -> bool:
-    return callable(getattr(asset, "set_root_pose", None)) and callable(getattr(asset, "set_root_velocity", None))
 
 
 def reset_asset_state_uniform(
@@ -92,44 +89,11 @@ def reset_asset_state_uniform(
     yaw_val = random.uniform(yaw_min, yaw_max)
 
     rot = quat_from_rpy(roll_val, pitch_val, yaw_val)
-    if _supports_root_state_reset(asset):
+    if isinstance(asset, (RigidBody, Articulation, MeshObject)):
         asset.set_root_pose(pos=(x_val, y_val, z_val), rot=rot)
         asset.set_root_velocity((0.0, 0.0, 0.0), (0.0, 0.0, 0.0))
     else:
         raise TypeError(f"Asset '{asset_cfg.name}' does not support root-pose resets: {type(asset)}")
-
-
-def reset_collection_asset_state_uniform(
-    env,
-    asset_cfg: SceneEntityCfg,
-    position_range: dict[str, tuple[float, float]] | None = None,
-    orientation_range: dict[str, tuple[float, float]] | None = None,
-) -> None:
-    """Reset each child asset in a collection by sampling poses uniformly from the given ranges."""
-
-    collection = env.scene.assets[asset_cfg.name]
-    assets = getattr(collection, "assets", None)
-    if not isinstance(assets, dict):
-        raise TypeError(f"Asset '{asset_cfg.name}' does not expose a child asset mapping: {type(collection)}")
-
-    for child_asset in assets.values():
-        if not _supports_root_state_reset(child_asset):
-            raise TypeError(f"Collection asset child does not support root-pose resets: {type(child_asset)}")
-
-        pr = position_range or {}
-        x_val = random.uniform(*pr.get("x", (0.0, 0.0)))
-        y_val = random.uniform(*pr.get("y", (0.0, 0.0)))
-        z_val = random.uniform(*pr.get("z", (0.0, 0.0)))
-
-        orr = orientation_range or {}
-        rot = quat_from_rpy(
-            random.uniform(*orr.get("roll", (0.0, 0.0))),
-            random.uniform(*orr.get("pitch", (0.0, 0.0))),
-            random.uniform(*orr.get("yaw", (0.0, 0.0))),
-        )
-
-        child_asset.set_root_pose(pos=(x_val, y_val, z_val), rot=rot)
-        child_asset.set_root_velocity((0.0, 0.0, 0.0), (0.0, 0.0, 0.0))
 
 
 def randomize_asset_geometry(

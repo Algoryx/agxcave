@@ -26,4 +26,3 @@ from .action_manager import ActionTerm
 from .command_manager import CommandTerm
 from .teleoperation_manger import TeleoperationManager
 from .curriculum_manager import CurriculumManager
-from .scripted_control_manager import ScriptedControlManager
