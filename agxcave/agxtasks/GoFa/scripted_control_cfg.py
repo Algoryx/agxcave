@@ -7,9 +7,13 @@ import agxModel
 import yaml
 
 from agxcave.agxenvs import ManagerBasedEnvCfg
-from agxcave.agxenvs.assets.GoFa import ARM_JOINT_NAMES, GOFA_CFG, GRIPPER_JOINT_NAME
+from agxcave.agxenvs.assets.GoFa import ARM_JOINT_NAMES, GRIPPER_JOINT_NAME, READY_JOINT_POS
 from agxcave.agxenvs.scripted_control import ScriptedControllerBase, ScriptedControllerCfg
 from agxcave.agxenvs.utils.configclass import configclass
+
+
+def _joint_positions(robot, joint_names: tuple[str, ...]):
+    return [robot.joint_interface.position(name) for name in joint_names]
 
 
 class GoFaJointSequenceController(ScriptedControllerBase):
@@ -27,9 +31,7 @@ class GoFaJointSequenceController(ScriptedControllerBase):
         self._arm_offset = self._arm_action_cfg.offset
         self._step_index = 0
         self._step_started_at = 0.0
-        self._last_target_positions = {
-            joint_name: GOFA_CFG.init_state.joint_pos[joint_name] for joint_name in self._arm_joint_names
-        }
+        self._last_target_positions = {joint_name: READY_JOINT_POS[joint_name] for joint_name in self._arm_joint_names}
         self._validate_action_cfg()
 
     def reset(self) -> None:
@@ -37,9 +39,7 @@ class GoFaJointSequenceController(ScriptedControllerBase):
         self._step_index = 0
         self._step_started_at = self._env.sim.getTimeStamp()
         self._gripper_state = self.cfg.initial_gripper_state
-        self._last_target_positions = {
-            joint_name: GOFA_CFG.init_state.joint_pos[joint_name] for joint_name in self._arm_joint_names
-        }
+        self._last_target_positions = {joint_name: READY_JOINT_POS[joint_name] for joint_name in self._arm_joint_names}
 
     def get_action(self):
         if self._completed:
@@ -129,7 +129,7 @@ class GoFaJointSequenceController(ScriptedControllerBase):
             local_position.z() + float(offset[2]),
         )
 
-        current_q = self._robot.get_joint_positions(self._arm_joint_names)
+        current_q = _joint_positions(self._robot, self._arm_joint_names)
         _, target_pose = self._chain.computeForwardKinematics(list(current_q))
         target_pose.setTranslate(target_translation)
         target_pose.setRotate(self._resolve_orientation(step.get("orientation")))
@@ -141,7 +141,7 @@ class GoFaJointSequenceController(ScriptedControllerBase):
         return {name: float(value) for name, value in zip(self._arm_joint_names, output_q, strict=True)}
 
     def _joints_reached(self, target_positions: dict[str, float], tolerance: float) -> bool:
-        current_positions = self._robot.get_joint_positions(self._arm_joint_names)
+        current_positions = _joint_positions(self._robot, self._arm_joint_names)
         current_positions_by_name = dict(zip(self._arm_joint_names, current_positions, strict=True))
         return all(
             abs(current_positions_by_name[name] - target_positions[name]) <= tolerance for name in self._arm_joint_names
@@ -263,7 +263,7 @@ class GoFaJointSequenceController(ScriptedControllerBase):
 
     def _resolve_orientation(self, orientation):
         if orientation in (None, "current"):
-            current_q = self._robot.get_joint_positions(self._arm_joint_names)
+            current_q = _joint_positions(self._robot, self._arm_joint_names)
             _, target_pose = self._chain.computeForwardKinematics(list(current_q))
             return agx.Quat(target_pose.getRotate())
         if orientation == "down":

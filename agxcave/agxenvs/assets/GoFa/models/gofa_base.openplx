@@ -1,5 +1,8 @@
 import @"urdf/crb15000_5_95.urdf" as gofa_basic.gofa
 
+PositionHingeJoint is Robotics.Joints.HingeJoint:
+    actuator becomes Physics3D.Interactions.TorsionSpring
+
 GoFaNoTool is gofa_basic.gofa:
     urdf_package is Urdf.PackagePath:
         name: "abb_crb15000_support"
@@ -16,6 +19,10 @@ GoFaNoTool is gofa_basic.gofa:
 
     tool0:
         connector is Physics3D.Interactions.MateConnector:
+            main_axis: Math.Vec3.X_AXIS()
+            normal: -Math.Vec3.Y_AXIS()
+        ee_frame is Physics3D.Interactions.MateConnector:
+            .agx_observer_frame: true
             main_axis: Math.Vec3.X_AXIS()
             normal: -Math.Vec3.Y_AXIS()
 
@@ -120,3 +127,20 @@ trait GoFaTorqueControl:
         joint4_torque_input is Physics.Signals.Input: joint4.actuator.torque_input
         joint5_torque_input is Physics.Signals.Input: joint5.actuator.torque_input
         joint6_torque_input is Physics.Signals.Input: joint6.actuator.torque_input
+
+
+trait GoFaPositionControl:
+    joint1 becomes PositionHingeJoint
+    joint2 becomes PositionHingeJoint
+    joint3 becomes PositionHingeJoint
+    joint4 becomes PositionHingeJoint
+    joint5 becomes PositionHingeJoint
+    joint6 becomes PositionHingeJoint
+
+    signal_interface:
+        joint1_input is Physics.Signals.Input: joint1.actuator.target_angle_input
+        joint2_input is Physics.Signals.Input: joint2.actuator.target_angle_input
+        joint3_input is Physics.Signals.Input: joint3.actuator.target_angle_input
+        joint4_input is Physics.Signals.Input: joint4.actuator.target_angle_input
+        joint5_input is Physics.Signals.Input: joint5.actuator.target_angle_input
+        joint6_input is Physics.Signals.Input: joint6.actuator.target_angle_input

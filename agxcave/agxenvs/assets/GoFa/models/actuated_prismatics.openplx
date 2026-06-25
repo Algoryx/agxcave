@@ -5,6 +5,9 @@ VelocityPrismaticJoint is Robotics.Joints.PrismaticJoint:
         target_speed: 0
         zero_speed_as_spring: true
 
+PositionPrismaticJoint is Robotics.Joints.PrismaticJoint:
+    actuator becomes Physics3D.Interactions.LinearSpring
+
 TorquePrismaticJoint is Robotics.Joints.PrismaticJoint:
     actuator becomes Physics3D.Interactions.TorqueMotor:
         torque_output.enabled: true

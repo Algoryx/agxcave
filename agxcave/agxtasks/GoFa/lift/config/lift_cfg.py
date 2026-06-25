@@ -1,5 +1,6 @@
 from agxcave.agxenvs.utils.configclass import configclass
 from agxcave.agxenvs import ManagerBasedEnvCfg
+
 from agxcave.agxenvs.managers import (
     RewardTermCfg,
     EventTermCfg,
@@ -18,33 +19,29 @@ from agxcave.agxenvs.scene.materials.contact_material_cfg import (
     FrictionModelCfg,
     AssetMaterialRef,
 )
-from agxcave.agxenvs.assets.GoFa import ARM_JOINT_NAMES, GOFA_CFG, GRIPPER_JOINT_NAME
+from agxcave.agxenvs.assets.GoFa.gofa_cfg import GOFA_WIDE_GRIPPER_CFG
 from agxcave.agxtasks.Franka import mdp
+
 from agxcave.agxenvs.mdp.actions.actions_cfg import (
-    BinaryJointEffortActionCfg,
-    BinaryJointPositionActionCfg,
-    BinaryJointVelocityActionCfg,
-    JointEffortActionCfg,
     JointPositionActionCfg,
-    JointVelocityActionCfg,
+    BinaryJointPositionActionCfg,
 )
 from agxcave.agxenvs.assets.rigid_body_cfg import BoxRigidBodyCfg
 
 
-def _make_gofa_lift_cfg(control_mode: str):
-    cfg = GOFA_CFG.copy()
-    cfg.configure(control_mode=control_mode, tool_version="wide_gap_parallel_gripper")
-    return cfg
-
-
-GOFA_POSITION_LIFT_CFG = _make_gofa_lift_cfg("position")
-GOFA_VELOCITY_LIFT_CFG = _make_gofa_lift_cfg("velocity")
-GOFA_TORQUE_LIFT_CFG = _make_gofa_lift_cfg("torque")
+GOFA_ARM_JOINTS = (
+    "joint1",
+    "joint2",
+    "joint3",
+    "joint4",
+    "joint5",
+    "joint6",
+)
 
 GOFA_ARM_DEFAULTS = {
-    joint_name: GOFA_POSITION_LIFT_CFG.init_state.joint_pos[joint_name] for joint_name in ARM_JOINT_NAMES
+    joint_name: GOFA_WIDE_GRIPPER_CFG.init_state.joint_pos[joint_name] for joint_name in GOFA_ARM_JOINTS
 }
-GOFA_ALL_JOINTS = GOFA_POSITION_LIFT_CFG.joint_names
+
 CUBE_TABLE_CM = ContactMaterialCfg(
     entity1=AssetMaterialRef(asset_name="cube"),
     entity2=AssetMaterialRef(asset_name="table"),
@@ -77,7 +74,7 @@ RIGHT_FINGER_CUBE_CM = ContactMaterialCfg(
 
 @configclass
 class SceneCfg(InteractiveSceneCfg):
-    robot = GOFA_POSITION_LIFT_CFG
+    robot = GOFA_WIDE_GRIPPER_CFG
     table = BoxRigidBodyCfg(
         name="table",
         size=(0.91, 1.28, 1.0),
@@ -108,58 +105,20 @@ class SceneCfg(InteractiveSceneCfg):
 
 
 @configclass
-class VelocitySceneCfg(SceneCfg):
-    robot = GOFA_VELOCITY_LIFT_CFG
-
-
-@configclass
-class TorqueSceneCfg(SceneCfg):
-    robot = GOFA_TORQUE_LIFT_CFG
-
-
-@configclass
-class PositionActionCfg:
+class ActionCfg:
     arm_action = JointPositionActionCfg(
         asset_name="robot",
-        joint_names=ARM_JOINT_NAMES,
-        scale=0.5,
+        joint_names=GOFA_ARM_JOINTS,
+        scale=0.1,
         offset=GOFA_ARM_DEFAULTS,
+        action_bounds=(-100, 100),
     )
+
     gripper_action = BinaryJointPositionActionCfg(
         asset_name="robot",
-        joint_names=(GRIPPER_JOINT_NAME,),
-        open_command={GRIPPER_JOINT_NAME: 0.02},
-        close_command={GRIPPER_JOINT_NAME: 0.0},
-    )
-
-
-@configclass
-class VelocityActionCfg:
-    arm_action = JointVelocityActionCfg(
-        asset_name="robot",
-        joint_names=ARM_JOINT_NAMES,
-        scale=1.0,
-    )
-    gripper_action = BinaryJointVelocityActionCfg(
-        asset_name="robot",
-        joint_names=(GRIPPER_JOINT_NAME,),
-        open_command={GRIPPER_JOINT_NAME: 0.05},
-        close_command={GRIPPER_JOINT_NAME: -0.05},
-    )
-
-
-@configclass
-class TorqueActionCfg:
-    arm_action = JointEffortActionCfg(
-        asset_name="robot",
-        joint_names=ARM_JOINT_NAMES,
-        scale=20.0,
-    )
-    gripper_action = BinaryJointEffortActionCfg(
-        asset_name="robot",
-        joint_names=(GRIPPER_JOINT_NAME,),
-        open_command={GRIPPER_JOINT_NAME: 20.0},
-        close_command={GRIPPER_JOINT_NAME: -20.0},
+        joint_names=("tool.joint_left_finger",),
+        open_command={"tool.joint_left_finger": 0.02},
+        close_command={"tool.joint_left_finger": 0.0},
     )
 
 
@@ -171,14 +130,14 @@ class ObservationsCfg:
             func=mdp.joint_pos_rel,
             params={
                 "asset_cfg": SceneEntityCfg("robot"),
-                "joint_names": GOFA_ALL_JOINTS,
+                "joint_names": GOFA_WIDE_GRIPPER_CFG.joint_names,
             },
         )
         joint_vel = ObservationTermCfg(
             func=mdp.joint_vel_rel,
             params={
                 "asset_cfg": SceneEntityCfg("robot"),
-                "joint_names": GOFA_ALL_JOINTS,
+                "joint_names": GOFA_WIDE_GRIPPER_CFG.joint_names,
             },
         )
         object_position = ObservationTermCfg(
@@ -206,8 +165,11 @@ class ObservationsCfg:
 @configclass
 class CommandsCfg:
     object_goal = UniformPositionCommandCfg(
-        frame_name="ee_frame",
-        resampling_time_range=(5.0, 5.0),
+        frame_name=f"{GOFA_WIDE_GRIPPER_CFG.model_name}.{GOFA_WIDE_GRIPPER_CFG.ee_frame_name}",
+        resampling_time_range=(
+            5.0,
+            5.0,
+        ),
         debug_vis=True,
         reached_threshold=0.04,
         position_range={
@@ -229,11 +191,13 @@ class RewardsCfg:
             "object_cfg": SceneEntityCfg("cube"),
         },
     )
+
     lifting_object = RewardTermCfg(
         func=mdp.object_is_lifted,
         weight=15.0,
         params={"minimal_height": 0.04, "object_cfg": SceneEntityCfg("cube")},
     )
+
     tracking_goal_coarse = RewardTermCfg(
         func=mdp.object_goal_tracking_lifted,
         weight=16.0,
@@ -244,6 +208,7 @@ class RewardsCfg:
             "object_cfg": SceneEntityCfg("cube"),
         },
     )
+
     tracking_goal_fine = RewardTermCfg(
         func=mdp.object_goal_tracking_lifted,
         weight=5.0,
@@ -254,16 +219,18 @@ class RewardsCfg:
             "object_cfg": SceneEntityCfg("cube"),
         },
     )
+
     action_rate = RewardTermCfg(
         func=mdp.action_rate_l2,
         weight=-1.0e-4,
     )
+
     joint_vel_penalty = RewardTermCfg(
         func=mdp.joint_vel_l2,
         weight=-1.0e-4,
         params={
             "asset_cfg": SceneEntityCfg("robot"),
-            "joint_names": ARM_JOINT_NAMES,
+            "joint_names": GOFA_ARM_JOINTS,
         },
     )
 
@@ -275,15 +242,16 @@ class CurriculumCfg:
         params={
             "term_name": "action_rate",
             "weight": -1e-1,
-            "num_steps": 921_600,
+            "num_steps": 625_000,
         },
     )
+
     joint_vel_penalty_weight = CurriculumTermCfg(
         func=mdp.modify_reward_weight,
         params={
             "term_name": "joint_vel_penalty",
             "weight": -1e-1,
-            "num_steps": 921_600,
+            "num_steps": 625_000,
         },
     )
 
@@ -295,6 +263,7 @@ class TerminationsCfg:
         time_out=False,
         params={"minimum_height": -0.05, "object_cfg": SceneEntityCfg("cube")},
     )
+
     max_steps = TerminationTermCfg(
         func=mdp.time_out,
         time_out=True,
@@ -324,27 +293,9 @@ class GoFaCubeLiftEnvCfg(ManagerBasedEnvCfg):
     decimation: int = 2
     scene: SceneCfg = SceneCfg()
     observations: ObservationsCfg = ObservationsCfg()
-    actions: PositionActionCfg = PositionActionCfg()
+    actions: ActionCfg = ActionCfg()
     commands: CommandsCfg = CommandsCfg()
     terminations: TerminationsCfg = TerminationsCfg()
     events: EventsCfg = EventsCfg()
     rewards: RewardsCfg = RewardsCfg()
     curriculums: CurriculumCfg = CurriculumCfg()
-
-
-@configclass
-class GoFaCubeLiftPositionEnvCfg(GoFaCubeLiftEnvCfg):
-    scene: SceneCfg = SceneCfg()
-    actions: PositionActionCfg = PositionActionCfg()
-
-
-@configclass
-class GoFaCubeLiftVelocityEnvCfg(GoFaCubeLiftEnvCfg):
-    scene: VelocitySceneCfg = VelocitySceneCfg()
-    actions: VelocityActionCfg = VelocityActionCfg()
-
-
-@configclass
-class GoFaCubeLiftTorqueEnvCfg(GoFaCubeLiftEnvCfg):
-    scene: TorqueSceneCfg = TorqueSceneCfg()
-    actions: TorqueActionCfg = TorqueActionCfg()
