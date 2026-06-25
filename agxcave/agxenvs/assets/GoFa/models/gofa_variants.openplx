@@ -1,0 +1,40 @@
+GoFaNoToolTorqueControl is GoFaNoTool:
+    with GoFaTorqueControl
+
+
+GoFaNoToolVelocityControl is GoFaNoTool:
+    with GoFaVelocityControl
+
+
+GoFaWideGapParallelGripperTorqueControl is GoFaWideGapParallelGripper:
+    with GoFaTorqueControl
+    tool becomes WideGapParallelGripper with GripperTorqueControl
+
+    signal_interface:
+        fingers_torque_output is Physics.Signals.Output: tool.joint_left_finger.actuator.torque_output
+        fingers_torque_input is Physics.Signals.Input: tool.joint_left_finger.actuator.torque_input
+
+
+GoFaWideGapParallelGripperVelocityControl is GoFaWideGapParallelGripper:
+    with GoFaVelocityControl
+    tool becomes WideGapParallelGripper with GripperVelocityControl
+
+    signal_interface:
+        fingers_vel_input is Physics.Signals.Input: tool.joint_left_finger.actuator.target_linear_velocity_input
+
+
+GoFaThinGapParallelGripperTorqueControl is GoFaThinGapParallelGripper:
+    with GoFaTorqueControl
+    tool becomes ThinGapParallelGripper with GripperTorqueControl
+
+    signal_interface:
+        fingers_torque_output is Physics.Signals.Output: tool.joint_left_finger.actuator.torque_output
+        fingers_torque_input is Physics.Signals.Input: tool.joint_left_finger.actuator.torque_input
+
+
+GoFaThinGapParallelGripperVelocityControl is GoFaThinGapParallelGripper:
+    with GoFaVelocityControl
+    tool becomes ThinGapParallelGripper with GripperVelocityControl
+
+    signal_interface:
+        fingers_vel_input is Physics.Signals.Input: tool.joint_left_finger.actuator.target_linear_velocity_input

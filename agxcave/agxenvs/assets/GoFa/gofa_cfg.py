@@ -24,18 +24,7 @@ GoFaToolVersion = Literal["none", "wide_gap_parallel_gripper", "thin_gap_paralle
 GoFaPositionControllerMode = Literal["velocity_pd", "torque_pd"]
 
 
-MODEL_FILES: dict[GoFaControlModels, Path] = {
-    "GoFaNoToolTorqueControl": Path("models/gofa_no_tool_torque_control.openplx"),
-    "GoFaNoToolVelocityControl": Path("models/gofa_no_tool_velocity_control.openplx"),
-    "GoFaWideGapParallelGripperTorqueControl": Path("models/gofa_parallel_grippers_wide_gap_torque_control.openplx"),
-    "GoFaWideGapParallelGripperVelocityControl": Path(
-        "models/gofa_parallel_grippers_wide_gap_velocity_control.openplx"
-    ),
-    "GoFaThinGapParallelGripperTorqueControl": Path("models/gofa_parallel_grippers_thin_gap_torque_control.openplx"),
-    "GoFaThinGapParallelGripperVelocityControl": Path(
-        "models/gofa_parallel_grippers_thin_gap_velocity_control.openplx"
-    ),
-}
+GOFA_VARIANTS_FILE = Path("models/gofa_variants.openplx")
 
 ARM_JOINT_NAMES: tuple[str, ...] = (
     "joint1",
@@ -137,7 +126,7 @@ class GoFaCfg(ArticulationCfg):
 
     def set_model(self, model_name: GoFaControlModels) -> None:
         self.model_name = model_name
-        self.plx_cfg.model_path = Path(__file__).parent / MODEL_FILES[model_name]
+        self.plx_cfg.model_path = Path(__file__).parent / GOFA_VARIANTS_FILE
 
         if "ParallelGripper" in model_name:
             self.has_tool = True
