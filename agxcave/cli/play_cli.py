@@ -86,20 +86,8 @@ def _required_vec_normalize_path(model_path: str) -> str:
 
 
 def _build_vec_normalized_env(env: DummyVecEnv, vec_normalize_path: str, agent_cfg) -> VecEnvWrapper:
-    clip_obs = _agent_cfg_value(agent_cfg, "clip_obs", 10.0)
-    gamma = _agent_cfg_value(agent_cfg, "gamma", 0.99)
-
-    venv = VecNormalize(
-        env,
-        training=False,
-        norm_obs=True,
-        norm_reward=False,
-        clip_obs=clip_obs,
-        gamma=gamma,
-    )
-    venv = VecNormalize.load(vec_normalize_path, venv)
+    venv = VecNormalize.load(vec_normalize_path, env)
     venv.training = False
-    venv.norm_reward = False
     return venv
 
 
