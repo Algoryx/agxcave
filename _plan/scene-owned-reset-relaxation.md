@@ -7,13 +7,13 @@ Implement the reset model described in
 episode-specific reset events, then relax the reset state through
 `InteractiveScene.post_reset_relaxation()`.
 
-## Current Targets
+## Pre-Migration Targets
 
-- `KomatsuExcavator.reset()` currently owns 60 `sim.stepForward()` calls.
-- `Forwarder895.reset()` currently owns 5 `sim.stepForward()` calls.
-- `agxcave.agxenvs.mdp.events.relax_system()` currently owns event-level
+- `KomatsuExcavator.reset()` owned 60 `sim.stepForward()` calls.
+- `Forwarder895.reset()` owned 5 `sim.stepForward()` calls.
+- `agxcave.agxenvs.mdp.events.relax_system()` owned event-level
   `sim.stepTo(t)` relaxation.
-- `ManagerBasedEnv.reset()` currently calls `scene.reset()` before
+- `ManagerBasedEnv.reset()` called `scene.reset()` before
   `EventManager.reset()`, which is only correct once `scene.reset()` is
   restore-only.
 
@@ -57,8 +57,8 @@ episode-specific reset events, then relax the reset state through
      excavator has settled.
    - Apply the same pattern to `Forwarder895`.
    - Set scene `max_steps` high enough to cover current behavior during the
-     migration: 60 steps for excavator tasks, 5 steps for forwarder tasks unless
-     task-specific tuning says otherwise.
+     migration: 60 steps for excavator tasks. Forwarder tasks should fail on
+     unstable state and use the tuned budget required by status convergence.
 
 5. Implement `InteractiveScene.post_reset_relaxation()`.
    - Collect participating assets.

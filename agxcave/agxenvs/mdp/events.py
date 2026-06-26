@@ -171,12 +171,6 @@ def split_scene_prop(env: ManagerBasedEnv, asset_cfg: SceneEntityCfg):
         )
 
 
-def relax_system(env: ManagerBasedEnv, t: float):
-    env.sim.setTimeStamp(0.0)
-    env.sim.stepTo(t)
-    env.sim.setTimeStamp(0.0)
-
-
 def reset_joints_from_range(
     env: ManagerBasedEnv,
     asset_cfg: SceneEntityCfg,

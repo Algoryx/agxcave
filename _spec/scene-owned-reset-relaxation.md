@@ -9,9 +9,9 @@ After this change, `scene.reset()` restores canonical state only, reset events
 apply per-episode initialization only, and the scene owns every AGX step used to
 settle the reset state before the first observation.
 
-## Current State
+## Pre-Migration State
 
-Reset-time relaxation is currently hidden in several places:
+Reset-time relaxation was hidden in several places before this migration:
 
 - `KomatsuExcavator.reset()` restores the cached articulation baseline, locks
   actuators at zero speed, calls `sim.stepForward()` 60 times, and unlocks
@@ -243,15 +243,8 @@ not be the primary hook. The long-term API should be status-based.
 
 ## Event API Changes
 
-`relax_system` should be removed from task reset-event configs. It can remain
-temporarily as a deprecated compatibility function, but it must not be used by
-the built-in tasks after this migration.
-
-Preferred compatibility behavior:
-
-- Log a deprecation warning if `relax_system` is called.
-- Do not advertise it as the reset relaxation path.
-- Remove it in a later cleanup once configs have migrated.
+`relax_system` should be removed from task reset-event configs and removed from
+the public reset-event API once no built-in configs reference it.
 
 ## Failure Policy
 

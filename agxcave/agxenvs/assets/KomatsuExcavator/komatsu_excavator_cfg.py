@@ -4,6 +4,7 @@ from typing import Literal, ClassVar
 from agxcave.agxenvs.utils.configclass import configclass
 from agxcave.agxenvs.assets.openplx_cfg import OpenplxCfg
 from agxcave.agxenvs.common import ViewerCfg
+from agxcave.agxenvs.reset_relaxation import RelaxedBodyCfg, RelaxedCfg
 from agxcave.agxenvs.assets import ArticulationCfg
 from agxcave.agxenvs.assets import KinematicChainCfg
 import agxcave.agxenvs.scene.materials.contact_material_cfg as cm_cfg
@@ -116,6 +117,12 @@ class KomatsuExcavatorCfg(ArticulationCfg):
     kinematic_chain = KinematicChainCfg(
         base_body="UnderCarriage",
         end_body="Bucket",
+    )
+    relaxed = RelaxedCfg(
+        bodies=(
+            RelaxedBodyCfg(body="UnderCarriage"),
+            RelaxedBodyCfg(body="Bucket"),
+        ),
     )
 
     # Polynomial coefficients for kinematic mapping from hinge angle -> prismatic position.

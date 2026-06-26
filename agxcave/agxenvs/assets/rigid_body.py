@@ -12,6 +12,7 @@ from agxPythonModules.utils.environment import root, simulation
 
 from agxcave.agxenvs.assets.asset_base import AssetBase
 from agxcave.agxenvs.scene.materials.material import apply_material
+from agxcave.agxenvs.reset_relaxation import RelaxedBodyCfg, ResetRelaxationStatus, velocity_status_for_bodies
 from agxcave.agxenvs.utils.configclass import MISSING
 
 if TYPE_CHECKING:
@@ -118,6 +119,34 @@ class RigidBody(AssetBase, ABC):
         self._body.setTransform(self._spawn_transform)
         self._body.setVelocity(agx.Vec3(*self.cfg.init_state.lin_vel))
         self._body.setAngularVelocity(agx.Vec3(*self.cfg.init_state.ang_vel))
+
+    def reset_relaxation_status(self) -> ResetRelaxationStatus:
+        relaxed_cfg = self.cfg.relaxed
+        body_name = self._relaxation_body_name()
+        body_cfgs = relaxed_cfg.bodies or (
+            RelaxedBodyCfg(
+                body=body_name,
+            ),
+        )
+        return velocity_status_for_bodies(
+            name=self.cfg.name or body_name,
+            body_cfgs=body_cfgs,
+            body_getter=self._get_relaxation_body,
+        )
+
+    def _get_relaxation_body(self, name: str) -> agx.RigidBody:
+        body_name = self._relaxation_body_name()
+        if name not in {body_name, self.cfg.name}:
+            raise RuntimeError(f"Rigid body asset '{self.cfg.name}' cannot resolve relaxation body '{name}'.")
+        return self._body
+
+    def _relaxation_body_name(self) -> str:
+        get_name = getattr(self._body, "getName", None)
+        if callable(get_name):
+            name = get_name()
+            if name:
+                return str(name)
+        return self.cfg.name or "body"
 
     @property
     def body(self) -> agx.RigidBody:

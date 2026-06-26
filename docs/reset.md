@@ -29,29 +29,28 @@ perform only their local part of the reset and do not run the full manager stack
 
 1. Seeds PyTorch and NumPy if a seed is provided.
 2. Calls `self.scene.reset()` to restore terrain, assets, asset controllers, and
-   sensors to their baseline episode state. In the current implementation, this
-   also performs hidden relaxation steps for some vehicle assets.
+   sensors to their baseline episode state.
 3. Clears `extras["log"]`.
 4. Computes curriculum state before event reset terms run.
 5. Resets managers in this order:
    `CommandManager`, `CurriculumManager`, `ActionManager`,
-   `ObservationManager`, `RewardManager`, `CostManager`, `EventManager`,
+   `ObservationManager`, `RewardManager`, `CostManager`, and
    `TerminationManager`.
-6. Resets teleoperation devices, if configured, and updates the scene decorator.
-7. Computes the initial observation, reward, and cost at `dt=0.0`.
-8. Resets episode counters and returns `(obs, info)`.
+6. Calls `EventManager.reset()` to apply per-episode initialization.
+7. Calls `self.scene.post_reset_relaxation()` to settle the reset state.
+8. Resets teleoperation devices, if configured, and updates the scene decorator.
+9. Computes the initial observation, reward, and cost at `dt=0.0`.
+10. Resets episode counters and returns `(obs, info)`.
 
 The important ordering detail is that `scene.reset()` restores the baseline
 scene first, and `EventManager.reset()` runs later. Reset events are therefore
 allowed to overwrite the restored asset state for the new episode, for example
 by randomizing a stone pose or setting excavator joints to a sampled pose.
 
-This ordering is only safe if `scene.reset()` is a restore-only operation. The
-current code violates that separation in a few places by stepping the simulation
-during `scene.reset()` or from a reset event. The intended reset structure is:
-restore canonical state, apply per-episode event changes, then run relaxation
-centrally from the scene before computing observations, rewards, costs, or
-termination state.
+This ordering relies on `scene.reset()` being a restore-only operation. The
+implemented reset structure is: restore canonical state, apply per-episode
+event changes, then run relaxation centrally from the scene before computing
+observations, rewards, costs, or termination state.
 
 ## Call Flow
 
@@ -72,7 +71,6 @@ flowchart TD
     H --> I[Articulation: reset bodies, constraints, assembly pose]
     H --> J[RigidBody: reset transform and velocities]
     H --> K[Collection or pile: delegate to child assets]
-    I --> I1[Some vehicle assets step the simulation today]
     F --> L[joint_interface.reset if present]
     L --> M[controller.reset]
 
@@ -80,16 +78,17 @@ flowchart TD
     N --> O[sensor.reset if implemented]
 
     B --> P[Compute curriculum state]
-    B --> Q[Reset managers]
+    B --> Q[Reset bookkeeping managers]
     Q --> R[Command, action, reward, cost, termination state]
-    Q --> S[EventManager.reset]
+    B --> S[EventManager.reset]
     S --> T[EventTermCfg mode=reset functions]
     T --> U[Asset pose, joint pose, material, terrain, target randomization]
-    T --> U1[relax_system may step the simulation today]
 
-    B --> V[Teleoperation reset]
-    B --> W[Initial observation, reward, cost]
-    W --> X[Return obs and info]
+    B --> V[InteractiveScene.post_reset_relaxation]
+    V --> V1[prepare hooks, central stepping, status checks, finalize hooks]
+    V --> W[Teleoperation reset]
+    W --> X[Initial observation, reward, cost]
+    X --> Y[Return obs and info]
 ```
 
 ## What Reset Does Through AGX
@@ -150,11 +149,9 @@ Their reset implementations use helpers from
   lock position with `getLock1D().setPosition(0.0)`.
 - The asset restores the whole assembly pose with
   `_assembly.setPosition(...)` and `_assembly.setRotation(...)`.
-- Vehicle assets currently perform relaxation inside their own reset methods:
-  `KomatsuExcavator.reset()` locks actuators, sends zero velocity targets, steps
-  the simulation with `sim.stepForward()` 60 times, and unlocks the actuators;
-  `Forwarder895.reset()` locks actuators, calls `sim.stepForward()` 5 times, and
-  unlocks the actuators.
+- Vehicle assets keep relaxation mechanics out of `reset()`. The excavator and
+  forwarder lock actuators in `prepare_reset_relaxation()` and unlock them in
+  `finalize_reset_relaxation()`.
 - Some assets also send zero targets through the OpenPLX signal queue using the
   joint interface and `Signals.send(...)`.
 
@@ -202,13 +199,10 @@ include:
 - `randomize_contact_material_parameters`: updates a scene contact material.
 - `sample_reach_target_pos`: updates an `agx.ObserverFrame` target with
   `setTransform(...)`, creating and adding it to the simulation if needed.
-- `relax_system`: sets the simulation timestamp to zero, calls `stepTo(t)`, and
-  sets the timestamp back to zero.
 
-`EventManager` runs reset terms in configured term order. If `relax_system` is
-configured as one of those terms, relaxation is hidden inside the event stack
-instead of being owned by the scene, and any later reset event can still modify
-state after the relaxation step.
+`EventManager` runs reset terms in configured term order. Reset events must not
+step the simulation; reset-time stepping is owned by
+`InteractiveScene.post_reset_relaxation()`.
 
 `Articulation.set_joint_positions(...)` uses AGX reconfiguration rather than
 directly writing every joint angle. It builds an `agxModel.ConstraintPosition`
@@ -216,33 +210,11 @@ for each requested joint, places the assembly in an `agxSDK.Collection`, calls
 `agxModel.ReconfigureRequest.computeTransforms(...)`, applies the result with
 `applyTransforms(...)`, and optionally rebinds constraints.
 
-## Current Relaxation Behavior
+## Scene-Owned Reset Relaxation
 
 Reset relaxation means stepping AGX immediately around reset so contacts,
 constraints, motors, and terrain interactions can settle before the first policy
-observation. Today this behavior is split across several places:
-
-- `KomatsuExcavator.reset()` performs relaxation during
-  `InteractiveScene.reset()`. It restores cached bodies and constraints, locks
-  motors at zero speed, sends zero velocity targets through the joint interface,
-  calls `sim.stepForward()` 60 times, and unlocks the motors.
-- `Forwarder895.reset()` performs relaxation during `InteractiveScene.reset()`.
-  It restores cached bodies and constraints, locks motors at zero speed, calls
-  `sim.stepForward()` 5 times, and unlocks the motors.
-- `agxcave.agxenvs.mdp.events.relax_system()` performs event-driven
-  relaxation. It sets the simulation timestamp to zero, calls `sim.stepTo(t)`,
-  and sets the timestamp back to zero.
-- `TerrainModel.reset()`, sensor resets, rigid-body resets, and `Franka.reset()`
-  do not currently step the simulation.
-
-The main consequence is that `scene.reset()` can settle the restored baseline
-before reset events apply episode-specific randomization. A task can add
-`relax_system` as a reset event to settle after randomization, but that stepping
-is still hidden inside `EventManager.reset()` and depends on event ordering.
-
-## Desired Reset Separation
-
-The target design is a two-phase reset followed by one explicit relaxation
+observation. AGXCave uses a two-phase reset followed by one explicit relaxation
 phase:
 
 1. Restore phase: `scene.reset()` restores canonical state only. Terrain
@@ -253,15 +225,14 @@ phase:
 2. Episode initialization phase: `EventManager.reset()` applies per-episode
    changes such as random joints, random root poses, terrain randomization,
    material randomization, and target sampling. These changes are episodic and
-   must not call `_cache_body_transforms()` or otherwise make sampled episode
-   state the next reset baseline.
-3. Relaxation phase: `scene.relax_reset()` owns all reset-time stepping. The
-   scene asks assets to prepare for relaxation if needed, for example by locking
-   motors at zero speed or clearing temporary forces. The scene steps the
-   simulation, asks participating assets whether they are relaxed, and accepts
-   the reset only after all required participants report a relaxed state for the
-   configured number of consecutive steps. The scene then asks assets to
-   finalize relaxation, for example by unlocking motors.
+   must not refresh asset reset baselines.
+3. Relaxation phase: `scene.post_reset_relaxation()` owns all reset-time
+   stepping. The scene asks assets to prepare for relaxation if needed, for
+   example by locking motors at zero speed or clearing temporary forces. The
+   scene steps the simulation, asks participating assets whether they are
+   relaxed, and accepts the reset only after all required participants report a
+   relaxed state for the configured number of consecutive steps. The scene then
+   asks assets to finalize relaxation, for example by unlocking motors.
 
 The asset hooks should separate mechanics from convergence:
 
@@ -315,7 +286,7 @@ The intended environment reset order is therefore:
 ```python
 self.scene.reset()
 self.event_manager.reset()
-self.scene.relax_reset()
+self.scene.post_reset_relaxation()
 # compute observations, rewards, costs, and termination state
 ```
 
@@ -335,9 +306,7 @@ Current asset behavior:
 - `RigidBodyCollection` delegates reset to its child assets and restores the
   collection assembly pose.
 - `Articulation` subclasses implement their own reset. They restore cached AGX
-  body transforms, constraint state, and assembly pose. Today the excavator and
-  forwarder vehicle articulations also run hidden relaxation steps from inside
-  `reset()`.
+  body transforms, constraint state, and assembly pose.
 - `LogPile` randomizes child log order and positions on reset. Individual logs
   only clear velocities.
 - `MeshObject` does not implement a default `reset()`. It is not automatically
@@ -346,11 +315,9 @@ Current asset behavior:
   `reset_asset_state_uniform`.
 
 Articulation body transforms are cached only during asset initialization and
-then used as the stable baseline for `reset()`. Reset events must not recache
-those transforms after calling `asset.set_joint_positions(...)`; doing so makes
-the sampled episode state the next reset baseline and can accumulate relaxation
-drift across episodes. `_cache_body_transforms()` raises if called after asset
-initialization.
+then used as the stable baseline for `reset()`. Reset events and asset resets
+must not refresh asset reset baselines; doing so makes sampled episode state the
+next reset baseline and can accumulate relaxation drift across episodes.
 
 ## What Reset Does Not Do
 
