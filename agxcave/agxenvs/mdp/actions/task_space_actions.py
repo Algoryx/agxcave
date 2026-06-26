@@ -1,11 +1,10 @@
 from __future__ import annotations
 
-from typing import TYPE_CHECKING
+from typing import Sequence, TYPE_CHECKING
 import torch
 
 from agxcave.agxenvs.managers.action_manager import ActionTerm
 from agxcave.agxenvs.assets import Articulation
-from agxcave.agxenvs.assets import KinematicChain
 
 if TYPE_CHECKING:
     from . import actions_cfg
@@ -30,7 +29,7 @@ class TaskSpaceAction(ActionTerm):
 
         asset_joints = self._asset.joint_interface.joints
 
-        self._chain = self._get_chain(self._asset)
+        self._chain = self._asset.kinematic_chain
         self._joint_names = self._resolve_joint_names()
         self._joints = {jname: asset_joints[jname] for jname in self._joint_names}
         self._num_joints = len(self._joints)
@@ -75,18 +74,11 @@ class TaskSpaceAction(ActionTerm):
     def _get_current_q(self) -> list[float]:
         return [joint.affine.inv_map(joint.position) for joint in self._joints.values()]
 
-    def _resolve_position_target_b(self, current_pos_b: list[float]) -> list[float]:
+    def _resolve_position_target_b(self, current_pos_b: Sequence[float]) -> list[float]:
         command = self._processed_actions.tolist()
         if self.cfg.relative_mode:
             return [current + delta for current, delta in zip(current_pos_b, command, strict=True)]
         return command
-
-    @staticmethod
-    def _get_chain(asset) -> KinematicChain:
-        chain = asset.kinematic_chain
-        if chain is None:
-            raise RuntimeError("Cannot create task-space action without kinematic chain.")
-        return chain
 
 
 class TaskSpacePositionAction(TaskSpaceAction):

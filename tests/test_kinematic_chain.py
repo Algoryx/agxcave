@@ -4,8 +4,10 @@ import pytest
 
 pytest.importorskip("agx", reason="AGX Dynamics bindings are required for kinematic chain tests.")
 
+from agxcave.agxenvs.assets.articulation import Articulation
 from agxcave.agxenvs.assets.Franka.franka_cfg import FRANKA_PANDA_CFG
 from agxcave.agxenvs.assets.asset_cfg import AssetBaseCfg
+from agxcave.agxenvs.assets.kinematic_chain import KinematicChain
 from agxcave.agxenvs.scene import InteractiveScene, InteractiveSceneCfg
 from agxcave.agxenvs.utils.configclass import configclass
 
@@ -51,15 +53,27 @@ def test_kinematic_chain_controllable_joint_count_matches_agx_chain(panda_scene)
     robot = panda_scene.assets["robot"]
     chain = robot.kinematic_chain
 
-    assert chain is not None
     assert len(chain.controllable_joints) == chain.agx_chain.getNumJoints()
+
+
+def test_articulation_kinematic_chain_property_exposes_configured_chain(panda_scene):
+    robot = panda_scene.assets["robot"]
+
+    assert isinstance(robot.kinematic_chain, KinematicChain)
+
+
+def test_articulation_kinematic_chain_property_raises_when_missing():
+    robot = object.__new__(Articulation)
+    robot._kinematic_chain = None
+
+    with pytest.raises(RuntimeError, match="does not have a kinematic chain configured"):
+        _ = robot.kinematic_chain
 
 
 def test_kinematic_chain_fk_world_matches_panda_ee_frame(panda_scene):
     robot = panda_scene.assets["robot"]
     chain = robot.kinematic_chain
 
-    assert chain is not None
     q_current = _current_chain_q(robot)
     rot_w_fk, pos_w_fk = chain.compute_FK_w(q_current)
     rot_w_actual = list(robot.ee_frame.getRotation())
@@ -73,7 +87,6 @@ def test_kinematic_chain_ik_round_trip_from_current_fk_pose(panda_scene):
     robot = panda_scene.assets["robot"]
     chain = robot.kinematic_chain
 
-    assert chain is not None
     q_current = _current_chain_q(robot)
     rot_b, pos_b = chain.compute_FK_b(q_current)
     q_solved = chain.compute_IK_b(q_current=q_current, p_target=pos_b, rot_target=rot_b)

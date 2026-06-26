@@ -14,7 +14,7 @@ import agxSDK
 import torch
 from agxPythonModules.utils.environment import application, init_app, simulation
 
-from agxcave.agxenvs.assets.Franka.franka_cfg import FRANKA_PANDA_CFG
+from agxcave.agxenvs.assets.Franka.franka_cfg import FRANKA_PANDA_CFG, FrankaPanda
 from agxcave.agxenvs.assets.asset_cfg import AssetBaseCfg
 from agxcave.agxenvs.mdp.actions.actions_cfg import TaskSpacePositionActionCfg
 from agxcave.agxenvs.mdp.actions.task_space_actions import TaskSpacePositionAction
@@ -41,6 +41,7 @@ class _TargetSequenceController(agxSDK.StepEventListener):
     def __init__(
         self,
         scene: InteractiveScene,
+        chain,
         action: _DebugTaskSpacePositionAction,
         targets: list[tuple[str, list[float]]],
         steps_per_target: int = 50,
@@ -48,6 +49,7 @@ class _TargetSequenceController(agxSDK.StepEventListener):
         super().__init__(agxSDK.StepEventListener.POST_STEP)
         simulation().add(self)
         self._scene = scene
+        self._chain = chain
         self._action = action
         self._targets = targets
         self._steps_per_target = steps_per_target
@@ -79,7 +81,7 @@ class _TargetSequenceController(agxSDK.StepEventListener):
         label, target = self._targets[self._target_idx]
         self._scene.reset()
         q_start = self._action._get_current_q()
-        _, pos_b_start = self._action.chain.compute_FK_b(q_start)
+        _, pos_b_start = self._chain.compute_FK_b(q_start)
         sample = torch.tensor(target, device=self._action.device)
         self._action.process_actions(sample)
         print(f"Target {label}: {target}")
@@ -89,7 +91,7 @@ class _TargetSequenceController(agxSDK.StepEventListener):
 
     def _finish_target(self) -> None:
         q_final = self._action._get_current_q()
-        rot_b_final, pos_b_final = self._action.chain.compute_FK_b(q_final)
+        rot_b_final, pos_b_final = self._chain.compute_FK_b(q_final)
         print("  Final EE rot b:", rot_b_final)
         print("  Final EE pos b:", pos_b_final)
 
@@ -110,10 +112,12 @@ def build_scene() -> None:
         relative_mode=True,
         method="ik",
     )
-    action = _DebugTaskSpacePositionAction(cfg, env)
+    action = _DebugTaskSpacePositionAction(cfg, env)  # type: ignore
+    robot: FrankaPanda = scene.assets["robot"]  # type: ignore
+    chain = robot.kinematic_chain
 
     q_current = action._get_current_q()
-    rot_b_current, pos_b_current = action.chain.compute_FK_b(q_current)
+    rot_b_current, pos_b_current = chain.compute_FK_b(q_current)
 
     targets = [
         ("hold", [0.0, 0.0, 0.0]),
@@ -122,20 +126,15 @@ def build_scene() -> None:
         ("x-z+", [0.02, 0.0, -0.02]),
     ]
 
-    robot = scene.assets["robot"]
-    chain = robot.kinematic_chain
-
     print("Action term:", type(action).__name__)
     print("Action dim:", action.action_dim)
     print("Current EE rot b:", rot_b_current)
     print("Current EE pos b:", pos_b_current)
     print("Joint names:", tuple(action.joint_names))
     print("Num articulation joints:", len(action.joint_names))
-    print("Has kinematic chain:", chain is not None)
-    if chain is not None:
-        print("Chain joints:", [joint.getName() for joint in chain.joints])
-        print("Num chain joints:", len(chain.joints))
-    _TargetSequenceController(scene, action, targets)
+    print("Chain joints:", [joint.getName() for joint in chain.joints])
+    print("Num chain joints:", len(chain.joints))
+    _TargetSequenceController(scene, chain, action, targets)
 
 
 if __name__ == "__main__":
