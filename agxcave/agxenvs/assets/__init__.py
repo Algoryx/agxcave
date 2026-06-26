@@ -1,6 +1,4 @@
 from .asset_cfg import AssetBaseCfg, MeshObjectCfg
-from .asset_collection_cfg import AssetCollectionCfg, build_asset_copies_in_region
-from .asset_collection import AssetCollection
 from .articulation_cfg import ArticulationCfg
 from .articulation import Articulation
 from .mesh_object import MeshObject
