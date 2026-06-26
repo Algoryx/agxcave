@@ -1,6 +1,8 @@
 from __future__ import annotations
 
 from abc import ABC, abstractmethod
+from collections.abc import Callable
+from enum import Enum, auto
 from typing import TYPE_CHECKING
 
 from ..joint import Joint, JointState
@@ -9,7 +11,18 @@ if TYPE_CHECKING:
     from .controller_base_cfg import JointControllerBaseCfg
 
 
+class CommandMode(Enum):
+    POSITION = auto()
+    VELOCITY = auto()
+    EFFORT = auto()
+
+
 class JointControllerBase(ABC):
+    _RESET_TARGET_FACTORIES: dict[CommandMode, Callable[[Joint], JointState]] = {
+        CommandMode.POSITION: lambda joint: JointState(position=joint.position),
+        CommandMode.VELOCITY: lambda _joint: JointState(velocity=0.0),
+        CommandMode.EFFORT: lambda _joint: JointState(effort=0.0),
+    }
     _target: JointState
 
     def __init__(
@@ -17,12 +30,14 @@ class JointControllerBase(ABC):
         cfg: JointControllerBaseCfg,
         joint: Joint,
         signal_alias: str,
+        command_mode: CommandMode,
     ):
         self._cfg = cfg
         self.joint = joint
         self.signal_alias = signal_alias
+        self._command_mode = command_mode
 
-        self._target = JointState(velocity=0.0)
+        self._target = self._RESET_TARGET_FACTORIES[self.command_mode](self.joint)
 
     @property
     def target(self) -> JointState:
@@ -31,6 +46,10 @@ class JointControllerBase(ABC):
     @property
     def cfg(self) -> JointControllerBaseCfg:
         return self._cfg
+
+    @property
+    def command_mode(self) -> CommandMode:
+        return self._command_mode
 
     def set_target(
         self,
@@ -46,10 +65,8 @@ class JointControllerBase(ABC):
         if effort is not None:
             self._target.effort = effort
 
-    @abstractmethod
-    def reset(self):
-        """Reset the internals within the group."""
-        raise NotImplementedError
+    def reset(self) -> None:
+        self._target = self._RESET_TARGET_FACTORIES[self.command_mode](self.joint)
 
     @abstractmethod
     def compute(self) -> float:

@@ -1,4 +1,4 @@
-from .controller_base import JointControllerBase
+from .controller_base import CommandMode, JointControllerBase
 from .controller_base_cfg import JointControllerBaseCfg
 from .controller_pd import (
     IdealPDJointController,

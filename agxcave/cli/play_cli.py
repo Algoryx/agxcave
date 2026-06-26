@@ -108,7 +108,7 @@ def _run_play(env_cfg, agent_cfg, args_cli):
         if "--videoName" not in agx_args:
             agx_args.extend(["--videoName", video_path])
 
-    base_env = gym.make(args_cli.task, cfg=env_cfg, render_mode="human", agx_args=agx_args)
+    base_env = gym.make(args_cli.task, cfg=env_cfg, agx_args=agx_args)
     wrapped_env = KeyBoardListenerWrapper(EpisodeStatsWrapper(base_env))
     real_time = realtime_from_args(args_cli)
     wrapped_env = optional_realtime_wrapper(wrapped_env, real_time=real_time)

@@ -1,5 +1,9 @@
 # Releases
 
+0.1.12:
+  - Fix bug in tutorial
+  - Add check for existing UniformPositionCommandCfg.frame_name
+
 0.1.11:
   - Uses AGX 2.42.0.2:
     - Excavator uses the new reduced-DOF track model and AGX 2.42 `Vehicles.TrackSystem` OpenPLX definitions.

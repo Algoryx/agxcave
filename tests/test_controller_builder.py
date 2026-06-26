@@ -1,8 +1,17 @@
 import agx
 import pytest
-
+from openplx.Physics.Signals import (
+    AngularVelocity1DInput,
+    AngleInput,
+    Force1DInput,
+    LinearVelocity1DInput,
+    Position1DInput,
+    Torque1DInput,
+)
 from agxcave.agxenvs.control.controller_builder import build_controllers
 from agxcave.agxenvs.control.controllers import (
+    CommandMode,
+    DelayedImplicitJointControllerCfg,
     ImplicitJointControllerCfg,
     MimicJointControllerCfg,
 )
@@ -26,14 +35,20 @@ def make_joint(name: str) -> Joint:
     )
 
 
-def make_signals(*aliases: str) -> Signals:
+def make_input_signal(signal_name: str, signal_type: type) -> object:
+    signal = signal_type()
+    signal.getName = lambda: signal_name
+    return signal
+
+
+def make_signals(*aliases: str, signal_type: type = LinearVelocity1DInput, signal_name: str | None = None) -> Signals:
     """Create a real Signals instance without requiring an OpenPLX-loaded scene.
 
     build_controllers only needs the input alias mapping, while Signals.__init__
     requires a full OpenPLX load result and simulation context.
     """
     signals = Signals.__new__(Signals)
-    signals.inputs = dict.fromkeys(aliases, object())
+    signals.inputs = {alias: make_input_signal(signal_name or alias, signal_type) for alias in aliases}
     return signals
 
 
@@ -45,6 +60,7 @@ def test_setup() -> tuple[Joint, Joint, Signals, ArticulationCfg]:
     signals = make_signals(
         "source_joint_input",
         "mimic_joint_input",
+        signal_type=LinearVelocity1DInput,
     )
 
     cfg = ArticulationCfg(
@@ -98,3 +114,84 @@ def test_mimic_controller_should_mimic_source_controller(
 
     assert source_controller.compute() == 3.0
     assert mimic_controller.compute() == -3.0
+
+
+@pytest.mark.parametrize("signal_type", [LinearVelocity1DInput, AngularVelocity1DInput])
+def test_controller_builder_should_resolve_velocity_command_mode(
+    signal_type: type,
+    test_setup: tuple[Joint, Joint, Signals, ArticulationCfg],
+):
+    source_joint, mimic_joint, _, cfg = test_setup
+    signals = make_signals(
+        "source_joint_input",
+        "mimic_joint_input",
+        signal_type=signal_type,
+    )
+
+    controllers = build_controllers(
+        [source_joint, mimic_joint],
+        signals,
+        cfg,
+    )
+
+    assert controllers[source_joint.name].command_mode is CommandMode.VELOCITY
+    assert controllers[mimic_joint.name].command_mode is CommandMode.VELOCITY
+
+
+@pytest.mark.parametrize("signal_type", [AngleInput, Position1DInput])
+def test_controller_builder_should_resolve_position_command_mode(
+    signal_type: type,
+):
+    joint = make_joint("joint")
+    signals = make_signals("joint_input", signal_type=signal_type)
+    cfg = ArticulationCfg(controllers={joint.name: ImplicitJointControllerCfg()})
+
+    controllers = build_controllers([joint], signals, cfg)
+
+    assert controllers[joint.name].command_mode is CommandMode.POSITION
+
+
+@pytest.mark.parametrize("signal_type", [Torque1DInput, Force1DInput])
+def test_controller_builder_should_resolve_effort_command_mode(
+    signal_type: type,
+):
+    joint = make_joint("joint")
+    signals = make_signals("joint_input", signal_type=signal_type)
+    cfg = ArticulationCfg(controllers={joint.name: ImplicitJointControllerCfg()})
+
+    controllers = build_controllers([joint], signals, cfg)
+
+    assert controllers[joint.name].command_mode is CommandMode.EFFORT
+
+
+@pytest.mark.parametrize(
+    ("signal_type", "controller_cfg", "expected_attr", "expected_value"),
+    [
+        (AngleInput, ImplicitJointControllerCfg(), "position", "joint_position"),
+        (Position1DInput, ImplicitJointControllerCfg(), "position", "joint_position"),
+        (LinearVelocity1DInput, ImplicitJointControllerCfg(), "velocity", 0.0),
+        (AngularVelocity1DInput, DelayedImplicitJointControllerCfg(min_delay=0, max_delay=0), "velocity", 0.0),
+        (Force1DInput, ImplicitJointControllerCfg(), "effort", 0.0),
+        (Torque1DInput, ImplicitJointControllerCfg(), "effort", 0.0),
+    ],
+)
+def test_controller_reset_should_initialize_default_target(
+    signal_type: type,
+    controller_cfg: ImplicitJointControllerCfg,
+    expected_attr: str,
+    expected_value: float | str,
+):
+    joint = make_joint("joint")
+    signals = make_signals("joint_input", signal_type=signal_type)
+    cfg = ArticulationCfg(controllers={joint.name: controller_cfg})
+
+    controller = build_controllers([joint], signals, cfg)[joint.name]
+    controller.set_target(position=1.0, velocity=2.0, effort=3.0)
+
+    controller.reset()
+
+    expected = joint.position if expected_value == "joint_position" else expected_value
+    assert getattr(controller.target, expected_attr) == expected
+
+    for attr in {"position", "velocity", "effort"} - {expected_attr}:
+        assert getattr(controller.target, attr) is None
