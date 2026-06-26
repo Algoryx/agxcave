@@ -127,22 +127,89 @@ class Articulation(AssetBase):
     def _create_visual(self):
         pass
 
-    def _cache_body_transforms(self) -> None:
-        if not self._is_initializing:
-            raise RuntimeError(
-                "_cache_body_transforms() may only be called while an asset is being initialized. "
-                "Recaching after init changes the reset baseline and can e.g. accumulate relaxation drift etc."
-            )
-        self._body_transforms = [rb.getLocalTransform() for rb in self._bodies]
-        self._assembly_transform = self._assembly.getFrame().getMatrix()  # type: ignore
+    def reset(self):
+        reset_bodies(self._bodies, self._body_transforms)
+        reset_constraints(self._constraints, rebind=False)
 
-    def _refresh_cached_members(self) -> None:
-        """Refresh cached bodies, constraints, and reset transforms during initialization."""
-        if not self._is_initializing:
-            raise RuntimeError("_refresh_cached_members() may only be called while an asset is being initialized.")
-        self._bodies = self._collect_bodies()
-        self._constraints = self._collect_constraints()
-        self._cache_body_transforms()
+        self._assembly.setPosition(self._assembly_transform.getTranslate())
+        self._assembly.setRotation(self._assembly_transform.getRotate())
+        self.joint_interface.reset()
+
+    def set_root_pose(
+        self,
+        pos: tuple[float, float, float],
+        rot: tuple[float, float, float, float],
+    ) -> None:
+        agx_pos = agx.Vec3(*pos)
+        agx_rot = agx.Quat(*rot)
+
+        self._assembly.setRotation(agx_rot)
+        self._assembly.setPosition(agx_pos)
+
+    def set_root_velocity(
+        self,
+        lin_vel: tuple[float, float, float],
+        ang_vel: tuple[float, float, float],
+    ) -> None:
+        agx_lin_vel = agx.Vec3(*lin_vel)
+        agx_ang_vel = agx.Vec3(*ang_vel)
+        for body in self._bodies:
+            body.setVelocity(agx_lin_vel)
+            body.setAngularVelocity(agx_ang_vel)
+
+    def set_joint_positions(
+        self,
+        joint_positions: dict[str, float],
+        rebind: bool = False,
+    ) -> None:
+        """
+        Set joint positions by reconfiguring the AGX assembly.
+
+        Parameters
+        ----------
+        joint_positions:
+            Mapping from joint name to target position (units depend on joint type).
+        prefer:
+            When a joint has both hinge and prismatic actuators, choose which set to use.
+            Falls back to the other type if the preferred one is missing.
+        """
+
+        pos_vec = agxModel.ConstraintPositionVector()
+
+        for jname, target_position in joint_positions.items():
+            joint = self.joint_interface.joints[jname]
+            c_pos = agxModel.ConstraintPosition(
+                joint.constraints.main,
+                joint.affine.inv_map(target_position),  # type: ignore
+            )
+            pos_vec.append(c_pos)
+
+        # Wrap the assembly in a Collection
+        col = agxSDK.Collection()
+        col.add(self._assembly)
+
+        try:
+            # Compute transforms
+            tf_vec = agxModel.BodyTransformVector()
+            ok = self._rr.computeTransforms(col, self.ref_body, pos_vec, tf_vec)
+            if not ok:
+                raise RuntimeError("AGX Reconfiguration failed in computeTransforms")
+
+            # Apply to the simulation
+            self._rr.applyTransforms(col, pos_vec, tf_vec)
+
+            if rebind:
+                for cp in pos_vec:
+                    cp.constraint.rebind()
+        finally:
+            col.remove(self._assembly)
+
+    def get_mass(self) -> float:
+        mass = 0
+        for body in self._bodies:
+            mass += body.getMassProperties().getMass()
+
+        return mass
 
     def create_and_add_merged_body(self):
         """
@@ -169,6 +236,31 @@ class Articulation(AssetBase):
     def remove_merged_body(self):
         if self._merged_body is not None:
             simulation().remove(self._merged_body)
+
+    @property
+    def joint_names(self):
+        return self.cfg.joint_names
+
+    @property
+    def num_joints(self):
+        return len(self.cfg.joint_names)
+
+    def _cache_body_transforms(self) -> None:
+        if not self._is_initializing:
+            raise RuntimeError(
+                "_cache_body_transforms() may only be called while an asset is being initialized. "
+                "Recaching after init changes the reset baseline and can e.g. accumulate relaxation drift etc."
+            )
+        self._body_transforms = [rb.getLocalTransform() for rb in self._bodies]
+        self._assembly_transform = self._assembly.getFrame().getMatrix()  # type: ignore
+
+    def _refresh_cached_members(self) -> None:
+        """Refresh cached bodies, constraints, and reset transforms during initialization."""
+        if not self._is_initializing:
+            raise RuntimeError("_refresh_cached_members() may only be called while an asset is being initialized.")
+        self._bodies = self._collect_bodies()
+        self._constraints = self._collect_constraints()
+        self._cache_body_transforms()
 
     def _collect_bodies(self) -> List[agx.RigidBody]:
         """
@@ -246,98 +338,6 @@ class Articulation(AssetBase):
         file_paths = agxIO.Environment.instance().getFilePath()
         asset_dir = self.cfg.plx_cfg.model_path.parent.parent
         file_paths.addFilePath(str(asset_dir))
-
-    def get_mass(self) -> float:
-        mass = 0
-        for body in self._bodies:
-            mass += body.getMassProperties().getMass()
-
-        return mass
-
-    def set_root_pose(
-        self,
-        pos: tuple[float, float, float],
-        rot: tuple[float, float, float, float],
-    ) -> None:
-        agx_pos = agx.Vec3(*pos)
-        agx_rot = agx.Quat(*rot)
-
-        self._assembly.setRotation(agx_rot)
-        self._assembly.setPosition(agx_pos)
-
-    def set_root_velocity(
-        self,
-        lin_vel: tuple[float, float, float],
-        ang_vel: tuple[float, float, float],
-    ) -> None:
-        agx_lin_vel = agx.Vec3(*lin_vel)
-        agx_ang_vel = agx.Vec3(*ang_vel)
-        for body in self._bodies:
-            body.setVelocity(agx_lin_vel)
-            body.setAngularVelocity(agx_ang_vel)
-
-    def set_joint_positions(
-        self,
-        joint_positions: dict[str, float],
-        rebind: bool = False,
-    ) -> None:
-        """
-        Set joint positions by reconfiguring the AGX assembly.
-
-        Parameters
-        ----------
-        joint_positions:
-            Mapping from joint name to target position (units depend on joint type).
-        prefer:
-            When a joint has both hinge and prismatic actuators, choose which set to use.
-            Falls back to the other type if the preferred one is missing.
-        """
-
-        pos_vec = agxModel.ConstraintPositionVector()
-
-        for jname, target_position in joint_positions.items():
-            joint = self.joint_interface.joints[jname]
-            c_pos = agxModel.ConstraintPosition(
-                joint.constraints.main,
-                joint.affine.inv_map(target_position),  # type: ignore
-            )
-            pos_vec.append(c_pos)
-
-        # Wrap the assembly in a Collection
-        col = agxSDK.Collection()
-        col.add(self._assembly)
-
-        try:
-            # Compute transforms
-            tf_vec = agxModel.BodyTransformVector()
-            ok = self._rr.computeTransforms(col, self.ref_body, pos_vec, tf_vec)
-            if not ok:
-                raise RuntimeError("AGX Reconfiguration failed in computeTransforms")
-
-            # Apply to the simulation
-            self._rr.applyTransforms(col, pos_vec, tf_vec)
-
-            if rebind:
-                for cp in pos_vec:
-                    cp.constraint.rebind()
-        finally:
-            col.remove(self._assembly)
-
-    def reset(self):
-        reset_bodies(self._bodies, self._body_transforms)
-        reset_constraints(self._constraints, rebind=False)
-
-        self._assembly.setPosition(self._assembly_transform.getTranslate())
-        self._assembly.setRotation(self._assembly_transform.getRotate())
-        self.joint_interface.reset()
-
-    @property
-    def joint_names(self):
-        return self.cfg.joint_names
-
-    @property
-    def num_joints(self):
-        return len(self.cfg.joint_names)
 
 
 class EndEffector:
