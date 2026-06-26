@@ -37,6 +37,8 @@ class KomatsuForwarderCfg(ArticulationCfg):
         signal_interface_name="signal_interface",
     )
 
+    init_state = ArticulationCfg.InitialStateCfg(pos=(0.0, 0.0, 1.0))
+
     # Use implicit controllers for all actuated joints by default.
     controllers: dict = {}
     relaxed = RelaxedCfg(
