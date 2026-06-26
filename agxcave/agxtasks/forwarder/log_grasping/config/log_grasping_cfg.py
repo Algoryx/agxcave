@@ -14,7 +14,7 @@ from agxcave.agxenvs.managers import (
     TerminationTermCfg,
 )
 from agxcave.agxenvs.mdp.actions.actions_cfg import JointVelocityActionCfg
-from agxcave.agxenvs.scene import InteractiveSceneCfg, ResetRelaxationCfg
+from agxcave.agxenvs.scene import InteractiveSceneCfg
 from agxcave.agxenvs.scene.scene_decorator_cfg import SceneDecoratorCfg
 from agxcave.agxenvs.managers.scene_entity_cfg import SceneEntityCfg
 from agxcave.agxenvs.scene.materials.contact_material_cfg import (

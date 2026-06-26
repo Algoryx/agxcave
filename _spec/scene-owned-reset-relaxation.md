@@ -186,6 +186,8 @@ Semantics:
   aggregate relaxation.
 - `RelaxedBodyCfg.body` names a body the asset can resolve, for example a body
   inside an articulation assembly.
+- For articulations, empty `RelaxedCfg.bodies` means the asset evaluates
+  `reference_body_name`.
 - `max_linear_velocity` and `max_angular_velocity` are per-body velocity
   thresholds.
 
@@ -231,9 +233,10 @@ Hook requirements:
   `finalize_reset_relaxation()` must also provide `reset_relaxation_status()`,
   `RelaxedCfg`, or an explicit temporary fixed-step migration hint. Otherwise
   the scene has no defensible way to decide when that asset has settled.
-- Assets with `RelaxedCfg.bodies` should implement the default velocity-based
-  check by resolving configured bodies and testing linear and angular velocity
-  against the configured thresholds.
+- Assets with `RelaxedCfg` should implement the default velocity-based check by
+  resolving configured bodies, or their asset-local default body when the list
+  is empty, and testing linear and angular velocity against the configured
+  thresholds.
 - Existing vehicle zero-speed motor locking should move from `reset()` into the
   prepare/finalize hooks.
 

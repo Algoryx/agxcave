@@ -138,9 +138,7 @@ class Articulation(AssetBase):
 
     def reset_relaxation_status(self) -> ResetRelaxationStatus:
         relaxed_cfg = self.cfg.relaxed
-        body_cfgs = relaxed_cfg.bodies or tuple(
-            RelaxedBodyCfg(body=self._relaxation_body_name(body)) for body in self._bodies
-        )
+        body_cfgs = relaxed_cfg.bodies or (RelaxedBodyCfg(body=self.cfg.reference_body_name),)
         return velocity_status_for_bodies(
             name=self.cfg.name or self.cfg.model_name,
             body_cfgs=body_cfgs,
@@ -152,13 +150,6 @@ class Articulation(AssetBase):
         if body is not None:
             return body
         return self.get_rigid_body(name)
-
-    def _relaxation_body_name(self, body: agx.RigidBody) -> str:
-        name = body.getName()
-        prefix = f"{self.cfg.model_name}."
-        if name.startswith(prefix):
-            return name[len(prefix) :]
-        return name
 
     def set_root_pose(
         self,

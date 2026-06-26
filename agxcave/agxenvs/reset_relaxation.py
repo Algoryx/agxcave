@@ -32,9 +32,23 @@ class RelaxedBodyCfg:
 
 @configclass
 class RelaxedCfg:
+    """Configures asset participation in scene-owned reset relaxation."""
+
     enabled: bool = True
+    """
+    Whether this asset participates in scene-owned reset relaxation.
+    """
     bodies: tuple[RelaxedBodyCfg, ...] = ()
+    """
+    Bodies used for default velocity-based relaxation status.
+
+    If empty, the asset chooses an asset-local default: rigid bodies evaluate
+    themselves, while articulations evaluate their configured reference body.
+    """
     required: bool = True
+    """
+    Whether this asset must be relaxed before the scene can accept the reset.
+    """
 
 
 @dataclass(frozen=True)

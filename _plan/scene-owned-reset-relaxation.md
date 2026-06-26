@@ -42,8 +42,10 @@ episode-specific reset events, then relax the reset state through
 3. Add default body-velocity status helpers.
    - For `RigidBody`, evaluate `RelaxedCfg.bodies` or the asset body itself
      against linear and angular velocity thresholds.
-   - For `Articulation`, resolve each `RelaxedBodyCfg.body` inside the assembly
-     and evaluate `getVelocity()` and `getAngularVelocity()`.
+   - For `Articulation`, evaluate `RelaxedCfg.bodies` when provided; otherwise
+     evaluate the configured `reference_body_name`.
+   - Resolve articulation body names inside the assembly and evaluate
+     `getVelocity()` and `getAngularVelocity()`.
    - Return a status with failing body names and measured velocities when an
      asset is not relaxed.
    - Let assets without `RelaxedCfg` or without a status hook opt out.
@@ -53,8 +55,7 @@ episode-specific reset events, then relax the reset state through
      assembly, and target restoration.
    - Move zero-speed motor locking into `prepare_reset_relaxation()`.
    - Move unlocking into `finalize_reset_relaxation()`.
-   - Add `RelaxedCfg` defaults for the body or bodies that determine whether the
-     excavator has settled.
+   - Add `RelaxedCfg` to opt the excavator into reference-body settling.
    - Apply the same pattern to `Forwarder895`.
    - Set scene `max_steps` high enough to cover current behavior during the
      migration: 60 steps for excavator tasks. Forwarder tasks should fail on
@@ -147,8 +148,9 @@ source the local AGX Dynamics environment first. Ask before running the full
 
 - Prefer asset-local `RelaxedCfg` velocity checks over scene-wide velocity
   checks; the scene should aggregate statuses, not interpret every asset type.
-- Default `RelaxedCfg` bodies must be chosen per asset or task for excavator,
-  forwarder, terrain-like assets, and loose rigid bodies.
+- Empty `RelaxedCfg.bodies` defaults are asset-local: rigid bodies evaluate
+  themselves, articulations evaluate `reference_body_name`, and tasks can still
+  override with explicit bodies when needed.
 - Fail fast on relaxation failure by default. Do not silently retry from
   baseline unless a task adds an explicit, logged retry policy later.
 - Remove `relax_system` once no built-in configs reference it.

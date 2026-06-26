@@ -377,6 +377,32 @@ def test_articulation_cache_body_transforms_is_initialization_only():
         articulation._cache_body_transforms()
 
 
+def test_articulation_relaxation_defaults_to_reference_body(monkeypatch: pytest.MonkeyPatch):
+    captured_body_names: list[str] = []
+
+    def fake_velocity_status_for_bodies(*, name, body_cfgs, body_getter):
+        captured_body_names.extend(body_cfg.body for body_cfg in body_cfgs)
+        return ResetRelaxationStatus(relaxed=True, name=name)
+
+    monkeypatch.setattr(
+        "agxcave.agxenvs.assets.articulation.velocity_status_for_bodies",
+        fake_velocity_status_for_bodies,
+    )
+
+    articulation = Articulation.__new__(Articulation)
+    articulation.cfg = SimpleNamespace(
+        relaxed=RelaxedCfg(),
+        reference_body_name="ReferenceBody",
+        name=None,
+        model_name="Model",
+    )
+
+    status = articulation.reset_relaxation_status()
+
+    assert status.relaxed is True
+    assert captured_body_names == ["ReferenceBody"]
+
+
 @pytest.mark.parametrize("asset_cls", [KomatsuExcavator, Forwarder895])
 def test_vehicle_reset_does_not_step_simulation(asset_cls, monkeypatch: pytest.MonkeyPatch):
     calls: list[str] = []

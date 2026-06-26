@@ -278,10 +278,12 @@ class RelaxedCfg:
 ```
 
 For an articulation, each `RelaxedBodyCfg.body` can name a body inside the
-assembly. The asset evaluates the listed bodies with `getVelocity()` and
-`getAngularVelocity()` and reports relaxed only when all configured bodies are
-below their configured velocity thresholds. More specialized assets can add
-custom criteria, but the scene remains the owner of stepping and aggregation.
+assembly. If `RelaxedCfg.bodies` is empty, the articulation evaluates its
+`reference_body_name`. The asset evaluates the selected bodies with
+`getVelocity()` and `getAngularVelocity()` and reports relaxed only when all
+configured bodies are below their configured velocity thresholds. More
+specialized assets can add custom criteria, but the scene remains the owner of
+stepping and aggregation.
 
 To tune `max_steps`, temporarily enable per-step diagnostics:
 
