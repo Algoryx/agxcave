@@ -259,6 +259,7 @@ class ResetRelaxationCfg:
     stable_steps: int = 3
     min_steps: int = 0
     fail_on_unstable: bool = True
+    log_every_n_steps: int = 0
 
 
 @configclass
@@ -280,6 +281,24 @@ assembly. The asset evaluates the listed bodies with `getVelocity()` and
 `getAngularVelocity()` and reports relaxed only when all configured bodies are
 below their configured velocity thresholds. More specialized assets can add
 custom criteria, but the scene remains the owner of stepping and aggregation.
+
+To tune `max_steps`, temporarily enable per-step diagnostics:
+
+```python
+reset_relaxation = ResetRelaxationCfg(
+    max_steps=600,
+    log_every_n_steps=1,
+)
+```
+
+Each logged line includes the relaxation step, asset name, relaxed flag, reason,
+scene-stable flag, and status metrics such as body linear and angular
+velocities. When logging is enabled, the step where the scene reaches stability
+is always logged even if it does not fall on the configured interval. Find the
+first step where `scene_stable=True`, then set `max_steps` slightly above that
+value and return `log_every_n_steps` to `0`. Using a larger interval, such as
+`log_every_n_steps=10`, is useful for long relaxation budgets when exact
+per-step tuning is not needed.
 
 The intended environment reset order is therefore:
 

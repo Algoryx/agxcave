@@ -1,4 +1,5 @@
 from types import SimpleNamespace
+import logging
 
 import pytest
 import torch
@@ -100,6 +101,39 @@ def test_interactive_scene_post_reset_relaxation_steps_until_stable():
         "status:True",
         "finalize",
     ]
+
+
+def test_interactive_scene_post_reset_relaxation_logs_at_configured_interval(caplog):
+    class Sim:
+        def stepForward(self):
+            return None
+
+    class Asset:
+        cfg = SimpleNamespace(relaxed=RelaxedCfg())
+
+        def __init__(self):
+            self._count = 0
+
+        def reset_relaxation_status(self):
+            self._count += 1
+            return ResetRelaxationStatus(
+                relaxed=self._count >= 2,
+                name="asset",
+                metrics={"body.linear_velocity": float(self._count)},
+            )
+
+    scene = InteractiveScene.__new__(InteractiveScene)
+    scene.cfg = SimpleNamespace(reset_relaxation=ResetRelaxationCfg(max_steps=3, stable_steps=1, log_every_n_steps=3))
+    scene.sim = Sim()
+    scene.assets = {"asset": Asset()}
+
+    with caplog.at_level(logging.INFO, logger="agxcave.agxenvs.scene.interactive_scene"):
+        result = scene.post_reset_relaxation()
+
+    assert result.steps == 2
+    assert "reset relaxation step=2 scene_stable=True asset=asset relaxed=True" in caplog.text
+    assert "body.linear_velocity" in caplog.text
+    assert "step=1" not in caplog.text
 
 
 def test_interactive_scene_post_reset_relaxation_finalizes_when_stepping_fails():

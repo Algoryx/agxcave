@@ -14,6 +14,7 @@ class ResetRelaxationCfg:
     stable_steps: int = 3
     min_steps: int = 0
     fail_on_unstable: bool = True
+    log_every_n_steps: int = 0
 
 
 @configclass

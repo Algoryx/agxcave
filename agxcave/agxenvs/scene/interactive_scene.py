@@ -144,6 +144,8 @@ class InteractiveScene:
             raise ValueError("Reset relaxation min_steps must be non-negative.")
         if cfg.stable_steps < 1:
             raise ValueError("Reset relaxation stable_steps must be at least 1.")
+        if cfg.log_every_n_steps < 0:
+            raise ValueError("Reset relaxation log_every_n_steps must be non-negative.")
 
         participants = self._reset_relaxation_participants()
         if not participants:
@@ -163,7 +165,6 @@ class InteractiveScene:
                 self.sim.stepForward()
                 steps += 1
                 statuses = tuple(replace(status_fn(), name=name) for name, _, status_fn, _, _ in participants)
-
                 required_statuses = tuple(
                     status for status, (_, _, _, _, required) in zip(statuses, participants) if required
                 )
@@ -172,7 +173,9 @@ class InteractiveScene:
                     required_relaxed = False
 
                 stable_count = stable_count + 1 if required_relaxed else 0
-                if stable_count >= cfg.stable_steps:
+                scene_stable = stable_count >= cfg.stable_steps
+                self._log_reset_relaxation_statuses(steps, statuses, scene_stable=scene_stable)
+                if scene_stable:
                     return ResetRelaxationResult(steps=steps, stable=True, statuses=statuses, reason="stable")
 
             result = ResetRelaxationResult(steps=steps, stable=False, statuses=statuses, reason="max_steps")
@@ -239,6 +242,27 @@ class InteractiveScene:
             metrics = f" metrics=({', '.join(metric_parts)})"
         reason = f" reason={status.reason}" if status.reason else ""
         return f"{status.name}: relaxed={status.relaxed}{reason}{metrics}"
+
+    def _log_reset_relaxation_statuses(
+        self,
+        steps: int,
+        statuses: tuple[ResetRelaxationStatus, ...],
+        *,
+        scene_stable: bool = False,
+    ) -> None:
+        every_n_steps = self.cfg.reset_relaxation.log_every_n_steps
+        if not every_n_steps or (not scene_stable and steps % every_n_steps != 0):
+            return
+        for status in statuses:
+            logger.info(
+                "reset relaxation step=%s scene_stable=%s asset=%s relaxed=%s reason=%s metrics=%s",
+                steps,
+                scene_stable,
+                status.name,
+                status.relaxed,
+                status.reason,
+                status.metrics,
+            )
 
     def get_asset(self, name: str) -> AssetBase | None:
         """Return any asset by name."""
