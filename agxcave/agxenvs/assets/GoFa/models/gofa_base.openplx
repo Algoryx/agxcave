@@ -1,8 +1,5 @@
 import @"urdf/crb15000_5_95.urdf" as gofa_basic.gofa
 
-PositionHingeJoint is Robotics.Joints.HingeJoint:
-    actuator becomes Physics3D.Interactions.TorsionSpring
-
 GoFaNoTool is gofa_basic.gofa:
     urdf_package is Urdf.PackagePath:
         name: "abb_crb15000_support"
@@ -130,12 +127,12 @@ trait GoFaTorqueControl:
 
 
 trait GoFaPositionControl:
-    joint1 becomes PositionHingeJoint
-    joint2 becomes PositionHingeJoint
-    joint3 becomes PositionHingeJoint
-    joint4 becomes PositionHingeJoint
-    joint5 becomes PositionHingeJoint
-    joint6 becomes PositionHingeJoint
+    joint1 becomes Robotics.Joints.PositionHingeJoint
+    joint2 becomes Robotics.Joints.PositionHingeJoint
+    joint3 becomes Robotics.Joints.PositionHingeJoint
+    joint4 becomes Robotics.Joints.PositionHingeJoint
+    joint5 becomes Robotics.Joints.PositionHingeJoint
+    joint6 becomes Robotics.Joints.PositionHingeJoint
 
     signal_interface:
         joint1_input is Physics.Signals.Input: joint1.actuator.target_angle_input

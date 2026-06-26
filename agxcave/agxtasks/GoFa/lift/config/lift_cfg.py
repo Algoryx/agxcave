@@ -109,7 +109,7 @@ class ActionCfg:
     arm_action = JointPositionActionCfg(
         asset_name="robot",
         joint_names=GOFA_ARM_JOINTS,
-        scale=0.1,
+        scale=0.5,
         offset=GOFA_ARM_DEFAULTS,
         action_bounds=(-100, 100),
     )
