@@ -52,7 +52,7 @@ def test_kinematic_chain_controllable_joint_count_matches_agx_chain(panda_scene)
     chain = robot.kinematic_chain
 
     assert chain is not None
-    assert len(chain.controllable_joints) == chain.chain_agx.getNumJoints()
+    assert len(chain.controllable_joints) == chain.agx_chain.getNumJoints()
 
 
 def test_kinematic_chain_fk_world_matches_panda_ee_frame(panda_scene):

@@ -41,11 +41,11 @@ class KinematicChain:
     ) -> None:
         self._cfg = cfg
         self._base = articulation.get_rigid_body(cfg.base_body)
-        self._chain_agx = _create_agx_serial_chain(articulation, cfg)
+        self._agx_chain = _create_agx_serial_chain(articulation, cfg)
 
     def compute_FK_b(self, q: list[float]) -> tuple[list[float], list[float]]:
         """Compute forward kinematics in the chain base frame."""
-        status, pose = self._chain_agx.computeForwardKinematics(q)
+        status, pose = self._agx_chain.computeForwardKinematics(q)
         if status != agxModel.KinematicChain.SUCCESS:
             raise RuntimeError("Failed to compute forward kinematics.")
         return list(pose.getRotate()), list(pose.getTranslate())
@@ -68,7 +68,7 @@ class KinematicChain:
         agx_position = agx.Vec3(*p_target)
         agx_rot = agx.Quat(*rot_target)
         target_pose = agx.AffineMatrix4x4(agx_rot, agx_position)
-        status, angles = self._chain_agx.computeInverseKinematics(target_pose, q_current)
+        status, angles = self._agx_chain.computeInverseKinematics(target_pose, q_current)
         if status != agxModel.KinematicChain.SUCCESS:
             return None
         return list(angles)
@@ -78,8 +78,8 @@ class KinematicChain:
         return self._cfg
 
     @property
-    def chain_agx(self) -> agxModel.SerialKinematicChain:
-        return self._chain_agx
+    def agx_chain(self) -> agxModel.SerialKinematicChain:
+        return self._agx_chain
 
     @property
     def base_transform_w(self) -> agx.AffineMatrix4x4:
@@ -87,15 +87,15 @@ class KinematicChain:
 
     @property
     def joints(self) -> list[agx.Constraint]:
-        jvec: agx.ConstraintRefVector = self._chain_agx.getJoints()  # type: ignore
+        jvec: agx.ConstraintRefVector = self._agx_chain.getJoints()  # type: ignore
         return list(jvec)
 
     @property
     def controllable_joints(self) -> list[agx.Constraint]:
         """Chain joints that contribute scalar DoFs to FK/IK."""
         joints = [joint for joint in self.joints if joint.getNumDOF() != 6]
-        if len(joints) != self._chain_agx.getNumJoints():
-            raise RuntimeError(f"Expected {self._chain_agx.getNumJoints()} controllable joints, got {len(joints)}.")
+        if len(joints) != self._agx_chain.getNumJoints():
+            raise RuntimeError(f"Expected {self._agx_chain.getNumJoints()} controllable joints, got {len(joints)}.")
         return joints
 
 
