@@ -136,6 +136,7 @@ class InteractiveScene:
 
     def post_reset_relaxation(self) -> ResetRelaxationResult:
         cfg = self.cfg.reset_relaxation
+        self._reset_simulation_timestamp()
         if not cfg.enabled:
             return ResetRelaxationResult(steps=0, stable=True, reason="disabled")
         if cfg.max_steps < 0:
@@ -190,6 +191,7 @@ class InteractiveScene:
                         finalize_fn()
                     except Exception as exc:
                         finalize_errors.append(exc)
+            self._reset_simulation_timestamp()
             if finalize_errors and sys.exc_info()[0] is None:
                 raise RuntimeError("Reset relaxation finalization failed.") from finalize_errors[0]
 
@@ -242,6 +244,9 @@ class InteractiveScene:
             metrics = f" metrics=({', '.join(metric_parts)})"
         reason = f" reason={status.reason}" if status.reason else ""
         return f"{status.name}: relaxed={status.relaxed}{reason}{metrics}"
+
+    def _reset_simulation_timestamp(self) -> None:
+        self.sim.setTimeStamp(0.0)  # type: ignore
 
     def _log_reset_relaxation_statuses(
         self,

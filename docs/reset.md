@@ -232,7 +232,9 @@ phase:
    scene steps the simulation, asks participating assets whether they are
    relaxed, and accepts the reset only after all required participants report a
    relaxed state for the configured number of consecutive steps. The scene then
-   asks assets to finalize relaxation, for example by unlocking motors.
+   asks assets to finalize relaxation, for example by unlocking motors. The
+   simulation timestamp is set to zero before relaxation and restored to zero
+   before reset returns, so each episode starts from timestamp `0.0`.
 
 The asset hooks should separate mechanics from convergence:
 

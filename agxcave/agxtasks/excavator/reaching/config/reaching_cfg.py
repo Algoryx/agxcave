@@ -37,7 +37,7 @@ class SceneCfg(InteractiveSceneCfg):
     )
 
     robot = KOMATSU_EXCAVATOR_CFG
-    reset_relaxation = ResetRelaxationCfg(max_steps=60)
+    reset_relaxation = ResetRelaxationCfg(stable_steps=60, log_every_n_steps=100)
 
     # Flat, non-deformable terrain — no soil simulation needed for reaching.
     terrain = TerrainModelCfg(

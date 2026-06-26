@@ -63,6 +63,7 @@ episode-specific reset events, then relax the reset state through
 5. Implement `InteractiveScene.post_reset_relaxation()`.
    - Collect participating assets.
    - Call prepare hooks in deterministic asset order.
+   - Set the simulation timestamp to `0.0` before stepping.
    - Step the simulation centrally with `self.sim.stepForward()`.
    - After each step, collect `reset_relaxation_status()` from assets that
      implement it.
@@ -71,6 +72,7 @@ episode-specific reset events, then relax the reset state through
      consecutive steps after `min_steps` has elapsed.
    - Stop at `max_steps` and raise when `fail_on_unstable=True`.
    - Always call finalize hooks in a `finally` block.
+   - Restore the simulation timestamp to `0.0` before returning or raising.
    - Return `ResetRelaxationResult` and log or expose it through reset extras.
 
 6. Reorder `ManagerBasedEnv.reset()`.

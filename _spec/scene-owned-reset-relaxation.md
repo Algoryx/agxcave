@@ -71,6 +71,7 @@ Requirements:
 - Asset preparation may lock motors at zero speed, send neutral targets, clear
   temporary forces, or clear transient controller/actuator state.
 - Asset preparation must not step the simulation.
+- The scene sets the simulation timestamp to `0.0` before relaxation stepping.
 - The scene steps the simulation and asks participating assets whether they are
   relaxed after each step.
 - The scene accepts the reset only when all required participants report relaxed
@@ -81,6 +82,7 @@ Requirements:
 - Asset finalization may unlock motors or restore runtime actuator settings.
 - Asset finalization must run even if stepping fails, so temporary locks are not
   left enabled.
+- The scene restores the simulation timestamp to `0.0` before reset returns.
 
 ## Target Environment Reset Order
 
@@ -269,6 +271,7 @@ failure mode. That policy should be configured and logged, not implicit.
   `scene.post_reset_relaxation()`.
 - Initial observations, rewards, costs, and termination state are computed after
   `scene.post_reset_relaxation()`.
+- `scene.post_reset_relaxation()` leaves the simulation timestamp at `0.0`.
 - Scene relaxation aggregates per-asset `reset_relaxation_status()` results and
   requires all required participants to be relaxed for the configured stable
   step count.

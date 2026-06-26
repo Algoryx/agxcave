@@ -62,6 +62,9 @@ def test_interactive_scene_post_reset_relaxation_steps_until_stable():
     calls: list[str] = []
 
     class Sim:
+        def setTimeStamp(self, _timestamp: float):
+            return None
+
         def stepForward(self):
             calls.append("step")
 
@@ -103,8 +106,66 @@ def test_interactive_scene_post_reset_relaxation_steps_until_stable():
     ]
 
 
+def test_interactive_scene_post_reset_relaxation_restores_simulation_timestamp():
+    class Sim:
+        def __init__(self):
+            self.timestamp = 42.0
+            self.step_timestamps: list[float] = []
+
+        def getTimeStamp(self):
+            return self.timestamp
+
+        def setTimeStamp(self, timestamp: float):
+            self.timestamp = timestamp
+
+        def stepForward(self):
+            self.step_timestamps.append(self.timestamp)
+            self.timestamp += 0.1
+
+    class Asset:
+        cfg = SimpleNamespace(relaxed=RelaxedCfg())
+
+        def reset_relaxation_status(self):
+            return ResetRelaxationStatus(relaxed=True, name="asset")
+
+    sim = Sim()
+    scene = InteractiveScene.__new__(InteractiveScene)
+    scene.cfg = SimpleNamespace(reset_relaxation=ResetRelaxationCfg(max_steps=5, stable_steps=2))
+    scene.sim = sim
+    scene.assets = {"asset": Asset()}
+
+    result = scene.post_reset_relaxation()
+
+    assert result.steps == 2
+    assert sim.step_timestamps == [0.0, 0.1]
+    assert sim.timestamp == 0.0
+
+
+def test_interactive_scene_post_reset_relaxation_resets_timestamp_when_disabled():
+    class Sim:
+        def __init__(self):
+            self.timestamp = 42.0
+
+        def setTimeStamp(self, timestamp: float):
+            self.timestamp = timestamp
+
+    sim = Sim()
+    scene = InteractiveScene.__new__(InteractiveScene)
+    scene.cfg = SimpleNamespace(reset_relaxation=ResetRelaxationCfg(enabled=False))
+    scene.sim = sim
+    scene.assets = {}
+
+    result = scene.post_reset_relaxation()
+
+    assert result.reason == "disabled"
+    assert sim.timestamp == 0.0
+
+
 def test_interactive_scene_post_reset_relaxation_logs_at_configured_interval(caplog):
     class Sim:
+        def setTimeStamp(self, _timestamp: float):
+            return None
+
         def stepForward(self):
             return None
 
@@ -140,6 +201,9 @@ def test_interactive_scene_post_reset_relaxation_finalizes_when_stepping_fails()
     calls: list[str] = []
 
     class Sim:
+        def setTimeStamp(self, _timestamp: float):
+            return None
+
         def stepForward(self):
             calls.append("step")
             raise RuntimeError("step failed")
@@ -169,6 +233,9 @@ def test_interactive_scene_post_reset_relaxation_finalizes_when_stepping_fails()
 
 def test_interactive_scene_post_reset_relaxation_fails_unstable_required_asset():
     class Sim:
+        def setTimeStamp(self, _timestamp: float):
+            return None
+
         def stepForward(self):
             return None
 

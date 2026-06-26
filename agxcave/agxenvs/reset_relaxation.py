@@ -11,8 +11,17 @@ from agxcave.agxenvs.utils.configclass import MISSING, configclass
 class ResetRelaxationCfg:
     enabled: bool = True
     max_steps: int = 120
+    """
+    Maximum number of steps before failing
+    """
     stable_steps: int = 3
+    """
+    Number of steps scene must be stable before being relaxed
+    """
     min_steps: int = 0
+    """
+    Minimum number of steps that must be taken regardless of whether scene is stable or not
+    """
     fail_on_unstable: bool = True
     log_every_n_steps: int = 0
 
