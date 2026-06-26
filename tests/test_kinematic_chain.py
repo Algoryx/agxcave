@@ -1,4 +1,5 @@
 import math
+from typing import Sequence
 
 import pytest
 
@@ -39,13 +40,13 @@ def _current_chain_q(robot) -> list[float]:
     ]
 
 
-def _assert_vec_close(actual: list[float], expected: list[float], tol: float) -> None:
+def _assert_vec_close(actual: Sequence[float], expected: Sequence[float], tol: float) -> None:
     assert len(actual) == len(expected)
     for a, e in zip(actual, expected, strict=True):
         assert math.isclose(a, e, abs_tol=tol)
 
 
-def _assert_quat_close(actual: list[float], expected: list[float], tol: float) -> None:
+def _assert_quat_close(actual: Sequence[float], expected: Sequence[float], tol: float) -> None:
     _assert_vec_close(actual, expected, tol)
 
 

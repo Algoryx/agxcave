@@ -9,6 +9,10 @@ if TYPE_CHECKING:
     from .articulation import Articulation
     from .kinematic_chain_cfg import KinematicChainCfg
 
+Vec3 = tuple[float, float, float]
+Quat = tuple[float, float, float, float]
+Pose = tuple[Quat, Vec3]
+
 
 class KinematicChain:
     """Wrapper around ``agxModel.SerialKinematicChain`` for articulated assets.
@@ -43,19 +47,19 @@ class KinematicChain:
         self._base = articulation.get_rigid_body(cfg.base_body)
         self._agx_chain = _create_agx_serial_chain(articulation, cfg)
 
-    def compute_FK_b(self, q: list[float]) -> tuple[list[float], list[float]]:
+    def compute_FK_b(self, q: Sequence[float]) -> Pose:
         """Compute forward kinematics in the chain base frame."""
         status, pose = self._agx_chain.computeForwardKinematics(q)
         if status != agxModel.KinematicChain.SUCCESS:
             raise RuntimeError("Failed to compute forward kinematics.")
-        return list(pose.getRotate()), list(pose.getTranslate())
+        return tuple(pose.getRotate()), tuple(pose.getTranslate())
 
-    def compute_FK_w(self, q: list[float]) -> tuple[list[float], list[float]]:
+    def compute_FK_w(self, q: Sequence[float]) -> Pose:
         """Compute forward kinematics in the world frame."""
         rot_b, pos_b = self.compute_FK_b(q)
         ee_base = agx.AffineMatrix4x4(agx.Quat(*rot_b), agx.Vec3(*pos_b))
         ee_world = ee_base * self.base_transform_w
-        return list(ee_world.getRotate()), list(ee_world.getTranslate())
+        return tuple(ee_world.getRotate()), tuple(ee_world.getTranslate())
 
     def compute_IK_b(
         self,
