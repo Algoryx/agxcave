@@ -75,12 +75,6 @@ class TaskSpaceAction(ActionTerm):
     def _get_current_q(self) -> list[float]:
         return [joint.affine.inv_map(joint.position) for joint in self._joints.values()]
 
-    def _get_end_effector_pose_fk_b(self) -> tuple[list[float], list[float]]:
-        return self._chain.compute_FK_b(q=self._get_current_q())
-
-    def _get_end_effector_pose_fk_w(self) -> tuple[list[float], list[float]]:
-        return self._chain.compute_FK_w(q=self._get_current_q())
-
     def _resolve_position_target_b(self, current_pos_b: list[float]) -> list[float]:
         command = self._processed_actions.tolist()
         if self.cfg.relative_mode:
@@ -109,7 +103,7 @@ class TaskSpacePositionAction(TaskSpaceAction):
 
     def apply_actions(self) -> None:
         q = self._get_current_q()
-        ee_rot_current, ee_pos_current = self._get_end_effector_pose_fk_b()
+        ee_rot_current, ee_pos_current = self._chain.compute_FK_b(q=q)
         position_target = self._resolve_position_target_b(ee_pos_current)
         candidate = self._chain.compute_IK_b(q_current=q, p_target=position_target, rot_target=ee_rot_current)
         new = candidate if candidate is not None else q
