@@ -20,9 +20,6 @@ class GoFa(Articulation):
 
     cfg: GoFaCfg
 
-    def __init__(self, cfg: GoFaCfg):
-        super().__init__(cfg)
-
     def _initialize_impl(self) -> None:
         super()._initialize_impl()
         self.materials = self._setup_materials()
