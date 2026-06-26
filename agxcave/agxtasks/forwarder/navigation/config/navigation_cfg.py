@@ -3,7 +3,7 @@
 from agxcave.agxenvs.utils.configclass import configclass
 from agxcave.agxenvs import ManagerBasedEnvCfg
 from agxcave.agxenvs.sim import SimulationCfg
-from agxcave.agxenvs.scene import InteractiveSceneCfg, ResetRelaxationCfg
+from agxcave.agxenvs.scene import InteractiveSceneCfg
 from agxcave.agxenvs.common import ViewerCfg
 from agxcave.agxenvs.scene.scene_decorator_cfg import SceneDecoratorCfg
 from agxcave.agxenvs.assets.KomatsuForwarder.forwarder_895_cfg import KOMATSU_FORWARDER_CFG

@@ -13,14 +13,11 @@ class ResetRelaxationCfg:
     max_steps: int = 5
     """
     Maximum number of steps before failing
+    5 steps by default to encourage fast relaxation
     """
     stable_steps: int = 2
     """
     Number of steps scene must be stable before being relaxed
-    """
-    min_steps: int = 0
-    """
-    Minimum number of steps that must be taken regardless of whether scene is stable or not
     """
     fail_on_unstable: bool = True
     log_every_n_steps: int = 0

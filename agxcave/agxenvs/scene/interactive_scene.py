@@ -141,8 +141,6 @@ class InteractiveScene:
             return ResetRelaxationResult(steps=0, stable=True, reason="disabled")
         if cfg.max_steps < 0:
             raise ValueError("Reset relaxation max_steps must be non-negative.")
-        if cfg.min_steps < 0:
-            raise ValueError("Reset relaxation min_steps must be non-negative.")
         if cfg.stable_steps < 1:
             raise ValueError("Reset relaxation stable_steps must be at least 1.")
         if cfg.log_every_n_steps < 0:
@@ -170,8 +168,6 @@ class InteractiveScene:
                     status for status, (_, _, _, _, required) in zip(statuses, participants) if required
                 )
                 required_relaxed = all(status.relaxed for status in required_statuses)
-                if steps < cfg.min_steps:
-                    required_relaxed = False
 
                 stable_count = stable_count + 1 if required_relaxed else 0
                 scene_stable = stable_count >= cfg.stable_steps

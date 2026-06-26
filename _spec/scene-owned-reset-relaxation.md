@@ -157,7 +157,6 @@ class ResetRelaxationCfg:
     enabled: bool = True
     max_steps: int = 120
     stable_steps: int = 3
-    min_steps: int = 0
     fail_on_unstable: bool = True
 
 
@@ -181,8 +180,6 @@ Semantics:
 - `max_steps` is the safety budget for the scene-owned relaxation loop.
 - `stable_steps` is the number of consecutive aggregate-relaxed steps required
   before the scene accepts the reset.
-- `min_steps` can enforce a minimum number of settling steps before status is
-  allowed to pass.
 - `fail_on_unstable=True` raises if `max_steps` is reached without convergence.
 - `RelaxedCfg.enabled=False` opts an asset out of status-based relaxation.
 - `RelaxedCfg.required=False` lets an asset report diagnostics without blocking

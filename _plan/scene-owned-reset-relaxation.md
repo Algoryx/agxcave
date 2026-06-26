@@ -69,7 +69,7 @@ episode-specific reset events, then relax the reset state through
      implement it.
    - Track aggregate relaxed state across required participants.
    - Require all required participants to be relaxed for `stable_steps`
-     consecutive steps after `min_steps` has elapsed.
+     consecutive steps.
    - Stop at `max_steps` and raise when `fail_on_unstable=True`.
    - Always call finalize hooks in a `finally` block.
    - Restore the simulation timestamp to `0.0` before returning or raising.
