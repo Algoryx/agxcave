@@ -38,6 +38,8 @@ class GoFaCfg(ArticulationCfg):
     class_type: ClassVar[type[GoFa]] = GoFa
 
     model_name: GoFaControlModels = "GoFaWideGapParallelGripperPositionControl"
+
+    reference_body_name: str = "base_link"
     ee_frame_name: str = "tool.gripper_module.ee_frame"
 
     joint_names: tuple[str, ...] = (
