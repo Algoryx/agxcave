@@ -136,6 +136,14 @@ class Articulation(AssetBase):
         self._body_transforms = [rb.getLocalTransform() for rb in self._bodies]
         self._assembly_transform = self._assembly.getFrame().getMatrix()  # type: ignore
 
+    def _refresh_cached_members(self) -> None:
+        """Refresh cached bodies, constraints, and reset transforms during initialization."""
+        if not self._is_initializing:
+            raise RuntimeError("_refresh_cached_members() may only be called while an asset is being initialized.")
+        self._bodies = self._collect_bodies()
+        self._constraints = self._collect_constraints()
+        self._cache_body_transforms()
+
     def create_and_add_merged_body(self):
         """
         Creates a agx::MergedBody and adds all the bodies in the self._bodies list to it.

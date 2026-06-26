@@ -76,14 +76,6 @@ class Forwarder895(Articulation):
 
         self.materials = self._setup_materials()
 
-    def _refresh_cached_members(self) -> None:
-        """Refresh reset bookkeeping after forwarder-specific init adds tires and load members."""
-        if not self._is_initializing:
-            raise RuntimeError("_refresh_cached_members() may only be called while the forwarder is being initialized.")
-        self._bodies = self._collect_bodies()
-        self._constraints = self._collect_constraints()
-        self._cache_body_transforms()
-
     def reset(self):
         super().reset()
         # Take a few simulation steps to get in a relaxed state
