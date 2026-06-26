@@ -40,7 +40,7 @@ class LeRobotCollector:
         features: Dict[str, Any],
         task_name: str,
         control: ControlMode = "human",
-        policy: Callable[[Any, dict, int, gym.Env], Any] | None = None,
+        policy: Callable[[Any], Any] | None = None,
     ) -> None:
         self.env = env
         self.dataset = dataset
@@ -67,7 +67,7 @@ class LeRobotCollector:
             return self._sample_random_action()
         # control == "policy"
         assert self.policy is not None
-        return self.policy(obs, info, step_idx, self.env)
+        return self.policy(obs)
 
     def collect_episode(self) -> int:
         """

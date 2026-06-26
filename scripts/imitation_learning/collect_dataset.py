@@ -6,9 +6,17 @@ from __future__ import annotations
 
 import argparse
 import logging
-from typing import get_args
+from typing import Any, get_args
 from pathlib import Path
+import os
 
+import gymnasium as gym
+import numpy as np
+from stable_baselines3 import PPO
+from stable_baselines3.common.base_class import BaseAlgorithm
+from stable_baselines3.common.vec_env import DummyVecEnv, VecNormalize
+
+from agxcave.agxrl.sb3.wrappers import EpisodeStatsWrapper
 from agxcave.agxrl.lerobot.collectors import LeRobotCollector, ControlMode
 from agxcave.agxrl.lerobot.dataset_utils import (
     create_env,
@@ -51,7 +59,15 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--robot_type", default="agx_excavator")
     p.add_argument("--task_name", default="excavation_demo")
     p.add_argument("--control", default="human", choices=get_args(ControlMode))
-    p.add_argument("--policy", default=None)  # TODO: add loading of policy from path
+    p.add_argument("--device", type=str, default="cpu", choices=["cpu", "cuda"], help="Device to run on")
+    p.add_argument("--load_run", type=str, required=False, help="Run timestamp (e.g., 2025-09-01_10-31-06)")
+    p.add_argument(
+        "--checkpoint",
+        type=str,
+        default=None,
+        help="Checkpoint step number (e.g., 768000). If not provided, uses final model.",
+    )
+    p.add_argument("--deterministic_policy", action="store_true", default=False, help="Use deterministic policy")
 
     # LeRobot related things
     p.add_argument("--image_writer_processes", type=int, default=0)
@@ -61,6 +77,103 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--log_level", default="INFO", choices=["DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL"])
     p.add_argument("agx_args", nargs=argparse.REMAINDER, help="Args after '--' are passed to AGX")
     return p
+
+
+def task_name_to_folder(task_name):
+    if "Play" in task_name:  # remove play from task name if it exists
+        task_name = task_name.replace("-Play", "")
+    name = task_name.rsplit("/", 1)[-1].rsplit("-v", 1)[0]
+    name = name.lower().replace("-", "_")
+    return f"{name}_sb3"  # Add sb3 suffix
+
+
+class _PolicyObservationEnv(gym.Env):
+    """Minimal env used only to load VecNormalize statistics."""
+
+    def __init__(self, observation_space: gym.Space, action_space: gym.Space) -> None:
+        super().__init__()
+        self.observation_space = observation_space
+        self.action_space = action_space
+
+    def reset(self, *, seed: int | None = None, options: dict[str, Any] | None = None) -> tuple[Any, dict[str, Any]]:
+        super().reset(seed=seed)
+        return _dummy_observation(self.observation_space), {}
+
+    def step(self, action: Any) -> tuple[Any, float, bool, bool, dict[str, Any]]:
+        return _dummy_observation(self.observation_space), 0.0, False, False, {}
+
+
+def _dummy_observation(space: gym.Space) -> Any:
+    if isinstance(space, gym.spaces.Box):
+        return np.zeros(space.shape, dtype=space.dtype)
+    if isinstance(space, gym.spaces.Dict):
+        return {key: _dummy_observation(subspace) for key, subspace in space.spaces.items()}
+    raise TypeError(f"Unsupported policy observation space: {type(space).__name__}")
+
+
+def _batch_observation(obs: Any, space: gym.Space) -> Any:
+    if isinstance(space, gym.spaces.Box):
+        return np.asarray(obs)[np.newaxis, ...]
+    if isinstance(space, gym.spaces.Dict):
+        return {key: _batch_observation(obs[key], subspace) for key, subspace in space.spaces.items()}
+    raise TypeError(f"Unsupported policy observation space: {type(space).__name__}")
+
+
+def _unbatch_observation(obs: Any, space: gym.Space) -> Any:
+    if isinstance(space, gym.spaces.Box):
+        return np.asarray(obs)[0]
+    if isinstance(space, gym.spaces.Dict):
+        return {key: _unbatch_observation(obs[key], subspace) for key, subspace in space.spaces.items()}
+    raise TypeError(f"Unsupported policy observation space: {type(space).__name__}")
+
+
+def load_sb3_model_from_path(
+    task_name: str, load_run: str, checkpoint: str, device: str, base_env
+) -> tuple[BaseAlgorithm, VecNormalize | None, EpisodeStatsWrapper]:
+    # Construct paths from simplified arguments
+    folder_name = task_name_to_folder(task_name)
+    run_dir = os.path.join("logs/sb3", folder_name, load_run)
+
+    # Determine if using final model or checkpoint
+    if checkpoint is None or checkpoint == "final":
+        # Use final model files
+        checkpoint_path = os.path.join(run_dir, "final_model.zip")
+        vec_normalize_path = os.path.join(run_dir, "vec_normalize.pkl")
+        model_type = "final model"
+    else:
+        # Use checkpoint files
+        checkpoint_path = os.path.join(run_dir, f"model_checkpoint_{checkpoint}_steps.zip")
+        vec_normalize_path = os.path.join(run_dir, f"vec_normalize_{checkpoint}_steps.pkl")
+        model_type = f"checkpoint {checkpoint} steps"
+    print(f"Auto-generated folder: {folder_name}")
+    print(f"Full run directory: {run_dir}")
+    print(f"Loading {model_type}")
+
+    # Auto-detect if normalization was used during training
+    use_normalize = os.path.exists(vec_normalize_path)
+    if use_normalize:
+        print(f"Found VecNormalize file: {vec_normalize_path}")
+        print("Using normalization during evaluation.")
+    else:
+        print(f"No VecNormalize file found for {model_type}. Evaluation will not be normalized.")
+
+    policy_obs_adapter = EpisodeStatsWrapper(base_env)
+    vec_normalize = None
+    if use_normalize:
+        vec_env = DummyVecEnv(
+            [
+                lambda: _PolicyObservationEnv(
+                    policy_obs_adapter.observation_space,
+                    policy_obs_adapter.action_space,
+                )
+            ]
+        )
+        vec_normalize = VecNormalize.load(vec_normalize_path, vec_env)
+        vec_normalize.training = False
+        vec_normalize.norm_reward = False
+
+    model = PPO.load(checkpoint_path, device=device)
+    return model, vec_normalize, policy_obs_adapter
 
 
 def main() -> None:
@@ -75,7 +188,7 @@ def main() -> None:
     out_root = ensure_output_path(args.dataset_root, args.dataset_id, on_exist=args.on_exist)
 
     # Env and features
-    env = create_env(
+    base_env = create_env(
         args.task,
         args.control,
         args.teleop_device,
@@ -84,7 +197,7 @@ def main() -> None:
         keep_only_max_steps=True,
     )
     image_type = "video" if args.use_videos else "image"
-    features = get_features_from_env(env, image_type)
+    features = get_features_from_env(base_env, image_type)
     logger.info("Features: %s", list(features.keys()))
 
     # Dataset
@@ -101,9 +214,33 @@ def main() -> None:
         on_exist=args.on_exist,
     )
 
+    if args.control == "policy":
+        if args.load_run is None:
+            raise ValueError("You need to set --load_run for --control 'policy'")
+        model, vec_normalize, policy_obs_adapter = load_sb3_model_from_path(
+            task_name=args.task,
+            load_run=args.load_run,
+            checkpoint=args.checkpoint,
+            base_env=base_env,
+            device=args.device,
+        )
+
+        def _policy(obs):
+            policy_obs = policy_obs_adapter.observation(obs)
+            if vec_normalize is not None:
+                policy_obs_space = policy_obs_adapter.observation_space
+                normalized_obs = vec_normalize.normalize_obs(_batch_observation(policy_obs, policy_obs_space))
+                policy_obs = _unbatch_observation(normalized_obs, policy_obs_space)
+            action, _states = model.predict(policy_obs, deterministic=args.deterministic_policy)
+            return action
+
+        policy = _policy
+    else:
+        policy = None
+
     # Collect data
     with LeRobotCollector(
-        env, dataset, features, task_name=args.task_name, control=args.control, policy=args.policy
+        base_env, dataset, features, task_name=args.task_name, control=args.control, policy=policy
     ) as collector:
         saved = collector.collect_many(args.num_episodes)
         logger.info("Collection complete. Episodes saved: %d", saved)
