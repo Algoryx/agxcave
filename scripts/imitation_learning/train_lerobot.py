@@ -2,10 +2,13 @@ from pathlib import Path
 import logging
 import argparse
 import shutil
+from dataclasses import MISSING, fields, is_dataclass
+from typing import Any, get_args, get_origin
 
 import torch
 import accelerate
 
+from lerobot.configs import PreTrainedConfig
 from lerobot.configs.types import FeatureType
 from lerobot.datasets.lerobot_dataset import LeRobotDatasetMetadata
 from lerobot.utils.feature_utils import dataset_to_policy_features
@@ -18,6 +21,19 @@ from lerobot.transforms import ImageTransformsConfig
 
 
 logger = logging.getLogger(__name__)
+
+POLICY_CONFIG_SKIP_FIELDS = {
+    "input_features",
+    "output_features",
+    "pretrained_path",
+    "pretrained_revision",
+    "device",
+    "push_to_hub",
+    "repo_id",
+    "private",
+    "tags",
+    "license",
+}
 
 
 def make_delta_timestamps(delta_indices: list[int] | None, fps: int) -> list[float]:
@@ -171,7 +187,102 @@ def make_dataset_config(args: argparse.Namespace, root: Path) -> DatasetConfig:
     return DatasetConfig(**kwargs)
 
 
+def get_field_default(field) -> Any:
+    if field.default is not MISSING:
+        return field.default
+    if field.default_factory is not MISSING:
+        return field.default_factory()
+    return None
+
+
+def parse_bool(value: str | bool) -> bool:
+    if isinstance(value, bool):
+        return value
+    lowered = value.lower()
+    if lowered in {"1", "true", "yes", "y", "on"}:
+        return True
+    if lowered in {"0", "false", "no", "n", "off"}:
+        return False
+    raise argparse.ArgumentTypeError(f"Expected a boolean value, got {value!r}")
+
+
+def parse_policy_sequence(value: str, item_type: type = str) -> tuple | list:
+    items = [item.strip() for item in value.split(",") if item.strip()]
+    return [item_type(item) for item in items]
+
+
+def policy_arg_type(annotation: Any, default: Any) -> type | None:
+    if isinstance(default, bool):
+        return None
+    if isinstance(default, int) and not isinstance(default, bool):
+        return int
+    if isinstance(default, float):
+        return float
+    if isinstance(default, str):
+        return str
+
+    origin = get_origin(annotation)
+    args = get_args(annotation)
+    if origin in {list, tuple}:
+        item_type = args[0] if args and isinstance(args[0], type) else str
+        return lambda value: type(default)(parse_policy_sequence(value, item_type))
+    if origin is None and annotation in {int, float, str}:
+        return annotation
+    return None
+
+
+def add_policy_config_args(parser: argparse.ArgumentParser, policy_type: str | None) -> None:
+    if policy_type is None:
+        return
+    try:
+        config_cls = PreTrainedConfig.get_choice_class(policy_type)
+    except Exception:
+        return
+    if not is_dataclass(config_cls):
+        return
+
+    group = parser.add_argument_group(f"{policy_type} Policy Arguments")
+    for field in fields(config_cls):
+        if field.name in POLICY_CONFIG_SKIP_FIELDS:
+            continue
+        default = get_field_default(field)
+        if isinstance(default, dict):
+            continue
+
+        option = f"--policy_{field.name}"
+        dotted_option = f"--policy.{field.name}"
+        dest = f"policy_{field.name}"
+        help_text = f"default: {default!r}"
+        if isinstance(default, bool):
+            group.add_argument(
+                option, dotted_option, dest=dest, type=parse_bool, nargs="?", const=True, default=None, help=help_text
+            )
+            continue
+
+        arg_type = policy_arg_type(field.type, default)
+        if arg_type is None:
+            continue
+        group.add_argument(option, dotted_option, dest=dest, type=arg_type, default=None, help=help_text)
+
+
+def collect_policy_overrides(args: argparse.Namespace, policy_type: str) -> dict[str, Any]:
+    config_cls = PreTrainedConfig.get_choice_class(policy_type)
+    overrides = {}
+    for field in fields(config_cls):
+        dest = f"policy_{field.name}"
+        if hasattr(args, dest):
+            value = getattr(args, dest)
+            if value is not None:
+                overrides[field.name] = value
+    return overrides
+
+
 def parse_args() -> argparse.Namespace:
+    policy_parser = argparse.ArgumentParser(add_help=False)
+    policy_parser.add_argument("--policy", default=None)
+    policy_args, _ = policy_parser.parse_known_args()
+    policy_type = "groot" if policy_args.policy == "gr00t" else policy_args.policy
+
     p = argparse.ArgumentParser(description="Train a DiffusionPolicy on a LeRobot dataset")
     p.add_argument("--dataset_id", required=True, help="Dataset repo_id, e.g. 'agx/human_trenching_vision_0'")
     p.add_argument("--policy", required=True, help="LeRobot policy type, e.g. groot, diffusion, act, smolvla")
@@ -361,6 +472,8 @@ def parse_args() -> argparse.Namespace:
         default="no",
         help="Mixed precision mode to use when --accelerator is enabled.",
     )
+
+    add_policy_config_args(p, policy_type)
     return p.parse_args()
 
 
@@ -394,8 +507,8 @@ def main() -> None:
     input_features = {key: ft for key, ft in features.items() if key not in output_features}
 
     # config and policy
-    policy_kwargs = {}
     policy_type = "groot" if args.policy == "gr00t" else args.policy
+    policy_kwargs = collect_policy_overrides(args, policy_type)
     policy_cfg = make_policy_config(
         policy_type=policy_type,
         pretrained_path=args.pretrained_path,
@@ -445,62 +558,6 @@ def main() -> None:
     accelerator = accelerate.Accelerator(mixed_precision=args.mixed_precision) if args.accelerator else None
 
     lerobot_train(train_pipeline_config, accelerator=accelerator)
-
-    # policy = policy_class(cfg)
-    # policy.train()
-    # policy.to(device)
-
-    # preprocessor, postprocessor = make_pre_post_processors(cfg, dataset_stats=metadata.stats)
-
-    # # define action chunks and observation history
-    # delta_timestamps = {
-    #     "observation.state": make_delta_timestamps(cfg.observation_delta_indices, metadata.fps),
-    #     "action": make_delta_timestamps(cfg.action_delta_indices, metadata.fps),
-    # }
-    # # add image features if they are present
-    # delta_timestamps |= {
-    #     k: make_delta_timestamps(cfg.observation_delta_indices, metadata.fps) for k in cfg.image_features
-    # }
-
-    # # Instantiate the dataset
-    # dataset = LeRobotDataset(repo_id=args.dataset_id, root=str(ds_root), delta_timestamps=delta_timestamps)
-
-    # # Create the optimizer and dataloader for offline training
-    # dataloader = torch.utils.data.DataLoader(
-    #     dataset,
-    #     batch_size=args.batch_size,
-    #     shuffle=True,
-    #     pin_memory=(device.type == "cuda"),
-    #     drop_last=True,
-    #     num_workers=args.num_workers,
-    # )
-
-    # optimizer = cfg.get_optimizer_preset().build(policy.parameters())
-
-    # # Run training loop
-    # for epoch in range(args.epochs):
-    #     for it, batch in enumerate(dataloader):
-    #         batch = preprocessor(batch)
-    #         loss, _ = policy.forward(batch)
-    #         loss.backward()
-    #         optimizer.step()
-    #         optimizer.zero_grad()
-
-    #         if it % args.log_freq == 0:
-    #             logger.info(f"epoch: {epoch} iter: {it} loss: {loss.item():.3f}")
-
-    #     logger.info(f"finished epoch {epoch} ({len(dataloader)} iters)")
-
-    # # Save the policy checkpoint, alongside the pre/post processors
-    # policy.save_pretrained(output_directory)
-    # preprocessor.save_pretrained(output_directory)
-    # postprocessor.save_pretrained(output_directory)
-    # logger.info(f"Saved to: {output_directory}")
-
-    # # Save all assets to the Hub
-    # policy.push_to_hub(f"args.repo_id")
-    # preprocessor.push_to_hub(f"args.repo_id")
-    # postprocessor.push_to_hub(f"args.repo_id")
 
 
 if __name__ == "__main__":
