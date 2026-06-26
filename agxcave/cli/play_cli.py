@@ -31,7 +31,7 @@ def configure_parser(parser: argparse.ArgumentParser | None = None) -> argparse.
         default=None,
         help="Checkpoint step number (e.g., 768000); use 'final' or leave empty for the final model.",
     )
-    parser.add_argument("--num_episodes", type=int, default=10, help="Number of episodes to evaluate.")
+    parser.add_argument("--num-episodes", type=int, default=10, help="Number of episodes to evaluate.")
     parser.add_argument("--video", action="store_true", default=False, help="Record video during evaluation.")
     parser.add_argument("--deterministic", action="store_true", default=False, help="Use deterministic policy.")
     parser.add_argument("--device", type=str, default="cpu", choices=["cpu", "cuda"], help="Device to run on.")

@@ -22,20 +22,20 @@ def add_sb3_args(parser: argparse.ArgumentParser):
         parser: The parser to add the arguments to.
     """
     parser.add_argument("--video", action="store_true", default=False, help="Record videos during training.")
-    parser.add_argument("--video_length", type=int, default=200, help="Length of the recorded video (in steps).")
+    parser.add_argument("--video-length", type=int, default=200, help="Length of the recorded video (in steps).")
     parser.add_argument(
-        "--video_interval", type=int, default=2000, help="Interval between video recordings (in steps)."
+        "--video-interval", type=int, default=2000, help="Interval between video recordings (in steps)."
     )
-    parser.add_argument("--num_envs", type=int, default=None, help="Number of environments to simulate.")
+    parser.add_argument("--num-envs", type=int, default=None, help="Number of environments to simulate.")
     parser.add_argument("--task", type=str, default=None, help="Name of the task.")
     parser.add_argument(
         "--agent", type=str, default="sb3_cfg_entry_point", help="Name of the RL agent configuration entry point."
     )
     parser.add_argument("--seed", type=int, default=None, help="Seed used for the environment")
-    parser.add_argument("--log_interval", type=int, default=100_000, help="Log data every n timesteps.")
+    parser.add_argument("--log-interval", type=int, default=100_000, help="Log data every n timesteps.")
     parser.add_argument("--checkpoint", type=str, default=None, help="Continue the training from checkpoint.")
-    parser.add_argument("--max_iterations", type=int, default=None, help="RL Policy training iterations.")
-    parser.add_argument("--export_io_descriptors", action="store_true", default=False, help="Export IO descriptors.")
+    parser.add_argument("--max-iterations", type=int, default=None, help="RL Policy training iterations.")
+    parser.add_argument("--export-io-descriptors", action="store_true", default=False, help="Export IO descriptors.")
     parser.add_argument(
         "--keep_all_info",
         action="store_true",
@@ -51,7 +51,7 @@ def add_sb3_args(parser: argparse.ArgumentParser):
         choices=["tensorboard", "wandb"],
         help="Logger to use for training metrics",
     )
-    parser.add_argument("--save_freq", type=int, default=None, help="Save model checkpoint every N × num_envs steps")
+    parser.add_argument("--save-freq", type=int, default=None, help="Save model checkpoint every N × num_envs steps")
     parser.add_argument(
         "--normalize", action="store_true", default=False, help="Use VecNormalize wrapper for observations"
     )
@@ -79,8 +79,8 @@ def get_task_and_clean_args():
         elif arg in [
             "--headless",
             "--video",
-            "--export_io_descriptors",
-            "--keep_all_info",
+            "--export-io-descriptors",
+            "--keep-all-info",
             "--normalize",
             "--deterministic",
             "--render",
@@ -89,23 +89,23 @@ def get_task_and_clean_args():
             # These are flags, just skip them
             i += 1
         elif arg in [
-            "--num_envs",
+            "--num-envs",
             "--seed",
-            "--log_interval",
+            "--log-interval",
             "--checkpoint",
-            "--max_iterations",
+            "--max-iterations",
             "--device",
             "--agent",
-            "--video_length",
-            "--video_interval",
+            "--video-length",
+            "--video-interval",
             "--logger",
-            "--save_freq",
-            "--num_episodes",
-            "--vec_normalize_path",
-            "--total_timesteps",
-            "--load_run",
-            "--video_freq",
-            "--video_episodes",
+            "--save-freq",
+            "--num-episodes",
+            "--vec-normalize-path",
+            "--total-timesteps",
+            "--load-run",
+            "--video-freq",
+            "--video-episodes",
             "--realtime",
         ]:
             # These have values, skip both arg and value
