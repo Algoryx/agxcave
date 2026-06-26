@@ -10,11 +10,11 @@ from agxcave.agxenvs.utils.configclass import MISSING, configclass
 @configclass
 class ResetRelaxationCfg:
     enabled: bool = True
-    max_steps: int = 120
+    max_steps: int = 5
     """
     Maximum number of steps before failing
     """
-    stable_steps: int = 3
+    stable_steps: int = 2
     """
     Number of steps scene must be stable before being relaxed
     """

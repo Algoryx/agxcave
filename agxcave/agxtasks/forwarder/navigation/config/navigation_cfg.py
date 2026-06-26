@@ -28,7 +28,6 @@ class NavigationSceneCfg(InteractiveSceneCfg):
     )
     scene_decorator = SceneDecoratorCfg(actions_to_screen=True, observations_to_screen=True)
     robot = KOMATSU_FORWARDER_CFG
-    reset_relaxation = ResetRelaxationCfg(max_steps=5, fail_on_unstable=False)
     terrain = TerrainModelCfg(
         terrain_material="dirt_1",
         element_size=0.2,
