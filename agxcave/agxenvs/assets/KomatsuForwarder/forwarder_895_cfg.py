@@ -19,6 +19,7 @@ class KomatsuForwarderCfg(ArticulationCfg):
 
     # Related to the OpenPLX model.
     model_name: ForwarderControlModels = "PrismaticVelocityForwarder"
+    reference_body_name: str = "FrontFrame"
 
     joint_names = (
         "slew_hinge_joint",

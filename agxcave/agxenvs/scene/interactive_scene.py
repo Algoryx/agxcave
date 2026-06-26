@@ -125,10 +125,6 @@ class InteractiveScene:
             if callable(reset_fn):
                 reset_fn()
 
-            joint_interface = getattr(asset, "joint_interface", None)
-            if joint_interface is not None:
-                joint_interface.reset()
-
         for sensor in self.sensors.values():
             reset_fn = getattr(sensor, "reset", None)
             if callable(reset_fn):
