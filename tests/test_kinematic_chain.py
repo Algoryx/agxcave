@@ -77,8 +77,9 @@ def test_kinematic_chain_fk_world_matches_panda_ee_frame(panda_scene):
 
     q_current = _current_chain_q(robot)
     rot_w_fk, pos_w_fk = chain.compute_FK_w(q_current)
-    rot_w_actual = list(robot.ee_frame.getRotation())
-    pos_w_actual = list(robot.ee_frame.getPosition())
+    ee_frame = robot.get_observer_frame(robot.cfg.ee_frame_name)
+    rot_w_actual = tuple(ee_frame.getRotation())
+    pos_w_actual = tuple(ee_frame.getPosition())
 
     _assert_quat_close(rot_w_fk, rot_w_actual, tol=5e-3)
     _assert_vec_close(pos_w_fk, pos_w_actual, tol=5e-3)
