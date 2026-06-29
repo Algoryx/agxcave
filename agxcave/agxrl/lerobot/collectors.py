@@ -115,7 +115,10 @@ class LeRobotCollector:
         saved = 0
         for ep in range(1, num_episodes + 1):
             logger.info("Collecting episode %d/%d", ep, num_episodes)
-            logger.info("Operate robot. Keyboard 't' or joystick L2 ends episode. Ctrl+C to stop.")
+            if self.control == "human":
+                logger.info("Operate robot. Keyboard 't' or joystick L2 ends episode. Ctrl+C to stop.")
+            else:
+                logger.info("Ctrl+C stops collection early.")
 
             try:
                 n = self.collect_episode()

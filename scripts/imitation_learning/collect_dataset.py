@@ -30,6 +30,8 @@ from agxcave.agxrl.lerobot.dataset_utils import (
     WriteMode,
 )
 
+logger = logging.getLogger(__name__)
+
 
 def build_parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(description="Collect a LeRobot dataset from an AGXCave environment")
@@ -96,8 +98,8 @@ def task_name_to_folder(task_name):
     return f"{name}_sb3"  # Add sb3 suffix
 
 
-class _PolicyObservationEnv(gym.Env):
-    """Minimal env used only to load VecNormalize statistics."""
+class _PolicyEnv(gym.Env):
+    """Minimal Gym env used to load policy stats without running simulation."""
 
     def __init__(self, observation_space: gym.Space, action_space: gym.Space) -> None:
         super().__init__()
@@ -112,13 +114,15 @@ class _PolicyObservationEnv(gym.Env):
         return _dummy_observation(self.observation_space), 0.0, False, False, {}
 
 
-class _ObservationManagerEnv(gym.Env):
-    """Minimal env exposing an observation manager's space to EpisodeStatsWrapper."""
+class _PolicyObsWrapper(EpisodeStatsWrapper):
+    """Computes policy observations and applies the SB3 observation wrapper."""
 
-    def __init__(self, observation_manager: ObservationManager, action_space: gym.Space) -> None:
-        super().__init__()
-        self.observation_space = observation_manager.space
-        self.action_space = action_space
+    def __init__(self, env: gym.Env, observation_manager: ObservationManager) -> None:
+        self.observation_manager = observation_manager
+        super().__init__(_PolicyEnv(observation_manager.space, env.action_space))
+
+    def compute_policy_obs(self) -> Any:
+        return self.observation(self.observation_manager.compute())
 
 
 def _dummy_observation(space: gym.Space) -> Any:
@@ -149,19 +153,8 @@ def _unbatch_observation(obs: Any, space: gym.Space) -> Any:
     raise TypeError(f"Unsupported policy observation space: {type(space).__name__}")
 
 
-class _PolicyObservationAdapter(EpisodeStatsWrapper):
-    """Apply EpisodeStatsWrapper observation handling to a standalone observation manager."""
-
-    def __init__(self, env: gym.Env, observation_manager: ObservationManager) -> None:
-        self.observation_manager = observation_manager
-        super().__init__(_ObservationManagerEnv(observation_manager, env.action_space))
-
-    def compute(self) -> Any:
-        return self.observation(self.observation_manager.compute())
-
-
-def load_sb3_model_from_path(
-    task_name: str, load_run: str, checkpoint: str, device: str, policy_obs_adapter: _PolicyObservationAdapter
+def load_sb3_model(
+    task_name: str, load_run: str, checkpoint: str, device: str, policy_obs_wrapepr: _PolicyObsWrapper
 ) -> tuple[BaseAlgorithm, VecNormalize | None]:
     # Construct paths from simplified arguments
     folder_name = task_name_to_folder(task_name)
@@ -178,25 +171,24 @@ def load_sb3_model_from_path(
         checkpoint_path = os.path.join(run_dir, f"model_checkpoint_{checkpoint}_steps.zip")
         vec_normalize_path = os.path.join(run_dir, f"vec_normalize_{checkpoint}_steps.pkl")
         model_type = f"checkpoint {checkpoint} steps"
-    print(f"Auto-generated folder: {folder_name}")
-    print(f"Full run directory: {run_dir}")
-    print(f"Loading {model_type}")
+    logger.info(f"Loading policy from directory: {run_dir}")
+    logger.info(f"Loading {model_type}")
 
     # Auto-detect if normalization was used during training
     use_normalize = os.path.exists(vec_normalize_path)
     if use_normalize:
-        print(f"Found VecNormalize file: {vec_normalize_path}")
-        print("Using normalization during evaluation.")
+        logger.info(f"Found VecNormalize file: {vec_normalize_path}")
+        logger.info("Using normalized observation for policy.")
     else:
-        print(f"No VecNormalize file found for {model_type}. Evaluation will not be normalized.")
+        logger.info(f"No VecNormalize file found for {model_type}. Evaluation will not be normalized.")
 
     vec_normalize = None
     if use_normalize:
         vec_env = DummyVecEnv(
             [
-                lambda: _PolicyObservationEnv(
-                    policy_obs_adapter.observation_space,
-                    policy_obs_adapter.action_space,
+                lambda: _PolicyEnv(
+                    policy_obs_wrapepr.observation_space,
+                    policy_obs_wrapepr.action_space,
                 )
             ]
         )
@@ -232,20 +224,20 @@ def load_policy(args: argparse.Namespace, base_env: gym.Env) -> Callable[[Any], 
         )
 
     policy_obs_manager = ObservationManager(policy_cfg.observations, base_env.unwrapped)
-    policy_obs_adapter = _PolicyObservationAdapter(base_env, policy_obs_manager)
+    policy_obs_wrapepr = _PolicyObsWrapper(base_env, policy_obs_manager)
 
-    model, vec_normalize = load_sb3_model_from_path(
+    model, vec_normalize = load_sb3_model(
         task_name=policy_task,
         load_run=args.load_run,
         checkpoint=args.checkpoint,
-        policy_obs_adapter=policy_obs_adapter,
+        policy_obs_wrapepr=policy_obs_wrapepr,
         device=args.device,
     )
 
     def _policy(obs: Any) -> Any:
-        policy_obs = policy_obs_adapter.compute()
+        policy_obs = policy_obs_wrapepr.compute_policy_obs()
         if vec_normalize is not None:
-            policy_obs_space = policy_obs_adapter.observation_space
+            policy_obs_space = policy_obs_wrapepr.observation_space
             normalized_obs = vec_normalize.normalize_obs(_batch_observation(policy_obs, policy_obs_space))
             policy_obs = _unbatch_observation(normalized_obs, policy_obs_space)
         action, _states = model.predict(policy_obs, deterministic=args.deterministic_policy)
