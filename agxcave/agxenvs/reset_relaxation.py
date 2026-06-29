@@ -9,18 +9,39 @@ from agxcave.agxenvs.utils.configclass import MISSING, configclass
 
 @configclass
 class ResetRelaxationCfg:
+    """Configures scene-owned reset relaxation"""
+
     enabled: bool = True
+    """
+    Whether the scene runs reset relaxation.
+
+    If disabled, relaxation returns immediately with zero steps and no
+    simulation stepping.
+    """
     max_steps: int = 5
     """
-    Maximum number of steps before failing
-    5 steps by default to encourage fast relaxation
+    Maximum number of simulation steps allowed for relaxation.
+    5 steps by default to encourage fast relaxation.
+
+    This is an upper bound only when at least one asset participates. If no
+    assets participate, relaxation returns immediately with zero steps and
+    reason ``"no_participants"``.
     """
     stable_steps: int = 2
     """
-    Number of steps scene must be stable before being relaxed
+    Number of consecutive stable steps required before relaxation succeeds.
     """
     fail_on_unstable: bool = True
+    """
+    Whether to raise an error when ``max_steps`` is reached before stability.
+    """
     log_every_n_steps: int = 0
+    """
+    Interval for logging per-asset relaxation status.
+
+    A value of ``0`` disables periodic logging. When positive, the stable step
+    is always logged even if it does not fall on the interval.
+    """
 
 
 @configclass
