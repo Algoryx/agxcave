@@ -11,6 +11,7 @@ if "AGX_DIR" not in os.environ:
 
 import agx
 
+from agxcave.agxenvs.control.controllers import CommandMode
 from agxcave.agxenvs.assets.Franka.franka import FrankaPanda
 from agxcave.agxenvs.assets.Franka.franka_cfg import FRANKA_PANDA_CFG
 from agxcave.agxenvs.sim import SimulationContext
@@ -39,5 +40,28 @@ def test_joint_interface_inputs_are_consumed_by_openplx_in_same_step():
         sim_ctx.step(render=False)
 
         assert actuator.getPosition() == pytest.approx(-0.15)
+    finally:
+        sim_ctx.close()
+
+
+def test_position_controller_targets_match_initialized_joint_pose_after_construction():
+    sim_ctx = SimulationContext(
+        SimulationCfg(headless=True, render_interval=0),
+        agx_args=None,
+    )
+
+    try:
+        cfg = FRANKA_PANDA_CFG.copy()
+        robot = FrankaPanda(cfg)
+
+        assert cfg.init_state.joint_pos is not None
+        for joint_name, expected_position in cfg.init_state.joint_pos.items():
+            controller = robot.joint_interface.controllers[joint_name]
+            if hasattr(controller, "source_controller"):
+                continue
+            assert controller.command_mode is CommandMode.POSITION
+            assert controller.target.position == pytest.approx(expected_position, abs=1e-2)
+            assert controller.target.velocity is None
+            assert controller.target.effort is None
     finally:
         sim_ctx.close()

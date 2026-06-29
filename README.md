@@ -1,6 +1,12 @@
 # AGXCave
 
-A simulation environment for robotic manipulation tasks, heavy machines, etc using the high fidelity [**AGX Dynamics**](https://www.algoryx.se/technology/) physics engine.
+A robotic learning simulation environment built on [**AGX Dynamics**](https://www.algoryx.se/technology/), supporting both robot manipulation and physics-intensive applications. It is particularly well suited to scenarios involving looped mechanism, accurate frictional contact with stick-slip behaviour, and heavy vehicle interaction with deformable terrain, including navigation and earthmoving.
+
+Create a digital twin using the [OpenPLX physical language](https://openplx.org/) to describe objects, mechanisms, robots, and other articulated systems. Then configure tasks, actions, observations, rewards, terminations, curricula, and data workflows in Python that should feel familiar to Isaac Lab users.
+
+Uses [Gymnasium](https://pypi.org/project/gymnasium/), making it easy to connect AGXCave environments to existing RL libraries, custom training loops, or your own algorithms.
+
+Comes with [stable-baselines3](https://pypi.org/project/stable-baselines3/) and is integrated with LeRobot for data collection and Imitation Learning.
 
 ![AGXCave Overview](docs/figs/agxcave3.svg)
 

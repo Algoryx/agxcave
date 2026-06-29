@@ -21,7 +21,7 @@ class MimicJointController(JointControllerBase):
         signal_alias: str,
         source: JointControllerBase,
     ):
-        super().__init__(cfg, joint, signal_alias)
+        super().__init__(cfg, joint, signal_alias, source.command_mode)
         self.source_controller = source
 
         self.joint.actuator_stiffness = source.joint.actuator_stiffness
@@ -41,11 +41,9 @@ class MimicJointController(JointControllerBase):
         position: float | None = None,
         velocity: float | None = None,
         effort: float | None = None,
-        replace: bool = True,
     ) -> None:
         self.source_controller.set_target(
             position=position,
             velocity=velocity,
             effort=effort,
-            replace=replace,
         )

@@ -72,6 +72,8 @@ def _solve_hover_pose(
     )
     hover_pose_base = hover_pose_world * robot.ref_body.getTransform().inverse()
     seed = [robot.joint_interface.position(joint_name) for joint_name in ARM_JOINTS]
+
+    assert robot.kinematic_chain is not None
     status, joint_positions = robot.kinematic_chain.chain.computeInverseKinematics(hover_pose_base, seed)
     if status != agxModel.KinematicChain.SUCCESS:
         raise RuntimeError(f"Failed to solve Panda hover IK. Status: {status}")

@@ -26,7 +26,6 @@ from agxcave.agxenvs.managers import (
     EventManager,
     TeleoperationManager,
     CurriculumManager,
-    ScriptedControlManager,
 )
 from .manager_based_env_cfg import ManagerBasedEnvCfg
 
@@ -106,11 +105,6 @@ class ManagerBasedEnv(gym.Env):
             logger.info(self.teleoperation_manager)
         else:
             self.teleoperation_manager = None
-        if cfg.scripted_control is not None:
-            self.scripted_control_manager = ScriptedControlManager(cfg.scripted_control, self)
-            logger.info(self.scripted_control_manager)
-        else:
-            self.scripted_control_manager = None
 
         # ────────────────────────────────────────────────────────────────────
         # 2) Internal buffers & counters
@@ -156,7 +150,6 @@ class ManagerBasedEnv(gym.Env):
             "command_manager",
             "curriculum_manager",
             "teleoperation_manager",
-            "scripted_control_manager",
         ]:
             manager_obj = getattr(self, attr_name, None)
             if manager_obj is not None:
@@ -206,10 +199,6 @@ class ManagerBasedEnv(gym.Env):
                 self.extras["log"].update(teleopt_info)
             if self.scene.scene_decorator is not None:
                 self.scene.update(StepContext(info=teleopt_info.get("keybind_info")))
-        if self.scripted_control_manager:
-            scripted_info = self.scripted_control_manager.reset()
-            if scripted_info:
-                self.extras["log"].update(scripted_info)
 
         # 4) Compute initial observation and reward/cost (dt=0.0 indicates "instantaneous" reset)
         self.obs_buf = self.observation_manager.compute()
@@ -238,12 +227,6 @@ class ManagerBasedEnv(gym.Env):
             if action_override is not None:
                 action = action_override
                 action_source = "teleop"
-        if action is None and self.scripted_control_manager is not None:
-            action_override, scripted_info = self.scripted_control_manager.compute()
-            info.update(scripted_info)
-            if action_override is not None:
-                action = action_override
-                action_source = "scripted"
 
         # If no action is provided, we don't need to compute observations, rewards, costs, events
         if action is None:
@@ -305,8 +288,6 @@ class ManagerBasedEnv(gym.Env):
 
         # Check for teleoperation episode termination
         if info.get("teleop_terminate_episode", False):
-            terminated = True
-        if info.get("scripted_control_terminate_episode", False):
             terminated = True
 
         # Reward/cost computations
@@ -405,7 +386,6 @@ class ManagerBasedEnv(gym.Env):
                 "termination_manager",
                 "scene",
                 "teleoperation_manager",
-                "scripted_control_manager",
             ):
                 if hasattr(self, attr):
                     delattr(self, attr)

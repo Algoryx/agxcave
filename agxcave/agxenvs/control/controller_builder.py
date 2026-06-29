@@ -2,10 +2,19 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Iterable
+from openplx.Physics.Signals import (
+    AngularVelocity1DInput,
+    LinearVelocity1DInput,
+    AngleInput,
+    Force1DInput,
+    Torque1DInput,
+    Position1DInput,
+)
 
 from agxcave.agxenvs.control.joint import Joint
 from agxcave.agxenvs.control.signals import Signals
 from .controllers import (
+    CommandMode,
     JointControllerBase,
     ImplicitJointControllerCfg,
     MimicJointControllerCfg,
@@ -34,6 +43,7 @@ def build_controllers(
         signal_alias = find_input_signal_from(signals, joint)
         if signal_alias is None:
             continue
+        command_mode = resolve_command_mode(signals, signal_alias)
 
         controller_cfg = cfg.controllers.get(joint.name)
         if controller_cfg is None:
@@ -53,6 +63,7 @@ def build_controllers(
             controller_cfg,
             joint,
             signal_alias,
+            command_mode,
         )
 
     return _resolve_mimics(controllers, mimic_specs)
@@ -75,6 +86,24 @@ def _resolve_mimics(
         )
 
     return controllers
+
+
+def resolve_command_mode(
+    signals: Signals,
+    signal_alias: str,
+) -> CommandMode:
+    signal = signals.inputs[signal_alias]
+    signal_name = signal.getName().lower()
+
+    if isinstance(signal, (LinearVelocity1DInput, AngularVelocity1DInput)):
+        return CommandMode.VELOCITY
+    if isinstance(signal, (AngleInput, Position1DInput)):
+        return CommandMode.POSITION
+    if isinstance(signal, (Force1DInput, Torque1DInput)):
+        return CommandMode.EFFORT
+
+    signal_type = next(iter(signal.getTypeList()), type(signal).__name__)
+    raise ValueError(f"Unable to resolve command mode from signal {signal_name!r} with type {signal_type}.")
 
 
 def find_input_signal_from(

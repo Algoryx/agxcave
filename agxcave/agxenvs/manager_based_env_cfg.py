@@ -25,7 +25,6 @@ class ManagerBasedEnvCfg:
     commands: object | None = None
     curriculums: object | None = None
     teleoperation: object | None = None
-    scripted_control: object | None = None
     seed: int | None = None
 
     def validate(self):

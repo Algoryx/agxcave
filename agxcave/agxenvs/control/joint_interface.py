@@ -126,29 +126,23 @@ class JointInterface(agxSDK.StepEventListener):
     def set_position_target(
         self,
         target: dict[str, float],
-        *,
-        replace: bool = True,
     ) -> None:
         for name, target_pos in target.items():
-            self.controllers[name].set_target(position=target_pos, replace=replace)
+            self.controllers[name].set_target(position=target_pos)
 
     def set_velocity_target(
         self,
         target: dict[str, float],
-        *,
-        replace: bool = True,
     ) -> None:
         for name, target_vel in target.items():
-            self.controllers[name].set_target(velocity=target_vel, replace=replace)
+            self.controllers[name].set_target(velocity=target_vel)
 
     def set_effort_target(
         self,
         target: dict[str, float],
-        *,
-        replace: bool = True,
     ) -> None:
         for name, target_effort in target.items():
-            self.controllers[name].set_target(effort=target_effort, replace=replace)
+            self.controllers[name].set_target(effort=target_effort)
 
     def lock_joints(
         self,

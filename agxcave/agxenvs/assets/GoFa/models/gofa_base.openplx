@@ -18,6 +18,10 @@ GoFaNoTool is gofa_basic.gofa:
         connector is Physics3D.Interactions.MateConnector:
             main_axis: Math.Vec3.X_AXIS()
             normal: -Math.Vec3.Y_AXIS()
+        ee_frame is Physics3D.Interactions.MateConnector:
+            .agx_observer_frame: true
+            main_axis: Math.Vec3.X_AXIS()
+            normal: -Math.Vec3.Y_AXIS()
 
     joint1 is Robotics.Joints.HingeJoint:
         links: []
@@ -120,3 +124,20 @@ trait GoFaTorqueControl:
         joint4_torque_input is Physics.Signals.Input: joint4.actuator.torque_input
         joint5_torque_input is Physics.Signals.Input: joint5.actuator.torque_input
         joint6_torque_input is Physics.Signals.Input: joint6.actuator.torque_input
+
+
+trait GoFaPositionControl:
+    joint1 becomes Robotics.Joints.PositionHingeJoint
+    joint2 becomes Robotics.Joints.PositionHingeJoint
+    joint3 becomes Robotics.Joints.PositionHingeJoint
+    joint4 becomes Robotics.Joints.PositionHingeJoint
+    joint5 becomes Robotics.Joints.PositionHingeJoint
+    joint6 becomes Robotics.Joints.PositionHingeJoint
+
+    signal_interface:
+        joint1_input is Physics.Signals.Input: joint1.actuator.target_angle_input
+        joint2_input is Physics.Signals.Input: joint2.actuator.target_angle_input
+        joint3_input is Physics.Signals.Input: joint3.actuator.target_angle_input
+        joint4_input is Physics.Signals.Input: joint4.actuator.target_angle_input
+        joint5_input is Physics.Signals.Input: joint5.actuator.target_angle_input
+        joint6_input is Physics.Signals.Input: joint6.actuator.target_angle_input
