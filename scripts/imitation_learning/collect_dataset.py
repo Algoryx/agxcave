@@ -6,7 +6,8 @@ from __future__ import annotations
 
 import argparse
 import logging
-from typing import Any, TypeAlias, get_args
+from collections.abc import Callable
+from typing import Any, get_args
 from pathlib import Path
 import os
 
@@ -103,9 +104,7 @@ class _PolicyObservationEnv(gym.Env):
         self.observation_space = observation_space
         self.action_space = action_space
 
-    def reset(
-        self, *, seed: int | None = None, options: dict[str, Any] | None = None
-    ) -> tuple[Any, dict[str, Any]]:
+    def reset(self, *, seed: int | None = None, options: dict[str, Any] | None = None) -> tuple[Any, dict[str, Any]]:
         super().reset(seed=seed)
         return _dummy_observation(self.observation_space), {}
 
@@ -161,13 +160,6 @@ class _PolicyObservationAdapter(EpisodeStatsWrapper):
         return self.observation(self.observation_manager.compute())
 
 
-def create_policy_observation_adapter(policy_task: str, base_env: gym.Env) -> _PolicyObservationAdapter:
-    policy_cfg = parse_env_cfg(policy_task, device="cpu", headless=False)
-    policy_obs_manager = ObservationManager(policy_cfg.observations, base_env.unwrapped)
-    policy_action_manager = ActionManager(policy_cfg, base_env.unwrapped)
-    return _PolicyObservationAdapter(base_env, policy_obs_manager)
-
-
 def load_sb3_model_from_path(
     task_name: str, load_run: str, checkpoint: str, device: str, policy_obs_adapter: _PolicyObservationAdapter
 ) -> tuple[BaseAlgorithm, VecNormalize | None]:
@@ -216,6 +208,52 @@ def load_sb3_model_from_path(
     return model, vec_normalize
 
 
+def load_policy(args: argparse.Namespace, base_env: gym.Env) -> Callable[[Any], Any]:
+    if args.load_run is None:
+        raise ValueError(
+            "--control policy requires --load_run so the SB3 checkpoint can be loaded. "
+            "Pass the run timestamp under logs/sb3/<policy-task-folder>/, for example "
+            "--load_run 2025-09-01_10-31-06."
+        )
+
+    policy_task = args.policy_task if args.policy_task is not None else args.task
+    policy_cfg = parse_env_cfg(policy_task, device="cpu", headless=False)
+
+    policy_action_manager = ActionManager(policy_cfg.actions, base_env.unwrapped)
+    policy_action_space = policy_action_manager.space
+    base_env_action_space = base_env.unwrapped.action_space
+    if policy_action_space != base_env_action_space:
+        raise ValueError(
+            "The policy action space must match the collection environment action space. "
+            f"--task {args.task!r} uses {base_env_action_space}; "
+            f"--policy_task {policy_task!r} uses {policy_action_space}. "
+            "Choose a policy trained with the same action configuration, or pass a compatible "
+            "--policy_task."
+        )
+
+    policy_obs_manager = ObservationManager(policy_cfg.observations, base_env.unwrapped)
+    policy_obs_adapter = _PolicyObservationAdapter(base_env, policy_obs_manager)
+
+    model, vec_normalize = load_sb3_model_from_path(
+        task_name=policy_task,
+        load_run=args.load_run,
+        checkpoint=args.checkpoint,
+        policy_obs_adapter=policy_obs_adapter,
+        device=args.device,
+    )
+
+    def _policy(obs: Any) -> Any:
+        policy_obs = policy_obs_adapter.compute()
+        if vec_normalize is not None:
+            policy_obs_space = policy_obs_adapter.observation_space
+            normalized_obs = vec_normalize.normalize_obs(_batch_observation(policy_obs, policy_obs_space))
+            policy_obs = _unbatch_observation(normalized_obs, policy_obs_space)
+        action, _states = model.predict(policy_obs, deterministic=args.deterministic_policy)
+        return action
+
+    return _policy
+
+
 def main() -> None:
     args = build_parser().parse_args()
     logging.basicConfig(
@@ -255,28 +293,7 @@ def main() -> None:
     )
 
     if args.control == "policy":
-        if args.load_run is None:
-            raise ValueError("You need to set --load_run for --control 'policy'")
-        policy_task = args.policy_task if args.policy_task is not None else args.task
-        policy_obs_adapter = create_policy_observation_adapter(policy_task, base_env)
-        model, vec_normalize = load_sb3_model_from_path(
-            task_name=policy_task,
-            load_run=args.load_run,
-            checkpoint=args.checkpoint,
-            policy_obs_adapter=policy_obs_adapter,
-            device=args.device,
-        )
-
-        def _policy(obs):
-            policy_obs = policy_obs_adapter.compute()
-            if vec_normalize is not None:
-                policy_obs_space = policy_obs_adapter.observation_space
-                normalized_obs = vec_normalize.normalize_obs(_batch_observation(policy_obs, policy_obs_space))
-                policy_obs = _unbatch_observation(normalized_obs, policy_obs_space)
-            action, _states = model.predict(policy_obs, deterministic=args.deterministic_policy)
-            return action
-
-        policy = _policy
+        policy = load_policy(args, base_env)
     else:
         policy = None
 
