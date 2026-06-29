@@ -43,7 +43,7 @@ class Articulation(AssetBase):
     _bodies: list
     _body_transforms: list
     _assembly_transform: agx.AffineMatrix4x4
-    kinematic_chain: KinematicChain | None
+    _kinematic_chain: KinematicChain | None
 
     def __init__(self, cfg: ArticulationCfg):
         super().__init__(cfg)
@@ -60,9 +60,9 @@ class Articulation(AssetBase):
         # Joint interface handles all the actuated joints and their signals
         self.joint_interface = JointInterface(self)
 
-        self.kinematic_chain = None
+        self._kinematic_chain = None
         if cfg.kinematic_chain is not None:
-            self.kinematic_chain = KinematicChain(self, cfg.kinematic_chain)
+            self._kinematic_chain = KinematicChain(self, cfg.kinematic_chain)
 
         # Cache constraints, bodies and transforms
         self._bodies = self._collect_bodies()
@@ -106,7 +106,17 @@ class Articulation(AssetBase):
     def assembly(self) -> agxSDK.Assembly:
         return self._assembly
 
+    @property
+    def kinematic_chain(self) -> KinematicChain:
+        if self._kinematic_chain is None:
+            raise RuntimeError("Articulation does not have a kinematic chain configured.")
+        return self._kinematic_chain
+
     def get_rigid_body(self, name: str) -> agx.RigidBody:
+        """
+        Returns the rigid body with name relative to articulation
+        throws if body cannot be found
+        """
         full_name = f"{self.cfg.model_name}.{name}"
         body: agx.RigidBody | None = self._assembly.getRigidBody(full_name)  # type: ignore
         if body is None:
