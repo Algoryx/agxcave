@@ -18,3 +18,14 @@ gym.register(
         "saferl_cfg_entry_point": f"{LIFT_CONFIG}.agents.saferl_ppo_cfg:BasePPORunnerCfg",
     },
 )
+
+gym.register(
+    id=agxcave_task_id("Lift-Cube-Franka-Vision", version=0),
+    entry_point="agxcave.agxenvs:ManagerBasedEnv",
+    disable_env_checker=True,
+    kwargs={
+        "env_cfg_entry_point": f"{LIFT_CONFIG}.lift_vision_cfg:FrankaCubeLiftVisionEnvCfg",
+        "sb3_cfg_entry_point": f"{LIFT_CONFIG}.agents:sb3_ppo_cfg.yaml",
+        "saferl_cfg_entry_point": f"{LIFT_CONFIG}.agents.saferl_ppo_cfg:BasePPORunnerCfg",
+    },
+)
