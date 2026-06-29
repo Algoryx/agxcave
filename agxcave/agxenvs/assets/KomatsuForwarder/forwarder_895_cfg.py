@@ -41,12 +41,6 @@ class KomatsuForwarderCfg(ArticulationCfg):
 
     # Use implicit controllers for all actuated joints by default.
     controllers: dict = {}
-    relaxed = RelaxedCfg(
-        bodies=(
-            RelaxedBodyCfg(body="FrontFrame"),
-            RelaxedBodyCfg(body="RearFrame"),
-        ),
-    )
-
+    relaxed = RelaxedCfg() # Use reference_body_name for relaxation
 
 KOMATSU_FORWARDER_CFG = KomatsuForwarderCfg()
