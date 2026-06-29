@@ -21,7 +21,7 @@ gym.register(
 )
 
 gym.register(
-    id=agxcave_task_id("Lift-Cube-GoFa-Position-Vision", version=0),
+    id=agxcave_task_id("Lift-Cube-GoFa-Vision", version=0),
     entry_point="agxcave.agxenvs:ManagerBasedEnv",
     disable_env_checker=True,
     kwargs={
