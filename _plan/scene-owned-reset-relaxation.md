@@ -35,8 +35,9 @@ episode-specific reset events, then relax the reset state through
      `getattr(...)` in the scene.
    - Keep hooks optional so rigid bodies, sensors, terrain, and simple assets do
      not need boilerplate.
-   - Treat prepare/finalize without status, `RelaxedCfg`, or an explicit
-     migration hint as a configuration error.
+   - If an asset has prepare/finalize hooks but relaxation is disabled, warn
+     and skip the asset so relaxation can be temporarily shut off.
+   - Treat enabled relaxation without a status source as a configuration error.
    - Keep any fixed-step hint only as a temporary migration fallback.
 
 3. Add default body-velocity status helpers.

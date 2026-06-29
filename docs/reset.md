@@ -249,6 +249,9 @@ The asset hooks should separate mechanics from convergence:
 - An asset that needs prepare/finalize behavior should also provide a status
   hook or `RelaxedCfg`; otherwise the scene can step centrally but cannot know
   when that asset has settled.
+- If relaxation is disabled for an asset that still defines prepare/finalize
+  hooks, the scene logs a warning and skips the asset. This keeps
+  `RelaxedCfg(enabled=False)` useful as a temporary off-switch.
 
 A generic velocity-based relaxed configuration is a useful first criterion for
 assets whose relevant AGX bodies can be named:

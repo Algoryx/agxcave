@@ -119,7 +119,7 @@ class KomatsuExcavatorCfg(ArticulationCfg):
         end_body="Bucket",
     )
 
-    relaxed = RelaxedCfg() # Use reference_body_name for relaxation
+    relaxed = RelaxedCfg()  # Use reference_body_name for relaxation
 
     # Polynomial coefficients for kinematic mapping from hinge angle -> prismatic position.
     # Only active when use_kinematic_mapping is true and model is PrismaticVelocityExcavator.

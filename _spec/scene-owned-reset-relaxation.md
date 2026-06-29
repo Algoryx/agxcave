@@ -229,10 +229,12 @@ Hook requirements:
 - `finalize_reset_relaxation()` must tolerate being called after a partial
   preparation failure.
 - `reset_relaxation_status()` must report only the asset's own state.
-- Any asset that needs `prepare_reset_relaxation()` or
-  `finalize_reset_relaxation()` must also provide `reset_relaxation_status()`,
+- An asset with enabled relaxation must provide `reset_relaxation_status()`,
   `RelaxedCfg`, or an explicit temporary fixed-step migration hint. Otherwise
   the scene has no defensible way to decide when that asset has settled.
+- If an asset keeps `prepare_reset_relaxation()` or
+  `finalize_reset_relaxation()` hooks while relaxation is disabled, the scene
+  warns and skips that asset.
 - Assets with `RelaxedCfg` should implement the default velocity-based check by
   resolving configured bodies, or their asset-local default body when the list
   is empty, and testing linear and angular velocity against the configured

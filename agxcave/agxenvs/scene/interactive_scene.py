@@ -206,10 +206,12 @@ class InteractiveScene:
             if not relaxed_enabled and not has_lifecycle_hook and not has_custom_status:
                 continue
             if has_lifecycle_hook and not relaxed_enabled and not has_custom_status:
-                raise RuntimeError(
-                    f"Asset '{name}' defines reset relaxation lifecycle hooks but no enabled RelaxedCfg "
-                    "or asset-specific reset_relaxation_status()."
+                logger.warning(
+                    "Asset '%s' defines reset relaxation lifecycle hooks but RelaxedCfg is disabled; "
+                    "skipping reset relaxation for this asset.",
+                    name,
                 )
+                continue
             if not callable(status_fn):
                 raise RuntimeError(f"Asset '{name}' participates in reset relaxation but has no status hook.")
 

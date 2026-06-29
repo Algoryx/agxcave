@@ -161,6 +161,39 @@ def test_interactive_scene_post_reset_relaxation_resets_timestamp_when_disabled(
     assert sim.timestamp == 0.0
 
 
+def test_interactive_scene_post_reset_relaxation_skips_disabled_asset_with_lifecycle_hooks(caplog):
+    calls: list[str] = []
+
+    class Sim:
+        def setTimeStamp(self, _timestamp: float):
+            return None
+
+        def stepForward(self):
+            calls.append("step")
+
+    class Asset:
+        cfg = SimpleNamespace(relaxed=RelaxedCfg(enabled=False))
+
+        def prepare_reset_relaxation(self):
+            calls.append("prepare")
+
+        def finalize_reset_relaxation(self):
+            calls.append("finalize")
+
+    scene = InteractiveScene.__new__(InteractiveScene)
+    scene.cfg = SimpleNamespace(reset_relaxation=ResetRelaxationCfg(max_steps=5))
+    scene.sim = Sim()
+    scene.assets = {"asset": Asset()}
+
+    with caplog.at_level(logging.WARNING, logger="agxcave.agxenvs.scene.interactive_scene"):
+        result = scene.post_reset_relaxation()
+
+    assert result.reason == "no_participants"
+    assert result.steps == 0
+    assert calls == []
+    assert "RelaxedCfg is disabled; skipping reset relaxation for this asset" in caplog.text
+
+
 def test_interactive_scene_post_reset_relaxation_logs_at_configured_interval(caplog):
     class Sim:
         def setTimeStamp(self, _timestamp: float):
