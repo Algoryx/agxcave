@@ -6,7 +6,7 @@ import torch
 from agxcave.agxenvs.utils.configclass import configclass
 from agxcave.agxenvs.scene.gravity_cfg import UniformGravityFieldCfg
 from agxcave.agxenvs.scene import InteractiveSceneCfg, InteractiveScene
-from agxcave.agxenvs.reset_relaxation import RelaxedCfg, ResetRelaxationCfg, ResetRelaxationStatus
+from agxcave.agxenvs.reset_relaxation import RelaxedBodyCfg, RelaxedCfg, ResetRelaxationCfg, ResetRelaxationStatus
 from agxcave.agxenvs import ManagerBasedEnv
 from agxcave.agxenvs.assets.articulation import Articulation
 from agxcave.agxenvs.assets.KomatsuExcavator.komatsu_excavator import KomatsuExcavator
@@ -401,6 +401,42 @@ def test_articulation_relaxation_defaults_to_reference_body(monkeypatch: pytest.
 
     assert status.relaxed is True
     assert captured_body_names == ["ReferenceBody"]
+
+
+def test_articulation_relaxation_uses_explicit_relaxed_bodies(monkeypatch: pytest.MonkeyPatch):
+    captured_body_cfgs: list[tuple[str, float, float]] = []
+
+    def fake_velocity_status_for_bodies(*, name, body_cfgs, body_getter):
+        captured_body_cfgs.extend(
+            (body_cfg.body, body_cfg.max_linear_velocity, body_cfg.max_angular_velocity) for body_cfg in body_cfgs
+        )
+        return ResetRelaxationStatus(relaxed=True, name=name)
+
+    monkeypatch.setattr(
+        "agxcave.agxenvs.assets.articulation.velocity_status_for_bodies",
+        fake_velocity_status_for_bodies,
+    )
+
+    articulation = Articulation.__new__(Articulation)
+    articulation.cfg = SimpleNamespace(
+        relaxed=RelaxedCfg(
+            bodies=(
+                RelaxedBodyCfg(body="FrontFrame", max_linear_velocity=0.1, max_angular_velocity=0.2),
+                RelaxedBodyCfg(body="RearFrame", max_linear_velocity=0.3, max_angular_velocity=0.4),
+            )
+        ),
+        reference_body_name="ReferenceBody",
+        name=None,
+        model_name="Model",
+    )
+
+    status = articulation.reset_relaxation_status()
+
+    assert status.relaxed is True
+    assert captured_body_cfgs == [
+        ("FrontFrame", 0.1, 0.2),
+        ("RearFrame", 0.3, 0.4),
+    ]
 
 
 @pytest.mark.parametrize("asset_cls", [KomatsuExcavator, Forwarder895])

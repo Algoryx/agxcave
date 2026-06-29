@@ -141,12 +141,7 @@ class RigidBody(AssetBase, ABC):
         return self._body
 
     def _relaxation_body_name(self) -> str:
-        get_name = getattr(self._body, "getName", None)
-        if callable(get_name):
-            name = get_name()
-            if name:
-                return str(name)
-        return self.cfg.name or "body"
+        return str(self._body.getName())
 
     @property
     def body(self) -> agx.RigidBody:
