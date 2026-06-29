@@ -4,6 +4,7 @@
   - Refactored articulated-asset initialization and reset to centralize shared logic in `Articulation`.
   - Simplified robot assets such as Franka by removing duplicated asset-specific setup.
   - Improved controller reset handling after initial joint pose setup.
+  - Add a task-space position action using kinematic-chain IK, with absolute and relative base-frame commands.
 
 0.1.12:
   - Fix bug in tutorial
