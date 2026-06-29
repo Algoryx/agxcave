@@ -142,14 +142,8 @@ class Articulation(AssetBase):
         return velocity_status_for_bodies(
             name=self.cfg.name or self.cfg.model_name,
             body_cfgs=body_cfgs,
-            body_getter=self._get_relaxation_body,
+            body_getter=self.get_rigid_body,
         )
-
-    def _get_relaxation_body(self, name: str) -> agx.RigidBody:
-        body = self._assembly.getRigidBody(name)  # type: ignore
-        if body is not None:
-            return body
-        return self.get_rigid_body(name)
 
     def set_root_pose(
         self,
