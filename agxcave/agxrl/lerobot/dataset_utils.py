@@ -200,6 +200,7 @@ def create_env(
     task: str,
     control: ControlMode,
     teleop_device: str | None = None,
+    headless: bool = False,
     agx_args: list[str] | None = None,
     clear_screen_text: bool = True,
     keep_only_max_steps: bool = True,
@@ -210,7 +211,7 @@ def create_env(
     Assumes the task registers a teleoperation config entry point.
     """
     logger.info("Creating environment: %s", task)
-    cfg = parse_env_cfg(task, device="cpu", headless=False)
+    cfg = parse_env_cfg(task, device="cpu", headless=headless)
 
     if control == "human":
         if teleop_device is None:

@@ -62,6 +62,7 @@ def build_parser() -> argparse.ArgumentParser:
         default="error",
         help="What to do if <dataset_root>/<dataset_id> already exists.",
     )
+    p.add_argument("--headless", action="store_true", default=False, help="Run simulation(s) headless")
     p.add_argument("--robot_type", default="agx_excavator")
     p.add_argument("--task_name", default="excavation_demo")
     p.add_argument("--control", default="human", choices=get_args(ControlMode))
@@ -209,7 +210,7 @@ def load_policy(args: argparse.Namespace, base_env: gym.Env) -> Callable[[Any], 
         )
 
     policy_task = args.policy_task if args.policy_task is not None else args.task
-    policy_cfg = parse_env_cfg(policy_task, device="cpu", headless=False)
+    policy_cfg = parse_env_cfg(policy_task, device="cpu", headless=True)
 
     policy_action_manager = ActionManager(policy_cfg.actions, base_env.unwrapped)
     policy_action_space = policy_action_manager.space
@@ -253,7 +254,11 @@ def main() -> None:
         format="%(asctime)s | %(levelname)-8s | %(name)s | %(message)s",
         force=True,
     )
-    logger = logging.getLogger(__name__)
+
+    if args.control == "human" and args.headless:
+        raise ValueError(
+        "Teleoperation requires a visible simulation window. Remove --headless to enable teleoperation."
+    )
 
     out_root = ensure_output_path(args.dataset_root, args.dataset_id, on_exist=args.on_exist)
 
@@ -262,6 +267,7 @@ def main() -> None:
         args.task,
         args.control,
         args.teleop_device,
+        headless=args.headless,
         agx_args=args.agx_args,
         clear_screen_text=True,
         keep_only_max_steps=True,
