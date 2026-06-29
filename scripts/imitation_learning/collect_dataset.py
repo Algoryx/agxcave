@@ -6,7 +6,7 @@ from __future__ import annotations
 
 import argparse
 import logging
-from typing import Any, get_args
+from typing import Any, TypeAlias, get_args
 from pathlib import Path
 import os
 
@@ -16,6 +16,9 @@ from stable_baselines3 import PPO
 from stable_baselines3.common.base_class import BaseAlgorithm
 from stable_baselines3.common.vec_env import DummyVecEnv, VecNormalize
 
+from agxcave.agxenvs.managers.observation_manager import ObservationManager
+from agxcave.agxenvs.managers.action_manager import ActionManager
+from agxcave.agxenvs.utils.parse_cfg import parse_env_cfg
 from agxcave.agxrl.sb3.wrappers import EpisodeStatsWrapper
 from agxcave.agxrl.lerobot.collectors import LeRobotCollector, ControlMode
 from agxcave.agxrl.lerobot.dataset_utils import (
@@ -62,6 +65,11 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--device", type=str, default="cpu", choices=["cpu", "cuda"], help="Device to run on")
     p.add_argument("--load_run", type=str, required=False, help="Run timestamp (e.g., 2025-09-01_10-31-06)")
     p.add_argument(
+        "--policy_task",
+        default=None,
+        help="Task whose observation space and checkpoint folder should be used for policy actions.",
+    )
+    p.add_argument(
         "--checkpoint",
         type=str,
         default=None,
@@ -95,12 +103,23 @@ class _PolicyObservationEnv(gym.Env):
         self.observation_space = observation_space
         self.action_space = action_space
 
-    def reset(self, *, seed: int | None = None, options: dict[str, Any] | None = None) -> tuple[Any, dict[str, Any]]:
+    def reset(
+        self, *, seed: int | None = None, options: dict[str, Any] | None = None
+    ) -> tuple[Any, dict[str, Any]]:
         super().reset(seed=seed)
         return _dummy_observation(self.observation_space), {}
 
     def step(self, action: Any) -> tuple[Any, float, bool, bool, dict[str, Any]]:
         return _dummy_observation(self.observation_space), 0.0, False, False, {}
+
+
+class _ObservationManagerEnv(gym.Env):
+    """Minimal env exposing an observation manager's space to EpisodeStatsWrapper."""
+
+    def __init__(self, observation_manager: ObservationManager, action_space: gym.Space) -> None:
+        super().__init__()
+        self.observation_space = observation_manager.space
+        self.action_space = action_space
 
 
 def _dummy_observation(space: gym.Space) -> Any:
@@ -115,6 +134,8 @@ def _batch_observation(obs: Any, space: gym.Space) -> Any:
     if isinstance(space, gym.spaces.Box):
         return np.asarray(obs)[np.newaxis, ...]
     if isinstance(space, gym.spaces.Dict):
+        if not isinstance(obs, dict):
+            raise TypeError("Expected a dict observation for Dict observation space.")
         return {key: _batch_observation(obs[key], subspace) for key, subspace in space.spaces.items()}
     raise TypeError(f"Unsupported policy observation space: {type(space).__name__}")
 
@@ -123,13 +144,33 @@ def _unbatch_observation(obs: Any, space: gym.Space) -> Any:
     if isinstance(space, gym.spaces.Box):
         return np.asarray(obs)[0]
     if isinstance(space, gym.spaces.Dict):
+        if not isinstance(obs, dict):
+            raise TypeError("Expected a dict observation for Dict observation space.")
         return {key: _unbatch_observation(obs[key], subspace) for key, subspace in space.spaces.items()}
     raise TypeError(f"Unsupported policy observation space: {type(space).__name__}")
 
 
+class _PolicyObservationAdapter(EpisodeStatsWrapper):
+    """Apply EpisodeStatsWrapper observation handling to a standalone observation manager."""
+
+    def __init__(self, env: gym.Env, observation_manager: ObservationManager) -> None:
+        self.observation_manager = observation_manager
+        super().__init__(_ObservationManagerEnv(observation_manager, env.action_space))
+
+    def compute(self) -> Any:
+        return self.observation(self.observation_manager.compute())
+
+
+def create_policy_observation_adapter(policy_task: str, base_env: gym.Env) -> _PolicyObservationAdapter:
+    policy_cfg = parse_env_cfg(policy_task, device="cpu", headless=False)
+    policy_obs_manager = ObservationManager(policy_cfg.observations, base_env.unwrapped)
+    policy_action_manager = ActionManager(policy_cfg, base_env.unwrapped)
+    return _PolicyObservationAdapter(base_env, policy_obs_manager)
+
+
 def load_sb3_model_from_path(
-    task_name: str, load_run: str, checkpoint: str, device: str, base_env
-) -> tuple[BaseAlgorithm, VecNormalize | None, EpisodeStatsWrapper]:
+    task_name: str, load_run: str, checkpoint: str, device: str, policy_obs_adapter: _PolicyObservationAdapter
+) -> tuple[BaseAlgorithm, VecNormalize | None]:
     # Construct paths from simplified arguments
     folder_name = task_name_to_folder(task_name)
     run_dir = os.path.join("logs/sb3", folder_name, load_run)
@@ -157,7 +198,6 @@ def load_sb3_model_from_path(
     else:
         print(f"No VecNormalize file found for {model_type}. Evaluation will not be normalized.")
 
-    policy_obs_adapter = EpisodeStatsWrapper(base_env)
     vec_normalize = None
     if use_normalize:
         vec_env = DummyVecEnv(
@@ -173,7 +213,7 @@ def load_sb3_model_from_path(
         vec_normalize.norm_reward = False
 
     model = PPO.load(checkpoint_path, device=device)
-    return model, vec_normalize, policy_obs_adapter
+    return model, vec_normalize
 
 
 def main() -> None:
@@ -217,16 +257,18 @@ def main() -> None:
     if args.control == "policy":
         if args.load_run is None:
             raise ValueError("You need to set --load_run for --control 'policy'")
-        model, vec_normalize, policy_obs_adapter = load_sb3_model_from_path(
-            task_name=args.task,
+        policy_task = args.policy_task if args.policy_task is not None else args.task
+        policy_obs_adapter = create_policy_observation_adapter(policy_task, base_env)
+        model, vec_normalize = load_sb3_model_from_path(
+            task_name=policy_task,
             load_run=args.load_run,
             checkpoint=args.checkpoint,
-            base_env=base_env,
+            policy_obs_adapter=policy_obs_adapter,
             device=args.device,
         )
 
         def _policy(obs):
-            policy_obs = policy_obs_adapter.observation(obs)
+            policy_obs = policy_obs_adapter.compute()
             if vec_normalize is not None:
                 policy_obs_space = policy_obs_adapter.observation_space
                 normalized_obs = vec_normalize.normalize_obs(_batch_observation(policy_obs, policy_obs_space))
