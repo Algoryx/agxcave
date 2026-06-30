@@ -113,14 +113,14 @@ def post_reset_relaxation(self) -> ResetRelaxationResult:
 
 The method:
 
-1. Collects relaxation participants from scene assets.
-2. Calls `prepare_reset_relaxation()` on participants that implement it.
+1. Collects relaxation participants from scene assets (all assets with `relaxation.enabled=True`).
+2. Calls `prepare_reset_relaxation()` on each participant.
 3. Determines the maximum step budget.
 4. Steps the simulation centrally with `self.sim.stepForward()`.
 5. Collects relaxation status from participating assets after each step.
 6. Stops after all required participants have reported relaxed for the required
    number of consecutive stable steps.
-7. Calls `finalize_reset_relaxation()` on participants that implement it.
+7. Calls `finalize_reset_relaxation()` on each participant.
 8. Returns a small result object for logging and tests.
 
 Suggested status and result shape:
@@ -158,6 +158,9 @@ class ResetRelaxationCfg:
     max_steps: int = 120
     stable_steps: int = 3
     fail_on_unstable: bool = True
+
+    def __post_init__(self):
+        # max_steps >= 0, stable_steps >= 1, log_every_n_steps >= 0 enforced here
 
 
 @configclass
@@ -220,21 +223,30 @@ velocity criteria are available.
 ## Asset Hook API
 
 `AssetBase` owns the reset relaxation hook contract because `AssetBaseCfg` owns
-`RelaxationCfg`. Base implementations provide no-op lifecycle hooks and a status
-method that concrete asset classes override when they support relaxation.
+`RelaxationCfg`. `prepare_reset_relaxation()` and `finalize_reset_relaxation()`
+are no-ops in the base. `reset_relaxation_status()` raises `NotImplementedError`
+in the base; any asset with `relaxation.enabled=True` must override it or inherit
+a concrete implementation. `AssetBase` also provides a protected helper
+`_velocity_relaxation_status(default_body_name, body_getter)` that implements the
+common velocity-check pattern; `RigidBody` and `Articulation` both delegate to it.
 
 Required base contract:
 
 ```python
 class AssetBase:
     def prepare_reset_relaxation(self) -> None:
-        ...
+        pass  # no-op; override to lock motors, clear forces, etc.
 
     def reset_relaxation_status(self) -> ResetRelaxationStatus:
-        ...
+        raise NotImplementedError  # must override when relaxation.enabled=True
 
     def finalize_reset_relaxation(self) -> None:
-        ...
+        pass  # no-op; override to unlock motors, restore actuator settings, etc.
+
+    def _velocity_relaxation_status(
+        self, default_body_name: str, body_getter
+    ) -> ResetRelaxationStatus:
+        ...  # shared velocity-threshold check used by RigidBody and Articulation
 ```
 
 Hook requirements:
@@ -244,13 +256,10 @@ Hook requirements:
 - `finalize_reset_relaxation()` must tolerate being called after a partial
   preparation failure.
 - `reset_relaxation_status()` must report only the asset's own state.
-- An asset with enabled relaxation must override
-  `reset_relaxation_status()` or inherit a concrete asset implementation that
-  provides it. Otherwise the scene has no defensible way to decide when that
-  asset has settled.
-- If an asset keeps `prepare_reset_relaxation()` or
-  `finalize_reset_relaxation()` hooks while relaxation is disabled, the scene
-  warns and skips that asset.
+- An asset with enabled relaxation must override `reset_relaxation_status()` or
+  inherit a concrete implementation. Calling the base raises `NotImplementedError`
+  and propagates through the scene's relaxation loop.
+- Disabled assets are silently skipped; no warning is emitted.
 - Assets with `RelaxationCfg` should implement the default velocity-based check by
   resolving configured bodies, or their asset-local default body when the list
   is empty, and testing linear and angular velocity against the configured

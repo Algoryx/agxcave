@@ -30,25 +30,24 @@ episode-specific reset events, then relax the reset state through
    - Treat `max_steps` as a safety budget, not as the definition of relaxed.
 
 2. Add optional asset relaxation hooks.
-   - Support `prepare_reset_relaxation()`,
-     `reset_relaxation_status()`, and `finalize_reset_relaxation()` on
-     `AssetBase`.
-   - Keep hooks optional so rigid bodies, sensors, terrain, and simple assets do
-     not need boilerplate beyond the base defaults.
-   - Let the scene identify participants from `RelaxationCfg` and asset overrides,
-     then call the `AssetBase` relaxation contract directly.
-   - If an asset has prepare/finalize hooks but relaxation is disabled, warn
-     and skip the asset so relaxation can be temporarily shut off.
-   - Treat enabled relaxation without a status source as a configuration error.
+   - Add `prepare_reset_relaxation()`, `reset_relaxation_status()`, and
+     `finalize_reset_relaxation()` to `AssetBase`. Prepare and finalize are
+     no-ops; `reset_relaxation_status` raises `NotImplementedError`.
+   - The scene identifies participants solely by `relaxation.enabled=True`;
+     disabled assets are silently skipped.
+   - An asset with `relaxation.enabled=True` that does not override
+     `reset_relaxation_status()` will raise `NotImplementedError` when the scene
+     calls it during the relaxation loop.
    - Keep any fixed-step hint only as a temporary migration fallback.
 
 3. Add default body-velocity status helpers.
-   - For `RigidBody`, evaluate `RelaxationCfg.bodies` or the asset body itself
-     against linear and angular velocity thresholds.
-   - For `Articulation`, evaluate `RelaxationCfg.bodies` when provided; otherwise
-     evaluate the configured `reference_body_name`.
-   - Resolve articulation body names inside the assembly and evaluate
-     `getVelocity()` and `getAngularVelocity()`.
+   - Add `_velocity_relaxation_status(default_body_name, body_getter)` to
+     `AssetBase` — the shared pattern of building `body_cfgs` with a fallback
+     and calling `velocity_status_for_bodies`.
+   - `RigidBody.reset_relaxation_status` delegates to it with the AGX body name
+     and its own body getter.
+   - `Articulation.reset_relaxation_status` delegates to it with
+     `reference_body_name` and `get_rigid_body`.
    - Return a status with failing body names and measured velocities when an
      asset is not relaxed.
    - Let assets opt out with `RelaxationCfg(enabled=False)`.

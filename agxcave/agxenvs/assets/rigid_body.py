@@ -128,9 +128,6 @@ class RigidBody(AssetBase, ABC):
             raise RuntimeError(f"Rigid body assets only supports relaxation of themselves, i.e. '{name}' should be changed to '{self._body.getName()}'.")
         return self._body
 
-    def _relaxation_body_name(self) -> str:
-        return str(self._body.getName())
-
     @property
     def body(self) -> agx.RigidBody:
         return self._body
