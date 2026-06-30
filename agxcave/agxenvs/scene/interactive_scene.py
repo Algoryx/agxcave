@@ -125,9 +125,7 @@ class InteractiveScene:
 
         logger.debug("Resetting InteractiveScene...")
         for asset in self.assets.values():
-            reset_fn = getattr(asset, "reset", None)
-            if callable(reset_fn):
-                reset_fn()
+            asset.reset()
 
         for sensor in self.sensors.values():
             reset_fn = getattr(sensor, "reset", None)

@@ -56,6 +56,10 @@ class AssetBase(ABC):
         )
         return agx.AffineMatrix4x4(rot, pos)
 
+    @abstractmethod
+    def reset(self):
+        """Reset this asset"""
+
     def prepare_reset_relaxation(self) -> None:
         """
          Prepare this asset for scene-owned reset relaxation.
