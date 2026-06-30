@@ -9,6 +9,7 @@ from __future__ import annotations
 from typing import Any, Dict, Literal, TYPE_CHECKING
 import logging
 import shutil
+import tempfile
 import importlib
 from pathlib import Path
 from dataclasses import fields
@@ -16,6 +17,7 @@ from dataclasses import fields
 import gymnasium as gym
 import numpy as np
 from lerobot.datasets.lerobot_dataset import LeRobotDataset
+from lerobot.datasets.dataset_tools import merge_datasets
 from lerobot.utils.constants import OBS_STR, ACTION
 
 from agxcave.agxenvs.utils.parse_cfg import parse_env_cfg
@@ -267,3 +269,50 @@ def create_or_open_dataset(
         image_writer_threads=image_writer_threads,
         batch_encoding_size=batch_encoding_size,
     )
+
+
+def merge_into_output_dataset(
+    output_root: Path,
+    repo_id: str,
+    datasets: list[LeRobotDataset],
+    on_exist: WriteMode = "error",
+    concatenate_data: bool = True,
+    concatenate_videos: bool = True,
+) -> LeRobotDataset:
+    """Merge datasets into the output dataset.
+
+    Creates a new output dataset by merging the provided datasets. If
+    ``append_existing`` is ``True``, the existing output dataset is first
+    included in the merge, effectively appending the new data to it. The merge
+    is performed in a temporary staging directory before replacing the original
+    dataset.
+    """
+
+    append_existing = on_exist == "append" and output_root.exists()
+
+    if append_existing:
+        with tempfile.TemporaryDirectory(prefix=f"{output_root.name}_aggregate_", dir=output_root.parent) as staging_dir:
+            staging_root = Path(staging_dir) / output_root.name
+            existing_dataset = LeRobotDataset(
+                repo_id=repo_id,
+                root=output_root,
+            )
+            datasets.append(existing_dataset)
+            merged_dataset = merge_datasets(
+                datasets=datasets,
+                output_repo_id=repo_id,
+                output_dir=staging_root,
+                concatenate_data=concatenate_data,
+                concatenate_videos=concatenate_videos,
+            )
+            shutil.rmtree(output_root)
+            shutil.move(str(staging_root), str(output_root))
+    else:
+        merged_dataset = merge_datasets(
+            datasets=datasets,
+            output_repo_id=repo_id,
+            output_dir=output_root,
+            concatenate_data=concatenate_data,
+            concatenate_videos=concatenate_videos,
+        )
+    return merged_dataset

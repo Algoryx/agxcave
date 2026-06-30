@@ -78,15 +78,31 @@ training, and running inference.
 Use `scripts/imitation_learning/collect_dataset.py` to record episodes from an
 AGXCave task into LeRobot format.
 
+### Collect data by teleoperating:
 ```bash
 uv run scripts/imitation_learning/collect_dataset.py \
-  --task agxcave/Lift-Cube-GoFa-Position-Vision-v0 \
+  --task agxcave/Lift-Cube-GoFa-Vision-v0 \
   --dataset_id agx/teleop_gofa_vision \
   --task_name "lift cube" \
   --teleop_device keyboard \
   --control human \
   --num_episodes 10 \
   --on-exist append
+```
+
+### Collect data with pretrained policy:
+```bash
+uv run scripts/imitation_learning/collect_dataset.py \
+  --task agxcave/Lift-Cube-Franka-Vision-v0 \
+  --dataset_id agx/franka_lift_cube \
+  --task_name "lift cube" \
+  --control policy \
+  --policy_task agxcave/Lift-Cube-Franka-v0 \
+  --load_run 0000-00-00_00-00-00 \
+  --headless \
+  --num_episodes 30 \
+  --num_envs 4 \
+  --on-exist overwrite
 ```
 
 Options:
