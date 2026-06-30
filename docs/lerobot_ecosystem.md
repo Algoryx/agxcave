@@ -145,20 +145,17 @@ primarily with NVIDIA GR00T and Diffusion Policy.
   reducing the batch size may help.
 
 ### Example: Fine-Tune GR00T
-Use `lerobot-train` for policy fine-tuning. The following example runs training
+Use `scripts/imitation_learning/train_lerobot.py` for policy fine-tuning. The following example runs training
 locally in a single process:
 
 ```bash
-uv run lerobot-train \
-  --policy.type=groot \
-  --policy.device=cuda \
-  --dataset.repo_id=agx/teleop_gofa_vision \
-  --dataset.root=datasets/agx/teleop_gofa_vision \
-  --batch_size=32 \
-  --steps=5000 \
-  --output_dir=outputs/gr00t_lerobot \
-  --wandb.enable=false \
-  --policy.push_to_hub=false
+uv run scripts/imitation_learning/train_lerobot.py \
+  --policy groot \
+  --device cuda \
+  --dataset_id agx/franka_lift_cube \
+  --batch_size 32 \
+  --steps 5000 \
+  --output_dir outputs/groot/franka_lift_cube
 ```
 
 For mixed precision or distributed-launch settings, run through
@@ -168,34 +165,25 @@ For mixed precision or distributed-launch settings, run through
 uv run accelerate launch \
   --num_processes=1 \
   --mixed_precision=bf16 \
-  $(which lerobot-train) \
-  --save_checkpoint=true \
-  --batch_size=32 \
-  --steps=5000 \
-  --save_freq=2500 \
-  --log_freq=1 \
-  --policy.type=groot \
-  --policy.tune_diffusion_model=true \
-  --dataset.root=datasets/agx/teleop_gofa_vision \
-  --dataset.repo_id=agx/teleop_gofa_vision \
-  --output_dir=outputs/gr00t_lerobot \
-  --policy.push_to_hub=false \
-  --wandb.enable=false
+  scripts/imitation_learning/train_lerobot.py \
+  --policy groot \
+  --device cuda \
+  --dataset_id agx/franka_lift_cube \
+  --batch_size 32 \
+  --steps 5000 \
+  --output_dir outputs/groot/franka_lift_cube
 ```
 
 ### Example: Train a Diffusion Policy
 ```bash
-uv run lerobot-train \
-  --policy.type=diffusion \
-  --policy.device=cuda \
-  --dataset.repo_id=agx/teleop_gofa_vision \
-  --dataset.root=datasets/agx/teleop_gofa_vision \
-  --batch_size=32 \
-  --steps=1000 \
-  --output_dir=outputs/diffusion_lerobot \
-  --job_name=my_diffusion_training \
-  --wandb.enable=false \
-  --policy.push_to_hub=false
+uv run scripts/imitation_learning/train_lerobot.py \
+  --policy diffusion \
+  --device cuda \
+  --dataset_id agx/teleop_gofa_vision \
+  --batch_size 32 \
+  --steps 1000 \
+  --output_dir outputs/diffusion_lerobot \
+  --job_name my_diffusion_training
 ```
 
 ### Trained model
@@ -242,25 +230,6 @@ uv run python -m lerobot.async_inference.policy_server \
 
 Then start an AGXCave robot client in another terminal:
 
-```bash
-uv run python -m lerobot.async_inference.robot_client \
-  --server_address=127.0.0.1:8080 \
-  --robot.type=agxcave_robot \
-  --robot.task=agxcave/Lift-Cube-GoFa-Position-Vision-v0 \
-  --robot.dataset_id=agx/teleop_gofa_vision \
-  --robot.dataset_root=datasets \
-  --task="lift cube" \
-  --policy_type=groot \
-  --pretrained_name_or_path=outputs/gr00t_lerobot/checkpoints/last/pretrained_model \
-  --policy_device=cuda \
-  --client_device=cpu \
-  --actions_per_chunk=16 \
-  --chunk_size_threshold=0.5 \
-  --aggregate_fn_name=weighted_average \
-  --debug_visualize_queue_size=True
-```
-
-The AGXCave helper wraps the same setup:
 ```bash
 uv run scripts/imitation_learning/play_lerobot_async.py \
   --server_address=127.0.0.1:8080 \

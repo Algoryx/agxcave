@@ -33,7 +33,6 @@ learn = [
     "tqdm>=4.67.1",
     "safe-rl-lib @ git+https://github.com/karamdaaboul/safe_rl.git",
     "lerobot[async,dataset,diffusion,eo1,hilserl,molmoact2,multi_task_dit,peft,pi,robometer,sarm,smolvla,topreward,viz,vla_jepa,wallx,xvla] @ git+https://github.com/huggingface/lerobot.git@73782447f2ca420f8d71c9bd0a169ece5968d2d6",
-    "lerobot-robot-agxcave @ git+ssh://git@git.algoryx.se/algoryx/external/xscave/agxcave.git@feature/lerobot-policies#subdirectory=agxcave/agxrl/lerobot_robot_agxcave",
     "torchcodec==0.7.0 ; sys_platform == 'linux' and platform_machine == 'x86_64' and python_version == '3.12'",
 ]
 gr00t = [
