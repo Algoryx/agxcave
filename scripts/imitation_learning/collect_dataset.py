@@ -6,12 +6,13 @@ from __future__ import annotations
 
 import argparse
 import logging
-from collections.abc import Callable
+from collections.abc import Callable, Iterable, Iterator
 from typing import Any, get_args
 from pathlib import Path
 import os
 
 import gymnasium as gym
+import multiprocessing as mp
 import numpy as np
 from stable_baselines3 import PPO
 from stable_baselines3.common.base_class import BaseAlgorithm
@@ -21,7 +22,7 @@ from agxcave.agxenvs.managers.observation_manager import ObservationManager
 from agxcave.agxenvs.managers.action_manager import ActionManager
 from agxcave.agxenvs.utils.parse_cfg import parse_env_cfg
 from agxcave.agxrl.sb3.wrappers import EpisodeStatsWrapper
-from agxcave.agxrl.lerobot.collectors import LeRobotCollector, ControlMode
+from agxcave.agxrl.lerobot.collectors import EpisodeBuffer, LeRobotCollector, ControlMode
 from agxcave.agxrl.lerobot.dataset_utils import (
     create_env,
     create_or_open_dataset,
@@ -34,60 +35,137 @@ logger = logging.getLogger(__name__)
 
 
 def build_parser() -> argparse.ArgumentParser:
-    p = argparse.ArgumentParser(description="Collect a LeRobot dataset from an AGXCave environment")
+    p = argparse.ArgumentParser(
+        description="Collect a LeRobot dataset from an AGXCave environment.",
+        formatter_class=argparse.ArgumentDefaultsHelpFormatter,
+    )
     p.add_argument(
         "--task",
         default="agxcave/Trenching-Vision-Easy-v0",
-        help="Task name (e.g., Rock-Capturing-v0)",
+        help="Gymnasium task id to record from.",
     )
     p.add_argument(
-        "--dataset_root",
-        default=Path("./datasets"),
-        help="Base directoy under which the repo_id subpath is created",
+        "--control",
+        default="human",
+        choices=get_args(ControlMode),
+        help="Source of actions for collection.",
     )
-    p.add_argument("--dataset_id", required=True, help="repo_id")
     p.add_argument(
         "--teleop_device",
         choices=["keyboard", "joystick"],
         default="joystick",
-        help="Teleoperation device",
+        help="Input device used when --control=human.",
     )
-    p.add_argument("--num_episodes", type=int, default=10)
-    p.add_argument("--fps", type=int, default=60)
-    p.add_argument("--use_videos", action="store_true", help="Save videos in .mp4 format.")
+    p.add_argument(
+        "--dataset_root",
+        default=Path("./datasets"),
+        help="Base directory where the dataset_id path is created.",
+    )
+    p.add_argument(
+        "--dataset_id",
+        required=True,
+        help="LeRobot dataset repo id or local dataset name; nested paths are allowed.",
+    )
+    p.add_argument("--num_episodes", type=int, default=10, help="Number of complete episodes to record.")
+    p.add_argument(
+        "--num_envs",
+        type=int,
+        default=1,
+        help="Number of parallel environments to use. Human control supports only one environment.",
+    )
+    p.add_argument("--fps", type=int, default=60, help="Frame rate stored in the LeRobot dataset metadata.")
+    p.add_argument(
+        "--use_videos",
+        action="store_true",
+        help="Store visual observations as MP4 videos instead of embedding image data in parquet files.",
+    )
     p.add_argument(
         "--on-exist",
         dest="on_exist",
         choices=get_args(WriteMode),
         default="error",
-        help="What to do if <dataset_root>/<dataset_id> already exists.",
+        help="Behavior when the target dataset directory already exists.",
     )
-    p.add_argument("--headless", action="store_true", default=False, help="Run simulation(s) headless")
-    p.add_argument("--robot_type", default="agx_excavator")
-    p.add_argument("--task_name", default="excavation_demo")
-    p.add_argument("--control", default="human", choices=get_args(ControlMode))
-    p.add_argument("--device", type=str, default="cpu", choices=["cpu", "cuda"], help="Device to run on")
-    p.add_argument("--load_run", type=str, required=False, help="Run timestamp (e.g., 2025-09-01_10-31-06)")
     p.add_argument(
+        "--headless",
+        action="store_true",
+        default=False,
+        help="Run simulations without a visible window. Not supported with --control=human.",
+    )
+    p.add_argument(
+        "--robot_type",
+        default="AgxCaveRobot",
+        help="Robot type string saved in the LeRobot dataset metadata.",
+    )
+    p.add_argument(
+        "--task_name",
+        default="Do something",
+        help="Language task label saved with collected episodes.",
+    )
+    p.add_argument(
+        "--device",
+        type=str,
+        default="cpu",
+        choices=["cpu", "cuda"],
+        help="Torch device used when loading a policy model.",
+    )
+
+    policy_settings = p.add_argument_group("Control policy options")
+    policy_settings.add_argument(
         "--policy_task",
         default=None,
-        help="Task whose observation space and checkpoint folder should be used for policy actions.",
+        help="Task id for pretrained model when --control=policy. Defaults to --task.",
     )
-    p.add_argument(
-        "--checkpoint",
+    policy_settings.add_argument(
+        "--policy_load_run",
+        type=str,
+        required=False,
+        help="SB3 run timestamp to load when --control=policy, for example 2025-09-01_10-31-06.",
+    )
+    policy_settings.add_argument(
+        "--policy_checkpoint",
         type=str,
         default=None,
-        help="Checkpoint step number (e.g., 768000). If not provided, uses final model.",
+        help="SB3 checkpoint step to load when --control=policy. Use final or omit to load final_model.zip.",
     )
-    p.add_argument("--deterministic_policy", action="store_true", default=False, help="Use deterministic policy")
+    policy_settings.add_argument(
+        "--deterministic_policy",
+        action="store_true",
+        default=False,
+        help="Use deterministic actions when sampling from the loaded policy.",
+    )
 
-    # LeRobot related things
-    p.add_argument("--image_writer_processes", type=int, default=0)
-    p.add_argument("--image_writer_threads", type=int, default=0)
-    p.add_argument("--batch_encoding_size", type=int, default=1)
+    lerobot_options = p.add_argument_group("LeRobot options")
+    lerobot_options.add_argument(
+        "--image_writer_processes",
+        type=int,
+        default=0,
+        help="Number of subprocesses used by LeRobot for asynchronous image writing.",
+    )
+    lerobot_options.add_argument(
+        "--image_writer_threads",
+        type=int,
+        default=0,
+        help="Number of threads used by LeRobot for asynchronous image writing.",
+    )
+    lerobot_options.add_argument(
+        "--batch_encoding_size",
+        type=int,
+        default=1,
+        help="Number of episodes LeRobot batches before encoding videos.",
+    )
 
-    p.add_argument("--log_level", default="INFO", choices=["DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL"])
-    p.add_argument("agx_args", nargs=argparse.REMAINDER, help="Args after '--' are passed to AGX")
+    p.add_argument(
+        "--log_level",
+        default="INFO",
+        choices=["DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL"],
+        help="Logging verbosity for dataset collection.",
+    )
+    p.add_argument(
+        "agx_args",
+        nargs=argparse.REMAINDER,
+        help="Additional arguments after '--' passed through to AGX.",
+    )
     return p
 
 
@@ -247,6 +325,80 @@ def load_policy(args: argparse.Namespace, base_env: gym.Env) -> Callable[[Any], 
     return _policy
 
 
+def split_episode_counts(num_episodes: int, num_envs: int) -> list[int]:
+    """Distribute episodes as evenly as possible across active worker processes."""
+    if num_episodes <= 0:
+        return []
+    num_workers = min(num_envs, num_episodes)
+    base_count, remainder = divmod(num_episodes, num_workers)
+    return [base_count + int(worker_idx < remainder) for worker_idx in range(num_workers)]
+
+
+def collect_episode_buffers(
+    env: gym.Env,
+    args: argparse.Namespace,
+    features: dict[str, Any],
+    num_episodes: int,
+) -> Iterator[EpisodeBuffer]:
+    """Collect episodes from one environment and return non-empty episode buffers."""
+    policy = load_policy(args, env) if args.control == "policy" else None
+    with LeRobotCollector(
+        env,
+        features,
+        task_name=args.task_name,
+        control=args.control,
+        policy=policy,
+    ) as collector:
+        yield from collector.collect_many(num_episodes)
+
+
+def collect_episode_buffers_worker(
+    worker_id: int,
+    num_episodes: int,
+    args: argparse.Namespace,
+    features: dict[str, Any],
+) -> list[EpisodeBuffer]:
+    """Collect episodes in a child process and return their frames to the parent writer."""
+    logging.basicConfig(
+        level=getattr(logging, args.log_level),
+        format="%(asctime)s | %(levelname)-8s | %(name)s | %(message)s",
+        force=True,
+    )
+
+    base_env = create_env(
+        args.task,
+        args.control,
+        args.teleop_device,
+        headless=args.headless,
+        agx_args=args.agx_args,
+        clear_screen_text=True,
+        keep_only_max_steps=True,
+    )
+
+    logger.info("Worker %d collecting %d episode(s)", worker_id, num_episodes)
+    return list(collect_episode_buffers(base_env, args, features, num_episodes))
+
+
+def save_episode_buffer(dataset: Any, buffer: EpisodeBuffer) -> bool:
+    """Write one buffered episode to the parent process dataset."""
+    if len(buffer) == 0:
+        return False
+
+    for frame in buffer.frames:
+        dataset.add_frame(frame)
+    dataset.save_episode()
+    return True
+
+
+def save_episode_buffers(dataset: Any, buffers: Iterable[EpisodeBuffer]) -> int:
+    """Write episode buffers to a dataset and return the number saved."""
+    saved = 0
+    for buffer in buffers:
+        if save_episode_buffer(dataset, buffer):
+            saved += 1
+    return saved
+
+
 def main() -> None:
     args = build_parser().parse_args()
     logging.basicConfig(
@@ -257,17 +409,25 @@ def main() -> None:
 
     if args.control == "human" and args.headless:
         raise ValueError(
-        "Teleoperation requires a visible simulation window. Remove --headless to enable teleoperation."
-    )
+            "Teleoperation requires a visible simulation window. Remove --headless to enable teleoperation."
+        )
+    if args.control == "human" and args.num_envs > 1:
+        raise ValueError("--num_envs > 1 is only supported for --control random or --control policy.")
+    if args.num_envs < 1:
+        raise ValueError("--num_envs must be at least 1.")
+    if args.num_episodes < 1:
+        raise ValueError("--num_episodes must be at least 1.")
 
     out_root = ensure_output_path(args.dataset_root, args.dataset_id, on_exist=args.on_exist)
+    episode_counts = split_episode_counts(args.num_episodes, args.num_envs)
+    num_workers = len(episode_counts)
 
     # Env and features
     base_env = create_env(
         args.task,
         args.control,
         args.teleop_device,
-        headless=args.headless,
+        headless=args.headless if num_workers == 1 else True,
         agx_args=args.agx_args,
         clear_screen_text=True,
         keep_only_max_steps=True,
@@ -275,6 +435,10 @@ def main() -> None:
     image_type = "video" if args.use_videos else "image"
     features = get_features_from_env(base_env, image_type)
     logger.info("Features: %s", list(features.keys()))
+
+    # If using parallel envs, dedicated processes are started for each
+    if num_workers > 1:
+        base_env.close()
 
     # Dataset
     dataset = create_or_open_dataset(
@@ -290,18 +454,25 @@ def main() -> None:
         on_exist=args.on_exist,
     )
 
-    if args.control == "policy":
-        policy = load_policy(args, base_env)
-    else:
-        policy = None
+    try:
+        if num_workers == 1:
+            logger.info("Collecting %d episode(s) in a single process.", args.num_episodes)
+            saved = save_episode_buffers(dataset, collect_episode_buffers(base_env, args, features, args.num_episodes))
+        else:
+            saved = 0
+            jobs = [(worker_id, count, args, features) for worker_id, count in enumerate(episode_counts)]
 
-    # Collect data
-    with LeRobotCollector(
-        base_env, dataset, features, task_name=args.task_name, control=args.control, policy=policy
-    ) as collector:
-        saved = collector.collect_many(args.num_episodes)
-        logger.info("Collection complete. Episodes saved: %d", saved)
-        logger.info("Dataset path: %s", out_root)
+            logger.info("Collecting %d episode(s) across %d workers: %s", args.num_episodes, len(jobs), episode_counts)
+
+            ctx = mp.get_context("spawn")
+            with ctx.Pool(processes=len(jobs)) as pool:
+                for worker_buffers in pool.starmap(collect_episode_buffers_worker, jobs):
+                    saved += save_episode_buffers(dataset, worker_buffers)
+    finally:
+        dataset.finalize()
+
+    logger.info("Collection complete. Episodes saved: %d", saved)
+    logger.info("Dataset path: %s", out_root)
 
 
 if __name__ == "__main__":
