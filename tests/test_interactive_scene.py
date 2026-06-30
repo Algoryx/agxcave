@@ -1,4 +1,5 @@
 from types import SimpleNamespace
+from typing import Any
 import logging
 
 import pytest
@@ -87,7 +88,7 @@ def test_interactive_scene_post_reset_relaxation_steps_until_stable():
         def finalize_reset_relaxation(self):
             calls.append("finalize")
 
-    scene = InteractiveScene.__new__(InteractiveScene)
+    scene: Any = InteractiveScene.__new__(InteractiveScene)
     scene.cfg = SimpleNamespace(reset_relaxation=ResetRelaxationCfg(max_steps=5, stable_steps=2))
     scene.sim = Sim()
     scene.assets = {"asset": Asset()}
@@ -137,7 +138,7 @@ def test_interactive_scene_post_reset_relaxation_restores_simulation_timestamp()
             return None
 
     sim = Sim()
-    scene = InteractiveScene.__new__(InteractiveScene)
+    scene: Any = InteractiveScene.__new__(InteractiveScene)
     scene.cfg = SimpleNamespace(reset_relaxation=ResetRelaxationCfg(max_steps=5, stable_steps=2))
     scene.sim = sim
     scene.assets = {"asset": Asset()}
@@ -158,7 +159,7 @@ def test_interactive_scene_post_reset_relaxation_resets_timestamp_when_disabled(
             self.timestamp = timestamp
 
     sim = Sim()
-    scene = InteractiveScene.__new__(InteractiveScene)
+    scene: Any = InteractiveScene.__new__(InteractiveScene)
     scene.cfg = SimpleNamespace(reset_relaxation=ResetRelaxationCfg(enabled=False))
     scene.sim = sim
     scene.assets = {}
@@ -188,7 +189,7 @@ def test_interactive_scene_post_reset_relaxation_skips_disabled_asset_with_lifec
         def finalize_reset_relaxation(self):
             calls.append("finalize")
 
-    scene = InteractiveScene.__new__(InteractiveScene)
+    scene: Any = InteractiveScene.__new__(InteractiveScene)
     scene.cfg = SimpleNamespace(reset_relaxation=ResetRelaxationCfg(max_steps=5))
     scene.sim = Sim()
     scene.assets = {"asset": Asset()}
@@ -215,16 +216,16 @@ def test_interactive_scene_post_reset_relaxation_raises_when_status_not_implemen
         def _create_visual(self):
             pass
 
-        def get_material(self, ref=None):
+        def get_material(self, ref=None):  # type: ignore[override]
             pass
 
         def reset(self):
             pass
 
-    asset = ConcreteAsset.__new__(ConcreteAsset)
+    asset: Any = ConcreteAsset.__new__(ConcreteAsset)
     asset.cfg = SimpleNamespace(relaxation=RelaxationCfg())
 
-    scene = InteractiveScene.__new__(InteractiveScene)
+    scene: Any = InteractiveScene.__new__(InteractiveScene)
     scene.cfg = SimpleNamespace(reset_relaxation=ResetRelaxationCfg(max_steps=5))
     scene.sim = Sim()
     scene.assets = {"asset": asset}
@@ -264,7 +265,7 @@ def test_interactive_scene_post_reset_relaxation_logs_at_configured_interval(cap
         def finalize_reset_relaxation(self):
             return None
 
-    scene = InteractiveScene.__new__(InteractiveScene)
+    scene: Any = InteractiveScene.__new__(InteractiveScene)
     scene.cfg = SimpleNamespace(reset_relaxation=ResetRelaxationCfg(max_steps=3, stable_steps=1, log_every_n_steps=3))
     scene.sim = Sim()
     scene.assets = {"asset": Asset()}
@@ -301,7 +302,7 @@ def test_interactive_scene_post_reset_relaxation_finalizes_when_stepping_fails()
         def finalize_reset_relaxation(self):
             calls.append("finalize")
 
-    scene = InteractiveScene.__new__(InteractiveScene)
+    scene: Any = InteractiveScene.__new__(InteractiveScene)
     scene.cfg = SimpleNamespace(reset_relaxation=ResetRelaxationCfg(max_steps=5))
     scene.sim = Sim()
     scene.assets = {"asset": Asset()}
@@ -337,7 +338,7 @@ def test_interactive_scene_post_reset_relaxation_fails_unstable_required_asset()
         def finalize_reset_relaxation(self):
             return None
 
-    scene = InteractiveScene.__new__(InteractiveScene)
+    scene: Any = InteractiveScene.__new__(InteractiveScene)
     scene.cfg = SimpleNamespace(reset_relaxation=ResetRelaxationCfg(max_steps=2))
     scene.sim = Sim()
     scene.assets = {"asset": Asset()}
@@ -394,7 +395,7 @@ def test_manager_based_env_reset_relaxes_after_events_before_initial_compute():
             self.terminated = True
             return True
 
-    env = ManagerBasedEnv.__new__(ManagerBasedEnv)
+    env: Any = ManagerBasedEnv.__new__(ManagerBasedEnv)
     env._sim_ctx = SimpleNamespace(device=torch.device("cpu"))
     env.scene = Scene()
     env.extras = {}
@@ -411,12 +412,12 @@ def test_manager_based_env_reset_relaxes_after_events_before_initial_compute():
     obs, info = ManagerBasedEnv.reset(env)
 
     assert set(obs) == {"policy"}
-    assert torch.equal(obs["policy"], torch.zeros(1))
-    assert info["extras"]["log"]["ResetRelaxation/steps"] == 2
-    assert info["extras"]["log"]["Episode_Termination/invalid_start"] == 1
-    assert info["extras"]["Episode_Termination/invalid_start"] == 1
-    assert info["extras"]["terminated"] is True
-    assert info["extras"]["truncated"] is False
+    assert torch.equal(obs["policy"], torch.zeros(1))  # type: ignore[arg-type]
+    assert info["extras"]["log"]["ResetRelaxation/steps"] == 2  # type: ignore[index]
+    assert info["extras"]["log"]["Episode_Termination/invalid_start"] == 1  # type: ignore[index]
+    assert info["extras"]["Episode_Termination/invalid_start"] == 1  # type: ignore[index]
+    assert info["extras"]["terminated"] is True  # type: ignore[index]
+    assert info["extras"]["truncated"] is False  # type: ignore[index]
     assert calls == [
         "scene.reset",
         "curriculum.compute",
@@ -494,7 +495,7 @@ def test_articulation_relaxation_defaults_to_reference_body(monkeypatch: pytest.
         fake_velocity_status_for_bodies,
     )
 
-    articulation = Articulation.__new__(Articulation)
+    articulation: Any = Articulation.__new__(Articulation)
     articulation.cfg = SimpleNamespace(
         relaxation=RelaxationCfg(),
         reference_body_name="ReferenceBody",
@@ -522,7 +523,7 @@ def test_articulation_relaxation_uses_explicit_relaxation_bodies(monkeypatch: py
         fake_velocity_status_for_bodies,
     )
 
-    articulation = Articulation.__new__(Articulation)
+    articulation: Any = Articulation.__new__(Articulation)
     articulation.cfg = SimpleNamespace(
         relaxation=RelaxationCfg(
             bodies=(

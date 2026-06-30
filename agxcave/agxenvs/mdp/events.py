@@ -234,6 +234,7 @@ def reset_joints_to_ground_pose(
     assert isinstance(asset, Articulation)
 
     # Get kinematic chain and current angles
+    assert asset.kinematic_chain is not None
     chain = asset.kinematic_chain.chain
     current_angles = [j.asConstraint1DOF().getAngle() for j in chain.getJoints()]
 
