@@ -218,6 +218,9 @@ def test_interactive_scene_post_reset_relaxation_raises_when_status_not_implemen
         def get_material(self, ref=None):
             pass
 
+        def reset(self):
+            pass
+
     asset = ConcreteAsset.__new__(ConcreteAsset)
     asset.cfg = SimpleNamespace(relaxation=RelaxationCfg())
 
