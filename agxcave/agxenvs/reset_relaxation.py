@@ -41,6 +41,14 @@ class ResetRelaxationCfg:
     is always logged even if it does not fall on the interval.
     """
 
+    def __post_init__(self):
+        if self.max_steps < 0:
+            raise ValueError("Reset relaxation max_steps must be non-negative.")
+        if self.stable_steps < 1:
+            raise ValueError("Reset relaxation stable_steps must be at least 1.")
+        if self.log_every_n_steps < 0:
+            raise ValueError("Reset relaxation log_every_n_steps must be non-negative.")
+
 
 @configclass
 class RelaxedBodyCfg:

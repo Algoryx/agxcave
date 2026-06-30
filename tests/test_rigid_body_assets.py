@@ -103,7 +103,7 @@ def test_box_rigid_body_relaxation_status_rejects_unknown_body(application):
 
     with pytest.raises(
         RuntimeError,
-        match="Rigid body asset 'relaxed_box' cannot resolve relaxation body 'other_body'",
+        match="Rigid body assets only supports relaxation of themselves, i.e. 'other_body' should be changed to 'relaxed_box'.",
     ):
         asset.reset_relaxation_status()
 

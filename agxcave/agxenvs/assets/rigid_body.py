@@ -121,12 +121,11 @@ class RigidBody(AssetBase, ABC):
         self._body.setAngularVelocity(agx.Vec3(*self.cfg.init_state.ang_vel))
 
     def reset_relaxation_status(self) -> ResetRelaxationStatus:
-        return self._velocity_relaxation_status(self._relaxation_body_name(), self._get_relaxation_body)
+        return self._velocity_relaxation_status(self._body.getName(), self._get_relaxation_body)
 
     def _get_relaxation_body(self, name: str) -> agx.RigidBody:
-        body_name = self._relaxation_body_name()
-        if name not in {body_name, self.cfg.name}:
-            raise RuntimeError(f"Rigid body asset '{self.cfg.name}' cannot resolve relaxation body '{name}'.")
+        if name not in self._body.getName():
+            raise RuntimeError(f"Rigid body assets only supports relaxation of themselves, i.e. '{name}' should be changed to '{self._body.getName()}'.")
         return self._body
 
     def _relaxation_body_name(self) -> str:

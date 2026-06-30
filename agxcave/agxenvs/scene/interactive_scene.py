@@ -139,12 +139,6 @@ class InteractiveScene:
         self._reset_simulation_timestamp()
         if not cfg.enabled:
             return ResetRelaxationResult(steps=0, stable=True, reason="disabled")
-        if cfg.max_steps < 0:
-            raise ValueError("Reset relaxation max_steps must be non-negative.")
-        if cfg.stable_steps < 1:
-            raise ValueError("Reset relaxation stable_steps must be at least 1.")
-        if cfg.log_every_n_steps < 0:
-            raise ValueError("Reset relaxation log_every_n_steps must be non-negative.")
 
         participants = self._reset_relaxation_participants()
         if not participants:
