@@ -8,9 +8,13 @@ pytest.importorskip("agx", reason="AGX Dynamics bindings are required for task-s
 
 from agxcave.agxenvs.assets.Franka.franka_cfg import FRANKA_PANDA_CFG
 from agxcave.agxenvs.assets.asset_cfg import AssetBaseCfg
+from agxcave.agxenvs.common import ViewerCfg
 from agxcave.agxenvs.mdp.actions.actions_cfg import TaskSpacePositionActionCfg, TaskSpacePoseActionCfg
 from agxcave.agxenvs.mdp.actions.task_space_actions import TaskSpacePositionAction, TaskSpacePoseAction
 from agxcave.agxenvs.scene import InteractiveScene, InteractiveSceneCfg
+from agxcave.agxenvs.sim import SimulationContext
+from agxcave.agxenvs.sim.simulation_cfg import SimulationCfg
+from agxcave.agxenvs.ui import Viewer
 from agxcave.agxenvs.utils import agx_math
 from agxcave.agxenvs.utils.configclass import configclass
 
@@ -21,9 +25,23 @@ class _Env:
     device: str = "cpu"
 
 
+@dataclass
+class _RuntimeEnv(_Env):
+    sim_ctx: SimulationContext | None = None
+    render: bool = False
+    viewer: Viewer | None = None
+
+
 @configclass
 class _SceneCfg(InteractiveSceneCfg):
     robot: AssetBaseCfg = FRANKA_PANDA_CFG
+
+
+_TEST_VIEWER_CFG = ViewerCfg(
+    eye=(1.6, -1.8, 1.2),
+    center=(0.45, 0.0, 0.45),
+    up=(0.0, 0.0, 1.0),
+)
 
 
 @pytest.fixture()
@@ -36,6 +54,35 @@ def panda_action_env(simulation, application) -> _Env:
     )
     scene.reset()
     return _Env(scene=scene)
+
+
+@pytest.fixture()
+def panda_action_runtime_env(request) -> _RuntimeEnv:
+    render = request.config.getoption("--view-agx")
+    sim_ctx = SimulationContext(
+        SimulationCfg(headless=not render, render_interval=1 if render else 0),
+        agx_args=None,
+    )
+    scene = InteractiveScene(
+        cfg=_SceneCfg(),
+        sim=sim_ctx.sim,
+        app=sim_ctx.app,
+        root=sim_ctx.root,
+    )
+    scene.reset()
+    viewer = Viewer(_TEST_VIEWER_CFG) if render else None
+    try:
+        yield _RuntimeEnv(scene=scene, sim_ctx=sim_ctx, render=render, viewer=viewer)
+    finally:
+        sim_ctx.close()
+
+
+def _quat_is_close(actual: agx.Quat, expected: agx.Quat, tol: float) -> bool:
+    actual_xyzw = tuple(actual)
+    expected_xyzw = tuple(expected)
+    same_sign_error = max(abs(a - e) for a, e in zip(actual_xyzw, expected_xyzw, strict=True))
+    flipped_sign_error = max(abs(a + e) for a, e in zip(actual_xyzw, expected_xyzw, strict=True))
+    return min(same_sign_error, flipped_sign_error) <= tol
 
 
 def test_task_space_position_action_absolute_mode_resolves_absolute_target(panda_action_env: _Env):
@@ -261,3 +308,32 @@ def test_task_space_pose_action_apply_actions_emits_quaternion_rotation_target(
     assert captured["joint_target"] == {
         jname: action._joints[jname].affine.map(v) for jname, v in zip(action._joints, q_candidate, strict=True)
     }
+
+
+def test_task_space_pose_action_reaches_relative_target_in_sim(panda_action_runtime_env: _RuntimeEnv):
+    action = TaskSpacePoseAction(
+        TaskSpacePoseActionCfg(
+            asset_name="robot",
+            scale=1.0,
+            relative_mode=True,
+            method="ik",
+        ),
+        panda_action_runtime_env,
+    )
+    q_current = action._get_current_q()
+    ee_rot_current, ee_pos_current = action._chain.compute_FK_b(q=q_current)
+
+    action.process_actions(torch.tensor([0.03, -0.04, 0.05, 0.08, -0.06, 0.04], device=action.device))
+    expected_pos = action._resolve_position_target_b(ee_pos_current)
+    expected_rot = action._resolve_rotation_target_b(ee_rot_current)
+
+    action.apply_actions()
+
+    for _ in range(180):
+        panda_action_runtime_env.sim_ctx.step(render=panda_action_runtime_env.render)  # type: ignore[union-attr]
+
+    q_final = action._get_current_q()
+    ee_rot_final, ee_pos_final = action._chain.compute_FK_b(q=q_final)
+
+    assert tuple(ee_pos_final) == pytest.approx(tuple(expected_pos), abs=2e-2)
+    assert _quat_is_close(ee_rot_final, expected_rot, tol=2e-2)
