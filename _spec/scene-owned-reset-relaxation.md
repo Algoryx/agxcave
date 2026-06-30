@@ -180,6 +180,11 @@ DISABLED_RELAXATION_CFG = RelaxationCfg(enabled=False)
 @configclass
 class AssetBaseCfg:
     relaxation: RelaxationCfg = DISABLED_RELAXATION_CFG
+
+
+@configclass
+class ArticulationCfg(AssetBaseCfg):
+    relaxation: RelaxationCfg = RelaxationCfg()  # all articulations opt in by default
 ```
 
 Semantics:

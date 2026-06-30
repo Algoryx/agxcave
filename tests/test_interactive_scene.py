@@ -167,7 +167,7 @@ def test_interactive_scene_post_reset_relaxation_resets_timestamp_when_disabled(
     assert sim.timestamp == 0.0
 
 
-def test_interactive_scene_post_reset_relaxation_skips_disabled_asset_with_lifecycle_hooks(caplog):
+def test_interactive_scene_post_reset_relaxation_skips_disabled_asset_with_lifecycle_hooks():
     calls: list[str] = []
 
     class Sim:
@@ -191,13 +191,11 @@ def test_interactive_scene_post_reset_relaxation_skips_disabled_asset_with_lifec
     scene.sim = Sim()
     scene.assets = {"asset": Asset()}
 
-    with caplog.at_level(logging.WARNING, logger="agxcave.agxenvs.scene.interactive_scene"):
-        result = scene.post_reset_relaxation()
+    result = scene.post_reset_relaxation()
 
     assert result.reason == "no_participants"
     assert result.steps == 0
     assert calls == []
-    assert "RelaxationCfg is disabled; skipping reset relaxation for this asset" in caplog.text
 
 
 def test_interactive_scene_post_reset_relaxation_requires_status_override_for_enabled_asset():

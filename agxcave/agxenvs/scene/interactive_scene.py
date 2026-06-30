@@ -191,18 +191,9 @@ class InteractiveScene:
     def _reset_relaxation_participants(self):
         participants = []
         for name, asset in self.assets.items():
-            has_lifecycle_hook = self._asset_overrides_method(asset, "prepare_reset_relaxation") or (
-                self._asset_overrides_method(asset, "finalize_reset_relaxation")
-            )
             has_status_hook = self._asset_overrides_method(asset, "reset_relaxation_status")
 
             if not asset.cfg.relaxation.enabled:
-                if has_lifecycle_hook or has_status_hook:
-                    logger.warning(
-                        "Asset '%s' defines reset relaxation hooks but RelaxationCfg is disabled; "
-                        "skipping reset relaxation for this asset.",
-                        name,
-                    )
                 continue
             if not has_status_hook:
                 raise RuntimeError(f"Asset '{name}' participates in reset relaxation but has no status hook.")

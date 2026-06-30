@@ -58,8 +58,9 @@ episode-specific reset events, then relax the reset state through
      assembly, and target restoration.
    - Move zero-speed motor locking into `prepare_reset_relaxation()`.
    - Move unlocking into `finalize_reset_relaxation()`.
-   - Add `RelaxationCfg` to opt the excavator into reference-body settling.
-   - Apply the same pattern to `Forwarder895`.
+   - `ArticulationCfg` defaults to `RelaxationCfg()` so all articulations, including
+     the excavator and forwarder, opt into reference-body settling automatically.
+     Vehicle configs no longer need to set `relaxation` explicitly.
    - Set scene `max_steps` high enough to cover current behavior during the
      migration: 60 steps for excavator tasks. Forwarder tasks should fail on
      unstable state and use the tuned budget required by status convergence.
