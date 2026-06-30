@@ -8,6 +8,7 @@ from agxcave.agxenvs.scene.gravity_cfg import UniformGravityFieldCfg
 from agxcave.agxenvs.scene import InteractiveSceneCfg, InteractiveScene
 from agxcave.agxenvs.reset_relaxation import RelaxedBodyCfg, RelaxationCfg, ResetRelaxationCfg, ResetRelaxationStatus
 from agxcave.agxenvs import ManagerBasedEnv
+from agxcave.agxenvs.assets.asset_base import AssetBase
 from agxcave.agxenvs.assets.articulation import Articulation
 from agxcave.agxenvs.assets.KomatsuExcavator.komatsu_excavator import KomatsuExcavator
 from agxcave.agxenvs.assets.KomatsuForwarder.forwarder_895 import Forwarder895
@@ -198,20 +199,33 @@ def test_interactive_scene_post_reset_relaxation_skips_disabled_asset_with_lifec
     assert calls == []
 
 
-def test_interactive_scene_post_reset_relaxation_requires_status_override_for_enabled_asset():
+def test_interactive_scene_post_reset_relaxation_raises_when_status_not_implemented():
     class Sim:
         def setTimeStamp(self, _timestamp: float):
             return None
 
-    class Asset:
-        cfg = SimpleNamespace(relaxation=RelaxationCfg())
+        def stepForward(self):
+            return None
+
+    class ConcreteAsset(AssetBase):
+        def _initialize_impl(self):
+            pass
+
+        def _create_visual(self):
+            pass
+
+        def get_material(self, ref=None):
+            pass
+
+    asset = ConcreteAsset.__new__(ConcreteAsset)
+    asset.cfg = SimpleNamespace(relaxation=RelaxationCfg())
 
     scene = InteractiveScene.__new__(InteractiveScene)
     scene.cfg = SimpleNamespace(reset_relaxation=ResetRelaxationCfg(max_steps=5))
     scene.sim = Sim()
-    scene.assets = {"asset": Asset()}
+    scene.assets = {"asset": asset}
 
-    with pytest.raises(RuntimeError, match="Asset 'asset' participates in reset relaxation but has no status hook"):
+    with pytest.raises(NotImplementedError, match="ConcreteAsset must implement reset_relaxation_status when participating in reset relaxation."):
         scene.post_reset_relaxation()
 
 
@@ -451,7 +465,7 @@ def test_articulation_relaxation_defaults_to_reference_body(monkeypatch: pytest.
         return ResetRelaxationStatus(relaxed=True, name=name)
 
     monkeypatch.setattr(
-        "agxcave.agxenvs.assets.articulation.velocity_status_for_bodies",
+        "agxcave.agxenvs.assets.asset_base.velocity_status_for_bodies",
         fake_velocity_status_for_bodies,
     )
 
@@ -479,7 +493,7 @@ def test_articulation_relaxation_uses_explicit_relaxation_bodies(monkeypatch: py
         return ResetRelaxationStatus(relaxed=True, name=name)
 
     monkeypatch.setattr(
-        "agxcave.agxenvs.assets.articulation.velocity_status_for_bodies",
+        "agxcave.agxenvs.assets.asset_base.velocity_status_for_bodies",
         fake_velocity_status_for_bodies,
     )
 

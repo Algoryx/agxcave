@@ -189,22 +189,11 @@ class InteractiveScene:
                 raise RuntimeError("Reset relaxation finalization failed.") from finalize_errors[0]
 
     def _reset_relaxation_participants(self):
-        participants = []
-        for name, asset in self.assets.items():
-            has_status_hook = self._asset_overrides_method(asset, "reset_relaxation_status")
-
-            if not asset.cfg.relaxation.enabled:
-                continue
-            if not has_status_hook:
-                raise RuntimeError(f"Asset '{name}' participates in reset relaxation but has no status hook.")
-
-            participants.append((name, asset, asset.cfg.relaxation.required))
-        return participants
-
-    @staticmethod
-    def _asset_overrides_method(asset: AssetBase, method_name: str) -> bool:
-        method = getattr(type(asset), method_name, None)
-        return method is not None and method is not getattr(AssetBase, method_name)
+        return [
+            (name, asset, asset.cfg.relaxation.required)
+            for name, asset in self.assets.items()
+            if asset.cfg.relaxation.enabled
+        ]
 
     def _format_reset_relaxation_failure(self, result: ResetRelaxationResult) -> str:
         required = []

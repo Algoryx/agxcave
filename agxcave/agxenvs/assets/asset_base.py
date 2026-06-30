@@ -1,11 +1,11 @@
 from __future__ import annotations
 
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Callable
 from abc import ABC, abstractmethod
 
 import agx
 from agxPythonModules.utils.environment import simulation
-from agxcave.agxenvs.reset_relaxation import ResetRelaxationStatus
+from agxcave.agxenvs.reset_relaxation import RelaxedBodyCfg, ResetRelaxationStatus, velocity_status_for_bodies
 
 if TYPE_CHECKING:
     from .asset_cfg import AssetBaseCfg
@@ -28,6 +28,7 @@ class AssetBase(ABC):
             self._is_initializing = False
         self._create_visual()
 
+    @abstractmethod
     def _initialize_impl(self):
         """
         Subclasses override this to:
@@ -38,6 +39,7 @@ class AssetBase(ABC):
         """
         raise NotImplementedError("Must implement in subclass")
 
+    @abstractmethod
     def _create_visual(self):
         raise NotImplementedError("Must implement in subclass")
 
@@ -54,14 +56,39 @@ class AssetBase(ABC):
         return agx.AffineMatrix4x4(rot, pos)
 
     def prepare_reset_relaxation(self) -> None:
-        """Prepare this asset for scene-owned reset relaxation."""
+        """
+            Prepare this asset for scene-owned reset relaxation.
+
+           Optional to implement for subclass even if participating in reset relaxation
+        """
+        pass
 
     def reset_relaxation_status(self) -> ResetRelaxationStatus:
-        """Report whether this asset has settled during reset relaxation."""
-        raise NotImplementedError(f"{type(self).__name__} does not implement reset relaxation status.")
+        """
+            Report whether this asset has settled during reset relaxation.
+
+            Must be implemented by subclass if participating in reset relaxation
+        """
+        raise NotImplementedError(f"{type(self).__name__} must implement reset_relaxation_status when participating in reset relaxation.")
 
     def finalize_reset_relaxation(self) -> None:
-        """Finalize this asset after scene-owned reset relaxation."""
+        """Finalize this asset after scene-owned reset relaxation.
+
+            Optional to implement for subclass even if participating in reset relaxation
+        """
+        pass
+
+    def _velocity_relaxation_status(
+        self,
+        default_body_name: str,
+        body_getter: Callable[[str], agx.RigidBody],
+    ) -> ResetRelaxationStatus:
+        body_cfgs = self.cfg.relaxation.bodies or (RelaxedBodyCfg(body=default_body_name),)
+        return velocity_status_for_bodies(
+            name=self.cfg.name or default_body_name,
+            body_cfgs=body_cfgs,
+            body_getter=body_getter,
+        )
 
     @abstractmethod
     def get_material(self, ref: str | None = None) -> agx.Material:
