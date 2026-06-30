@@ -65,19 +65,21 @@ episode-specific reset events, then relax the reset state through
      unstable state and use the tuned budget required by status convergence.
 
 5. Implement `InteractiveScene.post_reset_relaxation()`.
-   - Collect participating assets.
-   - Call prepare hooks in deterministic asset order.
+   - Collect participating assets (all with `relaxation.enabled=True`).
+   - Call prepare hooks on all participants in deterministic asset order.
    - Set the simulation timestamp to `0.0` before stepping.
    - Step the simulation centrally with `self.sim.stepForward()`.
-   - After each step, collect `reset_relaxation_status()` from assets that
-     implement it.
+   - After each step, collect `reset_relaxation_status()` from all participants.
    - Track aggregate relaxed state across required participants.
    - Require all required participants to be relaxed for `stable_steps`
      consecutive steps.
    - Stop at `max_steps` and raise when `fail_on_unstable=True`.
-   - Always call finalize hooks in a `finally` block.
+   - Always call finalize hooks on all participants in a `finally` block.
    - Restore the simulation timestamp to `0.0` before returning or raising.
    - Return `ResetRelaxationResult` and log or expose it through reset extras.
+   - Field validation (`max_steps >= 0`, `stable_steps >= 1`,
+     `log_every_n_steps >= 0`) lives in `ResetRelaxationCfg.__post_init__`,
+     not in this method.
 
 6. Reorder `ManagerBasedEnv.reset()`.
    - Keep seeding first.
@@ -157,3 +159,10 @@ source the local AGX Dynamics environment first. Ask before running the full
 - Fail fast on relaxation failure by default. Do not silently retry from
   baseline unless a task adds an explicit, logged retry policy later.
 - Remove `relax_system` once no built-in configs reference it.
+- Participant detection is `relaxation.enabled` only — no method-override
+  introspection. A missing `reset_relaxation_status` override raises at call
+  time, not at collection time.
+- Shared velocity-check logic lives in `AssetBase._velocity_relaxation_status`;
+  `RigidBody` and `Articulation` both delegate to it.
+- `ResetRelaxationCfg.__post_init__` owns field validation so bad configs fail
+  at construction rather than at the first relaxation call.

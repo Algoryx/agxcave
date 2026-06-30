@@ -5,7 +5,8 @@ from abc import ABC, abstractmethod
 
 import agx
 from agxPythonModules.utils.environment import simulation
-from agxcave.agxenvs.reset_relaxation import RelaxedBodyCfg, ResetRelaxationStatus, velocity_status_for_bodies
+from agxcave.agxenvs.relaxation_cfg import RelaxedBodyCfg
+from agxcave.agxenvs.relaxation import ResetRelaxationStatus, velocity_status_for_bodies
 
 if TYPE_CHECKING:
     from .asset_cfg import AssetBaseCfg
@@ -57,24 +58,26 @@ class AssetBase(ABC):
 
     def prepare_reset_relaxation(self) -> None:
         """
-            Prepare this asset for scene-owned reset relaxation.
+         Prepare this asset for scene-owned reset relaxation.
 
-           Optional to implement for subclass even if participating in reset relaxation
+        Optional to implement for subclass even if participating in reset relaxation
         """
         pass
 
     def reset_relaxation_status(self) -> ResetRelaxationStatus:
         """
-            Report whether this asset has settled during reset relaxation.
+        Report whether this asset has settled during reset relaxation.
 
-            Must be implemented by subclass if participating in reset relaxation
+        Must be implemented by subclass if participating in reset relaxation
         """
-        raise NotImplementedError(f"{type(self).__name__} must implement reset_relaxation_status when participating in reset relaxation.")
+        raise NotImplementedError(
+            f"{type(self).__name__} must implement reset_relaxation_status when participating in reset relaxation."
+        )
 
     def finalize_reset_relaxation(self) -> None:
         """Finalize this asset after scene-owned reset relaxation.
 
-            Optional to implement for subclass even if participating in reset relaxation
+        Optional to implement for subclass even if participating in reset relaxation
         """
         pass
 

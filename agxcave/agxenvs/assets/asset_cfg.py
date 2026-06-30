@@ -4,7 +4,7 @@
 
 from agxcave.agxenvs.utils.configclass import MISSING, configclass
 from agxcave.agxenvs.assets.mesh_object import MeshObject
-from agxcave.agxenvs.reset_relaxation import DISABLED_RELAXATION_CFG, RelaxationCfg
+from agxcave.agxenvs.relaxation_cfg import DISABLED_RELAXATION_CFG, RelaxationCfg
 
 
 @configclass

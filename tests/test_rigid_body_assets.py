@@ -20,7 +20,7 @@ from agxcave.agxenvs.assets.brick_wall.brick_wall import BrickWall
 from agxcave.agxenvs.assets.brick_wall.brick_wall_cfg import BrickWallCfg
 from agxcave.agxenvs.assets.wood_logs.log_pile_cfg import WoodLogCfg
 from agxcave.agxenvs.assets.wood_logs.wood_log import MultiSquareLog
-from agxcave.agxenvs.reset_relaxation import RelaxedBodyCfg, RelaxationCfg
+from agxcave.agxenvs.relaxation_cfg import RelaxedBodyCfg, RelaxationCfg
 
 try:
     import agx  # noqa: F401

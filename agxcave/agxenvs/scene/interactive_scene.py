@@ -1,9 +1,8 @@
 from __future__ import annotations
 
 from typing import Dict, TYPE_CHECKING
-from dataclasses import fields, replace
+from dataclasses import fields
 import logging
-import sys
 
 import agx
 import agxSDK
@@ -17,7 +16,8 @@ from agxcave.agxenvs.scene.materials.contact_material import ContactMaterial
 from agxcave.agxenvs.scene.materials.contact_material_cfg import ContactMaterialCfg
 from agxcave.agxenvs.terrains import TerrainModelCfg, TerrainModel
 from agxcave.agxenvs.scene.gravity_cfg import GravityFieldCfg
-from agxcave.agxenvs.reset_relaxation import ResetRelaxationCfg, ResetRelaxationResult, ResetRelaxationStatus
+from agxcave.agxenvs.relaxation_cfg import ResetRelaxationCfg
+from agxcave.agxenvs.relaxation import ResetRelaxationResult, run_reset_relaxation
 from agxcave.agxenvs.utils.configclass import MISSING
 
 if TYPE_CHECKING:
@@ -135,107 +135,17 @@ class InteractiveScene:
                 reset_fn()
 
     def post_reset_relaxation(self) -> ResetRelaxationResult:
-        cfg = self.cfg.reset_relaxation
-        self._reset_simulation_timestamp()
-        if not cfg.enabled:
-            return ResetRelaxationResult(steps=0, stable=True, reason="disabled")
-
-        participants = self._reset_relaxation_participants()
-        if not participants:
-            return ResetRelaxationResult(steps=0, stable=True, reason="no_participants")
-
-        steps = 0
-        stable_count = 0
-        statuses: tuple[ResetRelaxationStatus, ...] = ()
-        finalize_errors: list[Exception] = []
-
-        try:
-            for _, asset, _ in participants:
-                asset.prepare_reset_relaxation()
-
-            while steps < cfg.max_steps:
-                self.sim.stepForward()
-                steps += 1
-                statuses = tuple(replace(asset.reset_relaxation_status(), name=name) for name, asset, _ in participants)
-                required_statuses = tuple(
-                    status for status, (_, _, required) in zip(statuses, participants) if required
-                )
-                required_assets_stable = all(status.relaxed for status in required_statuses)
-
-                stable_count = stable_count + 1 if required_assets_stable else 0
-                scene_stable = stable_count >= cfg.stable_steps
-                self._log_reset_relaxation_statuses(steps, statuses, scene_stable=scene_stable)
-                if scene_stable:
-                    return ResetRelaxationResult(steps=steps, stable=True, statuses=statuses, reason="stable")
-
-            result = ResetRelaxationResult(steps=steps, stable=False, statuses=statuses, reason="max_steps")
-            if cfg.fail_on_unstable:
-                raise RuntimeError(self._format_reset_relaxation_failure(result))
-            return result
-        finally:
-            for _, asset, _ in reversed(participants):
-                try:
-                    asset.finalize_reset_relaxation()
-                except Exception as exc:
-                    finalize_errors.append(exc)
-            self._reset_simulation_timestamp()
-            if finalize_errors and sys.exc_info()[0] is None:
-                raise RuntimeError("Reset relaxation finalization failed.") from finalize_errors[0]
-
-    def _reset_relaxation_participants(self):
-        return [
+        participants = [
             (name, asset, asset.cfg.relaxation.required)
             for name, asset in self.assets.items()
             if asset.cfg.relaxation.enabled
         ]
-
-    def _format_reset_relaxation_failure(self, result: ResetRelaxationResult) -> str:
-        required = []
-        optional = []
-        for status in result.statuses:
-            target = required if self.assets[status.name].cfg.relaxation.required else optional
-            target.append(status)
-
-        failing = [status for status in required if not status.relaxed]
-        details = "; ".join(self._format_reset_relaxation_status(status) for status in failing)
-        return (
-            f"Reset relaxation failed for scene {type(self.cfg).__name__} after {result.steps} steps. "
-            f"Required participants={len(required)}, failing={len(failing)}. "
-            f"Optional participants={len(optional)}. {details}"
+        return run_reset_relaxation(
+            self.sim,
+            participants,
+            self.cfg.reset_relaxation,
+            scene_type_name=type(self.cfg).__name__,
         )
-
-    @staticmethod
-    def _format_reset_relaxation_status(status: ResetRelaxationStatus) -> str:
-        metrics = ""
-        if status.metrics:
-            metric_parts = [f"{key}={value:.6g}" for key, value in sorted(status.metrics.items())]
-            metrics = f" metrics=({', '.join(metric_parts)})"
-        reason = f" reason={status.reason}" if status.reason else ""
-        return f"{status.name}: relaxed={status.relaxed}{reason}{metrics}"
-
-    def _reset_simulation_timestamp(self) -> None:
-        self.sim.setTimeStamp(0.0)  # type: ignore
-
-    def _log_reset_relaxation_statuses(
-        self,
-        steps: int,
-        statuses: tuple[ResetRelaxationStatus, ...],
-        *,
-        scene_stable: bool = False,
-    ) -> None:
-        every_n_steps = self.cfg.reset_relaxation.log_every_n_steps
-        if not every_n_steps or (not scene_stable and steps % every_n_steps != 0):
-            return
-        for status in statuses:
-            logger.info(
-                "reset relaxation step=%s scene_stable=%s asset=%s relaxed=%s reason=%s metrics=%s",
-                steps,
-                scene_stable,
-                status.name,
-                status.relaxed,
-                status.reason,
-                status.metrics,
-            )
 
     def get_asset(self, name: str) -> AssetBase | None:
         """Return any asset by name."""

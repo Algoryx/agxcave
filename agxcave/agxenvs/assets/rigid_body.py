@@ -12,7 +12,7 @@ from agxPythonModules.utils.environment import root, simulation
 
 from agxcave.agxenvs.assets.asset_base import AssetBase
 from agxcave.agxenvs.scene.materials.material import apply_material
-from agxcave.agxenvs.reset_relaxation import ResetRelaxationStatus
+from agxcave.agxenvs.relaxation import ResetRelaxationStatus
 from agxcave.agxenvs.utils.configclass import MISSING
 
 if TYPE_CHECKING:
@@ -125,7 +125,9 @@ class RigidBody(AssetBase, ABC):
 
     def _get_relaxation_body(self, name: str) -> agx.RigidBody:
         if name not in self._body.getName():
-            raise RuntimeError(f"Rigid body assets only supports relaxation of themselves, i.e. '{name}' should be changed to '{self._body.getName()}'.")
+            raise RuntimeError(
+                f"Rigid body assets only supports relaxation of themselves, i.e. '{name}' should be changed to '{self._body.getName()}'."
+            )
         return self._body
 
     @property

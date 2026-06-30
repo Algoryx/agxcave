@@ -1,7 +1,5 @@
 from __future__ import annotations
 
-from dataclasses import dataclass
-
 from agxcave.agxenvs.utils.configclass import MISSING, configclass
 
 
@@ -78,51 +76,4 @@ class RelaxationCfg:
     """
 
 
-@dataclass(frozen=True)
-class ResetRelaxationStatus:
-    relaxed: bool
-    name: str
-    reason: str | None = None
-    metrics: dict[str, float] | None = None
-
-
-@dataclass(frozen=True)
-class ResetRelaxationResult:
-    steps: int
-    stable: bool
-    statuses: tuple[ResetRelaxationStatus, ...] = ()
-    reason: str | None = None
-
-
 DISABLED_RELAXATION_CFG = RelaxationCfg(enabled=False)
-
-
-def velocity_status_for_bodies(
-    *,
-    name: str,
-    body_cfgs: tuple[RelaxedBodyCfg, ...],
-    body_getter,
-) -> ResetRelaxationStatus:
-    metrics: dict[str, float] = {}
-    failing: list[str] = []
-
-    for body_cfg in body_cfgs:
-        body = body_getter(body_cfg.body)
-        linear_velocity = float(body.getVelocity().length())
-        angular_velocity = float(body.getAngularVelocity().length())
-        linear_key = f"{body_cfg.body}.linear_velocity"
-        angular_key = f"{body_cfg.body}.angular_velocity"
-        metrics[linear_key] = linear_velocity
-        metrics[angular_key] = angular_velocity
-
-        if linear_velocity > body_cfg.max_linear_velocity:
-            failing.append(linear_key)
-        if angular_velocity > body_cfg.max_angular_velocity:
-            failing.append(angular_key)
-
-    return ResetRelaxationStatus(
-        relaxed=not failing,
-        name=name,
-        reason=None if not failing else f"velocity thresholds exceeded: {', '.join(failing)}",
-        metrics=metrics,
-    )

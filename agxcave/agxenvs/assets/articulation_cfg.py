@@ -1,7 +1,7 @@
 from agxcave.agxenvs.utils.configclass import MISSING, configclass
 from agxcave.agxenvs.assets.openplx_cfg import OpenplxCfg
 from agxcave.agxenvs.control.controllers import JointControllerBaseCfg
-from agxcave.agxenvs.reset_relaxation import RelaxationCfg
+from agxcave.agxenvs.relaxation_cfg import RelaxationCfg
 
 from .asset_cfg import AssetBaseCfg
 from .articulation import Articulation

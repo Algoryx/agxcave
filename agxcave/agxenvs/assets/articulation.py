@@ -15,7 +15,7 @@ import agxOpenPLX
 from agxPythonModules.utils.environment import simulation, root, application
 from agxcave.agxenvs.assets.asset_base import AssetBase
 from agxcave.agxenvs.scene.materials.material import apply_material
-from agxcave.agxenvs.reset_relaxation import ResetRelaxationStatus
+from agxcave.agxenvs.relaxation import ResetRelaxationStatus
 from agxcave.agxenvs.control import JointInterface
 
 from .kinematic_chain import KinematicChain

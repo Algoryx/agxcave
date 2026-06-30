@@ -6,7 +6,8 @@ import torch
 from agxcave.agxenvs.utils.configclass import configclass
 from agxcave.agxenvs.scene.gravity_cfg import UniformGravityFieldCfg
 from agxcave.agxenvs.scene import InteractiveSceneCfg, InteractiveScene
-from agxcave.agxenvs.reset_relaxation import RelaxedBodyCfg, RelaxationCfg, ResetRelaxationCfg, ResetRelaxationStatus
+from agxcave.agxenvs.relaxation_cfg import RelaxedBodyCfg, RelaxationCfg, ResetRelaxationCfg
+from agxcave.agxenvs.relaxation import ResetRelaxationStatus
 from agxcave.agxenvs import ManagerBasedEnv
 from agxcave.agxenvs.assets.asset_base import AssetBase
 from agxcave.agxenvs.assets.articulation import Articulation
@@ -225,7 +226,10 @@ def test_interactive_scene_post_reset_relaxation_raises_when_status_not_implemen
     scene.sim = Sim()
     scene.assets = {"asset": asset}
 
-    with pytest.raises(NotImplementedError, match="ConcreteAsset must implement reset_relaxation_status when participating in reset relaxation."):
+    with pytest.raises(
+        NotImplementedError,
+        match="ConcreteAsset must implement reset_relaxation_status when participating in reset relaxation.",
+    ):
         scene.post_reset_relaxation()
 
 
@@ -262,7 +266,7 @@ def test_interactive_scene_post_reset_relaxation_logs_at_configured_interval(cap
     scene.sim = Sim()
     scene.assets = {"asset": Asset()}
 
-    with caplog.at_level(logging.INFO, logger="agxcave.agxenvs.scene.interactive_scene"):
+    with caplog.at_level(logging.INFO, logger="agxcave.agxenvs.relaxation"):
         result = scene.post_reset_relaxation()
 
     assert result.steps == 2

@@ -1,4 +1,5 @@
-from agxcave.agxenvs.reset_relaxation import RelaxedBodyCfg, velocity_status_for_bodies
+from agxcave.agxenvs.relaxation_cfg import RelaxedBodyCfg
+from agxcave.agxenvs.relaxation import velocity_status_for_bodies
 
 
 class Vec:
