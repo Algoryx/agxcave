@@ -191,15 +191,12 @@ class InteractiveScene:
     def _reset_relaxation_participants(self):
         participants = []
         for name, asset in self.assets.items():
-            relaxed_cfg = getattr(getattr(asset, "cfg", None), "relaxed", None)
-            relaxed_enabled = bool(getattr(relaxed_cfg, "enabled", False))
-            required = bool(getattr(relaxed_cfg, "required", True))
             has_lifecycle_hook = self._asset_overrides_method(asset, "prepare_reset_relaxation") or (
                 self._asset_overrides_method(asset, "finalize_reset_relaxation")
             )
             has_status_hook = self._asset_overrides_method(asset, "reset_relaxation_status")
 
-            if not relaxed_enabled:
+            if not asset.cfg.relaxed.enabled:
                 if has_lifecycle_hook or has_status_hook:
                     logger.warning(
                         "Asset '%s' defines reset relaxation hooks but RelaxedCfg is disabled; "
@@ -210,7 +207,7 @@ class InteractiveScene:
             if not has_status_hook:
                 raise RuntimeError(f"Asset '{name}' participates in reset relaxation but has no status hook.")
 
-            participants.append((name, asset, required))
+            participants.append((name, asset, asset.cfg.relaxed.required))
         return participants
 
     @staticmethod
@@ -222,8 +219,7 @@ class InteractiveScene:
         required = []
         optional = []
         for status in result.statuses:
-            relaxed_cfg = getattr(getattr(self.assets.get(status.name), "cfg", None), "relaxed", None)
-            target = required if bool(getattr(relaxed_cfg, "required", True)) else optional
+            target = required if self.assets[status.name].cfg.relaxed.required else optional
             target.append(status)
 
         failing = [status for status in required if not status.relaxed]
