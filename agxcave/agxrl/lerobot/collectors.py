@@ -7,11 +7,11 @@
 from __future__ import annotations
 
 import logging
-from collections.abc import Iterator
-from typing import Any, Callable, Dict, Literal
+from typing import Any, Dict, Literal, Callable
 
-from dataclasses import dataclass, field
 import gymnasium as gym
+from lerobot.datasets.lerobot_dataset import LeRobotDataset
+
 from lerobot.utils.feature_utils import build_dataset_frame
 from lerobot.utils.constants import OBS_STR, ACTION
 
@@ -24,37 +24,26 @@ logger = logging.getLogger(__name__)
 ControlMode = Literal["human", "random", "policy"]
 
 
-@dataclass
-class EpisodeBuffer:
-    """Frames recorded for one episode before they are written to the dataset."""
-
-    frames: list[dict[str, Any]] = field(default_factory=list)
-
-    def add_frame(self, frame: dict[str, Any]) -> None:
-        self.frames.append(frame)
-
-    def __len__(self) -> int:
-        return len(self.frames)
-
-
 class LeRobotCollector:
     """
-    Collects one episode at a time from an AGXCave environment.
-
-    The collector only records frames into an EpisodeBuffer. Dataset writing is
-    handled by the caller so single-process and multi-process collection use the
-    same save path.
+    Minimal collector that:
+      - reads teleop actions from ManagerBasedEnv.action_manager
+      - builds frames from features
+      - appends to a LeRobotDataset
+    LeRobotDataset.add_frame() auto-adds frame_index/timestamp and pops "task".
     """
 
     def __init__(
         self,
         env: gym.Env,
+        dataset: LeRobotDataset,
         features: Dict[str, Any],
         task_name: str,
         control: ControlMode = "human",
         policy: Callable[[Any], Any] | None = None,
     ) -> None:
         self.env = env
+        self.dataset = dataset
         self.features = features
         self.task_name = task_name
         self.control = control
@@ -80,14 +69,14 @@ class LeRobotCollector:
         assert self.policy is not None
         return self.policy(obs)
 
-    def collect_episode(self) -> EpisodeBuffer:
+    def collect_episode(self) -> int:
         """
-        Collect one episode and return its frames.
+        Collect a single teleoperated episode.
+        Returns the number of frames recorded.
         """
         obs, info = self.env.reset()
         done = truncated = False
         steps = 0
-        buffer = EpisodeBuffer()
 
         while not (done or truncated):
             action_cmd = self._propose_action(obs, info, steps)
@@ -108,7 +97,7 @@ class LeRobotCollector:
             le_act_frame = build_dataset_frame(self.features, le_act, prefix=ACTION)
 
             frame = {**le_obs_frame, **le_act_frame, "task": self.task_name}
-            buffer.add_frame(frame)
+            self.dataset.add_frame(frame)
 
             steps += 1
 
@@ -116,12 +105,14 @@ class LeRobotCollector:
                 logger.info("Episode terminated by teleoperation")
                 break
 
-        return buffer
+        return steps
 
-    def collect_many(self, num_episodes: int) -> Iterator[EpisodeBuffer]:
+    def collect_many(self, num_episodes: int) -> int:
         """
-        Collect multiple episodes and yield non-empty episode buffers.
+        Collect multiple episodes, saving each episode after recording.
+        Returns the number of successfully saved episodes.
         """
+        saved = 0
         for ep in range(1, num_episodes + 1):
             logger.info("Collecting episode %d/%d", ep, num_episodes)
             if self.control == "human":
@@ -130,20 +121,27 @@ class LeRobotCollector:
                 logger.info("Ctrl+C stops collection early.")
 
             try:
-                buffer = self.collect_episode()
+                n = self.collect_episode()
             except KeyboardInterrupt:
                 logger.warning("Interrupted during episode; stopping collection.")
                 break
 
-            logger.info("Episode finished with %d frames", len(buffer))
-            if len(buffer) > 0:
-                yield buffer
+            logger.info("Episode finished with %d frames", n)
+            if n > 0:
+                self.dataset.save_episode()
+                saved += 1
+                logger.info("Episode %d saved.", ep)
             else:
                 logger.warning("Episode %d had no frames; skipped.", ep)
 
-    # Allows use with a "with" block and guarantees cleanup.
+        return saved
+
+    # Allows to work with a "with" block and guaranteees cleanup and finalize
     def close(self) -> None:
-        self.env.close()
+        try:
+            self.env.close()
+        finally:
+            self.dataset.finalize()
 
     def __enter__(self) -> "LeRobotCollector":
         return self
