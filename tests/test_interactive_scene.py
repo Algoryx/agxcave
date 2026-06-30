@@ -6,7 +6,7 @@ import torch
 from agxcave.agxenvs.utils.configclass import configclass
 from agxcave.agxenvs.scene.gravity_cfg import UniformGravityFieldCfg
 from agxcave.agxenvs.scene import InteractiveSceneCfg, InteractiveScene
-from agxcave.agxenvs.reset_relaxation import RelaxedBodyCfg, RelaxedCfg, ResetRelaxationCfg, ResetRelaxationStatus
+from agxcave.agxenvs.reset_relaxation import RelaxedBodyCfg, RelaxationCfg, ResetRelaxationCfg, ResetRelaxationStatus
 from agxcave.agxenvs import ManagerBasedEnv
 from agxcave.agxenvs.assets.articulation import Articulation
 from agxcave.agxenvs.assets.KomatsuExcavator.komatsu_excavator import KomatsuExcavator
@@ -69,7 +69,7 @@ def test_interactive_scene_post_reset_relaxation_steps_until_stable():
             calls.append("step")
 
     class Asset:
-        cfg = SimpleNamespace(relaxed=RelaxedCfg())
+        cfg = SimpleNamespace(relaxation=RelaxationCfg())
 
         def __init__(self):
             self._statuses = iter((False, True, True))
@@ -78,9 +78,9 @@ def test_interactive_scene_post_reset_relaxation_steps_until_stable():
             calls.append("prepare")
 
         def reset_relaxation_status(self):
-            relaxed = next(self._statuses)
-            calls.append(f"status:{relaxed}")
-            return ResetRelaxationStatus(relaxed=relaxed, name="asset")
+            is_relaxed = next(self._statuses)
+            calls.append(f"status:{is_relaxed}")
+            return ResetRelaxationStatus(relaxed=is_relaxed, name="asset")
 
         def finalize_reset_relaxation(self):
             calls.append("finalize")
@@ -123,7 +123,7 @@ def test_interactive_scene_post_reset_relaxation_restores_simulation_timestamp()
             self.timestamp += 0.1
 
     class Asset:
-        cfg = SimpleNamespace(relaxed=RelaxedCfg())
+        cfg = SimpleNamespace(relaxation=RelaxationCfg())
 
         def prepare_reset_relaxation(self):
             return None
@@ -178,7 +178,7 @@ def test_interactive_scene_post_reset_relaxation_skips_disabled_asset_with_lifec
             calls.append("step")
 
     class Asset:
-        cfg = SimpleNamespace(relaxed=RelaxedCfg(enabled=False))
+        cfg = SimpleNamespace(relaxation=RelaxationCfg(enabled=False))
 
         def prepare_reset_relaxation(self):
             calls.append("prepare")
@@ -197,7 +197,7 @@ def test_interactive_scene_post_reset_relaxation_skips_disabled_asset_with_lifec
     assert result.reason == "no_participants"
     assert result.steps == 0
     assert calls == []
-    assert "RelaxedCfg is disabled; skipping reset relaxation for this asset" in caplog.text
+    assert "RelaxationCfg is disabled; skipping reset relaxation for this asset" in caplog.text
 
 
 def test_interactive_scene_post_reset_relaxation_requires_status_override_for_enabled_asset():
@@ -206,7 +206,7 @@ def test_interactive_scene_post_reset_relaxation_requires_status_override_for_en
             return None
 
     class Asset:
-        cfg = SimpleNamespace(relaxed=RelaxedCfg())
+        cfg = SimpleNamespace(relaxation=RelaxationCfg())
 
     scene = InteractiveScene.__new__(InteractiveScene)
     scene.cfg = SimpleNamespace(reset_relaxation=ResetRelaxationCfg(max_steps=5))
@@ -226,7 +226,7 @@ def test_interactive_scene_post_reset_relaxation_logs_at_configured_interval(cap
             return None
 
     class Asset:
-        cfg = SimpleNamespace(relaxed=RelaxedCfg())
+        cfg = SimpleNamespace(relaxation=RelaxationCfg())
 
         def __init__(self):
             self._count = 0
@@ -271,7 +271,7 @@ def test_interactive_scene_post_reset_relaxation_finalizes_when_stepping_fails()
             raise RuntimeError("step failed")
 
     class Asset:
-        cfg = SimpleNamespace(relaxed=RelaxedCfg())
+        cfg = SimpleNamespace(relaxation=RelaxationCfg())
 
         def prepare_reset_relaxation(self):
             calls.append("prepare")
@@ -302,7 +302,7 @@ def test_interactive_scene_post_reset_relaxation_fails_unstable_required_asset()
             return None
 
     class Asset:
-        cfg = SimpleNamespace(relaxed=RelaxedCfg())
+        cfg = SimpleNamespace(relaxation=RelaxationCfg())
 
         def prepare_reset_relaxation(self):
             return None
@@ -459,7 +459,7 @@ def test_articulation_relaxation_defaults_to_reference_body(monkeypatch: pytest.
 
     articulation = Articulation.__new__(Articulation)
     articulation.cfg = SimpleNamespace(
-        relaxed=RelaxedCfg(),
+        relaxation=RelaxationCfg(),
         reference_body_name="ReferenceBody",
         name=None,
         model_name="Model",
@@ -471,7 +471,7 @@ def test_articulation_relaxation_defaults_to_reference_body(monkeypatch: pytest.
     assert captured_body_names == ["ReferenceBody"]
 
 
-def test_articulation_relaxation_uses_explicit_relaxed_bodies(monkeypatch: pytest.MonkeyPatch):
+def test_articulation_relaxation_uses_explicit_relaxation_bodies(monkeypatch: pytest.MonkeyPatch):
     captured_body_cfgs: list[tuple[str, float, float]] = []
 
     def fake_velocity_status_for_bodies(*, name, body_cfgs, body_getter):
@@ -487,7 +487,7 @@ def test_articulation_relaxation_uses_explicit_relaxed_bodies(monkeypatch: pytes
 
     articulation = Articulation.__new__(Articulation)
     articulation.cfg = SimpleNamespace(
-        relaxed=RelaxedCfg(
+        relaxation=RelaxationCfg(
             bodies=(
                 RelaxedBodyCfg(body="FrontFrame", max_linear_velocity=0.1, max_angular_velocity=0.2),
                 RelaxedBodyCfg(body="RearFrame", max_linear_velocity=0.3, max_angular_velocity=0.4),

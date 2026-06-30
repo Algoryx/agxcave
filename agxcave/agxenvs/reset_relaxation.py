@@ -50,7 +50,7 @@ class RelaxedBodyCfg:
 
 
 @configclass
-class RelaxedCfg:
+class RelaxationCfg:
     """Configures asset participation in scene-owned reset relaxation."""
 
     enabled: bool = True
@@ -62,7 +62,7 @@ class RelaxedCfg:
     Bodies used for default velocity-based relaxation status.
 
     If empty, the asset chooses an asset-local default: rigid bodies evaluate
-    themselves, while articulations evaluate their configured reference body - reference_body_name.
+    themselves, while articulations evaluate their configured ``reference_body_name``.
     """
     required: bool = True
     """
@@ -86,7 +86,7 @@ class ResetRelaxationResult:
     reason: str | None = None
 
 
-DISABLED_RELAXED_CFG = RelaxedCfg(enabled=False)
+DISABLED_RELAXATION_CFG = RelaxationCfg(enabled=False)
 
 
 def velocity_status_for_bodies(

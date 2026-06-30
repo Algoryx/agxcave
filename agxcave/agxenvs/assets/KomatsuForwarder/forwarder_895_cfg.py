@@ -6,7 +6,7 @@ from typing import ClassVar, Literal
 from agxcave.agxenvs.utils.configclass import configclass
 from agxcave.agxenvs.assets.openplx_cfg import OpenplxCfg
 from agxcave.agxenvs.assets.KomatsuForwarder.forwarder_895 import Forwarder895
-from agxcave.agxenvs.reset_relaxation import RelaxedCfg
+from agxcave.agxenvs.reset_relaxation import RelaxationCfg
 from agxcave.agxenvs.assets import ArticulationCfg
 
 
@@ -41,7 +41,7 @@ class KomatsuForwarderCfg(ArticulationCfg):
 
     # Use implicit controllers for all actuated joints by default.
     controllers: dict = {}
-    relaxed = RelaxedCfg()  # Use reference_body_name for relaxation
+    relaxation = RelaxationCfg()  # Use reference_body_name for relaxation
 
 
 KOMATSU_FORWARDER_CFG = KomatsuForwarderCfg()

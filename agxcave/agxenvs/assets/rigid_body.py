@@ -121,9 +121,9 @@ class RigidBody(AssetBase, ABC):
         self._body.setAngularVelocity(agx.Vec3(*self.cfg.init_state.ang_vel))
 
     def reset_relaxation_status(self) -> ResetRelaxationStatus:
-        relaxed_cfg = self.cfg.relaxed
+        relaxation_cfg = self.cfg.relaxation
         body_name = self._relaxation_body_name()
-        body_cfgs = relaxed_cfg.bodies or (
+        body_cfgs = relaxation_cfg.bodies or (
             RelaxedBodyCfg(
                 body=body_name,
             ),

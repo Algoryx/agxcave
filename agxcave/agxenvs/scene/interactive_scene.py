@@ -166,9 +166,9 @@ class InteractiveScene:
                 required_statuses = tuple(
                     status for status, (_, _, required) in zip(statuses, participants) if required
                 )
-                required_relaxed = all(status.relaxed for status in required_statuses)
+                required_assets_stable = all(status.relaxed for status in required_statuses)
 
-                stable_count = stable_count + 1 if required_relaxed else 0
+                stable_count = stable_count + 1 if required_assets_stable else 0
                 scene_stable = stable_count >= cfg.stable_steps
                 self._log_reset_relaxation_statuses(steps, statuses, scene_stable=scene_stable)
                 if scene_stable:
@@ -196,10 +196,10 @@ class InteractiveScene:
             )
             has_status_hook = self._asset_overrides_method(asset, "reset_relaxation_status")
 
-            if not asset.cfg.relaxed.enabled:
+            if not asset.cfg.relaxation.enabled:
                 if has_lifecycle_hook or has_status_hook:
                     logger.warning(
-                        "Asset '%s' defines reset relaxation hooks but RelaxedCfg is disabled; "
+                        "Asset '%s' defines reset relaxation hooks but RelaxationCfg is disabled; "
                         "skipping reset relaxation for this asset.",
                         name,
                     )
@@ -207,7 +207,7 @@ class InteractiveScene:
             if not has_status_hook:
                 raise RuntimeError(f"Asset '{name}' participates in reset relaxation but has no status hook.")
 
-            participants.append((name, asset, asset.cfg.relaxed.required))
+            participants.append((name, asset, asset.cfg.relaxation.required))
         return participants
 
     @staticmethod
@@ -219,7 +219,7 @@ class InteractiveScene:
         required = []
         optional = []
         for status in result.statuses:
-            target = required if self.assets[status.name].cfg.relaxed.required else optional
+            target = required if self.assets[status.name].cfg.relaxation.required else optional
             target.append(status)
 
         failing = [status for status in required if not status.relaxed]

@@ -147,7 +147,7 @@ The scene owns the aggregate decision. Assets only report their own state.
 ## Configuration
 
 Add reset relaxation configuration to `InteractiveSceneCfg`, and add a reusable
-`RelaxedCfg` that assets can embed in their configs.
+`RelaxationCfg` that assets can embed in their configs.
 
 Suggested shape:
 
@@ -168,10 +168,18 @@ class RelaxedBodyCfg:
 
 
 @configclass
-class RelaxedCfg:
+class RelaxationCfg:
     enabled: bool = True
     bodies: tuple[RelaxedBodyCfg, ...] = ()
     required: bool = True
+
+
+DISABLED_RELAXATION_CFG = RelaxationCfg(enabled=False)
+
+
+@configclass
+class AssetBaseCfg:
+    relaxation: RelaxationCfg = DISABLED_RELAXATION_CFG
 ```
 
 Semantics:
@@ -181,17 +189,17 @@ Semantics:
 - `stable_steps` is the number of consecutive aggregate-relaxed steps required
   before the scene accepts the reset.
 - `fail_on_unstable=True` raises if `max_steps` is reached without convergence.
-- `RelaxedCfg.enabled=False` opts an asset out of status-based relaxation.
-- `RelaxedCfg.required=False` lets an asset report diagnostics without blocking
+- `RelaxationCfg.enabled=False` opts an asset out of status-based relaxation.
+- `RelaxationCfg.required=False` lets an asset report diagnostics without blocking
   aggregate relaxation.
 - `RelaxedBodyCfg.body` names a body the asset can resolve, for example a body
   inside an articulation assembly.
-- For articulations, empty `RelaxedCfg.bodies` means the asset evaluates
+- For articulations, empty `RelaxationCfg.bodies` means the asset evaluates
   `reference_body_name`.
 - `max_linear_velocity` and `max_angular_velocity` are per-body velocity
   thresholds.
 
-`RelaxedCfg` is intentionally asset-local. The scene should not know how to
+`RelaxationCfg` is intentionally asset-local. The scene should not know how to
 resolve body names for every asset type. It should ask the asset for status and
 aggregate the answers.
 
@@ -207,7 +215,7 @@ velocity criteria are available.
 ## Asset Hook API
 
 `AssetBase` owns the reset relaxation hook contract because `AssetBaseCfg` owns
-`RelaxedCfg`. Base implementations provide no-op lifecycle hooks and a status
+`RelaxationCfg`. Base implementations provide no-op lifecycle hooks and a status
 method that concrete asset classes override when they support relaxation.
 
 Required base contract:
@@ -238,7 +246,7 @@ Hook requirements:
 - If an asset keeps `prepare_reset_relaxation()` or
   `finalize_reset_relaxation()` hooks while relaxation is disabled, the scene
   warns and skips that asset.
-- Assets with `RelaxedCfg` should implement the default velocity-based check by
+- Assets with `RelaxationCfg` should implement the default velocity-based check by
   resolving configured bodies, or their asset-local default body when the list
   is empty, and testing linear and angular velocity against the configured
   thresholds.
@@ -280,9 +288,9 @@ failure mode. That policy should be configured and logged, not implicit.
 - Scene relaxation aggregates per-asset `reset_relaxation_status()` results and
   requires all required participants to be relaxed for the configured stable
   step count.
-- `RelaxedCfg` supports body-level linear and angular velocity thresholds.
+- `RelaxationCfg` supports body-level linear and angular velocity thresholds.
 - Reset events that set joints or root poses do not refresh asset reset
   baselines.
 - Tests cover reset ordering, centralized stepping, asset prepare/finalize
-  hooks, per-asset status aggregation, `RelaxedCfg` velocity checks, and the
+  hooks, per-asset status aggregation, `RelaxationCfg` velocity checks, and the
   baseline immutability rule.

@@ -21,8 +21,8 @@ episode-specific reset events, then relax the reset state through
 
 1. Add reset relaxation config and result types.
    - Add `ResetRelaxationCfg` to `agxcave/agxenvs/scene/interactive_scene_cfg.py`.
-   - Add reusable `RelaxedCfg` and `RelaxedBodyCfg` config classes for
-     asset-local relaxed-state criteria.
+   - Add reusable `RelaxationCfg` and `RelaxedBodyCfg` config classes for
+     asset-local relaxation-state criteria.
    - Add a small `ResetRelaxationResult` dataclass near
      `InteractiveScene` or in a scene reset helper module.
    - Add `ResetRelaxationStatus` so assets can report whether they are relaxed
@@ -35,7 +35,7 @@ episode-specific reset events, then relax the reset state through
      `AssetBase`.
    - Keep hooks optional so rigid bodies, sensors, terrain, and simple assets do
      not need boilerplate beyond the base defaults.
-   - Let the scene identify participants from `RelaxedCfg` and asset overrides,
+   - Let the scene identify participants from `RelaxationCfg` and asset overrides,
      then call the `AssetBase` relaxation contract directly.
    - If an asset has prepare/finalize hooks but relaxation is disabled, warn
      and skip the asset so relaxation can be temporarily shut off.
@@ -43,22 +43,22 @@ episode-specific reset events, then relax the reset state through
    - Keep any fixed-step hint only as a temporary migration fallback.
 
 3. Add default body-velocity status helpers.
-   - For `RigidBody`, evaluate `RelaxedCfg.bodies` or the asset body itself
+   - For `RigidBody`, evaluate `RelaxationCfg.bodies` or the asset body itself
      against linear and angular velocity thresholds.
-   - For `Articulation`, evaluate `RelaxedCfg.bodies` when provided; otherwise
+   - For `Articulation`, evaluate `RelaxationCfg.bodies` when provided; otherwise
      evaluate the configured `reference_body_name`.
    - Resolve articulation body names inside the assembly and evaluate
      `getVelocity()` and `getAngularVelocity()`.
    - Return a status with failing body names and measured velocities when an
      asset is not relaxed.
-   - Let assets without `RelaxedCfg` or without a status hook opt out.
+   - Let assets opt out with `RelaxationCfg(enabled=False)`.
 
 4. Move vehicle relaxation setup out of asset reset methods.
    - In `KomatsuExcavator`, keep `reset()` limited to cached body, constraint,
      assembly, and target restoration.
    - Move zero-speed motor locking into `prepare_reset_relaxation()`.
    - Move unlocking into `finalize_reset_relaxation()`.
-   - Add `RelaxedCfg` to opt the excavator into reference-body settling.
+   - Add `RelaxationCfg` to opt the excavator into reference-body settling.
    - Apply the same pattern to `Forwarder895`.
    - Set scene `max_steps` high enough to cover current behavior during the
      migration: 60 steps for excavator tasks. Forwarder tasks should fail on
@@ -98,8 +98,8 @@ episode-specific reset events, then relax the reset state through
    - Add scene-level `ResetRelaxationCfg` to the affected task configs.
    - Convert old relaxation duration or step behavior into temporary
      `max_steps` budgets only; convergence should come from asset
-     `RelaxedCfg` status.
-   - Add required asset-local `RelaxedCfg` entries for the bodies that
+     `RelaxationCfg` status.
+   - Add required asset-local `RelaxationCfg` entries for the bodies that
      determine whether each affected task is settled.
    - Remove `relax_system` once no built-in configs reference it.
 
@@ -111,7 +111,7 @@ episode-specific reset events, then relax the reset state through
    - Add a failure-path test proving finalize runs when stepping raises.
    - Add a failure-path test proving unstable required assets fail at
      `max_steps` with useful status details.
-   - Add `RelaxedCfg` velocity tests for at least one rigid body or fake
+   - Add `RelaxationCfg` velocity tests for at least one rigid body or fake
      articulation body resolver.
    - Add an environment reset-order test with fakes or monkeypatching:
      `scene.reset()`, `event_manager.reset()`,
@@ -125,7 +125,7 @@ episode-specific reset events, then relax the reset state through
 9. Update documentation.
    - Update `docs/reset.md` after implementation so "current behavior" no
      longer lists hidden asset/event stepping.
-   - Document scene-level reset relaxation config, `RelaxedCfg`, asset lifecycle
+   - Document scene-level reset relaxation config, `RelaxationCfg`, asset lifecycle
      hooks, and asset status aggregation.
 
 ## Verification
@@ -149,9 +149,9 @@ source the local AGX Dynamics environment first. Ask before running the full
 
 ## Decisions
 
-- Prefer asset-local `RelaxedCfg` velocity checks over scene-wide velocity
+- Prefer asset-local `RelaxationCfg` velocity checks over scene-wide velocity
   checks; the scene should aggregate statuses, not interpret every asset type.
-- Empty `RelaxedCfg.bodies` defaults are asset-local: rigid bodies evaluate
+- Empty `RelaxationCfg.bodies` defaults are asset-local: rigid bodies evaluate
   themselves, articulations evaluate `reference_body_name`, and tasks can still
   override with explicit bodies when needed.
 - Fail fast on relaxation failure by default. Do not silently retry from

@@ -137,8 +137,8 @@ class Articulation(AssetBase):
         self.joint_interface.reset()
 
     def reset_relaxation_status(self) -> ResetRelaxationStatus:
-        relaxed_cfg = self.cfg.relaxed
-        body_cfgs = relaxed_cfg.bodies or (RelaxedBodyCfg(body=self.cfg.reference_body_name),)
+        relaxation_cfg = self.cfg.relaxation
+        body_cfgs = relaxation_cfg.bodies or (RelaxedBodyCfg(body=self.cfg.reference_body_name),)
         return velocity_status_for_bodies(
             name=self.cfg.name or self.cfg.model_name,
             body_cfgs=body_cfgs,

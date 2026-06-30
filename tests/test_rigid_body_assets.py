@@ -20,7 +20,7 @@ from agxcave.agxenvs.assets.brick_wall.brick_wall import BrickWall
 from agxcave.agxenvs.assets.brick_wall.brick_wall_cfg import BrickWallCfg
 from agxcave.agxenvs.assets.wood_logs.log_pile_cfg import WoodLogCfg
 from agxcave.agxenvs.assets.wood_logs.wood_log import MultiSquareLog
-from agxcave.agxenvs.reset_relaxation import RelaxedBodyCfg, RelaxedCfg
+from agxcave.agxenvs.reset_relaxation import RelaxedBodyCfg, RelaxationCfg
 
 try:
     import agx  # noqa: F401
@@ -44,11 +44,11 @@ def test_box_rigid_body_creation(application):
     assert len(asset.body.getGeometries()) == 1  # type: ignore
 
 
-def test_box_rigid_body_relaxation_status_uses_relaxed_cfg(application):
+def test_box_rigid_body_relaxation_status_uses_relaxation_cfg(application):
     cfg = BoxRigidBodyCfg(
         name="relaxed_box",
         size=(0.2, 0.3, 0.4),
-        relaxed=RelaxedCfg(),
+        relaxation=RelaxationCfg(),
     )
     asset = BoxRigidBody(cfg)
     asset.body.setVelocity(agx.Vec3(0.01, 0.0, 0.0))
@@ -68,7 +68,7 @@ def test_box_rigid_body_relaxation_status_can_override_velocity_thresholds(appli
     cfg = BoxRigidBodyCfg(
         name="relaxed_box",
         size=(0.2, 0.3, 0.4),
-        relaxed=RelaxedCfg(
+        relaxation=RelaxationCfg(
             bodies=(
                 RelaxedBodyCfg(
                     body="relaxed_box",
@@ -95,7 +95,7 @@ def test_box_rigid_body_relaxation_status_rejects_unknown_body(application):
     cfg = BoxRigidBodyCfg(
         name="relaxed_box",
         size=(0.2, 0.3, 0.4),
-        relaxed=RelaxedCfg(
+        relaxation=RelaxationCfg(
             bodies=(RelaxedBodyCfg(body="other_body"),),
         ),
     )

@@ -245,7 +245,7 @@ The asset hooks should separate mechanics from convergence:
   when its own reset state has settled and report the metrics that are still
   failing.
 - `AssetBase` defines the reset relaxation hook contract because `AssetBaseCfg`
-  owns `RelaxedCfg`. Subclasses override the default methods when they support
+  owns `RelaxationCfg`. Subclasses override the default methods when they support
   relaxation behavior.
 - Fixed step counts are only safety budgets or compatibility fallbacks. They do
   not answer whether the scene is physically relaxed.
@@ -254,7 +254,7 @@ The asset hooks should separate mechanics from convergence:
   can step centrally but cannot know when that asset has settled.
 - If relaxation is disabled for an asset that still defines prepare/finalize
   hooks, the scene logs a warning and skips the asset. This keeps
-  `RelaxedCfg(enabled=False)` useful as a temporary off-switch.
+  `RelaxationCfg(enabled=False)` useful as a temporary off-switch.
 
 A generic velocity-based relaxed configuration is a useful first criterion for
 assets whose relevant AGX bodies can be named:
@@ -277,14 +277,22 @@ class RelaxedBodyCfg:
 
 
 @configclass
-class RelaxedCfg:
+class RelaxationCfg:
     enabled: bool = True
     bodies: tuple[RelaxedBodyCfg, ...] = ()
     required: bool = True
+
+
+DISABLED_RELAXATION_CFG = RelaxationCfg(enabled=False)
+
+
+@configclass
+class AssetBaseCfg:
+    relaxation: RelaxationCfg = DISABLED_RELAXATION_CFG
 ```
 
 For an articulation, each `RelaxedBodyCfg.body` can name a body inside the
-assembly. If `RelaxedCfg.bodies` is empty, the articulation evaluates its
+assembly. If `RelaxationCfg.bodies` is empty, the articulation evaluates its
 `reference_body_name`. The asset evaluates the selected bodies with
 `getVelocity()` and `getAngularVelocity()` and reports relaxed only when all
 configured bodies are below their configured velocity thresholds. More
