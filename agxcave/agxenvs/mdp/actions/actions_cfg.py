@@ -59,7 +59,6 @@ class TaskSpaceActionCfg(ActionTermCfg):
 
     class_type: type[ActionTerm] = task_space_actions.TaskSpaceAction
     scale: float | tuple[float, ...] = 1.0
-    offset: float | dict[str, float] = 0.0
     command_type: Literal["position", "pose"] = MISSING
     relative_mode: bool = False
     method: Literal["ik", "differential_ik"] = "ik"
@@ -75,5 +74,7 @@ class TaskSpacePositionActionCfg(TaskSpaceActionCfg):
 
 @configclass
 class TaskSpacePoseActionCfg(TaskSpaceActionCfg):
-    class_type: type[ActionTerm] = task_space_actions.TaskSpacePositionAction
+    """Configuration for task-space pose action."""
+
+    class_type: type[ActionTerm] = task_space_actions.TaskSpacePoseAction
     command_type = "pose"

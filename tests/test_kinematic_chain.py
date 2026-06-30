@@ -81,8 +81,8 @@ def test_kinematic_chain_fk_world_matches_panda_ee_frame(panda_scene):
     rot_w_actual = tuple(ee_frame.getRotation())
     pos_w_actual = tuple(ee_frame.getPosition())
 
-    _assert_quat_close(rot_w_fk, rot_w_actual, tol=5e-3)
-    _assert_vec_close(pos_w_fk, pos_w_actual, tol=5e-3)
+    _assert_quat_close(tuple(rot_w_fk), rot_w_actual, tol=5e-3)
+    _assert_vec_close(tuple(pos_w_fk), pos_w_actual, tol=5e-3)
 
 
 def test_kinematic_chain_ik_round_trip_from_current_fk_pose(panda_scene):
