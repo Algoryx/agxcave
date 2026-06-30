@@ -7,14 +7,8 @@ class Vec:
         self._y = y
         self._z = z
 
-    def x(self):
-        return self._x
-
-    def y(self):
-        return self._y
-
-    def z(self):
-        return self._z
+    def length(self):
+        return (self._x * self._x + self._y * self._y + self._z * self._z) ** 0.5
 
 
 class Body:

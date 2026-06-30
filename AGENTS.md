@@ -15,6 +15,13 @@ AGXCave is a Python package for AGX Dynamics-based robotics simulation and learn
 - Create tests for all new features
 - Never remove tests without asking
 
+## AGX API Usage
+
+- Prefer concrete AGX APIs over duck-typed compatibility helpers when AGX types are known.
+- Do not broaden production code to support test-only fake shapes. Tests should use real AGX objects or fakes that implement the same AGX methods used by production code.
+- Avoid defensive adapters for unsupported input forms unless the public API explicitly needs them.
+- For AGX vectors, use `Vec3.length()`, `x()`, `y()`, and `z()` directly as appropriate.
+
 ## Checks
 
 If there is not an AGX_DIR environment variable set then AGX has not been source:d and pytest will fail, tell user to source the local AGX Dynamics environment.
