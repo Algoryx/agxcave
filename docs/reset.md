@@ -244,11 +244,14 @@ The asset hooks should separate mechanics from convergence:
 - `reset_relaxation_status()` is the convergence hook. It lets an asset define
   when its own reset state has settled and report the metrics that are still
   failing.
+- `AssetBase` defines the reset relaxation hook contract because `AssetBaseCfg`
+  owns `RelaxedCfg`. Subclasses override the default methods when they support
+  relaxation behavior.
 - Fixed step counts are only safety budgets or compatibility fallbacks. They do
   not answer whether the scene is physically relaxed.
-- An asset that needs prepare/finalize behavior should also provide a status
-  hook or `RelaxedCfg`; otherwise the scene can step centrally but cannot know
-  when that asset has settled.
+- An asset that enables relaxation must override `reset_relaxation_status()` or
+  inherit a concrete asset implementation that provides it; otherwise the scene
+  can step centrally but cannot know when that asset has settled.
 - If relaxation is disabled for an asset that still defines prepare/finalize
   hooks, the scene logs a warning and skips the asset. This keeps
   `RelaxedCfg(enabled=False)` useful as a temporary off-switch.

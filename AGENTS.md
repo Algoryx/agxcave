@@ -15,6 +15,12 @@ AGXCave is a Python package for AGX Dynamics-based robotics simulation and learn
 - Create tests for all new features
 - Never remove tests without asking
 
+## Configuration Ownership
+
+- When adding a field to `XXXCfg`, handle the corresponding behavior in `XXX` or a clearly named base class that owns that config contract.
+- Prefer explicit base-class methods for optional lifecycle contracts instead of scene-level ad hoc method discovery.
+- Scene and manager classes should orchestrate configured objects, not own asset-specific semantics that belong in asset classes.
+
 ## AGX API Usage
 
 - Prefer concrete AGX APIs over duck-typed compatibility helpers when AGX types are known.

@@ -206,20 +206,22 @@ velocity criteria are available.
 
 ## Asset Hook API
 
-Use optional hooks rather than requiring every asset to inherit a new concrete
-base method immediately.
+`AssetBase` owns the reset relaxation hook contract because `AssetBaseCfg` owns
+`RelaxedCfg`. Base implementations provide no-op lifecycle hooks and a status
+method that concrete asset classes override when they support relaxation.
 
-Suggested hooks:
+Required base contract:
 
 ```python
-def prepare_reset_relaxation(self) -> None:
-    ...
+class AssetBase:
+    def prepare_reset_relaxation(self) -> None:
+        ...
 
-def reset_relaxation_status(self) -> ResetRelaxationStatus:
-    ...
+    def reset_relaxation_status(self) -> ResetRelaxationStatus:
+        ...
 
-def finalize_reset_relaxation(self) -> None:
-    ...
+    def finalize_reset_relaxation(self) -> None:
+        ...
 ```
 
 Hook requirements:
@@ -229,9 +231,10 @@ Hook requirements:
 - `finalize_reset_relaxation()` must tolerate being called after a partial
   preparation failure.
 - `reset_relaxation_status()` must report only the asset's own state.
-- An asset with enabled relaxation must provide `reset_relaxation_status()`,
-  `RelaxedCfg`, or an explicit temporary fixed-step migration hint. Otherwise
-  the scene has no defensible way to decide when that asset has settled.
+- An asset with enabled relaxation must override
+  `reset_relaxation_status()` or inherit a concrete asset implementation that
+  provides it. Otherwise the scene has no defensible way to decide when that
+  asset has settled.
 - If an asset keeps `prepare_reset_relaxation()` or
   `finalize_reset_relaxation()` hooks while relaxation is disabled, the scene
   warns and skips that asset.

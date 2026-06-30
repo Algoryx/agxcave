@@ -31,10 +31,12 @@ episode-specific reset events, then relax the reset state through
 
 2. Add optional asset relaxation hooks.
    - Support `prepare_reset_relaxation()`,
-     `reset_relaxation_status()`, and `finalize_reset_relaxation()` through
-     `getattr(...)` in the scene.
+     `reset_relaxation_status()`, and `finalize_reset_relaxation()` on
+     `AssetBase`.
    - Keep hooks optional so rigid bodies, sensors, terrain, and simple assets do
-     not need boilerplate.
+     not need boilerplate beyond the base defaults.
+   - Let the scene identify participants from `RelaxedCfg` and asset overrides,
+     then call the `AssetBase` relaxation contract directly.
    - If an asset has prepare/finalize hooks but relaxation is disabled, warn
      and skip the asset so relaxation can be temporarily shut off.
    - Treat enabled relaxation without a status source as a configuration error.

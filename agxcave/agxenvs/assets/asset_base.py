@@ -5,6 +5,7 @@ from abc import ABC, abstractmethod
 
 import agx
 from agxPythonModules.utils.environment import simulation
+from agxcave.agxenvs.reset_relaxation import ResetRelaxationStatus
 
 if TYPE_CHECKING:
     from .asset_cfg import AssetBaseCfg
@@ -51,6 +52,16 @@ class AssetBase(ABC):
             self.cfg.init_state.rot[3],
         )
         return agx.AffineMatrix4x4(rot, pos)
+
+    def prepare_reset_relaxation(self) -> None:
+        """Prepare this asset for scene-owned reset relaxation."""
+
+    def reset_relaxation_status(self) -> ResetRelaxationStatus:
+        """Report whether this asset has settled during reset relaxation."""
+        raise NotImplementedError(f"{type(self).__name__} does not implement reset relaxation status.")
+
+    def finalize_reset_relaxation(self) -> None:
+        """Finalize this asset after scene-owned reset relaxation."""
 
     @abstractmethod
     def get_material(self, ref: str | None = None) -> agx.Material:

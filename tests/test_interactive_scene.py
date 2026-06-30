@@ -125,8 +125,14 @@ def test_interactive_scene_post_reset_relaxation_restores_simulation_timestamp()
     class Asset:
         cfg = SimpleNamespace(relaxed=RelaxedCfg())
 
+        def prepare_reset_relaxation(self):
+            return None
+
         def reset_relaxation_status(self):
             return ResetRelaxationStatus(relaxed=True, name="asset")
+
+        def finalize_reset_relaxation(self):
+            return None
 
     sim = Sim()
     scene = InteractiveScene.__new__(InteractiveScene)
@@ -194,6 +200,23 @@ def test_interactive_scene_post_reset_relaxation_skips_disabled_asset_with_lifec
     assert "RelaxedCfg is disabled; skipping reset relaxation for this asset" in caplog.text
 
 
+def test_interactive_scene_post_reset_relaxation_requires_status_override_for_enabled_asset():
+    class Sim:
+        def setTimeStamp(self, _timestamp: float):
+            return None
+
+    class Asset:
+        cfg = SimpleNamespace(relaxed=RelaxedCfg())
+
+    scene = InteractiveScene.__new__(InteractiveScene)
+    scene.cfg = SimpleNamespace(reset_relaxation=ResetRelaxationCfg(max_steps=5))
+    scene.sim = Sim()
+    scene.assets = {"asset": Asset()}
+
+    with pytest.raises(RuntimeError, match="Asset 'asset' participates in reset relaxation but has no status hook"):
+        scene.post_reset_relaxation()
+
+
 def test_interactive_scene_post_reset_relaxation_logs_at_configured_interval(caplog):
     class Sim:
         def setTimeStamp(self, _timestamp: float):
@@ -208,6 +231,9 @@ def test_interactive_scene_post_reset_relaxation_logs_at_configured_interval(cap
         def __init__(self):
             self._count = 0
 
+        def prepare_reset_relaxation(self):
+            return None
+
         def reset_relaxation_status(self):
             self._count += 1
             return ResetRelaxationStatus(
@@ -215,6 +241,9 @@ def test_interactive_scene_post_reset_relaxation_logs_at_configured_interval(cap
                 name="asset",
                 metrics={"body.linear_velocity": float(self._count)},
             )
+
+        def finalize_reset_relaxation(self):
+            return None
 
     scene = InteractiveScene.__new__(InteractiveScene)
     scene.cfg = SimpleNamespace(reset_relaxation=ResetRelaxationCfg(max_steps=3, stable_steps=1, log_every_n_steps=3))
@@ -275,6 +304,9 @@ def test_interactive_scene_post_reset_relaxation_fails_unstable_required_asset()
     class Asset:
         cfg = SimpleNamespace(relaxed=RelaxedCfg())
 
+        def prepare_reset_relaxation(self):
+            return None
+
         def reset_relaxation_status(self):
             return ResetRelaxationStatus(
                 relaxed=False,
@@ -282,6 +314,9 @@ def test_interactive_scene_post_reset_relaxation_fails_unstable_required_asset()
                 reason="still moving",
                 metrics={"body.linear_velocity": 1.0},
             )
+
+        def finalize_reset_relaxation(self):
+            return None
 
     scene = InteractiveScene.__new__(InteractiveScene)
     scene.cfg = SimpleNamespace(reset_relaxation=ResetRelaxationCfg(max_steps=2))

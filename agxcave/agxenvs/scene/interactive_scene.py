@@ -156,16 +156,15 @@ class InteractiveScene:
         finalize_errors: list[Exception] = []
 
         try:
-            for _, _, _, prepare_fn, _ in participants:
-                if prepare_fn is not None:
-                    prepare_fn()
+            for _, asset, _ in participants:
+                asset.prepare_reset_relaxation()
 
             while steps < cfg.max_steps:
                 self.sim.stepForward()
                 steps += 1
-                statuses = tuple(replace(status_fn(), name=name) for name, _, status_fn, _, _ in participants)
+                statuses = tuple(replace(asset.reset_relaxation_status(), name=name) for name, asset, _ in participants)
                 required_statuses = tuple(
-                    status for status, (_, _, _, _, required) in zip(statuses, participants) if required
+                    status for status, (_, _, required) in zip(statuses, participants) if required
                 )
                 required_relaxed = all(status.relaxed for status in required_statuses)
 
@@ -180,13 +179,11 @@ class InteractiveScene:
                 raise RuntimeError(self._format_reset_relaxation_failure(result))
             return result
         finally:
-            for name, _, _, _, _ in reversed(participants):
-                finalize_fn = getattr(self.assets[name], "finalize_reset_relaxation", None)
-                if callable(finalize_fn):
-                    try:
-                        finalize_fn()
-                    except Exception as exc:
-                        finalize_errors.append(exc)
+            for _, asset, _ in reversed(participants):
+                try:
+                    asset.finalize_reset_relaxation()
+                except Exception as exc:
+                    finalize_errors.append(exc)
             self._reset_simulation_timestamp()
             if finalize_errors and sys.exc_info()[0] is None:
                 raise RuntimeError("Reset relaxation finalization failed.") from finalize_errors[0]
@@ -197,26 +194,29 @@ class InteractiveScene:
             relaxed_cfg = getattr(getattr(asset, "cfg", None), "relaxed", None)
             relaxed_enabled = bool(getattr(relaxed_cfg, "enabled", False))
             required = bool(getattr(relaxed_cfg, "required", True))
-            prepare_fn = getattr(asset, "prepare_reset_relaxation", None)
-            finalize_fn = getattr(asset, "finalize_reset_relaxation", None)
-            status_fn = getattr(asset, "reset_relaxation_status", None)
-            has_lifecycle_hook = callable(prepare_fn) or callable(finalize_fn)
-            has_custom_status = callable(status_fn) and "reset_relaxation_status" in type(asset).__dict__
+            has_lifecycle_hook = self._asset_overrides_method(asset, "prepare_reset_relaxation") or (
+                self._asset_overrides_method(asset, "finalize_reset_relaxation")
+            )
+            has_status_hook = self._asset_overrides_method(asset, "reset_relaxation_status")
 
-            if not relaxed_enabled and not has_lifecycle_hook and not has_custom_status:
+            if not relaxed_enabled:
+                if has_lifecycle_hook or has_status_hook:
+                    logger.warning(
+                        "Asset '%s' defines reset relaxation hooks but RelaxedCfg is disabled; "
+                        "skipping reset relaxation for this asset.",
+                        name,
+                    )
                 continue
-            if has_lifecycle_hook and not relaxed_enabled and not has_custom_status:
-                logger.warning(
-                    "Asset '%s' defines reset relaxation lifecycle hooks but RelaxedCfg is disabled; "
-                    "skipping reset relaxation for this asset.",
-                    name,
-                )
-                continue
-            if not callable(status_fn):
+            if not has_status_hook:
                 raise RuntimeError(f"Asset '{name}' participates in reset relaxation but has no status hook.")
 
-            participants.append((name, asset, status_fn, prepare_fn if callable(prepare_fn) else None, required))
+            participants.append((name, asset, required))
         return participants
+
+    @staticmethod
+    def _asset_overrides_method(asset: AssetBase, method_name: str) -> bool:
+        method = getattr(type(asset), method_name, None)
+        return method is not None and method is not getattr(AssetBase, method_name)
 
     def _format_reset_relaxation_failure(self, result: ResetRelaxationResult) -> str:
         required = []
