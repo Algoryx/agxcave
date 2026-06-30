@@ -212,8 +212,9 @@ class ManagerBasedEnv(gym.Env):
             if self.scene.scene_decorator is not None:
                 self.scene.update(StepContext(info=teleopt_info.get("keybind_info")))
 
-        # 4) Compute initial observation and reward/cost (dt=0.0 indicates "instantaneous" reset)
+        # 4) Compute initial observation, termination, and reward/cost (dt=0.0 indicates "instantaneous" reset)
         self.obs_buf = self.observation_manager.compute()
+        terminated, truncated = self._compute_termination_state()
         if self.reward_manager:
             self.reward = self.reward_manager.compute(dt=0.0)
         if self.cost_manager:
@@ -226,6 +227,8 @@ class ManagerBasedEnv(gym.Env):
         self.step_count = 0
         self.episode_length_buf = torch.zeros((), device=self.device, dtype=torch.long)
         self._last_obs = self.obs_buf
+        self.extras["terminated"] = terminated
+        self.extras["truncated"] = truncated
         return self.obs_buf, info
 
     def step(self, action: np.ndarray | torch.Tensor | None):
@@ -283,20 +286,7 @@ class ManagerBasedEnv(gym.Env):
         # Post‐step: recompute observations, rewards, costs, events
         self.obs_buf = self.observation_manager.compute()
 
-        # Termination check
-        terminated = False
-        truncated = False
-        if self.termination_manager:
-            _ = self.termination_manager.compute()
-            terminated = self.termination_manager.terminated
-            truncated = self.termination_manager.time_outs
-
-            if terminated or truncated:
-                for name, flag in self.termination_manager._term_dones.items():
-                    value = int(flag)
-                    self.extras[f"Episode_Termination/{name}"] = value
-                    if "log" in self.extras:
-                        self.extras["log"][f"Episode_Termination/{name}"] = value
+        terminated, truncated = self._compute_termination_state()
 
         # Check for teleoperation episode termination
         if info.get("teleop_terminate_episode", False):
@@ -353,6 +343,23 @@ class ManagerBasedEnv(gym.Env):
         info["extras"] = self.extras
 
         return self.obs_buf, float(self.reward), terminated, truncated, info
+
+    def _compute_termination_state(self) -> tuple[bool, bool]:
+        terminated = False
+        truncated = False
+        if self.termination_manager:
+            _ = self.termination_manager.compute()
+            terminated = self.termination_manager.terminated
+            truncated = self.termination_manager.time_outs
+
+            if terminated or truncated:
+                for name, flag in self.termination_manager._term_dones.items():
+                    value = int(flag)
+                    self.extras[f"Episode_Termination/{name}"] = value
+                    if "log" in self.extras:
+                        self.extras["log"][f"Episode_Termination/{name}"] = value
+
+        return terminated, truncated
 
     def render(self):
         pass
