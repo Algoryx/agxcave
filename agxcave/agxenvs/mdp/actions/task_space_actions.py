@@ -61,8 +61,8 @@ class TaskSpaceAction(ActionTerm):
         return self._joint_names
 
     def process_actions(self, actions: torch.Tensor) -> None:
-        self._raw_actions[:] = actions
-        self._processed_actions = self._raw_actions * self._scale
+        self._raw_actions.copy_(actions)
+        torch.mul(self._raw_actions, self._scale, out=self._processed_actions)
 
     def _resolve_joint_names(self) -> tuple[str, ...]:
         controllable_joints = self._chain.controllable_joints
