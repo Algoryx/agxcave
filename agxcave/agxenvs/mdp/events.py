@@ -207,10 +207,10 @@ def reset_joints_to_ground_pose(
     env: ManagerBasedEnv,
     asset_cfg: SceneEntityCfg,
     scanner_cfg: SceneEntityCfg,
-    distance_range: Tuple[float, float] = [3, 5],
+    distance_range: Tuple[float, float] = (3, 5),
     debug_logging: bool = False,
-    height_above_range: Tuple[float, float] = [0.1, 0.4],
-    angle_range: Tuple[float, float] = [-np.pi * 0.25, -np.pi * 0.15],
+    height_above_range: Tuple[float, float] = (0.1, 0.4),
+    angle_range: Tuple[float, float] = (-np.pi * 0.25, -np.pi * 0.15),
 ) -> None:
     """
     Set joints so bucket is dig-ready at sampled distance from base
