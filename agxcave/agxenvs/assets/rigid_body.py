@@ -12,7 +12,8 @@ from agxPythonModules.utils.environment import root, simulation
 
 from agxcave.agxenvs.assets.asset_base import AssetBase
 from agxcave.agxenvs.scene.materials.material import apply_material
-from agxcave.agxenvs.relaxation import ResetRelaxationStatus
+from agxcave.agxenvs.relaxation_cfg import RelaxedBodyCfg
+from agxcave.agxenvs.relaxation import ResetRelaxationStatus, velocity_status_for_bodies
 from agxcave.agxenvs.utils.configclass import MISSING
 
 if TYPE_CHECKING:
@@ -121,7 +122,12 @@ class RigidBody(AssetBase, ABC):
         self._body.setAngularVelocity(agx.Vec3(*self.cfg.init_state.ang_vel))
 
     def reset_relaxation_status(self) -> ResetRelaxationStatus:
-        return self._velocity_relaxation_status(self._body.getName(), self._get_relaxation_body)
+        default_body = self._body.getName()
+        return velocity_status_for_bodies(
+            name=self.cfg.name or default_body,
+            body_cfgs=self.cfg.relaxation.bodies or (RelaxedBodyCfg(body=default_body),),
+            body_getter=self._get_relaxation_body,
+        )
 
     def _get_relaxation_body(self, name: str) -> agx.RigidBody:
         if name not in self._body.getName():

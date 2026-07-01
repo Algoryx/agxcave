@@ -1,12 +1,11 @@
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Callable
+from typing import TYPE_CHECKING
 from abc import ABC, abstractmethod
 
 import agx
 from agxPythonModules.utils.environment import simulation
-from agxcave.agxenvs.relaxation_cfg import RelaxedBodyCfg
-from agxcave.agxenvs.relaxation import ResetRelaxationStatus, velocity_status_for_bodies
+from agxcave.agxenvs.relaxation import ResetRelaxationStatus
 
 if TYPE_CHECKING:
     from .asset_cfg import AssetBaseCfg
@@ -84,18 +83,6 @@ class AssetBase(ABC):
         Optional to implement for subclass even if participating in reset relaxation
         """
         pass
-
-    def _velocity_relaxation_status(
-        self,
-        default_body_name: str,
-        body_getter: Callable[[str], agx.RigidBody],
-    ) -> ResetRelaxationStatus:
-        body_cfgs = self.cfg.relaxation.bodies or (RelaxedBodyCfg(body=default_body_name),)
-        return velocity_status_for_bodies(
-            name=self.cfg.name or default_body_name,
-            body_cfgs=body_cfgs,
-            body_getter=body_getter,
-        )
 
     @abstractmethod
     def get_material(self, ref: str | None = None) -> agx.Material:

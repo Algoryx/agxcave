@@ -491,7 +491,7 @@ def test_articulation_relaxation_defaults_to_reference_body(monkeypatch: pytest.
         return ResetRelaxationStatus(relaxed=True, name=name)
 
     monkeypatch.setattr(
-        "agxcave.agxenvs.assets.asset_base.velocity_status_for_bodies",
+        "agxcave.agxenvs.assets.articulation.velocity_status_for_bodies",
         fake_velocity_status_for_bodies,
     )
 
@@ -519,7 +519,7 @@ def test_articulation_relaxation_uses_explicit_relaxation_bodies(monkeypatch: py
         return ResetRelaxationStatus(relaxed=True, name=name)
 
     monkeypatch.setattr(
-        "agxcave.agxenvs.assets.asset_base.velocity_status_for_bodies",
+        "agxcave.agxenvs.assets.articulation.velocity_status_for_bodies",
         fake_velocity_status_for_bodies,
     )
 
