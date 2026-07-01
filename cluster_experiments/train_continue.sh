@@ -39,7 +39,7 @@ python scripts/reinforcement_learning/sb3/train.py \
     --headless \
     --logger wandb \
     --device cuda \
-    --save_freq 50000 \
+    --save-freq 50000 \
     --checkpoint logs/sb3/rock_capturing_easy_sb3/2025-09-10_17-10-17/final_model.zip \
-    --num_envs 36 \
-    --total_timesteps 20000000
+    --num-envs 36 \
+    --total-timesteps 20000000

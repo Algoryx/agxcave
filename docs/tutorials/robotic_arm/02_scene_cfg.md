@@ -57,7 +57,7 @@ training code is still just a placeholder, so the robot will do nothing.
 It's usually a good idea to run this command after every tutorial step, to make sure there are no errors in the code.
 
 ```bash
-uv run agxcave random-agent agxcave/PandaSandbox-Custom-Task-v0 --num_episodes 3
+uv run agxcave random-agent agxcave/PandaSandbox-Custom-Task-v0 --num-episodes 3
 ```
 
 (Press Escape to exit the viewer)

@@ -19,9 +19,9 @@ use LeRobot's client-server setup:
 Usage (sync, this script):
   python scripts/imitation_learning/play_diffusion.py \
     --task agxcave/Trenching-Vision-Easy-v0 \
-    --dataset_id agx/human_trenching_vision \
-    --ckpt_dir outputs/lerobot/diffusion \
-    [--device cuda|cpu] [--num_episodes 1] [--max_steps 2000] [--log_level INFO] [-- ...]
+    --dataset-id agx/human_trenching_vision \
+    --ckpt-dir outputs/lerobot/diffusion \
+    [--device cuda|cpu] [--num-episodes 1] [--max-steps 2000] [--log-level INFO] [-- ...]
 """
 
 from __future__ import annotations

@@ -8,7 +8,7 @@ It can be used standalone or as part of a wandb sweep.
 
 Usage:
     # Standalone training
-    python train_sweep.py --task ExcavatorRockCapturing-v0 --num_envs 512
+    python train_sweep.py --task ExcavatorRockCapturing-v0 --num-envs 512
 
     # With wandb sweep
     wandb sweep sweeps/env_sweep.yaml
