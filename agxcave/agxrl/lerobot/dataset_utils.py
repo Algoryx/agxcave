@@ -203,6 +203,7 @@ def create_env(
     control: ControlMode,
     teleop_device: str | None = None,
     headless: bool = False,
+    render_interval: int = 1,
     agx_args: list[str] | None = None,
     clear_screen_text: bool = True,
     keep_only_max_steps: bool = True,
@@ -213,7 +214,7 @@ def create_env(
     Assumes the task registers a teleoperation config entry point.
     """
     logger.info("Creating environment: %s", task)
-    cfg = parse_env_cfg(task, device="cpu", headless=headless)
+    cfg = parse_env_cfg(task, device="cpu", headless=headless, render_interval=render_interval)
 
     if control == "human":
         if teleop_device is None:
@@ -291,7 +292,9 @@ def merge_into_output_dataset(
     append_existing = on_exist == "append" and output_root.exists()
 
     if append_existing:
-        with tempfile.TemporaryDirectory(prefix=f"{output_root.name}_aggregate_", dir=output_root.parent) as staging_dir:
+        with tempfile.TemporaryDirectory(
+            prefix=f"{output_root.name}_aggregate_", dir=output_root.parent
+        ) as staging_dir:
             staging_root = Path(staging_dir) / output_root.name
             existing_dataset = LeRobotDataset(
                 repo_id=repo_id,

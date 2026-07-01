@@ -118,8 +118,7 @@ class LeRobotCollector:
             if self.control == "human":
                 logger.info("Operate robot. Keyboard 't' or joystick L2 ends episode. Ctrl+C to stop.")
             else:
-                logger.info("Ctrl+C stops collection early.")
-
+                logger.info("Press Ctrl+C once to stop recording early and finalize the dataset.")
             try:
                 n = self.collect_episode()
             except KeyboardInterrupt:

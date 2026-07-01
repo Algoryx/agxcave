@@ -7,23 +7,14 @@ from __future__ import annotations
 import argparse
 import logging
 import multiprocessing as mp
-from collections.abc import Callable
 from typing import Any, get_args
 from pathlib import Path
-import os
 import tempfile
 
 import gymnasium as gym
-import numpy as np
 from lerobot.datasets.lerobot_dataset import LeRobotDataset
-from stable_baselines3 import PPO
-from stable_baselines3.common.base_class import BaseAlgorithm
-from stable_baselines3.common.vec_env import DummyVecEnv, VecNormalize
 
-from agxcave.agxenvs.managers.observation_manager import ObservationManager
-from agxcave.agxenvs.managers.action_manager import ActionManager
-from agxcave.agxenvs.utils.parse_cfg import parse_env_cfg
-from agxcave.agxrl.sb3.wrappers import EpisodeStatsWrapper
+
 from agxcave.agxrl.lerobot.collectors import LeRobotCollector, ControlMode
 from agxcave.agxrl.lerobot.dataset_utils import (
     create_env,
@@ -33,6 +24,7 @@ from agxcave.agxrl.lerobot.dataset_utils import (
     merge_into_output_dataset,
     WriteMode,
 )
+from agxcave.agxrl.lerobot.policy_control_utils import build_policy_action_fn
 
 logger = logging.getLogger(__name__)
 
@@ -178,164 +170,6 @@ def build_parser() -> argparse.ArgumentParser:
     return p
 
 
-class _PolicyEnv(gym.Env):
-    """Minimal Gym env used to load policy stats without running simulation."""
-
-    def __init__(self, observation_space: gym.Space, action_space: gym.Space) -> None:
-        super().__init__()
-        self.observation_space = observation_space
-        self.action_space = action_space
-
-    def reset(self, *, seed: int | None = None, options: dict[str, Any] | None = None) -> tuple[Any, dict[str, Any]]:
-        super().reset(seed=seed)
-        return _dummy_observation(self.observation_space), {}
-
-    def step(self, action: Any) -> tuple[Any, float, bool, bool, dict[str, Any]]:
-        return _dummy_observation(self.observation_space), 0.0, False, False, {}
-
-
-class _PolicyObsWrapper(EpisodeStatsWrapper):
-    """Computes policy observations and applies the SB3 observation wrapper."""
-
-    def __init__(self, env: gym.Env, observation_manager: ObservationManager) -> None:
-        self.observation_manager = observation_manager
-        super().__init__(_PolicyEnv(observation_manager.space, env.action_space))
-
-    def compute_policy_obs(self) -> Any:
-        return self.observation(self.observation_manager.compute())
-
-
-def _dummy_observation(space: gym.Space) -> Any:
-    if isinstance(space, gym.spaces.Box):
-        return np.zeros(space.shape, dtype=space.dtype)
-    if isinstance(space, gym.spaces.Dict):
-        return {key: _dummy_observation(subspace) for key, subspace in space.spaces.items()}
-    raise TypeError(f"Unsupported policy observation space: {type(space).__name__}")
-
-
-def _batch_observation(obs: Any, space: gym.Space) -> Any:
-    if isinstance(space, gym.spaces.Box):
-        return np.asarray(obs)[np.newaxis, ...]
-    if isinstance(space, gym.spaces.Dict):
-        if not isinstance(obs, dict):
-            raise TypeError("Expected a dict observation for Dict observation space.")
-        return {key: _batch_observation(obs[key], subspace) for key, subspace in space.spaces.items()}
-    raise TypeError(f"Unsupported policy observation space: {type(space).__name__}")
-
-
-def _unbatch_observation(obs: Any, space: gym.Space) -> Any:
-    if isinstance(space, gym.spaces.Box):
-        return np.asarray(obs)[0]
-    if isinstance(space, gym.spaces.Dict):
-        if not isinstance(obs, dict):
-            raise TypeError("Expected a dict observation for Dict observation space.")
-        return {key: _unbatch_observation(obs[key], subspace) for key, subspace in space.spaces.items()}
-    raise TypeError(f"Unsupported policy observation space: {type(space).__name__}")
-
-
-def task_name_to_folder(task_name):
-    if "Play" in task_name:  # remove play from task name if it exists
-        task_name = task_name.replace("-Play", "")
-    name = task_name.rsplit("/", 1)[-1].rsplit("-v", 1)[0]
-    name = name.lower().replace("-", "_")
-    return f"{name}_sb3"  # Add sb3 suffix
-
-
-def load_sb3_policy_model(
-    task_name: str, load_run: str, checkpoint: str, device: str, policy_obs_wrapepr: _PolicyObsWrapper
-) -> tuple[BaseAlgorithm, VecNormalize | None]:
-    """Load a saved SB3 policy and its optional VecNormalize statistics."""
-    # Construct paths from simplified arguments
-    folder_name = task_name_to_folder(task_name)
-    run_dir = os.path.join("logs/sb3", folder_name, load_run)
-
-    # Determine if using final model or checkpoint
-    if checkpoint is None or checkpoint == "final":
-        # Use final model files
-        checkpoint_path = os.path.join(run_dir, "final_model.zip")
-        vec_normalize_path = os.path.join(run_dir, "vec_normalize.pkl")
-        model_type = "final model"
-    else:
-        # Use checkpoint files
-        checkpoint_path = os.path.join(run_dir, f"model_checkpoint_{checkpoint}_steps.zip")
-        vec_normalize_path = os.path.join(run_dir, f"vec_normalize_{checkpoint}_steps.pkl")
-        model_type = f"checkpoint {checkpoint} steps"
-    logger.info(f"Loading policy from directory: {run_dir}")
-    logger.info(f"Loading {model_type}")
-
-    # Auto-detect if normalization was used during training
-    use_normalize = os.path.exists(vec_normalize_path)
-    if use_normalize:
-        logger.info(f"Found VecNormalize file: {vec_normalize_path}")
-        logger.info("Using normalized observation for policy.")
-    else:
-        logger.info(f"No VecNormalize file found for {model_type}. Evaluation will not be normalized.")
-
-    vec_normalize = None
-    if use_normalize:
-        vec_env = DummyVecEnv(
-            [
-                lambda: _PolicyEnv(
-                    policy_obs_wrapepr.observation_space,
-                    policy_obs_wrapepr.action_space,
-                )
-            ]
-        )
-        vec_normalize = VecNormalize.load(vec_normalize_path, vec_env)
-        vec_normalize.training = False
-        vec_normalize.norm_reward = False
-
-    model = PPO.load(checkpoint_path, device=device)
-    return model, vec_normalize
-
-
-def build_policy_action_fn(args: argparse.Namespace, base_env: gym.Env) -> Callable[[Any], Any]:
-    """Build the action callback used for policy-controlled collection."""
-    if args.load_run is None:
-        raise ValueError(
-            "--control policy requires --load_run so the SB3 checkpoint can be loaded. "
-            "Pass the run timestamp under logs/sb3/<policy-task-folder>/, for example "
-            "--load_run 2025-09-01_10-31-06."
-        )
-
-    policy_task = args.policy_task if args.policy_task is not None else args.task
-    policy_cfg = parse_env_cfg(policy_task, device="cpu", headless=True)
-
-    policy_action_manager = ActionManager(policy_cfg.actions, base_env.unwrapped)
-    policy_action_space = policy_action_manager.space
-    base_env_action_space = base_env.unwrapped.action_space
-    if policy_action_space != base_env_action_space:
-        raise ValueError(
-            "The policy action space must match the collection environment action space. "
-            f"--task {args.task!r} uses {base_env_action_space}; "
-            f"--policy_task {policy_task!r} uses {policy_action_space}. "
-            "Choose a policy trained with the same action configuration, or pass a compatible "
-            "--policy_task."
-        )
-
-    policy_obs_manager = ObservationManager(policy_cfg.observations, base_env.unwrapped)
-    policy_obs_wrapepr = _PolicyObsWrapper(base_env, policy_obs_manager)
-
-    model, vec_normalize = load_sb3_policy_model(
-        task_name=policy_task,
-        load_run=args.load_run,
-        checkpoint=args.checkpoint,
-        policy_obs_wrapepr=policy_obs_wrapepr,
-        device=args.device,
-    )
-
-    def _policy(obs: Any) -> Any:
-        policy_obs = policy_obs_wrapepr.compute_policy_obs()
-        if vec_normalize is not None:
-            policy_obs_space = policy_obs_wrapepr.observation_space
-            normalized_obs = vec_normalize.normalize_obs(_batch_observation(policy_obs, policy_obs_space))
-            policy_obs = _unbatch_observation(normalized_obs, policy_obs_space)
-        action, _states = model.predict(policy_obs, deterministic=args.deterministic_policy)
-        return action
-
-    return _policy
-
-
 def split_episode_counts(num_episodes: int, num_envs: int) -> list[int]:
     """Distribute episodes as evenly as possible across active worker processes."""
     if num_episodes <= 0:
@@ -349,7 +183,6 @@ def collect_worker_dataset(
     worker_id: int,
     num_episodes: int,
     args: argparse.Namespace,
-    features: dict[str, Any],
     temp_root: str,
 ) -> tuple[LeRobotDataset, int]:
     """Collect episodes in one child process and write them to a temporary dataset."""
@@ -361,29 +194,21 @@ def collect_worker_dataset(
 
     repo_id = f"{args.dataset_id}_worker_{worker_id:03d}"
     output_root = Path(temp_root) / f"worker_{worker_id:03d}"
-    env = create_env(
-        args.task,
-        args.control,
-        args.teleop_device,
-        headless=True,
-        render_interval=args.render_interval,
-        agx_args=args.agx_args,
-        clear_screen_text=True,
-        keep_only_max_steps=True,
+
+    env, dataset, features = make_env_and_dataset(args, output_root, repo_id, on_exist="error", headless=args.headless)
+    policy = (
+        build_policy_action_fn(
+            base_env=env,
+            task=args.task,
+            policy_task=args.policy_task,
+            load_run=args.load_run,
+            checkpoint=args.checkpoint,
+            device=args.device,
+            deterministic_policy=args.deterministic_policy,
+        )
+        if args.control == "policy"
+        else None
     )
-    dataset = create_or_open_dataset(
-        repo_id=repo_id,
-        fps=args.fps,
-        features=features,
-        output_root=output_root,
-        robot_type=args.robot_type,
-        image_writer_processes=args.image_writer_processes,
-        image_writer_threads=args.image_writer_threads,
-        batch_encoding_size=args.batch_encoding_size,
-        use_videos=args.use_videos,
-        on_exist="error",
-    )
-    policy = build_policy_action_fn(args, env) if args.control == "policy" else None
 
     logger.info("Worker %d collecting %d episode(s) into %s", worker_id, num_episodes, output_root)
     with LeRobotCollector(
@@ -395,12 +220,11 @@ def collect_worker_dataset(
 
 def collect_worker_datasets(
     args: argparse.Namespace,
-    features: dict[str, Any],
     episode_counts: list[int],
     temp_root: Path,
 ) -> tuple[list[tuple[LeRobotDataset, int]], bool]:
     """Run parallel workers and return their temporary dataset locations."""
-    jobs = [(worker_id, count, args, features, str(temp_root)) for worker_id, count in enumerate(episode_counts)]
+    jobs = [(worker_id, count, args, str(temp_root)) for worker_id, count in enumerate(episode_counts)]
     ctx = mp.get_context("spawn")
     pool = ctx.Pool(processes=len(jobs))
     async_results = [pool.apply_async(collect_worker_dataset, job) for job in jobs]
@@ -457,6 +281,41 @@ def merge_collected_worker_datasets(
     return saved
 
 
+def make_env_and_dataset(
+    args: argparse.Namespace, output_root: Path, repo_id: str, on_exist: WriteMode = "error", headless: bool = False
+) -> tuple[gym.Env, LeRobotDataset, dict[str, Any]]:
+    # Env and features
+    env = create_env(
+        args.task,
+        args.control,
+        args.teleop_device,
+        headless=headless,
+        render_interval=args.render_interval,
+        agx_args=args.agx_args,
+        clear_screen_text=True,
+        keep_only_max_steps=True,
+    )
+    image_type = "video" if args.use_videos else "image"
+    features = get_features_from_env(env, image_type)
+    logger.info("Features: %s", list(features.keys()))
+
+    # Dataset
+    dataset = create_or_open_dataset(
+        repo_id=repo_id,
+        fps=args.fps,
+        features=features,
+        output_root=output_root,
+        robot_type=args.robot_type,
+        image_writer_processes=args.image_writer_processes,
+        image_writer_threads=args.image_writer_threads,
+        batch_encoding_size=args.batch_encoding_size,
+        use_videos=args.use_videos,
+        on_exist=on_exist,
+    )
+
+    return env, dataset, features
+
+
 def main() -> None:
     args = build_parser().parse_args()
     logging.basicConfig(
@@ -480,29 +339,13 @@ def main() -> None:
     episode_counts = split_episode_counts(args.num_episodes, args.num_envs)
     num_workers = len(episode_counts)
 
-    # Env and features
-    base_env = create_env(
-        args.task,
-        args.control,
-        args.teleop_device,
-        headless=args.headless if num_workers == 1 else True,
-        render_interval=args.render_interval,
-        agx_args=args.agx_args,
-        clear_screen_text=True,
-        keep_only_max_steps=True,
-    )
-    image_type = "video" if args.use_videos else "image"
-    features = get_features_from_env(base_env, image_type)
-    logger.info("Features: %s", list(features.keys()))
-
     if num_workers > 1:
-        base_env.close()
         logger.info("Collecting %d episode(s) across %d workers: %s", args.num_episodes, num_workers, episode_counts)
         args.dataset_root.mkdir(parents=True, exist_ok=True)
         with tempfile.TemporaryDirectory(
             prefix=f"{Path(args.dataset_id).name}_workers_", dir=args.dataset_root
         ) as temp_dir:
-            result, interrupted = collect_worker_datasets(args, features, episode_counts, Path(temp_dir))
+            result, interrupted = collect_worker_datasets(args, episode_counts, Path(temp_dir))
             saved = merge_collected_worker_datasets(
                 out_root=out_root,
                 repo_id=args.dataset_id,
@@ -513,21 +356,22 @@ def main() -> None:
             logger.info("Collection %s. Episodes saved: %d", status, saved)
             logger.info("Dataset path: %s", out_root)
     else:
-        # Dataset
-        dataset = create_or_open_dataset(
-            repo_id=args.dataset_id,
-            fps=args.fps,
-            features=features,
-            output_root=out_root,
-            robot_type=args.robot_type,
-            image_writer_processes=args.image_writer_processes,
-            image_writer_threads=args.image_writer_threads,
-            batch_encoding_size=args.batch_encoding_size,
-            use_videos=args.use_videos,
-            on_exist=args.on_exist,
+        base_env, dataset, features = make_env_and_dataset(
+            args, out_root, repo_id=args.dataset_id, on_exist=args.on_exist, headless=args.headless
         )
-
-        policy = build_policy_action_fn(args, base_env) if args.control == "policy" else None
+        policy = (
+            build_policy_action_fn(
+                base_env=base_env,
+                task=args.task,
+                policy_task=args.policy_task,
+                load_run=args.load_run,
+                checkpoint=args.checkpoint,
+                device=args.device,
+                deterministic_policy=args.deterministic_policy,
+            )
+            if args.control == "policy"
+            else None
+        )
 
         # Collect data
         with LeRobotCollector(
@@ -539,8 +383,4 @@ def main() -> None:
 
 
 if __name__ == "__main__":
-    import time
-
-    start_time = time.time()
     main()
-    print("--- %s seconds ---" % (time.time() - start_time))
