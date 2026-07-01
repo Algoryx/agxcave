@@ -56,12 +56,3 @@ def angle_axis_from(quat: agx.Quat) -> tuple[float, agx.Vec3]:
     angle: float = quat.getAngle()
     axis: agx.Vec3 = quat.getUnitVector()
     return angle, axis
-
-
-def pose_to_translation_and_angle_axis_vec(
-    pose: agx.AffineMatrix4x4,
-) -> tuple[agx.Vec3, agx.Vec3]:
-    """Extract translation and angle-axis vector (`axis * angle`) from a pose."""
-    translation = pose.getTranslate()
-    angle, axis = angle_axis_from(pose.getRotate())
-    return translation, axis * angle
