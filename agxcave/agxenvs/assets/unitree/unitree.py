@@ -45,11 +45,28 @@ class UnitreeH1(Articulation):
             name = rb.getName()
             if name.endswith("left_ankle_link"):
                 self.left_foot_body = rb
+                self._register_foot_material(rb)
             elif name.endswith("right_ankle_link"):
                 self.right_foot_body = rb
+                self._register_foot_material(rb)
 
         # Takes a "snapshot" of the robot's initial pose so reset() can use it later
         self._cache_body_transforms()
+
+    def _register_foot_material(self, body: agx.RigidBody) -> None:
+        """Expose the OpenPLX foot collision material to agxcave contact-material configs."""
+        for geometry in body.getGeometries():
+            if not geometry.getEnableCollisions():
+                continue
+
+            material = geometry.getMaterial()
+            if material is None:
+                continue
+
+            self.materials["UnitreeH1.FootMaterial"] = material
+            return
+
+        raise RuntimeError(f"No collision material found on foot body {body.getName()!r}")
 
     def _apply_visual_colors(self) -> None:
         """Override imported URDF visual colors for better command-play readability."""

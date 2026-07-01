@@ -21,6 +21,11 @@ from agxcave.agxtasks.humanoid.locomotion.legged_gym.mdp import events
 
 from agxcave.agxenvs.assets.rigid_body_cfg import BoxRigidBodyCfg
 from agxcave.agxenvs.scene.scene_decorator_cfg import SceneDecoratorCfg
+from agxcave.agxenvs.scene.materials.contact_material_cfg import (
+    AssetMaterialRef,
+    ContactMaterialCfg,
+    ContactMaterialParametersCfg,
+)
 
 
 
@@ -54,6 +59,22 @@ class SceneCfg(InteractiveSceneCfg):
         texture_file="agxcave/agxenvs/assets/textures/grid_floor.png",
         texture_scale=(50.0, 50.0),
         init_state=BoxRigidBodyCfg.InitialStateCfg(pos=(0.0, 0.0, -0.05)),
+    )
+
+    foot_ground_cm = ContactMaterialCfg(
+        entity1=AssetMaterialRef(asset_name="robot", asset_attribute="UnitreeH1.FootMaterial"),
+        entity2=AssetMaterialRef(asset_name="ground"),
+        mode="create",
+        parameters=ContactMaterialParametersCfg(
+            damping=0.075,
+            youngs_modulus=2.0e8,
+            restitution=0.0,
+            tangential_restitution=0.0,
+            friction_coefficient=0.6,
+            surface_viscosity=1.0e-5,
+            use_contact_area_approach=False,
+            impact_compliance=0.0,
+        ),
     )
 
 
