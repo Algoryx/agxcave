@@ -37,7 +37,7 @@ def add_sb3_args(parser: argparse.ArgumentParser):
     parser.add_argument("--max-iterations", type=int, default=None, help="RL Policy training iterations.")
     parser.add_argument("--export-io-descriptors", action="store_true", default=False, help="Export IO descriptors.")
     parser.add_argument(
-        "--keep_all_info",
+        "--keep-all-info",
         action="store_true",
         default=False,
         help="Use a slower SB3 wrapper but keep all the extra training info.",
