@@ -1,5 +1,7 @@
 from dataclasses import dataclass
 import math
+from collections.abc import Generator
+from typing import Any, cast
 
 import agx
 import pytest
@@ -7,6 +9,7 @@ import torch
 
 pytest.importorskip("agx", reason="AGX Dynamics bindings are required for task-space action tests.")
 
+from agxcave.agxenvs import ManagerBasedEnv
 from agxcave.agxenvs.assets.Franka.franka_cfg import FRANKA_PANDA_CFG
 from agxcave.agxenvs.assets.asset_cfg import AssetBaseCfg
 from agxcave.agxenvs.common import ViewerCfg
@@ -46,7 +49,7 @@ _TEST_VIEWER_CFG = ViewerCfg(
 
 
 @pytest.fixture()
-def panda_action_env(simulation, application) -> _Env:
+def panda_action_env(simulation, application) -> ManagerBasedEnv:
     scene = InteractiveScene(
         cfg=_SceneCfg(),
         sim=simulation,
@@ -54,11 +57,11 @@ def panda_action_env(simulation, application) -> _Env:
         root=application.getSceneRoot(),
     )
     scene.reset()
-    return _Env(scene=scene)
+    return cast(ManagerBasedEnv, _Env(scene=scene))
 
 
 @pytest.fixture()
-def panda_action_runtime_env(request) -> _RuntimeEnv:
+def panda_action_runtime_env(request) -> Generator[ManagerBasedEnv, None, None]:
     render = request.config.getoption("--view-agx")
     sim_ctx = SimulationContext(
         SimulationCfg(headless=not render, render_interval=1 if render else 0),
@@ -73,20 +76,20 @@ def panda_action_runtime_env(request) -> _RuntimeEnv:
     scene.reset()
     viewer = Viewer(_TEST_VIEWER_CFG) if render else None
     try:
-        yield _RuntimeEnv(scene=scene, sim_ctx=sim_ctx, render=render, viewer=viewer)
+        yield cast(ManagerBasedEnv, _RuntimeEnv(scene=scene, sim_ctx=sim_ctx, render=render, viewer=viewer))
     finally:
         sim_ctx.close()
 
 
 def _quat_is_close(actual: agx.Quat, expected: agx.Quat, tol: float) -> bool:
-    actual_xyzw = tuple(actual)
-    expected_xyzw = tuple(expected)
+    actual_xyzw = tuple(cast(Any, actual))
+    expected_xyzw = tuple(cast(Any, expected))
     same_sign_error = max(abs(a - e) for a, e in zip(actual_xyzw, expected_xyzw, strict=True))
     flipped_sign_error = max(abs(a + e) for a, e in zip(actual_xyzw, expected_xyzw, strict=True))
     return min(same_sign_error, flipped_sign_error) <= tol
 
 
-def test_task_space_position_action_absolute_mode_resolves_absolute_target(panda_action_env: _Env):
+def test_task_space_position_action_absolute_mode_resolves_absolute_target(panda_action_env: ManagerBasedEnv):
     action = TaskSpacePositionAction(
         TaskSpacePositionActionCfg(
             asset_name="robot",
@@ -100,10 +103,12 @@ def test_task_space_position_action_absolute_mode_resolves_absolute_target(panda
 
     action.process_actions(torch.tensor([0.4, -0.2, 0.1], device=action.device))
 
-    assert tuple(action._resolve_position_target_b(current_pos_b)) == pytest.approx([0.4, -0.2, 0.1])
+    assert tuple(cast(Any, action._resolve_position_target_b(current_pos_b))) == pytest.approx([0.4, -0.2, 0.1])
 
 
-def test_task_space_position_action_relative_targets_resolve_base_frame_delta_target(panda_action_env: _Env):
+def test_task_space_position_action_relative_targets_resolve_base_frame_delta_target(
+    panda_action_env: ManagerBasedEnv,
+):
     action = TaskSpacePositionAction(
         TaskSpacePositionActionCfg(
             asset_name="robot",
@@ -117,11 +122,11 @@ def test_task_space_position_action_relative_targets_resolve_base_frame_delta_ta
 
     action.process_actions(torch.tensor([0.4, -0.2, 0.1], device=action.device))
 
-    assert tuple(action._resolve_position_target_b(current_pos_b)) == pytest.approx([1.4, 1.8, 3.1])
+    assert tuple(cast(Any, action._resolve_position_target_b(current_pos_b))) == pytest.approx([1.4, 1.8, 3.1])
 
 
 def test_task_space_position_action_apply_actions_emits_mapped_ik_targets(
-    panda_action_env: _Env, monkeypatch: pytest.MonkeyPatch
+    panda_action_env: ManagerBasedEnv, monkeypatch: pytest.MonkeyPatch
 ):
     action = TaskSpacePositionAction(
         TaskSpacePositionActionCfg(
@@ -144,8 +149,8 @@ def test_task_space_position_action_apply_actions_emits_mapped_ik_targets(
 
     def _fake_ik_b(*, q_current, p_target, rot_target):
         captured["ik_q_current"] = list(q_current)
-        captured["ik_p_target"] = list(p_target)
-        captured["ik_rot_target"] = tuple(rot_target)
+        captured["ik_p_target"] = list(cast(Any, p_target))
+        captured["ik_rot_target"] = tuple(cast(Any, rot_target))
         return q_candidate
 
     def _fake_set_joint_position_target(target):
@@ -161,14 +166,14 @@ def test_task_space_position_action_apply_actions_emits_mapped_ik_targets(
     assert captured["fk_q"] == pytest.approx(q_current)
     assert captured["ik_q_current"] == pytest.approx(q_current)
     assert captured["ik_p_target"] == pytest.approx([0.52, -0.26, 0.13])
-    assert captured["ik_rot_target"] == tuple(ee_rot_current)
+    assert captured["ik_rot_target"] == tuple(cast(Any, ee_rot_current))
     assert captured["joint_target"] == {
         jname: action._joints[jname].affine.map(v) for jname, v in zip(action._joints, q_candidate, strict=True)
     }
 
 
 def test_task_space_position_action_apply_actions_falls_back_to_current_q_when_ik_fails(
-    panda_action_env: _Env, monkeypatch: pytest.MonkeyPatch
+    panda_action_env: ManagerBasedEnv, monkeypatch: pytest.MonkeyPatch
 ):
     action = TaskSpacePositionAction(
         TaskSpacePositionActionCfg(
@@ -188,8 +193,8 @@ def test_task_space_position_action_apply_actions_falls_back_to_current_q_when_i
 
     def _fake_ik_b(*, q_current, p_target, rot_target):
         captured["ik_q_current"] = list(q_current)
-        captured["ik_p_target"] = list(p_target)
-        captured["ik_rot_target"] = tuple(rot_target)
+        captured["ik_p_target"] = list(cast(Any, p_target))
+        captured["ik_rot_target"] = tuple(cast(Any, rot_target))
         return None
 
     def _fake_set_joint_position_target(target):
@@ -205,13 +210,13 @@ def test_task_space_position_action_apply_actions_falls_back_to_current_q_when_i
     assert captured["fk_q"] == pytest.approx(q_current)
     assert captured["ik_q_current"] == pytest.approx(q_current)
     assert captured["ik_p_target"] == pytest.approx([0.4, -0.2, 0.1])
-    assert captured["ik_rot_target"] == tuple(agx.Quat())
+    assert captured["ik_rot_target"] == tuple(cast(Any, agx.Quat()))
     assert captured["joint_target"] == {
         jname: action._joints[jname].affine.map(v) for jname, v in zip(action._joints, q_current, strict=True)
     }
 
 
-def test_task_space_position_action_unsupported_method_raises(panda_action_env: _Env):
+def test_task_space_position_action_unsupported_method_raises(panda_action_env: ManagerBasedEnv):
     with pytest.raises(NotImplementedError, match="not implemented yet"):
         TaskSpacePositionAction(
             TaskSpacePositionActionCfg(
@@ -224,7 +229,7 @@ def test_task_space_position_action_unsupported_method_raises(panda_action_env: 
         )
 
 
-def test_task_space_pose_action_absolute_mode_resolves_angle_axis_target(panda_action_env: _Env):
+def test_task_space_pose_action_absolute_mode_resolves_angle_axis_target(panda_action_env: ManagerBasedEnv):
     action = TaskSpacePoseAction(
         TaskSpacePoseActionCfg(
             asset_name="robot",
@@ -239,11 +244,14 @@ def test_task_space_pose_action_absolute_mode_resolves_angle_axis_target(panda_a
 
     rot_target = action._resolve_rotation_target_b(agx.Quat())
 
-    assert tuple(rot_target) == pytest.approx(tuple(agx_math.quat_from_angle_axis(agx.Vec3(0.1, 0.1, 0.0))), abs=1e-9)
+    assert tuple(cast(Any, rot_target)) == pytest.approx(
+        tuple(cast(Any, agx_math.quat_from_angle_axis(agx.Vec3(0.1, 0.1, 0.0)))),
+        abs=1e-9,
+    )
 
 
 def test_task_space_pose_action_relative_targets_left_multiply_rotation_delta(
-    panda_action_env: _Env,
+    panda_action_env: ManagerBasedEnv,
 ):
     action = TaskSpacePoseAction(
         TaskSpacePoseActionCfg(
@@ -261,11 +269,11 @@ def test_task_space_pose_action_relative_targets_left_multiply_rotation_delta(
     rot_target = action._resolve_rotation_target_b(current_rot)
     expected = agx_math.quat_from_angle_axis(agx.Vec3(0.1, 0.1, 0.0)) * current_rot
 
-    assert tuple(rot_target) == pytest.approx(tuple(expected), abs=1e-9)
+    assert tuple(cast(Any, rot_target)) == pytest.approx(tuple(cast(Any, expected)), abs=1e-9)
 
 
 def test_task_space_pose_action_apply_actions_emits_quaternion_rotation_target(
-    panda_action_env: _Env, monkeypatch: pytest.MonkeyPatch
+    panda_action_env: ManagerBasedEnv, monkeypatch: pytest.MonkeyPatch
 ):
     action = TaskSpacePoseAction(
         TaskSpacePoseActionCfg(
@@ -288,8 +296,8 @@ def test_task_space_pose_action_apply_actions_emits_quaternion_rotation_target(
 
     def _fake_ik_b(*, q_current, p_target, rot_target):
         captured["ik_q_current"] = list(q_current)
-        captured["ik_p_target"] = list(p_target)
-        captured["ik_rot_target"] = tuple(rot_target)
+        captured["ik_p_target"] = list(cast(Any, p_target))
+        captured["ik_rot_target"] = tuple(cast(Any, rot_target))
         return q_candidate
 
     def _fake_set_joint_position_target(target):
@@ -307,13 +315,14 @@ def test_task_space_pose_action_apply_actions_emits_quaternion_rotation_target(
     assert captured["fk_q"] == pytest.approx(q_current)
     assert captured["ik_q_current"] == pytest.approx(q_current)
     assert captured["ik_p_target"] == pytest.approx([0.52, -0.26, 0.13])
-    assert captured["ik_rot_target"] == pytest.approx(tuple(expected_rot), abs=1e-9)
+    assert captured["ik_rot_target"] == pytest.approx(tuple(cast(Any, expected_rot)), abs=1e-9)
     assert captured["joint_target"] == {
         jname: action._joints[jname].affine.map(v) for jname, v in zip(action._joints, q_candidate, strict=True)
     }
 
 
-def test_task_space_pose_action_reaches_relative_target_in_sim(panda_action_runtime_env: _RuntimeEnv):
+def test_task_space_pose_action_reaches_relative_target_in_sim(panda_action_runtime_env: ManagerBasedEnv):
+    runtime_env = cast(_RuntimeEnv, panda_action_runtime_env)
     action = TaskSpacePoseAction(
         TaskSpacePoseActionCfg(
             asset_name="robot",
@@ -333,10 +342,10 @@ def test_task_space_pose_action_reaches_relative_target_in_sim(panda_action_runt
     action.apply_actions()
 
     for _ in range(180):
-        panda_action_runtime_env.sim_ctx.step(render=panda_action_runtime_env.render)  # type: ignore[union-attr]
+        runtime_env.sim_ctx.step(render=runtime_env.render)  # type: ignore[union-attr]
 
     q_final = action._get_current_q()
     ee_rot_final, ee_pos_final = action._chain.compute_FK_b(q=q_final)
 
-    assert tuple(ee_pos_final) == pytest.approx(tuple(expected_pos), abs=2e-2)
+    assert tuple(cast(Any, ee_pos_final)) == pytest.approx(tuple(cast(Any, expected_pos)), abs=2e-2)
     assert _quat_is_close(ee_rot_final, expected_rot, tol=2e-2)
