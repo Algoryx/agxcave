@@ -5,6 +5,7 @@
   - Simplified robot assets such as Franka by removing duplicated asset-specific setup.
   - Improved controller reset handling after initial joint pose setup.
   - Add a task-space position action using kinematic-chain IK, with absolute and relative base-frame commands.
+  - Consistently use hyphens instead of underscore in cmdline arguments
 
 0.1.12:
   - Fix bug in tutorial
