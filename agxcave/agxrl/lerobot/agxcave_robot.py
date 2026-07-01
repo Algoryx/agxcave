@@ -21,9 +21,7 @@ class AgxCaveRobotConfig(RobotConfig):
     dataset_id: str
     dataset_root: str = "datasets"
     seed: int = 0
-    num_episodes: int | None = None
     max_steps: int | None = None
-    auto_reset: bool = True
     agx_args: list[str] | None = None
 
 
@@ -134,19 +132,14 @@ class AgxCaveRobot(Robot):
 
         self.obs, reward, terminated, truncated, self.info = self.env.step(action_array)
 
+        if terminated or truncated:
+            self._episode_index += 1
+            logger.info("AGXCave episode %d ended; resetting env.", self._episode_index)
+            self.reset(seed=self.config.seed + self._episode_index)
+
         self.last_reward = reward
         self.last_terminated = terminated
         self.last_truncated = truncated
-
-        if terminated or truncated:
-            self._episode_index += 1
-            if self.config.num_episodes is not None and self._episode_index >= self.config.num_episodes:
-                logger.info("AGXCave completed %d episode(s); stopping client.", self._episode_index)
-                self.disconnect()
-                raise KeyboardInterrupt
-
-            logger.info("AGXCave episode %d ended; resetting env.", self._episode_index)
-            self.reset(seed=self.config.seed + self._episode_index)
         return action
 
     def disconnect(self) -> None:

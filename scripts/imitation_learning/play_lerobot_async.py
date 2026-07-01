@@ -43,9 +43,10 @@ def parse_args() -> argparse.Namespace:
         choices=["weighted_average", "latest_only", "average", "conservative"],
     )
     p.add_argument("--debug_visualize_queue_size", action="store_true")
-    p.add_argument("--num_episodes", type=int, default=None)
     p.add_argument("--seed", type=int, default=0)
-    p.add_argument("--max_steps", type=int, default=None)
+    p.add_argument(
+        "--max_steps", type=int, default=None, help="Max number of steps per episode. Defaults to task config."
+    )
     p.add_argument("--log_level", default="INFO", choices=["DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL"])
     p.add_argument("agx_args", nargs=argparse.REMAINDER, help="Args after '--' are passed to AGX")
     return p.parse_args()
@@ -72,7 +73,6 @@ def main() -> None:
             dataset_id=args.dataset_id,
             dataset_root=str(args.dataset_root),
             seed=args.seed,
-            num_episodes=args.num_episodes,
             max_steps=args.max_steps,
             agx_args=args.agx_args,
         ),

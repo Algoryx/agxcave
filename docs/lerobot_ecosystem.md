@@ -202,7 +202,7 @@ Synchronous inference runs policy evaluation in one process. To run one episode 
 
 ```bash
 uv run scripts/imitation_learning/play_lerobot.py \
-  --task agxcave/Lift-Cube-GoFa-Position-Vision-v0 \
+  --task agxcave/Lift-Cube-GoFa-Vision-v0 \
   --policy gr00t \
   --dataset_id agx/teleop_gofa_vision \
   --dataset_root datasets \
@@ -233,7 +233,7 @@ Then start an AGXCave robot client in another terminal:
 ```bash
 uv run scripts/imitation_learning/play_lerobot_async.py \
   --server_address=127.0.0.1:8080 \
-  --task agxcave/Lift-Cube-GoFa-Position-Vision-v0 \
+  --task agxcave/Lift-Cube-GoFa-Vision-v0 \
   --policy groot \
   --dataset_id agx/teleop_gofa_vision \
   --dataset_root datasets \

@@ -33,8 +33,10 @@ def parse_args() -> argparse.Namespace:
     p.add_argument("--ckpt_dir", type=Path, required=True, help="Path to the model you want to run.")
     p.add_argument("--device", choices=["cpu", "cuda"], default=None)
     p.add_argument("--seed", type=int, default=0)
-    p.add_argument("--max_steps", type=int, default=None)
-    p.add_argument("--num_episodes", type=int, default=1)
+    p.add_argument(
+        "--max_steps", type=int, default=None, help="Max number of steps per episode. Defaults to task config."
+    )
+    p.add_argument("--num_episodes", type=int, default=10)
     p.add_argument("--log_level", default="INFO", choices=["DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL"])
     p.add_argument("--video", action="store_true", default=False, help="Record video during evaluation.")
     p.add_argument("agx_args", nargs=argparse.REMAINDER, help="Args after '--' are passed to AGX")
@@ -101,9 +103,7 @@ def main() -> None:
             dataset_id=args.dataset_id,
             dataset_root=str(args.dataset_root),
             seed=args.seed,
-            num_episodes=None,
             max_steps=args.max_steps,
-            auto_reset=False,
             agx_args=agx_args,
         )
     )
@@ -112,8 +112,6 @@ def main() -> None:
     try:
         for ep in range(args.num_episodes):
             log.info("Episode %d/%d", ep + 1, args.num_episodes)
-            if ep > 0:
-                robot.reset(seed=args.seed + ep)
 
             step = 0
             done = False
@@ -129,14 +127,12 @@ def main() -> None:
                         robot_type=robot_type,
                     )
                     model_input = preproc(frame)
-
                     action = policy.select_action(model_input)
                     action = postproc(action)
                     robot.send_action(policy_action_to_robot_action(action, action_names))
-
                     done = robot.last_terminated or robot.last_truncated
                     step += 1
-                    total_reward += robot.last_reward
+                    total_reward += float(robot.last_reward)
 
             info = robot.info
             reasons = [k for k, v in info["extras"].items() if k.startswith("Episode_Termination") and v == 1]
@@ -148,6 +144,8 @@ def main() -> None:
                 outcome,
                 reasons,
             )
+    except KeyboardInterrupt:
+        log.info("Episode terminated early.")
     finally:
         robot.disconnect()
 
