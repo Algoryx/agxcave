@@ -59,7 +59,7 @@ def velocity_status_for_bodies(
     )
 
 
-class ResetRelaxationRun:
+class ResetRelaxation:
     """Tracks scene-owned reset relaxation between scene simulation steps.
 
     The caller handles simulation and stepping. This class owns
@@ -168,9 +168,9 @@ def run_reset_relaxation(
     cfg: ResetRelaxationCfg,
     *,
     scene_type_name: str = "",
-) -> ResetRelaxationRun:
+) -> ResetRelaxation:
     """Create a reset relaxation run managed around scene-owned simulation steps."""
-    return ResetRelaxationRun(participants, cfg, scene_type_name=scene_type_name)
+    return ResetRelaxation(participants, cfg, scene_type_name=scene_type_name)
 
 
 def _format_failure(
