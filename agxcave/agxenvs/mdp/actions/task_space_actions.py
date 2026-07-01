@@ -80,7 +80,7 @@ class TaskSpaceAction(ActionTerm):
     def _resolve_position_target_b(self, current_pos_b: agx.Vec3) -> agx.Vec3:
         command_pos = self._processed_actions.tolist()[:3]
         command_pos_agx = agx.Vec3(*command_pos)
-        if self.cfg.relative_mode:
+        if self.cfg.use_relative_targets:
             return command_pos_agx + current_pos_b
         return command_pos_agx
 
@@ -88,15 +88,17 @@ class TaskSpaceAction(ActionTerm):
         command_rot = self._processed_actions.tolist()[3:]
         command_rot_agx = agx.Vec3(*command_rot)
         delta_quat_b = agx_math.quat_from_angle_axis(command_rot_agx)
-        if self.cfg.relative_mode:
+        if self.cfg.use_relative_targets:
             return delta_quat_b * current_rot_b
         return delta_quat_b
 
 
 class TaskSpacePositionAction(TaskSpaceAction):
-    """Command end-effector position in the chain base frame.
+    """Command end-effector position.
 
     The current end-effector orientation is held fixed during IK.
+    Absolute commands target a position in the chain base frame. Relative
+    commands add a position delta to the current target.
     """
 
     cfg: actions_cfg.TaskSpacePositionActionCfg
@@ -116,7 +118,11 @@ class TaskSpacePositionAction(TaskSpaceAction):
 
 
 class TaskSpacePoseAction(TaskSpaceAction):
-    """Command end-effector pose in the chain base frame."""
+    """Command end-effector pose.
+
+    Absolute commands target a pose in the chain base frame. Relative commands
+    apply a delta pose to the current pose.
+    """
 
     cfg: actions_cfg.TaskSpacePoseActionCfg
 

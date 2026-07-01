@@ -1,4 +1,5 @@
 from dataclasses import dataclass
+import math
 
 import agx
 import pytest
@@ -90,7 +91,7 @@ def test_task_space_position_action_absolute_mode_resolves_absolute_target(panda
         TaskSpacePositionActionCfg(
             asset_name="robot",
             scale=1.0,
-            relative_mode=False,
+            use_relative_targets=False,
             method="ik",
         ),
         panda_action_env,
@@ -102,12 +103,12 @@ def test_task_space_position_action_absolute_mode_resolves_absolute_target(panda
     assert tuple(action._resolve_position_target_b(current_pos_b)) == pytest.approx([0.4, -0.2, 0.1])
 
 
-def test_task_space_position_action_relative_mode_resolves_delta_target(panda_action_env: _Env):
+def test_task_space_position_action_relative_targets_resolve_base_frame_delta_target(panda_action_env: _Env):
     action = TaskSpacePositionAction(
         TaskSpacePositionActionCfg(
             asset_name="robot",
             scale=1.0,
-            relative_mode=True,
+            use_relative_targets=True,
             method="ik",
         ),
         panda_action_env,
@@ -126,13 +127,13 @@ def test_task_space_position_action_apply_actions_emits_mapped_ik_targets(
         TaskSpacePositionActionCfg(
             asset_name="robot",
             scale=1.0,
-            relative_mode=True,
+            use_relative_targets=True,
             method="ik",
         ),
         panda_action_env,
     )
     q_current = action._get_current_q()
-    ee_rot_current = agx.Quat()
+    ee_rot_current = agx_math.quat_from_angle_axis(agx.Vec3(0.0, 0.0, 0.5 * math.pi))
     ee_pos_current = agx.Vec3(0.5, -0.25, 0.1)
     q_candidate = [q + 0.05 for q in q_current]
     captured: dict[str, object] = {}
@@ -173,7 +174,7 @@ def test_task_space_position_action_apply_actions_falls_back_to_current_q_when_i
         TaskSpacePositionActionCfg(
             asset_name="robot",
             scale=1.0,
-            relative_mode=False,
+            use_relative_targets=False,
             method="ik",
         ),
         panda_action_env,
@@ -216,7 +217,7 @@ def test_task_space_position_action_unsupported_method_raises(panda_action_env: 
             TaskSpacePositionActionCfg(
                 asset_name="robot",
                 scale=1.0,
-                relative_mode=False,
+                use_relative_targets=False,
                 method="differential_ik",
             ),
             panda_action_env,
@@ -228,7 +229,7 @@ def test_task_space_pose_action_absolute_mode_resolves_angle_axis_target(panda_a
         TaskSpacePoseActionCfg(
             asset_name="robot",
             scale=1.0,
-            relative_mode=False,
+            use_relative_targets=False,
             method="ik",
         ),
         panda_action_env,
@@ -241,12 +242,14 @@ def test_task_space_pose_action_absolute_mode_resolves_angle_axis_target(panda_a
     assert tuple(rot_target) == pytest.approx(tuple(agx_math.quat_from_angle_axis(agx.Vec3(0.1, 0.1, 0.0))), abs=1e-9)
 
 
-def test_task_space_pose_action_relative_mode_left_multiplies_delta_in_base_frame(panda_action_env: _Env):
+def test_task_space_pose_action_relative_targets_left_multiply_rotation_delta(
+    panda_action_env: _Env,
+):
     action = TaskSpacePoseAction(
         TaskSpacePoseActionCfg(
             asset_name="robot",
             scale=1.0,
-            relative_mode=True,
+            use_relative_targets=True,
             method="ik",
         ),
         panda_action_env,
@@ -268,7 +271,7 @@ def test_task_space_pose_action_apply_actions_emits_quaternion_rotation_target(
         TaskSpacePoseActionCfg(
             asset_name="robot",
             scale=1.0,
-            relative_mode=True,
+            use_relative_targets=True,
             method="ik",
         ),
         panda_action_env,
@@ -315,7 +318,7 @@ def test_task_space_pose_action_reaches_relative_target_in_sim(panda_action_runt
         TaskSpacePoseActionCfg(
             asset_name="robot",
             scale=1.0,
-            relative_mode=True,
+            use_relative_targets=True,
             method="ik",
         ),
         panda_action_runtime_env,

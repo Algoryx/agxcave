@@ -60,7 +60,10 @@ class TaskSpaceActionCfg(ActionTermCfg):
     class_type: type[ActionTerm] = task_space_actions.TaskSpaceAction
     scale: float | tuple[float, ...] = 1.0
     command_type: Literal["position", "pose"] = MISSING
-    relative_mode: bool = False
+
+    use_relative_targets: bool = False
+    """Use delta targets instead of absolute targets."""
+
     method: Literal["ik", "differential_ik"] = "ik"
 
 
