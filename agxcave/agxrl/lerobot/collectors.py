@@ -124,7 +124,7 @@ class LeRobotCollector:
                 n = self.collect_episode()
             except KeyboardInterrupt:
                 logger.warning("Interrupted during episode; stopping collection.")
-                break
+                return saved
 
             logger.info("Episode finished with %d frames", n)
             if n > 0:
@@ -133,7 +133,6 @@ class LeRobotCollector:
                 logger.info("Episode %d saved.", ep)
             else:
                 logger.warning("Episode %d had no frames; skipped.", ep)
-
         return saved
 
     # Allows to work with a "with" block and guaranteees cleanup and finalize

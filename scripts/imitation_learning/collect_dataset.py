@@ -96,6 +96,12 @@ def build_parser() -> argparse.ArgumentParser:
         help="Run simulations without a visible window. Not supported with --control=human.",
     )
     p.add_argument(
+        "--render_interval",
+        type=int,
+        default=1,
+        help="Steps between rendering visuals. Default=1",
+    )
+    p.add_argument(
         "--robot_type",
         default="AgxCaveRobot",
         help="Robot type string saved in the LeRobot dataset metadata.",
@@ -360,6 +366,7 @@ def collect_worker_dataset(
         args.control,
         args.teleop_device,
         headless=True,
+        render_interval=args.render_interval,
         agx_args=args.agx_args,
         clear_screen_text=True,
         keep_only_max_steps=True,
@@ -391,21 +398,63 @@ def collect_worker_datasets(
     features: dict[str, Any],
     episode_counts: list[int],
     temp_root: Path,
-) -> list[tuple[LeRobotDataset, int]]:
+) -> tuple[list[tuple[LeRobotDataset, int]], bool]:
     """Run parallel workers and return their temporary dataset locations."""
     jobs = [(worker_id, count, args, features, str(temp_root)) for worker_id, count in enumerate(episode_counts)]
     ctx = mp.get_context("spawn")
     pool = ctx.Pool(processes=len(jobs))
+    async_results = [pool.apply_async(collect_worker_dataset, job) for job in jobs]
+    results: list[tuple[LeRobotDataset, int]] = []
+    collected = [False] * len(async_results)
+    interrupted = False
     try:
-        results = pool.starmap(collect_worker_dataset, jobs)
-    except BaseException:
-        pool.terminate()
-        raise
+        for idx, async_result in enumerate(async_results):
+            results.append(async_result.get())
+            collected[idx] = True
+    except KeyboardInterrupt:
+        interrupted = True
+        logger.warning("Interrupted; waiting for workers to finalize saved episodes before merging.")
+        for idx, async_result in enumerate(async_results):
+            if collected[idx]:
+                continue
+            try:
+                results.append(async_result.get(timeout=30.0))
+                collected[idx] = True
+            except mp.TimeoutError:
+                logger.warning("Worker %d did not stop within 30 seconds; its latest episode may be incomplete.", idx)
+            except KeyboardInterrupt:
+                logger.warning("Second interrupt received; merging datasets collected so far.")
+                break
     else:
         pool.close()
-        return results
     finally:
+        if interrupted and not all(collected):
+            pool.terminate()
+        elif interrupted:
+            pool.close()
         pool.join()
+    return results, interrupted
+
+
+def merge_collected_worker_datasets(
+    out_root: Path,
+    repo_id: str,
+    worker_results: list[tuple[LeRobotDataset, int]],
+    on_exist: WriteMode,
+) -> int:
+    """Merge worker datasets that saved at least one episode and return the saved count."""
+    saved = sum(worker_saved for _dataset, worker_saved in worker_results)
+    worker_datasets = [dataset for dataset, worker_saved in worker_results if worker_saved > 0]
+    if not worker_datasets:
+        logger.warning("No completed worker episodes were saved; skipping dataset merge.")
+        return saved
+    _merged_dataset = merge_into_output_dataset(
+        output_root=out_root,
+        repo_id=repo_id,
+        datasets=worker_datasets,
+        on_exist=on_exist,
+    )
+    return saved
 
 
 def main() -> None:
@@ -437,6 +486,7 @@ def main() -> None:
         args.control,
         args.teleop_device,
         headless=args.headless if num_workers == 1 else True,
+        render_interval=args.render_interval,
         agx_args=args.agx_args,
         clear_screen_text=True,
         keep_only_max_steps=True,
@@ -452,17 +502,16 @@ def main() -> None:
         with tempfile.TemporaryDirectory(
             prefix=f"{Path(args.dataset_id).name}_workers_", dir=args.dataset_root
         ) as temp_dir:
-            result = collect_worker_datasets(args, features, episode_counts, Path(temp_dir))
-            saved = sum(worker_saved for _dataset, worker_saved in result)
-            worker_datasets = [dataset for dataset, _saved in result]
-            _merged_dataset = merge_into_output_dataset(
-                output_root=out_root,
+            result, interrupted = collect_worker_datasets(args, features, episode_counts, Path(temp_dir))
+            saved = merge_collected_worker_datasets(
+                out_root=out_root,
                 repo_id=args.dataset_id,
-                datasets=worker_datasets,
+                worker_results=result,
                 on_exist=args.on_exist,
             )
-        logger.info("Collection complete. Episodes saved: %d", saved)
-        logger.info("Dataset path: %s", out_root)
+            status = "interrupted" if interrupted else "complete"
+            logger.info("Collection %s. Episodes saved: %d", status, saved)
+            logger.info("Dataset path: %s", out_root)
     else:
         # Dataset
         dataset = create_or_open_dataset(
@@ -490,4 +539,8 @@ def main() -> None:
 
 
 if __name__ == "__main__":
+    import time
+
+    start_time = time.time()
     main()
+    print("--- %s seconds ---" % (time.time() - start_time))
