@@ -17,7 +17,7 @@ from agxcave.agxenvs.scene.materials.contact_material_cfg import ContactMaterial
 from agxcave.agxenvs.terrains import TerrainModelCfg, TerrainModel
 from agxcave.agxenvs.scene.gravity_cfg import GravityFieldCfg
 from agxcave.agxenvs.relaxation_cfg import ResetRelaxationCfg
-from agxcave.agxenvs.relaxation import ResetRelaxationResult, run_reset_relaxation
+from agxcave.agxenvs.relaxation import ResetRelaxation, ResetRelaxationResult
 from agxcave.agxenvs.utils.configclass import MISSING
 
 if TYPE_CHECKING:
@@ -140,7 +140,7 @@ class InteractiveScene:
         ]
         self.sim.setTimeStamp(0.0)  # type: ignore
         try:
-            with run_reset_relaxation(
+            with ResetRelaxation(
                 participants,
                 self.cfg.reset_relaxation,
                 scene_type_name=type(self.cfg).__name__,

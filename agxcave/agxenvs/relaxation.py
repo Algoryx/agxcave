@@ -163,16 +163,6 @@ class ResetRelaxation:
         return self.result
 
 
-def run_reset_relaxation(
-    participants: list[ResetRelaxationParticipant],
-    cfg: ResetRelaxationCfg,
-    *,
-    scene_type_name: str = "",
-) -> ResetRelaxation:
-    """Create a reset relaxation run managed around scene-owned simulation steps."""
-    return ResetRelaxation(participants, cfg, scene_type_name=scene_type_name)
-
-
 def _format_failure(
     result: ResetRelaxationResult,
     required_map: dict[str, bool],
