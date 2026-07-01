@@ -138,12 +138,25 @@ class InteractiveScene:
             for name, asset in self.assets.items()
             if asset.cfg.relaxation.enabled
         ]
-        return run_reset_relaxation(
-            self.sim,
-            participants,
-            self.cfg.reset_relaxation,
-            scene_type_name=type(self.cfg).__name__,
-        )
+        self.sim.setTimeStamp(0.0)  # type: ignore
+        try:
+            with run_reset_relaxation(
+                participants,
+                self.cfg.reset_relaxation,
+                scene_type_name=type(self.cfg).__name__,
+            ) as relaxation:
+                if relaxation.result is not None:
+                    return relaxation.result
+
+                while not relaxation.done:
+                    self.sim.stepForward()
+                    result = relaxation.calc_relaxation_result()
+                    if result is not None:
+                        return result
+
+                return relaxation.max_steps_result()
+        finally:
+            self.sim.setTimeStamp(0.0)  # type: ignore
 
     def get_asset(self, name: str) -> AssetBase | None:
         """Return any asset by name."""

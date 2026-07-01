@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 import logging
-import sys
 from dataclasses import dataclass, replace
 from typing import Any
 
@@ -24,6 +23,9 @@ class ResetRelaxationResult:
     stable: bool
     statuses: tuple[ResetRelaxationStatus, ...] = ()
     reason: str | None = None
+
+
+ResetRelaxationParticipant = tuple[str, Any, bool]
 
 
 def velocity_status_for_bodies(
@@ -57,67 +59,118 @@ def velocity_status_for_bodies(
     )
 
 
+class ResetRelaxationRun:
+    """Tracks scene-owned reset relaxation between scene simulation steps.
+
+    The caller handles simulation and stepping. This class owns
+    relaxation-specific lifecycle hooks, status collection, stability tracking,
+    logging, failure formatting, and finalization.
+    """
+
+    def __init__(
+        self,
+        participants: list[ResetRelaxationParticipant],
+        cfg: ResetRelaxationCfg,
+        *,
+        scene_type_name: str = "",
+    ) -> None:
+        self.participants = participants
+        self.cfg = cfg
+        self.scene_type_name = scene_type_name
+        self.steps = 0
+        self.stable_count = 0
+        self.statuses: tuple[ResetRelaxationStatus, ...] = ()
+        self.result: ResetRelaxationResult | None = None
+        self._should_finalize = False
+
+    def __enter__(self):
+        if not self.cfg.enabled:
+            self.result = ResetRelaxationResult(steps=0, stable=True, reason="disabled")
+            return self
+        if not self.participants:
+            self.result = ResetRelaxationResult(steps=0, stable=True, reason="no_participants")
+            return self
+
+        self._should_finalize = True
+        try:
+            for _, asset, _ in self.participants:
+                asset.prepare_reset_relaxation()
+        except Exception:
+            self._finalize(exc_type=Exception)
+            raise
+        return self
+
+    def __exit__(self, exc_type, _exc, _traceback):
+        self._finalize(exc_type=exc_type)
+        return False
+
+    def _finalize(self, exc_type) -> None:
+        finalize_errors: list[Exception] = []
+        if self._should_finalize:
+            for _, asset, _ in reversed(self.participants):
+                try:
+                    asset.finalize_reset_relaxation()
+                except Exception as exc:
+                    finalize_errors.append(exc)
+            self._should_finalize = False
+
+        if finalize_errors and exc_type is None:
+            raise RuntimeError("Reset relaxation finalization failed.") from finalize_errors[0]
+
+    @property
+    def done(self) -> bool:
+        return self.result is not None or self.steps >= self.cfg.max_steps
+
+    def calc_relaxation_result(self) -> ResetRelaxationResult | None:
+        if self.result is not None:
+            return self.result
+        if self.steps >= self.cfg.max_steps:
+            raise RuntimeError("Cannot update reset relaxation after max_steps has been reached.")
+
+        self.steps += 1
+        self.statuses = tuple(
+            replace(asset.reset_relaxation_status(), name=name) for name, asset, _ in self.participants
+        )
+        required_statuses = tuple(
+            status for status, (_, _, required) in zip(self.statuses, self.participants) if required
+        )
+        required_assets_stable = all(status.relaxed for status in required_statuses)
+        self.stable_count = self.stable_count + 1 if required_assets_stable else 0
+        scene_stable = self.stable_count >= self.cfg.stable_steps
+        _log_statuses(self.steps, self.statuses, cfg=self.cfg, scene_stable=scene_stable)
+        if scene_stable:
+            self.result = ResetRelaxationResult(
+                steps=self.steps,
+                stable=True,
+                statuses=self.statuses,
+                reason="stable",
+            )
+        return self.result
+
+    def max_steps_result(self) -> ResetRelaxationResult:
+        if self.result is not None:
+            return self.result
+
+        self.result = ResetRelaxationResult(
+            steps=self.steps,
+            stable=False,
+            statuses=self.statuses,
+            reason="max_steps",
+        )
+        if self.cfg.fail_on_unstable:
+            required_map = {name: required for name, _, required in self.participants}
+            raise RuntimeError(_format_failure(self.result, required_map, self.scene_type_name))
+        return self.result
+
+
 def run_reset_relaxation(
-    sim,
-    participants: list[tuple[str, Any, bool]],
+    participants: list[ResetRelaxationParticipant],
     cfg: ResetRelaxationCfg,
     *,
     scene_type_name: str = "",
-) -> ResetRelaxationResult:
-    """Run the scene-owned reset relaxation loop.
-
-    Parameters
-    ----------
-    sim:
-        AGX simulation; must expose ``stepForward()`` and ``setTimeStamp(float)``.
-    participants:
-        Sequence of ``(name, asset, required)`` tuples collected by the scene.
-    cfg:
-        Scene-level relaxation configuration.
-    scene_type_name:
-        Name of the scene config class; used in failure messages.
-    """
-    sim.setTimeStamp(0.0)
-    if not cfg.enabled:
-        return ResetRelaxationResult(steps=0, stable=True, reason="disabled")
-    if not participants:
-        return ResetRelaxationResult(steps=0, stable=True, reason="no_participants")
-
-    steps = 0
-    stable_count = 0
-    statuses: tuple[ResetRelaxationStatus, ...] = ()
-    finalize_errors: list[Exception] = []
-
-    try:
-        for _, asset, _ in participants:
-            asset.prepare_reset_relaxation()
-
-        while steps < cfg.max_steps:
-            sim.stepForward()
-            steps += 1
-            statuses = tuple(replace(asset.reset_relaxation_status(), name=name) for name, asset, _ in participants)
-            required_statuses = tuple(status for status, (_, _, required) in zip(statuses, participants) if required)
-            required_assets_stable = all(status.relaxed for status in required_statuses)
-            stable_count = stable_count + 1 if required_assets_stable else 0
-            scene_stable = stable_count >= cfg.stable_steps
-            _log_statuses(steps, statuses, cfg=cfg, scene_stable=scene_stable)
-            if scene_stable:
-                return ResetRelaxationResult(steps=steps, stable=True, statuses=statuses, reason="stable")
-
-        result = ResetRelaxationResult(steps=steps, stable=False, statuses=statuses, reason="max_steps")
-        if cfg.fail_on_unstable:
-            required_map = {name: required for name, _, required in participants}
-            raise RuntimeError(_format_failure(result, required_map, scene_type_name))
-        return result
-    finally:
-        for _, asset, _ in reversed(participants):
-            try:
-                asset.finalize_reset_relaxation()
-            except Exception as exc:
-                finalize_errors.append(exc)
-        sim.setTimeStamp(0.0)
-        if finalize_errors and sys.exc_info()[0] is None:
-            raise RuntimeError("Reset relaxation finalization failed.") from finalize_errors[0]
+) -> ResetRelaxationRun:
+    """Create a reset relaxation run managed around scene-owned simulation steps."""
+    return ResetRelaxationRun(participants, cfg, scene_type_name=scene_type_name)
 
 
 def _format_failure(
