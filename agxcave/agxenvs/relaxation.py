@@ -39,8 +39,8 @@ def velocity_status_for_bodies(
 
     for body_cfg in body_cfgs:
         body = body_getter(body_cfg.body)
-        linear_velocity = float(body.getVelocity().length())
-        angular_velocity = float(body.getAngularVelocity().length())
+        linear_velocity = body.getVelocity().length()
+        angular_velocity = body.getAngularVelocity().length()
         linear_key = f"{body_cfg.body}.linear_velocity"
         angular_key = f"{body_cfg.body}.angular_velocity"
         metrics[linear_key] = linear_velocity
