@@ -40,6 +40,7 @@ class ArticulationCfg(AssetBaseCfg):
     """Name of the model to load and resolve inside the OpenPLX files."""
 
     plx_cfg: OpenplxCfg = MISSING
+    reference_body_name: str = MISSING
 
     ee_frame_name: str | None = None
     """Optional mate connector (observer frame) used as the articulation end-effector frame."""

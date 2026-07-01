@@ -32,6 +32,7 @@ class KomatsuExcavatorCfg(ArticulationCfg):
     # Related to the OpenPLX model.
     model_name: ExcavatorControlModels = "PrismaticVelocityExcavator"
     ee_frame_name: str = "Bucket.G_ObserverBucketEdge"
+    reference_body_name: str = "Body"
 
     joint_names: tuple[str, ...] = (
         "boom_right_hinge_joint",

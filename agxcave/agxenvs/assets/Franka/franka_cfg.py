@@ -27,6 +27,8 @@ class FrankaPandaCfg(ArticulationCfg):
     model_name: PandaControlModels = "PlxPandaWithToolPositionControl"
     ee_frame_name: str = "panda_hand.ee_frame"
 
+    reference_body_name: str = "panda_link0"
+
     joint_names: tuple[str, ...] = (
         "panda_joint1",
         "panda_joint2",
