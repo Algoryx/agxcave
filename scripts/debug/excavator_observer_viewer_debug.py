@@ -37,7 +37,7 @@ def build_scene():
         bucket_particle_cm = TOOL_PARTICLE_CFG
         track_terrain_cm = TRACK_TERRAIN_CFG
 
-    sim_ctx = SimulationContext.attach(simulation(), application(), root())
+    sim_ctx = SimulationContext.create_from_agx_env(simulation(), application(), root())
     scene = InteractiveScene(SceneCfg(), sim_ctx=sim_ctx)
     _ = Viewer(scene.cfg.viewer)
     scene.reset()

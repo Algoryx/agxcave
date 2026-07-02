@@ -48,6 +48,8 @@ class SimulationContext:
                 "A SimulationContext already exists in this process. Close it before creating a new one."
             )
 
+        self._external_agx_env = False
+
         # Create the simulation
         self._sim = agxSDK.Simulation()
 
@@ -81,7 +83,7 @@ class SimulationContext:
 
     # ------------------------------------------------------------------
     @classmethod
-    def attach(
+    def create_from_agx_env(
         cls,
         sim: agxSDK.Simulation,
         app: agxOSG.ExampleApplication,
@@ -89,7 +91,7 @@ class SimulationContext:
         timer: agx.HighAccuracyTimer | None = None,
     ) -> "SimulationContext":
         """
-        Wrap an already-running AGX sim/app/root instead of creating new ones.
+        Wrap an already-running AGX environment instead of creating a new one.
 
         For callers that bootstrap AGX themselves (pytest fixtures,
         `agxPythonModules.utils.environment.init_app`-driven scripts) and only
@@ -107,7 +109,7 @@ class SimulationContext:
         ctx._root = root
         ctx._timer = timer if timer is not None else agx.HighAccuracyTimer(True)
         ctx._dt = sim.getTimeStep()
-        ctx._attached = True
+        ctx._external_agx_env = True
         return ctx
 
     # ------------------------------------------------------------------
@@ -167,9 +169,9 @@ class SimulationContext:
     def close(self):
         # Crash if close is called twice
         assert self._sim is not None
-        if getattr(self, "_attached", False):
+        if self._external_agx_env:
             raise RuntimeError(
-                "Cannot close a SimulationContext created via attach(); it does not own the AGX process."
+                "Cannot close a SimulationContext created via create_from_agx_env(); it does not own the AGX process."
             )
 
         # Drop viewer references first

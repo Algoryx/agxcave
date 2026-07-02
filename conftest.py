@@ -46,4 +46,4 @@ def sim_ctx(simulation, application):
     pytest.importorskip("agx", reason="AGX Dynamics bindings are required for simulation tests.")
     from agxcave.agxenvs.sim import SimulationContext
 
-    return SimulationContext.attach(simulation, application, application.getSceneRoot())
+    return SimulationContext.create_from_agx_env(simulation, application, application.getSceneRoot())

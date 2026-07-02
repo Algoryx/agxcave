@@ -17,7 +17,7 @@ def _make_cfg(*, headless: bool, render_interval: int, render_relaxation: bool) 
     return ManagerBasedEnvCfg(
         sim=SimulationCfg(headless=headless, render_interval=render_interval),
         decimation=1,
-        scene=InteractiveSceneCfg(reset_relaxation=ResetRelaxationCfg(render=render_relaxation)),
+        scene=InteractiveSceneCfg(reset_relaxation=ResetRelaxationCfg(render_relaxation=render_relaxation)),
         observations=object(),
         rewards=object(),
         actions=object(),
@@ -28,7 +28,7 @@ def _make_cfg(*, headless: bool, render_interval: int, render_relaxation: bool) 
 def test_manager_based_env_cfg_validate_rejects_render_relaxation_without_graphics_context():
     cfg = _make_cfg(headless=True, render_interval=0, render_relaxation=True)
 
-    with pytest.raises(AssertionError, match="reset_relaxation.render"):
+    with pytest.raises(AssertionError, match="reset_relaxation.render_relaxation"):
         cfg.validate()
 
 

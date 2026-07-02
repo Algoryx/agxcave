@@ -143,7 +143,9 @@ def test_interactive_scene_post_reset_relaxation_forwards_render_flag(render: bo
             return None
 
     scene: Any = InteractiveScene.__new__(InteractiveScene)
-    scene.cfg = SimpleNamespace(reset_relaxation=ResetRelaxationCfg(max_steps=5, stable_steps=1, render=render))
+    scene.cfg = SimpleNamespace(
+        reset_relaxation=ResetRelaxationCfg(max_steps=5, stable_steps=1, render_relaxation=render)
+    )
     scene.sim = Sim()
     scene._sim_ctx = _RecordingSimCtx(scene.sim)
     scene.assets = {"asset": Asset()}

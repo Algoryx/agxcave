@@ -151,7 +151,7 @@ class InteractiveScene:
                     return relaxation.result
 
                 while not relaxation.done:
-                    self._sim_ctx.step(render=self.cfg.reset_relaxation.render)
+                    self._sim_ctx.step(render=self.cfg.reset_relaxation.render_relaxation)
                     result = relaxation.collect_relaxation_result()
                     if result is not None:
                         return result

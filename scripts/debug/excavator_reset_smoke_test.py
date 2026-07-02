@@ -63,7 +63,7 @@ def main(args):
     # scene_cfg = SceneCfg()
 
     # Create scene
-    sim_ctx = SimulationContext.attach(sim, app, root, timer=timer)
+    sim_ctx = SimulationContext.create_from_agx_env(sim, app, root, timer=timer)
     scene = InteractiveScene(scene_cfg, sim_ctx=sim_ctx)
 
     # and some extra things to set up viewer

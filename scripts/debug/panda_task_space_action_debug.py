@@ -103,7 +103,7 @@ class SceneCfg(InteractiveSceneCfg):
 
 
 def build_scene() -> None:
-    sim_ctx = SimulationContext.attach(simulation(), application())
+    sim_ctx = SimulationContext.create_from_agx_env(simulation(), application())
     scene = InteractiveScene(SceneCfg(), sim_ctx=sim_ctx)
     scene.reset()
 

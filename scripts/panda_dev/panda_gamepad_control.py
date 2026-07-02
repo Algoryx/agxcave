@@ -22,7 +22,7 @@ logger = logging.getLogger(__name__)
 
 def build_scene():
 
-    sim_ctx = SimulationContext.attach(simulation(), application())
+    sim_ctx = SimulationContext.create_from_agx_env(simulation(), application())
     scene = InteractiveScene(TableSceneCfg(), sim_ctx=sim_ctx)
     scene.reset()
 

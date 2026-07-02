@@ -34,8 +34,8 @@ class ManagerBasedEnvCfg:
         assert self.rewards is not None, "rewards cfg required"
         assert self.terminations is not None, "terminations cfg required"
         assert self.decimation >= 1, "decimation must be ≥1"
-        if self.scene.reset_relaxation.render:
+        if self.scene.reset_relaxation.render_relaxation:
             assert not (self.sim.headless and self.sim.render_interval == 0), (
-                "scene.reset_relaxation.render requires a graphics context: "
+                "reset_relaxation.render_relaxation=True requires a graphics context: "
                 "disable sim.headless or set sim.render_interval > 0."
             )

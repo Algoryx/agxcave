@@ -38,7 +38,7 @@ class ResetRelaxationCfg:
     A value of ``0`` disables periodic logging. When positive, the stable step
     is always logged even if it does not fall on the interval.
     """
-    render: bool = False
+    render_relaxation: bool = False
     """
     Whether to draw OSG graphics for each relaxation step instead of stepping
     headlessly.

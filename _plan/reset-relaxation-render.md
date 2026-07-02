@@ -54,13 +54,13 @@ reuse `SimulationContext.step()` unconditionally instead of branching.
 ## Implementation Steps
 
 1. Add the config field.
-   - Add `render: bool = False` to `ResetRelaxationCfg`
+   - Add `render_relaxation: bool = False` to `ResetRelaxationCfg`
      (`agxcave/agxenvs/relaxation_cfg.py`), documented like the existing
      fields. No `__post_init__` change — it's a bool with no local invariant.
 
 2. Add a non-owning wrap constructor to `SimulationContext`
    (`agxcave/agxenvs/sim/simulation_context.py`).
-   - Add `SimulationContext.attach(sim, app, root, timer=None) -> SimulationContext`:
+   - Add `SimulationContext.create_from_agx_env(sim, app, root, timer=None) -> SimulationContext`:
      builds an instance via `cls.__new__(cls)`, sets `_sim`, `_app`, `_root`
      directly from the given objects, sets `_timer = timer or agx.HighAccuracyTimer(True)`,
      `_dt = sim.getTimeStep()`, and an `_attached = True` marker.
@@ -68,9 +68,11 @@ reuse `SimulationContext.step()` unconditionally instead of branching.
      and does **not** call `app.setAutoStepping(...)` (must not disturb a
      caller's existing autostepping mode, since `init_app()`-driven scripts
      rely on `autoStepping=True` and never call `.step()`).
-   - Guard `close()` to raise `RuntimeError` if called on an attached instance
-     (`if getattr(self, "_attached", False): raise ...`) — attach doesn't own
-     AGX process teardown, so closing it would be wrong.
+   - `__init__` sets `self._attached = False` so `close()` can check
+     `if self._attached: raise ...` directly, without a `getattr` fallback.
+     Guards against calling `close()` on an instance created via
+     `create_from_agx_env()` — it doesn't own AGX process teardown, so closing
+     it would be wrong.
 
 3. Make `InteractiveScene` depend on `sim_ctx` only.
    - Change `InteractiveScene.__init__(self, cfg: InteractiveSceneCfg, sim_ctx: SimulationContext) -> None`,
@@ -82,7 +84,7 @@ reuse `SimulationContext.step()` unconditionally instead of branching.
 
 4. Simplify `post_reset_relaxation()`'s step call.
    - Replace `self.sim.stepForward()` in the `while not relaxation.done:` loop
-     with `self._sim_ctx.step(render=self.cfg.reset_relaxation.render)`. No
+     with `self._sim_ctx.step(render=self.cfg.reset_relaxation.render_relaxation)`. No
      `None` check needed — `sim_ctx` is now mandatory, so this is an
      unconditional one-line change, not a branch.
 
@@ -92,20 +94,20 @@ reuse `SimulationContext.step()` unconditionally instead of branching.
      `self.scene = InteractiveScene(cfg.scene, sim_ctx=self._sim_ctx)`.
 
 6. Migrate every other `InteractiveScene` call site to build a `sim_ctx` via
-   `SimulationContext.attach(...)`:
+   `SimulationContext.create_from_agx_env(...)`:
    - `conftest.py`: add a `sim_ctx` fixture layered on the existing
      `simulation`/`application` fixtures:
-     `SimulationContext.attach(simulation, application, application.getSceneRoot())`.
+     `SimulationContext.create_from_agx_env(simulation, application, application.getSceneRoot())`.
    - `tests/test_interactive_scene.py`, `tests/test_kinematic_chain.py`,
      `tests/test_task_space_actions.py`: use the new `sim_ctx` fixture instead
      of separate `sim=`, `app=`, `root=` args.
    - The six `init_app()`-driven scripts: replace
      `sim=simulation(), app=application(), root=root())` with
-     `sim_ctx=SimulationContext.attach(simulation(), application(), root())`.
+     `sim_ctx=SimulationContext.create_from_agx_env(simulation(), application(), root())`.
      No behavior change — these scripts never call `.step()`, so wrapping is
      purely a signature adapter.
    - `scripts/debug/excavator_reset_smoke_test.py`: pass its existing local
-     `timer` through: `SimulationContext.attach(sim, app, root, timer=timer)`,
+     `timer` through: `SimulationContext.create_from_agx_env(sim, app, root, timer=timer)`,
      so its own manual `app.executeOneStepWithGraphics(timer)` calls and any
      `sim_ctx.step(render=True)` calls (if this script ever exercises
      relaxation rendering) share one timer instead of two independent ones.
@@ -114,9 +116,9 @@ reuse `SimulationContext.step()` unconditionally instead of branching.
    - In `ManagerBasedEnvCfg.validate()` (`agxcave/agxenvs/manager_based_env_cfg.py`),
      after the existing `assert self.decimation >= 1`, add:
      ```python
-     if self.scene.reset_relaxation.render:
+     if self.scene.reset_relaxation.render_relaxation:
          assert not (self.sim.headless and self.sim.render_interval == 0), (
-             "scene.reset_relaxation.render requires a graphics context: "
+             "scene.reset_relaxation.render_relaxation requires a graphics context: "
              "disable sim.headless or set sim.render_interval > 0."
          )
      ```
@@ -134,7 +136,7 @@ reuse `SimulationContext.step()` unconditionally instead of branching.
      production code).
    - Add `test_interactive_scene_post_reset_relaxation_steps_with_render_flag`:
      fake `sim_ctx.step(render)` records the `render` arg passed each
-     relaxation iteration; assert it matches `cfg.render` (add cases for both
+     relaxation iteration; assert it matches `cfg.render_relaxation` (add cases for both
      `True` and `False`) and that `sim.stepForward()` is never called directly
      (stepping now always goes through `sim_ctx.step`).
    - Update `test_uniform_gravity_scene` and any other real-AGX-fixture test
@@ -144,18 +146,18 @@ reuse `SimulationContext.step()` unconditionally instead of branching.
 9. Add cfg validation tests.
    - New file `tests/test_manager_based_env_cfg.py` (no dedicated validation
      test file exists yet):
-     - rejects `render=True` with `headless=True, render_interval=0`.
-     - allows `render=True` with `render_interval=1` (headless or not).
-     - allows `render=True` with `headless=False, render_interval=0`.
+     - rejects `render_relaxation=True` with `headless=True, render_interval=0`.
+     - allows `render_relaxation=True` with `render_interval=1` (headless or not).
+     - allows `render_relaxation=True` with `headless=False, render_interval=0`.
 
 10. Update documentation.
-    - `docs/reset.md`: add `render: bool = False` to the shown
+    - `docs/reset.md`: add `render_relaxation: bool = False` to the shown
       `ResetRelaxationCfg` example, and add a short paragraph near the
-      relaxation-phase description explaining that `render=True` delegates to
+      relaxation-phase description explaining that `render_relaxation=True` delegates to
       `SimulationContext.step(render=True)` (the same path
       `ManagerBasedEnv.step()` uses) and requires a graphics context, enforced
       by `ManagerBasedEnvCfg.validate()`.
-    - Briefly mention `SimulationContext.attach()` wherever `InteractiveScene`
+    - Briefly mention `SimulationContext.create_from_agx_env()` wherever `InteractiveScene`
       construction is documented (if anywhere), since its constructor
       signature changed.
 
@@ -171,13 +173,13 @@ Ask before running the full `uv run pytest` suite (it's slow); check
 `AGX_DIR` is set first if not.
 
 Manual smoke check:
-- Construct a `ManagerBasedEnv` with `scene.reset_relaxation.render=True` and
+- Construct a `ManagerBasedEnv` with `scene.reset_relaxation.render_relaxation=True` and
   `sim.render_interval=1`, confirm `env.reset()` draws OSG frames during
   relaxation without raising.
 - Run one `init_app()`-driven script (e.g.
-  `scripts/panda_dev/load_panda.py`) after its `sim_ctx=SimulationContext.attach(...)`
+  `scripts/panda_dev/load_panda.py`) after its `sim_ctx=SimulationContext.create_from_agx_env(...)`
   update and confirm it still opens a window and steps normally, to prove
-  `attach()` doesn't disturb autostepping.
+  `create_from_agx_env()` doesn't disturb autostepping.
 
 ## Decisions
 
@@ -187,7 +189,7 @@ Manual smoke check:
   This was the user's explicit direction; it also lets
   `post_reset_relaxation()` collapse from a render/no-render branch into one
   unconditional `sim_ctx.step(render=...)` call.
-- `SimulationContext.attach(...)` is a **non-owning** wrap constructor: it
+- `SimulationContext.create_from_agx_env(...)` is a **non-owning** wrap constructor: it
   doesn't register the process singleton and doesn't call
   `close()`-compatible teardown, because most of its callers (pytest fixtures,
   `init_app()`-driven scripts) don't own the AGX process lifecycle either —
@@ -196,7 +198,7 @@ Manual smoke check:
   `SimulationContext` would make more than one pytest test in the same
   process (or a script alongside any other AGX setup) fail with
   `SimulationContext`'s existing `"already exists"` guard.
-- `attach()` never changes `app.setAutoStepping(...)`. Six of the nine
+- `create_from_agx_env()` never changes `app.setAutoStepping(...)`. Six of the nine
   non-`ManagerBasedEnv` call sites run under `init_app()`'s blocking
   `app.run()` with autostepping on and never call `.step()` themselves;
   forcing autostepping off there would silently stop their simulations from
