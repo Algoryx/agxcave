@@ -1,6 +1,6 @@
 # Releases
 
-0.1.14-SNAPSHOT:
+0.1.14:
   - Centralized post-reset relaxation orchestrated by `InteractiveScene`:
     - Per scene relaxation is configured in `ResetRelaxationCfg`.
     - Per asset relaxation is configured `RelaxationCfg` / `RelaxedBodyCfg`.
