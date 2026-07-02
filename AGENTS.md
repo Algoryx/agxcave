@@ -37,5 +37,4 @@ To prepare a release
 2. Remove the -SNAPSHOT from releaselog.
 3. Update version in pyproject.toml and run uv sync --learn
 4. Commit with message "Prepare release x.x.x" where x.x.x is the actual version.
-5. Tag the new version
 6. Tell user to push
