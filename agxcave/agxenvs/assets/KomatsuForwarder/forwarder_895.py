@@ -46,7 +46,6 @@ class Forwarder895(Articulation):
         positions = ["fl", "fr", "rl", "rr"]
         self.bogies = [WheelBogie(p, self.cfg.model_name, self._assembly) for p in positions]
 
-        front_frame = self.get_rigid_body("FrontFrame")
         # Transform of front_frame is a bit twisted for some reason, this is the transform needed to
         # get the observer frame straight.
         # fmt:off
@@ -57,7 +56,7 @@ class Forwarder895(Articulation):
             0.0,          0.0,        0.0,       1.0,
         )
         # fmt: on
-        self.observer = agx.ObserverFrame("front_frame_observer", front_frame, transform)
+        self.observer = agx.ObserverFrame("front_frame_observer", self.get_rigid_body("FrontFrame"), transform)
         self.sim.add(self.observer)
         self.imu = InertialMeasurementUnit(self.observer, agx.EulerAngles(0, 0, -np.pi / 2, agx.EulerConvention.ZYXr))
 
