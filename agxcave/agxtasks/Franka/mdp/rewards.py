@@ -1,7 +1,6 @@
 import torch
 from agxcave.agxenvs import ManagerBasedEnv
-from agxcave.agxenvs.assets import RigidBody
-from agxcave.agxenvs.assets.Franka.franka import FrankaPanda
+from agxcave.agxenvs.assets import Articulation, RigidBody
 from agxcave.agxenvs.managers.scene_entity_cfg import SceneEntityCfg
 from agxcave.agxenvs.utils.agx_utils import vec3_to_tensor
 
@@ -22,7 +21,7 @@ def object_ee_distance(
     object_cfg: SceneEntityCfg = SceneEntityCfg("cube"),
     robot_cfg: SceneEntityCfg = SceneEntityCfg("robot"),
 ) -> torch.Tensor:
-    robot: FrankaPanda = env.scene.assets[robot_cfg.name]
+    robot: Articulation = env.scene.assets[robot_cfg.name]
     cube: RigidBody = env.scene.assets[object_cfg.name]
     ee_pos = robot.get_observer_frame(robot.cfg.ee_frame_name).getPosition()
     cube_pos = cube.body.getPosition()
@@ -60,7 +59,7 @@ def joint_vel_l2(
         "panda_joint7",
     ),
 ) -> torch.Tensor:
-    robot: FrankaPanda = env.scene.assets[asset_cfg.name]
+    robot: Articulation = env.scene.assets[asset_cfg.name]
 
     # Fetch all velocities using the joint interface dictionary
     vel_dict = robot.joint_interface.velocities(joint_names)
