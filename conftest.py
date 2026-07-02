@@ -2,6 +2,15 @@ import sys
 import pytest
 
 
+def pytest_addoption(parser):
+    parser.addoption(
+        "--view-agx",
+        action="store_true",
+        default=False,
+        help="Render AGX integration tests instead of running them headless.",
+    )
+
+
 @pytest.fixture()
 def simulation():
     pytest.importorskip("agx", reason="AGX Dynamics bindings are required for simulation tests.")
