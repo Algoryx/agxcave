@@ -178,7 +178,7 @@ VIEWER_CABIN_CFG = viewer_cabin_cfg(KOMATSU_EXCAVATOR_CFG)
 
 
 TRACK_TERRAIN_CFG = cm_cfg.ContactMaterialCfg(
-    entity1=cm_cfg.AssetMaterialRef(asset_name="robot", asset_attribute="tracks"),
+    entity1=cm_cfg.AssetMaterialRef(asset_name="robot", material_name="excavator.ExcavatorTrackMaterial"),
     entity2=cm_cfg.TerrainMaterialRef(variant="terrain"),
     parameters=cm_cfg.ContactMaterialParametersCfg(
         restitution=0.0,
