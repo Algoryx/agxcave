@@ -47,7 +47,7 @@ class Pile(RigidBodyCollection):
         super()._initialize_impl()
 
         self.logs = list(self.assets.values())
-        self._log_material = agx.Material("wood_log_material")
+        self._log_material = agx.Material(self.cfg.wood_log_cfg.material_name)
         self.apply_material(self._log_material)
         self.reset()
 

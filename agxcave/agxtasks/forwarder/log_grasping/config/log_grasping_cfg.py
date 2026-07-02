@@ -56,8 +56,8 @@ class LogGraspingSceneCfg(InteractiveSceneCfg):
         wood_log_cfg=WoodLogCfg(class_type=MultiSquareLog, diameter=0.4, length=5.5),
     )
     log_log_cm = ContactMaterialCfg(
-        entity1=AssetMaterialRef(asset_name="log_pile"),
-        entity2=AssetMaterialRef(asset_name="log_pile"),
+        entity1=AssetMaterialRef(asset_name="log_pile", material_name="LogMaterial"),
+        entity2=AssetMaterialRef(asset_name="log_pile", material_name="LogMaterial"),
         mode="create",
         parameters=LOG_LOG_CM_PARAMS,
         friction_model=FrictionModelCfg(),

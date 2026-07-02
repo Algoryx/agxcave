@@ -62,7 +62,7 @@ FORWARDER_TIRE_TERRAIN_CFG = cm_cfg.ContactMaterialCfg(
 
 FORWARDER_GRAPPLE_LOG_CFG = cm_cfg.ContactMaterialCfg(
     entity1=cm_cfg.AssetMaterialRef(asset_name="robot", material_name="ForwarderGripperMaterial"),
-    entity2=cm_cfg.AssetMaterialRef(asset_name="log_pile"),
+    entity2=cm_cfg.AssetMaterialRef(asset_name="log_pile", material_name="LogMaterial"),
     mode="create",
     parameters=cm_cfg.ContactMaterialParametersCfg(
         youngs_modulus=10e9,

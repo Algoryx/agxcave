@@ -121,7 +121,7 @@ STONE_PARTICLE_CFG = ContactMaterialCfg(
 )
 
 LOG_TERRAIN_CFG = ContactMaterialCfg(
-    entity1=AssetMaterialRef(asset_name="log_pile"),
+    entity1=AssetMaterialRef(asset_name="log_pile", material_name="LogMaterial"),
     entity2=TerrainMaterialRef(variant="terrain"),
     mode="create",  # force creation at load time
     parameters=ContactMaterialParametersCfg(
