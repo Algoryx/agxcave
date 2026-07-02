@@ -10,6 +10,7 @@ import numpy as np
 
 
 from agxPythonModules.utils.environment import create_or_set_script_context
+from agxcave.agxenvs.sim import SimulationContext
 from agxcave.agxenvs.terrains.terrain_model_cfg import TerrainModelCfg
 
 # Currently, these are the ones which one can parameterize
@@ -62,7 +63,8 @@ def main(args):
     # scene_cfg = SceneCfg()
 
     # Create scene
-    scene = InteractiveScene(scene_cfg, sim, app, root)
+    sim_ctx = SimulationContext.attach(sim, app, root, timer=timer)
+    scene = InteractiveScene(scene_cfg, sim_ctx=sim_ctx)
 
     # and some extra things to set up viewer
     if scene_cfg.viewer is not None:

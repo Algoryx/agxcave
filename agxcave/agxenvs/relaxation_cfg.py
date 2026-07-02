@@ -38,6 +38,15 @@ class ResetRelaxationCfg:
     A value of ``0`` disables periodic logging. When positive, the stable step
     is always logged even if it does not fall on the interval.
     """
+    render: bool = False
+    """
+    Whether to draw OSG graphics for each relaxation step instead of stepping
+    headlessly.
+
+    Requires a graphics context: ``SimulationCfg.headless`` and
+    ``SimulationCfg.render_interval`` must not both disable it (see
+    ``ManagerBasedEnvCfg.validate``).
+    """
 
     def __post_init__(self):
         if self.max_steps < 0:

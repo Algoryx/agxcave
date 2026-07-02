@@ -49,13 +49,8 @@ _TEST_VIEWER_CFG = ViewerCfg(
 
 
 @pytest.fixture()
-def panda_action_env(simulation, application) -> ManagerBasedEnv:
-    scene = InteractiveScene(
-        cfg=_SceneCfg(),
-        sim=simulation,
-        app=application,
-        root=application.getSceneRoot(),
-    )
+def panda_action_env(sim_ctx) -> ManagerBasedEnv:
+    scene = InteractiveScene(cfg=_SceneCfg(), sim_ctx=sim_ctx)
     scene.reset()
     return cast(ManagerBasedEnv, _Env(scene=scene))
 
@@ -67,12 +62,7 @@ def panda_action_runtime_env(request) -> Generator[ManagerBasedEnv, None, None]:
         SimulationCfg(headless=not render, render_interval=1 if render else 0),
         agx_args=None,
     )
-    scene = InteractiveScene(
-        cfg=_SceneCfg(),
-        sim=sim_ctx.sim,
-        app=sim_ctx.app,
-        root=sim_ctx.root,
-    )
+    scene = InteractiveScene(cfg=_SceneCfg(), sim_ctx=sim_ctx)
     scene.reset()
     viewer = Viewer(_TEST_VIEWER_CFG) if render else None
     try:

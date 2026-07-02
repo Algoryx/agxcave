@@ -9,6 +9,7 @@ import agxModel
 import agxOSG
 from agxPythonModules.utils.environment import simulation, application, init_app, root
 
+from agxcave.agxenvs.sim import SimulationContext
 from agxcave.agxenvs.assets.Franka import FrankaPanda
 from agxcave.agxenvs.assets.rigid_body import RigidBody
 from agxcave.agxtasks.Franka.lift.config import SceneCfg as TableSceneCfg
@@ -42,7 +43,8 @@ def build_scene():
     Simple scene with a Franka Panda to make sure it loads.
     """
 
-    scene = InteractiveScene(TableSceneCfg(), sim=simulation(), app=application())
+    sim_ctx = SimulationContext.attach(simulation(), application())
+    scene = InteractiveScene(TableSceneCfg(), sim_ctx=sim_ctx)
     scene.reset()
 
     panda: FrankaPanda = scene.assets["robot"]  # type: ignore

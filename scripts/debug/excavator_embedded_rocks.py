@@ -8,6 +8,7 @@ import logging
 
 from agxPythonModules.utils.environment import simulation, application, root, init_app
 
+from agxcave.agxenvs.sim import SimulationContext
 from agxcave.agxenvs.utils.configclass import configclass
 from agxcave.agxenvs.assets.KomatsuExcavator.komatsu_excavator_cfg import KomatsuExcavatorCfg
 from agxcave.agxenvs.assets.KomatsuExcavator.komatsu_excavator import KomatsuExcavator
@@ -65,7 +66,8 @@ def build_scene():
         bucket_particle_cm = TOOL_PARTICLE_CFG
         track_terrain_cm = TRACK_TERRAIN_CFG
 
-    scene = InteractiveScene(SceneCfg(), sim=simulation(), app=application(), root=root())
+    sim_ctx = SimulationContext.attach(simulation(), application(), root())
+    scene = InteractiveScene(SceneCfg(), sim_ctx=sim_ctx)
     _ = Viewer(scene.cfg.viewer)
     scene.reset()
 

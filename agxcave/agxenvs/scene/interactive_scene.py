@@ -19,6 +19,7 @@ from agxcave.agxenvs.scene.gravity_cfg import GravityFieldCfg
 from agxcave.agxenvs.relaxation_cfg import ResetRelaxationCfg
 from agxcave.agxenvs.relaxation import ResetRelaxation, ResetRelaxationResult
 from agxcave.agxenvs.utils.configclass import MISSING
+from agxcave.agxenvs.sim import SimulationContext
 
 if TYPE_CHECKING:
     from agxcave.agxenvs.scene import InteractiveSceneCfg
@@ -27,12 +28,13 @@ logger = logging.getLogger(__name__)
 
 
 class InteractiveScene:
-    def __init__(self, cfg: InteractiveSceneCfg, sim, app, root=None) -> None:
+    def __init__(self, cfg: InteractiveSceneCfg, sim_ctx: SimulationContext) -> None:
         """Initializes the scene with the provided configuration."""
 
-        self.sim: agxSDK.Simulation = sim  # Global AGX simulation
-        self.app = app
-        self.root = root
+        self._sim_ctx = sim_ctx
+        self.sim: agxSDK.Simulation = sim_ctx.sim  # Global AGX simulation
+        self.app = sim_ctx.app
+        self.root = sim_ctx.root
         self.cfg: InteractiveSceneCfg = cfg
 
         self.scene_decorator: SceneDecorator | None = None
@@ -149,7 +151,7 @@ class InteractiveScene:
                     return relaxation.result
 
                 while not relaxation.done:
-                    self.sim.stepForward()
+                    self._sim_ctx.step(render=self.cfg.reset_relaxation.render)
                     result = relaxation.collect_relaxation_result()
                     if result is not None:
                         return result
