@@ -124,14 +124,14 @@ class RigidBody(AssetBase, ABC):
     def reset_relaxation_status(self) -> ResetRelaxationStatus:
         default_body_name = self._body.getName()
         body_cfgs = self.cfg.relaxation.bodies or (RelaxedBodyCfg(body=default_body_name),)
-        self.validate_body_cfg(body_cfgs, default_body_name)
+        self._validate_relaxation_bodies(body_cfgs, default_body_name)
         return velocity_status_for_bodies(
             name=self.cfg.name or default_body_name,
             body_cfgs=body_cfgs,
             bodies=(self._body,),
         )
 
-    def validate_body_cfg(self, body_cfgs: tuple[RelaxedBodyCfg, ...], default_body_name: str) -> None:
+    def _validate_relaxation_bodies(self, body_cfgs: tuple[RelaxedBodyCfg, ...], default_body_name: str) -> None:
         for body_cfg in body_cfgs:
             name = body_cfg.body
             if name != default_body_name:
