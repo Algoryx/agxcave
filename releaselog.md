@@ -1,5 +1,12 @@
 # Releases
 
+0.1.14-SNAPSHOT:
+  - Centralized post-reset relaxation orchestrated by `InteractiveScene`:
+    - Per scene relaxation is configured in `ResetRelaxationCfg`.
+    - Per asset relaxation is configured `RelaxationCfg` / `RelaxedBodyCfg`.
+    - Scene steps the simulation and polls per-asset velocity-based relaxation status until all required participants converge.
+    - Articulations opt in by default; rigid bodies and custom assets opt in explicitly.
+
 0.1.13:
   - Refactored articulated-asset initialization and reset to centralize shared logic in `Articulation`.
   - Simplified robot assets such as Franka by removing duplicated asset-specific setup.
