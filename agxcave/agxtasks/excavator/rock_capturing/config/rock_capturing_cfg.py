@@ -15,7 +15,6 @@ from agxcave.agxenvs.managers.scene_entity_cfg import SceneEntityCfg
 from agxcave.agxenvs.assets import MeshObjectCfg
 from agxcave.agxenvs.sim import SimulationCfg
 from agxcave.agxenvs.scene import InteractiveSceneCfg
-from agxcave.agxenvs.scene.materials.contact_material_cfg import STONE_PARTICLE_CFG, STONE_TERRAIN_CFG
 from agxcave.agxenvs.common import ViewerCfg
 from agxcave.agxenvs.assets.KomatsuExcavator.komatsu_excavator_cfg import (
     BUCKET_PARTICLE_CFG,
@@ -29,6 +28,7 @@ from agxcave.agxenvs.assets.KomatsuExcavator.komatsu_excavator_cfg import (
 
 from agxcave.agxenvs.terrains import TerrainModelCfg
 from agxcave.agxtasks.excavator import mdp
+from .contact_material_cfg import STONE_PARTICLE_CFG, STONE_TERRAIN_CFG
 
 
 @configclass
