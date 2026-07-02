@@ -5,6 +5,7 @@ try:
     from agxcave.agxenvs.sim import SimulationCfg
     from agxcave.agxenvs.scene import InteractiveSceneCfg
     from agxcave.agxenvs.relaxation_cfg import ResetRelaxationCfg
+    from agxcave.agxenvs.utils.configclass import MISSING
 except Exception:
     pytest.skip(
         "AGX Dynamics bindings are required to import ManagerBasedEnvCfg.",
@@ -47,3 +48,32 @@ def test_manager_based_env_cfg_validate_allows_relaxation_render_disabled_withou
     cfg = _make_cfg(headless=True, render_interval=0, render_relaxation=False)
 
     cfg.validate()
+
+
+def test_manager_based_env_cfg_validate_runs_generic_missing_field_check():
+    # `configclass` attaches a generic MISSING-field checker to every config
+    # class; `ManagerBasedEnvCfg` also defines its own `validate()`. Both must
+    # run — this covers the generic one, left in place by leaving `decimation`
+    # unset (MISSING) while everything else the custom validate() checks is set.
+    cfg = ManagerBasedEnvCfg(
+        sim=SimulationCfg(),
+        scene=InteractiveSceneCfg(),
+        observations=object(),
+        rewards=object(),
+        actions=object(),
+        terminations=object(),
+    )
+    assert type(cfg.decimation) is type(MISSING)
+
+    with pytest.raises(TypeError, match="decimation"):
+        cfg.validate()
+
+
+def test_manager_based_env_cfg_validate_runs_custom_validate_method():
+    # Covers the other half: ManagerBasedEnvCfg's own validate() (decimation
+    # >= 1) must still run and not be shadowed by the generic MISSING checker.
+    cfg = _make_cfg(headless=False, render_interval=1, render_relaxation=False)
+    cfg.decimation = 0
+
+    with pytest.raises(AssertionError, match="decimation must be"):
+        cfg.validate()

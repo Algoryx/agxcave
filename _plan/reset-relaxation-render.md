@@ -206,3 +206,14 @@ Manual smoke check:
   `SimulationContext.__init__`'s actual no-graphics condition exactly, rather
   than overshooting and rejecting the valid `headless=False, render_interval=0`
   configuration (window exists, just never drawn to during normal steps).
+- Found and fixed a pre-existing bug while adding the cross-field check:
+  `configclass()` (`agxcave/agxenvs/utils/configclass.py`) unconditionally did
+  `setattr(cls, "validate", _validate)`, silently overwriting
+  `ManagerBasedEnvCfg`'s own `validate()` (the only custom `validate` in the
+  codebase) with the decorator's generic MISSING-field checker. This meant
+  `ManagerBasedEnvCfg.validate()`'s asserts — `decimation >= 1`, required cfgs,
+  and the new render/render_interval check — never actually ran via
+  `cfg.validate()`. Fixed by combining the two (generic check first, so a
+  `MISSING` field is reported clearly before a user assert trips on it),
+  mirroring how `__post_init__` is already combined rather than overwritten a
+  few lines above it.
