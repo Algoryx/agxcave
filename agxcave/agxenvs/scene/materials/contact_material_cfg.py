@@ -111,7 +111,7 @@ TIRE_TERRAIN_CFG = ContactMaterialCfg(
 
 # Stone ↔ deformable terrain height-field
 STONE_TERRAIN_CFG = ContactMaterialCfg(
-    entity1=AssetMaterialRef(asset_name="stone"),
+    entity1=AssetMaterialRef(asset_name="stone", material_name="StoneMaterial"),
     entity2=TerrainMaterialRef(variant="terrain"),
     mode="create",  # force creation at load time
     parameters=ContactMaterialParametersCfg(
@@ -125,7 +125,7 @@ STONE_TERRAIN_CFG = ContactMaterialCfg(
 
 # Stone ↔ loose soil particles
 STONE_PARTICLE_CFG = ContactMaterialCfg(
-    entity1=AssetMaterialRef(asset_name="stone"),
+    entity1=AssetMaterialRef(asset_name="stone", material_name="StoneMaterial"),
     entity2=TerrainMaterialRef(variant="particle"),
     mode="create",
     parameters=ContactMaterialParametersCfg(

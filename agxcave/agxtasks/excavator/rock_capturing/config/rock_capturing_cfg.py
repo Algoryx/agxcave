@@ -53,6 +53,7 @@ class SceneCfg(InteractiveSceneCfg):
         mesh_file="convex_stones/convex_rock2.obj",
         scale=(0.0005, 0.0005, 0.0008),
         density=2000.0,
+        material_name="StoneMaterial",
         color=(0.3, 0.3, 0.3),  # dark gray
         init_state=MeshObjectCfg.InitialStateCfg(pos=(0.1, 4, 0.5)),
         cm_frame_visual=True,
