@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import os
 import logging
-from typing import TYPE_CHECKING, Dict, List
+from typing import TYPE_CHECKING, List
 import numpy as np
 
 import agx
@@ -35,7 +35,6 @@ class Forwarder895(Articulation):
     """
 
     cfg: KomatsuForwarderCfg
-    materials: Dict[str, agx.Material]
     bogies: list[WheelBogie]
     tool: EndEffector
 
@@ -74,8 +73,6 @@ class Forwarder895(Articulation):
         self.remove_load()
         self._refresh_cached_members()
 
-        self.materials = self._setup_materials()
-
     def reset(self):
         super().reset()
         # Take a few simulation steps to get in a relaxed state
@@ -103,10 +100,6 @@ class Forwarder895(Articulation):
 
         # steering
         self.joint_interface.signals.send("articulation_hinge_velocity_input", -steering)
-
-    def _setup_materials(self) -> Dict[str, agx.Material]:
-        tire_material = self.bogies[0].tire_material
-        return {"tool": self.tool.material, "tires": tire_material}
 
     def setup_load(self) -> List[agx.RigidBody]:
         # Read file with load bodies, needs to be read into temp-simulation to not overwrite things

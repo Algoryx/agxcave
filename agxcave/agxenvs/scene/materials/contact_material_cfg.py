@@ -94,21 +94,6 @@ class ContactMaterialCfg:
     mode: Literal["create", "configure"] = "configure"
 
 
-TIRE_TERRAIN_CFG = ContactMaterialCfg(
-    entity1=AssetMaterialRef(asset_name="robot", material_name="tires"),
-    entity2=TerrainMaterialRef(variant="terrain"),
-    parameters=ContactMaterialParametersCfg(
-        restitution=0.0,
-        friction_coefficient=(
-            (1.0, ParamDirection.PRIMARY_DIRECTION),
-            (1.0, ParamDirection.SECONDARY_DIRECTION),
-        ),
-    ),
-    mode="create",  # because this CM is not set up in the OpenPLX scene
-    friction_model=FrictionModelCfg(),
-)
-
-
 # Stone ↔ deformable terrain height-field
 STONE_TERRAIN_CFG = ContactMaterialCfg(
     entity1=AssetMaterialRef(asset_name="stone", material_name="StoneMaterial"),

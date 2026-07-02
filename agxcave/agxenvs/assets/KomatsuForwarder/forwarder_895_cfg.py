@@ -7,6 +7,7 @@ from agxcave.agxenvs.utils.configclass import configclass
 from agxcave.agxenvs.assets.openplx_cfg import OpenplxCfg
 from agxcave.agxenvs.assets.KomatsuForwarder.forwarder_895 import Forwarder895
 from agxcave.agxenvs.assets import ArticulationCfg
+import agxcave.agxenvs.scene.materials.contact_material_cfg as cm_cfg
 
 
 # Add when we create other OpenPLX models
@@ -41,3 +42,18 @@ class KomatsuForwarderCfg(ArticulationCfg):
 
 
 KOMATSU_FORWARDER_CFG = KomatsuForwarderCfg()
+
+
+FORWARDER_TIRE_TERRAIN_CFG = cm_cfg.ContactMaterialCfg(
+    entity1=cm_cfg.AssetMaterialRef(asset_name="robot", material_name="Forwarder895_TireMaterial"),
+    entity2=cm_cfg.TerrainMaterialRef(variant="terrain"),
+    parameters=cm_cfg.ContactMaterialParametersCfg(
+        restitution=0.0,
+        friction_coefficient=(
+            (1.0, cm_cfg.ParamDirection.PRIMARY_DIRECTION),
+            (1.0, cm_cfg.ParamDirection.SECONDARY_DIRECTION),
+        ),
+    ),
+    mode="create",
+    friction_model=cm_cfg.FrictionModelCfg(),
+)

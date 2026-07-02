@@ -4,7 +4,10 @@ import numpy as np
 from agxcave.agxenvs.utils.configclass import configclass
 from agxcave.agxenvs import ManagerBasedEnvCfg
 from agxcave.agxenvs.sim import SimulationCfg
-from agxcave.agxenvs.assets.KomatsuForwarder.forwarder_895_cfg import KOMATSU_FORWARDER_CFG
+from agxcave.agxenvs.assets.KomatsuForwarder.forwarder_895_cfg import (
+    FORWARDER_TIRE_TERRAIN_CFG,
+    KOMATSU_FORWARDER_CFG,
+)
 from agxcave.agxenvs.assets.wood_logs.log_pile_cfg import LogPileCfg, WoodLogCfg, LOG_LOG_CM_PARAMS
 from agxcave.agxenvs.assets.wood_logs.wood_log import MultiSquareLog
 from agxcave.agxenvs.managers import (
@@ -23,7 +26,6 @@ from agxcave.agxenvs.scene.materials.contact_material_cfg import (
     FrictionModelCfg,
     LOG_TERRAIN_CFG,
     TOOL_LOG_CFG,
-    TIRE_TERRAIN_CFG,
 )
 from agxcave.agxenvs.terrains import TerrainModelCfg
 from agxcave.agxenvs.common import ViewerCfg
@@ -45,7 +47,7 @@ class LogGraspingSceneCfg(InteractiveSceneCfg):
         render_heights=False,
         render_compaction=True,
     )
-    tire_terrain_cm = TIRE_TERRAIN_CFG
+    tire_terrain_cm = FORWARDER_TIRE_TERRAIN_CFG
     log_pile = LogPileCfg(
         num_logs=11,
         position=(-1, -6, 0),
