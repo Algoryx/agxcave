@@ -36,7 +36,7 @@ def test_velocity_status_for_bodies_reports_threshold_failures():
             RelaxedBodyCfg(body="base", max_linear_velocity=0.05, max_angular_velocity=0.05),
             RelaxedBodyCfg(body="tool", max_linear_velocity=0.05, max_angular_velocity=0.05),
         ),
-        body_getter=bodies.__getitem__,
+        bodies=(bodies["base"], bodies["tool"]),  # type: ignore[arg-type]
     )
 
     assert status.relaxed is False

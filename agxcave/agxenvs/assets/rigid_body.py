@@ -122,19 +122,22 @@ class RigidBody(AssetBase, ABC):
         self._body.setAngularVelocity(agx.Vec3(*self.cfg.init_state.ang_vel))
 
     def reset_relaxation_status(self) -> ResetRelaxationStatus:
-        default_body = self._body.getName()
+        default_body_name = self._body.getName()
+        body_cfgs = self.cfg.relaxation.bodies or (RelaxedBodyCfg(body=default_body_name),)
+        self.validate_body_cfg(body_cfgs, default_body_name)
         return velocity_status_for_bodies(
-            name=self.cfg.name or default_body,
-            body_cfgs=self.cfg.relaxation.bodies or (RelaxedBodyCfg(body=default_body),),
-            body_getter=self._get_relaxation_body,
+            name=self.cfg.name or default_body_name,
+            body_cfgs=body_cfgs,
+            bodies=(self._body,),
         )
 
-    def _get_relaxation_body(self, name: str) -> agx.RigidBody:
-        if name not in self._body.getName():
-            raise RuntimeError(
-                f"Rigid body assets only supports relaxation of themselves, i.e. '{name}' should be changed to '{self._body.getName()}'."
-            )
-        return self._body
+    def validate_body_cfg(self, body_cfgs: tuple[RelaxedBodyCfg, ...], default_body_name: str) -> None:
+        for body_cfg in body_cfgs:
+            name = body_cfg.body
+            if name != default_body_name:
+                raise RuntimeError(
+                    f"Rigid body assets only supports relaxation of themselves, i.e. '{name}' should be changed to '{default_body_name}'."
+                )
 
     @property
     def body(self) -> agx.RigidBody:

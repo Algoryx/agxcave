@@ -2,7 +2,10 @@ from __future__ import annotations
 
 import logging
 from dataclasses import dataclass, replace
-from typing import Any
+from typing import TYPE_CHECKING, Any
+
+if TYPE_CHECKING:
+    import agx
 
 from agxcave.agxenvs.relaxation_cfg import RelaxedBodyCfg, ResetRelaxationCfg
 
@@ -32,13 +35,15 @@ def velocity_status_for_bodies(
     *,
     name: str,
     body_cfgs: tuple[RelaxedBodyCfg, ...],
-    body_getter,
+    bodies: tuple[agx.RigidBody, ...],
 ) -> ResetRelaxationStatus:
+    if len(body_cfgs) != len(bodies):
+        raise ValueError("Relaxation body configs and bodies must have the same length.")
+
     metrics: dict[str, float] = {}
     failing: list[str] = []
 
-    for body_cfg in body_cfgs:
-        body = body_getter(body_cfg.body)
+    for body_cfg, body in zip(body_cfgs, bodies):
         linear_velocity = body.getVelocity().length()
         angular_velocity = body.getAngularVelocity().length()
         linear_key = f"{body_cfg.body}.linear_velocity"
