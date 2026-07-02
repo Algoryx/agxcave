@@ -71,12 +71,11 @@ class Forwarder895(Articulation):
 
     def reset(self):
         super().reset()
-        # Take a few simulation steps to get in a relaxed state
+
+    def prepare_reset_relaxation(self) -> None:
         self._set_locked_at_zero_speed(True)
 
-        for _ in range(5):
-            self.sim.stepForward()
-
+    def finalize_reset_relaxation(self) -> None:
         self._set_locked_at_zero_speed(False)
 
     def apply_vehicle_command(self, cmd: dict[str, float]) -> None:

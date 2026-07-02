@@ -6,7 +6,7 @@ from agxcave.agxenvs.sim import SimulationCfg
 from agxcave.agxenvs.managers import RewardTermCfg
 from agxcave.agxenvs.managers import TerminationTermCfg
 from agxcave.agxenvs.managers import ObservationGroupCfg, ObservationTermCfg
-from agxcave.agxenvs.scene import InteractiveSceneCfg
+from agxcave.agxenvs.scene import InteractiveSceneCfg, ResetRelaxationCfg
 from agxcave.agxenvs.managers.scene_entity_cfg import SceneEntityCfg
 from agxcave.agxenvs import mdp
 from agxcave.agxenvs.common import ViewerCfg
@@ -31,6 +31,7 @@ class SceneCfg(InteractiveSceneCfg):
         up=(0, 0, 1),
     )
     robot = KOMATSU_EXCAVATOR_CFG
+    reset_relaxation = ResetRelaxationCfg(max_steps=60)
     terrain = TerrainModelCfg(terrain_material="sand_1")
     bucket_terrain_cm = BUCKET_TERRAIN_CFG
     bucket_particle_cm = BUCKET_PARTICLE_CFG

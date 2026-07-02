@@ -11,7 +11,7 @@ from agxcave.agxtasks.excavator.mdp.actions.excavator_action_cfg import (
 from agxcave.agxenvs.mdp import UniformPositionCommandCfg
 from agxcave.agxenvs.managers.scene_entity_cfg import SceneEntityCfg
 from agxcave.agxenvs.sim import SimulationCfg
-from agxcave.agxenvs.scene import InteractiveSceneCfg
+from agxcave.agxenvs.scene import InteractiveSceneCfg, ResetRelaxationCfg
 from agxcave.agxenvs.common import ViewerCfg
 from agxcave.agxenvs.assets.KomatsuExcavator.komatsu_excavator_cfg import (
     BUCKET_TERRAIN_CFG,
@@ -37,6 +37,7 @@ class SceneCfg(InteractiveSceneCfg):
     )
 
     robot = KOMATSU_EXCAVATOR_CFG
+    reset_relaxation = ResetRelaxationCfg(max_steps=60)
 
     # Flat, non-deformable terrain — no soil simulation needed for reaching.
     terrain = TerrainModelCfg(

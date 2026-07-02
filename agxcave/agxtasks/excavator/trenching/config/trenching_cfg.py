@@ -10,7 +10,7 @@ from agxcave.agxenvs.managers import RewardTermCfg
 from agxcave.agxenvs.managers import TerminationTermCfg
 from agxcave.agxenvs.managers import CurriculumTermCfg
 from agxcave.agxenvs.managers import ObservationGroupCfg, ObservationTermCfg
-from agxcave.agxenvs.scene import InteractiveSceneCfg
+from agxcave.agxenvs.scene import InteractiveSceneCfg, ResetRelaxationCfg
 from agxcave.agxenvs.managers.scene_entity_cfg import SceneEntityCfg
 from agxcave.agxenvs.scene.materials.contact_material_cfg import ContactMaterialParametersCfg, ParamDirection
 from agxcave.agxenvs.scene.materials.material import TerrainBulkPropertiesCfg
@@ -48,6 +48,7 @@ class SceneCfg(InteractiveSceneCfg):
         up=(0, 0, 1),
     )
     robot = KOMATSU_EXCAVATOR_CFG
+    reset_relaxation = ResetRelaxationCfg(max_steps=60)
 
     # Set delays to 0
     for controller in robot.controllers.values():

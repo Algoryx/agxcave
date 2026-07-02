@@ -110,7 +110,7 @@ def build_scene() -> None:
     cfg = TaskSpacePositionActionCfg(
         asset_name="robot",
         scale=1.0,
-        relative_mode=True,
+        use_relative_targets=True,
         method="ik",
     )
     action = _DebugTaskSpacePositionAction(cfg, env)  # type: ignore

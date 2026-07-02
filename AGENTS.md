@@ -7,6 +7,17 @@ AGXCave is a Python package for AGX Dynamics-based robotics simulation and learn
 - If there is not a .venv use `uv sync --extra learn` to create it. If it fails, read [docs/getting_started.md](docs/getting_started.md) to help user setup correctly.
 - If uv is not executable, suggest that user installs it, see [uv installation](https://docs.astral.sh/uv/getting-started/installation/)
 
+## Plans and Specifications
+
+- When asked to create a specification, write the spec to
+  `_spec/<slug>.md` in this repo, the plan should include at least
+  Goal, Implementation Steps, Verification, Decisions.
+- When asked to plan a non-trivial change, write the plan to
+  `_plan/<slug>.md` in this repo, the plan should include at least
+  Goal, Implementation Steps, Verification, Decisions.
+- Keep plan and spec files up to date as the implementation evolves; treat
+  them as living design docs, not one-off scratch notes.
+
 ## Development
 
 - Keep changes scoped to the package, scripts, tests, or docs relevant to the task.
@@ -14,6 +25,19 @@ AGXCave is a Python package for AGX Dynamics-based robotics simulation and learn
 - Do not commit generated experiment outputs from `logs/`, `outputs/`, `wandb/`, or profiling artifacts unless explicitly requested.
 - Create tests for all new features
 - Never remove tests without asking
+
+## Configuration Ownership
+
+- When adding a field to `XXXCfg`, handle the corresponding behavior in `XXX` or a clearly named base class that owns that config contract.
+- Prefer explicit base-class methods for optional lifecycle contracts instead of scene-level ad hoc method discovery.
+- Scene and manager classes should orchestrate configured objects, not own asset-specific semantics that belong in asset classes.
+
+## AGX API Usage
+
+- Prefer concrete AGX APIs over duck-typed compatibility helpers when AGX types are known.
+- Do not broaden production code to support test-only fake shapes. Tests should use real AGX objects or fakes that implement the same AGX methods used by production code.
+- Avoid defensive adapters for unsupported input forms unless the public API explicitly needs them.
+- For AGX vectors, use `Vec3.length()`, `x()`, `y()`, and `z()` directly as appropriate.
 
 ## Checks
 
@@ -27,3 +51,14 @@ uv run ruff format
 ```
 
 Run `uv run pytest` but ask user first because they take some time, use -k flag when there is an appropriate test that was changed or created.
+
+
+## Releases
+
+To prepare a release
+
+1. Make sure releaselog contains entry for the next release, it should be x.x.x-SNAPSHOT where x.x.x is a non-existing git tag.
+2. Remove the -SNAPSHOT from releaselog.
+3. Update version in pyproject.toml and run uv sync --learn
+4. Commit with message "Prepare release x.x.x" where x.x.x is the actual version.
+6. Tell user to push
