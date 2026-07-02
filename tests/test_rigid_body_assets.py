@@ -119,10 +119,10 @@ def test_rigid_body_collection_creation(application):
 
     assert set(collection.assets.keys()) == {"a", "b"}
     assert set(collection.bodies.keys()) == {"a", "b"}
-    assert collection.get_material("a") is not None
-    assert collection.get_material("b") is not None
+    assert collection.get_material("SphereMaterial") is not None
+    assert collection.get_material("CylinderMaterial") is not None
 
-    with pytest.raises(ValueError):
+    with pytest.raises(TypeError):
         collection.get_material()
 
 
