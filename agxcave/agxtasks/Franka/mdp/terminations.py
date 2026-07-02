@@ -31,7 +31,6 @@ def object_lifted(
     """Terminate the episode when the object has been lifted to a certain height."""
     cube: RigidBody = env.scene.assets[object_cfg.name]
     cube_z = cube.body.getPosition().z()
-    print("Height: ", cube_z)
 
     # True if dropped
     lifted = cube_z > maximum_height

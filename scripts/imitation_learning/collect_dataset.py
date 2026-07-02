@@ -104,6 +104,12 @@ def build_parser() -> argparse.ArgumentParser:
         help="Language task label saved with collected episodes.",
     )
     p.add_argument(
+        "--keep_task_terminations",
+        action="store_true",
+        default=False,
+        help="Keep episode termination conditions from task cfg. Otherwise episode only ends from timeout.",
+    )
+    p.add_argument(
         "--device",
         type=str,
         default="cpu",
@@ -293,7 +299,7 @@ def make_env_and_dataset(
         render_interval=args.render_interval,
         agx_args=args.agx_args,
         clear_screen_text=True,
-        keep_only_max_steps=True,
+        keep_only_max_steps=not args.keep_task_terminations,
     )
     image_type = "video" if args.use_videos else "image"
     features = get_features_from_env(env, image_type)
