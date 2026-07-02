@@ -4,7 +4,9 @@
   - Refactored articulated-asset initialization and reset to centralize shared logic in `Articulation`.
   - Simplified robot assets such as Franka by removing duplicated asset-specific setup.
   - Improved controller reset handling after initial joint pose setup.
-  - Add a task-space position action using kinematic-chain IK, with absolute and relative base-frame commands.
+  - Add a task-space actions using kinematic-chain IK, with base-frame and relative commands.
+    - Position action
+    - Pose action
   - Compatible with AGX 2.42.1.0
 
 0.1.12:
