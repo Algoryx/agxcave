@@ -26,7 +26,7 @@ from agxcave.agxenvs.scene.materials.contact_material_cfg import (
     ParamDirection,
 )
 from agxcave.agxenvs.scene.materials.material import set_material_parameters_from_cfg
-from agxcave.agxenvs.utils.agx_math import quat_from_rpy
+from agxcave.agxenvs.utils.agx_math import quat_from
 from agxcave.agxenvs.mdp.utils import extract_non_none_params
 
 if TYPE_CHECKING:
@@ -88,7 +88,7 @@ def reset_asset_state_uniform(
     pitch_val = random.uniform(pitch_min, pitch_max)
     yaw_val = random.uniform(yaw_min, yaw_max)
 
-    rot = quat_from_rpy(roll_val, pitch_val, yaw_val)
+    rot = tuple(quat_from(roll_val, pitch_val, yaw_val))  # type: ignore[arg-type]
     if isinstance(asset, (RigidBody, Articulation, MeshObject)):
         asset.set_root_pose(pos=(x_val, y_val, z_val), rot=rot)
         asset.set_root_velocity((0.0, 0.0, 0.0), (0.0, 0.0, 0.0))

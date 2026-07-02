@@ -5,13 +5,12 @@ from typing import TYPE_CHECKING, Sequence
 import agx
 import agxModel
 
+from agxcave.agxenvs.utils.agx_math import AgxPose
+
+
 if TYPE_CHECKING:
     from .articulation import Articulation
     from .kinematic_chain_cfg import KinematicChainCfg
-
-Vec3 = tuple[float, float, float]
-Quat = tuple[float, float, float, float]
-Pose = tuple[Quat, Vec3]
 
 
 class KinematicChain:
@@ -47,31 +46,30 @@ class KinematicChain:
         self._base = articulation.get_rigid_body(cfg.base_body)
         self._agx_chain = _create_agx_serial_chain(articulation, cfg)
 
-    def compute_FK_b(self, q: Sequence[float]) -> Pose:
+    def compute_FK_b(self, q: Sequence[float]) -> AgxPose:
         """Compute forward kinematics in the chain base frame."""
         status, pose = self._agx_chain.computeForwardKinematics(q)
         if status != agxModel.KinematicChain.SUCCESS:
             raise RuntimeError("Failed to compute forward kinematics.")
-        return tuple(pose.getRotate()), tuple(pose.getTranslate())
+        return pose.getRotate(), pose.getTranslate()
 
-    def compute_FK_w(self, q: Sequence[float]) -> Pose:
+    def compute_FK_w(self, q: Sequence[float]) -> AgxPose:
         """Compute forward kinematics in the world frame."""
         rot_b, pos_b = self.compute_FK_b(q)
         ee_base = agx.AffineMatrix4x4(agx.Quat(*rot_b), agx.Vec3(*pos_b))
+        # AGX uses row-vector/post-multiply transform composition.
         ee_world = ee_base * self.base_transform_w
-        return tuple(ee_world.getRotate()), tuple(ee_world.getTranslate())
+        return ee_world.getRotate(), ee_world.getTranslate()
 
     def compute_IK_b(
         self,
         *,
         q_current: Sequence[float],
-        p_target: Sequence[float],
-        rot_target: Sequence[float],
+        p_target: agx.Vec3,
+        rot_target: agx.Quat,
     ) -> list[float] | None:
         """Solve IK for a target pose in the chain base frame."""
-        agx_position = agx.Vec3(*p_target)
-        agx_rot = agx.Quat(*rot_target)
-        target_pose = agx.AffineMatrix4x4(agx_rot, agx_position)
+        target_pose = agx.AffineMatrix4x4(rot_target, p_target)
         status, angles = self._agx_chain.computeInverseKinematics(target_pose, q_current)
         if status != agxModel.KinematicChain.SUCCESS:
             return None
