@@ -132,15 +132,3 @@ LOG_TERRAIN_CFG = ContactMaterialCfg(
     ),
     friction_model=FrictionModelCfg(),
 )
-
-TOOL_LOG_CFG = ContactMaterialCfg(
-    entity1=AssetMaterialRef(asset_name="robot", material_name="tool"),
-    entity2=AssetMaterialRef(asset_name="log_pile"),
-    mode="create",  # force creation at load time
-    parameters=ContactMaterialParametersCfg(
-        youngs_modulus=10e9,
-        restitution=0.0,
-        friction_coefficient=1.0,  # gritty sliding on soil
-    ),
-    friction_model=FrictionModelCfg(),
-)

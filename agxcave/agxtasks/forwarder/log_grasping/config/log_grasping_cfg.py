@@ -5,6 +5,7 @@ from agxcave.agxenvs.utils.configclass import configclass
 from agxcave.agxenvs import ManagerBasedEnvCfg
 from agxcave.agxenvs.sim import SimulationCfg
 from agxcave.agxenvs.assets.KomatsuForwarder.forwarder_895_cfg import (
+    FORWARDER_GRAPPLE_LOG_CFG,
     FORWARDER_TIRE_TERRAIN_CFG,
     KOMATSU_FORWARDER_CFG,
 )
@@ -25,7 +26,6 @@ from agxcave.agxenvs.scene.materials.contact_material_cfg import (
     ContactMaterialCfg,
     FrictionModelCfg,
     LOG_TERRAIN_CFG,
-    TOOL_LOG_CFG,
 )
 from agxcave.agxenvs.terrains import TerrainModelCfg
 from agxcave.agxenvs.common import ViewerCfg
@@ -64,7 +64,7 @@ class LogGraspingSceneCfg(InteractiveSceneCfg):
     )
 
     log_terrain_cm = LOG_TERRAIN_CFG
-    grapple_log_cm = TOOL_LOG_CFG
+    grapple_log_cm = FORWARDER_GRAPPLE_LOG_CFG
 
 
 @configclass

@@ -12,7 +12,7 @@ import agxSDK
 from agxPythonModules.utils.environment import root
 from agxPythonModules.tools.read_file import SimulationFile
 
-from agxcave.agxenvs.assets.articulation import Articulation, EndEffector
+from agxcave.agxenvs.assets.articulation import Articulation
 from agxcave.agxenvs.assets.KomatsuForwarder.wheel_bogie import WheelBogie
 from agxcave.agxenvs.assets.inertial_measurement_unit import InertialMeasurementUnit
 from agxcave.agxenvs.assets.KomatsuForwarder.engine_control import EngineControl
@@ -36,7 +36,6 @@ class Forwarder895(Articulation):
 
     cfg: KomatsuForwarderCfg
     bogies: list[WheelBogie]
-    tool: EndEffector
 
     def __init__(self, cfg: KomatsuForwarderCfg):
         super().__init__(cfg)
@@ -61,8 +60,6 @@ class Forwarder895(Articulation):
         self.observer = agx.ObserverFrame("front_frame_observer", front_frame, transform)
         self.sim.add(self.observer)
         self.imu = InertialMeasurementUnit(self.observer, agx.EulerAngles(0, 0, -np.pi / 2, agx.EulerConvention.ZYXr))
-
-        self.tool = EndEffector(f"{self.cfg.model_name}.Gripper", "gripper_material")
 
         self.engine_control = EngineControl(self.joint_interface.signals, self.imu)
         self.sim.add(self.engine_control)
