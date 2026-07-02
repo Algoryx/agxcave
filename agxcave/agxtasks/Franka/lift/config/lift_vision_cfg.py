@@ -33,7 +33,12 @@ from agxcave.agxenvs.mdp.actions.actions_cfg import (
 )
 from agxcave.agxenvs.assets.rigid_body_cfg import BoxRigidBodyCfg
 
-from agxcave.agxtasks.Franka.lift.config.lift_cfg import FrankaCubeLiftEnvCfg, ObservationsCfg, SceneCfg
+from agxcave.agxtasks.Franka.lift.config.lift_cfg import (
+    FrankaCubeLiftEnvCfg,
+    ObservationsCfg,
+    SceneCfg,
+    TerminationsCfg,
+)
 
 
 @configclass
@@ -91,7 +96,17 @@ class VisionObservationsCfg:
 
 
 @configclass
+class VisionTerminationsCfg(TerminationsCfg):
+    object_dropping = TerminationTermCfg(
+        func=mdp.object_lifted,
+        time_out=False,
+        params={"maximum_height": 0.3, "object_cfg": SceneEntityCfg("cube")},
+    )
+
+
+@configclass
 class FrankaCubeLiftVisionEnvCfg(FrankaCubeLiftEnvCfg):
     # Override only the scene and observations to add camera
     scene: VisionSceneCfg = VisionSceneCfg()
     observations: VisionObservationsCfg = VisionObservationsCfg()
+    terminations: VisionTerminationsCfg = VisionTerminationsCfg()
