@@ -150,7 +150,7 @@ class InteractiveScene:
 
                 while not relaxation.done:
                     self.sim.stepForward()
-                    result = relaxation.calc_relaxation_result()
+                    result = relaxation.collect_relaxation_result()
                     if result is not None:
                         return result
 

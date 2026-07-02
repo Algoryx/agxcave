@@ -126,7 +126,7 @@ class ResetRelaxation:
     def done(self) -> bool:
         return self.result is not None or self.steps >= self.cfg.max_steps
 
-    def calc_relaxation_result(self) -> ResetRelaxationResult | None:
+    def collect_relaxation_result(self) -> ResetRelaxationResult | None:
         if self.result is not None:
             return self.result
         if self.steps >= self.cfg.max_steps:
