@@ -1,6 +1,6 @@
 # Releases
 
-0.1.13-SNAPSHOT:
+0.1.13:
   - Refactored articulated-asset initialization and reset to centralize shared logic in `Articulation`.
   - Simplified robot assets such as Franka by removing duplicated asset-specific setup.
   - Improved controller reset handling after initial joint pose setup.
