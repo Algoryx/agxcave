@@ -31,7 +31,7 @@ def ee_position_reached(
     of the reach target position (read from the CommandManager via command_name).
     """
     robot = env.scene.assets[robot_cfg.name]
-    ee_pos = robot.tool.tool_tip.getPosition()
+    ee_pos = robot.get_tip_position()
 
     ee_t = torch.tensor([ee_pos.x(), ee_pos.y(), ee_pos.z()], dtype=torch.float32, device=env.device)
     tgt_t = env.command_manager.get_command(command_name).to(env.device).float()
