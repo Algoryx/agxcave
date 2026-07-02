@@ -25,11 +25,11 @@ from agxcave.agxenvs.scene.materials.contact_material_cfg import (
     AssetMaterialRef,
     ContactMaterialCfg,
     FrictionModelCfg,
-    LOG_TERRAIN_CFG,
 )
 from agxcave.agxenvs.terrains import TerrainModelCfg
 from agxcave.agxenvs.common import ViewerCfg
 from agxcave.agxenvs import mdp
+from .contact_material_cfg import LOG_TERRAIN_CFG
 
 
 @configclass

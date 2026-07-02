@@ -92,17 +92,3 @@ class ContactMaterialCfg:
     parameters: ContactMaterialParametersCfg = MISSING
     friction_model: FrictionModelCfg | None = None
     mode: Literal["create", "configure"] = "configure"
-
-
-LOG_TERRAIN_CFG = ContactMaterialCfg(
-    entity1=AssetMaterialRef(asset_name="log_pile", material_name="LogMaterial"),
-    entity2=TerrainMaterialRef(variant="terrain"),
-    mode="create",  # force creation at load time
-    parameters=ContactMaterialParametersCfg(
-        youngs_modulus=10e7,
-        restitution=0.0,
-        friction_coefficient=1.0,  # gritty sliding on soil
-        rolling_resistance_coefficient=1.0,  # stops endless rolling
-    ),
-    friction_model=FrictionModelCfg(),
-)
