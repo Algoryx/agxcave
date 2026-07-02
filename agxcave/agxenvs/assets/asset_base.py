@@ -53,5 +53,5 @@ class AssetBase(ABC):
         return agx.AffineMatrix4x4(rot, pos)
 
     @abstractmethod
-    def get_material(self, ref: str | None = None) -> agx.Material:
+    def get_material(self, name: str) -> agx.Material:
         raise NotImplementedError("Must implement in subclass")

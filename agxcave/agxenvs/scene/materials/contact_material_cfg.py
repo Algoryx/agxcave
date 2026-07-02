@@ -32,7 +32,7 @@ DirectionalParamType: TypeAlias = DirectionalParam | TwoDirectionalParams
 @configclass
 class AssetMaterialRef:
     asset_name: str = MISSING
-    asset_attribute: str | None = None
+    material_name: str = MISSING
 
 
 @configclass
@@ -97,7 +97,7 @@ class ContactMaterialCfg:
 # ------------ some default contact materials that rarely needs modification ----------
 
 TOOL_TERRAIN_CFG = ContactMaterialCfg(
-    entity1=AssetMaterialRef(asset_name="robot", asset_attribute="tool"),
+    entity1=AssetMaterialRef(asset_name="robot", material_name="tool"),
     entity2=TerrainMaterialRef(variant="terrain"),  # NOTE
     mode="create",  # because this CM is not set up in the OpenPLX scene
     parameters=ContactMaterialParametersCfg(
@@ -108,7 +108,7 @@ TOOL_TERRAIN_CFG = ContactMaterialCfg(
 )
 
 TOOL_PARTICLE_CFG = ContactMaterialCfg(
-    entity1=AssetMaterialRef(asset_name="robot", asset_attribute="tool"),
+    entity1=AssetMaterialRef(asset_name="robot", material_name="tool"),
     entity2=TerrainMaterialRef(variant="particle"),  # NOTE
     mode="create",  # beacause this CM is not set up in the OpenPLX scene
     parameters=ContactMaterialParametersCfg(
@@ -121,7 +121,7 @@ TOOL_PARTICLE_CFG = ContactMaterialCfg(
 
 
 TIRE_TERRAIN_CFG = ContactMaterialCfg(
-    entity1=AssetMaterialRef(asset_name="robot", asset_attribute="tires"),
+    entity1=AssetMaterialRef(asset_name="robot", material_name="tires"),
     entity2=TerrainMaterialRef(variant="terrain"),
     parameters=ContactMaterialParametersCfg(
         restitution=0.0,
@@ -175,7 +175,7 @@ LOG_TERRAIN_CFG = ContactMaterialCfg(
 )
 
 TOOL_LOG_CFG = ContactMaterialCfg(
-    entity1=AssetMaterialRef(asset_name="robot", asset_attribute="tool"),
+    entity1=AssetMaterialRef(asset_name="robot", material_name="tool"),
     entity2=AssetMaterialRef(asset_name="log_pile"),
     mode="create",  # force creation at load time
     parameters=ContactMaterialParametersCfg(

@@ -214,7 +214,9 @@ class Pile(RigidBodyCollection):
             for geom in log.body.getGeometries():
                 geom.setMaterial(material)
 
-    def get_material(self, ref: str | None = None) -> agx.Material:
+    def get_material(self, name: str) -> agx.Material:
+        if name != self._log_material.getName():
+            raise KeyError(name)
         return self._log_material
 
     def set_position(self, position: Sequence[float]):

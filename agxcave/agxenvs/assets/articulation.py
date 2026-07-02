@@ -41,6 +41,7 @@ class Articulation(AssetBase):
     _openplx_result: agxOpenPLX.LoadResult
     _constraints: list
     _bodies: list
+    _materials: dict[str, agx.Material]
     _body_transforms: list
     _assembly_transform: agx.AffineMatrix4x4
     _kinematic_chain: KinematicChain | None
@@ -86,7 +87,7 @@ class Articulation(AssetBase):
 
         self._cache_body_transforms()
 
-        self.materials: dict[str, agx.Material] = {}
+        self._materials: dict[str, agx.Material] = self._collect_materials()
         self._merged_body: agx.MergedBody | None = None
 
     def set_joint_position_target(self, target: dict[str, float]) -> None:
@@ -130,9 +131,8 @@ class Articulation(AssetBase):
             raise RuntimeError(f"Observer frame {self.cfg.model_name}.{name!s} not found in assembly.")
         return observer
 
-    def get_material(self, ref: str | None = None) -> agx.Material:
-        assert ref is not None
-        return self.materials[ref]
+    def get_material(self, name: str) -> agx.Material:
+        return self._materials[name]
 
     def _create_visual(self):
         pass

@@ -90,7 +90,9 @@ class RigidBody(AssetBase, ABC):
         if self.cfg.cm_frame_visual:
             agxOSG.createAxes(self._body, self._body.getCmFrame().getLocalMatrix(), root(), 1)
 
-    def get_material(self, ref: str | None = None) -> agx.Material:
+    def get_material(self, name: str) -> agx.Material:
+        if name != self.cfg.material_name:
+            raise KeyError(name)
         return self._mat
 
     def set_root_pose(
