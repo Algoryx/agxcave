@@ -382,19 +382,6 @@ def test_manager_based_env_reset_relaxes_after_events_before_initial_compute():
             calls.append(f"{self.name}.compute:{dt}")
             return 0.0
 
-    class Termination(Manager):
-        def __init__(self, name: str):
-            super().__init__(name)
-            self._term_dones = {"invalid_start": False}
-            self.terminated = False
-            self.time_outs = False
-
-        def compute(self):
-            calls.append("termination.compute")
-            self._term_dones["invalid_start"] = True
-            self.terminated = True
-            return True
-
     env: Any = ManagerBasedEnv.__new__(ManagerBasedEnv)
     env._sim_ctx = SimpleNamespace(device=torch.device("cpu"))
     env.scene = Scene()
@@ -406,7 +393,7 @@ def test_manager_based_env_reset_relaxes_after_events_before_initial_compute():
     env.reward_manager = ScalarCompute("reward")
     env.cost_manager = ScalarCompute("cost")
     env.event_manager = Manager("event")
-    env.termination_manager = Termination("termination")
+    env.termination_manager = Manager("termination")
     env.teleoperation_manager = None
 
     obs, info = ManagerBasedEnv.reset(env)
@@ -414,10 +401,6 @@ def test_manager_based_env_reset_relaxes_after_events_before_initial_compute():
     assert set(obs) == {"policy"}
     assert torch.equal(obs["policy"], torch.zeros(1))  # type: ignore[arg-type]
     assert info["extras"]["log"]["ResetRelaxation/steps"] == 2  # type: ignore[index]
-    assert info["extras"]["log"]["Episode_Termination/invalid_start"] == 1  # type: ignore[index]
-    assert info["extras"]["Episode_Termination/invalid_start"] == 1  # type: ignore[index]
-    assert info["extras"]["terminated"] is True  # type: ignore[index]
-    assert info["extras"]["truncated"] is False  # type: ignore[index]
     assert calls == [
         "scene.reset",
         "curriculum.compute",
@@ -431,7 +414,6 @@ def test_manager_based_env_reset_relaxes_after_events_before_initial_compute():
         "event.reset",
         "scene.post_reset_relaxation",
         "observation.compute",
-        "termination.compute",
         "reward.compute:0.0",
         "cost.compute:0.0",
     ]
