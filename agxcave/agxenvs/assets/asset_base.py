@@ -5,6 +5,7 @@ from abc import ABC, abstractmethod
 
 import agx
 from agxPythonModules.utils.environment import simulation
+from agxcave.agxenvs.relaxation import ResetRelaxationStatus
 
 if TYPE_CHECKING:
     from .asset_cfg import AssetBaseCfg
@@ -27,6 +28,7 @@ class AssetBase(ABC):
             self._is_initializing = False
         self._create_visual()
 
+    @abstractmethod
     def _initialize_impl(self):
         """
         Subclasses override this to:
@@ -37,6 +39,7 @@ class AssetBase(ABC):
         """
         raise NotImplementedError("Must implement in subclass")
 
+    @abstractmethod
     def _create_visual(self):
         raise NotImplementedError("Must implement in subclass")
 
@@ -51,6 +54,35 @@ class AssetBase(ABC):
             self.cfg.init_state.rot[3],
         )
         return agx.AffineMatrix4x4(rot, pos)
+
+    @abstractmethod
+    def reset(self):
+        """Reset this asset"""
+
+    def prepare_reset_relaxation(self) -> None:
+        """
+         Prepare this asset for scene-owned reset relaxation.
+
+        Optional to implement for subclass even if participating in reset relaxation
+        """
+        pass
+
+    def reset_relaxation_status(self) -> ResetRelaxationStatus:
+        """
+        Report whether this asset has settled during reset relaxation.
+
+        Must be implemented by subclass if participating in reset relaxation
+        """
+        raise NotImplementedError(
+            f"{type(self).__name__} must implement reset_relaxation_status when participating in reset relaxation."
+        )
+
+    def finalize_reset_relaxation(self) -> None:
+        """Finalize this asset after scene-owned reset relaxation.
+
+        Optional to implement for subclass even if participating in reset relaxation
+        """
+        pass
 
     @abstractmethod
     def get_material(self, ref: str | None = None) -> agx.Material:

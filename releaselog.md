@@ -1,11 +1,20 @@
 # Releases
 
-0.1.13-SNAPSHOT:
+0.1.14:
+  - Centralized post-reset relaxation orchestrated by `InteractiveScene`:
+    - Per scene relaxation is configured in `ResetRelaxationCfg`.
+    - Per asset relaxation is configured `RelaxationCfg` / `RelaxedBodyCfg`.
+    - Scene steps the simulation and polls per-asset velocity-based relaxation status until all required participants converge.
+    - Articulations opt in by default; rigid bodies and custom assets opt in explicitly.
+
+0.1.13:
   - Refactored articulated-asset initialization and reset to centralize shared logic in `Articulation`.
   - Simplified robot assets such as Franka by removing duplicated asset-specific setup.
   - Improved controller reset handling after initial joint pose setup.
-  - Add a task-space position action using kinematic-chain IK, with absolute and relative base-frame commands.
-  - Consistently use hyphens instead of underscore in cmdline arguments
+  - Add a task-space actions using kinematic-chain IK, with base-frame and relative commands.
+    - Position action
+    - Pose action
+  - Compatible with AGX 2.42.1.0
 
 0.1.12:
   - Fix bug in tutorial

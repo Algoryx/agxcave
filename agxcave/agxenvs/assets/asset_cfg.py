@@ -4,6 +4,7 @@
 
 from agxcave.agxenvs.utils.configclass import MISSING, configclass
 from agxcave.agxenvs.assets.mesh_object import MeshObject
+from agxcave.agxenvs.relaxation_cfg import DISABLED_RELAXATION_CFG, RelaxationCfg
 
 
 @configclass
@@ -16,6 +17,7 @@ class AssetBaseCfg:
     class_type: type = MISSING
 
     name: str | None = None
+    relaxation: RelaxationCfg = DISABLED_RELAXATION_CFG
 
     @configclass
     class InitialStateCfg:
