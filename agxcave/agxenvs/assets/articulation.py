@@ -15,6 +15,8 @@ import agxOpenPLX
 from agxPythonModules.utils.environment import simulation, root, application
 from agxcave.agxenvs.assets.asset_base import AssetBase
 from agxcave.agxenvs.scene.materials.material import apply_material
+from agxcave.agxenvs.relaxation_cfg import RelaxedBodyCfg
+from agxcave.agxenvs.relaxation import ResetRelaxationStatus, velocity_status_for_bodies
 from agxcave.agxenvs.control import JointInterface
 
 from .kinematic_chain import KinematicChain
@@ -144,6 +146,14 @@ class Articulation(AssetBase):
         self._assembly.setPosition(self._assembly_transform.getTranslate())
         self._assembly.setRotation(self._assembly_transform.getRotate())
         self.joint_interface.reset()
+
+    def reset_relaxation_status(self) -> ResetRelaxationStatus:
+        body_cfgs = self.cfg.relaxation.bodies or (RelaxedBodyCfg(body=self.cfg.reference_body_name),)
+        return velocity_status_for_bodies(
+            name=self.cfg.name or self.cfg.reference_body_name,
+            body_cfgs=body_cfgs,
+            bodies=tuple(self.get_rigid_body(body_cfg.body) for body_cfg in body_cfgs),
+        )
 
     def set_root_pose(
         self,

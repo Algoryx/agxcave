@@ -177,6 +177,9 @@ class MeshObject(AssetBase):
         if self.cfg.cm_frame_visual:
             agxOSG.createAxes(self._body, self._body.getCmFrame().getLocalMatrix(), root(), 1)
 
+    def reset(self):
+        pass
+
     # ------------------------------------------------------------
     # NEW: geometry‐replacement methods (no duplication)
     # ------------------------------------------------------------

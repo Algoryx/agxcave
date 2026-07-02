@@ -171,12 +171,6 @@ def split_scene_prop(env: ManagerBasedEnv, asset_cfg: SceneEntityCfg):
         )
 
 
-def relax_system(env: ManagerBasedEnv, t: float):
-    env.sim.setTimeStamp(0.0)
-    env.sim.stepTo(t)
-    env.sim.setTimeStamp(0.0)
-
-
 def reset_joints_from_range(
     env: ManagerBasedEnv,
     asset_cfg: SceneEntityCfg,
@@ -213,10 +207,10 @@ def reset_joints_to_ground_pose(
     env: ManagerBasedEnv,
     asset_cfg: SceneEntityCfg,
     scanner_cfg: SceneEntityCfg,
-    distance_range: Tuple[float, float] = [3, 5],
+    distance_range: Tuple[float, float] = (3, 5),
     debug_logging: bool = False,
-    height_above_range: Tuple[float, float] = [0.1, 0.4],
-    angle_range: Tuple[float, float] = [-np.pi * 0.25, -np.pi * 0.15],
+    height_above_range: Tuple[float, float] = (0.1, 0.4),
+    angle_range: Tuple[float, float] = (-np.pi * 0.25, -np.pi * 0.15),
 ) -> None:
     """
     Set joints so bucket is dig-ready at sampled distance from base
@@ -240,6 +234,7 @@ def reset_joints_to_ground_pose(
     assert isinstance(asset, Articulation)
 
     # Get kinematic chain and current angles
+    assert asset.kinematic_chain is not None
     chain = asset.kinematic_chain.agx_chain
     current_angles = [j.asConstraint1DOF().getAngle() for j in chain.getJoints()]
 
