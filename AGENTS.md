@@ -7,6 +7,17 @@ AGXCave is a Python package for AGX Dynamics-based robotics simulation and learn
 - If there is not a .venv use `uv sync --extra learn` to create it. If it fails, read [docs/getting_started.md](docs/getting_started.md) to help user setup correctly.
 - If uv is not executable, suggest that user installs it, see [uv installation](https://docs.astral.sh/uv/getting-started/installation/)
 
+## Plans and Specifications
+
+- When asked to create a specification, write the spec to
+  `_spec/<slug>.md` in this repo, the plan should include at least
+  Goal, Implementation Steps, Verification, Decisions.
+- When asked to plan a non-trivial change, write the plan to
+  `_plan/<slug>.md` in this repo, the plan should include at least
+  Goal, Implementation Steps, Verification, Decisions.
+- Keep plan and spec files up to date as the implementation evolves; treat
+  them as living design docs, not one-off scratch notes.
+
 ## Development
 
 - Keep changes scoped to the package, scripts, tests, or docs relevant to the task.
