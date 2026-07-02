@@ -12,9 +12,9 @@ from agxcave.agxenvs.mdp import UniformPositionCommandCfg
 from agxcave.agxenvs.managers.scene_entity_cfg import SceneEntityCfg
 from agxcave.agxenvs.sim import SimulationCfg
 from agxcave.agxenvs.scene import InteractiveSceneCfg
-from agxcave.agxenvs.scene.materials.contact_material_cfg import TOOL_TERRAIN_CFG
 from agxcave.agxenvs.common import ViewerCfg
 from agxcave.agxenvs.assets.KomatsuExcavator.komatsu_excavator_cfg import (
+    BUCKET_TERRAIN_CFG,
     KOMATSU_EXCAVATOR_CFG,
     TRACK_TERRAIN_CFG,
     bucket_edge_frame_name,
@@ -46,7 +46,7 @@ class SceneCfg(InteractiveSceneCfg):
     )
 
     # Minimal contact materials (no stone).
-    bucket_terrain_cm = TOOL_TERRAIN_CFG
+    bucket_terrain_cm = BUCKET_TERRAIN_CFG
     track_terrain_cm = TRACK_TERRAIN_CFG
 
 

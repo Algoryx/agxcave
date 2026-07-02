@@ -94,32 +94,6 @@ class ContactMaterialCfg:
     mode: Literal["create", "configure"] = "configure"
 
 
-# ------------ some default contact materials that rarely needs modification ----------
-
-TOOL_TERRAIN_CFG = ContactMaterialCfg(
-    entity1=AssetMaterialRef(asset_name="robot", material_name="tool"),
-    entity2=TerrainMaterialRef(variant="terrain"),  # NOTE
-    mode="create",  # because this CM is not set up in the OpenPLX scene
-    parameters=ContactMaterialParametersCfg(
-        youngs_modulus=1.0e8,
-        restitution=0.0,
-        friction_coefficient=(0.4, ParamDirection.BOTH_PRIMARY_AND_SECONDARY),
-    ),
-)
-
-TOOL_PARTICLE_CFG = ContactMaterialCfg(
-    entity1=AssetMaterialRef(asset_name="robot", material_name="tool"),
-    entity2=TerrainMaterialRef(variant="particle"),  # NOTE
-    mode="create",  # beacause this CM is not set up in the OpenPLX scene
-    parameters=ContactMaterialParametersCfg(
-        youngs_modulus=1.0e9,
-        restitution=0.0,
-        friction_coefficient=(0.7, ParamDirection.BOTH_PRIMARY_AND_SECONDARY),
-        rolling_resistance_coefficient=0.7,
-    ),
-)
-
-
 TIRE_TERRAIN_CFG = ContactMaterialCfg(
     entity1=AssetMaterialRef(asset_name="robot", material_name="tires"),
     entity2=TerrainMaterialRef(variant="terrain"),
