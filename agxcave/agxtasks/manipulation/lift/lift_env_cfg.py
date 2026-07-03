@@ -1,80 +1,39 @@
-from agxcave.agxenvs.utils.configclass import configclass
 from agxcave.agxenvs import ManagerBasedEnvCfg
-
+from agxcave.agxenvs.assets import ArticulationCfg
 from agxcave.agxenvs.managers import (
-    RewardTermCfg,
-    EventTermCfg,
-    ObservationTermCfg,
-    ObservationGroupCfg,
-    TerminationTermCfg,
     CurriculumTermCfg,
+    EventTermCfg,
+    ObservationGroupCfg,
+    ObservationTermCfg,
+    RewardTermCfg,
+    TerminationTermCfg,
 )
-from agxcave.agxenvs.mdp import UniformPositionCommandCfg
 from agxcave.agxenvs.managers.scene_entity_cfg import SceneEntityCfg
-from agxcave.agxenvs.sim import SimulationCfg
+from agxcave.agxenvs.mdp import UniformPositionCommandCfg
+from agxcave.agxenvs.mdp.actions.actions_cfg import BinaryJointPositionActionCfg, JointPositionActionCfg
 from agxcave.agxenvs.scene import InteractiveSceneCfg
 from agxcave.agxenvs.scene.materials.contact_material_cfg import (
+    AssetMaterialRef,
     ContactMaterialCfg,
     ContactMaterialParametersCfg,
     FrictionModelCfg,
-    AssetMaterialRef,
 )
-from agxcave.agxenvs.assets.GoFa.gofa import GOFA_WIDE_GRIPPER_CFG
-from agxcave.agxtasks.Franka import mdp
-
-from agxcave.agxenvs.mdp.actions.actions_cfg import (
-    JointPositionActionCfg,
-    BinaryJointPositionActionCfg,
-)
+from agxcave.agxenvs.sim import SimulationCfg
+from agxcave.agxenvs.utils.configclass import MISSING, configclass
 from agxcave.agxenvs.assets.rigid_body_cfg import BoxRigidBodyCfg
+from agxcave.agxtasks.manipulation.lift import mdp
 
 
-GOFA_ARM_JOINTS = (
-    "joint1",
-    "joint2",
-    "joint3",
-    "joint4",
-    "joint5",
-    "joint6",
-)
-
-GOFA_ARM_DEFAULTS = {
-    joint_name: GOFA_WIDE_GRIPPER_CFG.init_state.joint_pos[joint_name] for joint_name in GOFA_ARM_JOINTS
-}
-
-CUBE_TABLE_CM = ContactMaterialCfg(
-    entity1=AssetMaterialRef(asset_name="cube", material_name="BoxMaterial"),
-    entity2=AssetMaterialRef(asset_name="table", material_name="TableMaterial"),
-    mode="create",
-    parameters=ContactMaterialParametersCfg(
-        restitution=0.0,
-        friction_coefficient=1.0,
-    ),
-    friction_model=FrictionModelCfg(),
-)
 GRIPPER_CM_PARAMS = ContactMaterialParametersCfg(
     restitution=0.0,
     friction_coefficient=0.6,
 )
-LEFT_FINGER_CUBE_CM = ContactMaterialCfg(
-    entity1=AssetMaterialRef(asset_name="robot", material_name="GoFaFingerMaterial"),
-    entity2=AssetMaterialRef(asset_name="cube", material_name="BoxMaterial"),
-    mode="create",
-    parameters=GRIPPER_CM_PARAMS,
-    friction_model=FrictionModelCfg(),
-)
-RIGHT_FINGER_CUBE_CM = ContactMaterialCfg(
-    entity1=AssetMaterialRef(asset_name="robot", material_name="GoFaFingerMaterial"),
-    entity2=AssetMaterialRef(asset_name="cube", material_name="BoxMaterial"),
-    mode="create",
-    parameters=GRIPPER_CM_PARAMS,
-    friction_model=FrictionModelCfg(),
-)
 
 
 @configclass
-class SceneCfg(InteractiveSceneCfg):
-    robot = GOFA_WIDE_GRIPPER_CFG
+class ObjectTableSceneCfg(InteractiveSceneCfg):
+    robot: ArticulationCfg = MISSING
+
     table = BoxRigidBodyCfg(
         name="table",
         size=(0.91, 1.28, 1.0),
@@ -99,31 +58,28 @@ class SceneCfg(InteractiveSceneCfg):
             rot=(0.0, 0.0, 0.0, 1.0),
         ),
     )
-    cube_table_cm = CUBE_TABLE_CM
-    left_finger_cube_cm = LEFT_FINGER_CUBE_CM
-    right_finger_cube_cm = RIGHT_FINGER_CUBE_CM
+    cube_table_cm = ContactMaterialCfg(
+        entity1=AssetMaterialRef(asset_name="cube", material_name="BoxMaterial"),
+        entity2=AssetMaterialRef(asset_name="table", material_name="TableMaterial"),
+        mode="create",
+        parameters=ContactMaterialParametersCfg(
+            restitution=0.0,
+            friction_coefficient=1.0,
+        ),
+        friction_model=FrictionModelCfg(),
+    )
+    left_finger_cube_cm: ContactMaterialCfg = MISSING
+    right_finger_cube_cm: ContactMaterialCfg = MISSING
 
 
 @configclass
-class ActionCfg:
-    arm_action = JointPositionActionCfg(
-        asset_name="robot",
-        joint_names=GOFA_ARM_JOINTS,
-        scale=0.5,
-        offset=GOFA_ARM_DEFAULTS,
-        action_bounds=(-100, 100),
-    )
-
-    gripper_action = BinaryJointPositionActionCfg(
-        asset_name="robot",
-        joint_names=("tool.joint_left_finger",),
-        open_command={"tool.joint_left_finger": 0.02},
-        close_command={"tool.joint_left_finger": 0.0},
-    )
+class LiftActionCfg:
+    arm_action: JointPositionActionCfg = MISSING
+    gripper_action: BinaryJointPositionActionCfg = MISSING
 
 
 @configclass
-class ObservationsCfg:
+class LiftObservationsCfg:
     @configclass
     class PolicyCfg(ObservationGroupCfg):
         joint_pos = ObservationTermCfg(
@@ -157,13 +113,10 @@ class ObservationsCfg:
 
 
 @configclass
-class CommandsCfg:
-    object_goal = UniformPositionCommandCfg(
-        frame_name=f"{GOFA_WIDE_GRIPPER_CFG.model_name}.{GOFA_WIDE_GRIPPER_CFG.ee_frame_name}",
-        resampling_time_range=(
-            5.0,
-            5.0,
-        ),
+class LiftCommandsCfg:
+    object_goal: UniformPositionCommandCfg = UniformPositionCommandCfg(
+        frame_name=MISSING,
+        resampling_time_range=(5.0, 5.0),
         debug_vis=True,
         reached_threshold=0.04,
         position_range={
@@ -175,7 +128,7 @@ class CommandsCfg:
 
 
 @configclass
-class RewardsCfg:
+class LiftRewardsCfg:
     reaching_object = RewardTermCfg(
         func=mdp.object_ee_distance,
         weight=1.0,
@@ -227,7 +180,7 @@ class RewardsCfg:
 
 
 @configclass
-class CurriculumCfg:
+class LiftCurriculumCfg:
     action_rate_weight = CurriculumTermCfg(
         func=mdp.modify_reward_weight,
         params={
@@ -248,7 +201,7 @@ class CurriculumCfg:
 
 
 @configclass
-class TerminationsCfg:
+class LiftTerminationsCfg:
     object_dropping = TerminationTermCfg(
         func=mdp.object_dropping,
         time_out=False,
@@ -263,7 +216,7 @@ class TerminationsCfg:
 
 
 @configclass
-class EventsCfg:
+class LiftEventsCfg:
     reset_cube_position = EventTermCfg(
         func=mdp.reset_asset_state_uniform,
         mode="reset",
@@ -279,14 +232,14 @@ class EventsCfg:
 
 
 @configclass
-class GoFaCubeLiftEnvCfg(ManagerBasedEnvCfg):
+class LiftEnvCfg(ManagerBasedEnvCfg):
     sim: SimulationCfg = SimulationCfg(dt=1 / 100, headless=False)
     decimation: int = 2
-    scene: SceneCfg = SceneCfg()
-    observations: ObservationsCfg = ObservationsCfg()
-    actions: ActionCfg = ActionCfg()
-    commands: CommandsCfg = CommandsCfg()
-    terminations: TerminationsCfg = TerminationsCfg()
-    events: EventsCfg = EventsCfg()
-    rewards: RewardsCfg = RewardsCfg()
-    curriculums: CurriculumCfg = CurriculumCfg()
+    scene: ObjectTableSceneCfg = ObjectTableSceneCfg()
+    observations: LiftObservationsCfg = LiftObservationsCfg()
+    actions: LiftActionCfg = LiftActionCfg()
+    commands: LiftCommandsCfg = LiftCommandsCfg()
+    terminations: LiftTerminationsCfg = LiftTerminationsCfg()
+    events: LiftEventsCfg = LiftEventsCfg()
+    rewards: LiftRewardsCfg = LiftRewardsCfg()
+    curriculums: LiftCurriculumCfg = LiftCurriculumCfg()

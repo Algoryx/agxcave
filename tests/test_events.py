@@ -6,8 +6,8 @@ from agxcave.agxenvs import ManagerBasedEnv
 from agxcave.agxenvs.managers import EventTermCfg
 from agxcave.agxenvs.managers.scene_entity_cfg import SceneEntityCfg
 from agxcave.agxenvs.sim import SimulationContext
-from agxcave.agxtasks.Franka import mdp
-from agxcave.agxtasks.Franka.lift.config.lift_cfg import FrankaCubeLiftEnvCfg
+from agxcave.agxtasks.manipulation.lift import mdp
+from agxcave.agxtasks.manipulation.lift.config.franka.joint_position_env_cfg import FrankaCubeLiftEnvCfg
 
 
 PANDA_JOINT4 = "panda_joint4"
