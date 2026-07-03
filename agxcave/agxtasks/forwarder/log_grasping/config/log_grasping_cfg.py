@@ -4,7 +4,11 @@ import numpy as np
 from agxcave.agxenvs.utils.configclass import configclass
 from agxcave.agxenvs import ManagerBasedEnvCfg
 from agxcave.agxenvs.sim import SimulationCfg
-from agxcave.agxenvs.assets.KomatsuForwarder.forwarder_895_cfg import KOMATSU_FORWARDER_CFG
+from agxcave.agxenvs.assets.KomatsuForwarder.forwarder_895_cfg import (
+    FORWARDER_GRAPPLE_LOG_CFG,
+    FORWARDER_TIRE_TERRAIN_CFG,
+    KOMATSU_FORWARDER_CFG,
+)
 from agxcave.agxenvs.assets.wood_logs.log_pile_cfg import LogPileCfg, WoodLogCfg, LOG_LOG_CM_PARAMS
 from agxcave.agxenvs.assets.wood_logs.wood_log import MultiSquareLog
 from agxcave.agxenvs.managers import (
@@ -21,13 +25,11 @@ from agxcave.agxenvs.scene.materials.contact_material_cfg import (
     AssetMaterialRef,
     ContactMaterialCfg,
     FrictionModelCfg,
-    LOG_TERRAIN_CFG,
-    TOOL_LOG_CFG,
-    TIRE_TERRAIN_CFG,
 )
 from agxcave.agxenvs.terrains import TerrainModelCfg
 from agxcave.agxenvs.common import ViewerCfg
 from agxcave.agxenvs import mdp
+from .contact_material_cfg import LOG_TERRAIN_CFG
 
 
 @configclass
@@ -45,7 +47,7 @@ class LogGraspingSceneCfg(InteractiveSceneCfg):
         render_heights=False,
         render_compaction=True,
     )
-    tire_terrain_cm = TIRE_TERRAIN_CFG
+    tire_terrain_cm = FORWARDER_TIRE_TERRAIN_CFG
     log_pile = LogPileCfg(
         num_logs=11,
         position=(-1, -6, 0),
@@ -54,15 +56,15 @@ class LogGraspingSceneCfg(InteractiveSceneCfg):
         wood_log_cfg=WoodLogCfg(class_type=MultiSquareLog, diameter=0.4, length=5.5),
     )
     log_log_cm = ContactMaterialCfg(
-        entity1=AssetMaterialRef(asset_name="log_pile"),
-        entity2=AssetMaterialRef(asset_name="log_pile"),
+        entity1=AssetMaterialRef(asset_name="log_pile", material_name="LogMaterial"),
+        entity2=AssetMaterialRef(asset_name="log_pile", material_name="LogMaterial"),
         mode="create",
         parameters=LOG_LOG_CM_PARAMS,
         friction_model=FrictionModelCfg(),
     )
 
     log_terrain_cm = LOG_TERRAIN_CFG
-    grapple_log_cm = TOOL_LOG_CFG
+    grapple_log_cm = FORWARDER_GRAPPLE_LOG_CFG
 
 
 @configclass

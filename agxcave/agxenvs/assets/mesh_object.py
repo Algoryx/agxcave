@@ -12,6 +12,7 @@ import agx
 import agxIO
 import agxOSG
 import agxCollide
+import agxSDK
 from agxPythonModules.utils.environment import root, simulation
 
 from agxcave.agxenvs.assets.asset_base import AssetBase
@@ -42,10 +43,12 @@ class MeshObject(AssetBase):
 
         # Wrap that Convex in a Geometry, then create material & set density
         geom = agxCollide.Geometry(initial_convex)
-        mat = agx.Material(f"mat_{self.cfg.name}")
-        mat.getBulkMaterial().setDensity(self.cfg.density)
-        geom.setMaterial(mat)
-        self._mat = mat
+        mm: agxSDK.MaterialManager = simulation().getMaterialManager()
+        self._mat: agx.Material = mm.getMaterial(self.cfg.material_name)  # type: ignore
+        if self._mat is None:
+            self._mat = agx.Material(self.cfg.material_name)
+        self._mat.getBulkMaterial().setDensity(self.cfg.density)
+        geom.setMaterial(self._mat)
 
         # Create the rigid body, place at spawn‐transform, and add to sim
         body = agx.RigidBody(geom)
@@ -103,7 +106,9 @@ class MeshObject(AssetBase):
     # ------------------------------------------------------------
     # Existing getters and setters (unchanged)
     # ------------------------------------------------------------
-    def get_material(self, ref: str | None = None) -> agx.Material:
+    def get_material(self, name: str) -> agx.Material:
+        if name != self.cfg.material_name:
+            raise KeyError(name)
         return self._mat
 
     def get_position(self) -> agx.Vec3:

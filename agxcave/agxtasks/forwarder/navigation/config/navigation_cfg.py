@@ -6,9 +6,11 @@ from agxcave.agxenvs.sim import SimulationCfg
 from agxcave.agxenvs.scene import InteractiveSceneCfg
 from agxcave.agxenvs.common import ViewerCfg
 from agxcave.agxenvs.scene.scene_decorator_cfg import SceneDecoratorCfg
-from agxcave.agxenvs.assets.KomatsuForwarder.forwarder_895_cfg import KOMATSU_FORWARDER_CFG
+from agxcave.agxenvs.assets.KomatsuForwarder.forwarder_895_cfg import (
+    FORWARDER_TIRE_TERRAIN_CFG,
+    KOMATSU_FORWARDER_CFG,
+)
 from agxcave.agxenvs.terrains import TerrainModelCfg
-from agxcave.agxenvs.scene.materials.contact_material_cfg import TIRE_TERRAIN_CFG
 from agxcave.agxenvs.managers import (
     RewardTermCfg,
     ObservationTermCfg,
@@ -34,7 +36,7 @@ class NavigationSceneCfg(InteractiveSceneCfg):
         render_heights=False,
         render_compaction=True,
     )
-    tire_terrain_cm = TIRE_TERRAIN_CFG
+    tire_terrain_cm = FORWARDER_TIRE_TERRAIN_CFG
 
 
 @configclass

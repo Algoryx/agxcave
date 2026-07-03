@@ -6,7 +6,7 @@ import pytest
 pytest.importorskip("agx", reason="AGX Dynamics bindings are required for kinematic chain tests.")
 
 from agxcave.agxenvs.assets.articulation import Articulation
-from agxcave.agxenvs.assets.Franka.franka_cfg import FRANKA_PANDA_CFG
+from agxcave.agxenvs.assets.Franka.franka import FRANKA_PANDA_CFG
 from agxcave.agxenvs.assets.asset_cfg import AssetBaseCfg
 from agxcave.agxenvs.assets.kinematic_chain import KinematicChain
 from agxcave.agxenvs.scene import InteractiveScene, InteractiveSceneCfg

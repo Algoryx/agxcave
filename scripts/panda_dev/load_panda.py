@@ -9,7 +9,7 @@ import agxModel
 import agxOSG
 from agxPythonModules.utils.environment import simulation, application, init_app, root
 
-from agxcave.agxenvs.assets.Franka import FrankaPanda
+from agxcave.agxenvs.assets import Articulation
 from agxcave.agxenvs.assets.rigid_body import RigidBody
 from agxcave.agxtasks.Franka.lift.config import SceneCfg as TableSceneCfg
 from agxcave.agxenvs.scene import InteractiveScene
@@ -45,7 +45,7 @@ def build_scene():
     scene = InteractiveScene(TableSceneCfg(), sim=simulation(), app=application())
     scene.reset()
 
-    panda: FrankaPanda = scene.assets["robot"]  # type: ignore
+    panda: Articulation = scene.assets["robot"]  # type: ignore
     cube: RigidBody = scene.assets["cube"]  # type: ignore
     hover_joint_targets = _solve_hover_pose(panda, cube)
     panda.set_joint_positions(hover_joint_targets | GRIPPER_OPEN)
@@ -61,7 +61,7 @@ def build_scene():
 
 
 def _solve_hover_pose(
-    robot: FrankaPanda,
+    robot: Articulation,
     cube: RigidBody,
     z_offset: float = -0.02,
 ) -> dict[str, float]:

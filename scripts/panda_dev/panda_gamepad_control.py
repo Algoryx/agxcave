@@ -8,7 +8,7 @@ import logging
 from agxPythonModules.utils.environment import application, init_app, simulation
 
 from agxcave.agxtasks.Franka.lift.config import SceneCfg as TableSceneCfg
-from agxcave.agxenvs.assets.Franka import FrankaPanda
+from agxcave.agxenvs.assets import Articulation
 from agxcave.agxenvs.scene import InteractiveScene
 
 from scripts.excavator_model.joint_overlay import JointOverlay
@@ -24,7 +24,7 @@ def build_scene():
     scene = InteractiveScene(TableSceneCfg(), sim=simulation(), app=application())
     scene.reset()
 
-    robot: FrankaPanda = scene.get_asset("robot")  # type: ignore
+    robot: Articulation = scene.get_asset("robot")  # type: ignore
 
     control = PandaGamepadController(robot)
     control.activate()

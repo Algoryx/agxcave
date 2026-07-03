@@ -46,6 +46,9 @@ class MeshObjectCfg(AssetBaseCfg):
     density: float = 1000.0
     """Material density (kg/m³)."""
 
+    material_name: str = "MeshObjectMaterial"
+    """AGX material name used for contact-material lookup."""
+
     class_type: type = MeshObject
     """Points the spawner to our MeshObject class."""
 

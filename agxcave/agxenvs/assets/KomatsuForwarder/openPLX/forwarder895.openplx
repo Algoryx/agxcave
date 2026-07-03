@@ -3,6 +3,9 @@ import @"../Forwarder_895.agx" as Forwarder895Basic
 const TireMaterial is Physics.Geometries.Material:
     unique_name: "Forwarder895_TireMaterial"
 
+const ForwarderGripperMaterial is Physics.Geometries.Material:
+    unique_name: "ForwarderGripperMaterial"
+
 # TODO: We remove these when the are added to the robotics bundle
 VelocityPrismaticJoint is Robotics.Joints.PrismaticJoint:
     actuator becomes Physics3D.Interactions.LinearVelocityMotor:
@@ -11,6 +14,14 @@ VelocityPrismaticJoint is Robotics.Joints.PrismaticJoint:
 Forwarder895 is Forwarder895Basic:
 
     local_transform.position.z: 1.0
+
+    Gripper becomes Physics3D.Bodies.RigidBody with Physics.GeometryMaterialOverrideTrait:
+        material_override: ForwarderGripperMaterial
+
+        ee_frame is Physics3D.Interactions.MateConnector:
+            .agx_observer_frame: true
+            normal: {1, 0, 0}
+            position: {0, 0, 0}
 
     # Front Tires
     FrontTire_fr.CollisionCylinder_1.material: TireMaterial

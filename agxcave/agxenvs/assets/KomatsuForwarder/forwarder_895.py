@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import os
 import logging
-from typing import TYPE_CHECKING, Dict, List
+from typing import TYPE_CHECKING, List
 import numpy as np
 
 import agx
@@ -12,7 +12,7 @@ import agxSDK
 from agxPythonModules.utils.environment import root
 from agxPythonModules.tools.read_file import SimulationFile
 
-from agxcave.agxenvs.assets.articulation import Articulation, EndEffector
+from agxcave.agxenvs.assets.articulation import Articulation
 from agxcave.agxenvs.assets.KomatsuForwarder.wheel_bogie import WheelBogie
 from agxcave.agxenvs.assets.inertial_measurement_unit import InertialMeasurementUnit
 from agxcave.agxenvs.assets.KomatsuForwarder.engine_control import EngineControl
@@ -35,9 +35,7 @@ class Forwarder895(Articulation):
     """
 
     cfg: KomatsuForwarderCfg
-    materials: Dict[str, agx.Material]
     bogies: list[WheelBogie]
-    tool: EndEffector
 
     def __init__(self, cfg: KomatsuForwarderCfg):
         super().__init__(cfg)
@@ -48,7 +46,6 @@ class Forwarder895(Articulation):
         positions = ["fl", "fr", "rl", "rr"]
         self.bogies = [WheelBogie(p, self.cfg.model_name, self._assembly) for p in positions]
 
-        front_frame = self.get_rigid_body("FrontFrame")
         # Transform of front_frame is a bit twisted for some reason, this is the transform needed to
         # get the observer frame straight.
         # fmt:off
@@ -59,11 +56,9 @@ class Forwarder895(Articulation):
             0.0,          0.0,        0.0,       1.0,
         )
         # fmt: on
-        self.observer = agx.ObserverFrame("front_frame_observer", front_frame, transform)
+        self.observer = agx.ObserverFrame("front_frame_observer", self.get_rigid_body("FrontFrame"), transform)
         self.sim.add(self.observer)
         self.imu = InertialMeasurementUnit(self.observer, agx.EulerAngles(0, 0, -np.pi / 2, agx.EulerConvention.ZYXr))
-
-        self.tool = EndEffector(f"{self.cfg.model_name}.Gripper", "gripper_material")
 
         self.engine_control = EngineControl(self.joint_interface.signals, self.imu)
         self.sim.add(self.engine_control)
@@ -73,8 +68,6 @@ class Forwarder895(Articulation):
         self.loads = self.setup_load()
         self.remove_load()
         self._refresh_cached_members()
-
-        self.materials = self._setup_materials()
 
     def reset(self):
         super().reset()
@@ -102,10 +95,6 @@ class Forwarder895(Articulation):
 
         # steering
         self.joint_interface.signals.send("articulation_hinge_velocity_input", -steering)
-
-    def _setup_materials(self) -> Dict[str, agx.Material]:
-        tire_material = self.bogies[0].tire_material
-        return {"tool": self.tool.material, "tires": tire_material}
 
     def setup_load(self) -> List[agx.RigidBody]:
         # Read file with load bodies, needs to be read into temp-simulation to not overwrite things

@@ -1,2 +1,1 @@
-from .franka import FrankaPanda
-from .franka_cfg import FrankaPandaCfg, FRANKA_PANDA_CFG
+from .franka import FRANKA_PANDA_CFG, PandaControlModels, make_franka_cfg

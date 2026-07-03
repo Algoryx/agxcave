@@ -12,19 +12,14 @@ from agxcave.agxenvs.managers import CurriculumTermCfg
 from agxcave.agxenvs.managers import ObservationGroupCfg, ObservationTermCfg
 from agxcave.agxenvs.scene import InteractiveSceneCfg, ResetRelaxationCfg
 from agxcave.agxenvs.managers.scene_entity_cfg import SceneEntityCfg
-from agxcave.agxenvs.scene.materials.contact_material_cfg import (
-    ContactMaterialParametersCfg,
-    ParamDirection,
-)
-from agxcave.agxenvs.scene.materials.contact_material_cfg import (
-    TOOL_TERRAIN_CFG,
-    TOOL_PARTICLE_CFG,
-)
+from agxcave.agxenvs.scene.materials.contact_material_cfg import ContactMaterialParametersCfg, ParamDirection
 from agxcave.agxenvs.scene.materials.material import TerrainBulkPropertiesCfg
 from agxcave.agxenvs import mdp
 from agxcave.agxenvs.common import ViewerCfg
 from agxcave.agxenvs.sensors import HeightScannerCfg
 from agxcave.agxenvs.assets.KomatsuExcavator.komatsu_excavator_cfg import (
+    BUCKET_PARTICLE_CFG,
+    BUCKET_TERRAIN_CFG,
     KOMATSU_EXCAVATOR_CFG,
     TRACK_TERRAIN_CFG,
     base_observer_name,
@@ -86,8 +81,8 @@ class SceneCfg(InteractiveSceneCfg):
         relative_heights_frame_name=base_observer_name(KOMATSU_EXCAVATOR_CFG),
         heights_offset=-1.4859372405066245,  # lower to ground level
     )
-    bucket_terrain_cm = TOOL_TERRAIN_CFG
-    bucket_particle_cm = TOOL_PARTICLE_CFG
+    bucket_terrain_cm = BUCKET_TERRAIN_CFG
+    bucket_particle_cm = BUCKET_PARTICLE_CFG
     track_terrain_cm = TRACK_TERRAIN_CFG
 
     # height scanner from base,
