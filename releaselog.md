@@ -1,6 +1,6 @@
 # Releases
 
-0.1.15-SNAPSHOT:
+0.1.15:
   - Make articulations robot-generic.
     - Use named AGX/OpenPLX materials.
     - Move contact materials closer to tasks/assets.
