@@ -1,12 +1,10 @@
 from typing import TYPE_CHECKING
 import agx
-import agxOpenPLX
 import agxOSG
 import torch
 
-from agxPythonModules.utils.environment import application, root
+from agxPythonModules.utils.environment import root
 from agxcave.agxenvs.assets.articulation import Articulation
-from agxcave.agxenvs.assets.articulation import reset_bodies, reset_constraints
 from agxcave.agxenvs.control import JointInterface
 
 if TYPE_CHECKING:
@@ -21,21 +19,7 @@ class UnitreeH1(Articulation):
         super().__init__(cfg)
         
     def _initialize_impl(self):
-        # Load OpenPLX scene
-        opt_params = agxOpenPLX.OptParams().withModelName(self.cfg.model_name).withSignalQueues()
-        self._openplx_result = application().loadOpenPlxFile(str(self.cfg.plx_cfg.model_path), root(), opt_params)
-        self._assembly = self._openplx_result.assembly().get()
-
-        # Apply initial state from config
-        self.set_root_pose(self.cfg.init_state.pos, self.cfg.init_state.rot)
-
-        # Map the joints
-        self.joint_interface = JointInterface(self)
-
-        # Set reference body and cache constraints and bodies
-        self.ref_body = self._assembly.getRigidBody(f"{self.cfg.model_name}.unitreeH1.pelvis")
-        self._bodies = self._collect_bodies()
-        self._constraints = self._collect_constraints()
+        super()._initialize_impl()
         self._apply_visual_colors()
         
         # Native AGX caching: Save the actual RigidBody objects for the feet
@@ -49,9 +33,6 @@ class UnitreeH1(Articulation):
             elif name.endswith("right_ankle_link"):
                 self.right_foot_body = rb
                 self._register_foot_material(rb)
-
-        # Takes a "snapshot" of the robot's initial pose so reset() can use it later
-        self._cache_body_transforms()
 
     def _register_foot_material(self, body: agx.RigidBody) -> None:
         """Expose the OpenPLX foot collision material to agxcave contact-material configs."""
@@ -110,25 +91,16 @@ class UnitreeH1(Articulation):
         Instantly teleports the robot back to its initial rest pose and 
         zeroes out all velocities and controller targets.
         """
-        # 1. Reset all rigid bodies to their initial transforms and zero their velocities
-        reset_bodies(self._bodies, self._body_transforms)
+        # Shared articulation reset restores cached body/constraint state and
+        # resets controllers. Unitree then reapplies its policy rest pose below.
+        super().reset()
         
-        # 2. Reset all joints/constraints to their initial states
-        reset_constraints(self._constraints, rebind=False)
-
-        # 3. Restore the assembly's root pose (the whole robot's position in the world)
-        self._assembly.setPosition(self._assembly_transform.getTranslate())
-        self._assembly.setRotation(self._assembly_transform.getRotate())
-
-        # 4. Zero out effort and velocity (we want it to start still)
-        zero_targets = dict.fromkeys(self.joint_interface.controllers, 0.0)
-        self.joint_interface.set_effort_target(zero_targets)
-        self.joint_interface.set_velocity_target(zero_targets)
-        
-        # 5. Dynamically pull the rest pose from the config
+        # Dynamically pull the rest pose from the config.
         rest_pose = self.cfg.joint_positions
         initial_positions = {k: rest_pose[k] for k in self.joint_interface.controllers if k in rest_pose}
-        self.joint_interface.set_position_target(initial_positions)     
+        self.joint_interface.set_position_target(initial_positions)
         
-        # 6. Reset the internal state of the controllers
-        self.joint_interface.reset()
+        # Zero target velocities/efforts while preserving the position targets above.
+        zero_targets = dict.fromkeys(self.joint_interface.controllers, 0.0)
+        self.joint_interface.set_velocity_target(zero_targets)
+        self.joint_interface.set_effort_target(zero_targets)
