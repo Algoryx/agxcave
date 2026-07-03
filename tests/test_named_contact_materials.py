@@ -10,7 +10,7 @@ if "AGX_DIR" not in os.environ:
     )
 
 from agxcave.agxenvs.assets.Franka.franka import FRANKA_PANDA_CFG
-from agxcave.agxenvs.assets.GoFa.gofa_cfg import GOFA_WIDE_GRIPPER_CFG
+from agxcave.agxenvs.assets.GoFa.gofa import GOFA_WIDE_GRIPPER_CFG
 from agxcave.agxenvs.assets.KomatsuExcavator.komatsu_excavator_cfg import KOMATSU_EXCAVATOR_CFG
 from agxcave.agxenvs.assets.KomatsuForwarder.forwarder_895_cfg import KOMATSU_FORWARDER_CFG
 from agxcave.agxenvs.assets.asset_cfg import AssetBaseCfg

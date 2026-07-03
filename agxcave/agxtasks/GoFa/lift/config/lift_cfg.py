@@ -19,7 +19,7 @@ from agxcave.agxenvs.scene.materials.contact_material_cfg import (
     FrictionModelCfg,
     AssetMaterialRef,
 )
-from agxcave.agxenvs.assets.GoFa.gofa_cfg import GOFA_WIDE_GRIPPER_CFG
+from agxcave.agxenvs.assets.GoFa.gofa import GOFA_WIDE_GRIPPER_CFG
 from agxcave.agxtasks.Franka import mdp
 
 from agxcave.agxenvs.mdp.actions.actions_cfg import (
