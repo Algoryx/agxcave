@@ -46,17 +46,14 @@ class RigidBodyCollection(AssetBase):
         # Visuals are created by each rigid body asset itself.
         pass
 
-    def get_material(self, ref: str | None = None) -> agx.Material:
-        if ref is None:
-            if len(self.assets) == 1:
-                return next(iter(self.assets.values())).get_material()
-            raise ValueError("RigidBodyCollection.get_material requires a ref when multiple bodies exist.")
+    def get_material(self, name: str) -> agx.Material:
+        for asset in self.assets.values():
+            try:
+                return asset.get_material(name)
+            except KeyError:
+                pass
 
-        asset = self.assets.get(ref)
-        if asset is None:
-            valid = ", ".join(self.assets.keys())
-            raise KeyError(f"Unknown rigid body ref {ref!r}. Valid refs: {valid}")
-        return asset.get_material()
+        raise KeyError(name)
 
     def reset(self) -> None:
         for asset in self.assets.values():

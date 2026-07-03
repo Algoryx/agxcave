@@ -48,6 +48,8 @@ class SimulationContext:
                 "A SimulationContext already exists in this process. Close it before creating a new one."
             )
 
+        self._external_agx_env = False
+
         # Create the simulation
         self._sim = agxSDK.Simulation()
 
@@ -78,6 +80,37 @@ class SimulationContext:
 
         # register singleton *after* full init succeeds
         SimulationContext._singleton = self
+
+    # ------------------------------------------------------------------
+    @classmethod
+    def create_from_agx_env(
+        cls,
+        sim: agxSDK.Simulation,
+        app: agxOSG.ExampleApplication,
+        root=None,
+        timer: agx.HighAccuracyTimer | None = None,
+    ) -> "SimulationContext":
+        """
+        Wrap an already-running AGX environment instead of creating a new one.
+
+        For callers that bootstrap AGX themselves (pytest fixtures,
+        `agxPythonModules.utils.environment.init_app`-driven scripts) and only
+        need the `sim`/`app`/`root`/`step()` surface for `InteractiveScene`,
+        not ownership of AGX creation or teardown. Unlike the constructor,
+        this does not register the process singleton and does not touch
+        `app.setAutoStepping(...)` — callers may already be running under
+        autostepping (e.g. `app.run()`), and forcing it off here would stop
+        their simulation from advancing. `close()` must not be called on the
+        result.
+        """
+        ctx = cls.__new__(cls)
+        ctx._sim = sim
+        ctx._app = app
+        ctx._root = root
+        ctx._timer = timer if timer is not None else agx.HighAccuracyTimer(True)
+        ctx._dt = sim.getTimeStep()
+        ctx._external_agx_env = True
+        return ctx
 
     # ------------------------------------------------------------------
     def _start_viewer(
@@ -136,6 +169,10 @@ class SimulationContext:
     def close(self):
         # Crash if close is called twice
         assert self._sim is not None
+        if self._external_agx_env:
+            raise RuntimeError(
+                "Cannot close a SimulationContext created via create_from_agx_env(); it does not own the AGX process."
+            )
 
         # Drop viewer references first
         self._app = None

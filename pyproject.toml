@@ -1,6 +1,6 @@
 [project]
 name = "agxcave"
-version = "0.1.12"
+version = "0.1.14"
 description = "AGX-based simulation tools for the XsCave project"
 authors = [
   { name="Karam Daaboul", email="daaboul@fzi.de" },

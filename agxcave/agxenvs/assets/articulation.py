@@ -6,7 +6,6 @@ from typing import List, TYPE_CHECKING, Dict
 import agx
 import agxIO
 import agxModel
-import agxOSG
 import agxSDK
 import agxVehicle
 import agxPowerLine
@@ -14,7 +13,8 @@ import agxOpenPLX
 
 from agxPythonModules.utils.environment import simulation, root, application
 from agxcave.agxenvs.assets.asset_base import AssetBase
-from agxcave.agxenvs.scene.materials.material import apply_material
+from agxcave.agxenvs.relaxation_cfg import RelaxedBodyCfg
+from agxcave.agxenvs.relaxation import ResetRelaxationStatus, velocity_status_for_bodies
 from agxcave.agxenvs.control import JointInterface
 
 from .kinematic_chain import KinematicChain
@@ -41,9 +41,10 @@ class Articulation(AssetBase):
     _openplx_result: agxOpenPLX.LoadResult
     _constraints: list
     _bodies: list
+    _materials: dict[str, agx.Material]
     _body_transforms: list
     _assembly_transform: agx.AffineMatrix4x4
-    kinematic_chain: KinematicChain | None
+    _kinematic_chain: KinematicChain | None
 
     def __init__(self, cfg: ArticulationCfg):
         super().__init__(cfg)
@@ -60,9 +61,9 @@ class Articulation(AssetBase):
         # Joint interface handles all the actuated joints and their signals
         self.joint_interface = JointInterface(self)
 
-        self.kinematic_chain = None
+        self._kinematic_chain = None
         if cfg.kinematic_chain is not None:
-            self.kinematic_chain = KinematicChain(self, cfg.kinematic_chain)
+            self._kinematic_chain = KinematicChain(self, cfg.kinematic_chain)
 
         # Cache constraints, bodies and transforms
         self._bodies = self._collect_bodies()
@@ -86,7 +87,7 @@ class Articulation(AssetBase):
 
         self._cache_body_transforms()
 
-        self.materials: dict[str, agx.Material] = {}
+        self._materials: dict[str, agx.Material] = self._collect_materials()
         self._merged_body: agx.MergedBody | None = None
 
     def set_joint_position_target(self, target: dict[str, float]) -> None:
@@ -106,7 +107,17 @@ class Articulation(AssetBase):
     def assembly(self) -> agxSDK.Assembly:
         return self._assembly
 
+    @property
+    def kinematic_chain(self) -> KinematicChain:
+        if self._kinematic_chain is None:
+            raise RuntimeError("Articulation does not have a kinematic chain configured.")
+        return self._kinematic_chain
+
     def get_rigid_body(self, name: str) -> agx.RigidBody:
+        """
+        Returns the rigid body with name relative to articulation
+        throws if body cannot be found
+        """
         full_name = f"{self.cfg.model_name}.{name}"
         body: agx.RigidBody | None = self._assembly.getRigidBody(full_name)  # type: ignore
         if body is None:
@@ -120,9 +131,8 @@ class Articulation(AssetBase):
             raise RuntimeError(f"Observer frame {self.cfg.model_name}.{name!s} not found in assembly.")
         return observer
 
-    def get_material(self, ref: str | None = None) -> agx.Material:
-        assert ref is not None
-        return self.materials[ref]
+    def get_material(self, name: str) -> agx.Material:
+        return self._materials[name]
 
     def _create_visual(self):
         pass
@@ -134,6 +144,14 @@ class Articulation(AssetBase):
         self._assembly.setPosition(self._assembly_transform.getTranslate())
         self._assembly.setRotation(self._assembly_transform.getRotate())
         self.joint_interface.reset()
+
+    def reset_relaxation_status(self) -> ResetRelaxationStatus:
+        body_cfgs = self.cfg.relaxation.bodies or (RelaxedBodyCfg(body=self.cfg.reference_body_name),)
+        return velocity_status_for_bodies(
+            name=self.cfg.name or self.cfg.reference_body_name,
+            body_cfgs=body_cfgs,
+            bodies=tuple(self.get_rigid_body(body_cfg.body) for body_cfg in body_cfgs),
+        )
 
     def set_root_pose(
         self,
@@ -338,18 +356,6 @@ class Articulation(AssetBase):
         file_paths = agxIO.Environment.instance().getFilePath()
         asset_dir = self.cfg.plx_cfg.model_path.parent.parent
         file_paths.addFilePath(str(asset_dir))
-
-
-class EndEffector:
-    def __init__(self, body_name: str, material_name: str, tt_obs: agx.ObserverFrame | None = None):
-        sim = simulation()
-        self.body: agx.RigidBody = sim.getRigidBody(body_name)  # type: ignore
-        self.material: agx.Material = agx.Material(material_name)
-        # If None, just use the body frame.
-        self.tool_tip = tt_obs if tt_obs else agx.ObserverFrame(self.body, agx.AffineMatrix4x4())
-
-        apply_material(self.material, self.body)
-        agxOSG.createVisual(self.tool_tip, root(), 0.5)
 
 
 def reset_bodies(rbs: List[agx.RigidBody], ts: List[agx.AffineMatrix4x4]):

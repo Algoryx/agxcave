@@ -1,7 +1,7 @@
 import agxSDK
 
 from agxcave.agxenvs import ManagerBasedEnvCfg
-from agxcave.agxenvs.assets.GoFa.gofa_cfg import GOFA_WIDE_GRIPPER_CFG
+from agxcave.agxenvs.assets.GoFa.gofa import GOFA_WIDE_GRIPPER_CFG
 from agxcave.agxenvs.ui.teleop_cfg import KeyboardControlCfg
 from agxcave.agxenvs.utils.configclass import configclass
 

@@ -1,9 +1,12 @@
 from __future__ import annotations
 
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Sequence
 
 import agx
 import agxModel
+
+from agxcave.agxenvs.utils.agx_math import AgxPose
+
 
 if TYPE_CHECKING:
     from .articulation import Articulation
@@ -40,21 +43,72 @@ class KinematicChain:
         cfg: KinematicChainCfg,
     ) -> None:
         self._cfg = cfg
-        self._chain = _create_agx_serial_chain(articulation, cfg)
+        self._base = articulation.get_rigid_body(cfg.base_body)
+        self._agx_chain = _create_agx_serial_chain(articulation, cfg)
+
+    def compute_FK_b(self, q: Sequence[float]) -> AgxPose:
+        """Compute forward kinematics in the chain base frame."""
+        status, pose = self._agx_chain.computeForwardKinematics(q)
+        if status != agxModel.KinematicChain.SUCCESS:
+            raise RuntimeError("Failed to compute forward kinematics.")
+        return pose.getRotate(), pose.getTranslate()
+
+    def compute_FK_w(self, q: Sequence[float]) -> AgxPose:
+        """Compute forward kinematics in the world frame."""
+        rot_b, pos_b = self.compute_FK_b(q)
+        ee_base = agx.AffineMatrix4x4(agx.Quat(*rot_b), agx.Vec3(*pos_b))
+        # AGX uses row-vector/post-multiply transform composition.
+        ee_world = ee_base * self.base_transform_w
+        return ee_world.getRotate(), ee_world.getTranslate()
+
+    def compute_IK_b(
+        self,
+        *,
+        q_current: Sequence[float],
+        p_target: agx.Vec3,
+        rot_target: agx.Quat,
+    ) -> list[float] | None:
+        """Solve IK for a target pose in the chain base frame."""
+        target_pose = agx.AffineMatrix4x4(rot_target, p_target)
+        status, angles = self._agx_chain.computeInverseKinematics(target_pose, q_current)
+        if status != agxModel.KinematicChain.SUCCESS:
+            return None
+        return list(angles)
 
     @property
     def cfg(self) -> KinematicChainCfg:
         return self._cfg
 
     @property
-    def chain(self) -> agxModel.SerialKinematicChain:
-        return self._chain
+    def agx_chain(self) -> agxModel.SerialKinematicChain:
+        return self._agx_chain
+
+    @property
+    def base_transform_w(self) -> agx.AffineMatrix4x4:
+        return self._base.getFrame().getMatrix()
+
+    @property
+    def joints(self) -> list[agx.Constraint]:
+        jvec: agx.ConstraintRefVector = self._agx_chain.getJoints()  # type: ignore
+        return list(jvec)
+
+    @property
+    def controllable_joints(self) -> list[agx.Constraint]:
+        """Chain joints that contribute scalar DoFs to FK/IK."""
+        joints = [joint for joint in self.joints if joint.getNumDOF() != 6]
+        if len(joints) != self._agx_chain.getNumJoints():
+            raise RuntimeError(f"Expected {self._agx_chain.getNumJoints()} controllable joints, got {len(joints)}.")
+        return joints
 
 
 def _create_agx_serial_chain(
     articulation: Articulation,
     cfg: KinematicChainCfg,
 ) -> agxModel.SerialKinematicChain:
+    """
+    Factory method for building a SerialKinematicChain
+    throws if invalid
+    """
     base = articulation.get_rigid_body(cfg.base_body)
     end = articulation.get_rigid_body(cfg.end_body)
 

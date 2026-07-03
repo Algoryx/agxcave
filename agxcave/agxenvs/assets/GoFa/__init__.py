@@ -1,6 +1,1 @@
-from .gofa import GoFa
-from .gofa_cfg import (
-    GoFaCfg,
-    GoFaControlModels,
-    GOFA_WIDE_GRIPPER_CFG,
-)
+from .gofa import GOFA_WIDE_GRIPPER_CFG, GoFaWithGripperControlModels, make_gofa_with_gripper_cfg

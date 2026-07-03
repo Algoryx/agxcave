@@ -16,7 +16,10 @@ from agxcave.agxenvs.scene.materials.contact_material import ContactMaterial
 from agxcave.agxenvs.scene.materials.contact_material_cfg import ContactMaterialCfg
 from agxcave.agxenvs.terrains import TerrainModelCfg, TerrainModel
 from agxcave.agxenvs.scene.gravity_cfg import GravityFieldCfg
+from agxcave.agxenvs.relaxation_cfg import ResetRelaxationCfg
+from agxcave.agxenvs.relaxation import ResetRelaxation, ResetRelaxationResult
 from agxcave.agxenvs.utils.configclass import MISSING
+from agxcave.agxenvs.sim import SimulationContext
 
 if TYPE_CHECKING:
     from agxcave.agxenvs.scene import InteractiveSceneCfg
@@ -25,12 +28,10 @@ logger = logging.getLogger(__name__)
 
 
 class InteractiveScene:
-    def __init__(self, cfg: InteractiveSceneCfg, sim, app, root=None) -> None:
+    def __init__(self, cfg: InteractiveSceneCfg, sim_ctx: SimulationContext) -> None:
         """Initializes the scene with the provided configuration."""
 
-        self.sim: agxSDK.Simulation = sim  # Global AGX simulation
-        self.app = app
-        self.root = root
+        self._sim_ctx = sim_ctx
         self.cfg: InteractiveSceneCfg = cfg
 
         self.scene_decorator: SceneDecorator | None = None
@@ -43,6 +44,21 @@ class InteractiveScene:
 
         logger.debug("Initializing InteractiveScene...")
         self._build_scene()
+
+    @property
+    def sim(self) -> agxSDK.Simulation:
+        """AGX simulation owned by the simulation context."""
+        return self._sim_ctx.sim
+
+    @property
+    def app(self):
+        """Application owned by the simulation context."""
+        return self._sim_ctx.app
+
+    @property
+    def root(self):
+        """Scene root owned by the simulation context."""
+        return self._sim_ctx.root
 
     def _build_scene(self):
         """Parse cfg and build the whole simulation."""
@@ -66,6 +82,8 @@ class InteractiveScene:
             value = getattr(self.cfg, name)
 
             if value in (None, MISSING):
+                continue
+            if isinstance(value, ResetRelaxationCfg):
                 continue
 
             # -------- terrain -------------------------------------------------
@@ -121,14 +139,38 @@ class InteractiveScene:
 
         logger.debug("Resetting InteractiveScene...")
         for asset in self.assets.values():
-            reset_fn = getattr(asset, "reset", None)
-            if callable(reset_fn):
-                reset_fn()
+            asset.reset()
 
         for sensor in self.sensors.values():
             reset_fn = getattr(sensor, "reset", None)
             if callable(reset_fn):
                 reset_fn()
+
+    def post_reset_relaxation(self) -> ResetRelaxationResult:
+        participants = [
+            (name, asset, asset.cfg.relaxation.required)
+            for name, asset in self.assets.items()
+            if asset.cfg.relaxation.enabled
+        ]
+        self.sim.setTimeStamp(0.0)  # type: ignore
+        try:
+            with ResetRelaxation(
+                participants,
+                self.cfg.reset_relaxation,
+                scene_type_name=type(self.cfg).__name__,
+            ) as relaxation:
+                if relaxation.result is not None:
+                    return relaxation.result
+
+                while not relaxation.done:
+                    self._sim_ctx.step(render=self.cfg.reset_relaxation.render_relaxation)
+                    result = relaxation.collect_relaxation_result()
+                    if result is not None:
+                        return result
+
+                return relaxation.max_steps_result()
+        finally:
+            self.sim.setTimeStamp(0.0)  # type: ignore
 
     def get_asset(self, name: str) -> AssetBase | None:
         """Return any asset by name."""

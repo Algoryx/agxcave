@@ -1,35 +1,63 @@
-from __future__ import annotations
+from pathlib import Path
+from typing import Literal
 
-import logging
-from typing import TYPE_CHECKING
-
-import agx
-
-from agxcave.agxenvs.assets.articulation import Articulation
-from agxcave.agxenvs.scene.materials.material import apply_material
-
-if TYPE_CHECKING:
-    from agxcave.agxenvs.assets.GoFa.gofa_cfg import GoFaCfg
+from agxcave.agxenvs.assets import ArticulationCfg, KinematicChainCfg
+from agxcave.agxenvs.assets.openplx_cfg import OpenplxCfg, RoboticsReadMode
+from agxcave.agxenvs.control.controllers import ImplicitJointControllerCfg
 
 
-logger = logging.getLogger(__name__)
+GoFaWithGripperControlModels = Literal[
+    "GoFaWideGapParallelGripperPositionControl",
+    "GoFaWideGapParallelGripperTorqueControl",
+    "GoFaWideGapParallelGripperVelocityControl",
+    "GoFaThinGapParallelGripperPositionControl",
+    "GoFaThinGapParallelGripperTorqueControl",
+    "GoFaThinGapParallelGripperVelocityControl",
+]
+
+GOFA_DEFAULT_JOINT_POSITIONS = {
+    "joint1": 0.0,
+    "joint2": -0.7853981633974483,
+    "joint3": 1.0471975511965976,
+    "joint4": 0.0,
+    "joint5": 0.7853981633974483,
+    "joint6": 1.5707963267948966,
+}
 
 
-class GoFa(Articulation):
-    """ABB GoFa articulation backed by bundled OpenPLX models."""
+def make_gofa_with_gripper_cfg(model_name: GoFaWithGripperControlModels) -> ArticulationCfg:
+    return ArticulationCfg(
+        model_name=model_name,
+        reference_body_name="base_link",
+        ee_frame_name="tool.gripper_module.ee_frame",
+        joint_names=(
+            "joint1",
+            "joint2",
+            "joint3",
+            "joint4",
+            "joint5",
+            "joint6",
+            "tool.joint_left_finger",
+        ),
+        plx_cfg=OpenplxCfg(
+            bundle_name="gofa",
+            model_path=Path(__file__).parent / Path("models/gofa_variants.openplx"),
+            signal_interface_name="signal_interface",
+            read_mode=RoboticsReadMode(),
+        ),
+        init_state=ArticulationCfg.InitialStateCfg(joint_pos=GOFA_DEFAULT_JOINT_POSITIONS),
+        controllers={
+            "joint1": ImplicitJointControllerCfg(stiffness=1e6, damping=8e5),
+            "joint2": ImplicitJointControllerCfg(stiffness=1e6, damping=8e5),
+            "joint3": ImplicitJointControllerCfg(stiffness=1e6, damping=8e5),
+            "joint4": ImplicitJointControllerCfg(stiffness=1e6, damping=8e5),
+            "joint5": ImplicitJointControllerCfg(stiffness=1e6, damping=8e5),
+            "joint6": ImplicitJointControllerCfg(stiffness=1e6, damping=8e5),
+            "tool.joint_left_finger": ImplicitJointControllerCfg(stiffness=1e6, damping=1e5),
+        },
+        kinematic_chain=KinematicChainCfg(base_body="base_link", end_body="tool.gripper_module"),
+    )
 
-    cfg: GoFaCfg
 
-    def _initialize_impl(self) -> None:
-        super()._initialize_impl()
-        self.materials = self._setup_materials()
-
-    def _setup_materials(self) -> dict[str, agx.Material]:
-        if "ParallelGripper" not in self.cfg.model_name:
-            return {}
-
-        gripper_material = agx.Material(f"material_gripper_{self.cfg.model_name}")
-        self.sim.add(gripper_material)
-        apply_material(gripper_material, self.get_rigid_body("tool.right_finger"))
-        apply_material(gripper_material, self.get_rigid_body("tool.left_finger"))
-        return {"left_finger": gripper_material, "right_finger": gripper_material}
+GOFA_WIDE_GRIPPER_CFG = make_gofa_with_gripper_cfg("GoFaWideGapParallelGripperPositionControl")
+"""Configuration for the ABB GoFa CRB 15000 articulation with the wide parallel gripper."""
