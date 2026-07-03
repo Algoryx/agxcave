@@ -6,6 +6,7 @@
     - Move contact materials closer to tasks/assets.
     - Remove asset-specific articulation/material helpers.
   - ResetRelaxation can be viewed by setting ResetRelaxationCfg.render_relaxation = True.
+  - Temporary fix to prevent failing episodes: set fail_on_unstable to false for all excavator tasks that uses terrain to prevent training interruption if relaxation fails.
 
 0.1.14:
   - Centralized post-reset relaxation orchestrated by `InteractiveScene`:
