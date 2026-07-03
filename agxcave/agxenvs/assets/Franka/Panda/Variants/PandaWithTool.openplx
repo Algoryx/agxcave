@@ -1,9 +1,15 @@
 import $"{AGX_DATA_DIR}/models/URDF/panda/panda.urdf" as panda_with_tool.panda
 
+const PandaFingerMaterial is Physics.Geometries.Material:
+    unique_name: "PandaFingerMaterial"
+
 PlxPandaWithTool is panda_with_tool.panda:
     urdf_package is Urdf.PackagePath:
         name: "franka_description"
         path: $"{AGX_DATA_DIR}/models/URDF/panda/franka_ros-kinetic/franka_description"
+
+    panda_leftfinger.contact_geometry.material: PandaFingerMaterial
+    panda_rightfinger.contact_geometry.material: PandaFingerMaterial
 
     reference_body: panda_link0
     panda_link0.is_dynamic: false

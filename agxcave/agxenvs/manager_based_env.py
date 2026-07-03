@@ -60,7 +60,7 @@ class ManagerBasedEnv(gym.Env):
         self.app = self._sim_ctx.app  # agxOSG.ExampleApplication or None
         self.root = self._sim_ctx.root
         # Build the scene under that same sim & app
-        self.scene = InteractiveScene(cfg.scene, sim=self.sim, app=self.app, root=self.root)
+        self.scene = InteractiveScene(cfg.scene, sim_ctx=self._sim_ctx)
 
         self.viewer = None
         if self.cfg.sim.render_interval > 0 and self.cfg.scene.viewer is not None:
@@ -186,7 +186,6 @@ class ManagerBasedEnv(gym.Env):
             self.observation_manager,
             self.reward_manager,
             self.cost_manager,
-            self.event_manager,
             self.termination_manager,
         ]
 
@@ -195,6 +194,19 @@ class ManagerBasedEnv(gym.Env):
                 manager_info = manager.reset()
                 if manager_info:
                     self.extras["log"].update(manager_info)
+
+        if self.event_manager is not None:
+            event_info = self.event_manager.reset()
+            if event_info:
+                self.extras["log"].update(event_info)
+
+        relaxation_result = self.scene.post_reset_relaxation()
+        self.extras["log"].update(
+            {
+                "ResetRelaxation/steps": relaxation_result.steps,
+                "ResetRelaxation/stable": float(relaxation_result.stable),
+            }
+        )
 
         # Handle teleoperation separately due to scene update requirement
         if self.teleoperation_manager:

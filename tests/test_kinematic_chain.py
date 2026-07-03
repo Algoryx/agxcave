@@ -6,7 +6,7 @@ import pytest
 pytest.importorskip("agx", reason="AGX Dynamics bindings are required for kinematic chain tests.")
 
 from agxcave.agxenvs.assets.articulation import Articulation
-from agxcave.agxenvs.assets.Franka.franka_cfg import FRANKA_PANDA_CFG
+from agxcave.agxenvs.assets.Franka.franka import FRANKA_PANDA_CFG
 from agxcave.agxenvs.assets.asset_cfg import AssetBaseCfg
 from agxcave.agxenvs.assets.kinematic_chain import KinematicChain
 from agxcave.agxenvs.scene import InteractiveScene, InteractiveSceneCfg
@@ -19,13 +19,8 @@ class _SceneCfg(InteractiveSceneCfg):
 
 
 @pytest.fixture()
-def panda_scene(simulation, application):
-    scene = InteractiveScene(
-        cfg=_SceneCfg(),
-        sim=simulation,
-        app=application,
-        root=application.getSceneRoot(),
-    )
+def panda_scene(sim_ctx):
+    scene = InteractiveScene(cfg=_SceneCfg(), sim_ctx=sim_ctx)
     scene.reset()
     return scene
 
@@ -81,8 +76,8 @@ def test_kinematic_chain_fk_world_matches_panda_ee_frame(panda_scene):
     rot_w_actual = tuple(ee_frame.getRotation())
     pos_w_actual = tuple(ee_frame.getPosition())
 
-    _assert_quat_close(rot_w_fk, rot_w_actual, tol=5e-3)
-    _assert_vec_close(pos_w_fk, pos_w_actual, tol=5e-3)
+    _assert_quat_close(tuple(rot_w_fk), rot_w_actual, tol=5e-3)
+    _assert_vec_close(tuple(pos_w_fk), pos_w_actual, tol=5e-3)
 
 
 def test_kinematic_chain_ik_round_trip_from_current_fk_pose(panda_scene):

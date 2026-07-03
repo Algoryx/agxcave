@@ -20,7 +20,7 @@ Open the file `custom_task_cfg.py` and find the `SceneCfg` class. Here we will d
 Add the following to `SceneCfg`:
 
 ```python
-from agxcave.agxenvs.assets.Franka.franka_cfg import FRANKA_PANDA_CFG
+from agxcave.agxenvs.assets.Franka.franka import FRANKA_PANDA_CFG
 from agxcave.agxenvs.assets.rigid_body_cfg import BoxRigidBodyCfg
 
     robot = FRANKA_PANDA_CFG
@@ -75,8 +75,8 @@ from agxcave.agxenvs.scene.materials.contact_material_cfg import (
 
     # Contact material between cube and table
     cube_table_cm = ContactMaterialCfg(
-        entity1=AssetMaterialRef(asset_name="cube"),
-        entity2=AssetMaterialRef(asset_name="table"),
+        entity1=AssetMaterialRef(asset_name="cube", material_name="BoxMaterial"),
+        entity2=AssetMaterialRef(asset_name="table", material_name="TableMaterial"),
         mode="create",
         parameters=ContactMaterialParametersCfg(
             restitution=0.0,
@@ -87,8 +87,8 @@ from agxcave.agxenvs.scene.materials.contact_material_cfg import (
 
     # Contact material between cube and left finger
     left_finger_cube_cm = ContactMaterialCfg(
-        entity1=AssetMaterialRef(asset_name="robot", asset_attribute="left_finger"),
-        entity2=AssetMaterialRef(asset_name="cube"),
+        entity1=AssetMaterialRef(asset_name="robot", material_name="PandaFingerMaterial"),
+        entity2=AssetMaterialRef(asset_name="cube", material_name="BoxMaterial"),
         mode="create",
         parameters=ContactMaterialParametersCfg(
             restitution=0.0,
@@ -99,8 +99,8 @@ from agxcave.agxenvs.scene.materials.contact_material_cfg import (
 
     # Contact material between cube and right finger
     right_finger_cube_cm = ContactMaterialCfg(
-        entity1=AssetMaterialRef(asset_name="robot", asset_attribute="right_finger"),
-        entity2=AssetMaterialRef(asset_name="cube"),
+        entity1=AssetMaterialRef(asset_name="robot", material_name="PandaFingerMaterial"),
+        entity2=AssetMaterialRef(asset_name="cube", material_name="BoxMaterial"),
         mode="create",
         parameters=ContactMaterialParametersCfg(
             restitution=0.0,

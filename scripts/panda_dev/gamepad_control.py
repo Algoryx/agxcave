@@ -9,7 +9,7 @@ import numpy as np
 from agxPythonModules.utils.callbacks import GamepadCallback as Gamepad
 from agxPythonModules.utils.environment import simulation
 
-from agxcave.agxenvs.assets.Franka import FrankaPanda
+from agxcave.agxenvs.assets import Articulation
 
 logger = logging.getLogger(__name__)
 
@@ -46,7 +46,7 @@ class PandaGamepadController(agxSDK.StepEventListener):
 
     def __init__(
         self,
-        robot: FrankaPanda,
+        robot: Articulation,
         deadzone: float = 0.1,
         position_rate_scale: float = 0.8,
     ):

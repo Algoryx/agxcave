@@ -1,10 +1,13 @@
 from __future__ import annotations
 
-from typing import Sequence, TYPE_CHECKING
+from typing import TYPE_CHECKING
 import torch
+
+import agx
 
 from agxcave.agxenvs.managers.action_manager import ActionTerm
 from agxcave.agxenvs.assets import Articulation
+from agxcave.agxenvs.utils import agx_math
 
 if TYPE_CHECKING:
     from . import actions_cfg
@@ -58,8 +61,8 @@ class TaskSpaceAction(ActionTerm):
         return self._joint_names
 
     def process_actions(self, actions: torch.Tensor) -> None:
-        self._raw_actions[:] = actions
-        self._processed_actions = self._raw_actions * self._scale
+        self._raw_actions.copy_(actions)
+        torch.mul(self._raw_actions, self._scale, out=self._processed_actions)
 
     def _resolve_joint_names(self) -> tuple[str, ...]:
         controllable_joints = self._chain.controllable_joints
@@ -74,17 +77,28 @@ class TaskSpaceAction(ActionTerm):
     def _get_current_q(self) -> list[float]:
         return [joint.affine.inv_map(joint.position) for joint in self._joints.values()]
 
-    def _resolve_position_target_b(self, current_pos_b: Sequence[float]) -> list[float]:
-        command = self._processed_actions.tolist()
-        if self.cfg.relative_mode:
-            return [current + delta for current, delta in zip(current_pos_b, command, strict=True)]
-        return command
+    def _resolve_position_target_b(self, current_pos_b: agx.Vec3) -> agx.Vec3:
+        command_pos = self._processed_actions.tolist()[:3]
+        command_pos_agx = agx.Vec3(*command_pos)
+        if self.cfg.use_relative_targets:
+            return command_pos_agx + current_pos_b
+        return command_pos_agx
+
+    def _resolve_rotation_target_b(self, current_rot_b: agx.Quat) -> agx.Quat:
+        command_rot = self._processed_actions.tolist()[3:]
+        command_rot_agx = agx.Vec3(*command_rot)
+        delta_quat_b = agx_math.quat_from_angle_axis(command_rot_agx)
+        if self.cfg.use_relative_targets:
+            return delta_quat_b * current_rot_b
+        return delta_quat_b
 
 
 class TaskSpacePositionAction(TaskSpaceAction):
-    """Command end-effector position in the chain base frame.
+    """Command end-effector position.
 
     The current end-effector orientation is held fixed during IK.
+    Absolute commands target a position in the chain base frame. Relative
+    commands add a position delta to the current target.
     """
 
     cfg: actions_cfg.TaskSpacePositionActionCfg
@@ -104,6 +118,12 @@ class TaskSpacePositionAction(TaskSpaceAction):
 
 
 class TaskSpacePoseAction(TaskSpaceAction):
+    """Command end-effector pose.
+
+    Absolute commands target a pose in the chain base frame. Relative commands
+    apply a delta pose to the current pose.
+    """
+
     cfg: actions_cfg.TaskSpacePoseActionCfg
 
     @property
@@ -111,4 +131,11 @@ class TaskSpacePoseAction(TaskSpaceAction):
         return 6
 
     def apply_actions(self) -> None:
-        raise NotImplementedError("TaskSpacePoseAction is not implemented yet.")
+        q = self._get_current_q()
+        ee_quat_current, ee_pos_current = self._chain.compute_FK_b(q=q)
+        position_target = self._resolve_position_target_b(ee_pos_current)
+        rot_target = self._resolve_rotation_target_b(ee_quat_current)
+        candidate = self._chain.compute_IK_b(q_current=q, p_target=position_target, rot_target=rot_target)
+        new = candidate if candidate is not None else q
+        joint_action = {jname: self._joints[jname].affine.map(v) for jname, v in zip(self._joints, new, strict=True)}
+        self._asset.set_joint_position_target(joint_action)
