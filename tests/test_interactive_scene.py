@@ -45,8 +45,7 @@ def test_uniform_gravity_scene(
     class SceneCfg(InteractiveSceneCfg):
         gravity = UniformGravityFieldCfg(z=-1.62)
 
-    scene = InteractiveScene(cfg=SceneCfg(), sim_ctx=sim_ctx)
-    scene._build_scene()
+    InteractiveScene(cfg=SceneCfg(), sim_ctx=sim_ctx)
     gravity = simulation.getUniformGravity()
     assert agx.equivalent(agx.Vec3(0, 0, -1.62), gravity), "Uniform gravity not set correctly"
 
