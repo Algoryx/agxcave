@@ -136,7 +136,10 @@ uv run lerobot-dataset-viz \
 Detailed documentation for all available policies can be found in the LeRobot [Documentation](https://huggingface.co/docs/lerobot/main/en/index).
 
 
-Select the policy to train using the `--policy.type argument`.
+Use `scripts/imitation_learning/train_lerobot.py` for policy fine-tuning.
+The wrapper uses Hydra configs from `scripts/imitation_learning/policy_configs`.
+Select a config with `--config-name` and override settings with Hydra's dotted
+syntax.
 
 > **Note:** At the time of writing, the training and inference workflows have been tested
 primarily with NVIDIA GR00T and Diffusion Policy.
@@ -144,49 +147,134 @@ primarily with NVIDIA GR00T and Diffusion Policy.
 > **Note:** If you encounter a `torch.OutOfMemoryError: CUDA out of memory error`,
   reducing the batch size may help.
 
-### Example: Fine-Tune GR00T
-Use `scripts/imitation_learning/train_lerobot.py` for policy fine-tuning. The following example runs training
-locally in a single process:
+### Configuration Shape
+The following is an example of a minimal config file:
 
-```bash
-uv run scripts/imitation_learning/train_lerobot.py \
-  --policy groot \
-  --device cuda \
-  --dataset_id agx/franka_lift_cube \
-  --batch_size 32 \
-  --steps 5000 \
-  --output_dir outputs/groot/franka_lift_cube
+```yaml
+output_dir: null  # defaults to outputs/<policy_type>/<dataset_id>/<yyyy-mm-dd-HH-MM-SS>
+dataset_root: datasets
+dataset_id: agx/franka_3000
+
+steps: 20_000
+batch_size: 32
+
+policy:
+  type: "groot"
+  push_to_hub: false
 ```
 
-For mixed precision or distributed-launch settings, run through
-`accelerate launch`:
+This is roughly equivalent to:
 
+```bash
+lerobot-train \
+--policy.type=groot \
+--policy.push_to_hub=false \
+--output_dir='outputs/<policy_type>/<dataset_id>/<yyyy-mm-dd-HH-MM-SS>' \
+--dataset.repo_id=agx/franka_3000 \
+--dataset.root=datasets/agx/franka_3000 \
+--steps=20000 \
+--batch_size=32
+```
+
+If `output_dir` is `null`, the wrapper creates a timestamped directory
+under `outputs/<policy_type>/<dataset_id>/`.
+
+Use `policy.path` to fine-tune from a saved LeRobot policy while loading the
+saved policy config:
+
+```yaml
+policy:
+  path: outputs/groot/agx/franka_3000/2026-07-03-12-34-56/checkpoints/last/pretrained_model
+  push_to_hub: false
+```
+
+Use `policy.pretrained_path` only when you intentionally want to build the
+policy config from the YAML/current defaults and load weights from a checkpoint.
+
+### Dataset Image Transforms
+
+LeRobot image transforms can be configured under `dataset.image_transforms`.
+Each transform under `tfs` is converted to LeRobot's `ImageTransformConfig`.
+
+```yaml
+dataset:
+  image_transforms:
+    enable: true
+    max_num_transforms: 2
+    random_order: false
+    tfs:
+      brightness:
+        weight: 1.0
+        type: ColorJitter
+        kwargs:
+          brightness: [0.8, 1.2]
+      sharpness:
+        weight: 0.5
+        type: SharpnessJitter
+        kwargs:
+          sharpness: [0.5, 1.5]
+```
+
+### Optimizer And Scheduler
+
+If `optimizer` is empty or has `type: policy`, the wrapper uses the selected
+policy's optimizer preset. Custom optimizer configs use LeRobot optimizer types:
+
+```yaml
+use_policy_training_preset: false
+
+optimizer:
+  type: adamw
+  lr: 1e-4
+  betas: [0.9, 0.95]
+  eps: 1e-8
+  weight_decay: 0.01
+  grad_clip_norm: 10.0
+
+scheduler:
+  type: cosine_decay_with_warmup
+  num_warmup_steps: 1000
+  num_decay_steps: 30000
+  peak_lr: 1e-4
+  decay_lr: 2.5e-6
+```
+
+When `use_policy_training_preset` is `true`, LeRobot may replace
+custom optimizer and scheduler settings with policy presets during validation.
+Set it to `false` when you want custom optimizer or scheduler settings to take
+effect.
+
+### Launching training
+
+The following two commands launches the training script according to the settings in
+`gr00t.yaml` and `diffusion.yaml`, respectivly..
+
+```bash
+uv run scripts/imitation_learning/train_lerobot.py --config-name gr00t
+```
+```bash
+uv run scripts/imitation_learning/train_lerobot.py --config-name diffusion
+```
+
+Override settings from the command line with Hydra dotted syntax:
+```bash
+uv run scripts/imitation_learning/train_lerobot.py \
+--config-name gr00t \
+policy.path=<your_pretrained_path> \
+batch_size=16
+```
+
+For distributed launch, run through `accelerate launch`.
 ```bash
 uv run accelerate launch \
   --num_processes=1 \
   --mixed_precision=bf16 \
   scripts/imitation_learning/train_lerobot.py \
-  --policy groot \
-  --device cuda \
-  --dataset_id agx/franka_lift_cube \
-  --batch_size 32 \
-  --steps 5000 \
-  --output_dir outputs/groot/franka_lift_cube
-```
-
-### Example: Train a Diffusion Policy
-```bash
-uv run scripts/imitation_learning/train_lerobot.py \
-  --policy diffusion \
-  --device cuda \
-  --dataset_id agx/teleop_gofa_vision \
-  --batch_size 32 \
-  --steps 1000 \
-  --output_dir outputs/diffusion_lerobot \
-  --job_name my_diffusion_training
+  --config-name gr00t
 ```
 
 ### Trained model
+
 The trained model is usually written below the output directory in a checkpoint
 path similar to:
 
@@ -196,6 +284,7 @@ path similar to:
 
 Use that `pretrained_model` directory as `--ckpt_dir` or `--policy.path` during
 inference.
+
 ## Run Synchronous Inference
 
 Synchronous inference runs policy evaluation in one process. To run one episode of a trained GR00T policy and save it as a video, run:
