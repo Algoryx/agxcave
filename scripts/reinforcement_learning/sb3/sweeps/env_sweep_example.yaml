@@ -8,18 +8,6 @@ metric:
   goal: maximize
   name: rollout/ep_rew_mean
 parameters:
-  # Fixed parameters
-  task:
-    value: "ExcavatorRockCapturing-v0"
-  num_envs:
-    value: 512
-  logger:
-    value: "wandb"
-  headless:
-    value: true
-  total_timesteps:
-    value: 1000000
-
   # Environment parameters to sweep
   sim_dt:
     min: 0.005
@@ -89,4 +77,12 @@ parameters:
 command:
   - python
   - ${program}
-  - ${args}
+  - --task
+  - ExcavatorRockCapturing-v0
+  - --num-envs
+  - "512"
+  - --logger
+  - wandb
+  - --headless
+  - --total-timesteps
+  - "1000000"

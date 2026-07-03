@@ -63,36 +63,36 @@ def add_env_sweep_args(parser):
     env_group = parser.add_argument_group("environment", "Environment configuration parameters for sweeps")
 
     # Simulation parameters
-    env_group.add_argument("--sim-dt", type=float, help="Simulation timestep")
+    env_group.add_argument("--sim_dt", type=float, help="Simulation timestep")
     env_group.add_argument("--decimation", type=int, help="Control decimation")
 
     # Environment parameters
-    env_group.add_argument("--episode-length-s", type=float, help="Episode length in seconds")
-    env_group.add_argument("--num-envs-sweep", type=int, help="Number of environments (for sweep)")
+    env_group.add_argument("--episode_length_s", type=float, help="Episode length in seconds")
+    env_group.add_argument("--num_envs_sweep", type=int, help="Number of environments (for sweep)")
 
     # New reward weights based on rock_capturing_cfg.py
-    env_group.add_argument("--excavation-weight", type=float, help="Main excavation reward weight")
-    env_group.add_argument("--fast-movement-penalty-weight", type=float, help="Fast movement penalty weight")
-    env_group.add_argument("--too-deep-penalty-weight", type=float, help="Too deep penalty weight")
-    env_group.add_argument("--base-reward-weight", type=float, help="Base reward weight")
+    env_group.add_argument("--excavation_weight", type=float, help="Main excavation reward weight")
+    env_group.add_argument("--fast_movement_penalty_weight", type=float, help="Fast movement penalty weight")
+    env_group.add_argument("--too_deep_penalty_weight", type=float, help="Too deep penalty weight")
+    env_group.add_argument("--base_reward_weight", type=float, help="Base reward weight")
 
     # ExcavationReward parameters
-    env_group.add_argument("--approach-threshold", type=float, help="Distance threshold for grasping")
-    env_group.add_argument("--lift-height", type=float, help="Height threshold for lifting phase")
-    env_group.add_argument("--transport-threshold", type=float, help="Distance threshold for task completion")
+    env_group.add_argument("--approach_threshold", type=float, help="Distance threshold for grasping")
+    env_group.add_argument("--lift_height", type=float, help="Height threshold for lifting phase")
+    env_group.add_argument("--transport_threshold", type=float, help="Distance threshold for task completion")
 
     # ExcavationReward internal parameters
-    env_group.add_argument("--approach-tanh-scale", type=float, help="Tanh scaling for approach reward")
-    env_group.add_argument("--lift-reward-min-height", type=float, help="Min height for lift reward clamp")
-    env_group.add_argument("--lift-reward-max-height", type=float, help="Max height for lift reward clamp")
-    env_group.add_argument("--lift-reward-scale", type=float, help="Scaling factor for lift reward")
-    env_group.add_argument("--transport-tanh-scale", type=float, help="Tanh scaling for transport reward")
-    env_group.add_argument("--success-bonus", type=float, help="Success completion bonus")
+    env_group.add_argument("--approach_tanh_scale", type=float, help="Tanh scaling for approach reward")
+    env_group.add_argument("--lift_reward_min_height", type=float, help="Min height for lift reward clamp")
+    env_group.add_argument("--lift_reward_max_height", type=float, help="Max height for lift reward clamp")
+    env_group.add_argument("--lift_reward_scale", type=float, help="Scaling factor for lift reward")
+    env_group.add_argument("--transport_tanh_scale", type=float, help="Tanh scaling for transport reward")
+    env_group.add_argument("--success_bonus", type=float, help="Success completion bonus")
 
     # Other reward parameters
-    env_group.add_argument("--velocity-threshold", type=float, help="Velocity threshold for fast movement penalty")
-    env_group.add_argument("--penalty-scale", type=float, help="Penalty scaling factor")
-    env_group.add_argument("--depth-threshold", type=float, help="Bucket depth limit")
+    env_group.add_argument("--velocity_threshold", type=float, help="Velocity threshold for fast movement penalty")
+    env_group.add_argument("--penalty_scale", type=float, help="Penalty scaling factor")
+    env_group.add_argument("--depth_threshold", type=float, help="Bucket depth limit")
 
 
 def update_env_config_from_wandb(env_cfg, args_cli):
