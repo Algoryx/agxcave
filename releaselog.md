@@ -1,6 +1,10 @@
 # Releases
 
 0.1.15-SNAPSHOT:
+  - Make articulations robot-generic.
+    - Use named AGX/OpenPLX materials.
+    - Move contact materials closer to tasks/assets.
+    - Remove asset-specific articulation/material helpers.
   - ResetRelaxation can be viewed by setting ResetRelaxationCfg.render_relaxation = True.
 
 0.1.14:
