@@ -32,9 +32,6 @@ class InteractiveScene:
         """Initializes the scene with the provided configuration."""
 
         self._sim_ctx = sim_ctx
-        self.sim: agxSDK.Simulation = sim_ctx.sim  # Global AGX simulation
-        self.app = sim_ctx.app
-        self.root = sim_ctx.root
         self.cfg: InteractiveSceneCfg = cfg
 
         self.scene_decorator: SceneDecorator | None = None
@@ -47,6 +44,21 @@ class InteractiveScene:
 
         logger.debug("Initializing InteractiveScene...")
         self._build_scene()
+
+    @property
+    def sim(self) -> agxSDK.Simulation:
+        """AGX simulation owned by the simulation context."""
+        return self._sim_ctx.sim
+
+    @property
+    def app(self):
+        """Application owned by the simulation context."""
+        return self._sim_ctx.app
+
+    @property
+    def root(self):
+        """Scene root owned by the simulation context."""
+        return self._sim_ctx.root
 
     def _build_scene(self):
         """Parse cfg and build the whole simulation."""
