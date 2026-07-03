@@ -12,6 +12,8 @@ from agxPythonModules.utils.environment import root, simulation
 
 from agxcave.agxenvs.assets.asset_base import AssetBase
 from agxcave.agxenvs.scene.materials.material import apply_material
+from agxcave.agxenvs.relaxation_cfg import RelaxedBodyCfg
+from agxcave.agxenvs.relaxation import ResetRelaxationStatus, velocity_status_for_bodies
 from agxcave.agxenvs.utils.configclass import MISSING
 
 if TYPE_CHECKING:
@@ -90,7 +92,9 @@ class RigidBody(AssetBase, ABC):
         if self.cfg.cm_frame_visual:
             agxOSG.createAxes(self._body, self._body.getCmFrame().getLocalMatrix(), root(), 1)
 
-    def get_material(self, ref: str | None = None) -> agx.Material:
+    def get_material(self, name: str) -> agx.Material:
+        if name != self.cfg.material_name:
+            raise KeyError(name)
         return self._mat
 
     def set_root_pose(
@@ -118,6 +122,24 @@ class RigidBody(AssetBase, ABC):
         self._body.setTransform(self._spawn_transform)
         self._body.setVelocity(agx.Vec3(*self.cfg.init_state.lin_vel))
         self._body.setAngularVelocity(agx.Vec3(*self.cfg.init_state.ang_vel))
+
+    def reset_relaxation_status(self) -> ResetRelaxationStatus:
+        default_body_name = self._body.getName()
+        body_cfgs = self.cfg.relaxation.bodies or (RelaxedBodyCfg(body=default_body_name),)
+        self._validate_relaxation_bodies(body_cfgs, default_body_name)
+        return velocity_status_for_bodies(
+            name=self.cfg.name or default_body_name,
+            body_cfgs=body_cfgs,
+            bodies=(self._body,),
+        )
+
+    def _validate_relaxation_bodies(self, body_cfgs: tuple[RelaxedBodyCfg, ...], default_body_name: str) -> None:
+        for body_cfg in body_cfgs:
+            name = body_cfg.body
+            if name != default_body_name:
+                raise RuntimeError(
+                    f"Rigid body assets only supports relaxation of themselves, i.e. '{name}' should be changed to '{default_body_name}'."
+                )
 
     @property
     def body(self) -> agx.RigidBody:

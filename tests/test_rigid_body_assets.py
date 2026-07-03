@@ -20,6 +20,7 @@ from agxcave.agxenvs.assets.brick_wall.brick_wall import BrickWall
 from agxcave.agxenvs.assets.brick_wall.brick_wall_cfg import BrickWallCfg
 from agxcave.agxenvs.assets.wood_logs.log_pile_cfg import WoodLogCfg
 from agxcave.agxenvs.assets.wood_logs.wood_log import MultiSquareLog
+from agxcave.agxenvs.relaxation_cfg import RelaxedBodyCfg, RelaxationCfg
 
 try:
     import agx  # noqa: F401
@@ -40,7 +41,71 @@ def test_box_rigid_body_creation(application):
 
     assert asset.body is not None
     assert asset.body.getName() == "box"
-    assert len(asset.body.getGeometries()) == 1
+    assert len(asset.body.getGeometries()) == 1  # type: ignore
+
+
+def test_box_rigid_body_relaxation_status_uses_relaxation_cfg(application):
+    cfg = BoxRigidBodyCfg(
+        name="relaxed_box",
+        size=(0.2, 0.3, 0.4),
+        relaxation=RelaxationCfg(),
+    )
+    asset = BoxRigidBody(cfg)
+    asset.body.setVelocity(agx.Vec3(0.01, 0.0, 0.0))
+    asset.body.setAngularVelocity(agx.Vec3(0.0, 0.02, 0.0))
+
+    status = asset.reset_relaxation_status()
+
+    assert status.relaxed is True
+    assert status.name == "relaxed_box"
+    assert status.reason is None
+    assert status.metrics is not None
+    assert status.metrics["relaxed_box.linear_velocity"] == pytest.approx(0.01)
+    assert status.metrics["relaxed_box.angular_velocity"] == pytest.approx(0.02)
+
+
+def test_box_rigid_body_relaxation_status_can_override_velocity_thresholds(application):
+    cfg = BoxRigidBodyCfg(
+        name="relaxed_box",
+        size=(0.2, 0.3, 0.4),
+        relaxation=RelaxationCfg(
+            bodies=(
+                RelaxedBodyCfg(
+                    body="relaxed_box",
+                    max_linear_velocity=0.02,
+                    max_angular_velocity=0.02,
+                ),
+            ),
+        ),
+    )
+    asset = BoxRigidBody(cfg)
+    asset.body.setVelocity(agx.Vec3(0.03, 0.0, 0.0))
+    asset.body.setAngularVelocity(agx.Vec3(0.0, 0.01, 0.0))
+
+    status = asset.reset_relaxation_status()
+
+    assert status.relaxed is False
+    assert status.reason == "velocity thresholds exceeded: relaxed_box.linear_velocity"
+    assert status.metrics is not None
+    assert status.metrics["relaxed_box.linear_velocity"] == pytest.approx(0.03)
+    assert status.metrics["relaxed_box.angular_velocity"] == pytest.approx(0.01)
+
+
+def test_box_rigid_body_relaxation_status_rejects_unknown_body(application):
+    cfg = BoxRigidBodyCfg(
+        name="relaxed_box",
+        size=(0.2, 0.3, 0.4),
+        relaxation=RelaxationCfg(
+            bodies=(RelaxedBodyCfg(body="other_body"),),
+        ),
+    )
+    asset = BoxRigidBody(cfg)
+
+    with pytest.raises(
+        RuntimeError,
+        match="Rigid body assets only supports relaxation of themselves, i.e. 'other_body' should be changed to 'relaxed_box'.",
+    ):
+        asset.reset_relaxation_status()
 
 
 def test_sphere_rigid_body_creation(application):
@@ -52,7 +117,7 @@ def test_sphere_rigid_body_creation(application):
 
     assert asset.body is not None
     assert asset.body.getName() == "sphere"
-    assert len(asset.body.getGeometries()) == 1
+    assert len(asset.body.getGeometries()) == 1  # type: ignore
 
 
 def test_cylinder_rigid_body_creation(application):
@@ -65,7 +130,7 @@ def test_cylinder_rigid_body_creation(application):
 
     assert asset.body is not None
     assert asset.body.getName() == "cylinder"
-    assert len(asset.body.getGeometries()) == 1
+    assert len(asset.body.getGeometries()) == 1  # type: ignore
 
 
 def test_capsule_rigid_body_creation(application):
@@ -78,7 +143,7 @@ def test_capsule_rigid_body_creation(application):
 
     assert asset.body is not None
     assert asset.body.getName() == "capsule"
-    assert len(asset.body.getGeometries()) == 1
+    assert len(asset.body.getGeometries()) == 1  # type: ignore
 
 
 def test_mesh_rigid_body_creation(application):
@@ -99,7 +164,7 @@ def test_mesh_rigid_body_creation(application):
 
     assert asset.body is not None
     assert asset.body.getName() == "mesh"
-    assert len(asset.body.getGeometries()) == 1
+    assert len(asset.body.getGeometries()) == 1  # type: ignore
 
 
 def test_rigid_body_collection_creation(application):
@@ -119,10 +184,10 @@ def test_rigid_body_collection_creation(application):
 
     assert set(collection.assets.keys()) == {"a", "b"}
     assert set(collection.bodies.keys()) == {"a", "b"}
-    assert collection.get_material("a") is not None
-    assert collection.get_material("b") is not None
+    assert collection.get_material("SphereMaterial") is not None
+    assert collection.get_material("CylinderMaterial") is not None
 
-    with pytest.raises(ValueError):
+    with pytest.raises(TypeError):
         collection.get_material()
 
 
