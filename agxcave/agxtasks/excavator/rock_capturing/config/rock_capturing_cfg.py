@@ -43,7 +43,7 @@ class SceneCfg(InteractiveSceneCfg):
     # viewer = VIEWER_CABIN_CFG
 
     robot = HINGE_KOMATSU_EXCAVATOR_CFG
-    reset_relaxation = ResetRelaxationCfg(max_steps=60)
+    reset_relaxation = ResetRelaxationCfg(max_steps=60, fail_on_unstable=False)
     terrain = TerrainModelCfg(
         terrain_material="sand_1",
         render_heights=False,
