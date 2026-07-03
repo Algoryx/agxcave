@@ -47,7 +47,7 @@ class Pile(RigidBodyCollection):
         super()._initialize_impl()
 
         self.logs = list(self.assets.values())
-        self._log_material = agx.Material("wood_log_material")
+        self._log_material = agx.Material(self.cfg.wood_log_cfg.material_name)
         self.apply_material(self._log_material)
         self.reset()
 
@@ -214,7 +214,9 @@ class Pile(RigidBodyCollection):
             for geom in log.body.getGeometries():
                 geom.setMaterial(material)
 
-    def get_material(self, ref: str | None = None) -> agx.Material:
+    def get_material(self, name: str) -> agx.Material:
+        if name != self._log_material.getName():
+            raise KeyError(name)
         return self._log_material
 
     def set_position(self, position: Sequence[float]):

@@ -32,7 +32,7 @@ DirectionalParamType: TypeAlias = DirectionalParam | TwoDirectionalParams
 @configclass
 class AssetMaterialRef:
     asset_name: str = MISSING
-    asset_attribute: str | None = None
+    material_name: str = MISSING
 
 
 @configclass
@@ -92,96 +92,3 @@ class ContactMaterialCfg:
     parameters: ContactMaterialParametersCfg = MISSING
     friction_model: FrictionModelCfg | None = None
     mode: Literal["create", "configure"] = "configure"
-
-
-# ------------ some default contact materials that rarely needs modification ----------
-
-TOOL_TERRAIN_CFG = ContactMaterialCfg(
-    entity1=AssetMaterialRef(asset_name="robot", asset_attribute="tool"),
-    entity2=TerrainMaterialRef(variant="terrain"),  # NOTE
-    mode="create",  # because this CM is not set up in the OpenPLX scene
-    parameters=ContactMaterialParametersCfg(
-        youngs_modulus=1.0e8,
-        restitution=0.0,
-        friction_coefficient=(0.4, ParamDirection.BOTH_PRIMARY_AND_SECONDARY),
-    ),
-)
-
-TOOL_PARTICLE_CFG = ContactMaterialCfg(
-    entity1=AssetMaterialRef(asset_name="robot", asset_attribute="tool"),
-    entity2=TerrainMaterialRef(variant="particle"),  # NOTE
-    mode="create",  # beacause this CM is not set up in the OpenPLX scene
-    parameters=ContactMaterialParametersCfg(
-        youngs_modulus=1.0e9,
-        restitution=0.0,
-        friction_coefficient=(0.7, ParamDirection.BOTH_PRIMARY_AND_SECONDARY),
-        rolling_resistance_coefficient=0.7,
-    ),
-)
-
-
-TIRE_TERRAIN_CFG = ContactMaterialCfg(
-    entity1=AssetMaterialRef(asset_name="robot", asset_attribute="tires"),
-    entity2=TerrainMaterialRef(variant="terrain"),
-    parameters=ContactMaterialParametersCfg(
-        restitution=0.0,
-        friction_coefficient=(
-            (1.0, ParamDirection.PRIMARY_DIRECTION),
-            (1.0, ParamDirection.SECONDARY_DIRECTION),
-        ),
-    ),
-    mode="create",  # because this CM is not set up in the OpenPLX scene
-    friction_model=FrictionModelCfg(),
-)
-
-
-# Stone ↔ deformable terrain height-field
-STONE_TERRAIN_CFG = ContactMaterialCfg(
-    entity1=AssetMaterialRef(asset_name="stone"),
-    entity2=TerrainMaterialRef(variant="terrain"),
-    mode="create",  # force creation at load time
-    parameters=ContactMaterialParametersCfg(
-        youngs_modulus=3.0e10,  # Pa, stiff like granite
-        restitution=0.1,  # a bit of bounce
-        friction_coefficient=0.8,  # gritty sliding on soil
-        rolling_resistance_coefficient=0.2,  # stops endless rolling
-    ),
-    friction_model=FrictionModelCfg(),
-)
-
-# Stone ↔ loose soil particles
-STONE_PARTICLE_CFG = ContactMaterialCfg(
-    entity1=AssetMaterialRef(asset_name="stone"),
-    entity2=TerrainMaterialRef(variant="particle"),
-    mode="create",
-    parameters=ContactMaterialParametersCfg(
-        youngs_modulus=3.0e10,
-        restitution=0.05,
-        friction_coefficient=0.9,  # high to keep stones from skating
-    ),
-)
-
-LOG_TERRAIN_CFG = ContactMaterialCfg(
-    entity1=AssetMaterialRef(asset_name="log_pile"),
-    entity2=TerrainMaterialRef(variant="terrain"),
-    mode="create",  # force creation at load time
-    parameters=ContactMaterialParametersCfg(
-        youngs_modulus=10e7,
-        restitution=0.0,
-        friction_coefficient=1.0,  # gritty sliding on soil
-        rolling_resistance_coefficient=1.0,  # stops endless rolling
-    ),
-    friction_model=FrictionModelCfg(),
-)
-
-TOOL_LOG_CFG = ContactMaterialCfg(
-    entity1=AssetMaterialRef(asset_name="robot", asset_attribute="tool"),
-    entity2=AssetMaterialRef(asset_name="log_pile"),
-    mode="create",  # force creation at load time
-    parameters=ContactMaterialParametersCfg(
-        youngs_modulus=10e9,
-        restitution=0.0,
-        friction_coefficient=1.0,  # gritty sliding on soil
-    ),
-    friction_model=FrictionModelCfg(),
-)

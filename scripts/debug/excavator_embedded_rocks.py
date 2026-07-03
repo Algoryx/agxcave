@@ -10,18 +10,15 @@ from agxPythonModules.utils.environment import simulation, application, root, in
 
 from agxcave.agxenvs.sim import SimulationContext
 from agxcave.agxenvs.utils.configclass import configclass
-from agxcave.agxenvs.assets.KomatsuExcavator.komatsu_excavator_cfg import KomatsuExcavatorCfg
+from agxcave.agxenvs.assets.KomatsuExcavator.komatsu_excavator_cfg import (
+    BUCKET_PARTICLE_CFG,
+    BUCKET_TERRAIN_CFG,
+    KomatsuExcavatorCfg,
+    TRACK_TERRAIN_CFG,
+)
 from agxcave.agxenvs.assets.KomatsuExcavator.komatsu_excavator import KomatsuExcavator
 from agxcave.agxenvs.terrains.terrain_model_cfg import TerrainModelCfg
 from agxcave.agxenvs.terrains.artificial_terrains_cfg import MountansInHorizonCfg
-from agxcave.agxenvs.scene.materials.contact_material_cfg import (
-    TOOL_TERRAIN_CFG,
-    TOOL_PARTICLE_CFG,
-)
-from agxcave.agxenvs.assets.KomatsuExcavator.komatsu_excavator_cfg import (
-    # KOMATSU_EXCAVATOR_CFG,
-    TRACK_TERRAIN_CFG,
-)
 from agxcave.agxenvs.scene import InteractiveSceneCfg
 from agxcave.agxenvs.scene import InteractiveScene
 from agxcave.agxenvs.common import ViewerCfg
@@ -62,8 +59,8 @@ def build_scene():
         )
         robot = komatsu_cfg
         terrain = TerrainModelCfg(artificial_terrains_cfg=MountansInHorizonCfg())
-        bucket_terrain_cm = TOOL_TERRAIN_CFG
-        bucket_particle_cm = TOOL_PARTICLE_CFG
+        bucket_terrain_cm = BUCKET_TERRAIN_CFG
+        bucket_particle_cm = BUCKET_PARTICLE_CFG
         track_terrain_cm = TRACK_TERRAIN_CFG
 
     sim_ctx = SimulationContext.create_from_agx_env(simulation(), application(), root())

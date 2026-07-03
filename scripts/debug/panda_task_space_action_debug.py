@@ -15,7 +15,8 @@ import torch
 from agxPythonModules.utils.environment import application, init_app, simulation
 
 from agxcave.agxenvs.sim import SimulationContext
-from agxcave.agxenvs.assets.Franka.franka_cfg import FRANKA_PANDA_CFG, FrankaPanda
+from agxcave.agxenvs.assets import Articulation
+from agxcave.agxenvs.assets.Franka.franka import FRANKA_PANDA_CFG
 from agxcave.agxenvs.assets.asset_cfg import AssetBaseCfg
 from agxcave.agxenvs.mdp.actions.actions_cfg import TaskSpacePositionActionCfg
 from agxcave.agxenvs.mdp.actions.task_space_actions import TaskSpacePositionAction
@@ -115,7 +116,7 @@ def build_scene() -> None:
         method="ik",
     )
     action = _DebugTaskSpacePositionAction(cfg, env)  # type: ignore
-    robot: FrankaPanda = scene.assets["robot"]  # type: ignore
+    robot: Articulation = scene.assets["robot"]  # type: ignore
     chain = robot.kinematic_chain
 
     q_current = action._get_current_q()

@@ -15,20 +15,20 @@ from agxcave.agxenvs.managers.scene_entity_cfg import SceneEntityCfg
 from agxcave.agxenvs.assets import MeshObjectCfg
 from agxcave.agxenvs.sim import SimulationCfg
 from agxcave.agxenvs.scene import InteractiveSceneCfg, ResetRelaxationCfg
-from agxcave.agxenvs.scene.materials.contact_material_cfg import (
-    TOOL_TERRAIN_CFG,
-    TOOL_PARTICLE_CFG,
-    STONE_TERRAIN_CFG,
-    STONE_PARTICLE_CFG,
-)
 from agxcave.agxenvs.common import ViewerCfg
-from agxcave.agxenvs.assets.KomatsuExcavator.komatsu_excavator_cfg import HINGE_KOMATSU_EXCAVATOR_CFG, TRACK_TERRAIN_CFG
+from agxcave.agxenvs.assets.KomatsuExcavator.komatsu_excavator_cfg import (
+    BUCKET_PARTICLE_CFG,
+    BUCKET_TERRAIN_CFG,
+    HINGE_KOMATSU_EXCAVATOR_CFG,
+    TRACK_TERRAIN_CFG,
+)
 
 # NOTE Use this for an operator view from the cabin
 # from agxcave.agxenvs.assets.KomatsuExcavator.komatsu_excavator_cfg import VIEWER_CABIN_CFG
 
 from agxcave.agxenvs.terrains import TerrainModelCfg
 from agxcave.agxtasks.excavator import mdp
+from .contact_material_cfg import STONE_PARTICLE_CFG, STONE_TERRAIN_CFG
 
 
 @configclass
@@ -54,12 +54,13 @@ class SceneCfg(InteractiveSceneCfg):
         mesh_file="convex_stones/convex_rock2.obj",
         scale=(0.0005, 0.0005, 0.0008),
         density=2000.0,
+        material_name="StoneMaterial",
         color=(0.3, 0.3, 0.3),  # dark gray
         init_state=MeshObjectCfg.InitialStateCfg(pos=(0.1, 4, 0.5)),
         cm_frame_visual=True,
     )
-    bucket_terrain_cm = TOOL_TERRAIN_CFG
-    bucket_particle_cm = TOOL_PARTICLE_CFG
+    bucket_terrain_cm = BUCKET_TERRAIN_CFG
+    bucket_particle_cm = BUCKET_PARTICLE_CFG
     track_terrain_cm = TRACK_TERRAIN_CFG
     stone_terrain_cm = STONE_TERRAIN_CFG
     stone_particle_cm = STONE_PARTICLE_CFG

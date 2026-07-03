@@ -85,5 +85,5 @@ class AssetBase(ABC):
         pass
 
     @abstractmethod
-    def get_material(self, ref: str | None = None) -> agx.Material:
+    def get_material(self, name: str) -> agx.Material:
         raise NotImplementedError("Must implement in subclass")

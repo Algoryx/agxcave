@@ -76,8 +76,8 @@ def rock_reach_reward(
     """
     # Get relevant positions and orientations
     robot = env.scene.assets[robot_cfg.name]
-    tip_pos_agx = robot.tool.tool_tip.getPosition()
-    tip_rot_agx = robot.tool.tool_tip.getRotation().asVec4()
+    tip_pos_agx = robot.get_tip_position()
+    tip_rot_agx = robot.get_tip_rotation().asVec4()
     rock_pos_agx = env.scene.assets["stone"].get_position()
     bucket_curl = torch.tensor(robot.get_bucket_curl(), device=env.device)
 
@@ -168,7 +168,7 @@ def ee_position_error(
     Use with a negative weight so the agent is always penalized for distance.
     """
     robot = env.scene.assets[robot_cfg.name]
-    ee_pos = robot.tool.tool_tip.getPosition()
+    ee_pos = robot.get_tip_position()
     ee_t = torch.tensor([ee_pos.x(), ee_pos.y(), ee_pos.z()], dtype=torch.float32, device=env.device)
     tgt_t = env.command_manager.get_command(command_name).to(env.device).float()
     return torch.norm(ee_t - tgt_t)
@@ -186,7 +186,7 @@ def ee_position_tracking_reward(
     Target is read from the CommandManager via command_name.
     """
     robot = env.scene.assets[robot_cfg.name]
-    ee_pos = robot.tool.tool_tip.getPosition()
+    ee_pos = robot.get_tip_position()
 
     ee_t = torch.tensor([ee_pos.x(), ee_pos.y(), ee_pos.z()], dtype=torch.float32, device=env.device)
     tgt_t = env.command_manager.get_command(command_name).to(env.device).float()
@@ -211,7 +211,7 @@ def ee_position_tracking_fine_reward(
     Target is read from the CommandManager via command_name.
     """
     robot = env.scene.assets[robot_cfg.name]
-    ee_pos = robot.tool.tool_tip.getPosition()
+    ee_pos = robot.get_tip_position()
 
     ee_t = torch.tensor([ee_pos.x(), ee_pos.y(), ee_pos.z()], dtype=torch.float32, device=env.device)
     tgt_t = env.command_manager.get_command(command_name).to(env.device).float()
@@ -737,7 +737,7 @@ def bucket_stone_distance(
     robot = env.scene.assets[robot_cfg.name]
     stone = env.scene.assets[stone_cfg.name]
 
-    tip_pos_agx = robot.tool.tool_tip.getPosition()
+    tip_pos_agx = robot.get_tip_position()
     tip_pos = torch.tensor([tip_pos_agx.x(), tip_pos_agx.y(), tip_pos_agx.z()], device=env.device)
     stone_pos = vec3_to_tensor(stone.get_position(), env.device)
 
@@ -762,8 +762,8 @@ def stone_capture_score(
     robot = env.scene.assets[robot_cfg.name]
     stone = env.scene.assets[stone_cfg.name]
 
-    tip_pos_agx = robot.tool.tool_tip.getPosition()
-    tip_rot_agx = robot.tool.tool_tip.getRotation().asVec4()
+    tip_pos_agx = robot.get_tip_position()
+    tip_rot_agx = robot.get_tip_rotation().asVec4()
 
     tip_pos = torch.tensor([tip_pos_agx.x(), tip_pos_agx.y(), tip_pos_agx.z()], device=env.device)
     tip_rot_xyzw = torch.tensor(
