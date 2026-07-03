@@ -116,7 +116,7 @@ class LeRobotCollector:
         for ep in range(1, num_episodes + 1):
             logger.info("Collecting episode %d/%d", ep, num_episodes)
             if self.control == "human":
-                logger.info("Operate robot. Keyboard 't' or joystick L2 ends episode. Ctrl+C to stop.")
+                logger.info("Operate robot. Keyboard 't' or joystick Y/Square ends episode. Ctrl+C to stop.")
             else:
                 logger.info("Press Ctrl+C once to stop recording early and finalize the dataset.")
             try:
