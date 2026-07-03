@@ -1,7 +1,7 @@
 from pathlib import Path
 from typing import Literal
 
-from agxcave.agxenvs.assets import Articulation, ArticulationCfg, KinematicChainCfg
+from agxcave.agxenvs.assets import ArticulationCfg, KinematicChainCfg
 from agxcave.agxenvs.assets.openplx_cfg import OpenplxCfg, Physics3DReadMode
 from agxcave.agxenvs.control.controllers import ImplicitJointControllerCfg, MimicJointControllerCfg
 
@@ -15,7 +15,6 @@ PandaControlModels = Literal[
 
 def make_franka_cfg(model_name: PandaControlModels) -> ArticulationCfg:
     return ArticulationCfg(
-        class_type=Articulation,
         model_name=model_name,
         ee_frame_name="panda_hand.ee_frame",
         reference_body_name="panda_link0",
