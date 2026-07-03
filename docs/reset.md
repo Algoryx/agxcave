@@ -236,6 +236,23 @@ phase:
    simulation timestamp is set to zero before relaxation and restored to zero
    before reset returns, so each episode starts from timestamp `0.0`.
 
+By default relaxation steps headlessly, matching the config-driven, fast-reset
+intent. Setting `ResetRelaxationCfg.render_relaxation=True` instead draws OSG
+graphics for each relaxation step by delegating to
+`SimulationContext.step(render=True)` — the same path `ManagerBasedEnv.step()`
+uses for regular simulation steps — which is useful for visually debugging why
+a scene fails to relax. This requires a graphics context: `SimulationCfg`
+must not have both `headless=True` and `render_interval=0`, since that
+combination starts AGX with no graphics context at all.
+`ManagerBasedEnvCfg.validate()` rejects that combination up front when
+`render_relaxation=True`. `InteractiveScene` reaches the simulation and graphics context
+through a single `SimulationContext` (`sim_ctx`), so any caller constructing
+`InteractiveScene` outside of `ManagerBasedEnv` must build one — either the
+normal owning `SimulationContext(cfg, agx_args)`, or, for callers that
+bootstrap AGX themselves (pytest fixtures, `init_app`-driven scripts),
+`SimulationContext.create_from_agx_env(sim, app, root)` to wrap the existing objects
+without taking over process ownership.
+
 The asset hooks should separate mechanics from convergence:
 
 - `prepare_reset_relaxation()` and `finalize_reset_relaxation()` are lifecycle
@@ -267,6 +284,7 @@ class ResetRelaxationCfg:
     stable_steps: int = 3
     fail_on_unstable: bool = True
     log_every_n_steps: int = 0
+    render_relaxation: bool = False
 
 
 @configclass

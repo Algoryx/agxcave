@@ -19,13 +19,8 @@ class _SceneCfg(InteractiveSceneCfg):
 
 
 @pytest.fixture()
-def panda_scene(simulation, application):
-    scene = InteractiveScene(
-        cfg=_SceneCfg(),
-        sim=simulation,
-        app=application,
-        root=application.getSceneRoot(),
-    )
+def panda_scene(sim_ctx):
+    scene = InteractiveScene(cfg=_SceneCfg(), sim_ctx=sim_ctx)
     scene.reset()
     return scene
 

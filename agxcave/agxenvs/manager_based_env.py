@@ -60,7 +60,7 @@ class ManagerBasedEnv(gym.Env):
         self.app = self._sim_ctx.app  # agxOSG.ExampleApplication or None
         self.root = self._sim_ctx.root
         # Build the scene under that same sim & app
-        self.scene = InteractiveScene(cfg.scene, sim=self.sim, app=self.app, root=self.root)
+        self.scene = InteractiveScene(cfg.scene, sim_ctx=self._sim_ctx)
 
         self.viewer = None
         if self.cfg.sim.render_interval > 0 and self.cfg.scene.viewer is not None:

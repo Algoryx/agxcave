@@ -5,6 +5,7 @@ Created for testing observer-based viewer origin on the excavator scene.
 
 from agxPythonModules.utils.environment import simulation, application, root, init_app
 
+from agxcave.agxenvs.sim import SimulationContext
 from agxcave.agxenvs.utils.configclass import configclass
 from agxcave.agxenvs.assets.KomatsuExcavator.komatsu_excavator_cfg import (
     BUCKET_PARTICLE_CFG,
@@ -34,7 +35,8 @@ def build_scene():
         bucket_particle_cm = BUCKET_PARTICLE_CFG
         track_terrain_cm = TRACK_TERRAIN_CFG
 
-    scene = InteractiveScene(SceneCfg(), sim=simulation(), app=application(), root=root())
+    sim_ctx = SimulationContext.create_from_agx_env(simulation(), application(), root())
+    scene = InteractiveScene(SceneCfg(), sim_ctx=sim_ctx)
     _ = Viewer(scene.cfg.viewer)
     scene.reset()
 

@@ -99,7 +99,15 @@ def configclass(cls, **kwargs):
     setattr(cls, "from_dict", _update_class_from_dict)
     setattr(cls, "replace", _replace_class_with_kwargs)
     setattr(cls, "copy", _copy_class)
-    setattr(cls, "validate", _validate)
+    # note: unlike the other helpers above, a user-defined `validate` is combined
+    # with (not clobbered by) the generic MISSING-field checker, mirroring how
+    # __post_init__ is combined rather than overwritten above. The generic check
+    # runs first so a MISSING field is reported clearly instead of tripping a
+    # confusing error in a user assertion that compares against it.
+    if hasattr(cls, "validate"):
+        setattr(cls, "validate", _combined_function(_validate, cls.validate))
+    else:
+        setattr(cls, "validate", _validate)
     # wrap around dataclass
     cls = dataclass(cls, **kwargs)
     # return wrapped class

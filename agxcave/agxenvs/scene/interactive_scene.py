@@ -19,6 +19,7 @@ from agxcave.agxenvs.scene.gravity_cfg import GravityFieldCfg
 from agxcave.agxenvs.relaxation_cfg import ResetRelaxationCfg
 from agxcave.agxenvs.relaxation import ResetRelaxation, ResetRelaxationResult
 from agxcave.agxenvs.utils.configclass import MISSING
+from agxcave.agxenvs.sim import SimulationContext
 
 if TYPE_CHECKING:
     from agxcave.agxenvs.scene import InteractiveSceneCfg
@@ -27,12 +28,10 @@ logger = logging.getLogger(__name__)
 
 
 class InteractiveScene:
-    def __init__(self, cfg: InteractiveSceneCfg, sim, app, root=None) -> None:
+    def __init__(self, cfg: InteractiveSceneCfg, sim_ctx: SimulationContext) -> None:
         """Initializes the scene with the provided configuration."""
 
-        self.sim: agxSDK.Simulation = sim  # Global AGX simulation
-        self.app = app
-        self.root = root
+        self._sim_ctx = sim_ctx
         self.cfg: InteractiveSceneCfg = cfg
 
         self.scene_decorator: SceneDecorator | None = None
@@ -45,6 +44,21 @@ class InteractiveScene:
 
         logger.debug("Initializing InteractiveScene...")
         self._build_scene()
+
+    @property
+    def sim(self) -> agxSDK.Simulation:
+        """AGX simulation owned by the simulation context."""
+        return self._sim_ctx.sim
+
+    @property
+    def app(self):
+        """Application owned by the simulation context."""
+        return self._sim_ctx.app
+
+    @property
+    def root(self):
+        """Scene root owned by the simulation context."""
+        return self._sim_ctx.root
 
     def _build_scene(self):
         """Parse cfg and build the whole simulation."""
@@ -149,7 +163,7 @@ class InteractiveScene:
                     return relaxation.result
 
                 while not relaxation.done:
-                    self.sim.stepForward()
+                    self._sim_ctx.step(render=self.cfg.reset_relaxation.render_relaxation)
                     result = relaxation.collect_relaxation_result()
                     if result is not None:
                         return result
