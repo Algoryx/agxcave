@@ -43,8 +43,8 @@ GOFA_ARM_DEFAULTS = {
 }
 
 CUBE_TABLE_CM = ContactMaterialCfg(
-    entity1=AssetMaterialRef(asset_name="cube"),
-    entity2=AssetMaterialRef(asset_name="table"),
+    entity1=AssetMaterialRef(asset_name="cube", material_name="BoxMaterial"),
+    entity2=AssetMaterialRef(asset_name="table", material_name="TableMaterial"),
     mode="create",
     parameters=ContactMaterialParametersCfg(
         restitution=0.0,
@@ -57,15 +57,15 @@ GRIPPER_CM_PARAMS = ContactMaterialParametersCfg(
     friction_coefficient=0.6,
 )
 LEFT_FINGER_CUBE_CM = ContactMaterialCfg(
-    entity1=AssetMaterialRef(asset_name="robot", asset_attribute="left_finger"),
-    entity2=AssetMaterialRef(asset_name="cube"),
+    entity1=AssetMaterialRef(asset_name="robot", material_name="GoFaFingerMaterial"),
+    entity2=AssetMaterialRef(asset_name="cube", material_name="BoxMaterial"),
     mode="create",
     parameters=GRIPPER_CM_PARAMS,
     friction_model=FrictionModelCfg(),
 )
 RIGHT_FINGER_CUBE_CM = ContactMaterialCfg(
-    entity1=AssetMaterialRef(asset_name="robot", asset_attribute="right_finger"),
-    entity2=AssetMaterialRef(asset_name="cube"),
+    entity1=AssetMaterialRef(asset_name="robot", material_name="GoFaFingerMaterial"),
+    entity2=AssetMaterialRef(asset_name="cube", material_name="BoxMaterial"),
     mode="create",
     parameters=GRIPPER_CM_PARAMS,
     friction_model=FrictionModelCfg(),
