@@ -76,9 +76,7 @@ def test_named_asset_material_refs_create_scene_contact_materials():
     try:
         scene = InteractiveScene(
             cfg=_PandaContactSceneCfg(),
-            sim=sim_ctx.sim,
-            app=sim_ctx.app,
-            root=sim_ctx.root,
+            sim_ctx=sim_ctx,
         )
 
         assert scene.assets["robot"].get_material("PandaFingerMaterial").getName() == "PandaFingerMaterial"
