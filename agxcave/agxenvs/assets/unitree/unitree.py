@@ -44,7 +44,7 @@ class UnitreeH1(Articulation):
             if material is None:
                 continue
 
-            self.materials["UnitreeH1.FootMaterial"] = material
+            self._materials["UnitreeH1.FootMaterial"] = material
             return
 
         raise RuntimeError(f"No collision material found on foot body {body.getName()!r}")
