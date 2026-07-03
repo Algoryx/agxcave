@@ -1,5 +1,8 @@
 # Releases
 
+0.1.15-SNAPSHOT:
+  - ResetRelaxation can be viewed by setting ResetRelaxationCfg.render_relaxation = True.
+
 0.1.14:
   - Centralized post-reset relaxation orchestrated by `InteractiveScene`:
     - Per scene relaxation is configured in `ResetRelaxationCfg`.
