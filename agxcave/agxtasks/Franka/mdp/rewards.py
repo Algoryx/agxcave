@@ -1,4 +1,5 @@
 import torch
+from typing import Sequence
 from agxcave.agxenvs import ManagerBasedEnv
 from agxcave.agxenvs.assets import Articulation, RigidBody
 from agxcave.agxenvs.managers.scene_entity_cfg import SceneEntityCfg
@@ -49,19 +50,12 @@ def action_rate_l2(env: ManagerBasedEnv) -> torch.Tensor:
 def joint_vel_l2(
     env: ManagerBasedEnv,
     asset_cfg: SceneEntityCfg = SceneEntityCfg("robot"),
-    joint_names: tuple = (
-        "panda_joint1",
-        "panda_joint2",
-        "panda_joint3",
-        "panda_joint4",
-        "panda_joint5",
-        "panda_joint6",
-        "panda_joint7",
-    ),
+    joint_names: Sequence[str] | None = None,
 ) -> torch.Tensor:
     robot: Articulation = env.scene.assets[asset_cfg.name]
 
-    # Fetch all velocities using the joint interface dictionary
+    joint_names = robot.cfg.joint_names if joint_names is None else joint_names
+
     vel_dict = robot.joint_interface.velocities(joint_names)
     velocities = [vel_dict[name] for name in joint_names]
 

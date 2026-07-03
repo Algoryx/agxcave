@@ -128,17 +128,11 @@ class ObservationsCfg:
     class PolicyCfg(ObservationGroupCfg):
         joint_pos = ObservationTermCfg(
             func=mdp.joint_pos_rel,
-            params={
-                "asset_cfg": SceneEntityCfg("robot"),
-                "joint_names": GOFA_WIDE_GRIPPER_CFG.joint_names,
-            },
+            params={"asset_cfg": SceneEntityCfg("robot")},
         )
         joint_vel = ObservationTermCfg(
             func=mdp.joint_vel_rel,
-            params={
-                "asset_cfg": SceneEntityCfg("robot"),
-                "joint_names": GOFA_WIDE_GRIPPER_CFG.joint_names,
-            },
+            params={"asset_cfg": SceneEntityCfg("robot")},
         )
         object_position = ObservationTermCfg(
             func=mdp.object_position_in_robot_root_frame,
@@ -228,10 +222,7 @@ class RewardsCfg:
     joint_vel_penalty = RewardTermCfg(
         func=mdp.joint_vel_l2,
         weight=-1.0e-4,
-        params={
-            "asset_cfg": SceneEntityCfg("robot"),
-            "joint_names": GOFA_ARM_JOINTS,
-        },
+        params={"asset_cfg": SceneEntityCfg("robot")},
     )
 
 

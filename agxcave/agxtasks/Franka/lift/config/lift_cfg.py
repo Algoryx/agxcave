@@ -137,17 +137,11 @@ class ObservationsCfg:
     class PolicyCfg(ObservationGroupCfg):
         joint_pos = ObservationTermCfg(
             func=mdp.joint_pos_rel,
-            params={
-                "asset_cfg": SceneEntityCfg("robot"),
-                "joint_names": FRANKA_PANDA_CFG.joint_names,
-            },
+            params={"asset_cfg": SceneEntityCfg("robot")},
         )
         joint_vel = ObservationTermCfg(
             func=mdp.joint_vel_rel,
-            params={
-                "asset_cfg": SceneEntityCfg("robot"),
-                "joint_names": FRANKA_PANDA_CFG.joint_names,
-            },
+            params={"asset_cfg": SceneEntityCfg("robot")},
         )
         object_position = ObservationTermCfg(
             func=mdp.object_position_in_robot_root_frame,
