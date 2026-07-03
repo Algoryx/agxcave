@@ -14,6 +14,7 @@ from agxcave.agxenvs.assets.asset_base import AssetBase
 from agxcave.agxenvs.sensors import SensorCfg, Sensor
 from agxcave.agxenvs.scene.materials.contact_material import ContactMaterial
 from agxcave.agxenvs.scene.materials.contact_material_cfg import ContactMaterialCfg
+from agxcave.agxenvs.scene.sky_box_cfg import SkyBoxCfg
 from agxcave.agxenvs.terrains import TerrainModelCfg, TerrainModel
 from agxcave.agxenvs.scene.gravity_cfg import GravityFieldCfg
 from agxcave.agxenvs.relaxation_cfg import ResetRelaxationCfg
@@ -34,7 +35,6 @@ class InteractiveScene:
         self._sim_ctx = sim_ctx
         self.cfg: InteractiveSceneCfg = cfg
 
-        self.scene_decorator: SceneDecorator | None = None
         self.assets: Dict[str, AssetBase] = {}
         self.sensors: Dict[str, Sensor] = {}
         self.terrain: TerrainModel | None = None
@@ -62,14 +62,13 @@ class InteractiveScene:
 
     def _build_scene(self):
         """Parse cfg and build the whole simulation."""
-        if self.cfg.scene_decorator is not None:
-            self.scene_decorator = SceneDecorator(self.cfg.scene_decorator)
+        self.scene_decorator = SceneDecorator(self.cfg.scene_decorator)
 
         # other enteties
         self._add_entities_from_cfg()
         # When the terrain and the assets are in place we set up the contact materials
         self._handle_contact_materials()
-        if hasattr(self.cfg, "target_position") and self.cfg.target_position is not None:
+        if hasattr(self.cfg, "target_position") and self.cfg.target_position is not None:  # pyright: ignore[reportAttributeAccessIssue]
             # Create target frame visualization if configured
             self._create_target_frame_if_configured()
 
@@ -105,15 +104,26 @@ class InteractiveScene:
                 self.sensors[name] = sensor
                 continue
 
-            # -------- contact materials -------------------------------------------------
+            # -------- contact materials ---------------------------------------
             if isinstance(value, ContactMaterialCfg):
                 self.contact_material_cfgs[name] = value
                 continue
 
-            # -------- gravity fields ----------------
+            # -------- gravity fields ------------------------------------------
             if isinstance(value, GravityFieldCfg):
                 gravity_cls = value.class_type
                 gravity_cls(value)
+                continue
+
+            # -------- skybox --------------------------------------------------
+            if isinstance(value, SkyBoxCfg):
+                # Skybox need shader state enabled. Enable if not explicitly disabled.
+                if self.cfg.scene_decorator.enable_shader_state == False:
+                    continue
+                self.scene_decorator.sd.setEnableShaderState(True)
+
+                skybox_cls = value.class_type
+                skybox_cls(value)
                 continue
 
             logger.warning("skipping asset %r: %r", name, type(value))
@@ -183,7 +193,7 @@ class InteractiveScene:
 
         # Set position using transform
         transform = agx.AffineMatrix4x4()
-        transform.setTranslate(agx.Vec3(*self.cfg.target_position))
+        transform.setTranslate(agx.Vec3(*self.cfg.target_position))  # pyright: ignore[reportAttributeAccessIssue]
         self.target_frame.setTransform(transform)
 
         # Add to simulation

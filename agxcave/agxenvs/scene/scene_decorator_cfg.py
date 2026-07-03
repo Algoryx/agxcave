@@ -19,6 +19,8 @@ class SceneDecoratorCfg:
     background_colour: Tuple[float, float, float, float] = (1.0, 1.0, 1.0, 1.0)
 
     enable_logo: bool = False
+    enable_shader_state: bool | None = None
+    """If not set to False, shader state is enabled by adding a skybox."""
     enable_shadows: bool = False
     shadow_method: Literal[0, 1, 2] = 0
 

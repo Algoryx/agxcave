@@ -9,6 +9,7 @@ import agxRender
 from agxPythonModules.utils.environment import application
 
 if TYPE_CHECKING:
+    import agxOSG
     from agxcave.agxenvs.scene.scene_decorator_cfg import SceneDecoratorCfg
 
 
@@ -26,10 +27,12 @@ class SceneDecorator:
     def __init__(self, cfg: SceneDecoratorCfg):
         self.cfg = cfg
         self.app = application()
-        self.sd = self.app.getSceneDecorator()
+        self.sd: agxOSG.SceneDecorator = self.app.getSceneDecorator()
 
         self.sd.setBackgroundColor(agx.Vec4f(*self.cfg.background_colour))
         self.sd.setEnableLogo(self.cfg.enable_logo)
+        if self.cfg.enable_shader_state is not None:
+            self.sd.setEnableShaderState(self.cfg.enable_shader_state)
         self.sd.setEnableShadows(self.cfg.enable_shadows)
         self.sd.setShadowMethod(self.cfg.shadow_method)
         self.sd.setFontSize(self.cfg.font_size)
