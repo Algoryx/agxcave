@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import logging
+import os
 from typing import List, TYPE_CHECKING, Dict
 
 import agx
@@ -16,6 +17,7 @@ from agxcave.agxenvs.assets.asset_base import AssetBase
 from agxcave.agxenvs.relaxation_cfg import RelaxedBodyCfg
 from agxcave.agxenvs.relaxation import ResetRelaxationStatus, velocity_status_for_bodies
 from agxcave.agxenvs.control import JointInterface
+from agxcave.agxenvs.control.signals import OPENPLX_SIGNAL_BACKEND_ENV, QUEUE_BACKEND
 
 from .kinematic_chain import KinematicChain
 
@@ -54,7 +56,9 @@ class Articulation(AssetBase):
         self._register_asset_file_paths()  # Let's agx find textures in added path
 
         # Load OpenPLX scene
-        opt_params = agxOpenPLX.OptParams().withModelName(cfg.model_name).withSignalQueues()
+        opt_params = agxOpenPLX.OptParams().withModelName(cfg.model_name)
+        if os.environ.get(OPENPLX_SIGNAL_BACKEND_ENV, "").lower() == QUEUE_BACKEND:
+            opt_params = opt_params.withSignalQueues()
         self._openplx_result = application().loadOpenPlxFile(str(cfg.plx_cfg.model_path), root(), opt_params)
         self._assembly = self._openplx_result.assembly().get()  # type: ignore
 
