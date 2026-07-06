@@ -9,9 +9,18 @@ import numpy as np
 from lerobot.datasets.lerobot_dataset import LeRobotDatasetMetadata
 from lerobot.robots.config import RobotConfig
 from lerobot.robots.robot import Robot
+from agxcave.agxrl.lerobot.dataset_utils import prepare_obs_for_lerobot
 
 
 logger = logging.getLogger(__name__)
+
+
+def _feature_names(configured: list[str] | str | None, default: list[str]) -> list[str]:
+    if configured is None:
+        return default
+    if isinstance(configured, str):
+        return configured.split()
+    return list(configured)
 
 
 @RobotConfig.register_subclass("agxcave_robot")
@@ -23,6 +32,8 @@ class AgxCaveRobotConfig(RobotConfig):
     seed: int = 0
     max_steps: int | None = None
     agx_args: list[str] | None = None
+    input_features: list[str] | None = None
+    output_features: list[str] | None = None
 
 
 class AgxCaveRobot(Robot):
@@ -45,18 +56,34 @@ class AgxCaveRobot(Robot):
         self._is_connected = False
         self._episode_index = 0
 
+        default_input_keys = [key for key in self.meta.features if key.startswith("observation.")]
+        default_output_keys = [key for key in self.meta.features if key == "action" or key.startswith("action.")]
+        valid_input_keys = _feature_names(config.input_features, default_input_keys)
+        valid_output_keys = _feature_names(config.output_features, default_output_keys)
+
+        self.features = self._select_features(valid_input_keys + valid_output_keys)
+        self.action_names = self._select_action_names(valid_output_keys)
+
+    def _select_features(self, feature_keys: list[str]) -> dict[str, dict]:
+        unknown = [key for key in feature_keys if key not in self.meta.features]
+        if unknown:
+            raise ValueError(f"Unknown LeRobot feature(s): {unknown}")
+        return {key: self.meta.features[key] for key in feature_keys}
+
+    def _select_action_names(self, valid_output_keys) -> list[str]:
+        names = []
+        for key in valid_output_keys:
+            names.extend(self.meta.features[key]["names"])
+        return names
+
     @property
     def observation_features(self) -> dict[str, type | tuple[int, int, int]]:
         features = {}
 
-        # Add state feature
-        state_feature = self.meta.features.get("observation.state")
-        if state_feature is not None:
-            features.update(dict.fromkeys(state_feature["names"], float))
-
-        # Add images features
-        for key, feature in self.meta.features.items():
+        # Add features
+        for key, feature in self.features.items():
             if not key.startswith("observation.images."):
+                features.update(dict.fromkeys(feature["names"], float))
                 continue
             camera_name = key.removeprefix("observation.images.")
             shape = feature["shape"]
@@ -68,7 +95,7 @@ class AgxCaveRobot(Robot):
 
     @property
     def action_features(self) -> dict[str, type]:
-        return dict.fromkeys(self.meta.features["action"]["names"], float)
+        return dict.fromkeys(self.action_names, float)
 
     @property
     def is_connected(self) -> bool:
@@ -118,16 +145,14 @@ class AgxCaveRobot(Robot):
         if self.obs is None:
             raise RuntimeError("Missing observation")
 
-        from agxcave.agxrl.lerobot.dataset_utils import prepare_obs_for_lerobot
-
-        lerobot_obs = prepare_obs_for_lerobot(self.obs, self.meta.features)
+        lerobot_obs = prepare_obs_for_lerobot(self.obs, self.features)
         return lerobot_obs
 
     def send_action(self, action: dict[str, Any]) -> dict[str, Any]:
         if not self._is_connected or self.env is None:
             raise RuntimeError("AGXCave robot is not connected.")
 
-        action_names = self.meta.features["action"]["names"]
+        action_names = self.action_names
         action_array = np.array([action[name] for name in action_names], dtype=np.float32)
 
         self.obs, reward, terminated, truncated, self.info = self.env.step(action_array)

@@ -23,6 +23,11 @@ class FakeLeRobotDatasetMetadata:
         self.repo_id = repo_id
         self.root = root
         self.features = {
+            "observation.images.first_person_view": {
+                "dtype": "image",
+                "shape": (3, 96, 96),
+                "names": ["channels", "height", "width"],
+            },
             "observation.state": {
                 "dtype": "float32",
                 "shape": (2,),
@@ -111,7 +116,7 @@ def test_make_lerobot_train_pipeline_config_with_missing_optional_sections(monke
         }
     )
 
-    train_cfg = module.make_lerobot_train_pipeline_config(cfg)
+    train_cfg, _ = module.make_lerobot_train_pipeline_config(cfg)
 
     assert isinstance(train_cfg, TrainPipelineConfig)
     assert train_cfg.dataset.repo_id == "agx/test"
@@ -142,7 +147,7 @@ def test_make_lerobot_train_pipeline_config_defaults_output_dir(monkeypatch, tmp
         }
     )
 
-    train_cfg = module.make_lerobot_train_pipeline_config(cfg)
+    train_cfg, _ = module.make_lerobot_train_pipeline_config(cfg)
 
     assert train_cfg.output_dir == Path("outputs/groot/agx/test/2026-07-03-12-34-56")
 
@@ -194,7 +199,7 @@ def test_make_lerobot_train_pipeline_config_with_present_optional_sections(monke
         }
     )
 
-    train_cfg = module.make_lerobot_train_pipeline_config(cfg)
+    train_cfg, _ = module.make_lerobot_train_pipeline_config(cfg)
 
     assert isinstance(train_cfg.optimizer, AdamWConfig)
     assert train_cfg.optimizer.lr == 0.0003
@@ -242,9 +247,41 @@ def test_make_lerobot_train_pipeline_config_loads_policy_path_with_overrides(mon
         }
     )
 
-    train_cfg = module.make_lerobot_train_pipeline_config(cfg)
+    train_cfg, _ = module.make_lerobot_train_pipeline_config(cfg)
 
     assert calls == [(str(tmp_path / "checkpoint"), ["--push_to_hub=false"])]
     assert train_cfg.policy.type == "groot"
     assert train_cfg.policy.pretrained_path == tmp_path / "checkpoint"
     assert train_cfg.policy.device == "cpu"
+
+
+def test_make_lerobot_train_pipeline_config_selects_policy_features(monkeypatch, tmp_path):
+    module = load_train_lerobot_module()
+    monkeypatch.setattr(module, "LeRobotDatasetMetadata", FakeLeRobotDatasetMetadata)
+    cfg = OmegaConf.create(
+        {
+            "output_dir": str(tmp_path / "outputs"),
+            "on_exist": "error",
+            "device": "cpu",
+            "dataset_root": str(tmp_path / "datasets"),
+            "dataset_id": "agx/test",
+            "policy": {
+                "type": "diffusion",
+                "pretrained_path": None,
+                "push_to_hub": False,
+                "input_features": [
+                    "observation.images.first_person_view",
+                    "observation.state",
+                ],
+                "output_features": ["action"],
+            },
+        }
+    )
+
+    train_cfg, _ = module.make_lerobot_train_pipeline_config(cfg)
+
+    assert set(train_cfg.policy.input_features) == {
+        "observation.images.first_person_view",
+        "observation.state",
+    }
+    assert set(train_cfg.policy.output_features) == {"action"}

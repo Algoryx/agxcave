@@ -9,6 +9,7 @@ import time
 from pathlib import Path
 from typing import Optional
 
+import hydra
 import numpy as np
 import torch
 
@@ -17,21 +18,16 @@ from lerobot.policies.factory import get_policy_class, make_pre_post_processors
 from lerobot.policies.utils import build_inference_frame
 
 import agxcave.agxtasks  # noqa: F401 - register tasks
+from agxcave.agxrl.common import get_task_and_clean_args
 from agxcave.agxrl.lerobot.agxcave_robot import AgxCaveRobot, AgxCaveRobotConfig
 
 
 log = logging.getLogger("play_lerobot")
 
 
-def parse_args() -> argparse.Namespace:
-    p = argparse.ArgumentParser(description="Evaluate a LeRobot policy synchronously in AGXCave.")
-    p.add_argument("--task", required=True, help="Task name, e.g. agxcave/Lift-Cube-GoFa-Position-Vision-v0")
-    p.add_argument("--policy", required=True, help="LeRobot policy type, e.g. groot, diffusion, act, smolvla")
+def add_play_args(p) -> None:
     p.add_argument("--task_prompt", default="", help="Language instruction for language-conditioned policies")
-    p.add_argument("--dataset_id", required=True, help="Dataset repo_id used for training")
-    p.add_argument("--dataset_root", type=Path, default=Path("datasets"))
-    p.add_argument("--ckpt_dir", type=Path, required=True, help="Path to the model you want to run.")
-    p.add_argument("--device", choices=["cpu", "cuda"], default=None)
+    p.add_argument("--checkpoint", type=Path, required=True, help="Path to the model you want to run.")
     p.add_argument("--seed", type=int, default=0)
     p.add_argument(
         "--max_steps", type=int, default=None, help="Max number of steps per episode. Defaults to task config."
@@ -39,8 +35,6 @@ def parse_args() -> argparse.Namespace:
     p.add_argument("--num_episodes", type=int, default=10)
     p.add_argument("--log_level", default="INFO", choices=["DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL"])
     p.add_argument("--video", action="store_true", default=False, help="Record video during evaluation.")
-    p.add_argument("agx_args", nargs=argparse.REMAINDER, help="Args after '--' are passed to AGX")
-    return p.parse_args()
 
 
 def get_device(force: Optional[str]) -> torch.device:
@@ -57,23 +51,29 @@ def policy_action_to_robot_action(action: torch.Tensor | np.ndarray, action_name
     return {name: float(action[i]) for i, name in enumerate(action_names)}
 
 
-def main() -> None:
-    args = parse_args()
+parser = argparse.ArgumentParser(description="Evaluate a LeRobot policy synchronously in AGXCave.")
+add_play_args(parser)
+task_name, original_argv = get_task_and_clean_args()
+args_cli, _ = parser.parse_known_args(original_argv[1:])
+
+
+@hydra.main(version_base=None, config_path="policy_configs")
+def main(cfg) -> None:
     logging.basicConfig(
-        level=getattr(logging, args.log_level),
+        level=getattr(logging, args_cli.log_level.upper()),
         format="%(asctime)s | %(levelname)-8s | %(name)s | %(message)s",
         force=True,
     )
 
-    device = get_device(args.device)
+    device = get_device(cfg.get("device"))
     log.info("Using device: %s", device)
 
-    agx_args = args.agx_args
-    if args.video:
-        model_dir = Path(args.ckpt_dir).parent.absolute()
+    agx_args = []
+    if args_cli.video:
+        model_dir = Path(args_cli.checkpoint).parent.absolute()
         video_dir = os.path.join(model_dir, "video")
         os.makedirs(video_dir, exist_ok=True)
-        video_name = args.task_prompt.replace(" ", "_").replace("/", "_")
+        video_name = args_cli.task_prompt.replace(" ", "_").replace("/", "_")
         video_path = os.path.join(video_dir, f"{video_name}_{int(time.time())}")
 
         if "--captureVideo" not in agx_args:
@@ -81,37 +81,45 @@ def main() -> None:
         if "--videoName" not in agx_args:
             agx_args.extend(["--videoName", video_path])
 
-    ds_root = args.dataset_root / Path(args.dataset_id)
-    meta = LeRobotDatasetMetadata(repo_id=args.dataset_id, root=str(ds_root))
+    dataset_root = cfg.dataset_root
+    dataset_id = cfg.dataset_id
+    policy_type = cfg.policy.type
+
+    ds_root = Path(dataset_root) / Path(dataset_id)
+    meta = LeRobotDatasetMetadata(repo_id=dataset_id, root=str(ds_root))
     robot_type = meta.info.get("robot_type")
-    action_names = meta.features["action"]["names"]
     policy_cli_overrides = [f"--device={device.type}"]
-    policy_type = "groot" if args.policy == "gr00t" else args.policy
+    policy_type = "groot" if policy_type == "gr00t" else policy_type
 
     policy_class = get_policy_class(policy_type)
-    policy = policy_class.from_pretrained(args.ckpt_dir, cli_overrides=policy_cli_overrides)
+    policy = policy_class.from_pretrained(args_cli.checkpoint, cli_overrides=policy_cli_overrides)
+    device_override = {"device": device.type}
     preproc, postproc = make_pre_post_processors(
         policy.config,
-        pretrained_path=args.ckpt_dir,
-        dataset_stats=meta.stats,
+        pretrained_path=args_cli.checkpoint,
+        dataset_stats=meta.stats,  #type: ignore
+        preprocessor_overrides={"device_processor": device_override},
+        postprocessor_overrides={"device_processor": device_override},
     )
 
     robot = AgxCaveRobot(
         AgxCaveRobotConfig(
-            id=args.dataset_id.replace("/", "_"),
-            task=args.task,
-            dataset_id=args.dataset_id,
-            dataset_root=str(args.dataset_root),
-            seed=args.seed,
-            max_steps=args.max_steps,
+            id=dataset_id.replace("/", "_"),
+            task=cfg.agxcave_task,
+            dataset_id=dataset_id,
+            dataset_root=dataset_root,
+            seed=args_cli.seed,
+            max_steps=args_cli.max_steps,
             agx_args=agx_args,
+            input_features=cfg.policy.get("input_features", None),
+            output_features=cfg.policy.get("output_features", None),
         )
     )
     robot.connect()
 
     try:
-        for ep in range(args.num_episodes):
-            log.info("Episode %d/%d", ep + 1, args.num_episodes)
+        for ep in range(args_cli.num_episodes):
+            log.info("Episode %d/%d", ep + 1, args_cli.num_episodes)
 
             step = 0
             done = False
@@ -122,27 +130,25 @@ def main() -> None:
                     frame = build_inference_frame(
                         observation=robot.get_observation(),
                         device=device,
-                        ds_features=meta.features,
-                        task=args.task_prompt,
+                        ds_features=robot.features,
+                        task=args_cli.task_prompt,
                         robot_type=robot_type,
                     )
                     model_input = preproc(frame)
                     action = policy.select_action(model_input)
                     action = postproc(action)
-                    robot.send_action(policy_action_to_robot_action(action, action_names))
+                    robot.send_action(policy_action_to_robot_action(action, robot.action_names))
                     done = robot.last_terminated or robot.last_truncated
                     step += 1
                     total_reward += float(robot.last_reward)
 
             info = robot.info
             reasons = [k for k, v in info["extras"].items() if k.startswith("Episode_Termination") and v == 1]
-            outcome = info.get("extras", {}).get("termination_reason", "unknown")
             log.info(
-                "Episode complete: %d steps, reward: %.2f, termination: %s due to: %s",
+                "Episode complete: %d steps, reward: %.2f, termination due to: %s",
                 step,
                 total_reward,
-                outcome,
-                reasons,
+                reasons[0].split("/")[-1],
             )
     except KeyboardInterrupt:
         log.info("Episode terminated early.")

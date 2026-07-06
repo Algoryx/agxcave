@@ -24,7 +24,7 @@ from agxcave.agxenvs.scene.materials.contact_material_cfg import (
     AssetMaterialRef,
 )
 from agxcave.agxenvs.sensors import CameraSensorCfg
-from agxcave.agxenvs.assets.Franka.franka_cfg import FRANKA_PANDA_CFG
+from agxcave.agxenvs.assets.Franka.franka import FRANKA_PANDA_CFG
 from agxcave.agxtasks.Franka import mdp
 
 from agxcave.agxenvs.mdp.actions.actions_cfg import (

@@ -1,0 +1,52 @@
+from agxcave.agxrl.lerobot import agxcave_robot
+
+
+class FakeLeRobotDatasetMetadata:
+    def __init__(self, repo_id, root):
+        self.repo_id = repo_id
+        self.root = root
+        self.features = {
+            "observation.images.first_person_view": {
+                "dtype": "image",
+                "shape": (3, 96, 96),
+                "names": ["channels", "height", "width"],
+            },
+            "observation.images.third_person_view": {
+                "dtype": "image",
+                "shape": (3, 96, 96),
+                "names": ["channels", "height", "width"],
+            },
+            "observation.state": {
+                "dtype": "float32",
+                "shape": (2,),
+                "names": ["joint_0", "joint_1"],
+            },
+            "action": {
+                "dtype": "float32",
+                "shape": (2,),
+                "names": ["x", "y"],
+            },
+        }
+
+
+def test_agxcave_robot_filters_input_and_output_features(monkeypatch):
+    monkeypatch.setattr(agxcave_robot, "LeRobotDatasetMetadata", FakeLeRobotDatasetMetadata)
+
+    robot = agxcave_robot.AgxCaveRobot(
+        agxcave_robot.AgxCaveRobotConfig(
+            id="agx_test",
+            task="agxcave/test",
+            dataset_id="agx/test",
+            input_features=["observation.images.first_person_view", "observation.state"],
+            output_features=["action"],
+        )
+    )
+
+    assert set(robot.features) == {
+        "observation.images.first_person_view",
+        "observation.state",
+        "action",
+    }
+    assert robot.valid_input_keys == ["observation.images.first_person_view", "observation.state"]
+    assert robot.valid_output_keys == ["action"]
+    assert robot.action_names == ["x", "y"]

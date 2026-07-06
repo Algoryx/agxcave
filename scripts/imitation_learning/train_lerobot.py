@@ -3,14 +3,13 @@ from pathlib import Path
 import logging
 import shutil
 import time
-
 import torch
 
 from omegaconf import OmegaConf
 import hydra
 
 from lerobot.configs import PreTrainedConfig
-from lerobot.configs.types import FeatureType
+from lerobot.configs.types import FeatureType, PolicyFeature
 from lerobot.datasets.lerobot_dataset import LeRobotDatasetMetadata
 from lerobot.utils.feature_utils import dataset_to_policy_features
 from lerobot.utils.sample_weighting import SampleWeightingConfig
@@ -123,9 +122,29 @@ def make_lerobot_dataset_config(cfg, dataset_id, dataset_root) -> DatasetConfig:
     )
 
 
+def make_lerobot_policy_features(cfg, features: dict[str, PolicyFeature]) -> dict[str, PolicyFeature]:
+    if cfg is None:
+        return features
+
+    data = OmegaConf.to_container(cfg, resolve=True) if OmegaConf.is_config(cfg) else cfg
+    if isinstance(data, str):
+        data = data.split()
+
+    if not isinstance(data, list):
+        raise ValueError("Policy features must be given as a list of feature names.")
+
+    return {name: features[name] for name in data}
+
+
+
 def make_lerobot_policy_config(cfg, input_features, output_features, device) -> PreTrainedConfig:
     data = OmegaConf.to_container(cfg, resolve=True)
     assert type(data) is dict
+
+    has_custom_input_features = "input_features" in data
+    has_custom_output_features = "output_features" in data
+    data.pop("input_features", None)
+    data.pop("output_features", None)
 
     policy_path = data.pop("path", None)
     if policy_path is not None:
@@ -139,6 +158,10 @@ def make_lerobot_policy_config(cfg, input_features, output_features, device) -> 
         policy_cfg.pretrained_path = Path(policy_path)
         if "device" not in data:
             policy_cfg.device = device.type
+        if has_custom_input_features:
+            policy_cfg.input_features = input_features
+        if has_custom_output_features:
+            policy_cfg.output_features = output_features
         return policy_cfg
 
     policy_type = data.pop("type")
@@ -163,8 +186,16 @@ def make_lerobot_train_pipeline_config(cfg) -> tuple[TrainPipelineConfig, Path]:
     # but leaving for now if we want to specify actions here later
     metadata = LeRobotDatasetMetadata(repo_id=cfg.dataset_id, root=str(ds_root))
     features = dataset_to_policy_features(metadata.features)
-    output_features = {key: ft for key, ft in features.items() if ft.type is FeatureType.ACTION}
-    input_features = {key: ft for key, ft in features.items() if key not in output_features}
+    default_output_features = {key: ft for key, ft in features.items() if ft.type is FeatureType.ACTION}
+    default_input_features = {key: ft for key, ft in features.items() if key not in default_output_features}
+    input_features = make_lerobot_policy_features(
+        cfg.policy.get("input_features", None),
+        default_input_features,
+    )
+    output_features = make_lerobot_policy_features(
+        cfg.policy.get("output_features", None),
+        default_output_features,
+    )
 
     dataset_cfg = make_lerobot_dataset_config(cfg.get("dataset"), cfg.dataset_id, ds_root)
 
@@ -217,8 +248,6 @@ def make_lerobot_train_pipeline_config(cfg) -> tuple[TrainPipelineConfig, Path]:
 
 @hydra.main(version_base=None, config_path="policy_configs")
 def main(cfg) -> None:
-    print(OmegaConf.to_yaml(cfg))
-
     logging.basicConfig(
         level=getattr(logging, cfg.log_level.upper()),
         format="%(asctime)s | %(levelname)-8s | %(name)s | %(message)s",
@@ -228,7 +257,7 @@ def main(cfg) -> None:
     train_pipeline_config, output_directory = make_lerobot_train_pipeline_config(cfg)
 
     train(train_pipeline_config)
-    logger.info("Training complete, model saved to %s", output_directory)
+    logger.info("Training complete; model saved to %s", output_directory)
 
 
 if __name__ == "__main__":

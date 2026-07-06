@@ -7,25 +7,23 @@ import logging
 import threading
 from pathlib import Path
 
+import hydra
+
 from lerobot.async_inference.configs import RobotClientConfig
 from lerobot.async_inference.robot_client import RobotClient
 from lerobot.datasets.lerobot_dataset import LeRobotDatasetMetadata
 from lerobot.async_inference.helpers import visualize_action_queue_size
 
+from agxcave.agxrl.sb3 import get_task_and_clean_args
 from agxcave.agxrl.lerobot.agxcave_robot import AgxCaveRobotConfig
 
 
 logger = logging.getLogger("agxcave_async_lerobot")
 
 
-def parse_args() -> argparse.Namespace:
-    p = argparse.ArgumentParser(description="Evaluate a LeRobot policy with async inference in AGXCave.")
-    p.add_argument("--task", required=True, help="Task name, e.g. agxcave/Lift-Cube-GoFa-Position-Vision-v0")
-    p.add_argument("--policy", choices=["groot", "gr00t", "diffusion"], required=True)
+def add_play_args(p) -> None:
     p.add_argument("--task_prompt", default="", help="Language instruction for language-conditioned policies")
-    p.add_argument("--dataset_id", required=True, help="Dataset repo_id used for training")
-    p.add_argument("--dataset_root", type=Path, default=Path("datasets"))
-    p.add_argument("--ckpt_dir", type=Path, required=True, help="Policy checkpoint/pretrained_model directory")
+    p.add_argument("--checkpoint", type=Path, required=True, help="Policy checkpoint/pretrained_model directory")
     p.add_argument("--server_address", default="127.0.0.1:8080")
     p.add_argument("--policy_device", default="cuda")
     p.add_argument("--client_device", default="cpu")
@@ -48,61 +46,68 @@ def parse_args() -> argparse.Namespace:
         "--max_steps", type=int, default=None, help="Max number of steps per episode. Defaults to task config."
     )
     p.add_argument("--log_level", default="INFO", choices=["DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL"])
-    p.add_argument("agx_args", nargs=argparse.REMAINDER, help="Args after '--' are passed to AGX")
-    return p.parse_args()
 
 
-def main() -> None:
-    args = parse_args()
+parser = argparse.ArgumentParser(description="Evaluate a LeRobot policy with async inference in AGXCave.")
+add_play_args(parser)
+task_name, original_argv = get_task_and_clean_args()
+args_cli, _ = parser.parse_known_args(original_argv[1:])
+
+
+@hydra.main(version_base=None, config_path="policy_configs")
+def main(cfg) -> None:
     logging.basicConfig(
-        level=getattr(logging, args.log_level),
+        level=getattr(logging, args_cli.log_level.upper()),
         format="%(asctime)s | %(levelname)-8s | %(name)s | %(message)s",
         force=True,
     )
 
-    ds_root = args.dataset_root / Path(args.dataset_id)
-    meta = LeRobotDatasetMetadata(repo_id=args.dataset_id, root=str(ds_root))
-    policy_type = "groot" if args.policy == "gr00t" else args.policy
+    dataset_root = Path(cfg.dataset_root)
+    dataset_id = cfg.dataset_id
+    ds_root = dataset_root / Path(dataset_id)
+    meta = LeRobotDatasetMetadata(repo_id=dataset_id, root=str(ds_root))
+    policy_type = "groot" if cfg.policy.type == "gr00t" else cfg.policy.type
 
-    cfg = RobotClientConfig(
+    client_cfg = RobotClientConfig(
         policy_type=policy_type,
-        pretrained_name_or_path=str(args.ckpt_dir),
+        pretrained_name_or_path=str(args_cli.checkpoint),
         robot=AgxCaveRobotConfig(
-            id=args.dataset_id.replace("/", "_"),
-            task=args.task,
-            dataset_id=args.dataset_id,
-            dataset_root=str(args.dataset_root),
-            seed=args.seed,
-            max_steps=args.max_steps,
-            agx_args=args.agx_args,
+            id=dataset_id.replace("/", "_"),
+            task=cfg.agxcave_task,
+            dataset_id=dataset_id,
+            dataset_root=str(dataset_root),
+            seed=args_cli.seed,
+            max_steps=args_cli.max_steps,
+            input_features=cfg.policy.get("input_features", None),
+            output_features=cfg.policy.get("output_features", None),
         ),
-        actions_per_chunk=args.actions_per_chunk,
-        task=args.task_prompt,
-        server_address=args.server_address,
-        policy_device=args.policy_device,
-        client_device=args.client_device,
-        chunk_size_threshold=args.chunk_size_threshold,
-        fps=args.fps or meta.fps,
-        aggregate_fn_name=args.aggregate_fn_name,
-        debug_visualize_queue_size=args.debug_visualize_queue_size,
+        actions_per_chunk=args_cli.actions_per_chunk,
+        task=args_cli.task_prompt,
+        server_address=args_cli.server_address,
+        policy_device=args_cli.policy_device,
+        client_device=args_cli.client_device,
+        chunk_size_threshold=args_cli.chunk_size_threshold,
+        fps=args_cli.fps or meta.fps,
+        aggregate_fn_name=args_cli.aggregate_fn_name,
+        debug_visualize_queue_size=args_cli.debug_visualize_queue_size,
     )
 
-    client = RobotClient(cfg)
-    client.action_chunk_size = cfg.actions_per_chunk
+    client = RobotClient(client_cfg)
+    client.action_chunk_size = client_cfg.actions_per_chunk
     if not client.start():
-        raise RuntimeError(f"Failed to connect to policy server at {args.server_address}")
+        raise RuntimeError(f"Failed to connect to policy server at {args_cli.server_address}")
 
     action_receiver_thread = threading.Thread(target=client.receive_actions, daemon=True)
     action_receiver_thread.start()
 
     try:
-        client.control_loop(task=args.task_prompt)
+        client.control_loop(task=args_cli.task_prompt)
     except KeyboardInterrupt:
         logger.info("Interrupted by user; shutting down async client.")
     finally:
         client.stop()
         action_receiver_thread.join(timeout=2)
-        if args.debug_visualize_queue_size:
+        if args_cli.debug_visualize_queue_size:
             visualize_action_queue_size(client.action_queue_size)
 
 
