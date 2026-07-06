@@ -1,0 +1,35 @@
+# Minimal training settings for training ACT on manipulation task
+
+output_dir: null  # If null, will default to outputs/<policy_type>/<dataset_id>/<yyyy-mm-dd-mm-ss>
+on_exist: "error"  # What to do if path already exists. Options: (resume, overwrite, error)
+device: "cuda"
+log_level: "info"
+agxcave_task: agxcave/Lift-Cube-Franka-Vision-v0
+
+dataset_root: datasets
+dataset_id: agx/franka_2000
+steps: 20_000
+batch_size: 32
+num_workers: 8
+job_name: "act_training"
+seed: null
+save_freq: 5_000
+
+policy:
+  type: "act"
+  pretrained_path: null
+  push_to_hub: false
+  input_features:
+    - observation.state
+    - observation.environment_state
+
+optimizer:
+
+dataset:
+
+peft:
+
+wandb:
+  enable: false
+  project: "agxcave_diffusion"
+  mode: "online"

@@ -1,51 +1,30 @@
-from agxcave.agxenvs.utils.configclass import configclass
-from agxcave.agxenvs import ManagerBasedEnvCfg
-
-# Add CurriculumTermCfg to your existing managers import
 from agxcave.agxenvs.managers import (
-    RewardTermCfg,
-    EventTermCfg,
-    ObservationTermCfg,
     ObservationGroupCfg,
+    ObservationTermCfg,
     TerminationTermCfg,
-    CurriculumTermCfg,
 )
-
-# Add the new command configuration
-from agxcave.agxenvs.mdp import UniformPositionCommandCfg
-
 from agxcave.agxenvs.managers.scene_entity_cfg import SceneEntityCfg
-from agxcave.agxenvs.sim import SimulationCfg
-from agxcave.agxenvs.scene import InteractiveSceneCfg
 from agxcave.agxenvs.scene.materials.contact_material_cfg import (
-    ContactMaterialCfg,
     ContactMaterialParametersCfg,
-    FrictionModelCfg,
-    AssetMaterialRef,
 )
+from agxcave.agxenvs.utils.configclass import MISSING, configclass
 from agxcave.agxenvs.sensors import CameraSensorCfg
-from agxcave.agxenvs.assets.Franka.franka import FRANKA_PANDA_CFG
-from agxcave.agxtasks.Franka import mdp
+from agxcave.agxtasks.manipulation.lift import mdp
 
-from agxcave.agxenvs.mdp.actions.actions_cfg import (
-    JointPositionActionCfg,
-    BinaryJointPositionActionCfg,
-)
-from agxcave.agxenvs.assets.rigid_body_cfg import BoxRigidBodyCfg
+from .lift_env_cfg import ObjectTableSceneCfg, LiftObservationsCfg, LiftTerminationsCfg, LiftEnvCfg
 
-from agxcave.agxtasks.Franka.lift.config.lift_cfg import (
-    FrankaCubeLiftEnvCfg,
-    ObservationsCfg,
-    SceneCfg,
-    TerminationsCfg,
+
+GRIPPER_CM_PARAMS = ContactMaterialParametersCfg(
+    restitution=0.0,
+    friction_coefficient=0.6,
 )
 
 
 @configclass
-class VisionSceneCfg(SceneCfg):
+class ObjectTableVisionSceneCfg(ObjectTableSceneCfg):
     third_person_view = CameraSensorCfg(
         origin_type="body",
-        origin_name=f"{FRANKA_PANDA_CFG.model_name}.{FRANKA_PANDA_CFG.reference_body_name}",
+        origin_name=MISSING,
         show_in_viewer=True,
         width=640,
         height=480,
@@ -60,7 +39,7 @@ class VisionSceneCfg(SceneCfg):
 
     first_person_view = CameraSensorCfg(
         origin_type="observer",
-        origin_name=f"{FRANKA_PANDA_CFG.model_name}.{FRANKA_PANDA_CFG.ee_frame_name}",
+        origin_name=MISSING,
         show_in_viewer=False,
         width=640,
         height=480,
@@ -91,12 +70,49 @@ class VisionObservationsCfg:
             # Keep images separate, not concatenated
             self.concatenate_terms = False
 
+    @configclass
+    class EnvironmentStateCfg(ObservationGroupCfg):
+        object_position = ObservationTermCfg(
+            func=mdp.object_position_in_robot_root_frame,
+            params={
+                "robot_cfg": SceneEntityCfg("robot"),
+                "object_cfg": SceneEntityCfg("cube"),
+            },
+        )
+        target_object_position = ObservationTermCfg(
+            func=mdp.goal_position_in_robot_root_frame,
+            params={
+                "robot_cfg": SceneEntityCfg("robot"),
+                "command_name": "object_goal",
+            },
+        )
+
+        def __post_init__(self):
+            self.concatenate_terms = True
+
+
+    @configclass
+    class StateCfg(ObservationGroupCfg):
+        joint_pos = ObservationTermCfg(
+            func=mdp.joint_pos_rel,
+            params={"asset_cfg": SceneEntityCfg("robot")},
+        )
+        joint_vel = ObservationTermCfg(
+            func=mdp.joint_vel_rel,
+            params={"asset_cfg": SceneEntityCfg("robot")},
+        )
+        actions = ObservationTermCfg(func=mdp.last_action)
+
+        def __post_init__(self):
+            self.concatenate_terms = True
+
     images: CameraCfg = CameraCfg()
-    state: ObservationsCfg.PolicyCfg = ObservationsCfg.PolicyCfg()
+    environment_state: EnvironmentStateCfg = EnvironmentStateCfg()
+    state: StateCfg = StateCfg()
 
 
 @configclass
-class VisionTerminationsCfg(TerminationsCfg):
+class VisionTerminationsCfg(LiftTerminationsCfg):
     object_dropping = TerminationTermCfg(
         func=mdp.object_lifted,
         time_out=False,
@@ -105,8 +121,7 @@ class VisionTerminationsCfg(TerminationsCfg):
 
 
 @configclass
-class FrankaCubeLiftVisionEnvCfg(FrankaCubeLiftEnvCfg):
-    # Override only the scene and observations to add camera
-    scene: VisionSceneCfg = VisionSceneCfg()
+class LiftVisionEnvCfg(LiftEnvCfg):
+    scene: ObjectTableVisionSceneCfg = ObjectTableVisionSceneCfg()
     observations: VisionObservationsCfg = VisionObservationsCfg()
     terminations: VisionTerminationsCfg = VisionTerminationsCfg()

@@ -21,6 +21,8 @@ policy:
   input_features:
     - observation.images.third_person_view
     - observation.state
+  n_action_steps: 8
+  horizon: 16
 
 optimizer:
 
