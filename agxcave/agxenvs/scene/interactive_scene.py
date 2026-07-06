@@ -14,7 +14,6 @@ from agxcave.agxenvs.assets.asset_base import AssetBase
 from agxcave.agxenvs.sensors import SensorCfg, Sensor
 from agxcave.agxenvs.scene.materials.contact_material import ContactMaterial
 from agxcave.agxenvs.scene.materials.contact_material_cfg import ContactMaterialCfg
-from agxcave.agxenvs.scene.sky_box_cfg import SkyBoxCfg
 from agxcave.agxenvs.terrains import TerrainModelCfg, TerrainModel
 from agxcave.agxenvs.scene.gravity_cfg import GravityFieldCfg
 from agxcave.agxenvs.relaxation_cfg import ResetRelaxationCfg
@@ -113,17 +112,6 @@ class InteractiveScene:
             if isinstance(value, GravityFieldCfg):
                 gravity_cls = value.class_type
                 gravity_cls(value)
-                continue
-
-            # -------- skybox --------------------------------------------------
-            if isinstance(value, SkyBoxCfg):
-                # Skybox need shader state enabled. Enable if not explicitly disabled.
-                if self.cfg.scene_decorator.enable_shader_state is False:
-                    continue
-                self.scene_decorator.sd.setEnableShaderState(True)
-
-                skybox_cls = value.class_type
-                skybox_cls(value)
                 continue
 
             logger.warning("skipping asset %r: %r", name, type(value))

@@ -2,6 +2,7 @@
 
 from typing import Literal, Tuple
 
+from agxcave.agxenvs.scene.sky_box_cfg import SkyBoxCfg
 from agxcave.agxenvs.utils.configclass import configclass
 
 
@@ -17,6 +18,7 @@ class SceneDecoratorCfg:
     # render background colour
     # NOTE: Can also be vec3, or two colours, or four, to create gradients.
     background_colour: Tuple[float, float, float, float] = (1.0, 1.0, 1.0, 1.0)
+    sky_box: SkyBoxCfg | None = None
 
     enable_logo: bool = False
     enable_shader_state: bool | None = None

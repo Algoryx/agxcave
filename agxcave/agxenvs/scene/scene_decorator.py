@@ -33,9 +33,17 @@ class SceneDecorator:
         self.sd.setEnableLogo(self.cfg.enable_logo)
         if self.cfg.enable_shader_state is not None:
             self.sd.setEnableShaderState(self.cfg.enable_shader_state)
+        # Since shader state is not explicitly disabled, enable it for skybox.
+        elif self.cfg.sky_box is not None:
+            self.sd.setEnableShaderState(True)
+
         self.sd.setEnableShadows(self.cfg.enable_shadows)
         self.sd.setShadowMethod(self.cfg.shadow_method)
         self.sd.setFontSize(self.cfg.font_size)
+
+        if self.cfg.sky_box is not None and self.sd.getEnableShaderState():
+            skybox_cls = self.cfg.sky_box.class_type
+            skybox_cls(self.cfg.sky_box)
 
         # simple colors
         self.c_header = agxRender.Color.OrangeRed().asVec4f()
