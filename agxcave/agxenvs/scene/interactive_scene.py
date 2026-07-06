@@ -118,7 +118,7 @@ class InteractiveScene:
             # -------- skybox --------------------------------------------------
             if isinstance(value, SkyBoxCfg):
                 # Skybox need shader state enabled. Enable if not explicitly disabled.
-                if self.cfg.scene_decorator.enable_shader_state == False:
+                if self.cfg.scene_decorator.enable_shader_state is False:
                     continue
                 self.scene_decorator.sd.setEnableShaderState(True)
 

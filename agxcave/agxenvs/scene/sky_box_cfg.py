@@ -25,10 +25,11 @@ class SkyBoxCfg:
         - `<image_name>`: `skybox_` (NOTE: underline part of name)
         - `<file_type>`: `.dds` (NOTE: dot part of file type)
     """
+
     class_type: type[SkyBox] = SkyBox
 
     name: str = "Skybox"
     image_name: str = MISSING
-    file_type: Literal['.png', '.dds'] = MISSING
+    file_type: Literal[".png", ".dds"] = MISSING
     size: float = 1000.0
     offset: float = 0.0
