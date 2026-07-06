@@ -1,6 +1,11 @@
+from __future__ import annotations
+
+from typing import TYPE_CHECKING
+
 import numpy as np
 
-from .terrain_model_cfg import TerrainModelCfg
+if TYPE_CHECKING:
+    from .terrain_model_cfg import TerrainModelCfg
 
 
 def load_npz_terrain(

@@ -14,7 +14,7 @@ from agxcave.agxenvs.assets.asset_base import AssetBase
 from agxcave.agxenvs.sensors import SensorCfg, Sensor
 from agxcave.agxenvs.scene.materials.contact_material import ContactMaterial
 from agxcave.agxenvs.scene.materials.contact_material_cfg import ContactMaterialCfg
-from agxcave.agxenvs.terrains import TerrainModelCfg, TerrainModel
+from agxcave.agxenvs.terrains import TerrainBaseCfg, TerrainBase
 from agxcave.agxenvs.scene.gravity_cfg import GravityFieldCfg
 from agxcave.agxenvs.relaxation_cfg import ResetRelaxationCfg
 from agxcave.agxenvs.relaxation import ResetRelaxation, ResetRelaxationResult
@@ -37,7 +37,7 @@ class InteractiveScene:
         self.scene_decorator: SceneDecorator | None = None
         self.assets: Dict[str, AssetBase] = {}
         self.sensors: Dict[str, Sensor] = {}
-        self.terrain: TerrainModel | None = None
+        self.terrain: TerrainBase | None = None
 
         self.contact_materials: Dict[str, ContactMaterial] = {}
         self.contact_material_cfgs: Dict[str, ContactMaterialCfg] = {}
@@ -87,8 +87,9 @@ class InteractiveScene:
                 continue
 
             # -------- terrain -------------------------------------------------
-            if isinstance(value, TerrainModelCfg):
-                self.terrain = TerrainModel(value, self.root, self.sim)
+            if isinstance(value, TerrainBaseCfg):
+                terrain_cls = value.class_type
+                self.terrain = terrain_cls(value, self.root, self.sim)
                 continue
 
             # -------- assets --------------------------------------------------
