@@ -5,7 +5,7 @@ from typing import TYPE_CHECKING
 import numpy as np
 
 if TYPE_CHECKING:
-    from .terrain_model_cfg import TerrainModelCfg
+    from .terrain_model_cfg import DeformableTerrainCfg
 
 
 def load_npz_terrain(
@@ -28,7 +28,7 @@ def validate_heights_shape_against_terrain(
         raise ValueError(
             "Terrain heights shape mismatch: "
             f"got {heights.shape}, expected terrain shape {expected_shape}. "
-            f"Set TerrainModelCfg(num_elements_x={npz_nx}, num_elements_y={npz_ny})."
+            f"Set DeformableTerrainCfg(num_elements_x={npz_nx}, num_elements_y={npz_ny})."
         )
 
 
@@ -36,7 +36,7 @@ def validate_extent_size_against_terrain_and_cfg(
     extent: np.ndarray,
     heights_shape: tuple[int, ...],
     terrain,
-    cfg: TerrainModelCfg,
+    cfg: DeformableTerrainCfg,
 ) -> None:
     x_min, x_max, y_min, y_max = extent
     extent_size = np.array([x_max - x_min, y_max - y_min], dtype=np.float64)
@@ -50,6 +50,6 @@ def validate_extent_size_against_terrain_and_cfg(
         raise ValueError(
             "Terrain extent size mismatch: "
             f"got {extent_size.tolist()}, expected terrain size {expected_size.tolist()}. "
-            f"Set TerrainModelCfg(element_size={np_elem_size_x:.6g}) "
+            f"Set DeformableTerrainCfg(element_size={np_elem_size_x:.6g}) "
             f"(current element_size={cfg.element_size:.6g})."
         )

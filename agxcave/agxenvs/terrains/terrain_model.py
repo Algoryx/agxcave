@@ -2,8 +2,11 @@
 # Viktor Wiberg | viktor.wiberg@algoryx.com
 # Inspired by IsaacLab: https://github.com/isaac-sim/IsaacLab
 
+from __future__ import annotations
+
+from abc import ABC, abstractmethod
 import logging
-from typing import TYPE_CHECKING, Any, Optional, ClassVar, Mapping
+from typing import TYPE_CHECKING, ClassVar, Mapping
 import numpy as np
 import artificial_terrains as at
 
@@ -27,33 +30,40 @@ if TYPE_CHECKING:
 log = logging.getLogger(__name__)
 
 
-class TerrainBase:
+class TerrainBase(ABC):
     np_rng: np.random.Generator
 
     def __init__(
         self,
-        cfg: "TerrainBaseCfg",
-        osg_root: Any = None,
-        sim: Any = None,
-        seed: Optional[None | int] = None,
+        cfg: TerrainBaseCfg,
     ) -> None:
         self.cfg = cfg
-        self.sim = sim or simulation()
-        self.osg_root = osg_root
-        self.np_rng = np.random.default_rng(seed)
+        self.sim = simulation()
+        self.np_rng = np.random.default_rng(cfg.seed)
 
+    @abstractmethod
     def reset(self):
+        raise NotImplementedError
+
+    @abstractmethod
+    def get_material(self, variant: TerrainMaterialVariant) -> agx.Material:
+        raise NotImplementedError
+
+    @abstractmethod
+    def _create_heights_vector(self) -> agx.RealVector:
+        raise NotImplementedError
+
+    @abstractmethod
+    def _set_heights_from_vector(self, heights: agx.RealVector) -> None:
         raise NotImplementedError
 
     @property
     def resolution(self) -> tuple[int, int]:
-        return self.cfg.num_elements_x, self.cfg.num_elements_y
+        raise NotImplementedError
 
     @property
     def size(self) -> tuple[float, float]:
-        # AGX heightfields/terrains span intervals between samples.
-        nx, ny = self.resolution
-        return (nx - 1) * self.cfg.element_size, (ny - 1) * self.cfg.element_size
+        raise NotImplementedError
 
     def evaluate_artificial_terrain_config(self):
 
@@ -97,7 +107,7 @@ class TerrainBase:
             raise ValueError(
                 "Terrain heights shape mismatch: "
                 f"got {heights.shape}, expected terrain shape {expected_shape}. "
-                f"Set TerrainModelCfg(num_elements_x={npz_nx}, num_elements_y={npz_ny})."
+                f"Set DeformableTerrainCfg(num_elements_x={npz_nx}, num_elements_y={npz_ny})."
             )
 
         x_min, x_max, y_min, y_max = extent
@@ -109,9 +119,15 @@ class TerrainBase:
             raise ValueError(
                 "Terrain extent size mismatch: "
                 f"got {extent_size.tolist()}, expected terrain size {expected_size.tolist()}. "
-                f"Set TerrainModelCfg(element_size={np_elem_size_x:.6g}) "
+                f"Set DeformableTerrainCfg(element_size={np_elem_size_x:.6g}) "
                 f"(current element_size={self.cfg.element_size:.6g})."
             )
+
+    def set_heights(self, new_heights: np.ndarray):
+        heights = self._create_heights_vector()
+        np_heights = wrap_vector_as_numpy_array(heights, np.float64)
+        np_heights[:] = new_heights.ravel()
+        self._set_heights_from_vector(heights)
 
 
 class DeformableTerrain(TerrainBase):
@@ -127,12 +143,9 @@ class DeformableTerrain(TerrainBase):
 
     def __init__(
         self,
-        cfg: "DeformableTerrainCfg",
-        osg_root: Any = None,
-        sim: Any = None,
-        seed: Optional[None | int] = None,
+        cfg: DeformableTerrainCfg,
     ) -> None:
-        super().__init__(cfg, osg_root, sim, seed)
+        super().__init__(cfg)
         self.terrain: agxTerrain.Terrain = agxTerrain.Terrain(
             cfg.num_elements_x, cfg.num_elements_y, cfg.element_size, cfg.max_depth
         )
@@ -197,10 +210,10 @@ class DeformableTerrain(TerrainBase):
 
         self.terrain.triggerForceAvalancheAll()
 
-    def set_heights(self, new_heights: np.ndarray):
-        heights: agx.RealVector = self.terrain.getResizedHeightField(1, 1)  # type: ignore
-        np_heights = wrap_vector_as_numpy_array(heights, np.float64)
-        np_heights[:] = new_heights[:]
+    def _create_heights_vector(self) -> agx.RealVector:
+        return self.terrain.getResizedHeightField(1, 1)  # type: ignore
+
+    def _set_heights_from_vector(self, heights: agx.RealVector) -> None:
         self.terrain.setHeights(heights, flipY=False, resetCompaction=True)
 
     def get_material(self, variant: TerrainMaterialVariant) -> agx.Material:
@@ -212,24 +225,41 @@ class DeformableTerrain(TerrainBase):
 
         return self.terrain.getMaterial(mat_type)  # type: ignore
 
+    @property
+    def resolution(self) -> tuple[int, int]:
+        height_field = self.terrain.getHeightField()
+        return height_field.getResolutionX(), height_field.getResolutionY()
+
+    @property
+    def size(self) -> tuple[float, float]:
+        height_field_size = self.terrain.getHeightField().getSize()
+        return height_field_size.x(), height_field_size.y()
+
 
 class RigidTerrain(TerrainBase):
-    body: agx.RigidBody
-    geometry: agxCollide.Geometry
+    _geometry: agxCollide.Geometry
+    _height_field: agxCollide.HeightField
 
     def __init__(
         self,
-        cfg: "RigidTerrainCfg",
-        osg_root: Any = None,
-        sim: Any = None,
-        seed: Optional[None | int] = None,
+        cfg: RigidTerrainCfg,
     ) -> None:
-        super().__init__(cfg, osg_root, sim, seed)
+        super().__init__(cfg)
 
         self._mat = self._get_or_create_material()
-        self.body = self._build_body()
-        self.sim.add(self.body)
+        self._height_field = self._create_height_field()
+        self._geometry = self._build_geometry()
+        self.sim.add(self._geometry)
         self._create_visual()
+
+    @property
+    def resolution(self) -> tuple[int, int]:
+        return self._height_field.getResolutionX(), self._height_field.getResolutionY()
+
+    @property
+    def size(self) -> tuple[float, float]:
+        height_field_size = self._height_field.getSize()
+        return height_field_size.x(), height_field_size.y()
 
     def _get_or_create_material(self) -> agx.Material:
         mm: agxSDK.MaterialManager = self.sim.getMaterialManager()
@@ -238,36 +268,46 @@ class RigidTerrain(TerrainBase):
             material = agx.Material(self.cfg.material_name)
         return material
 
-    def _build_body(self) -> agx.RigidBody:
-        heights, position_xy = self.build_heightfield_data()
-        sx, sy = self.size
-        nx, ny = self.resolution
+    def _create_height_field(self) -> agxCollide.HeightField:
+        nx, ny = self.cfg.num_elements_x, self.cfg.num_elements_y
+        sx = (nx - 1) * self.cfg.element_size
+        sy = (ny - 1) * self.cfg.element_size
 
         height_field = agxCollide.HeightField(nx, ny, sx, sy)
         height_field.setDynamic(False)
-        for i in range(nx):
-            for j in range(ny):
-                height_field.setHeight(i, j, float(heights[i, j]))
+        return height_field
 
-        self.geometry = agxCollide.Geometry(height_field)
-        body = agx.RigidBody(self.geometry)
-        body.setName(self.cfg.name)
-        body.setMotionControl(agx.RigidBody.STATIC)
-        body.setPosition(agx.Vec3(float(position_xy[0]), float(position_xy[1]), 0.0))
-        self.geometry.setMaterial(self._mat)
-        return body
+    def _build_geometry(self) -> agxCollide.Geometry:
+        heights, position_xy = self.build_heightfield_data()
+        self.set_heights(heights)
+
+        geometry = agxCollide.Geometry(self._height_field)
+        geometry.setName(self.cfg.name)
+        geometry.setPosition(agx.Vec3(float(position_xy[0]), float(position_xy[1]), 0.0))
+        geometry.setMaterial(self._mat)
+        return geometry
 
     def _create_visual(self) -> None:
-        node = agxOSG.createVisual(self.body, self.osg_root or root())
+        node = agxOSG.createVisual(self._geometry, root())
         r, g, b = self.cfg.color
         agxOSG.setDiffuseColor(node, agx.Vec4f(r, g, b, 1.0))
 
     def reset(self):
         if self.cfg.regenerate_each_episode:
-            self.sim.remove(self.body)
-            self.body = self._build_body()
-            self.sim.add(self.body)
+            self.sim.remove(self._geometry)
+            self._height_field = self._create_height_field()
+            self._geometry = self._build_geometry()
+            self.sim.add(self._geometry)
             self._create_visual()
+
+    def _create_heights_vector(self) -> agx.RealVector:
+        heights = agx.RealVector()
+        nx, ny = self.resolution
+        heights.resize(nx * ny)
+        return heights
+
+    def _set_heights_from_vector(self, heights: agx.RealVector) -> None:
+        self._height_field.setHeights(heights, False)
 
     def get_material(self, variant: TerrainMaterialVariant) -> agx.Material:
         if variant != "terrain":
@@ -275,5 +315,3 @@ class RigidTerrain(TerrainBase):
         return self._mat
 
 
-# Backwards-compatible name used by existing terrain configs.
-TerrainModel = DeformableTerrain

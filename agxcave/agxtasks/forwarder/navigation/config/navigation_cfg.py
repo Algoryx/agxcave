@@ -1,17 +1,16 @@
 # Viktor Wiberg | viktor.wiberg@algoryx.com
 
-from agxcave.agxenvs.utils.configclass import configclass
+from agxcave.agxenvs.utils.configclass import MISSING, configclass
 from agxcave.agxenvs import ManagerBasedEnvCfg
 from agxcave.agxenvs.sim import SimulationCfg
 from agxcave.agxenvs.scene import InteractiveSceneCfg
 from agxcave.agxenvs.common import ViewerCfg
-from agxcave.agxenvs.relaxation_cfg import ResetRelaxationCfg
 from agxcave.agxenvs.scene.scene_decorator_cfg import SceneDecoratorCfg
 from agxcave.agxenvs.assets.KomatsuForwarder.forwarder_895_cfg import (
     FORWARDER_TIRE_TERRAIN_CFG,
     KOMATSU_FORWARDER_CFG,
 )
-from agxcave.agxenvs.terrains import RigidTerrainCfg, TerrainModelCfg
+from agxcave.agxenvs.terrains import DeformableTerrainCfg, RigidTerrainCfg, TerrainBaseCfg
 from agxcave.agxenvs.terrains.artificial_terrains_cfg import ExplicitFunctionCfg
 from agxcave.agxenvs.managers import (
     RewardTermCfg,
@@ -24,7 +23,7 @@ from agxcave.agxenvs import mdp
 
 
 @configclass
-class NavigationSceneCfg(InteractiveSceneCfg):
+class _BaseNavigationSceneCfg(InteractiveSceneCfg):
     viewer = ViewerCfg(
         eye=(1, -30, 15),
         center=(1, 3, 2),
@@ -32,18 +31,22 @@ class NavigationSceneCfg(InteractiveSceneCfg):
     )
     scene_decorator = SceneDecoratorCfg(actions_to_screen=True, observations_to_screen=True)
     robot = KOMATSU_FORWARDER_CFG
-    terrain = TerrainModelCfg(
+    terrain: TerrainBaseCfg = MISSING
+    tire_terrain_cm = FORWARDER_TIRE_TERRAIN_CFG
+
+
+@configclass
+class NavigationSceneCfg(_BaseNavigationSceneCfg):
+    terrain = DeformableTerrainCfg(
         terrain_material="dirt_1",
         element_size=0.2,
         render_heights=False,
         render_compaction=True,
     )
-    tire_terrain_cm = FORWARDER_TIRE_TERRAIN_CFG
 
 
 @configclass
-class RigidTerrainNavigationSceneCfg(NavigationSceneCfg):
-    reset_relaxation = ResetRelaxationCfg(max_steps=60)
+class RigidTerrainNavigationSceneCfg(_BaseNavigationSceneCfg):
     terrain = RigidTerrainCfg(
         name="RigidForwarderTerrain",
         material_name="RigidForwarderTerrainMaterial",

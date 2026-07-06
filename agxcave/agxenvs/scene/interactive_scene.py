@@ -89,7 +89,7 @@ class InteractiveScene:
             # -------- terrain -------------------------------------------------
             if isinstance(value, TerrainBaseCfg):
                 terrain_cls = value.class_type
-                self.terrain = terrain_cls(value, self.root, self.sim)
+                self.terrain = terrain_cls(value)
                 continue
 
             # -------- assets --------------------------------------------------

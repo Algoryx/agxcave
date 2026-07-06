@@ -19,7 +19,7 @@ from agxcave.agxenvs.assets.KomatsuExcavator.komatsu_excavator_cfg import (
     TRACK_TERRAIN_CFG,
     bucket_edge_frame_name,
 )
-from agxcave.agxenvs.terrains import TerrainModelCfg
+from agxcave.agxenvs.terrains import DeformableTerrainCfg
 from agxcave.agxtasks.excavator import mdp
 
 
@@ -40,7 +40,7 @@ class SceneCfg(InteractiveSceneCfg):
     reset_relaxation = ResetRelaxationCfg(max_steps=60)
 
     # Flat, non-deformable terrain — no soil simulation needed for reaching.
-    terrain = TerrainModelCfg(
+    terrain = DeformableTerrainCfg(
         terrain_material="sand_1",
         render_heights=False,
         render_compaction=False,

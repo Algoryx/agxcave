@@ -18,8 +18,8 @@ from agxcave.agxenvs.assets.KomatsuExcavator.komatsu_excavator_cfg import (
     ExcavatorControlModels,
 )
 from agxcave.agxenvs.assets.KomatsuExcavator.komatsu_excavator import KomatsuExcavator
-from agxcave.agxenvs.terrains.terrain_model import TerrainModel
-from agxcave.agxenvs.terrains.terrain_model_cfg import TerrainModelCfg
+from agxcave.agxenvs.terrains.terrain_model import DeformableTerrain
+from agxcave.agxenvs.terrains.terrain_model_cfg import DeformableTerrainCfg
 from agxcave.agxenvs.control.controllers import ImplicitJointControllerCfg
 from agxcave.agxenvs.assets import ArticulationCfg
 from agxcave.agxenvs.control.joint import JointType, JointState
@@ -56,7 +56,7 @@ def build_scene():
             "bucket_tilt": ImplicitJointControllerCfg(stiffness=None, damping=None),
         },
     )
-    terrain = TerrainModel(TerrainModelCfg(), root(), simulation())
+    terrain = DeformableTerrain(DeformableTerrainCfg())
     terrain.reset()
 
     vehicle = KomatsuExcavator(excavator_cfg)

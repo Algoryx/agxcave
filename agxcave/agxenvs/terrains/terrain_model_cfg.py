@@ -31,6 +31,7 @@ class TerrainBaseCfg:
     num_elements_x: int = 300
     num_elements_y: int = 300
     element_size: float = 0.1
+    seed: int | None = None
 
     terrain_npz_file: str | None = None
     artificial_terrains_cfg: list | ArtificialTerrainCfg = [("Plane", None)]
@@ -57,10 +58,6 @@ class RigidTerrainCfg(TerrainBaseCfg):
     name: str = "RigidTerrain"
     material_name: str = "RigidTerrainMaterial"
     color: tuple[float, float, float] = (0.45, 0.55, 0.42)
-
-
-# Backwards-compatible name used by existing task configs.
-TerrainModelCfg = DeformableTerrainCfg
 
 
 @configclass
