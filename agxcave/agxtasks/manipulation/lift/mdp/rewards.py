@@ -1,4 +1,7 @@
+from typing import Sequence
+
 import torch
+
 from agxcave.agxenvs import ManagerBasedEnv
 from agxcave.agxenvs.assets import Articulation, RigidBody
 from agxcave.agxenvs.managers.scene_entity_cfg import SceneEntityCfg
@@ -49,19 +52,12 @@ def action_rate_l2(env: ManagerBasedEnv) -> torch.Tensor:
 def joint_vel_l2(
     env: ManagerBasedEnv,
     asset_cfg: SceneEntityCfg = SceneEntityCfg("robot"),
-    joint_names: tuple = (
-        "panda_joint1",
-        "panda_joint2",
-        "panda_joint3",
-        "panda_joint4",
-        "panda_joint5",
-        "panda_joint6",
-        "panda_joint7",
-    ),
+    joint_names: Sequence[str] | None = None,
 ) -> torch.Tensor:
     robot: Articulation = env.scene.assets[asset_cfg.name]
 
-    # Fetch all velocities using the joint interface dictionary
+    joint_names = robot.cfg.joint_names if joint_names is None else joint_names
+
     vel_dict = robot.joint_interface.velocities(joint_names)
     velocities = [vel_dict[name] for name in joint_names]
 
@@ -79,14 +75,11 @@ def object_goal_distance(
     """Reward the agent for moving the object to the commanded goal position."""
     cube: RigidBody = env.scene.assets[object_cfg.name]
 
-    # 1. Read command goal for this environment
     command = env.command_manager.get_command(command_name).float()
     goal_pos = torch.tensor([*command.tolist()], device=env.device)
 
-    # 2. Read cube position
     cube_pos = vec3_to_tensor(cube.body.getPosition(), env.device)
 
-    # 3. Calculate distance and apply tanh
     distance = torch.norm(goal_pos - cube_pos)
     reward = 1.0 - torch.tanh(distance / std)
 
@@ -100,21 +93,18 @@ def object_goal_tracking_lifted(
     command_name: str = "object_goal",
     object_cfg: SceneEntityCfg = SceneEntityCfg("cube"),
 ) -> torch.Tensor:
-    """Reward moving the object to the goal, BUT ONLY if it is currently lifted."""
+    """Reward moving the object to the goal, but only while it is lifted."""
     cube: RigidBody = env.scene.assets[object_cfg.name]
 
-    # 1. Get positions
     command = env.command_manager.get_command(command_name).float()
     goal_pos = torch.tensor([*command.tolist()], device=env.device)
 
     cube_pos_agx = cube.body.getPosition()
     cube_pos = vec3_to_tensor(cube_pos_agx, env.device)
 
-    # 2. Calculate distance reward
     distance = torch.norm(goal_pos - cube_pos)
     distance_reward = 1.0 - torch.tanh(distance / std)
 
-    # 3. Gating logic: Multiply by 1.0 if lifted, else multiply by 0.0
     is_lifted = 1.0 if cube_pos_agx.z() > minimal_height else 0.0
     final_reward = distance_reward * is_lifted
 

@@ -1,8 +1,9 @@
 import agx
 import torch
+
 from agxcave.agxenvs import ManagerBasedEnv
-from agxcave.agxenvs.managers.scene_entity_cfg import SceneEntityCfg
 from agxcave.agxenvs.assets import Articulation, RigidBody
+from agxcave.agxenvs.managers.scene_entity_cfg import SceneEntityCfg
 
 
 def object_position_in_robot_root_frame(
@@ -14,10 +15,7 @@ def object_position_in_robot_root_frame(
     robot: Articulation = env.scene.assets[robot_cfg.name]
     cube: RigidBody = env.scene.assets[object_cfg.name]
 
-    # Get world position of the cube
     cube_pos_w = cube.body.getPosition()
-
-    # Safest way to get the base in AGX if not explicitly defined in the wrapper
     base_body = robot.ref_body
     cube_pos_local = base_body.getFrame().transformPointToLocal(cube_pos_w)
 
@@ -37,8 +35,6 @@ def goal_position_in_robot_root_frame(
     robot: Articulation = env.scene.assets[robot_cfg.name]
 
     command = env.command_manager.get_command(command_name).float()
-
-    # Convert PyTorch tensor to AGX Vec3 safely
     goal_agx = agx.Vec3(*command.tolist())
 
     base_body = robot.ref_body

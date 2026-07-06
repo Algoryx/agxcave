@@ -1,85 +1,39 @@
-from agxcave.agxenvs.utils.configclass import configclass
 from agxcave.agxenvs import ManagerBasedEnvCfg
-
-# Add CurriculumTermCfg to your existing managers import
+from agxcave.agxenvs.assets import ArticulationCfg
 from agxcave.agxenvs.managers import (
-    RewardTermCfg,
-    EventTermCfg,
-    ObservationTermCfg,
-    ObservationGroupCfg,
-    TerminationTermCfg,
     CurriculumTermCfg,
+    EventTermCfg,
+    ObservationGroupCfg,
+    ObservationTermCfg,
+    RewardTermCfg,
+    TerminationTermCfg,
 )
-
-# Add the new command configuration
-from agxcave.agxenvs.mdp import UniformPositionCommandCfg
-
 from agxcave.agxenvs.managers.scene_entity_cfg import SceneEntityCfg
-from agxcave.agxenvs.sim import SimulationCfg
+from agxcave.agxenvs.mdp import UniformPositionCommandCfg
+from agxcave.agxenvs.mdp.actions.actions_cfg import BinaryJointPositionActionCfg, JointPositionActionCfg
 from agxcave.agxenvs.scene import InteractiveSceneCfg
 from agxcave.agxenvs.scene.materials.contact_material_cfg import (
+    AssetMaterialRef,
     ContactMaterialCfg,
     ContactMaterialParametersCfg,
     FrictionModelCfg,
-    AssetMaterialRef,
 )
-from agxcave.agxenvs.assets.Franka.franka import FRANKA_PANDA_CFG
-from agxcave.agxtasks.Franka import mdp
-
-from agxcave.agxenvs.mdp.actions.actions_cfg import (
-    JointPositionActionCfg,
-    BinaryJointPositionActionCfg,
-)
+from agxcave.agxenvs.sim import SimulationCfg
+from agxcave.agxenvs.utils.configclass import MISSING, configclass
 from agxcave.agxenvs.assets.rigid_body_cfg import BoxRigidBodyCfg
+from agxcave.agxtasks.manipulation.lift import mdp
 
 
-FRANKA_ARM_JOINTS = (
-    "panda_joint1",
-    "panda_joint2",
-    "panda_joint3",
-    "panda_joint4",
-    "panda_joint5",
-    "panda_joint6",
-    "panda_joint7",
-)
-
-FRANKA_ARM_DEFAULTS = {
-    joint_name: FRANKA_PANDA_CFG.init_state.joint_pos[joint_name] for joint_name in FRANKA_ARM_JOINTS
-}
-
-CUBE_TABLE_CM = ContactMaterialCfg(
-    entity1=AssetMaterialRef(asset_name="cube", material_name="BoxMaterial"),
-    entity2=AssetMaterialRef(asset_name="table", material_name="TableMaterial"),
-    mode="create",
-    parameters=ContactMaterialParametersCfg(
-        restitution=0.0,
-        friction_coefficient=1.0,
-    ),
-    friction_model=FrictionModelCfg(),
-)
 GRIPPER_CM_PARAMS = ContactMaterialParametersCfg(
     restitution=0.0,
     friction_coefficient=0.6,
 )
-LEFT_FINGER_CUBE_CM = ContactMaterialCfg(
-    entity1=AssetMaterialRef(asset_name="robot", material_name="PandaFingerMaterial"),
-    entity2=AssetMaterialRef(asset_name="cube", material_name="BoxMaterial"),
-    mode="create",
-    parameters=GRIPPER_CM_PARAMS,
-    friction_model=FrictionModelCfg(),
-)
-RIGHT_FINGER_CUBE_CM = ContactMaterialCfg(
-    entity1=AssetMaterialRef(asset_name="robot", material_name="PandaFingerMaterial"),
-    entity2=AssetMaterialRef(asset_name="cube", material_name="BoxMaterial"),
-    mode="create",
-    parameters=GRIPPER_CM_PARAMS,
-    friction_model=FrictionModelCfg(),
-)
 
 
 @configclass
-class SceneCfg(InteractiveSceneCfg):
-    robot = FRANKA_PANDA_CFG
+class ObjectTableSceneCfg(InteractiveSceneCfg):
+    robot: ArticulationCfg = MISSING
+
     table = BoxRigidBodyCfg(
         name="table",
         size=(0.91, 1.28, 1.0),
@@ -104,50 +58,37 @@ class SceneCfg(InteractiveSceneCfg):
             rot=(0.0, 0.0, 0.0, 1.0),
         ),
     )
-    # contact materials
-    cube_table_cm = CUBE_TABLE_CM
-    left_finger_cube_cm = LEFT_FINGER_CUBE_CM
-    right_finger_cube_cm = RIGHT_FINGER_CUBE_CM
-
-    # scene_decorator = SceneDecoratorCfg(rewards_to_screen=True)
+    cube_table_cm = ContactMaterialCfg(
+        entity1=AssetMaterialRef(asset_name="cube", material_name="BoxMaterial"),
+        entity2=AssetMaterialRef(asset_name="table", material_name="TableMaterial"),
+        mode="create",
+        parameters=ContactMaterialParametersCfg(
+            restitution=0.0,
+            friction_coefficient=1.0,
+        ),
+        friction_model=FrictionModelCfg(),
+    )
+    left_finger_cube_cm: ContactMaterialCfg = MISSING
+    right_finger_cube_cm: ContactMaterialCfg = MISSING
 
 
 @configclass
-class ActionCfg:
-    arm_action = JointPositionActionCfg(
-        asset_name="robot",
-        joint_names=FRANKA_ARM_JOINTS,
-        scale=0.5,
-        offset=FRANKA_ARM_DEFAULTS,
-        action_bounds=(-100, 100),
-    )
-
-    # Because of the mimic controller, we only need one finger
-    gripper_action = BinaryJointPositionActionCfg(
-        asset_name="robot",
-        joint_names=("panda_finger_joint1",),
-        open_command={"panda_finger_joint1": 0.04},
-        close_command={"panda_finger_joint1": 0.0},
-    )
+class LiftActionCfg:
+    arm_action: JointPositionActionCfg = MISSING
+    gripper_action: BinaryJointPositionActionCfg = MISSING
 
 
 @configclass
-class ObservationsCfg:
+class LiftObservationsCfg:
     @configclass
     class PolicyCfg(ObservationGroupCfg):
         joint_pos = ObservationTermCfg(
             func=mdp.joint_pos_rel,
-            params={
-                "asset_cfg": SceneEntityCfg("robot"),
-                "joint_names": FRANKA_PANDA_CFG.joint_names,
-            },
+            params={"asset_cfg": SceneEntityCfg("robot")},
         )
         joint_vel = ObservationTermCfg(
             func=mdp.joint_vel_rel,
-            params={
-                "asset_cfg": SceneEntityCfg("robot"),
-                "joint_names": FRANKA_PANDA_CFG.joint_names,
-            },
+            params={"asset_cfg": SceneEntityCfg("robot")},
         )
         object_position = ObservationTermCfg(
             func=mdp.object_position_in_robot_root_frame,
@@ -172,17 +113,12 @@ class ObservationsCfg:
 
 
 @configclass
-class CommandsCfg:
-    object_goal = UniformPositionCommandCfg(
-        frame_name=f"{FRANKA_PANDA_CFG.model_name}.{FRANKA_PANDA_CFG.ee_frame_name}",
-        resampling_time_range=(
-            5.0,
-            5.0,
-        ),  # Match Isaac Lab: one goal per 5-second episode
+class LiftCommandsCfg:
+    object_goal: UniformPositionCommandCfg = UniformPositionCommandCfg(
+        frame_name=MISSING,
+        resampling_time_range=(5.0, 5.0),
         debug_vis=True,
-        reached_threshold=0.04,  # Considered "success" if the cube gets within 4cm
-        # Isaac uses position in robot base, and we use the world.
-        # However, for the panda with base frame aligned with the world this does not matter.
+        reached_threshold=0.04,
         position_range={
             "x": (0.40, 0.60),
             "y": (-0.25, 0.25),
@@ -192,7 +128,7 @@ class CommandsCfg:
 
 
 @configclass
-class RewardsCfg:
+class LiftRewardsCfg:
     reaching_object = RewardTermCfg(
         func=mdp.object_ee_distance,
         weight=1.0,
@@ -233,7 +169,7 @@ class RewardsCfg:
 
     action_rate = RewardTermCfg(
         func=mdp.action_rate_l2,
-        weight=-1.0e-4,  # Weak start
+        weight=-1.0e-4,
     )
 
     joint_vel_penalty = RewardTermCfg(
@@ -244,7 +180,7 @@ class RewardsCfg:
 
 
 @configclass
-class CurriculumCfg:
+class LiftCurriculumCfg:
     action_rate_weight = CurriculumTermCfg(
         func=mdp.modify_reward_weight,
         params={
@@ -265,7 +201,7 @@ class CurriculumCfg:
 
 
 @configclass
-class TerminationsCfg:
+class LiftTerminationsCfg:
     object_dropping = TerminationTermCfg(
         func=mdp.object_dropping,
         time_out=False,
@@ -280,7 +216,7 @@ class TerminationsCfg:
 
 
 @configclass
-class EventsCfg:
+class LiftEventsCfg:
     reset_cube_position = EventTermCfg(
         func=mdp.reset_asset_state_uniform,
         mode="reset",
@@ -296,14 +232,14 @@ class EventsCfg:
 
 
 @configclass
-class FrankaCubeLiftEnvCfg(ManagerBasedEnvCfg):
+class LiftEnvCfg(ManagerBasedEnvCfg):
     sim: SimulationCfg = SimulationCfg(dt=1 / 100, headless=False)
     decimation: int = 2
-    scene: SceneCfg = SceneCfg()
-    observations: ObservationsCfg = ObservationsCfg()
-    actions: ActionCfg = ActionCfg()
-    commands: CommandsCfg = CommandsCfg()
-    terminations: TerminationsCfg = TerminationsCfg()
-    events: EventsCfg = EventsCfg()
-    rewards: RewardsCfg = RewardsCfg()
-    curriculums: CurriculumCfg = CurriculumCfg()
+    scene: ObjectTableSceneCfg = ObjectTableSceneCfg()
+    observations: LiftObservationsCfg = LiftObservationsCfg()
+    actions: LiftActionCfg = LiftActionCfg()
+    commands: LiftCommandsCfg = LiftCommandsCfg()
+    terminations: LiftTerminationsCfg = LiftTerminationsCfg()
+    events: LiftEventsCfg = LiftEventsCfg()
+    rewards: LiftRewardsCfg = LiftRewardsCfg()
+    curriculums: LiftCurriculumCfg = LiftCurriculumCfg()
