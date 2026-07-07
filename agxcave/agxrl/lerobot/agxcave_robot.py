@@ -34,13 +34,14 @@ class AgxCaveRobotConfig(RobotConfig):
     agx_args: list[str] | None = None
     input_features: list[str] | None = None
     output_features: list[str] | None = None
+    captured_eval_video_path: str | None = None
 
 
 class AgxCaveRobot(Robot):
     config_class = AgxCaveRobotConfig
     name = "agxcave_robot"
 
-    def __init__(self, config: AgxCaveRobotConfig) -> None:
+    def __init__(self, config: AgxCaveRobotConfig, capture_eval_video: bool = False) -> None:
         super().__init__(config)
         self.config = config
         self.meta = LeRobotDatasetMetadata(
@@ -55,6 +56,8 @@ class AgxCaveRobot(Robot):
         self.last_truncated = False
         self._is_connected = False
         self._episode_index = 0
+        self.vc = None
+        self.capture_eval_video = capture_eval_video
 
         default_input_keys = [key for key in self.meta.features if key.startswith("observation.")]
         default_output_keys = [key for key in self.meta.features if key == "action" or key.startswith("action.")]
@@ -76,12 +79,26 @@ class AgxCaveRobot(Robot):
             names.extend(self.meta.features[key]["names"])
         return names
 
+    def configure_video_capture(self) -> None:
+        if not self.capture_eval_video or self.env is None:
+            return
+        app = self.env.unwrapped.app  # type: ignore
+        app.setupVideoCaptureRenderTotexture()
+        app.setAllowWindowResizing(False)
+        self.vc = app.getVideoServerCapture()
+        if self.config.captured_eval_video_path is not None:
+            self.vc.setFilename(self.config.captured_eval_video_path)
+        self.vc.setEnableSyncWithSimulation(False)
+        self.vc.startCapture()
+
     @property
     def observation_features(self) -> dict[str, type | tuple[int, int, int]]:
         features = {}
 
         # Add features
         for key, feature in self.features.items():
+            if not key.startswith("observation."):
+                continue
             if not key.startswith("observation.images."):
                 features.update(dict.fromkeys(feature["names"], float))
                 continue
@@ -117,6 +134,7 @@ class AgxCaveRobot(Robot):
             max_steps=self.config.max_steps,
             agx_args=self.config.agx_args,
         )
+        self.configure_video_capture()
         self.obs, self.info = self.env.reset(seed=self.config.seed)
         self.last_reward = 0.0
         self.last_terminated = False
@@ -168,6 +186,10 @@ class AgxCaveRobot(Robot):
         return action
 
     def disconnect(self) -> None:
+        if self.vc is not None:
+            self.vc.stopProcess()
+            logger.info(f"Saved captured video to: {self.vc.getFilename()}")
+
         if self.env is not None:
             self.env.close()
         self.env = None

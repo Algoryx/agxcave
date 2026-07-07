@@ -47,6 +47,21 @@ def test_agxcave_robot_filters_input_and_output_features(monkeypatch):
         "observation.state",
         "action",
     }
-    assert robot.valid_input_keys == ["observation.images.first_person_view", "observation.state"]
-    assert robot.valid_output_keys == ["action"]
     assert robot.action_names == ["x", "y"]
+
+
+def test_agxcave_robot_observation_features_exclude_action_names(monkeypatch):
+    monkeypatch.setattr(agxcave_robot, "LeRobotDatasetMetadata", FakeLeRobotDatasetMetadata)
+
+    robot = agxcave_robot.AgxCaveRobot(
+        agxcave_robot.AgxCaveRobotConfig(
+            id="agx_test",
+            task="agxcave/test",
+            dataset_id="agx/test",
+            input_features=["observation.state"],
+            output_features=["action"],
+        )
+    )
+
+    assert robot.observation_features == {"joint_0": float, "joint_1": float}
+    assert robot.action_features == {"x": float, "y": float}

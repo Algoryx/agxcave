@@ -136,7 +136,6 @@ def make_lerobot_policy_features(cfg, features: dict[str, PolicyFeature]) -> dic
     return {name: features[name] for name in data}
 
 
-
 def make_lerobot_policy_config(cfg, input_features, output_features, device) -> PreTrainedConfig:
     data = OmegaConf.to_container(cfg, resolve=True)
     assert type(data) is dict
@@ -181,9 +180,6 @@ def make_lerobot_train_pipeline_config(cfg) -> tuple[TrainPipelineConfig, Path]:
     # Resolve dataset path like from the collection: <dataset_root><repo_id>
     ds_root = Path(cfg.dataset_root) / Path(cfg.dataset_id)
 
-    # This specifies the inputs the model will be expecting and the outputs it will produce.
-    # Technically not needed since train can infer from dataset,
-    # but leaving for now if we want to specify actions here later
     metadata = LeRobotDatasetMetadata(repo_id=cfg.dataset_id, root=str(ds_root))
     features = dataset_to_policy_features(metadata.features)
     default_output_features = {key: ft for key, ft in features.items() if ft.type is FeatureType.ACTION}

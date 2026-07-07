@@ -68,18 +68,13 @@ def main(cfg) -> None:
     device = get_device(cfg.get("device"))
     log.info("Using device: %s", device)
 
-    agx_args = []
+    video_path = None
     if args_cli.video:
         model_dir = Path(args_cli.checkpoint).parent.absolute()
         video_dir = os.path.join(model_dir, "video")
         os.makedirs(video_dir, exist_ok=True)
         video_name = args_cli.task_prompt.replace(" ", "_").replace("/", "_")
         video_path = os.path.join(video_dir, f"{video_name}_{int(time.time())}")
-
-        if "--captureVideo" not in agx_args:
-            agx_args.extend(["--captureVideo", "1"])
-        if "--videoName" not in agx_args:
-            agx_args.extend(["--videoName", video_path])
 
     dataset_root = cfg.dataset_root
     dataset_id = cfg.dataset_id
@@ -97,7 +92,7 @@ def main(cfg) -> None:
     preproc, postproc = make_pre_post_processors(
         policy.config,
         pretrained_path=args_cli.checkpoint,
-        dataset_stats=meta.stats,  #type: ignore
+        dataset_stats=meta.stats,  # type: ignore
         preprocessor_overrides={"device_processor": device_override},
         postprocessor_overrides={"device_processor": device_override},
     )
@@ -110,10 +105,12 @@ def main(cfg) -> None:
             dataset_root=dataset_root,
             seed=args_cli.seed,
             max_steps=args_cli.max_steps,
-            agx_args=agx_args,
+            agx_args=[],
             input_features=cfg.policy.get("input_features", None),
             output_features=cfg.policy.get("output_features", None),
-        )
+            captured_eval_video_path=video_path,
+        ),
+        capture_eval_video=args_cli.video,
     )
     robot.connect()
 
