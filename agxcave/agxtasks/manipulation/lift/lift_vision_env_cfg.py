@@ -90,7 +90,6 @@ class VisionObservationsCfg:
         def __post_init__(self):
             self.concatenate_terms = True
 
-
     @configclass
     class StateCfg(ObservationGroupCfg):
         joint_pos = ObservationTermCfg(

@@ -36,7 +36,6 @@ gym.register(
 )
 
 
-
 gym.register(
     id=agxcave_task_id("Lift-Cube-GoFa", version=0),
     entry_point="agxcave.agxenvs:ManagerBasedEnv",

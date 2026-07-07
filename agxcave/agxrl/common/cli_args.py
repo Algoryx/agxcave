@@ -76,6 +76,7 @@ def get_task_and_clean_args():
             "--chunk_size_threshold",
             "--aggregate_fn_name",
             "--max_steps",
+            "--n_action_steps",
         ]:
             # These have values, skip both arg and value
             if i + 1 < len(original_argv):
@@ -91,4 +92,3 @@ def get_task_and_clean_args():
     sys.argv = cleaned_argv
 
     return task_name, original_argv
-

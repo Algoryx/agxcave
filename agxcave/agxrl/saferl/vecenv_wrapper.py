@@ -2,7 +2,7 @@ import gymnasium as gym
 import torch
 import numpy as np
 
-from safe_rl.env import VecEnv
+from safe_rl.envs import VecEnv
 from stable_baselines3.common.vec_env import SubprocVecEnv, DummyVecEnv
 
 

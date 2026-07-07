@@ -53,6 +53,7 @@ def _configure_franka_base_env(self):
     )
     self.commands.object_goal.frame_name = f"{FRANKA_PANDA_CFG.model_name}.{FRANKA_PANDA_CFG.ee_frame_name}"
 
+
 @configclass
 class FrankaCubeLiftEnvCfg(LiftEnvCfg):
     def __post_init__(self):

@@ -50,9 +50,7 @@ def _configure_gofa_base_env(self):
         open_command={"tool.joint_left_finger": 0.02},
         close_command={"tool.joint_left_finger": 0.0},
     )
-    self.commands.object_goal.frame_name = (
-        f"{GOFA_WIDE_GRIPPER_CFG.model_name}.{GOFA_WIDE_GRIPPER_CFG.ee_frame_name}"
-    )
+    self.commands.object_goal.frame_name = f"{GOFA_WIDE_GRIPPER_CFG.model_name}.{GOFA_WIDE_GRIPPER_CFG.ee_frame_name}"
 
 
 @configclass
