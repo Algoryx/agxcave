@@ -12,7 +12,6 @@ from typing import Optional
 import hydra
 import numpy as np
 import torch
-
 from lerobot.datasets.lerobot_dataset import LeRobotDatasetMetadata
 from lerobot.policies.factory import get_policy_class, make_pre_post_processors
 from lerobot.policies.utils import build_inference_frame
@@ -20,7 +19,6 @@ from lerobot.policies.utils import build_inference_frame
 import agxcave.agxtasks  # noqa: F401 - register tasks
 from agxcave.agxrl.common import get_task_and_clean_args
 from agxcave.agxrl.lerobot.agxcave_robot import AgxCaveRobot, AgxCaveRobotConfig
-
 
 log = logging.getLogger("play_lerobot")
 
@@ -108,9 +106,9 @@ def main(cfg) -> None:
             agx_args=[],
             input_features=cfg.policy.get("input_features", None),
             output_features=cfg.policy.get("output_features", None),
+            capture_eval_video=args_cli.video,
             captured_eval_video_path=video_path,
         ),
-        capture_eval_video=args_cli.video,
     )
     robot.connect()
 

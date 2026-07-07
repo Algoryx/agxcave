@@ -32,15 +32,13 @@ from pathlib import Path
 from typing import Optional
 
 import torch
-
 from lerobot.datasets.lerobot_dataset import LeRobotDatasetMetadata
 from lerobot.policies.diffusion.modeling_diffusion import DiffusionPolicy
 from lerobot.policies.factory import make_pre_post_processors
 from lerobot.policies.utils import build_inference_frame  # , make_robot_action
 
 import agxcave.agxtasks  # noqa: F401 - register tasks
-from agxcave.agxrl.lerobot.dataset_utils import prepare_obs_for_lerobot, create_env
-
+from agxcave.agxrl.lerobot.dataset_utils import create_env, prepare_obs_for_lerobot
 
 log = logging.getLogger("eval_diffusion")
 

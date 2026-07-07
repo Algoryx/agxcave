@@ -34,6 +34,7 @@ class AgxCaveRobotConfig(RobotConfig):
     agx_args: list[str] | None = None
     input_features: list[str] | None = None
     output_features: list[str] | None = None
+    capture_eval_video: bool = False
     captured_eval_video_path: str | None = None
 
 
@@ -41,7 +42,7 @@ class AgxCaveRobot(Robot):
     config_class = AgxCaveRobotConfig
     name = "agxcave_robot"
 
-    def __init__(self, config: AgxCaveRobotConfig, capture_eval_video: bool = False) -> None:
+    def __init__(self, config: AgxCaveRobotConfig) -> None:
         super().__init__(config)
         self.config = config
         self.meta = LeRobotDatasetMetadata(
@@ -57,7 +58,6 @@ class AgxCaveRobot(Robot):
         self._is_connected = False
         self._episode_index = 0
         self.vc = None
-        self.capture_eval_video = capture_eval_video
 
         default_input_keys = [key for key in self.meta.features if key.startswith("observation.")]
         default_output_keys = [key for key in self.meta.features if key == "action" or key.startswith("action.")]
@@ -80,14 +80,17 @@ class AgxCaveRobot(Robot):
         return names
 
     def configure_video_capture(self) -> None:
-        if not self.capture_eval_video or self.env is None:
+        if not self.config.capture_eval_video or self.env is None:
             return
         app = self.env.unwrapped.app  # type: ignore
         app.setupVideoCaptureRenderTotexture()
         app.setAllowWindowResizing(False)
         self.vc = app.getVideoServerCapture()
         if self.config.captured_eval_video_path is not None:
-            self.vc.setFilename(self.config.captured_eval_video_path)
+            file_name = self.config.captured_eval_video_path
+            if not file_name.endswith(".mp4"):
+                file_name += ".mp4"
+            self.vc.setFilename(file_name)
         self.vc.setEnableSyncWithSimulation(False)
         self.vc.startCapture()
 

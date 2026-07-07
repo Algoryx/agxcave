@@ -131,6 +131,7 @@ uv run lerobot-dataset-viz \
   --repo-id agx/teleop_gofa_vision \
   --episode-index 0
 ```
+> Note: Currently, metrics logged under `environment_state` is not being displayed by the viz. (Hardcoded in `.venv/lib/python3.12/site-packages/lerobot/scripts/lerobot_dataset_viz.py`)
 
 ## Train Models
 Detailed documentation for all available policies can be found in the LeRobot [Documentation](https://huggingface.co/docs/lerobot/main/en/index).

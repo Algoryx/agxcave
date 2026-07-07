@@ -8,15 +8,13 @@ import threading
 from pathlib import Path
 
 import hydra
-
 from lerobot.async_inference.configs import RobotClientConfig
+from lerobot.async_inference.helpers import visualize_action_queue_size
 from lerobot.async_inference.robot_client import RobotClient
 from lerobot.datasets.lerobot_dataset import LeRobotDatasetMetadata
-from lerobot.async_inference.helpers import visualize_action_queue_size
 
-from agxcave.agxrl.sb3 import get_task_and_clean_args
 from agxcave.agxrl.lerobot.agxcave_robot import AgxCaveRobotConfig
-
+from agxcave.agxrl.sb3 import get_task_and_clean_args
 
 logger = logging.getLogger("agxcave_async_lerobot")
 
@@ -93,6 +91,7 @@ def main(cfg) -> None:
     )
 
     client = RobotClient(client_cfg)
+    client.policy_config.lerobot_features = client.robot.features  # type: ignore
     client.action_chunk_size = client_cfg.actions_per_chunk
     if not client.start():
         raise RuntimeError(f"Failed to connect to policy server at {args_cli.server_address}")

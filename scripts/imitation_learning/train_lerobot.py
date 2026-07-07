@@ -1,25 +1,23 @@
-from dataclasses import fields
-from pathlib import Path
 import logging
 import shutil
 import time
-import torch
+from dataclasses import fields
+from pathlib import Path
 
-from omegaconf import OmegaConf
 import hydra
-
+import torch
 from lerobot.configs import PreTrainedConfig
+from lerobot.configs.default import DatasetConfig, EvalConfig, PeftConfig, WandBConfig
+from lerobot.configs.train import TrainPipelineConfig
 from lerobot.configs.types import FeatureType, PolicyFeature
 from lerobot.datasets.lerobot_dataset import LeRobotDatasetMetadata
+from lerobot.optim import LRSchedulerConfig, OptimizerConfig
+from lerobot.policies.factory import make_policy_config
+from lerobot.scripts.lerobot_train import train
+from lerobot.transforms import ImageTransformConfig, ImageTransformsConfig
 from lerobot.utils.feature_utils import dataset_to_policy_features
 from lerobot.utils.sample_weighting import SampleWeightingConfig
-from lerobot.policies.factory import make_policy_config
-from lerobot.configs.train import TrainPipelineConfig
-from lerobot.configs.default import DatasetConfig, PeftConfig, EvalConfig, WandBConfig
-from lerobot.scripts.lerobot_train import train
-from lerobot.optim import OptimizerConfig, LRSchedulerConfig
-from lerobot.transforms import ImageTransformConfig, ImageTransformsConfig
-
+from omegaconf import OmegaConf
 
 logger = logging.getLogger(__name__)
 

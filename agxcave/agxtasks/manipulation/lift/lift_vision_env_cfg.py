@@ -11,7 +11,7 @@ from agxcave.agxenvs.utils.configclass import MISSING, configclass
 from agxcave.agxenvs.sensors import CameraSensorCfg
 from agxcave.agxtasks.manipulation.lift import mdp
 
-from .lift_env_cfg import ObjectTableSceneCfg, LiftObservationsCfg, LiftTerminationsCfg, LiftEnvCfg
+from .lift_env_cfg import ObjectTableSceneCfg, LiftTerminationsCfg, LiftEnvCfg
 
 
 GRIPPER_CM_PARAMS = ContactMaterialParametersCfg(
