@@ -77,6 +77,8 @@ def get_task_and_clean_args():
             "--aggregate_fn_name",
             "--max_steps",
             "--n_action_steps",
+            "--server_adress",
+            "--aggregate_fn_name",
         ]:
             # These have values, skip both arg and value
             if i + 1 < len(original_argv):

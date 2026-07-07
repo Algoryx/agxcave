@@ -283,25 +283,23 @@ path similar to:
 <output_dir>/checkpoints/last/pretrained_model
 ```
 
-Use that `pretrained_model` directory as `--ckpt_dir` or `--policy.path` during
+Use that `pretrained_model` directory as `--checkpoint` or `--policy.path` during
 inference.
 
 ## Run Synchronous Inference
 
-Synchronous inference runs policy evaluation in one process. To run one episode of a trained GR00T policy and save it as a video, run:
+Synchronous inference runs policy evaluation and simulation in the same process. To run one episode of a trained GR00T policy and save it as a video, run:
 
 ```bash
 uv run scripts/imitation_learning/play_lerobot.py \
   --task agxcave/Lift-Cube-GoFa-Vision-v0 \
-  --policy gr00t \
-  --dataset_id agx/teleop_gofa_vision \
-  --dataset_root datasets \
-  --ckpt_dir outputs/gr00t_lerobot/checkpoints/last/pretrained_model \
+  --config-name gr00t \
+  --checkpoint outputs/gr00t_lerobot/checkpoints/last/pretrained_model \
   --task_prompt "lift cube" \
   --num_episodes 1 \
   --video
 ```
-The video will be saved in the parent directory of `--ckpt_dir`.
+The video will be saved in a `video/` subdirectory of the parent directory to `--checkpoint`.
 
 ## Run Asynchronous Inference
 
@@ -312,7 +310,7 @@ computed on the GPU while the client continues stepping the environment.
 Start the policy server in one terminal:
 
 ```bash
-uv run python -m lerobot.async_inference.policy_server \
+uv run python scripts/imitation_learning/serve_lerobot_async.py \
   --host=127.0.0.1 \
   --port=8080 \
   --fps=60
@@ -322,17 +320,14 @@ Then start an AGXCave robot client in another terminal:
 
 ```bash
 uv run scripts/imitation_learning/play_lerobot_async.py \
-  --server_address=127.0.0.1:8080 \
-  --task agxcave/Lift-Cube-GoFa-Vision-v0 \
-  --policy groot \
-  --dataset_id agx/teleop_gofa_vision \
-  --dataset_root datasets \
-  --ckpt_dir outputs/gr00t_lerobot/checkpoints/last/pretrained_model \
+  --config-name gr00t \
+  --server_address 127.0.0.1:8080 \
+  --checkpoint outputs/gr00t_lerobot/checkpoints/last/pretrained_model \
   --task_prompt "lift cube" \
   --policy_device cuda \
   --client_device cpu \
   --actions_per_chunk 16 \
-  --aggregate_fn_name=weighted_average \
+  --aggregate_fn_name weighted_average \
   --chunk_size_threshold 0.5
 ```
 
