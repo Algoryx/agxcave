@@ -28,6 +28,7 @@ TerrainMaterialLib = Literal[
 @configclass
 class TerrainBaseCfg:
     class_type: type = MISSING
+    name: str = "Terrain"
     num_elements_x: int = 300
     num_elements_y: int = 300
     element_size: float = 0.1
@@ -55,7 +56,6 @@ class DeformableTerrainCfg(TerrainBaseCfg):
 @configclass
 class RigidTerrainCfg(TerrainBaseCfg):
     class_type: type = RigidTerrain
-    name: str = "RigidTerrain"
     material_name: str = "RigidTerrainMaterial"
     color: tuple[float, float, float] = (0.45, 0.55, 0.42)
 

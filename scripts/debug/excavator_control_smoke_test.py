@@ -11,7 +11,7 @@ from typing import get_args
 import agx
 import agxSDK
 import agxRender
-from agxPythonModules.utils.environment import simulation, application, root, init_app
+from agxPythonModules.utils.environment import simulation, application, init_app
 
 from agxcave.agxenvs.assets.KomatsuExcavator.komatsu_excavator_cfg import (
     KomatsuExcavatorCfg,
