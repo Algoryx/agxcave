@@ -48,7 +48,7 @@ class SceneCfg(InteractiveSceneCfg):
         up=(0, 0, 1),
     )
     robot = KOMATSU_EXCAVATOR_CFG
-    reset_relaxation = ResetRelaxationCfg(max_steps=60)
+    reset_relaxation = ResetRelaxationCfg(max_steps=60, fail_on_unstable=False)
 
     # Set delays to 0
     for controller in robot.controllers.values():

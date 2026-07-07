@@ -31,7 +31,7 @@ class SceneCfg(InteractiveSceneCfg):
         up=(0, 0, 1),
     )
     robot = KOMATSU_EXCAVATOR_CFG
-    reset_relaxation = ResetRelaxationCfg(max_steps=60)
+    reset_relaxation = ResetRelaxationCfg(max_steps=60, fail_on_unstable=False)
     terrain = DeformableTerrainCfg(terrain_material="sand_1")
     bucket_terrain_cm = BUCKET_TERRAIN_CFG
     bucket_particle_cm = BUCKET_PARTICLE_CFG
