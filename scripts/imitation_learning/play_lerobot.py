@@ -30,6 +30,12 @@ def add_play_args(p) -> None:
     p.add_argument(
         "--max_steps", type=int, default=None, help="Max number of steps per episode. Defaults to task config."
     )
+    p.add_argument(
+        "--n_action_steps",
+        type=int,
+        default=None,
+        help="Num executed actions before quering the policy for next action chunk. Defaults to checkpoint settings.",
+    )
     p.add_argument("--num_episodes", type=int, default=10)
     p.add_argument("--log_level", default="INFO", choices=["DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL"])
     p.add_argument("--video", action="store_true", default=False, help="Record video during evaluation.")
@@ -82,6 +88,8 @@ def main(cfg) -> None:
     meta = LeRobotDatasetMetadata(repo_id=dataset_id, root=str(ds_root))
     robot_type = meta.info.get("robot_type")
     policy_cli_overrides = [f"--device={device.type}"]
+    if args_cli.n_action_steps is not None:
+        policy_cli_overrides.append(f"--n_action_steps={args_cli.n_action_steps}")
     policy_type = "groot" if policy_type == "gr00t" else policy_type
 
     policy_class = get_policy_class(policy_type)

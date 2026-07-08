@@ -9,8 +9,8 @@ import numpy as np
 from lerobot.datasets.lerobot_dataset import LeRobotDatasetMetadata
 from lerobot.robots.config import RobotConfig
 from lerobot.robots.robot import Robot
-from agxcave.agxrl.lerobot.dataset_utils import prepare_obs_for_lerobot
 
+from agxcave.agxrl.lerobot.dataset_utils import prepare_obs_for_lerobot
 
 logger = logging.getLogger(__name__)
 

@@ -13,8 +13,8 @@ from lerobot.async_inference.helpers import visualize_action_queue_size
 from lerobot.async_inference.robot_client import RobotClient
 from lerobot.datasets.lerobot_dataset import LeRobotDatasetMetadata
 
-from agxcave.agxrl.lerobot.agxcave_robot import AgxCaveRobotConfig
 from agxcave.agxrl.common import get_task_and_clean_args
+from agxcave.agxrl.lerobot.agxcave_robot import AgxCaveRobotConfig
 
 logger = logging.getLogger("agxcave_async_lerobot")
 

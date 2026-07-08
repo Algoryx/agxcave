@@ -2,20 +2,19 @@
 
 from __future__ import annotations
 
-import os
 import logging
-
-import numpy as np
+import os
 from collections.abc import Callable
-import gymnasium as gym
 from typing import Any
 
+import gymnasium as gym
+import numpy as np
 from stable_baselines3 import PPO
 from stable_baselines3.common.base_class import BaseAlgorithm
 from stable_baselines3.common.vec_env import DummyVecEnv, VecNormalize
 
-from agxcave.agxenvs.managers.observation_manager import ObservationManager
 from agxcave.agxenvs.managers.action_manager import ActionManager
+from agxcave.agxenvs.managers.observation_manager import ObservationManager
 from agxcave.agxenvs.utils.parse_cfg import parse_env_cfg
 from agxcave.agxrl.sb3.wrappers import EpisodeStatsWrapper
 

@@ -17,9 +17,9 @@ def prepare_raw_observation(
     """Matches keys from the raw robot_obs dict to the keys expected by a given policy (passed as
     policy_image_features)."""
     from lerobot.async_inference.helpers import (
-        make_lerobot_observation,
-        is_image_key,
         extract_images_from_raw_observation,
+        is_image_key,
+        make_lerobot_observation,
         resize_robot_observation_image,
     )
 

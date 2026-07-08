@@ -1,6 +1,6 @@
 # Minimal training settings for training ACT on manipulation task
 
-output_dir: null  # If null, will default to outputs/<policy_type>/<dataset_id>/<yyyy-mm-dd-mm-ss>
+output_dir: null  # If null, will use default path
 on_exist: "error"  # What to do if path already exists. Options: (resume, overwrite, error)
 device: "cuda"
 log_level: "info"

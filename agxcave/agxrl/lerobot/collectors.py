@@ -7,18 +7,16 @@
 from __future__ import annotations
 
 import logging
-from typing import Any, Dict, Literal, Callable
+from typing import Any, Callable, Dict, Literal
 
 import gymnasium as gym
 from lerobot.datasets.lerobot_dataset import LeRobotDataset
-
+from lerobot.utils.constants import ACTION, OBS_STR
 from lerobot.utils.feature_utils import build_dataset_frame
-from lerobot.utils.constants import OBS_STR, ACTION
 
 import agxcave.agxtasks  # noqa: F401 - register tasks
 from agxcave.agxenvs.manager_based_env import ManagerBasedEnv
-from agxcave.agxrl.lerobot.dataset_utils import prepare_obs_for_lerobot, prepare_act_for_lerobot
-
+from agxcave.agxrl.lerobot.dataset_utils import prepare_act_for_lerobot, prepare_obs_for_lerobot
 
 logger = logging.getLogger(__name__)
 ControlMode = Literal["human", "random", "policy"]

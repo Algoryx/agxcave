@@ -1,7 +1,7 @@
 # Minimal training settings for training diffusion policy
 
-output_dir: null  # If null, will default to outputs/<policy_type>/<dataset_id>/<yyyy-mm-dd-mm-ss>
-on_exist: "error"  # What to do if path already exists. Options: (resume, overwrite, error)
+output_dir: null  # If null, will use default path
+on_exist: "resume"  # What to do if path already exists. Options: (resume, overwrite, error)
 device: "cuda"
 log_level: "info"
 agxcave_task: agxcave/Lift-Cube-Franka-Vision-v0
@@ -15,6 +15,8 @@ job_name: "diffusion_training"
 seed: null
 save_freq: 10_000
 
+config_path: outputs/diffusion/agx/franka_2000/2026-07-06-15-53-44/2026-07-06-15-53-44/checkpoints/last/pretrained_model/model.safetensors
+
 policy:
   type: "diffusion"
   pretrained_path: null
@@ -24,7 +26,7 @@ policy:
     - observation.environment_state
   n_action_steps: 8
   horizon: 16
-
+  
 optimizer:
 
 dataset:

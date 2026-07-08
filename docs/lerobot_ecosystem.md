@@ -17,7 +17,7 @@ Currently available policies:
 - π0 (Pi0)
 - π0-Fast (Pi0Fast)
 - π0.5 (Pi05)
-- NVIDIA GR00T N1.5
+- NVIDIA GR00T N1.7
 - X-VLA
 - Multitask DiT Policy
 - WALL-X
@@ -276,14 +276,18 @@ uv run accelerate launch \
 
 ### Trained model
 
-The trained model is usually written below the output directory in a checkpoint
-path similar to:
+The default output directory for trained checkpoints are
+```text
+outputs/<policy type>/<config_name>/<YY-MM-DD_HH-MM-SS>
+```
+and the last trained model is written to a path similar to:
 
 ```text
 <output_dir>/checkpoints/last/pretrained_model
 ```
 
-Use that `pretrained_model` directory as `--checkpoint` or `--policy.path` during
+
+Use that `pretrained_model` directory as `--checkpoint` during
 inference.
 
 ## Run Synchronous Inference
@@ -292,7 +296,6 @@ Synchronous inference runs policy evaluation and simulation in the same process.
 
 ```bash
 uv run scripts/imitation_learning/play_lerobot.py \
-  --task agxcave/Lift-Cube-GoFa-Vision-v0 \
   --config-name gr00t \
   --checkpoint outputs/gr00t_lerobot/checkpoints/last/pretrained_model \
   --task_prompt "lift cube" \

@@ -8,4 +8,4 @@ from agxcave.agxrl.lerobot.async_inference import patch_lerobot_async_observatio
 
 if __name__ == "__main__":
     patch_lerobot_async_observation_conversion()
-    serve()
+    serve() # type: ignore

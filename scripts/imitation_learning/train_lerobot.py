@@ -6,6 +6,7 @@ from pathlib import Path
 
 import hydra
 import torch
+from hydra.core.hydra_config import HydraConfig
 from lerobot.configs import PreTrainedConfig
 from lerobot.configs.default import DatasetConfig, EvalConfig, PeftConfig, WandBConfig
 from lerobot.configs.train import TrainPipelineConfig
@@ -32,8 +33,11 @@ WRAPPER_CONFIG_KEYS = {
 
 
 def make_default_output_dir(policy_type: str, dataset_id: str) -> Path:
-    timestamp = time.strftime("%Y-%m-%d-%H-%M-%S")
-    return Path("outputs") / policy_type / dataset_id / timestamp
+    timestamp = time.strftime("%Y-%m-%d_%H-%M-%S")
+    config_name = HydraConfig.get().job.config_name
+    if config_name is None:
+        raise RuntimeError("Hydra job.config_name is not available.")
+    return Path("outputs") / policy_type / config_name / timestamp
 
 
 def flatten_to_cli_args(data: dict, prefix: str = "") -> list[str]:
