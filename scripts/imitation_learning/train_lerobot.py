@@ -1,6 +1,6 @@
 import logging
 import shutil
-import time
+import sys
 from dataclasses import fields
 from pathlib import Path
 
@@ -22,22 +22,19 @@ from omegaconf import OmegaConf
 
 logger = logging.getLogger(__name__)
 
-WRAPPER_CONFIG_KEYS = {
-    "output_dir",
-    "on_exist",
-    "device",
-    "log_level",
-    "dataset_root",
-    "dataset_id",
-}
+WRAPPER_CONFIG_KEYS = {"run_dir", "on_exist", "device", "log_level", "dataset_root", "dataset_id", "resume_from"}
 
 
-def make_default_output_dir(policy_type: str, dataset_id: str) -> Path:
-    timestamp = time.strftime("%Y-%m-%d_%H-%M-%S")
-    config_name = HydraConfig.get().job.config_name
-    if config_name is None:
-        raise RuntimeError("Hydra job.config_name is not available.")
-    return Path("outputs") / policy_type / config_name / timestamp
+def resolve_lerobot_output_dir(cfg) -> Path | None:
+    # If hydra is not loaded, return None.
+    try:
+        hydra_output_dir = Path(HydraConfig.get().runtime.output_dir)
+    except ValueError:
+        return None
+    if hydra_output_dir.name.endswith("hydra"):
+        return hydra_output_dir.parent / "train"
+    else:
+        return hydra_output_dir / "train"
 
 
 def flatten_to_cli_args(data: dict, prefix: str = "") -> list[str]:
@@ -175,12 +172,11 @@ def make_lerobot_policy_config(cfg, input_features, output_features, device) -> 
     )
 
 
-def make_lerobot_train_pipeline_config(cfg) -> tuple[TrainPipelineConfig, Path]:
-    # Device
+def make_lerobot_train_pipeline_config(cfg, resume=False) -> tuple[TrainPipelineConfig, Path]:
     device = torch.device(cfg.device) if cfg.device else torch.device("cuda" if torch.cuda.is_available() else "cpu")
 
     # Resolve dataset path like from the collection: <dataset_root><repo_id>
-    ds_root = Path(cfg.dataset_root) / Path(cfg.dataset_id)
+    ds_root = Path(cfg.dataset_root) / cfg.dataset_id
 
     metadata = LeRobotDatasetMetadata(repo_id=cfg.dataset_id, root=str(ds_root))
     features = dataset_to_policy_features(metadata.features)
@@ -199,16 +195,19 @@ def make_lerobot_train_pipeline_config(cfg) -> tuple[TrainPipelineConfig, Path]:
 
     policy_cfg = make_lerobot_policy_config(cfg.policy, input_features, output_features, device)
 
-    if cfg.get("output_dir", None) is not None:
-        output_dir = Path(cfg.output_dir)
-    else:
-        output_dir = make_default_output_dir(policy_cfg.type, cfg.dataset_id)
+    output_dir = resolve_lerobot_output_dir(cfg)
+    if output_dir is None:
+        raise ValueError(
+            "Could not resolve output directory. Make sure 'run_dir' and/or 'sweep_dir' is set in Hydra config."
+        )
     exists = output_dir.exists()
-    if exists and cfg.on_exist == "error":
-        raise ValueError(f"{output_dir} already exists. Choose another output_dir or set on_exist.")
-    if exists and cfg.on_exist == "overwrite":
-        shutil.rmtree(output_dir)
-    resume = True if cfg.on_exist == "resume" else False
+    if exists:
+        if cfg.on_exist == "overwrite":
+            shutil.rmtree(output_dir)
+        else:
+            raise ValueError(
+                f"{output_dir} already exists. Choose another run_dir or set 'on_exist: overwrite' to replace it."
+            )
 
     optimizer_cfg = make_lerobot_optimizer_config(cfg.get("optimizer"))
     if optimizer_cfg is None:
@@ -252,7 +251,12 @@ def main(cfg) -> None:
         force=True,
     )
 
-    train_pipeline_config, output_directory = make_lerobot_train_pipeline_config(cfg)
+    resume = cfg.get("resume_from")
+
+    train_pipeline_config, output_directory = make_lerobot_train_pipeline_config(cfg, resume)
+
+    if resume:
+        sys.argv.append(f"--config_path={cfg.resume_from}")
 
     train(train_pipeline_config)
     logger.info("Training complete; model saved to %s", output_directory)

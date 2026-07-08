@@ -1,6 +1,8 @@
 import importlib.util
 from pathlib import Path
+from types import SimpleNamespace
 
+import pytest
 from omegaconf import OmegaConf
 
 from lerobot.configs.default import DatasetConfig
@@ -16,6 +18,14 @@ def load_train_lerobot_module():
     assert spec.loader is not None
     spec.loader.exec_module(module)
     return module
+
+
+def set_hydra_output_dir(monkeypatch, module, output_dir: Path) -> None:
+    monkeypatch.setattr(
+        module.HydraConfig,
+        "get",
+        lambda: SimpleNamespace(runtime=SimpleNamespace(output_dir=str(output_dir))),
+    )
 
 
 class FakeLeRobotDatasetMetadata:
@@ -101,9 +111,11 @@ def test_make_lerobot_dataset_config_builds_nested_image_transform_configs():
 def test_make_lerobot_train_pipeline_config_with_missing_optional_sections(monkeypatch, tmp_path):
     module = load_train_lerobot_module()
     monkeypatch.setattr(module, "LeRobotDatasetMetadata", FakeLeRobotDatasetMetadata)
+    output_dir = tmp_path / "outputs"
+    set_hydra_output_dir(monkeypatch, module, output_dir)
     cfg = OmegaConf.create(
         {
-            "output_dir": str(tmp_path / "outputs"),
+            "run_dir": str(tmp_path / "outputs"),
             "on_exist": "error",
             "device": "cpu",
             "dataset_root": str(tmp_path / "datasets"),
@@ -119,6 +131,7 @@ def test_make_lerobot_train_pipeline_config_with_missing_optional_sections(monke
     train_cfg, _ = module.make_lerobot_train_pipeline_config(cfg)
 
     assert isinstance(train_cfg, TrainPipelineConfig)
+    assert train_cfg.output_dir == output_dir / "train"
     assert train_cfg.dataset.repo_id == "agx/test"
     assert train_cfg.dataset.root == str(tmp_path / "datasets" / "agx" / "test")
     assert train_cfg.policy.type == "groot"
@@ -127,14 +140,13 @@ def test_make_lerobot_train_pipeline_config_with_missing_optional_sections(monke
     assert train_cfg.scheduler is not None
 
 
-def test_make_lerobot_train_pipeline_config_defaults_output_dir(monkeypatch, tmp_path):
+def test_make_lerobot_train_pipeline_config_requires_output_dir(monkeypatch, tmp_path):
     module = load_train_lerobot_module()
     monkeypatch.chdir(tmp_path)
     monkeypatch.setattr(module, "LeRobotDatasetMetadata", FakeLeRobotDatasetMetadata)
-    monkeypatch.setattr(module.time, "strftime", lambda fmt: "2026-07-03-12-34-56")
     cfg = OmegaConf.create(
         {
-            "output_dir": None,
+            "run_dir": None,
             "on_exist": "error",
             "device": "cpu",
             "dataset_root": "datasets",
@@ -147,17 +159,132 @@ def test_make_lerobot_train_pipeline_config_defaults_output_dir(monkeypatch, tmp
         }
     )
 
+    with pytest.raises(
+        ValueError,
+        match="Could not resolve output directory. Make sure 'run_dir' and/or 'sweep_dir' is set in Hydra config.",
+    ):
+        module.make_lerobot_train_pipeline_config(cfg)
+
+
+def test_resolve_lerobot_output_dir_uses_hydra_run_root(monkeypatch, tmp_path):
+    module = load_train_lerobot_module()
+    hydra_output_dir = tmp_path / "run" / "hydra"
+    monkeypatch.setattr(
+        module.HydraConfig,
+        "get",
+        lambda: SimpleNamespace(runtime=SimpleNamespace(output_dir=str(hydra_output_dir))),
+    )
+    cfg = OmegaConf.create({"run_dir": str(tmp_path / "other" / "train")})
+
+    output_dir = module.resolve_lerobot_output_dir(cfg)
+
+    assert output_dir == tmp_path / "run" / "train"
+
+
+def test_resolve_lerobot_output_dir_returns_none_without_hydra(monkeypatch, tmp_path):
+    module = load_train_lerobot_module()
+
+    def raise_missing_hydra_config():
+        raise ValueError("HydraConfig was not set")
+
+    monkeypatch.setattr(module.HydraConfig, "get", raise_missing_hydra_config)
+    cfg = OmegaConf.create({"output_dir": str(tmp_path / "run" / "train")})
+
+    output_dir = module.resolve_lerobot_output_dir(cfg)
+
+    assert output_dir is None
+
+
+def test_make_lerobot_train_pipeline_config_uses_hydra_output_dir(monkeypatch, tmp_path):
+    module = load_train_lerobot_module()
+    monkeypatch.setattr(module, "LeRobotDatasetMetadata", FakeLeRobotDatasetMetadata)
+    hydra_output_dir = tmp_path / "hydra-run"
+    set_hydra_output_dir(monkeypatch, module, hydra_output_dir)
+    cfg = OmegaConf.create(
+        {
+            "output_dir": str(tmp_path / "ignored" / "train"),
+            "run_dir": str(tmp_path / "run"),
+            "on_exist": "error",
+            "device": "cpu",
+            "dataset_root": str(tmp_path / "datasets"),
+            "dataset_id": "agx/test",
+            "policy": {
+                "type": "groot",
+                "pretrained_path": None,
+                "push_to_hub": False,
+            },
+        }
+    )
+
     train_cfg, _ = module.make_lerobot_train_pipeline_config(cfg)
 
-    assert train_cfg.output_dir == Path("outputs/groot/agx/test/2026-07-03-12-34-56")
+    assert train_cfg.output_dir == hydra_output_dir / "train"
+
+
+def test_make_lerobot_train_pipeline_config_sets_resume_from_argument(monkeypatch, tmp_path):
+    module = load_train_lerobot_module()
+    monkeypatch.setattr(module, "LeRobotDatasetMetadata", FakeLeRobotDatasetMetadata)
+    set_hydra_output_dir(monkeypatch, module, tmp_path / "resume-run")
+    cfg = OmegaConf.create(
+        {
+            "run_dir": str(tmp_path / "run"),
+            "resume_from": str(tmp_path / "run" / "train" / "checkpoints" / "010000" / "pretrained_model"),
+            "on_exist": "error",
+            "device": "cpu",
+            "dataset_root": str(tmp_path / "datasets"),
+            "dataset_id": "agx/test",
+            "policy": {
+                "type": "groot",
+                "pretrained_path": None,
+                "push_to_hub": False,
+            },
+        }
+    )
+
+    train_cfg, _ = module.make_lerobot_train_pipeline_config(cfg, resume=True)
+
+    assert train_cfg.resume is True
+
+
+def test_main_forwards_resume_from_as_lerobot_config_path(monkeypatch, tmp_path):
+    module = load_train_lerobot_module()
+    captured = {}
+    train_cfg = SimpleNamespace(resume=True)
+    resume_from = tmp_path / "run" / "train" / "checkpoints" / "010000" / "pretrained_model" / "train_config.json"
+
+    def fake_make_lerobot_train_pipeline_config(cfg, resume):
+        captured["builder_resume"] = resume
+        return train_cfg, tmp_path / "run" / "train"
+
+    def fake_train(cfg):
+        captured["train_cfg"] = cfg
+        captured["argv"] = module.sys.argv[:]
+
+    monkeypatch.setattr(module, "make_lerobot_train_pipeline_config", fake_make_lerobot_train_pipeline_config)
+    monkeypatch.setattr(module, "train", fake_train)
+    monkeypatch.setattr(module.sys, "argv", ["train_lerobot.py"])
+    cfg = OmegaConf.create(
+        {
+            "log_level": "info",
+            "resume_from": str(resume_from),
+        }
+    )
+
+    module.main.__wrapped__(cfg)
+
+    assert captured["builder_resume"] == str(resume_from)
+    assert captured["train_cfg"] is train_cfg
+    assert captured["argv"] == ["train_lerobot.py", f"--config_path={resume_from}"]
 
 
 def test_make_lerobot_train_pipeline_config_with_present_optional_sections(monkeypatch, tmp_path):
     module = load_train_lerobot_module()
     monkeypatch.setattr(module, "LeRobotDatasetMetadata", FakeLeRobotDatasetMetadata)
+    output_dir = tmp_path / "outputs"
+    set_hydra_output_dir(monkeypatch, module, output_dir)
     cfg = OmegaConf.create(
         {
-            "output_dir": str(tmp_path / "outputs"),
+            "run_dir": str(tmp_path / "outputs"),
             "on_exist": "error",
             "device": "cpu",
             "dataset_root": str(tmp_path / "datasets"),
@@ -202,6 +329,7 @@ def test_make_lerobot_train_pipeline_config_with_present_optional_sections(monke
     train_cfg, _ = module.make_lerobot_train_pipeline_config(cfg)
 
     assert isinstance(train_cfg.optimizer, AdamWConfig)
+    assert train_cfg.output_dir == output_dir / "train"
     assert train_cfg.optimizer.lr == 0.0003
     assert train_cfg.optimizer.betas == [0.9, 0.95]
     assert train_cfg.steps == 123
@@ -219,6 +347,7 @@ def test_make_lerobot_train_pipeline_config_with_present_optional_sections(monke
 def test_make_lerobot_train_pipeline_config_loads_policy_path_with_overrides(monkeypatch, tmp_path):
     module = load_train_lerobot_module()
     monkeypatch.setattr(module, "LeRobotDatasetMetadata", FakeLeRobotDatasetMetadata)
+    set_hydra_output_dir(monkeypatch, module, tmp_path / "outputs")
     calls = []
 
     def fake_from_pretrained(policy_path, *, cli_overrides):
@@ -234,7 +363,7 @@ def test_make_lerobot_train_pipeline_config_loads_policy_path_with_overrides(mon
     monkeypatch.setattr(module.PreTrainedConfig, "from_pretrained", fake_from_pretrained)
     cfg = OmegaConf.create(
         {
-            "output_dir": str(tmp_path / "outputs"),
+            "run_dir": str(tmp_path / "outputs"),
             "on_exist": "error",
             "device": "cpu",
             "dataset_root": str(tmp_path / "datasets"),
@@ -258,9 +387,10 @@ def test_make_lerobot_train_pipeline_config_loads_policy_path_with_overrides(mon
 def test_make_lerobot_train_pipeline_config_selects_policy_features(monkeypatch, tmp_path):
     module = load_train_lerobot_module()
     monkeypatch.setattr(module, "LeRobotDatasetMetadata", FakeLeRobotDatasetMetadata)
+    set_hydra_output_dir(monkeypatch, module, tmp_path / "outputs")
     cfg = OmegaConf.create(
         {
-            "output_dir": str(tmp_path / "outputs"),
+            "run_dir": str(tmp_path / "outputs"),
             "on_exist": "error",
             "device": "cpu",
             "dataset_root": str(tmp_path / "datasets"),

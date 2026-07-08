@@ -51,6 +51,8 @@ def get_task_and_clean_args():
             "--seed",
             "--log_interval",
             "--checkpoint",
+            "--model_path",
+            "--run_dir",
             "--max_iterations",
             "--device",
             "--agent",

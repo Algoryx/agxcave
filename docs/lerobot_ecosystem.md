@@ -192,6 +192,25 @@ policy:
 Use `policy.pretrained_path` only when you intentionally want to build the
 policy config from the YAML/current defaults and load weights from a checkpoint.
 
+
+### Output paths
+
+To esure that hydra and training outputs gets saved togehter, we recommend having these lines in your config-files:
+```yaml
+# Keep Hydra metadata and training outputs in the same run directory.
+# This is the expected directory layout for loading runs with --run_dir.
+# Most users should leave these settings unchanged.
+hydra:
+  run:
+    dir: ${run_dir}
+  job:
+    chdir: false
+  sweep:
+    dir: ${sweep_dir}
+    subdir: ${hydra:job.num}
+```
+This makes it possible to find all relevant settings with the `--run_dir` flag during inference. More details on this can be found in the **Inference** section of this doc.
+
 ### Dataset Image Transforms
 
 LeRobot image transforms can be configured under `dataset.image_transforms`.
@@ -274,21 +293,53 @@ uv run accelerate launch \
   --config-name gr00t
 ```
 
-### Trained model
+### Trained Model
 
-The default output directory for trained checkpoints are
-```text
-outputs/<policy type>/<config_name>/<YY-MM-DD_HH-MM-SS>
-```
-and the last trained model is written to a path similar to:
+Training outputs are stored under:
 
 ```text
-<output_dir>/checkpoints/last/pretrained_model
+<run_dir>/train
 ```
 
+The value of `<run_dir>` is defined in the Hydra configuration.
 
-Use that `pretrained_model` directory as `--checkpoint` during
-inference.
+The most recent trained model is saved to:
+
+```text
+<run_dir>/train/checkpoints/last/pretrained_model
+```
+
+The Hydra configuration used for the training run is stored in:
+
+```text
+<run_dir>/.hydra
+```
+
+### Resume Training
+To resume training from a saved checkpoint, use the `resume_from` setting, and point to the chekpoint's `train_config.json`:
+```bash
+uv run scripts/imitation_learning/train_lerobot.py \
+  --config-path ../../<run_dir>/.hydra \
+  --config-name config \
+  +resume_from=<run_dir>/train/checkpoints/last/pretrained_model/train_config.json
+```
+In this example, `--config-path` and `--config-name` points to the config file saved in the original `run_dir`. This ensures that settings are identical to the original run.
+> Note: `resume_from` replaces and combines LeRobot's `--config_path` and `resume=true`.
+## Inference
+
+When running inference, pass the `run_dir` from the training config as `--run_dir`:
+By default, the play scripts load the latest checkpoint from:
+
+```text
+<run_dir>/train/checkpoints/last/pretrained_model
+```
+
+To load a different checkpoint, specify it with the `--checkpoint` flag.
+
+Alternatively, use `--model_path <path>/pretrained_model` to load a LeRobot pretrained model directly.
+
+When using `--model_path`, you must also specify `--config-name` with a configuration that contains compatible task and dataset settings.
+
 
 ## Run Synchronous Inference
 
@@ -296,13 +347,14 @@ Synchronous inference runs policy evaluation and simulation in the same process.
 
 ```bash
 uv run scripts/imitation_learning/play_lerobot.py \
-  --config-name gr00t \
-  --checkpoint outputs/gr00t_lerobot/checkpoints/last/pretrained_model \
+  --run_dir outputs/groot/2026-07-03_12-34-56 \
   --task_prompt "lift cube" \
   --num_episodes 1 \
   --video
 ```
-The video will be saved in a `video/` subdirectory of the parent directory to `--checkpoint`.
+
+The video will be saved in a `video/` subdirectory next to the loaded
+`pretrained_model` directory.
 
 ## Run Asynchronous Inference
 
@@ -323,9 +375,8 @@ Then start an AGXCave robot client in another terminal:
 
 ```bash
 uv run scripts/imitation_learning/play_lerobot_async.py \
-  --config-name gr00t \
   --server_address 127.0.0.1:8080 \
-  --checkpoint outputs/gr00t_lerobot/checkpoints/last/pretrained_model \
+  --run_dir outputs/groot/2026-07-03_12-34-56 \
   --task_prompt "lift cube" \
   --policy_device cuda \
   --client_device cpu \
@@ -344,4 +395,29 @@ Key async settings:
 - `--policy_device`: device used by the policy server, normally `cuda`.
 - `--client_device`: device used by the robot client, normally `cpu`.
 
+It is not necessesary to specify more setting beyond `--run_dir`. Default values will be used.
+
 > **Note:** Currently, diffusion policy does not work with async inference. This is because of how diffusion policy predicts action chunks and might be fixed in future LeRobot releases ([issue](https://github.com/huggingface/lerobot/issues/3445)).
+
+
+## Hydra Sweep
+```bash
+uv run scripts/imitation_learning/train_lerobot.py \
+  --config-name diffusion_state_only \
+  --multirun \
+  steps=30000 \
+  +policy.noise_scheduler_type="DDPM" \
+  +policy.num_train_timesteps=1000
+
+```
+```bash
+uv run scripts/imitation_learning/train_lerobot.py \
+  --config-name diffusion_state_only \
+  --multirun \
+  steps=10000 \
+  +policy.clip_sample=false \
+  policy.horizon=16,32 \
+  policy.n_action_steps=8,16
+  wandb.enable=true
+
+```

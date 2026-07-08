@@ -19,13 +19,25 @@ from lerobot.policies.utils import build_inference_frame
 import agxcave.agxtasks  # noqa: F401 - register tasks
 from agxcave.agxrl.common import get_task_and_clean_args
 from agxcave.agxrl.lerobot.agxcave_robot import AgxCaveRobot, AgxCaveRobotConfig
+from agxcave.agxrl.lerobot.run_utils import resolve_hydra_config_path, resolve_pretrained_path
 
 log = logging.getLogger("play_lerobot")
 
 
 def add_play_args(p) -> None:
     p.add_argument("--task_prompt", default="", help="Language instruction for language-conditioned policies")
-    p.add_argument("--checkpoint", type=Path, required=True, help="Path to the model you want to run.")
+    p.add_argument("--run_dir", type=Path, default=None, help="Training run directory containing train/ and hydra/.")
+    p.add_argument(
+        "--checkpoint",
+        default="last",
+        help="Checkpoint name under <run_dir>/train/checkpoints. Defaults to last.",
+    )
+    p.add_argument(
+        "--model_path",
+        type=Path,
+        default=None,
+        help="Direct path to a LeRobot pretrained_model directory.",
+    )
     p.add_argument("--seed", type=int, default=0)
     p.add_argument(
         "--max_steps", type=int, default=None, help="Max number of steps per episode. Defaults to task config."
@@ -60,8 +72,16 @@ add_play_args(parser)
 task_name, original_argv = get_task_and_clean_args()
 args_cli, _ = parser.parse_known_args(original_argv[1:])
 
+run_dir = args_cli.run_dir
+if run_dir is not None:
+    config_path, config_name, config_file = resolve_hydra_config_path(args_cli.run_dir)
+    log.info("Resolved training config: %s", config_file)
+else:
+    config_path = "policy_configs"
+    config_name = None
 
-@hydra.main(version_base=None, config_path="policy_configs")
+
+@hydra.main(version_base=None, config_path=config_path, config_name=config_name)
 def main(cfg) -> None:
     logging.basicConfig(
         level=getattr(logging, args_cli.log_level.upper()),
@@ -72,9 +92,16 @@ def main(cfg) -> None:
     device = get_device(cfg.get("device"))
     log.info("Using device: %s", device)
 
+    pretrained_path = resolve_pretrained_path(
+        run_dir=args_cli.run_dir,
+        checkpoint=args_cli.checkpoint,
+        model_path=args_cli.model_path,
+    )
+    log.info("Loading policy from: %s", pretrained_path)
+
     video_path = None
     if args_cli.video:
-        model_dir = Path(args_cli.checkpoint).parent.absolute()
+        model_dir = pretrained_path.parent.absolute()
         video_dir = os.path.join(model_dir, "video")
         os.makedirs(video_dir, exist_ok=True)
         video_name = args_cli.task_prompt.replace(" ", "_").replace("/", "_")
@@ -93,11 +120,11 @@ def main(cfg) -> None:
     policy_type = "groot" if policy_type == "gr00t" else policy_type
 
     policy_class = get_policy_class(policy_type)
-    policy = policy_class.from_pretrained(args_cli.checkpoint, cli_overrides=policy_cli_overrides)
+    policy = policy_class.from_pretrained(pretrained_path, cli_overrides=policy_cli_overrides)
     device_override = {"device": device.type}
     preproc, postproc = make_pre_post_processors(
         policy.config,
-        pretrained_path=args_cli.checkpoint,
+        pretrained_path=str(pretrained_path),
         dataset_stats=meta.stats,  # type: ignore
         preprocessor_overrides={"device_processor": device_override},
         postprocessor_overrides={"device_processor": device_override},

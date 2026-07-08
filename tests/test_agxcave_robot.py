@@ -1,3 +1,13 @@
+import os
+
+import pytest
+
+if "AGX_DIR" not in os.environ:
+    pytest.skip(
+        "AGX Dynamics environment is not sourced; set AGX_DIR before running AgxCaveRobot tests.",
+        allow_module_level=True,
+    )
+
 from agxcave.agxrl.lerobot import agxcave_robot
 
 

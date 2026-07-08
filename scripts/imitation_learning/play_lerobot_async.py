@@ -15,13 +15,25 @@ from lerobot.datasets.lerobot_dataset import LeRobotDatasetMetadata
 
 from agxcave.agxrl.common import get_task_and_clean_args
 from agxcave.agxrl.lerobot.agxcave_robot import AgxCaveRobotConfig
+from agxcave.agxrl.lerobot.run_utils import resolve_hydra_config_path, resolve_pretrained_path
 
 logger = logging.getLogger("agxcave_async_lerobot")
 
 
 def add_play_args(p) -> None:
     p.add_argument("--task_prompt", default="", help="Language instruction for language-conditioned policies")
-    p.add_argument("--checkpoint", type=Path, required=True, help="Policy checkpoint/pretrained_model directory")
+    p.add_argument("--run_dir", type=Path, default=None, help="Training run directory containing train/ and hydra/.")
+    p.add_argument(
+        "--checkpoint",
+        default="last",
+        help="Checkpoint name under <run_dir>/train/checkpoints. Defaults to last.",
+    )
+    p.add_argument(
+        "--model_path",
+        type=Path,
+        default=None,
+        help="Direct path to a LeRobot pretrained_model directory.",
+    )
     p.add_argument("--server_address", default="127.0.0.1:8080")
     p.add_argument("--policy_device", default="cuda")
     p.add_argument("--client_device", default="cpu")
@@ -51,8 +63,16 @@ add_play_args(parser)
 task_name, original_argv = get_task_and_clean_args()
 args_cli, _ = parser.parse_known_args(original_argv[1:])
 
+run_dir = args_cli.run_dir
+if run_dir is not None:
+    config_path, config_name, config_file = resolve_hydra_config_path(args_cli.run_dir)
+    logger.info("Resolved training config: %s", config_file)
+else:
+    config_path = "policy_configs"
+    config_name = None
 
-@hydra.main(version_base=None, config_path="policy_configs")
+
+@hydra.main(version_base=None, config_path=config_path, config_name=config_name)
 def main(cfg) -> None:
     logging.basicConfig(
         level=getattr(logging, args_cli.log_level.upper()),
@@ -65,10 +85,16 @@ def main(cfg) -> None:
     ds_root = dataset_root / Path(dataset_id)
     meta = LeRobotDatasetMetadata(repo_id=dataset_id, root=str(ds_root))
     policy_type = "groot" if cfg.policy.type == "gr00t" else cfg.policy.type
+    pretrained_path = resolve_pretrained_path(
+        run_dir=args_cli.run_dir,
+        checkpoint=args_cli.checkpoint,
+        model_path=args_cli.model_path,
+    )
+    logger.info("Loading policy from: %s", pretrained_path)
 
     client_cfg = RobotClientConfig(
         policy_type=policy_type,
-        pretrained_name_or_path=str(args_cli.checkpoint),
+        pretrained_name_or_path=str(pretrained_path),
         robot=AgxCaveRobotConfig(
             id=dataset_id.replace("/", "_"),
             task=cfg.agxcave_task,

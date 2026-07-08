@@ -1,7 +1,11 @@
 # Minimal training settings for training diffusion policy
 
-output_dir: null  # If null, will use default path
-on_exist: "resume"  # What to do if path already exists. Options: (resume, overwrite, error)
+
+# Save paths for normal training, and hyperparameter sweeping, respectively.
+run_dir: outputs/${policy.type}/${now:%Y-%m-%d_%H-%M-%S}
+sweep_dir: outputs/${policy.type}/sweeps/${now:%Y-%m-%d_%H-%M-%S}
+
+on_exist: "error"  # What to do if path already exists. Options: (overwrite, error)
 device: "cuda"
 log_level: "info"
 agxcave_task: agxcave/Lift-Cube-Franka-Vision-v0
@@ -13,9 +17,7 @@ batch_size: 32
 num_workers: 8
 job_name: "diffusion_training"
 seed: null
-save_freq: 10_000
-
-config_path: outputs/diffusion/agx/franka_2000/2026-07-06-15-53-44/2026-07-06-15-53-44/checkpoints/last/pretrained_model/model.safetensors
+save_freq: 5
 
 policy:
   type: "diffusion"
@@ -35,5 +37,19 @@ peft:
 
 wandb:
   enable: false
-  project: "agxcave_diffusion"
+  project: "AgxCave_LeRobot"
   mode: "online"
+  disable_artifact: true
+
+
+# Keep Hydra metadata and training outputs in the same run directory.
+# This is the expected directory layout for loading runs with --run_dir.
+# Most users should leave these settings unchanged.
+hydra:
+  run:
+    dir: ${run_dir}
+  job:
+    chdir: false
+  sweep:
+    dir: ${sweep_dir}
+    subdir: ${hydra:job.num}
