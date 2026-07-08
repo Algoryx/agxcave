@@ -1,6 +1,7 @@
 import @"../resources/robots/h1/urdf/h1.urdf" as humanoid.UnitreeH1
 
-const FootMaterial is Physics.Geometries.Material
+const FootMaterial is Physics.Geometries.Material:
+    unique_name: "UnitreeH1.FootMaterial"
 const FloorMaterial is Physics.Geometries.Material
 
 FootFloorModel is Physics.Interactions.SurfaceContact.Model:

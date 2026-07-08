@@ -1,33 +1,31 @@
 import torch
+from agxcave.agxenvs.assets import Articulation
 from agxcave.agxenvs.manager_based_env import ManagerBasedEnv
 from agxcave.agxenvs.managers.scene_entity_cfg import SceneEntityCfg
-from agxcave.agxenvs.assets.unitree.unitree import UnitreeH1
 
 
 def base_height(
-    env: ManagerBasedEnv,
-    robot_cfg: SceneEntityCfg = SceneEntityCfg("robot"),
-    limit: float = 0.6
+    env: ManagerBasedEnv, robot_cfg: SceneEntityCfg = SceneEntityCfg("robot"), limit: float = 0.6
 ) -> torch.Tensor:
     """Terminate when the robot's base falls below the height threshold."""
 
-    robot: UnitreeH1 = env.scene.assets[robot_cfg.name]
+    robot: Articulation = env.scene.assets[robot_cfg.name]
     pelvis_z = robot.ref_body.getPosition().z()
-  
+
     has_fallen = pelvis_z < limit
-    
+
     if has_fallen:
         env.extras["termination_reason"] = "fallen"
-    
+
     return torch.tensor([has_fallen], device=env.device, dtype=torch.bool)
 
 
 def time_out(env: ManagerBasedEnv, limit: int) -> torch.Tensor:
     """Terminate if the episode reaches the maximum step limit."""
-   
+
     timed_out = env.step_count >= limit
-    
+
     if timed_out:
         env.extras["termination_reason"] = "time_out"
-        
+
     return torch.tensor([timed_out], device=env.device, dtype=torch.bool)

@@ -1,106 +1,102 @@
-from typing import TYPE_CHECKING
-import agx
-import agxOSG
-import torch
+from pathlib import Path
+from typing import Literal
 
-from agxPythonModules.utils.environment import root
-from agxcave.agxenvs.assets.articulation import Articulation
-from agxcave.agxenvs.control import JointInterface
-
-if TYPE_CHECKING:
-    from agxcave.agxenvs.assets.unitree.unitree_cfg import UnitreeH1Cfg
+from agxcave.agxenvs.assets import ArticulationCfg
+from agxcave.agxenvs.assets.openplx_cfg import OpenplxCfg, Physics3DReadMode
+from agxcave.agxenvs.control.controllers import IdealPDJointControllerCfg
 
 
-class UnitreeH1(Articulation):
-    cfg: 'UnitreeH1Cfg'
-    joint_interface: JointInterface
+UnitreeH1ControlModels = Literal[
+    "SceneUnitreeH1ToolTorqueControl",
+    "SceneUnitreeH1ToolPositionControl",
+    "SceneUnitreeH1ToolVelocityControl",
+]
 
-    def __init__(self, cfg):
-        super().__init__(cfg)
-        
-    def _initialize_impl(self):
-        super()._initialize_impl()
-        self._apply_visual_colors()
-        
-        # Native AGX caching: Save the actual RigidBody objects for the feet
-        self.left_foot_body = None
-        self.right_foot_body = None
-        for rb in self._bodies:
-            name = rb.getName()
-            if name.endswith("left_ankle_link"):
-                self.left_foot_body = rb
-                self._register_foot_material(rb)
-            elif name.endswith("right_ankle_link"):
-                self.right_foot_body = rb
-                self._register_foot_material(rb)
 
-    def _register_foot_material(self, body: agx.RigidBody) -> None:
-        """Expose the OpenPLX foot collision material to agxcave contact-material configs."""
-        for geometry in body.getGeometries():
-            if not geometry.getEnableCollisions():
-                continue
+UNITREE_H1_JOINT_POSITIONS: dict[str, float] = {
+    "unitreeH1.left_hip_yaw_joint": 0.0,
+    "unitreeH1.left_hip_roll_joint": 0.0,
+    "unitreeH1.left_hip_pitch_joint": -0.1,
+    "unitreeH1.left_knee_joint": 0.3,
+    "unitreeH1.left_ankle_joint": -0.2,
+    "unitreeH1.right_hip_yaw_joint": 0.0,
+    "unitreeH1.right_hip_roll_joint": 0.0,
+    "unitreeH1.right_hip_pitch_joint": -0.1,
+    "unitreeH1.right_knee_joint": 0.3,
+    "unitreeH1.right_ankle_joint": -0.2,
+    "unitreeH1.torso_joint": 0.0,
+    "unitreeH1.left_shoulder_pitch_joint": 0.0,
+    "unitreeH1.left_shoulder_roll_joint": 0.0,
+    "unitreeH1.left_shoulder_yaw_joint": 0.0,
+    "unitreeH1.left_elbow_joint": 1.2,
+    "unitreeH1.right_shoulder_pitch_joint": 0.0,
+    "unitreeH1.right_shoulder_roll_joint": 0.0,
+    "unitreeH1.right_shoulder_yaw_joint": 0.0,
+    "unitreeH1.right_elbow_joint": 1.2,
+}
 
-            material = geometry.getMaterial()
-            if material is None:
-                continue
+UNITREE_H1_JOINT_NAMES: tuple[str, ...] = (
+    "unitreeH1.left_hip_yaw_joint",
+    "unitreeH1.left_hip_roll_joint",
+    "unitreeH1.left_hip_pitch_joint",
+    "unitreeH1.left_knee_joint",
+    "unitreeH1.left_ankle_joint",
+    "unitreeH1.right_hip_yaw_joint",
+    "unitreeH1.right_hip_roll_joint",
+    "unitreeH1.right_hip_pitch_joint",
+    "unitreeH1.right_knee_joint",
+    "unitreeH1.right_ankle_joint",
+    "unitreeH1.torso_joint",
+    "unitreeH1.left_shoulder_pitch_joint",
+    "unitreeH1.left_shoulder_roll_joint",
+    "unitreeH1.left_shoulder_yaw_joint",
+    "unitreeH1.left_elbow_joint",
+    "unitreeH1.right_shoulder_pitch_joint",
+    "unitreeH1.right_shoulder_roll_joint",
+    "unitreeH1.right_shoulder_yaw_joint",
+    "unitreeH1.right_elbow_joint",
+)
 
-            self._materials["UnitreeH1.FootMaterial"] = material
-            return
+UNITREE_H1_CONTROLLERS = {
+    "unitreeH1.left_hip_yaw_joint": IdealPDJointControllerCfg(stiffness=150.0, damping=2.0),
+    "unitreeH1.left_hip_roll_joint": IdealPDJointControllerCfg(stiffness=150.0, damping=2.0),
+    "unitreeH1.left_hip_pitch_joint": IdealPDJointControllerCfg(stiffness=150.0, damping=2.0),
+    "unitreeH1.right_hip_yaw_joint": IdealPDJointControllerCfg(stiffness=150.0, damping=2.0),
+    "unitreeH1.right_hip_roll_joint": IdealPDJointControllerCfg(stiffness=150.0, damping=2.0),
+    "unitreeH1.right_hip_pitch_joint": IdealPDJointControllerCfg(stiffness=150.0, damping=2.0),
+    "unitreeH1.left_knee_joint": IdealPDJointControllerCfg(stiffness=200.0, damping=4.0),
+    "unitreeH1.right_knee_joint": IdealPDJointControllerCfg(stiffness=200.0, damping=4.0),
+    "unitreeH1.left_ankle_joint": IdealPDJointControllerCfg(stiffness=40.0, damping=2.0),
+    "unitreeH1.right_ankle_joint": IdealPDJointControllerCfg(stiffness=40.0, damping=2.0),
+    "unitreeH1.torso_joint": IdealPDJointControllerCfg(stiffness=300.0, damping=6.0),
+    "unitreeH1.left_shoulder_pitch_joint": IdealPDJointControllerCfg(stiffness=150.0, damping=2.0),
+    "unitreeH1.left_shoulder_roll_joint": IdealPDJointControllerCfg(stiffness=150.0, damping=2.0),
+    "unitreeH1.left_shoulder_yaw_joint": IdealPDJointControllerCfg(stiffness=150.0, damping=2.0),
+    "unitreeH1.right_shoulder_pitch_joint": IdealPDJointControllerCfg(stiffness=150.0, damping=2.0),
+    "unitreeH1.right_shoulder_roll_joint": IdealPDJointControllerCfg(stiffness=150.0, damping=2.0),
+    "unitreeH1.right_shoulder_yaw_joint": IdealPDJointControllerCfg(stiffness=150.0, damping=2.0),
+    "unitreeH1.left_elbow_joint": IdealPDJointControllerCfg(stiffness=100.0, damping=2.0),
+    "unitreeH1.right_elbow_joint": IdealPDJointControllerCfg(stiffness=100.0, damping=2.0),
+}
 
-        raise RuntimeError(f"No collision material found on foot body {body.getName()!r}")
 
-    def _apply_visual_colors(self) -> None:
-        """Override imported URDF visual colors for better command-play readability."""
-        body_color = self.cfg.visual_body_color
-        logo_color = self.cfg.visual_logo_color
-        if body_color is None and logo_color is None:
-            return
+def make_unitree_h1_cfg(model_name: UnitreeH1ControlModels) -> ArticulationCfg:
+    return ArticulationCfg(
+        model_name=model_name,
+        reference_body_name="unitreeH1.pelvis",
+        init_state=ArticulationCfg.InitialStateCfg(
+            pos=(0.0, 0.0, 1.0742),
+            joint_pos=UNITREE_H1_JOINT_POSITIONS,
+        ),
+        plx_cfg=OpenplxCfg(
+            bundle_name="",
+            model_path=Path(__file__).parent / "openPLX/unitree_h1.openplx",
+            signal_interface_name="rl_interface",
+            read_mode=Physics3DReadMode(),
+        ),
+        joint_names=UNITREE_H1_JOINT_NAMES,
+        controllers=UNITREE_H1_CONTROLLERS,
+    )
 
-        for body in self._bodies:
-            color = logo_color if "logo_link" in body.getName() else body_color
-            if color is None:
-                continue
 
-            rgba = agx.Vec4f(color[0], color[1], color[2], 1.0)
-            for geometry in body.getGeometries():
-                node = agxOSG.findGeometryNode(geometry, root())
-                if node:
-                    agxOSG.setDiffuseColor(node, rgba)
-
- 
-    @property
-    def foot_positions(self):
-        """Helper function: Returns the XYZ world coordinates of both feet."""
-        if not self.left_foot_body or not self.right_foot_body:
-            return None
-            
-        left_pos = self.left_foot_body.getPosition()
-        right_pos = self.right_foot_body.getPosition()
-        
-        # We wrap it in a Tensor shaped (1, 2, 3) -> [Batch, Feet, XYZ] for the Reward Manager
-        return torch.tensor([
-            [
-                [left_pos.x(), left_pos.y(), left_pos.z()],
-                [right_pos.x(), right_pos.y(), right_pos.z()]
-            ]
-        ], dtype=torch.float32)
-    
-
-    def reset(self):
-        """
-        Instantly teleports the robot back to its initial rest pose and 
-        zeroes out all velocities and controller targets.
-        """
-        # Shared articulation reset restores cached body/constraint state and
-        # resets controllers. Unitree then reapplies its policy rest pose below.
-        super().reset()
-        
-        # Dynamically pull the rest pose from the config.
-        rest_pose = self.cfg.joint_positions
-        initial_positions = {k: rest_pose[k] for k in self.joint_interface.controllers if k in rest_pose}
-        self.joint_interface.set_position_target(initial_positions)
-        
-        # Zero target velocities/efforts while preserving the position targets above.
-        zero_targets = dict.fromkeys(self.joint_interface.controllers, 0.0)
-        self.joint_interface.set_velocity_target(zero_targets)
-        self.joint_interface.set_effort_target(zero_targets)
+UNITREE_H1_CFG = make_unitree_h1_cfg("SceneUnitreeH1ToolTorqueControl")

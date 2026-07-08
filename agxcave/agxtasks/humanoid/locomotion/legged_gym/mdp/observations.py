@@ -6,38 +6,44 @@ import agx
 
 from agxcave.agxenvs.manager_based_env import ManagerBasedEnv
 from agxcave.agxenvs.managers.scene_entity_cfg import SceneEntityCfg
-from agxcave.agxenvs.assets.unitree.unitree import UnitreeH1
+from agxcave.agxenvs.assets import Articulation
 from agxcave.agxenvs.mdp import observations as core_mdp_obs
 from agxcave.agxtasks.humanoid.locomotion.legged_gym.mdp import contact_utils
 
 
 def base_lin_vel(env: ManagerBasedEnv, robot_cfg: SceneEntityCfg = SceneEntityCfg(name="robot")) -> torch.Tensor:
     """Returns pelvis linear velocity in the pelvis-local frame with observation scaling."""
-    robot: UnitreeH1 = env.scene.assets[robot_cfg.name]
-    # UnitreeH1 caches the pelvis body as ref_body when the asset is built.
+    robot: Articulation = env.scene.assets[robot_cfg.name]
+    # Articulation caches the pelvis body as ref_body when the asset is built.
     pelvis = robot.ref_body
-    
+
     local_vel = pelvis.getFrame().transformVectorToLocal(pelvis.getVelocity())
-    return 2.0 * torch.tensor([local_vel.x(), local_vel.y(), local_vel.z()], device=env.device, dtype=torch.float32).unsqueeze(0)
+    return 2.0 * torch.tensor(
+        [local_vel.x(), local_vel.y(), local_vel.z()], device=env.device, dtype=torch.float32
+    ).unsqueeze(0)
 
 
 def base_ang_vel(env: ManagerBasedEnv, robot_cfg: SceneEntityCfg = SceneEntityCfg(name="robot")) -> torch.Tensor:
     """Returns pelvis angular velocity in the pelvis-local frame with observation scaling."""
-    robot: UnitreeH1 = env.scene.assets[robot_cfg.name]
+    robot: Articulation = env.scene.assets[robot_cfg.name]
     pelvis = robot.ref_body
-    
+
     local_ang_vel = pelvis.getFrame().transformVectorToLocal(pelvis.getAngularVelocity())
-    return 0.25 * torch.tensor([local_ang_vel.x(), local_ang_vel.y(), local_ang_vel.z()], device=env.device, dtype=torch.float32).unsqueeze(0)
+    return 0.25 * torch.tensor(
+        [local_ang_vel.x(), local_ang_vel.y(), local_ang_vel.z()], device=env.device, dtype=torch.float32
+    ).unsqueeze(0)
 
 
 def projected_gravity(env: ManagerBasedEnv, robot_cfg: SceneEntityCfg = SceneEntityCfg(name="robot")) -> torch.Tensor:
     """Returns the world gravity vector expressed in the pelvis-local frame."""
-    robot: UnitreeH1 = env.scene.assets[robot_cfg.name]
+    robot: Articulation = env.scene.assets[robot_cfg.name]
     pelvis = robot.ref_body
-    
+
     gravity_world = agx.Vec3(0.0, 0.0, -1.0)
     proj_grav = pelvis.getFrame().transformVectorToLocal(gravity_world)
-    return torch.tensor([proj_grav.x(), proj_grav.y(), proj_grav.z()], device=env.device, dtype=torch.float32).unsqueeze(0)
+    return torch.tensor(
+        [proj_grav.x(), proj_grav.y(), proj_grav.z()], device=env.device, dtype=torch.float32
+    ).unsqueeze(0)
 
 
 def joint_pos_rel(
@@ -47,8 +53,8 @@ def joint_pos_rel(
     robot_cfg: SceneEntityCfg = SceneEntityCfg(name="robot"),
 ) -> torch.Tensor:
     """Returns relative joint positions not absolute ones."""
-    robot: UnitreeH1 = env.scene.assets[robot_cfg.name]
-    
+    robot: Articulation = env.scene.assets[robot_cfg.name]
+
     positions = robot.joint_interface.positions(joint_names)
     vals = [positions[jname] - ref_p[jname] for jname in joint_names]
     return torch.tensor(vals, device=env.device, dtype=torch.float32).unsqueeze(0)
@@ -60,7 +66,7 @@ def get_gait_phase(env: ManagerBasedEnv) -> float:
     cycle_time = getattr(env, "cycle_time", 0.64)
     phase_offset = getattr(env, "gait_phase_offset", 0.0)
 
-    step = getattr(env, "step_count", 0) 
+    step = getattr(env, "step_count", 0)
 
     phase = phase_offset + (float(step) * env.step_dt) / cycle_time
     return float(phase - np.floor(phase))
@@ -101,9 +107,9 @@ def scaled_joint_velocities(
     joint_names: Sequence[str],
 ) -> torch.Tensor:
     """Returns joint velocities from the core framework with observation scaling."""
-    
+
     raw_vel = core_mdp_obs.robot_joint_velocities(env, asset_cfg=asset_cfg, joint_names=joint_names)
-    return raw_vel * 0.05   
+    return raw_vel * 0.05
 
 
 def scaled_commands(env: ManagerBasedEnv, command_name: str) -> torch.Tensor:

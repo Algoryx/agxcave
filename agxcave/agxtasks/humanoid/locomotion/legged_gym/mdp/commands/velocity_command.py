@@ -4,10 +4,11 @@ import torch
 import math
 import numpy as np
 import agx
+from agxcave.agxenvs.assets import Articulation
 from agxcave.agxenvs.managers.command_manager import CommandTerm
-from agxcave.agxenvs.assets.unitree.unitree import UnitreeH1
 
 from typing import TYPE_CHECKING
+
 if TYPE_CHECKING:
     from . import velocity_command_cfg
 
@@ -16,10 +17,10 @@ class UniformVelocityCommand(CommandTerm):
     cfg: velocity_command_cfg.UniformVelocityCommandCfg
 
     def __init__(self, cfg, env):
-        self.robot: UnitreeH1 = env.scene.assets["robot"]
+        self.robot: Articulation = env.scene.assets["robot"]
         self._elapsed_time = 0.0
         self._current_resample_time = 0.0
-        
+
         super().__init__(cfg, env)
 
     def _resample(self):

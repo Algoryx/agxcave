@@ -6,9 +6,12 @@ import numpy as np
 import agx
 import agxCollide
 
+from agxcave.agxenvs.assets.articulation import Articulation
 from agxcave.agxenvs.manager_based_env import ManagerBasedEnv
 from agxcave.agxenvs.managers.scene_entity_cfg import SceneEntityCfg
-from agxcave.agxenvs.assets.unitree.unitree import UnitreeH1
+
+LEFT_FOOT_BODY = "unitreeH1.left_ankle_link"
+RIGHT_FOOT_BODY = "unitreeH1.right_ankle_link"
 
 
 def _vec3_to_numpy(vec: agx.Vec3) -> np.ndarray:
@@ -47,6 +50,11 @@ def signed_contact_force_on_body(env: ManagerBasedEnv, rb) -> np.ndarray:
     return total_force
 
 
+def foot_bodies(robot: Articulation) -> tuple[agx.RigidBody, agx.RigidBody]:
+    """Return Unitree H1 foot bodies through the generic articulation API."""
+    return robot.get_rigid_body(LEFT_FOOT_BODY), robot.get_rigid_body(RIGHT_FOOT_BODY)
+
+
 def get_contact_cache(
     env: ManagerBasedEnv,
     robot_cfg: SceneEntityCfg = SceneEntityCfg("robot"),
@@ -62,7 +70,7 @@ def get_contact_cache(
     ):
         return env._contact_cache
 
-    robot: UnitreeH1 = env.scene.assets[robot_cfg.name]
+    robot: Articulation = env.scene.assets[robot_cfg.name]
 
     body_forces: Dict[str, np.ndarray] = {}
     body_force_norms: Dict[str, float] = {}
@@ -72,13 +80,9 @@ def get_contact_cache(
         body_forces[rb.getName()] = force
         body_force_norms[rb.getName()] = float(np.linalg.norm(force))
 
-    left_force = np.zeros(3, dtype=np.float32)
-    if robot.left_foot_body is not None:
-        left_force = body_forces.get(robot.left_foot_body.getName(), left_force)
-
-    right_force = np.zeros(3, dtype=np.float32)
-    if robot.right_foot_body is not None:
-        right_force = body_forces.get(robot.right_foot_body.getName(), right_force)
+    left_foot_body, right_foot_body = foot_bodies(robot)
+    left_force = body_forces.get(left_foot_body.getName(), np.zeros(3, dtype=np.float32))
+    right_force = body_forces.get(right_foot_body.getName(), np.zeros(3, dtype=np.float32))
 
     cache = {
         "step": getattr(env, "_sim_step_count", None),
