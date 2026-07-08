@@ -1,5 +1,8 @@
 # Releases
-
+0.1.16-SNAPSHOT:
+  - Add support for skybox in SceneDecorator
+  - Add terrain abstraction split between base, deformable, and rigid terrain implementations
+  
 0.1.15:
   - Make articulations robot-generic.
     - Use named AGX/OpenPLX materials.
