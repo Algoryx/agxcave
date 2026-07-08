@@ -58,12 +58,19 @@ class TerrainBase(ABC):
         raise NotImplementedError
 
     @property
-    def resolution(self) -> tuple[int, int]:
+    @abstractmethod
+    def height_field(self) -> agxCollide.HeightField:
         raise NotImplementedError
 
     @property
+    def resolution(self) -> tuple[int, int]:
+        height_field = self.height_field
+        return height_field.getResolutionX(), height_field.getResolutionY()
+
+    @property
     def size(self) -> tuple[float, float]:
-        raise NotImplementedError
+        height_field_size = self.height_field.getSize()
+        return height_field_size.x(), height_field_size.y()
 
     def evaluate_artificial_terrain_config(self):
 
@@ -232,14 +239,8 @@ class DeformableTerrain(TerrainBase):
         return self.terrain.getMaterial(mat_type)  # type: ignore
 
     @property
-    def resolution(self) -> tuple[int, int]:
-        height_field = self.terrain.getHeightField()
-        return height_field.getResolutionX(), height_field.getResolutionY()
-
-    @property
-    def size(self) -> tuple[float, float]:
-        height_field_size = self.terrain.getHeightField().getSize()
-        return height_field_size.x(), height_field_size.y()
+    def height_field(self) -> agxCollide.HeightField:
+        return self.terrain.getHeightField()
 
 
 class RigidTerrain(TerrainBase):
@@ -265,13 +266,8 @@ class RigidTerrain(TerrainBase):
         self._create_visual()
 
     @property
-    def resolution(self) -> tuple[int, int]:
-        return self._height_field.getResolutionX(), self._height_field.getResolutionY()
-
-    @property
-    def size(self) -> tuple[float, float]:
-        height_field_size = self._height_field.getSize()
-        return height_field_size.x(), height_field_size.y()
+    def height_field(self) -> agxCollide.HeightField:
+        return self._height_field
 
     def _get_or_create_material(self) -> agx.Material:
         mm: agxSDK.MaterialManager = self.sim.getMaterialManager()
