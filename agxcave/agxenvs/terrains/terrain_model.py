@@ -2,78 +2,82 @@
 # Viktor Wiberg | viktor.wiberg@algoryx.com
 # Inspired by IsaacLab: https://github.com/isaac-sim/IsaacLab
 
+from __future__ import annotations
+
+from abc import ABC, abstractmethod
 import logging
-from typing import Any, Optional, ClassVar, Mapping
+from typing import TYPE_CHECKING, ClassVar, Mapping
 import numpy as np
 import artificial_terrains as at
 
 import agx
+import agxCollide
 import agxOSG
+import agxSDK
 import agxTerrain
 
 from agxPythonModules.utils.numpy_utils import wrap_vector_as_numpy_array
 from agxPythonModules.utils.environment import simulation, root
 
 from agxcave.agxenvs.scene.materials.contact_material_cfg import TerrainMaterialVariant
-from .terrain_model_cfg import TerrainModelCfg
 from .terrain_numpy_io import (
     load_npz_terrain,
-    validate_extent_size_against_terrain_and_cfg,
-    validate_heights_shape_against_terrain,
 )
+
+if TYPE_CHECKING:
+    from .terrain_model_cfg import DeformableTerrainCfg, RigidTerrainCfg, TerrainBaseCfg
 
 log = logging.getLogger(__name__)
 
 
-class TerrainModel:
-    _MATERIAL_MAP: ClassVar[Mapping[TerrainMaterialVariant, int]] = {
-        "terrain": agxTerrain.Terrain.MaterialType_TERRAIN,
-        "particle": agxTerrain.Terrain.MaterialType_PARTICLE,
-    }
-
-    terrain: agxTerrain.Terrain
-    _renderer: agxOSG.TerrainVoxelRenderer
-    _initial_heights: np.ndarray
+class TerrainBase(ABC):
     np_rng: np.random.Generator
 
     def __init__(
         self,
-        cfg: TerrainModelCfg,
-        osg_root: Any = None,
-        sim: Any = None,
-        seed: Optional[None | int] = None,
+        cfg: TerrainBaseCfg,
     ) -> None:
         self.cfg = cfg
-        self.sim = sim or simulation()
-        self.osg_root = osg_root
-        self.terrain: agxTerrain.Terrain = agxTerrain.Terrain(
-            cfg.num_elements_x, cfg.num_elements_y, cfg.element_size, cfg.max_depth
-        )
-        sim.add(self.terrain)
+        self.sim = simulation()
+        self.np_rng = np.random.default_rng(cfg.seed)
 
-        # initialize and cache heights from func and load terrain material
-        if self.cfg.regenerate_each_episode:
-            # Do nothing, a new terrain will be generated each reset
-            # Thus, we don't need to store any initial heightfield
-            pass
-        else:
-            self._initial_heights = self.build_heightfield()
-        self.load_terrain_material(cfg.terrain_material)
-        self.np_rng = np.random.default_rng(seed)
+    @abstractmethod
+    def reset(self):
+        raise NotImplementedError
 
-        # Enable sending terrain to browser/SimulationView
-        agxTerrain.TerrainJournalRecorder.addTerrainJournalRecorders(sim, useLiveUpdates=True)
+    @abstractmethod
+    def get_material(self, variant: TerrainMaterialVariant) -> agx.Material:
+        raise NotImplementedError
+
+    @abstractmethod
+    def _create_heights_vector(self) -> agx.RealVector:
+        raise NotImplementedError
+
+    @abstractmethod
+    def _set_heights_from_vector(self, heights: agx.RealVector) -> None:
+        raise NotImplementedError
+
+    @property
+    @abstractmethod
+    def height_field(self) -> agxCollide.HeightField:
+        raise NotImplementedError
+
+    @property
+    def resolution(self) -> tuple[int, int]:
+        height_field = self.height_field
+        return height_field.getResolutionX(), height_field.getResolutionY()
+
+    @property
+    def size(self) -> tuple[float, float]:
+        height_field_size = self.height_field.getSize()
+        return height_field_size.x(), height_field_size.y()
 
     def evaluate_artificial_terrain_config(self):
 
-        # Get size and resolution
-        rx, ry = self.terrain.getResolutionX(), self.terrain.getResolutionY()
-        sx, sy = self.terrain.getSize().x(), self.terrain.getSize().y()  # type: ignore
-
         # Create base-config for Size (meters) and GridSize (number of points)
         base_cfg = [
-            ("Size", [sx, sy]),
-            ("GridSize", [rx, ry]),
+            ("Size", list(self.size)),
+            ("GridSize", list(self.resolution)),
         ]
         # Combine configs
         combined_cfg = base_cfg + self.cfg.artificial_terrains_cfg
@@ -84,7 +88,7 @@ class TerrainModel:
 
         return terrain
 
-    def build_heightfield(self) -> np.ndarray:
+    def build_heightfield_data(self) -> tuple[np.ndarray, np.ndarray]:
         if self.cfg.terrain_npz_file:
             heights, extent = load_npz_terrain(self.cfg.terrain_npz_file)
             x_min, x_max, y_min, y_max = extent
@@ -99,16 +103,81 @@ class TerrainModel:
             extent = np.asarray(terrain.extent, dtype=np.float64)
             position_xy = np.asarray(terrain.position, dtype=np.float64)
 
-        validate_heights_shape_against_terrain(
-            heights,
-            self.terrain,
+        self.validate_heightfield_data(heights, extent)
+
+        return heights, position_xy
+
+    def validate_heightfield_data(self, heights: np.ndarray, extent: np.ndarray) -> None:
+        self.validate_heightfield_resolution(heights)
+        self.validate_heightfield_size(heights, extent)
+
+    def validate_heightfield_resolution(self, heights: np.ndarray) -> None:
+        expected_shape = self.resolution
+        if heights.shape != expected_shape:
+            npz_nx, npz_ny = heights.shape
+            raise ValueError(
+                "Terrain heights shape mismatch: "
+                f"got {heights.shape}, expected terrain shape {expected_shape}. "
+                f"Set DeformableTerrainCfg(num_elements_x={npz_nx}, num_elements_y={npz_ny})."
+            )
+
+    def validate_heightfield_size(self, heights: np.ndarray, extent: np.ndarray) -> None:
+        x_min, x_max, y_min, y_max = extent
+        extent_size = np.array([x_max - x_min, y_max - y_min], dtype=np.float64)
+        expected_size = np.array(self.size, dtype=np.float64)
+        if not np.allclose(extent_size, expected_size):
+            nx, _ = heights.shape
+            np_elem_size_x = extent_size[0] / max(nx - 1, 1)
+            raise ValueError(
+                "Terrain extent size mismatch: "
+                f"got {extent_size.tolist()}, expected terrain size {expected_size.tolist()}. "
+                f"Set DeformableTerrainCfg(element_size={np_elem_size_x:.6g}) "
+                f"(current element_size={self.cfg.element_size:.6g})."
+            )
+
+    def set_heights(self, new_heights: np.ndarray):
+        heights = self._create_heights_vector()
+        np_heights = wrap_vector_as_numpy_array(heights, np.float64)
+        np_heights[:] = new_heights.ravel()
+        self._set_heights_from_vector(heights)
+
+
+class DeformableTerrain(TerrainBase):
+    _MATERIAL_MAP: ClassVar[Mapping[TerrainMaterialVariant, int]] = {
+        "terrain": agxTerrain.Terrain.MaterialType_TERRAIN,
+        "particle": agxTerrain.Terrain.MaterialType_PARTICLE,
+    }
+
+    cfg: DeformableTerrainCfg
+    terrain: agxTerrain.Terrain
+    _renderer: agxOSG.TerrainVoxelRenderer
+    _initial_heights: np.ndarray
+
+    def __init__(
+        self,
+        cfg: DeformableTerrainCfg,
+    ) -> None:
+        super().__init__(cfg)
+        self.terrain: agxTerrain.Terrain = agxTerrain.Terrain(
+            cfg.num_elements_x, cfg.num_elements_y, cfg.element_size, cfg.max_depth
         )
-        validate_extent_size_against_terrain_and_cfg(
-            extent,
-            heights.shape,
-            self.terrain,
-            self.cfg,
-        )
+        self.terrain.setName(cfg.name)
+        self.sim.add(self.terrain)
+
+        # initialize and cache heights from func and load terrain material
+        if self.cfg.regenerate_each_episode:
+            # Do nothing, a new terrain will be generated each reset
+            # Thus, we don't need to store any initial heightfield
+            pass
+        else:
+            self._initial_heights = self.build_heightfield()
+        self.load_terrain_material(cfg.terrain_material)
+
+        # Enable sending terrain to browser/SimulationView
+        agxTerrain.TerrainJournalRecorder.addTerrainJournalRecorders(self.sim, useLiveUpdates=True)
+
+    def build_heightfield(self) -> np.ndarray:
+        heights, position_xy = self.build_heightfield_data()
         flat_array = heights.ravel()
 
         self.set_heights(flat_array)
@@ -154,10 +223,10 @@ class TerrainModel:
 
         self.terrain.triggerForceAvalancheAll()
 
-    def set_heights(self, new_heights: np.ndarray):
-        heights: agx.RealVector = self.terrain.getResizedHeightField(1, 1)  # type: ignore
-        np_heights = wrap_vector_as_numpy_array(heights, np.float64)
-        np_heights[:] = new_heights[:]
+    def _create_heights_vector(self) -> agx.RealVector:
+        return self.terrain.getResizedHeightField(1, 1)  # type: ignore
+
+    def _set_heights_from_vector(self, heights: agx.RealVector) -> None:
         self.terrain.setHeights(heights, flipY=False, resetCompaction=True)
 
     def get_material(self, variant: TerrainMaterialVariant) -> agx.Material:
@@ -168,3 +237,81 @@ class TerrainModel:
             raise ValueError(f"Unknown variant {variant!r}; choose one of {allowed}") from e
 
         return self.terrain.getMaterial(mat_type)  # type: ignore
+
+    @property
+    def height_field(self) -> agxCollide.HeightField:
+        return self.terrain.getHeightField()
+
+
+class RigidTerrain(TerrainBase):
+    cfg: RigidTerrainCfg
+    _geometry: agxCollide.Geometry
+    _height_field: agxCollide.HeightField
+
+    def __init__(
+        self,
+        cfg: RigidTerrainCfg,
+    ) -> None:
+        super().__init__(cfg)
+
+        self._mat = self._get_or_create_material()
+        self._height_field = self._create_height_field()
+        self._geometry = self._build_geometry(self._height_field)
+
+        heights, position_xy = self.build_heightfield_data()
+        self._geometry.setPosition(agx.Vec3(position_xy[0], position_xy[1], 0.0))
+        self.set_heights(heights)
+
+        self.sim.add(self._geometry)
+        self._create_visual()
+
+    @property
+    def height_field(self) -> agxCollide.HeightField:
+        return self._height_field
+
+    def _get_or_create_material(self) -> agx.Material:
+        mm: agxSDK.MaterialManager = self.sim.getMaterialManager()
+        material: agx.Material = mm.getMaterial(self.cfg.material_name)  # type: ignore
+        if material is None:
+            material = agx.Material(self.cfg.material_name)
+        return material
+
+    def _create_height_field(self) -> agxCollide.HeightField:
+        nx, ny = self.cfg.num_elements_x, self.cfg.num_elements_y
+        sx = (nx - 1) * self.cfg.element_size
+        sy = (ny - 1) * self.cfg.element_size
+
+        height_field = agxCollide.HeightField(nx, ny, sx, sy)
+        height_field.setDynamic(False)
+        return height_field
+
+    def _build_geometry(self, height_field: agxCollide.HeightField) -> agxCollide.Geometry:
+        geometry = agxCollide.Geometry(height_field)
+        geometry.setName(self.cfg.name)
+        geometry.setMaterial(self._mat)
+        return geometry
+
+    def _create_visual(self) -> None:
+        node = agxOSG.createVisual(self._geometry, root())
+        r, g, b = self.cfg.color
+        agxOSG.setDiffuseColor(node, agx.Vec4f(r, g, b, 1.0))
+
+    def reset(self):
+        if self.cfg.regenerate_each_episode:
+            heights, position_xy = self.build_heightfield_data()
+            self._geometry.setPosition(agx.Vec3(position_xy[0], position_xy[1], 0.0))
+            self.set_heights(heights)
+
+    def _create_heights_vector(self) -> agx.RealVector:
+        heights = agx.RealVector()
+        nx, ny = self.resolution
+        heights.resize(nx * ny)
+        return heights
+
+    def _set_heights_from_vector(self, heights: agx.RealVector) -> None:
+        self._height_field.setHeights(heights, False)
+
+    def get_material(self, variant: TerrainMaterialVariant) -> agx.Material:
+        if variant != "terrain":
+            raise ValueError("RigidTerrain only exposes the 'terrain' material variant.")
+        return self._mat
