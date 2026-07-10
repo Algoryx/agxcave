@@ -21,7 +21,7 @@ class FakeLeRobotDatasetMetadata:
                 "shape": (3, 96, 96),
                 "names": ["channels", "height", "width"],
             },
-            "observation.images.third_person_view": {
+            "observation.images.over_the_shoulder_view": {
                 "dtype": "image",
                 "shape": (3, 96, 96),
                 "names": ["channels", "height", "width"],

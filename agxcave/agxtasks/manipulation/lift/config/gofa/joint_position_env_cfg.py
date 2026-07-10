@@ -1,11 +1,9 @@
+from agxcave.agxenvs.assets.GoFa.gofa import GOFA_WIDE_GRIPPER_CFG
 from agxcave.agxenvs.mdp.actions.actions_cfg import BinaryJointPositionActionCfg, JointPositionActionCfg
 from agxcave.agxenvs.scene.materials.contact_material_cfg import AssetMaterialRef, ContactMaterialCfg, FrictionModelCfg
-from agxcave.agxenvs.assets.GoFa.gofa import GOFA_WIDE_GRIPPER_CFG
 from agxcave.agxenvs.utils.configclass import configclass
 from agxcave.agxtasks.manipulation.lift.lift_env_cfg import GRIPPER_CM_PARAMS, LiftEnvCfg
 from agxcave.agxtasks.manipulation.lift.lift_vision_env_cfg import LiftVisionEnvCfg
-from agxcave.agxenvs.sensors import CameraSensorCfg
-
 
 GOFA_ARM_JOINTS = (
     "joint1",
@@ -17,7 +15,7 @@ GOFA_ARM_JOINTS = (
 )
 
 GOFA_ARM_DEFAULTS = {
-    joint_name: GOFA_WIDE_GRIPPER_CFG.init_state.joint_pos[joint_name] for joint_name in GOFA_ARM_JOINTS
+    joint_name: GOFA_WIDE_GRIPPER_CFG.init_state.joint_pos[joint_name] for joint_name in GOFA_ARM_JOINTS # type: ignore
 }
 
 
@@ -64,32 +62,12 @@ class GoFaCubeLiftVisionEnvCfg(LiftVisionEnvCfg):
     def __post_init__(self):
         _configure_gofa_base_env(self)
 
-        self.scene.third_person_view = CameraSensorCfg(
-            origin_type="body",
-            origin_name=f"{GOFA_WIDE_GRIPPER_CFG.model_name}.{GOFA_WIDE_GRIPPER_CFG.reference_body_name}",
-            show_in_viewer=True,
-            width=640,
-            height=480,
-            fovy=60.0,
-            near=0.1,
-            far=100.0,
-            depth_camera=False,
-            eye_relative=(0.0629, -0.1673, 1.2),
-            center_relative=(0.4013, -0.0227, 0.5440),
-            up=(0.9071, 0.2053, 0.3674),
+        self.scene.over_the_shoulder_view.origin_name = (
+            f"{GOFA_WIDE_GRIPPER_CFG.model_name}.{GOFA_WIDE_GRIPPER_CFG.reference_body_name}"
         )
-
-        self.scene.first_person_view = CameraSensorCfg(
-            origin_type="observer",
-            origin_name=f"{GOFA_WIDE_GRIPPER_CFG.model_name}.{GOFA_WIDE_GRIPPER_CFG.ee_frame_name}",
-            show_in_viewer=False,
-            width=640,
-            height=480,
-            fovy=60.0,
-            near=0.1,
-            far=100.0,
-            depth_camera=False,
-            eye_relative=(0.0, 0.0, -0.11),
-            center_relative=(0.0, 0, 0.0),
-            up=(0.0, 0.1, 0.0),
+        self.scene.first_person_view.origin_name = (
+            f"{GOFA_WIDE_GRIPPER_CFG.model_name}.{GOFA_WIDE_GRIPPER_CFG.ee_frame_name}"
+        )
+        self.scene.side_view.origin_name = (
+            f"{GOFA_WIDE_GRIPPER_CFG.model_name}.{GOFA_WIDE_GRIPPER_CFG.reference_body_name}"
         )

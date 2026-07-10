@@ -103,6 +103,12 @@ def build_parser() -> argparse.ArgumentParser:
         help="Language task label saved with collected episodes.",
     )
     p.add_argument(
+        "--max_steps",
+        type=int,
+        default=None,
+        help="Max number of steps for each episode. Default to task configuration",
+    )
+    p.add_argument(
         "--keep_task_terminations",
         action="store_true",
         default=False,
@@ -299,6 +305,7 @@ def make_env_and_dataset(
         agx_args=args.agx_args,
         clear_screen_text=True,
         keep_only_max_steps=not args.keep_task_terminations,
+        max_steps=args.max_steps,
     )
     image_type = "video" if args.use_videos else "image"
     features = get_features_from_env(env, image_type)

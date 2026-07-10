@@ -7,12 +7,11 @@ from agxcave.agxenvs.managers.scene_entity_cfg import SceneEntityCfg
 from agxcave.agxenvs.scene.materials.contact_material_cfg import (
     ContactMaterialParametersCfg,
 )
-from agxcave.agxenvs.utils.configclass import MISSING, configclass
 from agxcave.agxenvs.sensors import CameraSensorCfg
+from agxcave.agxenvs.utils.configclass import MISSING, configclass
 from agxcave.agxtasks.manipulation.lift import mdp
 
-from .lift_env_cfg import ObjectTableSceneCfg, LiftTerminationsCfg, LiftEnvCfg
-
+from .lift_env_cfg import LiftEnvCfg, LiftTerminationsCfg, ObjectTableSceneCfg
 
 GRIPPER_CM_PARAMS = ContactMaterialParametersCfg(
     restitution=0.0,
@@ -22,10 +21,10 @@ GRIPPER_CM_PARAMS = ContactMaterialParametersCfg(
 
 @configclass
 class ObjectTableVisionSceneCfg(ObjectTableSceneCfg):
-    third_person_view = CameraSensorCfg(
+    over_the_shoulder_view = CameraSensorCfg(
         origin_type="body",
         origin_name=MISSING,
-        show_in_viewer=True,
+        show_in_viewer=False,
         width=640,
         height=480,
         fovy=60.0,
@@ -52,6 +51,21 @@ class ObjectTableVisionSceneCfg(ObjectTableSceneCfg):
         up=(0.0, 0.1, 0.0),
     )
 
+    side_view = CameraSensorCfg(
+        origin_type="body",
+        origin_name=MISSING,
+        show_in_viewer=True,
+        width=640,
+        height=480,
+        fovy=60.0,
+        near=0.1,
+        far=100.0,
+        depth_camera=False,
+        eye_relative=(0.2334, -1.8383, 0.9429),
+        center_relative=(0.1674, -0.0624, 0.6423),
+        up=(0.0000, 0.1414, 0.9899),
+    )
+
 
 @configclass
 class VisionObservationsCfg:
@@ -59,12 +73,14 @@ class VisionObservationsCfg:
     class CameraCfg(ObservationGroupCfg):
         """Camera observations from both ee-mounted and stationary cameras."""
 
-        third_person_view = ObservationTermCfg(
-            func=mdp.camera_rgb, params={"camera_cfg": SceneEntityCfg(name="third_person_view")}
+        over_the_shoulder_view = ObservationTermCfg(
+            func=mdp.camera_rgb, params={"camera_cfg": SceneEntityCfg(name="over_the_shoulder_view")}
         )
         first_person_view = ObservationTermCfg(
             func=mdp.camera_rgb, params={"camera_cfg": SceneEntityCfg(name="first_person_view")}
         )
+
+        side_view = ObservationTermCfg(func=mdp.camera_rgb, params={"camera_cfg": SceneEntityCfg(name="side_view")})
 
         def __post_init__(self):
             # Keep images separate, not concatenated

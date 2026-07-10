@@ -137,6 +137,42 @@ uv run lerobot-dataset-viz \
 Detailed documentation for all available policies can be found in the LeRobot [Documentation](https://huggingface.co/docs/lerobot/main/en/index).
 
 
+## Edit Dataset
+
+To delete episodes 0, 2, and 5 in a dataset, use:
+
+```bash
+lerobot-edit-dataset \
+  --root datasets/agx/<your_dataset> \
+  --repo_id agx/<your_dataset> \
+  --new_root datasets/agx/<your_new_dataset> \
+  --operation.type delete_episodes \
+  --operation.episode_indices "[0, 2, 5]"
+```
+
+To create a new dataset without some of the collected features, use:
+```bash
+lerobot-edit-dataset \
+  --root datasets/agx/<your_dataset> \
+  --repo_id agx/<your_dataset> \
+  --new_root datasets/agx/<your_new_dataset> \
+  --operation.type remove_feature \
+  --operation.feature_names "['observation.images.over_the_shoulder_view', observation.images.side_view, observation.images.first_person_view']"
+```
+
+To recompute statistics to match relative actions, use:
+```bash
+uv run lerobot-edit-dataset \
+  --root datasets/agx/franka_2000_test_edit \
+  --repo_id agx/franka_2000_test_edit \
+  --operation.type recompute_stats \
+  --operation.relative_action true \
+  --operation.chunk_size 50 \
+  --operation.relative_exclude_joints "['gripper_action']" \
+  --new_root datasets/agx/franka_2000_wow
+```
+
+
 Use `scripts/imitation_learning/train_lerobot.py` for policy fine-tuning.
 The wrapper uses Hydra configs from `scripts/imitation_learning/policy_configs`.
 Select a config with `--config-name` and override settings with Hydra's dotted

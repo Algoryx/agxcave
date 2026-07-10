@@ -11,17 +11,22 @@ log_level: "info"
 agxcave_task: agxcave/Lift-Cube-Franka-Vision-v0
 
 dataset_root: datasets
-dataset_id: agx/franka_3000
-steps: 200_000
-batch_size: 64
+dataset_id: agx/franka_2000_state_only
+steps: 500_000
+batch_size: 32
+num_workers: 8
 job_name: "diffusion_training"
 seed: null
+save_freq: 50_000
 
 policy:
   type: "diffusion"
   pretrained_path: null
   push_to_hub: false
-
+  n_action_steps: 16
+  horizon: 32
+  clip_sample: false
+  
 optimizer:
 
 dataset:
@@ -29,9 +34,10 @@ dataset:
 peft:
 
 wandb:
-  enable: false
-  project: "agxcave_diffusion"
+  enable: true
+  project: "AgxCave_LeRobot"
   mode: "online"
+  disable_artifact: true
 
 
 # Keep Hydra metadata and training outputs in the same run directory.

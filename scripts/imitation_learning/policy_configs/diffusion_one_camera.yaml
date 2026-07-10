@@ -23,7 +23,7 @@ policy:
   pretrained_path: null
   push_to_hub: false
   input_features:
-    - observation.images.third_person_view
+    - observation.images.over_the_shoulder_view
     - observation.state
   n_action_steps: 8
   horizon: 16
