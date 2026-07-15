@@ -46,6 +46,9 @@ class IdealPDJointController(JointControllerBase):
         ff_effort = target.effort or 0.0
 
         return self.stiffness * error_pos + self.damping * error_vel + ff_effort
+    
+    def reset(self) -> None:
+        self._target = JointState(position=self.joint.position, velocity=0.0, effort=0.0)
 
     def reset(self) -> None:
         self._target = JointState(position=self.joint.position, velocity=0.0, effort=0.0)

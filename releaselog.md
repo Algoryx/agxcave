@@ -1,6 +1,7 @@
 # Releases
 0.1.16-SNAPSHOT:
-  - Add support for skybox in SceneDecorator
+  - Fix reset behaviour for `IdealPDJointController`: target init at current joint position with zero velocity and ff effort.
+  - Add support for skybox in `SceneDecorator`
   - Add terrain abstraction split between base, deformable, and rigid terrain implementations
   
 0.1.15:
