@@ -1,0 +1,489 @@
+import @"../resources/urdf/g1_29dof_rev_1_0.urdf" as humanoid.UnitreeG1
+
+const FootMaterial is Physics.Geometries.Material:
+    unique_name: "UnitreeG1.FootMaterial"
+const FloorMaterial is Physics.Geometries.Material
+
+FootFloorModel is Physics.Interactions.SurfaceContact.Model:
+    material_1: FootMaterial
+    material_2: FloorMaterial
+    tangential_restitution: 0.0
+    normal_restitution: 0.0
+    friction becomes Physics.Interactions.Dissipation.DryScaleBoxFriction:
+        coefficient: 0.6
+
+
+# Ground for debugging and testing (if file is opened standalone).
+# Needs to be activated in the scene near the bottom.
+GroundPlane is Physics3D.Bodies.RigidBody:
+    geometry is Physics3D.Geometries.Box:
+        size:
+            x: 20
+            y: 20
+            z: 0.05
+        material: FloorMaterial
+    is_dynamic: false
+    kinematics.local_transform.position.z: -0.787 # Debug ground offset: approximately foot-to-pelvis height.
+
+
+UnitreeG1Tool is humanoid.UnitreeG1:
+    urdf_package is Urdf.PackagePath:
+        name: "meshes"
+        path: @"../resources/meshes"
+
+    surface_contact_model is FootFloorModel
+    reference_body: pelvis
+
+    left_ankle_roll_link.contact_geometry.material: FootMaterial
+    right_ankle_roll_link.contact_geometry.material: FootMaterial
+    collision_group is Simulation.CollisionGroup:
+        systems: [this]
+
+    disable_collisions is Simulation.DisableCollisionPair:
+        group1: collision_group
+        group2: collision_group
+
+
+trait G1InitialJointStates:
+    left_hip_pitch_joint.initial_angle: -0.1
+    left_hip_roll_joint.initial_angle: 0.0
+    left_hip_yaw_joint.initial_angle: 0.0
+    left_knee_joint.initial_angle: 0.3
+    left_ankle_pitch_joint.initial_angle: -0.2
+    left_ankle_roll_joint.initial_angle: 0.0
+
+    right_hip_pitch_joint.initial_angle: -0.1
+    right_hip_roll_joint.initial_angle: 0.0
+    right_hip_yaw_joint.initial_angle: 0.0
+    right_knee_joint.initial_angle: 0.3
+    right_ankle_pitch_joint.initial_angle: -0.2
+    right_ankle_roll_joint.initial_angle: 0.0
+
+    waist_yaw_joint.initial_angle: 0.0
+    waist_roll_joint.initial_angle: 0.0
+    waist_pitch_joint.initial_angle: 0.0
+
+    left_shoulder_pitch_joint.initial_angle: 0.0
+    left_shoulder_roll_joint.initial_angle: 0.0
+    left_shoulder_yaw_joint.initial_angle: 0.0
+    left_elbow_joint.initial_angle: 1.2
+    left_wrist_roll_joint.initial_angle: 0.0
+    left_wrist_pitch_joint.initial_angle: 0.0
+    left_wrist_yaw_joint.initial_angle: 0.0
+
+    right_shoulder_pitch_joint.initial_angle: 0.0
+    right_shoulder_roll_joint.initial_angle: 0.0
+    right_shoulder_yaw_joint.initial_angle: 0.0
+    right_elbow_joint.initial_angle: 1.2
+    right_wrist_roll_joint.initial_angle: 0.0
+    right_wrist_pitch_joint.initial_angle: 0.0
+    right_wrist_yaw_joint.initial_angle: 0.0
+
+    # Enable joint angle outputs used by the RL observation and signal interfaces.
+
+    left_hip_pitch_joint.angle_output.enabled: true
+    left_hip_roll_joint.angle_output.enabled: true
+    left_hip_yaw_joint.angle_output.enabled: true
+    left_knee_joint.angle_output.enabled: true
+    left_ankle_pitch_joint.angle_output.enabled: true
+    left_ankle_roll_joint.angle_output.enabled: true
+
+    right_hip_pitch_joint.angle_output.enabled: true
+    right_hip_roll_joint.angle_output.enabled: true
+    right_hip_yaw_joint.angle_output.enabled: true
+    right_knee_joint.angle_output.enabled: true
+    right_ankle_pitch_joint.angle_output.enabled: true
+    right_ankle_roll_joint.angle_output.enabled: true
+
+    waist_yaw_joint.angle_output.enabled: true
+    waist_roll_joint.angle_output.enabled: true
+    waist_pitch_joint.angle_output.enabled: true
+
+    left_shoulder_pitch_joint.angle_output.enabled: true
+    left_shoulder_roll_joint.angle_output.enabled: true
+    left_shoulder_yaw_joint.angle_output.enabled: true
+    left_elbow_joint.angle_output.enabled: true
+    left_wrist_roll_joint.angle_output.enabled: true
+    left_wrist_pitch_joint.angle_output.enabled: true
+    left_wrist_yaw_joint.angle_output.enabled: true
+
+    right_shoulder_pitch_joint.angle_output.enabled: true
+    right_shoulder_roll_joint.angle_output.enabled: true
+    right_shoulder_yaw_joint.angle_output.enabled: true
+    right_elbow_joint.angle_output.enabled: true
+    right_wrist_roll_joint.angle_output.enabled: true
+    right_wrist_pitch_joint.angle_output.enabled: true
+    right_wrist_yaw_joint.angle_output.enabled: true
+
+    # Enable joint angular velocity outputs used by the RL observation interface.
+
+    left_hip_pitch_joint.angular_velocity_output.enabled: true
+    left_hip_roll_joint.angular_velocity_output.enabled: true
+    left_hip_yaw_joint.angular_velocity_output.enabled: true
+    left_knee_joint.angular_velocity_output.enabled: true
+    left_ankle_pitch_joint.angular_velocity_output.enabled: true
+    left_ankle_roll_joint.angular_velocity_output.enabled: true
+
+    right_hip_pitch_joint.angular_velocity_output.enabled: true
+    right_hip_roll_joint.angular_velocity_output.enabled: true
+    right_hip_yaw_joint.angular_velocity_output.enabled: true
+    right_knee_joint.angular_velocity_output.enabled: true
+    right_ankle_pitch_joint.angular_velocity_output.enabled: true
+    right_ankle_roll_joint.angular_velocity_output.enabled: true
+
+    waist_yaw_joint.angular_velocity_output.enabled: true
+    waist_roll_joint.angular_velocity_output.enabled: true
+    waist_pitch_joint.angular_velocity_output.enabled: true
+
+    left_shoulder_pitch_joint.angular_velocity_output.enabled: true
+    left_shoulder_roll_joint.angular_velocity_output.enabled: true
+    left_shoulder_yaw_joint.angular_velocity_output.enabled: true
+    left_elbow_joint.angular_velocity_output.enabled: true
+    left_wrist_roll_joint.angular_velocity_output.enabled: true
+    left_wrist_pitch_joint.angular_velocity_output.enabled: true
+    left_wrist_yaw_joint.angular_velocity_output.enabled: true
+
+    right_shoulder_pitch_joint.angular_velocity_output.enabled: true
+    right_shoulder_roll_joint.angular_velocity_output.enabled: true
+    right_shoulder_yaw_joint.angular_velocity_output.enabled: true
+    right_elbow_joint.angular_velocity_output.enabled: true
+    right_wrist_roll_joint.angular_velocity_output.enabled: true
+    right_wrist_pitch_joint.angular_velocity_output.enabled: true
+    right_wrist_yaw_joint.angular_velocity_output.enabled: true
+
+
+# Define separate control traits for velocity, torque, and position control.
+# Each trait upgrades the URDF actuators to the desired motor type and exposes cmd_* input signals.
+
+trait G1VelocityControl is G1InitialJointStates:
+
+    # Upgrade the blank actuators into rotational velocity motors.
+    left_hip_pitch_joint_actuator becomes Physics3D.Interactions.RotationalVelocityMotor
+    left_hip_roll_joint_actuator becomes Physics3D.Interactions.RotationalVelocityMotor
+    left_hip_yaw_joint_actuator becomes Physics3D.Interactions.RotationalVelocityMotor
+    left_knee_joint_actuator becomes Physics3D.Interactions.RotationalVelocityMotor
+    left_ankle_pitch_joint_actuator becomes Physics3D.Interactions.RotationalVelocityMotor
+    left_ankle_roll_joint_actuator becomes Physics3D.Interactions.RotationalVelocityMotor
+
+    right_hip_pitch_joint_actuator becomes Physics3D.Interactions.RotationalVelocityMotor
+    right_hip_roll_joint_actuator becomes Physics3D.Interactions.RotationalVelocityMotor
+    right_hip_yaw_joint_actuator becomes Physics3D.Interactions.RotationalVelocityMotor
+    right_knee_joint_actuator becomes Physics3D.Interactions.RotationalVelocityMotor
+    right_ankle_pitch_joint_actuator becomes Physics3D.Interactions.RotationalVelocityMotor
+    right_ankle_roll_joint_actuator becomes Physics3D.Interactions.RotationalVelocityMotor
+
+    waist_yaw_joint_actuator becomes Physics3D.Interactions.RotationalVelocityMotor
+    waist_roll_joint_actuator becomes Physics3D.Interactions.RotationalVelocityMotor
+    waist_pitch_joint_actuator becomes Physics3D.Interactions.RotationalVelocityMotor
+
+    left_shoulder_pitch_joint_actuator becomes Physics3D.Interactions.RotationalVelocityMotor
+    left_shoulder_roll_joint_actuator becomes Physics3D.Interactions.RotationalVelocityMotor
+    left_shoulder_yaw_joint_actuator becomes Physics3D.Interactions.RotationalVelocityMotor
+    left_elbow_joint_actuator becomes Physics3D.Interactions.RotationalVelocityMotor
+    left_wrist_roll_joint_actuator becomes Physics3D.Interactions.RotationalVelocityMotor
+    left_wrist_pitch_joint_actuator becomes Physics3D.Interactions.RotationalVelocityMotor
+    left_wrist_yaw_joint_actuator becomes Physics3D.Interactions.RotationalVelocityMotor
+
+    right_shoulder_pitch_joint_actuator becomes Physics3D.Interactions.RotationalVelocityMotor
+    right_shoulder_roll_joint_actuator becomes Physics3D.Interactions.RotationalVelocityMotor
+    right_shoulder_yaw_joint_actuator becomes Physics3D.Interactions.RotationalVelocityMotor
+    right_elbow_joint_actuator becomes Physics3D.Interactions.RotationalVelocityMotor
+    right_wrist_roll_joint_actuator becomes Physics3D.Interactions.RotationalVelocityMotor
+    right_wrist_pitch_joint_actuator becomes Physics3D.Interactions.RotationalVelocityMotor
+    right_wrist_yaw_joint_actuator becomes Physics3D.Interactions.RotationalVelocityMotor
+
+    # Expose velocity command input signals.
+    cmd_left_hip_pitch_vel is Physics.Signals.Input: left_hip_pitch_joint_actuator.target_angular_velocity_input
+    cmd_left_hip_roll_vel is Physics.Signals.Input: left_hip_roll_joint_actuator.target_angular_velocity_input
+    cmd_left_hip_yaw_vel is Physics.Signals.Input: left_hip_yaw_joint_actuator.target_angular_velocity_input
+    cmd_left_knee_vel is Physics.Signals.Input: left_knee_joint_actuator.target_angular_velocity_input
+    cmd_left_ankle_pitch_vel is Physics.Signals.Input: left_ankle_pitch_joint_actuator.target_angular_velocity_input
+    cmd_left_ankle_roll_vel is Physics.Signals.Input: left_ankle_roll_joint_actuator.target_angular_velocity_input
+
+    cmd_right_hip_pitch_vel is Physics.Signals.Input: right_hip_pitch_joint_actuator.target_angular_velocity_input
+    cmd_right_hip_roll_vel is Physics.Signals.Input: right_hip_roll_joint_actuator.target_angular_velocity_input
+    cmd_right_hip_yaw_vel is Physics.Signals.Input: right_hip_yaw_joint_actuator.target_angular_velocity_input
+    cmd_right_knee_vel is Physics.Signals.Input: right_knee_joint_actuator.target_angular_velocity_input
+    cmd_right_ankle_pitch_vel is Physics.Signals.Input: right_ankle_pitch_joint_actuator.target_angular_velocity_input
+    cmd_right_ankle_roll_vel is Physics.Signals.Input: right_ankle_roll_joint_actuator.target_angular_velocity_input
+
+    cmd_waist_yaw_vel is Physics.Signals.Input: waist_yaw_joint_actuator.target_angular_velocity_input
+    cmd_waist_roll_vel is Physics.Signals.Input: waist_roll_joint_actuator.target_angular_velocity_input
+    cmd_waist_pitch_vel is Physics.Signals.Input: waist_pitch_joint_actuator.target_angular_velocity_input
+
+    cmd_left_shoulder_pitch_vel is Physics.Signals.Input: left_shoulder_pitch_joint_actuator.target_angular_velocity_input
+    cmd_left_shoulder_roll_vel is Physics.Signals.Input: left_shoulder_roll_joint_actuator.target_angular_velocity_input
+    cmd_left_shoulder_yaw_vel is Physics.Signals.Input: left_shoulder_yaw_joint_actuator.target_angular_velocity_input
+    cmd_left_elbow_vel is Physics.Signals.Input: left_elbow_joint_actuator.target_angular_velocity_input
+    cmd_left_wrist_roll_vel is Physics.Signals.Input: left_wrist_roll_joint_actuator.target_angular_velocity_input
+    cmd_left_wrist_pitch_vel is Physics.Signals.Input: left_wrist_pitch_joint_actuator.target_angular_velocity_input
+    cmd_left_wrist_yaw_vel is Physics.Signals.Input: left_wrist_yaw_joint_actuator.target_angular_velocity_input
+
+    cmd_right_shoulder_pitch_vel is Physics.Signals.Input: right_shoulder_pitch_joint_actuator.target_angular_velocity_input
+    cmd_right_shoulder_roll_vel is Physics.Signals.Input: right_shoulder_roll_joint_actuator.target_angular_velocity_input
+    cmd_right_shoulder_yaw_vel is Physics.Signals.Input: right_shoulder_yaw_joint_actuator.target_angular_velocity_input
+    cmd_right_elbow_vel is Physics.Signals.Input: right_elbow_joint_actuator.target_angular_velocity_input
+    cmd_right_wrist_roll_vel is Physics.Signals.Input: right_wrist_roll_joint_actuator.target_angular_velocity_input
+    cmd_right_wrist_pitch_vel is Physics.Signals.Input: right_wrist_pitch_joint_actuator.target_angular_velocity_input
+    cmd_right_wrist_yaw_vel is Physics.Signals.Input: right_wrist_yaw_joint_actuator.target_angular_velocity_input
+
+trait G1TorqueControl is G1InitialJointStates:
+
+    # Upgrade the blank actuators into torque motors.
+    left_hip_pitch_joint_actuator becomes Physics3D.Interactions.TorqueMotor
+    left_hip_roll_joint_actuator becomes Physics3D.Interactions.TorqueMotor
+    left_hip_yaw_joint_actuator becomes Physics3D.Interactions.TorqueMotor
+    left_knee_joint_actuator becomes Physics3D.Interactions.TorqueMotor
+    left_ankle_pitch_joint_actuator becomes Physics3D.Interactions.TorqueMotor
+    left_ankle_roll_joint_actuator becomes Physics3D.Interactions.TorqueMotor
+
+    right_hip_pitch_joint_actuator becomes Physics3D.Interactions.TorqueMotor
+    right_hip_roll_joint_actuator becomes Physics3D.Interactions.TorqueMotor
+    right_hip_yaw_joint_actuator becomes Physics3D.Interactions.TorqueMotor
+    right_knee_joint_actuator becomes Physics3D.Interactions.TorqueMotor
+    right_ankle_pitch_joint_actuator becomes Physics3D.Interactions.TorqueMotor
+    right_ankle_roll_joint_actuator becomes Physics3D.Interactions.TorqueMotor
+
+    waist_yaw_joint_actuator becomes Physics3D.Interactions.TorqueMotor
+    waist_roll_joint_actuator becomes Physics3D.Interactions.TorqueMotor
+    waist_pitch_joint_actuator becomes Physics3D.Interactions.TorqueMotor
+
+    left_shoulder_pitch_joint_actuator becomes Physics3D.Interactions.TorqueMotor
+    left_shoulder_roll_joint_actuator becomes Physics3D.Interactions.TorqueMotor
+    left_shoulder_yaw_joint_actuator becomes Physics3D.Interactions.TorqueMotor
+    left_elbow_joint_actuator becomes Physics3D.Interactions.TorqueMotor
+    left_wrist_roll_joint_actuator becomes Physics3D.Interactions.TorqueMotor
+    left_wrist_pitch_joint_actuator becomes Physics3D.Interactions.TorqueMotor
+    left_wrist_yaw_joint_actuator becomes Physics3D.Interactions.TorqueMotor
+
+    right_shoulder_pitch_joint_actuator becomes Physics3D.Interactions.TorqueMotor
+    right_shoulder_roll_joint_actuator becomes Physics3D.Interactions.TorqueMotor
+    right_shoulder_yaw_joint_actuator becomes Physics3D.Interactions.TorqueMotor
+    right_elbow_joint_actuator becomes Physics3D.Interactions.TorqueMotor
+    right_wrist_roll_joint_actuator becomes Physics3D.Interactions.TorqueMotor
+    right_wrist_pitch_joint_actuator becomes Physics3D.Interactions.TorqueMotor
+    right_wrist_yaw_joint_actuator becomes Physics3D.Interactions.TorqueMotor
+
+
+trait G1PositionControl is G1InitialJointStates:
+    # Upgrade the blank actuators into torsion springs.
+    left_hip_pitch_joint_actuator becomes Physics3D.Interactions.TorsionSpring
+    left_hip_roll_joint_actuator becomes Physics3D.Interactions.TorsionSpring
+    left_hip_yaw_joint_actuator becomes Physics3D.Interactions.TorsionSpring
+    left_knee_joint_actuator becomes Physics3D.Interactions.TorsionSpring
+    left_ankle_pitch_joint_actuator becomes Physics3D.Interactions.TorsionSpring
+    left_ankle_roll_joint_actuator becomes Physics3D.Interactions.TorsionSpring
+
+    right_hip_pitch_joint_actuator becomes Physics3D.Interactions.TorsionSpring
+    right_hip_roll_joint_actuator becomes Physics3D.Interactions.TorsionSpring
+    right_hip_yaw_joint_actuator becomes Physics3D.Interactions.TorsionSpring
+    right_knee_joint_actuator becomes Physics3D.Interactions.TorsionSpring
+    right_ankle_pitch_joint_actuator becomes Physics3D.Interactions.TorsionSpring
+    right_ankle_roll_joint_actuator becomes Physics3D.Interactions.TorsionSpring
+
+    waist_yaw_joint_actuator becomes Physics3D.Interactions.TorsionSpring
+    waist_roll_joint_actuator becomes Physics3D.Interactions.TorsionSpring
+    waist_pitch_joint_actuator becomes Physics3D.Interactions.TorsionSpring
+
+    left_shoulder_pitch_joint_actuator becomes Physics3D.Interactions.TorsionSpring
+    left_shoulder_roll_joint_actuator becomes Physics3D.Interactions.TorsionSpring
+    left_shoulder_yaw_joint_actuator becomes Physics3D.Interactions.TorsionSpring
+    left_elbow_joint_actuator becomes Physics3D.Interactions.TorsionSpring
+    left_wrist_roll_joint_actuator becomes Physics3D.Interactions.TorsionSpring
+    left_wrist_pitch_joint_actuator becomes Physics3D.Interactions.TorsionSpring
+    left_wrist_yaw_joint_actuator becomes Physics3D.Interactions.TorsionSpring
+
+    right_shoulder_pitch_joint_actuator becomes Physics3D.Interactions.TorsionSpring
+    right_shoulder_roll_joint_actuator becomes Physics3D.Interactions.TorsionSpring
+    right_shoulder_yaw_joint_actuator becomes Physics3D.Interactions.TorsionSpring
+    right_elbow_joint_actuator becomes Physics3D.Interactions.TorsionSpring
+    right_wrist_roll_joint_actuator becomes Physics3D.Interactions.TorsionSpring
+    right_wrist_pitch_joint_actuator becomes Physics3D.Interactions.TorsionSpring
+    right_wrist_yaw_joint_actuator becomes Physics3D.Interactions.TorsionSpring
+
+    # Expose position command input signals.
+    cmd_left_hip_pitch_angle is Physics.Signals.Input: left_hip_pitch_joint_actuator.target_angle_input
+    cmd_left_hip_roll_angle is Physics.Signals.Input: left_hip_roll_joint_actuator.target_angle_input
+    cmd_left_hip_yaw_angle is Physics.Signals.Input: left_hip_yaw_joint_actuator.target_angle_input
+    cmd_left_knee_angle is Physics.Signals.Input: left_knee_joint_actuator.target_angle_input
+    cmd_left_ankle_pitch_angle is Physics.Signals.Input: left_ankle_pitch_joint_actuator.target_angle_input
+    cmd_left_ankle_roll_angle is Physics.Signals.Input: left_ankle_roll_joint_actuator.target_angle_input
+
+    cmd_right_hip_pitch_angle is Physics.Signals.Input: right_hip_pitch_joint_actuator.target_angle_input
+    cmd_right_hip_roll_angle is Physics.Signals.Input: right_hip_roll_joint_actuator.target_angle_input
+    cmd_right_hip_yaw_angle is Physics.Signals.Input: right_hip_yaw_joint_actuator.target_angle_input
+    cmd_right_knee_angle is Physics.Signals.Input: right_knee_joint_actuator.target_angle_input
+    cmd_right_ankle_pitch_angle is Physics.Signals.Input: right_ankle_pitch_joint_actuator.target_angle_input
+    cmd_right_ankle_roll_angle is Physics.Signals.Input: right_ankle_roll_joint_actuator.target_angle_input
+
+    cmd_waist_yaw_angle is Physics.Signals.Input: waist_yaw_joint_actuator.target_angle_input
+    cmd_waist_roll_angle is Physics.Signals.Input: waist_roll_joint_actuator.target_angle_input
+    cmd_waist_pitch_angle is Physics.Signals.Input: waist_pitch_joint_actuator.target_angle_input
+
+    cmd_left_shoulder_pitch_angle is Physics.Signals.Input: left_shoulder_pitch_joint_actuator.target_angle_input
+    cmd_left_shoulder_roll_angle is Physics.Signals.Input: left_shoulder_roll_joint_actuator.target_angle_input
+    cmd_left_shoulder_yaw_angle is Physics.Signals.Input: left_shoulder_yaw_joint_actuator.target_angle_input
+    cmd_left_elbow_angle is Physics.Signals.Input: left_elbow_joint_actuator.target_angle_input
+    cmd_left_wrist_roll_angle is Physics.Signals.Input: left_wrist_roll_joint_actuator.target_angle_input
+    cmd_left_wrist_pitch_angle is Physics.Signals.Input: left_wrist_pitch_joint_actuator.target_angle_input
+    cmd_left_wrist_yaw_angle is Physics.Signals.Input: left_wrist_yaw_joint_actuator.target_angle_input
+
+    cmd_right_shoulder_pitch_angle is Physics.Signals.Input: right_shoulder_pitch_joint_actuator.target_angle_input
+    cmd_right_shoulder_roll_angle is Physics.Signals.Input: right_shoulder_roll_joint_actuator.target_angle_input
+    cmd_right_shoulder_yaw_angle is Physics.Signals.Input: right_shoulder_yaw_joint_actuator.target_angle_input
+    cmd_right_elbow_angle is Physics.Signals.Input: right_elbow_joint_actuator.target_angle_input
+    cmd_right_wrist_roll_angle is Physics.Signals.Input: right_wrist_roll_joint_actuator.target_angle_input
+    cmd_right_wrist_pitch_angle is Physics.Signals.Input: right_wrist_pitch_joint_actuator.target_angle_input
+    cmd_right_wrist_yaw_angle is Physics.Signals.Input: right_wrist_yaw_joint_actuator.target_angle_input
+
+trait G1SignalInterfaceTrait:
+
+    # The signal interface is added at the scene level, so signals must use the composed unitreeG1 prefix.
+    rl_interface is Physics.Signals.SignalInterface:
+        enable: true
+
+        # ----------- OUTPUT signals ------------
+
+        # Joint positions (angles)
+        state_left_hip_pitch_angle is Physics.Signals.Output: unitreeG1.left_hip_pitch_joint.angle_output
+        state_left_hip_roll_angle  is Physics.Signals.Output: unitreeG1.left_hip_roll_joint.angle_output
+        state_left_hip_yaw_angle   is Physics.Signals.Output: unitreeG1.left_hip_yaw_joint.angle_output
+        state_left_knee_angle      is Physics.Signals.Output: unitreeG1.left_knee_joint.angle_output
+        state_left_ankle_pitch_angle is Physics.Signals.Output: unitreeG1.left_ankle_pitch_joint.angle_output
+        state_left_ankle_roll_angle  is Physics.Signals.Output: unitreeG1.left_ankle_roll_joint.angle_output
+
+        state_right_hip_pitch_angle is Physics.Signals.Output: unitreeG1.right_hip_pitch_joint.angle_output
+        state_right_hip_roll_angle  is Physics.Signals.Output: unitreeG1.right_hip_roll_joint.angle_output
+        state_right_hip_yaw_angle   is Physics.Signals.Output: unitreeG1.right_hip_yaw_joint.angle_output
+        state_right_knee_angle      is Physics.Signals.Output: unitreeG1.right_knee_joint.angle_output
+        state_right_ankle_pitch_angle is Physics.Signals.Output: unitreeG1.right_ankle_pitch_joint.angle_output
+        state_right_ankle_roll_angle  is Physics.Signals.Output: unitreeG1.right_ankle_roll_joint.angle_output
+
+        state_waist_yaw_angle   is Physics.Signals.Output: unitreeG1.waist_yaw_joint.angle_output
+        state_waist_roll_angle  is Physics.Signals.Output: unitreeG1.waist_roll_joint.angle_output
+        state_waist_pitch_angle is Physics.Signals.Output: unitreeG1.waist_pitch_joint.angle_output
+
+        state_left_shoulder_pitch_angle is Physics.Signals.Output: unitreeG1.left_shoulder_pitch_joint.angle_output
+        state_left_shoulder_roll_angle  is Physics.Signals.Output: unitreeG1.left_shoulder_roll_joint.angle_output
+        state_left_shoulder_yaw_angle   is Physics.Signals.Output: unitreeG1.left_shoulder_yaw_joint.angle_output
+        state_left_elbow_angle          is Physics.Signals.Output: unitreeG1.left_elbow_joint.angle_output
+        state_left_wrist_roll_angle     is Physics.Signals.Output: unitreeG1.left_wrist_roll_joint.angle_output
+        state_left_wrist_pitch_angle    is Physics.Signals.Output: unitreeG1.left_wrist_pitch_joint.angle_output
+        state_left_wrist_yaw_angle      is Physics.Signals.Output: unitreeG1.left_wrist_yaw_joint.angle_output
+
+        state_right_shoulder_pitch_angle is Physics.Signals.Output: unitreeG1.right_shoulder_pitch_joint.angle_output
+        state_right_shoulder_roll_angle  is Physics.Signals.Output: unitreeG1.right_shoulder_roll_joint.angle_output
+        state_right_shoulder_yaw_angle   is Physics.Signals.Output: unitreeG1.right_shoulder_yaw_joint.angle_output
+        state_right_elbow_angle          is Physics.Signals.Output: unitreeG1.right_elbow_joint.angle_output
+        state_right_wrist_roll_angle     is Physics.Signals.Output: unitreeG1.right_wrist_roll_joint.angle_output
+        state_right_wrist_pitch_angle    is Physics.Signals.Output: unitreeG1.right_wrist_pitch_joint.angle_output
+        state_right_wrist_yaw_angle      is Physics.Signals.Output: unitreeG1.right_wrist_yaw_joint.angle_output
+
+
+        # Joint angular velocities
+        state_left_hip_pitch_vel is Physics.Signals.Output: unitreeG1.left_hip_pitch_joint.angular_velocity_output
+        state_left_hip_roll_vel  is Physics.Signals.Output: unitreeG1.left_hip_roll_joint.angular_velocity_output
+        state_left_hip_yaw_vel   is Physics.Signals.Output: unitreeG1.left_hip_yaw_joint.angular_velocity_output
+        state_left_knee_vel      is Physics.Signals.Output: unitreeG1.left_knee_joint.angular_velocity_output
+        state_left_ankle_pitch_vel is Physics.Signals.Output: unitreeG1.left_ankle_pitch_joint.angular_velocity_output
+        state_left_ankle_roll_vel  is Physics.Signals.Output: unitreeG1.left_ankle_roll_joint.angular_velocity_output
+
+        state_right_hip_pitch_vel is Physics.Signals.Output: unitreeG1.right_hip_pitch_joint.angular_velocity_output
+        state_right_hip_roll_vel  is Physics.Signals.Output: unitreeG1.right_hip_roll_joint.angular_velocity_output
+        state_right_hip_yaw_vel   is Physics.Signals.Output: unitreeG1.right_hip_yaw_joint.angular_velocity_output
+        state_right_knee_vel      is Physics.Signals.Output: unitreeG1.right_knee_joint.angular_velocity_output
+        state_right_ankle_pitch_vel is Physics.Signals.Output: unitreeG1.right_ankle_pitch_joint.angular_velocity_output
+        state_right_ankle_roll_vel  is Physics.Signals.Output: unitreeG1.right_ankle_roll_joint.angular_velocity_output
+
+        state_waist_yaw_vel   is Physics.Signals.Output: unitreeG1.waist_yaw_joint.angular_velocity_output
+        state_waist_roll_vel  is Physics.Signals.Output: unitreeG1.waist_roll_joint.angular_velocity_output
+        state_waist_pitch_vel is Physics.Signals.Output: unitreeG1.waist_pitch_joint.angular_velocity_output
+
+        state_left_shoulder_pitch_vel is Physics.Signals.Output: unitreeG1.left_shoulder_pitch_joint.angular_velocity_output
+        state_left_shoulder_roll_vel  is Physics.Signals.Output: unitreeG1.left_shoulder_roll_joint.angular_velocity_output
+        state_left_shoulder_yaw_vel   is Physics.Signals.Output: unitreeG1.left_shoulder_yaw_joint.angular_velocity_output
+        state_left_elbow_vel          is Physics.Signals.Output: unitreeG1.left_elbow_joint.angular_velocity_output
+        state_left_wrist_roll_vel     is Physics.Signals.Output: unitreeG1.left_wrist_roll_joint.angular_velocity_output
+        state_left_wrist_pitch_vel    is Physics.Signals.Output: unitreeG1.left_wrist_pitch_joint.angular_velocity_output
+        state_left_wrist_yaw_vel      is Physics.Signals.Output: unitreeG1.left_wrist_yaw_joint.angular_velocity_output
+
+        state_right_shoulder_pitch_vel is Physics.Signals.Output: unitreeG1.right_shoulder_pitch_joint.angular_velocity_output
+        state_right_shoulder_roll_vel  is Physics.Signals.Output: unitreeG1.right_shoulder_roll_joint.angular_velocity_output
+        state_right_shoulder_yaw_vel   is Physics.Signals.Output: unitreeG1.right_shoulder_yaw_joint.angular_velocity_output
+        state_right_elbow_vel          is Physics.Signals.Output: unitreeG1.right_elbow_joint.angular_velocity_output
+        state_right_wrist_roll_vel     is Physics.Signals.Output: unitreeG1.right_wrist_roll_joint.angular_velocity_output
+        state_right_wrist_pitch_vel    is Physics.Signals.Output: unitreeG1.right_wrist_pitch_joint.angular_velocity_output
+        state_right_wrist_yaw_vel      is Physics.Signals.Output: unitreeG1.right_wrist_yaw_joint.angular_velocity_output
+
+        # ----------- INPUT signals ------------
+
+        # Expose torque command input signals.
+        cmd_left_hip_pitch_torque is Physics.Signals.Input: unitreeG1.left_hip_pitch_joint_actuator.torque_input
+        cmd_left_hip_roll_torque is Physics.Signals.Input: unitreeG1.left_hip_roll_joint_actuator.torque_input
+        cmd_left_hip_yaw_torque is Physics.Signals.Input: unitreeG1.left_hip_yaw_joint_actuator.torque_input
+        cmd_left_knee_torque is Physics.Signals.Input: unitreeG1.left_knee_joint_actuator.torque_input
+        cmd_left_ankle_pitch_torque is Physics.Signals.Input: unitreeG1.left_ankle_pitch_joint_actuator.torque_input
+        cmd_left_ankle_roll_torque is Physics.Signals.Input: unitreeG1.left_ankle_roll_joint_actuator.torque_input
+
+        cmd_right_hip_pitch_torque is Physics.Signals.Input: unitreeG1.right_hip_pitch_joint_actuator.torque_input
+        cmd_right_hip_roll_torque is Physics.Signals.Input: unitreeG1.right_hip_roll_joint_actuator.torque_input
+        cmd_right_hip_yaw_torque is Physics.Signals.Input: unitreeG1.right_hip_yaw_joint_actuator.torque_input
+        cmd_right_knee_torque is Physics.Signals.Input: unitreeG1.right_knee_joint_actuator.torque_input
+        cmd_right_ankle_pitch_torque is Physics.Signals.Input: unitreeG1.right_ankle_pitch_joint_actuator.torque_input
+        cmd_right_ankle_roll_torque is Physics.Signals.Input: unitreeG1.right_ankle_roll_joint_actuator.torque_input
+
+        cmd_waist_yaw_torque is Physics.Signals.Input: unitreeG1.waist_yaw_joint_actuator.torque_input
+        cmd_waist_roll_torque is Physics.Signals.Input: unitreeG1.waist_roll_joint_actuator.torque_input
+        cmd_waist_pitch_torque is Physics.Signals.Input: unitreeG1.waist_pitch_joint_actuator.torque_input
+
+        cmd_left_shoulder_pitch_torque is Physics.Signals.Input: unitreeG1.left_shoulder_pitch_joint_actuator.torque_input
+        cmd_left_shoulder_roll_torque is Physics.Signals.Input: unitreeG1.left_shoulder_roll_joint_actuator.torque_input
+        cmd_left_shoulder_yaw_torque is Physics.Signals.Input: unitreeG1.left_shoulder_yaw_joint_actuator.torque_input
+        cmd_left_elbow_torque is Physics.Signals.Input: unitreeG1.left_elbow_joint_actuator.torque_input
+        cmd_left_wrist_roll_torque is Physics.Signals.Input: unitreeG1.left_wrist_roll_joint_actuator.torque_input
+        cmd_left_wrist_pitch_torque is Physics.Signals.Input: unitreeG1.left_wrist_pitch_joint_actuator.torque_input
+        cmd_left_wrist_yaw_torque is Physics.Signals.Input: unitreeG1.left_wrist_yaw_joint_actuator.torque_input
+
+        cmd_right_shoulder_pitch_torque is Physics.Signals.Input: unitreeG1.right_shoulder_pitch_joint_actuator.torque_input
+        cmd_right_shoulder_roll_torque is Physics.Signals.Input: unitreeG1.right_shoulder_roll_joint_actuator.torque_input
+        cmd_right_shoulder_yaw_torque is Physics.Signals.Input: unitreeG1.right_shoulder_yaw_joint_actuator.torque_input
+        cmd_right_elbow_torque is Physics.Signals.Input: unitreeG1.right_elbow_joint_actuator.torque_input
+        cmd_right_wrist_roll_torque is Physics.Signals.Input: unitreeG1.right_wrist_roll_joint_actuator.torque_input
+        cmd_right_wrist_pitch_torque is Physics.Signals.Input: unitreeG1.right_wrist_pitch_joint_actuator.torque_input
+        cmd_right_wrist_yaw_torque is Physics.Signals.Input: unitreeG1.right_wrist_yaw_joint_actuator.torque_input
+
+
+# Build one robot variant per control mode so actuator definitions do not conflict.
+
+UnitreeG1ToolPositionControl is UnitreeG1Tool:
+    with G1PositionControl
+
+UnitreeG1ToolTorqueControl is UnitreeG1Tool:
+    with G1TorqueControl
+
+UnitreeG1ToolVelocityControl is UnitreeG1Tool:
+    with G1VelocityControl
+
+
+# Base scene used by the control-specific scene variants below.
+# The robot tool already owns the foot-floor contact model through surface_contact_model.
+# The OpenPLX ground can be uncommented for standalone debugging, but agxcave creates the training ground in locomotion_cfg.py.
+SceneUnitreeG1Tool is Physics3D.System:
+    unitreeG1 is UnitreeG1Tool
+    # ground is GroundPlane
+
+
+# Build one scene variant per control mode.
+# Only the torque-control scene is active for the RL task.
+
+SceneUnitreeG1ToolTorqueControl is SceneUnitreeG1Tool:
+    unitreeG1 becomes UnitreeG1ToolTorqueControl
+    with G1SignalInterfaceTrait
+
+# Uncomment these scene variants when debugging velocity or position control modes.
+
+# SceneUnitreeG1ToolVelocityControl is SceneUnitreeG1Tool:
+#     unitreeG1 becomes UnitreeG1ToolVelocityControl
+
+# SceneUnitreeG1ToolPositionControl is SceneUnitreeG1Tool:
+#     unitreeG1 becomes UnitreeG1ToolPositionControl
