@@ -31,7 +31,10 @@ from agxcave.agxenvs.scene.materials.contact_material_cfg import (
     AssetMaterialRef,
     ContactMaterialCfg,
     ContactMaterialParametersCfg,
+    TerrainMaterialRef,
 )
+from agxcave.agxenvs.terrains.artificial_terrains_cfg import AndFlatInCenterCfg, AndSetDifficulty, ExplicitFunctionCfg, LoadOrGenerateAndSetSlopeCfg
+from agxcave.agxenvs.terrains.terrain_model_cfg import RigidTerrainCfg
 
 
 @configclass
@@ -82,6 +85,40 @@ class SceneCfg(InteractiveSceneCfg):
             impact_compliance=0.0,
         ),
     )
+
+    # Rigid uneven terrain experiment setup. Uncomment this block and comment out the
+    # flat ground + foot_ground_cm block above to reproduce the uneven terrain tests.
+    #
+    # terrain = RigidTerrainCfg(
+    #     name="UnitreeH1.RigidSmoothDifficultyRampTerrain",
+    #     material_name="UnitreeH1.FloorMaterial",
+    #     num_elements_x=401,
+    #     num_elements_y=401,
+    #     element_size=0.075,
+    #     color=(0.58, 0.52, 0.42),
+    #     artificial_terrains_cfg=ExplicitFunctionCfg(
+    #         function=(
+    #             "(np.clip((np.sqrt(x**2+y**2)-1.0)/7.0, 0, 1))"
+    #             "*(0.08*np.sin(2*np.pi*x/2.5) + 0.06*np.sin(2*np.pi*y/2.0))"
+    #         )
+    #     ),
+    # )
+    #
+    # foot_ground_cm = ContactMaterialCfg(
+    #     entity1=AssetMaterialRef(asset_name="robot", material_name="UnitreeH1.FootMaterial"),
+    #     entity2=TerrainMaterialRef(variant="terrain"),
+    #     mode="create",
+    #     parameters=ContactMaterialParametersCfg(
+    #         damping=0.075,
+    #         youngs_modulus=2.0e8,
+    #         restitution=0.0,
+    #         tangential_restitution=0.0,
+    #         friction_coefficient=0.6,
+    #         surface_viscosity=1.0e-5,
+    #         use_contact_area_approach=False,
+    #         impact_compliance=0.0,
+    #     ),
+    # )
 
 
 @configclass

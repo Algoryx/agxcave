@@ -1,3 +1,4 @@
+import numpy as np
 import torch
 from agxcave.agxenvs.assets import Articulation
 from agxcave.agxenvs.manager_based_env import ManagerBasedEnv
@@ -5,14 +6,23 @@ from agxcave.agxenvs.managers.scene_entity_cfg import SceneEntityCfg
 
 
 def base_height(
-    env: ManagerBasedEnv, robot_cfg: SceneEntityCfg = SceneEntityCfg("robot"), limit: float = 0.6
+    env: ManagerBasedEnv,
+    robot_cfg: SceneEntityCfg = SceneEntityCfg("robot"),
+    limit: float = 0.6,
 ) -> torch.Tensor:
     """Terminate when the robot's base falls below the height threshold."""
 
     robot: Articulation = env.scene.assets[robot_cfg.name]
-    pelvis_z = robot.ref_body.getPosition().z()
+    pelvis_position = robot.ref_body.getPosition()
+    pelvis_z = pelvis_position.z()
+    ground_z = 0.0
 
-    has_fallen = pelvis_z < limit
+    if env.scene.terrain is not None:
+        pelvis_xy = np.array([pelvis_position.x(), pelvis_position.y()], dtype=np.float64)
+        ground_z = env.scene.terrain.get_height_at(pelvis_xy)
+
+    relative_height = pelvis_z - ground_z
+    has_fallen = relative_height < limit
 
     if has_fallen:
         env.extras["termination_reason"] = "fallen"

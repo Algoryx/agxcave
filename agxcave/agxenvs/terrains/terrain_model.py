@@ -9,6 +9,7 @@ import logging
 from typing import TYPE_CHECKING, ClassVar, Mapping
 import numpy as np
 import artificial_terrains as at
+from scipy.interpolate import RegularGridInterpolator
 
 import agx
 import agxCollide
@@ -40,6 +41,8 @@ class TerrainBase(ABC):
         self.cfg = cfg
         self.sim = simulation()
         self.np_rng = np.random.default_rng(cfg.seed)
+        self._terrain_heights: np.ndarray | None = None
+        self._height_interpolator: RegularGridInterpolator | None = None
 
     @abstractmethod
     def reset(self):
@@ -60,6 +63,11 @@ class TerrainBase(ABC):
     @property
     @abstractmethod
     def height_field(self) -> agxCollide.HeightField:
+        raise NotImplementedError
+
+    @property
+    @abstractmethod
+    def position_xy(self) -> np.ndarray:
         raise NotImplementedError
 
     @property
@@ -138,8 +146,38 @@ class TerrainBase(ABC):
     def set_heights(self, new_heights: np.ndarray):
         heights = self._create_heights_vector()
         np_heights = wrap_vector_as_numpy_array(heights, np.float64)
-        np_heights[:] = new_heights.ravel()
+        height_array = np.asarray(new_heights, dtype=np.float64).reshape(self.resolution)
+        np_heights[:] = height_array.ravel(order="F")
         self._set_heights_from_vector(heights)
+        self._terrain_heights = height_array.copy()
+        self._height_interpolator = None
+
+    @property
+    def height_interpolator(self) -> RegularGridInterpolator:
+        if self._height_interpolator is None:
+            sx, sy = self.size
+            rx, ry = self.resolution
+            x0 = np.linspace(-sx / 2.0, sx / 2.0, rx, dtype=np.float64)
+            y0 = np.linspace(-sy / 2.0, sy / 2.0, ry, dtype=np.float64)
+            if self._terrain_heights is None:
+                self._terrain_heights = np.zeros(self.resolution, dtype=np.float64)
+            self._height_interpolator = RegularGridInterpolator(
+                (x0, y0),
+                self._terrain_heights,
+                bounds_error=False,
+                fill_value=None,
+            )
+        return self._height_interpolator
+
+    def get_height_at(self, point: np.ndarray | agx.Vec3) -> float:
+        if hasattr(point, "x") and hasattr(point, "y"):
+            xy = np.array([point.x(), point.y()], dtype=np.float64)
+        else:
+            xy = np.asarray(point, dtype=np.float64)[..., :2]
+
+        local_xy = xy - self.position_xy
+        height = self.height_interpolator(local_xy)
+        return float(height.squeeze())
 
 
 class DeformableTerrain(TerrainBase):
@@ -242,6 +280,11 @@ class DeformableTerrain(TerrainBase):
     def height_field(self) -> agxCollide.HeightField:
         return self.terrain.getHeightField()
 
+    @property
+    def position_xy(self) -> np.ndarray:
+        position = self.terrain.getPosition()
+        return np.array([position.x(), position.y()], dtype=np.float64)
+
 
 class RigidTerrain(TerrainBase):
     cfg: RigidTerrainCfg
@@ -268,6 +311,11 @@ class RigidTerrain(TerrainBase):
     @property
     def height_field(self) -> agxCollide.HeightField:
         return self._height_field
+
+    @property
+    def position_xy(self) -> np.ndarray:
+        position = self._geometry.getPosition()
+        return np.array([position.x(), position.y()], dtype=np.float64)
 
     def _get_or_create_material(self) -> agx.Material:
         mm: agxSDK.MaterialManager = self.sim.getMaterialManager()
