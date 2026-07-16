@@ -35,6 +35,7 @@ from agxcave.agxenvs.scene.materials.contact_material_cfg import (
 )
 from agxcave.agxenvs.terrains.artificial_terrains_cfg import AndFlatInCenterCfg, AndSetDifficulty, ExplicitFunctionCfg, LoadOrGenerateAndSetSlopeCfg
 from agxcave.agxenvs.terrains.terrain_model_cfg import RigidTerrainCfg
+from agxcave.agxenvs.sensors import HeightScannerCfg
 
 
 @configclass
@@ -88,7 +89,7 @@ class SceneCfg(InteractiveSceneCfg):
 
     # Rigid uneven terrain experiment setup. Uncomment this block and comment out the
     # flat ground + foot_ground_cm block above to reproduce the uneven terrain tests.
-    #
+
     # terrain = RigidTerrainCfg(
     #     name="UnitreeH1.RigidSmoothDifficultyRampTerrain",
     #     material_name="UnitreeH1.FloorMaterial",
@@ -102,6 +103,12 @@ class SceneCfg(InteractiveSceneCfg):
     #             "*(0.08*np.sin(2*np.pi*x/2.5) + 0.06*np.sin(2*np.pi*y/2.0))"
     #         )
     #     ),
+    # )
+    #
+    # terrain_height_scanner = HeightScannerCfg(
+    #     update_terrain_heights_every="reset",
+    #     bounds_error=False,
+    #     fill_value=None,
     # )
     #
     # foot_ground_cm = ContactMaterialCfg(
@@ -398,6 +405,17 @@ class TerminationsCfg:
     base_height = TerminationTermCfg(
         func=terminations.base_height, time_out=False, params={"robot_cfg": SceneEntityCfg("robot"), "limit": 0.6}
     )
+    # Use this version when testing rigid uneven terrain with SceneCfg.terrain_height_scanner enabled:
+    #
+    # base_height = TerminationTermCfg(
+    #     func=terminations.base_height,
+    #     time_out=False,
+    #     params={
+    #         "robot_cfg": SceneEntityCfg("robot"),
+    #         "height_scanner_cfg": SceneEntityCfg("terrain_height_scanner"),
+    #         "limit": 0.6,
+    #     },
+    # )
 
     # 2. Time out (Max steps)
     max_steps = TerminationTermCfg(func=terminations.time_out, time_out=True, params={"limit": 2000})

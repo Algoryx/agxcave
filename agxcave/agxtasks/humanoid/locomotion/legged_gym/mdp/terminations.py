@@ -8,6 +8,7 @@ from agxcave.agxenvs.managers.scene_entity_cfg import SceneEntityCfg
 def base_height(
     env: ManagerBasedEnv,
     robot_cfg: SceneEntityCfg = SceneEntityCfg("robot"),
+    height_scanner_cfg: SceneEntityCfg | None = None,
     limit: float = 0.6,
 ) -> torch.Tensor:
     """Terminate when the robot's base falls below the height threshold."""
@@ -17,9 +18,10 @@ def base_height(
     pelvis_z = pelvis_position.z()
     ground_z = 0.0
 
-    if env.scene.terrain is not None:
+    if height_scanner_cfg is not None:
+        height_scanner = env.scene.sensors[height_scanner_cfg.name]
         pelvis_xy = np.array([pelvis_position.x(), pelvis_position.y()], dtype=np.float64)
-        ground_z = env.scene.terrain.get_height_at(pelvis_xy)
+        ground_z = height_scanner.get_height_from_point(pelvis_xy)
 
     relative_height = pelvis_z - ground_z
     has_fallen = relative_height < limit

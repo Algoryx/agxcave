@@ -50,9 +50,6 @@ class IdealPDJointController(JointControllerBase):
     def reset(self) -> None:
         self._target = JointState(position=self.joint.position, velocity=0.0, effort=0.0)
 
-    def reset(self) -> None:
-        self._target = JointState(position=self.joint.position, velocity=0.0, effort=0.0)
-
 
 class ImplicitJointController(JointControllerBase):
     """Drive AGX actuator targets directly using position/velocity/effort inputs."""
