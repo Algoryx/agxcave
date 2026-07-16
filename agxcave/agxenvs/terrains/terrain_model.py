@@ -9,7 +9,6 @@ import logging
 from typing import TYPE_CHECKING, ClassVar, Mapping
 import numpy as np
 import artificial_terrains as at
-from scipy.interpolate import RegularGridInterpolator
 
 import agx
 import agxCollide
@@ -41,8 +40,6 @@ class TerrainBase(ABC):
         self.cfg = cfg
         self.sim = simulation()
         self.np_rng = np.random.default_rng(cfg.seed)
-        self._terrain_heights: np.ndarray | None = None
-        self._height_interpolator: RegularGridInterpolator | None = None
 
     @abstractmethod
     def reset(self):
@@ -149,35 +146,6 @@ class TerrainBase(ABC):
         height_array = np.asarray(new_heights, dtype=np.float64).reshape(self.resolution)
         np_heights[:] = height_array.ravel(order="F")
         self._set_heights_from_vector(heights)
-        self._terrain_heights = height_array.copy()
-        self._height_interpolator = None
-
-    @property
-    def height_interpolator(self) -> RegularGridInterpolator:
-        if self._height_interpolator is None:
-            sx, sy = self.size
-            rx, ry = self.resolution
-            x0 = np.linspace(-sx / 2.0, sx / 2.0, rx, dtype=np.float64)
-            y0 = np.linspace(-sy / 2.0, sy / 2.0, ry, dtype=np.float64)
-            if self._terrain_heights is None:
-                self._terrain_heights = np.zeros(self.resolution, dtype=np.float64)
-            self._height_interpolator = RegularGridInterpolator(
-                (x0, y0),
-                self._terrain_heights,
-                bounds_error=False,
-                fill_value=None,
-            )
-        return self._height_interpolator
-
-    def get_height_at(self, point: np.ndarray | agx.Vec3) -> float:
-        if hasattr(point, "x") and hasattr(point, "y"):
-            xy = np.array([point.x(), point.y()], dtype=np.float64)
-        else:
-            xy = np.asarray(point, dtype=np.float64)[..., :2]
-
-        local_xy = xy - self.position_xy
-        height = self.height_interpolator(local_xy)
-        return float(height.squeeze())
 
 
 class DeformableTerrain(TerrainBase):
