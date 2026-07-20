@@ -115,22 +115,41 @@ class HeightScanner(Sensor):
     def _resolve_observer_frame(self) -> agx.ObserverFrame:
         cfg = self.cfg
         sim = simulation()
-        if cfg.origin_type == "observer":
-            assert cfg.origin_name is not None
-            return self._find_observerframe(cfg.origin_name)
 
         frame_name = cfg.name or f"height_scanner_frame_{self._instance_id}"
+        angle, axis = cfg.origin_rotation
+        q = agx.Quat(angle, agx.Vec3(*axis))
+        T_rel = agx.AffineMatrix4x4(q, agx.Vec3(*cfg.origin_offset))
+
+        def _make_observer(
+            name: str,
+            ref_body: agx.RigidBody | None,
+            T_local: agx.AffineMatrix4x4,
+        ) -> agx.ObserverFrame:
+            observer = agx.ObserverFrame(name, ref_body, T_local) if ref_body else agx.ObserverFrame()
+            if ref_body is None:
+                observer.setName(name)
+                observer.setLocalTransform(T_local)
+            sim.add(observer)
+            return observer
+
+        if cfg.origin_type == "observer":
+            assert cfg.origin_name is not None
+            src = self._find_observerframe(cfg.origin_name)
+            ref_body = src.getRigidBody()
+            # Transformation from origin body to reference frame.
+            T_body_to_ref = src.getLocalTransform()
+            return _make_observer(frame_name, ref_body, T_rel * T_body_to_ref)
+
         if cfg.origin_type == "body":
             assert cfg.origin_name is not None
             body: agx.RigidBody | None = sim.getRigidBody(cfg.origin_name)  # type: ignore
             if body is None:
                 raise RuntimeError(f"Rigid body '{cfg.origin_name}' not found")
-            return agx.ObserverFrame(frame_name, body, agx.AffineMatrix4x4())
+            return agx.ObserverFrame(frame_name, body, T_rel)
 
         if cfg.origin_type == "world":
-            frame = agx.ObserverFrame(frame_name)
-            sim.add(frame)
-            return frame
+            return _make_observer(frame_name, None, T_rel)
 
         raise RuntimeError(f"Unsupported origin type: {cfg.origin_type}")
 

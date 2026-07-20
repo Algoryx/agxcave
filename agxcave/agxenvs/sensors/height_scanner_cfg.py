@@ -20,6 +20,12 @@ class HeightScannerCfg(SensorCfg):
     # Required for "body" and "observer"; ignored for "world".
     origin_name: str | None = None
 
+    # translational offset from the origin frame
+    origin_offset: tuple[float, float, float] = (0, 0, 0)
+
+    # Rotation as angle-axis (angle in rad, (ax, ay, az))
+    origin_rotation: tuple[float, tuple[float, float, float]] = (0, (1, 0, 0))
+
     # grid size in meters: (length, width)
     size: Tuple[float, float] = MISSING
 
