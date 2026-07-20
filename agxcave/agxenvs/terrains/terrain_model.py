@@ -138,7 +138,8 @@ class TerrainBase(ABC):
     def set_heights(self, new_heights: np.ndarray):
         heights = self._create_heights_vector()
         np_heights = wrap_vector_as_numpy_array(heights, np.float64)
-        np_heights[:] = new_heights.ravel()
+        height_array = np.asarray(new_heights, dtype=np.float64).reshape(self.resolution)
+        np_heights[:] = height_array.ravel(order="F")
         self._set_heights_from_vector(heights)
 
 
@@ -162,6 +163,7 @@ class DeformableTerrain(TerrainBase):
             cfg.num_elements_x, cfg.num_elements_y, cfg.element_size, cfg.max_depth
         )
         self.terrain.setName(cfg.name)
+        self.height_field.getGeometry().setName(cfg.name)
         self.sim.add(self.terrain)
 
         # initialize and cache heights from func and load terrain material
