@@ -63,11 +63,6 @@ class TerrainBase(ABC):
         raise NotImplementedError
 
     @property
-    @abstractmethod
-    def position_xy(self) -> np.ndarray:
-        raise NotImplementedError
-
-    @property
     def resolution(self) -> tuple[int, int]:
         height_field = self.height_field
         return height_field.getResolutionX(), height_field.getResolutionY()
@@ -143,8 +138,7 @@ class TerrainBase(ABC):
     def set_heights(self, new_heights: np.ndarray):
         heights = self._create_heights_vector()
         np_heights = wrap_vector_as_numpy_array(heights, np.float64)
-        height_array = np.asarray(new_heights, dtype=np.float64).reshape(self.resolution)
-        np_heights[:] = height_array.ravel(order="F")
+        np_heights[:] = new_heights.ravel()
         self._set_heights_from_vector(heights)
 
 
@@ -248,11 +242,6 @@ class DeformableTerrain(TerrainBase):
     def height_field(self) -> agxCollide.HeightField:
         return self.terrain.getHeightField()
 
-    @property
-    def position_xy(self) -> np.ndarray:
-        position = self.terrain.getPosition()
-        return np.array([position.x(), position.y()], dtype=np.float64)
-
 
 class RigidTerrain(TerrainBase):
     cfg: RigidTerrainCfg
@@ -279,11 +268,6 @@ class RigidTerrain(TerrainBase):
     @property
     def height_field(self) -> agxCollide.HeightField:
         return self._height_field
-
-    @property
-    def position_xy(self) -> np.ndarray:
-        position = self._geometry.getPosition()
-        return np.array([position.x(), position.y()], dtype=np.float64)
 
     def _get_or_create_material(self) -> agx.Material:
         mm: agxSDK.MaterialManager = self.sim.getMaterialManager()

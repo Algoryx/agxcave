@@ -20,8 +20,6 @@ from agxPythonModules.utils.numpy_utils import wrap_vector_as_numpy_array
 from agxcave.agxenvs.sensors.sensor import Sensor
 
 if TYPE_CHECKING:
-    from agxcave.agxenvs.scene.interactive_scene import InteractiveScene
-
     from .height_scanner_cfg import HeightScannerCfg
 
 
@@ -37,14 +35,11 @@ class HeightScanner(Sensor):
     def __init__(self, cfg: HeightScannerCfg):
         self._instance_id = HeightScanner._instance_counter
         HeightScanner._instance_counter += 1
-        self._scene: InteractiveScene | None = None
         super().__init__(cfg)
-        self._observer_frame: agx.ObserverFrame | None = (
-            self._find_observerframe(cfg.frame_name) if cfg.frame_name is not None else None
-        )
+        self._observer_frame: agx.ObserverFrame = self._find_observerframe(cfg.frame_name)
         self._grid_points = self._setup_grid()
         self._interpolator: RegularGridInterpolator | None = None
-        self._terrain = None
+        self._terrain: agxTerrain.Terrain | None = None
         self._terrain_heights: np.ndarray | None = None
         self._debug_vis: bool = self.cfg.debug_vis
 
@@ -55,19 +50,11 @@ class HeightScanner(Sensor):
         else:
             self._relative_heights_frame = None
 
-    def bind_scene(self, scene: InteractiveScene) -> None:
-        self._scene = scene
-        self._terrain = None
-        self._terrain_heights = None
-        self._interpolator = None
-
     def _initialize_impl(self) -> None:
         return
 
     @property
     def data(self) -> np.ndarray:
-        if self._observer_frame is None or self._grid_points is None or self.cfg.shape is None:
-            raise RuntimeError("HeightScanner.data requires frame_name, size, and shape in HeightScannerCfg.")
 
         if self.cfg.update_terrain_heights_every == "step":
             self._terrain_heights = None
@@ -85,33 +72,24 @@ class HeightScanner(Sensor):
     @property
     def terrain(self):
         if self._terrain is None:
-            if self._scene is not None and self._scene.terrain is not None:
-                self._terrain = self._scene.terrain
-            else:
-                terrains = agxTerrain.Terrain.findAll(simulation())
-                if not terrains:
-                    raise RuntimeError("No terrain found in simulation")
-                self._terrain = terrains[0]
+            terrains = agxTerrain.Terrain.findAll(simulation())
+            terrain: agxTerrain.Terrain = terrains[0]
+            if terrain is None:
+                raise RuntimeError("No terrain found in simulation")
+            self._terrain = terrain
         return self._terrain
 
     @property
     def terrain_heights(self):
         if self._terrain_heights is None:
-            terrain = self.terrain
-            if isinstance(terrain, agxTerrain.Terrain):
-                self._terrain_heights = self._agx_terrain_heights(terrain)
-            else:
-                wrapped_terrain = getattr(terrain, "terrain", None)
-                if isinstance(wrapped_terrain, agxTerrain.Terrain):
-                    self._terrain_heights = self._agx_terrain_heights(wrapped_terrain)
-                else:
-                    self._terrain_heights = self._height_field_heights(terrain.height_field, self.terrain_resolution)
+            heights_vec = self.terrain.getResizedHeightField(1, 1)
+            sx, sy = self.terrain.getResolutionX(), self.terrain.getResolutionY()  # type: ignore
+            np_heights = wrap_vector_as_numpy_array(heights_vec, float).reshape((sx, sy), order="F")
+            self._terrain_heights = np_heights.copy()
         return self._terrain_heights
 
     @property
     def observer_frame(self):
-        if self._observer_frame is None:
-            raise RuntimeError("HeightScanner observer_frame requested, but frame_name is not configured.")
         return self._observer_frame
 
     def _find_observerframe(self, frame_name: str) -> agx.ObserverFrame:
@@ -123,11 +101,10 @@ class HeightScanner(Sensor):
     @property
     def interpolator(self):
         if self._interpolator is None:
-            sx, sy = self.terrain_size
-            rx, ry = self.terrain_resolution
-            px, py = self.terrain_position_xy
-            x0 = px + np.linspace(-sx / 2.0, sx / 2.0, rx, dtype=np.float64)
-            y0 = py + np.linspace(-sy / 2.0, sy / 2.0, ry, dtype=np.float64)
+            rx, ry = self.terrain_heights.shape
+            sx, sy = self.terrain.getSize().x(), self.terrain.getSize().y()  # type: ignore
+            x0 = np.linspace(-sx / 2.0, sx / 2.0, rx, dtype=np.float64)
+            y0 = np.linspace(-sy / 2.0, sy / 2.0, ry, dtype=np.float64)
 
             self._interpolator = RegularGridInterpolator(
                 (x0, y0),
@@ -142,33 +119,8 @@ class HeightScanner(Sensor):
 
     def reset(self) -> None:
         if self.cfg.update_terrain_heights_every == "reset":
+            self.interpolator.values = None
             self._terrain_heights = None
-            if self._interpolator is not None:
-                self._interpolator.values = None
-
-    @property
-    def terrain_position_xy(self) -> np.ndarray:
-        terrain = self.terrain
-        if hasattr(terrain, "position_xy"):
-            return np.asarray(terrain.position_xy, dtype=np.float64)
-
-        position = terrain.getPosition()
-        return np.array([position.x(), position.y()], dtype=np.float64)
-
-    @property
-    def terrain_resolution(self) -> tuple[int, int]:
-        terrain = self.terrain
-        if hasattr(terrain, "resolution"):
-            return terrain.resolution
-        return terrain.getResolutionX(), terrain.getResolutionY()
-
-    @property
-    def terrain_size(self) -> tuple[float, float]:
-        terrain = self.terrain
-        if hasattr(terrain, "size"):
-            return terrain.size
-        size = terrain.getSize()
-        return size.x(), size.y()
 
     @property
     def debug_vis(self) -> bool:
@@ -213,9 +165,6 @@ class HeightScanner(Sensor):
         """
         Sample the terrain at the rotated and translated grid points
         """
-        if self._grid_points is None or self.cfg.shape is None:
-            raise RuntimeError("HeightScanner.scan_heights requires size and shape in HeightScannerCfg.")
-
         R = self._rotmat(yaw)
         xy = (self._grid_points @ R.T) + np.array([translate.x(), translate.y()])
         heights = self.interpolator(xy)
@@ -255,9 +204,6 @@ class HeightScanner(Sensor):
         return float(height.squeeze())
 
     def _setup_grid(self):
-        if self.cfg.size is None or self.cfg.shape is None:
-            return None
-
         half_x = self.cfg.size[0] / 2
         half_y = self.cfg.size[1] / 2
         nx, ny = self.cfg.shape
@@ -307,38 +253,3 @@ class HeightScanner(Sensor):
         if root() is not None:
             vis = agxOSG.createVisual(assembly, root())
             agxOSG.setDiffuseColor(vis, agxRender.Color.Red())
-
-    @staticmethod
-    def _agx_terrain_heights(terrain: agxTerrain.Terrain) -> np.ndarray:
-        heights_vec = terrain.getResizedHeightField(1, 1)
-        sx, sy = terrain.getResolutionX(), terrain.getResolutionY()  # type: ignore
-        np_heights = wrap_vector_as_numpy_array(heights_vec, float).reshape((sx, sy), order="F")
-        return np_heights.copy()
-
-    @staticmethod
-    def _height_field_heights(
-        height_field: agxCollide.HeightField,
-        resolution: tuple[int, int],
-    ) -> np.ndarray:
-        for getter_name in ("getHeights", "getHeightField"):
-            get_heights = getattr(height_field, getter_name, None)
-            if get_heights is None:
-                continue
-
-            heights_vec = get_heights()
-            try:
-                np_heights = wrap_vector_as_numpy_array(heights_vec, float).reshape(resolution, order="F")
-            except Exception:
-                continue
-            return np_heights.copy()
-
-        get_height = getattr(height_field, "getHeight", None)
-        if get_height is None:
-            raise RuntimeError("HeightField does not expose getHeight(i, j); HeightScanner cannot sample it.")
-
-        nx, ny = resolution
-        heights = np.empty((nx, ny), dtype=np.float64)
-        for i in range(nx):
-            for j in range(ny):
-                heights[i, j] = float(get_height(i, j))
-        return heights

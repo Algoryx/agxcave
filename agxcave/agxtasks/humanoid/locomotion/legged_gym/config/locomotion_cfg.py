@@ -106,6 +106,11 @@ class SceneCfg(InteractiveSceneCfg):
     # )
     #
     # terrain_height_scanner = HeightScannerCfg(
+    #     height_field_geometry_name="UnitreeH1.RigidSmoothDifficultyRampTerrain",
+    #     origin_type="body",
+    #     origin_name=f"{UNITREE_H1_CFG.model_name}.{UNITREE_H1_CFG.reference_body_name}",
+    #     size=(0.0, 0.0),
+    #     shape=(1, 1),
     #     update_terrain_heights_every="reset",
     #     bounds_error=False,
     #     fill_value=None,
@@ -403,19 +408,15 @@ class TerminationsCfg:
 
     # 1. Base height threshold (Fallen)
     base_height = TerminationTermCfg(
-        func=terminations.base_height, time_out=False, params={"robot_cfg": SceneEntityCfg("robot"), "limit": 0.6}
+        func=terminations.base_height,
+        time_out=False,
+        params={
+            "robot_cfg": SceneEntityCfg("robot"),
+            "height_scanner_cfg": None,
+            "limit": 0.6,
+        },
     )
-    # Use this version when testing rigid uneven terrain with SceneCfg.terrain_height_scanner enabled:
-    #
-    # base_height = TerminationTermCfg(
-    #     func=terminations.base_height,
-    #     time_out=False,
-    #     params={
-    #         "robot_cfg": SceneEntityCfg("robot"),
-    #         "height_scanner_cfg": SceneEntityCfg("terrain_height_scanner"),
-    #         "limit": 0.6,
-    #     },
-    # )
+    # For rigid uneven terrain tests, set height_scanner_cfg=SceneEntityCfg("terrain_height_scanner").
 
     # 2. Time out (Max steps)
     max_steps = TerminationTermCfg(func=terminations.time_out, time_out=True, params={"limit": 2000})

@@ -4,8 +4,6 @@ from abc import ABC, abstractmethod
 from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:  # avoid circular import at runtime
-    from agxcave.agxenvs.scene.interactive_scene import InteractiveScene
-
     from .sensor_cfg import SensorCfg
 
 
@@ -31,9 +29,6 @@ class Sensor(ABC):
 
     # optional per-step hook – scene.update(dt) may call this
     def update(self, dt: float = 0.0):
-        pass
-
-    def bind_scene(self, scene: InteractiveScene) -> None:
         pass
 
     @property

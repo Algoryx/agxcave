@@ -101,7 +101,6 @@ class InteractiveScene:
             if isinstance(value, SensorCfg):
                 sensor_cls = value.class_type
                 sensor = sensor_cls(value)
-                sensor.bind_scene(self)
                 self.sensors[name] = sensor
                 continue
 

@@ -1,8 +1,8 @@
 # Viktor Wiberg | viktor.wiberg@algoryx.com
 
-from typing import Literal, Tuple
+from typing import Tuple, Literal
 
-from agxcave.agxenvs.utils.configclass import configclass
+from agxcave.agxenvs.utils.configclass import MISSING, configclass
 from agxcave.agxenvs.sensors import SensorCfg
 from .height_scanner import HeightScanner
 
@@ -12,13 +12,13 @@ class HeightScannerCfg(SensorCfg):
     class_type: type = HeightScanner
 
     # Name of the reference frame (must exist in simulation)
-    frame_name: str | None = None
+    frame_name: str = MISSING
 
     # grid size in meters: (length, width)
-    size: Tuple[float, float] | None = None
+    size: Tuple[float, float] = MISSING
 
     # number of points (length, width)
-    shape: Tuple[int, int] | None = None
+    shape: Tuple[int, int] = MISSING
 
     # offset position (length, width)
     offset: Tuple[float, float] = (0.0, 0.0)
@@ -43,7 +43,7 @@ class HeightScannerCfg(SensorCfg):
     debug_vis: bool = False
 
     # If points are to be given relative the height of the reference_frame
-    relative_heights_frame_name: str | None = None
+    relative_heights_frame_name: str = None
 
     # Offset to use
     heights_offset: float = 0.0
