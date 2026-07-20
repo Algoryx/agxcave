@@ -13,9 +13,7 @@ import agxSDK
 import agxUtil
 import agxOSG
 import agxRender
-import agxTerrain
 from agxPythonModules.utils.environment import simulation, root
-from agxPythonModules.utils.numpy_utils import wrap_vector_as_numpy_array
 
 from agxcave.agxenvs.sensors.sensor import Sensor
 
@@ -36,10 +34,11 @@ class HeightScanner(Sensor):
         self._instance_id = HeightScanner._instance_counter
         HeightScanner._instance_counter += 1
         super().__init__(cfg)
-        self._observer_frame: agx.ObserverFrame = self._find_observerframe(cfg.frame_name)
+        self._observer_frame: agx.ObserverFrame = self._resolve_observer_frame()
         self._grid_points = self._setup_grid()
         self._interpolator: RegularGridInterpolator | None = None
-        self._terrain: agxTerrain.Terrain | None = None
+        self._height_field_geometry: agxCollide.Geometry | None = None
+        self._height_field: agxCollide.HeightField | None = None
         self._terrain_heights: np.ndarray | None = None
         self._debug_vis: bool = self.cfg.debug_vis
 
@@ -70,27 +69,70 @@ class HeightScanner(Sensor):
         return heights
 
     @property
-    def terrain(self):
-        if self._terrain is None:
-            terrains = agxTerrain.Terrain.findAll(simulation())
-            terrain: agxTerrain.Terrain = terrains[0]
-            if terrain is None:
-                raise RuntimeError("No terrain found in simulation")
-            self._terrain = terrain
-        return self._terrain
+    def height_field_geometry(self) -> agxCollide.Geometry:
+        if self._height_field_geometry is None:
+            geometry = simulation().getGeometry(self.cfg.height_field_geometry_name)  # type: ignore
+            if geometry is None:
+                raise RuntimeError(
+                    "HeightScanner could not find heightfield geometry "
+                    f"{self.cfg.height_field_geometry_name!r} in the simulation."
+                )
+            self._height_field_geometry = geometry
+        return self._height_field_geometry
+
+    @property
+    def height_field(self) -> agxCollide.HeightField:
+        if self._height_field is None:
+            height_fields = []
+            for shape in self.height_field_geometry.getShapes():  # type: ignore
+                height_field = shape.asHeightField()
+                if height_field is not None:
+                    height_fields.append(height_field)
+
+            if not height_fields:
+                raise RuntimeError(
+                    "HeightScanner geometry "
+                    f"{self.cfg.height_field_geometry_name!r} does not contain an agxCollide.HeightField."
+                )
+            if len(height_fields) > 1:
+                raise RuntimeError(
+                    "HeightScanner geometry "
+                    f"{self.cfg.height_field_geometry_name!r} contains multiple height fields."
+                )
+            self._height_field = height_fields[0]
+        return self._height_field
 
     @property
     def terrain_heights(self):
         if self._terrain_heights is None:
-            heights_vec = self.terrain.getResizedHeightField(1, 1)
-            sx, sy = self.terrain.getResolutionX(), self.terrain.getResolutionY()  # type: ignore
-            np_heights = wrap_vector_as_numpy_array(heights_vec, float).reshape((sx, sy), order="F")
-            self._terrain_heights = np_heights.copy()
+            self._terrain_heights = self._height_field_heights(self.height_field)
         return self._terrain_heights
 
     @property
     def observer_frame(self):
         return self._observer_frame
+
+    def _resolve_observer_frame(self) -> agx.ObserverFrame:
+        cfg = self.cfg
+        sim = simulation()
+        if cfg.origin_type == "observer":
+            assert cfg.origin_name is not None
+            return self._find_observerframe(cfg.origin_name)
+
+        frame_name = cfg.name or f"height_scanner_frame_{self._instance_id}"
+        if cfg.origin_type == "body":
+            assert cfg.origin_name is not None
+            body: agx.RigidBody | None = sim.getRigidBody(cfg.origin_name)  # type: ignore
+            if body is None:
+                raise RuntimeError(f"Rigid body '{cfg.origin_name}' not found")
+            return agx.ObserverFrame(frame_name, body, agx.AffineMatrix4x4())
+
+        if cfg.origin_type == "world":
+            frame = agx.ObserverFrame(frame_name)
+            sim.add(frame)
+            return frame
+
+        raise RuntimeError(f"Unsupported origin type: {cfg.origin_type}")
 
     def _find_observerframe(self, frame_name: str) -> agx.ObserverFrame:
         frame: agx.ObserverFrame | None = simulation().getObserverFrame(frame_name)  # type: ignore
@@ -102,9 +144,12 @@ class HeightScanner(Sensor):
     def interpolator(self):
         if self._interpolator is None:
             rx, ry = self.terrain_heights.shape
-            sx, sy = self.terrain.getSize().x(), self.terrain.getSize().y()  # type: ignore
-            x0 = np.linspace(-sx / 2.0, sx / 2.0, rx, dtype=np.float64)
-            y0 = np.linspace(-sy / 2.0, sy / 2.0, ry, dtype=np.float64)
+            height_field_size = self.height_field.getSize()
+            sx, sy = height_field_size.x(), height_field_size.y()
+            position = self.height_field_geometry.getPosition()
+            px, py = position.x(), position.y()
+            x0 = px + np.linspace(-sx / 2.0, sx / 2.0, rx, dtype=np.float64)
+            y0 = py + np.linspace(-sy / 2.0, sy / 2.0, ry, dtype=np.float64)
 
             self._interpolator = RegularGridInterpolator(
                 (x0, y0),
@@ -119,8 +164,9 @@ class HeightScanner(Sensor):
 
     def reset(self) -> None:
         if self.cfg.update_terrain_heights_every == "reset":
-            self.interpolator.values = None
             self._terrain_heights = None
+            if self._interpolator is not None:
+                self._interpolator.values = None
 
     @property
     def debug_vis(self) -> bool:
@@ -253,3 +299,12 @@ class HeightScanner(Sensor):
         if root() is not None:
             vis = agxOSG.createVisual(assembly, root())
             agxOSG.setDiffuseColor(vis, agxRender.Color.Red())
+
+    @staticmethod
+    def _height_field_heights(height_field: agxCollide.HeightField) -> np.ndarray:
+        nx, ny = height_field.getResolutionX(), height_field.getResolutionY()
+        heights = np.empty((nx, ny), dtype=np.float64)
+        for i in range(nx):
+            for j in range(ny):
+                heights[i, j] = float(height_field.getHeight(i, j))
+        return heights

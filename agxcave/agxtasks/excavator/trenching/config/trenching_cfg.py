@@ -72,7 +72,8 @@ class SceneCfg(InteractiveSceneCfg):
         regenerate_each_episode=True,
     )
     scanner = HeightScannerCfg(
-        frame_name=bucket_edge_frame_name(KOMATSU_EXCAVATOR_CFG),
+        height_field_geometry_name="Terrain",
+        origin_name=bucket_edge_frame_name(KOMATSU_EXCAVATOR_CFG),
         size=(1.0, 0.0),
         shape=(5, 1),
         offset=(-0.5, 0),
@@ -87,7 +88,8 @@ class SceneCfg(InteractiveSceneCfg):
 
     # height scanner from base,
     scanner2 = HeightScannerCfg(
-        frame_name=base_observer_name(KOMATSU_EXCAVATOR_CFG),
+        height_field_geometry_name="Terrain",
+        origin_name=base_observer_name(KOMATSU_EXCAVATOR_CFG),
         size=(-5.0, 0.0),
         shape=(10, 1),
         offset=(5, 0),
