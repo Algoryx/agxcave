@@ -59,7 +59,9 @@ def make_franka_cfg(model_name: PandaControlModels) -> ArticulationCfg:
             "panda_finger_joint1": ImplicitJointControllerCfg(stiffness=1e6, damping=1e5),
             "panda_finger_joint2": MimicJointControllerCfg(mimic="panda_finger_joint1"),
         },
-        kinematic_chain=KinematicChainCfg(base_body="panda_link0", end_body="panda_hand"),
+        kinematic_chains={
+            "default": KinematicChainCfg(base_body="panda_link0", end_body="panda_hand"),
+        },
     )
 
 

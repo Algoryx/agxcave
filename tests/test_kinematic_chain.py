@@ -9,6 +9,7 @@ from agxcave.agxenvs.assets.articulation import Articulation
 from agxcave.agxenvs.assets.Franka.franka import FRANKA_PANDA_CFG
 from agxcave.agxenvs.assets.asset_cfg import AssetBaseCfg
 from agxcave.agxenvs.assets.kinematic_chain import KinematicChain
+from agxcave.agxenvs.assets.kinematic_chain_cfg import KinematicChainCfg
 from agxcave.agxenvs.scene import InteractiveScene, InteractiveSceneCfg
 from agxcave.agxenvs.utils.configclass import configclass
 
@@ -18,9 +19,26 @@ class _SceneCfg(InteractiveSceneCfg):
     robot: AssetBaseCfg = FRANKA_PANDA_CFG
 
 
+@configclass
+class _MultiChainSceneCfg(InteractiveSceneCfg):
+    robot: AssetBaseCfg = FRANKA_PANDA_CFG.replace(
+        kinematic_chains={
+            "primary": KinematicChainCfg(base_body="panda_link0", end_body="panda_hand"),
+            "secondary": KinematicChainCfg(base_body="panda_link0", end_body="panda_hand"),
+        },
+    )
+
+
 @pytest.fixture()
 def panda_scene(sim_ctx):
     scene = InteractiveScene(cfg=_SceneCfg(), sim_ctx=sim_ctx)
+    scene.reset()
+    return scene
+
+
+@pytest.fixture()
+def multi_chain_panda_scene(sim_ctx):
+    scene = InteractiveScene(cfg=_MultiChainSceneCfg(), sim_ctx=sim_ctx)
     scene.reset()
     return scene
 
@@ -60,10 +78,29 @@ def test_articulation_kinematic_chain_property_exposes_configured_chain(panda_sc
 
 def test_articulation_kinematic_chain_property_raises_when_missing():
     robot = object.__new__(Articulation)
-    robot._kinematic_chain = None
+    robot._kinematic_chains = {}
 
-    with pytest.raises(RuntimeError, match="does not have a kinematic chain configured"):
+    with pytest.raises(RuntimeError, match="does not have a default kinematic chain configured"):
         _ = robot.kinematic_chain
+
+
+def test_articulation_kinematic_chains_exposes_named_chains(multi_chain_panda_scene):
+    robot = multi_chain_panda_scene.assets["robot"]
+
+    primary = robot.kinematic_chains["primary"]
+    secondary = robot.kinematic_chains["secondary"]
+
+    assert isinstance(primary, KinematicChain)
+    assert isinstance(secondary, KinematicChain)
+    assert primary is not secondary
+
+
+def test_articulation_kinematic_chains_raises_for_missing_name():
+    robot = object.__new__(Articulation)
+    robot._kinematic_chains = {}
+
+    with pytest.raises(KeyError, match="left_arm"):
+        _ = robot.kinematic_chains["left_arm"]
 
 
 def test_kinematic_chain_fk_world_matches_panda_ee_frame(panda_scene):

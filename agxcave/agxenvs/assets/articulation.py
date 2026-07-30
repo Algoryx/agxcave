@@ -44,7 +44,7 @@ class Articulation(AssetBase):
     _materials: dict[str, agx.Material]
     _body_transforms: list
     _assembly_transform: agx.AffineMatrix4x4
-    _kinematic_chain: KinematicChain | None
+    _kinematic_chains: dict[str, KinematicChain]
 
     def __init__(self, cfg: ArticulationCfg):
         super().__init__(cfg)
@@ -61,9 +61,9 @@ class Articulation(AssetBase):
         # Joint interface handles all the actuated joints and their signals
         self.joint_interface = JointInterface(self)
 
-        self._kinematic_chain = None
-        if cfg.kinematic_chain is not None:
-            self._kinematic_chain = KinematicChain(self, cfg.kinematic_chain)
+        self._kinematic_chains = {
+            name: KinematicChain(self, chain_cfg) for name, chain_cfg in cfg.kinematic_chains.items()
+        }
 
         # Cache constraints, bodies and transforms
         self._bodies = self._collect_bodies()
@@ -109,9 +109,16 @@ class Articulation(AssetBase):
 
     @property
     def kinematic_chain(self) -> KinematicChain:
-        if self._kinematic_chain is None:
-            raise RuntimeError("Articulation does not have a kinematic chain configured.")
-        return self._kinematic_chain
+        """Return the named ``'default'`` chain for existing single-chain callers."""
+        try:
+            return self._kinematic_chains["default"]
+        except KeyError as error:
+            raise RuntimeError("Articulation does not have a default kinematic chain configured.") from error
+
+    @property
+    def kinematic_chains(self) -> dict[str, KinematicChain]:
+        """Named kinematic chains configured for this articulation."""
+        return self._kinematic_chains
 
     def get_rigid_body(self, name: str) -> agx.RigidBody:
         """

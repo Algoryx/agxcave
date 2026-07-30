@@ -29,10 +29,12 @@ class KinematicChain:
 
         .. code-block:: python
 
-            kinematic_chain = KinematicChainCfg(
-                base_body="panda_link0",
-                end_body="panda_hand",
-            )
+            kinematic_chains = {
+                "default": KinematicChainCfg(
+                    base_body="panda_link0",
+                    end_body="panda_hand",
+                ),
+            }
 
         Access the underlying AGX chain through :attr:`chain`.
     """
