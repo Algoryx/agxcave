@@ -336,7 +336,11 @@ trait G1PositionControl is G1InitialJointStates:
     cmd_right_wrist_pitch_angle is Physics.Signals.Input: right_wrist_pitch_joint_actuator.target_angle_input
     cmd_right_wrist_yaw_angle is Physics.Signals.Input: right_wrist_yaw_joint_actuator.target_angle_input
 
-trait G1SignalInterfaceTrait:
+# Keep signal interfaces specific to the active control model.
+# TorqueControl actuators expose torque_input, PositionControl actuators expose
+# target_angle_input, and VelocityControl actuators expose target_angular_velocity_input.
+# If the scene switches control model, the command aliases below must switch too.
+trait G1PositionSignalInterfaceTrait:
 
     # The signal interface is added at the scene level, so signals must use the composed unitreeG1 prefix.
     rl_interface is Physics.Signals.SignalInterface:
@@ -417,40 +421,40 @@ trait G1SignalInterfaceTrait:
 
         # ----------- INPUT signals ------------
 
-        # Expose torque command input signals.
-        cmd_left_hip_pitch_torque is Physics.Signals.Input: unitreeG1.left_hip_pitch_joint_actuator.torque_input
-        cmd_left_hip_roll_torque is Physics.Signals.Input: unitreeG1.left_hip_roll_joint_actuator.torque_input
-        cmd_left_hip_yaw_torque is Physics.Signals.Input: unitreeG1.left_hip_yaw_joint_actuator.torque_input
-        cmd_left_knee_torque is Physics.Signals.Input: unitreeG1.left_knee_joint_actuator.torque_input
-        cmd_left_ankle_pitch_torque is Physics.Signals.Input: unitreeG1.left_ankle_pitch_joint_actuator.torque_input
-        cmd_left_ankle_roll_torque is Physics.Signals.Input: unitreeG1.left_ankle_roll_joint_actuator.torque_input
+        # Expose position command input signals.
+        cmd_left_hip_pitch_angle is Physics.Signals.Input: unitreeG1.left_hip_pitch_joint_actuator.target_angle_input
+        cmd_left_hip_roll_angle is Physics.Signals.Input: unitreeG1.left_hip_roll_joint_actuator.target_angle_input
+        cmd_left_hip_yaw_angle is Physics.Signals.Input: unitreeG1.left_hip_yaw_joint_actuator.target_angle_input
+        cmd_left_knee_angle is Physics.Signals.Input: unitreeG1.left_knee_joint_actuator.target_angle_input
+        cmd_left_ankle_pitch_angle is Physics.Signals.Input: unitreeG1.left_ankle_pitch_joint_actuator.target_angle_input
+        cmd_left_ankle_roll_angle is Physics.Signals.Input: unitreeG1.left_ankle_roll_joint_actuator.target_angle_input
 
-        cmd_right_hip_pitch_torque is Physics.Signals.Input: unitreeG1.right_hip_pitch_joint_actuator.torque_input
-        cmd_right_hip_roll_torque is Physics.Signals.Input: unitreeG1.right_hip_roll_joint_actuator.torque_input
-        cmd_right_hip_yaw_torque is Physics.Signals.Input: unitreeG1.right_hip_yaw_joint_actuator.torque_input
-        cmd_right_knee_torque is Physics.Signals.Input: unitreeG1.right_knee_joint_actuator.torque_input
-        cmd_right_ankle_pitch_torque is Physics.Signals.Input: unitreeG1.right_ankle_pitch_joint_actuator.torque_input
-        cmd_right_ankle_roll_torque is Physics.Signals.Input: unitreeG1.right_ankle_roll_joint_actuator.torque_input
+        cmd_right_hip_pitch_angle is Physics.Signals.Input: unitreeG1.right_hip_pitch_joint_actuator.target_angle_input
+        cmd_right_hip_roll_angle is Physics.Signals.Input: unitreeG1.right_hip_roll_joint_actuator.target_angle_input
+        cmd_right_hip_yaw_angle is Physics.Signals.Input: unitreeG1.right_hip_yaw_joint_actuator.target_angle_input
+        cmd_right_knee_angle is Physics.Signals.Input: unitreeG1.right_knee_joint_actuator.target_angle_input
+        cmd_right_ankle_pitch_angle is Physics.Signals.Input: unitreeG1.right_ankle_pitch_joint_actuator.target_angle_input
+        cmd_right_ankle_roll_angle is Physics.Signals.Input: unitreeG1.right_ankle_roll_joint_actuator.target_angle_input
 
-        cmd_waist_yaw_torque is Physics.Signals.Input: unitreeG1.waist_yaw_joint_actuator.torque_input
-        cmd_waist_roll_torque is Physics.Signals.Input: unitreeG1.waist_roll_joint_actuator.torque_input
-        cmd_waist_pitch_torque is Physics.Signals.Input: unitreeG1.waist_pitch_joint_actuator.torque_input
+        cmd_waist_yaw_angle is Physics.Signals.Input: unitreeG1.waist_yaw_joint_actuator.target_angle_input
+        cmd_waist_roll_angle is Physics.Signals.Input: unitreeG1.waist_roll_joint_actuator.target_angle_input
+        cmd_waist_pitch_angle is Physics.Signals.Input: unitreeG1.waist_pitch_joint_actuator.target_angle_input
 
-        cmd_left_shoulder_pitch_torque is Physics.Signals.Input: unitreeG1.left_shoulder_pitch_joint_actuator.torque_input
-        cmd_left_shoulder_roll_torque is Physics.Signals.Input: unitreeG1.left_shoulder_roll_joint_actuator.torque_input
-        cmd_left_shoulder_yaw_torque is Physics.Signals.Input: unitreeG1.left_shoulder_yaw_joint_actuator.torque_input
-        cmd_left_elbow_torque is Physics.Signals.Input: unitreeG1.left_elbow_joint_actuator.torque_input
-        cmd_left_wrist_roll_torque is Physics.Signals.Input: unitreeG1.left_wrist_roll_joint_actuator.torque_input
-        cmd_left_wrist_pitch_torque is Physics.Signals.Input: unitreeG1.left_wrist_pitch_joint_actuator.torque_input
-        cmd_left_wrist_yaw_torque is Physics.Signals.Input: unitreeG1.left_wrist_yaw_joint_actuator.torque_input
+        cmd_left_shoulder_pitch_angle is Physics.Signals.Input: unitreeG1.left_shoulder_pitch_joint_actuator.target_angle_input
+        cmd_left_shoulder_roll_angle is Physics.Signals.Input: unitreeG1.left_shoulder_roll_joint_actuator.target_angle_input
+        cmd_left_shoulder_yaw_angle is Physics.Signals.Input: unitreeG1.left_shoulder_yaw_joint_actuator.target_angle_input
+        cmd_left_elbow_angle is Physics.Signals.Input: unitreeG1.left_elbow_joint_actuator.target_angle_input
+        cmd_left_wrist_roll_angle is Physics.Signals.Input: unitreeG1.left_wrist_roll_joint_actuator.target_angle_input
+        cmd_left_wrist_pitch_angle is Physics.Signals.Input: unitreeG1.left_wrist_pitch_joint_actuator.target_angle_input
+        cmd_left_wrist_yaw_angle is Physics.Signals.Input: unitreeG1.left_wrist_yaw_joint_actuator.target_angle_input
 
-        cmd_right_shoulder_pitch_torque is Physics.Signals.Input: unitreeG1.right_shoulder_pitch_joint_actuator.torque_input
-        cmd_right_shoulder_roll_torque is Physics.Signals.Input: unitreeG1.right_shoulder_roll_joint_actuator.torque_input
-        cmd_right_shoulder_yaw_torque is Physics.Signals.Input: unitreeG1.right_shoulder_yaw_joint_actuator.torque_input
-        cmd_right_elbow_torque is Physics.Signals.Input: unitreeG1.right_elbow_joint_actuator.torque_input
-        cmd_right_wrist_roll_torque is Physics.Signals.Input: unitreeG1.right_wrist_roll_joint_actuator.torque_input
-        cmd_right_wrist_pitch_torque is Physics.Signals.Input: unitreeG1.right_wrist_pitch_joint_actuator.torque_input
-        cmd_right_wrist_yaw_torque is Physics.Signals.Input: unitreeG1.right_wrist_yaw_joint_actuator.torque_input
+        cmd_right_shoulder_pitch_angle is Physics.Signals.Input: unitreeG1.right_shoulder_pitch_joint_actuator.target_angle_input
+        cmd_right_shoulder_roll_angle is Physics.Signals.Input: unitreeG1.right_shoulder_roll_joint_actuator.target_angle_input
+        cmd_right_shoulder_yaw_angle is Physics.Signals.Input: unitreeG1.right_shoulder_yaw_joint_actuator.target_angle_input
+        cmd_right_elbow_angle is Physics.Signals.Input: unitreeG1.right_elbow_joint_actuator.target_angle_input
+        cmd_right_wrist_roll_angle is Physics.Signals.Input: unitreeG1.right_wrist_roll_joint_actuator.target_angle_input
+        cmd_right_wrist_pitch_angle is Physics.Signals.Input: unitreeG1.right_wrist_pitch_joint_actuator.target_angle_input
+        cmd_right_wrist_yaw_angle is Physics.Signals.Input: unitreeG1.right_wrist_yaw_joint_actuator.target_angle_input
 
 
 # Build one robot variant per control mode so actuator definitions do not conflict.
@@ -478,12 +482,14 @@ SceneUnitreeG1Tool is Physics3D.System:
 
 SceneUnitreeG1ToolTorqueControl is SceneUnitreeG1Tool:
     unitreeG1 becomes UnitreeG1ToolTorqueControl
-    with G1SignalInterfaceTrait
 
-# Uncomment these scene variants when debugging velocity or position control modes.
+# Position control scene used while validating the G1 asset with implicit joint control.
+
+SceneUnitreeG1ToolPositionControl is SceneUnitreeG1Tool:
+    unitreeG1 becomes UnitreeG1ToolPositionControl
+    with G1PositionSignalInterfaceTrait
+
+# Uncomment this scene variant when debugging velocity control mode.
 
 # SceneUnitreeG1ToolVelocityControl is SceneUnitreeG1Tool:
 #     unitreeG1 becomes UnitreeG1ToolVelocityControl
-
-# SceneUnitreeG1ToolPositionControl is SceneUnitreeG1Tool:
-#     unitreeG1 becomes UnitreeG1ToolPositionControl
