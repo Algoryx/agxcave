@@ -1,7 +1,6 @@
 from agxcave.agxenvs.managers import (
     ObservationGroupCfg,
     ObservationTermCfg,
-    TerminationTermCfg,
 )
 from agxcave.agxenvs.managers.scene_entity_cfg import SceneEntityCfg
 from agxcave.agxenvs.scene.materials.contact_material_cfg import (
@@ -11,7 +10,7 @@ from agxcave.agxenvs.sensors import CameraSensorCfg
 from agxcave.agxenvs.utils.configclass import MISSING, configclass
 from agxcave.agxtasks.manipulation.lift import mdp
 
-from .lift_env_cfg import LiftEnvCfg, LiftTerminationsCfg, ObjectTableSceneCfg
+from .lift_env_cfg import LiftEnvCfg, ObjectTableSceneCfg
 
 GRIPPER_CM_PARAMS = ContactMaterialParametersCfg(
     restitution=0.0,
@@ -116,7 +115,6 @@ class VisionObservationsCfg:
             func=mdp.joint_vel_rel,
             params={"asset_cfg": SceneEntityCfg("robot")},
         )
-        actions = ObservationTermCfg(func=mdp.last_action)
 
         def __post_init__(self):
             self.concatenate_terms = True
@@ -127,16 +125,6 @@ class VisionObservationsCfg:
 
 
 @configclass
-class VisionTerminationsCfg(LiftTerminationsCfg):
-    object_dropping = TerminationTermCfg(
-        func=mdp.object_lifted,
-        time_out=False,
-        params={"maximum_height": 0.3, "object_cfg": SceneEntityCfg("cube")},
-    )
-
-
-@configclass
 class LiftVisionEnvCfg(LiftEnvCfg):
     scene: ObjectTableVisionSceneCfg = ObjectTableVisionSceneCfg()
     observations: VisionObservationsCfg = VisionObservationsCfg()
-    terminations: VisionTerminationsCfg = VisionTerminationsCfg()

@@ -26,7 +26,7 @@ log = logging.getLogger("play_lerobot")
 
 def add_play_args(p) -> None:
     p.add_argument("--task_prompt", default="", help="Language instruction for language-conditioned policies")
-    p.add_argument("--run_dir", type=Path, default=None, help="Training run directory containing train/ and hydra/.")
+    p.add_argument("--run_dir", type=Path, default=None, help="Training run directory containing train/ and .hydra/.")
     p.add_argument(
         "--checkpoint",
         default="last",
@@ -150,6 +150,7 @@ def main(cfg) -> None:
     try:
         for ep in range(args_cli.num_episodes):
             log.info("Episode %d/%d", ep + 1, args_cli.num_episodes)
+            policy.reset()
 
             step = 0
             done = False

@@ -20,11 +20,9 @@ from lerobot.datasets.dataset_tools import merge_datasets
 from lerobot.datasets.lerobot_dataset import LeRobotDataset
 from lerobot.utils.constants import ACTION, OBS_STR
 
-from agxcave.agxenvs.managers.action_manager import ActionManager
-from agxcave.agxenvs.managers.observation_manager import ObservationManager
-from agxcave.agxenvs.utils.parse_cfg import parse_env_cfg
-
 if TYPE_CHECKING:
+    from agxcave.agxenvs.managers.action_manager import ActionManager
+    from agxcave.agxenvs.managers.observation_manager import ObservationManager
     from agxcave.agxrl.lerobot.collectors import ControlMode
 
 
@@ -213,6 +211,8 @@ def create_env(
     Create a ManagerBasedEnv with teleoperation enabled (keyboard/joystick).
     Assumes the task registers a teleoperation config entry point.
     """
+    from agxcave.agxenvs.utils.parse_cfg import parse_env_cfg
+
     logger.info("Creating environment: %s", task)
     cfg = parse_env_cfg(task, device="cpu", headless=headless, render_interval=render_interval)
 

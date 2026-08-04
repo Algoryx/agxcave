@@ -16,7 +16,8 @@ FRANKA_ARM_JOINTS = (
 )
 
 FRANKA_ARM_DEFAULTS = {
-    joint_name: FRANKA_PANDA_CFG.init_state.joint_pos[joint_name] for joint_name in FRANKA_ARM_JOINTS # type: ignore
+    joint_name: FRANKA_PANDA_CFG.init_state.joint_pos[joint_name]
+    for joint_name in FRANKA_ARM_JOINTS  # type: ignore
 }
 
 

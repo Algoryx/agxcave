@@ -15,7 +15,8 @@ GOFA_ARM_JOINTS = (
 )
 
 GOFA_ARM_DEFAULTS = {
-    joint_name: GOFA_WIDE_GRIPPER_CFG.init_state.joint_pos[joint_name] for joint_name in GOFA_ARM_JOINTS # type: ignore
+    joint_name: GOFA_WIDE_GRIPPER_CFG.init_state.joint_pos[joint_name]
+    for joint_name in GOFA_ARM_JOINTS  # type: ignore
 }
 
 

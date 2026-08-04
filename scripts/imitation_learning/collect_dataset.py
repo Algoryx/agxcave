@@ -14,6 +14,7 @@ from typing import Any, get_args
 import gymnasium as gym
 from lerobot.datasets.lerobot_dataset import LeRobotDataset
 
+import agxcave.agxtasks  # noqa: F401 - register tasks
 from agxcave.agxrl.lerobot.collectors import ControlMode, LeRobotCollector
 from agxcave.agxrl.lerobot.dataset_utils import (
     WriteMode,

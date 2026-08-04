@@ -23,20 +23,6 @@ def time_out(env: ManagerBasedEnv, limit: int) -> torch.Tensor:
     return torch.tensor([is_timeout], dtype=torch.bool, device=env.device)
 
 
-def object_lifted(
-    env: ManagerBasedEnv,
-    maximum_height: float = 0.5,
-    object_cfg: SceneEntityCfg = SceneEntityCfg("cube"),
-) -> torch.Tensor:
-    """Terminate the episode when the object has been lifted to a certain height."""
-    cube: RigidBody = env.scene.assets[object_cfg.name]
-    cube_z = cube.body.getPosition().z()
-
-    # True if dropped
-    lifted = cube_z > maximum_height
-    return torch.tensor([lifted], dtype=torch.bool, device=env.device)
-
-
 # FROM THE GENERAL ISAAK LAB MDP TERMINATIONS
 
 

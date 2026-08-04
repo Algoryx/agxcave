@@ -7,16 +7,17 @@
 from __future__ import annotations
 
 import logging
-from typing import Any, Callable, Dict, Literal
+from typing import TYPE_CHECKING, Any, Callable, Dict, Literal
 
 import gymnasium as gym
 from lerobot.datasets.lerobot_dataset import LeRobotDataset
 from lerobot.utils.constants import ACTION, OBS_STR
 from lerobot.utils.feature_utils import build_dataset_frame
 
-import agxcave.agxtasks  # noqa: F401 - register tasks
-from agxcave.agxenvs.manager_based_env import ManagerBasedEnv
 from agxcave.agxrl.lerobot.dataset_utils import prepare_act_for_lerobot, prepare_obs_for_lerobot
+
+if TYPE_CHECKING:
+    from agxcave.agxenvs.manager_based_env import ManagerBasedEnv
 
 logger = logging.getLogger(__name__)
 ControlMode = Literal["human", "random", "policy"]
@@ -80,15 +81,17 @@ class LeRobotCollector:
             action_cmd = self._propose_action(obs, info, steps)
 
             # Let env step and if the proposed action is None teleop is in control
-            obs, reward, done, truncated, info = self.env.step(action_cmd)
+            obs_new, reward, done, truncated, info = self.env.step(action_cmd)
 
             # Since no observations are being updated in ManagerBasedEnv when action is None, do it manually
             if action_cmd is None and info.get("teleop_override") == 0:
-                obs = self._man_env.observation_manager.compute()
+                obs_new = self._man_env.observation_manager.compute()
 
+            # Get the action that was actually carried out
             action_exec = self._man_env.action_manager.action.numpy()
 
             # Build and add frame; timestamp is handled internally by LeRobot
+            # LeRobot rows are aligned as observation_t -> action_t.
             le_obs = prepare_obs_for_lerobot(obs, self.features)
             le_obs_frame = build_dataset_frame(self.features, le_obs, prefix=OBS_STR)
             le_act = prepare_act_for_lerobot(action_exec, self.features)
@@ -98,6 +101,7 @@ class LeRobotCollector:
             self.dataset.add_frame(frame)
 
             steps += 1
+            obs = obs_new
 
             if info.get("teleop_terminate_episode", False):
                 logger.info("Episode terminated by teleoperation")

@@ -1,6 +1,10 @@
 # Minimal training settings for training diffusion policy
 
 
+defaults:
+  - override hydra/job_logging: disabled  # Suppress the creation of an (empty) log file
+  - _self_
+
 # Save paths for normal training, and hyperparameter sweeping, respectively.
 run_dir: outputs/${policy.type}/${now:%Y-%m-%d_%H-%M-%S}
 sweep_dir: outputs/${policy.type}/sweeps/${now:%Y-%m-%d_%H-%M-%S}

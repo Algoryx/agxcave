@@ -1,6 +1,10 @@
 # Minimal training settings for training diffusion policy
 
 
+defaults:
+  - override hydra/job_logging: disabled  # Suppress the creation of an (empty) log file
+  - _self_
+
 # Save paths for normal training, and hyperparameter sweeping, respectively.
 run_dir: outputs/${policy.type}/${now:%Y-%m-%d_%H-%M-%S}
 sweep_dir: outputs/${policy.type}/sweeps/${now:%Y-%m-%d_%H-%M-%S}
@@ -11,7 +15,7 @@ log_level: "info"
 agxcave_task: agxcave/Lift-Cube-Franka-Vision-v0
 
 dataset_root: datasets
-dataset_id: agx/franka_2000_state_only
+dataset_id: agx/franka_lift_cube_no_history_state_only
 steps: 500_000
 batch_size: 32
 num_workers: 8
@@ -34,7 +38,7 @@ dataset:
 peft:
 
 wandb:
-  enable: true
+  enable: false
   project: "AgxCave_LeRobot"
   mode: "online"
   disable_artifact: true

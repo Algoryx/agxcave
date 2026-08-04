@@ -157,7 +157,7 @@ lerobot-edit-dataset \
   --repo_id agx/<your_dataset> \
   --new_root datasets/agx/<your_new_dataset> \
   --operation.type remove_feature \
-  --operation.feature_names "['observation.images.over_the_shoulder_view', observation.images.side_view, observation.images.first_person_view']"
+  --operation.feature_names "['observation.images.over_the_shoulder_view', 'observation.images.side_view', 'observation.images.first_person_view']"
 ```
 
 To recompute statistics to match relative actions, use:
@@ -386,11 +386,15 @@ uv run scripts/imitation_learning/play_lerobot.py \
   --run_dir outputs/groot/2026-07-03_12-34-56 \
   --task_prompt "lift cube" \
   --num_episodes 1 \
-  --video
+  --video \
+  hydra.run.dir=. \
+  hydra.output_subdir=null
 ```
 
 The video will be saved in a `video/` subdirectory next to the loaded
 `pretrained_model` directory.
+
+`hydra.output_subdir=null` and `hydra.output_subdir=null` suppresses the creation of a hydra log directory for the inference run.
 
 ## Run Asynchronous Inference
 
@@ -418,7 +422,9 @@ uv run scripts/imitation_learning/play_lerobot_async.py \
   --client_device cpu \
   --actions_per_chunk 16 \
   --aggregate_fn_name weighted_average \
-  --chunk_size_threshold 0.5
+  --chunk_size_threshold 0.5 \
+  hydra.run.dir=. \
+  hydra.output_subdir=null
 ```
 
 Key async settings:

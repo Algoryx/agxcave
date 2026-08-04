@@ -58,7 +58,7 @@ def test_resolve_pretrained_path_rejects_missing_directory(tmp_path):
 
 
 def test_resolve_hydra_config_path(tmp_path):
-    config_path = tmp_path / "run" / "hydra" / ".hydra" / "config.yaml"
+    config_path = tmp_path / "run" / ".hydra" / "config.yaml"
     config_path.parent.mkdir(parents=True)
     config_path.write_text("policy:\n  type: act\n")
 
