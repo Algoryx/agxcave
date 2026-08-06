@@ -3,14 +3,21 @@ from __future__ import annotations
 import logging
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any, Sequence
 
+import agx
 import numpy as np
 from lerobot.datasets.lerobot_dataset import LeRobotDatasetMetadata
 from lerobot.robots.config import RobotConfig
 from lerobot.robots.robot import Robot
 
 from agxcave.agxrl.lerobot.dataset_utils import prepare_obs_for_lerobot
+
+if TYPE_CHECKING:
+    import gymnasium as gym
+
+    from agxcave.agxenvs.assets.articulation import Articulation
+    from agxcave.agxenvs.assets.kinematic_chain import KinematicChain
 
 logger = logging.getLogger(__name__)
 
@@ -29,6 +36,7 @@ class AgxCaveRobotConfig(RobotConfig):
     task: str
     dataset_id: str
     dataset_root: str = "datasets"
+    asset_name: str = "robot"
     seed: int = 0
     max_steps: int | None = None
     agx_args: list[str] | None = None
@@ -36,6 +44,7 @@ class AgxCaveRobotConfig(RobotConfig):
     output_features: list[str] | None = None
     capture_eval_video: bool = False
     captured_eval_video_path: str | None = None
+    headless: bool = False
 
 
 class AgxCaveRobot(Robot):
@@ -49,7 +58,6 @@ class AgxCaveRobot(Robot):
             repo_id=config.dataset_id,
             root=str(Path(config.dataset_root) / Path(config.dataset_id)),
         )
-        self.env = None
         self.obs: dict[str, Any] | None = None
         self.info: dict[str, Any] = {}
         self.last_reward = 0.0
@@ -67,6 +75,10 @@ class AgxCaveRobot(Robot):
         self.features = self._select_features(valid_input_keys + valid_output_keys)
         self.action_names = self._select_action_names(valid_output_keys)
 
+        self._env = None
+        self._robot = None
+        self._kinematic_chain = None
+
     def _select_features(self, feature_keys: list[str]) -> dict[str, dict]:
         unknown = [key for key in feature_keys if key not in self.meta.features]
         if unknown:
@@ -80,7 +92,7 @@ class AgxCaveRobot(Robot):
         return names
 
     def configure_video_capture(self) -> None:
-        if not self.config.capture_eval_video or self.env is None:
+        if not self.config.capture_eval_video or self._env is None:
             return
         app = self.env.unwrapped.app  # type: ignore
         app.setupVideoCaptureRenderTotexture()
@@ -125,17 +137,39 @@ class AgxCaveRobot(Robot):
     def is_calibrated(self) -> bool:
         return True
 
+    @property
+    def env(self) -> gym.Env:
+        if self._env is None:
+            raise ValueError("AgxCaveRobot is not connected.")
+        return self._env
+
+    @property
+    def robot(self) -> Articulation:
+        if self._robot is None:
+            robot = self.env.unwrapped.scene.get_asset(self.config.asset_name)
+            if robot is None:
+                raise ValueError(f"Asset {self.config.asset_name!r} was not found.")
+            self._robot = robot
+        return self._robot
+
+    @property
+    def kinematic_chain(self) -> KinematicChain:
+        if self._kinematic_chain is None:
+            self._kinematic_chain = self.robot.kinematic_chain
+        return self._kinematic_chain
+
     def connect(self, calibrate: bool = True) -> None:
         """Start AgxCave task in simulation."""
         import agxcave.agxtasks  # noqa: F401 - register tasks
         from agxcave.agxrl.lerobot.dataset_utils import create_env
 
-        self.env = create_env(
+        self._env = create_env(
             self.config.task,
             "policy",
             keep_only_max_steps=True,
             max_steps=self.config.max_steps,
             agx_args=self.config.agx_args,
+            headless=self.config.headless,
         )
         self.configure_video_capture()
         self.obs, self.info = self.env.reset(seed=self.config.seed)
@@ -146,7 +180,7 @@ class AgxCaveRobot(Robot):
         logger.info("Connected AGXCave robot env: %s", self.config.task)
 
     def reset(self, seed: int | None = None) -> None:
-        if not self._is_connected or self.env is None:
+        if not self._is_connected or self._env is None:
             raise RuntimeError("AGXCave robot is not connected.")
 
         self.obs, self.info = self.env.reset(seed=seed)
@@ -161,7 +195,7 @@ class AgxCaveRobot(Robot):
         return None
 
     def get_observation(self) -> dict[str, Any]:
-        if not self._is_connected or self.env is None:
+        if not self._is_connected or self._env is None:
             raise RuntimeError("AGXCave robot is not connected.")
         if self.obs is None:
             raise RuntimeError("Missing observation")
@@ -170,11 +204,18 @@ class AgxCaveRobot(Robot):
         return lerobot_obs
 
     def send_action(self, action: dict[str, Any]) -> dict[str, Any]:
-        if not self._is_connected or self.env is None:
+        if not self._is_connected or self._env is None:
             raise RuntimeError("AGXCave robot is not connected.")
 
         action_names = self.action_names
         action_array = np.array([action[name] for name in action_names], dtype=np.float32)
+
+        ee_pred = self.joint_space_to_ee(action_array)
+        joint_pred = self.ee_to_joint_space(ee_pred, init_guess=action_array[:7])
+        print("predicted ee: ", ee_pred)
+        print("original: ", action_array)
+        print("back: ", joint_pred)
+        print("diff: ", action_array - np.array(joint_pred))
 
         self.obs, reward, terminated, truncated, self.info = self.env.step(action_array)
 
@@ -193,8 +234,84 @@ class AgxCaveRobot(Robot):
             self.vc.stopProcess()
             logger.info(f"Saved captured video to: {self.vc.getFilename()}")
 
-        if self.env is not None:
-            self.env.close()
-        self.env = None
+        if self._env is not None:
+            self._env.close()
+        self._env = None
         self.obs = None
         self._is_connected = False
+
+    def joint_space_to_ee(
+        self,
+        joint_action: Sequence[float],
+        **kwargs,
+    ) -> list[float]:
+        action_values = list(joint_action)
+        _term, start, end = self._chain_action_term()
+        extra_action = action_values[:start] + action_values[end:]
+        chain_action = action_values[start:end]
+
+        rot, pos = self.kinematic_chain.compute_FK_b(chain_action)
+
+        return [*pos, *rot, *extra_action]
+
+    def ee_to_joint_space(
+        self,
+        ee_pose: Sequence[float],
+        init_guess: Sequence[float] | None = None,
+        **kwargs,
+    ) -> list[float] | None:
+        if len(ee_pose) < 7:
+            raise ValueError(f"Expected ee_pose to start with [x, y, z, qx, qy, qz, qw], got {len(ee_pose)} values.")
+        pass
+        extra_action = list(ee_pose[7:])
+        q_current = self._chain_q_from_init_guess(init_guess)
+
+        q_solved = self.kinematic_chain.compute_IK_b(
+            q_current=q_current,
+            p_target=agx.Vec3(*ee_pose[:3]),
+            rot_target=agx.Quat(*ee_pose[3:7]),
+        )
+        if q_solved is None:
+            return None
+        return [*q_solved, *extra_action]
+
+    def _chain_q_from_init_guess(self, init_guess: Sequence[float] | None) -> list[float]:
+        if init_guess is None:
+            return self._current_chain_q()
+        return list(init_guess)
+
+    def _current_chain_q(self) -> list[float]:
+        joint_names = self._chain_joint_names()
+        missing = [name for name in joint_names if name not in self.robot.joint_interface.joints]
+        if missing:
+            raise RuntimeError(f"Kinematic chain joints not found in joint interface: {missing}.")
+        return [
+            self.robot.joint_interface.joints[name].affine.inv_map(self.robot.joint_interface.joints[name].position)
+            for name in joint_names
+        ]
+
+    def _chain_joint_names(self) -> tuple[str, ...]:
+        return tuple(
+            joint.getName().removeprefix(f"{self.robot.cfg.model_name}.")
+            for joint in self.kinematic_chain.controllable_joints
+        )
+
+    def _joint_interface_names(self) -> tuple[str, ...]:
+        return tuple(joint.removeprefix(f"{self.robot.cfg.model_name}.") for joint in self.robot.joint_interface.joints)
+
+    def _chain_action_term(self):
+        if self._env is None:
+            raise RuntimeError("AgxCaveRobot is not connected.")
+
+        chain_joint_names = self._chain_joint_names()
+        start = 0
+        for term in self.env.unwrapped.action_manager._terms.values():
+            end = start + term.action_dim
+            if tuple(term.action_names or ()) == chain_joint_names:
+                return term, start, end
+            start = end
+
+        raise RuntimeError(
+            f"Could not find action term matching kinematic chain joints {chain_joint_names}. "
+            f"Available action terms: {self.env.unwrapped.action_manager.active_terms}"
+        )
