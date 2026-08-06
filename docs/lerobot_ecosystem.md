@@ -122,7 +122,10 @@ Options:
 
 ## Inspect the Dataset
 
-Before training, open the dataset viewer and check that the collected data looks correct.
+Before training, it may be useful to inspect the dataset to see that it looks correct.
+
+### Dataset vizualization
+Open the dataset viewer and inspect the collected data:
 
 ```bash
 uv run lerobot-dataset-viz \
@@ -131,7 +134,18 @@ uv run lerobot-dataset-viz \
   --repo-id agx/teleop_gofa_vision \
   --episode-index 0
 ```
-> Note: Currently, metrics logged under `environment_state` is not being displayed by the viz. (Hardcoded in `.venv/lib/python3.12/site-packages/lerobot/scripts/lerobot_dataset_viz.py`)
+> **Note**: Currently, metrics logged under `environment_state` is not being displayed by the viz. (Hardcoded in `.venv/lib/python3.12/site-packages/lerobot/scripts/lerobot_dataset_viz.py`)
+
+### Replay collected episodes
+Replay episodes 0, 2, 5, 6, and 7:
+
+```bash
+uv run scripts/imitation_learning/replay_lerobot.py \
+  --dataset_id agx/teleop_gofa_vision \
+  --episodes 0,2,5-7
+```
+
+> **Note:** The replay only reproduces the recorded actions. Any randomness in the environment initialization is applied again when the episode is replayed. As a result, randomized objects or initial positions may differ from the original recording, which can make a successful episode appear to fail.
 
 ## Train Models
 Detailed documentation for all available policies can be found in the LeRobot [Documentation](https://huggingface.co/docs/lerobot/main/en/index).
@@ -360,7 +374,7 @@ uv run scripts/imitation_learning/train_lerobot.py \
   +resume_from=<run_dir>/train/checkpoints/last/pretrained_model/train_config.json
 ```
 In this example, `--config-path` and `--config-name` points to the config file saved in the original `run_dir`. This ensures that settings are identical to the original run.
-> Note: `resume_from` replaces and combines LeRobot's `--config_path` and `resume=true`.
+> **Note**: `resume_from` replaces and combines LeRobot's `--config_path` and `resume=true`.
 ## Inference
 
 When running inference, pass the `run_dir` from the training config as `--run_dir`:

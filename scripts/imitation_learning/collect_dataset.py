@@ -94,11 +94,6 @@ def build_parser() -> argparse.ArgumentParser:
         help="Steps between rendering visuals. Default=1",
     )
     p.add_argument(
-        "--robot_type",
-        default="AgxCaveRobot",
-        help="Robot type string saved in the LeRobot dataset metadata.",
-    )
-    p.add_argument(
         "--task_name",
         default="Do something",
         help="Language task label saved with collected episodes.",
@@ -318,7 +313,7 @@ def make_env_and_dataset(
         fps=args.fps,
         features=features,
         output_root=output_root,
-        robot_type=args.robot_type,
+        robot_type=args.task,
         image_writer_processes=args.image_writer_processes,
         image_writer_threads=args.image_writer_threads,
         batch_encoding_size=args.batch_encoding_size,
