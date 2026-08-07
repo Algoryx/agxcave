@@ -13,15 +13,37 @@ UnitreeG1WithHandControlModels = Literal["SceneUnitreeG1WithHandToolPositionCont
 
 # These are the 14 additional joints from Unitree's articulated-hand URDF.
 # Each hand has three thumb joints plus two middle- and index-finger joints.
-UNITREE_G1_WITH_HAND_FINGER_JOINT_POSITIONS: dict[str, float] = {
+#
+# The small mirrored thumb retraction and shoulder-roll opening form the
+# validated G1-with-hand resting pose. They keep the large thumb meshes clear
+# of the same-side hips in the crouched standing configuration. This belongs
+# only to the articulated-hand asset: the 29-DoF G1 keeps its established
+# body-only neutral pose.
+UNITREE_G1_WITH_HAND_OPEN_FINGER_JOINT_POSITIONS: dict[str, float] = {
     f"unitreeG1.{side}_hand_{finger}_{index}_joint": 0.0
     for side in ("left", "right")
     for finger, indices in (("thumb", range(3)), ("middle", range(2)), ("index", range(2)))
     for index in indices
 }
 
+# Start from the canonical URDF-open hand, then override only the resting
+# thumb joints needed for clearance while the arms are parked by the hips.
+UNITREE_G1_WITH_HAND_FINGER_JOINT_POSITIONS: dict[str, float] = {
+    **UNITREE_G1_WITH_HAND_OPEN_FINGER_JOINT_POSITIONS,
+}
+UNITREE_G1_WITH_HAND_FINGER_JOINT_POSITIONS.update(
+    {
+        "unitreeG1.left_hand_thumb_1_joint": 0.85,
+        "unitreeG1.left_hand_thumb_2_joint": 0.96,
+        "unitreeG1.right_hand_thumb_1_joint": -0.85,
+        "unitreeG1.right_hand_thumb_2_joint": -0.96,
+    }
+)
+
 UNITREE_G1_WITH_HAND_JOINT_POSITIONS: dict[str, float] = {
     **UNITREE_G1_BODY_JOINT_POSITIONS,
+    "unitreeG1.left_shoulder_roll_joint": 0.18,
+    "unitreeG1.right_shoulder_roll_joint": -0.18,
     **UNITREE_G1_WITH_HAND_FINGER_JOINT_POSITIONS,
 }
 
