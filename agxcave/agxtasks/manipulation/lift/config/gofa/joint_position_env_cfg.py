@@ -42,7 +42,7 @@ class GoFaCubeLiftEnvCfg(LiftEnvCfg):
             joint_names=GOFA_ARM_JOINTS,
             scale=0.5,
             offset=GOFA_ARM_DEFAULTS,
-            action_bounds=(-100, 100),
+            action_bounds=(-10, 10),
         )
         self.actions.gripper_action = BinaryJointPositionActionCfg(
             asset_name="robot",
