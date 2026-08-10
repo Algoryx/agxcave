@@ -14,6 +14,7 @@ import agxUtil
 import agxOSG
 import agxRender
 from agxPythonModules.utils.environment import simulation, root
+from agxPythonModules.utils.numpy_utils import wrap_vector_as_numpy_array
 
 from agxcave.agxenvs.sensors.sensor import Sensor
 
@@ -291,10 +292,16 @@ class HeightScanner(Sensor):
             agxOSG.setDiffuseColor(vis, agxRender.Color.Red())
 
     @staticmethod
-    def _height_field_heights(height_field: agxCollide.HeightField) -> np.ndarray:
-        nx, ny = height_field.getResolutionX(), height_field.getResolutionY()
-        heights = np.empty((nx, ny), dtype=np.float64)
-        for i in range(nx):
-            for j in range(ny):
-                heights[i, j] = cast(float, height_field.getHeight(i, j))
-        return heights
+    def _height_field_heights(
+        height_field: agxCollide.HeightField,
+    ) -> np.ndarray:
+        nx = height_field.getResolutionX()
+        ny = height_field.getResolutionY()
+
+        vertices = height_field.getMeshData().getVertices()  # type: ignore
+        vertex_array = wrap_vector_as_numpy_array(vertices, np.float64)
+
+        # AGX stores vertex (x, y) at x + y * resolutionX.
+        # Vec3 occupies four scalar columns because of alignment.
+        return vertex_array[:, 2].reshape(ny, nx).T.copy()
+
