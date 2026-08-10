@@ -58,8 +58,10 @@ class HeightScanner(Sensor):
             self._refresh_terrain_heights()
 
         yaw = self.yaw_from_xy_projection(self.observer_frame)
+        position = self.observer_frame.getPosition()
 
-        heights, grid_points = self.scan_heights(yaw, self.observer_frame.getPosition())
+        grid_points = self.grid_points_world(yaw, position)
+        heights = self.scan_heights(grid_points)
 
         if self.debug_vis:
             self.debug_grid(heights, grid_points)
@@ -214,24 +216,21 @@ class HeightScanner(Sensor):
         yaw = np.arctan2(s, c)
         return HeightScanner.wrap_to_pi(yaw)
 
-    def scan_heights(self, yaw: float, translate: agx.Vec3) -> tuple[np.ndarray, np.ndarray]:
+    def scan_heights(self, grid_points: np.ndarray) -> np.ndarray:
         """
         Sample the terrain at the rotated and translated grid points
         """
-        R = self._rotmat(yaw)
-        xy = (self._grid_points @ R.T) + np.array([translate.x(), translate.y()])
-        heights = self._interpolator(xy)
+
+        heights = self._interpolator(grid_points)
         height_map = heights.reshape(self.cfg.shape)
 
         # Possibly adjust heights using height of reference frame
         if self._relative_heights_frame is not None:
             obs_frame_height = self._relative_heights_frame.getPosition().z()
-            # Add offset
             obs_frame_height += self.cfg.heights_offset
-            # Adjust heights
             height_map = height_map - obs_frame_height
 
-        return height_map, xy
+        return height_map
 
     def scale_heights(
         self,
@@ -256,7 +255,7 @@ class HeightScanner(Sensor):
         height = self._interpolator(xy)
         return float(height.squeeze())
 
-    def _setup_grid(self):
+    def _setup_grid(self) -> np.ndarray:
         half_x = self.cfg.size[0] / 2
         half_y = self.cfg.size[1] / 2
         nx, ny = self.cfg.shape
@@ -264,6 +263,10 @@ class HeightScanner(Sensor):
         x = offset_x + np.linspace(half_x, -half_x, nx)
         y = offset_y + np.linspace(half_y, -half_y, ny)
         return np.array(np.meshgrid(x, y)).T.reshape(-1, 2)
+
+    def grid_points_world(self, yaw: float, position: agx.Vec3) -> np.ndarray:
+        R = self._rotmat(yaw)
+        return self._grid_points @ R.T + np.array([position.x(), position.y()])
 
     @staticmethod
     def _rotmat(theta: float) -> np.ndarray:
