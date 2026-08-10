@@ -56,7 +56,8 @@ def build_scene():
     # --------- smoke height scanner ----------------------
 
     scanner_cfg = HeightScannerCfg(
-        frame_name=bucket_edge_frame_name(KOMATSU_EXCAVATOR_CFG),
+        height_field_geometry_name="Terrain",
+        origin_name=bucket_edge_frame_name(KOMATSU_EXCAVATOR_CFG),
         size=(1.0, 0.0),
         shape=(5, 1),
         offset=(-0.5, 0),
