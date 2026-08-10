@@ -70,7 +70,7 @@ class TerrainBase(ABC):
     @property
     def size(self) -> tuple[float, float]:
         height_field_size = self.height_field.getSize()
-        return height_field_size.x(), height_field_size.y()
+        return height_field_size.x(), height_field_size.y()  # type: ignore
 
     def evaluate_artificial_terrain_config(self):
 
@@ -162,7 +162,7 @@ class DeformableTerrain(TerrainBase):
             cfg.num_elements_x, cfg.num_elements_y, cfg.element_size, cfg.max_depth
         )
         self.terrain.setName(cfg.name)
-        self.height_field.getGeometry().setName(cfg.name)
+        self.height_field.getGeometry().setName(cfg.name)  # type: ignore
         self.sim.add(self.terrain)
 
         # initialize and cache heights from func and load terrain material
@@ -241,7 +241,7 @@ class DeformableTerrain(TerrainBase):
 
     @property
     def height_field(self) -> agxCollide.HeightField:
-        return self.terrain.getHeightField()
+        return self.terrain.getHeightField()  # type: ignore
 
 
 class RigidTerrain(TerrainBase):
@@ -288,7 +288,7 @@ class RigidTerrain(TerrainBase):
 
     def _build_geometry(self, height_field: agxCollide.HeightField) -> agxCollide.Geometry:
         geometry = agxCollide.Geometry(height_field)
-        geometry.setName(self.cfg.name)
+        geometry.setName(self.cfg.name)  # type: ignore
         geometry.setMaterial(self._mat)
         return geometry
 
