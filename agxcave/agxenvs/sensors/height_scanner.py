@@ -37,7 +37,7 @@ class HeightScanner(Sensor):
 
         super().__init__(cfg)
 
-        self.observer_frame: agx.ObserverFrame = self._resolve_observer_frame()
+        self.observer_frame: agx.ObserverFrame = self._create_scanner_frame()
         self._grid_points = self._setup_grid()
         self.debug_vis: bool = self.cfg.debug_vis
 
@@ -93,46 +93,64 @@ class HeightScanner(Sensor):
             )
         return geometry, height_fields[0]
 
-    def _resolve_observer_frame(self) -> agx.ObserverFrame:
+    def _create_scanner_frame(self) -> agx.ObserverFrame:
         cfg = self.cfg
         sim = simulation()
 
-        frame_name = cfg.name or f"height_scanner_frame_{self._instance_id}"
-        angle, axis = cfg.origin_rotation
-        q = agx.Quat(angle, agx.Vec3(*axis))
-        T_rel = agx.AffineMatrix4x4(q, agx.Vec3(*cfg.origin_offset))
+        name = cfg.name or f"height_scanner_frame_{self._instance_id}"
+        angle, axis = self.cfg.origin_rotation
+        origin_to_scanner = agx.AffineMatrix4x4(agx.Quat(angle, agx.Vec3(*axis)), agx.Vec3(*self.cfg.origin_offset))
 
-        def _make_observer(
-            name: str,
-            ref_body: agx.RigidBody | None,
-            T_local: agx.AffineMatrix4x4,
-        ) -> agx.ObserverFrame:
-            observer = agx.ObserverFrame(name, ref_body, T_local) if ref_body else agx.ObserverFrame()
-            if ref_body is None:
-                observer.setName(name)
-                observer.setLocalTransform(T_local)
-            sim.add(observer)
-            return observer
+        match cfg.origin_type:
+            case "observer":
+                assert cfg.origin_name is not None
+                source_observer = self._find_observerframe(cfg.origin_name)
+                ref_body: agx.RigidBody | None = source_observer.getRigidBody()
+                body_to_origin: agx.AffineMatrix4x4 = source_observer.getLocalTransform()
 
-        if cfg.origin_type == "observer":
-            assert cfg.origin_name is not None
-            src = self._find_observerframe(cfg.origin_name)
-            ref_body = src.getRigidBody()
-            # Transformation from origin body to reference frame.
-            T_body_to_ref = src.getLocalTransform()
-            return _make_observer(frame_name, ref_body, T_rel * T_body_to_ref)
+                return self._add_observer_frame(
+                    name=name,
+                    ref_body=ref_body,
+                    local_transform=origin_to_scanner * body_to_origin,
+                )
 
-        if cfg.origin_type == "body":
-            assert cfg.origin_name is not None
-            body: agx.RigidBody | None = sim.getRigidBody(cfg.origin_name)  # type: ignore
-            if body is None:
-                raise RuntimeError(f"Rigid body '{cfg.origin_name}' not found")
-            return agx.ObserverFrame(frame_name, body, T_rel)
+            case "body":
+                assert cfg.origin_name is not None
+                ref_body: agx.RigidBody | None = sim.getRigidBody(cfg.origin_name)  # type: ignore
+                if ref_body is None:
+                    raise RuntimeError(f"Rigid body {cfg.origin_name!r} not found in simulation.")
 
-        if cfg.origin_type == "world":
-            return _make_observer(frame_name, None, T_rel)
+                return self._add_observer_frame(
+                    name=name,
+                    ref_body=ref_body,
+                    local_transform=origin_to_scanner,
+                )
 
-        raise RuntimeError(f"Unsupported origin type: {cfg.origin_type}")
+            case "world":
+                return self._add_observer_frame(
+                    name=name,
+                    ref_body=None,
+                    local_transform=origin_to_scanner,
+                )
+
+            case _:
+                raise RuntimeError(f"Unsupported HeightScanner origin type: {cfg.origin_type!r}.")
+
+    @staticmethod
+    def _add_observer_frame(
+        name: str,
+        ref_body: agx.RigidBody | None,
+        local_transform: agx.AffineMatrix4x4,
+    ) -> agx.ObserverFrame:
+        if ref_body is None:
+            observer = agx.ObserverFrame()
+            observer.setName(name)
+            observer.setLocalTransform(local_transform)
+        else:
+            observer = agx.ObserverFrame(name, ref_body, local_transform)
+
+        simulation().add(observer)
+        return observer
 
     def _find_observerframe(self, frame_name: str) -> agx.ObserverFrame:
         frame: agx.ObserverFrame | None = simulation().getObserverFrame(frame_name)  # type: ignore
@@ -304,4 +322,3 @@ class HeightScanner(Sensor):
         # AGX stores vertex (x, y) at x + y * resolutionX.
         # Vec3 occupies four scalar columns because of alignment.
         return vertex_array[:, 2].reshape(ny, nx).T.copy()
-
