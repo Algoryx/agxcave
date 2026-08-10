@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from typing import Dict, TYPE_CHECKING
+from typing import TYPE_CHECKING
 from dataclasses import fields
 import logging
 
@@ -34,12 +34,14 @@ class InteractiveScene:
         self._sim_ctx = sim_ctx
         self.cfg: InteractiveSceneCfg = cfg
 
-        self.assets: Dict[str, AssetBase] = {}
-        self.sensors: Dict[str, Sensor] = {}
+        self.assets: dict[str, AssetBase] = {}
         self.terrain: TerrainBase | None = None
 
-        self.contact_materials: Dict[str, ContactMaterial] = {}
-        self.contact_material_cfgs: Dict[str, ContactMaterialCfg] = {}
+        self.sensors: dict[str, Sensor] = {}
+        self._sensor_cfgs: dict[str, SensorCfg] = {}
+
+        self.contact_materials: dict[str, ContactMaterial] = {}
+        self.contact_material_cfgs: dict[str, ContactMaterialCfg] = {}
 
         logger.debug("Initializing InteractiveScene...")
         self._build_scene()
@@ -70,11 +72,13 @@ class InteractiveScene:
         if hasattr(self.cfg, "target_position") and self.cfg.target_position is not None:  # pyright: ignore[reportAttributeAccessIssue]
             # Create target frame visualization if configured
             self._create_target_frame_if_configured()
+        # Sensors are added last so all scene entities they may reference exist.
+        self._add_sensors_from_cfg()
 
         logger.debug("Scene initialization complete.")
 
     def _add_entities_from_cfg(self):
-        """Instantiate everything that appears in cfg."""
+        """Instantiate non-sensor entities and collect sensor configurations."""
         for f in fields(self.cfg):  # <– hier statt vars(...)
             name = f.name
             value = getattr(self.cfg, name)
@@ -99,9 +103,7 @@ class InteractiveScene:
 
             # -------- sensors -------------------------------------------------
             if isinstance(value, SensorCfg):
-                sensor_cls = value.class_type
-                sensor = sensor_cls(value)
-                self.sensors[name] = sensor
+                self._sensor_cfgs[name] = value
                 continue
 
             # -------- contact materials ---------------------------------------
@@ -116,6 +118,11 @@ class InteractiveScene:
                 continue
 
             logger.warning("skipping asset %r: %r", name, type(value))
+
+    def _add_sensors_from_cfg(self) -> None:
+        """Instantiate sensors after the rest of the scene has been built."""
+        for name, cfg in self._sensor_cfgs.items():
+            self.sensors[name] = cfg.class_type(cfg)
 
     def _handle_contact_materials(self) -> None:
         if self.sim is None:
