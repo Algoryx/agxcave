@@ -64,9 +64,87 @@ class HeightScanner(Sensor):
         heights = self.scan_heights(grid_points)
 
         if self.debug_vis:
-            self.debug_grid(heights, grid_points)
+            self._debug_grid(heights, grid_points)
 
         return heights
+
+    def reset(self) -> None:
+        if self.cfg.update_terrain_heights_every == "reset":
+            self._refresh_terrain_heights()
+
+    def grid_points_world(self, yaw: float, position: agx.Vec3) -> np.ndarray:
+        R = self._rotmat(yaw)
+        return self._grid_points @ R.T + np.array([position.x(), position.y()])
+
+    def scan_heights(self, grid_points: np.ndarray) -> np.ndarray:
+        """
+        Sample the terrain at the rotated and translated grid points
+        """
+
+        heights = self._interpolator(grid_points)
+        height_map = heights.reshape(self.cfg.shape)
+
+        # Possibly adjust heights using height of reference frame
+        if self._relative_heights_frame is not None:
+            obs_frame_height = self._relative_heights_frame.getPosition().z()
+            obs_frame_height += self.cfg.heights_offset
+            height_map = height_map - obs_frame_height
+
+        return height_map
+
+    def get_height_from_point(self, point: np.ndarray) -> float:
+        """
+        Interpolate height at 2D point.
+        """
+        xy = point[..., :2]
+        height = self._interpolator(xy)
+        return float(height.squeeze())
+
+    def scale_heights(
+        self,
+        heights: np.ndarray,
+        v_offset: float = 0.0,
+        rng_low: float = 0.0,
+        rng_high: float = 1.0,
+    ) -> np.ndarray:
+        """
+        Shift, clip to cfg.height_range, then scale to (rng_low, rng_high)
+        """
+        shifted = heights - v_offset
+        lo, hi = self.cfg.height_range
+        clipped = np.clip(shifted, lo, hi)
+        return np.interp(clipped, (lo, hi), (rng_low, rng_high))
+
+    @staticmethod
+    def yaw_from_xy_projection(
+        frame: agx.Frame | agx.ObserverFrame,
+        eps: float = 1e-12,
+    ) -> float:
+        """
+        Yaw from projecting local X and Y onto the world XY plane and using the 2D polar
+        decomposition angle: theta = atan2(c - b, a + d).
+        See page 3: https://www.cs.cornell.edu/courses/cs4620/2014fa/lectures/polarnotes.pdf
+        """
+        # Local axes in world coords
+        xw = frame.transformVectorToWorld(agx.Vec3(1, 0, 0))
+        yw = frame.transformVectorToWorld(agx.Vec3(0, 1, 0))
+
+        a, c = xw.x(), xw.y()  # column 0 (X)
+        b, d = yw.x(), yw.y()  # column 1 (Y)
+
+        # Degeneracy guard if both projections are close to 0, then yaw is ill-posed.
+        # Can this even happen?
+        if (a * a + c * c) + (b * b + d * d) < eps:
+            raise RuntimeError("Yaw undefined: XY projections near zero.")
+
+        s = c - b
+        c = a + d
+        yaw = np.arctan2(s, c)
+        return HeightScanner.wrap_to_pi(yaw)
+
+    @staticmethod
+    def wrap_to_pi(a: float) -> float:
+        return (a + np.pi) % (2 * np.pi) - np.pi
 
     def _resolve_height_field(self) -> tuple[agxCollide.Geometry, agxCollide.HeightField]:
         geometry: agxCollide.Geometry | None = simulation().getGeometry(self.cfg.height_field_geometry_name)  # type: ignore
@@ -181,79 +259,19 @@ class HeightScanner(Sensor):
         self._terrain_heights = self._height_field_heights(self._height_field)
         self._interpolator.values = self._terrain_heights
 
-    def reset(self) -> None:
-        if self.cfg.update_terrain_heights_every == "reset":
-            self._refresh_terrain_heights()
-
     @staticmethod
-    def wrap_to_pi(a: float) -> float:
-        return (a + np.pi) % (2 * np.pi) - np.pi
-
-    @staticmethod
-    def yaw_from_xy_projection(
-        frame: agx.Frame | agx.ObserverFrame,
-        eps: float = 1e-12,
-    ) -> float:
-        """
-        Yaw from projecting local X and Y onto the world XY plane and using the 2D polar
-        decomposition angle: theta = atan2(c - b, a + d).
-        See page 3: https://www.cs.cornell.edu/courses/cs4620/2014fa/lectures/polarnotes.pdf
-        """
-        # Local axes in world coords
-        xw = frame.transformVectorToWorld(agx.Vec3(1, 0, 0))
-        yw = frame.transformVectorToWorld(agx.Vec3(0, 1, 0))
-
-        a, c = xw.x(), xw.y()  # column 0 (X)
-        b, d = yw.x(), yw.y()  # column 1 (Y)
-
-        # Degeneracy guard if both projections are close to 0, then yaw is ill-posed.
-        # Can this even happen?
-        if (a * a + c * c) + (b * b + d * d) < eps:
-            raise RuntimeError("Yaw undefined: XY projections near zero.")
-
-        s = c - b
-        c = a + d
-        yaw = np.arctan2(s, c)
-        return HeightScanner.wrap_to_pi(yaw)
-
-    def scan_heights(self, grid_points: np.ndarray) -> np.ndarray:
-        """
-        Sample the terrain at the rotated and translated grid points
-        """
-
-        heights = self._interpolator(grid_points)
-        height_map = heights.reshape(self.cfg.shape)
-
-        # Possibly adjust heights using height of reference frame
-        if self._relative_heights_frame is not None:
-            obs_frame_height = self._relative_heights_frame.getPosition().z()
-            obs_frame_height += self.cfg.heights_offset
-            height_map = height_map - obs_frame_height
-
-        return height_map
-
-    def scale_heights(
-        self,
-        heights: np.ndarray,
-        v_offset: float = 0.0,
-        rng_low: float = 0.0,
-        rng_high: float = 1.0,
+    def _height_field_heights(
+        height_field: agxCollide.HeightField,
     ) -> np.ndarray:
-        """
-        Shift, clip to cfg.height_range, then scale to (rng_low, rng_high)
-        """
-        shifted = heights - v_offset
-        lo, hi = self.cfg.height_range
-        clipped = np.clip(shifted, lo, hi)
-        return np.interp(clipped, (lo, hi), (rng_low, rng_high))
+        nx = height_field.getResolutionX()
+        ny = height_field.getResolutionY()
 
-    def get_height_from_point(self, point: np.ndarray) -> float:
-        """
-        Interpolate height at 2D point.
-        """
-        xy = point[..., :2]
-        height = self._interpolator(xy)
-        return float(height.squeeze())
+        vertices = height_field.getMeshData().getVertices()  # type: ignore
+        vertex_array = wrap_vector_as_numpy_array(vertices, np.float64)
+
+        # AGX stores vertex (x, y) at x + y * resolutionX.
+        # Vec3 occupies four scalar columns because of alignment.
+        return vertex_array[:, 2].reshape(ny, nx).T.copy()
 
     def _setup_grid(self) -> np.ndarray:
         half_x = self.cfg.size[0] / 2
@@ -264,10 +282,6 @@ class HeightScanner(Sensor):
         y = offset_y + np.linspace(half_y, -half_y, ny)
         return np.array(np.meshgrid(x, y)).T.reshape(-1, 2)
 
-    def grid_points_world(self, yaw: float, position: agx.Vec3) -> np.ndarray:
-        R = self._rotmat(yaw)
-        return self._grid_points @ R.T + np.array([position.x(), position.y()])
-
     @staticmethod
     def _rotmat(theta: float) -> np.ndarray:
         c, s = np.cos(theta), np.sin(theta)
@@ -276,7 +290,7 @@ class HeightScanner(Sensor):
     def _debug_grid_name(self) -> str:
         return f"height_scanner_debug_grid_{self._instance_id}"
 
-    def debug_grid(
+    def _debug_grid(
         self,
         heights: np.ndarray,
         grid_points: np.ndarray,
@@ -309,17 +323,3 @@ class HeightScanner(Sensor):
         if root() is not None:
             vis = agxOSG.createVisual(assembly, root())
             agxOSG.setDiffuseColor(vis, agxRender.Color.Red())
-
-    @staticmethod
-    def _height_field_heights(
-        height_field: agxCollide.HeightField,
-    ) -> np.ndarray:
-        nx = height_field.getResolutionX()
-        ny = height_field.getResolutionY()
-
-        vertices = height_field.getMeshData().getVertices()  # type: ignore
-        vertex_array = wrap_vector_as_numpy_array(vertices, np.float64)
-
-        # AGX stores vertex (x, y) at x + y * resolutionX.
-        # Vec3 occupies four scalar columns because of alignment.
-        return vertex_array[:, 2].reshape(ny, nx).T.copy()
