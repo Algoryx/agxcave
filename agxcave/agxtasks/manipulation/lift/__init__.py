@@ -60,3 +60,16 @@ gym.register(
         "teleoperation_cfg_entry_point": f"{GOFA_CONFIG}.teleoperation_cfg",
     },
 )
+
+
+gym.register(
+    id=agxcave_task_id("Lift-Cube-GoFa-Task-Space-Pose-Vision", version=0),
+    entry_point="agxcave.agxenvs:ManagerBasedEnv",
+    disable_env_checker=True,
+    kwargs={
+        "env_cfg_entry_point": (f"{GOFA_CONFIG}.joint_position_env_cfg:GoFaCubeLiftTaskSpacePoseVisionEnvCfg"),
+        "sb3_cfg_entry_point": f"{GOFA_CONFIG}.agents:sb3_ppo_cfg.yaml",
+        "saferl_cfg_entry_point": f"{GOFA_CONFIG}.agents.saferl_ppo_cfg:BasePPORunnerCfg",
+        "teleoperation_cfg_entry_point": f"{GOFA_CONFIG}.teleoperation_cfg",
+    },
+)

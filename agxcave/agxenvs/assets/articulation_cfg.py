@@ -1,10 +1,10 @@
-from agxcave.agxenvs.utils.configclass import MISSING, configclass
 from agxcave.agxenvs.assets.openplx_cfg import OpenplxCfg
 from agxcave.agxenvs.control.controllers import JointControllerBaseCfg
 from agxcave.agxenvs.relaxation_cfg import RelaxationCfg
+from agxcave.agxenvs.utils.configclass import MISSING, configclass
 
-from .asset_cfg import AssetBaseCfg
 from .articulation import Articulation
+from .asset_cfg import AssetBaseCfg
 from .kinematic_chain_cfg import KinematicChainCfg
 
 
@@ -49,6 +49,9 @@ class ArticulationCfg(AssetBaseCfg):
     """Optional mate connector (observer frame) used as the articulation end-effector frame."""
 
     joint_names: tuple[str, ...] = ()
+
+    kinematic_chain_joint_name_map: dict[str, str] = {}
+    """Map kinematic-chain joint names to joint-interface names."""
 
     init_state: InitialStateCfg = InitialStateCfg()
 

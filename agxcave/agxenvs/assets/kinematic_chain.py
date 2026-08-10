@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import math
 from typing import TYPE_CHECKING, Sequence
 
 import agx
@@ -74,6 +75,20 @@ class KinematicChain:
         if status != agxModel.KinematicChain.SUCCESS:
             return None
         return list(angles)
+
+    def compute_pose_error_b(
+        self,
+        q: Sequence[float],
+        *,
+        p_target: agx.Vec3,
+        rot_target: agx.Quat,
+    ) -> tuple[float, float]:
+        """Return position and shortest-angle orientation error for a chain configuration."""
+        rot_actual, pos_actual = self.compute_FK_b(q)
+        position_error = (pos_actual - p_target).length()
+        rotation_error_quat = rot_actual.inverse() * rot_target
+        rotation_error = (rotation_error_quat.getAngle() + math.pi) % (2.0 * math.pi) - math.pi
+        return float(position_error), abs(float(rotation_error))
 
     @property
     def cfg(self) -> KinematicChainCfg:

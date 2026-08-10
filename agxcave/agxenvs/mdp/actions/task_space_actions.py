@@ -33,8 +33,13 @@ class TaskSpaceAction(ActionTerm):
         asset_joints = self._asset.joint_interface.joints
 
         self._chain = self._asset.kinematic_chain
-        self._joint_names = self._resolve_joint_names()
+        self._kinematic_joint_names = self._resolve_kinematic_joint_names()
+        joint_name_map = self._asset.cfg.kinematic_chain_joint_name_map
+        self._joint_names = tuple(joint_name_map.get(name, name) for name in self._kinematic_joint_names)
         self._joints = {jname: asset_joints[jname] for jname in self._joint_names}
+        self._kinematic_joints = {
+            jname: asset_joints[joint_name_map.get(jname, jname)] for jname in self._kinematic_joint_names
+        }
         self._num_joints = len(self._joints)
 
         # create tensors for raw and processed actions
@@ -60,22 +65,28 @@ class TaskSpaceAction(ActionTerm):
     def joint_names(self) -> tuple[str, ...]:
         return self._joint_names
 
+    @property
+    def kinematic_joint_names(self) -> tuple[str, ...]:
+        return self._kinematic_joint_names
+
     def process_actions(self, actions: torch.Tensor) -> None:
         self._raw_actions.copy_(actions)
         torch.mul(self._raw_actions, self._scale, out=self._processed_actions)
 
-    def _resolve_joint_names(self) -> tuple[str, ...]:
+    def _resolve_kinematic_joint_names(self) -> tuple[str, ...]:
         controllable_joints = self._chain.controllable_joints
-        joint_names = tuple(
+        kinematic_joint_names = tuple(
             joint.getName().removeprefix(f"{self._asset.cfg.model_name}.") for joint in controllable_joints
         )
-        missing = [name for name in joint_names if name not in self._asset.joint_interface.joints]
+        joint_name_map = self._asset.cfg.kinematic_chain_joint_name_map
+        interface_names = tuple(joint_name_map.get(name, name) for name in kinematic_joint_names)
+        missing = [name for name in interface_names if name not in self._asset.joint_interface.joints]
         if missing:
             raise RuntimeError(f"Kinematic chain joints not found in joint interface: {missing}.")
-        return joint_names
+        return kinematic_joint_names
 
     def _get_current_q(self) -> list[float]:
-        return [joint.affine.inv_map(joint.position) for joint in self._joints.values()]
+        return [joint.affine.inv_map(joint.position) for joint in self._kinematic_joints.values()]
 
     def _resolve_position_target_b(self, current_pos_b: agx.Vec3) -> agx.Vec3:
         command_pos = self._processed_actions.tolist()[:3]

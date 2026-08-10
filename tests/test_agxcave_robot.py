@@ -1,5 +1,6 @@
 import os
 
+import numpy as np
 import pytest
 
 if "AGX_DIR" not in os.environ:
@@ -75,3 +76,21 @@ def test_agxcave_robot_observation_features_exclude_action_names(monkeypatch):
 
     assert robot.observation_features == {"joint_0": float, "joint_1": float}
     assert robot.action_features == {"x": float, "y": float}
+
+
+def test_agxcave_robot_inverts_scalar_action_transform():
+    robot = object.__new__(agxcave_robot.AgxCaveRobot)
+
+    result = robot._invert_new_action_term_transform([1.0, 2.0], scale=0.5, offset=1.0)
+
+    np.testing.assert_allclose(result, [0.0, 2.0])
+
+
+def test_agxcave_robot_inverts_per_dimension_action_transform():
+    robot = object.__new__(agxcave_robot.AgxCaveRobot)
+    scale = np.array([0.5, 2.0], dtype=np.float32)
+    offset = np.array([1.0, -2.0], dtype=np.float32)
+
+    result = robot._invert_new_action_term_transform([2.0, 4.0], scale=scale, offset=offset)
+
+    np.testing.assert_allclose(result, [2.0, 3.0])

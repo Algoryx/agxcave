@@ -1,5 +1,9 @@
 from agxcave.agxenvs.assets.GoFa.gofa import GOFA_WIDE_GRIPPER_CFG
-from agxcave.agxenvs.mdp.actions.actions_cfg import BinaryJointPositionActionCfg, JointPositionActionCfg
+from agxcave.agxenvs.mdp.actions.actions_cfg import (
+    BinaryJointPositionActionCfg,
+    JointPositionActionCfg,
+    TaskSpacePoseActionCfg,
+)
 from agxcave.agxenvs.scene.materials.contact_material_cfg import AssetMaterialRef, ContactMaterialCfg, FrictionModelCfg
 from agxcave.agxenvs.utils.configclass import configclass
 from agxcave.agxtasks.manipulation.lift.lift_env_cfg import GRIPPER_CM_PARAMS, LiftEnvCfg
@@ -71,4 +75,16 @@ class GoFaCubeLiftVisionEnvCfg(LiftVisionEnvCfg):
         )
         self.scene.side_view.origin_name = (
             f"{GOFA_WIDE_GRIPPER_CFG.model_name}.{GOFA_WIDE_GRIPPER_CFG.reference_body_name}"
+        )
+
+
+@configclass
+class GoFaCubeLiftTaskSpacePoseVisionEnvCfg(GoFaCubeLiftVisionEnvCfg):
+    """GoFa vision lift task controlled with relative end-effector pose commands."""
+
+    def __post_init__(self):
+        super().__post_init__()
+        self.actions.arm_action = TaskSpacePoseActionCfg(
+            asset_name="robot",
+            use_relative_targets=True,
         )
