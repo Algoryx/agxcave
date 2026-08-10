@@ -148,9 +148,7 @@ class InteractiveScene:
             asset.reset()
 
         for sensor in self.sensors.values():
-            reset_fn = getattr(sensor, "reset", None)
-            if callable(reset_fn):
-                reset_fn()
+            sensor.reset()
 
     def post_reset_relaxation(self) -> ResetRelaxationResult:
         participants = [
