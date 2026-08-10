@@ -55,7 +55,7 @@ class HeightScannerCfg(SensorCfg):
     debug_vis: bool = False
 
     # If points are to be given relative the height of the reference_frame
-    relative_heights_frame_name: str = None
+    relative_heights_frame_name: str | None = None
 
     # Offset to use
     heights_offset: float = 0.0
