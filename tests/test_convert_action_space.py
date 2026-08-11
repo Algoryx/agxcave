@@ -15,7 +15,7 @@ _SPEC.loader.exec_module(convert_action_space)
 @pytest.mark.parametrize(
     ("position_mode", "expected_seed_space"),
     [
-        ("relative", "rel_joint_pos"),
+        ("rel_init", "rel_init_joint_pos"),
         ("absolute", "joint_pos"),
     ],
 )

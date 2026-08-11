@@ -88,7 +88,7 @@ def parse_args() -> argparse.Namespace:
         ),
     )
     p.add_argument(
-        "--chain_action_term",
+        "--kinematic_action_term",
         type=str,
         default="arm_action",
         help=(
@@ -108,11 +108,12 @@ def parse_args() -> argparse.Namespace:
     )
     p.add_argument(
         "--joint-position-mode",
-        choices=["relative", "absolute"],
+        choices=["rel_init", "absolute"],
         default="absolute",
         help=(
             "Coordinate space of observation.state used as the IK initial guess for --operation ee_to_joint: "
-            "relative to the robot initial pose or absolute joint positions. Defaults to absolute."
+            "rel_init for joint positions relative to the robot's initial pose, "
+            "or absolute for absolute joint positions. Defaults to absolute."
         ),
     )
 
@@ -129,8 +130,8 @@ def _resolve_processor(robot, operation) -> Callable:
 
 
 def _joint_position_seed_space(position_mode: str) -> str:
-    if position_mode == "relative":
-        return "rel_joint_pos"
+    if position_mode == "rel_init":
+        return "rel_init_joint_pos"
     if position_mode == "absolute":
         return "joint_pos"
     raise ValueError(f"Unsupported joint-position mode: {position_mode!r}.")
@@ -164,7 +165,7 @@ def _replace_dataset_features(dataset_root: Path, features: dict, robot_type: st
 
 def _parse_new_action_space_from_task(
     task_name: str,
-    chain_action_term: str,
+    kinematic_action_term: str,
     converted_action_scale: float | Sequence[float] | None,
     converted_action_offset: float | Sequence[float] | None,
 ) -> Tuple[
@@ -174,9 +175,9 @@ def _parse_new_action_space_from_task(
     from agxcave.agxenvs.utils.parse_cfg import parse_env_cfg
 
     env_cfg_new_dataset = parse_env_cfg(task_name, device="cpu", headless=True)
-    arm_action = getattr(env_cfg_new_dataset.actions, chain_action_term, None)
+    arm_action = getattr(env_cfg_new_dataset.actions, kinematic_action_term, None)
     if arm_action is None:
-        raise ValueError(f"Could not find action term '{chain_action_term}' in config for '{task_name}.'")
+        raise ValueError(f"Could not find action term '{kinematic_action_term}' in config for '{task_name}.'")
 
     if converted_action_scale is None:
         converted_action_scale = getattr(arm_action, "scale", None)
@@ -327,7 +328,7 @@ def main() -> None:
     if args.task_new_dataset is not None:
         converted_action_scale, converted_action_offset = _parse_new_action_space_from_task(
             args.task_new_dataset,
-            args.chain_action_term,
+            args.kinematic_action_term,
             converted_action_scale,
             converted_action_offset,
         )

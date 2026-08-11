@@ -147,9 +147,6 @@ uv run scripts/imitation_learning/replay_lerobot.py \
 
 > **Note:** The replay only reproduces the recorded actions. Any randomness in the environment initialization is applied again when the episode is replayed. As a result, randomized objects or initial positions may differ from the original recording, which can make a successful episode appear to fail.
 
-## Train Models
-Detailed documentation for all available policies can be found in the LeRobot [Documentation](https://huggingface.co/docs/lerobot/main/en/index).
-
 
 ## Edit Dataset
 
@@ -186,6 +183,38 @@ uv run lerobot-edit-dataset \
   --new_root datasets/agx/franka_2000_wow
 ```
 
+### Convert action spaces
+
+Use `scripts/imitation_learning/convert_action_space.py` to create a new dataset
+with actions converted between end-effector and joint action spaces. For example,
+to convert end-effector actions to joint actions:
+
+```bash
+uv run scripts/imitation_learning/convert_action_space.py \
+  --dataset_id agx/teleop_gofa_vision \
+  --new_dataset_id agx/teleop_gofa_joint \
+  --task_new_dataset agxcave/Lift-Cube-GoFa-Vision-v0 \
+  --operation ee_to_joint \
+  --on-exist overwrite
+```
+
+The source dataset is copied to `new_dataset_id`, its actions and metadata are
+converted, and its statistics are recomputed. Use `--operation joint_to_ee` for
+the reverse conversion. `--task_new_dataset` provides the target action scale
+and offset from its `arm_action` term; use `--kinematic_action_term` to select a
+different term, or provide them explicitly with `--converted-scale` and
+`--converted-offset`.
+
+For `ee_to_joint`, the dataset must contain `observation.state` with joint
+positions as the first entries.
+Use `--joint-position-mode rel_init` when that state is relative to the robot's initial pose. If some frames cannot be converted, add
+`--drop-failed-episodes` to discard their complete episodes.
+
+> **Note**: Currently, conversion between action spaces is only supported for position-based action spaces with absolute positions, not relative or delta actions.
+
+
+## Train Models
+Detailed documentation for all available policies can be found in the LeRobot [Documentation](https://huggingface.co/docs/lerobot/main/en/index).
 
 Use `scripts/imitation_learning/train_lerobot.py` for policy fine-tuning.
 The wrapper uses Hydra configs from `scripts/imitation_learning/policy_configs`.

@@ -23,7 +23,7 @@ if TYPE_CHECKING:
     from agxcave.agxenvs.control.joint import Joint
 
 logger = logging.getLogger(__name__)
-InitGuessSpace = Literal["action", "joint_pos", "rel_joint_pos", None]
+InitGuessSpace = Literal["action", "joint_pos", "rel_init_joint_pos", None]
 
 
 def _feature_names(configured: list[str] | str | None, default: list[str]) -> list[str]:
@@ -470,7 +470,7 @@ class AgxCaveRobot(Robot):
                 init_guess, converted_action_scale, converted_action_offset
             )
 
-        if init_guess_space == "rel_joint_pos":
+        if init_guess_space == "rel_init_joint_pos":
             default_positions = self.robot.cfg.init_state.joint_pos or {}
             chain_to_interface = self.robot.cfg.kinematic_chain_joint_name_map
             init_guess = [
