@@ -8,7 +8,7 @@ from agxcave.agxenvs.control.controllers import ImplicitJointControllerCfg
 from .unitree_g1_common import UNITREE_G1_BODY_CONTROLLERS, UNITREE_G1_BODY_JOINT_POSITIONS
 
 
-UnitreeG1WithHandControlModels = Literal["SceneUnitreeG1WithHandToolPositionControl"]
+UnitreeG1WithHandControlModels = Literal["UnitreeG1WithHandToolPositionControl"]
 
 
 # These are the 14 additional joints from Unitree's articulated-hand URDF.
@@ -20,7 +20,7 @@ UnitreeG1WithHandControlModels = Literal["SceneUnitreeG1WithHandToolPositionCont
 # only to the articulated-hand asset: the 29-DoF G1 keeps its established
 # body-only neutral pose.
 UNITREE_G1_WITH_HAND_OPEN_FINGER_JOINT_POSITIONS: dict[str, float] = {
-    f"unitreeG1.{side}_hand_{finger}_{index}_joint": 0.0
+    f"{side}_hand_{finger}_{index}_joint": 0.0
     for side in ("left", "right")
     for finger, indices in (("thumb", range(3)), ("middle", range(2)), ("index", range(2)))
     for index in indices
@@ -33,17 +33,17 @@ UNITREE_G1_WITH_HAND_FINGER_JOINT_POSITIONS: dict[str, float] = {
 }
 UNITREE_G1_WITH_HAND_FINGER_JOINT_POSITIONS.update(
     {
-        "unitreeG1.left_hand_thumb_1_joint": 0.85,
-        "unitreeG1.left_hand_thumb_2_joint": 0.96,
-        "unitreeG1.right_hand_thumb_1_joint": -0.85,
-        "unitreeG1.right_hand_thumb_2_joint": -0.96,
+        "left_hand_thumb_1_joint": 0.85,
+        "left_hand_thumb_2_joint": 0.96,
+        "right_hand_thumb_1_joint": -0.85,
+        "right_hand_thumb_2_joint": -0.96,
     }
 )
 
 UNITREE_G1_WITH_HAND_JOINT_POSITIONS: dict[str, float] = {
     **UNITREE_G1_BODY_JOINT_POSITIONS,
-    "unitreeG1.left_shoulder_roll_joint": 0.18,
-    "unitreeG1.right_shoulder_roll_joint": -0.18,
+    "left_shoulder_roll_joint": 0.18,
+    "right_shoulder_roll_joint": -0.18,
     **UNITREE_G1_WITH_HAND_FINGER_JOINT_POSITIONS,
 }
 
@@ -56,7 +56,7 @@ UNITREE_G1_WITH_HAND_JOINT_NAMES: tuple[str, ...] = tuple(UNITREE_G1_WITH_HAND_J
 # aggressive tested stiffness. They are not real-robot identification values:
 # contact and grasp tests are still required before treating them as physical.
 UNITREE_G1_WITH_HAND_CONTROLLERS = {
-    **{joint_name: controller_cfg.copy() for joint_name, controller_cfg in UNITREE_G1_BODY_CONTROLLERS.items()},
+    **UNITREE_G1_BODY_CONTROLLERS,
     **{
         joint_name: ImplicitJointControllerCfg(stiffness=150.0, damping=1.25)
         for joint_name in UNITREE_G1_WITH_HAND_FINGER_JOINT_POSITIONS
@@ -67,7 +67,7 @@ UNITREE_G1_WITH_HAND_CONTROLLERS = {
 def make_unitree_g1_with_hand_cfg(model_name: UnitreeG1WithHandControlModels) -> ArticulationCfg:
     return ArticulationCfg(
         model_name=model_name,
-        reference_body_name="unitreeG1.pelvis",
+        reference_body_name="pelvis",
         init_state=ArticulationCfg.InitialStateCfg(
             # This matches the current G1 crouched standing pose and spawn
             # height. Retune it only after the articulated hand model's body
@@ -86,4 +86,4 @@ def make_unitree_g1_with_hand_cfg(model_name: UnitreeG1WithHandControlModels) ->
     )
 
 
-UNITREE_G1_WITH_HAND_CFG = make_unitree_g1_with_hand_cfg("SceneUnitreeG1WithHandToolPositionControl")
+UNITREE_G1_WITH_HAND_CFG = make_unitree_g1_with_hand_cfg("UnitreeG1WithHandToolPositionControl")
