@@ -57,23 +57,31 @@ class SceneCfg(InteractiveSceneCfg):
     # Spawn the robot
     robot = UNITREE_H1_CFG
 
-    terrain = None
-
-    # Use a rigid floor instead of AGX terrain/soil to keep humanoid foot contacts stable.
-    ground = BoxRigidBodyCfg(
-        name="ground",
-        size=(50.0, 50.0, 0.1),
-        motion_control="static",
+    terrain = RigidTerrainCfg(
+        name="UnitreeH1.RigidTerrain",
         material_name="UnitreeH1.FloorMaterial",
-        color=(0.88, 0.74, 0.46),
-        texture_file="agxcave/agxenvs/assets/textures/grid_floor.png",
-        texture_scale=(50.0, 50.0),
-        init_state=BoxRigidBodyCfg.InitialStateCfg(pos=(0.0, 0.0, -0.05)),
+        num_elements_x=401,
+        num_elements_y=401,
+        element_size=0.075,
+        color=(0.58, 0.52, 0.42),
+        # Set artificial_terrains_cfg to an ExplicitFunctionCfg to test uneven terrains.
+        # artificial_terrains_cfg=ExplicitFunctionCfg(function="0.2*x"),
+    )
+
+    terrain_height_scanner = HeightScannerCfg(
+        height_field_geometry_name="UnitreeH1.RigidTerrain",
+        origin_type="body",
+        origin_name=f"{UNITREE_H1_CFG.model_name}.{UNITREE_H1_CFG.reference_body_name}",
+        size=(0.0, 0.0),
+        shape=(1, 1),
+        update_terrain_heights_every="reset",
+        bounds_error=False,
+        fill_value=None,
     )
 
     foot_ground_cm = ContactMaterialCfg(
         entity1=AssetMaterialRef(asset_name="robot", material_name="UnitreeH1.FootMaterial"),
-        entity2=AssetMaterialRef(asset_name="ground", material_name="UnitreeH1.FloorMaterial"),
+        entity2=TerrainMaterialRef(variant="terrain"),
         mode="create",
         parameters=ContactMaterialParametersCfg(
             damping=0.075,
@@ -87,38 +95,25 @@ class SceneCfg(InteractiveSceneCfg):
         ),
     )
 
-    # Rigid uneven terrain experiment setup. Uncomment this block and comment out the
-    # flat ground + foot_ground_cm block above to reproduce the uneven terrain tests.
-
-    # terrain = RigidTerrainCfg(
-    #     name="UnitreeH1.RigidSmoothDifficultyRampTerrain",
-    #     material_name="UnitreeH1.FloorMaterial",
-    #     num_elements_x=401,
-    #     num_elements_y=401,
-    #     element_size=0.075,
-    #     color=(0.58, 0.52, 0.42),
-    #     artificial_terrains_cfg=ExplicitFunctionCfg(
-    #         function=(
-    #             "(np.clip((np.sqrt(x**2+y**2)-1.0)/7.0, 0, 1))"
-    #             "*(0.08*np.sin(2*np.pi*x/2.5) + 0.06*np.sin(2*np.pi*y/2.0))"
-    #         )
-    #     ),
-    # )
+    # Fallback flat box ground. Use this if heightfield terrain introduces unexpected
+    # contact behavior during training or long evaluations.
     #
-    # terrain_height_scanner = HeightScannerCfg(
-    #     height_field_geometry_name="UnitreeH1.RigidSmoothDifficultyRampTerrain",
-    #     origin_type="body",
-    #     origin_name=f"{UNITREE_H1_CFG.model_name}.{UNITREE_H1_CFG.reference_body_name}",
-    #     size=(0.0, 0.0),
-    #     shape=(1, 1),
-    #     update_terrain_heights_every="reset",
-    #     bounds_error=False,
-    #     fill_value=None,
+    # terrain = None
+    #
+    # ground = BoxRigidBodyCfg(
+    #     name="ground",
+    #     size=(50.0, 50.0, 0.1),
+    #     motion_control="static",
+    #     material_name="UnitreeH1.FloorMaterial",
+    #     color=(0.88, 0.74, 0.46),
+    #     texture_file="agxcave/agxenvs/assets/textures/grid_floor.png",
+    #     texture_scale=(50.0, 50.0),
+    #     init_state=BoxRigidBodyCfg.InitialStateCfg(pos=(0.0, 0.0, -0.05)),
     # )
     #
     # foot_ground_cm = ContactMaterialCfg(
     #     entity1=AssetMaterialRef(asset_name="robot", material_name="UnitreeH1.FootMaterial"),
-    #     entity2=TerrainMaterialRef(variant="terrain"),
+    #     entity2=AssetMaterialRef(asset_name="ground", material_name="UnitreeH1.FloorMaterial"),
     #     mode="create",
     #     parameters=ContactMaterialParametersCfg(
     #         damping=0.075,
@@ -412,11 +407,11 @@ class TerminationsCfg:
         time_out=False,
         params={
             "robot_cfg": SceneEntityCfg("robot"),
-            "height_scanner_cfg": None,
+            "height_scanner_cfg": SceneEntityCfg("terrain_height_scanner"),
             "limit": 0.6,
         },
     )
-    # For rigid uneven terrain tests, set height_scanner_cfg=SceneEntityCfg("terrain_height_scanner").
+    # If using the fallback box ground, set height_scanner_cfg=None.
 
     # 2. Time out (Max steps)
     max_steps = TerminationTermCfg(func=terminations.time_out, time_out=True, params={"limit": 2000})
