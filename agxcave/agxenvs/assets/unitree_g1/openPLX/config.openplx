@@ -1,0 +1,3 @@
+config is BundleConfig:
+    name: "UnitreeG1"
+    dependencies: ["Physics3D", "Robotics", "Visuals", "Simulation", "Urdf"]
