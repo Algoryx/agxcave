@@ -1,6 +1,6 @@
 """Shared 29-DoF body configuration for Unitree G1 asset variants."""
 
-from agxcave.agxenvs.control.controllers import ImplicitJointControllerCfg
+from agxcave.agxenvs.control.controllers import ImplicitJointControllerCfg, JointControllerBaseCfg
 
 
 UNITREE_G1_BODY_JOINT_POSITIONS: dict[str, float] = {
@@ -38,7 +38,7 @@ UNITREE_G1_BODY_JOINT_POSITIONS: dict[str, float] = {
 }
 
 
-UNITREE_G1_BODY_CONTROLLERS = {
+UNITREE_G1_BODY_CONTROLLERS: dict[str, JointControllerBaseCfg] = {
     "left_hip_pitch_joint": ImplicitJointControllerCfg(stiffness=1000.0, damping=50.0),
     "left_hip_roll_joint": ImplicitJointControllerCfg(stiffness=2000.0, damping=75.0),
     "left_hip_yaw_joint": ImplicitJointControllerCfg(stiffness=500.0, damping=17.5),
