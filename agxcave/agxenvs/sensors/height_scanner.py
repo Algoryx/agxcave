@@ -12,6 +12,7 @@ import agxUtil
 import agxOSG
 import agxRender
 from agxPythonModules.utils.environment import simulation, root
+from agxPythonModules.utils.numpy_utils import wrap_vector_as_numpy_array
 
 from agxcave.agxenvs.sensors.sensor import Sensor
 
@@ -322,12 +323,3 @@ class HeightScanner(Sensor):
         if root() is not None:
             vis = agxOSG.createVisual(assembly, root())
             agxOSG.setDiffuseColor(vis, agxRender.Color.Red())
-
-    @staticmethod
-    def _height_field_heights(height_field: agxCollide.HeightField) -> np.ndarray:
-        nx, ny = height_field.getResolutionX(), height_field.getResolutionY()
-        heights = np.empty((nx, ny), dtype=np.float64)
-        for i in range(nx):
-            for j in range(ny):
-                heights[i, j] = float(height_field.getHeight(i, j))
-        return heights

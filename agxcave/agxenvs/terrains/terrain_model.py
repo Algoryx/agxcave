@@ -138,8 +138,7 @@ class TerrainBase(ABC):
     def set_heights(self, new_heights: np.ndarray):
         heights = self._create_heights_vector()
         np_heights = wrap_vector_as_numpy_array(heights, np.float64)
-        height_array = np.asarray(new_heights, dtype=np.float64).reshape(self.resolution)
-        np_heights[:] = height_array.ravel(order="F")
+        np_heights[:] = new_heights.ravel()
         self._set_heights_from_vector(heights)
 
 
