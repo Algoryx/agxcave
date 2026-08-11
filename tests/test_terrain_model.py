@@ -33,7 +33,13 @@ def test_artificial_heightfield_source_uses_repeatable_seed_sequence(monkeypatch
         rng = np.random.default_rng(seed)
         for _ in range(2):
             source.generate(resolution=(2, 2), size=(1.0, 1.0), rng=rng)
-        return [modules[0][1] for modules in module_sequences[start:]]
+
+        seeds = []
+        for modules in module_sequences[start:]:
+            generated_seed = modules[0][1]
+            assert isinstance(generated_seed, int)
+            seeds.append(generated_seed)
+        return seeds
 
     first_sequence = generate_seed_sequence(42)
     second_sequence = generate_seed_sequence(42)

@@ -3,6 +3,8 @@
 # Examples can easily be extended or combined.
 
 import os
+from typing import Literal
+
 from agxcave.agxenvs.utils.configclass import configclass
 
 from dataclasses import field
@@ -242,25 +244,32 @@ class AndSetDifficulty(ArtificialTerrainCfg):
 class AndChanceOfAlreadyDug(ArtificialTerrainCfg):
     """Add possibility of already dug trench"""
 
+    direction: Literal["x", "y"] = "x"
+    yaw_deg: float = 0.0
+    position: tuple[float, float] = (5, 0)
+
     @property
     def modules(self):
+        direction_yaw_deg = 0.0 if self.direction == "x" else 90.0
+        yaw_deg = self.yaw_deg + direction_yaw_deg
+
         return [
             # Cube defining the possible dig region
             (
                 "Cube",
                 {
-                    "position": [5, 0],
+                    "position": self.position,
                     "height": -1.0,
                     "width": 3,
                     "aspect": 3,
-                    "yaw_deg": 0,
+                    "yaw_deg": yaw_deg,
                 },
             ),
             # Multiply by a step-function which might overlap
             ("SetDistribution", "height=uniform(0,0.5)"),
-            ("SetDistribution", "position_x_distribution=uniform(0,15)"),
+            ("SetDistribution", f"position_{self.direction}_distribution=uniform(0,15)"),
             ("Random", 1),
-            ("Step", {"yaw_deg": 0}),
+            ("Step", {"yaw_deg": yaw_deg}),
             ("Combine", "Prod"),
             ("Combine", "Add"),
         ]

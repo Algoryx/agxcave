@@ -69,7 +69,7 @@ class SceneCfg(InteractiveSceneCfg):
             modules=LoadOrGenerateAndSetSlopeCfg(slope_deg=1)
             + AndFlatInCenterCfg(pitch_deg=5)
             + AndSetDifficulty(difficulty=0.2)
-            + AndChanceOfAlreadyDug()
+            + AndChanceOfAlreadyDug(direction="y", position=(0, 5))
         ),
         regenerate_each_episode=True,
     )
