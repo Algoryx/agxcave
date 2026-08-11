@@ -18,6 +18,7 @@ from agxcave.agxenvs.assets.KomatsuExcavator.komatsu_excavator_cfg import (
 )
 from agxcave.agxenvs.terrains.terrain_model import DeformableTerrain
 from agxcave.agxenvs.terrains.terrain_model_cfg import DeformableTerrainCfg
+from agxcave.agxenvs.terrains.heightfield_source_cfg import ArtificialHeightfieldSourceCfg
 from agxcave.agxenvs.sensors import Lidar, LidarCfg
 from agxcave.agxenvs.terrains.artificial_terrains_cfg import MountansInHorizonCfg
 from agxcave.agxenvs.assets import MeshObjectCfg
@@ -38,7 +39,9 @@ def build_scene():
     of = simulation().getObserverFrame(base_observer_name(KOMATSU_EXCAVATOR_CFG))
     agxOSG.createVisual(of, root(), 2)
 
-    terrain_cfg = DeformableTerrainCfg(artificial_terrains_cfg=MountansInHorizonCfg())
+    terrain_cfg = DeformableTerrainCfg(
+        heightfield_source=ArtificialHeightfieldSourceCfg(modules=MountansInHorizonCfg())
+    )
     terrain = DeformableTerrain(terrain_cfg)
     terrain.reset()
 

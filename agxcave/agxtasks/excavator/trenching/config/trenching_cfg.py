@@ -31,7 +31,7 @@ from agxcave.agxtasks.excavator.mdp.actions.excavator_action_cfg import (
 from agxcave.agxtasks.excavator import mdp as excavator_mdp
 
 # Currently, these are the ones which one can parameterize
-from agxcave.agxenvs.terrains import DeformableTerrainCfg
+from agxcave.agxenvs.terrains import ArtificialHeightfieldSourceCfg, DeformableTerrainCfg
 from agxcave.agxenvs.terrains.artificial_terrains_cfg import (
     AndFlatInCenterCfg,
     LoadOrGenerateAndSetSlopeCfg,
@@ -63,12 +63,14 @@ class SceneCfg(InteractiveSceneCfg):
         num_elements_x=150,
         num_elements_y=150,
         element_size=0.2,
-        # artificial_terrains_cfg=DONUT_HILL,
-        # artificial_terrains_cfg=AndChanceOfAlreadyDug(),
-        artificial_terrains_cfg=LoadOrGenerateAndSetSlopeCfg(slope_deg=1)
-        + AndFlatInCenterCfg(pitch_deg=5)
-        + AndSetDifficulty(difficulty=0.2)
-        + AndChanceOfAlreadyDug(),
+        # heightfield_source=ArtificialHeightfieldSourceCfg(modules=DONUT_HILL),
+        # heightfield_source=ArtificialHeightfieldSourceCfg(modules=AndChanceOfAlreadyDug()),
+        heightfield_source=ArtificialHeightfieldSourceCfg(
+            modules=LoadOrGenerateAndSetSlopeCfg(slope_deg=1)
+            + AndFlatInCenterCfg(pitch_deg=5)
+            + AndSetDifficulty(difficulty=0.2)
+            + AndChanceOfAlreadyDug()
+        ),
         regenerate_each_episode=True,
     )
     scanner = HeightScannerCfg(

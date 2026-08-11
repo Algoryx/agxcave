@@ -18,6 +18,7 @@ from agxcave.agxenvs.assets.KomatsuExcavator.komatsu_excavator_cfg import (
 )
 from agxcave.agxenvs.assets.KomatsuExcavator.komatsu_excavator import KomatsuExcavator
 from agxcave.agxenvs.terrains.terrain_model_cfg import DeformableTerrainCfg
+from agxcave.agxenvs.terrains.heightfield_source_cfg import ArtificialHeightfieldSourceCfg
 from agxcave.agxenvs.terrains.artificial_terrains_cfg import MountansInHorizonCfg
 from agxcave.agxenvs.scene import InteractiveSceneCfg
 from agxcave.agxenvs.scene import InteractiveScene
@@ -58,7 +59,9 @@ def build_scene():
             up=(0, 0, 1),
         )
         robot = komatsu_cfg
-        terrain = DeformableTerrainCfg(artificial_terrains_cfg=MountansInHorizonCfg())
+        terrain = DeformableTerrainCfg(
+            heightfield_source=ArtificialHeightfieldSourceCfg(modules=MountansInHorizonCfg())
+        )
         bucket_terrain_cm = BUCKET_TERRAIN_CFG
         bucket_particle_cm = BUCKET_PARTICLE_CFG
         track_terrain_cm = TRACK_TERRAIN_CFG

@@ -21,10 +21,14 @@ terrain = at.get_terrain()
 ```
 
 
-### Usage within TerrainModel
-`TerrainModelCfg` contains an `artificial_terrains_cfg: list = [('Plane', None)]`, which can be altered to set up any type of terrain. Either using an example defined in the AgxCave library or the artificial_terrains library, or a custom setup
-```
-terrain = TerrainModelCfg(
+### Usage within a terrain model
+
+`RigidTerrainCfg` and `DeformableTerrainCfg` accept a `heightfield_source` configuration. Use
+`ArtificialHeightfieldSourceCfg` to generate terrain from an AGXCave configuration, an
+`artificial_terrains` pipeline, or a custom module list.
+
+```python
+terrain = DeformableTerrainCfg(
     terrain_material="sand_1",
     render_heights=False,
     render_compaction=True,
@@ -32,20 +36,26 @@ terrain = TerrainModelCfg(
     num_elements_y=300,
     element_size=0.1,
     # 1. Setup terrain using example defined in AgxCave repo
-    artificial_terrains_cfg=FLAT,
+    heightfield_source=ArtificialHeightfieldSourceCfg(modules=FLAT),
     #
     # 2. Setup terrain using example in artificial_terrains repo, after import
-    # artificial_terrains_cfg=artificial_terrains.examples.FLAT,
+    # heightfield_source=ArtificialHeightfieldSourceCfg(
+    #     modules=artificial_terrains.examples.FLAT,
+    # ),
     #
     # 3. Custom setup
-    # artificial_terrains_cfg=[
-    #     ('Random', 3),
-    #     ('Gaussian', {}),
-    #     ('Combine', {})],
+    # heightfield_source=ArtificialHeightfieldSourceCfg(
+    #     modules=[
+    #         ('Random', 3),
+    #         ('Gaussian', {}),
+    #         ('Combine', {}),
+    #     ],
+    # ),
     regenerate_each_episode=True,
 )
 ```
-`regenerate_each_episode´ determines if the terrain is regenerated each episode, or if the same terrain is reused across multiple episodes.
+
+`regenerate_each_episode` determines whether the terrain is regenerated each episode or reused.
 
 ### Installation and use
 The package is included in the requirements file (`agxcave/pyproject.toml`).
