@@ -236,8 +236,7 @@ class DeformableTerrain(TerrainBase):
             assert self._initial_heights is not None
             self._set_heights(self._initial_heights)
 
-        if hasattr(self, "_renderer"):
-            self._renderer.last(self.sim.getTimeStamp())
+        self.renderer.last(self.sim.getTimeStamp())
 
         self.terrain.triggerForceAvalancheAll()
 
