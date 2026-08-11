@@ -102,7 +102,7 @@ def make_lerobot_image_transforms_config(cfg) -> ImageTransformsConfig:
 
 def make_lerobot_dataset_config(cfg, dataset_id, dataset_root) -> DatasetConfig:
     if cfg is None:
-        return DatasetConfig(dataset_id, str(dataset_root))
+        return DatasetConfig(repo_id=dataset_id, root=str(dataset_root))
 
     data = OmegaConf.to_container(cfg, resolve=True)
     assert type(data) is dict
@@ -114,10 +114,10 @@ def make_lerobot_dataset_config(cfg, dataset_id, dataset_root) -> DatasetConfig:
     data.pop("root", None)
 
     return DatasetConfig(
-        dataset_id,
-        str(dataset_root),
+        repo_id=dataset_id,
+        root=str(dataset_root),
         image_transforms=image_transforms,
-        **data,  # type: ignore
+        **data,  #type: ignore
     )
 
 
