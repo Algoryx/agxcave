@@ -88,6 +88,7 @@ class AgxCaveRobot(Robot):
         self._kinematic_chain = None
         self._chain_joints = None
         self._chain_joint_names = None
+        self._actions_are_in_ee_space = None
 
     def _select_features(self, feature_keys: list[str]) -> dict[str, dict]:
         unknown = [key for key in feature_keys if key not in self.meta.features]
@@ -189,6 +190,13 @@ class AgxCaveRobot(Robot):
             self._chain_joints = [self.robot.joint_interface.joints[name] for name in interface_joint_names]
         return self._chain_joints
 
+    @property
+    def actions_are_in_ee_space(self) -> bool:
+        if self._actions_are_in_ee_space is None:
+            terms = self.env.unwrapped.action_manager.active_terms  # type: ignore
+            self._actions_are_in_ee_space = any(isinstance(term, TaskSpaceAction) for term in terms)
+        return self._actions_are_in_ee_space
+
     def connect(self, calibrate: bool = True) -> None:
         """Start AgxCave task in simulation."""
         import agxcave.agxtasks  # noqa: F401 - register tasks
@@ -267,7 +275,7 @@ class AgxCaveRobot(Robot):
     def joint_space_to_ee(
         self,
         q: Sequence[float],
-        **kwargs,
+        **_kwargs,
     ) -> list[float]:
         """Compute the end-effector pose from joint positions in joint-interface space.
 
@@ -287,8 +295,9 @@ class AgxCaveRobot(Robot):
     def joint_space_to_ee_action(
         self,
         joint_action: Sequence[float],
+        *_args,
         converted_action_scale: float = 1.0,
-        **kwargs,
+        **_kwargs,
     ) -> list[float]:
         """Convert a joint-space action into an end-effector action.
 
@@ -396,6 +405,7 @@ class AgxCaveRobot(Robot):
         self,
         ee_pose: Sequence[float],
         init_guess: Sequence[float] | None = None,
+        *,
         init_guess_space: InitGuessSpace = "action",
         converted_action_scale: float | Sequence[float] = 1.0,
         converted_action_offset: float | Sequence[float] = 0.0,
@@ -453,6 +463,70 @@ class AgxCaveRobot(Robot):
             raise ValueError(f"Joint-position seed is missing kinematic-chain joints: {missing}.")
 
         return [joint_positions[name] for name in self.chain_joint_names]
+
+    def absolute_to_relative_action(
+        self, action: Sequence[float], state: Sequence[float] | None = None, **kwargs
+    ) -> list[float]:
+        """Convert an absolute action to a relative action.
+
+        Joint-space actions are computed component-wise relative to the current state.
+
+        For end-effector actions, position and auxiliary components are computed
+        relative to the corresponding state values. Orientation is composed using
+        axis-angle rotations as ``relative = absolute * current^-1``.
+
+        If ``state`` is not provided, the current joint positions of the
+        kinematic chain are used.
+        """
+        if state is None:
+            state = self._current_chain_q()
+        if not self.actions_are_in_ee_space:
+            return list(np.asarray(action) - np.asarray(state[: len(action)]))
+
+        current_ee = self.joint_space_to_ee(state)
+
+        rel_pos = np.asarray(action[:3]) - np.asarray(current_ee[:3])
+
+        action_rot_quat = agx_math.quat_from_angle_axis(agx.Vec3(*action[3:6]))
+        current_rot_quat = agx_math.quat_from_angle_axis(agx.Vec3(*current_ee[3:6]))
+        rel_rot_quat = action_rot_quat * current_rot_quat.inverse()
+        angle, axis = agx_math.angle_axis_from(rel_rot_quat)
+        rel_rot_vec = axis * angle
+
+        rel_extra_action = np.asarray(action[6:]) - np.asarray(state[6 : len(action)])
+        return [*rel_pos, *rel_rot_vec, *rel_extra_action]
+
+    def relative_to_absolute_action(
+        self, action: Sequence[float], state: Sequence[float] | None = None, **kwargs
+    ) -> list[float]:
+        """Convert a relative action to an absolute action.
+
+        Joint-space actions are added component-wise to the current state.
+
+        For end-effector actions, position and auxiliary components are added to
+        the corresponding state values. Orientation is composed using axis-angle
+        rotations as ``absolute = relative * current``.
+
+        If ``state`` is not provided, the current joint positions of the
+        kinematic chain are used.
+        """
+        if state is None:
+            state = self._current_chain_q()
+        if not self.actions_are_in_ee_space:
+            return list(np.asarray(action) + np.asarray(state[: len(action)]))
+
+        current_ee = self.joint_space_to_ee(state)
+
+        abs_pos = np.asarray(action[:3]) + np.asarray(current_ee[:3])
+
+        action_rot_quat = agx_math.quat_from_angle_axis(agx.Vec3(*action[3:6]))
+        current_rot_quat = agx_math.quat_from_angle_axis(agx.Vec3(*current_ee[3:6]))
+        abs_rot_quat = action_rot_quat * current_rot_quat
+        angle, axis = agx_math.angle_axis_from(abs_rot_quat)
+        abs_rot_vec = axis * angle
+
+        abs_extra_action = np.asarray(action[6:]) + np.asarray(state[6 : len(action)])
+        return [*abs_pos, *abs_rot_vec, *abs_extra_action]
 
     def _chain_q_from_init_guess(
         self,

@@ -183,11 +183,11 @@ uv run lerobot-edit-dataset \
   --new_root datasets/agx/franka_2000_wow
 ```
 
-### Convert action spaces
+### Convert between action spaces
 
-Use `scripts/imitation_learning/convert_action_space.py` to create a new dataset
-with actions converted between end-effector and joint action spaces. For example,
-to convert end-effector actions to joint actions:
+Use `scripts/imitation_learning/convert_action_space.py` to create a copy of a dataset with its actions converted to a different action space.
+
+For example, to convert end-effector actions to joint actions:
 
 ```bash
 uv run scripts/imitation_learning/convert_action_space.py \
@@ -198,19 +198,24 @@ uv run scripts/imitation_learning/convert_action_space.py \
   --on-exist overwrite
 ```
 
-The source dataset is copied to `new_dataset_id`, its actions and metadata are
-converted, and its statistics are recomputed. Use `--operation joint_to_ee` for
-the reverse conversion. `--task_new_dataset` provides the target action scale
-and offset from its `arm_action` term; use `--kinematic_action_term` to select a
-different term, or provide them explicitly with `--converted-scale` and
-`--converted-offset`.
+The script copies the source dataset to `new_dataset_id`, converts its actions and metadata, and recomputes its statistics. Use `--operation joint_to_ee` for the reverse conversion.
 
-For `ee_to_joint`, the dataset must contain `observation.state` with joint
-positions as the first entries.
-Use `--joint-position-mode rel_init` when that state is relative to the robot's initial pose. If some frames cannot be converted, add
-`--drop-failed-episodes` to discard their complete episodes.
+For these conversions, `--task_new_dataset` provides the target action scale and offset from its `arm_action` term. Use `--kinematic_action_term` to select a different action term, or specify the values directly with `--converted-scale` and `--converted-offset`.
 
-> **Note**: Currently, conversion between action spaces is only supported for position-based action spaces with absolute positions, not relative or delta actions.
+> **Note:** `joint_to_ee` and `ee_to_joint` only support absolute (positional) actions. If the source dataset uses relative actions, convert them to absolute actions first.
+
+To convert between absolute and relative actions, use `abs_to_rel` or `rel_to_abs`:
+
+```bash
+uv run scripts/imitation_learning/convert_action_space.py \
+  --dataset_id agx/<absolute_action_dataset> \
+  --new_dataset_id agx/<new_dataset> \
+  --operation abs_to_rel \
+  --on-exist overwrite
+```
+
+For absolute/relative conversions, the task stored as `robot_type` in the source dataset metadata determines whether actions are interpreted in joint or end-effector space.
+> **Note:** The conversion script assumes that the first `N` entries in `observation.state` correspond to the joint positions, expressed either as absolute positions or relative to the robot's initial pose.
 
 
 ## Train Models

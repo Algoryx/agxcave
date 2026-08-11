@@ -117,7 +117,7 @@ def make_lerobot_dataset_config(cfg, dataset_id, dataset_root) -> DatasetConfig:
         repo_id=dataset_id,
         root=str(dataset_root),
         image_transforms=image_transforms,
-        **data,  #type: ignore
+        **data,  # type: ignore
     )
 
 

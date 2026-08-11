@@ -31,6 +31,13 @@ EE_ACTION_NAMES = [
 DEFAULT_ACTION_OFFSET = 0.0
 DEFAULT_ACTION_SCALE = 1.0
 
+OPERATIONS = [
+    "ee_to_joint",
+    "joint_to_ee",
+    "abs_to_rel",
+    "rel_to_abs",
+]
+
 
 def parse_args() -> argparse.Namespace:
     p = argparse.ArgumentParser(description="Create a new dataset with a converted action space.")
@@ -97,7 +104,7 @@ def parse_args() -> argparse.Namespace:
     )
     p.add_argument(
         "--operation",
-        choices=["ee_to_joint", "joint_to_ee"],
+        choices=OPERATIONS,
         required=True,
         help="Conversion direction: end-effector actions to joint actions, or joint actions to end-effector actions.",
     )
@@ -125,6 +132,10 @@ def _resolve_processor(robot, operation) -> Callable:
         return robot.ee_to_joint_space_action
     if operation == "joint_to_ee":
         return robot.joint_space_to_ee_action
+    if operation == "abs_to_rel":
+        return robot.absolute_to_relative_action
+    if operation == "rel_to_abs":
+        return robot.relative_to_absolute_action
     else:
         raise ValueError(f"Operation {operation} is not a valid choice.")
 
@@ -148,8 +159,8 @@ def _converted_features(features: dict, robot, operation: str) -> dict:
     elif operation == "ee_to_joint":
         extra_names = input_action_names[len(EE_ACTION_NAMES) :]
         action_feature["names"] = list(robot.chain_joint_names) + extra_names
-    else:
-        raise ValueError(f"Operation {operation} is not a valid choice.")
+    elif operation not in OPERATIONS:
+        raise ValueError(f"Operation {operation} is not a valid choice. Valid choices: {OPERATIONS}")
 
     action_feature["shape"] = [len(action_feature["names"])]
     return converted
@@ -159,7 +170,8 @@ def _replace_dataset_features(dataset_root: Path, features: dict, robot_type: st
     info_path = dataset_root / "meta" / "info.json"
     info = json.loads(info_path.read_text())
     info["features"] = features
-    info["robot_type"] = robot_type
+    if robot_type is not None:
+        info["robot_type"] = robot_type
     info_path.write_text(json.dumps(info, indent=4) + "\n")
 
 
@@ -198,18 +210,19 @@ def _convert_action(
     state: Sequence,
     episode_index: int,
     last_episode_index: int | None,
+    use_last_converted_action_as_seed: bool = False,
 ) -> Sequence | float | None:
     converted_action = None
 
-    if last_converted_action is not None and last_episode_index == episode_index:
+    if use_last_converted_action_as_seed and last_converted_action is not None and last_episode_index == episode_index:
         converted_action = action_processor(
             action,
-            init_guess=last_converted_action,
+            last_converted_action,
             init_guess_space="action",
         )
 
     if converted_action is None:
-        converted_action = action_processor(action, init_guess=state)
+        converted_action = action_processor(action, state)
 
     if converted_action is None:
         converted_action = action_processor(action)
@@ -223,6 +236,7 @@ def _rewrite_action_parquets(
     expected_action_dim: int,
     *,
     drop_failed_episodes: bool = False,
+    use_last_converted_action_as_seed: bool = False,
 ) -> set[int]:
     parquet_paths = sorted((dataset_root / "data").glob("*/*.parquet"))
     if not parquet_paths:
@@ -247,6 +261,7 @@ def _rewrite_action_parquets(
                 state=state,
                 episode_index=episode_index,
                 last_episode_index=last_episode_index,
+                use_last_converted_action_as_seed=use_last_converted_action_as_seed,
             )
 
             if converted_action is None:
@@ -278,6 +293,7 @@ def _rewrite_action_parquets(
                 converted_actions.append(np.zeros(expected_action_dim, dtype=np.float32).tolist())
                 continue
             converted_actions.append(action_array.tolist())
+            last_converted_action = converted_action
             last_episode_index = episode_index
 
         df["action"] = pd.Series(converted_actions, dtype=object)
@@ -378,6 +394,7 @@ def main() -> None:
             action_processor,
             expected_action_dim=features["action"]["shape"][0],
             drop_failed_episodes=args.drop_failed_episodes,
+            use_last_converted_action_as_seed=(args.operation == "ee_to_joint"),
         )
         _drop_failed_episodes(output_root, args.new_dataset_id, failed_episodes)
 
