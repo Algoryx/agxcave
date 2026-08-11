@@ -1,5 +1,6 @@
 # Releases
 0.1.16-SNAPSHOT:
+  - Add Unitree G1 asset
   - Make `HeightScanner` rely on a `heightfield` geometry directly instead of discovering terrain through the scene or terrain wrappers.
   - Fix reset behaviour for `IdealPDJointController`: target init at current joint position with zero velocity and ff effort.
   - Add support for skybox in `SceneDecorator`
