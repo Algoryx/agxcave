@@ -13,6 +13,10 @@ import numpy as np
 
 @configclass
 class HeightfieldRecipeCfg:
+    def set_difficulty(self, difficulty: float) -> None:
+        """Update recipe difficulty when supported."""
+        pass
+
     @property
     def modules(self) -> list:
         """Each config must expose a list of modules."""
@@ -52,28 +56,10 @@ class CombinedHeightfieldRecipeCfg(HeightfieldRecipeCfg):
                 combined.extend(child.modules)
         return combined
 
-    def __setattr__(self, key, value):
-        """Try to propagate sets into children if they have the attribute."""
-        if key in {"children", "modules"}:
-            # Don't redirect for these two special attributes.
-            # They are "structural" parts of the composite.
-            object.__setattr__(self, key, value)
-            return
-        else:
-
-            def _propagate(target):
-                if isinstance(target, CombinedHeightfieldRecipeCfg):
-                    for sub in target.children:
-                        _propagate(sub)
-                elif isinstance(target, list):
-                    for sub in target:
-                        _propagate(sub)
-                elif hasattr(target, key):
-                    setattr(target, key, value)
-
-            # propagate to children only
-            for child in self.children:
-                _propagate(child)
+    def set_difficulty(self, difficulty: float) -> None:
+        for child in self.children:
+            if isinstance(child, HeightfieldRecipeCfg):
+                child.set_difficulty(difficulty)
 
 
 @configclass
@@ -233,7 +219,10 @@ class LoadOrGenerateAndSetSlopeCfg(HeightfieldRecipeCfg):
 class AndSetDifficulty(HeightfieldRecipeCfg):
     """Curriculum thing, interpolating with Plane to set difficulty"""
 
-    difficulty = 0
+    difficulty: float = 0.0
+
+    def set_difficulty(self, difficulty: float) -> None:
+        self.difficulty = difficulty
 
     @property
     def modules(self):

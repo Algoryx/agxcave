@@ -26,6 +26,7 @@ from agxcave.agxenvs.scene.materials.contact_material_cfg import (
     ParamDirection,
 )
 from agxcave.agxenvs.scene.materials.material import set_material_parameters_from_cfg
+from agxcave.agxenvs.terrains.heightfield_source_cfg import HeightfieldGeneratorCfg
 from agxcave.agxenvs.utils.agx_math import quat_from
 from agxcave.agxenvs.mdp.utils import extract_non_none_params
 
@@ -480,5 +481,10 @@ def update_terrain_difficulty(
     env: ManagerBasedEnv,
     terrain_cfg: SceneEntityCfg,
 ) -> None:
-    # Set artificial terrains difficulty
-    env.cfg.scene.terrain.heightfield.recipe.difficulty = env.difficulty
+    terrain = env.scene.terrain
+    if terrain is None:
+        raise RuntimeError(f"Terrain {terrain_cfg.name!r} was not found in the scene.")
+
+    heightfield_cfg = terrain.cfg.heightfield
+    if isinstance(heightfield_cfg, HeightfieldGeneratorCfg):
+        heightfield_cfg.recipe.set_difficulty(env.difficulty)
