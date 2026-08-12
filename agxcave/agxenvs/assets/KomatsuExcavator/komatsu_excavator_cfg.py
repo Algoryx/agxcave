@@ -114,9 +114,10 @@ class KomatsuExcavatorCfg(ArticulationCfg):
     }
 
     kinematic_chains = {
-        "default": KinematicChainCfg(
+        "bucket": KinematicChainCfg(
             base_body="UnderCarriage",
             end_body="Bucket",
+            ee_frame_name="Bucket.G_ObserverBucketEdge",
         ),
     }
 

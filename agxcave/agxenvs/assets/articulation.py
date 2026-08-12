@@ -108,14 +108,6 @@ class Articulation(AssetBase):
         return self._assembly
 
     @property
-    def kinematic_chain(self) -> KinematicChain:
-        """Return the named ``'default'`` chain for existing single-chain callers."""
-        try:
-            return self._kinematic_chains["default"]
-        except KeyError as error:
-            raise RuntimeError("Articulation does not have a default kinematic chain configured.") from error
-
-    @property
     def kinematic_chains(self) -> dict[str, KinematicChain]:
         """Named kinematic chains configured for this articulation."""
         return self._kinematic_chains

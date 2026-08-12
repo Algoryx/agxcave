@@ -20,9 +20,9 @@ class KinematicChain:
     :class:`KinematicChainCfg`. The configuration specifies the base and end body,
     and optionally a fixed end-effector offset relative to the end body.
 
-    If no explicit ``ee_offset`` is provided, the chain uses
-    ``articulation.cfg.ee_frame_name`` when available to derive the local end-effector
-    offset from an existing mate connector (observer frame) in the OpenPLX model.
+    If no explicit ``ee_offset`` is provided, the chain uses its own
+    ``ee_frame_name`` when available to derive the local end-effector offset from an
+    existing mate connector (observer frame) in the OpenPLX model.
 
     Example:
         In an articulation config:
@@ -33,6 +33,7 @@ class KinematicChain:
                 "default": KinematicChainCfg(
                     base_body="panda_link0",
                     end_body="panda_hand",
+                    ee_frame_name="panda_hand.ee_frame",
                 ),
             }
 
@@ -144,8 +145,8 @@ def _get_end_effector_offset(
             agx.Vec3(*cfg.ee_offset.pos),
         )
 
-    if articulation.cfg.ee_frame_name is not None:
-        observer = articulation.get_observer_frame(articulation.cfg.ee_frame_name)
+    if cfg.ee_frame_name is not None:
+        observer = articulation.get_observer_frame(cfg.ee_frame_name)
         observer_world_transform = observer.getFrame().getMatrix()
         end_world_transform = end.getFrame().getMatrix()
         return observer_world_transform * end_world_transform.inverse()

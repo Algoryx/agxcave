@@ -111,13 +111,14 @@ def build_scene() -> None:
     env = _DebugEnv(scene=scene)
     cfg = TaskSpacePositionActionCfg(
         asset_name="robot",
+        chain_name="arm",
         scale=1.0,
         use_relative_targets=True,
         method="ik",
     )
     action = _DebugTaskSpacePositionAction(cfg, env)  # type: ignore
     robot: Articulation = scene.assets["robot"]  # type: ignore
-    chain = robot.kinematic_chain
+    chain = robot.kinematic_chains["arm"]
 
     q_current = action._get_current_q()
     rot_b_current, pos_b_current = chain.compute_FK_b(q_current)

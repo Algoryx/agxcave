@@ -58,6 +58,9 @@ class TaskSpaceActionCfg(ActionTermCfg):
     """Common configuration for task-space actions."""
 
     class_type: type[ActionTerm] = task_space_actions.TaskSpaceAction
+    chain_name: str = MISSING
+    """Name of the kinematic chain on ``asset_name`` used by this action."""
+
     scale: float | tuple[float, ...] = 1.0
     command_type: Literal["position", "pose"] = MISSING
 

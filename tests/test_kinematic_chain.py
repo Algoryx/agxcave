@@ -16,15 +16,25 @@ from agxcave.agxenvs.utils.configclass import configclass
 
 @configclass
 class _SceneCfg(InteractiveSceneCfg):
-    robot: AssetBaseCfg = FRANKA_PANDA_CFG
+    # A chain must use its own observer frame rather than the articulation-wide
+    # frame. The production Panda config retains the latter for non-chain users.
+    robot: AssetBaseCfg = FRANKA_PANDA_CFG.replace(ee_frame_name=None)
 
 
 @configclass
 class _MultiChainSceneCfg(InteractiveSceneCfg):
     robot: AssetBaseCfg = FRANKA_PANDA_CFG.replace(
         kinematic_chains={
-            "primary": KinematicChainCfg(base_body="panda_link0", end_body="panda_hand"),
-            "secondary": KinematicChainCfg(base_body="panda_link0", end_body="panda_hand"),
+            "primary": KinematicChainCfg(
+                base_body="panda_link0",
+                end_body="panda_hand",
+                ee_frame_name="panda_hand.ee_frame",
+            ),
+            "secondary": KinematicChainCfg(
+                base_body="panda_link0",
+                end_body="panda_hand",
+                ee_frame_name="panda_hand.ee_frame",
+            ),
         },
     )
 
@@ -43,9 +53,10 @@ def multi_chain_panda_scene(sim_ctx):
     return scene
 
 
-def _current_chain_q(robot) -> list[float]:
+def _current_chain_q(robot, chain_name: str = "arm") -> list[float]:
     joint_names = tuple(
-        joint.getName().removeprefix(f"{robot.cfg.model_name}.") for joint in robot.kinematic_chain.controllable_joints
+        joint.getName().removeprefix(f"{robot.cfg.model_name}.")
+        for joint in robot.kinematic_chains[chain_name].controllable_joints
     )
     return [
         robot.joint_interface.joints[name].affine.inv_map(robot.joint_interface.joints[name].position)
@@ -65,23 +76,15 @@ def _assert_quat_close(actual: Sequence[float], expected: Sequence[float], tol: 
 
 def test_kinematic_chain_controllable_joint_count_matches_agx_chain(panda_scene):
     robot = panda_scene.assets["robot"]
-    chain = robot.kinematic_chain
+    chain = robot.kinematic_chains["arm"]
 
     assert len(chain.controllable_joints) == chain.agx_chain.getNumJoints()
 
 
-def test_articulation_kinematic_chain_property_exposes_configured_chain(panda_scene):
+def test_articulation_kinematic_chains_exposes_explicitly_named_chain(panda_scene):
     robot = panda_scene.assets["robot"]
 
-    assert isinstance(robot.kinematic_chain, KinematicChain)
-
-
-def test_articulation_kinematic_chain_property_raises_when_missing():
-    robot = object.__new__(Articulation)
-    robot._kinematic_chains = {}
-
-    with pytest.raises(RuntimeError, match="does not have a default kinematic chain configured"):
-        _ = robot.kinematic_chain
+    assert isinstance(robot.kinematic_chains["arm"], KinematicChain)
 
 
 def test_articulation_kinematic_chains_exposes_named_chains(multi_chain_panda_scene):
@@ -105,11 +108,12 @@ def test_articulation_kinematic_chains_raises_for_missing_name():
 
 def test_kinematic_chain_fk_world_matches_panda_ee_frame(panda_scene):
     robot = panda_scene.assets["robot"]
-    chain = robot.kinematic_chain
+    chain = robot.kinematic_chains["arm"]
 
     q_current = _current_chain_q(robot)
     rot_w_fk, pos_w_fk = chain.compute_FK_w(q_current)
-    ee_frame = robot.get_observer_frame(robot.cfg.ee_frame_name)
+    assert chain.cfg.ee_frame_name is not None
+    ee_frame = robot.get_observer_frame(chain.cfg.ee_frame_name)
     rot_w_actual = tuple(ee_frame.getRotation())
     pos_w_actual = tuple(ee_frame.getPosition())
 
@@ -119,7 +123,7 @@ def test_kinematic_chain_fk_world_matches_panda_ee_frame(panda_scene):
 
 def test_kinematic_chain_ik_round_trip_from_current_fk_pose(panda_scene):
     robot = panda_scene.assets["robot"]
-    chain = robot.kinematic_chain
+    chain = robot.kinematic_chains["arm"]
 
     q_current = _current_chain_q(robot)
     rot_b, pos_b = chain.compute_FK_b(q_current)

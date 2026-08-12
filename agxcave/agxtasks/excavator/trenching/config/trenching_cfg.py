@@ -217,6 +217,7 @@ class EventsCfg:
         mode="reset",
         params={
             "asset_cfg": SceneEntityCfg(name="robot"),
+            "chain_name": "bucket",
             "distance_range": (2.0, 4.5),
             "scanner_cfg": SceneEntityCfg(name="scanner2"),
             "height_above_range": [0.2, 0.2],

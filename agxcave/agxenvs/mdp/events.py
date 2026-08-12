@@ -207,6 +207,7 @@ def reset_joints_to_ground_pose(
     env: ManagerBasedEnv,
     asset_cfg: SceneEntityCfg,
     scanner_cfg: SceneEntityCfg,
+    chain_name: str,
     distance_range: Tuple[float, float] = (3, 5),
     debug_logging: bool = False,
     height_above_range: Tuple[float, float] = (0.1, 0.4),
@@ -233,9 +234,8 @@ def reset_joints_to_ground_pose(
     asset = env.scene.assets[asset_cfg.name]
     assert isinstance(asset, Articulation)
 
-    # Get kinematic chain and current angles
-    assert asset.kinematic_chain is not None
-    chain = asset.kinematic_chain.agx_chain
+    # Get the configured kinematic chain and current angles.
+    chain = asset.kinematic_chains[chain_name].agx_chain
     current_angles = [j.asConstraint1DOF().getAngle() for j in chain.getJoints()]
 
     # Sample a random distance
