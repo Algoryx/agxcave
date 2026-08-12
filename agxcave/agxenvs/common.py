@@ -24,7 +24,7 @@ class ViewerCfg:
 
     # clipping planes
     near_clip: float = 0.1
-    far_clip: float = 200.0
+    far_clip: float = 2000.0
 
     # Field of view in degrees.
     # Good to configure when origin_type is "body" or "observer"

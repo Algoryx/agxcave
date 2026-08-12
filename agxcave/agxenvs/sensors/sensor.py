@@ -35,3 +35,7 @@ class Sensor(ABC):
     @abstractmethod
     def data(self):
         raise NotImplementedError
+
+    def reset(self) -> None:
+        """Reset episode-specific sensor state."""
+        pass

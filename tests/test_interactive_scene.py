@@ -1,3 +1,4 @@
+from dataclasses import dataclass
 from types import SimpleNamespace
 from typing import Any
 import logging
@@ -14,6 +15,7 @@ from agxcave.agxenvs.assets.asset_base import AssetBase
 from agxcave.agxenvs.assets.articulation import Articulation
 from agxcave.agxenvs.assets.KomatsuExcavator.komatsu_excavator import KomatsuExcavator
 from agxcave.agxenvs.assets.KomatsuForwarder.forwarder_895 import Forwarder895
+from agxcave.agxenvs.sensors import Sensor, SensorCfg
 
 try:
     import agx
@@ -50,6 +52,65 @@ def test_uniform_gravity_scene(
     InteractiveScene(cfg=SceneCfg(), sim_ctx=sim_ctx)
     gravity = simulation.getUniformGravity()
     assert agx.equivalent(agx.Vec3(0, 0, -1.62), gravity), "Uniform gravity not set correctly"
+
+
+def test_interactive_scene_defers_sensor_construction():
+    calls: list[str] = []
+
+    class RecordingSensor(Sensor):
+        def _initialize_impl(self):
+            calls.append("sensor")
+
+        @property
+        def data(self):
+            return None
+
+    @dataclass
+    class SceneCfg:
+        scanner: SensorCfg
+
+    scene = InteractiveScene.__new__(InteractiveScene)
+    scene.cfg = SceneCfg(scanner=SensorCfg(class_type=RecordingSensor))
+    scene.assets = {}
+    scene.sensors = {}
+    scene._sensor_cfgs = {}
+    scene.contact_material_cfgs = {}
+    scene.terrain = None
+
+    scene._add_entities_from_cfg()
+
+    assert calls == []
+    assert scene.sensors == {}
+    assert list(scene._sensor_cfgs) == ["scanner"]
+
+    scene._add_sensors_from_cfg()
+
+    assert calls == ["sensor"]
+    assert isinstance(scene.sensors["scanner"], RecordingSensor)
+
+
+def test_interactive_scene_builds_target_frame_before_sensors(monkeypatch):
+    calls: list[str] = []
+
+    class RecordingSensor:
+        def __init__(self, _cfg):
+            calls.append("sensor")
+
+    scene = InteractiveScene.__new__(InteractiveScene)
+    scene.cfg = SimpleNamespace(scene_decorator=None, target_position=(1.0, 2.0, 3.0))
+    scene.sensors = {}
+    scene._sensor_cfgs = {"sensor": SimpleNamespace(class_type=RecordingSensor)}
+    scene._add_entities_from_cfg = lambda: calls.append("entities")
+    scene._handle_contact_materials = lambda: calls.append("contact_materials")
+    scene._create_target_frame_if_configured = lambda: calls.append("target_frame")
+    monkeypatch.setattr(
+        "agxcave.agxenvs.scene.interactive_scene.SceneDecorator",
+        lambda _cfg: None,
+    )
+
+    scene._build_scene()
+
+    assert calls == ["entities", "contact_materials", "target_frame", "sensor"]
 
 
 def test_interactive_scene_reset_only_calls_asset_reset():

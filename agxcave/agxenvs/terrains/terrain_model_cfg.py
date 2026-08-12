@@ -5,8 +5,9 @@
 from __future__ import annotations
 
 from typing import Literal
-from agxcave.agxenvs.utils.configclass import configclass
+from agxcave.agxenvs.utils.configclass import MISSING, configclass
 from agxcave.agxenvs.terrains.artificial_terrains_cfg import ArtificialTerrainCfg
+from .terrain_model import DeformableTerrain, RigidTerrain
 
 TerrainMaterialLib = Literal[
     "dirt_1",
@@ -25,22 +26,38 @@ TerrainMaterialLib = Literal[
 
 
 @configclass
-class TerrainModelCfg:
+class TerrainBaseCfg:
+    class_type: type = MISSING
+    name: str = "Terrain"
     num_elements_x: int = 300
     num_elements_y: int = 300
     element_size: float = 0.1
-    max_depth: float = 15.0
+    seed: int | None = None
 
-    # ------- terain model -----
-    terrain_material: TerrainMaterialLib = "dirt_1"
     terrain_npz_file: str | None = None
     artificial_terrains_cfg: list | ArtificialTerrainCfg = [("Plane", None)]
     regenerate_each_episode: bool = False
+
+
+@configclass
+class DeformableTerrainCfg(TerrainBaseCfg):
+    class_type: type = DeformableTerrain
+    max_depth: float = 15.0
+
+    # ------- terrain model -----
+    terrain_material: TerrainMaterialLib = "dirt_1"
 
     # ----- rendering -----
     render_heights: bool = False
     render_compaction: bool = True
     render_particles: bool = True
+
+
+@configclass
+class RigidTerrainCfg(TerrainBaseCfg):
+    class_type: type = RigidTerrain
+    material_name: str = "RigidTerrainMaterial"
+    color: tuple[float, float, float] = (0.45, 0.55, 0.42)
 
 
 @configclass

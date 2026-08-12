@@ -31,7 +31,7 @@ from agxcave.agxtasks.excavator.mdp.actions.excavator_action_cfg import (
 from agxcave.agxtasks.excavator import mdp as excavator_mdp
 
 # Currently, these are the ones which one can parameterize
-from agxcave.agxenvs.terrains import TerrainModelCfg
+from agxcave.agxenvs.terrains import DeformableTerrainCfg
 from agxcave.agxenvs.terrains.artificial_terrains_cfg import (
     AndFlatInCenterCfg,
     LoadOrGenerateAndSetSlopeCfg,
@@ -48,7 +48,7 @@ class SceneCfg(InteractiveSceneCfg):
         up=(0, 0, 1),
     )
     robot = KOMATSU_EXCAVATOR_CFG
-    reset_relaxation = ResetRelaxationCfg(max_steps=60)
+    reset_relaxation = ResetRelaxationCfg(max_steps=60, fail_on_unstable=False)
 
     # Set delays to 0
     for controller in robot.controllers.values():
@@ -56,7 +56,7 @@ class SceneCfg(InteractiveSceneCfg):
         controller.max_delay = 0
 
     # override the terrain from Excavator Scene, basically just to show it can be done.
-    terrain = TerrainModelCfg(
+    terrain = DeformableTerrainCfg(
         terrain_material="sand_1",
         render_heights=False,
         render_compaction=True,
@@ -72,7 +72,8 @@ class SceneCfg(InteractiveSceneCfg):
         regenerate_each_episode=True,
     )
     scanner = HeightScannerCfg(
-        frame_name=bucket_edge_frame_name(KOMATSU_EXCAVATOR_CFG),
+        height_field_geometry_name="Terrain",
+        origin_name=bucket_edge_frame_name(KOMATSU_EXCAVATOR_CFG),
         size=(1.0, 0.0),
         shape=(5, 1),
         offset=(-0.5, 0),
@@ -87,7 +88,8 @@ class SceneCfg(InteractiveSceneCfg):
 
     # height scanner from base,
     scanner2 = HeightScannerCfg(
-        frame_name=base_observer_name(KOMATSU_EXCAVATOR_CFG),
+        height_field_geometry_name="Terrain",
+        origin_name=base_observer_name(KOMATSU_EXCAVATOR_CFG),
         size=(-5.0, 0.0),
         shape=(10, 1),
         offset=(5, 0),
@@ -217,6 +219,7 @@ class EventsCfg:
         mode="reset",
         params={
             "asset_cfg": SceneEntityCfg(name="robot"),
+            "chain_name": "bucket",
             "distance_range": (2.0, 4.5),
             "scanner_cfg": SceneEntityCfg(name="scanner2"),
             "height_above_range": [0.2, 0.2],

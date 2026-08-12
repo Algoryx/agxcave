@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from typing import Dict, TYPE_CHECKING
+from typing import TYPE_CHECKING
 from dataclasses import fields
 import logging
 
@@ -14,7 +14,7 @@ from agxcave.agxenvs.assets.asset_base import AssetBase
 from agxcave.agxenvs.sensors import SensorCfg, Sensor
 from agxcave.agxenvs.scene.materials.contact_material import ContactMaterial
 from agxcave.agxenvs.scene.materials.contact_material_cfg import ContactMaterialCfg
-from agxcave.agxenvs.terrains import TerrainModelCfg, TerrainModel
+from agxcave.agxenvs.terrains import TerrainBaseCfg, TerrainBase
 from agxcave.agxenvs.scene.gravity_cfg import GravityFieldCfg
 from agxcave.agxenvs.relaxation_cfg import ResetRelaxationCfg
 from agxcave.agxenvs.relaxation import ResetRelaxation, ResetRelaxationResult
@@ -34,13 +34,14 @@ class InteractiveScene:
         self._sim_ctx = sim_ctx
         self.cfg: InteractiveSceneCfg = cfg
 
-        self.scene_decorator: SceneDecorator | None = None
-        self.assets: Dict[str, AssetBase] = {}
-        self.sensors: Dict[str, Sensor] = {}
-        self.terrain: TerrainModel | None = None
+        self.assets: dict[str, AssetBase] = {}
+        self.terrain: TerrainBase | None = None
 
-        self.contact_materials: Dict[str, ContactMaterial] = {}
-        self.contact_material_cfgs: Dict[str, ContactMaterialCfg] = {}
+        self.sensors: dict[str, Sensor] = {}
+        self._sensor_cfgs: dict[str, SensorCfg] = {}
+
+        self.contact_materials: dict[str, ContactMaterial] = {}
+        self.contact_material_cfgs: dict[str, ContactMaterialCfg] = {}
 
         logger.debug("Initializing InteractiveScene...")
         self._build_scene()
@@ -62,21 +63,22 @@ class InteractiveScene:
 
     def _build_scene(self):
         """Parse cfg and build the whole simulation."""
-        if self.cfg.scene_decorator is not None:
-            self.scene_decorator = SceneDecorator(self.cfg.scene_decorator)
+        self.scene_decorator = SceneDecorator(self.cfg.scene_decorator)
 
         # other enteties
         self._add_entities_from_cfg()
         # When the terrain and the assets are in place we set up the contact materials
         self._handle_contact_materials()
-        if hasattr(self.cfg, "target_position") and self.cfg.target_position is not None:
+        if hasattr(self.cfg, "target_position") and self.cfg.target_position is not None:  # pyright: ignore[reportAttributeAccessIssue]
             # Create target frame visualization if configured
             self._create_target_frame_if_configured()
+        # Sensors are added last so all scene entities they may reference exist.
+        self._add_sensors_from_cfg()
 
         logger.debug("Scene initialization complete.")
 
     def _add_entities_from_cfg(self):
-        """Instantiate everything that appears in cfg."""
+        """Instantiate non-sensor entities and collect sensor configurations."""
         for f in fields(self.cfg):  # <– hier statt vars(...)
             name = f.name
             value = getattr(self.cfg, name)
@@ -87,8 +89,9 @@ class InteractiveScene:
                 continue
 
             # -------- terrain -------------------------------------------------
-            if isinstance(value, TerrainModelCfg):
-                self.terrain = TerrainModel(value, self.root, self.sim)
+            if isinstance(value, TerrainBaseCfg):
+                terrain_cls = value.class_type
+                self.terrain = terrain_cls(value)
                 continue
 
             # -------- assets --------------------------------------------------
@@ -100,23 +103,26 @@ class InteractiveScene:
 
             # -------- sensors -------------------------------------------------
             if isinstance(value, SensorCfg):
-                sensor_cls = value.class_type
-                sensor = sensor_cls(value)
-                self.sensors[name] = sensor
+                self._sensor_cfgs[name] = value
                 continue
 
-            # -------- contact materials -------------------------------------------------
+            # -------- contact materials ---------------------------------------
             if isinstance(value, ContactMaterialCfg):
                 self.contact_material_cfgs[name] = value
                 continue
 
-            # -------- gravity fields ----------------
+            # -------- gravity fields ------------------------------------------
             if isinstance(value, GravityFieldCfg):
                 gravity_cls = value.class_type
                 gravity_cls(value)
                 continue
 
             logger.warning("skipping asset %r: %r", name, type(value))
+
+    def _add_sensors_from_cfg(self) -> None:
+        """Instantiate sensors after the rest of the scene has been built."""
+        for name, cfg in self._sensor_cfgs.items():
+            self.sensors[name] = cfg.class_type(cfg)
 
     def _handle_contact_materials(self) -> None:
         if self.sim is None:
@@ -142,9 +148,7 @@ class InteractiveScene:
             asset.reset()
 
         for sensor in self.sensors.values():
-            reset_fn = getattr(sensor, "reset", None)
-            if callable(reset_fn):
-                reset_fn()
+            sensor.reset()
 
     def post_reset_relaxation(self) -> ResetRelaxationResult:
         participants = [
@@ -183,7 +187,7 @@ class InteractiveScene:
 
         # Set position using transform
         transform = agx.AffineMatrix4x4()
-        transform.setTranslate(agx.Vec3(*self.cfg.target_position))
+        transform.setTranslate(agx.Vec3(*self.cfg.target_position))  # pyright: ignore[reportAttributeAccessIssue]
         self.target_frame.setTransform(transform)
 
         # Add to simulation

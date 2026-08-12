@@ -11,7 +11,7 @@ import numpy as np
 
 from agxPythonModules.utils.environment import create_or_set_script_context
 from agxcave.agxenvs.sim import SimulationContext
-from agxcave.agxenvs.terrains.terrain_model_cfg import TerrainModelCfg
+from agxcave.agxenvs.terrains.terrain_model_cfg import DeformableTerrainCfg
 
 # Currently, these are the ones which one can parameterize
 from agxcave.agxenvs.terrains.artificial_terrains_cfg import FlatCfg
@@ -30,7 +30,7 @@ from agxcave.agxenvs.assets.articulation import reset_bodies, reset_constraints
 
 @configclass
 class SceneCfg(InteractiveSceneCfg):
-    terrain = TerrainModelCfg(
+    terrain = DeformableTerrainCfg(
         terrain_material="sand_1",
         render_heights=True,
         render_compaction=True,
