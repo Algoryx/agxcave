@@ -32,14 +32,7 @@ class TaskSpaceAction(ActionTerm):
 
         asset_joints = self._asset.joint_interface.joints
 
-        try:
-            self._chain = self._asset.kinematic_chains[cfg.chain_name]
-        except KeyError as error:
-            available_chain_names = tuple(self._asset.kinematic_chains)
-            raise ValueError(
-                f"Task-space action requested chain {cfg.chain_name!r} on asset {cfg.asset_name!r}, "
-                f"but the configured chains are {available_chain_names!r}."
-            ) from error
+        self._chain = self._asset.kinematic_chains[cfg.chain_name]
         self._joint_names = self._resolve_joint_names()
         self._joints = {jname: asset_joints[jname] for jname in self._joint_names}
         self._num_joints = len(self._joints)
