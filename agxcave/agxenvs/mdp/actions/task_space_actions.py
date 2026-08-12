@@ -32,7 +32,7 @@ class TaskSpaceAction(ActionTerm):
 
         asset_joints = self._asset.joint_interface.joints
 
-        self._chain = self._asset.kinematic_chain
+        self._chain = self._asset.kinematic_chains[cfg.chain_name]
         self._joint_names = self._resolve_joint_names()
         self._joints = {jname: asset_joints[jname] for jname in self._joint_names}
         self._num_joints = len(self._joints)
