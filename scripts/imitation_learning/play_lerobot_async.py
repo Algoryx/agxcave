@@ -21,41 +21,41 @@ logger = logging.getLogger("agxcave_async_lerobot")
 
 
 def add_play_args(p) -> None:
-    p.add_argument("--task_prompt", default="", help="Language instruction for language-conditioned policies")
-    p.add_argument("--run_dir", type=Path, default=None, help="Training run directory containing train/ and hydra/.")
+    p.add_argument("--task-prompt", default="", help="Language instruction for language-conditioned policies")
+    p.add_argument("--run-dir", type=Path, default=None, help="Training run directory containing train/ and hydra/.")
     p.add_argument(
         "--checkpoint",
         default="last",
         help="Checkpoint name under <run_dir>/train/checkpoints. Defaults to last.",
     )
     p.add_argument(
-        "--model_path",
+        "--model-path",
         type=Path,
         default=None,
         help="Direct path to a LeRobot pretrained_model directory.",
     )
-    p.add_argument("--server_address", default="127.0.0.1:8080")
-    p.add_argument("--policy_device", default="cuda")
-    p.add_argument("--client_device", default="cpu")
+    p.add_argument("--server-address", default="127.0.0.1:8080")
+    p.add_argument("--policy-device", default="cuda")
+    p.add_argument("--client-device", default="cpu")
     p.add_argument("--fps", type=int, default=None, help="Control rate. Defaults to dataset fps.")
-    p.add_argument("--actions_per_chunk", type=int, default=16)
+    p.add_argument("--actions-per-chunk", type=int, default=16)
     p.add_argument(
-        "--chunk_size_threshold",
+        "--chunk-size-threshold",
         type=float,
         default=0.5,
         help="Send a new observation when queued actions fall below this fraction of the chunk size.",
     )
     p.add_argument(
-        "--aggregate_fn_name",
+        "--aggregate-fn-name",
         default="weighted_average",
         choices=["weighted_average", "latest_only", "average", "conservative"],
     )
-    p.add_argument("--debug_visualize_queue_size", action="store_true")
+    p.add_argument("--debug-visualize-queue-size", action="store_true")
     p.add_argument("--seed", type=int, default=0)
     p.add_argument(
-        "--max_steps", type=int, default=None, help="Max number of steps per episode. Defaults to task config."
+        "--max-steps", type=int, default=None, help="Max number of steps per episode. Defaults to task config."
     )
-    p.add_argument("--log_level", default="INFO", choices=["DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL"])
+    p.add_argument("--log-level", default="INFO", choices=["DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL"])
 
 
 parser = argparse.ArgumentParser(description="Evaluate a LeRobot policy with async inference in AGXCave.")

@@ -46,31 +46,31 @@ def build_parser() -> argparse.ArgumentParser:
         help="Source of actions for collection.",
     )
     p.add_argument(
-        "--teleop_device",
+        "--teleop-device",
         choices=["keyboard", "joystick"],
         default="joystick",
         help="Input device used when --control=human.",
     )
     p.add_argument(
-        "--dataset_root",
+        "--dataset-root",
         default=Path("./datasets"),
-        help="Base directory where the dataset_id path is created.",
+        help="Base directory where the dataset-id path is created.",
     )
     p.add_argument(
-        "--dataset_id",
+        "--dataset-id",
         required=True,
         help="LeRobot dataset repo id or local dataset name; nested paths are allowed.",
     )
-    p.add_argument("--num_episodes", type=int, default=10, help="Number of complete episodes to record.")
+    p.add_argument("--num-episodes", type=int, default=10, help="Number of complete episodes to record.")
     p.add_argument(
-        "--num_envs",
+        "--num-envs",
         type=int,
         default=1,
         help="Number of parallel environments to use. Human control supports only one environment.",
     )
     p.add_argument("--fps", type=int, default=60, help="Frame rate stored in the LeRobot dataset metadata.")
     p.add_argument(
-        "--use_videos",
+        "--use-videos",
         action="store_true",
         help="Store visual observations as MP4 videos instead of embedding image data in parquet files.",
     )
@@ -88,24 +88,24 @@ def build_parser() -> argparse.ArgumentParser:
         help="Run simulations without a visible window. Not supported with --control=human.",
     )
     p.add_argument(
-        "--render_interval",
+        "--render-interval",
         type=int,
         default=1,
         help="Steps between rendering visuals. Default=1",
     )
     p.add_argument(
-        "--task_name",
+        "--task-name",
         default="Do something",
         help="Language task label saved with collected episodes.",
     )
     p.add_argument(
-        "--max_steps",
+        "--max-steps",
         type=int,
         default=None,
         help="Max number of steps for each episode. Default to task configuration",
     )
     p.add_argument(
-        "--keep_task_terminations",
+        "--keep-task-terminations",
         action="store_true",
         default=False,
         help="Keep episode termination conditions from task cfg. Otherwise episode only ends from timeout.",
@@ -120,12 +120,12 @@ def build_parser() -> argparse.ArgumentParser:
 
     policy_settings = p.add_argument_group("Control policy options")
     policy_settings.add_argument(
-        "--policy_task",
+        "--policy-task",
         default=None,
         help="Task id for pretrained model when --control=policy. Defaults to --task.",
     )
     policy_settings.add_argument(
-        "--load_run",
+        "--load-run",
         type=str,
         required=False,
         help="SB3 run timestamp to load when --control=policy, for example 2025-09-01_10-31-06.",
@@ -137,7 +137,7 @@ def build_parser() -> argparse.ArgumentParser:
         help="SB3 checkpoint step to load when --control=policy. Use final or omit to load final_model.zip.",
     )
     policy_settings.add_argument(
-        "--deterministic_policy",
+        "--deterministic-policy",
         action="store_true",
         default=False,
         help="Use deterministic actions when sampling from the loaded policy.",
@@ -145,26 +145,26 @@ def build_parser() -> argparse.ArgumentParser:
 
     lerobot_options = p.add_argument_group("LeRobot options")
     lerobot_options.add_argument(
-        "--image_writer_processes",
+        "--image-writer-processes",
         type=int,
         default=0,
         help="Number of subprocesses used by LeRobot for asynchronous image writing.",
     )
     lerobot_options.add_argument(
-        "--image_writer_threads",
+        "--image-writer-threads",
         type=int,
         default=0,
         help="Number of threads used by LeRobot for asynchronous image writing.",
     )
     lerobot_options.add_argument(
-        "--batch_encoding_size",
+        "--batch-encoding-size",
         type=int,
         default=1,
         help="Number of episodes LeRobot batches before encoding videos.",
     )
 
     p.add_argument(
-        "--log_level",
+        "--log-level",
         default="INFO",
         choices=["DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL"],
         help="Logging verbosity for dataset collection.",
@@ -337,11 +337,11 @@ def main() -> None:
             "Teleoperation requires a visible simulation window. Remove --headless to enable teleoperation."
         )
     if args.control == "human" and args.num_envs > 1:
-        raise ValueError("--num_envs > 1 is only supported for --control random or --control policy.")
+        raise ValueError("--num-envs > 1 is only supported for --control random or --control policy.")
     if args.num_envs < 1:
-        raise ValueError("--num_envs must be at least 1.")
+        raise ValueError("--num-envs must be at least 1.")
     if args.num_episodes < 1:
-        raise ValueError("--num_episodes must be at least 1.")
+        raise ValueError("--num-episodes must be at least 1.")
 
     out_root = ensure_output_path(args.dataset_root, args.dataset_id, on_exist=args.on_exist)
     episode_counts = split_episode_counts(args.num_episodes, args.num_envs)

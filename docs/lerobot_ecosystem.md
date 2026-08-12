@@ -82,11 +82,11 @@ AGXCave task into LeRobot format.
 ```bash
 uv run scripts/imitation_learning/collect_dataset.py \
   --task agxcave/Lift-Cube-GoFa-Vision-v0 \
-  --dataset_id agx/teleop_gofa_vision \
-  --task_name "lift cube" \
-  --teleop_device keyboard \
+  --dataset-id agx/teleop_gofa_vision \
+  --task-name "lift cube" \
+  --teleop-device keyboard \
   --control human \
-  --num_episodes 10 \
+  --num-episodes 10 \
   --on-exist append
 ```
 
@@ -94,29 +94,29 @@ uv run scripts/imitation_learning/collect_dataset.py \
 ```bash
 uv run scripts/imitation_learning/collect_dataset.py \
   --task agxcave/Lift-Cube-Franka-Vision-v0 \
-  --dataset_id agx/franka_lift_cube \
-  --task_name "lift cube" \
+  --dataset-id agx/franka_lift_cube \
+  --task-name "lift cube" \
   --control policy \
-  --policy_task agxcave/Lift-Cube-Franka-v0 \
-  --load_run 0000-00-00_00-00-00 \
+  --policy-task agxcave/Lift-Cube-Franka-v0 \
+  --load-run 0000-00-00_00-00-00 \
   --headless \
-  --num_episodes 30 \
-  --num_envs 4 \
+  --num-episodes 30 \
+  --num-envs 4 \
   --on-exist overwrite
 ```
 
 Options:
 
 - `--task`: AGXCave task to instantiate.
-- `--dataset_id`: LeRobot dataset id. Locally this becomes a path below
+- `--dataset-id`: LeRobot dataset id. Locally this becomes a path below
   `datasets/`.
-- `--task_name`: language instruction stored with each episode. Relevant for language-conditioned policies.
-- `--teleop_device`: `keyboard` or `joystick`.
+- `--task-name`: language instruction stored with each episode. Relevant for language-conditioned policies.
+- `--teleop-device`: `keyboard` or `joystick`.
 - `--control`: who supplies actions during collection. Use `human` for manual
   teleoperation.
 - `--on-exist`: choose `append` to add more episodes to an existing dataset,
   `overwrite` to replace it, or `error` to stop if it already exists.
-- `--use_videos`: stores image observations as videos instead of individual
+- `--use-videos`: stores image observations as videos instead of individual
   image files.
 
 
@@ -141,7 +141,7 @@ Replay episodes 0, 2, 5, 6, and 7:
 
 ```bash
 uv run scripts/imitation_learning/replay_lerobot.py \
-  --dataset_id agx/teleop_gofa_vision \
+  --dataset-id agx/teleop_gofa_vision \
   --episodes 0,2,5-7
 ```
 
@@ -191,16 +191,16 @@ For example, to convert end-effector actions to joint actions:
 
 ```bash
 uv run scripts/imitation_learning/convert_action_space.py \
-  --dataset_id agx/teleop_gofa_vision \
-  --new_dataset_id agx/teleop_gofa_joint \
-  --task_new_dataset agxcave/Lift-Cube-GoFa-Vision-v0 \
+  --dataset-id agx/teleop_gofa_vision \
+  --new-dataset-id agx/teleop_gofa_joint \
+  --task-new-dataset agxcave/Lift-Cube-GoFa-Vision-v0 \
   --operation ee_to_joint \
   --on-exist overwrite
 ```
 
-The script copies the source dataset to `new_dataset_id`, converts its actions and metadata, and recomputes its statistics. Use `--operation joint_to_ee` for the reverse conversion.
+The script copies the source dataset to `new-dataset-id`, converts its actions and metadata, and recomputes its statistics. Use `--operation joint_to_ee` for the reverse conversion.
 
-For these conversions, `--task_new_dataset` provides the target action scale and offset from its `arm_action` term. Use `--kinematic_action_term` to select a different action term, or specify the values directly with `--converted-scale` and `--converted-offset`.
+For these conversions, `--task-new-dataset` provides the target action scale and offset from its `arm_action` term. Use `--kinematic-action-term` to select a different action term, or specify the values directly with `--converted-scale` and `--converted-offset`.
 
 > **Note:** `joint_to_ee` and `ee_to_joint` only support absolute (positional) actions. If the source dataset uses relative actions, convert them to absolute actions first.
 
@@ -208,8 +208,8 @@ To convert between absolute and relative actions, use `abs_to_rel` or `rel_to_ab
 
 ```bash
 uv run scripts/imitation_learning/convert_action_space.py \
-  --dataset_id agx/<absolute_action_dataset> \
-  --new_dataset_id agx/<new_dataset> \
+  --dataset-id agx/<absolute_action_dataset> \
+  --new-dataset-id agx/<new_dataset> \
   --operation abs_to_rel \
   --on-exist overwrite
 ```
@@ -282,7 +282,7 @@ policy config from the YAML/current defaults and load weights from a checkpoint.
 To esure that hydra and training outputs gets saved togehter, we recommend having these lines in your config-files:
 ```yaml
 # Keep Hydra metadata and training outputs in the same run directory.
-# This is the expected directory layout for loading runs with --run_dir.
+# This is the expected directory layout for loading runs with --run-dir.
 # Most users should leave these settings unchanged.
 hydra:
   run:
@@ -293,7 +293,7 @@ hydra:
     dir: ${sweep_dir}
     subdir: ${hydra:job.num}
 ```
-This makes it possible to find all relevant settings with the `--run_dir` flag during inference. More details on this can be found in the **Inference** section of this doc.
+This makes it possible to find all relevant settings with the `--run-dir` flag during inference. More details on this can be found in the **Inference** section of this doc.
 
 ### Dataset Image Transforms
 
@@ -411,7 +411,7 @@ In this example, `--config-path` and `--config-name` points to the config file s
 > **Note**: `resume_from` replaces and combines LeRobot's `--config_path` and `resume=true`.
 ## Inference
 
-When running inference, pass the `run_dir` from the training config as `--run_dir`:
+When running inference, pass the `run-dir` from the training config as `--run-dir`:
 By default, the play scripts load the latest checkpoint from:
 
 ```text
@@ -420,9 +420,9 @@ By default, the play scripts load the latest checkpoint from:
 
 To load a different checkpoint, specify it with the `--checkpoint` flag.
 
-Alternatively, use `--model_path <path>/pretrained_model` to load a LeRobot pretrained model directly.
+Alternatively, use `--model-path <path>/pretrained_model` to load a LeRobot pretrained model directly.
 
-When using `--model_path`, you must also specify `--config-name` with a configuration that contains compatible task and dataset settings.
+When using `--model-path`, you must also specify `--config-name` with a configuration that contains compatible task and dataset settings.
 
 
 ## Run Synchronous Inference
@@ -431,9 +431,9 @@ Synchronous inference runs policy evaluation and simulation in the same process.
 
 ```bash
 uv run scripts/imitation_learning/play_lerobot.py \
-  --run_dir outputs/groot/2026-07-03_12-34-56 \
-  --task_prompt "lift cube" \
-  --num_episodes 1 \
+  --run-dir outputs/groot/2026-07-03_12-34-56 \
+  --task-prompt "lift cube" \
+  --num-episodes 1 \
   --video \
   hydra.run.dir=. \
   hydra.output_subdir=null
@@ -463,29 +463,29 @@ Then start an AGXCave robot client in another terminal:
 
 ```bash
 uv run scripts/imitation_learning/play_lerobot_async.py \
-  --server_address 127.0.0.1:8080 \
-  --run_dir outputs/groot/2026-07-03_12-34-56 \
-  --task_prompt "lift cube" \
-  --policy_device cuda \
-  --client_device cpu \
-  --actions_per_chunk 16 \
-  --aggregate_fn_name weighted_average \
-  --chunk_size_threshold 0.5 \
+  --server-address 127.0.0.1:8080 \
+  --run-dir outputs/groot/2026-07-03_12-34-56 \
+  --task-prompt "lift cube" \
+  --policy-device cuda \
+  --client-device cpu \
+  --actions-per-chunk 16 \
+  --aggregate-fn-name weighted_average \
+  --chunk-size-threshold 0.5 \
   hydra.run.dir=. \
   hydra.output_subdir=null
 ```
 
 Key async settings:
 
-- `--actions_per_chunk`: number of future actions requested from the policy at
+- `--actions-per-chunk`: number of future actions requested from the policy at
   once.
-- `--chunk_size_threshold`: when the queued action count falls below this
+- `--chunk-size-threshold`: when the queued action count falls below this
   fraction of the chunk size, the client sends a new observation to the server.
-- `--aggregate_fn_name`: how overlapping action chunks are combined.
-- `--policy_device`: device used by the policy server, normally `cuda`.
-- `--client_device`: device used by the robot client, normally `cpu`.
+- `--aggregate-fn-name`: how overlapping action chunks are combined.
+- `--policy-device`: device used by the policy server, normally `cuda`.
+- `--client-device`: device used by the robot client, normally `cpu`.
 
-It is not necessesary to specify more setting beyond `--run_dir`. Default values will be used.
+It is not necessesary to specify more setting beyond `--run-dir`. Default values will be used.
 
 > **Note:** Currently, diffusion policy does not work with async inference. This is because of how diffusion policy predicts action chunks and might be fixed in future LeRobot releases ([issue](https://github.com/huggingface/lerobot/issues/3445)).
 

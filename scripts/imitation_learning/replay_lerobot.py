@@ -107,9 +107,9 @@ def collect_actions_by_episode(dataset, features: dict[str, dict[str, Any]]) -> 
 
 
 def add_replay_args(parser: argparse.ArgumentParser) -> None:
-    parser.add_argument("--dataset_id", required=True, help="LeRobot dataset repo_id to replay.")
+    parser.add_argument("--dataset-id", required=True, help="LeRobot dataset repo_id to replay.")
     parser.add_argument(
-        "--dataset_root", type=Path, default=Path("datasets"), help="Base dir where datasets are stored."
+        "--dataset-root", type=Path, default=Path("datasets"), help="Base dir where datasets are stored."
     )
     parser.add_argument(
         "--episodes",
@@ -123,15 +123,15 @@ def add_replay_args(parser: argparse.ArgumentParser) -> None:
     )
     parser.add_argument("--seed", type=int, default=0)
     parser.add_argument(
-        "--max_steps",
+        "--max-steps",
         type=int,
         default=None,
         help="Max number of env steps per episode. Defaults to task config.",
     )
     parser.add_argument("--headless", action="store_true", default=False, help="Run AGX without the viewer.")
-    parser.add_argument("--real_time", action="store_true", default=False, help="Pace replay using dataset fps.")
-    parser.add_argument("--rate", type=float, default=1.0, help="Replay speed multiplier used with --real_time.")
-    parser.add_argument("--log_level", default="INFO", choices=["DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL"])
+    parser.add_argument("--real-time", action="store_true", default=False, help="Pace replay using dataset fps.")
+    parser.add_argument("--rate", type=float, default=1.0, help="Replay speed multiplier used with --real-time.")
+    parser.add_argument("--log-level", default="INFO", choices=["DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL"])
     parser.add_argument("--video", action="store_true", default=False, help="Record video during replay.")
 
 

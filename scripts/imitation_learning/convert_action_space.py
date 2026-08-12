@@ -51,7 +51,7 @@ def parse_args() -> argparse.Namespace:
         ),
     )
     p.add_argument(
-        "--task_new_dataset",
+        "--task-new-dataset",
         type=str,
         default=None,
         help=(
@@ -59,18 +59,16 @@ def parse_args() -> argparse.Namespace:
             "and used as 'robot_type' metadata in the new dataset."
         ),
     )
-    p.add_argument("--dataset_id", required=True, help="Source dataset repo_id to convert.")
+    p.add_argument("--dataset-id", required=True, help="Source dataset repo_id to convert.")
     p.add_argument(
-        "--dataset_root",
+        "--dataset-root",
         type=Path,
         default=Path("datasets"),
         help="Base dir where datasets are stored",
     )
-    p.add_argument("--new_dataset_id", required=True, help="Output dataset repo_id for the converted dataset.")
+    p.add_argument("--new-dataset-id", required=True, help="Output dataset repo_id for the converted dataset.")
     p.add_argument(
-        "--on_exist",
         "--on-exist",
-        dest="on_exist",
         choices=get_args(WriteMode),
         default="error",
         help="What to do if the converted dataset path already exists.",
@@ -82,7 +80,7 @@ def parse_args() -> argparse.Namespace:
         default=None,
         help=(
             "Scaling applied to the converted action space: one value or one per joint. "
-            f"Falls back to --task_new_dataset, then default={DEFAULT_ACTION_SCALE}."
+            f"Falls back to --task-new-dataset, then default={DEFAULT_ACTION_SCALE}."
         ),
     )
     p.add_argument(
@@ -91,15 +89,15 @@ def parse_args() -> argparse.Namespace:
         default=None,
         help=(
             "Offset applied to the converted action space: one value or one per joint. "
-            f"Falls back to --task_new_dataset, then default={DEFAULT_ACTION_OFFSET}."
+            f"Falls back to --task-new-dataset, then default={DEFAULT_ACTION_OFFSET}."
         ),
     )
     p.add_argument(
-        "--kinematic_action_term",
+        "--kinematic-action-term",
         type=str,
         default="arm_action",
         help=(
-            "Name of the action term in --task_new_dataset whose scale and offset define the target joint action space."
+            "Name of the action term in --task-new-dataset whose scale and offset define the target joint action space."
         ),
     )
     p.add_argument(

@@ -25,31 +25,31 @@ log = logging.getLogger("play_lerobot")
 
 
 def add_play_args(p) -> None:
-    p.add_argument("--task_prompt", default="", help="Language instruction for language-conditioned policies")
-    p.add_argument("--run_dir", type=Path, default=None, help="Training run directory containing train/ and .hydra/.")
+    p.add_argument("--task-prompt", default="", help="Language instruction for language-conditioned policies")
+    p.add_argument("--run-dir", type=Path, default=None, help="Training run directory containing train/ and .hydra/.")
     p.add_argument(
         "--checkpoint",
         default="last",
         help="Checkpoint name under <run_dir>/train/checkpoints. Defaults to last.",
     )
     p.add_argument(
-        "--model_path",
+        "--model-path",
         type=Path,
         default=None,
         help="Direct path to a LeRobot pretrained_model directory.",
     )
     p.add_argument("--seed", type=int, default=0)
     p.add_argument(
-        "--max_steps", type=int, default=None, help="Max number of steps per episode. Defaults to task config."
+        "--max-steps", type=int, default=None, help="Max number of steps per episode. Defaults to task config."
     )
     p.add_argument(
-        "--n_action_steps",
+        "--n-action-steps",
         type=int,
         default=None,
         help="Num executed actions before quering the policy for next action chunk. Defaults to checkpoint settings.",
     )
-    p.add_argument("--num_episodes", type=int, default=10)
-    p.add_argument("--log_level", default="INFO", choices=["DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL"])
+    p.add_argument("--num-episodes", type=int, default=10)
+    p.add_argument("--log-level", default="INFO", choices=["DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL"])
     p.add_argument("--video", action="store_true", default=False, help="Record video during evaluation.")
 
 
