@@ -19,7 +19,7 @@ import agxUtil
 from agxcave.agxenvs.managers.scene_entity_cfg import SceneEntityCfg
 from agxcave.agxenvs.assets import MeshObject
 from agxcave.agxenvs.assets import Articulation
-from agxcave.agxenvs.assets.rigid_body import RigidBody
+from agxcave.agxenvs.assets import RigidBody
 from agxcave.agxenvs.scene.materials.material import TerrainBulkPropertiesCfg
 from agxcave.agxenvs.scene.materials.contact_material_cfg import (
     ContactMaterialParametersCfg,

@@ -1,0 +1,143 @@
+import @"urdf/crb15000_5_95.urdf" as gofa_basic.gofa
+
+GoFaNoTool is gofa_basic.gofa:
+    urdf_package is Urdf.PackagePath:
+        name: "abb_crb15000_support"
+        path: @"abb_crb15000_support"
+    reference_body: base_link
+    base_link.is_dynamic: false
+
+    collision_group is Simulation.CollisionGroup:
+        systems: [this]
+
+    disable_collisions is Simulation.DisableCollisionPair:
+        group1: collision_group
+        group2: collision_group
+
+    tool0:
+        connector is Physics3D.Interactions.MateConnector:
+            main_axis: Math.Vec3.X_AXIS()
+            normal: -Math.Vec3.Y_AXIS()
+        ee_frame is Physics3D.Interactions.MateConnector:
+            .agx_observer_frame: true
+            main_axis: Math.Vec3.X_AXIS()
+            normal: -Math.Vec3.Y_AXIS()
+
+    joint1 is Robotics.Joints.HingeJoint:
+        links: []
+        mate: joint_1
+
+    joint2 is Robotics.Joints.HingeJoint:
+        links: []
+        mate: joint_2
+    
+    joint3 is Robotics.Joints.HingeJoint:
+        links: []
+        mate: joint_3
+
+    joint4 is Robotics.Joints.HingeJoint:
+        links: []
+        mate: joint_4
+    
+    joint5 is Robotics.Joints.HingeJoint:
+        links: []
+        mate: joint_5
+
+    joint6 is Robotics.Joints.HingeJoint:
+        links: []
+        mate: joint_6
+
+    signal_interface is Physics.Signals.SignalInterface:
+        enable: true
+        # ----------- output signals ------------
+        joint1_angle is Physics.Signals.Output: joint1.mate.angle_output
+        joint1_vel is Physics.Signals.Output: joint1.mate.angular_velocity_output
+
+        joint2_angle is Physics.Signals.Output: joint2.mate.angle_output
+        joint2_vel is Physics.Signals.Output: joint2.mate.angular_velocity_output
+
+        joint3_angle is Physics.Signals.Output: joint3.mate.angle_output
+        joint3_vel is Physics.Signals.Output: joint3.mate.angular_velocity_output
+
+        joint4_angle is Physics.Signals.Output: joint4.mate.angle_output
+        joint4_vel is Physics.Signals.Output: joint4.mate.angular_velocity_output
+
+        joint5_angle is Physics.Signals.Output: joint5.mate.angle_output
+        joint5_vel is Physics.Signals.Output: joint5.mate.angular_velocity_output
+
+        joint6_angle is Physics.Signals.Output: joint6.mate.angle_output
+        joint6_vel is Physics.Signals.Output: joint6.mate.angular_velocity_output
+
+
+trait GoFaVelocityControl:
+    joint1 becomes Robotics.Joints.VelocityHingeJoint:
+        actuator:
+            enabled: true
+            zero_speed_as_spring: true
+
+    joint2 becomes Robotics.Joints.VelocityHingeJoint:
+        actuator:
+            enabled: true
+            zero_speed_as_spring: true
+
+    joint3 becomes Robotics.Joints.VelocityHingeJoint:
+        actuator:
+            enabled: true
+            zero_speed_as_spring: true
+
+    joint4 becomes Robotics.Joints.VelocityHingeJoint:
+        actuator:
+            enabled: true
+            zero_speed_as_spring: true
+
+    joint5 becomes Robotics.Joints.VelocityHingeJoint:
+        actuator:
+            enabled: true
+            zero_speed_as_spring: true
+
+    joint6 becomes Robotics.Joints.VelocityHingeJoint:
+        actuator:
+            enabled: true
+            zero_speed_as_spring: true
+
+    signal_interface:
+        joint1_vel_input is Physics.Signals.Input: joint1.actuator.target_angular_velocity_input
+        joint2_vel_input is Physics.Signals.Input: joint2.actuator.target_angular_velocity_input
+        joint3_vel_input is Physics.Signals.Input: joint3.actuator.target_angular_velocity_input
+        joint4_vel_input is Physics.Signals.Input: joint4.actuator.target_angular_velocity_input
+        joint5_vel_input is Physics.Signals.Input: joint5.actuator.target_angular_velocity_input
+        joint6_vel_input is Physics.Signals.Input: joint6.actuator.target_angular_velocity_input
+
+
+trait GoFaTorqueControl:
+    joint1 becomes Robotics.Joints.TorqueHingeJoint
+    joint2 becomes Robotics.Joints.TorqueHingeJoint
+    joint3 becomes Robotics.Joints.TorqueHingeJoint
+    joint4 becomes Robotics.Joints.TorqueHingeJoint
+    joint5 becomes Robotics.Joints.TorqueHingeJoint
+    joint6 becomes Robotics.Joints.TorqueHingeJoint
+
+    signal_interface:
+        joint1_torque_input is Physics.Signals.Input: joint1.actuator.torque_input
+        joint2_torque_input is Physics.Signals.Input: joint2.actuator.torque_input
+        joint3_torque_input is Physics.Signals.Input: joint3.actuator.torque_input
+        joint4_torque_input is Physics.Signals.Input: joint4.actuator.torque_input
+        joint5_torque_input is Physics.Signals.Input: joint5.actuator.torque_input
+        joint6_torque_input is Physics.Signals.Input: joint6.actuator.torque_input
+
+
+trait GoFaPositionControl:
+    joint1 becomes Robotics.Joints.PositionHingeJoint
+    joint2 becomes Robotics.Joints.PositionHingeJoint
+    joint3 becomes Robotics.Joints.PositionHingeJoint
+    joint4 becomes Robotics.Joints.PositionHingeJoint
+    joint5 becomes Robotics.Joints.PositionHingeJoint
+    joint6 becomes Robotics.Joints.PositionHingeJoint
+
+    signal_interface:
+        joint1_input is Physics.Signals.Input: joint1.actuator.target_angle_input
+        joint2_input is Physics.Signals.Input: joint2.actuator.target_angle_input
+        joint3_input is Physics.Signals.Input: joint3.actuator.target_angle_input
+        joint4_input is Physics.Signals.Input: joint4.actuator.target_angle_input
+        joint5_input is Physics.Signals.Input: joint5.actuator.target_angle_input
+        joint6_input is Physics.Signals.Input: joint6.actuator.target_angle_input
