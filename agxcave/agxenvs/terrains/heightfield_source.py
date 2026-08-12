@@ -7,8 +7,6 @@ from typing import TYPE_CHECKING
 import artificial_terrains as at
 import numpy as np
 
-from .terrain_numpy_io import load_npz_terrain
-
 if TYPE_CHECKING:
     from .heightfield_source_cfg import (
         ArtificialHeightfieldSourceCfg,
@@ -92,6 +90,14 @@ class ArtificialHeightfieldSource(HeightfieldSource):
         return data
 
 
+def _load_npz_heightfield(filename: str) -> tuple[np.ndarray, np.ndarray]:
+    with np.load(filename, allow_pickle=False) as data:
+        heights = np.asarray(data["heights"], dtype=np.float64)
+        extent = np.asarray(data["extent"], dtype=np.float64)
+
+    return heights, extent
+
+
 class NpzHeightfieldSource(HeightfieldSource):
     cfg: NpzHeightfieldSourceCfg
 
@@ -102,7 +108,7 @@ class NpzHeightfieldSource(HeightfieldSource):
         size: tuple[float, float],
         rng: np.random.Generator,
     ) -> HeightfieldData:
-        heights, extent = load_npz_terrain(self.cfg.filename)
+        heights, extent = _load_npz_heightfield(self.cfg.filename)
         x_min, x_max, y_min, y_max = extent
 
         data = HeightfieldData(
