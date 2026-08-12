@@ -25,5 +25,6 @@ Simplify terrain heightfield configuration around `TerrainBaseCfg.heightfield`, 
 - Name combined recipes `CombinedHeightfieldRecipeCfg` to distinguish them from complete terrain-model configurations.
 - Keep recipe configurations in `heightfield_recipes_cfg.py`.
 - Pair `HeightfieldGeneratorCfg` with the runtime `HeightfieldGenerator` implementation.
-- Propagate curriculum difficulty through an explicit recipe method; recipes that do not support difficulty ignore it.
+- Propagate curriculum difficulty through the generic recipe parameter API; recipes that do not support difficulty ignore it.
+- Preserve arbitrary combined-recipe updates through explicit `set_parameter()` calls that report missing and conflicting matches.
 - Deliberately defer migration of breaking API usages until the next step requested by the user.

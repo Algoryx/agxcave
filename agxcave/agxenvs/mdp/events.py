@@ -487,4 +487,4 @@ def update_terrain_difficulty(
 
     heightfield_cfg = terrain.cfg.heightfield
     if isinstance(heightfield_cfg, HeightfieldGeneratorCfg):
-        heightfield_cfg.recipe.set_difficulty(env.difficulty)
+        heightfield_cfg.recipe.set_parameter("difficulty", env.difficulty)

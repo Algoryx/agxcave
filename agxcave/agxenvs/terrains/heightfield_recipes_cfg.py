@@ -7,15 +7,19 @@ from typing import Literal
 
 from agxcave.agxenvs.utils.configclass import configclass
 
-from dataclasses import field
+from dataclasses import field, fields
 import numpy as np
 
 
 @configclass
 class HeightfieldRecipeCfg:
-    def set_difficulty(self, difficulty: float) -> None:
-        """Update recipe difficulty when supported."""
-        pass
+    def set_parameter(self, name: str, value: object) -> int:
+        """Set a configuration field and return the number of updated recipes."""
+        if name not in {config_field.name for config_field in fields(self)}:
+            return 0
+
+        setattr(self, name, value)
+        return 1
 
     @property
     def modules(self) -> list:
@@ -56,10 +60,10 @@ class CombinedHeightfieldRecipeCfg(HeightfieldRecipeCfg):
                 combined.extend(child.modules)
         return combined
 
-    def set_difficulty(self, difficulty: float) -> None:
-        for child in self.children:
-            if isinstance(child, HeightfieldRecipeCfg):
-                child.set_difficulty(difficulty)
+    def set_parameter(self, name: str, value: object) -> int:
+        return sum(
+            child.set_parameter(name, value) for child in self.children if isinstance(child, HeightfieldRecipeCfg)
+        )
 
 
 @configclass
@@ -220,9 +224,6 @@ class AndSetDifficulty(HeightfieldRecipeCfg):
     """Curriculum thing, interpolating with Plane to set difficulty"""
 
     difficulty: float = 0.0
-
-    def set_difficulty(self, difficulty: float) -> None:
-        self.difficulty = difficulty
 
     @property
     def modules(self):
