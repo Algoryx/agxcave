@@ -12,10 +12,10 @@ import numpy as np
 from agxPythonModules.utils.environment import create_or_set_script_context
 from agxcave.agxenvs.sim import SimulationContext
 from agxcave.agxenvs.terrains.terrain_model_cfg import DeformableTerrainCfg
-from agxcave.agxenvs.terrains.heightfield_source_cfg import ArtificialHeightfieldSourceCfg
+from agxcave.agxenvs.terrains.heightfield_source_cfg import HeightfieldGeneratorCfg
 
 # Currently, these are the ones which one can parameterize
-from agxcave.agxenvs.terrains.artificial_terrains_cfg import FlatCfg
+from agxcave.agxenvs.terrains.heightfield_recipes_cfg import FlatCfg
 
 # from agxPythonModules.utils.environment import simulation, application, root
 # from agxcave.agxenvs.sim import SimulationContext, SimulationCfg
@@ -38,7 +38,7 @@ class SceneCfg(InteractiveSceneCfg):
         num_elements_x=300,
         num_elements_y=300,
         element_size=0.1,
-        heightfield_source=ArtificialHeightfieldSourceCfg(modules=FlatCfg()),
+        heightfield=HeightfieldGeneratorCfg(recipe=FlatCfg()),
         regenerate_each_episode=True,
     )
 

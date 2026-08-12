@@ -481,4 +481,4 @@ def update_terrain_difficulty(
     terrain_cfg: SceneEntityCfg,
 ) -> None:
     # Set artificial terrains difficulty
-    env.cfg.scene.terrain.heightfield_source.modules.difficulty = env.difficulty
+    env.cfg.scene.terrain.heightfield.recipe.difficulty = env.difficulty

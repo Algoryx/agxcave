@@ -2,14 +2,15 @@ from types import SimpleNamespace
 
 import numpy as np
 
-from agxcave.agxenvs.terrains.heightfield_source import ArtificialHeightfieldSource
+from agxcave.agxenvs.terrains.heightfield_recipes_cfg import FlatCfg
+from agxcave.agxenvs.terrains.heightfield_source import HeightfieldGenerator
 from agxcave.agxenvs.terrains.heightfield_source_cfg import (
-    ArtificialHeightfieldSourceCfg,
-    NpzHeightfieldSourceCfg,
+    HeightfieldGeneratorCfg,
+    NpzHeightfieldCfg,
 )
 
 
-def test_artificial_heightfield_source_uses_repeatable_seed_sequence(monkeypatch):
+def test_heightfield_generator_uses_repeatable_seed_sequence(monkeypatch):
     module_sequences: list[list[tuple[str, object]]] = []
     terrain = SimpleNamespace(
         array=np.zeros((2, 2)),
@@ -26,7 +27,7 @@ def test_artificial_heightfield_source_uses_repeatable_seed_sequence(monkeypatch
         lambda: terrain,
     )
 
-    source = ArtificialHeightfieldSource(ArtificialHeightfieldSourceCfg(modules=[]))
+    source = HeightfieldGenerator(HeightfieldGeneratorCfg(recipe=FlatCfg()))
 
     def generate_seed_sequence(seed: int) -> list[int]:
         start = len(module_sequences)
@@ -49,15 +50,16 @@ def test_artificial_heightfield_source_uses_repeatable_seed_sequence(monkeypatch
     assert module_sequences[0][1:] == [
         ("Size", [1.0, 1.0]),
         ("GridSize", [2, 2]),
+        ("Plane", {}),
     ]
 
 
 def test_heightfield_source_cfg_constructs_configured_source():
-    artificial_cfg = ArtificialHeightfieldSourceCfg(modules=[])
-    npz_cfg = NpzHeightfieldSourceCfg(filename="terrain.npz")
+    generator_cfg = HeightfieldGeneratorCfg(recipe=FlatCfg())
+    npz_cfg = NpzHeightfieldCfg(filename="terrain.npz")
 
-    artificial_source = artificial_cfg.class_type(artificial_cfg)
+    generator = generator_cfg.class_type(generator_cfg)
     npz_source = npz_cfg.class_type(npz_cfg)
 
-    assert artificial_source.cfg is artificial_cfg
+    assert generator.cfg is generator_cfg
     assert npz_source.cfg is npz_cfg

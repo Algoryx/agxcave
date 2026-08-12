@@ -28,7 +28,7 @@ class TerrainBase(ABC):
         self.sim = simulation()
         self._rng = np.random.default_rng(cfg.seed)
 
-        source_cfg = cfg.heightfield_source
+        source_cfg = cfg.heightfield
         self._height_source = source_cfg.class_type(source_cfg)
 
     @property

@@ -1,11 +1,13 @@
 from __future__ import annotations
 
-from dataclasses import field
-
 from agxcave.agxenvs.utils.configclass import MISSING, configclass
 
-from .artificial_terrains_cfg import ArtificialTerrainCfg
-from .heightfield_source import ArtificialHeightfieldSource, HeightfieldSource, NpzHeightfieldSource
+from .heightfield_recipes_cfg import HeightfieldRecipeCfg
+from .heightfield_source import (
+    HeightfieldGenerator,
+    HeightfieldSource,
+    NpzHeightfieldSource,
+)
 
 
 @configclass
@@ -14,12 +16,12 @@ class HeightfieldSourceCfg:
 
 
 @configclass
-class ArtificialHeightfieldSourceCfg(HeightfieldSourceCfg):
-    class_type: type[HeightfieldSource] = ArtificialHeightfieldSource
-    modules: list | ArtificialTerrainCfg = field(default_factory=lambda: [("Plane", None)])
+class HeightfieldGeneratorCfg(HeightfieldSourceCfg):
+    class_type: type[HeightfieldSource] = HeightfieldGenerator
+    recipe: HeightfieldRecipeCfg = MISSING
 
 
 @configclass
-class NpzHeightfieldSourceCfg(HeightfieldSourceCfg):
+class NpzHeightfieldCfg(HeightfieldSourceCfg):
     class_type: type[HeightfieldSource] = NpzHeightfieldSource
     filename: str = MISSING

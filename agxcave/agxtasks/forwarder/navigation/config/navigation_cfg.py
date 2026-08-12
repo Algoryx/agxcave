@@ -11,12 +11,12 @@ from agxcave.agxenvs.assets.KomatsuForwarder.forwarder_895_cfg import (
     KOMATSU_FORWARDER_CFG,
 )
 from agxcave.agxenvs.terrains import (
-    ArtificialHeightfieldSourceCfg,
     DeformableTerrainCfg,
+    HeightfieldGeneratorCfg,
     RigidTerrainCfg,
     TerrainBaseCfg,
 )
-from agxcave.agxenvs.terrains.artificial_terrains_cfg import ExplicitFunctionCfg
+from agxcave.agxenvs.terrains.heightfield_recipes_cfg import ExplicitFunctionCfg
 from agxcave.agxenvs.managers import (
     RewardTermCfg,
     ObservationTermCfg,
@@ -59,8 +59,8 @@ class RigidTerrainNavigationSceneCfg(_BaseNavigationSceneCfg):
         num_elements_x=301,
         num_elements_y=301,
         element_size=0.25,
-        heightfield_source=ArtificialHeightfieldSourceCfg(
-            modules=ExplicitFunctionCfg(
+        heightfield=HeightfieldGeneratorCfg(
+            recipe=ExplicitFunctionCfg(
                 function=(
                     "0.60*np.sin(2*np.pi*np.sqrt(x**2 + y**2)/10.0)*np.clip((np.sqrt(x**2 + y**2)-7.0)/5.0, 0, 1)"
                 )

@@ -23,9 +23,9 @@ terrain = at.get_terrain()
 
 ### Usage within a terrain model
 
-`RigidTerrainCfg` and `DeformableTerrainCfg` accept a `heightfield_source` configuration. Use
-`ArtificialHeightfieldSourceCfg` to generate terrain from an AGXCave configuration, an
-`artificial_terrains` pipeline, or a custom module list.
+`RigidTerrainCfg` and `DeformableTerrainCfg` accept a `heightfield` configuration. Use
+`HeightfieldGeneratorCfg` with a `HeightfieldRecipeCfg` to generate height data through
+`artificial_terrains`.
 
 ```python
 terrain = DeformableTerrainCfg(
@@ -35,22 +35,7 @@ terrain = DeformableTerrainCfg(
     num_elements_x=300,
     num_elements_y=300,
     element_size=0.1,
-    # 1. Setup terrain using example defined in AgxCave repo
-    heightfield_source=ArtificialHeightfieldSourceCfg(modules=FLAT),
-    #
-    # 2. Setup terrain using example in artificial_terrains repo, after import
-    # heightfield_source=ArtificialHeightfieldSourceCfg(
-    #     modules=artificial_terrains.examples.FLAT,
-    # ),
-    #
-    # 3. Custom setup
-    # heightfield_source=ArtificialHeightfieldSourceCfg(
-    #     modules=[
-    #         ('Random', 3),
-    #         ('Gaussian', {}),
-    #         ('Combine', {}),
-    #     ],
-    # ),
+    heightfield=HeightfieldGeneratorCfg(recipe=FlatCfg()),
     regenerate_each_episode=True,
 )
 ```

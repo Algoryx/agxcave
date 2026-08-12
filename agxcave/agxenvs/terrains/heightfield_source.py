@@ -9,9 +9,9 @@ import numpy as np
 
 if TYPE_CHECKING:
     from .heightfield_source_cfg import (
-        ArtificialHeightfieldSourceCfg,
+        HeightfieldGeneratorCfg,
         HeightfieldSourceCfg,
-        NpzHeightfieldSourceCfg,
+        NpzHeightfieldCfg,
     )
 
 
@@ -59,8 +59,8 @@ def validate_heightfield(
         raise ValueError(f"Heightfield size mismatch: got {data.size}, expected {size}.")
 
 
-class ArtificialHeightfieldSource(HeightfieldSource):
-    cfg: ArtificialHeightfieldSourceCfg
+class HeightfieldGenerator(HeightfieldSource):
+    cfg: HeightfieldGeneratorCfg
 
     def generate(self, *, resolution, size, rng) -> HeightfieldData:
         seed = int(rng.integers(0, 2**32))
@@ -70,7 +70,7 @@ class ArtificialHeightfieldSource(HeightfieldSource):
             ("GridSize", list(resolution)),
         ]
 
-        at.run(base_cfg + self.cfg.modules)
+        at.run(base_cfg + self.cfg.recipe.modules)
         terrain = at.get_terrain()
         if terrain is None:
             raise RuntimeError("Artificial terrain generation failed.")
@@ -99,7 +99,7 @@ def _load_npz_heightfield(filename: str) -> tuple[np.ndarray, np.ndarray]:
 
 
 class NpzHeightfieldSource(HeightfieldSource):
-    cfg: NpzHeightfieldSourceCfg
+    cfg: NpzHeightfieldCfg
 
     def generate(
         self,
