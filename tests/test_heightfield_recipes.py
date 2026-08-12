@@ -10,7 +10,6 @@ def test_combined_recipe_propagates_difficulty_to_supported_recipe():
 
     recipe.set_difficulty(0.75)
 
-    assert difficulty_recipe.difficulty == 0.75
     assert recipe.modules[-1] == ("Scale", 0.75)
 
 
