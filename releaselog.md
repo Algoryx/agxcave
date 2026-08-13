@@ -1,5 +1,7 @@
 # Releases
 0.1.16-SNAPSHOT:
+  - Fixed terrain heightfield orientation by writing NumPy height data in Fortran order to match AGX’s indexing convention.
+  - Refactored the terrain API around configurable heightfield sources and recipes, including generated and NPZ-backed heightfields.
   - Add Gofa asset with lift task
   - Add support for multiple named kinematic chains on an articulation
   - Add Unitree G1 asset
