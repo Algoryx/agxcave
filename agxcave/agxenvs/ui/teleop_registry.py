@@ -4,7 +4,6 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
-# 1. Directly import the classes we might need to build.
 from .keyboard_control import KeyboardControl
 from .joystick_control import JoystickControl
 

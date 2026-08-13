@@ -25,7 +25,8 @@ from agxcave.agxenvs.scene import InteractiveScene
 from agxcave.agxenvs.ui import Viewer
 from agxcave.agxenvs.common import ViewerCfg
 from agxcave.agxenvs.terrains.terrain_model_cfg import DeformableTerrainCfg
-from agxcave.agxenvs.terrains.artificial_terrains_cfg import MountansInHorizonCfg
+from agxcave.agxenvs.terrains.heightfield_source_cfg import HeightfieldGeneratorCfg
+from agxcave.agxenvs.terrains.heightfield_recipes_cfg import MountansInHorizonCfg
 from scripts.excavator_model.joint_overlay import JointOverlay
 from scripts.excavator_model.gamepad_control import (
     GamepadControl,
@@ -73,7 +74,7 @@ def build_scene():
     class SceneCfg(InteractiveSceneCfg):
         viewer = viewer_cfg
         robot = KOMATSU_EXCAVATOR_CFG
-        terrain = DeformableTerrainCfg(artificial_terrains_cfg=MountansInHorizonCfg())
+        terrain = DeformableTerrainCfg(heightfield=HeightfieldGeneratorCfg(recipe=MountansInHorizonCfg()))
         bucket_terrain_cm = BUCKET_TERRAIN_CFG
         bucket_particle_cm = BUCKET_PARTICLE_CFG
         track_terrain_cm = TRACK_TERRAIN_CFG

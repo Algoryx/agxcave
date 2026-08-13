@@ -4,6 +4,7 @@ from pathlib import Path
 
 
 EXPECTED_TASK_IDS = {
+    "agxcave/Lift-Cube-GoFa-v0",
     "agxcave/Rock-Capturing-v0",
     "agxcave/Rock-Capturing-Easy-v0",
     "agxcave/Rock-Capturing-Easy-v1",
