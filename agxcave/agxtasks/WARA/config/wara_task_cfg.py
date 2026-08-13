@@ -17,6 +17,7 @@ from agxcave.agxenvs.mdp.actions.actions_cfg import (
     TaskSpacePoseActionCfg,
 )
 from agxcave.agxenvs.scene import InteractiveSceneCfg
+from agxcave.agxenvs.scene.sky_box_cfg import SkyBoxCfg
 from agxcave.agxenvs.scene.materials.contact_material_cfg import (
     AssetMaterialRef,
     ContactMaterialCfg,
@@ -152,7 +153,7 @@ class ObjectTableSceneCfg(InteractiveSceneCfg):
 
     # ---- Visuals ----
     scene_decorator = SceneDecoratorCfg(
-        background_colour=(245.0, 73.0, 39.0, 0.0),
+        sky_box=SkyBoxCfg(image_name="skyboxes/abandoned_hall_", file_type=".dds"),
         enable_logo=False,
     )
 
@@ -301,7 +302,7 @@ class WaraTaskSpaceActionEnv(WaraBasicEnvCfg):
             asset_name="robot",
             chain_name="arm",
             scale=0.5,
-            action_bounds=(-1, 1),
+            action_bounds=(-0.1, 0.1),
             use_relative_targets=True,
         )
         self.actions.gripper_action = BinaryJointPositionActionCfg(
