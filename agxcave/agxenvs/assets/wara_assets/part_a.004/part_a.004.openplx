@@ -1,0 +1,34 @@
+import @"part_a_004.obj" as ExportedMeshes.part_a_004.Root
+import @"shared_part_a_06ad9f_basecolor.png" as ExportedTextures.shared_part_a_06ad9f_basecolor
+import @"shared_part_a_06ad9f_roughness.png" as ExportedTextures.shared_part_a_06ad9f_roughness
+import @"shared_part_a_06ad9f_metallic.png" as ExportedTextures.shared_part_a_06ad9f_metallic
+const shared_part_a_06ad9f_export is Visuals.Materials.Material:
+	with Visuals.Materials.SurfaceFeatures.BaseColor
+	with Visuals.Materials.SurfaceFeatures.Roughness
+	with Visuals.Materials.SurfaceFeatures.Metallic
+	base_color_map: ExportedTextures.shared_part_a_06ad9f_basecolor
+	roughness_map: ExportedTextures.shared_part_a_06ad9f_roughness
+	metallic_map: ExportedTextures.shared_part_a_06ad9f_metallic
+trait part_a_004Body:
+	kinematics.local_transform.position: {0.000000, -0.200000, 0.000000}
+	kinematics.local_transform.rotation: {0.000000, 0.000000, 0.000000, 1.000000}
+	visual_part_a_004 is ExportedMeshes.part_a_004.Root with Visuals.Materials.VisualMaterialOverrideTrait:
+		material_override: shared_part_a_06ad9f_export
+		local_transform.position: {0.000000, 0.000000, 0.000000}
+		local_transform.rotation: {0.000000, 0.000000, 0.000000, 1.000000}
+		scale: {1.000000, 1.000000, 1.000000}
+	geometry_part_a_004_collision_001 is Physics3D.Geometries.Box:
+		local_transform.position: {0.006213, -0.000000, 0.000000}
+		local_transform.rotation: {0.000000, 0.000000, 0.000000, 1.000000}
+		size: {0.012399, 0.022200, 0.023500}
+	geometry_part_a_004_collision_002 is Physics3D.Geometries.Cylinder:
+		local_transform.position: {0.023036, 0.000000, 0.000000}
+		local_transform.rotation: {0.000000, 0.000000, -0.707107, 0.707107}
+		radius: 0.009587
+		height: 0.021309
+	inertia.mass: 0.05999999865889549
+
+part_a_004 is Physics3D.System:
+	part_a_004 is Physics3D.Bodies.RigidBody with part_a_004Body
+	collision_group is Simulation.CollisionGroup:
+		bodies: [part_a_004]
