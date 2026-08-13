@@ -24,7 +24,7 @@ class CommandTerm(ManagerTermBase):
 
     Sub-classes must implement:
     * `self._resample()`   — choose a new command tensor and call
-                             `self._set_command(cmd)`
+                             `self._apply_command(cmd)`
     * `_update_metrics()`  — update `self.metrics` dict each physics step
     """
 
@@ -32,6 +32,7 @@ class CommandTerm(ManagerTermBase):
         super().__init__(cfg, env)  # gives self.device, etc.
         self.metrics: Dict[str, torch.Tensor] = {}
         self._command: torch.Tensor | None = None
+        self._override: torch.Tensor | None = None
         # Draw an initial command so that .command is immediately valid
         self._resample()
 
@@ -47,16 +48,39 @@ class CommandTerm(ManagerTermBase):
         assert self._command is not None, "Command tensor is not initialised."
         return self._command
 
+    @property
+    def is_overridden(self) -> bool:
+        """Whether this term is currently holding a manually supplied command."""
+        return self._override is not None
+
+    def set_override(self, command: torch.Tensor) -> None:
+        """Hold ``command`` until :meth:`clear_override` is called."""
+        override = torch.as_tensor(command, device=self.device, dtype=torch.float32)
+        if override.dim() != 1:
+            raise ValueError(f"Command overrides must be 1-D (got shape {list(override.shape)})")
+        if override.numel() != self.command.numel():
+            raise ValueError(f"Command override has {override.numel()} values, expected {self.command.numel()}")
+        self._override = override.detach().clone()
+        self._apply_command(self._override)
+
+    def clear_override(self) -> None:
+        """Resume normal command generation by immediately sampling a command."""
+        self._override = None
+        self._resample()
+
     # ------------------------------------------------------------------
     # RL‑loop hooks
     # ------------------------------------------------------------------
 
     def reset(self) -> Dict[str, float]:
-        """Resample command and return averaged metrics."""
+        """Reset metrics and restore either the manual or a sampled command."""
         extras = {n: v.item() for n, v in self.metrics.items()}
         for v in self.metrics.values():  # clear in‑place → keeps graph intact
             v.zero_()
-        self._resample()
+        if self._override is None:
+            self._resample()
+        else:
+            self._apply_command(self._override)
         if self.cfg.debug_vis:
             self.set_debug_vis(True)
         return extras
@@ -78,6 +102,15 @@ class CommandTerm(ManagerTermBase):
         if tensor.dim() != 1:
             raise ValueError("Command tensors must be 1-D (got shape %s)" % list(tensor.shape))
         self._command = tensor.to(self.device)
+
+    def _apply_command(self, tensor: torch.Tensor) -> None:
+        """Set a command and update state that depends on its value."""
+        self._set_command(tensor)
+        self._on_command_changed()
+
+    def _on_command_changed(self) -> None:
+        """Update term-specific state after a sampled or overridden command changes."""
+        return
 
     # ------------------------------------------------------------------
     # Abstracts to implement
@@ -134,6 +167,14 @@ class CommandManager(ManagerBase):
 
     def get_term(self, name: str) -> CommandTerm:
         return self._terms[name]
+
+    def set_override(self, name: str, command: torch.Tensor) -> None:
+        """Ask a command term to retain a manually supplied command."""
+        self._terms[name].set_override(command)
+
+    def clear_override(self, name: str) -> None:
+        """Ask a command term to resume its normal generation lifecycle."""
+        self._terms[name].clear_override()
 
     @property
     def total_command_dim(self) -> int:

@@ -9,7 +9,13 @@ from stable_baselines3 import PPO
 from stable_baselines3.common.vec_env import DummyVecEnv, VecNormalize
 
 from agxcave.agxenvs.utils.hydra_utils import hydra_task_config
-from agxcave.agxrl.sb3.wrappers import EpisodeStatsWrapper, KeyBoardListenerWrapper, optional_realtime_wrapper
+from agxcave.agxenvs.utils.parse_cfg import load_cfg_from_registry
+from agxcave.agxrl.sb3.wrappers import (
+    EpisodeStatsWrapper,
+    KeyBoardListenerWrapper,
+    KeyboardCommandControlWrapper,
+    optional_realtime_wrapper,
+)
 from agxcave.agxenvs.sim.simulation_context import ExitException
 import agxcave.agxtasks  # noqa: F401 - task registration
 from .argparse_helper import add_rcs_arg, add_realtime_arg, build_agx_args, realtime_from_args, split_passthrough_args
@@ -35,6 +41,12 @@ def configure_parser(parser: argparse.ArgumentParser | None = None) -> argparse.
     parser.add_argument("--video", action="store_true", default=False, help="Record video during evaluation.")
     parser.add_argument("--deterministic", action="store_true", default=False, help="Use deterministic policy.")
     parser.add_argument("--device", type=str, default="cpu", choices=["cpu", "cuda"], help="Device to run on.")
+    parser.add_argument(
+        "--command-device",
+        choices=["keyboard"],
+        default=None,
+        help="Interactively control the task command with this device.",
+    )
     add_realtime_arg(parser)
     add_rcs_arg(parser)
     add_hydra_args(parser)
@@ -67,9 +79,33 @@ def _build_vec_normalized_env(env: DummyVecEnv, vec_normalize_path: str, agent_c
     return env
 
 
+def _load_command_play_cfg(task_name: str):
+    return load_cfg_from_registry(task_name, "command_play_cfg_entry_point")
+
+
+def _print_command_bindings(command_cfg) -> None:
+    print("Interactive command control:")
+    for name, mapping in command_cfg.command_mappings.items():
+        print(
+            f"  {name}: +{mapping.key_positive!s} / -{mapping.key_negative!s} "
+            f"(step {mapping.increment}, range [{mapping.min_value}, {mapping.max_value}])"
+        )
+    print(f"  reset all commands: {command_cfg.reset_key!s}")
+    print("  other controls: e=pause, PageUp=single-step when paused, n=reset episode")
+
+
 def _run_play(env_cfg, agent_cfg, args_cli):
     # override env_cfg to always create a window and use reasonable render_interval.
     env_cfg.sim.headless = False
+
+    command_play_cfg = None
+    command_cfg = None
+    if args_cli.command_device is not None:
+        command_play_cfg = _load_command_play_cfg(args_cli.task)
+        command_cfg = command_play_cfg.keyboard_command_control
+        env_cfg.sim.render_interval = 1
+        env_cfg.scene.scene_decorator.font_size = 0.014
+        _print_command_bindings(command_cfg)
 
     agx_args = build_agx_args(getattr(args_cli, "agx_args", None), rcs=getattr(args_cli, "rcs", False))
     experiment_name = _agent_cfg_value(agent_cfg, "experiment_name", None)
@@ -109,7 +145,12 @@ def _run_play(env_cfg, agent_cfg, args_cli):
             agx_args.extend(["--videoName", video_path])
 
     base_env = gym.make(args_cli.task, cfg=env_cfg, agx_args=agx_args)
-    wrapped_env = KeyBoardListenerWrapper(EpisodeStatsWrapper(base_env))
+    policy_env = base_env
+    if command_cfg is not None:
+        command_play_cfg.setup_viewer(base_env)
+        policy_env = KeyboardCommandControlWrapper(policy_env, command_cfg)
+
+    wrapped_env = KeyBoardListenerWrapper(EpisodeStatsWrapper(policy_env))
     real_time = realtime_from_args(args_cli)
     wrapped_env = optional_realtime_wrapper(wrapped_env, real_time=real_time)
     env = DummyVecEnv([lambda: wrapped_env])
@@ -158,7 +199,7 @@ def _run_play(env_cfg, agent_cfg, args_cli):
     mean_length = np.mean(episode_lengths) if episode_lengths else 0.0
 
     print("\n" + "=" * 50)
-    print("EVALUATION RESULTS")
+    print("COMMAND-PLAY RESULTS" if command_cfg is not None else "EVALUATION RESULTS")
     print("=" * 50)
     print(f"Episodes: {args_cli.num_episodes}")
     print(f"Mean reward: {mean_reward:.3f} +/- {std_reward:.3f}")
