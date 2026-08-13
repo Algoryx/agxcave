@@ -211,10 +211,11 @@ def _checkpoint_path(agent_cfg, load_run: str, checkpoint: str) -> tuple[str, st
     return os.path.join(run_dir, f"model_checkpoint_{checkpoint}_steps.zip"), f"{checkpoint}_steps"
 
 
-def _set_command(env, command_term: str, command_xyz: tuple[float, float, float]) -> None:
+def _set_command(env, command_term: str, command_xyz: tuple[float, float, float]):
     env = env.unwrapped
     command = torch.tensor([*command_xyz, 0.0], device=env.device, dtype=torch.float32)
-    env.set_command_now(command_term, command, recompute_observation=True)
+    env.command_manager.set_override(command_term, command)
+    return env.observation_manager.compute()
 
 
 def _flat_obs(wrapped_env: EpisodeStatsWrapper, base_env):
@@ -329,11 +330,13 @@ def _pipeline_check(
     print("Expected humanoid observation scales:")
     print("  base_lin_vel * [2,2,2], base_ang_vel * [0.25,0.25,0.25], command * [2,2,0.25]")
     print("Expected action processing:")
-    print("  clipped_raw_action -> processed_action = clipped_raw_action * action_scale -> target = ref_p + processed_action")
+    print(
+        "  clipped_raw_action -> processed_action = clipped_raw_action * action_scale -> target = ref_p + processed_action"
+    )
 
     for step_idx in range(steps):
-        _set_command(base_env, command_term, command_xyz)
-        obs = _flat_obs(wrapped_env, base_env)
+        observation = _set_command(base_env, command_term, command_xyz)
+        obs = wrapped_env.observation(observation)
         obs_flat = _flat_obs_array(obs)
 
         stored_command = base_env.unwrapped.command_manager.get_command(command_term).detach().cpu().numpy()
@@ -360,8 +363,7 @@ def _pipeline_check(
 
         print(f"\nstep={step_idx}")
         print(
-            "  command stored/raw      "
-            f"= ({stored_command[0]:+.3f},{stored_command[1]:+.3f},{stored_command[2]:+.3f})"
+            f"  command stored/raw      = ({stored_command[0]:+.3f},{stored_command[1]:+.3f},{stored_command[2]:+.3f})"
         )
         print(
             "  obs command slice       "
@@ -489,12 +491,8 @@ def _foot_stats(samples: dict, warmup: int) -> dict[str, float]:
     foot_vel_xy_norm = (
         np.vstack(samples["foot_vel_xy_norm"]) if samples["foot_vel_xy_norm"] else np.zeros((0, 2), dtype=np.float64)
     )
-    foot_contact = (
-        np.vstack(samples["foot_contact"]) if samples["foot_contact"] else np.zeros((0, 2), dtype=np.float64)
-    )
-    foot_force_z = (
-        np.vstack(samples["foot_force_z"]) if samples["foot_force_z"] else np.zeros((0, 2), dtype=np.float64)
-    )
+    foot_contact = np.vstack(samples["foot_contact"]) if samples["foot_contact"] else np.zeros((0, 2), dtype=np.float64)
+    foot_force_z = np.vstack(samples["foot_force_z"]) if samples["foot_force_z"] else np.zeros((0, 2), dtype=np.float64)
 
     usable_start = min(warmup, len(foot_z))
     foot_z_eval = foot_z[usable_start:]
@@ -582,13 +580,17 @@ def _scenario_stats(name: str, command: tuple[float, float, float], samples: dic
     cmd = np.array(command, dtype=np.float64)
     mean_lin = np.mean(lin_eval, axis=0) if len(lin_eval) else np.zeros(3)
     mean_ang = np.mean(ang_eval, axis=0) if len(ang_eval) else np.zeros(3)
-    err_samples = np.column_stack(
-        [
-            cmd[0] - lin_eval[:, 0],
-            cmd[1] - lin_eval[:, 1],
-            cmd[2] - ang_eval[:, 2],
-        ]
-    ) if len(lin_eval) else np.zeros((0, 3))
+    err_samples = (
+        np.column_stack(
+            [
+                cmd[0] - lin_eval[:, 0],
+                cmd[1] - lin_eval[:, 1],
+                cmd[2] - ang_eval[:, 2],
+            ]
+        )
+        if len(lin_eval)
+        else np.zeros((0, 3))
+    )
 
     start_pos = samples["start"]
     end_pos = samples["end"] if samples["end"] is not None else start_pos
@@ -654,8 +656,8 @@ def run_episode(
     truncated = False
 
     for scenario in scenarios:
-        _set_command(base_env, command_term, scenario.command)
-        obs = _flat_obs(wrapped_env, base_env)
+        observation = _set_command(base_env, command_term, scenario.command)
+        obs = wrapped_env.observation(observation)
         samples = {
             "start": _pelvis_position(base_env),
             "end": None,
@@ -676,8 +678,8 @@ def run_episode(
         }
 
         for _ in range(scenario.steps):
-            _set_command(base_env, command_term, scenario.command)
-            obs = _flat_obs(wrapped_env, base_env)
+            observation = _set_command(base_env, command_term, scenario.command)
+            obs = wrapped_env.observation(observation)
 
             raw_action = _predict_raw_action(model, obs)
             action, _ = model.predict(obs, deterministic=True)
@@ -869,6 +871,7 @@ def main(args_namespace: argparse.Namespace) -> None:
     original_argv = sys.argv.copy()
     sys.argv = [sys.argv[0]] + build_hydra_argv(args_namespace)
     try:
+
         @hydra_task_config(args_namespace.task, "sb3_cfg_entry_point")
         def _score(env_cfg, agent_cfg):
             _run_score(env_cfg, agent_cfg, args_namespace)

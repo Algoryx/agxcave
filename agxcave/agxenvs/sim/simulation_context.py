@@ -63,7 +63,6 @@ class SimulationContext:
         if cfg.headless and cfg.render_interval == 0:
             argv += ["-a"]
 
-
         # Combine input-args, allowing override
         agx_args = list(argv) + list(agx_args or [])
 
