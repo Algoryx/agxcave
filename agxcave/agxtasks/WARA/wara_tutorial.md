@@ -1,0 +1,76 @@
+# AGXCave Tutorial for the WARA Robotics Challenge 2026
+
+This tutorial explains how to set up AGXCave for the WARA Robotics Challenge 2026. You can use AGXCave to collect simulated robot data and train agents to control the ABB GoFa robot.
+
+## 1. Install AGX Dynamics
+
+AGXCave requires AGX Dynamics.
+
+1. Download and install AGX Dynamics by following the guide on the [download page](https://www.algoryx.se/download/).
+2. Before installing, check the [AGXCave compatibility matrix](../../../README.md) to determine which AGX Dynamics version is recommended for the version of AGXCave you are using.
+
+## 2. Set Up AGXCave
+
+Follow the [AGXCave Installation Guide](../../../docs/getting_started.md) to install AGXCave and create the required Python virtual environment.
+
+> **Linux and CUDA:** LeRobot pins torch and torchvision to PyTorch packages built for CUDA 12.8 on Linux. If you encounter PyTorch, CUDA, or dependency errors during installation, see the LeRobot [LeRobot Installation Guide](https://huggingface.co/docs/lerobot/installation?cuda_variant=uv-source#pytorch-cuda-variant-linux-only) and its [Troubleshooting](https://huggingface.co/docs/lerobot/installation?cuda_variant=uv-source#troubleshooting) section.
+
+
+Once AGX Dynamics and AGXCave are installed, you are ready to:
+
+- Run the WARA Robotics Challenge simulation.
+- Control the ABB GoFa robot in simulation.
+- Collect demonstrations and simulated data.
+- Train an agent using the collected data.
+- Evaluate the trained agent in AGXCave.
+
+## 3. Run a Simulation
+A template for a WARA scene with one ABB GoFa robot in a Volvo workshop can be found in [`config/wara_task_cfg.py`](config/wara_task_cfg.py).
+
+To open it and try teleoperating the GoFa with your keyboard, run
+```bash
+python scripts/teleoperation_agent.py \
+    --task agxcave/Wara-Joint-Space-v0 \
+    --device keyboard
+```
+
+### 3a. Understand the WARA Scene Configuration
+
+The WARA simulation scene is defined in [`config/wara_task_cfg.py`](config/wara_task_cfg.py). The `ObjectTableSceneCfg` class configures the robot, objects, cameras, contact properties, and visual elements that make up the scene.
+
+The main components are:
+
+* **`robot`** — Defines the ABB GoFa robot.
+* **`table`** — A static box representing the work surface.
+* **`cube`** — A dynamic red box that the robot can manipulate. The table and cube dimensions, colors, materials, and initial poses are configured through their respective `BoxRigidBodyCfg` values.
+* **`cube_table_cm`**, **`left_finger_cube_cm`**, and **`right_finger_cube_cm`** — Define contact materials between the cube and table and between the cube and gripper fingers. These configurations control properties such as friction and restitution.
+* **`fixed_camera_behind`** and **`fixed_camera_front`** — Fixed RGB cameras attached relative to the robot reference body.
+* **`wrist_mounted_camera`** — An RGB camera that follows the robot's end-effector frame. Each camera's placement and resolution are configured using `CameraSensorCfg`.
+* **`scene_decorator`** — Configures visual elements such as the skybox and other scene decoration.
+
+### 3b. Environment Configuration
+
+The other classes in the file configure the remaining parts of the environment. 
+
+* **`ObservationsCfg`** defines the observations available to the agent, such as camera images, robot state, and object position. These observations, together with the corresponding actions, are recorded when collecting a dataset and are later used to train the agent.
+* **`EventsCfg`** defines events that modify the environment at reset.
+* **`RewardsCfg`** defines the reward terms used when training a reinforcement learning agent. For imitation learning, rewards are not used, but this configuration is still required by the environment.
+* **`WaraBasicEnvCfg`** ties all these components together and configures the environment that owns and manages the simulation.
+
+**`WaraJointSpaceActionEnv`** and **`WaraTaskSpaceActionEnv`**   define the final environments which are registered to the [task regirstry](__init__.py). Both inherit from **`WaraBasicEnvCfg`**, but configure different action spaces for controlling the robot: joint-space control and task-space control, respectively.
+
+
+### 3c. Customizing the Scene
+
+To create your own variation of the WARA task, modify or extend `ObjectTableSceneCfg`. For example, you can:
+
+* Change an asset's `init_state` to modify its initial pose.
+* Change the dimensions, appearance, or physical properties of an object.
+* Add additional objects or cameras.
+* Change camera placement or resolution.
+* Adjust contact-material parameters such as friction and restitution.
+
+
+
+## 5. Train a policy with LeRobot
+To collect simulated data and train a policy, follow the AgxCave Lerobot guide.
