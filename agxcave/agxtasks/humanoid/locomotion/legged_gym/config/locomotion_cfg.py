@@ -7,7 +7,7 @@ from agxcave.agxenvs.managers import ObservationTermCfg, ObservationGroupCfg
 from agxcave.agxenvs import mdp as core_mdp
 
 from agxcave.agxtasks.humanoid.locomotion.legged_gym.mdp import observations as obs
-from agxcave.agxenvs.assets.unitree.unitree import (
+from agxcave.agxenvs.assets.unitree_h1.unitree_h1 import (
     UNITREE_H1_CFG,
     UNITREE_H1_JOINT_NAMES,
     UNITREE_H1_JOINT_POSITIONS,

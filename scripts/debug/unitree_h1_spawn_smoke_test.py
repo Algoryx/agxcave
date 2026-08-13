@@ -93,7 +93,7 @@ import agxSDK
 from agxPythonModules.utils.callbacks import StepEventCallback as sec
 from agxPythonModules.utils.environment import application, init_app, root, simulation
 
-from agxcave.agxenvs.assets.unitree.unitree import UNITREE_H1_CFG
+from agxcave.agxenvs.assets.unitree_h1.unitree_h1 import UNITREE_H1_CFG
 from agxcave.agxenvs.scene.materials.contact_material_cfg import ContactMaterialParametersCfg
 from agxcave.agxenvs.scene.materials.material import set_material_parameters_from_cfg
 
