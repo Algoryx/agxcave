@@ -4,6 +4,7 @@
   - Refactored the terrain API around configurable heightfield sources and recipes, including generated and NPZ-backed heightfields.
   - Add Gofa asset with lift task
   - Add support for multiple named kinematic chains on an articulation
+  - Add Unitree H1 asset
   - Add Unitree G1 asset
   - Make `HeightScanner` rely on a `heightfield` geometry directly instead of discovering terrain through the scene or terrain wrappers.
   - Fix reset behaviour for `IdealPDJointController`: target init at current joint position with zero velocity and ff effort.
