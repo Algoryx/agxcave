@@ -28,7 +28,9 @@ class CommandTerm(ManagerTermBase):
     * `_update_metrics()`  — update `self.metrics` dict each physics step
     """
 
-    def __init__(self, cfg: CommandTermCfg, env: "ManagerBasedEnv"):
+    cfg: CommandTermCfg
+
+    def __init__(self, cfg: CommandTermCfg, env: ManagerBasedEnv):
         super().__init__(cfg, env)  # gives self.device, etc.
         self.metrics: Dict[str, torch.Tensor] = {}
         self._command: torch.Tensor | None = None
