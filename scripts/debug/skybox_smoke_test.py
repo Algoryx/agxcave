@@ -12,6 +12,7 @@ from agxcave.agxenvs.scene.scene_decorator import SceneDecorator
 from agxcave.agxenvs.scene.scene_decorator_cfg import SceneDecoratorCfg
 from agxcave.agxenvs.scene.sky_box_cfg import SkyBoxCfg
 
+
 def build_scene():
     box_cfg = BoxRigidBodyCfg(
         name="box",
@@ -21,7 +22,7 @@ def build_scene():
     box_cfg.class_type(box_cfg)
 
     scene_decorator_cfg = SceneDecoratorCfg(
-        sky_box = SkyBoxCfg(
+        sky_box=SkyBoxCfg(
             image_name="skyboxes/citrus_orchard_",
             file_type=".dds",
         ),
