@@ -74,29 +74,18 @@ class TaskSpaceAction(ActionTerm):
     def _resolve_joint_names(self) -> tuple[tuple[str, ...], tuple[str, ...]]:
         prefix = f"{self._asset.cfg.model_name}."
 
-        joint_names = tuple(
-            joint.getName().removeprefix(prefix)
-            for joint in self._chain.controllable_joints
-        )
+        joint_names = tuple(joint.getName().removeprefix(prefix) for joint in self._chain.controllable_joints)
 
         joint_interface_name_by_agx_joint_name = {
             joint.constraints.main.getName().removeprefix(prefix): ji_name
             for ji_name, joint in self._asset.joint_interface.joints.items()
         }
 
-        missing = [
-            name for name in joint_names
-            if name not in joint_interface_name_by_agx_joint_name
-        ]
+        missing = [name for name in joint_names if name not in joint_interface_name_by_agx_joint_name]
         if missing:
-            raise RuntimeError(
-                f"Kinematic chain joints not found in joint interface: {missing}."
-            )
+            raise RuntimeError(f"Kinematic chain joints not found in joint interface: {missing}.")
 
-        joint_interface_names = tuple(
-            joint_interface_name_by_agx_joint_name[name]
-            for name in joint_names
-        )
+        joint_interface_names = tuple(joint_interface_name_by_agx_joint_name[name] for name in joint_names)
 
         return joint_interface_names, joint_names
 
