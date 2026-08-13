@@ -1,10 +1,12 @@
 from __future__ import annotations
 
+from pathlib import Path
 from typing import Literal
 
 from agxcave.agxenvs.utils.configclass import MISSING, configclass
 from .asset_cfg import AssetBaseCfg
 from .rigid_body import (
+    RigidBody,
     BoxRigidBody,
     SphereRigidBody,
     CylinderRigidBody,
@@ -86,3 +88,13 @@ class MeshRigidBodyCfg(RigidBodyCfg):
     visual_mesh_file: str | None = None
     scale: tuple[float, float, float] = (1.0, 1.0, 1.0)
     material_name = "MeshMaterial"
+
+
+@configclass
+class OpenPLXRigidBodyCfg(RigidBodyCfg):
+    """Config for a single rigid body loaded from an OpenPLX model."""
+
+    class_type: type = RigidBody
+    openplx_file: Path = MISSING
+    model_name: str | None = None
+    material_name: str = "OpenPLXRigidBodyMaterial"
