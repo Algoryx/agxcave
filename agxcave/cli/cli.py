@@ -5,11 +5,6 @@ from agxcave.agxtasks import get_registered_task_ids
 from . import play_cli, random_agent_cli, train_cli
 from .argparse_helper import split_passthrough_args
 
-from . import train_cli
-from . import random_agent_cli
-from . import play_cli
-from . import command_play_cli
-
 
 def list_tasks(_):
     print("\nRegistered AGXCave tasks:\n")
@@ -38,15 +33,6 @@ def main():
     play_parser = subparsers.add_parser("play", help="Play back a trained SB3 policy")
     play_parser = play_cli.configure_parser(play_parser)
     play_parser.set_defaults(func=play_cli.main)
-
-    # command-play parser
-    command_play_parser = subparsers.add_parser(
-        "command-play",
-         help="Play a trained policy while steering command terms interactively.",
-    )
-    command_play_cli.configure_parser(command_play_parser)
-    command_play_parser.set_defaults(func=command_play_cli.main)
-
 
     cli_argv, agx_args = split_passthrough_args(sys.argv[1:])
     args = parser.parse_args(cli_argv)

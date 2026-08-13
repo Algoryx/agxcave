@@ -115,11 +115,10 @@ class KeyboardCommandControlWrapper(gym.Wrapper):
         super().__init__(env)
         self.cfg = cfg
 
-        command_manager = self.get_wrapper_attr("command_manager")
-        initial_command = command_manager.get_command(cfg.command_term_name)
+        self._command_manager = self.get_wrapper_attr("command_manager")
+        initial_command = self._command_manager.get_command(cfg.command_term_name)
 
         self.current_command = initial_command.detach().clone().to(dtype=torch.float32).cpu()
-        self._command_dirty = True
         self._install_scene_overlay_hook()
 
         for mapping_name, mapping_cfg in cfg.command_mappings.items():
@@ -168,7 +167,6 @@ class KeyboardCommandControlWrapper(gym.Wrapper):
         scene_decorator.on_context = _wrapped_on_context
         scene_decorator._command_play_hooked = True
 
-
     def _bind_command_mapping(
         self,
         mapping_name: str,
@@ -205,7 +203,6 @@ class KeyboardCommandControlWrapper(gym.Wrapper):
             new_value = float(self.current_command[index]) + delta
             new_value = max(min_value, min(max_value, new_value))
             self.current_command[index] = new_value
-            self._command_dirty = True
 
         return _callback
 
@@ -213,18 +210,9 @@ class KeyboardCommandControlWrapper(gym.Wrapper):
         if not data.down:
             return
         self.current_command.zero_()
-        self._command_dirty = True
 
-    def _push_command_into_env(self):
-        set_command_now = self.get_wrapper_attr("set_command_now")
-        queue_command_override = self.get_wrapper_attr("queue_command_override")
-
-        set_command_now(
-            self.cfg.command_term_name,
-            self.current_command,
-            recompute_observation=self._command_dirty,
-        )
-        queue_command_override(self.cfg.command_term_name, self.current_command)
+    def _set_command_override(self) -> None:
+        self._command_manager.set_override(self.cfg.command_term_name, self.current_command)
 
     def _key_to_label(self, key: str | int) -> str:
         special_keys = {
@@ -248,9 +236,7 @@ class KeyboardCommandControlWrapper(gym.Wrapper):
             pos_key = self._key_to_label(mapping_cfg.key_positive)
             neg_key = self._key_to_label(mapping_cfg.key_negative)
 
-            lines.append(
-                f"{mapping_name:<12s} | {pos_key}/{neg_key} | {value:+.2f}"
-            )
+            lines.append(f"{mapping_name:<12s} | {pos_key}/{neg_key} | {value:+.2f}")
             lines.append(f"  {mapping_cfg.doc}")
 
         lines.append("-" * 50)
@@ -260,38 +246,21 @@ class KeyboardCommandControlWrapper(gym.Wrapper):
         lines.append("n: Reset episode")
         return lines
 
-
     def step(self, action):
-        self._push_command_into_env()
+        self._set_command_override()
 
         obs, reward, done, truncated, info = self.env.step(action)
 
-        if self._command_dirty:
-            try:
-                obs = self.get_wrapper_attr("obs_buf")
-            except AttributeError:
-                pass
-
         info["command_override"] = self.current_command.clone().numpy()
-        self._command_dirty = False
 
         return obs, reward, done, truncated, info
 
     def reset(self, **kwargs):
+        self.current_command.zero_()
+        self._set_command_override()
         obs, info = self.env.reset(**kwargs)
 
-        self.current_command.zero_()
-        self._command_dirty = True
-        self._push_command_into_env()
-
-        try:
-            obs = self.get_wrapper_attr("obs_buf")
-        except AttributeError:
-            pass
-
         info["command_override"] = self.current_command.clone().numpy()
-        self._command_dirty = False
-        
         return obs, info
 
 
@@ -419,8 +388,6 @@ class EpisodeStatsWrapper(gym.ObservationWrapper):
 
         if reward_manager is None:
             return
-
-        step_dt = self.get_wrapper_attr("step_dt")
 
         for name, rewards in reward_manager.get_active_iterable_terms():
             if name not in self.episode_reward_components:

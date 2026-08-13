@@ -66,7 +66,6 @@ class ManagerBasedEnv(gym.Env):
         if self.cfg.sim.render_interval > 0 and self.cfg.scene.viewer is not None:
             self.viewer = Viewer(self.cfg.scene.viewer)
 
-
         # ────────────────────────────────────────────────────────────────────
         # 1) Instantiate all managers (most are optional)
         # ────────────────────────────────────────────────────────────────────
@@ -119,9 +118,6 @@ class ManagerBasedEnv(gym.Env):
         self._closed = False
         self._last_obs = None  # Cache for idle frames
         self.episode_length_buf = torch.zeros(1, device=self.device, dtype=torch.long)
-
-        # This buffer will hold command overrides that should be applied at the end of the current step
-        self._pending_command_overrides: dict[str, torch.Tensor] = {}
 
         # Initialize extras dictionary for logging internal state
         self.extras = {}
@@ -315,13 +311,6 @@ class ManagerBasedEnv(gym.Env):
         if self.command_manager:
             self.command_manager.compute(dt=self.step_dt)
 
-        # keyboard command wins, next policy action sees the manually adjusted command
-        if self.command_manager and self._pending_command_overrides:
-            for term_name, command in self._pending_command_overrides.items():
-                self.command_manager.set_command(term_name, command)
-            self._pending_command_overrides.clear()
-            self.obs_buf = self.observation_manager.compute()
-
         self._last_obs = self.obs_buf
         info["action_source"] = action_source
 
@@ -390,30 +379,6 @@ class ManagerBasedEnv(gym.Env):
         np.random.seed(seed)
         random.seed(seed)
         return seed
-
-    def set_command_now(
-        self,
-        term_name: str,
-        command: np.ndarray | torch.Tensor,
-        recompute_observation: bool = False,
-    ):
-        """
-        Immediately override a command term. Useful on reset and just before a step
-        """
-        if self.command_manager is None:
-            raise RuntimeError("This environment has no command manager.")
-
-        self.command_manager.set_command(term_name, command)
-        if recompute_observation:
-            self.obs_buf = self.observation_manager.compute()
-            self._last_obs = self.obs_buf
-        return self.obs_buf
-
-    def queue_command_override(self, term_name: str, command: np.ndarray | torch.Tensor):
-        """Queue a command override to be applied at the end of the current step."""
-        self._pending_command_overrides[term_name] = torch.as_tensor(
-            command, device=self.device, dtype=torch.float32
-        )
 
     def close(self):
         if self._closed:

@@ -49,19 +49,17 @@ class UniformVelocityCommand(CommandTerm):
                 vx = 0.0
                 vy = 0.0
 
-        if self._command is None:
-            self._command = torch.zeros(4, device=self.device, dtype=torch.float32)
-
-        self._command[0] = vx
-        self._command[1] = vy
-        self._command[2] = wz
-        self._command[3] = heading
+        command = torch.tensor([vx, vy, wz, heading], device=self.device, dtype=torch.float32)
+        self._apply_command(command)
 
         self._current_resample_time = float(np.random.uniform(*self.cfg.resampling_time_range))
         self._elapsed_time = 0.0
 
     def compute(self, dt: float):
         """Runs once per policy step, before the inner decimation loop."""
+
+        if self.is_overridden:
+            return
 
         # Resample at the start of the policy step after the previous command
         # has been active for the configured duration.
