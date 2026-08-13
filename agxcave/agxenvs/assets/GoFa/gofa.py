@@ -63,7 +63,13 @@ def make_gofa_with_gripper_cfg(model_name: GoFaWithGripperControlModels) -> Arti
             "joint6": ImplicitJointControllerCfg(stiffness=1e6, damping=8e5),
             "tool.joint_left_finger": ImplicitJointControllerCfg(stiffness=1e6, damping=1e5),
         },
-        kinematic_chain=KinematicChainCfg(base_body="base_link", end_body="tool.gripper_module"),
+        kinematic_chains={
+            "arm": KinematicChainCfg(
+                base_body="base_link",
+                end_body="tool.gripper_module",
+                ee_frame_name="tool.gripper_module.ee_frame",
+            ),
+        },
     )
 
 

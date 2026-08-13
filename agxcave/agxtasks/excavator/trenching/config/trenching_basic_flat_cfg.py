@@ -20,7 +20,7 @@ from agxcave.agxtasks.excavator.mdp.actions.excavator_action_cfg import (
     ExcavatorJointVelocityActionCfg,
 )
 from agxcave.agxtasks.excavator import mdp as excavator_mdp
-from agxcave.agxenvs.terrains import TerrainModelCfg
+from agxcave.agxenvs.terrains import DeformableTerrainCfg
 
 
 @configclass
@@ -31,8 +31,8 @@ class SceneCfg(InteractiveSceneCfg):
         up=(0, 0, 1),
     )
     robot = KOMATSU_EXCAVATOR_CFG
-    reset_relaxation = ResetRelaxationCfg(max_steps=60)
-    terrain = TerrainModelCfg(terrain_material="sand_1")
+    reset_relaxation = ResetRelaxationCfg(max_steps=60, fail_on_unstable=False)
+    terrain = DeformableTerrainCfg(terrain_material="sand_1")
     bucket_terrain_cm = BUCKET_TERRAIN_CFG
     bucket_particle_cm = BUCKET_PARTICLE_CFG
     track_terrain_cm = TRACK_TERRAIN_CFG

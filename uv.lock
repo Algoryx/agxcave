@@ -37,7 +37,7 @@ wheels = [
 
 [[package]]
 name = "agxcave"
-version = "0.1.14"
+version = "0.1.15"
 source = { editable = "." }
 dependencies = [
     { name = "artificial-terrains", marker = "python_full_version < '3.13' and platform_machine == 'x86_64' and sys_platform == 'linux'" },

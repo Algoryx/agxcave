@@ -1,4 +1,20 @@
 # Releases
+0.1.16-SNAPSHOT:
+  - Add Gofa asset with lift task
+  - Add support for multiple named kinematic chains on an articulation
+  - Add Unitree G1 asset
+  - Make `HeightScanner` rely on a `heightfield` geometry directly instead of discovering terrain through the scene or terrain wrappers.
+  - Fix reset behaviour for `IdealPDJointController`: target init at current joint position with zero velocity and ff effort.
+  - Add support for skybox in `SceneDecorator`
+  - Add terrain abstraction split between base, deformable, and rigid terrain implementations
+  
+0.1.15:
+  - Make articulations robot-generic.
+    - Use named AGX/OpenPLX materials.
+    - Move contact materials closer to tasks/assets.
+    - Remove asset-specific articulation/material helpers.
+  - ResetRelaxation can be viewed by setting ResetRelaxationCfg.render_relaxation = True.
+  - Temporary fix to prevent failing episodes: set fail_on_unstable to false for all excavator tasks that uses terrain to prevent training interruption if relaxation fails.
 
 0.1.14:
   - Centralized post-reset relaxation orchestrated by `InteractiveScene`:

@@ -26,7 +26,7 @@ from agxcave.agxenvs.scene.materials.contact_material_cfg import (
     ContactMaterialCfg,
     FrictionModelCfg,
 )
-from agxcave.agxenvs.terrains import TerrainModelCfg
+from agxcave.agxenvs.terrains import DeformableTerrainCfg
 from agxcave.agxenvs.common import ViewerCfg
 from agxcave.agxenvs import mdp
 from .contact_material_cfg import LOG_TERRAIN_CFG
@@ -41,7 +41,7 @@ class LogGraspingSceneCfg(InteractiveSceneCfg):
     )
     scene_decorator = SceneDecoratorCfg(actions_to_screen=True, observations_to_screen=True)
     robot = KOMATSU_FORWARDER_CFG
-    terrain = TerrainModelCfg(
+    terrain = DeformableTerrainCfg(
         terrain_material="dirt_1",
         element_size=0.2,
         render_heights=False,

@@ -57,4 +57,5 @@ class ArticulationCfg(AssetBaseCfg):
 
     controllers: dict[str, JointControllerBaseCfg] = MISSING
 
-    kinematic_chain: KinematicChainCfg | None = None
+    kinematic_chains: dict[str, KinematicChainCfg] = {}
+    """Named kinematic chains configured for this articulation."""

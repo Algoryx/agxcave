@@ -26,7 +26,7 @@ from agxcave.agxenvs.assets.KomatsuExcavator.komatsu_excavator_cfg import (
 # NOTE Use this for an operator view from the cabin
 # from agxcave.agxenvs.assets.KomatsuExcavator.komatsu_excavator_cfg import VIEWER_CABIN_CFG
 
-from agxcave.agxenvs.terrains import TerrainModelCfg
+from agxcave.agxenvs.terrains import DeformableTerrainCfg
 from agxcave.agxtasks.excavator import mdp
 from .contact_material_cfg import STONE_PARTICLE_CFG, STONE_TERRAIN_CFG
 
@@ -43,8 +43,8 @@ class SceneCfg(InteractiveSceneCfg):
     # viewer = VIEWER_CABIN_CFG
 
     robot = HINGE_KOMATSU_EXCAVATOR_CFG
-    reset_relaxation = ResetRelaxationCfg(max_steps=60)
-    terrain = TerrainModelCfg(
+    reset_relaxation = ResetRelaxationCfg(max_steps=60, fail_on_unstable=False)
+    terrain = DeformableTerrainCfg(
         terrain_material="sand_1",
         render_heights=False,
         render_compaction=True,
