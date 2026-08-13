@@ -33,12 +33,8 @@ from agxcave.agxenvs.scene.materials.contact_material_cfg import (
     ContactMaterialParametersCfg,
     TerrainMaterialRef,
 )
-from agxcave.agxenvs.terrains.artificial_terrains_cfg import (
-    AndFlatInCenterCfg,
-    AndSetDifficulty,
-    ExplicitFunctionCfg,
-    LoadOrGenerateAndSetSlopeCfg,
-)
+from agxcave.agxenvs.terrains import HeightfieldGeneratorCfg
+from agxcave.agxenvs.terrains.heightfield_recipes_cfg import ExplicitFunctionCfg
 from agxcave.agxenvs.terrains.terrain_model_cfg import RigidTerrainCfg
 from agxcave.agxenvs.sensors import HeightScannerCfg
 
@@ -69,8 +65,16 @@ class SceneCfg(InteractiveSceneCfg):
         num_elements_y=401,
         element_size=0.075,
         color=(0.58, 0.52, 0.42),
-        # Set artificial_terrains_cfg to an ExplicitFunctionCfg to test uneven terrains.
-        # artificial_terrains_cfg=ExplicitFunctionCfg(function="0.2*x"),
+        # Uncomment one of these heightfield recipes to test uneven rigid terrains.
+        # heightfield=HeightfieldGeneratorCfg(recipe=ExplicitFunctionCfg(function="0.2*x")),
+        # heightfield=HeightfieldGeneratorCfg(
+        #     recipe=ExplicitFunctionCfg(
+        #         function=(
+        #             "(np.clip((np.sqrt(x**2+y**2)-1.0)/7.0, 0, 1))"
+        #             "*(0.08*np.sin(2*np.pi*x/2.5) + 0.06*np.sin(2*np.pi*y/2.0))"
+        #         )
+        #     )
+        # ),
     )
 
     terrain_height_scanner = HeightScannerCfg(
