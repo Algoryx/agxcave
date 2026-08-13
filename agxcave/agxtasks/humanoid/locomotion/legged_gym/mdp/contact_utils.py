@@ -10,8 +10,8 @@ from agxcave.agxenvs.assets.articulation import Articulation
 from agxcave.agxenvs.manager_based_env import ManagerBasedEnv
 from agxcave.agxenvs.managers.scene_entity_cfg import SceneEntityCfg
 
-LEFT_FOOT_BODY = "unitreeH1.left_ankle_link"
-RIGHT_FOOT_BODY = "unitreeH1.right_ankle_link"
+LEFT_FOOT_BODY = "left_ankle_link"
+RIGHT_FOOT_BODY = "right_ankle_link"
 
 
 def _vec3_to_numpy(vec: agx.Vec3) -> np.ndarray:

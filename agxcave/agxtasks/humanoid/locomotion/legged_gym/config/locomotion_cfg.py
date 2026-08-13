@@ -33,7 +33,12 @@ from agxcave.agxenvs.scene.materials.contact_material_cfg import (
     ContactMaterialParametersCfg,
     TerrainMaterialRef,
 )
-from agxcave.agxenvs.terrains.artificial_terrains_cfg import AndFlatInCenterCfg, AndSetDifficulty, ExplicitFunctionCfg, LoadOrGenerateAndSetSlopeCfg
+from agxcave.agxenvs.terrains.artificial_terrains_cfg import (
+    AndFlatInCenterCfg,
+    AndSetDifficulty,
+    ExplicitFunctionCfg,
+    LoadOrGenerateAndSetSlopeCfg,
+)
 from agxcave.agxenvs.terrains.terrain_model_cfg import RigidTerrainCfg
 from agxcave.agxenvs.sensors import HeightScannerCfg
 
@@ -324,10 +329,10 @@ class RewardsCfg:
         params={
             "robot_cfg": SceneEntityCfg("robot"),
             "joint_names": [
-                "unitreeH1.left_hip_yaw_joint",
-                "unitreeH1.left_hip_roll_joint",
-                "unitreeH1.right_hip_yaw_joint",
-                "unitreeH1.right_hip_roll_joint",
+                "left_hip_yaw_joint",
+                "left_hip_roll_joint",
+                "right_hip_yaw_joint",
+                "right_hip_roll_joint",
             ],
         },
     )
@@ -338,10 +343,10 @@ class RewardsCfg:
         params={
             "robot_cfg": SceneEntityCfg("robot"),
             "joint_names": [
-                "unitreeH1.left_shoulder_yaw_joint",
-                "unitreeH1.left_shoulder_roll_joint",
-                "unitreeH1.right_shoulder_yaw_joint",
-                "unitreeH1.right_shoulder_roll_joint",
+                "left_shoulder_yaw_joint",
+                "left_shoulder_roll_joint",
+                "right_shoulder_yaw_joint",
+                "right_shoulder_roll_joint",
             ],
         },
     )
@@ -349,7 +354,7 @@ class RewardsCfg:
     torso_rest_pose = RewardTermCfg(
         func=rewards.rest_pose_penalty,
         weight=-2.0,
-        params={"robot_cfg": SceneEntityCfg("robot"), "joint_names": ["unitreeH1.torso_joint"]},
+        params={"robot_cfg": SceneEntityCfg("robot"), "joint_names": ["torso_joint"]},
     )
 
     dof_vel_penalty = RewardTermCfg(func=rewards.dof_vel_penalty, weight=-0.0005)
@@ -366,10 +371,10 @@ class RewardsCfg:
         weight=0.5,
         params={
             "align_joint_names": [
-                "unitreeH1.left_hip_yaw_joint",
-                "unitreeH1.left_hip_roll_joint",
-                "unitreeH1.right_hip_yaw_joint",
-                "unitreeH1.right_hip_roll_joint",
+                "left_hip_yaw_joint",
+                "left_hip_roll_joint",
+                "right_hip_yaw_joint",
+                "right_hip_roll_joint",
             ],
             "ref_p": UNITREE_H1_JOINT_POSITIONS,
         },

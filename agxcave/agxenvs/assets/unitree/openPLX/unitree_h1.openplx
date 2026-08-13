@@ -258,89 +258,89 @@ trait H1PositionControl is H1InitialJointStates:
 
 trait H1SignalInterfaceTrait:
 
-    # The signal interface is added at the scene level, so signals must use the composed unitreeH1 prefix.
+    # This trait is mixed directly into the torque-control robot model.
     rl_interface is Physics.Signals.SignalInterface:
         enable: true
 
         # ----------- OUTPUT signals ------------
 
         # Joint positions (angles)
-        state_left_hip_yaw_angle      is Physics.Signals.Output:  unitreeH1.left_hip_yaw_joint.angle_output
-        state_left_hip_roll_angle     is Physics.Signals.Output:  unitreeH1.left_hip_roll_joint.angle_output
-        state_left_hip_pitch_angle    is Physics.Signals.Output:  unitreeH1.left_hip_pitch_joint.angle_output
-        state_left_knee_angle         is Physics.Signals.Output:  unitreeH1.left_knee_joint.angle_output
-        state_left_ankle_angle        is Physics.Signals.Output:  unitreeH1.left_ankle_joint.angle_output
+        state_left_hip_yaw_angle      is Physics.Signals.Output:  left_hip_yaw_joint.angle_output
+        state_left_hip_roll_angle     is Physics.Signals.Output:  left_hip_roll_joint.angle_output
+        state_left_hip_pitch_angle    is Physics.Signals.Output:  left_hip_pitch_joint.angle_output
+        state_left_knee_angle         is Physics.Signals.Output:  left_knee_joint.angle_output
+        state_left_ankle_angle        is Physics.Signals.Output:  left_ankle_joint.angle_output
 
-        state_right_hip_yaw_angle     is Physics.Signals.Output:  unitreeH1.right_hip_yaw_joint.angle_output
-        state_right_hip_roll_angle    is Physics.Signals.Output:  unitreeH1.right_hip_roll_joint.angle_output
-        state_right_hip_pitch_angle   is Physics.Signals.Output:  unitreeH1.right_hip_pitch_joint.angle_output
-        state_right_knee_angle        is Physics.Signals.Output:  unitreeH1.right_knee_joint.angle_output
-        state_right_ankle_angle       is Physics.Signals.Output:  unitreeH1.right_ankle_joint.angle_output
+        state_right_hip_yaw_angle     is Physics.Signals.Output:  right_hip_yaw_joint.angle_output
+        state_right_hip_roll_angle    is Physics.Signals.Output:  right_hip_roll_joint.angle_output
+        state_right_hip_pitch_angle   is Physics.Signals.Output:  right_hip_pitch_joint.angle_output
+        state_right_knee_angle        is Physics.Signals.Output:  right_knee_joint.angle_output
+        state_right_ankle_angle       is Physics.Signals.Output:  right_ankle_joint.angle_output
 
-        state_torso_angle             is Physics.Signals.Output:  unitreeH1.torso_joint.angle_output
+        state_torso_angle             is Physics.Signals.Output:  torso_joint.angle_output
 
-        state_left_shoulder_pitch_angle is Physics.Signals.Output: unitreeH1.left_shoulder_pitch_joint.angle_output
-        state_left_shoulder_roll_angle  is Physics.Signals.Output: unitreeH1.left_shoulder_roll_joint.angle_output
-        state_left_shoulder_yaw_angle   is Physics.Signals.Output: unitreeH1.left_shoulder_yaw_joint.angle_output
-        state_left_elbow_angle          is Physics.Signals.Output: unitreeH1.left_elbow_joint.angle_output
+        state_left_shoulder_pitch_angle is Physics.Signals.Output: left_shoulder_pitch_joint.angle_output
+        state_left_shoulder_roll_angle  is Physics.Signals.Output: left_shoulder_roll_joint.angle_output
+        state_left_shoulder_yaw_angle   is Physics.Signals.Output: left_shoulder_yaw_joint.angle_output
+        state_left_elbow_angle          is Physics.Signals.Output: left_elbow_joint.angle_output
 
-        state_right_shoulder_pitch_angle is Physics.Signals.Output: unitreeH1.right_shoulder_pitch_joint.angle_output
-        state_right_shoulder_roll_angle  is Physics.Signals.Output: unitreeH1.right_shoulder_roll_joint.angle_output
-        state_right_shoulder_yaw_angle   is Physics.Signals.Output: unitreeH1.right_shoulder_yaw_joint.angle_output
-        state_right_elbow_angle          is Physics.Signals.Output: unitreeH1.right_elbow_joint.angle_output
+        state_right_shoulder_pitch_angle is Physics.Signals.Output: right_shoulder_pitch_joint.angle_output
+        state_right_shoulder_roll_angle  is Physics.Signals.Output: right_shoulder_roll_joint.angle_output
+        state_right_shoulder_yaw_angle   is Physics.Signals.Output: right_shoulder_yaw_joint.angle_output
+        state_right_elbow_angle          is Physics.Signals.Output: right_elbow_joint.angle_output
 
 
         # Joint angular velocities
-        state_left_hip_yaw_vel      is Physics.Signals.Output: unitreeH1.left_hip_yaw_joint.angular_velocity_output
-        state_left_hip_roll_vel     is Physics.Signals.Output: unitreeH1.left_hip_roll_joint.angular_velocity_output
-        state_left_hip_pitch_vel    is Physics.Signals.Output: unitreeH1.left_hip_pitch_joint.angular_velocity_output
-        state_left_knee_vel         is Physics.Signals.Output: unitreeH1.left_knee_joint.angular_velocity_output
-        state_left_ankle_vel        is Physics.Signals.Output: unitreeH1.left_ankle_joint.angular_velocity_output
+        state_left_hip_yaw_vel      is Physics.Signals.Output: left_hip_yaw_joint.angular_velocity_output
+        state_left_hip_roll_vel     is Physics.Signals.Output: left_hip_roll_joint.angular_velocity_output
+        state_left_hip_pitch_vel    is Physics.Signals.Output: left_hip_pitch_joint.angular_velocity_output
+        state_left_knee_vel         is Physics.Signals.Output: left_knee_joint.angular_velocity_output
+        state_left_ankle_vel        is Physics.Signals.Output: left_ankle_joint.angular_velocity_output
 
-        state_right_hip_yaw_vel     is Physics.Signals.Output: unitreeH1.right_hip_yaw_joint.angular_velocity_output
-        state_right_hip_roll_vel    is Physics.Signals.Output: unitreeH1.right_hip_roll_joint.angular_velocity_output
-        state_right_hip_pitch_vel   is Physics.Signals.Output: unitreeH1.right_hip_pitch_joint.angular_velocity_output
-        state_right_knee_vel        is Physics.Signals.Output: unitreeH1.right_knee_joint.angular_velocity_output
-        state_right_ankle_vel       is Physics.Signals.Output: unitreeH1.right_ankle_joint.angular_velocity_output
+        state_right_hip_yaw_vel     is Physics.Signals.Output: right_hip_yaw_joint.angular_velocity_output
+        state_right_hip_roll_vel    is Physics.Signals.Output: right_hip_roll_joint.angular_velocity_output
+        state_right_hip_pitch_vel   is Physics.Signals.Output: right_hip_pitch_joint.angular_velocity_output
+        state_right_knee_vel        is Physics.Signals.Output: right_knee_joint.angular_velocity_output
+        state_right_ankle_vel       is Physics.Signals.Output: right_ankle_joint.angular_velocity_output
 
-        state_torso_vel             is Physics.Signals.Output: unitreeH1.torso_joint.angular_velocity_output
+        state_torso_vel             is Physics.Signals.Output: torso_joint.angular_velocity_output
 
-        state_left_shoulder_pitch_vel is Physics.Signals.Output: unitreeH1.left_shoulder_pitch_joint.angular_velocity_output
-        state_left_shoulder_roll_vel  is Physics.Signals.Output: unitreeH1.left_shoulder_roll_joint.angular_velocity_output
-        state_left_shoulder_yaw_vel   is Physics.Signals.Output: unitreeH1.left_shoulder_yaw_joint.angular_velocity_output
-        state_left_elbow_vel          is Physics.Signals.Output: unitreeH1.left_elbow_joint.angular_velocity_output
+        state_left_shoulder_pitch_vel is Physics.Signals.Output: left_shoulder_pitch_joint.angular_velocity_output
+        state_left_shoulder_roll_vel  is Physics.Signals.Output: left_shoulder_roll_joint.angular_velocity_output
+        state_left_shoulder_yaw_vel   is Physics.Signals.Output: left_shoulder_yaw_joint.angular_velocity_output
+        state_left_elbow_vel          is Physics.Signals.Output: left_elbow_joint.angular_velocity_output
 
-        state_right_shoulder_pitch_vel is Physics.Signals.Output: unitreeH1.right_shoulder_pitch_joint.angular_velocity_output
-        state_right_shoulder_roll_vel  is Physics.Signals.Output: unitreeH1.right_shoulder_roll_joint.angular_velocity_output
-        state_right_shoulder_yaw_vel   is Physics.Signals.Output: unitreeH1.right_shoulder_yaw_joint.angular_velocity_output
-        state_right_elbow_vel          is Physics.Signals.Output: unitreeH1.right_elbow_joint.angular_velocity_output
+        state_right_shoulder_pitch_vel is Physics.Signals.Output: right_shoulder_pitch_joint.angular_velocity_output
+        state_right_shoulder_roll_vel  is Physics.Signals.Output: right_shoulder_roll_joint.angular_velocity_output
+        state_right_shoulder_yaw_vel   is Physics.Signals.Output: right_shoulder_yaw_joint.angular_velocity_output
+        state_right_elbow_vel          is Physics.Signals.Output: right_elbow_joint.angular_velocity_output
 
         # ----------- INPUT signals ------------
 
         # Expose torque command input signals.
-        cmd_left_hip_yaw_torque is Physics.Signals.Input: unitreeH1.left_hip_yaw_joint_actuator.torque_input
-        cmd_left_hip_roll_torque is Physics.Signals.Input: unitreeH1.left_hip_roll_joint_actuator.torque_input
-        cmd_left_hip_pitch_torque is Physics.Signals.Input: unitreeH1.left_hip_pitch_joint_actuator.torque_input
-        cmd_left_knee_torque is Physics.Signals.Input: unitreeH1.left_knee_joint_actuator.torque_input
-        cmd_left_ankle_torque is Physics.Signals.Input: unitreeH1.left_ankle_joint_actuator.torque_input
+        cmd_left_hip_yaw_torque is Physics.Signals.Input: left_hip_yaw_joint_actuator.torque_input
+        cmd_left_hip_roll_torque is Physics.Signals.Input: left_hip_roll_joint_actuator.torque_input
+        cmd_left_hip_pitch_torque is Physics.Signals.Input: left_hip_pitch_joint_actuator.torque_input
+        cmd_left_knee_torque is Physics.Signals.Input: left_knee_joint_actuator.torque_input
+        cmd_left_ankle_torque is Physics.Signals.Input: left_ankle_joint_actuator.torque_input
 
-        cmd_right_hip_yaw_torque is Physics.Signals.Input: unitreeH1.right_hip_yaw_joint_actuator.torque_input
-        cmd_right_hip_roll_torque is Physics.Signals.Input: unitreeH1.right_hip_roll_joint_actuator.torque_input
-        cmd_right_hip_pitch_torque is Physics.Signals.Input: unitreeH1.right_hip_pitch_joint_actuator.torque_input
-        cmd_right_knee_torque is Physics.Signals.Input: unitreeH1.right_knee_joint_actuator.torque_input
-        cmd_right_ankle_torque is Physics.Signals.Input: unitreeH1.right_ankle_joint_actuator.torque_input
+        cmd_right_hip_yaw_torque is Physics.Signals.Input: right_hip_yaw_joint_actuator.torque_input
+        cmd_right_hip_roll_torque is Physics.Signals.Input: right_hip_roll_joint_actuator.torque_input
+        cmd_right_hip_pitch_torque is Physics.Signals.Input: right_hip_pitch_joint_actuator.torque_input
+        cmd_right_knee_torque is Physics.Signals.Input: right_knee_joint_actuator.torque_input
+        cmd_right_ankle_torque is Physics.Signals.Input: right_ankle_joint_actuator.torque_input
 
-        cmd_torso_torque is Physics.Signals.Input: unitreeH1.torso_joint_actuator.torque_input
+        cmd_torso_torque is Physics.Signals.Input: torso_joint_actuator.torque_input
 
-        cmd_left_shoulder_pitch_torque is Physics.Signals.Input: unitreeH1.left_shoulder_pitch_joint_actuator.torque_input
-        cmd_left_shoulder_roll_torque is Physics.Signals.Input: unitreeH1.left_shoulder_roll_joint_actuator.torque_input
-        cmd_left_shoulder_yaw_torque is Physics.Signals.Input: unitreeH1.left_shoulder_yaw_joint_actuator.torque_input
-        cmd_left_elbow_torque is Physics.Signals.Input: unitreeH1.left_elbow_joint_actuator.torque_input
+        cmd_left_shoulder_pitch_torque is Physics.Signals.Input: left_shoulder_pitch_joint_actuator.torque_input
+        cmd_left_shoulder_roll_torque is Physics.Signals.Input: left_shoulder_roll_joint_actuator.torque_input
+        cmd_left_shoulder_yaw_torque is Physics.Signals.Input: left_shoulder_yaw_joint_actuator.torque_input
+        cmd_left_elbow_torque is Physics.Signals.Input: left_elbow_joint_actuator.torque_input
 
-        cmd_right_shoulder_pitch_torque is Physics.Signals.Input: unitreeH1.right_shoulder_pitch_joint_actuator.torque_input
-        cmd_right_shoulder_roll_torque is Physics.Signals.Input: unitreeH1.right_shoulder_roll_joint_actuator.torque_input
-        cmd_right_shoulder_yaw_torque is Physics.Signals.Input: unitreeH1.right_shoulder_yaw_joint_actuator.torque_input
-        cmd_right_elbow_torque is Physics.Signals.Input: unitreeH1.right_elbow_joint_actuator.torque_input
+        cmd_right_shoulder_pitch_torque is Physics.Signals.Input: right_shoulder_pitch_joint_actuator.torque_input
+        cmd_right_shoulder_roll_torque is Physics.Signals.Input: right_shoulder_roll_joint_actuator.torque_input
+        cmd_right_shoulder_yaw_torque is Physics.Signals.Input: right_shoulder_yaw_joint_actuator.torque_input
+        cmd_right_elbow_torque is Physics.Signals.Input: right_elbow_joint_actuator.torque_input
 
 
 # Build one robot variant per control mode so actuator definitions do not conflict.
@@ -350,30 +350,7 @@ UnitreeH1ToolPositionControl is UnitreeH1Tool:
 
 UnitreeH1ToolTorqueControl is UnitreeH1Tool:
     with H1TorqueControl
+    with H1SignalInterfaceTrait
 
 UnitreeH1ToolVelocityControl is UnitreeH1Tool:
     with H1VelocityControl
-
-
-# Base scene used by the control-specific scene variants below.
-# The robot tool already owns the foot-floor contact model through surface_contact_model.
-# The OpenPLX ground can be uncommented for standalone debugging, but agxcave creates the training ground in locomotion_cfg.py.
-SceneUnitreeH1Tool is Physics3D.System:
-    unitreeH1 is UnitreeH1Tool
-    # ground is GroundPlane
-
-
-# Build one scene variant per control mode.
-# Only the torque-control scene is active for the RL task.
-
-SceneUnitreeH1ToolTorqueControl is SceneUnitreeH1Tool:
-    unitreeH1 becomes UnitreeH1ToolTorqueControl
-    with H1SignalInterfaceTrait
-
-# Uncomment these scene variants when debugging velocity or position control modes.
-
-# SceneUnitreeH1ToolVelocityControl is SceneUnitreeH1Tool:
-#     unitreeH1 becomes UnitreeH1ToolVelocityControl
-
-# SceneUnitreeH1ToolPositionControl is SceneUnitreeH1Tool:
-#     unitreeH1 becomes UnitreeH1ToolPositionControl

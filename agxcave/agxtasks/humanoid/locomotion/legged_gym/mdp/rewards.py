@@ -302,12 +302,10 @@ def limb_synchronization(
     robot: Articulation = env.scene.assets[robot_cfg.name]
 
     # Fetch exactly the 4 joints we need
-    lh = robot.joint_interface.positions(["unitreeH1.left_hip_pitch_joint"])["unitreeH1.left_hip_pitch_joint"]
-    rh = robot.joint_interface.positions(["unitreeH1.right_hip_pitch_joint"])["unitreeH1.right_hip_pitch_joint"]
-    ls = robot.joint_interface.positions(["unitreeH1.left_shoulder_pitch_joint"])["unitreeH1.left_shoulder_pitch_joint"]
-    rs = robot.joint_interface.positions(["unitreeH1.right_shoulder_pitch_joint"])[
-        "unitreeH1.right_shoulder_pitch_joint"
-    ]
+    lh = robot.joint_interface.positions(["left_hip_pitch_joint"])["left_hip_pitch_joint"]
+    rh = robot.joint_interface.positions(["right_hip_pitch_joint"])["right_hip_pitch_joint"]
+    ls = robot.joint_interface.positions(["left_shoulder_pitch_joint"])["left_shoulder_pitch_joint"]
+    rs = robot.joint_interface.positions(["right_shoulder_pitch_joint"])["right_shoulder_pitch_joint"]
 
     err1 = (lh - rs) ** 2
     err2 = (rh - ls) ** 2
