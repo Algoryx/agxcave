@@ -1,0 +1,312 @@
+from agxcave.agxenvs import ManagerBasedEnvCfg
+from agxcave.agxenvs.assets import ArticulationCfg
+from agxcave.agxenvs.assets.GoFa.gofa import GOFA_WIDE_GRIPPER_CFG
+from agxcave.agxenvs.assets.rigid_body_cfg import BoxRigidBodyCfg
+from agxcave.agxenvs.managers import (
+    EventTermCfg,
+    ObservationGroupCfg,
+    ObservationTermCfg,
+    RewardTermCfg,
+    TerminationTermCfg,
+)
+from agxcave.agxenvs.managers.action_manager import ActionTermCfg
+from agxcave.agxenvs.managers.scene_entity_cfg import SceneEntityCfg
+from agxcave.agxenvs.mdp.actions.actions_cfg import (
+    BinaryJointPositionActionCfg,
+    JointPositionActionCfg,
+    TaskSpacePoseActionCfg,
+)
+from agxcave.agxenvs.scene import InteractiveSceneCfg
+from agxcave.agxenvs.scene.materials.contact_material_cfg import (
+    AssetMaterialRef,
+    ContactMaterialCfg,
+    ContactMaterialParametersCfg,
+    FrictionModelCfg,
+)
+from agxcave.agxenvs.scene.scene_decorator_cfg import SceneDecoratorCfg
+from agxcave.agxenvs.sensors import CameraSensorCfg
+from agxcave.agxenvs.sim import SimulationCfg
+from agxcave.agxenvs.utils.configclass import MISSING, configclass
+from agxcave.agxtasks.manipulation.lift import mdp
+
+GRIPPER_CM_PARAMS = ContactMaterialParametersCfg(
+    restitution=0.0,
+    friction_coefficient=0.6,
+)
+
+GOFA_ARM_JOINTS = (
+    "joint1",
+    "joint2",
+    "joint3",
+    "joint4",
+    "joint5",
+    "joint6",
+)
+
+GOFA_ARM_DEFAULTS = {
+    joint_name: GOFA_WIDE_GRIPPER_CFG.init_state.joint_pos[joint_name] for joint_name in GOFA_ARM_JOINTS
+}
+
+
+@configclass
+class ObjectTableSceneCfg(InteractiveSceneCfg):
+    # ----- Assets ------
+    robot: ArticulationCfg = GOFA_WIDE_GRIPPER_CFG
+
+    table = BoxRigidBodyCfg(
+        name="table",
+        size=(0.91, 1.28, 1.0),
+        material_name="TableMaterial",
+        color=(0.3, 0.3, 0.3),
+        motion_control="static",
+        init_state=BoxRigidBodyCfg.InitialStateCfg(
+            pos=(0.3439, 0.0, -0.503),
+            rot=(0.0, 0.0, 0.70710678, 0.70710678),
+        ),
+    )
+    cube = BoxRigidBodyCfg(  # TODO: update when new assets are available
+        name="cube",
+        size=(0.048, 0.048, 0.048),
+        material_name="BoxMaterial",
+        density=1000.0,
+        color=(0.8, 0.2, 0.2),
+        cm_frame_visual=True,
+        motion_control="dynamics",
+        init_state=BoxRigidBodyCfg.InitialStateCfg(
+            pos=(0.5, 0.0, 0.055),
+            rot=(0.0, 0.0, 0.0, 1.0),
+        ),
+    )
+
+    # ----- Contact Materials -----
+    cube_table_cm = ContactMaterialCfg(
+        entity1=AssetMaterialRef(asset_name="cube", material_name="BoxMaterial"),
+        entity2=AssetMaterialRef(asset_name="table", material_name="TableMaterial"),
+        mode="create",
+        parameters=ContactMaterialParametersCfg(
+            restitution=0.0,
+            friction_coefficient=1.0,
+        ),
+        friction_model=FrictionModelCfg(),
+    )
+    left_finger_cube_cm: ContactMaterialCfg = ContactMaterialCfg(  # TODO: update these when new assets are available
+        entity1=AssetMaterialRef(asset_name="robot", material_name="GoFaFingerMaterial"),
+        entity2=AssetMaterialRef(asset_name="cube", material_name="BoxMaterial"),
+        mode="create",
+        parameters=GRIPPER_CM_PARAMS,
+        friction_model=FrictionModelCfg(),
+    )
+    right_finger_cube_cm: ContactMaterialCfg = ContactMaterialCfg(
+        entity1=AssetMaterialRef(asset_name="robot", material_name="GoFaFingerMaterial"),
+        entity2=AssetMaterialRef(asset_name="cube", material_name="BoxMaterial"),
+        mode="create",
+        parameters=GRIPPER_CM_PARAMS,
+        friction_model=FrictionModelCfg(),
+    )
+
+    # ----- Cameras ------
+    fixed_camera_behind = CameraSensorCfg(
+        origin_type="body",
+        origin_name=f"{GOFA_WIDE_GRIPPER_CFG.model_name}.{GOFA_WIDE_GRIPPER_CFG.reference_body_name}",
+        show_in_viewer=False,
+        width=640,
+        height=480,
+        fovy=60.0,
+        near=0.1,
+        far=100.0,
+        depth_camera=False,
+        eye_relative=(0.0629, -0.1673, 1.2),
+        center_relative=(0.4013, -0.0227, 0.5440),
+        up=(0.9071, 0.2053, 0.3674),
+    )
+
+    fixed_camera_front = CameraSensorCfg(
+        origin_type="body",
+        origin_name=f"{GOFA_WIDE_GRIPPER_CFG.model_name}.{GOFA_WIDE_GRIPPER_CFG.reference_body_name}",
+        show_in_viewer=True,
+        width=640,
+        height=480,
+        fovy=60.0,
+        near=0.1,
+        far=100.0,
+        depth_camera=False,
+        eye_relative=(0.0629, -0.1673, 1.2),
+        center_relative=(0.4013, -0.0227, 0.5440),
+        up=(0.9071, 0.2053, 0.3674),
+    )
+
+    wrist_mounted_camera = CameraSensorCfg(
+        origin_type="observer",
+        origin_name=f"{GOFA_WIDE_GRIPPER_CFG.model_name}.{GOFA_WIDE_GRIPPER_CFG.ee_frame_name}",
+        show_in_viewer=False,
+        width=640,
+        height=480,
+        fovy=60.0,
+        near=0.1,
+        far=100.0,
+        depth_camera=False,
+        eye_relative=(0.0, 0.0, -0.11),
+        center_relative=(0.0, 0, 0.0),
+        up=(0.0, 0.1, 0.0),
+    )
+
+    # ---- Visuals ----
+    scene_decorator = SceneDecoratorCfg(
+        background_colour=(245.0, 73.0, 39.0, 0.0),
+        enable_logo=False,
+    )
+
+
+@configclass
+class ObservationsCfg:
+    @configclass
+    class CameraCfg(ObservationGroupCfg):
+        """Camera observations from both ee-mounted and stationary cameras."""
+
+        wrist_camera = ObservationTermCfg(
+            func=mdp.camera_rgb, params={"camera_cfg": SceneEntityCfg(name="wrist_mounted_camera")}
+        )
+        fixed_camera_behind = ObservationTermCfg(
+            func=mdp.camera_rgb, params={"camera_cfg": SceneEntityCfg(name="fixed_camera_behind")}
+        )
+        fixed_camera_front = ObservationTermCfg(
+            func=mdp.camera_rgb, params={"camera_cfg": SceneEntityCfg(name="fixed_camera_front")}
+        )
+
+        def __post_init__(self):
+            # Keep images separate, not concatenated
+            self.concatenate_terms = False
+
+    @configclass
+    class StateCfg(ObservationGroupCfg):
+        """State observations from the robot (proprioceptive observations, etc.)"""
+
+        joint_pos = ObservationTermCfg(
+            func=mdp.joint_pos_rel,
+            params={"asset_cfg": SceneEntityCfg("robot")},
+        )
+        joint_vel = ObservationTermCfg(
+            func=mdp.joint_vel_rel,
+            params={"asset_cfg": SceneEntityCfg("robot")},
+        )
+
+        def __post_init__(self):
+            self.concatenate_terms = True
+
+    @configclass
+    class EnvironmentStateCfg(ObservationGroupCfg):
+        """Additional state observations from the environment."""
+
+        object_position = ObservationTermCfg(
+            func=mdp.object_position_in_robot_root_frame,
+            params={
+                "robot_cfg": SceneEntityCfg("robot"),
+                "object_cfg": SceneEntityCfg("cube"),
+            },
+        )
+
+        def __post_init__(self):
+            self.concatenate_terms = True
+
+    images: CameraCfg = CameraCfg()
+    state: StateCfg = StateCfg()
+    environment_state: EnvironmentStateCfg = EnvironmentStateCfg()
+
+
+@configclass
+class EventsCfg:
+    """This class decides what should happen att enviornment reset."""
+
+    reset_cube_position = EventTermCfg(
+        func=mdp.reset_asset_state_uniform,
+        mode="reset",
+        params={
+            "asset_cfg": SceneEntityCfg("cube"),
+            "position_range": {
+                "x": (0.4, 0.6),
+                "y": (-0.25, 0.25),
+                "z": (0.055, 0.055),
+            },
+        },
+    )
+
+
+@configclass
+class TerminationsCfg:
+    max_steps = TerminationTermCfg(
+        func=mdp.time_out,
+        time_out=True,
+        params={"limit": 250},
+    )
+
+
+@configclass
+class GoFaActionCfg:
+    arm_action: ActionTermCfg = MISSING
+    gripper_action: BinaryJointPositionActionCfg = MISSING
+
+
+@configclass
+class RewardsCfg:
+    reaching_object = RewardTermCfg(
+        func=mdp.object_ee_distance,
+        weight=1.0,
+        params={
+            "std": 0.1,
+            "robot_cfg": SceneEntityCfg("robot"),
+            "object_cfg": SceneEntityCfg("cube"),
+        },
+    )
+
+    dummy_reward = RewardTermCfg(
+        func=mdp.dummy_reward,
+        weight=1.0,
+    )
+
+
+@configclass
+class WaraBasicEnvCfg(ManagerBasedEnvCfg):
+    sim: SimulationCfg = SimulationCfg(dt=1 / 100, headless=False)
+    decimation: int = 2
+    scene: ObjectTableSceneCfg = ObjectTableSceneCfg()  # type: ignore
+    observations: ObservationsCfg = ObservationsCfg()  # type: ignore
+    actions: GoFaActionCfg = GoFaActionCfg()  # type: ignore
+    terminations: TerminationsCfg = TerminationsCfg()  # type: ignore
+    events: EventsCfg = EventsCfg()  # type: ignore
+    rewards: RewardsCfg = RewardsCfg()  # type: ignore
+
+
+@configclass
+class WaraJointSpaceActionEnv(WaraBasicEnvCfg):
+    def __post_init__(self):
+        self.actions.arm_action = JointPositionActionCfg(
+            asset_name="robot",
+            joint_names=GOFA_ARM_JOINTS,
+            scale=0.5,
+            offset=GOFA_ARM_DEFAULTS,
+            action_bounds=(-100, 100),
+        )
+        self.actions.gripper_action = BinaryJointPositionActionCfg(
+            asset_name="robot",
+            joint_names=("tool.joint_left_finger",),
+            open_command={"tool.joint_left_finger": 0.02},
+            close_command={"tool.joint_left_finger": 0.0},
+        )
+
+
+@configclass
+class WaraTaskSpaceActionEnv(WaraBasicEnvCfg):
+    def __post_init__(self):
+        self.actions.arm_action = TaskSpacePoseActionCfg(
+            asset_name="robot",
+            chain_name="arm",
+            scale=0.5,
+            action_bounds=(-1, 1),
+            use_relative_targets=True,
+        )
+        self.actions.gripper_action = BinaryJointPositionActionCfg(
+            asset_name="robot",
+            joint_names=("tool.joint_left_finger",),
+            open_command={"tool.joint_left_finger": 0.02},
+            close_command={"tool.joint_left_finger": 0.0},
+        )
