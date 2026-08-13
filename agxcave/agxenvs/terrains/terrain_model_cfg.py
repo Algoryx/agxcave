@@ -1,12 +1,9 @@
-# Karam Daaboul | daaboul@fzi.de
-# Viktor Wiberg | viktor.wiberg@algoryx.com
-# Inspired by IsaacLab: https://github.com/isaac-sim/IsaacLab
-
 from __future__ import annotations
 
 from typing import Literal
 from agxcave.agxenvs.utils.configclass import MISSING, configclass
-from agxcave.agxenvs.terrains.artificial_terrains_cfg import ArtificialTerrainCfg
+from .heightfield_recipes_cfg import FlatCfg
+from .heightfield_source_cfg import HeightfieldGeneratorCfg, HeightfieldSourceCfg
 from .terrain_model import DeformableTerrain, RigidTerrain
 
 TerrainMaterialLib = Literal[
@@ -34,8 +31,7 @@ class TerrainBaseCfg:
     element_size: float = 0.1
     seed: int | None = None
 
-    terrain_npz_file: str | None = None
-    artificial_terrains_cfg: list | ArtificialTerrainCfg = [("Plane", None)]
+    heightfield: HeightfieldSourceCfg = HeightfieldGeneratorCfg(recipe=FlatCfg())
     regenerate_each_episode: bool = False
 
 

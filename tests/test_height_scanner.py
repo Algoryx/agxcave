@@ -4,7 +4,7 @@ import agx
 import agxCollide
 
 from agxcave.agxenvs.sensors import HeightScanner, HeightScannerCfg
-from agxcave.agxenvs.terrains.terrain_model import RigidTerrain
+from agxcave.agxenvs.terrains.terrain_model import set_heightfield_heights
 
 
 def _add_height_field(simulation, name: str) -> agxCollide.HeightField:
@@ -187,10 +187,8 @@ def test_height_scanner_preserves_agx_observer_transform_order(simulation):
     assert agx.equivalent(scanner.observer_frame.getLocalTransform(), expected)
 
 
-def test_terrain_set_heights_uses_c_order():
+def test_terrain_set_heights_uses_fortran_order():
     height_field = agxCollide.HeightField(3, 2, 2.0, 1.0)
-    terrain = RigidTerrain.__new__(RigidTerrain)
-    terrain._height_field = height_field
     input_heights = np.array(
         [
             [0.0, 1.0],
@@ -199,10 +197,7 @@ def test_terrain_set_heights_uses_c_order():
         ]
     )
 
-    terrain.set_heights(input_heights)
+    set_heightfield_heights(height_field, input_heights)
 
     stored_heights = np.array([[height_field.getHeight(x, y) for y in range(2)] for x in range(3)])
-    np.testing.assert_array_equal(
-        stored_heights,
-        input_heights.ravel().reshape(2, 3).T,
-    )
+    np.testing.assert_array_equal(stored_heights, input_heights)

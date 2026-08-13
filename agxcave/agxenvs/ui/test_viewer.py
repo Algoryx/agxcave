@@ -6,11 +6,7 @@ import agxOSG
 from agxRender import Color
 
 from agxcave.agxenvs.sim.tools import root, sim
-from agxcave.agxenvs.terrains import (
-    TerrainGenerator,
-    FlatTerrainCfg,
-    TerrainGeneratorCfg,
-)
+from agxcave.agxenvs.terrains import RigidTerrain, RigidTerrainCfg
 from agxcave.agxenvs.ui import Viewer
 from agxcave.agxenvs.common import VIEWER_CFG
 
@@ -41,24 +37,14 @@ def create_cylinder(position: agx.Vec3):
 # ----------------------------------------------------------------------
 def buildScene():
     _sim = sim()
-    _root = root()
 
     # 1) Flat terrain @ z=0
-    terr_cfg = TerrainGeneratorCfg(
-        terrain_type="generator",
-        terrain_generator=FlatTerrainCfg(
-            terrain_size_x=30.0,
-            terrain_size_y=30.0,
-            element_size=0.2,
-            terrain_material="DIRT_1",
-            height=0.0,
-        ),
+    terrain_cfg = RigidTerrainCfg(
+        num_elements_x=151,
+        num_elements_y=151,
+        element_size=0.2,
     )
-    TerrainGenerator(
-        cfg=terr_cfg,
-        osg_root=_root,
-        sim=_sim,
-    ).generate()
+    RigidTerrain(terrain_cfg)
 
     # 2) Spawn a cylinder above the terrain
     cyl = create_cylinder(agx.Vec3(-3, -2, 5))

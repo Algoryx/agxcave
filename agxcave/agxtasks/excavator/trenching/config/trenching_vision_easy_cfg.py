@@ -1,8 +1,9 @@
 # Viktor Wiberg | viktor.wiberg@algoryx.com
 
 from agxcave.agxenvs.utils.configclass import configclass
+from agxcave.agxenvs.terrains import HeightfieldGeneratorCfg
 from agxcave.agxtasks.excavator.trenching.config.trenching_vision_cfg import TrenchingVisionEnvCfg
-from agxcave.agxenvs.terrains.artificial_terrains_cfg import FlatCfg
+from agxcave.agxenvs.terrains.heightfield_recipes_cfg import FlatCfg
 from agxcave.agxtasks.excavator.mdp.actions.excavator_action_cfg import (
     ExcavatorJointVelocityActionCfg,
 )
@@ -48,4 +49,4 @@ class TrenchingVisionEasyEnvCfg(TrenchingVisionEnvCfg):
         self.events.randomize_attachment = None
 
         # Make the terrain completely flat
-        self.scene.terrain.artificial_terrains_cfg = FlatCfg()
+        self.scene.terrain.heightfield = HeightfieldGeneratorCfg(recipe=FlatCfg())

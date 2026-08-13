@@ -1,16 +1,26 @@
-# artificial_terrains_cfg examples
+# Heightfield recipe examples for the artificial_terrains library.
 
 # Examples can easily be extended or combined.
 
 import os
+from typing import Literal
+
 from agxcave.agxenvs.utils.configclass import configclass
 
-from dataclasses import field
+from dataclasses import field, fields
 import numpy as np
 
 
 @configclass
-class ArtificialTerrainCfg:
+class HeightfieldRecipeCfg:
+    def set_parameter(self, name: str, value: object) -> int:
+        """Set a configuration field and return the number of updated recipes."""
+        if name not in {config_field.name for config_field in fields(self)}:
+            return 0
+
+        setattr(self, name, value)
+        return 1
+
     @property
     def modules(self) -> list:
         """Each config must expose a list of modules."""
@@ -22,19 +32,19 @@ class ArtificialTerrainCfg:
         return iter(self.modules)
 
     # Make sure cfg:s can be added, with the result being a 'Combined cfg'
-    def __add__(self, other: "ArtificialTerrainCfg") -> "CombinedArtificialTerrainCfg":
-        if not isinstance(other, (ArtificialTerrainCfg, list)):
+    def __add__(self, other: "HeightfieldRecipeCfg") -> "CombinedHeightfieldRecipeCfg":
+        if not isinstance(other, (HeightfieldRecipeCfg, list)):
             return NotImplemented
-        return CombinedArtificialTerrainCfg(children=[self, other])
+        return CombinedHeightfieldRecipeCfg(children=[self, other])
 
     def __radd__(self, other):
-        if not isinstance(other, (ArtificialTerrainCfg, list)):
+        if not isinstance(other, (HeightfieldRecipeCfg, list)):
             return NotImplemented
-        return CombinedArtificialTerrainCfg(children=[other, self])
+        return CombinedHeightfieldRecipeCfg(children=[other, self])
 
 
 @configclass
-class CombinedArtificialTerrainCfg(ArtificialTerrainCfg):
+class CombinedHeightfieldRecipeCfg(HeightfieldRecipeCfg):
     """Composite config, holds children configs."""
 
     children: list = field(default_factory=list)
@@ -50,32 +60,14 @@ class CombinedArtificialTerrainCfg(ArtificialTerrainCfg):
                 combined.extend(child.modules)
         return combined
 
-    def __setattr__(self, key, value):
-        """Try to propagate sets into children if they have the attribute."""
-        if key in {"children", "modules"}:
-            # Don't redirect for these two special attributes.
-            # They are "structural" parts of the composite.
-            object.__setattr__(self, key, value)
-            return
-        else:
-
-            def _propagate(target):
-                if isinstance(target, CombinedArtificialTerrainCfg):
-                    for sub in target.children:
-                        _propagate(sub)
-                elif isinstance(target, list):
-                    for sub in target:
-                        _propagate(sub)
-                elif hasattr(target, key):
-                    setattr(target, key, value)
-
-            # propagate to children only
-            for child in self.children:
-                _propagate(child)
+    def set_parameter(self, name: str, value: object) -> int:
+        return sum(
+            child.set_parameter(name, value) for child in self.children if isinstance(child, HeightfieldRecipeCfg)
+        )
 
 
 @configclass
-class FlatCfg(ArtificialTerrainCfg):
+class FlatCfg(HeightfieldRecipeCfg):
     @property
     def modules(self):
         return [
@@ -84,7 +76,7 @@ class FlatCfg(ArtificialTerrainCfg):
 
 
 @configclass
-class AngledPlaneCfg(ArtificialTerrainCfg):
+class AngledPlaneCfg(HeightfieldRecipeCfg):
     pitch_deg = 10
 
     @property
@@ -95,7 +87,7 @@ class AngledPlaneCfg(ArtificialTerrainCfg):
 
 
 @configclass
-class AndFlatInCenterCfg(ArtificialTerrainCfg):
+class AndFlatInCenterCfg(HeightfieldRecipeCfg):
     width = 5
     pitch_deg = 0
 
@@ -112,7 +104,7 @@ class AndFlatInCenterCfg(ArtificialTerrainCfg):
 
 # Gaussian hill, fully parameterized
 @configclass
-class GaussianHillCfg(ArtificialTerrainCfg):
+class GaussianHillCfg(HeightfieldRecipeCfg):
     position = (0, 5)
 
     @property
@@ -134,7 +126,7 @@ class GaussianHillCfg(ArtificialTerrainCfg):
 
 # N number of random Gaussian hills
 @configclass
-class GaussianHillRandomCfg(ArtificialTerrainCfg):
+class GaussianHillRandomCfg(HeightfieldRecipeCfg):
     number = 3
 
     @property
@@ -144,7 +136,7 @@ class GaussianHillRandomCfg(ArtificialTerrainCfg):
 
 # Mountain in horizon
 @configclass
-class MountansInHorizonCfg(ArtificialTerrainCfg):
+class MountansInHorizonCfg(HeightfieldRecipeCfg):
     width = 30
 
     @property
@@ -160,7 +152,7 @@ class MountansInHorizonCfg(ArtificialTerrainCfg):
 
 # Explicit function
 @configclass
-class ExplicitFunctionCfg(ArtificialTerrainCfg):
+class ExplicitFunctionCfg(HeightfieldRecipeCfg):
     function = "np.sin(2*np.pi*x/20.0)"
 
     @property
@@ -172,7 +164,7 @@ class ExplicitFunctionCfg(ArtificialTerrainCfg):
 
 # Save
 @configclass
-class AndSaveCfg(ArtificialTerrainCfg):
+class AndSaveCfg(HeightfieldRecipeCfg):
     folder = "Terrains/basic"
 
     @property
@@ -182,7 +174,7 @@ class AndSaveCfg(ArtificialTerrainCfg):
 
 # Load
 @configclass
-class LoadCfg(ArtificialTerrainCfg):
+class LoadCfg(HeightfieldRecipeCfg):
     folder = "Terrains/basic"
 
     @property
@@ -191,7 +183,7 @@ class LoadCfg(ArtificialTerrainCfg):
 
 
 @configclass
-class LoadOrGenerateAndSetSlopeCfg(ArtificialTerrainCfg):
+class LoadOrGenerateAndSetSlopeCfg(HeightfieldRecipeCfg):
     """Example of some extended functionality"""
 
     folder = "Terrains/octaves"
@@ -228,10 +220,10 @@ class LoadOrGenerateAndSetSlopeCfg(ArtificialTerrainCfg):
 
 
 @configclass
-class AndSetDifficulty(ArtificialTerrainCfg):
+class AndSetDifficulty(HeightfieldRecipeCfg):
     """Curriculum thing, interpolating with Plane to set difficulty"""
 
-    difficulty = 0
+    difficulty: float = 0.0
 
     @property
     def modules(self):
@@ -239,28 +231,35 @@ class AndSetDifficulty(ArtificialTerrainCfg):
 
 
 @configclass
-class AndChanceOfAlreadyDug(ArtificialTerrainCfg):
+class AndChanceOfAlreadyDug(HeightfieldRecipeCfg):
     """Add possibility of already dug trench"""
+
+    direction: Literal["x", "y"] = "x"
+    yaw_deg: float = 0.0
+    position: tuple[float, float] = (5, 0)
 
     @property
     def modules(self):
+        direction_yaw_deg = 0.0 if self.direction == "x" else 90.0
+        yaw_deg = self.yaw_deg + direction_yaw_deg
+
         return [
             # Cube defining the possible dig region
             (
                 "Cube",
                 {
-                    "position": [5, 0],
+                    "position": self.position,
                     "height": -1.0,
                     "width": 3,
                     "aspect": 3,
-                    "yaw_deg": 0,
+                    "yaw_deg": yaw_deg,
                 },
             ),
             # Multiply by a step-function which might overlap
             ("SetDistribution", "height=uniform(0,0.5)"),
-            ("SetDistribution", "position_x_distribution=uniform(0,15)"),
+            ("SetDistribution", f"position_{self.direction}_distribution=uniform(0,15)"),
             ("Random", 1),
-            ("Step", {"yaw_deg": 0}),
+            ("Step", {"yaw_deg": yaw_deg}),
             ("Combine", "Prod"),
             ("Combine", "Add"),
         ]
@@ -501,9 +500,9 @@ def main():
 
     Usage:
     Run the script directly with Python:
-        python artificial_terrains_cfg.py
+        python heightfield_recipes_cfg.py
     Or run it inside Blender in background mode:
-        blender --python artificial_terrains_cfg.py --background
+        blender --python heightfield_recipes_cfg.py --background
 
     Notes:
     - Rendering requires Blender and artificial_terrains package
