@@ -79,7 +79,7 @@ def _build_vec_normalized_env(env: DummyVecEnv, vec_normalize_path: str, agent_c
     return env
 
 
-def _load_command_play_cfg(task_name: str):
+def _load_command_device_cfg(task_name: str):
     return load_cfg_from_registry(task_name, "command_play_cfg_entry_point")
 
 
@@ -98,11 +98,11 @@ def _run_play(env_cfg, agent_cfg, args_cli):
     # override env_cfg to always create a window and use reasonable render_interval.
     env_cfg.sim.headless = False
 
-    command_play_cfg = None
+    command_device_cfg = None
     command_cfg = None
     if args_cli.command_device is not None:
-        command_play_cfg = _load_command_play_cfg(args_cli.task)
-        command_cfg = command_play_cfg.keyboard_command_control
+        command_device_cfg = _load_command_device_cfg(args_cli.task)
+        command_cfg = command_device_cfg.keyboard_command_control
         env_cfg.sim.render_interval = 1
         env_cfg.scene.scene_decorator.font_size = 0.014
         _print_command_bindings(command_cfg)
@@ -147,7 +147,7 @@ def _run_play(env_cfg, agent_cfg, args_cli):
     base_env = gym.make(args_cli.task, cfg=env_cfg, agx_args=agx_args)
     policy_env = base_env
     if command_cfg is not None:
-        command_play_cfg.setup_viewer(base_env)
+        command_device_cfg.setup_viewer(base_env)
         policy_env = KeyboardCommandControlWrapper(policy_env, command_cfg)
 
     wrapped_env = KeyBoardListenerWrapper(EpisodeStatsWrapper(policy_env))
@@ -199,7 +199,7 @@ def _run_play(env_cfg, agent_cfg, args_cli):
     mean_length = np.mean(episode_lengths) if episode_lengths else 0.0
 
     print("\n" + "=" * 50)
-    print("COMMAND-PLAY RESULTS" if command_cfg is not None else "EVALUATION RESULTS")
+    print("COMMAND-DEVICE PLAY RESULTS" if command_cfg is not None else "EVALUATION RESULTS")
     print("=" * 50)
     print(f"Episodes: {args_cli.num_episodes}")
     print(f"Mean reward: {mean_reward:.3f} +/- {std_reward:.3f}")

@@ -132,17 +132,17 @@ class KeyboardCommandControlWrapper(gym.Wrapper):
         )
 
     def _install_scene_overlay_hook(self):
-        """Inject command-play lines into the normal SceneDecorator HUD pass."""
+        """Inject command-control lines into the normal SceneDecorator HUD pass."""
         try:
             scene = self.get_wrapper_attr("scene")
         except AttributeError:
             return
 
         scene_decorator = getattr(scene, "scene_decorator", None)
-        if scene_decorator is None or getattr(scene_decorator, "_command_play_hooked", False):
+        if scene_decorator is None or getattr(scene_decorator, "_command_control_hooked", False):
             return
 
-        # Keep command-play readable over bright backgrounds.
+        # Keep command control readable over bright backgrounds.
         scene_decorator.c_info = agx.Vec4f(0.0, 0.0, 0.0, 1.0)
 
         original_on_context = scene_decorator.on_context
@@ -165,7 +165,7 @@ class KeyboardCommandControlWrapper(gym.Wrapper):
             return original_on_context(patched_ctx)
 
         scene_decorator.on_context = _wrapped_on_context
-        scene_decorator._command_play_hooked = True
+        scene_decorator._command_control_hooked = True
 
     def _bind_command_mapping(
         self,
@@ -227,7 +227,7 @@ class KeyboardCommandControlWrapper(gym.Wrapper):
 
     def _build_info_lines(self) -> list[str]:
         lines = [
-            f"KeyboardCommandControl ({self.cfg.command_term_name})",
+            f"Keyboard command control ({self.cfg.command_term_name})",
             "-" * 50,
         ]
 
