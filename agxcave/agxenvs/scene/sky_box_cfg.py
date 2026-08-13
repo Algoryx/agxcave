@@ -11,8 +11,6 @@ from .sky_box import SkyBox
 class SkyBoxCfg:
     """Cubemap skybox using 6 images of type .png or .dds.
 
-    NOTE: Skybox is not rendered if scene decorator has shader state disabled.
-
     NOTE: Ensure camera far clipping plane is large enough to see skybox.
 
     File names must match `<image_name><direction><file_type>`, with
