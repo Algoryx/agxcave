@@ -1,17 +1,18 @@
 from __future__ import annotations
 
 from typing import TYPE_CHECKING
-import torch
 
 import agx
+import torch
 
-from agxcave.agxenvs.managers.action_manager import ActionTerm
 from agxcave.agxenvs.assets import Articulation
+from agxcave.agxenvs.managers.action_manager import ActionTerm
 from agxcave.agxenvs.utils import agx_math
 
 if TYPE_CHECKING:
-    from . import actions_cfg
     from agxcave.agxenvs import ManagerBasedEnv
+
+    from . import actions_cfg
 
 
 class TaskSpaceAction(ActionTerm):
@@ -33,7 +34,7 @@ class TaskSpaceAction(ActionTerm):
         asset_joints = self._asset.joint_interface.joints
 
         self._chain = self._asset.kinematic_chains[cfg.chain_name]
-        self._joint_names = self._resolve_joint_names()
+        self._joint_names, self._agx_joint_names = self._resolve_joint_names()
         self._joints = {jname: asset_joints[jname] for jname in self._joint_names}
         self._num_joints = len(self._joints)
 
@@ -58,21 +59,46 @@ class TaskSpaceAction(ActionTerm):
 
     @property
     def joint_names(self) -> tuple[str, ...]:
+        """Names of the kinematic-chain joints in articulation's joint interface."""
         return self._joint_names
+
+    @property
+    def agx_joint_names(self) -> tuple[str, ...]:
+        """Names of the kinematic-chain joints as reported by the AGX API."""
+        return self._agx_joint_names
 
     def process_actions(self, actions: torch.Tensor) -> None:
         self._raw_actions.copy_(actions)
         torch.mul(self._raw_actions, self._scale, out=self._processed_actions)
 
-    def _resolve_joint_names(self) -> tuple[str, ...]:
-        controllable_joints = self._chain.controllable_joints
+    def _resolve_joint_names(self) -> tuple[tuple[str, ...], tuple[str, ...]]:
+        prefix = f"{self._asset.cfg.model_name}."
+
         joint_names = tuple(
-            joint.getName().removeprefix(f"{self._asset.cfg.model_name}.") for joint in controllable_joints
+            joint.getName().removeprefix(prefix)
+            for joint in self._chain.controllable_joints
         )
-        missing = [name for name in joint_names if name not in self._asset.joint_interface.joints]
+
+        joint_interface_name_by_agx_joint_name = {
+            joint.constraints.main.getName().removeprefix(prefix): ji_name
+            for ji_name, joint in self._asset.joint_interface.joints.items()
+        }
+
+        missing = [
+            name for name in joint_names
+            if name not in joint_interface_name_by_agx_joint_name
+        ]
         if missing:
-            raise RuntimeError(f"Kinematic chain joints not found in joint interface: {missing}.")
-        return joint_names
+            raise RuntimeError(
+                f"Kinematic chain joints not found in joint interface: {missing}."
+            )
+
+        joint_interface_names = tuple(
+            joint_interface_name_by_agx_joint_name[name]
+            for name in joint_names
+        )
+
+        return joint_interface_names, joint_names
 
     def _get_current_q(self) -> list[float]:
         return [joint.affine.inv_map(joint.position) for joint in self._joints.values()]
