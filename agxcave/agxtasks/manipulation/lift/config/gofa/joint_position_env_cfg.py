@@ -87,4 +87,5 @@ class GoFaCubeLiftTaskSpacePoseVisionEnvCfg(GoFaCubeLiftVisionEnvCfg):
         self.actions.arm_action = TaskSpacePoseActionCfg(
             asset_name="robot",
             use_relative_targets=True,
+            chain_name="arm",
         )

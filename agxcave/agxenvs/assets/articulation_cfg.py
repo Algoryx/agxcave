@@ -50,9 +50,6 @@ class ArticulationCfg(AssetBaseCfg):
 
     joint_names: tuple[str, ...] = ()
 
-    kinematic_chain_joint_name_map: dict[str, str] = {}
-    """Map kinematic-chain joint names to joint-interface names."""
-
     init_state: InitialStateCfg = InitialStateCfg()
 
     controllers: dict[str, JointControllerBaseCfg] = MISSING

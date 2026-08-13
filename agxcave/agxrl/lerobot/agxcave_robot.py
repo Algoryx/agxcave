@@ -88,6 +88,7 @@ class AgxCaveRobot(Robot):
         self._kinematic_chain = None
         self._chain_joints = None
         self._chain_joint_names = None
+        self._joint_interface_name_by_agx_joint_name = None
         self._actions_are_in_ee_space = None
 
     def _select_features(self, feature_keys: list[str]) -> dict[str, dict]:
@@ -166,7 +167,12 @@ class AgxCaveRobot(Robot):
     @property
     def kinematic_chain(self) -> KinematicChain:
         if self._kinematic_chain is None:
-            self._kinematic_chain = self.robot.kinematic_chain
+            kinematic_chains = self.robot.kinematic_chains
+            if len(kinematic_chains) > 1:
+                raise NotImplementedError(
+                    "Support for more than one kinematic chain per robot is not yet implemented for AgxCaveRobot."
+                )
+            self._kinematic_chain = tuple(kinematic_chains.values())[0]
         return self._kinematic_chain
 
     @property
@@ -182,13 +188,23 @@ class AgxCaveRobot(Robot):
     def chain_joints(self) -> list[Joint]:
         if self._chain_joints is None:
             chain_joint_names = self.chain_joint_names
-            chain_to_interface = self.robot.cfg.kinematic_chain_joint_name_map
-            interface_joint_names = tuple(chain_to_interface.get(name, name) for name in chain_joint_names)
+            interface_joint_names = tuple(
+                self.joint_interface_name_by_agx_joint_name.get(name, name) for name in chain_joint_names
+            )
             missing = [name for name in interface_joint_names if name not in self.robot.joint_interface.joints]
             if missing:
                 raise RuntimeError(f"Kinematic chain joints not found in joint interface: {missing}.")
             self._chain_joints = [self.robot.joint_interface.joints[name] for name in interface_joint_names]
         return self._chain_joints
+
+    @property
+    def joint_interface_name_by_agx_joint_name(self) -> dict[str, str]:
+        if self._joint_interface_name_by_agx_joint_name is None:
+            self._joint_interface_name_by_agx_joint_name = {
+                joint.constraints.main.getName().removeprefix(f"{self.robot.cfg.model_name}."): ji_name
+                for ji_name, joint in self.robot.joint_interface.joints.items()
+            }
+        return self._joint_interface_name_by_agx_joint_name
 
     @property
     def actions_are_in_ee_space(self) -> bool:
@@ -546,7 +562,7 @@ class AgxCaveRobot(Robot):
 
         if init_guess_space == "rel_init_joint_pos":
             default_positions = self.robot.cfg.init_state.joint_pos or {}
-            chain_to_interface = self.robot.cfg.kinematic_chain_joint_name_map
+            chain_to_interface = self.joint_interface_name_by_agx_joint_name
             init_guess = [
                 value + default_positions.get(chain_to_interface.get(name, name), 0.0)
                 for name, value in zip(self.chain_joint_names, init_guess, strict=True)
@@ -556,7 +572,7 @@ class AgxCaveRobot(Robot):
 
     def _current_chain_q(self) -> list[float]:
         chain_joint_names = self.chain_joint_names
-        chain_to_interface = self.robot.cfg.kinematic_chain_joint_name_map
+        chain_to_interface = self.joint_interface_name_by_agx_joint_name
         interface_joint_names = tuple(chain_to_interface.get(name, name) for name in chain_joint_names)
         missing = [name for name in interface_joint_names if name not in self.robot.joint_interface.joints]
         if missing:
@@ -571,13 +587,15 @@ class AgxCaveRobot(Robot):
             raise RuntimeError("AgxCaveRobot is not connected.")
 
         chain_joint_names = self.chain_joint_names
-        interface_joint_names = tuple(
-            self.robot.cfg.kinematic_chain_joint_name_map.get(name, name) for name in chain_joint_names
+        joint_interface_names = self.robot.joint_interface.joints
+
+        joint_interface_names = tuple(
+            self.joint_interface_name_by_agx_joint_name.get(name, name) for name in chain_joint_names
         )
         start = 0
         for term in self.env.unwrapped.action_manager._terms.values():
             end = start + term.action_dim
-            if tuple(term.action_names or ()) == interface_joint_names:
+            if tuple(term.action_names or ()) == joint_interface_names:
                 return term, start, end
             start = end
 
@@ -594,7 +612,9 @@ class AgxCaveRobot(Robot):
         start = 0
         for term in self.env.unwrapped.action_manager._terms.values():
             end = start + term.action_dim
-            if isinstance(term, TaskSpaceAction) and term.kinematic_joint_names == chain_joint_names:
+            if isinstance(term, TaskSpaceAction) and term.joint_names == tuple([
+                self.joint_interface_name_by_agx_joint_name[name] for name in self.chain_joint_names
+            ]):
                 return term, start, end
             start = end
 

@@ -39,14 +39,6 @@ def make_gofa_with_gripper_cfg(model_name: GoFaWithGripperControlModels) -> Arti
             "joint6",
             "tool.joint_left_finger",
         ),
-        kinematic_chain_joint_name_map={
-            "joint_1": "joint1",
-            "joint_2": "joint2",
-            "joint_3": "joint3",
-            "joint_4": "joint4",
-            "joint_5": "joint5",
-            "joint_6": "joint6",
-        },
         plx_cfg=OpenplxCfg(
             bundle_name="gofa",
             model_path=Path(__file__).parent / Path("models/gofa_variants.openplx"),

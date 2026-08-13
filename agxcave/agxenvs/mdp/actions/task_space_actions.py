@@ -36,9 +36,6 @@ class TaskSpaceAction(ActionTerm):
         self._chain = self._asset.kinematic_chains[cfg.chain_name]
         self._joint_names, self._agx_joint_names = self._resolve_joint_names()
         self._joints = {jname: asset_joints[jname] for jname in self._joint_names}
-        self._kinematic_joints = {
-            jname: asset_joints[joint_name_map.get(jname, jname)] for jname in self._kinematic_joint_names
-        }
         self._num_joints = len(self._joints)
 
         # create tensors for raw and processed actions
@@ -93,7 +90,7 @@ class TaskSpaceAction(ActionTerm):
         return joint_interface_names, joint_names
 
     def _get_current_q(self) -> list[float]:
-        return [joint.affine.inv_map(joint.position) for joint in self._kinematic_joints.values()]
+        return [joint.affine.inv_map(joint.position) for joint in self._joints.values()]
 
     def _resolve_position_target_b(self, current_pos_b: agx.Vec3) -> agx.Vec3:
         command_pos = self._processed_actions.tolist()[:3]
