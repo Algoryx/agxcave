@@ -160,25 +160,26 @@ class OpenPlxRigidBody(RigidBody):
         raise RuntimeError("OpenPlxRigidBody geometry is loaded from OpenPLX.")
 
     def _load_body(self) -> agx.RigidBody:
-        def collect_bodies(assembly: agxSDK.Assembly) -> list[agx.RigidBody]:
-            bodies = list(assembly.getRigidBodies())
-            for subassembly in assembly.getAssemblies():
-                bodies.extend(collect_bodies(subassembly))
-            return bodies
-
         cfg = self.cfg
+        if cfg.model_name is MISSING:
+            raise ValueError("OpenPlxRigidBodyCfg requires model_name.")
         if cfg.body_name is MISSING:
             raise ValueError("OpenPlxRigidBodyCfg requires body_name.")
-        options = agxOpenPLX.OptParams().withModelName(cfg.body_name)
-        self._openplx_result = application().loadOpenPlxFile(str(cfg.openplx_file), root(), options)
-        assembly = self._openplx_result.assembly().get()  # type: ignore
-        bodies = collect_bodies(assembly)
-        if len(bodies) != 1:
-            raise RuntimeError(
-                f"OpenPLX body {cfg.body_name!r} in {cfg.openplx_file} must contain exactly one rigid body; "
-                f"found {len(bodies)}."
-            )
-        return bodies[0]
+        options = agxOpenPLX.OptParams().withModelName(cfg.model_name)
+        openplx_result = application().loadOpenPlxFile(
+            str(cfg.openplx_file),
+            root(),
+            options,
+        )
+        assembly = openplx_result.assembly().get()
+
+        qualified_body_name = f"{cfg.model_name}.{cfg.body_name}"
+        body = assembly.getRigidBody(qualified_body_name)
+
+        if body is None:
+            raise RuntimeError(f"Rigid body {qualified_body_name!r} was not found in OpenPLX file {cfg.openplx_file}.")
+
+        return body
 
     def _create_visual(self) -> None:
         # The OpenPLX loader creates the file-defined visuals

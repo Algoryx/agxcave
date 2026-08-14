@@ -96,5 +96,5 @@ class OpenPlxRigidBodyCfg(RigidBodyCfg):
 
     class_type: type = OpenPlxRigidBody
     openplx_file: Path = MISSING
+    model_name: str = MISSING
     body_name: str = MISSING
-    material_name: str = "OpenPlxRigidBodyMaterial"

@@ -34,6 +34,7 @@ def build_scene() -> None:
         cfg = OpenPlxRigidBodyCfg(
             name=name,
             openplx_file=openplx_file,
+            model_name=name,
             body_name=name,
             material_name="WaraDemoMaterial",
             motion_control="dynamics",
