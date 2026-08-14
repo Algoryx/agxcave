@@ -1,10 +1,8 @@
 from __future__ import annotations
 
-from typing import Dict
-
-import numpy as np
 import agx
 import agxCollide
+import numpy as np
 
 from agxcave.agxenvs.assets.articulation import Articulation
 from agxcave.agxenvs.manager_based_env import ManagerBasedEnv
@@ -19,7 +17,7 @@ def _vec3_to_numpy(vec: agx.Vec3) -> np.ndarray:
     return np.array([vec.x(), vec.y(), vec.z()], dtype=np.float32)
 
 
-def signed_contact_force_on_body(env: ManagerBasedEnv, rb) -> np.ndarray:
+def signed_contact_force_on_body(env: ManagerBasedEnv, rb: agx.RigidBody | None) -> np.ndarray:
     """Return the net signed contact force acting on one rigid body."""
     total_force = np.zeros(3, dtype=np.float32)
 
@@ -72,8 +70,8 @@ def get_contact_cache(
 
     robot: Articulation = env.scene.assets[robot_cfg.name]
 
-    body_forces: Dict[str, np.ndarray] = {}
-    body_force_norms: Dict[str, float] = {}
+    body_forces: dict[str, np.ndarray] = {}
+    body_force_norms: dict[str, float] = {}
 
     for rb in robot._bodies:
         force = signed_contact_force_on_body(env, rb)
@@ -96,6 +94,13 @@ def get_contact_cache(
     env._contact_cache_asset = robot_cfg.name
 
     return cache
+
+
+def clear_contact_cache(env: ManagerBasedEnv) -> None:
+    """Discard cached contact forces after a scene reset changes body state."""
+    for attribute in ("_contact_cache", "_contact_cache_step", "_contact_cache_asset"):
+        if hasattr(env, attribute):
+            delattr(env, attribute)
 
 
 def foot_contact_forces(

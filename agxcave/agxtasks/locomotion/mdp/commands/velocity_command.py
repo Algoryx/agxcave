@@ -1,29 +1,32 @@
 from __future__ import annotations
 
-import torch
 import math
-import numpy as np
+from typing import TYPE_CHECKING
+
 import agx
+import numpy as np
+import torch
+
 from agxcave.agxenvs.assets import Articulation
 from agxcave.agxenvs.managers.command_manager import CommandTerm
 
-from typing import TYPE_CHECKING
-
 if TYPE_CHECKING:
+    from agxcave.agxenvs import ManagerBasedEnv
+
     from . import velocity_command_cfg
 
 
 class UniformVelocityCommand(CommandTerm):
     cfg: velocity_command_cfg.UniformVelocityCommandCfg
 
-    def __init__(self, cfg, env):
+    def __init__(self, cfg: velocity_command_cfg.UniformVelocityCommandCfg, env: ManagerBasedEnv) -> None:
         self.robot: Articulation = env.scene.assets["robot"]
         self._elapsed_time = 0.0
         self._current_resample_time = 0.0
 
         super().__init__(cfg, env)
 
-    def _resample(self):
+    def _resample(self) -> None:
         """Generates a new command and resets the timer."""
         ranges = self.cfg.ranges
 
@@ -55,8 +58,8 @@ class UniformVelocityCommand(CommandTerm):
         self._current_resample_time = float(np.random.uniform(*self.cfg.resampling_time_range))
         self._elapsed_time = 0.0
 
-    def compute(self, dt: float):
-        """Runs once per policy step, before the inner decimation loop."""
+    def compute(self, dt: float) -> None:
+        """Runs once per policy step after the inner decimation loop."""
 
         if self.is_overridden:
             return
@@ -85,5 +88,5 @@ class UniformVelocityCommand(CommandTerm):
 
         self._elapsed_time += float(dt)
 
-    def _update_metrics(self):
+    def _update_metrics(self) -> None:
         pass

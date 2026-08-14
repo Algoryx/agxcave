@@ -6,7 +6,7 @@ from agxcave.agxenvs.common import ViewerCfg
 from agxcave.agxenvs.managers import ObservationTermCfg, ObservationGroupCfg
 from agxcave.agxenvs import mdp as core_mdp
 
-from agxcave.agxtasks.humanoid.locomotion.legged_gym.mdp import observations as obs
+from agxcave.agxtasks.locomotion.mdp import observations as obs
 from agxcave.agxenvs.assets.unitree_h1.unitree_h1 import (
     UNITREE_H1_CFG,
     UNITREE_H1_JOINT_NAMES,
@@ -15,17 +15,16 @@ from agxcave.agxenvs.assets.unitree_h1.unitree_h1 import (
 from agxcave.agxenvs.managers.scene_entity_cfg import SceneEntityCfg
 from agxcave.agxenvs.managers.manager_term_cfg import RewardTermCfg
 
-from agxcave.agxtasks.humanoid.locomotion.legged_gym.mdp.actions.humanoid_action_cfg import (
+from agxcave.agxtasks.locomotion.mdp.actions.humanoid_action_cfg import (
     HumanoidJointPositionActionCfg,
 )
-from agxcave.agxtasks.humanoid.locomotion.legged_gym.mdp.commands.velocity_command_cfg import UniformVelocityCommandCfg
-from agxcave.agxtasks.humanoid.locomotion.legged_gym.mdp import rewards
+from agxcave.agxtasks.locomotion.mdp.commands.velocity_command_cfg import UniformVelocityCommandCfg
+from agxcave.agxtasks.locomotion.mdp import rewards
 from agxcave.agxenvs.managers import TerminationTermCfg, CurriculumTermCfg, EventTermCfg
-from agxcave.agxtasks.humanoid.locomotion.legged_gym.mdp import terminations
-from agxcave.agxtasks.humanoid.locomotion.legged_gym.mdp import curriculums
-from agxcave.agxtasks.humanoid.locomotion.legged_gym.mdp import events
+from agxcave.agxtasks.locomotion.mdp import terminations
+from agxcave.agxtasks.locomotion.mdp import curriculums
+from agxcave.agxtasks.locomotion.mdp import events
 
-from agxcave.agxenvs.assets.rigid_body_cfg import BoxRigidBodyCfg
 from agxcave.agxenvs.scene.scene_decorator_cfg import SceneDecoratorCfg
 from agxcave.agxenvs.scene.materials.contact_material_cfg import (
     AssetMaterialRef,
@@ -104,38 +103,6 @@ class SceneCfg(InteractiveSceneCfg):
         ),
     )
 
-    # Fallback flat box ground. Use this if heightfield terrain introduces unexpected
-    # contact behavior during training or long evaluations.
-    #
-    # terrain = None
-    #
-    # ground = BoxRigidBodyCfg(
-    #     name="ground",
-    #     size=(50.0, 50.0, 0.1),
-    #     motion_control="static",
-    #     material_name="UnitreeH1.FloorMaterial",
-    #     color=(0.88, 0.74, 0.46),
-    #     texture_file="agxcave/agxenvs/assets/textures/grid_floor.png",
-    #     texture_scale=(50.0, 50.0),
-    #     init_state=BoxRigidBodyCfg.InitialStateCfg(pos=(0.0, 0.0, -0.05)),
-    # )
-    #
-    # foot_ground_cm = ContactMaterialCfg(
-    #     entity1=AssetMaterialRef(asset_name="robot", material_name="UnitreeH1.FootMaterial"),
-    #     entity2=AssetMaterialRef(asset_name="ground", material_name="UnitreeH1.FloorMaterial"),
-    #     mode="create",
-    #     parameters=ContactMaterialParametersCfg(
-    #         damping=0.075,
-    #         youngs_modulus=2.0e8,
-    #         restitution=0.0,
-    #         tangential_restitution=0.0,
-    #         friction_coefficient=0.6,
-    #         surface_viscosity=1.0e-5,
-    #         use_contact_area_approach=False,
-    #         impact_compliance=0.0,
-    #     ),
-    # )
-
 
 @configclass
 class ActionCfg:
@@ -187,7 +154,7 @@ class ObservationsCfg:
         dof_vel = ObservationTermCfg(
             func=obs.scaled_joint_velocities,
             params={
-                "asset_cfg": core_mdp.SceneEntityCfg(name="robot"),
+                "asset_cfg": SceneEntityCfg(name="robot"),
                 "joint_names": UNITREE_H1_JOINT_NAMES,
             },
         )
@@ -218,6 +185,11 @@ class CommandsCfg:
 @configclass
 class EventsCfg:
     """Randomization and reset-time task state."""
+
+    reset_episode_step_count = EventTermCfg(
+        func=events.reset_episode_step_count,
+        mode="reset",
+    )
 
     reset_gait_phase = EventTermCfg(
         func=events.reset_gait_phase,
@@ -402,9 +374,6 @@ class RewardsCfg:
     # ---------------------------------------------------------
     torques = RewardTermCfg(func=rewards.torques, weight=-0.00001)
 
-    # Disabled for training; kept as an example soft penalty for torque-limit violations.
-    torque_limits = RewardTermCfg(func=rewards.torque_limits, weight=0.0, params={"soft_ratio": 1.0})
-
 
 @configclass
 class TerminationsCfg:
@@ -420,8 +389,6 @@ class TerminationsCfg:
             "limit": 0.6,
         },
     )
-    # If using the fallback box ground, set height_scanner_cfg=None.
-
     # 2. Time out (Max steps)
     max_steps = TerminationTermCfg(func=terminations.time_out, time_out=True, params={"limit": 2000})
 
@@ -431,7 +398,7 @@ class CurriculumCfg:
     """Velocity progression: How the difficulty scales up over time."""
 
     # Short key keeps TensorBoard stdout logging from truncating curriculum names.
-    vel_prog = CurriculumTermCfg(func=curriculums.walking_curriculum)
+    vel_prog = CurriculumTermCfg(func=curriculums.WalkingCurriculum)
 
 
 @configclass

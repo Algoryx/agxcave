@@ -4,8 +4,8 @@ import agx
 from agxcave.agxenvs.assets import Articulation
 from agxcave.agxenvs.manager_based_env import ManagerBasedEnv
 from agxcave.agxenvs.managers.scene_entity_cfg import SceneEntityCfg
-import agxcave.agxtasks.humanoid.locomotion.legged_gym.mdp.observations as obs
-from agxcave.agxtasks.humanoid.locomotion.legged_gym.mdp import contact_utils
+import agxcave.agxtasks.locomotion.mdp.observations as obs
+from agxcave.agxtasks.locomotion.mdp import contact_utils
 
 from agxcave.agxenvs.managers.manager_base import ManagerTermBase
 from typing import Mapping, Sequence
@@ -247,10 +247,10 @@ class feet_air_time(ManagerTermBase):
 
         stance_mask = torch.tensor([sin_pos >= -0.1, sin_pos < 0.1], device=self.device, dtype=torch.bool)
 
-        # 3. Debounce Filter & Logic: current_contact is whether we're currently sensing contact.
-        # stance_mask is whether we should be in contact according to the gait phase.
-        # last_contact is whether we were in contact on the last step.
-        # The debounce filter says: if we're currently in the air but should be on the ground (according to the gait), we don't trust that contact reading and we keep counting air time until we get a reliable contact reading. This prevents false positives from noisy contact readings during stance phases.
+        # 3. Phase-assisted contact detection. A foot is considered in contact
+        # when the sensor reports contact, the gait expects stance, or it was
+        # in contact on the preceding step. This stabilizes touchdown timing
+        # against brief sensor noise while keeping the reward phase-aligned.
 
         contact_filtered = current_contact | stance_mask | self.last_contact
         self.last_contact = current_contact.clone()
@@ -259,8 +259,9 @@ class feet_air_time(ManagerTermBase):
         self.air_time += self._env.step_dt
 
         # Compute the reward:
-        # - Positive when a foot stays in the air longer than 0.5s before touching down
-        # np.clip gives the actual value if feet_air_time is between 0 and 0.5 but clips values larger than 0.5 to not reward the robot for just lifting a leg and keeping it in the air forever.
+        # - Increases with air time up to 0.5 s before the detected touchdown.
+        # - Values beyond 0.5 s are clipped so a foot cannot be rewarded for
+        #   remaining airborne indefinitely.
 
         rew_airTime = torch.clip(self.air_time, 0.0, 0.5) * first_contact
 
@@ -583,40 +584,17 @@ def rest_alignment(
 
 
 # ---------------------------------------------------------
-# 18. TORQUE & TORQUE LIMITS
+# 18. TORQUE PENALTY
 # ---------------------------------------------------------
 
 
 def torques(env: ManagerBasedEnv, robot_cfg: SceneEntityCfg = SceneEntityCfg("robot")) -> torch.Tensor:
     robot: Articulation = env.scene.assets[robot_cfg.name]
 
-    # The safe list keeps the physics engine from crashing
+    # Query only motorized joints for their applied efforts.
     actuated_names = list(robot.joint_interface.actuated_joints.keys())
 
     efforts_dict = robot.joint_interface.joint_efforts(actuated_names)
     applied_torques = torch.tensor(list(efforts_dict.values()), device=env.device, dtype=torch.float32)
 
     return torch.sum(torch.square(applied_torques))
-
-
-def torque_limits(
-    env: ManagerBasedEnv, soft_ratio: float = 1.0, robot_cfg: SceneEntityCfg = SceneEntityCfg("robot")
-) -> torch.Tensor:
-    robot: Articulation = env.scene.assets[robot_cfg.name]
-
-    # 1. Safe list of motorized joints
-    actuated_names = list(robot.joint_interface.actuated_joints.keys())
-
-    # 2. Get current torques
-    efforts_dict = robot.joint_interface.joint_efforts(actuated_names)
-    applied_torques = torch.tensor(list(efforts_dict.values()), device=env.device, dtype=torch.float32)
-
-    # 3. Get the limits from the physics engine
-    # joint_effort_limits returns a tuple of (min_limit, max_limit). We take the max limit (index 1).
-    limits_dict = robot.joint_interface.joint_effort_limits(actuated_names)
-    max_limits = [abs(limits_dict[name][1]) for name in actuated_names]
-    limits_tensor = torch.tensor(max_limits, device=env.device, dtype=torch.float32)
-
-    # 4. Calculate penalty
-    out_of_limits = torch.clip(torch.abs(applied_torques) - (limits_tensor * soft_ratio), min=0.0)
-    return torch.sum(out_of_limits)

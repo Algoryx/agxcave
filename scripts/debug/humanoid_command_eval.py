@@ -19,7 +19,7 @@ from stable_baselines3 import PPO
 
 import agxcave.agxtasks  # noqa: F401 - task registration
 from agxcave.agxenvs.utils.hydra_utils import hydra_task_config
-from agxcave.agxtasks.humanoid.locomotion.legged_gym.mdp import contact_utils
+from agxcave.agxtasks.locomotion.mdp import contact_utils
 from agxcave.agxrl.sb3.wrappers import EpisodeStatsWrapper
 from agxcave.cli.hydra_cli_utils import add_hydra_args, build_hydra_argv
 from agxcave.cli.play_cli import _agent_cfg_value

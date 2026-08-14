@@ -65,6 +65,6 @@ class CommandPlayCfg:
             agx.Vec3(0.0, 0.0, 1.0),
         )
 
-        # Keep references alive for the duration of command-play.
-        base_env._command_play_camera_marker = marker
-        base_env._command_play_camera_marker_node = marker_node
+        # Keep references alive for the duration of interactive command control.
+        base_env._command_control_camera_marker = marker
+        base_env._command_control_camera_marker_node = marker_node

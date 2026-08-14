@@ -3,7 +3,7 @@ from agxcave.agxenvs.managers.manager_base import ManagerTermBase
 from agxcave.agxenvs.managers import CurriculumTermCfg
 
 
-class walking_curriculum(ManagerTermBase):
+class WalkingCurriculum(ManagerTermBase):
     """Expands velocity ranges and speeds up the gait cycle as the robot learns."""
 
     def __init__(self, cfg: CurriculumTermCfg, env: ManagerBasedEnv):
@@ -11,6 +11,7 @@ class walking_curriculum(ManagerTermBase):
 
         self.curriculum_threshold = 0.9
         self.curriculum_increment = 0.25
+        self.cycle_decay_factor = 0.975
         self.max_lin_vel = 2.0
         self.min_lin_vel = -1.0
         self.min_cycle_time = 0.54872
@@ -54,7 +55,7 @@ class walking_curriculum(ManagerTermBase):
                     current_forward_limit = new_max
 
                     current_cycle = getattr(env, "cycle_time", self.base_cycle_time)
-                    env.cycle_time = max(self.min_cycle_time, current_cycle * 0.975)
+                    env.cycle_time = max(self.min_cycle_time, current_cycle * self.cycle_decay_factor)
 
         return {
             "vel_fwd": current_forward_limit,

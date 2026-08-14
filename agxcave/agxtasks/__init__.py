@@ -4,7 +4,7 @@ from .registry import AGXCAVE_NAMESPACE, agxcave_task_id, get_registered_task_id
 from .excavator import *
 from .forwarder import *
 from .manipulation import *
-from .humanoid import *
+from .locomotion import *
 
 # This discovers external "task providers".
 # external task providers must make sure to add the source

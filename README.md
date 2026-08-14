@@ -21,6 +21,7 @@ AGXCave Version | Recommended AGX Version
 ## Resources
 
 - [Getting started](docs/getting_started.md)
+- [Unitree H1 locomotion](docs/tasks/unitree_h1_locomotion.md)
 - [Robotic arm tutorial](docs/tutorials/robotic_arm.md)
 - [Safe RL training guide](docs/safe_rl.md).
 - [Developer Guidelines](docs/developer_guidelines.md)

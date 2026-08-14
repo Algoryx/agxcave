@@ -8,7 +8,7 @@ from agxcave.agxenvs.manager_based_env import ManagerBasedEnv
 from agxcave.agxenvs.managers.scene_entity_cfg import SceneEntityCfg
 from agxcave.agxenvs.assets import Articulation
 from agxcave.agxenvs.mdp import observations as core_mdp_obs
-from agxcave.agxtasks.humanoid.locomotion.legged_gym.mdp import contact_utils
+from agxcave.agxtasks.locomotion.mdp import contact_utils
 
 
 def base_lin_vel(env: ManagerBasedEnv, robot_cfg: SceneEntityCfg = SceneEntityCfg(name="robot")) -> torch.Tensor:
