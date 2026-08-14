@@ -183,7 +183,10 @@ class OpenPlxRigidBody(RigidBody):
 
     def _create_visual(self) -> None:
         # The OpenPLX loader creates the file-defined visuals
-        pass
+
+        # But at least visualize cm-frame
+        if self.cfg.cm_frame_visual:
+            agxOSG.createAxes(self._body, self._body.getCmFrame().getLocalMatrix(), root(), 1)
 
 
 class BoxRigidBody(RigidBody):
