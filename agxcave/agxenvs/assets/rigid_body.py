@@ -33,6 +33,9 @@ class RigidBody(AssetBase, ABC):
     """Rigid body asset backed by a single agx.RigidBody."""
 
     cfg: RigidBodyCfg
+    _body: agx.RigidBody
+    _mat: agx.Material
+    _spawn_transform: agx.AffineMatrix4x4
 
     def _initialize_impl(self) -> None:
         body = agx.RigidBody(self._build_geometry())
@@ -41,7 +44,7 @@ class RigidBody(AssetBase, ABC):
 
     def _initialize_body(self, body: agx.RigidBody) -> None:
         mm: agxSDK.MaterialManager = simulation().getMaterialManager()
-        self._mat: agx.Material = mm.getMaterial(self.cfg.material_name)  # type: ignore
+        self._mat = mm.getMaterial(self.cfg.material_name)
         if self._mat is None:
             self._mat = agx.Material(self.cfg.material_name)
         self._mat.getBulkMaterial().setDensity(self.cfg.density)
