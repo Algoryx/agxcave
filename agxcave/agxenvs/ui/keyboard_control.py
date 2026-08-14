@@ -1,9 +1,7 @@
-# Karam Daaboul | daaboul@fzi.de
-# Viktor Wiberg | viktor.wiberg@algoryx.com
-
 from __future__ import annotations
 
-from typing import Callable, Union
+from typing import Callable
+import numpy as np
 
 import numpy as np
 from agxPythonModules.utils.callbacks import KeyboardCallback as Input
@@ -12,7 +10,7 @@ from agxcave.agxenvs.ui.teleop_base import TeleopDeviceBase
 
 
 class KeyboardControl(TeleopDeviceBase):
-    """Incremental joint control through keyboard bindings."""
+    """Incremental scalar (e.g., joint) control through keyboard bindings."""
 
     # ───────────────────────── template hooks ────────────────────────────
     def _initialize_impl(self) -> None:
@@ -21,23 +19,23 @@ class KeyboardControl(TeleopDeviceBase):
         Called automatically from TeleopDeviceBase.__init__().
         """
         # value buffers
-        self._value = dict.fromkeys(self.cfg.joint_mappings, 0.0)
-        self._pressed = dict.fromkeys(self.cfg.joint_mappings, False)
+        self._value = dict.fromkeys(self.cfg.scalar_mappings, 0.0)
+        self._pressed = dict.fromkeys(self.cfg.scalar_mappings, False)
         self._callbacks: dict[str, Callable] = {}
         self._terminate_episode = False
         self._terminate_pressed = False
 
-        # build "key → (joint, direction)" lookup
-        bindings: dict[Union[int, str], tuple[str, float]] = {}
-        for joint, jm in self.cfg.joint_mappings.items():
-            bindings[jm.key_positive] = (joint, +1.0)
-            bindings[jm.key_negative] = (joint, -1.0)
+        # build "key → (scalar, direction)" lookup
+        bindings: dict[int | str, tuple[str, float]] = {}
+        for scalar, jm in self.cfg.scalar_mappings.items():
+            bindings[jm.key_positive] = (scalar, +1.0)
+            bindings[jm.key_negative] = (scalar, -1.0)
 
         # register callbacks
-        for raw_key, (joint, direction) in bindings.items():
+        for raw_key, (scalar, direction) in bindings.items():
 
-            def _cb(evt, j=joint, d=direction):
-                jm = self.cfg.joint_mappings[j]
+            def _cb(evt, j=scalar, d=direction):
+                jm = self.cfg.scalar_mappings[j]
                 if evt.down:
                     if not self._pressed[j]:
                         new = self._value[j] + d * jm.increment
@@ -47,7 +45,7 @@ class KeyboardControl(TeleopDeviceBase):
                     self._pressed[j] = False
 
             Input.bind(
-                name=f"kb_{joint}_{int(direction)}",
+                name=f"kb_{scalar}_{int(direction)}",
                 key=raw_key,
                 callback=_cb,
             )
@@ -64,15 +62,15 @@ class KeyboardControl(TeleopDeviceBase):
 
     # ───────────────────────── public API ────────────────────────────────
     def reset(self) -> None:
-        """Clear joint commands and key-pressed state."""
+        """Clear commands and key-pressed state."""
         for j in self._value:
             self._value[j] = 0.0
             self._pressed[j] = False
         self._terminate_episode = False
 
     def get_action(self) -> np.ndarray:
-        """Return current joint command vector (ordered as in cfg)."""
-        return np.array([self._value[j] for j in self.cfg.joint_mappings], dtype=np.float32)
+        """Return current command vector."""
+        return np.fromiter(self._value.values(), dtype=np.float32)
 
     # human_enabled() and should_close() inherited from base ──────────────
     # we only need small helpers to update the internal flags
@@ -108,7 +106,7 @@ class KeyboardControl(TeleopDeviceBase):
 
     def get_info(self) -> list[str]:
         lines = ["KeyboardControl (joint)", "-" * 50]
-        for j, jm in self.cfg.joint_mappings.items():
+        for j, jm in self.cfg.scalar_mappings.items():
             lines.append(f"{j:<15s} | {jm.doc}")
         lines.append("-" * 50)
         lines.append(f"a: Toggle human on: {self._human_on}")

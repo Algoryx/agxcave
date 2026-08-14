@@ -1,6 +1,5 @@
-# Karam Daaboul | daaboul@fzi.de
-
 from __future__ import annotations
+from typing import Sequence
 
 import numpy as np
 
@@ -50,10 +49,9 @@ class JoystickControl(TeleopDeviceBase):
         if pygame.joystick.get_count() == 0:
             raise RuntimeError("No joystick detected - please connect a controller.")
         self._joy = pygame.joystick.Joystick(0)
-        self._joy.init()
         self._human_on = True
 
-        self._value = {j: 0.0 for j in self.cfg.joint_mappings}
+        self._value = {j: 0.0 for j in self.cfg.scalar_mappings}
 
         self._trigger_axes = []
         pygame.event.pump()
@@ -81,7 +79,7 @@ class JoystickControl(TeleopDeviceBase):
         if self._joy.get_numhats():
             hat_x, hat_y = self._joy.get_hat(0)
 
-        for joint, jm in self.cfg.joint_mappings.items():
+        for scalar, jm in self.cfg.scalar_mappings.items():
             if jm.axis_id is not None:
                 raw = -self._joy.get_axis(jm.axis_id)
 
@@ -92,11 +90,11 @@ class JoystickControl(TeleopDeviceBase):
                     raw = 0.0
 
                 scaled = np.clip(raw * jm.max_value, jm.min_value, jm.max_value)
-                self._value[joint] = float(scaled)
+                self._value[scalar] = float(scaled)
 
             elif jm.hat_axis is not None:
                 direction = hat_x if jm.hat_axis == "x" else hat_y
-                self._value[joint] = float(direction * jm.max_value)
+                self._value[scalar] = float(direction * jm.max_value)
 
             # 3) Button mapping ---------------------------------------------------
             elif jm.button_positive is not None or jm.button_negative is not None:
@@ -105,29 +103,26 @@ class JoystickControl(TeleopDeviceBase):
                 # +1 if positive pressed, -1 if negative pressed, 0 if none/both
                 raw = float(pos_pressed) - float(neg_pressed)
                 scaled = np.clip(raw * jm.max_value, jm.min_value, jm.max_value)
-                self._value[joint] = float(scaled)
+                self._value[scalar] = float(scaled)
 
-        return np.asarray(
-            [self._value[name] for name in self.cfg.joint_mappings],
-            dtype=np.float32,
-        )
+        return np.fromiter(self._value.values(), dtype=np.float32)
 
     def should_terminate_episode(self) -> bool:
         return self._terminate_episode
 
-    def get_info(self):
+    def get_info(self) -> Sequence[str]:
         """Return help information for display."""
         lines = ["Joystick Control", "-" * 50]
-        for joint, jm in self.cfg.joint_mappings.items():
+        for scalar, jm in self.cfg.scalar_mappings.items():
             if jm.axis_id is not None:
-                lines.append(f"{joint:<15s} | Axis {jm.axis_id}")
+                lines.append(f"{scalar:<15s} | Axis {jm.axis_id}")
             elif jm.hat_axis is not None:
-                lines.append(f"{joint:<15s} | D-Pad {jm.hat_axis}")
+                lines.append(f"{scalar:<15s} | D-Pad {jm.hat_axis}")
             elif jm.button_positive is not None or jm.button_negative is not None:
                 pos_name = BUTTON_NAMES.get(jm.button_positive) if jm.button_positive is not None else None
                 neg_name = BUTTON_NAMES.get(jm.button_negative) if jm.button_negative is not None else None
                 lines.append(
-                    f"{joint:<15s} | Buttons {pos_name or jm.button_positive}/{neg_name or jm.button_negative}"
+                    f"{scalar:<15s} | Buttons {pos_name or jm.button_positive}/{neg_name or jm.button_negative}"
                 )
         lines.append("-" * 50)
         lines.append(f"Square button (button {SQUARE_BUTTON}): Terminate episode")

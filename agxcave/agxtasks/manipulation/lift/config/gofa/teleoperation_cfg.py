@@ -12,8 +12,8 @@ NO_LIMIT = float("inf")
 @configclass
 class KeyboardTeleoperationCfg:
     keyboard_control = KeyboardControlCfg(
-        joint_mappings={
-            "joint1": KeyboardControlCfg.JointKeyMappingCfg(
+        scalar_mappings={
+            "joint1": KeyboardControlCfg.ScalarKeyMappingCfg(
                 key_positive="1",
                 key_negative="2",
                 doc="'1'/'2' for joint1",
@@ -21,7 +21,7 @@ class KeyboardTeleoperationCfg:
                 max_value=NO_LIMIT,
                 min_value=-NO_LIMIT,
             ),
-            "joint2": KeyboardControlCfg.JointKeyMappingCfg(
+            "joint2": KeyboardControlCfg.ScalarKeyMappingCfg(
                 key_positive="3",
                 key_negative="4",
                 doc="'3'/'4' for joint2",
@@ -29,7 +29,7 @@ class KeyboardTeleoperationCfg:
                 max_value=NO_LIMIT,
                 min_value=-NO_LIMIT,
             ),
-            "joint3": KeyboardControlCfg.JointKeyMappingCfg(
+            "joint3": KeyboardControlCfg.ScalarKeyMappingCfg(
                 key_positive="5",
                 key_negative="6",
                 doc="'5'/'6' for joint3",
@@ -37,7 +37,7 @@ class KeyboardTeleoperationCfg:
                 max_value=NO_LIMIT,
                 min_value=-NO_LIMIT,
             ),
-            "joint4": KeyboardControlCfg.JointKeyMappingCfg(
+            "joint4": KeyboardControlCfg.ScalarKeyMappingCfg(
                 key_positive="7",
                 key_negative="8",
                 doc="'7'/'8' for joint4",
@@ -45,7 +45,7 @@ class KeyboardTeleoperationCfg:
                 max_value=NO_LIMIT,
                 min_value=-NO_LIMIT,
             ),
-            "joint5": KeyboardControlCfg.JointKeyMappingCfg(
+            "joint5": KeyboardControlCfg.ScalarKeyMappingCfg(
                 key_positive=agxSDK.GuiEventListener.KEY_F1,
                 key_negative=agxSDK.GuiEventListener.KEY_F2,
                 doc="'F1'/'F2' for joint5",
@@ -53,7 +53,7 @@ class KeyboardTeleoperationCfg:
                 max_value=NO_LIMIT,
                 min_value=-NO_LIMIT,
             ),
-            "joint6": KeyboardControlCfg.JointKeyMappingCfg(
+            "joint6": KeyboardControlCfg.ScalarKeyMappingCfg(
                 key_positive=agxSDK.GuiEventListener.KEY_F3,
                 key_negative=agxSDK.GuiEventListener.KEY_F4,
                 doc="'F3'/'F4' for joint6",
@@ -61,7 +61,7 @@ class KeyboardTeleoperationCfg:
                 max_value=NO_LIMIT,
                 min_value=-NO_LIMIT,
             ),
-            GOFA_GRIPPER_JOINT_NAME: KeyboardControlCfg.JointKeyMappingCfg(
+            GOFA_GRIPPER_JOINT_NAME: KeyboardControlCfg.ScalarKeyMappingCfg(
                 key_positive="o",
                 key_negative="p",
                 doc="'o'/'p' to open/close gripper",

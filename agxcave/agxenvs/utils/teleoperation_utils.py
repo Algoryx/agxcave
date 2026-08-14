@@ -14,14 +14,14 @@ if TYPE_CHECKING:
     from agxcave.agxenvs import ManagerBasedEnvCfg
 
 
-class HasJointMappings(Protocol):
-    joint_mappings: dict[str, Any]
+class HasScalarMappings(Protocol):
+    scalar_mappings: dict[str, Any]
 
 
 def filter_teleoperation_by_actions(
     env: ManagerBasedEnv,
-    teleop_cfg: HasJointMappings,
-) -> HasJointMappings:
+    teleop_cfg: HasScalarMappings,
+) -> HasScalarMappings:
     """Filter teleoperation configuration to match available actions.
 
     Parameters
@@ -30,11 +30,11 @@ def filter_teleoperation_by_actions(
         The environment containing the action manager and action config.
     teleop_cfg:
         Teleoperation *device* config (e.g. JoystickControlCfg/KeyboardControlCfg)
-        that must have a `joint_mappings` attribute.
+        that must have a `scalar_mappings` attribute.
 
     Returns
     -------
-    The same teleop_cfg instance, with `joint_mappings` filtered in-place.
+    The same teleop_cfg instance, with `scalar_mappings` filtered in-place.
     """
     action_cfg = env.cfg.actions
     assert is_dataclass(action_cfg)
@@ -62,11 +62,11 @@ def filter_teleoperation_by_actions(
     # Ensure mapping order matches joint order as defined in action config.
     filtered_mappings: dict[str, Any] = {}
     for joint_name in action_joint_names:
-        joint_mapping = teleop_cfg.joint_mappings.get(joint_name)
-        if joint_mapping:
-            filtered_mappings[joint_name] = joint_mapping
+        mapping = teleop_cfg.scalar_mappings.get(joint_name)
+        if mapping:
+            filtered_mappings[joint_name] = mapping
 
-    teleop_cfg.joint_mappings = filtered_mappings
+    teleop_cfg.scalar_mappings = filtered_mappings
     return teleop_cfg
 
 

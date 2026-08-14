@@ -3,11 +3,11 @@ from agxcave.agxenvs.utils.configclass import MISSING, configclass
 
 @configclass
 class KeyboardControlCfg:
-    """Configuration for keyboard control system"""
+    """Configuration for keyboard control."""
 
     @configclass
-    class JointKeyMappingCfg:
-        """Configuration for a single joint's keyboard mapping"""
+    class ScalarKeyMappingCfg:
+        """Configuration for mapping a pair of keys to a scalar."""
 
         key_positive: str | int = MISSING
         key_negative: str | int = MISSING
@@ -16,14 +16,15 @@ class KeyboardControlCfg:
         max_value: float = 1.0
         min_value: float = -1.0
 
-    joint_mappings: dict[str, JointKeyMappingCfg] = MISSING
-    hold_time: float = 0.1
+    scalar_mappings: dict[str, ScalarKeyMappingCfg] = MISSING
 
 
 @configclass
 class JoystickControlCfg:
+    """Configuration for joystick/gamepad control."""
+
     @configclass
-    class JointAxisMappingCfg:
+    class ScalarAxisMappingCfg:
         # --- For Analog Stick/Trigger Control ---
         axis_id: int | None = None  # The axis number for analog control.
         deadzone: float = 0.10
@@ -38,11 +39,11 @@ class JoystickControlCfg:
         min_value: float = -1.0
         doc: str = ""
 
-    joint_mappings: dict[str, JointAxisMappingCfg] = MISSING
+    scalar_mappings: dict[str, ScalarAxisMappingCfg] = MISSING
 
 
 @configclass
 class TeleopDeviceCfg:
-    mode: str = "keyboard"  # "keyboard", "joystick", …
+    mode: str = "keyboard"  # "keyboard", "joystick", ...
     keyboard: KeyboardControlCfg | None = None
     joystick: JoystickControlCfg | None = None

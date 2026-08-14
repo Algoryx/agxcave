@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Sequence
 from agxPythonModules.utils.environment import application
 from agxcave.agxenvs.utils.teleoperation_utils import filter_teleoperation_by_actions
 
@@ -53,5 +53,5 @@ class TeleopDeviceBase:
         """Check if episode termination was requested. Override in subclasses."""
         return False
 
-    def get_info(self):
+    def get_info(self) -> Sequence[str]:
         return [""]
