@@ -6,7 +6,7 @@ from typing import Literal
 from agxcave.agxenvs.utils.configclass import MISSING, configclass
 from .asset_cfg import AssetBaseCfg
 from .rigid_body import (
-    RigidBody,
+    OpenPlxRigidBody,
     BoxRigidBody,
     SphereRigidBody,
     CylinderRigidBody,
@@ -91,10 +91,10 @@ class MeshRigidBodyCfg(RigidBodyCfg):
 
 
 @configclass
-class OpenPLXRigidBodyCfg(RigidBodyCfg):
-    """Config for a single rigid body loaded from an OpenPLX model."""
+class OpenPlxRigidBodyCfg(RigidBodyCfg):
+    """Config for a single rigid body loaded from a named OpenPLX body."""
 
-    class_type: type = RigidBody
+    class_type: type = OpenPlxRigidBody
     openplx_file: Path = MISSING
-    model_name: str | None = None
-    material_name: str = "OpenPLXRigidBodyMaterial"
+    body_name: str = MISSING
+    material_name: str = "OpenPlxRigidBodyMaterial"

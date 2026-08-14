@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from typing import TYPE_CHECKING
+from abc import ABC, abstractmethod
 
 import agx
 import agxSDK
@@ -24,25 +25,19 @@ if TYPE_CHECKING:
         CylinderRigidBodyCfg,
         CapsuleRigidBodyCfg,
         MeshRigidBodyCfg,
-        OpenPLXRigidBodyCfg,
+        OpenPlxRigidBodyCfg,
     )
 
 
-class RigidBody(AssetBase):
+class RigidBody(AssetBase, ABC):
     """Rigid body asset backed by a single agx.RigidBody."""
 
     cfg: RigidBodyCfg
 
     def _initialize_impl(self) -> None:
-        from .rigid_body_cfg import OpenPLXRigidBodyCfg
-
-        if isinstance(self.cfg, OpenPLXRigidBodyCfg):
-            body = self._load_openplx_body()
-            self._initialize_body(body)
-        else:
-            body = agx.RigidBody(self._build_geometry())
-            self._initialize_body(body)
-            simulation().add(self._body)
+        body = agx.RigidBody(self._build_geometry())
+        self._initialize_body(body)
+        simulation().add(self._body)
 
     def _initialize_body(self, body: agx.RigidBody) -> None:
         mm: agxSDK.MaterialManager = simulation().getMaterialManager()
@@ -64,35 +59,10 @@ class RigidBody(AssetBase):
 
         self._body = body
 
+    @abstractmethod
     def _build_geometry(self) -> agxCollide.Geometry:
         """Build the geometry for programmatically defined rigid bodies."""
         raise NotImplementedError
-
-    def _load_openplx_body(self) -> agx.RigidBody:
-        cfg: OpenPLXRigidBodyCfg = self.cfg  # type: ignore[assignment]
-
-        options = agxOpenPLX.OptParams()
-        if cfg.model_name is not None:
-            options = options.withModelName(cfg.model_name)
-
-        self._openplx_result = application().loadOpenPlxFile(str(cfg.openplx_file), root(), options)
-        self._openplx_assembly = self._openplx_result.assembly().get()  # type: ignore
-        bodies = self._collect_openplx_bodies(self._openplx_assembly)
-        if len(bodies) != 1:
-            source = (
-                f"OpenPLX model {cfg.model_name!r}"
-                if cfg.model_name is not None
-                else f"OpenPLX file {cfg.openplx_file}"
-            )
-            raise RuntimeError(f"{source} must contain exactly one rigid body; found {len(bodies)}.")
-        return bodies[0]
-
-    @staticmethod
-    def _collect_openplx_bodies(assembly: agxSDK.Assembly) -> list[agx.RigidBody]:
-        bodies = list(assembly.getRigidBodies())
-        for subassembly in assembly.getAssemblies():
-            bodies.extend(RigidBody._collect_openplx_bodies(subassembly))
-        return bodies
 
     def _apply_motion_control(self, body: agx.RigidBody) -> None:
         mode = self.cfg.motion_control
@@ -104,12 +74,6 @@ class RigidBody(AssetBase):
             body.setMotionControl(agx.RigidBody.DYNAMICS)
 
     def _create_visual(self) -> None:
-        from .rigid_body_cfg import OpenPLXRigidBodyCfg
-
-        if isinstance(self.cfg, OpenPLXRigidBodyCfg):
-            # Skip this for OpenPLXRigidBodyCfg
-            return
-
         node = agxOSG.createVisual(self._body, root())
         r, g, b = self.cfg.color
 
@@ -182,6 +146,43 @@ class RigidBody(AssetBase):
     @property
     def body(self) -> agx.RigidBody:
         return self._body
+
+
+class OpenPlxRigidBody(RigidBody):
+    """Rigid body loaded from a named body in an OpenPLX file."""
+
+    cfg: OpenPlxRigidBodyCfg
+
+    def _initialize_impl(self) -> None:
+        self._initialize_body(self._load_body())
+
+    def _build_geometry(self) -> agxCollide.Geometry:
+        raise RuntimeError("OpenPlxRigidBody geometry is loaded from OpenPLX.")
+
+    def _load_body(self) -> agx.RigidBody:
+        def collect_bodies(assembly: agxSDK.Assembly) -> list[agx.RigidBody]:
+            bodies = list(assembly.getRigidBodies())
+            for subassembly in assembly.getAssemblies():
+                bodies.extend(collect_bodies(subassembly))
+            return bodies
+
+        cfg = self.cfg
+        if cfg.body_name is MISSING:
+            raise ValueError("OpenPlxRigidBodyCfg requires body_name.")
+        options = agxOpenPLX.OptParams().withModelName(cfg.body_name)
+        self._openplx_result = application().loadOpenPlxFile(str(cfg.openplx_file), root(), options)
+        assembly = self._openplx_result.assembly().get()  # type: ignore
+        bodies = collect_bodies(assembly)
+        if len(bodies) != 1:
+            raise RuntimeError(
+                f"OpenPLX body {cfg.body_name!r} in {cfg.openplx_file} must contain exactly one rigid body; "
+                f"found {len(bodies)}."
+            )
+        return bodies[0]
+
+    def _create_visual(self) -> None:
+        # The OpenPLX loader creates the file-defined visuals
+        pass
 
 
 class BoxRigidBody(RigidBody):
