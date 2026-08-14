@@ -1,7 +1,7 @@
 import agx
 from agxPythonModules.utils.environment import init_app
 from agxcave.agxenvs.assets import ArticulationCfg
-from agxcave.agxenvs.utils.agx_math import quat_from_rpy
+from agxcave.agxenvs.utils.agx_math import quat_from
 from agxcave.agxenvs.assets.KomatsuExcavator.komatsu_excavator_cfg import (
     KOMATSU_EXCAVATOR_CFG,
     KomatsuExcavatorCfg,
@@ -17,7 +17,7 @@ def build_scene() -> None:
             "arm_hinge_joint": -1.5,
             "bucket_curl_hinge_joint": -1.0,
         },
-        rot=quat_from_rpy(0.0, 0.0, 0.0),
+        rot=quat_from(0.0, 0.0, 0.0),
         pos=(0.0, 0.0, 2.0),
     )
 

@@ -1,4 +1,44 @@
 # Releases
+0.1.16-SNAPSHOT:
+  - Add interactive command control to play
+  - Fixed terrain heightfield orientation by writing NumPy height data in Fortran order to match AGX’s indexing convention.
+  - Refactored the terrain API around configurable heightfield sources and recipes, including generated and NPZ-backed heightfields.
+  - Add Gofa asset with lift task
+  - Add support for multiple named kinematic chains on an articulation
+  - Add Unitree H1 asset
+  - Add Unitree G1 asset
+  - Make `HeightScanner` rely on a `heightfield` geometry directly instead of discovering terrain through the scene or terrain wrappers.
+  - Fix reset behaviour for `IdealPDJointController`: target init at current joint position with zero velocity and ff effort.
+  - Add support for skybox in `SceneDecorator`
+  - Add terrain abstraction split between base, deformable, and rigid terrain implementations
+  
+0.1.15:
+  - Make articulations robot-generic.
+    - Use named AGX/OpenPLX materials.
+    - Move contact materials closer to tasks/assets.
+    - Remove asset-specific articulation/material helpers.
+  - ResetRelaxation can be viewed by setting ResetRelaxationCfg.render_relaxation = True.
+  - Temporary fix to prevent failing episodes: set fail_on_unstable to false for all excavator tasks that uses terrain to prevent training interruption if relaxation fails.
+
+0.1.14:
+  - Centralized post-reset relaxation orchestrated by `InteractiveScene`:
+    - Per scene relaxation is configured in `ResetRelaxationCfg`.
+    - Per asset relaxation is configured `RelaxationCfg` / `RelaxedBodyCfg`.
+    - Scene steps the simulation and polls per-asset velocity-based relaxation status until all required participants converge.
+    - Articulations opt in by default; rigid bodies and custom assets opt in explicitly.
+
+0.1.13:
+  - Refactored articulated-asset initialization and reset to centralize shared logic in `Articulation`.
+  - Simplified robot assets such as Franka by removing duplicated asset-specific setup.
+  - Improved controller reset handling after initial joint pose setup.
+  - Add a task-space actions using kinematic-chain IK, with base-frame and relative commands.
+    - Position action
+    - Pose action
+  - Compatible with AGX 2.42.1.0
+
+0.1.12:
+  - Fix bug in tutorial
+  - Add check for existing UniformPositionCommandCfg.frame_name
 
 0.1.11:
   - Uses AGX 2.42.0.2:

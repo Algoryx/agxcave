@@ -35,7 +35,7 @@ def ee_lin_pos_c(
     Returns [x, y, z] in cabin coordinates.
     """
     robot = env.scene.assets[robot_cfg.name]
-    ee_pos_c = robot.imu.transform_point_to_local(robot.tool.tool_tip.getPosition())
+    ee_pos_c = robot.imu.transform_point_to_local(robot.get_tip_position())
     return torch.tensor(ee_pos_c, device=env.device).unsqueeze(0)
 
 
@@ -48,7 +48,7 @@ def ee_lin_vel_c(
     Returns [vx, vy, vz] in cabin coordinates.
     """
     robot = env.scene.assets[robot_cfg.name]
-    ee_vel_c = robot.imu.transform_vector_to_local(robot.tool.tool_tip.getVelocity())
+    ee_vel_c = robot.imu.transform_vector_to_local(robot.get_tip_velocity())
 
     return torch.tensor(ee_vel_c, device=env.device).unsqueeze(0)
 
@@ -64,7 +64,7 @@ def ee_to_target_c(
     Returns [dx, dy, dz] in cabin coordinates.
     """
     robot = env.scene.assets[robot_cfg.name]
-    ee_pos_w = robot.tool.tool_tip.getPosition()
+    ee_pos_w = robot.get_tip_position()
     target = env.command_manager.get_command(command_name).float()
 
     target_agx = agx.Vec3(float(target[0]), float(target[1]), float(target[2]))

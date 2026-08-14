@@ -3,8 +3,10 @@ from __future__ import annotations
 from typing import TYPE_CHECKING, Protocol, Any
 from dataclasses import is_dataclass, fields
 from agxcave.agxenvs.mdp.actions.actions_cfg import JointActionCfg
+from agxcave.agxenvs.mdp.actions.actions_cfg import BinaryJointActionCfg
 from agxcave.agxenvs.mdp.actions.actions_cfg import VehicleActionCfg
 from agxcave.agxenvs.mdp.actions.joint_actions import JointAction
+from agxcave.agxenvs.mdp.actions.binary_joint_actions import BinaryJointAction
 from agxcave.agxenvs.mdp.actions.vehicle_actions import VehicleAction
 
 if TYPE_CHECKING:
@@ -48,6 +50,11 @@ def filter_teleoperation_by_actions(
         if isinstance(action_term_cfg, JointActionCfg):
             term = env.action_manager.get_term(name)
             assert isinstance(term, JointAction)
+            available.update(term.joint_names)
+
+        elif isinstance(action_term_cfg, BinaryJointActionCfg):
+            term = env.action_manager.get_term(name)
+            assert isinstance(term, BinaryJointAction)
             available.update(term.joint_names)
 
         elif isinstance(action_term_cfg, VehicleActionCfg):

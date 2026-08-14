@@ -32,6 +32,7 @@ class KomatsuExcavatorCfg(ArticulationCfg):
     # Related to the OpenPLX model.
     model_name: ExcavatorControlModels = "PrismaticVelocityExcavator"
     ee_frame_name: str = "Bucket.G_ObserverBucketEdge"
+    reference_body_name: str = "Body"
 
     joint_names: tuple[str, ...] = (
         "boom_right_hinge_joint",
@@ -112,10 +113,13 @@ class KomatsuExcavatorCfg(ArticulationCfg):
         ),
     }
 
-    kinematic_chain = KinematicChainCfg(
-        base_body="UnderCarriage",
-        end_body="Bucket",
-    )
+    kinematic_chains = {
+        "bucket": KinematicChainCfg(
+            base_body="UnderCarriage",
+            end_body="Bucket",
+            ee_frame_name="Bucket.G_ObserverBucketEdge",
+        ),
+    }
 
     # Polynomial coefficients for kinematic mapping from hinge angle -> prismatic position.
     # Only active when use_kinematic_mapping is true and model is PrismaticVelocityExcavator.
@@ -177,7 +181,7 @@ VIEWER_CABIN_CFG = viewer_cabin_cfg(KOMATSU_EXCAVATOR_CFG)
 
 
 TRACK_TERRAIN_CFG = cm_cfg.ContactMaterialCfg(
-    entity1=cm_cfg.AssetMaterialRef(asset_name="robot", asset_attribute="tracks"),
+    entity1=cm_cfg.AssetMaterialRef(asset_name="robot", material_name="excavator.ExcavatorTrackMaterial"),
     entity2=cm_cfg.TerrainMaterialRef(variant="terrain"),
     parameters=cm_cfg.ContactMaterialParametersCfg(
         restitution=0.0,
@@ -200,3 +204,30 @@ TRACK_TERRAIN_CFG = cm_cfg.ContactMaterialCfg(
     ),
 )
 """ Contact material for track-terrain, which requires a custom friction model """
+
+
+BUCKET_TERRAIN_CFG = cm_cfg.ContactMaterialCfg(
+    entity1=cm_cfg.AssetMaterialRef(asset_name="robot", material_name="ExcavatorBucketMaterial"),
+    entity2=cm_cfg.TerrainMaterialRef(variant="terrain"),
+    mode="create",
+    parameters=cm_cfg.ContactMaterialParametersCfg(
+        youngs_modulus=1.0e8,
+        restitution=0.0,
+        friction_coefficient=(0.4, cm_cfg.ParamDirection.BOTH_PRIMARY_AND_SECONDARY),
+    ),
+)
+""" Contact material for bucket-terrain """
+
+
+BUCKET_PARTICLE_CFG = cm_cfg.ContactMaterialCfg(
+    entity1=cm_cfg.AssetMaterialRef(asset_name="robot", material_name="ExcavatorBucketMaterial"),
+    entity2=cm_cfg.TerrainMaterialRef(variant="particle"),
+    mode="create",
+    parameters=cm_cfg.ContactMaterialParametersCfg(
+        youngs_modulus=1.0e9,
+        restitution=0.0,
+        friction_coefficient=(0.7, cm_cfg.ParamDirection.BOTH_PRIMARY_AND_SECONDARY),
+        rolling_resistance_coefficient=0.7,
+    ),
+)
+""" Contact material for bucket-particles """

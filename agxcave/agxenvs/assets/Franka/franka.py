@@ -1,89 +1,72 @@
-from __future__ import annotations
+from pathlib import Path
+from typing import Literal
 
-import logging
-from typing import TYPE_CHECKING
-
-import agx
-import agxOpenPLX
-
-from agxPythonModules.utils.environment import application, root
-
-from agxcave.agxenvs.assets.articulation import Articulation
-from agxcave.agxenvs.assets.articulation import reset_bodies, reset_constraints
-from agxcave.agxenvs.assets import KinematicChain
-from agxcave.agxenvs.scene.materials.material import apply_material
-from agxcave.agxenvs.control import JointInterface
-
-if TYPE_CHECKING:
-    from agxcave.agxenvs.assets.Franka.franka_cfg import FrankaPandaCfg
+from agxcave.agxenvs.assets import ArticulationCfg, KinematicChainCfg
+from agxcave.agxenvs.assets.openplx_cfg import OpenplxCfg, Physics3DReadMode
+from agxcave.agxenvs.control.controllers import ImplicitJointControllerCfg, MimicJointControllerCfg
 
 
-logger = logging.getLogger(__name__)
+PandaControlModels = Literal[
+    "PlxPandaWithToolTorqueControl",
+    "PlxPandaWithToolPositionControl",
+    "PlxPandaWithToolVelocityControl",
+]
 
 
-class FrankaPanda(Articulation):
-    """Minimal Franka Panda articulation backed by an OpenPLX model."""
+def make_franka_cfg(model_name: PandaControlModels) -> ArticulationCfg:
+    return ArticulationCfg(
+        model_name=model_name,
+        ee_frame_name="panda_hand.ee_frame",
+        reference_body_name="panda_link0",
+        joint_names=(
+            "panda_joint1",
+            "panda_joint2",
+            "panda_joint3",
+            "panda_joint4",
+            "panda_joint5",
+            "panda_joint6",
+            "panda_joint7",
+            "panda_finger_joint1",
+            "panda_finger_joint2",
+        ),
+        plx_cfg=OpenplxCfg(
+            bundle_name="Panda",
+            model_path=Path(__file__).parent / Path("Panda/Variants/PandaWithTool.openplx"),
+            signal_interface_name="signal_interface",
+            read_mode=Physics3DReadMode(),
+        ),
+        init_state=ArticulationCfg.InitialStateCfg(
+            joint_pos={
+                "panda_joint1": 0.0,
+                "panda_joint2": -0.569,
+                "panda_joint3": 0.0,
+                "panda_joint4": -2.810,
+                "panda_joint5": 0.0,
+                "panda_joint6": 3.037,
+                "panda_joint7": 0.741,
+                "panda_finger_joint1": 0.04,
+                "panda_finger_joint2": 0.04,
+            }
+        ),
+        controllers={
+            "panda_joint1": ImplicitJointControllerCfg(stiffness=1e6, damping=8e5),
+            "panda_joint2": ImplicitJointControllerCfg(stiffness=1e6, damping=8e5),
+            "panda_joint3": ImplicitJointControllerCfg(stiffness=1e6, damping=8e5),
+            "panda_joint4": ImplicitJointControllerCfg(stiffness=1e6, damping=8e5),
+            "panda_joint5": ImplicitJointControllerCfg(stiffness=1e6, damping=8e5),
+            "panda_joint6": ImplicitJointControllerCfg(stiffness=1e6, damping=8e5),
+            "panda_joint7": ImplicitJointControllerCfg(stiffness=1e6, damping=8e5),
+            "panda_finger_joint1": ImplicitJointControllerCfg(stiffness=1e6, damping=1e5),
+            "panda_finger_joint2": MimicJointControllerCfg(mimic="panda_finger_joint1"),
+        },
+        kinematic_chains={
+            "arm": KinematicChainCfg(
+                base_body="panda_link0",
+                end_body="panda_hand",
+                ee_frame_name="panda_hand.ee_frame",
+            ),
+        },
+    )
 
-    cfg: FrankaPandaCfg
-    joint_interface: JointInterface
-    materials: dict[str, agx.Material]
-    ee_frame: agx.ObserverFrame
-    panda_hand: agx.RigidBody
-    left_finger: agx.RigidBody
-    right_finger: agx.RigidBody
-    kinematic_chain: KinematicChain
 
-    def __init__(self, cfg: FrankaPandaCfg):
-        super().__init__(cfg)
-
-    def _initialize_impl(self) -> None:
-        opt_params = agxOpenPLX.OptParams().withModelName(self.cfg.model_name).withSignalQueues()
-        self._openplx_result = application().loadOpenPlxFile(str(self.cfg.plx_cfg.model_path), root(), opt_params)
-        self._assembly = self._openplx_result.assembly().get()  # type: ignore
-        self.joint_interface = JointInterface(self)
-
-        self.ref_body = self._assembly.getRigidBody(f"{self.cfg.model_name}.panda_link0")  # type: ignore
-        self.panda_hand = self._assembly.getRigidBody(f"{self.cfg.model_name}.panda_hand")  # type: ignore
-        self.right_finger = self._assembly.getRigidBody(f"{self.cfg.model_name}.panda_rightfinger")  # type: ignore
-        self.left_finger = self._assembly.getRigidBody(f"{self.cfg.model_name}.panda_leftfinger")  # type: ignore
-
-        # set up end-effector frame and kinematic chain
-        if self.cfg.ee_frame_name is None:
-            raise RuntimeError("FrankaPandaCfg must define ee_frame_name.")
-        self.ee_frame = self.get_observer_frame(self.cfg.ee_frame_name)
-
-        assert self.cfg.kinematic_chain is not None
-        self.kinematic_chain = KinematicChain(self, self.cfg.kinematic_chain)
-
-        self._bodies = self._collect_bodies()
-        self._constraints = self._collect_constraints()
-
-        if self.cfg.init_state.joint_pos is not None:
-            self.set_joint_positions(
-                self.cfg.init_state.joint_pos,
-                rebind=self.cfg.init_state.rebind,
-            )
-            self.joint_interface.set_position_target(self.cfg.init_state.joint_pos)
-            self.joint_interface.set_velocity_target(dict.fromkeys(self.joint_interface.controllers, 0.0))
-        self.set_root_pose(self.cfg.init_state.pos, self.cfg.init_state.rot)
-
-        self._cache_body_transforms()
-        self.materials = self._setup_materials()
-
-    def reset(self) -> None:
-        reset_bodies(self._bodies, self._body_transforms)
-        reset_constraints(self._constraints, rebind=False)
-
-        self._assembly.setPosition(self._assembly_transform.getTranslate())
-        self._assembly.setRotation(self._assembly_transform.getRotate())
-
-        if self.cfg.init_state.joint_pos is not None:
-            self.joint_interface.set_position_target(self.cfg.init_state.joint_pos)
-        self.joint_interface.set_velocity_target(dict.fromkeys(self.joint_interface.controllers, 0.0))
-
-    def _setup_materials(self) -> dict[str, agx.Material]:
-        gripper_material = agx.Material(f"material_gripper_{self.cfg.model_name}")
-        self.sim.add(gripper_material)
-        apply_material(gripper_material, self.right_finger)  # type: ignore
-        apply_material(gripper_material, self.left_finger)  # type: ignore
-        return {"left_finger": gripper_material, "right_finger": gripper_material}
+FRANKA_PANDA_CFG = make_franka_cfg("PlxPandaWithToolPositionControl")

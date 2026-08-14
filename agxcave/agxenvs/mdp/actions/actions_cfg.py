@@ -1,9 +1,12 @@
+from typing import Literal
+
 from agxcave.agxenvs.utils.configclass import MISSING, configclass
 from agxcave.agxenvs.managers.action_manager import ActionTerm, ActionTermCfg
 
 from . import joint_actions
 from . import binary_joint_actions
 from . import vehicle_actions
+from . import task_space_actions
 
 
 @configclass
@@ -48,3 +51,36 @@ class VehicleActionCfg(ActionTermCfg):
     command_names: tuple[str, ...] = ("speed", "steering")
     scale: float | dict[str, float] = 1.0
     offset: float | dict[str, float] = 0.0
+
+
+@configclass
+class TaskSpaceActionCfg(ActionTermCfg):
+    """Common configuration for task-space actions."""
+
+    class_type: type[ActionTerm] = task_space_actions.TaskSpaceAction
+    chain_name: str = MISSING
+    """Name of the kinematic chain on ``asset_name`` used by this action."""
+
+    scale: float | tuple[float, ...] = 1.0
+    command_type: Literal["position", "pose"] = MISSING
+
+    use_relative_targets: bool = False
+    """Use delta targets instead of absolute targets."""
+
+    method: Literal["ik", "differential_ik"] = "ik"
+
+
+@configclass
+class TaskSpacePositionActionCfg(TaskSpaceActionCfg):
+    """Configuration for task-space position actions."""
+
+    class_type: type[ActionTerm] = task_space_actions.TaskSpacePositionAction
+    command_type = "position"
+
+
+@configclass
+class TaskSpacePoseActionCfg(TaskSpaceActionCfg):
+    """Configuration for task-space pose action."""
+
+    class_type: type[ActionTerm] = task_space_actions.TaskSpacePoseAction
+    command_type = "pose"

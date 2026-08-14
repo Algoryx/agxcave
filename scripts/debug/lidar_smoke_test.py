@@ -16,10 +16,11 @@ from agxcave.agxenvs.assets.KomatsuExcavator.komatsu_excavator_cfg import (
     KOMATSU_EXCAVATOR_CFG,
     base_observer_name,
 )
-from agxcave.agxenvs.terrains.terrain_model import TerrainModel
-from agxcave.agxenvs.terrains.terrain_model_cfg import TerrainModelCfg
+from agxcave.agxenvs.terrains.terrain_model import DeformableTerrain
+from agxcave.agxenvs.terrains.terrain_model_cfg import DeformableTerrainCfg
+from agxcave.agxenvs.terrains.heightfield_source_cfg import HeightfieldGeneratorCfg
 from agxcave.agxenvs.sensors import Lidar, LidarCfg
-from agxcave.agxenvs.terrains.artificial_terrains_cfg import MountansInHorizonCfg
+from agxcave.agxenvs.terrains.heightfield_recipes_cfg import MountansInHorizonCfg
 from agxcave.agxenvs.assets import MeshObjectCfg
 from agxcave.agxenvs.assets import MeshObject
 
@@ -38,8 +39,8 @@ def build_scene():
     of = simulation().getObserverFrame(base_observer_name(KOMATSU_EXCAVATOR_CFG))
     agxOSG.createVisual(of, root(), 2)
 
-    terrain_cfg = TerrainModelCfg(artificial_terrains_cfg=MountansInHorizonCfg())
-    terrain = TerrainModel(terrain_cfg, root(), simulation())
+    terrain_cfg = DeformableTerrainCfg(heightfield=HeightfieldGeneratorCfg(recipe=MountansInHorizonCfg()))
+    terrain = DeformableTerrain(terrain_cfg)
     terrain.reset()
 
     # Add a stone

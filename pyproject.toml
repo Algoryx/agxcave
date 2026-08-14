@@ -1,6 +1,6 @@
 [project]
 name = "agxcave"
-version = "0.1.11"
+version = "0.1.15"
 description = "AGX-based simulation tools for the XsCave project"
 authors = [
     { name = "Karam Daaboul", email = "daaboul@fzi.de" },
@@ -65,6 +65,8 @@ include = ["agxcave*"]
     "**/*.agx",
     "**/*.obj",
     "**/*.mtl",
+    "**/*.stl",
+    "**/*.urdf",
     "**/*.yaml",
     "**/*.template",
     "**/*.zip",

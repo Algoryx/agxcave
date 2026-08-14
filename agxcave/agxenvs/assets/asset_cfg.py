@@ -4,6 +4,7 @@
 
 from agxcave.agxenvs.utils.configclass import MISSING, configclass
 from agxcave.agxenvs.assets.mesh_object import MeshObject
+from agxcave.agxenvs.relaxation_cfg import DISABLED_RELAXATION_CFG, RelaxationCfg
 
 
 @configclass
@@ -16,6 +17,7 @@ class AssetBaseCfg:
     class_type: type = MISSING
 
     name: str | None = None
+    relaxation: RelaxationCfg = DISABLED_RELAXATION_CFG
 
     @configclass
     class InitialStateCfg:
@@ -43,6 +45,9 @@ class MeshObjectCfg(AssetBaseCfg):
 
     density: float = 1000.0
     """Material density (kg/m³)."""
+
+    material_name: str = "MeshObjectMaterial"
+    """AGX material name used for contact-material lookup."""
 
     class_type: type = MeshObject
     """Points the spawner to our MeshObject class."""

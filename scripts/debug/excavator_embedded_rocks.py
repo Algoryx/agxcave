@@ -8,19 +8,18 @@ import logging
 
 from agxPythonModules.utils.environment import simulation, application, root, init_app
 
+from agxcave.agxenvs.sim import SimulationContext
 from agxcave.agxenvs.utils.configclass import configclass
-from agxcave.agxenvs.assets.KomatsuExcavator.komatsu_excavator_cfg import KomatsuExcavatorCfg
-from agxcave.agxenvs.assets.KomatsuExcavator.komatsu_excavator import KomatsuExcavator
-from agxcave.agxenvs.terrains.terrain_model_cfg import TerrainModelCfg
-from agxcave.agxenvs.terrains.artificial_terrains_cfg import MountansInHorizonCfg
-from agxcave.agxenvs.scene.materials.contact_material_cfg import (
-    TOOL_TERRAIN_CFG,
-    TOOL_PARTICLE_CFG,
-)
 from agxcave.agxenvs.assets.KomatsuExcavator.komatsu_excavator_cfg import (
-    # KOMATSU_EXCAVATOR_CFG,
+    BUCKET_PARTICLE_CFG,
+    BUCKET_TERRAIN_CFG,
+    KomatsuExcavatorCfg,
     TRACK_TERRAIN_CFG,
 )
+from agxcave.agxenvs.assets.KomatsuExcavator.komatsu_excavator import KomatsuExcavator
+from agxcave.agxenvs.terrains.terrain_model_cfg import DeformableTerrainCfg
+from agxcave.agxenvs.terrains.heightfield_source_cfg import HeightfieldGeneratorCfg
+from agxcave.agxenvs.terrains.heightfield_recipes_cfg import MountansInHorizonCfg
 from agxcave.agxenvs.scene import InteractiveSceneCfg
 from agxcave.agxenvs.scene import InteractiveScene
 from agxcave.agxenvs.common import ViewerCfg
@@ -60,12 +59,13 @@ def build_scene():
             up=(0, 0, 1),
         )
         robot = komatsu_cfg
-        terrain = TerrainModelCfg(artificial_terrains_cfg=MountansInHorizonCfg())
-        bucket_terrain_cm = TOOL_TERRAIN_CFG
-        bucket_particle_cm = TOOL_PARTICLE_CFG
+        terrain = DeformableTerrainCfg(heightfield=HeightfieldGeneratorCfg(recipe=MountansInHorizonCfg()))
+        bucket_terrain_cm = BUCKET_TERRAIN_CFG
+        bucket_particle_cm = BUCKET_PARTICLE_CFG
         track_terrain_cm = TRACK_TERRAIN_CFG
 
-    scene = InteractiveScene(SceneCfg(), sim=simulation(), app=application(), root=root())
+    sim_ctx = SimulationContext.create_from_agx_env(simulation(), application(), root())
+    scene = InteractiveScene(SceneCfg(), sim_ctx=sim_ctx)
     _ = Viewer(scene.cfg.viewer)
     scene.reset()
 

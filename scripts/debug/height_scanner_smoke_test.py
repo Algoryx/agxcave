@@ -15,10 +15,11 @@ from agxcave.agxenvs.assets.KomatsuExcavator.komatsu_excavator_cfg import (
     base_observer_name,
     bucket_edge_frame_name,
 )
-from agxcave.agxenvs.terrains.terrain_model import TerrainModel
-from agxcave.agxenvs.terrains.terrain_model_cfg import TerrainModelCfg
+from agxcave.agxenvs.terrains.terrain_model import DeformableTerrain
+from agxcave.agxenvs.terrains.terrain_model_cfg import DeformableTerrainCfg
+from agxcave.agxenvs.terrains.heightfield_source_cfg import HeightfieldGeneratorCfg
 from agxcave.agxenvs.sensors import HeightScanner, HeightScannerCfg
-from agxcave.agxenvs.terrains.artificial_terrains_cfg import MountansInHorizonCfg
+from agxcave.agxenvs.terrains.heightfield_recipes_cfg import MountansInHorizonCfg
 from agxcave.agxenvs.assets import MeshObjectCfg
 from agxcave.agxenvs.assets import MeshObject
 
@@ -37,8 +38,8 @@ def build_scene():
     of = simulation().getObserverFrame(base_observer_name(KOMATSU_EXCAVATOR_CFG))
     agxOSG.createVisual(of, root(), 2)
 
-    terrain_cfg = TerrainModelCfg(artificial_terrains_cfg=MountansInHorizonCfg())
-    terrain = TerrainModel(terrain_cfg, root(), simulation())
+    terrain_cfg = DeformableTerrainCfg(heightfield=HeightfieldGeneratorCfg(recipe=MountansInHorizonCfg()))
+    terrain = DeformableTerrain(terrain_cfg)
     terrain.reset()
 
     # Add a stone. The height scanner won't see it.
@@ -56,7 +57,8 @@ def build_scene():
     # --------- smoke height scanner ----------------------
 
     scanner_cfg = HeightScannerCfg(
-        frame_name=bucket_edge_frame_name(KOMATSU_EXCAVATOR_CFG),
+        height_field_geometry_name="Terrain",
+        origin_name=bucket_edge_frame_name(KOMATSU_EXCAVATOR_CFG),
         size=(1.0, 0.0),
         shape=(5, 1),
         offset=(-0.5, 0),

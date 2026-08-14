@@ -11,15 +11,15 @@ from agxcave.agxtasks.excavator.mdp.actions.excavator_action_cfg import (
 from agxcave.agxenvs.mdp import UniformPositionCommandCfg
 from agxcave.agxenvs.managers.scene_entity_cfg import SceneEntityCfg
 from agxcave.agxenvs.sim import SimulationCfg
-from agxcave.agxenvs.scene import InteractiveSceneCfg
-from agxcave.agxenvs.scene.materials.contact_material_cfg import TOOL_TERRAIN_CFG
+from agxcave.agxenvs.scene import InteractiveSceneCfg, ResetRelaxationCfg
 from agxcave.agxenvs.common import ViewerCfg
 from agxcave.agxenvs.assets.KomatsuExcavator.komatsu_excavator_cfg import (
+    BUCKET_TERRAIN_CFG,
     KOMATSU_EXCAVATOR_CFG,
     TRACK_TERRAIN_CFG,
     bucket_edge_frame_name,
 )
-from agxcave.agxenvs.terrains import TerrainModelCfg
+from agxcave.agxenvs.terrains import DeformableTerrainCfg
 from agxcave.agxtasks.excavator import mdp
 
 
@@ -37,16 +37,17 @@ class SceneCfg(InteractiveSceneCfg):
     )
 
     robot = KOMATSU_EXCAVATOR_CFG
+    reset_relaxation = ResetRelaxationCfg(max_steps=60, fail_on_unstable=False)
 
     # Flat, non-deformable terrain — no soil simulation needed for reaching.
-    terrain = TerrainModelCfg(
+    terrain = DeformableTerrainCfg(
         terrain_material="sand_1",
         render_heights=False,
         render_compaction=False,
     )
 
     # Minimal contact materials (no stone).
-    bucket_terrain_cm = TOOL_TERRAIN_CFG
+    bucket_terrain_cm = BUCKET_TERRAIN_CFG
     track_terrain_cm = TRACK_TERRAIN_CFG
 
 

@@ -1,6 +1,3 @@
-# Viktor Wiberg | viktor.wiberg@algoryx.com
-# Karam Daaboul | daaboul@fzi.de
-
 from __future__ import annotations
 
 import os
@@ -13,18 +10,12 @@ from functools import cached_property
 from numpy.polynomial import polynomial as poly
 
 import agx
-import agxIO
 import agxOSG
 import agxVehicle
-import agxOpenPLX
 
-from agxPythonModules.utils.environment import simulation, application, root
-from agxcave.agxenvs.assets.articulation import Articulation, EndEffector
-from agxcave.agxenvs.assets.articulation import reset_bodies, reset_constraints
-from agxcave.agxenvs.assets import KinematicChain
+from agxPythonModules.utils.environment import application, root
+from agxcave.agxenvs.assets.articulation import Articulation
 from agxcave.agxenvs.assets.inertial_measurement_unit import InertialMeasurementUnit
-from agxcave.agxenvs.control import JointInterface
-
 
 if TYPE_CHECKING:
     from agxcave.agxenvs.assets.KomatsuExcavator.komatsu_excavator_cfg import KomatsuExcavatorCfg
@@ -41,56 +32,19 @@ class Kinematics:
 
 class KomatsuExcavator(Articulation):
     cfg: KomatsuExcavatorCfg
-    joint_interface: JointInterface
-    bucket_body: agx.RigidBody
-    materials: dict[str, agx.Material]
     tracks: list
-    lateral_track_distance: float
-    tool: EndEffector
-    kinematic_chain: KinematicChain
 
     def __init__(self, cfg: KomatsuExcavatorCfg):
         super().__init__(cfg)
 
     def _initialize_impl(self):
-        self._register_asset_file_paths()  # Let's agx find textures in added path
+        super()._initialize_impl()
 
-        # Load OpenPLX scene
-        opt_params = agxOpenPLX.OptParams().withModelName(self.cfg.model_name).withSignalQueues()
-        self._openplx_result = application().loadOpenPlxFile(str(self.cfg.plx_cfg.model_path), root(), opt_params)
-        self._assembly = self._openplx_result.assembly().get()  # type: ignore
-
-        # Joint interface handles all the actuated joints and their signals
-        self.joint_interface = JointInterface(self)
-
-        # Reference body for reconfiguration and bucket for convenience
-        self.ref_body = self._assembly.getRigidBody(f"{self.cfg.model_name}.Body")  # type: ignore
-        g_observer: agx.ObserverFrame = simulation().getObserver(f"{self.cfg.model_name}.Bucket.G_ObserverBucketEdge")  # type: ignore
-        self.tool = EndEffector(f"{self.cfg.model_name}.Bucket", "bucket_material", g_observer)
         self.tracks = self._setup_tracks()
         self.track_width = self._resolve_lateral_track_distance()
         self.steering_info = self._set_steering_info(self.track_width)
 
-        assert self.cfg.kinematic_chain is not None
-        self.kinematic_chain = KinematicChain(self, self.cfg.kinematic_chain)
-
-        # Cache constraints, bodies and transforms
-        self._bodies = self._collect_bodies()
-        self._constraints = self._collect_constraints()
-
-        b1 = simulation().getObserver(f"{self.cfg.model_name}.Body.B1_ObserverBase")
-        self.imu = InertialMeasurementUnit(b1)  # type: ignore
-
-        if self.cfg.init_state.joint_pos is not None:
-            self.set_joint_positions(
-                self.cfg.init_state.joint_pos,
-                rebind=self.cfg.init_state.rebind,
-            )
-        self.set_root_pose(self.cfg.init_state.pos, self.cfg.init_state.rot)
-
-        self._cache_body_transforms()
-
-        self.materials = self._setup_materials()
+        self.imu = InertialMeasurementUnit(self.get_observer_frame("Body.B1_ObserverBase"))  # type: ignore
 
     def set_joint_position_target(self, target: dict[str, float]) -> None:
         if self._needs_kinematic_mapping():
@@ -143,22 +97,12 @@ class KomatsuExcavator(Articulation):
         return self._kinematics_map
 
     def reset(self):
-        reset_bodies(self._bodies, self._body_transforms)
-        reset_constraints(self._constraints, rebind=False)
+        super().reset()
 
-        # This is for the entire assembly relative to the world frame
-        self._assembly.setPosition(self._assembly_transform.getTranslate())
-        self._assembly.setRotation(self._assembly_transform.getRotate())
-
-        # Take a few simulation steps to get in a relaxed state
+    def prepare_reset_relaxation(self) -> None:
         self._set_locked_at_zero_speed(True)
 
-        # Reset signals
-        self.joint_interface.set_velocity_target(dict.fromkeys(self.joint_interface.controllers, 0.0))
-
-        for _ in range(60):
-            self.sim.stepForward()
-
+    def finalize_reset_relaxation(self) -> None:
         self._set_locked_at_zero_speed(False)
 
     def apply_vehicle_command(self, cmd: dict[str, float]) -> None:
@@ -172,30 +116,11 @@ class KomatsuExcavator(Articulation):
         self.joint_interface.signals.send("track_left_velocity_input", v_l)
         self.joint_interface.signals.send("track_right_velocity_input", v_r)
 
-    def _register_asset_file_paths(self) -> None:
-        """Register AGX search path needed by the .agx to load textures."""
-        file_paths = agxIO.Environment.instance().getFilePath()
-        asset_dir = self.cfg.plx_cfg.model_path.parent.parent
-        file_paths.addFilePath(str(asset_dir))
-
-    def _setup_materials(self) -> dict[str, agx.Material]:
-        # Get track material from the first node of the first track.
-        # This is more robust than looking it up by name in the material manager,
-        # which is sensitive to AGX/OpenPLX version-specific naming conventions.
-        first_node = self.tracks[0].nodes().begin().get()
-        track_material = first_node.getRigidBody().getGeometries()[0].getMaterial()
-        assert track_material, "None type track material."
-
-        return {"tool": self.tool.material, "tracks": track_material}
-
     def _resolve_lateral_track_distance(self) -> float:
         """Resolve center-to-track-middle from roller positions in undercarriage frame."""
-        uc = self._assembly.getRigidBody(f"{self.cfg.model_name}.UnderCarriage")
-        if uc is None:
-            raise RuntimeError("Failed to resolve undercarriage body for track distance.")
-
-        right_roller = self._assembly.getRigidBody(f"{self.cfg.model_name}.RightRoller4")
-        left_roller = self._assembly.getRigidBody(f"{self.cfg.model_name}.LeftRoller4")
+        uc = self.get_rigid_body("UnderCarriage")
+        right_roller = self.get_rigid_body("RightRoller4")
+        left_roller = self.get_rigid_body("LeftRoller4")
 
         frame = uc.getFrame()  # type: ignore
         right_local = frame.transformPointToLocal(right_roller.getPosition())  # type: ignore
@@ -206,8 +131,7 @@ class KomatsuExcavator(Articulation):
         self,
         track_to_track_m: float,
     ) -> agxVehicle.TrackedVehicleSteeringInformation:
-        under_carriage: agx.RigidBody | None = simulation().getRigidBody(f"{self.cfg.model_name}.UnderCarriage")  # type: ignore
-        assert under_carriage is not None
+        under_carriage = self.get_rigid_body("UnderCarriage")
 
         pp_frame = agx.Frame()
         pp_frame.setLocalRotate(agx.Quat())
@@ -266,31 +190,40 @@ class KomatsuExcavator(Articulation):
         """
         Get the position of the tip of the bucket in world coordinates.
         """
-        return self.tool.body.getPosition()
+        return self.get_rigid_body("Bucket").getPosition()
 
     def get_bucket_rotation(self) -> agx.Quat:
         """
         Get the orientation of the bucket in world coordinates.
         """
-        return self.tool.body.getRotation()
+        return self.get_rigid_body("Bucket").getRotation()
 
     def get_bucket_velocity(self) -> agx.Vec3:
         """
         Get the velocity of the tip of the bucket
         """
-        return self.tool.body.getVelocity()
+        return self.get_rigid_body("Bucket").getVelocity()
 
     def get_tip_position(self) -> agx.Vec3:
         """
         Get the position of the tip of the bucket in world coordinates.
         """
-        return self.tool.tool_tip.getPosition()
+        assert self.cfg.ee_frame_name is not None
+        return self.get_observer_frame(self.cfg.ee_frame_name).getPosition()
 
     def get_tip_rotation(self) -> agx.Quat:
         """
         Get the orientation of the tip of the bucket in world coordinates.
         """
-        return self.tool.tool_tip.getRotation()
+        assert self.cfg.ee_frame_name is not None
+        return self.get_observer_frame(self.cfg.ee_frame_name).getRotation()
+
+    def get_tip_velocity(self) -> agx.Vec3:
+        """
+        Get the velocity of the tip of the bucket in world coordinates.
+        """
+        assert self.cfg.ee_frame_name is not None
+        return self.get_observer_frame(self.cfg.ee_frame_name).getVelocity()
 
     def get_bucket_carry_angle_deg(self, reference_angle_deg: float = -120.0) -> float:
         """

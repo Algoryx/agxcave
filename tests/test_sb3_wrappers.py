@@ -85,11 +85,29 @@ def wrappers_module(monkeypatch):
 
     sim_context_module.ExitException = ExitException
 
+    command_control_cfg_module = types.ModuleType("agxcave.agxenvs.ui.command_control_cfg")
+
+    class KeyboardCommandControlCfg:
+        class CommandKeyMappingCfg:
+            pass
+
+    command_control_cfg_module.KeyboardCommandControlCfg = KeyboardCommandControlCfg
+
+    scene_decorator_module = types.ModuleType("agxcave.agxenvs.scene.scene_decorator")
+
+    class StepContext:
+        def __init__(self, **kwargs):
+            self.__dict__.update(kwargs)
+
+    scene_decorator_module.StepContext = StepContext
+
     parent_modules = [
         "agxPythonModules",
         "agxPythonModules.utils",
         "agxcave.agxenvs",
         "agxcave.agxenvs.sim",
+        "agxcave.agxenvs.ui",
+        "agxcave.agxenvs.scene",
     ]
     for module_name in parent_modules:
         parent_module = types.ModuleType(module_name)
@@ -100,6 +118,8 @@ def wrappers_module(monkeypatch):
     monkeypatch.setitem(sys.modules, "agxPythonModules.utils.environment", environment_module)
     monkeypatch.setitem(sys.modules, "agxPythonModules.utils.callbacks", callback_module)
     monkeypatch.setitem(sys.modules, "agxcave.agxenvs.sim.simulation_context", sim_context_module)
+    monkeypatch.setitem(sys.modules, "agxcave.agxenvs.ui.command_control_cfg", command_control_cfg_module)
+    monkeypatch.setitem(sys.modules, "agxcave.agxenvs.scene.scene_decorator", scene_decorator_module)
 
     module_name = "_agxcave_test_sb3_wrappers"
     monkeypatch.delitem(sys.modules, module_name, raising=False)

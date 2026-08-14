@@ -29,7 +29,12 @@ class UniformPositionCommand(CommandTerm):
 
     def __init__(self, cfg: commands_cfg.UniformPositionCommandCfg, env: ManagerBasedEnv):
         sim = simulation()
-        self.frame: agx.ObserverFrame = sim.getObserverFrame(cfg.frame_name)  # type: ignore
+        frame: agx.ObserverFrame | None = sim.getObserverFrame(cfg.frame_name)  # type: ignore
+        if frame is None:
+            raise RuntimeError(
+                f"ObserverFrame {cfg.frame_name!r} configured in UniformPositionCommandCfg was not found in simulation!"
+            )
+        self.frame: agx.ObserverFrame = frame
 
         self._time_left: float = 0.0
         self._marker_frame = None
@@ -48,18 +53,19 @@ class UniformPositionCommand(CommandTerm):
         y = random.uniform(*pr.get("y", (4.0, 6.0)))
         z = random.uniform(*pr.get("z", (1.0, 3.0)))
 
-        self._set_command(torch.tensor([x, y, z], dtype=torch.float32))
-
-        # Write to env attribute for backward-compatibility
-        self._env.reach_target_pos = [x, y, z]
+        self._apply_command(torch.tensor([x, y, z], dtype=torch.float32))
 
         # Sample next resampling interval
         lo, hi = self.cfg.resampling_time_range
         self._time_left = random.uniform(lo, hi)
 
+    def _on_command_changed(self) -> None:
+        assert self._command is not None
+        self._env.reach_target_pos = self._command.detach().cpu().tolist()
         self._move_marker()
 
     def _update_metrics(self) -> None:
+        assert self._command is not None
         ref_pos = self.frame.getPosition()
         pos_t = torch.tensor([ref_pos.x(), ref_pos.y(), ref_pos.z()], dtype=torch.float32, device=self.device)
         dist = torch.norm(self._command.to(self.device) - pos_t)
@@ -72,9 +78,10 @@ class UniformPositionCommand(CommandTerm):
         return extras
 
     def compute(self, dt: float) -> None:
-        self._time_left -= dt
-        if self._time_left <= 0.0:
-            self._resample()
+        if not self.is_overridden:
+            self._time_left -= dt
+            if self._time_left <= 0.0:
+                self._resample()
         super().compute(dt)
         # Count reaches for metrics — no resampling on reach (timer-only, like Isaac Lab)
         if self.cfg.reached_threshold > 0.0 and "ee_dist_to_target" in self.metrics:

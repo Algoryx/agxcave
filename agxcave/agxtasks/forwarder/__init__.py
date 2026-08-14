@@ -19,6 +19,17 @@ gym.register(
     },
 )
 
+gym.register(
+    id=agxcave_task_id("Forwarder-Navigation-RigidTerrain", version=0),
+    entry_point="agxcave.agxenvs:ManagerBasedEnv",
+    disable_env_checker=True,
+    kwargs={
+        "env_cfg_entry_point": f"{NAVIG_CONFIG}.navigation_cfg:RigidTerrainNavigationEnvCfg",
+        "sb3_cfg_entry_point": f"{NAVIG_CONFIG}.agents:sb3_ppo_cfg.yaml",
+        "teleoperation_cfg_entry_point": f"{BASE}.teleoperation_cfg",
+    },
+)
+
 
 gym.register(
     id=agxcave_task_id("Forwarder-Grasping", version=0),
