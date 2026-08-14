@@ -7,27 +7,18 @@ named OpenPLX body as an AGXCave rigid-body asset.
 
 ## Implementation Steps
 
-1. **Complete:** Expose `floor`, `box_a`, and `part_a_004` as named one-body
-   OpenPLX bodies in `wara_assets/Parts.openplx`.
-2. **Complete:** Add `OpenPlxRigidBodyCfg` and `OpenPlxRigidBody`, exported
+1. **Complete:** Add `OpenPlxRigidBodyCfg` and `OpenPlxRigidBody`, exported
    from `agxcave.agxenvs.assets`. The asset inherits rigid-body pose, velocity,
    reset, motion-control, and relaxation behavior.
-3. **Implemented, awaiting AGX run:** Add focused tests for named-object
-   loading and configured motion control. Add whole-file and invalid-model
-   coverage after the loader smoke test has established the expected OpenPLX
-   behaviour.
-4. Run Ruff checks/formatting. After approval, run the focused pytest target;
-   then try the object in the GoFa lift task. The GoFa lift config temporarily
-   uses the named `part_a_004` asset for this trial.
-   `scripts/debug/openplx_rigid_body_separate_files_demo.py` demonstrates
-   whole-file loading from the two smaller Wara OpenPLX files above a simple
-   AGXCave floor.
+2. **Implemented, awaiting AGX run:** Add focused tests and a demo using the
+   separate Wara OpenPLX assets.
+3. Run Ruff checks/formatting and the focused pytest target; then verify the
+   temporary GoFa lift-scene integration.
 
 ## Verification
 
-- `body_name` selects `floor`, `box_a`, and `part_a_004` from the shared
-  Wara file.
-- Errors identify the file/model and explain the one-body requirement.
+- `body_name` selects the required single body from a separate OpenPLX file.
+- Errors identify the file/body and explain the one-body requirement.
 - Existing rigid-body asset tests remain green.
 
 ## Decisions
@@ -36,15 +27,8 @@ named OpenPLX body as an AGXCave rigid-body asset.
   to contain systems. `body_name` is required, even for a file containing one
   body, and the selected body must resolve to exactly one AGX rigid body.
 - `OpenPlxRigidBodyCfg` subclasses `RigidBodyCfg` and therefore shares the
-  standard single-body lifecycle and physics configuration. The temporary
-  dynamic `part_a_004` lift trial opts out of reset relaxation because the
-  old cube reset height does not place its distinct collision shape at rest.
-- The existing `Parts` model remains multi-body. The same file now also
-  exposes separately loadable one-body models for the smoke test and GoFa
-  lift-task trial.
+  standard single-body lifecycle and physics configuration.
 - OpenPLX visual materials remain file-defined; `material_name` and `density`
   configure the physical AGX material used for collisions and contact-material
   lookup.
-- A future ensemble asset should compose several `OpenPlxRigidBodyCfg` entries
-  (or introduce an OpenPLX collection asset), rather than weakening this
-  class's single-body contract.
+- Multiple OpenPLX bodies are composed with the existing `RigidBodyCollection`.
