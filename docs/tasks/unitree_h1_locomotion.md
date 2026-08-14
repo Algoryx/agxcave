@@ -4,24 +4,22 @@ The Unitree H1 locomotion task trains a humanoid policy to follow commanded forw
 
 This page describes the task-specific workflow. For installation, AGX setup, and the generic CLI, see the [getting-started guide](../getting_started.md).
 
-## Task variants
+## Task
 
-The following task IDs are registered:
+The registered task ID is:
 
 ```text
-agxcave/UnitreeH1-Locomotion-16-v0
-agxcave/UnitreeH1-Locomotion-96-v0
-agxcave/UnitreeH1-Locomotion-192-v0
+agxcave/UnitreeH1-Locomotion-v0
 ```
 
-Use 16 environments for lightweight local experiments, 96 as an intermediate option, and 192 for the server-oriented configuration. Each task ID selects the same environment configuration with its matching PPO YAML.
+The default PPO configuration preserves the validated 192-environment H1 recipe. `--num_envs` and `--total_timesteps` can override parallelism and training budget, but a run with different PPO rollout characteristics should be treated as a new training recipe rather than assumed equivalent to the reference policy.
 
 ## Train
 
 From the repository root, start a headless 192-environment run with:
 
 ```powershell
-uv run agxcave train agxcave/UnitreeH1-Locomotion-192-v0 --headless --device cpu
+uv run agxcave train agxcave/UnitreeH1-Locomotion-v0 --headless --num_envs 192 --total_timesteps 200000000 --device cpu
 ```
 
 If you are using an already activated virtual environment rather than `uv`, omit `uv run`.
@@ -29,7 +27,7 @@ If you are using an already activated virtual environment rather than `uv`, omit
 Training outputs are written below:
 
 ```text
-logs/sb3/unitree_h1_locomotion_192/<timestamp>/
+logs/sb3/unitree_h1_locomotion/<timestamp>/
 ```
 
 The final checkpoint is `final_model.zip`; intermediate checkpoints use the form `model_checkpoint_<steps>_steps.zip`. A checkpoint is not bundled with AGXCave, so train a policy or provide a compatible run directory before using `play`.
@@ -37,7 +35,7 @@ The final checkpoint is `final_model.zip`; intermediate checkpoints use the form
 Open TensorBoard with:
 
 ```powershell
-uv run tensorboard --logdir logs/sb3/unitree_h1_locomotion_192
+uv run tensorboard --logdir logs/sb3/unitree_h1_locomotion
 ```
 
 Monitor episode length, reward terms, PPO diagnostics, and command-range curriculum progress. A high aggregate reward is not sufficient by itself: validate the policy in interactive play and with the command evaluator below.
@@ -47,7 +45,7 @@ Monitor episode length, reward terms, PPO diagnostics, and command-range curricu
 Play a saved policy while setting its velocity command from the keyboard:
 
 ```powershell
-uv run agxcave play agxcave/UnitreeH1-Locomotion-192-v0 <timestamp> --checkpoint final --deterministic --command-device keyboard
+uv run agxcave play agxcave/UnitreeH1-Locomotion-v0 <timestamp> --checkpoint final --deterministic --command-device keyboard
 ```
 
 Replace `<timestamp>` with the run directory name. `--deterministic` is recommended when evaluating a trained policy because it uses the policy's mean action rather than adding sampling noise.
@@ -71,7 +69,7 @@ The configured command ranges are forward velocity `[-1.0, 2.0] m/s`, lateral ve
 Use `scripts/debug/humanoid_command_eval.py` to measure tracking rather than relying only on visual inspection:
 
 ```powershell
-uv run python scripts/debug/humanoid_command_eval.py agxcave/UnitreeH1-Locomotion-192-v0 <timestamp> --checkpoint final --scenario_set yaw_bias_speed --seeds 0 1 2 --warmup 50 --reset_per_scenario
+uv run python scripts/debug/humanoid_command_eval.py agxcave/UnitreeH1-Locomotion-v0 <timestamp> --checkpoint final --scenario_set yaw_bias_speed --seeds 0 1 2 --warmup 50 --reset_per_scenario
 ```
 
 The `yaw_bias_speed` scenario set checks forward-speed and yaw tracking. Use `lateral_speed` for lateral and mixed commands. The output reports commanded and measured velocity, tracking error, displacement, contact force, slip, and falls.
@@ -84,7 +82,7 @@ agxcave/agxtasks/locomotion/
 ├── config/unitree_h1/
 │   ├── locomotion_cfg.py               # scene, managers, rewards, and terminations
 │   ├── command_play_cfg.py             # keyboard-command and viewer configuration
-│   └── agents/sb3_ppo_h1_<N>.yaml      # PPO configurations
+│   └── agents/sb3_ppo_cfg.yaml          # PPO configuration
 └── mdp/                                # actions, commands, observations, rewards, and terminations
 
 agxcave/agxenvs/assets/unitree_h1/

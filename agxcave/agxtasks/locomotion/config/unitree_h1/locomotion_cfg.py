@@ -9,15 +9,14 @@ from agxcave.agxenvs import mdp as core_mdp
 from agxcave.agxtasks.locomotion.mdp import observations as obs
 from agxcave.agxenvs.assets.unitree_h1.unitree_h1 import (
     UNITREE_H1_CFG,
+    UNITREE_H1_BODY_NAMES,
     UNITREE_H1_JOINT_NAMES,
     UNITREE_H1_JOINT_POSITIONS,
 )
 from agxcave.agxenvs.managers.scene_entity_cfg import SceneEntityCfg
 from agxcave.agxenvs.managers.manager_term_cfg import RewardTermCfg
 
-from agxcave.agxtasks.locomotion.mdp.actions.humanoid_action_cfg import (
-    HumanoidJointPositionActionCfg,
-)
+from agxcave.agxenvs.mdp.actions.actions_cfg import JointPositionActionCfg
 from agxcave.agxtasks.locomotion.mdp.commands.velocity_command_cfg import UniformVelocityCommandCfg
 from agxcave.agxtasks.locomotion.mdp import rewards
 from agxcave.agxenvs.managers import TerminationTermCfg, CurriculumTermCfg, EventTermCfg
@@ -32,10 +31,8 @@ from agxcave.agxenvs.scene.materials.contact_material_cfg import (
     ContactMaterialParametersCfg,
     TerrainMaterialRef,
 )
-from agxcave.agxenvs.terrains import HeightfieldGeneratorCfg
-from agxcave.agxenvs.terrains.heightfield_recipes_cfg import ExplicitFunctionCfg
 from agxcave.agxenvs.terrains.terrain_model_cfg import RigidTerrainCfg
-from agxcave.agxenvs.sensors import HeightScannerCfg
+from agxcave.agxenvs.sensors import ContactSensorCfg, HeightScannerCfg
 
 
 @configclass
@@ -43,8 +40,11 @@ class SceneCfg(InteractiveSceneCfg):
     """The objects that physically exist in the simulation."""
 
     viewer = ViewerCfg(
-        eye=(3.0, 3.0, 3.0),
-        center=(0.0, 0.0, 1.0),
+        camera_mode="orbit",
+        origin_type="body",
+        origin_name=f"{UNITREE_H1_CFG.model_name}.{UNITREE_H1_CFG.reference_body_name}",
+        eye=(-3.0, 0.0, 1.0),
+        center=(0.0, 0.0, 0.0),
         up=(0.0, 0.0, 1.0),
     )
     # A simple scene decorator to set background color and disable shadows for better visibility.
@@ -64,16 +64,6 @@ class SceneCfg(InteractiveSceneCfg):
         num_elements_y=401,
         element_size=0.075,
         color=(0.58, 0.52, 0.42),
-        # Uncomment one of these heightfield recipes to test uneven rigid terrains.
-        # heightfield=HeightfieldGeneratorCfg(recipe=ExplicitFunctionCfg(function="0.2*x")),
-        # heightfield=HeightfieldGeneratorCfg(
-        #     recipe=ExplicitFunctionCfg(
-        #         function=(
-        #             "(np.clip((np.sqrt(x**2+y**2)-1.0)/7.0, 0, 1))"
-        #             "*(0.08*np.sin(2*np.pi*x/2.5) + 0.06*np.sin(2*np.pi*y/2.0))"
-        #         )
-        #     )
-        # ),
     )
 
     terrain_height_scanner = HeightScannerCfg(
@@ -84,7 +74,11 @@ class SceneCfg(InteractiveSceneCfg):
         shape=(1, 1),
         update_terrain_heights_every="reset",
         bounds_error=False,
-        fill_value=None,
+    )
+
+    contact_sensor = ContactSensorCfg(
+        asset_name="robot",
+        body_names=UNITREE_H1_BODY_NAMES,
     )
 
     foot_ground_cm = ContactMaterialCfg(
@@ -108,13 +102,13 @@ class SceneCfg(InteractiveSceneCfg):
 class ActionCfg:
     """How the neural network controls the robot."""
 
-    joint_pos = HumanoidJointPositionActionCfg(
+    joint_pos = JointPositionActionCfg(
         asset_name="robot",
         joint_names=UNITREE_H1_JOINT_NAMES,
         action_bounds=(-5.0, 5.0),
         # This scales the raw action output from the policy before it's applied to the robot.
         scale=0.25,
-        ref_p=UNITREE_H1_JOINT_POSITIONS,
+        offset=UNITREE_H1_JOINT_POSITIONS,
         # Safety clamp on the processed joint target offsets after scaling.
         # This does not define the raw policy action space.
         clip={j: (-10.0, 10.0) for j in UNITREE_H1_JOINT_NAMES},
@@ -144,11 +138,10 @@ class ObservationsCfg:
             func=obs.projected_gravity, params={"robot_cfg": SceneEntityCfg(name="robot")}
         )
         dof_pos_rel = ObservationTermCfg(
-            func=obs.joint_pos_rel,
+            func=core_mdp.joint_pos_rel,
             params={
-                "robot_cfg": SceneEntityCfg(name="robot"),
+                "asset_cfg": SceneEntityCfg(name="robot"),
                 "joint_names": UNITREE_H1_JOINT_NAMES,
-                "ref_p": UNITREE_H1_JOINT_POSITIONS,
             },
         )
         dof_vel = ObservationTermCfg(
@@ -390,7 +383,7 @@ class TerminationsCfg:
         },
     )
     # 2. Time out (Max steps)
-    max_steps = TerminationTermCfg(func=terminations.time_out, time_out=True, params={"limit": 2000})
+    max_steps = TerminationTermCfg(func=core_mdp.time_out, time_out=True, params={"limit": 2000})
 
 
 @configclass

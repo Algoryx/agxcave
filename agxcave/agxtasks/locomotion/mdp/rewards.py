@@ -2,10 +2,10 @@ import torch
 import numpy as np
 import agx
 from agxcave.agxenvs.assets import Articulation
+from agxcave.agxenvs.assets.unitree_h1.unitree_h1 import UNITREE_H1_FOOT_BODY_NAMES
 from agxcave.agxenvs.manager_based_env import ManagerBasedEnv
 from agxcave.agxenvs.managers.scene_entity_cfg import SceneEntityCfg
 import agxcave.agxtasks.locomotion.mdp.observations as obs
-from agxcave.agxtasks.locomotion.mdp import contact_utils
 
 from agxcave.agxenvs.managers.manager_base import ManagerTermBase
 from typing import Mapping, Sequence
@@ -149,7 +149,8 @@ def base_height_tracking(
     )
 
     # 2. Get feet Z heights
-    left_foot_body, right_foot_body = contact_utils.foot_bodies(robot)
+    left_foot_body = robot.get_rigid_body(UNITREE_H1_FOOT_BODY_NAMES[0])
+    right_foot_body = robot.get_rigid_body(UNITREE_H1_FOOT_BODY_NAMES[1])
     foot_z_world = np.array(
         [
             left_foot_body.getPosition().z(),
@@ -236,9 +237,15 @@ class feet_air_time(ManagerTermBase):
         self.air_time.zero_()
         self.last_contact.zero_()
 
-    def __call__(self, env: ManagerBasedEnv, robot_cfg: SceneEntityCfg) -> torch.Tensor:
+    def __call__(
+        self,
+        env: ManagerBasedEnv,
+        robot_cfg: SceneEntityCfg,
+        contact_sensor_name: str = "contact_sensor",
+    ) -> torch.Tensor:
         # 1. Get Force Contacts
-        foot_forces = contact_utils.foot_contact_forces(self._env, robot_cfg)
+        sensor = self._env.scene.sensors[contact_sensor_name]
+        foot_forces = sensor.net_forces(UNITREE_H1_FOOT_BODY_NAMES)
         current_contact = torch.tensor(foot_forces[:, 2] > 1.0, device=self.device, dtype=torch.bool)
 
         # 2. Get Stance Mask
@@ -277,10 +284,12 @@ class feet_air_time(ManagerTermBase):
 def contact(
     env: ManagerBasedEnv,
     robot_cfg: SceneEntityCfg = SceneEntityCfg("robot"),
+    contact_sensor_name: str = "contact_sensor",
 ) -> torch.Tensor:
     """Rewards striking the ground at the correct phase, penalizes striking early."""
     # Get Force
-    foot_forces = contact_utils.foot_contact_forces(env, robot_cfg)
+    sensor = env.scene.sensors[contact_sensor_name]
+    foot_forces = sensor.net_forces(UNITREE_H1_FOOT_BODY_NAMES)
     is_contacting = torch.tensor(foot_forces[:, 2] > 1.0, device=env.device, dtype=torch.float32)
 
     # Get Phase Mask
@@ -374,16 +383,23 @@ class feet_clearance(ManagerTermBase):
         self.last_feet_z.zero_()
 
     def __call__(
-        self, env: ManagerBasedEnv, robot_cfg: SceneEntityCfg, command_name: str, max_lin_vel: float = 2.0
+        self,
+        env: ManagerBasedEnv,
+        robot_cfg: SceneEntityCfg,
+        command_name: str,
+        max_lin_vel: float = 2.0,
+        contact_sensor_name: str = "contact_sensor",
     ) -> torch.Tensor:
         robot: Articulation = self._env.scene.assets[robot_cfg.name]
 
         # 1. Contact Detection (> 0.1 N)
-        foot_forces = contact_utils.foot_contact_forces(self._env, robot_cfg)
+        sensor = self._env.scene.sensors[contact_sensor_name]
+        foot_forces = sensor.net_forces(UNITREE_H1_FOOT_BODY_NAMES)
         contact_mask = torch.tensor(foot_forces[:, 2] > 0.1, device=self.device, dtype=torch.bool)
 
         # 2. Track Vertical Displacement
-        left_foot_body, right_foot_body = contact_utils.foot_bodies(robot)
+        left_foot_body = robot.get_rigid_body(UNITREE_H1_FOOT_BODY_NAMES[0])
+        right_foot_body = robot.get_rigid_body(UNITREE_H1_FOOT_BODY_NAMES[1])
         current_feet_z = torch.tensor(
             [
                 left_foot_body.getPosition().z(),
@@ -490,7 +506,7 @@ def angular_momentum_regularization(
     L_total = np.zeros(3)
     for rb in robot._bodies:
         L = rb.getAngularMomentum()
-        L_total += np.array([L.x(), L.y(), L.z()])
+        L_total += np.array(L.asVec3(), dtype=np.float64)
 
     L_norm_sq = np.dot(L_total, L_total)
     return torch.tensor(np.exp(-L_norm_sq / 5.0), device=env.device, dtype=torch.float32)
@@ -501,18 +517,15 @@ def angular_momentum_regularization(
 # ---------------------------------------------------------
 def collision(
     env: ManagerBasedEnv,
-    robot_cfg: SceneEntityCfg = SceneEntityCfg("robot"),
     penalize_body_names: Sequence[str] = ["hip", "knee", "torso"],
+    contact_sensor_name: str = "contact_sensor",
 ) -> torch.Tensor:
-
-    robot: Articulation = env.scene.assets[robot_cfg.name]
-
-    body_forces = contact_utils.body_contact_forces(env, robot_cfg)
     collisions = 0
+    sensor = env.scene.sensors[contact_sensor_name]
+    body_forces = sensor.net_forces()
 
-    for rb in robot._bodies:
-        if any(bad_name in rb.getName() for bad_name in penalize_body_names):
-            total_force = body_forces.get(rb.getName(), np.zeros(3, dtype=np.float32))
+    for body_name, total_force in zip(sensor.cfg.body_names, body_forces):
+        if any(bad_name in body_name for bad_name in penalize_body_names):
             if np.linalg.norm(total_force) > 0.1:
                 collisions += 1
 

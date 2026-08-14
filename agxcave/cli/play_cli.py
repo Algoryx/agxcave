@@ -147,7 +147,6 @@ def _run_play(env_cfg, agent_cfg, args_cli):
     base_env = gym.make(args_cli.task, cfg=env_cfg, agx_args=agx_args)
     policy_env = base_env
     if command_cfg is not None:
-        command_device_cfg.setup_viewer(base_env)
         policy_env = KeyboardCommandControlWrapper(policy_env, command_cfg)
 
     wrapped_env = KeyBoardListenerWrapper(EpisodeStatsWrapper(policy_env))

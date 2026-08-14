@@ -2,8 +2,6 @@ import numpy as np
 
 from agxcave.agxenvs.manager_based_env import ManagerBasedEnv
 
-from . import contact_utils
-
 
 def reset_episode_step_count(env: ManagerBasedEnv) -> None:
     """Initialize the counter used by reset-time gait-phase observations.
@@ -16,8 +14,7 @@ def reset_episode_step_count(env: ManagerBasedEnv) -> None:
 
 
 def reset_gait_phase(env: ManagerBasedEnv, base_cycle_time: float = 0.64) -> None:
-    """Clear derived contact state, randomize gait phase, and initialize cycle time once."""
-    contact_utils.clear_contact_cache(env)
+    """Randomize gait phase and initialize cycle time once."""
     env.gait_phase_offset = float(np.random.uniform(0.0, 1.0))
 
     if not hasattr(env, "cycle_time"):

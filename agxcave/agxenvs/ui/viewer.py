@@ -3,6 +3,8 @@ from __future__ import annotations
 from typing import TYPE_CHECKING
 
 import agx
+import agxCollide
+import agxOSG
 import agxSDK
 from agxPythonModules.utils.environment import simulation, application, root
 
@@ -27,7 +29,11 @@ class Viewer:
         if self.cfg.fov is not None:
             cam.fieldOfView = self.cfg.fov
 
-        if self.cfg.origin_type == "world":
+        if self.cfg.camera_mode == "orbit":
+            self._app.applyCameraData(cam)
+            self._set_orbit_camera()
+            return
+        elif self.cfg.origin_type == "world":
             cam.eye = agx.Vec3(*self.cfg.eye)
             cam.center = agx.Vec3(*self.cfg.center)
             cam.up = agx.Vec3(*self.cfg.up)
@@ -41,6 +47,31 @@ class Viewer:
             raise ValueError(f"Unknown origin_type {self.cfg.origin_type}")
 
         self._app.applyCameraData(cam)
+
+    def _set_orbit_camera(self) -> None:
+        """Configure an interactive orbit camera centered on the configured body."""
+        body = self._sim.getRigidBody(self.cfg.origin_name)
+        if body is None:
+            raise RuntimeError(f"Rigid body '{self.cfg.origin_name}' not found in simulation.")
+
+        marker = agxCollide.Geometry(agxCollide.Sphere(0.001))
+        marker.setEnableCollisions(False)
+        body.add(marker)
+        self._sim.add(marker)
+
+        marker_node = agxOSG.createVisual(marker, self._root)
+        agxOSG.setOrbitCamera(
+            self._app.getViewer(),
+            marker_node,
+            agx.Vec3(*self.cfg.eye),
+            agx.Vec3(*self.cfg.center),
+            agx.Vec3(*self.cfg.up),
+        )
+
+        # AGX's orbit manipulator keeps the node as its target. Retain the
+        # geometry and node as well for the viewer's lifetime.
+        self._orbit_marker = marker
+        self._orbit_marker_node = marker_node
 
 
 class FollowViewer(agxSDK.StepEventListener):

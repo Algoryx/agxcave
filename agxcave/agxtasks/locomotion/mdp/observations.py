@@ -1,4 +1,4 @@
-from typing import Mapping, Sequence
+from typing import Sequence
 
 import torch
 import numpy as np
@@ -8,13 +8,12 @@ from agxcave.agxenvs.manager_based_env import ManagerBasedEnv
 from agxcave.agxenvs.managers.scene_entity_cfg import SceneEntityCfg
 from agxcave.agxenvs.assets import Articulation
 from agxcave.agxenvs.mdp import observations as core_mdp_obs
-from agxcave.agxtasks.locomotion.mdp import contact_utils
+from agxcave.agxenvs.assets.unitree_h1.unitree_h1 import UNITREE_H1_FOOT_BODY_NAMES
 
 
 def base_lin_vel(env: ManagerBasedEnv, robot_cfg: SceneEntityCfg = SceneEntityCfg(name="robot")) -> torch.Tensor:
     """Returns pelvis linear velocity in the pelvis-local frame with observation scaling."""
     robot: Articulation = env.scene.assets[robot_cfg.name]
-    # Articulation caches the pelvis body as ref_body when the asset is built.
     pelvis = robot.ref_body
 
     local_vel = pelvis.getFrame().transformVectorToLocal(pelvis.getVelocity())
@@ -44,20 +43,6 @@ def projected_gravity(env: ManagerBasedEnv, robot_cfg: SceneEntityCfg = SceneEnt
     return torch.tensor(
         [proj_grav.x(), proj_grav.y(), proj_grav.z()], device=env.device, dtype=torch.float32
     ).unsqueeze(0)
-
-
-def joint_pos_rel(
-    env: ManagerBasedEnv,
-    joint_names: Sequence[str],
-    ref_p: Mapping[str, float],
-    robot_cfg: SceneEntityCfg = SceneEntityCfg(name="robot"),
-) -> torch.Tensor:
-    """Returns relative joint positions not absolute ones."""
-    robot: Articulation = env.scene.assets[robot_cfg.name]
-
-    positions = robot.joint_interface.positions(joint_names)
-    vals = [positions[jname] - ref_p[jname] for jname in joint_names]
-    return torch.tensor(vals, device=env.device, dtype=torch.float32).unsqueeze(0)
 
 
 # helper for gait_phase and stance_mask.
@@ -91,9 +76,10 @@ def stance_mask(env: ManagerBasedEnv) -> torch.Tensor:
     return torch.tensor([left_stance, right_stance], device=env.device, dtype=torch.float32).unsqueeze(0)
 
 
-def foot_contact(env: ManagerBasedEnv, robot_cfg: SceneEntityCfg = SceneEntityCfg(name="robot")) -> torch.Tensor:
-    """Returns exact contact based on >1 Newton force using cached signed foot forces."""
-    foot_forces = contact_utils.foot_contact_forces(env, robot_cfg)
+def foot_contact(env: ManagerBasedEnv, contact_sensor_name: str = "contact_sensor") -> torch.Tensor:
+    """Return H1 foot contact based on cached net contact forces."""
+    sensor = env.scene.sensors[contact_sensor_name]
+    foot_forces = sensor.net_forces(UNITREE_H1_FOOT_BODY_NAMES)
 
     left_contact = 1.0 if foot_forces[0, 2] > 1.0 else 0.0
     right_contact = 1.0 if foot_forces[1, 2] > 1.0 else 0.0
@@ -107,7 +93,6 @@ def scaled_joint_velocities(
     joint_names: Sequence[str],
 ) -> torch.Tensor:
     """Returns joint velocities from the core framework with observation scaling."""
-
     raw_vel = core_mdp_obs.robot_joint_velocities(env, asset_cfg=asset_cfg, joint_names=joint_names)
     return raw_vel * 0.05
 
@@ -115,6 +100,5 @@ def scaled_joint_velocities(
 def scaled_commands(env: ManagerBasedEnv, command_name: str) -> torch.Tensor:
     """Returns scaled command observations: [vx, vy, wz]."""
     command = env.command_manager.get_command(command_name)
-
     scale = torch.tensor([2.0, 2.0, 0.25], device=env.device, dtype=torch.float32)
     return (command[:3].to(env.device) * scale).unsqueeze(0)

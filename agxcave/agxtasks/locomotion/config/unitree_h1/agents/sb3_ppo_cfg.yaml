@@ -1,4 +1,6 @@
-# SB3 PPO configuration for Unitree H1 locomotion with 192 parallel environments.
+# SB3 PPO configuration for Unitree H1 locomotion.
+#
+# The defaults preserve the validated 192-environment reference recipe.
 
 num_envs: 192
 seed: 123
@@ -19,7 +21,7 @@ vf_coef: 0.5
 max_grad_norm: 0.5
 target_kl: 0.02
 
-experiment_name: "unitree_h1_locomotion_192"
+experiment_name: "unitree_h1_locomotion"
 save_freq: 5000
 eval_freq: 5000
 n_eval_episodes: 4

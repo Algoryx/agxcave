@@ -57,6 +57,34 @@ UNITREE_H1_JOINT_NAMES: tuple[str, ...] = (
     "right_elbow_joint",
 )
 
+UNITREE_H1_BODY_NAMES: tuple[str, ...] = (
+    "pelvis",
+    "torso_link",
+    "left_hip_yaw_link",
+    "left_hip_roll_link",
+    "left_hip_pitch_link",
+    "left_knee_link",
+    "left_ankle_link",
+    "right_hip_yaw_link",
+    "right_hip_roll_link",
+    "right_hip_pitch_link",
+    "right_knee_link",
+    "right_ankle_link",
+    "left_shoulder_pitch_link",
+    "left_shoulder_roll_link",
+    "left_shoulder_yaw_link",
+    "left_elbow_link",
+    "right_shoulder_pitch_link",
+    "right_shoulder_roll_link",
+    "right_shoulder_yaw_link",
+    "right_elbow_link",
+)
+
+UNITREE_H1_FOOT_BODY_NAMES: tuple[str, str] = (
+    "left_ankle_link",
+    "right_ankle_link",
+)
+
 UNITREE_H1_CONTROLLERS = {
     "left_hip_yaw_joint": IdealPDJointControllerCfg(stiffness=150.0, damping=2.0),
     "left_hip_roll_joint": IdealPDJointControllerCfg(stiffness=150.0, damping=2.0),

@@ -30,14 +30,3 @@ def base_height(
         env.extras["termination_reason"] = "fallen"
 
     return torch.tensor([has_fallen], device=env.device, dtype=torch.bool)
-
-
-def time_out(env: ManagerBasedEnv, limit: int) -> torch.Tensor:
-    """Terminate if the episode reaches the maximum step limit."""
-
-    timed_out = env.step_count >= limit
-
-    if timed_out:
-        env.extras["termination_reason"] = "time_out"
-
-    return torch.tensor([timed_out], device=env.device, dtype=torch.bool)
