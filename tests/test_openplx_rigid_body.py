@@ -10,6 +10,11 @@ from agxcave.agxenvs.assets import OpenPlxRigidBody, OpenPlxRigidBodyCfg  # noqa
 WARA_ASSETS = Path(__file__).parents[1] / "agxcave/agxenvs/assets/wara_assets"
 
 
+def test_openplx_rigid_body_cfg_rejects_density_override():
+    with pytest.raises(ValueError, match="mass properties are defined by the loaded OpenPLX model"):
+        OpenPlxRigidBodyCfg(density=1000.0)
+
+
 @pytest.mark.parametrize(
     ("relative_file", "model_name", "body_name", "motion_control"),
     (

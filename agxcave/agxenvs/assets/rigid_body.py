@@ -47,7 +47,8 @@ class RigidBody(AssetBase, ABC):
         self._mat = mm.getMaterial(self.cfg.material_name)
         if self._mat is None:
             self._mat = agx.Material(self.cfg.material_name)
-        self._mat.getBulkMaterial().setDensity(self.cfg.density)
+        if self.cfg.density is not None:
+            self._mat.getBulkMaterial().setDensity(self.cfg.density)
 
         if self.cfg.name is not None:
             body.setName(self.cfg.name)

@@ -30,7 +30,7 @@ class RigidBodyCfg(AssetBaseCfg):
     class_type: type = MISSING
     material_name: str = MISSING
 
-    density: float = 1000.0
+    density: None | float = 1000.0
     color: tuple[float, float, float] = (0.7, 0.7, 0.7)
     texture_file: str | None = None
     texture_scale: tuple[float, float] = (1.0, 1.0)
@@ -98,3 +98,11 @@ class OpenPlxRigidBodyCfg(RigidBodyCfg):
     openplx_file: Path = MISSING
     model_name: str = MISSING
     body_name: str = MISSING
+    density: None = None
+
+    def __post_init__(self):
+        if self.density is not None:
+            raise ValueError(
+                "OpenPlxRigidBodyCfg does not support density: mass properties are defined by the loaded OpenPLX model. "
+                "Remove the density setting from this configuration."
+            )
