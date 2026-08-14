@@ -7,30 +7,32 @@ agx = pytest.importorskip("agx", reason="AGX Dynamics bindings are required for 
 from agxcave.agxenvs.assets import OpenPlxRigidBody, OpenPlxRigidBodyCfg  # noqa: E402
 
 
-WARA_ASSETS = Path(__file__).parents[1] / "agxcave/agxenvs/assets/wara_assets/Parts.openplx"
+WARA_ASSETS = Path(__file__).parents[1] / "agxcave/agxenvs/assets/wara_assets"
 
 
 @pytest.mark.parametrize(
-    ("model_name", "motion_control"),
+    ("relative_file", "model_name", "body_name", "motion_control"),
     (
-        ("floor", "static"),
-        ("box_a", "kinematics"),
-        ("part_a_004", "dynamics"),
+        ("box_a_001/box_a_001.openplx", "box_a_001", "box_a_001", "kinematics"),
+        ("part_a.004/part_a.004.openplx", "part_a_004", "part_a_004", "dynamics"),
     ),
 )
-def test_openplx_rigid_body_loads_named_wara_model(application, model_name, motion_control):
+def test_openplx_rigid_body_loads_separate_wara_model(
+    application, relative_file, model_name, body_name, motion_control
+):
     asset = OpenPlxRigidBody(
         OpenPlxRigidBodyCfg(
-            name=f"smoke_{model_name}",
-            openplx_file=WARA_ASSETS,
-            body_name=model_name,
-            material_name="WaraSmokeMaterial",
+            name=f"{body_name}",
+            openplx_file=WARA_ASSETS / relative_file,
+            model_name=model_name,
+            body_name=body_name,
+            material_name="WaraMaterial",
             motion_control=motion_control,
         )
     )
 
-    assert asset.body.getName() == f"smoke_{model_name}"
+    assert asset.body.getName() == f"{body_name}"
     assert isinstance(asset, OpenPlxRigidBody)
     assert len(asset.body.getGeometries()) > 0  # type: ignore
-    assert asset.get_material("WaraSmokeMaterial").getName() == "WaraSmokeMaterial"
+    assert asset.get_material("WaraMaterial").getName() == "WaraMaterial"
     assert asset.body.getMotionControl() == getattr(agx.RigidBody, motion_control.upper())
