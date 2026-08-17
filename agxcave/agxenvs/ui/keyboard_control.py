@@ -7,6 +7,7 @@ import numpy as np
 from agxPythonModules.utils.callbacks import KeyboardCallback as Input
 
 from agxcave.agxenvs.ui.teleop_base import TeleopDeviceBase
+from .teleop_cfg import KeyboardControlCfg
 
 
 class KeyboardControl(TeleopDeviceBase):
@@ -27,30 +28,43 @@ class KeyboardControl(TeleopDeviceBase):
 
         # build "key → (scalar, direction)" lookup
         bindings: dict[int | str, tuple[str, float]] = {}
-        for scalar, jm in self.cfg.scalar_mappings.items():
-            bindings[jm.key_positive] = (scalar, +1.0)
-            bindings[jm.key_negative] = (scalar, -1.0)
+        for name, mapping in self.cfg.scalar_mappings.items():
+            match mapping:
+                case KeyboardControlCfg.ScalarKeyMappingCfg():
+                    bindings[mapping.key_positive] = (name, +1.0)
+                    bindings[mapping.key_negative] = (name, -1.0)
+
+                case _:
+                    raise NotImplementedError(f"Keyboard mapping of type {type(mapping)} not implemented.")
 
         # register callbacks
-        for raw_key, (scalar, direction) in bindings.items():
+        for raw_key, (name, direction) in bindings.items():
 
-            def _cb(evt, j=scalar, d=direction):
-                jm = self.cfg.scalar_mappings[j]
+            def _cb(evt, name=name, direction=direction):
+                mapping = self.cfg.scalar_mappings[name]
                 if evt.down:
-                    if not self._pressed[j]:
-                        new = self._value[j] + d * jm.increment
-                        self._value[j] = float(np.clip(new, jm.min_value, jm.max_value))
-                        self._pressed[j] = True
+                    if not self._pressed[name]:
+                        match mapping:
+                            case KeyboardControlCfg.ScalarKeyMappingCfg():
+                                value_unclipped = self._value[name] + direction * mapping.increment
+                                value_clipped = float(np.clip(value_unclipped, mapping.min_value, mapping.max_value))
+                                self._value[name] = value_clipped
+                                self._pressed[name] = True
+
+                            case _:
+                                raise NotImplementedError(f"Keyboard mapping of type {type(mapping)} not implemented.")
+
                 else:
-                    self._pressed[j] = False
+                    self._pressed[name] = False
 
             Input.bind(
-                name=f"kb_{scalar}_{int(direction)}",
+                name=f"kb_{name}_{int(direction)}",
                 key=raw_key,
                 callback=_cb,
             )
 
         # global shortcuts
+        # TODO: Prevent user from mapping reserved keys.
         Input.bind(name="close_app", key="q", callback=self._on_close)
         Input.bind(
             name="toggle_human",

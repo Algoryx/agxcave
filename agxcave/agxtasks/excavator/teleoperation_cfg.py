@@ -1,6 +1,3 @@
-# Karam Daaboul | daaboul@fzi.de
-# Viktor Wiberg | viktor.wiberg@algoryx.com
-
 import agxSDK
 
 from agxcave.agxenvs import ManagerBasedEnvCfg
@@ -71,45 +68,39 @@ class KeyboardTeleoperationCfg:
 class JoystickTeleoperationCfg:
     joystick_control = JoystickControlCfg(
         scalar_mappings={
-            "boom_left_hinge_joint": JoystickControlCfg.ScalarAxisMappingCfg(
+            "boom_left_hinge_joint": JoystickControlCfg.ScalarAnalogMappingCfg(
                 axis_id=4,
                 doc="Boom - right stick up/down (ISO)",
-                max_value=1.0,
-                min_value=-1.0,
-                deadzone=0.1,
+                magnitude=1.0,
+                thumbstick_deadzone=0.1,
             ),
-            "arm_hinge_joint": JoystickControlCfg.ScalarAxisMappingCfg(
+            "arm_hinge_joint": JoystickControlCfg.ScalarAnalogMappingCfg(
                 axis_id=1,
                 doc="Arm - left stick up/down (ISO)",
-                max_value=2.0,
-                min_value=-2.0,
-                deadzone=0.1,
+                magnitude=2.0,
+                thumbstick_deadzone=0.1,
             ),
-            "bucket_curl_hinge_joint": JoystickControlCfg.ScalarAxisMappingCfg(
+            "bucket_curl_hinge_joint": JoystickControlCfg.ScalarAnalogMappingCfg(
                 axis_id=3,
                 doc="Bucket curl - right stick left/right (ISO)",
-                max_value=1.0,
-                min_value=-1.0,
-                deadzone=0.1,
+                magnitude=1.0,
+                thumbstick_deadzone=0.1,
             ),
-            "slew_hinge_joint": JoystickControlCfg.ScalarAxisMappingCfg(
+            "slew_hinge_joint": JoystickControlCfg.ScalarAnalogMappingCfg(
                 axis_id=0,
                 doc="Slew - left stick left/right (ISO)",
-                max_value=1.0,
-                min_value=-1.0,
+                magnitude=1.0,
             ),
-            "bucket_rot_hinge_joint": JoystickControlCfg.ScalarAxisMappingCfg(
+            "bucket_rot_hinge_joint": JoystickControlCfg.ScalarButtonMappingCfg(
                 button_positive=5,  # R1
                 button_negative=4,  # L1
                 doc="Bucket rotation - R1/L1",
-                max_value=1.0,
-                min_value=-1.0,
+                magnitude=1.0,
             ),
-            "bucket_left_tilt_prismatic_joint": JoystickControlCfg.ScalarAxisMappingCfg(
+            "bucket_left_tilt_prismatic_joint": JoystickControlCfg.ScalarHatMappingCfg(
                 hat_axis="y",  # D-pad up/down for discrete control
                 doc="Bucket tilt - D-pad up/down",
-                max_value=0.5,
-                min_value=-0.5,
+                magnitude=0.5,
             ),
         }
     )

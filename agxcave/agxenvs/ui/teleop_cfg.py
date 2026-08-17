@@ -1,4 +1,11 @@
+from typing import Literal
+
 from agxcave.agxenvs.utils.configclass import MISSING, configclass
+
+
+@configclass
+class ScalarMappingCfg:
+    doc: str = MISSING
 
 
 @configclass
@@ -6,15 +13,15 @@ class KeyboardControlCfg:
     """Configuration for keyboard control."""
 
     @configclass
-    class ScalarKeyMappingCfg:
+    class ScalarKeyMappingCfg(ScalarMappingCfg):
         """Configuration for mapping a pair of keys to a scalar."""
 
         key_positive: str | int = MISSING
         key_negative: str | int = MISSING
-        doc: str = MISSING
+        # TODO: Support None for min/max to disable clambing.
+        min_value: float = -1
+        max_value: float = 1
         increment: float = 0.1
-        max_value: float = 1.0
-        min_value: float = -1.0
 
     scalar_mappings: dict[str, ScalarKeyMappingCfg] = MISSING
 
@@ -24,22 +31,29 @@ class JoystickControlCfg:
     """Configuration for joystick/gamepad control."""
 
     @configclass
-    class ScalarAxisMappingCfg:
-        # --- For Analog Stick/Trigger Control ---
-        axis_id: int | None = None  # The axis number for analog control.
-        deadzone: float = 0.10
-        # --- For D-Pad (Hat Switch) Control ---
-        hat_axis: str | None = None  # 'x' or 'y' for D-Pad control.
-        increment: float = 0.05  # Step size for D-Pad.
-        # ------ For buttons (R1, L1, X, O) ----
-        button_positive: int | None = None
-        button_negative: int | None = None
-        # --- Common parameters ---
-        max_value: float = 1.0
-        min_value: float = -1.0
-        doc: str = ""
+    class ScalarAnalogMappingCfg(ScalarMappingCfg):
+        """Configuration for mapping a thumbstick axis or trigger to a scalar."""
 
-    scalar_mappings: dict[str, ScalarAxisMappingCfg] = MISSING
+        axis_id: int = MISSING
+        magnitude: float = 1.0
+        thumbstick_deadzone: float = 0.10
+
+    @configclass
+    class ScalarHatMappingCfg(ScalarMappingCfg):
+        """Configuration for mapping a D-pad axis to a scalar."""
+
+        hat_axis: Literal["x", "y"] = MISSING
+        magnitude: float = 1.0
+
+    @configclass
+    class ScalarButtonMappingCfg(ScalarMappingCfg):
+        """Configuration for mapping a pair of buttons to a scalar."""
+
+        button_positive: int = MISSING
+        button_negative: int = MISSING
+        magnitude: float = 1.0
+
+    scalar_mappings: dict[str, ScalarMappingCfg] = MISSING
 
 
 @configclass

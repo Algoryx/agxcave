@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Protocol, Any
+from typing import TYPE_CHECKING, Protocol
 from dataclasses import is_dataclass, fields
 from agxcave.agxenvs.mdp.actions.actions_cfg import JointActionCfg
 from agxcave.agxenvs.mdp.actions.actions_cfg import BinaryJointActionCfg
@@ -12,10 +12,11 @@ from agxcave.agxenvs.mdp.actions.vehicle_actions import VehicleAction
 if TYPE_CHECKING:
     from agxcave.agxenvs import ManagerBasedEnv
     from agxcave.agxenvs import ManagerBasedEnvCfg
+    from agxcave.agxenvs.ui.teleop_cfg import ScalarMappingCfg
 
 
 class HasScalarMappings(Protocol):
-    scalar_mappings: dict[str, Any]
+    scalar_mappings: dict[str, ScalarMappingCfg]
 
 
 def filter_teleoperation_by_actions(
@@ -60,7 +61,7 @@ def filter_teleoperation_by_actions(
             action_joint_names.extend(term.command_names)
 
     # Ensure mapping order matches joint order as defined in action config.
-    filtered_mappings: dict[str, Any] = {}
+    filtered_mappings: dict[str, ScalarMappingCfg] = {}
     for joint_name in action_joint_names:
         mapping = teleop_cfg.scalar_mappings.get(joint_name)
         if mapping:

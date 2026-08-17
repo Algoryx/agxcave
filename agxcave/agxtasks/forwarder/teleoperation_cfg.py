@@ -1,5 +1,3 @@
-# Viktor Wiberg | viktor.wiberg@algoryx.com
-
 import agxSDK
 
 from agxcave.agxenvs.utils.configclass import configclass
@@ -86,60 +84,52 @@ class JoystickTeleoperationCfg:
     joystick_control: JoystickControlCfg = JoystickControlCfg(
         scalar_mappings={
             # base
-            "speed": JoystickControlCfg.ScalarAxisMappingCfg(
+            "speed": JoystickControlCfg.ScalarButtonMappingCfg(
                 button_positive=7,  # R2
                 button_negative=6,  # L2
                 doc="Vehicle speed - left stick up/down",
-                max_value=2.0,
-                min_value=-2.0,
+                magnitude=2.0,
             ),
-            "steering": JoystickControlCfg.ScalarAxisMappingCfg(
+            "steering": JoystickControlCfg.ScalarAnalogMappingCfg(
                 axis_id=0,
                 doc="Vehicle steering - left stick left/right",
-                max_value=0.5,
-                min_value=-0.5,
-                deadzone=0.1,
+                magnitude=0.5,
+                thumbstick_deadzone=0.1,
             ),
             # crane
-            "slew_hinge_joint": JoystickControlCfg.ScalarAxisMappingCfg(
+            "slew_hinge_joint": JoystickControlCfg.ScalarHatMappingCfg(
                 hat_axis="x",
                 doc="Slew - D-pad left/right",
-                max_value=0.5,
-                min_value=-0.5,
+                magnitude=0.5,
             ),
-            "boom_prismatic_joint": JoystickControlCfg.ScalarAxisMappingCfg(
-                axis_id=4,  # right stick up/down
+            "boom_prismatic_joint": JoystickControlCfg.ScalarAnalogMappingCfg(
+                axis_id=4,
                 doc="Boom - right stick up/down",
-                max_value=0.5,
-                min_value=-0.5,
-                deadzone=0.1,
+                magnitude=0.5,
+                thumbstick_deadzone=0.1,
             ),
-            "stick_prismatic_joint": JoystickControlCfg.ScalarAxisMappingCfg(
-                axis_id=3,  # right stick left/right
+            "stick_prismatic_joint": JoystickControlCfg.ScalarAnalogMappingCfg(
+                axis_id=3,
                 doc="Stick - right stick left/right",
-                max_value=1.0,
-                min_value=-1.0,
-                deadzone=0.1,
+                magnitude=1.0,
+                thumbstick_deadzone=0.1,
             ),
-            "extension_prismatic_joint": JoystickControlCfg.ScalarAxisMappingCfg(
+            "extension_prismatic_joint": JoystickControlCfg.ScalarButtonMappingCfg(
                 button_positive=4,  # L1
                 button_negative=5,  # R1
                 doc="Extension - R1/L1",
-                max_value=1.0,
-                min_value=-1.0,
+                magnitude=1.0,
             ),
-            "grapple_grip_hinge_joint": JoystickControlCfg.ScalarAxisMappingCfg(
+            "grapple_grip_hinge_joint": JoystickControlCfg.ScalarButtonMappingCfg(
                 button_positive=0,  # X / cross: open
                 button_negative=1,  # O / circle: close
                 doc="Grapple grip - X/O",
-                max_value=1.0,
-                min_value=-1.0,
+                magnitude=1.0,
             ),
-            "grapple_rotate_hinge_joint": JoystickControlCfg.ScalarAxisMappingCfg(
+            "grapple_rotate_hinge_joint": JoystickControlCfg.ScalarHatMappingCfg(
                 hat_axis="y",
                 doc="Grapple rotation",
-                max_value=1.0,
-                min_value=-1.0,
+                magnitude=1.0,
             ),
         }
     )
