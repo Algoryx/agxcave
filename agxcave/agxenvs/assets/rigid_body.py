@@ -165,6 +165,12 @@ class OpenPlxRigidBody(RigidBody):
         raise RuntimeError("OpenPlxRigidBody geometry is loaded from OpenPLX.")
 
     def _load_body(self) -> agx.RigidBody:
+        def collect_bodies(assembly: agxSDK.Assembly) -> list[agx.RigidBody]:
+            bodies = list(assembly.getRigidBodies())
+            for subassembly in assembly.getAssemblies():
+                bodies.extend(collect_bodies(subassembly))
+            return bodies
+
         cfg = self.cfg
         options = agxOpenPLX.OptParams().withModelName(cfg.model_name)
         openplx_result = application().loadOpenPlxFile(
@@ -174,9 +180,17 @@ class OpenPlxRigidBody(RigidBody):
         )
         assembly = openplx_result.assembly().get()
 
+        # Make sure there is exactly one rigidbody in the model
+        bodies = collect_bodies(assembly)
+        if len(bodies) != 1:
+            raise RuntimeError(
+                f"OpenPLX model {cfg.model_name!r} in {cfg.openplx_file} must contain exactly one rigid body; "
+                f"found {len(bodies)}."
+            )
+
+        # Get the body, and indirectly make sure it has the correct name
         qualified_body_name = f"{cfg.model_name}.{cfg.body_name}"
         body = assembly.getRigidBody(qualified_body_name)
-
         if body is None:
             raise RuntimeError(f"Rigid body {qualified_body_name!r} was not found in OpenPLX file {cfg.openplx_file}.")
 
