@@ -1,0 +1,16 @@
+# Deliberately invalid fixture for OpenPlxRigidBody. A direct-only body count
+# would see only cube_body and miss nested_sphere_body two assemblies below.
+
+nested_two_bodies is Physics3D.System:
+    cube_body is Physics3D.Bodies.RigidBody:
+        geometry is Physics3D.Geometries.Box:
+            size: {2.0, 2.0, 2.0}
+        inertia.mass: 1.0
+
+    first_layer is Physics3D.System:
+        second_layer is Physics3D.System:
+            nested_sphere_body is Physics3D.Bodies.RigidBody:
+                geometry is Physics3D.Geometries.Sphere:
+                    radius: 1.0
+                inertia.mass: 1.0
+                kinematics.local_transform.position: {3.0, 0.0, 0.0}

@@ -7,7 +7,7 @@ agx = pytest.importorskip("agx", reason="AGX Dynamics bindings are required for 
 from agxcave.agxenvs.assets import OpenPlxRigidBody, OpenPlxRigidBodyCfg  # noqa: E402
 
 
-WARA_ASSETS = Path(__file__).parents[1] / "agxcave/agxenvs/assets/wara_assets"
+OPENPLX_FIXTURES = Path(__file__).parent / "data/openplx"
 
 
 def test_openplx_rigid_body_cfg_rejects_density_override():
@@ -16,22 +16,20 @@ def test_openplx_rigid_body_cfg_rejects_density_override():
 
 
 @pytest.mark.parametrize(
-    ("relative_file", "model_name", "body_name", "motion_control"),
+    ("filename", "model_name", "body_name", "motion_control"),
     (
-        ("box_a_001/box_a_001.openplx", "box_a_001", "box_a_001", "kinematics"),
-        ("part_a.004/part_a.004.openplx", "part_a_004", "part_a_004", "dynamics"),
+        ("cube.openplx", "cube", "cube_body", "kinematics"),
+        ("sphere.openplx", "sphere", "sphere_body", "dynamics"),
     ),
 )
-def test_openplx_rigid_body_loads_separate_wara_model(
-    application, relative_file, model_name, body_name, motion_control
-):
+def test_openplx_rigid_body_loads_one_body_model(application, filename, model_name, body_name, motion_control):
     asset = OpenPlxRigidBody(
         OpenPlxRigidBodyCfg(
             name=f"{body_name}",
-            openplx_file=WARA_ASSETS / relative_file,
+            openplx_file=OPENPLX_FIXTURES / filename,
             model_name=model_name,
             body_name=body_name,
-            material_name="WaraMaterial",
+            material_name="OpenPlxTestMaterial",
             motion_control=motion_control,
         )
     )
@@ -39,5 +37,41 @@ def test_openplx_rigid_body_loads_separate_wara_model(
     assert asset.body.getName() == f"{body_name}"
     assert isinstance(asset, OpenPlxRigidBody)
     assert len(asset.body.getGeometries()) > 0  # type: ignore
-    assert asset.get_material("WaraMaterial").getName() == "WaraMaterial"
+    assert asset.get_material("OpenPlxTestMaterial").getName() == "OpenPlxTestMaterial"
     assert asset.body.getMotionControl() == getattr(agx.RigidBody, motion_control.upper())
+
+
+def test_openplx_rigid_body_rejects_model_with_multiple_bodies(application):
+    cfg = OpenPlxRigidBodyCfg(
+        openplx_file=OPENPLX_FIXTURES / "two_bodies.openplx",
+        model_name="two_bodies",
+        body_name="cube_body",
+        material_name="TestMaterial",
+    )
+
+    with pytest.raises(RuntimeError, match="must contain exactly one rigid body; found 2"):
+        OpenPlxRigidBody(cfg)
+
+
+def test_openplx_rigid_body_rejects_model_with_nested_additional_body(application):
+    cfg = OpenPlxRigidBodyCfg(
+        openplx_file=OPENPLX_FIXTURES / "nested_two_bodies.openplx",
+        model_name="nested_two_bodies",
+        body_name="cube_body",
+        material_name="TestMaterial",
+    )
+
+    with pytest.raises(RuntimeError, match="must contain exactly one rigid body; found 2"):
+        OpenPlxRigidBody(cfg)
+
+
+def test_openplx_rigid_body_rejects_unknown_body_name(application):
+    cfg = OpenPlxRigidBodyCfg(
+        openplx_file=OPENPLX_FIXTURES / "cube.openplx",
+        model_name="cube",
+        body_name="unknown_body",
+        material_name="TestMaterial",
+    )
+
+    with pytest.raises(RuntimeError, match="Rigid body 'cube.unknown_body' was not found"):
+        OpenPlxRigidBody(cfg)

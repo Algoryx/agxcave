@@ -1,0 +1,14 @@
+# Deliberately invalid fixture for OpenPlxRigidBody: loading this model adds
+# both bodies to the simulation, while the wrapper is intended to own one.
+
+two_bodies is Physics3D.System:
+    cube_body is Physics3D.Bodies.RigidBody:
+        geometry is Physics3D.Geometries.Box:
+            size: {2.0, 2.0, 2.0}
+        inertia.mass: 1.0
+
+    sphere_body is Physics3D.Bodies.RigidBody:
+        geometry is Physics3D.Geometries.Sphere:
+            radius: 1.0
+        inertia.mass: 1.0
+        kinematics.local_transform.position: {3.0, 0.0, 0.0}
