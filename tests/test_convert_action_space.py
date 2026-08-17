@@ -1,13 +1,17 @@
 import importlib.util
+import functools
 from pathlib import Path
 from types import SimpleNamespace
+from dataclasses import dataclass
 
 import numpy as np
 import pytest
-import agx
 
-from agxcave.agxenvs.utils import agx_math
+pytest.importorskip("agx", reason="AGX Dynamics bindings are required for action-space conversion tests.")
+pytest.importorskip("agxSDK", reason="AGX Dynamics bindings are required for action-space conversion tests.")
+
 from agxcave.agxrl.lerobot.agxcave_robot import AgxCaveRobot
+from agxcave.agxrl.lerobot.convert_spaces import JointSpaceToTaskSpace, TaskSpaceToJointSpace
 
 
 _SCRIPT_PATH = Path(__file__).parents[1] / "scripts/imitation_learning/convert_action_space.py"
@@ -17,6 +21,29 @@ convert_action_space = importlib.util.module_from_spec(_SPEC)
 _SPEC.loader.exec_module(convert_action_space)
 
 
+@dataclass
+class _ConverterEnv:
+    scene: object
+    device: str = "cpu"
+
+
+def _make_panda_conversion_env(sim_ctx):
+    pytest.importorskip("agx", reason="AGX Dynamics bindings are required for action-space conversion tests.")
+
+    from agxcave.agxenvs.assets.asset_cfg import AssetBaseCfg
+    from agxcave.agxenvs.assets.Franka.franka import FRANKA_PANDA_CFG
+    from agxcave.agxenvs.scene import InteractiveScene, InteractiveSceneCfg
+    from agxcave.agxenvs.utils.configclass import configclass
+
+    @configclass
+    class SceneCfg(InteractiveSceneCfg):
+        robot: AssetBaseCfg = FRANKA_PANDA_CFG
+
+    scene = InteractiveScene(cfg=SceneCfg(), sim_ctx=sim_ctx)
+    scene.reset()
+    return _ConverterEnv(scene=scene)
+
+
 @pytest.mark.parametrize(
     ("position_mode", "expected_seed_space"),
     [
@@ -24,32 +51,42 @@ _SPEC.loader.exec_module(convert_action_space)
         ("absolute", "joint_pos"),
     ],
 )
-def test_joint_position_seed_space(position_mode, expected_seed_space):
-    assert convert_action_space._joint_position_seed_space(position_mode) == expected_seed_space
+def test_joint_position_seed_type(position_mode, expected_seed_space):
+    assert convert_action_space._joint_position_seed_type(position_mode) == expected_seed_space
 
 
-def test_joint_position_seed_space_rejects_unsupported_mode():
+def test_joint_position_seed_type_rejects_unsupported_mode():
     with pytest.raises(ValueError, match="Unsupported joint-position mode"):
-        convert_action_space._joint_position_seed_space("unsupported")
+        convert_action_space._joint_position_seed_type("unsupported")
 
 
 @pytest.mark.parametrize(
-    ("operation", "processor_name"),
+    ("operation", "converter_type"),
     [
-        ("ee_to_joint", "ee_to_joint_space_action"),
-        ("joint_to_ee", "joint_space_to_ee_action"),
-        ("abs_to_rel", "absolute_to_relative_action"),
-        ("rel_to_abs", "relative_to_absolute_action"),
+        ("ee_to_joint", TaskSpaceToJointSpace),
+        ("joint_to_ee", JointSpaceToTaskSpace),
     ],
 )
-def test_resolve_processor_returns_robot_processor(operation, processor_name):
+def test_resolve_processor_returns_unified_robot_converter(operation, converter_type):
     robot = SimpleNamespace(
-        ee_to_joint_space_action=object(),
-        joint_space_to_ee_action=object(),
-        absolute_to_relative_action=object(),
-        relative_to_absolute_action=object(),
+        action_space_converter=object.__new__(converter_type),
+        convert_action_space=object(),
     )
-    assert convert_action_space._resolve_processor(robot, operation) is getattr(robot, processor_name)
+    assert convert_action_space._resolve_processor(robot, operation) is robot.convert_action_space
+
+
+@pytest.mark.parametrize(
+    ("operation", "converter_type"),
+    [
+        ("ee_to_joint", JointSpaceToTaskSpace),
+        ("joint_to_ee", TaskSpaceToJointSpace),
+    ],
+)
+def test_resolve_processor_rejects_mismatched_source_space(operation, converter_type):
+    robot = SimpleNamespace(action_space_converter=object.__new__(converter_type))
+
+    with pytest.raises(RuntimeError, match="cannot convert"):
+        convert_action_space._resolve_processor(robot, operation)
 
 
 def test_resolve_processor_rejects_unsupported_operation():
@@ -57,34 +94,123 @@ def test_resolve_processor_rejects_unsupported_operation():
         convert_action_space._resolve_processor(SimpleNamespace(), "unsupported")
 
 
-def test_joint_action_relative_absolute_round_trip():
+def test_robot_forwards_conversion_and_relative_action_calls_to_processor():
+    calls = []
+
+    class Processor:
+        def transform_action_space(self, action, *, init_guess, init_guess_type):
+            calls.append(("convert", action, init_guess, init_guess_type))
+            return [1.0]
+
+        def absolute_to_relative_action(self, action, *, state):
+            calls.append(("abs_to_rel", action, state))
+            return [2.0]
+
+        def relative_to_absolute_action(self, action, *, state):
+            calls.append(("rel_to_abs", action, state))
+            return [3.0]
+
     robot = object.__new__(AgxCaveRobot)
-    robot._actions_are_in_ee_space = False
-    state = [0.2, -1.1, 0.5]
-    absolute_action = [1.3, -0.4, 0.8]
+    robot._action_space_converter = Processor()
 
-    relative_action = robot.absolute_to_relative_action(absolute_action, state)
-    round_trip = robot.relative_to_absolute_action(relative_action, state)
+    assert robot.convert_action_space([0.1], [0.2], init_guess_type="rel_init_joint_pos") == [1.0]
+    assert robot.absolute_to_relative_action([0.1], [0.2]) == [2.0]
+    assert robot.relative_to_absolute_action([0.1], [0.2]) == [3.0]
+    assert calls == [
+        ("convert", [0.1], [0.2], "rel_init_joint_pos"),
+        ("abs_to_rel", [0.1], [0.2]),
+        ("rel_to_abs", [0.1], [0.2]),
+    ]
 
-    np.testing.assert_allclose(round_trip, absolute_action)
 
+def test_dataset_action_space_and_absolute_relative_round_trips(tmp_path, sim_ctx):
+    """Joint-space dataset actions survive joint -> EE -> joint conversion."""
+    from lerobot.datasets import LeRobotDataset
 
-def test_ee_action_relative_absolute_round_trip():
-    robot = object.__new__(AgxCaveRobot)
-    robot._actions_are_in_ee_space = True
-    state = [0.2, -1.1, 0.5, 0.7, 0.8, 0.9, 0.1]
-    current_ee = [0.4, -0.2, 0.6, 0.1, 0.2, -0.15]
-    robot.joint_space_to_ee = lambda _state: current_ee
-    absolute_action = [0.8, 0.3, -0.1, 0.25, -0.1, 0.35, 0.6]
+    from agxcave.agxenvs.assets.Franka.franka import FRANKA_PANDA_CFG
+    from agxcave.agxenvs.mdp.actions.actions_cfg import JointPositionActionCfg, TaskSpacePoseActionCfg
 
-    relative_action = robot.absolute_to_relative_action(absolute_action, state)
-    round_trip = robot.relative_to_absolute_action(relative_action, state)
+    env = _make_panda_conversion_env(sim_ctx)
+    arm_joint_names = FRANKA_PANDA_CFG.joint_names[:7]
+    joint_to_ee = JointSpaceToTaskSpace(
+        JointPositionActionCfg(asset_name="robot", joint_names=arm_joint_names),
+        env,
+    )
+    ee_to_joint = TaskSpaceToJointSpace(
+        TaskSpacePoseActionCfg(
+            asset_name="robot",
+            chain_name="arm",
+            scale=1.0,
+            use_relative_targets=False,
+        ),
+        env,
+    )
 
-    np.testing.assert_allclose(round_trip[:3], absolute_action[:3], atol=1e-6)
-    np.testing.assert_allclose(round_trip[6:], absolute_action[6:], atol=1e-6)
-    round_trip_quat = agx_math.quat_from_angle_axis(agx.Vec3(*round_trip[3:6]))
-    absolute_quat = agx_math.quat_from_angle_axis(agx.Vec3(*absolute_action[3:6]))
-    np.testing.assert_allclose(tuple(round_trip_quat), tuple(absolute_quat), atol=1e-6)
+    joint_actions = np.asarray(
+        [
+            [0.0, -0.569, 0.0, -2.810, 0.0, 3.037, 0.741],
+            [0.02, -0.55, -0.02, -2.79, 0.02, 3.02, 0.73],
+        ],
+        dtype=np.float32,
+    )
+    dataset_root = tmp_path / "round_trip"
+    dataset = LeRobotDataset.create(
+        repo_id="agx/round_trip",
+        root=dataset_root,
+        fps=10,
+        use_videos=False,
+        features={
+            "observation.state": {
+                "dtype": "float32",
+                "shape": (len(arm_joint_names),),
+                "names": list(arm_joint_names),
+            },
+            "action": {
+                "dtype": "float32",
+                "shape": (len(arm_joint_names),),
+                "names": list(arm_joint_names),
+            },
+        },
+    )
+    for joint_action in joint_actions:
+        dataset.add_frame(
+            {
+                "observation.state": joint_action,
+                "action": joint_action,
+                "task": "round trip",
+            }
+        )
+    dataset.save_episode()
+    dataset.finalize()
+
+    convert_action_space._rewrite_action_parquets(
+        dataset_root,
+        lambda action, state: joint_to_ee.transform_action_space(action),
+        expected_action_dim=6,
+    )
+    ee_actions = np.asarray(
+        convert_action_space.pd.read_parquet(next((dataset_root / "data").glob("*/*.parquet")))["action"].tolist(),
+        dtype=np.float32,
+    )
+    convert_action_space._rewrite_action_parquets(
+        dataset_root,
+        ee_to_joint.transform_action_space,
+        expected_action_dim=len(arm_joint_names),
+    )
+    round_tripped_actions = np.asarray(
+        convert_action_space.pd.read_parquet(next((dataset_root / "data").glob("*/*.parquet")))["action"].tolist(),
+        dtype=np.float32,
+    )
+
+    np.testing.assert_allclose(round_tripped_actions, joint_actions, atol=2e-3)
+
+    joint_relative_action = joint_to_ee.absolute_to_relative_action(joint_actions[1], joint_actions[0])
+    joint_absolute_action = joint_to_ee.relative_to_absolute_action(joint_relative_action, joint_actions[0])
+    np.testing.assert_allclose(joint_absolute_action, joint_actions[1], atol=1e-6)
+
+    ee_relative_action = ee_to_joint.absolute_to_relative_action(ee_actions[1], joint_actions[0])
+    ee_absolute_action = ee_to_joint.relative_to_absolute_action(ee_relative_action, joint_actions[0])
+    np.testing.assert_allclose(ee_absolute_action, ee_actions[1], atol=2e-5)
 
 
 def test_convert_action_prefers_previous_converted_action_within_episode():
@@ -109,9 +235,30 @@ def test_convert_action_prefers_previous_converted_action_within_episode():
         (
             [1.0, 2.0],
             [0.1, 0.2],
-            {"init_guess_space": "action"},
+            {"init_guess_type": "action"},
         )
     ]
+
+
+def test_convert_action_uses_configured_state_seed_type():
+    calls = []
+
+    def action_processor(action, state=None, **kwargs):
+        calls.append((action, state, kwargs))
+        return [0.4, 0.5]
+
+    action_processor = functools.partial(action_processor, init_guess_type="rel_init_joint_pos")
+    result = convert_action_space._convert_action(
+        action=[1.0, 2.0],
+        action_processor=action_processor,
+        last_converted_action=None,
+        state=[0.3, 0.4],
+        episode_index=7,
+        last_episode_index=None,
+    )
+
+    assert result == [0.4, 0.5]
+    assert calls == [([1.0, 2.0], [0.3, 0.4], {"init_guess_type": "rel_init_joint_pos"})]
 
 
 def test_convert_action_falls_back_from_previous_action_to_state_then_current_position():
@@ -137,7 +284,7 @@ def test_convert_action_falls_back_from_previous_action_to_state_then_current_po
         (
             [1.0, 2.0],
             [0.1, 0.2],
-            {"init_guess_space": "action"},
+            {"init_guess_type": "action"},
         ),
         ([1.0, 2.0], [0.3, 0.4], {}),
         ([1.0, 2.0], None, {}),
@@ -194,7 +341,7 @@ def test_converted_features_updates_action_names_and_shape(operation, source_nam
         "action": {"names": source_names, "shape": [len(source_names)]},
         "observation.state": {"names": ["joint_pos_0"], "shape": [1]},
     }
-    robot = SimpleNamespace(chain_joint_names=("joint_1", "joint_2"))
+    robot = SimpleNamespace(action_space_converter=SimpleNamespace(joint_names=("joint_1", "joint_2")))
 
     converted = convert_action_space._converted_features(features, robot, operation)
 

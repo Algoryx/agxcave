@@ -198,11 +198,13 @@ uv run scripts/imitation_learning/convert_action_space.py \
   --on-exist overwrite
 ```
 
-The script copies the source dataset to `new-dataset-id`, converts its actions and metadata, and recomputes its statistics. Use `--operation joint_to_ee` for the reverse conversion.
+The script copies the source dataset to `new-dataset-id`, converts its actions and metadata, and recomputes its statistics. The source task defaults to the dataset's `robot_type`; override it with `--task`. `--task-new-dataset` supplies the target action scale and offset and becomes the converted dataset's `robot_type`.
 
-For these conversions, `--task-new-dataset` provides the target action scale and offset from its `arm_action` term. Use `--kinematic-action-term` to select a different action term, or specify the values directly with `--converted-scale` and `--converted-offset`.
+For `ee_to_joint` and `joint_to_ee`, `--source-action-term` selects the action term on the source task to convert (default: `arm_action`). The same term name is used to obtain the target scale and offset from `--task-new-dataset`. Use `--converted-scale` and `--converted-offset` to override those target values.
 
 > **Note:** `joint_to_ee` and `ee_to_joint` only support absolute (positional) actions. If the source dataset uses relative actions, convert them to absolute actions first.
+
+For `ee_to_joint`, `observation.state` must start with the source robot's joint positions. Use `--joint-position-mode absolute` when these are absolute joint positions, or `--joint-position-mode rel_init` when they are relative to the robot's initial pose. The previous converted joint action is used as the IK seed for later frames in an episode.
 
 To convert between absolute and relative actions, use `abs_to_rel` or `rel_to_abs`:
 

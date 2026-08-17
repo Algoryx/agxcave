@@ -16,6 +16,7 @@ from lerobot.datasets import LeRobotDataset
 from lerobot.datasets.dataset_tools import delete_episodes, recompute_stats
 from tqdm import tqdm
 
+from agxcave.agxrl.lerobot.convert_spaces import JointSpaceToTaskSpace, TaskSpaceToJointSpace
 from agxcave.agxrl.lerobot.dataset_utils import WriteMode, ensure_output_path
 
 logger = logging.getLogger("eval_diffusion")
@@ -93,18 +94,19 @@ def parse_args() -> argparse.Namespace:
         ),
     )
     p.add_argument(
-        "--kinematic-action-term",
+        "--source-action-term",
         type=str,
         default="arm_action",
         help=(
-            "Name of the action term in --task-new-dataset whose scale and offset define the target joint action space."
+            "Name of the source task action term to convert. It must be a task-space term for "
+            "ee_to_joint or a joint-action term for joint_to_ee. Default: arm_action."
         ),
     )
     p.add_argument(
         "--operation",
         choices=OPERATIONS,
         required=True,
-        help="Conversion direction: end-effector actions to joint actions, or joint actions to end-effector actions.",
+        help="Action-space transformation to apply",
     )
     p.add_argument(
         "--drop-failed-episodes",
@@ -127,9 +129,13 @@ def parse_args() -> argparse.Namespace:
 
 def _resolve_processor(robot, operation) -> Callable:
     if operation == "ee_to_joint":
-        return robot.ee_to_joint_space_action
+        if type(robot.action_space_converter) is not (TaskSpaceToJointSpace):
+            raise RuntimeError("Robot actions in original task are in Joint Space, cannot convert from Task Space.")
+        return robot.convert_action_space
     if operation == "joint_to_ee":
-        return robot.joint_space_to_ee_action
+        if type(robot.action_space_converter) is not (JointSpaceToTaskSpace):
+            raise RuntimeError("Robot actions in original task is in Task Space, cannot convert from Joint Space.")
+        return robot.convert_action_space
     if operation == "abs_to_rel":
         return robot.absolute_to_relative_action
     if operation == "rel_to_abs":
@@ -138,7 +144,7 @@ def _resolve_processor(robot, operation) -> Callable:
         raise ValueError(f"Operation {operation} is not a valid choice.")
 
 
-def _joint_position_seed_space(position_mode: str) -> str:
+def _joint_position_seed_type(position_mode: str) -> str:
     if position_mode == "rel_init":
         return "rel_init_joint_pos"
     if position_mode == "absolute":
@@ -152,11 +158,11 @@ def _converted_features(features: dict, robot, operation: str) -> dict:
     input_action_names = list(action_feature["names"])
 
     if operation == "joint_to_ee":
-        extra_names = input_action_names[len(robot.chain_joint_names) :]
+        extra_names = input_action_names[len(robot.action_space_converter.joint_names) :]
         action_feature["names"] = EE_ACTION_NAMES + extra_names
     elif operation == "ee_to_joint":
         extra_names = input_action_names[len(EE_ACTION_NAMES) :]
-        action_feature["names"] = list(robot.chain_joint_names) + extra_names
+        action_feature["names"] = list(robot.action_space_converter.joint_names) + extra_names
     elif operation not in OPERATIONS:
         raise ValueError(f"Operation {operation} is not a valid choice. Valid choices: {OPERATIONS}")
 
@@ -175,7 +181,7 @@ def _replace_dataset_features(dataset_root: Path, features: dict, robot_type: st
 
 def _parse_new_action_space_from_task(
     task_name: str,
-    kinematic_action_term: str,
+    source_action_term: str,
     converted_action_scale: float | Sequence[float] | None,
     converted_action_offset: float | Sequence[float] | None,
 ) -> Tuple[
@@ -185,9 +191,9 @@ def _parse_new_action_space_from_task(
     from agxcave.agxenvs.utils.parse_cfg import parse_env_cfg
 
     env_cfg_new_dataset = parse_env_cfg(task_name, device="cpu", headless=True)
-    arm_action = getattr(env_cfg_new_dataset.actions, kinematic_action_term, None)
+    arm_action = getattr(env_cfg_new_dataset.actions, source_action_term, None)
     if arm_action is None:
-        raise ValueError(f"Could not find action term '{kinematic_action_term}' in config for '{task_name}.'")
+        raise ValueError(f"Could not find action term '{source_action_term}' in config for '{task_name}.'")
 
     if converted_action_scale is None:
         converted_action_scale = getattr(arm_action, "scale", None)
@@ -216,7 +222,7 @@ def _convert_action(
         converted_action = action_processor(
             action,
             last_converted_action,
-            init_guess_space="action",
+            init_guess_type="action",
         )
 
     if converted_action is None:
@@ -342,7 +348,7 @@ def main() -> None:
     if args.task_new_dataset is not None:
         converted_action_scale, converted_action_offset = _parse_new_action_space_from_task(
             args.task_new_dataset,
-            args.kinematic_action_term,
+            args.source_action_term,
             converted_action_scale,
             converted_action_offset,
         )
@@ -363,6 +369,9 @@ def main() -> None:
             input_features=input_features,
             output_features=output_features,
             headless=True,
+            converted_action_scale=converted_action_scale,
+            converted_action_offset=converted_action_offset,
+            action_term_to_convert=args.source_action_term,
         ),
     )
     robot.connect()
@@ -381,10 +390,9 @@ def main() -> None:
             converted_action_offset=converted_action_offset,
         )
         if args.operation == "ee_to_joint":
-            init_guess_space = _joint_position_seed_space(args.joint_position_mode)
-            action_processor = functools.partial(action_processor, init_guess_space=init_guess_space)
-            state_feature = original_ds.meta.features.get("observation.state")
-            if state_feature is None:
+            init_guess_type = _joint_position_seed_type(args.joint_position_mode)
+            action_processor = functools.partial(action_processor, init_guess_type=init_guess_type)
+            if original_ds.meta.features.get("observation.state") is None:
                 raise ValueError("ee_to_joint conversion requires an observation.state feature with joint positions.")
 
         failed_episodes = _rewrite_action_parquets(
