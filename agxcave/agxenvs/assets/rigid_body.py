@@ -158,6 +158,7 @@ class OpenPlxRigidBody(RigidBody):
     cfg: OpenPlxRigidBodyCfg
 
     def _initialize_impl(self) -> None:
+        self.cfg.validate()
         self._initialize_body(self._load_body())
 
     def _build_geometry(self) -> agxCollide.Geometry:
@@ -165,10 +166,6 @@ class OpenPlxRigidBody(RigidBody):
 
     def _load_body(self) -> agx.RigidBody:
         cfg = self.cfg
-        if cfg.model_name is MISSING:
-            raise ValueError("OpenPlxRigidBodyCfg requires model_name.")
-        if cfg.body_name is MISSING:
-            raise ValueError("OpenPlxRigidBodyCfg requires body_name.")
         options = agxOpenPLX.OptParams().withModelName(cfg.model_name)
         openplx_result = application().loadOpenPlxFile(
             str(cfg.openplx_file),
