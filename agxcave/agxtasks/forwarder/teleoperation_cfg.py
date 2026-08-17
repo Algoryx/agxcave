@@ -1,5 +1,6 @@
 import agxSDK
 
+import agxcave.agxenvs.ui.joystick_buttons as joystick_buttons
 from agxcave.agxenvs.utils.configclass import configclass
 from agxcave.agxenvs.ui.teleop_cfg import JoystickControlCfg, KeyboardControlCfg
 from agxcave.agxenvs.utils.teleoperation_utils import (
@@ -12,64 +13,64 @@ class KeyboardTeleoperationCfg:
     keyboard_control = KeyboardControlCfg(
         scalar_mappings={
             "speed": KeyboardControlCfg.ScalarKeyMappingCfg(
-                key_positive=agxSDK.GuiEventListener.KEY_Up,
-                key_negative=agxSDK.GuiEventListener.KEY_Down,
+                key_increase=agxSDK.GuiEventListener.KEY_Up,
+                key_decrease=agxSDK.GuiEventListener.KEY_Down,
                 doc="'Up'/'Down' for positive/negative",
                 increment=0.5,
                 max_value=2.0,
                 min_value=-2.0,
             ),
             "steering": KeyboardControlCfg.ScalarKeyMappingCfg(
-                key_positive=agxSDK.GuiEventListener.KEY_Left,
-                key_negative=agxSDK.GuiEventListener.KEY_Right,
+                key_increase=agxSDK.GuiEventListener.KEY_Left,
+                key_decrease=agxSDK.GuiEventListener.KEY_Right,
                 doc="'Left'/'Right' for positive/negative",
                 increment=0.1,
                 max_value=0.5,
                 min_value=-0.5,
             ),
             "slew_hinge_joint": KeyboardControlCfg.ScalarKeyMappingCfg(
-                key_positive="1",
-                key_negative="2",
+                key_increase="1",
+                key_decrease="2",
                 doc="'1'/'2' for positive/negative",
                 increment=0.3,
                 max_value=0.6,
                 min_value=-0.6,
             ),
             "boom_prismatic_joint": KeyboardControlCfg.ScalarKeyMappingCfg(
-                key_positive="3",
-                key_negative="4",
+                key_increase="3",
+                key_decrease="4",
                 doc="'3'/'4' for positive/negative",
                 increment=0.2,
                 max_value=0.4,
                 min_value=-0.4,
             ),
             "stick_prismatic_joint": KeyboardControlCfg.ScalarKeyMappingCfg(
-                key_positive="5",
-                key_negative="6",
+                key_increase="5",
+                key_decrease="6",
                 doc="'5'/'6' for positive/negative",
                 increment=0.25,
                 max_value=0.5,
                 min_value=-0.5,
             ),
             "extension_prismatic_joint": KeyboardControlCfg.ScalarKeyMappingCfg(
-                key_positive="7",
-                key_negative="8",
+                key_increase="7",
+                key_decrease="8",
                 doc="'7'/'8' for positive/negative",
                 increment=0.4,
                 max_value=0.8,
                 min_value=-0.8,
             ),
             "grapple_grip_hinge_joint": KeyboardControlCfg.ScalarKeyMappingCfg(
-                key_positive=agxSDK.GuiEventListener.KEY_F1,
-                key_negative=agxSDK.GuiEventListener.KEY_F2,
+                key_increase=agxSDK.GuiEventListener.KEY_F1,
+                key_decrease=agxSDK.GuiEventListener.KEY_F2,
                 doc="'F1'/'F2' for positive/negative",
                 increment=0.4,
                 max_value=0.8,
                 min_value=-0.8,
             ),
             "grapple_rotate_hinge_joint": KeyboardControlCfg.ScalarKeyMappingCfg(
-                key_positive=agxSDK.GuiEventListener.KEY_F3,
-                key_negative=agxSDK.GuiEventListener.KEY_F4,
+                key_increase=agxSDK.GuiEventListener.KEY_F3,
+                key_decrease=agxSDK.GuiEventListener.KEY_F4,
                 doc="'F3'/'F4' for positive/negative",
                 increment=0.4,
                 max_value=0.8,
@@ -85,8 +86,8 @@ class JoystickTeleoperationCfg:
         scalar_mappings={
             # base
             "speed": JoystickControlCfg.ScalarButtonMappingCfg(
-                button_positive=7,  # R2
-                button_negative=6,  # L2
+                button_positive=joystick_buttons.R2,
+                button_negative=joystick_buttons.L2,
                 doc="Vehicle speed - left stick up/down",
                 magnitude=2.0,
             ),
@@ -115,14 +116,14 @@ class JoystickTeleoperationCfg:
                 thumbstick_deadzone=0.1,
             ),
             "extension_prismatic_joint": JoystickControlCfg.ScalarButtonMappingCfg(
-                button_positive=4,  # L1
-                button_negative=5,  # R1
+                button_positive=joystick_buttons.L1,
+                button_negative=joystick_buttons.R1,
                 doc="Extension - R1/L1",
                 magnitude=1.0,
             ),
             "grapple_grip_hinge_joint": JoystickControlCfg.ScalarButtonMappingCfg(
-                button_positive=0,  # X / cross: open
-                button_negative=1,  # O / circle: close
+                button_positive=joystick_buttons.CROSS,
+                button_negative=joystick_buttons.CIRCLE,
                 doc="Grapple grip - X/O",
                 magnitude=1.0,
             ),
