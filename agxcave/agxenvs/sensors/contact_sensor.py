@@ -5,13 +5,11 @@ from typing import TYPE_CHECKING, Sequence
 import agx
 import agxCollide
 import numpy as np
-
-from agxcave.agxenvs.assets import Articulation
+from agxPythonModules.utils.environment import simulation
 
 from .sensor import Sensor
 
 if TYPE_CHECKING:
-    from agxcave.agxenvs.scene.interactive_scene import InteractiveScene
     from .contact_sensor_cfg import ContactSensorCfg
 
 
@@ -28,15 +26,14 @@ class ContactSensor(Sensor):
         super().__init__(cfg)
 
     def _initialize_impl(self) -> None:
-        return
-
-    def bind_scene(self, scene: InteractiveScene) -> None:
-        asset = scene.assets.get(self.cfg.asset_name)
-        if not isinstance(asset, Articulation):
-            raise TypeError(f"Contact sensor asset {self.cfg.asset_name!r} must be an Articulation.")
-
-        self._sim = scene.sim
-        self._bodies = {name: asset.get_rigid_body(name) for name in self.cfg.body_names}
+        self._sim = simulation()
+        self._bodies = {}
+        for body_name in self.cfg.body_names:
+            full_body_name = f"{self.cfg.model_name}.{body_name}"
+            body = self._sim.getRigidBody(full_body_name)
+            if body is None:
+                raise RuntimeError(f"Rigid body {full_body_name!r} not found in simulation.")
+            self._bodies[body_name] = body
         self.reset()
 
     @property
@@ -59,7 +56,7 @@ class ContactSensor(Sensor):
 
     def _refresh_cache(self) -> None:
         if self._sim is None:
-            raise RuntimeError("Contact sensor must be bound to an InteractiveScene before use.")
+            raise RuntimeError("Contact sensor has not been initialized.")
 
         timestamp = float(self._sim.getTimeStamp())
         if self._cached_timestamp == timestamp:

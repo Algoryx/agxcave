@@ -122,9 +122,7 @@ class InteractiveScene:
     def _add_sensors_from_cfg(self) -> None:
         """Instantiate sensors after the rest of the scene has been built."""
         for name, cfg in self._sensor_cfgs.items():
-            sensor = cfg.class_type(cfg)
-            sensor.bind_scene(self)
-            self.sensors[name] = sensor
+            self.sensors[name] = cfg.class_type(cfg)
 
     def _handle_contact_materials(self) -> None:
         if self.sim is None:
