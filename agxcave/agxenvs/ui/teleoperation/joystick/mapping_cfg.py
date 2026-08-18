@@ -26,7 +26,8 @@ class JoystickScalarAnalogMappingCfg(JoystickMappingCfg):
 
     axis_id: int = MISSING
     magnitude: float = 1.0
-    thumbstick_deadzone: float = 0.10
+    thumbstick_deadzone: float = 0.1
+    is_inverted: bool = False
 
 
 @configclass

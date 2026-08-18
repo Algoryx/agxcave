@@ -73,23 +73,28 @@ class JoystickTeleoperationCfg:
                 doc="Boom - right stick up/down (ISO)",
                 magnitude=1.0,
                 thumbstick_deadzone=0.1,
+                is_inverted=True,
             ),
             "arm_hinge_joint": JoystickControlCfg.ScalarAnalogMappingCfg(
                 axis_id=1,
                 doc="Arm - left stick up/down (ISO)",
                 magnitude=2.0,
                 thumbstick_deadzone=0.1,
+                is_inverted=True,
             ),
             "bucket_curl_hinge_joint": JoystickControlCfg.ScalarAnalogMappingCfg(
                 axis_id=3,
                 doc="Bucket curl - right stick left/right (ISO)",
                 magnitude=1.0,
                 thumbstick_deadzone=0.1,
+                is_inverted=True,
             ),
             "slew_hinge_joint": JoystickControlCfg.ScalarAnalogMappingCfg(
                 axis_id=0,
                 doc="Slew - left stick left/right (ISO)",
                 magnitude=1.0,
+                thumbstick_deadzone=0.1,
+                is_inverted=False,
             ),
             "bucket_rot_hinge_joint": JoystickControlCfg.ScalarButtonMappingCfg(
                 button_positive=joystick_buttons.R1,

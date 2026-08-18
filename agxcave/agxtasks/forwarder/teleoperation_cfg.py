@@ -95,6 +95,7 @@ class JoystickTeleoperationCfg:
                 doc="Vehicle steering - left stick left/right",
                 magnitude=0.5,
                 thumbstick_deadzone=0.1,
+                is_inverted=True,
             ),
             # crane
             "slew_hinge_joint": JoystickControlCfg.ScalarHatMappingCfg(
@@ -107,12 +108,14 @@ class JoystickTeleoperationCfg:
                 doc="Boom - right stick up/down",
                 magnitude=0.5,
                 thumbstick_deadzone=0.1,
+                is_inverted=True,
             ),
             "stick_prismatic_joint": JoystickControlCfg.ScalarAnalogMappingCfg(
                 axis_id=3,
                 doc="Stick - right stick left/right",
                 magnitude=1.0,
                 thumbstick_deadzone=0.1,
+                is_inverted=True,
             ),
             "extension_prismatic_joint": JoystickControlCfg.ScalarButtonMappingCfg(
                 button_positive=joystick_buttons.L1,

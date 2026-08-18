@@ -43,8 +43,7 @@ class JoystickScalarAnalogMapping(JoystickMapping):
     @property
     @override
     def value(self) -> float:
-        # TODO: Replace hardcoded inversion with a config member.
-        value_unscaled = -self.joystick.get_axis(self.cfg.axis_id)
+        value_unscaled = self.joystick.get_axis(self.cfg.axis_id)
 
         if self.is_trigger:
             # Triggers range from -1 unpressed to 1 pressed. Remap to range [0, 1].
@@ -54,7 +53,8 @@ class JoystickScalarAnalogMapping(JoystickMapping):
             if abs(value_unscaled) < self.cfg.thumbstick_deadzone:
                 value_unscaled = 0.0
 
-        value_scaled = float(value_unscaled * self.cfg.magnitude)
+        direction = -1.0 if self.cfg.is_inverted else +1.0
+        value_scaled = float(value_unscaled * direction * self.cfg.magnitude)
         return value_scaled
 
     @property
