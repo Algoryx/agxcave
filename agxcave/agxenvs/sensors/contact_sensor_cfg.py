@@ -9,5 +9,5 @@ class ContactSensorCfg(SensorCfg):
     """Configuration for net contact-force queries on articulation bodies."""
 
     class_type: type = ContactSensor
-    asset_name: str = MISSING
+    model_name: str = MISSING
     body_names: tuple[str, ...] = MISSING
