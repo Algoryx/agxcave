@@ -19,7 +19,8 @@ class KeyboardScalarKeyMappingCfg(KeyboardMappingCfg):
 
     key_increase: str | int = MISSING
     key_decrease: str | int = MISSING
-    # TODO: Support None for min/max to disable clambing.
-    min_value: float = -1
-    max_value: float = 1
+    min_value: float | None = -1
+    """Clamping lower bound. Disabled if None."""
+    max_value: float | None = 1
+    """Clamping upper bound. Disabled if None."""
     increment: float = 0.1

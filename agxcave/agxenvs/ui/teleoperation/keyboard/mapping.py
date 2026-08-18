@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from abc import ABC, abstractmethod
+import math
 from typing import TYPE_CHECKING, override
 
 import numpy as np
@@ -82,7 +83,9 @@ class KeyboardScalarKeyMapping(KeyboardMapping):
             if not self._is_pressed:
                 direction = +1.0 if should_increase else -1.0
                 value_unclipped = self._value + direction * self.cfg.increment
-                value_clipped = float(np.clip(value_unclipped, self.cfg.min_value, self.cfg.max_value))
+                min_value = self.cfg.min_value if self.cfg.min_value is not None else -math.inf
+                max_value = self.cfg.max_value if self.cfg.max_value is not None else math.inf
+                value_clipped = float(np.clip(value_unclipped, min_value, max_value))
                 self._value = value_clipped
                 self._is_pressed = True
         else:
