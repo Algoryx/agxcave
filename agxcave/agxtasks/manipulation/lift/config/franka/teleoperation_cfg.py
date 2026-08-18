@@ -1,7 +1,7 @@
 import agxSDK
 
 from agxcave.agxenvs import ManagerBasedEnvCfg
-from agxcave.agxenvs.ui.teleop_cfg import KeyboardControlCfg
+from agxcave.agxenvs.ui.teleoperation import KeyboardControlCfg
 from agxcave.agxenvs.utils.configclass import configclass
 
 

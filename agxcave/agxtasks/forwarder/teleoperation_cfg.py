@@ -1,8 +1,7 @@
 import agxSDK
 
-import agxcave.agxenvs.ui.joystick_buttons as joystick_buttons
 from agxcave.agxenvs.utils.configclass import configclass
-from agxcave.agxenvs.ui.teleop_cfg import JoystickControlCfg, KeyboardControlCfg
+from agxcave.agxenvs.ui.teleoperation import joystick_buttons, JoystickControlCfg, KeyboardControlCfg
 from agxcave.agxenvs.utils.teleoperation_utils import (
     create_env_cfg_with_teleoperation as _create_env_cfg_with_teleoperation,
 )
@@ -82,7 +81,7 @@ class KeyboardTeleoperationCfg:
 
 @configclass
 class JoystickTeleoperationCfg:
-    joystick_control: JoystickControlCfg = JoystickControlCfg(
+    joystick_control = JoystickControlCfg(
         scalar_mappings={
             # base
             "speed": JoystickControlCfg.ScalarButtonMappingCfg(

@@ -1,20 +1,23 @@
 from __future__ import annotations
-from typing import Callable
+
+from typing import TYPE_CHECKING, Callable, override
 
 import numpy as np
 from agxPythonModules.utils.callbacks import KeyboardCallback
 
-from agxcave.agxenvs.ui.teleop_base import TeleopDeviceBase
+from ..control import TeleoperationControl
 
-from .teleop_cfg import KeyboardControlCfg
+if TYPE_CHECKING:
+    from .control_cfg import KeyboardControlCfg
 
 
-class KeyboardControl(TeleopDeviceBase):
+class KeyboardControl(TeleoperationControl):
     """Incremental scalar (e.g., joint) control through keyboard bindings."""
 
     cfg: KeyboardControlCfg
 
     # ───────────────────────── template hooks ────────────────────────────
+    @override
     def _initialize_impl(self) -> None:
         """
         Set up key bindings and internal buffers.
@@ -41,9 +44,11 @@ class KeyboardControl(TeleopDeviceBase):
         KeyboardCallback.bind(name="terminate_episode", key="t", callback=self._on_terminate_episode)
 
     # ───────────────────────── public API ────────────────────────────────
+    @override
     def reset(self) -> None:
         self._terminate_episode = False
 
+    @override
     def get_action(self) -> np.ndarray:
         """Return current command vector."""
         return np.asarray([mapping.value for mapping in self._mappings.values()], dtype=np.float32)

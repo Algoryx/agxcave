@@ -7,10 +7,10 @@ import torch
 from prettytable import PrettyTable
 
 from agxcave.agxenvs.managers.manager_base import ManagerBase
-from agxcave.agxenvs.ui.teleop_registry import build_teleop
-from agxcave.agxenvs.ui.teleop_base import TeleopDeviceBase
-from agxcave.agxenvs.ui.teleop_cfg import TeleopDeviceCfg
-from agxcave.agxenvs.ui.teleop_cfg import KeyboardControlCfg, JoystickControlCfg
+from agxcave.agxenvs.ui.teleoperation import KeyboardControlCfg, JoystickControlCfg
+from agxcave.agxenvs.ui.teleoperation_registry import build_teleop
+from agxcave.agxenvs.ui.teleoperation.control import TeleoperationControl
+from agxcave.agxenvs.ui.teleoperation.control_cfg import TeleoperationDeviceCfg
 
 if TYPE_CHECKING:
     from agxcave.agxenvs import ManagerBasedEnv
@@ -29,8 +29,9 @@ class TeleoperationManager(ManagerBase):
     def __init__(self, cfg: object, env: ManagerBasedEnv):
         # bookkeeping
         self._device_names: List[str] = []
-        self._device_cfgs: List[TeleopDeviceCfg] = []
-        self._devices: dict[str, TeleopDeviceBase] = {}
+        # TODO: Remove unused list.
+        self._device_cfgs: List[TeleoperationDeviceCfg] = []
+        self._devices: dict[str, TeleoperationControl] = {}
         self._active: str | None = None
         super().__init__(cfg, env)
 
@@ -157,6 +158,7 @@ class TeleoperationManager(ManagerBase):
             # The name is the attribute name: "joytick_control"
             # The config payload is the object itself: the JoystickControlCfg instance.
             device_name = term_name
+            # TODO: Replace with use of class_type.
             device = build_teleop(self._env, mode, term_cfg)
 
             self._device_names.append(device_name)

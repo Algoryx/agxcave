@@ -6,7 +6,7 @@ import agxSDK
 
 from agxcave.agxenvs.manager_based_env import ManagerBasedEnv
 from agxcave.agxenvs.mdp.actions.actions_cfg import BinaryJointActionCfg, JointActionCfg
-from agxcave.agxenvs.ui.teleop_cfg import KeyboardControlCfg
+from agxcave.agxenvs.ui.teleoperation import KeyboardControlCfg
 from agxcave.agxenvs.utils.configclass import configclass
 from agxcave.agxtasks.manipulation.lift.config.franka.joint_position_env_cfg import FrankaCubeLiftEnvCfg
 
@@ -16,45 +16,45 @@ class KeyboardTeleoperationCfg:
     keyboard_control = KeyboardControlCfg(
         # The mappings are intentionally defined scrambled to ensure they are
         # automatically reordered.
-        joint_mappings={
-            "panda_joint2": KeyboardControlCfg.JointKeyMappingCfg(
-                key_positive="3",
-                key_negative="4",
+        scalar_mappings={
+            "panda_joint2": KeyboardControlCfg.ScalarKeyMappingCfg(
+                key_increase="3",
+                key_decrease="4",
                 doc="'3'/'4' for joint2",
             ),
-            "panda_joint4": KeyboardControlCfg.JointKeyMappingCfg(
-                key_positive="7",
-                key_negative="8",
+            "panda_joint4": KeyboardControlCfg.ScalarKeyMappingCfg(
+                key_increase="7",
+                key_decrease="8",
                 doc="'7'/'8' for joint4",
             ),
-            "panda_joint1": KeyboardControlCfg.JointKeyMappingCfg(
-                key_positive="1",
-                key_negative="2",
+            "panda_joint1": KeyboardControlCfg.ScalarKeyMappingCfg(
+                key_increase="1",
+                key_decrease="2",
                 doc="'1'/'2' for joint1",
             ),
-            "panda_joint5": KeyboardControlCfg.JointKeyMappingCfg(
-                key_positive=agxSDK.GuiEventListener.KEY_F1,
-                key_negative=agxSDK.GuiEventListener.KEY_F2,
+            "panda_joint5": KeyboardControlCfg.ScalarKeyMappingCfg(
+                key_increase=agxSDK.GuiEventListener.KEY_F1,
+                key_decrease=agxSDK.GuiEventListener.KEY_F2,
                 doc="'F1'/'F2' for joint5",
             ),
-            "panda_joint7": KeyboardControlCfg.JointKeyMappingCfg(
-                key_positive=agxSDK.GuiEventListener.KEY_F5,
-                key_negative=agxSDK.GuiEventListener.KEY_F6,
+            "panda_joint7": KeyboardControlCfg.ScalarKeyMappingCfg(
+                key_increase=agxSDK.GuiEventListener.KEY_F5,
+                key_decrease=agxSDK.GuiEventListener.KEY_F6,
                 doc="'F5'/'F6' for joint7",
             ),
-            "panda_finger_joint1": KeyboardControlCfg.JointKeyMappingCfg(
-                key_positive="o",
-                key_negative="p",
+            "panda_finger_joint1": KeyboardControlCfg.ScalarKeyMappingCfg(
+                key_increase="o",
+                key_decrease="p",
                 doc="'o'/'p' to open/close gripper",
             ),
-            "panda_joint3": KeyboardControlCfg.JointKeyMappingCfg(
-                key_positive="5",
-                key_negative="6",
+            "panda_joint3": KeyboardControlCfg.ScalarKeyMappingCfg(
+                key_increase="5",
+                key_decrease="6",
                 doc="'5'/'6' for joint3",
             ),
-            "panda_joint6": KeyboardControlCfg.JointKeyMappingCfg(
-                key_positive=agxSDK.GuiEventListener.KEY_F3,
-                key_negative=agxSDK.GuiEventListener.KEY_F4,
+            "panda_joint6": KeyboardControlCfg.ScalarKeyMappingCfg(
+                key_increase=agxSDK.GuiEventListener.KEY_F3,
+                key_decrease=agxSDK.GuiEventListener.KEY_F4,
                 doc="'F3'/'F4' for joint6",
             ),
         }
@@ -95,7 +95,7 @@ def test_teleoperation_mapping_ordered_by_action(env_cfg):
     teleoperation_cfg = env_cfg.teleoperation
     assert isinstance(teleoperation_cfg, KeyboardTeleoperationCfg)
     unsorted_keyboard_control_cfg = teleoperation_cfg.keyboard_control
-    joint_names_from_unsorted_mappings = list(unsorted_keyboard_control_cfg.joint_mappings.keys())
+    joint_names_from_unsorted_mappings = list(unsorted_keyboard_control_cfg.scalar_mappings.keys())
     assert len(joint_names_from_unsorted_mappings) == len(joint_names_from_actions)
 
     # Ensure original keyboard mapping is defined in an incorrect order.
@@ -109,7 +109,7 @@ def test_teleoperation_mapping_ordered_by_action(env_cfg):
     try:
         sorted_keyboard_control_cfg = env.cfg.teleoperation
         assert isinstance(sorted_keyboard_control_cfg, KeyboardControlCfg)
-        joint_names_from_sorted_mappings = list(sorted_keyboard_control_cfg.joint_mappings.keys())
+        joint_names_from_sorted_mappings = list(sorted_keyboard_control_cfg.scalar_mappings.keys())
         assert len(joint_names_from_sorted_mappings) == len(joint_names_from_actions)
 
         # Ensure updated keyboard mapping is sorted correctly.

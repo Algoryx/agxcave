@@ -1,5 +1,5 @@
 from agxcave.agxenvs.utils.configclass import MISSING, configclass
-from .keyboard_mapping import KeyboardMapping, KeyboardScalarKeyMapping
+from .mapping import KeyboardMapping, KeyboardScalarKeyMapping
 
 
 @configclass

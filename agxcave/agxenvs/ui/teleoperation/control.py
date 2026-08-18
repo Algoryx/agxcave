@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from abc import ABC, abstractmethod
 from typing import TYPE_CHECKING, Sequence
 from agxPythonModules.utils.environment import application
 from agxcave.agxenvs.utils.teleoperation_utils import filter_teleoperation_by_actions
@@ -8,8 +9,8 @@ if TYPE_CHECKING:
     from agxcave.agxenvs.manager_based_env import ManagerBasedEnv
 
 
-class TeleopDeviceBase:
-    """Base class with the same template pattern used in AssetBase."""
+class TeleoperationControl(ABC):
+    """Base class for teleoperation."""
 
     def __init__(self, env: ManagerBasedEnv, cfg):
         self.cfg = filter_teleoperation_by_actions(env, cfg)
@@ -26,6 +27,7 @@ class TeleopDeviceBase:
     # ------------------------------------------------------------------
     # Template methods — subclasses override only what they need
     # ------------------------------------------------------------------
+    @abstractmethod
     def _initialize_impl(self):  # like loading meshes
         """Open joystick / init pygame / bind keys, etc."""
         raise NotImplementedError
@@ -37,9 +39,11 @@ class TeleopDeviceBase:
     # ------------------------------------------------------------------
     # Public API expected by TeleoperationManager
     # ------------------------------------------------------------------
+    @abstractmethod
     def reset(self):  # clear state every episode
         raise NotImplementedError
 
+    @abstractmethod
     def get_action(self):
         raise NotImplementedError
 

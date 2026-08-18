@@ -1,15 +1,16 @@
 from __future__ import annotations
-from typing import TYPE_CHECKING, Sequence
+
+from typing import TYPE_CHECKING, Sequence, override
 
 import numpy as np
 
-from .teleop_base import TeleopDeviceBase
-from .joystick_buttons import BUTTON_NAMES, CLOSE_BUTTON, TERMINATE_EPISODE_BUTTON
+from ..control import TeleoperationControl
+from .buttons import BUTTON_NAMES, CLOSE_BUTTON, TERMINATE_EPISODE_BUTTON
 
 _pygame = None
 
 if TYPE_CHECKING:
-    from .teleop_cfg import JoystickControlCfg
+    from .control_cfg import JoystickControlCfg
 
 
 # Only import pygame if Joystick is actually used for faster load time and to remove duplicate SDLApplication on macos
@@ -22,11 +23,12 @@ def _load_pygame():
     return _pygame
 
 
-class JoystickControl(TeleopDeviceBase):
+class JoystickControl(TeleoperationControl):
     """Human control with a joystick using state-based polling."""
 
     cfg: JoystickControlCfg
 
+    @override
     def _initialize_impl(self) -> None:
         pygame = _load_pygame()
         pygame.init()
@@ -41,9 +43,11 @@ class JoystickControl(TeleopDeviceBase):
             name: mapping.class_type(mapping, self._joy) for name, mapping in self.cfg.scalar_mappings.items()
         }
 
+    @override
     def reset(self) -> None:
         self._terminate_episode = False
 
+    @override
     def get_action(self) -> np.ndarray:
         pygame = _load_pygame()
         for evt in pygame.event.get():

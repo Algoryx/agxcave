@@ -1,20 +1,21 @@
 from __future__ import annotations
+
 from abc import ABC, abstractmethod
 from typing import TYPE_CHECKING, override
 
 import numpy as np
 
-from .joystick_buttons import BUTTON_NAMES, RESERVED_BUTTONS
+from .buttons import BUTTON_NAMES, RESERVED_BUTTONS
 
 if TYPE_CHECKING:
-    import pygame
+    from pygame.joystick import JoystickType as PygameJoystick
 
-    from .joystick_mapping_cfg import JoystickMappingCfg
-    from .teleop_cfg import JoystickControlCfg
+    from .control_cfg import JoystickControlCfg
+    from .mapping_cfg import JoystickMappingCfg
 
 
 class JoystickMapping(ABC):
-    def __init__(self, cfg: JoystickMappingCfg, joystick: pygame.joystick.JoystickType) -> None:
+    def __init__(self, cfg: JoystickMappingCfg, joystick: PygameJoystick) -> None:
         self.cfg = cfg
         self.joystick = joystick
 
@@ -33,7 +34,7 @@ class JoystickScalarAnalogMapping(JoystickMapping):
     cfg: JoystickControlCfg.ScalarAnalogMappingCfg
 
     @override
-    def __init__(self, cfg: JoystickControlCfg.ScalarAnalogMappingCfg, joystick: pygame.joystick.JoystickType) -> None:
+    def __init__(self, cfg: JoystickControlCfg.ScalarAnalogMappingCfg, joystick: PygameJoystick) -> None:
         super().__init__(cfg, joystick)
 
         # XXX: Identify trigger by resting position. Assumes trigger is not held on start.
@@ -66,7 +67,7 @@ class JoystickScalarHatMapping(JoystickMapping):
     cfg: JoystickControlCfg.ScalarHatMappingCfg
 
     @override
-    def __init__(self, cfg: JoystickControlCfg.ScalarHatMappingCfg, joystick: pygame.joystick.JoystickType) -> None:
+    def __init__(self, cfg: JoystickControlCfg.ScalarHatMappingCfg, joystick: PygameJoystick) -> None:
         super().__init__(cfg, joystick)
 
         self.hat_index = 0 if self.cfg.hat_axis == "x" else 1
@@ -89,7 +90,7 @@ class JoystickScalarButtonMapping(JoystickMapping):
     cfg: JoystickControlCfg.ScalarButtonMappingCfg
 
     @override
-    def __init__(self, cfg: JoystickControlCfg.ScalarButtonMappingCfg, joystick: pygame.joystick.JoystickType) -> None:
+    def __init__(self, cfg: JoystickControlCfg.ScalarButtonMappingCfg, joystick: PygameJoystick) -> None:
         super().__init__(cfg, joystick)
 
         # Prevent mapping reserved buttons.

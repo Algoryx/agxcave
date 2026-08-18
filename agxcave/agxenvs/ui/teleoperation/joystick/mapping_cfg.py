@@ -1,7 +1,7 @@
 from typing import Literal
 
 from agxcave.agxenvs.utils.configclass import MISSING, configclass
-from .joystick_mapping import (
+from .mapping import (
     JoystickMapping,
     JoystickScalarAnalogMapping,
     JoystickScalarButtonMapping,

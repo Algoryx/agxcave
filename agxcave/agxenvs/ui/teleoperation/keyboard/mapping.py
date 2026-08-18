@@ -1,4 +1,5 @@
 from __future__ import annotations
+
 from abc import ABC, abstractmethod
 from typing import TYPE_CHECKING, override
 
@@ -6,8 +7,8 @@ import numpy as np
 from agxPythonModules.utils.callbacks import KeyboardCallback
 
 if TYPE_CHECKING:
-    from .keyboard_mapping_cfg import KeyboardMappingCfg
-    from .teleop_cfg import KeyboardControlCfg
+    from .control_cfg import KeyboardControlCfg
+    from .mapping_cfg import KeyboardMappingCfg
 
 
 class KeyboardMapping(ABC):
