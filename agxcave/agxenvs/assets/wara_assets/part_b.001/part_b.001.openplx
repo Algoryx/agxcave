@@ -1,4 +1,5 @@
 import @"part_b_001.obj" as ExportedMeshes.part_b_001.Root
+
 const Aluminium is Visuals.Materials.Material:
 	with Visuals.Materials.SurfaceFeatures.BaseColor
 	with Visuals.Materials.SurfaceFeatures.Roughness
@@ -6,6 +7,7 @@ const Aluminium is Visuals.Materials.Material:
 	base_color_tint: { 0.434154, 0.434154, 0.434154, 1.0}
 	roughness: 0.6
 	metallic: 1
+
 trait part_b_001Body:
 	kinematics.local_transform.position: {-0.200000, 0.000000, 0.000000}
 	kinematics.local_transform.rotation: {0.000000, 0.000000, 0.000000, 1.000000}

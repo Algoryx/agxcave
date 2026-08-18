@@ -1,4 +1,5 @@
 import @"part_b.obj" as ExportedMeshes.part_b.Root
+
 const TemporaryMaterial is Visuals.Materials.Material:
 	with Visuals.Materials.SurfaceFeatures.BaseColor
 	with Visuals.Materials.SurfaceFeatures.Roughness
@@ -6,6 +7,7 @@ const TemporaryMaterial is Visuals.Materials.Material:
 	base_color_tint: { 1, 0, 0.531968, 1.0}
 	roughness: 1
 	metallic: 0
+
 trait part_bBody:
 	kinematics.local_transform.position: {-0.200000, 0.200000, 0.000000}
 	kinematics.local_transform.rotation: {0.000000, 0.000000, 0.000000, 1.000000}

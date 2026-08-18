@@ -2,6 +2,7 @@ import @"part_f_001.obj" as ExportedMeshes.part_f_001.Root
 import @"shared_part_f_648755_basecolor.png" as ExportedTextures.shared_part_f_648755_basecolor
 import @"shared_part_f_648755_roughness.png" as ExportedTextures.shared_part_f_648755_roughness
 import @"shared_part_f_648755_metallic.png" as ExportedTextures.shared_part_f_648755_metallic
+
 const shared_part_f_648755_export is Visuals.Materials.Material:
 	with Visuals.Materials.SurfaceFeatures.BaseColor
 	with Visuals.Materials.SurfaceFeatures.Roughness
@@ -9,6 +10,7 @@ const shared_part_f_648755_export is Visuals.Materials.Material:
 	base_color_map: ExportedTextures.shared_part_f_648755_basecolor
 	roughness_map: ExportedTextures.shared_part_f_648755_roughness
 	metallic_map: ExportedTextures.shared_part_f_648755_metallic
+
 trait part_f_001Body:
 	kinematics.local_transform.position: {-1.159018, 0.000000, 0.000000}
 	kinematics.local_transform.rotation: {-0.000000, -1.000000, -0.000000, 0.000000}

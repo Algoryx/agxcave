@@ -1,5 +1,6 @@
 import @"part_a_001.obj" as ExportedMeshes.part_a_001.Root
 import @"part_a_001_visual_inside.obj" as ExportedMeshes.part_a_001_visual_inside.Root
+
 const outside is Visuals.Materials.Material:
 	with Visuals.Materials.SurfaceFeatures.BaseColor
 	with Visuals.Materials.SurfaceFeatures.Roughness
@@ -7,6 +8,7 @@ const outside is Visuals.Materials.Material:
 	base_color_tint: { 0.0866913, 0.016939, 0.000268664, 1.0}
 	roughness: 0.5
 	metallic: 0.5
+
 const Material is Visuals.Materials.Material:
 	with Visuals.Materials.SurfaceFeatures.BaseColor
 	with Visuals.Materials.SurfaceFeatures.Roughness
@@ -14,6 +16,7 @@ const Material is Visuals.Materials.Material:
 	base_color_tint: { 1, 0.917417, 0, 1.0}
 	roughness: 1
 	metallic: 0
+
 trait part_a_001Body:
 	kinematics.local_transform.position: {0.000000, 0.100000, 0.000000}
 	kinematics.local_transform.rotation: {0.000000, 0.000000, 0.000000, 1.000000}
