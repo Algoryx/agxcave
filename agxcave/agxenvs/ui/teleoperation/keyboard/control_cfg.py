@@ -1,10 +1,14 @@
 from agxcave.agxenvs.utils.configclass import MISSING, configclass
+from ..control_cfg import TeleoperationControlCfg
+from .control import KeyboardControl
 from .mapping_cfg import KeyboardMappingCfg, KeyboardScalarKeyMappingCfg
 
 
 @configclass
-class KeyboardControlCfg:
+class KeyboardControlCfg(TeleoperationControlCfg):
     """Configuration for keyboard teleoperation."""
+
+    class_type: type[KeyboardControl] = KeyboardControl  # pyright: ignore[reportIncompatibleVariableOverride]
 
     ScalarKeyMappingCfg = KeyboardScalarKeyMappingCfg
 

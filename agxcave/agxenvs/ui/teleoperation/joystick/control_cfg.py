@@ -1,4 +1,6 @@
 from agxcave.agxenvs.utils.configclass import MISSING, configclass
+from ..control_cfg import TeleoperationControlCfg
+from .control import JoystickControl
 from .mapping_cfg import (
     JoystickMappingCfg,
     JoystickScalarAnalogMappingCfg,
@@ -8,8 +10,10 @@ from .mapping_cfg import (
 
 
 @configclass
-class JoystickControlCfg:
+class JoystickControlCfg(TeleoperationControlCfg):
     """Configuration for joystick/gamepad teleoperation."""
+
+    class_type: type[JoystickControl] = JoystickControl  # pyright: ignore[reportIncompatibleVariableOverride]
 
     ScalarAnalogMappingCfg = JoystickScalarAnalogMappingCfg
     ScalarHatMappingCfg = JoystickScalarHatMappingCfg
