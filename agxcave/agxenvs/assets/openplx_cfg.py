@@ -55,7 +55,7 @@ class OpenplxCfg:
     """
 
     bundle_name: str = MISSING
-    model_path: Path = MISSING
+    model_path: Path | str = MISSING
     signal_interface_name: str = MISSING
     read_mode: BundleReadMode = RoboticsReadMode()
 

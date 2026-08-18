@@ -41,7 +41,7 @@ class SkyBoxCfg:
     name: str = "Skybox"
     image_name: str = MISSING
     file_type: Literal[".png", ".dds"] = MISSING
-    directory: Path | None = None
+    directory: Path | str | None = None
     """Image directory."""
     size: float = 1000.0
     """Size of projected-onto sphere.
