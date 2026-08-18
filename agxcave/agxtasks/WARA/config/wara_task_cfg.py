@@ -2,6 +2,7 @@ from agxcave.agxenvs import ManagerBasedEnvCfg
 from agxcave.agxenvs.assets import ArticulationCfg
 from agxcave.agxenvs.assets.GoFa.gofa import GOFA_WIDE_GRIPPER_CFG
 from agxcave.agxenvs.assets.rigid_body_cfg import BoxRigidBodyCfg
+from agxcave.agxenvs.common import ViewerCfg
 from agxcave.agxenvs.managers import (
     EventTermCfg,
     ObservationGroupCfg,
@@ -17,7 +18,6 @@ from agxcave.agxenvs.mdp.actions.actions_cfg import (
     TaskSpacePoseActionCfg,
 )
 from agxcave.agxenvs.scene import InteractiveSceneCfg
-from agxcave.agxenvs.scene.sky_box_cfg import SkyBoxCfg
 from agxcave.agxenvs.scene.materials.contact_material_cfg import (
     AssetMaterialRef,
     ContactMaterialCfg,
@@ -25,6 +25,7 @@ from agxcave.agxenvs.scene.materials.contact_material_cfg import (
     FrictionModelCfg,
 )
 from agxcave.agxenvs.scene.scene_decorator_cfg import SceneDecoratorCfg
+from agxcave.agxenvs.scene.sky_box_cfg import SkyBoxCfg
 from agxcave.agxenvs.sensors import CameraSensorCfg
 from agxcave.agxenvs.sim import SimulationCfg
 from agxcave.agxenvs.utils.configclass import MISSING, configclass
@@ -45,7 +46,7 @@ GOFA_ARM_JOINTS = (
 )
 
 GOFA_ARM_DEFAULTS = {
-    joint_name: GOFA_WIDE_GRIPPER_CFG.init_state.joint_pos[joint_name] for joint_name in GOFA_ARM_JOINTS
+    joint_name: GOFA_WIDE_GRIPPER_CFG.init_state.joint_pos[joint_name] for joint_name in GOFA_ARM_JOINTS # type: ignore
 }
 
 
@@ -71,7 +72,7 @@ class ObjectTableSceneCfg(InteractiveSceneCfg):
         material_name="BoxMaterial",
         density=1000.0,
         color=(0.8, 0.2, 0.2),
-        cm_frame_visual=True,
+        cm_frame_visual=False,
         motion_control="dynamics",
         init_state=BoxRigidBodyCfg.InitialStateCfg(
             pos=(0.5, 0.0, 0.055),
@@ -110,11 +111,11 @@ class ObjectTableSceneCfg(InteractiveSceneCfg):
         origin_type="body",
         origin_name=f"{GOFA_WIDE_GRIPPER_CFG.model_name}.{GOFA_WIDE_GRIPPER_CFG.reference_body_name}",
         show_in_viewer=False,
-        width=640,
-        height=480,
+        width=244,
+        height=244,
         fovy=60.0,
         near=0.1,
-        far=100.0,
+        far=600.0,
         depth_camera=False,
         eye_relative=(0.0629, -0.1673, 1.2),
         center_relative=(0.4013, -0.0227, 0.5440),
@@ -124,37 +125,47 @@ class ObjectTableSceneCfg(InteractiveSceneCfg):
     fixed_camera_front = CameraSensorCfg(
         origin_type="body",
         origin_name=f"{GOFA_WIDE_GRIPPER_CFG.model_name}.{GOFA_WIDE_GRIPPER_CFG.reference_body_name}",
-        show_in_viewer=True,
-        width=640,
-        height=480,
-        fovy=60.0,
+        show_in_viewer=False,
+        width=244,
+        height=244,
+        fovy=70.0,
         near=0.1,
-        far=100.0,
+        far=600.0,
         depth_camera=False,
-        eye_relative=(0.0629, -0.1673, 1.2),
-        center_relative=(0.4013, -0.0227, 0.5440),
-        up=(0.9071, 0.2053, 0.3674),
+        eye_relative=(1.4, 0, 0.3),
+        center_relative=(0.3433, 0, 0.3486),
+        up=(0.0272, 0.0164, 0.9995),
     )
 
     wrist_mounted_camera = CameraSensorCfg(
         origin_type="observer",
         origin_name=f"{GOFA_WIDE_GRIPPER_CFG.model_name}.{GOFA_WIDE_GRIPPER_CFG.ee_frame_name}",
-        show_in_viewer=False,
-        width=640,
-        height=480,
-        fovy=60.0,
+        show_in_viewer=True,
+        width=244,
+        height=244,
+        fovy=80.0,
         near=0.1,
-        far=100.0,
+        far=600.0,
         depth_camera=False,
-        eye_relative=(0.0, 0.0, -0.11),
-        center_relative=(0.0, 0, 0.0),
-        up=(0.0, 0.1, 0.0),
+        eye_relative=(0.0, 0.0, 0.0),
+        center_relative=(0.0, -1.0, 0),
+        up=(-1.0, 0.0, 0.0),
     )
 
     # ---- Visuals ----
     scene_decorator = SceneDecoratorCfg(
-        sky_box=SkyBoxCfg(image_name="skyboxes/abandoned_hall_", file_type=".dds"),
-        enable_logo=False,
+        sky_box=SkyBoxCfg(
+            image_name="workshop_",
+            directory="agxcave/agxtasks/WARA/volvo_workshop",
+            file_type=".png",
+            size=500,
+        ),
+        enable_logo=True,
+    )
+    viewer = ViewerCfg(
+        eye=(-0.1629, 2.0104, 0.4636),
+        center=(0.3754, -0.0898, 0.3373),
+        up=(0, 0, 1),
     )
 
 
@@ -216,7 +227,7 @@ class ObservationsCfg:
 
 @configclass
 class EventsCfg:
-    """This class decides what should happen att enviornment reset."""
+    """This class decides what should happen att environment reset."""
 
     reset_cube_position = EventTermCfg(
         func=mdp.reset_asset_state_uniform,
