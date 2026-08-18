@@ -61,9 +61,6 @@ def test_interactive_scene_defers_sensor_construction():
         def _initialize_impl(self):
             calls.append("sensor")
 
-        def bind_scene(self, scene):
-            calls.append("bind_scene")
-
         @property
         def data(self):
             return None
@@ -88,7 +85,7 @@ def test_interactive_scene_defers_sensor_construction():
 
     scene._add_sensors_from_cfg()
 
-    assert calls == ["sensor", "bind_scene"]
+    assert calls == ["sensor"]
     assert isinstance(scene.sensors["scanner"], RecordingSensor)
 
 
@@ -98,9 +95,6 @@ def test_interactive_scene_builds_target_frame_before_sensors(monkeypatch):
     class RecordingSensor:
         def __init__(self, _cfg):
             calls.append("sensor")
-
-        def bind_scene(self, scene):
-            calls.append("bind_scene")
 
     scene = InteractiveScene.__new__(InteractiveScene)
     scene.cfg = SimpleNamespace(scene_decorator=None, target_position=(1.0, 2.0, 3.0))
@@ -116,7 +110,7 @@ def test_interactive_scene_builds_target_frame_before_sensors(monkeypatch):
 
     scene._build_scene()
 
-    assert calls == ["entities", "contact_materials", "target_frame", "sensor", "bind_scene"]
+    assert calls == ["entities", "contact_materials", "target_frame", "sensor"]
 
 
 def test_interactive_scene_reset_only_calls_asset_reset():
