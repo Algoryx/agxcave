@@ -1,4 +1,4 @@
-# Minimal one-body OpenPLX fixture for OpenPlxRigidBody tests.
+# Minimal one-body OpenPLX test model for OpenPlxRigidBody tests.
 
 cube is Physics3D.System:
     cube_body is Physics3D.Bodies.RigidBody:

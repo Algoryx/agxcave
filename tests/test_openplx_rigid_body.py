@@ -7,7 +7,7 @@ agx = pytest.importorskip("agx", reason="AGX Dynamics bindings are required for 
 from agxcave.agxenvs.assets import OpenPlxRigidBody, OpenPlxRigidBodyCfg  # noqa: E402
 
 
-OPENPLX_FIXTURES = Path(__file__).parent / "data/openplx"
+OPENPLX_TEST_DATA = Path(__file__).parent / "data/openplx"
 
 
 def test_openplx_rigid_body_cfg_rejects_density_override():
@@ -26,7 +26,7 @@ def test_openplx_rigid_body_loads_one_body_model(application, filename, model_na
     asset = OpenPlxRigidBody(
         OpenPlxRigidBodyCfg(
             name=f"{body_name}",
-            openplx_file=OPENPLX_FIXTURES / filename,
+            openplx_file=OPENPLX_TEST_DATA / filename,
             model_name=model_name,
             body_name=body_name,
             material_name="OpenPlxTestMaterial",
@@ -43,7 +43,7 @@ def test_openplx_rigid_body_loads_one_body_model(application, filename, model_na
 
 def test_openplx_rigid_body_rejects_model_with_multiple_bodies(application):
     cfg = OpenPlxRigidBodyCfg(
-        openplx_file=OPENPLX_FIXTURES / "two_bodies.openplx",
+        openplx_file=OPENPLX_TEST_DATA / "two_bodies.openplx",
         model_name="two_bodies",
         body_name="cube_body",
         material_name="TestMaterial",
@@ -55,7 +55,7 @@ def test_openplx_rigid_body_rejects_model_with_multiple_bodies(application):
 
 def test_openplx_rigid_body_rejects_model_with_nested_additional_body(application):
     cfg = OpenPlxRigidBodyCfg(
-        openplx_file=OPENPLX_FIXTURES / "nested_two_bodies.openplx",
+        openplx_file=OPENPLX_TEST_DATA / "nested_two_bodies.openplx",
         model_name="nested_two_bodies",
         body_name="cube_body",
         material_name="TestMaterial",
@@ -67,7 +67,7 @@ def test_openplx_rigid_body_rejects_model_with_nested_additional_body(applicatio
 
 def test_openplx_rigid_body_rejects_unknown_body_name(application):
     cfg = OpenPlxRigidBodyCfg(
-        openplx_file=OPENPLX_FIXTURES / "cube.openplx",
+        openplx_file=OPENPLX_TEST_DATA / "cube.openplx",
         model_name="cube",
         body_name="unknown_body",
         material_name="TestMaterial",

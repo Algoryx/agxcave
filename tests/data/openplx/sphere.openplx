@@ -1,4 +1,4 @@
-# Minimal one-body OpenPLX fixture for OpenPlxRigidBody tests.
+# Minimal one-body OpenPLX test model for OpenPlxRigidBody tests.
 
 sphere is Physics3D.System:
     sphere_body is Physics3D.Bodies.RigidBody:

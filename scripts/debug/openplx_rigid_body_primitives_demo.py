@@ -10,11 +10,11 @@ from agxPythonModules.utils.environment import init_app, root
 from agxcave.agxenvs.assets import BoxRigidBodyCfg, OpenPlxRigidBodyCfg
 
 
-OPENPLX_FIXTURES = Path(__file__).parents[2] / "tests/data/openplx"
+OPENPLX_TEST_DATA = Path(__file__).parents[2] / "tests/data/openplx"
 
 
 def build_scene() -> None:
-    """Load the one-body cube and sphere fixtures on a static floor."""
+    """Load the one-body cube and sphere test data on a static floor."""
     start_time = perf_counter()
     floor_cfg = BoxRigidBodyCfg(
         name="floor",
@@ -27,17 +27,17 @@ def build_scene() -> None:
     floor_cfg.class_type(floor_cfg)
 
     assets = (
-        ("fixture_cube", "cube.openplx", "cube", "cube_body", (-1.5, 0.0, 1.0), (0.2, 0.5, 0.9)),
-        ("fixture_sphere", "sphere.openplx", "sphere", "sphere_body", (1.5, 0.0, 1.0), (0.9, 0.4, 0.2)),
-        # ("fixture_cube", "two_bodies.openplx", "two_bodies", "cube_body", (-1.5, 0.0, 1.0), (0.2, 0.5, 0.9)),
+        ("test_cube", "cube.openplx", "cube", "cube_body", (-1.5, 0.0, 1.0), (0.2, 0.5, 0.9)),
+        ("test_sphere", "sphere.openplx", "sphere", "sphere_body", (1.5, 0.0, 1.0), (0.9, 0.4, 0.2)),
+        # ("test_cube", "two_bodies.openplx", "two_bodies", "cube_body", (-1.5, 0.0, 1.0), (0.2, 0.5, 0.9)),
     )
     for name, filename, model_name, body_name, position, color in assets:
         cfg = OpenPlxRigidBodyCfg(
             name=name,
-            openplx_file=OPENPLX_FIXTURES / filename,
+            openplx_file=OPENPLX_TEST_DATA / filename,
             model_name=model_name,
             body_name=body_name,
-            material_name="OpenPlxFixtureMaterial",
+            material_name="OpenPlxTestMaterial",
             motion_control="dynamics",
             init_state=OpenPlxRigidBodyCfg.InitialStateCfg(pos=position),
         )
@@ -45,11 +45,11 @@ def build_scene() -> None:
         visual = agxOSG.createVisual(asset.body, root())
         agxOSG.setDiffuseColor(visual, agx.Vec4f(*color, 1.0))
 
-    print(f"Loaded {len(assets)} OpenPLX fixture bodies in {perf_counter() - start_time:.3f} s.")
+    print(f"Loaded {len(assets)} OpenPLX test-data bodies in {perf_counter() - start_time:.3f} s.")
 
 
 def setup_camera(app: agxOSG.ExampleApplication) -> None:
-    """Frame the fixture bodies and floor."""
+    """Frame the test-data bodies and floor."""
     camera = app.getCameraData()
     camera.eye = agx.Vec3(6.0, -8.0, 5.0)
     camera.center = agx.Vec3(0.0, 0.0, 0.8)

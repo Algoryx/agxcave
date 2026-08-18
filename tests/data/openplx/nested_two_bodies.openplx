@@ -1,4 +1,4 @@
-# Deliberately invalid fixture for OpenPlxRigidBody. A direct-only body count
+# Deliberately invalid test model for OpenPlxRigidBody. A direct-only body count
 # would see only cube_body and miss nested_sphere_body two assemblies below.
 
 nested_two_bodies is Physics3D.System:

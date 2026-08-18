@@ -1,4 +1,4 @@
-# Deliberately invalid fixture for OpenPlxRigidBody: loading this model adds
+# Deliberately invalid test model for OpenPlxRigidBody: loading this model adds
 # both bodies to the simulation, while the wrapper is intended to own one.
 
 two_bodies is Physics3D.System:
