@@ -22,6 +22,7 @@ GOFA_DEFAULT_JOINT_POSITIONS = {
     "joint4": 0.0,
     "joint5": 0.7853981633974483,
     "joint6": 1.5707963267948966,
+    "tool.joint_left_finger": 0.02,
 }
 
 
