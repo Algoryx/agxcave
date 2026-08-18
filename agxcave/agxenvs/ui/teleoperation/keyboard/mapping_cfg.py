@@ -1,4 +1,5 @@
 from agxcave.agxenvs.utils.configclass import MISSING, configclass
+from .keys import RESERVED_KEYS
 from .mapping import KeyboardMapping, KeyboardScalarKeyMapping
 
 
@@ -24,3 +25,9 @@ class KeyboardScalarKeyMappingCfg(KeyboardMappingCfg):
     max_value: float | None = 1
     """Clamping upper bound. Disabled if None."""
     increment: float = 0.1
+
+    def __post_init__(self):
+        # Prevent mapping reserved keys.
+        for key in RESERVED_KEYS:
+            if key in (self.key_increase, self.key_decrease):
+                raise ValueError(f"Cannot map the reserved key '{key}' for teleoperation.")

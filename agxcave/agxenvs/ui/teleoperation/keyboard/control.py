@@ -6,6 +6,7 @@ import numpy as np
 from agxPythonModules.utils.callbacks import KeyboardCallback
 
 from ..control import TeleoperationControl
+from .keys import CLOSE_KEY, TERMINATE_EPISODE_KEY, TOGGLE_HUMAN_KEY
 
 if TYPE_CHECKING:
     from .control_cfg import KeyboardControlCfg
@@ -33,15 +34,14 @@ class KeyboardControl(TeleoperationControl):
             mapping.bind_keys(mapping_name=name)
 
         # global shortcuts
-        # TODO: Prevent user from mapping reserved keys.
-        KeyboardCallback.bind(name="close_app", key="q", callback=self._on_close)
+        KeyboardCallback.bind(name="close_app", key=CLOSE_KEY, callback=self._on_close)
         KeyboardCallback.bind(
             name="toggle_human",
-            key="a",
-            callback=self._on_toggle,
+            key=TOGGLE_HUMAN_KEY,
+            callback=self._on_toggle_human,
             mode=KeyboardCallback.Mode.NATIVE,
         )
-        KeyboardCallback.bind(name="terminate_episode", key="t", callback=self._on_terminate_episode)
+        KeyboardCallback.bind(name="terminate_episode", key=TERMINATE_EPISODE_KEY, callback=self._on_terminate_episode)
 
     # ───────────────────────── public API ────────────────────────────────
     @override
@@ -60,7 +60,7 @@ class KeyboardControl(TeleoperationControl):
         if evt.down:
             self._should_close = True
 
-    def _on_toggle(self, evt) -> None:
+    def _on_toggle_human(self, evt) -> None:
         if evt.down:
             self._human_on = not self._human_on
             self.reset()  # avoid stale key states

@@ -5,7 +5,7 @@ from typing import TYPE_CHECKING, override
 
 import numpy as np
 
-from .buttons import BUTTON_NAMES, RESERVED_BUTTONS
+from .buttons import BUTTON_NAMES
 
 if TYPE_CHECKING:
     from pygame.joystick import JoystickType as PygameJoystick
@@ -88,15 +88,6 @@ class JoystickScalarHatMapping(JoystickMapping):
 
 class JoystickScalarButtonMapping(JoystickMapping):
     cfg: JoystickControlCfg.ScalarButtonMappingCfg
-
-    @override
-    def __init__(self, cfg: JoystickControlCfg.ScalarButtonMappingCfg, joystick: PygameJoystick) -> None:
-        super().__init__(cfg, joystick)
-
-        # Prevent mapping reserved buttons.
-        for button in RESERVED_BUTTONS:
-            if button in (self.cfg.button_positive, self.cfg.button_negative):
-                raise ValueError(f"Cannot map the reserved button {BUTTON_NAMES[button]} (button {button})")
 
     @property
     @override

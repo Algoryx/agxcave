@@ -1,6 +1,7 @@
 from typing import Literal
 
 from agxcave.agxenvs.utils.configclass import MISSING, configclass
+from .buttons import BUTTON_NAMES, RESERVED_BUTTONS
 from .mapping import (
     JoystickMapping,
     JoystickScalarAnalogMapping,
@@ -49,3 +50,11 @@ class JoystickScalarButtonMappingCfg(JoystickMappingCfg):
     button_positive: int = MISSING
     button_negative: int = MISSING
     magnitude: float = 1.0
+
+    def __post_init__(self):
+        # Prevent mapping reserved buttons.
+        for button in RESERVED_BUTTONS:
+            if button in (self.button_positive, self.button_negative):
+                raise ValueError(
+                    f"Cannot map the reserved button '{BUTTON_NAMES[button]}' (button {button}) for teleoperation."
+                )
