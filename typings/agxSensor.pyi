@@ -2,11 +2,16 @@ from __future__ import annotations
 
 from typing import Any
 
+import agx
+import agxSDK
+import agxTerrain
+
 def __getattr__(name: str) -> Any: ...
 
 class Environment:
     @staticmethod
-    def getOrCreate(*args: Any, **kwargs: Any) -> Environment: ...
+    def getOrCreate(simulation: agxSDK.Simulation) -> Environment: ...
+    def add(self, obj: agx.RigidBody | agxTerrain.Terrain | Lidar) -> bool: ...
     def __getattr__(self, name: str) -> Any: ...
 
 class RtOutput:

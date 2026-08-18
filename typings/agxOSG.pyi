@@ -2,13 +2,11 @@ from __future__ import annotations
 
 from typing import Any
 
+import osg
+
 def __getattr__(name: str) -> Any: ...
 
 DIFFUSE_TEXTURE: int
-
-class osg:
-    class Group:
-        def __getattr__(self, name: str) -> Any: ...
 
 class ExampleApplication:
     def __init__(self, *args: Any, **kwargs: Any) -> None: ...
@@ -24,7 +22,7 @@ class TerrainVoxelRenderer:
     def __init__(self, *args: Any, **kwargs: Any) -> None: ...
     def __getattr__(self, name: str) -> Any: ...
 
-class LidarOutputRenderer:
+class LidarOutputRenderer(osg.MatrixTransform):
     def __init__(self, *args: Any, **kwargs: Any) -> None: ...
     def __getattr__(self, name: str) -> Any: ...
 
