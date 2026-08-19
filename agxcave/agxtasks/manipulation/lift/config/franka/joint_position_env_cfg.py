@@ -38,6 +38,7 @@ class FrankaCubeLiftEnvCfg(LiftEnvCfg):
             parameters=GRIPPER_CM_PARAMS,
             friction_model=FrictionModelCfg(),
         )
+        self.scene.cube.size=(0.048, 0.048, 0.048)
         self.actions.arm_action = JointPositionActionCfg(
             asset_name="robot",
             joint_names=FRANKA_ARM_JOINTS,

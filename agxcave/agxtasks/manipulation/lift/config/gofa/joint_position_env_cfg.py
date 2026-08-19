@@ -37,6 +37,7 @@ class GoFaCubeLiftEnvCfg(LiftEnvCfg):
             parameters=GRIPPER_CM_PARAMS,
             friction_model=FrictionModelCfg(),
         )
+        self.scene.cube.size = (0.018, 0.018, 0.018)
         self.actions.arm_action = JointPositionActionCfg(
             asset_name="robot",
             joint_names=GOFA_ARM_JOINTS,
