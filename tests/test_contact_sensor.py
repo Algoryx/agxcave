@@ -50,9 +50,7 @@ def test_contact_sensor_reports_multiple_bodies_in_configured_order(simulation):
     left_foot = _add_sphere(simulation, "test_robot.left_foot", (-2.0, 0.0, 0.7), radius=0.25)
     right_foot = _add_sphere(simulation, "test_robot.right_foot", (2.0, 0.0, 0.7), radius=0.25)
 
-    sensor = ContactSensor(
-        ContactSensorCfg(model_name="test_robot", body_names=("left_foot", "right_foot"))
-    )
+    sensor = ContactSensor(ContactSensorCfg(model_name="test_robot", body_names=("left_foot", "right_foot")))
 
     for _ in range(10):
         simulation.stepForward()
