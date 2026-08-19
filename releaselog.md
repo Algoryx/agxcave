@@ -1,5 +1,9 @@
 # Releases
 
+0.1.17-SNAPSHOT:
+  - Add OpenPLX rigid-body, and WARA assets (see assets/wara_assets).
+  - Add Git LFS support.
+
 0.1.16:
   - Add interactive command control to play
   - Fixed terrain heightfield orientation by writing NumPy height data in Fortran order to match AGX’s indexing convention.
