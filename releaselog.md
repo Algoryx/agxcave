@@ -1,12 +1,14 @@
 # Releases
 
-0.1.17-SNAPSHOT:
+0.1.18-SNAPSHOT:
+  - Commandline arguments are consistently using hyphens instead of underscore. E.g `--num_episodes` is now `--num-episodes`.
+
+0.1.17:
   - Add OpenPLX rigid-body, and WARA assets (see assets/wara_assets).
   - Add Git LFS support.
   - Add ContactSensor reporting signed world-frame net contact forces for configured bodies in ContactSensorCfg.
   - Add support for loading non-AGX skyboxes, i.e. specify directory to load from
   - Add ignored local only directory, for developers' private files
-  - Commandline arguments are consistently using hyphens instead of underscore. E.g `--num_episodes` is now `--num-episodes`.
 
 0.1.16:
   - Add interactive command control to play
