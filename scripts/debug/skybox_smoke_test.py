@@ -8,9 +8,7 @@ Created to sanity-check if the skybox can be loaded correctly behind objects.
 from agxPythonModules.utils.environment import init_app
 
 from agxcave.agxenvs.assets.rigid_body_cfg import BoxRigidBodyCfg
-from agxcave.agxenvs.scene.scene_decorator import SceneDecorator
-from agxcave.agxenvs.scene.scene_decorator_cfg import SceneDecoratorCfg
-from agxcave.agxenvs.scene.sky_box_cfg import SkyBoxCfg
+from agxcave.agxenvs.scene import SceneDecoratorCfg, SkyBoxCfg
 
 
 def build_scene():
@@ -27,7 +25,7 @@ def build_scene():
             file_type=".dds",
         ),
     )
-    SceneDecorator(scene_decorator_cfg)
+    scene_decorator_cfg.class_type(scene_decorator_cfg)
 
 
 if __name__ == "__main__":
