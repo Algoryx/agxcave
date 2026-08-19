@@ -12,6 +12,7 @@ from agxcave.agxenvs.assets.asset_base import AssetBase
 if TYPE_CHECKING:
     from .rigid_body_collection_cfg import RigidBodyCollectionCfg
     from .rigid_body import RigidBody
+    from .rigid_body_cfg import RigidBodyCfg
 
 logger = logging.getLogger(__name__)
 
@@ -29,11 +30,13 @@ class RigidBodyCollection(AssetBase):
         self.assets = {}
         self.bodies = {}
 
+        # Derived collections may populate ``cfg.rigid_bodies`` before calling
+        # this method. Each entry is the concrete configuration for one body.
         for name, body_cfg in self.cfg.rigid_bodies.items():
             cfg = body_cfg.copy()
             if cfg.name is None:
                 cfg.name = name
-            asset = cfg.class_type(cfg)
+            asset = self._create_asset(cfg)
             self.assets[name] = asset
             self.bodies[name] = asset.body
             self._assembly.add(asset.body)
@@ -41,6 +44,10 @@ class RigidBodyCollection(AssetBase):
         simulation().add(self._assembly)
         # TODO Remove
         self._body = None
+
+    def _create_asset(self, cfg: "RigidBodyCfg") -> "RigidBody":
+        """Create one body asset from its configuration."""
+        return cfg.class_type(cfg)
 
     def _create_visual(self) -> None:
         # Visuals are created by each rigid body asset itself.

@@ -19,8 +19,8 @@ if TYPE_CHECKING:
     from agxcave.agxenvs.assets.wood_logs.log_pile_cfg import LogPileCfg, WoodLogCfg
 
 
-class Pile(RigidBodyCollection):
-    """Pile base class"""
+class LogPile(RigidBodyCollection):
+    """Collection with the log-specific pile behaviour used by the forwarder tasks."""
 
     cfg: LogPileCfg
     logs_dict: dict[str, Log] | None
@@ -78,7 +78,7 @@ class Pile(RigidBodyCollection):
 
     @classmethod
     def from_list(cls, log_list):
-        """Return a Pile from a list of logs (spawns new logs with same properties)."""
+        """Return a LogPile from a list of logs (spawns new logs with same properties)."""
         if not log_list:
             raise ValueError("from_list requires at least one log.")
 
@@ -289,8 +289,8 @@ class Pile(RigidBodyCollection):
         return np.mean(speeds)
 
 
-class SinglePile(Pile):
-    """'Pile' of single log"""
+class SingleLogPile(LogPile):
+    """Pile containing a single log."""
 
     def __init__(self, **kwargs):
         # Run parent init
@@ -298,8 +298,8 @@ class SinglePile(Pile):
         self.num_logs = 1
 
 
-class MultiPile(Pile):
-    """Test pile of multiple logs
+class MultiLogPile(LogPile):
+    """Test pile of multiple logs.
 
     Args:
       num_logs: (int) Number of logs,
@@ -319,14 +319,14 @@ class MultiPile(Pile):
 
 
 PILES = {
-    "single": SinglePile,
-    "multi": MultiPile,
+    "single": SingleLogPile,
+    "multi": MultiLogPile,
 }
 
 # Mapping between log-types and integers
 PILE_TYPES = {
-    SinglePile: 0,
-    MultiPile: 1,
+    SingleLogPile: 0,
+    MultiLogPile: 1,
 }
 
 # Inverse map
@@ -382,7 +382,7 @@ def build_scene():
 
     # Read and set up pile of logs
     pile_cfg = LogPileCfg(num_logs=5, wood_log_cfg=WoodLogCfg(class_type=SquareLog, diameter=0.4, length=5.5))
-    log_pile = Pile(pile_cfg)
+    log_pile = LogPile(pile_cfg)
     log_pile.reset()
 
     # Fix near and far plane of camera to remove some flickering

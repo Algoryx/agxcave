@@ -129,6 +129,30 @@ class RigidBody(AssetBase, ABC):
         self._body.setVelocity(agx.Vec3(*self.cfg.init_state.lin_vel))
         self._body.setAngularVelocity(agx.Vec3(*self.cfg.init_state.ang_vel))
 
+    def clone(self, cfg: RigidBodyCfg) -> RigidBody:
+        """Create an independent body with shared render data from this body."""
+        # Bypass normal construction so the source geometry is not rebuilt.
+        clone = object.__new__(type(self))
+        # Compensate for AssetBase.__init__ being bypassed above.
+        clone.sim = self.sim
+        clone.cfg = cfg
+        # Copy subclass state needed before the clone's visual is created.
+        clone._initialize_clone_from(self)
+        # A shallow AGX clone shares the source body's render data.
+        # Then apply this clone's name, state, motion control, and material.
+        clone._initialize_body(self._body.clone(True))
+        # Add both the body and its geometries to the same simulation as the source.
+        clone.sim.add(clone._body, True)
+        # The body clone needs its own scene-graph node.
+        clone._create_clone_visual()
+        return clone
+
+    def _initialize_clone_from(self, source: RigidBody) -> None:
+        """Copy subclass state required before the clone visual is created."""
+
+    def _create_clone_visual(self) -> None:
+        self._create_visual()
+
     def reset_relaxation_status(self) -> ResetRelaxationStatus:
         default_body_name = self._body.getName()
         body_cfgs = self.cfg.relaxation.bodies or (RelaxedBodyCfg(body=default_body_name),)
@@ -160,6 +184,8 @@ class OpenPlxRigidBody(RigidBody):
     def _initialize_impl(self) -> None:
         self.cfg.validate()
         self._initialize_body(self._load_body())
+        # OpenPLX creates visual nodes only for its file-defined geometry.
+        self._visual_geometry_indices = self._find_visual_geometry_indices()
 
     def _build_geometry(self) -> agxCollide.Geometry:
         raise RuntimeError("OpenPlxRigidBody geometry is loaded from OpenPLX.")
@@ -173,12 +199,12 @@ class OpenPlxRigidBody(RigidBody):
 
         cfg = self.cfg
         options = agxOpenPLX.OptParams().withModelName(cfg.model_name)
-        openplx_result = application().loadOpenPlxFile(
+        self._openplx_result = application().loadOpenPlxFile(
             str(cfg.openplx_file),
             root(),
             options,
         )
-        assembly = openplx_result.assembly().get()
+        assembly = self._openplx_result.assembly().get()
 
         # Make sure there is exactly one rigidbody in the model
         bodies = collect_bodies(assembly)
@@ -202,6 +228,26 @@ class OpenPlxRigidBody(RigidBody):
         # But at least visualize cm-frame
         if self.cfg.cm_frame_visual:
             agxOSG.createAxes(self._body, self._body.getCmFrame().getLocalMatrix(), root(), 1)
+
+    def _initialize_clone_from(self, source: OpenPlxRigidBody) -> None:
+        """Reuse visual geometry indices; AGX clones preserve geometry order."""
+        self._visual_geometry_indices = source._visual_geometry_indices
+
+    def _create_clone_visual(self) -> None:
+        geometries = list(self._body.getGeometries())
+        # Do not create visuals for collision-only geometries.
+        for index in self._visual_geometry_indices:
+            agxOSG.createVisual(geometries[index], root())
+        if self.cfg.cm_frame_visual:
+            agxOSG.createAxes(self._body, self._body.getCmFrame().getLocalMatrix(), root(), 1)
+
+    def _find_visual_geometry_indices(self) -> tuple[int, ...]:
+        """Return body geometries for which OpenPLX created an OSG visual."""
+        return tuple(
+            index
+            for index, geometry in enumerate(self._body.getGeometries())
+            if len(agxOSG.findGeometryNodes(geometry, root())) > 0
+        )
 
 
 class BoxRigidBody(RigidBody):

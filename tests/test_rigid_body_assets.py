@@ -1,4 +1,6 @@
 import os
+import math
+
 import pytest
 
 from agxcave.agxenvs.assets.rigid_body_cfg import (
@@ -16,6 +18,8 @@ from agxcave.agxenvs.assets.rigid_body import (
     MeshRigidBody,
 )
 from agxcave.agxenvs.assets.rigid_body_collection_cfg import RigidBodyCollectionCfg, RigidBodyCollection
+from agxcave.agxenvs.assets.pile import Pile
+from agxcave.agxenvs.assets.pile_cfg import PileCfg
 from agxcave.agxenvs.assets.brick_wall.brick_wall import BrickWall
 from agxcave.agxenvs.assets.brick_wall.brick_wall_cfg import BrickWallCfg
 from agxcave.agxenvs.assets.wood_logs.log_pile_cfg import WoodLogCfg
@@ -120,6 +124,54 @@ def test_sphere_rigid_body_creation(application):
     assert len(asset.body.getGeometries()) == 1  # type: ignore
 
 
+def test_rigid_body_clone_copies_body_state_and_material(application):
+    source = SphereRigidBody(
+        SphereRigidBodyCfg(
+            name="source",
+            radius=0.1,
+            material_name="CloneMaterial",
+            density=750.0,
+            motion_control="kinematics",
+            init_state=SphereRigidBodyCfg.InitialStateCfg(
+                pos=(1.0, 2.0, 3.0),
+                rot=(0.0, 0.0, math.sqrt(0.5), math.sqrt(0.5)),
+                lin_vel=(0.1, 0.2, 0.3),
+                ang_vel=(0.4, 0.5, 0.6),
+            ),
+        )
+    )
+    clone = source.clone(
+        SphereRigidBodyCfg(
+            name="clone",
+            radius=0.1,
+            material_name="CloneMaterial",
+            density=750.0,
+            motion_control="kinematics",
+            init_state=SphereRigidBodyCfg.InitialStateCfg(
+                pos=(-1.0, -2.0, -3.0),
+                lin_vel=(-0.1, -0.2, -0.3),
+                ang_vel=(-0.4, -0.5, -0.6),
+            ),
+        )
+    )
+
+    assert clone.body is not source.body
+    assert clone.body.getName() == "clone"
+    assert clone.body.getMotionControl() == agx.RigidBody.KINEMATICS
+    assert tuple(clone.body.getPosition()) == pytest.approx((-1.0, -2.0, -3.0))
+    assert tuple(clone.body.getRotation()) == pytest.approx((0.0, 0.0, 0.0, 1.0))
+    assert tuple(clone.body.getVelocity()) == pytest.approx((-0.1, -0.2, -0.3))
+    assert tuple(clone.body.getAngularVelocity()) == pytest.approx((-0.4, -0.5, -0.6))
+    assert len(clone.body.getGeometries()) == len(source.body.getGeometries())  # type: ignore
+    assert clone.body.getMassProperties().getMass() == pytest.approx(source.body.getMassProperties().getMass())
+
+    source_geometry = next(iter(source.body.getGeometries()))
+    clone_geometry = next(iter(clone.body.getGeometries()))
+    assert clone_geometry.getEnableCollisions() == source_geometry.getEnableCollisions()
+    assert clone_geometry.getMaterial().getName() == source_geometry.getMaterial().getName()
+    assert clone.get_material("CloneMaterial").getBulkMaterial().getDensity() == pytest.approx(750.0)
+
+
 def test_cylinder_rigid_body_creation(application):
     cfg = CylinderRigidBodyCfg(
         name="cylinder",
@@ -189,6 +241,97 @@ def test_rigid_body_collection_creation(application):
 
     with pytest.raises(TypeError):
         collection.get_material()
+
+
+def test_pile_spawns_clipped_positions_in_its_rotated_local_frame(application):
+    half_sqrt = math.sqrt(0.5)
+    cfg = PileCfg(
+        object_cfg=SphereRigidBodyCfg(name="part", radius=0.1),
+        num_objects=2,
+        init_state=PileCfg.InitialStateCfg(
+            pos=(1.0, 2.0, 3.0),
+            rot=(0.0, 0.0, half_sqrt, half_sqrt),
+        ),
+        sigma_pos=(10.0, 10.0, 10.0),
+        position_bounds=((1.0, 1.0), (0.0, 0.0), (0.0, 0.0)),
+    )
+
+    pile = Pile(cfg)
+
+    assert set(pile.bodies) == {"part_000", "part_001"}
+    for body in pile.bodies.values():
+        assert tuple(body.getPosition()) == pytest.approx((1.0, 3.0, 3.0))
+
+    pile.reset()
+    for body in pile.bodies.values():
+        assert tuple(body.getPosition()) == pytest.approx((1.0, 3.0, 3.0))
+
+
+def test_pile_applies_object_rotation_in_its_rotated_local_frame(application):
+    half_sqrt = math.sqrt(0.5)
+    pile = Pile(
+        PileCfg(
+            object_cfg=SphereRigidBodyCfg(name="part", radius=0.1),
+            init_state=PileCfg.InitialStateCfg(rot=(0.0, 0.0, half_sqrt, half_sqrt)),
+            object_rot=(0.0, 0.0, half_sqrt, half_sqrt),
+        )
+    )
+
+    rotated_x_axis = pile.bodies["part_000"].getRotation() * agx.Vec3(1.0, 0.0, 0.0)
+    assert tuple(rotated_x_axis) == pytest.approx((-1.0, 0.0, 0.0))
+
+
+def test_pile_cfg_rejects_invalid_sampling_parameters():
+    body_cfg = SphereRigidBodyCfg(radius=0.1)
+
+    with pytest.raises(ValueError, match="num_objects"):
+        PileCfg(object_cfg=body_cfg, num_objects=0).validate()
+
+    with pytest.raises(ValueError, match="sigma_pos"):
+        PileCfg(object_cfg=body_cfg, sigma_pos=(0.0, -0.1, 0.0)).validate()
+
+    with pytest.raises(ValueError, match="object_rot"):
+        PileCfg(object_cfg=body_cfg, object_rot=(0.0, 0.0, 0.0)).validate()
+
+    with pytest.raises(ValueError, match="position_bounds"):
+        PileCfg(
+            object_cfg=body_cfg,
+            position_bounds=((1.0, 0.0), (0.0, 1.0), (0.0, 1.0)),
+        ).validate()
+
+
+def test_pile_resamples_object_poses_on_reset(application, monkeypatch):
+    samples = iter(
+        (
+            (0.0, 0.0, 0.0),
+            (0.0, 0.0, 0.0),
+            (0.2, 0.0, 0.0),
+            (0.0, 0.0, 0.0),
+        )
+    )
+    monkeypatch.setattr("agxcave.agxenvs.assets.pile.np.random.normal", lambda *_: next(samples))
+    pile = Pile(PileCfg(object_cfg=SphereRigidBodyCfg(radius=0.1)))
+
+    pile.reset()
+
+    assert tuple(pile.bodies["object_000"].getPosition()) == pytest.approx((0.2, 0.0, 0.0))
+
+
+def test_pile_clones_the_first_body_for_additional_objects(application, monkeypatch):
+    clone_calls = 0
+    original_clone = SphereRigidBody.clone
+
+    def count_clone(self, cfg):
+        nonlocal clone_calls
+        clone_calls += 1
+        return original_clone(self, cfg)
+
+    monkeypatch.setattr(SphereRigidBody, "clone", count_clone)
+
+    pile = Pile(PileCfg(object_cfg=SphereRigidBodyCfg(radius=0.1), num_objects=3))
+
+    assert clone_calls == 2
+    assert len({id(body) for body in pile.bodies.values()}) == 3
 
 
 def test_log_motion_control_helpers(application):
