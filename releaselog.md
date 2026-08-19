@@ -5,6 +5,7 @@
   - Add Git LFS support.
   - Add ContactSensor reporting signed world-frame net contact forces for configured bodies in ContactSensorCfg.
   - Add support for loading non-AGX skyboxes, i.e. specify directory to load from
+  - Commandline arguments are consistently using hyphens instead of underscore. E.g.
 
 
 0.1.16:
@@ -124,7 +125,7 @@
       ```
     - You must use the namespace syntax when referring to tasks, See [Getting started](docs/getting_started.md) for info, e.g.
       ```bash
-      uv run agxcave random-agent agxcave/Rock-Capturing-v0 --num-episodes 3
+      uv run agxcave random-agent agxcave/Rock-Capturing-v0 --num_episodes 3
       ```
   - linting and formatting is now done with ruff, see [Developer Guidelines](docs/developer_guidelines.md) for info
   - Support for using uv - the much faster pip alternative. See [Getting started](docs/getting_started.md) for info.
