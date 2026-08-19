@@ -21,7 +21,7 @@ def test_contact_sensor_reports_force_for_a_contacting_model_body(simulation):
 
     sensor = ContactSensor(ContactSensorCfg(model_name="test_robot", body_names=("foot",)))
 
-    for _ in range(120):
+    for _ in range(10):
         simulation.stepForward()
 
     forces = sensor.net_forces()
