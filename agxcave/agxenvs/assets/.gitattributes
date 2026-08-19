@@ -1,0 +1,2 @@
+wara_assets/**/*.png filter=lfs diff=lfs merge=lfs -text
+wara_assets/**/*.obj filter=lfs diff=lfs merge=lfs -text
