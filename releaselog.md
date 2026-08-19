@@ -1,14 +1,22 @@
 # Releases
-0.1.16-SNAPSHOT:
+
+0.1.17-SNAPSHOT:
+  - Add OpenPLX rigid-body, and WARA assets.
+  - Add Git LFS support for repository assets.
+
+0.1.16:
+  - Add interactive command control to play
+  - Fixed terrain heightfield orientation by writing NumPy height data in Fortran order to match AGX’s indexing convention.
+  - Refactored the terrain API around configurable heightfield sources and recipes, including generated and NPZ-backed heightfields.
   - Add Gofa asset with lift task
   - Add support for multiple named kinematic chains on an articulation
+  - Add Unitree H1 asset
   - Add Unitree G1 asset
   - Make `HeightScanner` rely on a `heightfield` geometry directly instead of discovering terrain through the scene or terrain wrappers.
   - Fix reset behaviour for `IdealPDJointController`: target init at current joint position with zero velocity and ff effort.
   - Add support for skybox in `SceneDecorator`
   - Add terrain abstraction split between base, deformable, and rigid terrain implementations
-  - Add OpenPLX rigid-body, and WARA assets.
-  - Add Git LFS support for repository assets.
+  - Compatible with AGX 2.42.1.1
 
 0.1.15:
   - Make articulations robot-generic.
