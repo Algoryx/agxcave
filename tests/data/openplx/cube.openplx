@@ -1,0 +1,7 @@
+# Minimal one-body OpenPLX test model for OpenPlxRigidBody tests.
+
+cube is Physics3D.System:
+    cube_body is Physics3D.Bodies.RigidBody:
+        geometry is Physics3D.Geometries.Box:
+            size: {2.0, 2.0, 2.0}
+        inertia.mass: 1.0
