@@ -47,6 +47,8 @@ GoFaNoTool is gofa_basic.gofa:
         links: []
         mate: joint_6
 
+    with GoFaActuatorLimits
+
     signal_interface is Physics.Signals.SignalInterface:
         enable: true
         # ----------- output signals ------------
@@ -141,3 +143,34 @@ trait GoFaPositionControl:
         joint4_input is Physics.Signals.Input: joint4.actuator.target_angle_input
         joint5_input is Physics.Signals.Input: joint5.actuator.target_angle_input
         joint6_input is Physics.Signals.Input: joint6.actuator.target_angle_input
+
+
+trait GoFaActuatorLimits:
+    # NOTE: These effort limits are taken from the Franka Panda,
+    # and are thus only temporary placeholders for the GoFa's real limits.
+    DEFAULT_EFFORT_LIMIT_HIGH is Real: 87
+    DEFAULT_EFFORT_LIMIT_LOW is Real: 12
+    joint1:
+        actuator:
+            min_effort: -DEFAULT_EFFORT_LIMIT_HIGH
+            max_effort: DEFAULT_EFFORT_LIMIT_HIGH
+    joint2:
+        actuator:
+            min_effort: -DEFAULT_EFFORT_LIMIT_HIGH
+            max_effort: DEFAULT_EFFORT_LIMIT_HIGH
+    joint3:
+        actuator:
+            min_effort: -DEFAULT_EFFORT_LIMIT_HIGH
+            max_effort: DEFAULT_EFFORT_LIMIT_HIGH
+    joint4:
+        actuator:
+            min_effort: -DEFAULT_EFFORT_LIMIT_LOW
+            max_effort: DEFAULT_EFFORT_LIMIT_LOW
+    joint5:
+        actuator:
+            min_effort: -DEFAULT_EFFORT_LIMIT_LOW
+            max_effort: DEFAULT_EFFORT_LIMIT_LOW
+    joint6:
+        actuator:
+            min_effort: -DEFAULT_EFFORT_LIMIT_LOW
+            max_effort: DEFAULT_EFFORT_LIMIT_LOW
