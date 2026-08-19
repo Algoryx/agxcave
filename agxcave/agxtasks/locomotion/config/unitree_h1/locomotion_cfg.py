@@ -77,7 +77,7 @@ class SceneCfg(InteractiveSceneCfg):
     )
 
     contact_sensor = ContactSensorCfg(
-        asset_name="robot",
+        model_name=UNITREE_H1_CFG.model_name,
         body_names=UNITREE_H1_BODY_NAMES,
     )
 
