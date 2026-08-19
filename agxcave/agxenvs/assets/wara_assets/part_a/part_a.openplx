@@ -1,3 +1,4 @@
+# Created by blender-openplx exporter
 import @"part_a.obj" as ExportedMeshes.part_a.Root
 
 const outside is Visuals.Materials.Material:
