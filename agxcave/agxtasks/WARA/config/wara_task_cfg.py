@@ -70,7 +70,7 @@ class ObjectTableSceneCfg(InteractiveSceneCfg):
         ),
     )
 
-    wara_assets = Path(__file__).resolve().parents[5] / "agxenvs/assets/wara_assets"
+    wara_assets = Path(__file__).resolve().parents[3] / "agxenvs/assets/wara_assets"
     cube_container = OpenPlxRigidBodyCfg(
         name="cube_container",
         openplx_file=wara_assets / "box_a_001/box_a_001.openplx",
@@ -126,45 +126,52 @@ class ObjectTableSceneCfg(InteractiveSceneCfg):
             ),
         }
     )
-    # cube = BoxRigidBodyCfg(  # TODO: update when new assets are available
-    #     name="cube",
-    #     size=(0.048, 0.048, 0.048),
-    #     material_name="BoxMaterial",
-    #     density=1000.0,
-    #     color=(0.8, 0.2, 0.2),
-    #     cm_frame_visual=False,
-    #     motion_control="dynamics",
-    #     init_state=BoxRigidBodyCfg.InitialStateCfg(
-    #         pos=(0.5, 0.0, 0.055),
-    #         rot=(0.0, 0.0, 0.0, 1.0),
-    #     ),
-    # )
 
     # ----- Contact Materials -----
-    # cube_table_cm = ContactMaterialCfg(
-    #     entity1=AssetMaterialRef(asset_name="cube", material_name="BoxMaterial"),
-    #     entity2=AssetMaterialRef(asset_name="table", material_name="TableMaterial"),
-    #     mode="create",
-    #     parameters=ContactMaterialParametersCfg(
-    #         restitution=0.0,
-    #         friction_coefficient=1.0,
-    #     ),
-    #     friction_model=FrictionModelCfg(),
-    # )
-    # left_finger_cube_cm: ContactMaterialCfg = ContactMaterialCfg(  # TODO: update these when new assets are available
-    #     entity1=AssetMaterialRef(asset_name="robot", material_name="GoFaFingerMaterial"),
-    #     entity2=AssetMaterialRef(asset_name="cube", material_name="BoxMaterial"),
-    #     mode="create",
-    #     parameters=GRIPPER_CM_PARAMS,
-    #     friction_model=FrictionModelCfg(),
-    # )
-    # right_finger_cube_cm: ContactMaterialCfg = ContactMaterialCfg(
-    #     entity1=AssetMaterialRef(asset_name="robot", material_name="GoFaFingerMaterial"),
-    #     entity2=AssetMaterialRef(asset_name="cube", material_name="BoxMaterial"),
-    #     mode="create",
-    #     parameters=GRIPPER_CM_PARAMS,
-    #     friction_model=FrictionModelCfg(),
-    # )
+    parts_table_cm = ContactMaterialCfg(
+        entity1=AssetMaterialRef(asset_name="parts_collection", material_name="LoosePartsMaterial"),
+        entity2=AssetMaterialRef(asset_name="table", material_name="TableMaterial"),
+        mode="create",
+        parameters=ContactMaterialParametersCfg(
+            restitution=0.0,
+            friction_coefficient=1.0,
+        ),
+        friction_model=FrictionModelCfg(),
+    )
+    box_table_cm = ContactMaterialCfg(
+        entity1=AssetMaterialRef(asset_name="cube_container", material_name="BoxMaterial"),
+        entity2=AssetMaterialRef(asset_name="table", material_name="TableMaterial"),
+        mode="create",
+        parameters=ContactMaterialParametersCfg(
+            restitution=0.0,
+            friction_coefficient=1.0,
+        ),
+        friction_model=FrictionModelCfg(),
+    )
+    box_parts_cm = ContactMaterialCfg(
+        entity1=AssetMaterialRef(asset_name="cube_container", material_name="BoxMaterial"),
+        entity2=AssetMaterialRef(asset_name="parts_collection", material_name="LoosePartsMaterial"),
+        mode="create",
+        parameters=ContactMaterialParametersCfg(
+            restitution=0.0,
+            friction_coefficient=1.0,
+        ),
+        friction_model=FrictionModelCfg(),
+    )
+    finger_box_cm: ContactMaterialCfg = ContactMaterialCfg(
+        entity1=AssetMaterialRef(asset_name="robot", material_name="GoFaFingerMaterial"),
+        entity2=AssetMaterialRef(asset_name="cube", material_name="BoxMaterial"),
+        mode="create",
+        parameters=GRIPPER_CM_PARAMS,
+        friction_model=FrictionModelCfg(),
+    )
+    finger_parts_cm: ContactMaterialCfg = ContactMaterialCfg(
+        entity1=AssetMaterialRef(asset_name="robot", material_name="GoFaFingerMaterial"),
+        entity2=AssetMaterialRef(asset_name="parts_collection", material_name="LoosePartsMaterial"),
+        mode="create",
+        parameters=GRIPPER_CM_PARAMS,
+        friction_model=FrictionModelCfg(),
+    )
 
     # ----- Cameras ------
     fixed_camera_behind = CameraSensorCfg(
@@ -204,7 +211,7 @@ class ObjectTableSceneCfg(InteractiveSceneCfg):
         width=244,
         height=244,
         fovy=80.0,
-        near=0.1,
+        near=0.001,
         far=600.0,
         depth_camera=False,
         eye_relative=(0.0, 0.0, 0.0),
@@ -213,10 +220,11 @@ class ObjectTableSceneCfg(InteractiveSceneCfg):
     )
 
     # ---- Visuals ----
+    skybox_path=Path(__file__).resolve().parents[1] / "volvo_workshop"
     scene_decorator = SceneDecoratorCfg(
         sky_box=SkyBoxCfg(
             image_name="workshop_",
-            directory="agxcave/agxtasks/WARA/volvo_workshop",
+            directory=skybox_path,
             file_type=".png",
             size=500,
         ),
