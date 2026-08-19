@@ -1,0 +1,9 @@
+from __future__ import annotations
+
+from typing import Any
+
+import agxCollide
+
+def __getattr__(name: str) -> Any: ...
+def createTrimesh(*args: Any, **kwargs: Any) -> agxCollide.Trimesh: ...
+def createRenderData(*args: Any, **kwargs: Any) -> agxCollide.RenderData: ...
