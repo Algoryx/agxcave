@@ -1,5 +1,7 @@
+from pathlib import Path
+
 from agxcave.agxenvs import ManagerBasedEnvCfg
-from agxcave.agxenvs.assets import ArticulationCfg
+from agxcave.agxenvs.assets import ArticulationCfg, OpenPlxRigidBodyCfg, RigidBodyCollectionCfg
 from agxcave.agxenvs.assets.GoFa.gofa import GOFA_WIDE_GRIPPER_CFG
 from agxcave.agxenvs.assets.rigid_body_cfg import BoxRigidBodyCfg
 from agxcave.agxenvs.common import ViewerCfg
@@ -46,7 +48,8 @@ GOFA_ARM_JOINTS = (
 )
 
 GOFA_ARM_DEFAULTS = {
-    joint_name: GOFA_WIDE_GRIPPER_CFG.init_state.joint_pos[joint_name] for joint_name in GOFA_ARM_JOINTS # type: ignore
+    joint_name: GOFA_WIDE_GRIPPER_CFG.init_state.joint_pos[joint_name]
+    for joint_name in GOFA_ARM_JOINTS  # type: ignore
 }
 
 
@@ -66,45 +69,102 @@ class ObjectTableSceneCfg(InteractiveSceneCfg):
             rot=(0.0, 0.0, 0.70710678, 0.70710678),
         ),
     )
-    cube = BoxRigidBodyCfg(  # TODO: update when new assets are available
-        name="cube",
-        size=(0.048, 0.048, 0.048),
+
+    wara_assets = Path(__file__).resolve().parents[5] / "agxenvs/assets/wara_assets"
+    cube_container = OpenPlxRigidBodyCfg(
+        name="cube_container",
+        openplx_file=wara_assets / "box_a_001/box_a_001.openplx",
+        model_name="box_a_001",
+        body_name="box_a_001",
         material_name="BoxMaterial",
-        density=1000.0,
-        color=(0.8, 0.2, 0.2),
-        cm_frame_visual=False,
         motion_control="dynamics",
-        init_state=BoxRigidBodyCfg.InitialStateCfg(
-            pos=(0.5, 0.0, 0.055),
+        init_state=OpenPlxRigidBodyCfg.InitialStateCfg(pos=(0.5, -0.25, 0.0)),
+    )
+    parts_container = OpenPlxRigidBodyCfg(
+        name="parts_container",
+        openplx_file=wara_assets / "box_a_001/box_a_001.openplx",
+        model_name="box_a_001",
+        body_name="box_a_001",
+        material_name="BoxMaterial",
+        motion_control="dynamics",
+        init_state=OpenPlxRigidBodyCfg.InitialStateCfg(pos=(0.5, 0.25, 0.0)),
+    )
+    cube = OpenPlxRigidBodyCfg(
+        name="cube",
+        openplx_file=wara_assets / "part_a.004/part_a.004.openplx",
+        model_name="part_a_004",
+        body_name="part_a_004",
+        material_name="BoxMaterial",
+        motion_control="dynamics",
+        init_state=OpenPlxRigidBodyCfg.InitialStateCfg(
+            pos=(0.5, -0.25, 0.08),
             rot=(0.0, 0.0, 0.0, 1.0),
         ),
     )
+    parts_collection = RigidBodyCollectionCfg(
+        rigid_bodies={
+            "part_b_0": OpenPlxRigidBodyCfg(
+                openplx_file=wara_assets / "part_b.002/part_b.002.openplx",
+                model_name="part_b_002",
+                body_name="part_b_002",
+                material_name="LoosePartsMaterial",
+                init_state=OpenPlxRigidBodyCfg.InitialStateCfg(pos=(0.46, 0.22, 0.08)),
+            ),
+            "part_b_1": OpenPlxRigidBodyCfg(
+                openplx_file=wara_assets / "part_b.002/part_b.002.openplx",
+                model_name="part_b_002",
+                body_name="part_b_002",
+                material_name="LoosePartsMaterial",
+                init_state=OpenPlxRigidBodyCfg.InitialStateCfg(pos=(0.54, 0.22, 0.08)),
+            ),
+            "part_b_2": OpenPlxRigidBodyCfg(
+                openplx_file=wara_assets / "part_b.002/part_b.002.openplx",
+                model_name="part_b_002",
+                body_name="part_b_002",
+                material_name="LoosePartsMaterial",
+                init_state=OpenPlxRigidBodyCfg.InitialStateCfg(pos=(0.50, 0.29, 0.11)),
+            ),
+        }
+    )
+    # cube = BoxRigidBodyCfg(  # TODO: update when new assets are available
+    #     name="cube",
+    #     size=(0.048, 0.048, 0.048),
+    #     material_name="BoxMaterial",
+    #     density=1000.0,
+    #     color=(0.8, 0.2, 0.2),
+    #     cm_frame_visual=False,
+    #     motion_control="dynamics",
+    #     init_state=BoxRigidBodyCfg.InitialStateCfg(
+    #         pos=(0.5, 0.0, 0.055),
+    #         rot=(0.0, 0.0, 0.0, 1.0),
+    #     ),
+    # )
 
     # ----- Contact Materials -----
-    cube_table_cm = ContactMaterialCfg(
-        entity1=AssetMaterialRef(asset_name="cube", material_name="BoxMaterial"),
-        entity2=AssetMaterialRef(asset_name="table", material_name="TableMaterial"),
-        mode="create",
-        parameters=ContactMaterialParametersCfg(
-            restitution=0.0,
-            friction_coefficient=1.0,
-        ),
-        friction_model=FrictionModelCfg(),
-    )
-    left_finger_cube_cm: ContactMaterialCfg = ContactMaterialCfg(  # TODO: update these when new assets are available
-        entity1=AssetMaterialRef(asset_name="robot", material_name="GoFaFingerMaterial"),
-        entity2=AssetMaterialRef(asset_name="cube", material_name="BoxMaterial"),
-        mode="create",
-        parameters=GRIPPER_CM_PARAMS,
-        friction_model=FrictionModelCfg(),
-    )
-    right_finger_cube_cm: ContactMaterialCfg = ContactMaterialCfg(
-        entity1=AssetMaterialRef(asset_name="robot", material_name="GoFaFingerMaterial"),
-        entity2=AssetMaterialRef(asset_name="cube", material_name="BoxMaterial"),
-        mode="create",
-        parameters=GRIPPER_CM_PARAMS,
-        friction_model=FrictionModelCfg(),
-    )
+    # cube_table_cm = ContactMaterialCfg(
+    #     entity1=AssetMaterialRef(asset_name="cube", material_name="BoxMaterial"),
+    #     entity2=AssetMaterialRef(asset_name="table", material_name="TableMaterial"),
+    #     mode="create",
+    #     parameters=ContactMaterialParametersCfg(
+    #         restitution=0.0,
+    #         friction_coefficient=1.0,
+    #     ),
+    #     friction_model=FrictionModelCfg(),
+    # )
+    # left_finger_cube_cm: ContactMaterialCfg = ContactMaterialCfg(  # TODO: update these when new assets are available
+    #     entity1=AssetMaterialRef(asset_name="robot", material_name="GoFaFingerMaterial"),
+    #     entity2=AssetMaterialRef(asset_name="cube", material_name="BoxMaterial"),
+    #     mode="create",
+    #     parameters=GRIPPER_CM_PARAMS,
+    #     friction_model=FrictionModelCfg(),
+    # )
+    # right_finger_cube_cm: ContactMaterialCfg = ContactMaterialCfg(
+    #     entity1=AssetMaterialRef(asset_name="robot", material_name="GoFaFingerMaterial"),
+    #     entity2=AssetMaterialRef(asset_name="cube", material_name="BoxMaterial"),
+    #     mode="create",
+    #     parameters=GRIPPER_CM_PARAMS,
+    #     friction_model=FrictionModelCfg(),
+    # )
 
     # ----- Cameras ------
     fixed_camera_behind = CameraSensorCfg(
