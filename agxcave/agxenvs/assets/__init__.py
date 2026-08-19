@@ -9,9 +9,11 @@ from .rigid_body_cfg import (
     CylinderRigidBodyCfg,
     CapsuleRigidBodyCfg,
     MeshRigidBodyCfg,
+    OpenPlxRigidBodyCfg,
 )
 from .rigid_body import (
     RigidBody,
+    OpenPlxRigidBody,
     BoxRigidBody,
     SphereRigidBody,
     CylinderRigidBody,

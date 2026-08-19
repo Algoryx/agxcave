@@ -59,6 +59,6 @@ To prepare a release
 
 1. Make sure releaselog contains entry for the next release, it should be x.x.x-SNAPSHOT where x.x.x is a non-existing git tag.
 2. Remove the -SNAPSHOT from releaselog.
-3. Update version in pyproject.toml and run uv sync --learn
+3. Update version in pyproject.toml and run uv sync --extra learn
 4. Commit with message "Prepare release x.x.x" where x.x.x is the actual version.
 6. Tell user to push
