@@ -24,6 +24,8 @@ ruff format
 
 ### pyright
 ```bash
+# You must run `uv sync --extra learn` to get the correct project-wide count
+uv sync --extra learn
 uv run pyright
 ```
 
