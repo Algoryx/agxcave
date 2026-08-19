@@ -14,7 +14,13 @@ if TYPE_CHECKING:
 
 
 class ContactSensor(Sensor):
-    """Cache net signed contact forces for selected articulation bodies."""
+    """Sensor reporting signed world-frame net contact forces for configured bodies.
+
+    Bodies are resolved as ``<cfg.model_name>.<cfg.body_name>``. For each
+    configured body, the sensor sums active AGX normal and tangential contact
+    forces and returns one force vector per body in ``cfg.body_names`` order.
+    Results are cached per simulation timestamp.
+    """
 
     cfg: ContactSensorCfg
 
