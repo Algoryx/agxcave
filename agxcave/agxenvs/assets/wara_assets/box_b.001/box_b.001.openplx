@@ -1,3 +1,4 @@
+# Created by blender-openplx exporter
 import @"box_b_001.obj" as ExportedMeshes.box_b_001.Root
 
 const blue_box is Visuals.Materials.Material:

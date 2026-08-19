@@ -1,3 +1,4 @@
+# Created by blender-openplx exporter
 import @"part_b_001.obj" as ExportedMeshes.part_b_001.Root
 
 const Aluminium is Visuals.Materials.Material:

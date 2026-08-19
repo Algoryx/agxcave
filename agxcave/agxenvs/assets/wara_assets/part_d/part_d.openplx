@@ -1,3 +1,4 @@
+# Created by blender-openplx exporter
 import @"part_d.obj" as ExportedMeshes.part_d.Root
 import @"shared_part_d_a9337f_basecolor.png" as ExportedTextures.shared_part_d_a9337f_basecolor
 import @"shared_part_d_a9337f_roughness.png" as ExportedTextures.shared_part_d_a9337f_roughness

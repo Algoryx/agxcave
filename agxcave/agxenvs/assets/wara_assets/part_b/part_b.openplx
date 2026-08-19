@@ -1,3 +1,4 @@
+# Created by blender-openplx exporter
 import @"part_b.obj" as ExportedMeshes.part_b.Root
 
 const TemporaryMaterial is Visuals.Materials.Material:

@@ -1,3 +1,4 @@
+# Created by blender-openplx exporter
 import @"part_a_001.obj" as ExportedMeshes.part_a_001.Root
 import @"part_a_001_visual_inside.obj" as ExportedMeshes.part_a_001_visual_inside.Root
 
