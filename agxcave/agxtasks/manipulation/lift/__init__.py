@@ -24,12 +24,36 @@ gym.register(
 
 
 gym.register(
-    id=agxcave_task_id("Lift-Cube-GoFa", version=0),
+    id=agxcave_task_id("Lift-Cube-GoFa-JointSpace", version=0),
     entry_point="agxcave.agxenvs:ManagerBasedEnv",
     disable_env_checker=True,
     kwargs={
-        "env_cfg_entry_point": f"{GOFA_CONFIG}.joint_position_env_cfg:GoFaCubeLiftEnvCfg",
+        "env_cfg_entry_point": f"{GOFA_CONFIG}.cube_lift_env_cfg:GoFaJointSpaceCubeLiftEnvCfg",
         "sb3_cfg_entry_point": f"{GOFA_CONFIG}.agents:sb3_ppo_cfg.yaml",
-        "teleoperation_cfg_entry_point": f"{GOFA_CONFIG}.teleoperation_cfg",
+        "teleoperation_cfg_entry_point": f"{GOFA_CONFIG}.joint_space_teleoperation_cfg",
+    },
+)
+
+
+gym.register(
+    id=agxcave_task_id("Lift-Cube-GoFa-TaskSpace-Position", version=0),
+    entry_point="agxcave.agxenvs:ManagerBasedEnv",
+    disable_env_checker=True,
+    kwargs={
+        "env_cfg_entry_point": f"{GOFA_CONFIG}.cube_lift_env_cfg:GoFaTaskSpacePositionCubeLiftEnvCfg",
+        "sb3_cfg_entry_point": f"{GOFA_CONFIG}.agents:sb3_ppo_cfg.yaml",
+        # TODO: Add task space teleoperation config.
+    },
+)
+
+
+gym.register(
+    id=agxcave_task_id("Lift-Cube-GoFa-TaskSpace-Pose", version=0),
+    entry_point="agxcave.agxenvs:ManagerBasedEnv",
+    disable_env_checker=True,
+    kwargs={
+        "env_cfg_entry_point": f"{GOFA_CONFIG}.cube_lift_env_cfg:GoFaTaskSpacePoseCubeLiftEnvCfg",
+        "sb3_cfg_entry_point": f"{GOFA_CONFIG}.agents:sb3_ppo_cfg.yaml",
+        # TODO: Add task space teleoperation config.
     },
 )

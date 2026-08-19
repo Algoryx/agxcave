@@ -10,7 +10,7 @@ from agxcave.agxenvs.managers import (
 )
 from agxcave.agxenvs.managers.scene_entity_cfg import SceneEntityCfg
 from agxcave.agxenvs.mdp import UniformPositionCommandCfg
-from agxcave.agxenvs.mdp.actions.actions_cfg import BinaryJointPositionActionCfg, JointPositionActionCfg
+from agxcave.agxenvs.mdp.actions.actions_cfg import BinaryJointPositionActionCfg, JointPositionActionCfg, TaskSpacePoseActionCfg, TaskSpacePositionActionCfg
 from agxcave.agxenvs.scene import InteractiveSceneCfg
 from agxcave.agxenvs.scene.materials.contact_material_cfg import (
     AssetMaterialRef,
@@ -74,7 +74,7 @@ class ObjectTableSceneCfg(InteractiveSceneCfg):
 
 @configclass
 class LiftActionCfg:
-    arm_action: JointPositionActionCfg = MISSING
+    arm_action: JointPositionActionCfg | TaskSpacePositionActionCfg | TaskSpacePoseActionCfg = MISSING
     gripper_action: BinaryJointPositionActionCfg = MISSING
 
 
@@ -235,11 +235,11 @@ class LiftEventsCfg:
 class LiftEnvCfg(ManagerBasedEnvCfg):
     sim: SimulationCfg = SimulationCfg(dt=1 / 100, headless=False)
     decimation: int = 2
-    scene: ObjectTableSceneCfg = ObjectTableSceneCfg()
-    observations: LiftObservationsCfg = LiftObservationsCfg()
-    actions: LiftActionCfg = LiftActionCfg()
-    commands: LiftCommandsCfg = LiftCommandsCfg()
-    terminations: LiftTerminationsCfg = LiftTerminationsCfg()
-    events: LiftEventsCfg = LiftEventsCfg()
-    rewards: LiftRewardsCfg = LiftRewardsCfg()
-    curriculums: LiftCurriculumCfg = LiftCurriculumCfg()
+    scene: ObjectTableSceneCfg = ObjectTableSceneCfg()  # pyright: ignore[reportIncompatibleVariableOverride]
+    observations: LiftObservationsCfg = LiftObservationsCfg()  # pyright: ignore[reportIncompatibleVariableOverride]
+    actions: LiftActionCfg = LiftActionCfg()  # pyright: ignore[reportIncompatibleVariableOverride]
+    commands: LiftCommandsCfg = LiftCommandsCfg()  # pyright: ignore[reportIncompatibleVariableOverride]
+    terminations: LiftTerminationsCfg = LiftTerminationsCfg()  # pyright: ignore[reportIncompatibleVariableOverride]
+    events: LiftEventsCfg = LiftEventsCfg()  # pyright: ignore[reportIncompatibleVariableOverride]
+    rewards: LiftRewardsCfg = LiftRewardsCfg()  # pyright: ignore[reportIncompatibleVariableOverride]
+    curriculums: LiftCurriculumCfg = LiftCurriculumCfg()  # pyright: ignore[reportIncompatibleVariableOverride]
