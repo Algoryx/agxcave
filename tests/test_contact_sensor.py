@@ -33,3 +33,8 @@ def test_contact_sensor_reports_force_for_a_contacting_model_body(simulation):
 
     with pytest.raises(KeyError, match="not configured"):
         sensor.net_forces(("other_body",))
+
+
+def test_contact_sensor_rejects_a_missing_configured_body(simulation):
+    with pytest.raises(RuntimeError, match="Rigid body 'missing_model.foot' not found in simulation"):
+        ContactSensor(ContactSensorCfg(model_name="missing_model", body_names=("foot",)))
