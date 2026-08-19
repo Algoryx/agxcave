@@ -10,8 +10,12 @@ from .buttons import BUTTON_NAMES
 if TYPE_CHECKING:
     from pygame.joystick import JoystickType as PygameJoystick
 
-    from .control_cfg import JoystickControlCfg
-    from .mapping_cfg import JoystickMappingCfg
+    from .mapping_cfg import (
+        JoystickMappingCfg,
+        JoystickScalarAnalogMappingCfg,
+        JoystickScalarButtonMappingCfg,
+        JoystickScalarHatMappingCfg,
+    )
 
 
 class JoystickMapping(ABC):
@@ -31,10 +35,10 @@ class JoystickMapping(ABC):
 
 
 class JoystickScalarAnalogMapping(JoystickMapping):
-    cfg: JoystickControlCfg.ScalarAnalogMappingCfg
+    cfg: JoystickScalarAnalogMappingCfg
 
     @override
-    def __init__(self, cfg: JoystickControlCfg.ScalarAnalogMappingCfg, joystick: PygameJoystick) -> None:
+    def __init__(self, cfg: JoystickScalarAnalogMappingCfg, joystick: PygameJoystick) -> None:
         super().__init__(cfg, joystick)
 
         # XXX: Identify trigger by resting position. Assumes trigger is not held on start.
@@ -64,10 +68,10 @@ class JoystickScalarAnalogMapping(JoystickMapping):
 
 
 class JoystickScalarHatMapping(JoystickMapping):
-    cfg: JoystickControlCfg.ScalarHatMappingCfg
+    cfg: JoystickScalarHatMappingCfg
 
     @override
-    def __init__(self, cfg: JoystickControlCfg.ScalarHatMappingCfg, joystick: PygameJoystick) -> None:
+    def __init__(self, cfg: JoystickScalarHatMappingCfg, joystick: PygameJoystick) -> None:
         super().__init__(cfg, joystick)
 
         self.hat_index = 0 if self.cfg.hat_axis == "x" else 1
@@ -87,7 +91,7 @@ class JoystickScalarHatMapping(JoystickMapping):
 
 
 class JoystickScalarButtonMapping(JoystickMapping):
-    cfg: JoystickControlCfg.ScalarButtonMappingCfg
+    cfg: JoystickScalarButtonMappingCfg
 
     @property
     @override

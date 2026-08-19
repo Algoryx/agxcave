@@ -60,6 +60,7 @@ def filter_teleoperation_by_actions(
             action_joint_names.extend(term.command_names)
 
     # Ensure mapping order matches joint order as defined in action config.
+    # TODO: Sorting must mix scalar mapping with other mappings to get correct sorting of all types of mappings.
     filtered_mappings: dict[str, Any] = {}
     for joint_name in action_joint_names:
         mapping = teleop_cfg.scalar_mappings.get(joint_name)

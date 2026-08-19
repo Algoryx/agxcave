@@ -42,7 +42,7 @@ gym.register(
     kwargs={
         "env_cfg_entry_point": f"{GOFA_CONFIG}.cube_lift_env_cfg:GoFaTaskSpacePositionCubeLiftEnvCfg",
         "sb3_cfg_entry_point": f"{GOFA_CONFIG}.agents:sb3_ppo_cfg.yaml",
-        # TODO: Add task space teleoperation config.
+        "teleoperation_cfg_entry_point": f"{GOFA_CONFIG}.task_space_position_teleoperation_cfg",
     },
 )
 

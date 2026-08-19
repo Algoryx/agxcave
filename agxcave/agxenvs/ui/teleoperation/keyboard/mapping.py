@@ -2,14 +2,13 @@ from __future__ import annotations
 
 from abc import ABC, abstractmethod
 import math
-from typing import TYPE_CHECKING, override
+from typing import TYPE_CHECKING, Sequence, override
 
 import numpy as np
 from agxPythonModules.utils.callbacks import KeyboardCallback
 
 if TYPE_CHECKING:
-    from .control_cfg import KeyboardControlCfg
-    from .mapping_cfg import KeyboardMappingCfg
+    from .mapping_cfg import KeyboardMappingCfg, KeyboardPositionKeyMappingCfg, KeyboardScalarKeyMappingCfg
 
 
 class KeyboardMapping(ABC):
@@ -22,7 +21,7 @@ class KeyboardMapping(ABC):
 
     @property
     @abstractmethod
-    def value(self) -> float:
+    def value(self) -> Sequence[float]:
         raise NotImplementedError()
 
     @property
@@ -36,10 +35,10 @@ class KeyboardMapping(ABC):
 
 
 class KeyboardScalarKeyMapping(KeyboardMapping):
-    cfg: KeyboardControlCfg.ScalarKeyMappingCfg
+    cfg: KeyboardScalarKeyMappingCfg
 
     @override
-    def __init__(self, cfg: KeyboardControlCfg.ScalarKeyMappingCfg) -> None:
+    def __init__(self, cfg: KeyboardScalarKeyMappingCfg) -> None:
         super().__init__(cfg)
 
         self.reset()
@@ -65,13 +64,13 @@ class KeyboardScalarKeyMapping(KeyboardMapping):
 
     @property
     @override
-    def value(self) -> float:
-        return self._value
+    def value(self) -> Sequence[float]:
+        return (self._value,)
 
     @property
     @override
     def info(self) -> str:
-        raise NotImplementedError()
+        return f"Keys {self.cfg.key_increase}/{self.cfg.key_decrease}"
 
     @override
     def reset(self) -> None:
@@ -90,3 +89,43 @@ class KeyboardScalarKeyMapping(KeyboardMapping):
                 self._is_pressed = True
         else:
             self._is_pressed = False
+
+
+class KeyboardPositionKeyMapping(KeyboardMapping):
+    cfg: KeyboardPositionKeyMappingCfg
+
+    @override
+    def __init__(self, cfg: KeyboardPositionKeyMappingCfg) -> None:
+        super().__init__(cfg)
+
+        self.x = self.cfg.x.class_type(self.cfg.x)
+        self.y = self.cfg.y.class_type(self.cfg.y)
+        self.z = self.cfg.z.class_type(self.cfg.z)
+
+        self.reset()
+
+    @override
+    def bind_keys(self, mapping_name: str) -> None:
+        self.x.bind_keys(f"{mapping_name}_x")
+        self.y.bind_keys(f"{mapping_name}_y")
+        self.z.bind_keys(f"{mapping_name}_z")
+
+    @property
+    @override
+    def value(self) -> Sequence[float]:
+        return (*self.x.value, *self.y.value, *self.z.value)
+
+    @property
+    @override
+    def info(self) -> str:
+        return (
+            f"X-keys {self.cfg.x.key_increase}/{self.cfg.x.key_decrease}, "
+            f"Y-keys {self.cfg.y.key_increase}/{self.cfg.y.key_decrease}, "
+            f"Z-keys {self.cfg.z.key_increase}/{self.cfg.z.key_decrease}"
+        )
+
+    @override
+    def reset(self) -> None:
+        self.x.reset()
+        self.y.reset()
+        self.z.reset()

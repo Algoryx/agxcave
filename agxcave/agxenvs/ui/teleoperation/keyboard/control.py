@@ -28,7 +28,9 @@ class KeyboardControl(TeleoperationControl):
         self._terminate_episode = False
         self._terminate_pressed = False
 
-        self._mappings = {name: mapping.class_type(mapping) for name, mapping in self.cfg.scalar_mappings.items()}
+        position_mappings = {name: mapping.class_type(mapping) for name, mapping in self.cfg.position_mappings.items()}
+        scalar_mappings = {name: mapping.class_type(mapping) for name, mapping in self.cfg.scalar_mappings.items()}
+        self._mappings = position_mappings | scalar_mappings
         # Register callbacks for each mapped key.
         for name, mapping in self._mappings.items():
             mapping.bind_keys(mapping_name=name)
@@ -51,7 +53,10 @@ class KeyboardControl(TeleoperationControl):
     @override
     def get_action(self) -> np.ndarray:
         """Return current command vector."""
-        return np.asarray([mapping.value for mapping in self._mappings.values()], dtype=np.float32)
+        values: list[float] = []
+        for mapping in self._mappings.values():
+            values.extend(mapping.value)
+        return np.asarray(values, dtype=np.float32)
 
     # human_enabled() and should_close() inherited from base ──────────────
     # we only need small helpers to update the internal flags

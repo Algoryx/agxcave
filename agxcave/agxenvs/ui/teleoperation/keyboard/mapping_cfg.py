@@ -1,6 +1,6 @@
 from agxcave.agxenvs.utils.configclass import MISSING, configclass
 from .keys import RESERVED_KEYS
-from .mapping import KeyboardMapping, KeyboardScalarKeyMapping
+from .mapping import KeyboardMapping, KeyboardPositionKeyMapping, KeyboardScalarKeyMapping
 
 
 @configclass
@@ -31,3 +31,17 @@ class KeyboardScalarKeyMappingCfg(KeyboardMappingCfg):
         for key in RESERVED_KEYS:
             if key in (self.key_increase, self.key_decrease):
                 raise ValueError(f"Cannot map the reserved key '{key}' for teleoperation.")
+
+
+@configclass
+class KeyboardPositionKeyMappingCfg(KeyboardMappingCfg):
+    """Configuration for mapping three pairs of keys to a 3D position.
+
+    Each key-pair controls one axes of the position.
+    """
+
+    class_type: type[KeyboardPositionKeyMapping] = KeyboardPositionKeyMapping  # pyright: ignore[reportIncompatibleVariableOverride]
+
+    x: KeyboardScalarKeyMappingCfg = MISSING
+    y: KeyboardScalarKeyMappingCfg = MISSING
+    z: KeyboardScalarKeyMappingCfg = MISSING
