@@ -1,9 +1,10 @@
 # Developer Guidelines
 
 Before committing to code review, please make sure
-- Tests run
+- Tests run with no failures
 - There are no linting and formatting issues from ruff
-- No more pyright errors are introduced (currently at 1290, see [pyright](###pyright)below)
+- No more pyright errors are introduced - see [pyright](###pyright) below
+- There is a high-level description in [releaselog.md](../releaselog.md) explaining what this MR adds
 
 ## Running tests, linting and formatting
 
@@ -22,6 +23,9 @@ ruff format
 ```
 
 ### pyright
+```bash
+uv run pyright
+```
 
 pyright was introduced late in the project and all errors are not yet fixed because of that.
 
