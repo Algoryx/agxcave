@@ -220,7 +220,7 @@ class ObjectTableSceneCfg(InteractiveSceneCfg):
     )
 
     # ---- Visuals ----
-    skybox_path=Path(__file__).resolve().parents[1] / "volvo_workshop"
+    skybox_path = Path(__file__).resolve().parents[1] / "volvo_workshop"
     scene_decorator = SceneDecoratorCfg(
         sky_box=SkyBoxCfg(
             image_name="workshop_",
@@ -229,6 +229,7 @@ class ObjectTableSceneCfg(InteractiveSceneCfg):
             size=500,
         ),
         enable_logo=True,
+        enable_shader_state=True,
     )
     viewer = ViewerCfg(
         eye=(-0.1629, 2.0104, 0.4636),
