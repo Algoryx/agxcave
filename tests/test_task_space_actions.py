@@ -9,9 +9,10 @@ import torch
 
 pytest.importorskip("agx", reason="AGX Dynamics bindings are required for task-space action tests.")
 
+from agxcave.agxenvs.assets.Franka.franka import FRANKA_PANDA_CFG
 from agxcave.agxenvs import ManagerBasedEnv
-from agxcave.agxenvs.assets.Franka.franka_cfg import FRANKA_PANDA_CFG
 from agxcave.agxenvs.assets.asset_cfg import AssetBaseCfg
+from agxcave.agxenvs.assets.kinematic_chain_cfg import KinematicChainCfg
 from agxcave.agxenvs.common import ViewerCfg
 from agxcave.agxenvs.mdp.actions.actions_cfg import TaskSpacePositionActionCfg, TaskSpacePoseActionCfg
 from agxcave.agxenvs.mdp.actions.task_space_actions import TaskSpacePositionAction, TaskSpacePoseAction
@@ -41,6 +42,24 @@ class _SceneCfg(InteractiveSceneCfg):
     robot: AssetBaseCfg = FRANKA_PANDA_CFG
 
 
+@configclass
+class _MultiChainSceneCfg(InteractiveSceneCfg):
+    robot: AssetBaseCfg = FRANKA_PANDA_CFG.replace(
+        kinematic_chains={
+            "primary": KinematicChainCfg(
+                base_body="panda_link0",
+                end_body="panda_hand",
+                ee_frame_name="panda_hand.ee_frame",
+            ),
+            "secondary": KinematicChainCfg(
+                base_body="panda_link0",
+                end_body="panda_hand",
+                ee_frame_name="panda_hand.ee_frame",
+            ),
+        },
+    )
+
+
 _TEST_VIEWER_CFG = ViewerCfg(
     eye=(1.6, -1.8, 1.2),
     center=(0.45, 0.0, 0.45),
@@ -49,13 +68,15 @@ _TEST_VIEWER_CFG = ViewerCfg(
 
 
 @pytest.fixture()
-def panda_action_env(simulation, application) -> ManagerBasedEnv:
-    scene = InteractiveScene(
-        cfg=_SceneCfg(),
-        sim=simulation,
-        app=application,
-        root=application.getSceneRoot(),
-    )
+def panda_action_env(sim_ctx) -> ManagerBasedEnv:
+    scene = InteractiveScene(cfg=_SceneCfg(), sim_ctx=sim_ctx)
+    scene.reset()
+    return cast(ManagerBasedEnv, _Env(scene=scene))
+
+
+@pytest.fixture()
+def multi_chain_panda_action_env(sim_ctx) -> ManagerBasedEnv:
+    scene = InteractiveScene(cfg=_MultiChainSceneCfg(), sim_ctx=sim_ctx)
     scene.reset()
     return cast(ManagerBasedEnv, _Env(scene=scene))
 
@@ -67,12 +88,7 @@ def panda_action_runtime_env(request) -> Generator[ManagerBasedEnv, None, None]:
         SimulationCfg(headless=not render, render_interval=1 if render else 0),
         agx_args=None,
     )
-    scene = InteractiveScene(
-        cfg=_SceneCfg(),
-        sim=sim_ctx.sim,
-        app=sim_ctx.app,
-        root=sim_ctx.root,
-    )
+    scene = InteractiveScene(cfg=_SceneCfg(), sim_ctx=sim_ctx)
     scene.reset()
     viewer = Viewer(_TEST_VIEWER_CFG) if render else None
     try:
@@ -89,10 +105,27 @@ def _quat_is_close(actual: agx.Quat, expected: agx.Quat, tol: float) -> bool:
     return min(same_sign_error, flipped_sign_error) <= tol
 
 
+def test_task_space_action_resolves_configured_named_chain(multi_chain_panda_action_env: ManagerBasedEnv):
+    action = TaskSpacePositionAction(
+        TaskSpacePositionActionCfg(
+            asset_name="robot",
+            chain_name="secondary",
+            scale=1.0,
+            use_relative_targets=True,
+            method="ik",
+        ),
+        multi_chain_panda_action_env,
+    )
+
+    robot = multi_chain_panda_action_env.scene.assets["robot"]
+    assert action._chain is robot.kinematic_chains["secondary"]
+
+
 def test_task_space_position_action_absolute_mode_resolves_absolute_target(panda_action_env: ManagerBasedEnv):
     action = TaskSpacePositionAction(
         TaskSpacePositionActionCfg(
             asset_name="robot",
+            chain_name="arm",
             scale=1.0,
             use_relative_targets=False,
             method="ik",
@@ -112,6 +145,7 @@ def test_task_space_position_action_relative_targets_resolve_base_frame_delta_ta
     action = TaskSpacePositionAction(
         TaskSpacePositionActionCfg(
             asset_name="robot",
+            chain_name="arm",
             scale=1.0,
             use_relative_targets=True,
             method="ik",
@@ -131,6 +165,7 @@ def test_task_space_position_action_apply_actions_emits_mapped_ik_targets(
     action = TaskSpacePositionAction(
         TaskSpacePositionActionCfg(
             asset_name="robot",
+            chain_name="arm",
             scale=1.0,
             use_relative_targets=True,
             method="ik",
@@ -178,6 +213,7 @@ def test_task_space_position_action_apply_actions_falls_back_to_current_q_when_i
     action = TaskSpacePositionAction(
         TaskSpacePositionActionCfg(
             asset_name="robot",
+            chain_name="arm",
             scale=1.0,
             use_relative_targets=False,
             method="ik",
@@ -221,6 +257,7 @@ def test_task_space_position_action_unsupported_method_raises(panda_action_env: 
         TaskSpacePositionAction(
             TaskSpacePositionActionCfg(
                 asset_name="robot",
+                chain_name="arm",
                 scale=1.0,
                 use_relative_targets=False,
                 method="differential_ik",
@@ -233,6 +270,7 @@ def test_task_space_pose_action_absolute_mode_resolves_angle_axis_target(panda_a
     action = TaskSpacePoseAction(
         TaskSpacePoseActionCfg(
             asset_name="robot",
+            chain_name="arm",
             scale=1.0,
             use_relative_targets=False,
             method="ik",
@@ -256,6 +294,7 @@ def test_task_space_pose_action_relative_targets_left_multiply_rotation_delta(
     action = TaskSpacePoseAction(
         TaskSpacePoseActionCfg(
             asset_name="robot",
+            chain_name="arm",
             scale=1.0,
             use_relative_targets=True,
             method="ik",
@@ -278,6 +317,7 @@ def test_task_space_pose_action_apply_actions_emits_quaternion_rotation_target(
     action = TaskSpacePoseAction(
         TaskSpacePoseActionCfg(
             asset_name="robot",
+            chain_name="arm",
             scale=1.0,
             use_relative_targets=True,
             method="ik",
@@ -326,6 +366,7 @@ def test_task_space_pose_action_reaches_relative_target_in_sim(panda_action_runt
     action = TaskSpacePoseAction(
         TaskSpacePoseActionCfg(
             asset_name="robot",
+            chain_name="arm",
             scale=1.0,
             use_relative_targets=True,
             method="ik",

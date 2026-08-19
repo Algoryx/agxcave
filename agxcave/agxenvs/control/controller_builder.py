@@ -134,4 +134,4 @@ def find_input_signal_from(
         if actuator_part == expected_tail or actuator_part.endswith(f".{expected_tail}"):
             return sig_string
 
-    raise ValueError(f"Actuator {actuator.getName()!r} without correspondiong signal alias")
+    raise ValueError(f"Actuator {actuator.getName()!r} without corresponding signal alias")

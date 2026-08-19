@@ -12,8 +12,8 @@ if "AGX_DIR" not in os.environ:
 import agx
 
 from agxcave.agxenvs.control.controllers import CommandMode
-from agxcave.agxenvs.assets.Franka.franka import FrankaPanda
-from agxcave.agxenvs.assets.Franka.franka_cfg import FRANKA_PANDA_CFG
+from agxcave.agxenvs.assets import Articulation
+from agxcave.agxenvs.assets.Franka.franka import FRANKA_PANDA_CFG
 from agxcave.agxenvs.sim import SimulationContext
 from agxcave.agxenvs.sim.simulation_cfg import SimulationCfg
 
@@ -25,7 +25,7 @@ def test_joint_interface_inputs_are_consumed_by_openplx_in_same_step():
     )
 
     try:
-        robot = FrankaPanda(FRANKA_PANDA_CFG.copy())
+        robot = Articulation(FRANKA_PANDA_CFG.copy())
         joint = robot.joint_interface.joints["panda_joint1"]
         actuator = joint.actuator
 
@@ -52,7 +52,7 @@ def test_position_controller_targets_match_initialized_joint_pose_after_construc
 
     try:
         cfg = FRANKA_PANDA_CFG.copy()
-        robot = FrankaPanda(cfg)
+        robot = Articulation(cfg)
 
         assert cfg.init_state.joint_pos is not None
         for joint_name, expected_position in cfg.init_state.joint_pos.items():

@@ -1,17 +1,18 @@
 from __future__ import annotations
 
 from typing import TYPE_CHECKING
-import torch
 
 import agx
+import torch
 
-from agxcave.agxenvs.managers.action_manager import ActionTerm
 from agxcave.agxenvs.assets import Articulation
+from agxcave.agxenvs.managers.action_manager import ActionTerm
 from agxcave.agxenvs.utils import agx_math
 
 if TYPE_CHECKING:
-    from . import actions_cfg
     from agxcave.agxenvs import ManagerBasedEnv
+
+    from . import actions_cfg
 
 
 class TaskSpaceAction(ActionTerm):
@@ -32,7 +33,7 @@ class TaskSpaceAction(ActionTerm):
 
         asset_joints = self._asset.joint_interface.joints
 
-        self._chain = self._asset.kinematic_chain
+        self._chain = self._asset.kinematic_chains[cfg.chain_name]
         self._joint_names = self._resolve_joint_names()
         self._joints = {jname: asset_joints[jname] for jname in self._joint_names}
         self._num_joints = len(self._joints)
@@ -65,14 +66,20 @@ class TaskSpaceAction(ActionTerm):
         torch.mul(self._raw_actions, self._scale, out=self._processed_actions)
 
     def _resolve_joint_names(self) -> tuple[str, ...]:
-        controllable_joints = self._chain.controllable_joints
-        joint_names = tuple(
-            joint.getName().removeprefix(f"{self._asset.cfg.model_name}.") for joint in controllable_joints
-        )
-        missing = [name for name in joint_names if name not in self._asset.joint_interface.joints]
+        prefix = f"{self._asset.cfg.model_name}."
+
+        chain_joint_names = tuple(joint.getName().removeprefix(prefix) for joint in self._chain.controllable_joints)
+
+        interface_name_by_constraint_name = {
+            joint.constraints.main.getName().removeprefix(prefix): interface_name
+            for interface_name, joint in self._asset.joint_interface.joints.items()
+        }
+
+        missing = [name for name in chain_joint_names if name not in interface_name_by_constraint_name]
         if missing:
             raise RuntimeError(f"Kinematic chain joints not found in joint interface: {missing}.")
-        return joint_names
+
+        return tuple(interface_name_by_constraint_name[name] for name in chain_joint_names)
 
     def _get_current_q(self) -> list[float]:
         return [joint.affine.inv_map(joint.position) for joint in self._joints.values()]

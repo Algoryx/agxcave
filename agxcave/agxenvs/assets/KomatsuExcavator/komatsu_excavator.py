@@ -14,7 +14,7 @@ import agxOSG
 import agxVehicle
 
 from agxPythonModules.utils.environment import application, root
-from agxcave.agxenvs.assets.articulation import Articulation, EndEffector
+from agxcave.agxenvs.assets.articulation import Articulation
 from agxcave.agxenvs.assets.inertial_measurement_unit import InertialMeasurementUnit
 
 if TYPE_CHECKING:
@@ -32,11 +32,7 @@ class Kinematics:
 
 class KomatsuExcavator(Articulation):
     cfg: KomatsuExcavatorCfg
-    bucket_body: agx.RigidBody
-    materials: dict[str, agx.Material]
     tracks: list
-    lateral_track_distance: float
-    tool: EndEffector
 
     def __init__(self, cfg: KomatsuExcavatorCfg):
         super().__init__(cfg)
@@ -44,16 +40,11 @@ class KomatsuExcavator(Articulation):
     def _initialize_impl(self):
         super()._initialize_impl()
 
-        g_observer = self.get_observer_frame("Bucket.G_ObserverBucketEdge")  # type: ignore
-        self.tool = EndEffector(f"{self.cfg.model_name}.Bucket", "bucket_material", g_observer)
         self.tracks = self._setup_tracks()
         self.track_width = self._resolve_lateral_track_distance()
         self.steering_info = self._set_steering_info(self.track_width)
 
-        b1 = self.get_observer_frame("Body.B1_ObserverBase")
-        self.imu = InertialMeasurementUnit(b1)  # type: ignore
-
-        self.materials = self._setup_materials()
+        self.imu = InertialMeasurementUnit(self.get_observer_frame("Body.B1_ObserverBase"))  # type: ignore
 
     def set_joint_position_target(self, target: dict[str, float]) -> None:
         if self._needs_kinematic_mapping():
@@ -124,16 +115,6 @@ class KomatsuExcavator(Articulation):
 
         self.joint_interface.signals.send("track_left_velocity_input", v_l)
         self.joint_interface.signals.send("track_right_velocity_input", v_r)
-
-    def _setup_materials(self) -> dict[str, agx.Material]:
-        # Get track material from the first node of the first track.
-        # This is more robust than looking it up by name in the material manager,
-        # which is sensitive to AGX/OpenPLX version-specific naming conventions.
-        first_node = self.tracks[0].nodes().begin().get()
-        track_material = first_node.getRigidBody().getGeometries()[0].getMaterial()
-        assert track_material, "None type track material."
-
-        return {"tool": self.tool.material, "tracks": track_material}
 
     def _resolve_lateral_track_distance(self) -> float:
         """Resolve center-to-track-middle from roller positions in undercarriage frame."""
@@ -209,31 +190,40 @@ class KomatsuExcavator(Articulation):
         """
         Get the position of the tip of the bucket in world coordinates.
         """
-        return self.tool.body.getPosition()
+        return self.get_rigid_body("Bucket").getPosition()
 
     def get_bucket_rotation(self) -> agx.Quat:
         """
         Get the orientation of the bucket in world coordinates.
         """
-        return self.tool.body.getRotation()
+        return self.get_rigid_body("Bucket").getRotation()
 
     def get_bucket_velocity(self) -> agx.Vec3:
         """
         Get the velocity of the tip of the bucket
         """
-        return self.tool.body.getVelocity()
+        return self.get_rigid_body("Bucket").getVelocity()
 
     def get_tip_position(self) -> agx.Vec3:
         """
         Get the position of the tip of the bucket in world coordinates.
         """
-        return self.tool.tool_tip.getPosition()
+        assert self.cfg.ee_frame_name is not None
+        return self.get_observer_frame(self.cfg.ee_frame_name).getPosition()
 
     def get_tip_rotation(self) -> agx.Quat:
         """
         Get the orientation of the tip of the bucket in world coordinates.
         """
-        return self.tool.tool_tip.getRotation()
+        assert self.cfg.ee_frame_name is not None
+        return self.get_observer_frame(self.cfg.ee_frame_name).getRotation()
+
+    def get_tip_velocity(self) -> agx.Vec3:
+        """
+        Get the velocity of the tip of the bucket in world coordinates.
+        """
+        assert self.cfg.ee_frame_name is not None
+        return self.get_observer_frame(self.cfg.ee_frame_name).getVelocity()
 
     def get_bucket_carry_angle_deg(self, reference_angle_deg: float = -120.0) -> float:
         """

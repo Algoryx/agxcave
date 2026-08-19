@@ -52,7 +52,7 @@ class ContactMaterial:
             asset = self.scene.get_asset(entity_ref.asset_name)
             if not isinstance(asset, AssetBase):
                 raise TypeError(f"Asset {entity_ref.asset_name!r}: {asset} is not an Asset")
-            return asset.get_material(entity_ref.asset_attribute)
+            return asset.get_material(entity_ref.material_name)
 
         if isinstance(entity_ref, TerrainMaterialRef):
             if self.scene.terrain is None:

@@ -1,3 +1,4 @@
+from dataclasses import dataclass
 from types import SimpleNamespace
 from typing import Any
 import logging
@@ -14,10 +15,10 @@ from agxcave.agxenvs.assets.asset_base import AssetBase
 from agxcave.agxenvs.assets.articulation import Articulation
 from agxcave.agxenvs.assets.KomatsuExcavator.komatsu_excavator import KomatsuExcavator
 from agxcave.agxenvs.assets.KomatsuForwarder.forwarder_895 import Forwarder895
+from agxcave.agxenvs.sensors import Sensor, SensorCfg
 
 try:
     import agx
-    import agxOSG
     import agxSDK
 except Exception as exc:
     raise RuntimeError(
@@ -26,18 +27,90 @@ except Exception as exc:
     ) from exc
 
 
+class _RecordingSimCtx:
+    """Minimal SimulationContext stand-in: forwards step() to a fake sim."""
+
+    def __init__(self, sim):
+        self.sim = sim
+        self.app = None
+        self.root = None
+        self.render_calls: list[bool] = []
+
+    def step(self, render: bool):
+        self.render_calls.append(render)
+        self.sim.stepForward()
+
+
 def test_uniform_gravity_scene(
     simulation: agxSDK.Simulation,
-    application: agxOSG.ExampleApplication,
+    sim_ctx,
 ):
     @configclass
     class SceneCfg(InteractiveSceneCfg):
         gravity = UniformGravityFieldCfg(z=-1.62)
 
-    scene = InteractiveScene(cfg=SceneCfg(), sim=simulation, app=application, root=application.getSceneRoot())
-    scene._build_scene()
+    InteractiveScene(cfg=SceneCfg(), sim_ctx=sim_ctx)
     gravity = simulation.getUniformGravity()
     assert agx.equivalent(agx.Vec3(0, 0, -1.62), gravity), "Uniform gravity not set correctly"
+
+
+def test_interactive_scene_defers_sensor_construction():
+    calls: list[str] = []
+
+    class RecordingSensor(Sensor):
+        def _initialize_impl(self):
+            calls.append("sensor")
+
+        @property
+        def data(self):
+            return None
+
+    @dataclass
+    class SceneCfg:
+        scanner: SensorCfg
+
+    scene = InteractiveScene.__new__(InteractiveScene)
+    scene.cfg = SceneCfg(scanner=SensorCfg(class_type=RecordingSensor))
+    scene.assets = {}
+    scene.sensors = {}
+    scene._sensor_cfgs = {}
+    scene.contact_material_cfgs = {}
+    scene.terrain = None
+
+    scene._add_entities_from_cfg()
+
+    assert calls == []
+    assert scene.sensors == {}
+    assert list(scene._sensor_cfgs) == ["scanner"]
+
+    scene._add_sensors_from_cfg()
+
+    assert calls == ["sensor"]
+    assert isinstance(scene.sensors["scanner"], RecordingSensor)
+
+
+def test_interactive_scene_builds_target_frame_before_sensors(monkeypatch):
+    calls: list[str] = []
+
+    class RecordingSensor:
+        def __init__(self, _cfg):
+            calls.append("sensor")
+
+    scene = InteractiveScene.__new__(InteractiveScene)
+    scene.cfg = SimpleNamespace(scene_decorator=None, target_position=(1.0, 2.0, 3.0))
+    scene.sensors = {}
+    scene._sensor_cfgs = {"sensor": SimpleNamespace(class_type=RecordingSensor)}
+    scene._add_entities_from_cfg = lambda: calls.append("entities")
+    scene._handle_contact_materials = lambda: calls.append("contact_materials")
+    scene._create_target_frame_if_configured = lambda: calls.append("target_frame")
+    monkeypatch.setattr(
+        "agxcave.agxenvs.scene.interactive_scene.SceneDecorator",
+        lambda _cfg: None,
+    )
+
+    scene._build_scene()
+
+    assert calls == ["entities", "contact_materials", "target_frame", "sensor"]
 
 
 def test_interactive_scene_reset_only_calls_asset_reset():
@@ -90,7 +163,8 @@ def test_interactive_scene_post_reset_relaxation_steps_until_stable():
 
     scene: Any = InteractiveScene.__new__(InteractiveScene)
     scene.cfg = SimpleNamespace(reset_relaxation=ResetRelaxationCfg(max_steps=5, stable_steps=2))
-    scene.sim = Sim()
+    sim = Sim()
+    scene._sim_ctx = _RecordingSimCtx(sim)
     scene.assets = {"asset": Asset()}
 
     result = scene.post_reset_relaxation()
@@ -109,7 +183,41 @@ def test_interactive_scene_post_reset_relaxation_steps_until_stable():
     ]
 
 
-def test_interactive_scene_post_reset_relaxation_restores_simulation_timestamp():
+@pytest.mark.parametrize("render", [False, True])
+def test_interactive_scene_post_reset_relaxation_forwards_render_flag(render: bool):
+    class Sim:
+        def setTimeStamp(self, _timestamp: float):
+            return None
+
+        def stepForward(self):
+            return None
+
+    class Asset:
+        cfg = SimpleNamespace(relaxation=RelaxationCfg())
+
+        def prepare_reset_relaxation(self):
+            return None
+
+        def reset_relaxation_status(self):
+            return ResetRelaxationStatus(relaxed=True, name="asset")
+
+        def finalize_reset_relaxation(self):
+            return None
+
+    scene: Any = InteractiveScene.__new__(InteractiveScene)
+    scene.cfg = SimpleNamespace(
+        reset_relaxation=ResetRelaxationCfg(max_steps=5, stable_steps=1, render_relaxation=render)
+    )
+    sim = Sim()
+    scene._sim_ctx = _RecordingSimCtx(sim)
+    scene.assets = {"asset": Asset()}
+
+    scene.post_reset_relaxation()
+
+    assert scene._sim_ctx.render_calls == [render]
+
+
+def test_that_scene_post_reset_relaxation_resets_simulation_timestamp():
     class Sim:
         def __init__(self):
             self.timestamp = 42.0
@@ -140,7 +248,7 @@ def test_interactive_scene_post_reset_relaxation_restores_simulation_timestamp()
     sim = Sim()
     scene: Any = InteractiveScene.__new__(InteractiveScene)
     scene.cfg = SimpleNamespace(reset_relaxation=ResetRelaxationCfg(max_steps=5, stable_steps=2))
-    scene.sim = sim
+    scene._sim_ctx = _RecordingSimCtx(sim)
     scene.assets = {"asset": Asset()}
 
     result = scene.post_reset_relaxation()
@@ -161,7 +269,7 @@ def test_interactive_scene_post_reset_relaxation_resets_timestamp_when_disabled(
     sim = Sim()
     scene: Any = InteractiveScene.__new__(InteractiveScene)
     scene.cfg = SimpleNamespace(reset_relaxation=ResetRelaxationCfg(enabled=False))
-    scene.sim = sim
+    scene._sim_ctx = _RecordingSimCtx(sim)
     scene.assets = {}
 
     result = scene.post_reset_relaxation()
@@ -191,7 +299,8 @@ def test_interactive_scene_post_reset_relaxation_skips_disabled_asset_with_lifec
 
     scene: Any = InteractiveScene.__new__(InteractiveScene)
     scene.cfg = SimpleNamespace(reset_relaxation=ResetRelaxationCfg(max_steps=5))
-    scene.sim = Sim()
+    sim = Sim()
+    scene._sim_ctx = _RecordingSimCtx(sim)
     scene.assets = {"asset": Asset()}
 
     result = scene.post_reset_relaxation()
@@ -227,7 +336,8 @@ def test_interactive_scene_post_reset_relaxation_raises_when_status_not_implemen
 
     scene: Any = InteractiveScene.__new__(InteractiveScene)
     scene.cfg = SimpleNamespace(reset_relaxation=ResetRelaxationCfg(max_steps=5))
-    scene.sim = Sim()
+    sim = Sim()
+    scene._sim_ctx = _RecordingSimCtx(sim)
     scene.assets = {"asset": asset}
 
     with pytest.raises(
@@ -267,7 +377,8 @@ def test_interactive_scene_post_reset_relaxation_logs_at_configured_interval(cap
 
     scene: Any = InteractiveScene.__new__(InteractiveScene)
     scene.cfg = SimpleNamespace(reset_relaxation=ResetRelaxationCfg(max_steps=3, stable_steps=1, log_every_n_steps=3))
-    scene.sim = Sim()
+    sim = Sim()
+    scene._sim_ctx = _RecordingSimCtx(sim)
     scene.assets = {"asset": Asset()}
 
     with caplog.at_level(logging.INFO, logger="agxcave.agxenvs.relaxation"):
@@ -304,7 +415,8 @@ def test_interactive_scene_post_reset_relaxation_finalizes_when_stepping_fails()
 
     scene: Any = InteractiveScene.__new__(InteractiveScene)
     scene.cfg = SimpleNamespace(reset_relaxation=ResetRelaxationCfg(max_steps=5))
-    scene.sim = Sim()
+    sim = Sim()
+    scene._sim_ctx = _RecordingSimCtx(sim)
     scene.assets = {"asset": Asset()}
 
     with pytest.raises(RuntimeError, match="step failed"):
@@ -340,7 +452,8 @@ def test_interactive_scene_post_reset_relaxation_fails_unstable_required_asset()
 
     scene: Any = InteractiveScene.__new__(InteractiveScene)
     scene.cfg = SimpleNamespace(reset_relaxation=ResetRelaxationCfg(max_steps=2))
-    scene.sim = Sim()
+    sim = Sim()
+    scene._sim_ctx = _RecordingSimCtx(sim)
     scene.assets = {"asset": Asset()}
 
     with pytest.raises(RuntimeError, match="asset.*still moving.*body.linear_velocity=1"):

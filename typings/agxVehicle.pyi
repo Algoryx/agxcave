@@ -1,0 +1,16 @@
+from __future__ import annotations
+
+from typing import Any
+
+import agxSDK
+
+def __getattr__(name: str) -> Any: ...
+
+class Track:
+    @staticmethod
+    def findAll(simulation: agxSDK.Simulation) -> list[Track]: ...
+    def __getattr__(self, name: str) -> Any: ...
+
+class TrackedVehicleSteeringInformation:
+    def __init__(self, *args: Any, **kwargs: Any) -> None: ...
+    def __getattr__(self, name: str) -> Any: ...

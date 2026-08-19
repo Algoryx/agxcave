@@ -6,6 +6,24 @@
 - AGX Dynamics >= 2.41.1
 - Python >= 3.10
 - [uv](https://github.com/astral-sh/uv), Anaconda/Miniconda, or Python venv/virtualenv
+- Git LFS (required for LFS-backed assets, such as WARA assets)
+
+## Git LFS assets
+
+Some assets are tracked with [Git LFS](https://git-lfs.com/) rather than regular Git. With Git LFS installed, Git stores lightweight pointer files instead of the full assets, while Git LFS fetches the large files from separate storage. Without Git LFS, AGXCave's other code, tasks, and assets continue to work; only features that use LFS-tracked assets are unavailable.
+
+First, install Git LFS using your operating system's package manager or the instructions at [git-lfs.com](https://git-lfs.com/).
+Then configure Git LFS for your user account (normally required only once per user account):
+```bash
+git lfs install
+```
+
+For a new clone, the LFS files are normally fetched automatically.
+If not, or to fetch the assets for an existing checkout, run:
+```bash
+git lfs pull
+```
+
 
 ## Installation
 
@@ -62,6 +80,25 @@ or including learning extras
 dependencies = [
   "agxcave[learn] @ git+ssh://git@git.algoryx.se/algoryx/external/xscave/agxcave.git@0.1.7",
 ]
+```
+If Git LFS assets are to be included, a `lfs = true` flag must be included.
+This can be either enabled globally as
+```bash
+UV_GIT_LFS=true uv sync
+```
+or specified in the `pyproject.toml`
+```toml
+[project]
+dependencies = [
+  "agxcave[learn]",
+]
+
+[tool.uv.sources]
+agxcave = {
+  git = "ssh://git@git.algoryx.se/algoryx/external/xscave/agxcave.git",
+  tag = "0.1.7",
+  lfs = true,
+}
 ```
 
 ---

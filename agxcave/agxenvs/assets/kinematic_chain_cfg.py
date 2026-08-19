@@ -1,6 +1,4 @@
-from dataclasses import MISSING
-
-from agxcave.agxenvs.utils.configclass import configclass
+from agxcave.agxenvs.utils.configclass import MISSING, configclass
 
 from .kinematic_chain import KinematicChain
 
@@ -28,4 +26,8 @@ class KinematicChainCfg:
 
     end_body: str = MISSING
 
+    ee_frame_name: str | None = None
+    """Optional observer frame used to derive the end-effector offset from ``end_body``."""
+
     ee_offset: OffsetCfg | None = None
+    """Explicit end-effector offset relative to ``end_body``. Takes precedence over ``ee_frame_name``."""
