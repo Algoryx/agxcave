@@ -147,7 +147,7 @@ def ensure_output_path(root: Path, repo_id: str, *, on_exist: WriteMode = "error
             logger.info("Appending to existing dataset directory: %s", out)
         else:
             raise FileExistsError(
-                f"Dataset directory exists: {out}. " + "Use --on-exist append/overwrite or change --dataset_id."
+                f"Dataset directory exists: {out}. " + "Use --on-exist append/overwrite or change --dataset-id."
             )
     else:
         logger.info("Dataset directory will be created at first write: %s", out)

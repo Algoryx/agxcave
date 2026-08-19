@@ -1,5 +1,8 @@
 # Releases
 
+0.1.18-SNAPSHOT:
+  - Commandline arguments are consistently using hyphens instead of underscore. E.g `--num_episodes` is now `--num-episodes`.
+
 0.1.17:
   - Add OpenPLX rigid-body, and WARA assets (see assets/wara_assets).
   - Add Git LFS support.

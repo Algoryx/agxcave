@@ -16,7 +16,7 @@ logger = logging.getLogger(__name__)
 def configure_parser(parser: argparse.ArgumentParser) -> argparse.ArgumentParser:
     parser.add_argument("task", type=str, default=None, help="Name of the task.")
     parser.add_argument("--headless", action="store_true", help="Run simulation in headless mode")
-    parser.add_argument("--num_episodes", type=int, default=10, help="Number of episodes")
+    parser.add_argument("--num-episodes", type=int, default=10, help="Number of episodes")
     add_realtime_arg(parser)
     add_rcs_arg(parser)
     parser.add_argument(
