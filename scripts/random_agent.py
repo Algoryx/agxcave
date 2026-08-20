@@ -12,7 +12,7 @@ logger = logging.getLogger(__name__)
 
 parser = argparse.ArgumentParser()
 parser.add_argument("--task", type=str, required=True, help="Name of the task (e.g., agxcave/Rock-Capturing-v0)")
-parser.add_argument("--num_episodes", type=int, default=5, help="Number of episodes to run")
+parser.add_argument("--num-episodes", type=int, default=5, help="Number of episodes to run")
 parser.add_argument("--headless", action="store_true", default=False, help="Run in headless mode")
 add_realtime_arg(parser)
 add_rcs_arg(parser)

@@ -22,15 +22,15 @@ def make_delta_timestamps(delta_indices: list[int] | None, fps: int) -> list[flo
 
 def parse_args() -> argparse.Namespace:
     p = argparse.ArgumentParser(description="Train a DiffusionPolicy on a LeRobot dataset")
-    p.add_argument("--dataset_id", required=True, help="Dataset repo_id, e.g. 'agx/human_trenching_vision_0'")
+    p.add_argument("--dataset-id", required=True, help="Dataset repo_id, e.g. 'agx/human_trenching_vision_0'")
     p.add_argument(
-        "--dataset_root",
+        "--dataset-root",
         type=Path,
         default=Path("datasets"),
         help="Base directory where datasets are stored",
     )
     p.add_argument(
-        "--output_dir",
+        "--output-dir",
         type=Path,
         default=Path("outputs/lerobot/diffusion"),
         help="Where to save checkpoints and processors",
@@ -41,11 +41,11 @@ def parse_args() -> argparse.Namespace:
         choices=[None, "cpu", "cuda"],
         help="Override device; default picks 'cuda' if available",
     )
-    p.add_argument("--batch_size", type=int, default=32)
+    p.add_argument("--batch-size", type=int, default=32)
     p.add_argument("--epochs", type=int, default=10, help="Number of training epochs")
-    p.add_argument("--log_freq", type=int, default=1)
-    p.add_argument("--num_workers", type=int, default=4)
-    p.add_argument("--log_level", default="INFO", choices=["DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL"])
+    p.add_argument("--log-freq", type=int, default=1)
+    p.add_argument("--num-workers", type=int, default=4)
+    p.add_argument("--log-level", default="INFO", choices=["DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL"])
     return p.parse_args()
 
 

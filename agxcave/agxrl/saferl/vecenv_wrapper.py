@@ -1,9 +1,8 @@
 import gymnasium as gym
-import torch
 import numpy as np
-
+import torch
 from safe_rl.envs import VecEnv
-from stable_baselines3.common.vec_env import SubprocVecEnv, DummyVecEnv
+from stable_baselines3.common.vec_env import DummyVecEnv, SubprocVecEnv
 
 
 class SubprocSafeRlWrapper(VecEnv):

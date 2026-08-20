@@ -71,8 +71,9 @@ dataset root:
 datasets/agx/teleop_gofa_vision
 ```
 
-Use the same `dataset_id` and `dataset_root` when collecting, visualizing,
+Use the same dataset ID and dataset root when collecting, visualizing,
 training, and running inference.
+
 ## Collect Demonstrations
 
 Use `scripts/imitation_learning/collect_dataset.py` to record episodes from an
@@ -83,7 +84,7 @@ AGXCave task into LeRobot format.
 uv run scripts/imitation_learning/collect_dataset.py \
   --task agxcave/Lift-Cube-GoFa-Vision-v0 \
   --dataset-id agx/teleop_gofa_vision \
-  --task-name "lift cube" \
+  --task-instruction "lift cube" \
   --teleop-device keyboard \
   --control human \
   --num-episodes 10 \
@@ -95,7 +96,7 @@ uv run scripts/imitation_learning/collect_dataset.py \
 uv run scripts/imitation_learning/collect_dataset.py \
   --task agxcave/Lift-Cube-Franka-Vision-v0 \
   --dataset-id agx/franka_lift_cube \
-  --task-name "lift cube" \
+  --task-instruction "lift cube" \
   --control policy \
   --policy-task agxcave/Lift-Cube-Franka-v0 \
   --load-run 0000-00-00_00-00-00 \
@@ -109,16 +110,42 @@ Options:
 
 - `--task`: AGXCave task to instantiate.
 - `--dataset-id`: LeRobot dataset id. Locally this becomes a path below
-  `datasets/`.
-- `--task-name`: language instruction stored with each episode. Relevant for language-conditioned policies.
+  `--dataset-root` (which defaults to `datasets/`).
+- `--dataset-root`: local directory containing dataset-id paths.
+- `--task-instruction`: natural-language instruction stored with every
+  collected episode. This is relevant for language-conditioned policies.
 - `--teleop-device`: `keyboard` or `joystick`.
 - `--control`: who supplies actions during collection. Use `human` for manual
-  teleoperation.
+  teleoperation, `random` for random actions, or `policy` for a trained SB3
+  policy.
+- `--num-episodes`: number of complete episodes to record (default: `10`).
+- `--num-envs`: number of parallel collection environments. It is supported
+  only with `--control random` or `--control policy`; human control uses one
+  environment.
+- `--fps`: frame rate saved in the dataset metadata (default: `60`).
+- `--use-videos`: store image observations as MP4 videos rather than image
+  data in Parquet files.
 - `--on-exist`: choose `append` to add more episodes to an existing dataset,
   `overwrite` to replace it, or `error` to stop if it already exists.
-- `--use-videos`: stores image observations as videos instead of individual
-  image files.
-
+- `--headless`: run without a visible simulation window. It cannot be used
+  with `--control human`.
+- `--render-interval`: render every N simulation steps (default: `1`).
+- `--max-steps`: override the maximum number of steps per episode.
+- `--keep-task-terminations`: retain task-defined termination conditions.
+  Without this option, collection ends episodes only at the maximum-step
+  timeout.
+- `--policy-task`: task configuration used by the pretrained policy. It
+  defaults to `--task` and is used only with `--control policy`.
+- `--load-run`: required for policy collection; the SB3 run timestamp under
+  `logs/sb3/`.
+- `--checkpoint`: SB3 checkpoint step to load; omit it or use `final` for
+  `final_model.zip`.
+- `--deterministic-policy`: use deterministic actions from the loaded policy.
+- `--device`: Torch device for policy loading: `cpu` (default) or `cuda`.
+- `--image-writer-processes`, `--image-writer-threads`, and
+  `--batch-encoding-size`: tune LeRobot image/video encoding.
+- Arguments after `--` are passed directly to AGX, for example
+  `-- --captureVideo 1`.
 
 ## Inspect the Dataset
 

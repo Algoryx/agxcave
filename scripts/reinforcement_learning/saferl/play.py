@@ -29,7 +29,7 @@ def add_play_args(parser):
         help="Algorithm used during training (default: ppo)",
     )
     parser.add_argument(
-        "--load_run",
+        "--load-run",
         type=str,
         required=True,
         help="Run directory or timestamp (e.g., 2026-03-02_23-02-27)",
@@ -40,7 +40,7 @@ def add_play_args(parser):
         default=None,
         help="Model iteration (e.g., 5000). Uses latest if not provided.",
     )
-    parser.add_argument("--num_episodes", type=int, default=10, help="Number of episodes to evaluate")
+    parser.add_argument("--num-episodes", type=int, default=10, help="Number of episodes to evaluate")
     parser.add_argument("--device", type=str, default=None, help="Inference device (default: from agent config)")
     parser.add_argument(
         "--deterministic",
@@ -67,7 +67,7 @@ def get_task_and_clean_args():
             i += 2
         elif arg in ["--deterministic", "--no-deterministic", "--video", "--headless"]:
             i += 1
-        elif arg in ["--load_run", "--checkpoint", "--num_episodes", "--device", "--algorithm"]:
+        elif arg in ["--load-run", "--checkpoint", "--num-episodes", "--device", "--algorithm"]:
             i += 2 if i + 1 < len(original_argv) else 1
         else:
             cleaned_argv.append(arg)

@@ -61,7 +61,12 @@ def build_parser() -> argparse.ArgumentParser:
         required=True,
         help="LeRobot dataset repo id or local dataset name; nested paths are allowed.",
     )
-    p.add_argument("--num-episodes", type=int, default=10, help="Number of complete episodes to record.")
+    p.add_argument(
+        "--num-episodes",
+        type=int,
+        default=10,
+        help="Number of complete episodes to record.",
+    )
     p.add_argument(
         "--num-envs",
         type=int,
@@ -94,9 +99,9 @@ def build_parser() -> argparse.ArgumentParser:
         help="Steps between rendering visuals. Default=1",
     )
     p.add_argument(
-        "--task-name",
+        "--task-instruction",
         default="Do something",
-        help="Language task label saved with collected episodes.",
+        help="Natural-language task instruction stored with every collected episode.",
     )
     p.add_argument(
         "--max-steps",
@@ -219,7 +224,7 @@ def collect_worker_dataset(
 
     logger.info("Worker %d collecting %d episode(s) into %s", worker_id, num_episodes, output_root)
     with LeRobotCollector(
-        env, dataset, features, task_name=args.task_name, control=args.control, policy=policy
+        env, dataset, features, task_name=args.task_instruction, control=args.control, policy=policy
     ) as collector:
         saved = collector.collect_many(num_episodes)
     return dataset, saved
@@ -383,7 +388,7 @@ def main() -> None:
 
         # Collect data
         with LeRobotCollector(
-            base_env, dataset, features, task_name=args.task_name, control=args.control, policy=policy
+            base_env, dataset, features, task_name=args.task_instruction, control=args.control, policy=policy
         ) as collector:
             saved = collector.collect_many(args.num_episodes)
             logger.info("Collection complete. Episodes saved: %d", saved)

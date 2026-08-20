@@ -145,9 +145,9 @@ def build_policy_action_fn(
     """Build the action callback used for policy-controlled collection."""
     if load_run is None:
         raise ValueError(
-            "--control policy requires --load_run so the SB3 checkpoint can be loaded. "
+            "--control policy requires --load-run so the SB3 checkpoint can be loaded. "
             "Pass the run timestamp under logs/sb3/<policy-task-folder>/, for example "
-            "--load_run 2025-09-01_10-31-06."
+            "--load-run 2025-09-01_10-31-06."
         )
 
     resolved_policy_task = policy_task if policy_task is not None else task
@@ -160,9 +160,9 @@ def build_policy_action_fn(
         raise ValueError(
             "The policy action space must match the collection environment action space. "
             f"--task {task!r} uses {base_env_action_space}; "
-            f"--policy_task {resolved_policy_task!r} uses {policy_action_space}. "
+            f"--policy-task {resolved_policy_task!r} uses {policy_action_space}. "
             "Choose a policy trained with the same action configuration, or pass a compatible "
-            "--policy_task."
+            "--policy-task."
         )
 
     policy_obs_manager = ObservationManager(policy_cfg.observations, base_env.unwrapped)
