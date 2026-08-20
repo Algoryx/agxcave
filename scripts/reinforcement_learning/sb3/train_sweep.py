@@ -8,7 +8,7 @@ It can be used standalone or as part of a wandb sweep.
 
 Usage:
     # Standalone training
-    python train_sweep.py --task ExcavatorRockCapturing-v0 --num_envs 512
+    python train_sweep.py --task ExcavatorRockCapturing-v0 --num-envs 512
 
     # With wandb sweep
     wandb sweep sweeps/env_sweep.yaml
@@ -18,6 +18,7 @@ Usage:
 import argparse
 import multiprocessing as mp
 import os
+import sys
 from stable_baselines3 import PPO
 from stable_baselines3.common.callbacks import CheckpointCallback
 from stable_baselines3.common.vec_env import VecNormalize
@@ -32,6 +33,7 @@ except ImportError:
 
 from agxcave.agxenvs.utils.hydra_utils import hydra_task_config
 from agxcave.agxrl.sb3 import (
+    add_sb3_args as _add_shared_sb3_args,
     get_task_and_clean_args,
     create_sb3_env,
     setup_logging_directory,
@@ -44,18 +46,9 @@ import agxcave.agxtasks  # noqa: F401 - task registration
 
 
 def add_sb3_args(parser):
-    """Add basic SB3 arguments."""
-    parser.add_argument("--task", type=str, default=None, help="Name of the task.")
-    parser.add_argument("--num_envs", type=int, default=None, help="Number of environments.")
-    parser.add_argument("--device", type=str, default="cpu", choices=["cpu", "cuda"], help="Device for training")
-    parser.add_argument("--headless", action="store_true", help="Run simulation in headless mode")
-    parser.add_argument(
-        "--logger", type=str, default="tensorboard", choices=["tensorboard", "wandb"], help="Logger to use"
-    )
-    parser.add_argument("--normalize", action="store_true", default=False, help="Use VecNormalize wrapper")
-    parser.add_argument("--checkpoint", type=str, default=None, help="Continue training from checkpoint.")
-    parser.add_argument("--total_timesteps", type=int, default=None, help="Total timesteps to train")
-    parser.add_argument("--save_freq", type=int, default=None, help="Save checkpoint every N steps")
+    """Add SB3 arguments, extending the shared set with the sweep-specific --total-timesteps flag."""
+    _add_shared_sb3_args(parser)
+    parser.add_argument("--total-timesteps", type=int, default=None, help="Total timesteps to train")
 
 
 def add_env_sweep_args(parser):
@@ -95,6 +88,26 @@ def add_env_sweep_args(parser):
     env_group.add_argument("--depth_threshold", type=float, help="Bucket depth limit")
 
 
+_REWARD_MAPPINGS = {
+    "excavation_weight": "excavation",
+    "fast_movement_penalty_weight": "fast_movement_penalty",
+    "too_deep_penalty_weight": "too_deep_penalty",
+    "base_reward_weight": "base_reward",
+}
+
+_EXCAVATION_PARAM_MAPPINGS = {
+    "approach_threshold": "approach_threshold",
+    "lift_height": "lift_height",
+    "transport_threshold": "transport_threshold",
+    "approach_tanh_scale": "approach_tanh_scale",
+    "lift_reward_min_height": "lift_reward_min_height",
+    "lift_reward_max_height": "lift_reward_max_height",
+    "lift_reward_scale": "lift_reward_scale",
+    "transport_tanh_scale": "transport_tanh_scale",
+    "success_bonus": "success_bonus",
+}
+
+
 def update_env_config_from_wandb(env_cfg, args_cli):
     """Update environment configuration with wandb sweep parameters."""
     if not WANDB_AVAILABLE or wandb.run is None:
@@ -115,34 +128,15 @@ def update_env_config_from_wandb(env_cfg, args_cli):
         env_cfg.scene.num_envs = wandb_config["num_envs_sweep"]
 
     # Update new reward weights if they exist in the environment config
-    reward_mappings = {
-        "excavation_weight": "excavation",
-        "fast_movement_penalty_weight": "fast_movement_penalty",
-        "too_deep_penalty_weight": "too_deep_penalty",
-        "base_reward_weight": "base_reward",
-    }
-
     if hasattr(env_cfg, "rewards"):
-        for param_name, reward_name in reward_mappings.items():
+        for param_name, reward_name in _REWARD_MAPPINGS.items():
             if param_name in wandb_config and wandb_config[param_name] is not None:
                 if hasattr(env_cfg.rewards, reward_name):
                     getattr(env_cfg.rewards, reward_name).weight = wandb_config[param_name]
 
         # Update ExcavationReward parameters
-        excavation_param_mappings = {
-            "approach_threshold": "approach_threshold",
-            "lift_height": "lift_height",
-            "transport_threshold": "transport_threshold",
-            "approach_tanh_scale": "approach_tanh_scale",
-            "lift_reward_min_height": "lift_reward_min_height",
-            "lift_reward_max_height": "lift_reward_max_height",
-            "lift_reward_scale": "lift_reward_scale",
-            "transport_tanh_scale": "transport_tanh_scale",
-            "success_bonus": "success_bonus",
-        }
-
         if hasattr(env_cfg.rewards, "excavation"):
-            for param_name, param_key in excavation_param_mappings.items():
+            for param_name, param_key in _EXCAVATION_PARAM_MAPPINGS.items():
                 if param_name in wandb_config and wandb_config[param_name] is not None:
                     if hasattr(env_cfg.rewards.excavation, "params") and param_key in env_cfg.rewards.excavation.params:
                         env_cfg.rewards.excavation.params[param_key] = wandb_config[param_name]
@@ -228,34 +222,15 @@ def update_env_config_from_args(env_cfg, args_cli):
         env_cfg.scene.num_envs = args_cli.num_envs_sweep
 
     # Update new reward weights
-    reward_mappings = {
-        "excavation_weight": "excavation",
-        "fast_movement_penalty_weight": "fast_movement_penalty",
-        "too_deep_penalty_weight": "too_deep_penalty",
-        "base_reward_weight": "base_reward",
-    }
-
     if hasattr(env_cfg, "rewards"):
-        for param_name, reward_name in reward_mappings.items():
+        for param_name, reward_name in _REWARD_MAPPINGS.items():
             if hasattr(args_cli, param_name) and getattr(args_cli, param_name) is not None:
                 if hasattr(env_cfg.rewards, reward_name):
                     getattr(env_cfg.rewards, reward_name).weight = getattr(args_cli, param_name)
 
         # Update ExcavationReward parameters
-        excavation_param_mappings = {
-            "approach_threshold": "approach_threshold",
-            "lift_height": "lift_height",
-            "transport_threshold": "transport_threshold",
-            "approach_tanh_scale": "approach_tanh_scale",
-            "lift_reward_min_height": "lift_reward_min_height",
-            "lift_reward_max_height": "lift_reward_max_height",
-            "lift_reward_scale": "lift_reward_scale",
-            "transport_tanh_scale": "transport_tanh_scale",
-            "success_bonus": "success_bonus",
-        }
-
         if hasattr(env_cfg.rewards, "excavation"):
-            for param_name, param_key in excavation_param_mappings.items():
+            for param_name, param_key in _EXCAVATION_PARAM_MAPPINGS.items():
                 if hasattr(args_cli, param_name) and getattr(args_cli, param_name) is not None:
                     if hasattr(env_cfg.rewards.excavation, "params") and param_key in env_cfg.rewards.excavation.params:
                         env_cfg.rewards.excavation.params[param_key] = getattr(args_cli, param_name)
@@ -330,6 +305,9 @@ add_env_sweep_args(parser)
 
 task_name, original_argv = get_task_and_clean_args()
 args_cli = parser.parse_args(original_argv[1:])
+# Strip env sweep args from sys.argv so Hydra only sees its own key=value overrides
+_, _remaining_argv = parser.parse_known_args(sys.argv[1:])
+sys.argv[1:] = _remaining_argv
 
 
 @hydra_task_config(task_name, "sb3_cfg_entry_point")
@@ -357,16 +335,21 @@ def main(env_cfg, agent_cfg):
     if args_cli.headless:
         env_cfg.sim.headless = True
 
-    num_envs = args_cli.num_envs or agent_cfg["num_envs"]
+    num_envs = args_cli.num_envs if args_cli.num_envs is not None else agent_cfg["num_envs"]
     device = args_cli.device if args_cli.device != "cpu" else agent_cfg["device"]
-    save_freq = (args_cli.save_freq or agent_cfg.get("save_freq", 0)) * num_envs
-    total_timesteps = args_cli.total_timesteps or agent_cfg.get(
-        "total_timesteps", agent_cfg.get("max_iterations", 1000) * agent_cfg.get("n_steps", 2048) * num_envs
+    save_freq = (args_cli.save_freq if args_cli.save_freq is not None else agent_cfg.get("save_freq", 0)) * num_envs
+    total_timesteps = (
+        args_cli.total_timesteps
+        if args_cli.total_timesteps is not None
+        else agent_cfg.get(
+            "total_timesteps", agent_cfg.get("max_iterations", 1000) * agent_cfg.get("n_steps", 2048) * num_envs
+        )
     )
 
     print(f"Training {args_cli.task} for {total_timesteps:,} timesteps with {num_envs} envs")
 
-    env_fns = [create_sb3_env(i, args_cli.task, env_cfg, agent_cfg["seed"]) for i in range(num_envs)]
+    seed = args_cli.seed if args_cli.seed is not None else agent_cfg["seed"]
+    env_fns = [create_sb3_env(i, args_cli.task, env_cfg, seed) for i in range(num_envs)]
     vec_env = Sb3VecEnvWrapper.create_vec_env(env_fns, agent_cfg, normalize_obs=args_cli.normalize)
 
     log_dir = setup_logging_directory(agent_cfg["experiment_name"])

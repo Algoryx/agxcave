@@ -27,18 +27,18 @@ def build_parser() -> argparse.ArgumentParser:
         help="Task name (e.g., Rock-Capturing-v0)",
     )
     p.add_argument(
-        "--dataset_root",
+        "--dataset-root",
         default=Path("./datasets"),
         help="Base directoy under which the repo_id subpath is created",
     )
-    p.add_argument("--dataset_id", required=True, help="repo_id")
+    p.add_argument("--dataset-id", required=True, help="repo_id")
     p.add_argument(
-        "--teleop_device",
+        "--teleop-device",
         choices=["keyboard", "joystick"],
         default="joystick",
         help="Teleoperation device",
     )
-    p.add_argument("--num_episodes", type=int, default=10)
+    p.add_argument("--num-episodes", type=int, default=10)
     p.add_argument("--fps", type=int, default=60)
     p.add_argument(
         "--on-exist",
@@ -47,17 +47,17 @@ def build_parser() -> argparse.ArgumentParser:
         default="error",
         help="What to do if <dataset_root>/<dataset_id> already exists.",
     )
-    p.add_argument("--robot_type", default="agx_excavator")
-    p.add_argument("--task_name", default="excavation_demo")
+    p.add_argument("--robot-type", default="agx_excavator")
+    p.add_argument("--task-name", default="excavation_demo")
     p.add_argument("--control", default="human", choices=get_args(ControlMode))
     p.add_argument("--policy", default=None)  # TODO: add loading of policy from path
 
     # LeRobot related things
-    p.add_argument("--image_writer_processes", type=int, default=0)
-    p.add_argument("--image_writer_threads", type=int, default=0)
-    p.add_argument("--batch_encoding_size", type=int, default=1)
+    p.add_argument("--image-writer-processes", type=int, default=0)
+    p.add_argument("--image-writer-threads", type=int, default=0)
+    p.add_argument("--batch-encoding-size", type=int, default=1)
 
-    p.add_argument("--log_level", default="INFO", choices=["DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL"])
+    p.add_argument("--log-level", default="INFO", choices=["DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL"])
     p.add_argument("agx_args", nargs=argparse.REMAINDER, help="Args after '--' are passed to AGX")
     return p
 

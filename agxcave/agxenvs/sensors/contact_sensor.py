@@ -68,10 +68,7 @@ class ContactSensor(Sensor):
         if self._cached_timestamp == timestamp:
             return
 
-        self._cached_forces = {
-            name: self._net_force_on_body(body)
-            for name, body in self._bodies.items()
-        }
+        self._cached_forces = {name: self._net_force_on_body(body) for name, body in self._bodies.items()}
         self._cached_timestamp = timestamp
 
     def _net_force_on_body(self, body: agx.RigidBody) -> np.ndarray:

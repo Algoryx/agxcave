@@ -25,7 +25,7 @@ import random
 
 def add_sb3_args(parser):
     parser.add_argument("--task", type=str, default=None, help="Name of the task.")
-    parser.add_argument("--num_envs", type=int, default=None, help="Number of environments.")
+    parser.add_argument("--num-envs", type=int, default=None, help="Number of environments.")
     parser.add_argument("--device", type=str, default="cpu", choices=["cpu", "cuda"], help="Device for training")
     parser.add_argument("--headless", action="store_true", help="Run simulation in headless mode")
     parser.add_argument(
@@ -33,10 +33,10 @@ def add_sb3_args(parser):
     )
     parser.add_argument("--normalize", action="store_true", default=False, help="Use VecNormalize wrapper")
     parser.add_argument("--checkpoint", type=str, default=None, help="Continue training from checkpoint.")
-    parser.add_argument("--total_timesteps", type=int, default=None, help="Total timesteps to train")
-    parser.add_argument("--save_freq", type=int, default=None, help="Save checkpoint every N steps")
-    parser.add_argument("--video_freq", type=int, default=None, help="Record evaluation video every N steps")
-    parser.add_argument("--video_episodes", type=int, default=1, help="Number of episodes per video evaluation")
+    parser.add_argument("--total-timesteps", type=int, default=None, help="Total timesteps to train")
+    parser.add_argument("--save-freq", type=int, default=None, help="Save checkpoint every N steps")
+    parser.add_argument("--video-freq", type=int, default=None, help="Record evaluation video every N steps")
+    parser.add_argument("--video-episodes", type=int, default=1, help="Number of episodes per video evaluation")
 
 
 parser = argparse.ArgumentParser(description="Train RL agent with SB3.")

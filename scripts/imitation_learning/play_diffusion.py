@@ -19,9 +19,9 @@ use LeRobot's client-server setup:
 Usage (sync, this script):
   python scripts/imitation_learning/play_diffusion.py \
     --task agxcave/Trenching-Vision-Easy-v0 \
-    --dataset_id agx/human_trenching_vision \
-    --ckpt_dir outputs/lerobot/diffusion \
-    [--device cuda|cpu] [--num_episodes 1] [--max_steps 2000] [--log_level INFO] [-- ...]
+    --dataset-id agx/human_trenching_vision \
+    --ckpt-dir outputs/lerobot/diffusion \
+    [--device cuda|cpu] [--num-episodes 1] [--max-steps 2000] [--log-level INFO] [-- ...]
 """
 
 from __future__ import annotations
@@ -48,15 +48,15 @@ log = logging.getLogger("eval_diffusion")
 def parse_args() -> argparse.Namespace:
     p = argparse.ArgumentParser(description="Evaluate a DiffusionPolicy in an environment.")
     p.add_argument("--task", required=True, help="Task name (e.g., agxcave/Trenching-Vision-Easy-v0)")
-    p.add_argument("--dataset_id", required=True, help="Dataset repo_id used for training")
+    p.add_argument("--dataset-id", required=True, help="Dataset repo_id used for training")
     p.add_argument(
-        "--dataset_root",
+        "--dataset-root",
         type=Path,
         default=Path("datasets"),
         help="Base dir where datasets are stored",
     )
     p.add_argument(
-        "--ckpt_dir",
+        "--ckpt-dir",
         type=Path,
         default=Path("outputs/lerobot/diffusion"),
         help="Folder with config.json/model.safetensors/processors",
@@ -68,9 +68,9 @@ def parse_args() -> argparse.Namespace:
         help="Force device; default picks CUDA if available",
     )
     p.add_argument("--seed", type=int, default=0)
-    p.add_argument("--max_steps", type=int, default=None)
-    p.add_argument("--num_episodes", type=int, default=1, help="Number of episodes to evaluate")
-    p.add_argument("--log_level", default="INFO", choices=["DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL"])
+    p.add_argument("--max-steps", type=int, default=None)
+    p.add_argument("--num-episodes", type=int, default=1, help="Number of episodes to evaluate")
+    p.add_argument("--log-level", default="INFO", choices=["DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL"])
     p.add_argument("agx_args", nargs=argparse.REMAINDER, help="Args after '--' are passed to AGX")
 
     return p.parse_args()
