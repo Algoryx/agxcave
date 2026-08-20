@@ -2,6 +2,8 @@
 
 0.1.18-SNAPSHOT:
   - Commandline arguments are consistently using hyphens instead of underscore. E.g `--num_episodes` is now `--num-episodes`.
+  - Updated OpenPLX models to OpenPLX 0.26.7
+  - Compatible with AGX 2.42.2.0
 
 0.1.17:
   - Add OpenPLX rigid-body, and WARA assets (see assets/wara_assets).

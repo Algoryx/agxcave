@@ -1,9 +1,7 @@
-import @"urdf/crb15000_5_95.urdf" as gofa_basic.gofa
+import @"urdf/crb15000_5_95.urdf" as gofa_basic.gofa:
+    .package_path: ["abb_crb15000_support", @"abb_crb15000_support"]
 
 GoFaNoTool is gofa_basic.gofa:
-    urdf_package is Urdf.PackagePath:
-        name: "abb_crb15000_support"
-        path: @"abb_crb15000_support"
     reference_body: base_link
     base_link.is_dynamic: false
 
