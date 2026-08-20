@@ -4,6 +4,7 @@ from agxcave.agxenvs.utils.configclass import MISSING, configclass
 from .buttons import BUTTON_NAMES, RESERVED_BUTTONS
 from .mapping import (
     JoystickMapping,
+    JoystickPositionMapping,
     JoystickScalarAnalogMapping,
     JoystickScalarButtonMapping,
     JoystickScalarHatMapping,
@@ -20,7 +21,12 @@ class JoystickMappingCfg:
 
 
 @configclass
-class JoystickScalarAnalogMappingCfg(JoystickMappingCfg):
+class JoystickScalarMappingCfg(JoystickMappingCfg):
+    """Base config for joystick/gamepad mapping to a scalar."""
+
+
+@configclass
+class JoystickScalarAnalogMappingCfg(JoystickScalarMappingCfg):
     """Configuration for mapping a thumbstick axis or trigger to a scalar."""
 
     class_type: type[JoystickScalarAnalogMapping] = JoystickScalarAnalogMapping  # pyright: ignore[reportIncompatibleVariableOverride]
@@ -32,7 +38,7 @@ class JoystickScalarAnalogMappingCfg(JoystickMappingCfg):
 
 
 @configclass
-class JoystickScalarHatMappingCfg(JoystickMappingCfg):
+class JoystickScalarHatMappingCfg(JoystickScalarMappingCfg):
     """Configuration for mapping a D-pad axis to a scalar."""
 
     class_type: type[JoystickScalarHatMapping] = JoystickScalarHatMapping  # pyright: ignore[reportIncompatibleVariableOverride]
@@ -42,7 +48,7 @@ class JoystickScalarHatMappingCfg(JoystickMappingCfg):
 
 
 @configclass
-class JoystickScalarButtonMappingCfg(JoystickMappingCfg):
+class JoystickScalarButtonMappingCfg(JoystickScalarMappingCfg):
     """Configuration for mapping a pair of buttons to a scalar."""
 
     class_type: type[JoystickScalarButtonMapping] = JoystickScalarButtonMapping  # pyright: ignore[reportIncompatibleVariableOverride]
@@ -58,3 +64,17 @@ class JoystickScalarButtonMappingCfg(JoystickMappingCfg):
                 raise ValueError(
                     f"Cannot map the reserved button '{BUTTON_NAMES[button]}' (button {button}) for teleoperation."
                 )
+
+
+@configclass
+class JoystickPositionMappingCfg(JoystickMappingCfg):
+    """Configuration for mapping three axes to a 3D position.
+
+    Each key-pair controls one axes of the position.
+    """
+
+    class_type: type[JoystickPositionMapping] = JoystickPositionMapping  # pyright: ignore[reportIncompatibleVariableOverride]
+
+    x: JoystickScalarMappingCfg = MISSING
+    y: JoystickScalarMappingCfg = MISSING
+    z: JoystickScalarMappingCfg = MISSING

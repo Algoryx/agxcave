@@ -1,7 +1,10 @@
 from agxcave.agxenvs import ManagerBasedEnvCfg
 from agxcave.agxenvs.assets.GoFa.gofa import GOFA_SCHUNK_EGPC_THIN_FINGER_PAD_CFG
-from agxcave.agxenvs.ui.teleoperation import KeyboardControlCfg
+from agxcave.agxenvs.ui.teleoperation import joystick_buttons, JoystickControlCfg, KeyboardControlCfg
 from agxcave.agxenvs.utils.configclass import configclass
+from agxcave.agxenvs.utils.teleoperation_utils import (
+    create_env_cfg_with_teleoperation as _create_env_cfg_with_teleoperation,
+)
 
 GOFA_GRIPPER_JOINT_NAME = GOFA_SCHUNK_EGPC_THIN_FINGER_PAD_CFG.joint_names[-1]
 
@@ -51,20 +54,57 @@ class KeyboardTeleoperationCfg:
     )
 
 
+@configclass
+class JoystickTeleoperationCfg:
+    joystick_control = JoystickControlCfg(
+        position_mappings={
+            "position": JoystickControlCfg.PositionMappingCfg(
+                doc="Position",
+                x=JoystickControlCfg.ScalarAnalogMappingCfg(
+                    axis_id=1,
+                    doc="'Left stick up/down for x-position",
+                    magnitude=0.2,
+                    is_inverted=True,
+                ),
+                y=JoystickControlCfg.ScalarAnalogMappingCfg(
+                    axis_id=0,
+                    doc="'Left stick left/right for y-position",
+                    magnitude=0.2,
+                    is_inverted=True,
+                ),
+                z=JoystickControlCfg.ScalarAnalogMappingCfg(
+                    axis_id=4,
+                    doc="'Right stick up/down for z-position",
+                    magnitude=0.2,
+                    is_inverted=True,
+                ),
+            ),
+        },
+        scalar_mappings={
+            GOFA_GRIPPER_JOINT_NAME: JoystickControlCfg.ScalarButtonMappingCfg(
+                button_positive=joystick_buttons.SQUARE,
+                button_negative=joystick_buttons.CIRCLE,
+                doc="'Square'/'Circle' to open/close gripper",
+                magnitude=1.0,
+            ),
+        }
+    )
+
+
 def create_env_cfg_with_teleoperation(
     cfg: ManagerBasedEnvCfg,
     device_type: str = "joystick",
     show_transitions: bool = False,
 ):
-    if show_transitions:
-        cfg.scene.scene_decorator.actions_to_screen = True
-        cfg.scene.scene_decorator.observations_to_screen = False
-        cfg.scene.scene_decorator.rewards_to_screen = False
+    _create_env_cfg_with_teleoperation(
+        cfg,
+        KeyboardTeleoperationCfg,
+        JoystickTeleoperationCfg,
+        device_type,
+        show_transitions,
+    )
 
-    cfg.terminations.max_steps.params["limit"] = 4000  # type: ignore
+    cfg.scene.scene_decorator.observations_to_screen = False
+    cfg.scene.scene_decorator.rewards_to_screen = False
 
-    if device_type.lower() != "keyboard":
-        raise ValueError("GoFa teleoperation only supports keyboard in the current state.")
-
-    cfg.teleoperation = KeyboardTeleoperationCfg()
     return cfg

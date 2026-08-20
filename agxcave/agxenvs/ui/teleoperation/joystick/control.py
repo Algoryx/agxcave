@@ -4,19 +4,18 @@ from typing import TYPE_CHECKING, Sequence, override
 
 import numpy as np
 
-
+from agxcave.agxenvs.mdp.actions.task_space_actions import TaskSpacePositionAction
 from ..control import TeleoperationControl
 from .buttons import BUTTON_NAMES, CLOSE_BUTTON, TERMINATE_EPISODE_BUTTON
 from .mapping import JoystickMapping
-
-_pygame = None
+from .mapping_cfg import JoystickPositionMappingCfg
 
 if TYPE_CHECKING:
     from agxcave.agxenvs.manager_based_env import ManagerBasedEnv
     from .control_cfg import JoystickControlCfg
 
-
 # Only import pygame if Joystick is actually used for faster load time and to remove duplicate SDLApplication on macos
+_pygame = None
 def _load_pygame():
     global _pygame
     if _pygame is None:
@@ -41,7 +40,6 @@ class JoystickControl(TeleoperationControl):
         pygame.init()
         if pygame.joystick.get_count() == 0:
             raise RuntimeError("No joystick detected - please connect a controller.")
-        self._joy = pygame.joystick.Joystick(0)
         self._human_on = True
 
         # Ensure joystick info is up-to-date before initialize mappings.
@@ -64,7 +62,10 @@ class JoystickControl(TeleoperationControl):
                 elif evt.button == TERMINATE_EPISODE_BUTTON:
                     self._terminate_episode = True
 
-        return np.asarray([mapping.value for _, mapping in self._mappings], dtype=np.float32)
+        values: list[float] = []
+        for _, mapping in self._mappings:
+            values.extend(mapping.value)
+        return np.asarray(values, dtype=np.float32)
 
     def should_terminate_episode(self) -> bool:
         return self._terminate_episode
@@ -97,14 +98,31 @@ class JoystickControl(TeleoperationControl):
                     mapping_cfg = self.cfg.scalar_mappings.get(action_name)
                     if mapping_cfg is None:
                         raise RuntimeError(f"No joystick teleoperation specified for {action_term_name}.{action_name}")
-                    mapping = mapping_cfg.class_type(mapping_cfg, self._joy)
+                    mapping = mapping_cfg.class_type(mapping_cfg)
                     if mapping is None:
                         raise RuntimeError(f"No teleoperation specified for {action_term_name}.{action_name}")
                     sorted_mappings.append((action_name, mapping))
 
             else:
-                raise NotImplementedError(
-                    f"Joystick teleoperation not implemented for {action_term_name} of type {type(action_term)}"
-                )
+                # XXX: Find task space mapping by type.
+                match action_term:
+                    case TaskSpacePositionAction():
+                        name_and_mapping_cfg = next(
+                            (
+                                name_and_mapping
+                                for name_and_mapping in self.cfg.position_mappings.items()
+                                if isinstance(name_and_mapping[1], JoystickPositionMappingCfg)
+                            ),
+                            None,
+                        )
+                        if name_and_mapping_cfg is None:
+                            raise RuntimeError(f"Missing teleoperation mapping for {action_term_name}")
+                        name, mapping_cfg = name_and_mapping_cfg
+                        mapping = mapping_cfg.class_type(mapping_cfg)
+                        sorted_mappings.append((name, mapping))
+                    case _:
+                        raise NotImplementedError(
+                            f"Joystick teleoperation not implemented for {action_term_name} of type {type(action_term)}"
+                        )
 
         return sorted_mappings

@@ -4,8 +4,8 @@ from typing import TYPE_CHECKING, Callable, Sequence, override
 
 import numpy as np
 from agxPythonModules.utils.callbacks import KeyboardCallback
-from agxcave.agxenvs.mdp.actions.task_space_actions import TaskSpacePositionAction
 
+from agxcave.agxenvs.mdp.actions.task_space_actions import TaskSpacePositionAction
 from ..control import TeleoperationControl
 from .keys import CLOSE_KEY, TERMINATE_EPISODE_KEY, TOGGLE_HUMAN_KEY
 from .mapping import KeyboardMapping
@@ -57,7 +57,6 @@ class KeyboardControl(TeleoperationControl):
 
     @override
     def get_action(self) -> np.ndarray:
-        """Return current command vector."""
         values: list[float] = []
         for _, mapping in self._mappings:
             values.extend(mapping.value)

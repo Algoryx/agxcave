@@ -1,8 +1,9 @@
-from agxcave.agxenvs.utils.configclass import MISSING, configclass
+from agxcave.agxenvs.utils.configclass import configclass
 from ..control_cfg import TeleoperationControlCfg
 from .control import JoystickControl
 from .mapping_cfg import (
-    JoystickMappingCfg,
+    JoystickPositionMappingCfg,
+    JoystickScalarMappingCfg,
     JoystickScalarAnalogMappingCfg,
     JoystickScalarButtonMappingCfg,
     JoystickScalarHatMappingCfg,
@@ -15,13 +16,18 @@ class JoystickControlCfg(TeleoperationControlCfg):
 
     class_type: type[JoystickControl] = JoystickControl  # pyright: ignore[reportIncompatibleVariableOverride]
 
+    PositionMappingCfg = JoystickPositionMappingCfg
     ScalarAnalogMappingCfg = JoystickScalarAnalogMappingCfg
     ScalarHatMappingCfg = JoystickScalarHatMappingCfg
     ScalarButtonMappingCfg = JoystickScalarButtonMappingCfg
 
-    scalar_mappings: dict[str, JoystickMappingCfg] = MISSING
+    position_mappings: dict[str, JoystickPositionMappingCfg] = {}
+    scalar_mappings: dict[str, JoystickScalarMappingCfg] = {}
 
     def __post_init__(self):
+        for name, mapping in self.position_mappings.items():
+            if not isinstance(mapping, JoystickPositionMappingCfg):
+                raise TypeError(f"Joystick mapping {name} is not a position mapping.")
         for name, mapping in self.scalar_mappings.items():
-            if not isinstance(mapping, JoystickMappingCfg):
+            if not isinstance(mapping, JoystickScalarMappingCfg):
                 raise TypeError(f"Joystick mapping {name} is not a scalar mapping.")

@@ -40,12 +40,15 @@ class TeleoperationControl(ABC):
     # Public API expected by TeleoperationManager
     # ------------------------------------------------------------------
     @abstractmethod
-    def reset(self):  # clear state every episode
-        raise NotImplementedError
+    def reset(self):
+        """Clear key state."""
+        raise NotImplementedError()
 
     @abstractmethod
     def get_action(self):
-        raise NotImplementedError
+        """Return current command vector."""
+
+        raise NotImplementedError()
 
     def human_enabled(self) -> bool:
         return self._human_on

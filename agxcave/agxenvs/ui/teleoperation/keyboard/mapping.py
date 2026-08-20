@@ -13,7 +13,7 @@ if TYPE_CHECKING:
 
 class KeyboardMapping(ABC):
     def __init__(self, cfg: KeyboardMappingCfg) -> None:
-        self.cfg = cfg
+        self.cfg: KeyboardMappingCfg = cfg
 
     @abstractmethod
     def bind_keys(self, mapping_name: str) -> None:
@@ -33,13 +33,12 @@ class KeyboardMapping(ABC):
     def reset(self) -> None:
         raise NotImplementedError()
 
-
 class KeyboardScalarKeyMapping(KeyboardMapping):
-    cfg: KeyboardScalarKeyMappingCfg
-
     @override
     def __init__(self, cfg: KeyboardScalarKeyMappingCfg) -> None:
         super().__init__(cfg)
+
+        self.cfg: KeyboardScalarKeyMappingCfg  # pyright: ignore[reportIncompatibleVariableOverride]
 
         self.reset()
 
@@ -92,11 +91,11 @@ class KeyboardScalarKeyMapping(KeyboardMapping):
 
 
 class KeyboardPositionMapping(KeyboardMapping):
-    cfg: KeyboardPositionMappingCfg
-
     @override
     def __init__(self, cfg: KeyboardPositionMappingCfg) -> None:
         super().__init__(cfg)
+
+        self.cfg: KeyboardPositionMappingCfg  # pyright: ignore[reportIncompatibleVariableOverride]
 
         self.x = self.cfg.x.class_type(self.cfg.x)
         self.y = self.cfg.y.class_type(self.cfg.y)
@@ -118,11 +117,7 @@ class KeyboardPositionMapping(KeyboardMapping):
     @property
     @override
     def info(self) -> str:
-        return (
-            f"X-keys {self.cfg.x.key_increase}/{self.cfg.x.key_decrease}, "
-            f"Y-keys {self.cfg.y.key_increase}/{self.cfg.y.key_decrease}, "
-            f"Z-keys {self.cfg.z.key_increase}/{self.cfg.z.key_decrease}"
-        )
+        return f"X: {self.x.info}, Y: {self.y.info}, Z: {self.z.info}"
 
     @override
     def reset(self) -> None:

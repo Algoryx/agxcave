@@ -17,9 +17,9 @@ class KeyboardControlCfg(TeleoperationControlCfg):
     scalar_mappings: dict[str, KeyboardScalarKeyMappingCfg] = {}
 
     def __post_init__(self):
-        for name, mapping in self.scalar_mappings.items():
-            if not isinstance(mapping, KeyboardScalarKeyMappingCfg):
-                raise TypeError(f"Keyboard mapping {name} is not a scalar mapping.")
         for name, mapping in self.position_mappings.items():
             if not isinstance(mapping, KeyboardPositionMappingCfg):
                 raise TypeError(f"Keyboard mapping {name} is not a position mapping.")
+        for name, mapping in self.scalar_mappings.items():
+            if not isinstance(mapping, KeyboardScalarKeyMappingCfg):
+                raise TypeError(f"Keyboard mapping {name} is not a scalar mapping.")
