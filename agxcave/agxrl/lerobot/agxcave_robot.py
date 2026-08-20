@@ -13,9 +13,9 @@ from lerobot.robots.robot import Robot
 from agxcave.agxenvs.mdp.actions.actions_cfg import JointActionCfg, TaskSpaceActionCfg
 from agxcave.agxenvs.mdp.actions.task_space_actions import TaskSpaceAction
 from agxcave.agxrl.lerobot.convert_spaces import (
-    JointSpaceToTaskSpace,
+    FromJointSpaceConverter,
+    FromTaskSpaceConverter,
     MissingActionCfgError,
-    TaskSpaceToJointSpace,
 )
 from agxcave.agxrl.lerobot.dataset_utils import prepare_obs_for_lerobot
 
@@ -175,7 +175,7 @@ class AgxCaveRobot(Robot):
         return self._actions_are_in_ee_space
 
     @property
-    def from_joint_space_processor(self) -> JointSpaceToTaskSpace | None:
+    def from_joint_space_processor(self) -> FromJointSpaceConverter | None:
         if self._from_joint_space_processor is None:
             from agxcave.agxenvs.utils.parse_cfg import parse_env_cfg
 
@@ -183,7 +183,7 @@ class AgxCaveRobot(Robot):
             action_term_cfg = getattr(cfg.actions, self.config.action_term_to_convert)
             if not isinstance(action_term_cfg, JointActionCfg):
                 raise MissingActionCfgError(cls=JointActionCfg)
-            self._from_joint_space_processor = JointSpaceToTaskSpace(
+            self._from_joint_space_processor = FromJointSpaceConverter(
                 cfg=action_term_cfg,
                 env=self.env.unwrapped,  # type: ignore
                 converted_action_offset=self.config.converted_action_offset,
@@ -192,7 +192,7 @@ class AgxCaveRobot(Robot):
         return self._from_joint_space_processor
 
     @property
-    def from_task_space_processor(self) -> TaskSpaceToJointSpace | None:
+    def from_task_space_processor(self) -> FromTaskSpaceConverter | None:
         if self._from_task_space_processor is None:
             from agxcave.agxenvs.utils.parse_cfg import parse_env_cfg
 
@@ -200,7 +200,7 @@ class AgxCaveRobot(Robot):
             action_term_cfg = getattr(cfg.actions, self.config.action_term_to_convert)
             if not isinstance(action_term_cfg, TaskSpaceActionCfg):
                 raise MissingActionCfgError(cls=TaskSpaceActionCfg)
-            self._from_task_space_processor = TaskSpaceToJointSpace(
+            self._from_task_space_processor = FromTaskSpaceConverter(
                 cfg=action_term_cfg,
                 env=self.env.unwrapped,  # type: ignore
                 ik_max_joint_delta=self.config.ik_max_joint_delta,
@@ -213,7 +213,7 @@ class AgxCaveRobot(Robot):
         return self._from_task_space_processor
 
     @property
-    def action_space_converter(self) -> TaskSpaceToJointSpace | JointSpaceToTaskSpace:
+    def action_space_converter(self) -> FromTaskSpaceConverter | FromJointSpaceConverter:
         if self._action_space_converter is None:
             try:
                 converter = self.from_task_space_processor

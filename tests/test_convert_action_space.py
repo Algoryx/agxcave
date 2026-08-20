@@ -1,8 +1,8 @@
-import importlib.util
 import functools
+import importlib.util
+from dataclasses import dataclass
 from pathlib import Path
 from types import SimpleNamespace
-from dataclasses import dataclass
 
 import numpy as np
 import pytest
@@ -11,8 +11,7 @@ pytest.importorskip("agx", reason="AGX Dynamics bindings are required for action
 pytest.importorskip("agxSDK", reason="AGX Dynamics bindings are required for action-space conversion tests.")
 
 from agxcave.agxrl.lerobot.agxcave_robot import AgxCaveRobot
-from agxcave.agxrl.lerobot.convert_spaces import JointSpaceToTaskSpace, TaskSpaceToJointSpace
-
+from agxcave.agxrl.lerobot.convert_spaces import FromJointSpaceConverter, FromTaskSpaceConverter
 
 _SCRIPT_PATH = Path(__file__).parents[1] / "scripts/imitation_learning/convert_action_space.py"
 _SPEC = importlib.util.spec_from_file_location("convert_action_space", _SCRIPT_PATH)
@@ -63,8 +62,8 @@ def test_joint_position_seed_type_rejects_unsupported_mode():
 @pytest.mark.parametrize(
     ("operation", "converter_type"),
     [
-        ("ee_to_joint", TaskSpaceToJointSpace),
-        ("joint_to_ee", JointSpaceToTaskSpace),
+        ("ee_to_joint", FromTaskSpaceConverter),
+        ("joint_to_ee", FromJointSpaceConverter),
     ],
 )
 def test_resolve_processor_returns_unified_robot_converter(operation, converter_type):
@@ -78,8 +77,8 @@ def test_resolve_processor_returns_unified_robot_converter(operation, converter_
 @pytest.mark.parametrize(
     ("operation", "converter_type"),
     [
-        ("ee_to_joint", JointSpaceToTaskSpace),
-        ("joint_to_ee", TaskSpaceToJointSpace),
+        ("ee_to_joint", FromJointSpaceConverter),
+        ("joint_to_ee", FromTaskSpaceConverter),
     ],
 )
 def test_resolve_processor_rejects_mismatched_source_space(operation, converter_type):
@@ -111,7 +110,7 @@ def test_robot_forwards_conversion_and_relative_action_calls_to_processor():
             return [3.0]
 
     robot = object.__new__(AgxCaveRobot)
-    robot._action_space_converter = Processor()
+    robot._action_space_converter = Processor() # type: ignore
 
     assert robot.convert_action_space([0.1], [0.2], init_guess_type="rel_init_joint_pos") == [1.0]
     assert robot.absolute_to_relative_action([0.1], [0.2]) == [2.0]
@@ -132,18 +131,18 @@ def test_dataset_action_space_and_absolute_relative_round_trips(tmp_path, sim_ct
 
     env = _make_panda_conversion_env(sim_ctx)
     arm_joint_names = FRANKA_PANDA_CFG.joint_names[:7]
-    joint_to_ee = JointSpaceToTaskSpace(
+    joint_to_ee = FromJointSpaceConverter(
         JointPositionActionCfg(asset_name="robot", joint_names=arm_joint_names),
-        env,
+        env, # type: ignore
     )
-    ee_to_joint = TaskSpaceToJointSpace(
+    ee_to_joint = FromTaskSpaceConverter(
         TaskSpacePoseActionCfg(
             asset_name="robot",
             chain_name="arm",
             scale=1.0,
             use_relative_targets=False,
         ),
-        env,
+        env, # type: ignore
     )
 
     joint_actions = np.asarray(

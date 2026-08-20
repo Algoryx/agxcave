@@ -1,16 +1,17 @@
 """Utilities for transforming actions between action spaces."""
 
+import math
 from typing import Any, Literal, Sequence
 
 import agx  # type: ignore
 import numpy as np
 import torch
 
-from agxcave.agxenvs.utils import agx_math
+from agxcave.agxenvs.manager_based_env import ManagerBasedEnv
+from agxcave.agxenvs.mdp.actions.actions_cfg import JointActionCfg, TaskSpaceActionCfg
 from agxcave.agxenvs.mdp.actions.joint_actions import JointPositionAction
 from agxcave.agxenvs.mdp.actions.task_space_actions import TaskSpacePoseAction
-from agxcave.agxenvs.mdp.actions.actions_cfg import JointActionCfg, TaskSpaceActionCfg
-from agxcave.agxenvs.manager_based_env import ManagerBasedEnv
+from agxcave.agxenvs.utils import agx_math
 
 InitGuessTypes = Literal["action", "joint_pos", "rel_init_joint_pos", None]
 
@@ -71,7 +72,7 @@ def _apply_affine_map(q: Sequence[float], joints: Sequence[Any] | dict[str, Any]
     return [joint.affine.map(q_value) for joint, q_value in zip(joints, q, strict=True)]
 
 
-class TaskSpaceToJointSpace(TaskSpacePoseAction):
+class FromTaskSpaceConverter(TaskSpacePoseAction):
     def __init__(
         self,
         cfg: TaskSpaceActionCfg,
@@ -130,6 +131,19 @@ class TaskSpaceToJointSpace(TaskSpacePoseAction):
         ee_pose = list(action[:6])
         return ee_pose, extra_action
 
+    def compute_pose_error_b(
+        self,
+        q: Sequence[float],
+        *,
+        p_target: agx.Vec3,
+        rot_target: agx.Quat,
+    ) -> tuple[float, float]:
+        rot_actual, pos_actual = self._chain.compute_FK_b(q)
+        position_error = (pos_actual - p_target).length()
+        rotation_error_quat = rot_actual.inverse() * rot_target
+        rotation_error = (rotation_error_quat.getAngle() + math.pi) % (2.0 * math.pi) - math.pi
+        return float(position_error), abs(float(rotation_error))
+
     def _is_valid_ik_solution(
         self,
         candidate: Sequence[float],
@@ -154,7 +168,7 @@ class TaskSpaceToJointSpace(TaskSpacePoseAction):
             if position < lower - limit_tolerance or position > upper + limit_tolerance:
                 return False
 
-        position_error, rotation_error = self._chain.compute_pose_error_b(
+        position_error, rotation_error = self.compute_pose_error_b(
             candidate,
             p_target=p_target,
             rot_target=rot_target,
@@ -233,7 +247,7 @@ class TaskSpaceToJointSpace(TaskSpacePoseAction):
         return [*abs_pos, *abs_rot_vec, *abs_extra_action]
 
 
-class JointSpaceToTaskSpace(JointPositionAction):
+class FromJointSpaceConverter(JointPositionAction):
     def __init__(
         self,
         cfg: JointActionCfg,

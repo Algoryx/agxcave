@@ -16,7 +16,7 @@ from lerobot.datasets import LeRobotDataset
 from lerobot.datasets.dataset_tools import delete_episodes, recompute_stats
 from tqdm import tqdm
 
-from agxcave.agxrl.lerobot.convert_spaces import JointSpaceToTaskSpace, TaskSpaceToJointSpace
+from agxcave.agxrl.lerobot.convert_spaces import FromJointSpaceConverter, FromTaskSpaceConverter
 from agxcave.agxrl.lerobot.dataset_utils import WriteMode, ensure_output_path
 
 logger = logging.getLogger("eval_diffusion")
@@ -129,11 +129,11 @@ def parse_args() -> argparse.Namespace:
 
 def _resolve_processor(robot, operation) -> Callable:
     if operation == "ee_to_joint":
-        if type(robot.action_space_converter) is not (TaskSpaceToJointSpace):
+        if type(robot.action_space_converter) is not (FromTaskSpaceConverter):
             raise RuntimeError("Robot actions in original task are in Joint Space, cannot convert from Task Space.")
         return robot.convert_action_space
     if operation == "joint_to_ee":
-        if type(robot.action_space_converter) is not (JointSpaceToTaskSpace):
+        if type(robot.action_space_converter) is not (FromJointSpaceConverter):
             raise RuntimeError("Robot actions in original task is in Task Space, cannot convert from Joint Space.")
         return robot.convert_action_space
     if operation == "abs_to_rel":
@@ -170,7 +170,7 @@ def _converted_features(features: dict, robot, operation: str) -> dict:
     return converted
 
 
-def _replace_dataset_features(dataset_root: Path, features: dict, robot_type: str) -> None:
+def _replace_dataset_features(dataset_root: Path, features: dict, robot_type: str | None) -> None:
     info_path = dataset_root / "meta" / "info.json"
     info = json.loads(info_path.read_text())
     info["features"] = features
