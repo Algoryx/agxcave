@@ -36,19 +36,6 @@ To train policies with the LeRobot ecosystem, install the `learn` extra:
 uv sync --extra learn
 ```
 
-To use NVIDIA GR00T, also install the `gr00t` extra, which includes the
-flash-attn dependency:
-
-```bash
-uv sync --extra gr00t
-```
-
->**Note:** The configured `flash-attn` wheel is pinned for CUDA 12, Linux x86_64,
-Python 3.12, Torch 2.8, and `cxx11abiTRUE`. Use this extra on compatible
-CUDA-enabled Linux systems. If your environment does not match
-these requirements, you may need to build `flash-attn` from source, which can
-take a significant amount of time.
-
 ### Hugging Face Authentication
 To access pretrained models from Hugging Face, you need to log in with a Hugging Face access token on the machine that will train or run the policy. Some models also require accepting their license terms on Hugging Face before access is granted.
 ```bash
@@ -56,7 +43,7 @@ huggingface-cli login
 ```
 
 ## Setting up compatible AGXCave task
-For an AgxCave task to be compatible with the LeRobot ecosystem, it has to define the observation groups `state` and `images`.
+“AGXCave tasks can be recorded in LeRobot format using their observation groups. To train or run a specific policy, ensure the dataset provides the features that policy expects—typically `state`, and `images` and/or `environment_state`.”
 
 See `agxcave/agxtasks/excavator/trenching/config/trenching_vision_cfg.py` for an example of how a LeRobot-compatible task can look.
 
@@ -78,33 +65,6 @@ training, and running inference.
 
 Use `scripts/imitation_learning/collect_dataset.py` to record episodes from an
 AGXCave task into LeRobot format.
-
-### Collect data by teleoperating:
-```bash
-uv run scripts/imitation_learning/collect_dataset.py \
-  --task agxcave/Lift-Cube-GoFa-Vision-v0 \
-  --dataset-id agx/teleop_gofa_vision \
-  --task-instruction "lift cube" \
-  --teleop-device keyboard \
-  --control human \
-  --num-episodes 10 \
-  --on-exist append
-```
-
-### Collect data with pretrained policy:
-```bash
-uv run scripts/imitation_learning/collect_dataset.py \
-  --task agxcave/Lift-Cube-Franka-Vision-v0 \
-  --dataset-id agx/franka_lift_cube \
-  --task-instruction "lift cube" \
-  --control policy \
-  --policy-task agxcave/Lift-Cube-Franka-v0 \
-  --load-run 0000-00-00_00-00-00 \
-  --headless \
-  --num-episodes 30 \
-  --num-envs 4 \
-  --on-exist overwrite
-```
 
 Options:
 
@@ -147,6 +107,37 @@ Options:
 - Arguments after `--` are passed directly to AGX, for example
   `-- --captureVideo 1`.
 
+### Collect data by teleoperating:
+```bash
+uv run scripts/imitation_learning/collect_dataset.py \
+  --task agxcave/Trenching-Vision-Easy-v0 \
+  --dataset-id agx/teleop_trenching_vision \
+  --task-instruction "dig a hole" \
+  --teleop-device keyboard \
+  --control human \
+  --num-episodes 10 \
+  --on-exist append
+```
+
+### Collect data with pretrained policy:
+
+You can also collect observations while replaying an RL-trained policy. Use --task for the environment you want to record, and --policy-task for the environment configuration used to train the policy. They may be the same. Setting them differently lets you record additional or different observations while retaining an action space compatible with the trained policy.
+```bash
+uv run scripts/imitation_learning/collect_dataset.py \
+  --task <name-of-task-with-desired-observations> \
+  --dataset-id agx/<name> \
+  --task-instruction "solve task" \
+  --control policy \
+  --policy-task <name-of-task-with-pretrained-policy> \
+  --load-run 0000-00-00_00-00-00 \
+  --headless \
+  --num-episodes 30 \
+  --num-envs 4 \
+  --on-exist overwrite
+```
+
+
+
 ## Inspect the Dataset
 
 Before training, it may be useful to inspect the dataset to see that it looks correct.
@@ -176,6 +167,7 @@ uv run scripts/imitation_learning/replay_lerobot.py \
 
 
 ## Edit Dataset
+LeRobot provides the option to edit datasets with `lerobot-edit-dataset`. For all options, refer to the LeRobot documentation.
 
 To delete episodes 0, 2, and 5 in a dataset, use:
 
@@ -198,18 +190,6 @@ lerobot-edit-dataset \
   --operation.feature_names "['observation.images.over_the_shoulder_view', 'observation.images.side_view', 'observation.images.first_person_view']"
 ```
 
-To recompute statistics to match relative actions, use:
-```bash
-uv run lerobot-edit-dataset \
-  --root datasets/agx/franka_2000_test_edit \
-  --repo_id agx/franka_2000_test_edit \
-  --operation.type recompute_stats \
-  --operation.relative_action true \
-  --operation.chunk_size 50 \
-  --operation.relative_exclude_joints "['gripper_action']" \
-  --new_root datasets/agx/franka_2000_wow
-```
-
 ### Convert between action spaces
 
 Use `scripts/imitation_learning/convert_action_space.py` to create a copy of a dataset with its actions converted to a different action space.
@@ -218,16 +198,16 @@ For example, to convert end-effector actions to joint actions:
 
 ```bash
 uv run scripts/imitation_learning/convert_action_space.py \
-  --dataset-id agx/teleop_gofa_vision \
-  --new-dataset-id agx/teleop_gofa_joint \
-  --task-new-dataset agxcave/Lift-Cube-GoFa-Vision-v0 \
+  --dataset-id agx/<original_dataset> \
+  --new-dataset-id agx/<converted_dataset> \
+  --task-new-dataset agxcave/<name-of-task-with-joint-space-actions> \
   --operation ee_to_joint \
   --on-exist overwrite
 ```
 
-The script copies the source dataset to `new-dataset-id`, converts its actions and metadata, and recomputes its statistics. The source task defaults to the dataset's `robot_type`; override it with `--task`. `--task-new-dataset` supplies the target action scale and offset and becomes the converted dataset's `robot_type`.
+The script copies the source dataset to `new-dataset-id`, converts its actions and metadata, and recomputes its statistics. The source task defaults to the original dataset's `robot_type` metadata; override it with `--task`. `--task-new-dataset` supplies the target action scale and offset and becomes the converted dataset's `robot_type`.
 
-For `ee_to_joint` and `joint_to_ee`, `--source-action-term` selects the action term on the source task to convert (default: `arm_action`). The same term name is used to obtain the target scale and offset from `--task-new-dataset`. Use `--converted-scale` and `--converted-offset` to override those target values.
+`--source-action-term` selects the action term on the source task to convert (default: `arm_action`). The same term name is used to obtain the target scale and offset from `--task-new-dataset`. Use `--converted-scale` and `--converted-offset` to override those target values.
 
 > **Note:** `joint_to_ee` and `ee_to_joint` only support absolute (positional) actions. If the source dataset uses relative actions, convert them to absolute actions first.
 
@@ -256,7 +236,7 @@ Select a config with `--config-name` and override settings with Hydra's dotted
 syntax.
 
 > **Note:** At the time of writing, the training and inference workflows have been tested
-primarily with NVIDIA GR00T and Diffusion Policy.
+primarily with ACT and Diffusion Policy.
 
 > **Note:** If you encounter a `torch.OutOfMemoryError: CUDA out of memory error`,
   reducing the batch size may help.
@@ -265,9 +245,15 @@ primarily with NVIDIA GR00T and Diffusion Policy.
 The following is an example of a minimal config file:
 
 ```yaml
-output_dir: null  # defaults to outputs/<policy_type>/<dataset_id>/<yyyy-mm-dd-HH-MM-SS>
+defaults:
+  - override hydra/job_logging: disabled  # Suppress the creation of an (empty) log file
+  - _self_
+
+run_dir: outputs/${policy.type}/${now:%Y-%m-%d_%H-%M-%S}
+sweep_dir: outputs/${policy.type}/sweeps/${now:%Y-%m-%d_%H-%M-%S}
+
 dataset_root: datasets
-dataset_id: agx/franka_3000
+dataset_id: agx/<your_dataset>
 
 steps: 20_000
 batch_size: 32
@@ -275,6 +261,12 @@ batch_size: 32
 policy:
   type: "groot"
   push_to_hub: false
+
+hydra:
+  run:
+    dir: ${run_dir}
+  job:
+    chdir: false
 ```
 
 This is roughly equivalent to:
@@ -283,32 +275,20 @@ This is roughly equivalent to:
 lerobot-train \
 --policy.type=groot \
 --policy.push_to_hub=false \
---output_dir='outputs/<policy_type>/<dataset_id>/<yyyy-mm-dd-HH-MM-SS>' \
+--output_dir='outputs/<policy_type>/<yyyy-mm-dd_HH-MM-SS>/train' \
 --dataset.repo_id=agx/franka_3000 \
 --dataset.root=datasets/agx/franka_3000 \
 --steps=20000 \
 --batch_size=32
 ```
 
-If `output_dir` is `null`, the wrapper creates a timestamped directory
-under `outputs/<policy_type>/<dataset_id>/`.
-
-Use `policy.path` to fine-tune from a saved LeRobot policy while loading the
-saved policy config:
-
-```yaml
-policy:
-  path: outputs/groot/agx/franka_3000/2026-07-03-12-34-56/checkpoints/last/pretrained_model
-  push_to_hub: false
-```
-
-Use `policy.pretrained_path` only when you intentionally want to build the
-policy config from the YAML/current defaults and load weights from a checkpoint.
+The wrapper derives LeRobot's output directory as `<run_dir>/train` from
+Hydra's runtime output directory; it does not read an `output_dir` setting.
 
 
 ### Output paths
 
-To esure that hydra and training outputs gets saved togehter, we recommend having these lines in your config-files:
+To esure that hydra and training outputs gets saved together, we recommend having these lines in your config-files:
 ```yaml
 # Keep Hydra metadata and training outputs in the same run directory.
 # This is the expected directory layout for loading runs with --run-dir.
@@ -437,10 +417,12 @@ uv run scripts/imitation_learning/train_lerobot.py \
   +resume_from=<run_dir>/train/checkpoints/last/pretrained_model/train_config.json
 ```
 In this example, `--config-path` and `--config-name` points to the config file saved in the original `run_dir`. This ensures that settings are identical to the original run.
-> **Note**: `resume_from` replaces and combines LeRobot's `--config_path` and `resume=true`.
+> **Note**: `resume_from` replaces and combines LeRobot's `--config_path` and `resume=true`. Resuming reuses the existing `<run_dir>/train` directory and ignores `on_exist` so that the checkpoint is preserved.
 ## Inference
 
 When running inference, pass the `run-dir` from the training config as `--run-dir`:
+The play scripts infer the AGXCave task from the dataset's `robot_type` metadata.
+Use `--task` to override it.
 By default, the play scripts load the latest checkpoint from:
 
 ```text
@@ -471,7 +453,8 @@ uv run scripts/imitation_learning/play_lerobot.py \
 The video will be saved in a `video/` subdirectory next to the loaded
 `pretrained_model` directory.
 
-`hydra.output_subdir=null` and `hydra.output_subdir=null` suppresses the creation of a hydra log directory for the inference run.
+`hydra.run.dir=.` keeps the inference run's working directory unchanged, and
+`hydra.output_subdir=null` suppresses creation of Hydra's metadata directory.
 
 ## Run Asynchronous Inference
 
@@ -516,27 +499,36 @@ Key async settings:
 
 It is not necessesary to specify more setting beyond `--run-dir`. Default values will be used.
 
-> **Note:** Currently, diffusion policy does not work with async inference. This is because of how diffusion policy predicts action chunks and might be fixed in future LeRobot releases ([issue](https://github.com/huggingface/lerobot/issues/3445)).
-
 
 ## Hydra Sweep
+
+Use `--multirun` to launch a Hydra sweep. This is useful for comparing different hyperparameter configurations. Hydra runs one training job for every combination of comma-separated override values and stores each job under:
+
+`<sweep_dir>/<job_number>`,
+
+where `<sweep_dir>` is set in the hydra config, for example with:
+```yaml
+# Save paths for normal training, and hyperparameter sweeping, respectively.
+run_dir: outputs/${policy.type}/${now:%Y-%m-%d_%H-%M-%S}
+sweep_dir: outputs/${policy.type}/sweeps/${now:%Y-%m-%d_%H-%M-%S}
+```
+The following command launches four sequential jobs using each combination of specified overrides:
 ```bash
 uv run scripts/imitation_learning/train_lerobot.py \
-  --config-name diffusion_state_only \
+  --config-name diffusion \
+  --multirun \
+  steps=10000 \
+  policy.clip_sample=false \
+  policy.horizon=16,32 \
+  policy.n_action_steps=8,16 \
+  wandb.enable=true
+```
+If the hyperparameters do not already exist in the hydra config, use a `+` in front of them:
+```bash
+uv run scripts/imitation_learning/train_lerobot.py \
+  --config-name diffusion \
   --multirun \
   steps=30000 \
   +policy.noise_scheduler_type="DDPM" \
   +policy.num_train_timesteps=1000
-
-```
-```bash
-uv run scripts/imitation_learning/train_lerobot.py \
-  --config-name diffusion_state_only \
-  --multirun \
-  steps=10000 \
-  +policy.clip_sample=false \
-  policy.horizon=16,32 \
-  policy.n_action_steps=8,16
-  wandb.enable=true
-
 ```

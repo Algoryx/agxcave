@@ -26,6 +26,11 @@ log = logging.getLogger("play_lerobot")
 
 def add_play_args(p) -> None:
     p.add_argument("--task-prompt", default="", help="Language instruction for language-conditioned policies")
+    p.add_argument(
+        "--task",
+        default=None,
+        help="AGXCave task to run. Defaults to the dataset metadata 'robot_type'.",
+    )
     p.add_argument("--run-dir", type=Path, default=None, help="Training run directory containing train/ and .hydra/.")
     p.add_argument(
         "--checkpoint",
@@ -113,7 +118,9 @@ def main(cfg) -> None:
 
     ds_root = Path(dataset_root) / Path(dataset_id)
     meta = LeRobotDatasetMetadata(repo_id=dataset_id, root=str(ds_root))
-    robot_type = meta.info.get("robot_type")
+    robot_type = args_cli.task if args_cli.task is not None else meta.info.get("robot_type")
+    if not isinstance(robot_type, str):
+        raise ValueError("Task must be provided with --task or stored as string metadata field 'robot_type'.")
     policy_cli_overrides = [f"--device={device.type}"]
     if args_cli.n_action_steps is not None:
         policy_cli_overrides.append(f"--n_action_steps={args_cli.n_action_steps}")
@@ -133,7 +140,7 @@ def main(cfg) -> None:
     robot = AgxCaveRobot(
         AgxCaveRobotConfig(
             id=dataset_id.replace("/", "_"),
-            task=cfg.agxcave_task,
+            task=robot_type,
             dataset_id=dataset_id,
             dataset_root=dataset_root,
             seed=args_cli.seed,

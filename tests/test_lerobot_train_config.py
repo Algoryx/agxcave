@@ -116,7 +116,6 @@ def test_make_lerobot_train_pipeline_config_with_missing_optional_sections(monke
     cfg = OmegaConf.create(
         {
             "run_dir": str(tmp_path / "outputs"),
-            "on_exist": "error",
             "device": "cpu",
             "dataset_root": str(tmp_path / "datasets"),
             "dataset_id": "agx/test",
@@ -225,6 +224,10 @@ def test_make_lerobot_train_pipeline_config_sets_resume_from_argument(monkeypatc
     module = load_train_lerobot_module()
     monkeypatch.setattr(module, "LeRobotDatasetMetadata", FakeLeRobotDatasetMetadata)
     set_hydra_output_dir(monkeypatch, module, tmp_path / "resume-run")
+    existing_output_dir = tmp_path / "resume-run" / "train"
+    existing_output_dir.mkdir(parents=True)
+    checkpoint_marker = existing_output_dir / "checkpoint-marker"
+    checkpoint_marker.touch()
     cfg = OmegaConf.create(
         {
             "run_dir": str(tmp_path / "run"),
@@ -244,6 +247,7 @@ def test_make_lerobot_train_pipeline_config_sets_resume_from_argument(monkeypatc
     train_cfg, _ = module.make_lerobot_train_pipeline_config(cfg, resume=True)
 
     assert train_cfg.resume is True
+    assert checkpoint_marker.exists()
 
 
 def test_main_forwards_resume_from_as_lerobot_config_path(monkeypatch, tmp_path):
@@ -265,7 +269,6 @@ def test_main_forwards_resume_from_as_lerobot_config_path(monkeypatch, tmp_path)
     monkeypatch.setattr(module.sys, "argv", ["train_lerobot.py"])
     cfg = OmegaConf.create(
         {
-            "log_level": "info",
             "resume_from": str(resume_from),
         }
     )

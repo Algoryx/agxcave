@@ -200,9 +200,10 @@ def make_lerobot_train_pipeline_config(cfg, resume=False) -> tuple[TrainPipeline
         raise ValueError(
             "Could not resolve output directory. Make sure 'run_dir' and/or 'sweep_dir' is set in Hydra config."
         )
+    on_exist = cfg.get("on_exist", "error")
     exists = output_dir.exists()
-    if exists:
-        if cfg.on_exist == "overwrite":
+    if exists and not resume:
+        if on_exist == "overwrite":
             shutil.rmtree(output_dir)
         else:
             raise ValueError(
@@ -246,7 +247,7 @@ def make_lerobot_train_pipeline_config(cfg, resume=False) -> tuple[TrainPipeline
 @hydra.main(version_base=None, config_path="policy_configs")
 def main(cfg) -> None:
     logging.basicConfig(
-        level=getattr(logging, cfg.log_level.upper()),
+        level=getattr(logging, cfg.get("log_level", "INFO").upper()),
         format="%(asctime)s | %(levelname)-8s | %(name)s | %(message)s",
         force=True,
     )
