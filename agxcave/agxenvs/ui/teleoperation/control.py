@@ -3,17 +3,17 @@ from __future__ import annotations
 from abc import ABC, abstractmethod
 from typing import TYPE_CHECKING, Sequence
 from agxPythonModules.utils.environment import application
-from agxcave.agxenvs.utils.teleoperation_utils import filter_teleoperation_by_actions
 
 if TYPE_CHECKING:
     from agxcave.agxenvs.manager_based_env import ManagerBasedEnv
+    from .control_cfg import TeleoperationControlCfg
 
 
 class TeleoperationControl(ABC):
     """Base class for teleoperation."""
 
-    def __init__(self, env: ManagerBasedEnv, cfg):
-        self.cfg = filter_teleoperation_by_actions(env, cfg)
+    def __init__(self, env: ManagerBasedEnv, cfg: TeleoperationControlCfg):
+        self.cfg = cfg
         env.cfg.teleoperation = self.cfg
         self._env = env
         self.app = application()

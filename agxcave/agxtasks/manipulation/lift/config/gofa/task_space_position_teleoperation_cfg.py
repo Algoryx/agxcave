@@ -10,7 +10,7 @@ GOFA_GRIPPER_JOINT_NAME = GOFA_SCHUNK_EGPC_THIN_FINGER_PAD_CFG.joint_names[-1]
 class KeyboardTeleoperationCfg:
     keyboard_control = KeyboardControlCfg(
         position_mappings={
-            "position": KeyboardControlCfg.PositionKeyMappingCfg(
+            "position": KeyboardControlCfg.PositionMappingCfg(
                 doc="Position",
                 x=KeyboardControlCfg.ScalarKeyMappingCfg(
                     key_increase="2",
@@ -47,7 +47,7 @@ class KeyboardTeleoperationCfg:
                 max_value=None,
                 min_value=None,
             ),
-        }
+        },
     )
 
 

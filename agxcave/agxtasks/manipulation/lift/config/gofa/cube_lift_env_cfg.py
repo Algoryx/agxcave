@@ -1,7 +1,12 @@
 from typing import override
 
 from agxcave.agxenvs.assets.GoFa.gofa import GOFA_SCHUNK_EGPC_THIN_FINGER_PAD_CFG
-from agxcave.agxenvs.mdp.actions.actions_cfg import BinaryJointPositionActionCfg, JointPositionActionCfg, TaskSpacePoseActionCfg, TaskSpacePositionActionCfg
+from agxcave.agxenvs.mdp.actions.actions_cfg import (
+    BinaryJointPositionActionCfg,
+    JointPositionActionCfg,
+    TaskSpacePoseActionCfg,
+    TaskSpacePositionActionCfg,
+)
 from agxcave.agxenvs.scene.materials.contact_material_cfg import AssetMaterialRef, ContactMaterialCfg, FrictionModelCfg
 from agxcave.agxenvs.utils.configclass import configclass
 from agxcave.agxtasks.manipulation.lift.lift_env_cfg import GRIPPER_CM_PARAMS, LiftEnvCfg

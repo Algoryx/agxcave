@@ -1,6 +1,6 @@
 from agxcave.agxenvs.utils.configclass import MISSING, configclass
 from .keys import RESERVED_KEYS
-from .mapping import KeyboardMapping, KeyboardPositionKeyMapping, KeyboardScalarKeyMapping
+from .mapping import KeyboardMapping, KeyboardPositionMapping, KeyboardScalarKeyMapping
 
 
 @configclass
@@ -34,13 +34,13 @@ class KeyboardScalarKeyMappingCfg(KeyboardMappingCfg):
 
 
 @configclass
-class KeyboardPositionKeyMappingCfg(KeyboardMappingCfg):
+class KeyboardPositionMappingCfg(KeyboardMappingCfg):
     """Configuration for mapping three pairs of keys to a 3D position.
 
     Each key-pair controls one axes of the position.
     """
 
-    class_type: type[KeyboardPositionKeyMapping] = KeyboardPositionKeyMapping  # pyright: ignore[reportIncompatibleVariableOverride]
+    class_type: type[KeyboardPositionMapping] = KeyboardPositionMapping  # pyright: ignore[reportIncompatibleVariableOverride]
 
     x: KeyboardScalarKeyMappingCfg = MISSING
     y: KeyboardScalarKeyMappingCfg = MISSING

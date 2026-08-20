@@ -1,7 +1,7 @@
-from agxcave.agxenvs.utils.configclass import MISSING, configclass
+from agxcave.agxenvs.utils.configclass import configclass
 from ..control_cfg import TeleoperationControlCfg
 from .control import KeyboardControl
-from .mapping_cfg import KeyboardMappingCfg, KeyboardPositionKeyMappingCfg, KeyboardScalarKeyMappingCfg
+from .mapping_cfg import KeyboardPositionMappingCfg, KeyboardScalarKeyMappingCfg
 
 
 @configclass
@@ -10,10 +10,10 @@ class KeyboardControlCfg(TeleoperationControlCfg):
 
     class_type: type[KeyboardControl] = KeyboardControl  # pyright: ignore[reportIncompatibleVariableOverride]
 
-    PositionKeyMappingCfg = KeyboardPositionKeyMappingCfg
+    PositionMappingCfg = KeyboardPositionMappingCfg
     ScalarKeyMappingCfg = KeyboardScalarKeyMappingCfg
 
-    position_mappings: dict[str, KeyboardPositionKeyMappingCfg] = {}
+    position_mappings: dict[str, KeyboardPositionMappingCfg] = {}
     scalar_mappings: dict[str, KeyboardScalarKeyMappingCfg] = {}
 
     def __post_init__(self):
@@ -21,5 +21,5 @@ class KeyboardControlCfg(TeleoperationControlCfg):
             if not isinstance(mapping, KeyboardScalarKeyMappingCfg):
                 raise TypeError(f"Keyboard mapping {name} is not a scalar mapping.")
         for name, mapping in self.position_mappings.items():
-            if not isinstance(mapping, KeyboardPositionKeyMappingCfg):
+            if not isinstance(mapping, KeyboardPositionMappingCfg):
                 raise TypeError(f"Keyboard mapping {name} is not a position mapping.")

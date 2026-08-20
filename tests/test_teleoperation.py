@@ -27,6 +27,11 @@ class KeyboardTeleoperationCfg:
                 key_decrease="8",
                 doc="'7'/'8' for joint4",
             ),
+            "non_existing_joint": KeyboardControlCfg.ScalarKeyMappingCfg(
+                key_increase="invalid_key",
+                key_decrease="invalid_key",
+                doc="this mapping should be filtered out",
+            ),
             "panda_joint1": KeyboardControlCfg.ScalarKeyMappingCfg(
                 key_increase="1",
                 key_decrease="2",
@@ -81,6 +86,8 @@ def test_teleoperation_mapping_ordered_by_action(env_cfg):
     are defined in the teleoperation config.
 
     This test validates the mappings by defining them in a scrambled order.
+    Also, the config includes an extra mapping without a corresponding action
+    which should be filtered out.
     """
 
     # Actions define the correct joint order.
@@ -96,7 +103,9 @@ def test_teleoperation_mapping_ordered_by_action(env_cfg):
     assert isinstance(teleoperation_cfg, KeyboardTeleoperationCfg)
     unsorted_keyboard_control_cfg = teleoperation_cfg.keyboard_control
     joint_names_from_unsorted_mappings = list(unsorted_keyboard_control_cfg.scalar_mappings.keys())
-    assert len(joint_names_from_unsorted_mappings) == len(joint_names_from_actions)
+
+    # Ensure the config includes one mapping too many.
+    assert len(joint_names_from_unsorted_mappings) == len(joint_names_from_actions) + 1
 
     # Ensure original keyboard mapping is defined in an incorrect order.
     assert not all(
@@ -104,12 +113,15 @@ def test_teleoperation_mapping_ordered_by_action(env_cfg):
         for correct_name, unsorted_name in zip(joint_names_from_actions, joint_names_from_unsorted_mappings)
     )
 
-    # The environment should hold a modified keyboard config with mappings sorted by action.
     env = ManagerBasedEnv(cfg=env_cfg)
     try:
-        sorted_keyboard_control_cfg = env.cfg.teleoperation
-        assert isinstance(sorted_keyboard_control_cfg, KeyboardControlCfg)
-        joint_names_from_sorted_mappings = list(sorted_keyboard_control_cfg.scalar_mappings.keys())
+        keyboard_control_cfg = env.cfg.teleoperation
+        assert isinstance(keyboard_control_cfg, KeyboardControlCfg)
+        # The keyboard control should have sorted mappings by action.
+        keyboard_control = keyboard_control_cfg.class_type(env, keyboard_control_cfg)
+        joint_names_from_sorted_mappings = [name for name, _ in keyboard_control._mappings]
+
+        # Ensure the extra mapping was filtered out.
         assert len(joint_names_from_sorted_mappings) == len(joint_names_from_actions)
 
         # Ensure updated keyboard mapping is sorted correctly.

@@ -8,7 +8,7 @@ import numpy as np
 from agxPythonModules.utils.callbacks import KeyboardCallback
 
 if TYPE_CHECKING:
-    from .mapping_cfg import KeyboardMappingCfg, KeyboardPositionKeyMappingCfg, KeyboardScalarKeyMappingCfg
+    from .mapping_cfg import KeyboardMappingCfg, KeyboardPositionMappingCfg, KeyboardScalarKeyMappingCfg
 
 
 class KeyboardMapping(ABC):
@@ -91,11 +91,11 @@ class KeyboardScalarKeyMapping(KeyboardMapping):
             self._is_pressed = False
 
 
-class KeyboardPositionKeyMapping(KeyboardMapping):
-    cfg: KeyboardPositionKeyMappingCfg
+class KeyboardPositionMapping(KeyboardMapping):
+    cfg: KeyboardPositionMappingCfg
 
     @override
-    def __init__(self, cfg: KeyboardPositionKeyMappingCfg) -> None:
+    def __init__(self, cfg: KeyboardPositionMappingCfg) -> None:
         super().__init__(cfg)
 
         self.x = self.cfg.x.class_type(self.cfg.x)
