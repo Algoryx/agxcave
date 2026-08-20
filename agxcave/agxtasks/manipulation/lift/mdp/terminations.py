@@ -23,9 +23,6 @@ def time_out(env: ManagerBasedEnv, limit: int) -> torch.Tensor:
     return torch.tensor([is_timeout], dtype=torch.bool, device=env.device)
 
 
-# FROM THE GENERAL ISAAK LAB MDP TERMINATIONS
-
-
 def root_height_below_minimum(
     env: ManagerBasedEnv, minimum_height: float, asset_cfg: SceneEntityCfg = SceneEntityCfg("robot")
 ) -> torch.Tensor:

@@ -10,11 +10,7 @@ from agxcave.agxenvs.managers import (
 )
 from agxcave.agxenvs.managers.scene_entity_cfg import SceneEntityCfg
 from agxcave.agxenvs.mdp import UniformPositionCommandCfg
-from agxcave.agxenvs.mdp.actions.actions_cfg import (
-    BinaryJointPositionActionCfg,
-    JointPositionActionCfg,
-    TaskSpaceActionCfg,
-)
+from agxcave.agxenvs.mdp.actions.actions_cfg import BinaryJointPositionActionCfg, JointPositionActionCfg
 from agxcave.agxenvs.scene import InteractiveSceneCfg
 from agxcave.agxenvs.scene.materials.contact_material_cfg import (
     AssetMaterialRef,
@@ -78,7 +74,7 @@ class ObjectTableSceneCfg(InteractiveSceneCfg):
 
 @configclass
 class LiftActionCfg:
-    arm_action: JointPositionActionCfg | TaskSpaceActionCfg = MISSING
+    arm_action: JointPositionActionCfg = MISSING
     gripper_action: BinaryJointPositionActionCfg = MISSING
 
 
