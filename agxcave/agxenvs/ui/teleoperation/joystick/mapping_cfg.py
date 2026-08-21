@@ -1,9 +1,9 @@
 from typing import Literal
 
 from agxcave.agxenvs.utils.configclass import MISSING, configclass
+from ..mapping_cfg import TeleoperationPositionMappingCfg, TeleoperationScalarMappingCfg
 from .buttons import BUTTON_NAMES, RESERVED_BUTTONS
 from .mapping import (
-    JoystickMapping,
     JoystickPositionMapping,
     JoystickScalarAnalogMapping,
     JoystickScalarButtonMapping,
@@ -12,16 +12,7 @@ from .mapping import (
 
 
 @configclass
-class JoystickMappingCfg:
-    """Base config for joystick/gamepad mapping."""
-
-    class_type: type[JoystickMapping] = JoystickMapping
-
-    doc: str = MISSING
-
-
-@configclass
-class JoystickScalarMappingCfg(JoystickMappingCfg):
+class JoystickScalarMappingCfg(TeleoperationScalarMappingCfg):
     """Base config for joystick/gamepad mapping to a scalar."""
 
 
@@ -67,7 +58,7 @@ class JoystickScalarButtonMappingCfg(JoystickScalarMappingCfg):
 
 
 @configclass
-class JoystickPositionMappingCfg(JoystickMappingCfg):
+class JoystickPositionMappingCfg(TeleoperationPositionMappingCfg):
     """Configuration for mapping three axes to a 3D position.
 
     Each key-pair controls one axes of the position.

@@ -87,7 +87,7 @@ class JoystickTeleoperationCfg:
                 doc="'Square'/'Circle' to open/close gripper",
                 magnitude=1.0,
             ),
-        }
+        },
     )
 
 

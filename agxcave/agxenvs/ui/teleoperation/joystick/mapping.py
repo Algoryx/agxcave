@@ -1,15 +1,15 @@
 from __future__ import annotations
 
-from abc import ABC, abstractmethod
 from typing import TYPE_CHECKING, Sequence, override
 
 import numpy as np
 
+from ..mapping import TeleoperationMapping
 from .buttons import BUTTON_NAMES
 
 if TYPE_CHECKING:
+    from ..mapping_cfg import TeleoperationMappingCfg
     from .mapping_cfg import (
-        JoystickMappingCfg,
         JoystickPositionMappingCfg,
         JoystickScalarAnalogMappingCfg,
         JoystickScalarButtonMappingCfg,
@@ -18,6 +18,8 @@ if TYPE_CHECKING:
 
 # Only import pygame if Joystick is actually used for faster load time and to remove duplicate SDLApplication on macos
 _pygame = None
+
+
 def _load_pygame():
     global _pygame
     if _pygame is None:
@@ -27,22 +29,14 @@ def _load_pygame():
     return _pygame
 
 
-class JoystickMapping(ABC):
-    def __init__(self, cfg: JoystickMappingCfg) -> None:
-        self.cfg: JoystickMappingCfg = cfg
+class JoystickMapping(TeleoperationMapping):
+    """Base class for joystick/gamepad mapping."""
+
+    def __init__(self, cfg: TeleoperationMappingCfg) -> None:
+        super().__init__(cfg)
 
         pygame = _load_pygame()
         self._joystick = pygame.joystick.Joystick(0)
-
-    @property
-    @abstractmethod
-    def value(self) -> Sequence[float]:
-        raise NotImplementedError()
-
-    @property
-    @abstractmethod
-    def info(self) -> str:
-        raise NotImplementedError()
 
 
 class JoystickScalarAnalogMapping(JoystickMapping):
@@ -57,7 +51,7 @@ class JoystickScalarAnalogMapping(JoystickMapping):
 
     @property
     @override
-    def value(self) -> Sequence[float]:
+    def values(self) -> Sequence[float]:
         value_unscaled = self._joystick.get_axis(self.cfg.axis_id)
 
         if self.is_trigger:
@@ -89,7 +83,7 @@ class JoystickScalarHatMapping(JoystickMapping):
 
     @property
     @override
-    def value(self) -> Sequence[float]:
+    def values(self) -> Sequence[float]:
         hat = self._joystick.get_hat(0)
         value_unscaled = hat[self.hat_index]
         value_scaled = float(value_unscaled * self.cfg.magnitude)
@@ -110,7 +104,7 @@ class JoystickScalarButtonMapping(JoystickMapping):
 
     @property
     @override
-    def value(self) -> Sequence[float]:
+    def values(self) -> Sequence[float]:
         is_positive_pressed = self._joystick.get_button(self.cfg.button_positive)
         is_negative_pressed = self._joystick.get_button(self.cfg.button_negative)
         # +1 if positive pressed, -1 if negative pressed, 0 if none/both
@@ -127,7 +121,6 @@ class JoystickScalarButtonMapping(JoystickMapping):
 
 
 class JoystickPositionMapping(JoystickMapping):
-
     @override
     def __init__(self, cfg: JoystickPositionMappingCfg) -> None:
         super().__init__(cfg)
@@ -140,8 +133,8 @@ class JoystickPositionMapping(JoystickMapping):
 
     @property
     @override
-    def value(self) -> Sequence[float]:
-        return (*self.x.value, *self.y.value, *self.z.value)
+    def values(self) -> Sequence[float]:
+        return (*self.x.values, *self.y.values, *self.z.values)
 
     @property
     @override

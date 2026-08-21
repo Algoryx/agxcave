@@ -2,14 +2,11 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, Callable, Sequence, override
 
-import numpy as np
 from agxPythonModules.utils.callbacks import KeyboardCallback
 
-from agxcave.agxenvs.mdp.actions.task_space_actions import TaskSpacePositionAction
 from ..control import TeleoperationControl
 from .keys import CLOSE_KEY, TERMINATE_EPISODE_KEY, TOGGLE_HUMAN_KEY
 from .mapping import KeyboardMapping
-from .mapping_cfg import KeyboardPositionMappingCfg
 
 if TYPE_CHECKING:
     from agxcave.agxenvs.manager_based_env import ManagerBasedEnv
@@ -35,32 +32,12 @@ class KeyboardControl(TeleoperationControl):
         self._terminate_episode = False
         self._terminate_pressed = False
 
-        self._mappings = self._get_sorted_mappings()
-
-        # Register callbacks for each mapped key.
-        for name, mapping in self._mappings:
-            mapping.bind_keys(mapping_name=name)
-
-        # global shortcuts
-        KeyboardCallback.bind(name="close_app", key=CLOSE_KEY, callback=self._on_close)
-        KeyboardCallback.bind(
-            name="toggle_human",
-            key=TOGGLE_HUMAN_KEY,
-            callback=self._on_toggle_human,
-            mode=KeyboardCallback.Mode.NATIVE,
-        )
-        KeyboardCallback.bind(name="terminate_episode", key=TERMINATE_EPISODE_KEY, callback=self._on_terminate_episode)
-
     @override
     def reset(self) -> None:
-        self._terminate_episode = False
+        super().reset()
 
-    @override
-    def get_action(self) -> np.ndarray:
-        values: list[float] = []
         for _, mapping in self._mappings:
-            values.extend(mapping.value)
-        return np.asarray(values, dtype=np.float32)
+            mapping.reset()
 
     def _on_close(self, evt) -> None:
         if evt.down:
@@ -91,8 +68,6 @@ class KeyboardControl(TeleoperationControl):
         KeyboardCallback.bind(name=f"usercb_{key}", key=key, callback=_cb)
 
     def get_info(self) -> Sequence[str]:
-        """Returns help information for display."""
-
         lines = ["Keyboard Control", "-" * 50]
         for name, mapping in self._mappings:
             lines.append(f"{name:<15s} | {mapping.info}")
@@ -105,43 +80,23 @@ class KeyboardControl(TeleoperationControl):
     def __str__(self) -> str:
         return "\n".join(self.get_info())
 
-    def _get_sorted_mappings(self) -> list[tuple[str, KeyboardMapping]]:
-        action_term_names = self._env.action_manager.active_terms
-        action_terms = [self._env.action_manager.get_term(name) for name in action_term_names]
+    @override
+    def _initialize_mappings(self) -> None:
+        super()._initialize_mappings()
 
-        sorted_mappings: list[tuple[str, KeyboardMapping]] = []
-        for action_term_name, action_term in zip(action_term_names, action_terms):
-            action_names = action_term.action_names
+        assert all(isinstance(mapping, KeyboardMapping) for _, mapping in self._mappings)
+        self._mappings: list[tuple[str, KeyboardMapping]]
 
-            if action_names:
-                # Find mappings by name.
-                for action_name in action_names:
-                    mapping_cfg = self.cfg.scalar_mappings.get(action_name)
-                    if mapping_cfg is None:
-                        raise RuntimeError(f"No keyboard teleoperation specified for {action_term_name}.{action_name}")
-                    mapping = mapping_cfg.class_type(mapping_cfg)
-                    sorted_mappings.append((action_name, mapping))
+        # Register callbacks for each mapped key.
+        for name, mapping in self._mappings:
+            mapping.bind_keys(mapping_name=name)
 
-            else:
-                # XXX: Find task space mapping by type.
-                match action_term:
-                    case TaskSpacePositionAction():
-                        name_and_mapping_cfg = next(
-                            (
-                                name_and_mapping
-                                for name_and_mapping in self.cfg.position_mappings.items()
-                                if isinstance(name_and_mapping[1], KeyboardPositionMappingCfg)
-                            ),
-                            None,
-                        )
-                        if name_and_mapping_cfg is None:
-                            raise RuntimeError(f"Missing teleoperation mapping for {action_term_name}")
-                        name, mapping_cfg = name_and_mapping_cfg
-                        mapping = mapping_cfg.class_type(mapping_cfg)
-                        sorted_mappings.append((name, mapping))
-                    case _:
-                        raise NotImplementedError(
-                            f"Keyboard teleoperation not implemented for {action_term_name} of type {type(action_term)}"
-                        )
-
-        return sorted_mappings
+        # global shortcuts
+        KeyboardCallback.bind(name="close_app", key=CLOSE_KEY, callback=self._on_close)
+        KeyboardCallback.bind(
+            name="toggle_human",
+            key=TOGGLE_HUMAN_KEY,
+            callback=self._on_toggle_human,
+            mode=KeyboardCallback.Mode.NATIVE,
+        )
+        KeyboardCallback.bind(name="terminate_episode", key=TERMINATE_EPISODE_KEY, callback=self._on_terminate_episode)

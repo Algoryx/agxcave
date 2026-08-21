@@ -1,37 +1,29 @@
 from __future__ import annotations
 
-from abc import ABC, abstractmethod
+from abc import abstractmethod
 import math
 from typing import TYPE_CHECKING, Sequence, override
 
 import numpy as np
 from agxPythonModules.utils.callbacks import KeyboardCallback
 
+from ..mapping import TeleoperationMapping
+
 if TYPE_CHECKING:
-    from .mapping_cfg import KeyboardMappingCfg, KeyboardPositionMappingCfg, KeyboardScalarKeyMappingCfg
+    from .mapping_cfg import KeyboardPositionMappingCfg, KeyboardScalarKeyMappingCfg
 
 
-class KeyboardMapping(ABC):
-    def __init__(self, cfg: KeyboardMappingCfg) -> None:
-        self.cfg: KeyboardMappingCfg = cfg
+class KeyboardMapping(TeleoperationMapping):
+    """Base class for keyboard mapping."""
 
     @abstractmethod
     def bind_keys(self, mapping_name: str) -> None:
         raise NotImplementedError()
 
-    @property
-    @abstractmethod
-    def value(self) -> Sequence[float]:
-        raise NotImplementedError()
-
-    @property
-    @abstractmethod
-    def info(self) -> str:
-        raise NotImplementedError()
-
     @abstractmethod
     def reset(self) -> None:
         raise NotImplementedError()
+
 
 class KeyboardScalarKeyMapping(KeyboardMapping):
     @override
@@ -63,7 +55,7 @@ class KeyboardScalarKeyMapping(KeyboardMapping):
 
     @property
     @override
-    def value(self) -> Sequence[float]:
+    def values(self) -> Sequence[float]:
         return (self._value,)
 
     @property
@@ -111,8 +103,8 @@ class KeyboardPositionMapping(KeyboardMapping):
 
     @property
     @override
-    def value(self) -> Sequence[float]:
-        return (*self.x.value, *self.y.value, *self.z.value)
+    def values(self) -> Sequence[float]:
+        return (*self.x.values, *self.y.values, *self.z.values)
 
     @property
     @override

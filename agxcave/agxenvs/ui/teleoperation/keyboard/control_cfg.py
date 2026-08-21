@@ -13,8 +13,8 @@ class KeyboardControlCfg(TeleoperationControlCfg):
     PositionMappingCfg = KeyboardPositionMappingCfg
     ScalarKeyMappingCfg = KeyboardScalarKeyMappingCfg
 
-    position_mappings: dict[str, KeyboardPositionMappingCfg] = {}
-    scalar_mappings: dict[str, KeyboardScalarKeyMappingCfg] = {}
+    position_mappings: dict[str, KeyboardPositionMappingCfg] = {}  # pyright: ignore[reportIncompatibleVariableOverride]
+    scalar_mappings: dict[str, KeyboardScalarKeyMappingCfg] = {}  # pyright: ignore[reportIncompatibleVariableOverride]
 
     def __post_init__(self):
         for name, mapping in self.position_mappings.items():

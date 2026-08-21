@@ -4,13 +4,19 @@ from abc import ABC, abstractmethod
 from typing import TYPE_CHECKING, Sequence
 from agxPythonModules.utils.environment import application
 
+import numpy as np
+
+from agxcave.agxenvs.mdp.actions.task_space_actions import TaskSpacePositionAction
+from .mapping import TeleoperationMapping
+from .mapping_cfg import TeleoperationPositionMappingCfg
+
 if TYPE_CHECKING:
     from agxcave.agxenvs.manager_based_env import ManagerBasedEnv
     from .control_cfg import TeleoperationControlCfg
 
 
 class TeleoperationControl(ABC):
-    """Base class for teleoperation."""
+    """Base class for teleoperation control."""
 
     def __init__(self, env: ManagerBasedEnv, cfg: TeleoperationControlCfg):
         self.cfg = cfg
@@ -22,11 +28,9 @@ class TeleoperationControl(ABC):
         self._human_on = False
         self._terminate_episode: bool = False
         self._initialize_impl()
+        self._initialize_mappings()
         self._setup_bindings()
 
-    # ------------------------------------------------------------------
-    # Template methods — subclasses override only what they need
-    # ------------------------------------------------------------------
     @abstractmethod
     def _initialize_impl(self):  # like loading meshes
         """Open joystick / init pygame / bind keys, etc."""
@@ -36,17 +40,16 @@ class TeleoperationControl(ABC):
         """Create UI text, callback helpers… (optional)."""
         pass
 
-    # ------------------------------------------------------------------
-    # Public API expected by TeleoperationManager
-    # ------------------------------------------------------------------
-    @abstractmethod
     def reset(self):
-        """Clear key state."""
-        raise NotImplementedError()
+        self._terminate_episode = False
 
-    @abstractmethod
     def get_action(self):
         """Return current command vector."""
+
+        values: list[float] = []
+        for _, mapping in self._mappings:
+            values.extend(mapping.values)
+        return np.asarray(values, dtype=np.float32)
 
         raise NotImplementedError()
 
@@ -61,4 +64,51 @@ class TeleoperationControl(ABC):
         return False
 
     def get_info(self) -> Sequence[str]:
+        """Returns help information for display."""
+
         return [""]
+
+    def _initialize_mappings(self) -> None:
+        """Filter, sort and initialize mappings."""
+
+        action_term_names = self._env.action_manager.active_terms
+        action_terms = [self._env.action_manager.get_term(name) for name in action_term_names]
+
+        sorted_mappings: list[tuple[str, TeleoperationMapping]] = []
+        for action_term_name, action_term in zip(action_term_names, action_terms):
+            action_names = action_term.action_names
+
+            if action_names:
+                # Find mappings by name.
+                for action_name in action_names:
+                    mapping_cfg = self.cfg.scalar_mappings.get(action_name)
+                    if mapping_cfg is None:
+                        raise RuntimeError(f"No joystick teleoperation specified for {action_term_name}.{action_name}")
+                    mapping = mapping_cfg.class_type(mapping_cfg)
+                    if mapping is None:
+                        raise RuntimeError(f"No teleoperation specified for {action_term_name}.{action_name}")
+                    sorted_mappings.append((action_name, mapping))
+
+            else:
+                # XXX: Find task space mapping by type.
+                match action_term:
+                    case TaskSpacePositionAction():
+                        name_and_mapping_cfg = next(
+                            (
+                                name_and_mapping
+                                for name_and_mapping in self.cfg.position_mappings.items()
+                                if isinstance(name_and_mapping[1], TeleoperationPositionMappingCfg)
+                            ),
+                            None,
+                        )
+                        if name_and_mapping_cfg is None:
+                            raise RuntimeError(f"Missing teleoperation mapping for {action_term_name}")
+                        name, mapping_cfg = name_and_mapping_cfg
+                        mapping = mapping_cfg.class_type(mapping_cfg)
+                        sorted_mappings.append((name, mapping))
+                    case _:
+                        raise NotImplementedError(
+                            f"Joystick teleoperation not implemented for {action_term_name} of type {type(action_term)}"
+                        )
+
+        self._mappings = sorted_mappings

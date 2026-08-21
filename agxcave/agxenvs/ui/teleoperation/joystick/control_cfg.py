@@ -21,8 +21,8 @@ class JoystickControlCfg(TeleoperationControlCfg):
     ScalarHatMappingCfg = JoystickScalarHatMappingCfg
     ScalarButtonMappingCfg = JoystickScalarButtonMappingCfg
 
-    position_mappings: dict[str, JoystickPositionMappingCfg] = {}
-    scalar_mappings: dict[str, JoystickScalarMappingCfg] = {}
+    position_mappings: dict[str, JoystickPositionMappingCfg] = {}  # pyright: ignore[reportIncompatibleVariableOverride]
+    scalar_mappings: dict[str, JoystickScalarMappingCfg] = {}  # pyright: ignore[reportIncompatibleVariableOverride]
 
     def __post_init__(self):
         for name, mapping in self.position_mappings.items():
