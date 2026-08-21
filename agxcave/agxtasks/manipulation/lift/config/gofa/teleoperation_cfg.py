@@ -1,12 +1,11 @@
 import agxSDK
 
 from agxcave.agxenvs import ManagerBasedEnvCfg
-from agxcave.agxenvs.assets.GoFa.gofa import GOFA_WIDE_GRIPPER_CFG
+from agxcave.agxenvs.assets.GoFa.gofa import GOFA_SCHUNK_EGPC_THIN_FINGER_PAD_CFG
 from agxcave.agxenvs.ui.teleop_cfg import KeyboardControlCfg
 from agxcave.agxenvs.utils.configclass import configclass
 
-
-GOFA_GRIPPER_JOINT_NAME = GOFA_WIDE_GRIPPER_CFG.joint_names[-1]
+GOFA_GRIPPER_JOINT_NAME = GOFA_SCHUNK_EGPC_THIN_FINGER_PAD_CFG.joint_names[-1]
 NO_LIMIT = float("inf")
 
 

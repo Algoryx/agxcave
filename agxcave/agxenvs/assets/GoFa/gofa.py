@@ -5,14 +5,13 @@ from agxcave.agxenvs.assets import ArticulationCfg, KinematicChainCfg
 from agxcave.agxenvs.assets.openplx_cfg import OpenplxCfg, RoboticsReadMode
 from agxcave.agxenvs.control.controllers import ImplicitJointControllerCfg
 
-
 GoFaWithGripperControlModels = Literal[
-    "GoFaWideGapParallelGripperPositionControl",
-    "GoFaWideGapParallelGripperTorqueControl",
-    "GoFaWideGapParallelGripperVelocityControl",
-    "GoFaThinGapParallelGripperPositionControl",
-    "GoFaThinGapParallelGripperTorqueControl",
-    "GoFaThinGapParallelGripperVelocityControl",
+    "GoFaWithSchunkEGPCThinFingerPadPositionControl",
+    "GoFaWithSchunkEGPCThinFingerPadTorqueControl",
+    "GoFaWithSchunkEGPCThinFingerPadVelocityControl",
+    "GoFaWithSchunkEGPCThickFingerPadPositionControl",
+    "GoFaWithSchunkEGPCThickFingerPadTorqueControl",
+    "GoFaWithSchunkEGPCThickFingerPadVelocityControl",
 ]
 
 GOFA_DEFAULT_JOINT_POSITIONS = {
@@ -65,5 +64,5 @@ def make_gofa_with_gripper_cfg(model_name: GoFaWithGripperControlModels) -> Arti
     )
 
 
-GOFA_WIDE_GRIPPER_CFG = make_gofa_with_gripper_cfg("GoFaWideGapParallelGripperPositionControl")
-"""Configuration for the ABB GoFa CRB 15000 articulation with the wide parallel gripper."""
+GOFA_SCHUNK_EGPC_THIN_FINGER_PAD_CFG = make_gofa_with_gripper_cfg("GoFaWithSchunkEGPCThinFingerPadPositionControl")
+"""Configuration for the ABB GoFa CRB 15000 with the Schunk EGP-C thin finger pad."""

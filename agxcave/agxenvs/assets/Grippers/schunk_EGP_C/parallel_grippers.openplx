@@ -11,14 +11,14 @@ const GoFaFingerMaterial is Physics.Geometries.Material:
     unique_name: "GoFaFingerMaterial"
 
 
-ThinGapParallelGripper is shunk_egpc.grippers:
+SchunkEGPCThickFingerPad is shunk_egpc.grippers:
     urdf_package is Urdf.PackagePath:
         name: "gripper/schunk_egpc_urdf"
         path: @"gripper/schunk_egpc_urdf"
     with ParellelGripperTrait
 
 
-WideGapParallelGripper is shunk_egpc.grippers2:
+SchunkEGPCThinFingerPad is shunk_egpc.grippers2:
     urdf_package is Urdf.PackagePath:
         name: "gripper/schunk_egpc_urdf"
         path: @"gripper/schunk_egpc_urdf"
@@ -43,6 +43,9 @@ trait ParellelGripperTrait:
     joint_left_finger is Robotics.Joints.PrismaticJoint:
         links: []
         mate: left_finger_joint
+        actuator:
+            min_effort: -140.0
+            max_effort: 140.0  # From specs: https://schunk.com/fi/en/gripping-systems/parallel-gripper/co-act-egp-c/co-act-egp-c-40-n-n-gofa/p/000000000001468548?csot0=accessories&cspt0=tctp&cspc0=productTabComponent
 
     joint_right_finger is Robotics.Joints.PrismaticJoint:
         links: []
@@ -56,21 +59,10 @@ trait ParellelGripperTrait:
 
 
 trait GripperVelocityControl:
-    joint_left_finger becomes VelocityPrismaticJoint:
-        actuator:
-            min_effort: -140.0
-            max_effort: 140.0  # From specs: https://schunk.com/fi/en/gripping-systems/parallel-gripper/co-act-egp-c/co-act-egp-c-40-n-n-gofa/p/000000000001468548?csot0=accessories&cspt0=tctp&cspc0=productTabComponent
-
+    joint_left_finger becomes VelocityPrismaticJoint
 
 trait GripperPositionControl:
-    joint_left_finger becomes PositionPrismaticJoint:
-        actuator:
-            min_effort: -140.0
-            max_effort: 140.0
-
+    joint_left_finger becomes PositionPrismaticJoint
 
 trait GripperTorqueControl:
-    joint_left_finger becomes TorquePrismaticJoint:
-        actuator:
-            min_effort: -140.0
-            max_effort: 140.0
+    joint_left_finger becomes TorquePrismaticJoint
