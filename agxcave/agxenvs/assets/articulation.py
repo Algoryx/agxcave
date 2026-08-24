@@ -45,6 +45,7 @@ class Articulation(AssetBase):
     _body_transforms: list
     _assembly_transform: agx.AffineMatrix4x4
     _kinematic_chains: dict[str, KinematicChain]
+
     def __init__(self, cfg: ArticulationCfg):
         super().__init__(cfg)
 

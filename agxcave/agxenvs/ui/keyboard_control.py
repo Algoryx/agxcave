@@ -3,7 +3,7 @@
 
 from __future__ import annotations
 
-from typing import Callable, Sequence, Union
+from typing import Callable, Union
 
 import numpy as np
 from agxPythonModules.utils.callbacks import KeyboardCallback as Input

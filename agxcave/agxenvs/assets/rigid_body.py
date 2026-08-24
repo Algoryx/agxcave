@@ -196,7 +196,9 @@ class OpenPlxRigidBody(RigidBody):
         qualified_body_name = f"{cfg.model_name}.{cfg.body_name}"
         body = assembly.getRigidBody(qualified_body_name)
         if body is None:
-            raise RuntimeError(f"Rigid body {qualified_body_name!r} was not found in OpenPLX file {cfg.plx_cfg.model_path}.")
+            raise RuntimeError(
+                f"Rigid body {qualified_body_name!r} was not found in OpenPLX file {cfg.plx_cfg.model_path}."
+            )
 
         return body
 
