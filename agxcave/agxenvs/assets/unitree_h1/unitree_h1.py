@@ -2,9 +2,8 @@ from pathlib import Path
 from typing import Literal
 
 from agxcave.agxenvs.assets import ArticulationCfg
-from agxcave.agxenvs.assets.openplx_cfg import OpenplxCfg, Physics3DReadMode
+from agxcave.agxenvs.assets.openplx_cfg import OpenPLXArticulationCfg, Physics3DReadMode
 from agxcave.agxenvs.control.controllers import IdealPDJointControllerCfg
-
 
 UnitreeH1ControlModels = Literal[
     "UnitreeH1ToolTorqueControl",
@@ -88,7 +87,7 @@ def make_unitree_h1_cfg(model_name: UnitreeH1ControlModels) -> ArticulationCfg:
             pos=(0.0, 0.0, 1.0742),
             joint_pos=UNITREE_H1_JOINT_POSITIONS,
         ),
-        plx_cfg=OpenplxCfg(
+        plx_cfg=OpenPLXArticulationCfg(
             bundle_name="UnitreeH1",
             model_path=Path(__file__).parent / "openPLX/unitree_h1.openplx",
             signal_interface_name="rl_interface",

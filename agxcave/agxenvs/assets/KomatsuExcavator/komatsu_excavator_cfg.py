@@ -1,22 +1,20 @@
 from pathlib import Path
-from typing import Literal, ClassVar
+from typing import ClassVar, Literal
 
-from agxcave.agxenvs.utils.configclass import configclass
-from agxcave.agxenvs.assets.openplx_cfg import OpenplxCfg
-from agxcave.agxenvs.common import ViewerCfg
-from agxcave.agxenvs.assets import ArticulationCfg
-from agxcave.agxenvs.assets import KinematicChainCfg
 import agxcave.agxenvs.scene.materials.contact_material_cfg as cm_cfg
+from agxcave.agxenvs.assets import ArticulationCfg, KinematicChainCfg
 from agxcave.agxenvs.assets.KomatsuExcavator.komatsu_excavator import (
     KomatsuExcavator,
     create_track_friction_model,
 )
+from agxcave.agxenvs.assets.openplx_cfg import OpenPLXArticulationCfg
+from agxcave.agxenvs.common import ViewerCfg
 from agxcave.agxenvs.control.controllers import (
-    ImplicitJointControllerCfg,
     DelayedImplicitJointControllerCfg,
+    ImplicitJointControllerCfg,
     MimicJointControllerCfg,
 )
-
+from agxcave.agxenvs.utils.configclass import configclass
 
 ExcavatorControlModels = Literal[
     "PrismaticVelocityExcavator",
@@ -58,7 +56,7 @@ class KomatsuExcavatorCfg(ArticulationCfg):
     }
 
     # Connects OpenPLX model to agx
-    plx_cfg = OpenplxCfg(
+    plx_cfg = OpenPLXArticulationCfg(
         bundle_name="excavator",
         model_path=Path(__file__).parent / Path("openPLX/ExcavatorVariants.openplx"),
         signal_interface_name="signal_interface",

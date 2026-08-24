@@ -2,6 +2,7 @@
 
 0.1.19-SNAPSHOT:
   - Prevent double episode termination from keyboard press during teleoperation.
+  - Allow additional custom bundle paths when loading OpenPLX models.
 
 0.1.18:
   - Updated to AGX 2.42.2.0
