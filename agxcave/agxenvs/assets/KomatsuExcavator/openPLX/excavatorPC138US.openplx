@@ -161,12 +161,12 @@ KomatsuExcavator is KomatsuExcavatorBasic:
     right_track is ExcavatorTrack:
         sprocket:
             body: RightSprocket
-            radius: RightSprocket.RightSprocketCollision_3.radius
-            width: RightSprocket.RightSprocketCollision_3.height
+            radius: RightSprocket.RightSprocketCollision.radius
+            width: RightSprocket.RightSprocketCollision.height
         roller:
             body: RightRoller
-            radius: RightRoller.RightRollerCollision_1.radius
-            width: RightRoller.RightRollerCollision_1.height
+            radius: RightRoller.RightRollerCollision.radius
+            width: RightRoller.RightRollerCollision.height
         chassis_body: UnderCarriage
 
     undercarriage_collision_group is Simulation.CollisionGroup:
@@ -182,12 +182,12 @@ KomatsuExcavator is KomatsuExcavatorBasic:
     left_track is ExcavatorTrack:
         sprocket:
             body: LeftSprocket
-            radius: LeftSprocket.LeftSprocketCollision_1.radius
-            width: LeftSprocket.LeftSprocketCollision_1.height
+            radius: LeftSprocket.LeftSprocketCollision.radius
+            width: LeftSprocket.LeftSprocketCollision.height
         roller:
             body: LeftRoller
-            radius: LeftRoller.LeftRollerCollision_1.radius
-            width: LeftRoller.LeftRollerCollision_1.height
+            radius: LeftRoller.LeftRollerCollision.radius
+            width: LeftRoller.LeftRollerCollision.height
         chassis_body: UnderCarriage
 
     shovel is Terrain.Shovel:
