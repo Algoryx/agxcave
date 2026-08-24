@@ -1,5 +1,6 @@
 from agxcave.agxenvs.utils.configclass import configclass
 from ..control_cfg import TeleoperationControlCfg
+from .buttons import ButtonNamingConvention
 from .control import JoystickControl
 from .mapping_cfg import (
     JoystickPoseMappingCfg,
@@ -26,6 +27,8 @@ class JoystickControlCfg(TeleoperationControlCfg):
     pose_mappings: dict[str, JoystickPoseMappingCfg] = {}  # pyright: ignore[reportIncompatibleVariableOverride]
     position_mappings: dict[str, JoystickPositionMappingCfg] = {}  # pyright: ignore[reportIncompatibleVariableOverride]
     scalar_mappings: dict[str, JoystickScalarMappingCfg] = {}  # pyright: ignore[reportIncompatibleVariableOverride]
+
+    button_naming_convention: ButtonNamingConvention = "Playstation 5"
 
     def __post_init__(self):
         for name, mapping in self.pose_mappings.items():

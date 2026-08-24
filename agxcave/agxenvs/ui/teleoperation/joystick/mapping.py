@@ -5,7 +5,7 @@ from typing import TYPE_CHECKING, Sequence, override
 import numpy as np
 
 from ..mapping import TeleoperationMapping
-from .buttons import BUTTON_NAMES
+from .buttons import get_button_names
 
 if TYPE_CHECKING:
     from ..mapping_cfg import TeleoperationMappingCfg
@@ -70,7 +70,7 @@ class JoystickScalarAnalogMapping(JoystickMapping):
     @property
     @override
     def info(self) -> str:
-        return f"Stick/Trigger {self.cfg.axis_id}"
+        return f"Analog {self.cfg.axis_id}"
 
 
 class JoystickScalarHatMapping(JoystickMapping):
@@ -128,9 +128,10 @@ class JoystickScalarButtonMapping(JoystickMapping):
     @property
     @override
     def info(self) -> str:
-        positive_name = BUTTON_NAMES.get(self.cfg.button_positive) or self.cfg.button_positive
-        negative_name = BUTTON_NAMES.get(self.cfg.button_negative) or self.cfg.button_negative
-        return f"Buttons {positive_name}/{negative_name}"
+        button_names = get_button_names()
+        positive_name = button_names.get(self.cfg.button_positive) or self.cfg.button_positive
+        negative_name = button_names.get(self.cfg.button_negative) or self.cfg.button_negative
+        return f"{positive_name}/{negative_name}"
 
 
 class JoystickPositionMapping(JoystickMapping):

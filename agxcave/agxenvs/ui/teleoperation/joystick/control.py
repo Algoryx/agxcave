@@ -5,7 +5,8 @@ from typing import TYPE_CHECKING, Sequence, override
 import numpy as np
 
 from ..control import TeleoperationControl
-from .buttons import BUTTON_NAMES, CLOSE_BUTTON, TERMINATE_EPISODE_BUTTON
+from . import buttons
+from .buttons import CLOSE_BUTTON, TERMINATE_EPISODE_BUTTON, get_button_names
 from .mapping import JoystickMapping
 
 if TYPE_CHECKING:
@@ -33,6 +34,9 @@ class JoystickControl(TeleoperationControl):
         super().__init__(env, cfg)
 
         self.cfg: JoystickControlCfg
+
+        # Ensure naming convention is propagated.
+        buttons.button_naming_convention = self.cfg.button_naming_convention
 
     @override
     def _initialize_impl(self) -> None:
@@ -64,9 +68,10 @@ class JoystickControl(TeleoperationControl):
 
     @override
     def _get_reserved_info(self) -> Sequence[tuple[str, str]]:
+        button_names = get_button_names()
         return [
-            ("Close application", BUTTON_NAMES[CLOSE_BUTTON]),
-            ("Terminate episode", BUTTON_NAMES[TERMINATE_EPISODE_BUTTON]),
+            ("Close application", button_names[CLOSE_BUTTON]),
+            ("Terminate episode", button_names[TERMINATE_EPISODE_BUTTON]),
         ]
 
     def __str__(self) -> str:

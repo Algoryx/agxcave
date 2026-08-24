@@ -2,7 +2,7 @@ from typing import Literal
 
 from agxcave.agxenvs.utils.configclass import MISSING, configclass
 from ..mapping_cfg import TeleoperationPoseMappingCfg, TeleoperationPositionMappingCfg, TeleoperationScalarMappingCfg
-from .buttons import BUTTON_NAMES, RESERVED_BUTTONS
+from .buttons import RESERVED_BUTTONS, get_button_names
 from .mapping import (
     JoystickPoseMapping,
     JoystickPositionMapping,
@@ -56,7 +56,7 @@ class JoystickScalarButtonMappingCfg(JoystickScalarMappingCfg):
         for button in RESERVED_BUTTONS:
             if button in (self.button_positive, self.button_negative):
                 raise ValueError(
-                    f"Cannot map the reserved button '{BUTTON_NAMES[button]}' (button {button}) for teleoperation."
+                    f"Cannot map the reserved button '{get_button_names()[button]}' (button {button}) for teleoperation."
                 )
 
 
