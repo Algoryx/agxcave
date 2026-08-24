@@ -4,24 +4,20 @@
 # urdf files.
 
 
-import @"gripper/schunk_egpc_urdf/urdf/gripper.urdf" as shunk_egpc.grippers
-import @"gripper/schunk_egpc_urdf/urdf/gripper2.urdf" as shunk_egpc.grippers2
+import @"gripper/schunk_egpc_urdf/urdf/gripper.urdf" as shunk_egpc.grippers:
+    .package_path: ["gripper/schunk_egpc_urdf", @"gripper/schunk_egpc_urdf"]
+import @"gripper/schunk_egpc_urdf/urdf/gripper2.urdf" as shunk_egpc.grippers2:
+    .package_path: ["gripper/schunk_egpc_urdf", @"gripper/schunk_egpc_urdf"]
 
 const GoFaFingerMaterial is Physics.Geometries.Material:
     unique_name: "GoFaFingerMaterial"
 
 
 ThinGapParallelGripper is shunk_egpc.grippers:
-    urdf_package is Urdf.PackagePath:
-        name: "gripper/schunk_egpc_urdf"
-        path: @"gripper/schunk_egpc_urdf"
     with ParellelGripperTrait
 
 
 WideGapParallelGripper is shunk_egpc.grippers2:
-    urdf_package is Urdf.PackagePath:
-        name: "gripper/schunk_egpc_urdf"
-        path: @"gripper/schunk_egpc_urdf"
     with ParellelGripperTrait
 
 

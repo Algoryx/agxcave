@@ -1,6 +1,9 @@
 # Releases
 
-0.1.18-SNAPSHOT:
+0.1.18:
+  - Updated to AGX 2.42.2.0
+    - Updated OpenPLX models to OpenPLX 0.26.7
+    - IMPORTANT: Stay on AGXCave 0.1.17 and AGX 2.42.1.1 for now if you are using the Franka Panda. The Franka Panda has visual artifacts with this AGX version, we expect a patch release soon.
   - Commandline arguments are consistently using hyphens instead of underscore. E.g `--num_episodes` is now `--num-episodes`.
   - Prevent double episode termination from keyboard press during teleoperation.
 

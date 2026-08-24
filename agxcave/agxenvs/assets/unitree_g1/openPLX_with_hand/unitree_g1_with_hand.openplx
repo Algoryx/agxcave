@@ -3,7 +3,8 @@
 # two URDFs have different body and joint topologies and must remain selectable
 # as independent AGXCave assets.
 
-import @"../resources/urdf/g1_29dof_with_hand_rev_1_0.urdf" as humanoid.UnitreeG1WithHand
+import @"../resources/urdf/g1_29dof_with_hand_rev_1_0.urdf" as humanoid.UnitreeG1WithHand:
+    .package_path: ["meshes", @"../resources/meshes"]
 
 const FootMaterial is Physics.Geometries.Material:
     unique_name: "UnitreeG1WithHand.FootMaterial"
@@ -32,10 +33,6 @@ GroundPlane is Physics3D.Bodies.RigidBody:
 
 
 UnitreeG1WithHandTool is humanoid.UnitreeG1WithHand:
-    urdf_package is Urdf.PackagePath:
-        name: "meshes"
-        path: @"../resources/meshes"
-
     surface_contact_model is FootFloorModel
     reference_body: pelvis
 
