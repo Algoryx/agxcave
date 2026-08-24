@@ -65,9 +65,9 @@ class KeyboardTeleoperationCfg:
                 key_increase="o",
                 key_decrease="p",
                 doc="'o'/'p' to open/close gripper",
-                increment=1.0,
-                max_value=None,
-                min_value=None,
+                increment=2.0,
+                max_value=1.0,
+                min_value=-1.0,
             ),
         }
     )

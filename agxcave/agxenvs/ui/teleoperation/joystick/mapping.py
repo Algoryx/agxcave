@@ -102,13 +102,25 @@ class JoystickScalarButtonMapping(JoystickMapping):
 
         self.cfg: JoystickScalarButtonMappingCfg  # pyright: ignore[reportIncompatibleVariableOverride]
 
+        self.is_positive_active = False
+        self.is_negative_active = False
+
     @property
     @override
     def values(self) -> Sequence[float]:
+        was_positive_pressed = self.is_positive_active
+        was_negative_pressed = self.is_negative_active
         is_positive_pressed = self._joystick.get_button(self.cfg.button_positive)
         is_negative_pressed = self._joystick.get_button(self.cfg.button_negative)
+        if self.cfg.is_latching:
+            self.is_positive_active = (is_positive_pressed or was_positive_pressed) and not is_negative_pressed
+            self.is_negative_active = (is_negative_pressed or was_negative_pressed) and not is_positive_pressed
+        else:
+            self.is_positive_active = is_positive_pressed
+            self.is_negative_active = is_negative_pressed
+
         # +1 if positive pressed, -1 if negative pressed, 0 if none/both
-        value_unscaled = float(is_positive_pressed) - float(is_negative_pressed)
+        value_unscaled = float(self.is_positive_active) - float(self.is_negative_active)
         value_scaled = float(value_unscaled * self.cfg.magnitude)
         return (value_scaled,)
 

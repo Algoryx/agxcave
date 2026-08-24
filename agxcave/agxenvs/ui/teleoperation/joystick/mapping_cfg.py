@@ -47,6 +47,8 @@ class JoystickScalarButtonMappingCfg(JoystickScalarMappingCfg):
     button_positive: int = MISSING
     button_negative: int = MISSING
     magnitude: float = 1.0
+    is_latching: bool = False
+    """If true, latches the latest pressed state."""
 
     def __post_init__(self):
         # Prevent mapping reserved buttons.
