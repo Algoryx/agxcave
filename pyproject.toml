@@ -1,6 +1,6 @@
 [project]
 name = "agxcave"
-version = "0.1.16"
+version = "0.1.18"
 description = "AGX-based simulation tools for the XsCave project"
 authors = [
     { name = "Karam Daaboul", email = "daaboul@fzi.de" },
@@ -42,6 +42,10 @@ filterwarnings = ["ignore::UserWarning:pygame\\.pkgdata"]
 
 [tool.ruff]
 line-length = 120
+
+[tool.pyright]
+include = ["agxcave", "tests", "scripts"]
+exclude = ["build", "**/local_only"]
 
 [tool.ruff.lint.per-file-ignores]
 # Package initializers intentionally re-export public APIs via wildcard imports,

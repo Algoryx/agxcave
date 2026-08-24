@@ -39,7 +39,7 @@ You can test the command by running the random agent. A marker should appear at
 the sampled goal position and move to a new sample every 5 seconds.
 
 ```bash
-uv run agxcave random-agent agxcave/PandaSandbox-Custom-Task-v0 --num_episodes 3
+uv run agxcave random-agent agxcave/PandaSandbox-Custom-Task-v0 --num-episodes 3
 ```
 
 ---

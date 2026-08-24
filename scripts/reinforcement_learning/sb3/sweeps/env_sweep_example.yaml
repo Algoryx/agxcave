@@ -8,18 +8,6 @@ metric:
   goal: maximize
   name: rollout/ep_rew_mean
 parameters:
-  # Fixed parameters
-  task:
-    value: "ExcavatorRockCapturing-v0"
-  num_envs:
-    value: 512
-  logger:
-    value: "wandb"
-  headless:
-    value: true
-  total_timesteps:
-    value: 1000000
-
   # Environment parameters to sweep
   sim_dt:
     min: 0.005
@@ -31,35 +19,6 @@ parameters:
   episode_length_s:
     min: 10.0
     max: 60.0
-  
-  # Reward weight parameters
-  rock_capturing_reward:
-    min: 0.5
-    max: 10.0
-  
-  bucket_orientation_reward:
-    min: 0.1
-    max: 2.0
-  
-  bucket_position_reward:
-    min: 0.1
-    max: 5.0
-  
-  energy_penalty:
-    min: -0.1
-    max: -0.001
-  
-  action_penalty:
-    min: -0.1
-    max: -0.001
-  
-  joint_limits_penalty:
-    min: -1.0
-    max: -0.01
-  
-  stability_penalty:
-    min: -0.5
-    max: -0.01
   
   # Task-specific parameters
   target_position_noise:
@@ -89,4 +48,12 @@ parameters:
 command:
   - python
   - ${program}
-  - ${args}
+  - --task
+  - ExcavatorRockCapturing-v0
+  - --num-envs
+  - "512"
+  - --logger
+  - wandb
+  - --headless
+  - --total-timesteps
+  - "1000000"

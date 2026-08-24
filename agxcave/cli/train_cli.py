@@ -92,7 +92,7 @@ def configure_parser(parser: argparse.ArgumentParser | None = None) -> argparse.
         parser = argparse.ArgumentParser(description="Train an SB3 PPO agent on an AgxCave task.")
 
     parser.add_argument("task", type=str, help="Name of the task to train.")
-    parser.add_argument("--num_envs", type=int, default=None, help="Number of parallel environments.")
+    parser.add_argument("--num-envs", type=int, default=None, help="Number of parallel environments.")
     parser.add_argument("--device", type=str, default="cpu", choices=["cpu", "cuda"], help="Device to run training on.")
     parser.add_argument("--headless", action="store_true", help="Run simulation in headless mode.")
     parser.add_argument(
@@ -116,14 +116,14 @@ def configure_parser(parser: argparse.ArgumentParser | None = None) -> argparse.
         help="Override VecNormalize usage. By default, follow the agent config.",
     )
     parser.add_argument("--checkpoint", type=str, default=None, help="Restore weights from a checkpoint.")
-    parser.add_argument("--total_timesteps", type=int, default=None, help="Total number of timesteps to train.")
-    parser.add_argument("--save_freq", type=int, default=None, help="Save checkpoints every N steps.")
-    parser.add_argument("--video_freq", type=int, default=None, help="Record evaluation videos every N steps.")
-    parser.add_argument("--video_episodes", type=int, default=1, help="Number of episodes per video evaluation batch.")
-    parser.add_argument("--profile_envs", action="store_true", help="cProfile to profile all the environment processes")
+    parser.add_argument("--total-timesteps", type=int, default=None, help="Total number of timesteps to train.")
+    parser.add_argument("--save-freq", type=int, default=None, help="Save checkpoints every N steps.")
+    parser.add_argument("--video-freq", type=int, default=None, help="Record evaluation videos every N steps.")
+    parser.add_argument("--video-episodes", type=int, default=1, help="Number of episodes per video evaluation batch.")
+    parser.add_argument("--profile-envs", action="store_true", help="cProfile to profile all the environment processes")
     add_hydra_args(parser)
     parser.add_argument(
-        "--wandb_project_name",
+        "--wandb-project-name",
         default="AGXCave",
         help="The project name used with W&B logging. Defaults to AGXCave",
     )

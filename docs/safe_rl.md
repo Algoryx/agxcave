@@ -15,9 +15,9 @@ python scripts/reinforcement_learning/saferl/train.py \
     --task agxcave/Excavator-Reach-Easy-v0 \
     --algorithm ppo \
     --headless \
-    --num_envs 16 \
+    --num-envs 16 \
     --device cuda \
-    --max_iterations 5000
+    --max-iterations 5000
 ```
 
 ### Training with SAC
@@ -27,9 +27,9 @@ python scripts/reinforcement_learning/saferl/train.py \
     --task agxcave/Excavator-Reach-Easy-v0 \
     --algorithm sac \
     --headless \
-    --num_envs 16 \
+    --num-envs 16 \
     --device cuda \
-    --max_iterations 5000
+    --max-iterations 5000
 ```
 
 ### Training Parameters
@@ -39,22 +39,22 @@ python scripts/reinforcement_learning/saferl/train.py \
 - `--task`: Task name (e.g., `agxcave/Excavator-Reach-Easy-v0`)
 - `--algorithm`: RL algorithm — `ppo` or `sac` (default: `ppo`)
 - `--headless`: Run without graphics for faster training
-- `--num_envs`: Number of parallel environments (default from config, **recommended: 16+**)
+- `--num-envs`: Number of parallel environments (default from config, **recommended: 16+**)
 - `--device`: Compute device (`cpu` or `cuda`)
-- `--max_iterations`: Maximum training iterations
+- `--max-iterations`: Maximum training iterations
 - `--seed`: Random seed for reproducibility
 
 **Logging Options**
 
 - `--logger`: Logging backend — `wandb`, `tensorboard`, or `none`
-- `--log_project_name`: Project name for wandb/neptune
-- `--run_name`: Custom run name
-- `--experiment_name`: Experiment name for grouping runs
+- `--log-project-name`: Project name for wandb/neptune
+- `--run-name`: Custom run name
+- `--experiment-name`: Experiment name for grouping runs
 
 **Resuming Training**
 
 - `--resume`: Resume from a previous run
-- `--load_run`: Run timestamp to resume from
+- `--load-run`: Run timestamp to resume from
 - `--checkpoint`: Checkpoint iteration to resume from
 
 ### Log Directory Structure
@@ -80,8 +80,8 @@ Evaluate a trained Safe RL policy using `scripts/reinforcement_learning/saferl/p
 python scripts/reinforcement_learning/saferl/play.py \
     --task agxcave/Excavator-Reach-Easy-v0 \
     --algorithm ppo \
-    --load_run 2026-03-05_13-34-25 \
-    --num_episodes 5 \
+    --load-run 2026-03-05_13-34-25 \
+    --num-episodes 5 \
     --deterministic
 ```
 
@@ -91,8 +91,8 @@ python scripts/reinforcement_learning/saferl/play.py \
 python scripts/reinforcement_learning/saferl/play.py \
     --task agxcave/Excavator-Reach-Easy-v0 \
     --algorithm sac \
-    --load_run 2026-03-05_13-34-25 \
-    --num_episodes 5 \
+    --load-run 2026-03-05_13-34-25 \
+    --num-episodes 5 \
     --deterministic --video
 ```
 
@@ -102,12 +102,12 @@ python scripts/reinforcement_learning/saferl/play.py \
 
 - `--task`: Task name (e.g., `agxcave/Excavator-Reach-Easy-v0`)
 - `--algorithm`: Algorithm used during training — `ppo` or `sac` (default: `ppo`)
-- `--load_run`: Run timestamp directory (e.g., `2026-03-05_13-34-25`)
+- `--load-run`: Run timestamp directory (e.g., `2026-03-05_13-34-25`)
 
 **Optional**
 
 - `--checkpoint`: Model iteration to load (e.g., `3000`). If omitted, the latest checkpoint is used automatically.
-- `--num_episodes`: Number of evaluation episodes (default: 10)
+- `--num-episodes`: Number of evaluation episodes (default: 10)
 - `--deterministic`: Use deterministic policy without exploration noise
 - `--device`: Compute device — `cpu` or `cuda` (default: `cpu`)
 - `--video`: Record evaluation video. Videos are saved to `logs/saferl/<task>/<algorithm>/<load_run>/video/`.

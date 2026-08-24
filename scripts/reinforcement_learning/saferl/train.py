@@ -31,10 +31,10 @@ def add_training_args(parser):
         choices=["ppo", "sac", "p3o"],
         help="RL algorithm to use (default: ppo)",
     )
-    parser.add_argument("--num_envs", type=int, default=None, help="Number of environments.")
+    parser.add_argument("--num-envs", type=int, default=None, help="Number of environments.")
     parser.add_argument("--device", type=str, default=None, help="Device for training (cpu/cuda)")
     parser.add_argument("--headless", action="store_true", help="Run simulation in headless mode")
-    parser.add_argument("--max_iterations", type=int, default=None, help="Max training iterations")
+    parser.add_argument("--max-iterations", type=int, default=None, help="Max training iterations")
     parser.add_argument("--seed", type=int, default=None, help="Random seed")
 
 
@@ -53,16 +53,16 @@ def get_task_and_clean_args():
         elif arg in ["--headless", "--resume"]:
             i += 1
         elif arg in [
-            "--num_envs",
+            "--num-envs",
             "--device",
-            "--max_iterations",
+            "--max-iterations",
             "--seed",
             "--algorithm",
             "--logger",
-            "--log_project_name",
-            "--run_name",
-            "--experiment_name",
-            "--load_run",
+            "--log-project-name",
+            "--run-name",
+            "--experiment-name",
+            "--load-run",
             "--checkpoint",
         ]:
             if i + 1 < len(original_argv):
