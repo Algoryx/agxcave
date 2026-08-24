@@ -43,6 +43,9 @@ class TeleoperationControl(ABC):
     def reset(self):
         self._terminate_episode = False
 
+        for _, mapping in self._mappings:
+            mapping.reset()
+
     def get_action(self):
         """Return current command vector."""
 
@@ -104,6 +107,12 @@ class TeleoperationControl(ABC):
         action_terms = [self._env.action_manager.get_term(name) for name in action_term_names]
 
         sorted_mappings: list[tuple[str, TeleoperationMapping]] = []
+
+        # Modifiers have no corresponding action, and therefore no sort order.
+        for name, mapping_cfg in self.cfg.modifier_mappings.items():
+            mapping = mapping_cfg.class_type(mapping_cfg)
+            sorted_mappings.append((name, mapping))
+
         for action_term_name, action_term in zip(action_term_names, action_terms):
             action_names = action_term.action_names
 

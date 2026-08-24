@@ -11,7 +11,15 @@ from ..mapping import TeleoperationMapping
 from .keys import get_key_name
 
 if TYPE_CHECKING:
-    from .mapping_cfg import KeyboardPoseMappingCfg, KeyboardPositionMappingCfg, KeyboardScalarKeyMappingCfg
+    from .mapping_cfg import (
+        KeyboardPoseMappingCfg,
+        KeyboardPositionMappingCfg,
+        KeyboardScalarKeyMappingCfg,
+        KeyboardScaleModifierKeyMappingCfg,
+    )
+
+_scalar_scaling = 1.0
+"""Global scaling affecting all scalar mappings, controlled by a modifier."""
 
 
 class KeyboardMapping(TeleoperationMapping):
@@ -19,10 +27,6 @@ class KeyboardMapping(TeleoperationMapping):
 
     @abstractmethod
     def bind_keys(self, mapping_name: str) -> None:
-        raise NotImplementedError()
-
-    @abstractmethod
-    def reset(self) -> None:
         raise NotImplementedError()
 
 
@@ -41,6 +45,11 @@ class KeyboardScalarKeyMapping(KeyboardMapping):
             raise ValueError(f"Cannot assign unknown key {self.cfg.key_decrease} as decrease key")
 
         self.reset()
+
+    @override
+    def reset(self) -> None:
+        self._value = 0.0
+        self._was_pressed = False
 
     @override
     def bind_keys(self, mapping_name: str) -> None:
@@ -71,23 +80,18 @@ class KeyboardScalarKeyMapping(KeyboardMapping):
     def info(self) -> str:
         return f"{self.key_decrease_name}/{self.key_increase_name}"
 
-    @override
-    def reset(self) -> None:
-        self._value = 0.0
-        self._is_pressed = False
-
     def _update(self, event: KeyboardCallback.Data, should_increase: bool) -> None:
         if event.down:
-            if not self._is_pressed:
+            if not self._was_pressed:
                 direction = +1.0 if should_increase else -1.0
-                value_unclipped = self._value + direction * self.cfg.increment
+                value_unclipped = self._value + direction * self.cfg.increment * _scalar_scaling
                 min_value = self.cfg.min_value if self.cfg.min_value is not None else -math.inf
                 max_value = self.cfg.max_value if self.cfg.max_value is not None else math.inf
                 value_clipped = float(np.clip(value_unclipped, min_value, max_value))
                 self._value = value_clipped
-                self._is_pressed = True
+                self._was_pressed = True
         else:
-            self._is_pressed = False
+            self._was_pressed = False
 
 
 class KeyboardPositionMapping(KeyboardMapping):
@@ -104,6 +108,12 @@ class KeyboardPositionMapping(KeyboardMapping):
         self.reset()
 
     @override
+    def reset(self) -> None:
+        self.x.reset()
+        self.y.reset()
+        self.z.reset()
+
+    @override
     def bind_keys(self, mapping_name: str) -> None:
         self.x.bind_keys(f"{mapping_name}_x")
         self.y.bind_keys(f"{mapping_name}_y")
@@ -118,12 +128,6 @@ class KeyboardPositionMapping(KeyboardMapping):
     @override
     def info(self) -> str:
         return f"x: {self.x.info}, y: {self.y.info}, z: {self.z.info}"
-
-    @override
-    def reset(self) -> None:
-        self.x.reset()
-        self.y.reset()
-        self.z.reset()
 
 
 class KeyboardPoseMapping(KeyboardMapping):
@@ -142,6 +146,16 @@ class KeyboardPoseMapping(KeyboardMapping):
         self.rot_z = self.cfg.rot_z.class_type(self.cfg.rot_z)
 
         self.reset()
+
+    @override
+    def reset(self) -> None:
+        self.pos_x.reset()
+        self.pos_y.reset()
+        self.pos_z.reset()
+
+        self.rot_x.reset()
+        self.rot_y.reset()
+        self.rot_z.reset()
 
     @override
     def bind_keys(self, mapping_name: str) -> None:
@@ -173,12 +187,69 @@ class KeyboardPoseMapping(KeyboardMapping):
             f"rot_x: {self.rot_x.info}, rot_y: {self.rot_y.info}, rot_z: {self.rot_z.info}"
         )
 
+
+class KeyboardScaleModifierKeyMapping(KeyboardMapping):
+    @override
+    def __init__(self, cfg: KeyboardScaleModifierKeyMappingCfg) -> None:
+        super().__init__(cfg)
+
+        self.cfg: KeyboardScaleModifierKeyMappingCfg  # pyright: ignore[reportIncompatibleVariableOverride]
+
+        self.key_increase_name = get_key_name(self.cfg.key)
+        if self.key_increase_name is None:
+            raise ValueError(f"Cannot assign unknown key {self.cfg.key} as modifier key")
+
+        self.reset()
+
     @override
     def reset(self) -> None:
-        self.pos_x.reset()
-        self.pos_y.reset()
-        self.pos_z.reset()
+        self.is_active = False
+        self.was_pressed = False
 
-        self.rot_x.reset()
-        self.rot_y.reset()
-        self.rot_z.reset()
+    @override
+    def bind_keys(self, mapping_name: str) -> None:
+        KeyboardCallback.bind(
+            name=f"keyboard_{mapping_name}_increase",
+            key=self.cfg.key,
+            callback=self._update,
+        )
+
+    @property
+    @override
+    def values(self) -> Sequence[float]:
+        # Modifiers have no corresponding action.
+        return ()
+
+    def _update(self, event: KeyboardCallback.Data) -> None:
+        global _scalar_scaling
+
+        is_pressed = event.down
+
+        match self.cfg.mode:
+            case "hold":
+                self.is_active = is_pressed
+
+            case "toggle":
+                if is_pressed and not self.was_pressed:
+                    self.is_active = not self.is_active
+
+            case _:
+                raise ValueError(f"Invalid mode: {self.cfg.mode}")
+
+        _scalar_scaling = self.cfg.scaling if self.is_active else 1.0
+
+        self.was_pressed = is_pressed
+
+    @property
+    @override
+    def info(self) -> str:
+        match self.cfg.mode:
+            case "hold":
+                return f"Hold: {self.key_increase_name}"
+
+            case "toggle":
+                action = "disable" if self.is_active else "enable"
+                return f"{action}: {self.key_increase_name}"
+
+            case _:
+                raise ValueError(f"Invalid mode: {self.cfg.mode}")

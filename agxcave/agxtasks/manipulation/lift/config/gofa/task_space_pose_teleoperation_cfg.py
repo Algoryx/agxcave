@@ -77,6 +77,14 @@ class KeyboardTeleoperationCfg:
                 min_value=-1.0,
             ),
         },
+        modifier_mappings={
+            "slow_motion": KeyboardControlCfg.ScaleModifierKeyMappingCfg(
+                key="0",
+                doc="'0' (zero) to toggle slow motion",
+                mode="toggle",
+                scaling=0.2,
+            )
+        },
     )
 
 
@@ -132,6 +140,14 @@ class JoystickTeleoperationCfg:
                 magnitude=1.0,
                 is_latching=True,
             ),
+        },
+        modifier_mappings={
+            "slow_motion": JoystickControlCfg.ScaleModifierButtonMappingCfg(
+                button=joystick_buttons.CROSS,
+                doc="'Cross' to toggle slow motion",
+                mode="toggle",
+                scaling=0.2,
+            )
         },
     )
 

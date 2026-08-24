@@ -13,6 +13,10 @@ class TeleoperationMapping(ABC):
     def __init__(self, cfg) -> None:
         self.cfg: TeleoperationMappingCfg = cfg
 
+    @abstractmethod
+    def reset(self) -> None:
+        raise NotImplementedError()
+
     @property
     @abstractmethod
     def values(self) -> Sequence[float]:

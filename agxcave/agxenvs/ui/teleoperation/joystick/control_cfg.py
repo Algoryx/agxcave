@@ -9,6 +9,7 @@ from .mapping_cfg import (
     JoystickScalarAnalogMappingCfg,
     JoystickScalarButtonMappingCfg,
     JoystickScalarHatMappingCfg,
+    JoystickScaleModifierButtonMappingCfg,
 )
 
 
@@ -23,7 +24,9 @@ class JoystickControlCfg(TeleoperationControlCfg):
     ScalarAnalogMappingCfg = JoystickScalarAnalogMappingCfg
     ScalarHatMappingCfg = JoystickScalarHatMappingCfg
     ScalarButtonMappingCfg = JoystickScalarButtonMappingCfg
+    ScaleModifierButtonMappingCfg = JoystickScaleModifierButtonMappingCfg
 
+    modifier_mappings: dict[str, JoystickScaleModifierButtonMappingCfg] = {}  # pyright: ignore[reportIncompatibleVariableOverride]
     pose_mappings: dict[str, JoystickPoseMappingCfg] = {}  # pyright: ignore[reportIncompatibleVariableOverride]
     position_mappings: dict[str, JoystickPositionMappingCfg] = {}  # pyright: ignore[reportIncompatibleVariableOverride]
     scalar_mappings: dict[str, JoystickScalarMappingCfg] = {}  # pyright: ignore[reportIncompatibleVariableOverride]
@@ -31,6 +34,9 @@ class JoystickControlCfg(TeleoperationControlCfg):
     button_naming_convention: ButtonNamingConvention = "Playstation 5"
 
     def __post_init__(self):
+        for name, mapping in self.modifier_mappings.items():
+            if not isinstance(mapping, JoystickScaleModifierButtonMappingCfg):
+                raise TypeError(f"Joystick mapping {name} is not a modifier mapping.")
         for name, mapping in self.pose_mappings.items():
             if not isinstance(mapping, JoystickPoseMappingCfg):
                 raise TypeError(f"Joystick mapping {name} is not a pose mapping.")

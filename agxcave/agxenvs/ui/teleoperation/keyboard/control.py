@@ -32,13 +32,6 @@ class KeyboardControl(TeleoperationControl):
         self._terminate_episode = False
         self._terminate_pressed = False
 
-    @override
-    def reset(self) -> None:
-        super().reset()
-
-        for _, mapping in self._mappings:
-            mapping.reset()
-
     def _on_close(self, evt) -> None:
         if evt.down:
             self._should_close = True

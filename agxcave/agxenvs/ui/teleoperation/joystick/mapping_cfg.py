@@ -1,7 +1,12 @@
 from typing import Literal
 
 from agxcave.agxenvs.utils.configclass import MISSING, configclass
-from ..mapping_cfg import TeleoperationPoseMappingCfg, TeleoperationPositionMappingCfg, TeleoperationScalarMappingCfg
+from ..mapping_cfg import (
+    TeleoperationModifierMappingCfg,
+    TeleoperationPoseMappingCfg,
+    TeleoperationPositionMappingCfg,
+    TeleoperationScalarMappingCfg,
+)
 from .buttons import RESERVED_BUTTONS, get_button_names
 from .mapping import (
     JoystickPoseMapping,
@@ -9,6 +14,7 @@ from .mapping import (
     JoystickScalarAnalogMapping,
     JoystickScalarButtonMapping,
     JoystickScalarHatMapping,
+    JoystickScaleModifierButtonMapping,
 )
 
 
@@ -76,7 +82,7 @@ class JoystickPositionMappingCfg(TeleoperationPositionMappingCfg):
 
 @configclass
 class JoystickPoseMappingCfg(TeleoperationPoseMappingCfg):
-    """Configuration for mapping three axes to a pose.
+    """Configuration for mapping six axes to a pose.
 
     Each mapping controls one degree of freedom.
     """
@@ -90,3 +96,17 @@ class JoystickPoseMappingCfg(TeleoperationPoseMappingCfg):
     rot_x: JoystickScalarMappingCfg = MISSING
     rot_y: JoystickScalarMappingCfg = MISSING
     rot_z: JoystickScalarMappingCfg = MISSING
+
+
+@configclass
+class JoystickScaleModifierButtonMappingCfg(TeleoperationModifierMappingCfg):
+    """Configuration for mapping a button to a scale modifier.
+
+    The modifier, while active, scales the values of all scalar mappings.
+    """
+
+    class_type: type[JoystickScaleModifierButtonMapping] = JoystickScaleModifierButtonMapping  # pyright: ignore[reportIncompatibleVariableOverride]
+
+    button: int = MISSING
+    mode: Literal["hold", "toggle"] = MISSING
+    scaling: float = MISSING

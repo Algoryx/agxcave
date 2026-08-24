@@ -1,7 +1,19 @@
+from typing import Literal
+
 from agxcave.agxenvs.utils.configclass import MISSING, configclass
-from ..mapping_cfg import TeleoperationPoseMappingCfg, TeleoperationPositionMappingCfg, TeleoperationScalarMappingCfg
+from ..mapping_cfg import (
+    TeleoperationModifierMappingCfg,
+    TeleoperationPoseMappingCfg,
+    TeleoperationPositionMappingCfg,
+    TeleoperationScalarMappingCfg,
+)
 from .keys import RESERVED_KEYS
-from .mapping import KeyboardPoseMapping, KeyboardPositionMapping, KeyboardScalarKeyMapping
+from .mapping import (
+    KeyboardPoseMapping,
+    KeyboardPositionMapping,
+    KeyboardScalarKeyMapping,
+    KeyboardScaleModifierKeyMapping,
+)
 
 
 @configclass
@@ -41,7 +53,7 @@ class KeyboardPositionMappingCfg(TeleoperationPositionMappingCfg):
 
 @configclass
 class KeyboardPoseMappingCfg(TeleoperationPoseMappingCfg):
-    """Configuration for mapping three pairs of keys to a pose.
+    """Configuration for mapping six pairs of keys to a pose.
 
     Each mapping controls one degree of freedom.
     """
@@ -55,3 +67,17 @@ class KeyboardPoseMappingCfg(TeleoperationPoseMappingCfg):
     rot_x: KeyboardScalarKeyMappingCfg = MISSING
     rot_y: KeyboardScalarKeyMappingCfg = MISSING
     rot_z: KeyboardScalarKeyMappingCfg = MISSING
+
+
+@configclass
+class KeyboardScaleModifierKeyMappingCfg(TeleoperationModifierMappingCfg):
+    """Configuration for mapping a key to a scale modifier.
+
+    The modifier, while active, scales the values of all scalar mappings.
+    """
+
+    class_type: type[KeyboardScaleModifierKeyMapping] = KeyboardScaleModifierKeyMapping  # pyright: ignore[reportIncompatibleVariableOverride]
+
+    key: str | int = MISSING
+    mode: Literal["hold", "toggle"] = MISSING
+    scaling: float = MISSING

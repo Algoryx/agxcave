@@ -1,7 +1,12 @@
 from agxcave.agxenvs.utils.configclass import configclass
 from ..control_cfg import TeleoperationControlCfg
 from .control import KeyboardControl
-from .mapping_cfg import KeyboardPoseMappingCfg, KeyboardPositionMappingCfg, KeyboardScalarKeyMappingCfg
+from .mapping_cfg import (
+    KeyboardPoseMappingCfg,
+    KeyboardPositionMappingCfg,
+    KeyboardScalarKeyMappingCfg,
+    KeyboardScaleModifierKeyMappingCfg,
+)
 
 
 @configclass
@@ -13,12 +18,17 @@ class KeyboardControlCfg(TeleoperationControlCfg):
     PoseMappingCfg = KeyboardPoseMappingCfg
     PositionMappingCfg = KeyboardPositionMappingCfg
     ScalarKeyMappingCfg = KeyboardScalarKeyMappingCfg
+    ScaleModifierKeyMappingCfg = KeyboardScaleModifierKeyMappingCfg
 
+    modifier_mappings: dict[str, KeyboardScaleModifierKeyMappingCfg] = {}  # pyright: ignore[reportIncompatibleVariableOverride]
     pose_mappings: dict[str, KeyboardPoseMappingCfg] = {}  # pyright: ignore[reportIncompatibleVariableOverride]
     position_mappings: dict[str, KeyboardPositionMappingCfg] = {}  # pyright: ignore[reportIncompatibleVariableOverride]
     scalar_mappings: dict[str, KeyboardScalarKeyMappingCfg] = {}  # pyright: ignore[reportIncompatibleVariableOverride]
 
     def __post_init__(self):
+        for name, mapping in self.modifier_mappings.items():
+            if not isinstance(mapping, KeyboardScaleModifierKeyMappingCfg):
+                raise TypeError(f"Keyboard mapping {name} is not a modifier mapping.")
         for name, mapping in self.pose_mappings.items():
             if not isinstance(mapping, KeyboardPoseMappingCfg):
                 raise TypeError(f"Keyboard mapping {name} is not a position mapping.")
