@@ -2,6 +2,7 @@
 
 0.1.18-SNAPSHOT:
   - Commandline arguments are consistently using hyphens instead of underscore. E.g `--num_episodes` is now `--num-episodes`.
+  - Prevent double episode termination from keyboard press during teleoperation.
 
 0.1.17:
   - Add OpenPLX rigid-body, and WARA assets (see assets/wara_assets).
