@@ -10,6 +10,7 @@ from .buttons import BUTTON_NAMES
 if TYPE_CHECKING:
     from ..mapping_cfg import TeleoperationMappingCfg
     from .mapping_cfg import (
+        JoystickPoseMappingCfg,
         JoystickPositionMappingCfg,
         JoystickScalarAnalogMappingCfg,
         JoystickScalarButtonMappingCfg,
@@ -152,3 +153,36 @@ class JoystickPositionMapping(JoystickMapping):
     @override
     def info(self) -> str:
         return f"X: {self.x.info}, Y: {self.y.info}, Z: {self.z.info}"
+
+
+class JoystickPoseMapping(JoystickMapping):
+    @override
+    def __init__(self, cfg: JoystickPoseMappingCfg) -> None:
+        super().__init__(cfg)
+
+        self.cfg: JoystickPoseMappingCfg  # pyright: ignore[reportIncompatibleVariableOverride]
+
+        self.pos_x = self.cfg.pos_x.class_type(self.cfg.pos_x)
+        self.pos_y = self.cfg.pos_y.class_type(self.cfg.pos_y)
+        self.pos_z = self.cfg.pos_z.class_type(self.cfg.pos_z)
+
+        self.rot_x = self.cfg.rot_x.class_type(self.cfg.rot_x)
+        self.rot_y = self.cfg.rot_y.class_type(self.cfg.rot_y)
+        self.rot_z = self.cfg.rot_z.class_type(self.cfg.rot_z)
+
+    @property
+    @override
+    def values(self) -> Sequence[float]:
+        return (
+            *self.pos_x.values,
+            *self.pos_y.values,
+            *self.pos_z.values,
+            *self.rot_x.values,
+            *self.rot_y.values,
+            *self.rot_z.values,
+        )
+
+    @property
+    @override
+    def info(self) -> str:
+        return f"Xp: {self.pos_x.info}, Yp: {self.pos_y.info}, Zp: {self.pos_z.info}, Xr: {self.rot_x.info}, Yr: {self.rot_y.info}, Zr: {self.rot_z.info}"

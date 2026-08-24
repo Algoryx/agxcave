@@ -20,3 +20,8 @@ class TeleoperationScalarMappingCfg(TeleoperationMappingCfg):
 @configclass
 class TeleoperationPositionMappingCfg(TeleoperationMappingCfg):
     """Base configuration for teleoperation mapping to a position."""
+
+
+@configclass
+class TeleoperationPoseMappingCfg(TeleoperationMappingCfg):
+    """Base configuration for teleoperation mapping to a 6-DOF pose."""

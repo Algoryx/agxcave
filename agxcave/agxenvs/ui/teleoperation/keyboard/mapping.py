@@ -10,7 +10,7 @@ from agxPythonModules.utils.callbacks import KeyboardCallback
 from ..mapping import TeleoperationMapping
 
 if TYPE_CHECKING:
-    from .mapping_cfg import KeyboardPositionMappingCfg, KeyboardScalarKeyMappingCfg
+    from .mapping_cfg import KeyboardPoseMappingCfg, KeyboardPositionMappingCfg, KeyboardScalarKeyMappingCfg
 
 
 class KeyboardMapping(TeleoperationMapping):
@@ -116,3 +116,58 @@ class KeyboardPositionMapping(KeyboardMapping):
         self.x.reset()
         self.y.reset()
         self.z.reset()
+
+
+class KeyboardPoseMapping(KeyboardMapping):
+    @override
+    def __init__(self, cfg: KeyboardPoseMappingCfg) -> None:
+        super().__init__(cfg)
+
+        self.cfg: KeyboardPoseMappingCfg  # pyright: ignore[reportIncompatibleVariableOverride]
+
+        self.pos_x = self.cfg.pos_x.class_type(self.cfg.pos_x)
+        self.pos_y = self.cfg.pos_y.class_type(self.cfg.pos_y)
+        self.pos_z = self.cfg.pos_z.class_type(self.cfg.pos_z)
+
+        self.rot_x = self.cfg.rot_x.class_type(self.cfg.rot_x)
+        self.rot_y = self.cfg.rot_y.class_type(self.cfg.rot_y)
+        self.rot_z = self.cfg.rot_z.class_type(self.cfg.rot_z)
+
+        self.reset()
+
+    @override
+    def bind_keys(self, mapping_name: str) -> None:
+        self.pos_x.bind_keys(f"{mapping_name}_pos_x")
+        self.pos_y.bind_keys(f"{mapping_name}_pos_y")
+        self.pos_z.bind_keys(f"{mapping_name}_pos_z")
+
+        self.rot_x.bind_keys(f"{mapping_name}_rot_x")
+        self.rot_y.bind_keys(f"{mapping_name}_rot_y")
+        self.rot_z.bind_keys(f"{mapping_name}_rot_z")
+
+    @property
+    @override
+    def values(self) -> Sequence[float]:
+        return (
+            *self.pos_x.values,
+            *self.pos_y.values,
+            *self.pos_z.values,
+            *self.rot_x.values,
+            *self.rot_y.values,
+            *self.rot_z.values,
+        )
+
+    @property
+    @override
+    def info(self) -> str:
+        return f"Xp: {self.pos_x.info}, Yp: {self.pos_y.info}, Zp: {self.pos_z.info}, Xr: {self.rot_x.info}, Yr: {self.rot_y.info}, Zr: {self.rot_z.info}"
+
+    @override
+    def reset(self) -> None:
+        self.pos_x.reset()
+        self.pos_y.reset()
+        self.pos_z.reset()
+
+        self.rot_x.reset()
+        self.rot_y.reset()
+        self.rot_z.reset()

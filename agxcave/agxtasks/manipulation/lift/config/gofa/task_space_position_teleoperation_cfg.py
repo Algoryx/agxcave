@@ -62,21 +62,21 @@ class JoystickTeleoperationCfg:
                 doc="Position",
                 x=JoystickControlCfg.ScalarAnalogMappingCfg(
                     axis_id=1,
-                    doc="'Left stick up/down for x-position",
+                    doc="Left stick up/down for x-position",
                     magnitude=0.2,
                     is_inverted=True,
                 ),
                 y=JoystickControlCfg.ScalarAnalogMappingCfg(
                     axis_id=0,
-                    doc="'Left stick left/right for y-position",
+                    doc="Left stick left/right for y-position",
                     magnitude=0.2,
                     is_inverted=True,
                 ),
-                z=JoystickControlCfg.ScalarAnalogMappingCfg(
-                    axis_id=4,
-                    doc="'Right stick up/down for z-position",
+                z=JoystickControlCfg.ScalarButtonMappingCfg(
+                    button_positive=joystick_buttons.L1,
+                    button_negative=joystick_buttons.L2,
+                    doc="L1/L2 for z-position",
                     magnitude=0.2,
-                    is_inverted=True,
                 ),
             ),
         },

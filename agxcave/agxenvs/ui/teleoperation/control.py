@@ -6,9 +6,9 @@ from agxPythonModules.utils.environment import application
 
 import numpy as np
 
-from agxcave.agxenvs.mdp.actions.task_space_actions import TaskSpacePositionAction
+from agxcave.agxenvs.mdp.actions.task_space_actions import TaskSpacePoseAction, TaskSpacePositionAction
 from .mapping import TeleoperationMapping
-from .mapping_cfg import TeleoperationPositionMappingCfg
+from .mapping_cfg import TeleoperationPoseMappingCfg, TeleoperationPositionMappingCfg
 
 if TYPE_CHECKING:
     from agxcave.agxenvs.manager_based_env import ManagerBasedEnv
@@ -101,14 +101,24 @@ class TeleoperationControl(ABC):
                             ),
                             None,
                         )
-                        if name_and_mapping_cfg is None:
-                            raise RuntimeError(f"Missing teleoperation mapping for {action_term_name}")
-                        name, mapping_cfg = name_and_mapping_cfg
-                        mapping = mapping_cfg.class_type(mapping_cfg)
-                        sorted_mappings.append((name, mapping))
+                    case TaskSpacePoseAction():
+                        name_and_mapping_cfg = next(
+                            (
+                                name_and_mapping
+                                for name_and_mapping in self.cfg.pose_mappings.items()
+                                if isinstance(name_and_mapping[1], TeleoperationPoseMappingCfg)
+                            ),
+                            None,
+                        )
                     case _:
                         raise NotImplementedError(
                             f"Joystick teleoperation not implemented for {action_term_name} of type {type(action_term)}"
                         )
+
+                if name_and_mapping_cfg is None:
+                    raise RuntimeError(f"Missing teleoperation mapping for {action_term_name}")
+                name, mapping_cfg = name_and_mapping_cfg
+                mapping = mapping_cfg.class_type(mapping_cfg)
+                sorted_mappings.append((name, mapping))
 
         self._mappings = sorted_mappings

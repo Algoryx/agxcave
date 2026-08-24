@@ -1,7 +1,7 @@
 from agxcave.agxenvs.utils.configclass import MISSING, configclass
-from ..mapping_cfg import TeleoperationPositionMappingCfg, TeleoperationScalarMappingCfg
+from ..mapping_cfg import TeleoperationPoseMappingCfg, TeleoperationPositionMappingCfg, TeleoperationScalarMappingCfg
 from .keys import RESERVED_KEYS
-from .mapping import KeyboardPositionMapping, KeyboardScalarKeyMapping
+from .mapping import KeyboardPoseMapping, KeyboardPositionMapping, KeyboardScalarKeyMapping
 
 
 @configclass
@@ -27,9 +27,9 @@ class KeyboardScalarKeyMappingCfg(TeleoperationScalarMappingCfg):
 
 @configclass
 class KeyboardPositionMappingCfg(TeleoperationPositionMappingCfg):
-    """Configuration for mapping three pairs of keys to a 3D position.
+    """Configuration for mapping three pairs of keys to a position.
 
-    Each key-pair controls one axes of the position.
+    Each mapping controls one degree of freedom.
     """
 
     class_type: type[KeyboardPositionMapping] = KeyboardPositionMapping  # pyright: ignore[reportIncompatibleVariableOverride]
@@ -37,3 +37,21 @@ class KeyboardPositionMappingCfg(TeleoperationPositionMappingCfg):
     x: KeyboardScalarKeyMappingCfg = MISSING
     y: KeyboardScalarKeyMappingCfg = MISSING
     z: KeyboardScalarKeyMappingCfg = MISSING
+
+
+@configclass
+class KeyboardPoseMappingCfg(TeleoperationPoseMappingCfg):
+    """Configuration for mapping three pairs of keys to a pose.
+
+    Each mapping controls one degree of freedom.
+    """
+
+    class_type: type[KeyboardPoseMapping] = KeyboardPoseMapping  # pyright: ignore[reportIncompatibleVariableOverride]
+
+    pos_x: KeyboardScalarKeyMappingCfg = MISSING
+    pos_y: KeyboardScalarKeyMappingCfg = MISSING
+    pos_z: KeyboardScalarKeyMappingCfg = MISSING
+
+    rot_x: KeyboardScalarKeyMappingCfg = MISSING
+    rot_y: KeyboardScalarKeyMappingCfg = MISSING
+    rot_z: KeyboardScalarKeyMappingCfg = MISSING

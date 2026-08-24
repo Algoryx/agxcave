@@ -1,9 +1,10 @@
 from typing import Literal
 
 from agxcave.agxenvs.utils.configclass import MISSING, configclass
-from ..mapping_cfg import TeleoperationPositionMappingCfg, TeleoperationScalarMappingCfg
+from ..mapping_cfg import TeleoperationPoseMappingCfg, TeleoperationPositionMappingCfg, TeleoperationScalarMappingCfg
 from .buttons import BUTTON_NAMES, RESERVED_BUTTONS
 from .mapping import (
+    JoystickPoseMapping,
     JoystickPositionMapping,
     JoystickScalarAnalogMapping,
     JoystickScalarButtonMapping,
@@ -61,9 +62,9 @@ class JoystickScalarButtonMappingCfg(JoystickScalarMappingCfg):
 
 @configclass
 class JoystickPositionMappingCfg(TeleoperationPositionMappingCfg):
-    """Configuration for mapping three axes to a 3D position.
+    """Configuration for mapping three axes to a position.
 
-    Each key-pair controls one axes of the position.
+    Each mapping controls one degree of freedom.
     """
 
     class_type: type[JoystickPositionMapping] = JoystickPositionMapping  # pyright: ignore[reportIncompatibleVariableOverride]
@@ -71,3 +72,21 @@ class JoystickPositionMappingCfg(TeleoperationPositionMappingCfg):
     x: JoystickScalarMappingCfg = MISSING
     y: JoystickScalarMappingCfg = MISSING
     z: JoystickScalarMappingCfg = MISSING
+
+
+@configclass
+class JoystickPoseMappingCfg(TeleoperationPoseMappingCfg):
+    """Configuration for mapping three axes to a pose.
+
+    Each mapping controls one degree of freedom.
+    """
+
+    class_type: type[JoystickPoseMapping] = JoystickPoseMapping  # pyright: ignore[reportIncompatibleVariableOverride]
+
+    pos_x: JoystickScalarMappingCfg = MISSING
+    pos_y: JoystickScalarMappingCfg = MISSING
+    pos_z: JoystickScalarMappingCfg = MISSING
+
+    rot_x: JoystickScalarMappingCfg = MISSING
+    rot_y: JoystickScalarMappingCfg = MISSING
+    rot_z: JoystickScalarMappingCfg = MISSING
