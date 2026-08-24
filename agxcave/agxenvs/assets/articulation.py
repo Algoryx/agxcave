@@ -45,7 +45,6 @@ class Articulation(AssetBase):
     _body_transforms: list
     _assembly_transform: agx.AffineMatrix4x4
     _kinematic_chains: dict[str, KinematicChain]
-
     def __init__(self, cfg: ArticulationCfg):
         super().__init__(cfg)
 
@@ -54,7 +53,13 @@ class Articulation(AssetBase):
         self._register_asset_file_paths()  # Let's agx find textures in added path
 
         # Load OpenPLX scene
-        opt_params = agxOpenPLX.OptParams().withModelName(cfg.model_name).withSignalQueues()
+        opt_params = (
+            agxOpenPLX.OptParams()
+            .withModelName(cfg.model_name)
+            .withSignalQueues()
+            .withBundlePaths(tuple(str(path) for path in cfg.plx_cfg.additional_bundle_paths))
+        )
+
         self._openplx_result = application().loadOpenPlxFile(str(cfg.plx_cfg.model_path), root(), opt_params)
         self._assembly = self._openplx_result.assembly().get()  # type: ignore
 

@@ -1,31 +1,31 @@
 from __future__ import annotations
 
-from typing import TYPE_CHECKING
 from abc import ABC, abstractmethod
+from typing import TYPE_CHECKING
 
 import agx
-import agxSDK
 import agxCollide
-import agxUtil
-import agxOSG
 import agxOpenPLX
+import agxOSG
+import agxSDK
+import agxUtil
 from agxPythonModules.utils.environment import application, root, simulation
 
 from agxcave.agxenvs.assets.asset_base import AssetBase
-from agxcave.agxenvs.scene.materials.material import apply_material
-from agxcave.agxenvs.relaxation_cfg import RelaxedBodyCfg
 from agxcave.agxenvs.relaxation import ResetRelaxationStatus, velocity_status_for_bodies
+from agxcave.agxenvs.relaxation_cfg import RelaxedBodyCfg
+from agxcave.agxenvs.scene.materials.material import apply_material
 from agxcave.agxenvs.utils.configclass import MISSING
 
 if TYPE_CHECKING:
     from .rigid_body_cfg import (
-        RigidBodyCfg,
         BoxRigidBodyCfg,
-        SphereRigidBodyCfg,
-        CylinderRigidBodyCfg,
         CapsuleRigidBodyCfg,
+        CylinderRigidBodyCfg,
         MeshRigidBodyCfg,
         OpenPlxRigidBodyCfg,
+        RigidBodyCfg,
+        SphereRigidBodyCfg,
     )
 
 
@@ -172,9 +172,13 @@ class OpenPlxRigidBody(RigidBody):
             return bodies
 
         cfg = self.cfg
-        options = agxOpenPLX.OptParams().withModelName(cfg.model_name)
+        options = (
+            agxOpenPLX.OptParams()
+            .withModelName(cfg.model_name)
+            .withBundlePaths(tuple(str(path) for path in cfg.plx_cfg.additional_bundle_paths))
+        )
         openplx_result = application().loadOpenPlxFile(
-            str(cfg.openplx_file),
+            str(cfg.plx_cfg.model_path),
             root(),
             options,
         )
@@ -184,7 +188,7 @@ class OpenPlxRigidBody(RigidBody):
         bodies = collect_bodies(assembly)
         if len(bodies) != 1:
             raise RuntimeError(
-                f"OpenPLX model {cfg.model_name!r} in {cfg.openplx_file} must contain exactly one rigid body; "
+                f"OpenPLX model {cfg.model_name!r} in {cfg.plx_cfg.model_path} must contain exactly one rigid body; "
                 f"found {len(bodies)}."
             )
 
@@ -192,7 +196,7 @@ class OpenPlxRigidBody(RigidBody):
         qualified_body_name = f"{cfg.model_name}.{cfg.body_name}"
         body = assembly.getRigidBody(qualified_body_name)
         if body is None:
-            raise RuntimeError(f"Rigid body {qualified_body_name!r} was not found in OpenPLX file {cfg.openplx_file}.")
+            raise RuntimeError(f"Rigid body {qualified_body_name!r} was not found in OpenPLX file {cfg.plx_cfg.model_path}.")
 
         return body
 

@@ -1,8 +1,8 @@
 from pathlib import Path
-from typing import Literal
+from typing import Literal, Sequence
 
 from agxcave.agxenvs.assets import ArticulationCfg, KinematicChainCfg
-from agxcave.agxenvs.assets.openplx_cfg import OpenplxCfg, RoboticsReadMode
+from agxcave.agxenvs.assets.openplx_cfg import OpenPLXArticulationCfg, RoboticsReadMode
 from agxcave.agxenvs.control.controllers import ImplicitJointControllerCfg
 
 GoFaWithGripperControlModels = Literal[
@@ -23,8 +23,12 @@ GOFA_DEFAULT_JOINT_POSITIONS = {
     "joint6": 1.5707963267948966,
 }
 
+SCHUNK_EGPC_BUNDLE_PATH = (Path(__file__).resolve().parents[1] / "Grippers/schunk_EGP_C",)
 
-def make_gofa_with_gripper_cfg(model_name: GoFaWithGripperControlModels) -> ArticulationCfg:
+
+def make_gofa_with_gripper_cfg(
+    model_name: GoFaWithGripperControlModels, additional_bundle_paths: Sequence[Path]
+) -> ArticulationCfg:
     return ArticulationCfg(
         model_name=model_name,
         reference_body_name="base_link",
@@ -38,11 +42,12 @@ def make_gofa_with_gripper_cfg(model_name: GoFaWithGripperControlModels) -> Arti
             "joint6",
             "tool.joint_left_finger",
         ),
-        plx_cfg=OpenplxCfg(
+        plx_cfg=OpenPLXArticulationCfg(
             bundle_name="gofa",
             model_path=Path(__file__).parent / Path("models/gofa_variants.openplx"),
             signal_interface_name="signal_interface",
             read_mode=RoboticsReadMode(),
+            additional_bundle_paths=additional_bundle_paths,
         ),
         init_state=ArticulationCfg.InitialStateCfg(joint_pos=GOFA_DEFAULT_JOINT_POSITIONS),
         controllers={
@@ -64,5 +69,7 @@ def make_gofa_with_gripper_cfg(model_name: GoFaWithGripperControlModels) -> Arti
     )
 
 
-GOFA_SCHUNK_EGPC_THIN_FINGER_PAD_CFG = make_gofa_with_gripper_cfg("GoFaWithSchunkEGPCThinFingerPadPositionControl")
+GOFA_SCHUNK_EGPC_THIN_FINGER_PAD_CFG = make_gofa_with_gripper_cfg(
+    "GoFaWithSchunkEGPCThinFingerPadPositionControl", SCHUNK_EGPC_BUNDLE_PATH
+)
 """Configuration for the ABB GoFa CRB 15000 with the Schunk EGP-C thin finger pad."""

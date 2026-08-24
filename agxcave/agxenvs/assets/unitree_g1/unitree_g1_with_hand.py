@@ -2,11 +2,10 @@ from pathlib import Path
 from typing import Literal
 
 from agxcave.agxenvs.assets import ArticulationCfg
-from agxcave.agxenvs.assets.openplx_cfg import OpenplxCfg, Physics3DReadMode
+from agxcave.agxenvs.assets.openplx_cfg import OpenPLXArticulationCfg, Physics3DReadMode
 from agxcave.agxenvs.control.controllers import ImplicitJointControllerCfg
 
 from .unitree_g1_common import UNITREE_G1_BODY_CONTROLLERS, UNITREE_G1_BODY_JOINT_POSITIONS
-
 
 UnitreeG1WithHandControlModels = Literal["UnitreeG1WithHandToolPositionControl"]
 
@@ -75,7 +74,7 @@ def make_unitree_g1_with_hand_cfg(model_name: UnitreeG1WithHandControlModels) ->
             pos=(0.0, 0.0, 0.772),
             joint_pos=UNITREE_G1_WITH_HAND_JOINT_POSITIONS,
         ),
-        plx_cfg=OpenplxCfg(
+        plx_cfg=OpenPLXArticulationCfg(
             bundle_name="UnitreeG1WithHand",
             model_path=Path(__file__).parent / "openPLX_with_hand/unitree_g1_with_hand.openplx",
             signal_interface_name="rl_interface",
