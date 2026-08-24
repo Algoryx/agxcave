@@ -3,10 +3,11 @@
 
 from __future__ import annotations
 
-from typing import Callable, Union, Sequence
-import numpy as np
+from typing import Callable, Sequence, Union
 
+import numpy as np
 from agxPythonModules.utils.callbacks import KeyboardCallback as Input
+
 from agxcave.agxenvs.ui.teleop_base import TeleopDeviceBase
 
 
@@ -20,10 +21,11 @@ class KeyboardControl(TeleopDeviceBase):
         Called automatically from TeleopDeviceBase.__init__().
         """
         # value buffers
-        self._value = {j: 0.0 for j in self.cfg.joint_mappings}
-        self._pressed = {j: False for j in self.cfg.joint_mappings}
+        self._value = dict.fromkeys(self.cfg.joint_mappings, 0.0)
+        self._pressed = dict.fromkeys(self.cfg.joint_mappings, False)
         self._callbacks: dict[str, Callable] = {}
         self._terminate_episode = False
+        self._terminate_pressed = False
 
         # build "key → (joint, direction)" lookup
         bindings: dict[Union[int, str], tuple[str, float]] = {}
@@ -85,8 +87,9 @@ class KeyboardControl(TeleopDeviceBase):
             self.reset()  # avoid stale key states
 
     def _on_terminate_episode(self, evt) -> None:
-        if evt.down:
+        if evt.down and not self._terminate_pressed:
             self._terminate_episode = True
+        self._terminate_pressed = evt.down
 
     def should_terminate_episode(self) -> bool:
         """Check if episode termination was requested."""
@@ -103,7 +106,7 @@ class KeyboardControl(TeleopDeviceBase):
         self._callbacks[key] = func
         Input.bind(name=f"usercb_{key}", key=key, callback=_cb)
 
-    def get_info(self) -> Sequence[str]:
+    def get_info(self) -> list[str]:
         lines = ["KeyboardControl (joint)", "-" * 50]
         for j, jm in self.cfg.joint_mappings.items():
             lines.append(f"{j:<15s} | {jm.doc}")

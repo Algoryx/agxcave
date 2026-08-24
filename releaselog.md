@@ -1,5 +1,8 @@
 # Releases
 
+0.1.19-SNAPSHOT:
+  - Prevent double episode termination from keyboard press during teleoperation.
+
 0.1.18:
   - Updated to AGX 2.42.2.0
     - Updated OpenPLX models to OpenPLX 0.26.7
