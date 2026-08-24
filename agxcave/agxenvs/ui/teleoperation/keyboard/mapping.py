@@ -8,6 +8,7 @@ import numpy as np
 from agxPythonModules.utils.callbacks import KeyboardCallback
 
 from ..mapping import TeleoperationMapping
+from .keys import get_key_name
 
 if TYPE_CHECKING:
     from .mapping_cfg import KeyboardPoseMappingCfg, KeyboardPositionMappingCfg, KeyboardScalarKeyMappingCfg
@@ -31,6 +32,13 @@ class KeyboardScalarKeyMapping(KeyboardMapping):
         super().__init__(cfg)
 
         self.cfg: KeyboardScalarKeyMappingCfg  # pyright: ignore[reportIncompatibleVariableOverride]
+
+        self.key_increase_name = get_key_name(self.cfg.key_increase)
+        self.key_decrease_name = get_key_name(self.cfg.key_decrease)
+        if self.key_increase_name is None:
+            raise ValueError(f"Cannot assign unknown key {self.cfg.key_increase} as increase key")
+        if self.key_decrease_name is None:
+            raise ValueError(f"Cannot assign unknown key {self.cfg.key_decrease} as decrease key")
 
         self.reset()
 
@@ -61,7 +69,7 @@ class KeyboardScalarKeyMapping(KeyboardMapping):
     @property
     @override
     def info(self) -> str:
-        return f"Keys {self.cfg.key_increase}/{self.cfg.key_decrease}"
+        return f"{self.key_decrease_name}/{self.key_increase_name}"
 
     @override
     def reset(self) -> None:
@@ -109,7 +117,7 @@ class KeyboardPositionMapping(KeyboardMapping):
     @property
     @override
     def info(self) -> str:
-        return f"X: {self.x.info}, Y: {self.y.info}, Z: {self.z.info}"
+        return f"x: {self.x.info}, y: {self.y.info}, z: {self.z.info}"
 
     @override
     def reset(self) -> None:
@@ -160,7 +168,10 @@ class KeyboardPoseMapping(KeyboardMapping):
     @property
     @override
     def info(self) -> str:
-        return f"Xp: {self.pos_x.info}, Yp: {self.pos_y.info}, Zp: {self.pos_z.info}, Xr: {self.rot_x.info}, Yr: {self.rot_y.info}, Zr: {self.rot_z.info}"
+        return (
+            f"pos_x: {self.pos_x.info}, pos_y: {self.pos_y.info}, pos_z: {self.pos_z.info}, "
+            f"rot_x: {self.rot_x.info}, rot_y: {self.rot_y.info}, rot_z: {self.rot_z.info}"
+        )
 
     @override
     def reset(self) -> None:

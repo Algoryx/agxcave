@@ -66,7 +66,36 @@ class TeleoperationControl(ABC):
     def get_info(self) -> Sequence[str]:
         """Returns help information for display."""
 
-        return [""]
+        mapped_info = [(name, mapping.info) for name, mapping in self._mappings]
+        reserved_info = self._get_reserved_info()
+
+        min_mapped_padding = max(len(name) for name, _ in mapped_info)
+        min_reserved_padding = max(len(name) for name, _ in reserved_info)
+        padding = max(min_mapped_padding, min_reserved_padding)
+
+        mapped_lines = [f"{name:<{padding}} | {info}" for name, info in mapped_info]
+        reserved_lines = [f"{name:<{padding}} | {info}" for name, info in reserved_info]
+
+        divider_length = max(
+            max(len(line) for line in mapped_lines),
+            max(len(line) for line in reserved_lines),
+        )
+        divider = "-" * divider_length
+
+        lines = [
+            "Teleoperation",
+            divider,
+            *mapped_lines,
+            divider,
+            *reserved_lines,
+        ]
+        return lines
+
+    @abstractmethod
+    def _get_reserved_info(self) -> Sequence[tuple[str, str]]:
+        """Returns help information about reserved mappings."""
+
+        raise NotImplementedError()
 
     def _initialize_mappings(self) -> None:
         """Filter, sort and initialize mappings."""

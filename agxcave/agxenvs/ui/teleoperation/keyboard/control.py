@@ -5,7 +5,7 @@ from typing import TYPE_CHECKING, Callable, Sequence, override
 from agxPythonModules.utils.callbacks import KeyboardCallback
 
 from ..control import TeleoperationControl
-from .keys import CLOSE_KEY, TERMINATE_EPISODE_KEY, TOGGLE_HUMAN_KEY
+from .keys import CLOSE_KEY, TERMINATE_EPISODE_KEY, TOGGLE_HUMAN_KEY, get_key_name
 from .mapping import KeyboardMapping
 
 if TYPE_CHECKING:
@@ -67,15 +67,16 @@ class KeyboardControl(TeleoperationControl):
         self._callbacks[key] = func
         KeyboardCallback.bind(name=f"usercb_{key}", key=key, callback=_cb)
 
-    def get_info(self) -> Sequence[str]:
-        lines = ["Keyboard Control", "-" * 50]
-        for name, mapping in self._mappings:
-            lines.append(f"{name:<15s} | {mapping.info}")
-        lines.append("-" * 50)
-        lines.append(f"a: Toggle human on: {self._human_on}")
-        lines.append("q: Close application")
-        lines.append("t: Terminate episode")
-        return lines
+    @override
+    def _get_reserved_info(self) -> Sequence[tuple[str, str]]:
+        toggle_key_name = get_key_name(TOGGLE_HUMAN_KEY) or "Invalid key"
+        close_key_name = get_key_name(CLOSE_KEY) or "Invalid key"
+        terminate_key_name = get_key_name(TERMINATE_EPISODE_KEY) or "Invalid key"
+        return [
+            (f"Toggle human {'off' if self._human_on else 'on'}", toggle_key_name),
+            ("Close application", close_key_name),
+            ("Terminate episode", terminate_key_name),
+        ]
 
     def __str__(self) -> str:
         return "\n".join(self.get_info())

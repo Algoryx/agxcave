@@ -152,7 +152,7 @@ class JoystickPositionMapping(JoystickMapping):
     @property
     @override
     def info(self) -> str:
-        return f"X: {self.x.info}, Y: {self.y.info}, Z: {self.z.info}"
+        return f"x: {self.x.info}, y: {self.y.info}, z: {self.z.info}"
 
 
 class JoystickPoseMapping(JoystickMapping):
@@ -185,4 +185,7 @@ class JoystickPoseMapping(JoystickMapping):
     @property
     @override
     def info(self) -> str:
-        return f"Xp: {self.pos_x.info}, Yp: {self.pos_y.info}, Zp: {self.pos_z.info}, Xr: {self.rot_x.info}, Yr: {self.rot_y.info}, Zr: {self.rot_z.info}"
+        return (
+            f"pos_x: {self.pos_x.info}, pos_y: {self.pos_y.info}, pos_z: {self.pos_z.info}, "
+            f"rot_x: {self.rot_x.info}, rot_y: {self.rot_y.info}, rot_z: {self.rot_z.info}"
+        )

@@ -62,14 +62,12 @@ class JoystickControl(TeleoperationControl):
     def should_terminate_episode(self) -> bool:
         return self._terminate_episode
 
-    def get_info(self) -> Sequence[str]:
-        lines = ["Joystick Control", "-" * 50]
-        for name, mapping in self._mappings:
-            lines.append(f"{name:<15s} | {mapping.info}")
-        lines.append("-" * 50)
-        lines.append(f"{BUTTON_NAMES[TERMINATE_EPISODE_BUTTON]} (button {TERMINATE_EPISODE_BUTTON}): Terminate episode")
-        lines.append(f"{BUTTON_NAMES[CLOSE_BUTTON]} (button {CLOSE_BUTTON}): Close application")
-        return lines
+    @override
+    def _get_reserved_info(self) -> Sequence[tuple[str, str]]:
+        return [
+            ("Close application", BUTTON_NAMES[CLOSE_BUTTON]),
+            ("Terminate episode", BUTTON_NAMES[TERMINATE_EPISODE_BUTTON]),
+        ]
 
     def __str__(self) -> str:
         return "\n".join(self.get_info())
