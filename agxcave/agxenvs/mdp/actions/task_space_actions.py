@@ -65,6 +65,13 @@ class TaskSpaceAction(ActionTerm):
         self._raw_actions.copy_(actions)
         torch.mul(self._raw_actions, self._scale, out=self._processed_actions)
 
+    def get_current_pose_b(self) -> agx_math.AgxPose:
+        """Get current pose in the kinematics chain base frame."""
+
+        q = self._get_current_q()
+        pose = self._chain.compute_FK_b(q=q)
+        return pose
+
     def _resolve_joint_names(self) -> tuple[str, ...]:
         prefix = f"{self._asset.model_name}."
 

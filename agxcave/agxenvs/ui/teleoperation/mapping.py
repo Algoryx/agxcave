@@ -1,6 +1,8 @@
 from abc import ABC, abstractmethod
 from typing import TYPE_CHECKING, Sequence
 
+from agxcave.agxenvs.managers.action_manager import ActionTerm
+
 if TYPE_CHECKING:
     from .mapping_cfg import TeleoperationMappingCfg
 
@@ -8,10 +10,10 @@ if TYPE_CHECKING:
 class TeleoperationMapping(ABC):
     """Base class for teleoperation mapping."""
 
-    # FIXME: Why can I not use a type hint here?
-    # def __init__(self, cfg: TeleoperationMappingCfg) -> None:
-    def __init__(self, cfg) -> None:
+    # FIXME: Why can I not use the type hint `cfg: TeleoperationMappingCfg` here?
+    def __init__(self, cfg, action: ActionTerm | None = None) -> None:
         self.cfg: TeleoperationMappingCfg = cfg
+        self._action: ActionTerm | None = action
 
     @abstractmethod
     def reset(self) -> None:

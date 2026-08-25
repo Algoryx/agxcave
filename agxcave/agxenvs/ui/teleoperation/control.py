@@ -2,7 +2,6 @@ from __future__ import annotations
 
 from abc import ABC, abstractmethod
 from typing import TYPE_CHECKING, Sequence
-from agxPythonModules.utils.environment import application
 
 import numpy as np
 
@@ -22,11 +21,11 @@ class TeleoperationControl(ABC):
         self.cfg = cfg
         env.cfg.teleoperation = self.cfg
         self._env = env
-        self.app = application()
 
         self._should_close = False
         self._human_on = False
         self._terminate_episode: bool = False
+
         self._initialize_impl()
         self._initialize_mappings()
         self._setup_bindings()
@@ -156,7 +155,7 @@ class TeleoperationControl(ABC):
                 if name_and_mapping_cfg is None:
                     raise RuntimeError(f"Missing teleoperation mapping for {action_term_name}")
                 name, mapping_cfg = name_and_mapping_cfg
-                mapping = mapping_cfg.class_type(mapping_cfg)
+                mapping = mapping_cfg.class_type(mapping_cfg, action_term)
                 sorted_mappings.append((name, mapping))
 
         self._mappings = sorted_mappings

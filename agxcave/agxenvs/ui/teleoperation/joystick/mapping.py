@@ -2,10 +2,13 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, Sequence, override
 
+import agx
 import numpy as np
 
+from agxcave.agxenvs.managers.action_manager import ActionTerm
+from agxcave.agxenvs.mdp.actions.task_space_actions import TaskSpaceAction
 from agxcave.agxenvs.ui.teleoperation.mapping_cfg import TeleoperationMappingCfg
-
+from agxcave.agxenvs.utils import agx_math
 from ..mapping import TeleoperationMapping
 from .buttons import get_button_names
 
@@ -39,8 +42,8 @@ def _load_pygame():
 class JoystickMapping(TeleoperationMapping):
     """Base class for joystick/gamepad mapping."""
 
-    def __init__(self, cfg: TeleoperationMappingCfg) -> None:
-        super().__init__(cfg)
+    def __init__(self, cfg: TeleoperationMappingCfg, action: ActionTerm | None = None) -> None:
+        super().__init__(cfg, action)
 
         pygame = _load_pygame()
         self._joystick = pygame.joystick.Joystick(0)
@@ -48,8 +51,8 @@ class JoystickMapping(TeleoperationMapping):
 
 class JoystickScalarAnalogMapping(JoystickMapping):
     @override
-    def __init__(self, cfg: JoystickScalarAnalogMappingCfg) -> None:
-        super().__init__(cfg)
+    def __init__(self, cfg: JoystickScalarAnalogMappingCfg, action: ActionTerm | None = None) -> None:
+        super().__init__(cfg, action)
 
         self.cfg: JoystickScalarAnalogMappingCfg  # pyright: ignore[reportIncompatibleVariableOverride]
 
@@ -85,8 +88,8 @@ class JoystickScalarAnalogMapping(JoystickMapping):
 
 class JoystickScalarHatMapping(JoystickMapping):
     @override
-    def __init__(self, cfg: JoystickScalarHatMappingCfg) -> None:
-        super().__init__(cfg)
+    def __init__(self, cfg: JoystickScalarHatMappingCfg, action: ActionTerm | None = None) -> None:
+        super().__init__(cfg, action)
 
         self.cfg: JoystickScalarHatMappingCfg  # pyright: ignore[reportIncompatibleVariableOverride]
 
@@ -112,8 +115,8 @@ class JoystickScalarHatMapping(JoystickMapping):
 
 class JoystickScalarButtonMapping(JoystickMapping):
     @override
-    def __init__(self, cfg: JoystickScalarButtonMappingCfg) -> None:
-        super().__init__(cfg)
+    def __init__(self, cfg: JoystickScalarButtonMappingCfg, action: ActionTerm | None = None) -> None:
+        super().__init__(cfg, action)
 
         self.cfg: JoystickScalarButtonMappingCfg  # pyright: ignore[reportIncompatibleVariableOverride]
 
@@ -154,10 +157,11 @@ class JoystickScalarButtonMapping(JoystickMapping):
 
 class JoystickPositionMapping(JoystickMapping):
     @override
-    def __init__(self, cfg: JoystickPositionMappingCfg) -> None:
-        super().__init__(cfg)
+    def __init__(self, cfg: JoystickPositionMappingCfg, action: ActionTerm | None = None) -> None:
+        super().__init__(cfg, action)
 
         self.cfg: JoystickPositionMappingCfg  # pyright: ignore[reportIncompatibleVariableOverride]
+        self._action: TaskSpaceAction  # pyright: ignore[reportIncompatibleVariableOverride]
 
         self.x = self.cfg.x.class_type(self.cfg.x)
         self.y = self.cfg.y.class_type(self.cfg.y)
@@ -174,20 +178,41 @@ class JoystickPositionMapping(JoystickMapping):
     @property
     @override
     def values(self) -> Sequence[float]:
-        return (*self.x.values, *self.y.values, *self.z.values)
+        return *self._compute_position_action(),
 
     @property
     @override
     def info(self) -> str:
         return f"x: {self.x.info}, y: {self.y.info}, z: {self.z.info}"
 
+    def _compute_position_action(self):
+        mapped_position = agx.Vec3(self.x.values[0], self.y.values[0], self.z.values[0])
+
+        if self._action.cfg.use_relative_targets:
+            target_position = mapped_position
+        else:
+            action_scale = self._action.cfg.scale
+            scale = agx.Vec3(*action_scale[:3]) if isinstance(action_scale, tuple) else agx.Vec3(action_scale)
+
+            _, current_position = self._action.get_current_pose_b()
+            current_position = agx.Vec3(
+                current_position.x() / scale.x(),
+                current_position.y() / scale.y(),
+                current_position.z() / scale.z()
+            )
+            target_position = current_position + mapped_position
+
+        return target_position
+
+
 
 class JoystickPoseMapping(JoystickMapping):
     @override
-    def __init__(self, cfg: JoystickPoseMappingCfg) -> None:
-        super().__init__(cfg)
+    def __init__(self, cfg: JoystickPoseMappingCfg, action: ActionTerm | None = None) -> None:
+        super().__init__(cfg, action)
 
         self.cfg: JoystickPoseMappingCfg  # pyright: ignore[reportIncompatibleVariableOverride]
+        self._action: TaskSpaceAction  # pyright: ignore[reportIncompatibleVariableOverride]
 
         self.pos_x = self.cfg.pos_x.class_type(self.cfg.pos_x)
         self.pos_y = self.cfg.pos_y.class_type(self.cfg.pos_y)
@@ -212,14 +237,7 @@ class JoystickPoseMapping(JoystickMapping):
     @property
     @override
     def values(self) -> Sequence[float]:
-        return (
-            *self.pos_x.values,
-            *self.pos_y.values,
-            *self.pos_z.values,
-            *self.rot_x.values,
-            *self.rot_y.values,
-            *self.rot_z.values,
-        )
+        return *self._compute_position_action(), *self._compute_rotation_action()
 
     @property
     @override
@@ -228,6 +246,55 @@ class JoystickPoseMapping(JoystickMapping):
             f"pos_x: {self.pos_x.info}, pos_y: {self.pos_y.info}, pos_z: {self.pos_z.info}, "
             f"rot_x: {self.rot_x.info}, rot_y: {self.rot_y.info}, rot_z: {self.rot_z.info}"
         )
+
+    def _compute_position_action(self):
+        mapped_position = agx.Vec3(self.pos_x.values[0], self.pos_y.values[0], self.pos_z.values[0])
+
+        if self._action.cfg.use_relative_targets:
+            target_position = mapped_position
+        else:
+            action_scale = self._action.cfg.scale
+            scale = agx.Vec3(*action_scale[:3]) if isinstance(action_scale, tuple) else agx.Vec3(action_scale)
+
+            _, current_position = self._action.get_current_pose_b()
+            current_position = agx.Vec3(
+                current_position.x() / scale.x(),
+                current_position.y() / scale.y(),
+                current_position.z() / scale.z()
+            )
+            target_position = current_position + mapped_position
+
+        return target_position
+
+    def _compute_rotation_action(self):
+        mapped_rotation = agx.Vec3(self.rot_x.values[0], self.rot_y.values[0], self.rot_z.values[0])
+
+        if self._action.cfg.use_relative_targets:
+            target_rotation = mapped_rotation
+        else:
+            action_scale = self._action.cfg.scale
+            scale = agx.Vec3(*action_scale[3:]) if isinstance(action_scale, tuple) else agx.Vec3(action_scale)
+
+            # Part 1 of scaling. End result is that only the current rotation is scaled.
+            mapped_rotation = agx.Vec3(
+                mapped_rotation.x() * scale.x(),
+                mapped_rotation.y() * scale.y(),
+                mapped_rotation.z() * scale.z()
+            )
+            mapped_quaternion = agx_math.quat_from_angle_axis(mapped_rotation)
+
+            current_rotation, _ = self._action.get_current_pose_b()
+            target_quaternion = mapped_quaternion * current_rotation
+            target_angle, target_axis = agx_math.angle_axis_from(target_quaternion)
+            target_rotation = target_angle * target_axis
+            # Part 2 of scaling. End result is that only the current rotation is scaled.
+            target_rotation = agx.Vec3(
+                target_rotation.x() / scale.x(),
+                target_rotation.y() / scale.y(),
+                target_rotation.z() / scale.z()
+            )
+
+        return target_rotation
 
 
 class JoystickScaleModifierButtonMapping(JoystickMapping):

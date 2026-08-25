@@ -4,9 +4,13 @@ from abc import abstractmethod
 import math
 from typing import TYPE_CHECKING, Sequence, override
 
+import agx
 import numpy as np
 from agxPythonModules.utils.callbacks import KeyboardCallback
 
+from agxcave.agxenvs.managers.action_manager import ActionTerm
+from agxcave.agxenvs.mdp.actions.task_space_actions import TaskSpaceAction
+from agxcave.agxenvs.utils import agx_math
 from ..mapping import TeleoperationMapping
 from .keys import get_key_name
 
@@ -32,8 +36,8 @@ class KeyboardMapping(TeleoperationMapping):
 
 class KeyboardScalarKeyMapping(KeyboardMapping):
     @override
-    def __init__(self, cfg: KeyboardScalarKeyMappingCfg) -> None:
-        super().__init__(cfg)
+    def __init__(self, cfg: KeyboardScalarKeyMappingCfg, action: ActionTerm | None = None) -> None:
+        super().__init__(cfg, action)
 
         self.cfg: KeyboardScalarKeyMappingCfg  # pyright: ignore[reportIncompatibleVariableOverride]
 
@@ -96,10 +100,11 @@ class KeyboardScalarKeyMapping(KeyboardMapping):
 
 class KeyboardPositionMapping(KeyboardMapping):
     @override
-    def __init__(self, cfg: KeyboardPositionMappingCfg) -> None:
-        super().__init__(cfg)
+    def __init__(self, cfg: KeyboardPositionMappingCfg, action: ActionTerm | None = None) -> None:
+        super().__init__(cfg, action)
 
         self.cfg: KeyboardPositionMappingCfg  # pyright: ignore[reportIncompatibleVariableOverride]
+        self._action: TaskSpaceAction  # pyright: ignore[reportIncompatibleVariableOverride]
 
         self.x = self.cfg.x.class_type(self.cfg.x)
         self.y = self.cfg.y.class_type(self.cfg.y)
@@ -122,20 +127,40 @@ class KeyboardPositionMapping(KeyboardMapping):
     @property
     @override
     def values(self) -> Sequence[float]:
-        return (*self.x.values, *self.y.values, *self.z.values)
+        return *self._compute_position_action(),
 
     @property
     @override
     def info(self) -> str:
         return f"x: {self.x.info}, y: {self.y.info}, z: {self.z.info}"
 
+    def _compute_position_action(self):
+        mapped_position = agx.Vec3(self.x.values[0], self.y.values[0], self.z.values[0])
+
+        if self._action.cfg.use_relative_targets:
+            target_position = mapped_position
+        else:
+            action_scale = self._action.cfg.scale
+            scale = agx.Vec3(*action_scale[:3]) if isinstance(action_scale, tuple) else agx.Vec3(action_scale)
+
+            _, current_position = self._action.get_current_pose_b()
+            current_position = agx.Vec3(
+                current_position.x() / scale.x(),
+                current_position.y() / scale.y(),
+                current_position.z() / scale.z()
+            )
+            target_position = current_position + mapped_position
+
+        return target_position
+
 
 class KeyboardPoseMapping(KeyboardMapping):
     @override
-    def __init__(self, cfg: KeyboardPoseMappingCfg) -> None:
-        super().__init__(cfg)
+    def __init__(self, cfg: KeyboardPoseMappingCfg, action: ActionTerm | None = None) -> None:
+        super().__init__(cfg, action)
 
         self.cfg: KeyboardPoseMappingCfg  # pyright: ignore[reportIncompatibleVariableOverride]
+        self._action: TaskSpaceAction  # pyright: ignore[reportIncompatibleVariableOverride]
 
         self.pos_x = self.cfg.pos_x.class_type(self.cfg.pos_x)
         self.pos_y = self.cfg.pos_y.class_type(self.cfg.pos_y)
@@ -170,14 +195,7 @@ class KeyboardPoseMapping(KeyboardMapping):
     @property
     @override
     def values(self) -> Sequence[float]:
-        return (
-            *self.pos_x.values,
-            *self.pos_y.values,
-            *self.pos_z.values,
-            *self.rot_x.values,
-            *self.rot_y.values,
-            *self.rot_z.values,
-        )
+        return *self._compute_position_action(), *self._compute_rotation_action()
 
     @property
     @override
@@ -187,11 +205,60 @@ class KeyboardPoseMapping(KeyboardMapping):
             f"rot_x: {self.rot_x.info}, rot_y: {self.rot_y.info}, rot_z: {self.rot_z.info}"
         )
 
+    def _compute_position_action(self):
+        mapped_position = agx.Vec3(self.pos_x.values[0], self.pos_y.values[0], self.pos_z.values[0])
+
+        if self._action.cfg.use_relative_targets:
+            target_position = mapped_position
+        else:
+            action_scale = self._action.cfg.scale
+            scale = agx.Vec3(*action_scale[:3]) if isinstance(action_scale, tuple) else agx.Vec3(action_scale)
+
+            _, current_position = self._action.get_current_pose_b()
+            current_position = agx.Vec3(
+                current_position.x() / scale.x(),
+                current_position.y() / scale.y(),
+                current_position.z() / scale.z()
+            )
+            target_position = current_position + mapped_position
+
+        return target_position
+
+    def _compute_rotation_action(self):
+        mapped_rotation = agx.Vec3(self.rot_x.values[0], self.rot_y.values[0], self.rot_z.values[0])
+
+        if self._action.cfg.use_relative_targets:
+            target_rotation = mapped_rotation
+        else:
+            action_scale = self._action.cfg.scale
+            scale = agx.Vec3(*action_scale[3:]) if isinstance(action_scale, tuple) else agx.Vec3(action_scale)
+
+            # Part 1 of scaling. End result is that only the current rotation is scaled.
+            mapped_rotation = agx.Vec3(
+                mapped_rotation.x() * scale.x(),
+                mapped_rotation.y() * scale.y(),
+                mapped_rotation.z() * scale.z()
+            )
+            mapped_quaternion = agx_math.quat_from_angle_axis(mapped_rotation)
+
+            current_rotation, _ = self._action.get_current_pose_b()
+            target_quaternion = mapped_quaternion * current_rotation
+            target_angle, target_axis = agx_math.angle_axis_from(target_quaternion)
+            target_rotation = target_angle * target_axis
+            # Part 2 of scaling. End result is that only the current rotation is scaled.
+            target_rotation = agx.Vec3(
+                target_rotation.x() / scale.x(),
+                target_rotation.y() / scale.y(),
+                target_rotation.z() / scale.z()
+            )
+
+        return target_rotation
+
 
 class KeyboardScaleModifierKeyMapping(KeyboardMapping):
     @override
-    def __init__(self, cfg: KeyboardScaleModifierKeyMappingCfg) -> None:
-        super().__init__(cfg)
+    def __init__(self, cfg: KeyboardScaleModifierKeyMappingCfg, action: ActionTerm | None = None) -> None:
+        super().__init__(cfg, action)
 
         self.cfg: KeyboardScaleModifierKeyMappingCfg  # pyright: ignore[reportIncompatibleVariableOverride]
 
@@ -220,6 +287,20 @@ class KeyboardScaleModifierKeyMapping(KeyboardMapping):
         # Modifiers have no corresponding action.
         return ()
 
+    @property
+    @override
+    def info(self) -> str:
+        match self.cfg.mode:
+            case "hold":
+                return f"Hold: {self.key_increase_name}"
+
+            case "toggle":
+                action = "disable" if self.is_active else "enable"
+                return f"{action}: {self.key_increase_name}"
+
+            case _:
+                raise ValueError(f"Invalid mode: {self.cfg.mode}")
+
     def _update(self, event: KeyboardCallback.Data) -> None:
         global _scalar_scaling
 
@@ -239,17 +320,3 @@ class KeyboardScaleModifierKeyMapping(KeyboardMapping):
         _scalar_scaling = self.cfg.scaling if self.is_active else 1.0
 
         self.was_pressed = is_pressed
-
-    @property
-    @override
-    def info(self) -> str:
-        match self.cfg.mode:
-            case "hold":
-                return f"Hold: {self.key_increase_name}"
-
-            case "toggle":
-                action = "disable" if self.is_active else "enable"
-                return f"{action}: {self.key_increase_name}"
-
-            case _:
-                raise ValueError(f"Invalid mode: {self.cfg.mode}")
