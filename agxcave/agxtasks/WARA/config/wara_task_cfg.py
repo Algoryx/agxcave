@@ -53,7 +53,7 @@ GOFA_ARM_DEFAULTS = {
     for joint_name in GOFA_ARM_JOINTS  # type: ignore
 }
 
-FINGER_MATERIAL_NAME = "SchunkEGU60.FingerMaterial"
+FINGER_MATERIAL_NAME = "SchunkEGU60.GripperMaterial"
 FINGER_JOINT_NAME = "tool.finger_joint_1"
 
 
@@ -170,8 +170,18 @@ class ObjectTableSceneCfg(InteractiveSceneCfg):
         ),
         friction_model=FrictionModelCfg(),
     )
-    box_parts_cm = ContactMaterialCfg(
+    box_box_cm = ContactMaterialCfg(
         entity1=AssetMaterialRef(asset_name="cube_container", material_name="BoxMaterial"),
+        entity2=AssetMaterialRef(asset_name="cube", material_name="BoxMaterial"),
+        mode="create",
+        parameters=ContactMaterialParametersCfg(
+            restitution=0.0,
+            friction_coefficient=1.0,
+        ),
+        friction_model=FrictionModelCfg(),
+    )
+    box_parts_cm = ContactMaterialCfg(
+        entity1=AssetMaterialRef(asset_name="parts_container", material_name="BoxMaterial"),
         entity2=AssetMaterialRef(asset_name="parts_collection", material_name="LoosePartsMaterial"),
         mode="create",
         parameters=ContactMaterialParametersCfg(
@@ -180,20 +190,20 @@ class ObjectTableSceneCfg(InteractiveSceneCfg):
         ),
         friction_model=FrictionModelCfg(),
     )
-    # finger_box_cm: ContactMaterialCfg = ContactMaterialCfg(
-    #     entity1=AssetMaterialRef(asset_name="robot", material_name=FINGER_MATERIAL_NAME),
-    #     entity2=AssetMaterialRef(asset_name="cube", material_name="BoxMaterial"),
-    #     mode="create",
-    #     parameters=GRIPPER_CM_PARAMS,
-    #     friction_model=FrictionModelCfg(),
-    # )
-    # finger_parts_cm: ContactMaterialCfg = ContactMaterialCfg(
-    #     entity1=AssetMaterialRef(asset_name="robot", material_name=FINGER_MATERIAL_NAME),
-    #     entity2=AssetMaterialRef(asset_name="parts_collection", material_name="LoosePartsMaterial"),
-    #     mode="create",
-    #     parameters=GRIPPER_CM_PARAMS,
-    #     friction_model=FrictionModelCfg(),
-    # )
+    finger_box_cm: ContactMaterialCfg = ContactMaterialCfg(
+        entity1=AssetMaterialRef(asset_name="robot", material_name=FINGER_MATERIAL_NAME),
+        entity2=AssetMaterialRef(asset_name="cube", material_name="BoxMaterial"),
+        mode="create",
+        parameters=GRIPPER_CM_PARAMS,
+        friction_model=FrictionModelCfg(),
+    )
+    finger_parts_cm: ContactMaterialCfg = ContactMaterialCfg(
+        entity1=AssetMaterialRef(asset_name="robot", material_name=FINGER_MATERIAL_NAME),
+        entity2=AssetMaterialRef(asset_name="parts_collection", material_name="LoosePartsMaterial"),
+        mode="create",
+        parameters=GRIPPER_CM_PARAMS,
+        friction_model=FrictionModelCfg(),
+    )
 
     # ----- Cameras ------
     fixed_camera_behind = CameraSensorCfg(
