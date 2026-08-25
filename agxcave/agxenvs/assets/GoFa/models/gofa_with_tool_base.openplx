@@ -1,8 +1,8 @@
 # Definitions for the GoFa with tools attached, but no control interface
 
 
-GoFaWideGapParallelGripper is GoFaNoTool:
-    tool is WideGapParallelGripper
+GoFaWithSchunkEGPCThinFingerPad is GoFaNoTool:
+    tool is Schunk_EGP_C.SchunkEGPCThinFingerPad
     tool_connector is Physics3D.Interactions.Lock:
         connectors: [tool0.connector, tool.gripper_module.connector]
 
@@ -14,8 +14,8 @@ GoFaWideGapParallelGripper is GoFaNoTool:
         right_finger_joint_vel is Physics.Signals.Output: tool.joint_right_finger.mate.velocity_output
 
 
-GoFaThinGapParallelGripper is GoFaNoTool:
-    tool is ThinGapParallelGripper
+GoFaWithSchunkEGPCThickFingerPad is GoFaNoTool:
+    tool is Schunk_EGP_C.SchunkEGPCThickFingerPad
     tool_connector is Physics3D.Interactions.Lock:
         connectors: [tool0.connector, tool.gripper_module.connector]
 
