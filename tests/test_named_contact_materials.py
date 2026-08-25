@@ -10,7 +10,7 @@ if "AGX_DIR" not in os.environ:
     )
 
 from agxcave.agxenvs.assets.Franka.franka import FRANKA_PANDA_CFG
-from agxcave.agxenvs.assets.GoFa.gofa import GOFA_WIDE_GRIPPER_CFG
+from agxcave.agxenvs.assets.GoFa.gofa import GOFA_SCHUNK_EGPC_THIN_FINGER_PAD_CFG
 from agxcave.agxenvs.assets.KomatsuExcavator.komatsu_excavator_cfg import KOMATSU_EXCAVATOR_CFG
 from agxcave.agxenvs.assets.KomatsuForwarder.forwarder_895_cfg import KOMATSU_FORWARDER_CFG
 from agxcave.agxenvs.assets.asset_cfg import AssetBaseCfg
@@ -93,7 +93,7 @@ def test_named_asset_material_refs_create_scene_contact_materials():
     ("cfg", "material_names"),
     (
         (FRANKA_PANDA_CFG, ("PandaFingerMaterial",)),
-        (GOFA_WIDE_GRIPPER_CFG, ("GoFaFingerMaterial",)),
+        (GOFA_SCHUNK_EGPC_THIN_FINGER_PAD_CFG, ("SchunkEGPC.FingerMaterial",)),
         (KOMATSU_EXCAVATOR_CFG, ("ExcavatorBucketMaterial", "excavator.ExcavatorTrackMaterial")),
         (KOMATSU_FORWARDER_CFG, ("Forwarder895_TireMaterial", "ForwarderGripperMaterial")),
     ),

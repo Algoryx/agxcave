@@ -1,4 +1,5 @@
-import @"../resources/urdf/g1_29dof_rev_1_0.urdf" as humanoid.UnitreeG1
+import @"../resources/urdf/g1_29dof_rev_1_0.urdf" as humanoid.UnitreeG1:
+    .package_path: ["meshes", @"../resources/meshes"]
 
 const FootMaterial is Physics.Geometries.Material:
     unique_name: "UnitreeG1.FootMaterial"
@@ -27,10 +28,6 @@ GroundPlane is Physics3D.Bodies.RigidBody:
 
 
 UnitreeG1Tool is humanoid.UnitreeG1:
-    urdf_package is Urdf.PackagePath:
-        name: "meshes"
-        path: @"../resources/meshes"
-
     surface_contact_model is FootFloorModel
     reference_body: pelvis
 

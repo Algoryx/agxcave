@@ -1,4 +1,4 @@
-from agxcave.agxenvs.assets.openplx_cfg import OpenplxCfg
+from agxcave.agxenvs.assets.openplx_cfg import OpenPLXArticulationCfg
 from agxcave.agxenvs.control.controllers import JointControllerBaseCfg
 from agxcave.agxenvs.relaxation_cfg import RelaxationCfg
 from agxcave.agxenvs.utils.configclass import MISSING, configclass
@@ -42,7 +42,8 @@ class ArticulationCfg(AssetBaseCfg):
     model_name: str = MISSING
     """Name of the model to load and resolve inside the OpenPLX files."""
 
-    plx_cfg: OpenplxCfg = MISSING
+    plx_cfg: OpenPLXArticulationCfg = MISSING
+
     reference_body_name: str = MISSING
 
     ee_frame_name: str | None = None
