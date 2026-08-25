@@ -6,12 +6,12 @@ from agxcave.agxenvs.assets.openplx_cfg import OpenPLXArticulationCfg, RoboticsR
 from agxcave.agxenvs.control.controllers import ImplicitJointControllerCfg
 
 GoFaWithGripperControlModels = Literal[
-    "GoFaWithSchunkEGPCThinFingerPadPositionControl",
-    "GoFaWithSchunkEGPCThinFingerPadTorqueControl",
-    "GoFaWithSchunkEGPCThinFingerPadVelocityControl",
-    "GoFaWithSchunkEGPCThickFingerPadPositionControl",
-    "GoFaWithSchunkEGPCThickFingerPadTorqueControl",
-    "GoFaWithSchunkEGPCThickFingerPadVelocityControl",
+    "PositionControlledGoFaWithSchunkEGPCThinFingerPads",
+    "TorqueControlledGoFaWithSchunkEGPCThinFingerPads",
+    "VelocityControlledGoFaWithSchunkEGPCThinFingerPads",
+    "PositionControlledGoFaWithSchunkEGPCThickFingerPads",
+    "TorqueControlledGoFaWithSchunkEGPCThickFingerPads",
+    "VelocityControlledGoFaWithSchunkEGPCThickFingerPads",
 ]
 
 GOFA_DEFAULT_JOINT_POSITIONS = {
@@ -70,6 +70,6 @@ def make_gofa_with_gripper_cfg(
 
 
 GOFA_SCHUNK_EGPC_THIN_FINGER_PAD_CFG = make_gofa_with_gripper_cfg(
-    "GoFaWithSchunkEGPCThinFingerPadPositionControl", SCHUNK_EGPC_BUNDLE_PATH
+    "PositionControlledGoFaWithSchunkEGPCThinFingerPads", SCHUNK_EGPC_BUNDLE_PATH
 )
 """Configuration for the ABB GoFa CRB 15000 with the Schunk EGP-C thin finger pad."""

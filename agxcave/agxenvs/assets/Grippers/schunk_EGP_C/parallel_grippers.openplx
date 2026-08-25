@@ -9,21 +9,21 @@ import @"gripper/schunk_egpc_urdf/urdf/gripper.urdf" as shunk_egpc.grippers:
 import @"gripper/schunk_egpc_urdf/urdf/gripper2.urdf" as shunk_egpc.grippers2:
     .package_path: ["gripper/schunk_egpc_urdf", @"gripper/schunk_egpc_urdf"]
 
-const GoFaFingerMaterial is Physics.Geometries.Material:
-    unique_name: "GoFaFingerMaterial"
+const FingerMaterial is Physics.Geometries.Material:
+    unique_name: "SchunkEGPC.FingerMaterial"
 
 
-ThinGapParallelGripper is shunk_egpc.grippers:
+SchunkEGPCThickFingerPad is shunk_egpc.grippers:
     with ParellelGripperTrait
 
 
-WideGapParallelGripper is shunk_egpc.grippers2:
+SchunkEGPCThinFingerPad is shunk_egpc.grippers2:
     with ParellelGripperTrait
 
 
 trait ParellelGripperTrait:
-    left_finger.contact_geometry.material: GoFaFingerMaterial
-    right_finger.contact_geometry.material: GoFaFingerMaterial
+    left_finger.contact_geometry.material: FingerMaterial
+    right_finger.contact_geometry.material: FingerMaterial
 
     gripper_module:
         connector is Physics3D.Interactions.MateConnector:

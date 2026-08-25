@@ -93,7 +93,7 @@ def test_named_asset_material_refs_create_scene_contact_materials():
     ("cfg", "material_names"),
     (
         (FRANKA_PANDA_CFG, ("PandaFingerMaterial",)),
-        (GOFA_SCHUNK_EGPC_THIN_FINGER_PAD_CFG, ("GoFaFingerMaterial",)),
+        (GOFA_SCHUNK_EGPC_THIN_FINGER_PAD_CFG, ("SchunkEGPC.FingerMaterial",)),
         (KOMATSU_EXCAVATOR_CFG, ("ExcavatorBucketMaterial", "excavator.ExcavatorTrackMaterial")),
         (KOMATSU_FORWARDER_CFG, ("Forwarder895_TireMaterial", "ForwarderGripperMaterial")),
     ),
