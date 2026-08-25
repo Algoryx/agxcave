@@ -2,7 +2,8 @@ from pathlib import Path
 
 from agxcave.agxenvs import ManagerBasedEnvCfg
 from agxcave.agxenvs.assets import ArticulationCfg, OpenPlxRigidBodyCfg, RigidBodyCollectionCfg
-from agxcave.agxenvs.assets.GoFa.gofa import GOFA_WIDE_GRIPPER_CFG
+from agxcave.agxenvs.assets.GoFa.gofa import GOFA_SCHUNK_EGU_60_CFG
+from agxcave.agxenvs.assets.openplx_cfg import OpenPLXCfg
 from agxcave.agxenvs.assets.rigid_body_cfg import BoxRigidBodyCfg
 from agxcave.agxenvs.common import ViewerCfg
 from agxcave.agxenvs.managers import (
@@ -48,15 +49,18 @@ GOFA_ARM_JOINTS = (
 )
 
 GOFA_ARM_DEFAULTS = {
-    joint_name: GOFA_WIDE_GRIPPER_CFG.init_state.joint_pos[joint_name]
+    joint_name: GOFA_SCHUNK_EGU_60_CFG.init_state.joint_pos[joint_name]
     for joint_name in GOFA_ARM_JOINTS  # type: ignore
 }
+
+FINGER_MATERIAL_NAME = "SchunkEGU60.FingerMaterial"
+FINGER_JOINT_NAME = "tool.finger_joint_1"
 
 
 @configclass
 class ObjectTableSceneCfg(InteractiveSceneCfg):
     # ----- Assets ------
-    robot: ArticulationCfg = GOFA_WIDE_GRIPPER_CFG
+    robot: ArticulationCfg = GOFA_SCHUNK_EGU_60_CFG
 
     table = BoxRigidBodyCfg(
         name="table",
@@ -73,7 +77,10 @@ class ObjectTableSceneCfg(InteractiveSceneCfg):
     wara_assets = Path(__file__).resolve().parents[3] / "agxenvs/assets/wara_assets"
     cube_container = OpenPlxRigidBodyCfg(
         name="cube_container",
-        openplx_file=wara_assets / "box_a_001/box_a_001.openplx",
+        plx_cfg=OpenPLXCfg(
+            bundle_name="WARA",
+            model_path=wara_assets / "box_a_001/box_a_001.openplx",
+        ),
         model_name="box_a_001",
         body_name="box_a_001",
         material_name="BoxMaterial",
@@ -82,7 +89,10 @@ class ObjectTableSceneCfg(InteractiveSceneCfg):
     )
     parts_container = OpenPlxRigidBodyCfg(
         name="parts_container",
-        openplx_file=wara_assets / "box_a_001/box_a_001.openplx",
+        plx_cfg=OpenPLXCfg(
+            bundle_name="WARA",
+            model_path=wara_assets / "box_a_001/box_a_001.openplx",
+        ),
         model_name="box_a_001",
         body_name="box_a_001",
         material_name="BoxMaterial",
@@ -91,7 +101,10 @@ class ObjectTableSceneCfg(InteractiveSceneCfg):
     )
     cube = OpenPlxRigidBodyCfg(
         name="cube",
-        openplx_file=wara_assets / "part_a.004/part_a.004.openplx",
+        plx_cfg=OpenPLXCfg(
+            bundle_name="WARA",
+            model_path=wara_assets / "part_a.004/part_a.004.openplx",
+        ),
         model_name="part_a_004",
         body_name="part_a_004",
         material_name="BoxMaterial",
@@ -104,21 +117,30 @@ class ObjectTableSceneCfg(InteractiveSceneCfg):
     parts_collection = RigidBodyCollectionCfg(
         rigid_bodies={
             "part_b_0": OpenPlxRigidBodyCfg(
-                openplx_file=wara_assets / "part_b.002/part_b.002.openplx",
+                plx_cfg=OpenPLXCfg(
+                    bundle_name="WARA",
+                    model_path=wara_assets / "part_b.002/part_b.002.openplx",
+                ),
                 model_name="part_b_002",
                 body_name="part_b_002",
                 material_name="LoosePartsMaterial",
                 init_state=OpenPlxRigidBodyCfg.InitialStateCfg(pos=(0.46, 0.22, 0.08)),
             ),
             "part_b_1": OpenPlxRigidBodyCfg(
-                openplx_file=wara_assets / "part_b.002/part_b.002.openplx",
+                plx_cfg=OpenPLXCfg(
+                    bundle_name="WARA",
+                    model_path=wara_assets / "part_b.002/part_b.002.openplx",
+                ),
                 model_name="part_b_002",
                 body_name="part_b_002",
                 material_name="LoosePartsMaterial",
                 init_state=OpenPlxRigidBodyCfg.InitialStateCfg(pos=(0.54, 0.22, 0.08)),
             ),
             "part_b_2": OpenPlxRigidBodyCfg(
-                openplx_file=wara_assets / "part_b.002/part_b.002.openplx",
+                plx_cfg=OpenPLXCfg(
+                    bundle_name="WARA",
+                    model_path=wara_assets / "part_b.002/part_b.002.openplx",
+                ),
                 model_name="part_b_002",
                 body_name="part_b_002",
                 material_name="LoosePartsMaterial",
@@ -158,25 +180,25 @@ class ObjectTableSceneCfg(InteractiveSceneCfg):
         ),
         friction_model=FrictionModelCfg(),
     )
-    finger_box_cm: ContactMaterialCfg = ContactMaterialCfg(
-        entity1=AssetMaterialRef(asset_name="robot", material_name="GoFaFingerMaterial"),
-        entity2=AssetMaterialRef(asset_name="cube", material_name="BoxMaterial"),
-        mode="create",
-        parameters=GRIPPER_CM_PARAMS,
-        friction_model=FrictionModelCfg(),
-    )
-    finger_parts_cm: ContactMaterialCfg = ContactMaterialCfg(
-        entity1=AssetMaterialRef(asset_name="robot", material_name="GoFaFingerMaterial"),
-        entity2=AssetMaterialRef(asset_name="parts_collection", material_name="LoosePartsMaterial"),
-        mode="create",
-        parameters=GRIPPER_CM_PARAMS,
-        friction_model=FrictionModelCfg(),
-    )
+    # finger_box_cm: ContactMaterialCfg = ContactMaterialCfg(
+    #     entity1=AssetMaterialRef(asset_name="robot", material_name=FINGER_MATERIAL_NAME),
+    #     entity2=AssetMaterialRef(asset_name="cube", material_name="BoxMaterial"),
+    #     mode="create",
+    #     parameters=GRIPPER_CM_PARAMS,
+    #     friction_model=FrictionModelCfg(),
+    # )
+    # finger_parts_cm: ContactMaterialCfg = ContactMaterialCfg(
+    #     entity1=AssetMaterialRef(asset_name="robot", material_name=FINGER_MATERIAL_NAME),
+    #     entity2=AssetMaterialRef(asset_name="parts_collection", material_name="LoosePartsMaterial"),
+    #     mode="create",
+    #     parameters=GRIPPER_CM_PARAMS,
+    #     friction_model=FrictionModelCfg(),
+    # )
 
     # ----- Cameras ------
     fixed_camera_behind = CameraSensorCfg(
         origin_type="body",
-        origin_name=f"{GOFA_WIDE_GRIPPER_CFG.model_name}.{GOFA_WIDE_GRIPPER_CFG.reference_body_name}",
+        origin_name=f"{GOFA_SCHUNK_EGU_60_CFG.model_name}.{GOFA_SCHUNK_EGU_60_CFG.reference_body_name}",
         show_in_viewer=False,
         width=244,
         height=244,
@@ -191,7 +213,7 @@ class ObjectTableSceneCfg(InteractiveSceneCfg):
 
     fixed_camera_front = CameraSensorCfg(
         origin_type="body",
-        origin_name=f"{GOFA_WIDE_GRIPPER_CFG.model_name}.{GOFA_WIDE_GRIPPER_CFG.reference_body_name}",
+        origin_name=f"{GOFA_SCHUNK_EGU_60_CFG.model_name}.{GOFA_SCHUNK_EGU_60_CFG.reference_body_name}",
         show_in_viewer=False,
         width=244,
         height=244,
@@ -206,7 +228,7 @@ class ObjectTableSceneCfg(InteractiveSceneCfg):
 
     wrist_mounted_camera = CameraSensorCfg(
         origin_type="observer",
-        origin_name=f"{GOFA_WIDE_GRIPPER_CFG.model_name}.{GOFA_WIDE_GRIPPER_CFG.ee_frame_name}",
+        origin_name=f"{GOFA_SCHUNK_EGU_60_CFG.model_name}.{GOFA_SCHUNK_EGU_60_CFG.ee_frame_name}",
         show_in_viewer=True,
         width=244,
         height=244,
@@ -215,8 +237,8 @@ class ObjectTableSceneCfg(InteractiveSceneCfg):
         far=600.0,
         depth_camera=False,
         eye_relative=(0.0, 0.0, 0.0),
-        center_relative=(0.0, -1.0, 0),
-        up=(-1.0, 0.0, 0.0),
+        center_relative=(0.0, 0.0, -1.0),
+        up=(0.0, 1.0, 0.0),
     )
 
     # ---- Visuals ----
@@ -229,7 +251,7 @@ class ObjectTableSceneCfg(InteractiveSceneCfg):
             size=500,
         ),
         enable_logo=True,
-        enable_shader_state=True,
+        enable_shader_state=False,
     )
     viewer = ViewerCfg(
         eye=(-0.1629, 2.0104, 0.4636),
@@ -369,9 +391,9 @@ class WaraJointSpaceActionEnv(WaraBasicEnvCfg):
         )
         self.actions.gripper_action = BinaryJointPositionActionCfg(
             asset_name="robot",
-            joint_names=("tool.joint_left_finger",),
-            open_command={"tool.joint_left_finger": 0.02},
-            close_command={"tool.joint_left_finger": 0.0},
+            joint_names=(FINGER_JOINT_NAME,),
+            open_command={FINGER_JOINT_NAME: 0.02},
+            close_command={FINGER_JOINT_NAME: 0.0},
         )
 
 
@@ -387,7 +409,7 @@ class WaraTaskSpaceActionEnv(WaraBasicEnvCfg):
         )
         self.actions.gripper_action = BinaryJointPositionActionCfg(
             asset_name="robot",
-            joint_names=("tool.joint_left_finger",),
-            open_command={"tool.joint_left_finger": 0.02},
-            close_command={"tool.joint_left_finger": 0.0},
+            joint_names=(FINGER_JOINT_NAME,),
+            open_command={FINGER_JOINT_NAME: -0.02},
+            close_command={FINGER_JOINT_NAME: 0.0},
         )

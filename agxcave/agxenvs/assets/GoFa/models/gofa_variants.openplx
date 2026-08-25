@@ -58,3 +58,26 @@ GoFaWithSchunkEGPCThickFingerPadVelocityControl is GoFaWithSchunkEGPCThickFinger
 
     signal_interface:
         fingers_vel_input is Physics.Signals.Input: tool.joint_left_finger.actuator.target_linear_velocity_input
+
+
+GoFaWithSchunkEGU60AndVelocityControl is GoFaNoTool:
+    with GoFaVelocityControl
+    tool is Schunk_EGU_60.SchunkEGU60 with Schunk_EGU_60.VelocityControl
+
+    tool_connector is Physics3D.Interactions.Lock:
+        connectors: [tool0.connector, tool.gripper_house.connector]
+
+    with Schunk_EGU_60.GripperOutputSignals
+    signal_interface.fingers_vel_input is Physics.Signals.Input: tool.finger_joint_1.actuator.target_linear_velocity_input
+
+
+GoFaWithSchunkEGU60AndPositionControl is GoFaNoTool:
+    with GoFaPositionControl
+    tool is Schunk_EGU_60.SchunkEGU60 with Schunk_EGU_60.PositionControl
+
+    tool_connector is Physics3D.Interactions.Lock:
+        connectors: [tool0.connector, tool.gripper_house.connector]
+
+    with Schunk_EGU_60.GripperOutputSignals
+    signal_interface.fingers_position_input is Physics.Signals.Input: tool.finger_joint_1.actuator.target_position_input
+    

@@ -1,5 +1,5 @@
 from pathlib import Path
-from typing import Literal, Sequence
+from typing import Literal
 
 from agxcave.agxenvs.assets import ArticulationCfg, KinematicChainCfg
 from agxcave.agxenvs.assets.openplx_cfg import OpenPLXArticulationCfg, RoboticsReadMode
@@ -12,6 +12,8 @@ GoFaWithGripperControlModels = Literal[
     "GoFaWithSchunkEGPCThickFingerPadPositionControl",
     "GoFaWithSchunkEGPCThickFingerPadTorqueControl",
     "GoFaWithSchunkEGPCThickFingerPadVelocityControl",
+    "GoFaWithSchunkEGU60AndVelocityControl",
+    "GoFaWithSchunkEGU60AndPositionControl",
 ]
 
 GOFA_DEFAULT_JOINT_POSITIONS = {
@@ -21,19 +23,27 @@ GOFA_DEFAULT_JOINT_POSITIONS = {
     "joint4": 0.0,
     "joint5": 0.7853981633974483,
     "joint6": 1.5707963267948966,
-    "tool.joint_left_finger": 0.02,
 }
 
-SCHUNK_EGPC_BUNDLE_PATH = (Path(__file__).resolve().parents[1] / "Grippers/schunk_EGP_C",)
+GOFA_BUNDLE_DEPENDENCY_PATHS = (
+    Path(__file__).resolve().parents[1] / "Grippers/schunk_EGP_C",
+    Path(__file__).resolve().parents[1] / "Grippers/schunk_EGU_60",
+)
 
 
 def make_gofa_with_gripper_cfg(
-    model_name: GoFaWithGripperControlModels, additional_bundle_paths: Sequence[Path]
+    model_name: GoFaWithGripperControlModels,
+    tool_joint_name: str,
+    end_body: str,
+    ee_frame_name: str,
+    tool_default_pos: float,
 ) -> ArticulationCfg:
+    init_state = GOFA_DEFAULT_JOINT_POSITIONS.copy()
+    init_state[tool_joint_name] = tool_default_pos
     return ArticulationCfg(
         model_name=model_name,
         reference_body_name="base_link",
-        ee_frame_name="tool.gripper_module.ee_frame",
+        ee_frame_name=ee_frame_name,
         joint_names=(
             "joint1",
             "joint2",
@@ -41,16 +51,16 @@ def make_gofa_with_gripper_cfg(
             "joint4",
             "joint5",
             "joint6",
-            "tool.joint_left_finger",
+            tool_joint_name,
         ),
         plx_cfg=OpenPLXArticulationCfg(
             bundle_name="gofa",
             model_path=Path(__file__).parent / Path("models/gofa_variants.openplx"),
             signal_interface_name="signal_interface",
             read_mode=RoboticsReadMode(),
-            additional_bundle_paths=additional_bundle_paths,
+            additional_bundle_paths=GOFA_BUNDLE_DEPENDENCY_PATHS,
         ),
-        init_state=ArticulationCfg.InitialStateCfg(joint_pos=GOFA_DEFAULT_JOINT_POSITIONS),
+        init_state=ArticulationCfg.InitialStateCfg(joint_pos=init_state),
         controllers={
             "joint1": ImplicitJointControllerCfg(stiffness=1e6, damping=8e5),
             "joint2": ImplicitJointControllerCfg(stiffness=1e6, damping=8e5),
@@ -58,19 +68,31 @@ def make_gofa_with_gripper_cfg(
             "joint4": ImplicitJointControllerCfg(stiffness=1e6, damping=8e5),
             "joint5": ImplicitJointControllerCfg(stiffness=1e6, damping=8e5),
             "joint6": ImplicitJointControllerCfg(stiffness=1e6, damping=8e5),
-            "tool.joint_left_finger": ImplicitJointControllerCfg(stiffness=1e6, damping=1e5),
+            tool_joint_name: ImplicitJointControllerCfg(stiffness=1e6, damping=1e5),
         },
         kinematic_chains={
             "arm": KinematicChainCfg(
                 base_body="base_link",
-                end_body="tool.gripper_module",
-                ee_frame_name="tool.gripper_module.ee_frame",
+                end_body=end_body,
+                ee_frame_name=ee_frame_name,
             ),
         },
     )
 
 
 GOFA_SCHUNK_EGPC_THIN_FINGER_PAD_CFG = make_gofa_with_gripper_cfg(
-    "GoFaWithSchunkEGPCThinFingerPadPositionControl", SCHUNK_EGPC_BUNDLE_PATH
+    model_name="GoFaWithSchunkEGPCThinFingerPadPositionControl",
+    tool_joint_name="tool.joint_left_finger",
+    end_body="tool.gripper_module",
+    ee_frame_name="tool.gripper_module.ee_frame",
+    tool_default_pos=0.02
 )
 """Configuration for the ABB GoFa CRB 15000 with the Schunk EGP-C thin finger pad."""
+
+GOFA_SCHUNK_EGU_60_CFG = make_gofa_with_gripper_cfg(
+    model_name="GoFaWithSchunkEGU60AndPositionControl",
+    tool_joint_name="tool.finger_joint_1",
+    end_body="tool.gripper_house",
+    ee_frame_name="tool.gripper_house.ee_frame",
+    tool_default_pos=0.0
+)

@@ -1,0 +1,80 @@
+SchunkEGU60 is Schunk_EGU_60:
+    with SchunkEGU60PrismaticJoints
+	with BaseConnector
+	with DisableCollisions
+	with CoupledFingers
+	with ContactMaterials
+
+
+trait SchunkEGU60PrismaticJoints:
+	finger_joint_1 is Robotics.Joints.PrismaticJoint:
+		links: []
+		mate: track_joint_1
+		range:
+			start: 0.0
+			end: 0.03
+
+	finger_joint_2 is Robotics.Joints.PrismaticJoint:
+		links: []
+		mate: track_joint_2
+		range:
+			start: 0.0
+			end: 0.03
+
+
+trait BaseConnector:
+	gripper_house:
+		connector is Physics3D.Interactions.MateConnector:
+			position: Math.Vec3.from_xyz(0, 0, 0)
+			main_axis: -Math.Vec3.Y_AXIS()
+			normal: Math.Vec3.X_AXIS()
+		ee_frame is Physics3D.Interactions.MateConnector:
+			.agx_observer_frame: true
+			position: Math.Vec3.from_xyz(0, 0, -0.23)
+			main_axis: Math.Vec3.Z_AXIS()
+			normal: Math.Vec3.Y_AXIS()
+
+
+trait CoupledFingers:
+	fingers_drive_train is Robotics.Joints.CoupledJointDriveTrain:
+        primary_actuator becomes DriveTrain.PrismaticActuator:
+            mate_3d: finger_joint_1.mate
+        mimic_actuator becomes DriveTrain.PrismaticActuator:
+            mate_3d: finger_joint_2.mate
+
+
+trait DisableCollisions:
+	disable_collisions is Simulation.DisableCollisionPair:
+        group1: collision_group
+        group2: collision_group
+
+
+trait ContactMaterials:
+    finger_2.geometry_finger_2_collision.material: GripperMaterial
+    finger_1.geometry_finger_1_collision.material: GripperMaterial
+	gripper_house.geometry_collision_block.material: GripperMaterial
+
+
+trait PositionControl:
+	finger_joint_1 becomes PositionPrismaticJoint
+
+
+trait VelocityControl:
+	finger_joint_1 becomes VelocityPrismaticJoint
+
+
+trait TorqueControl:
+	finger_joint_1 becomes TorquePrismaticJoint
+
+
+trait GripperOutputSignals:
+	signal_interface:
+			finger_joint_1_pos is Physics.Signals.Output: tool.finger_joint_1.mate.position_output
+			finger_joint_1_vel is Physics.Signals.Output: tool.finger_joint_1.mate.velocity_output
+
+			finger_joint_2_pos is Physics.Signals.Output: tool.finger_joint_2.mate.position_output
+			finger_joint_2_vel is Physics.Signals.Output: tool.finger_joint_2.mate.velocity_output
+
+
+const GripperMaterial is Physics.Geometries.Material:
+    unique_name: "SchunkEGU60.GripperMaterial"

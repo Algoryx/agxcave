@@ -1,0 +1,236 @@
+import @"finger_2.obj" as ExportedMeshes.finger_2.Root
+import @"slide_block_2.obj" as ExportedMeshes.slide_block_2.Root
+import @"slide_block_1.obj" as ExportedMeshes.slide_block_1.Root
+import @"gripper_house.obj" as ExportedMeshes.gripper_house.Root
+import @"brand_1.obj" as ExportedMeshes.brand_1.Root
+import @"brand_2.obj" as ExportedMeshes.brand_2.Root
+import @"connector_block_2.obj" as ExportedMeshes.connector_block_2.Root
+import @"connector_block_1.obj" as ExportedMeshes.connector_block_1.Root
+import @"finger_1.obj" as ExportedMeshes.finger_1.Root
+const mat_1_015 is Visuals.Materials.Material:
+	with Visuals.Materials.SurfaceFeatures.BaseColor
+	with Visuals.Materials.SurfaceFeatures.Roughness
+	with Visuals.Materials.SurfaceFeatures.Metallic
+	base_color_tint: { 0.69, 0.69, 0.69, 1.0}
+	roughness: 0
+	metallic: 0
+const mat_11_003 is Visuals.Materials.Material:
+	with Visuals.Materials.SurfaceFeatures.BaseColor
+	with Visuals.Materials.SurfaceFeatures.Roughness
+	with Visuals.Materials.SurfaceFeatures.Metallic
+	base_color_tint: { 0.694118, 0.752941, 0.772549, 1.0}
+	roughness: 0
+	metallic: 0
+const mat_1_016 is Visuals.Materials.Material:
+	with Visuals.Materials.SurfaceFeatures.BaseColor
+	with Visuals.Materials.SurfaceFeatures.Roughness
+	with Visuals.Materials.SurfaceFeatures.Metallic
+	base_color_tint: { 0.117647, 0.117647, 0.117647, 1.0}
+	roughness: 0
+	metallic: 0
+const mat_7_003 is Visuals.Materials.Material:
+	with Visuals.Materials.SurfaceFeatures.BaseColor
+	with Visuals.Materials.SurfaceFeatures.Roughness
+	with Visuals.Materials.SurfaceFeatures.Metallic
+	base_color_tint: { 0, 0.239, 0.416, 1.0}
+	roughness: 0
+	metallic: 0
+const mat_1_017 is Visuals.Materials.Material:
+	with Visuals.Materials.SurfaceFeatures.BaseColor
+	with Visuals.Materials.SurfaceFeatures.Roughness
+	with Visuals.Materials.SurfaceFeatures.Metallic
+	base_color_tint: { 0.694118, 0.752941, 0.772549, 1.0}
+	roughness: 0
+	metallic: 0
+const mat_1_001 is Visuals.Materials.Material:
+	with Visuals.Materials.SurfaceFeatures.BaseColor
+	with Visuals.Materials.SurfaceFeatures.Roughness
+	with Visuals.Materials.SurfaceFeatures.Metallic
+	base_color_tint: { 0.69, 0.69, 0.69, 1.0}
+	roughness: 0
+	metallic: 0
+trait finger_2Body:
+	finger_lock_1_connector is Physics3D.Interactions.MateConnector:
+		position: {-0.000275173, 0.016000206, 0.003000037}
+		main_axis: {-0.000000, -0.000000, -1.000000}
+		normal: {-0.000000, 1.000000, -0.000000}
+	visual_finger_2 is ExportedMeshes.finger_2.Root with Visuals.Materials.VisualMaterialOverrideTrait:
+		material_override: mat_1_015
+		local_transform.position: {0.000000, 0.000000, -0.000008}
+		local_transform.rotation: {0.000000, -0.000000, -0.000000, 1.000000}
+		local_transform.scale: {0.001000, 0.001000, 0.001000}
+	geometry_finger_2_collision is Physics3D.Geometries.Box:
+		local_transform.position: {0.025150, 0.000368, -0.049214}
+		local_transform.rotation: {0.707107, 0.707107, -0.000000, 0.000000}
+		size: {0.030000, 0.050000, 0.100000}
+	inertia.mass: 0.05000000074505806
+
+trait slide_block_2Body:
+	connector_lock_2_connector is Physics3D.Interactions.MateConnector:
+		position: {0.016000206, 0.000000017, -0.110001419}
+		main_axis: {0.000000, 0.000000, -1.000000}
+		normal: {1.000000, 0.000000, 0.000000}
+	track_joint_2_connector is Physics3D.Interactions.MateConnector:
+		position: {0.016000206, 0.000000015, -0.100001289}
+		main_axis: {0.000000, -1.000000, -0.000000}
+		normal: {1.000000, 0.000000, 0.000000}
+	visual_slide_block_2 is ExportedMeshes.slide_block_2.Root with Visuals.Materials.VisualMaterialOverrideTrait:
+		material_override: mat_11_003
+		local_transform.position: {0.000000, 0.000000, 0.000000}
+		local_transform.rotation: {0.000000, 0.000000, 0.000000, 1.000000}
+		local_transform.scale: {0.001000, 0.001000, 0.001000}
+	geometry_slide_block_2 is Physics3D.Geometries.ExternalTriMeshGeometry:
+		path: @"slide_block_2.obj"
+		local_transform.position: {0.000000, 0.000000, 0.000000}
+		local_transform.rotation: {0.000000, 0.000000, 0.000000, 1.000000}
+		scale: {0.001000, 0.001000, 0.001000}
+	inertia.mass: 0.004999999888241291
+
+trait slide_block_1Body:
+	connector_lock_1_connector is Physics3D.Interactions.MateConnector:
+		position: {-0.016000206, 0.000000017, -0.110001419}
+		main_axis: {0.000000, 0.000000, -1.000000}
+		normal: {1.000000, 0.000000, 0.000000}
+	track_joint_1_connector is Physics3D.Interactions.MateConnector:
+		position: {-0.016000204, 0.000000015, -0.100001282}
+		main_axis: {0.000000, 1.000000, 0.000000}
+		normal: {1.000000, 0.000000, 0.000000}
+	visual_slide_block_1 is ExportedMeshes.slide_block_1.Root with Visuals.Materials.VisualMaterialOverrideTrait:
+		material_override: mat_11_003
+		local_transform.position: {0.000000, 0.000000, 0.000000}
+		local_transform.rotation: {0.000000, 0.000000, 0.000000, 1.000000}
+		local_transform.scale: {0.001000, 0.001000, 0.001000}
+	geometry_slide_block_1 is Physics3D.Geometries.ExternalTriMeshGeometry:
+		path: @"slide_block_1.obj"
+		local_transform.position: {0.000000, 0.000000, 0.000000}
+		local_transform.rotation: {0.000000, 0.000000, 0.000000, 1.000000}
+		scale: {0.001000, 0.001000, 0.001000}
+	inertia.mass: 0.004999999888241291
+
+trait gripper_houseBody:
+	track_joint_1_connector is Physics3D.Interactions.MateConnector:
+		position: {-0.016000204, 0.000000015, -0.100001282}
+		main_axis: {0.000000, 1.000000, 0.000000}
+		normal: {1.000000, 0.000000, 0.000000}
+	track_joint_2_connector is Physics3D.Interactions.MateConnector:
+		position: {0.016000206, 0.000000015, -0.100001289}
+		main_axis: {0.000000, -1.000000, -0.000000}
+		normal: {1.000000, 0.000000, 0.000000}
+	visual_gripper_house is ExportedMeshes.gripper_house.Root with Visuals.Materials.VisualMaterialOverrideTrait:
+		material_override: mat_1_016
+		local_transform.position: {0.000000, 0.000000, 0.000000}
+		local_transform.rotation: {0.000000, 0.000000, 0.000000, 1.000000}
+		local_transform.scale: {0.001000, 0.001000, 0.001000}
+	visual_brand_1 is ExportedMeshes.brand_1.Root with Visuals.Materials.VisualMaterialOverrideTrait:
+		material_override: mat_7_003
+		local_transform.position: {0.000000, 0.000000, 0.000000}
+		local_transform.rotation: {0.000000, 0.000000, 0.000000, 1.000000}
+		local_transform.scale: {0.001000, 0.001000, 0.001000}
+	visual_brand_2 is ExportedMeshes.brand_2.Root with Visuals.Materials.VisualMaterialOverrideTrait:
+		material_override: mat_7_003
+		local_transform.position: {0.000000, 0.000000, 0.000000}
+		local_transform.rotation: {0.000000, 0.000000, 0.000000, 1.000000}
+		local_transform.scale: {0.001000, 0.001000, 0.001000}
+	geometry_collision_block is Physics3D.Geometries.Box:
+		local_transform.position: {0.000000, 0.000000, -0.054000}
+		local_transform.rotation: {-1.000000, 0.000000, 0.000000, 0.000000}
+		size: {0.092000, 0.155000, 0.110000}
+	inertia.mass: 3.825920343399048
+
+trait connector_block_2Body:
+	connector_lock_2_connector is Physics3D.Interactions.MateConnector:
+		position: {-0.000366627, -0.023253477, 0.013000160}
+		main_axis: {0.000000, 0.000000, -1.000000}
+		normal: {1.000000, 0.000000, 0.000000}
+	finger_lock_1_connector is Physics3D.Interactions.MateConnector:
+		position: {-0.000366627, -0.023253477, 0.003000038}
+		main_axis: {0.000000, 0.000000, -1.000000}
+		normal: {1.000000, 0.000000, 0.000000}
+	visual_connector_block_2 is ExportedMeshes.connector_block_2.Root with Visuals.Materials.VisualMaterialOverrideTrait:
+		material_override: mat_1_017
+		local_transform.position: {0.000002, 0.000003, -0.000004}
+		local_transform.rotation: {0.000000, 0.000000, 0.000000, 1.000000}
+		local_transform.scale: {0.001000, 0.001000, 0.001000}
+	geometry_connector_collision_2 is Physics3D.Geometries.Box:
+		local_transform.position: {-0.009713, -0.025258, 0.007301}
+		local_transform.rotation: {-1.000000, 0.000000, 0.000000, 0.000000}
+		size: {0.030000, 0.064000, 0.014000}
+	inertia.mass: 0.009999999776482582
+
+trait connector_block_1Body:
+	connector_lock_1_connector is Physics3D.Interactions.MateConnector:
+		position: {0.001463582, -0.023799765, 0.013000160}
+		main_axis: {-0.000000, 0.000000, -1.000000}
+		normal: {-1.000000, -0.000000, -0.000000}
+	finger_lock_2_connector is Physics3D.Interactions.MateConnector:
+		position: {0.001463582, -0.023799763, 0.003000038}
+		main_axis: {-0.000000, 0.000000, -1.000000}
+		normal: {-1.000000, -0.000000, -0.000000}
+	visual_connector_block_1 is ExportedMeshes.connector_block_1.Root with Visuals.Materials.VisualMaterialOverrideTrait:
+		material_override: mat_1_017
+		local_transform.position: {0.000002, 0.000001, -0.000004}
+		local_transform.rotation: {0.000000, 0.000000, -0.000000, 1.000000}
+		local_transform.scale: {0.001000, 0.001000, 0.001000}
+	geometry_connector_collision is Physics3D.Geometries.Box:
+		local_transform.position: {-0.009704, -0.025804, 0.007301}
+		local_transform.rotation: {-0.000000, 1.000000, 0.000000, 0.000000}
+		size: {0.030000, 0.064000, 0.014000}
+	inertia.mass: 0.009999999776482582
+
+trait finger_1Body:
+	finger_lock_2_connector is Physics3D.Interactions.MateConnector:
+		position: {0.000000001, 0.015632620, 0.003000037}
+		main_axis: {0.000000, -0.000000, -1.000000}
+		normal: {-0.000000, -1.000000, 0.000000}
+	visual_finger_1 is ExportedMeshes.finger_1.Root with Visuals.Materials.VisualMaterialOverrideTrait:
+		material_override: mat_1_001
+		local_transform.position: {0.000000, 0.000000, -0.000008}
+		local_transform.rotation: {0.000000, 0.000000, 0.000000, 1.000000}
+		local_transform.scale: {0.001000, 0.001000, 0.001000}
+	geometry_finger_1 is Physics3D.Geometries.ExternalTriMeshGeometry:
+		path: @"finger_1.obj"
+		local_transform.position: {-0.000000, 0.000000, -0.000000}
+		local_transform.rotation: {0.000000, 0.000000, 0.000000, 1.000000}
+		scale: {0.001000, 0.001000, 0.001000}
+	geometry_finger_1_collision is Physics3D.Geometries.Box:
+		local_transform.position: {0.025425, -0.000368, -0.049214}
+		local_transform.rotation: {0.707107, -0.707107, 0.000000, 0.000000}
+		size: {0.030000, 0.050000, 0.100000}
+	inertia.mass: 0.05000000074505806
+
+Schunk_EGU_60 is Physics3D.System:
+	connector_lock_1 is Physics3D.Interactions.Lock:
+		connectors: [slide_block_1.connector_lock_1_connector, connector_block_1.connector_lock_1_connector]
+	connector_lock_2 is Physics3D.Interactions.Lock:
+		connectors: [slide_block_2.connector_lock_2_connector, connector_block_2.connector_lock_2_connector]
+	finger_lock_1 is Physics3D.Interactions.Lock:
+		connectors: [finger_2.finger_lock_1_connector, connector_block_2.finger_lock_1_connector]
+	finger_lock_2 is Physics3D.Interactions.Lock:
+		connectors: [finger_1.finger_lock_2_connector, connector_block_1.finger_lock_2_connector]
+	track_joint_1 is Physics3D.Interactions.Prismatic:
+		connectors: [gripper_house.track_joint_1_connector, slide_block_1.track_joint_1_connector]
+	track_joint_2 is Physics3D.Interactions.Prismatic:
+		connectors: [gripper_house.track_joint_2_connector, slide_block_2.track_joint_2_connector]
+	finger_2 is Physics3D.Bodies.RigidBody with finger_2Body:
+		kinematics.local_transform.position: {0.000000, 0.000275, 0.123000}
+		kinematics.local_transform.rotation: {-0.707107, -0.707107, 0.000000, 0.000000}
+	slide_block_2 is Physics3D.Bodies.RigidBody with slide_block_2Body:
+		kinematics.local_transform.position: {0.000000, 0.000000, 0.000000}
+		kinematics.local_transform.rotation: {1.000000, 0.000000, 0.000000, 0.000000}
+	slide_block_1 is Physics3D.Bodies.RigidBody with slide_block_1Body:
+		kinematics.local_transform.position: {0.000000, 0.000000, 0.000000}
+		kinematics.local_transform.rotation: {1.000000, 0.000000, 0.000000, 0.000000}
+	gripper_house is Physics3D.Bodies.RigidBody with gripper_houseBody:
+		kinematics.local_transform.position: {0.000000, 0.000000, 0.000000}
+		kinematics.local_transform.rotation: {1.000000, 0.000000, 0.000000, 0.000000}
+	connector_block_2 is Physics3D.Bodies.RigidBody with connector_block_2Body:
+		kinematics.local_transform.position: {0.016367, -0.023253, 0.123000}
+		kinematics.local_transform.rotation: {1.000000, 0.000000, 0.000000, 0.000000}
+	connector_block_1 is Physics3D.Bodies.RigidBody with connector_block_1Body:
+		kinematics.local_transform.position: {-0.014536, 0.023799, 0.123000}
+		kinematics.local_transform.rotation: {0.000000, -1.000000, -0.000000, 0.000000}
+	finger_1 is Physics3D.Bodies.RigidBody with finger_1Body:
+		kinematics.local_transform.position: {-0.000368, 0.000000, 0.123000}
+		kinematics.local_transform.rotation: {-0.707107, 0.707107, -0.000000, 0.000000}
+	collision_group is Simulation.CollisionGroup:
+		bodies: [finger_2, slide_block_2, slide_block_1, gripper_house, connector_block_2, connector_block_1, finger_1]
