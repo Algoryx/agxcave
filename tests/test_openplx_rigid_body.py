@@ -5,8 +5,7 @@ import pytest
 agx = pytest.importorskip("agx", reason="AGX Dynamics bindings are required for OpenPLX asset tests.")
 
 from agxcave.agxenvs.assets import OpenPlxRigidBody, OpenPlxRigidBodyCfg  # noqa: E402
-from agxcave.agxenvs.assets.openplx_cfg import OpenPLXCfg  # noqa: E402
-
+from agxcave.agxenvs.assets.openplx_cfg import OpenPLXLoadCfg  # noqa: E402
 
 OPENPLX_TEST_DATA = Path(__file__).parent / "data/openplx"
 
@@ -28,7 +27,7 @@ def test_openplx_rigid_body_loads_one_body_model(application, filename, model_na
         OpenPlxRigidBodyCfg(
             name=f"{body_name}",
             model_name=model_name,
-            plx_cfg=OpenPLXCfg(model_path=OPENPLX_TEST_DATA / filename, bundle_name="dummy_bundle"),
+            plx_cfg=OpenPLXLoadCfg(model_path=OPENPLX_TEST_DATA / filename, bundle_name="dummy_bundle"),
             body_name=body_name,
             material_name="OpenPlxTestMaterial",
             motion_control=motion_control,
@@ -44,7 +43,7 @@ def test_openplx_rigid_body_loads_one_body_model(application, filename, model_na
 
 def test_openplx_rigid_body_rejects_model_with_multiple_bodies(application):
     cfg = OpenPlxRigidBodyCfg(
-        plx_cfg=OpenPLXCfg(model_path=OPENPLX_TEST_DATA / "two_bodies.openplx", bundle_name="dummy_bundle"),
+        plx_cfg=OpenPLXLoadCfg(model_path=OPENPLX_TEST_DATA / "two_bodies.openplx", bundle_name="dummy_bundle"),
         model_name="two_bodies",
         body_name="cube_body",
         material_name="TestMaterial",
@@ -56,7 +55,7 @@ def test_openplx_rigid_body_rejects_model_with_multiple_bodies(application):
 
 def test_openplx_rigid_body_rejects_model_with_nested_additional_body(application):
     cfg = OpenPlxRigidBodyCfg(
-        plx_cfg=OpenPLXCfg(model_path=OPENPLX_TEST_DATA / "nested_two_bodies.openplx", bundle_name="dummy_bundle"),
+        plx_cfg=OpenPLXLoadCfg(model_path=OPENPLX_TEST_DATA / "nested_two_bodies.openplx", bundle_name="dummy_bundle"),
         model_name="nested_two_bodies",
         body_name="cube_body",
         material_name="TestMaterial",
@@ -68,7 +67,7 @@ def test_openplx_rigid_body_rejects_model_with_nested_additional_body(applicatio
 
 def test_openplx_rigid_body_rejects_unknown_body_name(application):
     cfg = OpenPlxRigidBodyCfg(
-        plx_cfg=OpenPLXCfg(model_path=OPENPLX_TEST_DATA / "cube.openplx", bundle_name="dummy_bundle"),
+        plx_cfg=OpenPLXLoadCfg(model_path=OPENPLX_TEST_DATA / "cube.openplx", bundle_name="dummy_bundle"),
         model_name="cube",
         body_name="unknown_body",
         material_name="TestMaterial",

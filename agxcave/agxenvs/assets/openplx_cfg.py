@@ -26,7 +26,7 @@ class Physics3DReadMode:
 
 
 @configclass
-class OpenPLXCfg:
+class OpenPLXLoadCfg:
     """
     Configuration for loading an OpenPLX model.
 
@@ -48,7 +48,7 @@ class OpenPLXCfg:
 
 
 @configclass
-class OpenPLXArticulationCfg(OpenPLXCfg):
+class OpenPLXArticulationCfg(OpenPLXLoadCfg):
     """
     Configuration for the bridge between an OpenPLX model and the Python control layer.
 

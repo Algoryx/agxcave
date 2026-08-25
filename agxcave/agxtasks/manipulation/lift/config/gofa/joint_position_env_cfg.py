@@ -23,14 +23,14 @@ class GoFaCubeLiftEnvCfg(LiftEnvCfg):
     def __post_init__(self):
         self.scene.robot = GOFA_SCHUNK_EGPC_THIN_FINGER_PAD_CFG
         self.scene.left_finger_cube_cm = ContactMaterialCfg(
-            entity1=AssetMaterialRef(asset_name="robot", material_name="GoFaFingerMaterial"),
+            entity1=AssetMaterialRef(asset_name="robot", material_name="SchunkEGPC.FingerMaterial"),
             entity2=AssetMaterialRef(asset_name="cube", material_name="BoxMaterial"),
             mode="create",
             parameters=GRIPPER_CM_PARAMS,
             friction_model=FrictionModelCfg(),
         )
         self.scene.right_finger_cube_cm = ContactMaterialCfg(
-            entity1=AssetMaterialRef(asset_name="robot", material_name="GoFaFingerMaterial"),
+            entity1=AssetMaterialRef(asset_name="robot", material_name="SchunkEGPC.FingerMaterial"),
             entity2=AssetMaterialRef(asset_name="cube", material_name="BoxMaterial"),
             mode="create",
             parameters=GRIPPER_CM_PARAMS,

@@ -6,14 +6,12 @@ from agxcave.agxenvs.assets.openplx_cfg import OpenPLXArticulationCfg, RoboticsR
 from agxcave.agxenvs.control.controllers import ImplicitJointControllerCfg
 
 GoFaWithGripperControlModels = Literal[
-    "GoFaWithSchunkEGPCThinFingerPadPositionControl",
-    "GoFaWithSchunkEGPCThinFingerPadTorqueControl",
-    "GoFaWithSchunkEGPCThinFingerPadVelocityControl",
-    "GoFaWithSchunkEGPCThickFingerPadPositionControl",
-    "GoFaWithSchunkEGPCThickFingerPadTorqueControl",
-    "GoFaWithSchunkEGPCThickFingerPadVelocityControl",
-    "GoFaWithSchunkEGU60AndVelocityControl",
-    "GoFaWithSchunkEGU60AndPositionControl",
+    "PositionControlledGoFaWithSchunkEGPCThinFingerPads",
+    "TorqueControlledGoFaWithSchunkEGPCThinFingerPads",
+    "VelocityControlledGoFaWithSchunkEGPCThinFingerPads",
+    "PositionControlledGoFaWithSchunkEGPCThickFingerPads",
+    "TorqueControlledGoFaWithSchunkEGPCThickFingerPads",
+    "VelocityControlledGoFaWithSchunkEGPCThickFingerPads",
 ]
 
 GOFA_DEFAULT_JOINT_POSITIONS = {
@@ -25,10 +23,7 @@ GOFA_DEFAULT_JOINT_POSITIONS = {
     "joint6": 1.5707963267948966,
 }
 
-GOFA_BUNDLE_DEPENDENCY_PATHS = (
-    Path(__file__).resolve().parents[1] / "Grippers/schunk_EGP_C",
-    Path(__file__).resolve().parents[1] / "Grippers/schunk_EGU_60",
-)
+GOFA_BUNDLE_DEPENDENCY_PATHS = (Path(__file__).resolve().parents[1] / "grippers/schunk_EGP_C",)
 
 
 def make_gofa_with_gripper_cfg(
@@ -36,7 +31,7 @@ def make_gofa_with_gripper_cfg(
     tool_joint_name: str,
     end_body: str,
     ee_frame_name: str,
-    tool_default_pos: float,
+    tool_default_position: float,
 ) -> ArticulationCfg:
     init_state = GOFA_DEFAULT_JOINT_POSITIONS.copy()
     init_state[tool_joint_name] = tool_default_pos
@@ -60,7 +55,12 @@ def make_gofa_with_gripper_cfg(
             read_mode=RoboticsReadMode(),
             additional_bundle_paths=GOFA_BUNDLE_DEPENDENCY_PATHS,
         ),
-        init_state=ArticulationCfg.InitialStateCfg(joint_pos=init_state),
+        init_state=ArticulationCfg.InitialStateCfg(
+            joint_pos={
+                **GOFA_DEFAULT_JOINT_POSITIONS,
+                tool_joint_name: tool_default_position,
+            }
+        ),
         controllers={
             "joint1": ImplicitJointControllerCfg(stiffness=1e6, damping=8e5),
             "joint2": ImplicitJointControllerCfg(stiffness=1e6, damping=8e5),
@@ -81,13 +81,13 @@ def make_gofa_with_gripper_cfg(
 
 
 GOFA_SCHUNK_EGPC_THIN_FINGER_PAD_CFG = make_gofa_with_gripper_cfg(
-    model_name="GoFaWithSchunkEGPCThinFingerPadPositionControl",
+    model_name="PositionControlledGoFaWithSchunkEGPCThinFingerPads",
     tool_joint_name="tool.joint_left_finger",
     end_body="tool.gripper_module",
     ee_frame_name="tool.gripper_module.ee_frame",
-    tool_default_pos=0.02
+    tool_default_position=0.02,
 )
-"""Configuration for the ABB GoFa CRB 15000 with the Schunk EGP-C thin finger pad."""
+"""Configuration for the ABB GoFa CRB 15000 with the Schunk EGP-C  with thin finger pads."""
 
 GOFA_SCHUNK_EGU_60_CFG = make_gofa_with_gripper_cfg(
     model_name="GoFaWithSchunkEGU60AndPositionControl",

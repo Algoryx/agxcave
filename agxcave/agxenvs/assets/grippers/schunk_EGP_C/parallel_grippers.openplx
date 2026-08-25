@@ -13,11 +13,11 @@ const FingerMaterial is Physics.Geometries.Material:
     unique_name: "SchunkEGPC.FingerMaterial"
 
 
-SchunkEGPCThinFingerPad is schunk_egpc.grippers:
+SchunkEGPCThickFingerPad is shunk_egpc.grippers:
     with ParellelGripperTrait
 
 
-SchunkEGPCThickFingerPad is schunk_egpc.grippers2:
+SchunkEGPCThinFingerPad is shunk_egpc.grippers2:
     with ParellelGripperTrait
 
 
