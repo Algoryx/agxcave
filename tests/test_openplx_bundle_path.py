@@ -1,9 +1,8 @@
 import pytest
 
-
 pytest.importorskip("agx", reason="AGX Dynamics bindings are required for OpenPLX asset tests.")
 
-from agxcave.agxenvs.assets.GoFa.gofa import (  # noqa: E402
+from agxcave.agxenvs.assets.GoFa.gofa import (
     GOFA_SCHUNK_EGPC_THIN_FINGER_PAD_CFG,
 )
 
