@@ -23,7 +23,8 @@ GOFA_DEFAULT_JOINT_POSITIONS = {
     "joint6": 1.5707963267948966,
 }
 
-GOFA_BUNDLE_DEPENDENCY_PATHS = (Path(__file__).resolve().parents[1] / "grippers/schunk_EGP_C",)
+GOFA_BUNDLE_DEPENDENCY_PATHS = (Path(__file__).resolve().parents[1] / "grippers/schunk_EGP_C",
+                                Path(__file__).resolve().parents[1] / "grippers/schunk_EGU_60",)
 
 
 def make_gofa_with_gripper_cfg(
@@ -33,8 +34,6 @@ def make_gofa_with_gripper_cfg(
     ee_frame_name: str,
     tool_default_position: float,
 ) -> ArticulationCfg:
-    init_state = GOFA_DEFAULT_JOINT_POSITIONS.copy()
-    init_state[tool_joint_name] = tool_default_pos
     return ArticulationCfg(
         model_name=model_name,
         reference_body_name="base_link",
@@ -94,5 +93,5 @@ GOFA_SCHUNK_EGU_60_CFG = make_gofa_with_gripper_cfg(
     tool_joint_name="tool.finger_joint_1",
     end_body="tool.gripper_house",
     ee_frame_name="tool.gripper_house.ee_frame",
-    tool_default_pos=0.0
+    tool_default_position=0.0,
 )

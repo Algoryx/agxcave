@@ -3,7 +3,7 @@ from pathlib import Path
 from agxcave.agxenvs import ManagerBasedEnvCfg
 from agxcave.agxenvs.assets import ArticulationCfg, OpenPlxRigidBodyCfg, RigidBodyCollectionCfg
 from agxcave.agxenvs.assets.GoFa.gofa import GOFA_SCHUNK_EGU_60_CFG
-from agxcave.agxenvs.assets.openplx_cfg import OpenPLXCfg
+from agxcave.agxenvs.assets.openplx_cfg import OpenPLXLoadCfg
 from agxcave.agxenvs.assets.rigid_body_cfg import BoxRigidBodyCfg
 from agxcave.agxenvs.common import ViewerCfg
 from agxcave.agxenvs.managers import (
@@ -77,7 +77,7 @@ class ObjectTableSceneCfg(InteractiveSceneCfg):
     wara_assets = Path(__file__).resolve().parents[3] / "agxenvs/assets/wara_assets"
     cube_container = OpenPlxRigidBodyCfg(
         name="cube_container",
-        plx_cfg=OpenPLXCfg(
+        plx_cfg=OpenPLXLoadCfg(
             bundle_name="WARA",
             model_path=wara_assets / "box_a_001/box_a_001.openplx",
         ),
@@ -89,7 +89,7 @@ class ObjectTableSceneCfg(InteractiveSceneCfg):
     )
     parts_container = OpenPlxRigidBodyCfg(
         name="parts_container",
-        plx_cfg=OpenPLXCfg(
+        plx_cfg=OpenPLXLoadCfg(
             bundle_name="WARA",
             model_path=wara_assets / "box_a_001/box_a_001.openplx",
         ),
@@ -101,7 +101,7 @@ class ObjectTableSceneCfg(InteractiveSceneCfg):
     )
     cube = OpenPlxRigidBodyCfg(
         name="cube",
-        plx_cfg=OpenPLXCfg(
+        plx_cfg=OpenPLXLoadCfg(
             bundle_name="WARA",
             model_path=wara_assets / "part_a.004/part_a.004.openplx",
         ),
@@ -117,7 +117,7 @@ class ObjectTableSceneCfg(InteractiveSceneCfg):
     parts_collection = RigidBodyCollectionCfg(
         rigid_bodies={
             "part_b_0": OpenPlxRigidBodyCfg(
-                plx_cfg=OpenPLXCfg(
+                plx_cfg=OpenPLXLoadCfg(
                     bundle_name="WARA",
                     model_path=wara_assets / "part_b.002/part_b.002.openplx",
                 ),
@@ -127,7 +127,7 @@ class ObjectTableSceneCfg(InteractiveSceneCfg):
                 init_state=OpenPlxRigidBodyCfg.InitialStateCfg(pos=(0.46, 0.22, 0.08)),
             ),
             "part_b_1": OpenPlxRigidBodyCfg(
-                plx_cfg=OpenPLXCfg(
+                plx_cfg=OpenPLXLoadCfg(
                     bundle_name="WARA",
                     model_path=wara_assets / "part_b.002/part_b.002.openplx",
                 ),
@@ -137,7 +137,7 @@ class ObjectTableSceneCfg(InteractiveSceneCfg):
                 init_state=OpenPlxRigidBodyCfg.InitialStateCfg(pos=(0.54, 0.22, 0.08)),
             ),
             "part_b_2": OpenPlxRigidBodyCfg(
-                plx_cfg=OpenPLXCfg(
+                plx_cfg=OpenPLXLoadCfg(
                     bundle_name="WARA",
                     model_path=wara_assets / "part_b.002/part_b.002.openplx",
                 ),
