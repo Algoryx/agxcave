@@ -1,3 +1,3 @@
 config is BundleConfig:
-    name: "GoFa"
+    name: "gofa"
     dependencies: ["Physics3D", "Robotics", "Visuals", "Simulation", "Urdf", "Schunk_EGP_C"]

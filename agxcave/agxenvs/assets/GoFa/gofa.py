@@ -23,7 +23,7 @@ GOFA_DEFAULT_JOINT_POSITIONS = {
     "joint6": 1.5707963267948966,
 }
 
-SCHUNK_EGPC_BUNDLE_PATH = (Path(__file__).resolve().parents[1] / "Grippers/schunk_EGP_C",)
+SCHUNK_EGPC_BUNDLE_PATH = (Path(__file__).resolve().parents[1] / "grippers/schunk_EGP_C",)
 
 
 def make_gofa_with_gripper_cfg(
