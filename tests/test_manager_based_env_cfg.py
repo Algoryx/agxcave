@@ -1,6 +1,6 @@
 import pytest
 
-from agxcave.agxenvs.mdp.terminations import time_out
+import torch
 
 try:
     from agxcave.agxenvs.manager_based_env_cfg import ManagerBasedEnvCfg, TerminationsCfg
@@ -15,6 +15,12 @@ except Exception:
         allow_module_level=True,
     )
 
+_terminations_cfg = TerminationsCfg(
+    max_steps=TerminationTermCfg(
+        func=lambda: torch.empty(0),
+    ),
+)
+
 
 def _make_cfg(*, headless: bool, render_interval: int, render_relaxation: bool) -> ManagerBasedEnvCfg:
     return ManagerBasedEnvCfg(
@@ -24,13 +30,7 @@ def _make_cfg(*, headless: bool, render_interval: int, render_relaxation: bool) 
         observations=object(),
         rewards=object(),
         actions=object(),
-        terminations=TerminationsCfg(
-            max_steps=TerminationTermCfg(
-                func=time_out,
-                time_out=True,
-                params={"limit": 1},
-            )
-        ),
+        terminations=_terminations_cfg,
     )
 
 
@@ -70,13 +70,7 @@ def test_manager_based_env_cfg_validate_runs_generic_missing_field_check():
         observations=object(),
         rewards=object(),
         actions=object(),
-        terminations=TerminationsCfg(
-            max_steps=TerminationTermCfg(
-                func=time_out,
-                time_out=True,
-                params={"limit": 1},
-            )
-        ),
+        terminations=_terminations_cfg,
     )
     assert type(cfg.decimation) is type(MISSING)
 
