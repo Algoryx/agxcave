@@ -1,17 +1,27 @@
 import pytest
 
+from agxcave.agxenvs.mdp.terminations import time_out
+
 try:
-    from agxcave.agxenvs.manager_based_env_cfg import ManagerBasedEnvCfg
+    from agxcave.agxenvs.manager_based_env_cfg import ManagerBasedEnvCfg, TerminationsCfg
+    from agxcave.agxenvs.managers import TerminationTermCfg
     from agxcave.agxenvs.sim import SimulationCfg
     from agxcave.agxenvs.scene import InteractiveSceneCfg
     from agxcave.agxenvs.relaxation_cfg import ResetRelaxationCfg
-    from agxcave.agxenvs.utils.configclass import MISSING
+    from agxcave.agxenvs.utils.configclass import MISSING, configclass
 except Exception:
     pytest.skip(
         "AGX Dynamics bindings are required to import ManagerBasedEnvCfg.",
         allow_module_level=True,
     )
 
+@configclass
+class TestTerminationsCfg:
+    max_steps: TerminationTermCfg = TerminationTermCfg(
+        func=time_out,
+        time_out=True,
+        params={"limit": 1},
+    )
 
 def _make_cfg(*, headless: bool, render_interval: int, render_relaxation: bool) -> ManagerBasedEnvCfg:
     return ManagerBasedEnvCfg(
@@ -21,7 +31,7 @@ def _make_cfg(*, headless: bool, render_interval: int, render_relaxation: bool) 
         observations=object(),
         rewards=object(),
         actions=object(),
-        terminations=object(),
+        terminations=TestTerminationsCfg(),
     )
 
 
@@ -61,7 +71,7 @@ def test_manager_based_env_cfg_validate_runs_generic_missing_field_check():
         observations=object(),
         rewards=object(),
         actions=object(),
-        terminations=object(),
+        terminations=TestTerminationsCfg(),
     )
     assert type(cfg.decimation) is type(MISSING)
 
