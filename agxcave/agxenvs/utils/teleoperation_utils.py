@@ -40,32 +40,32 @@ def filter_teleoperation_by_actions(
     assert is_dataclass(action_cfg)
     assert is_dataclass(teleop_cfg)
 
-    # determine which action exist
-    available: set[str] = set()
-
+    # Find all joints with an action and keep track of their order.
+    action_joint_names: list[str] = []
     for field in fields(action_cfg):
         name = field.name
         action_term_cfg = getattr(action_cfg, name)
+        term = env.action_manager.get_term(name)
 
         if isinstance(action_term_cfg, JointActionCfg):
-            term = env.action_manager.get_term(name)
             assert isinstance(term, JointAction)
-            available.update(term.joint_names)
+            action_joint_names.extend(term.joint_names)
 
         elif isinstance(action_term_cfg, BinaryJointActionCfg):
-            term = env.action_manager.get_term(name)
             assert isinstance(term, BinaryJointAction)
-            available.update(term.joint_names)
+            action_joint_names.extend(term.joint_names)
 
         elif isinstance(action_term_cfg, VehicleActionCfg):
-            term = env.action_manager.get_term(name)
             assert isinstance(term, VehicleAction)
-            available.update(term.command_names)
+            action_joint_names.extend(term.command_names)
 
-    joint_mappings = teleop_cfg.joint_mappings
-    filtered_mappings = {
-        joint_name: mapping for joint_name, mapping in joint_mappings.items() if joint_name in available
-    }
+    # Ensure mapping order matches joint order as defined in action config.
+    filtered_mappings: dict[str, Any] = {}
+    for joint_name in action_joint_names:
+        joint_mapping = teleop_cfg.joint_mappings.get(joint_name)
+        if joint_mapping:
+            filtered_mappings[joint_name] = joint_mapping
+
     teleop_cfg.joint_mappings = filtered_mappings
     return teleop_cfg
 
