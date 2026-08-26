@@ -1,5 +1,3 @@
-from typing import Protocol
-
 from agxcave.agxenvs.utils.configclass import MISSING, configclass
 
 from agxcave.agxenvs.managers import TerminationTermCfg
@@ -7,8 +5,9 @@ from agxcave.agxenvs.sim import SimulationCfg
 from agxcave.agxenvs.scene import InteractiveSceneCfg
 
 
-class TerminationsCfg(Protocol):
-    max_steps: TerminationTermCfg
+@configclass
+class TerminationsCfg:
+    max_steps: TerminationTermCfg = MISSING
 
 
 @configclass
