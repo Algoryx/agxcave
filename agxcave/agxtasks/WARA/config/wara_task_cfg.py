@@ -490,7 +490,7 @@ class WaraChallengeSceneCfg(InteractiveSceneCfg):
             size=500,
         ),
         enable_logo=True,
-        enable_shader_state=False,
+        enable_shader_state=True,
     )
     viewer = ViewerCfg(
         eye=(-0.1629, 2.0104, 0.4636),
