@@ -19,7 +19,6 @@ UNITREE_G1_JOINT_NAMES: tuple[str, ...] = tuple(UNITREE_G1_JOINT_POSITIONS)
 
 def make_unitree_g1_cfg(model_name: UnitreeG1ControlModels) -> ArticulationCfg:
     return ArticulationCfg(
-        model_name=model_name,
         reference_body_name="pelvis",
         init_state=ArticulationCfg.InitialStateCfg(
             # With the crouched joint pose above, z=0.772 m starts the feet at
@@ -30,6 +29,7 @@ def make_unitree_g1_cfg(model_name: UnitreeG1ControlModels) -> ArticulationCfg:
         ),
         plx_cfg=OpenPLXArticulationCfg(
             bundle_name="UnitreeG1",
+            model_name=model_name,
             model_path=Path(__file__).parent / "openPLX/unitree_g1.openplx",
             signal_interface_name="rl_interface",
             read_mode=Physics3DReadMode(),

@@ -50,12 +50,16 @@ class Articulation(AssetBase):
     def __init__(self, cfg: ArticulationCfg):
         super().__init__(cfg)
 
+    @property
+    def model_name(self) -> str:
+        return self.cfg.plx_cfg.model_name
+
     def _initialize_impl(self):
         cfg = self.cfg
         self._register_asset_file_paths()  # Let's agx find textures in added path
 
         # Load OpenPLX scene
-        openplx_load = OpenPLXArticulation(cfg.plx_cfg, cfg.model_name)
+        openplx_load = OpenPLXArticulation(cfg.plx_cfg)
         self._openplx_result = openplx_load.openplx_result
         self._assembly = openplx_load.assembly
 
@@ -70,9 +74,9 @@ class Articulation(AssetBase):
         self._bodies = self._collect_bodies()
         self._constraints = self._collect_constraints()
 
-        self.ref_body = self._assembly.getRigidBody(f"{cfg.model_name}.{cfg.reference_body_name}")  # type: ignore
+        self.ref_body = self._assembly.getRigidBody(f"{self.model_name}.{cfg.reference_body_name}")  # type: ignore
         if self.ref_body is None:
-            raise RuntimeError(f"Reference body {cfg.model_name}.{cfg.reference_body_name!s} not found.")
+            raise RuntimeError(f"Reference body {self.model_name}.{cfg.reference_body_name!s} not found.")
 
         # class for transforming constrained bodies according to joint angles
         self._rr = agxModel.ReconfigureRequest()
@@ -118,17 +122,17 @@ class Articulation(AssetBase):
         Returns the rigid body with name relative to articulation
         throws if body cannot be found
         """
-        full_name = f"{self.cfg.model_name}.{name}"
+        full_name = f"{self.model_name}.{name}"
         body: agx.RigidBody | None = self._assembly.getRigidBody(full_name)  # type: ignore
         if body is None:
-            raise RuntimeError(f"Rigid body {self.cfg.model_name}.{name!s} not found in assembly.")
+            raise RuntimeError(f"Rigid body {self.model_name}.{name!s} not found in assembly.")
         return body
 
     def get_observer_frame(self, name: str) -> agx.ObserverFrame:
-        full_name = f"{self.cfg.model_name}.{name}"
+        full_name = f"{self.model_name}.{name}"
         observer: agx.ObserverFrame | None = self._assembly.getObserverFrame(full_name)  # type: ignore
         if observer is None:
-            raise RuntimeError(f"Observer frame {self.cfg.model_name}.{name!s} not found in assembly.")
+            raise RuntimeError(f"Observer frame {self.model_name}.{name!s} not found in assembly.")
         return observer
 
     def get_material(self, name: str) -> agx.Material:

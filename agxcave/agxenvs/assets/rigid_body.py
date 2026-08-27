@@ -172,7 +172,7 @@ class OpenPlxRigidBody(RigidBody):
             return bodies
 
         cfg = self.cfg
-        assembly = OpenPLXLoad(cfg.plx_cfg, cfg.model_name).assembly
+        assembly = OpenPLXLoad(cfg.plx_cfg).assembly
 
         # Make sure there is exactly one rigidbody in the model
         bodies = collect_bodies(assembly)

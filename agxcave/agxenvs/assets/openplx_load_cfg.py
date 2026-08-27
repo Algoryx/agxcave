@@ -35,6 +35,8 @@ class OpenPLXLoadCfg:
     bundle_name:
         Name of the OpenPLX bundle for the asset. This is mainly descriptive and follows
         the bundle name defined in the corresponding ``config.openplx`` file.
+    model_name:
+        Name of the model to load and resolve inside the OpenPLX file.
     model_path:
         Path to the ``.openplx`` file containing the model definitions to load.
     additional_bundle_paths:
@@ -43,6 +45,7 @@ class OpenPLXLoadCfg:
     """
 
     bundle_name: str = MISSING
+    model_name: str = MISSING
     model_path: Path = MISSING
     additional_bundle_paths: Sequence[Path] = ()
 

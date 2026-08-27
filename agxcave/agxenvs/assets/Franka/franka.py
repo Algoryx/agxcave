@@ -14,7 +14,6 @@ PandaControlModels = Literal[
 
 def make_franka_cfg(model_name: PandaControlModels) -> ArticulationCfg:
     return ArticulationCfg(
-        model_name=model_name,
         ee_frame_name="panda_hand.ee_frame",
         reference_body_name="panda_link0",
         joint_names=(
@@ -30,6 +29,7 @@ def make_franka_cfg(model_name: PandaControlModels) -> ArticulationCfg:
         ),
         plx_cfg=OpenPLXArticulationCfg(
             bundle_name="Panda",
+            model_name=model_name,
             model_path=Path(__file__).parent / Path("Panda/Variants/PandaWithTool.openplx"),
             signal_interface_name="signal_interface",
             read_mode=Physics3DReadMode(),

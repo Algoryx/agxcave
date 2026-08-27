@@ -39,9 +39,6 @@ class ArticulationCfg(AssetBaseCfg):
 
     relaxation: RelaxationCfg = RelaxationCfg()
 
-    model_name: str = MISSING
-    """Name of the model to load and resolve inside the OpenPLX files."""
-
     plx_cfg: OpenPLXArticulationCfg = MISSING
 
     reference_body_name: str = MISSING

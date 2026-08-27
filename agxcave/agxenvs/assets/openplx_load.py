@@ -6,9 +6,8 @@ from agxcave.agxenvs.assets.openplx_load_cfg import OpenPLXArticulationCfg, Open
 
 
 class OpenPLXLoad:
-    def __init__(self, cfg: OpenPLXLoadCfg, model_name: str) -> None:
+    def __init__(self, cfg: OpenPLXLoadCfg) -> None:
         self.cfg = cfg
-        self.model_name = model_name
         self._openplx_result, self._assembly = self._load_assembly()
 
     @property
@@ -22,7 +21,7 @@ class OpenPLXLoad:
     def _build_options(self) -> agxOpenPLX.OptParams:
         return (
             agxOpenPLX.OptParams()
-            .withModelName(self.model_name)
+            .withModelName(self.cfg.model_name)
             .withBundlePaths(tuple(str(path) for path in self.cfg.additional_bundle_paths))
         )
 
@@ -33,8 +32,8 @@ class OpenPLXLoad:
 
 
 class OpenPLXArticulation(OpenPLXLoad):
-    def __init__(self, cfg: OpenPLXArticulationCfg, model_name: str) -> None:
-        super().__init__(cfg, model_name)
+    def __init__(self, cfg: OpenPLXArticulationCfg) -> None:
+        super().__init__(cfg)
 
     def _build_options(self) -> agxOpenPLX.OptParams:
         return super()._build_options().withSignalQueues()

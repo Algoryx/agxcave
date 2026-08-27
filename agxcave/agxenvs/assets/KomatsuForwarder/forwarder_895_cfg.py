@@ -18,7 +18,6 @@ class KomatsuForwarderCfg(ArticulationCfg):
     class_type: ClassVar[type[Forwarder895]] = Forwarder895
 
     # Related to the OpenPLX model.
-    model_name: ForwarderControlModels = "PrismaticVelocityForwarder"
     ee_frame_name: str = "Gripper.ee_frame"
     reference_body_name: str = "FrontFrame"
 
@@ -33,6 +32,7 @@ class KomatsuForwarderCfg(ArticulationCfg):
 
     plx_cfg = OpenPLXArticulationCfg(
         bundle_name="forwarder",
+        model_name="PrismaticVelocityForwarder",
         model_path=Path(__file__).parent / Path("openPLX/ForwarderVariants.openplx"),
         signal_interface_name="signal_interface",
     )
