@@ -177,12 +177,12 @@ class OpenPlxRigidBody(RigidBody):
         bodies = collect_bodies(assembly)
         if len(bodies) != 1:
             raise RuntimeError(
-                f"OpenPLX model {cfg.model_name!r} in {cfg.plx_cfg.model_path} must contain exactly one rigid body; "
+                f"OpenPLX model {cfg.plx_cfg.model_name!r} in {cfg.plx_cfg.model_path} must contain exactly one rigid body; "
                 f"found {len(bodies)}."
             )
 
         # Get the body, and indirectly make sure it has the correct name
-        qualified_body_name = f"{cfg.model_name}.{cfg.body_name}"
+        qualified_body_name = f"{cfg.plx_cfg.model_name}.{cfg.body_name}"
         body = assembly.getRigidBody(qualified_body_name)
         if body is None:
             raise RuntimeError(

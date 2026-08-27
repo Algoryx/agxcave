@@ -55,7 +55,7 @@ def multi_chain_panda_scene(sim_ctx):
 
 def _current_chain_q(robot, chain_name: str = "arm") -> list[float]:
     joint_names = tuple(
-        joint.getName().removeprefix(f"{robot.cfg.model_name}.")
+        joint.getName().removeprefix(f"{robot.model_name}.")
         for joint in robot.kinematic_chains[chain_name].controllable_joints
     )
     return [
