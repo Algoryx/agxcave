@@ -21,6 +21,10 @@ class KeyboardControlCfg(TeleoperationControlCfg):
     ScalarMappingCfg = KeyboardScalarMappingCfg
     ScaleModifierMappingCfg = KeyboardScaleModifierMappingCfg
 
+    modifier_mappings: dict[str, KeyboardScaleModifierMappingCfg] = {}  # pyright: ignore[reportIncompatibleVariableOverride]
+    scalar_mappings: dict[str, KeyboardScalarMappingCfg] = {}  # pyright: ignore[reportIncompatibleVariableOverride]
+    task_space_mappings: dict[str, KeyboardPositionMappingCfg | KeyboardPoseMappingCfg] = {}  # pyright: ignore[reportIncompatibleVariableOverride]
+
     def __post_init__(self):
         super().__post_init__()
 

@@ -12,7 +12,7 @@ if TYPE_CHECKING:
         JoystickScalarAnalogMappingCfg,
         JoystickScalarButtonMappingCfg,
         JoystickScalarHatMappingCfg,
-        JoystickScaleModifierButtonMappingCfg,
+        JoystickScaleModifierMappingCfg,
     )
 
 # Only import pygame if Joystick is actually used for faster load time and to remove duplicate SDLApplication on macos
@@ -158,8 +158,8 @@ class JoystickPositionMapping(JoystickMappingMixin, PositionMapping): ...
 class JoystickPoseMapping(JoystickMappingMixin, PoseMapping): ...
 
 
-class JoystickScaleModifierButtonMapping(JoystickMappingMixin, ScaleModifierMapping):
-    cfg: JoystickScaleModifierButtonMappingCfg  # pyright: ignore[reportIncompatibleVariableOverride]
+class JoystickScaleModifierMapping(JoystickMappingMixin, ScaleModifierMapping):
+    cfg: JoystickScaleModifierMappingCfg  # pyright: ignore[reportIncompatibleVariableOverride]
 
     def _initialize_impl(self) -> None:
         super()._initialize_impl()

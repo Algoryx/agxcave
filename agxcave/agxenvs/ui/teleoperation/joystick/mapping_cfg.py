@@ -14,7 +14,7 @@ from .mapping import (
     JoystickScalarAnalogMapping,
     JoystickScalarButtonMapping,
     JoystickScalarHatMapping,
-    JoystickScaleModifierButtonMapping,
+    JoystickScaleModifierMapping,
 )
 
 
@@ -122,12 +122,12 @@ class JoystickPoseMappingCfg(PoseMappingCfg):
 
 
 @configclass
-class JoystickScaleModifierButtonMappingCfg(ScaleModifierMappingCfg):
+class JoystickScaleModifierMappingCfg(ScaleModifierMappingCfg):
     """Configuration for mapping a button to a scale modifier.
 
     The modifier, while active, scales the values of all scalar mappings.
     """
 
-    class_type: type[JoystickScaleModifierButtonMapping] = JoystickScaleModifierButtonMapping  # pyright: ignore[reportIncompatibleVariableOverride]
+    class_type: type[JoystickScaleModifierMapping] = JoystickScaleModifierMapping  # pyright: ignore[reportIncompatibleVariableOverride]
 
     button: int = MISSING
