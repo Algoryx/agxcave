@@ -231,9 +231,20 @@ For absolute/relative conversions, the task stored as `robot_type` in the source
 Detailed documentation for all available policies can be found in the LeRobot [Documentation](https://huggingface.co/docs/lerobot/main/en/index).
 
 Use `scripts/imitation_learning/train_lerobot.py` for policy fine-tuning.
-The wrapper uses Hydra configs from `scripts/imitation_learning/policy_configs`.
-Select a config with `--config-name` and override settings with Hydra's dotted
-syntax.
+Bundled training recipes are located in
+[`training_configs/lerobot`](../training_configs/lerobot/), relative to the repository root.
+The bundled recipes are `act`, `diffusion`, and `gr00t`;
+select one by filename stem using `--config-name` and override settings with
+Hydra's dotted syntax.
+
+The bundled recipes leave `dataset_id` unset (`???`). Supply the ID of a dataset under `dataset_root`, either
+by changing the recipe's `dataset_id` value or by overriding it when launching
+training, for example: `dataset_id=agx/my_dataset`. With the default
+`dataset_root: datasets`, this resolves to `datasets/agx/my_dataset`.
+
+You can create your own recipe by copying one of the bundled YAML files to
+`training_configs/lerobot/<your_recipe>.yaml`, adapting its settings, and launching it
+with `--config-name <your_recipe>`.
 
 > **Note:** At the time of writing, the training and inference workflows have been tested
 primarily with ACT and Diffusion Policy.
@@ -253,7 +264,7 @@ run_dir: outputs/${policy.type}/${now:%Y-%m-%d_%H-%M-%S}
 sweep_dir: outputs/${policy.type}/sweeps/${now:%Y-%m-%d_%H-%M-%S}
 
 dataset_root: datasets
-dataset_id: agx/<your_dataset>
+dataset_id: ???
 
 steps: 20_000
 batch_size: 32
@@ -276,8 +287,8 @@ lerobot-train \
 --policy.type=groot \
 --policy.push_to_hub=false \
 --output_dir='outputs/<policy_type>/<yyyy-mm-dd_HH-MM-SS>/train' \
---dataset.repo_id=agx/franka_3000 \
---dataset.root=datasets/agx/franka_3000 \
+--dataset.repo_id=agx/my_dataset \
+--dataset.root=datasets/agx/my_dataset \
 --steps=20000 \
 --batch_size=32
 ```
@@ -359,22 +370,28 @@ effect.
 
 ### Launching training
 
-The following two commands launches the training script according to the settings in
-`gr00t.yaml` and `diffusion.yaml`, respectivly..
+The following two commands launch the training script according to the settings
+in `gr00t.yaml` and `diffusion.yaml`, respectively. Replace the example dataset
+ID with the ID of your local dataset.
 
 ```bash
-uv run scripts/imitation_learning/train_lerobot.py --config-name gr00t
+uv run scripts/imitation_learning/train_lerobot.py \
+  --config-name gr00t \
+  dataset_id=agx/my_dataset
 ```
 ```bash
-uv run scripts/imitation_learning/train_lerobot.py --config-name diffusion
+uv run scripts/imitation_learning/train_lerobot.py \
+  --config-name diffusion \
+  dataset_id=agx/my_dataset
 ```
 
 Override settings from the command line with Hydra dotted syntax:
 ```bash
 uv run scripts/imitation_learning/train_lerobot.py \
---config-name gr00t \
-policy.path=<your_pretrained_path> \
-batch_size=16
+  --config-name gr00t \
+  dataset_id=agx/my_dataset \
+  policy.path=<your_pretrained_path> \
+  batch_size=16
 ```
 
 For distributed launch, run through `accelerate launch`.
@@ -383,7 +400,8 @@ uv run accelerate launch \
   --num_processes=1 \
   --mixed_precision=bf16 \
   scripts/imitation_learning/train_lerobot.py \
-  --config-name gr00t
+  --config-name gr00t \
+  dataset_id=agx/my_dataset
 ```
 
 ### Trained Model
@@ -433,7 +451,9 @@ To load a different checkpoint, specify it with the `--checkpoint` flag.
 
 Alternatively, use `--model-path <path>/pretrained_model` to load a LeRobot pretrained model directly.
 
-When using `--model-path`, you must also specify `--config-name` with a configuration that contains compatible task and dataset settings.
+When using `--model-path`, you must also specify `--config-name` with a
+configuration that contains compatible settings. When selecting a bundled
+recipe, also provide `dataset_id=agx/my_dataset`.
 
 
 ## Run Synchronous Inference
@@ -516,6 +536,7 @@ The following command launches four sequential jobs using each combination of sp
 ```bash
 uv run scripts/imitation_learning/train_lerobot.py \
   --config-name diffusion \
+  dataset_id=agx/my_dataset \
   --multirun \
   steps=10000 \
   policy.clip_sample=false \
@@ -527,6 +548,7 @@ If the hyperparameters do not already exist in the hydra config, use a `+` in fr
 ```bash
 uv run scripts/imitation_learning/train_lerobot.py \
   --config-name diffusion \
+  dataset_id=agx/my_dataset \
   --multirun \
   steps=30000 \
   +policy.noise_scheduler_type="DDPM" \

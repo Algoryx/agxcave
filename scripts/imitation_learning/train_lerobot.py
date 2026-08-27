@@ -130,7 +130,7 @@ def make_lerobot_policy_features(cfg, features: dict[str, PolicyFeature]) -> dic
         data = data.split()
 
     if not isinstance(data, list):
-        raise ValueError("Policy features must be given as a list of feature names.")
+        raise TypeError("Policy features must be given as a list of feature names.")
 
     return {name: features[name] for name in data}
 
@@ -244,7 +244,7 @@ def make_lerobot_train_pipeline_config(cfg, resume=False) -> tuple[TrainPipeline
     return TrainPipelineConfig(**kwargs), output_dir
 
 
-@hydra.main(version_base=None, config_path="policy_configs")
+@hydra.main(version_base=None, config_path="../../training_configs/lerobot")
 def main(cfg) -> None:
     logging.basicConfig(
         level=getattr(logging, cfg.get("log_level", "INFO").upper()),
@@ -264,4 +264,4 @@ def main(cfg) -> None:
 
 
 if __name__ == "__main__":
-    main()
+    main()  # pyright: ignore[reportCallIssue]

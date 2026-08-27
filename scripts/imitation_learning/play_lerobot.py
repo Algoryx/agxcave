@@ -80,7 +80,7 @@ if run_dir is not None:
     config_path, config_name, config_file = resolve_hydra_config_path(args_cli.run_dir)
     log.info("Resolved training config: %s", config_file)
 else:
-    config_path = "policy_configs"
+    config_path = "../../training_configs/lerobot"
     config_name = None
 
 
