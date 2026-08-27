@@ -51,8 +51,8 @@ class JoystickScalarButtonMappingCfg(JoystickScalarMappingCfg):
 
     class_type: type[JoystickScalarButtonMapping] = JoystickScalarButtonMapping  # pyright: ignore[reportIncompatibleVariableOverride]
 
-    button_positive: int = MISSING
-    button_negative: int = MISSING
+    button_increase: int = MISSING
+    button_decrease: int = MISSING
     magnitude: float = 1.0
     is_latching: bool = False
     """If true, latches the latest pressed state."""
@@ -60,7 +60,7 @@ class JoystickScalarButtonMappingCfg(JoystickScalarMappingCfg):
     def __post_init__(self):
         # Prevent mapping reserved buttons.
         for button in RESERVED_BUTTONS:
-            if button in (self.button_positive, self.button_negative):
+            if button in (self.button_increase, self.button_decrease):
                 raise ValueError(
                     f"Cannot map the reserved button '{get_button_names()[button]}' (button {button}) for teleoperation."
                 )

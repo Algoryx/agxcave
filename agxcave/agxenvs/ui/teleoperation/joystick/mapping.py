@@ -118,28 +118,28 @@ class JoystickScalarButtonMapping(JoystickMappingMixin, ScalarMapping):
 
     @override
     def reset(self) -> None:
-        self._is_positive_active = False
-        self._is_negative_active = False
+        self._is_increase_active = False
+        self._is_decrease_active = False
 
     @property
     @override
     def values(self) -> Sequence[float]:
-        was_positive_pressed = self._is_positive_active
-        was_negative_pressed = self._is_negative_active
-        is_positive_pressed = self._joystick.get_button(self.cfg.button_positive)
-        is_negative_pressed = self._joystick.get_button(self.cfg.button_negative)
+        was_increase_pressed = self._is_increase_active
+        was_decrease_pressed = self._is_decrease_active
+        is_increase_pressed = self._joystick.get_button(self.cfg.button_increase)
+        is_decrease_pressed = self._joystick.get_button(self.cfg.button_decrease)
 
         if self.cfg.is_latching:
-            is_positive_latched = is_positive_pressed or was_positive_pressed
-            is_negative_latched = is_negative_pressed or was_negative_pressed
-            self._is_positive_active = is_positive_latched and not is_negative_pressed
-            self._is_negative_active = is_negative_latched and not is_positive_pressed
+            is_increase_latched = is_increase_pressed or was_increase_pressed
+            is_decrease_latched = is_decrease_pressed or was_decrease_pressed
+            self._is_increase_active = is_increase_latched and not is_decrease_pressed
+            self._is_decrease_active = is_decrease_latched and not is_increase_pressed
         else:
-            self._is_positive_active = is_positive_pressed
-            self._is_negative_active = is_negative_pressed
+            self._is_increase_active = is_increase_pressed
+            self._is_decrease_active = is_decrease_pressed
 
-        # +1 if positive pressed, -1 if negative pressed, 0 if none/both
-        value_unscaled = float(self._is_positive_active) - float(self._is_negative_active)
+        # +1 if increase pressed, -1 if decrease pressed, 0 if none/both
+        value_unscaled = float(self._is_increase_active) - float(self._is_decrease_active)
         value_scaled = float(value_unscaled * self.cfg.magnitude * Mapping.scaling)
         return (value_scaled,)
 
@@ -147,9 +147,9 @@ class JoystickScalarButtonMapping(JoystickMappingMixin, ScalarMapping):
     @override
     def info(self) -> str:
         button_names = get_button_names()
-        positive_name = button_names.get(self.cfg.button_positive) or self.cfg.button_positive
-        negative_name = button_names.get(self.cfg.button_negative) or self.cfg.button_negative
-        return f"{positive_name}/{negative_name}"
+        increase_name = button_names.get(self.cfg.button_increase) or self.cfg.button_increase
+        decrease_name = button_names.get(self.cfg.button_decrease) or self.cfg.button_decrease
+        return f"{increase_name}/{decrease_name}"
 
 
 class JoystickPositionMapping(JoystickMappingMixin, PositionMapping): ...

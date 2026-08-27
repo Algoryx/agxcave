@@ -73,8 +73,8 @@ class JoystickTeleoperationCfg:
                     is_inverted=True,
                 ),
                 z=JoystickControlCfg.ScalarButtonMappingCfg(
-                    button_positive=joystick_buttons.L1,
-                    button_negative=joystick_buttons.L2,
+                    button_increase=joystick_buttons.L1,
+                    button_decrease=joystick_buttons.L2,
                     doc="L1/L2 for z-position",
                     magnitude=0.2,
                 ),
@@ -82,8 +82,8 @@ class JoystickTeleoperationCfg:
         },
         scalar_mappings={
             GOFA_GRIPPER_JOINT_NAME: JoystickControlCfg.ScalarButtonMappingCfg(
-                button_positive=joystick_buttons.SQUARE,
-                button_negative=joystick_buttons.CIRCLE,
+                button_increase=joystick_buttons.SQUARE,
+                button_decrease=joystick_buttons.CIRCLE,
                 doc="'Square'/'Circle' to open/close gripper",
                 magnitude=1.0,
                 is_latching=True,
