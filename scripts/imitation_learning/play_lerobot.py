@@ -17,8 +17,8 @@ from lerobot.policies.factory import get_policy_class, make_pre_post_processors
 from lerobot.policies.utils import build_inference_frame
 
 import agxcave.agxtasks  # noqa: F401 - register tasks
-from agxcave.agxrl.common import get_task_and_clean_args
 from agxcave.agxrl.lerobot.agxcave_robot import AgxCaveRobot, AgxCaveRobotConfig
+from agxcave.agxrl.lerobot.cli_args import parse_lerobot_args
 from agxcave.agxrl.lerobot.run_utils import resolve_hydra_config_path, resolve_pretrained_path
 
 log = logging.getLogger("play_lerobot")
@@ -74,8 +74,7 @@ def policy_action_to_robot_action(action: torch.Tensor | np.ndarray, action_name
 
 parser = argparse.ArgumentParser(description="Evaluate a LeRobot policy synchronously in AGXCave.")
 add_play_args(parser)
-task_name, original_argv = get_task_and_clean_args()
-args_cli, _ = parser.parse_known_args(original_argv[1:])
+args_cli = parse_lerobot_args(parser)
 
 run_dir = args_cli.run_dir
 if run_dir is not None:
@@ -197,4 +196,4 @@ def main(cfg) -> None:
 
 
 if __name__ == "__main__":
-    main()
+    main()  # pyright: ignore[reportCallIssue]

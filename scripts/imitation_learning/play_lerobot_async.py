@@ -13,8 +13,8 @@ from lerobot.async_inference.helpers import visualize_action_queue_size
 from lerobot.async_inference.robot_client import RobotClient
 from lerobot.datasets.lerobot_dataset import LeRobotDatasetMetadata
 
-from agxcave.agxrl.common import get_task_and_clean_args
 from agxcave.agxrl.lerobot.agxcave_robot import AgxCaveRobotConfig
+from agxcave.agxrl.lerobot.cli_args import parse_lerobot_args
 from agxcave.agxrl.lerobot.run_utils import resolve_hydra_config_path, resolve_pretrained_path
 
 logger = logging.getLogger("agxcave_async_lerobot")
@@ -65,8 +65,7 @@ def add_play_args(p) -> None:
 
 parser = argparse.ArgumentParser(description="Evaluate a LeRobot policy with async inference in AGXCave.")
 add_play_args(parser)
-task_name, original_argv = get_task_and_clean_args()
-args_cli, _ = parser.parse_known_args(original_argv[1:])
+args_cli = parse_lerobot_args(parser)
 
 run_dir = args_cli.run_dir
 if run_dir is not None:
@@ -145,4 +144,4 @@ def main(cfg) -> None:
 
 
 if __name__ == "__main__":
-    main()
+    main()  # pyright: ignore[reportCallIssue]
