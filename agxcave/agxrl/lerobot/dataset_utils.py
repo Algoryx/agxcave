@@ -12,7 +12,7 @@ import shutil
 import tempfile
 from dataclasses import fields
 from pathlib import Path
-from typing import TYPE_CHECKING, Any, Dict, Literal
+from typing import TYPE_CHECKING, Any, Literal
 
 import gymnasium as gym
 import numpy as np
@@ -30,7 +30,7 @@ logger = logging.getLogger(__name__)
 WriteMode = Literal["append", "overwrite", "error"]
 
 
-def get_features_from_env(env, image_type: Literal["image", "video"] = "image") -> Dict[str, Dict[str, Any]]:
+def get_features_from_env(env, image_type: Literal["image", "video"] = "image") -> dict[str, dict[str, Any]]:
     """Extract feature definitions from the AGX Cave environment for LeRobot.
 
     Uses the ObservationManager to infer shapes and types to avoid runtime heuristics.
@@ -46,7 +46,7 @@ def get_features_from_env(env, image_type: Literal["image", "video"] = "image") 
     action_mgr: ActionManager = env.unwrapped.action_manager
     action_space = env.action_space
 
-    features: Dict[str, Dict[str, Any]] = {}
+    features: dict[str, dict[str, Any]] = {}
 
     # Observation features
     # go through keys of group names aand values are list of names of the terms
@@ -65,7 +65,7 @@ def get_features_from_env(env, image_type: Literal["image", "video"] = "image") 
                 "names": names,
             }
         # Group with terms that should not be concatenated, like different cameras:
-        # TODO handle rgbd, depth, and other terms that shoudld not be contacted?
+        # TODO handle rgbd, depth, and other terms that should not be concaternated?
         else:
             # go through the names of the terms
             for term, shp in zip(terms, term_shapes):
@@ -103,7 +103,7 @@ def prepare_obs_for_lerobot(obs: dict, features: dict) -> dict:
     lerobot_obs = {}
     for obs_key, obs_val in obs.items():
         # make sure the observation exists among the observation features
-        for feat_key in features.keys():
+        for feat_key in features:
             if feat_key.startswith(OBS_STR) and obs_key in feat_key:
                 break
         else:
@@ -236,7 +236,7 @@ def create_or_open_dataset(
     *,
     repo_id: str,
     fps: int,
-    features: Dict[str, Any],
+    features: dict[str, Any],
     output_root: Path,
     robot_type: str = "agx_excavator",
     use_videos: bool = True,
@@ -283,7 +283,7 @@ def merge_into_output_dataset(
     """Merge datasets into the output dataset.
 
     Creates a new output dataset by merging the provided datasets. If
-    ``append_existing`` is ``True``, the existing output dataset is first
+    ``on_exist`` is ``"append"``, the existing output dataset is first
     included in the merge, effectively appending the new data to it. The merge
     is performed in a temporary staging directory before replacing the original
     dataset.
@@ -300,9 +300,8 @@ def merge_into_output_dataset(
                 repo_id=repo_id,
                 root=output_root,
             )
-            datasets.append(existing_dataset)
             merged_dataset = merge_datasets(
-                datasets=datasets,
+                datasets=[existing_dataset, *datasets],
                 output_repo_id=repo_id,
                 output_dir=staging_root,
                 concatenate_data=concatenate_data,
@@ -310,6 +309,7 @@ def merge_into_output_dataset(
             )
             shutil.rmtree(output_root)
             shutil.move(str(staging_root), str(output_root))
+        merged_dataset = LeRobotDataset(repo_id=repo_id, root=output_root)
     else:
         merged_dataset = merge_datasets(
             datasets=datasets,
