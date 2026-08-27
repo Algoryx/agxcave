@@ -6,17 +6,110 @@ import agxSDK
 
 from agxcave.agxenvs.manager_based_env import ManagerBasedEnv
 from agxcave.agxenvs.mdp.actions.actions_cfg import BinaryJointActionCfg, JointActionCfg
-from agxcave.agxenvs.ui.teleoperation import KeyboardControlCfg
+from agxcave.agxenvs.ui.teleoperation import JoystickControlCfg, KeyboardControlCfg, TeleoperationControlCfg
 from agxcave.agxenvs.utils.configclass import configclass
 from agxcave.agxtasks.manipulation.lift.config.franka.joint_position_env_cfg import FrankaCubeLiftEnvCfg
 
 
 @configclass
-class KeyboardTeleoperationCfg:
+class OrderedKeyboardTeleoperationCfg:
+    keyboard_control = KeyboardControlCfg(
+        # The mappings are intentionally defined in the same order as the corresponding actions.
+        scalar_mappings={
+            "panda_joint1": KeyboardControlCfg.ScalarMappingCfg(
+                key_increase="1",
+                key_decrease="2",
+                doc="'1'/'2' for joint1",
+            ),
+            "panda_joint2": KeyboardControlCfg.ScalarMappingCfg(
+                key_increase="3",
+                key_decrease="4",
+                doc="'3'/'4' for joint2",
+            ),
+            "panda_joint3": KeyboardControlCfg.ScalarMappingCfg(
+                key_increase="5",
+                key_decrease="6",
+                doc="'5'/'6' for joint3",
+            ),
+            "panda_joint4": KeyboardControlCfg.ScalarMappingCfg(
+                key_increase="7",
+                key_decrease="8",
+                doc="'7'/'8' for joint4",
+            ),
+            "panda_joint5": KeyboardControlCfg.ScalarMappingCfg(
+                key_increase=agxSDK.GuiEventListener.KEY_F1,
+                key_decrease=agxSDK.GuiEventListener.KEY_F2,
+                doc="'F1'/'F2' for joint5",
+            ),
+            "panda_joint6": KeyboardControlCfg.ScalarMappingCfg(
+                key_increase=agxSDK.GuiEventListener.KEY_F3,
+                key_decrease=agxSDK.GuiEventListener.KEY_F4,
+                doc="'F3'/'F4' for joint6",
+            ),
+            "panda_joint7": KeyboardControlCfg.ScalarMappingCfg(
+                key_increase=agxSDK.GuiEventListener.KEY_F5,
+                key_decrease=agxSDK.GuiEventListener.KEY_F6,
+                doc="'F5'/'F6' for joint7",
+            ),
+            "panda_finger_joint1": KeyboardControlCfg.ScalarMappingCfg(
+                key_increase="o",
+                key_decrease="p",
+                doc="'o'/'p' to open/close gripper",
+            ),
+        }
+    )
+
+
+@configclass
+class OrderedJoystickTeleoperationCfg:
+    joystick_control = JoystickControlCfg(
+        # The mappings are intentionally defined in the same order as the corresponding actions.
+        scalar_mappings={
+            "panda_joint1": JoystickControlCfg.ScalarAnalogMappingCfg(
+                axis_id=0,
+                doc="Left stick left/right for joint1",
+            ),
+            "panda_joint2": JoystickControlCfg.ScalarAnalogMappingCfg(
+                axis_id=1,
+                doc="Left stick up/down for joint2",
+            ),
+            "panda_joint3": JoystickControlCfg.ScalarAnalogMappingCfg(
+                axis_id=3,
+                doc="Right stick up/down for joint3",
+            ),
+            "panda_joint4": JoystickControlCfg.ScalarAnalogMappingCfg(
+                axis_id=4,
+                doc="Right stick left/right for joint4",
+            ),
+            "panda_joint5": JoystickControlCfg.ScalarButtonMappingCfg(
+                button_increase=0,
+                button_decrease=1,
+                doc="'F1'/'F2' for joint5",
+            ),
+            "panda_joint6": JoystickControlCfg.ScalarButtonMappingCfg(
+                button_increase=2,
+                button_decrease=3,
+                doc="'F3'/'F4' for joint6",
+            ),
+            "panda_joint7": JoystickControlCfg.ScalarButtonMappingCfg(
+                button_increase=4,
+                button_decrease=5,
+                doc="'F5'/'F6' for joint7",
+            ),
+            "panda_finger_joint1": JoystickControlCfg.ScalarButtonMappingCfg(
+                button_increase=6,
+                button_decrease=7,
+                doc="'o'/'p' to open/close gripper",
+            ),
+        }
+    )
+
+
+@configclass
+class UnorderedKeyboardTeleoperationCfg:
     keyboard_control = KeyboardControlCfg(
         # The mappings are intentionally defined scrambled to ensure they are
         # automatically reordered.
-        # TODO: Extend test to include other types of mappings.
         scalar_mappings={
             "panda_joint2": KeyboardControlCfg.ScalarMappingCfg(
                 key_increase="3",
@@ -67,18 +160,170 @@ class KeyboardTeleoperationCfg:
     )
 
 
+@configclass
+class UnorderedJoystickTeleoperationCfg:
+    joystick_control = JoystickControlCfg(
+        # The mappings are intentionally defined scrambled to ensure they are
+        # automatically reordered.
+        scalar_mappings={
+            "panda_joint2": JoystickControlCfg.ScalarAnalogMappingCfg(
+                axis_id=1,
+                doc="Left stick up/down for joint2",
+            ),
+            "panda_joint4": JoystickControlCfg.ScalarAnalogMappingCfg(
+                axis_id=4,
+                doc="Right stick left/right for joint4",
+            ),
+            "non_existing_joint": JoystickControlCfg.ScalarButtonMappingCfg(
+                button_increase=11,
+                button_decrease=12,
+                doc="this mapping should be filtered out",
+            ),
+            "panda_joint1": JoystickControlCfg.ScalarAnalogMappingCfg(
+                axis_id=0,
+                doc="Left stick left/right for joint1",
+            ),
+            "panda_joint5": JoystickControlCfg.ScalarButtonMappingCfg(
+                button_increase=0,
+                button_decrease=1,
+                doc="'F1'/'F2' for joint5",
+            ),
+            "panda_joint7": JoystickControlCfg.ScalarButtonMappingCfg(
+                button_increase=4,
+                button_decrease=5,
+                doc="'F5'/'F6' for joint7",
+            ),
+            "panda_finger_joint1": JoystickControlCfg.ScalarButtonMappingCfg(
+                button_increase=6,
+                button_decrease=7,
+                doc="'o'/'p' to open/close gripper",
+            ),
+            "panda_joint3": JoystickControlCfg.ScalarAnalogMappingCfg(
+                axis_id=3,
+                doc="Right stick up/down for joint3",
+            ),
+            "panda_joint6": JoystickControlCfg.ScalarButtonMappingCfg(
+                button_increase=2,
+                button_decrease=3,
+                doc="'F3'/'F4' for joint6",
+            ),
+        }
+    )
+
+
 @pytest.fixture()
 def env_cfg() -> FrankaCubeLiftEnvCfg:
     cfg = FrankaCubeLiftEnvCfg()
     cfg.sim.headless = True
     cfg.sim.render_interval = 0
 
-    cfg.teleoperation = KeyboardTeleoperationCfg()
-
     return cfg
 
 
-def test_teleoperation_mapping_ordered_by_action(env_cfg):
+@pytest.fixture()
+def ordered_keyboard_env_cfg(env_cfg) -> FrankaCubeLiftEnvCfg:
+    env_cfg.teleoperation = OrderedKeyboardTeleoperationCfg()
+
+    return env_cfg
+
+
+@pytest.fixture()
+def ordered_joystick_env_cfg(env_cfg) -> FrankaCubeLiftEnvCfg:
+    env_cfg.teleoperation = OrderedJoystickTeleoperationCfg()
+
+    return env_cfg
+
+
+@pytest.fixture()
+def unordered_keyboard_env_cfg(env_cfg) -> FrankaCubeLiftEnvCfg:
+    env_cfg.teleoperation = UnorderedKeyboardTeleoperationCfg()
+
+    return env_cfg
+
+
+@pytest.fixture()
+def unordered_joystick_env_cfg(env_cfg) -> FrankaCubeLiftEnvCfg:
+    env_cfg.teleoperation = UnorderedJoystickTeleoperationCfg()
+
+    return env_cfg
+
+
+def test_cannot_create_control_base_class(env_cfg):
+    """Ensures base control class cannot be created."""
+
+    control_cfg = TeleoperationControlCfg()
+    env = ManagerBasedEnv(cfg=env_cfg)
+    try:
+        with pytest.raises(TypeError):
+            control_cfg.class_type(env, control_cfg)
+    finally:
+        env.close()
+
+
+def test_cannot_create_keyboard_control_with_missing_mappings(env_cfg):
+    """Ensures keyboard control with missing mappings cannot be created."""
+
+    control_cfg = KeyboardControlCfg()
+    env = ManagerBasedEnv(cfg=env_cfg)
+
+    try:
+        with pytest.raises(RuntimeError):
+            control_cfg.class_type(env, control_cfg)
+    finally:
+        env.close()
+
+
+def test_cannot_create_joystick_control_with_missing_mappings(env_cfg):
+    """Ensures joystick control with missing mappings cannot be created."""
+
+    control_cfg = JoystickControlCfg()
+    env = ManagerBasedEnv(cfg=env_cfg)
+
+    try:
+        with pytest.raises(RuntimeError):
+            control_cfg.class_type(env, control_cfg)
+    finally:
+        env.close()
+
+
+def test_can_create_keyboard_control_with_correct_mapping(ordered_keyboard_env_cfg):
+    """Ensures keyboard control with correct mappings can be created."""
+
+    env_cfg = ordered_keyboard_env_cfg
+    env = ManagerBasedEnv(cfg=env_cfg)
+
+    try:
+        teleoperation_cfg = env.cfg.teleoperation
+        assert isinstance(teleoperation_cfg, OrderedKeyboardTeleoperationCfg)
+        control_cfg = teleoperation_cfg.keyboard_control
+        assert isinstance(control_cfg, KeyboardControlCfg)
+
+        control_cfg.class_type(env, control_cfg)
+    finally:
+        env.close()
+
+
+def test_can_create_joystick_control_with_correct_mapping(ordered_joystick_env_cfg):
+    """Ensures joystick control with correct mappings can be created."""
+
+    env_cfg = ordered_joystick_env_cfg
+    env = ManagerBasedEnv(cfg=env_cfg)
+
+    try:
+        teleoperation_cfg = env.cfg.teleoperation
+        assert isinstance(teleoperation_cfg, OrderedJoystickTeleoperationCfg)
+        control_cfg = teleoperation_cfg.joystick_control
+        assert isinstance(control_cfg, JoystickControlCfg)
+
+        control_cfg.class_type(env, control_cfg)
+    finally:
+        env.close()
+
+
+# TODO: Continue adding tests here.
+
+
+def test_keyboard_mapping_ordered_by_action(unordered_keyboard_env_cfg):
     """Ensures the teleoperation mappings are ordered by action.
 
     Teleoperation works by overriding the action vector. It is therefore
@@ -91,40 +336,42 @@ def test_teleoperation_mapping_ordered_by_action(env_cfg):
     which should be filtered out.
     """
 
-    # Actions define the correct joint order.
-    joint_names_from_actions: list[str] = []
-    for action in fields(env_cfg.actions):
-        action_cfg = getattr(env_cfg.actions, action.name)
-        assert isinstance(action_cfg, JointActionCfg) or isinstance(action_cfg, BinaryJointActionCfg)
-        assert action_cfg.joint_names is not None
-        joint_names_from_actions.extend(action_cfg.joint_names)
-
-    # Original keyboard config have mappings not defined in the same order as the actions.
-    teleoperation_cfg = env_cfg.teleoperation
-    assert isinstance(teleoperation_cfg, KeyboardTeleoperationCfg)
-    unsorted_keyboard_control_cfg = teleoperation_cfg.keyboard_control
-    joint_names_from_unsorted_mappings = list(unsorted_keyboard_control_cfg.scalar_mappings.keys())
-
-    # Ensure the config includes one mapping too many.
-    assert len(joint_names_from_unsorted_mappings) == len(joint_names_from_actions) + 1
-
-    # Ensure original keyboard mapping is defined in an incorrect order.
-    assert not all(
-        correct_name == unsorted_name
-        for correct_name, unsorted_name in zip(joint_names_from_actions, joint_names_from_unsorted_mappings)
-    )
-
+    env_cfg = unordered_keyboard_env_cfg
     env = ManagerBasedEnv(cfg=env_cfg)
+
     try:
+        # Actions define the correct joint order.
+        joint_names_from_actions: list[str] = []
+        for action in fields(env_cfg.actions):
+            action_cfg = getattr(env_cfg.actions, action.name)
+            assert isinstance(action_cfg, JointActionCfg) or isinstance(action_cfg, BinaryJointActionCfg)
+            assert action_cfg.joint_names is not None
+            joint_names_from_actions.extend(action_cfg.joint_names)
+
+        # Original keyboard config have mappings not defined in the same order as the actions.
+        teleoperation_cfg = env_cfg.teleoperation
+        assert isinstance(teleoperation_cfg, UnorderedKeyboardTeleoperationCfg)
+        unsorted_control_cfg = teleoperation_cfg.keyboard_control
+        joint_names_from_unsorted_mappings = list(unsorted_control_cfg.scalar_mappings.keys())
+
+        # Ensure the config includes one mapping too many.
+        assert len(joint_names_from_unsorted_mappings) == len(joint_names_from_actions) + 1
+
+        # Ensure original keyboard mapping is defined in an incorrect order.
+        assert not all(
+            correct_name == unsorted_name
+            for correct_name, unsorted_name in zip(joint_names_from_actions, joint_names_from_unsorted_mappings)
+        )
+
         # The teleoperation and control configs should also be available via the env.
         env_teleoperation_cfg = env.cfg.teleoperation
-        assert isinstance(env_teleoperation_cfg, KeyboardTeleoperationCfg)
-        env_keyboard_control_cfg = env_teleoperation_cfg.keyboard_control
-        assert isinstance(env_keyboard_control_cfg, KeyboardControlCfg)
+        assert isinstance(env_teleoperation_cfg, UnorderedKeyboardTeleoperationCfg)
+        env_control_cfg = env_teleoperation_cfg.keyboard_control
+        assert isinstance(env_control_cfg, KeyboardControlCfg)
 
         # An instantiated keyboard control should have mappings sorted by action.
-        keyboard_control = env_keyboard_control_cfg.class_type(env, env_keyboard_control_cfg)
-        joint_names_from_sorted_mappings = [name for name, _ in keyboard_control._mappings]
+        control = env_control_cfg.class_type(env, env_control_cfg)
+        joint_names_from_sorted_mappings = [name for name, _ in control._mappings]
 
         # Ensure the extra mapping was filtered out.
         assert len(joint_names_from_sorted_mappings) == len(joint_names_from_actions)
@@ -136,3 +383,58 @@ def test_teleoperation_mapping_ordered_by_action(env_cfg):
         )
     finally:
         env.close()
+
+
+def test_joystick_mapping_ordered_by_action(unordered_joystick_env_cfg):
+    """Same as `test_joystick_mapping_ordered_by_action` but for joystick."""
+
+    env_cfg = unordered_joystick_env_cfg
+    env = ManagerBasedEnv(cfg=env_cfg)
+
+    try:
+        # Actions define the correct joint order.
+        joint_names_from_actions: list[str] = []
+        for action in fields(env_cfg.actions):
+            action_cfg = getattr(env_cfg.actions, action.name)
+            assert isinstance(action_cfg, JointActionCfg) or isinstance(action_cfg, BinaryJointActionCfg)
+            assert action_cfg.joint_names is not None
+            joint_names_from_actions.extend(action_cfg.joint_names)
+
+        # Original joystick config have mappings not defined in the same order as the actions.
+        teleoperation_cfg = env_cfg.teleoperation
+        assert isinstance(teleoperation_cfg, UnorderedJoystickTeleoperationCfg)
+        unsorted_control_cfg = teleoperation_cfg.joystick_control
+        joint_names_from_unsorted_mappings = list(unsorted_control_cfg.scalar_mappings.keys())
+
+        # Ensure the config includes one mapping too many.
+        assert len(joint_names_from_unsorted_mappings) == len(joint_names_from_actions) + 1
+
+        # Ensure original joystick mapping is defined in an incorrect order.
+        assert not all(
+            correct_name == unsorted_name
+            for correct_name, unsorted_name in zip(joint_names_from_actions, joint_names_from_unsorted_mappings)
+        )
+
+        # The teleoperation and control configs should also be available via the env.
+        env_teleoperation_cfg = env.cfg.teleoperation
+        assert isinstance(env_teleoperation_cfg, UnorderedJoystickTeleoperationCfg)
+        env_control_cfg = env_teleoperation_cfg.joystick_control
+        assert isinstance(env_control_cfg, JoystickControlCfg)
+
+        # An instantiated joystick control should have mappings sorted by action.
+        control = env_control_cfg.class_type(env, env_control_cfg)
+        joint_names_from_sorted_mappings = [name for name, _ in control._mappings]
+
+        # Ensure the extra mapping was filtered out.
+        assert len(joint_names_from_sorted_mappings) == len(joint_names_from_actions)
+
+        # Ensure updated joystick mapping is sorted correctly.
+        assert all(
+            correct_name == sorted_name
+            for correct_name, sorted_name in zip(joint_names_from_actions, joint_names_from_sorted_mappings)
+        )
+    finally:
+        env.close()
+
+
+# TODO: Add tests to test all inheritances: check all class_type and cfg types.
