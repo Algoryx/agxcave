@@ -3,9 +3,11 @@
 # Inspired by IsaacLab: https://github.com/isaac-sim/IsaacLab
 
 from __future__ import annotations
-from typing import Sequence, TYPE_CHECKING
+
+from typing import TYPE_CHECKING, Sequence
 
 import torch
+
 from agxcave.agxenvs.assets import Articulation
 from agxcave.agxenvs.managers.scene_entity_cfg import SceneEntityCfg
 

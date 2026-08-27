@@ -7,7 +7,7 @@
 from __future__ import annotations
 
 import logging
-from typing import TYPE_CHECKING, Any, Callable, Dict, Literal
+from typing import TYPE_CHECKING, Any, Callable, Literal
 
 import gymnasium as gym
 from lerobot.datasets.lerobot_dataset import LeRobotDataset
@@ -36,7 +36,7 @@ class LeRobotCollector:
         self,
         env: gym.Env,
         dataset: LeRobotDataset,
-        features: Dict[str, Any],
+        features: dict[str, Any],
         task_name: str,
         control: ControlMode = "human",
         policy: Callable[[Any], Any] | None = None,
@@ -59,7 +59,7 @@ class LeRobotCollector:
             raise RuntimeError("No action space found to sample random actions.")
         return space.sample()
 
-    def _propose_action(self, obs: Any, info: Dict[str, Any], step_idx: int):
+    def _propose_action(self, obs: Any, info: dict[str, Any], step_idx: int):
         if self.control == "human":
             return None  # env pulls human input internally
         if self.control == "random":
@@ -143,7 +143,7 @@ class LeRobotCollector:
         finally:
             self.dataset.finalize()
 
-    def __enter__(self) -> "LeRobotCollector":
+    def __enter__(self) -> LeRobotCollector:
         return self
 
     def __exit__(self, _exc_type, _exc, _tb) -> None:

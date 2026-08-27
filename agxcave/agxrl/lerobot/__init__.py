@@ -3,10 +3,10 @@
 """LeRobot integration utilities for AGX Cave environments."""
 
 __all__ = [
-    "get_features_from_env",  # type: ignore
-    "LeRobotCollector",  # type: ignore
     "AgxCaveRobot",  # type: ignore
     "AgxCaveRobotConfig",  # type: ignore
+    "LeRobotCollector",  # type: ignore
+    "get_features_from_env",  # type: ignore
 ]
 
 

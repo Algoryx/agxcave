@@ -8,7 +8,7 @@ import logging
 import shutil
 import tempfile
 from pathlib import Path
-from typing import Callable, Sequence, Tuple, get_args
+from typing import Callable, Sequence, get_args
 
 import numpy as np
 import pandas as pd
@@ -184,7 +184,7 @@ def _parse_new_action_space_from_task(
     source_action_term: str,
     converted_action_scale: float | Sequence[float] | None,
     converted_action_offset: float | Sequence[float] | None,
-) -> Tuple[
+) -> tuple[
     float | Sequence[float] | None,
     float | Sequence[float] | None,
 ]:
@@ -327,7 +327,7 @@ def _drop_failed_episodes(dataset_root: Path, repo_id: str, failed_episodes: set
 def main() -> None:
     args = parse_args()
     logging.basicConfig(
-        level=getattr(logging, "INFO"),
+        level=logging.INFO,
         format="%(asctime)s | %(levelname)-8s | %(name)s | %(message)s",
         force=True,
     )
