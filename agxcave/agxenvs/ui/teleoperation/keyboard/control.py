@@ -45,15 +45,16 @@ class KeyboardControl(TeleoperationControl):
         close_key_name = get_key_name(CLOSE_KEY) or "Invalid key"
         terminate_key_name = get_key_name(TERMINATE_EPISODE_KEY) or "Invalid key"
         return [
-            (f"Toggle human {'off' if self._human_on else 'on'}", toggle_key_name),
+            (f"Toggle human {'off' if self._is_enabled else 'on'}", toggle_key_name),
             ("Close application", close_key_name),
             ("Terminate episode", terminate_key_name),
         ]
 
     def _on_toggle_enabled(self, event: KeyboardCallback.Data) -> None:
         if event.down:
-            self._human_on = not self._human_on
-            self.reset()  # avoid stale key states
+            self._is_enabled = not self._is_enabled
+            # Avoid stale key states.
+            self.reset()
 
     def _on_close(self, evt) -> None:
         if evt.down:
