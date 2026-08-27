@@ -1,18 +1,25 @@
 from abc import ABC, abstractmethod
-from typing import TYPE_CHECKING, Sequence
+from typing import TYPE_CHECKING, ClassVar, Sequence, override
+
+import agx
 
 from agxcave.agxenvs.managers.action_manager import ActionTerm
+from agxcave.agxenvs.mdp.actions.task_space_actions import TaskSpaceAction
+from agxcave.agxenvs.utils import agx_math
 
 if TYPE_CHECKING:
-    from .mapping_cfg import TeleoperationMappingCfg
+    from .mapping_cfg import MappingCfg, PoseMappingCfg, PositionMappingCfg, ModifierMappingCfg
 
 
-class TeleoperationMapping(ABC):
-    """Base class for teleoperation mapping."""
+class Mapping(ABC):
+    """Base class for mapping inputs to actions."""
 
-    # FIXME: Why can I not use the type hint `cfg: TeleoperationMappingCfg` here?
+    scaling: ClassVar[float] = 1.0
+    """Baseline scale factor used by all mappings."""
+
+    # FIXME: Why can I not use the type hint `cfg: MappingCfg` here?
     def __init__(self, cfg, action: ActionTerm | None = None) -> None:
-        self.cfg: TeleoperationMappingCfg = cfg
+        self.cfg: MappingCfg = cfg
         self._action: ActionTerm | None = action
 
     @abstractmethod
@@ -27,4 +34,196 @@ class TeleoperationMapping(ABC):
     @property
     @abstractmethod
     def info(self) -> str:
+        raise NotImplementedError()
+
+
+class ScalarMapping(Mapping):
+    """Base class for mapping an input to a scalar."""
+
+
+class PositionMapping(Mapping):
+    """Base class for mapping inputs to a task-space position action."""
+
+    # FIXME: Why can I not use the type hint `cfg: PositionMappingCfg` here?
+    def __init__(self, cfg, action: ActionTerm) -> None:
+        super().__init__(cfg, action)
+
+        self.cfg: PositionMappingCfg  # pyright: ignore[reportIncompatibleVariableOverride]
+
+        self._x = self.cfg.x.class_type(self.cfg.x, action)
+        self._y = self.cfg.y.class_type(self.cfg.y, action)
+        self._z = self.cfg.z.class_type(self.cfg.z, action)
+
+        self.reset()
+
+    @override
+    def reset(self) -> None:
+        self._x.reset()
+        self._y.reset()
+        self._z.reset()
+
+    @property
+    @override
+    def values(self) -> Sequence[float]:
+        return (*self._compute_position_action(),)
+
+    @property
+    @override
+    def info(self) -> str:
+        return f"x: {self._x.info}, y: {self._y.info}, z: {self._z.info}"
+
+    def _compute_position_action(self):
+        mapped_position = agx.Vec3(self._x.values[0], self._y.values[0], self._z.values[0])
+
+        assert isinstance(self._action, TaskSpaceAction)
+        if self._action.cfg.use_relative_targets:
+            target_position = mapped_position
+        else:
+            action_scale = self._action.cfg.scale
+            scale = agx.Vec3(*action_scale[:3]) if isinstance(action_scale, tuple) else agx.Vec3(action_scale)
+
+            _, current_position = self._action.get_current_pose_b()
+            current_position = agx.Vec3(
+                current_position.x() / scale.x(), current_position.y() / scale.y(), current_position.z() / scale.z()
+            )
+            target_position = current_position + mapped_position
+
+        return target_position
+
+
+class PoseMapping(Mapping):
+    """Base class for mapping inputs to a task-space pose action."""
+
+    # FIXME: Why can I not use the type hint `cfg: PoseMappingCfg` here?
+    def __init__(self, cfg, action: ActionTerm) -> None:
+        super().__init__(cfg, action)
+
+        self.cfg: PoseMappingCfg  # pyright: ignore[reportIncompatibleVariableOverride]
+
+        self._pos_x = self.cfg.pos_x.class_type(self.cfg.pos_x, action)
+        self._pos_y = self.cfg.pos_y.class_type(self.cfg.pos_y, action)
+        self._pos_z = self.cfg.pos_z.class_type(self.cfg.pos_z, action)
+
+        self._rot_x = self.cfg.rot_x.class_type(self.cfg.rot_x, action)
+        self._rot_y = self.cfg.rot_y.class_type(self.cfg.rot_y, action)
+        self._rot_z = self.cfg.rot_z.class_type(self.cfg.rot_z, action)
+
+        self.reset()
+
+    @override
+    def reset(self) -> None:
+        self._pos_x.reset()
+        self._pos_y.reset()
+        self._pos_z.reset()
+
+        self._rot_x.reset()
+        self._rot_y.reset()
+        self._rot_z.reset()
+
+    @property
+    @override
+    def values(self) -> Sequence[float]:
+        return *self._compute_position_action(), *self._compute_rotation_action()
+
+    @property
+    @override
+    def info(self) -> str:
+        return (
+            f"pos_x: {self._pos_x.info}, pos_y: {self._pos_y.info}, pos_z: {self._pos_z.info}, "
+            f"rot_x: {self._rot_x.info}, rot_y: {self._rot_y.info}, rot_z: {self._rot_z.info}"
+        )
+
+    def _compute_position_action(self):
+        mapped_position = agx.Vec3(self._pos_x.values[0], self._pos_y.values[0], self._pos_z.values[0])
+
+        assert isinstance(self._action, TaskSpaceAction)
+        if self._action.cfg.use_relative_targets:
+            target_position = mapped_position
+        else:
+            action_scale = self._action.cfg.scale
+            scale = agx.Vec3(*action_scale[:3]) if isinstance(action_scale, tuple) else agx.Vec3(action_scale)
+
+            _, current_position = self._action.get_current_pose_b()
+            current_position = agx.Vec3(
+                current_position.x() / scale.x(), current_position.y() / scale.y(), current_position.z() / scale.z()
+            )
+            target_position = current_position + mapped_position
+
+        return target_position
+
+    def _compute_rotation_action(self):
+        mapped_rotation = agx.Vec3(self._rot_x.values[0], self._rot_y.values[0], self._rot_z.values[0])
+
+        assert isinstance(self._action, TaskSpaceAction)
+        if self._action.cfg.use_relative_targets:
+            target_rotation = mapped_rotation
+        else:
+            action_scale = self._action.cfg.scale
+            scale = agx.Vec3(*action_scale[3:]) if isinstance(action_scale, tuple) else agx.Vec3(action_scale)
+
+            # Part 1 of scaling. End result is that only the current rotation is scaled.
+            mapped_rotation = agx.Vec3(
+                mapped_rotation.x() * scale.x(), mapped_rotation.y() * scale.y(), mapped_rotation.z() * scale.z()
+            )
+            mapped_quaternion = agx_math.quat_from_angle_axis(mapped_rotation)
+
+            current_rotation, _ = self._action.get_current_pose_b()
+            target_quaternion = mapped_quaternion * current_rotation
+            target_angle, target_axis = agx_math.angle_axis_from(target_quaternion)
+            target_rotation = target_angle * target_axis
+            # Part 2 of scaling. End result is that only the current rotation is scaled.
+            target_rotation = agx.Vec3(
+                target_rotation.x() / scale.x(), target_rotation.y() / scale.y(), target_rotation.z() / scale.z()
+            )
+
+        return target_rotation
+
+
+class ScaleModifierMapping(Mapping):
+    """Base class for mapping an input to scale all mappings.
+
+    This can be used to increase/decrease the sensitivity of device input, e.g.,
+    pressing a button on a joystick toggles doubling the size of all mappings,
+    temporarily increasing the speed of the joints of a robot arm.
+    """
+
+    def __init__(self, cfg, action: None = None) -> None:
+        super().__init__(cfg, action)
+
+        self.cfg: ModifierMappingCfg  # pyright: ignore[reportIncompatibleVariableOverride]
+
+        self.reset()
+
+    @override
+    def reset(self) -> None:
+        self._is_active = False
+
+    @property
+    @override
+    def values(self) -> Sequence[float]:
+        # Apply scaling.
+        Mapping.scaling = self.cfg.scaling if self._is_active else 1.0
+
+        # Modifiers do not map to actions.
+        return ()
+
+    @property
+    @override
+    def info(self) -> str:
+        match self.cfg.mode:
+            case "hold":
+                return f"Hold: {self._input_name}"
+
+            case "toggle":
+                action = "disable" if self._is_active else "enable"
+                return f"{action}: {self._input_name}"
+
+            case _:
+                raise ValueError(f"Invalid mode: {self.cfg.mode}")
+
+    @property
+    @abstractmethod
+    def _input_name(self) -> str:
+        """Name of the input mapped to the modifier."""
+
         raise NotImplementedError()

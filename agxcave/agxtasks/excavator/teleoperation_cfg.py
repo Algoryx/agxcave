@@ -12,7 +12,7 @@ from agxcave.agxenvs.utils.teleoperation_utils import (
 class KeyboardTeleoperationCfg:
     keyboard_control = KeyboardControlCfg(
         scalar_mappings={
-            "boom_left_hinge_joint": KeyboardControlCfg.ScalarKeyMappingCfg(
+            "boom_left_hinge_joint": KeyboardControlCfg.ScalarMappingCfg(
                 key_increase=agxSDK.GuiEventListener.KEY_F1,
                 key_decrease=agxSDK.GuiEventListener.KEY_F2,
                 doc="'F1'/'F2' for positive/negative",
@@ -20,7 +20,7 @@ class KeyboardTeleoperationCfg:
                 max_value=0.5,
                 min_value=-0.5,
             ),
-            "arm_hinge_joint": KeyboardControlCfg.ScalarKeyMappingCfg(
+            "arm_hinge_joint": KeyboardControlCfg.ScalarMappingCfg(
                 key_increase=agxSDK.GuiEventListener.KEY_F3,
                 key_decrease=agxSDK.GuiEventListener.KEY_F4,
                 doc="'F3'/'F4' for positive/negative",
@@ -28,7 +28,7 @@ class KeyboardTeleoperationCfg:
                 max_value=1.0,
                 min_value=-1.0,
             ),
-            "bucket_curl_hinge_joint": KeyboardControlCfg.ScalarKeyMappingCfg(
+            "bucket_curl_hinge_joint": KeyboardControlCfg.ScalarMappingCfg(
                 key_increase=agxSDK.GuiEventListener.KEY_F5,
                 key_decrease=agxSDK.GuiEventListener.KEY_F6,
                 doc="'F5'/'F6' for positive/negative",
@@ -36,7 +36,7 @@ class KeyboardTeleoperationCfg:
                 max_value=1.0,
                 min_value=-1.0,
             ),
-            "bucket_rot_hinge_joint": KeyboardControlCfg.ScalarKeyMappingCfg(
+            "bucket_rot_hinge_joint": KeyboardControlCfg.ScalarMappingCfg(
                 key_increase=agxSDK.GuiEventListener.KEY_Left,
                 key_decrease=agxSDK.GuiEventListener.KEY_Right,
                 doc="'Left arrow'/'Right arrow' for positive/negative",
@@ -44,7 +44,7 @@ class KeyboardTeleoperationCfg:
                 max_value=1.0,
                 min_value=-1.0,
             ),
-            "bucket_left_tilt_prismatic_joint": KeyboardControlCfg.ScalarKeyMappingCfg(
+            "bucket_left_tilt_prismatic_joint": KeyboardControlCfg.ScalarMappingCfg(
                 key_increase=agxSDK.GuiEventListener.KEY_F7,
                 key_decrease=agxSDK.GuiEventListener.KEY_F8,
                 doc="'F7'/'F8' for positive/negative",
@@ -52,7 +52,7 @@ class KeyboardTeleoperationCfg:
                 max_value=1.0,
                 min_value=-1.0,
             ),
-            "slew_hinge_joint": KeyboardControlCfg.ScalarKeyMappingCfg(
+            "slew_hinge_joint": KeyboardControlCfg.ScalarMappingCfg(
                 key_increase=agxSDK.GuiEventListener.KEY_F9,
                 key_decrease=agxSDK.GuiEventListener.KEY_F10,
                 doc="'F9'/'F10' for positive/negative",

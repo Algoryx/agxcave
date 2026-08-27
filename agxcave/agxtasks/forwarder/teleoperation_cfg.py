@@ -11,7 +11,7 @@ from agxcave.agxenvs.utils.teleoperation_utils import (
 class KeyboardTeleoperationCfg:
     keyboard_control = KeyboardControlCfg(
         scalar_mappings={
-            "speed": KeyboardControlCfg.ScalarKeyMappingCfg(
+            "speed": KeyboardControlCfg.ScalarMappingCfg(
                 key_increase=agxSDK.GuiEventListener.KEY_Up,
                 key_decrease=agxSDK.GuiEventListener.KEY_Down,
                 doc="'Up'/'Down' for positive/negative",
@@ -19,7 +19,7 @@ class KeyboardTeleoperationCfg:
                 max_value=2.0,
                 min_value=-2.0,
             ),
-            "steering": KeyboardControlCfg.ScalarKeyMappingCfg(
+            "steering": KeyboardControlCfg.ScalarMappingCfg(
                 key_increase=agxSDK.GuiEventListener.KEY_Left,
                 key_decrease=agxSDK.GuiEventListener.KEY_Right,
                 doc="'Left'/'Right' for positive/negative",
@@ -27,7 +27,7 @@ class KeyboardTeleoperationCfg:
                 max_value=0.5,
                 min_value=-0.5,
             ),
-            "slew_hinge_joint": KeyboardControlCfg.ScalarKeyMappingCfg(
+            "slew_hinge_joint": KeyboardControlCfg.ScalarMappingCfg(
                 key_increase="1",
                 key_decrease="2",
                 doc="'1'/'2' for positive/negative",
@@ -35,7 +35,7 @@ class KeyboardTeleoperationCfg:
                 max_value=0.6,
                 min_value=-0.6,
             ),
-            "boom_prismatic_joint": KeyboardControlCfg.ScalarKeyMappingCfg(
+            "boom_prismatic_joint": KeyboardControlCfg.ScalarMappingCfg(
                 key_increase="3",
                 key_decrease="4",
                 doc="'3'/'4' for positive/negative",
@@ -43,7 +43,7 @@ class KeyboardTeleoperationCfg:
                 max_value=0.4,
                 min_value=-0.4,
             ),
-            "stick_prismatic_joint": KeyboardControlCfg.ScalarKeyMappingCfg(
+            "stick_prismatic_joint": KeyboardControlCfg.ScalarMappingCfg(
                 key_increase="5",
                 key_decrease="6",
                 doc="'5'/'6' for positive/negative",
@@ -51,7 +51,7 @@ class KeyboardTeleoperationCfg:
                 max_value=0.5,
                 min_value=-0.5,
             ),
-            "extension_prismatic_joint": KeyboardControlCfg.ScalarKeyMappingCfg(
+            "extension_prismatic_joint": KeyboardControlCfg.ScalarMappingCfg(
                 key_increase="7",
                 key_decrease="8",
                 doc="'7'/'8' for positive/negative",
@@ -59,7 +59,7 @@ class KeyboardTeleoperationCfg:
                 max_value=0.8,
                 min_value=-0.8,
             ),
-            "grapple_grip_hinge_joint": KeyboardControlCfg.ScalarKeyMappingCfg(
+            "grapple_grip_hinge_joint": KeyboardControlCfg.ScalarMappingCfg(
                 key_increase=agxSDK.GuiEventListener.KEY_F1,
                 key_decrease=agxSDK.GuiEventListener.KEY_F2,
                 doc="'F1'/'F2' for positive/negative",
@@ -67,7 +67,7 @@ class KeyboardTeleoperationCfg:
                 max_value=0.8,
                 min_value=-0.8,
             ),
-            "grapple_rotate_hinge_joint": KeyboardControlCfg.ScalarKeyMappingCfg(
+            "grapple_rotate_hinge_joint": KeyboardControlCfg.ScalarMappingCfg(
                 key_increase=agxSDK.GuiEventListener.KEY_F3,
                 key_decrease=agxSDK.GuiEventListener.KEY_F4,
                 doc="'F3'/'F4' for positive/negative",

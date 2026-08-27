@@ -11,7 +11,7 @@ from agxcave.agxenvs.ui.teleoperation import KeyboardControlCfg, JoystickControl
 
 if TYPE_CHECKING:
     from agxcave.agxenvs import ManagerBasedEnv
-    from agxcave.agxenvs.ui.teleoperation.control import TeleoperationControl
+    from agxcave.agxenvs.ui.teleoperation import TeleoperationControl
 
 
 class TeleoperationManager(ManagerBase):

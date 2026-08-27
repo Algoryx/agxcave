@@ -7,7 +7,6 @@ import numpy as np
 from ..control import TeleoperationControl
 from . import buttons
 from .buttons import CLOSE_BUTTON, TERMINATE_EPISODE_BUTTON, get_button_names
-from .mapping import JoystickMapping
 
 if TYPE_CHECKING:
     from agxcave.agxenvs.manager_based_env import ManagerBasedEnv
@@ -27,7 +26,7 @@ def _load_pygame():
 
 
 class JoystickControl(TeleoperationControl):
-    """Human control with a joystick using state-based polling."""
+    """Class for teleoperation with a joystick/gamepad."""
 
     @override
     def __init__(self, env: ManagerBasedEnv, cfg: JoystickControlCfg):
@@ -35,19 +34,11 @@ class JoystickControl(TeleoperationControl):
 
         self.cfg: JoystickControlCfg
 
+        # Joystick always enabled.
+        self._is_enabled = True
+
         # Ensure naming convention is propagated.
-        buttons.button_naming_convention = self.cfg.button_naming_convention
-
-    @override
-    def _initialize_impl(self) -> None:
-        pygame = _load_pygame()
-        pygame.init()
-        if pygame.joystick.get_count() == 0:
-            raise RuntimeError("No joystick detected - please connect a controller.")
-        self._human_on = True
-
-        # Ensure joystick info is up-to-date before initialize mappings.
-        pygame.event.pump()
+        buttons.naming_convention = self.cfg.joystick_naming_convention
 
     @override
     def get_action(self) -> np.ndarray:
@@ -59,12 +50,9 @@ class JoystickControl(TeleoperationControl):
                 if evt.button == CLOSE_BUTTON:
                     self._should_close = True
                 elif evt.button == TERMINATE_EPISODE_BUTTON:
-                    self._terminate_episode = True
+                    self._should_terminate_episode = True
 
         return super().get_action()
-
-    def should_terminate_episode(self) -> bool:
-        return self._terminate_episode
 
     @override
     def _get_reserved_info(self) -> Sequence[tuple[str, str]]:
@@ -73,13 +61,3 @@ class JoystickControl(TeleoperationControl):
             ("Close application", button_names[CLOSE_BUTTON]),
             ("Terminate episode", button_names[TERMINATE_EPISODE_BUTTON]),
         ]
-
-    def __str__(self) -> str:
-        return "\n".join(self.get_info())
-
-    @override
-    def _initialize_mappings(self) -> None:
-        super()._initialize_mappings()
-
-        assert all(isinstance(mapping, JoystickMapping) for _, mapping in self._mappings)
-        self._mappings: list[tuple[str, JoystickMapping]]

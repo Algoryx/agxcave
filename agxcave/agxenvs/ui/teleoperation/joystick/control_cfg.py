@@ -1,6 +1,6 @@
 from agxcave.agxenvs.utils.configclass import configclass
 from ..control_cfg import TeleoperationControlCfg
-from .buttons import ButtonNamingConvention
+from .buttons import NamingConvention
 from .control import JoystickControl
 from .mapping_cfg import (
     JoystickPoseMappingCfg,
@@ -19,6 +19,7 @@ class JoystickControlCfg(TeleoperationControlCfg):
 
     class_type: type[JoystickControl] = JoystickControl  # pyright: ignore[reportIncompatibleVariableOverride]
 
+    # Expose mapping configs for easy access.
     PoseMappingCfg = JoystickPoseMappingCfg
     PositionMappingCfg = JoystickPositionMappingCfg
     ScalarAnalogMappingCfg = JoystickScalarAnalogMappingCfg
@@ -26,23 +27,17 @@ class JoystickControlCfg(TeleoperationControlCfg):
     ScalarButtonMappingCfg = JoystickScalarButtonMappingCfg
     ScaleModifierButtonMappingCfg = JoystickScaleModifierButtonMappingCfg
 
-    modifier_mappings: dict[str, JoystickScaleModifierButtonMappingCfg] = {}  # pyright: ignore[reportIncompatibleVariableOverride]
-    pose_mappings: dict[str, JoystickPoseMappingCfg] = {}  # pyright: ignore[reportIncompatibleVariableOverride]
-    position_mappings: dict[str, JoystickPositionMappingCfg] = {}  # pyright: ignore[reportIncompatibleVariableOverride]
-    scalar_mappings: dict[str, JoystickScalarMappingCfg] = {}  # pyright: ignore[reportIncompatibleVariableOverride]
-
-    button_naming_convention: ButtonNamingConvention = "Playstation 5"
+    joystick_naming_convention: NamingConvention = "Playstation 5"
 
     def __post_init__(self):
+        super().__post_init__()
+
         for name, mapping in self.modifier_mappings.items():
             if not isinstance(mapping, JoystickScaleModifierButtonMappingCfg):
-                raise TypeError(f"Joystick mapping {name} is not a modifier mapping.")
-        for name, mapping in self.pose_mappings.items():
-            if not isinstance(mapping, JoystickPoseMappingCfg):
-                raise TypeError(f"Joystick mapping {name} is not a pose mapping.")
-        for name, mapping in self.position_mappings.items():
-            if not isinstance(mapping, JoystickPositionMappingCfg):
-                raise TypeError(f"Joystick mapping {name} is not a position mapping.")
+                raise TypeError(f"Mapping {name} is not a joystick modifier mapping.")
         for name, mapping in self.scalar_mappings.items():
             if not isinstance(mapping, JoystickScalarMappingCfg):
-                raise TypeError(f"Joystick mapping {name} is not a scalar mapping.")
+                raise TypeError(f"Mapping {name} is not a joystick scalar mapping.")
+        for name, mapping in self.task_space_mappings.items():
+            if not any((isinstance(mapping, JoystickPoseMappingCfg), isinstance(mapping, JoystickPositionMappingCfg))):
+                raise TypeError(f"Mapping {name} is not a joystick task-space mapping.")

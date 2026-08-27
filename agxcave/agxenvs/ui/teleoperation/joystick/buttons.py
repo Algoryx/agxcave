@@ -1,8 +1,8 @@
 # Xbox naming convention
 from typing import Literal
 
-ButtonNamingConvention = Literal["Xbox 360", "Xbox Series X", "Playstation 4", "Playstation 5"]
-button_naming_convention: ButtonNamingConvention = "Playstation 5"
+NamingConvention = Literal["Xbox 360", "Xbox Series X", "Playstation 4", "Playstation 5"]
+naming_convention: NamingConvention = "Playstation 5"
 
 A = 0
 B = 1
@@ -73,7 +73,7 @@ def get_button_names():
     }
     playstation_5 = playstation_4 | {SHARE: "Create"}
 
-    match button_naming_convention:
+    match naming_convention:
         case "Xbox 360":
             return xbox_360
 
@@ -87,4 +87,4 @@ def get_button_names():
             return playstation_5
 
         case _:
-            raise ValueError(f"Unknown button naming convention: {button_naming_convention}")
+            raise ValueError(f"Unknown button naming convention: {naming_convention}")

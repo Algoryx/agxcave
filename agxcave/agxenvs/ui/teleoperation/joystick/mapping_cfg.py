@@ -2,10 +2,10 @@ from typing import Literal
 
 from agxcave.agxenvs.utils.configclass import MISSING, configclass
 from ..mapping_cfg import (
-    TeleoperationModifierMappingCfg,
-    TeleoperationPoseMappingCfg,
-    TeleoperationPositionMappingCfg,
-    TeleoperationScalarMappingCfg,
+    ModifierMappingCfg,
+    PoseMappingCfg,
+    PositionMappingCfg,
+    ScalarMappingCfg,
 )
 from .buttons import RESERVED_BUTTONS, get_button_names
 from .mapping import (
@@ -19,7 +19,7 @@ from .mapping import (
 
 
 @configclass
-class JoystickScalarMappingCfg(TeleoperationScalarMappingCfg):
+class JoystickScalarMappingCfg(ScalarMappingCfg):
     """Base config for joystick/gamepad mapping to a scalar."""
 
 
@@ -67,7 +67,7 @@ class JoystickScalarButtonMappingCfg(JoystickScalarMappingCfg):
 
 
 @configclass
-class JoystickPositionMappingCfg(TeleoperationPositionMappingCfg):
+class JoystickPositionMappingCfg(PositionMappingCfg):
     """Configuration for mapping three axes to a position.
 
     Each mapping controls one degree of freedom.
@@ -75,13 +75,21 @@ class JoystickPositionMappingCfg(TeleoperationPositionMappingCfg):
 
     class_type: type[JoystickPositionMapping] = JoystickPositionMapping  # pyright: ignore[reportIncompatibleVariableOverride]
 
-    x: JoystickScalarMappingCfg = MISSING
-    y: JoystickScalarMappingCfg = MISSING
-    z: JoystickScalarMappingCfg = MISSING
+    x: JoystickScalarMappingCfg = MISSING  # pyright: ignore[reportIncompatibleVariableOverride]
+    y: JoystickScalarMappingCfg = MISSING  # pyright: ignore[reportIncompatibleVariableOverride]
+    z: JoystickScalarMappingCfg = MISSING  # pyright: ignore[reportIncompatibleVariableOverride]
+
+    def __post_init__(self):
+        if not isinstance(self.x, JoystickScalarMappingCfg):
+            raise TypeError("Mapping for x is not a joystick scalar mapping.")
+        if not isinstance(self.y, JoystickScalarMappingCfg):
+            raise TypeError("Mapping for y is not a joystick scalar mapping.")
+        if not isinstance(self.z, JoystickScalarMappingCfg):
+            raise TypeError("Mapping for z is not a joystick scalar mapping.")
 
 
 @configclass
-class JoystickPoseMappingCfg(TeleoperationPoseMappingCfg):
+class JoystickPoseMappingCfg(PoseMappingCfg):
     """Configuration for mapping six axes to a pose.
 
     Each mapping controls one degree of freedom.
@@ -89,17 +97,32 @@ class JoystickPoseMappingCfg(TeleoperationPoseMappingCfg):
 
     class_type: type[JoystickPoseMapping] = JoystickPoseMapping  # pyright: ignore[reportIncompatibleVariableOverride]
 
-    pos_x: JoystickScalarMappingCfg = MISSING
-    pos_y: JoystickScalarMappingCfg = MISSING
-    pos_z: JoystickScalarMappingCfg = MISSING
+    pos_x: JoystickScalarMappingCfg = MISSING  # pyright: ignore[reportIncompatibleVariableOverride]
+    pos_y: JoystickScalarMappingCfg = MISSING  # pyright: ignore[reportIncompatibleVariableOverride]
+    pos_z: JoystickScalarMappingCfg = MISSING  # pyright: ignore[reportIncompatibleVariableOverride]
 
-    rot_x: JoystickScalarMappingCfg = MISSING
-    rot_y: JoystickScalarMappingCfg = MISSING
-    rot_z: JoystickScalarMappingCfg = MISSING
+    rot_x: JoystickScalarMappingCfg = MISSING  # pyright: ignore[reportIncompatibleVariableOverride]
+    rot_y: JoystickScalarMappingCfg = MISSING  # pyright: ignore[reportIncompatibleVariableOverride]
+    rot_z: JoystickScalarMappingCfg = MISSING  # pyright: ignore[reportIncompatibleVariableOverride]
+
+    def __post_init__(self):
+        if not isinstance(self.pos_x, JoystickScalarMappingCfg):
+            raise TypeError("Mapping for x-position is not a joystick scalar mapping.")
+        if not isinstance(self.pos_y, JoystickScalarMappingCfg):
+            raise TypeError("Mapping for y-position is not a joystick scalar mapping.")
+        if not isinstance(self.pos_z, JoystickScalarMappingCfg):
+            raise TypeError("Mapping for z-position is not a joystick scalar mapping.")
+
+        if not isinstance(self.rot_x, JoystickScalarMappingCfg):
+            raise TypeError("Mapping for x-rotation is not a joystick scalar mapping.")
+        if not isinstance(self.rot_y, JoystickScalarMappingCfg):
+            raise TypeError("Mapping for y-rotation is not a joystick scalar mapping.")
+        if not isinstance(self.rot_z, JoystickScalarMappingCfg):
+            raise TypeError("Mapping for z-rotation is not a joystick scalar mapping.")
 
 
 @configclass
-class JoystickScaleModifierButtonMappingCfg(TeleoperationModifierMappingCfg):
+class JoystickScaleModifierButtonMappingCfg(ModifierMappingCfg):
     """Configuration for mapping a button to a scale modifier.
 
     The modifier, while active, scales the values of all scalar mappings.
@@ -108,5 +131,3 @@ class JoystickScaleModifierButtonMappingCfg(TeleoperationModifierMappingCfg):
     class_type: type[JoystickScaleModifierButtonMapping] = JoystickScaleModifierButtonMapping  # pyright: ignore[reportIncompatibleVariableOverride]
 
     button: int = MISSING
-    mode: Literal["hold", "toggle"] = MISSING
-    scaling: float = MISSING

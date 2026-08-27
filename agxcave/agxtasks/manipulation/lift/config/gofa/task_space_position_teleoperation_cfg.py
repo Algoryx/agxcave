@@ -12,10 +12,10 @@ GOFA_GRIPPER_JOINT_NAME = GOFA_SCHUNK_EGPC_THIN_FINGER_PAD_CFG.joint_names[-1]
 @configclass
 class KeyboardTeleoperationCfg:
     keyboard_control = KeyboardControlCfg(
-        position_mappings={
+        task_space_mappings={
             "position": KeyboardControlCfg.PositionMappingCfg(
                 doc="Position",
-                x=KeyboardControlCfg.ScalarKeyMappingCfg(
+                x=KeyboardControlCfg.ScalarMappingCfg(
                     key_increase="2",
                     key_decrease="1",
                     doc="'1'/'2' for x-position",
@@ -23,7 +23,7 @@ class KeyboardTeleoperationCfg:
                     max_value=None,
                     min_value=None,
                 ),
-                y=KeyboardControlCfg.ScalarKeyMappingCfg(
+                y=KeyboardControlCfg.ScalarMappingCfg(
                     key_increase="4",
                     key_decrease="3",
                     doc="'3'/'4' for y-position",
@@ -31,7 +31,7 @@ class KeyboardTeleoperationCfg:
                     max_value=None,
                     min_value=None,
                 ),
-                z=KeyboardControlCfg.ScalarKeyMappingCfg(
+                z=KeyboardControlCfg.ScalarMappingCfg(
                     key_increase="6",
                     key_decrease="5",
                     doc="'5'/'6' for z-position",
@@ -42,7 +42,7 @@ class KeyboardTeleoperationCfg:
             ),
         },
         scalar_mappings={
-            GOFA_GRIPPER_JOINT_NAME: KeyboardControlCfg.ScalarKeyMappingCfg(
+            GOFA_GRIPPER_JOINT_NAME: KeyboardControlCfg.ScalarMappingCfg(
                 key_increase="o",
                 key_decrease="p",
                 doc="'o'/'p' to open/close gripper",
@@ -57,7 +57,7 @@ class KeyboardTeleoperationCfg:
 @configclass
 class JoystickTeleoperationCfg:
     joystick_control = JoystickControlCfg(
-        position_mappings={
+        task_space_mappings={
             "position": JoystickControlCfg.PositionMappingCfg(
                 doc="Position",
                 x=JoystickControlCfg.ScalarAnalogMappingCfg(

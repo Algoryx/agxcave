@@ -16,48 +16,49 @@ class KeyboardTeleoperationCfg:
     keyboard_control = KeyboardControlCfg(
         # The mappings are intentionally defined scrambled to ensure they are
         # automatically reordered.
+        # TODO: Extend test to include other types of mappings.
         scalar_mappings={
-            "panda_joint2": KeyboardControlCfg.ScalarKeyMappingCfg(
+            "panda_joint2": KeyboardControlCfg.ScalarMappingCfg(
                 key_increase="3",
                 key_decrease="4",
                 doc="'3'/'4' for joint2",
             ),
-            "panda_joint4": KeyboardControlCfg.ScalarKeyMappingCfg(
+            "panda_joint4": KeyboardControlCfg.ScalarMappingCfg(
                 key_increase="7",
                 key_decrease="8",
                 doc="'7'/'8' for joint4",
             ),
-            "non_existing_joint": KeyboardControlCfg.ScalarKeyMappingCfg(
+            "non_existing_joint": KeyboardControlCfg.ScalarMappingCfg(
                 key_increase="invalid_key",
                 key_decrease="invalid_key",
                 doc="this mapping should be filtered out",
             ),
-            "panda_joint1": KeyboardControlCfg.ScalarKeyMappingCfg(
+            "panda_joint1": KeyboardControlCfg.ScalarMappingCfg(
                 key_increase="1",
                 key_decrease="2",
                 doc="'1'/'2' for joint1",
             ),
-            "panda_joint5": KeyboardControlCfg.ScalarKeyMappingCfg(
+            "panda_joint5": KeyboardControlCfg.ScalarMappingCfg(
                 key_increase=agxSDK.GuiEventListener.KEY_F1,
                 key_decrease=agxSDK.GuiEventListener.KEY_F2,
                 doc="'F1'/'F2' for joint5",
             ),
-            "panda_joint7": KeyboardControlCfg.ScalarKeyMappingCfg(
+            "panda_joint7": KeyboardControlCfg.ScalarMappingCfg(
                 key_increase=agxSDK.GuiEventListener.KEY_F5,
                 key_decrease=agxSDK.GuiEventListener.KEY_F6,
                 doc="'F5'/'F6' for joint7",
             ),
-            "panda_finger_joint1": KeyboardControlCfg.ScalarKeyMappingCfg(
+            "panda_finger_joint1": KeyboardControlCfg.ScalarMappingCfg(
                 key_increase="o",
                 key_decrease="p",
                 doc="'o'/'p' to open/close gripper",
             ),
-            "panda_joint3": KeyboardControlCfg.ScalarKeyMappingCfg(
+            "panda_joint3": KeyboardControlCfg.ScalarMappingCfg(
                 key_increase="5",
                 key_decrease="6",
                 doc="'5'/'6' for joint3",
             ),
-            "panda_joint6": KeyboardControlCfg.ScalarKeyMappingCfg(
+            "panda_joint6": KeyboardControlCfg.ScalarMappingCfg(
                 key_increase=agxSDK.GuiEventListener.KEY_F3,
                 key_decrease=agxSDK.GuiEventListener.KEY_F4,
                 doc="'F3'/'F4' for joint6",
@@ -115,10 +116,14 @@ def test_teleoperation_mapping_ordered_by_action(env_cfg):
 
     env = ManagerBasedEnv(cfg=env_cfg)
     try:
-        keyboard_control_cfg = env.cfg.teleoperation
-        assert isinstance(keyboard_control_cfg, KeyboardControlCfg)
-        # The keyboard control should have sorted mappings by action.
-        keyboard_control = keyboard_control_cfg.class_type(env, keyboard_control_cfg)
+        # The teleoperation and control configs should also be available via the env.
+        env_teleoperation_cfg = env.cfg.teleoperation
+        assert isinstance(env_teleoperation_cfg, KeyboardTeleoperationCfg)
+        env_keyboard_control_cfg = env_teleoperation_cfg.keyboard_control
+        assert isinstance(env_keyboard_control_cfg, KeyboardControlCfg)
+
+        # An instantiated keyboard control should have mappings sorted by action.
+        keyboard_control = env_keyboard_control_cfg.class_type(env, env_keyboard_control_cfg)
         joint_names_from_sorted_mappings = [name for name, _ in keyboard_control._mappings]
 
         # Ensure the extra mapping was filtered out.
