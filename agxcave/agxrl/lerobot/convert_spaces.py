@@ -1,7 +1,8 @@
 """Utilities for transforming actions between action spaces."""
 
 import math
-from typing import Any, Literal, Sequence
+from collections.abc import Sequence
+from typing import Any, Literal
 
 import agx  # type: ignore
 import numpy as np
@@ -13,7 +14,7 @@ from agxcave.agxenvs.mdp.actions.joint_actions import JointPositionAction
 from agxcave.agxenvs.mdp.actions.task_space_actions import TaskSpacePoseAction
 from agxcave.agxenvs.utils import agx_math
 
-InitGuessTypes = Literal["action", "joint_pos", "rel_init_joint_pos", None]
+InitGuessTypes = Literal["action", "joint_pos", "rel_init_joint_pos"] | None
 
 
 def _apply_new_action_term_transform(
@@ -131,6 +132,26 @@ class FromTaskSpaceConverter(TaskSpacePoseAction):
         ee_pose = list(action[:6])
         return ee_pose, extra_action
 
+    def _resolve_extra_action_state(
+        self,
+        action: Sequence[float],
+        state: Sequence[float] | None,
+    ) -> tuple[list[float], list[float]]:
+        extra_action = list(action[6:])
+        if not extra_action:
+            return [], []
+        if state is None:
+            raise ValueError("State is required to convert extra end-effector actions.")
+
+        state_start = len(self.joint_names)
+        state_end = state_start + len(extra_action)
+        if len(state) < state_end:
+            raise ValueError(
+                f"Expected state to contain {state_end} values for {len(self.joint_names)} arm joints "
+                f"and {len(extra_action)} extra action(s), got {len(state)}."
+            )
+        return extra_action, list(state[state_start:state_end])
+
     def compute_pose_error_b(
         self,
         q: Sequence[float],
@@ -215,11 +236,8 @@ class FromTaskSpaceConverter(TaskSpacePoseAction):
     ) -> list[float]:
         current_pos, current_quat = self._get_pose(state)
         rel_pos = np.asarray(action[:3]) - np.asarray(current_pos)
-        if len(action) > 6 and state is not None:
-            n = min(len(state), len(action))
-            rel_extra_action = np.asarray(action[6:n]) - np.asarray(state[6:n])
-        else:
-            rel_extra_action = []
+        extra_action, extra_state = self._resolve_extra_action_state(action, state)
+        rel_extra_action = np.asarray(extra_action) - np.asarray(extra_state)
 
         action_quat = agx_math.quat_from_angle_axis(agx.Vec3(*(float(value) for value in action[3:6])))
         rel_rot_quat = action_quat * current_quat.inverse()
@@ -233,11 +251,8 @@ class FromTaskSpaceConverter(TaskSpacePoseAction):
     ) -> list[float]:
         current_pos, current_quat = self._get_pose(state)
         abs_pos = np.asarray(action[:3]) + np.asarray(current_pos)
-        if len(action) > 6 and state is not None:
-            n = min(len(state), len(action))
-            abs_extra_action = np.asarray(action[6:n]) + np.asarray(state[6:n])
-        else:
-            abs_extra_action = []
+        extra_action, extra_state = self._resolve_extra_action_state(action, state)
+        abs_extra_action = np.asarray(extra_action) + np.asarray(extra_state)
 
         action_quat = agx_math.quat_from_angle_axis(agx.Vec3(*(float(value) for value in action[3:6])))
         rel_rot_quat = action_quat * current_quat
@@ -269,7 +284,7 @@ class FromJointSpaceConverter(JointPositionAction):
                 "Support for forward kinematics transforms on robots with more than one "
                 "kinematic chain is not yet implemented for AgxCaveRobot."
             )
-        return tuple(kinematic_chains.values())[0]
+        return next(iter(kinematic_chains.values()))
 
     def _resolve_extra_joint(self, q: Sequence[float]) -> tuple[list[float], list[float]]:
         chain_dof = len(self.joint_names)

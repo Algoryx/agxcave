@@ -7,7 +7,7 @@ from types import SimpleNamespace
 import numpy as np
 import pytest
 
-pytest.importorskip("agx", reason="AGX Dynamics bindings are required for action-space conversion tests.")
+agx = pytest.importorskip("agx", reason="AGX Dynamics bindings are required for action-space conversion tests.")
 pytest.importorskip("agxSDK", reason="AGX Dynamics bindings are required for action-space conversion tests.")
 
 from agxcave.agxrl.lerobot.agxcave_robot import AgxCaveRobot
@@ -110,7 +110,7 @@ def test_robot_forwards_conversion_and_relative_action_calls_to_processor():
             return [3.0]
 
     robot = object.__new__(AgxCaveRobot)
-    robot._action_space_converter = Processor() # type: ignore
+    robot._action_space_converter = Processor()  # type: ignore
 
     assert robot.convert_action_space([0.1], [0.2], init_guess_type="rel_init_joint_pos") == [1.0]
     assert robot.absolute_to_relative_action([0.1], [0.2]) == [2.0]
@@ -133,7 +133,7 @@ def test_dataset_action_space_and_absolute_relative_round_trips(tmp_path, sim_ct
     arm_joint_names = FRANKA_PANDA_CFG.joint_names[:7]
     joint_to_ee = FromJointSpaceConverter(
         JointPositionActionCfg(asset_name="robot", joint_names=arm_joint_names),
-        env, # type: ignore
+        env,  # type: ignore
     )
     ee_to_joint = FromTaskSpaceConverter(
         TaskSpacePoseActionCfg(
@@ -142,7 +142,7 @@ def test_dataset_action_space_and_absolute_relative_round_trips(tmp_path, sim_ct
             scale=1.0,
             use_relative_targets=False,
         ),
-        env, # type: ignore
+        env,  # type: ignore
     )
 
     joint_actions = np.asarray(
@@ -210,6 +210,37 @@ def test_dataset_action_space_and_absolute_relative_round_trips(tmp_path, sim_ct
     ee_relative_action = ee_to_joint.absolute_to_relative_action(ee_actions[1], joint_actions[0])
     ee_absolute_action = ee_to_joint.relative_to_absolute_action(ee_relative_action, joint_actions[0])
     np.testing.assert_allclose(ee_absolute_action, ee_actions[1], atol=2e-5)
+
+
+@pytest.mark.parametrize(
+    ("arm_dof", "gripper_state"),
+    [
+        (7, 0.2),  # Franka
+        (6, 0.1),  # GoFa
+    ],
+)
+def test_ee_absolute_relative_round_trip_aligns_extra_action_after_arm_state(arm_dof, gripper_state):
+    converter = object.__new__(FromTaskSpaceConverter)
+    converter._joint_names = tuple(f"joint_{index}" for index in range(arm_dof))
+    converter._get_pose = lambda state: (agx.Vec3(), agx.Quat())
+    absolute_action = [0.1, 0.2, 0.3, 0.0, 0.0, 0.0, 0.6]
+    state = [float(index + 1) for index in range(arm_dof)] + [gripper_state]
+
+    relative_action = converter.absolute_to_relative_action(absolute_action, state)
+    round_tripped_action = converter.relative_to_absolute_action(relative_action, state)
+
+    assert relative_action[6] == pytest.approx(0.6 - gripper_state)
+    np.testing.assert_allclose(round_tripped_action, absolute_action, atol=1e-6)
+
+
+@pytest.mark.parametrize("state", [None, [0.0] * 7])
+def test_ee_extra_action_conversion_requires_matching_extra_state(state):
+    converter = object.__new__(FromTaskSpaceConverter)
+    converter._joint_names = tuple(f"joint_{index}" for index in range(7))
+    converter._get_pose = lambda state: (agx.Vec3(), agx.Quat())
+
+    with pytest.raises(ValueError, match="State is required|Expected state to contain"):
+        converter.absolute_to_relative_action([0.0] * 7, state)
 
 
 def test_convert_action_prefers_previous_converted_action_within_episode():
