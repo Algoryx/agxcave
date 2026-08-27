@@ -1,14 +1,47 @@
+import pytest
 from dataclasses import fields
 
-import pytest
-
 import agxSDK
+import torch
 
+from agxcave.agxenvs.assets.Franka.franka import FRANKA_PANDA_CFG
+from agxcave.agxenvs.assets.articulation_cfg import ArticulationCfg
 from agxcave.agxenvs.manager_based_env import ManagerBasedEnv
-from agxcave.agxenvs.mdp.actions.actions_cfg import BinaryJointActionCfg, JointActionCfg
+from agxcave.agxenvs.manager_based_env_cfg import ManagerBasedEnvCfg, TerminationsCfg
+from agxcave.agxenvs.managers.manager_term_cfg import ActionTermCfg, TerminationTermCfg
+from agxcave.agxenvs.mdp.actions.actions_cfg import (
+    BinaryJointActionCfg,
+    BinaryJointPositionActionCfg,
+    JointActionCfg,
+    JointPositionActionCfg,
+)
+from agxcave.agxenvs.scene.interactive_scene_cfg import InteractiveSceneCfg
+from agxcave.agxenvs.sim.simulation_cfg import SimulationCfg
 from agxcave.agxenvs.ui.teleoperation import JoystickControlCfg, KeyboardControlCfg, TeleoperationControlCfg
-from agxcave.agxenvs.utils.configclass import configclass
-from agxcave.agxtasks.manipulation.lift.config.franka.joint_position_env_cfg import FrankaCubeLiftEnvCfg
+from agxcave.agxenvs.utils.configclass import MISSING, configclass
+from agxcave.agxtasks.manipulation.lift.config.franka.joint_position_env_cfg import (
+    FRANKA_ARM_DEFAULTS,
+    FRANKA_ARM_JOINTS,
+)
+
+
+@configclass
+class SceneCfg(InteractiveSceneCfg):
+    robot: ArticulationCfg = MISSING
+
+
+@configclass
+class ObservationsCfg: ...
+
+
+@configclass
+class RewardsCfg: ...
+
+
+@configclass
+class ActionsCfg:
+    arm_action: ActionTermCfg = MISSING
+    gripper_action: BinaryJointPositionActionCfg = MISSING
 
 
 @configclass
@@ -212,37 +245,55 @@ class UnorderedJoystickTeleoperationCfg:
 
 
 @pytest.fixture()
-def env_cfg() -> FrankaCubeLiftEnvCfg:
-    cfg = FrankaCubeLiftEnvCfg()
-    cfg.sim.headless = True
-    cfg.sim.render_interval = 0
-
-    return cfg
+def env_cfg() -> ManagerBasedEnvCfg:
+    return ManagerBasedEnvCfg(
+        sim=SimulationCfg(headless=True, render_interval=0),
+        decimation=1,
+        scene=SceneCfg(robot=FRANKA_PANDA_CFG),
+        observations=ObservationsCfg(),
+        rewards=RewardsCfg(),
+        actions=ActionsCfg(
+            arm_action=JointPositionActionCfg(
+                asset_name="robot",
+                joint_names=FRANKA_ARM_JOINTS,
+                scale=0.5,
+                offset=FRANKA_ARM_DEFAULTS,
+                action_bounds=(-100, 100),
+            ),
+            gripper_action=BinaryJointPositionActionCfg(
+                asset_name="robot",
+                joint_names=("panda_finger_joint1",),
+                open_command={"panda_finger_joint1": 0.04},
+                close_command={"panda_finger_joint1": 0.0},
+            ),
+        ),
+        terminations=TerminationsCfg(max_steps=TerminationTermCfg(func=lambda: torch.empty(0))),
+    )
 
 
 @pytest.fixture()
-def ordered_keyboard_env_cfg(env_cfg) -> FrankaCubeLiftEnvCfg:
+def ordered_keyboard_env_cfg(env_cfg) -> ManagerBasedEnvCfg:
     env_cfg.teleoperation = OrderedKeyboardTeleoperationCfg()
 
     return env_cfg
 
 
 @pytest.fixture()
-def ordered_joystick_env_cfg(env_cfg) -> FrankaCubeLiftEnvCfg:
+def ordered_joystick_env_cfg(env_cfg) -> ManagerBasedEnvCfg:
     env_cfg.teleoperation = OrderedJoystickTeleoperationCfg()
 
     return env_cfg
 
 
 @pytest.fixture()
-def unordered_keyboard_env_cfg(env_cfg) -> FrankaCubeLiftEnvCfg:
+def unordered_keyboard_env_cfg(env_cfg) -> ManagerBasedEnvCfg:
     env_cfg.teleoperation = UnorderedKeyboardTeleoperationCfg()
 
     return env_cfg
 
 
 @pytest.fixture()
-def unordered_joystick_env_cfg(env_cfg) -> FrankaCubeLiftEnvCfg:
+def unordered_joystick_env_cfg(env_cfg) -> ManagerBasedEnvCfg:
     env_cfg.teleoperation = UnorderedJoystickTeleoperationCfg()
 
     return env_cfg
@@ -435,6 +486,3 @@ def test_joystick_mapping_ordered_by_action(unordered_joystick_env_cfg):
         )
     finally:
         env.close()
-
-
-# TODO: Add tests to test all inheritances: check all class_type and cfg types.
