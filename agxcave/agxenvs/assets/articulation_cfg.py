@@ -1,4 +1,4 @@
-from agxcave.agxenvs.assets.openplx_cfg import OpenPLXArticulationCfg
+from agxcave.agxenvs.assets.openplx_load_cfg import OpenPLXArticulationCfg
 from agxcave.agxenvs.control.controllers import JointControllerBaseCfg
 from agxcave.agxenvs.relaxation_cfg import RelaxationCfg
 from agxcave.agxenvs.utils.configclass import MISSING, configclass

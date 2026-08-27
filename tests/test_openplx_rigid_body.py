@@ -5,7 +5,7 @@ import pytest
 agx = pytest.importorskip("agx", reason="AGX Dynamics bindings are required for OpenPLX asset tests.")
 
 from agxcave.agxenvs.assets import OpenPlxRigidBody, OpenPlxRigidBodyCfg  # noqa: E402
-from agxcave.agxenvs.assets.openplx_cfg import OpenPLXLoadCfg  # noqa: E402
+from agxcave.agxenvs.assets.openplx_load_cfg import OpenPLXLoadCfg  # noqa: E402
 
 OPENPLX_TEST_DATA = Path(__file__).parent / "data/openplx"
 

@@ -11,13 +11,14 @@ import agxVehicle
 import agxPowerLine
 import agxOpenPLX
 
-from agxPythonModules.utils.environment import simulation, root, application
+from agxPythonModules.utils.environment import simulation
 from agxcave.agxenvs.assets.asset_base import AssetBase
 from agxcave.agxenvs.relaxation_cfg import RelaxedBodyCfg
 from agxcave.agxenvs.relaxation import ResetRelaxationStatus, velocity_status_for_bodies
 from agxcave.agxenvs.control import JointInterface
 
 from .kinematic_chain import KinematicChain
+from .openplx_load import OpenPLXArticulation
 
 if TYPE_CHECKING:
     from .articulation_cfg import ArticulationCfg
@@ -54,15 +55,9 @@ class Articulation(AssetBase):
         self._register_asset_file_paths()  # Let's agx find textures in added path
 
         # Load OpenPLX scene
-        opt_params = (
-            agxOpenPLX.OptParams()
-            .withModelName(cfg.model_name)
-            .withSignalQueues()
-            .withBundlePaths(tuple(str(path) for path in cfg.plx_cfg.additional_bundle_paths))
-        )
-
-        self._openplx_result = application().loadOpenPlxFile(str(cfg.plx_cfg.model_path), root(), opt_params)
-        self._assembly = self._openplx_result.assembly().get()  # type: ignore
+        openplx_load = OpenPLXArticulation(cfg.plx_cfg, cfg.model_name)
+        self._openplx_result = openplx_load.openplx_result
+        self._assembly = openplx_load.assembly
 
         # Joint interface handles all the actuated joints and their signals
         self.joint_interface = JointInterface(self)

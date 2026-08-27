@@ -2,7 +2,7 @@ from pathlib import Path
 from typing import Literal
 
 from agxcave.agxenvs.assets import ArticulationCfg, KinematicChainCfg
-from agxcave.agxenvs.assets.openplx_cfg import OpenPLXArticulationCfg, RoboticsReadMode
+from agxcave.agxenvs.assets.openplx_load_cfg import OpenPLXArticulationCfg, RoboticsReadMode
 from agxcave.agxenvs.control.controllers import ImplicitJointControllerCfg
 
 GoFaWithGripperControlModels = Literal[

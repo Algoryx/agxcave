@@ -7,7 +7,7 @@ from agxcave.agxenvs.assets.KomatsuExcavator.komatsu_excavator import (
     KomatsuExcavator,
     create_track_friction_model,
 )
-from agxcave.agxenvs.assets.openplx_cfg import OpenPLXArticulationCfg
+from agxcave.agxenvs.assets.openplx_load_cfg import OpenPLXArticulationCfg
 from agxcave.agxenvs.common import ViewerCfg
 from agxcave.agxenvs.control.controllers import (
     DelayedImplicitJointControllerCfg,

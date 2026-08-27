@@ -6,7 +6,7 @@ from typing import ClassVar, Literal
 import agxcave.agxenvs.scene.materials.contact_material_cfg as cm_cfg
 from agxcave.agxenvs.assets import ArticulationCfg
 from agxcave.agxenvs.assets.KomatsuForwarder.forwarder_895 import Forwarder895
-from agxcave.agxenvs.assets.openplx_cfg import OpenPLXArticulationCfg
+from agxcave.agxenvs.assets.openplx_load_cfg import OpenPLXArticulationCfg
 from agxcave.agxenvs.utils.configclass import configclass
 
 # Add when we create other OpenPLX models

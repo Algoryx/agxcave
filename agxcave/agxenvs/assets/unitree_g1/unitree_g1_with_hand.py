@@ -2,7 +2,7 @@ from pathlib import Path
 from typing import Literal
 
 from agxcave.agxenvs.assets import ArticulationCfg
-from agxcave.agxenvs.assets.openplx_cfg import OpenPLXArticulationCfg, Physics3DReadMode
+from agxcave.agxenvs.assets.openplx_load_cfg import OpenPLXArticulationCfg, Physics3DReadMode
 from agxcave.agxenvs.control.controllers import ImplicitJointControllerCfg
 
 from .unitree_g1_common import UNITREE_G1_BODY_CONTROLLERS, UNITREE_G1_BODY_JOINT_POSITIONS

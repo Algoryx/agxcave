@@ -7,7 +7,7 @@ import agx
 import agxSDK
 
 from agxcave.agxenvs.control.joint import Joint, JointType, AGXConstraints, Affine, AGXActuator
-from agxcave.agxenvs.assets.openplx_cfg import BundleReadMode, RoboticsReadMode
+from agxcave.agxenvs.assets.openplx_load_cfg import BundleReadMode, RoboticsReadMode
 
 if TYPE_CHECKING:
     from agxcave.agxenvs.assets import Articulation, ArticulationCfg

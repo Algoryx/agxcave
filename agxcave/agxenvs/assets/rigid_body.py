@@ -5,17 +5,17 @@ from typing import TYPE_CHECKING
 
 import agx
 import agxCollide
-import agxOpenPLX
 import agxOSG
 import agxSDK
 import agxUtil
-from agxPythonModules.utils.environment import application, root, simulation
+from agxPythonModules.utils.environment import root, simulation
 
 from agxcave.agxenvs.assets.asset_base import AssetBase
 from agxcave.agxenvs.relaxation import ResetRelaxationStatus, velocity_status_for_bodies
 from agxcave.agxenvs.relaxation_cfg import RelaxedBodyCfg
 from agxcave.agxenvs.scene.materials.material import apply_material
 from agxcave.agxenvs.utils.configclass import MISSING
+from .openplx_load import OpenPLXLoad
 
 if TYPE_CHECKING:
     from .rigid_body_cfg import (
@@ -172,17 +172,7 @@ class OpenPlxRigidBody(RigidBody):
             return bodies
 
         cfg = self.cfg
-        options = (
-            agxOpenPLX.OptParams()
-            .withModelName(cfg.model_name)
-            .withBundlePaths(tuple(str(path) for path in cfg.plx_cfg.additional_bundle_paths))
-        )
-        openplx_result = application().loadOpenPlxFile(
-            str(cfg.plx_cfg.model_path),
-            root(),
-            options,
-        )
-        assembly = openplx_result.assembly().get()
+        assembly = OpenPLXLoad(cfg.plx_cfg, cfg.model_name).assembly
 
         # Make sure there is exactly one rigidbody in the model
         bodies = collect_bodies(assembly)

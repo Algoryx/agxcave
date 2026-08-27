@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from typing import Literal
 
-from agxcave.agxenvs.assets.openplx_cfg import OpenPLXLoadCfg
+from agxcave.agxenvs.assets.openplx_load_cfg import OpenPLXLoadCfg
 from agxcave.agxenvs.utils.configclass import MISSING, configclass
 
 from .asset_cfg import AssetBaseCfg
