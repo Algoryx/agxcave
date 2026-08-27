@@ -4,7 +4,6 @@ from typing import TYPE_CHECKING, Sequence, override
 
 import numpy as np
 
-from agxcave.agxenvs.managers.action_manager import ActionTerm
 from ..mapping import Mapping, PoseMapping, PositionMapping, ScalarMapping, ScaleModifierMapping
 from .buttons import get_button_names
 
@@ -52,10 +51,11 @@ class JoystickMappingMixin:
 
 
 class JoystickScalarAnalogMapping(JoystickMappingMixin, ScalarMapping):
-    def __init__(self, cfg: JoystickScalarAnalogMappingCfg, action: ActionTerm) -> None:
-        super().__init__(cfg, action)
+    cfg: JoystickScalarAnalogMappingCfg  # pyright: ignore[reportIncompatibleVariableOverride]
 
-        self.cfg: JoystickScalarAnalogMappingCfg  # pyright: ignore[reportIncompatibleVariableOverride]
+    @override
+    def _initialize_impl(self) -> None:
+        super()._initialize_impl()
 
         # XXX: Identify trigger by resting position. Assumes trigger is not held on start.
         self._is_trigger = self._joystick.get_axis(self.cfg.axis_id) < -0.9
@@ -88,10 +88,10 @@ class JoystickScalarAnalogMapping(JoystickMappingMixin, ScalarMapping):
 
 
 class JoystickScalarHatMapping(JoystickMappingMixin, ScalarMapping):
-    def __init__(self, cfg: JoystickScalarHatMappingCfg, action: ActionTerm) -> None:
-        super().__init__(cfg, action)
+    cfg: JoystickScalarHatMappingCfg  # pyright: ignore[reportIncompatibleVariableOverride]
 
-        self.cfg: JoystickScalarHatMappingCfg  # pyright: ignore[reportIncompatibleVariableOverride]
+    def _initialize_impl(self) -> None:
+        super()._initialize_impl()
 
         self._hat_index = 0 if self.cfg.hat_axis == "x" else 1
 
@@ -114,12 +114,7 @@ class JoystickScalarHatMapping(JoystickMappingMixin, ScalarMapping):
 
 
 class JoystickScalarButtonMapping(JoystickMappingMixin, ScalarMapping):
-    def __init__(self, cfg: JoystickScalarButtonMappingCfg, action: ActionTerm) -> None:
-        super().__init__(cfg, action)
-
-        self.cfg: JoystickScalarButtonMappingCfg  # pyright: ignore[reportIncompatibleVariableOverride]
-
-        self.reset()
+    cfg: JoystickScalarButtonMappingCfg  # pyright: ignore[reportIncompatibleVariableOverride]
 
     @override
     def reset(self) -> None:
@@ -164,10 +159,10 @@ class JoystickPoseMapping(JoystickMappingMixin, PoseMapping): ...
 
 
 class JoystickScaleModifierButtonMapping(JoystickMappingMixin, ScaleModifierMapping):
-    def __init__(self, cfg: JoystickScaleModifierButtonMappingCfg, action: None = None) -> None:
-        super().__init__(cfg, action)
+    cfg: JoystickScaleModifierButtonMappingCfg  # pyright: ignore[reportIncompatibleVariableOverride]
 
-        self.cfg: JoystickScaleModifierButtonMappingCfg  # pyright: ignore[reportIncompatibleVariableOverride]
+    def _initialize_impl(self) -> None:
+        super()._initialize_impl()
 
         self._button_name = str(get_button_names().get(self.cfg.button) or self.cfg.button)
 

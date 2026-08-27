@@ -1,13 +1,11 @@
 from __future__ import annotations
 
-from abc import abstractmethod
 import math
 from typing import TYPE_CHECKING, Sequence, override
 
 import numpy as np
 from agxPythonModules.utils.callbacks import KeyboardCallback
 
-from agxcave.agxenvs.managers.action_manager import ActionTerm
 from ..mapping import Mapping, PoseMapping, PositionMapping, ScalarMapping, ScaleModifierMapping
 from .keys import get_key_name
 
@@ -18,26 +16,12 @@ if TYPE_CHECKING:
     )
 
 
-class KeyboardMappingMixin:
-    """Mixin for keyboard mapping.
+class KeyboardScalarKeyMapping(ScalarMapping):
+    cfg: KeyboardScalarMappingCfg  # pyright: ignore[reportIncompatibleVariableOverride]
 
-    Inherit from this before other teleoperation classes.
-    """
-
-    def __init__(self, *args, **kwargs) -> None:
-        # Pass along arguments to other inherited classes.
-        super().__init__(*args, **kwargs)
-
-    @abstractmethod
-    def bind_keys(self, mapping_name: str) -> None:
-        raise NotImplementedError()
-
-
-class KeyboardScalarKeyMapping(KeyboardMappingMixin, ScalarMapping):
-    def __init__(self, cfg: KeyboardScalarMappingCfg, action: ActionTerm) -> None:
-        super().__init__(cfg, action)
-
-        self.cfg: KeyboardScalarMappingCfg  # pyright: ignore[reportIncompatibleVariableOverride]
+    @override
+    def _initialize_impl(self) -> None:
+        super()._initialize_impl()
 
         self._key_increase_name = get_key_name(self.cfg.key_increase)
         self._key_decrease_name = get_key_name(self.cfg.key_decrease)
@@ -46,31 +30,12 @@ class KeyboardScalarKeyMapping(KeyboardMappingMixin, ScalarMapping):
         if self._key_decrease_name is None:
             raise ValueError(f"Cannot assign unknown key {self.cfg.key_decrease} as decrease key")
 
-        self.reset()
+        self._bind_keys()
 
     @override
     def reset(self) -> None:
         self._value = 0.0
         self._was_pressed = False
-
-    @override
-    def bind_keys(self, mapping_name: str) -> None:
-        def increase_callback(event: KeyboardCallback.Data):
-            self._update(event, should_increase=True)
-
-        def decrease_callback(event: KeyboardCallback.Data):
-            self._update(event, should_increase=False)
-
-        KeyboardCallback.bind(
-            name=f"keyboard_{mapping_name}_increase",
-            key=self.cfg.key_increase,
-            callback=increase_callback,
-        )
-        KeyboardCallback.bind(
-            name=f"keyboard_{mapping_name}_decrease",
-            key=self.cfg.key_decrease,
-            callback=decrease_callback,
-        )
 
     @property
     @override
@@ -81,6 +46,24 @@ class KeyboardScalarKeyMapping(KeyboardMappingMixin, ScalarMapping):
     @override
     def info(self) -> str:
         return f"{self._key_decrease_name}/{self._key_increase_name}"
+
+    def _bind_keys(self) -> None:
+        def increase_callback(event: KeyboardCallback.Data):
+            self._update(event, should_increase=True)
+
+        def decrease_callback(event: KeyboardCallback.Data):
+            self._update(event, should_increase=False)
+
+        KeyboardCallback.bind(
+            name=f"keyboard_{self.name}_increase",
+            key=self.cfg.key_increase,
+            callback=increase_callback,
+        )
+        KeyboardCallback.bind(
+            name=f"keyboard_{self.name}_decrease",
+            key=self.cfg.key_decrease,
+            callback=decrease_callback,
+        )
 
     def _update(self, event: KeyboardCallback.Data, should_increase: bool) -> None:
         if event.down:
@@ -96,45 +79,25 @@ class KeyboardScalarKeyMapping(KeyboardMappingMixin, ScalarMapping):
             self._was_pressed = False
 
 
-class KeyboardPositionMapping(KeyboardMappingMixin, PositionMapping):
+class KeyboardPositionMapping(PositionMapping): ...
+
+
+class KeyboardPoseMapping(PoseMapping): ...
+
+
+class KeyboardScaleModifierKeyMapping(ScaleModifierMapping):
+    cfg: KeyboardScaleModifierMappingCfg  # pyright: ignore[reportIncompatibleVariableOverride]
+
     @override
-    def bind_keys(self, mapping_name: str) -> None:
-        assert isinstance(self._x, KeyboardMappingMixin)
-        assert isinstance(self._y, KeyboardMappingMixin)
-        assert isinstance(self._z, KeyboardMappingMixin)
-        self._x.bind_keys(f"{mapping_name}_x")
-        self._y.bind_keys(f"{mapping_name}_y")
-        self._z.bind_keys(f"{mapping_name}_z")
-
-
-class KeyboardPoseMapping(KeyboardMappingMixin, PoseMapping):
-    @override
-    def bind_keys(self, mapping_name: str) -> None:
-        assert isinstance(self._pos_x, KeyboardMappingMixin)
-        assert isinstance(self._pos_y, KeyboardMappingMixin)
-        assert isinstance(self._pos_z, KeyboardMappingMixin)
-        self._pos_x.bind_keys(f"{mapping_name}_pos_x")
-        self._pos_y.bind_keys(f"{mapping_name}_pos_y")
-        self._pos_z.bind_keys(f"{mapping_name}_pos_z")
-
-        assert isinstance(self._rot_x, KeyboardMappingMixin)
-        assert isinstance(self._rot_y, KeyboardMappingMixin)
-        assert isinstance(self._rot_z, KeyboardMappingMixin)
-        self._rot_x.bind_keys(f"{mapping_name}_rot_x")
-        self._rot_y.bind_keys(f"{mapping_name}_rot_y")
-        self._rot_z.bind_keys(f"{mapping_name}_rot_z")
-
-
-class KeyboardScaleModifierKeyMapping(KeyboardMappingMixin, ScaleModifierMapping):
-    def __init__(self, cfg: KeyboardScaleModifierMappingCfg, action: None = None) -> None:
-        super().__init__(cfg, action)
-
-        self.cfg: KeyboardScaleModifierMappingCfg  # pyright: ignore[reportIncompatibleVariableOverride]
+    def _initialize_impl(self) -> None:
+        super()._initialize_impl()
 
         key_name = get_key_name(self.cfg.key)
         if key_name is None:
             raise ValueError(f"Cannot assign unknown key {self.cfg.key} as modifier key")
         self._key_name = key_name
+
+        self._bind_keys()
 
     @override
     def reset(self) -> None:
@@ -142,18 +105,17 @@ class KeyboardScaleModifierKeyMapping(KeyboardMappingMixin, ScaleModifierMapping
 
         self._was_pressed = False
 
-    @override
-    def bind_keys(self, mapping_name: str) -> None:
-        KeyboardCallback.bind(
-            name=f"keyboard_{mapping_name}_increase",
-            key=self.cfg.key,
-            callback=self._update,
-        )
-
     @property
     @override
     def _input_name(self) -> str:
         return self._key_name
+
+    def _bind_keys(self) -> None:
+        KeyboardCallback.bind(
+            name=f"keyboard_{self.name}_increase",
+            key=self.cfg.key,
+            callback=self._update,
+        )
 
     def _update(self, event: KeyboardCallback.Data) -> None:
         """Updates the state of the modifier."""

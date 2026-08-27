@@ -97,7 +97,7 @@ class TeleoperationControl(ABC):
 
         # Modifiers have no corresponding action, and therefore no sort order.
         for name, mapping_cfg in self.cfg.modifier_mappings.items():
-            mapping = mapping_cfg.class_type(mapping_cfg)
+            mapping = mapping_cfg.class_type(mapping_cfg, name)
             sorted_mappings.append((name, mapping))
 
         for action_term_name, action_term in zip(action_term_names, action_terms):
@@ -109,7 +109,7 @@ class TeleoperationControl(ABC):
                     mapping_cfg = self.cfg.scalar_mappings.get(action_name)
                     if mapping_cfg is None:
                         raise RuntimeError(f"No joystick teleoperation specified for {action_term_name}.{action_name}")
-                    mapping = mapping_cfg.class_type(mapping_cfg, action_term)
+                    mapping = mapping_cfg.class_type(mapping_cfg, action_name, action_term)
                     if mapping is None:
                         raise RuntimeError(f"No teleoperation specified for {action_term_name}.{action_name}")
                     sorted_mappings.append((action_name, mapping))
@@ -143,7 +143,7 @@ class TeleoperationControl(ABC):
                 if name_and_mapping_cfg is None:
                     raise RuntimeError(f"Missing teleoperation mapping for {action_term_name}")
                 name, mapping_cfg = name_and_mapping_cfg
-                mapping = mapping_cfg.class_type(mapping_cfg, action_term)
+                mapping = mapping_cfg.class_type(mapping_cfg, name, action_term)
                 sorted_mappings.append((name, mapping))
 
         self._mappings = sorted_mappings

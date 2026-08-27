@@ -5,7 +5,6 @@ from agxPythonModules.utils.callbacks import KeyboardCallback
 
 from ..control import TeleoperationControl
 from .keys import CLOSE_KEY, TERMINATE_EPISODE_KEY, TOGGLE_ENABLED_KEY, get_key_name
-from .mapping import KeyboardMappingMixin
 
 if TYPE_CHECKING:
     from agxcave.agxenvs.manager_based_env import ManagerBasedEnv
@@ -23,11 +22,6 @@ class KeyboardControl(TeleoperationControl):
     @override
     def _initialize_mappings(self) -> None:
         super()._initialize_mappings()
-
-        # Register callbacks for mapped keys.
-        for name, mapping in self._mappings:
-            assert isinstance(mapping, KeyboardMappingMixin)
-            mapping.bind_keys(mapping_name=name)
 
         # Register callbacks for reserved keys.
         KeyboardCallback.bind(

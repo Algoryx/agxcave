@@ -18,9 +18,22 @@ class Mapping(ABC):
     """Baseline scale factor used by all mappings."""
 
     # FIXME: Why can I not use the type hint `cfg: MappingCfg` here?
-    def __init__(self, cfg, action: ActionTerm | None = None) -> None:
+    def __init__(self, cfg, name: str, action: ActionTerm | None = None) -> None:
         self.cfg: MappingCfg = cfg
+        self.name = name
         self._action: ActionTerm | None = action
+
+        self._initialize_impl()
+        self.reset()
+
+    def _initialize_impl(self) -> None:
+        """Initializes mapping.
+
+        The use of a separate initialize function allows subclasses to override
+        it and initialize before reset() is called from the base class __init__().
+        """
+
+        return
 
     @abstractmethod
     def reset(self) -> None:
@@ -44,17 +57,13 @@ class ScalarMapping(Mapping):
 class PositionMapping(Mapping):
     """Base class for mapping inputs to a task-space position action."""
 
-    # FIXME: Why can I not use the type hint `cfg: PositionMappingCfg` here?
-    def __init__(self, cfg, action: ActionTerm) -> None:
-        super().__init__(cfg, action)
-
+    @override
+    def _initialize_impl(self) -> None:
         self.cfg: PositionMappingCfg  # pyright: ignore[reportIncompatibleVariableOverride]
 
-        self._x = self.cfg.x.class_type(self.cfg.x, action)
-        self._y = self.cfg.y.class_type(self.cfg.y, action)
-        self._z = self.cfg.z.class_type(self.cfg.z, action)
-
-        self.reset()
+        self._x = self.cfg.x.class_type(self.cfg.x, f"{self.name}_x", self._action)
+        self._y = self.cfg.y.class_type(self.cfg.y, f"{self.name}_y", self._action)
+        self._z = self.cfg.z.class_type(self.cfg.z, f"{self.name}_z", self._action)
 
     @override
     def reset(self) -> None:
@@ -94,21 +103,17 @@ class PositionMapping(Mapping):
 class PoseMapping(Mapping):
     """Base class for mapping inputs to a task-space pose action."""
 
-    # FIXME: Why can I not use the type hint `cfg: PoseMappingCfg` here?
-    def __init__(self, cfg, action: ActionTerm) -> None:
-        super().__init__(cfg, action)
-
+    @override
+    def _initialize_impl(self) -> None:
         self.cfg: PoseMappingCfg  # pyright: ignore[reportIncompatibleVariableOverride]
 
-        self._pos_x = self.cfg.pos_x.class_type(self.cfg.pos_x, action)
-        self._pos_y = self.cfg.pos_y.class_type(self.cfg.pos_y, action)
-        self._pos_z = self.cfg.pos_z.class_type(self.cfg.pos_z, action)
+        self._pos_x = self.cfg.pos_x.class_type(self.cfg.pos_x, f"{self.name}_pos_x", self._action)
+        self._pos_y = self.cfg.pos_y.class_type(self.cfg.pos_y, f"{self.name}_pos_y", self._action)
+        self._pos_z = self.cfg.pos_z.class_type(self.cfg.pos_z, f"{self.name}_pos_z", self._action)
 
-        self._rot_x = self.cfg.rot_x.class_type(self.cfg.rot_x, action)
-        self._rot_y = self.cfg.rot_y.class_type(self.cfg.rot_y, action)
-        self._rot_z = self.cfg.rot_z.class_type(self.cfg.rot_z, action)
-
-        self.reset()
+        self._rot_x = self.cfg.rot_x.class_type(self.cfg.rot_x, f"{self.name}_rot_x", self._action)
+        self._rot_y = self.cfg.rot_y.class_type(self.cfg.rot_y, f"{self.name}_rot_y", self._action)
+        self._rot_z = self.cfg.rot_z.class_type(self.cfg.rot_z, f"{self.name}_rot_z", self._action)
 
     @override
     def reset(self) -> None:
@@ -187,12 +192,11 @@ class ScaleModifierMapping(Mapping):
     temporarily increasing the speed of the joints of a robot arm.
     """
 
-    def __init__(self, cfg, action: None = None) -> None:
-        super().__init__(cfg, action)
+    @override
+    def _initialize_impl(self) -> None:
+        super()._initialize_impl()
 
         self.cfg: ModifierMappingCfg  # pyright: ignore[reportIncompatibleVariableOverride]
-
-        self.reset()
 
     @override
     def reset(self) -> None:
