@@ -1,9 +1,10 @@
 from __future__ import annotations
 
 import logging
+from collections.abc import Sequence
 from dataclasses import dataclass
 from pathlib import Path
-from typing import TYPE_CHECKING, Any, Sequence
+from typing import TYPE_CHECKING, Any
 
 import numpy as np
 from lerobot.datasets.lerobot_dataset import LeRobotDatasetMetadata
@@ -153,6 +154,10 @@ class AgxCaveRobot(Robot):
         return True
 
     @property
+    def episode_index(self) -> int:
+        return self._episode_index
+
+    @property
     def env(self) -> gym.Env:
         if self._env is None:
             raise ValueError("AgxCaveRobot is not connected.")
@@ -249,6 +254,7 @@ class AgxCaveRobot(Robot):
         self.last_reward = 0.0
         self.last_terminated = False
         self.last_truncated = False
+        self._episode_index = 0
         self._is_connected = True
         logger.info("Connected AGXCave robot env: %s", self.config.task)
 
@@ -287,8 +293,7 @@ class AgxCaveRobot(Robot):
 
         if terminated or truncated:
             self._episode_index += 1
-            logger.info("AGXCave episode %d ended; resetting env.", self._episode_index)
-            self.reset(seed=self.config.seed + self._episode_index)
+            logger.info("AGXCave episode %d ended.", self._episode_index)
 
         self.last_reward = reward
         self.last_terminated = terminated

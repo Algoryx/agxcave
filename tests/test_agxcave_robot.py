@@ -1,4 +1,5 @@
 import os
+from types import SimpleNamespace
 
 import numpy as np
 import pytest
@@ -9,8 +10,7 @@ if "AGX_DIR" not in os.environ:
         allow_module_level=True,
     )
 
-from agxcave.agxrl.lerobot import agxcave_robot
-from agxcave.agxrl.lerobot import convert_spaces
+from agxcave.agxrl.lerobot import agxcave_robot, convert_spaces
 
 
 class FakeLeRobotDatasetMetadata:
@@ -102,3 +102,37 @@ def test_convert_spaces_inverts_per_dimension_action_transform():
     result = convert_spaces._invert_new_action_term_transform([2.0, 4.0], scale=scale, offset=offset)
 
     np.testing.assert_allclose(result, [2.0, 3.0])
+
+
+def test_send_action_exposes_episode_end_without_resetting_environment():
+    terminal_observation = {"state": np.array([1.0], dtype=np.float32)}
+
+    class FakeEnv:
+        def __init__(self):
+            self.reset_calls = 0
+
+        def step(self, action):
+            np.testing.assert_allclose(action, [0.25])
+            return terminal_observation, 2.0, True, False, {"terminal": True}
+
+        def reset(self, *, seed=None):
+            self.reset_calls += 1
+            return {"state": np.array([0.0], dtype=np.float32)}, {}
+
+    env = FakeEnv()
+    robot = object.__new__(agxcave_robot.AgxCaveRobot)
+    robot._is_connected = True
+    robot._env = env
+    robot._episode_index = 0
+    robot.action_names = ["action"]
+    robot.config = SimpleNamespace(seed=10)
+
+    robot.send_action({"action": 0.25})
+
+    assert env.reset_calls == 0
+    assert robot.episode_index == 1
+    assert robot.obs is terminal_observation
+    assert robot.info == {"terminal": True}
+    assert robot.last_reward == 2.0
+    assert robot.last_terminated is True
+    assert robot.last_truncated is False

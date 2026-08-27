@@ -7,7 +7,6 @@ import logging
 import os
 import time
 from pathlib import Path
-from typing import Optional
 
 import hydra
 import numpy as np
@@ -58,7 +57,7 @@ def add_play_args(p) -> None:
     p.add_argument("--video", action="store_true", default=False, help="Record video during evaluation.")
 
 
-def get_device(force: Optional[str]) -> torch.device:
+def get_device(force: str | None) -> torch.device:
     if force:
         return torch.device(force)
     return torch.device("cuda" if torch.cuda.is_available() else "cpu")
@@ -119,7 +118,7 @@ def main(cfg) -> None:
     meta = LeRobotDatasetMetadata(repo_id=dataset_id, root=str(ds_root))
     robot_type = args_cli.task if args_cli.task is not None else meta.info.get("robot_type")
     if not isinstance(robot_type, str):
-        raise ValueError("Task must be provided with --task or stored as string metadata field 'robot_type'.")
+        raise TypeError("Task must be provided with --task or stored as string metadata field 'robot_type'.")
     policy_cli_overrides = [f"--device={device.type}"]
     if args_cli.n_action_steps is not None:
         policy_cli_overrides.append(f"--n_action_steps={args_cli.n_action_steps}")
@@ -156,6 +155,8 @@ def main(cfg) -> None:
     try:
         for ep in range(args_cli.num_episodes):
             log.info("Episode %d/%d", ep + 1, args_cli.num_episodes)
+            if ep > 0:
+                robot.reset(seed=args_cli.seed + ep)
             policy.reset()
 
             step = 0

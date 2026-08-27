@@ -2,11 +2,74 @@
 
 from __future__ import annotations
 
+from queue import Queue
 from typing import Any
 
 import torch
+from lerobot.async_inference.robot_client import RobotClient
 from lerobot.configs import PolicyFeature
 from lerobot.utils.constants import OBS_IMAGES, OBS_STR
+
+_EPISODE_INDEX_ATTR = "_agxcave_episode_index"
+
+
+def _episode_index(value: Any) -> int:
+    return int(getattr(value, _EPISODE_INDEX_ATTR, 0))
+
+
+def _mark_episode(value: Any, episode_index: int) -> Any:
+    setattr(value, _EPISODE_INDEX_ATTR, episode_index)
+    return value
+
+
+def _reset_server_policy_for_episode(server: Any, observation: Any) -> int:
+    episode_index = _episode_index(observation)
+    if getattr(server, _EPISODE_INDEX_ATTR, None) == episode_index:
+        return episode_index
+
+    server.policy.reset()
+    with server._predicted_timesteps_lock:
+        server._predicted_timesteps = {observation.get_timestep()}
+    server.last_processed_obs = None
+    server.fps_tracker.reset()
+    setattr(server, _EPISODE_INDEX_ATTR, episode_index)
+    server.logger.info("Reset policy for AGXCave episode %d.", episode_index)
+    return episode_index
+
+
+class AgxCaveRobotClient(RobotClient):
+    """LeRobot client that keeps action chunks isolated between AGXCave episodes."""
+
+    def send_observation(self, obs) -> bool:
+        _mark_episode(obs, self.robot.episode_index)
+        return super().send_observation(obs)
+
+    def _aggregate_action_queues(self, incoming_actions, aggregate_fn=None):
+        episode_index = self.robot.episode_index
+        episode_actions = [action for action in incoming_actions if _episode_index(action) == episode_index]
+        dropped = len(incoming_actions) - len(episode_actions)
+        if dropped:
+            self.logger.debug(
+                "Dropped %d stale action(s) from an earlier AGXCave episode.",
+                dropped,
+            )
+        return super()._aggregate_action_queues(episode_actions, aggregate_fn)
+
+    def _reset_for_next_episode(self) -> None:
+        episode_index = self.robot.episode_index
+        with self.action_queue_lock:
+            self.action_queue = Queue()
+        with self.latest_action_lock:
+            self.latest_action = -1
+        self.robot.reset(seed=self.robot.config.seed + episode_index)
+        self.must_go.set()
+        self.logger.info("Started AGXCave episode %d with a fresh action queue.", episode_index)
+
+    def control_loop_action(self, verbose: bool = False) -> dict[str, Any]:
+        performed_action = super().control_loop_action(verbose)
+        if self.robot.last_terminated or self.robot.last_truncated:
+            self._reset_for_next_episode()
+        return performed_action
 
 
 def prepare_raw_observation(
@@ -60,3 +123,21 @@ def patch_lerobot_async_observation_conversion() -> None:
     from lerobot.async_inference import helpers
 
     helpers.prepare_raw_observation = prepare_raw_observation
+
+
+def patch_lerobot_async_episode_lifecycle() -> None:
+    """Reset server policy state and tag returned actions at AGXCave episode boundaries."""
+    from lerobot.async_inference.policy_server import PolicyServer
+
+    if getattr(PolicyServer._predict_action_chunk, "_agxcave_episode_patch", False):
+        return
+
+    original_predict_action_chunk = PolicyServer._predict_action_chunk
+
+    def predict_action_chunk(server, observation):
+        episode_index = _reset_server_policy_for_episode(server, observation)
+        actions = original_predict_action_chunk(server, observation)
+        return [_mark_episode(action, episode_index) for action in actions]
+
+    predict_action_chunk._agxcave_episode_patch = True  # type: ignore[attr-defined]
+    PolicyServer._predict_action_chunk = predict_action_chunk

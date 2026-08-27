@@ -1,6 +1,18 @@
-import torch
+import logging
+import threading
+from queue import Queue
+from types import SimpleNamespace
 
-from agxcave.agxrl.lerobot.async_inference import prepare_raw_observation
+import torch
+from lerobot.async_inference.helpers import TimedAction, TimedObservation
+
+from agxcave.agxrl.lerobot.async_inference import (
+    AgxCaveRobotClient,
+    _episode_index,
+    _mark_episode,
+    _reset_server_policy_for_episode,
+    prepare_raw_observation,
+)
 
 
 def test_prepare_raw_observation_preserves_grouped_vector_features():
@@ -40,3 +52,76 @@ def test_prepare_raw_observation_preserves_grouped_vector_features():
         torch.tensor([[3.0, 4.0, 5.0]]),
     )
     assert observation["task"] == "lift cube"
+
+
+def test_async_client_discards_actions_from_previous_episode():
+    client = object.__new__(AgxCaveRobotClient)
+    client.robot = SimpleNamespace(episode_index=1)
+    client.action_queue = Queue()
+    client.action_queue_lock = threading.Lock()
+    client.latest_action = -1
+    client.latest_action_lock = threading.Lock()
+    client.logger = logging.getLogger("test_async_client_discards_actions")
+
+    stale_action = _mark_episode(TimedAction(timestamp=0.0, timestep=0, action=torch.tensor([1.0])), 0)
+    current_action = _mark_episode(TimedAction(timestamp=0.0, timestep=1, action=torch.tensor([2.0])), 1)
+
+    client._aggregate_action_queues([stale_action, current_action])
+
+    assert client.action_queue.qsize() == 1
+    queued_action = client.action_queue.get_nowait()
+    assert _episode_index(queued_action) == 1
+    torch.testing.assert_close(queued_action.get_action(), torch.tensor([2.0]))
+
+
+def test_async_client_resets_environment_and_clears_queue_at_episode_boundary():
+    reset_seeds = []
+    robot = SimpleNamespace(
+        episode_index=2,
+        config=SimpleNamespace(seed=10),
+        reset=lambda seed: reset_seeds.append(seed),
+    )
+    client = object.__new__(AgxCaveRobotClient)
+    client.robot = robot
+    client.action_queue = Queue()
+    client.action_queue.put(object())
+    client.action_queue_lock = threading.Lock()
+    client.latest_action = 20
+    client.latest_action_lock = threading.Lock()
+    client.must_go = threading.Event()
+    client.logger = logging.getLogger("test_async_client_resets_environment")
+
+    client._reset_for_next_episode()
+
+    assert reset_seeds == [12]
+    assert client.action_queue.empty()
+    assert client.latest_action == -1
+    assert client.must_go.is_set()
+
+
+def test_async_episode_tag_resets_server_policy_once_per_episode():
+    reset_calls = []
+    server = SimpleNamespace(
+        policy=SimpleNamespace(reset=lambda: reset_calls.append(True)),
+        logger=logging.getLogger("test_async_episode_tag"),
+        _predicted_timesteps={0, 1, 2},
+        _predicted_timesteps_lock=threading.Lock(),
+        last_processed_obs=object(),
+        fps_tracker=SimpleNamespace(reset=lambda: None),
+    )
+    first_observation = _mark_episode(
+        TimedObservation(timestamp=0.0, timestep=0, observation={}),
+        0,
+    )
+    second_observation = _mark_episode(
+        TimedObservation(timestamp=1.0, timestep=1, observation={}),
+        1,
+    )
+
+    _reset_server_policy_for_episode(server, first_observation)
+    _reset_server_policy_for_episode(server, first_observation)
+    _reset_server_policy_for_episode(server, second_observation)
+
+    assert reset_calls == [True, True]
+    assert server._predicted_timesteps == {1}
+    assert server.last_processed_obs is None

@@ -10,10 +10,10 @@ from pathlib import Path
 import hydra
 from lerobot.async_inference.configs import RobotClientConfig
 from lerobot.async_inference.helpers import visualize_action_queue_size
-from lerobot.async_inference.robot_client import RobotClient
 from lerobot.datasets.lerobot_dataset import LeRobotDatasetMetadata
 
 from agxcave.agxrl.lerobot.agxcave_robot import AgxCaveRobotConfig
+from agxcave.agxrl.lerobot.async_inference import AgxCaveRobotClient
 from agxcave.agxrl.lerobot.cli_args import parse_lerobot_args
 from agxcave.agxrl.lerobot.run_utils import resolve_hydra_config_path, resolve_pretrained_path
 
@@ -90,7 +90,7 @@ def main(cfg) -> None:
     meta = LeRobotDatasetMetadata(repo_id=dataset_id, root=str(ds_root))
     robot_type = args_cli.task if args_cli.task is not None else meta.info.get("robot_type")
     if not isinstance(robot_type, str):
-        raise ValueError("Task must be provided with --task or stored as string metadata field 'robot_type'.")
+        raise TypeError("Task must be provided with --task or stored as string metadata field 'robot_type'.")
     policy_type = "groot" if cfg.policy.type == "gr00t" else cfg.policy.type
     pretrained_path = resolve_pretrained_path(
         run_dir=args_cli.run_dir,
@@ -123,7 +123,7 @@ def main(cfg) -> None:
         debug_visualize_queue_size=args_cli.debug_visualize_queue_size,
     )
 
-    client = RobotClient(client_cfg)
+    client = AgxCaveRobotClient(client_cfg)
     client.policy_config.lerobot_features = client.robot.features  # type: ignore
     client.action_chunk_size = client_cfg.actions_per_chunk
     if not client.start():
