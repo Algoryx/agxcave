@@ -8,7 +8,7 @@ from agxcave.agxenvs.mdp.actions.task_space_actions import TaskSpaceAction
 from agxcave.agxenvs.utils import agx_math
 
 if TYPE_CHECKING:
-    from .mapping_cfg import MappingCfg, PoseMappingCfg, PositionMappingCfg, ModifierMappingCfg
+    from .mapping_cfg import MappingCfg, PoseMappingCfg, PositionMappingCfg, ScaleModifierMappingCfg
 
 
 class Mapping(ABC):
@@ -196,7 +196,7 @@ class ScaleModifierMapping(Mapping):
     def _initialize_impl(self) -> None:
         super()._initialize_impl()
 
-        self.cfg: ModifierMappingCfg  # pyright: ignore[reportIncompatibleVariableOverride]
+        self.cfg: ScaleModifierMappingCfg  # pyright: ignore[reportIncompatibleVariableOverride]
 
     @override
     def reset(self) -> None:

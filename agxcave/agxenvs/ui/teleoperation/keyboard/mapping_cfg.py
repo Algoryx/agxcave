@@ -1,14 +1,12 @@
 from agxcave.agxenvs.utils.configclass import MISSING, configclass
 from ..mapping_cfg import (
-    ModifierMappingCfg,
     PoseMappingCfg,
     PositionMappingCfg,
     ScalarMappingCfg,
+    ScaleModifierMappingCfg,
 )
 from .keys import RESERVED_KEYS
 from .mapping import (
-    KeyboardPoseMapping,
-    KeyboardPositionMapping,
     KeyboardScalarKeyMapping,
     KeyboardScaleModifierKeyMapping,
 )
@@ -42,8 +40,6 @@ class KeyboardPositionMappingCfg(PositionMappingCfg):
     Each mapping controls one degree of freedom.
     """
 
-    class_type: type[KeyboardPositionMapping] = KeyboardPositionMapping  # pyright: ignore[reportIncompatibleVariableOverride]
-
     x: KeyboardScalarMappingCfg = MISSING  # pyright: ignore[reportIncompatibleVariableOverride]
     y: KeyboardScalarMappingCfg = MISSING  # pyright: ignore[reportIncompatibleVariableOverride]
     z: KeyboardScalarMappingCfg = MISSING  # pyright: ignore[reportIncompatibleVariableOverride]
@@ -63,8 +59,6 @@ class KeyboardPoseMappingCfg(PoseMappingCfg):
 
     Each mapping controls one degree of freedom.
     """
-
-    class_type: type[KeyboardPoseMapping] = KeyboardPoseMapping  # pyright: ignore[reportIncompatibleVariableOverride]
 
     pos_x: KeyboardScalarMappingCfg = MISSING  # pyright: ignore[reportIncompatibleVariableOverride]
     pos_y: KeyboardScalarMappingCfg = MISSING  # pyright: ignore[reportIncompatibleVariableOverride]
@@ -91,7 +85,7 @@ class KeyboardPoseMappingCfg(PoseMappingCfg):
 
 
 @configclass
-class KeyboardScaleModifierMappingCfg(ModifierMappingCfg):
+class KeyboardScaleModifierMappingCfg(ScaleModifierMappingCfg):
     """Configuration for mapping a key to a scale modifier.
 
     The modifier, while active, scales the values of all scalar mappings.

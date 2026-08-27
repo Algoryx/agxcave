@@ -2,10 +2,10 @@ from typing import Literal
 
 from agxcave.agxenvs.utils.configclass import MISSING, configclass
 from ..mapping_cfg import (
-    ModifierMappingCfg,
     PoseMappingCfg,
     PositionMappingCfg,
     ScalarMappingCfg,
+    ScaleModifierMappingCfg,
 )
 from .buttons import RESERVED_BUTTONS, get_button_names
 from .mapping import (
@@ -122,7 +122,7 @@ class JoystickPoseMappingCfg(PoseMappingCfg):
 
 
 @configclass
-class JoystickScaleModifierButtonMappingCfg(ModifierMappingCfg):
+class JoystickScaleModifierButtonMappingCfg(ScaleModifierMappingCfg):
     """Configuration for mapping a button to a scale modifier.
 
     The modifier, while active, scales the values of all scalar mappings.

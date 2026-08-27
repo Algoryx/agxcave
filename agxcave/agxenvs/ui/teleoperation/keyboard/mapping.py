@@ -6,7 +6,7 @@ from typing import TYPE_CHECKING, Sequence, override
 import numpy as np
 from agxPythonModules.utils.callbacks import KeyboardCallback
 
-from ..mapping import Mapping, PoseMapping, PositionMapping, ScalarMapping, ScaleModifierMapping
+from ..mapping import Mapping, ScalarMapping, ScaleModifierMapping
 from .keys import get_key_name
 
 if TYPE_CHECKING:
@@ -77,12 +77,6 @@ class KeyboardScalarKeyMapping(ScalarMapping):
                 self._was_pressed = True
         else:
             self._was_pressed = False
-
-
-class KeyboardPositionMapping(PositionMapping): ...
-
-
-class KeyboardPoseMapping(PoseMapping): ...
 
 
 class KeyboardScaleModifierKeyMapping(ScaleModifierMapping):

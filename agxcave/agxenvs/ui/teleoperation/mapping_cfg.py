@@ -2,7 +2,7 @@ from typing import Literal
 
 from agxcave.agxenvs.utils.configclass import MISSING, configclass
 
-from .mapping import Mapping
+from .mapping import Mapping, PoseMapping, PositionMapping, ScaleModifierMapping
 
 
 @configclass
@@ -23,6 +23,8 @@ class ScalarMappingCfg(MappingCfg):
 class PositionMappingCfg(MappingCfg):
     """Base configuration for mapping inputs to a position."""
 
+    class_type: type[PositionMapping] = PositionMapping  # pyright: ignore[reportIncompatibleVariableOverride]
+
     x: ScalarMappingCfg = MISSING
     y: ScalarMappingCfg = MISSING
     z: ScalarMappingCfg = MISSING
@@ -35,6 +37,8 @@ class PoseMappingCfg(MappingCfg):
     The rotation using axis-angle representation (axis * angle).
     """
 
+    class_type: type[PoseMapping] = PoseMapping  # pyright: ignore[reportIncompatibleVariableOverride]
+
     pos_x: ScalarMappingCfg = MISSING
     pos_y: ScalarMappingCfg = MISSING
     pos_z: ScalarMappingCfg = MISSING
@@ -45,8 +49,10 @@ class PoseMappingCfg(MappingCfg):
 
 
 @configclass
-class ModifierMappingCfg(MappingCfg):
-    """Base configuration for mapping inputs to a modifier."""
+class ScaleModifierMappingCfg(MappingCfg):
+    """Base configuration for mapping an input to scale all mappings."""
+
+    class_type: type[ScaleModifierMapping] = ScaleModifierMapping  # pyright: ignore[reportIncompatibleVariableOverride]
 
     mode: Literal["hold", "toggle"] = MISSING
     scaling: float = MISSING
