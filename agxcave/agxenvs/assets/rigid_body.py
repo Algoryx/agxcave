@@ -15,7 +15,6 @@ from agxcave.agxenvs.relaxation import ResetRelaxationStatus, velocity_status_fo
 from agxcave.agxenvs.relaxation_cfg import RelaxedBodyCfg
 from agxcave.agxenvs.scene.materials.material import apply_material
 from agxcave.agxenvs.utils.configclass import MISSING
-from .openplx_load import OpenPLXLoad
 
 if TYPE_CHECKING:
     from .rigid_body_cfg import (
@@ -172,7 +171,7 @@ class OpenPlxRigidBody(RigidBody):
             return bodies
 
         cfg = self.cfg
-        assembly = OpenPLXLoad(cfg.plx_cfg).assembly
+        assembly = cfg.plx_cfg.class_type(cfg.plx_cfg).assembly
 
         # Make sure there is exactly one rigidbody in the model
         bodies = collect_bodies(assembly)

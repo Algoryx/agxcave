@@ -4,6 +4,8 @@ from typing import Protocol, Sequence
 
 from agxcave.agxenvs.utils.configclass import MISSING, configclass
 
+from .openplx_load import OpenPLXArticulation, OpenPLXLoad
+
 
 class BundleReadMode(Protocol):
     main_suffix: str
@@ -44,6 +46,7 @@ class OpenPLXLoadCfg:
 
     """
 
+    class_type: type[OpenPLXLoad] = OpenPLXLoad
     bundle_name: str = MISSING
     model_name: str = MISSING
     model_path: Path = MISSING
@@ -82,6 +85,7 @@ class OpenPLXArticulationCfg(OpenPLXLoadCfg):
         simulation objects and the Python control interface.
     """
 
+    class_type: type[OpenPLXLoad] = OpenPLXArticulation
     signal_interface_name: str = MISSING
     read_mode: BundleReadMode = RoboticsReadMode()
 

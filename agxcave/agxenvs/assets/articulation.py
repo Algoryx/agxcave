@@ -18,7 +18,6 @@ from agxcave.agxenvs.relaxation import ResetRelaxationStatus, velocity_status_fo
 from agxcave.agxenvs.control import JointInterface
 
 from .kinematic_chain import KinematicChain
-from .openplx_load import OpenPLXArticulation
 
 if TYPE_CHECKING:
     from .articulation_cfg import ArticulationCfg
@@ -59,7 +58,7 @@ class Articulation(AssetBase):
         self._register_asset_file_paths()  # Let's agx find textures in added path
 
         # Load OpenPLX scene
-        openplx_load = OpenPLXArticulation(cfg.plx_cfg)
+        openplx_load = cfg.plx_cfg.class_type(cfg.plx_cfg)
         self._openplx_result = openplx_load.openplx_result
         self._assembly = openplx_load.assembly
 

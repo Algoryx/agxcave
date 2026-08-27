@@ -1,8 +1,13 @@
+from __future__ import annotations
+
+from typing import TYPE_CHECKING
+
 import agxOpenPLX
 import agxSDK
 from agxPythonModules.utils.environment import application, root
 
-from agxcave.agxenvs.assets.openplx_load_cfg import OpenPLXArticulationCfg, OpenPLXLoadCfg
+if TYPE_CHECKING:
+    from agxcave.agxenvs.assets.openplx_load_cfg import OpenPLXArticulationCfg, OpenPLXLoadCfg
 
 
 class OpenPLXLoad:
