@@ -10,7 +10,7 @@ if "AGX_DIR" not in os.environ:
         allow_module_level=True,
     )
 
-from agxcave.agxrl.lerobot import agxcave_robot, convert_spaces
+from agxcave.agxrl.lerobot import agxcave_robot
 
 
 class FakeLeRobotDatasetMetadata:
@@ -77,31 +77,6 @@ def test_agxcave_robot_observation_features_exclude_action_names(monkeypatch):
 
     assert robot.observation_features == {"joint_0": float, "joint_1": float}
     assert robot.action_features == {"x": float, "y": float}
-
-
-def test_agxcave_robot_config_defaults_to_arm_action_term():
-    cfg = agxcave_robot.AgxCaveRobotConfig(
-        id="agx_test",
-        task="agxcave/test",
-        dataset_id="agx/test",
-    )
-
-    assert cfg.action_term_to_convert == "arm_action"
-
-
-def test_convert_spaces_inverts_scalar_action_transform():
-    result = convert_spaces._invert_new_action_term_transform([1.0, 2.0], scale=0.5, offset=1.0)
-
-    np.testing.assert_allclose(result, [0.0, 2.0])
-
-
-def test_convert_spaces_inverts_per_dimension_action_transform():
-    scale = np.array([0.5, 2.0], dtype=np.float32)
-    offset = np.array([1.0, -2.0], dtype=np.float32)
-
-    result = convert_spaces._invert_new_action_term_transform([2.0, 4.0], scale=scale, offset=offset)
-
-    np.testing.assert_allclose(result, [2.0, 3.0])
 
 
 def test_send_action_exposes_episode_end_without_resetting_environment():

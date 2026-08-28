@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 import logging
-from collections.abc import Sequence
 from dataclasses import dataclass
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
@@ -11,13 +10,6 @@ from lerobot.datasets.lerobot_dataset import LeRobotDatasetMetadata
 from lerobot.robots.config import RobotConfig
 from lerobot.robots.robot import Robot
 
-from agxcave.agxenvs.mdp.actions.actions_cfg import JointActionCfg, TaskSpaceActionCfg
-from agxcave.agxenvs.mdp.actions.task_space_actions import TaskSpaceAction
-from agxcave.agxrl.lerobot.convert_spaces import (
-    FromJointSpaceConverter,
-    FromTaskSpaceConverter,
-    MissingActionCfgError,
-)
 from agxcave.agxrl.lerobot.dataset_utils import prepare_obs_for_lerobot
 
 if TYPE_CHECKING:
@@ -51,13 +43,6 @@ class AgxCaveRobotConfig(RobotConfig):
     capture_eval_video: bool = False
     captured_eval_video_path: str | None = None
     headless: bool = False
-    ik_position_tolerance: float = 1e-3
-    ik_rotation_tolerance: float = 1e-3
-    ik_max_joint_delta: float | None = 3.141592653589793
-    ik_joint_limit_tolerance: float = 1e-4
-    converted_action_scale: Sequence[float] | float = 1.0
-    converted_action_offset: Sequence[float] | float = 0.0
-    action_term_to_convert: str = "arm_action"
 
 
 class AgxCaveRobot(Robot):
@@ -90,10 +75,6 @@ class AgxCaveRobot(Robot):
 
         self._env = None
         self._robot = None
-        self._actions_are_in_ee_space = None
-        self._from_task_space_processor = None
-        self._from_joint_space_processor = None
-        self._action_space_converter = None
 
     def _select_features(self, feature_keys: list[str]) -> dict[str, dict]:
         unknown = [key for key in feature_keys if key not in self.meta.features]
@@ -172,70 +153,6 @@ class AgxCaveRobot(Robot):
             self._robot = robot
         return self._robot
 
-    @property
-    def actions_are_in_ee_space(self) -> bool:
-        if self._actions_are_in_ee_space is None:
-            terms = self.env.unwrapped.action_manager.active_terms  # type: ignore
-            self._actions_are_in_ee_space = any(isinstance(term, TaskSpaceAction) for term in terms)
-        return self._actions_are_in_ee_space
-
-    @property
-    def from_joint_space_processor(self) -> FromJointSpaceConverter | None:
-        if self._from_joint_space_processor is None:
-            from agxcave.agxenvs.utils.parse_cfg import parse_env_cfg
-
-            cfg = parse_env_cfg(self.config.task, device="cpu", headless=True)
-            action_term_cfg = getattr(cfg.actions, self.config.action_term_to_convert)
-            if not isinstance(action_term_cfg, JointActionCfg):
-                raise MissingActionCfgError(cls=JointActionCfg)
-            self._from_joint_space_processor = FromJointSpaceConverter(
-                cfg=action_term_cfg,
-                env=self.env.unwrapped,  # type: ignore
-                converted_action_offset=self.config.converted_action_offset,
-                converted_action_scale=self.config.converted_action_scale,
-            )
-        return self._from_joint_space_processor
-
-    @property
-    def from_task_space_processor(self) -> FromTaskSpaceConverter | None:
-        if self._from_task_space_processor is None:
-            from agxcave.agxenvs.utils.parse_cfg import parse_env_cfg
-
-            cfg = parse_env_cfg(self.config.task, device="cpu", headless=True)
-            action_term_cfg = getattr(cfg.actions, self.config.action_term_to_convert)
-            if not isinstance(action_term_cfg, TaskSpaceActionCfg):
-                raise MissingActionCfgError(cls=TaskSpaceActionCfg)
-            self._from_task_space_processor = FromTaskSpaceConverter(
-                cfg=action_term_cfg,
-                env=self.env.unwrapped,  # type: ignore
-                ik_max_joint_delta=self.config.ik_max_joint_delta,
-                ik_position_tolerance=self.config.ik_position_tolerance,
-                ik_joint_limit_tolerance=self.config.ik_joint_limit_tolerance,
-                ik_rotation_tolerance=self.config.ik_rotation_tolerance,
-                converted_action_offset=self.config.converted_action_offset,
-                converted_action_scale=self.config.converted_action_scale,
-            )
-        return self._from_task_space_processor
-
-    @property
-    def action_space_converter(self) -> FromTaskSpaceConverter | FromJointSpaceConverter:
-        if self._action_space_converter is None:
-            try:
-                converter = self.from_task_space_processor
-            except MissingActionCfgError:
-                converter = None
-            if converter is None:
-                try:
-                    converter = self.from_joint_space_processor
-                except MissingActionCfgError:
-                    converter = None
-            if converter is None:
-                raise RuntimeError(
-                    "Task needs to have a TaskSpaceActionCfg or JointActionCfg to convert actions between spaces."
-                )
-            self._action_space_converter = converter
-        return self._action_space_converter
-
     def connect(self, calibrate: bool = True) -> None:
         """Start AgxCave task in simulation."""
         import agxcave.agxtasks  # noqa: F401 - register tasks
@@ -310,14 +227,3 @@ class AgxCaveRobot(Robot):
         self._env = None
         self.obs = None
         self._is_connected = False
-
-    def convert_action_space(self, action, init_guess=None, init_guess_type=None, **kwargs):
-        return self.action_space_converter.transform_action_space(
-            action, init_guess=init_guess, init_guess_type=init_guess_type
-        )
-
-    def absolute_to_relative_action(self, action, state, **kwargs):
-        return self.action_space_converter.absolute_to_relative_action(action, state=state)
-
-    def relative_to_absolute_action(self, action, state, **kwargs):
-        return self.action_space_converter.relative_to_absolute_action(action, state=state)
