@@ -6,6 +6,7 @@ import torch
 
 from agxcave.agxenvs.assets.kinematic_chain_cfg import KinematicChainCfg
 from agxcave.agxenvs.ui.teleoperation.joystick.mapping_cfg import JoystickScalarAnalogMappingCfg
+from agxcave.agxenvs.ui.teleoperation.mapping import PositionMapping, ScalarMapping
 
 try:
     import agxSDK
@@ -26,6 +27,7 @@ from agxcave.agxenvs.mdp.actions.actions_cfg import (
     JointActionCfg,
     JointPositionActionCfg,
     TaskSpacePoseActionCfg,
+    TaskSpacePositionActionCfg,
 )
 from agxcave.agxenvs.scene.interactive_scene_cfg import InteractiveSceneCfg
 from agxcave.agxenvs.sim.simulation_cfg import SimulationCfg
@@ -263,6 +265,68 @@ class UnorderedJoystickTeleoperationCfg:
 
 
 @configclass
+class ArmFirstKeyboardTeleoperationCfg:
+    keyboard_control = KeyboardControlCfg(
+        action_mappings={
+            "arm_action": KeyboardControlCfg.PositionMappingCfg(
+                doc="",
+                x=KeyboardControlCfg.ScalarMappingCfg(
+                    key_increase="1",
+                    key_decrease="2",
+                    doc="",
+                ),
+                y=KeyboardControlCfg.ScalarMappingCfg(
+                    key_increase="3",
+                    key_decrease="4",
+                    doc="",
+                ),
+                z=KeyboardControlCfg.ScalarMappingCfg(
+                    key_increase="5",
+                    key_decrease="6",
+                    doc="",
+                ),
+            ),
+            "panda_finger_joint1": KeyboardControlCfg.ScalarMappingCfg(
+                key_increase="o",
+                key_decrease="p",
+                doc="'o'/'p' to open/close gripper",
+            ),
+        }
+    )
+
+
+@configclass
+class ArmLastKeyboardTeleoperationCfg:
+    keyboard_control = KeyboardControlCfg(
+        action_mappings={
+            "panda_finger_joint1": KeyboardControlCfg.ScalarMappingCfg(
+                key_increase="o",
+                key_decrease="p",
+                doc="'o'/'p' to open/close gripper",
+            ),
+            "arm_action": KeyboardControlCfg.PositionMappingCfg(
+                doc="",
+                x=KeyboardControlCfg.ScalarMappingCfg(
+                    key_increase="1",
+                    key_decrease="2",
+                    doc="",
+                ),
+                y=KeyboardControlCfg.ScalarMappingCfg(
+                    key_increase="3",
+                    key_decrease="4",
+                    doc="",
+                ),
+                z=KeyboardControlCfg.ScalarMappingCfg(
+                    key_increase="5",
+                    key_decrease="6",
+                    doc="",
+                ),
+            ),
+        }
+    )
+
+
+@configclass
 class MultiArmKeyboardTeleoperationCfg:
     keyboard_control = KeyboardControlCfg(
         action_mappings={
@@ -340,6 +404,30 @@ def env_cfg() -> ManagerBasedEnvCfg:
                 scale=0.5,
                 offset=FRANKA_ARM_DEFAULTS,
                 action_bounds=(-100, 100),
+            ),
+            gripper_action=BinaryJointPositionActionCfg(
+                asset_name="robot",
+                joint_names=("panda_finger_joint1",),
+                open_command={"panda_finger_joint1": 0.04},
+                close_command={"panda_finger_joint1": 0.0},
+            ),
+        ),
+        terminations=TerminationsCfg(max_steps=TerminationTermCfg(func=lambda: torch.empty(0))),
+    )
+
+
+@pytest.fixture()
+def task_space_env_cfg() -> ManagerBasedEnvCfg:
+    return ManagerBasedEnvCfg(
+        sim=SimulationCfg(headless=True, render_interval=0),
+        decimation=1,
+        scene=SceneCfg(robot=FRANKA_PANDA_CFG),
+        observations=ObservationsCfg(),
+        rewards=RewardsCfg(),
+        actions=ActionsCfg(
+            arm_action=TaskSpacePositionActionCfg(
+                asset_name="robot",
+                chain_name="arm",
             ),
             gripper_action=BinaryJointPositionActionCfg(
                 asset_name="robot",
@@ -438,15 +526,14 @@ def test_cannot_create_joystick_control_with_missing_mappings(env_cfg):
         env.close()
 
 
-def test_can_create_keyboard_control_with_correct_mapping(env_cfg):
+def test_can_create_keyboard_control_with_correct_mappings(env_cfg):
     """Ensures keyboard control with correct mappings can be created."""
 
-    env_cfg.teleoperation = OrderedKeyboardTeleoperationCfg()
+    # Create env without teleoperation so that we can create the teleoperation ourselves within the try-catch block.
     env = ManagerBasedEnv(cfg=env_cfg)
 
     try:
-        teleoperation_cfg = env.cfg.teleoperation
-        assert isinstance(teleoperation_cfg, OrderedKeyboardTeleoperationCfg)
+        teleoperation_cfg = OrderedKeyboardTeleoperationCfg()
         control_cfg = teleoperation_cfg.keyboard_control
         assert isinstance(control_cfg, KeyboardControlCfg)
 
@@ -455,15 +542,14 @@ def test_can_create_keyboard_control_with_correct_mapping(env_cfg):
         env.close()
 
 
-def test_can_create_joystick_control_with_correct_mapping(env_cfg, mock_joystick):
+def test_can_create_joystick_control_with_correct_mappings(env_cfg, mock_joystick):
     """Ensures joystick control with correct mappings can be created."""
 
-    env_cfg.teleoperation = OrderedJoystickTeleoperationCfg()
+    # Create env without teleoperation so that we can create the teleoperation ourselves within the try-catch block.
     env = ManagerBasedEnv(cfg=env_cfg)
 
     try:
-        teleoperation_cfg = env.cfg.teleoperation
-        assert isinstance(teleoperation_cfg, OrderedJoystickTeleoperationCfg)
+        teleoperation_cfg = OrderedJoystickTeleoperationCfg()
         control_cfg = teleoperation_cfg.joystick_control
         assert isinstance(control_cfg, JoystickControlCfg)
 
@@ -472,7 +558,7 @@ def test_can_create_joystick_control_with_correct_mapping(env_cfg, mock_joystick
         env.close()
 
 
-def test_keyboard_mapping_ordered_by_action(env_cfg):
+def test_keyboard_mappings_ordered_by_action(env_cfg):
     """Ensures the teleoperation mappings are ordered by action.
 
     Teleoperation works by overriding the action vector. It is therefore
@@ -519,7 +605,8 @@ def test_keyboard_mapping_ordered_by_action(env_cfg):
         assert isinstance(env_control_cfg, KeyboardControlCfg)
 
         # An instantiated keyboard control should have mappings sorted by action.
-        control = env_control_cfg.class_type(env, env_control_cfg)
+        assert env.teleoperation_manager is not None
+        control = env.teleoperation_manager._devices["keyboard_control"]
         joint_names_from_sorted_mappings = [name for name, _ in control._mappings]
 
         # Ensure the extra mapping was filtered out.
@@ -534,8 +621,8 @@ def test_keyboard_mapping_ordered_by_action(env_cfg):
         env.close()
 
 
-def test_joystick_mapping_ordered_by_action(env_cfg, mock_joystick):
-    """Same as `test_joystick_mapping_ordered_by_action` but for joystick."""
+def test_joystick_mappings_ordered_by_action(env_cfg, mock_joystick):
+    """Same as `test_keyboard_mappings_ordered_by_action` but for joystick."""
 
     env_cfg.teleoperation = UnorderedJoystickTeleoperationCfg()
     env = ManagerBasedEnv(cfg=env_cfg)
@@ -570,8 +657,9 @@ def test_joystick_mapping_ordered_by_action(env_cfg, mock_joystick):
         env_control_cfg = env_teleoperation_cfg.joystick_control
         assert isinstance(env_control_cfg, JoystickControlCfg)
 
-        # An instantiated joystick control should have mappings sorted by action.
-        control = env_control_cfg.class_type(env, env_control_cfg)
+        # An instantiated keyboard control should have mappings sorted by action.
+        assert env.teleoperation_manager is not None
+        control = env.teleoperation_manager._devices["joystick_control"]
         joint_names_from_sorted_mappings = [name for name, _ in control._mappings]
 
         # Ensure the extra mapping was filtered out.
@@ -601,10 +689,34 @@ def test_multiple_task_space_mappings_map_to_different_actions(multi_arm_env_cfg
         control_cfg = teleoperation_cfg.keyboard_control
         assert isinstance(control_cfg, KeyboardControlCfg)
 
-        control = control_cfg.class_type(env, control_cfg)
+        assert env.teleoperation_manager is not None
+        control = env.teleoperation_manager._devices["keyboard_control"]
 
         _, mapping_1 = control._mappings[0]
         _, mapping_2 = control._mappings[1]
         assert mapping_1 != mapping_2
+    finally:
+        env.close()
+
+
+@pytest.mark.parametrize("TeleoperationCfg", [ArmFirstKeyboardTeleoperationCfg, ArmLastKeyboardTeleoperationCfg])
+def test_mix_of_mapping_types_ordered_by_action(task_space_env_cfg, TeleoperationCfg):
+    """Ensures different mapping types are ordered by action."""
+
+    task_space_env_cfg.teleoperation = TeleoperationCfg()
+    env = ManagerBasedEnv(cfg=task_space_env_cfg)
+
+    try:
+        teleoperation_cfg = env.cfg.teleoperation
+        assert isinstance(teleoperation_cfg, ArmFirstKeyboardTeleoperationCfg | ArmLastKeyboardTeleoperationCfg)
+        control_cfg = teleoperation_cfg.keyboard_control
+        assert isinstance(control_cfg, KeyboardControlCfg)
+        assert env.teleoperation_manager is not None
+        control = env.teleoperation_manager._devices["keyboard_control"]
+
+        _, mapping_1 = control._mappings[0]
+        _, mapping_2 = control._mappings[1]
+        assert isinstance(mapping_1, PositionMapping)
+        assert isinstance(mapping_2, ScalarMapping)
     finally:
         env.close()
