@@ -10,6 +10,43 @@ Repeated environment construction can retain memory because some articulation-ow
 
 The current environment close path calls `SimulationContext.close()` before deleting the scene. That means scene assets lose the chance to unregister their listeners and drop OpenPLX references while the simulation is still valid.
 
+## Close Call Chain
+
+The intended shutdown order is:
+
+```text
+ManagerBasedEnv.close()
+  viewer.close()
+    remove FollowViewer from the simulation, if one was registered
+    drop viewer references to sim/app/root/listener
+  scene.close()
+    sensor.close()
+    asset.close()
+      Forwarder895.close()
+        remove EngineControl from the simulation
+        close EngineControl
+        Articulation.close()
+      Articulation.close()
+        joint_interface.close()
+          remove JointInterface from the simulation
+          signals.close()
+            remove Signals from the simulation
+            drop OpenPLX scene, signal queue, interface, and signal caches
+          drop controller, joint, articulation, config, and simulation references
+        remove merged body from the simulation, if present
+        remove OpenPLX assembly from the simulation
+        drop OpenPLX load result, assembly, body, constraint, material, and kinematic-chain references
+    terrain.close()
+    remove scene target frame from the simulation, if present
+    clear scene dictionaries and simulation-context reference
+  SimulationContext.close()
+    drop viewer/root/timer references
+    call agxSDK.Simulation.cleanup(...)
+    clear the process singleton
+```
+
+The important invariant is that `scene.close()` runs before `SimulationContext.close()`, because assets and listeners need a live simulation in order to unregister AGX objects explicitly.
+
 ## Implementation Steps
 
 1. Add no-op `close()` lifecycle methods to scene-owned base types.
