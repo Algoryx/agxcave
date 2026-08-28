@@ -72,6 +72,24 @@ class Forwarder895(Articulation):
     def reset(self):
         super().reset()
 
+    def close(self) -> None:
+        if self._closed:
+            return
+
+        self.sim.removeEventListener(self.engine_control)
+        self.engine_control.close()
+
+        self.sim.remove(self.observer)
+
+        super().close()
+
+        self.bogies = []
+        self.loads = []
+        del self.engine_control
+        del self.observer
+        del self.imu
+        del self.rear_frame
+
     def prepare_reset_relaxation(self) -> None:
         self._set_locked_at_zero_speed(True)
 

@@ -60,6 +60,11 @@ class TerrainBase(ABC):
         variant: TerrainMaterialVariant,
     ) -> agx.Material: ...
 
+    def close(self) -> None:
+        """Release scene-owned resources before the simulation is closed."""
+        self._closed = True
+        self.sim = None
+
 
 def numpy_to_real_vector(values: np.ndarray) -> agx.RealVector:
     result = agx.RealVector()

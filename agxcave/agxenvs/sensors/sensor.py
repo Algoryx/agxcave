@@ -39,3 +39,7 @@ class Sensor(ABC):
     def reset(self) -> None:
         """Reset episode-specific sensor state."""
         pass
+
+    def close(self) -> None:
+        """Release scene-owned resources before the simulation is closed."""
+        self._closed = True

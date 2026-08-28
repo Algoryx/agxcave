@@ -150,6 +150,30 @@ class Articulation(AssetBase):
         self._assembly.setRotation(self._assembly_transform.getRotate())
         self.joint_interface.reset()
 
+    def close(self) -> None:
+        if self._closed:
+            return
+
+        self._closed = True
+        sim = self.sim
+        self.joint_interface.close()
+
+        if self._merged_body is not None:
+            sim.remove(self._merged_body)
+            self._merged_body = None
+
+        sim.remove(self._assembly)
+        self._bodies = []
+        self._constraints = []
+        self._body_transforms = []
+        self._materials = {}
+        self._kinematic_chains = {}
+        del self._openplx_result
+        del self._assembly
+        del self.joint_interface
+        del self.ref_body
+        super().close()
+
     def reset_relaxation_status(self) -> ResetRelaxationStatus:
         body_cfgs = self.cfg.relaxation.bodies or (RelaxedBodyCfg(body=self.cfg.reference_body_name),)
         return velocity_status_for_bodies(

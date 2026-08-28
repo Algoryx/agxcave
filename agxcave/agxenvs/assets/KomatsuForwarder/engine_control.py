@@ -15,6 +15,7 @@ class EngineControl(agxSDK.StepEventListener):
     """
 
     def __init__(self, signals, imu):
+        self._closed = False
         super().__init__(agxSDK.StepEventListener.PRE_STEP)
 
         self.signals = signals
@@ -62,6 +63,8 @@ class EngineControl(agxSDK.StepEventListener):
         self.pid = PID(k_p_alpha, k_i, max_speed, self.torque_table, self.signals)
 
     def pre(self, time):
+        if self._closed:
+            return
         # get torque range center point from PI-controller
         torque_c, torque_curve_max = self.pid.get_torque_range_midpoint(
             self.target_speed, self.imu.get_local_velocity()[0]
@@ -90,6 +93,16 @@ class EngineControl(agxSDK.StepEventListener):
         """
         torque_range = openplx.Math.Vec2.from_xy(torque_min, torque_max)
         self.signals.send("engine_torque_range_input", torque_range)
+
+    def close(self) -> None:
+        if self._closed:
+            return
+
+        self._closed = True
+        del self.signals
+        del self.imu
+        del self.pid
+        del self.torque_table
 
     def parametric_torque(self, rpm, tau0=1500, omega1=600, tau1=2000, alpha=1e-4, **kwargs):
         """

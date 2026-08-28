@@ -21,8 +21,10 @@ class Signals(agxSDK.StepEventListener):
     _EXTRACTORS: Tuple[str, ...] = ("as_real", "as_int", "as_bool", "as_vec2", "as_vec3")
 
     def __init__(self, plx_load_result: agxOpenPLX.LoadResult, signal_interface: str):
+        self._closed = False
         super().__init__()
-        simulation().add(self)
+        self._sim = simulation()
+        self._sim.add(self)
 
         self._scene = plx_load_result.scene()
         self._inq = plx_load_result.getInputSignalQueue()
@@ -34,7 +36,24 @@ class Signals(agxSDK.StepEventListener):
         self.output_values: Dict[str, Any] = dict.fromkeys(self.outputs, None)
 
     def post(self, _):
+        if self._closed:
+            return
         self._update_outputs()
+
+    def close(self) -> None:
+        if self._closed:
+            return
+
+        self._closed = True
+        self._sim.removeEventListener(self)
+        self._sim = None
+        self._scene = None
+        self._inq = None
+        self._outq = None
+        self.interface = None
+        self.inputs = {}
+        self.outputs = {}
+        self.output_values = {}
 
     def _update_outputs(self):
         output_values = self._outq.getSignalsForInterface(self.interface)

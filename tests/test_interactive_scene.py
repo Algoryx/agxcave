@@ -15,6 +15,8 @@ from agxcave.agxenvs.assets.asset_base import AssetBase
 from agxcave.agxenvs.assets.articulation import Articulation
 from agxcave.agxenvs.assets.KomatsuExcavator.komatsu_excavator import KomatsuExcavator
 from agxcave.agxenvs.assets.KomatsuForwarder.forwarder_895 import Forwarder895
+from agxcave.agxenvs.control.joint_interface import JointInterface
+from agxcave.agxenvs.control.signals import Signals
 from agxcave.agxenvs.sensors import Sensor, SensorCfg
 
 try:
@@ -132,6 +134,213 @@ def test_interactive_scene_reset_only_calls_asset_reset():
     scene.reset()
 
     assert reset_calls == ["asset", "sensor"]
+
+
+def test_interactive_scene_close_closes_scene_owned_objects_before_clearing_references():
+    calls: list[str] = []
+
+    class Sim:
+        def remove(self, obj):
+            calls.append(f"sim.remove:{obj}")
+
+    class Closable:
+        def __init__(self, name: str):
+            self.name = name
+
+        def close(self):
+            calls.append(f"{self.name}.close")
+
+    scene: Any = InteractiveScene.__new__(InteractiveScene)
+    scene._closed = False
+    scene._sim_ctx = SimpleNamespace(sim=Sim())
+    scene.assets = {"asset": Closable("asset")}
+    scene.sensors = {"sensor": Closable("sensor")}
+    scene._sensor_cfgs = {"sensor": object()}
+    scene.terrain = Closable("terrain")
+    scene.contact_materials = {"contact": object()}
+    scene.contact_material_cfgs = {"contact": object()}
+    scene.target_frame = "target_frame"
+
+    scene.close()
+
+    assert calls == [
+        "sensor.close",
+        "asset.close",
+        "terrain.close",
+        "sim.remove:target_frame",
+    ]
+    assert scene.assets == {}
+    assert scene.sensors == {}
+    assert scene._sensor_cfgs == {}
+    assert scene.contact_materials == {}
+    assert scene.contact_material_cfgs == {}
+    assert scene.terrain is None
+    assert scene._sim_ctx is None
+    assert scene.target_frame is None
+    assert scene._closed is True
+
+
+def test_manager_based_env_close_closes_scene_before_simulation_context():
+    calls: list[str] = []
+
+    class Scene:
+        def close(self):
+            calls.append("scene.close")
+
+    class SimCtx:
+        def close(self):
+            calls.append("sim_ctx.close")
+
+    env: Any = ManagerBasedEnv.__new__(ManagerBasedEnv)
+    env._closed = False
+    env.scene = Scene()
+    env.viewer = None
+    env._sim_ctx = SimCtx()
+    env.sim = object()
+    env.app = object()
+    env.root = object()
+    for attr in (
+        "action_manager",
+        "observation_manager",
+        "reward_manager",
+        "cost_manager",
+        "command_manager",
+        "curriculum_manager",
+        "event_manager",
+        "termination_manager",
+        "teleoperation_manager",
+    ):
+        setattr(env, attr, object())
+
+    ManagerBasedEnv.close(env)
+
+    assert calls == ["scene.close", "sim_ctx.close"]
+    assert env._closed is True
+    with pytest.raises(AttributeError):
+        env.scene
+    with pytest.raises(AttributeError):
+        env._sim_ctx
+
+
+def test_articulation_close_closes_joint_interface_and_removes_agx_objects():
+    calls: list[str] = []
+
+    class Sim:
+        def remove(self, obj):
+            calls.append(f"sim.remove:{obj}")
+
+    class _FakeJointInterface:
+        def close(self):
+            calls.append("joint_interface.close")
+
+    articulation: Any = Articulation.__new__(Articulation)
+    articulation._closed = False
+    articulation.sim = Sim()
+    articulation.joint_interface = _FakeJointInterface()
+    articulation._merged_body = "merged_body"
+    articulation._assembly = "assembly"
+    articulation._bodies = [object()]
+    articulation._constraints = [object()]
+    articulation._body_transforms = [object()]
+    articulation._materials = {"material": object()}
+    articulation._kinematic_chains = {"chain": object()}
+    articulation._openplx_result = object()
+    articulation.ref_body = object()
+
+    articulation.close()
+
+    assert calls == [
+        "joint_interface.close",
+        "sim.remove:merged_body",
+        "sim.remove:assembly",
+    ]
+    assert articulation._merged_body is None
+    assert articulation._bodies == []
+    assert articulation._constraints == []
+    with pytest.raises(AttributeError):
+        articulation._openplx_result
+    with pytest.raises(AttributeError):
+        articulation._assembly
+    with pytest.raises(AttributeError):
+        articulation.joint_interface
+    with pytest.raises(AttributeError):
+        articulation.ref_body
+    assert articulation.sim is None
+
+
+def test_joint_interface_close_unregisters_listeners_and_breaks_articulation_refs():
+    calls: list[str] = []
+
+    class Sim:
+        def removeEventListener(self, listener):
+            assert listener is interface
+            calls.append("joint_interface.remove")
+
+    class SignalInterface:
+        def close(self):
+            calls.append("signals.close")
+
+    interface = SimpleNamespace(
+        _closed=False,
+        _sim=Sim(),
+        signals=SignalInterface(),
+        _controllers={"controller": object()},
+        _joints={"joint": object()},
+        _hinge_joints={"joint": object()},
+        _prism_joints={"joint": object()},
+        _actuated_joints={"joint": object()},
+        _articulation=object(),
+        _cfg=object(),
+    )
+
+    JointInterface.close(interface)
+
+    assert calls == ["joint_interface.remove", "signals.close"]
+    assert interface._closed is True
+    with pytest.raises(AttributeError):
+        interface.signals
+    assert interface._controllers == {}
+    assert interface._joints == {}
+    with pytest.raises(AttributeError):
+        interface._articulation
+    with pytest.raises(AttributeError):
+        interface._cfg
+    with pytest.raises(AttributeError):
+        interface._sim
+
+
+def test_signals_close_unregisters_listener_and_drops_openplx_refs():
+    calls: list[str] = []
+
+    class Sim:
+        def removeEventListener(self, listener):
+            assert listener is signals
+            calls.append("signals.remove")
+
+    signals = SimpleNamespace(
+        _closed=False,
+        _sim=Sim(),
+        _scene=object(),
+        _inq=object(),
+        _outq=object(),
+        interface=object(),
+        inputs={"input": object()},
+        outputs={"output": object()},
+        output_values={"output": 1.0},
+    )
+
+    Signals.close(signals)
+
+    assert calls == ["signals.remove"]
+    assert signals._closed is True
+    assert signals._sim is None
+    assert signals._scene is None
+    assert signals._inq is None
+    assert signals._outq is None
+    assert signals.interface is None
+    assert signals.inputs == {}
+    assert signals.outputs == {}
+    assert signals.output_values == {}
 
 
 def test_interactive_scene_post_reset_relaxation_steps_until_stable():
