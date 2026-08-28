@@ -51,9 +51,12 @@ def test_uniform_gravity_scene(
     class SceneCfg(InteractiveSceneCfg):
         gravity = UniformGravityFieldCfg(z=-1.62)
 
-    InteractiveScene(cfg=SceneCfg(), sim_ctx=sim_ctx)
-    gravity = simulation.getUniformGravity()
-    assert agx.equivalent(agx.Vec3(0, 0, -1.62), gravity), "Uniform gravity not set correctly"
+    scene = InteractiveScene(cfg=SceneCfg(), sim_ctx=sim_ctx)
+    try:
+        gravity = simulation.getUniformGravity()
+        assert agx.equivalent(agx.Vec3(0, 0, -1.62), gravity), "Uniform gravity not set correctly"
+    finally:
+        scene.close()
 
 
 def test_interactive_scene_defers_sensor_construction():
