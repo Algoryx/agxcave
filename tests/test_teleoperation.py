@@ -1,8 +1,18 @@
 import pytest
 from dataclasses import fields
 
-import agxSDK
+import pygame
 import torch
+
+from agxcave.agxenvs.ui.teleoperation.joystick.mapping_cfg import JoystickScalarAnalogMappingCfg
+
+try:
+    import agxSDK
+except Exception as exception:
+    raise RuntimeError(
+        "AGX Dynamics bindings are required for tests in test_interactive_scene.py. "
+        "Install AGX and ensure the environment is configured."
+    ) from exception
 
 from agxcave.agxenvs.assets.Franka.franka import FRANKA_PANDA_CFG
 from agxcave.agxenvs.assets.articulation_cfg import ArticulationCfg
@@ -245,6 +255,25 @@ class UnorderedJoystickTeleoperationCfg:
 
 
 @pytest.fixture()
+def mock_joystick(monkeypatch):
+    class MockJoystick:
+        """Mock joystick used by pytest."""
+
+        def get_axis(self, _) -> float:
+            return 0.0
+
+        def get_hat(self, _) -> tuple[float, float]:
+            return 0.0, 0.0
+
+        def get_button(self, _) -> bool:
+            return False
+
+    # Mock that one joystick is connected.
+    monkeypatch.setattr(pygame.joystick, "get_count", lambda: 1)
+    monkeypatch.setattr(pygame.joystick, "Joystick", lambda _: MockJoystick())
+
+
+@pytest.fixture()
 def env_cfg() -> ManagerBasedEnvCfg:
     return ManagerBasedEnvCfg(
         sim=SimulationCfg(headless=True, render_interval=0),
@@ -271,32 +300,22 @@ def env_cfg() -> ManagerBasedEnvCfg:
     )
 
 
-@pytest.fixture()
-def ordered_keyboard_env_cfg(env_cfg) -> ManagerBasedEnvCfg:
-    env_cfg.teleoperation = OrderedKeyboardTeleoperationCfg()
+def test_cannot_create_joystick_mapping_without_joystick_connected(monkeypatch):
+    """Ensures joystick mappings require a joystick to be connected."""
 
-    return env_cfg
+    # Moch that no joystick is connected.
+    monkeypatch.setattr(pygame.joystick, "get_count", lambda: 0)
 
-
-@pytest.fixture()
-def ordered_joystick_env_cfg(env_cfg) -> ManagerBasedEnvCfg:
-    env_cfg.teleoperation = OrderedJoystickTeleoperationCfg()
-
-    return env_cfg
+    mappping_cfg = JoystickScalarAnalogMappingCfg(axis_id=0, doc="placeholder_mapping")
+    with pytest.raises(RuntimeError, match="No joystick detected"):
+        mappping_cfg.class_type(mappping_cfg, "placeholder_name", None)
 
 
-@pytest.fixture()
-def unordered_keyboard_env_cfg(env_cfg) -> ManagerBasedEnvCfg:
-    env_cfg.teleoperation = UnorderedKeyboardTeleoperationCfg()
+def test_can_create_joystick_mapping_with_joystick_connected(mock_joystick):
+    """Ensures a joystick mapping can be created if a joystick is connected."""
 
-    return env_cfg
-
-
-@pytest.fixture()
-def unordered_joystick_env_cfg(env_cfg) -> ManagerBasedEnvCfg:
-    env_cfg.teleoperation = UnorderedJoystickTeleoperationCfg()
-
-    return env_cfg
+    mappping_cfg = JoystickScalarAnalogMappingCfg(axis_id=0, doc="placeholder_mapping")
+    mappping_cfg.class_type(mappping_cfg, "placeholder_name", None)
 
 
 def test_cannot_create_control_base_class(env_cfg):
@@ -305,7 +324,7 @@ def test_cannot_create_control_base_class(env_cfg):
     control_cfg = TeleoperationControlCfg()
     env = ManagerBasedEnv(cfg=env_cfg)
     try:
-        with pytest.raises(TypeError):
+        with pytest.raises(TypeError, match="abstract"):
             control_cfg.class_type(env, control_cfg)
     finally:
         env.close()
@@ -318,7 +337,7 @@ def test_cannot_create_keyboard_control_with_missing_mappings(env_cfg):
     env = ManagerBasedEnv(cfg=env_cfg)
 
     try:
-        with pytest.raises(RuntimeError):
+        with pytest.raises(RuntimeError, match="No teleoperation specified for"):
             control_cfg.class_type(env, control_cfg)
     finally:
         env.close()
@@ -331,16 +350,16 @@ def test_cannot_create_joystick_control_with_missing_mappings(env_cfg):
     env = ManagerBasedEnv(cfg=env_cfg)
 
     try:
-        with pytest.raises(RuntimeError):
+        with pytest.raises(RuntimeError, match="No teleoperation specified for"):
             control_cfg.class_type(env, control_cfg)
     finally:
         env.close()
 
 
-def test_can_create_keyboard_control_with_correct_mapping(ordered_keyboard_env_cfg):
+def test_can_create_keyboard_control_with_correct_mapping(env_cfg):
     """Ensures keyboard control with correct mappings can be created."""
 
-    env_cfg = ordered_keyboard_env_cfg
+    env_cfg.teleoperation = OrderedKeyboardTeleoperationCfg()
     env = ManagerBasedEnv(cfg=env_cfg)
 
     try:
@@ -354,10 +373,10 @@ def test_can_create_keyboard_control_with_correct_mapping(ordered_keyboard_env_c
         env.close()
 
 
-def test_can_create_joystick_control_with_correct_mapping(ordered_joystick_env_cfg):
+def test_can_create_joystick_control_with_correct_mapping(env_cfg, mock_joystick):
     """Ensures joystick control with correct mappings can be created."""
 
-    env_cfg = ordered_joystick_env_cfg
+    env_cfg.teleoperation = OrderedJoystickTeleoperationCfg()
     env = ManagerBasedEnv(cfg=env_cfg)
 
     try:
@@ -371,10 +390,7 @@ def test_can_create_joystick_control_with_correct_mapping(ordered_joystick_env_c
         env.close()
 
 
-# TODO: Continue adding tests here.
-
-
-def test_keyboard_mapping_ordered_by_action(unordered_keyboard_env_cfg):
+def test_keyboard_mapping_ordered_by_action(env_cfg):
     """Ensures the teleoperation mappings are ordered by action.
 
     Teleoperation works by overriding the action vector. It is therefore
@@ -387,7 +403,7 @@ def test_keyboard_mapping_ordered_by_action(unordered_keyboard_env_cfg):
     which should be filtered out.
     """
 
-    env_cfg = unordered_keyboard_env_cfg
+    env_cfg.teleoperation = UnorderedKeyboardTeleoperationCfg()
     env = ManagerBasedEnv(cfg=env_cfg)
 
     try:
@@ -436,10 +452,10 @@ def test_keyboard_mapping_ordered_by_action(unordered_keyboard_env_cfg):
         env.close()
 
 
-def test_joystick_mapping_ordered_by_action(unordered_joystick_env_cfg):
+def test_joystick_mapping_ordered_by_action(env_cfg, mock_joystick):
     """Same as `test_joystick_mapping_ordered_by_action` but for joystick."""
 
-    env_cfg = unordered_joystick_env_cfg
+    env_cfg.teleoperation = UnorderedJoystickTeleoperationCfg()
     env = ManagerBasedEnv(cfg=env_cfg)
 
     try:

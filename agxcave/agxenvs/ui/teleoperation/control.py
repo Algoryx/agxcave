@@ -108,7 +108,7 @@ class TeleoperationControl(ABC):
                 for action_name in action_names:
                     mapping_cfg = self.cfg.scalar_mappings.get(action_name)
                     if mapping_cfg is None:
-                        raise RuntimeError(f"No joystick teleoperation specified for {action_term_name}.{action_name}")
+                        raise RuntimeError(f"No teleoperation specified for {action_term_name}.{action_name}")
                     mapping = mapping_cfg.class_type(mapping_cfg, action_name, action_term)
                     if mapping is None:
                         raise RuntimeError(f"No teleoperation specified for {action_term_name}.{action_name}")
