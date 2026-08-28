@@ -4,6 +4,7 @@ from dataclasses import fields
 import pygame
 import torch
 
+from agxcave.agxenvs.assets.kinematic_chain_cfg import KinematicChainCfg
 from agxcave.agxenvs.ui.teleoperation.joystick.mapping_cfg import JoystickScalarAnalogMappingCfg
 
 try:
@@ -24,6 +25,7 @@ from agxcave.agxenvs.mdp.actions.actions_cfg import (
     BinaryJointPositionActionCfg,
     JointActionCfg,
     JointPositionActionCfg,
+    TaskSpacePoseActionCfg,
 )
 from agxcave.agxenvs.scene.interactive_scene_cfg import InteractiveSceneCfg
 from agxcave.agxenvs.sim.simulation_cfg import SimulationCfg
@@ -55,10 +57,16 @@ class ActionsCfg:
 
 
 @configclass
+class MultiArmActionsCfg:
+    arm_1_action: ActionTermCfg = MISSING
+    arm_2_action: ActionTermCfg = MISSING
+
+
+@configclass
 class OrderedKeyboardTeleoperationCfg:
     keyboard_control = KeyboardControlCfg(
         # The mappings are intentionally defined in the same order as the corresponding actions.
-        scalar_mappings={
+        action_mappings={
             "panda_joint1": KeyboardControlCfg.ScalarMappingCfg(
                 key_increase="1",
                 key_decrease="2",
@@ -107,7 +115,7 @@ class OrderedKeyboardTeleoperationCfg:
 class OrderedJoystickTeleoperationCfg:
     joystick_control = JoystickControlCfg(
         # The mappings are intentionally defined in the same order as the corresponding actions.
-        scalar_mappings={
+        action_mappings={
             "panda_joint1": JoystickControlCfg.ScalarAnalogMappingCfg(
                 axis_id=0,
                 doc="Left stick left/right for joint1",
@@ -153,7 +161,7 @@ class UnorderedKeyboardTeleoperationCfg:
     keyboard_control = KeyboardControlCfg(
         # The mappings are intentionally defined scrambled to ensure they are
         # automatically reordered.
-        scalar_mappings={
+        action_mappings={
             "panda_joint2": KeyboardControlCfg.ScalarMappingCfg(
                 key_increase="3",
                 key_decrease="4",
@@ -208,7 +216,7 @@ class UnorderedJoystickTeleoperationCfg:
     joystick_control = JoystickControlCfg(
         # The mappings are intentionally defined scrambled to ensure they are
         # automatically reordered.
-        scalar_mappings={
+        action_mappings={
             "panda_joint2": JoystickControlCfg.ScalarAnalogMappingCfg(
                 axis_id=1,
                 doc="Left stick up/down for joint2",
@@ -249,6 +257,50 @@ class UnorderedJoystickTeleoperationCfg:
                 button_increase=2,
                 button_decrease=3,
                 doc="'F3'/'F4' for joint6",
+            ),
+        }
+    )
+
+
+@configclass
+class MultiArmKeyboardTeleoperationCfg:
+    keyboard_control = KeyboardControlCfg(
+        action_mappings={
+            "arm_1_action": KeyboardControlCfg.PositionMappingCfg(
+                doc="",
+                x=KeyboardControlCfg.ScalarMappingCfg(
+                    key_increase="1",
+                    key_decrease="2",
+                    doc="",
+                ),
+                y=KeyboardControlCfg.ScalarMappingCfg(
+                    key_increase="3",
+                    key_decrease="4",
+                    doc="",
+                ),
+                z=KeyboardControlCfg.ScalarMappingCfg(
+                    key_increase="5",
+                    key_decrease="6",
+                    doc="",
+                ),
+            ),
+            "arm_2_action": KeyboardControlCfg.PositionMappingCfg(
+                doc="",
+                x=KeyboardControlCfg.ScalarMappingCfg(
+                    key_increase=agxSDK.GuiEventListener.KEY_F1,
+                    key_decrease=agxSDK.GuiEventListener.KEY_F2,
+                    doc="",
+                ),
+                y=KeyboardControlCfg.ScalarMappingCfg(
+                    key_increase=agxSDK.GuiEventListener.KEY_F3,
+                    key_decrease=agxSDK.GuiEventListener.KEY_F4,
+                    doc="",
+                ),
+                z=KeyboardControlCfg.ScalarMappingCfg(
+                    key_increase=agxSDK.GuiEventListener.KEY_F5,
+                    key_decrease=agxSDK.GuiEventListener.KEY_F6,
+                    doc="",
+                ),
             ),
         }
     )
@@ -300,6 +352,36 @@ def env_cfg() -> ManagerBasedEnvCfg:
     )
 
 
+@pytest.fixture()
+def multi_arm_env_cfg() -> ManagerBasedEnvCfg:
+    robot = FRANKA_PANDA_CFG
+    # Add a kinematic chain for the second task-space mapping.
+    robot.kinematic_chains["arm_2"] = KinematicChainCfg(
+        base_body="panda_link0",
+        end_body="panda_hand",
+        ee_frame_name="panda_hand.ee_frame",
+    )
+
+    return ManagerBasedEnvCfg(
+        sim=SimulationCfg(headless=True, render_interval=0),
+        decimation=1,
+        scene=SceneCfg(robot=robot),
+        observations=ObservationsCfg(),
+        rewards=RewardsCfg(),
+        actions=MultiArmActionsCfg(
+            arm_1_action=TaskSpacePoseActionCfg(
+                asset_name="robot",
+                chain_name="arm",
+            ),
+            arm_2_action=TaskSpacePoseActionCfg(
+                asset_name="robot",
+                chain_name="arm_2",
+            ),
+        ),
+        terminations=TerminationsCfg(max_steps=TerminationTermCfg(func=lambda: torch.empty(0))),
+    )
+
+
 def test_cannot_create_joystick_mapping_without_joystick_connected(monkeypatch):
     """Ensures joystick mappings require a joystick to be connected."""
 
@@ -337,7 +419,7 @@ def test_cannot_create_keyboard_control_with_missing_mappings(env_cfg):
     env = ManagerBasedEnv(cfg=env_cfg)
 
     try:
-        with pytest.raises(RuntimeError, match="No teleoperation specified for"):
+        with pytest.raises(RuntimeError, match="No teleoperation mapping specified"):
             control_cfg.class_type(env, control_cfg)
     finally:
         env.close()
@@ -350,7 +432,7 @@ def test_cannot_create_joystick_control_with_missing_mappings(env_cfg):
     env = ManagerBasedEnv(cfg=env_cfg)
 
     try:
-        with pytest.raises(RuntimeError, match="No teleoperation specified for"):
+        with pytest.raises(RuntimeError, match="No teleoperation mapping specified"):
             control_cfg.class_type(env, control_cfg)
     finally:
         env.close()
@@ -419,7 +501,7 @@ def test_keyboard_mapping_ordered_by_action(env_cfg):
         teleoperation_cfg = env_cfg.teleoperation
         assert isinstance(teleoperation_cfg, UnorderedKeyboardTeleoperationCfg)
         unsorted_control_cfg = teleoperation_cfg.keyboard_control
-        joint_names_from_unsorted_mappings = list(unsorted_control_cfg.scalar_mappings.keys())
+        joint_names_from_unsorted_mappings = list(unsorted_control_cfg.action_mappings.keys())
 
         # Ensure the config includes one mapping too many.
         assert len(joint_names_from_unsorted_mappings) == len(joint_names_from_actions) + 1
@@ -471,7 +553,7 @@ def test_joystick_mapping_ordered_by_action(env_cfg, mock_joystick):
         teleoperation_cfg = env_cfg.teleoperation
         assert isinstance(teleoperation_cfg, UnorderedJoystickTeleoperationCfg)
         unsorted_control_cfg = teleoperation_cfg.joystick_control
-        joint_names_from_unsorted_mappings = list(unsorted_control_cfg.scalar_mappings.keys())
+        joint_names_from_unsorted_mappings = list(unsorted_control_cfg.action_mappings.keys())
 
         # Ensure the config includes one mapping too many.
         assert len(joint_names_from_unsorted_mappings) == len(joint_names_from_actions) + 1
@@ -500,5 +582,29 @@ def test_joystick_mapping_ordered_by_action(env_cfg, mock_joystick):
             correct_name == sorted_name
             for correct_name, sorted_name in zip(joint_names_from_actions, joint_names_from_sorted_mappings)
         )
+    finally:
+        env.close()
+
+
+def test_multiple_task_space_mappings_map_to_different_actions(multi_arm_env_cfg):
+    """Ensures multiple task-space mappings map to different actions.
+
+    This ensures a task-space mapping is bound to an action by name, not type.
+    """
+
+    multi_arm_env_cfg.teleoperation = MultiArmKeyboardTeleoperationCfg()
+    env = ManagerBasedEnv(cfg=multi_arm_env_cfg)
+
+    try:
+        teleoperation_cfg = env.cfg.teleoperation
+        assert isinstance(teleoperation_cfg, MultiArmKeyboardTeleoperationCfg)
+        control_cfg = teleoperation_cfg.keyboard_control
+        assert isinstance(control_cfg, KeyboardControlCfg)
+
+        control = control_cfg.class_type(env, control_cfg)
+
+        _, mapping_1 = control._mappings[0]
+        _, mapping_2 = control._mappings[1]
+        assert mapping_1 != mapping_2
     finally:
         env.close()

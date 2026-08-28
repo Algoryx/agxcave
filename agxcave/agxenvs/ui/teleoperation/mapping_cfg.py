@@ -15,13 +15,18 @@ class MappingCfg:
 
 
 @configclass
-class ScalarMappingCfg(MappingCfg):
-    """Base configuration for mapping inputs to a scalar."""
+class ActionMappingCfg(MappingCfg):
+    """Base class for mapping inputs to actions."""
 
 
 @configclass
-class PositionMappingCfg(MappingCfg):
-    """Base configuration for mapping inputs to a position."""
+class ScalarMappingCfg(ActionMappingCfg):
+    """Base configuration for mapping to a scalar."""
+
+
+@configclass
+class PositionMappingCfg(ActionMappingCfg):
+    """Base configuration for mapping to a position."""
 
     class_type: type[PositionMapping] = PositionMapping  # pyright: ignore[reportIncompatibleVariableOverride]
 
@@ -31,8 +36,8 @@ class PositionMappingCfg(MappingCfg):
 
 
 @configclass
-class PoseMappingCfg(MappingCfg):
-    """Base configuration for mapping inputs to a position and rotation.
+class PoseMappingCfg(ActionMappingCfg):
+    """Base configuration for mapping to a pose.
 
     The rotation using axis-angle representation (axis * angle).
     """
@@ -50,7 +55,10 @@ class PoseMappingCfg(MappingCfg):
 
 @configclass
 class ScaleModifierMappingCfg(MappingCfg):
-    """Base configuration for mapping an input to scale all mappings."""
+    """Base configuration for mapping to a scale factor.
+
+    The scale factor applies to all action mappings.
+    """
 
     class_type: type[ScaleModifierMapping] = ScaleModifierMapping  # pyright: ignore[reportIncompatibleVariableOverride]
 

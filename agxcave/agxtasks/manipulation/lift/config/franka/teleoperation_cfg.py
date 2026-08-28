@@ -8,7 +8,7 @@ from agxcave.agxenvs.utils.configclass import configclass
 @configclass
 class KeyboardTeleoperationCfg:
     keyboard_control = KeyboardControlCfg(
-        scalar_mappings={
+        action_mappings={
             "panda_joint1": KeyboardControlCfg.ScalarMappingCfg(
                 key_increase="1",
                 key_decrease="2",

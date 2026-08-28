@@ -12,7 +12,7 @@ GOFA_GRIPPER_JOINT_NAME = GOFA_SCHUNK_EGPC_THIN_FINGER_PAD_CFG.joint_names[-1]
 @configclass
 class KeyboardTeleoperationCfg:
     keyboard_control = KeyboardControlCfg(
-        scalar_mappings={
+        action_mappings={
             "joint1": KeyboardControlCfg.ScalarMappingCfg(
                 key_increase="1",
                 key_decrease="2",

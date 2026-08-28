@@ -10,7 +10,7 @@ from agxcave.agxenvs.utils.teleoperation_utils import (
 @configclass
 class KeyboardTeleoperationCfg:
     keyboard_control = KeyboardControlCfg(
-        scalar_mappings={
+        action_mappings={
             "speed": KeyboardControlCfg.ScalarMappingCfg(
                 key_increase=agxSDK.GuiEventListener.KEY_Up,
                 key_decrease=agxSDK.GuiEventListener.KEY_Down,
@@ -82,7 +82,7 @@ class KeyboardTeleoperationCfg:
 @configclass
 class JoystickTeleoperationCfg:
     joystick_control = JoystickControlCfg(
-        scalar_mappings={
+        action_mappings={
             # base
             "speed": JoystickControlCfg.ScalarButtonMappingCfg(
                 button_increase=joystick_buttons.R2,

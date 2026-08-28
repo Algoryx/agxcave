@@ -5,9 +5,7 @@ from typing import TYPE_CHECKING, Sequence
 
 import numpy as np
 
-from agxcave.agxenvs.mdp.actions.task_space_actions import TaskSpacePoseAction, TaskSpacePositionAction
 from .mapping import Mapping
-from .mapping_cfg import PoseMappingCfg, PositionMappingCfg
 
 if TYPE_CHECKING:
     from agxcave.agxenvs.manager_based_env import ManagerBasedEnv
@@ -104,47 +102,20 @@ class TeleoperationControl(ABC):
             action_names = action_term.action_names
 
             if action_names:
-                # Find mappings by name.
+                # Find mappings by action name.
                 for action_name in action_names:
-                    mapping_cfg = self.cfg.scalar_mappings.get(action_name)
+                    mapping_cfg = self.cfg.action_mappings.get(action_name)
                     if mapping_cfg is None:
-                        raise RuntimeError(f"No teleoperation specified for {action_term_name}.{action_name}")
+                        raise RuntimeError(f"No teleoperation mapping specified for {action_term_name}.{action_name}")
                     mapping = mapping_cfg.class_type(mapping_cfg, action_name, action_term)
-                    if mapping is None:
-                        raise RuntimeError(f"No teleoperation specified for {action_term_name}.{action_name}")
                     sorted_mappings.append((action_name, mapping))
-
             else:
-                # XXX: Find task space mapping by type.
-                match action_term:
-                    case TaskSpacePositionAction():
-                        name_and_mapping_cfg = next(
-                            (
-                                name_and_mapping
-                                for name_and_mapping in self.cfg.task_space_mappings.items()
-                                if isinstance(name_and_mapping[1], PositionMappingCfg)
-                            ),
-                            None,
-                        )
-                    case TaskSpacePoseAction():
-                        name_and_mapping_cfg = next(
-                            (
-                                name_and_mapping
-                                for name_and_mapping in self.cfg.task_space_mappings.items()
-                                if isinstance(name_and_mapping[1], PoseMappingCfg)
-                            ),
-                            None,
-                        )
-                    case _:
-                        raise NotImplementedError(
-                            f"Joystick teleoperation not implemented for {action_term_name} of type {type(action_term)}"
-                        )
-
-                if name_and_mapping_cfg is None:
-                    raise RuntimeError(f"Missing teleoperation mapping for {action_term_name}")
-                name, mapping_cfg = name_and_mapping_cfg
-                mapping = mapping_cfg.class_type(mapping_cfg, name, action_term)
-                sorted_mappings.append((name, mapping))
+                # Find mapping by action term name.
+                mapping_cfg = self.cfg.action_mappings.get(action_term_name)
+                if mapping_cfg is None:
+                    raise RuntimeError(f"No teleoperation mapping specified for {action_term_name}")
+                mapping = mapping_cfg.class_type(mapping_cfg, action_term_name, action_term)
+                sorted_mappings.append((action_term_name, mapping))
 
         self._mappings = sorted_mappings
 

@@ -29,19 +29,15 @@ class JoystickControlCfg(TeleoperationControlCfg):
 
     joystick_naming_convention: NamingConvention = "Playstation 5"
 
+    action_mappings: dict[str, JoystickPoseMappingCfg | JoystickPositionMappingCfg | JoystickScalarMappingCfg] = {}  # pyright: ignore[reportIncompatibleVariableOverride]
     modifier_mappings: dict[str, JoystickScaleModifierMappingCfg] = {}  # pyright: ignore[reportIncompatibleVariableOverride]
-    scalar_mappings: dict[str, JoystickScalarMappingCfg] = {}  # pyright: ignore[reportIncompatibleVariableOverride]
-    task_space_mappings: dict[str, JoystickPositionMappingCfg | JoystickPoseMappingCfg] = {}  # pyright: ignore[reportIncompatibleVariableOverride]
 
     def __post_init__(self):
         super().__post_init__()
 
+        for name, mapping in self.action_mappings.items():
+            if not isinstance(mapping, JoystickPoseMappingCfg | JoystickPositionMappingCfg | JoystickScalarMappingCfg):
+                raise TypeError(f"Mapping {name} is not a joystick action mapping.")
         for name, mapping in self.modifier_mappings.items():
             if not isinstance(mapping, JoystickScaleModifierMappingCfg):
                 raise TypeError(f"Mapping {name} is not a joystick modifier mapping.")
-        for name, mapping in self.scalar_mappings.items():
-            if not isinstance(mapping, JoystickScalarMappingCfg):
-                raise TypeError(f"Mapping {name} is not a joystick scalar mapping.")
-        for name, mapping in self.task_space_mappings.items():
-            if not any((isinstance(mapping, JoystickPoseMappingCfg), isinstance(mapping, JoystickPositionMappingCfg))):
-                raise TypeError(f"Mapping {name} is not a joystick task-space mapping.")

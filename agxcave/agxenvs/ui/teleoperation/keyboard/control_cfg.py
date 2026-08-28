@@ -21,19 +21,15 @@ class KeyboardControlCfg(TeleoperationControlCfg):
     ScalarMappingCfg = KeyboardScalarMappingCfg
     ScaleModifierMappingCfg = KeyboardScaleModifierMappingCfg
 
+    action_mappings: dict[str, KeyboardPoseMappingCfg | KeyboardPositionMappingCfg | KeyboardScalarMappingCfg] = {}  # pyright: ignore[reportIncompatibleVariableOverride]
     modifier_mappings: dict[str, KeyboardScaleModifierMappingCfg] = {}  # pyright: ignore[reportIncompatibleVariableOverride]
-    scalar_mappings: dict[str, KeyboardScalarMappingCfg] = {}  # pyright: ignore[reportIncompatibleVariableOverride]
-    task_space_mappings: dict[str, KeyboardPositionMappingCfg | KeyboardPoseMappingCfg] = {}  # pyright: ignore[reportIncompatibleVariableOverride]
 
     def __post_init__(self):
         super().__post_init__()
 
+        for name, mapping in self.action_mappings.items():
+            if not isinstance(mapping, KeyboardScalarMappingCfg | KeyboardPositionMappingCfg | KeyboardPoseMappingCfg):
+                raise TypeError(f"Mapping {name} is not a keyboard action mapping.")
         for name, mapping in self.modifier_mappings.items():
             if not isinstance(mapping, KeyboardScaleModifierMappingCfg):
                 raise TypeError(f"Mapping {name} is not a keyboard modifier mapping.")
-        for name, mapping in self.scalar_mappings.items():
-            if not isinstance(mapping, KeyboardScalarMappingCfg):
-                raise TypeError(f"Mapping {name} is not a keyboard scalar mapping.")
-        for name, mapping in self.task_space_mappings.items():
-            if not any((isinstance(mapping, KeyboardPoseMappingCfg), isinstance(mapping, KeyboardPositionMappingCfg))):
-                raise TypeError(f"Mapping {name} is not a keyboard task-space mapping.")

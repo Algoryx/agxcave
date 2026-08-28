@@ -11,7 +11,7 @@ from agxcave.agxenvs.utils.teleoperation_utils import (
 @configclass
 class KeyboardTeleoperationCfg:
     keyboard_control = KeyboardControlCfg(
-        scalar_mappings={
+        action_mappings={
             "boom_left_hinge_joint": KeyboardControlCfg.ScalarMappingCfg(
                 key_increase=agxSDK.GuiEventListener.KEY_F1,
                 key_decrease=agxSDK.GuiEventListener.KEY_F2,
@@ -67,7 +67,7 @@ class KeyboardTeleoperationCfg:
 @configclass
 class JoystickTeleoperationCfg:
     joystick_control = JoystickControlCfg(
-        scalar_mappings={
+        action_mappings={
             "boom_left_hinge_joint": JoystickControlCfg.ScalarAnalogMappingCfg(
                 axis_id=4,
                 doc="Boom - right stick up/down (ISO)",

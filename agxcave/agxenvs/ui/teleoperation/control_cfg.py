@@ -1,9 +1,7 @@
 from agxcave.agxenvs.utils.configclass import configclass
 from .control import TeleoperationControl
 from .mapping_cfg import (
-    PoseMappingCfg,
-    PositionMappingCfg,
-    ScalarMappingCfg,
+    ActionMappingCfg,
     ScaleModifierMappingCfg,
 )
 
@@ -14,17 +12,13 @@ class TeleoperationControlCfg:
 
     class_type: type[TeleoperationControl] = TeleoperationControl
 
+    action_mappings: dict[str, ActionMappingCfg] = {}
     modifier_mappings: dict[str, ScaleModifierMappingCfg] = {}
-    scalar_mappings: dict[str, ScalarMappingCfg] = {}
-    task_space_mappings: dict[str, PositionMappingCfg | PoseMappingCfg] = {}
 
     def __post_init__(self):
+        for name, mapping in self.action_mappings.items():
+            if not isinstance(mapping, ActionMappingCfg):
+                raise TypeError(f"Mapping {name} is not an action mapping.")
         for name, mapping in self.modifier_mappings.items():
             if not isinstance(mapping, ScaleModifierMappingCfg):
                 raise TypeError(f"Mapping {name} is not a modifier mapping.")
-        for name, mapping in self.scalar_mappings.items():
-            if not isinstance(mapping, ScalarMappingCfg):
-                raise TypeError(f"Mapping {name} is not a scalar mapping.")
-        for name, mapping in self.task_space_mappings.items():
-            if not any((isinstance(mapping, PoseMappingCfg), isinstance(mapping, PositionMappingCfg))):
-                raise TypeError(f"Mapping {name} is not a task-space mapping.")
