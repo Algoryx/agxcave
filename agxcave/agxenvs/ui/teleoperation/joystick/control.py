@@ -4,9 +4,11 @@ from typing import TYPE_CHECKING, Sequence, override
 
 import numpy as np
 
+
 from ..control import TeleoperationControl
 from . import buttons
 from .buttons import CLOSE_BUTTON, TERMINATE_EPISODE_BUTTON, get_button_names
+from .mapping import JoystickMappingMixin
 
 if TYPE_CHECKING:
     from agxcave.agxenvs.manager_based_env import ManagerBasedEnv
@@ -30,6 +32,8 @@ class JoystickControl(TeleoperationControl):
 
     @override
     def __init__(self, env: ManagerBasedEnv, cfg: JoystickControlCfg):
+        JoystickMappingMixin.reset_reserved()
+
         # Ensure naming convention is propagated.
         buttons.naming_convention = cfg.joystick_naming_convention
 

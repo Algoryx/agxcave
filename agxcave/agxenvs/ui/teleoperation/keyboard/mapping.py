@@ -1,13 +1,13 @@
 from __future__ import annotations
 
 import math
-from typing import TYPE_CHECKING, Sequence, override
+from typing import TYPE_CHECKING, ClassVar, Sequence, override
 
 import numpy as np
 from agxPythonModules.utils.callbacks import KeyboardCallback
 
-from ..mapping import Mapping, ScalarMapping, ScaleModifierMapping
-from .keys import get_key_name
+from ..mapping import Mapping, PoseMapping, PositionMapping, ScalarMapping, ScaleModifierMapping
+from .keys import RESERVED_KEYS, get_key_name
 
 if TYPE_CHECKING:
     from .mapping_cfg import (
@@ -16,7 +16,33 @@ if TYPE_CHECKING:
     )
 
 
-class KeyboardScalarKeyMapping(ScalarMapping):
+class KeyboardMappingMixin:
+    """Mixin for keyboard mapping.
+
+    Inherit from this before other teleoperation classes.
+    """
+
+    _mapped_keys: ClassVar[set[str | int]] = set()
+
+    @classmethod
+    def reserve_key(cls, key: str | int) -> None:
+        """Raises error if key is already in use, either reserved or mapped."""
+
+        if key in RESERVED_KEYS:
+            raise ValueError(f"Cannot map key '{get_key_name(key)}': key is reserved.")
+        elif key in cls._mapped_keys:
+            raise ValueError(f"Cannot map key '{get_key_name(key)}': key is already mapped.")
+
+        cls._mapped_keys.add(key)
+
+    @classmethod
+    def reset_reserved(cls):
+        """Resets the stored mapped keys."""
+
+        cls._mapped_keys = set()
+
+
+class KeyboardScalarKeyMapping(KeyboardMappingMixin, ScalarMapping):
     """Class for mapping a pair of keys to a scalar."""
 
     cfg: KeyboardScalarMappingCfg  # pyright: ignore[reportIncompatibleVariableOverride]
@@ -24,6 +50,9 @@ class KeyboardScalarKeyMapping(ScalarMapping):
     @override
     def _initialize_impl(self) -> None:
         super()._initialize_impl()
+
+        self.reserve_key(self.cfg.key_increase)
+        self.reserve_key(self.cfg.key_decrease)
 
         self._key_increase_name = get_key_name(self.cfg.key_increase)
         self._key_decrease_name = get_key_name(self.cfg.key_decrease)
@@ -81,14 +110,24 @@ class KeyboardScalarKeyMapping(ScalarMapping):
             self._was_pressed = False
 
 
-class KeyboardScaleModifierKeyMapping(ScaleModifierMapping):
-    """Configuration for mapping a key to a scale modifier."""
+class KeyboardPositionMapping(KeyboardMappingMixin, PositionMapping):
+    """Class for mapping three pairs of keys to a position."""
+
+
+class KeyboardPoseMapping(KeyboardMappingMixin, PoseMapping):
+    """Class for mapping six pairs of keys to a pose."""
+
+
+class KeyboardScaleModifierKeyMapping(KeyboardMappingMixin, ScaleModifierMapping):
+    """Class for mapping a key to a scale modifier."""
 
     cfg: KeyboardScaleModifierMappingCfg  # pyright: ignore[reportIncompatibleVariableOverride]
 
     @override
     def _initialize_impl(self) -> None:
         super()._initialize_impl()
+
+        self.reserve_key(self.cfg.key)
 
         key_name = get_key_name(self.cfg.key)
         if key_name is None:

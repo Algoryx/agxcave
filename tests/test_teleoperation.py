@@ -5,7 +5,9 @@ import pygame
 import torch
 
 from agxcave.agxenvs.assets.kinematic_chain_cfg import KinematicChainCfg
+from agxcave.agxenvs.ui.teleoperation.joystick.mapping import JoystickMappingMixin
 from agxcave.agxenvs.ui.teleoperation.joystick.mapping_cfg import JoystickScalarAnalogMappingCfg
+from agxcave.agxenvs.ui.teleoperation.keyboard.mapping import KeyboardMappingMixin
 from agxcave.agxenvs.ui.teleoperation.mapping import PositionMapping, ScalarMapping
 
 try:
@@ -476,6 +478,14 @@ def multi_arm_env_cfg() -> ManagerBasedEnvCfg:
     )
 
 
+@pytest.fixture(autouse=True)
+def cleanup_class_variables():
+    """Cleans up class variables before each test."""
+
+    KeyboardMappingMixin.reset_reserved()
+    JoystickMappingMixin.reset_reserved()
+
+
 def test_cannot_create_joystick_mapping_without_joystick_connected(monkeypatch):
     """Ensures joystick mappings require a joystick to be connected."""
 
@@ -733,36 +743,160 @@ def test_cannot_map_reserved_keys():
 
     for key in keyboard_keys.RESERVED_KEYS:
         # Scalar mapping.
-        with pytest.raises(ValueError, match="Cannot map the reserved key"):
-            KeyboardControlCfg.ScalarMappingCfg(
-                key_increase=key,
-                key_decrease="p",
-                doc="",
-            )
+        scalar_mapping_cfg = KeyboardControlCfg.ScalarMappingCfg(
+            key_increase=key,
+            key_decrease="p",
+            doc="",
+        )
+        with pytest.raises(ValueError, match="key is reserved"):
+            scalar_mapping_cfg.class_type(scalar_mapping_cfg, "")
 
         # Modifier mapping.
-        with pytest.raises(ValueError, match="Cannot map the reserved key"):
-            KeyboardControlCfg.ScaleModifierMappingCfg(
-                key=key,
-                doc="",
-            )
+        modifier_mapping_cfg = KeyboardControlCfg.ScaleModifierMappingCfg(
+            key=key,
+            doc="",
+        )
+        with pytest.raises(ValueError, match="key is reserved"):
+            modifier_mapping_cfg.class_type(modifier_mapping_cfg, "")
 
 
-def test_cannot_map_reserved_buttons():
+def test_cannot_map_reserved_buttons(mock_joystick):
     """Ensures reserved buttons cannot be mapped."""
 
     for button in joystick_buttons.RESERVED_BUTTONS:
         # Scalar mapping.
-        with pytest.raises(ValueError, match="Cannot map the reserved button"):
-            JoystickControlCfg.ScalarButtonMappingCfg(
-                button_increase=button,
-                button_decrease=joystick_buttons.A,
-                doc="",
-            )
+        scalar_mapping = JoystickControlCfg.ScalarButtonMappingCfg(
+            button_increase=button,
+            button_decrease=joystick_buttons.A,
+            doc="",
+        )
+        with pytest.raises(ValueError, match="button is reserved"):
+            scalar_mapping.class_type(scalar_mapping, "")
 
         # Modifier mapping.
-        with pytest.raises(ValueError, match="Cannot map the reserved button"):
-            JoystickControlCfg.ScaleModifierButtonMappingCfg(
-                button=button,
-                doc="",
-            )
+        modifier_mapping = JoystickControlCfg.ScaleModifierButtonMappingCfg(
+            button=button,
+            doc="",
+        )
+        with pytest.raises(ValueError, match="button is reserved"):
+            modifier_mapping.class_type(modifier_mapping, "")
+
+
+def test_cannot_map_key_twice():
+    """Ensures keys are only mapped once."""
+
+    # Duplicate keys in same mapping.
+    mapping_1_cfg = KeyboardControlCfg.ScalarMappingCfg(
+        key_increase="0",
+        key_decrease="0",
+        doc="",
+    )
+    with pytest.raises(ValueError, match="key is already mapped"):
+        mapping_1_cfg.class_type(mapping_1_cfg, "")
+
+    # Duplicate keys across mappings.
+    KeyboardMappingMixin.reset_reserved()
+    mapping_2a_cfg = KeyboardControlCfg.ScalarMappingCfg(
+        key_increase="0",
+        key_decrease="1",
+        doc="",
+    )
+    mapping_2b_cfg = KeyboardControlCfg.ScalarMappingCfg(
+        key_increase="0",
+        key_decrease="2",
+        doc="",
+    )
+    mapping_2a_cfg.class_type(mapping_2a_cfg, "")
+    with pytest.raises(ValueError, match="key is already mapped"):
+        mapping_2b_cfg.class_type(mapping_2b_cfg, "")
+
+    # Duplicate keys across scalar and modifier mappings.
+    KeyboardMappingMixin.reset_reserved()
+    mapping_3a_cfg = KeyboardControlCfg.ScalarMappingCfg(
+        key_increase="0",
+        key_decrease="1",
+        doc="",
+    )
+    mapping_3b_cfg = KeyboardControlCfg.ScaleModifierMappingCfg(
+        key="0",
+        doc="",
+    )
+    mapping_3a_cfg.class_type(mapping_3a_cfg, "")
+    with pytest.raises(ValueError, match="key is already mapped"):
+        mapping_3b_cfg.class_type(mapping_3b_cfg, "")
+
+
+def test_cannot_map_axis_twice(mock_joystick):
+    """Ensures axes are only mapped once."""
+
+    mapping_1_cfg = JoystickControlCfg.ScalarAnalogMappingCfg(
+        axis_id=0,
+        doc="",
+    )
+    mapping_2_cfg = JoystickControlCfg.ScalarAnalogMappingCfg(
+        axis_id=0,
+        doc="",
+    )
+    mapping_1_cfg.class_type(mapping_1_cfg, "")
+    with pytest.raises(ValueError, match="axis is already mapped"):
+        mapping_2_cfg.class_type(mapping_2_cfg, "")
+
+
+def test_cannot_map_hat_twice(mock_joystick):
+    """Ensures hats are only mapped once."""
+
+    mapping_1_cfg = JoystickControlCfg.ScalarHatMappingCfg(
+        hat_axis="x",
+        doc="",
+    )
+    mapping_2_cfg = JoystickControlCfg.ScalarHatMappingCfg(
+        hat_axis="x",
+        doc="",
+    )
+    mapping_1_cfg.class_type(mapping_1_cfg, "")
+    with pytest.raises(ValueError, match="hat is already mapped"):
+        mapping_2_cfg.class_type(mapping_2_cfg, "")
+
+
+def test_cannot_map_button_twice(mock_joystick):
+    """Ensures buttons are only mapped once."""
+
+    # Duplicate buttons in same mapping.
+    mapping_1_cfg = JoystickControlCfg.ScalarButtonMappingCfg(
+        button_increase=joystick_buttons.A,
+        button_decrease=joystick_buttons.A,
+        doc="",
+    )
+    with pytest.raises(ValueError, match="button is already mapped"):
+        mapping_1_cfg.class_type(mapping_1_cfg, "")
+
+    # Duplicate buttons across mappings.
+    JoystickMappingMixin.reset_reserved()
+    mapping_2a_cfg = JoystickControlCfg.ScalarButtonMappingCfg(
+        button_increase=joystick_buttons.A,
+        button_decrease=joystick_buttons.B,
+        doc="",
+    )
+    mapping_2b_cfg = JoystickControlCfg.ScalarButtonMappingCfg(
+        button_increase=joystick_buttons.A,
+        button_decrease=joystick_buttons.X,
+        doc="",
+    )
+    mapping_2a_cfg.class_type(mapping_2a_cfg, "")
+    with pytest.raises(ValueError, match="button is already mapped"):
+        mapping_2b_cfg.class_type(mapping_2b_cfg, "")
+
+    # Duplicate buttons across scalar and modifier mappings.
+    JoystickMappingMixin.reset_reserved()
+    mapping_3a_cfg = JoystickControlCfg.ScalarButtonMappingCfg(
+        button_increase=joystick_buttons.A,
+        button_decrease=joystick_buttons.B,
+        doc="",
+    )
+    mapping_3b_cfg = JoystickControlCfg.ScaleModifierButtonMappingCfg(
+        button=joystick_buttons.A,
+        doc="",
+    )
+    mapping_3a_cfg.class_type(mapping_3a_cfg, "")
+    with pytest.raises(ValueError, match="button is already mapped"):
+        mapping_3b_cfg.class_type(mapping_3b_cfg, "")

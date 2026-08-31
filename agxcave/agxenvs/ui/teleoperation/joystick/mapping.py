@@ -1,11 +1,11 @@
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Sequence, override
+from typing import TYPE_CHECKING, ClassVar, Literal, Sequence, override
 
 import numpy as np
 
 from ..mapping import Mapping, PoseMapping, PositionMapping, ScalarMapping, ScaleModifierMapping
-from .buttons import get_button_names
+from .buttons import RESERVED_BUTTONS, get_button_names
 
 if TYPE_CHECKING:
     from .mapping_cfg import (
@@ -34,6 +34,49 @@ class JoystickMappingMixin:
     Inherit from this before other teleoperation classes.
     """
 
+    _mapped_axes: ClassVar[set[int]] = set()
+    _mapped_hats: ClassVar[set[Literal["x", "y"]]] = set()
+    _mapped_buttons: ClassVar[set[int]] = set()
+
+    @classmethod
+    def reserve_axis(cls, axis_id: int) -> None:
+        """Raises error if axis is already in use, either reserved or mapped."""
+
+        if axis_id in cls._mapped_axes:
+            raise ValueError(f"Cannot map axis '{axis_id}': axis is already mapped.")
+
+        cls._mapped_axes.add(axis_id)
+
+    @classmethod
+    def reserve_hat(cls, hat_axis: Literal["x", "y"]) -> None:
+        """Raises error if hat is already in use, either reserved or mapped."""
+
+        if hat_axis in cls._mapped_hats:
+            raise ValueError(f"Cannot map hat '{hat_axis}': hat is already mapped.")
+
+        cls._mapped_hats.add(hat_axis)
+
+    @classmethod
+    def reserve_button(cls, button: int) -> None:
+        """Raises error if button is already in use, either reserved or mapped."""
+
+        button_names = get_button_names()
+
+        if button in RESERVED_BUTTONS:
+            raise ValueError(f"Cannot map button '{button_names[button]}': button is reserved.")
+        elif button in cls._mapped_buttons:
+            raise ValueError(f"Cannot map button '{button_names[button]}': button is already mapped.")
+
+        cls._mapped_buttons.add(button)
+
+    @classmethod
+    def reset_reserved(cls):
+        """Resets the stored mapped axes, hats and buttons."""
+
+        cls._mapped_axes = set()
+        cls._mapped_hats = set()
+        cls._mapped_buttons = set()
+
     def __init__(self, *args, **kwargs) -> None:
         pygame = _load_pygame()
         # It is safe to initialize pygame multiple times.
@@ -58,6 +101,8 @@ class JoystickScalarAnalogMapping(JoystickMappingMixin, ScalarMapping):
     @override
     def _initialize_impl(self) -> None:
         super()._initialize_impl()
+
+        self.reserve_axis(self.cfg.axis_id)
 
         # XXX: Identify trigger by resting position. Assumes trigger is not held on start.
         self._is_trigger = self._joystick.get_axis(self.cfg.axis_id) < -0.9
@@ -97,6 +142,8 @@ class JoystickScalarHatMapping(JoystickMappingMixin, ScalarMapping):
     def _initialize_impl(self) -> None:
         super()._initialize_impl()
 
+        self.reserve_hat(self.cfg.hat_axis)
+
         self._hat_index = 0 if self.cfg.hat_axis == "x" else 1
 
     @override
@@ -121,6 +168,12 @@ class JoystickScalarButtonMapping(JoystickMappingMixin, ScalarMapping):
     """Class for mapping a pair of buttons to a scalar."""
 
     cfg: JoystickScalarButtonMappingCfg  # pyright: ignore[reportIncompatibleVariableOverride]
+
+    def _initialize_impl(self) -> None:
+        super()._initialize_impl()
+
+        self.reserve_button(self.cfg.button_increase)
+        self.reserve_button(self.cfg.button_decrease)
 
     @override
     def reset(self) -> None:
@@ -173,6 +226,8 @@ class JoystickScaleModifierMapping(JoystickMappingMixin, ScaleModifierMapping):
 
     def _initialize_impl(self) -> None:
         super()._initialize_impl()
+
+        self.reserve_button(self.cfg.button)
 
         self._button_name = str(get_button_names().get(self.cfg.button) or self.cfg.button)
 

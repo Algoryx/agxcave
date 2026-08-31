@@ -5,7 +5,6 @@ from ..mapping_cfg import (
     ScalarMappingCfg,
     ScaleModifierMappingCfg,
 )
-from .keys import RESERVED_KEYS, get_key_name
 from .mapping import (
     KeyboardScalarKeyMapping,
     KeyboardScaleModifierKeyMapping,
@@ -25,12 +24,6 @@ class KeyboardScalarMappingCfg(ScalarMappingCfg):
     max_value: float | None = 1
     """Clamping upper bound. Disabled if None."""
     increment: float = 0.1
-
-    def __post_init__(self):
-        # Prevent mapping reserved keys.
-        for key in RESERVED_KEYS:
-            if key in (self.key_increase, self.key_decrease):
-                raise ValueError(f"Cannot map the reserved key '{get_key_name(key)}' for teleoperation.")
 
 
 @configclass
@@ -94,9 +87,3 @@ class KeyboardScaleModifierMappingCfg(ScaleModifierMappingCfg):
     class_type: type[KeyboardScaleModifierKeyMapping] = KeyboardScaleModifierKeyMapping  # pyright: ignore[reportIncompatibleVariableOverride]
 
     key: str | int = MISSING
-
-    def __post_init__(self):
-        # Prevent mapping reserved keys.
-        for key in RESERVED_KEYS:
-            if key == self.key:
-                raise ValueError(f"Cannot map the reserved key '{get_key_name(key)}' for teleoperation.")

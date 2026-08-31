@@ -5,6 +5,7 @@ from agxPythonModules.utils.callbacks import KeyboardCallback
 
 from ..control import TeleoperationControl
 from .keys import CLOSE_KEY, TERMINATE_EPISODE_KEY, TOGGLE_ENABLED_KEY, get_key_name
+from .mapping import KeyboardMappingMixin
 
 if TYPE_CHECKING:
     from agxcave.agxenvs.manager_based_env import ManagerBasedEnv
@@ -15,6 +16,8 @@ class KeyboardControl(TeleoperationControl):
     """Class for teleoperation with a keyboard."""
 
     def __init__(self, env: ManagerBasedEnv, cfg: KeyboardControlCfg):
+        KeyboardMappingMixin.reset_reserved()
+
         super().__init__(env, cfg)
 
         self._was_terminate_pressed = False
