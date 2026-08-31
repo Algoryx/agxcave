@@ -1,58 +1,34 @@
 from __future__ import annotations
 
 import math
-from typing import TYPE_CHECKING, ClassVar, Sequence, override
+from typing import TYPE_CHECKING, Sequence, override
 
 import numpy as np
 from agxPythonModules.utils.callbacks import KeyboardCallback
 
-from ..mapping import Mapping, PoseMapping, PositionMapping, ScalarMapping, ScaleModifierMapping
-from .keys import RESERVED_KEYS, get_key_name
+from ..mapping import PoseMapping, PositionMapping, ScalarMapping, ScaleModifierMapping
+from .keys import get_key_name
 
 if TYPE_CHECKING:
+    from .control import KeyboardMappingContext
     from .mapping_cfg import (
         KeyboardScalarMappingCfg,
         KeyboardScaleModifierMappingCfg,
     )
 
 
-class KeyboardMappingMixin:
-    """Mixin for keyboard mapping.
-
-    Inherit from this before other teleoperation classes.
-    """
-
-    _mapped_keys: ClassVar[set[str | int]] = set()
-
-    @classmethod
-    def reserve_key(cls, key: str | int) -> None:
-        """Raises error if key is already in use, either reserved or mapped."""
-
-        if key in RESERVED_KEYS:
-            raise ValueError(f"Cannot map key '{get_key_name(key)}': key is reserved.")
-        elif key in cls._mapped_keys:
-            raise ValueError(f"Cannot map key '{get_key_name(key)}': key is already mapped.")
-
-        cls._mapped_keys.add(key)
-
-    @classmethod
-    def reset_reserved(cls):
-        """Resets the stored mapped keys."""
-
-        cls._mapped_keys = set()
-
-
-class KeyboardScalarKeyMapping(KeyboardMappingMixin, ScalarMapping):
+class KeyboardScalarKeyMapping(ScalarMapping):
     """Class for mapping a pair of keys to a scalar."""
 
     cfg: KeyboardScalarMappingCfg  # pyright: ignore[reportIncompatibleVariableOverride]
+    _context: KeyboardMappingContext  # pyright: ignore[reportIncompatibleVariableOverride]
 
     @override
     def _initialize_impl(self) -> None:
         super()._initialize_impl()
 
-        self.reserve_key(self.cfg.key_increase)
-        self.reserve_key(self.cfg.key_decrease)
+        self._context.reserve_key(self.cfg.key_increase)
+        self._context.reserve_key(self.cfg.key_decrease)
 
         self._key_increase_name = get_key_name(self.cfg.key_increase)
         self._key_decrease_name = get_key_name(self.cfg.key_decrease)
@@ -100,7 +76,7 @@ class KeyboardScalarKeyMapping(KeyboardMappingMixin, ScalarMapping):
         if event.down:
             if not self._was_pressed:
                 direction = +1.0 if should_increase else -1.0
-                value_unclipped = self._value + direction * self.cfg.increment * Mapping.scaling
+                value_unclipped = self._value + direction * self.cfg.increment * self._context.scaling
                 min_value = self.cfg.min_value if self.cfg.min_value is not None else -math.inf
                 max_value = self.cfg.max_value if self.cfg.max_value is not None else math.inf
                 value_clipped = float(np.clip(value_unclipped, min_value, max_value))
@@ -110,24 +86,25 @@ class KeyboardScalarKeyMapping(KeyboardMappingMixin, ScalarMapping):
             self._was_pressed = False
 
 
-class KeyboardPositionMapping(KeyboardMappingMixin, PositionMapping):
+class KeyboardPositionMapping(PositionMapping):
     """Class for mapping three pairs of keys to a position."""
 
 
-class KeyboardPoseMapping(KeyboardMappingMixin, PoseMapping):
+class KeyboardPoseMapping(PoseMapping):
     """Class for mapping six pairs of keys to a pose."""
 
 
-class KeyboardScaleModifierKeyMapping(KeyboardMappingMixin, ScaleModifierMapping):
+class KeyboardScaleModifierKeyMapping(ScaleModifierMapping):
     """Class for mapping a key to a scale modifier."""
 
     cfg: KeyboardScaleModifierMappingCfg  # pyright: ignore[reportIncompatibleVariableOverride]
+    _context: KeyboardMappingContext  # pyright: ignore[reportIncompatibleVariableOverride]
 
     @override
     def _initialize_impl(self) -> None:
         super()._initialize_impl()
 
-        self.reserve_key(self.cfg.key)
+        self._context.reserve_key(self.cfg.key)
 
         key_name = get_key_name(self.cfg.key)
         if key_name is None:

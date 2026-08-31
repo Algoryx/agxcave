@@ -8,6 +8,7 @@ from agxcave.agxenvs.mdp.actions.task_space_actions import TaskSpaceAction
 from agxcave.agxenvs.utils import agx_math
 
 if TYPE_CHECKING:
+    from .control import MappingContext
     from .mapping_cfg import MappingCfg, PoseMappingCfg, PositionMappingCfg, ScaleModifierMappingCfg
 
 
@@ -18,10 +19,11 @@ class Mapping(ABC):
     """Baseline scale factor used by all mappings."""
 
     # FIXME: Why can I not use the type hint `cfg: MappingCfg` here?
-    def __init__(self, cfg, name: str, action: ActionTerm | None = None) -> None:
+    def __init__(self, cfg, name: str, context, action: ActionTerm | None = None) -> None:
         self.cfg: MappingCfg = cfg
         self.name = name
-        self._action: ActionTerm | None = action
+        self._context: MappingContext = context
+        self._action = action
 
         self._initialize_impl()
         self.reset()
@@ -61,9 +63,9 @@ class PositionMapping(Mapping):
     def _initialize_impl(self) -> None:
         self.cfg: PositionMappingCfg  # pyright: ignore[reportIncompatibleVariableOverride]
 
-        self._x = self.cfg.x.class_type(self.cfg.x, f"{self.name}_x", self._action)
-        self._y = self.cfg.y.class_type(self.cfg.y, f"{self.name}_y", self._action)
-        self._z = self.cfg.z.class_type(self.cfg.z, f"{self.name}_z", self._action)
+        self._x = self.cfg.x.class_type(self.cfg.x, f"{self.name}_x", self._context, self._action)
+        self._y = self.cfg.y.class_type(self.cfg.y, f"{self.name}_y", self._context, self._action)
+        self._z = self.cfg.z.class_type(self.cfg.z, f"{self.name}_z", self._context, self._action)
 
     @override
     def reset(self) -> None:
@@ -107,13 +109,13 @@ class PoseMapping(Mapping):
     def _initialize_impl(self) -> None:
         self.cfg: PoseMappingCfg  # pyright: ignore[reportIncompatibleVariableOverride]
 
-        self._pos_x = self.cfg.pos_x.class_type(self.cfg.pos_x, f"{self.name}_pos_x", self._action)
-        self._pos_y = self.cfg.pos_y.class_type(self.cfg.pos_y, f"{self.name}_pos_y", self._action)
-        self._pos_z = self.cfg.pos_z.class_type(self.cfg.pos_z, f"{self.name}_pos_z", self._action)
+        self._pos_x = self.cfg.pos_x.class_type(self.cfg.pos_x, f"{self.name}_pos_x", self._context, self._action)
+        self._pos_y = self.cfg.pos_y.class_type(self.cfg.pos_y, f"{self.name}_pos_y", self._context, self._action)
+        self._pos_z = self.cfg.pos_z.class_type(self.cfg.pos_z, f"{self.name}_pos_z", self._context, self._action)
 
-        self._rot_x = self.cfg.rot_x.class_type(self.cfg.rot_x, f"{self.name}_rot_x", self._action)
-        self._rot_y = self.cfg.rot_y.class_type(self.cfg.rot_y, f"{self.name}_rot_y", self._action)
-        self._rot_z = self.cfg.rot_z.class_type(self.cfg.rot_z, f"{self.name}_rot_z", self._action)
+        self._rot_x = self.cfg.rot_x.class_type(self.cfg.rot_x, f"{self.name}_rot_x", self._context, self._action)
+        self._rot_y = self.cfg.rot_y.class_type(self.cfg.rot_y, f"{self.name}_rot_y", self._context, self._action)
+        self._rot_z = self.cfg.rot_z.class_type(self.cfg.rot_z, f"{self.name}_rot_z", self._context, self._action)
 
     @override
     def reset(self) -> None:
@@ -198,6 +200,8 @@ class ScaleModifierMapping(Mapping):
 
         self.cfg: ScaleModifierMappingCfg  # pyright: ignore[reportIncompatibleVariableOverride]
 
+        self.scale_index = self._context.register_scale_modifier()
+
     @override
     def reset(self) -> None:
         self._is_active = False
@@ -206,7 +210,7 @@ class ScaleModifierMapping(Mapping):
     @override
     def values(self) -> Sequence[float]:
         # Apply scaling.
-        Mapping.scaling = self.cfg.scaling if self._is_active else 1.0
+        self._context.scale_factors[self.scale_index] = self.cfg.scaling if self._is_active else 1.0
 
         # Modifiers do not map to actions.
         return ()

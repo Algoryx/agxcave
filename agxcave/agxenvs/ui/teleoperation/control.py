@@ -1,6 +1,8 @@
 from __future__ import annotations
 
 from abc import ABC, abstractmethod
+from dataclasses import dataclass, field
+import math
 from typing import TYPE_CHECKING, Sequence
 
 import numpy as np
@@ -12,12 +14,35 @@ if TYPE_CHECKING:
     from .control_cfg import TeleoperationControlCfg
 
 
+@dataclass
+class MappingContext:
+    """Container for variables common to all mappings under the same control."""
+
+    scale_factors: list[float] = field(default_factory=list)
+    """To be set by modifiers. For reading, use `scaling` property instead."""
+
+    @property
+    def scaling(self):
+        return math.prod(self.scale_factors, start=1.0)
+
+    def reset(self):
+        self.scale_factors = [1.0] * len(self.scale_factors)
+
+    def register_scale_modifier(self) -> int:
+        """Returns list index that should be handled by the modifier."""
+
+        num_modifiers = len(self.scale_factors)
+        self.scale_factors.append(1.0)
+        return num_modifiers
+
+
 class TeleoperationControl(ABC):
     """Base class for teleoperation control."""
 
-    def __init__(self, env: ManagerBasedEnv, cfg: TeleoperationControlCfg):
+    def __init__(self, env: ManagerBasedEnv, cfg: TeleoperationControlCfg, context: MappingContext | None = None):
         self.cfg = cfg
         self._env = env
+        self._context: MappingContext = context or MappingContext()
 
         self._is_enabled = False
         self._should_close = False
@@ -28,6 +53,7 @@ class TeleoperationControl(ABC):
     def reset(self):
         self._should_terminate_episode = False
 
+        self._context.reset()
         for _, mapping in self._mappings:
             mapping.reset()
 
@@ -95,7 +121,7 @@ class TeleoperationControl(ABC):
 
         # Modifiers have no corresponding action, and therefore no sort order.
         for name, mapping_cfg in self.cfg.modifier_mappings.items():
-            mapping = mapping_cfg.class_type(mapping_cfg, name)
+            mapping = mapping_cfg.class_type(mapping_cfg, name, self._context)
             sorted_mappings.append((name, mapping))
 
         for action_term_name, action_term in zip(action_term_names, action_terms):
@@ -107,14 +133,14 @@ class TeleoperationControl(ABC):
                     mapping_cfg = self.cfg.action_mappings.get(action_name)
                     if mapping_cfg is None:
                         raise RuntimeError(f"No teleoperation mapping specified for {action_term_name}.{action_name}")
-                    mapping = mapping_cfg.class_type(mapping_cfg, action_name, action_term)
+                    mapping = mapping_cfg.class_type(mapping_cfg, action_name, self._context, action_term)
                     sorted_mappings.append((action_name, mapping))
             else:
                 # Find mapping by action term name.
                 mapping_cfg = self.cfg.action_mappings.get(action_term_name)
                 if mapping_cfg is None:
                     raise RuntimeError(f"No teleoperation mapping specified for {action_term_name}")
-                mapping = mapping_cfg.class_type(mapping_cfg, action_term_name, action_term)
+                mapping = mapping_cfg.class_type(mapping_cfg, action_term_name, self._context, action_term)
                 sorted_mappings.append((action_term_name, mapping))
 
         self._mappings = sorted_mappings

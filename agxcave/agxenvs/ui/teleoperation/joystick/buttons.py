@@ -2,7 +2,6 @@
 from typing import Literal
 
 NamingConvention = Literal["Xbox 360", "Xbox Series X", "Playstation 4", "Playstation 5"]
-naming_convention: NamingConvention = "Playstation 5"
 
 A = 0
 B = 1
@@ -40,7 +39,7 @@ TERMINATE_EPISODE_BUTTON = BACK
 RESERVED_BUTTONS = (CLOSE_BUTTON, TERMINATE_EPISODE_BUTTON)
 
 
-def get_button_names():
+def get_button_names(naming_convention: NamingConvention = "Playstation 5"):
     xbox_360 = {
         A: "A",
         B: "B",

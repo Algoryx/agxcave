@@ -1,17 +1,19 @@
 import pytest
-from dataclasses import fields
+from dataclasses import dataclass, fields
 
 import pygame
 import torch
 
 from agxcave.agxenvs.assets.kinematic_chain_cfg import KinematicChainCfg
-from agxcave.agxenvs.ui.teleoperation.joystick.mapping import JoystickMappingMixin
+from agxcave.agxenvs.ui.teleoperation.joystick.control import JoystickMappingContext
 from agxcave.agxenvs.ui.teleoperation.joystick.mapping_cfg import JoystickScalarAnalogMappingCfg
-from agxcave.agxenvs.ui.teleoperation.keyboard.mapping import KeyboardMappingMixin
+from agxcave.agxenvs.ui.teleoperation.keyboard.control import KeyboardMappingContext
+from agxcave.agxenvs.ui.teleoperation.keyboard.mapping import KeyboardScaleModifierKeyMapping
 from agxcave.agxenvs.ui.teleoperation.mapping import PositionMapping, ScalarMapping
 
 try:
     import agxSDK
+    from agxPythonModules.utils.callbacks import KeyboardCallback
 except Exception as exception:
     raise RuntimeError(
         "AGX Dynamics bindings are required for tests in test_interactive_scene.py. "
@@ -379,10 +381,22 @@ class MultiArmKeyboardTeleoperationCfg:
 
 
 @pytest.fixture()
+def mock_manager_based_env_without_actions():
+    class MockActionManager:
+        @property
+        def active_terms(self):
+            return []
+
+    @dataclass
+    class MockEnv:
+        action_manager = MockActionManager()
+
+    return MockEnv()
+
+
+@pytest.fixture(autouse=True)
 def mock_joystick(monkeypatch):
     class MockJoystick:
-        """Mock joystick used by pytest."""
-
         def get_axis(self, _) -> float:
             return 0.0
 
@@ -395,6 +409,11 @@ def mock_joystick(monkeypatch):
     # Mock that one joystick is connected.
     monkeypatch.setattr(pygame.joystick, "get_count", lambda: 1)
     monkeypatch.setattr(pygame.joystick, "Joystick", lambda _: MockJoystick())
+
+
+@pytest.fixture(autouse=True)
+def mock_keyboard(monkeypatch):
+    monkeypatch.setattr(KeyboardCallback, "bind", lambda name, key, callback, mode=None: None)
 
 
 @pytest.fixture()
@@ -478,14 +497,6 @@ def multi_arm_env_cfg() -> ManagerBasedEnvCfg:
     )
 
 
-@pytest.fixture(autouse=True)
-def cleanup_class_variables():
-    """Cleans up class variables before each test."""
-
-    KeyboardMappingMixin.reset_reserved()
-    JoystickMappingMixin.reset_reserved()
-
-
 def test_cannot_create_joystick_mapping_without_joystick_connected(monkeypatch):
     """Ensures joystick mappings require a joystick to be connected."""
 
@@ -497,11 +508,11 @@ def test_cannot_create_joystick_mapping_without_joystick_connected(monkeypatch):
         mappping_cfg.class_type(mappping_cfg, "placeholder_name", None)
 
 
-def test_can_create_joystick_mapping_with_joystick_connected(mock_joystick):
+def test_can_create_joystick_mapping_with_joystick_connected():
     """Ensures a joystick mapping can be created if a joystick is connected."""
 
     mappping_cfg = JoystickScalarAnalogMappingCfg(axis_id=0, doc="placeholder_mapping")
-    mappping_cfg.class_type(mappping_cfg, "placeholder_name", None)
+    mappping_cfg.class_type(mappping_cfg, "placeholder_name", JoystickMappingContext())
 
 
 def test_cannot_create_control_base_class(env_cfg):
@@ -558,7 +569,7 @@ def test_can_create_keyboard_control_with_correct_mappings(env_cfg):
         env.close()
 
 
-def test_can_create_joystick_control_with_correct_mappings(env_cfg, mock_joystick):
+def test_can_create_joystick_control_with_correct_mappings(env_cfg):
     """Ensures joystick control with correct mappings can be created."""
 
     # Create env without teleoperation so that we can create the teleoperation ourselves within the try-catch block.
@@ -637,7 +648,7 @@ def test_keyboard_mappings_ordered_by_action(env_cfg):
         env.close()
 
 
-def test_joystick_mappings_ordered_by_action(env_cfg, mock_joystick):
+def test_joystick_mappings_ordered_by_action(env_cfg):
     """Same as `test_keyboard_mappings_ordered_by_action` but for joystick."""
 
     env_cfg.teleoperation = UnorderedJoystickTeleoperationCfg()
@@ -738,64 +749,65 @@ def test_mix_of_mapping_types_ordered_by_action(task_space_env_cfg, Teleoperatio
         env.close()
 
 
-def test_cannot_map_reserved_keys():
+@pytest.mark.parametrize("reserved_key", keyboard_keys.RESERVED_KEYS)
+def test_cannot_map_reserved_keys(reserved_key):
     """Ensures reserved keys cannot be mapped."""
 
-    for key in keyboard_keys.RESERVED_KEYS:
-        # Scalar mapping.
-        scalar_mapping_cfg = KeyboardControlCfg.ScalarMappingCfg(
-            key_increase=key,
-            key_decrease="p",
-            doc="",
-        )
-        with pytest.raises(ValueError, match="key is reserved"):
-            scalar_mapping_cfg.class_type(scalar_mapping_cfg, "")
+    # Scalar mapping.
+    scalar_mapping_cfg = KeyboardControlCfg.ScalarMappingCfg(
+        key_increase=reserved_key,
+        key_decrease="p",
+        doc="",
+    )
+    with pytest.raises(ValueError, match="key is reserved"):
+        scalar_mapping_cfg.class_type(scalar_mapping_cfg, "", KeyboardMappingContext())
 
-        # Modifier mapping.
-        modifier_mapping_cfg = KeyboardControlCfg.ScaleModifierMappingCfg(
-            key=key,
-            doc="",
-        )
-        with pytest.raises(ValueError, match="key is reserved"):
-            modifier_mapping_cfg.class_type(modifier_mapping_cfg, "")
+    # Modifier mapping.
+    modifier_mapping_cfg = KeyboardControlCfg.ScaleModifierMappingCfg(
+        key=reserved_key,
+        doc="",
+    )
+    with pytest.raises(ValueError, match="key is reserved"):
+        modifier_mapping_cfg.class_type(modifier_mapping_cfg, "", KeyboardMappingContext())
 
 
-def test_cannot_map_reserved_buttons(mock_joystick):
+@pytest.mark.parametrize("reserved_button", joystick_buttons.RESERVED_BUTTONS)
+def test_cannot_map_reserved_buttons(reserved_button):
     """Ensures reserved buttons cannot be mapped."""
 
-    for button in joystick_buttons.RESERVED_BUTTONS:
-        # Scalar mapping.
-        scalar_mapping = JoystickControlCfg.ScalarButtonMappingCfg(
-            button_increase=button,
-            button_decrease=joystick_buttons.A,
-            doc="",
-        )
-        with pytest.raises(ValueError, match="button is reserved"):
-            scalar_mapping.class_type(scalar_mapping, "")
+    # Scalar mapping.
+    scalar_mapping = JoystickControlCfg.ScalarButtonMappingCfg(
+        button_increase=reserved_button,
+        button_decrease=joystick_buttons.A,
+        doc="",
+    )
+    with pytest.raises(ValueError, match="button is reserved"):
+        scalar_mapping.class_type(scalar_mapping, "", JoystickMappingContext())
 
-        # Modifier mapping.
-        modifier_mapping = JoystickControlCfg.ScaleModifierButtonMappingCfg(
-            button=button,
-            doc="",
-        )
-        with pytest.raises(ValueError, match="button is reserved"):
-            modifier_mapping.class_type(modifier_mapping, "")
+    # Modifier mapping.
+    modifier_mapping = JoystickControlCfg.ScaleModifierButtonMappingCfg(
+        button=reserved_button,
+        doc="",
+    )
+    with pytest.raises(ValueError, match="button is reserved"):
+        modifier_mapping.class_type(modifier_mapping, "", JoystickMappingContext())
 
 
 def test_cannot_map_key_twice():
     """Ensures keys are only mapped once."""
 
     # Duplicate keys in same mapping.
+    context_1 = KeyboardMappingContext()
     mapping_1_cfg = KeyboardControlCfg.ScalarMappingCfg(
         key_increase="0",
         key_decrease="0",
         doc="",
     )
     with pytest.raises(ValueError, match="key is already mapped"):
-        mapping_1_cfg.class_type(mapping_1_cfg, "")
+        mapping_1_cfg.class_type(mapping_1_cfg, "", context_1)
 
     # Duplicate keys across mappings.
-    KeyboardMappingMixin.reset_reserved()
+    context_2 = KeyboardMappingContext()
     mapping_2a_cfg = KeyboardControlCfg.ScalarMappingCfg(
         key_increase="0",
         key_decrease="1",
@@ -806,12 +818,12 @@ def test_cannot_map_key_twice():
         key_decrease="2",
         doc="",
     )
-    mapping_2a_cfg.class_type(mapping_2a_cfg, "")
+    mapping_2a_cfg.class_type(mapping_2a_cfg, "", context_2)
     with pytest.raises(ValueError, match="key is already mapped"):
-        mapping_2b_cfg.class_type(mapping_2b_cfg, "")
+        mapping_2b_cfg.class_type(mapping_2b_cfg, "", context_2)
 
     # Duplicate keys across scalar and modifier mappings.
-    KeyboardMappingMixin.reset_reserved()
+    context_3 = KeyboardMappingContext()
     mapping_3a_cfg = KeyboardControlCfg.ScalarMappingCfg(
         key_increase="0",
         key_decrease="1",
@@ -821,12 +833,12 @@ def test_cannot_map_key_twice():
         key="0",
         doc="",
     )
-    mapping_3a_cfg.class_type(mapping_3a_cfg, "")
+    mapping_3a_cfg.class_type(mapping_3a_cfg, "", context_3)
     with pytest.raises(ValueError, match="key is already mapped"):
-        mapping_3b_cfg.class_type(mapping_3b_cfg, "")
+        mapping_3b_cfg.class_type(mapping_3b_cfg, "", context_3)
 
 
-def test_cannot_map_axis_twice(mock_joystick):
+def test_cannot_map_axis_twice():
     """Ensures axes are only mapped once."""
 
     mapping_1_cfg = JoystickControlCfg.ScalarAnalogMappingCfg(
@@ -837,12 +849,13 @@ def test_cannot_map_axis_twice(mock_joystick):
         axis_id=0,
         doc="",
     )
-    mapping_1_cfg.class_type(mapping_1_cfg, "")
+    context = JoystickMappingContext()
+    mapping_1_cfg.class_type(mapping_1_cfg, "", context)
     with pytest.raises(ValueError, match="axis is already mapped"):
-        mapping_2_cfg.class_type(mapping_2_cfg, "")
+        mapping_2_cfg.class_type(mapping_2_cfg, "", context)
 
 
-def test_cannot_map_hat_twice(mock_joystick):
+def test_cannot_map_hat_twice():
     """Ensures hats are only mapped once."""
 
     mapping_1_cfg = JoystickControlCfg.ScalarHatMappingCfg(
@@ -853,25 +866,27 @@ def test_cannot_map_hat_twice(mock_joystick):
         hat_axis="x",
         doc="",
     )
-    mapping_1_cfg.class_type(mapping_1_cfg, "")
+    context = JoystickMappingContext()
+    mapping_1_cfg.class_type(mapping_1_cfg, "", context)
     with pytest.raises(ValueError, match="hat is already mapped"):
-        mapping_2_cfg.class_type(mapping_2_cfg, "")
+        mapping_2_cfg.class_type(mapping_2_cfg, "", context)
 
 
-def test_cannot_map_button_twice(mock_joystick):
+def test_cannot_map_button_twice():
     """Ensures buttons are only mapped once."""
 
     # Duplicate buttons in same mapping.
+    context_1 = JoystickMappingContext()
     mapping_1_cfg = JoystickControlCfg.ScalarButtonMappingCfg(
         button_increase=joystick_buttons.A,
         button_decrease=joystick_buttons.A,
         doc="",
     )
     with pytest.raises(ValueError, match="button is already mapped"):
-        mapping_1_cfg.class_type(mapping_1_cfg, "")
+        mapping_1_cfg.class_type(mapping_1_cfg, "", context_1)
 
     # Duplicate buttons across mappings.
-    JoystickMappingMixin.reset_reserved()
+    context_2 = JoystickMappingContext()
     mapping_2a_cfg = JoystickControlCfg.ScalarButtonMappingCfg(
         button_increase=joystick_buttons.A,
         button_decrease=joystick_buttons.B,
@@ -882,12 +897,12 @@ def test_cannot_map_button_twice(mock_joystick):
         button_decrease=joystick_buttons.X,
         doc="",
     )
-    mapping_2a_cfg.class_type(mapping_2a_cfg, "")
+    mapping_2a_cfg.class_type(mapping_2a_cfg, "", context_2)
     with pytest.raises(ValueError, match="button is already mapped"):
-        mapping_2b_cfg.class_type(mapping_2b_cfg, "")
+        mapping_2b_cfg.class_type(mapping_2b_cfg, "", context_2)
 
     # Duplicate buttons across scalar and modifier mappings.
-    JoystickMappingMixin.reset_reserved()
+    context_3 = JoystickMappingContext()
     mapping_3a_cfg = JoystickControlCfg.ScalarButtonMappingCfg(
         button_increase=joystick_buttons.A,
         button_decrease=joystick_buttons.B,
@@ -897,6 +912,46 @@ def test_cannot_map_button_twice(mock_joystick):
         button=joystick_buttons.A,
         doc="",
     )
-    mapping_3a_cfg.class_type(mapping_3a_cfg, "")
+    mapping_3a_cfg.class_type(mapping_3a_cfg, "", context_3)
     with pytest.raises(ValueError, match="button is already mapped"):
-        mapping_3b_cfg.class_type(mapping_3b_cfg, "")
+        mapping_3b_cfg.class_type(mapping_3b_cfg, "", context_3)
+
+
+def test_scale_is_product_of_multiple_modifiers(mock_manager_based_env_without_actions):
+    """Ensures multiple modifiers contribute to the total scaling."""
+
+    env = mock_manager_based_env_without_actions
+
+    control_cfg = KeyboardControlCfg(
+        modifier_mappings={
+            "modifier_1": KeyboardControlCfg.ScaleModifierMappingCfg(
+                doc="",
+                mode="hold",
+                scaling=0.5,
+                key="0",
+            ),
+            "modifier_2": KeyboardControlCfg.ScaleModifierMappingCfg(
+                doc="",
+                mode="hold",
+                scaling=1.5,
+                key="1",
+            ),
+        }
+    )
+
+    control = control_cfg.class_type(env, control_cfg)
+
+    # Validate initial scaling.
+    assert control._context.scale_factors == [1.0, 1.0]
+    assert control._context.scaling == 1.0
+
+    # Toggle modifiers.
+    for _, mapping in control._mappings:
+        assert isinstance(mapping, KeyboardScaleModifierKeyMapping)
+        mapping._is_active = True
+        # Apply scaling.
+        mapping.values
+
+    # Validate modified scaling.
+    assert control._context.scale_factors == pytest.approx((0.5, 1.5))
+    assert control._context.scaling == pytest.approx(0.75)

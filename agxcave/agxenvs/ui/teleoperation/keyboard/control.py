@@ -1,24 +1,39 @@
 from __future__ import annotations
+from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Sequence, override
 
 from agxPythonModules.utils.callbacks import KeyboardCallback
 
-from ..control import TeleoperationControl
-from .keys import CLOSE_KEY, TERMINATE_EPISODE_KEY, TOGGLE_ENABLED_KEY, get_key_name
-from .mapping import KeyboardMappingMixin
+from ..control import MappingContext, TeleoperationControl
+from .keys import CLOSE_KEY, RESERVED_KEYS, TERMINATE_EPISODE_KEY, TOGGLE_ENABLED_KEY, get_key_name
 
 if TYPE_CHECKING:
     from agxcave.agxenvs.manager_based_env import ManagerBasedEnv
     from .control_cfg import KeyboardControlCfg
 
 
+@dataclass
+class KeyboardMappingContext(MappingContext):
+    _mapped_keys: set[str | int] = field(default_factory=set)
+
+    def reserve_key(self, key: str | int) -> None:
+        """Raises error if key is already in use, either reserved or mapped."""
+
+        if key in RESERVED_KEYS:
+            raise ValueError(f"Cannot map key '{get_key_name(key)}': key is reserved.")
+        elif key in self._mapped_keys:
+            raise ValueError(f"Cannot map key '{get_key_name(key)}': key is already mapped.")
+
+        self._mapped_keys.add(key)
+
+
 class KeyboardControl(TeleoperationControl):
     """Class for teleoperation with a keyboard."""
 
     def __init__(self, env: ManagerBasedEnv, cfg: KeyboardControlCfg):
-        KeyboardMappingMixin.reset_reserved()
+        context = KeyboardMappingContext()
 
-        super().__init__(env, cfg)
+        super().__init__(env, cfg, context)
 
         self._was_terminate_pressed = False
 
