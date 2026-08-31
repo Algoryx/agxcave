@@ -131,3 +131,11 @@ class JoystickScaleModifierMappingCfg(ScaleModifierMappingCfg):
     class_type: type[JoystickScaleModifierMapping] = JoystickScaleModifierMapping  # pyright: ignore[reportIncompatibleVariableOverride]
 
     button: int = MISSING
+
+    def __post_init__(self):
+        # Prevent mapping reserved buttons.
+        for button in RESERVED_BUTTONS:
+            if button == self.button:
+                raise ValueError(
+                    f"Cannot map the reserved button '{get_button_names()[button]}' (button {button}) for teleoperation."
+                )

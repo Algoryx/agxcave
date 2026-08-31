@@ -51,6 +51,8 @@ class JoystickMappingMixin:
 
 
 class JoystickScalarAnalogMapping(JoystickMappingMixin, ScalarMapping):
+    """Class for mapping a thumbstick axis or trigger to a scalar."""
+
     cfg: JoystickScalarAnalogMappingCfg  # pyright: ignore[reportIncompatibleVariableOverride]
 
     @override
@@ -88,6 +90,8 @@ class JoystickScalarAnalogMapping(JoystickMappingMixin, ScalarMapping):
 
 
 class JoystickScalarHatMapping(JoystickMappingMixin, ScalarMapping):
+    """Class for mapping a D-pad axis to a scalar."""
+
     cfg: JoystickScalarHatMappingCfg  # pyright: ignore[reportIncompatibleVariableOverride]
 
     def _initialize_impl(self) -> None:
@@ -114,6 +118,8 @@ class JoystickScalarHatMapping(JoystickMappingMixin, ScalarMapping):
 
 
 class JoystickScalarButtonMapping(JoystickMappingMixin, ScalarMapping):
+    """Class for mapping a pair of buttons to a scalar."""
+
     cfg: JoystickScalarButtonMappingCfg  # pyright: ignore[reportIncompatibleVariableOverride]
 
     @override
@@ -152,13 +158,17 @@ class JoystickScalarButtonMapping(JoystickMappingMixin, ScalarMapping):
         return f"{increase_name}/{decrease_name}"
 
 
-class JoystickPositionMapping(JoystickMappingMixin, PositionMapping): ...
+class JoystickPositionMapping(JoystickMappingMixin, PositionMapping):
+    """Class for mapping three axes to a position."""
 
 
-class JoystickPoseMapping(JoystickMappingMixin, PoseMapping): ...
+class JoystickPoseMapping(JoystickMappingMixin, PoseMapping):
+    """Class for mapping three axes to a pose."""
 
 
 class JoystickScaleModifierMapping(JoystickMappingMixin, ScaleModifierMapping):
+    """Configuration for mapping a button to a scale modifier."""
+
     cfg: JoystickScaleModifierMappingCfg  # pyright: ignore[reportIncompatibleVariableOverride]
 
     def _initialize_impl(self) -> None:

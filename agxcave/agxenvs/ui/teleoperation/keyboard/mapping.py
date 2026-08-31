@@ -17,6 +17,8 @@ if TYPE_CHECKING:
 
 
 class KeyboardScalarKeyMapping(ScalarMapping):
+    """Class for mapping a pair of keys to a scalar."""
+
     cfg: KeyboardScalarMappingCfg  # pyright: ignore[reportIncompatibleVariableOverride]
 
     @override
@@ -80,6 +82,8 @@ class KeyboardScalarKeyMapping(ScalarMapping):
 
 
 class KeyboardScaleModifierKeyMapping(ScaleModifierMapping):
+    """Configuration for mapping a key to a scale modifier."""
+
     cfg: KeyboardScaleModifierMappingCfg  # pyright: ignore[reportIncompatibleVariableOverride]
 
     @override

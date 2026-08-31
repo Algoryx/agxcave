@@ -31,7 +31,13 @@ from agxcave.agxenvs.mdp.actions.actions_cfg import (
 )
 from agxcave.agxenvs.scene.interactive_scene_cfg import InteractiveSceneCfg
 from agxcave.agxenvs.sim.simulation_cfg import SimulationCfg
-from agxcave.agxenvs.ui.teleoperation import JoystickControlCfg, KeyboardControlCfg, TeleoperationControlCfg
+from agxcave.agxenvs.ui.teleoperation import (
+    joystick_buttons,
+    JoystickControlCfg,
+    keyboard_keys,
+    KeyboardControlCfg,
+    TeleoperationControlCfg,
+)
 from agxcave.agxenvs.utils.configclass import MISSING, configclass
 from agxcave.agxtasks.manipulation.lift.config.franka.joint_position_env_cfg import (
     FRANKA_ARM_DEFAULTS,
@@ -720,3 +726,43 @@ def test_mix_of_mapping_types_ordered_by_action(task_space_env_cfg, Teleoperatio
         assert isinstance(mapping_2, ScalarMapping)
     finally:
         env.close()
+
+
+def test_cannot_map_reserved_keys():
+    """Ensures reserved keys cannot be mapped."""
+
+    for key in keyboard_keys.RESERVED_KEYS:
+        # Scalar mapping.
+        with pytest.raises(ValueError, match="Cannot map the reserved key"):
+            KeyboardControlCfg.ScalarMappingCfg(
+                key_increase=key,
+                key_decrease="p",
+                doc="",
+            )
+
+        # Modifier mapping.
+        with pytest.raises(ValueError, match="Cannot map the reserved key"):
+            KeyboardControlCfg.ScaleModifierMappingCfg(
+                key=key,
+                doc="",
+            )
+
+
+def test_cannot_map_reserved_buttons():
+    """Ensures reserved buttons cannot be mapped."""
+
+    for button in joystick_buttons.RESERVED_BUTTONS:
+        # Scalar mapping.
+        with pytest.raises(ValueError, match="Cannot map the reserved button"):
+            JoystickControlCfg.ScalarButtonMappingCfg(
+                button_increase=button,
+                button_decrease=joystick_buttons.A,
+                doc="",
+            )
+
+        # Modifier mapping.
+        with pytest.raises(ValueError, match="Cannot map the reserved button"):
+            JoystickControlCfg.ScaleModifierButtonMappingCfg(
+                button=button,
+                doc="",
+            )
