@@ -10,6 +10,10 @@
     - Move `ArticulationCfg.model_name` to `ArticulationCfg.plx_cfg.model_name`.
     - Move `OpenPlxRigidBodyCfg.model_name` to `OpenPlxRigidBodyCfg.plx_cfg.model_name`.
   - Fix memory leak when closing ManagerBasedEnv:s by introducing well-defined close callchain.
+  - Replace `KeyboardControlCfg`, `JoystickControlCfg`, and `TeleopDeviceCfg` with `teleoperation` module (breaking change).
+    - Refactor to more extendable structure.
+    - Add support for task-space teleoperation (position and pose).
+    - Add support for modifiers, currently only boost/slow-motion key/button.
 
 0.1.18:
   - Updated to AGX 2.42.2.0
