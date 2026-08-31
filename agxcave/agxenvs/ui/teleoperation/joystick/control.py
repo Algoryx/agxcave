@@ -30,15 +30,15 @@ class JoystickControl(TeleoperationControl):
 
     @override
     def __init__(self, env: ManagerBasedEnv, cfg: JoystickControlCfg):
+        # Ensure naming convention is propagated.
+        buttons.naming_convention = cfg.joystick_naming_convention
+
         super().__init__(env, cfg)
 
         self.cfg: JoystickControlCfg
 
         # Joystick always enabled.
         self._is_enabled = True
-
-        # Ensure naming convention is propagated.
-        buttons.naming_convention = self.cfg.joystick_naming_convention
 
     @override
     def get_action(self) -> np.ndarray:
