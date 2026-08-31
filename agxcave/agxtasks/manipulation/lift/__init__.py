@@ -24,7 +24,7 @@ gym.register(
 
 
 gym.register(
-    id=agxcave_task_id("Lift-Cube-GoFa-JointSpace", version=0),
+    id=agxcave_task_id("Lift-Cube-GoFa", version=0),
     entry_point="agxcave.agxenvs:ManagerBasedEnv",
     disable_env_checker=True,
     kwargs={
@@ -36,7 +36,7 @@ gym.register(
 
 
 gym.register(
-    id=agxcave_task_id("Lift-Cube-GoFa-TaskSpace-Position", version=0),
+    id=agxcave_task_id("Lift-Cube-GoFa-Task-Space-Position", version=0),
     entry_point="agxcave.agxenvs:ManagerBasedEnv",
     disable_env_checker=True,
     kwargs={
@@ -48,7 +48,7 @@ gym.register(
 
 
 gym.register(
-    id=agxcave_task_id("Lift-Cube-GoFa-TaskSpace-Pose", version=0),
+    id=agxcave_task_id("Lift-Cube-GoFa-Task-Space-Pose", version=0),
     entry_point="agxcave.agxenvs:ManagerBasedEnv",
     disable_env_checker=True,
     kwargs={
