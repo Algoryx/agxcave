@@ -224,6 +224,8 @@ uv run scripts/imitation_learning/convert_action_space.py \
 ```
 
 For absolute/relative conversions, the task stored as `robot_type` in the source dataset metadata determines whether actions are interpreted in joint or end-effector space.
+Only the selected arm action term is converted. Any trailing action dimensions, such as gripper commands, are copied unchanged and do not require matching entries in `observation.state`.
+
 > **Note:** The conversion script assumes that the first `N` entries in `observation.state` correspond to the joint positions, expressed either as absolute positions or relative to the robot's initial pose.
 
 

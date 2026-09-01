@@ -94,9 +94,7 @@ class FromTaskSpaceConverter(TaskSpaceAction):
     def action_dim(self) -> int:
         action_type = self.cfg.class_type
         if not issubclass(action_type, TaskSpaceAction):
-            raise TypeError(
-                f"Expected TaskSpaceAction class, got {action_type.__name__}."
-            )
+            raise TypeError(f"Expected TaskSpaceAction class, got {action_type.__name__}.")
         return action_type.ACTION_DIM
 
     def apply_actions(self) -> None:
@@ -145,26 +143,6 @@ class FromTaskSpaceConverter(TaskSpaceAction):
         extra_action = list(action[self.action_dim :])
         task_space_action = list(action[: self.action_dim])
         return task_space_action, extra_action
-
-    def _resolve_extra_action_state(
-        self,
-        action: Sequence[float],
-        state: Sequence[float] | None,
-    ) -> tuple[list[float], list[float]]:
-        extra_action = list(action[self.action_dim :])
-        if not extra_action:
-            return [], []
-        if state is None:
-            raise ValueError("State is required to convert extra end-effector actions.")
-
-        state_start = len(self.joint_names)
-        state_end = state_start + len(extra_action)
-        if len(state) < state_end:
-            raise ValueError(
-                f"Expected state to contain {state_end} values for {len(self.joint_names)} arm joints "
-                f"and {len(extra_action)} extra action(s), got {len(state)}."
-            )
-        return extra_action, list(state[state_start:state_end])
 
     def compute_pose_error_b(
         self,
@@ -220,14 +198,11 @@ class FromTaskSpaceConverter(TaskSpaceAction):
         init_guess_type: InitGuessTypes = "joint_pos",
         **kwargs,
     ) -> list[float]:
-        ee_pose, _ = self._resolve_extra_action(action)
+        ee_pose, extra_action = self._resolve_extra_action(action)
         self.process_actions(torch.tensor(ee_pose))
         processed_action = self.processed_actions.tolist()
         current_pos, current_quat = self._get_pose(state, init_guess_type)
         rel_pos = np.asarray(processed_action[:3]) - np.asarray(current_pos)
-        extra_action, extra_state = self._resolve_extra_action_state(action, state)
-        rel_extra_action = np.asarray(extra_action) - np.asarray(extra_state)
-
         converted_physical_action = list(rel_pos)
         if self.action_dim == 6:
             action_quat = agx_math.quat_from_angle_axis(agx.Vec3(*(float(value) for value in processed_action[3:6])))
@@ -241,7 +216,7 @@ class FromTaskSpaceConverter(TaskSpaceAction):
             self._converted_action_offset,
         )
 
-        return [*converted_action, *rel_extra_action]
+        return [*converted_action, *extra_action]
 
     def relative_to_absolute_action(
         self,
@@ -250,14 +225,11 @@ class FromTaskSpaceConverter(TaskSpaceAction):
         init_guess_type: InitGuessTypes = "joint_pos",
         **kwargs,
     ) -> list[float]:
-        ee_pose, _ = self._resolve_extra_action(action)
+        ee_pose, extra_action = self._resolve_extra_action(action)
         self.process_actions(torch.tensor(ee_pose))
         processed_action = self.processed_actions.tolist()
         current_pos, current_quat = self._get_pose(state, init_guess_type)
         abs_pos = np.asarray(processed_action[:3]) + np.asarray(current_pos)
-        extra_action, extra_state = self._resolve_extra_action_state(action, state)
-        abs_extra_action = np.asarray(extra_action) + np.asarray(extra_state)
-
         converted_physical_action = list(abs_pos)
         if self.action_dim == 6:
             action_quat = agx_math.quat_from_angle_axis(agx.Vec3(*(float(value) for value in processed_action[3:6])))
@@ -271,7 +243,7 @@ class FromTaskSpaceConverter(TaskSpaceAction):
             self._converted_action_offset,
         )
 
-        return [*converted_action, *abs_extra_action]
+        return [*converted_action, *extra_action]
 
 
 class FromJointSpaceConverter(JointPositionAction):
@@ -361,9 +333,7 @@ class FromJointSpaceConverter(JointPositionAction):
             self._converted_action_scale,
             self._converted_action_offset,
         )
-        extra_state = [] if state is None else state[len(self.joint_names) : len(action)]
-        relative_extra_action = np.asarray(extra_action) - np.asarray(extra_state)
-        return [*converted_action, *relative_extra_action]
+        return [*converted_action, *extra_action]
 
     def relative_to_absolute_action(
         self,
@@ -382,9 +352,7 @@ class FromJointSpaceConverter(JointPositionAction):
             self._converted_action_scale,
             self._converted_action_offset,
         )
-        extra_state = [] if state is None else state[len(self.joint_names) : len(action)]
-        absolute_extra_action = np.asarray(extra_action) + np.asarray(extra_state)
-        return [*converted_action, *absolute_extra_action]
+        return [*converted_action, *extra_action]
 
 
 class MissingActionCfgError(Exception):

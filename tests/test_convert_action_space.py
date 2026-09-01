@@ -374,7 +374,7 @@ def test_dataset_action_space_and_absolute_relative_round_trips(tmp_path, sim_ct
         (6, 0.1),  # GoFa
     ],
 )
-def test_ee_absolute_relative_round_trip_aligns_extra_action_after_arm_state(arm_dof, gripper_state):
+def test_ee_absolute_relative_conversion_preserves_extra_action(arm_dof, gripper_state):
     converter = object.__new__(FromTaskSpaceConverter)
     converter.cfg = SimpleNamespace(class_type=TaskSpacePoseAction)
     converter._joint_names = tuple(f"joint_{index}" for index in range(arm_dof))
@@ -395,12 +395,12 @@ def test_ee_absolute_relative_round_trip_aligns_extra_action_after_arm_state(arm
     relative_action = converter.absolute_to_relative_action(absolute_action, state)
     round_tripped_action = converter.relative_to_absolute_action(relative_action, state)
 
-    assert relative_action[6] == pytest.approx(0.6 - gripper_state)
+    assert relative_action[6] == pytest.approx(0.6)
     np.testing.assert_allclose(round_tripped_action, absolute_action, atol=1e-6)
 
 
 @pytest.mark.parametrize("state", [None, [0.0] * 7])
-def test_ee_extra_action_conversion_requires_matching_extra_state(state):
+def test_ee_extra_action_conversion_does_not_require_extra_state(state):
     converter = object.__new__(FromTaskSpaceConverter)
     converter.cfg = SimpleNamespace(class_type=TaskSpacePoseAction)
     converter._joint_names = tuple(f"joint_{index}" for index in range(7))
@@ -416,8 +416,9 @@ def test_ee_extra_action_conversion_requires_matching_extra_state(state):
 
     converter._get_pose = get_pose
 
-    with pytest.raises(ValueError, match="State is required|Expected state to contain"):
-        converter.absolute_to_relative_action([0.0] * 7, state)
+    converted = converter.absolute_to_relative_action([0.0] * 6 + [0.6], state)
+
+    assert converted[6] == pytest.approx(0.6)
 
 
 @pytest.mark.parametrize(
@@ -464,6 +465,23 @@ def test_joint_absolute_relative_conversion_applies_source_and_target_transforms
     converted = getattr(converter, operation)([1.0, 4.0], [2.0, -1.0])
 
     np.testing.assert_allclose(converted, expected, atol=1e-6)
+
+
+@pytest.mark.parametrize("operation", ["absolute_to_relative_action", "relative_to_absolute_action"])
+def test_joint_absolute_relative_conversion_preserves_extra_action(operation):
+    converter = object.__new__(FromJointSpaceConverter)
+    converter._joint_names = ("joint_1", "joint_2")
+    converter._raw_actions = torch.zeros(2)
+    converter._processed_actions = torch.zeros(2)
+    converter._scale = torch.ones(2)
+    converter._offset = torch.zeros(2)
+    converter._converted_action_scale = 1.0
+    converter._converted_action_offset = 0.0
+    converter.cfg = SimpleNamespace(clip=None)
+
+    converted = getattr(converter, operation)([1.0, 2.0, 0.6], [0.25, 0.5])
+
+    assert converted[2] == pytest.approx(0.6)
 
 
 def test_joint_absolute_to_relative_conversion_restores_initial_joint_positions():
