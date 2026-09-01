@@ -5,6 +5,7 @@ from typing import TYPE_CHECKING
 import agx
 import agxSDK
 from agxPythonModules.utils.environment import simulation, application, root
+from agxcave.agxenvs.utils.deallocatable_step_event_listener import DeallocateableStepEventListener
 
 if TYPE_CHECKING:
     from agxcave.agxenvs.common import ViewerCfg
@@ -15,12 +16,10 @@ class Viewer:
         self,
         cfg: ViewerCfg,
     ) -> None:
-        self._closed = False
         self.cfg = cfg
         self._sim = simulation()
         self._app = application()
         self._root = root()
-        self._follow_viewer = None
 
         cam = self._app.getCameraData()
         cam.nearClippingPlane = self.cfg.near_clip
@@ -35,33 +34,18 @@ class Viewer:
             cam.up = agx.Vec3(*self.cfg.up)
 
         elif self.cfg.origin_type in {"body", "observer"}:
-            self._follow_viewer = FollowViewer(self._sim, self._app, self.cfg)
-            self._sim.add(self._follow_viewer)
-            cam.eye, cam.center, cam.up = self._follow_viewer.evaluate_cam()
+            follow_viewer = FollowViewer(self._sim, self._app, self.cfg)
+            self._sim.add(follow_viewer)
+            cam.eye, cam.center, cam.up = follow_viewer.evaluate_cam()
 
         else:
             raise ValueError(f"Unknown origin_type {self.cfg.origin_type}")
 
         self._app.applyCameraData(cam)
 
-    def close(self) -> None:
-        if self._closed:
-            return
 
-        self._closed = True
-        if self._follow_viewer is not None:
-            self._sim.removeEventListener(self._follow_viewer)
-            self._follow_viewer.close()
-            self._follow_viewer = None
-
-        self._sim = None
-        self._app = None
-        self._root = None
-
-
-class FollowViewer(agxSDK.StepEventListener):
+class FollowViewer(DeallocateableStepEventListener):
     def __init__(self, sim, app, cfg) -> None:
-        self._closed = False
         super().__init__(agxSDK.StepEventListener.POST_STEP)
         self._sim = sim
         self._app = app
@@ -95,9 +79,6 @@ class FollowViewer(agxSDK.StepEventListener):
         return eye, center, up
 
     def post(self, _):
-        if self._closed:
-            return
-
         eye, center, up = self.evaluate_cam()
 
         cam = self._app.getCameraData()
@@ -105,13 +86,3 @@ class FollowViewer(agxSDK.StepEventListener):
         cam.center = center
         cam.up = up
         self._app.applyCameraData(cam)
-
-    def close(self) -> None:
-        if self._closed:
-            return
-
-        self._closed = True
-        self._sim = None
-        self._app = None
-        self._cfg = None
-        self._frame = None

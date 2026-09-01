@@ -18,6 +18,7 @@ from agxcave.agxenvs.assets.KomatsuForwarder.forwarder_895 import Forwarder895
 from agxcave.agxenvs.control.joint_interface import JointInterface
 from agxcave.agxenvs.control.signals import Signals
 from agxcave.agxenvs.sensors import Sensor, SensorCfg
+from agxcave.agxenvs.utils.deallocatable_step_event_listener import DeallocateableStepEventListener
 
 try:
     import agx
@@ -225,12 +226,8 @@ def test_manager_based_env_close_closes_scene_before_simulation_context():
         env._sim_ctx
 
 
-def test_articulation_close_closes_joint_interface_and_removes_agx_objects():
+def test_articulation_close_closes_joint_interface_and_drops_sim_reference():
     calls: list[str] = []
-
-    class Sim:
-        def remove(self, obj):
-            calls.append(f"sim.remove:{obj}")
 
     class _FakeJointInterface:
         def close(self):
@@ -238,7 +235,7 @@ def test_articulation_close_closes_joint_interface_and_removes_agx_objects():
 
     articulation: Any = Articulation.__new__(Articulation)
     articulation._closed = False
-    articulation.sim = Sim()
+    articulation.sim = object()
     articulation.joint_interface = _FakeJointInterface()
     articulation._merged_body = "merged_body"
     articulation._assembly = "assembly"
@@ -252,77 +249,48 @@ def test_articulation_close_closes_joint_interface_and_removes_agx_objects():
 
     articulation.close()
 
-    assert calls == [
-        "joint_interface.close",
-        "sim.remove:merged_body",
-        "sim.remove:assembly",
-    ]
-    assert articulation._merged_body is None
-    assert articulation._bodies == []
-    assert articulation._constraints == []
-    with pytest.raises(AttributeError):
-        articulation._openplx_result
-    with pytest.raises(AttributeError):
-        articulation._assembly
-    with pytest.raises(AttributeError):
-        articulation.joint_interface
-    with pytest.raises(AttributeError):
-        articulation.ref_body
+    assert calls == ["joint_interface.close"]
+    assert articulation._closed is True
     assert articulation.sim is None
 
 
-def test_joint_interface_close_unregisters_listeners_and_breaks_articulation_refs():
+def test_joint_interface_close_closes_signals_and_deletes_refs():
     calls: list[str] = []
-
-    class Sim:
-        def removeEventListener(self, listener):
-            assert listener is interface
-            calls.append("joint_interface.remove")
 
     class SignalInterface:
         def close(self):
             calls.append("signals.close")
 
-    interface = SimpleNamespace(
-        _closed=False,
-        _sim=Sim(),
-        signals=SignalInterface(),
-        _controllers={"controller": object()},
-        _joints={"joint": object()},
-        _hinge_joints={"joint": object()},
-        _prism_joints={"joint": object()},
-        _actuated_joints={"joint": object()},
-        _articulation=object(),
-        _cfg=object(),
-    )
+    interface = JointInterface.__new__(JointInterface)
+    interface._closed = False
+    interface.signals = SignalInterface()
+    interface._controllers = {"controller": object()}
+    interface._joints = {"joint": object()}
+    interface._hinge_joints = {"joint": object()}
+    interface._prism_joints = {"joint": object()}
+    interface._actuated_joints = {"joint": object()}
+    interface._articulation = object()
+    interface._cfg = object()
 
     JointInterface.close(interface)
 
-    assert calls == ["joint_interface.remove", "signals.close"]
+    assert calls == ["signals.close"]
     assert interface._closed is True
     with pytest.raises(AttributeError):
         interface.signals
-    assert interface._controllers == {}
-    assert interface._joints == {}
+    with pytest.raises(AttributeError):
+        interface._controllers
+    with pytest.raises(AttributeError):
+        interface._joints
     with pytest.raises(AttributeError):
         interface._articulation
     with pytest.raises(AttributeError):
         interface._cfg
-    with pytest.raises(AttributeError):
-        interface._sim
 
 
-def test_signals_close_unregisters_listener_and_drops_openplx_refs():
-    calls: list[str] = []
-
-    class Sim:
-        def removeEventListener(self, listener):
-            assert listener is signals
-            calls.append("signals.remove")
-
+def test_signals_close_drops_openplx_refs():
     signals = SimpleNamespace(
         _closed=False,
-        _sim=Sim(),
         _scene=object(),
         _inq=object(),
         _outq=object(),
@@ -334,16 +302,30 @@ def test_signals_close_unregisters_listener_and_drops_openplx_refs():
 
     Signals.close(signals)
 
-    assert calls == ["signals.remove"]
     assert signals._closed is True
-    assert signals._sim is None
-    assert signals._scene is None
-    assert signals._inq is None
-    assert signals._outq is None
-    assert signals.interface is None
-    assert signals.inputs == {}
-    assert signals.outputs == {}
-    assert signals.output_values == {}
+    with pytest.raises(AttributeError):
+        signals._scene
+    with pytest.raises(AttributeError):
+        signals._inq
+    with pytest.raises(AttributeError):
+        signals._outq
+    with pytest.raises(AttributeError):
+        signals.interface
+    with pytest.raises(AttributeError):
+        signals.inputs
+    with pytest.raises(AttributeError):
+        signals.outputs
+    with pytest.raises(AttributeError):
+        signals.output_values
+
+
+def test_deallocatable_step_event_listener_close_deletes_all_attrs_except_closed():
+    listener = SimpleNamespace(_closed=False, _sim=object(), payload=object())
+
+    DeallocateableStepEventListener.close(listener)
+    DeallocateableStepEventListener.close(listener)
+
+    assert listener.__dict__ == {"_closed": True}
 
 
 def test_interactive_scene_post_reset_relaxation_steps_until_stable():

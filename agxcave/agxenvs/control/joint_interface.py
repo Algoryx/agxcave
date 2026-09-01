@@ -10,6 +10,7 @@ from agxcave.agxenvs.control.signals import Signals
 from agxcave.agxenvs.control.joint import Joint, JointType
 from agxcave.agxenvs.control.joint_builder import build_joints
 from agxcave.agxenvs.control.controller_builder import build_controllers
+from agxcave.agxenvs.utils.deallocatable_step_event_listener import DeallocateableStepEventListener
 from .controllers import JointControllerBase
 
 if TYPE_CHECKING:
@@ -20,14 +21,13 @@ if TYPE_CHECKING:
 logger = logging.getLogger(__name__)
 
 
-class JointInterface(agxSDK.StepEventListener):
+class JointInterface(DeallocateableStepEventListener):
     def __init__(self, articulation: Articulation) -> None:
-        self._closed = False
         super().__init__(agxSDK.StepEventListener.PRE_COLLIDE)
-        self._sim = simulation()
+        sim = simulation()
         # Important to have prio before InputSignalListener so that
         # any signals are sent to the queue before it runs
-        self._sim.add(self, agxOpenPLX.InputSignalListener.SEND_SIGNAL_PRIO)
+        sim.add(self, agxOpenPLX.InputSignalListener.SEND_SIGNAL_PRIO)
 
         self._articulation = articulation
         self._cfg: ArticulationCfg = self._articulation.cfg
@@ -38,7 +38,7 @@ class JointInterface(agxSDK.StepEventListener):
         )
 
         joints = build_joints(
-            self._sim,
+            sim,
             articulation,
             self._cfg.joint_names,
             self._cfg.plx_cfg.read_mode,
@@ -64,26 +64,11 @@ class JointInterface(agxSDK.StepEventListener):
         )
 
     def preCollide(self, _t: float) -> None:
-        if self._closed:
-            return
         self._update()
 
     def close(self) -> None:
-        if self._closed:
-            return
-
-        self._closed = True
-        self._sim.removeEventListener(self)
         self.signals.close()
-        self._controllers = {}
-        self._joints = {}
-        self._hinge_joints = {}
-        self._prism_joints = {}
-        self._actuated_joints = {}
-        del self.signals
-        del self._articulation
-        del self._cfg
-        del self._sim
+        super().close()
 
     def _update(self) -> None:
         for controller in self._controllers.values():
