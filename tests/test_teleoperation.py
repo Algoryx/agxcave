@@ -1,7 +1,7 @@
-import pytest
 from dataclasses import dataclass, fields
 
 import pygame
+import pytest
 import torch
 
 from agxcave.agxenvs.assets.kinematic_chain_cfg import KinematicChainCfg
@@ -951,6 +951,88 @@ def test_cannot_map_button_twice():
     mapping_3a_cfg.class_type(mapping_3a_cfg, "", context_3)
     with pytest.raises(ValueError, match="button is already mapped"):
         mapping_3b_cfg.class_type(mapping_3b_cfg, "", context_3)
+
+
+def test_toggle_modifier_is_latching(mock_manager_based_env_without_actions):
+    """Ensures modifier in toggle mode is latched after key press."""
+
+    env = mock_manager_based_env_without_actions
+
+    control_cfg = KeyboardControlCfg(
+        modifier_mappings={
+            "modifier": KeyboardControlCfg.ScaleModifierMappingCfg(
+                doc="",
+                mode="toggle",
+                scaling=0.33,
+                key="0",
+            ),
+        }
+    )
+    control = control_cfg.class_type(env, control_cfg)
+
+    mapping = next(
+        mapping for _, mapping in control._modifier_mappings if isinstance(mapping, KeyboardScaleModifierKeyMapping)
+    )
+
+    # Validate initial scaling.
+    assert control._context.scale_factors == [1.0]
+    assert control._context.scaling == 1.0
+
+    # Mock key press followed by key release.
+    mapping._key_callback(MockKeyboardEvent(down=True))  # pyright: ignore[reportArgumentType]
+
+    # Validate modified scaling during key press.
+    assert control._context.scale_factors == pytest.approx((0.33,))
+    assert control._context.scaling == pytest.approx(0.33)
+
+    mapping._key_callback(MockKeyboardEvent(down=False))  # pyright: ignore[reportArgumentType]
+
+    # Validate modified scaling after key release.
+    assert control._context.scale_factors == pytest.approx((0.33,))
+    assert control._context.scaling == pytest.approx(0.33)
+
+
+def test_hold_modifier_is_not_latching(mock_manager_based_env_without_actions):
+    """Ensures modifier in hold mode is not latched after key release."""
+
+    env = mock_manager_based_env_without_actions
+
+    control_cfg = KeyboardControlCfg(
+        modifier_mappings={
+            "modifier": KeyboardControlCfg.ScaleModifierMappingCfg(
+                doc="",
+                mode="hold",
+                scaling=0.67,
+                key="0",
+            ),
+        }
+    )
+    control = control_cfg.class_type(env, control_cfg)
+
+    mapping = next(
+        mapping for _, mapping in control._modifier_mappings if isinstance(mapping, KeyboardScaleModifierKeyMapping)
+    )
+
+    # Validate initial scaling.
+    assert control._context.scale_factors == [
+        1.0,
+    ]
+    assert control._context.scaling == 1.0
+
+    # Mock key press followed by key release.
+    mapping._key_callback(MockKeyboardEvent(down=True))  # pyright: ignore[reportArgumentType]
+
+    # Validate modified scaling during key press.
+    assert control._context.scale_factors == pytest.approx((0.67,))
+    assert control._context.scaling == pytest.approx(0.67)
+
+    mapping._key_callback(MockKeyboardEvent(down=False))  # pyright: ignore[reportArgumentType]
+
+    # Validate original scaling after key release.
+    assert control._context.scale_factors == [
+        1.0,
+    ]
+    assert control._context.scaling == 1.0
 
 
 def test_scale_is_product_of_multiple_modifiers(mock_manager_based_env_without_actions):
