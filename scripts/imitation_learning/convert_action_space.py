@@ -184,6 +184,15 @@ def _replace_dataset_features(dataset_root: Path, features: dict, robot_type: st
     info_path.write_text(json.dumps(info, indent=4) + "\n")
 
 
+def _validate_distinct_dataset_paths(source_root: Path, output_root: Path) -> None:
+    source_root = source_root.resolve()
+    output_root = output_root.resolve()
+    if source_root == output_root or source_root.is_relative_to(output_root) or output_root.is_relative_to(source_root):
+        raise ValueError(
+            f"Source and output dataset paths must not overlap: source={source_root}, output={output_root}."
+        )
+
+
 def _parse_new_action_space_from_task(
     task_name: str,
     source_action_term: str,
@@ -341,6 +350,8 @@ def main() -> None:
     from agxcave.agxrl.lerobot.agxcave_robot import AgxCaveRobot, AgxCaveRobotConfig
 
     ds_root = args.dataset_root / Path(args.dataset_id)
+    requested_output_root = args.dataset_root / Path(args.new_dataset_id)
+    _validate_distinct_dataset_paths(ds_root, requested_output_root)
     original_ds = LeRobotDataset(repo_id=args.dataset_id, root=str(ds_root))
     agxcave_task = args.task if args.task is not None else original_ds.meta.info.get("robot_type")
     if type(agxcave_task) is not str:

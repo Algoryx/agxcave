@@ -68,6 +68,29 @@ def test_joint_to_ee_does_not_use_observation_joint_positions():
     assert not convert_action_space._operation_uses_joint_position_mode("joint_to_ee")
 
 
+@pytest.mark.parametrize(
+    ("source_relative", "output_relative"),
+    [
+        ("agx/source", "agx/source"),
+        ("agx/source", "agx"),
+        ("agx/source", "agx/source/converted"),
+    ],
+)
+def test_dataset_paths_must_not_overlap(tmp_path, source_relative, output_relative):
+    source_root = tmp_path / source_relative
+    output_root = tmp_path / output_relative
+
+    with pytest.raises(ValueError, match="Source and output dataset paths must not overlap"):
+        convert_action_space._validate_distinct_dataset_paths(source_root, output_root)
+
+
+def test_dataset_paths_allow_distinct_siblings(tmp_path):
+    convert_action_space._validate_distinct_dataset_paths(
+        tmp_path / "agx/source",
+        tmp_path / "agx/converted",
+    )
+
+
 def test_task_space_pose_uses_rel_init_joint_positions_for_forward_kinematics():
     class Affine:
         def inv_map(self, value):
