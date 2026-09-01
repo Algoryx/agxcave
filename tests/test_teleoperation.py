@@ -430,6 +430,32 @@ def mock_manager_based_env_with_single_action():
     return MockEnv()
 
 
+@pytest.fixture()
+def mock_manager_based_env_with_three_actions():
+
+    @dataclass
+    class MockAction:
+        action_names = ("action_1", "action_2", "action_3")
+
+    @dataclass
+    class MockActionManager:
+        _actions = (MockAction(), MockAction(), MockAction())
+
+        @property
+        def active_terms(self):
+            return self._actions
+
+        def get_term(self, name: str):
+            index = self._actions.index(name)
+            return self._actions[index]
+
+    @dataclass
+    class MockEnv:
+        action_manager = MockActionManager()
+
+    return MockEnv()
+
+
 @pytest.fixture(autouse=True)
 def mock_joystick(monkeypatch):
     class MockJoystick:
@@ -1169,3 +1195,35 @@ def test_joystick_scaling_is_applied_before_mappings_are_read(mock_manager_based
     assert control.get_action() == (1.5,)
     monkeypatch.setattr(scalar_mapping._joystick, "get_axis", lambda _: 0.0)
     assert control.get_action() == (0.0,)
+
+
+def test_joystick_naming_convention_can_be_changed(mock_manager_based_env_with_single_action):
+    """Ensures the specified naming convention is used."""
+
+    env = mock_manager_based_env_with_single_action
+
+    xbox_control_cfg = JoystickControlCfg(
+        joystick_naming_convention="Xbox Series X",
+        action_mappings={
+            "action": JoystickControlCfg.ScalarButtonMappingCfg(
+                doc="",
+                button_increase=joystick_buttons.A,
+                button_decrease=joystick_buttons.A,
+            ),
+        },
+    )
+    playstation_control_cfg = JoystickControlCfg(
+        joystick_naming_convention="Playstation 5",
+        action_mappings={
+            "action": JoystickControlCfg.ScalarButtonMappingCfg(
+                doc="",
+                button_increase=joystick_buttons.CROSS,
+                button_decrease=joystick_buttons.CROSS,
+            ),
+        },
+    )
+
+    with pytest.raises(ValueError, match="Cannot map button 'A'"):
+        xbox_control_cfg.class_type(env, xbox_control_cfg)
+    with pytest.raises(ValueError, match="Cannot map button 'Cross'"):
+        playstation_control_cfg.class_type(env, playstation_control_cfg)
