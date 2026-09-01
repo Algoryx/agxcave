@@ -11,5 +11,4 @@ class DeallocateableStepEventListener(agxSDK.StepEventListener):
 
     def close(self) -> None:
         for name in tuple(self.__dict__):
-            if name != "_closed":
-                delattr(self, name)
+            delattr(self, name)

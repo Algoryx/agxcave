@@ -260,7 +260,7 @@ def test_deallocatable_step_event_listener_close_deletes_all_attrs_except_closed
     DeallocateableStepEventListener.close(listener)
     DeallocateableStepEventListener.close(listener)
 
-    assert listener.__dict__ == {"_closed": True}
+    assert listener.__dict__ == {}
 
 
 def test_interactive_scene_post_reset_relaxation_steps_until_stable():
