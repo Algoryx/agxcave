@@ -67,6 +67,9 @@ class TaskSpaceAction(ActionTerm):
     def action_was_accepted(self) -> ActionAcceptance:
         return self._action_was_accepted
 
+    def reset(self) -> None:
+        self._action_was_accepted = ActionAcceptance.NOT_EVALUATED
+
     def process_actions(self, actions: torch.Tensor) -> None:
         self._raw_actions.copy_(actions)
         torch.mul(self._raw_actions, self._scale, out=self._processed_actions)

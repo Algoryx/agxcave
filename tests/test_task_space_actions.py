@@ -160,6 +160,29 @@ def test_task_space_position_action_relative_targets_resolve_base_frame_delta_ta
     assert tuple(cast(Any, action._resolve_position_target_b(current_pos_b))) == pytest.approx([1.4, 1.8, 3.1])
 
 
+@pytest.mark.parametrize("candidate", [[0.0], None])
+def test_task_space_action_reset_clears_acceptance(
+    panda_action_env: ManagerBasedEnv,
+    candidate: list[float] | None,
+):
+    action = TaskSpacePositionAction(
+        TaskSpacePositionActionCfg(
+            asset_name="robot",
+            chain_name="arm",
+            scale=1.0,
+            use_relative_targets=True,
+            method="ik",
+        ),
+        panda_action_env,
+    )
+    action._record_ik_result(candidate)
+    assert action.action_was_accepted != ActionAcceptance.NOT_EVALUATED
+
+    action.reset()
+
+    assert action.action_was_accepted == ActionAcceptance.NOT_EVALUATED
+
+
 def test_task_space_position_action_apply_actions_emits_mapped_ik_targets(
     panda_action_env: ManagerBasedEnv, monkeypatch: pytest.MonkeyPatch
 ):
