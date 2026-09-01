@@ -195,6 +195,18 @@ def _validate_distinct_dataset_paths(source_root: Path, output_root: Path) -> No
         )
 
 
+def _warn_if_target_task_is_missing(target_task: str | None, source_task: str, operation: str) -> None:
+    if target_task is not None:
+        return
+    logger.warning(
+        "--task-new-dataset was not supplied for %s; output metadata will retain the source robot_type %r "
+        "even though the action semantics changed. The converted dataset may not be directly replayable with "
+        "that task.",
+        operation,
+        source_task,
+    )
+
+
 def _parse_new_action_space_from_task(
     task_name: str,
     source_action_term: str,
@@ -365,6 +377,7 @@ def main() -> None:
         raise ValueError(
             f"Task name must be string, got {type(agxcave_task)}. Please enter a valid task with the --task argument."
         )
+    _warn_if_target_task_is_missing(args.task_new_dataset, agxcave_task, args.operation)
 
     converted_action_scale = args.converted_scale
     converted_action_offset = args.converted_offset
