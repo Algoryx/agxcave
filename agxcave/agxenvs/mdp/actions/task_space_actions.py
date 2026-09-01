@@ -4,6 +4,7 @@ from typing import TYPE_CHECKING
 
 import agx
 import torch
+import logging
 
 from agxcave.agxenvs.assets import Articulation
 from agxcave.agxenvs.managers.action_manager import ActionAcceptance, ActionTerm
@@ -13,6 +14,8 @@ if TYPE_CHECKING:
     from agxcave.agxenvs import ManagerBasedEnv
 
     from . import actions_cfg
+
+logger = logging.getLogger(__name__)
 
 
 class TaskSpaceAction(ActionTerm):
@@ -78,6 +81,10 @@ class TaskSpaceAction(ActionTerm):
     def _record_ik_result(self, candidate: list[float] | None) -> None:
         if candidate is None:
             self._action_was_accepted = ActionAcceptance.REJECTED
+            logger.debug(
+                "Action %s was rejected because no valid IK solution was found.",
+                self._raw_actions,
+            )
         elif self._action_was_accepted == ActionAcceptance.NOT_EVALUATED:
             self._action_was_accepted = ActionAcceptance.ACCEPTED
 
