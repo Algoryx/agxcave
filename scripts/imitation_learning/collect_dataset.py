@@ -167,6 +167,12 @@ def build_parser() -> argparse.ArgumentParser:
         default=1,
         help="Number of episodes LeRobot batches before encoding videos.",
     )
+    lerobot_options.add_argument(
+        "--keep-infeasible-actions",
+        action="store_true",
+        default=False,
+        help="Keep frames containing task-space actions rejected by IK. By default these frames are filtered out.",
+    )
 
     p.add_argument(
         "--log-level",
@@ -224,7 +230,13 @@ def collect_worker_dataset(
 
     logger.info("Worker %d collecting %d episode(s) into %s", worker_id, num_episodes, output_root)
     with LeRobotCollector(
-        env, dataset, features, task_name=args.task_instruction, control=args.control, policy=policy
+        env,
+        dataset,
+        features,
+        task_name=args.task_instruction,
+        control=args.control,
+        policy=policy,
+        keep_infeasible_actions=args.keep_infeasible_actions,
     ) as collector:
         saved = collector.collect_many(num_episodes)
     return dataset, saved
@@ -309,7 +321,11 @@ def make_env_and_dataset(
         max_steps=args.max_steps,
     )
     image_type = "video" if args.use_videos else "image"
-    features = get_features_from_env(env, image_type)
+    features = get_features_from_env(
+        env,
+        image_type,
+        include_action_acceptance_annotation=args.keep_infeasible_actions,
+    )
     logger.info("Features: %s", list(features.keys()))
 
     # Dataset
@@ -388,7 +404,13 @@ def main() -> None:
 
         # Collect data
         with LeRobotCollector(
-            base_env, dataset, features, task_name=args.task_instruction, control=args.control, policy=policy
+            base_env,
+            dataset,
+            features,
+            task_name=args.task_instruction,
+            control=args.control,
+            policy=policy,
+            keep_infeasible_actions=args.keep_infeasible_actions,
         ) as collector:
             saved = collector.collect_many(args.num_episodes)
             logger.info("Collection complete. Episodes saved: %d", saved)

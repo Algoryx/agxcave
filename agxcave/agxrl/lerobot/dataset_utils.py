@@ -17,8 +17,9 @@ from typing import TYPE_CHECKING, Any, Literal
 import gymnasium as gym
 import numpy as np
 from lerobot.datasets.dataset_tools import merge_datasets
-from lerobot.datasets.lerobot_dataset import LeRobotDataset
-from lerobot.utils.constants import ACTION, OBS_STR
+from lerobot.datasets.feature_utils import features_equal_for_merge
+from lerobot.datasets.lerobot_dataset import LeRobotDataset, LeRobotDatasetMetadata
+from lerobot.utils.constants import ACTION, DEFAULT_FEATURES, OBS_STR
 
 if TYPE_CHECKING:
     from agxcave.agxenvs.managers.action_manager import ActionManager
@@ -28,15 +29,23 @@ if TYPE_CHECKING:
 
 logger = logging.getLogger(__name__)
 WriteMode = Literal["append", "overwrite", "error"]
+ACTION_ACCEPTANCE_ANNOTATION = "annotation.action_was_accepted"
 
 
-def get_features_from_env(env, image_type: Literal["image", "video"] = "image") -> dict[str, dict[str, Any]]:
+def get_features_from_env(
+    env,
+    image_type: Literal["image", "video"] = "image",
+    *,
+    include_action_acceptance_annotation: bool = False,
+) -> dict[str, dict[str, Any]]:
     """Extract feature definitions from the AGX Cave environment for LeRobot.
 
     Uses the ObservationManager to infer shapes and types to avoid runtime heuristics.
 
     Args:
         env: AGX Cave environment with observation_space and action_space
+        image_type: LeRobot storage type for image observations.
+        include_action_acceptance_annotation: Add the optional controller-acceptance annotation.
 
     Returns:
         Dictionary of feature definitions compatible with LeRobot dataset format
@@ -95,6 +104,13 @@ def get_features_from_env(env, image_type: Literal["image", "video"] = "image") 
         }
     else:
         raise NotImplementedError(f"Only Box space supported, got type: {type(action_space).__name__}.")
+
+    if include_action_acceptance_annotation:
+        features[ACTION_ACCEPTANCE_ANNOTATION] = {
+            "dtype": "int64",
+            "shape": (1,),
+            "names": None,
+        }
 
     return features
 
@@ -255,6 +271,26 @@ def create_or_open_dataset(
 
     exists = output_root.exists()
     if on_exist == "append" and exists:
+        metadata = LeRobotDatasetMetadata(repo_id=repo_id, root=str(output_root))
+        requested_features = {**features, **DEFAULT_FEATURES}
+        existing_features = metadata.features
+        if not features_equal_for_merge(requested_features, existing_features):
+            requested_keys = set(requested_features)
+            existing_keys = set(existing_features)
+            changed = sorted(
+                key
+                for key in requested_keys & existing_keys
+                if not features_equal_for_merge(
+                    {key: requested_features[key]},
+                    {key: existing_features[key]},
+                )
+            )
+            raise ValueError(
+                "Cannot append to a dataset with a different feature schema. "
+                f"Missing from requested schema: {sorted(existing_keys - requested_keys)}. "
+                f"Additional requested features: {sorted(requested_keys - existing_keys)}. "
+                f"Changed feature definitions: {changed}. Use matching collection options or choose a new dataset ID."
+            )
         # open existing dataset for appending
         return LeRobotDataset.resume(repo_id=repo_id, root=str(output_root))
 

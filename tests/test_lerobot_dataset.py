@@ -1,7 +1,12 @@
 import numpy as np
+import pytest
 from lerobot.datasets import LeRobotDataset
 
-from agxcave.agxrl.lerobot.dataset_utils import merge_into_output_dataset
+from agxcave.agxrl.lerobot.dataset_utils import (
+    ACTION_ACCEPTANCE_ANNOTATION,
+    create_or_open_dataset,
+    merge_into_output_dataset,
+)
 
 FEATURES = {
     "observation.state": {
@@ -58,6 +63,72 @@ def test_create_finalize_and_reopen_dummy_lerobot_dataset(tmp_path):
 
     reopened = LeRobotDataset(repo_id="agx/dummy", root=tmp_path / "dummy")
     reopened.finalize()
+
+
+def test_task_space_acceptance_annotation_round_trips_as_int64(tmp_path):
+    features = {
+        **FEATURES,
+        ACTION_ACCEPTANCE_ANNOTATION: {"dtype": "int64", "shape": (1,), "names": None},
+    }
+    dataset = LeRobotDataset.create(
+        repo_id="agx/task_space_annotation",
+        fps=10,
+        features=features,
+        root=tmp_path / "task_space_annotation",
+        use_videos=False,
+    )
+    dataset.add_frame(
+        {
+            "observation.state": np.array([0.0, 1.0], dtype=np.float32),
+            "action": np.array([0.5], dtype=np.float32),
+            ACTION_ACCEPTANCE_ANNOTATION: np.array([0], dtype=np.int64),
+            "task": "dummy task",
+        }
+    )
+    dataset.save_episode()
+    dataset.finalize()
+
+    reopened = LeRobotDataset(repo_id="agx/task_space_annotation", root=tmp_path / "task_space_annotation")
+    assert int(reopened[0][ACTION_ACCEPTANCE_ANNOTATION]) == 0
+    reopened.finalize()
+
+
+def test_append_rejects_action_acceptance_annotation_schema_mismatch(tmp_path):
+    output_root = tmp_path / "standard"
+    _create_dataset(output_root, "agx/standard", [1.0])
+    annotated_features = {
+        **FEATURES,
+        ACTION_ACCEPTANCE_ANNOTATION: {"dtype": "int64", "shape": (1,), "names": None},
+    }
+
+    with pytest.raises(ValueError, match="different feature schema"):
+        create_or_open_dataset(
+            repo_id="agx/standard",
+            fps=10,
+            features=annotated_features,
+            output_root=output_root,
+            use_videos=False,
+            on_exist="append",
+        )
+
+
+def test_append_rejects_changed_feature_definition(tmp_path):
+    output_root = tmp_path / "standard"
+    _create_dataset(output_root, "agx/standard", [1.0])
+    mismatched_features = {
+        **FEATURES,
+        "action": {"dtype": "float32", "shape": (2,), "names": ["action", "extra_action"]},
+    }
+
+    with pytest.raises(ValueError, match=r"Changed feature definitions: \['action'\]"):
+        create_or_open_dataset(
+            repo_id="agx/standard",
+            fps=10,
+            features=mismatched_features,
+            output_root=output_root,
+            use_videos=False,
+            on_exist="append",
+        )
 
 
 def test_parallel_append_preserves_existing_episode_indices(tmp_path):
