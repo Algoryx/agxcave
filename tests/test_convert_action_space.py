@@ -6,6 +6,7 @@ from types import SimpleNamespace
 
 import numpy as np
 import pytest
+import torch
 
 agx = pytest.importorskip("agx", reason="AGX Dynamics bindings are required for action-space conversion tests.")
 pytest.importorskip("agxSDK", reason="AGX Dynamics bindings are required for action-space conversion tests.")
@@ -277,6 +278,7 @@ def test_dataset_action_space_and_absolute_relative_round_trips(tmp_path, sim_ct
             use_relative_targets=False,
         ),
         env,  # type: ignore
+        converted_action_scale=0.5,
     )
     scaled_relative_action = np.asarray([0.02, -0.03, 0.01, 0.04, -0.02, 0.03], dtype=np.float32)
     scaled_absolute_action = scaled_ee_converter.relative_to_absolute_action(scaled_relative_action, joint_actions[0])
@@ -296,6 +298,11 @@ def test_dataset_action_space_and_absolute_relative_round_trips(tmp_path, sim_ct
 def test_ee_absolute_relative_round_trip_aligns_extra_action_after_arm_state(arm_dof, gripper_state):
     converter = object.__new__(FromTaskSpaceConverter)
     converter._joint_names = tuple(f"joint_{index}" for index in range(arm_dof))
+    converter._raw_actions = torch.zeros(6)
+    converter._processed_actions = torch.zeros(6)
+    converter._scale = torch.ones(6)
+    converter._converted_action_scale = 1.0
+    converter._converted_action_offset = 0.0
 
     def get_pose(state, init_guess_type):
         assert init_guess_type == "joint_pos"
@@ -316,6 +323,11 @@ def test_ee_absolute_relative_round_trip_aligns_extra_action_after_arm_state(arm
 def test_ee_extra_action_conversion_requires_matching_extra_state(state):
     converter = object.__new__(FromTaskSpaceConverter)
     converter._joint_names = tuple(f"joint_{index}" for index in range(7))
+    converter._raw_actions = torch.zeros(6)
+    converter._processed_actions = torch.zeros(6)
+    converter._scale = torch.ones(6)
+    converter._converted_action_scale = 1.0
+    converter._converted_action_offset = 0.0
 
     def get_pose(state, init_guess_type):
         assert init_guess_type == "joint_pos"
@@ -325,6 +337,74 @@ def test_ee_extra_action_conversion_requires_matching_extra_state(state):
 
     with pytest.raises(ValueError, match="State is required|Expected state to contain"):
         converter.absolute_to_relative_action([0.0] * 7, state)
+
+
+@pytest.mark.parametrize(
+    ("operation", "expected"),
+    [
+        ("absolute_to_relative_action", [1.0, 2.5, 4.0, -0.5, -0.5, -0.5]),
+        ("relative_to_absolute_action", [2.0, 4.5, 7.0, -0.5, -0.5, -0.5]),
+    ],
+)
+def test_ee_absolute_relative_conversion_applies_source_and_target_scales(operation, expected):
+    converter = object.__new__(FromTaskSpaceConverter)
+    converter._joint_names = ()
+    converter._raw_actions = torch.zeros(6)
+    converter._processed_actions = torch.zeros(6)
+    converter._scale = torch.full((6,), 2.0)
+    converter._converted_action_scale = [0.5] * 6
+    converter._converted_action_offset = [0.25] * 6
+    converter._get_pose = lambda state, init_guess_type: (agx.Vec3(0.25, 0.5, 0.75), agx.Quat())
+
+    converted = getattr(converter, operation)([0.5, 1.0, 1.5, 0.0, 0.0, 0.0], [])
+
+    np.testing.assert_allclose(converted, expected, atol=1e-6)
+
+
+@pytest.mark.parametrize(
+    ("operation", "expected"),
+    [
+        ("absolute_to_relative_action", [1.5, 1.25]),
+        ("relative_to_absolute_action", [9.5, 0.25]),
+    ],
+)
+def test_joint_absolute_relative_conversion_applies_source_and_target_transforms(operation, expected):
+    converter = object.__new__(FromJointSpaceConverter)
+    converter._joint_names = ("joint_1", "joint_2")
+    converter._raw_actions = torch.zeros(2)
+    converter._processed_actions = torch.zeros(2)
+    converter._scale = torch.tensor([2.0, 0.5])
+    converter._offset = torch.tensor([1.0, -1.0])
+    converter._converted_action_scale = [0.5, 2.0]
+    converter._converted_action_offset = [0.25, -0.5]
+    converter.cfg = SimpleNamespace(clip=None)
+
+    converted = getattr(converter, operation)([1.0, 4.0], [2.0, -1.0])
+
+    np.testing.assert_allclose(converted, expected, atol=1e-6)
+
+
+def test_joint_absolute_to_relative_conversion_restores_initial_joint_positions():
+    converter = object.__new__(FromJointSpaceConverter)
+    converter._joint_names = ("joint_1", "joint_2")
+    converter._raw_actions = torch.zeros(2)
+    converter._processed_actions = torch.zeros(2)
+    converter._scale = 1.0
+    converter._offset = 0.0
+    converter._converted_action_scale = 1.0
+    converter._converted_action_offset = 0.0
+    converter.cfg = SimpleNamespace(clip=None)
+    converter._asset = SimpleNamespace(
+        cfg=SimpleNamespace(init_state=SimpleNamespace(joint_pos={"joint_1": 10.0, "joint_2": 20.0}))
+    )
+
+    converted = converter.absolute_to_relative_action(
+        [11.5, 24.0],
+        [1.0, 2.0],
+        init_guess_type="rel_init_joint_pos",
+    )
+
+    np.testing.assert_allclose(converted, [0.5, 2.0], atol=1e-6)
 
 
 def test_convert_action_prefers_previous_converted_action_within_episode():
