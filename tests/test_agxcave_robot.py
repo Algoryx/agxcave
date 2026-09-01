@@ -79,16 +79,6 @@ def test_agxcave_robot_observation_features_exclude_action_names(monkeypatch):
     assert robot.action_features == {"x": float, "y": float}
 
 
-def test_agxcave_robot_config_defaults_to_arm_action_term():
-    cfg = agxcave_robot.AgxCaveRobotConfig(
-        id="agx_test",
-        task="agxcave/test",
-        dataset_id="agx/test",
-    )
-
-    assert cfg.action_term_to_convert == "arm_action"
-
-
 def test_convert_spaces_inverts_scalar_action_transform():
     result = convert_spaces._invert_new_action_term_transform([1.0, 2.0], scale=0.5, offset=1.0)
 

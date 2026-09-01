@@ -355,11 +355,36 @@ class FromJointSpaceConverter(JointPositionAction):
         return [*converted_action, *extra_action]
 
 
-class MissingActionCfgError(Exception):
-    def __init__(self, expected: tuple[type, ...], actual: object, action_term: str):
-        expected_names = ", ".join(cls.__name__ for cls in expected)
-        actual_name = type(actual).__name__ if actual is not None else "missing"
-        self.actual_name = actual_name
-        super().__init__(
-            f"Action term {action_term!r} has unsupported config type {actual_name}; expected one of: {expected_names}."
+def create_action_space_converter(
+    task: str,
+    env: ManagerBasedEnv,
+    action_term: str = "arm_action",
+    converted_action_scale: Sequence[float] | float = 1.0,
+    converted_action_offset: Sequence[float] | float = 0.0,
+) -> FromTaskSpaceConverter | FromJointSpaceConverter:
+    """Create an offline converter for a configured task action term."""
+    from agxcave.agxenvs.utils.parse_cfg import parse_env_cfg
+
+    cfg = parse_env_cfg(task, device="cpu", headless=True)
+    action_term_cfg = getattr(cfg.actions, action_term, None)
+
+    if isinstance(action_term_cfg, (TaskSpacePoseActionCfg, TaskSpacePositionActionCfg)):
+        return FromTaskSpaceConverter(
+            cfg=action_term_cfg,
+            env=env,
+            converted_action_scale=converted_action_scale,
+            converted_action_offset=converted_action_offset,
         )
+    if isinstance(action_term_cfg, JointPositionActionCfg):
+        return FromJointSpaceConverter(
+            cfg=action_term_cfg,
+            env=env,
+            converted_action_scale=converted_action_scale,
+            converted_action_offset=converted_action_offset,
+        )
+
+    actual_name = type(action_term_cfg).__name__ if action_term_cfg is not None else "missing"
+    raise RuntimeError(
+        f"Action term {action_term!r} has unsupported config type {actual_name}; supported types are "
+        "JointPositionActionCfg, TaskSpacePositionActionCfg, and TaskSpacePoseActionCfg."
+    )

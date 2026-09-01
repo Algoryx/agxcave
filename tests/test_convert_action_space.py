@@ -12,7 +12,7 @@ agx = pytest.importorskip("agx", reason="AGX Dynamics bindings are required for 
 pytest.importorskip("agxSDK", reason="AGX Dynamics bindings are required for action-space conversion tests.")
 
 from agxcave.agxenvs.mdp.actions.task_space_actions import TaskSpaceAction, TaskSpacePoseAction
-from agxcave.agxrl.lerobot.agxcave_robot import AgxCaveRobot
+from agxcave.agxrl.lerobot import convert_spaces
 from agxcave.agxrl.lerobot.convert_spaces import FromJointSpaceConverter, FromTaskSpaceConverter
 
 _SCRIPT_PATH = Path(__file__).parents[1] / "scripts/imitation_learning/convert_action_space.py"
@@ -151,12 +151,13 @@ def test_task_space_pose_uses_rel_init_joint_positions_for_forward_kinematics():
         ("joint_to_ee", FromJointSpaceConverter),
     ],
 )
-def test_resolve_processor_returns_unified_robot_converter(operation, converter_type):
-    robot = SimpleNamespace(
-        action_space_converter=object.__new__(converter_type),
-        convert_action_space=object(),
-    )
-    assert convert_action_space._resolve_processor(robot, operation) is robot.convert_action_space
+def test_resolve_processor_returns_converter_operation(operation, converter_type):
+    converter = object.__new__(converter_type)
+
+    processor = convert_action_space._resolve_processor(converter, operation)
+
+    assert processor.__self__ is converter
+    assert processor.__name__ == "transform_action_space"
 
 
 @pytest.mark.parametrize(
@@ -167,10 +168,10 @@ def test_resolve_processor_returns_unified_robot_converter(operation, converter_
     ],
 )
 def test_resolve_processor_rejects_mismatched_source_space(operation, converter_type):
-    robot = SimpleNamespace(action_space_converter=object.__new__(converter_type))
+    converter = object.__new__(converter_type)
 
-    with pytest.raises(RuntimeError, match="cannot convert"):
-        convert_action_space._resolve_processor(robot, operation)
+    with pytest.raises(RuntimeError, match="cannot be converted"):
+        convert_action_space._resolve_processor(converter, operation)
 
 
 def test_resolve_processor_rejects_unsupported_operation():
@@ -178,33 +179,66 @@ def test_resolve_processor_rejects_unsupported_operation():
         convert_action_space._resolve_processor(SimpleNamespace(), "unsupported")
 
 
-def test_robot_forwards_conversion_and_relative_action_calls_to_processor():
-    calls = []
+@pytest.mark.parametrize(
+    ("operation", "method_name"),
+    [
+        ("abs_to_rel", "absolute_to_relative_action"),
+        ("rel_to_abs", "relative_to_absolute_action"),
+    ],
+)
+def test_resolve_processor_returns_absolute_relative_converter_operation(operation, method_name):
+    converter = object.__new__(FromJointSpaceConverter)
 
-    class Processor:
-        def transform_action_space(self, action, *, init_guess, init_guess_type):
-            calls.append(("convert", action, init_guess, init_guess_type))
-            return [1.0]
+    processor = convert_action_space._resolve_processor(converter, operation)
 
-        def absolute_to_relative_action(self, action, *, state, init_guess_type):
-            calls.append(("abs_to_rel", action, state, init_guess_type))
-            return [2.0]
+    assert processor.__self__ is converter
+    assert processor.__name__ == method_name
 
-        def relative_to_absolute_action(self, action, *, state, init_guess_type):
-            calls.append(("rel_to_abs", action, state, init_guess_type))
-            return [3.0]
 
-    robot = object.__new__(AgxCaveRobot)
-    robot._action_space_converter = Processor()  # type: ignore
+@pytest.mark.parametrize(
+    ("cfg_type", "cfg_kwargs", "converter_name"),
+    [
+        ("JointPositionActionCfg", {"joint_names": ("joint_1",)}, "FromJointSpaceConverter"),
+        ("TaskSpacePositionActionCfg", {"chain_name": "arm"}, "FromTaskSpaceConverter"),
+        ("TaskSpacePoseActionCfg", {"chain_name": "arm"}, "FromTaskSpaceConverter"),
+    ],
+)
+def test_converter_factory_selects_converter_from_task_action_config(monkeypatch, cfg_type, cfg_kwargs, converter_name):
+    from agxcave.agxenvs.mdp.actions import actions_cfg
+    from agxcave.agxenvs.utils import parse_cfg
 
-    assert robot.convert_action_space([0.1], [0.2], init_guess_type="rel_init_joint_pos") == [1.0]
-    assert robot.absolute_to_relative_action([0.1], [0.2], init_guess_type="rel_init_joint_pos") == [2.0]
-    assert robot.relative_to_absolute_action([0.1], [0.2], init_guess_type="rel_init_joint_pos") == [3.0]
-    assert calls == [
-        ("convert", [0.1], [0.2], "rel_init_joint_pos"),
-        ("abs_to_rel", [0.1], [0.2], "rel_init_joint_pos"),
-        ("rel_to_abs", [0.1], [0.2], "rel_init_joint_pos"),
-    ]
+    action_cfg = getattr(actions_cfg, cfg_type)(asset_name="robot", **cfg_kwargs)
+    monkeypatch.setattr(
+        parse_cfg,
+        "parse_env_cfg",
+        lambda *args, **kwargs: SimpleNamespace(actions=SimpleNamespace(custom_action=action_cfg)),
+    )
+    converter = object()
+    captured_kwargs = None
+
+    def create_converter(**kwargs):
+        nonlocal captured_kwargs
+        captured_kwargs = kwargs
+        return converter
+
+    monkeypatch.setattr(convert_spaces, converter_name, create_converter)
+    env = SimpleNamespace()
+
+    result = convert_spaces.create_action_space_converter(
+        "agxcave/test",
+        env,  # type: ignore
+        action_term="custom_action",
+        converted_action_scale=0.5,
+        converted_action_offset=0.25,
+    )
+
+    assert result is converter
+    assert captured_kwargs == {
+        "cfg": action_cfg,
+        "env": env,
+        "converted_action_scale": 0.5,
+        "converted_action_offset": 0.25,
+    }
 
 
 @pytest.mark.parametrize(
@@ -215,7 +249,7 @@ def test_robot_forwards_conversion_and_relative_action_calls_to_processor():
         ("TaskSpaceActionCfg", {"chain_name": "arm", "command_type": "position"}),
     ],
 )
-def test_robot_rejects_unsupported_action_configs(monkeypatch, cfg_type, cfg_kwargs):
+def test_converter_factory_rejects_unsupported_action_configs(monkeypatch, cfg_type, cfg_kwargs):
     from agxcave.agxenvs.mdp.actions import actions_cfg
     from agxcave.agxenvs.utils import parse_cfg
 
@@ -225,14 +259,21 @@ def test_robot_rejects_unsupported_action_configs(monkeypatch, cfg_type, cfg_kwa
         "parse_env_cfg",
         lambda *args, **kwargs: SimpleNamespace(actions=SimpleNamespace(arm_action=unsupported_cfg)),
     )
-    robot = object.__new__(AgxCaveRobot)
-    robot.config = SimpleNamespace(task="agxcave/test", action_term_to_convert="arm_action")
-    robot._from_task_space_processor = None
-    robot._from_joint_space_processor = None
-    robot._action_space_converter = None
-
     with pytest.raises(RuntimeError, match=rf"unsupported config type {cfg_type}"):
-        _ = robot.action_space_converter
+        convert_spaces.create_action_space_converter("agxcave/test", SimpleNamespace())  # type: ignore
+
+
+def test_converter_factory_rejects_missing_action_term(monkeypatch):
+    from agxcave.agxenvs.utils import parse_cfg
+
+    monkeypatch.setattr(
+        parse_cfg,
+        "parse_env_cfg",
+        lambda *args, **kwargs: SimpleNamespace(actions=SimpleNamespace()),
+    )
+
+    with pytest.raises(RuntimeError, match="Action term 'arm_action'.*unsupported config type missing"):
+        convert_spaces.create_action_space_converter("agxcave/test", SimpleNamespace())  # type: ignore
 
 
 def test_dataset_action_space_and_absolute_relative_round_trips(tmp_path, sim_ctx):
@@ -645,11 +686,9 @@ def test_converted_features_updates_action_names_and_shape(operation, source_nam
         "action": {"names": source_names, "shape": [len(source_names)]},
         "observation.state": {"names": ["joint_pos_0"], "shape": [1]},
     }
-    robot = SimpleNamespace(
-        action_space_converter=SimpleNamespace(joint_names=("joint_1", "joint_2"), action_dim=action_dim)
-    )
+    converter = SimpleNamespace(joint_names=("joint_1", "joint_2"), action_dim=action_dim)
 
-    converted = convert_action_space._converted_features(features, robot, operation)
+    converted = convert_action_space._converted_features(features, converter, operation)
 
     assert converted["action"] == {"names": expected_names, "shape": [len(expected_names)]}
     assert converted["observation.state"] == features["observation.state"]

@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 import logging
-from collections.abc import Sequence
 from dataclasses import dataclass
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
@@ -11,23 +10,10 @@ from lerobot.datasets.lerobot_dataset import LeRobotDatasetMetadata
 from lerobot.robots.config import RobotConfig
 from lerobot.robots.robot import Robot
 
-from agxcave.agxenvs.mdp.actions.actions_cfg import (
-    JointPositionActionCfg,
-    TaskSpacePoseActionCfg,
-    TaskSpacePositionActionCfg,
-)
-from agxcave.agxenvs.mdp.actions.task_space_actions import TaskSpaceAction
-from agxcave.agxrl.lerobot.convert_spaces import (
-    FromJointSpaceConverter,
-    FromTaskSpaceConverter,
-    MissingActionCfgError,
-)
 from agxcave.agxrl.lerobot.dataset_utils import prepare_obs_for_lerobot
 
 if TYPE_CHECKING:
     import gymnasium as gym
-
-    from agxcave.agxenvs.assets.articulation import Articulation
 
 logger = logging.getLogger(__name__)
 
@@ -46,7 +32,6 @@ class AgxCaveRobotConfig(RobotConfig):
     task: str
     dataset_id: str
     dataset_root: str = "datasets"
-    asset_name: str = "robot"
     seed: int = 0
     max_steps: int | None = None
     agx_args: list[str] | None = None
@@ -55,9 +40,6 @@ class AgxCaveRobotConfig(RobotConfig):
     capture_eval_video: bool = False
     captured_eval_video_path: str | None = None
     headless: bool = False
-    converted_action_scale: Sequence[float] | float = 1.0
-    converted_action_offset: Sequence[float] | float = 0.0
-    action_term_to_convert: str = "arm_action"
 
 
 class AgxCaveRobot(Robot):
@@ -89,11 +71,6 @@ class AgxCaveRobot(Robot):
         self.action_names = self._select_action_names(valid_output_keys)
 
         self._env = None
-        self._robot = None
-        self._actions_are_in_ee_space = None
-        self._from_task_space_processor = None
-        self._from_joint_space_processor = None
-        self._action_space_converter = None
 
     def _select_features(self, feature_keys: list[str]) -> dict[str, dict]:
         unknown = [key for key in feature_keys if key not in self.meta.features]
@@ -162,90 +139,6 @@ class AgxCaveRobot(Robot):
         if self._env is None:
             raise ValueError("AgxCaveRobot is not connected.")
         return self._env
-
-    @property
-    def robot(self) -> Articulation:
-        if self._robot is None:
-            robot = self.env.unwrapped.scene.get_asset(self.config.asset_name)  # type: ignore
-            if robot is None:
-                raise ValueError(f"Asset {self.config.asset_name!r} was not found.")
-            self._robot = robot
-        return self._robot
-
-    @property
-    def actions_are_in_ee_space(self) -> bool:
-        if self._actions_are_in_ee_space is None:
-            terms = self.env.unwrapped.action_manager.active_terms  # type: ignore
-            self._actions_are_in_ee_space = any(isinstance(term, TaskSpaceAction) for term in terms)
-        return self._actions_are_in_ee_space
-
-    @property
-    def from_joint_space_processor(self) -> FromJointSpaceConverter | None:
-        if self._from_joint_space_processor is None:
-            from agxcave.agxenvs.utils.parse_cfg import parse_env_cfg
-
-            cfg = parse_env_cfg(self.config.task, device="cpu", headless=True)
-            action_term_cfg = getattr(cfg.actions, self.config.action_term_to_convert, None)
-            if not isinstance(action_term_cfg, JointPositionActionCfg):
-                raise MissingActionCfgError(
-                    expected=(JointPositionActionCfg,),
-                    actual=action_term_cfg,
-                    action_term=self.config.action_term_to_convert,
-                )
-            self._from_joint_space_processor = FromJointSpaceConverter(
-                cfg=action_term_cfg,
-                env=self.env.unwrapped,  # type: ignore
-                converted_action_offset=self.config.converted_action_offset,
-                converted_action_scale=self.config.converted_action_scale,
-            )
-        return self._from_joint_space_processor
-
-    @property
-    def from_task_space_processor(self) -> FromTaskSpaceConverter | None:
-        if self._from_task_space_processor is None:
-            from agxcave.agxenvs.utils.parse_cfg import parse_env_cfg
-
-            cfg = parse_env_cfg(self.config.task, device="cpu", headless=True)
-            action_term_cfg = getattr(cfg.actions, self.config.action_term_to_convert, None)
-            supported_cfgs = (TaskSpacePoseActionCfg, TaskSpacePositionActionCfg)
-            if not isinstance(action_term_cfg, supported_cfgs):
-                raise MissingActionCfgError(
-                    expected=supported_cfgs,
-                    actual=action_term_cfg,
-                    action_term=self.config.action_term_to_convert,
-                )
-            self._from_task_space_processor = FromTaskSpaceConverter(
-                cfg=action_term_cfg,
-                env=self.env.unwrapped,  # type: ignore
-                converted_action_offset=self.config.converted_action_offset,
-                converted_action_scale=self.config.converted_action_scale,
-            )
-        return self._from_task_space_processor
-
-    @property
-    def action_space_converter(self) -> FromTaskSpaceConverter | FromJointSpaceConverter:
-        if self._action_space_converter is None:
-            conversion_error = None
-            try:
-                converter = self.from_task_space_processor
-            except MissingActionCfgError as exc:
-                conversion_error = exc
-                converter = None
-            if converter is None:
-                try:
-                    converter = self.from_joint_space_processor
-                except MissingActionCfgError as exc:
-                    conversion_error = exc
-                    converter = None
-            if converter is None:
-                assert conversion_error is not None
-                raise RuntimeError(
-                    f"Action term {self.config.action_term_to_convert!r} has unsupported config type "
-                    f"{conversion_error.actual_name}; supported types are JointPositionActionCfg, "
-                    "TaskSpacePositionActionCfg, and TaskSpacePoseActionCfg."
-                ) from conversion_error
-            self._action_space_converter = converter
-        return self._action_space_converter
 
     def connect(self, calibrate: bool = True) -> None:
         """Start AgxCave task in simulation."""
@@ -321,18 +214,3 @@ class AgxCaveRobot(Robot):
         self._env = None
         self.obs = None
         self._is_connected = False
-
-    def convert_action_space(self, action, init_guess=None, init_guess_type=None, **kwargs):
-        return self.action_space_converter.transform_action_space(
-            action, init_guess=init_guess, init_guess_type=init_guess_type
-        )
-
-    def absolute_to_relative_action(self, action, state, init_guess_type="joint_pos", **kwargs):
-        return self.action_space_converter.absolute_to_relative_action(
-            action, state=state, init_guess_type=init_guess_type
-        )
-
-    def relative_to_absolute_action(self, action, state, init_guess_type="joint_pos", **kwargs):
-        return self.action_space_converter.relative_to_absolute_action(
-            action, state=state, init_guess_type=init_guess_type
-        )

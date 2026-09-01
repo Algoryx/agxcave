@@ -11,6 +11,7 @@ from collections.abc import Callable, Sequence
 from pathlib import Path
 from typing import get_args
 
+import gymnasium as gym
 import numpy as np
 import pandas as pd
 from lerobot.datasets import LeRobotDataset
@@ -18,7 +19,12 @@ from lerobot.datasets.dataset_tools import delete_episodes, recompute_stats
 from tqdm import tqdm
 
 from agxcave.agxenvs.mdp.actions.actions_cfg import TaskSpacePositionActionCfg
-from agxcave.agxrl.lerobot.convert_spaces import FromJointSpaceConverter, FromTaskSpaceConverter
+from agxcave.agxenvs.utils.parse_cfg import parse_env_cfg
+from agxcave.agxrl.lerobot.convert_spaces import (
+    FromJointSpaceConverter,
+    FromTaskSpaceConverter,
+    create_action_space_converter,
+)
 from agxcave.agxrl.lerobot.dataset_utils import WriteMode, ensure_output_path
 
 logger = logging.getLogger("eval_diffusion")
@@ -76,7 +82,6 @@ def parse_args() -> argparse.Namespace:
         default="error",
         help="What to do if the converted dataset path already exists.",
     )
-    p.add_argument("--seed", type=int, default=0, help="Random seed used when creating the AGXCave robot.")
     p.add_argument(
         "--converted-scale",
         nargs="+",
@@ -130,19 +135,22 @@ def parse_args() -> argparse.Namespace:
     return p.parse_args()
 
 
-def _resolve_processor(robot, operation) -> Callable:
+def _resolve_processor(
+    converter: FromTaskSpaceConverter | FromJointSpaceConverter,
+    operation: str,
+) -> Callable:
     if operation == "ee_to_joint":
-        if type(robot.action_space_converter) is not (FromTaskSpaceConverter):
-            raise RuntimeError("Robot actions in original task are in Joint Space, cannot convert from Task Space.")
-        return robot.convert_action_space
+        if not isinstance(converter, FromTaskSpaceConverter):
+            raise RuntimeError("Source actions are in joint space and cannot be converted from task space.")
+        return converter.transform_action_space
     if operation == "joint_to_ee":
-        if type(robot.action_space_converter) is not (FromJointSpaceConverter):
-            raise RuntimeError("Robot actions in original task is in Task Space, cannot convert from Joint Space.")
-        return robot.convert_action_space
+        if not isinstance(converter, FromJointSpaceConverter):
+            raise RuntimeError("Source actions are in task space and cannot be converted from joint space.")
+        return converter.transform_action_space
     if operation == "abs_to_rel":
-        return robot.absolute_to_relative_action
+        return converter.absolute_to_relative_action
     if operation == "rel_to_abs":
-        return robot.relative_to_absolute_action
+        return converter.relative_to_absolute_action
     else:
         raise ValueError(f"Operation {operation} is not a valid choice.")
 
@@ -159,17 +167,21 @@ def _operation_uses_joint_position_mode(operation: str) -> bool:
     return operation in {"ee_to_joint", "abs_to_rel", "rel_to_abs"}
 
 
-def _converted_features(features: dict, robot, operation: str) -> dict:
+def _converted_features(
+    features: dict,
+    converter: FromTaskSpaceConverter | FromJointSpaceConverter,
+    operation: str,
+) -> dict:
     converted = copy.deepcopy(features)
     action_feature = converted["action"]
     input_action_names = list(action_feature["names"])
 
     if operation == "joint_to_ee":
-        extra_names = input_action_names[len(robot.action_space_converter.joint_names) :]
+        extra_names = input_action_names[len(converter.joint_names) :]
         action_feature["names"] = EE_ACTION_NAMES + extra_names
     elif operation == "ee_to_joint":
-        extra_names = input_action_names[robot.action_space_converter.action_dim :]
-        action_feature["names"] = list(robot.action_space_converter.joint_names) + extra_names
+        extra_names = input_action_names[converter.action_dim :]
+        action_feature["names"] = list(converter.joint_names) + extra_names
     elif operation not in OPERATIONS:
         raise ValueError(f"Operation {operation} is not a valid choice. Valid choices: {OPERATIONS}")
 
@@ -366,7 +378,6 @@ def main() -> None:
     )
 
     import agxcave.agxtasks  # noqa: F401 - register tasks
-    from agxcave.agxrl.lerobot.agxcave_robot import AgxCaveRobot, AgxCaveRobotConfig
 
     ds_root = args.dataset_root / Path(args.dataset_id)
     requested_output_root = args.dataset_root / Path(args.new_dataset_id)
@@ -393,39 +404,25 @@ def main() -> None:
     converted_action_scale = converted_action_scale or DEFAULT_ACTION_SCALE
     converted_action_offset = converted_action_offset or DEFAULT_ACTION_OFFSET
 
-    input_features = [key for key in original_ds.meta.features if key.startswith("observation")]
-    output_features = [key for key in original_ds.meta.features if key.startswith("action")]
-
-    robot = AgxCaveRobot(
-        AgxCaveRobotConfig(
-            task=agxcave_task,
-            dataset_id=args.dataset_id,
-            dataset_root=args.dataset_root,
-            seed=args.seed,
-            agx_args=[],
-            input_features=input_features,
-            output_features=output_features,
-            headless=True,
-            converted_action_scale=converted_action_scale,
-            converted_action_offset=converted_action_offset,
-            action_term_to_convert=args.source_action_term,
-        ),
-    )
-    robot.connect()
-    robot.reset()
+    cfg = parse_env_cfg(agxcave_task, device="cpu", headless=True)
+    env = gym.make(agxcave_task, cfg=cfg, agx_args=[])
 
     try:
-        features = _converted_features(original_ds.meta.features, robot, args.operation)
+        env.reset()
+        converter = create_action_space_converter(
+            task=agxcave_task,
+            env=env.unwrapped,  # type: ignore
+            action_term=args.source_action_term,
+            converted_action_scale=converted_action_scale,
+            converted_action_offset=converted_action_offset,
+        )
+        features = _converted_features(original_ds.meta.features, converter, args.operation)
         output_root = ensure_output_path(args.dataset_root, args.new_dataset_id, on_exist=args.on_exist)
         if args.on_exist == "append":
             raise ValueError("--on-exist append is not supported when converting a complete dataset.")
         shutil.copytree(ds_root, output_root)
         _replace_dataset_features(output_root, features, args.task_new_dataset)
-        action_processor = functools.partial(
-            _resolve_processor(robot, args.operation),
-            converted_action_scale=converted_action_scale,
-            converted_action_offset=converted_action_offset,
-        )
+        action_processor = _resolve_processor(converter, args.operation)
         if _operation_uses_joint_position_mode(args.operation):
             init_guess_type = _joint_position_seed_type(args.joint_position_mode)
             action_processor = functools.partial(action_processor, init_guess_type=init_guess_type)
@@ -446,7 +443,7 @@ def main() -> None:
         recompute_stats(new_ds, skip_image_video=True)
         logger.info("New dataset has been created: %s", output_root)
     finally:
-        robot.disconnect()
+        env.close()
 
 
 if __name__ == "__main__":
