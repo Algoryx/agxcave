@@ -10,7 +10,7 @@ if "AGX_DIR" not in os.environ:
         allow_module_level=True,
     )
 
-from agxcave.agxrl.lerobot import agxcave_robot, convert_spaces
+from agxcave.agxrl.lerobot import agxcave_robot
 
 
 class FakeLeRobotDatasetMetadata:
