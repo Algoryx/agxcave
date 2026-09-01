@@ -94,12 +94,15 @@ class FromTaskSpaceConverter(TaskSpacePoseAction):
         self._converted_action_offset = converted_action_offset
         self._use_relative_targets = False
 
-    def _get_pose(self, state: Sequence[float] | None = None):
+    def _get_pose(
+        self,
+        state: Sequence[float] | None = None,
+        init_guess_type: InitGuessTypes = "joint_pos",
+    ):
         if state is None:
             state = self._get_current_q()
-        if len(state) > len(self.joint_names):
-            state = state[: len(self.joint_names)]
-        q = _inv_affine_map(state, self._joints)
+            init_guess_type = None
+        q = self._q_from_init_guess(state, init_guess_type)
         quat, pos = self._chain.compute_FK_b(q)
         return pos, quat
 
@@ -232,9 +235,13 @@ class FromTaskSpaceConverter(TaskSpacePoseAction):
         return [*joint_action, *extra_action]
 
     def absolute_to_relative_action(
-        self, action: Sequence[float], state: Sequence[float] | None = None, **kwargs
+        self,
+        action: Sequence[float],
+        state: Sequence[float] | None = None,
+        init_guess_type: InitGuessTypes = "joint_pos",
+        **kwargs,
     ) -> list[float]:
-        current_pos, current_quat = self._get_pose(state)
+        current_pos, current_quat = self._get_pose(state, init_guess_type)
         rel_pos = np.asarray(action[:3]) - np.asarray(current_pos)
         extra_action, extra_state = self._resolve_extra_action_state(action, state)
         rel_extra_action = np.asarray(extra_action) - np.asarray(extra_state)
@@ -247,9 +254,13 @@ class FromTaskSpaceConverter(TaskSpacePoseAction):
         return [*rel_pos, *rel_rot_vec, *rel_extra_action]
 
     def relative_to_absolute_action(
-        self, action: Sequence[float], state: Sequence[float] | None = None, **kwargs
+        self,
+        action: Sequence[float],
+        state: Sequence[float] | None = None,
+        init_guess_type: InitGuessTypes = "joint_pos",
+        **kwargs,
     ) -> list[float]:
-        current_pos, current_quat = self._get_pose(state)
+        current_pos, current_quat = self._get_pose(state, init_guess_type)
         abs_pos = np.asarray(action[:3]) + np.asarray(current_pos)
         extra_action, extra_state = self._resolve_extra_action_state(action, state)
         abs_extra_action = np.asarray(extra_action) + np.asarray(extra_state)

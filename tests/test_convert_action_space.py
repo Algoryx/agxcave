@@ -59,6 +59,41 @@ def test_joint_position_seed_type_rejects_unsupported_mode():
         convert_action_space._joint_position_seed_type("unsupported")
 
 
+@pytest.mark.parametrize("operation", ["ee_to_joint", "abs_to_rel", "rel_to_abs"])
+def test_operations_using_observation_joint_positions_use_configured_mode(operation):
+    assert convert_action_space._operation_uses_joint_position_mode(operation)
+
+
+def test_joint_to_ee_does_not_use_observation_joint_positions():
+    assert not convert_action_space._operation_uses_joint_position_mode("joint_to_ee")
+
+
+def test_task_space_pose_uses_rel_init_joint_positions_for_forward_kinematics():
+    class Affine:
+        def inv_map(self, value):
+            return value
+
+    captured_q = None
+
+    def compute_fk_b(q):
+        nonlocal captured_q
+        captured_q = q
+        return "quaternion", "position"
+
+    converter = object.__new__(FromTaskSpaceConverter)
+    converter._joint_names = ("joint_1", "joint_2")
+    converter._joints = {name: SimpleNamespace(affine=Affine()) for name in converter.joint_names}
+    converter._asset = SimpleNamespace(
+        cfg=SimpleNamespace(init_state=SimpleNamespace(joint_pos={"joint_1": 10.0, "joint_2": 20.0}))
+    )
+    converter._chain = SimpleNamespace(compute_FK_b=compute_fk_b)
+
+    position, quaternion = converter._get_pose([1.0, 2.0, 3.0], "rel_init_joint_pos")
+
+    assert captured_q == [11.0, 22.0]
+    assert (position, quaternion) == ("position", "quaternion")
+
+
 @pytest.mark.parametrize(
     ("operation", "converter_type"),
     [
@@ -101,24 +136,24 @@ def test_robot_forwards_conversion_and_relative_action_calls_to_processor():
             calls.append(("convert", action, init_guess, init_guess_type))
             return [1.0]
 
-        def absolute_to_relative_action(self, action, *, state):
-            calls.append(("abs_to_rel", action, state))
+        def absolute_to_relative_action(self, action, *, state, init_guess_type):
+            calls.append(("abs_to_rel", action, state, init_guess_type))
             return [2.0]
 
-        def relative_to_absolute_action(self, action, *, state):
-            calls.append(("rel_to_abs", action, state))
+        def relative_to_absolute_action(self, action, *, state, init_guess_type):
+            calls.append(("rel_to_abs", action, state, init_guess_type))
             return [3.0]
 
     robot = object.__new__(AgxCaveRobot)
     robot._action_space_converter = Processor()  # type: ignore
 
     assert robot.convert_action_space([0.1], [0.2], init_guess_type="rel_init_joint_pos") == [1.0]
-    assert robot.absolute_to_relative_action([0.1], [0.2]) == [2.0]
-    assert robot.relative_to_absolute_action([0.1], [0.2]) == [3.0]
+    assert robot.absolute_to_relative_action([0.1], [0.2], init_guess_type="rel_init_joint_pos") == [2.0]
+    assert robot.relative_to_absolute_action([0.1], [0.2], init_guess_type="rel_init_joint_pos") == [3.0]
     assert calls == [
         ("convert", [0.1], [0.2], "rel_init_joint_pos"),
-        ("abs_to_rel", [0.1], [0.2]),
-        ("rel_to_abs", [0.1], [0.2]),
+        ("abs_to_rel", [0.1], [0.2], "rel_init_joint_pos"),
+        ("rel_to_abs", [0.1], [0.2], "rel_init_joint_pos"),
     ]
 
 
@@ -211,6 +246,22 @@ def test_dataset_action_space_and_absolute_relative_round_trips(tmp_path, sim_ct
     ee_absolute_action = ee_to_joint.relative_to_absolute_action(ee_relative_action, joint_actions[0])
     np.testing.assert_allclose(ee_absolute_action, ee_actions[1], atol=2e-5)
 
+    scaled_ee_converter = FromTaskSpaceConverter(
+        TaskSpacePoseActionCfg(
+            asset_name="robot",
+            chain_name="arm",
+            scale=0.5,
+            use_relative_targets=False,
+        ),
+        env,  # type: ignore
+    )
+    scaled_relative_action = np.asarray([0.02, -0.03, 0.01, 0.04, -0.02, 0.03], dtype=np.float32)
+    scaled_absolute_action = scaled_ee_converter.relative_to_absolute_action(scaled_relative_action, joint_actions[0])
+    scaled_round_tripped_action = scaled_ee_converter.absolute_to_relative_action(
+        scaled_absolute_action, joint_actions[0]
+    )
+    np.testing.assert_allclose(scaled_round_tripped_action, scaled_relative_action, atol=2e-5)
+
 
 @pytest.mark.parametrize(
     ("arm_dof", "gripper_state"),
@@ -222,7 +273,12 @@ def test_dataset_action_space_and_absolute_relative_round_trips(tmp_path, sim_ct
 def test_ee_absolute_relative_round_trip_aligns_extra_action_after_arm_state(arm_dof, gripper_state):
     converter = object.__new__(FromTaskSpaceConverter)
     converter._joint_names = tuple(f"joint_{index}" for index in range(arm_dof))
-    converter._get_pose = lambda state: (agx.Vec3(), agx.Quat())
+
+    def get_pose(state, init_guess_type):
+        assert init_guess_type == "joint_pos"
+        return agx.Vec3(), agx.Quat()
+
+    converter._get_pose = get_pose
     absolute_action = [0.1, 0.2, 0.3, 0.0, 0.0, 0.0, 0.6]
     state = [float(index + 1) for index in range(arm_dof)] + [gripper_state]
 
@@ -237,7 +293,12 @@ def test_ee_absolute_relative_round_trip_aligns_extra_action_after_arm_state(arm
 def test_ee_extra_action_conversion_requires_matching_extra_state(state):
     converter = object.__new__(FromTaskSpaceConverter)
     converter._joint_names = tuple(f"joint_{index}" for index in range(7))
-    converter._get_pose = lambda state: (agx.Vec3(), agx.Quat())
+
+    def get_pose(state, init_guess_type):
+        assert init_guess_type == "joint_pos"
+        return agx.Vec3(), agx.Quat()
+
+    converter._get_pose = get_pose
 
     with pytest.raises(ValueError, match="State is required|Expected state to contain"):
         converter.absolute_to_relative_action([0.0] * 7, state)

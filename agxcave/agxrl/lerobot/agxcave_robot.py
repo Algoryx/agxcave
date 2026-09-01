@@ -316,8 +316,12 @@ class AgxCaveRobot(Robot):
             action, init_guess=init_guess, init_guess_type=init_guess_type
         )
 
-    def absolute_to_relative_action(self, action, state, **kwargs):
-        return self.action_space_converter.absolute_to_relative_action(action, state=state)
+    def absolute_to_relative_action(self, action, state, init_guess_type="joint_pos", **kwargs):
+        return self.action_space_converter.absolute_to_relative_action(
+            action, state=state, init_guess_type=init_guess_type
+        )
 
-    def relative_to_absolute_action(self, action, state, **kwargs):
-        return self.action_space_converter.relative_to_absolute_action(action, state=state)
+    def relative_to_absolute_action(self, action, state, init_guess_type="joint_pos", **kwargs):
+        return self.action_space_converter.relative_to_absolute_action(
+            action, state=state, init_guess_type=init_guess_type
+        )

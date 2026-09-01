@@ -118,7 +118,8 @@ def parse_args() -> argparse.Namespace:
         choices=["rel_init", "absolute"],
         default="absolute",
         help=(
-            "Coordinate space of observation.state used as the IK initial guess for --operation ee_to_joint: "
+            "Coordinate space of observation.state used to derive the current end-effector pose and as the "
+            "IK initial guess: "
             "rel_init for joint positions relative to the robot's initial pose, "
             "or absolute for absolute joint positions. Defaults to absolute."
         ),
@@ -150,6 +151,10 @@ def _joint_position_seed_type(position_mode: str) -> str:
     if position_mode == "absolute":
         return "joint_pos"
     raise ValueError(f"Unsupported joint-position mode: {position_mode!r}.")
+
+
+def _operation_uses_joint_position_mode(operation: str) -> bool:
+    return operation in {"ee_to_joint", "abs_to_rel", "rel_to_abs"}
 
 
 def _converted_features(features: dict, robot, operation: str) -> dict:
@@ -389,11 +394,12 @@ def main() -> None:
             converted_action_scale=converted_action_scale,
             converted_action_offset=converted_action_offset,
         )
-        if args.operation == "ee_to_joint":
+        if _operation_uses_joint_position_mode(args.operation):
             init_guess_type = _joint_position_seed_type(args.joint_position_mode)
             action_processor = functools.partial(action_processor, init_guess_type=init_guess_type)
-            if original_ds.meta.features.get("observation.state") is None:
-                raise ValueError("ee_to_joint conversion requires an observation.state feature with joint positions.")
+
+        if args.operation == "ee_to_joint" and original_ds.meta.features.get("observation.state") is None:
+            raise ValueError("ee_to_joint conversion requires an observation.state feature with joint positions.")
 
         failed_episodes = _rewrite_action_parquets(
             output_root,
