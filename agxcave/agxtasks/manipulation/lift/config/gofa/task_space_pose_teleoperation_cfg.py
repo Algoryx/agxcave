@@ -17,7 +17,7 @@ class KeyboardTeleoperationCfg:
         action_mappings={
             "arm_action": KeyboardControlCfg.PoseMappingCfg(
                 doc="Position",
-                pos_x=KeyboardControlCfg.ScalarMappingCfg(
+                x=KeyboardControlCfg.ScalarMappingCfg(
                     key_increase="2",
                     key_decrease="1",
                     doc="'1'/'2' for x-position",
@@ -25,7 +25,7 @@ class KeyboardTeleoperationCfg:
                     max_value=None,
                     min_value=None,
                 ),
-                pos_y=KeyboardControlCfg.ScalarMappingCfg(
+                y=KeyboardControlCfg.ScalarMappingCfg(
                     key_increase="4",
                     key_decrease="3",
                     doc="'3'/'4' for y-position",
@@ -33,7 +33,7 @@ class KeyboardTeleoperationCfg:
                     max_value=None,
                     min_value=None,
                 ),
-                pos_z=KeyboardControlCfg.ScalarMappingCfg(
+                z=KeyboardControlCfg.ScalarMappingCfg(
                     key_increase="6",
                     key_decrease="5",
                     doc="'5'/'6' for z-position",
@@ -92,19 +92,19 @@ class JoystickTeleoperationCfg:
         action_mappings={
             "arm_action": JoystickControlCfg.PoseMappingCfg(
                 doc="Position",
-                pos_x=JoystickControlCfg.ScalarAnalogMappingCfg(
+                x=JoystickControlCfg.ScalarAnalogMappingCfg(
                     axis_id=1,
                     doc="Left stick up/down for x-position",
                     magnitude=0.2,
                     is_inverted=True,
                 ),
-                pos_y=JoystickControlCfg.ScalarAnalogMappingCfg(
+                y=JoystickControlCfg.ScalarAnalogMappingCfg(
                     axis_id=0,
                     doc="Left stick left/right for y-position",
                     magnitude=0.2,
                     is_inverted=True,
                 ),
-                pos_z=JoystickControlCfg.ScalarButtonMappingCfg(
+                z=JoystickControlCfg.ScalarButtonMappingCfg(
                     button_increase=joystick_buttons.L1,
                     button_decrease=joystick_buttons.L2,
                     doc="L1/L2 for z-position",

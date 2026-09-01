@@ -106,17 +106,14 @@ class PositionMapping(ActionMapping):
         return target_position
 
 
-class PoseMapping(ActionMapping):
+class PoseMapping(PositionMapping):
     """Base class for mapping inputs to a task-space pose action."""
 
     @override
     def _initialize_impl(self) -> None:
-        self.cfg: PoseMappingCfg  # pyright: ignore[reportIncompatibleVariableOverride]
-        self._action: TaskSpaceAction
+        super()._initialize_impl()
 
-        self._pos_x = self.cfg.pos_x.class_type(self.cfg.pos_x, f"{self.name}_pos_x", self._context, self._action)
-        self._pos_y = self.cfg.pos_y.class_type(self.cfg.pos_y, f"{self.name}_pos_y", self._context, self._action)
-        self._pos_z = self.cfg.pos_z.class_type(self.cfg.pos_z, f"{self.name}_pos_z", self._context, self._action)
+        self.cfg: PoseMappingCfg  # pyright: ignore[reportIncompatibleVariableOverride]
 
         self._rot_x = self.cfg.rot_x.class_type(self.cfg.rot_x, f"{self.name}_rot_x", self._context, self._action)
         self._rot_y = self.cfg.rot_y.class_type(self.cfg.rot_y, f"{self.name}_rot_y", self._context, self._action)
@@ -124,9 +121,7 @@ class PoseMapping(ActionMapping):
 
     @override
     def reset(self) -> None:
-        self._pos_x.reset()
-        self._pos_y.reset()
-        self._pos_z.reset()
+        super().reset()
 
         self._rot_x.reset()
         self._rot_y.reset()
@@ -141,26 +136,9 @@ class PoseMapping(ActionMapping):
     @override
     def info(self) -> str:
         return (
-            f"pos_x: {self._pos_x.info}, pos_y: {self._pos_y.info}, pos_z: {self._pos_z.info}, "
+            f"pos_x: {self._x.info}, pos_y: {self._y.info}, pos_z: {self._z.info}, "
             f"rot_x: {self._rot_x.info}, rot_y: {self._rot_y.info}, rot_z: {self._rot_z.info}"
         )
-
-    def _compute_position_action(self):
-        mapped_position = agx.Vec3(self._pos_x.values[0], self._pos_y.values[0], self._pos_z.values[0])
-
-        if self._action.cfg.use_relative_targets:
-            target_position = mapped_position
-        else:
-            action_scale = self._action.cfg.scale
-            scale = agx.Vec3(*action_scale[:3]) if isinstance(action_scale, tuple) else agx.Vec3(action_scale)
-
-            _, current_position = self._action.get_current_pose_b()
-            current_position = agx.Vec3(
-                current_position.x() / scale.x(), current_position.y() / scale.y(), current_position.z() / scale.z()
-            )
-            target_position = current_position + mapped_position
-
-        return target_position
 
     def _compute_rotation_action(self):
         mapped_rotation = agx.Vec3(self._rot_x.values[0], self._rot_y.values[0], self._rot_z.values[0])

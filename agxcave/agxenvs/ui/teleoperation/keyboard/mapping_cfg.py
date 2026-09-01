@@ -53,20 +53,16 @@ class KeyboardPoseMappingCfg(PoseMappingCfg):
     Each mapping controls one degree of freedom.
     """
 
-    pos_x: KeyboardScalarMappingCfg = MISSING  # pyright: ignore[reportIncompatibleVariableOverride]
-    pos_y: KeyboardScalarMappingCfg = MISSING  # pyright: ignore[reportIncompatibleVariableOverride]
-    pos_z: KeyboardScalarMappingCfg = MISSING  # pyright: ignore[reportIncompatibleVariableOverride]
-
     rot_x: KeyboardScalarMappingCfg = MISSING  # pyright: ignore[reportIncompatibleVariableOverride]
     rot_y: KeyboardScalarMappingCfg = MISSING  # pyright: ignore[reportIncompatibleVariableOverride]
     rot_z: KeyboardScalarMappingCfg = MISSING  # pyright: ignore[reportIncompatibleVariableOverride]
 
     def __post_init__(self):
-        if not isinstance(self.pos_x, KeyboardScalarMappingCfg):
+        if not isinstance(self.x, KeyboardScalarMappingCfg):
             raise TypeError("Mapping for x-position is not a keyboard scalar mapping.")
-        if not isinstance(self.pos_y, KeyboardScalarMappingCfg):
+        if not isinstance(self.y, KeyboardScalarMappingCfg):
             raise TypeError("Mapping for y-position is not a keyboard scalar mapping.")
-        if not isinstance(self.pos_z, KeyboardScalarMappingCfg):
+        if not isinstance(self.z, KeyboardScalarMappingCfg):
             raise TypeError("Mapping for z-position is not a keyboard scalar mapping.")
 
         if not isinstance(self.rot_x, KeyboardScalarMappingCfg):

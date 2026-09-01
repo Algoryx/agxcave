@@ -38,17 +38,13 @@ class PositionMappingCfg(ActionMappingCfg):
 
 
 @configclass
-class PoseMappingCfg(ActionMappingCfg):
+class PoseMappingCfg(PositionMappingCfg):
     """Base configuration for mapping to a pose.
 
     The rotation using axis-angle representation (axis * angle).
     """
 
     class_type: type[PoseMapping] = PoseMapping  # pyright: ignore[reportIncompatibleVariableOverride]
-
-    pos_x: ScalarMappingCfg = MISSING
-    pos_y: ScalarMappingCfg = MISSING
-    pos_z: ScalarMappingCfg = MISSING
 
     rot_x: ScalarMappingCfg = MISSING
     rot_y: ScalarMappingCfg = MISSING

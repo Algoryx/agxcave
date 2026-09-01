@@ -1416,17 +1416,17 @@ def test_relative_task_space_pose_has_correct_output(
         action_mappings={
             "action_term": JoystickControlCfg.PoseMappingCfg(
                 doc="",
-                pos_x=JoystickControlCfg.ScalarAnalogMappingCfg(
+                x=JoystickControlCfg.ScalarAnalogMappingCfg(
                     doc="",
                     axis_id=0,
                     magnitude=3.0,
                 ),
-                pos_y=JoystickControlCfg.ScalarAnalogMappingCfg(
+                y=JoystickControlCfg.ScalarAnalogMappingCfg(
                     doc="",
                     axis_id=1,
                     magnitude=5.0,
                 ),
-                pos_z=JoystickControlCfg.ScalarAnalogMappingCfg(
+                z=JoystickControlCfg.ScalarAnalogMappingCfg(
                     doc="",
                     axis_id=2,
                     magnitude=7.0,
@@ -1453,22 +1453,22 @@ def test_relative_task_space_pose_has_correct_output(
     control = control_cfg.class_type(env, control_cfg)
 
     pose_mapping = next(mapping for _, mapping in control._action_mappings if isinstance(mapping, JoystickPoseMapping))
-    pos_x_mapping = pose_mapping._pos_x
-    pos_y_mapping = pose_mapping._pos_y
-    pos_z_mapping = pose_mapping._pos_z
+    x_mapping = pose_mapping._x
+    y_mapping = pose_mapping._y
+    z_mapping = pose_mapping._z
     rot_x_mapping = pose_mapping._rot_x
     rot_y_mapping = pose_mapping._rot_y
     rot_z_mapping = pose_mapping._rot_z
-    assert isinstance(pos_x_mapping, JoystickScalarAnalogMapping)
-    assert isinstance(pos_y_mapping, JoystickScalarAnalogMapping)
-    assert isinstance(pos_z_mapping, JoystickScalarAnalogMapping)
+    assert isinstance(x_mapping, JoystickScalarAnalogMapping)
+    assert isinstance(y_mapping, JoystickScalarAnalogMapping)
+    assert isinstance(z_mapping, JoystickScalarAnalogMapping)
     assert isinstance(rot_x_mapping, JoystickScalarAnalogMapping)
     assert isinstance(rot_y_mapping, JoystickScalarAnalogMapping)
     assert isinstance(rot_z_mapping, JoystickScalarAnalogMapping)
 
     # Mock move some of the axes.
-    monkeypatch.setattr(pos_x_mapping._joystick, "get_axis", lambda _: 1.0)
-    monkeypatch.setattr(pos_z_mapping._joystick, "get_axis", lambda _: 1.0)
+    monkeypatch.setattr(x_mapping._joystick, "get_axis", lambda _: 1.0)
+    monkeypatch.setattr(z_mapping._joystick, "get_axis", lambda _: 1.0)
     monkeypatch.setattr(rot_y_mapping._joystick, "get_axis", lambda _: 1.0)
 
     assert control.get_action() == pytest.approx((3.0, 0.0, 7.0, 0.0, 0.5, 0.0))
@@ -1488,17 +1488,17 @@ def test_absolute_task_space_pose_has_correct_output(
         action_mappings={
             "action_term": JoystickControlCfg.PoseMappingCfg(
                 doc="",
-                pos_x=JoystickControlCfg.ScalarAnalogMappingCfg(
+                x=JoystickControlCfg.ScalarAnalogMappingCfg(
                     doc="",
                     axis_id=0,
                     magnitude=3.0,
                 ),
-                pos_y=JoystickControlCfg.ScalarAnalogMappingCfg(
+                y=JoystickControlCfg.ScalarAnalogMappingCfg(
                     doc="",
                     axis_id=1,
                     magnitude=5.0,
                 ),
-                pos_z=JoystickControlCfg.ScalarAnalogMappingCfg(
+                z=JoystickControlCfg.ScalarAnalogMappingCfg(
                     doc="",
                     axis_id=2,
                     magnitude=7.0,
@@ -1525,22 +1525,22 @@ def test_absolute_task_space_pose_has_correct_output(
     control = control_cfg.class_type(env, control_cfg)
 
     pose_mapping = next(mapping for _, mapping in control._action_mappings if isinstance(mapping, JoystickPoseMapping))
-    pos_x_mapping = pose_mapping._pos_x
-    pos_y_mapping = pose_mapping._pos_y
-    pos_z_mapping = pose_mapping._pos_z
+    x_mapping = pose_mapping._x
+    y_mapping = pose_mapping._y
+    z_mapping = pose_mapping._z
     rot_x_mapping = pose_mapping._rot_x
     rot_y_mapping = pose_mapping._rot_y
     rot_z_mapping = pose_mapping._rot_z
-    assert isinstance(pos_x_mapping, JoystickScalarAnalogMapping)
-    assert isinstance(pos_y_mapping, JoystickScalarAnalogMapping)
-    assert isinstance(pos_z_mapping, JoystickScalarAnalogMapping)
+    assert isinstance(x_mapping, JoystickScalarAnalogMapping)
+    assert isinstance(y_mapping, JoystickScalarAnalogMapping)
+    assert isinstance(z_mapping, JoystickScalarAnalogMapping)
     assert isinstance(rot_x_mapping, JoystickScalarAnalogMapping)
     assert isinstance(rot_y_mapping, JoystickScalarAnalogMapping)
     assert isinstance(rot_z_mapping, JoystickScalarAnalogMapping)
 
     # Mock move some of the axes.
-    monkeypatch.setattr(pos_x_mapping._joystick, "get_axis", lambda _: 1.0)
-    monkeypatch.setattr(pos_z_mapping._joystick, "get_axis", lambda _: 1.0)
+    monkeypatch.setattr(x_mapping._joystick, "get_axis", lambda _: 1.0)
+    monkeypatch.setattr(z_mapping._joystick, "get_axis", lambda _: 1.0)
     monkeypatch.setattr(rot_y_mapping._joystick, "get_axis", lambda _: 1.0)
 
     action_initial_position = (1.2, 3.4, 5.6)

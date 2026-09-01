@@ -88,20 +88,16 @@ class JoystickPoseMappingCfg(PoseMappingCfg):
 
     class_type: type[JoystickPoseMapping] = JoystickPoseMapping  # pyright: ignore[reportIncompatibleVariableOverride]
 
-    pos_x: JoystickScalarMappingCfg = MISSING  # pyright: ignore[reportIncompatibleVariableOverride]
-    pos_y: JoystickScalarMappingCfg = MISSING  # pyright: ignore[reportIncompatibleVariableOverride]
-    pos_z: JoystickScalarMappingCfg = MISSING  # pyright: ignore[reportIncompatibleVariableOverride]
-
     rot_x: JoystickScalarMappingCfg = MISSING  # pyright: ignore[reportIncompatibleVariableOverride]
     rot_y: JoystickScalarMappingCfg = MISSING  # pyright: ignore[reportIncompatibleVariableOverride]
     rot_z: JoystickScalarMappingCfg = MISSING  # pyright: ignore[reportIncompatibleVariableOverride]
 
     def __post_init__(self):
-        if not isinstance(self.pos_x, JoystickScalarMappingCfg):
+        if not isinstance(self.x, JoystickScalarMappingCfg):
             raise TypeError("Mapping for x-position is not a joystick scalar mapping.")
-        if not isinstance(self.pos_y, JoystickScalarMappingCfg):
+        if not isinstance(self.y, JoystickScalarMappingCfg):
             raise TypeError("Mapping for y-position is not a joystick scalar mapping.")
-        if not isinstance(self.pos_z, JoystickScalarMappingCfg):
+        if not isinstance(self.z, JoystickScalarMappingCfg):
             raise TypeError("Mapping for z-position is not a joystick scalar mapping.")
 
         if not isinstance(self.rot_x, JoystickScalarMappingCfg):

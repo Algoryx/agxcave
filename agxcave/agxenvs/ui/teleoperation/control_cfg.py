@@ -13,7 +13,16 @@ class TeleoperationControlCfg:
     class_type: type[TeleoperationControl] = TeleoperationControl
 
     action_mappings: dict[str, ActionMappingCfg] = {}
+    """Mappings that directly control one or more actions.
+
+    The key must match the corresponding action name or action term name. For
+    task-space actions, the key must match the name of the action term action
+    name. For the remaining actions the key must match the action name, e.g.,
+    joint name for a joint action or command name for a vehicle action.
+    """
+
     modifier_mappings: dict[str, ScaleModifierMappingCfg] = {}
+    """Mappings that does not correspond to an action."""
 
     def __post_init__(self):
         for name, mapping in self.action_mappings.items():
