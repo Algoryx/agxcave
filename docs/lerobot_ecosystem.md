@@ -94,6 +94,10 @@ Options:
 - `--keep-task-terminations`: retain task-defined termination conditions.
   Without this option, collection ends episodes only at the maximum-step
   timeout.
+- `--keep-infeasible-actions`: retain frames whose task-space actions were
+  rejected by IK. Such frames are filtered by default. Datasets collected with
+  this option contain `annotation.action_was_accepted`, where `-1` means not
+  evaluated, `0` means rejected, and `1` means accepted.
 - `--policy-task`: task configuration used by the pretrained policy. It
   defaults to `--task` and is used only with `--control policy`.
 - `--load-run`: required for policy collection; the SB3 run timestamp under

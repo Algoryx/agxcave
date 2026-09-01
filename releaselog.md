@@ -1,6 +1,7 @@
 # Releases
 
 0.1.19-SNAPSHOT:
+  - Filter task-space actions rejected by IK during LeRobot collection by default, with an option to retain and annotate them.
   - Prevent double episode termination from keyboard press during teleoperation.
   - Allow additional custom bundle paths when loading OpenPLX models.
   - Decouple the `Schunk_EGP_C` grippers from the GoFa bundle and move the model to the new `grippers` directory.
