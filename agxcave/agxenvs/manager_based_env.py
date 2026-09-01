@@ -115,7 +115,6 @@ class ManagerBasedEnv(gym.Env):
         self.cost_buf = {}
         self._sim_step_count = 0
         self.step_count = 0
-        self._closed = False
         self._last_obs = None  # Cache for idle frames
         self.episode_length_buf = torch.zeros(1, device=self.device, dtype=torch.long)
 
@@ -381,34 +380,27 @@ class ManagerBasedEnv(gym.Env):
         return seed
 
     def close(self):
-        if self._closed:
-            return
 
-        try:
-            if self.viewer is not None:
-                self.viewer.close()
-            self.scene.close()
-        finally:
-            self._sim_ctx.close()
-            # Delete all managers & scene after scene-owned AGX objects have been closed.
-            del self.action_manager
-            del self.observation_manager
-            del self.reward_manager
-            del self.cost_manager
-            del self.command_manager
-            del self.curriculum_manager
-            del self.event_manager
-            del self.termination_manager
-            del self.scene
-            del self.teleoperation_manager
-            del self.viewer
-            del self.sim
-            del self.app
-            del self.root
-            del self._sim_ctx
+        if self.viewer is not None:
+            self.viewer.close()
+        self.scene.close()
 
-        # Clear any AGX callbacks (forces, sensors, etc.)
-        self._closed = True
+        self._sim_ctx.close()
+        # Delete all managers & scene after scene-owned AGX objects have been closed.
+        for attr in (
+            "action_manager",
+            "observation_manager",
+            "reward_manager",
+            "cost_manager",
+            "command_manager",
+            "curriculum_manager",
+            "event_manager",
+            "termination_manager",
+            "scene",
+            "teleoperation_manager",
+        ):
+            if hasattr(self, attr):
+                delattr(self, attr)
 
     # ────────────────────────────────────────────────────────────────────────────
     #  Internal – Build Gym spaces from managers

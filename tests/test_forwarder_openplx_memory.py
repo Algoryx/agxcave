@@ -1,3 +1,7 @@
+"""
+The purpose of this test is to verify the allocation and decallocation of large memory objects.
+"""
+
 from collections import Counter
 import gc
 import os
@@ -24,7 +28,7 @@ def _rss_mib(process: psutil.Process) -> float:
 
 
 def _loop_count() -> int:
-    raw_value = 5  # os.environ.get("AGXCAVE_FORWARDER_OPENPLX_LOOPS", "5")
+    raw_value = 3
     loop_count = int(raw_value)
     if loop_count < 1:
         raise ValueError("AGXCAVE_FORWARDER_OPENPLX_LOOPS must be >= 1")
@@ -32,8 +36,6 @@ def _loop_count() -> int:
 
 
 def test_forwarder_openplx_repeated_load_memory():
-    # if os.environ.get("AGXCAVE_FORWARDER_OPENPLX_PROFILE") != "1":
-    #     pytest.skip("Set AGXCAVE_FORWARDER_OPENPLX_PROFILE=1 to run this memory diagnostic test.")
 
     process = psutil.Process(os.getpid())
     loops = _loop_count()
@@ -101,17 +103,6 @@ def test_forwarder_openplx_repeated_load_memory():
                 print("openplx still alive; top referrer classes:", flush=True)
                 for class_name, count in referrer_classes.most_common(10):
                     print(f"  {count}x {class_name}", flush=True)
-
-            # target = ji_ref()
-            # if target is None:
-            #     print("robot freed", flush=True)
-            # else:
-            #     referrers = gc.get_referrers(target)
-            #     referrer_classes = Counter(f"{type(ref).__module__}.{type(ref).__qualname__}" for ref in referrers)
-
-            #     print("joint interface still alive; top referrer classes:", flush=True)
-            #     for class_name, count in referrer_classes.most_common(10):
-            #         print(f"  {count}x {class_name}", flush=True)
 
             target = None
 

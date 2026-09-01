@@ -41,5 +41,5 @@ class Sensor(ABC):
         pass
 
     def close(self) -> None:
-        """Release scene-owned resources before the simulation is closed."""
-        self._closed = True
+        """Release resources that are not automatically garbage collected, e.g. AGX StepEventListeners."""
+        pass

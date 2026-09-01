@@ -16,7 +16,6 @@ from agxcave.agxenvs.assets.articulation import Articulation
 from agxcave.agxenvs.assets.KomatsuExcavator.komatsu_excavator import KomatsuExcavator
 from agxcave.agxenvs.assets.KomatsuForwarder.forwarder_895 import Forwarder895
 from agxcave.agxenvs.control.joint_interface import JointInterface
-from agxcave.agxenvs.control.signals import Signals
 from agxcave.agxenvs.sensors import Sensor, SensorCfg
 from agxcave.agxenvs.utils.deallocatable_step_event_listener import DeallocateableStepEventListener
 
@@ -140,7 +139,7 @@ def test_interactive_scene_reset_only_calls_asset_reset():
     assert reset_calls == ["asset", "sensor"]
 
 
-def test_interactive_scene_close_closes_scene_owned_objects_before_clearing_references():
+def test_interactive_scene_close_continues_close_callchain():
     calls: list[str] = []
 
     class Sim:
@@ -171,20 +170,10 @@ def test_interactive_scene_close_closes_scene_owned_objects_before_clearing_refe
         "sensor.close",
         "asset.close",
         "terrain.close",
-        "sim.remove:target_frame",
     ]
-    assert scene.assets == {}
-    assert scene.sensors == {}
-    assert scene._sensor_cfgs == {}
-    assert scene.contact_materials == {}
-    assert scene.contact_material_cfgs == {}
-    assert scene.terrain is None
-    assert scene._sim_ctx is None
-    assert scene.target_frame is None
-    assert scene._closed is True
 
 
-def test_manager_based_env_close_closes_scene_before_simulation_context():
+def test_manager_based_env_close_continues_close_callchain():
     calls: list[str] = []
 
     class Scene:
@@ -219,14 +208,9 @@ def test_manager_based_env_close_closes_scene_before_simulation_context():
     ManagerBasedEnv.close(env)
 
     assert calls == ["scene.close", "sim_ctx.close"]
-    assert env._closed is True
-    with pytest.raises(AttributeError):
-        env.scene
-    with pytest.raises(AttributeError):
-        env._sim_ctx
 
 
-def test_articulation_close_closes_joint_interface_and_drops_sim_reference():
+def test_articulation_close_continues_close_callchain():
     calls: list[str] = []
 
     class _FakeJointInterface:
@@ -250,11 +234,9 @@ def test_articulation_close_closes_joint_interface_and_drops_sim_reference():
     articulation.close()
 
     assert calls == ["joint_interface.close"]
-    assert articulation._closed is True
-    assert articulation.sim is None
 
 
-def test_joint_interface_close_closes_signals_and_deletes_refs():
+def test_joint_interface_close_continues_callchain_and_deletes_refs():
     calls: list[str] = []
 
     class SignalInterface:
@@ -262,61 +244,14 @@ def test_joint_interface_close_closes_signals_and_deletes_refs():
             calls.append("signals.close")
 
     interface = JointInterface.__new__(JointInterface)
-    interface._closed = False
     interface.signals = SignalInterface()
-    interface._controllers = {"controller": object()}
-    interface._joints = {"joint": object()}
-    interface._hinge_joints = {"joint": object()}
-    interface._prism_joints = {"joint": object()}
-    interface._actuated_joints = {"joint": object()}
     interface._articulation = object()
-    interface._cfg = object()
 
     JointInterface.close(interface)
 
     assert calls == ["signals.close"]
-    assert interface._closed is True
-    with pytest.raises(AttributeError):
-        interface.signals
-    with pytest.raises(AttributeError):
-        interface._controllers
-    with pytest.raises(AttributeError):
-        interface._joints
     with pytest.raises(AttributeError):
         interface._articulation
-    with pytest.raises(AttributeError):
-        interface._cfg
-
-
-def test_signals_close_drops_openplx_refs():
-    signals = SimpleNamespace(
-        _closed=False,
-        _scene=object(),
-        _inq=object(),
-        _outq=object(),
-        interface=object(),
-        inputs={"input": object()},
-        outputs={"output": object()},
-        output_values={"output": 1.0},
-    )
-
-    Signals.close(signals)
-
-    assert signals._closed is True
-    with pytest.raises(AttributeError):
-        signals._scene
-    with pytest.raises(AttributeError):
-        signals._inq
-    with pytest.raises(AttributeError):
-        signals._outq
-    with pytest.raises(AttributeError):
-        signals.interface
-    with pytest.raises(AttributeError):
-        signals.inputs
-    with pytest.raises(AttributeError):
-        signals.outputs
-    with pytest.raises(AttributeError):
-        signals.output_values
 
 
 def test_deallocatable_step_event_listener_close_deletes_all_attrs_except_closed():

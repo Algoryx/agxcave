@@ -17,7 +17,6 @@ class AssetBase(ABC):
     """
 
     def __init__(self, cfg: AssetBaseCfg):
-        self._closed = False
         self.sim = simulation()
         self.cfg = cfg
         # in actual code you'd defer initialize until the mesh stage,
@@ -86,9 +85,8 @@ class AssetBase(ABC):
         pass
 
     def close(self) -> None:
-        """Release scene-owned resources before the simulation is closed."""
-        self._closed = True
-        self.sim = None
+        """Release resources that are not automatically garbage collected, e.g. AGX StepEventListeners."""
+        pass
 
     @abstractmethod
     def get_material(self, name: str) -> agx.Material:

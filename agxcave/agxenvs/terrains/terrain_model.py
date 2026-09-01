@@ -61,9 +61,8 @@ class TerrainBase(ABC):
     ) -> agx.Material: ...
 
     def close(self) -> None:
-        """Release scene-owned resources before the simulation is closed."""
-        self._closed = True
-        self.sim = None
+        """Release resources that are not automatically garbage collected, e.g. AGX StepEventListeners."""
+        pass
 
 
 def numpy_to_real_vector(values: np.ndarray) -> agx.RealVector:
