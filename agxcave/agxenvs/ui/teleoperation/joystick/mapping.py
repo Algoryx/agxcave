@@ -149,14 +149,19 @@ class JoystickScalarButtonMapping(JoystickMappingMixin, ScalarMapping):
         is_increase_pressed = self._joystick.get_button(self.cfg.button_increase)
         is_decrease_pressed = self._joystick.get_button(self.cfg.button_decrease)
 
-        if self.cfg.is_latching:
-            is_increase_latched = is_increase_pressed or was_increase_pressed
-            is_decrease_latched = is_decrease_pressed or was_decrease_pressed
-            self._is_increase_active = is_increase_latched and not is_decrease_pressed
-            self._is_decrease_active = is_decrease_latched and not is_increase_pressed
-        else:
-            self._is_increase_active = is_increase_pressed
-            self._is_decrease_active = is_decrease_pressed
+        match self.cfg.mode:
+            case "hold":
+                self._is_increase_active = is_increase_pressed
+                self._is_decrease_active = is_decrease_pressed
+
+            case "toggle":
+                is_increase_latched = is_increase_pressed or was_increase_pressed
+                is_decrease_latched = is_decrease_pressed or was_decrease_pressed
+                self._is_increase_active = is_increase_latched and not is_decrease_pressed
+                self._is_decrease_active = is_decrease_latched and not is_increase_pressed
+
+            case _:
+                raise ValueError(f"Unknown button mode: {self.cfg.mode}")
 
         # +1 if increase pressed, -1 if decrease pressed, 0 if none/both
         value_unscaled = float(self._is_increase_active) - float(self._is_decrease_active)

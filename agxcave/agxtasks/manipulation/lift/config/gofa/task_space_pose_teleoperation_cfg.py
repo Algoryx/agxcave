@@ -134,7 +134,7 @@ class JoystickTeleoperationCfg:
                 button_decrease=joystick_buttons.CIRCLE,
                 doc="'Square'/'Circle' to open/close gripper",
                 magnitude=1.0,
-                is_latching=True,
+                mode="toggle",
             ),
         },
         modifier_mappings={

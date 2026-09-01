@@ -53,8 +53,7 @@ class JoystickScalarButtonMappingCfg(JoystickScalarMappingCfg):
     button_increase: int = MISSING
     button_decrease: int = MISSING
     magnitude: float = 1.0
-    is_latching: bool = False
-    """If true, latches the latest pressed state."""
+    mode: Literal["hold", "toggle"] = "hold"
 
 
 @configclass
