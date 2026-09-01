@@ -7,8 +7,9 @@ import json
 import logging
 import shutil
 import tempfile
+from collections.abc import Callable, Sequence
 from pathlib import Path
-from typing import Callable, Sequence, get_args
+from typing import get_args
 
 import numpy as np
 import pandas as pd
@@ -16,6 +17,7 @@ from lerobot.datasets import LeRobotDataset
 from lerobot.datasets.dataset_tools import delete_episodes, recompute_stats
 from tqdm import tqdm
 
+from agxcave.agxenvs.mdp.actions.actions_cfg import TaskSpacePositionActionCfg
 from agxcave.agxrl.lerobot.convert_spaces import FromJointSpaceConverter, FromTaskSpaceConverter
 from agxcave.agxrl.lerobot.dataset_utils import WriteMode, ensure_output_path
 
@@ -166,7 +168,7 @@ def _converted_features(features: dict, robot, operation: str) -> dict:
         extra_names = input_action_names[len(robot.action_space_converter.joint_names) :]
         action_feature["names"] = EE_ACTION_NAMES + extra_names
     elif operation == "ee_to_joint":
-        extra_names = input_action_names[len(EE_ACTION_NAMES) :]
+        extra_names = input_action_names[robot.action_space_converter.action_dim :]
         action_feature["names"] = list(robot.action_space_converter.joint_names) + extra_names
     elif operation not in OPERATIONS:
         raise ValueError(f"Operation {operation} is not a valid choice. Valid choices: {OPERATIONS}")
@@ -196,6 +198,7 @@ def _validate_distinct_dataset_paths(source_root: Path, output_root: Path) -> No
 def _parse_new_action_space_from_task(
     task_name: str,
     source_action_term: str,
+    operation: str,
     converted_action_scale: float | Sequence[float] | None,
     converted_action_offset: float | Sequence[float] | None,
 ) -> tuple[
@@ -208,6 +211,10 @@ def _parse_new_action_space_from_task(
     arm_action = getattr(env_cfg_new_dataset.actions, source_action_term, None)
     if arm_action is None:
         raise ValueError(f"Could not find action term '{source_action_term}' in config for '{task_name}.'")
+    if operation == "joint_to_ee" and isinstance(arm_action, TaskSpacePositionActionCfg):
+        raise ValueError(
+            "joint_to_ee produces six-dimensional pose actions and does not support TaskSpacePositionActionCfg targets."
+        )
 
     if converted_action_scale is None:
         converted_action_scale = getattr(arm_action, "scale", None)
@@ -365,6 +372,7 @@ def main() -> None:
         converted_action_scale, converted_action_offset = _parse_new_action_space_from_task(
             args.task_new_dataset,
             args.source_action_term,
+            args.operation,
             converted_action_scale,
             converted_action_offset,
         )
@@ -372,8 +380,8 @@ def main() -> None:
     converted_action_scale = converted_action_scale or DEFAULT_ACTION_SCALE
     converted_action_offset = converted_action_offset or DEFAULT_ACTION_OFFSET
 
-    input_features = [key for key in original_ds.meta.features.keys() if key.startswith("observation")]
-    output_features = [key for key in original_ds.meta.features.keys() if key.startswith("action")]
+    input_features = [key for key in original_ds.meta.features if key.startswith("observation")]
+    output_features = [key for key in original_ds.meta.features if key.startswith("action")]
 
     robot = AgxCaveRobot(
         AgxCaveRobotConfig(

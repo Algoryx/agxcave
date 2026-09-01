@@ -9,9 +9,13 @@ import numpy as np
 import torch
 
 from agxcave.agxenvs.manager_based_env import ManagerBasedEnv
-from agxcave.agxenvs.mdp.actions.actions_cfg import JointActionCfg, TaskSpaceActionCfg
+from agxcave.agxenvs.mdp.actions.actions_cfg import (
+    JointPositionActionCfg,
+    TaskSpacePoseActionCfg,
+    TaskSpacePositionActionCfg,
+)
 from agxcave.agxenvs.mdp.actions.joint_actions import JointPositionAction
-from agxcave.agxenvs.mdp.actions.task_space_actions import TaskSpacePoseAction
+from agxcave.agxenvs.mdp.actions.task_space_actions import TaskSpaceAction
 from agxcave.agxenvs.utils import agx_math
 
 InitGuessTypes = Literal["action", "joint_pos", "rel_init_joint_pos"] | None
@@ -73,10 +77,10 @@ def _apply_affine_map(q: Sequence[float], joints: Sequence[Any] | dict[str, Any]
     return [joint.affine.map(q_value) for joint, q_value in zip(joints, q, strict=True)]
 
 
-class FromTaskSpaceConverter(TaskSpacePoseAction):
+class FromTaskSpaceConverter(TaskSpaceAction):
     def __init__(
         self,
-        cfg: TaskSpaceActionCfg,
+        cfg: TaskSpacePoseActionCfg | TaskSpacePositionActionCfg,
         env: ManagerBasedEnv,
         converted_action_scale: Sequence[float] | float = 1.0,
         converted_action_offset: Sequence[float] | float = 0.0,
@@ -85,6 +89,20 @@ class FromTaskSpaceConverter(TaskSpacePoseAction):
         self._converted_action_scale = converted_action_scale
         self._converted_action_offset = converted_action_offset
         self._use_relative_targets = False
+
+    @property
+    def action_dim(self) -> int:
+        action_type = self.cfg.class_type
+        if not issubclass(action_type, TaskSpaceAction):
+            raise TypeError(
+                f"Expected TaskSpaceAction class, got {action_type.__name__}."
+            )
+        return action_type.ACTION_DIM
+
+    def apply_actions(self) -> None:
+        raise NotImplementedError(
+            "FromTaskSpaceConverter converts offline actions and cannot apply simulation actions."
+        )
 
     def _get_pose(
         self,
@@ -121,18 +139,19 @@ class FromTaskSpaceConverter(TaskSpacePoseAction):
         return _inv_affine_map(init_guess, self._joints)
 
     def _resolve_extra_action(self, action: Sequence[float]) -> tuple[list[float], list[float]]:
-        if len(action) < 6:
-            raise ValueError(f"Expected ee_pose to start with [x, y, z, rx, ry, rz], got {len(action)} values.")
-        extra_action = list(action[6:])
-        ee_pose = list(action[:6])
-        return ee_pose, extra_action
+        if len(action) < self.action_dim:
+            expected = "[x, y, z]" if self.action_dim == 3 else "[x, y, z, rx, ry, rz]"
+            raise ValueError(f"Expected task-space action to start with {expected}, got {len(action)} values.")
+        extra_action = list(action[self.action_dim :])
+        task_space_action = list(action[: self.action_dim])
+        return task_space_action, extra_action
 
     def _resolve_extra_action_state(
         self,
         action: Sequence[float],
         state: Sequence[float] | None,
     ) -> tuple[list[float], list[float]]:
-        extra_action = list(action[6:])
+        extra_action = list(action[self.action_dim :])
         if not extra_action:
             return [], []
         if state is None:
@@ -167,7 +186,11 @@ class FromTaskSpaceConverter(TaskSpacePoseAction):
         q = self._q_from_init_guess(init_guess, init_guess_type)
         ee_quat_current, ee_pos_current = self._chain.compute_FK_b(q=q)
         position_target = self._resolve_position_target_b(ee_pos_current)
-        rot_target = self._resolve_rotation_target_b(ee_quat_current)
+        rot_target = (
+            ee_quat_current
+            if isinstance(self.cfg, TaskSpacePositionActionCfg)
+            else self._resolve_rotation_target_b(ee_quat_current)
+        )
         candidate = self._chain.compute_IK_b(q_current=q, p_target=position_target, rot_target=rot_target)
         if candidate is None:
             return None
@@ -205,12 +228,15 @@ class FromTaskSpaceConverter(TaskSpacePoseAction):
         extra_action, extra_state = self._resolve_extra_action_state(action, state)
         rel_extra_action = np.asarray(extra_action) - np.asarray(extra_state)
 
-        action_quat = agx_math.quat_from_angle_axis(agx.Vec3(*(float(value) for value in processed_action[3:6])))
-        rel_rot_quat = action_quat * current_quat.inverse()
-        angle, axis = agx_math.angle_axis_from(rel_rot_quat)
-        rel_rot_vec = axis * angle
+        converted_physical_action = list(rel_pos)
+        if self.action_dim == 6:
+            action_quat = agx_math.quat_from_angle_axis(agx.Vec3(*(float(value) for value in processed_action[3:6])))
+            rel_rot_quat = action_quat * current_quat.inverse()
+            angle, axis = agx_math.angle_axis_from(rel_rot_quat)
+            rel_rot_vec = axis * angle
+            converted_physical_action.extend(rel_rot_vec)
         converted_action = _invert_new_action_term_transform(
-            [*rel_pos, *rel_rot_vec],
+            converted_physical_action,
             self._converted_action_scale,
             self._converted_action_offset,
         )
@@ -232,12 +258,15 @@ class FromTaskSpaceConverter(TaskSpacePoseAction):
         extra_action, extra_state = self._resolve_extra_action_state(action, state)
         abs_extra_action = np.asarray(extra_action) + np.asarray(extra_state)
 
-        action_quat = agx_math.quat_from_angle_axis(agx.Vec3(*(float(value) for value in processed_action[3:6])))
-        abs_rot_quat = action_quat * current_quat
-        angle, axis = agx_math.angle_axis_from(abs_rot_quat)
-        abs_rot_vec = axis * angle
+        converted_physical_action = list(abs_pos)
+        if self.action_dim == 6:
+            action_quat = agx_math.quat_from_angle_axis(agx.Vec3(*(float(value) for value in processed_action[3:6])))
+            abs_rot_quat = action_quat * current_quat
+            angle, axis = agx_math.angle_axis_from(abs_rot_quat)
+            abs_rot_vec = axis * angle
+            converted_physical_action.extend(abs_rot_vec)
         converted_action = _invert_new_action_term_transform(
-            [*abs_pos, *abs_rot_vec],
+            converted_physical_action,
             self._converted_action_scale,
             self._converted_action_offset,
         )
@@ -248,7 +277,7 @@ class FromTaskSpaceConverter(TaskSpacePoseAction):
 class FromJointSpaceConverter(JointPositionAction):
     def __init__(
         self,
-        cfg: JointActionCfg,
+        cfg: JointPositionActionCfg,
         env: ManagerBasedEnv,
         converted_action_scale: Sequence[float] | float = 1.0,
         converted_action_offset: Sequence[float] | float = 0.0,
@@ -359,5 +388,10 @@ class FromJointSpaceConverter(JointPositionAction):
 
 
 class MissingActionCfgError(Exception):
-    def __init__(self, cls):
-        super().__init__(f"Task must have a {cls.__name__} configured to convert from this space.")
+    def __init__(self, expected: tuple[type, ...], actual: object, action_term: str):
+        expected_names = ", ".join(cls.__name__ for cls in expected)
+        actual_name = type(actual).__name__ if actual is not None else "missing"
+        self.actual_name = actual_name
+        super().__init__(
+            f"Action term {action_term!r} has unsupported config type {actual_name}; expected one of: {expected_names}."
+        )

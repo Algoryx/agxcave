@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, ClassVar
 
 import agx
 import torch
@@ -24,6 +24,7 @@ class TaskSpaceAction(ActionTerm):
     """The articulation asset on which the action term is applied."""
     _scale: torch.Tensor
     """The scaling factor applied to the input action."""
+    ACTION_DIM: ClassVar[int]
 
     def __init__(self, cfg: actions_cfg.TaskSpaceActionCfg, env: ManagerBasedEnv) -> None:
         super().__init__(cfg, env)
@@ -61,6 +62,10 @@ class TaskSpaceAction(ActionTerm):
     @property
     def joint_names(self) -> tuple[str, ...]:
         return self._joint_names
+
+    @property
+    def action_dim(self) -> int:
+        return self.ACTION_DIM
 
     def process_actions(self, actions: torch.Tensor) -> None:
         self._raw_actions.copy_(actions)
@@ -110,10 +115,7 @@ class TaskSpacePositionAction(TaskSpaceAction):
     """
 
     cfg: actions_cfg.TaskSpacePositionActionCfg
-
-    @property
-    def action_dim(self) -> int:
-        return 3
+    ACTION_DIM = 3
 
     def apply_actions(self) -> None:
         q = self._get_current_q()
@@ -133,10 +135,7 @@ class TaskSpacePoseAction(TaskSpaceAction):
     """
 
     cfg: actions_cfg.TaskSpacePoseActionCfg
-
-    @property
-    def action_dim(self) -> int:
-        return 6
+    ACTION_DIM = 6
 
     def apply_actions(self) -> None:
         q = self._get_current_q()

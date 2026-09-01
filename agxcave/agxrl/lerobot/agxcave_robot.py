@@ -11,7 +11,11 @@ from lerobot.datasets.lerobot_dataset import LeRobotDatasetMetadata
 from lerobot.robots.config import RobotConfig
 from lerobot.robots.robot import Robot
 
-from agxcave.agxenvs.mdp.actions.actions_cfg import JointActionCfg, TaskSpaceActionCfg
+from agxcave.agxenvs.mdp.actions.actions_cfg import (
+    JointPositionActionCfg,
+    TaskSpacePoseActionCfg,
+    TaskSpacePositionActionCfg,
+)
 from agxcave.agxenvs.mdp.actions.task_space_actions import TaskSpaceAction
 from agxcave.agxrl.lerobot.convert_spaces import (
     FromJointSpaceConverter,
@@ -181,9 +185,13 @@ class AgxCaveRobot(Robot):
             from agxcave.agxenvs.utils.parse_cfg import parse_env_cfg
 
             cfg = parse_env_cfg(self.config.task, device="cpu", headless=True)
-            action_term_cfg = getattr(cfg.actions, self.config.action_term_to_convert)
-            if not isinstance(action_term_cfg, JointActionCfg):
-                raise MissingActionCfgError(cls=JointActionCfg)
+            action_term_cfg = getattr(cfg.actions, self.config.action_term_to_convert, None)
+            if not isinstance(action_term_cfg, JointPositionActionCfg):
+                raise MissingActionCfgError(
+                    expected=(JointPositionActionCfg,),
+                    actual=action_term_cfg,
+                    action_term=self.config.action_term_to_convert,
+                )
             self._from_joint_space_processor = FromJointSpaceConverter(
                 cfg=action_term_cfg,
                 env=self.env.unwrapped,  # type: ignore
@@ -198,9 +206,14 @@ class AgxCaveRobot(Robot):
             from agxcave.agxenvs.utils.parse_cfg import parse_env_cfg
 
             cfg = parse_env_cfg(self.config.task, device="cpu", headless=True)
-            action_term_cfg = getattr(cfg.actions, self.config.action_term_to_convert)
-            if not isinstance(action_term_cfg, TaskSpaceActionCfg):
-                raise MissingActionCfgError(cls=TaskSpaceActionCfg)
+            action_term_cfg = getattr(cfg.actions, self.config.action_term_to_convert, None)
+            supported_cfgs = (TaskSpacePoseActionCfg, TaskSpacePositionActionCfg)
+            if not isinstance(action_term_cfg, supported_cfgs):
+                raise MissingActionCfgError(
+                    expected=supported_cfgs,
+                    actual=action_term_cfg,
+                    action_term=self.config.action_term_to_convert,
+                )
             self._from_task_space_processor = FromTaskSpaceConverter(
                 cfg=action_term_cfg,
                 env=self.env.unwrapped,  # type: ignore
@@ -212,19 +225,25 @@ class AgxCaveRobot(Robot):
     @property
     def action_space_converter(self) -> FromTaskSpaceConverter | FromJointSpaceConverter:
         if self._action_space_converter is None:
+            conversion_error = None
             try:
                 converter = self.from_task_space_processor
-            except MissingActionCfgError:
+            except MissingActionCfgError as exc:
+                conversion_error = exc
                 converter = None
             if converter is None:
                 try:
                     converter = self.from_joint_space_processor
-                except MissingActionCfgError:
+                except MissingActionCfgError as exc:
+                    conversion_error = exc
                     converter = None
             if converter is None:
+                assert conversion_error is not None
                 raise RuntimeError(
-                    "Task needs to have a TaskSpaceActionCfg or JointActionCfg to convert actions between spaces."
-                )
+                    f"Action term {self.config.action_term_to_convert!r} has unsupported config type "
+                    f"{conversion_error.actual_name}; supported types are JointPositionActionCfg, "
+                    "TaskSpacePositionActionCfg, and TaskSpacePoseActionCfg."
+                ) from conversion_error
             self._action_space_converter = converter
         return self._action_space_converter
 

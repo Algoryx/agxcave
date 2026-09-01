@@ -11,6 +11,7 @@ import torch
 agx = pytest.importorskip("agx", reason="AGX Dynamics bindings are required for action-space conversion tests.")
 pytest.importorskip("agxSDK", reason="AGX Dynamics bindings are required for action-space conversion tests.")
 
+from agxcave.agxenvs.mdp.actions.task_space_actions import TaskSpaceAction, TaskSpacePoseAction
 from agxcave.agxrl.lerobot.agxcave_robot import AgxCaveRobot
 from agxcave.agxrl.lerobot.convert_spaces import FromJointSpaceConverter, FromTaskSpaceConverter
 
@@ -69,6 +70,10 @@ def test_joint_to_ee_does_not_use_observation_joint_positions():
     assert not convert_action_space._operation_uses_joint_position_mode("joint_to_ee")
 
 
+def test_task_space_converter_uses_common_task_space_action_base():
+    assert issubclass(FromTaskSpaceConverter, TaskSpaceAction)
+
+
 @pytest.mark.parametrize(
     ("source_relative", "output_relative"),
     [
@@ -90,6 +95,27 @@ def test_dataset_paths_allow_distinct_siblings(tmp_path):
         tmp_path / "agx/source",
         tmp_path / "agx/converted",
     )
+
+
+def test_joint_to_ee_rejects_task_space_position_target(monkeypatch):
+    from agxcave.agxenvs.mdp.actions.actions_cfg import TaskSpacePositionActionCfg
+    from agxcave.agxenvs.utils import parse_cfg
+
+    target_action_cfg = TaskSpacePositionActionCfg(asset_name="robot", chain_name="arm")
+    monkeypatch.setattr(
+        parse_cfg,
+        "parse_env_cfg",
+        lambda *args, **kwargs: SimpleNamespace(actions=SimpleNamespace(arm_action=target_action_cfg)),
+    )
+
+    with pytest.raises(ValueError, match="joint_to_ee.*does not support TaskSpacePositionActionCfg"):
+        convert_action_space._parse_new_action_space_from_task(
+            "agxcave/position-task",
+            "arm_action",
+            "joint_to_ee",
+            None,
+            None,
+        )
 
 
 def test_task_space_pose_uses_rel_init_joint_positions_for_forward_kinematics():
@@ -181,12 +207,44 @@ def test_robot_forwards_conversion_and_relative_action_calls_to_processor():
     ]
 
 
+@pytest.mark.parametrize(
+    ("cfg_type", "cfg_kwargs"),
+    [
+        ("JointVelocityActionCfg", {"joint_names": ("joint_1",)}),
+        ("JointEffortActionCfg", {"joint_names": ("joint_1",)}),
+        ("TaskSpaceActionCfg", {"chain_name": "arm", "command_type": "position"}),
+    ],
+)
+def test_robot_rejects_unsupported_action_configs(monkeypatch, cfg_type, cfg_kwargs):
+    from agxcave.agxenvs.mdp.actions import actions_cfg
+    from agxcave.agxenvs.utils import parse_cfg
+
+    unsupported_cfg = getattr(actions_cfg, cfg_type)(asset_name="robot", **cfg_kwargs)
+    monkeypatch.setattr(
+        parse_cfg,
+        "parse_env_cfg",
+        lambda *args, **kwargs: SimpleNamespace(actions=SimpleNamespace(arm_action=unsupported_cfg)),
+    )
+    robot = object.__new__(AgxCaveRobot)
+    robot.config = SimpleNamespace(task="agxcave/test", action_term_to_convert="arm_action")
+    robot._from_task_space_processor = None
+    robot._from_joint_space_processor = None
+    robot._action_space_converter = None
+
+    with pytest.raises(RuntimeError, match=rf"unsupported config type {cfg_type}"):
+        _ = robot.action_space_converter
+
+
 def test_dataset_action_space_and_absolute_relative_round_trips(tmp_path, sim_ctx):
     """Joint-space dataset actions survive joint -> EE -> joint conversion."""
     from lerobot.datasets import LeRobotDataset
 
     from agxcave.agxenvs.assets.Franka.franka import FRANKA_PANDA_CFG
-    from agxcave.agxenvs.mdp.actions.actions_cfg import JointPositionActionCfg, TaskSpacePoseActionCfg
+    from agxcave.agxenvs.mdp.actions.actions_cfg import (
+        JointPositionActionCfg,
+        TaskSpacePoseActionCfg,
+        TaskSpacePositionActionCfg,
+    )
 
     env = _make_panda_conversion_env(sim_ctx)
     arm_joint_names = FRANKA_PANDA_CFG.joint_names[:7]
@@ -287,6 +345,27 @@ def test_dataset_action_space_and_absolute_relative_round_trips(tmp_path, sim_ct
     )
     np.testing.assert_allclose(scaled_round_tripped_action, scaled_relative_action, atol=2e-5)
 
+    position_to_joint = FromTaskSpaceConverter(
+        TaskSpacePositionActionCfg(
+            asset_name="robot",
+            chain_name="arm",
+            scale=1.0,
+            use_relative_targets=False,
+        ),
+        env,  # type: ignore
+    )
+    position_action = joint_to_ee.transform_space(joint_actions[0])[:3]
+    converted_position_action = position_to_joint.transform_action_space(position_action, joint_actions[0])
+    assert position_to_joint.action_dim == 3
+    np.testing.assert_allclose(converted_position_action, joint_actions[0], atol=2e-3)
+
+    relative_position_action = position_to_joint.absolute_to_relative_action(position_action, joint_actions[0])
+    round_tripped_position_action = position_to_joint.relative_to_absolute_action(
+        relative_position_action,
+        joint_actions[0],
+    )
+    np.testing.assert_allclose(round_tripped_position_action, position_action, atol=2e-5)
+
 
 @pytest.mark.parametrize(
     ("arm_dof", "gripper_state"),
@@ -297,6 +376,7 @@ def test_dataset_action_space_and_absolute_relative_round_trips(tmp_path, sim_ct
 )
 def test_ee_absolute_relative_round_trip_aligns_extra_action_after_arm_state(arm_dof, gripper_state):
     converter = object.__new__(FromTaskSpaceConverter)
+    converter.cfg = SimpleNamespace(class_type=TaskSpacePoseAction)
     converter._joint_names = tuple(f"joint_{index}" for index in range(arm_dof))
     converter._raw_actions = torch.zeros(6)
     converter._processed_actions = torch.zeros(6)
@@ -322,6 +402,7 @@ def test_ee_absolute_relative_round_trip_aligns_extra_action_after_arm_state(arm
 @pytest.mark.parametrize("state", [None, [0.0] * 7])
 def test_ee_extra_action_conversion_requires_matching_extra_state(state):
     converter = object.__new__(FromTaskSpaceConverter)
+    converter.cfg = SimpleNamespace(class_type=TaskSpacePoseAction)
     converter._joint_names = tuple(f"joint_{index}" for index in range(7))
     converter._raw_actions = torch.zeros(6)
     converter._processed_actions = torch.zeros(6)
@@ -348,6 +429,7 @@ def test_ee_extra_action_conversion_requires_matching_extra_state(state):
 )
 def test_ee_absolute_relative_conversion_applies_source_and_target_scales(operation, expected):
     converter = object.__new__(FromTaskSpaceConverter)
+    converter.cfg = SimpleNamespace(class_type=TaskSpacePoseAction)
     converter._joint_names = ()
     converter._raw_actions = torch.zeros(6)
     converter._processed_actions = torch.zeros(6)
@@ -506,36 +588,48 @@ def test_convert_action_does_not_reuse_previous_action_across_episodes():
 
 
 @pytest.mark.parametrize(
-    ("operation", "source_names", "expected_names"),
+    ("operation", "source_names", "action_dim", "expected_names"),
     [
         (
             "joint_to_ee",
             ["joint_1", "joint_2", "gripper"],
+            2,
             [*convert_action_space.EE_ACTION_NAMES, "gripper"],
         ),
         (
             "ee_to_joint",
             [*convert_action_space.EE_ACTION_NAMES, "gripper"],
+            6,
+            ["joint_1", "joint_2", "gripper"],
+        ),
+        (
+            "ee_to_joint",
+            [*convert_action_space.EE_ACTION_NAMES[:3], "gripper"],
+            3,
             ["joint_1", "joint_2", "gripper"],
         ),
         (
             "abs_to_rel",
             ["joint_1", "joint_2", "gripper"],
+            2,
             ["joint_1", "joint_2", "gripper"],
         ),
         (
             "rel_to_abs",
             [*convert_action_space.EE_ACTION_NAMES, "gripper"],
+            6,
             [*convert_action_space.EE_ACTION_NAMES, "gripper"],
         ),
     ],
 )
-def test_converted_features_updates_action_names_and_shape(operation, source_names, expected_names):
+def test_converted_features_updates_action_names_and_shape(operation, source_names, action_dim, expected_names):
     features = {
         "action": {"names": source_names, "shape": [len(source_names)]},
         "observation.state": {"names": ["joint_pos_0"], "shape": [1]},
     }
-    robot = SimpleNamespace(action_space_converter=SimpleNamespace(joint_names=("joint_1", "joint_2")))
+    robot = SimpleNamespace(
+        action_space_converter=SimpleNamespace(joint_names=("joint_1", "joint_2"), action_dim=action_dim)
+    )
 
     converted = convert_action_space._converted_features(features, robot, operation)
 

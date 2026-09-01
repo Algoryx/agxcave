@@ -1,6 +1,6 @@
-from dataclasses import dataclass
 import math
 from collections.abc import Generator
+from dataclasses import dataclass
 from typing import Any, cast
 
 import agx
@@ -9,13 +9,13 @@ import torch
 
 pytest.importorskip("agx", reason="AGX Dynamics bindings are required for task-space action tests.")
 
-from agxcave.agxenvs.assets.Franka.franka import FRANKA_PANDA_CFG
 from agxcave.agxenvs import ManagerBasedEnv
 from agxcave.agxenvs.assets.asset_cfg import AssetBaseCfg
+from agxcave.agxenvs.assets.Franka.franka import FRANKA_PANDA_CFG
 from agxcave.agxenvs.assets.kinematic_chain_cfg import KinematicChainCfg
 from agxcave.agxenvs.common import ViewerCfg
-from agxcave.agxenvs.mdp.actions.actions_cfg import TaskSpacePositionActionCfg, TaskSpacePoseActionCfg
-from agxcave.agxenvs.mdp.actions.task_space_actions import TaskSpacePositionAction, TaskSpacePoseAction
+from agxcave.agxenvs.mdp.actions.actions_cfg import TaskSpacePoseActionCfg, TaskSpacePositionActionCfg
+from agxcave.agxenvs.mdp.actions.task_space_actions import TaskSpacePoseAction, TaskSpacePositionAction
 from agxcave.agxenvs.scene import InteractiveScene, InteractiveSceneCfg
 from agxcave.agxenvs.sim import SimulationContext
 from agxcave.agxenvs.sim.simulation_cfg import SimulationCfg
@@ -231,7 +231,6 @@ def test_task_space_position_action_apply_actions_falls_back_to_current_q_when_i
         captured["ik_q_current"] = list(q_current)
         captured["ik_p_target"] = list(cast(Any, p_target))
         captured["ik_rot_target"] = tuple(cast(Any, rot_target))
-        return None
 
     def _fake_set_joint_position_target(target):
         captured["joint_target"] = target
