@@ -1,6 +1,6 @@
-from dataclasses import dataclass
 import math
 from collections.abc import Generator
+from dataclasses import dataclass
 from typing import Any, cast
 
 import agx
@@ -9,13 +9,14 @@ import torch
 
 pytest.importorskip("agx", reason="AGX Dynamics bindings are required for task-space action tests.")
 
-from agxcave.agxenvs.assets.Franka.franka import FRANKA_PANDA_CFG
 from agxcave.agxenvs import ManagerBasedEnv
 from agxcave.agxenvs.assets.asset_cfg import AssetBaseCfg
+from agxcave.agxenvs.assets.Franka.franka import FRANKA_PANDA_CFG
 from agxcave.agxenvs.assets.kinematic_chain_cfg import KinematicChainCfg
 from agxcave.agxenvs.common import ViewerCfg
-from agxcave.agxenvs.mdp.actions.actions_cfg import TaskSpacePositionActionCfg, TaskSpacePoseActionCfg
-from agxcave.agxenvs.mdp.actions.task_space_actions import TaskSpacePositionAction, TaskSpacePoseAction
+from agxcave.agxenvs.managers.action_manager import ActionAcceptance
+from agxcave.agxenvs.mdp.actions.actions_cfg import TaskSpacePoseActionCfg, TaskSpacePositionActionCfg
+from agxcave.agxenvs.mdp.actions.task_space_actions import TaskSpacePoseAction, TaskSpacePositionAction
 from agxcave.agxenvs.scene import InteractiveScene, InteractiveSceneCfg
 from agxcave.agxenvs.sim import SimulationContext
 from agxcave.agxenvs.sim.simulation_cfg import SimulationCfg
@@ -196,8 +197,10 @@ def test_task_space_position_action_apply_actions_emits_mapped_ik_targets(
     monkeypatch.setattr(action._asset, "set_joint_position_target", _fake_set_joint_position_target)
 
     action.process_actions(torch.tensor([0.02, -0.01, 0.03], device=action.device))
+    assert action.action_was_accepted == ActionAcceptance.NOT_EVALUATED
     action.apply_actions()
 
+    assert action.action_was_accepted == ActionAcceptance.ACCEPTED
     assert captured["fk_q"] == pytest.approx(q_current)
     assert captured["ik_q_current"] == pytest.approx(q_current)
     assert captured["ik_p_target"] == pytest.approx([0.52, -0.26, 0.13])
@@ -231,7 +234,6 @@ def test_task_space_position_action_apply_actions_falls_back_to_current_q_when_i
         captured["ik_q_current"] = list(q_current)
         captured["ik_p_target"] = list(cast(Any, p_target))
         captured["ik_rot_target"] = tuple(cast(Any, rot_target))
-        return None
 
     def _fake_set_joint_position_target(target):
         captured["joint_target"] = target
@@ -241,8 +243,10 @@ def test_task_space_position_action_apply_actions_falls_back_to_current_q_when_i
     monkeypatch.setattr(action._asset, "set_joint_position_target", _fake_set_joint_position_target)
 
     action.process_actions(torch.tensor([0.4, -0.2, 0.1], device=action.device))
+    assert action.action_was_accepted == ActionAcceptance.NOT_EVALUATED
     action.apply_actions()
 
+    assert action.action_was_accepted == ActionAcceptance.REJECTED
     assert captured["fk_q"] == pytest.approx(q_current)
     assert captured["ik_q_current"] == pytest.approx(q_current)
     assert captured["ik_p_target"] == pytest.approx([0.4, -0.2, 0.1])
