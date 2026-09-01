@@ -66,6 +66,7 @@ class PositionMapping(ActionMapping):
     @override
     def _initialize_impl(self) -> None:
         self.cfg: PositionMappingCfg  # pyright: ignore[reportIncompatibleVariableOverride]
+        self._action: TaskSpaceAction
 
         self._x = self.cfg.x.class_type(self.cfg.x, f"{self.name}_x", self._context, self._action)
         self._y = self.cfg.y.class_type(self.cfg.y, f"{self.name}_y", self._context, self._action)
@@ -90,7 +91,6 @@ class PositionMapping(ActionMapping):
     def _compute_position_action(self):
         mapped_position = agx.Vec3(self._x.values[0], self._y.values[0], self._z.values[0])
 
-        assert isinstance(self._action, TaskSpaceAction)
         if self._action.cfg.use_relative_targets:
             target_position = mapped_position
         else:
@@ -112,6 +112,7 @@ class PoseMapping(ActionMapping):
     @override
     def _initialize_impl(self) -> None:
         self.cfg: PoseMappingCfg  # pyright: ignore[reportIncompatibleVariableOverride]
+        self._action: TaskSpaceAction
 
         self._pos_x = self.cfg.pos_x.class_type(self.cfg.pos_x, f"{self.name}_pos_x", self._context, self._action)
         self._pos_y = self.cfg.pos_y.class_type(self.cfg.pos_y, f"{self.name}_pos_y", self._context, self._action)
@@ -147,7 +148,6 @@ class PoseMapping(ActionMapping):
     def _compute_position_action(self):
         mapped_position = agx.Vec3(self._pos_x.values[0], self._pos_y.values[0], self._pos_z.values[0])
 
-        assert isinstance(self._action, TaskSpaceAction)
         if self._action.cfg.use_relative_targets:
             target_position = mapped_position
         else:
@@ -165,7 +165,6 @@ class PoseMapping(ActionMapping):
     def _compute_rotation_action(self):
         mapped_rotation = agx.Vec3(self._rot_x.values[0], self._rot_y.values[0], self._rot_z.values[0])
 
-        assert isinstance(self._action, TaskSpaceAction)
         if self._action.cfg.use_relative_targets:
             target_rotation = mapped_rotation
         else:
@@ -177,7 +176,6 @@ class PoseMapping(ActionMapping):
                 mapped_rotation.x() * scale.x(), mapped_rotation.y() * scale.y(), mapped_rotation.z() * scale.z()
             )
             mapped_quaternion = agx_math.quat_from_angle_axis(mapped_rotation)
-
             current_rotation, _ = self._action.get_current_pose_b()
             target_quaternion = mapped_quaternion * current_rotation
             target_angle, target_axis = agx_math.angle_axis_from(target_quaternion)

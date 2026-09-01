@@ -1,4 +1,5 @@
 from dataclasses import dataclass, fields
+from pathlib import Path
 
 import pygame
 import pytest
@@ -6,18 +7,25 @@ import torch
 
 from agxcave.agxenvs.assets.kinematic_chain_cfg import KinematicChainCfg
 from agxcave.agxenvs.ui.teleoperation.joystick.control import JoystickMappingContext
-from agxcave.agxenvs.ui.teleoperation.joystick.mapping import JoystickScalarAnalogMapping, JoystickScaleModifierMapping
+from agxcave.agxenvs.ui.teleoperation.joystick.mapping import (
+    JoystickPoseMapping,
+    JoystickPositionMapping,
+    JoystickScalarAnalogMapping,
+    JoystickScaleModifierMapping,
+)
 from agxcave.agxenvs.ui.teleoperation.joystick.mapping_cfg import JoystickScalarAnalogMappingCfg
 from agxcave.agxenvs.ui.teleoperation.keyboard.control import KeyboardMappingContext
 from agxcave.agxenvs.ui.teleoperation.keyboard.mapping import KeyboardScalarKeyMapping, KeyboardScaleModifierKeyMapping
 from agxcave.agxenvs.ui.teleoperation.mapping import PositionMapping, ScalarMapping
+from agxcave.agxenvs.utils import agx_math
 
 try:
+    import agx
     import agxSDK
     from agxPythonModules.utils.callbacks import KeyboardCallback
 except Exception as exception:
     raise RuntimeError(
-        "AGX Dynamics bindings are required for tests in test_interactive_scene.py. "
+        f"AGX Dynamics bindings are required for tests in {Path(__file__).name}. "
         "Install AGX and ensure the environment is configured."
     ) from exception
 
@@ -418,7 +426,7 @@ def mock_manager_based_env_with_single_action():
 
         @property
         def active_terms(self):
-            return (self._action,)
+            return ("action_term",)
 
         def get_term(self, _):
             return self._action
@@ -443,11 +451,73 @@ def mock_manager_based_env_with_three_actions():
 
         @property
         def active_terms(self):
-            return self._actions
+            return ("action_term",)
 
         def get_term(self, name: str):
             index = self._actions.index(name)
             return self._actions[index]
+
+    @dataclass
+    class MockEnv:
+        action_manager = MockActionManager()
+
+    return MockEnv()
+
+
+@pytest.fixture()
+def mock_manager_based_env_with_relative_task_space_action():
+    @dataclass
+    class MockActionCfg:
+        use_relative_targets = True
+
+    @dataclass
+    class MockAction:
+        action_names = None
+        cfg = MockActionCfg()
+
+    @dataclass
+    class MockActionManager:
+        _action = MockAction()
+
+        @property
+        def active_terms(self):
+            return ("action_term",)
+
+        def get_term(self, _):
+            return self._action
+
+    @dataclass
+    class MockEnv:
+        action_manager = MockActionManager()
+
+    return MockEnv()
+
+
+@pytest.fixture()
+def mock_manager_based_env_with_absolute_task_space_action():
+    @dataclass
+    class MockActionCfg:
+        use_relative_targets = False
+        scale = 0.5
+
+    @dataclass
+    class MockAction:
+        action_names = None
+        cfg = MockActionCfg()
+
+        def get_current_pose_b(self) -> agx_math.AgxPose:
+            return agx_math.quat_from_angle_axis(agx.Vec3(0.0, 0.11, 0.0)), agx.Vec3(1.2, 3.4, 5.6)
+
+    @dataclass
+    class MockActionManager:
+        _action = MockAction()
+
+        @property
+        def active_terms(self):
+            return ("action_term",)
+
+        def get_term(self, _):
+            return self._action
 
     @dataclass
     class MockEnv:
@@ -1227,3 +1297,262 @@ def test_joystick_naming_convention_can_be_changed(mock_manager_based_env_with_s
         xbox_control_cfg.class_type(env, xbox_control_cfg)
     with pytest.raises(ValueError, match="Cannot map button 'Cross'"):
         playstation_control_cfg.class_type(env, playstation_control_cfg)
+
+
+def test_relative_task_space_position_has_correct_output(
+    mock_manager_based_env_with_relative_task_space_action, monkeypatch
+):
+    """Ensures task-space position mapping using relative actions works."""
+
+    env = mock_manager_based_env_with_relative_task_space_action
+
+    control_cfg = JoystickControlCfg(
+        action_mappings={
+            "action_term": JoystickControlCfg.PositionMappingCfg(
+                doc="",
+                x=JoystickControlCfg.ScalarAnalogMappingCfg(
+                    doc="",
+                    axis_id=0,
+                    magnitude=3.0,
+                ),
+                y=JoystickControlCfg.ScalarAnalogMappingCfg(
+                    doc="",
+                    axis_id=1,
+                    magnitude=5.0,
+                ),
+                z=JoystickControlCfg.ScalarAnalogMappingCfg(
+                    doc="",
+                    axis_id=2,
+                    magnitude=7.0,
+                ),
+            ),
+        },
+    )
+
+    control = control_cfg.class_type(env, control_cfg)
+
+    position_mapping = next(
+        mapping for _, mapping in control._action_mappings if isinstance(mapping, JoystickPositionMapping)
+    )
+    x_mapping = position_mapping._x
+    y_mapping = position_mapping._y
+    z_mapping = position_mapping._z
+    assert isinstance(x_mapping, JoystickScalarAnalogMapping)
+    assert isinstance(y_mapping, JoystickScalarAnalogMapping)
+    assert isinstance(z_mapping, JoystickScalarAnalogMapping)
+
+    # Mock move some of the axes.
+    monkeypatch.setattr(x_mapping._joystick, "get_axis", lambda _: 1.0)
+    monkeypatch.setattr(z_mapping._joystick, "get_axis", lambda _: 1.0)
+
+    assert control.get_action() == pytest.approx((3.0, 0.0, 7.0))
+
+
+def test_absolute_task_space_position_has_correct_output(
+    mock_manager_based_env_with_absolute_task_space_action, monkeypatch
+):
+    """Ensures task-space position mapping using relative actions works."""
+
+    env = mock_manager_based_env_with_absolute_task_space_action
+
+    control_cfg = JoystickControlCfg(
+        action_mappings={
+            "action_term": JoystickControlCfg.PositionMappingCfg(
+                doc="",
+                x=JoystickControlCfg.ScalarAnalogMappingCfg(
+                    doc="",
+                    axis_id=0,
+                    magnitude=3.0,
+                ),
+                y=JoystickControlCfg.ScalarAnalogMappingCfg(
+                    doc="",
+                    axis_id=1,
+                    magnitude=5.0,
+                ),
+                z=JoystickControlCfg.ScalarAnalogMappingCfg(
+                    doc="",
+                    axis_id=2,
+                    magnitude=7.0,
+                ),
+            ),
+        },
+    )
+
+    control = control_cfg.class_type(env, control_cfg)
+
+    position_mapping = next(
+        mapping for _, mapping in control._action_mappings if isinstance(mapping, JoystickPositionMapping)
+    )
+    x_mapping = position_mapping._x
+    y_mapping = position_mapping._y
+    z_mapping = position_mapping._z
+    assert isinstance(x_mapping, JoystickScalarAnalogMapping)
+    assert isinstance(y_mapping, JoystickScalarAnalogMapping)
+    assert isinstance(z_mapping, JoystickScalarAnalogMapping)
+
+    # Mock move some of the axes.
+    monkeypatch.setattr(x_mapping._joystick, "get_axis", lambda _: 1.0)
+    monkeypatch.setattr(z_mapping._joystick, "get_axis", lambda _: 1.0)
+
+    action_initial_position = (1.2, 3.4, 5.6)
+    action_scale = 0.5
+    assert control.get_action() == pytest.approx(
+        (
+            action_initial_position[0] / action_scale + 3.0,
+            action_initial_position[1] / action_scale,
+            action_initial_position[2] / action_scale + 7.0,
+        )
+    )
+
+
+def test_relative_task_space_pose_has_correct_output(
+    mock_manager_based_env_with_relative_task_space_action, monkeypatch
+):
+    """Ensures task-space pose mapping using relative actions works."""
+
+    env = mock_manager_based_env_with_relative_task_space_action
+
+    control_cfg = JoystickControlCfg(
+        action_mappings={
+            "action_term": JoystickControlCfg.PoseMappingCfg(
+                doc="",
+                pos_x=JoystickControlCfg.ScalarAnalogMappingCfg(
+                    doc="",
+                    axis_id=0,
+                    magnitude=3.0,
+                ),
+                pos_y=JoystickControlCfg.ScalarAnalogMappingCfg(
+                    doc="",
+                    axis_id=1,
+                    magnitude=5.0,
+                ),
+                pos_z=JoystickControlCfg.ScalarAnalogMappingCfg(
+                    doc="",
+                    axis_id=2,
+                    magnitude=7.0,
+                ),
+                rot_x=JoystickControlCfg.ScalarAnalogMappingCfg(
+                    doc="",
+                    axis_id=3,
+                    magnitude=0.3,
+                ),
+                rot_y=JoystickControlCfg.ScalarAnalogMappingCfg(
+                    doc="",
+                    axis_id=4,
+                    magnitude=0.5,
+                ),
+                rot_z=JoystickControlCfg.ScalarAnalogMappingCfg(
+                    doc="",
+                    axis_id=5,
+                    magnitude=0.7,
+                ),
+            ),
+        },
+    )
+
+    control = control_cfg.class_type(env, control_cfg)
+
+    pose_mapping = next(mapping for _, mapping in control._action_mappings if isinstance(mapping, JoystickPoseMapping))
+    pos_x_mapping = pose_mapping._pos_x
+    pos_y_mapping = pose_mapping._pos_y
+    pos_z_mapping = pose_mapping._pos_z
+    rot_x_mapping = pose_mapping._rot_x
+    rot_y_mapping = pose_mapping._rot_y
+    rot_z_mapping = pose_mapping._rot_z
+    assert isinstance(pos_x_mapping, JoystickScalarAnalogMapping)
+    assert isinstance(pos_y_mapping, JoystickScalarAnalogMapping)
+    assert isinstance(pos_z_mapping, JoystickScalarAnalogMapping)
+    assert isinstance(rot_x_mapping, JoystickScalarAnalogMapping)
+    assert isinstance(rot_y_mapping, JoystickScalarAnalogMapping)
+    assert isinstance(rot_z_mapping, JoystickScalarAnalogMapping)
+
+    # Mock move some of the axes.
+    monkeypatch.setattr(pos_x_mapping._joystick, "get_axis", lambda _: 1.0)
+    monkeypatch.setattr(pos_z_mapping._joystick, "get_axis", lambda _: 1.0)
+    monkeypatch.setattr(rot_y_mapping._joystick, "get_axis", lambda _: 1.0)
+
+    assert control.get_action() == pytest.approx((3.0, 0.0, 7.0, 0.0, 0.5, 0.0))
+
+
+def test_absolute_task_space_pose_has_correct_output(
+    mock_manager_based_env_with_absolute_task_space_action, monkeypatch
+):
+    """Ensures task-space pose mapping using relative actions works.
+
+    The quaternion math could be tested more rigorously than this.
+    """
+
+    env = mock_manager_based_env_with_absolute_task_space_action
+
+    control_cfg = JoystickControlCfg(
+        action_mappings={
+            "action_term": JoystickControlCfg.PoseMappingCfg(
+                doc="",
+                pos_x=JoystickControlCfg.ScalarAnalogMappingCfg(
+                    doc="",
+                    axis_id=0,
+                    magnitude=3.0,
+                ),
+                pos_y=JoystickControlCfg.ScalarAnalogMappingCfg(
+                    doc="",
+                    axis_id=1,
+                    magnitude=5.0,
+                ),
+                pos_z=JoystickControlCfg.ScalarAnalogMappingCfg(
+                    doc="",
+                    axis_id=2,
+                    magnitude=7.0,
+                ),
+                rot_x=JoystickControlCfg.ScalarAnalogMappingCfg(
+                    doc="",
+                    axis_id=3,
+                    magnitude=0.3,
+                ),
+                rot_y=JoystickControlCfg.ScalarAnalogMappingCfg(
+                    doc="",
+                    axis_id=4,
+                    magnitude=0.5,
+                ),
+                rot_z=JoystickControlCfg.ScalarAnalogMappingCfg(
+                    doc="",
+                    axis_id=5,
+                    magnitude=0.7,
+                ),
+            ),
+        },
+    )
+
+    control = control_cfg.class_type(env, control_cfg)
+
+    pose_mapping = next(mapping for _, mapping in control._action_mappings if isinstance(mapping, JoystickPoseMapping))
+    pos_x_mapping = pose_mapping._pos_x
+    pos_y_mapping = pose_mapping._pos_y
+    pos_z_mapping = pose_mapping._pos_z
+    rot_x_mapping = pose_mapping._rot_x
+    rot_y_mapping = pose_mapping._rot_y
+    rot_z_mapping = pose_mapping._rot_z
+    assert isinstance(pos_x_mapping, JoystickScalarAnalogMapping)
+    assert isinstance(pos_y_mapping, JoystickScalarAnalogMapping)
+    assert isinstance(pos_z_mapping, JoystickScalarAnalogMapping)
+    assert isinstance(rot_x_mapping, JoystickScalarAnalogMapping)
+    assert isinstance(rot_y_mapping, JoystickScalarAnalogMapping)
+    assert isinstance(rot_z_mapping, JoystickScalarAnalogMapping)
+
+    # Mock move some of the axes.
+    monkeypatch.setattr(pos_x_mapping._joystick, "get_axis", lambda _: 1.0)
+    monkeypatch.setattr(pos_z_mapping._joystick, "get_axis", lambda _: 1.0)
+    monkeypatch.setattr(rot_y_mapping._joystick, "get_axis", lambda _: 1.0)
+
+    action_initial_position = (1.2, 3.4, 5.6)
+    action_initial_rotation = (0.0, 0.11, 0.0)
+    action_scale = 0.5
+    assert control.get_action() == pytest.approx(
+        (
+            action_initial_position[0] / action_scale + 3.0,
+            action_initial_position[1] / action_scale,
+            action_initial_position[2] / action_scale + 7.0,
+            action_initial_rotation[0] / action_scale,
+            action_initial_rotation[1] / action_scale + 0.5,
+            action_initial_rotation[2] / action_scale,
+        )
+    )
