@@ -43,20 +43,24 @@ class Mapping(ABC):
 
     @property
     @abstractmethod
-    def values(self) -> Sequence[float]:
-        raise NotImplementedError()
-
-    @property
-    @abstractmethod
     def info(self) -> str:
         raise NotImplementedError()
 
 
-class ScalarMapping(Mapping):
+class ActionMapping(Mapping):
+    """Base class for mapping inputs to actions."""
+
+    @property
+    @abstractmethod
+    def values(self) -> Sequence[float]:
+        raise NotImplementedError()
+
+
+class ScalarMapping(ActionMapping):
     """Base class for mapping an input to a scalar."""
 
 
-class PositionMapping(Mapping):
+class PositionMapping(ActionMapping):
     """Base class for mapping inputs to a task-space position action."""
 
     @override
@@ -102,7 +106,7 @@ class PositionMapping(Mapping):
         return target_position
 
 
-class PoseMapping(Mapping):
+class PoseMapping(ActionMapping):
     """Base class for mapping inputs to a task-space pose action."""
 
     @override
@@ -205,15 +209,7 @@ class ScaleModifierMapping(Mapping):
     @override
     def reset(self) -> None:
         self._is_active = False
-
-    @property
-    @override
-    def values(self) -> Sequence[float]:
-        # Apply scaling.
-        self._context.scale_factors[self.scale_index] = self.cfg.scaling if self._is_active else 1.0
-
-        # Modifiers do not map to actions.
-        return ()
+        self._was_pressed = False
 
     @property
     @override
@@ -228,6 +224,35 @@ class ScaleModifierMapping(Mapping):
 
             case _:
                 raise ValueError(f"Invalid mode: {self.cfg.mode}")
+
+    def update(self) -> None:
+        """Potentially updates the current state and applies scaling.
+
+        Should be overloaded by polling-based subclasses.
+        """
+
+        return
+
+    def _update(self, is_pressed: bool) -> None:
+        """Updates the current state and applies scaling.
+
+        Should be called by subclasses.
+        """
+
+        match self.cfg.mode:
+            case "hold":
+                self._is_active = is_pressed
+
+            case "toggle":
+                if is_pressed and not self._was_pressed:
+                    self._is_active = not self._is_active
+
+            case _:
+                raise ValueError(f"Invalid mode: {self.cfg.mode}")
+
+        self._was_pressed = is_pressed
+
+        self._context.scale_factors[self.scale_index] = self.cfg.scaling if self._is_active else 1.0
 
     @property
     @abstractmethod

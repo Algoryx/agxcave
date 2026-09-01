@@ -56,10 +56,10 @@ class KeyboardScalarKeyMapping(ScalarMapping):
 
     def _bind_keys(self) -> None:
         def increase_callback(event: KeyboardCallback.Data):
-            self._update(event, should_increase=True)
+            self._key_callback(event, should_increase=True)
 
         def decrease_callback(event: KeyboardCallback.Data):
-            self._update(event, should_increase=False)
+            self._key_callback(event, should_increase=False)
 
         KeyboardCallback.bind(
             name=f"keyboard_{self.name}_increase",
@@ -72,7 +72,7 @@ class KeyboardScalarKeyMapping(ScalarMapping):
             callback=decrease_callback,
         )
 
-    def _update(self, event: KeyboardCallback.Data, should_increase: bool) -> None:
+    def _key_callback(self, event: KeyboardCallback.Data, should_increase: bool) -> None:
         if event.down:
             if not self._was_pressed:
                 direction = +1.0 if should_increase else -1.0
@@ -113,12 +113,6 @@ class KeyboardScaleModifierKeyMapping(ScaleModifierMapping):
 
         self._bind_keys()
 
-    @override
-    def reset(self) -> None:
-        super().reset()
-
-        self._was_pressed = False
-
     @property
     @override
     def _input_name(self) -> str:
@@ -128,23 +122,11 @@ class KeyboardScaleModifierKeyMapping(ScaleModifierMapping):
         KeyboardCallback.bind(
             name=f"keyboard_{self.name}_increase",
             key=self.cfg.key,
-            callback=self._update,
+            callback=self._key_callback,
         )
 
-    def _update(self, event: KeyboardCallback.Data) -> None:
+    def _key_callback(self, event: KeyboardCallback.Data) -> None:
         """Updates the state of the modifier."""
 
         is_pressed = event.down
-
-        match self.cfg.mode:
-            case "hold":
-                self._is_active = is_pressed
-
-            case "toggle":
-                if is_pressed and not self._was_pressed:
-                    self._is_active = not self._is_active
-
-            case _:
-                raise ValueError(f"Invalid mode: {self.cfg.mode}")
-
-        self._was_pressed = is_pressed
+        self._update(is_pressed)

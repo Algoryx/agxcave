@@ -138,7 +138,7 @@ class JoystickTeleoperationCfg:
             ),
         },
         modifier_mappings={
-            "slow_motion": JoystickControlCfg.ScaleModifierButtonMappingCfg(
+            "slow_motion": JoystickControlCfg.ScaleModifierMappingCfg(
                 button=joystick_buttons.CROSS,
                 doc="'Cross' to toggle slow motion",
                 mode="toggle",

@@ -193,37 +193,11 @@ class JoystickScaleModifierMapping(JoystickMappingMixin, ScaleModifierMapping):
         self._button_name = str(self._context.button_names.get(self.cfg.button) or self.cfg.button)
 
     @override
-    def reset(self) -> None:
-        super().reset()
-
-        self._was_pressed = False
-
-    @property
-    @override
-    def values(self) -> Sequence[float]:
-        self._update()
-
-        return super().values
+    def update(self) -> None:
+        is_pressed = self._joystick.get_button(self.cfg.button)
+        self._update(is_pressed)
 
     @property
     @override
     def _input_name(self) -> str:
         return self._button_name
-
-    def _update(self) -> None:
-        """Updates the state of the modifier."""
-
-        is_pressed = self._joystick.get_button(self.cfg.button)
-
-        match self.cfg.mode:
-            case "hold":
-                self._is_active = is_pressed
-
-            case "toggle":
-                if is_pressed and not self._was_pressed:
-                    self._is_active = not self._is_active
-
-            case _:
-                raise ValueError(f"Invalid mode: {self.cfg.mode}")
-
-        self._was_pressed = is_pressed

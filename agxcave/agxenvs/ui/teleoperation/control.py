@@ -7,7 +7,7 @@ from typing import TYPE_CHECKING, Sequence
 
 import numpy as np
 
-from .mapping import Mapping
+from .mapping import ActionMapping, ScaleModifierMapping
 
 if TYPE_CHECKING:
     from agxcave.agxenvs.manager_based_env import ManagerBasedEnv
@@ -54,21 +54,27 @@ class TeleoperationControl(ABC):
         self._should_terminate_episode = False
 
         self._context.reset()
-        for _, mapping in self._mappings:
+        for _, mapping in (*self._action_mappings, *self._modifier_mappings):
             mapping.reset()
 
     def get_action(self):
         """Return current command vector."""
 
+        # Update modifiers before reading action mappings.
+        for _, mapping in self._modifier_mappings:
+            mapping.update()
+
         values: list[float] = []
-        for _, mapping in self._mappings:
+        for _, mapping in self._action_mappings:
             values.extend(mapping.values)
         return np.asarray(values, dtype=np.float32)
 
     def get_info(self) -> Sequence[str]:
         """Returns help information for display."""
 
-        mapped_info = [(name, mapping.info) for name, mapping in self._mappings]
+        action_mappings_info = [(name, mapping.info) for name, mapping in self._action_mappings]
+        modifier_mappings_info = [(name, mapping.info) for name, mapping in self._modifier_mappings]
+        mapped_info = action_mappings_info + modifier_mappings_info
         reserved_info = self._get_reserved_info()
 
         min_mapped_padding = max(len(name) for name, _ in mapped_info)
@@ -117,12 +123,13 @@ class TeleoperationControl(ABC):
         action_term_names = self._env.action_manager.active_terms
         action_terms = [self._env.action_manager.get_term(name) for name in action_term_names]
 
-        sorted_mappings: list[tuple[str, Mapping]] = []
+        sorted_action_mappings: list[tuple[str, ActionMapping]] = []
+        modifier_mappings: list[tuple[str, ScaleModifierMapping]] = []
 
         # Modifiers have no corresponding action, and therefore no sort order.
         for name, mapping_cfg in self.cfg.modifier_mappings.items():
             mapping = mapping_cfg.class_type(mapping_cfg, name, self._context)
-            sorted_mappings.append((name, mapping))
+            modifier_mappings.append((name, mapping))
 
         for action_term_name, action_term in zip(action_term_names, action_terms):
             action_names = action_term.action_names
@@ -134,16 +141,17 @@ class TeleoperationControl(ABC):
                     if mapping_cfg is None:
                         raise RuntimeError(f"No teleoperation mapping specified for {action_term_name}.{action_name}")
                     mapping = mapping_cfg.class_type(mapping_cfg, action_name, self._context, action_term)
-                    sorted_mappings.append((action_name, mapping))
+                    sorted_action_mappings.append((action_name, mapping))
             else:
                 # Find mapping by action term name.
                 mapping_cfg = self.cfg.action_mappings.get(action_term_name)
                 if mapping_cfg is None:
                     raise RuntimeError(f"No teleoperation mapping specified for {action_term_name}")
                 mapping = mapping_cfg.class_type(mapping_cfg, action_term_name, self._context, action_term)
-                sorted_mappings.append((action_term_name, mapping))
+                sorted_action_mappings.append((action_term_name, mapping))
 
-        self._mappings = sorted_mappings
+        self._action_mappings = sorted_action_mappings
+        self._modifier_mappings = modifier_mappings
 
     @abstractmethod
     def _get_reserved_info(self) -> Sequence[tuple[str, str]]:

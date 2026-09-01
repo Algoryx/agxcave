@@ -2,7 +2,7 @@ from typing import Literal
 
 from agxcave.agxenvs.utils.configclass import MISSING, configclass
 
-from .mapping import Mapping, PoseMapping, PositionMapping, ScaleModifierMapping
+from .mapping import ActionMapping, Mapping, PoseMapping, PositionMapping, ScaleModifierMapping
 
 
 @configclass
@@ -17,6 +17,8 @@ class MappingCfg:
 @configclass
 class ActionMappingCfg(MappingCfg):
     """Base class for mapping inputs to actions."""
+
+    class_type: type[ActionMapping] = ActionMapping  # pyright: ignore[reportIncompatibleVariableOverride]
 
 
 @configclass

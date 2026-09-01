@@ -25,7 +25,7 @@ class JoystickControlCfg(TeleoperationControlCfg):
     ScalarAnalogMappingCfg = JoystickScalarAnalogMappingCfg
     ScalarHatMappingCfg = JoystickScalarHatMappingCfg
     ScalarButtonMappingCfg = JoystickScalarButtonMappingCfg
-    ScaleModifierButtonMappingCfg = JoystickScaleModifierMappingCfg
+    ScaleModifierMappingCfg = JoystickScaleModifierMappingCfg
 
     joystick_naming_convention: NamingConvention = "Playstation 5"
 

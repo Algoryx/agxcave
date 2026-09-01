@@ -6,9 +6,10 @@ import torch
 
 from agxcave.agxenvs.assets.kinematic_chain_cfg import KinematicChainCfg
 from agxcave.agxenvs.ui.teleoperation.joystick.control import JoystickMappingContext
+from agxcave.agxenvs.ui.teleoperation.joystick.mapping import JoystickScalarAnalogMapping, JoystickScaleModifierMapping
 from agxcave.agxenvs.ui.teleoperation.joystick.mapping_cfg import JoystickScalarAnalogMappingCfg
 from agxcave.agxenvs.ui.teleoperation.keyboard.control import KeyboardMappingContext
-from agxcave.agxenvs.ui.teleoperation.keyboard.mapping import KeyboardScaleModifierKeyMapping
+from agxcave.agxenvs.ui.teleoperation.keyboard.mapping import KeyboardScalarKeyMapping, KeyboardScaleModifierKeyMapping
 from agxcave.agxenvs.ui.teleoperation.mapping import PositionMapping, ScalarMapping
 
 try:
@@ -380,12 +381,47 @@ class MultiArmKeyboardTeleoperationCfg:
     )
 
 
+@dataclass
+class MockKeyboardEvent:
+    def __init__(self, down: bool) -> None:
+        self._down = down
+
+    @property
+    def down(self):
+        return self._down
+
+
 @pytest.fixture()
 def mock_manager_based_env_without_actions():
     class MockActionManager:
         @property
         def active_terms(self):
             return []
+
+    @dataclass
+    class MockEnv:
+        action_manager = MockActionManager()
+
+    return MockEnv()
+
+
+@pytest.fixture()
+def mock_manager_based_env_with_single_action():
+
+    @dataclass
+    class MockAction:
+        action_names = ("action",)
+
+    @dataclass
+    class MockActionManager:
+        _action = MockAction()
+
+        @property
+        def active_terms(self):
+            return (self._action,)
+
+        def get_term(self, _):
+            return self._action
 
     @dataclass
     class MockEnv:
@@ -634,7 +670,7 @@ def test_keyboard_mappings_ordered_by_action(env_cfg):
         # An instantiated keyboard control should have mappings sorted by action.
         assert env.teleoperation_manager is not None
         control = env.teleoperation_manager._devices["keyboard_control"]
-        joint_names_from_sorted_mappings = [name for name, _ in control._mappings]
+        joint_names_from_sorted_mappings = [name for name, _ in control._action_mappings]
 
         # Ensure the extra mapping was filtered out.
         assert len(joint_names_from_sorted_mappings) == len(joint_names_from_actions)
@@ -687,7 +723,7 @@ def test_joystick_mappings_ordered_by_action(env_cfg):
         # An instantiated keyboard control should have mappings sorted by action.
         assert env.teleoperation_manager is not None
         control = env.teleoperation_manager._devices["joystick_control"]
-        joint_names_from_sorted_mappings = [name for name, _ in control._mappings]
+        joint_names_from_sorted_mappings = [name for name, _ in control._action_mappings]
 
         # Ensure the extra mapping was filtered out.
         assert len(joint_names_from_sorted_mappings) == len(joint_names_from_actions)
@@ -719,8 +755,8 @@ def test_multiple_task_space_mappings_map_to_different_actions(multi_arm_env_cfg
         assert env.teleoperation_manager is not None
         control = env.teleoperation_manager._devices["keyboard_control"]
 
-        _, mapping_1 = control._mappings[0]
-        _, mapping_2 = control._mappings[1]
+        _, mapping_1 = control._action_mappings[0]
+        _, mapping_2 = control._action_mappings[1]
         assert mapping_1 != mapping_2
     finally:
         env.close()
@@ -741,8 +777,8 @@ def test_mix_of_mapping_types_ordered_by_action(task_space_env_cfg, Teleoperatio
         assert env.teleoperation_manager is not None
         control = env.teleoperation_manager._devices["keyboard_control"]
 
-        _, mapping_1 = control._mappings[0]
-        _, mapping_2 = control._mappings[1]
+        _, mapping_1 = control._action_mappings[0]
+        _, mapping_2 = control._action_mappings[1]
         assert isinstance(mapping_1, PositionMapping)
         assert isinstance(mapping_2, ScalarMapping)
     finally:
@@ -785,7 +821,7 @@ def test_cannot_map_reserved_buttons(reserved_button):
         scalar_mapping.class_type(scalar_mapping, "", JoystickMappingContext())
 
     # Modifier mapping.
-    modifier_mapping = JoystickControlCfg.ScaleModifierButtonMappingCfg(
+    modifier_mapping = JoystickControlCfg.ScaleModifierMappingCfg(
         button=reserved_button,
         doc="",
     )
@@ -908,7 +944,7 @@ def test_cannot_map_button_twice():
         button_decrease=joystick_buttons.B,
         doc="",
     )
-    mapping_3b_cfg = JoystickControlCfg.ScaleModifierButtonMappingCfg(
+    mapping_3b_cfg = JoystickControlCfg.ScaleModifierMappingCfg(
         button=joystick_buttons.A,
         doc="",
     )
@@ -938,7 +974,6 @@ def test_scale_is_product_of_multiple_modifiers(mock_manager_based_env_without_a
             ),
         }
     )
-
     control = control_cfg.class_type(env, control_cfg)
 
     # Validate initial scaling.
@@ -946,12 +981,109 @@ def test_scale_is_product_of_multiple_modifiers(mock_manager_based_env_without_a
     assert control._context.scaling == 1.0
 
     # Toggle modifiers.
-    for _, mapping in control._mappings:
+    for _, mapping in control._modifier_mappings:
         assert isinstance(mapping, KeyboardScaleModifierKeyMapping)
-        mapping._is_active = True
-        # Apply scaling.
-        mapping.values
+        mapping._key_callback(MockKeyboardEvent(down=True))  # pyright: ignore[reportArgumentType]
 
     # Validate modified scaling.
     assert control._context.scale_factors == pytest.approx((0.5, 1.5))
     assert control._context.scaling == pytest.approx(0.75)
+
+
+def test_keyboard_scaling_is_applied_before_mappings_are_read(mock_manager_based_env_with_single_action):
+    """Ensures the keyboard scaling is up-to-date before being used."""
+
+    env = mock_manager_based_env_with_single_action
+
+    control_cfg = KeyboardControlCfg(
+        action_mappings={
+            "action": KeyboardControlCfg.ScalarMappingCfg(
+                doc="",
+                key_increase="2",
+                key_decrease="1",
+                min_value=None,
+                max_value=None,
+                increment=1.0,
+            ),
+        },
+        modifier_mappings={
+            "modifier": KeyboardControlCfg.ScaleModifierMappingCfg(
+                doc="",
+                mode="hold",
+                scaling=1.5,
+                key="3",
+            ),
+        },
+    )
+    control = control_cfg.class_type(env, control_cfg)
+
+    scalar_mapping = next(
+        mapping for _, mapping in control._action_mappings if isinstance(mapping, KeyboardScalarKeyMapping)
+    )
+    modifier_mapping = next(
+        mapping for _, mapping in control._modifier_mappings if isinstance(mapping, KeyboardScaleModifierKeyMapping)
+    )
+
+    # Ensure scaling is not modified.
+    assert control.get_action() == (0.0,)
+    scalar_mapping._key_callback(MockKeyboardEvent(down=True), should_increase=True)  # pyright: ignore[reportArgumentType]
+    scalar_mapping._key_callback(MockKeyboardEvent(down=False), should_increase=True)  # pyright: ignore[reportArgumentType]
+    assert control.get_action() == (1.0,)
+
+    # Enable modifier.
+    modifier_mapping._key_callback(MockKeyboardEvent(down=True))  # pyright: ignore[reportArgumentType]
+
+    # Ensure scaling is modified.
+    assert control.get_action() == (1.0,)
+    scalar_mapping._key_callback(MockKeyboardEvent(down=True), should_increase=True)  # pyright: ignore[reportArgumentType]
+    scalar_mapping._key_callback(MockKeyboardEvent(down=False), should_increase=True)  # pyright: ignore[reportArgumentType]
+    assert control.get_action() == pytest.approx((2.5,))
+
+
+def test_joystick_scaling_is_applied_before_mappings_are_read(mock_manager_based_env_with_single_action, monkeypatch):
+    """Ensures the joystick scaling is up-to-date before being used."""
+
+    env = mock_manager_based_env_with_single_action
+
+    control_cfg = JoystickControlCfg(
+        action_mappings={
+            "action": JoystickControlCfg.ScalarAnalogMappingCfg(
+                doc="",
+                axis_id=0,
+                magnitude=1.0,
+            ),
+        },
+        modifier_mappings={
+            "modifier": JoystickControlCfg.ScaleModifierMappingCfg(
+                doc="",
+                mode="hold",
+                scaling=1.5,
+                button=joystick_buttons.X,
+            ),
+        },
+    )
+    control = control_cfg.class_type(env, control_cfg)
+
+    scalar_mapping = next(
+        mapping for _, mapping in control._action_mappings if isinstance(mapping, JoystickScalarAnalogMapping)
+    )
+    modifier_mapping = next(
+        mapping for _, mapping in control._modifier_mappings if isinstance(mapping, JoystickScaleModifierMapping)
+    )
+
+    # Ensure scaling is not modified.
+    assert control.get_action() == (0.0,)
+    monkeypatch.setattr(scalar_mapping._joystick, "get_axis", lambda _: 1.0)
+    assert control.get_action() == (1.0,)
+    monkeypatch.setattr(scalar_mapping._joystick, "get_axis", lambda _: 0.0)
+    assert control.get_action() == (0.0,)
+
+    # Enable modifier.
+    monkeypatch.setattr(modifier_mapping._joystick, "get_button", lambda _: True)
+
+    # Ensure scaling is modified.
+    assert control.get_action() == (0.0,)
+    monkeypatch.setattr(scalar_mapping._joystick, "get_axis", lambda _: 1.0)
+    assert control.get_action() == (1.5,)
+    monkeypatch.setattr(scalar_mapping._joystick, "get_axis", lambda _: 0.0)
+    assert control.get_action() == (0.0,)
