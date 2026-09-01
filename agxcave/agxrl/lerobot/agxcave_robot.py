@@ -51,10 +51,6 @@ class AgxCaveRobotConfig(RobotConfig):
     capture_eval_video: bool = False
     captured_eval_video_path: str | None = None
     headless: bool = False
-    ik_position_tolerance: float = 1e-3
-    ik_rotation_tolerance: float = 1e-3
-    ik_max_joint_delta: float | None = 3.141592653589793
-    ik_joint_limit_tolerance: float = 1e-4
     converted_action_scale: Sequence[float] | float = 1.0
     converted_action_offset: Sequence[float] | float = 0.0
     action_term_to_convert: str = "arm_action"
@@ -208,10 +204,6 @@ class AgxCaveRobot(Robot):
             self._from_task_space_processor = FromTaskSpaceConverter(
                 cfg=action_term_cfg,
                 env=self.env.unwrapped,  # type: ignore
-                ik_max_joint_delta=self.config.ik_max_joint_delta,
-                ik_position_tolerance=self.config.ik_position_tolerance,
-                ik_joint_limit_tolerance=self.config.ik_joint_limit_tolerance,
-                ik_rotation_tolerance=self.config.ik_rotation_tolerance,
                 converted_action_offset=self.config.converted_action_offset,
                 converted_action_scale=self.config.converted_action_scale,
             )

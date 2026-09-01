@@ -78,18 +78,10 @@ class FromTaskSpaceConverter(TaskSpacePoseAction):
         self,
         cfg: TaskSpaceActionCfg,
         env: ManagerBasedEnv,
-        ik_position_tolerance: float = 1e-3,
-        ik_rotation_tolerance: float = 1e-3,
-        ik_max_joint_delta: float | None = 3.141592653589793,
-        ik_joint_limit_tolerance: float = 1e-4,
         converted_action_scale: Sequence[float] | float = 1.0,
         converted_action_offset: Sequence[float] | float = 0.0,
     ) -> None:
         super().__init__(cfg, env)
-        self._ik_position_tolerance = ik_position_tolerance
-        self._ik_rotation_tolerance = ik_rotation_tolerance
-        self._ik_max_joint_delta = ik_max_joint_delta
-        self._ik_joint_limit_tolerance = ik_joint_limit_tolerance
         self._converted_action_scale = converted_action_scale
         self._converted_action_offset = converted_action_offset
         self._use_relative_targets = False
@@ -168,37 +160,6 @@ class FromTaskSpaceConverter(TaskSpacePoseAction):
         rotation_error = (rotation_error_quat.getAngle() + math.pi) % (2.0 * math.pi) - math.pi
         return float(position_error), abs(float(rotation_error))
 
-    def _is_valid_ik_solution(
-        self,
-        candidate: Sequence[float],
-        seed: Sequence[float],
-        *,
-        p_target: agx.Vec3,
-        rot_target: agx.Quat,
-    ) -> bool:
-        if len(candidate) != len(seed) or len(candidate) != len(self.joint_names):
-            return False
-
-        max_joint_delta = self._ik_max_joint_delta
-        if max_joint_delta is not None and any(
-            abs(value - seed_value) > max_joint_delta for value, seed_value in zip(candidate, seed, strict=True)
-        ):
-            return False
-
-        limit_tolerance = self._ik_joint_limit_tolerance
-        for joint, value in zip(tuple(self._joints.values()), candidate, strict=True):
-            position = joint.affine.map(value)
-            lower, upper = joint.range_limit
-            if position < lower - limit_tolerance or position > upper + limit_tolerance:
-                return False
-
-        position_error, rotation_error = self.compute_pose_error_b(
-            candidate,
-            p_target=p_target,
-            rot_target=rot_target,
-        )
-        return position_error <= self._ik_position_tolerance and rotation_error <= self._ik_rotation_tolerance
-
     def transform_space(
         self, ee_pose, init_guess, init_guess_type: InitGuessTypes = "joint_pos", **kwargs
     ) -> list[float] | None:
@@ -208,12 +169,7 @@ class FromTaskSpaceConverter(TaskSpacePoseAction):
         position_target = self._resolve_position_target_b(ee_pos_current)
         rot_target = self._resolve_rotation_target_b(ee_quat_current)
         candidate = self._chain.compute_IK_b(q_current=q, p_target=position_target, rot_target=rot_target)
-        if candidate is None or not self._is_valid_ik_solution(
-            candidate,
-            q,
-            p_target=position_target,
-            rot_target=rot_target,
-        ):
+        if candidate is None:
             return None
         transformed_action = _apply_affine_map(candidate, self._joints)
         return [*transformed_action, *extra_action]
