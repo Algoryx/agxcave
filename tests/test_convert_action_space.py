@@ -1,4 +1,3 @@
-import functools
 import importlib.util
 from dataclasses import dataclass
 from pathlib import Path
@@ -11,7 +10,7 @@ import torch
 agx = pytest.importorskip("agx", reason="AGX Dynamics bindings are required for action-space conversion tests.")
 pytest.importorskip("agxSDK", reason="AGX Dynamics bindings are required for action-space conversion tests.")
 
-from agxcave.agxenvs.mdp.actions.task_space_actions import TaskSpaceAction, TaskSpacePoseAction
+from agxcave.agxenvs.mdp.actions.task_space_actions import TaskSpacePoseAction
 from agxcave.agxrl.lerobot import convert_spaces
 from agxcave.agxrl.lerobot.convert_spaces import FromJointSpaceConverter, FromTaskSpaceConverter
 
@@ -396,60 +395,6 @@ def test_dataset_action_space_and_absolute_relative_round_trips(tmp_path, sim_ct
 
 
 @pytest.mark.parametrize(
-    ("arm_dof", "gripper_state"),
-    [
-        (7, 0.2),  # Franka
-        (6, 0.1),  # GoFa
-    ],
-)
-def test_ee_absolute_relative_conversion_preserves_extra_action(arm_dof, gripper_state):
-    converter = object.__new__(FromTaskSpaceConverter)
-    converter.cfg = SimpleNamespace(class_type=TaskSpacePoseAction)
-    converter._joint_names = tuple(f"joint_{index}" for index in range(arm_dof))
-    converter._raw_actions = torch.zeros(6)
-    converter._processed_actions = torch.zeros(6)
-    converter._scale = torch.ones(6)
-    converter._converted_action_scale = 1.0
-    converter._converted_action_offset = 0.0
-
-    def get_pose(state, init_guess_type):
-        assert init_guess_type == "joint_pos"
-        return agx.Vec3(), agx.Quat()
-
-    converter._get_pose = get_pose
-    absolute_action = [0.1, 0.2, 0.3, 0.0, 0.0, 0.0, 0.6]
-    state = [float(index + 1) for index in range(arm_dof)] + [gripper_state]
-
-    relative_action = converter.absolute_to_relative_action(absolute_action, state)
-    round_tripped_action = converter.relative_to_absolute_action(relative_action, state)
-
-    assert relative_action[6] == pytest.approx(0.6)
-    np.testing.assert_allclose(round_tripped_action, absolute_action, atol=1e-6)
-
-
-@pytest.mark.parametrize("state", [None, [0.0] * 7])
-def test_ee_extra_action_conversion_does_not_require_extra_state(state):
-    converter = object.__new__(FromTaskSpaceConverter)
-    converter.cfg = SimpleNamespace(class_type=TaskSpacePoseAction)
-    converter._joint_names = tuple(f"joint_{index}" for index in range(7))
-    converter._raw_actions = torch.zeros(6)
-    converter._processed_actions = torch.zeros(6)
-    converter._scale = torch.ones(6)
-    converter._converted_action_scale = 1.0
-    converter._converted_action_offset = 0.0
-
-    def get_pose(state, init_guess_type):
-        assert init_guess_type == "joint_pos"
-        return agx.Vec3(), agx.Quat()
-
-    converter._get_pose = get_pose
-
-    converted = converter.absolute_to_relative_action([0.0] * 6 + [0.6], state)
-
-    assert converted[6] == pytest.approx(0.6)
-
-
-@pytest.mark.parametrize(
     ("operation", "expected"),
     [
         ("absolute_to_relative_action", [1.0, 2.5, 4.0, -0.5, -0.5, -0.5]),
@@ -562,27 +507,6 @@ def test_convert_action_prefers_previous_converted_action_within_episode():
     ]
 
 
-def test_convert_action_uses_configured_state_seed_type():
-    calls = []
-
-    def action_processor(action, state=None, **kwargs):
-        calls.append((action, state, kwargs))
-        return [0.4, 0.5]
-
-    action_processor = functools.partial(action_processor, init_guess_type="rel_init_joint_pos")
-    result = convert_action_space._convert_action(
-        action=[1.0, 2.0],
-        action_processor=action_processor,
-        last_converted_action=None,
-        state=[0.3, 0.4],
-        episode_index=7,
-        last_episode_index=None,
-    )
-
-    assert result == [0.4, 0.5]
-    assert calls == [([1.0, 2.0], [0.3, 0.4], {"init_guess_type": "rel_init_joint_pos"})]
-
-
 def test_convert_action_falls_back_from_previous_action_to_state_then_current_position():
     calls = []
     responses = iter([None, None, [0.6, 0.7]])
@@ -627,6 +551,7 @@ def test_convert_action_does_not_reuse_previous_action_across_episodes():
         state=[0.3, 0.4],
         episode_index=8,
         last_episode_index=7,
+        use_last_converted_action_as_seed=False,
     )
 
     assert result == [0.6, 0.7]

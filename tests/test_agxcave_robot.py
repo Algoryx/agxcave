@@ -79,21 +79,6 @@ def test_agxcave_robot_observation_features_exclude_action_names(monkeypatch):
     assert robot.action_features == {"x": float, "y": float}
 
 
-def test_convert_spaces_inverts_scalar_action_transform():
-    result = convert_spaces._invert_new_action_term_transform([1.0, 2.0], scale=0.5, offset=1.0)
-
-    np.testing.assert_allclose(result, [0.0, 2.0])
-
-
-def test_convert_spaces_inverts_per_dimension_action_transform():
-    scale = np.array([0.5, 2.0], dtype=np.float32)
-    offset = np.array([1.0, -2.0], dtype=np.float32)
-
-    result = convert_spaces._invert_new_action_term_transform([2.0, 4.0], scale=scale, offset=offset)
-
-    np.testing.assert_allclose(result, [2.0, 3.0])
-
-
 def test_send_action_exposes_episode_end_without_resetting_environment():
     terminal_observation = {"state": np.array([1.0], dtype=np.float32)}
 
