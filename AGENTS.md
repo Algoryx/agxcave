@@ -52,6 +52,12 @@ uv run ruff format
 
 Run `uv run pytest` but ask user first because they take some time, use -k flag when there is an appropriate test that was changed or created.
 
+## Code guidelines
+
+Use this both when generating code and reviewing code
+
+- using getattr is discouraged, use only when absolutely needed. Specifically do not use for class attributes or instance attributes defined in `__init__`.
+
 
 ## Releases
 

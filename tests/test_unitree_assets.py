@@ -39,6 +39,7 @@ def test_unitree_articulations_load(cfg):
         SimulationCfg(headless=True, render_interval=0),
         agx_args=None,
     )
+    robot = None
 
     try:
         robot_cfg = cfg.copy()
@@ -47,6 +48,8 @@ def test_unitree_articulations_load(cfg):
         assert robot.cfg.model_name == robot_cfg.model_name
         assert robot.get_rigid_body(robot_cfg.reference_body_name) is not None
     finally:
+        if robot is not None:
+            robot.close()
         sim_ctx.close()
 
 
@@ -56,6 +59,7 @@ def test_unitree_articulations_expose_configured_joints_and_signals(cfg, has_out
         SimulationCfg(headless=True, render_interval=0),
         agx_args=None,
     )
+    robot = None
 
     try:
         robot_cfg = cfg.copy()
@@ -65,4 +69,6 @@ def test_unitree_articulations_expose_configured_joints_and_signals(cfg, has_out
         assert len(robot.joint_interface.signals.inputs) > 0
         assert bool(robot.joint_interface.signals.outputs) is has_output_signals
     finally:
+        if robot is not None:
+            robot.close()
         sim_ctx.close()

@@ -150,6 +150,10 @@ class Articulation(AssetBase):
         self._assembly.setRotation(self._assembly_transform.getRotate())
         self.joint_interface.reset()
 
+    def close(self) -> None:
+        self.joint_interface.close()
+        super().close()
+
     def reset_relaxation_status(self) -> ResetRelaxationStatus:
         body_cfgs = self.cfg.relaxation.bodies or (RelaxedBodyCfg(body=self.cfg.reference_body_name),)
         return velocity_status_for_bodies(

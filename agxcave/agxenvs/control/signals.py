@@ -10,13 +10,14 @@ from openplx.Physics.Signals import (
 import openplx
 import agxOpenPLX
 import agx
-import agxSDK
 from agxPythonModules.utils.environment import simulation
+
+from agxcave.agxenvs.utils.deallocatable_step_event_listener import DeallocateableStepEventListener
 
 logger = logging.getLogger(__name__)
 
 
-class Signals(agxSDK.StepEventListener):
+class Signals(DeallocateableStepEventListener):
     # TODO We will remove this when signal.is_x is available for these types.
     _EXTRACTORS: Tuple[str, ...] = ("as_real", "as_int", "as_bool", "as_vec2", "as_vec3")
 
