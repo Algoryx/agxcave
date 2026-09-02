@@ -30,11 +30,12 @@ Currently available policies:
 
 ## Prerequisites
 
-To train policies with the LeRobot ecosystem, install the `learn` extra:
+Training policies with the LeRobot ecosystem requires Python 3.12 or later and the `learn` extra:
 
 ```bash
 uv sync --extra learn
 ```
+
 
 ### Hugging Face Authentication
 To access pretrained models from Hugging Face, you need to log in with a Hugging Face access token on the machine that will train or run the policy. Some models also require accepting their license terms on Hugging Face before access is granted.
