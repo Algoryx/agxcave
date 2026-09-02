@@ -207,7 +207,7 @@ uv run scripts/imitation_learning/convert_action_space.py \
 
 The script copies the source dataset to `new-dataset-id`, converts its actions and metadata, and recomputes its statistics. The source task defaults to the original dataset's `robot_type` metadata; override it with `--task`. `--task-new-dataset` supplies the target action scale and offset and becomes the converted dataset's `robot_type`.
 
-`--source-action-term` selects the action term on the source task to convert (default: `arm_action`). The same term name is used to obtain the target scale and offset from `--task-new-dataset`. Use `--converted-scale` and `--converted-offset` to override those target values.
+`--source-action-term` selects the action term on the source task to convert (default: `arm_action`). Its position is resolved from the source task's action manager, so the dataset action layout must match that task. The same term name is used to obtain the target scale and offset from `--task-new-dataset`. Use `--converted-scale` and `--converted-offset` to override those target values.
 
 > **Note:** `joint_to_ee` and `ee_to_joint` only support absolute (positional) actions. If the source dataset uses relative actions, convert them to absolute actions first.
 
@@ -224,7 +224,7 @@ uv run scripts/imitation_learning/convert_action_space.py \
 ```
 
 For absolute/relative conversions, the task stored as `robot_type` in the source dataset metadata determines whether actions are interpreted in joint or end-effector space.
-Only the selected arm action term is converted. Any trailing action dimensions, such as gripper commands, are copied unchanged and do not require matching entries in `observation.state`.
+Only the selected action term is converted. Action dimensions belonging to other terms, such as gripper commands, are copied unchanged and do not require matching entries in the dataset features.
 
 > **Note:** The conversion script assumes that the first `N` entries in `observation.state` correspond to the joint positions, expressed either as absolute positions or relative to the robot's initial pose.
 

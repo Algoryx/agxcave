@@ -60,6 +60,30 @@ def test_joint_position_seed_type_rejects_unsupported_mode():
         convert_action_space._joint_position_seed_type("unsupported")
 
 
+def test_resolve_action_term_slice_uses_active_term_dimensions():
+    action_manager = SimpleNamespace(
+        active_terms=("gripper_action", "arm_action", "tool_action"),
+        action_term_dim=(1, 6, 2),
+    )
+
+    assert convert_action_space._resolve_action_term_slice(action_manager, "arm_action") == slice(1, 7)
+
+
+def test_resolve_action_term_slice_rejects_inactive_term():
+    action_manager = SimpleNamespace(active_terms=("arm_action",), action_term_dim=(6,))
+
+    with pytest.raises(ValueError, match="Action term 'tool_action' is not active"):
+        convert_action_space._resolve_action_term_slice(action_manager, "tool_action")
+
+
+def test_validate_action_layout_rejects_dataset_shape_that_does_not_match_task():
+    features = {"action": {"shape": [7]}}
+    action_manager = SimpleNamespace(total_action_dim=8)
+
+    with pytest.raises(ValueError, match="Dataset action shape.*does not match source task action shape"):
+        convert_action_space._validate_action_layout(features, action_manager)
+
+
 @pytest.mark.parametrize(
     ("source_relative", "output_relative"),
     [
@@ -558,6 +582,46 @@ def test_convert_action_does_not_reuse_previous_action_across_episodes():
     assert calls == [([1.0, 2.0], [0.3, 0.4], {})]
 
 
+def test_process_action_term_reconstructs_nonleading_term_and_slices_action_seed():
+    calls = []
+
+    def processor(action, context, *, init_guess_type):
+        calls.append((action, context, init_guess_type))
+        return [10.0, 11.0, 12.0]
+
+    converted = convert_action_space._process_action_term(
+        [0.1, 1.0, 2.0, 0.2],
+        [0.3, 3.0, 4.0, 5.0, 0.4],
+        processor=processor,
+        source_action_slice=slice(1, 3),
+        converted_action_slice=slice(1, 4),
+        init_guess_type="action",
+    )
+
+    assert converted == [0.1, 10.0, 11.0, 12.0, 0.2]
+    assert calls == [([1.0, 2.0], [3.0, 4.0, 5.0], "action")]
+
+
+def test_process_action_term_passes_observation_state_without_slicing():
+    calls = []
+
+    def processor(action, state, *, init_guess_type):
+        calls.append((action, state, init_guess_type))
+        return [10.0, 11.0]
+
+    state = [3.0, 4.0, 5.0]
+    converted = convert_action_space._process_action_term(
+        [0.1, 1.0, 2.0, 0.2],
+        state,
+        processor=processor,
+        source_action_slice=slice(1, 3),
+        converted_action_slice=slice(1, 3),
+    )
+
+    assert converted == [0.1, 10.0, 11.0, 0.2]
+    assert calls == [([1.0, 2.0], state, "joint_pos")]
+
+
 @pytest.mark.parametrize(
     ("operation", "source_names", "action_dim", "expected_names"),
     [
@@ -600,8 +664,30 @@ def test_converted_features_updates_action_names_and_shape(operation, source_nam
     }
     converter = SimpleNamespace(joint_names=("joint_1", "joint_2"), action_dim=action_dim)
 
-    converted = convert_action_space._converted_features(features, converter, operation)
+    converted = convert_action_space._converted_features(features, converter, operation, slice(0, action_dim))
 
     assert converted["action"] == {"names": expected_names, "shape": [len(expected_names)]}
     assert converted["observation.state"] == features["observation.state"]
     assert features["action"] == {"names": source_names, "shape": [len(source_names)]}
+
+
+def test_converted_features_replaces_nonleading_action_term_in_place():
+    features = {
+        "action": {
+            "names": ["gripper", *convert_action_space.EE_ACTION_NAMES, "tool"],
+            "shape": [8],
+        }
+    }
+    converter = SimpleNamespace(joint_names=("joint_1", "joint_2"), action_dim=6)
+
+    converted = convert_action_space._converted_features(
+        features,
+        converter,
+        "ee_to_joint",
+        slice(1, 7),
+    )
+
+    assert converted["action"] == {
+        "names": ["gripper", "joint_1", "joint_2", "tool"],
+        "shape": [4],
+    }

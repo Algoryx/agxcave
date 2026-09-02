@@ -177,24 +177,91 @@ def _joint_position_seed_type(position_mode: str) -> str:
     raise ValueError(f"Unsupported joint-position mode: {position_mode!r}.")
 
 
+def _resolve_action_term_slice(action_manager, action_term: str) -> slice:
+    term_names = list(action_manager.active_terms)
+    term_dimensions = list(action_manager.action_term_dim)
+    if action_term not in term_names:
+        raise ValueError(f"Action term {action_term!r} is not active. Active terms: {term_names}.")
+    term_index = term_names.index(action_term)
+    start = sum(term_dimensions[:term_index])
+    return slice(start, start + term_dimensions[term_index])
+
+
+def _validate_action_layout(features: dict, action_manager) -> None:
+    dataset_shape = tuple(features["action"]["shape"])
+    expected_shape = (action_manager.total_action_dim,)
+    if dataset_shape != expected_shape:
+        raise ValueError(
+            f"Dataset action shape {dataset_shape} does not match source task action shape {expected_shape}."
+        )
+
+
+def _converted_action_term_dim(
+    converter: FromTaskSpaceConverter | FromJointSpaceConverter,
+    operation: str,
+) -> int:
+    if operation == "ee_to_joint":
+        return len(converter.joint_names)
+    if operation == "joint_to_ee":
+        return len(EE_ACTION_NAMES)
+    if operation in {"abs_to_rel", "rel_to_abs"}:
+        return converter.action_dim
+    raise ValueError(f"Operation {operation} is not a valid choice. Valid choices: {OPERATIONS}")
+
+
+def _process_action_term(
+    action: Sequence,
+    context: Sequence | None = None,
+    *,
+    processor: Callable,
+    source_action_slice: slice,
+    converted_action_slice: slice,
+    init_guess_type: str = "joint_pos",
+) -> list | None:
+    action = list(action)
+    selected_action = action[source_action_slice]
+    selected_context = context
+    if context is not None and init_guess_type == "action":
+        selected_context = context[converted_action_slice]
+
+    if selected_context is None:
+        converted_action = processor(selected_action, init_guess_type=init_guess_type)
+    else:
+        converted_action = processor(selected_action, selected_context, init_guess_type=init_guess_type)
+    if converted_action is None:
+        return None
+
+    return [
+        *action[: source_action_slice.start],
+        *converted_action,
+        *action[source_action_slice.stop :],
+    ]
+
+
 def _converted_features(
     features: dict,
     converter: FromTaskSpaceConverter | FromJointSpaceConverter,
     operation: str,
+    source_action_slice: slice,
 ) -> dict:
     converted = copy.deepcopy(features)
     action_feature = converted["action"]
     input_action_names = list(action_feature["names"])
 
     if operation == "joint_to_ee":
-        extra_names = input_action_names[len(converter.joint_names) :]
-        action_feature["names"] = EE_ACTION_NAMES + extra_names
+        converted_names = EE_ACTION_NAMES
     elif operation == "ee_to_joint":
-        extra_names = input_action_names[converter.action_dim :]
-        action_feature["names"] = list(converter.joint_names) + extra_names
-    elif operation not in OPERATIONS:
+        converted_names = list(converter.joint_names)
+    elif operation in {"abs_to_rel", "rel_to_abs"}:
+        converted_names = input_action_names[source_action_slice]
+    else:
         raise ValueError(f"Operation {operation} is not a valid choice. Valid choices: {OPERATIONS}")
 
+    action_feature["names"] = [
+        *input_action_names[: source_action_slice.start],
+        *converted_names,
+        *input_action_names[source_action_slice.stop :],
+    ]
     action_feature["shape"] = [len(action_feature["names"])]
     return converted
 
@@ -437,13 +504,37 @@ def main() -> None:
             converted_action_scale=converted_action_scale,
             converted_action_offset=converted_action_offset,
         )
-        features = _converted_features(original_ds.meta.features, converter, args.operation)
+        converter_processor = _resolve_processor(converter, args.operation)
+        action_manager = env.unwrapped.action_manager  # type: ignore
+        _validate_action_layout(original_ds.meta.features, action_manager)
+        source_action_slice = _resolve_action_term_slice(action_manager, args.source_action_term)
+        source_action_dim = source_action_slice.stop - source_action_slice.start
+        if source_action_dim != converter.action_dim:
+            raise RuntimeError(
+                f"Action manager reports dimension {source_action_dim} for {args.source_action_term!r}, "
+                f"but its converter expects {converter.action_dim}."
+            )
+        converted_action_slice = slice(
+            source_action_slice.start,
+            source_action_slice.start + _converted_action_term_dim(converter, args.operation),
+        )
+        features = _converted_features(
+            original_ds.meta.features,
+            converter,
+            args.operation,
+            source_action_slice,
+        )
         output_root = ensure_output_path(args.dataset_root, args.new_dataset_id, on_exist=args.on_exist)
         if args.on_exist == "append":
             raise ValueError("--on-exist append is not supported when converting a complete dataset.")
         shutil.copytree(ds_root, output_root)
         _replace_dataset_features(output_root, features, args.task_new_dataset)
-        action_processor = _resolve_processor(converter, args.operation)
+        action_processor = functools.partial(
+            _process_action_term,
+            processor=converter_processor,
+            source_action_slice=source_action_slice,
+            converted_action_slice=converted_action_slice,
+        )
 
         use_state = args.operation in OPERATIONS_NEED_STATE_INFO
         if use_state:
