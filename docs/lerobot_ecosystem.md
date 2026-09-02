@@ -211,8 +211,6 @@ The script copies the source dataset to `new-dataset-id`, converts its actions a
 
 > **Note:** `joint_to_ee` and `ee_to_joint` only support absolute (positional) actions. If the source dataset uses relative actions, convert them to absolute actions first.
 
-For `ee_to_joint`, `observation.state` must start with the source robot's joint positions. Use `--joint-position-mode absolute` when these are absolute joint positions, or `--joint-position-mode rel_init` when they are relative to the robot's initial pose. The previous converted joint action is used as the IK seed for later frames in an episode.
-
 To convert between absolute and relative actions, use `abs_to_rel` or `rel_to_abs`:
 
 ```bash
@@ -224,9 +222,9 @@ uv run scripts/imitation_learning/convert_action_space.py \
 ```
 
 For absolute/relative conversions, the task stored as `robot_type` in the source dataset metadata determines whether actions are interpreted in joint or end-effector space.
-Only the selected action term is converted. Action dimensions belonging to other terms, such as gripper commands, are copied unchanged and do not require matching entries in the dataset features.
+Only the selected action term is converted. Action dimensions belonging to other terms, such as gripper commands, are copied unchanged.
 
-> **Note:** The conversion script assumes that the first `N` entries in `observation.state` correspond to the joint positions, expressed either as absolute positions or relative to the robot's initial pose.
+> **Note:** For conversions that use joint state, the script assumes that the first `N` entries in the feature selected by `--state-feature` correspond to the joint positions, expressed either as absolute positions or relative to the robot's initial pose. The selected feature defaults to `observation.state`. Use `--joint-position-mode absolute` when the joint positions are absolute, or `--joint-position-mode rel_init` when they are relative to the robot's initial pose.
 
 
 ## Train Models
