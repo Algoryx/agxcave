@@ -93,7 +93,7 @@ def test_forwarder_openplx_repeated_load_memory():
                 for class_name, count in referrer_classes.most_common(10):
                     print(f"  {count}x {class_name}", flush=True)
 
-            target = openplx_ref
+            target = openplx_ref()
             if target is None:
                 print("Openplx freed", flush=True)
             else:
