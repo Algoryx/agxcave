@@ -118,4 +118,4 @@ def test_teleoperation_mapping_ordered_by_action(env_cfg):
             for correct_name, sorted_name in zip(joint_names_from_actions, joint_names_from_sorted_mappings)
         )
     finally:
-        env._sim_ctx.close()
+        env.close()

@@ -17,7 +17,12 @@ def test_openplx_bundle_reference_without_bundle_path_fails(application):
 
 def test_openplx_bundle_reference_with_bundle_path_succeeds(application):
     cfg = GOFA_SCHUNK_EGPC_THIN_FINGER_PAD_CFG.copy()
+    asset = None
 
-    asset = cfg.class_type(cfg)
+    try:
+        asset = cfg.class_type(cfg)
 
-    assert asset is not None
+        assert asset is not None
+    finally:
+        if asset is not None:
+            asset.close()
