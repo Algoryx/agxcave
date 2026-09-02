@@ -4,11 +4,12 @@ import agxSDK
 import agxPowerLine
 
 from agxPythonModules.utils.environment import simulation
+from agxcave.agxenvs.utils.deallocatable_step_event_listener import DeallocateableStepEventListener
 
 import openplx
 
 
-class EngineControl(agxSDK.StepEventListener):
+class EngineControl(DeallocateableStepEventListener):
     """
     Class for controlling the engine force range. This is to simulate the variable torque available
     at different engine RPM. The torque is decided using a lookup table and a PID controller.

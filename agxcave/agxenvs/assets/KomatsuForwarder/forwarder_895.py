@@ -72,6 +72,10 @@ class Forwarder895(Articulation):
     def reset(self):
         super().reset()
 
+    def close(self) -> None:
+        self.engine_control.close()
+        super().close()
+
     def prepare_reset_relaxation(self) -> None:
         self._set_locked_at_zero_speed(True)
 

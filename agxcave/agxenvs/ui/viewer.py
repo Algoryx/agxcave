@@ -5,6 +5,7 @@ from typing import TYPE_CHECKING
 import agx
 import agxSDK
 from agxPythonModules.utils.environment import simulation, application, root
+from agxcave.agxenvs.utils.deallocatable_step_event_listener import DeallocateableStepEventListener
 
 if TYPE_CHECKING:
     from agxcave.agxenvs.common import ViewerCfg
@@ -43,7 +44,7 @@ class Viewer:
         self._app.applyCameraData(cam)
 
 
-class FollowViewer(agxSDK.StepEventListener):
+class FollowViewer(DeallocateableStepEventListener):
     def __init__(self, sim, app, cfg) -> None:
         super().__init__(agxSDK.StepEventListener.POST_STEP)
         self._sim = sim
