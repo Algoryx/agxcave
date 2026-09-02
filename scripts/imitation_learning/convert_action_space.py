@@ -425,7 +425,11 @@ def _rewrite_action_parquets(
 
             if converted_action is None:
                 if not drop_failed_episodes:
-                    raise RuntimeError(f"Action conversion failed for dataset frame index {index}.")
+                    raise RuntimeError(
+                        f"Action conversion failed for dataset frame index {index}. "
+                        "Ensure the source action is reachable by the target action space; "
+                        "inverse kinematics may fail when the requested target pose is unreachable."
+                    )
                 failed_episodes.add(int(episode_index))
                 logger.warning(
                     "Action conversion failed for dataset frame index %s; episode %s will be dropped.",
