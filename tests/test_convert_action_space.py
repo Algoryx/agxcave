@@ -108,9 +108,10 @@ def test_dataset_paths_allow_distinct_siblings(tmp_path):
 
 
 def test_joint_to_ee_rejects_task_space_position_target(monkeypatch):
-    from agxcave.agxenvs.mdp.actions.actions_cfg import TaskSpacePositionActionCfg
+    from agxcave.agxenvs.mdp.actions.actions_cfg import JointPositionActionCfg, TaskSpacePositionActionCfg
     from agxcave.agxenvs.utils import parse_cfg
 
+    source_action_cfg = JointPositionActionCfg(asset_name="robot", joint_names=("joint_1", "joint_2"))
     target_action_cfg = TaskSpacePositionActionCfg(asset_name="robot", chain_name="arm")
     monkeypatch.setattr(
         parse_cfg,
@@ -118,11 +119,81 @@ def test_joint_to_ee_rejects_task_space_position_target(monkeypatch):
         lambda *args, **kwargs: SimpleNamespace(actions=SimpleNamespace(arm_action=target_action_cfg)),
     )
 
-    with pytest.raises(ValueError, match="joint_to_ee.*does not support TaskSpacePositionActionCfg"):
+    with pytest.raises(ValueError, match="joint_to_ee requires a TaskSpacePoseActionCfg target"):
         convert_action_space._parse_new_action_space_from_task(
             "agxcave/position-task",
             "arm_action",
             "joint_to_ee",
+            source_action_cfg,
+            None,
+            None,
+        )
+
+
+def test_ee_to_joint_rejects_task_space_target(monkeypatch):
+    from agxcave.agxenvs.mdp.actions.actions_cfg import TaskSpacePoseActionCfg
+    from agxcave.agxenvs.utils import parse_cfg
+
+    source_action_cfg = TaskSpacePoseActionCfg(asset_name="robot", chain_name="arm")
+    target_action_cfg = TaskSpacePoseActionCfg(asset_name="robot", chain_name="arm")
+    monkeypatch.setattr(
+        parse_cfg,
+        "parse_env_cfg",
+        lambda *args, **kwargs: SimpleNamespace(actions=SimpleNamespace(arm_action=target_action_cfg)),
+    )
+
+    with pytest.raises(ValueError, match="ee_to_joint requires a JointPositionActionCfg target"):
+        convert_action_space._parse_new_action_space_from_task(
+            "agxcave/pose-task",
+            "arm_action",
+            "ee_to_joint",
+            source_action_cfg,
+            None,
+            None,
+        )
+
+
+def test_absolute_relative_conversion_rejects_different_target_action_family(monkeypatch):
+    from agxcave.agxenvs.mdp.actions.actions_cfg import TaskSpacePoseActionCfg, TaskSpacePositionActionCfg
+    from agxcave.agxenvs.utils import parse_cfg
+
+    source_action_cfg = TaskSpacePoseActionCfg(asset_name="robot", chain_name="arm")
+    target_action_cfg = TaskSpacePositionActionCfg(asset_name="robot", chain_name="arm")
+    monkeypatch.setattr(
+        parse_cfg,
+        "parse_env_cfg",
+        lambda *args, **kwargs: SimpleNamespace(actions=SimpleNamespace(arm_action=target_action_cfg)),
+    )
+
+    with pytest.raises(ValueError, match="abs_to_rel requires matching source and target action config types"):
+        convert_action_space._parse_new_action_space_from_task(
+            "agxcave/position-task",
+            "arm_action",
+            "abs_to_rel",
+            source_action_cfg,
+            None,
+            None,
+        )
+
+
+def test_absolute_relative_conversion_rejects_different_joint_dimensions(monkeypatch):
+    from agxcave.agxenvs.mdp.actions.actions_cfg import JointPositionActionCfg
+    from agxcave.agxenvs.utils import parse_cfg
+
+    source_action_cfg = JointPositionActionCfg(asset_name="robot", joint_names=("joint_1", "joint_2"))
+    target_action_cfg = JointPositionActionCfg(asset_name="robot", joint_names=("joint_1",))
+    monkeypatch.setattr(
+        parse_cfg,
+        "parse_env_cfg",
+        lambda *args, **kwargs: SimpleNamespace(actions=SimpleNamespace(arm_action=target_action_cfg)),
+    )
+
+    with pytest.raises(ValueError, match="rel_to_abs requires matching source and target action dimensions"):
+        convert_action_space._parse_new_action_space_from_task(
+            "agxcave/joint-task",
+            "arm_action",
+            "rel_to_abs",
+            source_action_cfg,
             None,
             None,
         )

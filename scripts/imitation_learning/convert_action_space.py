@@ -18,7 +18,10 @@ from lerobot.datasets import LeRobotDataset
 from lerobot.datasets.dataset_tools import delete_episodes, recompute_stats
 from tqdm import tqdm
 
-from agxcave.agxenvs.mdp.actions.actions_cfg import TaskSpacePositionActionCfg
+from agxcave.agxenvs.mdp.actions.actions_cfg import (
+    JointPositionActionCfg,
+    TaskSpacePoseActionCfg,
+)
 from agxcave.agxenvs.utils.parse_cfg import parse_env_cfg
 from agxcave.agxrl.lerobot.convert_spaces import (
     FromJointSpaceConverter,
@@ -300,6 +303,7 @@ def _parse_new_action_space_from_task(
     task_name: str,
     source_action_term: str,
     operation: str,
+    source_action_cfg,
     converted_action_scale: float | Sequence[float] | None,
     converted_action_offset: float | Sequence[float] | None,
 ) -> tuple[
@@ -312,10 +316,28 @@ def _parse_new_action_space_from_task(
     arm_action = getattr(env_cfg_new_dataset.actions, source_action_term, None)
     if arm_action is None:
         raise ValueError(f"Could not find action term '{source_action_term}' in config for '{task_name}.'")
-    if operation == "joint_to_ee" and isinstance(arm_action, TaskSpacePositionActionCfg):
-        raise ValueError(
-            "joint_to_ee produces six-dimensional pose actions and does not support TaskSpacePositionActionCfg targets."
-        )
+
+    if operation == "ee_to_joint" and not isinstance(arm_action, JointPositionActionCfg):
+        raise ValueError(f"ee_to_joint requires a JointPositionActionCfg target, got {type(arm_action).__name__}.")
+    if operation == "joint_to_ee" and not isinstance(arm_action, TaskSpacePoseActionCfg):
+        raise ValueError(f"joint_to_ee requires a TaskSpacePoseActionCfg target, got {type(arm_action).__name__}.")
+    if operation in {"abs_to_rel", "rel_to_abs"}:
+        if type(arm_action) is not type(source_action_cfg):
+            raise ValueError(
+                f"{operation} requires matching source and target action config types, got "
+                f"{type(source_action_cfg).__name__} and {type(arm_action).__name__}."
+            )
+        source_joint_names = getattr(source_action_cfg, "joint_names", None)
+        target_joint_names = getattr(arm_action, "joint_names", None)
+        if (
+            source_joint_names is not None
+            and target_joint_names is not None
+            and len(source_joint_names) != len(target_joint_names)
+        ):
+            raise ValueError(
+                f"{operation} requires matching source and target action dimensions, got "
+                f"{len(source_joint_names)} and {len(target_joint_names)}."
+            )
 
     if converted_action_scale is None:
         converted_action_scale = getattr(arm_action, "scale", None)
@@ -478,6 +500,8 @@ def main() -> None:
         )
     _warn_if_target_task_is_missing(args.task_new_dataset, agxcave_task, args.operation)
 
+    cfg = parse_env_cfg(agxcave_task, device="cpu", headless=True)
+    source_action_cfg = getattr(cfg.actions, args.source_action_term, None)
     converted_action_scale = args.converted_scale
     converted_action_offset = args.converted_offset
     if args.task_new_dataset is not None:
@@ -485,6 +509,7 @@ def main() -> None:
             args.task_new_dataset,
             args.source_action_term,
             args.operation,
+            source_action_cfg,
             converted_action_scale,
             converted_action_offset,
         )
@@ -492,7 +517,6 @@ def main() -> None:
     converted_action_scale = converted_action_scale or DEFAULT_ACTION_SCALE
     converted_action_offset = converted_action_offset or DEFAULT_ACTION_OFFSET
 
-    cfg = parse_env_cfg(agxcave_task, device="cpu", headless=True)
     env = gym.make(agxcave_task, cfg=cfg, agx_args=[])
 
     try:
