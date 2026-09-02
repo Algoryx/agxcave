@@ -1,5 +1,88 @@
 # Architecture
 
+This document gives an outline of AGXCave's high-level concepts and architecture.
+
+## Main Modules
+
+- `agxcave.agxenvs` contains the reusable environment framework. This includes
+  `ManagerBasedEnv`, simulation setup, scenes, assets, sensors, terrains,
+  managers, control helpers, and reusable MDP (Markov Decision Process)
+  functions.
+- `agxcave.agxtasks` contains concrete task definitions and Gymnasium
+  registration. Tasks compose the reusable environment pieces into registered
+  task IDs such as robot manipulation, excavation, and forwarding tasks.
+- `agxcave.agxrl` contains training and data workflow integrations, including
+  Stable-Baselines3, Safe RL, and LeRobot support.
+- `agxcave.cli` contains command line entry points for listing tasks, running
+  random agents, training policies, playing policies, and creating standalone
+  AGXCave projects.
+
+## Relationship to Isaac Lab
+
+AGXCave intentionally follows several Isaac Lab design patterns to make the
+transition from Isaac Lab to AGXCave smooth.
+
+The main differences are in the simulation backend and object model. AGXCave
+uses AGX Dynamics and OpenPLX, so scenes, assets, sensors, terrains, reset
+behavior, and teardown are implemented around AGX objects and AGX lifecycle
+requirements rather than Omniverse/USD objects.
+
+The main similarities are
+
+- the `ManagerBasedEnv` runtime environment pattern
+- declarative `XXXCfg` config classes
+- separate managers for actions, observations, rewards, commands, events, terminations, curricula, etc.
+- *TermCfg objects that point to functions/classes with parameters.
+- Reusable MDP functions used by configs instead of putting all task behavior in one env class.
+- Gymnasium task registration pointing to an env class plus config.
+- Hydra/config parsing utilities and some SB3/RL wrapper patterns.
+
+## Tasks, Scenes, and Assets
+
+A task is a named problem definition registered with Gymnasium, for example
+`agxcave/Lift-Cube-Franka-v0`. The registration points to `ManagerBasedEnv` and
+an environment config. At runtime, `gym.make(...)` creates a `ManagerBasedEnv`
+instance from that config.
+
+The task config selects which scene, assets, terrain, sensors, managers, and
+MDP terms are active. Scenes assemble AGX-backed simulation objects such as
+assets, contact materials, sensors, and terrains.
+
+Managers turn configured MDP terms into runtime behavior. They apply actions,
+compute observations, rewards, costs, commands, terminations, events,
+curricula, and teleoperation state against the active environment and scene.
+
+Assets are reusable AGX-backed objects such as robots, vehicles, tools, or
+props.
+
+```mermaid
+flowchart TD
+    A[Task: Gymnasium ID and config] --> B[ManagerBasedEnv]
+    C[agxcave.agxrl] -->|uses registered task IDs| A
+    B -->|builds and owns| D[Scene]
+    B -->|builds and runs| E[Managers]
+    D --> F[Assets]
+    D --> G[Sensors]
+    D --> H[Terrain]
+    E -->|read and update configured objects| D
+```
+
+## Config and Runtime Objects
+
+AGXCave uses `XXXCfg` classes to declare what should be built and `XXX` runtime
+classes to implement behavior. For example, an asset config declares the asset's
+source, initial state, and options; the corresponding asset class loads the AGX
+objects, exposes runtime methods, and owns lifecycle behavior such as `close()`.
+
+Configurations are validated starting with `@configclass`, which adds a
+`validate()` method that recursively rejects fields left as `MISSING`. Config
+classes may add their own `validate()` method for local invariants; it is
+combined with the generic required-field check.
+
+Runtime owners call validation when they consume a config. For example,
+`ManagerBasedEnv` validates `ManagerBasedEnvCfg` during construction, asset
+classes validate asset configs during initialization, and managers validate term
+configs while resolving callables and parameters.
 
 ## Close Callchain
 
