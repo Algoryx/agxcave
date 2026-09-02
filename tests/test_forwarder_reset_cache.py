@@ -20,6 +20,7 @@ def test_forwarder_reset_cache_includes_subclass_added_assembly_members():
         SimulationCfg(headless=True, render_interval=0),
         agx_args=None,
     )
+    robot = None
 
     try:
         robot = Forwarder895(KOMATSU_FORWARDER_CFG.copy())
@@ -40,4 +41,6 @@ def test_forwarder_reset_cache_includes_subclass_added_assembly_members():
             f"fresh constraints={fresh_constraint_count}."
         )
     finally:
+        if robot is not None:
+            robot.close()
         sim_ctx.close()
