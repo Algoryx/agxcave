@@ -47,6 +47,12 @@ OPERATIONS = [
     "rel_to_abs",
 ]
 
+OPERATIONS_NEED_STATE_INFO = (
+    "ee_to_joint",
+    "abs_to_rel",
+    "rel_to_abs",
+)
+
 
 def parse_args() -> argparse.Namespace:
     p = argparse.ArgumentParser(description="Create a new dataset with a converted action space.")
@@ -110,6 +116,14 @@ def parse_args() -> argparse.Namespace:
         ),
     )
     p.add_argument(
+        "--state-feature",
+        type=str,
+        default="observation.state",
+        help=(
+            "Name of the feature in the source dataset which contains the joint positions. Defaults to 'observation.state'."
+        ),
+    )
+    p.add_argument(
         "--operation",
         choices=OPERATIONS,
         required=True,
@@ -161,10 +175,6 @@ def _joint_position_seed_type(position_mode: str) -> str:
     if position_mode == "absolute":
         return "joint_pos"
     raise ValueError(f"Unsupported joint-position mode: {position_mode!r}.")
-
-
-def _operation_uses_joint_position_mode(operation: str) -> bool:
-    return operation in {"ee_to_joint", "abs_to_rel", "rel_to_abs"}
 
 
 def _converted_features(
@@ -256,10 +266,11 @@ def _convert_action(
     action: Sequence | float,
     action_processor: Callable,
     last_converted_action: Sequence | float | None,
-    state: Sequence,
+    state: Sequence | None,
     episode_index: int,
     last_episode_index: int | None,
     use_last_converted_action_as_seed: bool = False,
+    use_state: bool = True,
 ) -> Sequence | float | None:
     converted_action = None
 
@@ -270,7 +281,7 @@ def _convert_action(
             init_guess_type="action",
         )
 
-    if converted_action is None:
+    if converted_action is None and use_state:
         converted_action = action_processor(action, state)
 
     if converted_action is None:
@@ -286,6 +297,8 @@ def _rewrite_action_parquets(
     *,
     drop_failed_episodes: bool = False,
     use_last_converted_action_as_seed: bool = False,
+    use_state: bool = True,
+    state_feature: str = "observation.state",
 ) -> set[int]:
     parquet_paths = sorted((dataset_root / "data").glob("*/*.parquet"))
     if not parquet_paths:
@@ -298,9 +311,16 @@ def _rewrite_action_parquets(
         converted_action = None
         last_converted_action = None
         last_episode_index = None
-        for index, episode_index, action, state in zip(
-            df["index"], df["episode_index"], df["action"], df["observation.state"], strict=True
-        ):
+        columns = ["index", "episode_index", "action"]
+        if use_state:
+            columns.append(state_feature)
+
+        for values in zip(*(df[column] for column in columns), strict=True):
+            if use_state:
+                index, episode_index, action, state = values
+            else:
+                index, episode_index, action = values
+                state = None
             episode_index = int(episode_index)
 
             converted_action = _convert_action(
@@ -311,6 +331,7 @@ def _rewrite_action_parquets(
                 episode_index=episode_index,
                 last_episode_index=last_episode_index,
                 use_last_converted_action_as_seed=use_last_converted_action_as_seed,
+                use_state=use_state,
             )
 
             if converted_action is None:
@@ -423,12 +444,15 @@ def main() -> None:
         shutil.copytree(ds_root, output_root)
         _replace_dataset_features(output_root, features, args.task_new_dataset)
         action_processor = _resolve_processor(converter, args.operation)
-        if _operation_uses_joint_position_mode(args.operation):
+
+        use_state = args.operation in OPERATIONS_NEED_STATE_INFO
+        if use_state:
             init_guess_type = _joint_position_seed_type(args.joint_position_mode)
             action_processor = functools.partial(action_processor, init_guess_type=init_guess_type)
-
-        if args.operation == "ee_to_joint" and original_ds.meta.features.get("observation.state") is None:
-            raise ValueError("ee_to_joint conversion requires an observation.state feature with joint positions.")
+            if original_ds.meta.features.get(args.state_feature) is None:
+                raise ValueError(
+                    f"{args.operation} requires a feature with joint positions. Supply with --state-feature."
+                )
 
         failed_episodes = _rewrite_action_parquets(
             output_root,
@@ -436,6 +460,8 @@ def main() -> None:
             expected_action_dim=features["action"]["shape"][0],
             drop_failed_episodes=args.drop_failed_episodes,
             use_last_converted_action_as_seed=(args.operation == "ee_to_joint"),
+            use_state=use_state,
+            state_feature=args.state_feature,
         )
         _drop_failed_episodes(output_root, args.new_dataset_id, failed_episodes)
 

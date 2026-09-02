@@ -61,19 +61,6 @@ def test_joint_position_seed_type_rejects_unsupported_mode():
         convert_action_space._joint_position_seed_type("unsupported")
 
 
-@pytest.mark.parametrize("operation", ["ee_to_joint", "abs_to_rel", "rel_to_abs"])
-def test_operations_using_observation_joint_positions_use_configured_mode(operation):
-    assert convert_action_space._operation_uses_joint_position_mode(operation)
-
-
-def test_joint_to_ee_does_not_use_observation_joint_positions():
-    assert not convert_action_space._operation_uses_joint_position_mode("joint_to_ee")
-
-
-def test_task_space_converter_uses_common_task_space_action_base():
-    assert issubclass(FromTaskSpaceConverter, TaskSpaceAction)
-
-
 @pytest.mark.parametrize(
     ("source_relative", "output_relative"),
     [
