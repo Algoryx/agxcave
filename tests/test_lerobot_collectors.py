@@ -3,7 +3,6 @@ import torch
 
 from agxcave.agxrl.lerobot.collectors import LeRobotCollector
 
-
 FEATURES = {
     "observation.state": {
         "dtype": "float32",

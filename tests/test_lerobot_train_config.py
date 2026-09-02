@@ -3,12 +3,11 @@ from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
-from omegaconf import OmegaConf
-
 from lerobot.configs.default import DatasetConfig
 from lerobot.configs.train import TrainPipelineConfig
 from lerobot.optim import AdamWConfig
 from lerobot.transforms import ImageTransformConfig, ImageTransformsConfig
+from omegaconf import OmegaConf
 
 
 def load_train_lerobot_module():

@@ -7,12 +7,14 @@
 from __future__ import annotations
 
 import logging
-from typing import TYPE_CHECKING, Any, Callable, Literal
+from collections.abc import Callable
+from typing import TYPE_CHECKING, Any, Literal
 
 import gymnasium as gym
 from lerobot.datasets.lerobot_dataset import LeRobotDataset
 from lerobot.utils.constants import ACTION, OBS_STR
 from lerobot.utils.feature_utils import build_dataset_frame
+from typing_extensions import Self
 
 from agxcave.agxrl.lerobot.dataset_utils import prepare_act_for_lerobot, prepare_obs_for_lerobot
 
@@ -81,7 +83,7 @@ class LeRobotCollector:
             action_cmd = self._propose_action(obs, info, steps)
 
             # Let env step and if the proposed action is None teleop is in control
-            obs_new, reward, done, truncated, info = self.env.step(action_cmd)
+            obs_new, _, done, truncated, info = self.env.step(action_cmd)
 
             # Since no observations are being updated in ManagerBasedEnv when action is None, do it manually
             if action_cmd is None and info.get("teleop_override") == 0:
@@ -143,7 +145,7 @@ class LeRobotCollector:
         finally:
             self.dataset.finalize()
 
-    def __enter__(self) -> LeRobotCollector:
+    def __enter__(self) -> Self:
         return self
 
     def __exit__(self, _exc_type, _exc, _tb) -> None:
