@@ -90,6 +90,7 @@ Some python constructs like StepEventListeners from AGX prevent pythons garbage 
 
 AGXCave therefore uses a close callchain on teardown with entrypoints at ManagerBasedEnv, the callchain typically looks like this:
 
+```
 ManagerBasedEnv.close()
   viewer.close()
   scene.close()
@@ -104,6 +105,7 @@ ManagerBasedEnv.close()
     terrain.close()
   SimulationContext.close()
     call agxSDK.Simulation.cleanup(...)
+```
 
 ### Close Callchain in pytest
 
