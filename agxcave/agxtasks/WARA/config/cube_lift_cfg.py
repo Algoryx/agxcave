@@ -390,7 +390,7 @@ class LiftRewardsCfg:
     joint_vel_penalty = RewardTermCfg(
         func=mdp.joint_vel_l2,
         weight=-1.0e-4,
-        params={"asset_cfg": SceneEntityCfg("robot")},
+        params={"asset_cfg": SceneEntityCfg("robot"), "joint_names": GOFA_ARM_JOINTS},
     )
 
 
