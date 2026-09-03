@@ -1,10 +1,13 @@
 from __future__ import annotations
 
-from typing import Literal, override
+from typing import TYPE_CHECKING, Literal, override
 
 from agxcave.agxenvs.utils.configclass import MISSING, configclass
 
 from .mapping import ActionMapping, Mapping, PoseMapping, PositionMapping, ScaleModifierMapping
+
+if TYPE_CHECKING:
+    from .control import MappingContext
 
 
 @configclass
@@ -14,7 +17,7 @@ class MappingCfg:
     doc: str = MISSING
 
     @property
-    def class_type(self) -> type[Mapping[MappingCfg]]:
+    def class_type(self) -> type[Mapping[MappingCfg, MappingContext]]:
         return Mapping
 
 
@@ -24,7 +27,7 @@ class ActionMappingCfg(MappingCfg):
 
     @property
     @override
-    def class_type(self) -> type[ActionMapping[ActionMappingCfg]]:
+    def class_type(self) -> type[ActionMapping[ActionMappingCfg, MappingContext]]:
         return ActionMapping
 
 
@@ -43,7 +46,7 @@ class PositionMappingCfg(ActionMappingCfg):
 
     @property
     @override
-    def class_type(self) -> type[PositionMapping[PositionMappingCfg]]:
+    def class_type(self) -> type[PositionMapping[PositionMappingCfg, MappingContext]]:
         return PositionMapping
 
 
@@ -60,7 +63,7 @@ class PoseMappingCfg(PositionMappingCfg):
 
     @property
     @override
-    def class_type(self) -> type[PoseMapping[PoseMappingCfg]]:
+    def class_type(self) -> type[PoseMapping[PoseMappingCfg, MappingContext]]:
         return PoseMapping
 
 
@@ -76,5 +79,5 @@ class ScaleModifierMappingCfg(MappingCfg):
 
     @property
     @override
-    def class_type(self) -> type[ScaleModifierMapping[ScaleModifierMappingCfg]]:
+    def class_type(self) -> type[ScaleModifierMapping[ScaleModifierMappingCfg, MappingContext]]:
         return ScaleModifierMapping

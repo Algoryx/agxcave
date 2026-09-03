@@ -1,11 +1,16 @@
 from __future__ import annotations
 
+from typing import TYPE_CHECKING
+
 from agxcave.agxenvs.utils.configclass import configclass
 from .control import TeleoperationControl
 from .mapping_cfg import (
     ActionMappingCfg,
     ScaleModifierMappingCfg,
 )
+
+if TYPE_CHECKING:
+    from .control import MappingContext
 
 
 @configclass
@@ -25,7 +30,7 @@ class TeleoperationControlCfg:
     """Mappings that does not correspond to an action."""
 
     @property
-    def class_type(self) -> type[TeleoperationControl[TeleoperationControlCfg]]:
+    def class_type(self) -> type[TeleoperationControl[TeleoperationControlCfg, MappingContext]]:
         return TeleoperationControl
 
     def __post_init__(self):

@@ -60,21 +60,19 @@ class JoystickMappingContext(MappingContext):
         self._mapped_buttons.add(button)
 
 
-class JoystickControl(TeleoperationControl["JoystickControlCfg"]):
+class JoystickControl(TeleoperationControl["JoystickControlCfg", JoystickMappingContext]):
     """Class for teleoperation with a joystick/gamepad."""
 
     @override
     def __init__(self, env: ManagerBasedEnv, cfg: JoystickControlCfg):
-
-        # Ensure naming convention is propagated.
-        context = JoystickMappingContext(button_names=get_button_names(cfg.joystick_naming_convention))
-
-        super().__init__(env, cfg, context)
-
-        self._context: JoystickMappingContext  # pyright: ignore[reportIncompatibleVariableOverride]
+        super().__init__(env, cfg)
 
         # Joystick always enabled.
         self._is_enabled = True
+
+    @override
+    def _create_context(self) -> JoystickMappingContext:
+        return JoystickMappingContext(button_names=get_button_names(self.cfg.joystick_naming_convention))
 
     @override
     def get_action(self) -> np.ndarray:

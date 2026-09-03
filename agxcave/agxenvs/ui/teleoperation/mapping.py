@@ -27,19 +27,21 @@ PositionMappingCfgT_co = TypeVar("PositionMappingCfgT_co", bound="PositionMappin
 PoseMappingCfgT_co = TypeVar("PoseMappingCfgT_co", bound="PoseMappingCfg", covariant=True)
 ScaleModifierMappingCfgT_co = TypeVar("ScaleModifierMappingCfgT_co", bound="ScaleModifierMappingCfg", covariant=True)
 
+MappingContextT_co = TypeVar("MappingContextT_co", bound="MappingContext", covariant=True)
 
-class Mapping(ABC, Generic[MappingCfgT_co]):
+
+class Mapping(ABC, Generic[MappingCfgT_co, MappingContextT_co]):
     """Base class for mapping inputs to actions."""
 
     scaling: ClassVar[float] = 1.0
     """Baseline scale factor used by all mappings."""
 
     def __init__(
-        self, cfg: MappingCfgT_co, name: str, context: MappingContext, action: ActionTerm | None = None
+        self, cfg: MappingCfgT_co, name: str, context: MappingContextT_co, action: ActionTerm | None = None
     ) -> None:
         self._cfg = cfg
         self.name = name
-        self._context: MappingContext = context
+        self._context = context
         self._action = action
 
         self._initialize_impl()
@@ -68,7 +70,7 @@ class Mapping(ABC, Generic[MappingCfgT_co]):
         raise NotImplementedError()
 
 
-class ActionMapping(Mapping[ActionMappingCfgT_co]):
+class ActionMapping(Mapping[ActionMappingCfgT_co, MappingContextT_co]):
     """Base class for mapping inputs to actions."""
 
     @property
@@ -77,11 +79,11 @@ class ActionMapping(Mapping[ActionMappingCfgT_co]):
         raise NotImplementedError()
 
 
-class ScalarMapping(ActionMapping[ScalarMappingCfgT_co]):
+class ScalarMapping(ActionMapping[ScalarMappingCfgT_co, MappingContextT_co]):
     """Base class for mapping an input to a scalar."""
 
 
-class PositionMapping(ActionMapping[PositionMappingCfgT_co]):
+class PositionMapping(ActionMapping[PositionMappingCfgT_co, MappingContextT_co]):
     """Base class for mapping inputs to a task-space position action."""
 
     @override
@@ -126,7 +128,7 @@ class PositionMapping(ActionMapping[PositionMappingCfgT_co]):
         return target_position
 
 
-class PoseMapping(PositionMapping[PoseMappingCfgT_co]):
+class PoseMapping(PositionMapping[PoseMappingCfgT_co, MappingContextT_co]):
     """Base class for mapping inputs to a task-space pose action."""
 
     @override
@@ -184,7 +186,7 @@ class PoseMapping(PositionMapping[PoseMappingCfgT_co]):
         return target_rotation
 
 
-class ScaleModifierMapping(Mapping[ScaleModifierMappingCfgT_co]):
+class ScaleModifierMapping(Mapping[ScaleModifierMappingCfgT_co, MappingContextT_co]):
     """Base class for mapping an input to scale all mappings.
 
     This can be used to increase/decrease the sensitivity of device input, e.g.,

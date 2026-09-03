@@ -14,6 +14,7 @@ if TYPE_CHECKING:
     from .control_cfg import TeleoperationControlCfg
 
 ControlCfgT_co = TypeVar("ControlCfgT_co", bound="TeleoperationControlCfg", covariant=True)
+MappingContextT_co = TypeVar("MappingContextT_co", bound="MappingContext", covariant=True)
 
 
 @dataclass
@@ -38,19 +39,19 @@ class MappingContext:
         return num_modifiers
 
 
-class TeleoperationControl(ABC, Generic[ControlCfgT_co]):
+class TeleoperationControl(ABC, Generic[ControlCfgT_co, MappingContextT_co]):
     """Base class for teleoperation control."""
 
-    def __init__(self, env: ManagerBasedEnv, cfg: ControlCfgT_co, context: MappingContext | None = None):
+    def __init__(self, env: ManagerBasedEnv, cfg: ControlCfgT_co) -> None:
         self._cfg = cfg
         self._env = env
-        self._context: MappingContext = context or MappingContext()
 
         self._is_enabled = False
         self._should_close = False
         self._should_terminate_episode = False
 
-        self._initialize_mappings()
+        self._context = self._create_context()
+        self._create_mappings()
 
     @property
     def cfg(self) -> ControlCfgT_co:
@@ -123,8 +124,8 @@ class TeleoperationControl(ABC, Generic[ControlCfgT_co]):
     def __str__(self) -> str:
         return "\n".join(self.get_info())
 
-    def _initialize_mappings(self) -> None:
-        """Filter, sort and initialize mappings."""
+    def _create_mappings(self) -> None:
+        """Filter, sort and create mappings."""
 
         action_term_names = self._env.action_manager.active_terms
         action_terms = [self._env.action_manager.get_term(name) for name in action_term_names]
@@ -158,6 +159,12 @@ class TeleoperationControl(ABC, Generic[ControlCfgT_co]):
 
         self._action_mappings = sorted_action_mappings
         self._modifier_mappings = modifier_mappings
+
+    @abstractmethod
+    def _create_context(self) -> MappingContextT_co:
+        """Initializes the container for variables common to all mappings."""
+
+        raise NotImplementedError()
 
     @abstractmethod
     def _get_reserved_info(self) -> Sequence[tuple[str, str]]:

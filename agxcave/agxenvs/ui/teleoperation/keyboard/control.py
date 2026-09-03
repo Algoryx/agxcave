@@ -27,19 +27,21 @@ class KeyboardMappingContext(MappingContext):
         self._mapped_keys.add(key)
 
 
-class KeyboardControl(TeleoperationControl["KeyboardControlCfg"]):
+class KeyboardControl(TeleoperationControl["KeyboardControlCfg", KeyboardMappingContext]):
     """Class for teleoperation with a keyboard."""
 
     def __init__(self, env: ManagerBasedEnv, cfg: KeyboardControlCfg):
-        context = KeyboardMappingContext()
-
-        super().__init__(env, cfg, context)
+        super().__init__(env, cfg)
 
         self._was_terminate_pressed = False
 
     @override
-    def _initialize_mappings(self) -> None:
-        super()._initialize_mappings()
+    def _create_context(self) -> KeyboardMappingContext:
+        return KeyboardMappingContext()
+
+    @override
+    def _create_mappings(self) -> None:
+        super()._create_mappings()
 
         # Register callbacks for reserved keys.
         KeyboardCallback.bind(
