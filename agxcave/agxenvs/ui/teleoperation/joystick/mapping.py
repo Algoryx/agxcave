@@ -9,7 +9,9 @@ from ..mapping import PoseMapping, PositionMapping, ScalarMapping, ScaleModifier
 
 if TYPE_CHECKING:
     from .control import JoystickMappingContext
-    from .mapping_cfg import (
+    from .mapping_cfg import (  # noqa: F401 - referenced by generic base forward references
+        JoystickPoseMappingCfg,
+        JoystickPositionMappingCfg,
         JoystickScalarAnalogMappingCfg,
         JoystickScalarButtonMappingCfg,
         JoystickScalarHatMappingCfg,
@@ -51,10 +53,9 @@ class JoystickMappingMixin:
         super().__init__(*args, **kwargs)
 
 
-class JoystickScalarAnalogMapping(JoystickMappingMixin, ScalarMapping):
+class JoystickScalarAnalogMapping(JoystickMappingMixin, ScalarMapping["JoystickScalarAnalogMappingCfg"]):
     """Class for mapping a thumbstick axis or trigger to a scalar."""
 
-    cfg: JoystickScalarAnalogMappingCfg  # pyright: ignore[reportIncompatibleVariableOverride]
     _context: JoystickMappingContext  # pyright: ignore[reportIncompatibleVariableOverride]
 
     @override
@@ -93,10 +94,9 @@ class JoystickScalarAnalogMapping(JoystickMappingMixin, ScalarMapping):
         return f"Analog {self.cfg.axis_id}"
 
 
-class JoystickScalarHatMapping(JoystickMappingMixin, ScalarMapping):
+class JoystickScalarHatMapping(JoystickMappingMixin, ScalarMapping["JoystickScalarHatMappingCfg"]):
     """Class for mapping a D-pad axis to a scalar."""
 
-    cfg: JoystickScalarHatMappingCfg  # pyright: ignore[reportIncompatibleVariableOverride]
     _context: JoystickMappingContext  # pyright: ignore[reportIncompatibleVariableOverride]
 
     def _initialize_impl(self) -> None:
@@ -124,10 +124,9 @@ class JoystickScalarHatMapping(JoystickMappingMixin, ScalarMapping):
         return f"D-Pad {self.cfg.hat_axis}"
 
 
-class JoystickScalarButtonMapping(JoystickMappingMixin, ScalarMapping):
+class JoystickScalarButtonMapping(JoystickMappingMixin, ScalarMapping["JoystickScalarButtonMappingCfg"]):
     """Class for mapping a pair of buttons to a scalar."""
 
-    cfg: JoystickScalarButtonMappingCfg  # pyright: ignore[reportIncompatibleVariableOverride]
     _context: JoystickMappingContext  # pyright: ignore[reportIncompatibleVariableOverride]
 
     def _initialize_impl(self) -> None:
@@ -176,18 +175,17 @@ class JoystickScalarButtonMapping(JoystickMappingMixin, ScalarMapping):
         return f"{increase_name}/{decrease_name}"
 
 
-class JoystickPositionMapping(JoystickMappingMixin, PositionMapping):
+class JoystickPositionMapping(JoystickMappingMixin, PositionMapping["JoystickPositionMappingCfg"]):
     """Class for mapping three axes to a position."""
 
 
-class JoystickPoseMapping(JoystickMappingMixin, PoseMapping):
+class JoystickPoseMapping(JoystickMappingMixin, PoseMapping["JoystickPoseMappingCfg"]):
     """Class for mapping three axes to a pose."""
 
 
-class JoystickScaleModifierMapping(JoystickMappingMixin, ScaleModifierMapping):
+class JoystickScaleModifierMapping(JoystickMappingMixin, ScaleModifierMapping["JoystickScaleModifierMappingCfg"]):
     """Configuration for mapping a button to a scale modifier."""
 
-    cfg: JoystickScaleModifierMappingCfg  # pyright: ignore[reportIncompatibleVariableOverride]
     _context: JoystickMappingContext  # pyright: ignore[reportIncompatibleVariableOverride]
 
     def _initialize_impl(self) -> None:

@@ -1,3 +1,7 @@
+from __future__ import annotations
+
+from typing import override
+
 from agxcave.agxenvs.utils.configclass import configclass
 from ..control_cfg import TeleoperationControlCfg
 from .buttons import NamingConvention
@@ -17,8 +21,6 @@ from .mapping_cfg import (
 class JoystickControlCfg(TeleoperationControlCfg):
     """Configuration for joystick/gamepad teleoperation."""
 
-    class_type: type[JoystickControl] = JoystickControl  # pyright: ignore[reportIncompatibleVariableOverride]
-
     # Expose mapping configs for easy access.
     PoseMappingCfg = JoystickPoseMappingCfg
     PositionMappingCfg = JoystickPositionMappingCfg
@@ -31,6 +33,11 @@ class JoystickControlCfg(TeleoperationControlCfg):
 
     action_mappings: dict[str, JoystickPoseMappingCfg | JoystickPositionMappingCfg | JoystickScalarMappingCfg] = {}  # pyright: ignore[reportIncompatibleVariableOverride]
     modifier_mappings: dict[str, JoystickScaleModifierMappingCfg] = {}  # pyright: ignore[reportIncompatibleVariableOverride]
+
+    @property
+    @override
+    def class_type(self) -> type[JoystickControl]:
+        return JoystickControl
 
     def __post_init__(self):
         super().__post_init__()

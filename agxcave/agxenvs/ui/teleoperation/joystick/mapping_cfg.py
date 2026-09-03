@@ -1,4 +1,6 @@
-from typing import Literal
+from __future__ import annotations
+
+from typing import Literal, override
 
 from agxcave.agxenvs.utils.configclass import MISSING, configclass
 from ..mapping_cfg import (
@@ -26,34 +28,43 @@ class JoystickScalarMappingCfg(ScalarMappingCfg):
 class JoystickScalarAnalogMappingCfg(JoystickScalarMappingCfg):
     """Configuration for mapping a thumbstick axis or trigger to a scalar."""
 
-    class_type: type[JoystickScalarAnalogMapping] = JoystickScalarAnalogMapping  # pyright: ignore[reportIncompatibleVariableOverride]
-
     axis_id: int = MISSING
     magnitude: float = 1.0
     thumbstick_deadzone: float = 0.1
     is_inverted: bool = False
+
+    @property
+    @override
+    def class_type(self) -> type[JoystickScalarAnalogMapping]:
+        return JoystickScalarAnalogMapping
 
 
 @configclass
 class JoystickScalarHatMappingCfg(JoystickScalarMappingCfg):
     """Configuration for mapping a D-pad axis to a scalar."""
 
-    class_type: type[JoystickScalarHatMapping] = JoystickScalarHatMapping  # pyright: ignore[reportIncompatibleVariableOverride]
-
     hat_axis: Literal["x", "y"] = MISSING
     magnitude: float = 1.0
+
+    @property
+    @override
+    def class_type(self) -> type[JoystickScalarHatMapping]:
+        return JoystickScalarHatMapping
 
 
 @configclass
 class JoystickScalarButtonMappingCfg(JoystickScalarMappingCfg):
     """Configuration for mapping a pair of buttons to a scalar."""
 
-    class_type: type[JoystickScalarButtonMapping] = JoystickScalarButtonMapping  # pyright: ignore[reportIncompatibleVariableOverride]
-
     button_increase: int = MISSING
     button_decrease: int = MISSING
     magnitude: float = 1.0
     mode: Literal["hold", "toggle"] = "hold"
+
+    @property
+    @override
+    def class_type(self) -> type[JoystickScalarButtonMapping]:
+        return JoystickScalarButtonMapping
 
 
 @configclass
@@ -63,11 +74,14 @@ class JoystickPositionMappingCfg(PositionMappingCfg):
     Each mapping controls one degree of freedom.
     """
 
-    class_type: type[JoystickPositionMapping] = JoystickPositionMapping  # pyright: ignore[reportIncompatibleVariableOverride]
-
     x: JoystickScalarMappingCfg = MISSING  # pyright: ignore[reportIncompatibleVariableOverride]
     y: JoystickScalarMappingCfg = MISSING  # pyright: ignore[reportIncompatibleVariableOverride]
     z: JoystickScalarMappingCfg = MISSING  # pyright: ignore[reportIncompatibleVariableOverride]
+
+    @property
+    @override
+    def class_type(self) -> type[JoystickPositionMapping]:
+        return JoystickPositionMapping
 
     def __post_init__(self):
         if not isinstance(self.x, JoystickScalarMappingCfg):
@@ -85,11 +99,14 @@ class JoystickPoseMappingCfg(PoseMappingCfg):
     Each mapping controls one degree of freedom.
     """
 
-    class_type: type[JoystickPoseMapping] = JoystickPoseMapping  # pyright: ignore[reportIncompatibleVariableOverride]
-
     rot_x: JoystickScalarMappingCfg = MISSING  # pyright: ignore[reportIncompatibleVariableOverride]
     rot_y: JoystickScalarMappingCfg = MISSING  # pyright: ignore[reportIncompatibleVariableOverride]
     rot_z: JoystickScalarMappingCfg = MISSING  # pyright: ignore[reportIncompatibleVariableOverride]
+
+    @property
+    @override
+    def class_type(self) -> type[JoystickPoseMapping]:
+        return JoystickPoseMapping
 
     def __post_init__(self):
         if not isinstance(self.x, JoystickScalarMappingCfg):
@@ -114,6 +131,9 @@ class JoystickScaleModifierMappingCfg(ScaleModifierMappingCfg):
     The modifier, while active, scales the values of all scalar mappings.
     """
 
-    class_type: type[JoystickScaleModifierMapping] = JoystickScaleModifierMapping  # pyright: ignore[reportIncompatibleVariableOverride]
-
     button: int = MISSING
+
+    @property
+    @override
+    def class_type(self) -> type[JoystickScaleModifierMapping]:
+        return JoystickScaleModifierMapping

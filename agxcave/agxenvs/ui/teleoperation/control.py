@@ -3,7 +3,7 @@ from __future__ import annotations
 from abc import ABC, abstractmethod
 from dataclasses import dataclass, field
 import math
-from typing import TYPE_CHECKING, Sequence
+from typing import TYPE_CHECKING, Generic, Sequence, TypeVar
 
 import numpy as np
 
@@ -12,6 +12,8 @@ from .mapping import ActionMapping, ScaleModifierMapping
 if TYPE_CHECKING:
     from agxcave.agxenvs.manager_based_env import ManagerBasedEnv
     from .control_cfg import TeleoperationControlCfg
+
+ControlCfgT_co = TypeVar("ControlCfgT_co", bound="TeleoperationControlCfg", covariant=True)
 
 
 @dataclass
@@ -36,11 +38,11 @@ class MappingContext:
         return num_modifiers
 
 
-class TeleoperationControl(ABC):
+class TeleoperationControl(ABC, Generic[ControlCfgT_co]):
     """Base class for teleoperation control."""
 
-    def __init__(self, env: ManagerBasedEnv, cfg: TeleoperationControlCfg, context: MappingContext | None = None):
-        self.cfg = cfg
+    def __init__(self, env: ManagerBasedEnv, cfg: ControlCfgT_co, context: MappingContext | None = None):
+        self._cfg = cfg
         self._env = env
         self._context: MappingContext = context or MappingContext()
 
@@ -49,6 +51,10 @@ class TeleoperationControl(ABC):
         self._should_terminate_episode = False
 
         self._initialize_mappings()
+
+    @property
+    def cfg(self) -> ControlCfgT_co:
+        return self._cfg
 
     def reset(self):
         self._should_terminate_episode = False

@@ -1,5 +1,7 @@
+from __future__ import annotations
+
 from abc import ABC, abstractmethod
-from typing import TYPE_CHECKING, ClassVar, Sequence, override
+from typing import TYPE_CHECKING, ClassVar, Generic, Sequence, TypeVar, override
 
 import agx
 
@@ -9,24 +11,43 @@ from agxcave.agxenvs.utils import agx_math
 
 if TYPE_CHECKING:
     from .control import MappingContext
-    from .mapping_cfg import MappingCfg, PoseMappingCfg, PositionMappingCfg, ScaleModifierMappingCfg
+    from .mapping_cfg import (
+        ActionMappingCfg,
+        MappingCfg,
+        PoseMappingCfg,
+        PositionMappingCfg,
+        ScalarMappingCfg,
+        ScaleModifierMappingCfg,
+    )
+
+MappingCfgT_co = TypeVar("MappingCfgT_co", bound="MappingCfg", covariant=True)
+ActionMappingCfgT_co = TypeVar("ActionMappingCfgT_co", bound="ActionMappingCfg", covariant=True)
+ScalarMappingCfgT_co = TypeVar("ScalarMappingCfgT_co", bound="ScalarMappingCfg", covariant=True)
+PositionMappingCfgT_co = TypeVar("PositionMappingCfgT_co", bound="PositionMappingCfg", covariant=True)
+PoseMappingCfgT_co = TypeVar("PoseMappingCfgT_co", bound="PoseMappingCfg", covariant=True)
+ScaleModifierMappingCfgT_co = TypeVar("ScaleModifierMappingCfgT_co", bound="ScaleModifierMappingCfg", covariant=True)
 
 
-class Mapping(ABC):
+class Mapping(ABC, Generic[MappingCfgT_co]):
     """Base class for mapping inputs to actions."""
 
     scaling: ClassVar[float] = 1.0
     """Baseline scale factor used by all mappings."""
 
-    # FIXME: Why can I not use the type hint `cfg: MappingCfg` here?
-    def __init__(self, cfg, name: str, context, action: ActionTerm | None = None) -> None:
-        self.cfg: MappingCfg = cfg
+    def __init__(
+        self, cfg: MappingCfgT_co, name: str, context: MappingContext, action: ActionTerm | None = None
+    ) -> None:
+        self._cfg = cfg
         self.name = name
         self._context: MappingContext = context
         self._action = action
 
         self._initialize_impl()
         self.reset()
+
+    @property
+    def cfg(self) -> MappingCfgT_co:
+        return self._cfg
 
     def _initialize_impl(self) -> None:
         """Initializes mapping.
@@ -47,7 +68,7 @@ class Mapping(ABC):
         raise NotImplementedError()
 
 
-class ActionMapping(Mapping):
+class ActionMapping(Mapping[ActionMappingCfgT_co]):
     """Base class for mapping inputs to actions."""
 
     @property
@@ -56,16 +77,15 @@ class ActionMapping(Mapping):
         raise NotImplementedError()
 
 
-class ScalarMapping(ActionMapping):
+class ScalarMapping(ActionMapping[ScalarMappingCfgT_co]):
     """Base class for mapping an input to a scalar."""
 
 
-class PositionMapping(ActionMapping):
+class PositionMapping(ActionMapping[PositionMappingCfgT_co]):
     """Base class for mapping inputs to a task-space position action."""
 
     @override
     def _initialize_impl(self) -> None:
-        self.cfg: PositionMappingCfg  # pyright: ignore[reportIncompatibleVariableOverride]
         self._action: TaskSpaceAction
 
         self._x = self.cfg.x.class_type(self.cfg.x, f"{self.name}_x", self._context, self._action)
@@ -106,14 +126,12 @@ class PositionMapping(ActionMapping):
         return target_position
 
 
-class PoseMapping(PositionMapping):
+class PoseMapping(PositionMapping[PoseMappingCfgT_co]):
     """Base class for mapping inputs to a task-space pose action."""
 
     @override
     def _initialize_impl(self) -> None:
         super()._initialize_impl()
-
-        self.cfg: PoseMappingCfg  # pyright: ignore[reportIncompatibleVariableOverride]
 
         self._rot_x = self.cfg.rot_x.class_type(self.cfg.rot_x, f"{self.name}_rot_x", self._context, self._action)
         self._rot_y = self.cfg.rot_y.class_type(self.cfg.rot_y, f"{self.name}_rot_y", self._context, self._action)
@@ -166,7 +184,7 @@ class PoseMapping(PositionMapping):
         return target_rotation
 
 
-class ScaleModifierMapping(Mapping):
+class ScaleModifierMapping(Mapping[ScaleModifierMappingCfgT_co]):
     """Base class for mapping an input to scale all mappings.
 
     This can be used to increase/decrease the sensitivity of device input, e.g.,
@@ -177,8 +195,6 @@ class ScaleModifierMapping(Mapping):
     @override
     def _initialize_impl(self) -> None:
         super()._initialize_impl()
-
-        self.cfg: ScaleModifierMappingCfg  # pyright: ignore[reportIncompatibleVariableOverride]
 
         self.scale_index = self._context.register_scale_modifier()
 

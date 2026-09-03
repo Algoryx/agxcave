@@ -11,16 +11,17 @@ from .keys import get_key_name
 
 if TYPE_CHECKING:
     from .control import KeyboardMappingContext
-    from .mapping_cfg import (
+    from .mapping_cfg import (  # noqa: F401 - referenced by generic base forward references
+        KeyboardPoseMappingCfg,
+        KeyboardPositionMappingCfg,
         KeyboardScalarMappingCfg,
         KeyboardScaleModifierMappingCfg,
     )
 
 
-class KeyboardScalarKeyMapping(ScalarMapping):
+class KeyboardScalarKeyMapping(ScalarMapping["KeyboardScalarMappingCfg"]):
     """Class for mapping a pair of keys to a scalar."""
 
-    cfg: KeyboardScalarMappingCfg  # pyright: ignore[reportIncompatibleVariableOverride]
     _context: KeyboardMappingContext  # pyright: ignore[reportIncompatibleVariableOverride]
 
     @override
@@ -86,18 +87,17 @@ class KeyboardScalarKeyMapping(ScalarMapping):
             self._was_pressed = False
 
 
-class KeyboardPositionMapping(PositionMapping):
+class KeyboardPositionMapping(PositionMapping["KeyboardPositionMappingCfg"]):
     """Class for mapping three pairs of keys to a position."""
 
 
-class KeyboardPoseMapping(PoseMapping):
+class KeyboardPoseMapping(PoseMapping["KeyboardPoseMappingCfg"]):
     """Class for mapping six pairs of keys to a pose."""
 
 
-class KeyboardScaleModifierKeyMapping(ScaleModifierMapping):
+class KeyboardScaleModifierKeyMapping(ScaleModifierMapping["KeyboardScaleModifierMappingCfg"]):
     """Class for mapping a key to a scale modifier."""
 
-    cfg: KeyboardScaleModifierMappingCfg  # pyright: ignore[reportIncompatibleVariableOverride]
     _context: KeyboardMappingContext  # pyright: ignore[reportIncompatibleVariableOverride]
 
     @override

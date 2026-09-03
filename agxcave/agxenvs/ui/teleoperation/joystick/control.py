@@ -60,7 +60,7 @@ class JoystickMappingContext(MappingContext):
         self._mapped_buttons.add(button)
 
 
-class JoystickControl(TeleoperationControl):
+class JoystickControl(TeleoperationControl["JoystickControlCfg"]):
     """Class for teleoperation with a joystick/gamepad."""
 
     @override
@@ -71,7 +71,6 @@ class JoystickControl(TeleoperationControl):
 
         super().__init__(env, cfg, context)
 
-        self.cfg: JoystickControlCfg
         self._context: JoystickMappingContext  # pyright: ignore[reportIncompatibleVariableOverride]
 
         # Joystick always enabled.

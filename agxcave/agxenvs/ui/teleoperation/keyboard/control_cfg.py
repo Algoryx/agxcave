@@ -1,3 +1,7 @@
+from __future__ import annotations
+
+from typing import override
+
 from agxcave.agxenvs.utils.configclass import configclass
 from ..control_cfg import TeleoperationControlCfg
 from .control import KeyboardControl
@@ -13,8 +17,6 @@ from .mapping_cfg import (
 class KeyboardControlCfg(TeleoperationControlCfg):
     """Configuration for keyboard teleoperation."""
 
-    class_type: type[KeyboardControl] = KeyboardControl  # pyright: ignore[reportIncompatibleVariableOverride]
-
     # Expose mapping configs for easy access.
     PoseMappingCfg = KeyboardPoseMappingCfg
     PositionMappingCfg = KeyboardPositionMappingCfg
@@ -23,6 +25,11 @@ class KeyboardControlCfg(TeleoperationControlCfg):
 
     action_mappings: dict[str, KeyboardPoseMappingCfg | KeyboardPositionMappingCfg | KeyboardScalarMappingCfg] = {}  # pyright: ignore[reportIncompatibleVariableOverride]
     modifier_mappings: dict[str, KeyboardScaleModifierMappingCfg] = {}  # pyright: ignore[reportIncompatibleVariableOverride]
+
+    @property
+    @override
+    def class_type(self) -> type[KeyboardControl]:
+        return KeyboardControl
 
     def __post_init__(self):
         super().__post_init__()

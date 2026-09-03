@@ -1,3 +1,5 @@
+from __future__ import annotations
+
 from agxcave.agxenvs.utils.configclass import configclass
 from .control import TeleoperationControl
 from .mapping_cfg import (
@@ -10,8 +12,6 @@ from .mapping_cfg import (
 class TeleoperationControlCfg:
     """Base configuration for teleoperation."""
 
-    class_type: type[TeleoperationControl] = TeleoperationControl
-
     action_mappings: dict[str, ActionMappingCfg] = {}
     """Mappings that directly control one or more actions.
 
@@ -23,6 +23,10 @@ class TeleoperationControlCfg:
 
     modifier_mappings: dict[str, ScaleModifierMappingCfg] = {}
     """Mappings that does not correspond to an action."""
+
+    @property
+    def class_type(self) -> type[TeleoperationControl[TeleoperationControlCfg]]:
+        return TeleoperationControl
 
     def __post_init__(self):
         for name, mapping in self.action_mappings.items():

@@ -1,3 +1,7 @@
+from __future__ import annotations
+
+from typing import override
+
 from agxcave.agxenvs.utils.configclass import MISSING, configclass
 from ..mapping_cfg import (
     PoseMappingCfg,
@@ -15,8 +19,6 @@ from .mapping import (
 class KeyboardScalarMappingCfg(ScalarMappingCfg):
     """Configuration for mapping a pair of keys to a scalar."""
 
-    class_type: type[KeyboardScalarKeyMapping] = KeyboardScalarKeyMapping  # pyright: ignore[reportIncompatibleVariableOverride]
-
     key_increase: str | int = MISSING
     key_decrease: str | int = MISSING
     min_value: float | None = -1
@@ -24,6 +26,11 @@ class KeyboardScalarMappingCfg(ScalarMappingCfg):
     max_value: float | None = 1
     """Clamping upper bound. Disabled if None."""
     increment: float = 0.1
+
+    @property
+    @override
+    def class_type(self) -> type[KeyboardScalarKeyMapping]:
+        return KeyboardScalarKeyMapping
 
 
 @configclass
@@ -80,6 +87,9 @@ class KeyboardScaleModifierMappingCfg(ScaleModifierMappingCfg):
     The modifier, while active, scales the values of all scalar mappings.
     """
 
-    class_type: type[KeyboardScaleModifierKeyMapping] = KeyboardScaleModifierKeyMapping  # pyright: ignore[reportIncompatibleVariableOverride]
-
     key: str | int = MISSING
+
+    @property
+    @override
+    def class_type(self) -> type[KeyboardScaleModifierKeyMapping]:
+        return KeyboardScaleModifierKeyMapping
