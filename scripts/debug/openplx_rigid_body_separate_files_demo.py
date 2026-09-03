@@ -8,6 +8,7 @@ import agxOSG
 from agxPythonModules.utils.environment import init_app
 
 from agxcave.agxenvs.assets import BoxRigidBodyCfg, OpenPlxRigidBodyCfg
+from agxcave.agxenvs.assets.openplx_load_cfg import OpenPLXLoadCfg
 
 
 WARA_ASSETS = Path(__file__).parents[2] / "agxcave/agxenvs/assets/wara_assets"
@@ -33,8 +34,11 @@ def build_scene() -> None:
     for name, openplx_file, position in assets:
         cfg = OpenPlxRigidBodyCfg(
             name=name,
-            openplx_file=openplx_file,
-            model_name=name,
+            plx_cfg=OpenPLXLoadCfg(
+                bundle_name="dummy_bundle",
+                model_name=name,
+                model_path=openplx_file,
+            ),
             body_name=name,
             material_name="WaraDemoMaterial",
             motion_control="dynamics",
