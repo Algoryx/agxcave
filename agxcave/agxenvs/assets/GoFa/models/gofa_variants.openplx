@@ -1,60 +1,60 @@
-GoFaNoToolPositionControl is GoFaNoTool:
+PositionControlledGoFaNoTool is GoFaNoTool:
     with GoFaPositionControl
 
 
-GoFaNoToolTorqueControl is GoFaNoTool:
+TorqueControlledGoFaNoTool is GoFaNoTool:
     with GoFaTorqueControl
 
 
-GoFaNoToolVelocityControl is GoFaNoTool:
+VelocityControlledGoFaNoTool is GoFaNoTool:
     with GoFaVelocityControl
 
 
-GoFaWideGapParallelGripperPositionControl is GoFaWideGapParallelGripper:
+PositionControlledGoFaWithSchunkEGPCThinFingerPads is GoFaWithSchunkEGPCThinFingerPad:
     with GoFaPositionControl
-    tool becomes WideGapParallelGripper with GripperPositionControl
+    tool becomes Schunk_EGP_C.SchunkEGPCThinFingerPad with Schunk_EGP_C.GripperPositionControl
 
     signal_interface:
         fingers_position_input is Physics.Signals.Input: tool.joint_left_finger.actuator.target_position_input
 
 
-GoFaWideGapParallelGripperTorqueControl is GoFaWideGapParallelGripper:
+TorqueControlledGoFaWithSchunkEGPCThinFingerPads is GoFaWithSchunkEGPCThinFingerPad:
     with GoFaTorqueControl
-    tool becomes WideGapParallelGripper with GripperTorqueControl
+    tool becomes Schunk_EGP_C.SchunkEGPCThinFingerPad with Schunk_EGP_C.GripperTorqueControl
 
     signal_interface:
         fingers_torque_output is Physics.Signals.Output: tool.joint_left_finger.actuator.torque_output
         fingers_torque_input is Physics.Signals.Input: tool.joint_left_finger.actuator.torque_input
 
 
-GoFaWideGapParallelGripperVelocityControl is GoFaWideGapParallelGripper:
+VelocityControlledGoFaWithSchunkEGPCThinFingerPads is GoFaWithSchunkEGPCThinFingerPad:
     with GoFaVelocityControl
-    tool becomes WideGapParallelGripper with GripperVelocityControl
+    tool becomes Schunk_EGP_C.SchunkEGPCThinFingerPad with Schunk_EGP_C.GripperVelocityControl
 
     signal_interface:
         fingers_vel_input is Physics.Signals.Input: tool.joint_left_finger.actuator.target_linear_velocity_input
 
 
-GoFaThinGapParallelGripperPositionControl is GoFaThinGapParallelGripper:
+PositionControlledGoFaWithSchunkEGPCThickFingerPads is GoFaWithSchunkEGPCThickFingerPad:
     with GoFaPositionControl
-    tool becomes ThinGapParallelGripper with GripperPositionControl
+    tool becomes Schunk_EGP_C.SchunkEGPCThickFingerPad with Schunk_EGP_C.GripperPositionControl
 
     signal_interface:
         fingers_position_input is Physics.Signals.Input: tool.joint_left_finger.actuator.target_position_input
 
 
-GoFaThinGapParallelGripperTorqueControl is GoFaThinGapParallelGripper:
+TorqueControlledGoFaWithSchunkEGPCThickFingerPads is GoFaWithSchunkEGPCThickFingerPad:
     with GoFaTorqueControl
-    tool becomes ThinGapParallelGripper with GripperTorqueControl
+    tool becomes Schunk_EGP_C.SchunkEGPCThickFingerPad with Schunk_EGP_C.GripperTorqueControl
 
     signal_interface:
         fingers_torque_output is Physics.Signals.Output: tool.joint_left_finger.actuator.torque_output
         fingers_torque_input is Physics.Signals.Input: tool.joint_left_finger.actuator.torque_input
 
 
-GoFaThinGapParallelGripperVelocityControl is GoFaThinGapParallelGripper:
+VelocityControlledGoFaWithSchunkEGPCThickFingerPads is GoFaWithSchunkEGPCThickFingerPad:
     with GoFaVelocityControl
-    tool becomes ThinGapParallelGripper with GripperVelocityControl
+    tool becomes Schunk_EGP_C.SchunkEGPCThickFingerPad with Schunk_EGP_C.GripperVelocityControl
 
     signal_interface:
         fingers_vel_input is Physics.Signals.Input: tool.joint_left_finger.actuator.target_linear_velocity_input

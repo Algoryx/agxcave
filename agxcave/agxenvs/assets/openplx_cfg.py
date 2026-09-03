@@ -1,6 +1,7 @@
-from pathlib import Path
-from typing import Protocol
 from dataclasses import dataclass
+from pathlib import Path
+from typing import Protocol, Sequence
+
 from agxcave.agxenvs.utils.configclass import MISSING, configclass
 
 
@@ -25,7 +26,29 @@ class Physics3DReadMode:
 
 
 @configclass
-class OpenplxCfg:
+class OpenPLXLoadCfg:
+    """
+    Configuration for loading an OpenPLX model.
+
+    Attributes
+    ----------
+    bundle_name:
+        Name of the OpenPLX bundle for the asset. This is mainly descriptive and follows
+        the bundle name defined in the corresponding ``config.openplx`` file.
+    model_path:
+        Path to the ``.openplx`` file containing the model definitions to load.
+    additional_bundle_paths:
+        Paths to any additional custom bundle dependencies.
+
+    """
+
+    bundle_name: str = MISSING
+    model_path: Path = MISSING
+    additional_bundle_paths: Sequence[Path] = ()
+
+
+@configclass
+class OpenPLXArticulationCfg(OpenPLXLoadCfg):
     """
     Configuration for the bridge between an OpenPLX model and the Python control layer.
 
@@ -40,6 +63,8 @@ class OpenplxCfg:
         the bundle name defined in the corresponding ``config.openplx`` file.
     model_path:
         Path to the ``.openplx`` file containing the model definitions to load.
+    additional_bundle_paths:
+        Paths to any additional custom bundle dependencies.
     signal_interface_name:
         Name of the OpenPLX signal interface block exposing the inputs/outputs used
         by the Python control interface, usually ``signal_interface``.
@@ -54,8 +79,6 @@ class OpenplxCfg:
         simulation objects and the Python control interface.
     """
 
-    bundle_name: str = MISSING
-    model_path: Path = MISSING
     signal_interface_name: str = MISSING
     read_mode: BundleReadMode = RoboticsReadMode()
 
