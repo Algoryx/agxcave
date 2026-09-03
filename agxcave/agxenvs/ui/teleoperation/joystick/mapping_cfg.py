@@ -68,15 +68,11 @@ class JoystickScalarButtonMappingCfg(JoystickScalarMappingCfg):
 
 
 @configclass
-class JoystickPositionMappingCfg(PositionMappingCfg):
+class JoystickPositionMappingCfg(PositionMappingCfg[JoystickScalarMappingCfg]):
     """Configuration for mapping three axes to a position.
 
     Each mapping controls one degree of freedom.
     """
-
-    x: JoystickScalarMappingCfg = MISSING  # pyright: ignore[reportIncompatibleVariableOverride]
-    y: JoystickScalarMappingCfg = MISSING  # pyright: ignore[reportIncompatibleVariableOverride]
-    z: JoystickScalarMappingCfg = MISSING  # pyright: ignore[reportIncompatibleVariableOverride]
 
     @property
     @override
@@ -93,15 +89,11 @@ class JoystickPositionMappingCfg(PositionMappingCfg):
 
 
 @configclass
-class JoystickPoseMappingCfg(PoseMappingCfg):
+class JoystickPoseMappingCfg(PoseMappingCfg[JoystickScalarMappingCfg]):
     """Configuration for mapping six axes to a pose.
 
     Each mapping controls one degree of freedom.
     """
-
-    rot_x: JoystickScalarMappingCfg = MISSING  # pyright: ignore[reportIncompatibleVariableOverride]
-    rot_y: JoystickScalarMappingCfg = MISSING  # pyright: ignore[reportIncompatibleVariableOverride]
-    rot_z: JoystickScalarMappingCfg = MISSING  # pyright: ignore[reportIncompatibleVariableOverride]
 
     @property
     @override

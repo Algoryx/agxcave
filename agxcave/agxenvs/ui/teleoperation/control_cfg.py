@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Generic, TypeVar
 
 from agxcave.agxenvs.utils.configclass import configclass
 from .control import TeleoperationControl
@@ -12,12 +12,15 @@ from .mapping_cfg import (
 if TYPE_CHECKING:
     from .control import MappingContext
 
+ActionMappingCfgT = TypeVar("ActionMappingCfgT", bound=ActionMappingCfg)
+ScaleModifierMappingCfgT = TypeVar("ScaleModifierMappingCfgT", bound=ScaleModifierMappingCfg)
+
 
 @configclass
-class TeleoperationControlCfg:
+class TeleoperationControlCfg(Generic[ActionMappingCfgT, ScaleModifierMappingCfgT]):
     """Base configuration for teleoperation."""
 
-    action_mappings: dict[str, ActionMappingCfg] = {}
+    action_mappings: dict[str, ActionMappingCfgT] = {}
     """Mappings that directly control one or more actions.
 
     The key must match the corresponding action name or action term name. For
@@ -26,11 +29,15 @@ class TeleoperationControlCfg:
     joint name for a joint action or command name for a vehicle action.
     """
 
-    modifier_mappings: dict[str, ScaleModifierMappingCfg] = {}
+    modifier_mappings: dict[str, ScaleModifierMappingCfgT] = {}
     """Mappings that does not correspond to an action."""
 
     @property
-    def class_type(self) -> type[TeleoperationControl[TeleoperationControlCfg, MappingContext]]:
+    def class_type(
+        self,
+    ) -> type[
+        TeleoperationControl[TeleoperationControlCfg[ActionMappingCfgT, ScaleModifierMappingCfgT], MappingContext]
+    ]:
         return TeleoperationControl
 
     def __post_init__(self):

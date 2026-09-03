@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from typing import override
+from typing import TypeAlias, override
 
 from agxcave.agxenvs.utils.configclass import configclass
 from ..control_cfg import TeleoperationControlCfg
@@ -16,9 +16,11 @@ from .mapping_cfg import (
     JoystickScaleModifierMappingCfg,
 )
 
+JoystickActionMappingCfg: TypeAlias = JoystickPoseMappingCfg | JoystickPositionMappingCfg | JoystickScalarMappingCfg
+
 
 @configclass
-class JoystickControlCfg(TeleoperationControlCfg):
+class JoystickControlCfg(TeleoperationControlCfg[JoystickActionMappingCfg, JoystickScaleModifierMappingCfg]):
     """Configuration for joystick/gamepad teleoperation."""
 
     # Expose mapping configs for easy access.
@@ -30,9 +32,6 @@ class JoystickControlCfg(TeleoperationControlCfg):
     ScaleModifierMappingCfg = JoystickScaleModifierMappingCfg
 
     joystick_naming_convention: NamingConvention = "Playstation 5"
-
-    action_mappings: dict[str, JoystickPoseMappingCfg | JoystickPositionMappingCfg | JoystickScalarMappingCfg] = {}  # pyright: ignore[reportIncompatibleVariableOverride]
-    modifier_mappings: dict[str, JoystickScaleModifierMappingCfg] = {}  # pyright: ignore[reportIncompatibleVariableOverride]
 
     @property
     @override

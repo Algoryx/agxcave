@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 from abc import ABC, abstractmethod
-from typing import TYPE_CHECKING, ClassVar, Generic, Sequence, TypeVar, override
+from typing import TYPE_CHECKING, Any, ClassVar, Generic, Sequence, TypeVar, override
 
 import agx
 
@@ -23,8 +23,8 @@ if TYPE_CHECKING:
 MappingCfgT_co = TypeVar("MappingCfgT_co", bound="MappingCfg", covariant=True)
 ActionMappingCfgT_co = TypeVar("ActionMappingCfgT_co", bound="ActionMappingCfg", covariant=True)
 ScalarMappingCfgT_co = TypeVar("ScalarMappingCfgT_co", bound="ScalarMappingCfg", covariant=True)
-PositionMappingCfgT_co = TypeVar("PositionMappingCfgT_co", bound="PositionMappingCfg", covariant=True)
-PoseMappingCfgT_co = TypeVar("PoseMappingCfgT_co", bound="PoseMappingCfg", covariant=True)
+PositionMappingCfgT_co = TypeVar("PositionMappingCfgT_co", bound="PositionMappingCfg[Any]", covariant=True)
+PoseMappingCfgT_co = TypeVar("PoseMappingCfgT_co", bound="PoseMappingCfg[Any]", covariant=True)
 ScaleModifierMappingCfgT_co = TypeVar("ScaleModifierMappingCfgT_co", bound="ScaleModifierMappingCfg", covariant=True)
 
 MappingContextT_co = TypeVar("MappingContextT_co", bound="MappingContext", covariant=True)

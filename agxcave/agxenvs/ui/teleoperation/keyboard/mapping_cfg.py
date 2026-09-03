@@ -34,15 +34,11 @@ class KeyboardScalarMappingCfg(ScalarMappingCfg):
 
 
 @configclass
-class KeyboardPositionMappingCfg(PositionMappingCfg):
+class KeyboardPositionMappingCfg(PositionMappingCfg[KeyboardScalarMappingCfg]):
     """Configuration for mapping three pairs of keys to a position.
 
     Each mapping controls one degree of freedom.
     """
-
-    x: KeyboardScalarMappingCfg = MISSING  # pyright: ignore[reportIncompatibleVariableOverride]
-    y: KeyboardScalarMappingCfg = MISSING  # pyright: ignore[reportIncompatibleVariableOverride]
-    z: KeyboardScalarMappingCfg = MISSING  # pyright: ignore[reportIncompatibleVariableOverride]
 
     def __post_init__(self):
         if not isinstance(self.x, KeyboardScalarMappingCfg):
@@ -54,15 +50,11 @@ class KeyboardPositionMappingCfg(PositionMappingCfg):
 
 
 @configclass
-class KeyboardPoseMappingCfg(PoseMappingCfg):
+class KeyboardPoseMappingCfg(PoseMappingCfg[KeyboardScalarMappingCfg]):
     """Configuration for mapping six pairs of keys to a pose.
 
     Each mapping controls one degree of freedom.
     """
-
-    rot_x: KeyboardScalarMappingCfg = MISSING  # pyright: ignore[reportIncompatibleVariableOverride]
-    rot_y: KeyboardScalarMappingCfg = MISSING  # pyright: ignore[reportIncompatibleVariableOverride]
-    rot_z: KeyboardScalarMappingCfg = MISSING  # pyright: ignore[reportIncompatibleVariableOverride]
 
     def __post_init__(self):
         if not isinstance(self.x, KeyboardScalarMappingCfg):

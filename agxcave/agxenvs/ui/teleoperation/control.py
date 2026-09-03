@@ -3,7 +3,7 @@ from __future__ import annotations
 from abc import ABC, abstractmethod
 from dataclasses import dataclass, field
 import math
-from typing import TYPE_CHECKING, Generic, Sequence, TypeVar
+from typing import TYPE_CHECKING, Any, Generic, Sequence, TypeVar
 
 import numpy as np
 
@@ -13,7 +13,7 @@ if TYPE_CHECKING:
     from agxcave.agxenvs.manager_based_env import ManagerBasedEnv
     from .control_cfg import TeleoperationControlCfg
 
-ControlCfgT_co = TypeVar("ControlCfgT_co", bound="TeleoperationControlCfg", covariant=True)
+ControlCfgT_co = TypeVar("ControlCfgT_co", bound="TeleoperationControlCfg[Any, Any]", covariant=True)
 MappingContextT_co = TypeVar("MappingContextT_co", bound="MappingContext", covariant=True)
 
 

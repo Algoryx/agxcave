@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Literal, override
+from typing import TYPE_CHECKING, Generic, Literal, TypeVar, override
 
 from agxcave.agxenvs.utils.configclass import MISSING, configclass
 
@@ -8,6 +8,8 @@ from .mapping import ActionMapping, Mapping, PoseMapping, PositionMapping, Scale
 
 if TYPE_CHECKING:
     from .control import MappingContext
+
+ScalarMappingCfgT = TypeVar("ScalarMappingCfgT", bound="ScalarMappingCfg")
 
 
 @configclass
@@ -37,33 +39,33 @@ class ScalarMappingCfg(ActionMappingCfg):
 
 
 @configclass
-class PositionMappingCfg(ActionMappingCfg):
+class PositionMappingCfg(ActionMappingCfg, Generic[ScalarMappingCfgT]):
     """Base configuration for mapping to a position."""
 
-    x: ScalarMappingCfg = MISSING
-    y: ScalarMappingCfg = MISSING
-    z: ScalarMappingCfg = MISSING
+    x: ScalarMappingCfgT = MISSING
+    y: ScalarMappingCfgT = MISSING
+    z: ScalarMappingCfgT = MISSING
 
     @property
     @override
-    def class_type(self) -> type[PositionMapping[PositionMappingCfg, MappingContext]]:
+    def class_type(self) -> type[PositionMapping[PositionMappingCfg[ScalarMappingCfgT], MappingContext]]:
         return PositionMapping
 
 
 @configclass
-class PoseMappingCfg(PositionMappingCfg):
+class PoseMappingCfg(PositionMappingCfg[ScalarMappingCfgT]):
     """Base configuration for mapping to a pose.
 
     The rotation using axis-angle representation (axis * angle).
     """
 
-    rot_x: ScalarMappingCfg = MISSING
-    rot_y: ScalarMappingCfg = MISSING
-    rot_z: ScalarMappingCfg = MISSING
+    rot_x: ScalarMappingCfgT = MISSING
+    rot_y: ScalarMappingCfgT = MISSING
+    rot_z: ScalarMappingCfgT = MISSING
 
     @property
     @override
-    def class_type(self) -> type[PoseMapping[PoseMappingCfg, MappingContext]]:
+    def class_type(self) -> type[PoseMapping[PoseMappingCfg[ScalarMappingCfgT], MappingContext]]:
         return PoseMapping
 
 
