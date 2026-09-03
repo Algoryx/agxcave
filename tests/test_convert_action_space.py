@@ -2,12 +2,13 @@ import importlib.util
 from dataclasses import dataclass
 from pathlib import Path
 from types import SimpleNamespace
+from typing import Any, cast
 
 import numpy as np
 import pytest
 import torch
 
-agx = pytest.importorskip("agx", reason="AGX Dynamics bindings are required for action-space conversion tests.")
+pytest.importorskip("agx", reason="AGX Dynamics bindings are required for action-space conversion tests.")
 pytest.importorskip("agxSDK", reason="AGX Dynamics bindings are required for action-space conversion tests.")
 
 from agxcave.agxenvs.mdp.actions.task_space_actions import TaskSpacePoseAction
@@ -28,7 +29,6 @@ class _ConverterEnv:
 
 
 def _make_panda_conversion_env(sim_ctx):
-    pytest.importorskip("agx", reason="AGX Dynamics bindings are required for action-space conversion tests.")
 
     from agxcave.agxenvs.assets.asset_cfg import AssetBaseCfg
     from agxcave.agxenvs.assets.Franka.franka import FRANKA_PANDA_CFG
@@ -211,7 +211,7 @@ def test_task_space_pose_uses_rel_init_joint_positions_for_forward_kinematics():
         captured_q = q
         return "quaternion", "position"
 
-    converter = object.__new__(FromTaskSpaceConverter)
+    converter = cast(Any, object.__new__(FromTaskSpaceConverter))
     converter._joint_names = ("joint_1", "joint_2")
     converter._joints = {name: SimpleNamespace(affine=Affine()) for name in converter.joint_names}
     converter._asset = SimpleNamespace(
@@ -442,12 +442,14 @@ def test_dataset_action_space_and_absolute_relative_round_trips(tmp_path, sim_ct
 
     np.testing.assert_allclose(round_tripped_actions, joint_actions, atol=2e-3)
 
-    joint_relative_action = joint_to_ee.absolute_to_relative_action(joint_actions[1], joint_actions[0])
-    joint_absolute_action = joint_to_ee.relative_to_absolute_action(joint_relative_action, joint_actions[0])
+    joint_relative_action = joint_to_ee.absolute_to_relative_action(
+        joint_actions[1].tolist(), joint_actions[0].tolist()
+    )
+    joint_absolute_action = joint_to_ee.relative_to_absolute_action(joint_relative_action, joint_actions[0].tolist())
     np.testing.assert_allclose(joint_absolute_action, joint_actions[1], atol=1e-6)
 
-    ee_relative_action = ee_to_joint.absolute_to_relative_action(ee_actions[1], joint_actions[0])
-    ee_absolute_action = ee_to_joint.relative_to_absolute_action(ee_relative_action, joint_actions[0])
+    ee_relative_action = ee_to_joint.absolute_to_relative_action(ee_actions[1].tolist(), joint_actions[0].tolist())
+    ee_absolute_action = ee_to_joint.relative_to_absolute_action(ee_relative_action, joint_actions[0].tolist())
     np.testing.assert_allclose(ee_absolute_action, ee_actions[1], atol=2e-5)
 
     scaled_ee_converter = FromTaskSpaceConverter(
@@ -461,9 +463,11 @@ def test_dataset_action_space_and_absolute_relative_round_trips(tmp_path, sim_ct
         converted_action_scale=0.5,
     )
     scaled_relative_action = np.asarray([0.02, -0.03, 0.01, 0.04, -0.02, 0.03], dtype=np.float32)
-    scaled_absolute_action = scaled_ee_converter.relative_to_absolute_action(scaled_relative_action, joint_actions[0])
+    scaled_absolute_action = scaled_ee_converter.relative_to_absolute_action(
+        scaled_relative_action.tolist(), joint_actions[0].tolist()
+    )
     scaled_round_tripped_action = scaled_ee_converter.absolute_to_relative_action(
-        scaled_absolute_action, joint_actions[0]
+        scaled_absolute_action, joint_actions[0].tolist()
     )
     np.testing.assert_allclose(scaled_round_tripped_action, scaled_relative_action, atol=2e-5)
 
@@ -476,15 +480,18 @@ def test_dataset_action_space_and_absolute_relative_round_trips(tmp_path, sim_ct
         ),
         env,  # type: ignore
     )
-    position_action = joint_to_ee.transform_space(joint_actions[0])[:3]
-    converted_position_action = position_to_joint.transform_action_space(position_action, joint_actions[0])
+    position_action = joint_to_ee.transform_space(joint_actions[0])
+    assert position_action is not None
+    position_action = position_action[:3]
+    converted_position_action = position_to_joint.transform_action_space(position_action, joint_actions[0].tolist())
     assert position_to_joint.action_dim == 3
+    assert converted_position_action is not None
     np.testing.assert_allclose(converted_position_action, joint_actions[0], atol=2e-3)
 
-    relative_position_action = position_to_joint.absolute_to_relative_action(position_action, joint_actions[0])
+    relative_position_action = position_to_joint.absolute_to_relative_action(position_action, joint_actions[0].tolist())
     round_tripped_position_action = position_to_joint.relative_to_absolute_action(
         relative_position_action,
-        joint_actions[0],
+        joint_actions[0].tolist(),
     )
     np.testing.assert_allclose(round_tripped_position_action, position_action, atol=2e-5)
 
@@ -497,7 +504,9 @@ def test_dataset_action_space_and_absolute_relative_round_trips(tmp_path, sim_ct
     ],
 )
 def test_ee_absolute_relative_conversion_applies_source_and_target_scales(operation, expected):
-    converter = object.__new__(FromTaskSpaceConverter)
+    agx = pytest.importorskip("agx", reason="AGX Dynamics bindings are required for action-space conversion tests.")
+
+    converter = cast(Any, object.__new__(FromTaskSpaceConverter))
     converter.cfg = SimpleNamespace(class_type=TaskSpacePoseAction)
     converter._joint_names = ()
     converter._raw_actions = torch.zeros(6)
@@ -520,7 +529,7 @@ def test_ee_absolute_relative_conversion_applies_source_and_target_scales(operat
     ],
 )
 def test_joint_absolute_relative_conversion_applies_source_and_target_transforms(operation, expected):
-    converter = object.__new__(FromJointSpaceConverter)
+    converter = cast(Any, object.__new__(FromJointSpaceConverter))
     converter._joint_names = ("joint_1", "joint_2")
     converter._raw_actions = torch.zeros(2)
     converter._processed_actions = torch.zeros(2)
@@ -537,7 +546,7 @@ def test_joint_absolute_relative_conversion_applies_source_and_target_transforms
 
 @pytest.mark.parametrize("operation", ["absolute_to_relative_action", "relative_to_absolute_action"])
 def test_joint_absolute_relative_conversion_preserves_extra_action(operation):
-    converter = object.__new__(FromJointSpaceConverter)
+    converter = cast(Any, object.__new__(FromJointSpaceConverter))
     converter._joint_names = ("joint_1", "joint_2")
     converter._raw_actions = torch.zeros(2)
     converter._processed_actions = torch.zeros(2)
@@ -553,7 +562,7 @@ def test_joint_absolute_relative_conversion_preserves_extra_action(operation):
 
 
 def test_joint_absolute_to_relative_conversion_restores_initial_joint_positions():
-    converter = object.__new__(FromJointSpaceConverter)
+    converter = cast(Any, object.__new__(FromJointSpaceConverter))
     converter._joint_names = ("joint_1", "joint_2")
     converter._raw_actions = torch.zeros(2)
     converter._processed_actions = torch.zeros(2)

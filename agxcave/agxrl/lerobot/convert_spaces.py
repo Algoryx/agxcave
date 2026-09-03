@@ -4,9 +4,10 @@ import math
 from collections.abc import Sequence
 from typing import Any, Literal
 
-import agx  # type: ignore
+import agx
 import numpy as np
 import torch
+from numpy.typing import ArrayLike
 
 from agxcave.agxenvs.manager_based_env import ManagerBasedEnv
 from agxcave.agxenvs.mdp.actions.actions_cfg import (
@@ -42,7 +43,7 @@ def _apply_new_action_term_transform(
 
 
 def _invert_new_action_term_transform(
-    action: Sequence[float],
+    action: ArrayLike,
     scale: float | Sequence[float] = 1.0,
     offset: float | Sequence[float] = 0.0,
 ) -> list[float]:
