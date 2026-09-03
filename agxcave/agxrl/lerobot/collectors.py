@@ -7,8 +7,7 @@
 from __future__ import annotations
 
 import logging
-from collections.abc import Callable
-from typing import TYPE_CHECKING, Any, Literal
+from typing import TYPE_CHECKING, Any, Callable, Literal, Self
 
 import gymnasium as gym
 import numpy as np
@@ -184,7 +183,6 @@ class LeRobotCollector:
         finally:
             self.dataset.finalize()
 
-    def __enter__(self) -> Self:
     def __enter__(self) -> Self:
         return self
 

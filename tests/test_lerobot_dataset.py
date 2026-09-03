@@ -91,7 +91,9 @@ def test_task_space_acceptance_annotation_round_trips_as_int64(tmp_path):
     dataset.finalize()
 
     reopened = LeRobotDataset(repo_id="agx/task_space_annotation", root=tmp_path / "task_space_annotation")
-    assert int(reopened[0][ACTION_ACCEPTANCE_ANNOTATION]) == 0
+    frame = reopened[0]
+    assert isinstance(frame, dict)
+    assert int(frame[ACTION_ACCEPTANCE_ANNOTATION]) == 0
     reopened.finalize()
 
 

@@ -125,8 +125,8 @@ def test_collect_episode_filters_rejected_task_space_action_by_default():
     env = FakeEnv(ActionAcceptance.REJECTED)
     dataset = FakeDataset()
     collector = LeRobotCollector(
-        env,
-        dataset,
+        cast(gym.Env, env),
+        cast(LeRobotDataset, dataset),
         ANNOTATED_FEATURES,
         task_name="lift cube",
         control="policy",
@@ -143,8 +143,8 @@ def test_collect_episode_can_keep_rejected_task_space_action_with_annotation():
     env = FakeEnv(ActionAcceptance.REJECTED)
     dataset = FakeDataset()
     collector = LeRobotCollector(
-        env,
-        dataset,
+        cast(gym.Env, env),
+        cast(LeRobotDataset, dataset),
         ANNOTATED_FEATURES,
         task_name="lift cube",
         control="policy",
@@ -164,8 +164,8 @@ def test_collect_episode_records_unknown_task_space_acceptance_as_minus_one():
     env = FakeEnv(ActionAcceptance.NOT_EVALUATED)
     dataset = FakeDataset()
     collector = LeRobotCollector(
-        env,
-        dataset,
+        cast(gym.Env, env),
+        cast(LeRobotDataset, dataset),
         ANNOTATED_FEATURES,
         task_name="lift cube",
         control="policy",
@@ -182,8 +182,8 @@ def test_collect_episode_records_joint_space_acceptance_as_minus_one():
     env = FakeEnv()
     dataset = FakeDataset()
     collector = LeRobotCollector(
-        env,
-        dataset,
+        cast(gym.Env, env),
+        cast(LeRobotDataset, dataset),
         ANNOTATED_FEATURES,
         task_name="lift cube",
         control="policy",
