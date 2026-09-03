@@ -27,6 +27,8 @@ WRAPPER_CONFIG_KEYS = {"run_dir", "on_exist", "device", "log_level", "dataset_ro
 
 
 def _as_kwargs(value: object, name: str) -> dict[str, Any]:
+    if OmegaConf.is_config(value):
+        value = OmegaConf.to_container(value, resolve=True)
     if not isinstance(value, dict) or not all(isinstance(key, str) for key in value):
         raise TypeError(f"{name} must be a mapping with string keys.")
     return cast(dict[str, Any], value)
