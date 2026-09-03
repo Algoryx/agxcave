@@ -127,10 +127,18 @@ def main(cfg) -> None:
     policy_class = get_policy_class(policy_type)
     policy = policy_class.from_pretrained(pretrained_path, cli_overrides=policy_cli_overrides)
     device_override = {"device": device.type}
+    dataset_stats = (
+        {
+            feature: {name: torch.as_tensor(value) for name, value in stats.items()}
+            for feature, stats in meta.stats.items()
+        }
+        if meta.stats is not None
+        else None
+    )
     preproc, postproc = make_pre_post_processors(
         policy.config,
         pretrained_path=str(pretrained_path),
-        dataset_stats=meta.stats,  # type: ignore
+        dataset_stats=dataset_stats,
         preprocessor_overrides={"device_processor": device_override},
         postprocessor_overrides={"device_processor": device_override},
     )
@@ -197,4 +205,4 @@ def main(cfg) -> None:
 
 
 if __name__ == "__main__":
-    main()  # pyright: ignore[reportCallIssue]
+    main()

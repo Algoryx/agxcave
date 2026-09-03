@@ -1,3 +1,5 @@
+from typing import Any, cast
+
 import numpy as np
 from lerobot.datasets import LeRobotDataset
 
@@ -80,7 +82,8 @@ def test_parallel_append_preserves_existing_episode_indices(tmp_path):
     assert all(actual is original for actual, original in zip(worker_datasets, original_worker_datasets, strict=True))
     assert merged.root == output_root
     assert merged.num_episodes == 4
-    actions_by_episode = {
-        int(merged[index]["episode_index"]): float(merged[index]["action"].item()) for index in range(len(merged))
-    }
+    actions_by_episode = {}
+    for index in range(len(merged)):
+        frame = cast(dict[str, Any], merged[index])
+        actions_by_episode[int(frame["episode_index"])] = float(frame["action"].item())
     assert actions_by_episode == {0: 10.0, 1: 11.0, 2: 20.0, 3: 21.0}

@@ -2,10 +2,12 @@ import logging
 import threading
 from queue import Queue
 from types import SimpleNamespace
+from typing import cast
 
 import torch
 from lerobot.async_inference.helpers import TimedAction, TimedObservation
 
+from agxcave.agxrl.lerobot.agxcave_robot import AgxCaveRobot
 from agxcave.agxrl.lerobot.async_inference import (
     AgxCaveRobotClient,
     _episode_index,
@@ -56,7 +58,7 @@ def test_prepare_raw_observation_preserves_grouped_vector_features():
 
 def test_async_client_discards_actions_from_previous_episode():
     client = object.__new__(AgxCaveRobotClient)
-    client.robot = SimpleNamespace(episode_index=1)
+    client.robot = cast(AgxCaveRobot, SimpleNamespace(episode_index=1))
     client.action_queue = Queue()
     client.action_queue_lock = threading.Lock()
     client.latest_action = -1
@@ -82,7 +84,7 @@ def test_async_client_resets_environment_and_clears_queue_at_episode_boundary():
         reset=lambda seed: reset_seeds.append(seed),
     )
     client = object.__new__(AgxCaveRobotClient)
-    client.robot = robot
+    client.robot = cast(AgxCaveRobot, robot)
     client.action_queue = Queue()
     client.action_queue.put(object())
     client.action_queue_lock = threading.Lock()

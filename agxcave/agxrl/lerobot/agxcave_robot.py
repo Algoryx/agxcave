@@ -3,13 +3,14 @@ from __future__ import annotations
 import logging
 from dataclasses import dataclass
 from pathlib import Path
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Any, cast
 
 import numpy as np
 from lerobot.datasets.lerobot_dataset import LeRobotDatasetMetadata
 from lerobot.robots.config import RobotConfig
 from lerobot.robots.robot import Robot
 
+from agxcave.agxenvs import ManagerBasedEnv
 from agxcave.agxrl.lerobot.dataset_utils import prepare_obs_for_lerobot
 
 if TYPE_CHECKING:
@@ -87,7 +88,12 @@ class AgxCaveRobot(Robot):
     def _configure_video_capture(self) -> None:
         if not self.config.capture_eval_video or self._env is None:
             return
-        app = self.env.unwrapped.app  # type: ignore
+        app = cast(ManagerBasedEnv, self.env.unwrapped).app
+        if app is None:
+            raise RuntimeError(
+                "Cannot capture evaluation video because no AGX OSG application is available. "
+                "Enable rendering or set capture_eval_video=False."
+            )
         app.setupVideoCaptureRenderTotexture()
         app.setAllowWindowResizing(False)
         self._video_capture = app.getVideoServerCapture()

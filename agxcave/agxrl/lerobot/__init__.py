@@ -2,25 +2,10 @@
 
 """LeRobot integration utilities for AGX Cave environments."""
 
+from .dataset_utils import get_features_from_env
+from .collectors import LeRobotCollector
+
 __all__ = [
-    "AgxCaveRobot",  # type: ignore
-    "AgxCaveRobotConfig",  # type: ignore
-    "LeRobotCollector",  # type: ignore
-    "get_features_from_env",  # type: ignore
+    "get_features_from_env",
+    "LeRobotCollector",
 ]
-
-
-def __getattr__(name: str):
-    if name == "get_features_from_env":
-        from .dataset_utils import get_features_from_env
-
-        return get_features_from_env
-    if name == "LeRobotCollector":
-        from .collectors import LeRobotCollector
-
-        return LeRobotCollector
-    if name in {"AgxCaveRobot", "AgxCaveRobotConfig"}:
-        from .agxcave_robot import AgxCaveRobot, AgxCaveRobotConfig
-
-        return {"AgxCaveRobot": AgxCaveRobot, "AgxCaveRobotConfig": AgxCaveRobotConfig}[name]
-    raise AttributeError(f"module {__name__!r} has no attribute {name!r}")

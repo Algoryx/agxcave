@@ -6,10 +6,12 @@ import argparse
 import logging
 import threading
 from pathlib import Path
+from typing import cast
 
 import hydra
 from lerobot.async_inference.configs import RobotClientConfig
 from lerobot.async_inference.helpers import visualize_action_queue_size
+from lerobot.configs import PolicyFeature
 from lerobot.datasets.lerobot_dataset import LeRobotDatasetMetadata
 
 from agxcave.agxrl.lerobot.agxcave_robot import AgxCaveRobotConfig
@@ -124,7 +126,10 @@ def main(cfg) -> None:
     )
 
     client = AgxCaveRobotClient(client_cfg)
-    client.policy_config.lerobot_features = client.robot.features  # type: ignore
+    client.policy_config.lerobot_features = cast(
+        dict[str, PolicyFeature],
+        client.robot.features,
+    )
     client.action_chunk_size = client_cfg.actions_per_chunk
     if not client.start():
         raise RuntimeError(f"Failed to connect to policy server at {args_cli.server_address}")
@@ -144,4 +149,4 @@ def main(cfg) -> None:
 
 
 if __name__ == "__main__":
-    main()  # pyright: ignore[reportCallIssue]
+    main()
