@@ -4,8 +4,7 @@ from __future__ import annotations
 
 import logging
 import os
-from collections.abc import Callable
-from typing import Any
+from typing import TYPE_CHECKING, Any, Callable, cast
 
 import gymnasium as gym
 import numpy as np
@@ -17,6 +16,9 @@ from agxcave.agxenvs.managers.action_manager import ActionManager
 from agxcave.agxenvs.managers.observation_manager import ObservationManager
 from agxcave.agxenvs.utils.parse_cfg import parse_env_cfg
 from agxcave.agxrl.sb3.wrappers import EpisodeStatsWrapper
+
+if TYPE_CHECKING:
+    from agxcave.agxenvs import ManagerBasedEnv
 
 logger = logging.getLogger(__name__)
 
@@ -165,7 +167,7 @@ def build_policy_action_fn(
             "--policy-task."
         )
 
-    policy_obs_manager = ObservationManager(policy_cfg.observations, base_env.unwrapped)
+    policy_obs_manager = ObservationManager(policy_cfg.observations, cast(ManagerBasedEnv, base_env.unwrapped))
     policy_obs_wrapper = _PolicyObsWrapper(base_env, policy_obs_manager)
 
     model, vec_normalize = load_sb3_policy_model(

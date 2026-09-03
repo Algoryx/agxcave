@@ -3,6 +3,7 @@ import shutil
 import sys
 from dataclasses import fields
 from pathlib import Path
+from typing import Any, cast
 
 import hydra
 import torch
@@ -23,6 +24,14 @@ from omegaconf import OmegaConf
 logger = logging.getLogger(__name__)
 
 WRAPPER_CONFIG_KEYS = {"run_dir", "on_exist", "device", "log_level", "dataset_root", "dataset_id", "resume_from"}
+
+
+def _as_kwargs(value: object, name: str) -> dict[str, Any]:
+    if OmegaConf.is_config(value):
+        value = OmegaConf.to_container(value, resolve=True)
+    if not isinstance(value, dict) or not all(isinstance(key, str) for key in value):
+        raise TypeError(f"{name} must be a mapping with string keys.")
+    return cast(dict[str, Any], value)
 
 
 def resolve_lerobot_output_dir(cfg) -> Path | None:
@@ -54,58 +63,55 @@ def make_lerobot_optimizer_config(cfg) -> OptimizerConfig | None:
     if cfg is None:
         return None
 
-    data = OmegaConf.to_container(cfg, resolve=True)
-    assert type(data) is dict
-    optimizer_type = data.pop("type", data.pop("optimizer", None))
+    data = _as_kwargs(OmegaConf.to_container(cfg, resolve=True), "Optimizer configuration")
 
+    optimizer_type = data.pop("type", data.pop("optimizer", None))
     if optimizer_type in (None, "policy"):
         return None
-
     optimizer_cls = OptimizerConfig.get_choice_class(optimizer_type)
-    return optimizer_cls(**data)  # type: ignore
+    return optimizer_cls(**data)
 
 
 def make_lerobot_scheduler_config(cfg) -> LRSchedulerConfig | None:
     if cfg is None:
         return None
 
-    data = OmegaConf.to_container(cfg, resolve=True)
-    assert type(data) is dict
+    data = _as_kwargs(OmegaConf.to_container(cfg, resolve=True), "Scheduler configuration")
 
     scheduler_type = data.pop("type", data.pop("scheduler", None))
     if scheduler_type in (None, "policy"):
         return None
 
     scheduler_cls = LRSchedulerConfig.get_choice_class(scheduler_type)
-    return scheduler_cls(**data)  # type: ignore
+    return scheduler_cls(**data)
 
 
 def make_lerobot_image_transforms_config(cfg) -> ImageTransformsConfig:
     if cfg is None:
         return ImageTransformsConfig()
 
-    data = OmegaConf.to_container(cfg, resolve=True) if OmegaConf.is_config(cfg) else dict(cfg)
-    assert type(data) is dict
+    data = _as_kwargs(
+        OmegaConf.to_container(cfg, resolve=True) if OmegaConf.is_config(cfg) else dict(cfg),
+        "Image transform configuration",
+    )
 
     if "tfs" in data and data["tfs"] is not None:
         tfs = data["tfs"]
-        assert type(tfs) is dict
         data["tfs"] = {
             name: transform_cfg
             if isinstance(transform_cfg, ImageTransformConfig)
-            else ImageTransformConfig(**transform_cfg)
+            else ImageTransformConfig(**_as_kwargs(transform_cfg, f"Transform {name!r}"))
             for name, transform_cfg in tfs.items()
         }
 
-    return ImageTransformsConfig(**data)  # type: ignore
+    return ImageTransformsConfig(**data)
 
 
 def make_lerobot_dataset_config(cfg, dataset_id, dataset_root) -> DatasetConfig:
     if cfg is None:
         return DatasetConfig(repo_id=dataset_id, root=str(dataset_root))
 
-    data = OmegaConf.to_container(cfg, resolve=True)
-    assert type(data) is dict
+    data = _as_kwargs(OmegaConf.to_container(cfg, resolve=True), "Dataset configuration")
 
     image_transforms_config = data.pop("image_transforms", None)
     image_transforms = make_lerobot_image_transforms_config(image_transforms_config)
@@ -117,7 +123,7 @@ def make_lerobot_dataset_config(cfg, dataset_id, dataset_root) -> DatasetConfig:
         repo_id=dataset_id,
         root=str(dataset_root),
         image_transforms=image_transforms,
-        **data,  # type: ignore
+        **data,
     )
 
 
@@ -136,8 +142,7 @@ def make_lerobot_policy_features(cfg, features: dict[str, PolicyFeature]) -> dic
 
 
 def make_lerobot_policy_config(cfg, input_features, output_features, device) -> PreTrainedConfig:
-    data = OmegaConf.to_container(cfg, resolve=True)
-    assert type(data) is dict
+    data = _as_kwargs(OmegaConf.to_container(cfg, resolve=True), "Policy configuration")
 
     has_custom_input_features = "input_features" in data
     has_custom_output_features = "output_features" in data
@@ -168,7 +173,7 @@ def make_lerobot_policy_config(cfg, input_features, output_features, device) -> 
         input_features=input_features,
         output_features=output_features,
         device=device.type,
-        **data,  # type: ignore
+        **data,
     )
 
 
@@ -225,15 +230,18 @@ def make_lerobot_train_pipeline_config(cfg, resume=False) -> tuple[TrainPipeline
         "resume": resume,
         "optimizer": optimizer_cfg,
         "scheduler": scheduler_cfg,
-        "peft": PeftConfig(**cfg.peft) if cfg.get("peft") else None,
-        "eval": EvalConfig(**(cfg.get("eval") or {})),
-        "wandb": WandBConfig(**(cfg.get("wandb") or {})),
-        "sample_weighting": SampleWeightingConfig(**cfg.sample_weighting) if cfg.get("sample_weighting") else None,
+        "peft": PeftConfig(**_as_kwargs(cfg.peft, "PEFT configuration")) if cfg.get("peft") else None,
+        "eval": EvalConfig(**_as_kwargs(cfg.get("eval") or {}, "Evaluation configuration")),
+        "wandb": WandBConfig(**_as_kwargs(cfg.get("wandb") or {}, "Weights & Biases configuration")),
+        "sample_weighting": (
+            SampleWeightingConfig(**_as_kwargs(cfg.sample_weighting, "Sample weighting configuration"))
+            if cfg.get("sample_weighting")
+            else None
+        ),
     }
 
     train_pipeline_config_names = {field.name for field in fields(TrainPipelineConfig) if field.init}
-    cfg_data = OmegaConf.to_container(cfg, resolve=True)
-    assert type(cfg_data) is dict
+    cfg_data = _as_kwargs(OmegaConf.to_container(cfg, resolve=True), "Training configuration")
     excluded_keys = WRAPPER_CONFIG_KEYS | set(explicit_kwargs)
     train_pipeline_kwargs = {
         key: value for key, value in cfg_data.items() if key in train_pipeline_config_names and key not in excluded_keys
@@ -264,4 +272,4 @@ def main(cfg) -> None:
 
 
 if __name__ == "__main__":
-    main()  # pyright: ignore[reportCallIssue]
+    main()

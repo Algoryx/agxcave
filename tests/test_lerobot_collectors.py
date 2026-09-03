@@ -1,5 +1,9 @@
+from typing import cast
+
+import gymnasium as gym
 import numpy as np
 import torch
+from lerobot.datasets.lerobot_dataset import LeRobotDataset
 
 from agxcave.agxrl.lerobot.collectors import LeRobotCollector
 
@@ -63,8 +67,8 @@ def test_collect_episode_records_observation_before_action_step():
     env = FakeEnv()
     dataset = FakeDataset()
     collector = LeRobotCollector(
-        env,
-        dataset,
+        cast(gym.Env, env),
+        cast(LeRobotDataset, dataset),
         FEATURES,
         task_name="lift cube",
         control="policy",

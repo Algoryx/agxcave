@@ -13,6 +13,7 @@ from omegaconf import OmegaConf
 def load_train_lerobot_module():
     script_path = Path(__file__).resolve().parents[1] / "scripts" / "imitation_learning" / "train_lerobot.py"
     spec = importlib.util.spec_from_file_location("train_lerobot", script_path)
+    assert spec is not None
     module = importlib.util.module_from_spec(spec)
     assert spec.loader is not None
     spec.loader.exec_module(module)
@@ -132,6 +133,7 @@ def test_make_lerobot_train_pipeline_config_with_missing_optional_sections(monke
     assert train_cfg.output_dir == output_dir / "train"
     assert train_cfg.dataset.repo_id == "agx/test"
     assert train_cfg.dataset.root == str(tmp_path / "datasets" / "agx" / "test")
+    assert train_cfg.policy is not None
     assert train_cfg.policy.type == "groot"
     assert train_cfg.policy.device == "cpu"
     assert train_cfg.optimizer is not None
