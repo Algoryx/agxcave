@@ -26,3 +26,15 @@ gym.register(
         # "teleoperation_cfg_entry_point": f"{BASE}.task_space_teleoperation_cfg",
     },
 )
+
+gym.register(
+    id=agxcave_task_id("Wara-Cube-Pick-Policy", version=0),
+    entry_point="agxcave.agxenvs:ManagerBasedEnv",
+    disable_env_checker=True,
+    kwargs={
+        "env_cfg_entry_point": f"{BASE}.cube_lift_cfg:WaraCubeLiftEnvSimpleEnvCfg",
+        "teleoperation_cfg_entry_point": f"{BASE}.joint_space_teleoperation_cfg",
+        "sb3_cfg_entry_point": f"{BASE}.agents:sb3_ppo_cfg.yaml",
+    },
+)
+
