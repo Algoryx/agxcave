@@ -1,5 +1,6 @@
 import os
 from types import SimpleNamespace
+from typing import cast
 
 import numpy as np
 import pytest
@@ -9,6 +10,8 @@ if "AGX_DIR" not in os.environ:
         "AGX Dynamics environment is not sourced; set AGX_DIR before running AgxCaveRobot tests.",
         allow_module_level=True,
     )
+
+import gymnasium as gym
 
 from agxcave.agxrl.lerobot import agxcave_robot
 
@@ -97,10 +100,10 @@ def test_send_action_exposes_episode_end_without_resetting_environment():
     env = FakeEnv()
     robot = object.__new__(agxcave_robot.AgxCaveRobot)
     robot._is_connected = True
-    robot._env = env
+    robot._env = cast(gym.Env, env)
     robot._episode_index = 0
     robot.action_names = ["action"]
-    robot.config = SimpleNamespace(seed=10)
+    robot.config = cast(agxcave_robot.AgxCaveRobotConfig, SimpleNamespace(seed=10))
 
     robot.send_action({"action": 0.25})
 

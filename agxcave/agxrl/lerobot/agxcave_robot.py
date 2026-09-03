@@ -3,19 +3,18 @@ from __future__ import annotations
 import logging
 from dataclasses import dataclass
 from pathlib import Path
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Any, cast
 
 import numpy as np
 from lerobot.datasets.lerobot_dataset import LeRobotDatasetMetadata
 from lerobot.robots.config import RobotConfig
 from lerobot.robots.robot import Robot
 
+from agxcave.agxenvs import ManagerBasedEnv
 from agxcave.agxrl.lerobot.dataset_utils import prepare_obs_for_lerobot
 
 if TYPE_CHECKING:
     import gymnasium as gym
-
-    from agxcave.agxenvs.assets.articulation import Articulation
 
 logger = logging.getLogger(__name__)
 
@@ -34,7 +33,6 @@ class AgxCaveRobotConfig(RobotConfig):
     task: str
     dataset_id: str
     dataset_root: str = "datasets"
-    asset_name: str = "robot"
     seed: int = 0
     max_steps: int | None = None
     agx_args: list[str] | None = None
@@ -74,7 +72,6 @@ class AgxCaveRobot(Robot):
         self.action_names = self._select_action_names(valid_output_keys)
 
         self._env = None
-        self._robot = None
 
     def _select_features(self, feature_keys: list[str]) -> dict[str, dict]:
         unknown = [key for key in feature_keys if key not in self.meta.features]
@@ -91,7 +88,12 @@ class AgxCaveRobot(Robot):
     def _configure_video_capture(self) -> None:
         if not self.config.capture_eval_video or self._env is None:
             return
-        app = self.env.unwrapped.app  # type: ignore
+        app = cast(ManagerBasedEnv, self.env.unwrapped).app
+        if app is None:
+            raise RuntimeError(
+                "Cannot capture evaluation video because no AGX OSG application is available. "
+                "Enable rendering or set capture_eval_video=False."
+            )
         app.setupVideoCaptureRenderTotexture()
         app.setAllowWindowResizing(False)
         self._video_capture = app.getVideoServerCapture()
@@ -143,15 +145,6 @@ class AgxCaveRobot(Robot):
         if self._env is None:
             raise ValueError("AgxCaveRobot is not connected.")
         return self._env
-
-    @property
-    def robot(self) -> Articulation:
-        if self._robot is None:
-            robot = self.env.unwrapped.scene.get_asset(self.config.asset_name)  # type: ignore
-            if robot is None:
-                raise ValueError(f"Asset {self.config.asset_name!r} was not found.")
-            self._robot = robot
-        return self._robot
 
     def connect(self, calibrate: bool = True) -> None:
         """Start AgxCave task in simulation."""

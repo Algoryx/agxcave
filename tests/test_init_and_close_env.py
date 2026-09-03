@@ -13,9 +13,9 @@ except Exception as exc:
         "Install AGX and ensure the environment is configured."
     ) from exc
 
-AGXCAVE_ENV_IDS = sorted(get_registered_task_ids())
+AGXCAVE_TASK_IDS = sorted(get_registered_task_ids())
 
-if not AGXCAVE_ENV_IDS:
+if not AGXCAVE_TASK_IDS:
     pytest.skip("No AgxCave environments registered.", allow_module_level=True)
 
 
@@ -42,11 +42,11 @@ if sys.platform == "darwin":
     ]
 
 
-@pytest.mark.parametrize("env_id", AGXCAVE_ENV_IDS)
-def test_init_and_close_env_smoke(env_id):
+@pytest.mark.parametrize("task_id", AGXCAVE_TASK_IDS)
+def test_init_and_close_env_smoke(task_id):
     try:
-        cfg = parse_env_cfg(env_id, headless=True, render_interval=0)
-        env = gym.make(env_id, cfg=cfg)
+        env_cfg = parse_env_cfg(task_id, headless=True, render_interval=0)
+        env = gym.make(task_id, cfg=env_cfg)
     except Exception:
         _cleanup_simulation_context()
         raise

@@ -6,9 +6,15 @@ from queue import Queue
 from typing import Any
 
 import torch
+from lerobot.async_inference.helpers import (
+    TimedAction,
+    TimedObservation,
+)
 from lerobot.async_inference.robot_client import RobotClient
 from lerobot.configs import PolicyFeature
 from lerobot.utils.constants import OBS_IMAGES, OBS_STR
+
+from .agxcave_robot import AgxCaveRobot
 
 _EPISODE_INDEX_ATTR = "_agxcave_episode_index"
 
@@ -39,6 +45,8 @@ def _reset_server_policy_for_episode(server: Any, observation: Any) -> int:
 
 class AgxCaveRobotClient(RobotClient):
     """LeRobot client that keeps action chunks isolated between AGXCave episodes."""
+
+    robot: AgxCaveRobot
 
     def send_observation(self, obs) -> bool:
         _mark_episode(obs, self.robot.episode_index)
@@ -76,7 +84,7 @@ def prepare_raw_observation(
     robot_obs: dict[str, Any],
     lerobot_features: dict[str, dict],
     policy_image_features: dict[str, PolicyFeature],
-) -> dict[str, Any]:
+) -> dict[str, torch.Tensor]:
     """Matches keys from the raw robot_obs dict to the keys expected by a given policy (passed as
     policy_image_features)."""
     from lerobot.async_inference.helpers import (
@@ -96,10 +104,13 @@ def prepare_raw_observation(
 
     # Turns the image features to (C, H, W) with H, W matching the policy image features.
     # This reduces the resolution of the images
-    image_dict = {
-        key: resize_robot_observation_image(torch.tensor(lerobot_obs[key]), policy_image_features[key].shape)  # type: ignore
-        for key in image_keys
-    }
+    image_dict = {}
+    for key in image_keys:
+        shape = policy_image_features[key].shape
+        if len(shape) != 3:
+            raise ValueError(f"Expected a 3D image shape, got {shape}")
+        resize_dims = (shape[0], shape[1], shape[2])
+        image_dict[key] = resize_robot_observation_image(torch.tensor(lerobot_obs[key]), resize_dims)
 
     # PATCH: Instead of extracting only 'observation.state', extract all remaining observations
     non_image_dict = {}
@@ -134,10 +145,13 @@ def patch_lerobot_async_episode_lifecycle() -> None:
 
     original_predict_action_chunk = PolicyServer._predict_action_chunk
 
-    def predict_action_chunk(server, observation):
-        episode_index = _reset_server_policy_for_episode(server, observation)
-        actions = original_predict_action_chunk(server, observation)
+    def predict_action_chunk(
+        self: PolicyServer,
+        observation_t: TimedObservation,
+    ) -> list[TimedAction]:
+        episode_index = _reset_server_policy_for_episode(self, observation_t)
+        actions = original_predict_action_chunk(self, observation_t)
         return [_mark_episode(action, episode_index) for action in actions]
 
-    predict_action_chunk._agxcave_episode_patch = True  # type: ignore[attr-defined]
+    setattr(predict_action_chunk, "_agxcave_episode_patch", True)
     PolicyServer._predict_action_chunk = predict_action_chunk

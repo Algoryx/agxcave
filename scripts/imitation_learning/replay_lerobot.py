@@ -157,7 +157,7 @@ def main() -> None:
     dataset = LeRobotDataset(repo_id=args.dataset_id, root=str(ds_root), episodes=args.episodes)
     task = args.task if args.task is not None else dataset.meta.info.get("robot_type")
     if not isinstance(task, str):
-        raise ValueError("Task must be provided with --task or stored as string metadata field 'robot_type'.")
+        raise TypeError("Task must be provided with --task or stored as string metadata field 'robot_type'.")
 
     features = dataset.meta.features
     action_features = get_action_feature_keys(features)

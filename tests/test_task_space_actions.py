@@ -69,17 +69,23 @@ _TEST_VIEWER_CFG = ViewerCfg(
 
 
 @pytest.fixture()
-def panda_action_env(sim_ctx) -> ManagerBasedEnv:
+def panda_action_env(sim_ctx) -> Generator[ManagerBasedEnv, None, None]:
     scene = InteractiveScene(cfg=_SceneCfg(), sim_ctx=sim_ctx)
     scene.reset()
-    return cast(ManagerBasedEnv, _Env(scene=scene))
+    try:
+        yield cast(ManagerBasedEnv, _Env(scene=scene))
+    finally:
+        scene.close()
 
 
 @pytest.fixture()
-def multi_chain_panda_action_env(sim_ctx) -> ManagerBasedEnv:
+def multi_chain_panda_action_env(sim_ctx) -> Generator[ManagerBasedEnv, None, None]:
     scene = InteractiveScene(cfg=_MultiChainSceneCfg(), sim_ctx=sim_ctx)
     scene.reset()
-    return cast(ManagerBasedEnv, _Env(scene=scene))
+    try:
+        yield cast(ManagerBasedEnv, _Env(scene=scene))
+    finally:
+        scene.close()
 
 
 @pytest.fixture()
@@ -95,6 +101,9 @@ def panda_action_runtime_env(request) -> Generator[ManagerBasedEnv, None, None]:
     try:
         yield cast(ManagerBasedEnv, _RuntimeEnv(scene=scene, sim_ctx=sim_ctx, render=render, viewer=viewer))
     finally:
+        if viewer is not None:
+            viewer.close()
+        scene.close()
         sim_ctx.close()
 
 

@@ -7,7 +7,7 @@ authors = [
     { name = "Viktor Wiberg", email = "viktor.wiberg@algoryx.com" },
 ]
 readme = "README.md"
-requires-python = ">=3.12"
+requires-python = ">=3.10"
 dependencies = [
     "gymnasium>=1.1.1",
     "numpy>=1.24.4",
@@ -32,7 +32,7 @@ learn = [
     "tensorboard>=2.9.1",
     "tqdm>=4.67.1",
     "safe-rl-lib @ git+https://github.com/karamdaaboul/safe_rl.git",
-    "lerobot[groot,async,dataset,diffusion,eo1,hilserl,molmoact2,multi_task_dit,peft,pi,robometer,sarm,smolvla,topreward,viz,vla_jepa,wallx,xvla]==0.6.1",
+    "lerobot[groot,async,dataset,diffusion,eo1,hilserl,molmoact2,multi_task_dit,peft,pi,robometer,sarm,smolvla,topreward,viz,vla_jepa,wallx,xvla]==0.6.1; python_version >= '3.12'",
     "wandb",
 ]
 

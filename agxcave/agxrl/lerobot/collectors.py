@@ -8,7 +8,7 @@ from __future__ import annotations
 
 import logging
 from collections.abc import Callable
-from typing import TYPE_CHECKING, Any, Literal, Self
+from typing import TYPE_CHECKING, Any, Literal
 
 import gymnasium as gym
 import numpy as np
@@ -95,7 +95,7 @@ class LeRobotCollector:
             action_cmd = self._propose_action(obs, info, env_steps)
 
             # Let env step and if the proposed action is None teleop is in control
-            obs_new, _reward, done, truncated, info = self.env.step(action_cmd)
+            obs_new, _, done, truncated, info = self.env.step(action_cmd)
 
             # Since no observations are being updated in ManagerBasedEnv when action is None, do it manually
             if action_cmd is None and info.get("teleop_override") == 0:
@@ -184,6 +184,7 @@ class LeRobotCollector:
         finally:
             self.dataset.finalize()
 
+    def __enter__(self) -> Self:
     def __enter__(self) -> Self:
         return self
 

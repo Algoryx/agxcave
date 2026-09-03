@@ -12,4 +12,4 @@ from agxcave.agxrl.lerobot.async_inference import (
 if __name__ == "__main__":
     patch_lerobot_async_observation_conversion()
     patch_lerobot_async_episode_lifecycle()
-    serve()  # type: ignore
+    serve()  # type: ignore[call-arg]
