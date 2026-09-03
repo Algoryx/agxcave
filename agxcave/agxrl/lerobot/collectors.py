@@ -82,7 +82,7 @@ class LeRobotCollector:
 
     def collect_episode(self) -> int:
         """
-        Collect a single teleoperated episode.
+        Collect a single episode.
         Returns the number of frames recorded.
         """
         obs, info = self.env.reset()
