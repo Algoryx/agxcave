@@ -93,5 +93,5 @@ GOFA_SCHUNK_EGU_60_CFG = make_gofa_with_gripper_cfg(
     tool_joint_name="tool.finger_joint_1",
     end_body="tool.gripper_house",
     ee_frame_name="tool.gripper_house.ee_frame",
-    tool_default_position=0.0,
+    tool_default_position=0.06,
 )

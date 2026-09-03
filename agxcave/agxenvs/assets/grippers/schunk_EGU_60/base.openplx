@@ -4,7 +4,7 @@ SchunkEGU60 is Schunk_EGU_60:
 	with DisableCollisions
 	with CoupledFingers
 	with ContactMaterials
-
+	gripper_house.inertia.mass: 2.77	# From datasheet
 
 trait SchunkEGU60PrismaticJoints:
 	finger_joint_1 is Robotics.Joints.PrismaticJoint:
@@ -12,14 +12,17 @@ trait SchunkEGU60PrismaticJoints:
 		mate: track_joint_1
 		range:
 			start: 0.0
-			end: 0.03
+			end: 0.06
+		actuator:
+            min_effort: -325	# 650 N max gripping force according to datasheet
+            max_effort: 325
 
 	finger_joint_2 is Robotics.Joints.PrismaticJoint:
 		links: []
 		mate: track_joint_2
 		range:
 			start: 0.0
-			end: 0.03
+			end: 0.06
 
 
 trait BaseConnector:

@@ -420,6 +420,6 @@ class WaraTaskSpaceActionEnv(WaraBasicEnvCfg):
         self.actions.gripper_action = BinaryJointPositionActionCfg(
             asset_name="robot",
             joint_names=(FINGER_JOINT_NAME,),
-            open_command={FINGER_JOINT_NAME: -0.02},
+            open_command={FINGER_JOINT_NAME: 0.06},
             close_command={FINGER_JOINT_NAME: 0.0},
         )
