@@ -59,8 +59,7 @@ class Articulation(AssetBase):
 
         # Load OpenPLX scene
         openplx_load = cfg.plx_cfg.class_type(cfg.plx_cfg)
-        self._openplx_result = openplx_load.openplx_result
-        self._assembly = openplx_load.assembly
+        self._openplx_result, self._assembly = openplx_load.load()
 
         # Joint interface handles all the actuated joints and their signals
         self.joint_interface = JointInterface(self)

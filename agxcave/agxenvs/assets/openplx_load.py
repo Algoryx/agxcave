@@ -13,15 +13,6 @@ if TYPE_CHECKING:
 class OpenPLXLoad:
     def __init__(self, cfg: OpenPLXLoadCfg) -> None:
         self.cfg = cfg
-        self._openplx_result, self._assembly = self._load_assembly()
-
-    @property
-    def openplx_result(self) -> agxOpenPLX.LoadResult:
-        return self._openplx_result
-
-    @property
-    def assembly(self) -> agxSDK.Assembly:
-        return self._assembly
 
     def _build_options(self) -> agxOpenPLX.OptParams:
         return (
@@ -30,7 +21,7 @@ class OpenPLXLoad:
             .withBundlePaths(tuple(str(path) for path in self.cfg.additional_bundle_paths))
         )
 
-    def _load_assembly(self) -> tuple[agxOpenPLX.LoadResult, agxSDK.Assembly]:
+    def load(self) -> tuple[agxOpenPLX.LoadResult, agxSDK.Assembly]:
         options = self._build_options()
         result = application().loadOpenPlxFile(str(self.cfg.model_path), root(), options)
         return result, result.assembly().get()
