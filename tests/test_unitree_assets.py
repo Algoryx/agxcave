@@ -45,7 +45,7 @@ def test_unitree_articulations_load(cfg):
         robot_cfg = cfg.copy()
         robot = robot_cfg.class_type(robot_cfg)
 
-        assert robot.cfg.model_name == robot_cfg.model_name
+        assert robot.model_name == robot_cfg.plx_cfg.model_name
         assert robot.get_rigid_body(robot_cfg.reference_body_name) is not None
     finally:
         if robot is not None:
