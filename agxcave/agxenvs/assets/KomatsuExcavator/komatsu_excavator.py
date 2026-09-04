@@ -76,7 +76,7 @@ class KomatsuExcavator(Articulation):
         return super().set_joint_velocity_target(target)
 
     def _needs_kinematic_mapping(self) -> bool:
-        return self.cfg.model_name == "PrismaticVelocityExcavator" and self.cfg.use_kinematic_mapping
+        return self.model_name == "PrismaticVelocityExcavator" and self.cfg.use_kinematic_mapping
 
     @cached_property
     def _kinematics_map(self) -> dict[str, Kinematics]:
@@ -292,7 +292,7 @@ def create_track_friction_model(
     if not isinstance(asset, KomatsuExcavator):
         raise TypeError(f"Expected KomatsuExcavator, got {type(asset).__name__}")
 
-    body = asset.assembly.getRigidBody(f"{asset.cfg.model_name}.{ref_body_name}")
+    body = asset.assembly.getRigidBody(f"{asset.model_name}.{ref_body_name}")
     if body is None:
         raise RuntimeError(f"Rigid body {ref_body_name!r} not found on {asset_name!r}")
 

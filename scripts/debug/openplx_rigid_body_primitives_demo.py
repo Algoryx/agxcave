@@ -8,6 +8,7 @@ import agxOSG
 from agxPythonModules.utils.environment import init_app, root
 
 from agxcave.agxenvs.assets import BoxRigidBodyCfg, OpenPlxRigidBodyCfg
+from agxcave.agxenvs.assets.openplx_load_cfg import OpenPLXLoadCfg
 
 
 OPENPLX_TEST_DATA = Path(__file__).parents[2] / "tests/data/openplx"
@@ -34,8 +35,11 @@ def build_scene() -> None:
     for name, filename, model_name, body_name, position, color in assets:
         cfg = OpenPlxRigidBodyCfg(
             name=name,
-            openplx_file=OPENPLX_TEST_DATA / filename,
-            model_name=model_name,
+            plx_cfg=OpenPLXLoadCfg(
+                bundle_name="dummy_bundle",
+                model_name=model_name,
+                model_path=OPENPLX_TEST_DATA / filename,
+            ),
             body_name=body_name,
             material_name="OpenPlxTestMaterial",
             motion_control="dynamics",
