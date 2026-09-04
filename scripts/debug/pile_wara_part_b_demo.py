@@ -8,6 +8,7 @@ import agxOSG
 from agxPythonModules.utils.environment import init_app
 
 from agxcave.agxenvs.assets import BoxRigidBodyCfg, OpenPlxRigidBodyCfg, PileCfg
+from agxcave.agxenvs.assets.openplx_load_cfg import OpenPLXLoadCfg
 from agxcave.agxenvs.scene import SceneDecoratorCfg
 
 
@@ -33,8 +34,11 @@ def build_scene() -> None:
 
     part_b_cfg = OpenPlxRigidBodyCfg(
         name="part_b",
-        openplx_file=WARA_ASSETS / "part_b/part_b.openplx",
-        model_name="part_b",
+        plx_cfg=OpenPLXLoadCfg(
+            bundle_name="WARA",
+            model_path=WARA_ASSETS / "part_b/part_b.openplx",
+            model_name="part_b",
+        ),
         body_name="part_b",
         material_name="LoosePartsMaterial",
         motion_control="dynamics",
