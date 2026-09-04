@@ -49,5 +49,6 @@ class GoFaCubeLiftEnvCfg(LiftEnvCfg):
             close_command={"tool.joint_left_finger": 0.0},
         )
         self.commands.object_goal.frame_name = (
-            f"{GOFA_SCHUNK_EGPC_THIN_FINGER_PAD_CFG.model_name}.{GOFA_SCHUNK_EGPC_THIN_FINGER_PAD_CFG.ee_frame_name}"
+            f"{GOFA_SCHUNK_EGPC_THIN_FINGER_PAD_CFG.plx_cfg.model_name}."
+            f"{GOFA_SCHUNK_EGPC_THIN_FINGER_PAD_CFG.ee_frame_name}"
         )

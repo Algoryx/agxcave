@@ -5,6 +5,10 @@
   - Allow additional custom bundle paths when loading OpenPLX models.
   - Decouple the `Schunk_EGP_C` grippers from the GoFa bundle and move the model to the new `grippers` directory.
   - Fix teleoperation keyboard/joystick mappings having to be defined in identical order as actions
+  - Breaking: Refactor OpenPLX loading configuration.
+    - Replace `OpenplxCfg` with `OpenPLXLoadCfg` for general OpenPLX assets and `OpenPLXArticulationCfg` for articulated assets.
+    - Move `ArticulationCfg.model_name` to `ArticulationCfg.plx_cfg.model_name`.
+    - Move `OpenPlxRigidBodyCfg.model_name` to `OpenPlxRigidBodyCfg.plx_cfg.model_name`.
   - Fix memory leak when closing ManagerBasedEnv:s by introducing well-defined close callchain.
 
 0.1.18:

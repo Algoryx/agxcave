@@ -26,3 +26,4 @@ AGXCave Version | Recommended AGX Version
 - [Robotic arm tutorial](docs/tutorials/robotic_arm.md)
 - [Safe RL training guide](docs/safe_rl.md).
 - [Developer Guidelines](docs/developer_guidelines.md)
+- [Outline of AGXCave's high-level concepts and architecture](docs/architecture.md)
