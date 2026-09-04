@@ -20,6 +20,7 @@ from tqdm import tqdm
 
 from agxcave.agxenvs.mdp.actions.actions_cfg import (
     JointPositionActionCfg,
+    TaskSpaceActionCfg,
     TaskSpacePoseActionCfg,
 )
 from agxcave.agxenvs.utils.parse_cfg import parse_env_cfg
@@ -299,6 +300,21 @@ def _warn_if_target_task_is_missing(target_task: str | None, source_task: str, o
     )
 
 
+def _warn_if_source_action_is_relative(source_action_cfg, source_action_term: str, operation: str) -> None:
+    if operation not in {"ee_to_joint", "joint_to_ee"}:
+        return
+    if not isinstance(source_action_cfg, TaskSpaceActionCfg) or not source_action_cfg.use_relative_targets:
+        return
+
+    logger.warning(
+        "Source action term %r uses relative task-space targets, but %s expects absolute task-space actions. "
+        "The source actions will be interpreted as absolute targets during conversion. This is okay if the "
+        "action term was converted to absolute actions but the dataset metadata was not updated.",
+        source_action_term,
+        operation,
+    )
+
+
 def _parse_new_action_space_from_task(
     task_name: str,
     source_action_term: str,
@@ -506,6 +522,7 @@ def main() -> None:
 
     cfg = parse_env_cfg(agxcave_task, device="cpu", headless=True)
     source_action_cfg = getattr(cfg.actions, args.source_action_term, None)
+    _warn_if_source_action_is_relative(source_action_cfg, args.source_action_term, args.operation)
     converted_action_scale = args.converted_scale
     converted_action_offset = args.converted_offset
     if args.task_new_dataset is not None:
