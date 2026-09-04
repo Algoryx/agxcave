@@ -3,7 +3,7 @@ from pathlib import Path
 from agxcave.agxenvs import ManagerBasedEnvCfg
 from agxcave.agxenvs.assets import ArticulationCfg, OpenPlxRigidBodyCfg, RigidBodyCollectionCfg
 from agxcave.agxenvs.assets.GoFa.gofa import GOFA_DEFAULT_JOINT_POSITIONS, GOFA_SCHUNK_EGU_60_CFG
-from agxcave.agxenvs.assets.openplx_cfg import OpenPLXLoadCfg
+from agxcave.agxenvs.assets.openplx_load_cfg import OpenPLXLoadCfg
 from agxcave.agxenvs.assets.rigid_body_cfg import BoxRigidBodyCfg
 from agxcave.agxenvs.common import ViewerCfg
 from agxcave.agxenvs.managers import (
@@ -77,8 +77,8 @@ class WaraChallengeSceneCfg(InteractiveSceneCfg):
         plx_cfg=OpenPLXLoadCfg(
             bundle_name="WARA",
             model_path=wara_assets / "box_a_001/box_a_001.openplx",
+            model_name="box_a_001",
         ),
-        model_name="box_a_001",
         body_name="box_a_001",
         material_name="BoxMaterial",
         motion_control="dynamics",
@@ -89,8 +89,8 @@ class WaraChallengeSceneCfg(InteractiveSceneCfg):
         plx_cfg=OpenPLXLoadCfg(
             bundle_name="WARA",
             model_path=wara_assets / "box_a_001/box_a_001.openplx",
+            model_name="box_a_001",
         ),
-        model_name="box_a_001",
         body_name="box_a_001",
         material_name="BoxMaterial",
         motion_control="dynamics",
@@ -101,8 +101,8 @@ class WaraChallengeSceneCfg(InteractiveSceneCfg):
         plx_cfg=OpenPLXLoadCfg(
             bundle_name="WARA",
             model_path=wara_assets / "part_a.004/part_a.004.openplx",
+            model_name="part_a_004"
         ),
-        model_name="part_a_004",
         body_name="part_a_004",
         material_name="BoxMaterial",
         motion_control="dynamics",
@@ -117,8 +117,8 @@ class WaraChallengeSceneCfg(InteractiveSceneCfg):
                 plx_cfg=OpenPLXLoadCfg(
                     bundle_name="WARA",
                     model_path=wara_assets / "part_b.002/part_b.002.openplx",
+                    model_name="part_b_002",
                 ),
-                model_name="part_b_002",
                 body_name="part_b_002",
                 material_name="LoosePartsMaterial",
                 init_state=OpenPlxRigidBodyCfg.InitialStateCfg(pos=(0.46, 0.22, 0.08)),
@@ -127,8 +127,8 @@ class WaraChallengeSceneCfg(InteractiveSceneCfg):
                 plx_cfg=OpenPLXLoadCfg(
                     bundle_name="WARA",
                     model_path=wara_assets / "part_b.002/part_b.002.openplx",
+                    model_name="part_b_002",
                 ),
-                model_name="part_b_002",
                 body_name="part_b_002",
                 material_name="LoosePartsMaterial",
                 init_state=OpenPlxRigidBodyCfg.InitialStateCfg(pos=(0.54, 0.22, 0.08)),
@@ -137,8 +137,8 @@ class WaraChallengeSceneCfg(InteractiveSceneCfg):
                 plx_cfg=OpenPLXLoadCfg(
                     bundle_name="WARA",
                     model_path=wara_assets / "part_b.002/part_b.002.openplx",
+                    model_name="part_b_002",
                 ),
-                model_name="part_b_002",
                 body_name="part_b_002",
                 material_name="LoosePartsMaterial",
                 init_state=OpenPlxRigidBodyCfg.InitialStateCfg(pos=(0.50, 0.29, 0.11)),
@@ -205,7 +205,7 @@ class WaraChallengeSceneCfg(InteractiveSceneCfg):
     # ----- Cameras ------
     fixed_camera_behind = CameraSensorCfg(
         origin_type="body",
-        origin_name=f"{GOFA_SCHUNK_EGU_60_CFG.model_name}.{GOFA_SCHUNK_EGU_60_CFG.reference_body_name}",
+        origin_name=f"{GOFA_SCHUNK_EGU_60_CFG.plx_cfg.model_name}.{GOFA_SCHUNK_EGU_60_CFG.reference_body_name}",
         show_in_viewer=False,
         width=244,
         height=244,
@@ -220,7 +220,7 @@ class WaraChallengeSceneCfg(InteractiveSceneCfg):
 
     fixed_camera_front = CameraSensorCfg(
         origin_type="body",
-        origin_name=f"{GOFA_SCHUNK_EGU_60_CFG.model_name}.{GOFA_SCHUNK_EGU_60_CFG.reference_body_name}",
+        origin_name=f"{GOFA_SCHUNK_EGU_60_CFG.plx_cfg.model_name}.{GOFA_SCHUNK_EGU_60_CFG.reference_body_name}",
         show_in_viewer=False,
         width=244,
         height=244,
@@ -235,7 +235,7 @@ class WaraChallengeSceneCfg(InteractiveSceneCfg):
 
     wrist_mounted_camera = CameraSensorCfg(
         origin_type="observer",
-        origin_name=f"{GOFA_SCHUNK_EGU_60_CFG.model_name}.{GOFA_SCHUNK_EGU_60_CFG.ee_frame_name}",
+        origin_name=f"{GOFA_SCHUNK_EGU_60_CFG.plx_cfg.model_name}.{GOFA_SCHUNK_EGU_60_CFG.ee_frame_name}",
         show_in_viewer=True,
         width=244,
         height=244,
