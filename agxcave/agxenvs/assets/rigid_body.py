@@ -37,12 +37,6 @@ class RigidBody(AssetBase, ABC):
     _spawn_transform: agx.AffineMatrix4x4
 
     def __init__(self, cfg: RigidBodyCfg, *, clone_source: RigidBody | None = None) -> None:
-        """Construct a body, optionally cloning AGX geometry from ``clone_source``.
-
-        Subclasses receive their normal constructor call for both paths, so any
-        configuration-derived subclass state is initialized before AssetBase
-        starts the asset lifecycle.
-        """
         self._clone_source = clone_source
         super().__init__(cfg)
 
