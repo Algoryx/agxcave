@@ -6,6 +6,7 @@
   - Decouple the `Schunk_EGP_C` grippers from the GoFa bundle and move the model to the new `grippers` directory.
   - Fix teleoperation keyboard/joystick mappings having to be defined in identical order as actions
   - Fix memory leak when closing ManagerBasedEnv:s by introducing well-defined close callchain.
+  - Add LeRobot integration for imitation-learning workflows, including replay and updated dataset collection, and synchronous or asynchronous policy inference.
 
 0.1.18:
   - Updated to AGX 2.42.2.0
