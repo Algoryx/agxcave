@@ -3,7 +3,6 @@ from pathlib import Path
 from agxcave.agxenvs import ManagerBasedEnvCfg
 from agxcave.agxenvs.assets import ArticulationCfg
 from agxcave.agxenvs.assets.GoFa.gofa import GOFA_SCHUNK_EGU_60_CFG
-from agxcave.agxenvs.assets.openplx_cfg import OpenPLXLoadCfg
 from agxcave.agxenvs.assets.rigid_body_cfg import BoxRigidBodyCfg
 from agxcave.agxenvs.common import ViewerCfg
 from agxcave.agxenvs.managers import (
@@ -14,13 +13,11 @@ from agxcave.agxenvs.managers import (
     RewardTermCfg,
     TerminationTermCfg,
 )
-from agxcave.agxenvs.managers.action_manager import ActionTermCfg
 from agxcave.agxenvs.managers.scene_entity_cfg import SceneEntityCfg
 from agxcave.agxenvs.mdp import UniformPositionCommandCfg
 from agxcave.agxenvs.mdp.actions.actions_cfg import (
     BinaryJointPositionActionCfg,
     JointPositionActionCfg,
-    TaskSpacePoseActionCfg,
 )
 from agxcave.agxenvs.scene import InteractiveSceneCfg
 from agxcave.agxenvs.scene.materials.contact_material_cfg import (
@@ -39,8 +36,8 @@ from agxcave.agxtasks.manipulation.lift import mdp
 GRIPPER_CM_PARAMS = ContactMaterialParametersCfg(
     restitution=0.0,
     friction_coefficient=0.6,
-    damping=2 / 100,
-    youngs_modulus=3.0e10,
+    damping=2e-2,
+    youngs_modulus=5.0e9,
 )
 
 GOFA_ARM_JOINTS = (
@@ -99,7 +96,8 @@ class ObjectTableSceneCfg(InteractiveSceneCfg):
         parameters=ContactMaterialParametersCfg(
             restitution=0.0,
             friction_coefficient=1.0,
-            damping=2 / 100,
+            damping=2e-2,
+            youngs_modulus=5.0e9,
         ),
         friction_model=FrictionModelCfg(),
     )
