@@ -22,20 +22,18 @@ class Pile(RigidBodyCollection):
 
     def _initialize_impl(self) -> None:
         self.cfg.validate()
-        # The first object is created normally and becomes the clone prototype
-        self._prototype = None
         # RigidBodyCollection constructs assets from these object configs
         self.cfg.rigid_bodies = self._build_object_cfgs()
         # The parent creates the bodies by calling _create_asset for each cfg
         super()._initialize_impl()
 
-    def _create_asset(self, cfg: RigidBodyCfg) -> RigidBody:
-        """Create the first object normally and clone the remaining objects."""
-        if self._prototype is None:
-            self._prototype = super()._create_asset(cfg)
-            return self._prototype
-        # Avoid repeatedly loading identical geometry, especially from OpenPLX.
-        return self._prototype.clone(cfg)
+    # def _create_asset(self, cfg: RigidBodyCfg) -> RigidBody:
+    #     """Create the first object normally and clone the remaining objects."""
+    #     if self._prototype is None:
+    #         self._prototype = super()._create_asset(cfg)
+    #         return self._prototype
+    #     # Avoid repeatedly loading identical geometry, especially from OpenPLX.
+    #     return self._prototype.clone(cfg)
 
     def _build_object_cfgs(self) -> dict[str, RigidBodyCfg]:
         """Build one, initially sampled config for each object."""
