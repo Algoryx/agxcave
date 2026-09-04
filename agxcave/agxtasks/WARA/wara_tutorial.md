@@ -36,14 +36,14 @@ python scripts/teleoperation_agent.py \
 
 ### 3a. Understand the WARA Scene Configuration
 
-The WARA simulation scene is defined in [`config/wara_task_cfg.py`](config/wara_task_cfg.py). The `ObjectTableSceneCfg` class configures the robot, objects, cameras, contact properties, and visual elements that make up the scene.
+The WARA simulation scene is defined in [`config/wara_task_cfg.py`](config/wara_task_cfg.py). The `WaraChallengeSceneCfg` class configures the robot, objects, cameras, contact properties, and visual elements that make up the scene.
 
 The main components are:
 
 * **`robot`** — Defines the ABB GoFa robot.
 * **`table`** — A static box representing the work surface.
-* **`cube`** — A dynamic red box that the robot can manipulate. The table and cube dimensions, colors, materials, and initial poses are configured through their respective `BoxRigidBodyCfg` values.
-* **`cube_table_cm`**, **`left_finger_cube_cm`**, and **`right_finger_cube_cm`** — Define contact materials between the cube and table and between the cube and gripper fingers. These configurations control properties such as friction and restitution.
+* **`part_a`** — A loose Volvo part that the robot can manipulate. The properties of the rigid body is defined in the [OpenPLX](https://openplx.org/) file that is referenced in the config.
+* **`<foo>_cm`**, — Define contact materials between the objects in the scene. These configurations control properties such as friction and restitution.
 * **`fixed_camera_behind`** and **`fixed_camera_front`** — Fixed RGB cameras attached relative to the robot reference body.
 * **`wrist_mounted_camera`** — An RGB camera that follows the robot's end-effector frame. Each camera's placement and resolution are configured using `CameraSensorCfg`.
 * **`scene_decorator`** — Configures visual elements such as the skybox and other scene decoration.
@@ -57,7 +57,7 @@ The other classes in the file configure the remaining parts of the environment.
 * **`RewardsCfg`** defines the reward terms used when training a reinforcement learning agent. For imitation learning, rewards are not used, but this configuration is still required by the environment.
 * **`WaraBasicEnvCfg`** ties all these components together and configures the environment that owns and manages the simulation.
 
-**`WaraJointSpaceActionEnv`** and **`WaraTaskSpaceActionEnv`**   define the final environments which are registered to the [task regirstry](__init__.py). Both inherit from **`WaraBasicEnvCfg`**, but configure different action spaces for controlling the robot: joint-space control and task-space control, respectively.
+**`WaraJointSpaceActionEnv`** and **`WaraTaskSpaceActionEnv`**   define the final environments which are registered to the [task registry](__init__.py). Both inherit from **`WaraBasicEnvCfg`**, but configure different action spaces for controlling the robot: joint-space control and task-space control, respectively.
 
 
 ### 3c. Customizing the Scene
@@ -71,6 +71,22 @@ To create your own variation of the WARA task, modify or extend `ObjectTableScen
 * Adjust contact-material parameters such as friction and restitution.
 
 
+## 5. Train a Policy with LeRobot
 
-## 5. Train a policy with LeRobot
-To collect simulated data and train a policy, follow the AgxCave Lerobot guide.
+To collect simulated data and train a policy, follow the [AgxCave LeRobot guide]().
+
+## 6. Train a Reinforcement Learning policy
+
+A simple cube-picking task is also defined in [`cube_lift_cfg.py`](config/cube_lift_cfg.py). The goal is for the robot to pick up a cube and hold it at a specified position above the table.
+
+You can train an RL policy using environment-state observations by running:
+
+```bash
+uv run agxcave train agxcave/Wara-Cube-Pick-Policy-v0 --headless --render-interval 0
+```
+
+`agxcave/Wara-Cube-Pick-Policy-v0` is defined with the single observation group `policy`, which is necessary for the Stable-Baselines3 training pipeline. 
+
+For more information on training Reinforcement-learning policies within AgxCave, see [getting_started.md](../docs/getting_started.md).
+
+The `agxcave/Wara-Cube-Pick-Cameras-v0` environment provides the same task with LeRobot-compatible camera and state observations. It can be used to collect LeRobot training data from the cube-picking task.

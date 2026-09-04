@@ -55,7 +55,7 @@ FINGER_JOINT_NAME = "tool.finger_joint_1"
 
 
 @configclass
-class ObjectTableSceneCfg(InteractiveSceneCfg):
+class WaraChallengeSceneCfg(InteractiveSceneCfg):
     # ----- Assets ------
     robot: ArticulationCfg = GOFA_SCHUNK_EGU_60_CFG
 
@@ -96,8 +96,8 @@ class ObjectTableSceneCfg(InteractiveSceneCfg):
         motion_control="dynamics",
         init_state=OpenPlxRigidBodyCfg.InitialStateCfg(pos=(0.5, 0.25, 0.0)),
     )
-    cube = OpenPlxRigidBodyCfg(
-        name="cube",
+    part_a = OpenPlxRigidBodyCfg(
+        name="part_a",
         plx_cfg=OpenPLXLoadCfg(
             bundle_name="WARA",
             model_path=wara_assets / "part_a.004/part_a.004.openplx",
@@ -169,7 +169,7 @@ class ObjectTableSceneCfg(InteractiveSceneCfg):
     )
     box_box_cm = ContactMaterialCfg(
         entity1=AssetMaterialRef(asset_name="cube_container", material_name="BoxMaterial"),
-        entity2=AssetMaterialRef(asset_name="cube", material_name="BoxMaterial"),
+        entity2=AssetMaterialRef(asset_name="part_a", material_name="BoxMaterial"),
         mode="create",
         parameters=ContactMaterialParametersCfg(
             restitution=0.0,
@@ -189,7 +189,7 @@ class ObjectTableSceneCfg(InteractiveSceneCfg):
     )
     finger_box_cm: ContactMaterialCfg = ContactMaterialCfg(
         entity1=AssetMaterialRef(asset_name="robot", material_name=FINGER_MATERIAL_NAME),
-        entity2=AssetMaterialRef(asset_name="cube", material_name="BoxMaterial"),
+        entity2=AssetMaterialRef(asset_name="part_a", material_name="BoxMaterial"),
         mode="create",
         parameters=GRIPPER_CM_PARAMS,
         friction_model=FrictionModelCfg(),
@@ -311,7 +311,7 @@ class ObservationsCfg:
             func=mdp.object_position_in_robot_root_frame,
             params={
                 "robot_cfg": SceneEntityCfg("robot"),
-                "object_cfg": SceneEntityCfg("cube"),
+                "object_cfg": SceneEntityCfg("part_a"),
             },
         )
 
@@ -331,7 +331,7 @@ class EventsCfg:
         func=mdp.reset_asset_state_uniform,
         mode="reset",
         params={
-            "asset_cfg": SceneEntityCfg("cube"),
+            "asset_cfg": SceneEntityCfg("part_a"),
             "position_range": {
                 "x": (0.4, 0.6),
                 "y": (-0.25, 0.25),
@@ -358,16 +358,6 @@ class GoFaActionCfg:
 
 @configclass
 class RewardsCfg:
-    reaching_object = RewardTermCfg(
-        func=mdp.object_ee_distance,
-        weight=1.0,
-        params={
-            "std": 0.1,
-            "robot_cfg": SceneEntityCfg("robot"),
-            "object_cfg": SceneEntityCfg("cube"),
-        },
-    )
-
     dummy_reward = RewardTermCfg(
         func=mdp.dummy_reward,
         weight=1.0,
@@ -378,7 +368,7 @@ class RewardsCfg:
 class WaraBasicEnvCfg(ManagerBasedEnvCfg):
     sim: SimulationCfg = SimulationCfg(dt=1 / 100, headless=False)
     decimation: int = 2
-    scene: ObjectTableSceneCfg = ObjectTableSceneCfg()  # type: ignore
+    scene: WaraChallengeSceneCfg = WaraChallengeSceneCfg()  # type: ignore
     observations: ObservationsCfg = ObservationsCfg()  # type: ignore
     actions: GoFaActionCfg = GoFaActionCfg()  # type: ignore
     terminations: TerminationsCfg = TerminationsCfg()  # type: ignore
@@ -399,7 +389,7 @@ class WaraJointSpaceActionEnv(WaraBasicEnvCfg):
         self.actions.gripper_action = BinaryJointPositionActionCfg(
             asset_name="robot",
             joint_names=(FINGER_JOINT_NAME,),
-            open_command={FINGER_JOINT_NAME: 0.02},
+            open_command={FINGER_JOINT_NAME: 0.06},
             close_command={FINGER_JOINT_NAME: 0.0},
         )
 
