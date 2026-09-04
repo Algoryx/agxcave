@@ -172,6 +172,31 @@ def test_rigid_body_clone_copies_body_state_and_material(application):
     assert clone.get_material("CloneMaterial").getBulkMaterial().getDensity() == pytest.approx(750.0)
 
 
+def test_rigid_body_clone_runs_subclass_constructor(application):
+    source = MultiSquareLog(
+        WoodLogCfg(
+            class_type=MultiSquareLog,
+            diameter=0.2,
+            length=1.0,
+            num_boxes=3,
+        )
+    )
+
+    clone = source.clone(
+        WoodLogCfg(
+            class_type=MultiSquareLog,
+            diameter=0.4,
+            length=2.0,
+            num_boxes=4,
+        )
+    )
+
+    assert isinstance(clone, MultiSquareLog)
+    assert clone.diameter == 0.4
+    assert clone.length == 2.0
+    assert len(clone.body.getGeometries()) == len(source.body.getGeometries())
+
+
 def test_cylinder_rigid_body_creation(application):
     cfg = CylinderRigidBodyCfg(
         name="cylinder",

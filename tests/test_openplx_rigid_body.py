@@ -46,21 +46,32 @@ def test_openplx_rigid_body_loads_one_body_model(application, filename, model_na
     assert asset.body.getMotionControl() == getattr(agx.RigidBody, motion_control.upper())
 
 
-def test_openplx_rigid_body_clone_creates_only_file_defined_visuals(application):
+def test_openplx_rigid_body_clone_creates_only_file_defined_visuals(application, monkeypatch):
     asset = OpenPlxRigidBody(
         OpenPlxRigidBodyCfg(
             name="source",
-            openplx_file=OPENPLX_TEST_DATA / "cube.openplx",
-            model_name="cube",
+            plx_cfg=OpenPLXLoadCfg(
+                model_path=OPENPLX_TEST_DATA / "cube.openplx",
+                bundle_name="dummy_bundle",
+                model_name="cube",
+            ),
             body_name="cube_body",
             material_name="OpenPlxTestMaterial",
         )
     )
+
+    def reject_file_load(_self):
+        pytest.fail("OpenPLX clones must not reload the source file.")
+
+    monkeypatch.setattr(OpenPlxRigidBody, "_load_body", reject_file_load)
     clone = asset.clone(
         OpenPlxRigidBodyCfg(
             name="clone",
-            openplx_file=OPENPLX_TEST_DATA / "cube.openplx",
-            model_name="cube",
+            plx_cfg=OpenPLXLoadCfg(
+                model_path=OPENPLX_TEST_DATA / "cube.openplx",
+                bundle_name="dummy_bundle",
+                model_name="cube",
+            ),
             body_name="cube_body",
             material_name="OpenPlxTestMaterial",
         )
