@@ -26,13 +26,13 @@ class Log(RigidBody):
 
     cfg: WoodLogCfg
 
-    def __init__(self, cfg: WoodLogCfg, **_):
+    def __init__(self, cfg: WoodLogCfg, **kwargs):
         self.diameter = cfg.diameter
         self.length = cfg.length
         if cfg.color is None:
             cfg.color = color_distribution(variation=0.5)
         self.color = cfg.color
-        super().__init__(cfg)
+        super().__init__(cfg, **kwargs)
 
     @abstractmethod
     def _build_geometry(self) -> agxCollide.Geometry:

@@ -36,10 +36,28 @@ class RigidBody(AssetBase, ABC):
     _mat: agx.Material
     _spawn_transform: agx.AffineMatrix4x4
 
+    def __init__(self, cfg: RigidBodyCfg, *, clone_source: RigidBody | None = None) -> None:
+        """Construct a body, optionally cloning AGX geometry from ``clone_source``.
+
+        Subclasses receive their normal constructor call for both paths, so any
+        configuration-derived subclass state is initialized before AssetBase
+        starts the asset lifecycle.
+        """
+        self._clone_source = clone_source
+        super().__init__(cfg)
+
     def _initialize_impl(self) -> None:
-        body = agx.RigidBody(self._build_geometry())
+        if self._clone_source is None:
+            body = agx.RigidBody(self._build_geometry())
+        else:
+            self._initialize_clone_from(self._clone_source)
+            body = self._clone_source.body.clone(True)
+
         self._initialize_body(body)
-        simulation().add(self._body)
+        if self._clone_source is None:
+            self.sim.add(self._body)
+        else:
+            self.sim.add(self._body, True)
 
     def _initialize_body(self, body: agx.RigidBody) -> None:
         mm: agxSDK.MaterialManager = simulation().getMaterialManager()
@@ -77,6 +95,18 @@ class RigidBody(AssetBase, ABC):
             body.setMotionControl(agx.RigidBody.DYNAMICS)
 
     def _create_visual(self) -> None:
+        try:
+            if self._clone_source is None:
+                self._create_initial_visual()
+            else:
+                self._create_clone_visual()
+        finally:
+            # The source is required only during construction; retaining it
+            # would unnecessarily keep the complete source asset alive.
+            self._clone_source = None
+
+    def _create_initial_visual(self) -> None:
+        """Create visuals for a newly built or loaded body."""
         node = agxOSG.createVisual(self._body, root())
         r, g, b = self.cfg.color
 
@@ -130,27 +160,13 @@ class RigidBody(AssetBase, ABC):
 
     def clone(self, cfg: RigidBodyCfg) -> RigidBody:
         """Create an independent body with shared render data from this body."""
-        # Bypass normal construction so the source geometry is not rebuilt.
-        clone = object.__new__(type(self))
-        # Compensate for AssetBase.__init__ being bypassed above.
-        clone.sim = self.sim
-        clone.cfg = cfg
-        # Copy subclass state needed before the clone's visual is created.
-        clone._initialize_clone_from(self)
-        # A shallow AGX clone shares the source body's render data.
-        # Then apply this clone's name, state, motion control, and material.
-        clone._initialize_body(self._body.clone(True))
-        # Add both the body and its geometries to the same simulation as the source.
-        clone.sim.add(clone._body, True)
-        # The body clone needs its own scene-graph node.
-        clone._create_clone_visual()
-        return clone
+        return type(self)(cfg, clone_source=self)
 
     def _initialize_clone_from(self, source: RigidBody) -> None:
         """Copy subclass state required before the clone visual is created."""
 
     def _create_clone_visual(self) -> None:
-        self._create_visual()
+        self._create_initial_visual()
 
     def reset_relaxation_status(self) -> ResetRelaxationStatus:
         default_body_name = self._body.getName()
@@ -181,6 +197,10 @@ class OpenPlxRigidBody(RigidBody):
     cfg: OpenPlxRigidBodyCfg
 
     def _initialize_impl(self) -> None:
+        if self._clone_source is not None:
+            super()._initialize_impl()
+            return
+
         self.cfg.validate()
         self._initialize_body(self._load_body())
         # OpenPLX creates visual nodes only for its file-defined geometry.
@@ -218,15 +238,17 @@ class OpenPlxRigidBody(RigidBody):
 
         return body
 
-    def _create_visual(self) -> None:
+    def _create_initial_visual(self) -> None:
         # The OpenPLX loader creates the file-defined visuals
 
         # But at least visualize cm-frame
         if self.cfg.cm_frame_visual:
             agxOSG.createAxes(self._body, self._body.getCmFrame().getLocalMatrix(), root(), 1)
 
-    def _initialize_clone_from(self, source: OpenPlxRigidBody) -> None:
+    def _initialize_clone_from(self, source: RigidBody) -> None:
         """Reuse visual geometry indices; AGX clones preserve geometry order."""
+        if not isinstance(source, OpenPlxRigidBody):
+            raise TypeError("OpenPlxRigidBody can only be cloned from another OpenPlxRigidBody.")
         self._visual_geometry_indices = source._visual_geometry_indices
 
     def _create_clone_visual(self) -> None:
