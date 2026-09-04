@@ -37,4 +37,3 @@ gym.register(
         "sb3_cfg_entry_point": f"{BASE}.agents:sb3_ppo_cfg.yaml",
     },
 )
-
