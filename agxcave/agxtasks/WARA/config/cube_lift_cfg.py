@@ -426,7 +426,7 @@ class WaraCubeLiftEnvBasicEnvCfg(ManagerBasedEnvCfg):
 
 
 @configclass
-class WaraCubeLiftEnvSimpleEnvCfg(WaraCubeLiftEnvBasicEnvCfg):
+class WaraCubeLiftSimpleEnvCfg(WaraCubeLiftEnvBasicEnvCfg):
     def __post_init__(self):
         self.scene = ObjectTableSceneCfg()
         self.observations = PolicyObservationsCfg()

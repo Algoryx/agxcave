@@ -82,10 +82,10 @@ A simple cube-picking task is also defined in [`cube_lift_cfg.py`](config/cube_l
 You can train an RL policy using environment-state observations by running:
 
 ```bash
-uv run agxcave train agxcave/Wara-Cube-Pick-Policy-v0 --headless --render-interval 0
+uv run agxcave train agxcave/Wara-Cube-Lift-Policy-v0 --headless --render-interval 0
 ```
 
-`agxcave/Wara-Cube-Pick-Policy-v0` is defined with the single observation group `policy`, which is necessary for the Stable-Baselines3 training pipeline. 
+`agxcave/Wara-Cube-Lift-Policy-v0` is defined with the single observation group `policy`, which is necessary for the Stable-Baselines3 training pipeline. 
 
 For more information on training Reinforcement-learning policies within AgxCave, see [getting_started.md](../docs/getting_started.md).
 
