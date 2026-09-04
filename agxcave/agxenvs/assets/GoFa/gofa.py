@@ -12,6 +12,9 @@ GoFaWithGripperControlModels = Literal[
     "PositionControlledGoFaWithSchunkEGPCThickFingerPads",
     "TorqueControlledGoFaWithSchunkEGPCThickFingerPads",
     "VelocityControlledGoFaWithSchunkEGPCThickFingerPads",
+    "GoFaWithSchunkEGU60AndPositionControl",
+    "GoFaWithSchunkEGU60AndVelocityControl",
+    "GoFaWithSchunkEGU60AndTorqueControl",
 ]
 
 GOFA_DEFAULT_JOINT_POSITIONS = {
@@ -23,8 +26,10 @@ GOFA_DEFAULT_JOINT_POSITIONS = {
     "joint6": 1.5707963267948966,
 }
 
-GOFA_BUNDLE_DEPENDENCY_PATHS = (Path(__file__).resolve().parents[1] / "grippers/schunk_EGP_C",
-                                Path(__file__).resolve().parents[1] / "grippers/schunk_EGU_60",)
+GOFA_BUNDLE_DEPENDENCY_PATHS = (
+    Path(__file__).resolve().parents[1] / "grippers/schunk_EGP_C",
+    Path(__file__).resolve().parents[1] / "grippers/schunk_EGU_60",
+)
 
 
 def make_gofa_with_gripper_cfg(

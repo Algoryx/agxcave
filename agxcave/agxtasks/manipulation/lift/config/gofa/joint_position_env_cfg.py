@@ -1,4 +1,4 @@
-from agxcave.agxenvs.assets.GoFa.gofa import GOFA_SCHUNK_EGPC_THIN_FINGER_PAD_CFG
+from agxcave.agxenvs.assets.GoFa.gofa import GOFA_DEFAULT_JOINT_POSITIONS, GOFA_SCHUNK_EGPC_THIN_FINGER_PAD_CFG
 from agxcave.agxenvs.mdp.actions.actions_cfg import BinaryJointPositionActionCfg, JointPositionActionCfg
 from agxcave.agxenvs.scene.materials.contact_material_cfg import AssetMaterialRef, ContactMaterialCfg, FrictionModelCfg
 from agxcave.agxenvs.utils.configclass import configclass
@@ -13,9 +13,7 @@ GOFA_ARM_JOINTS = (
     "joint6",
 )
 
-GOFA_ARM_DEFAULTS = {
-    joint_name: GOFA_SCHUNK_EGPC_THIN_FINGER_PAD_CFG.init_state.joint_pos[joint_name] for joint_name in GOFA_ARM_JOINTS
-}
+GOFA_ARM_DEFAULTS = {joint_name: GOFA_DEFAULT_JOINT_POSITIONS[joint_name] for joint_name in GOFA_ARM_JOINTS}
 
 
 @configclass

@@ -2,7 +2,7 @@ from pathlib import Path
 
 from agxcave.agxenvs import ManagerBasedEnvCfg
 from agxcave.agxenvs.assets import ArticulationCfg, OpenPlxRigidBodyCfg, RigidBodyCollectionCfg
-from agxcave.agxenvs.assets.GoFa.gofa import GOFA_SCHUNK_EGU_60_CFG
+from agxcave.agxenvs.assets.GoFa.gofa import GOFA_DEFAULT_JOINT_POSITIONS, GOFA_SCHUNK_EGU_60_CFG
 from agxcave.agxenvs.assets.openplx_cfg import OpenPLXLoadCfg
 from agxcave.agxenvs.assets.rigid_body_cfg import BoxRigidBodyCfg
 from agxcave.agxenvs.common import ViewerCfg
@@ -48,10 +48,7 @@ GOFA_ARM_JOINTS = (
     "joint6",
 )
 
-GOFA_ARM_DEFAULTS = {
-    joint_name: GOFA_SCHUNK_EGU_60_CFG.init_state.joint_pos[joint_name]
-    for joint_name in GOFA_ARM_JOINTS  # type: ignore
-}
+GOFA_ARM_DEFAULTS = {joint_name: GOFA_DEFAULT_JOINT_POSITIONS[joint_name] for joint_name in GOFA_ARM_JOINTS}
 
 FINGER_MATERIAL_NAME = "SchunkEGU60.GripperMaterial"
 FINGER_JOINT_NAME = "tool.finger_joint_1"

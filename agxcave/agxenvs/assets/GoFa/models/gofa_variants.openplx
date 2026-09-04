@@ -80,4 +80,15 @@ GoFaWithSchunkEGU60AndPositionControl is GoFaNoTool:
 
     with Schunk_EGU_60.GripperOutputSignals
     signal_interface.fingers_position_input is Physics.Signals.Input: tool.finger_joint_1.actuator.target_position_input
+
+
+GoFaWithSchunkEGU60AndTorqueControl is GoFaNoTool:
+    with GoFaTorqueControl
+    tool is Schunk_EGU_60.SchunkEGU60 with Schunk_EGU_60.TorqueControl
+
+    tool_connector is Physics3D.Interactions.Lock:
+        connectors: [tool0.connector, tool.gripper_house.connector]
+
+    with Schunk_EGU_60.GripperOutputSignals
+    signal_interface.fingers_torque_input is Physics.Signals.Input: tool.finger_joint_1.actuator.torque_input
     
