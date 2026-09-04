@@ -1,5 +1,3 @@
-# Karam Daaboul | daaboul@fzi.de
-
 from __future__ import annotations
 
 from typing import List, TYPE_CHECKING, Dict, Sequence
