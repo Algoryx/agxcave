@@ -4,23 +4,23 @@ from typing import Literal, override
 
 from agxcave.agxenvs.utils.configclass import MISSING, configclass
 from ..mapping_cfg import (
-    PoseMappingCfg,
-    PositionMappingCfg,
-    ScalarMappingCfg,
+    PoseActionMappingCfg,
+    PositionActionMappingCfg,
+    ScalarActionMappingCfg,
     ScaleModifierMappingCfg,
 )
 from .mapping import (
     JoystickPoseMapping,
-    JoystickPositionMapping,
-    JoystickScalarAnalogMapping,
-    JoystickScalarButtonMapping,
-    JoystickScalarHatMapping,
+    JoystickPositionActionMapping,
+    JoystickScalarActionAnalogMapping,
+    JoystickScalarActionButtonMapping,
+    JoystickScalarActionHatMapping,
     JoystickScaleModifierMapping,
 )
 
 
 @configclass
-class JoystickScalarMappingCfg(ScalarMappingCfg):
+class JoystickScalarActionMappingCfg(ScalarActionMappingCfg):
     """Base configuration for joystick/gamepad mapping to a scalar action."""
 
     magnitude: float = 1.0
@@ -28,7 +28,7 @@ class JoystickScalarMappingCfg(ScalarMappingCfg):
 
 
 @configclass
-class JoystickScalarAnalogMappingCfg(JoystickScalarMappingCfg):
+class JoystickScalarActionAnalogMappingCfg(JoystickScalarActionMappingCfg):
     """Configuration for mapping an analog axis to a scalar action.
 
     All axes produce continuous values in the range [-1.0, 1.0] before scaling,
@@ -59,12 +59,12 @@ class JoystickScalarAnalogMappingCfg(JoystickScalarMappingCfg):
 
     @property
     @override
-    def class_type(self) -> type[JoystickScalarAnalogMapping]:
-        return JoystickScalarAnalogMapping
+    def class_type(self) -> type[JoystickScalarActionAnalogMapping]:
+        return JoystickScalarActionAnalogMapping
 
 
 @configclass
-class JoystickScalarHatMappingCfg(JoystickScalarMappingCfg):
+class JoystickScalarActionHatMappingCfg(JoystickScalarActionMappingCfg):
     """Configuration for mapping a D-pad axis to a scalar action.
 
     The output before scaling is 0.0 at rest, otherwise either -1.0 or 1.0.
@@ -75,12 +75,12 @@ class JoystickScalarHatMappingCfg(JoystickScalarMappingCfg):
 
     @property
     @override
-    def class_type(self) -> type[JoystickScalarHatMapping]:
-        return JoystickScalarHatMapping
+    def class_type(self) -> type[JoystickScalarActionHatMapping]:
+        return JoystickScalarActionHatMapping
 
 
 @configclass
-class JoystickScalarButtonMappingCfg(JoystickScalarMappingCfg):
+class JoystickScalarActionButtonMappingCfg(JoystickScalarActionMappingCfg):
     """Configuration for mapping a pair of buttons to a scalar action.
 
     Before scaling, the output is the sum of the values of the two buttons,
@@ -101,12 +101,12 @@ class JoystickScalarButtonMappingCfg(JoystickScalarMappingCfg):
 
     @property
     @override
-    def class_type(self) -> type[JoystickScalarButtonMapping]:
-        return JoystickScalarButtonMapping
+    def class_type(self) -> type[JoystickScalarActionButtonMapping]:
+        return JoystickScalarActionButtonMapping
 
 
 @configclass
-class JoystickPositionMappingCfg(PositionMappingCfg[JoystickScalarMappingCfg]):
+class JoystickPositionActionMappingCfg(PositionActionMappingCfg[JoystickScalarActionMappingCfg]):
     """Configuration for mapping three scalar mappings to a position action.
 
     Each scalar mapping controls one degree of freedom.
@@ -114,20 +114,20 @@ class JoystickPositionMappingCfg(PositionMappingCfg[JoystickScalarMappingCfg]):
 
     @property
     @override
-    def class_type(self) -> type[JoystickPositionMapping]:
-        return JoystickPositionMapping
+    def class_type(self) -> type[JoystickPositionActionMapping]:
+        return JoystickPositionActionMapping
 
     def __post_init__(self):
-        if not isinstance(self.x, JoystickScalarMappingCfg):
+        if not isinstance(self.x, JoystickScalarActionMappingCfg):
             raise TypeError("Mapping for x is not a joystick scalar mapping.")
-        if not isinstance(self.y, JoystickScalarMappingCfg):
+        if not isinstance(self.y, JoystickScalarActionMappingCfg):
             raise TypeError("Mapping for y is not a joystick scalar mapping.")
-        if not isinstance(self.z, JoystickScalarMappingCfg):
+        if not isinstance(self.z, JoystickScalarActionMappingCfg):
             raise TypeError("Mapping for z is not a joystick scalar mapping.")
 
 
 @configclass
-class JoystickPoseMappingCfg(PoseMappingCfg[JoystickScalarMappingCfg]):
+class JoystickPoseActionMappingCfg(PoseActionMappingCfg[JoystickScalarActionMappingCfg]):
     """Configuration for mapping six scalar mappings to a pose action.
 
     Each scalar mapping controls one degree of freedom: the first three to a
@@ -140,18 +140,18 @@ class JoystickPoseMappingCfg(PoseMappingCfg[JoystickScalarMappingCfg]):
         return JoystickPoseMapping
 
     def __post_init__(self):
-        if not isinstance(self.x, JoystickScalarMappingCfg):
+        if not isinstance(self.x, JoystickScalarActionMappingCfg):
             raise TypeError("Mapping for x is not a joystick scalar mapping.")
-        if not isinstance(self.y, JoystickScalarMappingCfg):
+        if not isinstance(self.y, JoystickScalarActionMappingCfg):
             raise TypeError("Mapping for y is not a joystick scalar mapping.")
-        if not isinstance(self.z, JoystickScalarMappingCfg):
+        if not isinstance(self.z, JoystickScalarActionMappingCfg):
             raise TypeError("Mapping for z is not a joystick scalar mapping.")
 
-        if not isinstance(self.rot_x, JoystickScalarMappingCfg):
+        if not isinstance(self.rot_x, JoystickScalarActionMappingCfg):
             raise TypeError("Mapping for x-rotation is not a joystick scalar mapping.")
-        if not isinstance(self.rot_y, JoystickScalarMappingCfg):
+        if not isinstance(self.rot_y, JoystickScalarActionMappingCfg):
             raise TypeError("Mapping for y-rotation is not a joystick scalar mapping.")
-        if not isinstance(self.rot_z, JoystickScalarMappingCfg):
+        if not isinstance(self.rot_z, JoystickScalarActionMappingCfg):
             raise TypeError("Mapping for z-rotation is not a joystick scalar mapping.")
 
 

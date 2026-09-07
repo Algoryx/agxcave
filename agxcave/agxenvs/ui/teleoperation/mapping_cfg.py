@@ -4,12 +4,12 @@ from typing import TYPE_CHECKING, Generic, Literal, TypeVar, override
 
 from agxcave.agxenvs.utils.configclass import MISSING, configclass
 
-from .mapping import ActionMapping, Mapping, PoseMapping, PositionMapping, ScaleModifierMapping
+from .mapping import ActionMapping, Mapping, PoseActionMapping, PositionActionMapping, ScaleModifierMapping
 
 if TYPE_CHECKING:
     from .control import MappingContext
 
-ScalarMappingCfgT = TypeVar("ScalarMappingCfgT", bound="ScalarMappingCfg")
+ScalarMappingCfgT = TypeVar("ScalarMappingCfgT", bound="ScalarActionMappingCfg")
 
 
 @configclass
@@ -44,7 +44,7 @@ class ActionMappingCfg(MappingCfg):
 
 
 @configclass
-class ScalarMappingCfg(ActionMappingCfg):
+class ScalarActionMappingCfg(ActionMappingCfg):
     """Base configuration for mapping to a scalar action.
 
     A scalar action mapping only overrides a single value in the action vector.
@@ -52,7 +52,7 @@ class ScalarMappingCfg(ActionMappingCfg):
 
 
 @configclass
-class PositionMappingCfg(ActionMappingCfg, Generic[ScalarMappingCfgT]):
+class PositionActionMappingCfg(ActionMappingCfg, Generic[ScalarMappingCfgT]):
     """Base configuration for mapping to a position action.
 
     A position action mapping overrides three values in the action vector using
@@ -65,12 +65,12 @@ class PositionMappingCfg(ActionMappingCfg, Generic[ScalarMappingCfgT]):
 
     @property
     @override
-    def class_type(self) -> type[PositionMapping[PositionMappingCfg[ScalarMappingCfgT], MappingContext]]:
-        return PositionMapping
+    def class_type(self) -> type[PositionActionMapping[PositionActionMappingCfg[ScalarMappingCfgT], MappingContext]]:
+        return PositionActionMapping
 
 
 @configclass
-class PoseMappingCfg(PositionMappingCfg[ScalarMappingCfgT]):
+class PoseActionMappingCfg(PositionActionMappingCfg[ScalarMappingCfgT]):
     """Base configuration for mapping to a pose action.
 
     Extends the position action mapping with three rotational degrees of
@@ -83,8 +83,8 @@ class PoseMappingCfg(PositionMappingCfg[ScalarMappingCfgT]):
 
     @property
     @override
-    def class_type(self) -> type[PoseMapping[PoseMappingCfg[ScalarMappingCfgT], MappingContext]]:
-        return PoseMapping
+    def class_type(self) -> type[PoseActionMapping[PoseActionMappingCfg[ScalarMappingCfgT], MappingContext]]:
+        return PoseActionMapping
 
 
 @configclass

@@ -4,20 +4,20 @@ from typing import override
 
 from agxcave.agxenvs.utils.configclass import MISSING, configclass
 from ..mapping_cfg import (
-    PoseMappingCfg,
-    PositionMappingCfg,
-    ScalarMappingCfg,
+    PoseActionMappingCfg,
+    PositionActionMappingCfg,
+    ScalarActionMappingCfg,
     ScaleModifierMappingCfg,
 )
 from .keys import Key
 from .mapping import (
-    KeyboardScalarKeyMapping,
+    KeyboardScalarActionMapping,
     KeyboardScaleModifierKeyMapping,
 )
 
 
 @configclass
-class KeyboardScalarMappingCfg(ScalarMappingCfg):
+class KeyboardScalarActionMappingCfg(ScalarActionMappingCfg):
     """Configuration for mapping a pair of keys to a scalar action.
 
     The mapping output starts at 0.0 and is incremented and decremented for each
@@ -37,46 +37,46 @@ class KeyboardScalarMappingCfg(ScalarMappingCfg):
 
     @property
     @override
-    def class_type(self) -> type[KeyboardScalarKeyMapping]:
-        return KeyboardScalarKeyMapping
+    def class_type(self) -> type[KeyboardScalarActionMapping]:
+        return KeyboardScalarActionMapping
 
 
 @configclass
-class KeyboardPositionMappingCfg(PositionMappingCfg[KeyboardScalarMappingCfg]):
+class KeyboardPositionActionMappingCfg(PositionActionMappingCfg[KeyboardScalarActionMappingCfg]):
     """Configuration for mapping three scalar mappings to a position action.
 
     Each scalar mappings controls one degree of freedom.
     """
 
     def __post_init__(self):
-        if not isinstance(self.x, KeyboardScalarMappingCfg):
+        if not isinstance(self.x, KeyboardScalarActionMappingCfg):
             raise TypeError("Mapping for x is not a keyboard scalar mapping.")
-        if not isinstance(self.y, KeyboardScalarMappingCfg):
+        if not isinstance(self.y, KeyboardScalarActionMappingCfg):
             raise TypeError("Mapping for y is not a keyboard scalar mapping.")
-        if not isinstance(self.z, KeyboardScalarMappingCfg):
+        if not isinstance(self.z, KeyboardScalarActionMappingCfg):
             raise TypeError("Mapping for z is not a keyboard scalar mapping.")
 
 
 @configclass
-class KeyboardPoseMappingCfg(PoseMappingCfg[KeyboardScalarMappingCfg]):
+class KeyboardPoseActionMappingCfg(PoseActionMappingCfg[KeyboardScalarActionMappingCfg]):
     """Configuration for mapping six scalar mappings to a pose action.
 
     Each scalar mappings controls one degree of freedom.
     """
 
     def __post_init__(self):
-        if not isinstance(self.x, KeyboardScalarMappingCfg):
+        if not isinstance(self.x, KeyboardScalarActionMappingCfg):
             raise TypeError("Mapping for x-position is not a keyboard scalar mapping.")
-        if not isinstance(self.y, KeyboardScalarMappingCfg):
+        if not isinstance(self.y, KeyboardScalarActionMappingCfg):
             raise TypeError("Mapping for y-position is not a keyboard scalar mapping.")
-        if not isinstance(self.z, KeyboardScalarMappingCfg):
+        if not isinstance(self.z, KeyboardScalarActionMappingCfg):
             raise TypeError("Mapping for z-position is not a keyboard scalar mapping.")
 
-        if not isinstance(self.rot_x, KeyboardScalarMappingCfg):
+        if not isinstance(self.rot_x, KeyboardScalarActionMappingCfg):
             raise TypeError("Mapping for x-rotation is not a keyboard scalar mapping.")
-        if not isinstance(self.rot_y, KeyboardScalarMappingCfg):
+        if not isinstance(self.rot_y, KeyboardScalarActionMappingCfg):
             raise TypeError("Mapping for y-rotation is not a keyboard scalar mapping.")
-        if not isinstance(self.rot_z, KeyboardScalarMappingCfg):
+        if not isinstance(self.rot_z, KeyboardScalarActionMappingCfg):
             raise TypeError("Mapping for z-rotation is not a keyboard scalar mapping.")
 
 

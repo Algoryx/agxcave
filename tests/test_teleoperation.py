@@ -42,15 +42,18 @@ from agxcave.agxenvs.ui.teleoperation.joystick.buttons import RESERVED_BUTTONS
 from agxcave.agxenvs.ui.teleoperation.joystick.control import JoystickMappingContext
 from agxcave.agxenvs.ui.teleoperation.joystick.mapping import (
     JoystickPoseMapping,
-    JoystickPositionMapping,
-    JoystickScalarAnalogMapping,
+    JoystickPositionActionMapping,
+    JoystickScalarActionAnalogMapping,
     JoystickScaleModifierMapping,
 )
-from agxcave.agxenvs.ui.teleoperation.joystick.mapping_cfg import JoystickScalarAnalogMappingCfg
+from agxcave.agxenvs.ui.teleoperation.joystick.mapping_cfg import JoystickScalarActionAnalogMappingCfg
 from agxcave.agxenvs.ui.teleoperation.keyboard.control import KeyboardMappingContext
 from agxcave.agxenvs.ui.teleoperation.keyboard.keys import RESERVED_KEYS
-from agxcave.agxenvs.ui.teleoperation.keyboard.mapping import KeyboardScalarKeyMapping, KeyboardScaleModifierKeyMapping
-from agxcave.agxenvs.ui.teleoperation.mapping import PositionMapping, ScalarMapping
+from agxcave.agxenvs.ui.teleoperation.keyboard.mapping import (
+    KeyboardScalarActionMapping,
+    KeyboardScaleModifierKeyMapping,
+)
+from agxcave.agxenvs.ui.teleoperation.mapping import PositionActionMapping, ScalarActionMapping
 from agxcave.agxenvs.utils import agx_math
 from agxcave.agxenvs.utils.configclass import MISSING, configclass
 from agxcave.agxtasks.manipulation.lift.config.franka.joint_position_env_cfg import (
@@ -89,42 +92,42 @@ class OrderedKeyboardTeleoperationCfg:
     keyboard_control = KeyboardControlCfg(
         # The mappings are intentionally defined in the same order as the corresponding actions.
         action_mappings={
-            "panda_joint1": KeyboardControlCfg.ScalarMappingCfg(
+            "panda_joint1": KeyboardControlCfg.ScalarActionMappingCfg(
                 key_increase=Key.KEY_1,
                 key_decrease=Key.KEY_2,
                 doc="'1'/'2' for joint1",
             ),
-            "panda_joint2": KeyboardControlCfg.ScalarMappingCfg(
+            "panda_joint2": KeyboardControlCfg.ScalarActionMappingCfg(
                 key_increase=Key.KEY_3,
                 key_decrease=Key.KEY_4,
                 doc="'3'/'4' for joint2",
             ),
-            "panda_joint3": KeyboardControlCfg.ScalarMappingCfg(
+            "panda_joint3": KeyboardControlCfg.ScalarActionMappingCfg(
                 key_increase=Key.KEY_5,
                 key_decrease=Key.KEY_6,
                 doc="'5'/'6' for joint3",
             ),
-            "panda_joint4": KeyboardControlCfg.ScalarMappingCfg(
+            "panda_joint4": KeyboardControlCfg.ScalarActionMappingCfg(
                 key_increase=Key.KEY_7,
                 key_decrease=Key.KEY_8,
                 doc="'7'/'8' for joint4",
             ),
-            "panda_joint5": KeyboardControlCfg.ScalarMappingCfg(
+            "panda_joint5": KeyboardControlCfg.ScalarActionMappingCfg(
                 key_increase=Key.KEY_F1,
                 key_decrease=Key.KEY_F2,
                 doc="'F1'/'F2' for joint5",
             ),
-            "panda_joint6": KeyboardControlCfg.ScalarMappingCfg(
+            "panda_joint6": KeyboardControlCfg.ScalarActionMappingCfg(
                 key_increase=Key.KEY_F3,
                 key_decrease=Key.KEY_F4,
                 doc="'F3'/'F4' for joint6",
             ),
-            "panda_joint7": KeyboardControlCfg.ScalarMappingCfg(
+            "panda_joint7": KeyboardControlCfg.ScalarActionMappingCfg(
                 key_increase=Key.KEY_F5,
                 key_decrease=Key.KEY_F6,
                 doc="'F5'/'F6' for joint7",
             ),
-            "panda_finger_joint1": KeyboardControlCfg.ScalarMappingCfg(
+            "panda_finger_joint1": KeyboardControlCfg.ScalarActionMappingCfg(
                 key_increase=Key.KEY_O,
                 key_decrease=Key.KEY_P,
                 doc="'o'/'p' to open/close gripper",
@@ -138,38 +141,38 @@ class OrderedJoystickTeleoperationCfg:
     joystick_control = JoystickControlCfg(
         # The mappings are intentionally defined in the same order as the corresponding actions.
         action_mappings={
-            "panda_joint1": JoystickControlCfg.ScalarAnalogMappingCfg(
+            "panda_joint1": JoystickControlCfg.ScalarActionAnalogMappingCfg(
                 axis=0,
                 doc="Left stick left/right for joint1",
             ),
-            "panda_joint2": JoystickControlCfg.ScalarAnalogMappingCfg(
+            "panda_joint2": JoystickControlCfg.ScalarActionAnalogMappingCfg(
                 axis=1,
                 doc="Left stick up/down for joint2",
             ),
-            "panda_joint3": JoystickControlCfg.ScalarAnalogMappingCfg(
+            "panda_joint3": JoystickControlCfg.ScalarActionAnalogMappingCfg(
                 axis=3,
                 doc="Right stick up/down for joint3",
             ),
-            "panda_joint4": JoystickControlCfg.ScalarAnalogMappingCfg(
+            "panda_joint4": JoystickControlCfg.ScalarActionAnalogMappingCfg(
                 axis=4,
                 doc="Right stick left/right for joint4",
             ),
-            "panda_joint5": JoystickControlCfg.ScalarButtonMappingCfg(
+            "panda_joint5": JoystickControlCfg.ScalarActionButtonMappingCfg(
                 button_increase=0,
                 button_decrease=1,
                 doc="'F1'/'F2' for joint5",
             ),
-            "panda_joint6": JoystickControlCfg.ScalarButtonMappingCfg(
+            "panda_joint6": JoystickControlCfg.ScalarActionButtonMappingCfg(
                 button_increase=2,
                 button_decrease=3,
                 doc="'F3'/'F4' for joint6",
             ),
-            "panda_joint7": JoystickControlCfg.ScalarButtonMappingCfg(
+            "panda_joint7": JoystickControlCfg.ScalarActionButtonMappingCfg(
                 button_increase=4,
                 button_decrease=5,
                 doc="'F5'/'F6' for joint7",
             ),
-            "panda_finger_joint1": JoystickControlCfg.ScalarButtonMappingCfg(
+            "panda_finger_joint1": JoystickControlCfg.ScalarActionButtonMappingCfg(
                 button_increase=6,
                 button_decrease=7,
                 doc="'o'/'p' to open/close gripper",
@@ -184,47 +187,47 @@ class UnorderedKeyboardTeleoperationCfg:
         # The mappings are intentionally defined scrambled to ensure they are
         # automatically reordered.
         action_mappings={
-            "panda_joint2": KeyboardControlCfg.ScalarMappingCfg(
+            "panda_joint2": KeyboardControlCfg.ScalarActionMappingCfg(
                 key_increase=Key.KEY_3,
                 key_decrease=Key.KEY_4,
                 doc="'3'/'4' for joint2",
             ),
-            "panda_joint4": KeyboardControlCfg.ScalarMappingCfg(
+            "panda_joint4": KeyboardControlCfg.ScalarActionMappingCfg(
                 key_increase=Key.KEY_7,
                 key_decrease=Key.KEY_8,
                 doc="'7'/'8' for joint4",
             ),
-            "non_existing_joint": KeyboardControlCfg.ScalarMappingCfg(
+            "non_existing_joint": KeyboardControlCfg.ScalarActionMappingCfg(
                 key_increase=Key.KEY_9,
                 key_decrease=Key.KEY_0,
                 doc="this mapping should be filtered out",
             ),
-            "panda_joint1": KeyboardControlCfg.ScalarMappingCfg(
+            "panda_joint1": KeyboardControlCfg.ScalarActionMappingCfg(
                 key_increase=Key.KEY_1,
                 key_decrease=Key.KEY_2,
                 doc="'1'/'2' for joint1",
             ),
-            "panda_joint5": KeyboardControlCfg.ScalarMappingCfg(
+            "panda_joint5": KeyboardControlCfg.ScalarActionMappingCfg(
                 key_increase=Key.KEY_F1,
                 key_decrease=Key.KEY_F2,
                 doc="'F1'/'F2' for joint5",
             ),
-            "panda_joint7": KeyboardControlCfg.ScalarMappingCfg(
+            "panda_joint7": KeyboardControlCfg.ScalarActionMappingCfg(
                 key_increase=Key.KEY_F5,
                 key_decrease=Key.KEY_F6,
                 doc="'F5'/'F6' for joint7",
             ),
-            "panda_finger_joint1": KeyboardControlCfg.ScalarMappingCfg(
+            "panda_finger_joint1": KeyboardControlCfg.ScalarActionMappingCfg(
                 key_increase=Key.KEY_O,
                 key_decrease=Key.KEY_P,
                 doc="'o'/'p' to open/close gripper",
             ),
-            "panda_joint3": KeyboardControlCfg.ScalarMappingCfg(
+            "panda_joint3": KeyboardControlCfg.ScalarActionMappingCfg(
                 key_increase=Key.KEY_5,
                 key_decrease=Key.KEY_6,
                 doc="'5'/'6' for joint3",
             ),
-            "panda_joint6": KeyboardControlCfg.ScalarMappingCfg(
+            "panda_joint6": KeyboardControlCfg.ScalarActionMappingCfg(
                 key_increase=Key.KEY_F3,
                 key_decrease=Key.KEY_F4,
                 doc="'F3'/'F4' for joint6",
@@ -239,43 +242,43 @@ class UnorderedJoystickTeleoperationCfg:
         # The mappings are intentionally defined scrambled to ensure they are
         # automatically reordered.
         action_mappings={
-            "panda_joint2": JoystickControlCfg.ScalarAnalogMappingCfg(
+            "panda_joint2": JoystickControlCfg.ScalarActionAnalogMappingCfg(
                 axis=1,
                 doc="Left stick up/down for joint2",
             ),
-            "panda_joint4": JoystickControlCfg.ScalarAnalogMappingCfg(
+            "panda_joint4": JoystickControlCfg.ScalarActionAnalogMappingCfg(
                 axis=4,
                 doc="Right stick left/right for joint4",
             ),
-            "non_existing_joint": JoystickControlCfg.ScalarButtonMappingCfg(
+            "non_existing_joint": JoystickControlCfg.ScalarActionButtonMappingCfg(
                 button_increase=11,
                 button_decrease=12,
                 doc="this mapping should be filtered out",
             ),
-            "panda_joint1": JoystickControlCfg.ScalarAnalogMappingCfg(
+            "panda_joint1": JoystickControlCfg.ScalarActionAnalogMappingCfg(
                 axis=0,
                 doc="Left stick left/right for joint1",
             ),
-            "panda_joint5": JoystickControlCfg.ScalarButtonMappingCfg(
+            "panda_joint5": JoystickControlCfg.ScalarActionButtonMappingCfg(
                 button_increase=0,
                 button_decrease=1,
                 doc="'F1'/'F2' for joint5",
             ),
-            "panda_joint7": JoystickControlCfg.ScalarButtonMappingCfg(
+            "panda_joint7": JoystickControlCfg.ScalarActionButtonMappingCfg(
                 button_increase=4,
                 button_decrease=5,
                 doc="'F5'/'F6' for joint7",
             ),
-            "panda_finger_joint1": JoystickControlCfg.ScalarButtonMappingCfg(
+            "panda_finger_joint1": JoystickControlCfg.ScalarActionButtonMappingCfg(
                 button_increase=6,
                 button_decrease=7,
                 doc="'o'/'p' to open/close gripper",
             ),
-            "panda_joint3": JoystickControlCfg.ScalarAnalogMappingCfg(
+            "panda_joint3": JoystickControlCfg.ScalarActionAnalogMappingCfg(
                 axis=3,
                 doc="Right stick up/down for joint3",
             ),
-            "panda_joint6": JoystickControlCfg.ScalarButtonMappingCfg(
+            "panda_joint6": JoystickControlCfg.ScalarActionButtonMappingCfg(
                 button_increase=2,
                 button_decrease=3,
                 doc="'F3'/'F4' for joint6",
@@ -288,25 +291,25 @@ class UnorderedJoystickTeleoperationCfg:
 class ArmFirstKeyboardTeleoperationCfg:
     keyboard_control = KeyboardControlCfg(
         action_mappings={
-            "arm_action": KeyboardControlCfg.PositionMappingCfg(
+            "arm_action": KeyboardControlCfg.PositionActionMappingCfg(
                 doc="",
-                x=KeyboardControlCfg.ScalarMappingCfg(
+                x=KeyboardControlCfg.ScalarActionMappingCfg(
                     key_increase=Key.KEY_1,
                     key_decrease=Key.KEY_2,
                     doc="",
                 ),
-                y=KeyboardControlCfg.ScalarMappingCfg(
+                y=KeyboardControlCfg.ScalarActionMappingCfg(
                     key_increase=Key.KEY_3,
                     key_decrease=Key.KEY_4,
                     doc="",
                 ),
-                z=KeyboardControlCfg.ScalarMappingCfg(
+                z=KeyboardControlCfg.ScalarActionMappingCfg(
                     key_increase=Key.KEY_5,
                     key_decrease=Key.KEY_6,
                     doc="",
                 ),
             ),
-            "panda_finger_joint1": KeyboardControlCfg.ScalarMappingCfg(
+            "panda_finger_joint1": KeyboardControlCfg.ScalarActionMappingCfg(
                 key_increase=Key.KEY_O,
                 key_decrease=Key.KEY_P,
                 doc="'o'/'p' to open/close gripper",
@@ -319,24 +322,24 @@ class ArmFirstKeyboardTeleoperationCfg:
 class ArmLastKeyboardTeleoperationCfg:
     keyboard_control = KeyboardControlCfg(
         action_mappings={
-            "panda_finger_joint1": KeyboardControlCfg.ScalarMappingCfg(
+            "panda_finger_joint1": KeyboardControlCfg.ScalarActionMappingCfg(
                 key_increase=Key.KEY_O,
                 key_decrease=Key.KEY_P,
                 doc="'o'/'p' to open/close gripper",
             ),
-            "arm_action": KeyboardControlCfg.PositionMappingCfg(
+            "arm_action": KeyboardControlCfg.PositionActionMappingCfg(
                 doc="",
-                x=KeyboardControlCfg.ScalarMappingCfg(
+                x=KeyboardControlCfg.ScalarActionMappingCfg(
                     key_increase=Key.KEY_1,
                     key_decrease=Key.KEY_2,
                     doc="",
                 ),
-                y=KeyboardControlCfg.ScalarMappingCfg(
+                y=KeyboardControlCfg.ScalarActionMappingCfg(
                     key_increase=Key.KEY_3,
                     key_decrease=Key.KEY_4,
                     doc="",
                 ),
-                z=KeyboardControlCfg.ScalarMappingCfg(
+                z=KeyboardControlCfg.ScalarActionMappingCfg(
                     key_increase=Key.KEY_5,
                     key_decrease=Key.KEY_6,
                     doc="",
@@ -350,37 +353,37 @@ class ArmLastKeyboardTeleoperationCfg:
 class MultiArmKeyboardTeleoperationCfg:
     keyboard_control = KeyboardControlCfg(
         action_mappings={
-            "arm_1_action": KeyboardControlCfg.PositionMappingCfg(
+            "arm_1_action": KeyboardControlCfg.PositionActionMappingCfg(
                 doc="",
-                x=KeyboardControlCfg.ScalarMappingCfg(
+                x=KeyboardControlCfg.ScalarActionMappingCfg(
                     key_increase=Key.KEY_1,
                     key_decrease=Key.KEY_2,
                     doc="",
                 ),
-                y=KeyboardControlCfg.ScalarMappingCfg(
+                y=KeyboardControlCfg.ScalarActionMappingCfg(
                     key_increase=Key.KEY_3,
                     key_decrease=Key.KEY_4,
                     doc="",
                 ),
-                z=KeyboardControlCfg.ScalarMappingCfg(
+                z=KeyboardControlCfg.ScalarActionMappingCfg(
                     key_increase=Key.KEY_5,
                     key_decrease=Key.KEY_6,
                     doc="",
                 ),
             ),
-            "arm_2_action": KeyboardControlCfg.PositionMappingCfg(
+            "arm_2_action": KeyboardControlCfg.PositionActionMappingCfg(
                 doc="",
-                x=KeyboardControlCfg.ScalarMappingCfg(
+                x=KeyboardControlCfg.ScalarActionMappingCfg(
                     key_increase=Key.KEY_F1,
                     key_decrease=Key.KEY_F2,
                     doc="",
                 ),
-                y=KeyboardControlCfg.ScalarMappingCfg(
+                y=KeyboardControlCfg.ScalarActionMappingCfg(
                     key_increase=Key.KEY_F3,
                     key_decrease=Key.KEY_F4,
                     doc="",
                 ),
-                z=KeyboardControlCfg.ScalarMappingCfg(
+                z=KeyboardControlCfg.ScalarActionMappingCfg(
                     key_increase=Key.KEY_F5,
                     key_decrease=Key.KEY_F6,
                     doc="",
@@ -636,7 +639,7 @@ def test_cannot_create_joystick_mapping_without_joystick_connected(monkeypatch):
     # Moch that no joystick is connected.
     monkeypatch.setattr(pygame.joystick, "get_count", lambda: 0)
 
-    mappping_cfg = JoystickScalarAnalogMappingCfg(axis=0, doc="placeholder_mapping")
+    mappping_cfg = JoystickScalarActionAnalogMappingCfg(axis=0, doc="placeholder_mapping")
     with pytest.raises(RuntimeError, match="No joystick detected"):
         mappping_cfg.class_type(mappping_cfg, "placeholder_name", None)
 
@@ -644,7 +647,7 @@ def test_cannot_create_joystick_mapping_without_joystick_connected(monkeypatch):
 def test_can_create_joystick_mapping_with_joystick_connected():
     """Ensures a joystick mapping can be created if a joystick is connected."""
 
-    mappping_cfg = JoystickScalarAnalogMappingCfg(axis=0, doc="placeholder_mapping")
+    mappping_cfg = JoystickScalarActionAnalogMappingCfg(axis=0, doc="placeholder_mapping")
     mappping_cfg.class_type(mappping_cfg, "placeholder_name", JoystickMappingContext())
 
 
@@ -876,8 +879,8 @@ def test_mix_of_mapping_types_ordered_by_action(task_space_env_cfg, Teleoperatio
 
         _, mapping_1 = control._action_mappings[0]
         _, mapping_2 = control._action_mappings[1]
-        assert isinstance(mapping_1, PositionMapping)
-        assert isinstance(mapping_2, ScalarMapping)
+        assert isinstance(mapping_1, PositionActionMapping)
+        assert isinstance(mapping_2, ScalarActionMapping)
     finally:
         env.close()
 
@@ -887,7 +890,7 @@ def test_cannot_map_reserved_keys(reserved_key):
     """Ensures reserved keys cannot be mapped."""
 
     # Scalar mapping.
-    scalar_mapping_cfg = KeyboardControlCfg.ScalarMappingCfg(
+    scalar_mapping_cfg = KeyboardControlCfg.ScalarActionMappingCfg(
         key_increase=reserved_key,
         key_decrease=Key.KEY_O,
         doc="",
@@ -909,7 +912,7 @@ def test_cannot_map_reserved_buttons(reserved_button):
     """Ensures reserved buttons cannot be mapped."""
 
     # Scalar mapping.
-    scalar_mapping = JoystickControlCfg.ScalarButtonMappingCfg(
+    scalar_mapping = JoystickControlCfg.ScalarActionButtonMappingCfg(
         button_increase=reserved_button,
         button_decrease=Button.A,
         doc="",
@@ -931,7 +934,7 @@ def test_cannot_map_key_twice():
 
     # Duplicate keys in same mapping.
     context_1 = KeyboardMappingContext()
-    mapping_1_cfg = KeyboardControlCfg.ScalarMappingCfg(
+    mapping_1_cfg = KeyboardControlCfg.ScalarActionMappingCfg(
         key_increase=Key.KEY_0,
         key_decrease=Key.KEY_0,
         doc="",
@@ -941,12 +944,12 @@ def test_cannot_map_key_twice():
 
     # Duplicate keys across mappings.
     context_2 = KeyboardMappingContext()
-    mapping_2a_cfg = KeyboardControlCfg.ScalarMappingCfg(
+    mapping_2a_cfg = KeyboardControlCfg.ScalarActionMappingCfg(
         key_increase=Key.KEY_0,
         key_decrease=Key.KEY_1,
         doc="",
     )
-    mapping_2b_cfg = KeyboardControlCfg.ScalarMappingCfg(
+    mapping_2b_cfg = KeyboardControlCfg.ScalarActionMappingCfg(
         key_increase=Key.KEY_0,
         key_decrease=Key.KEY_2,
         doc="",
@@ -957,7 +960,7 @@ def test_cannot_map_key_twice():
 
     # Duplicate keys across scalar and modifier mappings.
     context_3 = KeyboardMappingContext()
-    mapping_3a_cfg = KeyboardControlCfg.ScalarMappingCfg(
+    mapping_3a_cfg = KeyboardControlCfg.ScalarActionMappingCfg(
         key_increase=Key.KEY_0,
         key_decrease=Key.KEY_1,
         doc="",
@@ -974,11 +977,11 @@ def test_cannot_map_key_twice():
 def test_cannot_map_axis_twice():
     """Ensures axes are only mapped once."""
 
-    mapping_1_cfg = JoystickControlCfg.ScalarAnalogMappingCfg(
+    mapping_1_cfg = JoystickControlCfg.ScalarActionAnalogMappingCfg(
         axis=0,
         doc="",
     )
-    mapping_2_cfg = JoystickControlCfg.ScalarAnalogMappingCfg(
+    mapping_2_cfg = JoystickControlCfg.ScalarActionAnalogMappingCfg(
         axis=0,
         doc="",
     )
@@ -991,11 +994,11 @@ def test_cannot_map_axis_twice():
 def test_cannot_map_hat_twice():
     """Ensures hats are only mapped once."""
 
-    mapping_1_cfg = JoystickControlCfg.ScalarHatMappingCfg(
+    mapping_1_cfg = JoystickControlCfg.ScalarActionHatMappingCfg(
         axis="x",
         doc="",
     )
-    mapping_2_cfg = JoystickControlCfg.ScalarHatMappingCfg(
+    mapping_2_cfg = JoystickControlCfg.ScalarActionHatMappingCfg(
         axis="x",
         doc="",
     )
@@ -1010,7 +1013,7 @@ def test_cannot_map_button_twice():
 
     # Duplicate buttons in same mapping.
     context_1 = JoystickMappingContext()
-    mapping_1_cfg = JoystickControlCfg.ScalarButtonMappingCfg(
+    mapping_1_cfg = JoystickControlCfg.ScalarActionButtonMappingCfg(
         button_increase=Button.A,
         button_decrease=Button.A,
         doc="",
@@ -1020,12 +1023,12 @@ def test_cannot_map_button_twice():
 
     # Duplicate buttons across mappings.
     context_2 = JoystickMappingContext()
-    mapping_2a_cfg = JoystickControlCfg.ScalarButtonMappingCfg(
+    mapping_2a_cfg = JoystickControlCfg.ScalarActionButtonMappingCfg(
         button_increase=Button.A,
         button_decrease=Button.B,
         doc="",
     )
-    mapping_2b_cfg = JoystickControlCfg.ScalarButtonMappingCfg(
+    mapping_2b_cfg = JoystickControlCfg.ScalarActionButtonMappingCfg(
         button_increase=Button.A,
         button_decrease=Button.X,
         doc="",
@@ -1036,7 +1039,7 @@ def test_cannot_map_button_twice():
 
     # Duplicate buttons across scalar and modifier mappings.
     context_3 = JoystickMappingContext()
-    mapping_3a_cfg = JoystickControlCfg.ScalarButtonMappingCfg(
+    mapping_3a_cfg = JoystickControlCfg.ScalarActionButtonMappingCfg(
         button_increase=Button.A,
         button_decrease=Button.B,
         doc="",
@@ -1176,7 +1179,7 @@ def test_keyboard_scaling_is_applied_before_mappings_are_read(mock_manager_based
 
     control_cfg = KeyboardControlCfg(
         action_mappings={
-            "action": KeyboardControlCfg.ScalarMappingCfg(
+            "action": KeyboardControlCfg.ScalarActionMappingCfg(
                 doc="",
                 key_increase=Key.KEY_2,
                 key_decrease=Key.KEY_1,
@@ -1197,7 +1200,7 @@ def test_keyboard_scaling_is_applied_before_mappings_are_read(mock_manager_based
     control = control_cfg.class_type(env, control_cfg)
 
     scalar_mapping = next(
-        mapping for _, mapping in control._action_mappings if isinstance(mapping, KeyboardScalarKeyMapping)
+        mapping for _, mapping in control._action_mappings if isinstance(mapping, KeyboardScalarActionMapping)
     )
     modifier_mapping = next(
         mapping for _, mapping in control._modifier_mappings if isinstance(mapping, KeyboardScaleModifierKeyMapping)
@@ -1226,7 +1229,7 @@ def test_joystick_scaling_is_applied_before_mappings_are_read(mock_manager_based
 
     control_cfg = JoystickControlCfg(
         action_mappings={
-            "action": JoystickControlCfg.ScalarAnalogMappingCfg(
+            "action": JoystickControlCfg.ScalarActionAnalogMappingCfg(
                 doc="",
                 axis=0,
                 magnitude=1.0,
@@ -1244,7 +1247,7 @@ def test_joystick_scaling_is_applied_before_mappings_are_read(mock_manager_based
     control = control_cfg.class_type(env, control_cfg)
 
     scalar_mapping = next(
-        mapping for _, mapping in control._action_mappings if isinstance(mapping, JoystickScalarAnalogMapping)
+        mapping for _, mapping in control._action_mappings if isinstance(mapping, JoystickScalarActionAnalogMapping)
     )
     modifier_mapping = next(
         mapping for _, mapping in control._modifier_mappings if isinstance(mapping, JoystickScaleModifierMapping)
@@ -1276,7 +1279,7 @@ def test_joystick_naming_convention_can_be_changed(mock_manager_based_env_with_s
     xbox_control_cfg = JoystickControlCfg(
         joystick_naming_convention="Xbox Series X",
         action_mappings={
-            "action": JoystickControlCfg.ScalarButtonMappingCfg(
+            "action": JoystickControlCfg.ScalarActionButtonMappingCfg(
                 doc="",
                 button_increase=Button.A,
                 button_decrease=Button.A,
@@ -1286,7 +1289,7 @@ def test_joystick_naming_convention_can_be_changed(mock_manager_based_env_with_s
     playstation_control_cfg = JoystickControlCfg(
         joystick_naming_convention="Playstation 5",
         action_mappings={
-            "action": JoystickControlCfg.ScalarButtonMappingCfg(
+            "action": JoystickControlCfg.ScalarActionButtonMappingCfg(
                 doc="",
                 button_increase=Button.CROSS,
                 button_decrease=Button.CROSS,
@@ -1309,19 +1312,19 @@ def test_relative_task_space_position_has_correct_output(
 
     control_cfg = JoystickControlCfg(
         action_mappings={
-            "action_term": JoystickControlCfg.PositionMappingCfg(
+            "action_term": JoystickControlCfg.PositionActionMappingCfg(
                 doc="",
-                x=JoystickControlCfg.ScalarAnalogMappingCfg(
+                x=JoystickControlCfg.ScalarActionAnalogMappingCfg(
                     doc="",
                     axis=0,
                     magnitude=3.0,
                 ),
-                y=JoystickControlCfg.ScalarAnalogMappingCfg(
+                y=JoystickControlCfg.ScalarActionAnalogMappingCfg(
                     doc="",
                     axis=1,
                     magnitude=5.0,
                 ),
-                z=JoystickControlCfg.ScalarAnalogMappingCfg(
+                z=JoystickControlCfg.ScalarActionAnalogMappingCfg(
                     doc="",
                     axis=2,
                     magnitude=7.0,
@@ -1333,14 +1336,14 @@ def test_relative_task_space_position_has_correct_output(
     control = control_cfg.class_type(env, control_cfg)
 
     position_mapping = next(
-        mapping for _, mapping in control._action_mappings if isinstance(mapping, JoystickPositionMapping)
+        mapping for _, mapping in control._action_mappings if isinstance(mapping, JoystickPositionActionMapping)
     )
     x_mapping = position_mapping._x
     y_mapping = position_mapping._y
     z_mapping = position_mapping._z
-    assert isinstance(x_mapping, JoystickScalarAnalogMapping)
-    assert isinstance(y_mapping, JoystickScalarAnalogMapping)
-    assert isinstance(z_mapping, JoystickScalarAnalogMapping)
+    assert isinstance(x_mapping, JoystickScalarActionAnalogMapping)
+    assert isinstance(y_mapping, JoystickScalarActionAnalogMapping)
+    assert isinstance(z_mapping, JoystickScalarActionAnalogMapping)
 
     # Mock move some of the axes.
     monkeypatch.setattr(x_mapping._joystick, "get_axis", lambda _: 1.0)
@@ -1358,19 +1361,19 @@ def test_absolute_task_space_position_has_correct_output(
 
     control_cfg = JoystickControlCfg(
         action_mappings={
-            "action_term": JoystickControlCfg.PositionMappingCfg(
+            "action_term": JoystickControlCfg.PositionActionMappingCfg(
                 doc="",
-                x=JoystickControlCfg.ScalarAnalogMappingCfg(
+                x=JoystickControlCfg.ScalarActionAnalogMappingCfg(
                     doc="",
                     axis=0,
                     magnitude=3.0,
                 ),
-                y=JoystickControlCfg.ScalarAnalogMappingCfg(
+                y=JoystickControlCfg.ScalarActionAnalogMappingCfg(
                     doc="",
                     axis=1,
                     magnitude=5.0,
                 ),
-                z=JoystickControlCfg.ScalarAnalogMappingCfg(
+                z=JoystickControlCfg.ScalarActionAnalogMappingCfg(
                     doc="",
                     axis=2,
                     magnitude=7.0,
@@ -1382,14 +1385,14 @@ def test_absolute_task_space_position_has_correct_output(
     control = control_cfg.class_type(env, control_cfg)
 
     position_mapping = next(
-        mapping for _, mapping in control._action_mappings if isinstance(mapping, JoystickPositionMapping)
+        mapping for _, mapping in control._action_mappings if isinstance(mapping, JoystickPositionActionMapping)
     )
     x_mapping = position_mapping._x
     y_mapping = position_mapping._y
     z_mapping = position_mapping._z
-    assert isinstance(x_mapping, JoystickScalarAnalogMapping)
-    assert isinstance(y_mapping, JoystickScalarAnalogMapping)
-    assert isinstance(z_mapping, JoystickScalarAnalogMapping)
+    assert isinstance(x_mapping, JoystickScalarActionAnalogMapping)
+    assert isinstance(y_mapping, JoystickScalarActionAnalogMapping)
+    assert isinstance(z_mapping, JoystickScalarActionAnalogMapping)
 
     # Mock move some of the axes.
     monkeypatch.setattr(x_mapping._joystick, "get_axis", lambda _: 1.0)
@@ -1415,34 +1418,34 @@ def test_relative_task_space_pose_has_correct_output(
 
     control_cfg = JoystickControlCfg(
         action_mappings={
-            "action_term": JoystickControlCfg.PoseMappingCfg(
+            "action_term": JoystickControlCfg.PoseActionMappingCfg(
                 doc="",
-                x=JoystickControlCfg.ScalarAnalogMappingCfg(
+                x=JoystickControlCfg.ScalarActionAnalogMappingCfg(
                     doc="",
                     axis=0,
                     magnitude=3.0,
                 ),
-                y=JoystickControlCfg.ScalarAnalogMappingCfg(
+                y=JoystickControlCfg.ScalarActionAnalogMappingCfg(
                     doc="",
                     axis=1,
                     magnitude=5.0,
                 ),
-                z=JoystickControlCfg.ScalarAnalogMappingCfg(
+                z=JoystickControlCfg.ScalarActionAnalogMappingCfg(
                     doc="",
                     axis=2,
                     magnitude=7.0,
                 ),
-                rot_x=JoystickControlCfg.ScalarAnalogMappingCfg(
+                rot_x=JoystickControlCfg.ScalarActionAnalogMappingCfg(
                     doc="",
                     axis=3,
                     magnitude=0.3,
                 ),
-                rot_y=JoystickControlCfg.ScalarAnalogMappingCfg(
+                rot_y=JoystickControlCfg.ScalarActionAnalogMappingCfg(
                     doc="",
                     axis=4,
                     magnitude=0.5,
                 ),
-                rot_z=JoystickControlCfg.ScalarAnalogMappingCfg(
+                rot_z=JoystickControlCfg.ScalarActionAnalogMappingCfg(
                     doc="",
                     axis=5,
                     magnitude=0.7,
@@ -1460,12 +1463,12 @@ def test_relative_task_space_pose_has_correct_output(
     rot_x_mapping = pose_mapping._rot_x
     rot_y_mapping = pose_mapping._rot_y
     rot_z_mapping = pose_mapping._rot_z
-    assert isinstance(x_mapping, JoystickScalarAnalogMapping)
-    assert isinstance(y_mapping, JoystickScalarAnalogMapping)
-    assert isinstance(z_mapping, JoystickScalarAnalogMapping)
-    assert isinstance(rot_x_mapping, JoystickScalarAnalogMapping)
-    assert isinstance(rot_y_mapping, JoystickScalarAnalogMapping)
-    assert isinstance(rot_z_mapping, JoystickScalarAnalogMapping)
+    assert isinstance(x_mapping, JoystickScalarActionAnalogMapping)
+    assert isinstance(y_mapping, JoystickScalarActionAnalogMapping)
+    assert isinstance(z_mapping, JoystickScalarActionAnalogMapping)
+    assert isinstance(rot_x_mapping, JoystickScalarActionAnalogMapping)
+    assert isinstance(rot_y_mapping, JoystickScalarActionAnalogMapping)
+    assert isinstance(rot_z_mapping, JoystickScalarActionAnalogMapping)
 
     # Mock move some of the axes.
     monkeypatch.setattr(x_mapping._joystick, "get_axis", lambda _: 1.0)
@@ -1487,34 +1490,34 @@ def test_absolute_task_space_pose_has_correct_output(
 
     control_cfg = JoystickControlCfg(
         action_mappings={
-            "action_term": JoystickControlCfg.PoseMappingCfg(
+            "action_term": JoystickControlCfg.PoseActionMappingCfg(
                 doc="",
-                x=JoystickControlCfg.ScalarAnalogMappingCfg(
+                x=JoystickControlCfg.ScalarActionAnalogMappingCfg(
                     doc="",
                     axis=0,
                     magnitude=3.0,
                 ),
-                y=JoystickControlCfg.ScalarAnalogMappingCfg(
+                y=JoystickControlCfg.ScalarActionAnalogMappingCfg(
                     doc="",
                     axis=1,
                     magnitude=5.0,
                 ),
-                z=JoystickControlCfg.ScalarAnalogMappingCfg(
+                z=JoystickControlCfg.ScalarActionAnalogMappingCfg(
                     doc="",
                     axis=2,
                     magnitude=7.0,
                 ),
-                rot_x=JoystickControlCfg.ScalarAnalogMappingCfg(
+                rot_x=JoystickControlCfg.ScalarActionAnalogMappingCfg(
                     doc="",
                     axis=3,
                     magnitude=0.3,
                 ),
-                rot_y=JoystickControlCfg.ScalarAnalogMappingCfg(
+                rot_y=JoystickControlCfg.ScalarActionAnalogMappingCfg(
                     doc="",
                     axis=4,
                     magnitude=0.5,
                 ),
-                rot_z=JoystickControlCfg.ScalarAnalogMappingCfg(
+                rot_z=JoystickControlCfg.ScalarActionAnalogMappingCfg(
                     doc="",
                     axis=5,
                     magnitude=0.7,
@@ -1532,12 +1535,12 @@ def test_absolute_task_space_pose_has_correct_output(
     rot_x_mapping = pose_mapping._rot_x
     rot_y_mapping = pose_mapping._rot_y
     rot_z_mapping = pose_mapping._rot_z
-    assert isinstance(x_mapping, JoystickScalarAnalogMapping)
-    assert isinstance(y_mapping, JoystickScalarAnalogMapping)
-    assert isinstance(z_mapping, JoystickScalarAnalogMapping)
-    assert isinstance(rot_x_mapping, JoystickScalarAnalogMapping)
-    assert isinstance(rot_y_mapping, JoystickScalarAnalogMapping)
-    assert isinstance(rot_z_mapping, JoystickScalarAnalogMapping)
+    assert isinstance(x_mapping, JoystickScalarActionAnalogMapping)
+    assert isinstance(y_mapping, JoystickScalarActionAnalogMapping)
+    assert isinstance(z_mapping, JoystickScalarActionAnalogMapping)
+    assert isinstance(rot_x_mapping, JoystickScalarActionAnalogMapping)
+    assert isinstance(rot_y_mapping, JoystickScalarActionAnalogMapping)
+    assert isinstance(rot_z_mapping, JoystickScalarActionAnalogMapping)
 
     # Mock move some of the axes.
     monkeypatch.setattr(x_mapping._joystick, "get_axis", lambda _: 1.0)

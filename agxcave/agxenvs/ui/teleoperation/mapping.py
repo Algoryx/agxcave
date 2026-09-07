@@ -14,9 +14,9 @@ if TYPE_CHECKING:
     from .mapping_cfg import (
         ActionMappingCfg,
         MappingCfg,
-        PoseMappingCfg,
-        PositionMappingCfg,
-        ScalarMappingCfg,
+        PoseActionMappingCfg,
+        PositionActionMappingCfg,
+        ScalarActionMappingCfg,
         ScaleModifierMappingCfg,
     )
 
@@ -28,9 +28,9 @@ if TYPE_CHECKING:
 # alternative is overriding type hints, but that creates Pyright errors.
 MappingCfgT_co = TypeVar("MappingCfgT_co", bound="MappingCfg", covariant=True)
 ActionMappingCfgT_co = TypeVar("ActionMappingCfgT_co", bound="ActionMappingCfg", covariant=True)
-ScalarMappingCfgT_co = TypeVar("ScalarMappingCfgT_co", bound="ScalarMappingCfg", covariant=True)
-PositionMappingCfgT_co = TypeVar("PositionMappingCfgT_co", bound="PositionMappingCfg[Any]", covariant=True)
-PoseMappingCfgT_co = TypeVar("PoseMappingCfgT_co", bound="PoseMappingCfg[Any]", covariant=True)
+ScalarMappingCfgT_co = TypeVar("ScalarMappingCfgT_co", bound="ScalarActionMappingCfg", covariant=True)
+PositionMappingCfgT_co = TypeVar("PositionMappingCfgT_co", bound="PositionActionMappingCfg[Any]", covariant=True)
+PoseMappingCfgT_co = TypeVar("PoseMappingCfgT_co", bound="PoseActionMappingCfg[Any]", covariant=True)
 ScaleModifierMappingCfgT_co = TypeVar("ScaleModifierMappingCfgT_co", bound="ScaleModifierMappingCfg", covariant=True)
 
 MappingContextT_co = TypeVar("MappingContextT_co", bound="MappingContext", covariant=True)
@@ -89,11 +89,11 @@ class ActionMapping(Mapping[ActionMappingCfgT_co, MappingContextT_co]):
         raise NotImplementedError()
 
 
-class ScalarMapping(ActionMapping[ScalarMappingCfgT_co, MappingContextT_co]):
+class ScalarActionMapping(ActionMapping[ScalarMappingCfgT_co, MappingContextT_co]):
     """Base class for mapping an input to a scalar action."""
 
 
-class PositionMapping(ActionMapping[PositionMappingCfgT_co, MappingContextT_co]):
+class PositionActionMapping(ActionMapping[PositionMappingCfgT_co, MappingContextT_co]):
     """Base class for mapping inputs to a task-space position action.
 
     Device input is handled by scalar mappings and translated into either a
@@ -149,7 +149,7 @@ class PositionMapping(ActionMapping[PositionMappingCfgT_co, MappingContextT_co])
         return target_position
 
 
-class PoseMapping(PositionMapping[PoseMappingCfgT_co, MappingContextT_co]):
+class PoseActionMapping(PositionActionMapping[PoseMappingCfgT_co, MappingContextT_co]):
     """Base class for mapping inputs to a task-space pose action.
 
     Extends the position mapping with three rotational degrees of freedom.

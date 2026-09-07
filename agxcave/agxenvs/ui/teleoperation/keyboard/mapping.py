@@ -6,19 +6,19 @@ from typing import TYPE_CHECKING, Sequence, override
 import numpy as np
 from agxPythonModules.utils.callbacks import KeyboardCallback
 
-from ..mapping import PoseMapping, PositionMapping, ScalarMapping, ScaleModifierMapping
+from ..mapping import PoseActionMapping, PositionActionMapping, ScalarActionMapping, ScaleModifierMapping
 from .control import KeyboardMappingContext
 
 if TYPE_CHECKING:
     from .mapping_cfg import (  # noqa: F401 - referenced by generic base forward references
-        KeyboardPoseMappingCfg,
-        KeyboardPositionMappingCfg,
-        KeyboardScalarMappingCfg,
+        KeyboardPoseActionMappingCfg,
+        KeyboardPositionActionMappingCfg,
+        KeyboardScalarActionMappingCfg,
         KeyboardScaleModifierMappingCfg,
     )
 
 
-class KeyboardScalarKeyMapping(ScalarMapping["KeyboardScalarMappingCfg", KeyboardMappingContext]):
+class KeyboardScalarActionMapping(ScalarActionMapping["KeyboardScalarActionMappingCfg", KeyboardMappingContext]):
     """Class for mapping a pair of keys to a scalar action."""
 
     @override
@@ -80,11 +80,11 @@ class KeyboardScalarKeyMapping(ScalarMapping["KeyboardScalarMappingCfg", Keyboar
             self._was_pressed = False
 
 
-class KeyboardPositionMapping(PositionMapping["KeyboardPositionMappingCfg", KeyboardMappingContext]):
+class KeyboardPositionActionMapping(PositionActionMapping["KeyboardPositionActionMappingCfg", KeyboardMappingContext]):
     """Class for mapping three pairs of keys to a position action."""
 
 
-class KeyboardPoseMapping(PoseMapping["KeyboardPoseMappingCfg", KeyboardMappingContext]):
+class KeyboardPoseActionMapping(PoseActionMapping["KeyboardPoseActionMappingCfg", KeyboardMappingContext]):
     """Class for mapping six pairs of keys to a pose action."""
 
 

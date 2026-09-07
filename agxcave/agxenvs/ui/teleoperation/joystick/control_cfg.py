@@ -7,16 +7,18 @@ from ..control_cfg import TeleoperationControlCfg
 from .buttons import NamingConvention
 from .control import JoystickControl
 from .mapping_cfg import (
-    JoystickPoseMappingCfg,
-    JoystickPositionMappingCfg,
-    JoystickScalarMappingCfg,
-    JoystickScalarAnalogMappingCfg,
-    JoystickScalarButtonMappingCfg,
-    JoystickScalarHatMappingCfg,
+    JoystickPoseActionMappingCfg,
+    JoystickPositionActionMappingCfg,
+    JoystickScalarActionMappingCfg,
+    JoystickScalarActionAnalogMappingCfg,
+    JoystickScalarActionButtonMappingCfg,
+    JoystickScalarActionHatMappingCfg,
     JoystickScaleModifierMappingCfg,
 )
 
-JoystickActionMappingCfg: TypeAlias = JoystickPoseMappingCfg | JoystickPositionMappingCfg | JoystickScalarMappingCfg
+JoystickActionMappingCfg: TypeAlias = (
+    JoystickPoseActionMappingCfg | JoystickPositionActionMappingCfg | JoystickScalarActionMappingCfg
+)
 
 
 @configclass
@@ -25,11 +27,11 @@ class JoystickControlCfg(TeleoperationControlCfg[JoystickActionMappingCfg, Joyst
 
     # Expose the mapping configurations. Reduces the number of imports needed by
     # the user.
-    PoseMappingCfg = JoystickPoseMappingCfg
-    PositionMappingCfg = JoystickPositionMappingCfg
-    ScalarAnalogMappingCfg = JoystickScalarAnalogMappingCfg
-    ScalarHatMappingCfg = JoystickScalarHatMappingCfg
-    ScalarButtonMappingCfg = JoystickScalarButtonMappingCfg
+    PoseActionMappingCfg = JoystickPoseActionMappingCfg
+    PositionActionMappingCfg = JoystickPositionActionMappingCfg
+    ScalarActionAnalogMappingCfg = JoystickScalarActionAnalogMappingCfg
+    ScalarActionHatMappingCfg = JoystickScalarActionHatMappingCfg
+    ScalarActionButtonMappingCfg = JoystickScalarActionButtonMappingCfg
     ScaleModifierMappingCfg = JoystickScaleModifierMappingCfg
 
     joystick_naming_convention: NamingConvention = "Playstation 5"

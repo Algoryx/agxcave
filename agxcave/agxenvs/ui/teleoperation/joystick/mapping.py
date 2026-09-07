@@ -5,16 +5,16 @@ from typing import TYPE_CHECKING, Sequence, override
 import numpy as np
 
 
-from ..mapping import PoseMapping, PositionMapping, ScalarMapping, ScaleModifierMapping
+from ..mapping import PoseActionMapping, PositionActionMapping, ScalarActionMapping, ScaleModifierMapping
 
 if TYPE_CHECKING:
     from .control import JoystickMappingContext  # noqa: F401 - referenced by generic base forward references
     from .mapping_cfg import (  # noqa: F401 - referenced by generic base forward references
-        JoystickPoseMappingCfg,
-        JoystickPositionMappingCfg,
-        JoystickScalarAnalogMappingCfg,
-        JoystickScalarButtonMappingCfg,
-        JoystickScalarHatMappingCfg,
+        JoystickPoseActionMappingCfg,
+        JoystickPositionActionMappingCfg,
+        JoystickScalarActionAnalogMappingCfg,
+        JoystickScalarActionButtonMappingCfg,
+        JoystickScalarActionHatMappingCfg,
         JoystickScaleModifierMappingCfg,
     )
 
@@ -55,8 +55,8 @@ class JoystickMappingMixin:
         super().__init__(*args, **kwargs)
 
 
-class JoystickScalarAnalogMapping(
-    JoystickMappingMixin, ScalarMapping["JoystickScalarAnalogMappingCfg", "JoystickMappingContext"]
+class JoystickScalarActionAnalogMapping(
+    JoystickMappingMixin, ScalarActionMapping["JoystickScalarActionAnalogMappingCfg", "JoystickMappingContext"]
 ):
     """Class for mapping a thumbstick axis or trigger to a scalar action."""
 
@@ -97,8 +97,8 @@ class JoystickScalarAnalogMapping(
         return f"Analog {self.cfg.axis}"
 
 
-class JoystickScalarHatMapping(
-    JoystickMappingMixin, ScalarMapping["JoystickScalarHatMappingCfg", "JoystickMappingContext"]
+class JoystickScalarActionHatMapping(
+    JoystickMappingMixin, ScalarActionMapping["JoystickScalarActionHatMappingCfg", "JoystickMappingContext"]
 ):
     """Class for mapping a D-pad axis to a scalar action."""
 
@@ -128,8 +128,8 @@ class JoystickScalarHatMapping(
         return f"D-Pad {self.cfg.axis}"
 
 
-class JoystickScalarButtonMapping(
-    JoystickMappingMixin, ScalarMapping["JoystickScalarButtonMappingCfg", "JoystickMappingContext"]
+class JoystickScalarActionButtonMapping(
+    JoystickMappingMixin, ScalarActionMapping["JoystickScalarActionButtonMappingCfg", "JoystickMappingContext"]
 ):
     """Class for mapping a pair of buttons to a scalar action."""
 
@@ -180,13 +180,15 @@ class JoystickScalarButtonMapping(
         return f"{increase_name}/{decrease_name}"
 
 
-class JoystickPositionMapping(
-    JoystickMappingMixin, PositionMapping["JoystickPositionMappingCfg", "JoystickMappingContext"]
+class JoystickPositionActionMapping(
+    JoystickMappingMixin, PositionActionMapping["JoystickPositionActionMappingCfg", "JoystickMappingContext"]
 ):
     """Class for mapping three axes to a position action."""
 
 
-class JoystickPoseMapping(JoystickMappingMixin, PoseMapping["JoystickPoseMappingCfg", "JoystickMappingContext"]):
+class JoystickPoseMapping(
+    JoystickMappingMixin, PoseActionMapping["JoystickPoseActionMappingCfg", "JoystickMappingContext"]
+):
     """Class for mapping three axes to a pose action."""
 
 
