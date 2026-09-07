@@ -1,23 +1,10 @@
 from dataclasses import dataclass, fields
 from pathlib import Path
+from typing import cast
 
 import pygame
 import pytest
 import torch
-
-from agxcave.agxenvs.assets.kinematic_chain_cfg import KinematicChainCfg
-from agxcave.agxenvs.ui.teleoperation.joystick.control import JoystickMappingContext
-from agxcave.agxenvs.ui.teleoperation.joystick.mapping import (
-    JoystickPoseMapping,
-    JoystickPositionMapping,
-    JoystickScalarAnalogMapping,
-    JoystickScaleModifierMapping,
-)
-from agxcave.agxenvs.ui.teleoperation.joystick.mapping_cfg import JoystickScalarAnalogMappingCfg
-from agxcave.agxenvs.ui.teleoperation.keyboard.control import KeyboardMappingContext
-from agxcave.agxenvs.ui.teleoperation.keyboard.mapping import KeyboardScalarKeyMapping, KeyboardScaleModifierKeyMapping
-from agxcave.agxenvs.ui.teleoperation.mapping import PositionMapping, ScalarMapping
-from agxcave.agxenvs.utils import agx_math
 
 try:
     import agx
@@ -29,8 +16,9 @@ except Exception as exception:
         "Install AGX and ensure the environment is configured."
     ) from exception
 
-from agxcave.agxenvs.assets.Franka.franka import FRANKA_PANDA_CFG
 from agxcave.agxenvs.assets.articulation_cfg import ArticulationCfg
+from agxcave.agxenvs.assets.Franka.franka import FRANKA_PANDA_CFG
+from agxcave.agxenvs.assets.kinematic_chain_cfg import KinematicChainCfg
 from agxcave.agxenvs.manager_based_env import ManagerBasedEnv
 from agxcave.agxenvs.manager_based_env_cfg import ManagerBasedEnvCfg, TerminationsCfg
 from agxcave.agxenvs.managers.manager_term_cfg import ActionTermCfg, TerminationTermCfg
@@ -51,6 +39,18 @@ from agxcave.agxenvs.ui.teleoperation import (
     KeyboardControlCfg,
     TeleoperationControlCfg,
 )
+from agxcave.agxenvs.ui.teleoperation.joystick.control import JoystickMappingContext
+from agxcave.agxenvs.ui.teleoperation.joystick.mapping import (
+    JoystickPoseMapping,
+    JoystickPositionMapping,
+    JoystickScalarAnalogMapping,
+    JoystickScaleModifierMapping,
+)
+from agxcave.agxenvs.ui.teleoperation.joystick.mapping_cfg import JoystickScalarAnalogMappingCfg
+from agxcave.agxenvs.ui.teleoperation.keyboard.control import KeyboardMappingContext
+from agxcave.agxenvs.ui.teleoperation.keyboard.mapping import KeyboardScalarKeyMapping, KeyboardScaleModifierKeyMapping
+from agxcave.agxenvs.ui.teleoperation.mapping import PositionMapping, ScalarMapping
+from agxcave.agxenvs.utils import agx_math
 from agxcave.agxenvs.utils.configclass import MISSING, configclass
 from agxcave.agxtasks.manipulation.lift.config.franka.joint_position_env_cfg import (
     FRANKA_ARM_DEFAULTS,
@@ -1075,13 +1075,13 @@ def test_toggle_modifier_is_latching(mock_manager_based_env_without_actions):
     assert control._context.scaling == 1.0
 
     # Mock key press followed by key release.
-    mapping._key_callback(MockKeyboardEvent(down=True))  # pyright: ignore[reportArgumentType]
+    mapping._key_callback(cast(KeyboardCallback.Data, MockKeyboardEvent(down=True)))
 
     # Validate modified scaling during key press.
     assert control._context.scale_factors == pytest.approx((0.33,))
     assert control._context.scaling == pytest.approx(0.33)
 
-    mapping._key_callback(MockKeyboardEvent(down=False))  # pyright: ignore[reportArgumentType]
+    mapping._key_callback(cast(KeyboardCallback.Data, MockKeyboardEvent(down=False)))
 
     # Validate modified scaling after key release.
     assert control._context.scale_factors == pytest.approx((0.33,))
@@ -1116,13 +1116,13 @@ def test_hold_modifier_is_not_latching(mock_manager_based_env_without_actions):
     assert control._context.scaling == 1.0
 
     # Mock key press followed by key release.
-    mapping._key_callback(MockKeyboardEvent(down=True))  # pyright: ignore[reportArgumentType]
+    mapping._key_callback(cast(KeyboardCallback.Data, MockKeyboardEvent(down=True)))
 
     # Validate modified scaling during key press.
     assert control._context.scale_factors == pytest.approx((0.67,))
     assert control._context.scaling == pytest.approx(0.67)
 
-    mapping._key_callback(MockKeyboardEvent(down=False))  # pyright: ignore[reportArgumentType]
+    mapping._key_callback(cast(KeyboardCallback.Data, MockKeyboardEvent(down=False)))
 
     # Validate original scaling after key release.
     assert control._context.scale_factors == [
@@ -1161,7 +1161,7 @@ def test_scale_is_product_of_multiple_modifiers(mock_manager_based_env_without_a
     # Toggle modifiers.
     for _, mapping in control._modifier_mappings:
         assert isinstance(mapping, KeyboardScaleModifierKeyMapping)
-        mapping._key_callback(MockKeyboardEvent(down=True))  # pyright: ignore[reportArgumentType]
+        mapping._key_callback(cast(KeyboardCallback.Data, MockKeyboardEvent(down=True)))
 
     # Validate modified scaling.
     assert control._context.scale_factors == pytest.approx((0.5, 1.5))
@@ -1204,17 +1204,17 @@ def test_keyboard_scaling_is_applied_before_mappings_are_read(mock_manager_based
 
     # Ensure scaling is not modified.
     assert control.get_action() == (0.0,)
-    scalar_mapping._key_callback(MockKeyboardEvent(down=True), should_increase=True)  # pyright: ignore[reportArgumentType]
-    scalar_mapping._key_callback(MockKeyboardEvent(down=False), should_increase=True)  # pyright: ignore[reportArgumentType]
+    scalar_mapping._key_callback(cast(KeyboardCallback.Data, MockKeyboardEvent(down=True)), should_increase=True)
+    scalar_mapping._key_callback(cast(KeyboardCallback.Data, MockKeyboardEvent(down=False)), should_increase=True)
     assert control.get_action() == (1.0,)
 
     # Enable modifier.
-    modifier_mapping._key_callback(MockKeyboardEvent(down=True))  # pyright: ignore[reportArgumentType]
+    modifier_mapping._key_callback(cast(KeyboardCallback.Data, MockKeyboardEvent(down=True)))
 
     # Ensure scaling is modified.
     assert control.get_action() == (1.0,)
-    scalar_mapping._key_callback(MockKeyboardEvent(down=True), should_increase=True)  # pyright: ignore[reportArgumentType]
-    scalar_mapping._key_callback(MockKeyboardEvent(down=False), should_increase=True)  # pyright: ignore[reportArgumentType]
+    scalar_mapping._key_callback(cast(KeyboardCallback.Data, MockKeyboardEvent(down=True)), should_increase=True)
+    scalar_mapping._key_callback(cast(KeyboardCallback.Data, MockKeyboardEvent(down=False)), should_increase=True)
     assert control.get_action() == pytest.approx((2.5,))
 
 

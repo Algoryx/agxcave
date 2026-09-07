@@ -240,11 +240,11 @@ class LiftEventsCfg:
 class LiftEnvCfg(ManagerBasedEnvCfg):
     sim: SimulationCfg = SimulationCfg(dt=1 / 100, headless=False)
     decimation: int = 2
-    scene: ObjectTableSceneCfg = ObjectTableSceneCfg()  # pyright: ignore[reportIncompatibleVariableOverride]
-    observations: LiftObservationsCfg = LiftObservationsCfg()  # pyright: ignore[reportIncompatibleVariableOverride]
-    actions: LiftActionCfg = LiftActionCfg()  # pyright: ignore[reportIncompatibleVariableOverride]
-    commands: LiftCommandsCfg = LiftCommandsCfg()  # pyright: ignore[reportIncompatibleVariableOverride]
-    terminations: LiftTerminationsCfg = LiftTerminationsCfg()  # pyright: ignore[reportIncompatibleVariableOverride]
-    events: LiftEventsCfg = LiftEventsCfg()  # pyright: ignore[reportIncompatibleVariableOverride]
-    rewards: LiftRewardsCfg = LiftRewardsCfg()  # pyright: ignore[reportIncompatibleVariableOverride]
-    curriculums: LiftCurriculumCfg = LiftCurriculumCfg()  # pyright: ignore[reportIncompatibleVariableOverride]
+    scene: ObjectTableSceneCfg = ObjectTableSceneCfg()
+    observations: LiftObservationsCfg = LiftObservationsCfg()
+    actions: LiftActionCfg = LiftActionCfg()
+    commands: LiftCommandsCfg = LiftCommandsCfg()
+    terminations: LiftTerminationsCfg = LiftTerminationsCfg()
+    events: LiftEventsCfg = LiftEventsCfg()
+    rewards: LiftRewardsCfg = LiftRewardsCfg()
+    curriculums: LiftCurriculumCfg = LiftCurriculumCfg()
