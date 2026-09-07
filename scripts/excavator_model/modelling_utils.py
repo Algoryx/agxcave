@@ -57,7 +57,6 @@ def load_excavator(
             )
 
     excavator_cfg = KomatsuExcavatorCfg(
-        model_name=model,
         use_kinematic_mapping=model == "PrismaticVelocityExcavator",
         init_state=ArticulationCfg.InitialStateCfg(
             joint_pos=init_angles,
@@ -65,6 +64,7 @@ def load_excavator(
         ),
     )
     excavator_cfg.controllers = controllers
+    excavator_cfg.plx_cfg.model_name = model
     excavator_cfg.plx_cfg.joint_offset = joint_offsets
 
     robot = KomatsuExcavator(excavator_cfg)

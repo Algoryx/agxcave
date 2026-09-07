@@ -39,7 +39,6 @@ def build_scene():
 
     # excavator_cfg = KomatsuExcavatorCfg(model_name=args.model)
     excavator_cfg = KomatsuExcavatorCfg(
-        model_name="HingeVelocityExcavator",
         init_state=ArticulationCfg.InitialStateCfg(
             joint_pos={
                 "boom": 1.0,
@@ -56,6 +55,7 @@ def build_scene():
             "bucket_tilt": ImplicitJointControllerCfg(stiffness=None, damping=None),
         },
     )
+    excavator_cfg.plx_cfg.model_name = "HingeVelocityExcavator"
     terrain = DeformableTerrain(DeformableTerrainCfg())
     terrain.reset()
 
