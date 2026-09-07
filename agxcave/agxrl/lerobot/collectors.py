@@ -7,17 +7,19 @@
 from __future__ import annotations
 
 import logging
-from typing import Any, Dict, Literal, Callable
+from collections.abc import Callable
+from typing import TYPE_CHECKING, Any, Literal
 
 import gymnasium as gym
 from lerobot.datasets.lerobot_dataset import LeRobotDataset
-from lerobot.datasets.utils import build_dataset_frame
-from lerobot.utils.constants import OBS_STR, ACTION
+from lerobot.utils.constants import ACTION, OBS_STR
+from lerobot.utils.feature_utils import build_dataset_frame
+from typing_extensions import Self
 
-import agxcave.agxtasks  # noqa: F401 - register tasks
-from agxcave.agxenvs.manager_based_env import ManagerBasedEnv
-from agxcave.agxrl.lerobot.dataset_utils import prepare_obs_for_lerobot, prepare_act_for_lerobot
+from agxcave.agxrl.lerobot.dataset_utils import prepare_act_for_lerobot, prepare_obs_for_lerobot
 
+if TYPE_CHECKING:
+    from agxcave.agxenvs.manager_based_env import ManagerBasedEnv
 
 logger = logging.getLogger(__name__)
 ControlMode = Literal["human", "random", "policy"]
@@ -36,10 +38,10 @@ class LeRobotCollector:
         self,
         env: gym.Env,
         dataset: LeRobotDataset,
-        features: Dict[str, Any],
+        features: dict[str, Any],
         task_name: str,
         control: ControlMode = "human",
-        policy: Callable[[Any, dict, int, gym.Env], Any] | None = None,
+        policy: Callable[[Any], Any] | None = None,
     ) -> None:
         self.env = env
         self.dataset = dataset
@@ -59,14 +61,14 @@ class LeRobotCollector:
             raise RuntimeError("No action space found to sample random actions.")
         return space.sample()
 
-    def _propose_action(self, obs: Any, info: Dict[str, Any], step_idx: int):
+    def _propose_action(self, obs: Any, info: dict[str, Any], step_idx: int):
         if self.control == "human":
             return None  # env pulls human input internally
         if self.control == "random":
             return self._sample_random_action()
         # control == "policy"
         assert self.policy is not None
-        return self.policy(obs, info, step_idx, self.env)
+        return self.policy(obs)
 
     def collect_episode(self) -> int:
         """
@@ -81,12 +83,17 @@ class LeRobotCollector:
             action_cmd = self._propose_action(obs, info, steps)
 
             # Let env step and if the proposed action is None teleop is in control
-            obs, reward, done, truncated, info = self.env.step(action_cmd)
+            obs_new, _, done, truncated, info = self.env.step(action_cmd)
 
-            # Ground-truth action from manager (guaranteed by your env design)
+            # Since no observations are being updated in ManagerBasedEnv when action is None, do it manually
+            if action_cmd is None and info.get("teleop_override") == 0:
+                obs_new = self._man_env.observation_manager.compute()
+
+            # Get the action that was actually carried out
             action_exec = self._man_env.action_manager.action.numpy()
 
             # Build and add frame; timestamp is handled internally by LeRobot
+            # LeRobot rows are aligned as observation_t -> action_t.
             le_obs = prepare_obs_for_lerobot(obs, self.features)
             le_obs_frame = build_dataset_frame(self.features, le_obs, prefix=OBS_STR)
             le_act = prepare_act_for_lerobot(action_exec, self.features)
@@ -96,6 +103,7 @@ class LeRobotCollector:
             self.dataset.add_frame(frame)
 
             steps += 1
+            obs = obs_new
 
             if info.get("teleop_terminate_episode", False):
                 logger.info("Episode terminated by teleoperation")
@@ -111,13 +119,15 @@ class LeRobotCollector:
         saved = 0
         for ep in range(1, num_episodes + 1):
             logger.info("Collecting episode %d/%d", ep, num_episodes)
-            logger.info("Operate robot. Keyboard 't' or joystick L2 ends episode. Ctrl+C to stop.")
-
+            if self.control == "human":
+                logger.info("Operate robot. Keyboard 't' or joystick Y/Square ends episode. Ctrl+C to stop.")
+            else:
+                logger.info("Press Ctrl+C once to stop recording early and finalize the dataset.")
             try:
                 n = self.collect_episode()
             except KeyboardInterrupt:
                 logger.warning("Interrupted during episode; stopping collection.")
-                break
+                return saved
 
             logger.info("Episode finished with %d frames", n)
             if n > 0:
@@ -126,7 +136,6 @@ class LeRobotCollector:
                 logger.info("Episode %d saved.", ep)
             else:
                 logger.warning("Episode %d had no frames; skipped.", ep)
-
         return saved
 
     # Allows to work with a "with" block and guaranteees cleanup and finalize
@@ -136,7 +145,7 @@ class LeRobotCollector:
         finally:
             self.dataset.finalize()
 
-    def __enter__(self) -> "LeRobotCollector":
+    def __enter__(self) -> Self:
         return self
 
     def __exit__(self, _exc_type, _exc, _tb) -> None:

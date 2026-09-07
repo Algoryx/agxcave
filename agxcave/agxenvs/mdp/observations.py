@@ -3,9 +3,11 @@
 # Inspired by IsaacLab: https://github.com/isaac-sim/IsaacLab
 
 from __future__ import annotations
-from typing import Sequence, TYPE_CHECKING
+
+from typing import TYPE_CHECKING, Sequence
 
 import torch
+
 from agxcave.agxenvs.assets import Articulation
 from agxcave.agxenvs.managers.scene_entity_cfg import SceneEntityCfg
 
@@ -92,13 +94,14 @@ def signal_values(env: ManagerBasedEnv, asset_cfg: SceneEntityCfg, signal_names:
 def robot_joint_positions(
     env: ManagerBasedEnv,
     asset_cfg: SceneEntityCfg,
-    joint_names: Sequence[str],
+    joint_names: Sequence[str] | None = None,
 ) -> torch.Tensor:
     if isinstance(joint_names, str):
         raise TypeError(f"joint_names must be sequence of strings not {joint_names!r}")
 
     asset = env.scene.assets[asset_cfg.name]
     assert isinstance(asset, Articulation)
+    joint_names = asset.cfg.joint_names if joint_names is None else joint_names
 
     positions = asset.joint_interface.positions(joint_names)
     # ensure order matches joint_names explicitly
