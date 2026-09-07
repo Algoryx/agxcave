@@ -1,8 +1,6 @@
 # Releases
 0.1.20-SNAPSHOT:
   - Add LeRobot integration for imitation-learning workflows, including replay and updated dataset collection, and synchronous or asynchronous policy inference.
-
-0.1.20 - SNAPSHOT:
   - Filter task-space actions rejected by IK during LeRobot collection by default, with an option to retain and annotate them.
 
 0.1.19:
