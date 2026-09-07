@@ -1,6 +1,7 @@
 # Releases
 0.1.20-SNAPSHOT:
   - Add LeRobot integration for imitation-learning workflows, including replay and updated dataset collection, and synchronous or asynchronous policy inference.
+  - Added support for converting offline LeRobot datasets between relative and absolute actions, as well as between joint-space and task-space actions.
 
 0.1.19:
   - Prevent double episode termination from keyboard press during teleoperation.
@@ -12,7 +13,6 @@
     - Move `ArticulationCfg.model_name` to `ArticulationCfg.plx_cfg.model_name`.
     - Move `OpenPlxRigidBodyCfg.model_name` to `OpenPlxRigidBodyCfg.plx_cfg.model_name`.
   - Fix memory leak when closing ManagerBasedEnv:s by introducing well-defined close callchain.
-  - Added support for converting offline LeRobot datasets between relative and absolute actions, as well as between joint-space and task-space actions.
 
 
 0.1.18:
