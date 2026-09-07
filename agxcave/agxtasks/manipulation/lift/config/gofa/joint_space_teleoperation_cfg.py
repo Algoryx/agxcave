@@ -1,8 +1,6 @@
-import agxSDK
-
 from agxcave.agxenvs import ManagerBasedEnvCfg
 from agxcave.agxenvs.assets.GoFa.gofa import GOFA_SCHUNK_EGPC_THIN_FINGER_PAD_CFG
-from agxcave.agxenvs.ui.teleoperation import KeyboardControlCfg
+from agxcave.agxenvs.ui.teleoperation import Key, KeyboardControlCfg
 from agxcave.agxenvs.utils.configclass import configclass
 
 
@@ -14,56 +12,56 @@ class KeyboardTeleoperationCfg:
     keyboard_control = KeyboardControlCfg(
         action_mappings={
             "joint1": KeyboardControlCfg.ScalarMappingCfg(
-                key_increase="1",
-                key_decrease="2",
+                key_increase=Key.KEY_1,
+                key_decrease=Key.KEY_2,
                 doc="'1'/'2' for joint1",
                 increment=0.5,
                 max_value=None,
                 min_value=None,
             ),
             "joint2": KeyboardControlCfg.ScalarMappingCfg(
-                key_increase="3",
-                key_decrease="4",
+                key_increase=Key.KEY_3,
+                key_decrease=Key.KEY_4,
                 doc="'3'/'4' for joint2",
                 increment=0.5,
                 max_value=None,
                 min_value=None,
             ),
             "joint3": KeyboardControlCfg.ScalarMappingCfg(
-                key_increase="5",
-                key_decrease="6",
+                key_increase=Key.KEY_5,
+                key_decrease=Key.KEY_6,
                 doc="'5'/'6' for joint3",
                 increment=0.5,
                 max_value=None,
                 min_value=None,
             ),
             "joint4": KeyboardControlCfg.ScalarMappingCfg(
-                key_increase="7",
-                key_decrease="8",
+                key_increase=Key.KEY_7,
+                key_decrease=Key.KEY_8,
                 doc="'7'/'8' for joint4",
                 increment=0.5,
                 max_value=None,
                 min_value=None,
             ),
             "joint5": KeyboardControlCfg.ScalarMappingCfg(
-                key_increase=agxSDK.GuiEventListener.KEY_F1,
-                key_decrease=agxSDK.GuiEventListener.KEY_F2,
+                key_increase=Key.KEY_F1,
+                key_decrease=Key.KEY_F2,
                 doc="'F1'/'F2' for joint5",
                 increment=0.5,
                 max_value=None,
                 min_value=None,
             ),
             "joint6": KeyboardControlCfg.ScalarMappingCfg(
-                key_increase=agxSDK.GuiEventListener.KEY_F3,
-                key_decrease=agxSDK.GuiEventListener.KEY_F4,
+                key_increase=Key.KEY_F3,
+                key_decrease=Key.KEY_F4,
                 doc="'F3'/'F4' for joint6",
                 increment=0.5,
                 max_value=None,
                 min_value=None,
             ),
             GOFA_GRIPPER_JOINT_NAME: KeyboardControlCfg.ScalarMappingCfg(
-                key_increase="o",
-                key_decrease="p",
+                key_increase=Key.KEY_O,
+                key_decrease=Key.KEY_P,
                 doc="'o'/'p' to open/close gripper",
                 increment=2.0,
                 max_value=1.0,

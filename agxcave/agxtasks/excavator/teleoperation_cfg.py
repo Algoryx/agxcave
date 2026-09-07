@@ -1,7 +1,5 @@
-import agxSDK
-
 from agxcave.agxenvs import ManagerBasedEnvCfg
-from agxcave.agxenvs.ui.teleoperation import joystick_buttons, JoystickControlCfg, KeyboardControlCfg
+from agxcave.agxenvs.ui.teleoperation import Button, JoystickControlCfg, Key, KeyboardControlCfg
 from agxcave.agxenvs.utils.configclass import configclass
 from agxcave.agxenvs.utils.teleoperation_utils import (
     create_env_cfg_with_teleoperation as _create_env_cfg_with_teleoperation,
@@ -13,48 +11,48 @@ class KeyboardTeleoperationCfg:
     keyboard_control = KeyboardControlCfg(
         action_mappings={
             "boom_left_hinge_joint": KeyboardControlCfg.ScalarMappingCfg(
-                key_increase=agxSDK.GuiEventListener.KEY_F1,
-                key_decrease=agxSDK.GuiEventListener.KEY_F2,
+                key_increase=Key.KEY_F1,
+                key_decrease=Key.KEY_F2,
                 doc="'F1'/'F2' for positive/negative",
                 increment=0.1,
                 max_value=0.5,
                 min_value=-0.5,
             ),
             "arm_hinge_joint": KeyboardControlCfg.ScalarMappingCfg(
-                key_increase=agxSDK.GuiEventListener.KEY_F3,
-                key_decrease=agxSDK.GuiEventListener.KEY_F4,
+                key_increase=Key.KEY_F3,
+                key_decrease=Key.KEY_F4,
                 doc="'F3'/'F4' for positive/negative",
                 increment=0.1,
                 max_value=1.0,
                 min_value=-1.0,
             ),
             "bucket_curl_hinge_joint": KeyboardControlCfg.ScalarMappingCfg(
-                key_increase=agxSDK.GuiEventListener.KEY_F5,
-                key_decrease=agxSDK.GuiEventListener.KEY_F6,
+                key_increase=Key.KEY_F5,
+                key_decrease=Key.KEY_F6,
                 doc="'F5'/'F6' for positive/negative",
                 increment=0.1,
                 max_value=1.0,
                 min_value=-1.0,
             ),
             "bucket_rot_hinge_joint": KeyboardControlCfg.ScalarMappingCfg(
-                key_increase=agxSDK.GuiEventListener.KEY_Left,
-                key_decrease=agxSDK.GuiEventListener.KEY_Right,
+                key_increase=Key.KEY_LEFT,
+                key_decrease=Key.KEY_RIGHT,
                 doc="'Left arrow'/'Right arrow' for positive/negative",
                 increment=0.1,
                 max_value=1.0,
                 min_value=-1.0,
             ),
             "bucket_left_tilt_prismatic_joint": KeyboardControlCfg.ScalarMappingCfg(
-                key_increase=agxSDK.GuiEventListener.KEY_F7,
-                key_decrease=agxSDK.GuiEventListener.KEY_F8,
+                key_increase=Key.KEY_F7,
+                key_decrease=Key.KEY_F8,
                 doc="'F7'/'F8' for positive/negative",
                 increment=0.1,
                 max_value=1.0,
                 min_value=-1.0,
             ),
             "slew_hinge_joint": KeyboardControlCfg.ScalarMappingCfg(
-                key_increase=agxSDK.GuiEventListener.KEY_F9,
-                key_decrease=agxSDK.GuiEventListener.KEY_F10,
+                key_increase=Key.KEY_F9,
+                key_decrease=Key.KEY_F10,
                 doc="'F9'/'F10' for positive/negative",
                 increment=0.1,
                 max_value=1.0,
@@ -97,8 +95,8 @@ class JoystickTeleoperationCfg:
                 is_inverted=False,
             ),
             "bucket_rot_hinge_joint": JoystickControlCfg.ScalarButtonMappingCfg(
-                button_increase=joystick_buttons.Button.R1,
-                button_decrease=joystick_buttons.Button.L1,
+                button_increase=Button.R1,
+                button_decrease=Button.L1,
                 doc="Bucket rotation - R1/L1",
                 magnitude=1.0,
             ),

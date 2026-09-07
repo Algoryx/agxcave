@@ -5,7 +5,7 @@ from typing import TYPE_CHECKING, Sequence, override
 from agxPythonModules.utils.callbacks import KeyboardCallback
 
 from ..control import MappingContext, TeleoperationControl
-from .keys import CLOSE_KEY, RESERVED_KEYS, TERMINATE_EPISODE_KEY, TOGGLE_ENABLED_KEY, get_key_name
+from .keys import CLOSE_KEY, RESERVED_KEYS, TERMINATE_EPISODE_KEY, TOGGLE_ENABLED_KEY, Key
 
 if TYPE_CHECKING:
     from agxcave.agxenvs.manager_based_env import ManagerBasedEnv
@@ -14,15 +14,15 @@ if TYPE_CHECKING:
 
 @dataclass
 class KeyboardMappingContext(MappingContext):
-    _mapped_keys: set[str | int] = field(default_factory=set)
+    _mapped_keys: set[Key] = field(default_factory=set)
 
-    def reserve_key(self, key: str | int) -> None:
+    def reserve_key(self, key: Key) -> None:
         """Raises error if key is already in use, either reserved or mapped."""
 
         if key in RESERVED_KEYS:
-            raise ValueError(f"Cannot map key '{get_key_name(key)}': key is reserved.")
+            raise ValueError(f"Cannot map key '{key.name}': key is reserved.")
         elif key in self._mapped_keys:
-            raise ValueError(f"Cannot map key '{get_key_name(key)}': key is already mapped.")
+            raise ValueError(f"Cannot map key '{key.name}': key is already mapped.")
 
         self._mapped_keys.add(key)
 
@@ -46,18 +46,20 @@ class KeyboardControl(TeleoperationControl["KeyboardControlCfg", KeyboardMapping
         # Register callbacks for reserved keys.
         KeyboardCallback.bind(
             name="toggle_human",
-            key=TOGGLE_ENABLED_KEY,
+            key=TOGGLE_ENABLED_KEY.value,
             callback=self._on_toggle_enabled,
             mode=KeyboardCallback.Mode.NATIVE,
         )
-        KeyboardCallback.bind(name="close_app", key=CLOSE_KEY, callback=self._on_close)
-        KeyboardCallback.bind(name="terminate_episode", key=TERMINATE_EPISODE_KEY, callback=self._on_terminate_episode)
+        KeyboardCallback.bind(name="close_app", key=CLOSE_KEY.value, callback=self._on_close)
+        KeyboardCallback.bind(
+            name="terminate_episode", key=TERMINATE_EPISODE_KEY.value, callback=self._on_terminate_episode
+        )
 
     @override
     def _get_reserved_info(self) -> Sequence[tuple[str, str]]:
-        toggle_key_name = get_key_name(TOGGLE_ENABLED_KEY) or "Invalid key"
-        close_key_name = get_key_name(CLOSE_KEY) or "Invalid key"
-        terminate_key_name = get_key_name(TERMINATE_EPISODE_KEY) or "Invalid key"
+        toggle_key_name = TOGGLE_ENABLED_KEY.name or "Invalid key"
+        close_key_name = CLOSE_KEY.name or "Invalid key"
+        terminate_key_name = TERMINATE_EPISODE_KEY.name or "Invalid key"
         return [
             (f"Toggle human {'off' if self._is_enabled else 'on'}", toggle_key_name),
             ("Close application", close_key_name),

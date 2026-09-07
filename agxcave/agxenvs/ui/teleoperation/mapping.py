@@ -181,9 +181,9 @@ class PoseMapping(PositionMapping[PoseMappingCfgT_co, MappingContextT_co]):
     def _compute_rotation_action(self):
         """Computes the rotation action given device inputs.
 
-            The mapped rotation is relative and the action does not use relative
-            targets, the current pose is used to construct an absolute rotation.
-            """
+        The mapped rotation is relative and the action does not use relative
+        targets, the current pose is used to construct an absolute rotation.
+        """
 
         mapped_rotation = agx.Vec3(self._rot_x.values[0], self._rot_y.values[0], self._rot_z.values[0])
 

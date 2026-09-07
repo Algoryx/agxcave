@@ -9,6 +9,7 @@ from ..mapping_cfg import (
     ScalarMappingCfg,
     ScaleModifierMappingCfg,
 )
+from .keys import Key
 from .mapping import (
     KeyboardScalarKeyMapping,
     KeyboardScaleModifierKeyMapping,
@@ -23,9 +24,9 @@ class KeyboardScalarMappingCfg(ScalarMappingCfg):
     press of the increase and decrease keys respectively.
     """
 
-    key_increase: str | int = MISSING
+    key_increase: Key = MISSING
     """Key that increments when pressed."""
-    key_decrease: str | int = MISSING
+    key_decrease: Key = MISSING
     """Key that decrement when pressed."""
     min_value: float | None = -1
     """Clamping lower bound. Disabled if None."""
@@ -86,7 +87,7 @@ class KeyboardScaleModifierMappingCfg(ScaleModifierMappingCfg):
     The scale factor, while active, scales the values of all action mappings.
     """
 
-    key: str | int = MISSING
+    key: Key = MISSING
     """Key mapped to the modifier."""
 
     @property

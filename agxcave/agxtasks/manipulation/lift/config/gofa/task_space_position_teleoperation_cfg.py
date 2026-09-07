@@ -1,6 +1,6 @@
 from agxcave.agxenvs import ManagerBasedEnvCfg
 from agxcave.agxenvs.assets.GoFa.gofa import GOFA_SCHUNK_EGPC_THIN_FINGER_PAD_CFG
-from agxcave.agxenvs.ui.teleoperation import joystick_buttons, JoystickControlCfg, KeyboardControlCfg
+from agxcave.agxenvs.ui.teleoperation import Button, JoystickControlCfg, Key, KeyboardControlCfg
 from agxcave.agxenvs.utils.configclass import configclass
 from agxcave.agxenvs.utils.teleoperation_utils import (
     create_env_cfg_with_teleoperation as _create_env_cfg_with_teleoperation,
@@ -16,24 +16,24 @@ class KeyboardTeleoperationCfg:
             "arm_action": KeyboardControlCfg.PositionMappingCfg(
                 doc="Position",
                 x=KeyboardControlCfg.ScalarMappingCfg(
-                    key_increase="2",
-                    key_decrease="1",
+                    key_increase=Key.KEY_2,
+                    key_decrease=Key.KEY_1,
                     doc="'1'/'2' for x-position",
                     increment=0.05,
                     max_value=None,
                     min_value=None,
                 ),
                 y=KeyboardControlCfg.ScalarMappingCfg(
-                    key_increase="4",
-                    key_decrease="3",
+                    key_increase=Key.KEY_4,
+                    key_decrease=Key.KEY_3,
                     doc="'3'/'4' for y-position",
                     increment=0.05,
                     max_value=None,
                     min_value=None,
                 ),
                 z=KeyboardControlCfg.ScalarMappingCfg(
-                    key_increase="6",
-                    key_decrease="5",
+                    key_increase=Key.KEY_6,
+                    key_decrease=Key.KEY_5,
                     doc="'5'/'6' for z-position",
                     increment=0.05,
                     max_value=None,
@@ -41,8 +41,8 @@ class KeyboardTeleoperationCfg:
                 ),
             ),
             GOFA_GRIPPER_JOINT_NAME: KeyboardControlCfg.ScalarMappingCfg(
-                key_increase="o",
-                key_decrease="p",
+                key_increase=Key.KEY_O,
+                key_decrease=Key.KEY_P,
                 doc="'o'/'p' to open/close gripper",
                 increment=2.0,
                 max_value=1.0,
@@ -71,15 +71,15 @@ class JoystickTeleoperationCfg:
                     is_inverted=True,
                 ),
                 z=JoystickControlCfg.ScalarButtonMappingCfg(
-                    button_increase=joystick_buttons.Button.L1,
-                    button_decrease=joystick_buttons.Button.L2,
+                    button_increase=Button.L1,
+                    button_decrease=Button.L2,
                     doc="L1/L2 for z-position",
                     magnitude=0.2,
                 ),
             ),
             GOFA_GRIPPER_JOINT_NAME: JoystickControlCfg.ScalarButtonMappingCfg(
-                button_increase=joystick_buttons.Button.SQUARE,
-                button_decrease=joystick_buttons.Button.CIRCLE,
+                button_increase=Button.SQUARE,
+                button_decrease=Button.CIRCLE,
                 doc="'Square'/'Circle' to open/close gripper",
                 magnitude=1.0,
                 mode="toggle",

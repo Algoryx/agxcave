@@ -8,7 +8,6 @@ import torch
 
 try:
     import agx
-    import agxSDK
     from agxPythonModules.utils.callbacks import KeyboardCallback
 except Exception as exception:
     raise RuntimeError(
@@ -33,12 +32,13 @@ from agxcave.agxenvs.mdp.actions.actions_cfg import (
 from agxcave.agxenvs.scene.interactive_scene_cfg import InteractiveSceneCfg
 from agxcave.agxenvs.sim.simulation_cfg import SimulationCfg
 from agxcave.agxenvs.ui.teleoperation import (
-    joystick_buttons,
+    Button,
     JoystickControlCfg,
-    keyboard_keys,
+    Key,
     KeyboardControlCfg,
     TeleoperationControlCfg,
 )
+from agxcave.agxenvs.ui.teleoperation.joystick.buttons import RESERVED_BUTTONS
 from agxcave.agxenvs.ui.teleoperation.joystick.control import JoystickMappingContext
 from agxcave.agxenvs.ui.teleoperation.joystick.mapping import (
     JoystickPoseMapping,
@@ -48,6 +48,7 @@ from agxcave.agxenvs.ui.teleoperation.joystick.mapping import (
 )
 from agxcave.agxenvs.ui.teleoperation.joystick.mapping_cfg import JoystickScalarAnalogMappingCfg
 from agxcave.agxenvs.ui.teleoperation.keyboard.control import KeyboardMappingContext
+from agxcave.agxenvs.ui.teleoperation.keyboard.keys import RESERVED_KEYS
 from agxcave.agxenvs.ui.teleoperation.keyboard.mapping import KeyboardScalarKeyMapping, KeyboardScaleModifierKeyMapping
 from agxcave.agxenvs.ui.teleoperation.mapping import PositionMapping, ScalarMapping
 from agxcave.agxenvs.utils import agx_math
@@ -89,43 +90,43 @@ class OrderedKeyboardTeleoperationCfg:
         # The mappings are intentionally defined in the same order as the corresponding actions.
         action_mappings={
             "panda_joint1": KeyboardControlCfg.ScalarMappingCfg(
-                key_increase="1",
-                key_decrease="2",
+                key_increase=Key.KEY_1,
+                key_decrease=Key.KEY_2,
                 doc="'1'/'2' for joint1",
             ),
             "panda_joint2": KeyboardControlCfg.ScalarMappingCfg(
-                key_increase="3",
-                key_decrease="4",
+                key_increase=Key.KEY_3,
+                key_decrease=Key.KEY_4,
                 doc="'3'/'4' for joint2",
             ),
             "panda_joint3": KeyboardControlCfg.ScalarMappingCfg(
-                key_increase="5",
-                key_decrease="6",
+                key_increase=Key.KEY_5,
+                key_decrease=Key.KEY_6,
                 doc="'5'/'6' for joint3",
             ),
             "panda_joint4": KeyboardControlCfg.ScalarMappingCfg(
-                key_increase="7",
-                key_decrease="8",
+                key_increase=Key.KEY_7,
+                key_decrease=Key.KEY_8,
                 doc="'7'/'8' for joint4",
             ),
             "panda_joint5": KeyboardControlCfg.ScalarMappingCfg(
-                key_increase=agxSDK.GuiEventListener.KEY_F1,
-                key_decrease=agxSDK.GuiEventListener.KEY_F2,
+                key_increase=Key.KEY_F1,
+                key_decrease=Key.KEY_F2,
                 doc="'F1'/'F2' for joint5",
             ),
             "panda_joint6": KeyboardControlCfg.ScalarMappingCfg(
-                key_increase=agxSDK.GuiEventListener.KEY_F3,
-                key_decrease=agxSDK.GuiEventListener.KEY_F4,
+                key_increase=Key.KEY_F3,
+                key_decrease=Key.KEY_F4,
                 doc="'F3'/'F4' for joint6",
             ),
             "panda_joint7": KeyboardControlCfg.ScalarMappingCfg(
-                key_increase=agxSDK.GuiEventListener.KEY_F5,
-                key_decrease=agxSDK.GuiEventListener.KEY_F6,
+                key_increase=Key.KEY_F5,
+                key_decrease=Key.KEY_F6,
                 doc="'F5'/'F6' for joint7",
             ),
             "panda_finger_joint1": KeyboardControlCfg.ScalarMappingCfg(
-                key_increase="o",
-                key_decrease="p",
+                key_increase=Key.KEY_O,
+                key_decrease=Key.KEY_P,
                 doc="'o'/'p' to open/close gripper",
             ),
         }
@@ -184,48 +185,48 @@ class UnorderedKeyboardTeleoperationCfg:
         # automatically reordered.
         action_mappings={
             "panda_joint2": KeyboardControlCfg.ScalarMappingCfg(
-                key_increase="3",
-                key_decrease="4",
+                key_increase=Key.KEY_3,
+                key_decrease=Key.KEY_4,
                 doc="'3'/'4' for joint2",
             ),
             "panda_joint4": KeyboardControlCfg.ScalarMappingCfg(
-                key_increase="7",
-                key_decrease="8",
+                key_increase=Key.KEY_7,
+                key_decrease=Key.KEY_8,
                 doc="'7'/'8' for joint4",
             ),
             "non_existing_joint": KeyboardControlCfg.ScalarMappingCfg(
-                key_increase="invalid_key",
-                key_decrease="invalid_key",
+                key_increase=Key.KEY_9,
+                key_decrease=Key.KEY_0,
                 doc="this mapping should be filtered out",
             ),
             "panda_joint1": KeyboardControlCfg.ScalarMappingCfg(
-                key_increase="1",
-                key_decrease="2",
+                key_increase=Key.KEY_1,
+                key_decrease=Key.KEY_2,
                 doc="'1'/'2' for joint1",
             ),
             "panda_joint5": KeyboardControlCfg.ScalarMappingCfg(
-                key_increase=agxSDK.GuiEventListener.KEY_F1,
-                key_decrease=agxSDK.GuiEventListener.KEY_F2,
+                key_increase=Key.KEY_F1,
+                key_decrease=Key.KEY_F2,
                 doc="'F1'/'F2' for joint5",
             ),
             "panda_joint7": KeyboardControlCfg.ScalarMappingCfg(
-                key_increase=agxSDK.GuiEventListener.KEY_F5,
-                key_decrease=agxSDK.GuiEventListener.KEY_F6,
+                key_increase=Key.KEY_F5,
+                key_decrease=Key.KEY_F6,
                 doc="'F5'/'F6' for joint7",
             ),
             "panda_finger_joint1": KeyboardControlCfg.ScalarMappingCfg(
-                key_increase="o",
-                key_decrease="p",
+                key_increase=Key.KEY_O,
+                key_decrease=Key.KEY_P,
                 doc="'o'/'p' to open/close gripper",
             ),
             "panda_joint3": KeyboardControlCfg.ScalarMappingCfg(
-                key_increase="5",
-                key_decrease="6",
+                key_increase=Key.KEY_5,
+                key_decrease=Key.KEY_6,
                 doc="'5'/'6' for joint3",
             ),
             "panda_joint6": KeyboardControlCfg.ScalarMappingCfg(
-                key_increase=agxSDK.GuiEventListener.KEY_F3,
-                key_decrease=agxSDK.GuiEventListener.KEY_F4,
+                key_increase=Key.KEY_F3,
+                key_decrease=Key.KEY_F4,
                 doc="'F3'/'F4' for joint6",
             ),
         }
@@ -290,24 +291,24 @@ class ArmFirstKeyboardTeleoperationCfg:
             "arm_action": KeyboardControlCfg.PositionMappingCfg(
                 doc="",
                 x=KeyboardControlCfg.ScalarMappingCfg(
-                    key_increase="1",
-                    key_decrease="2",
+                    key_increase=Key.KEY_1,
+                    key_decrease=Key.KEY_2,
                     doc="",
                 ),
                 y=KeyboardControlCfg.ScalarMappingCfg(
-                    key_increase="3",
-                    key_decrease="4",
+                    key_increase=Key.KEY_3,
+                    key_decrease=Key.KEY_4,
                     doc="",
                 ),
                 z=KeyboardControlCfg.ScalarMappingCfg(
-                    key_increase="5",
-                    key_decrease="6",
+                    key_increase=Key.KEY_5,
+                    key_decrease=Key.KEY_6,
                     doc="",
                 ),
             ),
             "panda_finger_joint1": KeyboardControlCfg.ScalarMappingCfg(
-                key_increase="o",
-                key_decrease="p",
+                key_increase=Key.KEY_O,
+                key_decrease=Key.KEY_P,
                 doc="'o'/'p' to open/close gripper",
             ),
         }
@@ -319,25 +320,25 @@ class ArmLastKeyboardTeleoperationCfg:
     keyboard_control = KeyboardControlCfg(
         action_mappings={
             "panda_finger_joint1": KeyboardControlCfg.ScalarMappingCfg(
-                key_increase="o",
-                key_decrease="p",
+                key_increase=Key.KEY_O,
+                key_decrease=Key.KEY_P,
                 doc="'o'/'p' to open/close gripper",
             ),
             "arm_action": KeyboardControlCfg.PositionMappingCfg(
                 doc="",
                 x=KeyboardControlCfg.ScalarMappingCfg(
-                    key_increase="1",
-                    key_decrease="2",
+                    key_increase=Key.KEY_1,
+                    key_decrease=Key.KEY_2,
                     doc="",
                 ),
                 y=KeyboardControlCfg.ScalarMappingCfg(
-                    key_increase="3",
-                    key_decrease="4",
+                    key_increase=Key.KEY_3,
+                    key_decrease=Key.KEY_4,
                     doc="",
                 ),
                 z=KeyboardControlCfg.ScalarMappingCfg(
-                    key_increase="5",
-                    key_decrease="6",
+                    key_increase=Key.KEY_5,
+                    key_decrease=Key.KEY_6,
                     doc="",
                 ),
             ),
@@ -352,36 +353,36 @@ class MultiArmKeyboardTeleoperationCfg:
             "arm_1_action": KeyboardControlCfg.PositionMappingCfg(
                 doc="",
                 x=KeyboardControlCfg.ScalarMappingCfg(
-                    key_increase="1",
-                    key_decrease="2",
+                    key_increase=Key.KEY_1,
+                    key_decrease=Key.KEY_2,
                     doc="",
                 ),
                 y=KeyboardControlCfg.ScalarMappingCfg(
-                    key_increase="3",
-                    key_decrease="4",
+                    key_increase=Key.KEY_3,
+                    key_decrease=Key.KEY_4,
                     doc="",
                 ),
                 z=KeyboardControlCfg.ScalarMappingCfg(
-                    key_increase="5",
-                    key_decrease="6",
+                    key_increase=Key.KEY_5,
+                    key_decrease=Key.KEY_6,
                     doc="",
                 ),
             ),
             "arm_2_action": KeyboardControlCfg.PositionMappingCfg(
                 doc="",
                 x=KeyboardControlCfg.ScalarMappingCfg(
-                    key_increase=agxSDK.GuiEventListener.KEY_F1,
-                    key_decrease=agxSDK.GuiEventListener.KEY_F2,
+                    key_increase=Key.KEY_F1,
+                    key_decrease=Key.KEY_F2,
                     doc="",
                 ),
                 y=KeyboardControlCfg.ScalarMappingCfg(
-                    key_increase=agxSDK.GuiEventListener.KEY_F3,
-                    key_decrease=agxSDK.GuiEventListener.KEY_F4,
+                    key_increase=Key.KEY_F3,
+                    key_decrease=Key.KEY_F4,
                     doc="",
                 ),
                 z=KeyboardControlCfg.ScalarMappingCfg(
-                    key_increase=agxSDK.GuiEventListener.KEY_F5,
-                    key_decrease=agxSDK.GuiEventListener.KEY_F6,
+                    key_increase=Key.KEY_F5,
+                    key_decrease=Key.KEY_F6,
                     doc="",
                 ),
             ),
@@ -881,14 +882,14 @@ def test_mix_of_mapping_types_ordered_by_action(task_space_env_cfg, Teleoperatio
         env.close()
 
 
-@pytest.mark.parametrize("reserved_key", keyboard_keys.RESERVED_KEYS)
+@pytest.mark.parametrize("reserved_key", RESERVED_KEYS)
 def test_cannot_map_reserved_keys(reserved_key):
     """Ensures reserved keys cannot be mapped."""
 
     # Scalar mapping.
     scalar_mapping_cfg = KeyboardControlCfg.ScalarMappingCfg(
         key_increase=reserved_key,
-        key_decrease="p",
+        key_decrease=Key.KEY_O,
         doc="",
     )
     with pytest.raises(ValueError, match="key is reserved"):
@@ -903,14 +904,14 @@ def test_cannot_map_reserved_keys(reserved_key):
         modifier_mapping_cfg.class_type(modifier_mapping_cfg, "", KeyboardMappingContext())
 
 
-@pytest.mark.parametrize("reserved_button", joystick_buttons.RESERVED_BUTTONS)
+@pytest.mark.parametrize("reserved_button", RESERVED_BUTTONS)
 def test_cannot_map_reserved_buttons(reserved_button):
     """Ensures reserved buttons cannot be mapped."""
 
     # Scalar mapping.
     scalar_mapping = JoystickControlCfg.ScalarButtonMappingCfg(
         button_increase=reserved_button,
-        button_decrease=joystick_buttons.Button.A,
+        button_decrease=Button.A,
         doc="",
     )
     with pytest.raises(ValueError, match="button is reserved"):
@@ -931,8 +932,8 @@ def test_cannot_map_key_twice():
     # Duplicate keys in same mapping.
     context_1 = KeyboardMappingContext()
     mapping_1_cfg = KeyboardControlCfg.ScalarMappingCfg(
-        key_increase="0",
-        key_decrease="0",
+        key_increase=Key.KEY_0,
+        key_decrease=Key.KEY_0,
         doc="",
     )
     with pytest.raises(ValueError, match="key is already mapped"):
@@ -941,13 +942,13 @@ def test_cannot_map_key_twice():
     # Duplicate keys across mappings.
     context_2 = KeyboardMappingContext()
     mapping_2a_cfg = KeyboardControlCfg.ScalarMappingCfg(
-        key_increase="0",
-        key_decrease="1",
+        key_increase=Key.KEY_0,
+        key_decrease=Key.KEY_1,
         doc="",
     )
     mapping_2b_cfg = KeyboardControlCfg.ScalarMappingCfg(
-        key_increase="0",
-        key_decrease="2",
+        key_increase=Key.KEY_0,
+        key_decrease=Key.KEY_2,
         doc="",
     )
     mapping_2a_cfg.class_type(mapping_2a_cfg, "", context_2)
@@ -957,12 +958,12 @@ def test_cannot_map_key_twice():
     # Duplicate keys across scalar and modifier mappings.
     context_3 = KeyboardMappingContext()
     mapping_3a_cfg = KeyboardControlCfg.ScalarMappingCfg(
-        key_increase="0",
-        key_decrease="1",
+        key_increase=Key.KEY_0,
+        key_decrease=Key.KEY_1,
         doc="",
     )
     mapping_3b_cfg = KeyboardControlCfg.ScaleModifierMappingCfg(
-        key="0",
+        key=Key.KEY_0,
         doc="",
     )
     mapping_3a_cfg.class_type(mapping_3a_cfg, "", context_3)
@@ -1010,8 +1011,8 @@ def test_cannot_map_button_twice():
     # Duplicate buttons in same mapping.
     context_1 = JoystickMappingContext()
     mapping_1_cfg = JoystickControlCfg.ScalarButtonMappingCfg(
-        button_increase=joystick_buttons.Button.A,
-        button_decrease=joystick_buttons.Button.A,
+        button_increase=Button.A,
+        button_decrease=Button.A,
         doc="",
     )
     with pytest.raises(ValueError, match="button is already mapped"):
@@ -1020,13 +1021,13 @@ def test_cannot_map_button_twice():
     # Duplicate buttons across mappings.
     context_2 = JoystickMappingContext()
     mapping_2a_cfg = JoystickControlCfg.ScalarButtonMappingCfg(
-        button_increase=joystick_buttons.Button.A,
-        button_decrease=joystick_buttons.Button.B,
+        button_increase=Button.A,
+        button_decrease=Button.B,
         doc="",
     )
     mapping_2b_cfg = JoystickControlCfg.ScalarButtonMappingCfg(
-        button_increase=joystick_buttons.Button.A,
-        button_decrease=joystick_buttons.Button.X,
+        button_increase=Button.A,
+        button_decrease=Button.X,
         doc="",
     )
     mapping_2a_cfg.class_type(mapping_2a_cfg, "", context_2)
@@ -1036,12 +1037,12 @@ def test_cannot_map_button_twice():
     # Duplicate buttons across scalar and modifier mappings.
     context_3 = JoystickMappingContext()
     mapping_3a_cfg = JoystickControlCfg.ScalarButtonMappingCfg(
-        button_increase=joystick_buttons.Button.A,
-        button_decrease=joystick_buttons.Button.B,
+        button_increase=Button.A,
+        button_decrease=Button.B,
         doc="",
     )
     mapping_3b_cfg = JoystickControlCfg.ScaleModifierMappingCfg(
-        button=joystick_buttons.Button.A,
+        button=Button.A,
         doc="",
     )
     mapping_3a_cfg.class_type(mapping_3a_cfg, "", context_3)
@@ -1060,7 +1061,7 @@ def test_toggle_modifier_is_latching(mock_manager_based_env_without_actions):
                 doc="",
                 mode="toggle",
                 scaling=0.33,
-                key="0",
+                key=Key.KEY_0,
             ),
         }
     )
@@ -1099,7 +1100,7 @@ def test_hold_modifier_is_not_latching(mock_manager_based_env_without_actions):
                 doc="",
                 mode="hold",
                 scaling=0.67,
-                key="0",
+                key=Key.KEY_0,
             ),
         }
     )
@@ -1142,13 +1143,13 @@ def test_scale_is_product_of_multiple_modifiers(mock_manager_based_env_without_a
                 doc="",
                 mode="hold",
                 scaling=0.5,
-                key="0",
+                key=Key.KEY_0,
             ),
             "modifier_2": KeyboardControlCfg.ScaleModifierMappingCfg(
                 doc="",
                 mode="hold",
                 scaling=1.5,
-                key="1",
+                key=Key.KEY_1,
             ),
         }
     )
@@ -1177,8 +1178,8 @@ def test_keyboard_scaling_is_applied_before_mappings_are_read(mock_manager_based
         action_mappings={
             "action": KeyboardControlCfg.ScalarMappingCfg(
                 doc="",
-                key_increase="2",
-                key_decrease="1",
+                key_increase=Key.KEY_2,
+                key_decrease=Key.KEY_1,
                 min_value=None,
                 max_value=None,
                 increment=1.0,
@@ -1189,7 +1190,7 @@ def test_keyboard_scaling_is_applied_before_mappings_are_read(mock_manager_based
                 doc="",
                 mode="hold",
                 scaling=1.5,
-                key="3",
+                key=Key.KEY_3,
             ),
         },
     )
@@ -1236,7 +1237,7 @@ def test_joystick_scaling_is_applied_before_mappings_are_read(mock_manager_based
                 doc="",
                 mode="hold",
                 scaling=1.5,
-                button=joystick_buttons.Button.X,
+                button=Button.X,
             ),
         },
     )
@@ -1277,8 +1278,8 @@ def test_joystick_naming_convention_can_be_changed(mock_manager_based_env_with_s
         action_mappings={
             "action": JoystickControlCfg.ScalarButtonMappingCfg(
                 doc="",
-                button_increase=joystick_buttons.Button.A,
-                button_decrease=joystick_buttons.Button.A,
+                button_increase=Button.A,
+                button_decrease=Button.A,
             ),
         },
     )
@@ -1287,8 +1288,8 @@ def test_joystick_naming_convention_can_be_changed(mock_manager_based_env_with_s
         action_mappings={
             "action": JoystickControlCfg.ScalarButtonMappingCfg(
                 doc="",
-                button_increase=joystick_buttons.Button.CROSS,
-                button_decrease=joystick_buttons.Button.CROSS,
+                button_increase=Button.CROSS,
+                button_decrease=Button.CROSS,
             ),
         },
     )

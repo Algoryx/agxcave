@@ -7,7 +7,6 @@ import numpy as np
 from agxPythonModules.utils.callbacks import KeyboardCallback
 
 from ..mapping import PoseMapping, PositionMapping, ScalarMapping, ScaleModifierMapping
-from .keys import get_key_name
 
 if TYPE_CHECKING:
     from .control import KeyboardMappingContext  # noqa: F401 - referenced by generic base forward references
@@ -26,17 +25,6 @@ class KeyboardScalarKeyMapping(ScalarMapping["KeyboardScalarMappingCfg", "Keyboa
     def _initialize_impl(self) -> None:
         super()._initialize_impl()
 
-        # Ensure keys are not already in use.
-        self._context.reserve_key(self.cfg.key_increase)
-        self._context.reserve_key(self.cfg.key_decrease)
-
-        self._key_increase_name = get_key_name(self.cfg.key_increase)
-        self._key_decrease_name = get_key_name(self.cfg.key_decrease)
-        if self._key_increase_name is None:
-            raise ValueError(f"Cannot assign unknown key {self.cfg.key_increase} as increase key")
-        if self._key_decrease_name is None:
-            raise ValueError(f"Cannot assign unknown key {self.cfg.key_decrease} as decrease key")
-
         self._bind_keys()
 
     @override
@@ -52,9 +40,15 @@ class KeyboardScalarKeyMapping(ScalarMapping["KeyboardScalarMappingCfg", "Keyboa
     @property
     @override
     def info(self) -> str:
-        return f"{self._key_decrease_name}/{self._key_increase_name}"
+        return f"{self.cfg.key_decrease.name}/{self.cfg.key_increase.name}"
 
     def _bind_keys(self) -> None:
+        """Attaches a callback to each key."""
+
+        # Ensure keys are not already in use.
+        self._context.reserve_key(self.cfg.key_increase)
+        self._context.reserve_key(self.cfg.key_decrease)
+
         def increase_callback(event: KeyboardCallback.Data):
             self._key_callback(event, should_increase=True)
 
@@ -63,12 +57,12 @@ class KeyboardScalarKeyMapping(ScalarMapping["KeyboardScalarMappingCfg", "Keyboa
 
         KeyboardCallback.bind(
             name=f"keyboard_{self.name}_increase",
-            key=self.cfg.key_increase,
+            key=self.cfg.key_increase.value,
             callback=increase_callback,
         )
         KeyboardCallback.bind(
             name=f"keyboard_{self.name}_decrease",
-            key=self.cfg.key_decrease,
+            key=self.cfg.key_decrease.value,
             callback=decrease_callback,
         )
 
@@ -103,25 +97,22 @@ class KeyboardScaleModifierKeyMapping(
     def _initialize_impl(self) -> None:
         super()._initialize_impl()
 
-        # Ensure key is not already in use.
-        self._context.reserve_key(self.cfg.key)
-
-        key_name = get_key_name(self.cfg.key)
-        if key_name is None:
-            raise ValueError(f"Cannot assign unknown key {self.cfg.key} as modifier key")
-        self._key_name = key_name
-
-        self._bind_keys()
+        self._bind_key()
 
     @property
     @override
     def _input_name(self) -> str:
-        return self._key_name
+        return self.cfg.key.name
 
-    def _bind_keys(self) -> None:
+    def _bind_key(self) -> None:
+        """Attaches a callback to the key."""
+
+        # Ensure key is not already in use.
+        self._context.reserve_key(self.cfg.key)
+
         KeyboardCallback.bind(
             name=f"keyboard_{self.name}_increase",
-            key=self.cfg.key,
+            key=self.cfg.key.value,
             callback=self._key_callback,
         )
 
