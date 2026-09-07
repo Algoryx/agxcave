@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 from abc import ABC, abstractmethod
-from typing import TYPE_CHECKING, Any, ClassVar, Generic, Sequence, TypeVar, override
+from typing import TYPE_CHECKING, Any, Generic, Sequence, TypeVar, override
 
 import agx
 
@@ -32,9 +32,6 @@ MappingContextT_co = TypeVar("MappingContextT_co", bound="MappingContext", covar
 
 class Mapping(ABC, Generic[MappingCfgT_co, MappingContextT_co]):
     """Base class for mapping inputs to actions."""
-
-    scaling: ClassVar[float] = 1.0
-    """Baseline scale factor used by all mappings."""
 
     def __init__(
         self, cfg: MappingCfgT_co, name: str, context: MappingContextT_co, action: ActionTerm | None = None
