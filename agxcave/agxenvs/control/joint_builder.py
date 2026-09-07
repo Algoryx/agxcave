@@ -7,7 +7,7 @@ import agx
 import agxSDK
 
 from agxcave.agxenvs.control.joint import Joint, JointType, AGXConstraints, Affine, AGXActuator
-from agxcave.agxenvs.assets.openplx_cfg import BundleReadMode, RoboticsReadMode
+from agxcave.agxenvs.assets.openplx_load_cfg import BundleReadMode, RoboticsReadMode
 
 if TYPE_CHECKING:
     from agxcave.agxenvs.assets import Articulation, ArticulationCfg
@@ -31,7 +31,7 @@ def build_joints(
     joints: list[Joint] = []
 
     for joint_name in joint_names:
-        plx_joint_name = f"{cfg.model_name}.{joint_name}"
+        plx_joint_name = f"{articulation.model_name}.{joint_name}"
 
         constraint = find_agx_constraint_from(sim, joint_name, scene, suffix=read_mode.main_suffix)
 

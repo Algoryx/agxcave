@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import logging
 import os
-from typing import TYPE_CHECKING, Any, Callable, cast
+from typing import Any, Callable, cast
 
 import gymnasium as gym
 import numpy as np
@@ -12,13 +12,11 @@ from stable_baselines3 import PPO
 from stable_baselines3.common.base_class import BaseAlgorithm
 from stable_baselines3.common.vec_env import DummyVecEnv, VecNormalize
 
+from agxcave.agxenvs import ManagerBasedEnv
 from agxcave.agxenvs.managers.action_manager import ActionManager
 from agxcave.agxenvs.managers.observation_manager import ObservationManager
 from agxcave.agxenvs.utils.parse_cfg import parse_env_cfg
 from agxcave.agxrl.sb3.wrappers import EpisodeStatsWrapper
-
-if TYPE_CHECKING:
-    from agxcave.agxenvs import ManagerBasedEnv
 
 logger = logging.getLogger(__name__)
 
@@ -87,12 +85,10 @@ def task_name_to_folder(task_name):
 
 
 def load_sb3_policy_model(
-    task_name: str, load_run: str, checkpoint: str | None, device: str, policy_obs_wrapepr: _PolicyObsWrapper
+    run_dir: str, checkpoint: str | None, device: str, policy_obs_wrapper: _PolicyObsWrapper
 ) -> tuple[BaseAlgorithm, VecNormalize | None]:
     """Load a saved SB3 policy and its optional VecNormalize statistics."""
     # Construct paths from simplified arguments
-    folder_name = task_name_to_folder(task_name)
-    run_dir = os.path.join("logs/sb3", folder_name, load_run)
 
     # Determine if using final model or checkpoint
     if checkpoint is None or checkpoint == "final":
@@ -121,8 +117,8 @@ def load_sb3_policy_model(
         vec_env = DummyVecEnv(
             [
                 lambda: _PolicyEnv(
-                    policy_obs_wrapepr.observation_space,
-                    policy_obs_wrapepr.action_space,
+                    policy_obs_wrapper.observation_space,
+                    policy_obs_wrapper.action_space,
                 )
             ]
         )
@@ -139,18 +135,14 @@ def build_policy_action_fn(
     base_env: gym.Env,
     task: str,
     policy_task: str | None,
-    load_run: str | None,
+    run_dir: str | None,
     checkpoint: str | None,
     device: str,
     deterministic_policy: bool,
 ) -> Callable[[Any], Any]:
     """Build the action callback used for policy-controlled collection."""
-    if load_run is None:
-        raise ValueError(
-            "--control policy requires --load-run so the SB3 checkpoint can be loaded. "
-            "Pass the run timestamp under logs/sb3/<policy-task-folder>/, for example "
-            "--load-run 2025-09-01_10-31-06."
-        )
+    if run_dir is None:
+        raise ValueError("--control policy requires --policy-run-dir so the SB3 checkpoint can be loaded.")
 
     resolved_policy_task = policy_task if policy_task is not None else task
     policy_cfg = parse_env_cfg(resolved_policy_task, device="cpu", headless=True)
@@ -171,10 +163,9 @@ def build_policy_action_fn(
     policy_obs_wrapper = _PolicyObsWrapper(base_env, policy_obs_manager)
 
     model, vec_normalize = load_sb3_policy_model(
-        task_name=resolved_policy_task,
-        load_run=load_run,
+        run_dir=run_dir,
         checkpoint=checkpoint,
-        policy_obs_wrapepr=policy_obs_wrapper,
+        policy_obs_wrapper=policy_obs_wrapper,
         device=device,
     )
 

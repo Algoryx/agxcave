@@ -130,10 +130,10 @@ def build_parser() -> argparse.ArgumentParser:
         help="Task id for pretrained model when --control=policy. Defaults to --task.",
     )
     policy_settings.add_argument(
-        "--load-run",
+        "--policy-run-dir",
         type=str,
         required=False,
-        help="SB3 run timestamp to load when --control=policy, for example 2025-09-01_10-31-06.",
+        help="Path to the directory of the SB3 model with which to collect data.",
     )
     policy_settings.add_argument(
         "--checkpoint",
@@ -219,7 +219,7 @@ def collect_worker_dataset(
             base_env=env,
             task=args.task,
             policy_task=args.policy_task,
-            load_run=args.load_run,
+            run_dir=args.policy_run_dir,
             checkpoint=args.checkpoint,
             device=args.device,
             deterministic_policy=args.deterministic_policy,
@@ -393,7 +393,7 @@ def main() -> None:
                 base_env=base_env,
                 task=args.task,
                 policy_task=args.policy_task,
-                load_run=args.load_run,
+                run_dir=args.policy_run_dir,
                 checkpoint=args.checkpoint,
                 device=args.device,
                 deterministic_policy=args.deterministic_policy,

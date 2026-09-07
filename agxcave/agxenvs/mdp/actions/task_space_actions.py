@@ -89,7 +89,7 @@ class TaskSpaceAction(ActionTerm):
             self._action_was_accepted = ActionAcceptance.ACCEPTED
 
     def _resolve_joint_names(self) -> tuple[str, ...]:
-        prefix = f"{self._asset.cfg.model_name}."
+        prefix = f"{self._asset.model_name}."
 
         chain_joint_names = tuple(joint.getName().removeprefix(prefix) for joint in self._chain.controllable_joints)
 

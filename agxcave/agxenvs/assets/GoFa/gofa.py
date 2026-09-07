@@ -2,7 +2,7 @@ from pathlib import Path
 from typing import Literal
 
 from agxcave.agxenvs.assets import ArticulationCfg, KinematicChainCfg
-from agxcave.agxenvs.assets.openplx_cfg import OpenPLXArticulationCfg, RoboticsReadMode
+from agxcave.agxenvs.assets.openplx_load_cfg import OpenPLXArticulationCfg, RoboticsReadMode
 from agxcave.agxenvs.control.controllers import ImplicitJointControllerCfg
 
 GoFaWithGripperControlModels = Literal[
@@ -34,7 +34,6 @@ def make_gofa_with_gripper_cfg(
     tool_default_position: float,
 ) -> ArticulationCfg:
     return ArticulationCfg(
-        model_name=model_name,
         reference_body_name="base_link",
         ee_frame_name=ee_frame_name,
         joint_names=(
@@ -48,6 +47,7 @@ def make_gofa_with_gripper_cfg(
         ),
         plx_cfg=OpenPLXArticulationCfg(
             bundle_name="gofa",
+            model_name=model_name,
             model_path=Path(__file__).parent / Path("models/gofa_variants.openplx"),
             signal_interface_name="signal_interface",
             read_mode=RoboticsReadMode(),
