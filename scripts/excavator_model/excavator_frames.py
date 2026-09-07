@@ -160,12 +160,12 @@ def load_excavator(
         joint_offsets = {}
 
     excavator_cfg = KomatsuExcavatorCfg(
-        model_name="HingeVelocityExcavator",
         init_state=ArticulationCfg.InitialStateCfg(
             joint_pos=init_angles,
             rebind=False,
         ),
     )
+    excavator_cfg.plx_cfg.model_name = "HingeVelocityExcavator"
     excavator_cfg.plx_cfg.joint_offset = joint_offsets
 
     robot = KomatsuExcavator(excavator_cfg)

@@ -103,11 +103,11 @@ agxcave = {
 
 ---
 
-## Using agxave CLI
+## Using agxcave CLI
 
 AGXCave also installs an `agxcave` command line tool:
 
-**NOTE**: With uv use `uv run agcave` instead of `agxcave`
+**NOTE**: With uv, use `uv run agxcave` instead of `agxcave` in the commands below.
 
 ```bash
 agxcave --help

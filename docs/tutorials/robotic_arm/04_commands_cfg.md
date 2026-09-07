@@ -18,7 +18,7 @@ Add the following to `CommandsCfg`:
 
 ```python
     object_goal = UniformPositionCommandCfg(
-        frame_name=f"{FRANKA_PANDA_CFG.model_name}.{FRANKA_PANDA_CFG.ee_frame_name}",
+        frame_name=f"{FRANKA_PANDA_CFG.plx_cfg.model_name}.{FRANKA_PANDA_CFG.ee_frame_name}",
         resampling_time_range=(
             5.0,
             5.0,

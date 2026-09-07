@@ -5,11 +5,10 @@ from typing import TYPE_CHECKING
 
 import agx
 import agxCollide
-import agxOpenPLX
 import agxOSG
 import agxSDK
 import agxUtil
-from agxPythonModules.utils.environment import application, root, simulation
+from agxPythonModules.utils.environment import root, simulation
 
 from agxcave.agxenvs.assets.asset_base import AssetBase
 from agxcave.agxenvs.relaxation import ResetRelaxationStatus, velocity_status_for_bodies
@@ -172,28 +171,19 @@ class OpenPlxRigidBody(RigidBody):
             return bodies
 
         cfg = self.cfg
-        options = (
-            agxOpenPLX.OptParams()
-            .withModelName(cfg.model_name)
-            .withBundlePaths(tuple(str(path) for path in cfg.plx_cfg.additional_bundle_paths))
-        )
-        openplx_result = application().loadOpenPlxFile(
-            str(cfg.plx_cfg.model_path),
-            root(),
-            options,
-        )
-        assembly = openplx_result.assembly().get()
+        openplx_load = cfg.plx_cfg.class_type(cfg.plx_cfg)
+        _, assembly = openplx_load.load()
 
         # Make sure there is exactly one rigidbody in the model
         bodies = collect_bodies(assembly)
         if len(bodies) != 1:
             raise RuntimeError(
-                f"OpenPLX model {cfg.model_name!r} in {cfg.plx_cfg.model_path} must contain exactly one rigid body; "
+                f"OpenPLX model {cfg.plx_cfg.model_name!r} in {cfg.plx_cfg.model_path} must contain exactly one rigid body; "
                 f"found {len(bodies)}."
             )
 
         # Get the body, and indirectly make sure it has the correct name
-        qualified_body_name = f"{cfg.model_name}.{cfg.body_name}"
+        qualified_body_name = f"{cfg.plx_cfg.model_name}.{cfg.body_name}"
         body = assembly.getRigidBody(qualified_body_name)
         if body is None:
             raise RuntimeError(
