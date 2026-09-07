@@ -69,6 +69,7 @@ class GoFaJointSpaceCubeLiftEnvCfg(GoFaCubeLiftEnvCfg):
             close_command={"tool.joint_left_finger": 0.0},
         )
 
+
 @configclass
 class GoFaTaskSpacePositionCubeLiftEnvCfg(GoFaCubeLiftEnvCfg):
     @override

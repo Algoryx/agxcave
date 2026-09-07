@@ -97,8 +97,8 @@ class JoystickTeleoperationCfg:
                 is_inverted=False,
             ),
             "bucket_rot_hinge_joint": JoystickControlCfg.ScalarButtonMappingCfg(
-                button_increase=joystick_buttons.R1,
-                button_decrease=joystick_buttons.L1,
+                button_increase=joystick_buttons.Button.R1,
+                button_decrease=joystick_buttons.Button.L1,
                 doc="Bucket rotation - R1/L1",
                 magnitude=1.0,
             ),

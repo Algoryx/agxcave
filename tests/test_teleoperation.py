@@ -910,7 +910,7 @@ def test_cannot_map_reserved_buttons(reserved_button):
     # Scalar mapping.
     scalar_mapping = JoystickControlCfg.ScalarButtonMappingCfg(
         button_increase=reserved_button,
-        button_decrease=joystick_buttons.A,
+        button_decrease=joystick_buttons.Button.A,
         doc="",
     )
     with pytest.raises(ValueError, match="button is reserved"):
@@ -1010,8 +1010,8 @@ def test_cannot_map_button_twice():
     # Duplicate buttons in same mapping.
     context_1 = JoystickMappingContext()
     mapping_1_cfg = JoystickControlCfg.ScalarButtonMappingCfg(
-        button_increase=joystick_buttons.A,
-        button_decrease=joystick_buttons.A,
+        button_increase=joystick_buttons.Button.A,
+        button_decrease=joystick_buttons.Button.A,
         doc="",
     )
     with pytest.raises(ValueError, match="button is already mapped"):
@@ -1020,13 +1020,13 @@ def test_cannot_map_button_twice():
     # Duplicate buttons across mappings.
     context_2 = JoystickMappingContext()
     mapping_2a_cfg = JoystickControlCfg.ScalarButtonMappingCfg(
-        button_increase=joystick_buttons.A,
-        button_decrease=joystick_buttons.B,
+        button_increase=joystick_buttons.Button.A,
+        button_decrease=joystick_buttons.Button.B,
         doc="",
     )
     mapping_2b_cfg = JoystickControlCfg.ScalarButtonMappingCfg(
-        button_increase=joystick_buttons.A,
-        button_decrease=joystick_buttons.X,
+        button_increase=joystick_buttons.Button.A,
+        button_decrease=joystick_buttons.Button.X,
         doc="",
     )
     mapping_2a_cfg.class_type(mapping_2a_cfg, "", context_2)
@@ -1036,12 +1036,12 @@ def test_cannot_map_button_twice():
     # Duplicate buttons across scalar and modifier mappings.
     context_3 = JoystickMappingContext()
     mapping_3a_cfg = JoystickControlCfg.ScalarButtonMappingCfg(
-        button_increase=joystick_buttons.A,
-        button_decrease=joystick_buttons.B,
+        button_increase=joystick_buttons.Button.A,
+        button_decrease=joystick_buttons.Button.B,
         doc="",
     )
     mapping_3b_cfg = JoystickControlCfg.ScaleModifierMappingCfg(
-        button=joystick_buttons.A,
+        button=joystick_buttons.Button.A,
         doc="",
     )
     mapping_3a_cfg.class_type(mapping_3a_cfg, "", context_3)
@@ -1236,7 +1236,7 @@ def test_joystick_scaling_is_applied_before_mappings_are_read(mock_manager_based
                 doc="",
                 mode="hold",
                 scaling=1.5,
-                button=joystick_buttons.X,
+                button=joystick_buttons.Button.X,
             ),
         },
     )
@@ -1277,8 +1277,8 @@ def test_joystick_naming_convention_can_be_changed(mock_manager_based_env_with_s
         action_mappings={
             "action": JoystickControlCfg.ScalarButtonMappingCfg(
                 doc="",
-                button_increase=joystick_buttons.A,
-                button_decrease=joystick_buttons.A,
+                button_increase=joystick_buttons.Button.A,
+                button_decrease=joystick_buttons.Button.A,
             ),
         },
     )
@@ -1287,8 +1287,8 @@ def test_joystick_naming_convention_can_be_changed(mock_manager_based_env_with_s
         action_mappings={
             "action": JoystickControlCfg.ScalarButtonMappingCfg(
                 doc="",
-                button_increase=joystick_buttons.CROSS,
-                button_decrease=joystick_buttons.CROSS,
+                button_increase=joystick_buttons.Button.CROSS,
+                button_decrease=joystick_buttons.Button.CROSS,
             ),
         },
     )

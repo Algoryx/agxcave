@@ -105,8 +105,8 @@ class JoystickTeleoperationCfg:
                     is_inverted=True,
                 ),
                 z=JoystickControlCfg.ScalarButtonMappingCfg(
-                    button_increase=joystick_buttons.L1,
-                    button_decrease=joystick_buttons.L2,
+                    button_increase=joystick_buttons.Button.L1,
+                    button_decrease=joystick_buttons.Button.L2,
                     doc="L1/L2 for z-position",
                     magnitude=0.2,
                 ),
@@ -117,8 +117,8 @@ class JoystickTeleoperationCfg:
                     is_inverted=True,
                 ),
                 rot_y=JoystickControlCfg.ScalarButtonMappingCfg(
-                    button_increase=joystick_buttons.R1,
-                    button_decrease=joystick_buttons.R2,
+                    button_increase=joystick_buttons.Button.R1,
+                    button_decrease=joystick_buttons.Button.R2,
                     doc="R1/R2 for y-rotation",
                     magnitude=1.0,
                 ),
@@ -130,8 +130,8 @@ class JoystickTeleoperationCfg:
                 ),
             ),
             GOFA_GRIPPER_JOINT_NAME: JoystickControlCfg.ScalarButtonMappingCfg(
-                button_increase=joystick_buttons.SQUARE,
-                button_decrease=joystick_buttons.CIRCLE,
+                button_increase=joystick_buttons.Button.SQUARE,
+                button_decrease=joystick_buttons.Button.CIRCLE,
                 doc="'Square'/'Circle' to open/close gripper",
                 magnitude=1.0,
                 mode="toggle",
@@ -139,7 +139,7 @@ class JoystickTeleoperationCfg:
         },
         modifier_mappings={
             "slow_motion": JoystickControlCfg.ScaleModifierMappingCfg(
-                button=joystick_buttons.CROSS,
+                button=joystick_buttons.Button.CROSS,
                 doc="'Cross' to toggle slow motion",
                 mode="toggle",
                 scaling=0.2,

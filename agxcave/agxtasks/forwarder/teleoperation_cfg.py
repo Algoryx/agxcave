@@ -85,8 +85,8 @@ class JoystickTeleoperationCfg:
         action_mappings={
             # base
             "speed": JoystickControlCfg.ScalarButtonMappingCfg(
-                button_increase=joystick_buttons.R2,
-                button_decrease=joystick_buttons.L2,
+                button_increase=joystick_buttons.Button.R2,
+                button_decrease=joystick_buttons.Button.L2,
                 doc="Vehicle speed - left stick up/down",
                 magnitude=2.0,
             ),
@@ -118,14 +118,14 @@ class JoystickTeleoperationCfg:
                 is_inverted=True,
             ),
             "extension_prismatic_joint": JoystickControlCfg.ScalarButtonMappingCfg(
-                button_increase=joystick_buttons.L1,
-                button_decrease=joystick_buttons.R1,
+                button_increase=joystick_buttons.Button.L1,
+                button_decrease=joystick_buttons.Button.R1,
                 doc="Extension - R1/L1",
                 magnitude=1.0,
             ),
             "grapple_grip_hinge_joint": JoystickControlCfg.ScalarButtonMappingCfg(
-                button_increase=joystick_buttons.CROSS,
-                button_decrease=joystick_buttons.CIRCLE,
+                button_increase=joystick_buttons.Button.CROSS,
+                button_decrease=joystick_buttons.Button.CIRCLE,
                 doc="Grapple grip - X/O",
                 magnitude=1.0,
             ),
