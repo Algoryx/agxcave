@@ -12,6 +12,11 @@ from .mapping_cfg import (
 if TYPE_CHECKING:
     from .control import MappingContext
 
+# Invariant generics types, used to create generic classes similarly to as in
+# `.mapping.py`. The generics are used to be able to specialize the mapping
+# types in subclasses. They generics are invariant because
+# `TeleoperationControlCfg` is mutable due to the mappings lists.
+# The alternative is overriding type hints, but that creates Pyright errors.
 ActionMappingCfgT = TypeVar("ActionMappingCfgT", bound=ActionMappingCfg)
 ScaleModifierMappingCfgT = TypeVar("ScaleModifierMappingCfgT", bound=ScaleModifierMappingCfg)
 

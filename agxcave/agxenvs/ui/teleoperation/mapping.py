@@ -20,6 +20,12 @@ if TYPE_CHECKING:
         ScaleModifierMappingCfg,
     )
 
+# Covariant generics types, used to create generic classes. The generics are
+# used to be able to specialize variable types in subclasses of the class that
+# instantiates the variable, in this case the config and context. The
+# inheritance structure demands the generics to be covariant which require the
+# classes to not have mutable state, which is why `cfg` is a property. The
+# alternative is overriding type hints, but that creates Pyright errors.
 MappingCfgT_co = TypeVar("MappingCfgT_co", bound="MappingCfg", covariant=True)
 ActionMappingCfgT_co = TypeVar("ActionMappingCfgT_co", bound="ActionMappingCfg", covariant=True)
 ScalarMappingCfgT_co = TypeVar("ScalarMappingCfgT_co", bound="ScalarMappingCfg", covariant=True)
