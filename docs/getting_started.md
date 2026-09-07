@@ -154,7 +154,7 @@ The `train` subcommand currently trains a Stable-Baselines3 PPO agent:
 agxcave train \
   agxcave/Rock-Capturing-v0 \
   --headless \
-  --logger wandb \
+  --logger tensorboard \
   --num-envs 8 \
   --device cpu \
   --save-freq 1000
@@ -299,7 +299,7 @@ Train an RL agent on the Rock-Capturing environment:
 python scripts/reinforcement_learning/sb3/train.py \
   --task agxcave/Rock-Capturing-v0 \
   --headless \
-  --logger wandb \
+  --logger tensorboard \
   --num-envs 16 \
   --device cuda \
   --save-freq 1000
