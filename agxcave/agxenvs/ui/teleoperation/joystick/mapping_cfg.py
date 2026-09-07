@@ -23,13 +23,14 @@ from .mapping import (
 class JoystickScalarMappingCfg(ScalarMappingCfg):
     """Base config for joystick/gamepad mapping to a scalar."""
 
+    magnitude: float = 1.0
+
 
 @configclass
 class JoystickScalarAnalogMappingCfg(JoystickScalarMappingCfg):
     """Configuration for mapping a thumbstick axis or trigger to a scalar."""
 
     axis_id: int = MISSING
-    magnitude: float = 1.0
     thumbstick_deadzone: float = 0.1
     is_inverted: bool = False
 
@@ -44,7 +45,6 @@ class JoystickScalarHatMappingCfg(JoystickScalarMappingCfg):
     """Configuration for mapping a D-pad axis to a scalar."""
 
     hat_axis: Literal["x", "y"] = MISSING
-    magnitude: float = 1.0
 
     @property
     @override
@@ -58,7 +58,6 @@ class JoystickScalarButtonMappingCfg(JoystickScalarMappingCfg):
 
     button_increase: int = MISSING
     button_decrease: int = MISSING
-    magnitude: float = 1.0
     mode: Literal["hold", "toggle"] = "hold"
 
     @property
