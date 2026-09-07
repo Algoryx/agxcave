@@ -4,9 +4,11 @@ from agxcave.agxenvs import ManagerBasedEnvCfg
 from agxcave.agxenvs.assets import ArticulationCfg, OpenPlxRigidBodyCfg, RigidBodyCollectionCfg
 from agxcave.agxenvs.assets.GoFa.gofa import GOFA_DEFAULT_JOINT_POSITIONS, GOFA_SCHUNK_EGU_60_CFG
 from agxcave.agxenvs.assets.openplx_load_cfg import OpenPLXLoadCfg
+from agxcave.agxenvs.mdp import UniformPositionCommandCfg
 from agxcave.agxenvs.assets.rigid_body_cfg import BoxRigidBodyCfg
 from agxcave.agxenvs.common import ViewerCfg
 from agxcave.agxenvs.managers import (
+    CurriculumTermCfg,
     EventTermCfg,
     ObservationGroupCfg,
     ObservationTermCfg,
@@ -324,6 +326,40 @@ class ObservationsCfg:
 
 
 @configclass
+class PolicyObservationsCfg:
+    @configclass
+    class PolicyCfg(ObservationGroupCfg):
+        joint_pos = ObservationTermCfg(
+            func=mdp.joint_pos_rel,
+            params={"asset_cfg": SceneEntityCfg("robot")},
+        )
+        joint_vel = ObservationTermCfg(
+            func=mdp.joint_vel_rel,
+            params={"asset_cfg": SceneEntityCfg("robot")},
+        )
+        object_position = ObservationTermCfg(
+            func=mdp.object_position_in_robot_root_frame,
+            params={
+                "robot_cfg": SceneEntityCfg("robot"),
+                "object_cfg": SceneEntityCfg("part_a"),
+            },
+        )
+        target_object_position = ObservationTermCfg(
+            func=mdp.goal_position_in_robot_root_frame,
+            params={
+                "robot_cfg": SceneEntityCfg("robot"),
+                "command_name": "object_goal",
+            },
+        )
+        actions = ObservationTermCfg(func=mdp.last_action)
+
+        def __post_init__(self):
+            self.concatenate_terms = True
+
+    policy: PolicyCfg = PolicyCfg()
+
+
+@configclass
 class EventsCfg:
     """This class decides what should happen att environment reset."""
 
@@ -343,6 +379,12 @@ class EventsCfg:
 
 @configclass
 class TerminationsCfg:
+    object_dropping = TerminationTermCfg(
+        func=mdp.object_dropping,
+        time_out=False,
+        params={"minimum_height": -0.05, "object_cfg": SceneEntityCfg("part_a")},
+    )
+
     max_steps = TerminationTermCfg(
         func=mdp.time_out,
         time_out=True,
@@ -356,11 +398,92 @@ class GoFaActionCfg:
     gripper_action: BinaryJointPositionActionCfg = MISSING
 
 
+
+@configclass
+class LiftCommandsCfg:
+    object_goal: UniformPositionCommandCfg = UniformPositionCommandCfg(
+        frame_name=(f"{GOFA_SCHUNK_EGU_60_CFG.plx_cfg.model_name}.{GOFA_SCHUNK_EGU_60_CFG.ee_frame_name}"),
+        resampling_time_range=(5.0, 5.0),
+        debug_vis=True,
+        reached_threshold=0.04,
+        position_range={
+            "x": (0.40, 0.60),
+            "y": (-0.25, 0.25),
+            "z": (0.25, 0.50),
+        },
+    )
+
+
 @configclass
 class RewardsCfg:
-    dummy_reward = RewardTermCfg(
-        func=mdp.dummy_reward,
+    reaching_object = RewardTermCfg(
+        func=mdp.object_ee_distance,
         weight=1.0,
+        params={
+            "std": 0.1,
+            "robot_cfg": SceneEntityCfg("robot"),
+            "object_cfg": SceneEntityCfg("part_a"),
+        },
+    )
+
+    lifting_object = RewardTermCfg(
+        func=mdp.object_is_lifted,
+        weight=15.0,
+        params={"minimal_height": 0.04, "object_cfg": SceneEntityCfg("part_a")},
+    )
+
+    tracking_goal_coarse = RewardTermCfg(
+        func=mdp.object_goal_tracking_lifted,
+        weight=16.0,
+        params={
+            "std": 0.3,
+            "minimal_height": 0.04,
+            "command_name": "object_goal",
+            "object_cfg": SceneEntityCfg("part_a"),
+        },
+    )
+
+    tracking_goal_fine = RewardTermCfg(
+        func=mdp.object_goal_tracking_lifted,
+        weight=5.0,
+        params={
+            "std": 0.05,
+            "minimal_height": 0.04,
+            "command_name": "object_goal",
+            "object_cfg": SceneEntityCfg("part_a"),
+        },
+    )
+
+    action_rate = RewardTermCfg(
+        func=mdp.action_rate_l2,
+        weight=-1.0e-4,
+    )
+
+    joint_vel_penalty = RewardTermCfg(
+        func=mdp.joint_vel_l2,
+        weight=-1.0e-4,
+        params={"asset_cfg": SceneEntityCfg("robot"), "joint_names": GOFA_ARM_JOINTS},
+    )
+
+
+@configclass
+class LiftCurriculumCfg:
+    action_rate_weight = CurriculumTermCfg(
+        func=mdp.modify_reward_weight,
+        params={
+            "term_name": "action_rate",
+            "weight": -1e-1,
+            "num_steps": 625_000,
+        },
+    )
+
+    joint_vel_penalty_weight = CurriculumTermCfg(
+        func=mdp.modify_reward_weight,
+        params={
+            "term_name": "joint_vel_penalty",
+            "weight": -1e-1,
+            "num_steps": 625_000,
+        },
     )
 
 
@@ -368,6 +491,8 @@ class RewardsCfg:
 class WaraBasicEnvCfg(ManagerBasedEnvCfg):
     sim: SimulationCfg = SimulationCfg(dt=1 / 100, headless=False)
     decimation: int = 2
+    commands: LiftCommandsCfg = LiftCommandsCfg()
+    curriculums: LiftCurriculumCfg = LiftCurriculumCfg()
     scene: WaraChallengeSceneCfg = WaraChallengeSceneCfg()  # type: ignore
     observations: ObservationsCfg = ObservationsCfg()  # type: ignore
     actions: GoFaActionCfg = GoFaActionCfg()  # type: ignore
@@ -410,3 +535,10 @@ class WaraTaskSpaceActionEnv(WaraBasicEnvCfg):
             open_command={FINGER_JOINT_NAME: 0.06},
             close_command={FINGER_JOINT_NAME: 0.0},
         )
+
+
+@configclass
+class WaraSimpleLiftPolicy(WaraJointSpaceActionEnv):
+    def __post_init__(self):
+        super().__post_init__()
+        self.observations = PolicyObservationsCfg()
