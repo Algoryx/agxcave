@@ -37,6 +37,7 @@ class TaskSpaceAction(ActionTerm):
         self._joint_names = self._resolve_joint_names()
         self._joints = {jname: asset_joints[jname] for jname in self._joint_names}
         self._num_joints = len(self._joints)
+        self._use_relative_targets = self.cfg.use_relative_targets
 
         # create tensors for raw and processed actions
         self._raw_actions = torch.zeros(self.action_dim, device=self.device)
@@ -94,7 +95,7 @@ class TaskSpaceAction(ActionTerm):
     def _resolve_position_target_b(self, current_pos_b: agx.Vec3) -> agx.Vec3:
         command_pos = self._processed_actions.tolist()[:3]
         command_pos_agx = agx.Vec3(*command_pos)
-        if self.cfg.use_relative_targets:
+        if self._use_relative_targets:
             return command_pos_agx + current_pos_b
         return command_pos_agx
 
@@ -102,7 +103,7 @@ class TaskSpaceAction(ActionTerm):
         command_rot = self._processed_actions.tolist()[3:]
         command_rot_agx = agx.Vec3(*command_rot)
         delta_quat_b = agx_math.quat_from_angle_axis(command_rot_agx)
-        if self.cfg.use_relative_targets:
+        if self._use_relative_targets:
             return delta_quat_b * current_rot_b
         return delta_quat_b
 

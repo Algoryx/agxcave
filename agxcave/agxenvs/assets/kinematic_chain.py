@@ -7,7 +7,6 @@ import agxModel
 
 from agxcave.agxenvs.utils.agx_math import AgxPose
 
-
 if TYPE_CHECKING:
     from .articulation import Articulation
     from .kinematic_chain_cfg import KinematicChainCfg

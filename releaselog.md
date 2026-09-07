@@ -1,6 +1,8 @@
 # Releases
+0.1.20-SNAPSHOT:
+  - Add LeRobot integration for imitation-learning workflows, including replay and updated dataset collection, and synchronous or asynchronous policy inference.
 
-0.1.19-SNAPSHOT:
+0.1.19:
   - Prevent double episode termination from keyboard press during teleoperation.
   - Allow additional custom bundle paths when loading OpenPLX models.
   - Decouple the `Schunk_EGP_C` grippers from the GoFa bundle and move the model to the new `grippers` directory.
