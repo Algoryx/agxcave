@@ -88,9 +88,7 @@ class KeyboardPoseMapping(PoseMapping["KeyboardPoseMappingCfg", KeyboardMappingC
     """Class for mapping six pairs of keys to a pose action."""
 
 
-class KeyboardScaleModifierKeyMapping(
-    ScaleModifierMapping["KeyboardScaleModifierMappingCfg", KeyboardMappingContext]
-):
+class KeyboardScaleModifierKeyMapping(ScaleModifierMapping["KeyboardScaleModifierMappingCfg", KeyboardMappingContext]):
     """Class for mapping a key to a scale modifier."""
 
     @override

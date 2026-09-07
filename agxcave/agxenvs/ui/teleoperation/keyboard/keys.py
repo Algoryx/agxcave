@@ -7,6 +7,11 @@ import agxSDK
 
 
 class Key(Enum):
+    """Mappable keys, a subset of all keyboard keys.
+
+    More keys can be added but this covers most cases.
+    """
+
     KEY_A = "A"
     KEY_B = "B"
     KEY_C = "C"
