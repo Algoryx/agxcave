@@ -138,19 +138,19 @@ class OrderedJoystickTeleoperationCfg:
         # The mappings are intentionally defined in the same order as the corresponding actions.
         action_mappings={
             "panda_joint1": JoystickControlCfg.ScalarAnalogMappingCfg(
-                axis_id=0,
+                axis=0,
                 doc="Left stick left/right for joint1",
             ),
             "panda_joint2": JoystickControlCfg.ScalarAnalogMappingCfg(
-                axis_id=1,
+                axis=1,
                 doc="Left stick up/down for joint2",
             ),
             "panda_joint3": JoystickControlCfg.ScalarAnalogMappingCfg(
-                axis_id=3,
+                axis=3,
                 doc="Right stick up/down for joint3",
             ),
             "panda_joint4": JoystickControlCfg.ScalarAnalogMappingCfg(
-                axis_id=4,
+                axis=4,
                 doc="Right stick left/right for joint4",
             ),
             "panda_joint5": JoystickControlCfg.ScalarButtonMappingCfg(
@@ -239,11 +239,11 @@ class UnorderedJoystickTeleoperationCfg:
         # automatically reordered.
         action_mappings={
             "panda_joint2": JoystickControlCfg.ScalarAnalogMappingCfg(
-                axis_id=1,
+                axis=1,
                 doc="Left stick up/down for joint2",
             ),
             "panda_joint4": JoystickControlCfg.ScalarAnalogMappingCfg(
-                axis_id=4,
+                axis=4,
                 doc="Right stick left/right for joint4",
             ),
             "non_existing_joint": JoystickControlCfg.ScalarButtonMappingCfg(
@@ -252,7 +252,7 @@ class UnorderedJoystickTeleoperationCfg:
                 doc="this mapping should be filtered out",
             ),
             "panda_joint1": JoystickControlCfg.ScalarAnalogMappingCfg(
-                axis_id=0,
+                axis=0,
                 doc="Left stick left/right for joint1",
             ),
             "panda_joint5": JoystickControlCfg.ScalarButtonMappingCfg(
@@ -271,7 +271,7 @@ class UnorderedJoystickTeleoperationCfg:
                 doc="'o'/'p' to open/close gripper",
             ),
             "panda_joint3": JoystickControlCfg.ScalarAnalogMappingCfg(
-                axis_id=3,
+                axis=3,
                 doc="Right stick up/down for joint3",
             ),
             "panda_joint6": JoystickControlCfg.ScalarButtonMappingCfg(
@@ -635,7 +635,7 @@ def test_cannot_create_joystick_mapping_without_joystick_connected(monkeypatch):
     # Moch that no joystick is connected.
     monkeypatch.setattr(pygame.joystick, "get_count", lambda: 0)
 
-    mappping_cfg = JoystickScalarAnalogMappingCfg(axis_id=0, doc="placeholder_mapping")
+    mappping_cfg = JoystickScalarAnalogMappingCfg(axis=0, doc="placeholder_mapping")
     with pytest.raises(RuntimeError, match="No joystick detected"):
         mappping_cfg.class_type(mappping_cfg, "placeholder_name", None)
 
@@ -643,7 +643,7 @@ def test_cannot_create_joystick_mapping_without_joystick_connected(monkeypatch):
 def test_can_create_joystick_mapping_with_joystick_connected():
     """Ensures a joystick mapping can be created if a joystick is connected."""
 
-    mappping_cfg = JoystickScalarAnalogMappingCfg(axis_id=0, doc="placeholder_mapping")
+    mappping_cfg = JoystickScalarAnalogMappingCfg(axis=0, doc="placeholder_mapping")
     mappping_cfg.class_type(mappping_cfg, "placeholder_name", JoystickMappingContext())
 
 
@@ -974,11 +974,11 @@ def test_cannot_map_axis_twice():
     """Ensures axes are only mapped once."""
 
     mapping_1_cfg = JoystickControlCfg.ScalarAnalogMappingCfg(
-        axis_id=0,
+        axis=0,
         doc="",
     )
     mapping_2_cfg = JoystickControlCfg.ScalarAnalogMappingCfg(
-        axis_id=0,
+        axis=0,
         doc="",
     )
     context = JoystickMappingContext()
@@ -991,11 +991,11 @@ def test_cannot_map_hat_twice():
     """Ensures hats are only mapped once."""
 
     mapping_1_cfg = JoystickControlCfg.ScalarHatMappingCfg(
-        hat_axis="x",
+        axis="x",
         doc="",
     )
     mapping_2_cfg = JoystickControlCfg.ScalarHatMappingCfg(
-        hat_axis="x",
+        axis="x",
         doc="",
     )
     context = JoystickMappingContext()
@@ -1227,7 +1227,7 @@ def test_joystick_scaling_is_applied_before_mappings_are_read(mock_manager_based
         action_mappings={
             "action": JoystickControlCfg.ScalarAnalogMappingCfg(
                 doc="",
-                axis_id=0,
+                axis=0,
                 magnitude=1.0,
             ),
         },
@@ -1312,17 +1312,17 @@ def test_relative_task_space_position_has_correct_output(
                 doc="",
                 x=JoystickControlCfg.ScalarAnalogMappingCfg(
                     doc="",
-                    axis_id=0,
+                    axis=0,
                     magnitude=3.0,
                 ),
                 y=JoystickControlCfg.ScalarAnalogMappingCfg(
                     doc="",
-                    axis_id=1,
+                    axis=1,
                     magnitude=5.0,
                 ),
                 z=JoystickControlCfg.ScalarAnalogMappingCfg(
                     doc="",
-                    axis_id=2,
+                    axis=2,
                     magnitude=7.0,
                 ),
             ),
@@ -1361,17 +1361,17 @@ def test_absolute_task_space_position_has_correct_output(
                 doc="",
                 x=JoystickControlCfg.ScalarAnalogMappingCfg(
                     doc="",
-                    axis_id=0,
+                    axis=0,
                     magnitude=3.0,
                 ),
                 y=JoystickControlCfg.ScalarAnalogMappingCfg(
                     doc="",
-                    axis_id=1,
+                    axis=1,
                     magnitude=5.0,
                 ),
                 z=JoystickControlCfg.ScalarAnalogMappingCfg(
                     doc="",
-                    axis_id=2,
+                    axis=2,
                     magnitude=7.0,
                 ),
             ),
@@ -1418,32 +1418,32 @@ def test_relative_task_space_pose_has_correct_output(
                 doc="",
                 x=JoystickControlCfg.ScalarAnalogMappingCfg(
                     doc="",
-                    axis_id=0,
+                    axis=0,
                     magnitude=3.0,
                 ),
                 y=JoystickControlCfg.ScalarAnalogMappingCfg(
                     doc="",
-                    axis_id=1,
+                    axis=1,
                     magnitude=5.0,
                 ),
                 z=JoystickControlCfg.ScalarAnalogMappingCfg(
                     doc="",
-                    axis_id=2,
+                    axis=2,
                     magnitude=7.0,
                 ),
                 rot_x=JoystickControlCfg.ScalarAnalogMappingCfg(
                     doc="",
-                    axis_id=3,
+                    axis=3,
                     magnitude=0.3,
                 ),
                 rot_y=JoystickControlCfg.ScalarAnalogMappingCfg(
                     doc="",
-                    axis_id=4,
+                    axis=4,
                     magnitude=0.5,
                 ),
                 rot_z=JoystickControlCfg.ScalarAnalogMappingCfg(
                     doc="",
-                    axis_id=5,
+                    axis=5,
                     magnitude=0.7,
                 ),
             ),
@@ -1490,32 +1490,32 @@ def test_absolute_task_space_pose_has_correct_output(
                 doc="",
                 x=JoystickControlCfg.ScalarAnalogMappingCfg(
                     doc="",
-                    axis_id=0,
+                    axis=0,
                     magnitude=3.0,
                 ),
                 y=JoystickControlCfg.ScalarAnalogMappingCfg(
                     doc="",
-                    axis_id=1,
+                    axis=1,
                     magnitude=5.0,
                 ),
                 z=JoystickControlCfg.ScalarAnalogMappingCfg(
                     doc="",
-                    axis_id=2,
+                    axis=2,
                     magnitude=7.0,
                 ),
                 rot_x=JoystickControlCfg.ScalarAnalogMappingCfg(
                     doc="",
-                    axis_id=3,
+                    axis=3,
                     magnitude=0.3,
                 ),
                 rot_y=JoystickControlCfg.ScalarAnalogMappingCfg(
                     doc="",
-                    axis_id=4,
+                    axis=4,
                     magnitude=0.5,
                 ),
                 rot_z=JoystickControlCfg.ScalarAnalogMappingCfg(
                     doc="",
-                    axis_id=5,
+                    axis=5,
                     magnitude=0.7,
                 ),
             ),

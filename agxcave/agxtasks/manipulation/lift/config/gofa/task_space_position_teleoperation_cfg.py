@@ -59,13 +59,13 @@ class JoystickTeleoperationCfg:
             "arm_action": JoystickControlCfg.PositionMappingCfg(
                 doc="Position",
                 x=JoystickControlCfg.ScalarAnalogMappingCfg(
-                    axis_id=1,
+                    axis=1,
                     doc="Left stick up/down for x-position",
                     magnitude=0.2,
                     is_inverted=True,
                 ),
                 y=JoystickControlCfg.ScalarAnalogMappingCfg(
-                    axis_id=0,
+                    axis=0,
                     doc="Left stick left/right for y-position",
                     magnitude=0.2,
                     is_inverted=True,

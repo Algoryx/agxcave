@@ -69,28 +69,28 @@ class JoystickTeleoperationCfg:
     joystick_control = JoystickControlCfg(
         action_mappings={
             "boom_left_hinge_joint": JoystickControlCfg.ScalarAnalogMappingCfg(
-                axis_id=4,
+                axis=4,
                 doc="Boom - right stick up/down (ISO)",
                 magnitude=1.0,
                 thumbstick_deadzone=0.1,
                 is_inverted=True,
             ),
             "arm_hinge_joint": JoystickControlCfg.ScalarAnalogMappingCfg(
-                axis_id=1,
+                axis=1,
                 doc="Arm - left stick up/down (ISO)",
                 magnitude=2.0,
                 thumbstick_deadzone=0.1,
                 is_inverted=True,
             ),
             "bucket_curl_hinge_joint": JoystickControlCfg.ScalarAnalogMappingCfg(
-                axis_id=3,
+                axis=3,
                 doc="Bucket curl - right stick left/right (ISO)",
                 magnitude=1.0,
                 thumbstick_deadzone=0.1,
                 is_inverted=True,
             ),
             "slew_hinge_joint": JoystickControlCfg.ScalarAnalogMappingCfg(
-                axis_id=0,
+                axis=0,
                 doc="Slew - left stick left/right (ISO)",
                 magnitude=1.0,
                 thumbstick_deadzone=0.1,
@@ -103,7 +103,7 @@ class JoystickTeleoperationCfg:
                 magnitude=1.0,
             ),
             "bucket_left_tilt_prismatic_joint": JoystickControlCfg.ScalarHatMappingCfg(
-                hat_axis="y",  # D-pad up/down for discrete control
+                axis="y",  # D-pad up/down for discrete control
                 doc="Bucket tilt - D-pad up/down",
                 magnitude=0.5,
             ),

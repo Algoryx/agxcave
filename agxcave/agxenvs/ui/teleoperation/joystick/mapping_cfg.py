@@ -30,7 +30,7 @@ class JoystickScalarMappingCfg(ScalarMappingCfg):
 class JoystickScalarAnalogMappingCfg(JoystickScalarMappingCfg):
     """Configuration for mapping a thumbstick axis or trigger to a scalar."""
 
-    axis_id: int = MISSING
+    axis: int = MISSING
     thumbstick_deadzone: float = 0.1
     is_inverted: bool = False
 
@@ -44,7 +44,7 @@ class JoystickScalarAnalogMappingCfg(JoystickScalarMappingCfg):
 class JoystickScalarHatMappingCfg(JoystickScalarMappingCfg):
     """Configuration for mapping a D-pad axis to a scalar."""
 
-    hat_axis: Literal["x", "y"] = MISSING
+    axis: Literal["x", "y"] = MISSING
 
     @property
     @override

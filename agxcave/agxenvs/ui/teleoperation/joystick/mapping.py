@@ -62,10 +62,10 @@ class JoystickScalarAnalogMapping(
     def _initialize_impl(self) -> None:
         super()._initialize_impl()
 
-        self._context.reserve_axis(self.cfg.axis_id)
+        self._context.reserve_axis(self.cfg.axis)
 
         # XXX: Identify trigger by resting position. Assumes trigger is not held on start.
-        self._is_trigger = self._joystick.get_axis(self.cfg.axis_id) < -0.9
+        self._is_trigger = self._joystick.get_axis(self.cfg.axis) < -0.9
 
     @override
     def reset(self) -> None:
@@ -74,7 +74,7 @@ class JoystickScalarAnalogMapping(
     @property
     @override
     def values(self) -> Sequence[float]:
-        value_unscaled = self._joystick.get_axis(self.cfg.axis_id)
+        value_unscaled = self._joystick.get_axis(self.cfg.axis)
 
         if self._is_trigger:
             # Triggers range from -1 unpressed to 1 pressed. Remap to range [0, 1].
@@ -91,7 +91,7 @@ class JoystickScalarAnalogMapping(
     @property
     @override
     def info(self) -> str:
-        return f"Analog {self.cfg.axis_id}"
+        return f"Analog {self.cfg.axis}"
 
 
 class JoystickScalarHatMapping(
@@ -102,9 +102,9 @@ class JoystickScalarHatMapping(
     def _initialize_impl(self) -> None:
         super()._initialize_impl()
 
-        self._context.reserve_hat(self.cfg.hat_axis)
+        self._context.reserve_hat(self.cfg.axis)
 
-        self._hat_index = 0 if self.cfg.hat_axis == "x" else 1
+        self._hat_index = 0 if self.cfg.axis == "x" else 1
 
     @override
     def reset(self) -> None:
@@ -121,7 +121,7 @@ class JoystickScalarHatMapping(
     @property
     @override
     def info(self) -> str:
-        return f"D-Pad {self.cfg.hat_axis}"
+        return f"D-Pad {self.cfg.axis}"
 
 
 class JoystickScalarButtonMapping(

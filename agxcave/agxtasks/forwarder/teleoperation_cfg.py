@@ -91,7 +91,7 @@ class JoystickTeleoperationCfg:
                 magnitude=2.0,
             ),
             "steering": JoystickControlCfg.ScalarAnalogMappingCfg(
-                axis_id=0,
+                axis=0,
                 doc="Vehicle steering - left stick left/right",
                 magnitude=0.5,
                 thumbstick_deadzone=0.1,
@@ -99,19 +99,19 @@ class JoystickTeleoperationCfg:
             ),
             # crane
             "slew_hinge_joint": JoystickControlCfg.ScalarHatMappingCfg(
-                hat_axis="x",
+                axis="x",
                 doc="Slew - D-pad left/right",
                 magnitude=0.5,
             ),
             "boom_prismatic_joint": JoystickControlCfg.ScalarAnalogMappingCfg(
-                axis_id=4,
+                axis=4,
                 doc="Boom - right stick up/down",
                 magnitude=0.5,
                 thumbstick_deadzone=0.1,
                 is_inverted=True,
             ),
             "stick_prismatic_joint": JoystickControlCfg.ScalarAnalogMappingCfg(
-                axis_id=3,
+                axis=3,
                 doc="Stick - right stick left/right",
                 magnitude=1.0,
                 thumbstick_deadzone=0.1,
@@ -130,7 +130,7 @@ class JoystickTeleoperationCfg:
                 magnitude=1.0,
             ),
             "grapple_rotate_hinge_joint": JoystickControlCfg.ScalarHatMappingCfg(
-                hat_axis="y",
+                axis="y",
                 doc="Grapple rotation",
                 magnitude=1.0,
             ),
