@@ -17,15 +17,22 @@ from .mapping import (
 
 @configclass
 class KeyboardScalarMappingCfg(ScalarMappingCfg):
-    """Configuration for mapping a pair of keys to a scalar."""
+    """Configuration for mapping a pair of keys to a scalar action.
+
+    The mapping output starts at 0.0 and is incremented and decremented for each
+    press of the increase and decrease keys respectively.
+    """
 
     key_increase: str | int = MISSING
+    """Key that increments when pressed."""
     key_decrease: str | int = MISSING
+    """Key that decrement when pressed."""
     min_value: float | None = -1
     """Clamping lower bound. Disabled if None."""
     max_value: float | None = 1
     """Clamping upper bound. Disabled if None."""
     increment: float = 0.1
+    """How much to each key should increment or decrement when pressed."""
 
     @property
     @override
@@ -35,9 +42,9 @@ class KeyboardScalarMappingCfg(ScalarMappingCfg):
 
 @configclass
 class KeyboardPositionMappingCfg(PositionMappingCfg[KeyboardScalarMappingCfg]):
-    """Configuration for mapping three pairs of keys to a position.
+    """Configuration for mapping three scalar mappings to a position action.
 
-    Each mapping controls one degree of freedom.
+    Each scalar mappings controls one degree of freedom.
     """
 
     def __post_init__(self):
@@ -51,9 +58,9 @@ class KeyboardPositionMappingCfg(PositionMappingCfg[KeyboardScalarMappingCfg]):
 
 @configclass
 class KeyboardPoseMappingCfg(PoseMappingCfg[KeyboardScalarMappingCfg]):
-    """Configuration for mapping six pairs of keys to a pose.
+    """Configuration for mapping six scalar mappings to a pose action.
 
-    Each mapping controls one degree of freedom.
+    Each scalar mappings controls one degree of freedom.
     """
 
     def __post_init__(self):
@@ -74,12 +81,13 @@ class KeyboardPoseMappingCfg(PoseMappingCfg[KeyboardScalarMappingCfg]):
 
 @configclass
 class KeyboardScaleModifierMappingCfg(ScaleModifierMappingCfg):
-    """Configuration for mapping a key to a scale modifier.
+    """Configuration for mapping a key to a scale factor.
 
-    The modifier, while active, scales the values of all scalar mappings.
+    The scale factor, while active, scales the values of all action mappings.
     """
 
     key: str | int = MISSING
+    """Key mapped to the modifier."""
 
     @property
     @override

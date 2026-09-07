@@ -31,7 +31,7 @@ MappingContextT_co = TypeVar("MappingContextT_co", bound="MappingContext", covar
 
 
 class Mapping(ABC, Generic[MappingCfgT_co, MappingContextT_co]):
-    """Base class for mapping inputs to actions."""
+    """Base class for mapping device inputs."""
 
     def __init__(
         self, cfg: MappingCfgT_co, name: str, context: MappingContextT_co, action: ActionTerm | None = None
@@ -64,6 +64,12 @@ class Mapping(ABC, Generic[MappingCfgT_co, MappingContextT_co]):
     @property
     @abstractmethod
     def info(self) -> str:
+        """Returns help information for display.
+
+        Should include which inputs are bound, and optionally information about
+        the state of the inputs.
+        """
+
         raise NotImplementedError()
 
 
@@ -73,15 +79,21 @@ class ActionMapping(Mapping[ActionMappingCfgT_co, MappingContextT_co]):
     @property
     @abstractmethod
     def values(self) -> Sequence[float]:
+        """Mapping outputs, to be applied to the action vector."""
         raise NotImplementedError()
 
 
 class ScalarMapping(ActionMapping[ScalarMappingCfgT_co, MappingContextT_co]):
-    """Base class for mapping an input to a scalar."""
+    """Base class for mapping an input to a scalar action."""
 
 
 class PositionMapping(ActionMapping[PositionMappingCfgT_co, MappingContextT_co]):
-    """Base class for mapping inputs to a task-space position action."""
+    """Base class for mapping inputs to a task-space position action.
+
+    Device input is handled by scalar mappings and translated into either a
+    relative or absolute position, depending on how the action is configured.
+    Device-specific subclasses need not re-implement this logic.
+    """
 
     @override
     def _initialize_impl(self) -> None:
@@ -108,6 +120,12 @@ class PositionMapping(ActionMapping[PositionMappingCfgT_co, MappingContextT_co])
         return f"x: {self._x.info}, y: {self._y.info}, z: {self._z.info}"
 
     def _compute_position_action(self):
+        """Computes the position action given device inputs.
+
+        The mapped position is relative and the action does not use relative
+        targets, the current pose is used to construct an absolute position.
+        """
+
         mapped_position = agx.Vec3(self._x.values[0], self._y.values[0], self._z.values[0])
 
         if self._action.cfg.use_relative_targets:
@@ -126,7 +144,10 @@ class PositionMapping(ActionMapping[PositionMappingCfgT_co, MappingContextT_co])
 
 
 class PoseMapping(PositionMapping[PoseMappingCfgT_co, MappingContextT_co]):
-    """Base class for mapping inputs to a task-space pose action."""
+    """Base class for mapping inputs to a task-space pose action.
+
+    Extends the position mapping with three rotational degrees of freedom.
+    """
 
     @override
     def _initialize_impl(self) -> None:
@@ -158,6 +179,12 @@ class PoseMapping(PositionMapping[PoseMappingCfgT_co, MappingContextT_co]):
         )
 
     def _compute_rotation_action(self):
+        """Computes the rotation action given device inputs.
+
+            The mapped rotation is relative and the action does not use relative
+            targets, the current pose is used to construct an absolute rotation.
+            """
+
         mapped_rotation = agx.Vec3(self._rot_x.values[0], self._rot_y.values[0], self._rot_z.values[0])
 
         if self._action.cfg.use_relative_targets:
@@ -219,7 +246,7 @@ class ScaleModifierMapping(Mapping[ScaleModifierMappingCfgT_co, MappingContextT_
     def update(self) -> None:
         """Potentially updates the current state and applies scaling.
 
-        Should be overloaded by polling-based subclasses.
+        Should be overloaded by polling-based device subclasses.
         """
 
         return
@@ -227,7 +254,9 @@ class ScaleModifierMapping(Mapping[ScaleModifierMappingCfgT_co, MappingContextT_
     def _update(self, is_pressed: bool) -> None:
         """Updates the current state and applies scaling.
 
-        Should be called by subclasses.
+        Should be called by all device subclasses when the input changes state,
+        e.g., in `update` for polling-based devices or in a callback for
+        callback-based devices.
         """
 
         match self.cfg.mode:

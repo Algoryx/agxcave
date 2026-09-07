@@ -20,12 +20,13 @@ if TYPE_CHECKING:
 
 
 class KeyboardScalarKeyMapping(ScalarMapping["KeyboardScalarMappingCfg", "KeyboardMappingContext"]):
-    """Class for mapping a pair of keys to a scalar."""
+    """Class for mapping a pair of keys to a scalar action."""
 
     @override
     def _initialize_impl(self) -> None:
         super()._initialize_impl()
 
+        # Ensure keys are not already in use.
         self._context.reserve_key(self.cfg.key_increase)
         self._context.reserve_key(self.cfg.key_decrease)
 
@@ -86,11 +87,11 @@ class KeyboardScalarKeyMapping(ScalarMapping["KeyboardScalarMappingCfg", "Keyboa
 
 
 class KeyboardPositionMapping(PositionMapping["KeyboardPositionMappingCfg", "KeyboardMappingContext"]):
-    """Class for mapping three pairs of keys to a position."""
+    """Class for mapping three pairs of keys to a position action."""
 
 
 class KeyboardPoseMapping(PoseMapping["KeyboardPoseMappingCfg", "KeyboardMappingContext"]):
-    """Class for mapping six pairs of keys to a pose."""
+    """Class for mapping six pairs of keys to a pose action."""
 
 
 class KeyboardScaleModifierKeyMapping(
@@ -102,6 +103,7 @@ class KeyboardScaleModifierKeyMapping(
     def _initialize_impl(self) -> None:
         super()._initialize_impl()
 
+        # Ensure key is not already in use.
         self._context.reserve_key(self.cfg.key)
 
         key_name = get_key_name(self.cfg.key)

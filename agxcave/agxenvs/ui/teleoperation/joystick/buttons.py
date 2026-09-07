@@ -1,4 +1,5 @@
-# Xbox naming convention
+"""Module to map between button names and button values."""
+
 from enum import IntEnum
 from typing import Literal
 
@@ -41,7 +42,9 @@ class Button(IntEnum):
 
 
 CLOSE_BUTTON = Button.START
+"""Reserved button used to close the application."""
 TERMINATE_EPISODE_BUTTON = Button.BACK
+"""Reserved button used to terminate the episode."""
 
 RESERVED_BUTTONS = (CLOSE_BUTTON, TERMINATE_EPISODE_BUTTON)
 

@@ -18,7 +18,11 @@ ScaleModifierMappingCfgT = TypeVar("ScaleModifierMappingCfgT", bound=ScaleModifi
 
 @configclass
 class TeleoperationControlCfg(Generic[ActionMappingCfgT, ScaleModifierMappingCfgT]):
-    """Base configuration for teleoperation."""
+    """Base configuration for teleoperation control.
+
+    Contains all mapping configurations and should be subclassed for each
+    supported device.
+    """
 
     action_mappings: dict[str, ActionMappingCfgT] = {}
     """Mappings that directly control one or more actions.

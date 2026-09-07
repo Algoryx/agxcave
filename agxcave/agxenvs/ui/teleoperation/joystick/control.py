@@ -13,11 +13,15 @@ if TYPE_CHECKING:
     from agxcave.agxenvs.manager_based_env import ManagerBasedEnv
     from .control_cfg import JoystickControlCfg
 
-# Only import pygame if Joystick is actually used for faster load time and to remove duplicate SDLApplication on macos
 _pygame = None
 
 
 def _load_pygame():
+    """Only import pygame if Joystick is actually.
+
+    Improves load time and removes duplicate SDLApplication on MacOS.
+    """
+
     global _pygame
     if _pygame is None:
         import pygame
@@ -67,7 +71,7 @@ class JoystickControl(TeleoperationControl["JoystickControlCfg", JoystickMapping
     def __init__(self, env: ManagerBasedEnv, cfg: JoystickControlCfg):
         super().__init__(env, cfg)
 
-        # Joystick always enabled.
+        # Joystick is always enabled.
         self._is_enabled = True
 
     @override
@@ -76,6 +80,7 @@ class JoystickControl(TeleoperationControl["JoystickControlCfg", JoystickMapping
 
     @override
     def get_action(self) -> np.ndarray:
+        # Handle reserved mappings.
         pygame = _load_pygame()
         for evt in pygame.event.get():
             if evt.type == pygame.QUIT:
@@ -86,6 +91,7 @@ class JoystickControl(TeleoperationControl["JoystickControlCfg", JoystickMapping
                 elif evt.button == TERMINATE_EPISODE_BUTTON:
                     self._should_terminate_episode = True
 
+        # Remaining mappings are handled by superclass.
         return super().get_action()
 
     @override

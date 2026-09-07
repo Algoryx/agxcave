@@ -1,8 +1,13 @@
+"""Module to map between key names and key values."""
+
 import agxSDK
 
 CLOSE_KEY = "q"
+"""Reserved button used to close the application."""
 TERMINATE_EPISODE_KEY = "t"
+"""Reserved button used to terminate the episode."""
 TOGGLE_ENABLED_KEY = "a"
+"""Reserved button used to toggle if teleoperation should override actions."""
 
 RESERVED_KEYS = (CLOSE_KEY, TERMINATE_EPISODE_KEY, TOGGLE_ENABLED_KEY)
 

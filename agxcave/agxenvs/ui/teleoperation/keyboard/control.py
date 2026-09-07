@@ -65,16 +65,23 @@ class KeyboardControl(TeleoperationControl["KeyboardControlCfg", KeyboardMapping
         ]
 
     def _on_toggle_enabled(self, event: KeyboardCallback.Data) -> None:
+        """Callback for the reserved toggle-enabled key."""
+
         if event.down:
             self._is_enabled = not self._is_enabled
             # Avoid stale key states.
             self.reset()
 
     def _on_close(self, evt) -> None:
+        """Callback for the reserved close key."""
+
         if evt.down:
             self._should_close = True
 
     def _on_terminate_episode(self, event: KeyboardCallback.Data) -> None:
+        """Callback for the reserved terminate episode key."""
+
+        # Ensure button is released before triggering again.
         if event.down and not self._was_terminate_pressed:
             self._should_terminate_episode = True
         self._was_terminate_pressed = event.down

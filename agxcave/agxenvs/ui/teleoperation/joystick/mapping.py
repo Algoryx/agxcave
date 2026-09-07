@@ -35,6 +35,8 @@ class JoystickMappingMixin:
     """Mixin for joystick/gamepad mapping.
 
     Inherit from this before other teleoperation classes.
+
+    Ensures joystick backend is initialized before use.
     """
 
     def __init__(self, *args, **kwargs) -> None:
@@ -56,12 +58,13 @@ class JoystickMappingMixin:
 class JoystickScalarAnalogMapping(
     JoystickMappingMixin, ScalarMapping["JoystickScalarAnalogMappingCfg", "JoystickMappingContext"]
 ):
-    """Class for mapping a thumbstick axis or trigger to a scalar."""
+    """Class for mapping a thumbstick axis or trigger to a scalar action."""
 
     @override
     def _initialize_impl(self) -> None:
         super()._initialize_impl()
 
+        # Ensure axis is not already in use.
         self._context.reserve_axis(self.cfg.axis)
 
         # XXX: Identify trigger by resting position. Assumes trigger is not held on start.
@@ -77,7 +80,7 @@ class JoystickScalarAnalogMapping(
         value_unscaled = self._joystick.get_axis(self.cfg.axis)
 
         if self._is_trigger:
-            # Triggers range from -1 unpressed to 1 pressed. Remap to range [0, 1].
+            # Triggers range from -1.0 unpressed to 1.0 pressed. Remap to range [0.0, 1.0].
             value_unscaled = np.interp(value_unscaled, [-1.0, 1.0], [0.0, 1.0])
         else:
             # Thumbsticks don't always return to zero when released. Ignore too small deviations.
@@ -97,11 +100,12 @@ class JoystickScalarAnalogMapping(
 class JoystickScalarHatMapping(
     JoystickMappingMixin, ScalarMapping["JoystickScalarHatMappingCfg", "JoystickMappingContext"]
 ):
-    """Class for mapping a D-pad axis to a scalar."""
+    """Class for mapping a D-pad axis to a scalar action."""
 
     def _initialize_impl(self) -> None:
         super()._initialize_impl()
 
+        # Ensure hat is not already in use.
         self._context.reserve_hat(self.cfg.axis)
 
         self._hat_index = 0 if self.cfg.axis == "x" else 1
@@ -127,11 +131,12 @@ class JoystickScalarHatMapping(
 class JoystickScalarButtonMapping(
     JoystickMappingMixin, ScalarMapping["JoystickScalarButtonMappingCfg", "JoystickMappingContext"]
 ):
-    """Class for mapping a pair of buttons to a scalar."""
+    """Class for mapping a pair of buttons to a scalar action."""
 
     def _initialize_impl(self) -> None:
         super()._initialize_impl()
 
+        # Ensure buttons are not already in use.
         self._context.reserve_button(self.cfg.button_increase)
         self._context.reserve_button(self.cfg.button_decrease)
 
@@ -178,11 +183,11 @@ class JoystickScalarButtonMapping(
 class JoystickPositionMapping(
     JoystickMappingMixin, PositionMapping["JoystickPositionMappingCfg", "JoystickMappingContext"]
 ):
-    """Class for mapping three axes to a position."""
+    """Class for mapping three axes to a position action."""
 
 
 class JoystickPoseMapping(JoystickMappingMixin, PoseMapping["JoystickPoseMappingCfg", "JoystickMappingContext"]):
-    """Class for mapping three axes to a pose."""
+    """Class for mapping three axes to a pose action."""
 
 
 class JoystickScaleModifierMapping(
@@ -193,6 +198,7 @@ class JoystickScaleModifierMapping(
     def _initialize_impl(self) -> None:
         super()._initialize_impl()
 
+        # Ensure button is not already in use.
         self._context.reserve_button(self.cfg.button)
 
         self._button_name = str(self._context.button_names.get(self.cfg.button) or self.cfg.button)

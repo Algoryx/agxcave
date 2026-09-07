@@ -23,7 +23,8 @@ JoystickActionMappingCfg: TypeAlias = JoystickPoseMappingCfg | JoystickPositionM
 class JoystickControlCfg(TeleoperationControlCfg[JoystickActionMappingCfg, JoystickScaleModifierMappingCfg]):
     """Configuration for joystick/gamepad teleoperation."""
 
-    # Expose mapping configs for easy access.
+    # Expose the mapping configurations. Reduces the number of imports needed by
+    # the user.
     PoseMappingCfg = JoystickPoseMappingCfg
     PositionMappingCfg = JoystickPositionMappingCfg
     ScalarAnalogMappingCfg = JoystickScalarAnalogMappingCfg
@@ -32,6 +33,7 @@ class JoystickControlCfg(TeleoperationControlCfg[JoystickActionMappingCfg, Joyst
     ScaleModifierMappingCfg = JoystickScaleModifierMappingCfg
 
     joystick_naming_convention: NamingConvention = "Playstation 5"
+    """Naming convention used by error and help messages."""
 
     @property
     @override
@@ -41,8 +43,9 @@ class JoystickControlCfg(TeleoperationControlCfg[JoystickActionMappingCfg, Joyst
     def __post_init__(self):
         super().__post_init__()
 
+        # Ensure mappings are declared correctly.
         for name, mapping in self.action_mappings.items():
-            if not isinstance(mapping, JoystickPoseMappingCfg | JoystickPositionMappingCfg | JoystickScalarMappingCfg):
+            if not isinstance(mapping, JoystickActionMappingCfg):
                 raise TypeError(f"Mapping {name} is not a joystick action mapping.")
         for name, mapping in self.modifier_mappings.items():
             if not isinstance(mapping, JoystickScaleModifierMappingCfg):

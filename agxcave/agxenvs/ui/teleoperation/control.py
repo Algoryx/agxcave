@@ -26,13 +26,15 @@ class MappingContext:
 
     @property
     def scaling(self):
+        """Product of all scaling factors, to be used by all mappings."""
+
         return math.prod(self.scale_factors, start=1.0)
 
     def reset(self):
         self.scale_factors = [1.0] * len(self.scale_factors)
 
     def register_scale_modifier(self) -> int:
-        """Returns list index that should be handled by the modifier."""
+        """Returns a new list index that should be handled by the modifier."""
 
         num_modifiers = len(self.scale_factors)
         self.scale_factors.append(1.0)
@@ -40,7 +42,11 @@ class MappingContext:
 
 
 class TeleoperationControl(ABC, Generic[ControlCfgT_co, MappingContextT_co]):
-    """Base class for teleoperation control."""
+    """Base class for teleoperation control.
+
+    The control class is responsible for interfacing with all mappings,
+    instantiating them, reading from them, etc.
+    """
 
     def __init__(self, env: ManagerBasedEnv, cfg: ControlCfgT_co) -> None:
         self._cfg = cfg
@@ -65,7 +71,11 @@ class TeleoperationControl(ABC, Generic[ControlCfgT_co, MappingContextT_co]):
             mapping.reset()
 
     def get_action(self):
-        """Return current command vector."""
+        """Return current command vector.
+
+        Should be extended by polling-based device subclasses to handle the
+        reserved mappings.
+        """
 
         # Update modifiers before reading action mappings.
         for _, mapping in self._modifier_mappings:
@@ -77,7 +87,10 @@ class TeleoperationControl(ABC, Generic[ControlCfgT_co, MappingContextT_co]):
         return np.asarray(values, dtype=np.float32)
 
     def get_info(self) -> Sequence[str]:
-        """Returns help information for display."""
+        """Returns help information for display.
+
+        Returns information for both reserved and user-defined mappings.
+        """
 
         action_mappings_info = [(name, mapping.info) for name, mapping in self._action_mappings]
         modifier_mappings_info = [(name, mapping.info) for name, mapping in self._modifier_mappings]
@@ -125,7 +138,12 @@ class TeleoperationControl(ABC, Generic[ControlCfgT_co, MappingContextT_co]):
         return "\n".join(self.get_info())
 
     def _create_mappings(self) -> None:
-        """Filter, sort and create mappings."""
+        """Filter, sort and create mappings.
+
+        Action mappings are only created for in-use actions. The action mappings
+        are sorted in the same order as the actions they correspond to in order
+        for the action vector to be overridden correctly.
+        """
 
         action_term_names = self._env.action_manager.active_terms
         action_terms = [self._env.action_manager.get_term(name) for name in action_term_names]
