@@ -14,7 +14,6 @@
     - Move `OpenPlxRigidBodyCfg.model_name` to `OpenPlxRigidBodyCfg.plx_cfg.model_name`.
   - Fix memory leak when closing ManagerBasedEnv:s by introducing well-defined close callchain.
 
-
 0.1.18:
   - Updated to AGX 2.42.2.0
     - Updated OpenPLX models to OpenPLX 0.26.7
