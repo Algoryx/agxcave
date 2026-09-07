@@ -1,4 +1,6 @@
 # Releases
+0.1.20-SNAPSHOT:
+  - Add LeRobot integration for imitation-learning workflows, including replay and updated dataset collection, and synchronous or asynchronous policy inference.
 
 0.1.20 - SNAPSHOT:
   - Filter task-space actions rejected by IK during LeRobot collection by default, with an option to retain and annotate them.
@@ -13,7 +15,6 @@
     - Move `ArticulationCfg.model_name` to `ArticulationCfg.plx_cfg.model_name`.
     - Move `OpenPlxRigidBodyCfg.model_name` to `OpenPlxRigidBodyCfg.plx_cfg.model_name`.
   - Fix memory leak when closing ManagerBasedEnv:s by introducing well-defined close callchain.
-  - Add LeRobot integration for imitation-learning workflows, including replay and updated dataset collection, and synchronous or asynchronous policy inference.
 
 0.1.18:
   - Updated to AGX 2.42.2.0
