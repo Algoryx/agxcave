@@ -23,8 +23,6 @@ class MappingCfg:
     supported device.
     """
 
-    doc: str = MISSING
-
     @property
     def class_type(self) -> type[Mapping[MappingCfg, MappingContext]]:
         return Mapping

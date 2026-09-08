@@ -14,11 +14,9 @@ class KeyboardTeleoperationCfg:
     keyboard_control = KeyboardControlCfg(
         action_mappings={
             "arm_action": KeyboardControlCfg.PositionActionMappingCfg(
-                doc="Position",
                 x=KeyboardControlCfg.ScalarActionMappingCfg(
                     key_increase=Key.KEY_2,
                     key_decrease=Key.KEY_1,
-                    doc="'1'/'2' for x-position",
                     increment=0.05,
                     max_value=None,
                     min_value=None,
@@ -26,7 +24,6 @@ class KeyboardTeleoperationCfg:
                 y=KeyboardControlCfg.ScalarActionMappingCfg(
                     key_increase=Key.KEY_4,
                     key_decrease=Key.KEY_3,
-                    doc="'3'/'4' for y-position",
                     increment=0.05,
                     max_value=None,
                     min_value=None,
@@ -34,7 +31,6 @@ class KeyboardTeleoperationCfg:
                 z=KeyboardControlCfg.ScalarActionMappingCfg(
                     key_increase=Key.KEY_6,
                     key_decrease=Key.KEY_5,
-                    doc="'5'/'6' for z-position",
                     increment=0.05,
                     max_value=None,
                     min_value=None,
@@ -43,7 +39,6 @@ class KeyboardTeleoperationCfg:
             GOFA_GRIPPER_JOINT_NAME: KeyboardControlCfg.ScalarActionMappingCfg(
                 key_increase=Key.KEY_O,
                 key_decrease=Key.KEY_P,
-                doc="'o'/'p' to open/close gripper",
                 increment=2.0,
                 max_value=1.0,
                 min_value=-1.0,
@@ -57,30 +52,25 @@ class JoystickTeleoperationCfg:
     joystick_control = JoystickControlCfg(
         action_mappings={
             "arm_action": JoystickControlCfg.PositionActionMappingCfg(
-                doc="Position",
                 x=JoystickControlCfg.ScalarActionAnalogMappingCfg(
                     axis=1,
-                    doc="Left stick up/down for x-position",
                     magnitude=0.2,
                     is_inverted=True,
                 ),
                 y=JoystickControlCfg.ScalarActionAnalogMappingCfg(
                     axis=0,
-                    doc="Left stick left/right for y-position",
                     magnitude=0.2,
                     is_inverted=True,
                 ),
                 z=JoystickControlCfg.ScalarActionButtonMappingCfg(
                     button_increase=Button.L1,
                     button_decrease=Button.L2,
-                    doc="L1/L2 for z-position",
                     magnitude=0.2,
                 ),
             ),
             GOFA_GRIPPER_JOINT_NAME: JoystickControlCfg.ScalarActionButtonMappingCfg(
                 button_increase=Button.SQUARE,
                 button_decrease=Button.CIRCLE,
-                doc="'Square'/'Circle' to open/close gripper",
                 magnitude=1.0,
                 mode="toggle",
             ),

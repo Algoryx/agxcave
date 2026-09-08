@@ -12,7 +12,6 @@ class KeyboardTeleoperationCfg:
             "speed": KeyboardControlCfg.ScalarActionMappingCfg(
                 key_increase=Key.KEY_UP,
                 key_decrease=Key.KEY_DOWN,
-                doc="'Up'/'Down' for positive/negative",
                 increment=0.5,
                 max_value=2.0,
                 min_value=-2.0,
@@ -20,7 +19,6 @@ class KeyboardTeleoperationCfg:
             "steering": KeyboardControlCfg.ScalarActionMappingCfg(
                 key_increase=Key.KEY_LEFT,
                 key_decrease=Key.KEY_RIGHT,
-                doc="'Left'/'Right' for positive/negative",
                 increment=0.1,
                 max_value=0.5,
                 min_value=-0.5,
@@ -28,7 +26,6 @@ class KeyboardTeleoperationCfg:
             "slew_hinge_joint": KeyboardControlCfg.ScalarActionMappingCfg(
                 key_increase=Key.KEY_1,
                 key_decrease=Key.KEY_2,
-                doc="'1'/'2' for positive/negative",
                 increment=0.3,
                 max_value=0.6,
                 min_value=-0.6,
@@ -36,7 +33,6 @@ class KeyboardTeleoperationCfg:
             "boom_prismatic_joint": KeyboardControlCfg.ScalarActionMappingCfg(
                 key_increase=Key.KEY_3,
                 key_decrease=Key.KEY_4,
-                doc="'3'/'4' for positive/negative",
                 increment=0.2,
                 max_value=0.4,
                 min_value=-0.4,
@@ -44,7 +40,6 @@ class KeyboardTeleoperationCfg:
             "stick_prismatic_joint": KeyboardControlCfg.ScalarActionMappingCfg(
                 key_increase=Key.KEY_5,
                 key_decrease=Key.KEY_6,
-                doc="'5'/'6' for positive/negative",
                 increment=0.25,
                 max_value=0.5,
                 min_value=-0.5,
@@ -52,7 +47,6 @@ class KeyboardTeleoperationCfg:
             "extension_prismatic_joint": KeyboardControlCfg.ScalarActionMappingCfg(
                 key_increase=Key.KEY_7,
                 key_decrease=Key.KEY_8,
-                doc="'7'/'8' for positive/negative",
                 increment=0.4,
                 max_value=0.8,
                 min_value=-0.8,
@@ -60,7 +54,6 @@ class KeyboardTeleoperationCfg:
             "grapple_grip_hinge_joint": KeyboardControlCfg.ScalarActionMappingCfg(
                 key_increase=Key.KEY_F1,
                 key_decrease=Key.KEY_F2,
-                doc="'F1'/'F2' for positive/negative",
                 increment=0.4,
                 max_value=0.8,
                 min_value=-0.8,
@@ -68,7 +61,6 @@ class KeyboardTeleoperationCfg:
             "grapple_rotate_hinge_joint": KeyboardControlCfg.ScalarActionMappingCfg(
                 key_increase=Key.KEY_F3,
                 key_decrease=Key.KEY_F4,
-                doc="'F3'/'F4' for positive/negative",
                 increment=0.4,
                 max_value=0.8,
                 min_value=-0.8,
@@ -85,12 +77,10 @@ class JoystickTeleoperationCfg:
             "speed": JoystickControlCfg.ScalarActionButtonMappingCfg(
                 button_increase=Button.R2,
                 button_decrease=Button.L2,
-                doc="Vehicle speed - left stick up/down",
                 magnitude=2.0,
             ),
             "steering": JoystickControlCfg.ScalarActionAnalogMappingCfg(
                 axis=0,
-                doc="Vehicle steering - left stick left/right",
                 magnitude=0.5,
                 thumbstick_deadzone=0.1,
                 is_inverted=True,
@@ -98,19 +88,16 @@ class JoystickTeleoperationCfg:
             # crane
             "slew_hinge_joint": JoystickControlCfg.ScalarActionHatMappingCfg(
                 axis="x",
-                doc="Slew - D-pad left/right",
                 magnitude=0.5,
             ),
             "boom_prismatic_joint": JoystickControlCfg.ScalarActionAnalogMappingCfg(
                 axis=4,
-                doc="Boom - right stick up/down",
                 magnitude=0.5,
                 thumbstick_deadzone=0.1,
                 is_inverted=True,
             ),
             "stick_prismatic_joint": JoystickControlCfg.ScalarActionAnalogMappingCfg(
                 axis=3,
-                doc="Stick - right stick left/right",
                 magnitude=1.0,
                 thumbstick_deadzone=0.1,
                 is_inverted=True,
@@ -118,18 +105,15 @@ class JoystickTeleoperationCfg:
             "extension_prismatic_joint": JoystickControlCfg.ScalarActionButtonMappingCfg(
                 button_increase=Button.L1,
                 button_decrease=Button.R1,
-                doc="Extension - R1/L1",
                 magnitude=1.0,
             ),
             "grapple_grip_hinge_joint": JoystickControlCfg.ScalarActionButtonMappingCfg(
                 button_increase=Button.CROSS,
                 button_decrease=Button.CIRCLE,
-                doc="Grapple grip - X/O",
                 magnitude=1.0,
             ),
             "grapple_rotate_hinge_joint": JoystickControlCfg.ScalarActionHatMappingCfg(
                 axis="y",
-                doc="Grapple rotation",
                 magnitude=1.0,
             ),
         }

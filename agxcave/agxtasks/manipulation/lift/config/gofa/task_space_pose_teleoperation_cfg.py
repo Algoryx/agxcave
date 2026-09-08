@@ -14,11 +14,9 @@ class KeyboardTeleoperationCfg:
     keyboard_control = KeyboardControlCfg(
         action_mappings={
             "arm_action": KeyboardControlCfg.PoseActionMappingCfg(
-                doc="Position",
                 x=KeyboardControlCfg.ScalarActionMappingCfg(
                     key_increase=Key.KEY_2,
                     key_decrease=Key.KEY_1,
-                    doc="'1'/'2' for x-position",
                     increment=0.05,
                     max_value=None,
                     min_value=None,
@@ -26,7 +24,6 @@ class KeyboardTeleoperationCfg:
                 y=KeyboardControlCfg.ScalarActionMappingCfg(
                     key_increase=Key.KEY_4,
                     key_decrease=Key.KEY_3,
-                    doc="'3'/'4' for y-position",
                     increment=0.05,
                     max_value=None,
                     min_value=None,
@@ -34,7 +31,6 @@ class KeyboardTeleoperationCfg:
                 z=KeyboardControlCfg.ScalarActionMappingCfg(
                     key_increase=Key.KEY_6,
                     key_decrease=Key.KEY_5,
-                    doc="'5'/'6' for z-position",
                     increment=0.05,
                     max_value=None,
                     min_value=None,
@@ -42,7 +38,6 @@ class KeyboardTeleoperationCfg:
                 rot_x=KeyboardControlCfg.ScalarActionMappingCfg(
                     key_increase=Key.KEY_F2,
                     key_decrease=Key.KEY_F1,
-                    doc="'F1'/'F2' for x-rotation",
                     increment=0.05,
                     max_value=None,
                     min_value=None,
@@ -50,7 +45,6 @@ class KeyboardTeleoperationCfg:
                 rot_y=KeyboardControlCfg.ScalarActionMappingCfg(
                     key_increase=Key.KEY_F4,
                     key_decrease=Key.KEY_F3,
-                    doc="'F3'/'F4' for y-rotation",
                     increment=0.05,
                     max_value=None,
                     min_value=None,
@@ -58,7 +52,6 @@ class KeyboardTeleoperationCfg:
                 rot_z=KeyboardControlCfg.ScalarActionMappingCfg(
                     key_increase=Key.KEY_F6,
                     key_decrease=Key.KEY_F5,
-                    doc="'F5'/'F6' for z-rotation",
                     increment=0.05,
                     max_value=None,
                     min_value=None,
@@ -67,7 +60,6 @@ class KeyboardTeleoperationCfg:
             GOFA_GRIPPER_JOINT_NAME: KeyboardControlCfg.ScalarActionMappingCfg(
                 key_increase=Key.KEY_O,
                 key_decrease=Key.KEY_P,
-                doc="'o'/'p' to open/close gripper",
                 increment=2.0,
                 max_value=1.0,
                 min_value=-1.0,
@@ -76,7 +68,6 @@ class KeyboardTeleoperationCfg:
         modifier_mappings={
             "slow_motion": KeyboardControlCfg.ScaleModifierMappingCfg(
                 key=Key.KEY_0,
-                doc="'0' (zero) to toggle slow motion",
                 mode="toggle",
                 scaling=0.2,
             )
@@ -89,40 +80,33 @@ class JoystickTeleoperationCfg:
     joystick_control = JoystickControlCfg(
         action_mappings={
             "arm_action": JoystickControlCfg.PoseActionMappingCfg(
-                doc="Position",
                 x=JoystickControlCfg.ScalarActionAnalogMappingCfg(
                     axis=1,
-                    doc="Left stick up/down for x-position",
                     magnitude=0.2,
                     is_inverted=True,
                 ),
                 y=JoystickControlCfg.ScalarActionAnalogMappingCfg(
                     axis=0,
-                    doc="Left stick left/right for y-position",
                     magnitude=0.2,
                     is_inverted=True,
                 ),
                 z=JoystickControlCfg.ScalarActionButtonMappingCfg(
                     button_increase=Button.L1,
                     button_decrease=Button.L2,
-                    doc="L1/L2 for z-position",
                     magnitude=0.2,
                 ),
                 rot_x=JoystickControlCfg.ScalarActionAnalogMappingCfg(
                     axis=3,
-                    doc="Right stick up/down for x-rotation",
                     magnitude=0.5,
                     is_inverted=True,
                 ),
                 rot_y=JoystickControlCfg.ScalarActionButtonMappingCfg(
                     button_increase=Button.R1,
                     button_decrease=Button.R2,
-                    doc="R1/R2 for y-rotation",
                     magnitude=1.0,
                 ),
                 rot_z=JoystickControlCfg.ScalarActionAnalogMappingCfg(
                     axis=4,
-                    doc="Right stick up/down for z-rotation",
                     magnitude=0.5,
                     is_inverted=True,
                 ),
@@ -130,7 +114,6 @@ class JoystickTeleoperationCfg:
             GOFA_GRIPPER_JOINT_NAME: JoystickControlCfg.ScalarActionButtonMappingCfg(
                 button_increase=Button.SQUARE,
                 button_decrease=Button.CIRCLE,
-                doc="'Square'/'Circle' to open/close gripper",
                 magnitude=1.0,
                 mode="toggle",
             ),
@@ -138,7 +121,6 @@ class JoystickTeleoperationCfg:
         modifier_mappings={
             "slow_motion": JoystickControlCfg.ScaleModifierMappingCfg(
                 button=Button.CROSS,
-                doc="'Cross' to toggle slow motion",
                 mode="toggle",
                 scaling=0.2,
             )

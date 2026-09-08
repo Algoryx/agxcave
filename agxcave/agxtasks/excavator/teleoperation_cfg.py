@@ -13,7 +13,6 @@ class KeyboardTeleoperationCfg:
             "boom_left_hinge_joint": KeyboardControlCfg.ScalarActionMappingCfg(
                 key_increase=Key.KEY_F1,
                 key_decrease=Key.KEY_F2,
-                doc="'F1'/'F2' for positive/negative",
                 increment=0.1,
                 max_value=0.5,
                 min_value=-0.5,
@@ -21,7 +20,6 @@ class KeyboardTeleoperationCfg:
             "arm_hinge_joint": KeyboardControlCfg.ScalarActionMappingCfg(
                 key_increase=Key.KEY_F3,
                 key_decrease=Key.KEY_F4,
-                doc="'F3'/'F4' for positive/negative",
                 increment=0.1,
                 max_value=1.0,
                 min_value=-1.0,
@@ -29,7 +27,6 @@ class KeyboardTeleoperationCfg:
             "bucket_curl_hinge_joint": KeyboardControlCfg.ScalarActionMappingCfg(
                 key_increase=Key.KEY_F5,
                 key_decrease=Key.KEY_F6,
-                doc="'F5'/'F6' for positive/negative",
                 increment=0.1,
                 max_value=1.0,
                 min_value=-1.0,
@@ -37,7 +34,6 @@ class KeyboardTeleoperationCfg:
             "bucket_rot_hinge_joint": KeyboardControlCfg.ScalarActionMappingCfg(
                 key_increase=Key.KEY_LEFT,
                 key_decrease=Key.KEY_RIGHT,
-                doc="'Left arrow'/'Right arrow' for positive/negative",
                 increment=0.1,
                 max_value=1.0,
                 min_value=-1.0,
@@ -45,7 +41,6 @@ class KeyboardTeleoperationCfg:
             "bucket_left_tilt_prismatic_joint": KeyboardControlCfg.ScalarActionMappingCfg(
                 key_increase=Key.KEY_F7,
                 key_decrease=Key.KEY_F8,
-                doc="'F7'/'F8' for positive/negative",
                 increment=0.1,
                 max_value=1.0,
                 min_value=-1.0,
@@ -53,7 +48,6 @@ class KeyboardTeleoperationCfg:
             "slew_hinge_joint": KeyboardControlCfg.ScalarActionMappingCfg(
                 key_increase=Key.KEY_F9,
                 key_decrease=Key.KEY_F10,
-                doc="'F9'/'F10' for positive/negative",
                 increment=0.1,
                 max_value=1.0,
                 min_value=-1.0,
@@ -68,28 +62,24 @@ class JoystickTeleoperationCfg:
         action_mappings={
             "boom_left_hinge_joint": JoystickControlCfg.ScalarActionAnalogMappingCfg(
                 axis=4,
-                doc="Boom - right stick up/down (ISO)",
                 magnitude=1.0,
                 thumbstick_deadzone=0.1,
                 is_inverted=True,
             ),
             "arm_hinge_joint": JoystickControlCfg.ScalarActionAnalogMappingCfg(
                 axis=1,
-                doc="Arm - left stick up/down (ISO)",
                 magnitude=2.0,
                 thumbstick_deadzone=0.1,
                 is_inverted=True,
             ),
             "bucket_curl_hinge_joint": JoystickControlCfg.ScalarActionAnalogMappingCfg(
                 axis=3,
-                doc="Bucket curl - right stick left/right (ISO)",
                 magnitude=1.0,
                 thumbstick_deadzone=0.1,
                 is_inverted=True,
             ),
             "slew_hinge_joint": JoystickControlCfg.ScalarActionAnalogMappingCfg(
                 axis=0,
-                doc="Slew - left stick left/right (ISO)",
                 magnitude=1.0,
                 thumbstick_deadzone=0.1,
                 is_inverted=False,
@@ -97,12 +87,10 @@ class JoystickTeleoperationCfg:
             "bucket_rot_hinge_joint": JoystickControlCfg.ScalarActionButtonMappingCfg(
                 button_increase=Button.R1,
                 button_decrease=Button.L1,
-                doc="Bucket rotation - R1/L1",
                 magnitude=1.0,
             ),
             "bucket_left_tilt_prismatic_joint": JoystickControlCfg.ScalarActionHatMappingCfg(
                 axis="y",  # D-pad up/down for discrete control
-                doc="Bucket tilt - D-pad up/down",
                 magnitude=0.5,
             ),
         }
