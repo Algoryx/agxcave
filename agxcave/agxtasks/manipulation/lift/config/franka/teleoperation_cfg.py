@@ -2,6 +2,7 @@ from agxcave.agxenvs import ManagerBasedEnvCfg
 from agxcave.agxenvs.ui.teleoperation import KeyboardControlCfg
 from agxcave.agxenvs.ui.teleoperation.keyboard.keys import Key
 from agxcave.agxenvs.utils.configclass import configclass
+from agxcave.agxenvs.utils.teleoperation_utils import add_teleoperation_to_env_cfg
 
 
 @configclass
@@ -70,18 +71,14 @@ class KeyboardTeleoperationCfg:
 
 def create_env_cfg_with_teleoperation(
     cfg: ManagerBasedEnvCfg,
-    device_type: str = "keyboard",
+    device_type: str,
     show_transitions: bool = False,
 ):
-    if show_transitions:
-        cfg.scene.scene_decorator.actions_to_screen = True
-        cfg.scene.scene_decorator.observations_to_screen = True
-        cfg.scene.scene_decorator.rewards_to_screen = True
-
-    cfg.terminations.max_steps.params["limit"] = 4000
-
-    if device_type.lower() != "keyboard":
-        raise ValueError("Franka teleoperation only supports keyboard in the current state.")
-
-    cfg.teleoperation = KeyboardTeleoperationCfg()
-    return cfg
+    return add_teleoperation_to_env_cfg(
+        env_cfg=cfg,
+        available_teleoperation_cfgs={
+            "keyboard": KeyboardTeleoperationCfg,
+        },
+        device_type=device_type,
+        show_transitions=show_transitions,
+    )

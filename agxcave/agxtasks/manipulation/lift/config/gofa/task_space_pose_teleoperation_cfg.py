@@ -2,9 +2,7 @@ from agxcave.agxenvs import ManagerBasedEnvCfg
 from agxcave.agxenvs.assets.GoFa.gofa import GOFA_SCHUNK_EGPC_THIN_FINGER_PAD_CFG
 from agxcave.agxenvs.ui.teleoperation import Button, JoystickControlCfg, Key, KeyboardControlCfg
 from agxcave.agxenvs.utils.configclass import configclass
-from agxcave.agxenvs.utils.teleoperation_utils import (
-    create_env_cfg_with_teleoperation as _create_env_cfg_with_teleoperation,
-)
+from agxcave.agxenvs.utils.teleoperation_utils import add_teleoperation_to_env_cfg
 
 GOFA_GRIPPER_JOINT_NAME = GOFA_SCHUNK_EGPC_THIN_FINGER_PAD_CFG.joint_names[-1]
 
@@ -130,17 +128,20 @@ class JoystickTeleoperationCfg:
 
 def create_env_cfg_with_teleoperation(
     cfg: ManagerBasedEnvCfg,
-    device_type: str = "joystick",
+    device_type: str,
     show_transitions: bool = False,
 ):
-    _create_env_cfg_with_teleoperation(
-        cfg,
-        KeyboardTeleoperationCfg,
-        JoystickTeleoperationCfg,
-        device_type,
-        show_transitions,
+    cfg = add_teleoperation_to_env_cfg(
+        env_cfg=cfg,
+        available_teleoperation_cfgs={
+            "keyboard": KeyboardTeleoperationCfg,
+            "joystick": JoystickTeleoperationCfg,
+        },
+        device_type=device_type,
+        show_transitions=show_transitions,
     )
 
+    # Override transitions settings.
     cfg.scene.scene_decorator.observations_to_screen = False
     cfg.scene.scene_decorator.rewards_to_screen = False
 

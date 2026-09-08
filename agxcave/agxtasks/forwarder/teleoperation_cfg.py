@@ -1,8 +1,7 @@
+from agxcave.agxenvs.manager_based_env_cfg import ManagerBasedEnvCfg
 from agxcave.agxenvs.utils.configclass import configclass
 from agxcave.agxenvs.ui.teleoperation import Button, JoystickControlCfg, Key, KeyboardControlCfg
-from agxcave.agxenvs.utils.teleoperation_utils import (
-    create_env_cfg_with_teleoperation as _create_env_cfg_with_teleoperation,
-)
+from agxcave.agxenvs.utils.teleoperation_utils import add_teleoperation_to_env_cfg
 
 
 @configclass
@@ -121,8 +120,8 @@ class JoystickTeleoperationCfg:
 
 
 def create_env_cfg_with_teleoperation(
-    cfg,
-    device_type: str = "joystick",
+    cfg: ManagerBasedEnvCfg,
+    device_type: str,
     show_transitions: bool = False,
 ):
     """Create rock capturing configuration with teleoperation support.
@@ -135,10 +134,12 @@ def create_env_cfg_with_teleoperation(
         Configured environment
     """
 
-    return _create_env_cfg_with_teleoperation(
-        cfg,
-        KeyboardTeleoperationCfg,
-        JoystickTeleoperationCfg,
-        device_type,
-        show_transitions,
+    return add_teleoperation_to_env_cfg(
+        env_cfg=cfg,
+        available_teleoperation_cfgs={
+            "keyboard": KeyboardTeleoperationCfg,
+            "joystick": JoystickTeleoperationCfg,
+        },
+        device_type=device_type,
+        show_transitions=show_transitions,
     )

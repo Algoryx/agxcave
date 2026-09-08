@@ -6,43 +6,39 @@ if TYPE_CHECKING:
     from agxcave.agxenvs import ManagerBasedEnvCfg
 
 
-def create_env_cfg_with_teleoperation(
-    cfg: ManagerBasedEnvCfg,
-    teleop_cfg_keyboard,
-    teleop_cfg_joystick,
-    device_type: str = "joystick",
+def add_teleoperation_to_env_cfg(
+    env_cfg: ManagerBasedEnvCfg,
+    available_teleoperation_cfgs: dict[str, type[object]],
+    device_type: str,
     show_transitions: bool = False,
+    max_steps: int = 4000,
 ):
     """Create configuration with teleoperation support.
 
     Args:
-        cfg: Environment configuration
-        teleop_cfg_keyboard: Keyboard teleoperation configuration class
-        teleop_cfg_joystick: Joystick teleoperation configuration class
-        scene_decorator_cfg: Scene decorator configuration class
-        device_type: "keyboard", "joystick"
+        env_cfg: Environment configuration
+        available_teleoperation_cfgs: dict mapping device types to teleoperation configuration classes
+        device_type: E.g., "keyboard" or "joystick". Must match key in available_teleoperation_cfgs
+        show_transitions: True to display actions, observations and rewards to the screen
+        max_steps: Modifies termination criteria. Default value increases max_steps in most cases
 
     Returns:
-        Configured environment
+        Environment configuration with teleoperation added
     """
 
-    # Add scene decorator for teleoperation display
+    # Show transitions on screen.
     if show_transitions:
-        cfg.scene.scene_decorator.actions_to_screen = True
-        cfg.scene.scene_decorator.observations_to_screen = True
-        cfg.scene.scene_decorator.rewards_to_screen = True
+        env_cfg.scene.scene_decorator.actions_to_screen = True
+        env_cfg.scene.scene_decorator.observations_to_screen = True
+        env_cfg.scene.scene_decorator.rewards_to_screen = True
 
-    cfg.terminations.max_steps.params["limit"] = 4000
+    # Modify termination criteria.
+    env_cfg.terminations.max_steps.params["limit"] = max_steps
 
-    if device_type.lower() == "keyboard":
-        teleop_cfg = teleop_cfg_keyboard()
+    TeleoperationCfg = available_teleoperation_cfgs.get(device_type)
+    if TeleoperationCfg is None:
+        raise ValueError(f"No teleoperation specified for device type: '{device_type}'")
 
-    elif device_type.lower() == "joystick":
-        teleop_cfg = teleop_cfg_joystick()
+    env_cfg.teleoperation = TeleoperationCfg()
 
-    else:
-        raise ValueError(f"Unknown teleoperation device type: {device_type}. Must be 'keyboard', 'joystick', or None.")
-
-    cfg.teleoperation = teleop_cfg
-
-    return cfg
+    return env_cfg
