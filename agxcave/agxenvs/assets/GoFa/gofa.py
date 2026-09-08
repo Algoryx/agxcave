@@ -2,7 +2,7 @@ from pathlib import Path
 from typing import Literal
 
 from agxcave.agxenvs.assets import ArticulationCfg, KinematicChainCfg
-from agxcave.agxenvs.assets.openplx_load_cfg import OpenPLXArticulationCfg, RoboticsReadMode
+from agxcave.agxenvs.assets.openplx_load_cfg import OpenPLXArticulationCfg, RoboticsReadMode, Physics3DReadMode
 from agxcave.agxenvs.control.controllers import ImplicitJointControllerCfg
 
 GoFaWithGripperControlModels = Literal[
@@ -27,13 +27,14 @@ GoFaWithGripperControlModels = Literal[
 ]
 
 GOFA_DEFAULT_JOINT_POSITIONS = {
-    "joint1": 0.0,
-    "joint2": -0.7853981633974483,
-    "joint3": 1.0471975511965976,
-    "joint4": 0.0,
-    "joint5": 0.7853981633974483,
-    "joint6": 1.5707963267948966,
+    "joint_1": 0.0,
+    "joint_2": -0.7853981633974483,
+    "joint_3": 1.0471975511965976,
+    "joint_4": 0.0,
+    "joint_5": 0.7853981633974483,
+    "joint_6": 1.5707963267948966,
 }
+GOFA_ARM_JOINTS = tuple(GOFA_DEFAULT_JOINT_POSITIONS.keys())
 
 GOFA_BUNDLE_DEPENDENCY_PATHS = (
     Path(__file__).resolve().parents[1] / "grippers/schunk_EGP_C",
@@ -53,12 +54,7 @@ def make_gofa_with_gripper_cfg(
         reference_body_name="base_link",
         ee_frame_name=ee_frame_name,
         joint_names=(
-            "joint1",
-            "joint2",
-            "joint3",
-            "joint4",
-            "joint5",
-            "joint6",
+            *GOFA_ARM_JOINTS,
             tool_joint_name,
         ),
         plx_cfg=OpenPLXArticulationCfg(
@@ -66,7 +62,7 @@ def make_gofa_with_gripper_cfg(
             model_name=model_name,
             model_path=Path(__file__).parent / Path(f"models/gofa_{gofa_variant}_variants.openplx"),
             signal_interface_name="signal_interface",
-            read_mode=RoboticsReadMode(),
+            read_mode=Physics3DReadMode(),
             additional_bundle_paths=GOFA_BUNDLE_DEPENDENCY_PATHS,
         ),
         init_state=ArticulationCfg.InitialStateCfg(
@@ -76,12 +72,12 @@ def make_gofa_with_gripper_cfg(
             }
         ),
         controllers={
-            "joint1": ImplicitJointControllerCfg(stiffness=1e6, damping=8e5),
-            "joint2": ImplicitJointControllerCfg(stiffness=1e6, damping=8e5),
-            "joint3": ImplicitJointControllerCfg(stiffness=1e6, damping=8e5),
-            "joint4": ImplicitJointControllerCfg(stiffness=1e6, damping=8e5),
-            "joint5": ImplicitJointControllerCfg(stiffness=1e6, damping=8e5),
-            "joint6": ImplicitJointControllerCfg(stiffness=1e6, damping=8e5),
+            "joint_1": ImplicitJointControllerCfg(stiffness=1e6, damping=8e5),
+            "joint_2": ImplicitJointControllerCfg(stiffness=1e6, damping=8e5),
+            "joint_3": ImplicitJointControllerCfg(stiffness=1e6, damping=8e5),
+            "joint_4": ImplicitJointControllerCfg(stiffness=1e6, damping=8e5),
+            "joint_5": ImplicitJointControllerCfg(stiffness=1e6, damping=8e5),
+            "joint_6": ImplicitJointControllerCfg(stiffness=1e6, damping=8e5),
             tool_joint_name: ImplicitJointControllerCfg(stiffness=1e6, damping=1e5),
         },
         kinematic_chains={
@@ -95,7 +91,7 @@ def make_gofa_with_gripper_cfg(
 
 
 GOFA_5_SCHUNK_EGPC_THIN_FINGER_PAD_CFG = make_gofa_with_gripper_cfg(
-    model_name="GoFa12WithSchunkEGPCThinFingerPadAndPositionControl",
+    model_name="GoFa5WithSchunkEGPCThinFingerPadAndPositionControl",
     gofa_variant=5,
     tool_joint_name="tool.joint_left_finger",
     end_body="tool.gripper_module",

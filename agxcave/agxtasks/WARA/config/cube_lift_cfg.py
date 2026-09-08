@@ -2,7 +2,7 @@ from pathlib import Path
 
 from agxcave.agxenvs import ManagerBasedEnvCfg
 from agxcave.agxenvs.assets import ArticulationCfg
-from agxcave.agxenvs.assets.GoFa.gofa import GOFA_DEFAULT_JOINT_POSITIONS, GOFA_12_SCHUNK_EGU_60_CFG
+from agxcave.agxenvs.assets.GoFa.gofa import GOFA_12_SCHUNK_EGU_60_CFG, GOFA_ARM_JOINTS, GOFA_DEFAULT_JOINT_POSITIONS
 from agxcave.agxenvs.assets.rigid_body_cfg import BoxRigidBodyCfg
 from agxcave.agxenvs.common import ViewerCfg
 from agxcave.agxenvs.managers import (
@@ -38,15 +38,6 @@ GRIPPER_CM_PARAMS = ContactMaterialParametersCfg(
     friction_coefficient=0.6,
     damping=2e-2,
     youngs_modulus=5.0e9,
-)
-
-GOFA_ARM_JOINTS = (
-    "joint1",
-    "joint2",
-    "joint3",
-    "joint4",
-    "joint5",
-    "joint6",
 )
 
 GOFA_ARM_DEFAULTS = {joint_name: GOFA_DEFAULT_JOINT_POSITIONS[joint_name] for joint_name in GOFA_ARM_JOINTS}

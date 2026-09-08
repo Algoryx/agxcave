@@ -2,9 +2,8 @@ from pathlib import Path
 
 from agxcave.agxenvs import ManagerBasedEnvCfg
 from agxcave.agxenvs.assets import ArticulationCfg, OpenPlxRigidBodyCfg, RigidBodyCollectionCfg
-from agxcave.agxenvs.assets.GoFa.gofa import GOFA_DEFAULT_JOINT_POSITIONS, GOFA_12_SCHUNK_EGU_60_CFG
+from agxcave.agxenvs.assets.GoFa.gofa import GOFA_12_SCHUNK_EGU_60_CFG, GOFA_ARM_JOINTS, GOFA_DEFAULT_JOINT_POSITIONS
 from agxcave.agxenvs.assets.openplx_load_cfg import OpenPLXLoadCfg
-from agxcave.agxenvs.mdp import UniformPositionCommandCfg
 from agxcave.agxenvs.assets.rigid_body_cfg import BoxRigidBodyCfg
 from agxcave.agxenvs.common import ViewerCfg
 from agxcave.agxenvs.managers import (
@@ -17,6 +16,7 @@ from agxcave.agxenvs.managers import (
 )
 from agxcave.agxenvs.managers.action_manager import ActionTermCfg
 from agxcave.agxenvs.managers.scene_entity_cfg import SceneEntityCfg
+from agxcave.agxenvs.mdp import UniformPositionCommandCfg
 from agxcave.agxenvs.mdp.actions.actions_cfg import (
     BinaryJointPositionActionCfg,
     JointPositionActionCfg,
@@ -39,15 +39,6 @@ from agxcave.agxtasks.manipulation.lift import mdp
 GRIPPER_CM_PARAMS = ContactMaterialParametersCfg(
     restitution=0.0,
     friction_coefficient=0.6,
-)
-
-GOFA_ARM_JOINTS = (
-    "joint1",
-    "joint2",
-    "joint3",
-    "joint4",
-    "joint5",
-    "joint6",
 )
 
 GOFA_ARM_DEFAULTS = {joint_name: GOFA_DEFAULT_JOINT_POSITIONS[joint_name] for joint_name in GOFA_ARM_JOINTS}
