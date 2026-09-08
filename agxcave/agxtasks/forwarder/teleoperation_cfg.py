@@ -75,8 +75,8 @@ class JoystickTeleoperationCfg:
         action_mappings={
             # base
             "speed": JoystickControlCfg.ScalarActionButtonMappingCfg(
-                button_increase=Button.R2,
-                button_decrease=Button.L2,
+                button_positive=Button.R2,
+                button_negative=Button.L2,
                 magnitude=2.0,
             ),
             "steering": JoystickControlCfg.ScalarActionAnalogMappingCfg(
@@ -103,13 +103,13 @@ class JoystickTeleoperationCfg:
                 is_inverted=True,
             ),
             "extension_prismatic_joint": JoystickControlCfg.ScalarActionButtonMappingCfg(
-                button_increase=Button.L1,
-                button_decrease=Button.R1,
+                button_positive=Button.L1,
+                button_negative=Button.R1,
                 magnitude=1.0,
             ),
             "grapple_grip_hinge_joint": JoystickControlCfg.ScalarActionButtonMappingCfg(
-                button_increase=Button.CROSS,
-                button_decrease=Button.CIRCLE,
+                button_positive=Button.CROSS,
+                button_negative=Button.CIRCLE,
                 magnitude=1.0,
             ),
             "grapple_rotate_hinge_joint": JoystickControlCfg.ScalarActionHatMappingCfg(

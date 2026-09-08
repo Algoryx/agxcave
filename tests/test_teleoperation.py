@@ -146,20 +146,20 @@ class OrderedJoystickTeleoperationCfg:
                 axis=4,
             ),
             "panda_joint5": JoystickControlCfg.ScalarActionButtonMappingCfg(
-                button_increase=0,
-                button_decrease=1,
+                button_positive=0,
+                button_negative=1,
             ),
             "panda_joint6": JoystickControlCfg.ScalarActionButtonMappingCfg(
-                button_increase=2,
-                button_decrease=3,
+                button_positive=2,
+                button_negative=3,
             ),
             "panda_joint7": JoystickControlCfg.ScalarActionButtonMappingCfg(
-                button_increase=4,
-                button_decrease=5,
+                button_positive=4,
+                button_negative=5,
             ),
             "panda_finger_joint1": JoystickControlCfg.ScalarActionButtonMappingCfg(
-                button_increase=6,
-                button_decrease=7,
+                button_positive=6,
+                button_negative=7,
             ),
         }
     )
@@ -224,30 +224,30 @@ class UnorderedJoystickTeleoperationCfg:
                 axis=4,
             ),
             "non_existing_joint": JoystickControlCfg.ScalarActionButtonMappingCfg(
-                button_increase=11,
-                button_decrease=12,
+                button_positive=11,
+                button_negative=12,
             ),
             "panda_joint1": JoystickControlCfg.ScalarActionAnalogMappingCfg(
                 axis=0,
             ),
             "panda_joint5": JoystickControlCfg.ScalarActionButtonMappingCfg(
-                button_increase=0,
-                button_decrease=1,
+                button_positive=0,
+                button_negative=1,
             ),
             "panda_joint7": JoystickControlCfg.ScalarActionButtonMappingCfg(
-                button_increase=4,
-                button_decrease=5,
+                button_positive=4,
+                button_negative=5,
             ),
             "panda_finger_joint1": JoystickControlCfg.ScalarActionButtonMappingCfg(
-                button_increase=6,
-                button_decrease=7,
+                button_positive=6,
+                button_negative=7,
             ),
             "panda_joint3": JoystickControlCfg.ScalarActionAnalogMappingCfg(
                 axis=3,
             ),
             "panda_joint6": JoystickControlCfg.ScalarActionButtonMappingCfg(
-                button_increase=2,
-                button_decrease=3,
+                button_positive=2,
+                button_negative=3,
             ),
         }
     )
@@ -859,8 +859,8 @@ def test_cannot_map_reserved_buttons(reserved_button):
 
     # Scalar mapping.
     scalar_mapping = JoystickControlCfg.ScalarActionButtonMappingCfg(
-        button_increase=reserved_button,
-        button_decrease=Button.A,
+        button_positive=reserved_button,
+        button_negative=Button.A,
     )
     with pytest.raises(ValueError, match="button is reserved"):
         scalar_mapping.class_type(scalar_mapping, "", JoystickMappingContext())
@@ -949,8 +949,8 @@ def test_cannot_map_button_twice():
     # Duplicate buttons in same mapping.
     context_1 = JoystickMappingContext()
     mapping_1_cfg = JoystickControlCfg.ScalarActionButtonMappingCfg(
-        button_increase=Button.A,
-        button_decrease=Button.A,
+        button_positive=Button.A,
+        button_negative=Button.A,
     )
     with pytest.raises(ValueError, match="button is already mapped"):
         mapping_1_cfg.class_type(mapping_1_cfg, "", context_1)
@@ -958,12 +958,12 @@ def test_cannot_map_button_twice():
     # Duplicate buttons across mappings.
     context_2 = JoystickMappingContext()
     mapping_2a_cfg = JoystickControlCfg.ScalarActionButtonMappingCfg(
-        button_increase=Button.A,
-        button_decrease=Button.B,
+        button_positive=Button.A,
+        button_negative=Button.B,
     )
     mapping_2b_cfg = JoystickControlCfg.ScalarActionButtonMappingCfg(
-        button_increase=Button.A,
-        button_decrease=Button.X,
+        button_positive=Button.A,
+        button_negative=Button.X,
     )
     mapping_2a_cfg.class_type(mapping_2a_cfg, "", context_2)
     with pytest.raises(ValueError, match="button is already mapped"):
@@ -972,8 +972,8 @@ def test_cannot_map_button_twice():
     # Duplicate buttons across scalar and modifier mappings.
     context_3 = JoystickMappingContext()
     mapping_3a_cfg = JoystickControlCfg.ScalarActionButtonMappingCfg(
-        button_increase=Button.A,
-        button_decrease=Button.B,
+        button_positive=Button.A,
+        button_negative=Button.B,
     )
     mapping_3b_cfg = JoystickControlCfg.ScaleModifierMappingCfg(
         button=Button.A,
@@ -1202,8 +1202,8 @@ def test_joystick_naming_convention_can_be_changed(mock_manager_based_env_with_s
         joystick_naming_convention="Xbox Series X",
         action_mappings={
             "action": JoystickControlCfg.ScalarActionButtonMappingCfg(
-                button_increase=Button.A,
-                button_decrease=Button.A,
+                button_positive=Button.A,
+                button_negative=Button.A,
             ),
         },
     )
@@ -1211,8 +1211,8 @@ def test_joystick_naming_convention_can_be_changed(mock_manager_based_env_with_s
         joystick_naming_convention="Playstation 5",
         action_mappings={
             "action": JoystickControlCfg.ScalarActionButtonMappingCfg(
-                button_increase=Button.CROSS,
-                button_decrease=Button.CROSS,
+                button_positive=Button.CROSS,
+                button_negative=Button.CROSS,
             ),
         },
     )

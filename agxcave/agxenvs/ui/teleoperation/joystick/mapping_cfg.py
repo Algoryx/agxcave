@@ -88,15 +88,15 @@ class JoystickScalarActionButtonMappingCfg(JoystickScalarActionMappingCfg):
     if active.
     """
 
-    button_increase: int = MISSING
+    button_positive: int = MISSING
     """Index of the button that applies a positive value when active."""
-    button_decrease: int = MISSING
+    button_negative: int = MISSING
     """Index of the button that applies a negative value when active."""
     mode: Literal["hold", "toggle"] = "hold"
     """Specifies the latching behavior of the buttons.
 
     - `hold`: the button is only active while held pressed.
-    - `toggle`: the button state is inverted each time the input is pressed.
+    - `toggle`: the button state is inverted on each press.
     """
 
     @property

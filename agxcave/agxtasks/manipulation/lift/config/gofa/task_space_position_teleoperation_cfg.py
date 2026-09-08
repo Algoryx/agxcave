@@ -63,14 +63,14 @@ class JoystickTeleoperationCfg:
                     is_inverted=True,
                 ),
                 z=JoystickControlCfg.ScalarActionButtonMappingCfg(
-                    button_increase=Button.L1,
-                    button_decrease=Button.L2,
+                    button_positive=Button.L1,
+                    button_negative=Button.L2,
                     magnitude=0.2,
                 ),
             ),
             GOFA_GRIPPER_JOINT_NAME: JoystickControlCfg.ScalarActionButtonMappingCfg(
-                button_increase=Button.SQUARE,
-                button_decrease=Button.CIRCLE,
+                button_positive=Button.SQUARE,
+                button_negative=Button.CIRCLE,
                 magnitude=1.0,
                 mode="toggle",
             ),

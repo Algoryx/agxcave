@@ -137,47 +137,60 @@ class JoystickScalarActionButtonMapping(
         super()._initialize_impl()
 
         # Ensure buttons are not already in use.
-        self._context.reserve_button(self.cfg.button_increase)
-        self._context.reserve_button(self.cfg.button_decrease)
+        self._context.reserve_button(self.cfg.button_positive)
+        self._context.reserve_button(self.cfg.button_negative)
 
     @override
     def reset(self) -> None:
-        self._is_increase_active = False
-        self._is_decrease_active = False
+        self._is_positive_active = False
+        self._is_negative_active = False
+        self._was_positive_pressed = False
+        self._was_negative_pressed = False
 
     @property
     @override
     def values(self) -> Sequence[float]:
-        was_increase_pressed = self._is_increase_active
-        was_decrease_pressed = self._is_decrease_active
-        is_increase_pressed = self._joystick.get_button(self.cfg.button_increase)
-        is_decrease_pressed = self._joystick.get_button(self.cfg.button_decrease)
+        is_positive_pressed = self._joystick.get_button(self.cfg.button_positive)
+        is_negative_pressed = self._joystick.get_button(self.cfg.button_negative)
 
         match self.cfg.mode:
             case "hold":
-                self._is_increase_active = is_increase_pressed
-                self._is_decrease_active = is_decrease_pressed
+                self._is_positive_active = is_positive_pressed
+                self._is_negative_active = is_negative_pressed
 
             case "toggle":
-                is_increase_latched = is_increase_pressed or was_increase_pressed
-                is_decrease_latched = is_decrease_pressed or was_decrease_pressed
-                self._is_increase_active = is_increase_latched and not is_decrease_pressed
-                self._is_decrease_active = is_decrease_latched and not is_increase_pressed
+                should_toggle_positive = is_positive_pressed and not self._was_positive_pressed
+                should_toggle_negative = is_negative_pressed and not self._was_negative_pressed
+
+                # Toggling both cancels them both out.
+                if should_toggle_positive and should_toggle_negative:
+                    self._is_positive_active = False
+                    self._is_negative_active = False
+                # Toggling one cancels the other.
+                elif should_toggle_positive:
+                    self._is_positive_active = not self._is_positive_active
+                    self._is_negative_active = False
+                elif should_toggle_negative:
+                    self._is_negative_active = not self._is_negative_active
+                    self._is_positive_active = False
+
+                self._was_positive_pressed = is_positive_pressed
+                self._was_negative_pressed = is_negative_pressed
 
             case _:
                 raise ValueError(f"Unknown button mode: {self.cfg.mode}")
 
-        # +1 if increase pressed, -1 if decrease pressed, 0 if none/both
-        value_unscaled = float(self._is_increase_active) - float(self._is_decrease_active)
+        # +1 if positive pressed, -1 if negative pressed, 0 if none/both
+        value_unscaled = float(self._is_positive_active) - float(self._is_negative_active)
         value_scaled = float(value_unscaled * self.cfg.magnitude * self._context.scaling)
         return (value_scaled,)
 
     @property
     @override
     def info(self) -> str:
-        increase_name = self._context.button_names.get(self.cfg.button_increase) or self.cfg.button_increase
-        decrease_name = self._context.button_names.get(self.cfg.button_decrease) or self.cfg.button_decrease
-        return f"{increase_name}/{decrease_name}"
+        positive_name = self._context.button_names.get(self.cfg.button_positive) or self.cfg.button_positive
+        negative_name = self._context.button_names.get(self.cfg.button_negative) or self.cfg.button_negative
+        return f"{positive_name}/{negative_name}"
 
 
 class JoystickPositionActionMapping(
