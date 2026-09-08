@@ -1,7 +1,13 @@
-import @"urdf/crb15000_5_95.urdf" as gofa_basic.gofa:
-    .package_path: ["abb_crb15000_support", @"abb_crb15000_support"]
+import @"generated/crb15000_5_95.urdf" as gofa5_basic.gofa:
+    .package_path: ["abb_crb15000_description", @"abb_crb15000_description"]
 
-GoFaNoTool is gofa_basic.gofa:
+import @"generated/crb15000_10_152.urdf" as gofa10_basic.gofa:
+    .package_path: ["abb_crb15000_description", @"abb_crb15000_description"]
+
+import @"generated/crb15000_12_127.urdf" as gofa12_basic.gofa:
+    .package_path: ["abb_crb15000_description", @"abb_crb15000_description"]
+
+trait GoFaBaseTrait:
     reference_body: base_link
     base_link.is_dynamic: false
 
@@ -45,20 +51,6 @@ GoFaNoTool is gofa_basic.gofa:
         links: []
         mate: joint_6
 
-    with GoFaActuatorLimits
-
-    # The mass and inertia for the links are not defined in the urdf,
-    # and the default for link_6 was mass=1e-14 and inertia=[1e-12, 1e-12, 1e-12].
-    # The following values are approximations based on the other links.
-    link_6:
-        inertia:
-            mass: 0.6
-            tensor: Physics3D.Bodies.Inertia.symmetric_tensor(
-                Math.Vec3.from_xyz(0.01, 0.01, 0.01),
-                0.0,
-                0.0,
-                0.0
-            )
 
     signal_interface is Physics.Signals.SignalInterface:
         enable: true
@@ -154,34 +146,3 @@ trait GoFaPositionControl:
         joint4_input is Physics.Signals.Input: joint4.actuator.target_angle_input
         joint5_input is Physics.Signals.Input: joint5.actuator.target_angle_input
         joint6_input is Physics.Signals.Input: joint6.actuator.target_angle_input
-
-
-trait GoFaActuatorLimits:
-    # NOTE: These effort limits are taken from the Franka Panda,
-    # and are thus only temporary placeholders for the GoFa's real limits.
-    DEFAULT_EFFORT_LIMIT_HIGH is Real: 87
-    DEFAULT_EFFORT_LIMIT_LOW is Real: 12
-    joint1:
-        actuator:
-            min_effort: -DEFAULT_EFFORT_LIMIT_HIGH
-            max_effort: DEFAULT_EFFORT_LIMIT_HIGH
-    joint2:
-        actuator:
-            min_effort: -DEFAULT_EFFORT_LIMIT_HIGH
-            max_effort: DEFAULT_EFFORT_LIMIT_HIGH
-    joint3:
-        actuator:
-            min_effort: -DEFAULT_EFFORT_LIMIT_HIGH
-            max_effort: DEFAULT_EFFORT_LIMIT_HIGH
-    joint4:
-        actuator:
-            min_effort: -DEFAULT_EFFORT_LIMIT_LOW
-            max_effort: DEFAULT_EFFORT_LIMIT_LOW
-    joint5:
-        actuator:
-            min_effort: -DEFAULT_EFFORT_LIMIT_LOW
-            max_effort: DEFAULT_EFFORT_LIMIT_LOW
-    joint6:
-        actuator:
-            min_effort: -DEFAULT_EFFORT_LIMIT_LOW
-            max_effort: DEFAULT_EFFORT_LIMIT_LOW

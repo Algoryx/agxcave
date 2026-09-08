@@ -1,4 +1,4 @@
-from agxcave.agxenvs.assets.GoFa.gofa import GOFA_DEFAULT_JOINT_POSITIONS, GOFA_SCHUNK_EGPC_THIN_FINGER_PAD_CFG
+from agxcave.agxenvs.assets.GoFa.gofa import GOFA_DEFAULT_JOINT_POSITIONS, GOFA_5_SCHUNK_EGPC_THIN_FINGER_PAD_CFG
 from agxcave.agxenvs.mdp.actions.actions_cfg import BinaryJointPositionActionCfg, JointPositionActionCfg
 from agxcave.agxenvs.scene.materials.contact_material_cfg import AssetMaterialRef, ContactMaterialCfg, FrictionModelCfg
 from agxcave.agxenvs.utils.configclass import configclass
@@ -19,7 +19,7 @@ GOFA_ARM_DEFAULTS = {joint_name: GOFA_DEFAULT_JOINT_POSITIONS[joint_name] for jo
 @configclass
 class GoFaCubeLiftEnvCfg(LiftEnvCfg):
     def __post_init__(self):
-        self.scene.robot = GOFA_SCHUNK_EGPC_THIN_FINGER_PAD_CFG
+        self.scene.robot = GOFA_5_SCHUNK_EGPC_THIN_FINGER_PAD_CFG
         self.scene.left_finger_cube_cm = ContactMaterialCfg(
             entity1=AssetMaterialRef(asset_name="robot", material_name="SchunkEGPC.FingerMaterial"),
             entity2=AssetMaterialRef(asset_name="cube", material_name="BoxMaterial"),
@@ -49,6 +49,6 @@ class GoFaCubeLiftEnvCfg(LiftEnvCfg):
             close_command={"tool.joint_left_finger": 0.0},
         )
         self.commands.object_goal.frame_name = (
-            f"{GOFA_SCHUNK_EGPC_THIN_FINGER_PAD_CFG.plx_cfg.model_name}."
-            f"{GOFA_SCHUNK_EGPC_THIN_FINGER_PAD_CFG.ee_frame_name}"
+            f"{GOFA_5_SCHUNK_EGPC_THIN_FINGER_PAD_CFG.plx_cfg.model_name}."
+            f"{GOFA_5_SCHUNK_EGPC_THIN_FINGER_PAD_CFG.ee_frame_name}"
         )

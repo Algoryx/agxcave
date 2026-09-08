@@ -1,0 +1,50 @@
+<?xml version="1.0"?>
+<robot xmlns:xacro="http://www.ros.org/wiki/xacro">
+  <xacro:macro name="abb_crb15000_5_95" params="prefix">
+    <!-- Includes -->
+    <xacro:include filename="$(find abb_description_utilities)/xacro/common.xacro"/>
+
+    <!-- Properties -->
+    <xacro:load_properties package="abb_crb15000_description" model="crb15000_5_95"/>
+
+    <!-- Links -->
+    <xacro:link_tag name="base_link"/>
+    <xacro:link_tag name="base"/>
+    <xacro:link_tag name="link_1"/>
+    <xacro:link_tag name="link_2"/>
+    <xacro:link_tag name="link_3"/>
+    <xacro:link_tag name="link_4"/>
+    <xacro:link_tag name="link_5"/>
+    <xacro:link_tag name="link_6"/>
+    <xacro:link_tag name="flange"/>
+    <xacro:link_tag name="tool0"/>
+
+    <!-- Joints -->
+    <xacro:joint_tag name="base_joint" parent="base_link" child="base"/>
+    <xacro:joint_tag name="joint_1" parent="base_link" child="link_1"/>
+    <xacro:joint_tag name="joint_2" parent="link_1" child="link_2"/>
+    <xacro:joint_tag name="joint_3" parent="link_2" child="link_3"/>
+    <xacro:joint_tag name="joint_4" parent="link_3" child="link_4"/>
+    <xacro:joint_tag name="joint_5" parent="link_4" child="link_5"/>
+    <xacro:joint_tag name="joint_6" parent="link_5" child="link_6"/>
+    <xacro:joint_tag name="joint_6_flange" parent="link_6" child="flange"/>
+    <xacro:joint_tag name="flange_tool0" parent="flange" child="tool0"/>
+
+    <!-- Transmissions -->
+    <xacro:transmission_tag name="transmission_1" joint="joint_1"/>
+    <xacro:transmission_tag name="transmission_2" joint="joint_2"/>
+    <xacro:transmission_tag name="transmission_3" joint="joint_3"/>
+    <xacro:transmission_tag name="transmission_4" joint="joint_4"/>
+    <xacro:transmission_tag name="transmission_5" joint="joint_5"/>
+    <xacro:transmission_tag name="transmission_6" joint="joint_6"/>
+
+    <!-- Gazebo -->
+    <xacro:gazebo_link_tag link="base_link"/>
+    <xacro:gazebo_link_tag link="link_1"/>
+    <xacro:gazebo_link_tag link="link_2"/>
+    <xacro:gazebo_link_tag link="link_3"/>
+    <xacro:gazebo_link_tag link="link_4"/>
+    <xacro:gazebo_link_tag link="link_5"/>
+    <xacro:gazebo_link_tag link="link_6"/>
+  </xacro:macro>
+</robot>

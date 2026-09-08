@@ -2,7 +2,7 @@ from pathlib import Path
 
 from agxcave.agxenvs import ManagerBasedEnvCfg
 from agxcave.agxenvs.assets import ArticulationCfg
-from agxcave.agxenvs.assets.GoFa.gofa import GOFA_DEFAULT_JOINT_POSITIONS, GOFA_SCHUNK_EGU_60_CFG
+from agxcave.agxenvs.assets.GoFa.gofa import GOFA_DEFAULT_JOINT_POSITIONS, GOFA_12_SCHUNK_EGU_60_CFG
 from agxcave.agxenvs.assets.rigid_body_cfg import BoxRigidBodyCfg
 from agxcave.agxenvs.common import ViewerCfg
 from agxcave.agxenvs.managers import (
@@ -58,7 +58,7 @@ FINGER_JOINT_NAME = "tool.finger_joint_1"
 @configclass
 class ObjectTableSceneCfg(InteractiveSceneCfg):
     # ----- Assets ------
-    robot: ArticulationCfg = GOFA_SCHUNK_EGU_60_CFG
+    robot: ArticulationCfg = GOFA_12_SCHUNK_EGU_60_CFG
 
     table = BoxRigidBodyCfg(
         name="table",
@@ -139,7 +139,7 @@ class ObjectTableCameraSceneCfg(ObjectTableSceneCfg):
 
     fixed_camera_behind = CameraSensorCfg(
         origin_type="body",
-        origin_name=f"{GOFA_SCHUNK_EGU_60_CFG.plx_cfg.model_name}.{GOFA_SCHUNK_EGU_60_CFG.reference_body_name}",
+        origin_name=f"{GOFA_12_SCHUNK_EGU_60_CFG.plx_cfg.model_name}.{GOFA_12_SCHUNK_EGU_60_CFG.reference_body_name}",
         show_in_viewer=False,
         width=244,
         height=244,
@@ -154,7 +154,7 @@ class ObjectTableCameraSceneCfg(ObjectTableSceneCfg):
 
     fixed_camera_front = CameraSensorCfg(
         origin_type="body",
-        origin_name=f"{GOFA_SCHUNK_EGU_60_CFG.plx_cfg.model_name}.{GOFA_SCHUNK_EGU_60_CFG.reference_body_name}",
+        origin_name=f"{GOFA_12_SCHUNK_EGU_60_CFG.plx_cfg.model_name}.{GOFA_12_SCHUNK_EGU_60_CFG.reference_body_name}",
         show_in_viewer=False,
         width=244,
         height=244,
@@ -169,7 +169,7 @@ class ObjectTableCameraSceneCfg(ObjectTableSceneCfg):
 
     wrist_mounted_camera = CameraSensorCfg(
         origin_type="observer",
-        origin_name=f"{GOFA_SCHUNK_EGU_60_CFG.plx_cfg.model_name}.{GOFA_SCHUNK_EGU_60_CFG.ee_frame_name}",
+        origin_name=f"{GOFA_12_SCHUNK_EGU_60_CFG.plx_cfg.model_name}.{GOFA_12_SCHUNK_EGU_60_CFG.ee_frame_name}",
         show_in_viewer=True,
         width=244,
         height=244,
@@ -294,7 +294,7 @@ class EventsCfg:
 @configclass
 class LiftCommandsCfg:
     object_goal: UniformPositionCommandCfg = UniformPositionCommandCfg(
-        frame_name=(f"{GOFA_SCHUNK_EGU_60_CFG.plx_cfg.model_name}.{GOFA_SCHUNK_EGU_60_CFG.ee_frame_name}"),
+        frame_name=(f"{GOFA_12_SCHUNK_EGU_60_CFG.plx_cfg.model_name}.{GOFA_12_SCHUNK_EGU_60_CFG.ee_frame_name}"),
         resampling_time_range=(5.0, 5.0),
         debug_vis=True,
         reached_threshold=0.04,
