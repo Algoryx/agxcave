@@ -29,11 +29,10 @@ create-agxcave-project = "agxcave.cli.create_project_cli:main"
 [project.optional-dependencies]
 learn = [
     "stable-baselines3[extra]>=2.7.0",
+    "lerobot>=0.3.4",
     "tensorboard>=2.9.1",
     "tqdm>=4.67.1",
     "safe-rl-lib @ git+https://github.com/karamdaaboul/safe_rl.git",
-    "lerobot[groot,async,dataset,diffusion,eo1,hilserl,molmoact2,multi_task_dit,peft,pi,robometer,sarm,smolvla,topreward,viz,vla_jepa,wallx,xvla]==0.6.1; python_version >= '3.12'",
-    "wandb",
 ]
 
 [tool.pytest.ini_options]
@@ -78,6 +77,8 @@ include = ["agxcave*"]
 ]
 
 [tool.setuptools.data-files]
+"share/agxcave/docs" = ["docs/*.md"]
+"share/agxcave/docs/figs" = ["docs/figs/*"]
 "share/agxcave/docs/tutorials" = ["docs/tutorials/*.md"]
 "share/agxcave/docs/tutorials/robotic_arm" = ["docs/tutorials/robotic_arm/*"]
 
