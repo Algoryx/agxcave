@@ -76,6 +76,7 @@ trait TorqueControl:
 
 
 trait GripperOutputSignals:
+	# Trait meant to be used by parent model, when SchunkEGU60 is imported as 'tool'.
 	signal_interface:
 		finger_joint_1_pos is Physics.Signals.Output: tool.finger_joint_1.position_output
 		finger_joint_1_vel is Physics.Signals.Output: tool.finger_joint_1.velocity_output

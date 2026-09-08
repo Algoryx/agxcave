@@ -13,54 +13,78 @@ GoFa5WithNoToolAndVelocityControl is gofa5_basic.gofa:
     with GoFaVelocityControl
 
 
-GoFa5WithSchunkEGPCThinFingerPadAndPositionControl is GoFa5WithSchunkEGPCThinFingerPad:
+GoFa5WithSchunkEGPCThinFingerPadAndPositionControl is gofa5_basic.gofa:
+    with GoFaBaseTrait
     with GoFaPositionControl
-    tool becomes Schunk_EGP_C.SchunkEGPCThinFingerPad with Schunk_EGP_C.GripperPositionControl
+    tool is Schunk_EGP_C.SchunkEGPCThinFingerPad with Schunk_EGP_C.GripperPositionControl
 
-    signal_interface:
-        fingers_position_input is Physics.Signals.Input: tool.joint_left_finger.actuator.target_position_input
+    tool_connector is Physics3D.Interactions.Lock:
+        connectors: [tool0.connector, tool.gripper_module.connector]
+
+    with Schunk_EGP_C.GripperOutputSignals
+    signal_interface.fingers_position_input is Physics.Signals.Input: tool.left_finger_joint_actuator.target_position_input
 
 
-GoFa5WithSchunkEGPCThinFingerPadAndTorqueControl is GoFa5WithSchunkEGPCThinFingerPad:
+GoFa5WithSchunkEGPCThinFingerPadAndTorqueControl is gofa5_basic.gofa:
+    with GoFaBaseTrait
     with GoFaTorqueControl
-    tool becomes Schunk_EGP_C.SchunkEGPCThinFingerPad with Schunk_EGP_C.GripperTorqueControl
+    tool is Schunk_EGP_C.SchunkEGPCThinFingerPad with Schunk_EGP_C.GripperTorqueControl
 
-    signal_interface:
-        fingers_torque_output is Physics.Signals.Output: tool.joint_left_finger.actuator.torque_output
-        fingers_torque_input is Physics.Signals.Input: tool.joint_left_finger.actuator.torque_input
+    tool_connector is Physics3D.Interactions.Lock:
+        connectors: [tool0.connector, tool.gripper_module.connector]
+
+    with Schunk_EGP_C.GripperOutputSignals
+    signal_interface.fingers_torque_output is Physics.Signals.Output: tool.left_finger_joint_actuator.torque_output
+    signal_interface.fingers_torque_input is Physics.Signals.Input: tool.left_finger_joint_actuator.torque_input
 
 
-GoFa5WithSchunkEGPCThinFingerPadAndVelocityControl is GoFa5WithSchunkEGPCThinFingerPad:
+GoFa5WithSchunkEGPCThinFingerPadAndVelocityControl is gofa5_basic.gofa:
+    with GoFaBaseTrait
     with GoFaVelocityControl
-    tool becomes Schunk_EGP_C.SchunkEGPCThinFingerPad with Schunk_EGP_C.GripperVelocityControl
+    tool is Schunk_EGP_C.SchunkEGPCThinFingerPad with Schunk_EGP_C.GripperVelocityControl
 
-    signal_interface:
-        fingers_vel_input is Physics.Signals.Input: tool.joint_left_finger.actuator.target_linear_velocity_input
+    tool_connector is Physics3D.Interactions.Lock:
+        connectors: [tool0.connector, tool.gripper_module.connector]
+
+    with Schunk_EGP_C.GripperOutputSignals
+    signal_interface.fingers_vel_input is Physics.Signals.Input: tool.left_finger_joint_actuator.target_linear_velocity_input
 
 
-GoFa5WithSchunkEGPCThickFingerPadAndPositionControl is GoFa5WithSchunkEGPCThickFingerPad:
+GoFa5WithSchunkEGPCThickFingerPadAndPositionControl is gofa5_basic.gofa:
+    with GoFaBaseTrait
     with GoFaPositionControl
-    tool becomes Schunk_EGP_C.SchunkEGPCThickFingerPad with Schunk_EGP_C.GripperPositionControl
+    tool is Schunk_EGP_C.SchunkEGPCThickFingerPad with Schunk_EGP_C.GripperPositionControl
 
-    signal_interface:
-        fingers_position_input is Physics.Signals.Input: tool.joint_left_finger.actuator.target_position_input
+    tool_connector is Physics3D.Interactions.Lock:
+        connectors: [tool0.connector, tool.gripper_module.connector]
+
+    with Schunk_EGP_C.GripperOutputSignals
+    signal_interface.fingers_position_input is Physics.Signals.Input: tool.left_finger_joint_actuator.target_position_input
 
 
-GoFa5WithSchunkEGPCThickFingerPadAndTorqueControl is GoFa5WithSchunkEGPCThickFingerPad:
+GoFa5WithSchunkEGPCThickFingerPadAndTorqueControl is gofa5_basic.gofa:
+    with GoFaBaseTrait
     with GoFaTorqueControl
-    tool becomes Schunk_EGP_C.SchunkEGPCThickFingerPad with Schunk_EGP_C.GripperTorqueControl
+    tool is Schunk_EGP_C.SchunkEGPCThickFingerPad with Schunk_EGP_C.GripperTorqueControl
 
-    signal_interface:
-        fingers_torque_output is Physics.Signals.Output: tool.joint_left_finger.actuator.torque_output
-        fingers_torque_input is Physics.Signals.Input: tool.joint_left_finger.actuator.torque_input
+    tool_connector is Physics3D.Interactions.Lock:
+        connectors: [tool0.connector, tool.gripper_module.connector]
+
+    with Schunk_EGP_C.GripperOutputSignals
+    signal_interface.fingers_torque_output is Physics.Signals.Output: tool.left_finger_joint_actuator.torque_output
+    signal_interface.fingers_torque_input is Physics.Signals.Input: tool.left_finger_joint_actuator.torque_input
 
 
-GoFa5WithSchunkEGPCThickFingerPadAndVelocityControl is GoFa5WithSchunkEGPCThickFingerPad:
+GoFa5WithSchunkEGPCThickFingerPadAndVelocityControl is gofa5_basic.gofa:
+    with GoFaBaseTrait
     with GoFaVelocityControl
-    tool becomes Schunk_EGP_C.SchunkEGPCThickFingerPad with Schunk_EGP_C.GripperVelocityControl
+    tool is Schunk_EGP_C.SchunkEGPCThickFingerPad with Schunk_EGP_C.GripperVelocityControl
 
-    signal_interface:
-        fingers_vel_input is Physics.Signals.Input: tool.joint_left_finger.actuator.target_linear_velocity_input
+    tool_connector is Physics3D.Interactions.Lock:
+        connectors: [tool0.connector, tool.gripper_module.connector]
+
+    with Schunk_EGP_C.GripperOutputSignals
+    signal_interface.fingers_vel_input is Physics.Signals.Input: tool.left_finger_joint_actuator.target_linear_velocity_input
 
 
 GoFa5WithSchunkEGU60AndVelocityControl is gofa5_basic.gofa:

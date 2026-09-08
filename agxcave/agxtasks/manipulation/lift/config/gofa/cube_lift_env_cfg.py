@@ -58,9 +58,9 @@ class GoFaJointSpaceCubeLiftEnvCfg(GoFaCubeLiftEnvCfg):
         )
         self.actions.gripper_action = BinaryJointPositionActionCfg(
             asset_name="robot",
-            joint_names=("tool.joint_left_finger",),
-            open_command={"tool.joint_left_finger": 0.02},
-            close_command={"tool.joint_left_finger": 0.0},
+            joint_names=("tool.left_finger_joint",),
+            open_command={"tool.left_finger_joint": 0.02},
+            close_command={"tool.left_finger_joint": 0.0},
         )
 
 
@@ -79,9 +79,9 @@ class GoFaTaskSpacePositionCubeLiftEnvCfg(GoFaCubeLiftEnvCfg):
         )
         self.actions.gripper_action = BinaryJointPositionActionCfg(
             asset_name="robot",
-            joint_names=("tool.joint_left_finger",),
-            open_command={"tool.joint_left_finger": 0.02},
-            close_command={"tool.joint_left_finger": 0.0},
+            joint_names=("tool.left_finger_joint",),
+            open_command={"tool.left_finger_joint": 0.02},
+            close_command={"tool.left_finger_joint": 0.0},
         )
 
 
@@ -100,7 +100,7 @@ class GoFaTaskSpacePoseCubeLiftEnvCfg(GoFaCubeLiftEnvCfg):
         )
         self.actions.gripper_action = BinaryJointPositionActionCfg(
             asset_name="robot",
-            joint_names=("tool.joint_left_finger",),
-            open_command={"tool.joint_left_finger": 0.02},
-            close_command={"tool.joint_left_finger": 0.0},
+            joint_names=("tool.left_finger_joint",),
+            open_command={"tool.left_finger_joint": 0.02},
+            close_command={"tool.left_finger_joint": 0.0},
         )

@@ -2,7 +2,7 @@ from pathlib import Path
 from typing import Literal
 
 from agxcave.agxenvs.assets import ArticulationCfg, KinematicChainCfg
-from agxcave.agxenvs.assets.openplx_load_cfg import OpenPLXArticulationCfg, RoboticsReadMode, Physics3DReadMode
+from agxcave.agxenvs.assets.openplx_load_cfg import OpenPLXArticulationCfg, Physics3DReadMode
 from agxcave.agxenvs.control.controllers import ImplicitJointControllerCfg
 
 GoFaWithGripperControlModels = Literal[
@@ -93,7 +93,7 @@ def make_gofa_with_gripper_cfg(
 GOFA_5_SCHUNK_EGPC_THIN_FINGER_PAD_CFG = make_gofa_with_gripper_cfg(
     model_name="GoFa5WithSchunkEGPCThinFingerPadAndPositionControl",
     gofa_variant=5,
-    tool_joint_name="tool.joint_left_finger",
+    tool_joint_name="tool.left_finger_joint",
     end_body="tool.gripper_module",
     ee_frame_name="tool.gripper_module.ee_frame",
     tool_default_position=0.02,

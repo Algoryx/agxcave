@@ -1,7 +1,8 @@
-# There are two versions of the parallel gripper fingers,
-# one for which the fingers are curved, creating almost no gap when closed,
-# and one with a slightly wider gap. These two are defined in different
-# urdf files.
+# There are two versions of the parallel gripper fingers:
+# - one where the 'finger pads' are slightly thinner, 
+#    which results in a gap between the fingers when the gripper is closed,
+# - one with thicker ´finger pads´, leaving almost no gap.
+# These two are defined in different urdf files.
 
 
 import @"gripper/schunk_egpc_urdf/urdf/gripper.urdf" as schunk_egpc.grippers:
@@ -36,29 +37,37 @@ trait ParellelGripperTrait:
             main_axis: Math.Vec3.X_AXIS()
             normal: -Math.Vec3.Y_AXIS()
 
-    joint_left_finger is Robotics.Joints.PrismaticJoint:
-        links: []
-        mate: left_finger_joint
-        actuator:
-            min_effort: -140.0
-            max_effort: 140.0  # From specs: https://schunk.com/fi/en/gripping-systems/parallel-gripper/co-act-egp-c/co-act-egp-c-40-n-n-gofa/p/000000000001468548?csot0=accessories&cspt0=tctp&cspc0=productTabComponent
-
-    joint_right_finger is Robotics.Joints.PrismaticJoint:
-        links: []
-        mate: right_finger_joint
+    left_finger_joint.position_output.enabled: true
+    left_finger_joint.velocity_output.enabled: true
+    right_finger_joint.position_output.enabled: true
+    right_finger_joint.velocity_output.enabled: true
+    left_finger_joint_actuator.min_effort: -140.0
+    left_finger_joint_actuator.max_effort: 140.0  # From specs
 
     fingers_drive_train is Robotics.Joints.CoupledJointDriveTrain:
         primary_actuator becomes DriveTrain.PrismaticActuator:
-            mate_3d: joint_left_finger.mate
+            mate_3d: left_finger_joint
         mimic_actuator becomes DriveTrain.PrismaticActuator:
-            mate_3d: joint_right_finger.mate
+            mate_3d: right_finger_joint
 
 
 trait GripperVelocityControl:
-    joint_left_finger becomes VelocityPrismaticJoint
+    left_finger_joint_actuator becomes Physics3D.Interactions.LinearVelocityMotor:
+        target_speed: 0
+        zero_speed_as_spring: true
 
 trait GripperPositionControl:
-    joint_left_finger becomes PositionPrismaticJoint
+    left_finger_joint_actuator becomes Physics3D.Interactions.LinearSpring
 
 trait GripperTorqueControl:
-    joint_left_finger becomes TorquePrismaticJoint
+    left_finger_joint_actuator becomes Physics3D.Interactions.TorqueMotor:
+        torque_output.enabled: true
+
+
+trait GripperOutputSignals:
+    # Trait meant to be used by parent model, when SchunkEGPC is imported as 'tool'.
+    signal_interface:
+        left_finger_joint_pos is Physics.Signals.Output: tool.left_finger_joint.position_output
+        left_finger_joint_vel is Physics.Signals.Output: tool.left_finger_joint.velocity_output
+        right_finger_joint_pos is Physics.Signals.Output: tool.right_finger_joint.position_output
+        right_finger_joint_vel is Physics.Signals.Output: tool.right_finger_joint.velocity_output

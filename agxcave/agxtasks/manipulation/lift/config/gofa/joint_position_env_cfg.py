@@ -39,9 +39,9 @@ class GoFaCubeLiftEnvCfg(LiftEnvCfg):
         )
         self.actions.gripper_action = BinaryJointPositionActionCfg(
             asset_name="robot",
-            joint_names=("tool.joint_left_finger",),
-            open_command={"tool.joint_left_finger": 0.02},
-            close_command={"tool.joint_left_finger": 0.0},
+            joint_names=("tool.left_finger_joint",),
+            open_command={"tool.left_finger_joint": 0.02},
+            close_command={"tool.left_finger_joint": 0.0},
         )
         self.commands.object_goal.frame_name = (
             f"{GOFA_5_SCHUNK_EGPC_THIN_FINGER_PAD_CFG.plx_cfg.model_name}."
