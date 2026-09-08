@@ -1,8 +1,8 @@
 import agxSDK
 
 from agxcave.agxenvs import ManagerBasedEnvCfg
-from agxcave.agxenvs.assets.GoFa.gofa import GOFA_DEFAULT_JOINT_POSITIONS, GOFA_12_SCHUNK_EGU_60_CFG
-from agxcave.agxenvs.ui.teleoperation import joystick_buttons, JoystickControlCfg, KeyboardControlCfg
+from agxcave.agxenvs.assets.GoFa.gofa import GOFA_12_SCHUNK_EGU_60_CFG
+from agxcave.agxenvs.ui.teleoperation import JoystickControlCfg, KeyboardControlCfg, joystick_buttons
 from agxcave.agxenvs.utils.configclass import configclass
 from agxcave.agxenvs.utils.teleoperation_utils import (
     create_env_cfg_with_teleoperation as _create_env_cfg_with_teleoperation,

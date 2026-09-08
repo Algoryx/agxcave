@@ -1,29 +1,22 @@
 SchunkEGU60 is Schunk_EGU_60:
-    with SchunkEGU60PrismaticJoints
 	with BaseConnector
 	with DisableCollisions
 	with CoupledFingers
 	with ContactMaterials
+	with FingerJointRange
+	
 	gripper_house.inertia.mass: 2.77	# From datasheet
+    
+    finger_joint_1.position_output.enabled: true
+    finger_joint_1.velocity_output.enabled: true
+    finger_joint_2.position_output.enabled: true
+    finger_joint_2.velocity_output.enabled: true
 
-trait SchunkEGU60PrismaticJoints:
-	finger_joint_1 is Robotics.Joints.PrismaticJoint:
-		links: []
-		mate: track_joint_1
-		range:
-			start: 0.0
-			end: 0.06
-		actuator:
-            min_effort: -325	# 650 N max gripping force according to datasheet
-            max_effort: 325
-
-	finger_joint_2 is Robotics.Joints.PrismaticJoint:
-		links: []
-		mate: track_joint_2
-		range:
-			start: 0.0
-			end: 0.06
-
+trait FingerJointRange:
+	finger_joint_1_range is Physics3D.Interactions.LinearRange:
+        connectors: finger_joint_1.connectors
+        start: 0.0
+        end: 0.06
 
 trait BaseConnector:
 	gripper_house:
@@ -41,9 +34,9 @@ trait BaseConnector:
 trait CoupledFingers:
 	fingers_drive_train is Robotics.Joints.CoupledJointDriveTrain:
         primary_actuator becomes DriveTrain.PrismaticActuator:
-            mate_3d: finger_joint_1.mate
+            mate_3d: finger_joint_1
         mimic_actuator becomes DriveTrain.PrismaticActuator:
-            mate_3d: finger_joint_2.mate
+            mate_3d: finger_joint_2
 
 
 trait DisableCollisions:
@@ -59,24 +52,36 @@ trait ContactMaterials:
 
 
 trait PositionControl:
-	finger_joint_1 becomes PositionPrismaticJoint
+	finger_joint_1_actuator is Physics3D.Interactions.LinearSpring:
+		connectors: finger_joint_1.connectors
+		min_effort: -325
+		max_effort: 325
 
 
 trait VelocityControl:
-	finger_joint_1 becomes VelocityPrismaticJoint
+	finger_joint_1_actuator is Physics3D.Interactions.LinearVelocityMotor:
+		connectors: finger_joint_1.connectors
+		target_speed: 0
+		zero_speed_as_spring: true
+		min_effort: -325
+		max_effort: 325
 
 
 trait TorqueControl:
-	finger_joint_1 becomes TorquePrismaticJoint
+	finger_joint_1_actuator is Physics3D.Interactions.TorqueMotor:
+		connectors: finger_joint_1.connectors
+		torque_output.enabled: true
+		min_effort: -325
+		max_effort: 325
 
 
 trait GripperOutputSignals:
 	signal_interface:
-			finger_joint_1_pos is Physics.Signals.Output: tool.finger_joint_1.mate.position_output
-			finger_joint_1_vel is Physics.Signals.Output: tool.finger_joint_1.mate.velocity_output
+		finger_joint_1_pos is Physics.Signals.Output: tool.finger_joint_1.position_output
+		finger_joint_1_vel is Physics.Signals.Output: tool.finger_joint_1.velocity_output
 
-			finger_joint_2_pos is Physics.Signals.Output: tool.finger_joint_2.mate.position_output
-			finger_joint_2_vel is Physics.Signals.Output: tool.finger_joint_2.mate.velocity_output
+		finger_joint_2_pos is Physics.Signals.Output: tool.finger_joint_2.position_output
+		finger_joint_2_vel is Physics.Signals.Output: tool.finger_joint_2.velocity_output
 
 
 const GripperMaterial is Physics.Geometries.Material:
