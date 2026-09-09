@@ -8,6 +8,7 @@ import torch
 
 try:
     from agxcave.agxenvs import ManagerBasedEnv
+    from agxcave.agxenvs.ui import Viewer
 except Exception:
     pytest.skip(
         "AGX Dynamics bindings are required to import ManagerBasedEnv.",
@@ -17,6 +18,10 @@ except Exception:
 
 def test_manager_based_env_close_continues_close_callchain():
     calls: list[str] = []
+
+    class Viewer:
+        def close(self):
+            calls.append("viewer.close")
 
     class Scene:
         def close(self):
@@ -29,7 +34,7 @@ def test_manager_based_env_close_continues_close_callchain():
     env: Any = ManagerBasedEnv.__new__(ManagerBasedEnv)
     env._closed = False
     env.scene = Scene()
-    env.viewer = None
+    env.viewer = Viewer()
     env._sim_ctx = SimCtx()
     env.sim = object()
     env.app = object()
@@ -49,7 +54,22 @@ def test_manager_based_env_close_continues_close_callchain():
 
     ManagerBasedEnv.close(env)
 
-    assert calls == ["scene.close", "sim_ctx.close"]
+    assert calls == ["viewer.close", "scene.close", "sim_ctx.close"]
+
+
+def test_viewer_close_propagates_to_follow_viewer():
+    calls: list[str] = []
+
+    class FollowViewer:
+        def close(self):
+            calls.append("follow_viewer.close")
+
+    viewer = Viewer.__new__(Viewer)
+    viewer._follow_viewer = FollowViewer()
+
+    Viewer.close(viewer)
+
+    assert calls == ["follow_viewer.close"]
 
 
 def test_manager_based_env_reset_relaxes_after_events_before_initial_compute():
