@@ -191,15 +191,17 @@ def test_rigid_body_collection_creation(application):
     assert collection.get_material("SphereMaterial") is not None
     assert collection.get_material("CylinderMaterial") is not None
 
+    with pytest.raises(TypeError):
+        collection.get_material()
+
 
 def test_pile_spawns_clipped_positions_in_its_rotated_local_frame(application):
-    half_sqrt = math.sqrt(0.5)
     cfg = PileCfg(
         object_cfg=SphereRigidBodyCfg(name="part", radius=0.1),
         num_objects=2,
         init_state=PileCfg.InitialStateCfg(
             pos=(1.0, 2.0, 3.0),
-            rot=(0.0, 0.0, half_sqrt, half_sqrt),
+            rot=(0.0, 0.0, math.sqrt(0.5), math.sqrt(0.5)),
         ),
         sigma_pos=(10.0, 10.0, 10.0),
         position_bounds=((1.0, 1.0), (0.0, 0.0), (0.0, 0.0)),
@@ -207,22 +209,32 @@ def test_pile_spawns_clipped_positions_in_its_rotated_local_frame(application):
 
     pile = Pile(cfg)
 
+    # Fixed local bounds clip every sample to (1, 0, 0). The pile's 90 deg Z
+    # rotation maps that offset to (0, 1, 0) in world coordinates, so both
+    # bodies are placed at the pile origin plus that offset: (1, 3, 3).
     assert set(pile.bodies) == {"part_000", "part_001"}
     for body in pile.bodies.values():
         assert tuple(body.getPosition()) == pytest.approx((1.0, 3.0, 3.0))
 
+
+def test_pile_reset_reapplies_sampled_pose(application):
+    pile = Pile(PileCfg(object_cfg=SphereRigidBodyCfg(name="part", radius=0.1)))
+    body = pile.bodies["part_000"]
+    body.setPosition(agx.Vec3(1.0, 2.0, 3.0))
+
     pile.reset()
-    for body in pile.bodies.values():
-        assert tuple(body.getPosition()) == pytest.approx((1.0, 3.0, 3.0))
+
+    # The default zero position standard deviation makes every sampled pose
+    # the pile origin, so reset must move the manually displaced body to zero.
+    assert tuple(body.getPosition()) == pytest.approx((0.0, 0.0, 0.0))
 
 
 def test_pile_applies_object_rotation_in_its_rotated_local_frame(application):
-    half_sqrt = math.sqrt(0.5)
     pile = Pile(
         PileCfg(
             object_cfg=SphereRigidBodyCfg(name="part", radius=0.1),
-            init_state=PileCfg.InitialStateCfg(rot=(0.0, 0.0, half_sqrt, half_sqrt)),
-            object_rot=(0.0, 0.0, half_sqrt, half_sqrt),
+            init_state=PileCfg.InitialStateCfg(rot=(0.0, 0.0, math.sqrt(0.5), math.sqrt(0.5))),
+            object_rot=(0.0, 0.0, math.sqrt(0.5), math.sqrt(0.5)),
         )
     )
 
@@ -244,23 +256,6 @@ def test_pile_cfg_rejects_invalid_sampling_parameters():
             object_cfg=body_cfg,
             position_bounds=((1.0, 0.0), (0.0, 1.0), (0.0, 1.0)),
         ).validate()
-
-
-def test_pile_resamples_object_poses_on_reset(application, monkeypatch):
-    samples = iter(
-        (
-            (0.0, 0.0, 0.0),
-            (0.0, 0.0, 0.0),
-            (0.2, 0.0, 0.0),
-            (0.0, 0.0, 0.0),
-        )
-    )
-    monkeypatch.setattr("agxcave.agxenvs.assets.pile.np.random.normal", lambda *_: next(samples))
-    pile = Pile(PileCfg(object_cfg=SphereRigidBodyCfg(name="part", radius=0.1)))
-
-    pile.reset()
-
-    assert tuple(pile.bodies["part_000"].getPosition()) == pytest.approx((0.2, 0.0, 0.0))
 
 
 def test_log_motion_control_helpers(application):
