@@ -11,15 +11,13 @@ from .rigid_body_collection import RigidBodyCollection
 
 if TYPE_CHECKING:
     from .pile_cfg import PileCfg
-    from .rigid_body import RigidBody
     from .rigid_body_cfg import RigidBodyCfg
 
 
 class Pile(RigidBodyCollection):
-    """Spawn copies of a rigid-body configuration around a common local origin."""
+    """Spawn rigid bodies around a common local origin."""
 
     cfg: PileCfg
-    _prototype: RigidBody | None
 
     def _initialize_impl(self) -> None:
         self.cfg.validate()

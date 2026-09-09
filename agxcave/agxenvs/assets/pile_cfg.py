@@ -10,28 +10,26 @@ from .rigid_body_collection_cfg import RigidBodyCollectionCfg
 
 @configclass
 class PileCfg(RigidBodyCollectionCfg):
-    """Configuration for spawning copies of one rigid-body template in a pile.
+    """Configuration for spawning rigid bodies sampled around a pile frame.
+
+    ``object_cfg`` is the template configuration used to create each body, and
+    ``num_objects`` controls how many bodies are created. Each body position is
+    sampled in the pile's local frame using ``sigma_pos`` and optionally clipped
+    by ``position_bounds``. Orientations combine the pile frame, ``object_rot``,
+    and local roll/pitch/yaw noise sampled from ``sigma_rot``.
+
+    The inherited initial state defines the pile frame:
 
     - ``init_state.pos`` is the pile-frame origin in world coordinates.
     - ``init_state.rot`` is the pile-frame orientation.
-    - ``sigma_pos`` samples each object centre in the local pile frame.
-    - ``position_bounds`` clips centres in a local box that rotates with the pile.
-    - ``object_rot`` is the object's nominal orientation relative to the pile frame.
-    - ``sigma_rot`` is roll, pitch, yaw noise in radians.
     """
 
     class_type: type[RigidBodyCollection] = Pile
-    # Template copied to create every object in the pile.
     object_cfg: RigidBodyCfg = MISSING
-    # Number of objects spawned from object_cfg.
     num_objects: int = 1
-    # Local X, Y, Z position standard deviations for each object centre.
     sigma_pos: tuple[float, float, float] = (0.0, 0.0, 0.0)
-    # Local roll, pitch, yaw standard deviations in radians:
     sigma_rot: tuple[float, float, float] = (0.0, 0.0, 0.0)
-    # Nominal local quaternion as (x, y, z, w).
     object_rot: tuple[float, float, float, float] = (0.0, 0.0, 0.0, 1.0)
-    # Local (min, max) bounds for X, Y, Z; samples are clipped to this box.
     position_bounds: tuple[tuple[float, float], tuple[float, float], tuple[float, float]] | None = None
 
     def validate(self) -> None:
