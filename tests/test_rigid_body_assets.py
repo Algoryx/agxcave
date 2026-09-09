@@ -260,7 +260,7 @@ def test_pile_resamples_object_poses_on_reset(application, monkeypatch):
 
     pile.reset()
 
-    assert tuple(pile.bodies["object_000"].getPosition()) == pytest.approx((0.2, 0.0, 0.0))
+    assert tuple(pile.bodies["part_000"].getPosition()) == pytest.approx((0.2, 0.0, 0.0))
 
 
 def test_log_motion_control_helpers(application):
