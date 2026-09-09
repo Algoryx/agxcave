@@ -1,13 +1,14 @@
 from __future__ import annotations
 
 from abc import abstractmethod
-from collections.abc import Mapping
-from typing import Any, Sequence, Dict, TYPE_CHECKING
-from prettytable import PrettyTable
+from collections.abc import Mapping, Sequence
+from enum import IntEnum
+from typing import TYPE_CHECKING, Any
 
-import torch
 import gymnasium as gym
 import numpy as np
+import torch
+from prettytable import PrettyTable
 
 from agxcave.agxenvs.managers.manager_base import ManagerBase, ManagerTermBase
 from agxcave.agxenvs.managers.manager_term_cfg import ActionTermCfg
@@ -18,6 +19,14 @@ if TYPE_CHECKING:
 
 
 DEFAULT_ACTION_BOUNDS = (-2.0, 2.0)
+
+
+class ActionAcceptance(IntEnum):
+    """Outcome of applying an action through a controller that can reject it."""
+
+    NOT_EVALUATED = -1
+    REJECTED = 0
+    ACCEPTED = 1
 
 
 class ActionTerm(ManagerTermBase):
@@ -39,6 +48,11 @@ class ActionTerm(ManagerTermBase):
     @property
     def action_names(self) -> Sequence[str] | None:
         """Optional names for each action-space dimension."""
+        return None
+
+    @property
+    def action_was_accepted(self) -> ActionAcceptance | None:
+        """Latest controller acceptance outcome, or ``None`` when unsupported."""
         return None
 
     @abstractmethod
@@ -95,6 +109,18 @@ class ActionManager(ManagerBase):
     @property
     def prev_action(self) -> torch.Tensor:
         return self._prev_action
+
+    @property
+    def action_was_accepted(self) -> ActionAcceptance:
+        outcomes = [term.action_was_accepted for term in self._terms.values()]
+        outcomes = [outcome for outcome in outcomes if outcome is not None]
+        if not outcomes:
+            return ActionAcceptance.NOT_EVALUATED
+        if ActionAcceptance.REJECTED in outcomes:
+            return ActionAcceptance.REJECTED
+        if all(outcome == ActionAcceptance.ACCEPTED for outcome in outcomes):
+            return ActionAcceptance.ACCEPTED
+        return ActionAcceptance.NOT_EVALUATED
 
     @property
     def space(self) -> gym.Space:
@@ -157,7 +183,7 @@ class ActionManager(ManagerBase):
             raise ValueError(f"Action term '{term_name}' {label} must satisfy low <= high")
         return low, high
 
-    def reset(self) -> Dict[str, float]:
+    def reset(self) -> dict[str, float]:
         """
         Clear action buffers and return empty log.
         """

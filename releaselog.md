@@ -1,6 +1,7 @@
 # Releases
 0.1.20-SNAPSHOT:
   - Add LeRobot integration for imitation-learning workflows, including replay and updated dataset collection, and synchronous or asynchronous policy inference.
+  - Filter task-space actions rejected by inverse kinematics during LeRobot collection by default, with an option to retain and annotate them.
 
 0.1.19:
   - Prevent double episode termination from keyboard press during teleoperation.

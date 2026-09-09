@@ -70,7 +70,7 @@ class KinematicChain:
         p_target: agx.Vec3,
         rot_target: agx.Quat,
     ) -> list[float] | None:
-        """Solve IK for a target pose in the chain base frame."""
+        """Solve inverse kinematics for a target pose in the chain base frame."""
         target_pose = agx.AffineMatrix4x4(rot_target, p_target)
         status, angles = self._agx_chain.computeInverseKinematics(target_pose, q_current)
         if status != agxModel.KinematicChain.SUCCESS:
