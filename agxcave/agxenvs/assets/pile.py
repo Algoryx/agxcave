@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from copy import deepcopy
 from typing import TYPE_CHECKING
 
 import agx
@@ -33,7 +34,7 @@ class Pile(RigidBodyCollection):
         prefix = self.cfg.object_cfg.name or "object"
 
         for index in range(self.cfg.num_objects):
-            object_cfg = self.cfg.object_cfg.copy()
+            object_cfg = deepcopy(self.cfg.object_cfg)
             object_cfg.name = f"{prefix}_{index:03d}"
             object_cfg.init_state.pos, object_cfg.init_state.rot = self._sample_pose()
             object_cfgs[object_cfg.name] = object_cfg
@@ -63,7 +64,10 @@ class Pile(RigidBodyCollection):
         # Sample roll, pitch, yaw variation around the nominal object rotation.
         local_rotation = quat_from(*np.random.normal(0.0, self.cfg.sigma_rot))
         # Rotate the local position with the pile frame and translate it to world space.
-        position = tuple(base_position + frame_rotation * agx.Vec3(*local_position))
+        position = base_position + frame_rotation * agx.Vec3(*local_position)
         # Combine the pile frame, nominal object orientation, and sampled variation.
-        rotation = tuple(frame_rotation * object_rotation * local_rotation)
-        return position, rotation
+        rotation = frame_rotation * object_rotation * local_rotation
+        return (
+            (position.x(), position.y(), position.z()),
+            (rotation.x(), rotation.y(), rotation.z(), rotation.w()),
+        )

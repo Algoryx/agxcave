@@ -4,6 +4,7 @@ from agxcave.agxenvs.utils.configclass import MISSING, configclass
 
 from .pile import Pile
 from .rigid_body_cfg import RigidBodyCfg
+from .rigid_body_collection import RigidBodyCollection
 from .rigid_body_collection_cfg import RigidBodyCollectionCfg
 
 
@@ -19,7 +20,7 @@ class PileCfg(RigidBodyCollectionCfg):
     - ``sigma_rot`` is roll, pitch, yaw noise in radians.
     """
 
-    class_type: type[Pile] = Pile
+    class_type: type[RigidBodyCollection] = Pile
     # Template copied to create every object in the pile.
     object_cfg: RigidBodyCfg = MISSING
     # Number of objects spawned from object_cfg.
