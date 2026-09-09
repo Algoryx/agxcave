@@ -116,6 +116,12 @@ def build_parser() -> argparse.ArgumentParser:
         help="Keep episode termination conditions from task cfg. Otherwise episode only ends from timeout.",
     )
     p.add_argument(
+        "--keep-infeasible-actions",
+        action="store_true",
+        default=False,
+        help="Keep frames containing task-space actions rejected by the inverse kinematics solver.",
+    )
+    p.add_argument(
         "--device",
         type=str,
         default="cpu",
@@ -167,13 +173,6 @@ def build_parser() -> argparse.ArgumentParser:
         default=1,
         help="Number of episodes LeRobot batches before encoding videos.",
     )
-    lerobot_options.add_argument(
-        "--keep-infeasible-actions",
-        action="store_true",
-        default=False,
-        help="Keep frames containing task-space actions rejected by IK. By default these frames are filtered out.",
-    )
-
     p.add_argument(
         "--log-level",
         default="INFO",

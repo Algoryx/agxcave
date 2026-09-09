@@ -82,7 +82,7 @@ class TaskSpaceAction(ActionTerm):
         if candidate is None:
             self._action_was_accepted = ActionAcceptance.REJECTED
             logger.debug(
-                "Action %s was rejected because no valid IK solution was found.",
+                "Action %s was rejected because no valid inverse kinematics solution was found.",
                 self._raw_actions,
             )
         elif self._action_was_accepted == ActionAcceptance.NOT_EVALUATED:
@@ -126,7 +126,7 @@ class TaskSpaceAction(ActionTerm):
 class TaskSpacePositionAction(TaskSpaceAction):
     """Command end-effector position.
 
-    The current end-effector orientation is held fixed during IK.
+    The current end-effector orientation is held fixed when solving the inverse kinematics.
     Absolute commands target a position in the chain base frame. Relative
     commands add a position delta to the current target.
     """

@@ -96,7 +96,7 @@ Options:
   Without this option, collection ends episodes only at the maximum-step
   timeout.
 - `--keep-infeasible-actions`: retain frames whose task-space actions were
-  rejected by IK. Such frames are filtered by default. Datasets collected with
+  rejected by the inverse kinematics solver. Such frames are filtered by default. Datasets collected with
   this option contain `annotation.action_was_accepted`, where `-1` means not
   evaluated, `0` means rejected, and `1` means accepted.
 - `--policy-task`: task configuration used by the pretrained policy. It
