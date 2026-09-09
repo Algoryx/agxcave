@@ -13,12 +13,10 @@ if TYPE_CHECKING:
     from agxcave.agxenvs.manager_based_env import ManagerBasedEnv
     from .control_cfg import TeleoperationControlCfg
 
-# Covariant generics types, used to create generic classes. The generics are
-# used to be able to specialize variable types in subclasses of the class that
-# instantiates the variable, in this case the config and context. The
-# inheritance structure demands the generics to be covariant which require the
-# classes to not have mutable state, which is why `cfg` is a property. The
-# alternative is overriding type hints, but that creates Pyright errors.
+# Define ControlCfgT_co as a type variable that is TeleoperationControlCfg or a subclass thereof
+# - a type variable is a type that is used with generics
+# - it is covariant, meaning e.g. TeleoperationControl[SubClassOfTeleoperationControlCfg] is valid where
+#   TeleoperationControl[TeleoperationControlCfg] is expected
 ControlCfgT_co = TypeVar("ControlCfgT_co", bound="TeleoperationControlCfg[Any, Any]", covariant=True)
 MappingContextT_co = TypeVar("MappingContextT_co", bound="MappingContext", covariant=True)
 

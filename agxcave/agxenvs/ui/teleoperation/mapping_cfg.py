@@ -9,6 +9,10 @@ from .mapping import ActionMapping, Mapping, PoseActionMapping, PositionActionMa
 if TYPE_CHECKING:
     from .control import MappingContext
 
+# Define ScalarMappingCfgT as a type variable that is ScalarMappingCfg or a subclass thereof
+# - a type variable is a type that is used with generics
+# - it is invariant, meaning e.g. MappingCfg[SubClassOfScalarMappingCfg] is not valid where
+#   MappingCfg[ScalarMappingCfg] is expected, and vice versa.
 ScalarMappingCfgT = TypeVar("ScalarMappingCfgT", bound="ScalarActionMappingCfg")
 
 
