@@ -23,7 +23,7 @@ class Pile(RigidBodyCollection):
         self.cfg.validate()
         # RigidBodyCollection constructs assets from these object configs
         self.cfg.rigid_bodies = self._build_object_cfgs()
-        # The parent creates the bodies by calling _create_asset for each cfg
+        # The parent constructs one body from each generated configuration.
         super()._initialize_impl()
 
     def _build_object_cfgs(self) -> dict[str, RigidBodyCfg]:

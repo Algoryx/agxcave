@@ -16,7 +16,8 @@ class PileCfg(RigidBodyCollectionCfg):
     ``num_objects`` controls how many bodies are created. Each body position is
     sampled in the pile's local frame using ``sigma_pos`` and optionally clipped
     by ``position_bounds``. Orientations combine the pile frame, ``object_rot``,
-    and local roll/pitch/yaw noise sampled from ``sigma_rot``.
+    and local roll/pitch/yaw noise sampled from ``sigma_rot``. ``object_rot`` is
+    an AGX quaternion stored as ``(x, y, z, w)``.
 
     The inherited initial state defines the pile frame:
 
