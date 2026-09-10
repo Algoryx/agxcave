@@ -329,6 +329,13 @@ PILE_TYPES = {
     MultiLogPile: 1,
 }
 
+# Compatibility aliases for the previous public log-pile names. These remain
+# namespaced under ``wood_logs`` and therefore do not conflict with the generic
+# ``agxcave.agxenvs.assets.Pile``.
+Pile = LogPile
+SinglePile = SingleLogPile
+MultiPile = MultiLogPile
+
 # Inverse map
 PILE_TYPES_INV = {v: k for k, v in PILE_TYPES.items()}
 
