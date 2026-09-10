@@ -51,7 +51,7 @@ from agxcave.agxenvs.ui.teleoperation.keyboard.control import KeyboardMappingCon
 from agxcave.agxenvs.ui.teleoperation.keyboard.keys import RESERVED_KEYS
 from agxcave.agxenvs.ui.teleoperation.keyboard.mapping import (
     KeyboardScalarActionMapping,
-    KeyboardScaleModifierKeyMapping,
+    KeyboardScaleModifierMapping,
 )
 from agxcave.agxenvs.ui.teleoperation.mapping import PositionActionMapping, ScalarActionMapping
 from agxcave.agxenvs.utils import agx_math
@@ -1000,7 +1000,7 @@ def test_toggle_modifier_is_latching(mock_manager_based_env_without_actions):
     control = control_cfg.class_type(env, control_cfg)
 
     mapping = next(
-        mapping for _, mapping in control._modifier_mappings if isinstance(mapping, KeyboardScaleModifierKeyMapping)
+        mapping for _, mapping in control._modifier_mappings if isinstance(mapping, KeyboardScaleModifierMapping)
     )
 
     # Validate initial scaling.
@@ -1038,7 +1038,7 @@ def test_hold_modifier_is_not_latching(mock_manager_based_env_without_actions):
     control = control_cfg.class_type(env, control_cfg)
 
     mapping = next(
-        mapping for _, mapping in control._modifier_mappings if isinstance(mapping, KeyboardScaleModifierKeyMapping)
+        mapping for _, mapping in control._modifier_mappings if isinstance(mapping, KeyboardScaleModifierMapping)
     )
 
     # Validate initial scaling.
@@ -1090,7 +1090,7 @@ def test_scale_is_product_of_multiple_modifiers(mock_manager_based_env_without_a
 
     # Toggle modifiers.
     for _, mapping in control._modifier_mappings:
-        assert isinstance(mapping, KeyboardScaleModifierKeyMapping)
+        assert isinstance(mapping, KeyboardScaleModifierMapping)
         mapping._key_callback(cast(KeyboardCallback.Data, MockKeyboardEvent(down=True)))
 
     # Validate modified scaling.
@@ -1127,7 +1127,7 @@ def test_keyboard_scaling_is_applied_before_mappings_are_read(mock_manager_based
         mapping for _, mapping in control._action_mappings if isinstance(mapping, KeyboardScalarActionMapping)
     )
     modifier_mapping = next(
-        mapping for _, mapping in control._modifier_mappings if isinstance(mapping, KeyboardScaleModifierKeyMapping)
+        mapping for _, mapping in control._modifier_mappings if isinstance(mapping, KeyboardScaleModifierMapping)
     )
 
     # Ensure scaling is not modified.

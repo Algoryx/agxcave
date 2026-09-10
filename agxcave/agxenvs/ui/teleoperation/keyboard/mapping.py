@@ -10,16 +10,17 @@ from ..mapping import PoseActionMapping, PositionActionMapping, ScalarActionMapp
 from .control import KeyboardMappingContext
 
 if TYPE_CHECKING:
-    from .mapping_cfg import (  # noqa: F401 - referenced by generic base forward references
-        KeyboardPoseActionMappingCfg,
-        KeyboardPositionActionMappingCfg,
+    from .mapping_cfg import (
         KeyboardScalarActionMappingCfg,
         KeyboardScaleModifierMappingCfg,
     )
 
 
-class KeyboardScalarActionMapping(ScalarActionMapping["KeyboardScalarActionMappingCfg", KeyboardMappingContext]):
+class KeyboardScalarActionMapping(ScalarActionMapping):
     """Class for mapping a pair of keys to a scalar action."""
+
+    cfg: KeyboardScalarActionMappingCfg
+    _context: KeyboardMappingContext
 
     @override
     def _initialize_impl(self) -> None:
@@ -80,16 +81,19 @@ class KeyboardScalarActionMapping(ScalarActionMapping["KeyboardScalarActionMappi
             self._was_pressed = False
 
 
-class KeyboardPositionActionMapping(PositionActionMapping["KeyboardPositionActionMappingCfg", KeyboardMappingContext]):
+class KeyboardPositionActionMapping(PositionActionMapping):
     """Class for mapping three pairs of keys to a position action."""
 
 
-class KeyboardPoseActionMapping(PoseActionMapping["KeyboardPoseActionMappingCfg", KeyboardMappingContext]):
+class KeyboardPoseActionMapping(PoseActionMapping):
     """Class for mapping six pairs of keys to a pose action."""
 
 
-class KeyboardScaleModifierKeyMapping(ScaleModifierMapping["KeyboardScaleModifierMappingCfg", KeyboardMappingContext]):
+class KeyboardScaleModifierMapping(ScaleModifierMapping):
     """Class for mapping a key to a scale modifier."""
+
+    cfg: KeyboardScaleModifierMappingCfg
+    _context: KeyboardMappingContext
 
     @override
     def _initialize_impl(self) -> None:

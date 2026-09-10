@@ -1,7 +1,5 @@
 from __future__ import annotations
 
-from typing import override
-
 from agxcave.agxenvs.utils.configclass import MISSING, configclass
 from ..mapping_cfg import (
     PoseActionMappingCfg,
@@ -12,7 +10,7 @@ from ..mapping_cfg import (
 from .keys import Key
 from .mapping import (
     KeyboardScalarActionMapping,
-    KeyboardScaleModifierKeyMapping,
+    KeyboardScaleModifierMapping,
 )
 
 
@@ -23,6 +21,8 @@ class KeyboardScalarActionMappingCfg(ScalarActionMappingCfg):
     The mapping output starts at 0.0 and is incremented and decremented for each
     press of the increase and decrease keys respectively.
     """
+
+    class_type: type[KeyboardScalarActionMapping] = KeyboardScalarActionMapping
 
     key_increase: Key = MISSING
     """Key that increments when pressed."""
@@ -35,18 +35,18 @@ class KeyboardScalarActionMappingCfg(ScalarActionMappingCfg):
     increment: float = 0.1
     """How much to each key should increment or decrement when pressed."""
 
-    @property
-    @override
-    def class_type(self) -> type[KeyboardScalarActionMapping]:
-        return KeyboardScalarActionMapping
-
 
 @configclass
-class KeyboardPositionActionMappingCfg(PositionActionMappingCfg[KeyboardScalarActionMappingCfg]):
+class KeyboardPositionActionMappingCfg(PositionActionMappingCfg):
     """Configuration for mapping three scalar mappings to a position action.
 
     Each scalar mappings controls one degree of freedom.
     """
+
+    # Override with specialized types.
+    x: KeyboardScalarActionMappingCfg = MISSING
+    y: KeyboardScalarActionMappingCfg = MISSING
+    z: KeyboardScalarActionMappingCfg = MISSING
 
     def __post_init__(self):
         if not isinstance(self.x, KeyboardScalarActionMappingCfg):
@@ -58,11 +58,19 @@ class KeyboardPositionActionMappingCfg(PositionActionMappingCfg[KeyboardScalarAc
 
 
 @configclass
-class KeyboardPoseActionMappingCfg(PoseActionMappingCfg[KeyboardScalarActionMappingCfg]):
+class KeyboardPoseActionMappingCfg(PoseActionMappingCfg):
     """Configuration for mapping six scalar mappings to a pose action.
 
     Each scalar mappings controls one degree of freedom.
     """
+
+    # Override with specialized types.
+    x: KeyboardScalarActionMappingCfg = MISSING
+    y: KeyboardScalarActionMappingCfg = MISSING
+    z: KeyboardScalarActionMappingCfg = MISSING
+    rot_x: KeyboardScalarActionMappingCfg = MISSING
+    rot_y: KeyboardScalarActionMappingCfg = MISSING
+    rot_z: KeyboardScalarActionMappingCfg = MISSING
 
     def __post_init__(self):
         if not isinstance(self.x, KeyboardScalarActionMappingCfg):
@@ -87,10 +95,7 @@ class KeyboardScaleModifierMappingCfg(ScaleModifierMappingCfg):
     The scale factor, while active, scales the values of all action mappings.
     """
 
+    class_type: type[KeyboardScaleModifierMapping] = KeyboardScaleModifierMapping
+
     key: Key = MISSING
     """Key mapped to the modifier."""
-
-    @property
-    @override
-    def class_type(self) -> type[KeyboardScaleModifierKeyMapping]:
-        return KeyboardScaleModifierKeyMapping

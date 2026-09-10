@@ -64,10 +64,12 @@ class JoystickMappingContext(MappingContext):
         self._mapped_buttons.add(button)
 
 
-class JoystickControl(TeleoperationControl["JoystickControlCfg", JoystickMappingContext]):
+class JoystickControl(TeleoperationControl):
     """Class for teleoperation with a joystick/gamepad."""
 
-    @override
+    cfg: JoystickControlCfg
+    _context: JoystickMappingContext
+
     def __init__(self, env: ManagerBasedEnv, cfg: JoystickControlCfg):
         super().__init__(env, cfg)
 

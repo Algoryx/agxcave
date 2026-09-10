@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from typing import Literal, override
+from typing import Literal
 
 from agxcave.agxenvs.utils.configclass import MISSING, configclass
 from ..mapping_cfg import (
@@ -39,6 +39,8 @@ class JoystickScalarActionAnalogMappingCfg(JoystickScalarActionMappingCfg):
     results in no output.
     """
 
+    class_type: type[JoystickScalarActionAnalogMapping] = JoystickScalarActionAnalogMapping
+
     axis: int = MISSING
     """Index of the analog axis.
 
@@ -57,11 +59,6 @@ class JoystickScalarActionAnalogMappingCfg(JoystickScalarActionMappingCfg):
     is_inverted: bool = False
     """If True, inverts the sign of the mapping output."""
 
-    @property
-    @override
-    def class_type(self) -> type[JoystickScalarActionAnalogMapping]:
-        return JoystickScalarActionAnalogMapping
-
 
 @configclass
 class JoystickScalarActionHatMappingCfg(JoystickScalarActionMappingCfg):
@@ -70,13 +67,10 @@ class JoystickScalarActionHatMappingCfg(JoystickScalarActionMappingCfg):
     The output before scaling is 0.0 at rest, otherwise either -1.0 or 1.0.
     """
 
+    class_type: type[JoystickScalarActionHatMapping] = JoystickScalarActionHatMapping
+
     axis: Literal["x", "y"] = MISSING
     """"x" for the horizontal part of the D-pad, else "y" for the vertical."""
-
-    @property
-    @override
-    def class_type(self) -> type[JoystickScalarActionHatMapping]:
-        return JoystickScalarActionHatMapping
 
 
 @configclass
@@ -87,6 +81,8 @@ class JoystickScalarActionButtonMappingCfg(JoystickScalarActionMappingCfg):
     where the increase and decrease buttons output +1.0 and -1.0 respectively,
     if active.
     """
+
+    class_type: type[JoystickScalarActionButtonMapping] = JoystickScalarActionButtonMapping
 
     button_positive: int = MISSING
     """Index of the button that applies a positive value when active."""
@@ -99,23 +95,20 @@ class JoystickScalarActionButtonMappingCfg(JoystickScalarActionMappingCfg):
     - `toggle`: the button state is inverted on each press.
     """
 
-    @property
-    @override
-    def class_type(self) -> type[JoystickScalarActionButtonMapping]:
-        return JoystickScalarActionButtonMapping
-
 
 @configclass
-class JoystickPositionActionMappingCfg(PositionActionMappingCfg[JoystickScalarActionMappingCfg]):
+class JoystickPositionActionMappingCfg(PositionActionMappingCfg):
     """Configuration for mapping three scalar mappings to a position action.
 
     Each scalar mapping controls one degree of freedom.
     """
 
-    @property
-    @override
-    def class_type(self) -> type[JoystickPositionActionMapping]:
-        return JoystickPositionActionMapping
+    class_type: type[JoystickPositionActionMapping] = JoystickPositionActionMapping
+
+    # Override with specialized types.
+    x: JoystickScalarActionMappingCfg = MISSING
+    y: JoystickScalarActionMappingCfg = MISSING
+    z: JoystickScalarActionMappingCfg = MISSING
 
     def __post_init__(self):
         if not isinstance(self.x, JoystickScalarActionMappingCfg):
@@ -127,17 +120,22 @@ class JoystickPositionActionMappingCfg(PositionActionMappingCfg[JoystickScalarAc
 
 
 @configclass
-class JoystickPoseActionMappingCfg(PoseActionMappingCfg[JoystickScalarActionMappingCfg]):
+class JoystickPoseActionMappingCfg(PoseActionMappingCfg):
     """Configuration for mapping six scalar mappings to a pose action.
 
     Each scalar mapping controls one degree of freedom: the first three to a
     position and the remaining to a rotation.
     """
 
-    @property
-    @override
-    def class_type(self) -> type[JoystickPoseMapping]:
-        return JoystickPoseMapping
+    class_type: type[JoystickPoseMapping] = JoystickPoseMapping
+
+    # Override with specialized types.
+    x: JoystickScalarActionMappingCfg = MISSING
+    y: JoystickScalarActionMappingCfg = MISSING
+    z: JoystickScalarActionMappingCfg = MISSING
+    rot_x: JoystickScalarActionMappingCfg = MISSING
+    rot_y: JoystickScalarActionMappingCfg = MISSING
+    rot_z: JoystickScalarActionMappingCfg = MISSING
 
     def __post_init__(self):
         if not isinstance(self.x, JoystickScalarActionMappingCfg):
@@ -162,10 +160,7 @@ class JoystickScaleModifierMappingCfg(ScaleModifierMappingCfg):
     The scale factor, while active, scales the values of all action mappings.
     """
 
+    class_type: type[JoystickScaleModifierMapping] = JoystickScaleModifierMapping
+
     button: int = MISSING
     """Index of the button mapped to the modifier."""
-
-    @property
-    @override
-    def class_type(self) -> type[JoystickScaleModifierMapping]:
-        return JoystickScaleModifierMapping

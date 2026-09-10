@@ -3,7 +3,7 @@ from __future__ import annotations
 from abc import ABC, abstractmethod
 from dataclasses import dataclass, field
 import math
-from typing import TYPE_CHECKING, Any, Generic, Sequence, TypeVar
+from typing import TYPE_CHECKING, Sequence
 
 import numpy as np
 
@@ -12,13 +12,6 @@ from .mapping import ActionMapping, ScaleModifierMapping
 if TYPE_CHECKING:
     from agxcave.agxenvs.manager_based_env import ManagerBasedEnv
     from .control_cfg import TeleoperationControlCfg
-
-# Define ControlCfgT_co as a type variable that is TeleoperationControlCfg or a subclass thereof
-# - a type variable is a type that is used with generics
-# - it is covariant, meaning e.g. TeleoperationControl[SubClassOfTeleoperationControlCfg] is valid where
-#   TeleoperationControl[TeleoperationControlCfg] is expected
-ControlCfgT_co = TypeVar("ControlCfgT_co", bound="TeleoperationControlCfg[Any, Any]", covariant=True)
-MappingContextT_co = TypeVar("MappingContextT_co", bound="MappingContext", covariant=True)
 
 
 @dataclass
@@ -45,15 +38,18 @@ class MappingContext:
         return num_modifiers
 
 
-class TeleoperationControl(ABC, Generic[ControlCfgT_co, MappingContextT_co]):
+class TeleoperationControl(ABC):
     """Base class for teleoperation control.
 
     The control class is responsible for interfacing with all mappings,
     instantiating them, reading from them, etc.
     """
 
-    def __init__(self, env: ManagerBasedEnv, cfg: ControlCfgT_co) -> None:
-        self._cfg = cfg
+    cfg: TeleoperationControlCfg
+    _context: MappingContext
+
+    def __init__(self, env: ManagerBasedEnv, cfg: TeleoperationControlCfg) -> None:
+        self.cfg = cfg
         self._env = env
 
         self._is_enabled = False
@@ -62,10 +58,6 @@ class TeleoperationControl(ABC, Generic[ControlCfgT_co, MappingContextT_co]):
 
         self._context = self._create_context()
         self._create_mappings()
-
-    @property
-    def cfg(self) -> ControlCfgT_co:
-        return self._cfg
 
     def reset(self):
         self._should_terminate_episode = False
@@ -183,7 +175,7 @@ class TeleoperationControl(ABC, Generic[ControlCfgT_co, MappingContextT_co]):
         self._modifier_mappings = modifier_mappings
 
     @abstractmethod
-    def _create_context(self) -> MappingContextT_co:
+    def _create_context(self) -> MappingContext:
         """Initializes the container for variables common to all mappings."""
 
         raise NotImplementedError()

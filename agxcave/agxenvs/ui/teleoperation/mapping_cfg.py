@@ -1,19 +1,10 @@
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Generic, Literal, TypeVar, override
+from typing import Literal
 
 from agxcave.agxenvs.utils.configclass import MISSING, configclass
 
 from .mapping import ActionMapping, Mapping, PoseActionMapping, PositionActionMapping, ScaleModifierMapping
-
-if TYPE_CHECKING:
-    from .control import MappingContext
-
-# Define ScalarMappingCfgT as a type variable that is ScalarMappingCfg or a subclass thereof
-# - a type variable is a type that is used with generics
-# - it is invariant, meaning e.g. MappingCfg[SubClassOfScalarMappingCfg] is not valid where
-#   MappingCfg[ScalarMappingCfg] is expected, and vice versa.
-ScalarMappingCfgT = TypeVar("ScalarMappingCfgT", bound="ScalarActionMappingCfg")
 
 
 @configclass
@@ -27,9 +18,7 @@ class MappingCfg:
     supported device.
     """
 
-    @property
-    def class_type(self) -> type[Mapping[MappingCfg, MappingContext]]:
-        return Mapping
+    class_type: type[Mapping] = Mapping
 
 
 @configclass
@@ -39,10 +28,7 @@ class ActionMappingCfg(MappingCfg):
     An action mapping overrides one or more values in the action vector.
     """
 
-    @property
-    @override
-    def class_type(self) -> type[ActionMapping[ActionMappingCfg, MappingContext]]:
-        return ActionMapping
+    class_type: type[ActionMapping] = ActionMapping
 
 
 @configclass
@@ -54,39 +40,33 @@ class ScalarActionMappingCfg(ActionMappingCfg):
 
 
 @configclass
-class PositionActionMappingCfg(ActionMappingCfg, Generic[ScalarMappingCfgT]):
+class PositionActionMappingCfg(ActionMappingCfg):
     """Base configuration for mapping to a position action.
 
     A position action mapping overrides three values in the action vector using
     scalar mappings, one for each degree of freedom.
     """
 
-    x: ScalarMappingCfgT = MISSING
-    y: ScalarMappingCfgT = MISSING
-    z: ScalarMappingCfgT = MISSING
+    class_type: type[PositionActionMapping] = PositionActionMapping
 
-    @property
-    @override
-    def class_type(self) -> type[PositionActionMapping[PositionActionMappingCfg[ScalarMappingCfgT], MappingContext]]:
-        return PositionActionMapping
+    x: ScalarActionMappingCfg = MISSING
+    y: ScalarActionMappingCfg = MISSING
+    z: ScalarActionMappingCfg = MISSING
 
 
 @configclass
-class PoseActionMappingCfg(PositionActionMappingCfg[ScalarMappingCfgT]):
+class PoseActionMappingCfg(PositionActionMappingCfg):
     """Base configuration for mapping to a pose action.
 
     Extends the position action mapping with three rotational degrees of
     freedom. The rotation uses an axis-angle representation (axis * angle).
     """
 
-    rot_x: ScalarMappingCfgT = MISSING
-    rot_y: ScalarMappingCfgT = MISSING
-    rot_z: ScalarMappingCfgT = MISSING
+    class_type: type[PoseActionMapping] = PoseActionMapping
 
-    @property
-    @override
-    def class_type(self) -> type[PoseActionMapping[PoseActionMappingCfg[ScalarMappingCfgT], MappingContext]]:
-        return PoseActionMapping
+    rot_x: ScalarActionMappingCfg = MISSING
+    rot_y: ScalarActionMappingCfg = MISSING
+    rot_z: ScalarActionMappingCfg = MISSING
 
 
 @configclass
@@ -97,6 +77,8 @@ class ScaleModifierMappingCfg(MappingCfg):
     affects a scale factor that is used by all action mappings.
     """
 
+    class_type: type[ScaleModifierMapping] = ScaleModifierMapping
+
     mode: Literal["hold", "toggle"] = MISSING
     """Specifies the latching behavior of the modifier.
 
@@ -105,8 +87,3 @@ class ScaleModifierMappingCfg(MappingCfg):
     """
     scaling: float = MISSING
     """Scale factor to be applied while the modifier is active."""
-
-    @property
-    @override
-    def class_type(self) -> type[ScaleModifierMapping[ScaleModifierMappingCfg, MappingContext]]:
-        return ScaleModifierMapping

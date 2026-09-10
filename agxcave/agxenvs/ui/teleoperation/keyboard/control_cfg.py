@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from typing import TypeAlias, override
+from typing import TypeAlias
 
 from agxcave.agxenvs.utils.configclass import configclass
 from ..control_cfg import TeleoperationControlCfg
@@ -18,8 +18,10 @@ KeyboardActionMappingCfg: TypeAlias = (
 
 
 @configclass
-class KeyboardControlCfg(TeleoperationControlCfg[KeyboardActionMappingCfg, KeyboardScaleModifierMappingCfg]):
+class KeyboardControlCfg(TeleoperationControlCfg):
     """Configuration for keyboard teleoperation."""
+
+    class_type: type[KeyboardControl] = KeyboardControl
 
     # Expose the mapping configurations. Reduces the number of imports needed by
     # the user.
@@ -28,10 +30,9 @@ class KeyboardControlCfg(TeleoperationControlCfg[KeyboardActionMappingCfg, Keybo
     ScalarActionMappingCfg = KeyboardScalarActionMappingCfg
     ScaleModifierMappingCfg = KeyboardScaleModifierMappingCfg
 
-    @property
-    @override
-    def class_type(self) -> type[KeyboardControl]:
-        return KeyboardControl
+    # Override with specialized types.
+    action_mappings: dict[str, KeyboardActionMappingCfg] = {}
+    modifier_mappings: dict[str, ScaleModifierMappingCfg] = {}
 
     def __post_init__(self):
         super().__post_init__()

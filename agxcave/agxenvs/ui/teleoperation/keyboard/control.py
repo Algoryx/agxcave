@@ -27,8 +27,11 @@ class KeyboardMappingContext(MappingContext):
         self._mapped_keys.add(key)
 
 
-class KeyboardControl(TeleoperationControl["KeyboardControlCfg", KeyboardMappingContext]):
+class KeyboardControl(TeleoperationControl):
     """Class for teleoperation with a keyboard."""
+
+    cfg: KeyboardControlCfg
+    _context: KeyboardMappingContext
 
     def __init__(self, env: ManagerBasedEnv, cfg: KeyboardControlCfg):
         super().__init__(env, cfg)

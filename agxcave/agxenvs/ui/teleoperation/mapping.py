@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 from abc import ABC, abstractmethod
-from typing import TYPE_CHECKING, Any, Generic, Sequence, TypeVar, override
+from typing import TYPE_CHECKING, Sequence, override
 
 import agx
 
@@ -12,44 +12,27 @@ from agxcave.agxenvs.utils import agx_math
 if TYPE_CHECKING:
     from .control import MappingContext
     from .mapping_cfg import (
-        ActionMappingCfg,
         MappingCfg,
         PoseActionMappingCfg,
         PositionActionMappingCfg,
-        ScalarActionMappingCfg,
         ScaleModifierMappingCfg,
     )
 
-# Define MappingCfgT_co as a type variable that is MappingCfg or a subclass thereof
-# - a type variable is a type that is used with generics
-# - it is covariant, meaning e.g. Mapping[SubClassOfMappingCfg] is valid where Mapping[MappingCfg] is expected
-MappingCfgT_co = TypeVar("MappingCfgT_co", bound="MappingCfg", covariant=True)
-ActionMappingCfgT_co = TypeVar("ActionMappingCfgT_co", bound="ActionMappingCfg", covariant=True)
-ScalarMappingCfgT_co = TypeVar("ScalarMappingCfgT_co", bound="ScalarActionMappingCfg", covariant=True)
-PositionMappingCfgT_co = TypeVar("PositionMappingCfgT_co", bound="PositionActionMappingCfg[Any]", covariant=True)
-PoseMappingCfgT_co = TypeVar("PoseMappingCfgT_co", bound="PoseActionMappingCfg[Any]", covariant=True)
-ScaleModifierMappingCfgT_co = TypeVar("ScaleModifierMappingCfgT_co", bound="ScaleModifierMappingCfg", covariant=True)
 
-MappingContextT_co = TypeVar("MappingContextT_co", bound="MappingContext", covariant=True)
-
-
-class Mapping(ABC, Generic[MappingCfgT_co, MappingContextT_co]):
+class Mapping(ABC):
     """Base class for mapping device inputs."""
 
-    def __init__(
-        self, cfg: MappingCfgT_co, name: str, context: MappingContextT_co, action: ActionTerm | None = None
-    ) -> None:
-        self._cfg = cfg
+    cfg: MappingCfg
+    _context: MappingContext
+
+    def __init__(self, cfg: MappingCfg, name: str, context: MappingContext, action: ActionTerm | None = None) -> None:
+        self.cfg = cfg
         self.name = name
         self._context = context
         self._action = action
 
         self._initialize_impl()
         self.reset()
-
-    @property
-    def cfg(self) -> MappingCfgT_co:
-        return self._cfg
 
     def _initialize_impl(self) -> None:
         """Initializes mapping.
@@ -76,7 +59,7 @@ class Mapping(ABC, Generic[MappingCfgT_co, MappingContextT_co]):
         raise NotImplementedError()
 
 
-class ActionMapping(Mapping[ActionMappingCfgT_co, MappingContextT_co]):
+class ActionMapping(Mapping):
     """Base class for mapping inputs to actions."""
 
     @property
@@ -86,17 +69,19 @@ class ActionMapping(Mapping[ActionMappingCfgT_co, MappingContextT_co]):
         raise NotImplementedError()
 
 
-class ScalarActionMapping(ActionMapping[ScalarMappingCfgT_co, MappingContextT_co]):
+class ScalarActionMapping(ActionMapping):
     """Base class for mapping an input to a scalar action."""
 
 
-class PositionActionMapping(ActionMapping[PositionMappingCfgT_co, MappingContextT_co]):
+class PositionActionMapping(ActionMapping):
     """Base class for mapping inputs to a task-space position action.
 
     Device input is handled by scalar mappings and translated into either a
     relative or absolute position, depending on how the action is configured.
     Device-specific subclasses need not re-implement this logic.
     """
+
+    cfg: PositionActionMappingCfg
 
     @override
     def _initialize_impl(self) -> None:
@@ -146,11 +131,13 @@ class PositionActionMapping(ActionMapping[PositionMappingCfgT_co, MappingContext
         return target_position
 
 
-class PoseActionMapping(PositionActionMapping[PoseMappingCfgT_co, MappingContextT_co]):
+class PoseActionMapping(PositionActionMapping):
     """Base class for mapping inputs to a task-space pose action.
 
     Extends the position mapping with three rotational degrees of freedom.
     """
+
+    cfg: PoseActionMappingCfg
 
     @override
     def _initialize_impl(self) -> None:
@@ -213,13 +200,15 @@ class PoseActionMapping(PositionActionMapping[PoseMappingCfgT_co, MappingContext
         return target_rotation
 
 
-class ScaleModifierMapping(Mapping[ScaleModifierMappingCfgT_co, MappingContextT_co]):
+class ScaleModifierMapping(Mapping):
     """Base class for mapping an input to scale all mappings.
 
     This can be used to increase/decrease the sensitivity of device input, e.g.,
     pressing a button on a joystick toggles doubling the size of all mappings,
     temporarily increasing the speed of the joints of a robot arm.
     """
+
+    cfg: ScaleModifierMappingCfg
 
     @override
     def _initialize_impl(self) -> None:
