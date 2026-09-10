@@ -50,7 +50,7 @@ trait part_c_002Body:
 		local_transform.rotation: {-0.130409, -0.103663, -0.362264, 0.917067}
 		radius: 0.007226
 		height: 0.038576
-	inertia.mass: 0.20000000298023224
+	inertia.mass: 0.07
 
 part_c_002 is Physics3D.System:
 	part_c_002 is Physics3D.Bodies.RigidBody with part_c_002Body

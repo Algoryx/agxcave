@@ -95,7 +95,7 @@ class WaraChallengeSceneCfg(InteractiveSceneCfg):
             bundle_name="WARA", model_path=wara_assets / "part_a.004/part_a.004.openplx", model_name="part_a_004"
         ),
         body_name="part_a_004",
-        material_name="AluminumMaterial",
+        material_name="HardPlasticMaterial",
         motion_control="dynamics",
         init_state=OpenPlxRigidBodyCfg.InitialStateCfg(
             pos=(0.5, -0.25, 0.08),
@@ -111,7 +111,7 @@ class WaraChallengeSceneCfg(InteractiveSceneCfg):
                     model_name="part_b_002",
                 ),
                 body_name="part_b_002",
-                material_name="RubberMaterial",
+                material_name="AluminumMaterial",
                 init_state=OpenPlxRigidBodyCfg.InitialStateCfg(pos=(0.46, 0.22, 0.08)),
             ),
             "part_b_1": OpenPlxRigidBodyCfg(
@@ -121,7 +121,7 @@ class WaraChallengeSceneCfg(InteractiveSceneCfg):
                     model_name="part_b_002",
                 ),
                 body_name="part_b_002",
-                material_name="RubberMaterial",
+                material_name="AluminumMaterial",
                 init_state=OpenPlxRigidBodyCfg.InitialStateCfg(pos=(0.54, 0.22, 0.08)),
             ),
             "part_b_2": OpenPlxRigidBodyCfg(
@@ -131,15 +131,38 @@ class WaraChallengeSceneCfg(InteractiveSceneCfg):
                     model_name="part_b_002",
                 ),
                 body_name="part_b_002",
-                material_name="RubberMaterial",
+                material_name="AluminumMaterial",
                 init_state=OpenPlxRigidBodyCfg.InitialStateCfg(pos=(0.50, 0.29, 0.11)),
             ),
         }
     )
+    part_d = OpenPlxRigidBodyCfg(
+        name="part_d",
+        plx_cfg=OpenPLXLoadCfg(
+            bundle_name="WARA", model_path=wara_assets / "part_d.001/part_d.001.openplx", model_name="part_d_001"
+        ),
+        body_name="part_d_001",
+        material_name="RubberMaterial",
+        motion_control="dynamics",
+        init_state=OpenPlxRigidBodyCfg.InitialStateCfg(
+            pos=(0.0, -0.3, 0.2),
+            rot=(1.0, 1.0, 1.0, 1.0),
+        ),
+    )
 
     # ----- Contact Materials -----
-    parts_table_cm = ContactMaterialCfg(
-        entity1=AssetMaterialRef(asset_name="part_b_collection", material_name="RubberMaterial"),
+    part_b_table_cm = ContactMaterialCfg(
+        entity1=AssetMaterialRef(asset_name="part_b_collection", material_name="AluminumMaterial"),
+        entity2=AssetMaterialRef(asset_name="table", material_name="TableMaterial"),
+        mode="create",
+        parameters=ContactMaterialParametersCfg(
+            restitution=0.0,
+            friction_coefficient=0.5,
+        ),
+        friction_model=FrictionModelCfg(),
+    )
+    part_a_table_cm = ContactMaterialCfg(
+        entity1=AssetMaterialRef(asset_name="part_a", material_name="HardPlasticMaterial"),
         entity2=AssetMaterialRef(asset_name="table", material_name="TableMaterial"),
         mode="create",
         parameters=ContactMaterialParametersCfg(
@@ -168,9 +191,9 @@ class WaraChallengeSceneCfg(InteractiveSceneCfg):
         ),
         friction_model=FrictionModelCfg(),
     )
-    container_rubber_cm = ContactMaterialCfg(
+    container_part_a_cm = ContactMaterialCfg(
         entity1=AssetMaterialRef(asset_name="container_1", material_name="ContainerMaterial"),
-        entity2=AssetMaterialRef(asset_name="part_b_collection", material_name="RubberMaterial"),
+        entity2=AssetMaterialRef(asset_name="part_a", material_name="HardPlasticMaterial"),
         mode="create",
         parameters=ContactMaterialParametersCfg(
             restitution=0.0,
@@ -178,9 +201,9 @@ class WaraChallengeSceneCfg(InteractiveSceneCfg):
         ),
         friction_model=FrictionModelCfg(),
     )
-    container_aluminum_cm = ContactMaterialCfg(
+    container_part_b_cm = ContactMaterialCfg(
         entity1=AssetMaterialRef(asset_name="container_1", material_name="ContainerMaterial"),
-        entity2=AssetMaterialRef(asset_name="part_a", material_name="AluminumMaterial"),
+        entity2=AssetMaterialRef(asset_name="part_b_collection", material_name="AluminumMaterial"),
         mode="create",
         parameters=ContactMaterialParametersCfg(
             restitution=0.0,
@@ -197,7 +220,7 @@ class WaraChallengeSceneCfg(InteractiveSceneCfg):
     )
     finger_part_a_cm: ContactMaterialCfg = ContactMaterialCfg(
         entity1=AssetMaterialRef(asset_name="robot", material_name=FINGER_MATERIAL_NAME),
-        entity2=AssetMaterialRef(asset_name="part_a", material_name="AluminumMaterial"),
+        entity2=AssetMaterialRef(asset_name="part_a", material_name="HardPlasticMaterial"),
         mode="create",
         parameters=GRIPPER_CM_PARAMS,
         friction_model=FrictionModelCfg(),
@@ -205,7 +228,7 @@ class WaraChallengeSceneCfg(InteractiveSceneCfg):
 
     finger_part_b_cm: ContactMaterialCfg = ContactMaterialCfg(
         entity1=AssetMaterialRef(asset_name="robot", material_name=FINGER_MATERIAL_NAME),
-        entity2=AssetMaterialRef(asset_name="part_b_collection", material_name="RubberMaterial"),
+        entity2=AssetMaterialRef(asset_name="part_b_collection", material_name="AluminumMaterial"),
         mode="create",
         parameters=GRIPPER_CM_PARAMS,
         friction_model=FrictionModelCfg(),
