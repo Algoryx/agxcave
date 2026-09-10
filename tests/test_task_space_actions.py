@@ -14,6 +14,7 @@ from agxcave.agxenvs.assets.asset_cfg import AssetBaseCfg
 from agxcave.agxenvs.assets.Franka.franka import FRANKA_PANDA_CFG
 from agxcave.agxenvs.assets.kinematic_chain_cfg import KinematicChainCfg
 from agxcave.agxenvs.common import ViewerCfg
+from agxcave.agxenvs.managers.action_manager import ActionAcceptance
 from agxcave.agxenvs.mdp.actions.actions_cfg import TaskSpacePoseActionCfg, TaskSpacePositionActionCfg
 from agxcave.agxenvs.mdp.actions.task_space_actions import TaskSpacePoseAction, TaskSpacePositionAction
 from agxcave.agxenvs.scene import InteractiveScene, InteractiveSceneCfg
@@ -168,6 +169,29 @@ def test_task_space_position_action_relative_targets_resolve_base_frame_delta_ta
     assert tuple(cast(Any, action._resolve_position_target_b(current_pos_b))) == pytest.approx([1.4, 1.8, 3.1])
 
 
+@pytest.mark.parametrize("candidate", [[0.0], None])
+def test_task_space_action_reset_clears_acceptance(
+    panda_action_env: ManagerBasedEnv,
+    candidate: list[float] | None,
+):
+    action = TaskSpacePositionAction(
+        TaskSpacePositionActionCfg(
+            asset_name="robot",
+            chain_name="arm",
+            scale=1.0,
+            use_relative_targets=True,
+            method="ik",
+        ),
+        panda_action_env,
+    )
+    action._record_ik_result(candidate)
+    assert action.action_was_accepted != ActionAcceptance.NOT_EVALUATED
+
+    action.reset()
+
+    assert action.action_was_accepted == ActionAcceptance.NOT_EVALUATED
+
+
 def test_task_space_position_action_apply_actions_emits_mapped_ik_targets(
     panda_action_env: ManagerBasedEnv, monkeypatch: pytest.MonkeyPatch
 ):
@@ -205,8 +229,10 @@ def test_task_space_position_action_apply_actions_emits_mapped_ik_targets(
     monkeypatch.setattr(action._asset, "set_joint_position_target", _fake_set_joint_position_target)
 
     action.process_actions(torch.tensor([0.02, -0.01, 0.03], device=action.device))
+    assert action.action_was_accepted == ActionAcceptance.NOT_EVALUATED
     action.apply_actions()
 
+    assert action.action_was_accepted == ActionAcceptance.ACCEPTED
     assert captured["fk_q"] == pytest.approx(q_current)
     assert captured["ik_q_current"] == pytest.approx(q_current)
     assert captured["ik_p_target"] == pytest.approx([0.52, -0.26, 0.13])
@@ -249,8 +275,10 @@ def test_task_space_position_action_apply_actions_falls_back_to_current_q_when_i
     monkeypatch.setattr(action._asset, "set_joint_position_target", _fake_set_joint_position_target)
 
     action.process_actions(torch.tensor([0.4, -0.2, 0.1], device=action.device))
+    assert action.action_was_accepted == ActionAcceptance.NOT_EVALUATED
     action.apply_actions()
 
+    assert action.action_was_accepted == ActionAcceptance.REJECTED
     assert captured["fk_q"] == pytest.approx(q_current)
     assert captured["ik_q_current"] == pytest.approx(q_current)
     assert captured["ik_p_target"] == pytest.approx([0.4, -0.2, 0.1])

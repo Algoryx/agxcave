@@ -4,15 +4,18 @@ from typing import TYPE_CHECKING, ClassVar
 
 import agx
 import torch
+import logging
 
 from agxcave.agxenvs.assets import Articulation
-from agxcave.agxenvs.managers.action_manager import ActionTerm
+from agxcave.agxenvs.managers.action_manager import ActionAcceptance, ActionTerm
 from agxcave.agxenvs.utils import agx_math
 
 if TYPE_CHECKING:
     from agxcave.agxenvs import ManagerBasedEnv
 
     from . import actions_cfg
+
+logger = logging.getLogger(__name__)
 
 
 class TaskSpaceAction(ActionTerm):
@@ -43,6 +46,7 @@ class TaskSpaceAction(ActionTerm):
         # create tensors for raw and processed actions
         self._raw_actions = torch.zeros(self.action_dim, device=self.device)
         self._processed_actions = torch.zeros_like(self.raw_actions)
+        self._action_was_accepted = ActionAcceptance.NOT_EVALUATED
 
         if isinstance(cfg.scale, (float, int)):
             self._scale = torch.full((self.action_dim,), float(cfg.scale), device=self.device)
@@ -67,9 +71,27 @@ class TaskSpaceAction(ActionTerm):
     def action_dim(self) -> int:
         return self.ACTION_DIM
 
+    @property
+    def action_was_accepted(self) -> ActionAcceptance:
+        return self._action_was_accepted
+
+    def reset(self) -> None:
+        self._action_was_accepted = ActionAcceptance.NOT_EVALUATED
+
     def process_actions(self, actions: torch.Tensor) -> None:
         self._raw_actions.copy_(actions)
         torch.mul(self._raw_actions, self._scale, out=self._processed_actions)
+        self._action_was_accepted = ActionAcceptance.NOT_EVALUATED
+
+    def _record_ik_result(self, candidate: list[float] | None) -> None:
+        if candidate is None:
+            self._action_was_accepted = ActionAcceptance.REJECTED
+            logger.debug(
+                "Action %s was rejected because no valid inverse kinematics solution was found.",
+                self._raw_actions,
+            )
+        elif self._action_was_accepted == ActionAcceptance.NOT_EVALUATED:
+            self._action_was_accepted = ActionAcceptance.ACCEPTED
 
     def _resolve_joint_names(self) -> tuple[str, ...]:
         prefix = f"{self._asset.model_name}."
@@ -109,7 +131,7 @@ class TaskSpaceAction(ActionTerm):
 class TaskSpacePositionAction(TaskSpaceAction):
     """Command end-effector position.
 
-    The current end-effector orientation is held fixed during IK.
+    The current end-effector orientation is held fixed when solving the inverse kinematics.
     Absolute commands target a position in the chain base frame. Relative
     commands add a position delta to the current target.
     """
@@ -122,6 +144,7 @@ class TaskSpacePositionAction(TaskSpaceAction):
         ee_rot_current, ee_pos_current = self._chain.compute_FK_b(q=q)
         position_target = self._resolve_position_target_b(ee_pos_current)
         candidate = self._chain.compute_IK_b(q_current=q, p_target=position_target, rot_target=ee_rot_current)
+        self._record_ik_result(candidate)
         new = candidate if candidate is not None else q
         joint_action = {jname: self._joints[jname].affine.map(v) for jname, v in zip(self._joints, new, strict=True)}
         self._asset.set_joint_position_target(joint_action)
@@ -143,6 +166,7 @@ class TaskSpacePoseAction(TaskSpaceAction):
         position_target = self._resolve_position_target_b(ee_pos_current)
         rot_target = self._resolve_rotation_target_b(ee_quat_current)
         candidate = self._chain.compute_IK_b(q_current=q, p_target=position_target, rot_target=rot_target)
+        self._record_ik_result(candidate)
         new = candidate if candidate is not None else q
         joint_action = {jname: self._joints[jname].affine.map(v) for jname, v in zip(self._joints, new, strict=True)}
         self._asset.set_joint_position_target(joint_action)

@@ -77,6 +77,12 @@ include = ["agxcave*"]
     "**/*.template",
 ]
 
+[tool.setuptools.data-files]
+"share/agxcave/docs" = ["docs/*.md"]
+"share/agxcave/docs/figs" = ["docs/figs/*"]
+"share/agxcave/docs/tutorials" = ["docs/tutorials/*.md"]
+"share/agxcave/docs/tutorials/robotic_arm" = ["docs/tutorials/robotic_arm/*"]
+
 [build-system]
 requires = ["setuptools>=61.0"]
 build-backend = "setuptools.build_meta"
