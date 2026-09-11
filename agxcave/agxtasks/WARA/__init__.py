@@ -59,3 +59,14 @@ gym.register(
         "sb3_cfg_entry_point": f"{BASE}.agents:sb3_ppo_cfg.yaml",
     },
 )
+
+gym.register(
+    id=agxcave_task_id("Wara-Single-Part-Lift-Policy", version=0),
+    entry_point="agxcave.agxenvs:ManagerBasedEnv",
+    disable_env_checker=True,
+    kwargs={
+        "env_cfg_entry_point": f"{BASE}.big_volvo_part_cfg:WaraPartLiftPolicy",
+        "teleoperation_cfg_entry_point": f"{BASE}.joint_space_teleoperation_cfg",
+        "sb3_cfg_entry_point": f"{BASE}.agents:sb3_ppo_cfg.yaml",
+    },
+)
