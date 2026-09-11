@@ -40,11 +40,11 @@ class Pile(RigidBodyCollection):
         return object_cfgs
 
     def reset(self) -> None:
-        """Resample object poses and reset their velocities for the next episode."""
+        """Reset each object, then resample its pose for the next episode."""
         for asset in self.assets.values():
+            asset.reset()
             pos, rot = self._sample_pose()
             asset.set_root_pose(pos, rot)
-            asset.set_root_velocity(asset.cfg.init_state.lin_vel, asset.cfg.init_state.ang_vel)
 
     def _sample_pose(self) -> tuple[tuple[float, float, float], tuple[float, float, float, float]]:
         """Sample one object pose in world coordinates from pile-local inputs."""
