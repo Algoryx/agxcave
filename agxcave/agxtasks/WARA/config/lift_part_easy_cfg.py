@@ -394,12 +394,12 @@ class WaraBasicEnvCfg(ManagerBasedEnvCfg):
     decimation: int = 2
     commands: LiftCommandsCfg = LiftCommandsCfg()
     curriculums: LiftCurriculumCfg = LiftCurriculumCfg()
-    scene: LiftPartSceneCfg = LiftPartSceneCfg()  # type: ignore
-    observations: ObservationsCfg = ObservationsCfg()  # type: ignore
-    actions: GoFaActionCfg = GoFaActionCfg()  # type: ignore
-    terminations: TerminationsCfg = TerminationsCfg()  # type: ignore
-    events: EventsCfg = EventsCfg()  # type: ignore
-    rewards: RewardsCfg = RewardsCfg()  # type: ignore
+    scene: LiftPartSceneCfg = LiftPartSceneCfg()
+    observations: ObservationsCfg = ObservationsCfg()
+    actions: GoFaActionCfg = GoFaActionCfg()
+    terminations: TerminationsCfg = TerminationsCfg()
+    events: EventsCfg = EventsCfg()
+    rewards: RewardsCfg = RewardsCfg()
 
 
 @configclass

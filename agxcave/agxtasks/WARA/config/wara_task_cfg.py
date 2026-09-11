@@ -356,7 +356,7 @@ class WaraChallengeSceneCfg(InteractiveSceneCfg):
 
 
 @configclass
-class ObservationsCfg:
+class VisualObservationsCfg:
     @configclass
     class CameraCfg(ObservationGroupCfg):
         """Camera observations from both ee-mounted and stationary cameras."""
@@ -578,12 +578,12 @@ class WaraBasicEnvCfg(ManagerBasedEnvCfg):
     decimation: int = 2
     commands: LiftCommandsCfg = LiftCommandsCfg()
     curriculums: LiftCurriculumCfg = LiftCurriculumCfg()
-    scene: WaraChallengeSceneCfg = WaraChallengeSceneCfg()  # type: ignore
-    observations: ObservationsCfg = ObservationsCfg()  # type: ignore
-    actions: GoFaActionCfg = GoFaActionCfg()  # type: ignore
-    terminations: TerminationsCfg = TerminationsCfg()  # type: ignore
-    events: EventsCfg = EventsCfg()  # type: ignore
-    rewards: RewardsCfg = RewardsCfg()  # type: ignore
+    scene: WaraChallengeSceneCfg = WaraChallengeSceneCfg()
+    actions: GoFaActionCfg = GoFaActionCfg()
+    terminations: TerminationsCfg = TerminationsCfg()
+    events: EventsCfg = EventsCfg()
+    rewards: RewardsCfg = RewardsCfg()
+    observations = MISSING
 
 
 @configclass
@@ -602,6 +602,7 @@ class WaraJointSpaceActionEnv(WaraBasicEnvCfg):
             open_command={FINGER_JOINT_NAME: 0.06},
             close_command={FINGER_JOINT_NAME: 0.0},
         )
+        self.observations = VisualObservationsCfg()
 
 
 @configclass
@@ -620,6 +621,7 @@ class WaraTaskSpaceActionEnv(WaraBasicEnvCfg):
             open_command={FINGER_JOINT_NAME: 0.06},
             close_command={FINGER_JOINT_NAME: 0.0},
         )
+        self.observations = VisualObservationsCfg()
 
 
 @configclass
