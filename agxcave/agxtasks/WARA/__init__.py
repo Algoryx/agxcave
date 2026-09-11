@@ -8,7 +8,7 @@ BASE = "agxcave.agxtasks.WARA.config"
 BASE_ENV = f"{BASE}.wara_task_cfg"
 
 gym.register(
-    id=agxcave_task_id("Wara-Joint-Space", version=0),
+    id=agxcave_task_id("Wara-Challenge-Joint-Space", version=0),
     entry_point="agxcave.agxenvs:ManagerBasedEnv",
     disable_env_checker=True,
     kwargs={
@@ -18,7 +18,7 @@ gym.register(
 )
 
 gym.register(
-    id=agxcave_task_id("Wara-Task-Space", version=0),
+    id=agxcave_task_id("Wara-Challenge-Task-Space", version=0),
     entry_point="agxcave.agxenvs:ManagerBasedEnv",
     disable_env_checker=True,
     kwargs={
@@ -28,44 +28,32 @@ gym.register(
 )
 
 gym.register(
-    id=agxcave_task_id("Wara-Joint-Space-Policy", version=0),
+    id=agxcave_task_id("Wara-Lift-Part-Easy-Task-Space", version=0),
     entry_point="agxcave.agxenvs:ManagerBasedEnv",
     disable_env_checker=True,
     kwargs={
-        "env_cfg_entry_point": f"{BASE_ENV}:WaraSimpleLiftPolicy",
+        "env_cfg_entry_point": f"{BASE}.lift_part_easy_cfg:TaskSpaceActionEnv",
+        "sb3_cfg_entry_point": f"{BASE}.agents:sb3_ppo_cfg.yaml",
+    },
+)
+
+gym.register(
+    id=agxcave_task_id("Wara-Lift-Part-Easy-Joint-Space", version=0),
+    entry_point="agxcave.agxenvs:ManagerBasedEnv",
+    disable_env_checker=True,
+    kwargs={
+        "env_cfg_entry_point": f"{BASE}.lift_part_easy_cfg:JointSpaceActionEnv",
         "teleoperation_cfg_entry_point": f"{BASE}.joint_space_teleoperation_cfg",
         "sb3_cfg_entry_point": f"{BASE}.agents:sb3_ppo_cfg.yaml",
     },
 )
 
 gym.register(
-    id=agxcave_task_id("Wara-Cube-Lift-Policy", version=0),
+    id=agxcave_task_id("Wara-Lift-Part-Easy-Policy", version=0),
     entry_point="agxcave.agxenvs:ManagerBasedEnv",
     disable_env_checker=True,
     kwargs={
-        "env_cfg_entry_point": f"{BASE}.cube_lift_cfg:WaraCubeLiftSimpleEnvCfg",
-        "teleoperation_cfg_entry_point": f"{BASE}.joint_space_teleoperation_cfg",
-        "sb3_cfg_entry_point": f"{BASE}.agents:sb3_ppo_cfg.yaml",
-    },
-)
-
-gym.register(
-    id=agxcave_task_id("Wara-Cube-Lift-Cameras", version=0),
-    entry_point="agxcave.agxenvs:ManagerBasedEnv",
-    disable_env_checker=True,
-    kwargs={
-        "env_cfg_entry_point": f"{BASE}.cube_lift_cfg:WaraCubeLiftCamerasEnvCfg",
-        "teleoperation_cfg_entry_point": f"{BASE}.joint_space_teleoperation_cfg",
-        "sb3_cfg_entry_point": f"{BASE}.agents:sb3_ppo_cfg.yaml",
-    },
-)
-
-gym.register(
-    id=agxcave_task_id("Wara-Single-Part-Lift-Policy", version=0),
-    entry_point="agxcave.agxenvs:ManagerBasedEnv",
-    disable_env_checker=True,
-    kwargs={
-        "env_cfg_entry_point": f"{BASE}.big_volvo_part_cfg:WaraPartLiftPolicy",
+        "env_cfg_entry_point": f"{BASE}.lift_part_easy_cfg:LiftPartPolicyEnv",
         "teleoperation_cfg_entry_point": f"{BASE}.joint_space_teleoperation_cfg",
         "sb3_cfg_entry_point": f"{BASE}.agents:sb3_ppo_cfg.yaml",
     },

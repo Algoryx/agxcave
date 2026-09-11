@@ -30,7 +30,7 @@ A template for a WARA scene with one ABB GoFa robot in a Volvo workshop can be f
 To open it and try teleoperating the GoFa with your keyboard, run
 ```bash
 python scripts/teleoperation_agent.py \
-    --task agxcave/Wara-Joint-Space-v0 \
+    --task agxcave/Wara-Challenge-Joint-Space-v0 \
     --device keyboard
 ```
 
@@ -62,7 +62,9 @@ The other classes in the file configure the remaining parts of the environment.
 
 ### 3c. Customizing the Scene
 
-To create your own variation of the WARA task, modify or extend `ObjectTableSceneCfg`. For example, you can:
+To create your own variation of the WARA challenge task, modify or extend `WaraChallengeSceneCfg`. To customize the
+single-part lifting task, use `LiftPartSceneCfg` in [`config/lift_part_easy_cfg.py`](config/lift_part_easy_cfg.py).
+For example, you can:
 
 * Change an asset's `init_state` to modify its initial pose.
 * Change the dimensions, appearance, or physical properties of an object.
@@ -77,16 +79,19 @@ To collect simulated data and train a policy, follow the [AgxCave LeRobot guide]
 
 ## 6. Train a Reinforcement Learning policy
 
-A simple cube-picking task is also defined in [`cube_lift_cfg.py`](config/cube_lift_cfg.py). The goal is for the robot to pick up a cube and hold it at a specified position above the table.
+An easy single-part lifting task is defined in [`lift_part_easy_cfg.py`](config/lift_part_easy_cfg.py). The goal is for
+the robot to pick up a Volvo part and hold it at a specified position above the table.
 
 You can train an RL policy using environment-state observations by running:
 
 ```bash
-uv run agxcave train agxcave/Wara-Cube-Lift-Policy-v0 --headless --render-interval 0
+uv run agxcave train agxcave/Wara-Lift-Part-Easy-Policy-v0 --headless --render-interval 0
 ```
 
-`agxcave/Wara-Cube-Lift-Policy-v0` is defined with the single observation group `policy`, which is necessary for the Stable-Baselines3 training pipeline. 
+`agxcave/Wara-Lift-Part-Easy-Policy-v0` is defined with the single observation group `policy`, which is necessary for
+the Stable-Baselines3 training pipeline.
 
 For more information on training Reinforcement-learning policies within AgxCave, see [getting_started.md](../docs/getting_started.md).
 
-The `agxcave/Wara-Cube-Pick-Cameras-v0` environment provides the same task with LeRobot-compatible camera and state observations. It can be used to collect LeRobot training data from the cube-picking task.
+The `agxcave/Wara-Lift-Part-Easy-Joint-Space-v0` environment provides the same task with camera, robot-state, and
+environment-state observations. it can be used to collect LeRobot training data from the part-lifting task.
