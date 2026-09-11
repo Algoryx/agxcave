@@ -1,6 +1,10 @@
 # Releases
+0.1.20-SNAPSHOT:
+  - Add LeRobot integration for imitation-learning workflows, including replay and updated dataset collection, and synchronous or asynchronous policy inference.
+  - Added support for converting offline LeRobot datasets between relative and absolute actions, as well as between joint-space and task-space actions.
+  - Filter task-space actions rejected by inverse kinematics during LeRobot collection by default, with an option to retain and annotate them.
 
-0.1.19-SNAPSHOT:
+0.1.19:
   - Prevent double episode termination from keyboard press during teleoperation.
   - Allow additional custom bundle paths when loading OpenPLX models.
   - Decouple the `Schunk_EGP_C` grippers from the GoFa bundle and move the model to the new `grippers` directory.
