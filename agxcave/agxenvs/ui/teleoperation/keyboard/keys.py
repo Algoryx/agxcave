@@ -70,7 +70,7 @@ class Key(Enum):
     def name(self) -> str:
         """The name of the key."""
 
-        name = super().name.lstrip("KEY_")
+        name = super().name.removeprefix("KEY_")
 
         # A-Z, 0-9.
         if len(name) == 1:
