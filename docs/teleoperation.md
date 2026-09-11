@@ -1,9 +1,11 @@
 # Teleoperation
 Teleoperation is used to override actions with the help of a physical device. Currently keyboard and joystick (gamepad) teleoperation is supported. **NOTE:** If multiple joysticks are connected, only one will be used and it is not possible to specify which one.
 
+**NOTE:** Teleoperation was updated with breaking changes in version 0.1.20. See [Migration](#migration) if you have old teleoperation configs.
+
 Teleoperation is exposed primarily in the form of two types of config classes: _control_ configs and _mapping_ configs. A control config contains multiple mapping configs, with at least one mapping for each action defined in the task.
 
-There are two types of mappings, each stored in a separate dict: action mappings and modifier mappings. An action mapping directly controls an action, and the mapping must be assigned to a dict key that matches the name of the action to be recognized. **NOTE:** "Action name" can refer to either the name of the action term or to a name in the action term's `action_names` property. See notes in [Action Mapping Names](#action-mapping-names). A modifier does not directly control an action but instead affects something else. Currently multiple type of action mappings are supported and one type of modifier mapping.
+There are two types of mappings, each stored in a separate dict: action mappings and modifier mappings. An action mapping directly controls an action, and the mapping must be assigned to a dict key that matches the name of the action to be recognized. **NOTE:** "Action name" can refer to either the name of the action term or to a name in the action term's `action_names` property. See notes in [Action Mapping Names](#action-mapping-names). A modifier mapping does not directly control an action but instead affects something else. Currently multiple type of action mappings are supported and one type of modifier mapping.
 
 Each config is further specialized for the intended device, currently either keyboard or joystick. A device specific control config can only contain mappings for the same device, i.e. a joystick control config can only contain joystick mappings, etc.
 
@@ -264,4 +266,212 @@ gym.register(
 Now you can run a teleoperation agent on the registered task, replacing the placeholder `<task>`:
 ```sh
 uv run python scripts/teleoperation_agent.py --task <task> --device joystick
+```
+
+## Migration
+The teleoperation configs were updated in version 0.1.20 with breaking changes. Here is a summary of the most important changes and below are short examples highlighting the differences.
+- use of `teleop_cfg` replaced with use of new `teleoperation` module.
+- `joint_mappings` renamed to `action_mappings` in `KeyboardControl` and `JoystickControl`.
+- all mappings have been renamed and modified, including but not limited to:
+    - `doc` field removed from all mappings.
+    - joystick mappings' `min_value` and `max_value` replaced with `magnitude`.
+    - Keyboard mappings' `min_value` and `max_value` can be disabled using `None` in addition to +/- infinity.
+    - keys and buttons specified using `Key` and `Button` instead of integers and strings.
+- The utility function `create_env_cfg_with_teleoperation` replaced with a modified version called `add_teleoperation_to_env_cfg`.
+
+### Keyboard
+**Old**
+```python
+from agxcave.agxenvs.ui.teleop_cfg import KeyboardControlCfg
+from agxcave.agxenvs.utils.configclass import configclass
+
+NO_LIMIT = float("inf")
+
+
+@configclass
+class KeyboardTeleoperationCfg:
+    keyboard_control = KeyboardControlCfg(
+        joint_mappings={
+            "joint1": KeyboardControlCfg.JointKeyMappingCfg(
+                key_positive="1",
+                key_negative="2",
+                doc="'1'/'2' for joint1",
+                increment=0.5,
+                max_value=NO_LIMIT,
+                min_value=-NO_LIMIT,
+            ),
+            ...
+        }
+    )
+```
+
+**New**
+```python
+from agxcave.agxenvs.ui.teleoperation import KeyboardControlCfg
+from agxcave.agxenvs.utils.configclass import configclass
+
+
+@configclass
+class KeyboardTeleoperationCfg:
+    keyboard_control = KeyboardControlCfg(
+        action_mappings={
+            "joint1": KeyboardControlCfg.ScalarActionMappingCfg(
+                key_increase=Key.KEY_1,
+                key_decrease=Key.KEY_2,
+                increment=0.5,
+                max_value=None,
+                min_value=None,
+            ),
+            ...
+        },
+    )
+```
+
+### Joystick
+**Old**
+```python
+from agxcave.agxenvs.ui.teleop_cfg import JoystickControlCfg
+from agxcave.agxenvs.utils.configclass import configclass
+
+
+@configclass
+class JoystickTeleoperationCfg:
+    joystick_control = JoystickControlCfg(
+        joint_mappings={
+            "boom_left_hinge_joint": JoystickControlCfg.JointAxisMappingCfg(
+                axis_id=4,
+                doc="Boom - right stick up/down (ISO)",
+                max_value=1.0,
+                min_value=-1.0,
+                deadzone=0.1,
+            ),
+            "bucket_rot_hinge_joint": JoystickControlCfg.JointAxisMappingCfg(
+                button_positive=5,  # R1
+                button_negative=4,  # L1
+                doc="Bucket rotation - R1/L1",
+                max_value=1.0,
+                min_value=-1.0,
+            ),
+            ...
+        },
+    )
+```
+
+**New**
+```python
+from agxcave.agxenvs.ui.teleoperation import Button, JoystickControlCfg
+from agxcave.agxenvs.utils.configclass import configclass
+
+
+@configclass
+class JoystickTeleoperationCfg:
+    joystick_control = JoystickControlCfg(
+        action_mappings={
+            "boom_left_hinge_joint": JoystickControlCfg.ScalarActionAnalogMappingCfg(
+                axis=4,
+                magnitude=1.0,
+                thumbstick_deadzone=0.1,
+                is_inverted=True,
+            ),
+            "bucket_rot_hinge_joint": JoystickControlCfg.ScalarActionButtonMappingCfg(
+                button_positive=Button.R1,
+                button_negative=Button.L1,
+                magnitude=1.0,
+            ),
+            ...
+        },
+    )
+```
+
+### Utility function
+The new utility function no longer forces both a keyboard and joystick config to be defined.
+
+**Old**
+```python
+from agxcave.agxenvs import ManagerBasedEnvCfg
+from agxcave.agxenvs.utils.configclass import configclass
+from agxcave.agxenvs.utils.teleoperation_utils import (
+    create_env_cfg_with_teleoperation as _create_env_cfg_with_teleoperation,
+)
+
+
+@configclass
+class KeyboardTeleoperationCfg: ...
+
+
+@configclass
+class JoystickTeleoperationCfg: ...
+
+
+def create_env_cfg_with_teleoperation(
+    cfg,
+    device_type: str,
+    cfg: ManagerBasedEnvCfg,
+    device_type: str,
+    show_transitions: bool = False,
+):
+    return _create_env_cfg_with_teleoperation(
+        cfg,
+        KeyboardTeleoperationCfg,
+        JoystickTeleoperationCfg,
+        device_type,
+        show_transitions,
+    )
+```
+
+**New (keyboard and joystick)**
+```python
+from agxcave.agxenvs import ManagerBasedEnvCfg
+from agxcave.agxenvs.utils.configclass import configclass
+from agxcave.agxenvs.utils.teleoperation_utils import add_teleoperation_to_env_cfg
+
+
+@configclass
+class KeyboardTeleoperationCfg: ...
+
+
+@configclass
+class JoystickTeleoperationCfg: ...
+
+
+def create_env_cfg_with_teleoperation(
+    cfg: ManagerBasedEnvCfg,
+    device_type: str,
+    show_transitions: bool = False,
+):
+    return add_teleoperation_to_env_cfg(
+        env_cfg=cfg,
+        available_teleoperation_cfgs={
+            "keyboard": KeyboardTeleoperationCfg,
+            "joystick": JoystickTeleoperationCfg,
+        },
+        device_type=device_type,
+        show_transitions=show_transitions,
+    )
+```
+
+**New (keyboard only)**
+```python
+from agxcave.agxenvs import ManagerBasedEnvCfg
+from agxcave.agxenvs.utils.configclass import configclass
+from agxcave.agxenvs.utils.teleoperation_utils import add_teleoperation_to_env_cfg
+
+
+@configclass
+class KeyboardTeleoperationCfg: ...
+
+
+def create_env_cfg_with_teleoperation(
+    cfg: ManagerBasedEnvCfg,
+    device_type: str,
+    show_transitions: bool = False,
+):
+    return add_teleoperation_to_env_cfg(
+        env_cfg=cfg,
+        available_teleoperation_cfgs={
+            "keyboard": KeyboardTeleoperationCfg,
+        },
+        device_type=device_type,
+        show_transitions=show_transitions,
+    )
 ```
