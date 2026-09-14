@@ -6,6 +6,7 @@
     - Add support for task-space teleoperation (position and pose).
     - Add support for modifiers, currently only boost/slow-motion key/button.
     - Add teleoperation documentation.
+  - Breaking changes: Drop Python 3.10-3.11 support.
 
 0.1.19:
   - Prevent double episode termination from keyboard press during teleoperation.

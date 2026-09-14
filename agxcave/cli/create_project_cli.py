@@ -252,7 +252,7 @@ def _render_pyproject(spec: ProjectSpec) -> str:
         version = "0.1.0"
         description = "AGXCave project generated from the starter template"
         readme = "README.md"
-        requires-python = ">=3.10"
+        requires-python = ">=3.12"
         dependencies = [
           "{dependency}",
         ]
