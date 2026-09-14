@@ -412,40 +412,6 @@ class VisualObservationsCfg:
 
 
 @configclass
-class PolicyObservationsCfg:
-    @configclass
-    class PolicyCfg(ObservationGroupCfg):
-        joint_pos = ObservationTermCfg(
-            func=mdp.joint_pos_rel,
-            params={"asset_cfg": SceneEntityCfg("robot")},
-        )
-        joint_vel = ObservationTermCfg(
-            func=mdp.joint_vel_rel,
-            params={"asset_cfg": SceneEntityCfg("robot")},
-        )
-        object_position = ObservationTermCfg(
-            func=mdp.object_position_in_robot_root_frame,
-            params={
-                "robot_cfg": SceneEntityCfg("robot"),
-                "object_cfg": SceneEntityCfg("part_a"),
-            },
-        )
-        target_object_position = ObservationTermCfg(
-            func=mdp.goal_position_in_robot_root_frame,
-            params={
-                "robot_cfg": SceneEntityCfg("robot"),
-                "command_name": "object_goal",
-            },
-        )
-        actions = ObservationTermCfg(func=mdp.last_action)
-
-        def __post_init__(self):
-            self.concatenate_terms = True
-
-    policy: PolicyCfg = PolicyCfg()
-
-
-@configclass
 class EventsCfg:
     """This class decides what should happen att environment reset."""
 
@@ -583,7 +549,7 @@ class WaraBasicEnvCfg(ManagerBasedEnvCfg):
     terminations: TerminationsCfg = TerminationsCfg()
     events: EventsCfg = EventsCfg()
     rewards: RewardsCfg = RewardsCfg()
-    observations = MISSING
+    observations = VisualObservationsCfg()
 
 
 @configclass
@@ -602,7 +568,6 @@ class WaraJointSpaceActionEnv(WaraBasicEnvCfg):
             open_command={FINGER_JOINT_NAME: 0.06},
             close_command={FINGER_JOINT_NAME: 0.0},
         )
-        self.observations = VisualObservationsCfg()
 
 
 @configclass
@@ -621,11 +586,3 @@ class WaraTaskSpaceActionEnv(WaraBasicEnvCfg):
             open_command={FINGER_JOINT_NAME: 0.06},
             close_command={FINGER_JOINT_NAME: 0.0},
         )
-        self.observations = VisualObservationsCfg()
-
-
-@configclass
-class WaraSimpleLiftPolicy(WaraJointSpaceActionEnv):
-    def __post_init__(self):
-        super().__post_init__()
-        self.observations = PolicyObservationsCfg()
