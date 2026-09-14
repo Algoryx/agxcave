@@ -3,7 +3,7 @@ num_envs: 16
 device: "cuda"
 max_iterations: 4000
 total_timesteps: 65536000
-experiment_name: "gofa_lift"
+experiment_name: "lift_cube_gofa_sb3"
 policy: "MlpPolicy"
 n_steps: 1024
 batch_size: 4096

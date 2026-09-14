@@ -7,16 +7,20 @@
 from __future__ import annotations
 
 import logging
-from collections.abc import Callable
-from typing import TYPE_CHECKING, Any, Literal
+from typing import TYPE_CHECKING, Any, Callable, Literal, Self
 
 import gymnasium as gym
+import numpy as np
 from lerobot.datasets.lerobot_dataset import LeRobotDataset
 from lerobot.utils.constants import ACTION, OBS_STR
 from lerobot.utils.feature_utils import build_dataset_frame
-from typing_extensions import Self
 
-from agxcave.agxrl.lerobot.dataset_utils import prepare_act_for_lerobot, prepare_obs_for_lerobot
+from agxcave.agxenvs.managers.action_manager import ActionAcceptance
+from agxcave.agxrl.lerobot.dataset_utils import (
+    ACTION_ACCEPTANCE_ANNOTATION,
+    prepare_act_for_lerobot,
+    prepare_obs_for_lerobot,
+)
 
 if TYPE_CHECKING:
     from agxcave.agxenvs.manager_based_env import ManagerBasedEnv
@@ -42,6 +46,7 @@ class LeRobotCollector:
         task_name: str,
         control: ControlMode = "human",
         policy: Callable[[Any], Any] | None = None,
+        keep_infeasible_actions: bool = False,
     ) -> None:
         self.env = env
         self.dataset = dataset
@@ -49,6 +54,11 @@ class LeRobotCollector:
         self.task_name = task_name
         self.control = control
         self.policy = policy
+        self.keep_infeasible_actions = keep_infeasible_actions
+        self._acceptance_annotation_enabled = ACTION_ACCEPTANCE_ANNOTATION in features
+        self._evaluated_task_space_actions = 0
+        self._rejected_task_space_actions = 0
+        self._filtered_task_space_actions = 0
 
         self._man_env: ManagerBasedEnv = env.unwrapped  # type: ignore
 
@@ -72,15 +82,16 @@ class LeRobotCollector:
 
     def collect_episode(self) -> int:
         """
-        Collect a single teleoperated episode.
+        Collect a single episode.
         Returns the number of frames recorded.
         """
         obs, info = self.env.reset()
         done = truncated = False
-        steps = 0
+        env_steps = 0
+        recorded_frames = 0
 
         while not (done or truncated):
-            action_cmd = self._propose_action(obs, info, steps)
+            action_cmd = self._propose_action(obs, info, env_steps)
 
             # Let env step and if the proposed action is None teleop is in control
             obs_new, _, done, truncated, info = self.env.step(action_cmd)
@@ -89,27 +100,42 @@ class LeRobotCollector:
             if action_cmd is None and info.get("teleop_override") == 0:
                 obs_new = self._man_env.observation_manager.compute()
 
-            # Get the action that was actually carried out
-            action_exec = self._man_env.action_manager.action.numpy()
+            # The manager retains the requested policy-space action even if a controller rejects it.
+            action_requested = self._man_env.action_manager.action.numpy()
+            acceptance = self._man_env.action_manager.action_was_accepted
+            if info.get("action_source") == "none":
+                acceptance = ActionAcceptance.NOT_EVALUATED
+            rejected = acceptance == ActionAcceptance.REJECTED
+            if acceptance in (ActionAcceptance.REJECTED, ActionAcceptance.ACCEPTED):
+                self._evaluated_task_space_actions += 1
+            if rejected:
+                self._rejected_task_space_actions += 1
 
-            # Build and add frame; timestamp is handled internally by LeRobot
-            # LeRobot rows are aligned as observation_t -> action_t.
-            le_obs = prepare_obs_for_lerobot(obs, self.features)
-            le_obs_frame = build_dataset_frame(self.features, le_obs, prefix=OBS_STR)
-            le_act = prepare_act_for_lerobot(action_exec, self.features)
-            le_act_frame = build_dataset_frame(self.features, le_act, prefix=ACTION)
+            if rejected and not self.keep_infeasible_actions:
+                self._filtered_task_space_actions += 1
+            else:
+                # Build and add frame; timestamp is handled internally by LeRobot.
+                # LeRobot rows are aligned as observation_t -> action_t.
+                le_obs = prepare_obs_for_lerobot(obs, self.features)
+                le_obs_frame = build_dataset_frame(self.features, le_obs, prefix=OBS_STR)
+                le_act = prepare_act_for_lerobot(action_requested, self.features)
+                le_act_frame = build_dataset_frame(self.features, le_act, prefix=ACTION)
 
-            frame = {**le_obs_frame, **le_act_frame, "task": self.task_name}
-            self.dataset.add_frame(frame)
+                frame = {**le_obs_frame, **le_act_frame, "task": self.task_name}
+                if self._acceptance_annotation_enabled:
+                    status = ActionAcceptance.NOT_EVALUATED if acceptance is None else acceptance
+                    frame[ACTION_ACCEPTANCE_ANNOTATION] = np.asarray([status], dtype=np.int64)
+                self.dataset.add_frame(frame)
+                recorded_frames += 1
 
-            steps += 1
+            env_steps += 1
             obs = obs_new
 
             if info.get("teleop_terminate_episode", False):
                 logger.info("Episode terminated by teleoperation")
                 break
 
-        return steps
+        return recorded_frames
 
     def collect_many(self, num_episodes: int) -> int:
         """
@@ -138,8 +164,20 @@ class LeRobotCollector:
                 logger.warning("Episode %d had no frames; skipped.", ep)
         return saved
 
-    # Allows to work with a "with" block and guaranteees cleanup and finalize
     def close(self) -> None:
+        if self._evaluated_task_space_actions:
+            rejected_fraction = (
+                self._rejected_task_space_actions / self._evaluated_task_space_actions
+                if self._evaluated_task_space_actions
+                else 0.0
+            )
+            logger.info(
+                "Task-space action acceptance: %d rejected out of %d evaluated (%.2f%%); %d filtered.",
+                self._rejected_task_space_actions,
+                self._evaluated_task_space_actions,
+                100.0 * rejected_fraction,
+                self._filtered_task_space_actions,
+            )
         try:
             self.env.close()
         finally:

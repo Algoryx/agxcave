@@ -95,6 +95,10 @@ Options:
 - `--keep-task-terminations`: retain task-defined termination conditions.
   Without this option, collection ends episodes only at the maximum-step
   timeout.
+- `--keep-infeasible-actions`: retain frames whose task-space actions were
+  rejected by the inverse kinematics solver. Such frames are filtered by default. Datasets collected with
+  this option contain `annotation.action_was_accepted`, where `-1` means not
+  evaluated, `0` means rejected, and `1` means accepted.
 - `--policy-task`: task configuration used by the pretrained policy. It
   defaults to `--task` and is used only with `--control policy`.
 - `--load-run`: required for policy collection; the SB3 run timestamp under
@@ -190,6 +194,43 @@ lerobot-edit-dataset \
   --operation.type remove_feature \
   --operation.feature_names "['observation.images.over_the_shoulder_view', 'observation.images.side_view', 'observation.images.first_person_view']"
 ```
+
+### Convert between action spaces
+
+Use `scripts/imitation_learning/convert_action_space.py` to create a copy of a dataset with its actions converted to a different action space.
+
+For example, to convert end-effector actions to joint actions:
+
+```bash
+uv run scripts/imitation_learning/convert_action_space.py \
+  --dataset-id agx/<original_dataset> \
+  --new-dataset-id agx/<converted_dataset> \
+  --task-new-dataset agxcave/<name-of-task-with-joint-space-actions> \
+  --operation ee_to_joint \
+  --on-exist overwrite
+```
+
+The script copies the source dataset to `new-dataset-id`, converts its actions and metadata, and recomputes its statistics. The source task defaults to the original dataset's `robot_type` metadata; override it with `--task`. `--task-new-dataset` supplies the target action scale and offset and becomes the converted dataset's `robot_type`.
+
+`--source-action-term` selects the action term on the source task to convert (default: `arm_action`). Its position is resolved from the source task's action manager, so the dataset action layout must match that task. The same term name is used to obtain the target scale and offset from `--task-new-dataset`. Use `--converted-scale` and `--converted-offset` to override those target values.
+
+> **Note:** `joint_to_ee` and `ee_to_joint` only support absolute (positional) actions. If the source dataset uses relative actions, convert them to absolute actions first.
+
+To convert between absolute and relative actions, use `abs_to_rel` or `rel_to_abs`:
+
+```bash
+uv run scripts/imitation_learning/convert_action_space.py \
+  --dataset-id agx/<absolute_action_dataset> \
+  --new-dataset-id agx/<new_dataset> \
+  --operation abs_to_rel \
+  --on-exist overwrite
+```
+
+For absolute/relative conversions, the task stored as `robot_type` in the source dataset metadata determines whether actions are interpreted in joint or end-effector space.
+Only the selected action term is converted. Action dimensions belonging to other terms, such as gripper commands, are copied unchanged.
+
+> **Note:** For conversions that use joint state, the script assumes that the first `N` entries in the feature selected by `--state-feature` correspond to the joint positions, expressed either as absolute positions or relative to the robot's initial pose. The selected feature defaults to `observation.state`. Use `--joint-position-mode absolute` when the joint positions are absolute, or `--joint-position-mode rel_init` when they are relative to the robot's initial pose.
+
 
 ## Train Models
 Detailed documentation for all available policies can be found in the LeRobot [Documentation](https://huggingface.co/docs/lerobot/main/en/index).

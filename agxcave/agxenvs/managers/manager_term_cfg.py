@@ -92,7 +92,7 @@ class CurriculumTermCfg(ManagerTermBaseCfg):
     and return optional metrics.
     """
 
-    func: Callable[..., float | dict[str, float] | None] = MISSING
+    func: Callable[..., float | dict[str, float] | None] | type[ManagerTermBase] = MISSING
 
 
 # -----------------------------------------------------------------------------#
