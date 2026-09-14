@@ -39,7 +39,6 @@ def object_rotation_in_robot_root_frame(
     cube_rot_w = cube.body.getRotation()
     base_rot_w = base_body.getRotation()
 
-    # cube_rot_b = agx.EulerAngles(base_rot_w.inverse() * cube_rot_w).asVec3()
     cube_rot_b = base_rot_w.inverse() * cube_rot_w
 
     return torch.tensor(
