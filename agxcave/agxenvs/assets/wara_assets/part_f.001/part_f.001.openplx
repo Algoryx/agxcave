@@ -28,7 +28,7 @@ trait part_f_001Body:
 		local_transform.position: {0.029082, -0.003379, 0.035213}
 		local_transform.rotation: {-0.000000, 0.000000, 0.000000, 1.000000}
 		size: {0.055108, 0.053602, 0.027709}
-	inertia.mass: 2.0
+	inertia.mass: 2.75
 
 part_f_001 is Physics3D.System:
 	part_f_001 is Physics3D.Bodies.RigidBody with part_f_001Body

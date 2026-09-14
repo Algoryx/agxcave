@@ -1,0 +1,3 @@
+config is BundleConfig:
+    name: "Schunk_EGU_60"
+    dependencies: ["Physics3D", "Robotics", "Visuals", "Simulation", "Urdf"]
