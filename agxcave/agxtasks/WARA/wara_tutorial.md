@@ -75,7 +75,7 @@ For example, you can:
 
 ## 5. Train a Policy with LeRobot
 
-To collect simulated data and train a policy, follow the [AgxCave LeRobot guide]().
+To collect simulated data and train a policy, follow the [AgxCave LeRobot guide](../../../docs/lerobot_ecosystem.md).
 
 ## 6. Train a Reinforcement Learning policy
 
@@ -91,7 +91,7 @@ uv run agxcave train agxcave/Wara-Lift-Part-Easy-Policy-v0 --headless --render-i
 `agxcave/Wara-Lift-Part-Easy-Policy-v0` is defined with the single observation group `policy`, which is necessary for
 the Stable-Baselines3 training pipeline.
 
-For more information on training Reinforcement-learning policies within AgxCave, see [getting_started.md](../docs/getting_started.md).
+For more information on training Reinforcement-learning policies within AgxCave, see [getting_started.md](../../../docs/getting_started.md).
 
 The `agxcave/Wara-Lift-Part-Easy-Joint-Space-v0` environment provides the same task with camera, robot-state, and
 environment-state observations. it can be used to collect LeRobot training data from the part-lifting task.
