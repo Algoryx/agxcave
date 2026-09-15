@@ -96,7 +96,7 @@ GOFA_5_SCHUNK_EGPC_FINGER2_CFG = make_gofa_with_gripper_cfg(
     tool_joint_name="tool.left_finger_joint",
     end_body="tool.gripper_module",
     ee_frame_name="tool.gripper_module.ee_frame",
-    tool_default_position=0.02,
+    tool_default_position=0.006,
 )
 """Configuration for the ABB GoFa CRB 15000-5 with the Schunk EGP-C 'Finger 2' model.
 This model has straight fingers, with a thin gap between them at closed position."""
