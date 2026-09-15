@@ -6,21 +6,21 @@ from agxcave.agxenvs.assets.openplx_load_cfg import OpenPLXArticulationCfg, Phys
 from agxcave.agxenvs.control.controllers import ImplicitJointControllerCfg
 
 GoFaWithGripperControlModels = Literal[
-    "GoFa5WithSchunkEGPCThinFingerPadAndPositionControl",
-    "GoFa5WithSchunkEGPCThinFingerPadAndTorqueControl",
-    "GoFa5WithSchunkEGPCThinFingerPadAndVelocityControl",
-    "GoFa5WithSchunkEGPCThickFingerPadAndPositionControl",
-    "GoFa5WithSchunkEGPCThickFingerPadAndTorqueControl",
-    "GoFa5WithSchunkEGPCThickFingerPadAndVelocityControl",
+    "GoFa5WithSchunkEGPCFinger2AndPositionControl",
+    "GoFa5WithSchunkEGPCFinger2AndTorqueControl",
+    "GoFa5WithSchunkEGPCFinger2AndVelocityControl",
+    "GoFa5WithSchunkEGPCFinger1AndPositionControl",
+    "GoFa5WithSchunkEGPCFinger1AndTorqueControl",
+    "GoFa5WithSchunkEGPCFinger1AndVelocityControl",
     "GoFa5WithSchunkEGU60AndPositionControl",
     "GoFa5WithSchunkEGU60AndVelocityControl",
     "GoFa5WithSchunkEGU60AndTorqueControl",
-    "GoFa12WithSchunkEGPCThinFingerPadAndPositionControl",
-    "GoFa12WithSchunkEGPCThinFingerPadAndTorqueControl",
-    "GoFa12WithSchunkEGPCThinFingerPadAndVelocityControl",
-    "GoFa12WithSchunkEGPCThickFingerPadAndPositionControl",
-    "GoFa12WithSchunkEGPCThickFingerPadAndTorqueControl",
-    "GoFa12WithSchunkEGPCThickFingerPadAndVelocityControl",
+    "GoFa12WithSchunkEGPCFinger2AndPositionControl",
+    "GoFa12WithSchunkEGPCFinger2AndTorqueControl",
+    "GoFa12WithSchunkEGPCFinger2AndVelocityControl",
+    "GoFa12WithSchunkEGPCFinger1AndPositionControl",
+    "GoFa12WithSchunkEGPCFinger1AndTorqueControl",
+    "GoFa12WithSchunkEGPCFinger1AndVelocityControl",
     "GoFa12WithSchunkEGU60AndPositionControl",
     "GoFa12WithSchunkEGU60AndVelocityControl",
     "GoFa12WithSchunkEGU60AndTorqueControl",
@@ -90,15 +90,16 @@ def make_gofa_with_gripper_cfg(
     )
 
 
-GOFA_5_SCHUNK_EGPC_THIN_FINGER_PAD_CFG = make_gofa_with_gripper_cfg(
-    model_name="GoFa5WithSchunkEGPCThinFingerPadAndPositionControl",
+GOFA_5_SCHUNK_EGPC_FINGER2_CFG = make_gofa_with_gripper_cfg(
+    model_name="GoFa5WithSchunkEGPCFinger2AndPositionControl",
     gofa_variant=5,
     tool_joint_name="tool.left_finger_joint",
     end_body="tool.gripper_module",
     ee_frame_name="tool.gripper_module.ee_frame",
-    tool_default_position=0.02,
+    tool_default_position=0.006,
 )
-"""Configuration for the ABB GoFa CRB 15000 with the Schunk EGP-C  with thin finger pads."""
+"""Configuration for the ABB GoFa CRB 15000-5 with the Schunk EGP-C 'Finger 2' model.
+This model has straight fingers, with a thin gap between them at closed position."""
 
 GOFA_12_SCHUNK_EGU_60_CFG = make_gofa_with_gripper_cfg(
     model_name="GoFa12WithSchunkEGU60AndPositionControl",
@@ -108,3 +109,4 @@ GOFA_12_SCHUNK_EGU_60_CFG = make_gofa_with_gripper_cfg(
     ee_frame_name="tool.gripper_house.ee_frame",
     tool_default_position=0.06,
 )
+"""Configuration for the ABB GoFa CRB 15000-12 with the Schunk EGU 60 gripper."""

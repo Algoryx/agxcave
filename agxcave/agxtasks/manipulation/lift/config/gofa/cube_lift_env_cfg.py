@@ -1,7 +1,7 @@
 from typing import override
 
 from agxcave.agxenvs.assets.GoFa.gofa import (
-    GOFA_5_SCHUNK_EGPC_THIN_FINGER_PAD_CFG,
+    GOFA_5_SCHUNK_EGPC_FINGER2_CFG,
     GOFA_ARM_JOINTS,
     GOFA_DEFAULT_JOINT_POSITIONS,
 )
@@ -21,7 +21,7 @@ GOFA_ARM_DEFAULTS = {joint_name: GOFA_DEFAULT_JOINT_POSITIONS[joint_name] for jo
 @configclass
 class GoFaCubeLiftEnvCfg(LiftEnvCfg):
     def __post_init__(self):
-        self.scene.robot = GOFA_5_SCHUNK_EGPC_THIN_FINGER_PAD_CFG
+        self.scene.robot = GOFA_5_SCHUNK_EGPC_FINGER2_CFG
         self.scene.left_finger_cube_cm = ContactMaterialCfg(
             entity1=AssetMaterialRef(asset_name="robot", material_name="SchunkEGPC.FingerMaterial"),
             entity2=AssetMaterialRef(asset_name="cube", material_name="BoxMaterial"),
@@ -38,13 +38,12 @@ class GoFaCubeLiftEnvCfg(LiftEnvCfg):
         )
         self.scene.cube.size = (0.018, 0.018, 0.018)
         self.commands.object_goal.frame_name = (
-            f"{GOFA_5_SCHUNK_EGPC_THIN_FINGER_PAD_CFG.plx_cfg.model_name}."
-            f"{GOFA_5_SCHUNK_EGPC_THIN_FINGER_PAD_CFG.ee_frame_name}"
+            f"{GOFA_5_SCHUNK_EGPC_FINGER2_CFG.plx_cfg.model_name}.{GOFA_5_SCHUNK_EGPC_FINGER2_CFG.ee_frame_name}"
         )
         self.actions.gripper_action = BinaryJointPositionActionCfg(
             asset_name="robot",
             joint_names=("tool.left_finger_joint",),
-            open_command={"tool.left_finger_joint": 0.02},
+            open_command={"tool.left_finger_joint": 0.006},
             close_command={"tool.left_finger_joint": 0.0},
         )
 

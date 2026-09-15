@@ -13,10 +13,10 @@ GoFa12WithNoToolAndVelocityControl is gofa12_basic.gofa:
     with GoFaVelocityControl
 
 
-GoFa12WithSchunkEGPCThinFingerPadAndPositionControl is gofa12_basic.gofa:
+GoFa12WithSchunkEGPCFinger2AndPositionControl is gofa12_basic.gofa:
     with GoFaBaseTrait
     with GoFaPositionControl
-    tool is Schunk_EGP_C.SchunkEGPCThinFingerPad with Schunk_EGP_C.GripperPositionControl
+    tool is Schunk_EGP_C.SchunkEGPCFinger2 with Schunk_EGP_C.GripperPositionControl
 
     tool_connector is Physics3D.Interactions.Lock:
         connectors: [tool0.connector, tool.gripper_module.connector]
@@ -25,10 +25,10 @@ GoFa12WithSchunkEGPCThinFingerPadAndPositionControl is gofa12_basic.gofa:
     signal_interface.fingers_position_input is Physics.Signals.Input: tool.left_finger_joint_actuator.target_position_input
 
 
-GoFa12WithSchunkEGPCThinFingerPadAndTorqueControl is gofa12_basic.gofa:
+GoFa12WithSchunkEGPCFinger2AndTorqueControl is gofa12_basic.gofa:
     with GoFaBaseTrait
     with GoFaTorqueControl
-    tool is Schunk_EGP_C.SchunkEGPCThinFingerPad with Schunk_EGP_C.GripperTorqueControl
+    tool is Schunk_EGP_C.SchunkEGPCFinger2 with Schunk_EGP_C.GripperTorqueControl
 
     tool_connector is Physics3D.Interactions.Lock:
         connectors: [tool0.connector, tool.gripper_module.connector]
@@ -38,10 +38,10 @@ GoFa12WithSchunkEGPCThinFingerPadAndTorqueControl is gofa12_basic.gofa:
     signal_interface.fingers_torque_input is Physics.Signals.Input: tool.left_finger_joint_actuator.torque_input
 
 
-GoFa12WithSchunkEGPCThinFingerPadAndVelocityControl is gofa12_basic.gofa:
+GoFa12WithSchunkEGPCFinger2AndVelocityControl is gofa12_basic.gofa:
     with GoFaBaseTrait
     with GoFaVelocityControl
-    tool is Schunk_EGP_C.SchunkEGPCThinFingerPad with Schunk_EGP_C.GripperVelocityControl
+    tool is Schunk_EGP_C.SchunkEGPCFinger2 with Schunk_EGP_C.GripperVelocityControl
 
     tool_connector is Physics3D.Interactions.Lock:
         connectors: [tool0.connector, tool.gripper_module.connector]
@@ -50,10 +50,10 @@ GoFa12WithSchunkEGPCThinFingerPadAndVelocityControl is gofa12_basic.gofa:
     signal_interface.fingers_vel_input is Physics.Signals.Input: tool.left_finger_joint_actuator.target_linear_velocity_input
 
 
-GoFa12WithSchunkEGPCThickFingerPadAndPositionControl is gofa12_basic.gofa:
+GoFa12WithSchunkEGPCFinger1AndPositionControl is gofa12_basic.gofa:
     with GoFaBaseTrait
     with GoFaPositionControl
-    tool is Schunk_EGP_C.SchunkEGPCThickFingerPad with Schunk_EGP_C.GripperPositionControl
+    tool is Schunk_EGP_C.SchunkEGPCFinger1 with Schunk_EGP_C.GripperPositionControl
 
     tool_connector is Physics3D.Interactions.Lock:
         connectors: [tool0.connector, tool.gripper_module.connector]
@@ -62,10 +62,10 @@ GoFa12WithSchunkEGPCThickFingerPadAndPositionControl is gofa12_basic.gofa:
     signal_interface.fingers_position_input is Physics.Signals.Input: tool.left_finger_joint_actuator.target_position_input
 
 
-GoFa12WithSchunkEGPCThickFingerPadAndTorqueControl is gofa12_basic.gofa:
+GoFa12WithSchunkEGPCFinger1AndTorqueControl is gofa12_basic.gofa:
     with GoFaBaseTrait
     with GoFaTorqueControl
-    tool is Schunk_EGP_C.SchunkEGPCThickFingerPad with Schunk_EGP_C.GripperTorqueControl
+    tool is Schunk_EGP_C.SchunkEGPCFinger1 with Schunk_EGP_C.GripperTorqueControl
 
     tool_connector is Physics3D.Interactions.Lock:
         connectors: [tool0.connector, tool.gripper_module.connector]
@@ -75,10 +75,10 @@ GoFa12WithSchunkEGPCThickFingerPadAndTorqueControl is gofa12_basic.gofa:
     signal_interface.fingers_torque_input is Physics.Signals.Input: tool.left_finger_joint_actuator.torque_input
 
 
-GoFa12WithSchunkEGPCThickFingerPadAndVelocityControl is gofa12_basic.gofa:
+GoFa12WithSchunkEGPCFinger1AndVelocityControl is gofa12_basic.gofa:
     with GoFaBaseTrait
     with GoFaVelocityControl
-    tool is Schunk_EGP_C.SchunkEGPCThickFingerPad with Schunk_EGP_C.GripperVelocityControl
+    tool is Schunk_EGP_C.SchunkEGPCFinger1 with Schunk_EGP_C.GripperVelocityControl
 
     tool_connector is Physics3D.Interactions.Lock:
         connectors: [tool0.connector, tool.gripper_module.connector]

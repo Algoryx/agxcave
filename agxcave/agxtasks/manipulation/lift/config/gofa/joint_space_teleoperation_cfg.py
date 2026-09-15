@@ -1,53 +1,53 @@
 from agxcave.agxenvs import ManagerBasedEnvCfg
-from agxcave.agxenvs.assets.GoFa.gofa import GOFA_5_SCHUNK_EGPC_THIN_FINGER_PAD_CFG
+from agxcave.agxenvs.assets.GoFa.gofa import GOFA_5_SCHUNK_EGPC_FINGER2_CFG
 from agxcave.agxenvs.ui.teleoperation import Key, KeyboardControlCfg
 from agxcave.agxenvs.utils.configclass import configclass
 from agxcave.agxenvs.utils.teleoperation_utils import add_teleoperation_to_env_cfg
 
 
-GOFA_GRIPPER_JOINT_NAME = GOFA_5_SCHUNK_EGPC_THIN_FINGER_PAD_CFG.joint_names[-1]
+GOFA_GRIPPER_JOINT_NAME = GOFA_5_SCHUNK_EGPC_FINGER2_CFG.joint_names[-1]
 
 
 @configclass
 class KeyboardTeleoperationCfg:
     keyboard_control = KeyboardControlCfg(
         action_mappings={
-            "joint1": KeyboardControlCfg.ScalarActionMappingCfg(
+            "joint_1": KeyboardControlCfg.ScalarActionMappingCfg(
                 key_increase=Key.KEY_1,
                 key_decrease=Key.KEY_2,
                 increment=0.5,
                 max_value=None,
                 min_value=None,
             ),
-            "joint2": KeyboardControlCfg.ScalarActionMappingCfg(
+            "joint_2": KeyboardControlCfg.ScalarActionMappingCfg(
                 key_increase=Key.KEY_3,
                 key_decrease=Key.KEY_4,
                 increment=0.5,
                 max_value=None,
                 min_value=None,
             ),
-            "joint3": KeyboardControlCfg.ScalarActionMappingCfg(
+            "joint_3": KeyboardControlCfg.ScalarActionMappingCfg(
                 key_increase=Key.KEY_5,
                 key_decrease=Key.KEY_6,
                 increment=0.5,
                 max_value=None,
                 min_value=None,
             ),
-            "joint4": KeyboardControlCfg.ScalarActionMappingCfg(
+            "joint_4": KeyboardControlCfg.ScalarActionMappingCfg(
                 key_increase=Key.KEY_7,
                 key_decrease=Key.KEY_8,
                 increment=0.5,
                 max_value=None,
                 min_value=None,
             ),
-            "joint5": KeyboardControlCfg.ScalarActionMappingCfg(
+            "joint_5": KeyboardControlCfg.ScalarActionMappingCfg(
                 key_increase=Key.KEY_F1,
                 key_decrease=Key.KEY_F2,
                 increment=0.5,
                 max_value=None,
                 min_value=None,
             ),
-            "joint6": KeyboardControlCfg.ScalarActionMappingCfg(
+            "joint_6": KeyboardControlCfg.ScalarActionMappingCfg(
                 key_increase=Key.KEY_F3,
                 key_decrease=Key.KEY_F4,
                 increment=0.5,
