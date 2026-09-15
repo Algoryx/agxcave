@@ -1,11 +1,11 @@
 from agxcave.agxenvs import ManagerBasedEnvCfg
-from agxcave.agxenvs.assets.GoFa.gofa import GOFA_5_SCHUNK_EGPC_THIN_FINGER_PAD_CFG
+from agxcave.agxenvs.assets.GoFa.gofa import GOFA_5_SCHUNK_EGPC_FINGER2_CFG
 from agxcave.agxenvs.ui.teleoperation import Key, KeyboardControlCfg
 from agxcave.agxenvs.utils.configclass import configclass
 from agxcave.agxenvs.utils.teleoperation_utils import add_teleoperation_to_env_cfg
 
 
-GOFA_GRIPPER_JOINT_NAME = GOFA_5_SCHUNK_EGPC_THIN_FINGER_PAD_CFG.joint_names[-1]
+GOFA_GRIPPER_JOINT_NAME = GOFA_5_SCHUNK_EGPC_FINGER2_CFG.joint_names[-1]
 
 
 @configclass

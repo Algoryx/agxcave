@@ -4,10 +4,11 @@
   - Added support for converting offline LeRobot datasets between relative and absolute actions, as well as between joint-space and task-space actions.
   - Filter task-space actions rejected by inverse kinematics during LeRobot collection by default, with an option to retain and annotate them.
   - Add WARA challenge and single-part lift environments.
-  - Breaking changes: Update GoFa models to use new URDFs and the Physics3D OpenPLX bundle. Add GoFa 12 model variants.
+  - Breaking changes: Update GoFa models to use new URDFs and the Physics3D OpenPLX bundle. Add GoFa 12 model variants. Update the Schunk EGP-C gripper to use the Physics3D OpenPLX bundle and rename its variants.
     - Rename GoFa joints from names such as `joint1` to `joint_1`.
     - Rename existing GoFa OpenPLX variants.
-    - Rename `GOFA_SCHUNK_EGPC_THIN_FINGER_PAD_CFG` to `GOFA_5_SCHUNK_EGPC_THIN_FINGER_PAD_CFG`.
+    - Rename `GOFA_SCHUNK_EGPC_THIN_FINGER_PAD_CFG` to `GOFA_5_SCHUNK_EGPC_FINGER2_CFG`.
+    - Rename Schunk EGP-C finger models to `SchunkEGPCFinger1` and `SchunkEGPCFinger2`.
   - Add Schunk EGU-60 gripper OpenPLX model.
   - Breaking changes: Replace `KeyboardControlCfg`, `JoystickControlCfg`, and `TeleopDeviceCfg` with `teleoperation` module.
     - Refactor to more extendable structure.

@@ -1,8 +1,8 @@
-# There are two versions of the parallel gripper fingers:
-# - one where the 'finger pads' are slightly thinner, 
-#    which results in a gap between the fingers when the gripper is closed,
-# - one with thicker ´finger pads´, leaving almost no gap.
-# These two are defined in different urdf files.
+# The EGP-C is available with two finger geometries:
+# - Finger1 uses straight fingers and leaves a gap when the gripper is closed.
+# - Finger2 uses slightly curved fingers and leaves almost no gap when closed.
+# Both variants have the same 6 mm stroke per jaw.
+# Each variant is defined by a separate URDF file below.
 
 
 import @"gripper/schunk_egpc_urdf/urdf/gripper.urdf" as schunk_egpc.grippers:
@@ -14,11 +14,11 @@ const FingerMaterial is Physics.Geometries.Material:
     unique_name: "SchunkEGPC.FingerMaterial"
 
 
-SchunkEGPCThickFingerPad is schunk_egpc.grippers:
+SchunkEGPCFinger1 is schunk_egpc.grippers:
     with ParellelGripperTrait
 
 
-SchunkEGPCThinFingerPad is schunk_egpc.grippers2:
+SchunkEGPCFinger2 is schunk_egpc.grippers2:
     with ParellelGripperTrait
 
 
