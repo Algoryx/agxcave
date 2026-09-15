@@ -41,8 +41,6 @@ trait ParellelGripperTrait:
     left_finger_joint.velocity_output.enabled: true
     right_finger_joint.position_output.enabled: true
     right_finger_joint.velocity_output.enabled: true
-    left_finger_joint_actuator.min_effort: -140.0
-    left_finger_joint_actuator.max_effort: 140.0  # From specs
 
     fingers_drive_train is Robotics.Joints.CoupledJointDriveTrain:
         primary_actuator becomes DriveTrain.PrismaticActuator:
