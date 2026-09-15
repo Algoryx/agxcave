@@ -1,6 +1,6 @@
 # The EGP-C is available with two finger geometries:
-# - Finger1 uses straight fingers and leaves a gap when the gripper is closed.
-# - Finger2 uses slightly curved fingers and leaves almost no gap when closed.
+# - Finger1 uses slightly curved fingers and leaves almost no gap when closed.
+# - Finger2 uses straight fingers and leaves a gap when the gripper is closed.
 # Both variants have the same 6 mm stroke per jaw.
 # Each variant is defined by a separate URDF file below.
 
