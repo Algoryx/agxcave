@@ -1,0 +1,55 @@
+from __future__ import annotations
+
+from typing import TypeAlias
+
+from agxcave.agxenvs.utils.configclass import configclass
+from ..control_cfg import TeleoperationControlCfg
+from .buttons import NamingConvention
+from .control import JoystickControl
+from .mapping_cfg import (
+    JoystickPoseActionMappingCfg,
+    JoystickPositionActionMappingCfg,
+    JoystickScalarActionMappingCfg,
+    JoystickScalarActionAnalogMappingCfg,
+    JoystickScalarActionButtonMappingCfg,
+    JoystickScalarActionHatMappingCfg,
+    JoystickScaleModifierMappingCfg,
+)
+
+JoystickActionMappingCfg: TypeAlias = (
+    JoystickPoseActionMappingCfg | JoystickPositionActionMappingCfg | JoystickScalarActionMappingCfg
+)
+
+
+@configclass
+class JoystickControlCfg(TeleoperationControlCfg):
+    """Configuration for joystick/gamepad teleoperation."""
+
+    class_type: type[JoystickControl] = JoystickControl
+
+    # Expose the mapping configurations. Reduces the number of imports needed by
+    # the user.
+    PoseActionMappingCfg = JoystickPoseActionMappingCfg
+    PositionActionMappingCfg = JoystickPositionActionMappingCfg
+    ScalarActionAnalogMappingCfg = JoystickScalarActionAnalogMappingCfg
+    ScalarActionHatMappingCfg = JoystickScalarActionHatMappingCfg
+    ScalarActionButtonMappingCfg = JoystickScalarActionButtonMappingCfg
+    ScaleModifierMappingCfg = JoystickScaleModifierMappingCfg
+
+    # Override with specialized types.
+    action_mappings: dict[str, JoystickActionMappingCfg] = {}
+    modifier_mappings: dict[str, ScaleModifierMappingCfg] = {}
+
+    joystick_naming_convention: NamingConvention = "Playstation 5"
+    """Naming convention used by error and help messages."""
+
+    def __post_init__(self):
+        super().__post_init__()
+
+        # Ensure mappings are declared correctly.
+        for name, mapping in self.action_mappings.items():
+            if not isinstance(mapping, JoystickActionMappingCfg):
+                raise TypeError(f"Mapping {name} is not a joystick action mapping.")
+        for name, mapping in self.modifier_mappings.items():
+            if not isinstance(mapping, JoystickScaleModifierMappingCfg):
+                raise TypeError(f"Mapping {name} is not a joystick modifier mapping.")

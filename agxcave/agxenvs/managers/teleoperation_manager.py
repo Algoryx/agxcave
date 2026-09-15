@@ -1,5 +1,3 @@
-# Karam Daaboul | daaboul@fzi.de
-
 from __future__ import annotations
 
 from typing import List, TYPE_CHECKING, Dict, Sequence
@@ -7,13 +5,11 @@ import torch
 from prettytable import PrettyTable
 
 from agxcave.agxenvs.managers.manager_base import ManagerBase
-from agxcave.agxenvs.ui.teleop_registry import build_teleop
-from agxcave.agxenvs.ui.teleop_base import TeleopDeviceBase
-from agxcave.agxenvs.ui.teleop_cfg import TeleopDeviceCfg
-from agxcave.agxenvs.ui.teleop_cfg import KeyboardControlCfg, JoystickControlCfg
+from agxcave.agxenvs.ui.teleoperation import KeyboardControlCfg, JoystickControlCfg, TeleoperationControlCfg
 
 if TYPE_CHECKING:
     from agxcave.agxenvs import ManagerBasedEnv
+    from agxcave.agxenvs.ui.teleoperation import TeleoperationControl
 
 
 class TeleoperationManager(ManagerBase):
@@ -29,8 +25,7 @@ class TeleoperationManager(ManagerBase):
     def __init__(self, cfg: object, env: ManagerBasedEnv):
         # bookkeeping
         self._device_names: List[str] = []
-        self._device_cfgs: List[TeleopDeviceCfg] = []
-        self._devices: dict[str, TeleopDeviceBase] = {}
+        self._devices: dict[str, TeleoperationControl] = {}
         self._active: str | None = None
         super().__init__(cfg, env)
 
@@ -131,36 +126,28 @@ class TeleoperationManager(ManagerBase):
     # internal – parse cfg & create devices
     # ------------------------------------------------------------------ #
     def _prepare_terms(self):
-        """
-        Looks inside the manager's config (e.g., your JoystickCfg) and finds
-        the actual device configurations (like JoystickControlCfg).
+        """Instantiates teleoperation devices.
 
-        This SUCCEEDS with your current setup.
+        Looks inside the manager's config (e.g., your JoystickCfg) and
+        instantiates the actual device configurations (like JoystickControlCfg).
         """
-        # 1) Iterate through the attributes of your config (e.g., JoystickCfg)
+        # Find all attributes.
         manager_cfg_items = {k: v for k, v in self.cfg.__dict__.items() if not k.startswith("__")}
 
-        # With your JoystickCfg, this loop will run once.
-        # term_name will be "joytick_control"
-        # term_cfg will be the instance of JoystickControlCfg
+        # Instantiate device.
         for term_name, term_cfg in manager_cfg_items.items():
-            # 2) We check the TYPE of the config object itself to determine the mode
-            if isinstance(term_cfg, JoystickControlCfg):
-                mode = "joystick"
-            elif isinstance(term_cfg, KeyboardControlCfg):
-                mode = "keyboard"
-            else:
-                # If it's not a known device config, we ignore it.
+            # Only handle teleperation terms.
+            if not isinstance(term_cfg, TeleoperationControlCfg):
                 continue
 
-            # 3) We build the device.
-            # The name is the attribute name: "joytick_control"
-            # The config payload is the object itself: the JoystickControlCfg instance.
+            # Instantiate the device.
+            device_cfg = term_cfg
             device_name = term_name
-            device = build_teleop(self._env, mode, term_cfg)
+            device = device_cfg.class_type(self._env, device_cfg)
 
             self._device_names.append(device_name)
             self._devices[device_name] = device
 
+            # Activates the last added device.
             if self._active is None:
                 self.set_active(device_name)

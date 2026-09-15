@@ -28,3 +28,4 @@ AGXCave Version | Recommended AGX Version
 - [Imitation Learning with LeRobot](docs/lerobot_ecosystem.md)
 - [Developer Guidelines](docs/developer_guidelines.md)
 - [Outline of AGXCave's high-level concepts and architecture](docs/architecture.md)
+- [Teleoperation documentation](docs/teleoperation.md)

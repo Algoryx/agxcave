@@ -9,6 +9,12 @@
     - Rename existing GoFa OpenPLX variants.
     - Rename `GOFA_SCHUNK_EGPC_THIN_FINGER_PAD_CFG` to `GOFA_5_SCHUNK_EGPC_THIN_FINGER_PAD_CFG`.
   - Add Schunk EGU-60 gripper OpenPLX model.
+  - Breaking changes: Replace `KeyboardControlCfg`, `JoystickControlCfg`, and `TeleopDeviceCfg` with `teleoperation` module.
+    - Refactor to more extendable structure.
+    - Add support for task-space teleoperation (position and pose).
+    - Add support for modifiers, currently only boost/slow-motion key/button.
+    - Add teleoperation documentation.
+  - Breaking changes: Drop Python 3.10-3.11 support.
 
 0.1.19:
   - Prevent double episode termination from keyboard press during teleoperation.

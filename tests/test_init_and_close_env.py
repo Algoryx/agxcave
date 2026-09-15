@@ -33,7 +33,7 @@ def _cleanup_simulation_context():
             pass
 
 
-# Ignoring warnings from numpy 2.2.6 on macos (Fixed in numpy 2.3.1 and later but we support python 3.10 so must stay on 2.2.x)
+# Ignoring warnings from numpy 2.2.6 on macos (Fixed in numpy 2.3.1 and later but LeRobot 0.6.1 requires numpy<2.3 so must stay on 2.2.x)
 if sys.platform == "darwin":
     pytestmark = [
         pytest.mark.filterwarnings("ignore:divide by zero encountered in matmul:RuntimeWarning"),

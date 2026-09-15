@@ -36,9 +36,16 @@ class GoFaCubeLiftEnvCfg(LiftEnvCfg):
             parameters=GRIPPER_CM_PARAMS,
             friction_model=FrictionModelCfg(),
         )
+        self.scene.cube.size = (0.018, 0.018, 0.018)
         self.commands.object_goal.frame_name = (
             f"{GOFA_5_SCHUNK_EGPC_THIN_FINGER_PAD_CFG.plx_cfg.model_name}."
             f"{GOFA_5_SCHUNK_EGPC_THIN_FINGER_PAD_CFG.ee_frame_name}"
+        )
+        self.actions.gripper_action = BinaryJointPositionActionCfg(
+            asset_name="robot",
+            joint_names=("tool.left_finger_joint",),
+            open_command={"tool.left_finger_joint": 0.02},
+            close_command={"tool.left_finger_joint": 0.0},
         )
 
 
@@ -48,19 +55,12 @@ class GoFaJointSpaceCubeLiftEnvCfg(GoFaCubeLiftEnvCfg):
     def __post_init__(self):
         super().__post_init__()
 
-        self.scene.cube.size = (0.018, 0.018, 0.018)
         self.actions.arm_action = JointPositionActionCfg(
             asset_name="robot",
             joint_names=GOFA_ARM_JOINTS,
             scale=0.5,
             offset=GOFA_ARM_DEFAULTS,
             action_bounds=(-100, 100),
-        )
-        self.actions.gripper_action = BinaryJointPositionActionCfg(
-            asset_name="robot",
-            joint_names=("tool.left_finger_joint",),
-            open_command={"tool.left_finger_joint": 0.02},
-            close_command={"tool.left_finger_joint": 0.0},
         )
 
 
@@ -77,12 +77,6 @@ class GoFaTaskSpacePositionCubeLiftEnvCfg(GoFaCubeLiftEnvCfg):
             action_bounds=(-0.1, 0.1),
             use_relative_targets=True,
         )
-        self.actions.gripper_action = BinaryJointPositionActionCfg(
-            asset_name="robot",
-            joint_names=("tool.left_finger_joint",),
-            open_command={"tool.left_finger_joint": 0.02},
-            close_command={"tool.left_finger_joint": 0.0},
-        )
 
 
 @configclass
@@ -97,10 +91,4 @@ class GoFaTaskSpacePoseCubeLiftEnvCfg(GoFaCubeLiftEnvCfg):
             scale=0.5,
             action_bounds=(-0.1, 0.1),
             use_relative_targets=True,
-        )
-        self.actions.gripper_action = BinaryJointPositionActionCfg(
-            asset_name="robot",
-            joint_names=("tool.left_finger_joint",),
-            open_command={"tool.left_finger_joint": 0.02},
-            close_command={"tool.left_finger_joint": 0.0},
         )
