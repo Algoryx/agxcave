@@ -1,6 +1,3 @@
-# Karam Daaboul | daaboul@fzi.de
-# Viktor Wiberg | viktor.wiberg@algoryx.com
-
 from .manager_term_cfg import (
     ActionBounds,
     ActionTermCfg,
@@ -24,5 +21,5 @@ from .command_manager import CommandManager
 from .event_manager import EventManager
 from .action_manager import ActionTerm
 from .command_manager import CommandTerm
-from .teleoperation_manger import TeleoperationManager
+from .teleoperation_manager import TeleoperationManager
 from .curriculum_manager import CurriculumManager

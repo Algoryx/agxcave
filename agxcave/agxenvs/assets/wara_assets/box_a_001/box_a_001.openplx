@@ -69,7 +69,7 @@ trait box_a_001Body:
 		local_transform.position: {-0.003967, 0.188934, 0.203489}
 		local_transform.rotation: {0.000000, 0.000000, 0.707107, 0.707107}
 		size: {0.026045, 0.293079, 0.007231}
-	inertia.mass: 1.0
+	inertia.mass: 2.0
 
 box_a_001 is Physics3D.System:
 	box_a_001 is Physics3D.Bodies.RigidBody with box_a_001Body

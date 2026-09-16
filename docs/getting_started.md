@@ -4,7 +4,7 @@
 ## Prerequisites
 
 - AGX Dynamics >= 2.41.1
-- Python >= 3.10
+- Python >= 3.12
 - [uv](https://github.com/astral-sh/uv), Anaconda/Miniconda, or Python venv/virtualenv
 - Git LFS (required for LFS-backed assets, such as WARA assets)
 
