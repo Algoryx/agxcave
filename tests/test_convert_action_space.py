@@ -1,4 +1,5 @@
 import importlib.util
+from collections.abc import Generator
 from dataclasses import dataclass
 from pathlib import Path
 from types import SimpleNamespace
@@ -12,6 +13,7 @@ pytest.importorskip("agx", reason="AGX Dynamics bindings are required for action
 pytest.importorskip("agxSDK", reason="AGX Dynamics bindings are required for action-space conversion tests.")
 
 from agxcave.agxenvs.mdp.actions.task_space_actions import TaskSpacePoseAction
+from agxcave.agxenvs.scene import InteractiveScene
 from agxcave.agxrl.lerobot import convert_spaces
 from agxcave.agxrl.lerobot.convert_spaces import FromJointSpaceConverter, FromTaskSpaceConverter
 
@@ -24,7 +26,7 @@ _SPEC.loader.exec_module(convert_action_space)
 
 @dataclass
 class _ConverterEnv:
-    scene: object
+    scene: InteractiveScene
     device: str = "cpu"
 
 
@@ -32,7 +34,7 @@ def _make_panda_conversion_env(sim_ctx):
 
     from agxcave.agxenvs.assets.asset_cfg import AssetBaseCfg
     from agxcave.agxenvs.assets.Franka.franka import FRANKA_PANDA_CFG
-    from agxcave.agxenvs.scene import InteractiveScene, InteractiveSceneCfg
+    from agxcave.agxenvs.scene import InteractiveSceneCfg
     from agxcave.agxenvs.utils.configclass import configclass
 
     @configclass
@@ -42,6 +44,15 @@ def _make_panda_conversion_env(sim_ctx):
     scene = InteractiveScene(cfg=SceneCfg(), sim_ctx=sim_ctx)
     scene.reset()
     return _ConverterEnv(scene=scene)
+
+
+@pytest.fixture()
+def panda_conversion_env(sim_ctx) -> Generator[_ConverterEnv, None, None]:
+    env = _make_panda_conversion_env(sim_ctx)
+    try:
+        yield env
+    finally:
+        env.scene.close()
 
 
 @pytest.mark.parametrize(
@@ -357,7 +368,7 @@ def test_converter_factory_rejects_missing_action_term(monkeypatch):
         convert_spaces.create_action_space_converter("agxcave/test", SimpleNamespace())  # type: ignore
 
 
-def test_dataset_action_space_and_absolute_relative_round_trips(tmp_path, sim_ctx):
+def test_dataset_action_space_and_absolute_relative_round_trips(tmp_path, panda_conversion_env):
     """Joint-space dataset actions survive joint -> EE -> joint conversion."""
     from lerobot.datasets import LeRobotDataset
 
@@ -368,7 +379,7 @@ def test_dataset_action_space_and_absolute_relative_round_trips(tmp_path, sim_ct
         TaskSpacePositionActionCfg,
     )
 
-    env = _make_panda_conversion_env(sim_ctx)
+    env = panda_conversion_env
     arm_joint_names = FRANKA_PANDA_CFG.joint_names[:7]
     joint_to_ee = FromJointSpaceConverter(
         JointPositionActionCfg(asset_name="robot", joint_names=arm_joint_names),
