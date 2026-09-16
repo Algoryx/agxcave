@@ -3,7 +3,6 @@ from __future__ import annotations
 from collections.abc import Generator
 from dataclasses import dataclass
 import gc
-import sys
 from typing import Any
 
 import pytest
@@ -140,38 +139,23 @@ def _rss_mib(config) -> float:
 
 
 @pytest.fixture()
-def simulation():
-    pytest.importorskip("agx", reason="AGX Dynamics bindings are required for simulation tests.")
-    import agxSDK
-    from agxPythonModules.utils.environment import create_or_set_script_context
-
-    sim = agxSDK.Simulation()
-    create_or_set_script_context(sim, None, None)
-    return sim
-
-
-@pytest.fixture()
-def application(simulation):
-    pytest.importorskip("agx", reason="AGX Dynamics bindings are required for simulation tests.")
-    import agxOSG
-    import agxIO
-    from agxPythonModules.utils.environment import create_or_set_script_context
-
-    application = agxOSG.ExampleApplication()
-    agx_args = [sys.executable, "--osgWindow", "0"]
-
-    parser = agxIO.ArgumentParser(agx_args)
-    application.init(parser)
-    application.setAutoStepping(False)
-    application.initSimulation(simulation, True)
-
-    create_or_set_script_context(simulation, application, application.getSceneRoot())
-    return application
-
-
-@pytest.fixture()
-def sim_ctx(simulation, application):
+def sim_ctx():
     pytest.importorskip("agx", reason="AGX Dynamics bindings are required for simulation tests.")
     from agxcave.agxenvs.sim import SimulationContext
+    from agxcave.agxenvs.sim.simulation_cfg import SimulationCfg
 
-    return SimulationContext.create_from_agx_env(simulation, application, application.getSceneRoot())
+    context = SimulationContext(SimulationCfg(headless=True, render_interval=0), agx_args=None)
+    try:
+        yield context
+    finally:
+        context.close()
+
+
+@pytest.fixture()
+def simulation(sim_ctx):
+    return sim_ctx.sim
+
+
+@pytest.fixture()
+def application(sim_ctx):
+    return sim_ctx.app
