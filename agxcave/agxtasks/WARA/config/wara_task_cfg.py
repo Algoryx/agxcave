@@ -568,7 +568,7 @@ class EventsCfg:
             "asset_cfg": SceneEntityCfg("part_a"),
             "position_range": {
                 "x": (0.4, 0.6),
-                "y": (-0.25, 0.25),
+                "y": (-0.45, -0.05),
                 "z": (0.055, 0.055),
             },
         },
