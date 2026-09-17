@@ -99,19 +99,17 @@ class JoystickTeleoperationCfg:
                     magnitude=0.2,
                 ),
                 rot_x=JoystickControlCfg.ScalarActionAnalogMappingCfg(
-                    axis=3,
-                    magnitude=0.5,
-                    is_inverted=True,
-                ),
-                rot_y=JoystickControlCfg.ScalarActionButtonMappingCfg(
-                    button_positive=Button.R1,
-                    button_negative=Button.R2,
-                    magnitude=1.0,
-                ),
-                rot_z=JoystickControlCfg.ScalarActionAnalogMappingCfg(
                     axis=4,
                     magnitude=0.5,
-                    is_inverted=True,
+                ),
+                rot_y=JoystickControlCfg.ScalarActionAnalogMappingCfg(
+                    axis=3,
+                    magnitude=1.0,
+                ),
+                rot_z=JoystickControlCfg.ScalarActionButtonMappingCfg(
+                    button_positive=Button.R1,
+                    button_negative=Button.R2,
+                    magnitude=0.5,
                 ),
             ),
             GOFA_GRIPPER_JOINT_NAME: JoystickControlCfg.ScalarActionButtonMappingCfg(
