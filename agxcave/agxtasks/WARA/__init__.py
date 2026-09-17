@@ -23,7 +23,7 @@ gym.register(
     disable_env_checker=True,
     kwargs={
         "env_cfg_entry_point": f"{BASE_ENV}:WaraTaskSpaceActionEnv",
-        # "teleoperation_cfg_entry_point": f"{BASE}.task_space_teleoperation_cfg",
+        "teleoperation_cfg_entry_point": f"{BASE}.task_space_pose_teleoperation_cfg",
     },
 )
 
@@ -33,7 +33,7 @@ gym.register(
     disable_env_checker=True,
     kwargs={
         "env_cfg_entry_point": f"{BASE}.lift_part_easy_cfg:TaskSpaceActionEnv",
-        "sb3_cfg_entry_point": f"{BASE}.agents:sb3_ppo_cfg.yaml",
+        "teleoperation_cfg_entry_point": f"{BASE}.task_space_pose_teleoperation_cfg",
     },
 )
 
@@ -44,7 +44,6 @@ gym.register(
     kwargs={
         "env_cfg_entry_point": f"{BASE}.lift_part_easy_cfg:JointSpaceActionEnv",
         "teleoperation_cfg_entry_point": f"{BASE}.joint_space_teleoperation_cfg",
-        "sb3_cfg_entry_point": f"{BASE}.agents:sb3_ppo_cfg.yaml",
     },
 )
 
