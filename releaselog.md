@@ -1,5 +1,5 @@
 # Releases
-0.1.21-SNAPSHOT:
+0.1.21:
   - Add `PileCfg` and `Pile` for spawning and resetting sampled rigid-body piles, including local-frame pose sampling and optional position bounds.
   - Rename the wood-log-specific `Pile` implementation to `LogPile`; retain the old import as a compatibility alias.
   - Fix AGX test fixtures leaking process-global simulation and application state between tests.

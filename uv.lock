@@ -60,7 +60,7 @@ wheels = [
 
 [[package]]
 name = "agxcave"
-version = "0.1.20"
+version = "0.1.21"
 source = { editable = "." }
 dependencies = [
     { name = "artificial-terrains" },
