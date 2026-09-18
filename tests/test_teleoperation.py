@@ -43,8 +43,8 @@ from agxcave.agxenvs.ui.teleoperation import (
     ThumbstickAxis,
     Trigger,
 )
-from agxcave.agxenvs.ui.teleoperation.joystick.buttons import RESERVED_BUTTONS
-from agxcave.agxenvs.ui.teleoperation.joystick.control import JoystickMappingContext
+from agxcave.agxenvs.ui.teleoperation.joystick.buttons import CLOSE_BUTTON, RESERVED_BUTTONS
+from agxcave.agxenvs.ui.teleoperation.joystick.control import Joystick, JoystickMappingContext
 from agxcave.agxenvs.ui.teleoperation.joystick.mapping import (
     JoystickPoseMapping,
     JoystickPositionActionMapping,
@@ -928,6 +928,77 @@ def test_cannot_map_reserved_button_synonyms_with_controller(reserved_button):
 
     with pytest.raises(ValueError, match="button is reserved"):
         context.joystick.reserve_button(reserved_button, context.naming_convention)
+
+
+@pytest.mark.parametrize(
+    ("override_kwargs", "new_close_button", "old_close_button"),
+    (
+        ({"override_close_button_index": Button.B.fallback_button_index}, Button.B, Button.START),
+        (
+            {"override_terminate_episode_button_index": Button.X.fallback_button_index},
+            Button.X,
+            Button.BACK,
+        ),
+    ),
+)
+def test_fallback_button_overrides_are_used_for_mapping_reservations(
+    monkeypatch,
+    override_kwargs,
+    now_reserved_button,
+    previously_button,
+):
+    """Ensures fallback overrides replace the default mapping reservations."""
+
+    monkeypatch.setattr(controller, "is_controller", lambda _: False)
+
+    # Ensure that a reserved button can be overridden.
+    scalar_context = JoystickMappingContext(joystick=Joystick(**override_kwargs))
+    scalar_mapping = JoystickControlCfg.ScalarActionButtonMappingCfg(
+        button_positive=now_reserved_button,
+        button_negative=Button.A,
+    )
+    with pytest.raises(ValueError, match="button is reserved"):
+        scalar_mapping.class_type(scalar_mapping, "", scalar_context)
+
+    # Ensure that the previously reserved button is free to reserve.
+    available_context = JoystickMappingContext(joystick=Joystick(**override_kwargs))
+    available_context.joystick.reserve_button(previously_button, available_context.naming_convention)
+
+
+def test_fallback_reserved_events_and_help_use_resolved_indices(
+    mock_manager_based_env_without_actions,
+    monkeypatch,
+):
+    """Ensures fallback event handling and help agree with overridden indices."""
+
+    monkeypatch.setattr(controller, "is_controller", lambda _: False)
+
+    # Override reserved buttons.
+    cfg = JoystickControlCfg(
+        override_close_button_index=42,
+        override_terminate_episode_button_index=43,
+    )
+    control = cfg.class_type(mock_manager_based_env_without_actions, cfg)
+    joystick = control._context.joystick
+
+    # Create mock button-press events.
+    new_close_event = pygame.event.Event(pygame.JOYBUTTONDOWN, button=42)
+    new_terminate_event = pygame.event.Event(pygame.JOYBUTTONDOWN, button=43)
+    no_longer_close_event = pygame.event.Event(
+        pygame.JOYBUTTONDOWN,
+        button=CLOSE_BUTTON.fallback_button_index,
+    )
+
+    # Ensure reserved buttons were overridden.
+    assert joystick.is_close_event(new_close_event)
+    assert joystick.is_terminate_episode_event(new_terminate_event)
+    # Ensure previously reserved button is no longer reserved.
+    assert not joystick.is_close_event(no_longer_close_event)
+    # Ensure overridden buttons will be shown on screen.
+    assert control._get_reserved_info() == [
+        ("Close application", "Button 42"),
+        ("Terminate episode", "Button 43"),
+    ]
 
 
 def test_cannot_map_key_twice():

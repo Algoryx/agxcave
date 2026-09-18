@@ -6,7 +6,7 @@ from typing import TYPE_CHECKING, Literal, Sequence, override
 import numpy as np
 
 from ..control import MappingContext, TeleoperationControl
-from .buttons import CLOSE_BUTTON, RESERVED_BUTTONS, TERMINATE_EPISODE_BUTTON, Button
+from .buttons import CLOSE_BUTTON, TERMINATE_EPISODE_BUTTON, Button
 from .thumbsticks import ThumbstickAxis
 from .triggers import Trigger
 
@@ -28,7 +28,11 @@ class Joystick:
     connected there are no guarantees which one will be used.
     """
 
-    def __init__(self) -> None:
+    def __init__(
+        self,
+        override_close_button_index: int | None = None,
+        override_terminate_episode_button_index: int | None = None,
+    ) -> None:
         # Only import pygame if Joystick is actually used for faster load time and to remove duplicate SDLApplication on
         # MacOS.
         import pygame
@@ -74,6 +78,21 @@ class Joystick:
         if self._is_controller:
             self._controller = controller.Controller(device_index)
 
+        if self._is_controller:
+            self._close_button_index = self._get_button_index(CLOSE_BUTTON)
+            self._terminate_episode_button_index = self._get_button_index(TERMINATE_EPISODE_BUTTON)
+        else:
+            self._close_button_index = (
+                CLOSE_BUTTON.fallback_button_index
+                if override_close_button_index is None
+                else override_close_button_index
+            )
+            self._terminate_episode_button_index = (
+                TERMINATE_EPISODE_BUTTON.fallback_button_index
+                if override_terminate_episode_button_index is None
+                else override_terminate_episode_button_index
+            )
+
         # Ensure device info is up-to-date before initializing mappings.
         pygame.event.pump()
 
@@ -114,7 +133,7 @@ class Joystick:
         button_index = self._get_button_index(button)
         name = button.get_name(naming_convention)
 
-        reserved_button_indices = (self._get_button_index(button) for button in RESERVED_BUTTONS)
+        reserved_button_indices = {self._close_button_index, self._terminate_episode_button_index}
         if button_index in reserved_button_indices:
             raise ValueError(f"Cannot map button {name!r}: button is reserved")
         elif button_index in self._mapped_button_indices:
@@ -166,39 +185,37 @@ class Joystick:
         else:
             return self._joystick.get_button(button.fallback_button_index)
 
-    def is_close_event(self, event: pygame.Event, cfg: JoystickControlCfg):
+    def is_close_event(self, event: pygame.Event):
         """Returns True if the user requested to close the simulation."""
 
         import pygame
 
-        if self._is_controller:
-            down_event = pygame.CONTROLLERBUTTONDOWN
-            button_index = self._get_button_index(CLOSE_BUTTON)
-        else:
-            down_event = pygame.JOYBUTTONDOWN
-            if cfg.override_close_button_index is not None:
-                button_index = cfg.override_close_button_index
-            else:
-                button_index = CLOSE_BUTTON.fallback_button_index
+        down_event = pygame.CONTROLLERBUTTONDOWN if self._is_controller else pygame.JOYBUTTONDOWN
+        return event.type == down_event and event.button == self._close_button_index
 
-        return event.type == down_event and event.button == button_index
-
-    def is_terminate_episode_event(self, event: pygame.Event, cfg: JoystickControlCfg):
+    def is_terminate_episode_event(self, event: pygame.Event):
         """Returns True if the user requested to terminate the episode."""
 
         import pygame
 
-        if self._is_controller:
-            down_event = pygame.CONTROLLERBUTTONDOWN
-            button_index = self._get_button_index(TERMINATE_EPISODE_BUTTON)
-        else:
-            down_event = pygame.JOYBUTTONDOWN
-            if cfg.override_terminate_episode_button_index is not None:
-                button_index = cfg.override_terminate_episode_button_index
-            else:
-                button_index = TERMINATE_EPISODE_BUTTON.fallback_button_index
+        down_event = pygame.CONTROLLERBUTTONDOWN if self._is_controller else pygame.JOYBUTTONDOWN
+        return event.type == down_event and event.button == self._terminate_episode_button_index
 
-        return event.type == down_event and event.button == button_index
+    def get_close_button_name(self, naming_convention: NamingConvention) -> str:
+        """Returns the close button name used in help text."""
+
+        if self._is_controller:
+            return CLOSE_BUTTON.get_name(naming_convention)
+        else:
+            return f"Button {self._close_button_index}"
+
+    def get_terminate_episode_button_name(self, naming_convention: NamingConvention) -> str:
+        """Returns the terminate-episode button name used in help text."""
+
+        if self._is_controller:
+            return TERMINATE_EPISODE_BUTTON.get_name(naming_convention)
+        else:
+            return f"Button {self._terminate_episode_button_index}"
 
     def _get_analog_index(self, axis: ThumbstickAxis | Trigger) -> int:
         if self._is_controller:
@@ -233,7 +250,14 @@ class JoystickControl(TeleoperationControl):
 
     @override
     def _create_context(self) -> JoystickMappingContext:
-        return JoystickMappingContext(naming_convention=self.cfg.joystick_naming_convention)
+        joystick = Joystick(
+            override_close_button_index=self.cfg.override_close_button_index,
+            override_terminate_episode_button_index=self.cfg.override_terminate_episode_button_index,
+        )
+        return JoystickMappingContext(
+            naming_convention=self.cfg.joystick_naming_convention,
+            joystick=joystick,
+        )
 
     @override
     def get_action(self) -> np.ndarray:
@@ -244,9 +268,9 @@ class JoystickControl(TeleoperationControl):
                 self._should_close = True
 
             # Handle reserved mappings.
-            elif self._context.joystick.is_close_event(event, self.cfg):
+            elif self._context.joystick.is_close_event(event):
                 self._should_close = True
-            elif self._context.joystick.is_terminate_episode_event(event, self.cfg):
+            elif self._context.joystick.is_terminate_episode_event(event):
                 self._should_terminate_episode = True
 
         # Remaining mappings are handled by superclass.
@@ -254,7 +278,9 @@ class JoystickControl(TeleoperationControl):
 
     @override
     def _get_reserved_info(self) -> Sequence[tuple[str, str]]:
+        joystick = self._context.joystick
+        naming_convention = self.cfg.joystick_naming_convention
         return [
-            ("Close application", CLOSE_BUTTON.get_name(self.cfg.joystick_naming_convention)),
-            ("Terminate episode", TERMINATE_EPISODE_BUTTON.get_name(self.cfg.joystick_naming_convention)),
+            ("Close application", joystick.get_close_button_name(naming_convention)),
+            ("Terminate episode", joystick.get_terminate_episode_button_name(naming_convention)),
         ]
