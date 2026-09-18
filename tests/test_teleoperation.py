@@ -1,3 +1,5 @@
+import subprocess
+import sys
 from dataclasses import dataclass, fields
 from pathlib import Path
 from typing import cast
@@ -65,6 +67,29 @@ from agxcave.agxtasks.manipulation.lift.config.franka.joint_position_env_cfg imp
     FRANKA_ARM_DEFAULTS,
     FRANKA_ARM_JOINTS,
 )
+
+
+def test_pygame_is_imported_only_when_joystick_is_constructed():
+    """Asserts that pygame is lazily loaded."""
+
+    script = """
+import sys
+
+import agxcave.agxenvs.ui.teleoperation
+
+assert "pygame" not in sys.modules
+
+from agxcave.agxenvs.ui.teleoperation.joystick.control import Joystick
+
+try:
+    Joystick()
+except RuntimeError as exception:
+    assert str(exception) == "Please connect a joystick/gamepad"
+
+assert "pygame" in sys.modules
+"""
+
+    subprocess.run([sys.executable, "-c", script], check=True)
 
 
 @configclass

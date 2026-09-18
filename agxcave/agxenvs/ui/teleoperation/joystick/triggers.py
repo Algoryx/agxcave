@@ -13,16 +13,16 @@ class Trigger(Enum):
     """Triggers using both Xbox and Playstation naming conventions."""
 
     # Xbox
-    LT = auto(), 2
-    RT = auto(), 5
+    LT = auto(), "trigger_left", 2
+    RT = auto(), "trigger_right", 5
 
     # PlayStation
-    L2 = auto(), 2
-    R2 = auto(), 5
+    L2 = auto(), "trigger_left", 2
+    R2 = auto(), "trigger_right", 5
 
-    def __init__(self, _, axis_index: int) -> None:
-        self.controller_value = self._get_controller_value()
-        self.joystick_value = axis_index
+    def __init__(self, _, axis_id: str, fallback_axis_index: int) -> None:
+        self.axis_id = axis_id
+        self.fallback_axis_index = fallback_axis_index
 
     def get_name(self, naming_convention: NamingConvention = "Playstation 5") -> str:
         match naming_convention:
@@ -56,19 +56,3 @@ class Trigger(Enum):
 
             case _:
                 raise ValueError(f"Unknown trigger name {name!r}")
-
-    def _get_controller_value(self) -> int:
-        """Returns constant used by pygame's unified controller API."""
-
-        import pygame
-
-        name = super().name
-
-        match name:
-            case "LT" | "L2":
-                return pygame.CONTROLLER_AXIS_TRIGGERLEFT
-            case "RT" | "R2":
-                return pygame.CONTROLLER_AXIS_TRIGGERRIGHT
-
-            case _:
-                raise ValueError(f"Unknown axis name {name!r}")

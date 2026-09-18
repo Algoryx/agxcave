@@ -14,39 +14,39 @@ class Button(Enum):
     """Button values for both Xbox and Playstation naming contentions."""
 
     # Xbox
-    A = auto(), 0
-    B = auto(), 1
-    X = auto(), 2
-    Y = auto(), 3
-    LB = auto(), 4
-    RB = auto(), 5
-    BACK = auto(), 6  # Xbox 360
-    VIEW = auto(), 6  # Xbox Series X
-    START = auto(), 7  # Xbox 360
-    MENU = auto(), 7  # Xbox Series X
-    XBOX = auto(), 8  # Turns off wireless controller when held
-    LS = auto(), 9
-    RS = auto(), 10
+    A = auto(), "a", 0
+    B = auto(), "b", 1
+    X = auto(), "x", 2
+    Y = auto(), "y", 3
+    LB = auto(), "left_shoulder", 4
+    RB = auto(), "right_shoulder", 5
+    BACK = auto(), "back", 6  # Xbox 360
+    VIEW = auto(), "back", 6  # Xbox Series X
+    START = auto(), "start", 7  # Xbox 360
+    MENU = auto(), "start", 7  # Xbox Series X
+    XBOX = auto(), "guide", 8  # Turns off wireless controller when held
+    LS = auto(), "left_stick", 9
+    RS = auto(), "right_stick", 10
 
     # Playstation
-    CROSS = auto(), 0
-    CIRCLE = auto(), 1
-    TRIANGLE = auto(), 2
-    SQUARE = auto(), 3
-    L1 = auto(), 4
-    R1 = auto(), 5
+    CROSS = auto(), "a", 0
+    CIRCLE = auto(), "b", 1
+    TRIANGLE = auto(), "y", 2
+    SQUARE = auto(), "x", 3
+    L1 = auto(), "left_shoulder", 4
+    R1 = auto(), "right_shoulder", 5
     # L2 = auto(), 6  # Not supported by pygame._sdl2.controller.Controller
     # R2 = auto(), 7  # Not supported by pygame._sdl2.controller.Controller
-    SHARE = auto(), 8  # Playstation 4
-    CREATE = auto(), 8  # Playstation 5
-    OPTIONS = auto(), 9
-    PS = auto(), 10  # Turns off wireless controller when held
-    L3 = auto(), 11
-    R3 = auto(), 12
+    SHARE = auto(), "back", 8  # Playstation 4
+    CREATE = auto(), "back", 8  # Playstation 5
+    OPTIONS = auto(), "start", 9
+    PS = auto(), "guide", 10  # Turns off wireless controller when held
+    L3 = auto(), "left_stick", 11
+    R3 = auto(), "right_stick", 12
 
-    def __init__(self, _, button_index: int) -> None:
-        self.controller_value = self._get_controller_value()
-        self.joystick_value = button_index
+    def __init__(self, _, button_id: str, fallback_button_index: int) -> None:
+        self.button_id = button_id
+        self.fallback_button_index = fallback_button_index
 
     def get_name(self, naming_convention: NamingConvention = "Playstation 5") -> str:
         match naming_convention:
@@ -177,40 +177,6 @@ class Button(Enum):
                 return "L3"
             case "RS" | "R3":
                 return "R3"
-
-            case _:
-                raise ValueError(f"Unknown axis name {name!r}")
-
-    def _get_controller_value(self) -> int:
-        """Returns constant used by pygame's unified controller API."""
-
-        import pygame
-
-        name = super().name
-
-        match name:
-            case "A" | "CROSS":
-                return pygame.CONTROLLER_BUTTON_A
-            case "B" | "CIRCLE":
-                return pygame.CONTROLLER_BUTTON_B
-            case "X" | "SQUARE":
-                return pygame.CONTROLLER_BUTTON_X
-            case "Y" | "TRIANGLE":
-                return pygame.CONTROLLER_BUTTON_Y
-            case "LB" | "L1":
-                return pygame.CONTROLLER_BUTTON_LEFTSHOULDER
-            case "RB" | "R1":
-                return pygame.CONTROLLER_BUTTON_RIGHTSHOULDER
-            case "BACK" | "VIEW" | "SHARE" | "CREATE":
-                return pygame.CONTROLLER_BUTTON_BACK
-            case "START" | "MENU" | "OPTIONS":
-                return pygame.CONTROLLER_BUTTON_START
-            case "XBOX" | "PS":
-                return pygame.CONTROLLER_BUTTON_GUIDE
-            case "LS" | "L3":
-                return pygame.CONTROLLER_BUTTON_LEFTSTICK
-            case "RS" | "R3":
-                return pygame.CONTROLLER_BUTTON_RIGHTSTICK
 
             case _:
                 raise ValueError(f"Unknown axis name {name!r}")

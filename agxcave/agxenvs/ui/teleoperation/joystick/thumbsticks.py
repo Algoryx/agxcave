@@ -13,20 +13,20 @@ class ThumbstickAxis(Enum):
     """Thumbstick axes using both Xbox and Playstation naming conventions."""
 
     # Xbox
-    LS_X = auto(), 0
-    LS_Y = auto(), 1
-    RS_X = auto(), 3
-    RS_Y = auto(), 4
+    LS_X = auto(), "left_x", 0
+    LS_Y = auto(), "left_y", 1
+    RS_X = auto(), "right_x", 3
+    RS_Y = auto(), "right_y", 4
 
     # PlayStation
-    L3_X = auto(), 0
-    L3_Y = auto(), 1
-    R3_X = auto(), 3
-    R3_Y = auto(), 4
+    L3_X = auto(), "left_x", 0
+    L3_Y = auto(), "left_y", 1
+    R3_X = auto(), "right_x", 3
+    R3_Y = auto(), "right_y", 4
 
-    def __init__(self, _, axis_index: int) -> None:
-        self.controller_value = self._get_controller_value()
-        self.joystick_value = axis_index
+    def __init__(self, _, axis_id: str, fallback_axis_index: int) -> None:
+        self.axis_id = axis_id
+        self.fallback_axis_index = fallback_axis_index
 
     def get_name(self, naming_convention: NamingConvention = "Playstation 5") -> str:
         match naming_convention:
@@ -65,26 +65,6 @@ class ThumbstickAxis(Enum):
                 return "R3-x"
             case "RS_Y" | "R3_Y":
                 return "R3-y"
-
-            case _:
-                raise ValueError(f"Unknown axis name {name!r}")
-
-    def _get_controller_value(self) -> int:
-        """Returns constant used by pygame's unified controller API."""
-
-        import pygame
-
-        name = super().name
-
-        match name:
-            case "LS_X" | "L3_X":
-                return pygame.CONTROLLER_AXIS_LEFTX
-            case "LS_Y" | "L3_Y":
-                return pygame.CONTROLLER_AXIS_LEFTY
-            case "RS_X" | "R3_X":
-                return pygame.CONTROLLER_AXIS_RIGHTX
-            case "RS_Y" | "R3_Y":
-                return pygame.CONTROLLER_AXIS_RIGHTY
 
             case _:
                 raise ValueError(f"Unknown axis name {name!r}")
