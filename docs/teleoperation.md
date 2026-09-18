@@ -1,7 +1,7 @@
 # Teleoperation
 Teleoperation is used to override actions with the help of a physical device. Currently keyboard and joystick (gamepad) teleoperation is supported. **NOTE:** If multiple joysticks are connected, only one will be used and it is not possible to specify which one.
 
-**NOTE:** Teleoperation was updated with breaking changes in version 0.1.20. See [Migration](#migration) if you have old teleoperation configs.
+**NOTE:** Teleoperation was updated with breaking changes in version 0.1.20 and 0.1.21. See [Migration](#migration) if you have old teleoperation configs.
 
 Teleoperation is exposed primarily in the form of two types of config classes: _control_ configs and _mapping_ configs. A control config contains multiple mapping configs, with at least one mapping for each action defined in the task.
 
@@ -35,23 +35,31 @@ A scalar action mapping controls an action with a single action dimension, e.g.,
     )
     ```
 - **Joystick**
-    Controlling a scalar can be done in three ways on a joystick, depending on the input type. By default all raw joystick input is in the range [-1.0, 1.0], but common for all three mappings is the option to scale the magnitude of the input.
-    - **Analog**  
-        Analog input, i.e. a thumbstick or trigger, outputs a continuous value depending on the position of the joystick or trigger. The input axis must be specified, but you can also specify if the output should be inverted and a deadzone for the thumbstick.
+    Controlling a scalar can be done in three ways on a joystick, depending on the input type. By default all raw joystick input is in the range [-1.0, 1.0], except for triggers that are [0.0, 1.0], but common for all three mappings is the option to scale the magnitude of the input.
 
-        If the analog input is determined to be a trigger, its input is remapped to the range [0.0, 1.0] before potentially being inverted and scaled. This ensures a trigger in resting position has zero output.
+    - **Thumbstick**  
+        A thumbstick outputs a continuous value depending on the position of the stick. The input axis must be specified, but you can also specify if the output should be inverted and a deadzone to mitigate stick drift.
 
-        **NOTE:** An analog input is recognized as a trigger based on its resting position at initialization. Make sure all triggers are released before starting a teleoperation script.
-
-        **NOTE:** The number of available axes and their numbering can differ depending on device, drivers, operating system, etc. You therefore may need to adjust teleoperation configs based on your needs.
+        **NOTE:** The number of available axes and their ordering can differ depending on the device. You therefore may need to adjust teleoperation configs based on the gamepad you are using.
 
         ```python
-        from agxcave.agxenvs.ui.teleoperation import JoystickControlCfg
+        from agxcave.agxenvs.ui.teleoperation import JoystickControlCfg, ThumbstickAxis
 
-        JoystickControlCfg.ScalarActionAnalogMappingCfg(
-            axis=0,
+        JoystickControlCfg.ScalarActionThumbstickMappingCfg(
+            axis=ThumbstickAxis.L3_X,
             is_inverted=True,
             thumbstick_deadzone=0.1,
+            magnitude=0.5,
+        )
+        ```
+    - **Trigger**  
+        We assume a gamepad only has two triggers, therefore you can only have one of these mappings. One trigger applies a positive contribution [0.0, +1.0] to the output and the other applies a negative contribution [-1.0, 0.0]. Which trigger is positive can be changes and the total output is the sum of both contributions.
+
+        ```python
+        from agxcave.agxenvs.ui.teleoperation import JoystickControlCfg, Trigger
+
+        JoystickControlCfg.ScalarActionTriggerMappingCfg(
+            is_right_positive=False,
             magnitude=0.5,
         )
         ```
@@ -68,7 +76,7 @@ A scalar action mapping controls an action with a single action dimension, e.g.,
     - **Button** 
         Similar to the keyboard mapping, you specify two buttons. The difference is that a button press outputs the full magnitude directly instead of incrementing the output, and pressing both buttons has the same effect of pressing neither. This describes the mapping in "hold" mode. If set to "toggle", the output is instead kept in its last set state after a button is released.
 
-        **NOTE:** The number of available buttons and their numbering can differ depending on device, drivers or operating system. You may need to adjust the teleoperation config for the task you are running. 
+        **NOTE:** The number of available buttons and their numbering can differ depending on device, drivers or operating system. You may need to adjust the teleoperation config for the task you are running. If you need to rebind a reserved button, see [Reserved Inputs](#reserved-inputs)
         ```python
         from agxcave.agxenvs.ui.teleoperation import Button, JoystickControlCfg
 
@@ -106,9 +114,9 @@ A position or pose action use either relative or absolute positions and rotation
     from agxcave.agxenvs.ui.teleoperation import Button, JoystickControlCfg
 
     JoystickControlCfg.PoseActionMappingCfg(
-        x=JoystickControlCfg.ScalarActionAnalogMappingCfg(...),
-        y=JoystickControlCfg.ScalarActionAnalogMappingCfg(...),
-        z=JoystickControlCfg.ScalarActionHatMappingCfg(...),
+        x=JoystickControlCfg.ScalarActionThumbstickMappingCfg(...),
+        y=JoystickControlCfg.ScalarActionThumbstickMappingCfg(...),
+        z=JoystickControlCfg.ScalarActionTriggerMappingCfg(...),
         rot_x=JoystickControlCfg.ScalarActionHatMappingCfg(...),
         rot_y=JoystickControlCfg.ScalarActionButtonMappingCfg(...),
         rot_z=JoystickControlCfg.ScalarActionButtonMappingCfg(...),
@@ -188,7 +196,7 @@ class JoystickTeleoperationCfg:
 Here is part of a joystick teleoperation config for a robot arm with a pose action for the articulation and a joint action for the gripper, together with a slow-motion modifier. The pose mapping is composed of multiple scalar action mappings, in this case two different types: one using a thumbstick with inverted output and a small deadzone and one using a pair of buttons. The buttons are defined using PlayStation terms like _square_ and _circle_, while the selected naming convention is "Xbox Series X". This simply means that error and help messages will show _X_ instead of _Square_, _B_ instead of _Circle_, etc. This example is not complete due to the placeholder `...`.
 
 ```python
-from agxcave.agxenvs.ui.teleoperation import Button, JoystickControlCfg
+from agxcave.agxenvs.ui.teleoperation import Button, JoystickControlCfg, ThumbstickAxis
 from agxcave.agxenvs.utils.configclass import configclass
 
 @configclass
@@ -197,8 +205,8 @@ class JoystickTeleoperationCfg:
         joystick_naming_convention="Xbox Series X",
         action_mappings={
             "arm_action": JoystickControlCfg.PoseActionMappingCfg(
-                x=JoystickControlCfg.ScalarActionAnalogMappingCfg(
-                    axis=1,
+                x=JoystickControlCfg.ScalarActionThumbstickMappingCfg(
+                    axis=ThumbstickAxis.LS_Y,
                     magnitude=0.2,
                     is_inverted=True,
                     thumbstick_deadzone=0.05,
@@ -226,6 +234,8 @@ Reserved input cannot be used in mappings. You can also not reuse the same input
 - close application: **Q** (keyboard) or **Start/Menu/Options**, e.g., `Button.START` (joystick)
 - terminate episode: **T** (keyboard) or **Back/View/Share/Create**, e.g, `Button.BACK` (joystick)
 - toggle teleoperation: **A** (keyboard). Keyboard starts disabled and joystick is always enabled
+
+**NOTE:** If you are using an uncommon gamepad, it is possible that the reserved buttons do not match what is written here. If that is true you can override them in the `JoystickControlCfg`. You can read more in the docstrings for `JoystickControlCfg.override_close_button_index` and `JoystickControlCfg.override_terminate_episode_button_index`.
 
 ## Running Teleoperation
 Teleoperation can be run using a teleoperation agent. We will use the example teleoperation config above for the below example.
@@ -279,8 +289,12 @@ The teleoperation configs were updated in version 0.1.20 with breaking changes. 
     - keys and buttons specified using `Key` and `Button` instead of integers and strings.
 - The utility function `create_env_cfg_with_teleoperation` replaced with a modified version called `add_teleoperation_to_env_cfg`.
 
+The teleoperation configs were updated again in version 0.1.21 with more breaking changes:
+- Split analog mapping into thumbstick and trigger mappings.
+- Buttons and axes must now be specified using an enum instead of an integer
+
 ### Keyboard
-**Old**
+**<0.1.20**
 ```python
 from agxcave.agxenvs.ui.teleop_cfg import KeyboardControlCfg
 from agxcave.agxenvs.utils.configclass import configclass
@@ -305,7 +319,7 @@ class KeyboardTeleoperationCfg:
     )
 ```
 
-**New**
+**\>=0.1.21**
 ```python
 from agxcave.agxenvs.ui.teleoperation import KeyboardControlCfg
 from agxcave.agxenvs.utils.configclass import configclass
@@ -328,7 +342,7 @@ class KeyboardTeleoperationCfg:
 ```
 
 ### Joystick
-**Old**
+**<0.1.20**
 ```python
 from agxcave.agxenvs.ui.teleop_cfg import JoystickControlCfg
 from agxcave.agxenvs.utils.configclass import configclass
@@ -357,9 +371,9 @@ class JoystickTeleoperationCfg:
     )
 ```
 
-**New**
+**\>=0.1.21**
 ```python
-from agxcave.agxenvs.ui.teleoperation import Button, JoystickControlCfg
+from agxcave.agxenvs.ui.teleoperation import Button, JoystickControlCfg, ThumbstickAxis
 from agxcave.agxenvs.utils.configclass import configclass
 
 
@@ -367,8 +381,8 @@ from agxcave.agxenvs.utils.configclass import configclass
 class JoystickTeleoperationCfg:
     joystick_control = JoystickControlCfg(
         action_mappings={
-            "boom_left_hinge_joint": JoystickControlCfg.ScalarActionAnalogMappingCfg(
-                axis=4,
+            "boom_left_hinge_joint": JoystickControlCfg.ScalarActionThumbstickMappingCfg(
+                axis=ThumbstickAxis.RS_Y,
                 magnitude=1.0,
                 thumbstick_deadzone=0.1,
                 is_inverted=True,
@@ -386,7 +400,7 @@ class JoystickTeleoperationCfg:
 ### Utility function
 The new utility function no longer forces both a keyboard and joystick config to be defined.
 
-**Old**
+**<0.1.20**
 ```python
 from agxcave.agxenvs import ManagerBasedEnvCfg
 from agxcave.agxenvs.utils.configclass import configclass
@@ -419,7 +433,7 @@ def create_env_cfg_with_teleoperation(
     )
 ```
 
-**New (keyboard and joystick)**
+**\>=0.1.21 (keyboard and joystick)**
 ```python
 from agxcave.agxenvs import ManagerBasedEnvCfg
 from agxcave.agxenvs.utils.configclass import configclass
@@ -450,7 +464,7 @@ def create_env_cfg_with_teleoperation(
     )
 ```
 
-**New (keyboard only)**
+**\>=0.1.21 (keyboard only)**
 ```python
 from agxcave.agxenvs import ManagerBasedEnvCfg
 from agxcave.agxenvs.utils.configclass import configclass
