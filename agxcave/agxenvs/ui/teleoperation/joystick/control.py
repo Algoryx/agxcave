@@ -47,17 +47,17 @@ class Joystick:
         self._joystick = pygame.joystick.Joystick(device_index)
 
         # Instantiate a Controller if possible to sometimes use instead of Joystick.
-        self.is_controller = controller.is_controller(device_index)
-        if self.is_controller:
+        self._is_controller = controller.is_controller(device_index)
+        if self._is_controller:
             self._controller = controller.Controller(device_index)
 
         # Ensure device info is up-to-date before initializing mappings.
         pygame.event.pump()
 
         # Keep track of already mapped inputs.
-        self._mapped_axes: set[ThumbstickAxis | Trigger] = set()
+        self._mapped_axis_indices: set[int] = set()
         self._mapped_hats: set[Literal["x", "y"]] = set()
-        self._mapped_buttons: set[Button] = set()
+        self._mapped_button_indices: set[int] = set()
 
     def reserve_analog(self, axis: ThumbstickAxis | Trigger, naming_convention: NamingConvention) -> None:
         """Raises error if analog is already in use, either reserved or mapped.
@@ -67,11 +67,12 @@ class Joystick:
         The naming convention is required to format any potential error message.
         """
 
-        if axis in self._mapped_axes:
+        axis_index = axis.controller_value if self._is_controller else axis.joystick_value
+        if axis_index in self._mapped_axis_indices:
             name = axis.get_name(naming_convention)
             raise ValueError(f"Cannot map axis {name!r}: axis is already mapped")
 
-        self._mapped_axes.add(axis)
+        self._mapped_axis_indices.add(axis_index)
 
     def reserve_hat(self, axis: Literal["x", "y"]) -> None:
         """Raises error if hat is already in use, either reserved or mapped."""
@@ -87,18 +88,23 @@ class Joystick:
         The naming convention is required to format any potential error message.
         """
 
+        button_index = button.controller_value if self._is_controller else button.joystick_value
         name = button.get_name(naming_convention)
-        if button in RESERVED_BUTTONS:
+
+        reserved_button_indices = (
+            button.controller_value if self._is_controller else button.joystick_value for button in RESERVED_BUTTONS
+        )
+        if button_index in reserved_button_indices:
             raise ValueError(f"Cannot map button {name!r}: button is reserved")
-        elif button in self._mapped_buttons:
+        elif button_index in self._mapped_button_indices:
             raise ValueError(f"Cannot map button {name!r}: button is already mapped")
 
-        self._mapped_buttons.add(button)
+        self._mapped_button_indices.add(button_index)
 
     def read_thumbstick(self, axis: ThumbstickAxis) -> float:
         """Returns the state of the thumbstick axis."""
 
-        if self.is_controller:
+        if self._is_controller:
             value = self._controller.get_axis(axis.controller_value)
             # Remap 16-bit signed integer to [-1.0, 1.0]
             limits = np.iinfo(np.int16)
@@ -110,7 +116,7 @@ class Joystick:
     def read_trigger(self, axis: Trigger) -> float:
         """Returns the state of the trigger axis."""
 
-        if self.is_controller:
+        if self._is_controller:
             value = self._controller.get_axis(axis.controller_value)
             # Remap positive 16-bit signed integer to [0.0, 1.0]
             limits = np.iinfo(np.int16)
@@ -134,7 +140,7 @@ class Joystick:
     def read_button(self, button: Button) -> bool:
         """Returns the state of the button."""
 
-        if self.is_controller:
+        if self._is_controller:
             return self._controller.get_button(button.controller_value)
         else:
             return self._joystick.get_button(button.joystick_value)
@@ -144,7 +150,7 @@ class Joystick:
 
         import pygame
 
-        if self.is_controller:
+        if self._is_controller:
             down_event = pygame.CONTROLLERBUTTONDOWN
             button_index = CLOSE_BUTTON.controller_value
         else:
@@ -161,7 +167,7 @@ class Joystick:
 
         import pygame
 
-        if self.is_controller:
+        if self._is_controller:
             down_event = pygame.CONTROLLERBUTTONDOWN
             button_index = TERMINATE_EPISODE_BUTTON.controller_value
         else:

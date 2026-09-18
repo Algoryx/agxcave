@@ -44,7 +44,7 @@ class Button(Enum):
     L3 = auto(), 11
     R3 = auto(), 12
 
-    def __init__(self, _, button_index) -> None:
+    def __init__(self, _, button_index: int) -> None:
         self.controller_value = self._get_controller_value()
         self.joystick_value = button_index
 

@@ -39,6 +39,7 @@ from agxcave.agxenvs.ui.teleoperation import (
     KeyboardControlCfg,
     TeleoperationControlCfg,
     ThumbstickAxis,
+    Trigger,
 )
 from agxcave.agxenvs.ui.teleoperation.joystick.buttons import RESERVED_BUTTONS
 from agxcave.agxenvs.ui.teleoperation.joystick.control import JoystickMappingContext
@@ -890,6 +891,20 @@ def test_cannot_map_reserved_buttons(reserved_button):
         modifier_mapping.class_type(modifier_mapping, "", JoystickMappingContext())
 
 
+@pytest.mark.parametrize(
+    "reserved_button",
+    (Button.VIEW, Button.SHARE, Button.CREATE, Button.MENU, Button.OPTIONS),
+)
+def test_cannot_map_reserved_button_synonyms_with_controller(reserved_button):
+    """Ensures every controller synonym of a reserved button is reserved."""
+
+    context = JoystickMappingContext()
+    context.joystick._is_controller = True
+
+    with pytest.raises(ValueError, match="button is reserved"):
+        context.joystick.reserve_button(reserved_button, context.naming_convention)
+
+
 def test_cannot_map_key_twice():
     """Ensures keys are only mapped once."""
 
@@ -945,6 +960,25 @@ def test_cannot_map_axis_twice():
         mapping_2_cfg.class_type(mapping_2_cfg, "", context)
 
 
+@pytest.mark.parametrize(
+    ("axis", "axis_synonym"),
+    (
+        (ThumbstickAxis.LS_X, ThumbstickAxis.L3_X),
+        (ThumbstickAxis.RS_Y, ThumbstickAxis.R3_Y),
+        (Trigger.LT, Trigger.L2),
+        (Trigger.RT, Trigger.R2),
+    ),
+)
+def test_cannot_map_cross_convention_axis_synonyms(axis, axis_synonym):
+    """Ensures cross-convention names cannot map the same physical axis."""
+
+    context = JoystickMappingContext()
+    context.joystick.reserve_analog(axis, context.naming_convention)
+
+    with pytest.raises(ValueError, match="axis is already mapped"):
+        context.joystick.reserve_analog(axis_synonym, context.naming_convention)
+
+
 def test_cannot_map_hat_twice():
     """Ensures hats are only mapped once."""
 
@@ -998,6 +1032,31 @@ def test_cannot_map_button_twice():
     mapping_3a_cfg.class_type(mapping_3a_cfg, "", context_3)
     with pytest.raises(ValueError, match="button is already mapped"):
         mapping_3b_cfg.class_type(mapping_3b_cfg, "", context_3)
+
+
+@pytest.mark.parametrize(
+    ("button", "button_synonym"),
+    (
+        (Button.A, Button.CROSS),
+        (Button.B, Button.CIRCLE),
+        (Button.X, Button.SQUARE),
+        (Button.Y, Button.TRIANGLE),
+        (Button.LB, Button.L1),
+        (Button.RB, Button.R1),
+        (Button.XBOX, Button.PS),
+        (Button.LS, Button.L3),
+        (Button.RS, Button.R3),
+    ),
+)
+def test_cannot_map_cross_convention_button_synonyms(button, button_synonym):
+    """Ensures cross-convention names cannot map the same physical button."""
+
+    context = JoystickMappingContext()
+    context.joystick._is_controller = True
+    context.joystick.reserve_button(button, context.naming_convention)
+
+    with pytest.raises(ValueError, match="button is already mapped"):
+        context.joystick.reserve_button(button_synonym, context.naming_convention)
 
 
 def test_toggle_button_is_latching(mock_manager_based_env_with_single_action, monkeypatch):
