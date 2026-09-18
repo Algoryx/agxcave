@@ -3,6 +3,7 @@
   - Add `PileCfg` and `Pile` for spawning and resetting sampled rigid-body piles, including local-frame pose sampling and optional position bounds.
   - Rename the wood-log-specific `Pile` implementation to `LogPile`; retain the old import as a compatibility alias.
   - Fix AGX test fixtures leaking process-global simulation and application state between tests.
+  - Support training on Python 3.14 by disabling lerobot[groot,hilserl] for python 3.14 which is not compatible in latest version 0.6.1
 
 0.1.20:
   - Add LeRobot integration for imitation-learning workflows, including replay and updated dataset collection, and synchronous or asynchronous policy inference.
