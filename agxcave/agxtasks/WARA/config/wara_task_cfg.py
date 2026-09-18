@@ -589,6 +589,18 @@ class EventsCfg:
         },
     )
 
+    randomize_part_a_mass = EventTermCfg(
+        func=mdp.randomize_rigid_body_mass,
+        mode="reset",
+        params={"asset_cfg": SceneEntityCfg("part_a"), "mass_range": (0.001, 0.05)},
+    )
+
+    randomize_part_b_collection_mass = EventTermCfg(
+        func=mdp.randomize_rigid_body_mass,
+        mode="reset",
+        params={"asset_cfg": SceneEntityCfg("part_b_collection"), "mass_range": (0.05, 0.2)},
+    )
+
 
 @configclass
 class TerminationsCfg:
