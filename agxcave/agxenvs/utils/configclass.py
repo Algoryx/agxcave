@@ -213,7 +213,10 @@ def _add_annotation_types(cls):
         if base is object:
             continue
         # get base class annotations
-        ann = base.__dict__.get("__annotations__", {})
+        # Python 3.14 stores annotations lazily, so ``__annotations__`` may not exist in the class dictionary until it
+        # is accessed.  Using ``inspect.get_annotations`` supports both eager and lazy storage and, unlike normal
+        # attribute lookup, does not include inherited entries.
+        ann = inspect.get_annotations(base, eval_str=False)
         # directly add all annotations from base class
         hints.update(ann)
         # iterate over base class members
@@ -244,9 +247,6 @@ def _add_annotation_types(cls):
                 # since Python 3.10, type hints are stored as strings
                 hints[key] = f"type[{value.__name__}]"
 
-    # Note: Do not change this line. `cls.__dict__.get("__annotations__", {})` is different from
-    #   `cls.__annotations__` because of inheritance.
-    cls.__annotations__ = cls.__dict__.get("__annotations__", {})
     cls.__annotations__ = hints
 
 
@@ -323,7 +323,7 @@ def _process_mutable_types(cls):
     """
     # note: Need to set this up in the same order as annotations. Otherwise, it
     #   complains about missing positional arguments.
-    ann = cls.__dict__.get("__annotations__", {})
+    ann = inspect.get_annotations(cls, eval_str=False)
 
     # iterate over all class members and store them in a dictionary
     class_members = {}

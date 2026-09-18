@@ -7,12 +7,14 @@
 
 import collections.abc
 import hashlib
+import inspect
 import json
 import sys
 import types
-import torch
 from collections.abc import Iterable, Mapping
 from typing import Any, Union, get_args, get_origin
+
+import torch
 
 from .array import TENSOR_TYPE_CONVERSIONS, TENSOR_TYPES
 from .string import callable_to_string, string_to_callable, string_to_slice
@@ -167,7 +169,7 @@ def _field_allows_mapping_value(obj: object, key: str) -> bool:
         return True
 
     for cls in obj.__class__.__mro__:
-        annotations = cls.__dict__.get("__annotations__", {})
+        annotations = inspect.get_annotations(cls, eval_str=False)
         if key not in annotations:
             continue
         annotation = _resolve_field_annotation(cls, annotations[key])
