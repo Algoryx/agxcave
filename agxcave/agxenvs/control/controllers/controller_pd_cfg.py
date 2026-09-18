@@ -18,6 +18,17 @@ class ImplicitJointControllerCfg(JointControllerBaseCfg):
     class_type: type = controller_pd.ImplicitJointController
     locked_at_zero_speed: bool = False
 
+    velocity_limit: float | None = None
+    """Positive float indicating the max allowed speed in the joints.
+    If None, no limit is applied."""
+
+    velocity_limit_stiffness: float | None = None
+    """Stiffness of constraint enforcing the velocity limit.
+
+    If None, the stiffness is AGX default.
+    If the controller is velocity based, the stiffness will be be the same as the actuator constraint.
+    """
+
 
 @configclass
 class DelayedImplicitJointControllerCfg(ImplicitJointControllerCfg):

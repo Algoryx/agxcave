@@ -68,14 +68,51 @@ class ImplicitJointController(JointControllerBase):
         if cfg.locked_at_zero_speed:
             self.joint.actuator_locked_at_zero_speed = True
 
+        if (
+            cfg.velocity_limit is not None
+            and cfg.velocity_limit_stiffness is not None
+            and not self.joint.has_motor_actuator
+        ):
+            self.joint.constraints.main.getMotor1D().setCompliance(1 / cfg.velocity_limit_stiffness)
+
+    def _enforce_velocity_limit(self):
+        if self.cfg.velocity_limit is None:
+            return
+
+        if abs(self.joint.velocity) >= self.cfg.velocity_limit:
+            sign = 1 if self.joint.velocity >= 0.0 else -1
+            target_speed = sign * self.cfg.velocity_limit / (self.joint.affine.scale * self.joint.control_sign)
+
+            motor1D = self.joint.constraints.main.getMotor1D()
+            motor1D.setEnable(True)
+            motor1D.setSpeed(target_speed)
+            return
+
+        self.joint.constraints.main.getMotor1D().setEnable(False)
+        return
+
+    def _clip_to_velocity_limit(self):
+        target = self._control_target()
+        if self.cfg.velocity_limit is None or target.velocity is None:
+            return
+        if abs(target.velocity) >= self.cfg.velocity_limit:
+            sign = 1 if target.velocity >= 0.0 else -1
+            target.velocity = sign * self.cfg.velocity_limit
+
+    def _control_target(self) -> JointState:
+        return self.target
+
     def compute(self) -> float:
-        target = self.target
+        target = self._control_target()
 
         if target.position is not None:
+            self._enforce_velocity_limit()
             return self.joint.affine.inv_map(target.position)
         if target.velocity is not None:
+            self._clip_to_velocity_limit()
             return target.velocity * self.joint.control_sign
         if target.effort is not None:
+            self._enforce_velocity_limit()
             return target.effort * self.joint.control_sign
 
         raise ValueError("JointState has no position, velocity, or effort")
@@ -122,16 +159,5 @@ class DelayedImplicitJointController(ImplicitJointController):
         for _ in range(self.cfg.max_delay + 1):
             self._target_history.append(initial_target)
 
-    def compute(self) -> float:
-        delayed_target = self._target_history[-1 - self._delay_steps]
-
-        if delayed_target.position is not None:
-            return self.joint.affine.inv_map(delayed_target.position)
-
-        if delayed_target.velocity is not None:
-            return delayed_target.velocity * self.joint.control_sign
-
-        if delayed_target.effort is not None:
-            return delayed_target.effort * self.joint.control_sign
-
-        raise ValueError("JointState has no position, velocity, or effort")
+    def _control_target(self) -> JointState:
+        return self._target_history[-1 - self._delay_steps]
