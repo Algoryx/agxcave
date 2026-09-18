@@ -67,7 +67,7 @@ def make_gofa_with_gripper_cfg(
     end_body: str,
     ee_frame_name: str,
     tool_default_position: float,
-    joint_velocity_limits: Sequence[float | None] = [None] * 6,
+    joint_velocity_limits: Sequence[float | None] = (None,) * 6,
     tool_velocity_limit: float | None = None,
 ) -> ArticulationCfg:
     return ArticulationCfg(
