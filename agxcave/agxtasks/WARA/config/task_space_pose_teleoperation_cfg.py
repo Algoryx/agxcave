@@ -5,7 +5,7 @@ This may need to be reconfigured for your specific controller and system."""
 
 from agxcave.agxenvs import ManagerBasedEnvCfg
 from agxcave.agxenvs.assets.GoFa.gofa import GOFA_12_SCHUNK_EGU_60_CFG
-from agxcave.agxenvs.ui.teleoperation import Button, JoystickControlCfg, Key, KeyboardControlCfg
+from agxcave.agxenvs.ui.teleoperation import Button, JoystickControlCfg, Key, KeyboardControlCfg, ThumbstickAxis
 from agxcave.agxenvs.utils.configclass import configclass
 from agxcave.agxenvs.utils.teleoperation_utils import add_teleoperation_to_env_cfg
 
@@ -83,32 +83,30 @@ class JoystickTeleoperationCfg:
     joystick_control = JoystickControlCfg(
         action_mappings={
             "arm_action": JoystickControlCfg.PoseActionMappingCfg(
-                x=JoystickControlCfg.ScalarActionAnalogMappingCfg(
-                    axis=1,
+                x=JoystickControlCfg.ScalarActionThumbstickMappingCfg(
+                    axis=ThumbstickAxis.L3_Y,
                     magnitude=0.2,
                     is_inverted=True,
                 ),
-                y=JoystickControlCfg.ScalarActionAnalogMappingCfg(
-                    axis=0,
+                y=JoystickControlCfg.ScalarActionThumbstickMappingCfg(
+                    axis=ThumbstickAxis.L3_X,
                     magnitude=0.2,
                     is_inverted=True,
                 ),
-                z=JoystickControlCfg.ScalarActionButtonMappingCfg(
-                    button_positive=Button.L1,
-                    button_negative=Button.L2,
+                z=JoystickControlCfg.ScalarActionTriggerMappingCfg(
                     magnitude=0.2,
                 ),
-                rot_x=JoystickControlCfg.ScalarActionAnalogMappingCfg(
-                    axis=4,
+                rot_x=JoystickControlCfg.ScalarActionThumbstickMappingCfg(
+                    axis=ThumbstickAxis.R3_Y,
                     magnitude=0.5,
                 ),
-                rot_y=JoystickControlCfg.ScalarActionAnalogMappingCfg(
-                    axis=3,
+                rot_y=JoystickControlCfg.ScalarActionThumbstickMappingCfg(
+                    axis=ThumbstickAxis.R3_X,
                     magnitude=1.0,
                 ),
                 rot_z=JoystickControlCfg.ScalarActionButtonMappingCfg(
-                    button_positive=Button.R1,
-                    button_negative=Button.R2,
+                    button_positive=Button.L1,
+                    button_negative=Button.R1,
                     magnitude=0.5,
                 ),
             ),
