@@ -2,8 +2,6 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, Sequence, override
 
-import numpy as np
-
 
 from ..mapping import PoseActionMapping, PositionActionMapping, ScalarActionMapping, ScaleModifierMapping
 from .triggers import Trigger

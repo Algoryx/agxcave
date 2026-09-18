@@ -122,7 +122,6 @@ class Joystick:
             value = (value + 1.0) / 2
             return value
 
-
     def read_hat(self, axis: Literal["x", "y"]) -> float:
         """Returns the state of the hat axis."""
 
@@ -140,7 +139,7 @@ class Joystick:
         else:
             return self._joystick.get_button(button.joystick_value)
 
-    def is_close_event(self, event: pygame.Event):
+    def is_close_event(self, event: pygame.Event, cfg: JoystickControlCfg):
         """Returns True if the user requested to close the simulation."""
 
         import pygame
@@ -150,11 +149,14 @@ class Joystick:
             button_index = CLOSE_BUTTON.controller_value
         else:
             down_event = pygame.JOYBUTTONDOWN
-            button_index = CLOSE_BUTTON.joystick_value
+            if cfg.override_close_button_index is not None:
+                button_index = cfg.override_close_button_index
+            else:
+                button_index = CLOSE_BUTTON.joystick_value
 
         return event.type == down_event and event.button == button_index
 
-    def is_terminate_episode_event(self, event: pygame.Event):
+    def is_terminate_episode_event(self, event: pygame.Event, cfg: JoystickControlCfg):
         """Returns True if the user requested to terminate the episode."""
 
         import pygame
@@ -164,7 +166,10 @@ class Joystick:
             button_index = TERMINATE_EPISODE_BUTTON.controller_value
         else:
             down_event = pygame.JOYBUTTONDOWN
-            button_index = TERMINATE_EPISODE_BUTTON.joystick_value
+            if cfg.override_terminate_episode_button_index is not None:
+                button_index = cfg.override_terminate_episode_button_index
+            else:
+                button_index = TERMINATE_EPISODE_BUTTON.joystick_value
 
         return event.type == down_event and event.button == button_index
 
@@ -200,9 +205,9 @@ class JoystickControl(TeleoperationControl):
                 self._should_close = True
 
             # Handle reserved mappings.
-            elif self._context.joystick.is_close_event(event):
+            elif self._context.joystick.is_close_event(event, self.cfg):
                 self._should_close = True
-            elif self._context.joystick.is_terminate_episode_event(event):
+            elif self._context.joystick.is_terminate_episode_event(event, self.cfg):
                 self._should_terminate_episode = True
 
         # Remaining mappings are handled by superclass.
