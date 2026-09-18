@@ -6,8 +6,9 @@ from typing import TYPE_CHECKING, Literal, Sequence, override
 import numpy as np
 
 from ..control import MappingContext, TeleoperationControl
-from .axes import AnalogAxis
 from .buttons import CLOSE_BUTTON, RESERVED_BUTTONS, TERMINATE_EPISODE_BUTTON, Button
+from .thumbsticks import ThumbstickAxis
+from .triggers import Trigger
 
 if TYPE_CHECKING:
     import pygame
@@ -54,12 +55,14 @@ class Joystick:
         pygame.event.pump()
 
         # Keep track of already mapped inputs.
-        self._mapped_axes: set[AnalogAxis] = set()
+        self._mapped_axes: set[ThumbstickAxis | Trigger] = set()
         self._mapped_hats: set[Literal["x", "y"]] = set()
         self._mapped_buttons: set[Button] = set()
 
-    def reserve_axis(self, axis: AnalogAxis, naming_convention: NamingConvention) -> None:
-        """Raises error if axis is already in use, either reserved or mapped.
+    def reserve_analog(self, axis: ThumbstickAxis | Trigger, naming_convention: NamingConvention) -> None:
+        """Raises error if analog is already in use, either reserved or mapped.
+
+        An analog input is either a thumbstick or a trigger.
 
         The naming convention is required to format any potential error message.
         """
@@ -92,24 +95,36 @@ class Joystick:
 
         self._mapped_buttons.add(button)
 
-    def read_analog_axis(self, axis: AnalogAxis) -> float:
-        """Returns the state of the analog axis."""
-
-        from pygame._sdl2 import controller
+    def read_thumbstick(self, axis: ThumbstickAxis) -> float:
+        """Returns the state of the thumbstick axis."""
 
         if self.is_controller:
             value = self._controller.get_axis(axis.controller_value)
-            # Normalize 16-bit signed integer to [-1.0, 1.0]
+            # Remap 16-bit signed integer to [-1.0, 1.0]
             limits = np.iinfo(np.int16)
             value /= limits.max if value >= 0 else -limits.min
             return value
         else:
             return self._joystick.get_axis(axis.joystick_value)
 
-    def read_hat_axis(self, axis: Literal["x", "y"]) -> float:
-        """Returns the state of the hat axis."""
+    def read_trigger(self, axis: Trigger) -> float:
+        """Returns the state of the trigger axis."""
 
-        from pygame._sdl2 import controller
+        if self.is_controller:
+            value = self._controller.get_axis(axis.controller_value)
+            # Remap positive 16-bit signed integer to [0.0, 1.0]
+            limits = np.iinfo(np.int16)
+            value /= limits.max
+            return value
+        else:
+            value = self._joystick.get_axis(axis.joystick_value)
+            # Remap [-1.0, 1.0] to [0.0, 1.0]
+            value = (value + 1.0) / 2
+            return value
+
+
+    def read_hat(self, axis: Literal["x", "y"]) -> float:
+        """Returns the state of the hat axis."""
 
         # Only one hat is supported.
         hat_index = 0
@@ -119,8 +134,6 @@ class Joystick:
 
     def read_button(self, button: Button) -> bool:
         """Returns the state of the button."""
-
-        from pygame._sdl2 import controller
 
         if self.is_controller:
             return self._controller.get_button(button.controller_value)
@@ -154,8 +167,6 @@ class Joystick:
             button_index = TERMINATE_EPISODE_BUTTON.joystick_value
 
         return event.type == down_event and event.button == button_index
-
-
 
 
 @dataclass

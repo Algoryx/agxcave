@@ -4,6 +4,10 @@
   - Rename the wood-log-specific `Pile` implementation to `LogPile`; retain the old import as a compatibility alias.
   - Fix AGX test fixtures leaking process-global simulation and application state between tests.
   - Support training on Python 3.14 by disabling lerobot[groot,hilserl] for python 3.14 which is not compatible in latest version 0.6.1
+  - Breaking changes: Modify joystick teleoperation API
+    - Replace button and axes integers with enums
+    - Replaced use of `pygame.joystick` with `pygame._sdl2.controller` for unified device syntax, with `pygame.joystick` used as a fallback.
+    - Split analog mapping into thumbstick and trigger mappings. Change some teleoperation configs to use a trigger mapping.
 
 0.1.20:
   - Add LeRobot integration for imitation-learning workflows, including replay and updated dataset collection, and synchronous or asynchronous policy inference.

@@ -35,8 +35,8 @@ class Button(Enum):
     SQUARE = auto(), 3
     L1 = auto(), 4
     R1 = auto(), 5
-    #L2 = auto(), 6  # Not supported by pygame._sdl2.controller.Controller
-    #R2 = auto(), 7  # Not supported by pygame._sdl2.controller.Controller
+    # L2 = auto(), 6  # Not supported by pygame._sdl2.controller.Controller
+    # R2 = auto(), 7  # Not supported by pygame._sdl2.controller.Controller
     SHARE = auto(), 8  # Playstation 4
     CREATE = auto(), 8  # Playstation 5
     OPTIONS = auto(), 9

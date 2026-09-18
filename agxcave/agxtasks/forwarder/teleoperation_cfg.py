@@ -1,6 +1,6 @@
 from agxcave.agxenvs.manager_based_env_cfg import ManagerBasedEnvCfg
 from agxcave.agxenvs.utils.configclass import configclass
-from agxcave.agxenvs.ui.teleoperation import AnalogAxis, Button, JoystickControlCfg, Key, KeyboardControlCfg
+from agxcave.agxenvs.ui.teleoperation import Button, JoystickControlCfg, Key, KeyboardControlCfg, ThumbstickAxis
 from agxcave.agxenvs.utils.teleoperation_utils import add_teleoperation_to_env_cfg
 
 
@@ -74,14 +74,13 @@ class JoystickTeleoperationCfg:
         action_mappings={
             # base
             # TODO: Create mapping for pair of triggers.
-            "speed": JoystickControlCfg.ScalarActionAnalogMappingCfg(
-                axis=AnalogAxis.L3_Y,
+            "speed": JoystickControlCfg.ScalarActionTriggerMappingCfg(
                 magnitude=2.0,
             ),
-            "steering": JoystickControlCfg.ScalarActionAnalogMappingCfg(
-                axis=AnalogAxis.L3_X,
+            "steering": JoystickControlCfg.ScalarActionThumbstickMappingCfg(
+                axis=ThumbstickAxis.L3_X,
                 magnitude=0.5,
-                thumbstick_deadzone=0.1,
+                deadzone=0.1,
                 is_inverted=True,
             ),
             # crane
@@ -89,16 +88,16 @@ class JoystickTeleoperationCfg:
                 axis="x",
                 magnitude=0.5,
             ),
-            "boom_prismatic_joint": JoystickControlCfg.ScalarActionAnalogMappingCfg(
-                axis=AnalogAxis.R3_Y,
+            "boom_prismatic_joint": JoystickControlCfg.ScalarActionThumbstickMappingCfg(
+                axis=ThumbstickAxis.R3_Y,
                 magnitude=0.5,
-                thumbstick_deadzone=0.1,
+                deadzone=0.1,
                 is_inverted=True,
             ),
-            "stick_prismatic_joint": JoystickControlCfg.ScalarActionAnalogMappingCfg(
-                axis=AnalogAxis.R3_X,
+            "stick_prismatic_joint": JoystickControlCfg.ScalarActionThumbstickMappingCfg(
+                axis=ThumbstickAxis.R3_X,
                 magnitude=1.0,
-                thumbstick_deadzone=0.1,
+                deadzone=0.1,
                 is_inverted=True,
             ),
             "extension_prismatic_joint": JoystickControlCfg.ScalarActionButtonMappingCfg(

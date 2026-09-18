@@ -6,21 +6,23 @@ import numpy as np
 
 
 from ..mapping import PoseActionMapping, PositionActionMapping, ScalarActionMapping, ScaleModifierMapping
+from .triggers import Trigger
 
 if TYPE_CHECKING:
     from .control import JoystickMappingContext
     from .mapping_cfg import (
-        JoystickScalarActionAnalogMappingCfg,
         JoystickScalarActionButtonMappingCfg,
         JoystickScalarActionHatMappingCfg,
+        JoystickScalarActionThumbstickMappingCfg,
+        JoystickScalarActionTriggerMappingCfg,
         JoystickScaleModifierMappingCfg,
     )
 
 
-class JoystickScalarActionAnalogMapping(ScalarActionMapping):
-    """Class for mapping a thumbstick axis or trigger to a scalar action."""
+class JoystickScalarActionThumbstickMapping(ScalarActionMapping):
+    """Class for mapping a thumbstick axis to a scalar action."""
 
-    cfg: JoystickScalarActionAnalogMappingCfg
+    cfg: JoystickScalarActionThumbstickMappingCfg
     _context: JoystickMappingContext
 
     @override
@@ -28,11 +30,7 @@ class JoystickScalarActionAnalogMapping(ScalarActionMapping):
         super()._initialize_impl()
 
         # Ensure axis is not already in use.
-        self._context.joystick.reserve_axis(self.cfg.axis, self._context.naming_convention)
-
-        # TODO: Remove this when there is a dedicated trigger mapping.
-        # XXX: Identify trigger by resting position. Assumes trigger is not held on start.
-        self._is_trigger = self._context.joystick.read_analog_axis(self.cfg.axis) < -0.9
+        self._context.joystick.reserve_analog(self.cfg.axis, self._context.naming_convention)
 
     @override
     def reset(self) -> None:
@@ -41,15 +39,11 @@ class JoystickScalarActionAnalogMapping(ScalarActionMapping):
     @property
     @override
     def values(self) -> Sequence[float]:
-        value_unscaled = self._context.joystick.read_analog_axis(self.cfg.axis)
+        value_unscaled = self._context.joystick.read_thumbstick(self.cfg.axis)
 
-        if self._is_trigger:
-            # Triggers range from -1.0 unpressed to 1.0 pressed. Remap to range [0.0, 1.0].
-            value_unscaled = np.interp(value_unscaled, [-1.0, 1.0], [0.0, 1.0])
-        else:
-            # Thumbsticks don't always return to zero when released. Ignore too small deviations.
-            if abs(value_unscaled) < self.cfg.thumbstick_deadzone:
-                value_unscaled = 0.0
+        # Thumbsticks don't always return to zero when released, i.e. strick drift. We therefore clamp small deviations.
+        if abs(value_unscaled) < self.cfg.deadzone:
+            value_unscaled = 0.0
 
         direction = -1.0 if self.cfg.is_inverted else +1.0
         value_scaled = float(value_unscaled * direction * self.cfg.magnitude * self._context.scaling)
@@ -58,7 +52,52 @@ class JoystickScalarActionAnalogMapping(ScalarActionMapping):
     @property
     @override
     def info(self) -> str:
-        return f"Analog {self.cfg.axis}"
+        return self.cfg.axis.get_name(self._context.naming_convention)
+
+
+class JoystickScalarActionTriggerMapping(ScalarActionMapping):
+    """Class for mapping a trigger to a scalar action."""
+
+    cfg: JoystickScalarActionTriggerMappingCfg
+    _context: JoystickMappingContext
+
+    @override
+    def _initialize_impl(self) -> None:
+        super()._initialize_impl()
+
+        # There are only two triggers on a simple gamepad.
+        if self.cfg.is_right_positive:
+            self.trigger_positive = Trigger.RT
+            self.trigger_negative = Trigger.LT
+        else:
+            self.trigger_positive = Trigger.LT
+            self.trigger_negative = Trigger.RT
+
+        # Ensure triggers are not already in use.
+        self._context.joystick.reserve_analog(self.trigger_positive, self._context.naming_convention)
+        self._context.joystick.reserve_analog(self.trigger_negative, self._context.naming_convention)
+
+    @override
+    def reset(self) -> None:
+        return
+
+    @property
+    @override
+    def values(self) -> Sequence[float]:
+        positive_value_unscaled = self._context.joystick.read_trigger(self.trigger_positive)
+        negative_value_unscaled = self._context.joystick.read_trigger(self.trigger_negative)
+
+        # Combine into a single output.
+        value_unscaled = positive_value_unscaled - negative_value_unscaled
+        value_scaled = float(value_unscaled * self.cfg.magnitude * self._context.scaling)
+        return (value_scaled,)
+
+    @property
+    @override
+    def info(self) -> str:
+        positive_name = self.trigger_positive.get_name(self._context.naming_convention)
+        negative_name = self.trigger_negative.get_name(self._context.naming_convention)
+        return f"{negative_name}/{positive_name}"
 
 
 class JoystickScalarActionHatMapping(ScalarActionMapping):
@@ -80,14 +119,14 @@ class JoystickScalarActionHatMapping(ScalarActionMapping):
     @property
     @override
     def values(self) -> Sequence[float]:
-        value_unscaled = self._context.joystick.read_hat_axis(self.cfg.axis)
+        value_unscaled = self._context.joystick.read_hat(self.cfg.axis)
         value_scaled = float(value_unscaled * self.cfg.magnitude * self._context.scaling)
         return (value_scaled,)
 
     @property
     @override
     def info(self) -> str:
-        return f"D-Pad {self.cfg.axis}"
+        return f"D-Pad-{self.cfg.axis}"
 
 
 class JoystickScalarActionButtonMapping(ScalarActionMapping):
@@ -153,7 +192,7 @@ class JoystickScalarActionButtonMapping(ScalarActionMapping):
     def info(self) -> str:
         positive_name = self.cfg.button_positive.get_name(self._context.naming_convention)
         negative_name = self.cfg.button_negative.get_name(self._context.naming_convention)
-        return f"{positive_name}/{negative_name}"
+        return f"{negative_name}/{positive_name}"
 
 
 class JoystickPositionActionMapping(PositionActionMapping):

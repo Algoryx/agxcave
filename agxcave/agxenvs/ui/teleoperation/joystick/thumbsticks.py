@@ -9,26 +9,22 @@ if TYPE_CHECKING:
     from .control_cfg import NamingConvention
 
 
-class AnalogAxis(Enum):
-    """Analog axes using both Xbox and Playstation naming conventions."""
+class ThumbstickAxis(Enum):
+    """Thumbstick axes using both Xbox and Playstation naming conventions."""
 
     # Xbox
     LS_X = auto(), 0
     LS_Y = auto(), 1
     RS_X = auto(), 3
     RS_Y = auto(), 4
-    LT = auto(), 2
-    RT = auto(), 5
 
     # PlayStation
     L3_X = auto(), 0
     L3_Y = auto(), 1
     R3_X = auto(), 3
     R3_Y = auto(), 4
-    L2 = auto(), 2
-    R2 = auto(), 5
 
-    def __init__(self, _ ,axis_index: int) -> None:
+    def __init__(self, _, axis_index: int) -> None:
         self.controller_value = self._get_controller_value()
         self.joystick_value = axis_index
 
@@ -54,10 +50,6 @@ class AnalogAxis(Enum):
                 return "RS-x"
             case "RS_Y" | "R3_Y":
                 return "RS-y"
-            case "LT" | "L2":
-                return "LT"
-            case "RT" | "R2":
-                return "RT"
 
             case _:
                 raise ValueError(f"Unknown axis name {name!r}")
@@ -73,10 +65,6 @@ class AnalogAxis(Enum):
                 return "R3-x"
             case "RS_Y" | "R3_Y":
                 return "R3-y"
-            case "LT" | "L2":
-                return "L2"
-            case "RT" | "R2":
-                return "R2"
 
             case _:
                 raise ValueError(f"Unknown axis name {name!r}")
@@ -97,10 +85,6 @@ class AnalogAxis(Enum):
                 return pygame.CONTROLLER_AXIS_RIGHTX
             case "RS_Y" | "R3_Y":
                 return pygame.CONTROLLER_AXIS_RIGHTY
-            case "LT" | "L2":
-                return pygame.CONTROLLER_AXIS_TRIGGERLEFT
-            case "RT" | "R2":
-                return pygame.CONTROLLER_AXIS_TRIGGERRIGHT
 
             case _:
                 raise ValueError(f"Unknown axis name {name!r}")

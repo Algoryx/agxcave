@@ -9,9 +9,10 @@ from .mapping_cfg import (
     JoystickPoseActionMappingCfg,
     JoystickPositionActionMappingCfg,
     JoystickScalarActionMappingCfg,
-    JoystickScalarActionAnalogMappingCfg,
     JoystickScalarActionButtonMappingCfg,
     JoystickScalarActionHatMappingCfg,
+    JoystickScalarActionThumbstickMappingCfg,
+    JoystickScalarActionTriggerMappingCfg,
     JoystickScaleModifierMappingCfg,
 )
 
@@ -32,9 +33,10 @@ class JoystickControlCfg(TeleoperationControlCfg):
     # the user.
     PoseActionMappingCfg = JoystickPoseActionMappingCfg
     PositionActionMappingCfg = JoystickPositionActionMappingCfg
-    ScalarActionAnalogMappingCfg = JoystickScalarActionAnalogMappingCfg
-    ScalarActionHatMappingCfg = JoystickScalarActionHatMappingCfg
     ScalarActionButtonMappingCfg = JoystickScalarActionButtonMappingCfg
+    ScalarActionHatMappingCfg = JoystickScalarActionHatMappingCfg
+    ScalarActionThumbstickMappingCfg = JoystickScalarActionThumbstickMappingCfg
+    ScalarActionTriggerMappingCfg = JoystickScalarActionTriggerMappingCfg
     ScaleModifierMappingCfg = JoystickScaleModifierMappingCfg
 
     # Override with specialized types.
