@@ -537,6 +537,8 @@ def mock_controller(monkeypatch, request):
     monkeypatch.setattr(controller, "is_controller", lambda _: request.param)
     monkeypatch.setattr(controller, "Controller", lambda _: MockController())
 
+    return request.param
+
 
 @pytest.fixture(autouse=True)
 def mock_keyboard(monkeypatch):
@@ -931,7 +933,7 @@ def test_cannot_map_reserved_button_synonyms_with_controller(reserved_button):
 
 
 @pytest.mark.parametrize(
-    ("override_kwargs", "new_close_button", "old_close_button"),
+    ("override_kwargs", "now_reserved_button", "previously_reserved_button"),
     (
         ({"override_close_button_index": Button.B.fallback_button_index}, Button.B, Button.START),
         (
@@ -945,7 +947,7 @@ def test_fallback_button_overrides_are_used_for_mapping_reservations(
     monkeypatch,
     override_kwargs,
     now_reserved_button,
-    previously_button,
+    previously_reserved_button,
 ):
     """Ensures fallback overrides replace the default mapping reservations."""
 
@@ -962,7 +964,7 @@ def test_fallback_button_overrides_are_used_for_mapping_reservations(
 
     # Ensure that the previously reserved button is free to reserve.
     available_context = JoystickMappingContext(joystick=Joystick(**override_kwargs))
-    available_context.joystick.reserve_button(previously_button, available_context.naming_convention)
+    available_context.joystick.reserve_button(previously_reserved_button, available_context.naming_convention)
 
 
 def test_fallback_reserved_events_and_help_use_resolved_indices(
@@ -1073,6 +1075,49 @@ def test_cannot_map_cross_convention_axis_synonyms(axis, axis_synonym):
 
     with pytest.raises(ValueError, match="axis is already mapped"):
         context.joystick.reserve_analog(axis_synonym, context.naming_convention)
+
+
+@pytest.mark.parametrize("is_right_positive", (True, False))
+def test_trigger_mapping_normalizes_and_pairs_backend_inputs(monkeypatch, mock_controller, is_right_positive):
+    """Ensures trigger endpoints are normalized, paired, directed, and scaled."""
+
+    context = JoystickMappingContext()
+    context.scale_factors.append(0.25)
+    mapping_cfg = JoystickControlCfg.ScalarActionTriggerMappingCfg(
+        is_right_positive=is_right_positive,
+        magnitude=2.0,
+    )
+    mapping = mapping_cfg.class_type(mapping_cfg, "", context)
+    positive_index = context.joystick._get_analog_index(mapping.trigger_positive)
+    negative_index = context.joystick._get_analog_index(mapping.trigger_negative)
+
+    # Raw values returned from pygame, before any rescaling by the Joystick wrapper.
+    released_value, fully_pressed_value = (0, 32767) if mock_controller else (-1.0, 1.0)
+    # Mock values start released.
+    trigger_values = {
+        positive_index: released_value,
+        negative_index: released_value,
+    }
+    # Patch pygame function to use the mock values.
+    pygame_backend = context.joystick._controller if mock_controller else context.joystick._joystick
+    monkeypatch.setattr(pygame_backend, "get_axis", lambda axis_index: trigger_values[axis_index])
+
+    # Both released gives not output.
+    assert mapping.values == pytest.approx((0.0,))
+
+    # Mock press only positive trigger fully.
+    trigger_values[positive_index] = fully_pressed_value
+    # A fully pressed positive or negative trigger reaches the scaled magnitude.
+    assert mapping.values == pytest.approx((0.5,))
+
+    # Same as above but only negative is pressed.
+    trigger_values[positive_index] = released_value
+    trigger_values[negative_index] = fully_pressed_value
+    assert mapping.values == pytest.approx((-0.5,))
+
+    # Ensure pressing both cancels each other out.
+    trigger_values[positive_index] = fully_pressed_value
+    assert mapping.values == pytest.approx((0.0,))
 
 
 def test_cannot_map_hat_twice():
