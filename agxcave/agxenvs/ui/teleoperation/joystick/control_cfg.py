@@ -1,10 +1,9 @@
 from __future__ import annotations
 
-from typing import TypeAlias
+from typing import Literal, TypeAlias
 
 from agxcave.agxenvs.utils.configclass import configclass
 from ..control_cfg import TeleoperationControlCfg
-from .buttons import NamingConvention
 from .control import JoystickControl
 from .mapping_cfg import (
     JoystickPoseActionMappingCfg,
@@ -19,6 +18,8 @@ from .mapping_cfg import (
 JoystickActionMappingCfg: TypeAlias = (
     JoystickPoseActionMappingCfg | JoystickPositionActionMappingCfg | JoystickScalarActionMappingCfg
 )
+
+NamingConvention = Literal["Xbox 360", "Xbox Series X", "Playstation 4", "Playstation 5"]
 
 
 @configclass

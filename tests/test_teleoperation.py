@@ -1,10 +1,12 @@
 from dataclasses import dataclass, fields
 from pathlib import Path
+from types import SimpleNamespace
 from typing import cast
 
 import pygame
 import pytest
 import torch
+from pygame._sdl2 import controller
 
 try:
     import agx
@@ -32,6 +34,7 @@ from agxcave.agxenvs.mdp.actions.actions_cfg import (
 from agxcave.agxenvs.scene.interactive_scene_cfg import InteractiveSceneCfg
 from agxcave.agxenvs.sim.simulation_cfg import SimulationCfg
 from agxcave.agxenvs.ui.teleoperation import (
+    AnalogAxis,
     Button,
     JoystickControlCfg,
     Key,
@@ -45,6 +48,7 @@ from agxcave.agxenvs.ui.teleoperation.joystick.mapping import (
     JoystickPositionActionMapping,
     JoystickScalarActionAnalogMapping,
     JoystickScalarActionButtonMapping,
+    JoystickScalarActionHatMapping,
     JoystickScaleModifierMapping,
 )
 from agxcave.agxenvs.ui.teleoperation.joystick.mapping_cfg import JoystickScalarActionAnalogMappingCfg
@@ -135,32 +139,32 @@ class OrderedJoystickTeleoperationCfg:
         # The mappings are intentionally defined in the same order as the corresponding actions.
         action_mappings={
             "panda_joint1": JoystickControlCfg.ScalarActionAnalogMappingCfg(
-                axis=0,
+                axis=AnalogAxis.LS_X,
             ),
             "panda_joint2": JoystickControlCfg.ScalarActionAnalogMappingCfg(
-                axis=1,
+                axis=AnalogAxis.LS_Y,
             ),
             "panda_joint3": JoystickControlCfg.ScalarActionAnalogMappingCfg(
-                axis=3,
+                axis=AnalogAxis.RS_X,
             ),
             "panda_joint4": JoystickControlCfg.ScalarActionAnalogMappingCfg(
-                axis=4,
+                axis=AnalogAxis.RS_Y,
             ),
             "panda_joint5": JoystickControlCfg.ScalarActionButtonMappingCfg(
-                button_positive=0,
-                button_negative=1,
+                button_positive=Button.A,
+                button_negative=Button.B,
             ),
             "panda_joint6": JoystickControlCfg.ScalarActionButtonMappingCfg(
-                button_positive=2,
-                button_negative=3,
+                button_positive=Button.X,
+                button_negative=Button.Y,
             ),
             "panda_joint7": JoystickControlCfg.ScalarActionButtonMappingCfg(
-                button_positive=4,
-                button_negative=5,
+                button_positive=Button.LB,
+                button_negative=Button.RB,
             ),
             "panda_finger_joint1": JoystickControlCfg.ScalarActionButtonMappingCfg(
-                button_positive=6,
-                button_negative=7,
+                button_positive=Button.LS,
+                button_negative=Button.RS,
             ),
         }
     )
@@ -219,36 +223,36 @@ class UnorderedJoystickTeleoperationCfg:
         # automatically reordered.
         action_mappings={
             "panda_joint2": JoystickControlCfg.ScalarActionAnalogMappingCfg(
-                axis=1,
+                axis=AnalogAxis.LS_Y,
             ),
             "panda_joint4": JoystickControlCfg.ScalarActionAnalogMappingCfg(
-                axis=4,
+                axis=AnalogAxis.RS_Y,
             ),
             "non_existing_joint": JoystickControlCfg.ScalarActionButtonMappingCfg(
-                button_positive=11,
-                button_negative=12,
+                button_positive=Button.BACK,
+                button_negative=Button.START,
             ),
             "panda_joint1": JoystickControlCfg.ScalarActionAnalogMappingCfg(
-                axis=0,
+                axis=AnalogAxis.LS_X,
             ),
             "panda_joint5": JoystickControlCfg.ScalarActionButtonMappingCfg(
-                button_positive=0,
-                button_negative=1,
+                button_positive=Button.A,
+                button_negative=Button.B,
             ),
             "panda_joint7": JoystickControlCfg.ScalarActionButtonMappingCfg(
-                button_positive=4,
-                button_negative=5,
+                button_positive=Button.LB,
+                button_negative=Button.RB,
             ),
             "panda_finger_joint1": JoystickControlCfg.ScalarActionButtonMappingCfg(
-                button_positive=6,
-                button_negative=7,
+                button_positive=Button.LS,
+                button_negative=Button.RS,
             ),
             "panda_joint3": JoystickControlCfg.ScalarActionAnalogMappingCfg(
-                axis=3,
+                axis=AnalogAxis.RS_X,
             ),
             "panda_joint6": JoystickControlCfg.ScalarActionButtonMappingCfg(
-                button_positive=2,
-                button_negative=3,
+                button_positive=Button.X,
+                button_negative=Button.Y,
             ),
         }
     )
@@ -479,8 +483,18 @@ def mock_manager_based_env_with_absolute_task_space_action():
     return MockEnv()
 
 
-@pytest.fixture(autouse=True)
-def mock_joystick(monkeypatch):
+@pytest.fixture(autouse=True, params=(True, False))
+def mock_controller(monkeypatch, request):
+    class MockController:
+        def get_axis(self, _) -> float:
+            return 0.0
+
+        def get_hat(self, _) -> tuple[float, float]:
+            return 0.0, 0.0
+
+        def get_button(self, _) -> bool:
+            return False
+
     class MockJoystick:
         def get_axis(self, _) -> float:
             return 0.0
@@ -494,6 +508,9 @@ def mock_joystick(monkeypatch):
     # Mock that one joystick is connected.
     monkeypatch.setattr(pygame.joystick, "get_count", lambda: 1)
     monkeypatch.setattr(pygame.joystick, "Joystick", lambda _: MockJoystick())
+    monkeypatch.setattr(controller, "get_count", lambda: 1)
+    monkeypatch.setattr(controller, "is_controller", lambda _: request.param)
+    monkeypatch.setattr(controller, "Controller", lambda _: MockController())
 
 
 @pytest.fixture(autouse=True)
@@ -586,17 +603,17 @@ def test_cannot_create_joystick_mapping_without_joystick_connected(monkeypatch):
     """Ensures joystick mappings require a joystick to be connected."""
 
     # Moch that no joystick is connected.
-    monkeypatch.setattr(pygame.joystick, "get_count", lambda: 0)
+    monkeypatch.setattr(controller, "get_count", lambda: 0)
 
-    mappping_cfg = JoystickScalarActionAnalogMappingCfg(axis=0)
-    with pytest.raises(RuntimeError, match="No joystick detected"):
-        mappping_cfg.class_type(mappping_cfg, "placeholder_name", None)
+    mappping_cfg = JoystickScalarActionAnalogMappingCfg(axis=AnalogAxis.LS_X)
+    with pytest.raises(RuntimeError, match="Please connect a joystick/gamepad"):
+        mappping_cfg.class_type(mappping_cfg, "placeholder_name", JoystickMappingContext())
 
 
 def test_can_create_joystick_mapping_with_joystick_connected():
     """Ensures a joystick mapping can be created if a joystick is connected."""
 
-    mappping_cfg = JoystickScalarActionAnalogMappingCfg(axis=0)
+    mappping_cfg = JoystickScalarActionAnalogMappingCfg(axis=AnalogAxis.LS_X)
     mappping_cfg.class_type(mappping_cfg, "placeholder_name", JoystickMappingContext())
 
 
@@ -918,10 +935,10 @@ def test_cannot_map_axis_twice():
     """Ensures axes are only mapped once."""
 
     mapping_1_cfg = JoystickControlCfg.ScalarActionAnalogMappingCfg(
-        axis=0,
+        axis=AnalogAxis.LS_X,
     )
     mapping_2_cfg = JoystickControlCfg.ScalarActionAnalogMappingCfg(
-        axis=0,
+        axis=AnalogAxis.LS_X,
     )
     context = JoystickMappingContext()
     mapping_1_cfg.class_type(mapping_1_cfg, "", context)
@@ -1009,11 +1026,11 @@ def test_toggle_button_is_latching(mock_manager_based_env_with_single_action, mo
     assert control.get_action() == (0.0,)
 
     # Assert output during button press.
-    monkeypatch.setattr(scalar_mapping._joystick, "get_button", lambda b: b == Button.A.value)
+    monkeypatch.setattr(scalar_mapping._context.joystick, "read_button", lambda b: b == Button.A)
     assert control.get_action() == (1.0,)
 
     # Assert output after button release.
-    monkeypatch.setattr(scalar_mapping._joystick, "get_button", lambda _: False)
+    monkeypatch.setattr(scalar_mapping._context.joystick, "read_button", lambda _: False)
     assert control.get_action() == (1.0,)
 
 
@@ -1042,11 +1059,11 @@ def test_hold_button_is_not_latching(mock_manager_based_env_with_single_action, 
     assert control.get_action() == (0.0,)
 
     # Assert output during button press.
-    monkeypatch.setattr(scalar_mapping._joystick, "get_button", lambda b: b == Button.A.value)
+    monkeypatch.setattr(scalar_mapping._context.joystick, "read_button", lambda b: b == Button.A)
     assert control.get_action() == (1.0,)
 
     # Assert no output after button release.
-    monkeypatch.setattr(scalar_mapping._joystick, "get_button", lambda _: False)
+    monkeypatch.setattr(scalar_mapping._context.joystick, "read_button", lambda _: False)
     assert control.get_action() == (0.0,)
 
 
@@ -1075,15 +1092,15 @@ def test_toggle_button_presses_reset_output(mock_manager_based_env_with_single_a
     assert control.get_action() == (0.0,)
 
     # Assert output after press and release release.
-    monkeypatch.setattr(scalar_mapping._joystick, "get_button", lambda b: b == Button.A.value)
+    monkeypatch.setattr(scalar_mapping._context.joystick, "read_button", lambda b: b == Button.A)
     assert control.get_action() == (1.0,)
-    monkeypatch.setattr(scalar_mapping._joystick, "get_button", lambda _: False)
+    monkeypatch.setattr(scalar_mapping._context.joystick, "read_button", lambda _: False)
     assert control.get_action() == (1.0,)
 
     # Assert no output after second press and release release.
-    monkeypatch.setattr(scalar_mapping._joystick, "get_button", lambda b: b == Button.A.value)
+    monkeypatch.setattr(scalar_mapping._context.joystick, "read_button", lambda b: b == Button.A)
     assert control.get_action() == (0.0,)
-    monkeypatch.setattr(scalar_mapping._joystick, "get_button", lambda _: False)
+    monkeypatch.setattr(scalar_mapping._context.joystick, "read_button", lambda _: False)
     assert control.get_action() == (0.0,)
 
 
@@ -1112,19 +1129,19 @@ def test_joystick_magnitude_is_used(mock_manager_based_env_with_single_action, m
     assert control.get_action() == (0.0,)
 
     # Assert positive scaled output during positive button press.
-    monkeypatch.setattr(scalar_mapping._joystick, "get_button", lambda b: b == Button.A.value)
+    monkeypatch.setattr(scalar_mapping._context.joystick, "read_button", lambda b: b == Button.A)
     assert control.get_action() == pytest.approx(3.14)
 
     # Reset output.
-    monkeypatch.setattr(scalar_mapping._joystick, "get_button", lambda _: False)
+    monkeypatch.setattr(scalar_mapping._context.joystick, "read_button", lambda _: False)
     control.get_action()
-    monkeypatch.setattr(scalar_mapping._joystick, "get_button", lambda b: b == Button.A.value)
+    monkeypatch.setattr(scalar_mapping._context.joystick, "read_button", lambda b: b == Button.A)
     control.get_action()
-    monkeypatch.setattr(scalar_mapping._joystick, "get_button", lambda _: False)
+    monkeypatch.setattr(scalar_mapping._context.joystick, "read_button", lambda _: False)
     assert control.get_action() == (0.0,)
 
     # Assert negative scaled output during negative button press.
-    monkeypatch.setattr(scalar_mapping._joystick, "get_button", lambda b: b == Button.B.value)
+    monkeypatch.setattr(scalar_mapping._context.joystick, "read_button", lambda b: b == Button.B)
     assert control.get_action() == pytest.approx(-3.14)
 
 
@@ -1153,27 +1170,27 @@ def test_toggle_buttons_can_switch_output_sign_without_reset(mock_manager_based_
     assert control.get_action() == (0.0,)
 
     # Assert positive output after positive button press.
-    monkeypatch.setattr(scalar_mapping._joystick, "get_button", lambda b: b == Button.A.value)
+    monkeypatch.setattr(scalar_mapping._context.joystick, "read_button", lambda b: b == Button.A)
     assert control.get_action() == pytest.approx(1.23)
-    monkeypatch.setattr(scalar_mapping._joystick, "get_button", lambda _: False)
+    monkeypatch.setattr(scalar_mapping._context.joystick, "read_button", lambda _: False)
     assert control.get_action() == pytest.approx(1.23)
 
     # Assert negative output after negative button press.
-    monkeypatch.setattr(scalar_mapping._joystick, "get_button", lambda b: b == Button.B.value)
+    monkeypatch.setattr(scalar_mapping._context.joystick, "read_button", lambda b: b == Button.B)
     assert control.get_action() == pytest.approx(-1.23)
-    monkeypatch.setattr(scalar_mapping._joystick, "get_button", lambda _: False)
+    monkeypatch.setattr(scalar_mapping._context.joystick, "read_button", lambda _: False)
     assert control.get_action() == pytest.approx(-1.23)
 
     # Assert positive output again after positive button press.
-    monkeypatch.setattr(scalar_mapping._joystick, "get_button", lambda b: b == Button.A.value)
+    monkeypatch.setattr(scalar_mapping._context.joystick, "read_button", lambda b: b == Button.A)
     assert control.get_action() == pytest.approx(1.23)
-    monkeypatch.setattr(scalar_mapping._joystick, "get_button", lambda _: False)
+    monkeypatch.setattr(scalar_mapping._context.joystick, "read_button", lambda _: False)
     assert control.get_action() == pytest.approx(1.23)
 
     # Assert no output after positive button press.
-    monkeypatch.setattr(scalar_mapping._joystick, "get_button", lambda b: b == Button.A.value)
+    monkeypatch.setattr(scalar_mapping._context.joystick, "read_button", lambda b: b == Button.A)
     assert control.get_action() == (0.0,)
-    monkeypatch.setattr(scalar_mapping._joystick, "get_button", lambda _: False)
+    monkeypatch.setattr(scalar_mapping._context.joystick, "read_button", lambda _: False)
     assert control.get_action() == (0.0,)
 
 
@@ -1202,9 +1219,9 @@ def test_hold_both_buttons_in_hold_mode_results_in_no_output(mock_manager_based_
     assert control.get_action() == (0.0,)
 
     # Assert no output when both are pressed.
-    monkeypatch.setattr(scalar_mapping._joystick, "get_button", lambda _: True)
+    monkeypatch.setattr(scalar_mapping._context.joystick, "read_button", lambda _: True)
     assert control.get_action() == (0.0,)
-    monkeypatch.setattr(scalar_mapping._joystick, "get_button", lambda _: False)
+    monkeypatch.setattr(scalar_mapping._context.joystick, "read_button", lambda _: False)
     assert control.get_action() == (0.0,)
 
 
@@ -1233,9 +1250,9 @@ def test_hold_both_buttons_in_toggle_mode_results_in_no_output(mock_manager_base
     assert control.get_action() == (0.0,)
 
     # Assert no output when both are pressed.
-    monkeypatch.setattr(scalar_mapping._joystick, "get_button", lambda _: True)
+    monkeypatch.setattr(scalar_mapping._context.joystick, "read_button", lambda _: True)
     assert control.get_action() == (0.0,)
-    monkeypatch.setattr(scalar_mapping._joystick, "get_button", lambda _: False)
+    monkeypatch.setattr(scalar_mapping._context.joystick, "read_button", lambda _: False)
     assert control.get_action() == (0.0,)
 
 
@@ -1412,7 +1429,7 @@ def test_joystick_scaling_is_applied_before_mappings_are_read(mock_manager_based
     control_cfg = JoystickControlCfg(
         action_mappings={
             "action": JoystickControlCfg.ScalarActionAnalogMappingCfg(
-                axis=0,
+                axis=AnalogAxis.LS_X,
                 magnitude=1.0,
             ),
         },
@@ -1435,19 +1452,19 @@ def test_joystick_scaling_is_applied_before_mappings_are_read(mock_manager_based
 
     # Ensure scaling is not modified.
     assert control.get_action() == (0.0,)
-    monkeypatch.setattr(scalar_mapping._joystick, "get_axis", lambda _: 1.0)
+    monkeypatch.setattr(scalar_mapping._context.joystick, "read_analog_axis", lambda _: 1.0)
     assert control.get_action() == (1.0,)
-    monkeypatch.setattr(scalar_mapping._joystick, "get_axis", lambda _: 0.0)
+    monkeypatch.setattr(scalar_mapping._context.joystick, "read_analog_axis", lambda _: 0.0)
     assert control.get_action() == (0.0,)
 
     # Enable modifier.
-    monkeypatch.setattr(modifier_mapping._joystick, "get_button", lambda _: True)
+    monkeypatch.setattr(modifier_mapping._context.joystick, "read_button", lambda _: True)
 
     # Ensure scaling is modified.
     assert control.get_action() == (0.0,)
-    monkeypatch.setattr(scalar_mapping._joystick, "get_axis", lambda _: 1.0)
+    monkeypatch.setattr(scalar_mapping._context.joystick, "read_analog_axis", lambda _: 1.0)
     assert control.get_action() == (1.5,)
-    monkeypatch.setattr(scalar_mapping._joystick, "get_axis", lambda _: 0.0)
+    monkeypatch.setattr(scalar_mapping._context.joystick, "read_analog_axis", lambda _: 0.0)
     assert control.get_action() == (0.0,)
 
 
@@ -1459,7 +1476,7 @@ def test_joystick_magnitude_is_combined_with_modifier_scaling(mock_manager_based
     control_cfg = JoystickControlCfg(
         action_mappings={
             "action": JoystickControlCfg.ScalarActionAnalogMappingCfg(
-                axis=0,
+                axis=AnalogAxis.LS_X,
                 magnitude=2.0,
             ),
         },
@@ -1482,19 +1499,19 @@ def test_joystick_magnitude_is_combined_with_modifier_scaling(mock_manager_based
 
     # Ensure output is only scaled by the magnitude.
     assert control.get_action() == (0.0,)
-    monkeypatch.setattr(scalar_mapping._joystick, "get_axis", lambda _: 1.0)
+    monkeypatch.setattr(scalar_mapping._context.joystick, "read_analog_axis", lambda _: 1.0)
     assert control.get_action() == (2.0,)
-    monkeypatch.setattr(scalar_mapping._joystick, "get_axis", lambda _: 0.0)
+    monkeypatch.setattr(scalar_mapping._context.joystick, "read_analog_axis", lambda _: 0.0)
     assert control.get_action() == (0.0,)
 
     # Enable modifier.
-    monkeypatch.setattr(modifier_mapping._joystick, "get_button", lambda _: True)
+    monkeypatch.setattr(modifier_mapping._context.joystick, "read_button", lambda _: True)
 
     # Ensure scaling is modified by magnitude and modifier scaling.
     assert control.get_action() == (0.0,)
-    monkeypatch.setattr(scalar_mapping._joystick, "get_axis", lambda _: 1.0)
+    monkeypatch.setattr(scalar_mapping._context.joystick, "read_analog_axis", lambda _: 1.0)
     assert control.get_action() == (3.0,)
-    monkeypatch.setattr(scalar_mapping._joystick, "get_axis", lambda _: 0.0)
+    monkeypatch.setattr(scalar_mapping._context.joystick, "read_analog_axis", lambda _: 0.0)
     assert control.get_action() == (0.0,)
 
 
@@ -1539,15 +1556,15 @@ def test_relative_task_space_position_has_correct_output(
         action_mappings={
             "action_term": JoystickControlCfg.PositionActionMappingCfg(
                 x=JoystickControlCfg.ScalarActionAnalogMappingCfg(
-                    axis=0,
+                    axis=AnalogAxis.LS_X,
                     magnitude=3.0,
                 ),
                 y=JoystickControlCfg.ScalarActionAnalogMappingCfg(
-                    axis=1,
+                    axis=AnalogAxis.LS_Y,
                     magnitude=5.0,
                 ),
                 z=JoystickControlCfg.ScalarActionAnalogMappingCfg(
-                    axis=2,
+                    axis=AnalogAxis.RS_X,
                     magnitude=7.0,
                 ),
             ),
@@ -1567,8 +1584,7 @@ def test_relative_task_space_position_has_correct_output(
     assert isinstance(z_mapping, JoystickScalarActionAnalogMapping)
 
     # Mock move some of the axes.
-    monkeypatch.setattr(x_mapping._joystick, "get_axis", lambda _: 1.0)
-    monkeypatch.setattr(z_mapping._joystick, "get_axis", lambda _: 1.0)
+    monkeypatch.setattr(control._context.joystick, "read_analog_axis", lambda axis: axis == AnalogAxis.LS_X or axis == AnalogAxis.RS_X)
 
     assert control.get_action() == pytest.approx((3.0, 0.0, 7.0))
 
@@ -1584,15 +1600,15 @@ def test_absolute_task_space_position_has_correct_output(
         action_mappings={
             "action_term": JoystickControlCfg.PositionActionMappingCfg(
                 x=JoystickControlCfg.ScalarActionAnalogMappingCfg(
-                    axis=0,
+                    axis=AnalogAxis.LS_X,
                     magnitude=3.0,
                 ),
                 y=JoystickControlCfg.ScalarActionAnalogMappingCfg(
-                    axis=1,
+                    axis=AnalogAxis.LS_Y,
                     magnitude=5.0,
                 ),
                 z=JoystickControlCfg.ScalarActionAnalogMappingCfg(
-                    axis=2,
+                    axis=AnalogAxis.RS_X,
                     magnitude=7.0,
                 ),
             ),
@@ -1612,8 +1628,9 @@ def test_absolute_task_space_position_has_correct_output(
     assert isinstance(z_mapping, JoystickScalarActionAnalogMapping)
 
     # Mock move some of the axes.
-    monkeypatch.setattr(x_mapping._joystick, "get_axis", lambda _: 1.0)
-    monkeypatch.setattr(z_mapping._joystick, "get_axis", lambda _: 1.0)
+    monkeypatch.setattr(control._context.joystick, "read_analog_axis", lambda axis: (
+        axis == AnalogAxis.LS_X or axis == AnalogAxis.RS_X
+    ))
 
     action_initial_position = (1.2, 3.4, 5.6)
     action_scale = 0.5
@@ -1637,27 +1654,27 @@ def test_relative_task_space_pose_has_correct_output(
         action_mappings={
             "action_term": JoystickControlCfg.PoseActionMappingCfg(
                 x=JoystickControlCfg.ScalarActionAnalogMappingCfg(
-                    axis=0,
+                    axis=AnalogAxis.LS_X,
                     magnitude=3.0,
                 ),
                 y=JoystickControlCfg.ScalarActionAnalogMappingCfg(
-                    axis=1,
+                    axis=AnalogAxis.LS_Y,
                     magnitude=5.0,
                 ),
                 z=JoystickControlCfg.ScalarActionAnalogMappingCfg(
-                    axis=2,
+                    axis=AnalogAxis.RS_X,
                     magnitude=7.0,
                 ),
                 rot_x=JoystickControlCfg.ScalarActionAnalogMappingCfg(
-                    axis=3,
+                    axis=AnalogAxis.RS_Y,
                     magnitude=0.3,
                 ),
-                rot_y=JoystickControlCfg.ScalarActionAnalogMappingCfg(
-                    axis=4,
+                rot_y=JoystickControlCfg.ScalarActionHatMappingCfg(
+                    axis="x",
                     magnitude=0.5,
                 ),
-                rot_z=JoystickControlCfg.ScalarActionAnalogMappingCfg(
-                    axis=5,
+                rot_z=JoystickControlCfg.ScalarActionHatMappingCfg(
+                    axis="y",
                     magnitude=0.7,
                 ),
             ),
@@ -1677,13 +1694,14 @@ def test_relative_task_space_pose_has_correct_output(
     assert isinstance(y_mapping, JoystickScalarActionAnalogMapping)
     assert isinstance(z_mapping, JoystickScalarActionAnalogMapping)
     assert isinstance(rot_x_mapping, JoystickScalarActionAnalogMapping)
-    assert isinstance(rot_y_mapping, JoystickScalarActionAnalogMapping)
-    assert isinstance(rot_z_mapping, JoystickScalarActionAnalogMapping)
+    assert isinstance(rot_y_mapping, JoystickScalarActionHatMapping)
+    assert isinstance(rot_z_mapping, JoystickScalarActionHatMapping)
 
     # Mock move some of the axes.
-    monkeypatch.setattr(x_mapping._joystick, "get_axis", lambda _: 1.0)
-    monkeypatch.setattr(z_mapping._joystick, "get_axis", lambda _: 1.0)
-    monkeypatch.setattr(rot_y_mapping._joystick, "get_axis", lambda _: 1.0)
+    monkeypatch.setattr(control._context.joystick, "read_analog_axis", lambda axis: (
+        axis == AnalogAxis.LS_X or axis == AnalogAxis.RS_X
+    ))
+    monkeypatch.setattr(control._context.joystick, "read_hat_axis", lambda axis: axis == "x")
 
     assert control.get_action() == pytest.approx((3.0, 0.0, 7.0, 0.0, 0.5, 0.0))
 
@@ -1702,27 +1720,27 @@ def test_absolute_task_space_pose_has_correct_output(
         action_mappings={
             "action_term": JoystickControlCfg.PoseActionMappingCfg(
                 x=JoystickControlCfg.ScalarActionAnalogMappingCfg(
-                    axis=0,
+                    axis=AnalogAxis.LS_X,
                     magnitude=3.0,
                 ),
                 y=JoystickControlCfg.ScalarActionAnalogMappingCfg(
-                    axis=1,
+                    axis=AnalogAxis.LS_Y,
                     magnitude=5.0,
                 ),
                 z=JoystickControlCfg.ScalarActionAnalogMappingCfg(
-                    axis=2,
+                    axis=AnalogAxis.RS_X,
                     magnitude=7.0,
                 ),
                 rot_x=JoystickControlCfg.ScalarActionAnalogMappingCfg(
-                    axis=3,
+                    axis=AnalogAxis.RS_Y,
                     magnitude=0.3,
                 ),
-                rot_y=JoystickControlCfg.ScalarActionAnalogMappingCfg(
-                    axis=4,
+                rot_y=JoystickControlCfg.ScalarActionHatMappingCfg(
+                    axis="x",
                     magnitude=0.5,
                 ),
-                rot_z=JoystickControlCfg.ScalarActionAnalogMappingCfg(
-                    axis=5,
+                rot_z=JoystickControlCfg.ScalarActionHatMappingCfg(
+                    axis="y",
                     magnitude=0.7,
                 ),
             ),
@@ -1742,13 +1760,14 @@ def test_absolute_task_space_pose_has_correct_output(
     assert isinstance(y_mapping, JoystickScalarActionAnalogMapping)
     assert isinstance(z_mapping, JoystickScalarActionAnalogMapping)
     assert isinstance(rot_x_mapping, JoystickScalarActionAnalogMapping)
-    assert isinstance(rot_y_mapping, JoystickScalarActionAnalogMapping)
-    assert isinstance(rot_z_mapping, JoystickScalarActionAnalogMapping)
+    assert isinstance(rot_y_mapping, JoystickScalarActionHatMapping)
+    assert isinstance(rot_z_mapping, JoystickScalarActionHatMapping)
 
     # Mock move some of the axes.
-    monkeypatch.setattr(x_mapping._joystick, "get_axis", lambda _: 1.0)
-    monkeypatch.setattr(z_mapping._joystick, "get_axis", lambda _: 1.0)
-    monkeypatch.setattr(rot_y_mapping._joystick, "get_axis", lambda _: 1.0)
+    monkeypatch.setattr(control._context.joystick, "read_analog_axis", lambda axis: (
+        axis == AnalogAxis.LS_X or axis == AnalogAxis.RS_X
+    ))
+    monkeypatch.setattr(control._context.joystick, "read_hat_axis", lambda axis: axis == "x")
 
     action_initial_position = (1.2, 3.4, 5.6)
     action_initial_rotation = (0.0, 0.11, 0.0)

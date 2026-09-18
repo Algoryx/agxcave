@@ -1,6 +1,6 @@
 from agxcave.agxenvs import ManagerBasedEnvCfg
 from agxcave.agxenvs.assets.GoFa.gofa import GOFA_5_SCHUNK_EGPC_FINGER2_CFG
-from agxcave.agxenvs.ui.teleoperation import Button, JoystickControlCfg, Key, KeyboardControlCfg
+from agxcave.agxenvs.ui.teleoperation import AnalogAxis, Button, JoystickControlCfg, Key, KeyboardControlCfg
 from agxcave.agxenvs.utils.configclass import configclass
 from agxcave.agxenvs.utils.teleoperation_utils import add_teleoperation_to_env_cfg
 
@@ -51,18 +51,18 @@ class JoystickTeleoperationCfg:
         action_mappings={
             "arm_action": JoystickControlCfg.PositionActionMappingCfg(
                 x=JoystickControlCfg.ScalarActionAnalogMappingCfg(
-                    axis=1,
+                    axis=AnalogAxis.L3_Y,
                     magnitude=0.2,
                     is_inverted=True,
                 ),
                 y=JoystickControlCfg.ScalarActionAnalogMappingCfg(
-                    axis=0,
+                    axis=AnalogAxis.L3_X,
                     magnitude=0.2,
                     is_inverted=True,
                 ),
                 z=JoystickControlCfg.ScalarActionButtonMappingCfg(
                     button_positive=Button.L1,
-                    button_negative=Button.L2,
+                    button_negative=Button.R1,
                     magnitude=0.2,
                 ),
             ),

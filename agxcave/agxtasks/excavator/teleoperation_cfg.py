@@ -1,5 +1,5 @@
 from agxcave.agxenvs import ManagerBasedEnvCfg
-from agxcave.agxenvs.ui.teleoperation import Button, JoystickControlCfg, Key, KeyboardControlCfg
+from agxcave.agxenvs.ui.teleoperation import AnalogAxis, Button, JoystickControlCfg, Key, KeyboardControlCfg
 from agxcave.agxenvs.utils.configclass import configclass
 from agxcave.agxenvs.utils.teleoperation_utils import add_teleoperation_to_env_cfg
 
@@ -59,25 +59,25 @@ class JoystickTeleoperationCfg:
     joystick_control = JoystickControlCfg(
         action_mappings={
             "boom_left_hinge_joint": JoystickControlCfg.ScalarActionAnalogMappingCfg(
-                axis=4,
+                axis=AnalogAxis.R3_Y,
                 magnitude=1.0,
                 thumbstick_deadzone=0.1,
                 is_inverted=True,
             ),
             "arm_hinge_joint": JoystickControlCfg.ScalarActionAnalogMappingCfg(
-                axis=1,
+                axis=AnalogAxis.L3_Y,
                 magnitude=2.0,
                 thumbstick_deadzone=0.1,
                 is_inverted=True,
             ),
             "bucket_curl_hinge_joint": JoystickControlCfg.ScalarActionAnalogMappingCfg(
-                axis=3,
+                axis=AnalogAxis.R3_X,
                 magnitude=1.0,
                 thumbstick_deadzone=0.1,
                 is_inverted=True,
             ),
             "slew_hinge_joint": JoystickControlCfg.ScalarActionAnalogMappingCfg(
-                axis=0,
+                axis=AnalogAxis.L3_X,
                 magnitude=1.0,
                 thumbstick_deadzone=0.1,
                 is_inverted=False,

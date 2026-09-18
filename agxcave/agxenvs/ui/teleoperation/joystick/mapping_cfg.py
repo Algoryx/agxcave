@@ -9,6 +9,8 @@ from ..mapping_cfg import (
     ScalarActionMappingCfg,
     ScaleModifierMappingCfg,
 )
+from .axes import AnalogAxis
+from .buttons import Button
 from .mapping import (
     JoystickPoseMapping,
     JoystickPositionActionMapping,
@@ -33,7 +35,7 @@ class JoystickScalarActionAnalogMappingCfg(JoystickScalarActionMappingCfg):
 
     All axes produce continuous values in the range [-1.0, 1.0] before scaling,
     but the resting value differ, with thumbsticks resting at 0.0 and triggers
-    at -1.0. The axis will be interpreted as either a thumbstick axis or a
+    at -1.0. NOTE: The axis will be interpreted as either a thumbstick axis or a
     trigger based on the resting value, measured at initialization. Trigger
     output is remapped to [0.0, -1.0] before scaling to ensure that no input
     results in no output.
@@ -41,7 +43,7 @@ class JoystickScalarActionAnalogMappingCfg(JoystickScalarActionMappingCfg):
 
     class_type: type[JoystickScalarActionAnalogMapping] = JoystickScalarActionAnalogMapping
 
-    axis: int = MISSING
+    axis: AnalogAxis = MISSING
     """Index of the analog axis.
 
     E.g., 0/1 for left stick horizontal/vertical, etc.
@@ -84,9 +86,9 @@ class JoystickScalarActionButtonMappingCfg(JoystickScalarActionMappingCfg):
 
     class_type: type[JoystickScalarActionButtonMapping] = JoystickScalarActionButtonMapping
 
-    button_positive: int = MISSING
+    button_positive: Button = MISSING
     """Index of the button that applies a positive value when active."""
-    button_negative: int = MISSING
+    button_negative: Button = MISSING
     """Index of the button that applies a negative value when active."""
     mode: Literal["hold", "toggle"] = "hold"
     """Specifies the latching behavior of the buttons.
@@ -162,5 +164,5 @@ class JoystickScaleModifierMappingCfg(ScaleModifierMappingCfg):
 
     class_type: type[JoystickScaleModifierMapping] = JoystickScaleModifierMapping
 
-    button: int = MISSING
+    button: Button = MISSING
     """Index of the button mapped to the modifier."""

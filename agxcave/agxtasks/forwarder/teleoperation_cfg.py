@@ -1,6 +1,6 @@
 from agxcave.agxenvs.manager_based_env_cfg import ManagerBasedEnvCfg
 from agxcave.agxenvs.utils.configclass import configclass
-from agxcave.agxenvs.ui.teleoperation import Button, JoystickControlCfg, Key, KeyboardControlCfg
+from agxcave.agxenvs.ui.teleoperation import AnalogAxis, Button, JoystickControlCfg, Key, KeyboardControlCfg
 from agxcave.agxenvs.utils.teleoperation_utils import add_teleoperation_to_env_cfg
 
 
@@ -73,13 +73,13 @@ class JoystickTeleoperationCfg:
     joystick_control = JoystickControlCfg(
         action_mappings={
             # base
-            "speed": JoystickControlCfg.ScalarActionButtonMappingCfg(
-                button_positive=Button.R2,
-                button_negative=Button.L2,
+            # TODO: Create mapping for pair of triggers.
+            "speed": JoystickControlCfg.ScalarActionAnalogMappingCfg(
+                axis=AnalogAxis.L3_Y,
                 magnitude=2.0,
             ),
             "steering": JoystickControlCfg.ScalarActionAnalogMappingCfg(
-                axis=0,
+                axis=AnalogAxis.L3_X,
                 magnitude=0.5,
                 thumbstick_deadzone=0.1,
                 is_inverted=True,
@@ -90,13 +90,13 @@ class JoystickTeleoperationCfg:
                 magnitude=0.5,
             ),
             "boom_prismatic_joint": JoystickControlCfg.ScalarActionAnalogMappingCfg(
-                axis=4,
+                axis=AnalogAxis.R3_Y,
                 magnitude=0.5,
                 thumbstick_deadzone=0.1,
                 is_inverted=True,
             ),
             "stick_prismatic_joint": JoystickControlCfg.ScalarActionAnalogMappingCfg(
-                axis=3,
+                axis=AnalogAxis.R3_X,
                 magnitude=1.0,
                 thumbstick_deadzone=0.1,
                 is_inverted=True,

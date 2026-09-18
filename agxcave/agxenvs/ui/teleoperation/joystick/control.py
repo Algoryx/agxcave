@@ -5,43 +5,68 @@ from typing import TYPE_CHECKING, Literal, Sequence, override
 
 import numpy as np
 
-
 from ..control import MappingContext, TeleoperationControl
-from .buttons import CLOSE_BUTTON, RESERVED_BUTTONS, TERMINATE_EPISODE_BUTTON, get_button_names
+from .axes import AnalogAxis
+from .buttons import CLOSE_BUTTON, RESERVED_BUTTONS, TERMINATE_EPISODE_BUTTON, Button
 
 if TYPE_CHECKING:
+    import pygame
+
     from agxcave.agxenvs.manager_based_env import ManagerBasedEnv
-    from .control_cfg import JoystickControlCfg
-
-_pygame = None
+    from .control_cfg import JoystickControlCfg, NamingConvention
 
 
-def _load_pygame():
-    """Only import pygame if Joystick is actually.
+class Joystick:
+    """Wrapper for either a pygame Controller or a pygame JoystickType.
 
-    Improves load time and removes duplicate SDLApplication on MacOS.
+    A pygame._sdl2.controller.Controller is a unified interface over common
+    controller types. If the device is supported, this class wraps a Controller,
+    else it fallbacks to wrapping a pygame.joystick.JoystickType.
+
+    NOTE: The device with index 0 will be used. If multiple devices are
+    connected there are no guarantees which one will be used.
     """
 
-    global _pygame
-    if _pygame is None:
+    def __init__(self) -> None:
+        # Only import pygame if Joystick is actually used for faster load time and to remove duplicate SDLApplication on
+        # MacOS.
         import pygame
+        from pygame._sdl2 import controller
 
-        _pygame = pygame
-    return _pygame
+        # It is safe to initialize pygame multiple times.
+        pygame.init()
+        if not controller.get_init():
+            controller.init()
 
+        if controller.get_count() == 0:
+            raise RuntimeError("Please connect a joystick/gamepad")
 
-@dataclass
-class JoystickMappingContext(MappingContext):
-    button_names: dict[int, str] = field(default_factory=get_button_names)
-    _mapped_axes: set[int] = field(default_factory=set)
-    _mapped_hats: set[Literal["x", "y"]] = field(default_factory=set)
-    _mapped_buttons: set[int] = field(default_factory=set)
+        # Hardcoded to only use the "first" device.
+        device_index = 0
+        self._joystick = pygame.joystick.Joystick(device_index)
 
-    def reserve_axis(self, axis: int) -> None:
-        """Raises error if axis is already in use, either reserved or mapped."""
+        # Instantiate a Controller if possible to sometimes use instead of Joystick.
+        self.is_controller = controller.is_controller(device_index)
+        if self.is_controller:
+            self._controller = controller.Controller(device_index)
+
+        # Ensure device info is up-to-date before initializing mappings.
+        pygame.event.pump()
+
+        # Keep track of already mapped inputs.
+        self._mapped_axes: set[AnalogAxis] = set()
+        self._mapped_hats: set[Literal["x", "y"]] = set()
+        self._mapped_buttons: set[Button] = set()
+
+    def reserve_axis(self, axis: AnalogAxis, naming_convention: NamingConvention) -> None:
+        """Raises error if axis is already in use, either reserved or mapped.
+
+        The naming convention is required to format any potential error message.
+        """
 
         if axis in self._mapped_axes:
-            raise ValueError(f"Cannot map axis '{axis}': axis is already mapped.")
+            name = axis.get_name(naming_convention)
+            raise ValueError(f"Cannot map axis {name!r}: axis is already mapped")
 
         self._mapped_axes.add(axis)
 
@@ -49,19 +74,94 @@ class JoystickMappingContext(MappingContext):
         """Raises error if hat is already in use, either reserved or mapped."""
 
         if axis in self._mapped_hats:
-            raise ValueError(f"Cannot map hat '{axis}': hat is already mapped.")
+            raise ValueError(f"Cannot map hat {axis!r}: hat is already mapped")
 
         self._mapped_hats.add(axis)
 
-    def reserve_button(self, button: int) -> None:
-        """Raises error if button is already in use, either reserved or mapped."""
+    def reserve_button(self, button: Button, naming_convention: NamingConvention) -> None:
+        """Raises error if button is already in use, either reserved or mapped.
 
+        The naming convention is required to format any potential error message.
+        """
+
+        name = button.get_name(naming_convention)
         if button in RESERVED_BUTTONS:
-            raise ValueError(f"Cannot map button '{self.button_names[button]}': button is reserved.")
+            raise ValueError(f"Cannot map button {name!r}: button is reserved")
         elif button in self._mapped_buttons:
-            raise ValueError(f"Cannot map button '{self.button_names[button]}': button is already mapped.")
+            raise ValueError(f"Cannot map button {name!r}: button is already mapped")
 
         self._mapped_buttons.add(button)
+
+    def read_analog_axis(self, axis: AnalogAxis) -> float:
+        """Returns the state of the analog axis."""
+
+        from pygame._sdl2 import controller
+
+        if self.is_controller:
+            value = self._controller.get_axis(axis.controller_value)
+            # Normalize 16-bit signed integer to [-1.0, 1.0]
+            limits = np.iinfo(np.int16)
+            value /= limits.max if value >= 0 else -limits.min
+            return value
+        else:
+            return self._joystick.get_axis(axis.joystick_value)
+
+    def read_hat_axis(self, axis: Literal["x", "y"]) -> float:
+        """Returns the state of the hat axis."""
+
+        from pygame._sdl2 import controller
+
+        # Only one hat is supported.
+        hat_index = 0
+
+        axis_index = 0 if axis == "x" else 1
+        return self._joystick.get_hat(hat_index)[axis_index]
+
+    def read_button(self, button: Button) -> bool:
+        """Returns the state of the button."""
+
+        from pygame._sdl2 import controller
+
+        if self.is_controller:
+            return self._controller.get_button(button.controller_value)
+        else:
+            return self._joystick.get_button(button.joystick_value)
+
+    def is_close_event(self, event: pygame.Event):
+        """Returns True if the user requested to close the simulation."""
+
+        import pygame
+
+        if self.is_controller:
+            down_event = pygame.CONTROLLERBUTTONDOWN
+            button_index = CLOSE_BUTTON.controller_value
+        else:
+            down_event = pygame.JOYBUTTONDOWN
+            button_index = CLOSE_BUTTON.joystick_value
+
+        return event.type == down_event and event.button == button_index
+
+    def is_terminate_episode_event(self, event: pygame.Event):
+        """Returns True if the user requested to terminate the episode."""
+
+        import pygame
+
+        if self.is_controller:
+            down_event = pygame.CONTROLLERBUTTONDOWN
+            button_index = TERMINATE_EPISODE_BUTTON.controller_value
+        else:
+            down_event = pygame.JOYBUTTONDOWN
+            button_index = TERMINATE_EPISODE_BUTTON.joystick_value
+
+        return event.type == down_event and event.button == button_index
+
+
+
+
+@dataclass
+class JoystickMappingContext(MappingContext):
+    naming_convention: NamingConvention = "Playstation 5"
+    joystick: Joystick = field(default_factory=Joystick)
 
 
 class JoystickControl(TeleoperationControl):
@@ -78,20 +178,21 @@ class JoystickControl(TeleoperationControl):
 
     @override
     def _create_context(self) -> JoystickMappingContext:
-        return JoystickMappingContext(button_names=get_button_names(self.cfg.joystick_naming_convention))
+        return JoystickMappingContext(naming_convention=self.cfg.joystick_naming_convention)
 
     @override
     def get_action(self) -> np.ndarray:
-        # Handle reserved mappings.
-        pygame = _load_pygame()
-        for evt in pygame.event.get():
-            if evt.type == pygame.QUIT:
+        import pygame
+
+        for event in pygame.event.get():
+            if event.type == pygame.QUIT:
                 self._should_close = True
-            elif evt.type == pygame.JOYBUTTONDOWN:
-                if evt.button == CLOSE_BUTTON:
-                    self._should_close = True
-                elif evt.button == TERMINATE_EPISODE_BUTTON:
-                    self._should_terminate_episode = True
+
+            # Handle reserved mappings.
+            elif self._context.joystick.is_close_event(event):
+                self._should_close = True
+            elif self._context.joystick.is_terminate_episode_event(event):
+                self._should_terminate_episode = True
 
         # Remaining mappings are handled by superclass.
         return super().get_action()
@@ -99,6 +200,6 @@ class JoystickControl(TeleoperationControl):
     @override
     def _get_reserved_info(self) -> Sequence[tuple[str, str]]:
         return [
-            ("Close application", self._context.button_names[CLOSE_BUTTON]),
-            ("Terminate episode", self._context.button_names[TERMINATE_EPISODE_BUTTON]),
+            ("Close application", CLOSE_BUTTON.get_name(self.cfg.joystick_naming_convention)),
+            ("Terminate episode", TERMINATE_EPISODE_BUTTON.get_name(self.cfg.joystick_naming_convention)),
         ]
