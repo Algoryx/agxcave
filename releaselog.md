@@ -2,6 +2,7 @@
 0.1.21-SNAPSHOT:
   - Add `PileCfg` and `Pile` for spawning and resetting sampled rigid-body piles, including local-frame pose sampling and optional position bounds.
   - Rename the wood-log-specific `Pile` implementation to `LogPile`; retain the old import as a compatibility alias.
+  - Fix AGX test fixtures leaking process-global simulation and application state between tests.
 
 0.1.20:
   - Add LeRobot integration for imitation-learning workflows, including replay and updated dataset collection, and synchronous or asynchronous policy inference.
@@ -19,7 +20,6 @@
     - Add support for task-space teleoperation (position and pose).
     - Add support for modifiers, currently only boost/slow-motion key/button.
     - Add teleoperation documentation.
-  - Fix AGX test fixtures leaking process-global simulation and application state between tests.
   - Breaking changes: Drop Python 3.10-3.11 support.
 
 0.1.19:
