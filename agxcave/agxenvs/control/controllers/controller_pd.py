@@ -75,6 +75,25 @@ class ImplicitJointController(JointControllerBase):
         ):
             self.joint.constraints.main_motor.setCompliance(1 / cfg.velocity_limit_stiffness)
 
+    def compute(self) -> float:
+        target = self._effective_target
+
+        if target.position is not None:
+            self._enforce_velocity_limit()
+            return self.joint.affine.inv_map(target.position)
+        if target.velocity is not None:
+            self._clip_to_velocity_limit()
+            return target.velocity * self.joint.control_sign
+        if target.effort is not None:
+            self._enforce_velocity_limit()
+            return target.effort * self.joint.control_sign
+
+        raise ValueError("JointState has no position, velocity, or effort")
+
+    @property
+    def _effective_target(self) -> JointState:
+        return self.target
+
     def _enforce_velocity_limit(self):
         if self.cfg.velocity_limit is None:
             return
@@ -92,31 +111,13 @@ class ImplicitJointController(JointControllerBase):
         return
 
     def _clip_to_velocity_limit(self) -> None:
-        target = self._control_target()
+        target = self._effective_target
         limit = self.cfg.velocity_limit
 
         if limit is None or target.velocity is None:
             return
 
         target.velocity = max(-limit, min(target.velocity, limit))
-
-    def _control_target(self) -> JointState:
-        return self.target
-
-    def compute(self) -> float:
-        target = self._control_target()
-
-        if target.position is not None:
-            self._enforce_velocity_limit()
-            return self.joint.affine.inv_map(target.position)
-        if target.velocity is not None:
-            self._clip_to_velocity_limit()
-            return target.velocity * self.joint.control_sign
-        if target.effort is not None:
-            self._enforce_velocity_limit()
-            return target.effort * self.joint.control_sign
-
-        raise ValueError("JointState has no position, velocity, or effort")
 
 
 class DelayedImplicitJointController(ImplicitJointController):
@@ -151,6 +152,10 @@ class DelayedImplicitJointController(ImplicitJointController):
         super().set_target(position=position, velocity=velocity, effort=effort)
         self._target_history.append(replace(self.target))
 
+    @property
+    def _effective_target(self) -> JointState:
+        return self._target_history[-1 - self._delay_steps]
+
     def _sample_delay_steps(self) -> int:
         return random.randint(self.cfg.min_delay, self.cfg.max_delay)
 
@@ -159,6 +164,3 @@ class DelayedImplicitJointController(ImplicitJointController):
         initial_target = replace(self.target)
         for _ in range(self.cfg.max_delay + 1):
             self._target_history.append(initial_target)
-
-    def _control_target(self) -> JointState:
-        return self._target_history[-1 - self._delay_steps]
