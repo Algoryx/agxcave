@@ -94,21 +94,23 @@ class ImplicitJointController(JointControllerBase):
     def _effective_target(self) -> JointState:
         return self.target
 
-    def _enforce_velocity_limit(self):
+    def _enforce_velocity_limit(self) -> None:
         if self.cfg.velocity_limit is None:
             return
 
-        if abs(self.joint.velocity) >= self.cfg.velocity_limit:
-            sign = 1 if self.joint.velocity >= 0.0 else -1
-            target_speed = sign * self.cfg.velocity_limit / (self.joint.affine.scale * self.joint.control_sign)
+        motor = self.joint.constraints.main_motor
 
-            motor = self.joint.constraints.main_motor
-            motor.setEnable(True)
-            motor.setSpeed(target_speed)
+        if abs(self.joint.velocity) < self.cfg.velocity_limit:
+            motor.setEnable(False)
             return
 
-        self.joint.constraints.main_motor.setEnable(False)
-        return
+        sign = 1.0 if self.joint.velocity >= 0.0 else -1.0
+        target_speed = sign * self.cfg.velocity_limit / (self.joint.affine.scale * self.joint.control_sign)
+        force_range = (-float("inf"), 0.0) if target_speed > 0.0 else (0.0, float("inf"))
+
+        motor.setSpeed(target_speed)
+        motor.setForceRange(*force_range)
+        motor.setEnable(True)
 
     def _clip_to_velocity_limit(self) -> None:
         target = self._effective_target
