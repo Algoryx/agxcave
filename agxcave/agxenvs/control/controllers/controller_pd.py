@@ -91,13 +91,14 @@ class ImplicitJointController(JointControllerBase):
         self.joint.constraints.main_motor.setEnable(False)
         return
 
-    def _clip_to_velocity_limit(self):
+    def _clip_to_velocity_limit(self) -> None:
         target = self._control_target()
-        if self.cfg.velocity_limit is None or target.velocity is None:
+        limit = self.cfg.velocity_limit
+
+        if limit is None or target.velocity is None:
             return
-        if abs(target.velocity) >= self.cfg.velocity_limit:
-            sign = 1 if target.velocity >= 0.0 else -1
-            target.velocity = sign * self.cfg.velocity_limit
+
+        target.velocity = max(-limit, min(target.velocity, limit))
 
     def _control_target(self) -> JointState:
         return self.target
