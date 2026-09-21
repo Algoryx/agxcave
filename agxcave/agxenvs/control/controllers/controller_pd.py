@@ -73,7 +73,7 @@ class ImplicitJointController(JointControllerBase):
             and cfg.velocity_limit_stiffness is not None
             and not self.joint.has_motor_actuator
         ):
-            self.joint.constraints.main.getMotor1D().setCompliance(1 / cfg.velocity_limit_stiffness)
+            self.joint.constraints.main_motor.setCompliance(1 / cfg.velocity_limit_stiffness)
 
     def _enforce_velocity_limit(self):
         if self.cfg.velocity_limit is None:
@@ -83,12 +83,12 @@ class ImplicitJointController(JointControllerBase):
             sign = 1 if self.joint.velocity >= 0.0 else -1
             target_speed = sign * self.cfg.velocity_limit / (self.joint.affine.scale * self.joint.control_sign)
 
-            motor1D = self.joint.constraints.main.getMotor1D()
-            motor1D.setEnable(True)
-            motor1D.setSpeed(target_speed)
+            motor = self.joint.constraints.main_motor
+            motor.setEnable(True)
+            motor.setSpeed(target_speed)
             return
 
-        self.joint.constraints.main.getMotor1D().setEnable(False)
+        self.joint.constraints.main_motor.setEnable(False)
         return
 
     def _clip_to_velocity_limit(self):

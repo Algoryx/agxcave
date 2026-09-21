@@ -30,7 +30,6 @@ def make_joint(name: str) -> Joint:
             main=hinge,
             actuator=hinge.getMotor1D(),
             range=hinge.getRange1D(),
-            lock=hinge.getLock1D(),
         ),
     )
 
@@ -178,8 +177,8 @@ def test_position_controller_should_enable_main_motor_at_velocity_limit(
     controller.set_target(position=3.0)
 
     assert controller.compute() == 1.0
-    assert joint.constraints.main.getMotor1D().getEnable() is True
-    assert joint.constraints.main.getMotor1D().getSpeed() == -0.5
+    assert joint.constraints.main_motor.getEnable() is True
+    assert joint.constraints.main_motor.getSpeed() == -0.5
 
 
 @pytest.mark.parametrize(
