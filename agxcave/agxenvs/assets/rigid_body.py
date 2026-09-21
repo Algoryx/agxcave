@@ -1,29 +1,30 @@
 from __future__ import annotations
 
-from typing import TYPE_CHECKING
 from abc import ABC, abstractmethod
+from typing import TYPE_CHECKING
 
 import agx
-import agxSDK
 import agxCollide
-import agxUtil
 import agxOSG
+import agxSDK
+import agxUtil
 from agxPythonModules.utils.environment import root, simulation
 
 from agxcave.agxenvs.assets.asset_base import AssetBase
-from agxcave.agxenvs.scene.materials.material import apply_material
-from agxcave.agxenvs.relaxation_cfg import RelaxedBodyCfg
 from agxcave.agxenvs.relaxation import ResetRelaxationStatus, velocity_status_for_bodies
+from agxcave.agxenvs.relaxation_cfg import RelaxedBodyCfg
+from agxcave.agxenvs.scene.materials.material import apply_material
 from agxcave.agxenvs.utils.configclass import MISSING
 
 if TYPE_CHECKING:
     from .rigid_body_cfg import (
-        RigidBodyCfg,
         BoxRigidBodyCfg,
-        SphereRigidBodyCfg,
-        CylinderRigidBodyCfg,
         CapsuleRigidBodyCfg,
+        CylinderRigidBodyCfg,
         MeshRigidBodyCfg,
+        OpenPlxRigidBodyCfg,
+        RigidBodyCfg,
+        SphereRigidBodyCfg,
     )
 
 
@@ -31,19 +32,23 @@ class RigidBody(AssetBase, ABC):
     """Rigid body asset backed by a single agx.RigidBody."""
 
     cfg: RigidBodyCfg
+    _body: agx.RigidBody
+    _mat: agx.Material
+    _spawn_transform: agx.AffineMatrix4x4
 
     def _initialize_impl(self) -> None:
-        sim = simulation()
+        body = agx.RigidBody(self._build_geometry())
+        self._initialize_body(body)
+        simulation().add(self._body)
 
-        geom = self._build_geometry()
-
+    def _initialize_body(self, body: agx.RigidBody) -> None:
         mm: agxSDK.MaterialManager = simulation().getMaterialManager()
-        self._mat: agx.Material = mm.getMaterial(self.cfg.material_name)  # type: ignore
+        self._mat = mm.getMaterial(self.cfg.material_name)
         if self._mat is None:
             self._mat = agx.Material(self.cfg.material_name)
-        self._mat.getBulkMaterial().setDensity(self.cfg.density)
+        if self.cfg.density is not None:
+            self._mat.getBulkMaterial().setDensity(self.cfg.density)
 
-        body = agx.RigidBody(geom)
         if self.cfg.name is not None:
             body.setName(self.cfg.name)
 
@@ -56,10 +61,10 @@ class RigidBody(AssetBase, ABC):
         apply_material(self._mat, body)
 
         self._body = body
-        sim.add(self._body)
 
     @abstractmethod
     def _build_geometry(self) -> agxCollide.Geometry:
+        """Build the geometry for programmatically defined rigid bodies."""
         raise NotImplementedError
 
     def _apply_motion_control(self, body: agx.RigidBody) -> None:
@@ -144,6 +149,55 @@ class RigidBody(AssetBase, ABC):
     @property
     def body(self) -> agx.RigidBody:
         return self._body
+
+
+class OpenPlxRigidBody(RigidBody):
+    """Rigid body loaded from a named body in an OpenPLX file."""
+
+    cfg: OpenPlxRigidBodyCfg
+
+    def _initialize_impl(self) -> None:
+        self.cfg.validate()
+        self._initialize_body(self._load_body())
+
+    def _build_geometry(self) -> agxCollide.Geometry:
+        raise RuntimeError("OpenPlxRigidBody geometry is loaded from OpenPLX.")
+
+    def _load_body(self) -> agx.RigidBody:
+        def collect_bodies(assembly: agxSDK.Assembly) -> list[agx.RigidBody]:
+            bodies = list(assembly.getRigidBodies())
+            for subassembly in assembly.getAssemblies():
+                bodies.extend(collect_bodies(subassembly))
+            return bodies
+
+        cfg = self.cfg
+        openplx_load = cfg.plx_cfg.class_type(cfg.plx_cfg)
+        _, assembly = openplx_load.load()
+
+        # Make sure there is exactly one rigidbody in the model
+        bodies = collect_bodies(assembly)
+        if len(bodies) != 1:
+            raise RuntimeError(
+                f"OpenPLX model {cfg.plx_cfg.model_name!r} in {cfg.plx_cfg.model_path} must contain exactly one rigid body; "
+                f"found {len(bodies)}."
+            )
+
+        # Get the body, and indirectly make sure it has the correct name
+        qualified_body_name = f"{cfg.plx_cfg.model_name}.{cfg.body_name}"
+        body = assembly.getRigidBody(qualified_body_name)
+        if body is None:
+            raise RuntimeError(
+                f"Rigid body {qualified_body_name!r} was not found in OpenPLX file {cfg.plx_cfg.model_path}."
+            )
+
+        return body
+
+    def _create_visual(self) -> None:
+        # The OpenPLX loader creates the file-defined visuals
+
+        # But at least visualize cm-frame
+        if self.cfg.cm_frame_visual:
+            agxOSG.createAxes(self._body, self._body.getCmFrame().getLocalMatrix(), root(), 1)
 
 
 class BoxRigidBody(RigidBody):

@@ -83,15 +83,15 @@ command:
   - ${program}
   - --task
   - agxcave/Rock-Capturing-Easy-v0
-  - --num_envs
+  - --num-envs
   - "16"
   - --logger
   - wandb
   - --device
   - cuda
-  - --save_freq
-  - "4000" 
-  - --total_timesteps
+  - --save-freq
+  - "4000"
+  - --total-timesteps
   - "1000000"
   - --normalize
   - --headless

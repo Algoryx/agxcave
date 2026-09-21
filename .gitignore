@@ -70,7 +70,8 @@ nosetests.xml
 .hypothesis/
 .pyre/
 
-# Local config
+# Files/directories local to the developer
+local_only/
 config/local.yaml
 configs/*.local.yaml
 

@@ -19,14 +19,14 @@ import agxcave.agxtasks  # noqa: F401 - task registration
 
 def add_play_args(parser):
     parser.add_argument("--task", type=str, default=None, help="Name of the task.")
-    parser.add_argument("--load_run", type=str, required=True, help="Run timestamp (e.g., 2025-09-01_10-31-06)")
+    parser.add_argument("--load-run", type=str, required=True, help="Run timestamp (e.g., 2025-09-01_10-31-06)")
     parser.add_argument(
         "--checkpoint",
         type=str,
         default=None,
         help="Checkpoint step number (e.g., 768000). If not provided, uses final model.",
     )
-    parser.add_argument("--num_episodes", type=int, default=10, help="Number of episodes to evaluate")
+    parser.add_argument("--num-episodes", type=int, default=10, help="Number of episodes to evaluate")
     parser.add_argument("--video", action="store_true", default=False, help="Record video during evaluation")
     parser.add_argument("--deterministic", action="store_true", default=False, help="Use deterministic policy")
     parser.add_argument("--device", type=str, default="cpu", choices=["cpu", "cuda"], help="Device to run on")

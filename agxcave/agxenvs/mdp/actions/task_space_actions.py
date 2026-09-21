@@ -1,18 +1,21 @@
 from __future__ import annotations
 
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, ClassVar
 
 import agx
 import torch
+import logging
 
 from agxcave.agxenvs.assets import Articulation
-from agxcave.agxenvs.managers.action_manager import ActionTerm
+from agxcave.agxenvs.managers.action_manager import ActionAcceptance, ActionTerm
 from agxcave.agxenvs.utils import agx_math
 
 if TYPE_CHECKING:
     from agxcave.agxenvs import ManagerBasedEnv
 
     from . import actions_cfg
+
+logger = logging.getLogger(__name__)
 
 
 class TaskSpaceAction(ActionTerm):
@@ -24,6 +27,7 @@ class TaskSpaceAction(ActionTerm):
     """The articulation asset on which the action term is applied."""
     _scale: torch.Tensor
     """The scaling factor applied to the input action."""
+    ACTION_DIM: ClassVar[int]
 
     def __init__(self, cfg: actions_cfg.TaskSpaceActionCfg, env: ManagerBasedEnv) -> None:
         super().__init__(cfg, env)
@@ -37,10 +41,12 @@ class TaskSpaceAction(ActionTerm):
         self._joint_names = self._resolve_joint_names()
         self._joints = {jname: asset_joints[jname] for jname in self._joint_names}
         self._num_joints = len(self._joints)
+        self._use_relative_targets = self.cfg.use_relative_targets
 
         # create tensors for raw and processed actions
         self._raw_actions = torch.zeros(self.action_dim, device=self.device)
         self._processed_actions = torch.zeros_like(self.raw_actions)
+        self._action_was_accepted = ActionAcceptance.NOT_EVALUATED
 
         if isinstance(cfg.scale, (float, int)):
             self._scale = torch.full((self.action_dim,), float(cfg.scale), device=self.device)
@@ -61,12 +67,41 @@ class TaskSpaceAction(ActionTerm):
     def joint_names(self) -> tuple[str, ...]:
         return self._joint_names
 
+    @property
+    def action_dim(self) -> int:
+        return self.ACTION_DIM
+
+    @property
+    def action_was_accepted(self) -> ActionAcceptance:
+        return self._action_was_accepted
+
+    def reset(self) -> None:
+        self._action_was_accepted = ActionAcceptance.NOT_EVALUATED
+
     def process_actions(self, actions: torch.Tensor) -> None:
         self._raw_actions.copy_(actions)
         torch.mul(self._raw_actions, self._scale, out=self._processed_actions)
+        self._action_was_accepted = ActionAcceptance.NOT_EVALUATED
+
+    def _record_ik_result(self, candidate: list[float] | None) -> None:
+        if candidate is None:
+            self._action_was_accepted = ActionAcceptance.REJECTED
+            logger.debug(
+                "Action %s was rejected because no valid inverse kinematics solution was found.",
+                self._raw_actions,
+            )
+        elif self._action_was_accepted == ActionAcceptance.NOT_EVALUATED:
+            self._action_was_accepted = ActionAcceptance.ACCEPTED
+
+    def get_current_pose_b(self) -> agx_math.AgxPose:
+        """Get current pose in the kinematics chain base frame."""
+
+        q = self._get_current_q()
+        pose = self._chain.compute_FK_b(q=q)
+        return pose
 
     def _resolve_joint_names(self) -> tuple[str, ...]:
-        prefix = f"{self._asset.cfg.model_name}."
+        prefix = f"{self._asset.model_name}."
 
         chain_joint_names = tuple(joint.getName().removeprefix(prefix) for joint in self._chain.controllable_joints)
 
@@ -87,7 +122,7 @@ class TaskSpaceAction(ActionTerm):
     def _resolve_position_target_b(self, current_pos_b: agx.Vec3) -> agx.Vec3:
         command_pos = self._processed_actions.tolist()[:3]
         command_pos_agx = agx.Vec3(*command_pos)
-        if self.cfg.use_relative_targets:
+        if self._use_relative_targets:
             return command_pos_agx + current_pos_b
         return command_pos_agx
 
@@ -95,7 +130,7 @@ class TaskSpaceAction(ActionTerm):
         command_rot = self._processed_actions.tolist()[3:]
         command_rot_agx = agx.Vec3(*command_rot)
         delta_quat_b = agx_math.quat_from_angle_axis(command_rot_agx)
-        if self.cfg.use_relative_targets:
+        if self._use_relative_targets:
             return delta_quat_b * current_rot_b
         return delta_quat_b
 
@@ -103,22 +138,20 @@ class TaskSpaceAction(ActionTerm):
 class TaskSpacePositionAction(TaskSpaceAction):
     """Command end-effector position.
 
-    The current end-effector orientation is held fixed during IK.
+    The current end-effector orientation is held fixed when solving the inverse kinematics.
     Absolute commands target a position in the chain base frame. Relative
     commands add a position delta to the current target.
     """
 
     cfg: actions_cfg.TaskSpacePositionActionCfg
-
-    @property
-    def action_dim(self) -> int:
-        return 3
+    ACTION_DIM = 3
 
     def apply_actions(self) -> None:
         q = self._get_current_q()
         ee_rot_current, ee_pos_current = self._chain.compute_FK_b(q=q)
         position_target = self._resolve_position_target_b(ee_pos_current)
         candidate = self._chain.compute_IK_b(q_current=q, p_target=position_target, rot_target=ee_rot_current)
+        self._record_ik_result(candidate)
         new = candidate if candidate is not None else q
         joint_action = {jname: self._joints[jname].affine.map(v) for jname, v in zip(self._joints, new, strict=True)}
         self._asset.set_joint_position_target(joint_action)
@@ -132,10 +165,7 @@ class TaskSpacePoseAction(TaskSpaceAction):
     """
 
     cfg: actions_cfg.TaskSpacePoseActionCfg
-
-    @property
-    def action_dim(self) -> int:
-        return 6
+    ACTION_DIM = 6
 
     def apply_actions(self) -> None:
         q = self._get_current_q()
@@ -143,6 +173,7 @@ class TaskSpacePoseAction(TaskSpaceAction):
         position_target = self._resolve_position_target_b(ee_pos_current)
         rot_target = self._resolve_rotation_target_b(ee_quat_current)
         candidate = self._chain.compute_IK_b(q_current=q, p_target=position_target, rot_target=rot_target)
+        self._record_ik_result(candidate)
         new = candidate if candidate is not None else q
         joint_action = {jname: self._joints[jname].affine.map(v) for jname, v in zip(self._joints, new, strict=True)}
         self._asset.set_joint_position_target(joint_action)

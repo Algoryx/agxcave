@@ -333,7 +333,7 @@ def bucket_orientation_reward(env, robot_cfg: SceneEntityCfg, joint_configs: dic
     num_joints = len(joint_configs)
 
     for joint_name, desired_value in joint_configs.items():
-        constraint_name = f"{robot.cfg.model_name}.{joint_name}"
+        constraint_name = f"{robot.model_name}.{joint_name}"
         c1d = env.sim.getConstraint1DOF(constraint_name)
 
         if c1d is not None:

@@ -31,11 +31,13 @@ class InteractiveScene:
     def __init__(self, cfg: InteractiveSceneCfg, sim_ctx: SimulationContext) -> None:
         """Initializes the scene with the provided configuration."""
 
+        self._closed = False
         self._sim_ctx = sim_ctx
         self.cfg: InteractiveSceneCfg = cfg
 
         self.assets: dict[str, AssetBase] = {}
         self.terrain: TerrainBase | None = None
+        self.target_frame: agx.ObserverFrame | None = None
 
         self.sensors: dict[str, Sensor] = {}
         self._sensor_cfgs: dict[str, SensorCfg] = {}
@@ -149,6 +151,16 @@ class InteractiveScene:
 
         for sensor in self.sensors.values():
             sensor.reset()
+
+    def close(self) -> None:
+        for sensor in self.sensors.values():
+            sensor.close()
+
+        for asset in self.assets.values():
+            asset.close()
+
+        if self.terrain is not None:
+            self.terrain.close()
 
     def post_reset_relaxation(self) -> ResetRelaxationResult:
         participants = [

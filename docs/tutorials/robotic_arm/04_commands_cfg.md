@@ -18,7 +18,7 @@ Add the following to `CommandsCfg`:
 
 ```python
     object_goal = UniformPositionCommandCfg(
-        frame_name=f"{FRANKA_PANDA_CFG.model_name}.{FRANKA_PANDA_CFG.ee_frame_name}",
+        frame_name=f"{FRANKA_PANDA_CFG.plx_cfg.model_name}.{FRANKA_PANDA_CFG.ee_frame_name}",
         resampling_time_range=(
             5.0,
             5.0,
@@ -39,7 +39,7 @@ You can test the command by running the random agent. A marker should appear at
 the sampled goal position and move to a new sample every 5 seconds.
 
 ```bash
-uv run agxcave random-agent agxcave/PandaSandbox-Custom-Task-v0 --num_episodes 3
+uv run agxcave random-agent agxcave/PandaSandbox-Custom-Task-v0 --num-episodes 3
 ```
 
 ---

@@ -1,4 +1,5 @@
 import math
+from collections.abc import Generator
 from typing import Sequence
 
 import pytest
@@ -40,22 +41,28 @@ class _MultiChainSceneCfg(InteractiveSceneCfg):
 
 
 @pytest.fixture()
-def panda_scene(sim_ctx):
+def panda_scene(sim_ctx) -> Generator[InteractiveScene, None, None]:
     scene = InteractiveScene(cfg=_SceneCfg(), sim_ctx=sim_ctx)
     scene.reset()
-    return scene
+    try:
+        yield scene
+    finally:
+        scene.close()
 
 
 @pytest.fixture()
-def multi_chain_panda_scene(sim_ctx):
+def multi_chain_panda_scene(sim_ctx) -> Generator[InteractiveScene, None, None]:
     scene = InteractiveScene(cfg=_MultiChainSceneCfg(), sim_ctx=sim_ctx)
     scene.reset()
-    return scene
+    try:
+        yield scene
+    finally:
+        scene.close()
 
 
 def _current_chain_q(robot, chain_name: str = "arm") -> list[float]:
     joint_names = tuple(
-        joint.getName().removeprefix(f"{robot.cfg.model_name}.")
+        joint.getName().removeprefix(f"{robot.model_name}.")
         for joint in robot.kinematic_chains[chain_name].controllable_joints
     )
     return [

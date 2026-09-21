@@ -2,8 +2,9 @@
 
 from typing import Literal, Tuple
 
-from agxcave.agxenvs.scene.sky_box_cfg import SkyBoxCfg
 from agxcave.agxenvs.utils.configclass import configclass
+from .scene_decorator import SceneDecorator
+from .sky_box_cfg import SkyBoxCfg
 
 
 @configclass
@@ -11,6 +12,8 @@ class SceneDecoratorCfg:
     """
     Configuration for decorating a scene with a specific AGX rendering style.
     """
+
+    class_type: type[SceneDecorator] = SceneDecorator
 
     # a name to identify this entity
     name: str = "scene_decorator"

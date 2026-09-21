@@ -24,5 +24,5 @@ conda activate env_agx
 export OMP_NUM_THREADS=$SLURM_CPUS_PER_TASK
 
 # Run your training script (GPU will be used automatically)
-python scripts/reinforcement_learning/sb3/train.py --task agxcave/Rock-Capturing-Easy-v0  --headless ---normalize --save_freq 20000 --device cuda --logger wandb --num_envs 18
+python scripts/reinforcement_learning/sb3/train.py --task agxcave/Rock-Capturing-Easy-v0  --headless ---normalize --save-freq 20000 --device cuda --logger wandb --num-envs 18
 

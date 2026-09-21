@@ -1,0 +1,58 @@
+# Created by blender-openplx exporter
+import @"part_c_002.obj" as ExportedMeshes.part_c_002.Root
+import @"shared_part_c_c6e2e2_basecolor.png" as ExportedTextures.shared_part_c_c6e2e2_basecolor
+import @"shared_part_c_c6e2e2_roughness.png" as ExportedTextures.shared_part_c_c6e2e2_roughness
+import @"shared_part_c_c6e2e2_metallic.png" as ExportedTextures.shared_part_c_c6e2e2_metallic
+
+const shared_part_c_c6e2e2_export is Visuals.Materials.Material:
+	with Visuals.Materials.SurfaceFeatures.BaseColor
+	with Visuals.Materials.SurfaceFeatures.Roughness
+	with Visuals.Materials.SurfaceFeatures.Metallic
+	base_color_map: ExportedTextures.shared_part_c_c6e2e2_basecolor
+	roughness_map: ExportedTextures.shared_part_c_c6e2e2_roughness
+	metallic_map: ExportedTextures.shared_part_c_c6e2e2_metallic
+
+trait part_c_002Body:
+	kinematics.local_transform.position: {-0.400000, -0.300000, 0.000000}
+	kinematics.local_transform.rotation: {0.707107, 0.000000, 0.000000, 0.707107}
+	visual_part_c_002 is ExportedMeshes.part_c_002.Root with Visuals.Materials.VisualMaterialOverrideTrait:
+		material_override: shared_part_c_c6e2e2_export
+		local_transform.position: {0.000000, 0.000000, 0.000000}
+		local_transform.rotation: {0.000000, 0.000000, 0.000000, 1.000000}
+		scale: {1.000000, 1.000000, 1.000000}
+	geometry_part_c_001_collision_007 is Physics3D.Geometries.Cylinder:
+		local_transform.position: {0.039013, 0.044367, -0.082505}
+		local_transform.rotation: {0.707107, 0.000000, 0.000000, -0.707107}
+		radius: 0.014266
+		height: 0.049811
+	geometry_part_c_001_collision_008 is Physics3D.Geometries.Cylinder:
+		local_transform.position: {-0.047484, -0.060776, 0.079177}
+		local_transform.rotation: {-0.000336, 0.000000, 0.000000, 1.000000}
+		radius: 0.014266
+		height: 0.035707
+	geometry_part_c_001_collision_009 is Physics3D.Geometries.Cylinder:
+		local_transform.position: {0.039013, 0.044367, -0.038547}
+		local_transform.rotation: {0.707107, 0.000000, 0.000000, -0.707107}
+		radius: 0.007226
+		height: 0.049811
+	geometry_part_c_001_collision_010 is Physics3D.Geometries.Cylinder:
+		local_transform.position: {0.028116, 0.018137, 0.010447}
+		local_transform.rotation: {-0.369597, -0.235946, -0.071968, 0.895851}
+		radius: 0.007226
+		height: 0.049811
+	geometry_part_c_001_collision_011 is Physics3D.Geometries.Cylinder:
+		local_transform.position: {0.002477, -0.005714, 0.049033}
+		local_transform.rotation: {-0.648579, -0.282127, -0.180995, 0.683367}
+		radius: 0.007226
+		height: 0.038576
+	geometry_part_c_001_collision_012 is Physics3D.Geometries.Cylinder:
+		local_transform.position: {-0.031177, -0.024774, 0.075030}
+		local_transform.rotation: {-0.130409, -0.103663, -0.362264, 0.917067}
+		radius: 0.007226
+		height: 0.038576
+	inertia.mass: 0.07
+
+part_c_002 is Physics3D.System:
+	part_c_002 is Physics3D.Bodies.RigidBody with part_c_002Body
+	collision_group is Simulation.CollisionGroup:
+		bodies: [part_c_002]

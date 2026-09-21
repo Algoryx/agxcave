@@ -1,10 +1,13 @@
-# Karam Daaboul | daaboul@fzi.de
-# Inspired by IsaacLab: https://github.com/isaac-sim/IsaacLab
-
 from agxcave.agxenvs.utils.configclass import MISSING, configclass
 
+from agxcave.agxenvs.managers import TerminationTermCfg
 from agxcave.agxenvs.sim import SimulationCfg
 from agxcave.agxenvs.scene import InteractiveSceneCfg
+
+
+@configclass
+class TerminationsCfg:
+    max_steps: TerminationTermCfg = MISSING
 
 
 @configclass
@@ -19,7 +22,7 @@ class ManagerBasedEnvCfg:
     observations: object = MISSING
     rewards: object = MISSING
     actions: object = MISSING
-    terminations: object = MISSING
+    terminations: TerminationsCfg = MISSING
     costs: object | None = None
     events: object | None = None
     commands: object | None = None

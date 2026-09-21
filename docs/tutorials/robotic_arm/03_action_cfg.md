@@ -74,7 +74,7 @@ If you run the random-agent command again, you can see the robot move around. It
 will still not be able to learn because there is no reward function.
 
 ```bash
-uv run agxcave random-agent agxcave/PandaSandbox-Custom-Task-v0 --num_episodes 3
+uv run agxcave random-agent agxcave/PandaSandbox-Custom-Task-v0 --num-episodes 3
 ```
 
 ---

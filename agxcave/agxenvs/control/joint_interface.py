@@ -10,6 +10,7 @@ from agxcave.agxenvs.control.signals import Signals
 from agxcave.agxenvs.control.joint import Joint, JointType
 from agxcave.agxenvs.control.joint_builder import build_joints
 from agxcave.agxenvs.control.controller_builder import build_controllers
+from agxcave.agxenvs.utils.deallocatable_step_event_listener import DeallocateableStepEventListener
 from .controllers import JointControllerBase
 
 if TYPE_CHECKING:
@@ -20,7 +21,7 @@ if TYPE_CHECKING:
 logger = logging.getLogger(__name__)
 
 
-class JointInterface(agxSDK.StepEventListener):
+class JointInterface(DeallocateableStepEventListener):
     def __init__(self, articulation: Articulation) -> None:
         super().__init__(agxSDK.StepEventListener.PRE_COLLIDE)
         sim = simulation()
@@ -64,6 +65,10 @@ class JointInterface(agxSDK.StepEventListener):
 
     def preCollide(self, _t: float) -> None:
         self._update()
+
+    def close(self) -> None:
+        self.signals.close()
+        super().close()
 
     def _update(self) -> None:
         for controller in self._controllers.values():

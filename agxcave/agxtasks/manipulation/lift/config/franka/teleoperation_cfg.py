@@ -1,80 +1,69 @@
-import agxSDK
-
 from agxcave.agxenvs import ManagerBasedEnvCfg
-from agxcave.agxenvs.ui.teleop_cfg import KeyboardControlCfg
+from agxcave.agxenvs.ui.teleoperation import KeyboardControlCfg
+from agxcave.agxenvs.ui.teleoperation.keyboard.keys import Key
 from agxcave.agxenvs.utils.configclass import configclass
-
-
-NO_LIMIT = float("inf")
+from agxcave.agxenvs.utils.teleoperation_utils import add_teleoperation_to_env_cfg
 
 
 @configclass
 class KeyboardTeleoperationCfg:
     keyboard_control = KeyboardControlCfg(
-        joint_mappings={
-            "panda_joint1": KeyboardControlCfg.JointKeyMappingCfg(
-                key_positive="1",
-                key_negative="2",
-                doc="'1'/'2' for joint1",
+        action_mappings={
+            "panda_joint1": KeyboardControlCfg.ScalarActionMappingCfg(
+                key_increase=Key.KEY_1,
+                key_decrease=Key.KEY_2,
                 increment=0.5,
-                max_value=NO_LIMIT,
-                min_value=-NO_LIMIT,
+                max_value=None,
+                min_value=None,
             ),
-            "panda_joint2": KeyboardControlCfg.JointKeyMappingCfg(
-                key_positive="3",
-                key_negative="4",
-                doc="'3'/'4' for joint2",
+            "panda_joint2": KeyboardControlCfg.ScalarActionMappingCfg(
+                key_increase=Key.KEY_3,
+                key_decrease=Key.KEY_4,
                 increment=0.5,
-                max_value=NO_LIMIT,
-                min_value=-NO_LIMIT,
+                max_value=None,
+                min_value=None,
             ),
-            "panda_joint3": KeyboardControlCfg.JointKeyMappingCfg(
-                key_positive="5",
-                key_negative="6",
-                doc="'5'/'6' for joint3",
+            "panda_joint3": KeyboardControlCfg.ScalarActionMappingCfg(
+                key_increase=Key.KEY_5,
+                key_decrease=Key.KEY_6,
                 increment=0.5,
-                max_value=NO_LIMIT,
-                min_value=-NO_LIMIT,
+                max_value=None,
+                min_value=None,
             ),
-            "panda_joint4": KeyboardControlCfg.JointKeyMappingCfg(
-                key_positive="7",
-                key_negative="8",
-                doc="'7'/'8' for joint4",
+            "panda_joint4": KeyboardControlCfg.ScalarActionMappingCfg(
+                key_increase=Key.KEY_7,
+                key_decrease=Key.KEY_8,
                 increment=0.5,
-                max_value=NO_LIMIT,
-                min_value=-NO_LIMIT,
+                max_value=None,
+                min_value=None,
             ),
-            "panda_joint5": KeyboardControlCfg.JointKeyMappingCfg(
-                key_positive=agxSDK.GuiEventListener.KEY_F1,
-                key_negative=agxSDK.GuiEventListener.KEY_F2,
-                doc="'F1'/'F2' for joint5",
+            "panda_joint5": KeyboardControlCfg.ScalarActionMappingCfg(
+                key_increase=Key.KEY_F1,
+                key_decrease=Key.KEY_F2,
                 increment=0.5,
-                max_value=NO_LIMIT,
-                min_value=-NO_LIMIT,
+                max_value=None,
+                min_value=None,
             ),
-            "panda_joint6": KeyboardControlCfg.JointKeyMappingCfg(
-                key_positive=agxSDK.GuiEventListener.KEY_F3,
-                key_negative=agxSDK.GuiEventListener.KEY_F4,
-                doc="'F3'/'F4' for joint6",
+            "panda_joint6": KeyboardControlCfg.ScalarActionMappingCfg(
+                key_increase=Key.KEY_F3,
+                key_decrease=Key.KEY_F4,
                 increment=0.5,
-                max_value=NO_LIMIT,
-                min_value=-NO_LIMIT,
+                max_value=None,
+                min_value=None,
             ),
-            "panda_joint7": KeyboardControlCfg.JointKeyMappingCfg(
-                key_positive=agxSDK.GuiEventListener.KEY_F5,
-                key_negative=agxSDK.GuiEventListener.KEY_F6,
-                doc="'F5'/'F6' for joint7",
+            "panda_joint7": KeyboardControlCfg.ScalarActionMappingCfg(
+                key_increase=Key.KEY_F5,
+                key_decrease=Key.KEY_F6,
                 increment=0.5,
-                max_value=NO_LIMIT,
-                min_value=-NO_LIMIT,
+                max_value=None,
+                min_value=None,
             ),
-            "panda_finger_joint1": KeyboardControlCfg.JointKeyMappingCfg(
-                key_positive="o",
-                key_negative="p",
-                doc="'o'/'p' to open/close gripper",
+            "panda_finger_joint1": KeyboardControlCfg.ScalarActionMappingCfg(
+                key_increase=Key.KEY_O,
+                key_decrease=Key.KEY_P,
                 increment=1.0,
-                max_value=NO_LIMIT,
-                min_value=-NO_LIMIT,
+                max_value=None,
+                min_value=None,
             ),
         }
     )
@@ -82,18 +71,14 @@ class KeyboardTeleoperationCfg:
 
 def create_env_cfg_with_teleoperation(
     cfg: ManagerBasedEnvCfg,
-    device_type: str = "keyboard",
+    device_type: str,
     show_transitions: bool = False,
 ):
-    if show_transitions:
-        cfg.scene.scene_decorator.actions_to_screen = True
-        cfg.scene.scene_decorator.observations_to_screen = True
-        cfg.scene.scene_decorator.rewards_to_screen = True
-
-    cfg.terminations.max_steps.params["limit"] = 4000
-
-    if device_type.lower() != "keyboard":
-        raise ValueError("Franka teleoperation only supports keyboard in the current state.")
-
-    cfg.teleoperation = KeyboardTeleoperationCfg()
-    return cfg
+    return add_teleoperation_to_env_cfg(
+        env_cfg=cfg,
+        available_teleoperation_cfgs={
+            "keyboard": KeyboardTeleoperationCfg,
+        },
+        device_type=device_type,
+        show_transitions=show_transitions,
+    )

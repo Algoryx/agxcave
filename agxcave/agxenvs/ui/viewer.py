@@ -4,7 +4,9 @@ from typing import TYPE_CHECKING
 
 import agx
 import agxSDK
-from agxPythonModules.utils.environment import simulation, application, root
+from agxPythonModules.utils.environment import application, root, simulation
+
+from agxcave.agxenvs.utils.deallocatable_step_event_listener import DeallocateableStepEventListener
 
 if TYPE_CHECKING:
     from agxcave.agxenvs.common import ViewerCfg
@@ -19,6 +21,7 @@ class Viewer:
         self._sim = simulation()
         self._app = application()
         self._root = root()
+        self._follow_viewer = None
 
         cam = self._app.getCameraData()
         cam.nearClippingPlane = self.cfg.near_clip
@@ -33,17 +36,21 @@ class Viewer:
             cam.up = agx.Vec3(*self.cfg.up)
 
         elif self.cfg.origin_type in {"body", "observer"}:
-            follow_viewer = FollowViewer(self._sim, self._app, self.cfg)
-            self._sim.add(follow_viewer)
-            cam.eye, cam.center, cam.up = follow_viewer.evaluate_cam()
+            self._follow_viewer = FollowViewer(self._sim, self._app, self.cfg)
+            self._sim.add(self._follow_viewer)
+            cam.eye, cam.center, cam.up = self._follow_viewer.evaluate_cam()
 
         else:
             raise ValueError(f"Unknown origin_type {self.cfg.origin_type}")
 
         self._app.applyCameraData(cam)
 
+    def close(self) -> None:
+        if self._follow_viewer is not None:
+            self._follow_viewer.close()
 
-class FollowViewer(agxSDK.StepEventListener):
+
+class FollowViewer(DeallocateableStepEventListener):
     def __init__(self, sim, app, cfg) -> None:
         super().__init__(agxSDK.StepEventListener.POST_STEP)
         self._sim = sim

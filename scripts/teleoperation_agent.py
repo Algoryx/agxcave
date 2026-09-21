@@ -20,14 +20,14 @@ parser.add_argument(
     default="joystick",
     help="Teleoperation device type",
 )
-parser.add_argument("--num_episodes", type=int, default=3, help="Number of episodes")
+parser.add_argument("--num-episodes", type=int, default=3, help="Number of episodes")
 parser.add_argument(
-    "--show_transitions",
+    "--show-transitions",
     action="store_true",
     help="Overlay rewards, actions, and observations to screen",
 )
 parser.add_argument("--video", action="store_true", default=False, help="Record video during evaluation")
-parser.add_argument("--video_dir", type=str, default="teleoperation_runs/video", help="Directory to save videos")
+parser.add_argument("--video-dir", type=str, default="teleoperation_runs/video", help="Directory to save videos")
 parser.add_argument("agx_args", nargs=argparse.REMAINDER, help="Additional AGX arguments (e.g., -- --useShadows)")
 
 args = parser.parse_args()

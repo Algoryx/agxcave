@@ -77,7 +77,7 @@ class BenchmarkSuite:
         suite.add_algorithm('Random', lambda obs: env.action_space.sample())
 
         # Run benchmark
-        results = suite.run_benchmark(env_factory=lambda: gym.make('agcave/Rock-Capturing-v0'))
+        results = suite.run_benchmark(env_factory=lambda: gym.make('agxcave/Rock-Capturing-v0'))
 
         # Generate reports
         suite.generate_report()

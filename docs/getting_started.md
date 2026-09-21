@@ -4,8 +4,26 @@
 ## Prerequisites
 
 - AGX Dynamics >= 2.41.1
-- Python >= 3.10
+- Python >= 3.12
 - [uv](https://github.com/astral-sh/uv), Anaconda/Miniconda, or Python venv/virtualenv
+- Git LFS (required for LFS-backed assets, such as WARA assets)
+
+## Git LFS assets
+
+Some assets are tracked with [Git LFS](https://git-lfs.com/) rather than regular Git. With Git LFS installed, Git stores lightweight pointer files instead of the full assets, while Git LFS fetches the large files from separate storage. Without Git LFS, AGXCave's other code, tasks, and assets continue to work; only features that use LFS-tracked assets are unavailable.
+
+First, install Git LFS using your operating system's package manager or the instructions at [git-lfs.com](https://git-lfs.com/).
+Then configure Git LFS for your user account (normally required only once per user account):
+```bash
+git lfs install
+```
+
+For a new clone, the LFS files are normally fetched automatically.
+If not, or to fetch the assets for an existing checkout, run:
+```bash
+git lfs pull
+```
+
 
 ## Installation
 
@@ -63,14 +81,33 @@ dependencies = [
   "agxcave[learn] @ git+ssh://git@git.algoryx.se/algoryx/external/xscave/agxcave.git@0.1.7",
 ]
 ```
+If Git LFS assets are to be included, a `lfs = true` flag must be included.
+This can be either enabled globally as
+```bash
+UV_GIT_LFS=true uv sync
+```
+or specified in the `pyproject.toml`
+```toml
+[project]
+dependencies = [
+  "agxcave[learn]",
+]
+
+[tool.uv.sources]
+agxcave = {
+  git = "ssh://git@git.algoryx.se/algoryx/external/xscave/agxcave.git",
+  tag = "0.1.7",
+  lfs = true,
+}
+```
 
 ---
 
-## Using agxave CLI
+## Using agxcave CLI
 
 AGXCave also installs an `agxcave` command line tool:
 
-**NOTE**: With uv use `uv run agcave` instead of `agxcave`
+**NOTE**: With uv, use `uv run agxcave` instead of `agxcave` in the commands below.
 
 ```bash
 agxcave --help
@@ -100,13 +137,13 @@ agxcave list-tasks
 Use the `random-agent` subcommand to sample random actions in an environment:
 
 ```bash
-agxcave random-agent agxcave/Rock-Capturing-v0 --num_episodes 3
+agxcave random-agent agxcave/Rock-Capturing-v0 --num-episodes 3
 ```
 
 Run headless:
 
 ```bash
-agxcave random-agent agxcave/Rock-Capturing-v0 --num_episodes 3 --headless
+agxcave random-agent agxcave/Rock-Capturing-v0 --num-episodes 3 --headless
 ```
 
 ### Train an SB3 agent
@@ -117,25 +154,25 @@ The `train` subcommand currently trains a Stable-Baselines3 PPO agent:
 agxcave train \
   agxcave/Rock-Capturing-v0 \
   --headless \
-  --logger wandb \
-  --num_envs 8 \
+  --logger tensorboard \
+  --num-envs 8 \
   --device cpu \
-  --save_freq 1000
+  --save-freq 1000
 ```
 
 Common options:
 
 - `<task>`: Task to train on.
-- `--num_envs`: Number of parallel environments.
+- `--num-envs`: Number of parallel environments.
 - `--device`: Training device, either `cpu` or `cuda`.
 - `--headless`: Disable the viewer during training.
 - `--logger`: Logging backend, either `tensorboard` or `wandb`.
 - `--checkpoint`: Resume from a saved checkpoint `.zip`.
-- `--total_timesteps`: Override the total number of training timesteps.
-- `--save_freq`: Save checkpoints every `N * num_envs` steps.
-- `--video_freq`: Record evaluation videos every `N * num_envs` steps.
-- `--video_episodes`: Number of episodes to record for each video evaluation.
-- `--wandb_project_name`: Override the default W&B project name `AGXCave`.
+- `--total-timesteps`: Override the total number of training timesteps.
+- `--save-freq`: Save checkpoints every `N * num_envs` steps.
+- `--video-freq`: Record evaluation videos every `N * num_envs` steps.
+- `--video-episodes`: Number of episodes to record for each video evaluation.
+- `--wandb-project-name`: Override the default W&B project name `AGXCave`.
 
 ### Play a trained policy
 
@@ -177,7 +214,7 @@ The `train` and `play` commands also support Hydra config selection:
 ```bash
 agxcave train \
   agxcave/Rock-Capturing-v0 \
-  --hydra_config conf/sweeps/rock_capture
+  --hydra-config conf/sweeps/rock_capture
 ```
 
 or equivalently:
@@ -185,16 +222,16 @@ or equivalently:
 ```bash
 agxcave train \
   agxcave/Rock-Capturing-v0 \
-  --hydra_config_path conf/sweeps \
-  --hydra_config_name rock_capture
+  --hydra-config-path conf/sweeps \
+  --hydra-config-name rock_capture
 ```
 
 Available Hydra-related options:
 
-- `--hydra_config`: Config path or name.
-- `--hydra_config_path`: Config directory.
-- `--hydra_config_name`: Config file name.
-- `--hydra_multirun`: Enable Hydra multirun mode.
+- `--hydra-config`: Config path or name.
+- `--hydra-config-path`: Config directory.
+- `--hydra-config-name`: Config file name.
+- `--hydra-multirun`: Enable Hydra multirun mode.
 
 ### Forwarding AGX arguments
 
@@ -237,7 +274,7 @@ Run teleoperation while capturing video:
 python scripts/teleoperation_agent.py \
     --task agxcave/Rock-Capturing-v0 \
     --device joystick \
-    --num_episodes 3 \
+    --num-episodes 3 \
     --video
 ```
 
@@ -245,7 +282,7 @@ Run the random agent headless:
 ```bash
 python scripts/random_agent.py \
     --task agxcave/Rock-Capturing-v0 \
-    --num_episodes 3 \
+    --num-episodes 3 \
     --headless
 ```
 
@@ -264,10 +301,10 @@ Train an RL agent on the Rock-Capturing environment:
 python scripts/reinforcement_learning/sb3/train.py \
   --task agxcave/Rock-Capturing-v0 \
   --headless \
-  --logger wandb \
-  --num_envs 16 \
+  --logger tensorboard \
+  --num-envs 16 \
   --device cuda \
-  --save_freq 1000
+  --save-freq 1000
 ```
 
 
@@ -277,9 +314,9 @@ python scripts/reinforcement_learning/sb3/train.py \
 
 - `--task`: Task name (e.g., `agxcave/Rock-Capturing-v0`)
 - `--headless`: Run without graphics for faster training
-- `--num_envs`: Number of parallel environments (default: 1, **recommended: 16+** for optimal performance)
+- `--num-envs`: Number of parallel environments (default: 1, **recommended: 16+** for optimal performance)
 - `--device`: Compute device (`cpu`, `cuda`, or `auto`)
-- `--save_freq`: Save checkpoints every N × num_envs steps
+- `--save-freq`: Save checkpoints every N × num_envs steps
 
 **Logging Options**
 
@@ -301,7 +338,7 @@ Evaluate your trained policy:
 ```bash
 python scripts/reinforcement_learning/sb3/play.py \
   --task agxcave/Rock-Capturing-Easy-v0 \
-  --load_run 2025-09-01_10-31-06 \
+  --load-run 2025-09-01_10-31-06 \
   --checkpoint 1120000 \
   --video
 ```
@@ -311,12 +348,12 @@ python scripts/reinforcement_learning/sb3/play.py \
 
 **Required**
 
-- `--load_run`: Run directory path relative to `logs/sb3/` (e.g., `rock_capturing_sb3/2025-09-01_10-31-06`)
+- `--load-run`: Run directory path relative to `logs/sb3/` (e.g., `rock_capturing_sb3/2025-09-01_10-31-06`)
 - `--checkpoint`: Checkpoint step number (e.g., `1120000`)
 - `--task`: Environment to evaluate (if not specified, uses task from training config)
 
 **Optional**
-- `--num_episodes`: Number of episodes to run (default: 10)
+- `--num-episodes`: Number of episodes to run (default: 10)
 - `--deterministic`: Use deterministic policy without exploration (default: False)
 - `--device`: Compute device - `cpu` or `cuda` (default: `cpu`)
 - `--video`: Record evaluation videos (default: False)
@@ -339,10 +376,10 @@ To collect a dataset using human demonstrations via gamepad control:
 ```bash
 python scripts/imitation_learning/collect_dataset.py \
     --task agxcave/Trenching-Vision-Easy-v0 \
-    --dataset_id agx/teleop_trenching_vision \
-    --teleop_device  joystick \
+    --dataset-id agx/teleop_trenching_vision \
+    --teleop-device  joystick \
     --control human \
-    --num_episodes 10 \
+    --num-episodes 10 \
     --on-exist append
 ```
 
@@ -359,10 +396,10 @@ lerobot-dataset-viz \
 To train a Diffusion policy on the collected dataset:
 ```bash
 python scripts/imitation_learning/train_diffusion.py \
-    --dataset_id agx/teleop_trenching_vision \
-    --batch_size 64 \
+    --dataset-id agx/teleop_trenching_vision \
+    --batch-size 64 \
     --epochs 10 \
-    --output_dir outputs/lerobot/trenching_diffusion
+    --output-dir outputs/lerobot/trenching_diffusion
 ```
 Training requires a GPU for reasonable speed, especially when using visual observations.
 
@@ -371,8 +408,8 @@ To evaluate or "play" a trained policy:
 ```bash
 python scripts/imitation_learning/play_diffusion.py \
     --task agxcave/Trenching-Vision-Easy-v0 \
-    --dataset_id agx/teleop_trenching_vision \
-    --ckpt_dir outputs/lerobot/trenching_diffusion \
+    --dataset-id agx/teleop_trenching_vision \
+    --ckpt-dir outputs/lerobot/trenching_diffusion \
     -- --captureVideo 1
 ```
 

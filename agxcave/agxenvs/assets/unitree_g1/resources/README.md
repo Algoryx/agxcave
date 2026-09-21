@@ -60,14 +60,14 @@ Add the following code snippet to the URDF file.
   <visual>
     <origin xyz="0 0 0" rpy="0 0 0"/>
     <geometry>
-      <mesh filename="meshes/backpack_link.STL"/>
+      <mesh filename="meshes/backpack_link.stl"/>
     </geometry>
     <material name="white"/>
   </visual>
   <collision>
     <origin xyz="0 0 0" rpy="0 0 0"/>
     <geometry>
-      <mesh filename="meshes/backpack_link.STL"/>
+      <mesh filename="meshes/backpack_link.stl"/>
     </geometry>
   </collision>
 </link>
