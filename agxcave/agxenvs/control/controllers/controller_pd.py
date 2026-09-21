@@ -59,11 +59,6 @@ class ImplicitJointController(JointControllerBase):
     def __init__(self, cfg: ImplicitJointControllerCfg, joint: Joint, signal_alias: str, command_mode: CommandMode):
         super().__init__(cfg, joint, signal_alias, command_mode)
 
-        if cfg.velocity_limit is not None and cfg.velocity_limit <= 0.0:
-            raise ValueError("velocity_limit must be positive when specified")
-        if cfg.velocity_limit_stiffness is not None and cfg.velocity_limit_stiffness <= 0.0:
-            raise ValueError("velocity_limit_stiffness must be positive when specified")
-
         if cfg.stiffness is not None:
             self.joint.actuator_stiffness = cfg.stiffness
 

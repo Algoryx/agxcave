@@ -29,6 +29,12 @@ class ImplicitJointControllerCfg(JointControllerBaseCfg):
     If the controller is velocity based, the stiffness will be be the same as the actuator constraint.
     """
 
+    def __post_init__(self):
+        if self.velocity_limit is not None and self.velocity_limit <= 0.0:
+            raise ValueError("velocity_limit must be positive when specified")
+        if self.velocity_limit_stiffness is not None and self.velocity_limit_stiffness <= 0.0:
+            raise ValueError("velocity_limit_stiffness must be positive when specified")
+
 
 @configclass
 class DelayedImplicitJointControllerCfg(ImplicitJointControllerCfg):
