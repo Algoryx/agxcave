@@ -63,7 +63,6 @@ def build_joints(
                 main=c1dof,
                 actuator=agx_actuator,
                 range=range_controller,
-                lock=c1dof.getLock1D(),
             ),
             affine=Affine(scale=joint_scale, offset=joint_offset),
             control_sign=control_sign,

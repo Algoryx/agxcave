@@ -1,5 +1,5 @@
 from pathlib import Path
-from typing import Literal
+from typing import Literal, Sequence
 
 from agxcave.agxenvs.assets import ArticulationCfg, KinematicChainCfg
 from agxcave.agxenvs.assets.openplx_load_cfg import OpenPLXArticulationCfg, Physics3DReadMode
@@ -41,6 +41,24 @@ GOFA_BUNDLE_DEPENDENCY_PATHS = (
     Path(__file__).resolve().parents[1] / "grippers/schunk_EGU_60",
 )
 
+_GOFA_5_joint_velocity_limits = (
+    2.18,
+    2.18,
+    2.44,
+    3.49,
+    3.49,
+    3.49,
+)
+
+_GOFA_12_joint_velocity_limits = (
+    2.09,
+    2.09,
+    2.18,
+    3.49,
+    3.49,
+    3.49,
+)
+
 
 def make_gofa_with_gripper_cfg(
     model_name: GoFaWithGripperControlModels,
@@ -49,6 +67,8 @@ def make_gofa_with_gripper_cfg(
     end_body: str,
     ee_frame_name: str,
     tool_default_position: float,
+    joint_velocity_limits: Sequence[float | None] = (None,) * 6,
+    tool_velocity_limit: float | None = None,
 ) -> ArticulationCfg:
     return ArticulationCfg(
         reference_body_name="base_link",
@@ -72,13 +92,13 @@ def make_gofa_with_gripper_cfg(
             }
         ),
         controllers={
-            "joint_1": ImplicitJointControllerCfg(stiffness=1e6, damping=8e5),
-            "joint_2": ImplicitJointControllerCfg(stiffness=1e6, damping=8e5),
-            "joint_3": ImplicitJointControllerCfg(stiffness=1e6, damping=8e5),
-            "joint_4": ImplicitJointControllerCfg(stiffness=1e6, damping=8e5),
-            "joint_5": ImplicitJointControllerCfg(stiffness=1e6, damping=8e5),
-            "joint_6": ImplicitJointControllerCfg(stiffness=1e6, damping=8e5),
-            tool_joint_name: ImplicitJointControllerCfg(stiffness=1e6, damping=1e5),
+            "joint_1": ImplicitJointControllerCfg(stiffness=1e6, damping=8e5, velocity_limit=joint_velocity_limits[0]),
+            "joint_2": ImplicitJointControllerCfg(stiffness=1e6, damping=8e5, velocity_limit=joint_velocity_limits[1]),
+            "joint_3": ImplicitJointControllerCfg(stiffness=1e6, damping=8e5, velocity_limit=joint_velocity_limits[2]),
+            "joint_4": ImplicitJointControllerCfg(stiffness=1e6, damping=8e5, velocity_limit=joint_velocity_limits[3]),
+            "joint_5": ImplicitJointControllerCfg(stiffness=1e6, damping=8e5, velocity_limit=joint_velocity_limits[4]),
+            "joint_6": ImplicitJointControllerCfg(stiffness=1e6, damping=8e5, velocity_limit=joint_velocity_limits[5]),
+            tool_joint_name: ImplicitJointControllerCfg(stiffness=1e7, damping=5e5, velocity_limit=tool_velocity_limit),
         },
         kinematic_chains={
             "arm": KinematicChainCfg(
@@ -97,6 +117,8 @@ GOFA_5_SCHUNK_EGPC_FINGER2_CFG = make_gofa_with_gripper_cfg(
     end_body="tool.gripper_module",
     ee_frame_name="tool.gripper_module.ee_frame",
     tool_default_position=0.006,
+    joint_velocity_limits=_GOFA_5_joint_velocity_limits,
+    tool_velocity_limit=0.03,  # From data sheet on Co-act EGP-C (6 mm / 0.2 s)
 )
 """Configuration for the ABB GoFa CRB 15000-5 with the Schunk EGP-C 'Finger 2' model.
 This model has straight fingers, with a thin gap between them at closed position."""
@@ -108,5 +130,7 @@ GOFA_12_SCHUNK_EGU_60_CFG = make_gofa_with_gripper_cfg(
     end_body="tool.gripper_house",
     ee_frame_name="tool.gripper_house.ee_frame",
     tool_default_position=0.06,
+    joint_velocity_limits=_GOFA_12_joint_velocity_limits,
+    tool_velocity_limit=0.110,  # From data sheet provided by Schunk
 )
 """Configuration for the ABB GoFa CRB 15000-12 with the Schunk EGU 60 gripper."""
