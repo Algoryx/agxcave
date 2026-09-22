@@ -7,6 +7,7 @@ import numpy as np
 
 from ..control import MappingContext, TeleoperationControl
 from .buttons import CLOSE_BUTTON, TERMINATE_EPISODE_BUTTON, Button
+from .fallback_input_map_cfg import JoystickFallbackInputMapCfg
 from .thumbsticks import ThumbstickAxis
 from .triggers import Trigger
 
@@ -28,38 +29,13 @@ class Joystick:
     connected there are no guarantees which one will be used.
     """
 
-    def __init__(
-        self,
-        override_close_button_index: int | None = None,
-        override_terminate_episode_button_index: int | None = None,
-    ) -> None:
+    def __init__(self, fallback_input_map: JoystickFallbackInputMapCfg | None = None) -> None:
         # Only import pygame if Joystick is actually used for faster load time and to remove duplicate SDLApplication on
         # MacOS.
         import pygame
         from pygame._sdl2 import controller
 
-        # Mappings from input ids to pygame controller input indices.
-        self._controller_axis_indices = {
-            "left_x": pygame.CONTROLLER_AXIS_LEFTX,
-            "left_y": pygame.CONTROLLER_AXIS_LEFTY,
-            "right_x": pygame.CONTROLLER_AXIS_RIGHTX,
-            "right_y": pygame.CONTROLLER_AXIS_RIGHTY,
-            "trigger_left": pygame.CONTROLLER_AXIS_TRIGGERLEFT,
-            "trigger_right": pygame.CONTROLLER_AXIS_TRIGGERRIGHT,
-        }
-        self._controller_button_indices = {
-            "a": pygame.CONTROLLER_BUTTON_A,
-            "b": pygame.CONTROLLER_BUTTON_B,
-            "x": pygame.CONTROLLER_BUTTON_X,
-            "y": pygame.CONTROLLER_BUTTON_Y,
-            "left_shoulder": pygame.CONTROLLER_BUTTON_LEFTSHOULDER,
-            "right_shoulder": pygame.CONTROLLER_BUTTON_RIGHTSHOULDER,
-            "back": pygame.CONTROLLER_BUTTON_BACK,
-            "start": pygame.CONTROLLER_BUTTON_START,
-            "guide": pygame.CONTROLLER_BUTTON_GUIDE,
-            "left_stick": pygame.CONTROLLER_BUTTON_LEFTSTICK,
-            "right_stick": pygame.CONTROLLER_BUTTON_RIGHTSTICK,
-        }
+        self.fallback_input_map = fallback_input_map
 
         # It is safe to initialize pygame multiple times.
         pygame.init()
@@ -71,35 +47,78 @@ class Joystick:
 
         # Hardcoded to only use the "first" device.
         device_index = 0
-        self._joystick = pygame.joystick.Joystick(device_index)
 
-        # Instantiate a Controller if possible to sometimes use instead of Joystick.
+        # Use a Controller instead of a Joystick if possible.
         self._is_controller = controller.is_controller(device_index)
         if self._is_controller:
             self._controller = controller.Controller(device_index)
 
-        if self._is_controller:
-            self._close_button_index = self._get_button_index(CLOSE_BUTTON)
-            self._terminate_episode_button_index = self._get_button_index(TERMINATE_EPISODE_BUTTON)
-        else:
-            self._close_button_index = (
-                CLOSE_BUTTON.fallback_button_index
-                if override_close_button_index is None
-                else override_close_button_index
-            )
-            self._terminate_episode_button_index = (
-                TERMINATE_EPISODE_BUTTON.fallback_button_index
-                if override_terminate_episode_button_index is None
-                else override_terminate_episode_button_index
-            )
+            # Mappings from input ids to pygame controller input indices.
+            self._axis_indices = {
+                "left_x": pygame.CONTROLLER_AXIS_LEFTX,
+                "left_y": pygame.CONTROLLER_AXIS_LEFTY,
+                "right_x": pygame.CONTROLLER_AXIS_RIGHTX,
+                "right_y": pygame.CONTROLLER_AXIS_RIGHTY,
+                "trigger_left": pygame.CONTROLLER_AXIS_TRIGGERLEFT,
+                "trigger_right": pygame.CONTROLLER_AXIS_TRIGGERRIGHT,
+            }
+            self._button_indices = {
+                "a": pygame.CONTROLLER_BUTTON_A,
+                "b": pygame.CONTROLLER_BUTTON_B,
+                "x": pygame.CONTROLLER_BUTTON_X,
+                "y": pygame.CONTROLLER_BUTTON_Y,
+                "left_shoulder": pygame.CONTROLLER_BUTTON_LEFTSHOULDER,
+                "right_shoulder": pygame.CONTROLLER_BUTTON_RIGHTSHOULDER,
+                "back": pygame.CONTROLLER_BUTTON_BACK,
+                "start": pygame.CONTROLLER_BUTTON_START,
+                "guide": pygame.CONTROLLER_BUTTON_GUIDE,
+                "left_stick": pygame.CONTROLLER_BUTTON_LEFTSTICK,
+                "right_stick": pygame.CONTROLLER_BUTTON_RIGHTSTICK,
+            }
 
-        # Ensure device info is up-to-date before initializing mappings.
-        pygame.event.pump()
+        # Fallback to Joystick.
+        else:
+            if self.fallback_input_map is None:
+                raise ValueError("Gamepad not recognized. Please supply a fallback input map")
+            else:
+                print("Gamepad not recognized. Using fallback input map")
+
+            self._joystick = pygame.joystick.Joystick(device_index)
+
+            # Mappings from input ids to fallback input indices.
+            self._axis_indices = {
+                "left_x": self.fallback_input_map.thumbstick_left_x,
+                "left_y": self.fallback_input_map.thumbstick_left_y,
+                "right_x": self.fallback_input_map.thumbstick_right_x,
+                "right_y": self.fallback_input_map.thumbstick_right_y,
+                "trigger_left": self.fallback_input_map.trigger_left,
+                "trigger_right": self.fallback_input_map.trigger_right,
+            }
+            self._button_indices = {
+                "a": self.fallback_input_map.button_a,
+                "b": self.fallback_input_map.button_b,
+                "x": self.fallback_input_map.button_x,
+                "y": self.fallback_input_map.button_y,
+                "left_shoulder": self.fallback_input_map.button_left_shoulder,
+                "right_shoulder": self.fallback_input_map.button_right_shoulder,
+                "back": self.fallback_input_map.button_back,
+                "start": self.fallback_input_map.button_start,
+                "guide": self.fallback_input_map.button_guide,
+                "left_stick": self.fallback_input_map.button_left_stick,
+                "right_stick": self.fallback_input_map.button_right_stick,
+            }
+
+        # Reserved buttons.
+        self._close_button_index = self._get_button_index(CLOSE_BUTTON)
+        self._terminate_episode_button_index = self._get_button_index(TERMINATE_EPISODE_BUTTON)
 
         # Keep track of already mapped inputs.
         self._mapped_axis_indices: set[int] = set()
         self._mapped_hats: set[Literal["x", "y"]] = set()
         self._mapped_button_indices: set[int] = set()
+
+        # Ensure device info is up-to-date before initializing mappings.
+        pygame.event.pump()
 
     def reserve_analog(self, axis: ThumbstickAxis | Trigger, naming_convention: NamingConvention) -> None:
         """Raises error if analog is already in use, either reserved or mapped.
@@ -151,7 +170,7 @@ class Joystick:
             value /= limits.max if value >= 0 else -limits.min
             return value
         else:
-            return self._joystick.get_axis(axis.fallback_axis_index)
+            return self._joystick.get_axis(self._get_analog_index(axis))
 
     def read_trigger(self, axis: Trigger) -> float:
         """Returns the state of the trigger axis."""
@@ -163,7 +182,7 @@ class Joystick:
             value /= limits.max
             return value
         else:
-            value = self._joystick.get_axis(axis.fallback_axis_index)
+            value = self._joystick.get_axis(self._get_analog_index(axis))
             # Remap [-1.0, 1.0] to [0.0, 1.0]
             value = (value + 1.0) / 2
             return value
@@ -183,7 +202,7 @@ class Joystick:
         if self._is_controller:
             return self._controller.get_button(self._get_button_index(button))
         else:
-            return self._joystick.get_button(button.fallback_button_index)
+            return self._joystick.get_button(self._get_button_index(button))
 
     def is_close_event(self, event: pygame.Event):
         """Returns True if the user requested to close the simulation."""
@@ -218,16 +237,10 @@ class Joystick:
             return f"Button {self._terminate_episode_button_index}"
 
     def _get_analog_index(self, axis: ThumbstickAxis | Trigger) -> int:
-        if self._is_controller:
-            return self._controller_axis_indices[axis.axis_id]
-        else:
-            return axis.fallback_axis_index
+        return self._axis_indices[axis.axis_id]
 
     def _get_button_index(self, button: Button) -> int:
-        if self._is_controller:
-            return self._controller_button_indices[button.button_id]
-        else:
-            return button.fallback_button_index
+        return self._button_indices[button.button_id]
 
 
 @dataclass
@@ -250,10 +263,7 @@ class JoystickControl(TeleoperationControl):
 
     @override
     def _create_context(self) -> JoystickMappingContext:
-        joystick = Joystick(
-            override_close_button_index=self.cfg.override_close_button_index,
-            override_terminate_episode_button_index=self.cfg.override_terminate_episode_button_index,
-        )
+        joystick = Joystick(fallback_input_map=self.cfg.fallback_input_map)
         return JoystickMappingContext(
             naming_convention=self.cfg.joystick_naming_convention,
             joystick=joystick,

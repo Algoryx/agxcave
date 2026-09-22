@@ -40,7 +40,7 @@ A scalar action mapping controls an action with a single action dimension, e.g.,
     - **Thumbstick**  
         A thumbstick outputs a continuous value depending on the position of the stick. The input axis must be specified, but you can also specify if the output should be inverted and a deadzone to mitigate stick drift.
 
-        **NOTE:** The number of available axes and their ordering can differ depending on the device. You therefore may need to adjust teleoperation configs based on the gamepad you are using.
+        **NOTE:** The number of available axes and their ordering can differ depending on the device. For an unsupported gamepad, configure a [Fallback Input Map](#fallback-input-map).
 
         ```python
         from agxcave.agxenvs.ui.teleoperation import JoystickControlCfg, ThumbstickAxis
@@ -76,7 +76,7 @@ A scalar action mapping controls an action with a single action dimension, e.g.,
     - **Button** 
         Similar to the keyboard mapping, you specify two buttons. The difference is that a button press outputs the full magnitude directly instead of incrementing the output, and pressing both buttons has the same effect of pressing neither. This describes the mapping in "hold" mode. If set to "toggle", the output is instead kept in its last set state after a button is released.
 
-        **NOTE:** The number of available buttons and their numbering can differ depending on device, drivers or operating system. You may need to adjust the teleoperation config for the task you are running. If you need to rebind a reserved button, see [Reserved Inputs](#reserved-inputs)
+        **NOTE:** The number of available buttons and their numbering can differ depending on the device. For an unsupported gamepad, configure a [Fallback Input Map](#fallback-input-map).
         ```python
         from agxcave.agxenvs.ui.teleoperation import Button, JoystickControlCfg
 
@@ -235,7 +235,30 @@ Reserved input cannot be used in mappings. You can also not reuse the same input
 - terminate episode: **T** (keyboard) or **Back/View/Share/Create**, e.g, `Button.BACK` (joystick)
 - toggle teleoperation: **A** (keyboard). Keyboard starts disabled and joystick is always enabled
 
-**NOTE:** If you are using an uncommon gamepad, it is possible that the reserved buttons do not match what is written here. If that is true you can override them in the `JoystickControlCfg`. You can read more in the docstrings for `JoystickControlCfg.override_close_button_index` and `JoystickControlCfg.override_terminate_episode_button_index`.
+**NOTE:** If you are using an unsupported gamepad and these actions are on the wrong physical buttons, configure `button_start` and `button_back` in the [Fallback Input Map](#fallback-input-map).
+
+## Fallback Input Map
+pygame provides a standardized controller interface for supported gamepads. If pygame does not recognize a device as a controller, AGXCave instead uses pygame's lower-level joystick interface, where button and axes can depend on the device, driver, and operating system.
+
+Use `FallbackInputMapCfg` to map AGXCave's logical joystick inputs to the indices reported by pygame. Pass it to `JoystickControlCfg.fallback_input_map`.
+
+```python
+from agxcave.agxenvs.ui.teleoperation import FallbackInputMapCfg, JoystickControlCfg
+
+joystick_control = JoystickControlCfg(
+    fallback_input_map=FallbackInputMapCfg(
+        # Swap button indices.
+        button_a=1,
+        button_b=0,
+        # Swap the left-stick vertical and left-trigger axis indices.
+        thumbstick_left_y=2,
+        trigger_left=1,
+    ),
+    ...,
+)
+```
+
+Button indices must be unique among buttons. Thumbstick and trigger indices must also be unique because they are both joystick axes. The D-pad is not configurable; AGXCave uses the first hat reported by pygame.
 
 ## Running Teleoperation
 Teleoperation can be run using a teleoperation agent. We will use the example teleoperation config above for the below example.

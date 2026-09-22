@@ -14,39 +14,38 @@ class Button(Enum):
     """Button values for both Xbox and Playstation naming contentions."""
 
     # Xbox
-    A = auto(), "a", 0
-    B = auto(), "b", 1
-    X = auto(), "x", 2
-    Y = auto(), "y", 3
-    LB = auto(), "left_shoulder", 4
-    RB = auto(), "right_shoulder", 5
-    BACK = auto(), "back", 6  # Xbox 360
-    VIEW = auto(), "back", 6  # Xbox Series X
-    START = auto(), "start", 7  # Xbox 360
-    MENU = auto(), "start", 7  # Xbox Series X
-    XBOX = auto(), "guide", 8  # Turns off wireless controller when held
-    LS = auto(), "left_stick", 9
-    RS = auto(), "right_stick", 10
+    A = auto(), "a"
+    B = auto(), "b"
+    X = auto(), "x"
+    Y = auto(), "y"
+    LB = auto(), "left_shoulder"
+    RB = auto(), "right_shoulder"
+    BACK = auto(), "back"  # Xbox 360
+    VIEW = auto(), "back"  # Xbox Series X
+    START = auto(), "start"  # Xbox 360
+    MENU = auto(), "start"  # Xbox Series X
+    XBOX = auto(), "guide"  # Turns off wireless controller when held
+    LS = auto(), "left_stick"
+    RS = auto(), "right_stick"
 
     # Playstation
-    CROSS = auto(), "a", 0
-    CIRCLE = auto(), "b", 1
-    TRIANGLE = auto(), "y", 2
-    SQUARE = auto(), "x", 3
-    L1 = auto(), "left_shoulder", 4
-    R1 = auto(), "right_shoulder", 5
-    # L2 = auto(), 6  # Not supported by pygame._sdl2.controller.Controller
-    # R2 = auto(), 7  # Not supported by pygame._sdl2.controller.Controller
-    SHARE = auto(), "back", 8  # Playstation 4
-    CREATE = auto(), "back", 8  # Playstation 5
-    OPTIONS = auto(), "start", 9
-    PS = auto(), "guide", 10  # Turns off wireless controller when held
-    L3 = auto(), "left_stick", 11
-    R3 = auto(), "right_stick", 12
+    CROSS = auto(), "a"
+    CIRCLE = auto(), "b"
+    TRIANGLE = auto(), "y"
+    SQUARE = auto(), "x"
+    L1 = auto(), "left_shoulder"
+    R1 = auto(), "right_shoulder"
+    # L2 = auto()  # Not supported by pygame._sdl2.controller.Controller
+    # R2 = auto()  # Not supported by pygame._sdl2.controller.Controller
+    SHARE = auto(), "back"  # Playstation 4
+    CREATE = auto(), "back"  # Playstation 5
+    OPTIONS = auto(), "start"
+    PS = auto(), "guide"  # Turns off wireless controller when held
+    L3 = auto(), "left_stick"
+    R3 = auto(), "right_stick"
 
-    def __init__(self, _, button_id: str, fallback_button_index: int) -> None:
+    def __init__(self, _, button_id: str) -> None:
         self.button_id = button_id
-        self.fallback_button_index = fallback_button_index
 
     def get_name(self, naming_convention: NamingConvention = "Playstation 5") -> str:
         match naming_convention:

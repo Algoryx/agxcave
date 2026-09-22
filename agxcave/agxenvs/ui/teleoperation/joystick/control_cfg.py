@@ -5,6 +5,7 @@ from typing import Literal, TypeAlias
 from agxcave.agxenvs.utils.configclass import configclass
 from ..control_cfg import TeleoperationControlCfg
 from .control import JoystickControl
+from .fallback_input_map_cfg import JoystickFallbackInputMapCfg
 from .mapping_cfg import (
     JoystickPoseActionMappingCfg,
     JoystickPositionActionMappingCfg,
@@ -38,6 +39,7 @@ class JoystickControlCfg(TeleoperationControlCfg):
     ScalarActionThumbstickMappingCfg = JoystickScalarActionThumbstickMappingCfg
     ScalarActionTriggerMappingCfg = JoystickScalarActionTriggerMappingCfg
     ScaleModifierMappingCfg = JoystickScaleModifierMappingCfg
+    FallbackInputMapCfg = JoystickFallbackInputMapCfg
 
     # Override with specialized types.
     action_mappings: dict[str, JoystickActionMappingCfg] = {}
@@ -46,22 +48,8 @@ class JoystickControlCfg(TeleoperationControlCfg):
     joystick_naming_convention: NamingConvention = "Playstation 5"
     """Naming convention used by error and help messages."""
 
-    override_close_button_index: int | None = None
-    """Override the button used to close the application.
-
-    pygame is used for gamepad/joystick input. If the gamepad is not recognized
-    pygame it is unclear how buttons are mapped. If the reserved button is
-    mapped to an input you want to use, you can rebind it here, selecting the
-    button index/id used by pygame.joystick.
-    """
-    override_terminate_episode_button_index: int | None = None
-    """Override the button used to terminate the episode.
-
-    pygame is used for gamepad/joystick input. If the gamepad is not recognized
-    pygame it is unclear how buttons are mapped. If the reserved button is
-    mapped to an input you want to use, you can rebind it here, selecting the
-    button index/id used by pygame.joystick.
-    """
+    fallback_input_map: FallbackInputMapCfg | None = None
+    """Input mapping for an unsupported device."""
 
     def __post_init__(self):
         super().__post_init__()

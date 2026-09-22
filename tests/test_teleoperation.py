@@ -43,7 +43,7 @@ from agxcave.agxenvs.ui.teleoperation import (
     ThumbstickAxis,
     Trigger,
 )
-from agxcave.agxenvs.ui.teleoperation.joystick.buttons import CLOSE_BUTTON, RESERVED_BUTTONS
+from agxcave.agxenvs.ui.teleoperation.joystick.buttons import RESERVED_BUTTONS
 from agxcave.agxenvs.ui.teleoperation.joystick.control import Joystick, JoystickMappingContext
 from agxcave.agxenvs.ui.teleoperation.joystick.mapping import (
     JoystickPoseMapping,
@@ -161,6 +161,7 @@ class OrderedKeyboardTeleoperationCfg:
 @configclass
 class OrderedJoystickTeleoperationCfg:
     joystick_control = JoystickControlCfg(
+        fallback_input_map=JoystickControlCfg.FallbackInputMapCfg(),
         # The mappings are intentionally defined in the same order as the corresponding actions.
         action_mappings={
             "panda_joint1": JoystickControlCfg.ScalarActionThumbstickMappingCfg(
@@ -191,7 +192,7 @@ class OrderedJoystickTeleoperationCfg:
                 button_positive=Button.LS,
                 button_negative=Button.RS,
             ),
-        }
+        },
     )
 
 
@@ -244,6 +245,7 @@ class UnorderedKeyboardTeleoperationCfg:
 @configclass
 class UnorderedJoystickTeleoperationCfg:
     joystick_control = JoystickControlCfg(
+        fallback_input_map=JoystickControlCfg.FallbackInputMapCfg(),
         # The mappings are intentionally defined scrambled to ensure they are
         # automatically reordered.
         action_mappings={
@@ -279,7 +281,7 @@ class UnorderedJoystickTeleoperationCfg:
                 button_positive=Button.X,
                 button_negative=Button.Y,
             ),
-        }
+        },
     )
 
 
@@ -545,6 +547,10 @@ def mock_keyboard(monkeypatch):
     monkeypatch.setattr(KeyboardCallback, "bind", lambda name, key, callback, mode=None: None)
 
 
+def create_mapping_context_with_fallback() -> JoystickMappingContext:
+    return JoystickMappingContext(joystick=Joystick(JoystickControlCfg.FallbackInputMapCfg()))
+
+
 @pytest.fixture()
 def env_cfg() -> ManagerBasedEnvCfg:
     return ManagerBasedEnvCfg(
@@ -634,14 +640,14 @@ def test_cannot_create_joystick_mapping_without_joystick_connected(monkeypatch):
 
     mappping_cfg = JoystickScalarActionThumbstickMappingCfg(axis=ThumbstickAxis.LS_X)
     with pytest.raises(RuntimeError, match="Please connect a joystick/gamepad"):
-        mappping_cfg.class_type(mappping_cfg, "placeholder_name", JoystickMappingContext())
+        mappping_cfg.class_type(mappping_cfg, "placeholder_name", create_mapping_context_with_fallback())
 
 
 def test_can_create_joystick_mapping_with_joystick_connected():
     """Ensures a joystick mapping can be created if a joystick is connected."""
 
     mappping_cfg = JoystickScalarActionThumbstickMappingCfg(axis=ThumbstickAxis.LS_X)
-    mappping_cfg.class_type(mappping_cfg, "placeholder_name", JoystickMappingContext())
+    mappping_cfg.class_type(mappping_cfg, "placeholder_name", create_mapping_context_with_fallback())
 
 
 def test_cannot_create_control_base_class(env_cfg):
@@ -672,7 +678,7 @@ def test_cannot_create_keyboard_control_with_missing_mappings(env_cfg):
 def test_cannot_create_joystick_control_with_missing_mappings(env_cfg):
     """Ensures joystick control with missing mappings cannot be created."""
 
-    control_cfg = JoystickControlCfg()
+    control_cfg = JoystickControlCfg(fallback_input_map=JoystickControlCfg.FallbackInputMapCfg())
     env = ManagerBasedEnv(cfg=env_cfg)
 
     try:
@@ -908,14 +914,14 @@ def test_cannot_map_reserved_buttons(reserved_button):
         button_negative=Button.A,
     )
     with pytest.raises(ValueError, match="button is reserved"):
-        scalar_mapping.class_type(scalar_mapping, "", JoystickMappingContext())
+        scalar_mapping.class_type(scalar_mapping, "", create_mapping_context_with_fallback())
 
     # Modifier mapping.
     modifier_mapping = JoystickControlCfg.ScaleModifierMappingCfg(
         button=reserved_button,
     )
     with pytest.raises(ValueError, match="button is reserved"):
-        modifier_mapping.class_type(modifier_mapping, "", JoystickMappingContext())
+        modifier_mapping.class_type(modifier_mapping, "", create_mapping_context_with_fallback())
 
 
 @pytest.mark.parametrize(
@@ -925,46 +931,54 @@ def test_cannot_map_reserved_buttons(reserved_button):
 def test_cannot_map_reserved_button_synonyms_with_controller(reserved_button):
     """Ensures every controller synonym of a reserved button is reserved."""
 
-    context = JoystickMappingContext()
+    context = create_mapping_context_with_fallback()
     context.joystick._is_controller = True
 
     with pytest.raises(ValueError, match="button is reserved"):
         context.joystick.reserve_button(reserved_button, context.naming_convention)
 
 
-@pytest.mark.parametrize(
-    ("override_kwargs", "now_reserved_button", "previously_reserved_button"),
-    (
-        ({"override_close_button_index": Button.B.fallback_button_index}, Button.B, Button.START),
-        (
-            {"override_terminate_episode_button_index": Button.X.fallback_button_index},
-            Button.X,
-            Button.BACK,
-        ),
-    ),
-)
-def test_fallback_button_overrides_are_used_for_mapping_reservations(
-    monkeypatch,
-    override_kwargs,
-    now_reserved_button,
-    previously_reserved_button,
-):
-    """Ensures fallback overrides replace the default mapping reservations."""
+def test_fallback_input_map_is_used_for_mapping_reservations(monkeypatch):
+    """Ensures the fallback map determines the reserved inputs."""
 
     monkeypatch.setattr(controller, "is_controller", lambda _: False)
+    fallback_input_map = JoystickControlCfg.FallbackInputMapCfg(button_start=42, button_back=43)
+    context = JoystickMappingContext(joystick=Joystick(fallback_input_map))
 
-    # Ensure that a reserved button can be overridden.
-    scalar_context = JoystickMappingContext(joystick=Joystick(**override_kwargs))
     scalar_mapping = JoystickControlCfg.ScalarActionButtonMappingCfg(
-        button_positive=now_reserved_button,
+        button_positive=Button.START,
         button_negative=Button.A,
     )
     with pytest.raises(ValueError, match="button is reserved"):
-        scalar_mapping.class_type(scalar_mapping, "", scalar_context)
+        scalar_mapping.class_type(scalar_mapping, "", context)
 
-    # Ensure that the previously reserved button is free to reserve.
-    available_context = JoystickMappingContext(joystick=Joystick(**override_kwargs))
-    available_context.joystick.reserve_button(previously_reserved_button, available_context.naming_convention)
+    assert context.joystick._close_button_index == 42
+    assert context.joystick._terminate_episode_button_index == 43
+
+
+def test_fallback_input_map_is_used_for_reads(monkeypatch):
+    """Ensures unsupported-device reads use configured axes and buttons."""
+
+    monkeypatch.setattr(controller, "is_controller", lambda _: False)
+    fallback_input_map = JoystickControlCfg.FallbackInputMapCfg(
+        button_a=11,
+        thumbstick_left_x=12,
+        trigger_left=13,
+    )
+    joystick = Joystick(fallback_input_map)
+    monkeypatch.setattr(joystick._joystick, "get_axis", lambda index: {12: 0.25, 13: -0.5}[index])
+    monkeypatch.setattr(joystick._joystick, "get_button", lambda index: index == 11)
+
+    assert joystick.read_thumbstick(ThumbstickAxis.LS_X) == 0.25
+    assert joystick.read_trigger(Trigger.LT) == 0.25
+    assert joystick.read_button(Button.A)
+
+
+def test_fallback_input_map_rejects_reused_analog_axis():
+    """Ensures thumbsticks and triggers cannot use the same joystick axis."""
+
+    with pytest.raises(ValueError, match="thumbstick/trigger axis 2 already assigned"):
+        JoystickControlCfg.FallbackInputMapCfg(thumbstick_left_x=2)
 
 
 def test_fallback_reserved_events_and_help_use_resolved_indices(
@@ -975,10 +989,9 @@ def test_fallback_reserved_events_and_help_use_resolved_indices(
 
     monkeypatch.setattr(controller, "is_controller", lambda _: False)
 
-    # Override reserved buttons.
+    # Remap reserved buttons.
     cfg = JoystickControlCfg(
-        override_close_button_index=42,
-        override_terminate_episode_button_index=43,
+        fallback_input_map=JoystickControlCfg.FallbackInputMapCfg(button_start=42, button_back=43),
     )
     control = cfg.class_type(mock_manager_based_env_without_actions, cfg)
     joystick = control._context.joystick
@@ -988,7 +1001,7 @@ def test_fallback_reserved_events_and_help_use_resolved_indices(
     new_terminate_event = pygame.event.Event(pygame.JOYBUTTONDOWN, button=43)
     no_longer_close_event = pygame.event.Event(
         pygame.JOYBUTTONDOWN,
-        button=CLOSE_BUTTON.fallback_button_index,
+        button=JoystickControlCfg.FallbackInputMapCfg().button_start,
     )
 
     # Ensure reserved buttons were overridden.
@@ -1052,7 +1065,7 @@ def test_cannot_map_axis_twice():
     mapping_2_cfg = JoystickControlCfg.ScalarActionThumbstickMappingCfg(
         axis=ThumbstickAxis.LS_X,
     )
-    context = JoystickMappingContext()
+    context = create_mapping_context_with_fallback()
     mapping_1_cfg.class_type(mapping_1_cfg, "", context)
     with pytest.raises(ValueError, match="axis is already mapped"):
         mapping_2_cfg.class_type(mapping_2_cfg, "", context)
@@ -1070,7 +1083,7 @@ def test_cannot_map_axis_twice():
 def test_cannot_map_cross_convention_axis_synonyms(axis, axis_synonym):
     """Ensures cross-convention names cannot map the same physical axis."""
 
-    context = JoystickMappingContext()
+    context = create_mapping_context_with_fallback()
     context.joystick.reserve_analog(axis, context.naming_convention)
 
     with pytest.raises(ValueError, match="axis is already mapped"):
@@ -1081,7 +1094,7 @@ def test_cannot_map_cross_convention_axis_synonyms(axis, axis_synonym):
 def test_trigger_mapping_normalizes_and_pairs_backend_inputs(monkeypatch, mock_controller, is_right_positive):
     """Ensures trigger endpoints are normalized, paired, directed, and scaled."""
 
-    context = JoystickMappingContext()
+    context = create_mapping_context_with_fallback()
     context.scale_factors.append(0.25)
     mapping_cfg = JoystickControlCfg.ScalarActionTriggerMappingCfg(
         is_right_positive=is_right_positive,
@@ -1129,7 +1142,7 @@ def test_cannot_map_hat_twice():
     mapping_2_cfg = JoystickControlCfg.ScalarActionHatMappingCfg(
         axis="x",
     )
-    context = JoystickMappingContext()
+    context = create_mapping_context_with_fallback()
     mapping_1_cfg.class_type(mapping_1_cfg, "", context)
     with pytest.raises(ValueError, match="hat is already mapped"):
         mapping_2_cfg.class_type(mapping_2_cfg, "", context)
@@ -1139,7 +1152,7 @@ def test_cannot_map_button_twice():
     """Ensures buttons are only mapped once."""
 
     # Duplicate buttons in same mapping.
-    context_1 = JoystickMappingContext()
+    context_1 = create_mapping_context_with_fallback()
     mapping_1_cfg = JoystickControlCfg.ScalarActionButtonMappingCfg(
         button_positive=Button.A,
         button_negative=Button.A,
@@ -1148,7 +1161,7 @@ def test_cannot_map_button_twice():
         mapping_1_cfg.class_type(mapping_1_cfg, "", context_1)
 
     # Duplicate buttons across mappings.
-    context_2 = JoystickMappingContext()
+    context_2 = create_mapping_context_with_fallback()
     mapping_2a_cfg = JoystickControlCfg.ScalarActionButtonMappingCfg(
         button_positive=Button.A,
         button_negative=Button.B,
@@ -1162,7 +1175,7 @@ def test_cannot_map_button_twice():
         mapping_2b_cfg.class_type(mapping_2b_cfg, "", context_2)
 
     # Duplicate buttons across scalar and modifier mappings.
-    context_3 = JoystickMappingContext()
+    context_3 = create_mapping_context_with_fallback()
     mapping_3a_cfg = JoystickControlCfg.ScalarActionButtonMappingCfg(
         button_positive=Button.A,
         button_negative=Button.B,
@@ -1192,7 +1205,7 @@ def test_cannot_map_button_twice():
 def test_cannot_map_cross_convention_button_synonyms(button, button_synonym):
     """Ensures cross-convention names cannot map the same physical button."""
 
-    context = JoystickMappingContext()
+    context = create_mapping_context_with_fallback()
     context.joystick._is_controller = True
     context.joystick.reserve_button(button, context.naming_convention)
 
@@ -1206,6 +1219,7 @@ def test_toggle_button_is_latching(mock_manager_based_env_with_single_action, mo
     env = mock_manager_based_env_with_single_action
 
     control_cfg = JoystickControlCfg(
+        fallback_input_map=JoystickControlCfg.FallbackInputMapCfg(),
         action_mappings={
             "action": JoystickControlCfg.ScalarActionButtonMappingCfg(
                 button_positive=Button.A,
@@ -1239,6 +1253,7 @@ def test_hold_button_is_not_latching(mock_manager_based_env_with_single_action, 
     env = mock_manager_based_env_with_single_action
 
     control_cfg = JoystickControlCfg(
+        fallback_input_map=JoystickControlCfg.FallbackInputMapCfg(),
         action_mappings={
             "action": JoystickControlCfg.ScalarActionButtonMappingCfg(
                 button_positive=Button.A,
@@ -1272,6 +1287,7 @@ def test_toggle_button_presses_reset_output(mock_manager_based_env_with_single_a
     env = mock_manager_based_env_with_single_action
 
     control_cfg = JoystickControlCfg(
+        fallback_input_map=JoystickControlCfg.FallbackInputMapCfg(),
         action_mappings={
             "action": JoystickControlCfg.ScalarActionButtonMappingCfg(
                 button_positive=Button.A,
@@ -1309,6 +1325,7 @@ def test_joystick_magnitude_is_used(mock_manager_based_env_with_single_action, m
     env = mock_manager_based_env_with_single_action
 
     control_cfg = JoystickControlCfg(
+        fallback_input_map=JoystickControlCfg.FallbackInputMapCfg(),
         action_mappings={
             "action": JoystickControlCfg.ScalarActionButtonMappingCfg(
                 button_positive=Button.A,
@@ -1350,6 +1367,7 @@ def test_toggle_buttons_can_switch_output_sign_without_reset(mock_manager_based_
     env = mock_manager_based_env_with_single_action
 
     control_cfg = JoystickControlCfg(
+        fallback_input_map=JoystickControlCfg.FallbackInputMapCfg(),
         action_mappings={
             "action": JoystickControlCfg.ScalarActionButtonMappingCfg(
                 button_positive=Button.A,
@@ -1399,6 +1417,7 @@ def test_hold_both_buttons_in_hold_mode_results_in_no_output(mock_manager_based_
     env = mock_manager_based_env_with_single_action
 
     control_cfg = JoystickControlCfg(
+        fallback_input_map=JoystickControlCfg.FallbackInputMapCfg(),
         action_mappings={
             "action": JoystickControlCfg.ScalarActionButtonMappingCfg(
                 button_positive=Button.A,
@@ -1430,6 +1449,7 @@ def test_hold_both_buttons_in_toggle_mode_results_in_no_output(mock_manager_base
     env = mock_manager_based_env_with_single_action
 
     control_cfg = JoystickControlCfg(
+        fallback_input_map=JoystickControlCfg.FallbackInputMapCfg(),
         action_mappings={
             "action": JoystickControlCfg.ScalarActionButtonMappingCfg(
                 button_positive=Button.A,
@@ -1626,6 +1646,7 @@ def test_joystick_scaling_is_applied_before_mappings_are_read(mock_manager_based
     env = mock_manager_based_env_with_single_action
 
     control_cfg = JoystickControlCfg(
+        fallback_input_map=JoystickControlCfg.FallbackInputMapCfg(),
         action_mappings={
             "action": JoystickControlCfg.ScalarActionThumbstickMappingCfg(
                 axis=ThumbstickAxis.LS_X,
@@ -1673,6 +1694,7 @@ def test_joystick_magnitude_is_combined_with_modifier_scaling(mock_manager_based
     env = mock_manager_based_env_with_single_action
 
     control_cfg = JoystickControlCfg(
+        fallback_input_map=JoystickControlCfg.FallbackInputMapCfg(),
         action_mappings={
             "action": JoystickControlCfg.ScalarActionThumbstickMappingCfg(
                 axis=ThumbstickAxis.LS_X,
@@ -1720,6 +1742,7 @@ def test_joystick_naming_convention_can_be_changed(mock_manager_based_env_with_s
     env = mock_manager_based_env_with_single_action
 
     xbox_control_cfg = JoystickControlCfg(
+        fallback_input_map=JoystickControlCfg.FallbackInputMapCfg(),
         joystick_naming_convention="Xbox Series X",
         action_mappings={
             "action": JoystickControlCfg.ScalarActionButtonMappingCfg(
@@ -1729,6 +1752,7 @@ def test_joystick_naming_convention_can_be_changed(mock_manager_based_env_with_s
         },
     )
     playstation_control_cfg = JoystickControlCfg(
+        fallback_input_map=JoystickControlCfg.FallbackInputMapCfg(),
         joystick_naming_convention="Playstation 5",
         action_mappings={
             "action": JoystickControlCfg.ScalarActionButtonMappingCfg(
@@ -1752,6 +1776,7 @@ def test_relative_task_space_position_has_correct_output(
     env = mock_manager_based_env_with_relative_task_space_action
 
     control_cfg = JoystickControlCfg(
+        fallback_input_map=JoystickControlCfg.FallbackInputMapCfg(),
         action_mappings={
             "action_term": JoystickControlCfg.PositionActionMappingCfg(
                 x=JoystickControlCfg.ScalarActionThumbstickMappingCfg(
@@ -1800,6 +1825,7 @@ def test_absolute_task_space_position_has_correct_output(
     env = mock_manager_based_env_with_absolute_task_space_action
 
     control_cfg = JoystickControlCfg(
+        fallback_input_map=JoystickControlCfg.FallbackInputMapCfg(),
         action_mappings={
             "action_term": JoystickControlCfg.PositionActionMappingCfg(
                 x=JoystickControlCfg.ScalarActionThumbstickMappingCfg(
@@ -1856,6 +1882,7 @@ def test_relative_task_space_pose_has_correct_output(
     env = mock_manager_based_env_with_relative_task_space_action
 
     control_cfg = JoystickControlCfg(
+        fallback_input_map=JoystickControlCfg.FallbackInputMapCfg(),
         action_mappings={
             "action_term": JoystickControlCfg.PoseActionMappingCfg(
                 x=JoystickControlCfg.ScalarActionThumbstickMappingCfg(
@@ -1924,6 +1951,7 @@ def test_absolute_task_space_pose_has_correct_output(
     env = mock_manager_based_env_with_absolute_task_space_action
 
     control_cfg = JoystickControlCfg(
+        fallback_input_map=JoystickControlCfg.FallbackInputMapCfg(),
         action_mappings={
             "action_term": JoystickControlCfg.PoseActionMappingCfg(
                 x=JoystickControlCfg.ScalarActionThumbstickMappingCfg(

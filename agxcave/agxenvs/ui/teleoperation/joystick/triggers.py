@@ -13,16 +13,15 @@ class Trigger(Enum):
     """Triggers using both Xbox and Playstation naming conventions."""
 
     # Xbox
-    LT = auto(), "trigger_left", 2
-    RT = auto(), "trigger_right", 5
+    LT = auto(), "trigger_left"
+    RT = auto(), "trigger_right"
 
     # PlayStation
-    L2 = auto(), "trigger_left", 2
-    R2 = auto(), "trigger_right", 5
+    L2 = auto(), "trigger_left"
+    R2 = auto(), "trigger_right"
 
-    def __init__(self, _, axis_id: str, fallback_axis_index: int) -> None:
+    def __init__(self, _, axis_id: str) -> None:
         self.axis_id = axis_id
-        self.fallback_axis_index = fallback_axis_index
 
     def get_name(self, naming_convention: NamingConvention = "Playstation 5") -> str:
         match naming_convention:
