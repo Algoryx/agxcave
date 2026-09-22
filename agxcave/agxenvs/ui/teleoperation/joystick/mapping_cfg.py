@@ -34,9 +34,8 @@ class JoystickScalarActionMappingCfg(ScalarActionMappingCfg):
 class JoystickScalarActionThumbstickMappingCfg(JoystickScalarActionMappingCfg):
     """Configuration for mapping a thumbstick axis to a scalar action.
 
-    TODO: Rewrite this docstring.
     Thumbstick axes produce continuous values in the range [-1.0, 1.0] before
-    scaling, resting near 0.0, depending on stick drift.
+    scaling, and resting near 0.0, how close to 0.0 depending on stick drift.
     """
 
     class_type: type[JoystickScalarActionThumbstickMapping] = JoystickScalarActionThumbstickMapping

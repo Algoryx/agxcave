@@ -39,7 +39,7 @@ class JoystickScalarActionThumbstickMapping(ScalarActionMapping):
     def values(self) -> Sequence[float]:
         value_unscaled = self._context.joystick.read_thumbstick(self.cfg.axis)
 
-        # Thumbsticks don't always return to zero when released, i.e. strick drift. We therefore clamp small deviations.
+        # Thumbsticks don't always return to zero when released, i.e. stick drift. We therefore clamp small deviations.
         if abs(value_unscaled) < self.cfg.deadzone:
             value_unscaled = 0.0
 

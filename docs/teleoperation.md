@@ -1,7 +1,7 @@
 # Teleoperation
 Teleoperation is used to override actions with the help of a physical device. Currently keyboard and joystick (gamepad) teleoperation is supported. **NOTE:** If multiple joysticks are connected, only one will be used and it is not possible to specify which one.
 
-**NOTE:** Teleoperation was updated with breaking changes in version 0.1.20 and 0.1.21. See [Migration](#migration) if you have old teleoperation configs.
+**NOTE:** Teleoperation was updated with breaking changes in version 0.1.20 and 0.1.22. See [Migration](#migration) if you have old teleoperation configs.
 
 Teleoperation is exposed primarily in the form of two types of config classes: _control_ configs and _mapping_ configs. A control config contains multiple mapping configs, with at least one mapping for each action defined in the task.
 
@@ -48,7 +48,7 @@ A scalar action mapping controls an action with a single action dimension, e.g.,
         JoystickControlCfg.ScalarActionThumbstickMappingCfg(
             axis=ThumbstickAxis.L3_X,
             is_inverted=True,
-            thumbstick_deadzone=0.1,
+            deadzone=0.1,
             magnitude=0.5,
         )
         ```
@@ -209,7 +209,7 @@ class JoystickTeleoperationCfg:
                     axis=ThumbstickAxis.LS_Y,
                     magnitude=0.2,
                     is_inverted=True,
-                    thumbstick_deadzone=0.05,
+                    deadzone=0.05,
                 ),
                 ...
             ),
@@ -279,19 +279,20 @@ uv run python scripts/teleoperation_agent.py --task <task> --device joystick
 ```
 
 ## Migration
-The teleoperation configs were updated in version 0.1.20 with breaking changes. Here is a summary of the most important changes and below are short examples highlighting the differences.
-- use of `teleop_cfg` replaced with use of new `teleoperation` module.
-- `joint_mappings` renamed to `action_mappings` in `KeyboardControl` and `JoystickControl`.
-- all mappings have been renamed and modified, including but not limited to:
-    - `doc` field removed from all mappings.
-    - joystick mappings' `min_value` and `max_value` replaced with `magnitude`.
-    - Keyboard mappings' `min_value` and `max_value` can be disabled using `None` in addition to +/- infinity.
-    - keys and buttons specified using `Key` and `Button` instead of integers and strings.
-- The utility function `create_env_cfg_with_teleoperation` replaced with a modified version called `add_teleoperation_to_env_cfg`.
+Here is a summary of the most important changes and below are short examples highlighting the differences.
+  - 0.1.22
+    - Split analog mapping into thumbstick and trigger mappings.
+    - Buttons and axes must now be specified using an enum instead of an integer
+  - 0.1.20
+    - use of `teleop_cfg` replaced with use of new `teleoperation` module.
+    - `joint_mappings` renamed to `action_mappings` in `KeyboardControl` and `JoystickControl`.
+    - all mappings have been renamed and modified, including but not limited to:
+        - `doc` field removed from all mappings.
+        - joystick mappings' `min_value` and `max_value` replaced with `magnitude`.
+        - Keyboard mappings' `min_value` and `max_value` can be disabled using `None` in addition to +/- infinity.
+        - keys and buttons specified using `Key` and `Button` instead of integers and strings.
+    - The utility function `create_env_cfg_with_teleoperation` replaced with a modified version called `add_teleoperation_to_env_cfg`.
 
-The teleoperation configs were updated again in version 0.1.21 with more breaking changes:
-- Split analog mapping into thumbstick and trigger mappings.
-- Buttons and axes must now be specified using an enum instead of an integer
 
 ### Keyboard
 **<0.1.20**
@@ -319,7 +320,7 @@ class KeyboardTeleoperationCfg:
     )
 ```
 
-**\>=0.1.21**
+**\>=0.1.22**
 ```python
 from agxcave.agxenvs.ui.teleoperation import KeyboardControlCfg
 from agxcave.agxenvs.utils.configclass import configclass
@@ -371,7 +372,7 @@ class JoystickTeleoperationCfg:
     )
 ```
 
-**\>=0.1.21**
+**\>=0.1.22**
 ```python
 from agxcave.agxenvs.ui.teleoperation import Button, JoystickControlCfg, ThumbstickAxis
 from agxcave.agxenvs.utils.configclass import configclass
@@ -384,7 +385,7 @@ class JoystickTeleoperationCfg:
             "boom_left_hinge_joint": JoystickControlCfg.ScalarActionThumbstickMappingCfg(
                 axis=ThumbstickAxis.RS_Y,
                 magnitude=1.0,
-                thumbstick_deadzone=0.1,
+                deadzone=0.1,
                 is_inverted=True,
             ),
             "bucket_rot_hinge_joint": JoystickControlCfg.ScalarActionButtonMappingCfg(
@@ -433,7 +434,7 @@ def create_env_cfg_with_teleoperation(
     )
 ```
 
-**\>=0.1.21 (keyboard and joystick)**
+**\>=0.1.22 (keyboard and joystick)**
 ```python
 from agxcave.agxenvs import ManagerBasedEnvCfg
 from agxcave.agxenvs.utils.configclass import configclass
@@ -464,7 +465,7 @@ def create_env_cfg_with_teleoperation(
     )
 ```
 
-**\>=0.1.21 (keyboard only)**
+**\>=0.1.22 (keyboard only)**
 ```python
 from agxcave.agxenvs import ManagerBasedEnvCfg
 from agxcave.agxenvs.utils.configclass import configclass
