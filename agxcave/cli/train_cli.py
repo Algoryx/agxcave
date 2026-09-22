@@ -138,13 +138,8 @@ def configure_parser(parser: argparse.ArgumentParser | None = None) -> argparse.
         parser = argparse.ArgumentParser(description="Train an SB3 PPO agent on an AgxCave task.")
 
     parser.add_argument("task", type=str, help="Name of the task to train.")
-<<<<<<< HEAD
-    parser.add_argument("--num_envs", type=int, default=None, help="Number of parallel environments.")
-    parser.add_argument("--device", type=str, default=None, choices=["cpu", "cuda"], help="Device to run training on.")
-=======
     parser.add_argument("--num-envs", type=int, default=None, help="Number of parallel environments.")
     parser.add_argument("--device", type=str, default="cpu", choices=["cpu", "cuda"], help="Device to run training on.")
->>>>>>> main
     parser.add_argument("--headless", action="store_true", help="Run simulation in headless mode.")
     parser.add_argument(
         "--render-interval",

@@ -1,4 +1,8 @@
 import argparse
+
+from .play_common_cli import add_common_options
+
+from ..argparse_helper import add_rcs_arg, add_realtime_arg
 import os
 import sys
 import time
@@ -20,34 +24,27 @@ from agxcave.agxrl.sb3.wrappers import (
 )
 from agxcave.agxenvs.sim.simulation_context import ExitException
 import agxcave.agxtasks  # noqa: F401 - task registration
-from .argparse_helper import add_rcs_arg, add_realtime_arg, build_agx_args, realtime_from_args, split_passthrough_args
-from .hydra_cli_utils import (
-    add_hydra_args,
+from ..argparse_helper import build_agx_args, realtime_from_args
+from ..hydra_cli_utils import (
     build_hydra_argv,
 )
 
 
-def configure_parser(parser: argparse.ArgumentParser | None = None) -> argparse.ArgumentParser:
-    if parser is None:
-        parser = argparse.ArgumentParser(description="Play a pre-trained SB3 agent in AGX Cave.")
+def configure_parser(subparsers: argparse._SubParsersAction) -> argparse.ArgumentParser:
+    """Register the SB3 source parser."""
+    parser = subparsers.add_parser("sb3", help="Play a Stable-Baselines3 policy.")
+    parser.set_defaults(func=run)
 
-    parser.add_argument("task", type=str, help="Name of the task.")
-<<<<<<< HEAD
-    parser.add_argument("model_path", type=str, help="Full path to a trained SB3 model .zip file.")
-    parser.add_argument("--num_episodes", type=int, default=10, help="Number of episodes to evaluate.")
-=======
-    parser.add_argument("load_run", type=str, help="Run timestamp (e.g., 2025-09-01_10-31-06).")
+    add_common_options(parser)
     parser.add_argument(
-        "--checkpoint",
+        "model_path",
+        metavar="model-path",
         type=str,
+        nargs="?",
         default=None,
-        help="Checkpoint step number (e.g., 768000); use 'final' or leave empty for the final model.",
+        help="Path to a trained SB3 model .zip file.",
     )
-    parser.add_argument("--num-episodes", type=int, default=10, help="Number of episodes to evaluate.")
->>>>>>> main
-    parser.add_argument("--video", action="store_true", default=False, help="Record video during evaluation.")
     parser.add_argument("--deterministic", action="store_true", default=False, help="Use deterministic policy.")
-    parser.add_argument("--device", type=str, default="cpu", choices=["cpu", "cuda"], help="Device to run on.")
     parser.add_argument(
         "--command-device",
         choices=["keyboard"],
@@ -56,16 +53,8 @@ def configure_parser(parser: argparse.ArgumentParser | None = None) -> argparse.
     )
     add_realtime_arg(parser)
     add_rcs_arg(parser)
-    add_hydra_args(parser)
+
     return parser
-
-
-def _agent_cfg_value(agent_cfg, key: str, default):
-    if agent_cfg is None:
-        return default
-    if isinstance(agent_cfg, dict):
-        return agent_cfg.get(key, default)
-    return getattr(agent_cfg, key, default)
 
 
 def _expand_path(path: str) -> str:
@@ -235,11 +224,11 @@ def _run_play(env_cfg, agent_cfg, args_cli):
     env.close()
 
 
-def main(args_namespace: argparse.Namespace):
+def run(args_namespace: argparse.Namespace):
     if not getattr(args_namespace, "task", None):
         raise ValueError("You must provide a task to play a trained model.")
-    if not getattr(args_namespace, "model_path", None):
-        raise ValueError("You must provide the full path to a trained SB3 model .zip file.")
+    if not args_namespace.model_path:
+        raise ValueError("You must provide an SB3 run ID or a path to a trained model .zip file.")
 
     args_namespace.model_path = _resolve_model_path(args_namespace.model_path)
 
@@ -254,11 +243,3 @@ def main(args_namespace: argparse.Namespace):
         _play()
     finally:
         sys.argv = original_argv
-
-
-if __name__ == "__main__":
-    parser = configure_parser()
-    cli_argv, agx_args = split_passthrough_args(sys.argv[1:])
-    args = parser.parse_args(cli_argv)
-    args.agx_args = agx_args
-    main(args_namespace=args)

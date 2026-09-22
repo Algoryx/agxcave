@@ -121,7 +121,7 @@ This CLI is installed with the package and provides a single entry point for lis
 agxcave list-tasks
 agxcave random-agent <task>
 agxcave train <task> ...
-agxcave play <task> <model-path> ...
+agxcave play {sb3|lerobot} <task> <model-path> ...
 ```
 
 ### List registered tasks
@@ -179,7 +179,7 @@ Common options:
 Use the `play` subcommand to evaluate or visualize a trained PPO policy:
 
 ```bash
-agxcave play \
+agxcave play sb3 \
   agxcave/Rock-Capturing-v0 \
   logs/sb3/rock_capturing_sb3/2025-09-01_10-31-06/final_model.zip
 ```
@@ -187,7 +187,7 @@ agxcave play \
 To load an intermediate checkpoint instead of the final model:
 
 ```bash
-agxcave play \
+agxcave play sb3 \
   agxcave/Rock-Capturing-v0 \
   logs/sb3/rock_capturing_sb3/2025-09-01_10-31-06/model_checkpoint_1120000_steps.zip
 ```
@@ -240,7 +240,7 @@ The CLI forwards extra agxViewer or simulator arguments after `--`.
 Example:
 
 ```bash
-agxcave play \
+agxcave play sb3 \
   agxcave/Rock-Capturing-v0 \
   logs/sb3/rock_capturing_sb3/2025-09-01_10-31-06/final_model.zip \
   -- --captureVideo 1

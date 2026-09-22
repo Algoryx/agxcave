@@ -1,4 +1,7 @@
 # Releases
+0.1.22-SNAPSHOT:
+  - Breaking changes: agxcave play command requires {sb3|lerobot} parameter
+  - Breaking changes: agxcave play sb3 now requires explicit path to trained model instead of timestamp.
 0.1.21:
   - Add `PileCfg` and `Pile` for spawning and resetting sampled rigid-body piles, including local-frame pose sampling and optional position bounds.
   - Rename the wood-log-specific `Pile` implementation to `LogPile`; retain the old import as a compatibility alias.
