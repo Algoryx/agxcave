@@ -47,6 +47,14 @@ GOFA_ARM_DEFAULTS = {joint_name: GOFA_DEFAULT_JOINT_POSITIONS[joint_name] for jo
 FINGER_MATERIAL_NAME = "SchunkEGU60.GripperMaterial"
 FINGER_JOINT_NAME = "tool.finger_joint_1"
 
+SICK_CAMERA_RESOLUTION = (309, 258)
+"""Actual resolution of SICK PLB-521/522 is 8 times larger: 2472x2064."""
+SICK_CAMERA_VERTICAL_FOV = 50.46
+
+D405_CAMERA_RESOLUTION = (512, 288)
+"""Actual resolution of RealSense D405 is 2.5 times larger: 1280x720."""
+D405_CAMERA_VERTICAL_FOV = 58.0
+
 
 @configclass
 class LiftPartSceneCfg(InteractiveSceneCfg):
@@ -98,14 +106,14 @@ class LiftPartSceneCfg(InteractiveSceneCfg):
         parameters=GRIPPER_CM_PARAMS,
         friction_model=FrictionModelCfg(),
     )
-    # ----- Cameras ------
+    # ----- Cameras (aspect ratio, and FOV based on SICK PLB-521/522 and RealSense D405) ------
     fixed_camera_behind = CameraSensorCfg(
         origin_type="body",
         origin_name=f"{GOFA_12_SCHUNK_EGU_60_CFG.plx_cfg.model_name}.{GOFA_12_SCHUNK_EGU_60_CFG.reference_body_name}",
         show_in_viewer=False,
-        width=244,
-        height=244,
-        fovy=60.0,
+        width=SICK_CAMERA_RESOLUTION[0],
+        height=SICK_CAMERA_RESOLUTION[1],
+        fovy=SICK_CAMERA_VERTICAL_FOV,
         near=0.1,
         far=600.0,
         depth_camera=False,
@@ -118,9 +126,9 @@ class LiftPartSceneCfg(InteractiveSceneCfg):
         origin_type="body",
         origin_name=f"{GOFA_12_SCHUNK_EGU_60_CFG.plx_cfg.model_name}.{GOFA_12_SCHUNK_EGU_60_CFG.reference_body_name}",
         show_in_viewer=False,
-        width=244,
-        height=244,
-        fovy=70.0,
+        width=SICK_CAMERA_RESOLUTION[0],
+        height=SICK_CAMERA_RESOLUTION[1],
+        fovy=SICK_CAMERA_VERTICAL_FOV,
         near=0.1,
         far=600.0,
         depth_camera=False,
@@ -133,9 +141,9 @@ class LiftPartSceneCfg(InteractiveSceneCfg):
         origin_type="observer",
         origin_name=f"{GOFA_12_SCHUNK_EGU_60_CFG.plx_cfg.model_name}.{GOFA_12_SCHUNK_EGU_60_CFG.ee_frame_name}",
         show_in_viewer=True,
-        width=244,
-        height=244,
-        fovy=80.0,
+        width=D405_CAMERA_RESOLUTION[0],
+        height=D405_CAMERA_RESOLUTION[1],
+        fovy=D405_CAMERA_VERTICAL_FOV,
         near=0.001,
         far=600.0,
         depth_camera=False,
