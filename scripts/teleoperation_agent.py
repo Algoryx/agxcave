@@ -5,8 +5,10 @@ import importlib
 import logging
 import os
 import gymnasium as gym
-from agxcave.agxenvs.utils.parse_cfg import parse_env_cfg
 import agxcave.agxtasks  # noqa: F401
+from agxcave.agxenvs.utils.parse_cfg import parse_env_cfg
+from agxcave.agxrl.sb3.wrappers import optional_realtime_wrapper
+from agxcave.cli.argparse_helper import realtime_from_args  # noqa: F401
 
 
 logging.basicConfig(level=logging.INFO, force=True)
@@ -63,6 +65,8 @@ cfg = teleop_module.create_env_cfg_with_teleoperation(cfg, args.device, args.sho
 logger.info(f"Teleoperation enabled: {args.device}")
 
 env = gym.make(args.task, cfg=cfg, agx_args=agx_args)
+real_time = realtime_from_args(args)
+env = optional_realtime_wrapper(env, real_time=real_time)
 
 # Run episodes
 for episode in range(args.num_episodes):

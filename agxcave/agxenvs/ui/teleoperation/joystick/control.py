@@ -48,7 +48,8 @@ class Joystick:
         # Hardcoded to only use the "first" device.
         device_index = 0
 
-        # Use a Controller instead of a Joystick if possible.
+        self._joystick = pygame.joystick.Joystick(device_index)
+        # Use a Controller instead of a Joystick if possible, for buttons and axes.
         self._is_controller = controller.is_controller(device_index)
         if self._is_controller:
             self._controller = controller.Controller(device_index)
@@ -82,8 +83,6 @@ class Joystick:
                 raise ValueError("Gamepad not recognized. Please supply a fallback input map")
             else:
                 print("Gamepad not recognized. Using fallback input map")
-
-            self._joystick = pygame.joystick.Joystick(device_index)
 
             # Mappings from input ids to fallback input indices.
             self._axis_indices = {
