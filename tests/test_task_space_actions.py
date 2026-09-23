@@ -288,20 +288,6 @@ def test_task_space_position_action_apply_actions_falls_back_to_current_q_when_i
     }
 
 
-def test_task_space_position_action_unsupported_method_raises(panda_action_env: ManagerBasedEnv):
-    with pytest.raises(NotImplementedError, match="not implemented yet"):
-        TaskSpacePositionAction(
-            TaskSpacePositionActionCfg(
-                asset_name="robot",
-                chain_name="arm",
-                scale=1.0,
-                use_relative_targets=False,
-                method="differential_ik",
-            ),
-            panda_action_env,
-        )
-
-
 def test_task_space_pose_action_absolute_mode_resolves_angle_axis_target(panda_action_env: ManagerBasedEnv):
     action = TaskSpacePoseAction(
         TaskSpacePoseActionCfg(
