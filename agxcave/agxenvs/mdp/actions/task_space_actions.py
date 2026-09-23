@@ -32,9 +32,6 @@ class TaskSpaceAction(ActionTerm):
     def __init__(self, cfg: actions_cfg.TaskSpaceActionCfg, env: ManagerBasedEnv) -> None:
         super().__init__(cfg, env)
 
-        if cfg.method != "ik":
-            raise NotImplementedError(f"Task-space action method {cfg.method!r} is not implemented yet.")
-
         asset_joints = self._asset.joint_interface.joints
 
         self._chain = self._asset.kinematic_chains[cfg.chain_name]
@@ -124,6 +121,13 @@ class TaskSpaceAction(ActionTerm):
             return delta_quat_b * current_rot_b
         return delta_quat_b
 
+    def _compute_IK(self, q_current, p_target, rot_target):
+        method = self.cfg.method
+        if method == "ik":
+            candidate = self._chain.compute_IK_b(q_current=q_current, p_target=p_target, rot_target=rot_target)
+        elif method == "differential_ik":
+            candidate = compute_diff_IK  # Find manipulator jacobian. Do psuedo inverse.
+
     def _record_IK_result(self, candidate: list[float] | None) -> None:
         if candidate is None:
             self._action_was_accepted = ActionAcceptance.REJECTED
@@ -150,7 +154,20 @@ class TaskSpacePositionAction(TaskSpaceAction):
         q = self._get_current_q()
         ee_rot_current, ee_pos_current = self._chain.compute_FK_b(q=q)
         position_target = self._resolve_position_target_b(ee_pos_current)
-        candidate = self._chain.compute_IK_b(q_current=q, p_target=position_target, rot_target=ee_rot_current)
+
+        method = self.cfg.method
+        if method == "ik":
+            candidate = self._chain.compute_IK_b(q_current=q, p_target=position_target, rot_target=ee_rot_current)
+        elif method == "differential_ik":
+            candidate = self._chain.compute_differential_IK_b(
+                q_current=q,
+                p_current=ee_pos_current,
+                rot_current=ee_rot_current,
+                p_target=position_target,
+                rot_target=ee_rot_current,
+            )
+        else:
+            raise NotImplementedError
         self._record_IK_result(candidate)
         new = candidate if candidate is not None else q
         joint_action = {jname: self._joints[jname].affine.map(v) for jname, v in zip(self._joints, new, strict=True)}
@@ -172,7 +189,19 @@ class TaskSpacePoseAction(TaskSpaceAction):
         ee_quat_current, ee_pos_current = self._chain.compute_FK_b(q=q)
         position_target = self._resolve_position_target_b(ee_pos_current)
         rot_target = self._resolve_rotation_target_b(ee_quat_current)
-        candidate = self._chain.compute_IK_b(q_current=q, p_target=position_target, rot_target=rot_target)
+        method = self.cfg.method
+        if method == "ik":
+            candidate = self._chain.compute_IK_b(q_current=q, p_target=position_target, rot_target=rot_target)
+        elif method == "differential_ik":
+            candidate = self._chain.compute_differential_IK_b(
+                q_current=q,
+                p_current=ee_pos_current,
+                rot_current=ee_quat_current,
+                p_target=position_target,
+                rot_target=rot_target,
+            )
+        else:
+            raise NotImplementedError
         self._record_IK_result(candidate)
         new = candidate if candidate is not None else q
         joint_action = {jname: self._joints[jname].affine.map(v) for jname, v in zip(self._joints, new, strict=True)}

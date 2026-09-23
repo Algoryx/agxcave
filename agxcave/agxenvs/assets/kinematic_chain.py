@@ -1,10 +1,12 @@
 from __future__ import annotations
 
 from typing import TYPE_CHECKING, Sequence
+import numpy as np
 
 import agx
 import agxModel
 
+from agxcave.agxenvs.utils.agx_math import angle_axis_from, angle_axis_error
 from agxcave.agxenvs.utils.agx_math import AgxPose
 
 if TYPE_CHECKING:
@@ -76,6 +78,30 @@ class KinematicChain:
         if status != agxModel.KinematicChain.SUCCESS:
             return None
         return list(angles)
+
+    def compute_differential_IK_b(
+        self,
+        *,
+        q_current: Sequence[float],
+        p_current: agx.Vec3,
+        p_target: agx.Vec3,
+        rot_current: agx.Quat,
+        rot_target: agx.Quat,
+    ) -> list[float] | None:
+
+        current_pose = agx.AffineMatrix4x4(rot_current, p_current)
+        target_pose = agx.AffineMatrix4x4(rot_target, p_target)
+        delta_x = angle_axis_error(current_pose, target_pose)
+
+        status, J_flat = self._agx_chain.computeManipulatorJacobian(q_current)
+        if status != agxModel.KinematicChain.SUCCESS:
+            return None
+        J = np.array(J_flat).reshape(6, self._agx_chain.getNumJoints())
+        J_pinv = np.linalg.pinv(J)
+        delta_q = J_pinv @ delta_x
+
+        q_target = q_current + delta_q
+        return list(q_target.squeeze())
 
     @property
     def cfg(self) -> KinematicChainCfg:

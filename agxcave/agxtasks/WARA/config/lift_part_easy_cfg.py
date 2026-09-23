@@ -429,6 +429,7 @@ class TaskSpaceActionEnv(WaraBasicEnvCfg):
             scale=0.5,
             action_bounds=(-0.1, 0.1),
             use_relative_targets=True,
+            method="differential_ik",
         )
         self.actions.gripper_action = BinaryJointPositionActionCfg(
             asset_name="robot",
