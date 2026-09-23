@@ -1,12 +1,9 @@
 from typing import Literal
 
-from agxcave.agxenvs.utils.configclass import MISSING, configclass
 from agxcave.agxenvs.managers.action_manager import ActionTerm, ActionTermCfg
+from agxcave.agxenvs.utils.configclass import MISSING, configclass
 
-from . import joint_actions
-from . import binary_joint_actions
-from . import vehicle_actions
-from . import task_space_actions
+from . import binary_joint_actions, joint_actions, task_space_actions, vehicle_actions
 
 
 @configclass
@@ -54,6 +51,20 @@ class VehicleActionCfg(ActionTermCfg):
 
 
 @configclass
+class DifferentialIKCfg:
+    """Configuration for Jacobian-based differential IK."""
+
+    solver: Literal["pseudoinverse", "damped_least_squares"] = "damped_least_squares"
+    """Differential IK solver."""
+
+    damping_coefficient: float = 0.01
+    """Damping coefficient for ``"damped_least_squares"``.
+
+    Ignored when ``solver`` is ``"pseudoinverse"``. Must be non-negative.
+    """
+
+
+@configclass
 class TaskSpaceActionCfg(ActionTermCfg):
     """Common configuration for task-space actions."""
 
@@ -68,6 +79,11 @@ class TaskSpaceActionCfg(ActionTermCfg):
     """Use delta targets instead of absolute targets."""
 
     method: Literal["ik", "differential_ik"] = "ik"
+    differential_ik: DifferentialIKCfg = DifferentialIKCfg()
+    """Configuration for differential inverse kinematics solver.
+
+    Ignored when ``method`` is ``ik``
+    """
 
 
 @configclass

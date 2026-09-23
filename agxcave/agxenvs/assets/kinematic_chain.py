@@ -1,15 +1,16 @@
 from __future__ import annotations
 
 from typing import TYPE_CHECKING, Sequence
-import numpy as np
 
 import agx
 import agxModel
+import numpy as np
 
-from agxcave.agxenvs.utils.agx_math import angle_axis_from, angle_axis_error
-from agxcave.agxenvs.utils.agx_math import AgxPose
+from agxcave.agxenvs.utils.agx_math import AgxPose, angle_axis_error
 
 if TYPE_CHECKING:
+    from agxcave.agxenvs.mdp.actions.actions_cfg import DifferentialIKCfg
+
     from .articulation import Articulation
     from .kinematic_chain_cfg import KinematicChainCfg
 
@@ -87,6 +88,7 @@ class KinematicChain:
         p_target: agx.Vec3,
         rot_current: agx.Quat,
         rot_target: agx.Quat,
+        differential_ik_cfg: DifferentialIKCfg,
     ) -> list[float] | None:
 
         current_pose = agx.AffineMatrix4x4(rot_current, p_current)
@@ -94,13 +96,14 @@ class KinematicChain:
         delta_x = angle_axis_error(current_pose, target_pose)
         delta_x[3:] = np.asarray(rot_current * agx.Vec3(*delta_x[3:]))
 
-        status, J_flat = self._agx_chain.computeManipulatorJacobian(q_current)
-        if status != agxModel.KinematicChain.SUCCESS:
+        inverse_jacobian = self._compute_inverse_jacobian(
+            q_current=q_current,
+            differential_ik_cfg=differential_ik_cfg,
+        )
+        if inverse_jacobian is None:
             return None
-        J = np.array(J_flat).reshape(6, self._agx_chain.getNumJoints())
-        J_pinv = np.linalg.pinv(J)
-        delta_q = J_pinv @ delta_x
 
+        delta_q = inverse_jacobian @ delta_x
         q_target = q_current + delta_q
         return list(q_target.squeeze())
 
@@ -128,6 +131,25 @@ class KinematicChain:
         if len(joints) != self._agx_chain.getNumJoints():
             raise RuntimeError(f"Expected {self._agx_chain.getNumJoints()} controllable joints, got {len(joints)}.")
         return joints
+
+    def _compute_inverse_jacobian(
+        self,
+        q_current: Sequence[float],
+        differential_ik_cfg: DifferentialIKCfg,
+    ) -> np.typing.NDArray | None:
+        status, J_flat = self._agx_chain.computeManipulatorJacobian(q_current)
+        if status != agxModel.KinematicChain.SUCCESS:
+            return None
+        J = np.array(J_flat).reshape(6, self._agx_chain.getNumJoints())
+
+        solver = differential_ik_cfg.solver
+        if solver == "pseudo_inverse":
+            return np.linalg.pinv(J)
+        elif solver == "damped_least_squares":
+            damping = differential_ik_cfg.damping_coefficient
+            system = J @ J.T + damping**2 * np.eye(6)
+            return np.linalg.solve(system, J).T
+        raise ValueError(f"Unsupported Jacobian method: {solver!r}")
 
 
 def _create_agx_serial_chain(

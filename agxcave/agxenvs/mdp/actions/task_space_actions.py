@@ -165,6 +165,7 @@ class TaskSpacePositionAction(TaskSpaceAction):
                 rot_current=ee_rot_current,
                 p_target=position_target,
                 rot_target=ee_rot_current,
+                differential_ik_cfg=self.cfg.differential_ik,
             )
         else:
             raise NotImplementedError
@@ -199,6 +200,7 @@ class TaskSpacePoseAction(TaskSpaceAction):
                 rot_current=ee_quat_current,
                 p_target=position_target,
                 rot_target=rot_target,
+                differential_ik_cfg=self.cfg.differential_ik,
             )
         else:
             raise NotImplementedError
