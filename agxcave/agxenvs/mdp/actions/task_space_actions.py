@@ -1,10 +1,10 @@
 from __future__ import annotations
 
+import logging
 from typing import TYPE_CHECKING, ClassVar
 
 import agx
 import torch
-import logging
 
 from agxcave.agxenvs.assets import Articulation
 from agxcave.agxenvs.managers.action_manager import ActionAcceptance, ActionTerm
@@ -83,16 +83,6 @@ class TaskSpaceAction(ActionTerm):
         torch.mul(self._raw_actions, self._scale, out=self._processed_actions)
         self._action_was_accepted = ActionAcceptance.NOT_EVALUATED
 
-    def _record_ik_result(self, candidate: list[float] | None) -> None:
-        if candidate is None:
-            self._action_was_accepted = ActionAcceptance.REJECTED
-            logger.debug(
-                "Action %s was rejected because no valid inverse kinematics solution was found.",
-                self._raw_actions,
-            )
-        elif self._action_was_accepted == ActionAcceptance.NOT_EVALUATED:
-            self._action_was_accepted = ActionAcceptance.ACCEPTED
-
     def get_current_pose_b(self) -> agx_math.AgxPose:
         """Get current pose in the kinematics chain base frame."""
 
@@ -134,6 +124,16 @@ class TaskSpaceAction(ActionTerm):
             return delta_quat_b * current_rot_b
         return delta_quat_b
 
+    def _record_IK_result(self, candidate: list[float] | None) -> None:
+        if candidate is None:
+            self._action_was_accepted = ActionAcceptance.REJECTED
+            logger.debug(
+                "Action %s was rejected because no valid inverse kinematics solution was found.",
+                self._raw_actions,
+            )
+        elif self._action_was_accepted == ActionAcceptance.NOT_EVALUATED:
+            self._action_was_accepted = ActionAcceptance.ACCEPTED
+
 
 class TaskSpacePositionAction(TaskSpaceAction):
     """Command end-effector position.
@@ -151,7 +151,7 @@ class TaskSpacePositionAction(TaskSpaceAction):
         ee_rot_current, ee_pos_current = self._chain.compute_FK_b(q=q)
         position_target = self._resolve_position_target_b(ee_pos_current)
         candidate = self._chain.compute_IK_b(q_current=q, p_target=position_target, rot_target=ee_rot_current)
-        self._record_ik_result(candidate)
+        self._record_IK_result(candidate)
         new = candidate if candidate is not None else q
         joint_action = {jname: self._joints[jname].affine.map(v) for jname, v in zip(self._joints, new, strict=True)}
         self._asset.set_joint_position_target(joint_action)
@@ -173,7 +173,7 @@ class TaskSpacePoseAction(TaskSpaceAction):
         position_target = self._resolve_position_target_b(ee_pos_current)
         rot_target = self._resolve_rotation_target_b(ee_quat_current)
         candidate = self._chain.compute_IK_b(q_current=q, p_target=position_target, rot_target=rot_target)
-        self._record_ik_result(candidate)
+        self._record_IK_result(candidate)
         new = candidate if candidate is not None else q
         joint_action = {jname: self._joints[jname].affine.map(v) for jname, v in zip(self._joints, new, strict=True)}
         self._asset.set_joint_position_target(joint_action)
