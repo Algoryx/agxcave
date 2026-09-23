@@ -1,6 +1,7 @@
 # Releases
 0.1.22-SNAPSHOT:
   - Add optinal velocity limits on the ImplicitJointController, to prevent joint speeds that exceed the limits permitted by the real machines.
+  - Remove lerobot[hilserl] for now - not supported on Windows. May be reintroduced later.
 
 0.1.21:
   - Add `PileCfg` and `Pile` for spawning and resetting sampled rigid-body piles, including local-frame pose sampling and optional position bounds.
