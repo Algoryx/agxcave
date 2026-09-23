@@ -35,7 +35,7 @@ learn = [
     # Extras supported by every AGXCave Python version
     "lerobot[async,dataset,diffusion,eo1,molmoact2,multi_task_dit,peft,pi,robometer,sarm,smolvla,topreward,viz,vla_jepa,wallx,xvla]==0.6.1",
     # Features supported through Python 3.13
-    "lerobot[groot,hilserl]==0.6.1; python_version < '3.14'",
+    "lerobot[groot]==0.6.1; python_version < '3.14'",
     "wandb",
 ]
 
