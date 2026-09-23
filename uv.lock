@@ -31,6 +31,9 @@ resolution-markers = [
     "python_full_version < '3.13' and platform_machine == 's390x' and sys_platform != 'linux' and sys_platform != 'win32'",
 ]
 
+[manifest]
+constraints = [{ name = "pygame", specifier = "<0" }]
+
 [[package]]
 name = "absl-py"
 version = "2.4.0"

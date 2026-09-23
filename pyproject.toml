@@ -39,6 +39,10 @@ learn = [
     "wandb",
 ]
 
+[tool.uv]
+# Prevent pygame to get installed transitively - collides with pygame-ce
+constraint-dependencies = ["pygame<0"]
+
 [tool.pytest.ini_options]
 addopts = "-ra"
 testpaths = ["tests"]

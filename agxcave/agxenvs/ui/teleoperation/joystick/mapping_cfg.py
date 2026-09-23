@@ -9,14 +9,17 @@ from ..mapping_cfg import (
     ScalarActionMappingCfg,
     ScaleModifierMappingCfg,
 )
+from .buttons import Button
 from .mapping import (
     JoystickPoseMapping,
     JoystickPositionActionMapping,
-    JoystickScalarActionAnalogMapping,
     JoystickScalarActionButtonMapping,
     JoystickScalarActionHatMapping,
+    JoystickScalarActionThumbstickMapping,
+    JoystickScalarActionTriggerMapping,
     JoystickScaleModifierMapping,
 )
+from .thumbsticks import ThumbstickAxis
 
 
 @configclass
@@ -28,36 +31,44 @@ class JoystickScalarActionMappingCfg(ScalarActionMappingCfg):
 
 
 @configclass
-class JoystickScalarActionAnalogMappingCfg(JoystickScalarActionMappingCfg):
-    """Configuration for mapping an analog axis to a scalar action.
+class JoystickScalarActionThumbstickMappingCfg(JoystickScalarActionMappingCfg):
+    """Configuration for mapping a thumbstick axis to a scalar action.
 
-    All axes produce continuous values in the range [-1.0, 1.0] before scaling,
-    but the resting value differ, with thumbsticks resting at 0.0 and triggers
-    at -1.0. The axis will be interpreted as either a thumbstick axis or a
-    trigger based on the resting value, measured at initialization. Trigger
-    output is remapped to [0.0, -1.0] before scaling to ensure that no input
-    results in no output.
+    Thumbstick axes produce continuous values in the range [-1.0, 1.0] before
+    scaling, and resting near 0.0, how close to 0.0 depending on stick drift.
     """
 
-    class_type: type[JoystickScalarActionAnalogMapping] = JoystickScalarActionAnalogMapping
+    class_type: type[JoystickScalarActionThumbstickMapping] = JoystickScalarActionThumbstickMapping
 
-    axis: int = MISSING
-    """Index of the analog axis.
-
-    E.g., 0/1 for left stick horizontal/vertical, etc.
-
-    NOTE: May differ depending on device, operating system and/or drivers.
-    """
-    thumbstick_deadzone: float = 0.1
+    axis: ThumbstickAxis = MISSING
+    """Analog axis to use. Each thumbstick has two axes."""
+    deadzone: float = 0.1
     """Values with magnitude smaller than the deadzone are truncated to zero.
 
     Used to cancel the effects of stick drift.
-
-    NOTE: Only applied to thumbsticks, not triggers.
     """
 
     is_inverted: bool = False
-    """If True, inverts the sign of the mapping output."""
+    """If True, inverts the sign of the output."""
+
+
+@configclass
+class JoystickScalarActionTriggerMappingCfg(JoystickScalarActionMappingCfg):
+    """Configuration for mapping the two triggers to a scalar action.
+
+    One trigger applies, before scaling, contributes to the output with a
+    positive value up to +1.0 and the other a negative value down to -1.0. The
+    final output is the sum of both trigger contributions.
+    """
+
+    class_type: type[JoystickScalarActionTriggerMapping] = JoystickScalarActionTriggerMapping
+
+    is_right_positive: bool = True
+    """Specifies which trigger applies a positive value.
+
+    If True the left trigger applies a negative value and the right a positive.
+    If False the behavior is flipped.
+    """
 
 
 @configclass
@@ -84,10 +95,10 @@ class JoystickScalarActionButtonMappingCfg(JoystickScalarActionMappingCfg):
 
     class_type: type[JoystickScalarActionButtonMapping] = JoystickScalarActionButtonMapping
 
-    button_positive: int = MISSING
-    """Index of the button that applies a positive value when active."""
-    button_negative: int = MISSING
-    """Index of the button that applies a negative value when active."""
+    button_positive: Button = MISSING
+    """The button that applies a positive value when active."""
+    button_negative: Button = MISSING
+    """The button that applies a negative value when active."""
     mode: Literal["hold", "toggle"] = "hold"
     """Specifies the latching behavior of the buttons.
 
@@ -162,5 +173,5 @@ class JoystickScaleModifierMappingCfg(ScaleModifierMappingCfg):
 
     class_type: type[JoystickScaleModifierMapping] = JoystickScaleModifierMapping
 
-    button: int = MISSING
+    button: Button = MISSING
     """Index of the button mapped to the modifier."""

@@ -1,5 +1,5 @@
 from agxcave.agxenvs import ManagerBasedEnvCfg
-from agxcave.agxenvs.ui.teleoperation import Button, JoystickControlCfg, Key, KeyboardControlCfg
+from agxcave.agxenvs.ui.teleoperation import Button, JoystickControlCfg, Key, KeyboardControlCfg, ThumbstickAxis
 from agxcave.agxenvs.utils.configclass import configclass
 from agxcave.agxenvs.utils.teleoperation_utils import add_teleoperation_to_env_cfg
 
@@ -58,28 +58,28 @@ class KeyboardTeleoperationCfg:
 class JoystickTeleoperationCfg:
     joystick_control = JoystickControlCfg(
         action_mappings={
-            "boom_left_hinge_joint": JoystickControlCfg.ScalarActionAnalogMappingCfg(
-                axis=4,
+            "boom_left_hinge_joint": JoystickControlCfg.ScalarActionThumbstickMappingCfg(
+                axis=ThumbstickAxis.R3_Y,
                 magnitude=1.0,
-                thumbstick_deadzone=0.1,
+                deadzone=0.1,
                 is_inverted=True,
             ),
-            "arm_hinge_joint": JoystickControlCfg.ScalarActionAnalogMappingCfg(
-                axis=1,
+            "arm_hinge_joint": JoystickControlCfg.ScalarActionThumbstickMappingCfg(
+                axis=ThumbstickAxis.L3_Y,
                 magnitude=2.0,
-                thumbstick_deadzone=0.1,
+                deadzone=0.1,
                 is_inverted=True,
             ),
-            "bucket_curl_hinge_joint": JoystickControlCfg.ScalarActionAnalogMappingCfg(
-                axis=3,
+            "bucket_curl_hinge_joint": JoystickControlCfg.ScalarActionThumbstickMappingCfg(
+                axis=ThumbstickAxis.R3_X,
                 magnitude=1.0,
-                thumbstick_deadzone=0.1,
+                deadzone=0.1,
                 is_inverted=True,
             ),
-            "slew_hinge_joint": JoystickControlCfg.ScalarActionAnalogMappingCfg(
-                axis=0,
+            "slew_hinge_joint": JoystickControlCfg.ScalarActionThumbstickMappingCfg(
+                axis=ThumbstickAxis.L3_X,
                 magnitude=1.0,
-                thumbstick_deadzone=0.1,
+                deadzone=0.1,
                 is_inverted=False,
             ),
             "bucket_rot_hinge_joint": JoystickControlCfg.ScalarActionButtonMappingCfg(
