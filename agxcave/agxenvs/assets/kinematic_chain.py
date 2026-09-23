@@ -92,6 +92,7 @@ class KinematicChain:
         current_pose = agx.AffineMatrix4x4(rot_current, p_current)
         target_pose = agx.AffineMatrix4x4(rot_target, p_target)
         delta_x = angle_axis_error(current_pose, target_pose)
+        delta_x[3:] = np.asarray(rot_current * agx.Vec3(*delta_x[3:]))
 
         status, J_flat = self._agx_chain.computeManipulatorJacobian(q_current)
         if status != agxModel.KinematicChain.SUCCESS:
