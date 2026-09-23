@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 import logging
-from typing import TYPE_CHECKING, ClassVar
+from typing import TYPE_CHECKING, ClassVar, Sequence
 
 import agx
 import torch
@@ -87,6 +87,40 @@ class TaskSpaceAction(ActionTerm):
         pose = self._chain.compute_FK_b(q=q)
         return pose
 
+    def _solve_IK_and_apply(
+        self,
+        *,
+        q: Sequence[float],
+        p_current: agx.Vec3,
+        rot_current: agx.Quat,
+        p_target: agx.Vec3,
+        rot_target: agx.Quat,
+    ) -> None:
+        if self.cfg.method == "ik":
+            candidate = self._chain.compute_IK_b(
+                q_current=q,
+                p_target=p_target,
+                rot_target=rot_target,
+            )
+        elif self.cfg.method == "differential_ik":
+            candidate = self._chain.compute_differential_IK_b(
+                q_current=q,
+                p_current=p_current,
+                rot_current=rot_current,
+                p_target=p_target,
+                rot_target=rot_target,
+                differential_ik_cfg=self.cfg.differential_ik,
+            )
+        else:
+            raise NotImplementedError(f"Unsupported IK method: {self.cfg.method!r}")
+
+        self._record_IK_result(candidate)
+        new_q = q if candidate is None else candidate
+        joint_action = {
+            name: self._joints[name].affine.map(value) for name, value in zip(self._joints, new_q, strict=True)
+        }
+        self._asset.set_joint_position_target(joint_action)
+
     def _resolve_joint_names(self) -> tuple[str, ...]:
         prefix = f"{self._asset.model_name}."
 
@@ -121,13 +155,6 @@ class TaskSpaceAction(ActionTerm):
             return delta_quat_b * current_rot_b
         return delta_quat_b
 
-    def _compute_IK(self, q_current, p_target, rot_target):
-        method = self.cfg.method
-        if method == "ik":
-            candidate = self._chain.compute_IK_b(q_current=q_current, p_target=p_target, rot_target=rot_target)
-        elif method == "differential_ik":
-            candidate = compute_diff_IK  # Find manipulator jacobian. Do psuedo inverse.
-
     def _record_IK_result(self, candidate: list[float] | None) -> None:
         if candidate is None:
             self._action_was_accepted = ActionAcceptance.REJECTED
@@ -152,27 +179,16 @@ class TaskSpacePositionAction(TaskSpaceAction):
 
     def apply_actions(self) -> None:
         q = self._get_current_q()
-        ee_rot_current, ee_pos_current = self._chain.compute_FK_b(q=q)
-        position_target = self._resolve_position_target_b(ee_pos_current)
+        rot_current, p_current = self._chain.compute_FK_b(q=q)
+        p_target = self._resolve_position_target_b(p_current)
 
-        method = self.cfg.method
-        if method == "ik":
-            candidate = self._chain.compute_IK_b(q_current=q, p_target=position_target, rot_target=ee_rot_current)
-        elif method == "differential_ik":
-            candidate = self._chain.compute_differential_IK_b(
-                q_current=q,
-                p_current=ee_pos_current,
-                rot_current=ee_rot_current,
-                p_target=position_target,
-                rot_target=ee_rot_current,
-                differential_ik_cfg=self.cfg.differential_ik,
-            )
-        else:
-            raise NotImplementedError
-        self._record_IK_result(candidate)
-        new = candidate if candidate is not None else q
-        joint_action = {jname: self._joints[jname].affine.map(v) for jname, v in zip(self._joints, new, strict=True)}
-        self._asset.set_joint_position_target(joint_action)
+        self._solve_IK_and_apply(
+            q=q,
+            p_current=p_current,
+            rot_current=rot_current,
+            p_target=p_target,
+            rot_target=rot_current,
+        )
 
 
 class TaskSpacePoseAction(TaskSpaceAction):
@@ -187,24 +203,14 @@ class TaskSpacePoseAction(TaskSpaceAction):
 
     def apply_actions(self) -> None:
         q = self._get_current_q()
-        ee_quat_current, ee_pos_current = self._chain.compute_FK_b(q=q)
-        position_target = self._resolve_position_target_b(ee_pos_current)
-        rot_target = self._resolve_rotation_target_b(ee_quat_current)
-        method = self.cfg.method
-        if method == "ik":
-            candidate = self._chain.compute_IK_b(q_current=q, p_target=position_target, rot_target=rot_target)
-        elif method == "differential_ik":
-            candidate = self._chain.compute_differential_IK_b(
-                q_current=q,
-                p_current=ee_pos_current,
-                rot_current=ee_quat_current,
-                p_target=position_target,
-                rot_target=rot_target,
-                differential_ik_cfg=self.cfg.differential_ik,
-            )
-        else:
-            raise NotImplementedError
-        self._record_IK_result(candidate)
-        new = candidate if candidate is not None else q
-        joint_action = {jname: self._joints[jname].affine.map(v) for jname, v in zip(self._joints, new, strict=True)}
-        self._asset.set_joint_position_target(joint_action)
+        rot_current, p_current = self._chain.compute_FK_b(q=q)
+        p_target = self._resolve_position_target_b(p_current)
+        rot_target = self._resolve_rotation_target_b(rot_current)
+
+        self._solve_IK_and_apply(
+            q=q,
+            p_current=p_current,
+            rot_current=rot_current,
+            p_target=p_target,
+            rot_target=rot_target,
+        )
