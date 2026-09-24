@@ -16,6 +16,7 @@ from agxcave.agxenvs.assets.kinematic_chain_cfg import KinematicChainCfg
 from agxcave.agxenvs.common import ViewerCfg
 from agxcave.agxenvs.managers.action_manager import ActionAcceptance
 from agxcave.agxenvs.mdp.actions.actions_cfg import (
+    IKCfg,
     DifferentialIKCfg,
     TaskSpacePoseActionCfg,
     TaskSpacePositionActionCfg,
@@ -126,7 +127,7 @@ def test_task_space_action_resolves_configured_named_chain(multi_chain_panda_act
             chain_name="secondary",
             scale=1.0,
             use_relative_targets=True,
-            method="ik",
+            method=IKCfg(),
         ),
         multi_chain_panda_action_env,
     )
@@ -142,7 +143,7 @@ def test_task_space_position_action_absolute_mode_resolves_absolute_target(panda
             chain_name="arm",
             scale=1.0,
             use_relative_targets=False,
-            method="ik",
+            method=IKCfg(),
         ),
         panda_action_env,
     )
@@ -162,7 +163,7 @@ def test_task_space_position_action_relative_targets_resolve_base_frame_delta_ta
             chain_name="arm",
             scale=1.0,
             use_relative_targets=True,
-            method="ik",
+            method=IKCfg(),
         ),
         panda_action_env,
     )
@@ -184,7 +185,7 @@ def test_task_space_action_reset_clears_acceptance(
             chain_name="arm",
             scale=1.0,
             use_relative_targets=True,
-            method="ik",
+            method=IKCfg(),
         ),
         panda_action_env,
     )
@@ -205,7 +206,7 @@ def test_task_space_position_action_apply_actions_emits_mapped_ik_targets(
             chain_name="arm",
             scale=1.0,
             use_relative_targets=True,
-            method="ik",
+            method=IKCfg(),
         ),
         panda_action_env,
     )
@@ -255,7 +256,7 @@ def test_task_space_position_action_apply_actions_falls_back_to_current_q_when_i
             chain_name="arm",
             scale=1.0,
             use_relative_targets=False,
-            method="ik",
+            method=IKCfg(),
         ),
         panda_action_env,
     )
@@ -309,8 +310,7 @@ def test_task_space_position_action_uses_differential_ik_and_falls_back_when_it_
             chain_name="arm",
             scale=1.0,
             use_relative_targets=use_relative_targets,
-            method="differential_ik",
-            differential_ik=differential_ik_cfg,
+            method=differential_ik_cfg,
         ),
         panda_action_env,
     )
@@ -357,7 +357,7 @@ def test_task_space_pose_action_absolute_mode_resolves_angle_axis_target(panda_a
             chain_name="arm",
             scale=1.0,
             use_relative_targets=False,
-            method="ik",
+            method=IKCfg(),
         ),
         panda_action_env,
     )
@@ -381,7 +381,7 @@ def test_task_space_pose_action_relative_targets_left_multiply_rotation_delta(
             chain_name="arm",
             scale=1.0,
             use_relative_targets=True,
-            method="ik",
+            method=IKCfg(),
         ),
         panda_action_env,
     )
@@ -404,7 +404,7 @@ def test_task_space_pose_action_apply_actions_emits_quaternion_rotation_target(
             chain_name="arm",
             scale=1.0,
             use_relative_targets=True,
-            method="ik",
+            method=IKCfg(),
         ),
         panda_action_env,
     )
@@ -462,8 +462,7 @@ def test_task_space_pose_action_uses_differential_ik(
             chain_name="arm",
             scale=1.0,
             use_relative_targets=use_relative_targets,
-            method="differential_ik",
-            differential_ik=differential_ik_cfg,
+            method=differential_ik_cfg,
         ),
         panda_action_env,
     )
@@ -515,7 +514,7 @@ def test_task_space_pose_action_reaches_relative_target_in_sim(panda_action_runt
             chain_name="arm",
             scale=1.0,
             use_relative_targets=True,
-            method="ik",
+            method=IKCfg(),
         ),
         panda_action_runtime_env,
     )

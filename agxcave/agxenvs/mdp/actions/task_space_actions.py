@@ -10,6 +10,8 @@ from agxcave.agxenvs.assets import Articulation
 from agxcave.agxenvs.managers.action_manager import ActionAcceptance, ActionTerm
 from agxcave.agxenvs.utils import agx_math
 
+from .ik_cfg import DifferentialIKCfg, IKCfg
+
 if TYPE_CHECKING:
     from agxcave.agxenvs import ManagerBasedEnv
 
@@ -96,20 +98,21 @@ class TaskSpaceAction(ActionTerm):
         p_target: agx.Vec3,
         rot_target: agx.Quat,
     ) -> None:
-        if self.cfg.method == "ik":
+        method_cfg = self.cfg.method
+        if isinstance(method_cfg, IKCfg):
             candidate = self._chain.compute_IK_b(
                 q_current=q,
                 p_target=p_target,
                 rot_target=rot_target,
             )
-        elif self.cfg.method == "differential_ik":
+        elif isinstance(method_cfg, DifferentialIKCfg):
             candidate = self._chain.compute_differential_IK_b(
                 q_current=q,
                 p_current=p_current,
                 rot_current=rot_current,
                 p_target=p_target,
                 rot_target=rot_target,
-                differential_ik_cfg=self.cfg.differential_ik,
+                differential_ik_cfg=method_cfg,
             )
         else:
             raise NotImplementedError(f"Unsupported IK method: {self.cfg.method!r}")

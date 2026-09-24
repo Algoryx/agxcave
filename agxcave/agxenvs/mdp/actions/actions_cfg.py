@@ -4,6 +4,7 @@ from agxcave.agxenvs.managers.action_manager import ActionTerm, ActionTermCfg
 from agxcave.agxenvs.utils.configclass import MISSING, configclass
 
 from . import binary_joint_actions, joint_actions, task_space_actions, vehicle_actions
+from .ik_cfg import DifferentialIKCfg, IKCfg
 
 
 @configclass
@@ -51,24 +52,6 @@ class VehicleActionCfg(ActionTermCfg):
 
 
 @configclass
-class DifferentialIKCfg:
-    """Configuration for Jacobian-based differential IK."""
-
-    solver: Literal["pseudoinverse", "damped_least_squares"] = "damped_least_squares"
-    """Differential IK solver."""
-
-    damping_coefficient: float = 0.1
-    """Damping coefficient for ``"damped_least_squares"``.
-
-    Ignored when ``solver`` is ``"pseudoinverse"``. Must be non-negative.
-    """
-
-    def __post_init__(self) -> None:
-        if self.damping_coefficient < 0.0:
-            raise ValueError(f"damping_coefficient must be non-negative; got {self.damping_coefficient}.")
-
-
-@configclass
 class TaskSpaceActionCfg(ActionTermCfg):
     """Common configuration for task-space actions."""
 
@@ -82,11 +65,11 @@ class TaskSpaceActionCfg(ActionTermCfg):
     use_relative_targets: bool = False
     """Use delta targets instead of absolute targets."""
 
-    method: Literal["ik", "differential_ik"] = "differential_ik"
-    differential_ik: DifferentialIKCfg = DifferentialIKCfg()
-    """Configuration for differential inverse kinematics solver.
+    method: IKCfg | DifferentialIKCfg = DifferentialIKCfg()
+    """Configuration for the inverse kinematics method used to compute joint targets.
 
-    Ignored when ``method`` is ``ik``
+    Use ``IKCfg`` to solve full inverse kinematics, or ``DifferentialIKCfg``
+    to use differential inverse kinematics.
     """
 
 
