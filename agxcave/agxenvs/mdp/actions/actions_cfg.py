@@ -57,7 +57,7 @@ class DifferentialIKCfg:
     solver: Literal["pseudoinverse", "damped_least_squares"] = "damped_least_squares"
     """Differential IK solver."""
 
-    damping_coefficient: float = 0.01
+    damping_coefficient: float = 0.1
     """Damping coefficient for ``"damped_least_squares"``.
 
     Ignored when ``solver`` is ``"pseudoinverse"``. Must be non-negative.
