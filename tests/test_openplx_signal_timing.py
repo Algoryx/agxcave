@@ -23,6 +23,7 @@ def test_joint_interface_inputs_are_consumed_by_openplx_in_same_step():
         SimulationCfg(headless=True, render_interval=0),
         agx_args=None,
     )
+    robot = None
 
     try:
         robot = Articulation(FRANKA_PANDA_CFG.copy())
@@ -41,6 +42,8 @@ def test_joint_interface_inputs_are_consumed_by_openplx_in_same_step():
 
         assert actuator.getPosition() == pytest.approx(-0.15)
     finally:
+        if robot is not None:
+            robot.close()
         sim_ctx.close()
 
 
@@ -49,6 +52,7 @@ def test_position_controller_targets_match_initialized_joint_pose_after_construc
         SimulationCfg(headless=True, render_interval=0),
         agx_args=None,
     )
+    robot = None
 
     try:
         cfg = FRANKA_PANDA_CFG.copy()
@@ -64,4 +68,6 @@ def test_position_controller_targets_match_initialized_joint_pose_after_construc
             assert controller.target.velocity is None
             assert controller.target.effort is None
     finally:
+        if robot is not None:
+            robot.close()
         sim_ctx.close()

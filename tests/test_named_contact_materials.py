@@ -10,7 +10,7 @@ if "AGX_DIR" not in os.environ:
     )
 
 from agxcave.agxenvs.assets.Franka.franka import FRANKA_PANDA_CFG
-from agxcave.agxenvs.assets.GoFa.gofa import GOFA_WIDE_GRIPPER_CFG
+from agxcave.agxenvs.assets.GoFa.gofa import GOFA_5_SCHUNK_EGPC_FINGER2_CFG
 from agxcave.agxenvs.assets.KomatsuExcavator.komatsu_excavator_cfg import KOMATSU_EXCAVATOR_CFG
 from agxcave.agxenvs.assets.KomatsuForwarder.forwarder_895_cfg import KOMATSU_FORWARDER_CFG
 from agxcave.agxenvs.assets.asset_cfg import AssetBaseCfg
@@ -73,6 +73,7 @@ def test_named_asset_material_refs_create_scene_contact_materials():
         SimulationCfg(headless=True, render_interval=0),
         agx_args=None,
     )
+    scene = None
 
     try:
         scene = InteractiveScene(
@@ -86,6 +87,8 @@ def test_named_asset_material_refs_create_scene_contact_materials():
         assert scene.contact_materials["cube_table_cm"].cm is not None
         assert scene.contact_materials["finger_cube_cm"].cm is not None
     finally:
+        if scene is not None:
+            scene.close()
         sim_ctx.close()
 
 
@@ -93,7 +96,7 @@ def test_named_asset_material_refs_create_scene_contact_materials():
     ("cfg", "material_names"),
     (
         (FRANKA_PANDA_CFG, ("PandaFingerMaterial",)),
-        (GOFA_WIDE_GRIPPER_CFG, ("GoFaFingerMaterial",)),
+        (GOFA_5_SCHUNK_EGPC_FINGER2_CFG, ("SchunkEGPC.FingerMaterial",)),
         (KOMATSU_EXCAVATOR_CFG, ("ExcavatorBucketMaterial", "excavator.ExcavatorTrackMaterial")),
         (KOMATSU_FORWARDER_CFG, ("Forwarder895_TireMaterial", "ForwarderGripperMaterial")),
     ),
@@ -103,6 +106,7 @@ def test_openplx_robot_material_names_are_collected(cfg, material_names):
         SimulationCfg(headless=True, render_interval=0),
         agx_args=None,
     )
+    robot = None
 
     try:
         robot_cfg = cfg.copy()
@@ -111,4 +115,6 @@ def test_openplx_robot_material_names_are_collected(cfg, material_names):
         for material_name in material_names:
             assert robot.get_material(material_name).getName() == material_name
     finally:
+        if robot is not None:
+            robot.close()
         sim_ctx.close()

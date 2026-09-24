@@ -1,17 +1,18 @@
 from __future__ import annotations
 
-from pathlib import Path
 from typing import Literal
 
+from agxcave.agxenvs.assets.openplx_load_cfg import OpenPLXLoadCfg
 from agxcave.agxenvs.utils.configclass import MISSING, configclass
+
 from .asset_cfg import AssetBaseCfg
 from .rigid_body import (
-    OpenPlxRigidBody,
     BoxRigidBody,
-    SphereRigidBody,
-    CylinderRigidBody,
     CapsuleRigidBody,
+    CylinderRigidBody,
     MeshRigidBody,
+    OpenPlxRigidBody,
+    SphereRigidBody,
 )
 
 
@@ -95,10 +96,9 @@ class OpenPlxRigidBodyCfg(RigidBodyCfg):
     """Config for a single rigid body loaded from a named OpenPLX body."""
 
     class_type: type = OpenPlxRigidBody
-    openplx_file: Path = MISSING
-    model_name: str = MISSING
+    plx_cfg: OpenPLXLoadCfg = MISSING
     body_name: str = MISSING
-    density: None = None
+    density: None = None  # pyright: ignore[reportIncompatibleVariableOverride]
 
     def __post_init__(self):
         if self.density is not None:

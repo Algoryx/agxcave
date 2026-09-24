@@ -6,37 +6,46 @@
 
 from __future__ import annotations
 
-from typing import Any, Dict, Literal, TYPE_CHECKING
+import importlib
 import logging
 import shutil
-import importlib
-from pathlib import Path
+import tempfile
 from dataclasses import fields
+from pathlib import Path
+from typing import TYPE_CHECKING, Any, Literal
 
 import gymnasium as gym
 import numpy as np
-from lerobot.datasets.lerobot_dataset import LeRobotDataset
-from lerobot.utils.constants import OBS_STR, ACTION
-
-from agxcave.agxenvs.utils.parse_cfg import parse_env_cfg
-from agxcave.agxenvs.managers.observation_manager import ObservationManager
-from agxcave.agxenvs.managers.action_manager import ActionManager
+from lerobot.datasets.dataset_tools import merge_datasets
+from lerobot.datasets.feature_utils import features_equal_for_merge
+from lerobot.datasets.lerobot_dataset import LeRobotDataset, LeRobotDatasetMetadata
+from lerobot.utils.constants import ACTION, DEFAULT_FEATURES, OBS_STR
 
 if TYPE_CHECKING:
+    from agxcave.agxenvs.managers.action_manager import ActionManager
+    from agxcave.agxenvs.managers.observation_manager import ObservationManager
     from agxcave.agxrl.lerobot.collectors import ControlMode
 
 
 logger = logging.getLogger(__name__)
 WriteMode = Literal["append", "overwrite", "error"]
+ACTION_ACCEPTANCE_ANNOTATION = "annotation.action_was_accepted"
 
 
-def get_features_from_env(env) -> Dict[str, Dict[str, Any]]:
+def get_features_from_env(
+    env,
+    image_type: Literal["image", "video"] = "image",
+    *,
+    include_action_acceptance_annotation: bool = False,
+) -> dict[str, dict[str, Any]]:
     """Extract feature definitions from the AGX Cave environment for LeRobot.
 
     Uses the ObservationManager to infer shapes and types to avoid runtime heuristics.
 
     Args:
         env: AGX Cave environment with observation_space and action_space
+        image_type: LeRobot storage type for image observations.
+        include_action_acceptance_annotation: Add the optional controller-acceptance annotation.
 
     Returns:
         Dictionary of feature definitions compatible with LeRobot dataset format
@@ -46,7 +55,7 @@ def get_features_from_env(env) -> Dict[str, Dict[str, Any]]:
     action_mgr: ActionManager = env.unwrapped.action_manager
     action_space = env.action_space
 
-    features: Dict[str, Dict[str, Any]] = {}
+    features: dict[str, dict[str, Any]] = {}
 
     # Observation features
     # go through keys of group names aand values are list of names of the terms
@@ -65,14 +74,14 @@ def get_features_from_env(env) -> Dict[str, Dict[str, Any]]:
                 "names": names,
             }
         # Group with terms that should not be concatenated, like different cameras:
-        # TODO handle rgbd, depth, and other terms that shoudld not be contacted?
+        # TODO handle rgbd, depth, and other terms that should not be concaternated?
         else:
             # go through the names of the terms
             for term, shp in zip(terms, term_shapes):
                 # handle the case of rgb image
                 if len(shp) == 3:
                     features[f"observation.{group}.{term}"] = {
-                        "dtype": "image",
+                        "dtype": image_type,
                         "shape": shp,
                         "names": ["channel", "height", "width"],
                     }
@@ -96,6 +105,13 @@ def get_features_from_env(env) -> Dict[str, Dict[str, Any]]:
     else:
         raise NotImplementedError(f"Only Box space supported, got type: {type(action_space).__name__}.")
 
+    if include_action_acceptance_annotation:
+        features[ACTION_ACCEPTANCE_ANNOTATION] = {
+            "dtype": "int64",
+            "shape": (1,),
+            "names": None,
+        }
+
     return features
 
 
@@ -103,7 +119,7 @@ def prepare_obs_for_lerobot(obs: dict, features: dict) -> dict:
     lerobot_obs = {}
     for obs_key, obs_val in obs.items():
         # make sure the observation exists among the observation features
-        for feat_key in features.keys():
+        for feat_key in features:
             if feat_key.startswith(OBS_STR) and obs_key in feat_key:
                 break
         else:
@@ -200,7 +216,9 @@ def create_env(
     task: str,
     control: ControlMode,
     teleop_device: str | None = None,
-    agx_args: dict | None = None,
+    headless: bool = False,
+    render_interval: int = 1,
+    agx_args: list[str] | None = None,
     clear_screen_text: bool = True,
     keep_only_max_steps: bool = True,
     max_steps: int | None = None,
@@ -209,8 +227,10 @@ def create_env(
     Create a ManagerBasedEnv with teleoperation enabled (keyboard/joystick).
     Assumes the task registers a teleoperation config entry point.
     """
+    from agxcave.agxenvs.utils.parse_cfg import parse_env_cfg
+
     logger.info("Creating environment: %s", task)
-    cfg = parse_env_cfg(task, device="cpu", headless=False)
+    cfg = parse_env_cfg(task, device="cpu", headless=headless, render_interval=render_interval)
 
     if control == "human":
         if teleop_device is None:
@@ -232,7 +252,7 @@ def create_or_open_dataset(
     *,
     repo_id: str,
     fps: int,
-    features: Dict[str, Any],
+    features: dict[str, Any],
     output_root: Path,
     robot_type: str = "agx_excavator",
     use_videos: bool = True,
@@ -244,15 +264,35 @@ def create_or_open_dataset(
     """
     Create or open a LeRobot dataset depending on `on_exist`.
     - overwrite/new -> create()
-    - append on existing -> open existing via constructor
+    - append on existing -> resume()
     - append on missing -> create()
     """
     logger.info("Preparing LeRobot dataset: repo_id=%s, root=%s (mode=%s)", repo_id, output_root, on_exist)
 
     exists = output_root.exists()
     if on_exist == "append" and exists:
+        metadata = LeRobotDatasetMetadata(repo_id=repo_id, root=str(output_root))
+        requested_features = {**features, **DEFAULT_FEATURES}
+        existing_features = metadata.features
+        if not features_equal_for_merge(requested_features, existing_features):
+            requested_keys = set(requested_features)
+            existing_keys = set(existing_features)
+            changed = sorted(
+                key
+                for key in requested_keys & existing_keys
+                if not features_equal_for_merge(
+                    {key: requested_features[key]},
+                    {key: existing_features[key]},
+                )
+            )
+            raise ValueError(
+                "Cannot append to a dataset with a different feature schema. "
+                f"Missing from requested schema: {sorted(existing_keys - requested_keys)}. "
+                f"Additional requested features: {sorted(requested_keys - existing_keys)}. "
+                f"Changed feature definitions: {changed}. Use matching collection options or choose a new dataset ID."
+            )
         # open existing dataset for appending
-        return LeRobotDataset(repo_id=repo_id, root=str(output_root))
+        return LeRobotDataset.resume(repo_id=repo_id, root=str(output_root))
 
     # create dataset (either overwrite/new, or append on a new path)
     return LeRobotDataset.create(
@@ -266,3 +306,52 @@ def create_or_open_dataset(
         image_writer_threads=image_writer_threads,
         batch_encoding_size=batch_encoding_size,
     )
+
+
+def merge_into_output_dataset(
+    output_root: Path,
+    repo_id: str,
+    datasets: list[LeRobotDataset],
+    on_exist: WriteMode = "error",
+    concatenate_data: bool = True,
+    concatenate_videos: bool = True,
+) -> LeRobotDataset:
+    """Merge datasets into the output dataset.
+
+    Creates a new output dataset by merging the provided datasets. If
+    ``on_exist`` is ``"append"``, the existing output dataset is first
+    included in the merge, effectively appending the new data to it. The merge
+    is performed in a temporary staging directory before replacing the original
+    dataset.
+    """
+
+    append_existing = on_exist == "append" and output_root.exists()
+
+    if append_existing:
+        with tempfile.TemporaryDirectory(
+            prefix=f"{output_root.name}_aggregate_", dir=output_root.parent
+        ) as staging_dir:
+            staging_root = Path(staging_dir) / output_root.name
+            existing_dataset = LeRobotDataset(
+                repo_id=repo_id,
+                root=output_root,
+            )
+            merged_dataset = merge_datasets(
+                datasets=[existing_dataset, *datasets],
+                output_repo_id=repo_id,
+                output_dir=staging_root,
+                concatenate_data=concatenate_data,
+                concatenate_videos=concatenate_videos,
+            )
+            shutil.rmtree(output_root)
+            shutil.move(str(staging_root), str(output_root))
+        merged_dataset = LeRobotDataset(repo_id=repo_id, root=output_root)
+    else:
+        merged_dataset = merge_datasets(
+            datasets=datasets,
+            output_repo_id=repo_id,
+            output_dir=output_root,
+            concatenate_data=concatenate_data,
+            concatenate_videos=concatenate_videos,
+        )
+    return merged_dataset

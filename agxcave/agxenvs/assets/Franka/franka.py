@@ -2,9 +2,8 @@ from pathlib import Path
 from typing import Literal
 
 from agxcave.agxenvs.assets import ArticulationCfg, KinematicChainCfg
-from agxcave.agxenvs.assets.openplx_cfg import OpenplxCfg, Physics3DReadMode
+from agxcave.agxenvs.assets.openplx_load_cfg import OpenPLXArticulationCfg, Physics3DReadMode
 from agxcave.agxenvs.control.controllers import ImplicitJointControllerCfg, MimicJointControllerCfg
-
 
 PandaControlModels = Literal[
     "PlxPandaWithToolTorqueControl",
@@ -15,7 +14,6 @@ PandaControlModels = Literal[
 
 def make_franka_cfg(model_name: PandaControlModels) -> ArticulationCfg:
     return ArticulationCfg(
-        model_name=model_name,
         ee_frame_name="panda_hand.ee_frame",
         reference_body_name="panda_link0",
         joint_names=(
@@ -29,8 +27,9 @@ def make_franka_cfg(model_name: PandaControlModels) -> ArticulationCfg:
             "panda_finger_joint1",
             "panda_finger_joint2",
         ),
-        plx_cfg=OpenplxCfg(
+        plx_cfg=OpenPLXArticulationCfg(
             bundle_name="Panda",
+            model_name=model_name,
             model_path=Path(__file__).parent / Path("Panda/Variants/PandaWithTool.openplx"),
             signal_interface_name="signal_interface",
             read_mode=Physics3DReadMode(),

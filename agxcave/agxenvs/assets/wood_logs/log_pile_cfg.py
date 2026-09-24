@@ -6,7 +6,7 @@ from agxcave.agxenvs.assets import RigidBodyCfg, RigidBodyCollectionCfg
 from agxcave.agxenvs.scene.materials.contact_material import (
     ContactMaterialParametersCfg,
 )
-from .log_pile import Pile
+from .log_pile import LogPile
 from .wood_log import Log
 
 
@@ -26,7 +26,7 @@ class WoodLogCfg(RigidBodyCfg):
 
 @configclass
 class LogPileCfg(RigidBodyCollectionCfg):
-    class_type: type = Pile
+    class_type: type = LogPile
     wood_log_cfg: WoodLogCfg = MISSING
 
     num_logs: int = 3

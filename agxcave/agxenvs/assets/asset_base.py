@@ -84,6 +84,10 @@ class AssetBase(ABC):
         """
         pass
 
+    def close(self) -> None:
+        """Release resources that are not automatically garbage collected, e.g. AGX StepEventListeners."""
+        pass
+
     @abstractmethod
     def get_material(self, name: str) -> agx.Material:
         raise NotImplementedError("Must implement in subclass")

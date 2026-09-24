@@ -1,0 +1,71 @@
+from __future__ import annotations
+
+from copy import deepcopy
+from typing import TYPE_CHECKING
+
+import agx
+import numpy as np
+
+from agxcave.agxenvs.utils.agx_math import quat_from
+from .rigid_body_collection import RigidBodyCollection
+
+if TYPE_CHECKING:
+    from .pile_cfg import PileCfg
+    from .rigid_body_cfg import RigidBodyCfg
+
+
+class Pile(RigidBodyCollection):
+    """Spawn rigid bodies around a common local origin."""
+
+    cfg: PileCfg
+
+    def _initialize_impl(self) -> None:
+        self.cfg.validate()
+        # RigidBodyCollection constructs assets from these object configs
+        self.cfg.rigid_bodies = self._build_object_cfgs()
+        # The parent constructs one body from each generated configuration.
+        super()._initialize_impl()
+
+    def _build_object_cfgs(self) -> dict[str, RigidBodyCfg]:
+        """Build one, initially sampled config for each object."""
+        object_cfgs = {}
+        prefix = self.cfg.object_cfg.name or "object"
+
+        for index in range(self.cfg.num_objects):
+            object_cfg = deepcopy(self.cfg.object_cfg)
+            object_cfg.name = f"{prefix}_{index:03d}"
+            object_cfg.init_state.pos, object_cfg.init_state.rot = self._sample_pose()
+            object_cfgs[object_cfg.name] = object_cfg
+
+        return object_cfgs
+
+    def reset(self) -> None:
+        """Reset each object, then resample its pose for the next episode."""
+        for asset in self.assets.values():
+            asset.reset()
+            pos, rot = self._sample_pose()
+            asset.set_root_pose(pos, rot)
+
+    def _sample_pose(self) -> tuple[tuple[float, float, float], tuple[float, float, float, float]]:
+        """Sample one object pose in world coordinates from pile-local inputs."""
+
+        base_position = agx.Vec3(*self.cfg.init_state.pos)
+        frame_rotation = agx.Quat(*self.cfg.init_state.rot)
+        object_rotation = agx.Quat(*self.cfg.object_rot)
+
+        # Sample and optionally clip the object centre in the pile's local box.
+        local_position = np.random.normal(0.0, self.cfg.sigma_pos)
+        if self.cfg.position_bounds is not None:
+            lower, upper = np.asarray(self.cfg.position_bounds, dtype=float).T
+            local_position = np.clip(local_position, lower, upper)
+
+        # Sample roll, pitch, yaw variation around the nominal object rotation.
+        local_rotation = quat_from(*np.random.normal(0.0, self.cfg.sigma_rot))
+        # Rotate the local position with the pile frame and translate it to world space.
+        position = base_position + frame_rotation * agx.Vec3(*local_position)
+        # Combine the pile frame, nominal object orientation, and sampled variation.
+        rotation = frame_rotation * object_rotation * local_rotation
+        return (
+            (position.x(), position.y(), position.z()),
+            (rotation.x(), rotation.y(), rotation.z(), rotation.w()),
+        )

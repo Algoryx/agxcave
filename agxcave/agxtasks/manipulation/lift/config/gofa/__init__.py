@@ -1,1 +1,1 @@
-from .joint_position_env_cfg import GoFaCubeLiftEnvCfg
+from .cube_lift_env_cfg import GoFaCubeLiftEnvCfg

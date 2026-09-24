@@ -1,6 +1,52 @@
 # Releases
+0.1.22-SNAPSHOT:
+  - Support hydra for python 3.14 (use dev until hydra comes with official release)
+  - Breaking changes: Modify joystick teleoperation API
+    - Replace button and axes integers with enums
+    - Replaced use of `pygame.joystick` with `pygame._sdl2.controller` for unified device syntax, with `pygame.joystick` used as a fallback, along with a user-specified fallback input mapping.
+    - Split analog mapping into thumbstick and trigger mappings. Change some teleoperation configs to use a trigger mapping.
+  - Add optinal velocity limits on the ImplicitJointController, to prevent joint speeds that exceed the limits permitted by the real machines.
+  - Remove lerobot[hilserl] for now - not supported on Windows. May be reintroduced later.
 
-0.1.18-SNAPSHOT:
+0.1.21:
+  - Add `PileCfg` and `Pile` for spawning and resetting sampled rigid-body piles, including local-frame pose sampling and optional position bounds.
+  - Rename the wood-log-specific `Pile` implementation to `LogPile`; retain the old import as a compatibility alias.
+  - Fix AGX test fixtures leaking process-global simulation and application state between tests.
+  - Support training on Python 3.14 by disabling lerobot[groot,hilserl] for python 3.14 which is not compatible in latest version 0.6.1
+
+0.1.20:
+  - Add LeRobot integration for imitation-learning workflows, including replay and updated dataset collection, and synchronous or asynchronous policy inference.
+  - Added support for converting offline LeRobot datasets between relative and absolute actions, as well as between joint-space and task-space actions.
+  - Filter task-space actions rejected by inverse kinematics during LeRobot collection by default, with an option to retain and annotate them.
+  - Add WARA challenge and single-part lift environments.
+  - Breaking changes: Update GoFa models to use new URDFs and the Physics3D OpenPLX bundle. Add GoFa 12 model variants. Update the Schunk EGP-C gripper to use the Physics3D OpenPLX bundle and rename its variants.
+    - Rename GoFa joints from names such as `joint1` to `joint_1`.
+    - Rename existing GoFa OpenPLX variants.
+    - Rename `GOFA_SCHUNK_EGPC_THIN_FINGER_PAD_CFG` to `GOFA_5_SCHUNK_EGPC_FINGER2_CFG`.
+    - Rename Schunk EGP-C finger models to `SchunkEGPCFinger1` and `SchunkEGPCFinger2`.
+  - Add Schunk EGU-60 gripper OpenPLX model.
+  - Breaking changes: Replace `KeyboardControlCfg`, `JoystickControlCfg`, and `TeleopDeviceCfg` with `teleoperation` module.
+    - Refactor to more extendable structure.
+    - Add support for task-space teleoperation (position and pose).
+    - Add support for modifiers, currently only boost/slow-motion key/button.
+    - Add teleoperation documentation.
+  - Breaking changes: Drop Python 3.10-3.11 support.
+
+0.1.19:
+  - Prevent double episode termination from keyboard press during teleoperation.
+  - Allow additional custom bundle paths when loading OpenPLX models.
+  - Decouple the `Schunk_EGP_C` grippers from the GoFa bundle and move the model to the new `grippers` directory.
+  - Fix teleoperation keyboard/joystick mappings having to be defined in identical order as actions
+  - Breaking changes: Refactor OpenPLX loading configuration.
+    - Replace `OpenplxCfg` with `OpenPLXLoadCfg` for general OpenPLX assets and `OpenPLXArticulationCfg` for articulated assets.
+    - Move `ArticulationCfg.model_name` to `ArticulationCfg.plx_cfg.model_name`.
+    - Move `OpenPlxRigidBodyCfg.model_name` to `OpenPlxRigidBodyCfg.plx_cfg.model_name`.
+  - Fix memory leak when closing ManagerBasedEnv:s by introducing well-defined close callchain.
+
+0.1.18:
+  - Updated to AGX 2.42.2.0
+    - Updated OpenPLX models to OpenPLX 0.26.7
+    - IMPORTANT: Stay on AGXCave 0.1.17 and AGX 2.42.1.1 for now if you are using the Franka Panda. The Franka Panda has visual artifacts with this AGX version, we expect a patch release soon.
   - Commandline arguments are consistently using hyphens instead of underscore. E.g `--num_episodes` is now `--num-episodes`.
 
 0.1.17:

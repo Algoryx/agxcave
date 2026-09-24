@@ -1,0 +1,71 @@
+# The EGP-C is available with two finger geometries:
+# - Finger1 uses slightly curved fingers and leaves almost no gap when closed.
+# - Finger2 uses straight fingers and leaves a gap (~12 mm) when the gripper is closed.
+# Both variants have the same 6 mm stroke per jaw.
+# Each variant is defined by a separate URDF file below.
+
+
+import @"gripper/schunk_egpc_urdf/urdf/gripper.urdf" as schunk_egpc.grippers:
+    .package_path: ["gripper/schunk_egpc_urdf", @"gripper/schunk_egpc_urdf"]
+import @"gripper/schunk_egpc_urdf/urdf/gripper2.urdf" as schunk_egpc.grippers2:
+    .package_path: ["gripper/schunk_egpc_urdf", @"gripper/schunk_egpc_urdf"]
+
+const FingerMaterial is Physics.Geometries.Material:
+    unique_name: "SchunkEGPC.FingerMaterial"
+
+
+SchunkEGPCFinger1 is schunk_egpc.grippers:
+    with ParellelGripperTrait
+
+
+SchunkEGPCFinger2 is schunk_egpc.grippers2:
+    with ParellelGripperTrait
+
+
+trait ParellelGripperTrait:
+    left_finger.contact_geometry.material: FingerMaterial
+    right_finger.contact_geometry.material: FingerMaterial
+
+    gripper_module:
+        connector is Physics3D.Interactions.MateConnector:
+            position: Math.Vec3.from_xyz(0, 0, -0.118)
+            main_axis: Math.Vec3.X_AXIS()
+            normal: -Math.Vec3.Y_AXIS()
+        ee_frame is Physics3D.Interactions.MateConnector:
+            .agx_observer_frame: true
+            position: Math.Vec3.from_xyz(0, 0, 0.05)
+            main_axis: Math.Vec3.X_AXIS()
+            normal: -Math.Vec3.Y_AXIS()
+
+    left_finger_joint.position_output.enabled: true
+    left_finger_joint.velocity_output.enabled: true
+    right_finger_joint.position_output.enabled: true
+    right_finger_joint.velocity_output.enabled: true
+
+    fingers_drive_train is Robotics.Joints.CoupledJointDriveTrain:
+        primary_actuator becomes DriveTrain.PrismaticActuator:
+            mate_3d: left_finger_joint
+        mimic_actuator becomes DriveTrain.PrismaticActuator:
+            mate_3d: right_finger_joint
+
+
+trait GripperVelocityControl:
+    left_finger_joint_actuator becomes Physics3D.Interactions.LinearVelocityMotor:
+        target_speed: 0
+        zero_speed_as_spring: true
+
+trait GripperPositionControl:
+    left_finger_joint_actuator becomes Physics3D.Interactions.LinearSpring
+
+trait GripperTorqueControl:
+    left_finger_joint_actuator becomes Physics3D.Interactions.TorqueMotor:
+        torque_output.enabled: true
+
+
+trait GripperOutputSignals:
+    # Trait meant to be used by parent model, when SchunkEGPC is imported as 'tool'.
+    signal_interface:
+        left_finger_joint_pos is Physics.Signals.Output: tool.left_finger_joint.position_output
+        left_finger_joint_vel is Physics.Signals.Output: tool.left_finger_joint.velocity_output
+        right_finger_joint_pos is Physics.Signals.Output: tool.right_finger_joint.position_output
+        right_finger_joint_vel is Physics.Signals.Output: tool.right_finger_joint.velocity_output
