@@ -89,13 +89,13 @@ class TaskSpaceAction(ActionTerm):
         pose = self._chain.compute_FK_b(q=q)
         return pose
 
-    def _solve_IK_and_apply(
+    def _compute_joint_targets(
         self,
         *,
         q: Sequence[float],
         current_pose: agx_math.AgxPose,
         target_pose: agx_math.AgxPose,
-    ) -> None:
+    ) -> list[float] | None:
         method_cfg = self.cfg.method
         if isinstance(method_cfg, IKCfg):
             candidate = self._chain.compute_IK_b(
@@ -112,13 +112,7 @@ class TaskSpaceAction(ActionTerm):
             )
         else:
             raise NotImplementedError(f"Unsupported IK method: {self.cfg.method!r}")
-
-        self._record_IK_result(candidate)
-        new_q = q if candidate is None else candidate
-        joint_action = {
-            name: self._joints[name].affine.map(value) for name, value in zip(self._joints, new_q, strict=True)
-        }
-        self._asset.set_joint_position_target(joint_action)
+        return candidate
 
     def _resolve_joint_names(self) -> tuple[str, ...]:
         prefix = f"{self._asset.model_name}."
@@ -154,7 +148,7 @@ class TaskSpaceAction(ActionTerm):
             return delta_quat_b * current_rot_b
         return delta_quat_b
 
-    def _record_IK_result(self, candidate: list[float] | None) -> None:
+    def _record_IK_result(self, candidate: Sequence[float] | None) -> None:
         if candidate is None:
             self._action_was_accepted = ActionAcceptance.REJECTED
             logger.debug(
@@ -181,7 +175,16 @@ class TaskSpacePositionAction(TaskSpaceAction):
         rot_current, p_current = self._chain.compute_FK_b(q=q)
         p_target = self._resolve_position_target_b(p_current)
 
-        self._solve_IK_and_apply(q=q, current_pose=(rot_current, p_current), target_pose=(rot_current, p_target))
+        candidate = self._compute_joint_targets(
+            q=q, current_pose=(rot_current, p_current), target_pose=(rot_current, p_target)
+        )
+        self._record_IK_result(candidate)
+
+        new_q = q if candidate is None else candidate
+        joint_action = {
+            name: self._joints[name].affine.map(value) for name, value in zip(self._joints, new_q, strict=True)
+        }
+        self._asset.set_joint_position_target(joint_action)
 
 
 class TaskSpacePoseAction(TaskSpaceAction):
@@ -200,4 +203,13 @@ class TaskSpacePoseAction(TaskSpaceAction):
         p_target = self._resolve_position_target_b(p_current)
         rot_target = self._resolve_rotation_target_b(rot_current)
 
-        self._solve_IK_and_apply(q=q, current_pose=(rot_current, p_current), target_pose=(rot_target, p_target))
+        candidate = self._compute_joint_targets(
+            q=q, current_pose=(rot_current, p_current), target_pose=(rot_target, p_target)
+        )
+        self._record_IK_result(candidate)
+
+        new_q = q if candidate is None else candidate
+        joint_action = {
+            name: self._joints[name].affine.map(value) for name, value in zip(self._joints, new_q, strict=True)
+        }
+        self._asset.set_joint_position_target(joint_action)
