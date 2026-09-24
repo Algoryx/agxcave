@@ -1,6 +1,6 @@
 import math
 from collections.abc import Generator
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Any, cast
 
 import agx
@@ -10,14 +10,15 @@ import torch
 pytest.importorskip("agx", reason="AGX Dynamics bindings are required for task-space action tests.")
 
 from agxcave.agxenvs import ManagerBasedEnv
+from agxcave.agxenvs.assets.articulation_cfg import ArticulationCfg
 from agxcave.agxenvs.assets.asset_cfg import AssetBaseCfg
 from agxcave.agxenvs.assets.Franka.franka import FRANKA_PANDA_CFG
 from agxcave.agxenvs.assets.kinematic_chain_cfg import KinematicChainCfg
 from agxcave.agxenvs.common import ViewerCfg
 from agxcave.agxenvs.managers.action_manager import ActionAcceptance
 from agxcave.agxenvs.mdp.actions.actions_cfg import (
-    IKCfg,
     DifferentialIKCfg,
+    IKCfg,
     TaskSpacePoseActionCfg,
     TaskSpacePositionActionCfg,
 )
@@ -50,7 +51,7 @@ class _SceneCfg(InteractiveSceneCfg):
 
 @configclass
 class _MultiChainSceneCfg(InteractiveSceneCfg):
-    robot: AssetBaseCfg = FRANKA_PANDA_CFG.replace(
+    robot: AssetBaseCfg = replace(FRANKA_PANDA_CFG,
         kinematic_chains={
             "primary": KinematicChainCfg(
                 base_body="panda_link0",
@@ -132,7 +133,7 @@ def test_task_space_action_resolves_configured_named_chain(multi_chain_panda_act
         multi_chain_panda_action_env,
     )
 
-    robot = multi_chain_panda_action_env.scene.assets["robot"]
+    robot = cast(ArticulationCfg, multi_chain_panda_action_env.scene.assets["robot"])
     assert action._chain is robot.kinematic_chains["secondary"]
 
 

@@ -1,5 +1,6 @@
 import math
 from collections.abc import Generator
+from dataclasses import replace
 from typing import Literal, Sequence
 
 import pytest
@@ -7,8 +8,8 @@ import pytest
 pytest.importorskip("agx", reason="AGX Dynamics bindings are required for kinematic chain tests.")
 
 from agxcave.agxenvs.assets.articulation import Articulation
-from agxcave.agxenvs.assets.Franka.franka import FRANKA_PANDA_CFG
 from agxcave.agxenvs.assets.asset_cfg import AssetBaseCfg
+from agxcave.agxenvs.assets.Franka.franka import FRANKA_PANDA_CFG
 from agxcave.agxenvs.assets.kinematic_chain import KinematicChain
 from agxcave.agxenvs.assets.kinematic_chain_cfg import KinematicChainCfg
 from agxcave.agxenvs.scene import InteractiveScene, InteractiveSceneCfg
@@ -19,12 +20,13 @@ from agxcave.agxenvs.utils.configclass import configclass
 class _SceneCfg(InteractiveSceneCfg):
     # A chain must use its own observer frame rather than the articulation-wide
     # frame. The production Panda config retains the latter for non-chain users.
-    robot: AssetBaseCfg = FRANKA_PANDA_CFG.replace(ee_frame_name=None)
+    robot: AssetBaseCfg = replace(FRANKA_PANDA_CFG, ee_frame_name=None)
 
 
 @configclass
 class _MultiChainSceneCfg(InteractiveSceneCfg):
-    robot: AssetBaseCfg = FRANKA_PANDA_CFG.replace(
+    robot: AssetBaseCfg = replace(
+        FRANKA_PANDA_CFG,
         kinematic_chains={
             "primary": KinematicChainCfg(
                 base_body="panda_link0",
