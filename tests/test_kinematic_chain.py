@@ -135,8 +135,8 @@ def test_kinematic_chain_ik_round_trip_from_current_fk_pose(panda_scene):
     chain = robot.kinematic_chains["arm"]
 
     q_current = _current_chain_q(robot)
-    rot_b, pos_b = chain.compute_FK_b(q_current)
-    q_solved = chain.compute_IK_b(q_current=q_current, p_target=pos_b, rot_target=rot_b)
+    current_pose = chain.compute_FK_b(q_current)
+    q_solved = chain.compute_IK_b(q_current=q_current, target_pose=current_pose)
 
     assert q_solved is not None
     assert len(q_solved) == len(q_current)
@@ -152,13 +152,11 @@ def test_kinematic_chain_differential_ik_round_trip_from_current_fk_pose(
     chain = robot.kinematic_chains["arm"]
 
     q_current = _current_chain_q(robot)
-    rot_b, pos_b = chain.compute_FK_b(q=q_current)
+    current_pose = chain.compute_FK_b(q=q_current)
     q_solved = chain.compute_differential_IK_b(
         q_current=q_current,
-        p_current=pos_b,
-        p_target=pos_b,
-        rot_current=rot_b,
-        rot_target=rot_b,
+        current_pose=current_pose,
+        target_pose=current_pose,
         solver=solver,
     )
 

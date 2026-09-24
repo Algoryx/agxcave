@@ -51,7 +51,8 @@ class _SceneCfg(InteractiveSceneCfg):
 
 @configclass
 class _MultiChainSceneCfg(InteractiveSceneCfg):
-    robot: AssetBaseCfg = replace(FRANKA_PANDA_CFG,
+    robot: AssetBaseCfg = replace(
+        FRANKA_PANDA_CFG,
         kinematic_chains={
             "primary": KinematicChainCfg(
                 base_body="panda_link0",
@@ -221,7 +222,8 @@ def test_task_space_position_action_apply_actions_emits_mapped_ik_targets(
         captured["fk_q"] = list(q)
         return ee_rot_current, ee_pos_current
 
-    def _fake_ik_b(*, q_current, p_target, rot_target):
+    def _fake_ik_b(*, q_current, target_pose):
+        rot_target, p_target = target_pose
         captured["ik_q_current"] = list(q_current)
         captured["ik_p_target"] = list(cast(Any, p_target))
         captured["ik_rot_target"] = tuple(cast(Any, rot_target))
@@ -268,7 +270,8 @@ def test_task_space_position_action_apply_actions_falls_back_to_current_q_when_i
         captured["fk_q"] = list(q)
         return agx.Quat(), agx.Vec3(0.1, 0.2, 0.3)
 
-    def _fake_ik_b(*, q_current, p_target, rot_target):
+    def _fake_ik_b(*, q_current, target_pose):
+        rot_target, p_target = target_pose
         captured["ik_q_current"] = list(q_current)
         captured["ik_p_target"] = list(cast(Any, p_target))
         captured["ik_rot_target"] = tuple(cast(Any, rot_target))
@@ -341,10 +344,12 @@ def test_task_space_position_action_uses_differential_ik_and_falls_back_when_it_
     assert action.action_was_accepted == ActionAcceptance.REJECTED
     assert captured["fk_q"] == pytest.approx(q_current)
     assert captured["q_current"] == pytest.approx(q_current)
-    assert tuple(cast(Any, captured["p_current"])) == tuple(cast(Any, ee_pos_current))
-    assert tuple(cast(Any, captured["rot_current"])) == tuple(cast(Any, ee_rot_current))
-    assert tuple(cast(Any, captured["p_target"])) == pytest.approx(expected_p_target)
-    assert tuple(cast(Any, captured["rot_target"])) == tuple(cast(Any, ee_rot_current))
+    current_rot, current_pos = cast(Any, captured["current_pose"])
+    target_rot, target_pos = cast(Any, captured["target_pose"])
+    assert tuple(current_pos) == tuple(cast(Any, ee_pos_current))
+    assert tuple(current_rot) == tuple(cast(Any, ee_rot_current))
+    assert tuple(target_pos) == pytest.approx(expected_p_target)
+    assert tuple(target_rot) == tuple(cast(Any, ee_rot_current))
     assert captured["solver"] == differential_ik_cfg.solver
     assert captured["damping_coefficient"] == differential_ik_cfg.damping_coefficient
     assert captured["joint_target"] == {
@@ -420,7 +425,8 @@ def test_task_space_pose_action_apply_actions_emits_quaternion_rotation_target(
         captured["fk_q"] = list(q)
         return ee_rot_current, ee_pos_current
 
-    def _fake_ik_b(*, q_current, p_target, rot_target):
+    def _fake_ik_b(*, q_current, target_pose):
+        rot_target, p_target = target_pose
         captured["ik_q_current"] = list(q_current)
         captured["ik_p_target"] = list(cast(Any, p_target))
         captured["ik_rot_target"] = tuple(cast(Any, rot_target))
@@ -498,10 +504,12 @@ def test_task_space_pose_action_uses_differential_ik(
     assert action.action_was_accepted == ActionAcceptance.ACCEPTED
     assert captured["fk_q"] == pytest.approx(q_current)
     assert captured["q_current"] == pytest.approx(q_current)
-    assert tuple(cast(Any, captured["p_current"])) == tuple(cast(Any, ee_pos_current))
-    assert tuple(cast(Any, captured["rot_current"])) == tuple(cast(Any, ee_rot_current))
-    assert tuple(cast(Any, captured["p_target"])) == pytest.approx(expected_p_target)
-    assert tuple(cast(Any, captured["rot_target"])) == pytest.approx(tuple(cast(Any, expected_rot)), abs=1e-9)
+    current_rot, current_pos = cast(Any, captured["current_pose"])
+    target_rot, target_pos = cast(Any, captured["target_pose"])
+    assert tuple(current_pos) == tuple(cast(Any, ee_pos_current))
+    assert tuple(current_rot) == tuple(cast(Any, ee_rot_current))
+    assert tuple(target_pos) == pytest.approx(expected_p_target)
+    assert tuple(target_rot) == pytest.approx(tuple(cast(Any, expected_rot)), abs=1e-9)
     assert captured["solver"] == differential_ik_cfg.solver
     assert captured["damping_coefficient"] == differential_ik_cfg.damping_coefficient
     assert captured["joint_target"] == {

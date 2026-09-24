@@ -68,12 +68,11 @@ class KinematicChain:
         self,
         *,
         q_current: Sequence[float],
-        p_target: agx.Vec3,
-        rot_target: agx.Quat,
+        target_pose: AgxPose,
     ) -> list[float] | None:
         """Solve inverse kinematics for a target pose in the chain base frame."""
-        target_pose = agx.AffineMatrix4x4(rot_target, p_target)
-        status, angles = self._agx_chain.computeInverseKinematics(target_pose, q_current)
+        target_matrix = agx.AffineMatrix4x4(*target_pose)
+        status, angles = self._agx_chain.computeInverseKinematics(target_matrix, q_current)
         if status != agxModel.KinematicChain.SUCCESS:
             return None
         return list(angles)
@@ -82,18 +81,17 @@ class KinematicChain:
         self,
         *,
         q_current: Sequence[float],
-        p_current: agx.Vec3,
-        p_target: agx.Vec3,
-        rot_current: agx.Quat,
-        rot_target: agx.Quat,
+        current_pose: AgxPose,
+        target_pose: AgxPose,
         solver: Literal["pseudoinverse", "damped_least_squares"] = "damped_least_squares",
         damping_coefficient: float = 0.1,
     ) -> list[float] | None:
 
-        current_pose = agx.AffineMatrix4x4(rot_current, p_current)
-        target_pose = agx.AffineMatrix4x4(rot_target, p_target)
-        delta_x = angle_axis_error(current_pose, target_pose)
-        delta_x[3:] = np.asarray(rot_current * agx.Vec3(*delta_x[3:]))
+        current_matrix = agx.AffineMatrix4x4(*current_pose)
+        target_matrix = agx.AffineMatrix4x4(*target_pose)
+        pose_error = angle_axis_error(current_matrix, target_matrix)
+        angular_error_base_frame = np.asarray(current_pose[0] * agx.Vec3(*pose_error[3:]))
+        delta_x = np.hstack((pose_error[:3], angular_error_base_frame))
 
         inverse_jacobian = self._compute_inverse_jacobian(
             q_current=q_current, solver=solver, damping_coefficient=damping_coefficient

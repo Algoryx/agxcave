@@ -93,25 +93,20 @@ class TaskSpaceAction(ActionTerm):
         self,
         *,
         q: Sequence[float],
-        p_current: agx.Vec3,
-        rot_current: agx.Quat,
-        p_target: agx.Vec3,
-        rot_target: agx.Quat,
+        current_pose: agx_math.AgxPose,
+        target_pose: agx_math.AgxPose,
     ) -> None:
         method_cfg = self.cfg.method
         if isinstance(method_cfg, IKCfg):
             candidate = self._chain.compute_IK_b(
                 q_current=q,
-                p_target=p_target,
-                rot_target=rot_target,
+                target_pose=target_pose,
             )
         elif isinstance(method_cfg, DifferentialIKCfg):
             candidate = self._chain.compute_differential_IK_b(
                 q_current=q,
-                p_current=p_current,
-                rot_current=rot_current,
-                p_target=p_target,
-                rot_target=rot_target,
+                current_pose=current_pose,
+                target_pose=target_pose,
                 solver=method_cfg.solver,
                 damping_coefficient=method_cfg.damping_coefficient,
             )
@@ -186,13 +181,7 @@ class TaskSpacePositionAction(TaskSpaceAction):
         rot_current, p_current = self._chain.compute_FK_b(q=q)
         p_target = self._resolve_position_target_b(p_current)
 
-        self._solve_IK_and_apply(
-            q=q,
-            p_current=p_current,
-            rot_current=rot_current,
-            p_target=p_target,
-            rot_target=rot_current,
-        )
+        self._solve_IK_and_apply(q=q, current_pose=(rot_current, p_current), target_pose=(rot_current, p_target))
 
 
 class TaskSpacePoseAction(TaskSpaceAction):
@@ -211,10 +200,4 @@ class TaskSpacePoseAction(TaskSpaceAction):
         p_target = self._resolve_position_target_b(p_current)
         rot_target = self._resolve_rotation_target_b(rot_current)
 
-        self._solve_IK_and_apply(
-            q=q,
-            p_current=p_current,
-            rot_current=rot_current,
-            p_target=p_target,
-            rot_target=rot_target,
-        )
+        self._solve_IK_and_apply(q=q, current_pose=(rot_current, p_current), target_pose=(rot_target, p_target))
