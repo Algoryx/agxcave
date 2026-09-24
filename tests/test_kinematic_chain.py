@@ -1,6 +1,6 @@
 import math
 from collections.abc import Generator
-from typing import Sequence
+from typing import Literal, Sequence
 
 import pytest
 
@@ -11,6 +11,7 @@ from agxcave.agxenvs.assets.Franka.franka import FRANKA_PANDA_CFG
 from agxcave.agxenvs.assets.asset_cfg import AssetBaseCfg
 from agxcave.agxenvs.assets.kinematic_chain import KinematicChain
 from agxcave.agxenvs.assets.kinematic_chain_cfg import KinematicChainCfg
+from agxcave.agxenvs.mdp.actions.actions_cfg import DifferentialIKCfg
 from agxcave.agxenvs.scene import InteractiveScene, InteractiveSceneCfg
 from agxcave.agxenvs.utils.configclass import configclass
 
@@ -139,3 +140,26 @@ def test_kinematic_chain_ik_round_trip_from_current_fk_pose(panda_scene):
     assert q_solved is not None
     assert len(q_solved) == len(q_current)
     _assert_vec_close(q_solved, q_current, tol=5e-2)
+
+
+@pytest.mark.parametrize("solver", ["pseudoinverse", "damped_least_squares"])
+def test_kinematic_chain_differential_ik_round_trip_from_current_fk_pose(
+    panda_scene,
+    solver: Literal["pseudoinverse", "damped_least_squares"],
+):
+    robot = panda_scene.assets["robot"]
+    chain = robot.kinematic_chains["arm"]
+
+    q_current = _current_chain_q(robot)
+    rot_b, pos_b = chain.compute_FK_b(q=q_current)
+    q_solved = chain.compute_differential_IK_b(
+        q_current=q_current,
+        p_current=pos_b,
+        p_target=pos_b,
+        rot_current=rot_b,
+        rot_target=rot_b,
+        differential_ik_cfg=DifferentialIKCfg(solver=solver),
+    )
+
+    assert q_solved is not None
+    _assert_vec_close(q_solved, q_current, tol=5e-5)

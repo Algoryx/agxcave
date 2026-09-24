@@ -143,7 +143,7 @@ class KinematicChain:
         J = np.array(J_flat).reshape(6, self._agx_chain.getNumJoints())
 
         solver = differential_ik_cfg.solver
-        if solver == "pseudo_inverse":
+        if solver == "pseudoinverse":
             return np.linalg.pinv(J)
         elif solver == "damped_least_squares":
             damping = differential_ik_cfg.damping_coefficient

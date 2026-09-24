@@ -15,7 +15,11 @@ from agxcave.agxenvs.assets.Franka.franka import FRANKA_PANDA_CFG
 from agxcave.agxenvs.assets.kinematic_chain_cfg import KinematicChainCfg
 from agxcave.agxenvs.common import ViewerCfg
 from agxcave.agxenvs.managers.action_manager import ActionAcceptance
-from agxcave.agxenvs.mdp.actions.actions_cfg import TaskSpacePoseActionCfg, TaskSpacePositionActionCfg
+from agxcave.agxenvs.mdp.actions.actions_cfg import (
+    DifferentialIKCfg,
+    TaskSpacePoseActionCfg,
+    TaskSpacePositionActionCfg,
+)
 from agxcave.agxenvs.mdp.actions.task_space_actions import TaskSpacePoseAction, TaskSpacePositionAction
 from agxcave.agxenvs.scene import InteractiveScene, InteractiveSceneCfg
 from agxcave.agxenvs.sim import SimulationContext
@@ -288,6 +292,64 @@ def test_task_space_position_action_apply_actions_falls_back_to_current_q_when_i
     }
 
 
+@pytest.mark.parametrize(
+    ("use_relative_targets", "expected_p_target"),
+    [(True, [0.52, -0.26, 0.13]), (False, [0.02, -0.01, 0.03])],
+)
+def test_task_space_position_action_uses_differential_ik_and_falls_back_when_it_fails(
+    panda_action_env: ManagerBasedEnv,
+    monkeypatch: pytest.MonkeyPatch,
+    use_relative_targets: bool,
+    expected_p_target: list[float],
+):
+    differential_ik_cfg = DifferentialIKCfg(solver="damped_least_squares", damping_coefficient=0.02)
+    action = TaskSpacePositionAction(
+        TaskSpacePositionActionCfg(
+            asset_name="robot",
+            chain_name="arm",
+            scale=1.0,
+            use_relative_targets=use_relative_targets,
+            method="differential_ik",
+            differential_ik=differential_ik_cfg,
+        ),
+        panda_action_env,
+    )
+    q_current = action._get_current_q()
+    ee_rot_current = agx_math.quat_from_angle_axis(agx.Vec3(0.0, 0.0, 0.5 * math.pi))
+    ee_pos_current = agx.Vec3(0.5, -0.25, 0.1)
+    captured: dict[str, object] = {}
+
+    def _fake_fk_b(q):
+        captured["fk_q"] = list(q)
+        return ee_rot_current, ee_pos_current
+
+    def _fake_differential_ik_b(**kwargs):
+        captured.update(kwargs)
+        return None
+
+    def _fake_set_joint_position_target(target):
+        captured["joint_target"] = target
+
+    monkeypatch.setattr(action._chain, "compute_FK_b", _fake_fk_b)
+    monkeypatch.setattr(action._chain, "compute_differential_IK_b", _fake_differential_ik_b)
+    monkeypatch.setattr(action._asset, "set_joint_position_target", _fake_set_joint_position_target)
+
+    action.process_actions(torch.tensor([0.02, -0.01, 0.03], device=action.device))
+    action.apply_actions()
+
+    assert action.action_was_accepted == ActionAcceptance.REJECTED
+    assert captured["fk_q"] == pytest.approx(q_current)
+    assert captured["q_current"] == pytest.approx(q_current)
+    assert tuple(cast(Any, captured["p_current"])) == tuple(cast(Any, ee_pos_current))
+    assert tuple(cast(Any, captured["rot_current"])) == tuple(cast(Any, ee_rot_current))
+    assert tuple(cast(Any, captured["p_target"])) == pytest.approx(expected_p_target)
+    assert tuple(cast(Any, captured["rot_target"])) == tuple(cast(Any, ee_rot_current))
+    assert captured["differential_ik_cfg"] == differential_ik_cfg
+    assert captured["joint_target"] == {
+        jname: action._joints[jname].affine.map(v) for jname, v in zip(action._joints, q_current, strict=True)
+    }
+
+
 def test_task_space_pose_action_absolute_mode_resolves_angle_axis_target(panda_action_env: ManagerBasedEnv):
     action = TaskSpacePoseAction(
         TaskSpacePoseActionCfg(
@@ -378,6 +440,68 @@ def test_task_space_pose_action_apply_actions_emits_quaternion_rotation_target(
     assert captured["ik_q_current"] == pytest.approx(q_current)
     assert captured["ik_p_target"] == pytest.approx([0.52, -0.26, 0.13])
     assert captured["ik_rot_target"] == pytest.approx(tuple(cast(Any, expected_rot)), abs=1e-9)
+    assert captured["joint_target"] == {
+        jname: action._joints[jname].affine.map(v) for jname, v in zip(action._joints, q_candidate, strict=True)
+    }
+
+
+@pytest.mark.parametrize(
+    ("use_relative_targets", "expected_p_target"),
+    [(True, [0.52, -0.26, 0.13]), (False, [0.02, -0.01, 0.03])],
+)
+def test_task_space_pose_action_uses_differential_ik(
+    panda_action_env: ManagerBasedEnv,
+    monkeypatch: pytest.MonkeyPatch,
+    use_relative_targets: bool,
+    expected_p_target: list[float],
+):
+    differential_ik_cfg = DifferentialIKCfg(solver="damped_least_squares", damping_coefficient=0.02)
+    action = TaskSpacePoseAction(
+        TaskSpacePoseActionCfg(
+            asset_name="robot",
+            chain_name="arm",
+            scale=1.0,
+            use_relative_targets=use_relative_targets,
+            method="differential_ik",
+            differential_ik=differential_ik_cfg,
+        ),
+        panda_action_env,
+    )
+    q_current = action._get_current_q()
+    ee_rot_current = agx_math.quat_from_angle_axis(agx.Vec3(0.0, 0.0, 0.2))
+    ee_pos_current = agx.Vec3(0.5, -0.25, 0.1)
+    q_candidate = [q + 0.05 for q in q_current]
+    captured: dict[str, object] = {}
+
+    def _fake_fk_b(q):
+        captured["fk_q"] = list(q)
+        return ee_rot_current, ee_pos_current
+
+    def _fake_differential_ik_b(**kwargs):
+        captured.update(kwargs)
+        return q_candidate
+
+    def _fake_set_joint_position_target(target):
+        captured["joint_target"] = target
+
+    monkeypatch.setattr(action._chain, "compute_FK_b", _fake_fk_b)
+    monkeypatch.setattr(action._chain, "compute_differential_IK_b", _fake_differential_ik_b)
+    monkeypatch.setattr(action._asset, "set_joint_position_target", _fake_set_joint_position_target)
+
+    action.process_actions(torch.tensor([0.02, -0.01, 0.03, 0.1, 0.1, 0.0], device=action.device))
+    action.apply_actions()
+
+    rotation_delta = agx_math.quat_from_angle_axis(agx.Vec3(0.1, 0.1, 0.0))
+    expected_rot = rotation_delta * ee_rot_current if use_relative_targets else rotation_delta
+
+    assert action.action_was_accepted == ActionAcceptance.ACCEPTED
+    assert captured["fk_q"] == pytest.approx(q_current)
+    assert captured["q_current"] == pytest.approx(q_current)
+    assert tuple(cast(Any, captured["p_current"])) == tuple(cast(Any, ee_pos_current))
+    assert tuple(cast(Any, captured["rot_current"])) == tuple(cast(Any, ee_rot_current))
+    assert tuple(cast(Any, captured["p_target"])) == pytest.approx(expected_p_target)
+    assert tuple(cast(Any, captured["rot_target"])) == pytest.approx(tuple(cast(Any, expected_rot)), abs=1e-9)
+    assert captured["differential_ik_cfg"] == differential_ik_cfg
     assert captured["joint_target"] == {
         jname: action._joints[jname].affine.map(v) for jname, v in zip(action._joints, q_candidate, strict=True)
     }
