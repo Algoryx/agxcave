@@ -46,7 +46,7 @@ class DeformableTerrainCfg(TerrainBaseCfg):
     # ----- rendering -----
     render_heights: bool = False
     render_compaction: bool = True
-    render_particles: bool = True
+    debug_render_particles: bool = False
 
 
 @configclass
