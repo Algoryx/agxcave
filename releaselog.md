@@ -1,6 +1,12 @@
 # Releases
 0.1.22-SNAPSHOT:
+  - Support hydra for python 3.14 (use dev until hydra comes with official release)
+  - Breaking changes: Modify joystick teleoperation API
+    - Replace button and axes integers with enums
+    - Replaced use of `pygame.joystick` with `pygame._sdl2.controller` for unified device syntax, with `pygame.joystick` used as a fallback, along with a user-specified fallback input mapping.
+    - Split analog mapping into thumbstick and trigger mappings. Change some teleoperation configs to use a trigger mapping.
   - Add optinal velocity limits on the ImplicitJointController, to prevent joint speeds that exceed the limits permitted by the real machines.
+  - Remove lerobot[hilserl] for now - not supported on Windows. May be reintroduced later.
   - Add differential inverse kinematics support for position-based task-space control, and make it the default IK method.
 
 0.1.21:

@@ -1,24 +1,27 @@
 from __future__ import annotations
 
-from typing import TypeAlias
+from typing import Literal, TypeAlias
 
 from agxcave.agxenvs.utils.configclass import configclass
 from ..control_cfg import TeleoperationControlCfg
-from .buttons import NamingConvention
 from .control import JoystickControl
+from .fallback_input_map_cfg import JoystickFallbackInputMapCfg
 from .mapping_cfg import (
     JoystickPoseActionMappingCfg,
     JoystickPositionActionMappingCfg,
     JoystickScalarActionMappingCfg,
-    JoystickScalarActionAnalogMappingCfg,
     JoystickScalarActionButtonMappingCfg,
     JoystickScalarActionHatMappingCfg,
+    JoystickScalarActionThumbstickMappingCfg,
+    JoystickScalarActionTriggerMappingCfg,
     JoystickScaleModifierMappingCfg,
 )
 
 JoystickActionMappingCfg: TypeAlias = (
     JoystickPoseActionMappingCfg | JoystickPositionActionMappingCfg | JoystickScalarActionMappingCfg
 )
+
+NamingConvention = Literal["Xbox 360", "Xbox Series X", "Playstation 4", "Playstation 5"]
 
 
 @configclass
@@ -31,10 +34,12 @@ class JoystickControlCfg(TeleoperationControlCfg):
     # the user.
     PoseActionMappingCfg = JoystickPoseActionMappingCfg
     PositionActionMappingCfg = JoystickPositionActionMappingCfg
-    ScalarActionAnalogMappingCfg = JoystickScalarActionAnalogMappingCfg
-    ScalarActionHatMappingCfg = JoystickScalarActionHatMappingCfg
     ScalarActionButtonMappingCfg = JoystickScalarActionButtonMappingCfg
+    ScalarActionHatMappingCfg = JoystickScalarActionHatMappingCfg
+    ScalarActionThumbstickMappingCfg = JoystickScalarActionThumbstickMappingCfg
+    ScalarActionTriggerMappingCfg = JoystickScalarActionTriggerMappingCfg
     ScaleModifierMappingCfg = JoystickScaleModifierMappingCfg
+    FallbackInputMapCfg = JoystickFallbackInputMapCfg
 
     # Override with specialized types.
     action_mappings: dict[str, JoystickActionMappingCfg] = {}
@@ -42,6 +47,9 @@ class JoystickControlCfg(TeleoperationControlCfg):
 
     joystick_naming_convention: NamingConvention = "Playstation 5"
     """Naming convention used by error and help messages."""
+
+    fallback_input_map: FallbackInputMapCfg | None = None
+    """Input mapping for an unsupported device."""
 
     def __post_init__(self):
         super().__post_init__()
