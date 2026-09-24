@@ -136,7 +136,7 @@ class KinematicChain:
         self,
         q_current: Sequence[float],
         differential_ik_cfg: DifferentialIKCfg,
-    ) -> np.typing.NDArray | None:
+    ) -> np.ndarray | None:
         status, J_flat = self._agx_chain.computeManipulatorJacobian(q_current)
         if status != agxModel.KinematicChain.SUCCESS:
             return None
