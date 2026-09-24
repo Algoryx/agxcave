@@ -7,7 +7,7 @@
     - Split analog mapping into thumbstick and trigger mappings. Change some teleoperation configs to use a trigger mapping.
   - Add optinal velocity limits on the ImplicitJointController, to prevent joint speeds that exceed the limits permitted by the real machines.
   - Remove lerobot[hilserl] for now - not supported on Windows. May be reintroduced later.
-  - Add differential inverse kinematics support for position-based task-space control, and make it the default IK method.
+  - Breaking changes: Replace string values for TaskSpaceActionCfg.method with IKCfg or DifferentialIKCfg objects. Differential inverse kinematics is now supported for position-based task-space control and is the default.
 
 0.1.21:
   - Add `PileCfg` and `Pile` for spawning and resetting sampled rigid-body piles, including local-frame pose sampling and optional position bounds.
