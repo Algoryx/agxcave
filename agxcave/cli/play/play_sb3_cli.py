@@ -44,7 +44,7 @@ def configure_parser(subparsers: argparse._SubParsersAction) -> argparse.Argumen
         default=None,
         help="Path to a trained SB3 model .zip file.",
     )
-    parser.add_argument("--deterministic", action="store_true", default=False, help="Use deterministic policy.")
+    parser.add_argument("--deterministic", action="store_true", default=True, help="Use deterministic policy.")
     parser.add_argument(
         "--command-device",
         choices=["keyboard"],
