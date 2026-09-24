@@ -1,6 +1,7 @@
 # Releases
 0.1.22-SNAPSHOT:
   - Add optinal velocity limits on the ImplicitJointController, to prevent joint speeds that exceed the limits permitted by the real machines.
+  - Add differential inverse kinematics support for position-based task-space control, and make it the default IK method.
 
 0.1.21:
   - Add `PileCfg` and `Pile` for spawning and resetting sampled rigid-body piles, including local-frame pose sampling and optional position bounds.
