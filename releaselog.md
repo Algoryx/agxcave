@@ -7,6 +7,9 @@
     - Split analog mapping into thumbstick and trigger mappings. Change some teleoperation configs to use a trigger mapping.
   - Add optinal velocity limits on the ImplicitJointController, to prevent joint speeds that exceed the limits permitted by the real machines.
   - Remove lerobot[hilserl] for now - not supported on Windows. May be reintroduced later.
+  - Bugfix for --useShaders:
+    - Using --useShaders with terrain would make asset colors be grey
+  - Debug rendering of soil particles is turned off by default.
 
 0.1.21:
   - Add `PileCfg` and `Pile` for spawning and resetting sampled rigid-body piles, including local-frame pose sampling and optional position bounds.
