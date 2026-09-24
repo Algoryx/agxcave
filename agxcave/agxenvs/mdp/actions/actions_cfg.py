@@ -78,7 +78,7 @@ class TaskSpaceActionCfg(ActionTermCfg):
     use_relative_targets: bool = False
     """Use delta targets instead of absolute targets."""
 
-    method: Literal["ik", "differential_ik"] = "ik"
+    method: Literal["ik", "differential_ik"] = "differential_ik"
     differential_ik: DifferentialIKCfg = DifferentialIKCfg()
     """Configuration for differential inverse kinematics solver.
 
