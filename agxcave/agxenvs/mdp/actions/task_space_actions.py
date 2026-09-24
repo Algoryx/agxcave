@@ -112,7 +112,8 @@ class TaskSpaceAction(ActionTerm):
                 rot_current=rot_current,
                 p_target=p_target,
                 rot_target=rot_target,
-                differential_ik_cfg=method_cfg,
+                solver=method_cfg.solver,
+                damping_coefficient=method_cfg.damping_coefficient,
             )
         else:
             raise NotImplementedError(f"Unsupported IK method: {self.cfg.method!r}")

@@ -344,7 +344,8 @@ def test_task_space_position_action_uses_differential_ik_and_falls_back_when_it_
     assert tuple(cast(Any, captured["rot_current"])) == tuple(cast(Any, ee_rot_current))
     assert tuple(cast(Any, captured["p_target"])) == pytest.approx(expected_p_target)
     assert tuple(cast(Any, captured["rot_target"])) == tuple(cast(Any, ee_rot_current))
-    assert captured["differential_ik_cfg"] == differential_ik_cfg
+    assert captured["solver"] == differential_ik_cfg.solver
+    assert captured["damping_coefficient"] == differential_ik_cfg.damping_coefficient
     assert captured["joint_target"] == {
         jname: action._joints[jname].affine.map(v) for jname, v in zip(action._joints, q_current, strict=True)
     }
@@ -500,7 +501,8 @@ def test_task_space_pose_action_uses_differential_ik(
     assert tuple(cast(Any, captured["rot_current"])) == tuple(cast(Any, ee_rot_current))
     assert tuple(cast(Any, captured["p_target"])) == pytest.approx(expected_p_target)
     assert tuple(cast(Any, captured["rot_target"])) == pytest.approx(tuple(cast(Any, expected_rot)), abs=1e-9)
-    assert captured["differential_ik_cfg"] == differential_ik_cfg
+    assert captured["solver"] == differential_ik_cfg.solver
+    assert captured["damping_coefficient"] == differential_ik_cfg.damping_coefficient
     assert captured["joint_target"] == {
         jname: action._joints[jname].affine.map(v) for jname, v in zip(action._joints, q_candidate, strict=True)
     }

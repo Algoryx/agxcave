@@ -11,7 +11,6 @@ from agxcave.agxenvs.assets.Franka.franka import FRANKA_PANDA_CFG
 from agxcave.agxenvs.assets.asset_cfg import AssetBaseCfg
 from agxcave.agxenvs.assets.kinematic_chain import KinematicChain
 from agxcave.agxenvs.assets.kinematic_chain_cfg import KinematicChainCfg
-from agxcave.agxenvs.mdp.actions.actions_cfg import DifferentialIKCfg
 from agxcave.agxenvs.scene import InteractiveScene, InteractiveSceneCfg
 from agxcave.agxenvs.utils.configclass import configclass
 
@@ -158,7 +157,7 @@ def test_kinematic_chain_differential_ik_round_trip_from_current_fk_pose(
         p_target=pos_b,
         rot_current=rot_b,
         rot_target=rot_b,
-        differential_ik_cfg=DifferentialIKCfg(solver=solver),
+        solver=solver,
     )
 
     assert q_solved is not None

@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Sequence
+from typing import TYPE_CHECKING, Literal, Sequence
 
 import agx
 import agxModel
@@ -9,8 +9,6 @@ import numpy as np
 from agxcave.agxenvs.utils.agx_math import AgxPose, angle_axis_error
 
 if TYPE_CHECKING:
-    from agxcave.agxenvs.mdp.actions.actions_cfg import DifferentialIKCfg
-
     from .articulation import Articulation
     from .kinematic_chain_cfg import KinematicChainCfg
 
@@ -88,7 +86,8 @@ class KinematicChain:
         p_target: agx.Vec3,
         rot_current: agx.Quat,
         rot_target: agx.Quat,
-        differential_ik_cfg: DifferentialIKCfg,
+        solver: Literal["pseudoinverse", "damped_least_squares"] = "damped_least_squares",
+        damping_coefficient: float = 0.1,
     ) -> list[float] | None:
 
         current_pose = agx.AffineMatrix4x4(rot_current, p_current)
@@ -97,8 +96,7 @@ class KinematicChain:
         delta_x[3:] = np.asarray(rot_current * agx.Vec3(*delta_x[3:]))
 
         inverse_jacobian = self._compute_inverse_jacobian(
-            q_current=q_current,
-            differential_ik_cfg=differential_ik_cfg,
+            q_current=q_current, solver=solver, damping_coefficient=damping_coefficient
         )
         if inverse_jacobian is None:
             return None
@@ -135,21 +133,20 @@ class KinematicChain:
     def _compute_inverse_jacobian(
         self,
         q_current: Sequence[float],
-        differential_ik_cfg: DifferentialIKCfg,
+        *,
+        solver: Literal["pseudoinverse", "damped_least_squares"],
+        damping_coefficient: float,
     ) -> np.ndarray | None:
         status, J_flat = self._agx_chain.computeManipulatorJacobian(q_current)
         if status != agxModel.KinematicChain.SUCCESS:
             return None
         J = np.array(J_flat).reshape(6, self._agx_chain.getNumJoints())
 
-        solver = differential_ik_cfg.solver
         if solver == "pseudoinverse":
             return np.linalg.pinv(J)
         elif solver == "damped_least_squares":
-            damping = differential_ik_cfg.damping_coefficient
-            system = J @ J.T + damping**2 * np.eye(6)
+            system = J @ J.T + damping_coefficient**2 * np.eye(6)
             return np.linalg.solve(system, J).T
-        raise ValueError(f"Unsupported Jacobian method: {solver!r}")
 
 
 def _create_agx_serial_chain(
