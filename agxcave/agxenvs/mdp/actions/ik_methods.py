@@ -1,7 +1,7 @@
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Sequence, cast
 from abc import ABC, abstractmethod
+from typing import TYPE_CHECKING, Sequence, cast
 
 from agxcave.agxenvs.utils.agx_math import AgxPose
 

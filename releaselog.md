@@ -1,6 +1,10 @@
 # Releases
 0.1.23-SNAPSHOT:
   - Fix trenching config and height scanner smoke test to use correct terrain name
+  - Breaking changes: Update inverse-kinematics APIs for task-space actions.
+    - Replace string values for `TaskSpaceActionCfg.method` with `PositionIKMethodCfg` or `DifferentialIKMethodCfg` objects. Differential IK is now the default for position-based task-space control.
+    - Rename `KinematicChain.compute_IK_b` to `compute_joint_position_targets_ik_b` and replace its `p_target`/`rot_target` arguments with `target_pose`.
+  - Add task-space velocity control with `TaskSpaceLinearVelocityAction` and `TaskSpaceTwistAction`, backed by differential IK joint-velocity targets.
 
 0.1.22:
   - Support hydra for python 3.14 (use dev until hydra comes with official release)
@@ -14,7 +18,6 @@
     - Using --useShaders with terrain would make asset colors be grey
   - Debug rendering of soil particles is turned off by default.
   - Use SimulationView-compatible terrain geometry name.
-  - Breaking changes: Replace string values for TaskSpaceActionCfg.method with IKCfg or DifferentialIKCfg objects. Differential inverse kinematics is now supported for position-based task-space control and is the default.
 
 0.1.21:
   - Add `PileCfg` and `Pile` for spawning and resetting sampled rigid-body piles, including local-frame pose sampling and optional position bounds.
