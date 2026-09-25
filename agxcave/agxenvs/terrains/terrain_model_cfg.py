@@ -25,7 +25,7 @@ TerrainMaterialLib = Literal[
 @configclass
 class TerrainBaseCfg:
     class_type: type = MISSING
-    name: str = "TerrainGeometry" # Need to be exactly TerrainGeometry for SimulationView
+    name: str = "TerrainGeometry"  # Need to be exactly TerrainGeometry for SimulationView
     num_elements_x: int = 300
     num_elements_y: int = 300
     element_size: float = 0.1
