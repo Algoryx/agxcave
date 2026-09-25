@@ -6,6 +6,7 @@ from ..argparse_helper import add_rcs_arg, add_realtime_arg
 import os
 import sys
 import time
+import warnings
 
 import gymnasium as gym
 import numpy as np
@@ -97,8 +98,30 @@ def _required_vec_normalize_path(model_path: str) -> str:
     return vec_normalize_path
 
 
+def _warn_if_vec_normalize_settings_differ_from_agent_config(venv, vec_normalize_path: str, agent_cfg) -> None:
+    normalization_settings = {
+        "normalize_obs": venv.norm_obs,
+        "normalize_rewards": venv.norm_reward,
+    }
+
+    mismatches = [
+        f"{name} is {bool(agent_cfg[name])!s} in agent config but {actual!s} in VecNormalize"
+        for name, actual in normalization_settings.items()
+        if name in agent_cfg and bool(agent_cfg[name]) != actual
+    ]
+
+    if mismatches:
+        warnings.warn(
+            f"Loaded VecNormalize settings differ from agent config ({vec_normalize_path}): "
+            f"{'; '.join(mismatches)}. The VecNormalize values will be used during play.",
+            RuntimeWarning,
+            stacklevel=2,
+        )
+
+
 def _build_vec_normalized_env(env: DummyVecEnv, vec_normalize_path: str, agent_cfg) -> VecEnvWrapper:
     venv = VecNormalize.load(vec_normalize_path, env)
+    _warn_if_vec_normalize_settings_differ_from_agent_config(venv, vec_normalize_path, agent_cfg)
     venv.training = False
     return venv
 
