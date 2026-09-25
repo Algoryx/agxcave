@@ -219,7 +219,22 @@ def _run_sb3_training(env_cfg, agent_cfg, args_cli):
         )
         for i in range(num_envs)
     ]
-    vec_env = Sb3VecEnvWrapper.create_vec_env(env_fns, agent_cfg, normalize_obs=use_normalize)
+    resuming_normalized_checkpoint = bool(args_cli.checkpoint and use_normalize)
+    if resuming_normalized_checkpoint:
+        # First create the vector environment without normalization. Then load
+        # the checkpoint's VecNormalize state onto that raw environment. The
+        # saved statistics expect raw observations; wrapping first would
+        # normalize observations twice.
+        vec_env = Sb3VecEnvWrapper.create_vec_env(env_fns, agent_cfg, normalize_obs=False)
+        vec_normalize_path = expected_vec_normalize_path(args_cli.checkpoint)
+        if not os.path.isfile(vec_normalize_path):
+            raise FileNotFoundError(
+                f"agent.normalize_obs is true, but the expected VecNormalize file was not found: {vec_normalize_path}"
+            )
+        print(f"Loading VecNormalize from: {vec_normalize_path}")
+        vec_env = VecNormalize.load(vec_normalize_path, vec_env)
+    else:
+        vec_env = Sb3VecEnvWrapper.create_vec_env(env_fns, agent_cfg, normalize_obs=use_normalize)
 
     wandb_run = None
     if args_cli.logger == "wandb":
@@ -247,15 +262,6 @@ def _run_sb3_training(env_cfg, agent_cfg, args_cli):
                 handle.write(f"id: {wandb_run.id}\n")
                 handle.write(f"name: {wandb_run.name}\n")
                 handle.write(f"url: {wandb_run.url}\n")
-
-    if args_cli.checkpoint and use_normalize:
-        vec_normalize_path = expected_vec_normalize_path(args_cli.checkpoint)
-        if not os.path.isfile(vec_normalize_path):
-            raise FileNotFoundError(
-                f"agent.normalize_obs is true, but the expected VecNormalize file was not found: {vec_normalize_path}"
-            )
-        print(f"Loading VecNormalize from: {vec_normalize_path}")
-        vec_env = VecNormalize.load(vec_normalize_path, vec_env)
 
     if args_cli.checkpoint:
         model = PPO.load(args_cli.checkpoint, env=vec_env, device=device)
