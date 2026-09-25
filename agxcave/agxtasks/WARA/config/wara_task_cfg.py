@@ -49,6 +49,10 @@ SICK_CAMERA_RESOLUTION = (309, 258)
 """Actual resolution of SICK PLB-521/522 is 8 times larger: 2472x2064."""
 SICK_CAMERA_VERTICAL_FOV = 50.46
 
+D405_CAMERA_RESOLUTION = (512, 288)
+"""Actual resolution of RealSense D405 is 2.5 times larger: 1280x720."""
+D405_CAMERA_VERTICAL_FOV = 58.0
+
 
 @configclass
 class WaraChallengeSceneCfg(InteractiveSceneCfg):
@@ -440,7 +444,7 @@ class WaraChallengeSceneCfg(InteractiveSceneCfg):
         friction_model=FrictionModelCfg(),
     )
 
-    # ----- Cameras (aspect ratio, and FOV based on SICK PLB-521/522) ------
+    # ----- Cameras (aspect ratio, and FOV based on SICK PLB-521/522 and RealSense D405) ------
     fixed_camera_behind = CameraSensorCfg(
         origin_type="body",
         origin_name=f"{GOFA_12_SCHUNK_EGU_60_CFG.plx_cfg.model_name}.{GOFA_12_SCHUNK_EGU_60_CFG.reference_body_name}",
@@ -475,9 +479,9 @@ class WaraChallengeSceneCfg(InteractiveSceneCfg):
         origin_type="observer",
         origin_name=f"{GOFA_12_SCHUNK_EGU_60_CFG.plx_cfg.model_name}.{GOFA_12_SCHUNK_EGU_60_CFG.ee_frame_name}",
         show_in_viewer=True,
-        width=SICK_CAMERA_RESOLUTION[0],
-        height=SICK_CAMERA_RESOLUTION[1],
-        fovy=SICK_CAMERA_VERTICAL_FOV,
+        width=D405_CAMERA_RESOLUTION[0],
+        height=D405_CAMERA_RESOLUTION[1],
+        fovy=D405_CAMERA_VERTICAL_FOV,
         near=0.001,
         far=600.0,
         depth_camera=False,
