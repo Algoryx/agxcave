@@ -57,6 +57,7 @@ class SceneCfg(InteractiveSceneCfg):
 
     # override the terrain from Excavator Scene, basically just to show it can be done.
     terrain = DeformableTerrainCfg(
+        name="TerrainGeometry",
         terrain_material="sand_1",
         render_heights=False,
         render_compaction=True,
@@ -72,7 +73,7 @@ class SceneCfg(InteractiveSceneCfg):
         regenerate_each_episode=True,
     )
     scanner = HeightScannerCfg(
-        height_field_geometry_name="Terrain",
+        height_field_geometry_name="TerrainGeometry",
         origin_name=bucket_edge_frame_name(KOMATSU_EXCAVATOR_CFG),
         size=(1.0, 0.0),
         shape=(5, 1),
@@ -88,7 +89,7 @@ class SceneCfg(InteractiveSceneCfg):
 
     # height scanner from base,
     scanner2 = HeightScannerCfg(
-        height_field_geometry_name="Terrain",
+        height_field_geometry_name="TerrainGeometry",
         origin_name=base_observer_name(KOMATSU_EXCAVATOR_CFG),
         size=(-5.0, 0.0),
         shape=(10, 1),

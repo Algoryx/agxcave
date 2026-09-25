@@ -189,7 +189,7 @@ class DeformableTerrain(TerrainBase):
             r = agxOSG.TerrainVoxelRenderer(self.terrain, root())
             r.setRenderCompaction(self.cfg.render_compaction)
             r.setRenderHeights(self.cfg.render_heights, agx.RangeReal(-1.25, 1.25))
-            r.setRenderSoilParticles(self.cfg.render_particles)
+            r.setRenderSoilParticles(self.cfg.debug_render_particles)
             self._renderer = r
             self.sim.add(r)
         return self._renderer

@@ -1,12 +1,19 @@
 # Releases
-0.1.22-SNAPSHOT:
+0.1.23-SNAPSHOT:
+  - Fix trenching config and height scanner smoke test to use correct terrain name
+
+0.1.22:
   - Support hydra for python 3.14 (use dev until hydra comes with official release)
   - Breaking changes: Modify joystick teleoperation API
     - Replace button and axes integers with enums
     - Replaced use of `pygame.joystick` with `pygame._sdl2.controller` for unified device syntax, with `pygame.joystick` used as a fallback, along with a user-specified fallback input mapping.
     - Split analog mapping into thumbstick and trigger mappings. Change some teleoperation configs to use a trigger mapping.
-  - Add optinal velocity limits on the ImplicitJointController, to prevent joint speeds that exceed the limits permitted by the real machines.
+  - Add optional velocity limits on the ImplicitJointController, to prevent joint speeds that exceed the limits permitted by the real machines.
   - Remove lerobot[hilserl] for now - not supported on Windows. May be reintroduced later.
+  - Bugfix for --useShaders:
+    - Using --useShaders with terrain would make asset colors be grey
+  - Debug rendering of soil particles is turned off by default.
+  - Use SimulationView-compatible terrain geometry name.
   - Breaking changes: Replace string values for TaskSpaceActionCfg.method with IKCfg or DifferentialIKCfg objects. Differential inverse kinematics is now supported for position-based task-space control and is the default.
 
 0.1.21:
