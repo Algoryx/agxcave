@@ -607,6 +607,40 @@ def test_task_space_velocity_actions_apply_joint_velocity_targets(
     }
 
 
+@pytest.mark.parametrize(
+    ("action_type", "cfg_type", "command"),
+    [
+        (TaskSpaceLinearVelocityAction, TaskSpaceLinearVelocityActionCfg, [0.02, -0.01, 0.03]),
+        (TaskSpaceTwistAction, TaskSpaceTwistActionCfg, [0.02, -0.01, 0.03, 0.1, -0.2, 0.3]),
+    ],
+)
+def test_task_space_velocity_actions_command_zero_velocity_when_ik_fails(
+    panda_action_env: ManagerBasedEnv,
+    monkeypatch: pytest.MonkeyPatch,
+    action_type,
+    cfg_type,
+    command: list[float],
+):
+    action = action_type(cfg_type(asset_name="robot", chain_name="arm", scale=1.0), panda_action_env)
+    captured: dict[str, object] = {}
+
+    def _fake_velocity_ik(**kwargs):
+        captured.update(kwargs)
+        return None
+
+    def _fake_set_joint_velocity_target(target):
+        captured["joint_target"] = target
+
+    monkeypatch.setattr(action._chain, "compute_joint_velocity_targets_differential_ik_b", _fake_velocity_ik)
+    monkeypatch.setattr(action._asset, "set_joint_velocity_target", _fake_set_joint_velocity_target)
+
+    action.process_actions(torch.tensor(command, device=action.device))
+    action.apply_actions()
+
+    assert action.action_was_accepted == ActionAcceptance.REJECTED
+    assert captured["joint_target"] == {jname: action._joints[jname].affine.map(0.0) for jname in action.joint_names}
+
+
 def test_task_space_pose_action_reaches_relative_target_in_sim(panda_action_runtime_env: ManagerBasedEnv):
     runtime_env = cast(_RuntimeEnv, panda_action_runtime_env)
     action = TaskSpacePoseAction(
