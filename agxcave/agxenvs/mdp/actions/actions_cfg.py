@@ -4,8 +4,8 @@ from agxcave.agxenvs.managers.action_manager import ActionTerm, ActionTermCfg
 from agxcave.agxenvs.utils.configclass import MISSING, configclass
 
 from . import binary_joint_actions, joint_actions, task_space_actions, vehicle_actions
-from .ik import VelocityDifferentialIKMethod
-from .ik_cfg import DifferentialIKMethodCfg, PositionIKMethodCfg
+from .ik_methods import VelocityDifferentialIKMethod
+from .ik_methods_cfg import DifferentialIKMethodCfg, PositionIKMethodCfg
 
 
 @configclass

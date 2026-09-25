@@ -162,3 +162,33 @@ def test_kinematic_chain_differential_ik_round_trip_from_current_fk_pose(
 
     assert q_solved is not None
     _assert_vec_close(q_solved, q_current, tol=5e-5)
+
+
+@pytest.mark.parametrize("solver", ["pseudoinverse", "damped_least_squares"])
+def test_kinematic_chain_velocity_differential_ik_zero_twist_returns_zero_joint_velocities(
+    panda_scene,
+    solver: Literal["pseudoinverse", "damped_least_squares"],
+):
+    robot = panda_scene.assets["robot"]
+    chain = robot.kinematic_chains["arm"]
+    q_current = _current_chain_q(robot)
+
+    q_dot = chain.compute_joint_velocity_targets_differential_ik_b(
+        q_current=q_current,
+        target_twist=[0.0] * 6,
+        solver=solver,
+    )
+
+    assert q_dot is not None
+    _assert_vec_close(q_dot, [0.0] * len(q_current), tol=1e-8)
+
+
+def test_kinematic_chain_velocity_differential_ik_rejects_invalid_twist_shape(panda_scene):
+    robot = panda_scene.assets["robot"]
+    chain = robot.kinematic_chains["arm"]
+
+    with pytest.raises(ValueError, match="target_twist.*6-element"):
+        chain.compute_joint_velocity_targets_differential_ik_b(
+            q_current=_current_chain_q(robot),
+            target_twist=[0.0] * 3,
+        )

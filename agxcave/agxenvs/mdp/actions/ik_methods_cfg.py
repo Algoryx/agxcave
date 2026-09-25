@@ -2,7 +2,7 @@ from typing import Literal
 
 from agxcave.agxenvs.utils.configclass import configclass
 
-from .ik import (
+from .ik_methods import (
     BaseIKMethod,
     PositionDifferentialIKMethod,
     PositionIKMethod,

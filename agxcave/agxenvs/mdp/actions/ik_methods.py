@@ -8,10 +8,12 @@ from agxcave.agxenvs.utils.agx_math import AgxPose
 if TYPE_CHECKING:
     from agxcave.agxenvs.assets.kinematic_chain import KinematicChain
 
-    from .ik_cfg import DifferentialIKMethodCfg, PositionIKMethodCfg
+    from .ik_methods_cfg import DifferentialIKMethodCfg, PositionIKMethodCfg
 
 
 class BaseIKMethod(ABC):
+    """Common interface for methods that convert task-space targets to joint-space targets."""
+
     @abstractmethod
     def compute_joint_targets(
         self,
@@ -25,6 +27,8 @@ class BaseIKMethod(ABC):
 
 
 class PositionIKMethod(BaseIKMethod):
+    """Compute joint positions for a target pose in the chain base frame, by solving the inverse kinematics."""
+
     def __init__(self, cfg: PositionIKMethodCfg) -> None:
         self.cfg = cfg
 
@@ -44,6 +48,11 @@ class PositionIKMethod(BaseIKMethod):
 
 
 class PositionDifferentialIKMethod(BaseIKMethod):
+    """Compute joint positions for a target pose in the chain base frame.
+
+    Uses differential kinematics to compute the joint targets.
+    """
+
     def __init__(self, cfg: DifferentialIKMethodCfg) -> None:
         self.cfg = cfg
 
@@ -66,6 +75,11 @@ class PositionDifferentialIKMethod(BaseIKMethod):
 
 
 class VelocityDifferentialIKMethod(BaseIKMethod):
+    """Compute joint velocities for a target twist in the chain base frame.
+
+    Uses differential kinematics to compute the joint targets.
+    """
+
     def __init__(self, cfg: DifferentialIKMethodCfg) -> None:
         self.cfg = cfg
 

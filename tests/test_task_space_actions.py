@@ -13,16 +13,24 @@ from agxcave.agxenvs import ManagerBasedEnv
 from agxcave.agxenvs.assets.articulation_cfg import ArticulationCfg
 from agxcave.agxenvs.assets.asset_cfg import AssetBaseCfg
 from agxcave.agxenvs.assets.Franka.franka import FRANKA_PANDA_CFG
+from agxcave.agxenvs.assets.GoFa.gofa import GOFA_5_SCHUNK_EGPC_FINGER2_VEL_CTRL_CFG
 from agxcave.agxenvs.assets.kinematic_chain_cfg import KinematicChainCfg
 from agxcave.agxenvs.common import ViewerCfg
 from agxcave.agxenvs.managers.action_manager import ActionAcceptance
 from agxcave.agxenvs.mdp.actions.actions_cfg import (
     DifferentialIKMethodCfg,
     PositionIKMethodCfg,
+    TaskSpaceLinearVelocityActionCfg,
     TaskSpacePoseActionCfg,
     TaskSpacePositionActionCfg,
+    TaskSpaceTwistActionCfg,
 )
-from agxcave.agxenvs.mdp.actions.task_space_actions import TaskSpacePoseAction, TaskSpacePositionAction
+from agxcave.agxenvs.mdp.actions.task_space_actions import (
+    TaskSpaceLinearVelocityAction,
+    TaskSpacePoseAction,
+    TaskSpacePositionAction,
+    TaskSpaceTwistAction,
+)
 from agxcave.agxenvs.scene import InteractiveScene, InteractiveSceneCfg
 from agxcave.agxenvs.sim import SimulationContext
 from agxcave.agxenvs.sim.simulation_cfg import SimulationCfg
@@ -68,6 +76,11 @@ class _MultiChainSceneCfg(InteractiveSceneCfg):
     )
 
 
+@configclass
+class _GoFaVelocitySceneCfg(InteractiveSceneCfg):
+    robot: AssetBaseCfg = GOFA_5_SCHUNK_EGPC_FINGER2_VEL_CTRL_CFG
+
+
 _TEST_VIEWER_CFG = ViewerCfg(
     eye=(1.6, -1.8, 1.2),
     center=(0.45, 0.0, 0.45),
@@ -103,6 +116,25 @@ def panda_action_runtime_env(request) -> Generator[ManagerBasedEnv, None, None]:
         agx_args=None,
     )
     scene = InteractiveScene(cfg=_SceneCfg(), sim_ctx=sim_ctx)
+    scene.reset()
+    viewer = Viewer(_TEST_VIEWER_CFG) if render else None
+    try:
+        yield cast(ManagerBasedEnv, _RuntimeEnv(scene=scene, sim_ctx=sim_ctx, render=render, viewer=viewer))
+    finally:
+        if viewer is not None:
+            viewer.close()
+        scene.close()
+        sim_ctx.close()
+
+
+@pytest.fixture()
+def gofa_velocity_action_runtime_env(request) -> Generator[ManagerBasedEnv, None, None]:
+    render = request.config.getoption("--view-agx")
+    sim_ctx = SimulationContext(
+        SimulationCfg(headless=not render, render_interval=1 if render else 0),
+        agx_args=None,
+    )
+    scene = InteractiveScene(cfg=_GoFaVelocitySceneCfg(), sim_ctx=sim_ctx)
     scene.reset()
     viewer = Viewer(_TEST_VIEWER_CFG) if render else None
     try:
@@ -517,6 +549,64 @@ def test_task_space_pose_action_uses_differential_ik(
     }
 
 
+@pytest.mark.parametrize(
+    ("action_type", "cfg_type", "command", "expected_twist"),
+    [
+        (
+            TaskSpaceLinearVelocityAction,
+            TaskSpaceLinearVelocityActionCfg,
+            [0.02, -0.01, 0.03],
+            [0.02, -0.01, 0.03, 0.0, 0.0, 0.0],
+        ),
+        (
+            TaskSpaceTwistAction,
+            TaskSpaceTwistActionCfg,
+            [0.02, -0.01, 0.03, 0.1, -0.2, 0.3],
+            [0.02, -0.01, 0.03, 0.1, -0.2, 0.3],
+        ),
+    ],
+)
+def test_task_space_velocity_actions_apply_joint_velocity_targets(
+    panda_action_env: ManagerBasedEnv,
+    monkeypatch: pytest.MonkeyPatch,
+    action_type,
+    cfg_type,
+    command: list[float],
+    expected_twist: list[float],
+):
+    action = action_type(
+        cfg_type(
+            asset_name="robot",
+            chain_name="arm",
+            scale=1.0,
+        ),
+        panda_action_env,
+    )
+    q_current = action._get_current_q()
+    q_candidate = [0.1 * (index + 1) for index in range(len(q_current))]
+    captured: dict[str, object] = {}
+
+    def _fake_velocity_ik(**kwargs):
+        captured.update(kwargs)
+        return q_candidate
+
+    def _fake_set_joint_velocity_target(target):
+        captured["joint_target"] = target
+
+    monkeypatch.setattr(action._chain, "compute_joint_velocity_targets_differential_ik_b", _fake_velocity_ik)
+    monkeypatch.setattr(action._asset, "set_joint_velocity_target", _fake_set_joint_velocity_target)
+
+    action.process_actions(torch.tensor(command, device=action.device))
+    action.apply_actions()
+
+    assert action.action_was_accepted == ActionAcceptance.ACCEPTED
+    assert captured["q_current"] == pytest.approx(q_current)
+    assert captured["target_twist"] == pytest.approx(expected_twist)
+    assert captured["joint_target"] == {
+        jname: action._joints[jname].affine.map(value) for jname, value in zip(action._joints, q_candidate, strict=True)
+    }
+
+
 def test_task_space_pose_action_reaches_relative_target_in_sim(panda_action_runtime_env: ManagerBasedEnv):
     runtime_env = cast(_RuntimeEnv, panda_action_runtime_env)
     action = TaskSpacePoseAction(
@@ -546,3 +636,32 @@ def test_task_space_pose_action_reaches_relative_target_in_sim(panda_action_runt
 
     assert tuple(cast(Any, ee_pos_final)) == pytest.approx(tuple(cast(Any, expected_pos)), abs=2e-2)
     assert _quat_is_close(ee_rot_final, expected_rot, tol=2e-2)
+
+
+def test_task_space_twist_action_follows_twist_in_sim(gofa_velocity_action_runtime_env: ManagerBasedEnv):
+    runtime_env = cast(_RuntimeEnv, gofa_velocity_action_runtime_env)
+    action = TaskSpaceTwistAction(
+        TaskSpaceTwistActionCfg(
+            asset_name="robot",
+            chain_name="arm",
+            scale=1.0,
+        ),
+        gofa_velocity_action_runtime_env,
+    )
+    q_current = action._get_current_q()
+    ee_rot_current, ee_pos_current = action._chain.compute_FK_b(q=q_current)
+    target_twist = [0.03, 0.0, 0.0, 0.0, 0.0, 0.01]
+
+    action.process_actions(torch.tensor(target_twist, device=action.device))
+    for _ in range(180):
+        action.apply_actions()
+        runtime_env.sim_ctx.step(render=runtime_env.render)  # type: ignore[union-attr]
+
+    q_final = action._get_current_q()
+    ee_rot_final, ee_pos_final = action._chain.compute_FK_b(q=q_final)
+    duration = 180 * runtime_env.sim_ctx.dt  # type: ignore[union-attr]
+    expected_rot = agx_math.quat_from_angle_axis(agx.Vec3(*target_twist[3:]) * duration) * ee_rot_current
+
+    assert action.action_was_accepted == ActionAcceptance.ACCEPTED
+    assert ee_pos_final.x() == pytest.approx(ee_pos_current.x() + target_twist[0] * duration, abs=2e-2)
+    assert _quat_is_close(ee_rot_final, expected_rot, tol=3e-2)
