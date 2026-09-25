@@ -1,7 +1,9 @@
-from typing import Any
+from typing import Any, cast
 
 import agx
 import pytest
+
+from agxcave.agxenvs.assets.kinematic_chain import KinematicChain
 
 pytest.importorskip("agx", reason="AGX Dynamics bindings are required for IK method tests.")
 
@@ -23,7 +25,7 @@ def test_position_ik_method_forwards_pose_target():
             return [1.0, 2.0]
 
     result = PositionIKMethod(PositionIKMethodCfg()).compute_joint_targets(
-        FakeChain(),
+        cast(KinematicChain, FakeChain()),
         q_current=[0.1, 0.2],
         current_pose=(agx.Quat(), agx.Vec3()),
         target=target_pose,
@@ -45,7 +47,7 @@ def test_position_differential_ik_method_forwards_solver_configuration():
             return [1.0, 2.0]
 
     result = PositionDifferentialIKMethod(cfg).compute_joint_targets(
-        FakeChain(),
+        cast(KinematicChain, FakeChain()),
         q_current=[0.1, 0.2],
         current_pose=current_pose,
         target=target_pose,
@@ -72,7 +74,7 @@ def test_velocity_differential_ik_method_forwards_target_twist():
             return [1.0, 2.0]
 
     result = VelocityDifferentialIKMethod(cfg).compute_joint_targets(
-        FakeChain(),
+        cast(KinematicChain, FakeChain()),
         q_current=[0.1, 0.2],
         current_pose=(agx.Quat(), agx.Vec3()),
         target=target_twist,
