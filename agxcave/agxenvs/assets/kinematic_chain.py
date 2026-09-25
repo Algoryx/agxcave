@@ -64,7 +64,7 @@ class KinematicChain:
         ee_world = ee_base * self.base_transform_w
         return ee_world.getRotate(), ee_world.getTranslate()
 
-    def compute_IK_b(
+    def compute_joint_position_targets_ik_b(
         self,
         *,
         q_current: Sequence[float],
@@ -77,7 +77,7 @@ class KinematicChain:
             return None
         return list(angles)
 
-    def compute_differential_IK_b(
+    def compute_joint_position_targets_differential_ik_b(
         self,
         *,
         q_current: Sequence[float],
@@ -86,6 +86,10 @@ class KinematicChain:
         solver: Literal["pseudoinverse", "damped_least_squares"] = "damped_least_squares",
         damping_coefficient: float = 0.1,
     ) -> list[float] | None:
+        """Compute target joint positions for an end-effector pose using differential inverse kinematics.
+
+        The pose should be expressed in the the chain's base frame.
+        """
 
         current_matrix = agx.AffineMatrix4x4(*current_pose)
         target_matrix = agx.AffineMatrix4x4(*target_pose)
@@ -102,6 +106,33 @@ class KinematicChain:
         delta_q = inverse_jacobian @ delta_x
         q_target = q_current + delta_q
         return list(q_target.squeeze())
+
+    def compute_joint_velocity_targets_differential_ik_b(
+        self,
+        *,
+        q_current: Sequence[float],
+        target_twist: Sequence[float],
+        solver: Literal["pseudoinverse", "damped_least_squares"] = "damped_least_squares",
+        damping_coefficient: float = 0.1,
+    ) -> list[float] | None:
+        """Compute target joint velocities for a target end-effector twist using differential inverse kinematics.
+
+        The target twist should be a 6-element sequence in the chain base frame, ordered as
+        ``[vx, vy, vz, wx, wy, wz]``.
+        """
+
+        twist = np.asarray(target_twist, dtype=float)
+        if twist.shape != (6,):
+            raise ValueError(f"Expected target_twist to be a 6-element vector, got shape {twist.shape}.")
+
+        inverse_jacobian = self._compute_inverse_jacobian(
+            q_current=q_current, solver=solver, damping_coefficient=damping_coefficient
+        )
+        if inverse_jacobian is None:
+            return None
+
+        q_dot_target = inverse_jacobian @ twist
+        return q_dot_target.tolist()
 
     @property
     def cfg(self) -> KinematicChainCfg:

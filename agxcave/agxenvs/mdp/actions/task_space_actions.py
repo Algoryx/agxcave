@@ -10,8 +10,6 @@ from agxcave.agxenvs.assets import Articulation
 from agxcave.agxenvs.managers.action_manager import ActionAcceptance, ActionTerm
 from agxcave.agxenvs.utils import agx_math
 
-from .ik_cfg import DifferentialIKCfg, IKCfg
-
 if TYPE_CHECKING:
     from agxcave.agxenvs import ManagerBasedEnv
 
@@ -46,6 +44,8 @@ class TaskSpaceAction(ActionTerm):
         self._raw_actions = torch.zeros(self.action_dim, device=self.device)
         self._processed_actions = torch.zeros_like(self.raw_actions)
         self._action_was_accepted = ActionAcceptance.NOT_EVALUATED
+
+        self._ik_method = self.cfg.method.class_type(self.cfg.method)
 
         if isinstance(cfg.scale, (float, int)):
             self._scale = torch.full((self.action_dim,), float(cfg.scale), device=self.device)
@@ -94,24 +94,14 @@ class TaskSpaceAction(ActionTerm):
         *,
         q: Sequence[float],
         current_pose: agx_math.AgxPose,
-        target_pose: agx_math.AgxPose,
+        target: agx_math.AgxPose | Sequence[float],
     ) -> list[float] | None:
-        method_cfg = self.cfg.method
-        if isinstance(method_cfg, IKCfg):
-            candidate = self._chain.compute_IK_b(
-                q_current=q,
-                target_pose=target_pose,
-            )
-        elif isinstance(method_cfg, DifferentialIKCfg):
-            candidate = self._chain.compute_differential_IK_b(
-                q_current=q,
-                current_pose=current_pose,
-                target_pose=target_pose,
-                solver=method_cfg.solver,
-                damping_coefficient=method_cfg.damping_coefficient,
-            )
-        else:
-            raise NotImplementedError(f"Unsupported IK method: {self.cfg.method!r}")
+        candidate = self._ik_method.compute_joint_targets(
+            kinematic_chain=self._chain,
+            q_current=q,
+            current_pose=current_pose,
+            target=target,
+        )
         return candidate
 
     def _resolve_joint_names(self) -> tuple[str, ...]:
@@ -176,7 +166,7 @@ class TaskSpacePositionAction(TaskSpaceAction):
         p_target = self._resolve_position_target_b(p_current)
 
         candidate = self._compute_joint_targets(
-            q=q, current_pose=(rot_current, p_current), target_pose=(rot_current, p_target)
+            q=q, current_pose=(rot_current, p_current), target=(rot_current, p_target)
         )
         self._record_IK_result(candidate)
 
@@ -204,7 +194,7 @@ class TaskSpacePoseAction(TaskSpaceAction):
         rot_target = self._resolve_rotation_target_b(rot_current)
 
         candidate = self._compute_joint_targets(
-            q=q, current_pose=(rot_current, p_current), target_pose=(rot_target, p_target)
+            q=q, current_pose=(rot_current, p_current), target=(rot_target, p_target)
         )
         self._record_IK_result(candidate)
 
@@ -213,3 +203,47 @@ class TaskSpacePoseAction(TaskSpaceAction):
             name: self._joints[name].affine.map(value) for name, value in zip(self._joints, new_q, strict=True)
         }
         self._asset.set_joint_position_target(joint_action)
+
+
+class TaskSpaceLinearVelocityAction(TaskSpaceAction):
+    """Command end-effector linear velocity [vx, vy, vz]."""
+
+    cfg: actions_cfg.TaskSpaceLinearVelocityActionCfg
+    ACTION_DIM = 3
+
+    def apply_actions(self) -> None:
+        q = self._get_current_q()
+
+        target_linear_vel = self._processed_actions.tolist()
+
+        candidate = self._compute_joint_targets(
+            q=q, current_pose=(agx.Quat(), agx.Vec3()), target=target_linear_vel + [0.0, 0.0, 0.0]
+        )
+        self._record_IK_result(candidate)
+
+        new_q = q if candidate is None else candidate
+        joint_action = {
+            name: self._joints[name].affine.map(value) for name, value in zip(self._joints, new_q, strict=True)
+        }
+        self._asset.set_joint_velocity_target(joint_action)
+
+
+class TaskSpaceTwistAction(TaskSpaceAction):
+    """Command end-effector twist [vx, vy, vz, wx, wy, wz]."""
+
+    cfg: actions_cfg.TaskSpaceTwistActionCfg
+    ACTION_DIM = 6
+
+    def apply_actions(self) -> None:
+        q = self._get_current_q()
+
+        target_twist = self._processed_actions.tolist()
+
+        candidate = self._compute_joint_targets(q=q, current_pose=(agx.Quat(), agx.Vec3()), target=target_twist)
+        self._record_IK_result(candidate)
+
+        new_q = q if candidate is None else candidate
+        joint_action = {
+            name: self._joints[name].affine.map(value) for name, value in zip(self._joints, new_q, strict=True)
+        }
+        self._asset.set_joint_velocity_target(joint_action)

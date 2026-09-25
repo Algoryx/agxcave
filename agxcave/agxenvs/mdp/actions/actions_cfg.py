@@ -4,7 +4,8 @@ from agxcave.agxenvs.managers.action_manager import ActionTerm, ActionTermCfg
 from agxcave.agxenvs.utils.configclass import MISSING, configclass
 
 from . import binary_joint_actions, joint_actions, task_space_actions, vehicle_actions
-from .ik_cfg import DifferentialIKCfg, IKCfg
+from .ik import VelocityDifferentialIKMethod
+from .ik_cfg import DifferentialIKMethodCfg, PositionIKMethodCfg
 
 
 @configclass
@@ -60,15 +61,15 @@ class TaskSpaceActionCfg(ActionTermCfg):
     """Name of the kinematic chain on ``asset_name`` used by this action."""
 
     scale: float | tuple[float, ...] = 1.0
-    command_type: Literal["position", "pose"] = MISSING
+    command_type: Literal["position", "pose", "linear_velocity", "twist"] = MISSING
 
     use_relative_targets: bool = False
     """Use delta targets instead of absolute targets."""
 
-    method: IKCfg | DifferentialIKCfg = DifferentialIKCfg()
+    method: PositionIKMethodCfg | DifferentialIKMethodCfg = DifferentialIKMethodCfg()
     """Configuration for the inverse kinematics method used to compute joint targets.
 
-    Use ``IKCfg`` to solve full inverse kinematics, or ``DifferentialIKCfg``
+    Use ``PositionIKMethodCfg`` to solve full inverse kinematics, or ``DifferentialIKMethodCfg``
     to use differential inverse kinematics.
     """
 
@@ -87,3 +88,34 @@ class TaskSpacePoseActionCfg(TaskSpaceActionCfg):
 
     class_type: type[ActionTerm] = task_space_actions.TaskSpacePoseAction
     command_type = "pose"
+
+
+@configclass
+class TaskSpaceLinearVelocityActionCfg(TaskSpaceActionCfg):
+    """Configuration for task-space linear velocity actions.
+
+    Target end-effector velocity is translated to joint-wise target velocities.
+    """
+
+    class_type: type[ActionTerm] = task_space_actions.TaskSpaceLinearVelocityAction
+    command_type = "linear_velocity"
+    method = DifferentialIKMethodCfg(class_type=VelocityDifferentialIKMethod)
+
+    def __post_init__(self):
+        if self.use_relative_targets:
+            raise NotImplementedError("relative_targets is not supported for TaskSpaceLinearVelocityActionCfg.")
+
+
+@configclass
+class TaskSpaceTwistActionCfg(TaskSpaceActionCfg):
+    """Configuration for task-space twist action.
+
+    Target end-effector twist is translated to joint-wise target velocities."""
+
+    class_type: type[ActionTerm] = task_space_actions.TaskSpaceTwistAction
+    command_type = "twist"
+    method = DifferentialIKMethodCfg(class_type=VelocityDifferentialIKMethod)
+
+    def __post_init__(self):
+        if self.use_relative_targets:
+            raise NotImplementedError("relative_targets is not supported for TaskSpaceTwistActionCfg.")

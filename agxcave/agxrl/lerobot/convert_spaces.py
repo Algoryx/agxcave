@@ -170,7 +170,9 @@ class FromTaskSpaceConverter(TaskSpaceAction):
             if isinstance(self.cfg, TaskSpacePositionActionCfg)
             else self._resolve_rotation_target_b(ee_quat_current)
         )
-        candidate = self._chain.compute_IK_b(q_current=q, target_pose=(rot_target, position_target))
+        candidate = self._chain.compute_joint_position_targets_ik_b(
+            q_current=q, target_pose=(rot_target, position_target)
+        )
         if candidate is None:
             return None
         transformed_action = _apply_affine_map(candidate, self._joints)

@@ -2,18 +2,33 @@ from typing import Literal
 
 from agxcave.agxenvs.utils.configclass import configclass
 
+from .ik import (
+    BaseIKMethod,
+    PositionDifferentialIKMethod,
+    PositionIKMethod,
+    VelocityDifferentialIKMethod,
+)
+
 
 @configclass
-class IKCfg:
-    """Select full inverse kinematics for task-space control.
+class BaseIKMethodCfg:
+    """Base class for inverse kinematics methods."""
 
-    This solver configuration currently has no options.
-    """
+    class_type: type[BaseIKMethod] = BaseIKMethod
 
 
 @configclass
-class DifferentialIKCfg:
+class PositionIKMethodCfg(BaseIKMethodCfg):
+    """Select full inverse kinematics for task-space control."""
+
+    class_type: type[PositionIKMethod] = PositionIKMethod
+
+
+@configclass
+class DifferentialIKMethodCfg(BaseIKMethodCfg):
     """Configure Jacobian-based differential inverse kinematics."""
+
+    class_type: type[PositionDifferentialIKMethod | VelocityDifferentialIKMethod] = PositionDifferentialIKMethod
 
     solver: Literal["pseudoinverse", "damped_least_squares"] = "damped_least_squares"
     """Method used to compute the inverse Jacobian."""

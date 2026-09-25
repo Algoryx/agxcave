@@ -17,8 +17,8 @@ from agxcave.agxenvs.assets.kinematic_chain_cfg import KinematicChainCfg
 from agxcave.agxenvs.common import ViewerCfg
 from agxcave.agxenvs.managers.action_manager import ActionAcceptance
 from agxcave.agxenvs.mdp.actions.actions_cfg import (
-    DifferentialIKCfg,
-    IKCfg,
+    DifferentialIKMethodCfg,
+    PositionIKMethodCfg,
     TaskSpacePoseActionCfg,
     TaskSpacePositionActionCfg,
 )
@@ -129,7 +129,7 @@ def test_task_space_action_resolves_configured_named_chain(multi_chain_panda_act
             chain_name="secondary",
             scale=1.0,
             use_relative_targets=True,
-            method=IKCfg(),
+            method=PositionIKMethodCfg(),
         ),
         multi_chain_panda_action_env,
     )
@@ -145,7 +145,7 @@ def test_task_space_position_action_absolute_mode_resolves_absolute_target(panda
             chain_name="arm",
             scale=1.0,
             use_relative_targets=False,
-            method=IKCfg(),
+            method=PositionIKMethodCfg(),
         ),
         panda_action_env,
     )
@@ -165,7 +165,7 @@ def test_task_space_position_action_relative_targets_resolve_base_frame_delta_ta
             chain_name="arm",
             scale=1.0,
             use_relative_targets=True,
-            method=IKCfg(),
+            method=PositionIKMethodCfg(),
         ),
         panda_action_env,
     )
@@ -187,7 +187,7 @@ def test_task_space_action_reset_clears_acceptance(
             chain_name="arm",
             scale=1.0,
             use_relative_targets=True,
-            method=IKCfg(),
+            method=PositionIKMethodCfg(),
         ),
         panda_action_env,
     )
@@ -208,7 +208,7 @@ def test_task_space_position_action_apply_actions_emits_mapped_ik_targets(
             chain_name="arm",
             scale=1.0,
             use_relative_targets=True,
-            method=IKCfg(),
+            method=PositionIKMethodCfg(),
         ),
         panda_action_env,
     )
@@ -233,7 +233,7 @@ def test_task_space_position_action_apply_actions_emits_mapped_ik_targets(
         captured["joint_target"] = target
 
     monkeypatch.setattr(action._chain, "compute_FK_b", _fake_fk_b)
-    monkeypatch.setattr(action._chain, "compute_IK_b", _fake_ik_b)
+    monkeypatch.setattr(action._chain, "compute_joint_position_targets_ik_b", _fake_ik_b)
     monkeypatch.setattr(action._asset, "set_joint_position_target", _fake_set_joint_position_target)
 
     action.process_actions(torch.tensor([0.02, -0.01, 0.03], device=action.device))
@@ -259,7 +259,7 @@ def test_task_space_position_action_apply_actions_falls_back_to_current_q_when_i
             chain_name="arm",
             scale=1.0,
             use_relative_targets=False,
-            method=IKCfg(),
+            method=PositionIKMethodCfg(),
         ),
         panda_action_env,
     )
@@ -280,7 +280,7 @@ def test_task_space_position_action_apply_actions_falls_back_to_current_q_when_i
         captured["joint_target"] = target
 
     monkeypatch.setattr(action._chain, "compute_FK_b", _fake_fk_b)
-    monkeypatch.setattr(action._chain, "compute_IK_b", _fake_ik_b)
+    monkeypatch.setattr(action._chain, "compute_joint_position_targets_ik_b", _fake_ik_b)
     monkeypatch.setattr(action._asset, "set_joint_position_target", _fake_set_joint_position_target)
 
     action.process_actions(torch.tensor([0.4, -0.2, 0.1], device=action.device))
@@ -307,7 +307,7 @@ def test_task_space_position_action_uses_differential_ik_and_falls_back_when_it_
     use_relative_targets: bool,
     expected_p_target: list[float],
 ):
-    differential_ik_cfg = DifferentialIKCfg(solver="damped_least_squares", damping_coefficient=0.02)
+    differential_ik_cfg = DifferentialIKMethodCfg(solver="damped_least_squares", damping_coefficient=0.02)
     action = TaskSpacePositionAction(
         TaskSpacePositionActionCfg(
             asset_name="robot",
@@ -335,7 +335,7 @@ def test_task_space_position_action_uses_differential_ik_and_falls_back_when_it_
         captured["joint_target"] = target
 
     monkeypatch.setattr(action._chain, "compute_FK_b", _fake_fk_b)
-    monkeypatch.setattr(action._chain, "compute_differential_IK_b", _fake_differential_ik_b)
+    monkeypatch.setattr(action._chain, "compute_joint_position_targets_differential_ik_b", _fake_differential_ik_b)
     monkeypatch.setattr(action._asset, "set_joint_position_target", _fake_set_joint_position_target)
 
     action.process_actions(torch.tensor([0.02, -0.01, 0.03], device=action.device))
@@ -364,7 +364,7 @@ def test_task_space_pose_action_absolute_mode_resolves_angle_axis_target(panda_a
             chain_name="arm",
             scale=1.0,
             use_relative_targets=False,
-            method=IKCfg(),
+            method=PositionIKMethodCfg(),
         ),
         panda_action_env,
     )
@@ -388,7 +388,7 @@ def test_task_space_pose_action_relative_targets_left_multiply_rotation_delta(
             chain_name="arm",
             scale=1.0,
             use_relative_targets=True,
-            method=IKCfg(),
+            method=PositionIKMethodCfg(),
         ),
         panda_action_env,
     )
@@ -411,7 +411,7 @@ def test_task_space_pose_action_apply_actions_emits_quaternion_rotation_target(
             chain_name="arm",
             scale=1.0,
             use_relative_targets=True,
-            method=IKCfg(),
+            method=PositionIKMethodCfg(),
         ),
         panda_action_env,
     )
@@ -436,7 +436,7 @@ def test_task_space_pose_action_apply_actions_emits_quaternion_rotation_target(
         captured["joint_target"] = target
 
     monkeypatch.setattr(action._chain, "compute_FK_b", _fake_fk_b)
-    monkeypatch.setattr(action._chain, "compute_IK_b", _fake_ik_b)
+    monkeypatch.setattr(action._chain, "compute_joint_position_targets_ik_b", _fake_ik_b)
     monkeypatch.setattr(action._asset, "set_joint_position_target", _fake_set_joint_position_target)
 
     action.process_actions(torch.tensor([0.02, -0.01, 0.03, 0.1, 0.1, 0.0], device=action.device))
@@ -463,7 +463,7 @@ def test_task_space_pose_action_uses_differential_ik(
     use_relative_targets: bool,
     expected_p_target: list[float],
 ):
-    differential_ik_cfg = DifferentialIKCfg(solver="damped_least_squares", damping_coefficient=0.02)
+    differential_ik_cfg = DifferentialIKMethodCfg(solver="damped_least_squares", damping_coefficient=0.02)
     action = TaskSpacePoseAction(
         TaskSpacePoseActionCfg(
             asset_name="robot",
@@ -492,7 +492,7 @@ def test_task_space_pose_action_uses_differential_ik(
         captured["joint_target"] = target
 
     monkeypatch.setattr(action._chain, "compute_FK_b", _fake_fk_b)
-    monkeypatch.setattr(action._chain, "compute_differential_IK_b", _fake_differential_ik_b)
+    monkeypatch.setattr(action._chain, "compute_joint_position_targets_differential_ik_b", _fake_differential_ik_b)
     monkeypatch.setattr(action._asset, "set_joint_position_target", _fake_set_joint_position_target)
 
     action.process_actions(torch.tensor([0.02, -0.01, 0.03, 0.1, 0.1, 0.0], device=action.device))
@@ -525,7 +525,7 @@ def test_task_space_pose_action_reaches_relative_target_in_sim(panda_action_runt
             chain_name="arm",
             scale=1.0,
             use_relative_targets=True,
-            method=IKCfg(),
+            method=PositionIKMethodCfg(),
         ),
         panda_action_runtime_env,
     )
