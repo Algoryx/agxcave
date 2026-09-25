@@ -1,6 +1,6 @@
 # Releases
 0.1.23-SNAPSHOT:
-  - First entry
+  - Fix trenching config and height scanner smoke test to use correct terrain name
 
 0.1.22:
   - Support hydra for python 3.14 (use dev until hydra comes with official release)
