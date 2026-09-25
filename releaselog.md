@@ -1,4 +1,7 @@
 # Releases
+0.1.23-SNAPSHOT:
+  - First entry
+
 0.1.22:
   - Support hydra for python 3.14 (use dev until hydra comes with official release)
   - Breaking changes: Modify joystick teleoperation API
