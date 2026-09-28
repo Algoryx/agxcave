@@ -12,8 +12,8 @@ from agxcave.agxenvs.mdp.actions.ik_methods import (
     PositionDifferentialIKMethod,
     PositionIKMethod,
     VelocityDifferentialIKMethod,
+    create_ik_method,
 )
-from agxcave.agxenvs.mdp.actions.ik_methods import create_ik_method
 from agxcave.agxenvs.mdp.actions.ik_methods_cfg import (
     PositionDifferentialIKMethodCfg,
     PositionIKMethodCfg,
