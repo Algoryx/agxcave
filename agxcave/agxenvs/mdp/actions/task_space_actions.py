@@ -101,7 +101,7 @@ class TaskSpaceAction(ActionTerm):
         return pose
 
     def _resolve_joint_names(self) -> tuple[str, ...]:
-        prefix = f"{self._asset.model_name}."
+        prefix = f"{self._asset.cfg.plx_cfg.get_full_model_name()}."
 
         chain_joint_names = tuple(joint.getName().removeprefix(prefix) for joint in self._chain.controllable_joints)
 

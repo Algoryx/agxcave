@@ -56,7 +56,7 @@ class KomatsuExcavatorCfg(ArticulationCfg):
 
     # Connects OpenPLX model to agx
     plx_cfg = OpenPLXArticulationCfg(
-        bundle_name="excavator",
+        namespace="excavator",
         model_name="PrismaticVelocityExcavator",
         model_path=Path(__file__).parent / Path("openPLX/ExcavatorVariants.openplx"),
         signal_interface_name="signal_interface",
@@ -156,11 +156,11 @@ HINGE_KOMATSU_EXCAVATOR_CFG.controllers = {
 
 
 def base_observer_name(robot_cfg: KomatsuExcavatorCfg) -> str:
-    return f"{robot_cfg.plx_cfg.model_name}.Body.B1_ObserverBase"
+    return robot_cfg.plx_cfg.get_full_name("Body.B1_ObserverBase")
 
 
 def bucket_edge_frame_name(robot_cfg: KomatsuExcavatorCfg) -> str:
-    return f"{robot_cfg.plx_cfg.model_name}.Bucket.G_ObserverBucketEdge"
+    return robot_cfg.plx_cfg.get_full_name("Bucket.G_ObserverBucketEdge")
 
 
 def viewer_cabin_cfg(robot_cfg: KomatsuExcavatorCfg) -> ViewerCfg:

@@ -31,7 +31,7 @@ class KomatsuForwarderCfg(ArticulationCfg):
     )
 
     plx_cfg = OpenPLXArticulationCfg(
-        bundle_name="forwarder",
+        namespace="forwarder",
         model_name="PrismaticVelocityForwarder",
         model_path=Path(__file__).parent / Path("openPLX/ForwarderVariants.openplx"),
         signal_interface_name="signal_interface",

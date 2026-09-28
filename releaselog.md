@@ -1,6 +1,9 @@
 # Releases
 0.1.23-SNAPSHOT:
   - Fix trenching config and height scanner smoke test to use correct terrain name
+  - Breaking changes: Update to AGX 2.42.3.0 and  migrate to OpenPLX 0.30.3
+    - Remove `bundle_name` and add `namespace` in all OpenPLX configs.
+    - Refer to models and objects using the new namespace.
 
 0.1.22:
   - Support hydra for python 3.14 (use dev until hydra comes with official release)

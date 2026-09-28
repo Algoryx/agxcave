@@ -15,6 +15,7 @@ from agxcave.agxenvs.relaxation import ResetRelaxationStatus, velocity_status_fo
 from agxcave.agxenvs.relaxation_cfg import RelaxedBodyCfg
 from agxcave.agxenvs.scene.materials.material import apply_material
 from agxcave.agxenvs.utils.configclass import MISSING
+from agxcave.agxenvs.utils.openplx import get_agx_name
 
 if TYPE_CHECKING:
     from .rigid_body_cfg import (
@@ -172,7 +173,7 @@ class OpenPlxRigidBody(RigidBody):
 
         cfg = self.cfg
         openplx_load = cfg.plx_cfg.class_type(cfg.plx_cfg)
-        _, assembly = openplx_load.load()
+        result, assembly = openplx_load.load()
 
         # Make sure there is exactly one rigidbody in the model
         bodies = collect_bodies(assembly)
@@ -183,12 +184,15 @@ class OpenPlxRigidBody(RigidBody):
             )
 
         # Get the body, and indirectly make sure it has the correct name
-        qualified_body_name = f"{cfg.plx_cfg.model_name}.{cfg.body_name}"
+        try:
+            qualified_body_name = get_agx_name(result, cfg.body_name)
+        except KeyError as exception:
+            raise RuntimeError(
+                f"Rigid body {cfg.body_name!r} was not found in {cfg.plx_cfg.model_path}."
+            ) from exception
         body = assembly.getRigidBody(qualified_body_name)
         if body is None:
-            raise RuntimeError(
-                f"Rigid body {qualified_body_name!r} was not found in OpenPLX file {cfg.plx_cfg.model_path}."
-            )
+            raise RuntimeError(f"Object {qualified_body_name!r} found in {cfg.plx_cfg.model_path} is not a rigid body")
 
         return body
 

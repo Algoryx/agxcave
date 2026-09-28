@@ -3,7 +3,7 @@
 
 ## Prerequisites
 
-- AGX Dynamics >= 2.41.1
+- AGX Dynamics >= 2.42.3.0 (OpenPLX 0.30.3)
 - Python >= 3.12
 - [uv](https://github.com/astral-sh/uv), Anaconda/Miniconda, or Python venv/virtualenv
 - Git LFS (required for LFS-backed assets, such as WARA assets)
@@ -30,7 +30,7 @@ git lfs pull
 ### 1) Source AGX
 ```bash
 # Adjust the path/version to your local AGX install
-source /opt/Algoryx/AGX-2.40.1.1/setup_env.bash
+source /opt/Algoryx/AGX-2.42.3.0/setup_env.bash
 ```
 
 ### 2a) Create and activate a Python venv using uv (recommended - very fast!)

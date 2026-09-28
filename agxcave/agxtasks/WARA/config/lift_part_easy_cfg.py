@@ -77,7 +77,7 @@ class LiftPartSceneCfg(InteractiveSceneCfg):
     part_f = OpenPlxRigidBodyCfg(
         name="part_f",
         plx_cfg=OpenPLXLoadCfg(
-            bundle_name="WARA", model_path=wara_assets / "part_f.001/part_f.001.openplx", model_name="part_f_001"
+            namespace=None, model_path=wara_assets / "part_f.001/part_f.001.openplx", model_name="part_f_001"
         ),
         body_name="part_f_001",
         material_name="HardPlasticMaterial",
@@ -109,7 +109,7 @@ class LiftPartSceneCfg(InteractiveSceneCfg):
     # ----- Cameras (aspect ratio, and FOV based on SICK PLB-521/522 and RealSense D405) ------
     fixed_camera_behind = CameraSensorCfg(
         origin_type="body",
-        origin_name=f"{GOFA_12_SCHUNK_EGU_60_CFG.plx_cfg.model_name}.{GOFA_12_SCHUNK_EGU_60_CFG.reference_body_name}",
+        origin_name=GOFA_12_SCHUNK_EGU_60_CFG.plx_cfg.get_full_name(GOFA_12_SCHUNK_EGU_60_CFG.reference_body_name),
         show_in_viewer=False,
         width=SICK_CAMERA_RESOLUTION[0],
         height=SICK_CAMERA_RESOLUTION[1],
@@ -124,7 +124,7 @@ class LiftPartSceneCfg(InteractiveSceneCfg):
 
     fixed_camera_front = CameraSensorCfg(
         origin_type="body",
-        origin_name=f"{GOFA_12_SCHUNK_EGU_60_CFG.plx_cfg.model_name}.{GOFA_12_SCHUNK_EGU_60_CFG.reference_body_name}",
+        origin_name=GOFA_12_SCHUNK_EGU_60_CFG.plx_cfg.get_full_name(GOFA_12_SCHUNK_EGU_60_CFG.reference_body_name),
         show_in_viewer=False,
         width=SICK_CAMERA_RESOLUTION[0],
         height=SICK_CAMERA_RESOLUTION[1],
@@ -137,9 +137,10 @@ class LiftPartSceneCfg(InteractiveSceneCfg):
         up=(0.0272, 0.0164, 0.9995),
     )
 
+    assert GOFA_12_SCHUNK_EGU_60_CFG.ee_frame_name is not None
     wrist_mounted_camera = CameraSensorCfg(
         origin_type="observer",
-        origin_name=f"{GOFA_12_SCHUNK_EGU_60_CFG.plx_cfg.model_name}.{GOFA_12_SCHUNK_EGU_60_CFG.ee_frame_name}",
+        origin_name=GOFA_12_SCHUNK_EGU_60_CFG.plx_cfg.get_full_name(GOFA_12_SCHUNK_EGU_60_CFG.ee_frame_name),
         show_in_viewer=True,
         width=D405_CAMERA_RESOLUTION[0],
         height=D405_CAMERA_RESOLUTION[1],
@@ -311,7 +312,7 @@ class GoFaActionCfg:
 @configclass
 class LiftCommandsCfg:
     object_goal: UniformPositionCommandCfg = UniformPositionCommandCfg(
-        frame_name=(f"{GOFA_12_SCHUNK_EGU_60_CFG.plx_cfg.model_name}.{GOFA_12_SCHUNK_EGU_60_CFG.ee_frame_name}"),
+        frame_name=GOFA_12_SCHUNK_EGU_60_CFG.plx_cfg.get_full_name(GOFA_12_SCHUNK_EGU_60_CFG.ee_frame_name),
         resampling_time_range=(5.0, 5.0),
         debug_vis=True,
         reached_threshold=0.04,

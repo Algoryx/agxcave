@@ -79,7 +79,7 @@ class WaraChallengeSceneCfg(InteractiveSceneCfg):
     box_table_right = OpenPlxRigidBodyCfg(
         name="box_table_right",
         plx_cfg=OpenPLXLoadCfg(
-            bundle_name="WARA",
+            namespace=None,
             model_path=wara_assets / "box_a_001/box_a_001.openplx",
             model_name="box_a_001",
         ),
@@ -91,7 +91,7 @@ class WaraChallengeSceneCfg(InteractiveSceneCfg):
     box_table_left = OpenPlxRigidBodyCfg(
         name="box_table_left",
         plx_cfg=OpenPLXLoadCfg(
-            bundle_name="WARA",
+            namespace=None,
             model_path=wara_assets / "box_a_001/box_a_001.openplx",
             model_name="box_a_001",
         ),
@@ -107,7 +107,7 @@ class WaraChallengeSceneCfg(InteractiveSceneCfg):
     rack = OpenPlxRigidBodyCfg(
         name="rack",
         plx_cfg=OpenPLXLoadCfg(
-            bundle_name="WARA",
+            namespace=None,
             model_path=wara_assets / "rack_a/rack_a.openplx",
             model_name="rack_a",
         ),
@@ -123,7 +123,7 @@ class WaraChallengeSceneCfg(InteractiveSceneCfg):
     box_rack_middle_center = OpenPlxRigidBodyCfg(
         name="box_rack_middle_center",
         plx_cfg=OpenPLXLoadCfg(
-            bundle_name="WARA",
+            namespace=None,
             model_path=wara_assets / "box_b.001/box_b.001.openplx",
             model_name="box_b_001",
         ),
@@ -142,7 +142,7 @@ class WaraChallengeSceneCfg(InteractiveSceneCfg):
     box_rack_top_right = OpenPlxRigidBodyCfg(
         name="box_rack_top_right",
         plx_cfg=OpenPLXLoadCfg(
-            bundle_name="WARA",
+            namespace=None,
             model_path=wara_assets / "box_b.001/box_b.001.openplx",
             model_name="box_b_001",
         ),
@@ -161,7 +161,7 @@ class WaraChallengeSceneCfg(InteractiveSceneCfg):
     box_rack_top_left = OpenPlxRigidBodyCfg(
         name="box_rack_top_left",
         plx_cfg=OpenPLXLoadCfg(
-            bundle_name="WARA",
+            namespace=None,
             model_path=wara_assets / "box_b.001/box_b.001.openplx",
             model_name="box_b_001",
         ),
@@ -183,7 +183,7 @@ class WaraChallengeSceneCfg(InteractiveSceneCfg):
         object_cfg=OpenPlxRigidBodyCfg(
             name="part_b",
             plx_cfg=OpenPLXLoadCfg(
-                bundle_name="WARA",
+                namespace=None,
                 model_path=wara_assets / "part_b.002/part_b.002.openplx",
                 model_name="part_b_002",
             ),
@@ -211,7 +211,7 @@ class WaraChallengeSceneCfg(InteractiveSceneCfg):
         object_cfg=OpenPlxRigidBodyCfg(
             name="part_d",
             plx_cfg=OpenPLXLoadCfg(
-                bundle_name="WARA",
+                namespace=None,
                 model_path=wara_assets / "part_d.001/part_d.001.openplx",
                 model_name="part_d_001",
             ),
@@ -237,7 +237,7 @@ class WaraChallengeSceneCfg(InteractiveSceneCfg):
     part_c_001 = OpenPlxRigidBodyCfg(
         name="part_c_001",
         plx_cfg=OpenPLXLoadCfg(
-            bundle_name="WARA",
+            namespace=None,
             model_path=wara_assets / "part_c.001/part_c.001.openplx",
             model_name="part_c_001",
         ),
@@ -257,7 +257,7 @@ class WaraChallengeSceneCfg(InteractiveSceneCfg):
     part_a = OpenPlxRigidBodyCfg(
         name="part_a",
         plx_cfg=OpenPLXLoadCfg(
-            bundle_name="WARA", model_path=wara_assets / "part_a.004/part_a.004.openplx", model_name="part_a_004"
+            namespace=None, model_path=wara_assets / "part_a.004/part_a.004.openplx", model_name="part_a_004"
         ),
         body_name="part_a_004",
         material_name="HardPlasticMaterial",
@@ -273,7 +273,7 @@ class WaraChallengeSceneCfg(InteractiveSceneCfg):
         rigid_bodies={
             "part_b_0": OpenPlxRigidBodyCfg(
                 plx_cfg=OpenPLXLoadCfg(
-                    bundle_name="WARA",
+                    namespace=None,
                     model_path=wara_assets / "part_b.002/part_b.002.openplx",
                     model_name="part_b_002",
                 ),
@@ -283,7 +283,7 @@ class WaraChallengeSceneCfg(InteractiveSceneCfg):
             ),
             "part_b_1": OpenPlxRigidBodyCfg(
                 plx_cfg=OpenPLXLoadCfg(
-                    bundle_name="WARA",
+                    namespace=None,
                     model_path=wara_assets / "part_b.002/part_b.002.openplx",
                     model_name="part_b_002",
                 ),
@@ -293,7 +293,7 @@ class WaraChallengeSceneCfg(InteractiveSceneCfg):
             ),
             "part_b_2": OpenPlxRigidBodyCfg(
                 plx_cfg=OpenPLXLoadCfg(
-                    bundle_name="WARA",
+                    namespace=None,
                     model_path=wara_assets / "part_b.002/part_b.002.openplx",
                     model_name="part_b_002",
                 ),
@@ -448,7 +448,7 @@ class WaraChallengeSceneCfg(InteractiveSceneCfg):
     # ----- Cameras (aspect ratio, and FOV based on SICK PLB-521/522 and RealSense D405) ------
     fixed_camera_behind = CameraSensorCfg(
         origin_type="body",
-        origin_name=f"{GOFA_12_SCHUNK_EGU_60_CFG.plx_cfg.model_name}.{GOFA_12_SCHUNK_EGU_60_CFG.reference_body_name}",
+        origin_name=GOFA_12_SCHUNK_EGU_60_CFG.plx_cfg.get_full_name(GOFA_12_SCHUNK_EGU_60_CFG.reference_body_name),
         show_in_viewer=False,
         width=SICK_CAMERA_RESOLUTION[0],
         height=SICK_CAMERA_RESOLUTION[1],
@@ -463,7 +463,7 @@ class WaraChallengeSceneCfg(InteractiveSceneCfg):
 
     fixed_camera_front = CameraSensorCfg(
         origin_type="body",
-        origin_name=f"{GOFA_12_SCHUNK_EGU_60_CFG.plx_cfg.model_name}.{GOFA_12_SCHUNK_EGU_60_CFG.reference_body_name}",
+        origin_name=GOFA_12_SCHUNK_EGU_60_CFG.plx_cfg.get_full_name(GOFA_12_SCHUNK_EGU_60_CFG.reference_body_name),
         show_in_viewer=False,
         width=SICK_CAMERA_RESOLUTION[0],
         height=SICK_CAMERA_RESOLUTION[1],
@@ -476,9 +476,10 @@ class WaraChallengeSceneCfg(InteractiveSceneCfg):
         up=(0.0272, 0.0164, 0.9995),
     )
 
+    assert GOFA_12_SCHUNK_EGU_60_CFG.ee_frame_name
     wrist_mounted_camera = CameraSensorCfg(
         origin_type="observer",
-        origin_name=f"{GOFA_12_SCHUNK_EGU_60_CFG.plx_cfg.model_name}.{GOFA_12_SCHUNK_EGU_60_CFG.ee_frame_name}",
+        origin_name=GOFA_12_SCHUNK_EGU_60_CFG.plx_cfg.get_full_name(GOFA_12_SCHUNK_EGU_60_CFG.ee_frame_name),
         show_in_viewer=True,
         width=D405_CAMERA_RESOLUTION[0],
         height=D405_CAMERA_RESOLUTION[1],
@@ -630,7 +631,7 @@ class GoFaActionCfg:
 @configclass
 class LiftCommandsCfg:
     object_goal: UniformPositionCommandCfg = UniformPositionCommandCfg(
-        frame_name=(f"{GOFA_12_SCHUNK_EGU_60_CFG.plx_cfg.model_name}.{GOFA_12_SCHUNK_EGU_60_CFG.ee_frame_name}"),
+        frame_name=GOFA_12_SCHUNK_EGU_60_CFG.plx_cfg.get_full_name(GOFA_12_SCHUNK_EGU_60_CFG.ee_frame_name),
         resampling_time_range=(5.0, 5.0),
         debug_vis=True,
         reached_threshold=0.04,
