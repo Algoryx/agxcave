@@ -6,6 +6,7 @@ import agx
 
 
 AgxPose = tuple[agx.Quat, agx.Vec3]
+AgxTwist = tuple[agx.Vec3, agx.Vec3]
 
 
 def quat_from(

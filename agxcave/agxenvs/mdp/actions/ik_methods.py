@@ -1,9 +1,9 @@
 from __future__ import annotations
 
 from abc import ABC, abstractmethod
-from typing import TYPE_CHECKING, Sequence, cast
+from typing import TYPE_CHECKING, Sequence
 
-from agxcave.agxenvs.utils.agx_math import AgxPose
+from agxcave.agxenvs.utils.agx_math import AgxPose, AgxTwist
 
 if TYPE_CHECKING:
     from agxcave.agxenvs.assets.kinematic_chain import KinematicChain
@@ -11,7 +11,7 @@ if TYPE_CHECKING:
     from .ik_methods_cfg import DifferentialIKMethodCfg, PositionIKMethodCfg
 
 
-class BaseIKMethod(ABC):
+class BaseIKMethod[TargetT](ABC):
     """Common interface for methods that convert task-space targets to joint-space targets."""
 
     @abstractmethod
@@ -21,12 +21,12 @@ class BaseIKMethod(ABC):
         *,
         q_current: Sequence[float],
         current_pose: AgxPose,
-        target: AgxPose | Sequence[float],
+        target: TargetT,
     ) -> list[float] | None:
         raise NotImplementedError
 
 
-class PositionIKMethod(BaseIKMethod):
+class PositionIKMethod(BaseIKMethod[AgxPose]):
     """Compute joint positions for a target pose in the chain base frame, by solving the inverse kinematics."""
 
     def __init__(self, cfg: PositionIKMethodCfg) -> None:
@@ -38,16 +38,15 @@ class PositionIKMethod(BaseIKMethod):
         *,
         q_current: Sequence[float],
         current_pose: AgxPose,
-        target: AgxPose | Sequence[float],
+        target: AgxPose,
     ) -> list[float] | None:
-        target_pose = cast(AgxPose, target)
         return kinematic_chain.compute_joint_position_targets_ik_b(
             q_current=q_current,
-            target_pose=target_pose,
+            target_pose=target,
         )
 
 
-class PositionDifferentialIKMethod(BaseIKMethod):
+class PositionDifferentialIKMethod(BaseIKMethod[AgxPose]):
     """Compute joint positions for a target pose in the chain base frame.
 
     Uses differential kinematics to compute the joint targets.
@@ -62,19 +61,18 @@ class PositionDifferentialIKMethod(BaseIKMethod):
         *,
         q_current: Sequence[float],
         current_pose: AgxPose,
-        target: AgxPose | Sequence[float],
+        target: AgxPose,
     ) -> list[float] | None:
-        target_pose = cast(AgxPose, target)
         return kinematic_chain.compute_joint_position_targets_differential_ik_b(
             q_current=q_current,
             current_pose=current_pose,
-            target_pose=target_pose,
+            target_pose=target,
             solver=self.cfg.solver,
             damping_coefficient=self.cfg.damping_coefficient,
         )
 
 
-class VelocityDifferentialIKMethod(BaseIKMethod):
+class VelocityDifferentialIKMethod(BaseIKMethod[AgxTwist]):
     """Compute joint velocities for a target twist in the chain base frame.
 
     Uses differential kinematics to compute the joint targets.
@@ -89,12 +87,11 @@ class VelocityDifferentialIKMethod(BaseIKMethod):
         *,
         q_current: Sequence[float],
         current_pose: AgxPose,
-        target: AgxPose | Sequence[float],
+        target: AgxTwist,
     ) -> list[float] | None:
-        target_twist = cast(Sequence[float], target)
         return kinematic_chain.compute_joint_velocity_targets_differential_ik_b(
             q_current=q_current,
-            target_twist=target_twist,
+            target_twist=target,
             solver=self.cfg.solver,
             damping_coefficient=self.cfg.damping_coefficient,
         )
