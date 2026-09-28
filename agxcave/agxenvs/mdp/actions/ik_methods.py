@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 from abc import ABC, abstractmethod
-from typing import TYPE_CHECKING, Sequence
+from typing import TYPE_CHECKING, Literal, Sequence, assert_never
 
 import agx
 import numpy as np
@@ -11,20 +11,18 @@ from agxcave.agxenvs.utils.agx_math import AgxPose, AgxTwist, angle_axis_error
 if TYPE_CHECKING:
     from agxcave.agxenvs.assets.kinematic_chain import KinematicChain
 
-    from .ik_methods_cfg import (
-        BaseDifferentialIKMethodCfg,
-        BaseIKMethodCfg,
-        PositionDifferentialIKMethodCfg,
-        PositionIKMethodCfg,
-        VelocityDifferentialIKMethodCfg,
-    )
+    from .ik_methods_cfg import BaseIKMethodCfg, DifferentialIKMethodCfg
+
+
+type JacobianInverseMethod = Literal["pseudoinverse", "damped_least_squares"]
 
 
 class BaseIKMethod[TargetT](ABC):
     """Common interface for methods that convert task-space targets to joint-space targets."""
 
-    def __init__(self, cfg: BaseIKMethodCfg[TargetT], chain: KinematicChain) -> None:
+    def __init__(self, cfg: BaseIKMethodCfg, chain: KinematicChain) -> None:
         self._chain = chain
+        self.cfg = cfg
 
     @abstractmethod
     def compute_joint_targets(
@@ -36,30 +34,8 @@ class BaseIKMethod[TargetT](ABC):
         raise NotImplementedError
 
 
-class BaseDifferentialIKMethod[TargetT](BaseIKMethod[TargetT]):
-    def __init__(self, cfg: BaseDifferentialIKMethodCfg[TargetT], chain: KinematicChain) -> None:
-        super().__init__(cfg, chain)
-        self.cfg = cfg
-
-    def _compute_inverse_jacobian(
-        self,
-        jacobian: np.ndarray,
-    ) -> np.ndarray:
-        solver = self.cfg.solver
-        if solver == "pseudoinverse":
-            return np.linalg.pinv(jacobian)
-        elif solver == "damped_least_squares":
-            system = jacobian @ jacobian.T + self.cfg.damping_coefficient**2 * np.eye(6)
-            return np.linalg.solve(system, jacobian).T
-        else:
-            raise NotImplementedError
-
-
 class PositionIKMethod(BaseIKMethod[AgxPose]):
     """Compute joint positions for a target pose in the chain base frame, by solving the inverse kinematics."""
-
-    def __init__(self, cfg: PositionIKMethodCfg, chain: KinematicChain) -> None:
-        super().__init__(cfg, chain)
 
     def compute_joint_targets(
         self,
@@ -71,14 +47,13 @@ class PositionIKMethod(BaseIKMethod[AgxPose]):
         return angles
 
 
-class PositionDifferentialIKMethod(BaseDifferentialIKMethod[AgxPose]):
+class PositionDifferentialIKMethod(BaseIKMethod[AgxPose]):
     """Compute joint positions for a target pose in the chain base frame.
 
     Uses differential kinematics to compute the joint targets.
     """
 
-    def __init__(self, cfg: PositionDifferentialIKMethodCfg, chain: KinematicChain) -> None:
-        super().__init__(cfg, chain)
+    cfg: DifferentialIKMethodCfg
 
     def compute_joint_targets(
         self,
@@ -102,21 +77,20 @@ class PositionDifferentialIKMethod(BaseDifferentialIKMethod[AgxPose]):
         if J is None:
             return None
 
-        inverse_jacobian = self._compute_inverse_jacobian(J)
+        inverse_jacobian = _compute_inverse_jacobian(J, self.cfg.solver, self.cfg.damping_coefficient)
 
         delta_q = inverse_jacobian @ delta_x
         q_target = q_current + delta_q
         return list(q_target.squeeze())
 
 
-class VelocityDifferentialIKMethod(BaseDifferentialIKMethod[AgxTwist]):
+class VelocityDifferentialIKMethod(BaseIKMethod[AgxTwist]):
     """Compute joint velocities for a target twist in the chain base frame.
 
     Uses differential kinematics to compute the joint targets.
     """
 
-    def __init__(self, cfg: VelocityDifferentialIKMethodCfg, chain: KinematicChain) -> None:
-        super().__init__(cfg, chain)
+    cfg: DifferentialIKMethodCfg
 
     def compute_joint_targets(
         self,
@@ -133,13 +107,21 @@ class VelocityDifferentialIKMethod(BaseDifferentialIKMethod[AgxTwist]):
         if jacobian is None:
             return None
 
-        inverse_jacobian = self._compute_inverse_jacobian(jacobian)
+        inverse_jacobian = _compute_inverse_jacobian(jacobian, self.cfg.solver, self.cfg.damping_coefficient)
 
         q_dot_target = inverse_jacobian @ target_twist
         return q_dot_target.tolist()
 
 
-def create_ik_method[TargetT](cfg: BaseIKMethodCfg[TargetT], chain: KinematicChain) -> BaseIKMethod[TargetT]:
-    """Create an inverse-kinematics method from its configuration and chain."""
+def _compute_inverse_jacobian(
+    jacobian: np.ndarray,
+    solver: JacobianInverseMethod,
+    damping: float,
+) -> np.ndarray:
+    if solver == "pseudoinverse":
+        return np.linalg.pinv(jacobian)
+    elif solver == "damped_least_squares":
+        system = jacobian @ jacobian.T + damping**2 * np.eye(6)
+        return np.linalg.solve(system, jacobian).T
 
-    return cfg.class_type(cfg, chain)
+    assert_never(solver)

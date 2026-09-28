@@ -10,8 +10,6 @@ from agxcave.agxenvs.assets import Articulation
 from agxcave.agxenvs.managers.action_manager import ActionAcceptance, ActionTerm
 from agxcave.agxenvs.utils import agx_math
 
-from .ik_methods import create_ik_method
-
 if TYPE_CHECKING:
     from agxcave.agxenvs import ManagerBasedEnv
 
@@ -20,10 +18,10 @@ if TYPE_CHECKING:
 logger = logging.getLogger(__name__)
 
 
-class TaskSpaceAction[TargetT](ActionTerm):
+class TaskSpaceAction(ActionTerm):
     """Base class for task-space actions driven by a kinematic chain."""
 
-    cfg: actions_cfg.TaskSpaceActionCfg[TargetT]
+    cfg: actions_cfg.TaskSpaceActionCfg
     """The configuration of the action term."""
     _asset: Articulation
     """The articulation asset on which the action term is applied."""
@@ -31,7 +29,7 @@ class TaskSpaceAction[TargetT](ActionTerm):
     """The scaling factor applied to the input action."""
     ACTION_DIM: ClassVar[int]
 
-    def __init__(self, cfg: actions_cfg.TaskSpaceActionCfg[TargetT], env: ManagerBasedEnv) -> None:
+    def __init__(self, cfg: actions_cfg.TaskSpaceActionCfg, env: ManagerBasedEnv) -> None:
         super().__init__(cfg, env)
 
         asset_joints = self._asset.joint_interface.joints
@@ -41,7 +39,7 @@ class TaskSpaceAction[TargetT](ActionTerm):
         self._joints = {jname: asset_joints[jname] for jname in self._joint_names}
         self._num_joints = len(self._joints)
         self._use_relative_targets = self.cfg.use_relative_targets
-        self._ik_method = create_ik_method(self.cfg.method, self._chain)
+        self._ik_method = self.cfg.method.class_type(self.cfg.method, self._chain)
 
         # create tensors for raw and processed actions
         self._raw_actions = torch.zeros(self.action_dim, device=self.device)
@@ -135,7 +133,7 @@ class TaskSpaceAction[TargetT](ActionTerm):
             self._action_was_accepted = ActionAcceptance.ACCEPTED
 
 
-class TaskSpacePositionAction(TaskSpaceAction[agx_math.AgxPose]):
+class TaskSpacePositionAction(TaskSpaceAction):
     """Command end-effector position.
 
     The current end-effector orientation is held fixed when solving the inverse kinematics.
@@ -162,7 +160,7 @@ class TaskSpacePositionAction(TaskSpaceAction[agx_math.AgxPose]):
         self._asset.set_joint_position_target(joint_action)
 
 
-class TaskSpacePoseAction(TaskSpaceAction[agx_math.AgxPose]):
+class TaskSpacePoseAction(TaskSpaceAction):
     """Command end-effector pose.
 
     Absolute commands target a pose in the chain base frame. Relative commands
@@ -189,7 +187,7 @@ class TaskSpacePoseAction(TaskSpaceAction[agx_math.AgxPose]):
         self._asset.set_joint_position_target(joint_action)
 
 
-class TaskSpaceLinearVelocityAction(TaskSpaceAction[agx_math.AgxTwist]):
+class TaskSpaceLinearVelocityAction(TaskSpaceAction):
     """Command end-effector linear velocity [vx, vy, vz]."""
 
     cfg: actions_cfg.TaskSpaceLinearVelocityActionCfg
@@ -212,7 +210,7 @@ class TaskSpaceLinearVelocityAction(TaskSpaceAction[agx_math.AgxTwist]):
         self._asset.set_joint_velocity_target(joint_action)
 
 
-class TaskSpaceTwistAction(TaskSpaceAction[agx_math.AgxTwist]):
+class TaskSpaceTwistAction(TaskSpaceAction):
     """Command end-effector twist [vx, vy, vz, wx, wy, wz]."""
 
     cfg: actions_cfg.TaskSpaceTwistActionCfg

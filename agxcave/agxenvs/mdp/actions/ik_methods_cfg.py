@@ -1,11 +1,8 @@
-from typing import Literal
-
-from agxcave.agxenvs.utils.agx_math import AgxPose, AgxTwist
 from agxcave.agxenvs.utils.configclass import MISSING, configclass
 
 from .ik_methods import (
-    BaseDifferentialIKMethod,
     BaseIKMethod,
+    JacobianInverseMethod,
     PositionDifferentialIKMethod,
     PositionIKMethod,
     VelocityDifferentialIKMethod,
@@ -13,19 +10,19 @@ from .ik_methods import (
 
 
 @configclass
-class BaseIKMethodCfg[TargetT]:
+class BaseIKMethodCfg:
     """Base class for inverse kinematics methods."""
 
-    class_type: type[BaseIKMethod[TargetT]] = MISSING
+    class_type: type[BaseIKMethod] = MISSING
 
 
 @configclass
-class BaseDifferentialIKMethodCfg[TargetT](BaseIKMethodCfg[TargetT]):
+class DifferentialIKMethodCfg(BaseIKMethodCfg):
     """Configure Jacobian-based differential inverse kinematics."""
 
-    class_type: type[BaseDifferentialIKMethod[TargetT]] = MISSING
+    class_type: type[PositionDifferentialIKMethod | VelocityDifferentialIKMethod] = PositionDifferentialIKMethod
 
-    solver: Literal["pseudoinverse", "damped_least_squares"] = "damped_least_squares"
+    solver: JacobianInverseMethod = "damped_least_squares"
     """Method used to compute the inverse Jacobian."""
 
     damping_coefficient: float = 0.1
@@ -40,21 +37,7 @@ class BaseDifferentialIKMethodCfg[TargetT](BaseIKMethodCfg[TargetT]):
 
 
 @configclass
-class PositionIKMethodCfg(BaseIKMethodCfg[AgxPose]):
+class PositionIKMethodCfg(BaseIKMethodCfg):
     """Select full inverse kinematics for task-space control."""
 
     class_type: type[PositionIKMethod] = PositionIKMethod
-
-
-@configclass
-class PositionDifferentialIKMethodCfg(BaseDifferentialIKMethodCfg[AgxPose]):
-    """Configure differential IK for pose targets."""
-
-    class_type: type[PositionDifferentialIKMethod] = PositionDifferentialIKMethod
-
-
-@configclass
-class VelocityDifferentialIKMethodCfg(BaseDifferentialIKMethodCfg[AgxTwist]):
-    """Configure differential IK that maps an end-effector twist to joint velocities."""
-
-    class_type: type[VelocityDifferentialIKMethod] = VelocityDifferentialIKMethod

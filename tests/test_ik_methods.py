@@ -12,22 +12,21 @@ from agxcave.agxenvs.mdp.actions.ik_methods import (
     PositionDifferentialIKMethod,
     PositionIKMethod,
     VelocityDifferentialIKMethod,
-    create_ik_method,
 )
 from agxcave.agxenvs.mdp.actions.ik_methods_cfg import (
-    PositionDifferentialIKMethodCfg,
+    DifferentialIKMethodCfg,
     PositionIKMethodCfg,
-    VelocityDifferentialIKMethodCfg,
 )
 
 
-def test_ik_method_factory_constructs_method_with_chain():
+def test_ik_method_config_constructs_method_with_chain():
     class FakeChain:
         pass
 
     chain = cast(KinematicChain, FakeChain())
 
-    method = create_ik_method(PositionIKMethodCfg(), chain)
+    cfg = PositionIKMethodCfg()
+    method = cfg.class_type(cfg, chain)
 
     assert isinstance(method, PositionIKMethod)
     assert method._chain is chain
@@ -52,7 +51,7 @@ def test_position_ik_method_forwards_pose_target():
 
 
 def test_position_differential_ik_method_forwards_solver_configuration():
-    cfg = PositionDifferentialIKMethodCfg(solver="pseudoinverse", damping_coefficient=0.2)
+    cfg = DifferentialIKMethodCfg(solver="pseudoinverse", damping_coefficient=0.2)
     current_pose = (agx.Quat(), agx.Vec3())
     target_pose = (agx.Quat(), agx.Vec3(1.0, 2.0, 3.0))
     captured: dict[str, Any] = {}
@@ -76,7 +75,9 @@ def test_position_differential_ik_method_forwards_solver_configuration():
 
 
 def test_velocity_differential_ik_method_forwards_target_twist():
-    cfg = VelocityDifferentialIKMethodCfg(solver="damped_least_squares", damping_coefficient=0.3)
+    cfg = DifferentialIKMethodCfg(
+        class_type=VelocityDifferentialIKMethod, solver="damped_least_squares", damping_coefficient=0.3
+    )
     target_twist = [0.1, 0.2, 0.3, 0.4, 0.5, 0.6]
     captured: dict[str, Any] = {}
 
