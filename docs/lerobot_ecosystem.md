@@ -36,6 +36,8 @@ Training policies with the LeRobot ecosystem requires Python 3.12 or later and t
 uv sync --extra learn
 ```
 
+> **Note**: Some LeRobot policies needs specifically Python 3.12 or Python 3.13. This includes Gr00t and HIL-SERL.
+
 
 ### Hugging Face Authentication
 To access pretrained models from Hugging Face, you need to log in with a Hugging Face access token on the machine that will train or run the policy. Some models also require accepting their license terms on Hugging Face before access is granted.
@@ -44,7 +46,7 @@ huggingface-cli login
 ```
 
 ## Setting up compatible AGXCave task
-“AGXCave tasks can be recorded in LeRobot format using their observation groups. To train or run a specific policy, ensure the dataset provides the features that policy expects—typically `state`, and `images` and/or `environment_state`.”
+AGXCave tasks can be recorded in LeRobot format using their observation groups. To train or run a specific policy, ensure the dataset provides the features that policy expects. Typically this includes `state`, and `images` and/or `environment_state`.
 
 See `agxcave/agxtasks/excavator/trenching/config/trenching_vision_cfg.py` for an example of how a LeRobot-compatible task can look.
 
@@ -343,35 +345,6 @@ dataset:
         kwargs:
           sharpness: [0.5, 1.5]
 ```
-
-### Optimizer And Scheduler
-
-If `optimizer` is empty or has `type: policy`, the wrapper uses the selected
-policy's optimizer preset. Custom optimizer configs use LeRobot optimizer types:
-
-```yaml
-use_policy_training_preset: false
-
-optimizer:
-  type: adamw
-  lr: 1e-4
-  betas: [0.9, 0.95]
-  eps: 1e-8
-  weight_decay: 0.01
-  grad_clip_norm: 10.0
-
-scheduler:
-  type: cosine_decay_with_warmup
-  num_warmup_steps: 1000
-  num_decay_steps: 30000
-  peak_lr: 1e-4
-  decay_lr: 2.5e-6
-```
-
-When `use_policy_training_preset` is `true`, LeRobot may replace
-custom optimizer and scheduler settings with policy presets during validation.
-Set it to `false` when you want custom optimizer or scheduler settings to take
-effect.
 
 ### Launching training
 

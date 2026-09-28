@@ -27,11 +27,18 @@ Once AGX Dynamics and AGXCave are installed, you are ready to:
 ## 3. Run a Simulation
 A template for a WARA scene with one ABB GoFa robot in a Volvo workshop can be found in [`config/wara_task_cfg.py`](config/wara_task_cfg.py).
 
-To open it and try teleoperating the GoFa with your keyboard, run
+To open it and joint-wise teleoperate the GoFa with your keyboard, run
 ```bash
 python scripts/teleoperation_agent.py \
     --task agxcave/Wara-Challenge-Joint-Space-v0 \
     --device keyboard
+```
+
+You can also control it in task space / end effector space. To try this using a gamepad, run:
+```bash
+python scripts/teleoperation_agent.py \
+    --task agxcave/Wara-Challenge-Task-Space-v0 \
+    --device joystick
 ```
 
 ### 3a. Understand the WARA Scene Configuration
@@ -44,8 +51,9 @@ The main components are:
 * **`table`** — A static box representing the work surface.
 * **`part_a`** — A loose Volvo part that the robot can manipulate. The properties of the rigid body is defined in the [OpenPLX](https://openplx.org/) file that is referenced in the config.
 * **`<foo>_cm`**, — Define contact materials between the objects in the scene. These configurations control properties such as friction and restitution.
-* **`fixed_camera_behind`** and **`fixed_camera_front`** — Fixed RGB cameras attached relative to the robot reference body.
-* **`wrist_mounted_camera`** — An RGB camera that follows the robot's end-effector frame. Each camera's placement and resolution are configured using `CameraSensorCfg`.
+* **`fixed_camera_behind`** and **`fixed_camera_front`** — Fixed RGB cameras attached relative to the robot's reference body.
+* **`wrist_mounted_camera`** — An RGB camera that follows the robot's end-effector frame.
+Each camera's placement and resolution are configured using `CameraSensorCfg`.
 * **`scene_decorator`** — Configures visual elements such as the skybox and other scene decoration.
 
 ### 3b. Environment Configuration
