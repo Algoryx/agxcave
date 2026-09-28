@@ -20,7 +20,7 @@ class BaseIKMethodCfg:
 class DifferentialIKMethodCfg(BaseIKMethodCfg):
     """Configure Jacobian-based differential inverse kinematics."""
 
-    class_type: type[PositionDifferentialIKMethod | VelocityDifferentialIKMethod] = PositionDifferentialIKMethod
+    class_type: type[PositionDifferentialIKMethod | VelocityDifferentialIKMethod] = MISSING
 
     solver: JacobianInverseMethod = "damped_least_squares"
     """Method used to compute the inverse Jacobian."""
