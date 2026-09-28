@@ -1,7 +1,7 @@
 import math
 from collections.abc import Generator
 from dataclasses import replace
-from typing import Literal, Sequence
+from typing import Sequence
 
 import pytest
 
@@ -136,59 +136,41 @@ def test_kinematic_chain_ik_round_trip_from_current_fk_pose(panda_scene):
 
     q_current = _current_chain_q(robot)
     current_pose = chain.compute_FK_b(q_current)
-    q_solved = chain.compute_joint_position_targets_ik_b(q_current=q_current, target_pose=current_pose)
+    q_solved = chain.compute_IK_b(q_current=q_current, target_pose=current_pose)
 
     assert q_solved is not None
     assert len(q_solved) == len(q_current)
     _assert_vec_close(q_solved, q_current, tol=5e-2)
 
 
-@pytest.mark.parametrize("solver", ["pseudoinverse", "damped_least_squares"])
-def test_kinematic_chain_differential_ik_round_trip_from_current_fk_pose(
-    panda_scene,
-    solver: Literal["pseudoinverse", "damped_least_squares"],
-):
+def test_kinematic_chain_jacobian_has_one_column_per_controllable_joint(panda_scene):
     robot = panda_scene.assets["robot"]
     chain = robot.kinematic_chains["arm"]
 
     q_current = _current_chain_q(robot)
-    current_pose = chain.compute_FK_b(q=q_current)
-    q_solved = chain.compute_joint_position_targets_differential_ik_b(
-        q_current=q_current,
-        current_pose=current_pose,
-        target_pose=current_pose,
-        solver=solver,
-    )
+    jacobian = chain.compute_jacobian(q_current=q_current)
 
-    assert q_solved is not None
-    _assert_vec_close(q_solved, q_current, tol=5e-5)
+    assert jacobian is not None
+    assert jacobian.shape == (6, len(q_current))
 
 
-@pytest.mark.parametrize("solver", ["pseudoinverse", "damped_least_squares"])
-def test_kinematic_chain_velocity_differential_ik_zero_twist_returns_zero_joint_velocities(
-    panda_scene,
-    solver: Literal["pseudoinverse", "damped_least_squares"],
-):
+def test_kinematic_chain_jacobian_maps_zero_joint_velocity_to_zero_twist(panda_scene):
     robot = panda_scene.assets["robot"]
     chain = robot.kinematic_chains["arm"]
     q_current = _current_chain_q(robot)
 
-    q_dot = chain.compute_joint_velocity_targets_differential_ik_b(
-        q_current=q_current,
-        target_twist=[0.0] * 6,
-        solver=solver,
-    )
+    jacobian = chain.compute_jacobian(q_current=q_current)
 
-    assert q_dot is not None
-    _assert_vec_close(q_dot, [0.0] * len(q_current), tol=1e-8)
+    assert jacobian is not None
+    _assert_vec_close(jacobian @ ([0.0] * len(q_current)), [0.0] * 6, tol=1e-8)
 
 
-def test_kinematic_chain_velocity_differential_ik_rejects_invalid_twist_shape(panda_scene):
+def test_kinematic_chain_jacobian_maps_joint_velocity_to_six_dimensional_twist(panda_scene):
     robot = panda_scene.assets["robot"]
     chain = robot.kinematic_chains["arm"]
 
-    with pytest.raises(ValueError, match="target_twist.*6-element"):
-        chain.compute_joint_velocity_targets_differential_ik_b(
-            q_current=_current_chain_q(robot),
-            target_twist=[0.0] * 3,
-        )
+    q_current = _current_chain_q(robot)
+    jacobian = chain.compute_jacobian(q_current=q_current)
+
+    assert jacobian is not None
+    assert len(jacobian @ ([0.0] * len(q_current))) == 6

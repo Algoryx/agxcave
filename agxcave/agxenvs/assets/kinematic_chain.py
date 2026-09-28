@@ -1,12 +1,12 @@
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Literal, Sequence
+from typing import TYPE_CHECKING, Sequence
 
 import agx
 import agxModel
 import numpy as np
 
-from agxcave.agxenvs.utils.agx_math import AgxPose, angle_axis_error
+from agxcave.agxenvs.utils.agx_math import AgxPose
 
 if TYPE_CHECKING:
     from .articulation import Articulation
@@ -64,75 +64,24 @@ class KinematicChain:
         ee_world = ee_base * self.base_transform_w
         return ee_world.getRotate(), ee_world.getTranslate()
 
-    def compute_joint_position_targets_ik_b(
+    def compute_IK_b(
         self,
         *,
         q_current: Sequence[float],
         target_pose: AgxPose,
     ) -> list[float] | None:
-        """Solve inverse kinematics for a target pose in the chain base frame."""
+        """Solve inverse kinematics for a pose in the chain base frame."""
         target_matrix = agx.AffineMatrix4x4(*target_pose)
         status, angles = self._agx_chain.computeInverseKinematics(target_matrix, q_current)
         if status != agxModel.KinematicChain.SUCCESS:
             return None
         return list(angles)
 
-    def compute_joint_position_targets_differential_ik_b(
-        self,
-        *,
-        q_current: Sequence[float],
-        current_pose: AgxPose,
-        target_pose: AgxPose,
-        solver: Literal["pseudoinverse", "damped_least_squares"] = "damped_least_squares",
-        damping_coefficient: float = 0.1,
-    ) -> list[float] | None:
-        """Compute target joint positions for an end-effector pose using differential inverse kinematics.
-
-        The pose should be expressed in the the chain's base frame.
-        """
-
-        current_matrix = agx.AffineMatrix4x4(*current_pose)
-        target_matrix = agx.AffineMatrix4x4(*target_pose)
-        pose_error = angle_axis_error(current_matrix, target_matrix)
-        angular_error_base_frame = np.asarray(current_pose[0] * agx.Vec3(*pose_error[3:]))
-        delta_x = np.hstack((pose_error[:3], angular_error_base_frame))
-
-        inverse_jacobian = self._compute_inverse_jacobian(
-            q_current=q_current, solver=solver, damping_coefficient=damping_coefficient
-        )
-        if inverse_jacobian is None:
+    def compute_jacobian(self, q_current: Sequence[float]) -> np.ndarray | None:
+        status, J_flat = self._agx_chain.computeManipulatorJacobian(q_current)
+        if status != agxModel.KinematicChain.SUCCESS:
             return None
-
-        delta_q = inverse_jacobian @ delta_x
-        q_target = q_current + delta_q
-        return list(q_target.squeeze())
-
-    def compute_joint_velocity_targets_differential_ik_b(
-        self,
-        *,
-        q_current: Sequence[float],
-        target_twist: Sequence[float],
-        solver: Literal["pseudoinverse", "damped_least_squares"] = "damped_least_squares",
-        damping_coefficient: float = 0.1,
-    ) -> list[float] | None:
-        """Compute target joint velocities for a target end-effector twist using differential inverse kinematics.
-
-        The target twist should be a 6-element sequence in the chain base frame, ordered as
-        ``[vx, vy, vz, wx, wy, wz]``.
-        """
-
-        twist = np.asarray(target_twist, dtype=float)
-        if twist.shape != (6,):
-            raise ValueError(f"Expected target_twist to be a 6-element vector, got shape {twist.shape}.")
-
-        inverse_jacobian = self._compute_inverse_jacobian(
-            q_current=q_current, solver=solver, damping_coefficient=damping_coefficient
-        )
-        if inverse_jacobian is None:
-            return None
-
-        q_dot_target = inverse_jacobian @ twist
-        return q_dot_target.tolist()
+        return np.array(J_flat).reshape(6, self._agx_chain.getNumJoints())
 
     @property
     def cfg(self) -> KinematicChainCfg:
@@ -158,24 +107,6 @@ class KinematicChain:
         if len(joints) != self._agx_chain.getNumJoints():
             raise RuntimeError(f"Expected {self._agx_chain.getNumJoints()} controllable joints, got {len(joints)}.")
         return joints
-
-    def _compute_inverse_jacobian(
-        self,
-        q_current: Sequence[float],
-        *,
-        solver: Literal["pseudoinverse", "damped_least_squares"],
-        damping_coefficient: float,
-    ) -> np.ndarray | None:
-        status, J_flat = self._agx_chain.computeManipulatorJacobian(q_current)
-        if status != agxModel.KinematicChain.SUCCESS:
-            return None
-        J = np.array(J_flat).reshape(6, self._agx_chain.getNumJoints())
-
-        if solver == "pseudoinverse":
-            return np.linalg.pinv(J)
-        elif solver == "damped_least_squares":
-            system = J @ J.T + damping_coefficient**2 * np.eye(6)
-            return np.linalg.solve(system, J).T
 
 
 def _create_agx_serial_chain(

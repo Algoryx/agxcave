@@ -10,6 +10,8 @@ from agxcave.agxenvs.assets import Articulation
 from agxcave.agxenvs.managers.action_manager import ActionAcceptance, ActionTerm
 from agxcave.agxenvs.utils import agx_math
 
+from .ik_methods import create_ik_method
+
 if TYPE_CHECKING:
     from agxcave.agxenvs import ManagerBasedEnv
 
@@ -18,10 +20,10 @@ if TYPE_CHECKING:
 logger = logging.getLogger(__name__)
 
 
-class TaskSpaceAction(ActionTerm):
+class TaskSpaceAction[TargetT](ActionTerm):
     """Base class for task-space actions driven by a kinematic chain."""
 
-    cfg: actions_cfg.TaskSpaceActionCfg
+    cfg: actions_cfg.TaskSpaceActionCfg[TargetT]
     """The configuration of the action term."""
     _asset: Articulation
     """The articulation asset on which the action term is applied."""
@@ -29,7 +31,7 @@ class TaskSpaceAction(ActionTerm):
     """The scaling factor applied to the input action."""
     ACTION_DIM: ClassVar[int]
 
-    def __init__(self, cfg: actions_cfg.TaskSpaceActionCfg, env: ManagerBasedEnv) -> None:
+    def __init__(self, cfg: actions_cfg.TaskSpaceActionCfg[TargetT], env: ManagerBasedEnv) -> None:
         super().__init__(cfg, env)
 
         asset_joints = self._asset.joint_interface.joints
@@ -39,13 +41,12 @@ class TaskSpaceAction(ActionTerm):
         self._joints = {jname: asset_joints[jname] for jname in self._joint_names}
         self._num_joints = len(self._joints)
         self._use_relative_targets = self.cfg.use_relative_targets
+        self._ik_method = create_ik_method(self.cfg.method, self._chain)
 
         # create tensors for raw and processed actions
         self._raw_actions = torch.zeros(self.action_dim, device=self.device)
         self._processed_actions = torch.zeros_like(self.raw_actions)
         self._action_was_accepted = ActionAcceptance.NOT_EVALUATED
-
-        self._ik_method = self.cfg.method.class_type(self.cfg.method)
 
         if isinstance(cfg.scale, (float, int)):
             self._scale = torch.full((self.action_dim,), float(cfg.scale), device=self.device)
@@ -88,21 +89,6 @@ class TaskSpaceAction(ActionTerm):
         q = self._get_current_q()
         pose = self._chain.compute_FK_b(q=q)
         return pose
-
-    def _compute_joint_targets(
-        self,
-        *,
-        q: Sequence[float],
-        current_pose: agx_math.AgxPose,
-        target: agx_math.AgxPose | Sequence[float],
-    ) -> list[float] | None:
-        candidate = self._ik_method.compute_joint_targets(
-            kinematic_chain=self._chain,
-            q_current=q,
-            current_pose=current_pose,
-            target=target,
-        )
-        return candidate
 
     def _resolve_joint_names(self) -> tuple[str, ...]:
         prefix = f"{self._asset.model_name}."
@@ -149,7 +135,7 @@ class TaskSpaceAction(ActionTerm):
             self._action_was_accepted = ActionAcceptance.ACCEPTED
 
 
-class TaskSpacePositionAction(TaskSpaceAction):
+class TaskSpacePositionAction(TaskSpaceAction[agx_math.AgxPose]):
     """Command end-effector position.
 
     The current end-effector orientation is held fixed when solving the inverse kinematics.
@@ -164,10 +150,9 @@ class TaskSpacePositionAction(TaskSpaceAction):
         q = self._get_current_q()
         rot_current, p_current = self._chain.compute_FK_b(q=q)
         p_target = self._resolve_position_target_b(p_current)
+        target_pose = (rot_current, p_target)
 
-        candidate = self._compute_joint_targets(
-            q=q, current_pose=(rot_current, p_current), target=(rot_current, p_target)
-        )
+        candidate = self._ik_method.compute_joint_targets(q_current=q, target=target_pose)
         self._record_IK_result(candidate)
 
         new_q = q if candidate is None else candidate
@@ -177,7 +162,7 @@ class TaskSpacePositionAction(TaskSpaceAction):
         self._asset.set_joint_position_target(joint_action)
 
 
-class TaskSpacePoseAction(TaskSpaceAction):
+class TaskSpacePoseAction(TaskSpaceAction[agx_math.AgxPose]):
     """Command end-effector pose.
 
     Absolute commands target a pose in the chain base frame. Relative commands
@@ -192,10 +177,9 @@ class TaskSpacePoseAction(TaskSpaceAction):
         rot_current, p_current = self._chain.compute_FK_b(q=q)
         p_target = self._resolve_position_target_b(p_current)
         rot_target = self._resolve_rotation_target_b(rot_current)
+        target_pose = (rot_target, p_target)
 
-        candidate = self._compute_joint_targets(
-            q=q, current_pose=(rot_current, p_current), target=(rot_target, p_target)
-        )
+        candidate = self._ik_method.compute_joint_targets(q_current=q, target=target_pose)
         self._record_IK_result(candidate)
 
         new_q = q if candidate is None else candidate
@@ -205,7 +189,7 @@ class TaskSpacePoseAction(TaskSpaceAction):
         self._asset.set_joint_position_target(joint_action)
 
 
-class TaskSpaceLinearVelocityAction(TaskSpaceAction):
+class TaskSpaceLinearVelocityAction(TaskSpaceAction[agx_math.AgxTwist]):
     """Command end-effector linear velocity [vx, vy, vz]."""
 
     cfg: actions_cfg.TaskSpaceLinearVelocityActionCfg
@@ -215,10 +199,9 @@ class TaskSpaceLinearVelocityAction(TaskSpaceAction):
         q = self._get_current_q()
 
         target_linear_vel = self._processed_actions.tolist()
+        target_twist = (agx.Vec3(*target_linear_vel), agx.Vec3())
 
-        candidate = self._compute_joint_targets(
-            q=q, current_pose=(agx.Quat(), agx.Vec3()), target=target_linear_vel + [0.0, 0.0, 0.0]
-        )
+        candidate = self._ik_method.compute_joint_targets(q_current=q, target=target_twist)
         self._record_IK_result(candidate)
 
         joint_velocities = [0.0] * self._num_joints if candidate is None else candidate
@@ -229,7 +212,7 @@ class TaskSpaceLinearVelocityAction(TaskSpaceAction):
         self._asset.set_joint_velocity_target(joint_action)
 
 
-class TaskSpaceTwistAction(TaskSpaceAction):
+class TaskSpaceTwistAction(TaskSpaceAction[agx_math.AgxTwist]):
     """Command end-effector twist [vx, vy, vz, wx, wy, wz]."""
 
     cfg: actions_cfg.TaskSpaceTwistActionCfg
@@ -238,9 +221,10 @@ class TaskSpaceTwistAction(TaskSpaceAction):
     def apply_actions(self) -> None:
         q = self._get_current_q()
 
-        target_twist = self._processed_actions.tolist()
+        target = self._processed_actions.tolist()
+        target_twist = (agx.Vec3(*target[:3]), agx.Vec3(*target[3:]))
 
-        candidate = self._compute_joint_targets(q=q, current_pose=(agx.Quat(), agx.Vec3()), target=target_twist)
+        candidate = self._ik_method.compute_joint_targets(q_current=q, target=target_twist)
         self._record_IK_result(candidate)
 
         joint_velocities = [0.0] * self._num_joints if candidate is None else candidate
