@@ -19,7 +19,7 @@ import agxUtil
 from agxcave.agxenvs.managers.scene_entity_cfg import SceneEntityCfg
 from agxcave.agxenvs.assets import MeshObject
 from agxcave.agxenvs.assets import Articulation
-from agxcave.agxenvs.assets import RigidBody
+from agxcave.agxenvs.assets import RigidBody, RigidBodyCollection
 from agxcave.agxenvs.scene.materials.material import TerrainBulkPropertiesCfg
 from agxcave.agxenvs.scene.materials.contact_material_cfg import (
     ContactMaterialParametersCfg,
@@ -488,3 +488,29 @@ def update_terrain_difficulty(
     heightfield_cfg = terrain.cfg.heightfield
     if isinstance(heightfield_cfg, HeightfieldGeneratorCfg):
         heightfield_cfg.recipe.set_parameter("difficulty", env.difficulty)
+
+
+def randomize_rigid_body_mass(
+    env,
+    asset_cfg: SceneEntityCfg,
+    mass_range: tuple[float, float],
+) -> None:
+    """
+    Set a random mass on a single RigidBody, or on each body in a RigidBodyCollection.
+    """
+    asset = env.scene.assets[asset_cfg.name]
+    if asset is None:
+        raise RuntimeError(f"Asset {asset_cfg.name!r} was not found in the scene.")
+
+    if isinstance(asset, RigidBodyCollection):
+        bodies = asset.bodies.values()
+    elif isinstance(asset, RigidBody):
+        bodies = (asset.body,)
+    else:
+        raise TypeError(
+            f"Asset {asset_cfg.name!r} must be a RigidBody or RigidBodyCollection, got {type(asset).__name__}."
+        )
+
+    for body in bodies:
+        chosen_mass = random.uniform(mass_range[0], mass_range[1])
+        body.getMassProperties().setMass(chosen_mass)

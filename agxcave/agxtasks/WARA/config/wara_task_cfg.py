@@ -1,8 +1,9 @@
 from pathlib import Path
+
 from agxcave.agxenvs import ManagerBasedEnvCfg
+from agxcave.agxenvs.assets import ArticulationCfg, OpenPlxRigidBodyCfg, PileCfg, RigidBodyCollectionCfg
 from agxcave.agxenvs.assets.GoFa.gofa import GOFA_12_SCHUNK_EGU_60_CFG, GOFA_ARM_JOINTS, GOFA_DEFAULT_JOINT_POSITIONS
 from agxcave.agxenvs.assets.openplx_load_cfg import OpenPLXLoadCfg
-from agxcave.agxenvs.assets import ArticulationCfg, OpenPlxRigidBodyCfg, PileCfg, RigidBodyCollectionCfg
 from agxcave.agxenvs.assets.rigid_body_cfg import BoxRigidBodyCfg
 from agxcave.agxenvs.common import ViewerCfg
 from agxcave.agxenvs.managers import (
@@ -580,6 +581,28 @@ class EventsCfg:
                 "z": (0.055, 0.055),
             },
         },
+    )
+
+    randomize_finger_aluminium_friction = EventTermCfg(
+        func=mdp.randomize_contact_material_parameters,
+        mode="reset",
+        params={
+            "low": ContactMaterialParametersCfg(friction_coefficient=0.4),
+            "high": ContactMaterialParametersCfg(friction_coefficient=0.7),
+            "cm_cfg": SceneEntityCfg("finger_aluminium_cm"),
+        },
+    )
+
+    randomize_part_a_mass = EventTermCfg(
+        func=mdp.randomize_rigid_body_mass,
+        mode="reset",
+        params={"asset_cfg": SceneEntityCfg("part_a"), "mass_range": (0.001, 0.05)},
+    )
+
+    randomize_part_b_collection_mass = EventTermCfg(
+        func=mdp.randomize_rigid_body_mass,
+        mode="reset",
+        params={"asset_cfg": SceneEntityCfg("part_b_collection"), "mass_range": (0.05, 0.2)},
     )
 
 
