@@ -4,11 +4,11 @@ from agxcave.agxenvs.managers.action_manager import ActionTerm, ActionTermCfg
 from agxcave.agxenvs.utils.configclass import MISSING, configclass
 
 from . import binary_joint_actions, joint_actions, task_space_actions, vehicle_actions
-from .ik_methods import VelocityDifferentialIKMethod
 from .ik_methods_cfg import (
     BaseIKMethodCfg,
-    DifferentialIKMethodCfg,
+    PositionDifferentialIKMethodCfg,
     PositionIKMethodCfg,
+    VelocityDifferentialIKMethodCfg,
 )
 
 
@@ -73,7 +73,7 @@ class TaskSpaceActionCfg(ActionTermCfg):
     method: BaseIKMethodCfg = MISSING
     """Configuration for the inverse kinematics method used to compute joint targets.
 
-    Use ``PositionIKMethodCfg`` to solve full inverse kinematics, or ``DifferentialIKMethodCfg``
+    Use ``PositionIKMethodCfg`` to solve full inverse kinematics, or ``PositionDifferentialIKMethodCfg``
     to use differential inverse kinematics.
     """
 
@@ -84,7 +84,7 @@ class TaskSpacePositionActionCfg(TaskSpaceActionCfg):
 
     class_type: type[ActionTerm] = task_space_actions.TaskSpacePositionAction
     command_type = "position"
-    method: PositionIKMethodCfg | DifferentialIKMethodCfg = DifferentialIKMethodCfg()
+    method: PositionIKMethodCfg | PositionDifferentialIKMethodCfg = PositionDifferentialIKMethodCfg()
 
 
 @configclass
@@ -93,7 +93,7 @@ class TaskSpacePoseActionCfg(TaskSpaceActionCfg):
 
     class_type: type[ActionTerm] = task_space_actions.TaskSpacePoseAction
     command_type = "pose"
-    method: PositionIKMethodCfg | DifferentialIKMethodCfg = DifferentialIKMethodCfg()
+    method: PositionIKMethodCfg | PositionDifferentialIKMethodCfg = PositionDifferentialIKMethodCfg()
 
 
 @configclass
@@ -105,7 +105,7 @@ class TaskSpaceLinearVelocityActionCfg(TaskSpaceActionCfg):
 
     class_type: type[ActionTerm] = task_space_actions.TaskSpaceLinearVelocityAction
     command_type = "linear_velocity"
-    method: DifferentialIKMethodCfg = DifferentialIKMethodCfg(class_type=VelocityDifferentialIKMethod)
+    method: VelocityDifferentialIKMethodCfg = VelocityDifferentialIKMethodCfg()
 
     def __post_init__(self):
         if self.use_relative_targets:
@@ -120,7 +120,7 @@ class TaskSpaceTwistActionCfg(TaskSpaceActionCfg):
 
     class_type: type[ActionTerm] = task_space_actions.TaskSpaceTwistAction
     command_type = "twist"
-    method: DifferentialIKMethodCfg = DifferentialIKMethodCfg(class_type=VelocityDifferentialIKMethod)
+    method: VelocityDifferentialIKMethodCfg = VelocityDifferentialIKMethodCfg()
 
     def __post_init__(self):
         if self.use_relative_targets:

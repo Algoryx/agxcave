@@ -41,3 +41,17 @@ class PositionIKMethodCfg(BaseIKMethodCfg):
     """Select full inverse kinematics for task-space control."""
 
     class_type: type[PositionIKMethod] = PositionIKMethod
+
+
+@configclass
+class PositionDifferentialIKMethodCfg(DifferentialIKMethodCfg):
+    """Configure differential IK for pose targets."""
+
+    class_type: type[PositionDifferentialIKMethod] = PositionDifferentialIKMethod
+
+
+@configclass
+class VelocityDifferentialIKMethodCfg(DifferentialIKMethodCfg):
+    """Configure differential IK for twist targets."""
+
+    class_type: type[VelocityDifferentialIKMethod] = VelocityDifferentialIKMethod

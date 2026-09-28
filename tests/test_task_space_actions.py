@@ -18,7 +18,7 @@ from agxcave.agxenvs.assets.kinematic_chain_cfg import KinematicChainCfg
 from agxcave.agxenvs.common import ViewerCfg
 from agxcave.agxenvs.managers.action_manager import ActionAcceptance
 from agxcave.agxenvs.mdp.actions.actions_cfg import (
-    DifferentialIKMethodCfg,
+    PositionDifferentialIKMethodCfg,
     PositionIKMethodCfg,
     TaskSpaceLinearVelocityActionCfg,
     TaskSpacePoseActionCfg,
@@ -339,7 +339,7 @@ def test_task_space_position_action_uses_differential_ik_and_falls_back_when_it_
     use_relative_targets: bool,
     expected_p_target: list[float],
 ):
-    differential_ik_cfg = DifferentialIKMethodCfg(solver="damped_least_squares", damping_coefficient=0.02)
+    differential_ik_cfg = PositionDifferentialIKMethodCfg(solver="damped_least_squares", damping_coefficient=0.02)
     action = TaskSpacePositionAction(
         TaskSpacePositionActionCfg(
             asset_name="robot",
@@ -491,7 +491,7 @@ def test_task_space_pose_action_uses_differential_ik(
     use_relative_targets: bool,
     expected_p_target: list[float],
 ):
-    differential_ik_cfg = DifferentialIKMethodCfg(solver="damped_least_squares", damping_coefficient=0.02)
+    differential_ik_cfg = PositionDifferentialIKMethodCfg(solver="damped_least_squares", damping_coefficient=0.02)
     action = TaskSpacePoseAction(
         TaskSpacePoseActionCfg(
             asset_name="robot",
