@@ -67,7 +67,7 @@ include-package-data = true
 
 [tool.setuptools.packages.find]
 where = ["."]
-include = ["agxcave*"]
+include = ["agxcave*", "pretrained*"]
 
 [tool.setuptools.package-data]
 "agxcave" = [
@@ -83,6 +83,8 @@ include = ["agxcave*"]
     "**/*.zip",
     "**/*.pkl",
 ]
+
+"pretrained" = ["**/*"]
 
 [tool.setuptools.data-files]
 "share/agxcave/docs" = ["docs/*.md"]
