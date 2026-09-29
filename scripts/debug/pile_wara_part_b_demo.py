@@ -35,7 +35,7 @@ def build_scene() -> None:
     part_b_cfg = OpenPlxRigidBodyCfg(
         name="part_b",
         plx_cfg=OpenPLXLoadCfg(
-            bundle_name="WARA",
+            namespace=None,
             model_path=WARA_ASSETS / "part_b/part_b.openplx",
             model_name="part_b",
         ),

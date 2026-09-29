@@ -51,4 +51,5 @@ class FrankaCubeLiftEnvCfg(LiftEnvCfg):
             open_command={"panda_finger_joint1": 0.04},
             close_command={"panda_finger_joint1": 0.0},
         )
-        self.commands.object_goal.frame_name = f"{FRANKA_PANDA_CFG.plx_cfg.model_name}.{FRANKA_PANDA_CFG.ee_frame_name}"
+        assert FRANKA_PANDA_CFG.ee_frame_name is not None
+        self.commands.object_goal.frame_name = FRANKA_PANDA_CFG.plx_cfg.get_full_name(FRANKA_PANDA_CFG.ee_frame_name)

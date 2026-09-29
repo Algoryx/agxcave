@@ -74,7 +74,7 @@ def make_unitree_g1_with_hand_cfg(model_name: UnitreeG1WithHandControlModels) ->
             joint_pos=UNITREE_G1_WITH_HAND_JOINT_POSITIONS,
         ),
         plx_cfg=OpenPLXArticulationCfg(
-            bundle_name="UnitreeG1WithHand",
+            namespace="UnitreeG1WithHand",
             model_name=model_name,
             model_path=Path(__file__).parent / "openPLX_with_hand/unitree_g1_with_hand.openplx",
             signal_interface_name="rl_interface",

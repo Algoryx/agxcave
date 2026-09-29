@@ -14,6 +14,7 @@ from agxcave.agxenvs.assets import Articulation
 from agxcave.agxenvs.assets.KomatsuExcavator.komatsu_excavator import KomatsuExcavator
 from agxcave.agxenvs.managers.scene_entity_cfg import SceneEntityCfg
 from agxcave.agxenvs.utils.agx_utils import vec3_to_tensor
+from agxcave.agxenvs.utils.openplx import get_agx_name
 
 
 def rotate_vector_by_quat_xyzw(q_xyzw, v, inverse=False):
@@ -333,9 +334,12 @@ def bucket_orientation_reward(env, robot_cfg: SceneEntityCfg, joint_configs: dic
     num_joints = len(joint_configs)
 
     for joint_name, desired_value in joint_configs.items():
-        constraint_name = f"{robot.model_name}.{joint_name}"
-        c1d = env.sim.getConstraint1DOF(constraint_name)
+        try:
+            constraint_name = get_agx_name(robot.openplx_result, joint_name)
+        except KeyError:
+            continue
 
+        c1d = env.sim.getConstraint1DOF(constraint_name)
         if c1d is not None:
             current_value = torch.tensor(c1d.getAngle(), device=env.device)
 

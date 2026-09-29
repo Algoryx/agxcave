@@ -78,7 +78,7 @@ def make_gofa_with_gripper_cfg(
             tool_joint_name,
         ),
         plx_cfg=OpenPLXArticulationCfg(
-            bundle_name="gofa",
+            namespace="gofa",
             model_name=model_name,
             model_path=Path(__file__).parent / Path(f"models/gofa_{gofa_variant}_variants.openplx"),
             signal_interface_name="signal_interface",

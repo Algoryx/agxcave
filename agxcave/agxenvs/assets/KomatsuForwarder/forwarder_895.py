@@ -43,8 +43,9 @@ class Forwarder895(Articulation):
     def _initialize_impl(self):
         super()._initialize_impl()
 
+        model_path = self.cfg.plx_cfg.get_full_model_name()
         positions = ["fl", "fr", "rl", "rr"]
-        self.bogies = [WheelBogie(p, self.model_name, self._assembly) for p in positions]
+        self.bogies = [WheelBogie(p, model_path, self._assembly) for p in positions]
 
         # Transform of front_frame is a bit twisted for some reason, this is the transform needed to
         # get the observer frame straight.

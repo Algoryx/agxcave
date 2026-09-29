@@ -37,8 +37,9 @@ class GoFaCubeLiftEnvCfg(LiftEnvCfg):
             friction_model=FrictionModelCfg(),
         )
         self.scene.cube.size = (0.018, 0.018, 0.018)
-        self.commands.object_goal.frame_name = (
-            f"{GOFA_5_SCHUNK_EGPC_FINGER2_CFG.plx_cfg.model_name}.{GOFA_5_SCHUNK_EGPC_FINGER2_CFG.ee_frame_name}"
+        assert GOFA_5_SCHUNK_EGPC_FINGER2_CFG.ee_frame_name is not None
+        self.commands.object_goal.frame_name = GOFA_5_SCHUNK_EGPC_FINGER2_CFG.plx_cfg.get_full_name(
+            GOFA_5_SCHUNK_EGPC_FINGER2_CFG.ee_frame_name
         )
         self.actions.gripper_action = BinaryJointPositionActionCfg(
             asset_name="robot",

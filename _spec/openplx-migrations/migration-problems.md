@@ -1,5 +1,35 @@
 # OpenPLX Migration Problems
 
+## 2026-09-28 OpenPLX 0.30.3 Validation
+
+Environment: AGX 2.42.3.0 and OpenPLX 0.30.3.
+
+The three new migration notes' breaking model symbols are absent from the 56
+repository `.openplx` files. No model text changes were required by those
+notes. Targeted integration tests initially reported 16 failures because AGX
+object names now include the OpenPLX bundle namespace. Short model-name based
+lookups missed actuators, bodies, and forwarder bogie members.
+
+Resolved loaded object names through `LoadResult.scene().getObject(...).getName()`
+and updated task-level AGX names to include the configured bundle namespace.
+The targeted OpenPLX suite passed: 41 tests.
+
+The full suite found additional task configuration and test helper names that
+assumed the old short model prefix; those were updated. One optional excavator
+reward joint is not present in the selected model, so its existing skip behavior
+was retained. The LeRobot dataset test requires `HF_HOME` in a writable location
+under this sandbox; verification uses `/tmp/agxcave-hf-cache`. Teleoperation
+subprocess tests require `SDL_VIDEODRIVER=dummy` and `SDL_AUDIODRIVER=dummy`
+in this headless environment.
+
+Final validation:
+
+- Full `uv run pytest -q --tb=short`: 437 passed, 1 Gymnasium deprecation
+  warning (with the cache and SDL environment variables above).
+- All 21 separate WARA `.openplx` models loaded through `OpenPLXLoad` in the
+  OpenPLX 0.30.3 environment.
+- `uv run ruff check`: passed; `uv run ruff format`: one file formatted.
+
 ## 2026-08-20 Initial Validation
 
 Command:

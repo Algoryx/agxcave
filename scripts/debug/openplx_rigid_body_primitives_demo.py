@@ -36,7 +36,7 @@ def build_scene() -> None:
         cfg = OpenPlxRigidBodyCfg(
             name=name,
             plx_cfg=OpenPLXLoadCfg(
-                bundle_name="dummy_bundle",
+                namespace=None,
                 model_name=model_name,
                 model_path=OPENPLX_TEST_DATA / filename,
             ),

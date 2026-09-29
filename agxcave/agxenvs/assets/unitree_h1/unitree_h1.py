@@ -87,7 +87,7 @@ def make_unitree_h1_cfg(model_name: UnitreeH1ControlModels) -> ArticulationCfg:
             joint_pos=UNITREE_H1_JOINT_POSITIONS,
         ),
         plx_cfg=OpenPLXArticulationCfg(
-            bundle_name="UnitreeH1",
+            namespace="UnitreeH1",
             model_name=model_name,
             model_path=Path(__file__).parent / "openPLX/unitree_h1.openplx",
             signal_interface_name="rl_interface",

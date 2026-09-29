@@ -28,7 +28,7 @@ def make_franka_cfg(model_name: PandaControlModels) -> ArticulationCfg:
             "panda_finger_joint2",
         ),
         plx_cfg=OpenPLXArticulationCfg(
-            bundle_name="Panda",
+            namespace="Panda.Variants",
             model_name=model_name,
             model_path=Path(__file__).parent / Path("Panda/Variants/PandaWithTool.openplx"),
             signal_interface_name="signal_interface",

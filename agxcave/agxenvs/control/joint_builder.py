@@ -6,8 +6,9 @@ import logging
 import agx
 import agxSDK
 
-from agxcave.agxenvs.control.joint import Joint, JointType, AGXConstraints, Affine, AGXActuator
 from agxcave.agxenvs.assets.openplx_load_cfg import BundleReadMode, RoboticsReadMode
+from agxcave.agxenvs.control.joint import Joint, JointType, AGXConstraints, Affine, AGXActuator
+from agxcave.agxenvs.utils.openplx import get_agx_name
 
 if TYPE_CHECKING:
     from agxcave.agxenvs.assets import Articulation, ArticulationCfg
@@ -24,16 +25,14 @@ def build_joints(
 ) -> list[Joint]:
 
     cfg: ArticulationCfg = articulation.cfg
-    scene = articulation.openplx_result.scene()
 
     if isinstance(joint_names, str):
         joint_names = (joint_names,)
     joints: list[Joint] = []
 
     for joint_name in joint_names:
-        plx_joint_name = f"{articulation.model_name}.{joint_name}"
-
-        constraint = find_agx_constraint_from(sim, joint_name, scene, suffix=read_mode.main_suffix)
+        constraint_name = get_agx_name(articulation.openplx_result, f"{joint_name}{read_mode.main_suffix}")
+        constraint = find_constraint(sim, constraint_name)
 
         hinge = constraint.asHinge()
         prism = constraint.asPrismatic()
@@ -47,8 +46,21 @@ def build_joints(
 
         c1dof = hinge or prism
 
-        agx_actuator = find_agx_actuator(sim, plx_joint_name, suffix=read_mode.actuator_suffix)
-        range_controller = find_range(sim, plx_joint_name, suffix=read_mode.range_suffix)
+        relative_actuator_name = f"{joint_name}{read_mode.actuator_suffix}"
+        try:
+            actuator_name = get_agx_name(articulation.openplx_result, relative_actuator_name)
+        except KeyError as exception:
+            logger.warning(f"Actuator {relative_actuator_name!r} was not found in simulation: {exception}")
+            actuator_name = None
+
+        agx_actuator = find_actuator(sim, actuator_name) if actuator_name is not None else None
+
+        try:
+            range_name = get_agx_name(articulation.openplx_result, f"{joint_name}{read_mode.range_suffix}")
+        except KeyError:
+            range_name = None
+
+        range_controller = find_range(sim, range_name) if range_name is not None else None
 
         joint_scale = cfg.plx_cfg.joint_scale.get(joint_name, 1.0)
         joint_offset = cfg.plx_cfg.joint_offset.get(joint_name, 0.0)
@@ -73,36 +85,23 @@ def build_joints(
     return joints
 
 
-def find_agx_constraint_from(
+def find_constraint(
     sim: agxSDK.Simulation,
-    joint_name: str,
-    plx_scene,
-    suffix: str = ".mate",
+    constraint_name: str,
 ) -> agx.Constraint:
-    plx_constraint_name = f"{joint_name}{suffix}"
-    plx_obj = plx_scene.getObject(plx_constraint_name)
-
-    if plx_obj is None:
-        raise KeyError(f"No plx object found for {plx_constraint_name!r}")
-
-    constraint_name = plx_obj.getName()
-    constraint: agx.Constraint | None = sim.getConstraint(constraint_name)  # type: ignore
-
+    constraint: agx.Constraint | None = sim.getConstraint(constraint_name)
     if constraint is None:
-        raise KeyError(f"No constraint with name {constraint_name!r} in simulation")
-
+        raise RuntimeError(f"Object {constraint_name!r} found in simulation is not a constraint)")
     return constraint
 
 
-def find_agx_actuator(
+def find_actuator(
     sim: agxSDK.Simulation,
-    base_name: str,
-    suffix: str = ".actuator",
+    actuator_name: str,
 ) -> AGXActuator | None:
-    act_name = f"{base_name}{suffix}"
-    c1dof: agx.Constraint1DOF | None = sim.getConstraint1DOF(act_name)  # type: ignore
+    c1dof: agx.Constraint1DOF | None = sim.getConstraint1DOF(actuator_name)
     if c1dof is None:
-        logger.warning("No actuator with name %r in simulation", act_name)
+        logger.warning(f"Object {actuator_name!r} found in simulation is not an actuator)")
         return None
 
     actuator = c1dof.getMotor1D()
@@ -114,12 +113,9 @@ def find_agx_actuator(
 
 def find_range(
     sim: agxSDK.Simulation,
-    base_name: str,
-    suffix: str = ".range",
+    range_name: str,
 ) -> agx.RangeController | None:
-    range_name = f"{base_name}{suffix}"
-    c1dof: agx.Constraint1DOF | None = sim.getConstraint1DOF(range_name)  # type: ignore
-
+    c1dof: agx.Constraint1DOF | None = sim.getConstraint1DOF(range_name)
     if c1dof is None:
         return None
 
