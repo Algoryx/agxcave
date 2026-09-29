@@ -1,12 +1,15 @@
 from __future__ import annotations
 
 import math
-import numpy as np
-import agx
 
+import agx
+import numpy as np
 
 AgxPose = tuple[agx.Quat, agx.Vec3]
+"""AGX pose represented as ``(rotation, position)``."""
+
 AgxTwist = tuple[agx.Vec3, agx.Vec3]
+"""AGX twist represented as ``(linear_velocity, angular_velocity)``."""
 
 
 def quat_from(
