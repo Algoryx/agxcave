@@ -6,7 +6,7 @@ from agxcave.agxenvs.sim import SimulationCfg
 from agxcave.agxenvs.managers import RewardTermCfg
 from agxcave.agxenvs.managers import TerminationTermCfg
 from agxcave.agxenvs.managers import ObservationGroupCfg, ObservationTermCfg
-from agxcave.agxenvs.scene import InteractiveSceneCfg, ResetRelaxationCfg
+from agxcave.agxenvs.scene import InteractiveSceneCfg, ResetRelaxationCfg, SceneDecoratorCfg
 from agxcave.agxenvs.managers.scene_entity_cfg import SceneEntityCfg
 from agxcave.agxenvs import mdp
 from agxcave.agxenvs.common import ViewerCfg
@@ -25,6 +25,7 @@ from agxcave.agxenvs.terrains import DeformableTerrainCfg
 
 @configclass
 class SceneCfg(InteractiveSceneCfg):
+    scene_decorator = SceneDecoratorCfg(enable_shader_state=False)
     viewer = ViewerCfg(
         eye=(16, 3, 5),
         center=(1, 3, 2),

@@ -39,7 +39,11 @@ class LogGraspingSceneCfg(InteractiveSceneCfg):
         center=(1, 3, 2),
         up=(0, 0, 1),
     )
-    scene_decorator = SceneDecoratorCfg(actions_to_screen=True, observations_to_screen=True)
+    scene_decorator = SceneDecoratorCfg(
+        enable_shader_state=False,
+        actions_to_screen=True,
+        observations_to_screen=True,
+    )
     robot = KOMATSU_FORWARDER_CFG
     terrain = DeformableTerrainCfg(
         terrain_material="dirt_1",
