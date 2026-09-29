@@ -1,5 +1,6 @@
 import math
 from collections.abc import Generator
+from dataclasses import replace
 from typing import Sequence
 
 import pytest
@@ -7,8 +8,8 @@ import pytest
 pytest.importorskip("agx", reason="AGX Dynamics bindings are required for kinematic chain tests.")
 
 from agxcave.agxenvs.assets.articulation import Articulation
-from agxcave.agxenvs.assets.Franka.franka import FRANKA_PANDA_CFG
 from agxcave.agxenvs.assets.asset_cfg import AssetBaseCfg
+from agxcave.agxenvs.assets.Franka.franka import FRANKA_PANDA_CFG
 from agxcave.agxenvs.assets.kinematic_chain import KinematicChain
 from agxcave.agxenvs.assets.kinematic_chain_cfg import KinematicChainCfg
 from agxcave.agxenvs.scene import InteractiveScene, InteractiveSceneCfg
@@ -19,12 +20,13 @@ from agxcave.agxenvs.utils.configclass import configclass
 class _SceneCfg(InteractiveSceneCfg):
     # A chain must use its own observer frame rather than the articulation-wide
     # frame. The production Panda config retains the latter for non-chain users.
-    robot: AssetBaseCfg = FRANKA_PANDA_CFG.replace(ee_frame_name=None)
+    robot: AssetBaseCfg = replace(FRANKA_PANDA_CFG, ee_frame_name=None)
 
 
 @configclass
 class _MultiChainSceneCfg(InteractiveSceneCfg):
-    robot: AssetBaseCfg = FRANKA_PANDA_CFG.replace(
+    robot: AssetBaseCfg = replace(
+        FRANKA_PANDA_CFG,
         kinematic_chains={
             "primary": KinematicChainCfg(
                 base_body="panda_link0",
@@ -133,9 +135,42 @@ def test_kinematic_chain_ik_round_trip_from_current_fk_pose(panda_scene):
     chain = robot.kinematic_chains["arm"]
 
     q_current = _current_chain_q(robot)
-    rot_b, pos_b = chain.compute_FK_b(q_current)
-    q_solved = chain.compute_IK_b(q_current=q_current, p_target=pos_b, rot_target=rot_b)
+    current_pose = chain.compute_FK_b(q_current)
+    q_solved = chain.compute_IK_b(q_current=q_current, target_pose=current_pose)
 
     assert q_solved is not None
     assert len(q_solved) == len(q_current)
     _assert_vec_close(q_solved, q_current, tol=5e-2)
+
+
+def test_kinematic_chain_jacobian_has_one_column_per_controllable_joint(panda_scene):
+    robot = panda_scene.assets["robot"]
+    chain = robot.kinematic_chains["arm"]
+
+    q_current = _current_chain_q(robot)
+    jacobian = chain.compute_jacobian(q_current=q_current)
+
+    assert jacobian is not None
+    assert jacobian.shape == (6, len(q_current))
+
+
+def test_kinematic_chain_jacobian_maps_zero_joint_velocity_to_zero_twist(panda_scene):
+    robot = panda_scene.assets["robot"]
+    chain = robot.kinematic_chains["arm"]
+    q_current = _current_chain_q(robot)
+
+    jacobian = chain.compute_jacobian(q_current=q_current)
+
+    assert jacobian is not None
+    _assert_vec_close(jacobian @ ([0.0] * len(q_current)), [0.0] * 6, tol=1e-8)
+
+
+def test_kinematic_chain_jacobian_maps_joint_velocity_to_six_dimensional_twist(panda_scene):
+    robot = panda_scene.assets["robot"]
+    chain = robot.kinematic_chains["arm"]
+
+    q_current = _current_chain_q(robot)
+    jacobian = chain.compute_jacobian(q_current=q_current)
+
+    assert jacobian is not None
+    assert len(jacobian @ ([0.0] * len(q_current))) == 6

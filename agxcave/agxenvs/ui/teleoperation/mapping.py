@@ -116,6 +116,9 @@ class PositionActionMapping(ActionMapping):
 
         mapped_position = agx.Vec3(self._x.values[0], self._y.values[0], self._z.values[0])
 
+        if self._action.cfg.command_type in ("linear_velocity", "twist"):
+            return mapped_position
+
         if self._action.cfg.use_relative_targets:
             target_position = mapped_position
         else:
@@ -176,6 +179,9 @@ class PoseActionMapping(PositionActionMapping):
         """
 
         mapped_rotation = agx.Vec3(self._rot_x.values[0], self._rot_y.values[0], self._rot_z.values[0])
+
+        if self._action.cfg.command_type == "twist":
+            return mapped_rotation
 
         if self._action.cfg.use_relative_targets:
             target_rotation = mapped_rotation

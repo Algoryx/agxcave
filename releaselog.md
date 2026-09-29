@@ -1,6 +1,10 @@
 # Releases
 0.1.23-SNAPSHOT:
   - Fix trenching config and height scanner smoke test to use correct terrain name
+  - Breaking changes: Update inverse-kinematics APIs for task-space actions.
+    - Replace string values for `TaskSpaceActionCfg.method` with an IK-method configuration object: `PositionIKMethodCfg` for full IK, `PositionDifferentialIKMethodCfg` for position/pose differential IK, or `VelocityDifferentialIKMethodCfg` for velocity differential IK. Differential IK is now the default for position-based task-space control.
+    - Update `KinematicChain.compute_IK_b` to accept `target_pose=(rot_target, p_target)` instead of separate `p_target` and `rot_target` arguments.
+  - Add task-space velocity control with `TaskSpaceLinearVelocityAction` and `TaskSpaceTwistAction`, backed by differential IK joint-velocity targets.
 
 0.1.22:
   - Support hydra for python 3.14 (use dev until hydra comes with official release)
