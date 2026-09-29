@@ -3,7 +3,7 @@
 
 ## Prerequisites
 
-- AGX Dynamics >= 2.42.3.0 (OpenPLX 0.30.3)
+- AGX Dynamics == 2.42.3
 - Python >= 3.12
 - [uv](https://github.com/astral-sh/uv), Anaconda/Miniconda, or Python venv/virtualenv
 - Git LFS (required for LFS-backed assets, such as WARA assets)
