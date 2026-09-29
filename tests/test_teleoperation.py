@@ -453,6 +453,7 @@ def mock_manager_based_env_with_relative_task_space_action():
     @dataclass
     class MockActionCfg:
         use_relative_targets = True
+        command_type = "position"
 
     @dataclass
     class MockAction:
@@ -483,6 +484,7 @@ def mock_manager_based_env_with_absolute_task_space_action():
     class MockActionCfg:
         use_relative_targets = False
         scale = 0.5
+        command_type = "position"
 
     @dataclass
     class MockAction:

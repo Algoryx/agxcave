@@ -4,6 +4,7 @@ from typing import TYPE_CHECKING, Sequence
 
 import agx
 import agxModel
+import numpy as np
 
 from agxcave.agxenvs.utils.agx_math import AgxPose
 
@@ -67,15 +68,20 @@ class KinematicChain:
         self,
         *,
         q_current: Sequence[float],
-        p_target: agx.Vec3,
-        rot_target: agx.Quat,
+        target_pose: AgxPose,
     ) -> list[float] | None:
-        """Solve inverse kinematics for a target pose in the chain base frame."""
-        target_pose = agx.AffineMatrix4x4(rot_target, p_target)
-        status, angles = self._agx_chain.computeInverseKinematics(target_pose, q_current)
+        """Solve inverse kinematics for a pose in the chain base frame."""
+        target_matrix = agx.AffineMatrix4x4(*target_pose)
+        status, angles = self._agx_chain.computeInverseKinematics(target_matrix, q_current)
         if status != agxModel.KinematicChain.SUCCESS:
             return None
         return list(angles)
+
+    def compute_jacobian(self, q_current: Sequence[float]) -> np.ndarray | None:
+        status, J_flat = self._agx_chain.computeManipulatorJacobian(q_current)
+        if status != agxModel.KinematicChain.SUCCESS:
+            return None
+        return np.array(J_flat).reshape(6, self._agx_chain.getNumJoints())
 
     @property
     def cfg(self) -> KinematicChainCfg:
