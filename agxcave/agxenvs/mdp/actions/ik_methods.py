@@ -31,11 +31,23 @@ class BaseIKMethod[TargetT](ABC):
         q_current: Sequence[float],
         target: TargetT,
     ) -> list[float] | None:
+        """Compute joint-space targets for the given task-space target.
+
+        Args:
+            q_current: Current joint positions.
+            target: Task-space target interpreted by the concrete IK method.
+
+        Returns:
+            Joint-space targets, or ``None`` if they could not be computed.
+        """
         raise NotImplementedError
 
 
 class PositionIKMethod(BaseIKMethod[AgxPose]):
-    """Compute joint positions for a target pose in the chain base frame, by solving the inverse kinematics."""
+    """Map target end-effector poses to joint positions with AGX's Orocos-based IK solver.
+
+    Target poses are expressed in the chain base frame.
+    """
 
     def compute_joint_targets(
         self,
@@ -48,9 +60,9 @@ class PositionIKMethod(BaseIKMethod[AgxPose]):
 
 
 class PositionDifferentialIKMethod(BaseIKMethod[AgxPose]):
-    """Compute joint positions for a target pose in the chain base frame.
+    """Map target end-effector poses to joint positions using differential inverse kinematics.
 
-    Uses differential kinematics to compute the joint targets.
+    Target poses are expressed in the chain base frame.
     """
 
     cfg: DifferentialIKMethodCfg
@@ -61,10 +73,6 @@ class PositionDifferentialIKMethod(BaseIKMethod[AgxPose]):
         q_current: Sequence[float],
         target: AgxPose,
     ) -> list[float] | None:
-        """Compute target joint positions for an end-effector pose using differential inverse kinematics.
-
-        The pose should be expressed in the the chain's base frame.
-        """
         current_pose = self._chain.compute_FK_b(q_current)
 
         current_matrix = agx.AffineMatrix4x4(*current_pose)
@@ -73,11 +81,11 @@ class PositionDifferentialIKMethod(BaseIKMethod[AgxPose]):
         angular_error_base_frame = np.asarray(current_pose[0] * agx.Vec3(*pose_error[3:]))
         delta_x = np.hstack((pose_error[:3], angular_error_base_frame))
 
-        J = self._chain.compute_jacobian(q_current=q_current)
-        if J is None:
+        jacobian = self._chain.compute_jacobian(q_current=q_current)
+        if jacobian is None:
             return None
 
-        inverse_jacobian = _compute_inverse_jacobian(J, self.cfg.solver, self.cfg.damping_coefficient)
+        inverse_jacobian = _compute_inverse_jacobian(jacobian, self.cfg.solver, self.cfg.damping_coefficient)
 
         delta_q = inverse_jacobian @ delta_x
         q_target = q_current + delta_q
@@ -85,9 +93,9 @@ class PositionDifferentialIKMethod(BaseIKMethod[AgxPose]):
 
 
 class VelocityDifferentialIKMethod(BaseIKMethod[AgxTwist]):
-    """Compute joint velocities for a target twist in the chain base frame.
+    """Map target end-effector twists to joint velocities using differential inverse kinematics.
 
-    Uses differential kinematics to compute the joint targets.
+    Target twists are expressed in the chain base frame.
     """
 
     cfg: DifferentialIKMethodCfg
@@ -98,8 +106,6 @@ class VelocityDifferentialIKMethod(BaseIKMethod[AgxTwist]):
         q_current: Sequence[float],
         target: AgxTwist,
     ) -> list[float] | None:
-        """Compute target joint velocities for a target end-effector twist using differential inverse kinematics."""
-
         target_linear_velocity, target_angular_velocity = target
         target_twist = np.array([*target_linear_velocity, *target_angular_velocity], dtype=float)
 
@@ -118,6 +124,7 @@ def _compute_inverse_jacobian(
     solver: JacobianInverseMethod,
     damping: float,
 ) -> np.ndarray:
+    """Compute the Jacobian inverse using the selected method."""
     if solver == "pseudoinverse":
         return np.linalg.pinv(jacobian)
     elif solver == "damped_least_squares":

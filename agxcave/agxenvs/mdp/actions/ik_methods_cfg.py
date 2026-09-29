@@ -11,7 +11,7 @@ from .ik_methods import (
 
 @configclass
 class BaseIKMethodCfg:
-    """Base class for inverse kinematics methods."""
+    """Base configuration for inverse kinematics methods."""
 
     class_type: type[BaseIKMethod] = MISSING
 
@@ -38,20 +38,20 @@ class DifferentialIKMethodCfg(BaseIKMethodCfg):
 
 @configclass
 class PositionIKMethodCfg(BaseIKMethodCfg):
-    """Select full inverse kinematics for task-space control."""
+    """Configure AGX's Orocos-based inverse-kinematics solver for pose targets."""
 
     class_type: type[PositionIKMethod] = PositionIKMethod
 
 
 @configclass
 class PositionDifferentialIKMethodCfg(DifferentialIKMethodCfg):
-    """Configure differential IK for pose targets."""
+    """Configure differential inverse kinematics for pose targets."""
 
     class_type: type[PositionDifferentialIKMethod] = PositionDifferentialIKMethod
 
 
 @configclass
 class VelocityDifferentialIKMethodCfg(DifferentialIKMethodCfg):
-    """Configure differential IK for twist targets."""
+    """Configure differential inverse kinematics for twist targets."""
 
     class_type: type[VelocityDifferentialIKMethod] = VelocityDifferentialIKMethod
