@@ -146,6 +146,17 @@ Run headless:
 agxcave random-agent agxcave/Rock-Capturing-v0 --num-episodes 3 --headless
 ```
 
+### Play pretrained policies
+
+Pretrained policies are put in the `pretrained` directory and the path reflects which task, e.g. `pretrained/agxcave/Lift-Cube-Franka-v0/sb3/final_model.zip` is pretrained policy for the Lift-Cube-Franka-v0 task.
+
+To run it use `agxcave play`, i.e. 
+```bash
+uv run agxcave play sb3 \
+  agxcave/Lift-Cube-Franka-v0 \
+  pretrained/agxcave/Lift-Cube-Franka-v0/sb3/final_model.zip
+```bash
+
 ### Train an SB3 agent
 
 The `train` subcommand currently trains a Stable-Baselines3 PPO agent:
