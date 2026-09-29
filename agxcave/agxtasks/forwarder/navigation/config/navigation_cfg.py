@@ -35,7 +35,7 @@ class _BaseNavigationSceneCfg(InteractiveSceneCfg):
         up=(0, 0, 1),
     )
     scene_decorator = SceneDecoratorCfg(
-        enable_shader_state=False,
+        enable_shaders=False,
         actions_to_screen=True,
         observations_to_screen=True,
     )

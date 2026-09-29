@@ -17,7 +17,7 @@ WARA_ASSETS = Path(__file__).parents[2] / "agxcave/agxenvs/assets/wara_assets"
 
 def build_scene() -> None:
     """Create a floor and a bounded pile of independently loaded Wara parts."""
-    scene_decorator_cfg = SceneDecoratorCfg(enable_shader_state=True)
+    scene_decorator_cfg = SceneDecoratorCfg(enable_shaders=True)
     scene_decorator_cfg.class_type(scene_decorator_cfg)
 
     start_time = perf_counter()

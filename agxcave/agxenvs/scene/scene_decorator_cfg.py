@@ -24,7 +24,7 @@ class SceneDecoratorCfg:
     sky_box: SkyBoxCfg | None = None
 
     enable_logo: bool = False
-    enable_shader_state: bool | None = True
+    enable_shaders: bool | None = True
     enable_shadows: bool = False
     shadow_method: Literal[0, 1, 2] = 0
 

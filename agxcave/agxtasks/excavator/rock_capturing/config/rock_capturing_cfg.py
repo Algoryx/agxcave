@@ -33,7 +33,7 @@ from .contact_material_cfg import STONE_PARTICLE_CFG, STONE_TERRAIN_CFG
 
 @configclass
 class SceneCfg(InteractiveSceneCfg):
-    scene_decorator = SceneDecoratorCfg(enable_shader_state=False)
+    scene_decorator = SceneDecoratorCfg(enable_shaders=False)
     viewer = ViewerCfg(
         eye=(16, 3, 5),
         center=(1, 3, 2),
