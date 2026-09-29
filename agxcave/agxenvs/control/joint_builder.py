@@ -31,7 +31,8 @@ def build_joints(
     joints: list[Joint] = []
 
     for joint_name in joint_names:
-        constraint = find_agx_constraint_from(sim, articulation, joint_name=joint_name, suffix=read_mode.main_suffix)
+        constraint_name = get_agx_name(articulation.openplx_result, f"{joint_name}{read_mode.main_suffix}")
+        constraint = find_constraint(sim, constraint_name)
 
         hinge = constraint.asHinge()
         prism = constraint.asPrismatic()
@@ -45,8 +46,21 @@ def build_joints(
 
         c1dof = hinge or prism
 
-        agx_actuator = find_agx_actuator(sim, articulation, base_name=joint_name, suffix=read_mode.actuator_suffix)
-        range_controller = find_range(sim, articulation, base_name=joint_name, suffix=read_mode.range_suffix)
+        relative_actuator_name = f"{joint_name}{read_mode.actuator_suffix}"
+        try:
+            actuator_name = get_agx_name(articulation.openplx_result, relative_actuator_name)
+        except KeyError as exception:
+            logger.warning(f"Actuator {relative_actuator_name!r} was not found in simulation: {exception}")
+            actuator_name = None
+
+        agx_actuator = find_actuator(sim, actuator_name) if actuator_name is not None else None
+
+        try:
+            range_name = get_agx_name(articulation.openplx_result, f"{joint_name}{read_mode.range_suffix}")
+        except KeyError:
+            range_name = None
+
+        range_controller = find_range(sim, range_name) if range_name is not None else None
 
         joint_scale = cfg.plx_cfg.joint_scale.get(joint_name, 1.0)
         joint_offset = cfg.plx_cfg.joint_offset.get(joint_name, 0.0)
@@ -71,40 +85,23 @@ def build_joints(
     return joints
 
 
-def find_agx_constraint_from(
+def find_constraint(
     sim: agxSDK.Simulation,
-    articulation: Articulation,
-    joint_name: str,
-    suffix: str = ".mate",
+    constraint_name: str,
 ) -> agx.Constraint:
-    plx_name = f"{joint_name}{suffix}"
-    try:
-        constraint_name = get_agx_name(articulation.openplx_result, plx_name)
-    except KeyError as exception:
-        raise RuntimeError(f"Constraint {plx_name} was not found in simulation.") from exception
-
     constraint: agx.Constraint | None = sim.getConstraint(constraint_name)
     if constraint is None:
         raise RuntimeError(f"Object {constraint_name!r} found in simulation is not a constraint)")
     return constraint
 
 
-def find_agx_actuator(
+def find_actuator(
     sim: agxSDK.Simulation,
-    articulation: Articulation,
-    base_name: str,
-    suffix: str = ".actuator",
+    actuator_name: str,
 ) -> AGXActuator | None:
-    plx_name = f"{base_name}{suffix}"
-    try:
-        act_name = get_agx_name(articulation.openplx_result, plx_name)
-    except KeyError as exception:
-        logger.warning(f"Actuator {plx_name!r} was not found in simulation: {exception}")
-        return None
-
-    c1dof: agx.Constraint1DOF | None = sim.getConstraint1DOF(act_name)
+    c1dof: agx.Constraint1DOF | None = sim.getConstraint1DOF(actuator_name)
     if c1dof is None:
-        logger.warning(f"Object {act_name!r} found in simulation is not an actuator)")
+        logger.warning(f"Object {actuator_name!r} found in simulation is not an actuator)")
         return None
 
     actuator = c1dof.getMotor1D()
@@ -116,15 +113,8 @@ def find_agx_actuator(
 
 def find_range(
     sim: agxSDK.Simulation,
-    articulation: Articulation,
-    base_name: str,
-    suffix: str = ".range",
+    range_name: str,
 ) -> agx.RangeController | None:
-    try:
-        range_name = get_agx_name(articulation.openplx_result, f"{base_name}{suffix}")
-    except KeyError:
-        return None
-
     c1dof: agx.Constraint1DOF | None = sim.getConstraint1DOF(range_name)
     if c1dof is None:
         return None
