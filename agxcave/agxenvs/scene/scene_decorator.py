@@ -31,7 +31,8 @@ class SceneDecorator:
 
         self.sd.setBackgroundColor(agx.Vec4f(*self.cfg.background_colour))
         self.sd.setEnableLogo(self.cfg.enable_logo)
-        if self.cfg.enable_shaders is not None:
+        # Let --useShaders cmdline flag have precedence
+        if not self.sd.getEnableShaderState():
             self.sd.setEnableShaderState(self.cfg.enable_shaders)
         self.sd.setEnableShadows(self.cfg.enable_shadows)
         self.sd.setShadowMethod(self.cfg.shadow_method)
