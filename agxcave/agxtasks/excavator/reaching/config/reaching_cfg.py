@@ -11,7 +11,7 @@ from agxcave.agxtasks.excavator.mdp.actions.excavator_action_cfg import (
 from agxcave.agxenvs.mdp import UniformPositionCommandCfg
 from agxcave.agxenvs.managers.scene_entity_cfg import SceneEntityCfg
 from agxcave.agxenvs.sim import SimulationCfg
-from agxcave.agxenvs.scene import InteractiveSceneCfg, ResetRelaxationCfg
+from agxcave.agxenvs.scene import InteractiveSceneCfg, ResetRelaxationCfg, SceneDecoratorCfg
 from agxcave.agxenvs.common import ViewerCfg
 from agxcave.agxenvs.assets.KomatsuExcavator.komatsu_excavator_cfg import (
     BUCKET_TERRAIN_CFG,
@@ -30,6 +30,7 @@ from agxcave.agxtasks.excavator import mdp
 
 @configclass
 class SceneCfg(InteractiveSceneCfg):
+    scene_decorator = SceneDecoratorCfg(enable_shaders=False)
     viewer = ViewerCfg(
         eye=(16, 3, 5),
         center=(1, 3, 2),

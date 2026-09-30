@@ -24,7 +24,8 @@ class SceneDecoratorCfg:
     sky_box: SkyBoxCfg | None = None
 
     enable_logo: bool = False
-    enable_shader_state: bool | None = None
+    enable_shaders: bool = True
+    """Whether to use shaders in Simulation Renderer or not, use True with PBR materials e.g."""
     enable_shadows: bool = False
     shadow_method: Literal[0, 1, 2] = 0
 
