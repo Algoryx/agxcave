@@ -42,7 +42,9 @@ def expected_vec_normalize_path(model_path: str) -> str:
 
 
 def normalize_obs_enabled(agent_cfg: dict) -> bool:
-    """Return whether VecNormalize should be used from the SB3 agent config."""
-    if agent_cfg is None or "normalize_obs" not in agent_cfg:
-        raise KeyError("SB3 agent config must define normalize_obs.")
-    return bool(agent_cfg["normalize_obs"])
+    """Return whether VecNormalize should be used from the SB3 agent config.
+
+    ``normalize_obs`` is optional for compatibility with existing agent
+    configurations. When it is omitted, observation normalization is disabled.
+    """
+    return bool(agent_cfg and agent_cfg.get("normalize_obs", False))

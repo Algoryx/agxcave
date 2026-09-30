@@ -33,11 +33,10 @@ def test_expected_vec_normalize_path_for_checkpoint(sb3_utils_module):
         ({"normalize_obs": False}, False),
     ],
 )
-def test_normalize_obs_enabled_reads_required_config_key(sb3_utils_module, agent_cfg, expected):
+def test_normalize_obs_enabled_reads_config_key(sb3_utils_module, agent_cfg, expected):
     assert sb3_utils_module.normalize_obs_enabled(agent_cfg) is expected
 
 
 @pytest.mark.parametrize("agent_cfg", [None, {}])
-def test_normalize_obs_enabled_requires_explicit_config_key(sb3_utils_module, agent_cfg):
-    with pytest.raises(KeyError, match="normalize_obs"):
-        sb3_utils_module.normalize_obs_enabled(agent_cfg)
+def test_normalize_obs_enabled_defaults_to_false_when_omitted(sb3_utils_module, agent_cfg):
+    assert sb3_utils_module.normalize_obs_enabled(agent_cfg) is False
