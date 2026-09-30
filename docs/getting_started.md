@@ -207,7 +207,7 @@ Useful options:
 
 - `<task>`: Task to evaluate.
 - `<model-path>`: Full path to the SB3 `.zip` model file.
-- `--num_episodes`: Number of evaluation episodes.
+- `--num-episodes`: Number of evaluation episodes.
 - `--deterministic`: Use deterministic actions during evaluation.
 - `--device`: Inference device, either `cpu` or `cuda`.
 - `--video`: Record a video into the model directory.
