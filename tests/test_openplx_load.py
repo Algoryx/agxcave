@@ -19,6 +19,43 @@ from agxcave.agxenvs.sim.simulation_cfg import SimulationCfg
 OPENPLX_TEST_DATA = Path(__file__).parent / "data/openplx"
 
 
+def test_openplx_load_rejects_missing_model(application):
+    cfg = OpenPLXLoadCfg(
+        namespace=None,
+        model_name="box",
+        model_path=Path(__file__).parent / "data/openplx/cube.openplx",
+    )
+
+    with pytest.raises(RuntimeError, match="No model 'box' found"):
+        cfg.class_type(cfg).load()
+
+
+def test_openplx_load_without_namespace(application):
+    cfg = OpenPLXLoadCfg(
+        namespace=None,
+        model_name="cube",
+        model_path=Path(__file__).parent / "data/openplx/cube.openplx",
+    )
+    cfg.class_type(cfg).load()
+
+
+def test_openplx_load_with_empty_namespace(application):
+    cfg = OpenPLXLoadCfg(
+        namespace="",
+        model_name="cube",
+        model_path=Path(__file__).parent / "data/openplx/cube.openplx",
+    )
+    cfg.class_type(cfg).load()
+
+
+def test_openplx_load_rejects_incorrect_namespace(application):
+    cfg = FRANKA_PANDA_CFG.plx_cfg.copy()
+    cfg.namespace = "Panda"
+
+    with pytest.raises(ValueError, match="does not match loaded namespace"):
+        OpenPLXArticulation(cfg).load()
+
+
 def test_openplx_rigid_body_uses_configured_load_class(application):
     loads = []
 
@@ -37,7 +74,7 @@ def test_openplx_rigid_body_uses_configured_load_class(application):
             plx_cfg=OpenPLXLoadCfg(
                 class_type=RecordingOpenPLXLoad,
                 model_path=OPENPLX_TEST_DATA / "cube.openplx",
-                bundle_name="dummy_bundle",
+                namespace=None,
                 model_name="cube",
             ),
             body_name="cube_body",
@@ -77,6 +114,8 @@ def test_articulation_uses_configured_openplx_load_class():
         assert len(loads) == 1
         assert loads[0].cfg is robot.cfg.plx_cfg
         assert loads[0].load_calls == 1
-        assert robot.get_rigid_body(cfg.reference_body_name) is not None
+        assert robot.get_rigid_body(cfg.reference_body_name).getName() == cfg.plx_cfg.get_full_name(
+            cfg.reference_body_name
+        )
     finally:
         sim_ctx.close()

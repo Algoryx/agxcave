@@ -10,8 +10,7 @@ AGXCave is a Python package for AGX Dynamics-based robotics simulation and learn
 ## Plans and Specifications
 
 - When asked to create a specification, write the spec to
-  `_spec/<slug>.md` in this repo, the plan should include at least
-  Goal, Implementation Steps, Verification, Decisions.
+  `_spec/<slug>.md` in this repo.
 - When asked to plan a non-trivial change, write the plan to
   `_plan/<slug>.md` in this repo, the plan should include at least
   Goal, Implementation Steps, Verification, Decisions.

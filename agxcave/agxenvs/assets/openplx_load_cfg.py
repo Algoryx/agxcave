@@ -32,9 +32,14 @@ class OpenPLXLoadCfg:
     """Configuration for loading an OpenPLX model."""
 
     class_type: type[OpenPLXLoad] = OpenPLXLoad
-    bundle_name: str = MISSING
-    """Name of the OpenPLX bundle for the asset. This is mainly descriptive and follows
-        the bundle name defined in the corresponding ``config.openplx`` file."""
+    namespace: str | None = MISSING
+    """Namespace used for object names.
+
+    The namespace is dictated by the model's relation to the config:
+    - if no `config.openplx` exists, use `None`, or `""`.
+    - if model share directory with config.openplx, use the bundle name.
+    - if the model is in subdirectory `Bar` of bundle `Foo`, use `"Foo.Bar"`.
+    """
 
     model_name: str = MISSING
     """Name of the model to load and resolve inside the OpenPLX file."""
@@ -44,6 +49,19 @@ class OpenPLXLoadCfg:
 
     additional_bundle_paths: Sequence[Path] = ()
     """Paths to any additional custom bundle dependencies."""
+
+    def get_full_model_name(self) -> str:
+        """Returns fully qualified name of the selected OpenPLX model."""
+        namespace = self.namespace or ""
+        return f"{namespace}.{self.model_name}"
+
+    def get_full_name(self, object_path: str) -> str:
+        """Returns fully qualified name of an object in the selected model.
+
+        :param object_path: Dot-separated path relative model, e.g.,
+            `Body.B1_ObserverBase`
+        """
+        return f"{self.get_full_model_name()}.{object_path}"
 
 
 @configclass

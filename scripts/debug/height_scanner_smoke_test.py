@@ -38,7 +38,9 @@ def build_scene():
     of = simulation().getObserverFrame(base_observer_name(KOMATSU_EXCAVATOR_CFG))
     agxOSG.createVisual(of, root(), 2)
 
-    terrain_cfg = DeformableTerrainCfg(heightfield=HeightfieldGeneratorCfg(recipe=MountansInHorizonCfg()))
+    terrain_cfg = DeformableTerrainCfg(
+        name="TerrainGeometry", heightfield=HeightfieldGeneratorCfg(recipe=MountansInHorizonCfg())
+    )
     terrain = DeformableTerrain(terrain_cfg)
     terrain.reset()
 
@@ -57,7 +59,7 @@ def build_scene():
     # --------- smoke height scanner ----------------------
 
     scanner_cfg = HeightScannerCfg(
-        height_field_geometry_name="Terrain",
+        height_field_geometry_name="TerrainGeometry",
         origin_name=bucket_edge_frame_name(KOMATSU_EXCAVATOR_CFG),
         size=(1.0, 0.0),
         shape=(5, 1),

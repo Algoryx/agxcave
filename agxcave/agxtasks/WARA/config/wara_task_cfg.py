@@ -1,8 +1,9 @@
 from pathlib import Path
+
 from agxcave.agxenvs import ManagerBasedEnvCfg
+from agxcave.agxenvs.assets import ArticulationCfg, OpenPlxRigidBodyCfg, PileCfg, RigidBodyCollectionCfg
 from agxcave.agxenvs.assets.GoFa.gofa import GOFA_12_SCHUNK_EGU_60_CFG, GOFA_ARM_JOINTS, GOFA_DEFAULT_JOINT_POSITIONS
 from agxcave.agxenvs.assets.openplx_load_cfg import OpenPLXLoadCfg
-from agxcave.agxenvs.assets import ArticulationCfg, OpenPlxRigidBodyCfg, PileCfg, RigidBodyCollectionCfg
 from agxcave.agxenvs.assets.rigid_body_cfg import BoxRigidBodyCfg
 from agxcave.agxenvs.common import ViewerCfg
 from agxcave.agxenvs.managers import (
@@ -49,6 +50,10 @@ SICK_CAMERA_RESOLUTION = (309, 258)
 """Actual resolution of SICK PLB-521/522 is 8 times larger: 2472x2064."""
 SICK_CAMERA_VERTICAL_FOV = 50.46
 
+D405_CAMERA_RESOLUTION = (512, 288)
+"""Actual resolution of RealSense D405 is 2.5 times larger: 1280x720."""
+D405_CAMERA_VERTICAL_FOV = 58.0
+
 
 @configclass
 class WaraChallengeSceneCfg(InteractiveSceneCfg):
@@ -74,7 +79,7 @@ class WaraChallengeSceneCfg(InteractiveSceneCfg):
     box_table_right = OpenPlxRigidBodyCfg(
         name="box_table_right",
         plx_cfg=OpenPLXLoadCfg(
-            bundle_name="WARA",
+            namespace=None,
             model_path=wara_assets / "box_a_001/box_a_001.openplx",
             model_name="box_a_001",
         ),
@@ -86,7 +91,7 @@ class WaraChallengeSceneCfg(InteractiveSceneCfg):
     box_table_left = OpenPlxRigidBodyCfg(
         name="box_table_left",
         plx_cfg=OpenPLXLoadCfg(
-            bundle_name="WARA",
+            namespace=None,
             model_path=wara_assets / "box_a_001/box_a_001.openplx",
             model_name="box_a_001",
         ),
@@ -102,7 +107,7 @@ class WaraChallengeSceneCfg(InteractiveSceneCfg):
     rack = OpenPlxRigidBodyCfg(
         name="rack",
         plx_cfg=OpenPLXLoadCfg(
-            bundle_name="WARA",
+            namespace=None,
             model_path=wara_assets / "rack_a/rack_a.openplx",
             model_name="rack_a",
         ),
@@ -118,7 +123,7 @@ class WaraChallengeSceneCfg(InteractiveSceneCfg):
     box_rack_middle_center = OpenPlxRigidBodyCfg(
         name="box_rack_middle_center",
         plx_cfg=OpenPLXLoadCfg(
-            bundle_name="WARA",
+            namespace=None,
             model_path=wara_assets / "box_b.001/box_b.001.openplx",
             model_name="box_b_001",
         ),
@@ -137,7 +142,7 @@ class WaraChallengeSceneCfg(InteractiveSceneCfg):
     box_rack_top_right = OpenPlxRigidBodyCfg(
         name="box_rack_top_right",
         plx_cfg=OpenPLXLoadCfg(
-            bundle_name="WARA",
+            namespace=None,
             model_path=wara_assets / "box_b.001/box_b.001.openplx",
             model_name="box_b_001",
         ),
@@ -156,7 +161,7 @@ class WaraChallengeSceneCfg(InteractiveSceneCfg):
     box_rack_top_left = OpenPlxRigidBodyCfg(
         name="box_rack_top_left",
         plx_cfg=OpenPLXLoadCfg(
-            bundle_name="WARA",
+            namespace=None,
             model_path=wara_assets / "box_b.001/box_b.001.openplx",
             model_name="box_b_001",
         ),
@@ -178,7 +183,7 @@ class WaraChallengeSceneCfg(InteractiveSceneCfg):
         object_cfg=OpenPlxRigidBodyCfg(
             name="part_b",
             plx_cfg=OpenPLXLoadCfg(
-                bundle_name="WARA",
+                namespace=None,
                 model_path=wara_assets / "part_b.002/part_b.002.openplx",
                 model_name="part_b_002",
             ),
@@ -206,7 +211,7 @@ class WaraChallengeSceneCfg(InteractiveSceneCfg):
         object_cfg=OpenPlxRigidBodyCfg(
             name="part_d",
             plx_cfg=OpenPLXLoadCfg(
-                bundle_name="WARA",
+                namespace=None,
                 model_path=wara_assets / "part_d.001/part_d.001.openplx",
                 model_name="part_d_001",
             ),
@@ -232,7 +237,7 @@ class WaraChallengeSceneCfg(InteractiveSceneCfg):
     part_c_001 = OpenPlxRigidBodyCfg(
         name="part_c_001",
         plx_cfg=OpenPLXLoadCfg(
-            bundle_name="WARA",
+            namespace=None,
             model_path=wara_assets / "part_c.001/part_c.001.openplx",
             model_name="part_c_001",
         ),
@@ -252,7 +257,7 @@ class WaraChallengeSceneCfg(InteractiveSceneCfg):
     part_a = OpenPlxRigidBodyCfg(
         name="part_a",
         plx_cfg=OpenPLXLoadCfg(
-            bundle_name="WARA", model_path=wara_assets / "part_a.004/part_a.004.openplx", model_name="part_a_004"
+            namespace=None, model_path=wara_assets / "part_a.004/part_a.004.openplx", model_name="part_a_004"
         ),
         body_name="part_a_004",
         material_name="HardPlasticMaterial",
@@ -268,7 +273,7 @@ class WaraChallengeSceneCfg(InteractiveSceneCfg):
         rigid_bodies={
             "part_b_0": OpenPlxRigidBodyCfg(
                 plx_cfg=OpenPLXLoadCfg(
-                    bundle_name="WARA",
+                    namespace=None,
                     model_path=wara_assets / "part_b.002/part_b.002.openplx",
                     model_name="part_b_002",
                 ),
@@ -278,7 +283,7 @@ class WaraChallengeSceneCfg(InteractiveSceneCfg):
             ),
             "part_b_1": OpenPlxRigidBodyCfg(
                 plx_cfg=OpenPLXLoadCfg(
-                    bundle_name="WARA",
+                    namespace=None,
                     model_path=wara_assets / "part_b.002/part_b.002.openplx",
                     model_name="part_b_002",
                 ),
@@ -288,7 +293,7 @@ class WaraChallengeSceneCfg(InteractiveSceneCfg):
             ),
             "part_b_2": OpenPlxRigidBodyCfg(
                 plx_cfg=OpenPLXLoadCfg(
-                    bundle_name="WARA",
+                    namespace=None,
                     model_path=wara_assets / "part_b.002/part_b.002.openplx",
                     model_name="part_b_002",
                 ),
@@ -440,10 +445,10 @@ class WaraChallengeSceneCfg(InteractiveSceneCfg):
         friction_model=FrictionModelCfg(),
     )
 
-    # ----- Cameras (aspect ratio, and FOV based on SICK PLB-521/522) ------
+    # ----- Cameras (aspect ratio, and FOV based on SICK PLB-521/522 and RealSense D405) ------
     fixed_camera_behind = CameraSensorCfg(
         origin_type="body",
-        origin_name=f"{GOFA_12_SCHUNK_EGU_60_CFG.plx_cfg.model_name}.{GOFA_12_SCHUNK_EGU_60_CFG.reference_body_name}",
+        origin_name=GOFA_12_SCHUNK_EGU_60_CFG.plx_cfg.get_full_name(GOFA_12_SCHUNK_EGU_60_CFG.reference_body_name),
         show_in_viewer=False,
         width=SICK_CAMERA_RESOLUTION[0],
         height=SICK_CAMERA_RESOLUTION[1],
@@ -458,7 +463,7 @@ class WaraChallengeSceneCfg(InteractiveSceneCfg):
 
     fixed_camera_front = CameraSensorCfg(
         origin_type="body",
-        origin_name=f"{GOFA_12_SCHUNK_EGU_60_CFG.plx_cfg.model_name}.{GOFA_12_SCHUNK_EGU_60_CFG.reference_body_name}",
+        origin_name=GOFA_12_SCHUNK_EGU_60_CFG.plx_cfg.get_full_name(GOFA_12_SCHUNK_EGU_60_CFG.reference_body_name),
         show_in_viewer=False,
         width=SICK_CAMERA_RESOLUTION[0],
         height=SICK_CAMERA_RESOLUTION[1],
@@ -471,13 +476,14 @@ class WaraChallengeSceneCfg(InteractiveSceneCfg):
         up=(0.0272, 0.0164, 0.9995),
     )
 
+    assert GOFA_12_SCHUNK_EGU_60_CFG.ee_frame_name
     wrist_mounted_camera = CameraSensorCfg(
         origin_type="observer",
-        origin_name=f"{GOFA_12_SCHUNK_EGU_60_CFG.plx_cfg.model_name}.{GOFA_12_SCHUNK_EGU_60_CFG.ee_frame_name}",
+        origin_name=GOFA_12_SCHUNK_EGU_60_CFG.plx_cfg.get_full_name(GOFA_12_SCHUNK_EGU_60_CFG.ee_frame_name),
         show_in_viewer=True,
-        width=SICK_CAMERA_RESOLUTION[0],
-        height=SICK_CAMERA_RESOLUTION[1],
-        fovy=SICK_CAMERA_VERTICAL_FOV,
+        width=D405_CAMERA_RESOLUTION[0],
+        height=D405_CAMERA_RESOLUTION[1],
+        fovy=D405_CAMERA_VERTICAL_FOV,
         near=0.001,
         far=600.0,
         depth_camera=False,
@@ -578,6 +584,28 @@ class EventsCfg:
         },
     )
 
+    randomize_finger_aluminium_friction = EventTermCfg(
+        func=mdp.randomize_contact_material_parameters,
+        mode="reset",
+        params={
+            "low": ContactMaterialParametersCfg(friction_coefficient=0.4),
+            "high": ContactMaterialParametersCfg(friction_coefficient=0.7),
+            "cm_cfg": SceneEntityCfg("finger_aluminium_cm"),
+        },
+    )
+
+    randomize_part_a_mass = EventTermCfg(
+        func=mdp.randomize_rigid_body_mass,
+        mode="reset",
+        params={"asset_cfg": SceneEntityCfg("part_a"), "mass_range": (0.001, 0.05)},
+    )
+
+    randomize_part_b_collection_mass = EventTermCfg(
+        func=mdp.randomize_rigid_body_mass,
+        mode="reset",
+        params={"asset_cfg": SceneEntityCfg("part_b_collection"), "mass_range": (0.05, 0.2)},
+    )
+
 
 @configclass
 class TerminationsCfg:
@@ -603,7 +631,7 @@ class GoFaActionCfg:
 @configclass
 class LiftCommandsCfg:
     object_goal: UniformPositionCommandCfg = UniformPositionCommandCfg(
-        frame_name=(f"{GOFA_12_SCHUNK_EGU_60_CFG.plx_cfg.model_name}.{GOFA_12_SCHUNK_EGU_60_CFG.ee_frame_name}"),
+        frame_name=GOFA_12_SCHUNK_EGU_60_CFG.plx_cfg.get_full_name(GOFA_12_SCHUNK_EGU_60_CFG.ee_frame_name),
         resampling_time_range=(5.0, 5.0),
         debug_vis=True,
         reached_threshold=0.04,

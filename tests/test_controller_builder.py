@@ -16,7 +16,7 @@ from agxcave.agxenvs.control.controllers import (
     MimicJointControllerCfg,
 )
 from agxcave.agxenvs.assets import ArticulationCfg
-from agxcave.agxenvs.control.joint import AGXConstraints, Joint, JointType
+from agxcave.agxenvs.control.joint import AGXConstraints, Affine, Joint, JointType
 from agxcave.agxenvs.control.signals import Signals
 
 
@@ -30,7 +30,6 @@ def make_joint(name: str) -> Joint:
             main=hinge,
             actuator=hinge.getMotor1D(),
             range=hinge.getRange1D(),
-            lock=hinge.getLock1D(),
         ),
     )
 
@@ -162,6 +161,47 @@ def test_controller_builder_should_resolve_effort_command_mode(
     controllers = build_controllers([joint], signals, cfg)
 
     assert controllers[joint.name].command_mode is CommandMode.EFFORT
+
+
+def test_position_controller_should_enable_main_motor_at_velocity_limit(
+    monkeypatch: pytest.MonkeyPatch,
+):
+    joint = make_joint("joint")
+    joint.affine = Affine(scale=2.0, offset=1.0)
+    joint.control_sign = -1.0
+    signals = make_signals("joint_input", signal_type=AngleInput)
+    cfg = ArticulationCfg(controllers={joint.name: ImplicitJointControllerCfg(velocity_limit=1.0)})
+    controller = build_controllers([joint], signals, cfg)[joint.name]
+    monkeypatch.setattr(Joint, "velocity", property(lambda _joint: 1.5))
+
+    controller.set_target(position=3.0)
+
+    assert controller.compute() == 1.0
+    assert joint.constraints.main_motor.getEnable() is True
+    assert joint.constraints.main_motor.getSpeed() == -0.5
+
+
+@pytest.mark.parametrize(
+    ("target", "expected"),
+    [
+        (1.5, -1.0),
+        (-1.5, 1.0),
+    ],
+)
+def test_velocity_controller_should_clip_velocity_target_to_limit(
+    target: float,
+    expected: float,
+):
+    joint = make_joint("joint")
+    joint.control_sign = -1.0
+    signals = make_signals("joint_input", signal_type=AngularVelocity1DInput)
+    cfg = ArticulationCfg(controllers={joint.name: ImplicitJointControllerCfg(velocity_limit=1.0)})
+    controller = build_controllers([joint], signals, cfg)[joint.name]
+
+    controller.set_target(velocity=target)
+
+    assert controller.compute() == expected
+    assert controller.target.velocity == -expected
 
 
 @pytest.mark.parametrize(

@@ -1,7 +1,31 @@
 # Releases
-0.1.22-SNAPSHOT:
+0.1.24-SNAPSHOT:
   - Breaking changes: agxcave play command requires {sb3|lerobot} parameter
   - Breaking changes: agxcave play sb3 now requires explicit path to trained model instead of timestamp.
+
+0.1.23-SNAPSHOT:
+  - Fix trenching config and height scanner smoke test to use correct terrain name
+  - Breaking changes: Update inverse-kinematics APIs for task-space actions.
+    - Replace string values for `TaskSpaceActionCfg.method` with an IK-method configuration object: `PositionIKMethodCfg` for full IK, `PositionDifferentialIKMethodCfg` for position/pose differential IK, or `VelocityDifferentialIKMethodCfg` for velocity differential IK. Differential IK is now the default for position-based task-space control.
+    - Update `KinematicChain.compute_IK_b` to accept `target_pose=(rot_target, p_target)` instead of separate `p_target` and `rot_target` arguments.
+  - Add task-space velocity control with `TaskSpaceLinearVelocityAction` and `TaskSpaceTwistAction`, backed by differential IK joint-velocity targets.
+  - Breaking changes: Update to AGX 2.42.3.0 and migrate to OpenPLX 0.30.3
+    - Remove `bundle_name` and add `namespace` in all OpenPLX configs.
+    - Refer to models and objects using the new namespace.
+
+0.1.22:
+  - Support hydra for python 3.14 (use dev until hydra comes with official release)
+  - Breaking changes: Modify joystick teleoperation API
+    - Replace button and axes integers with enums
+    - Replaced use of `pygame.joystick` with `pygame._sdl2.controller` for unified device syntax, with `pygame.joystick` used as a fallback, along with a user-specified fallback input mapping.
+    - Split analog mapping into thumbstick and trigger mappings. Change some teleoperation configs to use a trigger mapping.
+  - Add optional velocity limits on the ImplicitJointController, to prevent joint speeds that exceed the limits permitted by the real machines.
+  - Remove lerobot[hilserl] for now - not supported on Windows. May be reintroduced later.
+  - Bugfix for --useShaders:
+    - Using --useShaders with terrain would make asset colors be grey
+  - Debug rendering of soil particles is turned off by default.
+  - Use SimulationView-compatible terrain geometry name.
+
 0.1.21:
   - Add `PileCfg` and `Pile` for spawning and resetting sampled rigid-body piles, including local-frame pose sampling and optional position bounds.
   - Rename the wood-log-specific `Pile` implementation to `LogPile`; retain the old import as a compatibility alias.

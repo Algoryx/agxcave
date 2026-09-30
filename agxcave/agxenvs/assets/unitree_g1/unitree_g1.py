@@ -28,7 +28,7 @@ def make_unitree_g1_cfg(model_name: UnitreeG1ControlModels) -> ArticulationCfg:
             joint_pos=UNITREE_G1_JOINT_POSITIONS,
         ),
         plx_cfg=OpenPLXArticulationCfg(
-            bundle_name="UnitreeG1",
+            namespace="UnitreeG1",
             model_name=model_name,
             model_path=Path(__file__).parent / "openPLX/unitree_g1.openplx",
             signal_interface_name="rl_interface",

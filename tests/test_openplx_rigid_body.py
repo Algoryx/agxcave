@@ -28,7 +28,7 @@ def test_openplx_rigid_body_loads_one_body_model(application, filename, model_na
             name=f"{body_name}",
             plx_cfg=OpenPLXLoadCfg(
                 model_path=OPENPLX_TEST_DATA / filename,
-                bundle_name="dummy_bundle",
+                namespace=None,
                 model_name=model_name,
             ),
             body_name=body_name,
@@ -47,7 +47,7 @@ def test_openplx_rigid_body_loads_one_body_model(application, filename, model_na
 def test_openplx_rigid_body_rejects_model_with_multiple_bodies(application):
     cfg = OpenPlxRigidBodyCfg(
         plx_cfg=OpenPLXLoadCfg(
-            model_path=OPENPLX_TEST_DATA / "two_bodies.openplx", bundle_name="dummy_bundle", model_name="two_bodies"
+            model_path=OPENPLX_TEST_DATA / "two_bodies.openplx", namespace=None, model_name="two_bodies"
         ),
         body_name="cube_body",
         material_name="TestMaterial",
@@ -61,7 +61,7 @@ def test_openplx_rigid_body_rejects_model_with_nested_additional_body(applicatio
     cfg = OpenPlxRigidBodyCfg(
         plx_cfg=OpenPLXLoadCfg(
             model_path=OPENPLX_TEST_DATA / "nested_two_bodies.openplx",
-            bundle_name="dummy_bundle",
+            namespace=None,
             model_name="nested_two_bodies",
         ),
         body_name="cube_body",
@@ -76,12 +76,12 @@ def test_openplx_rigid_body_rejects_unknown_body_name(application):
     cfg = OpenPlxRigidBodyCfg(
         plx_cfg=OpenPLXLoadCfg(
             model_path=OPENPLX_TEST_DATA / "cube.openplx",
-            bundle_name="dummy_bundle",
+            namespace=None,
             model_name="cube",
         ),
         body_name="unknown_body",
         material_name="TestMaterial",
     )
 
-    with pytest.raises(RuntimeError, match="Rigid body 'cube.unknown_body' was not found"):
+    with pytest.raises(RuntimeError, match="Rigid body 'unknown_body' was not found"):
         OpenPlxRigidBody(cfg)

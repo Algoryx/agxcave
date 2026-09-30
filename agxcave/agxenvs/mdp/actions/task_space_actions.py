@@ -1,10 +1,10 @@
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, ClassVar
+import logging
+from typing import TYPE_CHECKING, ClassVar, Sequence
 
 import agx
 import torch
-import logging
 
 from agxcave.agxenvs.assets import Articulation
 from agxcave.agxenvs.managers.action_manager import ActionAcceptance, ActionTerm
@@ -32,9 +32,6 @@ class TaskSpaceAction(ActionTerm):
     def __init__(self, cfg: actions_cfg.TaskSpaceActionCfg, env: ManagerBasedEnv) -> None:
         super().__init__(cfg, env)
 
-        if cfg.method != "ik":
-            raise NotImplementedError(f"Task-space action method {cfg.method!r} is not implemented yet.")
-
         asset_joints = self._asset.joint_interface.joints
 
         self._chain = self._asset.kinematic_chains[cfg.chain_name]
@@ -42,6 +39,7 @@ class TaskSpaceAction(ActionTerm):
         self._joints = {jname: asset_joints[jname] for jname in self._joint_names}
         self._num_joints = len(self._joints)
         self._use_relative_targets = self.cfg.use_relative_targets
+        self._ik_method = self.cfg.method.class_type(self.cfg.method, self._chain)
 
         # create tensors for raw and processed actions
         self._raw_actions = torch.zeros(self.action_dim, device=self.device)
@@ -83,16 +81,6 @@ class TaskSpaceAction(ActionTerm):
         torch.mul(self._raw_actions, self._scale, out=self._processed_actions)
         self._action_was_accepted = ActionAcceptance.NOT_EVALUATED
 
-    def _record_ik_result(self, candidate: list[float] | None) -> None:
-        if candidate is None:
-            self._action_was_accepted = ActionAcceptance.REJECTED
-            logger.debug(
-                "Action %s was rejected because no valid inverse kinematics solution was found.",
-                self._raw_actions,
-            )
-        elif self._action_was_accepted == ActionAcceptance.NOT_EVALUATED:
-            self._action_was_accepted = ActionAcceptance.ACCEPTED
-
     def get_current_pose_b(self) -> agx_math.AgxPose:
         """Get current pose in the kinematics chain base frame."""
 
@@ -101,7 +89,7 @@ class TaskSpaceAction(ActionTerm):
         return pose
 
     def _resolve_joint_names(self) -> tuple[str, ...]:
-        prefix = f"{self._asset.model_name}."
+        prefix = f"{self._asset.cfg.plx_cfg.get_full_model_name()}."
 
         chain_joint_names = tuple(joint.getName().removeprefix(prefix) for joint in self._chain.controllable_joints)
 
@@ -134,6 +122,16 @@ class TaskSpaceAction(ActionTerm):
             return delta_quat_b * current_rot_b
         return delta_quat_b
 
+    def _record_IK_result(self, candidate: Sequence[float] | None) -> None:
+        if candidate is None:
+            self._action_was_accepted = ActionAcceptance.REJECTED
+            logger.debug(
+                "Action %s was rejected because no valid inverse kinematics solution was found.",
+                self._raw_actions,
+            )
+        elif self._action_was_accepted == ActionAcceptance.NOT_EVALUATED:
+            self._action_was_accepted = ActionAcceptance.ACCEPTED
+
 
 class TaskSpacePositionAction(TaskSpaceAction):
     """Command end-effector position.
@@ -148,12 +146,17 @@ class TaskSpacePositionAction(TaskSpaceAction):
 
     def apply_actions(self) -> None:
         q = self._get_current_q()
-        ee_rot_current, ee_pos_current = self._chain.compute_FK_b(q=q)
-        position_target = self._resolve_position_target_b(ee_pos_current)
-        candidate = self._chain.compute_IK_b(q_current=q, p_target=position_target, rot_target=ee_rot_current)
-        self._record_ik_result(candidate)
-        new = candidate if candidate is not None else q
-        joint_action = {jname: self._joints[jname].affine.map(v) for jname, v in zip(self._joints, new, strict=True)}
+        rot_current, p_current = self._chain.compute_FK_b(q=q)
+        p_target = self._resolve_position_target_b(p_current)
+        target_pose = (rot_current, p_target)
+
+        candidate = self._ik_method.compute_joint_targets(q_current=q, target=target_pose)
+        self._record_IK_result(candidate)
+
+        new_q = q if candidate is None else candidate
+        joint_action = {
+            name: self._joints[name].affine.map(value) for name, value in zip(self._joints, new_q, strict=True)
+        }
         self._asset.set_joint_position_target(joint_action)
 
 
@@ -169,11 +172,62 @@ class TaskSpacePoseAction(TaskSpaceAction):
 
     def apply_actions(self) -> None:
         q = self._get_current_q()
-        ee_quat_current, ee_pos_current = self._chain.compute_FK_b(q=q)
-        position_target = self._resolve_position_target_b(ee_pos_current)
-        rot_target = self._resolve_rotation_target_b(ee_quat_current)
-        candidate = self._chain.compute_IK_b(q_current=q, p_target=position_target, rot_target=rot_target)
-        self._record_ik_result(candidate)
-        new = candidate if candidate is not None else q
-        joint_action = {jname: self._joints[jname].affine.map(v) for jname, v in zip(self._joints, new, strict=True)}
+        rot_current, p_current = self._chain.compute_FK_b(q=q)
+        p_target = self._resolve_position_target_b(p_current)
+        rot_target = self._resolve_rotation_target_b(rot_current)
+        target_pose = (rot_target, p_target)
+
+        candidate = self._ik_method.compute_joint_targets(q_current=q, target=target_pose)
+        self._record_IK_result(candidate)
+
+        new_q = q if candidate is None else candidate
+        joint_action = {
+            name: self._joints[name].affine.map(value) for name, value in zip(self._joints, new_q, strict=True)
+        }
         self._asset.set_joint_position_target(joint_action)
+
+
+class TaskSpaceLinearVelocityAction(TaskSpaceAction):
+    """Command end-effector linear velocity [vx, vy, vz]."""
+
+    cfg: actions_cfg.TaskSpaceLinearVelocityActionCfg
+    ACTION_DIM = 3
+
+    def apply_actions(self) -> None:
+        q = self._get_current_q()
+
+        target_linear_vel = self._processed_actions.tolist()
+        target_twist = (agx.Vec3(*target_linear_vel), agx.Vec3())
+
+        candidate = self._ik_method.compute_joint_targets(q_current=q, target=target_twist)
+        self._record_IK_result(candidate)
+
+        joint_velocities = [0.0] * self._num_joints if candidate is None else candidate
+        joint_action = {
+            name: self._joints[name].affine.map(value)
+            for name, value in zip(self._joints, joint_velocities, strict=True)
+        }
+        self._asset.set_joint_velocity_target(joint_action)
+
+
+class TaskSpaceTwistAction(TaskSpaceAction):
+    """Command end-effector twist [vx, vy, vz, wx, wy, wz]."""
+
+    cfg: actions_cfg.TaskSpaceTwistActionCfg
+    ACTION_DIM = 6
+
+    def apply_actions(self) -> None:
+        q = self._get_current_q()
+
+        target = self._processed_actions.tolist()
+        target_twist = (agx.Vec3(*target[:3]), agx.Vec3(*target[3:]))
+
+        candidate = self._ik_method.compute_joint_targets(q_current=q, target=target_twist)
+        self._record_IK_result(candidate)
+
+        joint_velocities = [0.0] * self._num_joints if candidate is None else candidate
+        joint_action = {
+            name: self._joints[name].affine.map(value)
+            for name, value in zip(self._joints, joint_velocities, strict=True)
+        }
+        self._asset.set_joint_velocity_target(joint_action)
