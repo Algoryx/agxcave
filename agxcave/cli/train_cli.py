@@ -139,7 +139,13 @@ def configure_parser(parser: argparse.ArgumentParser | None = None) -> argparse.
 
     parser.add_argument("task", type=str, help="Name of the task to train.")
     parser.add_argument("--num-envs", type=int, default=None, help="Number of parallel environments.")
-    parser.add_argument("--device", type=str, default="cpu", choices=["cpu", "cuda"], help="Device to run training on.")
+    parser.add_argument(
+        "--device",
+        type=str,
+        default=None,
+        choices=["cpu", "cuda"],
+        help="Device to run training on (defaults to the task configuration).",
+    )
     parser.add_argument("--headless", action="store_true", help="Run simulation in headless mode.")
     parser.add_argument(
         "--render-interval",
