@@ -57,7 +57,6 @@ class SceneCfg(InteractiveSceneCfg):
 
     # override the terrain from Excavator Scene, basically just to show it can be done.
     terrain = DeformableTerrainCfg(
-        name="TerrainGeometry",
         terrain_material="sand_1",
         render_heights=False,
         render_compaction=True,
