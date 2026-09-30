@@ -1,5 +1,5 @@
 # Releases
-0.1.23-SNAPSHOT:
+0.1.23:
   - Updated to use AGX 2.42.3.0 with OpenPLX 0.30.3
     - The Franka Panda visual artifacts are fixed!
     - Breaking changes:
