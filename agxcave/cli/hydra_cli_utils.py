@@ -26,6 +26,14 @@ def add_hydra_args(parser: argparse.ArgumentParser) -> argparse.ArgumentParser:
         action="store_true",
         help="Enable Hydra multirun (-m) when using a config file.",
     )
+    parser.add_argument(
+        "--hydra-override",
+        dest="hydra_overrides",
+        action="append",
+        default=[],
+        metavar="KEY=VALUE",
+        help="Apply a Hydra override. Repeat the option for multiple overrides.",
+    )
     return parser
 
 
@@ -61,5 +69,7 @@ def build_hydra_argv(args_namespace) -> list[str]:
 
     if getattr(args_namespace, "hydra_multirun", False):
         resolved_hydra_args.append("-m")
+
+    resolved_hydra_args.extend(getattr(args_namespace, "hydra_overrides", []))
 
     return resolved_hydra_args

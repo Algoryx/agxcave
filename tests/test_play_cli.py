@@ -9,9 +9,11 @@ import yaml
 from stable_baselines3.common.vec_env import DummyVecEnv
 
 from agxcave.cli import train_cli
+from agxcave.cli.hydra_cli_utils import build_hydra_argv
 from agxcave.cli.play.play_cli import configure_parser
 from agxcave.cli.play import play_sb3_cli
 from agxcave.cli.play.play_sb3_cli import (
+    _apply_play_hydra_overrides,
     _build_vec_normalized_env,
     _load_play_agent_cfg,
     _load_play_env_cfg,
@@ -53,6 +55,22 @@ def test_play_accepts_hydra_configuration_selection():
     )
 
     assert args.hydra_config == "conf/play"
+
+
+def test_play_accepts_and_forwards_hydra_overrides():
+    args = configure_parser(argparse.ArgumentParser()).parse_args(
+        [
+            "sb3",
+            "agxcave/Task-v0",
+            "run-001",
+            "--hydra-override",
+            "env.sim.render_interval=4",
+            "--hydra-override",
+            "agent.normalize_obs=false",
+        ]
+    )
+
+    assert build_hydra_argv(args) == ["env.sim.render_interval=4", "agent.normalize_obs=false"]
 
 
 def test_franka_sb3_config_can_be_loaded_without_saferl():
@@ -135,8 +153,10 @@ class _RestorableEnvCfg:
         self.sim = SimpleNamespace(headless=headless)
 
     def from_dict(self, data):
-        self.marker = data["marker"]
-        self.sim.headless = data["sim"]["headless"]
+        if "marker" in data:
+            self.marker = data["marker"]
+        if "sim" in data and "headless" in data["sim"]:
+            self.sim.headless = data["sim"]["headless"]
 
 
 class _PathRestorableEnvCfg:
@@ -212,6 +232,33 @@ def test_play_falls_back_to_registered_environment_config_without_saved_env_conf
     assert "Using registered task environment config for agxcave/Task-v0" in capsys.readouterr().out
 
 
+def test_play_hydra_overrides_take_precedence_over_saved_environment_config(tmp_path):
+    model_path = tmp_path / "final_model.zip"
+    with open(tmp_path / "env.yaml", "w", encoding="utf-8") as handle:
+        yaml.safe_dump({"marker": "saved", "sim": {"headless": True}}, handle)
+    env_cfg = _RestorableEnvCfg()
+
+    _load_play_env_cfg(str(model_path), env_cfg, "agxcave/Task-v0")
+    _, agent_cfg = _apply_play_hydra_overrides(
+        env_cfg,
+        {"normalize_obs": True},
+        ["env.sim.headless=false", "agent.normalize_obs=false"],
+    )
+
+    assert env_cfg.marker == "saved"
+    assert not env_cfg.sim.headless
+    assert agent_cfg == {"normalize_obs": False}
+
+
+def test_play_rejects_hydra_overrides_outside_supported_namespaces():
+    with pytest.raises(ValueError, match="must target 'env.', 'agent.', or 'hydra.'"):
+        _apply_play_hydra_overrides(
+            _RestorableEnvCfg(),
+            {"normalize_obs": False},
+            ["other.value=1"],
+        )
+
+
 class _FinishedPlayEnv:
     def __init__(self):
         self.closed = False
@@ -278,6 +325,7 @@ def test_play_loads_vec_normalize_only_when_configured(monkeypatch, tmp_path, no
         num_episodes=1,
         device="cpu",
         deterministic=True,
+        hydra_overrides=[],
     )
 
     play_sb3_cli._run_play(env_cfg, {"normalize_obs": normalize_obs}, args_cli)
@@ -319,6 +367,7 @@ def test_play_passes_saved_environment_config_to_gym_before_playback_overrides(m
         num_episodes=1,
         device="cpu",
         deterministic=True,
+        hydra_overrides=[],
     )
     env_cfg = _RestorableEnvCfg()
 

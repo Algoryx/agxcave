@@ -1,5 +1,30 @@
 # Decision log for AGXCave
 
+## Play env.yaml
+
+Decision: Use saved env.yaml when playing trained policy.
+
+Decision: Allow hydra overrides for both train and play command.
+
+### Reasoning
+
+Playing the policy with the saved env.yaml makes sure everything is configured the same way as in training. It's also needed when using --hydra-multirun because each run may have a different env.yaml.
+
+Hydra overrides can still be usable for the play command, for example to test the policy in environments that were not used in training.
+
+### Pros
+
+- Pretrained policies will still work if config is changed.
+
+### Cons
+
+- Some breaking changes might make the saved env.yaml no longer compatible, for example OpenPLX breaking changes.
+
+### Alternatives
+
+- Always use current config for play command.
+- Only use hydra overrides for train command.
+
 ## Consistent command line interface (2026-09-22)
 
 Decision: Use explicit framework subcommands, such as `sb3` and `lerobot`, for common workflows, including playback and training.

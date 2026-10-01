@@ -12,6 +12,7 @@ import warnings
 import gymnasium as gym
 import numpy as np
 import yaml
+from omegaconf import OmegaConf
 from stable_baselines3 import PPO
 from stable_baselines3.common.vec_env import DummyVecEnv, VecNormalize, VecEnvWrapper
 
@@ -141,6 +142,43 @@ def _load_play_env_cfg(model_path: str, registered_env_cfg, task: str):
     return registered_env_cfg
 
 
+def _apply_play_hydra_overrides(env_cfg, agent_cfg: dict, hydra_overrides: list[str]):
+    """Apply playback overrides after loading a saved run configuration.
+
+    Hydra applies overrides to the registered task configuration before playback
+    restores ``env.yaml`` and ``agent.yaml``. Reapply application overrides here
+    so explicitly supplied values take precedence over the saved snapshot.
+    """
+    env_overrides = []
+    agent_overrides = []
+    unsupported_overrides = []
+
+    for override in hydra_overrides:
+        if override.startswith("env."):
+            env_overrides.append(override.removeprefix("env."))
+        elif override.startswith("agent."):
+            agent_overrides.append(override.removeprefix("agent."))
+        elif not override.startswith("hydra."):
+            unsupported_overrides.append(override)
+
+    if unsupported_overrides:
+        overrides = ", ".join(unsupported_overrides)
+        raise ValueError(f"Playback Hydra overrides must target 'env.', 'agent.', or 'hydra.'; received: {overrides}")
+
+    if env_overrides:
+        env_override_cfg = OmegaConf.from_dotlist(env_overrides)
+        env_override_dict = OmegaConf.to_container(env_override_cfg, resolve=True)
+        env_cfg.from_dict(replace_strings_with_slices(env_override_dict))
+
+    if agent_overrides:
+        agent_override_cfg = OmegaConf.from_dotlist(agent_overrides)
+        agent_cfg = OmegaConf.to_container(
+            OmegaConf.merge(OmegaConf.create(agent_cfg), agent_override_cfg), resolve=True
+        )
+
+    return env_cfg, agent_cfg
+
+
 def _required_vec_normalize_path(model_path: str) -> str:
     vec_normalize_path = expected_vec_normalize_path(model_path)
     if not os.path.isfile(vec_normalize_path):
@@ -197,6 +235,7 @@ def _run_play(env_cfg, agent_cfg, args_cli):
     checkpoint_path = _resolve_model_path(args_cli.model_path)
     env_cfg = _load_play_env_cfg(checkpoint_path, env_cfg, args_cli.task)
     agent_cfg = _load_play_agent_cfg(checkpoint_path, agent_cfg, args_cli.task)
+    env_cfg, agent_cfg = _apply_play_hydra_overrides(env_cfg, agent_cfg, args_cli.hydra_overrides)
 
     # override env_cfg to always create a window and use reasonable render_interval.
     env_cfg.sim.headless = False

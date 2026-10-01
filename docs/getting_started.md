@@ -240,8 +240,19 @@ agxcave train \
   --hydra-config-name rock_capture
 ```
 
-For a model directory containing `env.yaml`, that saved environment configuration takes precedence over the selected
-Hydra environment values; Hydra selection remains useful for legacy model directories and task defaults.
+For a model directory containing `env.yaml`, that saved environment configuration takes precedence over selected Hydra
+configuration values. Explicit `--hydra-override` values are applied afterwards, so they can safely modify a saved
+run for playback:
+
+```bash
+agxcave play sb3 \
+  agxcave/Rock-Capturing-v0 \
+  logs/sb3/rock_capturing_sb3/<run>/final_model.zip \
+  --hydra-override env.sim.render_interval=4
+```
+
+Repeat `--hydra-override` for multiple values. Playback overrides must use the `env.` or `agent.` namespace; for
+example, `--hydra-override agent.normalize_obs=false`. Hydra's own `hydra.*` overrides are also forwarded normally.
 
 Available Hydra-related options:
 
@@ -249,6 +260,7 @@ Available Hydra-related options:
 - `--hydra-config-path`: Config directory.
 - `--hydra-config-name`: Config file name.
 - `--hydra-multirun`: Enable Hydra multirun mode.
+- `--hydra-override KEY=VALUE`: Apply a Hydra override; repeat for multiple values.
 
 ### Forwarding AGX arguments
 
