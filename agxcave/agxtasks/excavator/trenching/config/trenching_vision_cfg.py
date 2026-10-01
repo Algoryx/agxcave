@@ -20,7 +20,7 @@ from agxcave.agxtasks.excavator.trenching.config.trenching_cfg import (
 
 @configclass
 class TrenchingVisionSceneCfg(SceneCfg):
-    scene_decorator = SceneDecoratorCfg(enable_shadows=False, shadow_method=1)
+    scene_decorator = SceneDecoratorCfg(enable_shaders=False, enable_shadows=False, shadow_method=1)
     robot = KOMATSU_EXCAVATOR_CFG
     # extend with camera
     cabin_camera = CameraSensorCfg(
