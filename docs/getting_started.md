@@ -218,6 +218,9 @@ playback-only settings such as opening a viewer. This keeps saved observation, a
 intact even if task defaults later change. For legacy runs without either file, play reports the fallback and uses the
 registered task configuration instead.
 
+Asset paths bundled with AGXCave are stored in `env.yaml` as portable `agxcave://` paths and resolve against the
+installed package when playing. Paths to external user assets remain absolute.
+
 ### Hydra configuration overrides
 
 The `train` and `play` commands also support Hydra config selection:

@@ -183,6 +183,25 @@ def test_play_restores_path_values_in_saved_environment_config(tmp_path):
     assert isinstance(env_cfg.loaded_model_path, Path)
 
 
+def test_play_resolves_packaged_asset_paths_in_saved_environment_config(tmp_path):
+    model_path = tmp_path / "final_model.zip"
+    saved_model_path = "agxcave://agxenvs/assets/Franka/Panda/Variants/PandaWithTool.openplx"
+    with open(tmp_path / "env.yaml", "w", encoding="utf-8") as handle:
+        yaml.safe_dump(
+            {"scene": {"robot": {"plx_cfg": {"model_path": saved_model_path}}}},
+            handle,
+        )
+    env_cfg = _PathRestorableEnvCfg()
+
+    _load_play_env_cfg(str(model_path), env_cfg, "agxcave/Task-v0")
+
+    expected_path = (
+        Path(play_sb3_cli.__file__).resolve().parents[2] / "agxenvs/assets/Franka/Panda/Variants/PandaWithTool.openplx"
+    )
+    assert env_cfg.loaded_model_path == expected_path
+    assert isinstance(env_cfg.loaded_model_path, Path)
+
+
 def test_play_falls_back_to_registered_environment_config_without_saved_env_config(tmp_path, capsys):
     env_cfg = _RestorableEnvCfg()
 
@@ -320,3 +339,16 @@ def test_training_saves_agent_and_environment_configs(tmp_path):
         assert yaml.safe_load(handle) == agent_cfg
     with open(tmp_path / "env.yaml", encoding="utf-8") as handle:
         assert yaml.safe_load(handle) == {"sim": {"headless": True}}
+
+
+def test_training_saves_packaged_asset_paths_portably(tmp_path):
+    asset_path = (
+        Path(train_cli.__file__).resolve().parents[1] / "agxenvs/assets/Franka/Panda/Variants/PandaWithTool.openplx"
+    )
+    env_cfg = SimpleNamespace(to_dict=lambda: {"scene": {"model_path": asset_path}})
+
+    train_cli._save_resolved_configs(str(tmp_path), env_cfg, {})
+
+    with open(tmp_path / "env.yaml", encoding="utf-8") as handle:
+        env_yaml = yaml.safe_load(handle)
+    assert env_yaml["scene"]["model_path"] == "agxcave://agxenvs/assets/Franka/Panda/Variants/PandaWithTool.openplx"

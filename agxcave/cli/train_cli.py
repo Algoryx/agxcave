@@ -2,6 +2,7 @@ import argparse
 from enum import Enum
 import multiprocessing as mp
 import os
+from pathlib import Path
 import random
 import sys
 
@@ -25,6 +26,7 @@ from agxcave.agxrl.sb3 import (
 )
 from agxcave.agxrl.sb3.callbacks import VideoEvalCallback, RewardBreakdownCallback
 from .argparse_helper import split_passthrough_args
+from .config_path_utils import serialize_config_path
 from .hydra_cli_utils import add_hydra_args, build_hydra_argv
 
 import agxcave.agxtasks  # noqa: F401 - task registration
@@ -97,6 +99,8 @@ def _parse_policy_kwargs(policy_kwargs):
 
 
 def _yaml_safe_data(data):
+    if isinstance(data, Path):
+        return serialize_config_path(data)
     if isinstance(data, dict):
         return {str(key): _yaml_safe_data(value) for key, value in data.items()}
     if isinstance(data, (list, tuple, set)):

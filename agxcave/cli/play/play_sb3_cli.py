@@ -28,6 +28,7 @@ from agxcave.agxrl.sb3.wrappers import (
 from agxcave.agxenvs.sim.simulation_context import ExitException
 import agxcave.agxtasks  # noqa: F401 - task registration
 from ..argparse_helper import build_agx_args, realtime_from_args
+from ..config_path_utils import deserialize_config_path
 from ..hydra_cli_utils import (
     add_hydra_args,
     build_hydra_argv,
@@ -91,7 +92,7 @@ def _env_yaml_path(model_path: str) -> str:
 def _rehydrate_path_values(value, reference):
     """Restore serialized ``Path`` values using the registered config as a type guide."""
     if isinstance(reference, Path) and isinstance(value, str):
-        return type(reference)(value)
+        return type(reference)(deserialize_config_path(value))
     if isinstance(value, dict):
         reference_values = vars(reference) if hasattr(reference, "__dict__") else reference
         if not isinstance(reference_values, dict):
