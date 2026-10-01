@@ -1,4 +1,7 @@
 # Releases
+0.1.24-SNAPSHOT:
+  - Fix relative task-space position and pose actions to resolve their target once per policy action and hold it through all inner physics steps. Each new delta references the latest measured pose; it is no longer reapplied during decimation.
+
 0.1.23:
   - Updated to use AGX 2.42.3.0 with OpenPLX 0.30.3
     - The Franka Panda visual artifacts are fixed!

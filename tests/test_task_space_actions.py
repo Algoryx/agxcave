@@ -694,3 +694,105 @@ def test_task_space_twist_action_follows_twist_in_sim(gofa_velocity_action_runti
     assert action.action_was_accepted == ActionAcceptance.ACCEPTED
     assert ee_pos_final.x() == pytest.approx(ee_pos_current.x() + target_twist[0] * duration, abs=2e-2)
     assert _quat_is_close(ee_rot_final, expected_rot, tol=3e-2)
+
+
+@pytest.mark.parametrize(
+    "action_type,cfg_type",
+    [
+        (TaskSpacePositionAction, TaskSpacePositionActionCfg),
+        (TaskSpacePoseAction, TaskSpacePoseActionCfg),
+    ],
+)
+@pytest.mark.parametrize("decimation", [1, 4, 10])
+@pytest.mark.parametrize("method", [PositionIKMethodCfg(), PositionDifferentialIKMethodCfg()])
+def test_relative_action_latches_pose_once_per_command(
+    panda_action_env, monkeypatch, action_type, cfg_type, decimation, method
+):
+    action = action_type(
+        cfg_type(asset_name="robot", chain_name="arm", scale=0.5, use_relative_targets=True, method=method),
+        panda_action_env,
+    )
+    initial_rotation = agx_math.quat_from_angle_axis(agx.Vec3(0.2, 0, 0))
+    current = {"rotation": initial_rotation, "position": agx.Vec3(0.4, 0.1, 0.3)}
+    targets = []
+
+    def fk(q):
+        return current["rotation"], current["position"]
+
+    def ik(*, q_current, target):
+        targets.append(target)
+        return list(q_current)
+
+    monkeypatch.setattr(action._chain, "compute_FK_b", fk)
+    monkeypatch.setattr(action._ik_method, "compute_joint_targets", ik)
+    command = [0.2, 0, 0] + ([0, 0, 0.2] if action.action_dim == 6 else [])
+    action.process_actions(torch.tensor(command))
+    expected_rotation = (
+        agx_math.quat_from_angle_axis(agx.Vec3(0, 0, 0.1)) * initial_rotation
+        if action.action_dim == 6
+        else agx.Quat(*initial_rotation)
+    )
+    # Mutate the original FK objects as well as changing the measured pose:
+    # the cached target must own copies rather than aliasing current state.
+    initial_rotation.set(0, 0, 0, 1)
+    for step in range(decimation):
+        current["position"] = agx.Vec3(0.41 + 0.01 * step, 0.1, 0.3)
+        current["rotation"] = agx_math.quat_from_angle_axis(agx.Vec3(0, 0.3, 0))
+        action.apply_actions()
+        assert tuple(targets[-1][1]) == pytest.approx([0.5, 0.1, 0.3])
+        assert _quat_is_close(targets[-1][0], expected_rotation, 1e-7)
+    assert action.action_was_accepted == ActionAcceptance.ACCEPTED
+    latest_position = tuple(current["position"])
+    latest_rotation = agx.Quat(*current["rotation"])
+    action.process_actions(torch.tensor(command))
+    action.apply_actions()
+    assert tuple(targets[-1][1]) == pytest.approx([latest_position[0] + 0.1, latest_position[1], latest_position[2]])
+    expected_rotation = (
+        agx_math.quat_from_angle_axis(agx.Vec3(0, 0, 0.1)) * latest_rotation
+        if action.action_dim == 6
+        else latest_rotation
+    )
+    assert _quat_is_close(targets[-1][0], expected_rotation, 1e-7)
+    action.process_actions(torch.zeros(action.action_dim))
+    action.apply_actions()
+    assert tuple(targets[-1][1]) == pytest.approx(latest_position)
+    assert _quat_is_close(targets[-1][0], latest_rotation, 1e-7)
+
+
+@pytest.mark.parametrize(
+    "action_type,cfg_type",
+    [
+        (TaskSpacePositionAction, TaskSpacePositionActionCfg),
+        (TaskSpacePoseAction, TaskSpacePoseActionCfg),
+    ],
+)
+def test_relative_action_reset_holds_current_joints_until_new_command(
+    panda_action_env, monkeypatch, action_type, cfg_type
+):
+    action = action_type(cfg_type(asset_name="robot", chain_name="arm", use_relative_targets=True), panda_action_env)
+    targets = []
+    solves = []
+
+    def ik(*, q_current, target):
+        solves.append(target)
+        return None
+
+    monkeypatch.setattr(action._ik_method, "compute_joint_targets", ik)
+    monkeypatch.setattr(action._asset, "set_joint_position_target", targets.append)
+    action.apply_actions()
+    assert not solves
+    assert action.action_was_accepted == ActionAcceptance.NOT_EVALUATED
+    action.process_actions(torch.full((action.action_dim,), 0.1))
+    action.apply_actions()
+    action.apply_actions()
+    assert action.action_was_accepted == ActionAcceptance.REJECTED
+    assert tuple(solves[0][1]) == pytest.approx(tuple(solves[1][1]))
+    action.reset()
+    action.apply_actions()
+    assert len(solves) == 2
+    assert action.action_was_accepted == ActionAcceptance.NOT_EVALUATED
+    expected = {
+        name: joint.affine.map(value)
+        for (name, joint), value in zip(action._joints.items(), action._get_current_q(), strict=True)
+    }
+    assert targets[-1] == pytest.approx(expected)

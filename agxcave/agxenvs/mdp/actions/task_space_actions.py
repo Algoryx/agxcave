@@ -45,6 +45,7 @@ class TaskSpaceAction(ActionTerm):
         self._raw_actions = torch.zeros(self.action_dim, device=self.device)
         self._processed_actions = torch.zeros_like(self.raw_actions)
         self._action_was_accepted = ActionAcceptance.NOT_EVALUATED
+        self._relative_target_pose: agx_math.AgxPose | None = None
 
         if isinstance(cfg.scale, (float, int)):
             self._scale = torch.full((self.action_dim,), float(cfg.scale), device=self.device)
@@ -75,11 +76,26 @@ class TaskSpaceAction(ActionTerm):
 
     def reset(self) -> None:
         self._action_was_accepted = ActionAcceptance.NOT_EVALUATED
+        self._relative_target_pose = None
 
     def process_actions(self, actions: torch.Tensor) -> None:
         self._raw_actions.copy_(actions)
         torch.mul(self._raw_actions, self._scale, out=self._processed_actions)
         self._action_was_accepted = ActionAcceptance.NOT_EVALUATED
+
+    def _cache_relative_target_pose(self) -> None:
+        if self._use_relative_targets:
+            rotation, position = self.get_current_pose_b()
+            target_position = self._resolve_position_target_b(position)
+            target_rotation = self._resolve_rotation_target_b(rotation) if self.cfg.command_type == "pose" else rotation
+            self._relative_target_pose = (agx.Quat(*target_rotation), agx.Vec3(*target_position))
+
+    def _get_target_pose_b(self, q: Sequence[float]) -> agx_math.AgxPose | None:
+        if self._use_relative_targets:
+            return self._relative_target_pose
+        rotation, position = self._chain.compute_FK_b(q=q)
+        target_rotation = self._resolve_rotation_target_b(rotation) if self.cfg.command_type == "pose" else rotation
+        return target_rotation, self._resolve_position_target_b(position)
 
     def get_current_pose_b(self) -> agx_math.AgxPose:
         """Get current pose in the kinematics chain base frame."""
@@ -136,22 +152,26 @@ class TaskSpaceAction(ActionTerm):
 class TaskSpacePositionAction(TaskSpaceAction):
     """Command end-effector position.
 
-    The current end-effector orientation is held fixed when solving the inverse kinematics.
-    Absolute commands target a position in the chain base frame. Relative
-    commands add a position delta to the current target.
+    Absolute commands target a position in the chain base frame and retain the
+    measured orientation. Relative commands resolve position and orientation
+    once when processed, then hold that pose through the inner physics steps.
     """
 
     cfg: actions_cfg.TaskSpacePositionActionCfg
     ACTION_DIM = 3
 
+    def process_actions(self, actions: torch.Tensor) -> None:
+        super().process_actions(actions)
+        self._cache_relative_target_pose()
+
     def apply_actions(self) -> None:
         q = self._get_current_q()
-        rot_current, p_current = self._chain.compute_FK_b(q=q)
-        p_target = self._resolve_position_target_b(p_current)
-        target_pose = (rot_current, p_target)
-
-        candidate = self._ik_method.compute_joint_targets(q_current=q, target=target_pose)
-        self._record_IK_result(candidate)
+        target_pose = self._get_target_pose_b(q)
+        candidate = (
+            None if target_pose is None else self._ik_method.compute_joint_targets(q_current=q, target=target_pose)
+        )
+        if target_pose is not None:
+            self._record_IK_result(candidate)
 
         new_q = q if candidate is None else candidate
         joint_action = {
@@ -164,21 +184,25 @@ class TaskSpacePoseAction(TaskSpaceAction):
     """Command end-effector pose.
 
     Absolute commands target a pose in the chain base frame. Relative commands
-    apply a delta pose to the current pose.
+    apply a delta to the pose measured when processed, then hold that target
+    through the inner physics steps. Each new action references the latest pose.
     """
 
     cfg: actions_cfg.TaskSpacePoseActionCfg
     ACTION_DIM = 6
 
+    def process_actions(self, actions: torch.Tensor) -> None:
+        super().process_actions(actions)
+        self._cache_relative_target_pose()
+
     def apply_actions(self) -> None:
         q = self._get_current_q()
-        rot_current, p_current = self._chain.compute_FK_b(q=q)
-        p_target = self._resolve_position_target_b(p_current)
-        rot_target = self._resolve_rotation_target_b(rot_current)
-        target_pose = (rot_target, p_target)
-
-        candidate = self._ik_method.compute_joint_targets(q_current=q, target=target_pose)
-        self._record_IK_result(candidate)
+        target_pose = self._get_target_pose_b(q)
+        candidate = (
+            None if target_pose is None else self._ik_method.compute_joint_targets(q_current=q, target=target_pose)
+        )
+        if target_pose is not None:
+            self._record_IK_result(candidate)
 
         new_q = q if candidate is None else candidate
         joint_action = {
