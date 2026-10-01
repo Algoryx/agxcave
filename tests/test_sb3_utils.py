@@ -8,6 +8,7 @@ import pytest
 def sb3_utils_module():
     module_path = Path(__file__).resolve().parents[1] / "agxcave" / "agxrl" / "sb3" / "utils.py"
     spec = importlib.util.spec_from_file_location("_agxcave_test_sb3_utils", module_path)
+    assert spec is not None
     module = importlib.util.module_from_spec(spec)
     assert spec.loader is not None
     spec.loader.exec_module(module)
