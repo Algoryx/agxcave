@@ -212,11 +212,11 @@ Useful options:
 - `--device`: Inference device, either `cpu` or `cuda`.
 - `--video`: Record a video into the model directory.
 
-Training saves the resolved `agent.yaml` and `env.yaml` into the SB3 run directory. The reason for saving both the
-`agent.yaml` and the `env.yaml` enable reproducable plays. For example if a hydra sweep changes the default values of
-the registered `agent.yaml` or `env.yaml` then the play should still be able re-set these. During play, the CLI uses
-the model directory's `agent.yaml` when present, prints that path, and falls back to the registered task agent config
-otherwise.
+Training saves the resolved `agent.yaml` and `env.yaml` into the SB3 run directory so play can reproduce the trained
+policy's configuration. During play, the CLI restores both model-directory files when present, then applies
+playback-only settings such as opening a viewer. This keeps saved observation, action, scene, and simulation settings
+intact even if task defaults later change. For legacy runs without either file, play reports the fallback and uses the
+registered task configuration instead.
 
 ### Hydra configuration overrides
 
@@ -236,6 +236,9 @@ agxcave train \
   --hydra-config-path conf/sweeps \
   --hydra-config-name rock_capture
 ```
+
+For a model directory containing `env.yaml`, that saved environment configuration takes precedence over the selected
+Hydra environment values; Hydra selection remains useful for legacy model directories and task defaults.
 
 Available Hydra-related options:
 

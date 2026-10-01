@@ -1,4 +1,5 @@
 import argparse
+from pathlib import Path
 
 from .play_common_cli import add_common_options
 
@@ -15,6 +16,7 @@ from stable_baselines3 import PPO
 from stable_baselines3.common.vec_env import DummyVecEnv, VecNormalize, VecEnvWrapper
 
 from agxcave.agxenvs.utils.hydra_utils import hydra_task_config
+from agxcave.agxenvs.utils.dict import replace_strings_with_slices
 from agxcave.agxrl.sb3 import expected_vec_normalize_path, normalize_obs_enabled
 from agxcave.agxenvs.utils.parse_cfg import load_cfg_from_registry
 from agxcave.agxrl.sb3.wrappers import (
@@ -27,6 +29,7 @@ from agxcave.agxenvs.sim.simulation_context import ExitException
 import agxcave.agxtasks  # noqa: F401 - task registration
 from ..argparse_helper import build_agx_args, realtime_from_args
 from ..hydra_cli_utils import (
+    add_hydra_args,
     build_hydra_argv,
 )
 
@@ -59,6 +62,7 @@ def configure_parser(subparsers: argparse._SubParsersAction) -> argparse.Argumen
     )
     add_realtime_arg(parser)
     add_rcs_arg(parser)
+    add_hydra_args(parser)
 
     return parser
 
@@ -80,6 +84,27 @@ def _agent_yaml_path(model_path: str) -> str:
     return os.path.join(os.path.dirname(model_path), "agent.yaml")
 
 
+def _env_yaml_path(model_path: str) -> str:
+    return os.path.join(os.path.dirname(model_path), "env.yaml")
+
+
+def _rehydrate_path_values(value, reference):
+    """Restore serialized ``Path`` values using the registered config as a type guide."""
+    if isinstance(reference, Path) and isinstance(value, str):
+        return type(reference)(value)
+    if isinstance(value, dict):
+        reference_values = vars(reference) if hasattr(reference, "__dict__") else reference
+        if not isinstance(reference_values, dict):
+            reference_values = {}
+        return {key: _rehydrate_path_values(item, reference_values.get(key)) for key, item in value.items()}
+    if isinstance(value, list) and isinstance(reference, (list, tuple)):
+        return [
+            _rehydrate_path_values(item, reference[index] if index < len(reference) else None)
+            for index, item in enumerate(value)
+        ]
+    return value
+
+
 def _load_play_agent_cfg(model_path: str, registered_agent_cfg, task: str):
     agent_yaml_path = _agent_yaml_path(model_path)
     if os.path.isfile(agent_yaml_path):
@@ -92,6 +117,27 @@ def _load_play_agent_cfg(model_path: str, registered_agent_cfg, task: str):
 
     print(f"Using registered task agent config for {task}")
     return registered_agent_cfg
+
+
+def _load_play_env_cfg(model_path: str, registered_env_cfg, task: str):
+    """Restore the environment snapshot saved next to a trained model.
+
+    Saved configurations use string representations for slices, so convert
+    those values back before updating the registered task configuration.
+    """
+    env_yaml_path = _env_yaml_path(model_path)
+    if os.path.isfile(env_yaml_path):
+        with open(env_yaml_path, encoding="utf-8") as handle:
+            saved_env_cfg = yaml.safe_load(handle)
+        if not isinstance(saved_env_cfg, dict):
+            raise ValueError(f"Expected {env_yaml_path} to contain a YAML mapping.")
+        saved_env_cfg = replace_strings_with_slices(saved_env_cfg)
+        registered_env_cfg.from_dict(_rehydrate_path_values(saved_env_cfg, registered_env_cfg))
+        print(f"Using environment config: {env_yaml_path}")
+        return registered_env_cfg
+
+    print(f"Using registered task environment config for {task}")
+    return registered_env_cfg
 
 
 def _required_vec_normalize_path(model_path: str) -> str:
@@ -147,6 +193,10 @@ def _print_command_bindings(command_cfg) -> None:
 
 
 def _run_play(env_cfg, agent_cfg, args_cli):
+    checkpoint_path = _resolve_model_path(args_cli.model_path)
+    env_cfg = _load_play_env_cfg(checkpoint_path, env_cfg, args_cli.task)
+    agent_cfg = _load_play_agent_cfg(checkpoint_path, agent_cfg, args_cli.task)
+
     # override env_cfg to always create a window and use reasonable render_interval.
     env_cfg.sim.headless = False
 
@@ -160,8 +210,6 @@ def _run_play(env_cfg, agent_cfg, args_cli):
         _print_command_bindings(command_cfg)
 
     agx_args = build_agx_args(getattr(args_cli, "agx_args", None), rcs=getattr(args_cli, "rcs", False))
-    checkpoint_path = _resolve_model_path(args_cli.model_path)
-    agent_cfg = _load_play_agent_cfg(checkpoint_path, agent_cfg, args_cli.task)
 
     print(f"Loading model: {checkpoint_path}")
     use_normalize = normalize_obs_enabled(agent_cfg)
