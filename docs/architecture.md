@@ -52,6 +52,19 @@ Managers turn configured MDP terms into runtime behavior. They apply actions,
 compute observations, rewards, costs, commands, terminations, events,
 curricula, and teleoperation state against the active environment and scene.
 
+Relative task-space position and pose actions resolve their scaled displacement
+against the measured end-effector pose once in `process_actions()`. All inner
+physics steps pursue that fixed target. A new action references the latest
+measured pose, even if the previous target has not been reached. Rotational
+increments use base-frame rotation vectors in radians and left-multiply the
+measured quaternion. Relative position actions hold the orientation measured
+at action arrival. Reset clears the target; until a new command arrives the
+action holds current joint positions.
+
+This corrects the earlier behavior that reapplied each delta on every physics
+step. Existing policies or teleoperation settings that relied on that repeated
+application may need their action scale retuned for the policy update rate.
+
 Assets are reusable AGX-backed objects such as robots, vehicles, tools, or
 props.
 
