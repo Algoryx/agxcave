@@ -125,7 +125,7 @@ class PositionActionMapping(ActionMapping):
             action_scale = self._action.cfg.scale
             scale = agx.Vec3(*action_scale[:3]) if isinstance(action_scale, tuple) else agx.Vec3(action_scale)
 
-            _, current_position = self._action.get_current_pose_b()
+            _, current_position = self._action._chain.compute_FK_b(q=self._action._get_current_q())
             current_position = agx.Vec3(
                 current_position.x() / scale.x(), current_position.y() / scale.y(), current_position.z() / scale.z()
             )
@@ -194,7 +194,7 @@ class PoseActionMapping(PositionActionMapping):
                 mapped_rotation.x() * scale.x(), mapped_rotation.y() * scale.y(), mapped_rotation.z() * scale.z()
             )
             mapped_quaternion = agx_math.quat_from_angle_axis(mapped_rotation)
-            current_rotation, _ = self._action.get_current_pose_b()
+            current_rotation, _ = self._action._chain.compute_FK_b(q=self._action._get_current_q())
             target_quaternion = mapped_quaternion * current_rotation
             target_angle, target_axis = agx_math.angle_axis_from(target_quaternion)
             target_rotation = target_angle * target_axis

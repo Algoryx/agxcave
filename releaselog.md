@@ -2,7 +2,7 @@
 0.1.24-SNAPSHOT:
   - Breaking changes: agxcave play command requires {sb3|lerobot} parameter
   - Breaking changes: agxcave play sb3 now requires explicit path to trained model instead of timestamp.
-  - Fix relative task-space position and pose actions to resolve their target once per policy action and hold it through all inner physics steps. Each new delta references the latest measured pose; it is no longer reapplied during decimation.
+  - Fix relative task-space position and pose actions to resolve their target once per policy action and hold it through all inner physics steps. Each new delta references the latest measured pose; it is no longer reapplied during decimation. Absolute position actions also hold the orientation measured at action arrival.
 
 0.1.23:
   - Updated to use AGX 2.42.3.0 with OpenPLX 0.30.3
