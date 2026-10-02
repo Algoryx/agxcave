@@ -85,7 +85,7 @@ class LogGraspingSceneCfg(InteractiveSceneCfg):
         },
         kinematic_chains={
             "crane_tip": KinematicChainCfg(
-                base_body="CraneBase",
+                base_body="RearFrame",
                 end_body="CraneExtension",
             ),
         },
@@ -152,7 +152,7 @@ class TaskSpaceActionCfg:
         chain_name="crane_tip",
         action_bounds=(-1, 1),
         scale=(0.5, 0.2, 0.2),
-        method=VelocityDifferentialIKMethodCfg(),
+        method=VelocityDifferentialIKMethodCfg(ignore_rotation=True),
     )
     gripper_actions = JointVelocityActionCfg(
         asset_name="robot",
