@@ -193,10 +193,7 @@ class TaskSpacePoseAction(TaskSpaceAction[agx_math.AgxPose]):
     def process_actions(self, actions: torch.Tensor) -> None:
         super().process_actions(actions)
         rotation, position = self._chain.compute_FK_b(q=self._get_current_q())
-        self._target = (
-            self._resolve_rotation_target_b(rotation),
-            self._resolve_position_target_b(position),
-        )
+        self._target = (self._resolve_rotation_target_b(rotation), self._resolve_position_target_b(position))
 
     def apply_actions(self) -> None:
         q = self._get_current_q()
