@@ -53,6 +53,8 @@ Having a consistent command line interface helps with discoverability for new us
 
 Decision: Pretrained policies should be stored in a separate directory structure within the repo with keys for task name and framework (for example sb3, lerobot).
 
+Review 2026-10-02: A small problem have arised when running agxcave from a separate project with agxcave as a dependency. In that case the path to the pretrained policy will be somewhere inside the .venv like ".venv/share/agxcave/pretrained" which differs from the documentation. However we decided to ignore this problem because in the future we want to separate assets from the lib completely, so this problem should dissapear.
+
 ### Reasoning
 
 We want to be able to showcase what AGXCave can achieve. The goal is to have a pretrained policy for each task.
