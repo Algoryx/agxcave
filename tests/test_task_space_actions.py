@@ -223,7 +223,7 @@ def test_task_space_action_reset_clears_acceptance(
         ),
         panda_action_env,
     )
-    action._record_IK_result(candidate)
+    action._record_ik_result(candidate)
     assert action.action_was_accepted != ActionAcceptance.NOT_EVALUATED
 
     action.reset()
