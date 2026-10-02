@@ -9,12 +9,19 @@ their resolved base-frame target through all inner physics steps.
 
 ## Implementation Steps
 
-- Cache the scaled pose target during process_actions(), copying AGX vectors
-  and quaternions. Resolve each new action against the latest measured pose.
-- Apply IK to the cached target with a fresh joint seed on each physics step.
-- Reset clears the cache. Before a new command arrives, hold current joints.
-- Keep absolute position/pose and velocity action behavior unchanged. Document
-  the global behavior correction without adding a timing-mode option.
+- Each position/pose subclass resolves its target in its own process_actions()
+  override after calling the common scaling implementation.
+  Declare a generic, non-optional pose/twist target on TaskSpaceAction. Each
+  concrete action owns its apply_actions() implementation without an additional
+  base class. Velocity actions skip pose resolution. Copy the measured
+  orientation to own it.
+- Apply IK to the resolved target with a fresh joint seed on each physics step.
+- Initialize and reset pose targets to the current pose and twist targets to
+  zero. Application always runs IK against a defined target; no missing-command
+  state is needed.
+- Both position command modes hold orientation from action arrival.
+  Preserve velocity command interpretation, and reset velocity targets to zero.
+  Document the behavior corrections without adding a timing-mode option.
 
 ## Verification
 
@@ -29,12 +36,25 @@ their resolved base-frame target through all inner physics steps.
 - Six-dimensional rotations remain axis * angle in radians, in the base frame,
   with q_delta * q_current composition.
 - Relative position actions hold the orientation measured at action arrival.
-- This branch contains only the global timing fix, tests, and documentation;
-  tray integration follows separately.
+- Absolute position actions also hold orientation from action arrival.
+- Velocity actions resolve a twist per command and initialize/reset it to zero.
+- Scope includes the timing fix, target lifecycle refactor, position orientation
+  holding, tests, and documentation. Tray integration follows separately.
 
 ## Status
 
-Implemented on refreshed origin/main (AGXCave 0.1.23). The 62 focused
-task-space/action-bound/teleoperation/conversion checks pass; Ruff and scoped
-Pyright pass. A broader run was interrupted in the unrelated Pygame joystick
-startup subprocess test; focused checks use SDL dummy drivers.
+TaskSpaceAction declares a generic pose/twist target and an abstract
+`initial_target` property. Concrete actions and the pose converter implement
+that property with their specific return type. The base class assigns
+`self._target = self.initial_target` on initialization and reset, without casts
+or command-type lookup tables. Pose targets use current FK; twists start at zero.
+
+Each action processes and applies its own target. Position modes both hold
+orientation from processing; linear velocity retains zero angular velocity.
+No optional target state, extra inheritance layer, or pose getter is needed.
+
+Final review: all eight modified files reviewed with no blocking correctness
+findings. All 98 selected task-space action, action-space converter, and
+teleoperation tests passed (40.65 s). Ruff check, format check, and git diff
+--check passed. Checks used `uv run --no-sync`; the full test suite was not run.
+Type checking remains unverified due to the unavailable Node.js dependency.
