@@ -15,12 +15,16 @@ if TYPE_CHECKING:
     from agxcave.agxenvs import ManagerBasedEnv
 
     from . import actions_cfg
+    from .ik_methods import BaseIKMethod
 
 logger = logging.getLogger(__name__)
 
 
-class TaskSpaceAction[TargetT: (agx_math.AgxPose, agx_math.AgxTwist)](ActionTerm):
+class TaskSpaceAction[TargetT](ActionTerm):
     """Base class for task-space actions driven by a kinematic chain."""
+
+    ACTION_DIM: ClassVar[int]
+    """Number of input action components, defined by each concrete action class."""
 
     cfg: actions_cfg.TaskSpaceActionCfg
     """The configuration of the action term."""
@@ -28,7 +32,8 @@ class TaskSpaceAction[TargetT: (agx_math.AgxPose, agx_math.AgxTwist)](ActionTerm
     """The articulation asset on which the action term is applied."""
     _scale: torch.Tensor
     """The scaling factor applied to the input action."""
-    ACTION_DIM: ClassVar[int]
+    _ik_method: BaseIKMethod[TargetT]
+    """IK method consuming the same target type as this action."""
     _target: TargetT
     """Resolved command, initialized from initial_target and updated by each concrete action."""
 
