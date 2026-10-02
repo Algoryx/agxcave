@@ -1,34 +1,39 @@
-# Viktor Wiberg | viktor.wiberg@algoryx.com
 import numpy as np
 
-from agxcave.agxenvs.utils.configclass import configclass
-from agxcave.agxenvs import ManagerBasedEnvCfg
-from agxcave.agxenvs.sim import SimulationCfg
+from agxcave.agxenvs import ManagerBasedEnvCfg, mdp
+from agxcave.agxenvs.assets import ArticulationCfg, KinematicChainCfg, PolynomialJointMappingCfg
 from agxcave.agxenvs.assets.KomatsuForwarder.forwarder_895_cfg import (
     FORWARDER_GRAPPLE_LOG_CFG,
     FORWARDER_TIRE_TERRAIN_CFG,
-    KOMATSU_FORWARDER_CFG,
+    KomatsuForwarderCfg,
 )
-from agxcave.agxenvs.assets.wood_logs.log_pile_cfg import LogPileCfg, WoodLogCfg, LOG_LOG_CM_PARAMS
+from agxcave.agxenvs.assets.wood_logs.log_pile_cfg import LOG_LOG_CM_PARAMS, LogPileCfg, WoodLogCfg
 from agxcave.agxenvs.assets.wood_logs.wood_log import MultiSquareLog
+from agxcave.agxenvs.common import ViewerCfg
 from agxcave.agxenvs.managers import (
-    RewardTermCfg,
-    ObservationTermCfg,
     ObservationGroupCfg,
+    ObservationTermCfg,
+    RewardTermCfg,
     TerminationTermCfg,
 )
-from agxcave.agxenvs.mdp.actions.actions_cfg import JointVelocityActionCfg
-from agxcave.agxenvs.scene import InteractiveSceneCfg
-from agxcave.agxenvs.scene.scene_decorator_cfg import SceneDecoratorCfg
 from agxcave.agxenvs.managers.scene_entity_cfg import SceneEntityCfg
+from agxcave.agxenvs.mdp.actions.actions_cfg import (
+    JointVelocityActionCfg,
+    TaskSpaceLinearVelocityActionCfg,
+)
+from agxcave.agxenvs.mdp.actions.ik_methods_cfg import VelocityDifferentialIKMethodCfg
+from agxcave.agxenvs.scene import InteractiveSceneCfg
 from agxcave.agxenvs.scene.materials.contact_material_cfg import (
     AssetMaterialRef,
     ContactMaterialCfg,
     FrictionModelCfg,
 )
+from agxcave.agxenvs.scene.scene_decorator_cfg import SceneDecoratorCfg
+from agxcave.agxenvs.sim import SimulationCfg
 from agxcave.agxenvs.terrains import DeformableTerrainCfg
-from agxcave.agxenvs.common import ViewerCfg
-from agxcave.agxenvs import mdp
+from agxcave.agxenvs.utils.configclass import configclass
+from agxcave.agxenvs.relaxation_cfg import ResetRelaxationCfg
+
 from .contact_material_cfg import LOG_TERRAIN_CFG
 
 
@@ -39,12 +44,66 @@ class LogGraspingSceneCfg(InteractiveSceneCfg):
         center=(1, 3, 2),
         up=(0, 0, 1),
     )
-    scene_decorator = SceneDecoratorCfg(
-        enable_shaders=False,
-        actions_to_screen=True,
-        observations_to_screen=True,
+    scene_decorator = SceneDecoratorCfg(actions_to_screen=True, observations_to_screen=True)
+    robot = KomatsuForwarderCfg(
+        joint_names=(
+            "slew_hinge_joint",
+            "boom_prismatic_joint",
+            "stick_prismatic_joint",
+            "extension_prismatic_joint",
+            "grapple_grip_hinge_joint",
+            "grapple_rotate_hinge_joint",
+            "boom_hinge_joint",
+            "stick_hinge_joint",
+        ),
+        joint_mappings={
+            # Degree-5 fits from bidirectional 0.01 m/s cylinder sweeps using the
+            # actual chain hinge angles (AGX 2.42.3.0, 2026-10-01). Position RMSE:
+            # boom 0.000031 m, stick 0.000127 m. Recalibrate after geometry changes.
+            "boom_hinge_joint": PolynomialJointMappingCfg(
+                actuator_joint="boom_prismatic_joint",
+                coefficients=(
+                    5.50939443568e-05,
+                    -0.29388785953,
+                    0.229119835151,
+                    0.135831496282,
+                    0.0242176983669,
+                    0.00183490957967,
+                ),
+            ),
+            "stick_hinge_joint": PolynomialJointMappingCfg(
+                actuator_joint="stick_prismatic_joint",
+                coefficients=(
+                    0.000356324465075,
+                    -0.285728417379,
+                    -0.0112683792482,
+                    0.0050515325637,
+                    -0.0114328936865,
+                    0.00308886334905,
+                ),
+            ),
+        },
+        kinematic_chains={
+            "crane_tip": KinematicChainCfg(
+                base_body="CraneBase",
+                end_body="CraneExtension",
+            ),
+        },
+        init_state=ArticulationCfg.InitialStateCfg(
+            pos=(0.0, 0.0, 1.0),
+            joint_pos={
+                "slew_hinge_joint": -1.5,
+                "boom_prismatic_joint": 0.442,
+                "stick_prismatic_joint": -0.393,
+            },
+        ),
+        # reference_body_name="RearFrame",
     )
-    robot = KOMATSU_FORWARDER_CFG
+    reset_relaxation = ResetRelaxationCfg(
+        max_steps=300,
+        stable_steps=2,
+        log_every_n_steps=30,
+    )
     terrain = DeformableTerrainCfg(
         terrain_material="dirt_1",
         element_size=0.2,
@@ -86,16 +145,37 @@ class ActionCfg:
     )
 
 
+@configclass
+class TaskSpaceActionCfg:
+    task_space_actions = TaskSpaceLinearVelocityActionCfg(
+        asset_name="robot",
+        chain_name="crane_tip",
+        action_bounds=(-1, 1),
+        scale=(0.5, 0.2, 0.2),
+        method=VelocityDifferentialIKMethodCfg(),
+    )
+    gripper_actions = JointVelocityActionCfg(
+        asset_name="robot",
+        joint_names=(
+            "grapple_grip_hinge_joint",
+            "grapple_rotate_hinge_joint",
+        ),
+        scale={
+            "grapple_grip_hinge_joint": 0.8,
+            "grapple_rotate_hinge_joint": 0.5,
+        },
+    )
+
+
 # TODO
 @configclass
-class GrapsingRewardsCfg:
+class GraspingRewardsCfg:
     dummy = RewardTermCfg(
         func=mdp.dummy_reward,
         weight=1.0,
     )
 
 
-# TODO
 @configclass
 class GraspingObservationsCfg:
     @configclass
@@ -132,7 +212,18 @@ class LogGraspingEnvCfg(ManagerBasedEnvCfg):
     sim: SimulationCfg = SimulationCfg(dt=1 / 60, headless=False)
     scene: LogGraspingSceneCfg = LogGraspingSceneCfg()
     actions: ActionCfg = ActionCfg()
-    rewards: GrapsingRewardsCfg = GrapsingRewardsCfg()
+    rewards: GraspingRewardsCfg = GraspingRewardsCfg()
+    observations: GraspingObservationsCfg = GraspingObservationsCfg()
+    terminations: TerminationsCfg = TerminationsCfg()
+    decimation: int = 10
+
+
+@configclass
+class LogGraspingTaskSpaceEnvCfg(ManagerBasedEnvCfg):
+    sim: SimulationCfg = SimulationCfg(dt=1 / 60, headless=False)
+    scene: LogGraspingSceneCfg = LogGraspingSceneCfg()
+    actions: TaskSpaceActionCfg = TaskSpaceActionCfg()
+    rewards: GraspingRewardsCfg = GraspingRewardsCfg()
     observations: GraspingObservationsCfg = GraspingObservationsCfg()
     terminations: TerminationsCfg = TerminationsCfg()
     decimation: int = 10
