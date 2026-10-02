@@ -183,7 +183,10 @@ class StepController(agxSDK.StepEventListener):
         simulation().setTimeStamp(0.0)  # type: ignore
 
     def _resolve_joint_pair(self, joint_name: str) -> tuple[str, str]:
-        hinge_to_prismatic = self.robot.cfg.hinge_to_prismatic
+        hinge_to_prismatic = {
+            commanded_joint: mapping_cfg.actuator_joint
+            for commanded_joint, mapping_cfg in self.robot.cfg.joint_mappings.items()
+        }
         if joint_name in hinge_to_prismatic:
             return joint_name, hinge_to_prismatic[joint_name]
 
