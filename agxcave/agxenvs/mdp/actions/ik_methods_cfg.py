@@ -31,6 +31,9 @@ class DifferentialIKMethodCfg(BaseIKMethodCfg):
     Ignored when ``solver`` is ``"pseudoinverse"``. Must be non-negative.
     """
 
+    ignore_rotation: bool = False
+    """Ignore rotational constraints and solve only with the translational Jacobian rows."""
+
     def __post_init__(self) -> None:
         if self.damping_coefficient < 0.0:
             raise ValueError(f"damping_coefficient must be non-negative; got {self.damping_coefficient}.")

@@ -11,7 +11,7 @@ from agxcave.agxenvs.utils.agx_math import AgxPose, AgxTwist, angle_axis_error
 if TYPE_CHECKING:
     from agxcave.agxenvs.assets.kinematic_chain import KinematicChain
 
-    from .ik_methods_cfg import BaseIKMethodCfg, DifferentialIKMethodCfg
+    from .ik_methods_cfg import BaseIKMethodCfg, DifferentialIKMethodCfg, VelocityDifferentialIKMethodCfg
 
 
 type JacobianInverseMethod = Literal["pseudoinverse", "damped_least_squares"]
@@ -85,6 +85,10 @@ class PositionDifferentialIKMethod(BaseIKMethod[AgxPose]):
         if jacobian is None:
             return None
 
+        if self.cfg.ignore_rotation:
+            jacobian = jacobian[:3]
+            delta_x = delta_x[:3]
+
         inverse_jacobian = _compute_inverse_jacobian(jacobian, self.cfg.solver, self.cfg.damping_coefficient)
 
         delta_q = inverse_jacobian @ delta_x
@@ -98,7 +102,7 @@ class VelocityDifferentialIKMethod(BaseIKMethod[AgxTwist]):
     Target twists are expressed in the chain base frame.
     """
 
-    cfg: DifferentialIKMethodCfg
+    cfg: VelocityDifferentialIKMethodCfg
 
     def compute_joint_targets(
         self,
@@ -112,6 +116,10 @@ class VelocityDifferentialIKMethod(BaseIKMethod[AgxTwist]):
         jacobian = self._chain.compute_jacobian(q_current=q_current)
         if jacobian is None:
             return None
+
+        if self.cfg.ignore_rotation:
+            jacobian = jacobian[:3]
+            target_twist = target_twist[:3]
 
         inverse_jacobian = _compute_inverse_jacobian(jacobian, self.cfg.solver, self.cfg.damping_coefficient)
 
@@ -128,7 +136,7 @@ def _compute_inverse_jacobian(
     if solver == "pseudoinverse":
         return np.linalg.pinv(jacobian)
     elif solver == "damped_least_squares":
-        system = jacobian @ jacobian.T + damping**2 * np.eye(6)
+        system = jacobian @ jacobian.T + damping**2 * np.eye(jacobian.shape[0])
         return np.linalg.solve(system, jacobian).T
 
     assert_never(solver)
