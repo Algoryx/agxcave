@@ -132,7 +132,7 @@ class TaskSpaceAction[TargetT](ActionTerm):
             return delta_quat_b * current_rot_b
         return delta_quat_b
 
-    def _record_IK_result(self, candidate: Sequence[float] | None) -> None:
+    def _record_ik_result(self, candidate: Sequence[float] | None) -> None:
         if candidate is None:
             self._action_was_accepted = ActionAcceptance.REJECTED
             logger.debug(
@@ -166,7 +166,7 @@ class TaskSpacePositionAction(TaskSpaceAction[agx_math.AgxPose]):
     def apply_actions(self) -> None:
         q = self._get_current_q()
         candidate = self._ik_method.compute_joint_targets(q_current=q, target=self._target)
-        self._record_IK_result(candidate)
+        self._record_ik_result(candidate)
 
         new_q = q if candidate is None else candidate
         joint_action = {
@@ -201,7 +201,7 @@ class TaskSpacePoseAction(TaskSpaceAction[agx_math.AgxPose]):
     def apply_actions(self) -> None:
         q = self._get_current_q()
         candidate = self._ik_method.compute_joint_targets(q_current=q, target=self._target)
-        self._record_IK_result(candidate)
+        self._record_ik_result(candidate)
 
         new_q = q if candidate is None else candidate
         joint_action = {
@@ -228,7 +228,7 @@ class TaskSpaceLinearVelocityAction(TaskSpaceAction[agx_math.AgxTwist]):
         q = self._get_current_q()
 
         candidate = self._ik_method.compute_joint_targets(q_current=q, target=self._target)
-        self._record_IK_result(candidate)
+        self._record_ik_result(candidate)
 
         joint_velocities = [0.0] * self._num_joints if candidate is None else candidate
         joint_action = {
@@ -257,7 +257,7 @@ class TaskSpaceTwistAction(TaskSpaceAction[agx_math.AgxTwist]):
         q = self._get_current_q()
 
         candidate = self._ik_method.compute_joint_targets(q_current=q, target=self._target)
-        self._record_IK_result(candidate)
+        self._record_ik_result(candidate)
 
         joint_velocities = [0.0] * self._num_joints if candidate is None else candidate
         joint_action = {
