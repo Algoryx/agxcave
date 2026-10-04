@@ -48,3 +48,11 @@ class PolynomialJointMapping(JointMapping):
 
     def velocity(self, current_position: float, target: float) -> float:
         return float(self._derivative(current_position) * target)
+
+
+class LookupTableJointMapping(JointMapping):
+    """Placeholder for mappings defined by a lookup table."""
+
+
+class AnalyticalJointMapping(JointMapping):
+    """Placeholder for mappings defined by analytical expressions."""
