@@ -2,7 +2,7 @@ import argparse
 import os
 
 
-def add_hydra_args(parser: argparse.ArgumentParser) -> argparse.ArgumentParser:
+def add_hydra_args(parser: argparse.ArgumentParser, *, include_multirun: bool = True) -> argparse.ArgumentParser:
     parser.add_argument(
         "--hydra-config",
         type=str,
@@ -21,11 +21,12 @@ def add_hydra_args(parser: argparse.ArgumentParser) -> argparse.ArgumentParser:
         default=None,
         help="Hydra config name (use with --hydra-config-path).",
     )
-    parser.add_argument(
-        "--hydra-multirun",
-        action="store_true",
-        help="Enable Hydra multirun (-m) when using a config file.",
-    )
+    if include_multirun:
+        parser.add_argument(
+            "--hydra-multirun",
+            action="store_true",
+            help="Enable Hydra multirun (-m) when using a config file.",
+        )
     parser.add_argument(
         "--hydra-override",
         dest="hydra_overrides",

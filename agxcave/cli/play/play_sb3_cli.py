@@ -64,7 +64,7 @@ def configure_parser(subparsers: argparse._SubParsersAction) -> argparse.Argumen
     )
     add_realtime_arg(parser)
     add_rcs_arg(parser)
-    add_hydra_args(parser)
+    add_hydra_args(parser, include_multirun=False)
 
     return parser
 

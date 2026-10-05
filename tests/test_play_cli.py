@@ -57,6 +57,13 @@ def test_play_accepts_hydra_configuration_selection():
     assert args.hydra_config == "conf/play"
 
 
+def test_play_rejects_hydra_multirun():
+    parser = configure_parser(argparse.ArgumentParser())
+
+    with pytest.raises(SystemExit):
+        parser.parse_args(["sb3", "agxcave/Task-v0", "run-001", "--hydra-multirun"])
+
+
 def test_play_accepts_and_forwards_hydra_overrides():
     args = configure_parser(argparse.ArgumentParser()).parse_args(
         [
