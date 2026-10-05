@@ -1,5 +1,6 @@
 # Releases
 0.1.24-SNAPSHOT:
+  - Add example policies under pretrained, first out is Lift-Cube-Franka-v0, see getting_started.
   - Add reproducible SB3 policy playback from explicit model paths, restoring saved environment, agent, and normalization state alongside pretrained policies.
     - Breaking changes
        - agxcave play command requires {sb3|lerobot} parameter
