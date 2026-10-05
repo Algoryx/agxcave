@@ -2,47 +2,11 @@ from typing import Sequence
 
 import torch
 import numpy as np
-import agx
 
 from agxcave.agxenvs.manager_based_env import ManagerBasedEnv
 from agxcave.agxenvs.managers.scene_entity_cfg import SceneEntityCfg
-from agxcave.agxenvs.assets import Articulation
 from agxcave.agxenvs.mdp import observations as core_mdp_obs
 from agxcave.agxenvs.assets.unitree_h1.unitree_h1 import UNITREE_H1_FOOT_BODY_NAMES
-
-
-def base_lin_vel(env: ManagerBasedEnv, robot_cfg: SceneEntityCfg = SceneEntityCfg(name="robot")) -> torch.Tensor:
-    """Returns pelvis linear velocity in the pelvis-local frame with observation scaling."""
-    robot: Articulation = env.scene.assets[robot_cfg.name]
-    pelvis = robot.ref_body
-
-    local_vel = pelvis.getFrame().transformVectorToLocal(pelvis.getVelocity())
-    return 2.0 * torch.tensor(
-        [local_vel.x(), local_vel.y(), local_vel.z()], device=env.device, dtype=torch.float32
-    ).unsqueeze(0)
-
-
-def base_ang_vel(env: ManagerBasedEnv, robot_cfg: SceneEntityCfg = SceneEntityCfg(name="robot")) -> torch.Tensor:
-    """Returns pelvis angular velocity in the pelvis-local frame with observation scaling."""
-    robot: Articulation = env.scene.assets[robot_cfg.name]
-    pelvis = robot.ref_body
-
-    local_ang_vel = pelvis.getFrame().transformVectorToLocal(pelvis.getAngularVelocity())
-    return 0.25 * torch.tensor(
-        [local_ang_vel.x(), local_ang_vel.y(), local_ang_vel.z()], device=env.device, dtype=torch.float32
-    ).unsqueeze(0)
-
-
-def projected_gravity(env: ManagerBasedEnv, robot_cfg: SceneEntityCfg = SceneEntityCfg(name="robot")) -> torch.Tensor:
-    """Returns the world gravity vector expressed in the pelvis-local frame."""
-    robot: Articulation = env.scene.assets[robot_cfg.name]
-    pelvis = robot.ref_body
-
-    gravity_world = agx.Vec3(0.0, 0.0, -1.0)
-    proj_grav = pelvis.getFrame().transformVectorToLocal(gravity_world)
-    return torch.tensor(
-        [proj_grav.x(), proj_grav.y(), proj_grav.z()], device=env.device, dtype=torch.float32
-    ).unsqueeze(0)
 
 
 # helper for gait_phase and stance_mask.

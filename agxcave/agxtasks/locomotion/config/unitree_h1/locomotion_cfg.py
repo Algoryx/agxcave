@@ -20,7 +20,6 @@ from agxcave.agxenvs.mdp.actions.actions_cfg import JointPositionActionCfg
 from agxcave.agxtasks.locomotion.mdp.commands.velocity_command_cfg import UniformVelocityCommandCfg
 from agxcave.agxtasks.locomotion.mdp import rewards
 from agxcave.agxenvs.managers import TerminationTermCfg, CurriculumTermCfg, EventTermCfg
-from agxcave.agxtasks.locomotion.mdp import terminations
 from agxcave.agxtasks.locomotion.mdp import curriculums
 from agxcave.agxtasks.locomotion.mdp import events
 
@@ -125,12 +124,12 @@ class ObservationsCfg:
     @configclass
     class WalkPolicyCfg(ObservationGroupCfg):
         base_lin_vel = ObservationTermCfg(
-            func=obs.base_lin_vel,
-            params={"robot_cfg": SceneEntityCfg(name="robot")},
+            func=core_mdp.base_lin_vel,
+            params={"robot_cfg": SceneEntityCfg(name="robot"), "scale": 2.0},
         )
         base_ang_vel = ObservationTermCfg(
-            func=obs.base_ang_vel,
-            params={"robot_cfg": SceneEntityCfg(name="robot")},
+            func=core_mdp.base_ang_vel,
+            params={"robot_cfg": SceneEntityCfg(name="robot"), "scale": 0.25},
         )
         commands = ObservationTermCfg(
             func=obs.scaled_commands,
@@ -138,7 +137,7 @@ class ObservationsCfg:
         )
 
         projected_gravity = ObservationTermCfg(
-            func=obs.projected_gravity, params={"robot_cfg": SceneEntityCfg(name="robot")}
+            func=core_mdp.projected_gravity, params={"robot_cfg": SceneEntityCfg(name="robot")}
         )
         dof_pos_rel = ObservationTermCfg(
             func=core_mdp.joint_pos_rel,
@@ -377,7 +376,7 @@ class TerminationsCfg:
 
     # 1. Base height threshold (Fallen)
     base_height = TerminationTermCfg(
-        func=terminations.base_height,
+        func=core_mdp.base_height,
         time_out=False,
         params={
             "robot_cfg": SceneEntityCfg("robot"),

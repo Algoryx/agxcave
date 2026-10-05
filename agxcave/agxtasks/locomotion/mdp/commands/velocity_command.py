@@ -75,7 +75,8 @@ class UniformVelocityCommand(CommandTerm):
             forward_local = agx.Vec3(1.0, 0.0, 0.0)
             forward_world = pelvis.getFrame().transformVectorToWorld(forward_local)
 
-            current_heading = math.atan2(forward_world.y(), forward_world.x())
+            forward_x, forward_y, _ = forward_world
+            current_heading = math.atan2(forward_y, forward_x)
             target_heading = self._command[3].item()
 
             error = target_heading - current_heading

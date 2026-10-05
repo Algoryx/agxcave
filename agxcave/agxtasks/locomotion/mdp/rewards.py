@@ -24,7 +24,8 @@ def tracking_lin_vel_x(
     pelvis = robot.ref_body
 
     local_vel = pelvis.getFrame().transformVectorToLocal(pelvis.getVelocity())
-    vx = torch.tensor(local_vel.x(), device=env.device, dtype=torch.float32)
+    local_vel_x, _, _ = local_vel
+    vx = torch.tensor(local_vel_x, device=env.device, dtype=torch.float32)
 
     command = env.command_manager.get_command(command_name)
     target_vx = command[0]
@@ -46,8 +47,9 @@ def tracking_lin_vel_x_high_speed(
     pelvis = robot.ref_body
 
     local_vel = pelvis.getFrame().transformVectorToLocal(pelvis.getVelocity())
-    local_vel_x = torch.tensor(local_vel.x(), device=env.device, dtype=torch.float32)
-    local_vel_y = torch.tensor(local_vel.y(), device=env.device, dtype=torch.float32)
+    local_vel_x, local_vel_y, _ = local_vel
+    local_vel_x = torch.tensor(local_vel_x, device=env.device, dtype=torch.float32)
+    local_vel_y = torch.tensor(local_vel_y, device=env.device, dtype=torch.float32)
 
     command = env.command_manager.get_command(command_name)
     target_vx = command[0]
@@ -71,7 +73,8 @@ def tracking_lin_vel_y(
     pelvis = robot.ref_body
 
     local_vel = pelvis.getFrame().transformVectorToLocal(pelvis.getVelocity())
-    vy = torch.tensor(local_vel.y(), device=env.device, dtype=torch.float32)
+    _, local_vel_y, _ = local_vel
+    vy = torch.tensor(local_vel_y, device=env.device, dtype=torch.float32)
 
     command = env.command_manager.get_command(command_name)
     target_vy = command[1]
@@ -98,8 +101,10 @@ def tracking_ang_vel(
 
     target_yaw_vel = env.command_manager.get_command(command_name)[2]
 
-    pelvis_error = torch.square(target_yaw_vel - pelvis_ang_vel.z())
-    torso_error = torch.square(target_yaw_vel - torso_ang_vel.z())
+    _, _, pelvis_yaw_vel = pelvis_ang_vel
+    _, _, torso_yaw_vel = torso_ang_vel
+    pelvis_error = torch.square(target_yaw_vel - pelvis_yaw_vel)
+    torso_error = torch.square(target_yaw_vel - torso_yaw_vel)
 
     return torch.exp(-pelvis_error / sigma) + torch.exp(-torso_error / sigma)
 
@@ -114,8 +119,10 @@ def postural_stability(env: ManagerBasedEnv, robot_cfg: SceneEntityCfg = SceneEn
     local_ang_vel = pelvis.getFrame().transformVectorToLocal(pelvis.getAngularVelocity())
     local_lin_vel = pelvis.getFrame().transformVectorToLocal(pelvis.getVelocity())
 
-    xy_ang_norm = torch.tensor(np.linalg.norm([local_ang_vel.x(), local_ang_vel.y()]), device=env.device)
-    z_lin_sq = torch.tensor(local_lin_vel.z() ** 2, device=env.device)
+    local_ang_vel_x, local_ang_vel_y, _ = local_ang_vel
+    _, _, local_lin_vel_z = local_lin_vel
+    xy_ang_norm = torch.tensor(np.linalg.norm([local_ang_vel_x, local_ang_vel_y]), device=env.device)
+    z_lin_sq = torch.tensor(local_lin_vel_z**2, device=env.device)
 
     return (torch.exp(-xy_ang_norm * 5.0) + torch.exp(-z_lin_sq * 10.0)) / 2.0
 
@@ -151,10 +158,12 @@ def base_height_tracking(
     # 2. Get feet Z heights
     left_foot_body = robot.get_rigid_body(UNITREE_H1_FOOT_BODY_NAMES[0])
     right_foot_body = robot.get_rigid_body(UNITREE_H1_FOOT_BODY_NAMES[1])
+    _, _, left_foot_z = left_foot_body.getPosition()
+    _, _, right_foot_z = right_foot_body.getPosition()
     foot_z_world = np.array(
         [
-            left_foot_body.getPosition().z(),
-            right_foot_body.getPosition().z(),
+            left_foot_z,
+            right_foot_z,
         ]
     )
 
@@ -164,7 +173,8 @@ def base_height_tracking(
     else:
         stance_foot_z = np.mean(foot_z_world)  # fallback if jumping
 
-    live_pelvis_height = pelvis.getPosition().z() - stance_foot_z
+    _, _, pelvis_z = pelvis.getPosition()
+    live_pelvis_height = pelvis_z - stance_foot_z
     actual_crouch = target_height - live_pelvis_height
 
     command = env.command_manager.get_command(command_name)
@@ -400,10 +410,12 @@ class feet_clearance(ManagerTermBase):
         # 2. Track Vertical Displacement
         left_foot_body = robot.get_rigid_body(UNITREE_H1_FOOT_BODY_NAMES[0])
         right_foot_body = robot.get_rigid_body(UNITREE_H1_FOOT_BODY_NAMES[1])
+        _, _, left_foot_z = left_foot_body.getPosition()
+        _, _, right_foot_z = right_foot_body.getPosition()
         current_feet_z = torch.tensor(
             [
-                left_foot_body.getPosition().z(),
-                right_foot_body.getPosition().z(),
+                left_foot_z,
+                right_foot_z,
             ],
             device=self.device,
             dtype=torch.float32,
@@ -491,7 +503,8 @@ def orientation(env: ManagerBasedEnv, robot_cfg: SceneEntityCfg = SceneEntityCfg
     proj_grav = pelvis.getFrame().transformVectorToLocal(gravity_world)
 
     # Perfect upright posture means proj_grav = [0, 0, -1]. X and Y should be 0.
-    return torch.sum(torch.square(torch.tensor([proj_grav.x(), proj_grav.y()], device=env.device)))
+    proj_grav_x, proj_grav_y, _ = proj_grav
+    return torch.sum(torch.square(torch.tensor([proj_grav_x, proj_grav_y], device=env.device)))
 
 
 # ---------------------------------------------------------
