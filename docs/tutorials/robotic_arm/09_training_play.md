@@ -25,10 +25,10 @@ example, [TensorBoard](https://www.tensorflow.org/).
 
 Use the play command to test the trained policy.
 
-**Replace the timestamp `2026-05-12_15-56-33` with the output timestamp from the train command above**
+**Replace the model path with the `final_model.zip` path printed by the train command above.**
 
 ```bash
-uv run agxcave play agxcave/PandaSandbox-Custom-Task-v0 2026-05-12_15-56-33
+uv run agxcave play sb3 agxcave/PandaSandbox-Custom-Task-v0 logs/sb3/panda_sandbox_custom_task_sb3/2026-05-12_15-56-33/final_model.zip
 ```
 
 This will use the same scene and use the trained policy to solve the task.

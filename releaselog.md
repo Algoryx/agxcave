@@ -1,5 +1,9 @@
 # Releases
 0.1.24-SNAPSHOT:
+  - Add reproducible SB3 policy playback from explicit model paths, restoring saved environment, agent, and normalization state alongside pretrained policies.
+    - Breaking changes
+       - agxcave play command requires {sb3|lerobot} parameter
+       - agxcave play sb3 now requires explicit path to trained model instead of timestamp.
   - Fix relative task-space position and pose actions to resolve their target once per policy action and hold it through all inner physics steps. Each new delta references the latest measured pose; it is no longer reapplied during decimation. Absolute position actions also hold the orientation measured at action arrival.
 
 0.1.23 (2026-09-30):
