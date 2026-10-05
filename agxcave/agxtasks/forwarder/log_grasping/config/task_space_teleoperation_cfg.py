@@ -73,12 +73,13 @@ class JoystickTeleoperationCfg:
                 ),
             ),
             "grapple_grip_hinge_joint": JoystickControlCfg.ScalarActionButtonMappingCfg(
-                button_positive=Button.SQUARE,
-                button_negative=Button.CIRCLE,
+                button_positive=Button.CIRCLE,
+                button_negative=Button.SQUARE,
                 magnitude=1.0,
             ),
-            "grapple_rotate_hinge_joint": JoystickControlCfg.ScalarActionHatMappingCfg(
-                axis="y",
+            "grapple_rotate_hinge_joint": JoystickControlCfg.ScalarActionButtonMappingCfg(
+                button_positive=Button.R1,
+                button_negative=Button.L1,
                 magnitude=1.0,
             ),
         },
