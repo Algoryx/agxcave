@@ -54,6 +54,9 @@ class JointInterface(DeallocateableStepEventListener):
             self.signals,
             self._cfg,
         )
+        self._joint_mappings = {
+            name: mapping_cfg.class_type(mapping_cfg) for name, mapping_cfg in self._cfg.joint_mappings.items()
+        }
 
     def __repr__(self) -> str:
         return (
@@ -132,15 +135,40 @@ class JointInterface(DeallocateableStepEventListener):
         self,
         target: dict[str, float],
     ) -> None:
+        mapped = {}
+
         for name, target_pos in target.items():
+            mapping = self._joint_mappings.get(name)
+
+            if mapping is not None:
+                target_pos = mapping.position(target_pos)
+                name = mapping.actuator_joint
+
+            if name in mapped:
+                raise ValueError(f"Multiple commands target actuator {name!r}")
+
+            mapped[name] = target_pos
+
+        for name, target_pos in mapped.items():
             self.controllers[name].set_target(position=target_pos)
 
-    def set_velocity_target(
-        self,
-        target: dict[str, float],
-    ) -> None:
-        for name, target_vel in target.items():
-            self.controllers[name].set_target(velocity=target_vel)
+    def set_velocity_target(self, target: dict[str, float]) -> None:
+        mapped = {}
+
+        for name, velocity in target.items():
+            mapping = self._joint_mappings.get(name)
+
+            if mapping is not None:
+                velocity = mapping.velocity(self.joints[name].position, velocity)
+                name = mapping.actuator_joint
+
+            if name in mapped:
+                raise ValueError(f"Multiple commands target actuator {name!r}")
+
+            mapped[name] = velocity
+
+        for name, velocity in mapped.items():
+            self.controllers[name].set_target(velocity=velocity)
 
     def set_effort_target(
         self,

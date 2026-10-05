@@ -5,6 +5,7 @@ from agxcave.agxenvs.utils.configclass import MISSING, configclass
 
 from .articulation import Articulation
 from .asset_cfg import AssetBaseCfg
+from .joint_mapping_cfg import JointMappingCfg
 from .kinematic_chain_cfg import KinematicChainCfg
 
 
@@ -47,6 +48,14 @@ class ArticulationCfg(AssetBaseCfg):
     """Optional mate connector (observer frame) used as the articulation end-effector frame."""
 
     joint_names: tuple[str, ...] = ()
+    """Joint names exposed for commands and state queries."""
+
+    joint_mappings: dict[str, JointMappingCfg] = {}
+    """Optional mappings from commanded joints to actuator joints.
+
+    Used when a command targets one joint, such as a boom hinge, while the controller
+    directly drives another joint, such as its hydraulic cylinder.
+    """
 
     init_state: InitialStateCfg = InitialStateCfg()
 
