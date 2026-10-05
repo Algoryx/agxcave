@@ -22,6 +22,7 @@ from agxcave.agxenvs.mdp.actions.actions_cfg import (
     TaskSpaceLinearVelocityActionCfg,
 )
 from agxcave.agxenvs.mdp.actions.ik_methods_cfg import VelocityDifferentialIKMethodCfg
+from agxcave.agxenvs.relaxation_cfg import ResetRelaxationCfg
 from agxcave.agxenvs.scene import InteractiveSceneCfg
 from agxcave.agxenvs.scene.materials.contact_material_cfg import (
     AssetMaterialRef,
@@ -32,7 +33,6 @@ from agxcave.agxenvs.scene.scene_decorator_cfg import SceneDecoratorCfg
 from agxcave.agxenvs.sim import SimulationCfg
 from agxcave.agxenvs.terrains import DeformableTerrainCfg
 from agxcave.agxenvs.utils.configclass import configclass
-from agxcave.agxenvs.relaxation_cfg import ResetRelaxationCfg
 
 from .contact_material_cfg import LOG_TERRAIN_CFG
 
@@ -44,7 +44,12 @@ class LogGraspingSceneCfg(InteractiveSceneCfg):
         center=(1, 3, 2),
         up=(0, 0, 1),
     )
-    scene_decorator = SceneDecoratorCfg(actions_to_screen=True, observations_to_screen=True)
+    scene_decorator = SceneDecoratorCfg(
+        enable_shaders=False,
+        actions_to_screen=True,
+        observations_to_screen=True,
+    )
+
     robot = KomatsuForwarderCfg(
         joint_names=(
             "slew_hinge_joint",
@@ -53,42 +58,7 @@ class LogGraspingSceneCfg(InteractiveSceneCfg):
             "extension_prismatic_joint",
             "grapple_grip_hinge_joint",
             "grapple_rotate_hinge_joint",
-            "boom_hinge_joint",
-            "stick_hinge_joint",
         ),
-        joint_mappings={
-            # Degree-5 fits from bidirectional 0.01 m/s cylinder sweeps using the
-            # actual chain hinge angles (AGX 2.42.3.0, 2026-10-01). Position RMSE:
-            # boom 0.000031 m, stick 0.000127 m. Recalibrate after geometry changes.
-            "boom_hinge_joint": PolynomialJointMappingCfg(
-                actuator_joint="boom_prismatic_joint",
-                coefficients=(
-                    5.50939443568e-05,
-                    -0.29388785953,
-                    0.229119835151,
-                    0.135831496282,
-                    0.0242176983669,
-                    0.00183490957967,
-                ),
-            ),
-            "stick_hinge_joint": PolynomialJointMappingCfg(
-                actuator_joint="stick_prismatic_joint",
-                coefficients=(
-                    0.000356324465075,
-                    -0.285728417379,
-                    -0.0112683792482,
-                    0.0050515325637,
-                    -0.0114328936865,
-                    0.00308886334905,
-                ),
-            ),
-        },
-        kinematic_chains={
-            "crane_tip": KinematicChainCfg(
-                base_body="RearFrame",
-                end_body="CraneExtension",
-            ),
-        },
         init_state=ArticulationCfg.InitialStateCfg(
             pos=(0.0, 0.0, 1.0),
             joint_pos={
@@ -97,7 +67,6 @@ class LogGraspingSceneCfg(InteractiveSceneCfg):
                 "stick_prismatic_joint": -0.393,
             },
         ),
-        # reference_body_name="RearFrame",
     )
     reset_relaxation = ResetRelaxationCfg(
         max_steps=300,
@@ -227,3 +196,40 @@ class LogGraspingTaskSpaceEnvCfg(ManagerBasedEnvCfg):
     observations: GraspingObservationsCfg = GraspingObservationsCfg()
     terminations: TerminationsCfg = TerminationsCfg()
     decimation: int = 10
+
+    def __post_init__(self):
+        robot = self.scene.robot
+        robot.joint_names += ("boom_hinge_joint", "stick_hinge_joint")
+        robot.joint_mappings = {
+            # Degree-5 fits from bidirectional 0.01 m/s cylinder sweeps using the
+            # actual chain hinge angles (AGX 2.42.3.0, 2026-10-01). Position RMSE:
+            # boom 0.000031 m, stick 0.000127 m. Recalibrate after geometry changes.
+            "boom_hinge_joint": PolynomialJointMappingCfg(
+                actuator_joint="boom_prismatic_joint",
+                coefficients=(
+                    5.50939443568e-05,
+                    -0.29388785953,
+                    0.229119835151,
+                    0.135831496282,
+                    0.0242176983669,
+                    0.00183490957967,
+                ),
+            ),
+            "stick_hinge_joint": PolynomialJointMappingCfg(
+                actuator_joint="stick_prismatic_joint",
+                coefficients=(
+                    0.000356324465075,
+                    -0.285728417379,
+                    -0.0112683792482,
+                    0.0050515325637,
+                    -0.0114328936865,
+                    0.00308886334905,
+                ),
+            ),
+        }
+        robot.kinematic_chains = {
+            "crane_tip": KinematicChainCfg(
+                base_body="RearFrame",
+                end_body="CraneExtension",
+            ),
+        }
