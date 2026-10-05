@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import logging
+from abc import abstractmethod
 from typing import TYPE_CHECKING, ClassVar, Sequence
 
 import agx
@@ -14,12 +15,16 @@ if TYPE_CHECKING:
     from agxcave.agxenvs import ManagerBasedEnv
 
     from . import actions_cfg
+    from .ik_methods import BaseIKMethod
 
 logger = logging.getLogger(__name__)
 
 
-class TaskSpaceAction(ActionTerm):
+class TaskSpaceAction[TargetT](ActionTerm):
     """Base class for task-space actions driven by a kinematic chain."""
+
+    ACTION_DIM: ClassVar[int]
+    """Number of input action components, defined by each concrete action class."""
 
     cfg: actions_cfg.TaskSpaceActionCfg
     """The configuration of the action term."""
@@ -27,7 +32,10 @@ class TaskSpaceAction(ActionTerm):
     """The articulation asset on which the action term is applied."""
     _scale: torch.Tensor
     """The scaling factor applied to the input action."""
-    ACTION_DIM: ClassVar[int]
+    _ik_method: BaseIKMethod[TargetT]
+    """IK method consuming the same target type as this action."""
+    _target: TargetT
+    """Resolved command, initialized from initial_target and updated by each concrete action."""
 
     def __init__(self, cfg: actions_cfg.TaskSpaceActionCfg, env: ManagerBasedEnv) -> None:
         super().__init__(cfg, env)
@@ -41,6 +49,8 @@ class TaskSpaceAction(ActionTerm):
         self._use_relative_targets = self.cfg.use_relative_targets
         self._ik_method = self.cfg.method.class_type(self.cfg.method, self._chain)
 
+        self._target = self.initial_target
+
         # create tensors for raw and processed actions
         self._raw_actions = torch.zeros(self.action_dim, device=self.device)
         self._processed_actions = torch.zeros_like(self.raw_actions)
@@ -52,6 +62,12 @@ class TaskSpaceAction(ActionTerm):
             if len(cfg.scale) != self.action_dim:
                 raise ValueError(f"Task-space scale must have length {self.action_dim}, got {len(cfg.scale)}.")
             self._scale = torch.tensor(cfg.scale, device=self.device)
+
+    @property
+    @abstractmethod
+    def initial_target(self) -> TargetT:
+        """Return the target used on initialization and reset."""
+        raise NotImplementedError
 
     @property
     def raw_actions(self) -> torch.Tensor:
@@ -75,18 +91,12 @@ class TaskSpaceAction(ActionTerm):
 
     def reset(self) -> None:
         self._action_was_accepted = ActionAcceptance.NOT_EVALUATED
+        self._target = self.initial_target
 
     def process_actions(self, actions: torch.Tensor) -> None:
         self._raw_actions.copy_(actions)
         torch.mul(self._raw_actions, self._scale, out=self._processed_actions)
         self._action_was_accepted = ActionAcceptance.NOT_EVALUATED
-
-    def get_current_pose_b(self) -> agx_math.AgxPose:
-        """Get current pose in the kinematics chain base frame."""
-
-        q = self._get_current_q()
-        pose = self._chain.compute_FK_b(q=q)
-        return pose
 
     def _resolve_joint_names(self) -> tuple[str, ...]:
         prefix = f"{self._asset.cfg.plx_cfg.get_full_model_name()}."
@@ -122,7 +132,7 @@ class TaskSpaceAction(ActionTerm):
             return delta_quat_b * current_rot_b
         return delta_quat_b
 
-    def _record_IK_result(self, candidate: Sequence[float] | None) -> None:
+    def _record_ik_result(self, candidate: Sequence[float] | None) -> None:
         if candidate is None:
             self._action_was_accepted = ActionAcceptance.REJECTED
             logger.debug(
@@ -133,25 +143,30 @@ class TaskSpaceAction(ActionTerm):
             self._action_was_accepted = ActionAcceptance.ACCEPTED
 
 
-class TaskSpacePositionAction(TaskSpaceAction):
-    """Command end-effector position.
+class TaskSpacePositionAction(TaskSpaceAction[agx_math.AgxPose]):
+    """Command end-effector position in the chain base frame.
 
-    The current end-effector orientation is held fixed when solving the inverse kinematics.
-    Absolute commands target a position in the chain base frame. Relative
-    commands add a position delta to the current target.
+    Relative commands add a delta to the position measured when processed.
+    Both modes hold the orientation measured at that time through the inner
+    physics steps.
     """
 
     cfg: actions_cfg.TaskSpacePositionActionCfg
     ACTION_DIM = 3
 
+    @property
+    def initial_target(self) -> agx_math.AgxPose:
+        return self._chain.compute_FK_b(q=self._get_current_q())
+
+    def process_actions(self, actions: torch.Tensor) -> None:
+        super().process_actions(actions)
+        rotation, position = self._chain.compute_FK_b(q=self._get_current_q())
+        self._target = (agx.Quat(*rotation), self._resolve_position_target_b(position))
+
     def apply_actions(self) -> None:
         q = self._get_current_q()
-        rot_current, p_current = self._chain.compute_FK_b(q=q)
-        p_target = self._resolve_position_target_b(p_current)
-        target_pose = (rot_current, p_target)
-
-        candidate = self._ik_method.compute_joint_targets(q_current=q, target=target_pose)
-        self._record_IK_result(candidate)
+        candidate = self._ik_method.compute_joint_targets(q_current=q, target=self._target)
+        self._record_ik_result(candidate)
 
         new_q = q if candidate is None else candidate
         joint_action = {
@@ -160,25 +175,30 @@ class TaskSpacePositionAction(TaskSpaceAction):
         self._asset.set_joint_position_target(joint_action)
 
 
-class TaskSpacePoseAction(TaskSpaceAction):
-    """Command end-effector pose.
+class TaskSpacePoseAction(TaskSpaceAction[agx_math.AgxPose]):
+    """Command end-effector pose in the chain base frame.
 
-    Absolute commands target a pose in the chain base frame. Relative commands
-    apply a delta pose to the current pose.
+    Relative commands apply a delta to the pose measured when processed.
+    Both modes hold the resolved target through the inner physics steps.
+    Each new relative action references the latest measured pose.
     """
 
     cfg: actions_cfg.TaskSpacePoseActionCfg
     ACTION_DIM = 6
 
+    @property
+    def initial_target(self) -> agx_math.AgxPose:
+        return self._chain.compute_FK_b(q=self._get_current_q())
+
+    def process_actions(self, actions: torch.Tensor) -> None:
+        super().process_actions(actions)
+        rotation, position = self._chain.compute_FK_b(q=self._get_current_q())
+        self._target = (self._resolve_rotation_target_b(rotation), self._resolve_position_target_b(position))
+
     def apply_actions(self) -> None:
         q = self._get_current_q()
-        rot_current, p_current = self._chain.compute_FK_b(q=q)
-        p_target = self._resolve_position_target_b(p_current)
-        rot_target = self._resolve_rotation_target_b(rot_current)
-        target_pose = (rot_target, p_target)
-
-        candidate = self._ik_method.compute_joint_targets(q_current=q, target=target_pose)
-        self._record_IK_result(candidate)
+        candidate = self._ik_method.compute_joint_targets(q_current=q, target=self._target)
+        self._record_ik_result(candidate)
 
         new_q = q if candidate is None else candidate
         joint_action = {
@@ -187,20 +207,25 @@ class TaskSpacePoseAction(TaskSpaceAction):
         self._asset.set_joint_position_target(joint_action)
 
 
-class TaskSpaceLinearVelocityAction(TaskSpaceAction):
+class TaskSpaceLinearVelocityAction(TaskSpaceAction[agx_math.AgxTwist]):
     """Command end-effector linear velocity [vx, vy, vz]."""
 
     cfg: actions_cfg.TaskSpaceLinearVelocityActionCfg
     ACTION_DIM = 3
 
+    @property
+    def initial_target(self) -> agx_math.AgxTwist:
+        return agx.Vec3(), agx.Vec3()
+
+    def process_actions(self, actions: torch.Tensor) -> None:
+        super().process_actions(actions)
+        self._target = (agx.Vec3(*self._processed_actions.tolist()), agx.Vec3())
+
     def apply_actions(self) -> None:
         q = self._get_current_q()
 
-        target_linear_vel = self._processed_actions.tolist()
-        target_twist = (agx.Vec3(*target_linear_vel), agx.Vec3())
-
-        candidate = self._ik_method.compute_joint_targets(q_current=q, target=target_twist)
-        self._record_IK_result(candidate)
+        candidate = self._ik_method.compute_joint_targets(q_current=q, target=self._target)
+        self._record_ik_result(candidate)
 
         joint_velocities = [0.0] * self._num_joints if candidate is None else candidate
         joint_action = {
@@ -210,20 +235,26 @@ class TaskSpaceLinearVelocityAction(TaskSpaceAction):
         self._asset.set_joint_velocity_target(joint_action)
 
 
-class TaskSpaceTwistAction(TaskSpaceAction):
+class TaskSpaceTwistAction(TaskSpaceAction[agx_math.AgxTwist]):
     """Command end-effector twist [vx, vy, vz, wx, wy, wz]."""
 
     cfg: actions_cfg.TaskSpaceTwistActionCfg
     ACTION_DIM = 6
 
+    @property
+    def initial_target(self) -> agx_math.AgxTwist:
+        return agx.Vec3(), agx.Vec3()
+
+    def process_actions(self, actions: torch.Tensor) -> None:
+        super().process_actions(actions)
+        command = self._processed_actions.tolist()
+        self._target = (agx.Vec3(*command[:3]), agx.Vec3(*command[3:]))
+
     def apply_actions(self) -> None:
         q = self._get_current_q()
 
-        target = self._processed_actions.tolist()
-        target_twist = (agx.Vec3(*target[:3]), agx.Vec3(*target[3:]))
-
-        candidate = self._ik_method.compute_joint_targets(q_current=q, target=target_twist)
-        self._record_IK_result(candidate)
+        candidate = self._ik_method.compute_joint_targets(q_current=q, target=self._target)
+        self._record_ik_result(candidate)
 
         joint_velocities = [0.0] * self._num_joints if candidate is None else candidate
         joint_action = {
