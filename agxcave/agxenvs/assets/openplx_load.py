@@ -24,7 +24,21 @@ class OpenPLXLoad:
     def load(self) -> tuple[agxOpenPLX.LoadResult, agxSDK.Assembly]:
         options = self._build_options()
         result = application().loadOpenPlxFile(str(self.cfg.model_path), root(), options)
-        return result, result.assembly().get()
+        assembly = result.assembly().get()
+
+        model_name: str = assembly.getName()
+        if model_name == "":
+            raise RuntimeError(f"No model {self.cfg.model_name!r} found in {self.cfg.model_path}")
+
+        # Remove the last ".<string>".
+        namespace = ".".join(model_name.split(".")[:-1])
+        configured_namespace = self.cfg.namespace or ""
+        if namespace != configured_namespace:
+            raise ValueError(
+                f"Configured namespace {self.cfg.namespace!r} does not match loaded namespace {namespace!r}"
+            )
+
+        return result, assembly
 
 
 class OpenPLXArticulation(OpenPLXLoad):

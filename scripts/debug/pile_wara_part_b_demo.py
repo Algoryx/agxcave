@@ -17,7 +17,7 @@ WARA_ASSETS = Path(__file__).parents[2] / "agxcave/agxenvs/assets/wara_assets"
 
 def build_scene() -> None:
     """Create a floor and a bounded pile of independently loaded Wara parts."""
-    scene_decorator_cfg = SceneDecoratorCfg(enable_shader_state=True)
+    scene_decorator_cfg = SceneDecoratorCfg(enable_shaders=True)
     scene_decorator_cfg.class_type(scene_decorator_cfg)
 
     start_time = perf_counter()
@@ -35,7 +35,7 @@ def build_scene() -> None:
     part_b_cfg = OpenPlxRigidBodyCfg(
         name="part_b",
         plx_cfg=OpenPLXLoadCfg(
-            bundle_name="WARA",
+            namespace=None,
             model_path=WARA_ASSETS / "part_b/part_b.openplx",
             model_name="part_b",
         ),

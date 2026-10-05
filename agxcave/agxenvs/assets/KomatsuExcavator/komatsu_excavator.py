@@ -292,9 +292,7 @@ def create_track_friction_model(
     if not isinstance(asset, KomatsuExcavator):
         raise TypeError(f"Expected KomatsuExcavator, got {type(asset).__name__}")
 
-    body = asset.assembly.getRigidBody(f"{asset.model_name}.{ref_body_name}")
-    if body is None:
-        raise RuntimeError(f"Rigid body {ref_body_name!r} not found on {asset_name!r}")
+    body = asset.get_rigid_body(ref_body_name)
 
     return agx.ConstantNormalForceOrientedBoxFrictionModel(
         mass_scale * asset.get_mass(),

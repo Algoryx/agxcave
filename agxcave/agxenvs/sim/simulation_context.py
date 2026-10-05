@@ -132,7 +132,8 @@ class SimulationContext:
         # Create a high-accuracy timer (passed to rendering step for frame timing)
         timer = agx.HighAccuracyTimer(True)
 
-        return app, timer, app.getSceneRoot()
+        # Return the scene group that agxViewer gives scripts, not AGX internal getSceneRoot()
+        return app, timer, app.getScene()
 
     @property
     def sim(self) -> agxSDK.Simulation:

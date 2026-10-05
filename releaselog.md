@@ -1,20 +1,44 @@
 # Releases
-0.1.22-SNAPSHOT:
+0.1.24-SNAPSHOT:
+  - Add reproducible SB3 policy playback from explicit model paths, restoring saved environment, agent, and normalization state alongside pretrained policies.
+    - Breaking changes
+       - agxcave play command requires {sb3|lerobot} parameter
+       - agxcave play sb3 now requires explicit path to trained model instead of timestamp.
+  - Fix relative task-space position and pose actions to resolve their target once per policy action and hold it through all inner physics steps. Each new delta references the latest measured pose; it is no longer reapplied during decimation. Absolute position actions also hold the orientation measured at action arrival.
+
+0.1.23 (2026-09-30):
+  - Updated to use AGX 2.42.3.0 with OpenPLX 0.30.3
+    - The Franka Panda visual artifacts are fixed!
+    - Breaking changes:
+      - Remove `bundle_name` and add `namespace` in all OpenPLX configs.
+      - Refer to models and objects using the new namespace.
+  - Simulation rendering uses shaders by default, but terrain scenes is not due to terrain visualisation.
+  - Fix trenching config and height scanner smoke test to use correct terrain name
+  - Breaking changes: Update inverse-kinematics APIs for task-space actions.
+    - Replace string values for `TaskSpaceActionCfg.method` with an IK-method configuration object: `PositionIKMethodCfg` for full IK, `PositionDifferentialIKMethodCfg` for position/pose differential IK, or `VelocityDifferentialIKMethodCfg` for velocity differential IK. Differential IK is now the default for position-based task-space control.
+    - Update `KinematicChain.compute_IK_b` to accept `target_pose=(rot_target, p_target)` instead of separate `p_target` and `rot_target` arguments.
+  - Add task-space velocity control with `TaskSpaceLinearVelocityAction` and `TaskSpaceTwistAction`, backed by differential IK joint-velocity targets.
+
+0.1.22 (2026-09-25):
   - Support hydra for python 3.14 (use dev until hydra comes with official release)
   - Breaking changes: Modify joystick teleoperation API
     - Replace button and axes integers with enums
     - Replaced use of `pygame.joystick` with `pygame._sdl2.controller` for unified device syntax, with `pygame.joystick` used as a fallback, along with a user-specified fallback input mapping.
     - Split analog mapping into thumbstick and trigger mappings. Change some teleoperation configs to use a trigger mapping.
-  - Add optinal velocity limits on the ImplicitJointController, to prevent joint speeds that exceed the limits permitted by the real machines.
+  - Add optional velocity limits on the ImplicitJointController, to prevent joint speeds that exceed the limits permitted by the real machines.
   - Remove lerobot[hilserl] for now - not supported on Windows. May be reintroduced later.
+  - Bugfix for --useShaders:
+    - Using --useShaders with terrain would make asset colors be grey
+  - Debug rendering of soil particles is turned off by default.
+  - Use SimulationView-compatible terrain geometry name.
 
-0.1.21:
+0.1.21 (2026-09-18):
   - Add `PileCfg` and `Pile` for spawning and resetting sampled rigid-body piles, including local-frame pose sampling and optional position bounds.
   - Rename the wood-log-specific `Pile` implementation to `LogPile`; retain the old import as a compatibility alias.
   - Fix AGX test fixtures leaking process-global simulation and application state between tests.
   - Support training on Python 3.14 by disabling lerobot[groot,hilserl] for python 3.14 which is not compatible in latest version 0.6.1
 
-0.1.20:
+0.1.20 (2026-09-16):
   - Add LeRobot integration for imitation-learning workflows, including replay and updated dataset collection, and synchronous or asynchronous policy inference.
   - Added support for converting offline LeRobot datasets between relative and absolute actions, as well as between joint-space and task-space actions.
   - Filter task-space actions rejected by inverse kinematics during LeRobot collection by default, with an option to retain and annotate them.
@@ -32,7 +56,7 @@
     - Add teleoperation documentation.
   - Breaking changes: Drop Python 3.10-3.11 support.
 
-0.1.19:
+0.1.19 (2026-09-07):
   - Prevent double episode termination from keyboard press during teleoperation.
   - Allow additional custom bundle paths when loading OpenPLX models.
   - Decouple the `Schunk_EGP_C` grippers from the GoFa bundle and move the model to the new `grippers` directory.
@@ -43,20 +67,20 @@
     - Move `OpenPlxRigidBodyCfg.model_name` to `OpenPlxRigidBodyCfg.plx_cfg.model_name`.
   - Fix memory leak when closing ManagerBasedEnv:s by introducing well-defined close callchain.
 
-0.1.18:
+0.1.18 (2026-08-24):
   - Updated to AGX 2.42.2.0
     - Updated OpenPLX models to OpenPLX 0.26.7
     - IMPORTANT: Stay on AGXCave 0.1.17 and AGX 2.42.1.1 for now if you are using the Franka Panda. The Franka Panda has visual artifacts with this AGX version, we expect a patch release soon.
   - Commandline arguments are consistently using hyphens instead of underscore. E.g `--num_episodes` is now `--num-episodes`.
 
-0.1.17:
+0.1.17 (2026-08-19):
   - Add OpenPLX rigid-body, and WARA assets (see assets/wara_assets).
   - Add Git LFS support.
   - Add ContactSensor reporting signed world-frame net contact forces for configured bodies in ContactSensorCfg.
   - Add support for loading non-AGX skyboxes, i.e. specify directory to load from
   - Add ignored local only directory, for developers' private files
 
-0.1.16:
+0.1.16 (2026-08-19):
   - Add interactive command control to play
   - Fixed terrain heightfield orientation by writing NumPy height data in Fortran order to match AGX’s indexing convention.
   - Refactored the terrain API around configurable heightfield sources and recipes, including generated and NPZ-backed heightfields.
@@ -70,7 +94,7 @@
   - Add terrain abstraction split between base, deformable, and rigid terrain implementations
   - Compatible with AGX 2.42.1.1
 
-0.1.15:
+0.1.15 (2026-07-03):
   - Make articulations robot-generic.
     - Use named AGX/OpenPLX materials.
     - Move contact materials closer to tasks/assets.
@@ -78,14 +102,14 @@
   - ResetRelaxation can be viewed by setting ResetRelaxationCfg.render_relaxation = True.
   - Temporary fix to prevent failing episodes: set fail_on_unstable to false for all excavator tasks that uses terrain to prevent training interruption if relaxation fails.
 
-0.1.14:
+0.1.14 (2026-07-02):
   - Centralized post-reset relaxation orchestrated by `InteractiveScene`:
     - Per scene relaxation is configured in `ResetRelaxationCfg`.
     - Per asset relaxation is configured `RelaxationCfg` / `RelaxedBodyCfg`.
     - Scene steps the simulation and polls per-asset velocity-based relaxation status until all required participants converge.
     - Articulations opt in by default; rigid bodies and custom assets opt in explicitly.
 
-0.1.13:
+0.1.13 (2026-07-02):
   - Refactored articulated-asset initialization and reset to centralize shared logic in `Articulation`.
   - Simplified robot assets such as Franka by removing duplicated asset-specific setup.
   - Improved controller reset handling after initial joint pose setup.
@@ -94,11 +118,11 @@
     - Pose action
   - Compatible with AGX 2.42.1.0
 
-0.1.12:
+0.1.12 (2026-06-25):
   - Fix bug in tutorial
   - Add check for existing UniformPositionCommandCfg.frame_name
 
-0.1.11:
+0.1.11 (2026-06-23):
   - Uses AGX 2.42.0.2:
     - Excavator uses the new reduced-DOF track model and AGX 2.42 `Vehicles.TrackSystem` OpenPLX definitions.
     - Still using the "old" OpenPLX signal interface, will use the new one in a later release.
@@ -111,7 +135,7 @@
     - `from_dict` now supports nested config updates and mapping-valued union fields such as per-action bounds while preserving validation.
     - `ManagerBasedEnv.seed` now seeds Python's `random` module in addition to NumPy and PyTorch.
 
-0.1.10:
+0.1.10 (2026-06-11):
   - Refactored OpenPLX model selection for articulated assets:
     - `ArticulationCfg.plx_model_name` was renamed to `model_name`.
     - `OpenplxCfg.model_path` is now required and points to the OpenPLX file that contains the selectable models.
@@ -130,7 +154,7 @@
   - Fix: SB3 observation normalization now defaults to the agent config value, with the vector-env fallback changed to `False`.
   - Added `pyright` as a developer dependency and cleaned up type annotations around `MISSING`.
 
-0.1.9:
+0.1.9 (2026-05-26):
   - Added a Franka Panda cube-lift task, registered as `agxcave/Lift-Cube-Franka-v0`:
     - Panda asset
     - `JointPositionAction`
@@ -160,7 +184,7 @@
             vf: [256, 128, 64]
       ```
 
-0.1.8:
+0.1.8 (2026-05-11):
   - tasks now uses namespace `agxcave` instead of prefix "AgxCave-" to make it easier to find all agxcave tasks. This means:
     - **You have to rename your external tasks**:
     - All agxcave task id:s should be defined using `agxcave.agxtasks.registry.agxcave_task_id()`, see [__init__.py](agxcave/agxtasks/excavator/__init__.py) for examples, e.g.

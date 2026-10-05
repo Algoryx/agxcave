@@ -78,7 +78,11 @@ def _apply_affine_map(q: Sequence[float], joints: Sequence[Any] | dict[str, Any]
     return [joint.affine.map(q_value) for joint, q_value in zip(joints, q, strict=True)]
 
 
-class FromTaskSpaceConverter(TaskSpaceAction):
+class FromTaskSpaceConverter(TaskSpaceAction[agx_math.AgxPose]):
+    @property
+    def initial_target(self) -> agx_math.AgxPose:
+        return self._chain.compute_FK_b(q=self._get_current_q())
+
     def __init__(
         self,
         cfg: TaskSpacePoseActionCfg | TaskSpacePositionActionCfg,
@@ -170,7 +174,7 @@ class FromTaskSpaceConverter(TaskSpaceAction):
             if isinstance(self.cfg, TaskSpacePositionActionCfg)
             else self._resolve_rotation_target_b(ee_quat_current)
         )
-        candidate = self._chain.compute_IK_b(q_current=q, p_target=position_target, rot_target=rot_target)
+        candidate = self._chain.compute_IK_b(q_current=q, target_pose=(rot_target, position_target))
         if candidate is None:
             return None
         transformed_action = _apply_affine_map(candidate, self._joints)

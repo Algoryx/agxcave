@@ -78,7 +78,7 @@ def make_gofa_with_gripper_cfg(
             tool_joint_name,
         ),
         plx_cfg=OpenPLXArticulationCfg(
-            bundle_name="gofa",
+            namespace="gofa",
             model_name=model_name,
             model_path=Path(__file__).parent / Path(f"models/gofa_{gofa_variant}_variants.openplx"),
             signal_interface_name="signal_interface",
@@ -121,7 +121,26 @@ GOFA_5_SCHUNK_EGPC_FINGER2_CFG = make_gofa_with_gripper_cfg(
     tool_velocity_limit=0.03,  # From data sheet on Co-act EGP-C (6 mm / 0.2 s)
 )
 """Configuration for the ABB GoFa CRB 15000-5 with the Schunk EGP-C 'Finger 2' model.
-This model has straight fingers, with a thin gap between them at closed position."""
+
+This model has straight fingers, with a thin gap between them at closed position.
+This configuration uses position commands for the joints.
+"""
+
+GOFA_5_SCHUNK_EGPC_FINGER2_VEL_CTRL_CFG = make_gofa_with_gripper_cfg(
+    model_name="GoFa5WithSchunkEGPCFinger2AndVelocityControl",
+    gofa_variant=5,
+    tool_joint_name="tool.left_finger_joint",
+    end_body="tool.gripper_module",
+    ee_frame_name="tool.gripper_module.ee_frame",
+    tool_default_position=0.006,
+    joint_velocity_limits=_GOFA_5_joint_velocity_limits,
+    tool_velocity_limit=0.03,  # From data sheet on Co-act EGP-C (6 mm / 0.2 s)
+)
+"""Configuration for the ABB GoFa CRB 15000-5 with the Schunk EGP-C 'Finger 2' model.
+
+This model has straight fingers, with a thin gap between them at closed position.
+This configuration uses velocity commands for the joints.
+"""
 
 GOFA_12_SCHUNK_EGU_60_CFG = make_gofa_with_gripper_cfg(
     model_name="GoFa12WithSchunkEGU60AndPositionControl",
@@ -133,4 +152,7 @@ GOFA_12_SCHUNK_EGU_60_CFG = make_gofa_with_gripper_cfg(
     joint_velocity_limits=_GOFA_12_joint_velocity_limits,
     tool_velocity_limit=0.110,  # From data sheet provided by Schunk
 )
-"""Configuration for the ABB GoFa CRB 15000-12 with the Schunk EGU 60 gripper."""
+"""Configuration for the ABB GoFa CRB 15000-12 with the Schunk EGU 60 gripper.
+
+This configuration uses position commands for the joints.
+"""

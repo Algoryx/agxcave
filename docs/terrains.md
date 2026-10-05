@@ -30,6 +30,10 @@ terrain = at.get_terrain()
 ```python
 terrain = DeformableTerrainCfg(
     terrain_material="sand_1",
+    visual_roughness=1.0,
+    visual_specular_color=(0.0, 0.0, 0.0),
+    shader_diffuse_color=(2.0, 2.0, 2.0),
+    visual_gamma=0.67,
     render_heights=False,
     render_compaction=True,
     num_elements_x=300,
@@ -39,6 +43,11 @@ terrain = DeformableTerrainCfg(
     regenerate_each_episode=True,
 )
 ```
+
+`visual_roughness`, `visual_specular_color`, and `visual_gamma` configure the rendered terrain surface.
+`shader_diffuse_color` is an HDR input applied only under `--useShaders`, before the shader's tone mapping. The
+defaults are calibrated to preserve the terrain texture's brightness and contrast while producing a matte surface,
+matching the non-shader terrain more closely without changing the physical terrain material.
 
 `regenerate_each_episode` determines whether the terrain is regenerated each episode or reused.
 

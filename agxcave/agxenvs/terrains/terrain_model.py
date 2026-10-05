@@ -11,7 +11,7 @@ import agxSDK
 import agxTerrain
 
 from agxPythonModules.utils.numpy_utils import wrap_vector_as_numpy_array
-from agxPythonModules.utils.environment import simulation, root
+from agxPythonModules.utils.environment import application, simulation, root
 
 from agxcave.agxenvs.scene.materials.contact_material_cfg import TerrainMaterialVariant
 
@@ -187,9 +187,18 @@ class DeformableTerrain(TerrainBase):
     def renderer(self) -> agxOSG.TerrainVoxelRenderer:
         if not hasattr(self, "_renderer"):
             r = agxOSG.TerrainVoxelRenderer(self.terrain, root())
+            # Update terrain visuals according to config
+            agxOSG.setRoughness(r.getNode(), self.cfg.visual_roughness, True)
+            red, green, blue = self.cfg.visual_specular_color
+            agxOSG.setSpecularColor(r.getNode(), agx.Vec4f(red, green, blue, 1.0), True)
+            if application().getSceneDecorator().getEnableShaderState():
+                red, green, blue = self.cfg.shader_diffuse_color
+                agxOSG.setDiffuseColor(r.getNode(), agx.Vec4f(red, green, blue, 1.0), True)
+            agxOSG.setGamma(r.getNode(), self.cfg.visual_gamma, True)
+
             r.setRenderCompaction(self.cfg.render_compaction)
             r.setRenderHeights(self.cfg.render_heights, agx.RangeReal(-1.25, 1.25))
-            r.setRenderSoilParticles(self.cfg.render_particles)
+            r.setRenderSoilParticles(self.cfg.debug_render_particles)
             self._renderer = r
             self.sim.add(r)
         return self._renderer

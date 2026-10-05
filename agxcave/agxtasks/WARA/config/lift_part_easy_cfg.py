@@ -47,6 +47,14 @@ GOFA_ARM_DEFAULTS = {joint_name: GOFA_DEFAULT_JOINT_POSITIONS[joint_name] for jo
 FINGER_MATERIAL_NAME = "SchunkEGU60.GripperMaterial"
 FINGER_JOINT_NAME = "tool.finger_joint_1"
 
+SICK_CAMERA_RESOLUTION = (309, 258)
+"""Actual resolution of SICK PLB-521/522 is 8 times larger: 2472x2064."""
+SICK_CAMERA_VERTICAL_FOV = 50.46
+
+D405_CAMERA_RESOLUTION = (512, 288)
+"""Actual resolution of RealSense D405 is 2.5 times larger: 1280x720."""
+D405_CAMERA_VERTICAL_FOV = 58.0
+
 
 @configclass
 class LiftPartSceneCfg(InteractiveSceneCfg):
@@ -69,7 +77,7 @@ class LiftPartSceneCfg(InteractiveSceneCfg):
     part_f = OpenPlxRigidBodyCfg(
         name="part_f",
         plx_cfg=OpenPLXLoadCfg(
-            bundle_name="WARA", model_path=wara_assets / "part_f.001/part_f.001.openplx", model_name="part_f_001"
+            namespace=None, model_path=wara_assets / "part_f.001/part_f.001.openplx", model_name="part_f_001"
         ),
         body_name="part_f_001",
         material_name="HardPlasticMaterial",
@@ -98,14 +106,14 @@ class LiftPartSceneCfg(InteractiveSceneCfg):
         parameters=GRIPPER_CM_PARAMS,
         friction_model=FrictionModelCfg(),
     )
-    # ----- Cameras ------
+    # ----- Cameras (aspect ratio, and FOV based on SICK PLB-521/522 and RealSense D405) ------
     fixed_camera_behind = CameraSensorCfg(
         origin_type="body",
-        origin_name=f"{GOFA_12_SCHUNK_EGU_60_CFG.plx_cfg.model_name}.{GOFA_12_SCHUNK_EGU_60_CFG.reference_body_name}",
+        origin_name=GOFA_12_SCHUNK_EGU_60_CFG.plx_cfg.get_full_name(GOFA_12_SCHUNK_EGU_60_CFG.reference_body_name),
         show_in_viewer=False,
-        width=244,
-        height=244,
-        fovy=60.0,
+        width=SICK_CAMERA_RESOLUTION[0],
+        height=SICK_CAMERA_RESOLUTION[1],
+        fovy=SICK_CAMERA_VERTICAL_FOV,
         near=0.1,
         far=600.0,
         depth_camera=False,
@@ -116,11 +124,11 @@ class LiftPartSceneCfg(InteractiveSceneCfg):
 
     fixed_camera_front = CameraSensorCfg(
         origin_type="body",
-        origin_name=f"{GOFA_12_SCHUNK_EGU_60_CFG.plx_cfg.model_name}.{GOFA_12_SCHUNK_EGU_60_CFG.reference_body_name}",
+        origin_name=GOFA_12_SCHUNK_EGU_60_CFG.plx_cfg.get_full_name(GOFA_12_SCHUNK_EGU_60_CFG.reference_body_name),
         show_in_viewer=False,
-        width=244,
-        height=244,
-        fovy=70.0,
+        width=SICK_CAMERA_RESOLUTION[0],
+        height=SICK_CAMERA_RESOLUTION[1],
+        fovy=SICK_CAMERA_VERTICAL_FOV,
         near=0.1,
         far=600.0,
         depth_camera=False,
@@ -129,13 +137,14 @@ class LiftPartSceneCfg(InteractiveSceneCfg):
         up=(0.0272, 0.0164, 0.9995),
     )
 
+    assert GOFA_12_SCHUNK_EGU_60_CFG.ee_frame_name is not None
     wrist_mounted_camera = CameraSensorCfg(
         origin_type="observer",
-        origin_name=f"{GOFA_12_SCHUNK_EGU_60_CFG.plx_cfg.model_name}.{GOFA_12_SCHUNK_EGU_60_CFG.ee_frame_name}",
+        origin_name=GOFA_12_SCHUNK_EGU_60_CFG.plx_cfg.get_full_name(GOFA_12_SCHUNK_EGU_60_CFG.ee_frame_name),
         show_in_viewer=True,
-        width=244,
-        height=244,
-        fovy=80.0,
+        width=D405_CAMERA_RESOLUTION[0],
+        height=D405_CAMERA_RESOLUTION[1],
+        fovy=D405_CAMERA_VERTICAL_FOV,
         near=0.001,
         far=600.0,
         depth_camera=False,
@@ -154,7 +163,7 @@ class LiftPartSceneCfg(InteractiveSceneCfg):
             size=500,
         ),
         enable_logo=True,
-        enable_shader_state=False,
+        enable_shaders=False,
     )
     viewer = ViewerCfg(
         eye=(-0.1629, 2.0104, 0.4636),
@@ -303,7 +312,7 @@ class GoFaActionCfg:
 @configclass
 class LiftCommandsCfg:
     object_goal: UniformPositionCommandCfg = UniformPositionCommandCfg(
-        frame_name=(f"{GOFA_12_SCHUNK_EGU_60_CFG.plx_cfg.model_name}.{GOFA_12_SCHUNK_EGU_60_CFG.ee_frame_name}"),
+        frame_name=GOFA_12_SCHUNK_EGU_60_CFG.plx_cfg.get_full_name(GOFA_12_SCHUNK_EGU_60_CFG.ee_frame_name),
         resampling_time_range=(5.0, 5.0),
         debug_vis=True,
         reached_threshold=0.04,

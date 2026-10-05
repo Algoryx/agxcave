@@ -1,6 +1,25 @@
-import pytest
+import argparse
+from pathlib import Path
+from types import SimpleNamespace
+from typing import cast
+import warnings
 
-from agxcave.cli.play_cli import configure_parser
+import pytest
+import yaml
+from stable_baselines3.common.vec_env import DummyVecEnv
+
+from agxcave.cli import train_cli
+from agxcave.cli.hydra_cli_utils import build_hydra_argv
+from agxcave.cli.play.play_cli import configure_parser
+from agxcave.cli.play import play_sb3_cli
+from agxcave.cli.play.play_sb3_cli import (
+    _apply_play_hydra_overrides,
+    _build_vec_normalized_env,
+    _load_play_agent_cfg,
+    _load_play_env_cfg,
+    _resolve_model_path,
+)
+from agxcave.agxenvs.utils.parse_cfg import _resolve_entry_point
 
 
 @pytest.mark.parametrize(
@@ -11,6 +30,381 @@ from agxcave.cli.play_cli import configure_parser
     ],
 )
 def test_play_command_device_is_optional(arguments, command_device):
-    args = configure_parser().parse_args(arguments)
+    args = configure_parser(argparse.ArgumentParser()).parse_args(["sb3", *arguments])
 
     assert args.command_device == command_device
+
+
+@pytest.mark.parametrize(
+    ("arguments", "deterministic"),
+    [
+        (["agxcave/Task-v0", "run-001"], True),
+        (["agxcave/Task-v0", "run-001", "--deterministic"], True),
+        (["agxcave/Task-v0", "run-001", "--no-deterministic"], False),
+    ],
+)
+def test_play_deterministic_option_can_be_enabled_or_disabled(arguments, deterministic):
+    args = configure_parser(argparse.ArgumentParser()).parse_args(["sb3", *arguments])
+
+    assert args.deterministic is deterministic
+
+
+def test_play_accepts_hydra_configuration_selection():
+    args = configure_parser(argparse.ArgumentParser()).parse_args(
+        ["sb3", "agxcave/Task-v0", "run-001", "--hydra-config", "conf/play"]
+    )
+
+    assert args.hydra_config == "conf/play"
+
+
+def test_play_rejects_hydra_multirun():
+    parser = configure_parser(argparse.ArgumentParser())
+
+    with pytest.raises(SystemExit):
+        parser.parse_args(["sb3", "agxcave/Task-v0", "run-001", "--hydra-multirun"])
+
+
+def test_play_accepts_and_forwards_hydra_overrides():
+    args = configure_parser(argparse.ArgumentParser()).parse_args(
+        [
+            "sb3",
+            "agxcave/Task-v0",
+            "run-001",
+            "--hydra-override",
+            "env.sim.render_interval=4",
+            "--hydra-override",
+            "agent.normalize_obs=false",
+        ]
+    )
+
+    assert build_hydra_argv(args) == ["env.sim.render_interval=4", "agent.normalize_obs=false"]
+
+
+def test_franka_sb3_config_can_be_loaded_without_saferl():
+    config = _resolve_entry_point("agxcave.agxtasks.manipulation.lift.config.franka.agents:sb3_ppo_cfg.yaml")
+
+    assert config["experiment_name"] == "franka_lift"
+
+
+def test_play_warns_when_vec_normalize_and_agent_config_differ(monkeypatch):
+    vec_normalize = SimpleNamespace(norm_obs=True, norm_reward=True, training=True)
+    agent_cfg = {"normalize_obs": True, "normalize_rewards": False}
+
+    monkeypatch.setattr(
+        "agxcave.cli.play.play_sb3_cli.VecNormalize.load",
+        lambda _path, _env: vec_normalize,
+    )
+
+    with pytest.warns(RuntimeWarning, match="normalize_rewards is False in agent config but True in VecNormalize"):
+        result = _build_vec_normalized_env(
+            cast(DummyVecEnv, object()),
+            "run/vec_normalize.pkl",
+            agent_cfg,
+        )
+
+    assert result is vec_normalize
+    assert not result.training
+
+
+def test_play_does_not_warn_when_vec_normalize_matches_agent_config(monkeypatch):
+    vec_normalize = SimpleNamespace(norm_obs=True, norm_reward=False, training=True)
+    agent_cfg = {"normalize_obs": True, "normalize_rewards": False}
+
+    monkeypatch.setattr(
+        "agxcave.cli.play.play_sb3_cli.VecNormalize.load",
+        lambda _path, _env: vec_normalize,
+    )
+
+    with warnings.catch_warnings(record=True) as caught_warnings:
+        warnings.simplefilter("always")
+        _build_vec_normalized_env(
+            cast(DummyVecEnv, object()),
+            "run/vec_normalize.pkl",
+            agent_cfg,
+        )
+
+    assert not caught_warnings
+
+
+def test_play_reports_missing_model_path(tmp_path):
+    missing_model_path = tmp_path / "missing-model.zip"
+
+    with pytest.raises(FileNotFoundError, match="Model file not found"):
+        _resolve_model_path(str(missing_model_path))
+
+
+def test_play_loads_agent_config_saved_with_model(tmp_path, capsys):
+    model_path = tmp_path / "final_model.zip"
+    saved_agent_cfg = {"normalize_obs": True, "seed": 7}
+    with open(tmp_path / "agent.yaml", "w", encoding="utf-8") as handle:
+        yaml.safe_dump(saved_agent_cfg, handle)
+
+    agent_cfg = _load_play_agent_cfg(str(model_path), {"normalize_obs": False}, "agxcave/Task-v0")
+
+    assert agent_cfg == saved_agent_cfg
+    assert f"Using agent config: {tmp_path / 'agent.yaml'}" in capsys.readouterr().out
+
+
+def test_play_falls_back_to_registered_agent_config_without_saved_agent_config(tmp_path, capsys):
+    registered_agent_cfg = {"normalize_obs": False}
+
+    agent_cfg = _load_play_agent_cfg(str(tmp_path / "final_model.zip"), registered_agent_cfg, "agxcave/Task-v0")
+
+    assert agent_cfg is registered_agent_cfg
+    assert "Using registered task agent config for agxcave/Task-v0" in capsys.readouterr().out
+
+
+class _RestorableEnvCfg:
+    def __init__(self, marker="registered", headless=True):
+        self.marker = marker
+        self.sim = SimpleNamespace(headless=headless)
+
+    def from_dict(self, data):
+        if "marker" in data:
+            self.marker = data["marker"]
+        if "sim" in data and "headless" in data["sim"]:
+            self.sim.headless = data["sim"]["headless"]
+
+
+class _PathRestorableEnvCfg:
+    def __init__(self):
+        self.scene = SimpleNamespace(
+            robot=SimpleNamespace(
+                plx_cfg=SimpleNamespace(model_path=Path("registered.openplx")),
+            )
+        )
+        self.loaded_model_path = None
+
+    def from_dict(self, data):
+        self.loaded_model_path = data["scene"]["robot"]["plx_cfg"]["model_path"]
+
+
+def test_play_loads_environment_config_saved_with_model(tmp_path, capsys):
+    model_path = tmp_path / "final_model.zip"
+    saved_env_cfg = {"marker": "saved", "sim": {"headless": True}}
+    with open(tmp_path / "env.yaml", "w", encoding="utf-8") as handle:
+        yaml.safe_dump(saved_env_cfg, handle)
+    env_cfg = _RestorableEnvCfg()
+
+    restored_env_cfg = _load_play_env_cfg(str(model_path), env_cfg, "agxcave/Task-v0")
+
+    assert restored_env_cfg is env_cfg
+    assert env_cfg.marker == "saved"
+    assert env_cfg.sim.headless
+    assert f"Using environment config: {tmp_path / 'env.yaml'}" in capsys.readouterr().out
+
+
+def test_play_restores_path_values_in_saved_environment_config(tmp_path):
+    model_path = tmp_path / "final_model.zip"
+    saved_model_path = tmp_path / "PandaWithTool.openplx"
+    with open(tmp_path / "env.yaml", "w", encoding="utf-8") as handle:
+        yaml.safe_dump(
+            {"scene": {"robot": {"plx_cfg": {"model_path": str(saved_model_path)}}}},
+            handle,
+        )
+    env_cfg = _PathRestorableEnvCfg()
+
+    _load_play_env_cfg(str(model_path), env_cfg, "agxcave/Task-v0")
+
+    assert env_cfg.loaded_model_path == saved_model_path
+    assert isinstance(env_cfg.loaded_model_path, Path)
+
+
+def test_play_resolves_packaged_asset_paths_in_saved_environment_config(tmp_path):
+    model_path = tmp_path / "final_model.zip"
+    saved_model_path = "agxcave://agxenvs/assets/Franka/Panda/Variants/PandaWithTool.openplx"
+    with open(tmp_path / "env.yaml", "w", encoding="utf-8") as handle:
+        yaml.safe_dump(
+            {"scene": {"robot": {"plx_cfg": {"model_path": saved_model_path}}}},
+            handle,
+        )
+    env_cfg = _PathRestorableEnvCfg()
+
+    _load_play_env_cfg(str(model_path), env_cfg, "agxcave/Task-v0")
+
+    expected_path = (
+        Path(play_sb3_cli.__file__).resolve().parents[2] / "agxenvs/assets/Franka/Panda/Variants/PandaWithTool.openplx"
+    )
+    assert env_cfg.loaded_model_path == expected_path
+    assert isinstance(env_cfg.loaded_model_path, Path)
+
+
+def test_play_falls_back_to_registered_environment_config_without_saved_env_config(tmp_path, capsys):
+    env_cfg = _RestorableEnvCfg()
+
+    restored_env_cfg = _load_play_env_cfg(str(tmp_path / "final_model.zip"), env_cfg, "agxcave/Task-v0")
+
+    assert restored_env_cfg is env_cfg
+    assert env_cfg.marker == "registered"
+    assert "Using registered task environment config for agxcave/Task-v0" in capsys.readouterr().out
+
+
+def test_play_hydra_overrides_take_precedence_over_saved_environment_config(tmp_path):
+    model_path = tmp_path / "final_model.zip"
+    with open(tmp_path / "env.yaml", "w", encoding="utf-8") as handle:
+        yaml.safe_dump({"marker": "saved", "sim": {"headless": True}}, handle)
+    env_cfg = _RestorableEnvCfg()
+
+    _load_play_env_cfg(str(model_path), env_cfg, "agxcave/Task-v0")
+    _, agent_cfg = _apply_play_hydra_overrides(
+        env_cfg,
+        {"normalize_obs": True},
+        ["env.sim.headless=false", "agent.normalize_obs=false"],
+    )
+
+    assert env_cfg.marker == "saved"
+    assert not env_cfg.sim.headless
+    assert agent_cfg == {"normalize_obs": False}
+
+
+def test_play_rejects_hydra_overrides_outside_supported_namespaces():
+    with pytest.raises(ValueError, match="must target 'env.', 'agent.', or 'hydra.'"):
+        _apply_play_hydra_overrides(
+            _RestorableEnvCfg(),
+            {"normalize_obs": False},
+            ["other.value=1"],
+        )
+
+
+class _FinishedPlayEnv:
+    def __init__(self):
+        self.closed = False
+
+    def reset(self):
+        return object()
+
+    def step(self, _action):
+        return object(), 0.0, True, {}
+
+    def close(self):
+        self.closed = True
+
+
+class _FinishedPolicy:
+    def predict(self, _observation, deterministic):
+        assert deterministic
+        return object(), None
+
+
+@pytest.mark.parametrize("normalize_obs", [True, False])
+def test_play_loads_vec_normalize_only_when_configured(monkeypatch, tmp_path, normalize_obs):
+    """Playback uses saved normalization statistics only when the agent requires them."""
+    model_path = tmp_path / "final_model.zip"
+    model_path.touch()
+    env = _FinishedPlayEnv()
+    loaded_vec_normalize_paths = []
+
+    monkeypatch.setattr(play_sb3_cli, "build_agx_args", lambda *_args, **_kwargs: [])
+    monkeypatch.setattr(play_sb3_cli, "_resolve_model_path", lambda _path: str(model_path))
+    monkeypatch.setattr(play_sb3_cli, "_load_play_agent_cfg", lambda *_args: {"normalize_obs": normalize_obs})
+    monkeypatch.setattr(play_sb3_cli.gym, "make", lambda *_args, **_kwargs: object())
+    monkeypatch.setattr(play_sb3_cli, "EpisodeStatsWrapper", lambda wrapped_env: wrapped_env)
+    monkeypatch.setattr(play_sb3_cli, "KeyBoardListenerWrapper", lambda wrapped_env: wrapped_env)
+    monkeypatch.setattr(play_sb3_cli, "optional_realtime_wrapper", lambda wrapped_env, **_kwargs: wrapped_env)
+    monkeypatch.setattr(play_sb3_cli, "realtime_from_args", lambda _args: False)
+    monkeypatch.setattr(play_sb3_cli, "DummyVecEnv", lambda _env_fns: env)
+    monkeypatch.setattr(play_sb3_cli.PPO, "load", lambda _path, **_kwargs: _FinishedPolicy())
+
+    def build_vec_normalized_env(wrapped_env, path, _agent_cfg):
+        assert wrapped_env is env
+        loaded_vec_normalize_paths.append(path)
+        return env
+
+    monkeypatch.setattr(play_sb3_cli, "_build_vec_normalized_env", build_vec_normalized_env)
+    if normalize_obs:
+        expected_path = str(tmp_path / "vec_normalize.pkl")
+        monkeypatch.setattr(play_sb3_cli, "_required_vec_normalize_path", lambda _path: expected_path)
+    else:
+        monkeypatch.setattr(
+            play_sb3_cli,
+            "_required_vec_normalize_path",
+            lambda _path: pytest.fail("VecNormalize must not load when normalize_obs is false."),
+        )
+
+    env_cfg = SimpleNamespace(sim=SimpleNamespace(headless=True))
+    args_cli = SimpleNamespace(
+        task="agxcave/Task-v0",
+        command_device=None,
+        agx_args=[],
+        rcs=False,
+        model_path=str(model_path),
+        video=False,
+        num_episodes=1,
+        device="cpu",
+        deterministic=True,
+        hydra_overrides=[],
+    )
+
+    play_sb3_cli._run_play(env_cfg, {"normalize_obs": normalize_obs}, args_cli)
+
+    assert loaded_vec_normalize_paths == ([str(tmp_path / "vec_normalize.pkl")] if normalize_obs else [])
+    assert env.closed
+
+
+def test_play_passes_saved_environment_config_to_gym_before_playback_overrides(monkeypatch, tmp_path):
+    model_path = tmp_path / "final_model.zip"
+    model_path.touch()
+    with open(tmp_path / "env.yaml", "w", encoding="utf-8") as handle:
+        yaml.safe_dump({"marker": "saved", "sim": {"headless": True}}, handle)
+
+    env = _FinishedPlayEnv()
+    gym_make_calls = []
+    monkeypatch.setattr(play_sb3_cli, "build_agx_args", lambda *_args, **_kwargs: [])
+    monkeypatch.setattr(play_sb3_cli, "_resolve_model_path", lambda _path: str(model_path))
+    monkeypatch.setattr(play_sb3_cli, "_load_play_agent_cfg", lambda *_args: {"normalize_obs": False})
+    monkeypatch.setattr(
+        play_sb3_cli.gym,
+        "make",
+        lambda *_args, **kwargs: gym_make_calls.append(kwargs) or object(),
+    )
+    monkeypatch.setattr(play_sb3_cli, "EpisodeStatsWrapper", lambda wrapped_env: wrapped_env)
+    monkeypatch.setattr(play_sb3_cli, "KeyBoardListenerWrapper", lambda wrapped_env: wrapped_env)
+    monkeypatch.setattr(play_sb3_cli, "optional_realtime_wrapper", lambda wrapped_env, **_kwargs: wrapped_env)
+    monkeypatch.setattr(play_sb3_cli, "realtime_from_args", lambda _args: False)
+    monkeypatch.setattr(play_sb3_cli, "DummyVecEnv", lambda _env_fns: env)
+    monkeypatch.setattr(play_sb3_cli.PPO, "load", lambda _path, **_kwargs: _FinishedPolicy())
+
+    args_cli = SimpleNamespace(
+        task="agxcave/Task-v0",
+        command_device=None,
+        agx_args=[],
+        rcs=False,
+        model_path=str(model_path),
+        video=False,
+        num_episodes=1,
+        device="cpu",
+        deterministic=True,
+        hydra_overrides=[],
+    )
+    env_cfg = _RestorableEnvCfg()
+
+    play_sb3_cli._run_play(env_cfg, {"normalize_obs": False}, args_cli)
+
+    assert gym_make_calls[0]["cfg"] is env_cfg
+    assert env_cfg.marker == "saved"
+    assert not env_cfg.sim.headless
+
+
+def test_training_saves_agent_and_environment_configs(tmp_path):
+    env_cfg = SimpleNamespace(to_dict=lambda: {"sim": {"headless": True}})
+    agent_cfg = {"normalize_obs": False, "seed": 7}
+
+    train_cli._save_resolved_configs(str(tmp_path), env_cfg, agent_cfg)
+
+    with open(tmp_path / "agent.yaml", encoding="utf-8") as handle:
+        assert yaml.safe_load(handle) == agent_cfg
+    with open(tmp_path / "env.yaml", encoding="utf-8") as handle:
+        assert yaml.safe_load(handle) == {"sim": {"headless": True}}
+
+
+def test_training_saves_packaged_asset_paths_portably(tmp_path):
+    asset_path = (
+        Path(train_cli.__file__).resolve().parents[1] / "agxenvs/assets/Franka/Panda/Variants/PandaWithTool.openplx"
+    )
+    env_cfg = SimpleNamespace(to_dict=lambda: {"scene": {"model_path": asset_path}})
+
+    train_cli._save_resolved_configs(str(tmp_path), env_cfg, {})
+
+    with open(tmp_path / "env.yaml", encoding="utf-8") as handle:
+        env_yaml = yaml.safe_load(handle)
+    assert env_yaml["scene"]["model_path"] == "agxcave://agxenvs/assets/Franka/Panda/Variants/PandaWithTool.openplx"

@@ -10,7 +10,7 @@ from agxcave.agxenvs.managers import RewardTermCfg
 from agxcave.agxenvs.managers import TerminationTermCfg
 from agxcave.agxenvs.managers import CurriculumTermCfg
 from agxcave.agxenvs.managers import ObservationGroupCfg, ObservationTermCfg
-from agxcave.agxenvs.scene import InteractiveSceneCfg, ResetRelaxationCfg
+from agxcave.agxenvs.scene import InteractiveSceneCfg, ResetRelaxationCfg, SceneDecoratorCfg
 from agxcave.agxenvs.managers.scene_entity_cfg import SceneEntityCfg
 from agxcave.agxenvs.scene.materials.contact_material_cfg import ContactMaterialParametersCfg, ParamDirection
 from agxcave.agxenvs.scene.materials.material import TerrainBulkPropertiesCfg
@@ -42,6 +42,7 @@ from agxcave.agxenvs.terrains.heightfield_recipes_cfg import (
 
 @configclass
 class SceneCfg(InteractiveSceneCfg):
+    scene_decorator = SceneDecoratorCfg(enable_shaders=False)
     viewer = ViewerCfg(
         eye=(16, 3, 5),
         center=(1, 3, 2),
@@ -72,7 +73,7 @@ class SceneCfg(InteractiveSceneCfg):
         regenerate_each_episode=True,
     )
     scanner = HeightScannerCfg(
-        height_field_geometry_name="Terrain",
+        height_field_geometry_name="TerrainGeometry",
         origin_name=bucket_edge_frame_name(KOMATSU_EXCAVATOR_CFG),
         size=(1.0, 0.0),
         shape=(5, 1),
@@ -88,7 +89,7 @@ class SceneCfg(InteractiveSceneCfg):
 
     # height scanner from base,
     scanner2 = HeightScannerCfg(
-        height_field_geometry_name="Terrain",
+        height_field_geometry_name="TerrainGeometry",
         origin_name=base_observer_name(KOMATSU_EXCAVATOR_CFG),
         size=(-5.0, 0.0),
         shape=(10, 1),
@@ -383,7 +384,7 @@ class TerminationsCfg:
         time_out=False,
         params={
             "robot_cfg": SceneEntityCfg("robot"),
-            "threshold": 0.1,
+            "threshold": 0.2,
         },
     )
 

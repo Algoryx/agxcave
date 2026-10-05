@@ -1,13 +1,17 @@
 from types import SimpleNamespace
+from typing import Any
 
 import numpy as np
 
+import agxcave.agxenvs.terrains.terrain_model as terrain_model_module
 from agxcave.agxenvs.terrains.heightfield_recipes_cfg import FlatCfg
 from agxcave.agxenvs.terrains.heightfield_source import HeightfieldGenerator
 from agxcave.agxenvs.terrains.heightfield_source_cfg import (
     HeightfieldGeneratorCfg,
     NpzHeightfieldCfg,
 )
+from agxcave.agxenvs.terrains.terrain_model import DeformableTerrain
+from agxcave.agxenvs.terrains.terrain_model_cfg import DeformableTerrainCfg
 
 
 def test_heightfield_generator_uses_repeatable_seed_sequence(monkeypatch):
@@ -63,3 +67,127 @@ def test_heightfield_source_cfg_constructs_configured_source():
 
     assert generator.cfg is generator_cfg
     assert npz_source.cfg is npz_cfg
+
+
+def test_deformable_terrain_cfg_uses_calibrated_visual_material_by_default():
+    cfg = DeformableTerrainCfg()
+
+    assert cfg.visual_roughness == 1.0
+    assert cfg.visual_specular_color == (0.0, 0.0, 0.0)
+    assert cfg.shader_diffuse_color == (2.0, 2.0, 2.0)
+    assert cfg.visual_gamma == 0.67
+
+
+def test_deformable_terrain_applies_visual_material_to_renderer(monkeypatch):
+    calls: list[tuple] = []
+    node = object()
+    shader_state = {"enabled": True}
+
+    class FakeSceneDecorator:
+        def getEnableShaderState(self):
+            return shader_state["enabled"]
+
+    class FakeApplication:
+        def getSceneDecorator(self):
+            return FakeSceneDecorator()
+
+    class FakeRenderer:
+        def __init__(self, terrain, visual_root):
+            calls.append(("create", terrain, visual_root))
+
+        def getNode(self):
+            return node
+
+        def setRenderCompaction(self, enabled):
+            calls.append(("compaction", enabled))
+
+        def setRenderHeights(self, enabled, height_range):
+            calls.append(("heights", enabled, height_range))
+
+        def setRenderSoilParticles(self, enabled):
+            calls.append(("particles", enabled))
+
+    visual_root = object()
+    monkeypatch.setattr(terrain_model_module, "application", lambda: FakeApplication())
+    monkeypatch.setattr(terrain_model_module, "root", lambda: visual_root)
+    monkeypatch.setattr(terrain_model_module.agxOSG, "TerrainVoxelRenderer", FakeRenderer)
+    monkeypatch.setattr(
+        terrain_model_module.agxOSG,
+        "setRoughness",
+        lambda material_node, roughness, override: calls.append(("roughness", material_node, roughness, override)),
+    )
+
+    def record_specular(material_node, color, override):
+        calls.append(
+            (
+                "specular",
+                material_node,
+                (color.x(), color.y(), color.z(), color.w()),
+                override,
+            )
+        )
+
+    monkeypatch.setattr(terrain_model_module.agxOSG, "setSpecularColor", record_specular)
+
+    def record_diffuse(material_node, color, override):
+        calls.append(
+            (
+                "diffuse",
+                material_node,
+                (color.x(), color.y(), color.z(), color.w()),
+                override,
+            )
+        )
+
+    monkeypatch.setattr(terrain_model_module.agxOSG, "setDiffuseColor", record_diffuse)
+    monkeypatch.setattr(
+        terrain_model_module.agxOSG,
+        "setGamma",
+        lambda material_node, gamma, override: calls.append(("gamma", material_node, gamma, override)),
+    )
+
+    terrain: Any = object.__new__(DeformableTerrain)
+    terrain.terrain = object()
+    terrain.cfg = SimpleNamespace(
+        visual_roughness=0.9,
+        visual_specular_color=(0.1, 0.2, 0.3),
+        shader_diffuse_color=(1.1, 1.2, 1.3),
+        visual_gamma=1.1,
+        render_compaction=True,
+        render_heights=False,
+        debug_render_particles=True,
+    )
+
+    renderer = terrain.renderer
+
+    assert isinstance(renderer, FakeRenderer)
+    assert ("roughness", node, 0.9, True) in calls
+    assert ("specular", node, (0.1, 0.2, 0.3, 1.0), True) in calls
+    assert ("diffuse", node, (1.1, 1.2, 1.3, 1.0), True) in calls
+    assert ("gamma", node, 1.1, True) in calls
+
+    calls.clear()
+    shader_state["enabled"] = False
+    terrain_without_shaders: Any = object.__new__(DeformableTerrain)
+    terrain_without_shaders.terrain = object()
+    terrain_without_shaders.cfg = terrain.cfg
+
+    terrain_without_shaders.renderer
+
+    assert not any(call[0] == "diffuse" for call in calls)
+
+
+def test_deformable_terrain_cfg_rejects_invalid_visual_material():
+    for cfg in (
+        DeformableTerrainCfg(visual_roughness=-0.1),
+        DeformableTerrainCfg(visual_roughness=1.1),
+        DeformableTerrainCfg(visual_specular_color=(0.0, 0.0, 1.1)),
+        DeformableTerrainCfg(shader_diffuse_color=(1.0, -0.1, 1.0)),
+        DeformableTerrainCfg(visual_gamma=0.0),
+    ):
+        try:
+            cfg.validate()
+        except ValueError:
+            pass
+        else:
+            raise AssertionError("Expected invalid terrain visual material configuration to fail validation")

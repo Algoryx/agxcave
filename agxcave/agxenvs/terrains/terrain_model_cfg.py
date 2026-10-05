@@ -25,7 +25,7 @@ TerrainMaterialLib = Literal[
 @configclass
 class TerrainBaseCfg:
     class_type: type = MISSING
-    name: str = "Terrain"
+    name: str = "TerrainGeometry"  # Need to be exactly TerrainGeometry for SimulationView
     num_elements_x: int = 300
     num_elements_y: int = 300
     element_size: float = 0.1
@@ -44,9 +44,25 @@ class DeformableTerrainCfg(TerrainBaseCfg):
     terrain_material: TerrainMaterialLib = "dirt_1"
 
     # ----- rendering -----
+    visual_roughness: float = 1.0
+    visual_specular_color: tuple[float, float, float] = (0.0, 0.0, 0.0)
+    shader_diffuse_color: tuple[float, float, float] = (2.0, 2.0, 2.0)
+    visual_gamma: float = 1.0
     render_heights: bool = False
     render_compaction: bool = True
-    render_particles: bool = True
+    debug_render_particles: bool = False
+
+    def validate(self) -> None:
+        if not 0.0 <= self.visual_roughness <= 1.0:
+            raise ValueError("DeformableTerrainCfg.visual_roughness must be between 0 and 1.")
+        if len(self.visual_specular_color) != 3 or any(
+            channel < 0.0 or channel > 1.0 for channel in self.visual_specular_color
+        ):
+            raise ValueError("DeformableTerrainCfg.visual_specular_color must contain three values between 0 and 1.")
+        if self.visual_gamma <= 0.0:
+            raise ValueError("DeformableTerrainCfg.visual_gamma must be greater than 0.")
+        if len(self.shader_diffuse_color) != 3 or any(channel < 0.0 for channel in self.shader_diffuse_color):
+            raise ValueError("DeformableTerrainCfg.shader_diffuse_color must contain three non-negative values.")
 
 
 @configclass

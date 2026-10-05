@@ -50,3 +50,14 @@ When performing Code Reviews these are things to look for
 
 - That [the prerequisites](#code-review-prerequisites) of code review are met
 - That tests are triggering the close callchain to prevent memory leaks, see [close callchain in pytest](./architecture.md#close-callchain-in-pytest) for more info.
+
+## Upgrading AGX
+
+When upgrading AGX there is typically also an upgrade of the dependency OpenPLX, which may have breaking Python API changes, naming changes, or .openplx changes.
+
+The typical workflow for solving is:
+
+0. Activate the target AGX version, i.e. `agxViewer --version` must show the target AGX version.
+1. Determine which source OpenPLX version and target version are, e.g. in [AGX Changelog](https://www.algoryx.se/documentation/complete/agx/tags/latest/doc/UserManual/source/changelog.html)
+2. Download OpenPLX migration files from OpenPLX repository for the version range in 1 into `_spec/openplx-migrations`
+3. Example prompt: "Create a OpenPLX migration file using _spec/openplx-0-26-7-to-0.30.3.md as template, then perform the migration from OpenPLX `<source version>` to `<target version>`"

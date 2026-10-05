@@ -453,6 +453,7 @@ def mock_manager_based_env_with_relative_task_space_action():
     @dataclass
     class MockActionCfg:
         use_relative_targets = True
+        command_type = "position"
 
     @dataclass
     class MockAction:
@@ -483,14 +484,21 @@ def mock_manager_based_env_with_absolute_task_space_action():
     class MockActionCfg:
         use_relative_targets = False
         scale = 0.5
+        command_type = "position"
+
+    class MockChain:
+        def compute_FK_b(self, q) -> agx_math.AgxPose:
+            return agx_math.quat_from_angle_axis(agx.Vec3(0.0, 0.11, 0.0)), agx.Vec3(1.2, 3.4, 5.6)
 
     @dataclass
     class MockAction:
         action_names = None
         cfg = MockActionCfg()
 
-        def get_current_pose_b(self) -> agx_math.AgxPose:
-            return agx_math.quat_from_angle_axis(agx.Vec3(0.0, 0.11, 0.0)), agx.Vec3(1.2, 3.4, 5.6)
+        _chain = MockChain()
+
+        def _get_current_q(self) -> list[float]:
+            return [0.0]
 
     @dataclass
     class MockActionManager:
