@@ -2,12 +2,13 @@ from pathlib import Path
 import tomllib
 
 
-def test_pretrained_assets_are_included_recursively_as_package_data():
+def test_pretrained_assets_are_included_as_data_files():
     with (Path(__file__).parents[1] / "pyproject.toml").open("rb") as pyproject_file:
         pyproject = tomllib.load(pyproject_file)
 
-    package_config = pyproject["tool"]["setuptools"]["packages"]["find"]
-    package_data = pyproject["tool"]["setuptools"]["package-data"]
+    data_files = pyproject["tool"]["setuptools"]["data-files"]
 
-    assert "pretrained*" in package_config["include"]
-    assert package_data["pretrained"] == ["**/*"]
+    assert data_files["share/agxcave/pretrained/agxcave/Lift-Cube-Franka-v0/sb3"] == [
+        "pretrained/agxcave/Lift-Cube-Franka-v0/sb3/final_model.zip",
+        "pretrained/agxcave/Lift-Cube-Franka-v0/sb3/vec_normalize.pkl",
+    ]
