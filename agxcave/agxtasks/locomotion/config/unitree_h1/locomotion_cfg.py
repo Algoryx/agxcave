@@ -35,6 +35,9 @@ from agxcave.agxenvs.terrains.terrain_model_cfg import RigidTerrainCfg
 from agxcave.agxenvs.sensors import ContactSensorCfg, HeightScannerCfg
 
 
+UNITREE_H1_MODEL_NAME = UNITREE_H1_CFG.plx_cfg.get_full_model_name()
+
+
 @configclass
 class SceneCfg(InteractiveSceneCfg):
     """The objects that physically exist in the simulation."""
@@ -42,7 +45,7 @@ class SceneCfg(InteractiveSceneCfg):
     viewer = ViewerCfg(
         camera_mode="orbit",
         origin_type="body",
-        origin_name=f"{UNITREE_H1_CFG.plx_cfg.model_name}.{UNITREE_H1_CFG.reference_body_name}",
+        origin_name=f"{UNITREE_H1_MODEL_NAME}.{UNITREE_H1_CFG.reference_body_name}",
         eye=(-3.0, 0.0, 1.0),
         center=(0.0, 0.0, 0.0),
         up=(0.0, 0.0, 1.0),
@@ -69,7 +72,7 @@ class SceneCfg(InteractiveSceneCfg):
     terrain_height_scanner = HeightScannerCfg(
         height_field_geometry_name="UnitreeH1.RigidTerrain",
         origin_type="body",
-        origin_name=f"{UNITREE_H1_CFG.plx_cfg.model_name}.{UNITREE_H1_CFG.reference_body_name}",
+        origin_name=f"{UNITREE_H1_MODEL_NAME}.{UNITREE_H1_CFG.reference_body_name}",
         size=(0.0, 0.0),
         shape=(1, 1),
         update_terrain_heights_every="reset",
@@ -77,7 +80,7 @@ class SceneCfg(InteractiveSceneCfg):
     )
 
     contact_sensor = ContactSensorCfg(
-        model_name=UNITREE_H1_CFG.plx_cfg.model_name,
+        model_name=UNITREE_H1_MODEL_NAME,
         body_names=UNITREE_H1_BODY_NAMES,
     )
 
