@@ -1,6 +1,7 @@
 # Releases
 0.1.24-SNAPSHOT:
   - Fix relative task-space position and pose actions to resolve their target once per policy action and hold it through all inner physics steps. Each new delta references the latest measured pose; it is no longer reapplied during decimation. Absolute position actions also hold the orientation measured at action arrival.
+  - Add joint-space command mappings: articulations can now map commanded joints to actuator joints. The Komatsu excavator's hinge-to-cylinder polynomial mapping now uses this mechanism.
 
 0.1.23:
   - Updated to use AGX 2.42.3.0 with OpenPLX 0.30.3
