@@ -4,10 +4,6 @@ import os
 import math
 import logging
 from typing import TYPE_CHECKING
-from collections.abc import Callable
-from dataclasses import dataclass
-from functools import cached_property
-from numpy.polynomial import polynomial as poly
 
 import agx
 import agxOSG
@@ -22,12 +18,6 @@ if TYPE_CHECKING:
     from agxcave.agxenvs.scene.interactive_scene import InteractiveScene
 
 logger = logging.getLogger(__name__)
-
-
-@dataclass(frozen=True, slots=True)
-class Kinematics:
-    position: Callable[[float], float]
-    velocity: Callable[[float, float], float]
 
 
 class KomatsuExcavator(Articulation):
@@ -45,56 +35,6 @@ class KomatsuExcavator(Articulation):
         self.steering_info = self._set_steering_info(self.track_width)
 
         self.imu = InertialMeasurementUnit(self.get_observer_frame("Body.B1_ObserverBase"))  # type: ignore
-
-    def set_joint_position_target(self, target: dict[str, float]) -> None:
-        if self._needs_kinematic_mapping():
-            kin_map = self.kinematics_map()
-            mapped = {}
-            for name, tar in target.items():
-                kine = kin_map.get(name)
-                if kine is not None:
-                    mapped[self.cfg.hinge_to_prismatic[name]] = kine.position(tar)
-                else:
-                    mapped[name] = tar
-            target = mapped
-
-        return super().set_joint_position_target(target)
-
-    def set_joint_velocity_target(self, target: dict[str, float]) -> None:
-        if self._needs_kinematic_mapping():
-            kin_map = self.kinematics_map()
-            mapped = {}
-            for name, tar in target.items():
-                kine = kin_map.get(name)
-                if kine is not None:
-                    theta = self.joint_interface.position(name)
-                    mapped[self.cfg.hinge_to_prismatic[name]] = kine.velocity(theta, tar)
-                else:
-                    mapped[name] = tar
-            target = mapped
-
-        return super().set_joint_velocity_target(target)
-
-    def _needs_kinematic_mapping(self) -> bool:
-        return self.model_name == "PrismaticVelocityExcavator" and self.cfg.use_kinematic_mapping
-
-    @cached_property
-    def _kinematics_map(self) -> dict[str, Kinematics]:
-        assert self.cfg.kinematics_poly_coeffs is not None
-
-        polys = {name: poly.Polynomial(coeffs) for name, coeffs in self.cfg.kinematics_poly_coeffs.items()}
-        dpolys = {name: p.deriv(1) for name, p in polys.items()}
-
-        def pos_fun(p: poly.Polynomial) -> Callable[[float], float]:
-            return lambda th, p=p: float(p(th))
-
-        def vel_fun(dp: poly.Polynomial) -> Callable[[float, float], float]:
-            return lambda th, th_dot, dp=dp: float(dp(th) * th_dot)
-
-        return {name: Kinematics(position=pos_fun(polys[name]), velocity=vel_fun(dpolys[name])) for name in polys}
-
-    def kinematics_map(self) -> dict[str, Kinematics]:
-        return self._kinematics_map
 
     def reset(self):
         super().reset()
