@@ -32,7 +32,9 @@ def base_height(
     ground_z = ground_height
     if height_scanner_cfg is not None:
         height_scanner = env.scene.sensors[height_scanner_cfg.name]
-        ground_z = height_scanner.get_height_from_point(np.array([base_x, base_y], dtype=np.float64))
+        scanner_height = height_scanner.get_height_from_point(np.array([base_x, base_y], dtype=np.float64))
+        if np.isfinite(scanner_height):
+            ground_z = scanner_height
 
     has_fallen = base_z - ground_z < limit
     if has_fallen:
