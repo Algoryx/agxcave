@@ -70,6 +70,7 @@ class UniformVelocityCommand(CommandTerm):
             self._resample()
 
         if self.cfg.heading_command:
+            command = self.command
             pelvis = self.robot.ref_body
 
             forward_local = agx.Vec3(1.0, 0.0, 0.0)
@@ -77,7 +78,7 @@ class UniformVelocityCommand(CommandTerm):
 
             forward_x, forward_y, _ = forward_world
             current_heading = math.atan2(forward_y, forward_x)
-            target_heading = self._command[3].item()
+            target_heading = command[3].item()
 
             error = target_heading - current_heading
 
@@ -85,7 +86,7 @@ class UniformVelocityCommand(CommandTerm):
             error = (error + math.pi) % (2 * math.pi) - math.pi
 
             # Update the turning velocity (wz)
-            self._command[2] = max(-1.0, min(1.0, 0.5 * error))
+            command[2] = max(-1.0, min(1.0, 0.5 * error))
 
         self._elapsed_time += float(dt)
 

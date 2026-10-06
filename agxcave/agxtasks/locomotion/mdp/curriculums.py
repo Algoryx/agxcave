@@ -1,6 +1,10 @@
+import numpy as np
+
 from agxcave.agxenvs.manager_based_env import ManagerBasedEnv
 from agxcave.agxenvs.managers.manager_base import ManagerTermBase
 from agxcave.agxenvs.managers import CurriculumTermCfg
+
+from .commands.velocity_command import UniformVelocityCommand
 
 
 class WalkingCurriculum(ManagerTermBase):
@@ -16,15 +20,22 @@ class WalkingCurriculum(ManagerTermBase):
         self.min_lin_vel = -1.0
         self.min_cycle_time = 0.54872
         self.base_cycle_time = 0.64
+        self.cycle_time = self.base_cycle_time
+        self.gait_phase_offset = 0.0
+
+    def reset(self) -> None:
+        """Randomize the gait phase while preserving curriculum progress."""
+        self.gait_phase_offset = float(np.random.uniform(0.0, 1.0))
 
     def __call__(self, env: ManagerBasedEnv, **kwargs) -> dict[str, float]:
         cmd_term = env.command_manager.get_term("base_velocity")
+        assert isinstance(cmd_term, UniformVelocityCommand)
 
         current_backward_limit = cmd_term.cfg.ranges.lin_vel_x[0]
         current_forward_limit = cmd_term.cfg.ranges.lin_vel_x[1]
         range_expanded = 0.0
 
-        curriculum_enabled = getattr(cmd_term.cfg, "curriculum", True)
+        curriculum_enabled = cmd_term.cfg.curriculum
         truncated = bool(env.extras.get("truncated", False))
         episode_length = int(env.extras.get("episode_length", 0))
 
@@ -54,13 +65,11 @@ class WalkingCurriculum(ManagerTermBase):
                     current_backward_limit = new_min
                     current_forward_limit = new_max
 
-                    current_cycle = getattr(env, "cycle_time", self.base_cycle_time)
-                    env.cycle_time = max(self.min_cycle_time, current_cycle * self.cycle_decay_factor)
+                    self.cycle_time = max(self.min_cycle_time, self.cycle_time * self.cycle_decay_factor)
 
         return {
             "vel_fwd": current_forward_limit,
             "vel_bwd": current_backward_limit,
-            "cycle_t": getattr(env, "cycle_time", self.base_cycle_time),
+            "cycle_t": self.cycle_time,
             "expanded": range_expanded,
         }
-

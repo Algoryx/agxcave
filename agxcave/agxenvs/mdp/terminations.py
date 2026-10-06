@@ -21,6 +21,7 @@ def base_height(
     env,
     robot_cfg: SceneEntityCfg = SceneEntityCfg(name="robot"),
     height_scanner_cfg: SceneEntityCfg | None = None,
+    ground_height: float = 0.0,
     limit: float = 0.6,
 ) -> torch.Tensor:
     """Terminate when the reference body falls below ``limit`` above the terrain."""
@@ -28,7 +29,7 @@ def base_height(
     assert isinstance(robot, Articulation)
 
     base_x, base_y, base_z = robot.ref_body.getPosition()
-    ground_z = 0.0
+    ground_z = ground_height
     if height_scanner_cfg is not None:
         height_scanner = env.scene.sensors[height_scanner_cfg.name]
         ground_z = height_scanner.get_height_from_point(np.array([base_x, base_y], dtype=np.float64))

@@ -519,7 +519,7 @@ def angular_momentum_regularization(
     L_total = np.zeros(3)
     for rb in robot._bodies:
         L = rb.getAngularMomentum()
-        L_total += np.array(L.asVec3(), dtype=np.float64)
+        L_total += np.array([*L], dtype=np.float64)
 
     L_norm_sq = np.dot(L_total, L_total)
     return torch.tensor(np.exp(-L_norm_sq / 5.0), device=env.device, dtype=torch.float32)

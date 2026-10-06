@@ -8,16 +8,19 @@ from agxcave.agxenvs.managers.scene_entity_cfg import SceneEntityCfg
 from agxcave.agxenvs.mdp import observations as core_mdp_obs
 from agxcave.agxenvs.assets.unitree_h1.unitree_h1 import UNITREE_H1_FOOT_BODY_NAMES
 
+from .curriculums import WalkingCurriculum
+
 
 # helper for gait_phase and stance_mask.
 def get_gait_phase(env: ManagerBasedEnv) -> float:
     """Returns the normalized gait phase in [0, 1)."""
-    cycle_time = getattr(env, "cycle_time", 0.64)
-    phase_offset = getattr(env, "gait_phase_offset", 0.0)
+    assert env.curriculum_manager is not None
+    curriculum = env.curriculum_manager.get_term("vel_prog")
+    assert isinstance(curriculum, WalkingCurriculum)
 
     step = getattr(env, "step_count", 0)
 
-    phase = phase_offset + (float(step) * env.step_dt) / cycle_time
+    phase = curriculum.gait_phase_offset + (float(step) * env.step_dt) / curriculum.cycle_time
     return float(phase - np.floor(phase))
 
 

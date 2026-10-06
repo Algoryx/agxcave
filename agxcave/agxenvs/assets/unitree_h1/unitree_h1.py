@@ -3,7 +3,7 @@ from typing import Literal
 
 from agxcave.agxenvs.assets import ArticulationCfg
 from agxcave.agxenvs.assets.openplx_load_cfg import OpenPLXArticulationCfg, Physics3DReadMode
-from agxcave.agxenvs.control.controllers import IdealPDJointControllerCfg
+from agxcave.agxenvs.control.controllers import IdealPDJointControllerCfg, JointControllerBaseCfg
 
 UnitreeH1ControlModels = Literal[
     "UnitreeH1ToolTorqueControl",
@@ -84,7 +84,7 @@ UNITREE_H1_FOOT_BODY_NAMES: tuple[str, str] = (
     "right_ankle_link",
 )
 
-UNITREE_H1_CONTROLLERS = {
+UNITREE_H1_CONTROLLERS: dict[str, JointControllerBaseCfg] = {
     "left_hip_yaw_joint": IdealPDJointControllerCfg(stiffness=150.0, damping=2.0),
     "left_hip_roll_joint": IdealPDJointControllerCfg(stiffness=150.0, damping=2.0),
     "left_hip_pitch_joint": IdealPDJointControllerCfg(stiffness=150.0, damping=2.0),

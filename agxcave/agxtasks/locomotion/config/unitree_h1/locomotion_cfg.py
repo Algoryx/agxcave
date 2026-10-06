@@ -179,17 +179,11 @@ class CommandsCfg:
 
 @configclass
 class EventsCfg:
-    """Randomization and reset-time task state."""
+    """Reset-time task state."""
 
     reset_episode_step_count = EventTermCfg(
         func=events.reset_episode_step_count,
         mode="reset",
-    )
-
-    reset_gait_phase = EventTermCfg(
-        func=events.reset_gait_phase,
-        mode="reset",
-        params={"base_cycle_time": 0.64},
     )
 
 
