@@ -12,14 +12,14 @@ The registered task ID is:
 agxcave/UnitreeH1-Locomotion-v0
 ```
 
-The default PPO configuration preserves the validated 192-environment H1 recipe. `--num_envs` and `--total_timesteps` can override parallelism and training budget, but a run with different PPO rollout characteristics should be treated as a new training recipe rather than assumed equivalent to the reference policy.
+The default PPO configuration preserves the validated 192-environment H1 recipe. `--num-envs` and `--total-timesteps` can override parallelism and training budget, but a run with different PPO rollout characteristics should be treated as a new training recipe rather than assumed equivalent to the reference policy. The shipped YAML defaults to 40 million timesteps; the explicit 200-million-step override below matches the historical reference-model budget.
 
 ## Train
 
 From the repository root, start a headless 192-environment run with:
 
 ```powershell
-uv run agxcave train agxcave/UnitreeH1-Locomotion-v0 --headless --num_envs 192 --total_timesteps 200000000 --device cpu
+uv run agxcave train agxcave/UnitreeH1-Locomotion-v0 --headless --num-envs 192 --total-timesteps 200000000 --device cpu
 ```
 
 If you are using an already activated virtual environment rather than `uv`, omit `uv run`.
@@ -30,7 +30,7 @@ Training outputs are written below:
 logs/sb3/unitree_h1_locomotion/<timestamp>/
 ```
 
-The final checkpoint is `final_model.zip`; intermediate checkpoints use the form `model_checkpoint_<steps>_steps.zip`. A checkpoint is not bundled with AGXCave, so train a policy or provide a compatible run directory before using `play`.
+The final checkpoint is `final_model.zip`; intermediate checkpoints use the form `model_checkpoint_<steps>_steps.zip`. New runs also save their resolved `agent.yaml` and `env.yaml` beside the model so playback can restore the training configuration. If observation normalization is enabled, the matching final statistics are saved as `vec_normalize.pkl`.
 
 Open TensorBoard with:
 
@@ -38,17 +38,17 @@ Open TensorBoard with:
 uv run tensorboard --logdir logs/sb3/unitree_h1_locomotion
 ```
 
-Monitor episode length, reward terms, PPO diagnostics, and command-range curriculum progress. A high aggregate reward is not sufficient by itself: validate the policy in interactive play and with the command evaluator below.
+Monitor episode length, reward terms, PPO diagnostics, and command-range curriculum progress. A high aggregate reward is not sufficient by itself: validate the policy in interactive play.
 
 ## Interactive velocity-command play
 
-Play a saved policy while setting its velocity command from the keyboard:
+Play the bundled reference policy while setting its velocity command from the keyboard:
 
 ```powershell
-uv run agxcave play agxcave/UnitreeH1-Locomotion-v0 <timestamp> --checkpoint final --deterministic --command-device keyboard
+uv run agxcave play sb3 agxcave/UnitreeH1-Locomotion-v0 pretrained/agxcave/UnitreeH1-Locomotion-v0/sb3/final_model.zip --command-device keyboard
 ```
 
-Replace `<timestamp>` with the run directory name. `--deterministic` is recommended when evaluating a trained policy because it uses the policy's mean action rather than adding sampling noise.
+To play a local model, replace the pretrained path with its explicit `.zip` path, for example `logs/sb3/unitree_h1_locomotion/<timestamp>/final_model.zip`. `--deterministic` is the default; use `--no-deterministic` only when stochastic actions are intentional.
 
 `--command-device keyboard` enables the task's configured velocity-command interface. It is an optional mode of the regular `agxcave play` command, not a separate H1 CLI.
 
@@ -64,16 +64,6 @@ Keyboard controls:
 
 The configured command ranges are forward velocity `[-1.0, 2.0] m/s`, lateral velocity `[-0.5, 0.5] m/s`, and yaw velocity `[-1.0, 1.0] rad/s`.
 
-## Quantitative command evaluation
-
-Use `scripts/debug/humanoid_command_eval.py` to measure tracking rather than relying only on visual inspection:
-
-```powershell
-uv run python scripts/debug/humanoid_command_eval.py agxcave/UnitreeH1-Locomotion-v0 <timestamp> --checkpoint final --scenario_set yaw_bias_speed --seeds 0 1 2 --warmup 50 --reset_per_scenario
-```
-
-The `yaw_bias_speed` scenario set checks forward-speed and yaw tracking. Use `lateral_speed` for lateral and mixed commands. The output reports commanded and measured velocity, tracking error, displacement, contact force, slip, and falls.
-
 ## Task layout
 
 ```text
@@ -81,9 +71,9 @@ agxcave/agxtasks/locomotion/
 ├── __init__.py                         # task registration
 ├── config/unitree_h1/
 │   ├── locomotion_cfg.py               # scene, managers, rewards, and terminations
-│   ├── command_play_cfg.py             # keyboard-command and viewer configuration
+│   ├── command_play_cfg.py             # keyboard-command configuration
 │   └── agents/sb3_ppo_cfg.yaml          # PPO configuration
-└── mdp/                                # actions, commands, observations, rewards, and terminations
+└── mdp/                                # commands, observations, rewards, events, and curriculum
 
 agxcave/agxenvs/assets/unitree_h1/
 └── unitree_h1.py                       # H1 articulation, controllers, and reference pose
@@ -118,5 +108,4 @@ After changing the task, verify it in proportion to the change:
 
 1. List the task and start a short play session.
 2. Reset several times with `n` and confirm the robot stands and accepts commands.
-3. Run the command evaluator for changes that can affect locomotion behavior.
-4. Run the relevant test suite and formatting checks described in the [developer guidelines](../developer_guidelines.md).
+3. Run the relevant test suite and formatting checks described in the [developer guidelines](../developer_guidelines.md).
