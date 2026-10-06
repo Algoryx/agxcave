@@ -66,6 +66,7 @@ class Viewer:
         self._sim.add(marker)
 
         marker_node = agxOSG.createVisual(marker, self._root)
+        agxOSG.setAlpha(marker_node, 0.0)
         agxOSG.setOrbitCamera(
             self._app.getViewer(),
             marker_node,
