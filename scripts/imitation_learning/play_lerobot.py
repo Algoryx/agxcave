@@ -91,6 +91,9 @@ def main(cfg) -> None:
         format="%(asctime)s | %(levelname)-8s | %(name)s | %(message)s",
         force=True,
     )
+    log.warning(
+        "This script is deprecated. Use `uv run agxcave play lerobot <task-id> <path-to-pretrained_model>` instead."
+    )
 
     device = get_device(cfg.get("device"))
     log.info("Using device: %s", device)

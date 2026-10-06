@@ -416,22 +416,24 @@ In this example, `--config-path` and `--config-name` points to the config file s
 > **Note**: `resume_from` replaces and combines LeRobot's `--config_path` and `resume=true`. Resuming reuses the existing `<run_dir>/train` directory and ignores `on_exist` so that the checkpoint is preserved.
 ## Inference
 
-When running inference, pass the `run-dir` from the training config as `--run-dir`:
-The play scripts infer the AGXCave task from the dataset's `robot_type` metadata.
-Use `--task` to override it.
-By default, the play scripts load the latest checkpoint from:
+The unified play command requires the full path to a LeRobot `pretrained_model`
+directory. For a training checkpoint, pass its nested model directory directly:
 
 ```text
 <run_dir>/train/checkpoints/last/pretrained_model
 ```
 
-To load a different checkpoint, specify it with the `--checkpoint` flag.
+Playback restores the policy configuration and saved pre/post-processors from
+that directory; it does not require the training run's Hydra configuration or
+the training dataset:
 
-Alternatively, use `--model-path <path>/pretrained_model` to load a LeRobot pretrained model directly.
+```bash
+uv run agxcave play lerobot agxcave/<task-id> <path>/pretrained_model
+```
 
-When using `--model-path`, you must also specify `--config-name` with a
-configuration that contains compatible settings. When selecting a bundled
-recipe, also provide `dataset_id=agx/my_dataset`.
+The task environment must expose the same observation and action feature names
+and shapes as the checkpoint. Playback validates this before evaluating the
+policy.
 
 
 ## Run Synchronous Inference
@@ -439,20 +441,16 @@ recipe, also provide `dataset_id=agx/my_dataset`.
 Synchronous inference runs policy evaluation and simulation in the same process. To run one episode of a trained GR00T policy and save it as a video, run:
 
 ```bash
-uv run scripts/imitation_learning/play_lerobot.py \
-  --run-dir outputs/groot/2026-07-03_12-34-56 \
+uv run agxcave play lerobot \
+  agxcave/<task-id> \
+  outputs/groot/2026-07-03_12-34-56/train/checkpoints/last/pretrained_model \
   --task-prompt "lift cube" \
   --num-episodes 1 \
-  --video \
-  hydra.run.dir=. \
-  hydra.output_subdir=null
+  --video
 ```
 
 The video will be saved in a `video/` subdirectory next to the loaded
 `pretrained_model` directory.
-
-`hydra.run.dir=.` keeps the inference run's working directory unchanged, and
-`hydra.output_subdir=null` suppresses creation of Hydra's metadata directory.
 
 ## Run Asynchronous Inference
 
