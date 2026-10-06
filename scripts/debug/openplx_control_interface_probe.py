@@ -16,9 +16,7 @@ import argparse
 from dataclasses import dataclass
 from typing import Any, Iterable
 
-import agxOpenPLX
 from agxPythonModules.openplx.control import PyControlInterface
-from agxPythonModules.utils.environment import application, root
 
 from agxcave.agxenvs.assets.Franka.franka import FRANKA_PANDA_CFG, make_franka_cfg
 from agxcave.agxenvs.assets.KomatsuExcavator.komatsu_excavator_cfg import (
@@ -60,13 +58,12 @@ def _try_control_write(control: PyControlInterface, input_name: str, value: floa
 
 
 def _load_cfg(cfg, use_signal_queues: bool):
-    opt_params = agxOpenPLX.OptParams().withModelName(cfg.model_name)
-    if use_signal_queues:
-        opt_params = opt_params.withSignalQueues()
-    load_result = application().loadOpenPlxFile(str(cfg.plx_cfg.model_path), root(), opt_params)
-    interface = load_result.scene().getObject(cfg.plx_cfg.signal_interface_name)
+    plx_cfg = cfg.plx_cfg
+    openplx_load = plx_cfg.class_type(plx_cfg)
+    load_result, _ = openplx_load.load(with_signal_queues=use_signal_queues)
+    interface = load_result.scene().getObject(plx_cfg.signal_interface_name)
     if interface is None:
-        raise RuntimeError(f"Could not find interface {cfg.plx_cfg.signal_interface_name!r}.")
+        raise RuntimeError(f"Could not find interface {plx_cfg.signal_interface_name!r}.")
     return load_result, interface
 
 
@@ -75,10 +72,10 @@ def _load_franka(use_signal_queues: bool):
     load_result, interface = _load_cfg(cfg, use_signal_queues)
     assembly = load_result.assembly().get()
     constraints = {
-        "panda_joint1_input": assembly.getConstraint(f"{cfg.model_name}.panda_joint1_actuator"),
-        "panda_joint2_input": assembly.getConstraint(f"{cfg.model_name}.panda_joint2_actuator"),
-        "panda_joint3_input": assembly.getConstraint(f"{cfg.model_name}.panda_joint3_actuator"),
-        "panda_finger_joint1_input": assembly.getConstraint(f"{cfg.model_name}.panda_finger_joint1_actuator"),
+        "panda_joint1_input": assembly.getConstraint(cfg.plx_cfg.get_full_name("panda_joint1_actuator")),
+        "panda_joint2_input": assembly.getConstraint(cfg.plx_cfg.get_full_name("panda_joint2_actuator")),
+        "panda_joint3_input": assembly.getConstraint(cfg.plx_cfg.get_full_name("panda_joint3_actuator")),
+        "panda_finger_joint1_input": assembly.getConstraint(cfg.plx_cfg.get_full_name("panda_finger_joint1_actuator")),
     }
     missing = [name for name, constraint in constraints.items() if constraint is None]
     if missing:
@@ -132,12 +129,9 @@ def run_probe(target: float, use_signal_queues: bool, collapse_single_field_cont
             "panda_joint3_input": 0.10,
             "panda_finger_joint1_input": 0.025,
         }
-        initial_targets = {
-            name: _constraint_target_position(constraint)
-            for name, constraint in constraints.items()
-        }
+        initial_targets = {name: _constraint_target_position(constraint) for name, constraint in constraints.items()}
         print("OpenPLX control probe")
-        print(f"  model: {cfg.model_name}")
+        print(f"  model: {cfg.plx_cfg.get_full_model_name()}")
         print(f"  loaded with signal queues: {use_signal_queues}")
         print(f"  collapse single-field controls: {collapse_single_field_controls}")
         print(f"  interface: {cfg.plx_cfg.signal_interface_name}")
@@ -150,10 +144,7 @@ def run_probe(target: float, use_signal_queues: bool, collapse_single_field_cont
             write_modes[input_name] = _try_control_write(control, input_name, value)
         sim_ctx.step(render=False)
 
-        final_targets = {
-            name: _constraint_target_position(constraint)
-            for name, constraint in constraints.items()
-        }
+        final_targets = {name: _constraint_target_position(constraint) for name, constraint in constraints.items()}
         print(f"  write modes that worked: {write_modes}")
         print(f"  targets sent with PyControlInterface: {targets}")
         print(f"  constraint targets/positions after one step: {final_targets}")
@@ -202,7 +193,7 @@ def run_excavator_output_probe(use_signal_queues: bool, collapse_single_field_co
         )
 
         print("OpenPLX control output probe")
-        print(f"  model: {cfg.model_name}")
+        print(f"  model: {cfg.plx_cfg.get_full_model_name()}")
         print(f"  loaded with signal queues: {use_signal_queues}")
         print(f"  collapse single-field controls: {collapse_single_field_controls}")
         print(f"  interface: {cfg.plx_cfg.signal_interface_name}")
@@ -229,7 +220,7 @@ def run_excavator_output_probe(use_signal_queues: bool, collapse_single_field_co
 
 def _probe_models() -> tuple[ProbeModel, ...]:
     prismatic_effort_excavator = KOMATSU_EXCAVATOR_CFG.copy()
-    prismatic_effort_excavator.model_name = "PrismaticEffortExcavator"
+    prismatic_effort_excavator.plx_cfg.model_name = "PrismaticEffortExcavator"
 
     return (
         ProbeModel("franka-position", make_franka_cfg("PlxPandaWithToolPositionControl")),
@@ -268,10 +259,11 @@ def _write_payload_candidates(input_name: str) -> tuple[tuple[str, Any], ...]:
             ("object:torque", {"torque": 0.01}),
             ("object:value", {"value": 0.01}),
         )
-    if "finger" in input_name and "force" not in input_name:
+    if "finger" in input_name:
         return (
             ("float", 0.025),
             ("object:position", {"position": 0.025}),
+            ("object:force", {"force": 0.025}),
             ("object:value", {"value": 0.025}),
         )
     return (
@@ -285,7 +277,9 @@ def _write_payload_candidates(input_name: str) -> tuple[tuple[str, Any], ...]:
     )
 
 
-def _try_payloads(control: PyControlInterface, signal_name: str, payloads: Iterable[tuple[str, Any]]) -> tuple[bool, str]:
+def _try_payloads(
+    control: PyControlInterface, signal_name: str, payloads: Iterable[tuple[str, Any]]
+) -> tuple[bool, str]:
     errors = []
     for label, payload in payloads:
         try:
@@ -324,7 +318,7 @@ def run_all_io_probe(use_signal_queues: bool, collapse_single_field_controls: bo
             outputs = sorted(interface.getOutputs().keys())
             print()
             print(f"[{model.label}]")
-            print(f"  model: {cfg.model_name}")
+            print(f"  model: {cfg.plx_cfg.get_full_model_name()}")
             print(f"  inputs ({len(inputs)}): {inputs}")
             print(f"  outputs ({len(outputs)}): {outputs}")
 

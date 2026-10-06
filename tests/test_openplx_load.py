@@ -94,12 +94,14 @@ def test_articulation_uses_configured_openplx_load_class():
     class RecordingOpenPLXArticulation(OpenPLXArticulation):
         def __init__(self, cfg):
             self.load_calls = 0
+            self.signal_queue_requests: list[bool] = []
             super().__init__(cfg)
             loads.append(self)
 
-        def load(self):
+        def load(self, *, with_signal_queues: bool = True):
             self.load_calls += 1
-            return super().load()
+            self.signal_queue_requests.append(with_signal_queues)
+            return super().load(with_signal_queues=with_signal_queues)
 
     sim_ctx = SimulationContext(
         SimulationCfg(headless=True, render_interval=0),
@@ -114,6 +116,7 @@ def test_articulation_uses_configured_openplx_load_class():
         assert len(loads) == 1
         assert loads[0].cfg is robot.cfg.plx_cfg
         assert loads[0].load_calls == 1
+        assert loads[0].signal_queue_requests == [False]
         assert robot.get_rigid_body(cfg.reference_body_name).getName() == cfg.plx_cfg.get_full_name(
             cfg.reference_body_name
         )

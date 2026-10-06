@@ -21,8 +21,7 @@ class OpenPLXLoad:
             .withBundlePaths(tuple(str(path) for path in self.cfg.additional_bundle_paths))
         )
 
-    def load(self) -> tuple[agxOpenPLX.LoadResult, agxSDK.Assembly]:
-        options = self._build_options()
+    def _load(self, options: agxOpenPLX.OptParams) -> tuple[agxOpenPLX.LoadResult, agxSDK.Assembly]:
         result = application().loadOpenPlxFile(str(self.cfg.model_path), root(), options)
         assembly = result.assembly().get()
 
@@ -40,10 +39,16 @@ class OpenPLXLoad:
 
         return result, assembly
 
+    def load(self) -> tuple[agxOpenPLX.LoadResult, agxSDK.Assembly]:
+        return self._load(self._build_options())
+
 
 class OpenPLXArticulation(OpenPLXLoad):
     def __init__(self, cfg: OpenPLXArticulationCfg) -> None:
         super().__init__(cfg)
 
-    def _build_options(self) -> agxOpenPLX.OptParams:
-        return super()._build_options().withSignalQueues()
+    def load(self, *, with_signal_queues: bool = True) -> tuple[agxOpenPLX.LoadResult, agxSDK.Assembly]:
+        options = self._build_options()
+        if with_signal_queues:
+            options = options.withSignalQueues()
+        return self._load(options)

@@ -68,7 +68,7 @@ class OpenPLXLoadCfg:
 class OpenPLXArticulationCfg(OpenPLXLoadCfg):
     """Configuration bridging an OpenPLX articulation and the Python control layer."""
 
-    class_type: type[OpenPLXLoad] = OpenPLXArticulation
+    class_type: type[OpenPLXArticulation] = OpenPLXArticulation
     signal_interface_name: str = MISSING
     """Name of the OpenPLX signal interface block exposing the inputs/outputs used
         by the Python control interface, usually ``signal_interface``."""
