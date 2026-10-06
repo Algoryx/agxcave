@@ -20,6 +20,7 @@ from agxcave.cli.play.play_sb3_cli import (
     _resolve_model_path,
 )
 from agxcave.agxenvs.utils.parse_cfg import _resolve_entry_point
+from agxcave.agxenvs.sim import SimulationCfg
 
 
 @pytest.mark.parametrize(
@@ -55,6 +56,29 @@ def test_play_accepts_hydra_configuration_selection():
     )
 
     assert args.hydra_config == "conf/play"
+
+
+@pytest.mark.parametrize(
+    ("options", "headless", "render_interval"),
+    [
+        ([], False, None),
+        (["--headless"], True, None),
+        (["--headless", "--render-interval", "0"], True, 0),
+        (["--render-interval", "4"], False, 4),
+    ],
+)
+def test_play_accepts_rendering_options(options, headless, render_interval):
+    args = configure_parser(argparse.ArgumentParser()).parse_args(["sb3", "agxcave/Task-v0", "run-001", *options])
+
+    assert args.headless is headless
+    assert args.render_interval == render_interval
+
+
+@pytest.mark.parametrize("interval", ["-1", "1.5", "invalid"])
+def test_play_rejects_invalid_render_interval(interval):
+    parser = configure_parser(argparse.ArgumentParser())
+    with pytest.raises(SystemExit):
+        parser.parse_args(["sb3", "agxcave/Task-v0", "run-001", "--render-interval", interval])
 
 
 def test_play_rejects_hydra_multirun():
@@ -157,13 +181,16 @@ def test_play_falls_back_to_registered_agent_config_without_saved_agent_config(t
 class _RestorableEnvCfg:
     def __init__(self, marker="registered", headless=True):
         self.marker = marker
-        self.sim = SimpleNamespace(headless=headless)
+        self.sim = SimulationCfg(headless=headless)
+        self.scene = SimpleNamespace(scene_decorator=SimpleNamespace(font_size=0.02))
 
     def from_dict(self, data):
         if "marker" in data:
             self.marker = data["marker"]
         if "sim" in data and "headless" in data["sim"]:
             self.sim.headless = data["sim"]["headless"]
+        if "sim" in data and "render_interval" in data["sim"]:
+            self.sim.render_interval = data["sim"]["render_interval"]
 
 
 class _PathRestorableEnvCfg:
@@ -321,7 +348,7 @@ def test_play_loads_vec_normalize_only_when_configured(monkeypatch, tmp_path, no
             lambda _path: pytest.fail("VecNormalize must not load when normalize_obs is false."),
         )
 
-    env_cfg = SimpleNamespace(sim=SimpleNamespace(headless=True))
+    env_cfg = SimpleNamespace(sim=SimulationCfg(headless=True))
     args_cli = SimpleNamespace(
         task="agxcave/Task-v0",
         command_device=None,
@@ -333,6 +360,8 @@ def test_play_loads_vec_normalize_only_when_configured(monkeypatch, tmp_path, no
         device="cpu",
         deterministic=True,
         hydra_overrides=[],
+        headless=False,
+        render_interval=None,
     )
 
     play_sb3_cli._run_play(env_cfg, {"normalize_obs": normalize_obs}, args_cli)
@@ -341,48 +370,118 @@ def test_play_loads_vec_normalize_only_when_configured(monkeypatch, tmp_path, no
     assert env.closed
 
 
-def test_play_passes_saved_environment_config_to_gym_before_playback_overrides(monkeypatch, tmp_path):
+@pytest.mark.parametrize(
+    ("saved_render_interval", "options", "expected_render_interval", "expected_realtime"),
+    [
+        (0, [], 1, True),
+        (4, [], 4, True),
+        (0, ["--hydra-override", "env.sim.render_interval=4"], 4, True),
+        (4, ["--hydra-override", "env.sim.render_interval=0"], 1, True),
+        (0, ["--render-interval", "3"], 3, True),
+        (4, ["--hydra-override", "env.sim.render_interval=8", "--render-interval", "2"], 2, True),
+        (0, ["--headless"], 0, False),
+        (4, ["--headless"], 4, False),
+        (4, ["--headless", "--render-interval", "0"], 0, False),
+        (0, ["--headless", "--render-interval", "3"], 3, False),
+        (0, ["--headless", "--realtime", "1"], 0, True),
+        (0, ["--headless", "--video"], 1, False),
+        (0, ["--headless", "--video", "--render-interval", "3"], 3, False),
+        (0, ["--video"], 1, True),
+        (4, ["--command-device", "keyboard"], 1, True),
+        (4, ["--command-device", "keyboard", "--render-interval", "3"], 3, True),
+    ],
+)
+@pytest.mark.parametrize("saved_headless", [False, True])
+def test_play_passes_saved_environment_config_to_gym_before_playback_overrides(
+    monkeypatch, tmp_path, saved_render_interval, options, expected_render_interval, expected_realtime, saved_headless
+):
     model_path = tmp_path / "final_model.zip"
     model_path.touch()
     with open(tmp_path / "env.yaml", "w", encoding="utf-8") as handle:
-        yaml.safe_dump({"marker": "saved", "sim": {"headless": True}}, handle)
+        yaml.safe_dump(
+            {"marker": "saved", "sim": {"headless": saved_headless, "render_interval": saved_render_interval}}, handle
+        )
 
     env = _FinishedPlayEnv()
     gym_make_calls = []
+    keyboard_calls = []
+    realtime_calls = []
+    video_stops = []
     monkeypatch.setattr(play_sb3_cli, "build_agx_args", lambda *_args, **_kwargs: [])
     monkeypatch.setattr(play_sb3_cli, "_resolve_model_path", lambda _path: str(model_path))
     monkeypatch.setattr(play_sb3_cli, "_load_play_agent_cfg", lambda *_args: {"normalize_obs": False})
-    monkeypatch.setattr(
-        play_sb3_cli.gym,
-        "make",
-        lambda *_args, **kwargs: gym_make_calls.append(kwargs) or object(),
-    )
+
+    def stop_video():
+        assert not env.closed
+        video_stops.append(True)
+        return True
+
+    capture = SimpleNamespace(stopProcess=stop_video)
+    app = SimpleNamespace(getVideoServerCapture=lambda: capture)
+
+    def make_env(_task, *, cfg, agx_args):
+        assert cfg.marker == "saved"
+        assert cfg.sim.headless is args_cli.headless
+        assert cfg.sim.render_interval == expected_render_interval
+        assert ("--captureVideo" in agx_args) is args_cli.video
+        gym_make_calls.append(cfg)
+        return SimpleNamespace(get_wrapper_attr=lambda _name: app)
+
+    monkeypatch.setattr(play_sb3_cli.gym, "make", make_env)
     monkeypatch.setattr(play_sb3_cli, "EpisodeStatsWrapper", lambda wrapped_env: wrapped_env)
-    monkeypatch.setattr(play_sb3_cli, "KeyBoardListenerWrapper", lambda wrapped_env: wrapped_env)
-    monkeypatch.setattr(play_sb3_cli, "optional_realtime_wrapper", lambda wrapped_env, **_kwargs: wrapped_env)
-    monkeypatch.setattr(play_sb3_cli, "realtime_from_args", lambda _args: False)
+    monkeypatch.setattr(
+        play_sb3_cli, "KeyBoardListenerWrapper", lambda wrapped_env: keyboard_calls.append(True) or wrapped_env
+    )
+    monkeypatch.setattr(
+        play_sb3_cli,
+        "optional_realtime_wrapper",
+        lambda wrapped_env, *, real_time: realtime_calls.append(real_time) or wrapped_env,
+    )
     monkeypatch.setattr(play_sb3_cli, "DummyVecEnv", lambda _env_fns: env)
     monkeypatch.setattr(play_sb3_cli.PPO, "load", lambda _path, **_kwargs: _FinishedPolicy())
 
-    args_cli = SimpleNamespace(
-        task="agxcave/Task-v0",
-        command_device=None,
-        agx_args=[],
-        rcs=False,
-        model_path=str(model_path),
-        video=False,
-        num_episodes=1,
-        device="cpu",
-        deterministic=True,
-        hydra_overrides=[],
+    args_cli = configure_parser(argparse.ArgumentParser()).parse_args(
+        ["sb3", "agxcave/Task-v0", str(model_path), "--num-episodes", "1", *options]
     )
+    args_cli.agx_args = []
     env_cfg = _RestorableEnvCfg()
+    command_cfg = SimpleNamespace(command_mappings={}, reset_key="r")
+    command_device_cfg = SimpleNamespace(keyboard_command_control=command_cfg, setup_viewer=lambda _env: None)
+    monkeypatch.setattr(play_sb3_cli, "_load_command_device_cfg", lambda _task: command_device_cfg)
+    monkeypatch.setattr(play_sb3_cli, "KeyboardCommandControlWrapper", lambda wrapped_env, _cfg: wrapped_env)
 
     play_sb3_cli._run_play(env_cfg, {"normalize_obs": False}, args_cli)
 
-    assert gym_make_calls[0]["cfg"] is env_cfg
+    assert gym_make_calls == [env_cfg]
     assert env_cfg.marker == "saved"
-    assert not env_cfg.sim.headless
+    assert env_cfg.sim.headless is args_cli.headless
+    assert env_cfg.sim.render_interval == expected_render_interval
+    assert keyboard_calls == ([] if args_cli.headless else [True])
+    assert realtime_calls == [expected_realtime]
+    assert video_stops == ([True] if args_cli.video else [])
+    assert env.closed
+
+
+@pytest.mark.parametrize(
+    ("options", "message"),
+    [
+        (["--render-interval", "0"], "requires --headless"),
+        (["--headless", "--video", "--render-interval", "0"], "cannot be combined with --video"),
+        (["--headless", "--command-device", "keyboard"], "requires a visible window"),
+    ],
+)
+def test_play_rejects_incompatible_rendering_options_before_creating_environment(
+    monkeypatch, tmp_path, options, message
+):
+    model_path = tmp_path / "final_model.zip"
+    model_path.touch()
+    args = configure_parser(argparse.ArgumentParser()).parse_args(["sb3", "agxcave/Task-v0", str(model_path), *options])
+    monkeypatch.setattr(
+        play_sb3_cli.gym, "make", lambda *_args, **_kwargs: pytest.fail("Environment must not be created")
+    )
+
+    with pytest.raises(ValueError, match=message):
+        play_sb3_cli._run_play(_RestorableEnvCfg(), {"normalize_obs": False}, args)
 
 
 def test_training_saves_agent_and_environment_configs(tmp_path):
