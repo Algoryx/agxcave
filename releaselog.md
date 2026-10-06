@@ -1,5 +1,6 @@
 # Releases
 0.1.24-SNAPSHOT:
+  - Add configurable viewer camera modes: `auto`, `free`, and interactive `orbit`. Body- and observer-based views default to orbit behavior in `auto` mode, while `free` allows an initially body/observer-relative camera without following it.
   - Add reproducible SB3 policy playback from explicit model paths, restoring saved environment, agent, and normalization state alongside pretrained policies.
     - Breaking changes
        - agxcave play command requires {sb3|lerobot} parameter
