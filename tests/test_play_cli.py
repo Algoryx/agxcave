@@ -134,10 +134,19 @@ def test_lerobot_play_rejects_incompatible_checkpoint_feature_shapes():
 
 
 def test_checkpoint_playback_environment_uses_task_feature_schema(monkeypatch):
+    class FakeApplication:
+        def __init__(self):
+            self.closed = False
+
+        def done(self):
+            return self.closed
+
     class FakeEnvironment:
         def __init__(self):
             self.actions = []
             self.closed = False
+            self.app = FakeApplication()
+            self.unwrapped = self
 
         def reset(self, *, seed):
             return {"state": "initial"}, {"seed": seed}
@@ -173,6 +182,11 @@ def test_checkpoint_playback_environment_uses_task_feature_schema(monkeypatch):
     )
 
     playback_environment.connect()
+    assert not playback_environment.viewer_has_closed()
+
+    environment.app.closed = True
+    assert playback_environment.viewer_has_closed()
+
     playback_environment.send_action(np.array([[0.25, -0.5]], dtype=np.float32))
     playback_environment.disconnect()
 
