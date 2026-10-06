@@ -14,7 +14,7 @@ from agxcave.agxenvs.assets.asset_base import AssetBase
 from agxcave.agxenvs.sensors import SensorCfg, Sensor
 from agxcave.agxenvs.scene.materials.contact_material import ContactMaterial
 from agxcave.agxenvs.scene.materials.contact_material_cfg import ContactMaterialCfg
-from agxcave.agxenvs.terrains import TerrainModelCfg, TerrainModel
+from agxcave.agxenvs.terrains import TerrainBaseCfg, TerrainBase
 from agxcave.agxenvs.scene.gravity_cfg import GravityFieldCfg
 from agxcave.agxenvs.relaxation_cfg import ResetRelaxationCfg
 from agxcave.agxenvs.relaxation import ResetRelaxation, ResetRelaxationResult
@@ -34,10 +34,9 @@ class InteractiveScene:
         self._sim_ctx = sim_ctx
         self.cfg: InteractiveSceneCfg = cfg
 
-        self.scene_decorator: SceneDecorator | None = None
         self.assets: Dict[str, AssetBase] = {}
         self.sensors: Dict[str, Sensor] = {}
-        self.terrain: TerrainModel | None = None
+        self.terrain: TerrainBase | None = None
 
         self.contact_materials: Dict[str, ContactMaterial] = {}
         self.contact_material_cfgs: Dict[str, ContactMaterialCfg] = {}
@@ -62,14 +61,13 @@ class InteractiveScene:
 
     def _build_scene(self):
         """Parse cfg and build the whole simulation."""
-        if self.cfg.scene_decorator is not None:
-            self.scene_decorator = SceneDecorator(self.cfg.scene_decorator)
+        self.scene_decorator = SceneDecorator(self.cfg.scene_decorator)
 
         # other enteties
         self._add_entities_from_cfg()
         # When the terrain and the assets are in place we set up the contact materials
         self._handle_contact_materials()
-        if hasattr(self.cfg, "target_position") and self.cfg.target_position is not None:
+        if hasattr(self.cfg, "target_position") and self.cfg.target_position is not None:  # pyright: ignore[reportAttributeAccessIssue]
             # Create target frame visualization if configured
             self._create_target_frame_if_configured()
 
@@ -87,8 +85,9 @@ class InteractiveScene:
                 continue
 
             # -------- terrain -------------------------------------------------
-            if isinstance(value, TerrainModelCfg):
-                self.terrain = TerrainModel(value, self.root, self.sim)
+            if isinstance(value, TerrainBaseCfg):
+                terrain_cls = value.class_type
+                self.terrain = terrain_cls(value)
                 continue
 
             # -------- assets --------------------------------------------------
@@ -105,12 +104,12 @@ class InteractiveScene:
                 self.sensors[name] = sensor
                 continue
 
-            # -------- contact materials -------------------------------------------------
+            # -------- contact materials ---------------------------------------
             if isinstance(value, ContactMaterialCfg):
                 self.contact_material_cfgs[name] = value
                 continue
 
-            # -------- gravity fields ----------------
+            # -------- gravity fields ------------------------------------------
             if isinstance(value, GravityFieldCfg):
                 gravity_cls = value.class_type
                 gravity_cls(value)
@@ -183,7 +182,7 @@ class InteractiveScene:
 
         # Set position using transform
         transform = agx.AffineMatrix4x4()
-        transform.setTranslate(agx.Vec3(*self.cfg.target_position))
+        transform.setTranslate(agx.Vec3(*self.cfg.target_position))  # pyright: ignore[reportAttributeAccessIssue]
         self.target_frame.setTransform(transform)
 
         # Add to simulation

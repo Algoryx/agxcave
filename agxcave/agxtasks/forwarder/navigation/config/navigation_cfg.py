@@ -1,6 +1,6 @@
 # Viktor Wiberg | viktor.wiberg@algoryx.com
 
-from agxcave.agxenvs.utils.configclass import configclass
+from agxcave.agxenvs.utils.configclass import MISSING, configclass
 from agxcave.agxenvs import ManagerBasedEnvCfg
 from agxcave.agxenvs.sim import SimulationCfg
 from agxcave.agxenvs.scene import InteractiveSceneCfg
@@ -10,7 +10,8 @@ from agxcave.agxenvs.assets.KomatsuForwarder.forwarder_895_cfg import (
     FORWARDER_TIRE_TERRAIN_CFG,
     KOMATSU_FORWARDER_CFG,
 )
-from agxcave.agxenvs.terrains import TerrainModelCfg
+from agxcave.agxenvs.terrains import DeformableTerrainCfg, RigidTerrainCfg, TerrainBaseCfg
+from agxcave.agxenvs.terrains.artificial_terrains_cfg import ExplicitFunctionCfg
 from agxcave.agxenvs.managers import (
     RewardTermCfg,
     ObservationTermCfg,
@@ -22,7 +23,7 @@ from agxcave.agxenvs import mdp
 
 
 @configclass
-class NavigationSceneCfg(InteractiveSceneCfg):
+class _BaseNavigationSceneCfg(InteractiveSceneCfg):
     viewer = ViewerCfg(
         eye=(1, -30, 15),
         center=(1, 3, 2),
@@ -30,13 +31,33 @@ class NavigationSceneCfg(InteractiveSceneCfg):
     )
     scene_decorator = SceneDecoratorCfg(actions_to_screen=True, observations_to_screen=True)
     robot = KOMATSU_FORWARDER_CFG
-    terrain = TerrainModelCfg(
+    terrain: TerrainBaseCfg = MISSING
+    tire_terrain_cm = FORWARDER_TIRE_TERRAIN_CFG
+
+
+@configclass
+class NavigationSceneCfg(_BaseNavigationSceneCfg):
+    terrain = DeformableTerrainCfg(
         terrain_material="dirt_1",
         element_size=0.2,
         render_heights=False,
         render_compaction=True,
     )
-    tire_terrain_cm = FORWARDER_TIRE_TERRAIN_CFG
+
+
+@configclass
+class RigidTerrainNavigationSceneCfg(_BaseNavigationSceneCfg):
+    terrain = RigidTerrainCfg(
+        name="RigidForwarderTerrain",
+        material_name="RigidForwarderTerrainMaterial",
+        color=(0.45, 0.55, 0.38),
+        num_elements_x=301,
+        num_elements_y=301,
+        element_size=0.25,
+        artificial_terrains_cfg=ExplicitFunctionCfg(
+            function=("0.60*np.sin(2*np.pi*np.sqrt(x**2 + y**2)/10.0)*np.clip((np.sqrt(x**2 + y**2)-7.0)/5.0, 0, 1)")
+        ),
+    )
 
 
 @configclass
@@ -87,3 +108,8 @@ class NavigationEnvCfg(ManagerBasedEnvCfg):
     observations: NavigationObservationsCfg = NavigationObservationsCfg()
     terminations: TerminationsCfg = TerminationsCfg()
     decimation: int = 10
+
+
+@configclass
+class RigidTerrainNavigationEnvCfg(NavigationEnvCfg):
+    scene: RigidTerrainNavigationSceneCfg = RigidTerrainNavigationSceneCfg()

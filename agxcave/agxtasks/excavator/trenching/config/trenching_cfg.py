@@ -31,7 +31,7 @@ from agxcave.agxtasks.excavator.mdp.actions.excavator_action_cfg import (
 from agxcave.agxtasks.excavator import mdp as excavator_mdp
 
 # Currently, these are the ones which one can parameterize
-from agxcave.agxenvs.terrains import TerrainModelCfg
+from agxcave.agxenvs.terrains import DeformableTerrainCfg
 from agxcave.agxenvs.terrains.artificial_terrains_cfg import (
     AndFlatInCenterCfg,
     LoadOrGenerateAndSetSlopeCfg,
@@ -56,7 +56,7 @@ class SceneCfg(InteractiveSceneCfg):
         controller.max_delay = 0
 
     # override the terrain from Excavator Scene, basically just to show it can be done.
-    terrain = TerrainModelCfg(
+    terrain = DeformableTerrainCfg(
         terrain_material="sand_1",
         render_heights=False,
         render_compaction=True,
