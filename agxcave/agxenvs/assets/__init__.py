@@ -9,9 +9,11 @@ from .rigid_body_cfg import (
     CylinderRigidBodyCfg,
     CapsuleRigidBodyCfg,
     MeshRigidBodyCfg,
+    OpenPlxRigidBodyCfg,
 )
 from .rigid_body import (
     RigidBody,
+    OpenPlxRigidBody,
     BoxRigidBody,
     SphereRigidBody,
     CylinderRigidBody,
@@ -20,7 +22,11 @@ from .rigid_body import (
 )
 from .rigid_body_collection_cfg import RigidBodyCollectionCfg
 from .rigid_body_collection import RigidBodyCollection
+from .pile_cfg import PileCfg
+from .pile import Pile
 from .brick_wall.brick_wall_cfg import BrickWallCfg
 from .brick_wall.brick_wall import BrickWall
 from .kinematic_chain_cfg import KinematicChainCfg
 from .kinematic_chain import KinematicChain
+from .joint_mapping import JointMapping, PolynomialJointMapping
+from .joint_mapping_cfg import JointMappingCfg, PolynomialJointMappingCfg

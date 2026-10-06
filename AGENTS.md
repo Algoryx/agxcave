@@ -10,13 +10,17 @@ AGXCave is a Python package for AGX Dynamics-based robotics simulation and learn
 ## Plans and Specifications
 
 - When asked to create a specification, write the spec to
-  `_spec/<slug>.md` in this repo, the plan should include at least
-  Goal, Implementation Steps, Verification, Decisions.
+  `_spec/<slug>.md` in this repo.
 - When asked to plan a non-trivial change, write the plan to
   `_plan/<slug>.md` in this repo, the plan should include at least
   Goal, Implementation Steps, Verification, Decisions.
 - Keep plan and spec files up to date as the implementation evolves; treat
   them as living design docs, not one-off scratch notes.
+
+## Decision log
+
+- Review `decision-log.md` before making a significant architectural or workflow decision.
+- Do not modify `decision-log.md`; only the user records decisions there.
 
 ## Development
 
@@ -52,6 +56,12 @@ uv run ruff format
 
 Run `uv run pytest` but ask user first because they take some time, use -k flag when there is an appropriate test that was changed or created.
 
+## Code guidelines
+
+Use this both when generating code and reviewing code
+
+- using getattr is discouraged, use only when absolutely needed. Specifically do not use for class attributes or instance attributes defined in `__init__`.
+
 
 ## Releases
 
@@ -59,6 +69,7 @@ To prepare a release
 
 1. Make sure releaselog contains entry for the next release, it should be x.x.x-SNAPSHOT where x.x.x is a non-existing git tag.
 2. Remove the -SNAPSHOT from releaselog.
-3. Update version in pyproject.toml and run uv sync --learn
-4. Commit with message "Prepare release x.x.x" where x.x.x is the actual version.
+3. Update the ## AGX Compatibility matrix in README.md
+4. Update version in pyproject.toml and run uv sync --extra learn
+5. Commit with message "Prepare release x.x.x" where x.x.x is the actual version.
 6. Tell user to push

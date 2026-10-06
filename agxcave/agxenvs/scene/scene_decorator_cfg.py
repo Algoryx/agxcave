@@ -2,8 +2,9 @@
 
 from typing import Literal, Tuple
 
-from agxcave.agxenvs.scene.sky_box_cfg import SkyBoxCfg
 from agxcave.agxenvs.utils.configclass import configclass
+from .scene_decorator import SceneDecorator
+from .sky_box_cfg import SkyBoxCfg
 
 
 @configclass
@@ -11,6 +12,8 @@ class SceneDecoratorCfg:
     """
     Configuration for decorating a scene with a specific AGX rendering style.
     """
+
+    class_type: type[SceneDecorator] = SceneDecorator
 
     # a name to identify this entity
     name: str = "scene_decorator"
@@ -21,8 +24,8 @@ class SceneDecoratorCfg:
     sky_box: SkyBoxCfg | None = None
 
     enable_logo: bool = False
-    enable_shader_state: bool | None = None
-    """If not set to False, shader state is enabled by adding a skybox."""
+    enable_shaders: bool = True
+    """Whether to use shaders in Simulation Renderer or not, use True with PBR materials e.g."""
     enable_shadows: bool = False
     shadow_method: Literal[0, 1, 2] = 0
 

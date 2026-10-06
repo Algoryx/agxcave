@@ -17,6 +17,9 @@ from agxcave.agxenvs.sim.simulation_context import ExitException
 import agx
 from agxPythonModules.utils.environment import simulation, application
 from agxPythonModules.utils.callbacks import KeyboardCallback as kc
+from agxcave.agxenvs.ui.command_control_cfg import KeyboardCommandControlCfg
+from agxcave.agxenvs.scene.scene_decorator import StepContext
+
 
 logger = logging.getLogger(__name__)
 
@@ -103,6 +106,162 @@ class KeyBoardListenerWrapper(gym.Wrapper):
         r = super().reset(seed=seed, options=options)
         self.should_reset = False
         return r
+
+
+class KeyboardCommandControlWrapper(gym.Wrapper):
+    """Keyboard control of a command term while a policy still provides actions."""
+
+    def __init__(self, env: gym.Env, cfg: KeyboardCommandControlCfg):
+        super().__init__(env)
+        self.cfg = cfg
+
+        self._command_manager = self.get_wrapper_attr("command_manager")
+        initial_command = self._command_manager.get_command(cfg.command_term_name)
+
+        self.current_command = initial_command.detach().clone().to(dtype=torch.float32).cpu()
+        self._install_scene_overlay_hook()
+
+        for mapping_name, mapping_cfg in cfg.command_mappings.items():
+            self._bind_command_mapping(mapping_name, mapping_cfg)
+
+        kc.bind(
+            name=f"Reset command: {cfg.command_term_name}",
+            key=cfg.reset_key,
+            mode=kc.Mode.NATIVE,
+            callback=self._on_reset_command,
+        )
+
+    def _install_scene_overlay_hook(self):
+        """Inject command-control lines into the normal SceneDecorator HUD pass."""
+        try:
+            scene = self.get_wrapper_attr("scene")
+        except AttributeError:
+            return
+
+        scene_decorator = getattr(scene, "scene_decorator", None)
+        if scene_decorator is None or getattr(scene_decorator, "_command_control_hooked", False):
+            return
+
+        # Keep command control readable over bright backgrounds.
+        scene_decorator.c_info = agx.Vec4f(0.0, 0.0, 0.0, 1.0)
+
+        original_on_context = scene_decorator.on_context
+
+        def _wrapped_on_context(ctx):
+            # SceneDecorator only exposes row-based text placement, so indent the
+            # command block to keep the left side free for AGXViewer metrics.
+            info_lines = [f"{' ' * 70}{line}" for line in self._build_info_lines()]
+            merged_info = list(ctx.info) if ctx.info else []
+            if merged_info:
+                merged_info.append("")
+            merged_info.extend(info_lines)
+
+            patched_ctx = StepContext(
+                actions=ctx.actions,
+                observations=ctx.observations,
+                rewards=ctx.rewards,
+                info=merged_info,
+            )
+            return original_on_context(patched_ctx)
+
+        scene_decorator.on_context = _wrapped_on_context
+        scene_decorator._command_control_hooked = True
+
+    def _bind_command_mapping(
+        self,
+        mapping_name: str,
+        mapping_cfg: KeyboardCommandControlCfg.CommandKeyMappingCfg,
+    ):
+        kc.bind(
+            name=f"{mapping_name}+",
+            key=mapping_cfg.key_positive,
+            mode=kc.Mode.NATIVE,
+            callback=self._make_adjust_callback(
+                index=mapping_cfg.index,
+                delta=+mapping_cfg.increment,
+                min_value=mapping_cfg.min_value,
+                max_value=mapping_cfg.max_value,
+            ),
+        )
+        kc.bind(
+            name=f"{mapping_name}-",
+            key=mapping_cfg.key_negative,
+            mode=kc.Mode.NATIVE,
+            callback=self._make_adjust_callback(
+                index=mapping_cfg.index,
+                delta=-mapping_cfg.increment,
+                min_value=mapping_cfg.min_value,
+                max_value=mapping_cfg.max_value,
+            ),
+        )
+
+    def _make_adjust_callback(self, index: int, delta: float, min_value: float, max_value: float):
+        def _callback(data):
+            if not data.down:
+                return
+
+            new_value = float(self.current_command[index]) + delta
+            new_value = max(min_value, min(max_value, new_value))
+            self.current_command[index] = new_value
+
+        return _callback
+
+    def _on_reset_command(self, data):
+        if not data.down:
+            return
+        self.current_command.zero_()
+
+    def _set_command_override(self) -> None:
+        self._command_manager.set_override(self.cfg.command_term_name, self.current_command)
+
+    def _key_to_label(self, key: str | int) -> str:
+        special_keys = {
+            kc.KEY_Up: "Up",
+            kc.KEY_Down: "Down",
+            kc.KEY_Left: "Left",
+            kc.KEY_Right: "Right",
+            kc.KEY_Page_Up: "PageUp",
+            kc.KEY_Page_Down: "PageDown",
+        }
+        return special_keys.get(key, str(key))
+
+    def _build_info_lines(self) -> list[str]:
+        lines = [
+            f"Keyboard command control ({self.cfg.command_term_name})",
+            "-" * 50,
+        ]
+
+        for mapping_name, mapping_cfg in self.cfg.command_mappings.items():
+            value = float(self.current_command[mapping_cfg.index])
+            pos_key = self._key_to_label(mapping_cfg.key_positive)
+            neg_key = self._key_to_label(mapping_cfg.key_negative)
+
+            lines.append(f"{mapping_name:<12s} | {pos_key}/{neg_key} | {value:+.2f}")
+            lines.append(f"  {mapping_cfg.doc}")
+
+        lines.append("-" * 50)
+        lines.append(f"{self._key_to_label(self.cfg.reset_key)}: Reset all commands")
+        lines.append("e: Pause")
+        lines.append("PageUp: Step once while paused")
+        lines.append("n: Reset episode")
+        return lines
+
+    def step(self, action):
+        self._set_command_override()
+
+        obs, reward, done, truncated, info = self.env.step(action)
+
+        info["command_override"] = self.current_command.clone().numpy()
+
+        return obs, reward, done, truncated, info
+
+    def reset(self, **kwargs):
+        self.current_command.zero_()
+        self._set_command_override()
+        obs, info = self.env.reset(**kwargs)
+
+        info["command_override"] = self.current_command.clone().numpy()
+        return obs, info
 
 
 class RealtimeWrapper(gym.Wrapper):
@@ -249,7 +408,7 @@ class EpisodeStatsWrapper(gym.ObservationWrapper):
         for term_name, total in self.episode_reward_components.items():
             info["episode"][f"reward_{term_name}"] = total
 
-        logger.info(
+        logger.debug(
             f"[ENV-{id(self) % 1000}] Episode completed: reward={self.episode_reward_sum:.2f}, time={episode_time:.2f}s"
         )
         self._reset_episode_tracking()

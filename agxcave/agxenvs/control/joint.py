@@ -46,7 +46,14 @@ class AGXConstraints:
     main: agx.Constraint1DOF
     actuator: AGXActuator | None
     range: agx.RangeController | None
-    lock: agx.LockController
+
+    @property
+    def main_motor(self) -> agx.Motor1D:
+        return self.main.getMotor1D()
+
+    @property
+    def main_lock(self) -> agx.LockController:
+        return self.main.getLock1D()
 
 
 @dataclass
@@ -158,4 +165,4 @@ class Joint:
         self.motor_actuator.setLockedAtZeroSpeed(enable)
 
     def enable_lock(self, enable: bool):
-        self.constraints.lock.setEnable(enable)
+        self.constraints.main_lock.setEnable(enable)

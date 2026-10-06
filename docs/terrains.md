@@ -21,31 +21,35 @@ terrain = at.get_terrain()
 ```
 
 
-### Usage within TerrainModel
-`TerrainModelCfg` contains an `artificial_terrains_cfg: list = [('Plane', None)]`, which can be altered to set up any type of terrain. Either using an example defined in the AgxCave library or the artificial_terrains library, or a custom setup
-```
-terrain = TerrainModelCfg(
+### Usage within a terrain model
+
+`RigidTerrainCfg` and `DeformableTerrainCfg` accept a `heightfield` configuration. Use
+`HeightfieldGeneratorCfg` with a `HeightfieldRecipeCfg` to generate height data through
+`artificial_terrains`.
+
+```python
+terrain = DeformableTerrainCfg(
     terrain_material="sand_1",
+    visual_roughness=1.0,
+    visual_specular_color=(0.0, 0.0, 0.0),
+    shader_diffuse_color=(2.0, 2.0, 2.0),
+    visual_gamma=0.67,
     render_heights=False,
     render_compaction=True,
     num_elements_x=300,
     num_elements_y=300,
     element_size=0.1,
-    # 1. Setup terrain using example defined in AgxCave repo
-    artificial_terrains_cfg=FLAT,
-    #
-    # 2. Setup terrain using example in artificial_terrains repo, after import
-    # artificial_terrains_cfg=artificial_terrains.examples.FLAT,
-    #
-    # 3. Custom setup
-    # artificial_terrains_cfg=[
-    #     ('Random', 3),
-    #     ('Gaussian', {}),
-    #     ('Combine', {})],
+    heightfield=HeightfieldGeneratorCfg(recipe=FlatCfg()),
     regenerate_each_episode=True,
 )
 ```
-`regenerate_each_episode´ determines if the terrain is regenerated each episode, or if the same terrain is reused across multiple episodes.
+
+`visual_roughness`, `visual_specular_color`, and `visual_gamma` configure the rendered terrain surface.
+`shader_diffuse_color` is an HDR input applied only under `--useShaders`, before the shader's tone mapping. The
+defaults are calibrated to preserve the terrain texture's brightness and contrast while producing a matte surface,
+matching the non-shader terrain more closely without changing the physical terrain material.
+
+`regenerate_each_episode` determines whether the terrain is regenerated each episode or reused.
 
 ### Installation and use
 The package is included in the requirements file (`agxcave/pyproject.toml`).

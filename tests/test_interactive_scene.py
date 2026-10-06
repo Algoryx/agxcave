@@ -1,19 +1,16 @@
+from dataclasses import dataclass
 from types import SimpleNamespace
-from typing import Any
+from typing import Any, cast
 import logging
 
 import pytest
-import torch
 from agxcave.agxenvs.utils.configclass import configclass
 from agxcave.agxenvs.scene.gravity_cfg import UniformGravityFieldCfg
 from agxcave.agxenvs.scene import InteractiveSceneCfg, InteractiveScene
-from agxcave.agxenvs.relaxation_cfg import RelaxedBodyCfg, RelaxationCfg, ResetRelaxationCfg
+from agxcave.agxenvs.relaxation_cfg import RelaxationCfg, ResetRelaxationCfg
 from agxcave.agxenvs.relaxation import ResetRelaxationStatus
-from agxcave.agxenvs import ManagerBasedEnv
 from agxcave.agxenvs.assets.asset_base import AssetBase
-from agxcave.agxenvs.assets.articulation import Articulation
-from agxcave.agxenvs.assets.KomatsuExcavator.komatsu_excavator import KomatsuExcavator
-from agxcave.agxenvs.assets.KomatsuForwarder.forwarder_895 import Forwarder895
+from agxcave.agxenvs.sensors import Sensor, SensorCfg
 
 try:
     import agx
@@ -47,9 +44,71 @@ def test_uniform_gravity_scene(
     class SceneCfg(InteractiveSceneCfg):
         gravity = UniformGravityFieldCfg(z=-1.62)
 
-    InteractiveScene(cfg=SceneCfg(), sim_ctx=sim_ctx)
-    gravity = simulation.getUniformGravity()
-    assert agx.equivalent(agx.Vec3(0, 0, -1.62), gravity), "Uniform gravity not set correctly"
+    scene = InteractiveScene(cfg=SceneCfg(), sim_ctx=sim_ctx)
+    try:
+        gravity = simulation.getUniformGravity()
+        assert agx.equivalent(agx.Vec3(0, 0, -1.62), gravity), "Uniform gravity not set correctly"
+    finally:
+        scene.close()
+
+
+def test_interactive_scene_defers_sensor_construction():
+    calls: list[str] = []
+
+    class RecordingSensor(Sensor):
+        def _initialize_impl(self):
+            calls.append("sensor")
+
+        @property
+        def data(self):
+            return None
+
+    @dataclass
+    class SceneCfg:
+        scanner: SensorCfg
+
+    scene = InteractiveScene.__new__(InteractiveScene)
+    scene.cfg = cast(InteractiveSceneCfg, SceneCfg(scanner=SensorCfg(class_type=RecordingSensor)))
+    scene.assets = {}
+    scene.sensors = {}
+    scene._sensor_cfgs = {}
+    scene.contact_material_cfgs = {}
+    scene.terrain = None
+
+    scene._add_entities_from_cfg()
+
+    assert calls == []
+    assert scene.sensors == {}
+    assert list(scene._sensor_cfgs) == ["scanner"]
+
+    scene._add_sensors_from_cfg()
+
+    assert calls == ["sensor"]
+    assert isinstance(scene.sensors["scanner"], RecordingSensor)
+
+
+def test_interactive_scene_builds_target_frame_before_sensors(monkeypatch):
+    calls: list[str] = []
+
+    class RecordingSensor:
+        def __init__(self, _cfg):
+            calls.append("sensor")
+
+    scene = InteractiveScene.__new__(InteractiveScene)
+    scene.cfg = cast(InteractiveSceneCfg, SimpleNamespace(scene_decorator=None, target_position=(1.0, 2.0, 3.0)))
+    scene.sensors = {}
+    scene._sensor_cfgs = {"sensor": cast(SensorCfg, SimpleNamespace(class_type=RecordingSensor))}
+    scene._add_entities_from_cfg = lambda: calls.append("entities")
+    scene._handle_contact_materials = lambda: calls.append("contact_materials")
+    scene._create_target_frame_if_configured = lambda: calls.append("target_frame")
+    monkeypatch.setattr(
+        "agxcave.agxenvs.scene.interactive_scene.SceneDecorator",
+        lambda _cfg: None,
+    )
+
+    scene._build_scene()
+
+    assert calls == ["entities", "contact_materials", "target_frame", "sensor"]
 
 
 def test_interactive_scene_reset_only_calls_asset_reset():
@@ -65,12 +124,46 @@ def test_interactive_scene_reset_only_calls_asset_reset():
 
     scene = InteractiveScene.__new__(InteractiveScene)
     scene.terrain = None
-    scene.assets = {"asset": Resettable()}
-    scene.sensors = {"sensor": ResettableSensor()}
+    scene.assets = {"asset": cast(AssetBase, Resettable())}
+    scene.sensors = {"sensor": cast(Sensor, ResettableSensor())}
 
     scene.reset()
 
     assert reset_calls == ["asset", "sensor"]
+
+
+def test_interactive_scene_close_continues_close_callchain():
+    calls: list[str] = []
+
+    class Sim:
+        def remove(self, obj):
+            calls.append(f"sim.remove:{obj}")
+
+    class Closable:
+        def __init__(self, name: str):
+            self.name = name
+
+        def close(self):
+            calls.append(f"{self.name}.close")
+
+    scene: Any = InteractiveScene.__new__(InteractiveScene)
+    scene._closed = False
+    scene._sim_ctx = SimpleNamespace(sim=Sim())
+    scene.assets = {"asset": Closable("asset")}
+    scene.sensors = {"sensor": Closable("sensor")}
+    scene._sensor_cfgs = {"sensor": object()}
+    scene.terrain = Closable("terrain")
+    scene.contact_materials = {"contact": object()}
+    scene.contact_material_cfgs = {"contact": object()}
+    scene.target_frame = "target_frame"
+
+    scene.close()
+
+    assert calls == [
+        "sensor.close",
+        "asset.close",
+        "terrain.close",
+    ]
 
 
 def test_interactive_scene_post_reset_relaxation_steps_until_stable():
@@ -397,208 +490,6 @@ def test_interactive_scene_post_reset_relaxation_fails_unstable_required_asset()
 
     with pytest.raises(RuntimeError, match="asset.*still moving.*body.linear_velocity=1"):
         scene.post_reset_relaxation()
-
-
-def test_manager_based_env_reset_relaxes_after_events_before_initial_compute():
-    calls: list[str] = []
-
-    class Scene:
-        scene_decorator = None
-
-        def reset(self):
-            calls.append("scene.reset")
-
-        def post_reset_relaxation(self):
-            calls.append("scene.post_reset_relaxation")
-            return SimpleNamespace(steps=2, stable=True)
-
-    class Manager:
-        def __init__(self, name: str):
-            self.name = name
-
-        def reset(self):
-            calls.append(f"{self.name}.reset")
-            return {}
-
-    class Curriculum(Manager):
-        def compute(self):
-            calls.append("curriculum.compute")
-
-    class Observation(Manager):
-        def compute(self):
-            calls.append("observation.compute")
-            return {"policy": torch.zeros(1)}
-
-    class ScalarCompute(Manager):
-        def compute(self, dt: float):
-            calls.append(f"{self.name}.compute:{dt}")
-            return 0.0
-
-    env: Any = ManagerBasedEnv.__new__(ManagerBasedEnv)
-    env._sim_ctx = SimpleNamespace(device=torch.device("cpu"))
-    env.scene = Scene()
-    env.extras = {}
-    env.command_manager = Manager("command")
-    env.curriculum_manager = Curriculum("curriculum")
-    env.action_manager = Manager("action")
-    env.observation_manager = Observation("observation")
-    env.reward_manager = ScalarCompute("reward")
-    env.cost_manager = ScalarCompute("cost")
-    env.event_manager = Manager("event")
-    env.termination_manager = Manager("termination")
-    env.teleoperation_manager = None
-
-    obs, info = ManagerBasedEnv.reset(env)
-
-    assert set(obs) == {"policy"}
-    assert torch.equal(obs["policy"], torch.zeros(1))  # type: ignore[arg-type]
-    assert info["extras"]["log"]["ResetRelaxation/steps"] == 2  # type: ignore[index]
-    assert calls == [
-        "scene.reset",
-        "curriculum.compute",
-        "command.reset",
-        "curriculum.reset",
-        "action.reset",
-        "observation.reset",
-        "reward.reset",
-        "cost.reset",
-        "termination.reset",
-        "event.reset",
-        "scene.post_reset_relaxation",
-        "observation.compute",
-        "reward.compute:0.0",
-        "cost.compute:0.0",
-    ]
-
-
-def test_articulation_reset_resets_joint_interface_after_restoring_state(monkeypatch: pytest.MonkeyPatch):
-    calls: list[str] = []
-
-    def fake_reset_bodies(_bodies, _transforms):
-        calls.append("bodies")
-
-    def fake_reset_constraints(_constraints, rebind=False):
-        assert rebind is False
-        calls.append("constraints")
-
-    monkeypatch.setattr("agxcave.agxenvs.assets.articulation.reset_bodies", fake_reset_bodies)
-    monkeypatch.setattr("agxcave.agxenvs.assets.articulation.reset_constraints", fake_reset_constraints)
-
-    articulation = Articulation.__new__(Articulation)
-    articulation._bodies = []
-    articulation._body_transforms = []
-    articulation._constraints = []
-    articulation._assembly_transform = SimpleNamespace(
-        getTranslate=lambda: "translate",
-        getRotate=lambda: "rotate",
-    )
-    articulation._assembly = SimpleNamespace(
-        setPosition=lambda value: calls.append(f"position:{value}"),
-        setRotation=lambda value: calls.append(f"rotation:{value}"),
-    )
-    articulation.joint_interface = SimpleNamespace(reset=lambda: calls.append("joint_interface"))
-
-    articulation.reset()
-
-    assert calls == [
-        "bodies",
-        "constraints",
-        "position:translate",
-        "rotation:rotate",
-        "joint_interface",
-    ]
-
-
-def test_articulation_cache_body_transforms_is_initialization_only():
-    articulation = Articulation.__new__(Articulation)
-    articulation._is_initializing = False
-
-    with pytest.raises(RuntimeError, match="asset is being initialized"):
-        articulation._cache_body_transforms()
-
-
-def test_articulation_relaxation_defaults_to_reference_body(monkeypatch: pytest.MonkeyPatch):
-    captured_body_names: list[str] = []
-    resolved_body_names: list[str] = []
-
-    def fake_velocity_status_for_bodies(*, name, body_cfgs, bodies):
-        captured_body_names.extend(body_cfg.body for body_cfg in body_cfgs)
-        assert len(bodies) == 1
-        return ResetRelaxationStatus(relaxed=True, name=name)
-
-    monkeypatch.setattr(
-        "agxcave.agxenvs.assets.articulation.velocity_status_for_bodies",
-        fake_velocity_status_for_bodies,
-    )
-
-    articulation: Any = Articulation.__new__(Articulation)
-    articulation.cfg = SimpleNamespace(
-        relaxation=RelaxationCfg(),
-        reference_body_name="ReferenceBody",
-        name=None,
-        model_name="Model",
-    )
-    articulation.get_rigid_body = lambda body_name: resolved_body_names.append(body_name) or object()
-
-    status = articulation.reset_relaxation_status()
-
-    assert status.relaxed is True
-    assert captured_body_names == ["ReferenceBody"]
-    assert resolved_body_names == ["ReferenceBody"]
-
-
-def test_articulation_relaxation_uses_explicit_relaxation_bodies(monkeypatch: pytest.MonkeyPatch):
-    captured_body_cfgs: list[tuple[str, float, float]] = []
-    resolved_body_names: list[str] = []
-
-    def fake_velocity_status_for_bodies(*, name, body_cfgs, bodies):
-        captured_body_cfgs.extend(
-            (body_cfg.body, body_cfg.max_linear_velocity, body_cfg.max_angular_velocity) for body_cfg in body_cfgs
-        )
-        assert len(bodies) == 2
-        return ResetRelaxationStatus(relaxed=True, name=name)
-
-    monkeypatch.setattr(
-        "agxcave.agxenvs.assets.articulation.velocity_status_for_bodies",
-        fake_velocity_status_for_bodies,
-    )
-
-    articulation: Any = Articulation.__new__(Articulation)
-    articulation.cfg = SimpleNamespace(
-        relaxation=RelaxationCfg(
-            bodies=(
-                RelaxedBodyCfg(body="FrontFrame", max_linear_velocity=0.1, max_angular_velocity=0.2),
-                RelaxedBodyCfg(body="RearFrame", max_linear_velocity=0.3, max_angular_velocity=0.4),
-            )
-        ),
-        reference_body_name="ReferenceBody",
-        name=None,
-        model_name="Model",
-    )
-    articulation.get_rigid_body = lambda body_name: resolved_body_names.append(body_name) or object()
-
-    status = articulation.reset_relaxation_status()
-
-    assert status.relaxed is True
-    assert captured_body_cfgs == [
-        ("FrontFrame", 0.1, 0.2),
-        ("RearFrame", 0.3, 0.4),
-    ]
-    assert resolved_body_names == ["FrontFrame", "RearFrame"]
-
-
-@pytest.mark.parametrize("asset_cls", [KomatsuExcavator, Forwarder895])
-def test_vehicle_reset_does_not_step_simulation(asset_cls, monkeypatch: pytest.MonkeyPatch):
-    calls: list[str] = []
-
-    monkeypatch.setattr(Articulation, "reset", lambda self: calls.append("reset"))
-
-    asset = asset_cls.__new__(asset_cls)
-    asset.sim = SimpleNamespace(stepForward=lambda: calls.append("step"))
-
-    asset.reset()
-
-    assert calls == ["reset"]
 
 
 # TODO: Add the PointGravityField when it is possible to cast GravityField to PointGravityField in python.

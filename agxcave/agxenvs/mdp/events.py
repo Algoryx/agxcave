@@ -19,13 +19,14 @@ import agxUtil
 from agxcave.agxenvs.managers.scene_entity_cfg import SceneEntityCfg
 from agxcave.agxenvs.assets import MeshObject
 from agxcave.agxenvs.assets import Articulation
-from agxcave.agxenvs.assets.rigid_body import RigidBody
+from agxcave.agxenvs.assets import RigidBody, RigidBodyCollection
 from agxcave.agxenvs.scene.materials.material import TerrainBulkPropertiesCfg
 from agxcave.agxenvs.scene.materials.contact_material_cfg import (
     ContactMaterialParametersCfg,
     ParamDirection,
 )
 from agxcave.agxenvs.scene.materials.material import set_material_parameters_from_cfg
+from agxcave.agxenvs.terrains.heightfield_source_cfg import HeightfieldGeneratorCfg
 from agxcave.agxenvs.utils.agx_math import quat_from
 from agxcave.agxenvs.mdp.utils import extract_non_none_params
 
@@ -207,6 +208,7 @@ def reset_joints_to_ground_pose(
     env: ManagerBasedEnv,
     asset_cfg: SceneEntityCfg,
     scanner_cfg: SceneEntityCfg,
+    chain_name: str,
     distance_range: Tuple[float, float] = (3, 5),
     debug_logging: bool = False,
     height_above_range: Tuple[float, float] = (0.1, 0.4),
@@ -233,9 +235,8 @@ def reset_joints_to_ground_pose(
     asset = env.scene.assets[asset_cfg.name]
     assert isinstance(asset, Articulation)
 
-    # Get kinematic chain and current angles
-    assert asset.kinematic_chain is not None
-    chain = asset.kinematic_chain.agx_chain
+    # Get the configured kinematic chain and current angles.
+    chain = asset.kinematic_chains[chain_name].agx_chain
     current_angles = [j.asConstraint1DOF().getAngle() for j in chain.getJoints()]
 
     # Sample a random distance
@@ -246,7 +247,8 @@ def reset_joints_to_ground_pose(
 
     # Get data from sensor, in world coordinates
     yaw = sensor.yaw_from_xy_projection(sensor.observer_frame)
-    z_values, x_y_values = sensor.scan_heights(yaw, sensor.observer_frame.getPosition())
+    x_y_values = sensor.grid_points_world(yaw, sensor.observer_frame.getPosition())
+    z_values = sensor.scan_heights(x_y_values)
 
     # Sample ground point, 'distance' away (measured in sensor 'frame')
     distance_points = np.linspace(0.0, 5.0, x_y_values.shape[0])
@@ -479,5 +481,36 @@ def update_terrain_difficulty(
     env: ManagerBasedEnv,
     terrain_cfg: SceneEntityCfg,
 ) -> None:
-    # Set artificial terrains difficulty
-    env.cfg.scene.terrain.artificial_terrains_cfg.difficulty = env.difficulty
+    terrain = env.scene.terrain
+    if terrain is None:
+        raise RuntimeError(f"Terrain {terrain_cfg.name!r} was not found in the scene.")
+
+    heightfield_cfg = terrain.cfg.heightfield
+    if isinstance(heightfield_cfg, HeightfieldGeneratorCfg):
+        heightfield_cfg.recipe.set_parameter("difficulty", env.difficulty)
+
+
+def randomize_rigid_body_mass(
+    env,
+    asset_cfg: SceneEntityCfg,
+    mass_range: tuple[float, float],
+) -> None:
+    """
+    Set a random mass on a single RigidBody, or on each body in a RigidBodyCollection.
+    """
+    asset = env.scene.assets[asset_cfg.name]
+    if asset is None:
+        raise RuntimeError(f"Asset {asset_cfg.name!r} was not found in the scene.")
+
+    if isinstance(asset, RigidBodyCollection):
+        bodies = asset.bodies.values()
+    elif isinstance(asset, RigidBody):
+        bodies = (asset.body,)
+    else:
+        raise TypeError(
+            f"Asset {asset_cfg.name!r} must be a RigidBody or RigidBodyCollection, got {type(asset).__name__}."
+        )
+
+    for body in bodies:
+        chosen_mass = random.uniform(mass_range[0], mass_range[1])
+        body.getMassProperties().setMass(chosen_mass)

@@ -1,0 +1,36 @@
+# Created by blender-openplx exporter
+import @"part_f_001.obj" as ExportedMeshes.part_f_001.Root
+import @"shared_part_f_648755_basecolor.png" as ExportedTextures.shared_part_f_648755_basecolor
+import @"shared_part_f_648755_roughness.png" as ExportedTextures.shared_part_f_648755_roughness
+import @"shared_part_f_648755_metallic.png" as ExportedTextures.shared_part_f_648755_metallic
+
+const shared_part_f_648755_export is Visuals.Materials.Material:
+	with Visuals.Materials.SurfaceFeatures.BaseColor
+	with Visuals.Materials.SurfaceFeatures.Roughness
+	with Visuals.Materials.SurfaceFeatures.Metallic
+	base_color_map: ExportedTextures.shared_part_f_648755_basecolor
+	roughness_map: ExportedTextures.shared_part_f_648755_roughness
+	metallic_map: ExportedTextures.shared_part_f_648755_metallic
+
+trait part_f_001Body:
+	kinematics.local_transform.position: {-1.159018, 0.000000, 0.000000}
+	kinematics.local_transform.rotation: {-0.000000, -1.000000, -0.000000, 0.000000}
+	visual_part_f_001 is ExportedMeshes.part_f_001.Root with Visuals.Materials.VisualMaterialOverrideTrait:
+		material_override: shared_part_f_648755_export
+		local_transform.position: {0.000000, 0.000000, 0.000000}
+		local_transform.rotation: {0.000000, 0.000000, 0.000000, 1.000000}
+		scale: {1.000000, 1.000000, 1.000000}
+	geometry_part_f_001_collision_001 is Physics3D.Geometries.Box:
+		local_transform.position: {0.008305, 0.000151, -0.063986}
+		local_transform.rotation: {-0.000000, 0.000000, 0.000000, 1.000000}
+		size: {0.215430, 0.114487, 0.171128}
+	geometry_part_f_001_collision_002 is Physics3D.Geometries.Box:
+		local_transform.position: {0.029082, -0.003379, 0.035213}
+		local_transform.rotation: {-0.000000, 0.000000, 0.000000, 1.000000}
+		size: {0.055108, 0.053602, 0.027709}
+	inertia.mass: 2.75
+
+part_f_001 is Physics3D.System:
+	part_f_001 is Physics3D.Bodies.RigidBody with part_f_001Body
+	collision_group is Simulation.CollisionGroup:
+		bodies: [part_f_001]

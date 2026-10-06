@@ -10,7 +10,7 @@ from agxcave.agxenvs.managers import RewardTermCfg
 from agxcave.agxenvs.managers import TerminationTermCfg
 from agxcave.agxenvs.managers import CurriculumTermCfg
 from agxcave.agxenvs.managers import ObservationGroupCfg, ObservationTermCfg
-from agxcave.agxenvs.scene import InteractiveSceneCfg, ResetRelaxationCfg
+from agxcave.agxenvs.scene import InteractiveSceneCfg, ResetRelaxationCfg, SceneDecoratorCfg
 from agxcave.agxenvs.managers.scene_entity_cfg import SceneEntityCfg
 from agxcave.agxenvs.scene.materials.contact_material_cfg import ContactMaterialParametersCfg, ParamDirection
 from agxcave.agxenvs.scene.materials.material import TerrainBulkPropertiesCfg
@@ -31,8 +31,8 @@ from agxcave.agxtasks.excavator.mdp.actions.excavator_action_cfg import (
 from agxcave.agxtasks.excavator import mdp as excavator_mdp
 
 # Currently, these are the ones which one can parameterize
-from agxcave.agxenvs.terrains import DeformableTerrainCfg
-from agxcave.agxenvs.terrains.artificial_terrains_cfg import (
+from agxcave.agxenvs.terrains import DeformableTerrainCfg, HeightfieldGeneratorCfg
+from agxcave.agxenvs.terrains.heightfield_recipes_cfg import (
     AndFlatInCenterCfg,
     LoadOrGenerateAndSetSlopeCfg,
     AndSetDifficulty,
@@ -42,6 +42,7 @@ from agxcave.agxenvs.terrains.artificial_terrains_cfg import (
 
 @configclass
 class SceneCfg(InteractiveSceneCfg):
+    scene_decorator = SceneDecoratorCfg(enable_shaders=False)
     viewer = ViewerCfg(
         eye=(16, 3, 5),
         center=(1, 3, 2),
@@ -63,16 +64,17 @@ class SceneCfg(InteractiveSceneCfg):
         num_elements_x=150,
         num_elements_y=150,
         element_size=0.2,
-        # artificial_terrains_cfg=DONUT_HILL,
-        # artificial_terrains_cfg=AndChanceOfAlreadyDug(),
-        artificial_terrains_cfg=LoadOrGenerateAndSetSlopeCfg(slope_deg=1)
-        + AndFlatInCenterCfg(pitch_deg=5)
-        + AndSetDifficulty(difficulty=0.2)
-        + AndChanceOfAlreadyDug(),
+        heightfield=HeightfieldGeneratorCfg(
+            recipe=LoadOrGenerateAndSetSlopeCfg(slope_deg=1)
+            + AndFlatInCenterCfg(pitch_deg=5)
+            + AndSetDifficulty(difficulty=0.2)
+            + AndChanceOfAlreadyDug(direction="y", position=(0, 5))
+        ),
         regenerate_each_episode=True,
     )
     scanner = HeightScannerCfg(
-        frame_name=bucket_edge_frame_name(KOMATSU_EXCAVATOR_CFG),
+        height_field_geometry_name="TerrainGeometry",
+        origin_name=bucket_edge_frame_name(KOMATSU_EXCAVATOR_CFG),
         size=(1.0, 0.0),
         shape=(5, 1),
         offset=(-0.5, 0),
@@ -87,7 +89,8 @@ class SceneCfg(InteractiveSceneCfg):
 
     # height scanner from base,
     scanner2 = HeightScannerCfg(
-        frame_name=base_observer_name(KOMATSU_EXCAVATOR_CFG),
+        height_field_geometry_name="TerrainGeometry",
+        origin_name=base_observer_name(KOMATSU_EXCAVATOR_CFG),
         size=(-5.0, 0.0),
         shape=(10, 1),
         offset=(5, 0),
@@ -217,6 +220,7 @@ class EventsCfg:
         mode="reset",
         params={
             "asset_cfg": SceneEntityCfg(name="robot"),
+            "chain_name": "bucket",
             "distance_range": (2.0, 4.5),
             "scanner_cfg": SceneEntityCfg(name="scanner2"),
             "height_above_range": [0.2, 0.2],
@@ -380,7 +384,7 @@ class TerminationsCfg:
         time_out=False,
         params={
             "robot_cfg": SceneEntityCfg("robot"),
-            "threshold": 0.1,
+            "threshold": 0.2,
         },
     )
 

@@ -1,0 +1,157 @@
+# Architecture
+
+This document gives an outline of AGXCave's high-level concepts and architecture.
+
+## Main Modules
+
+- `agxcave.agxenvs` contains the reusable environment framework. This includes
+  `ManagerBasedEnv`, simulation setup, scenes, assets, sensors, terrains,
+  managers, control helpers, and reusable MDP (Markov Decision Process)
+  functions.
+- `agxcave.agxtasks` contains concrete task definitions and Gymnasium
+  registration. Tasks compose the reusable environment pieces into registered
+  task IDs such as robot manipulation, excavation, and forwarding tasks.
+- `agxcave.agxrl` contains training and data workflow integrations, including
+  Stable-Baselines3, Safe RL, and LeRobot support.
+- `agxcave.cli` contains command line entry points for listing tasks, running
+  random agents, training policies, playing policies, and creating standalone
+  AGXCave projects.
+
+## Relationship to Isaac Lab
+
+AGXCave intentionally follows several Isaac Lab design patterns to make the
+transition from Isaac Lab to AGXCave smooth.
+
+The main differences are in the simulation backend and object model. AGXCave
+uses AGX Dynamics and OpenPLX, so scenes, assets, sensors, terrains, reset
+behavior, and teardown are implemented around AGX objects and AGX lifecycle
+requirements rather than Omniverse/USD objects.
+
+The main similarities are
+
+- the `ManagerBasedEnv` runtime environment pattern
+- declarative `XXXCfg` config classes
+- separate managers for actions, observations, rewards, commands, events, terminations, curricula, etc.
+- *TermCfg objects that point to functions/classes with parameters.
+- Reusable MDP functions used by configs instead of putting all task behavior in one env class.
+- Gymnasium task registration pointing to an env class plus config.
+- Hydra/config parsing utilities and some SB3/RL wrapper patterns.
+
+## Tasks, Scenes, and Assets
+
+A task is a named problem definition registered with Gymnasium, for example
+`agxcave/Lift-Cube-Franka-v0`. The registration points to `ManagerBasedEnv` and
+an environment config. At runtime, `gym.make(...)` creates a `ManagerBasedEnv`
+instance from that config.
+
+The task config selects which scene, assets, terrain, sensors, managers, and
+MDP terms are active. Scenes assemble AGX-backed simulation objects such as
+assets, contact materials, sensors, and terrains.
+
+Managers turn configured MDP terms into runtime behavior. They apply actions,
+compute observations, rewards, costs, commands, terminations, events,
+curricula, and teleoperation state against the active environment and scene.
+
+Relative task-space position and pose actions resolve their scaled displacement
+against the measured end-effector pose once in `process_actions()`. All inner
+physics steps pursue that fixed target. A new action references the latest
+measured pose, even if the previous target has not been reached. Rotational
+increments use base-frame rotation vectors in radians and left-multiply the
+measured quaternion. Both relative and absolute position actions hold the orientation measured
+at action arrival. Absolute pose commands also resolve their target during
+processing. Position and pose actions initialize their target to the current
+pose and restore it to the current pose on reset. Velocity actions initialize
+and reset their twist target to zero. Each subclass resolves its generic target
+during processing and uses it directly during application. Targets are always defined.
+
+This corrects the earlier behavior that reapplied each delta on every physics
+step. Existing policies or teleoperation settings that relied on that repeated
+application may need their action scale retuned for the policy update rate.
+
+Assets are reusable AGX-backed objects such as robots, vehicles, tools, or
+props.
+
+```mermaid
+flowchart TD
+    A[Task: Gymnasium ID and config] --> B[ManagerBasedEnv]
+    C[agxcave.agxrl] -->|uses registered task IDs| A
+    B -->|builds and owns| D[Scene]
+    B -->|builds and runs| E[Managers]
+    D --> F[Assets]
+    D --> G[Sensors]
+    D --> H[Terrain]
+    E -->|read and update configured objects| D
+```
+
+## Config and Runtime Objects
+
+AGXCave uses `XXXCfg` classes to declare what should be built and `XXX` runtime
+classes to implement behavior. For example, an asset config declares the asset's
+source, initial state, and options; the corresponding asset class loads the AGX
+objects, exposes runtime methods, and owns lifecycle behavior such as `close()`.
+
+Configurations are validated starting with `@configclass`, which adds a
+`validate()` method that recursively rejects fields left as `MISSING`. Config
+classes may add their own `validate()` method for local invariants; it is
+combined with the generic required-field check.
+
+Runtime owners call validation when they consume a config. For example,
+`ManagerBasedEnv` validates `ManagerBasedEnvCfg` during construction, asset
+classes validate asset configs during initialization, and managers validate term
+configs while resolving callables and parameters.
+
+## Close Callchain
+
+Some python constructs like StepEventListeners from AGX prevent pythons garbage collection from releasing memory. This is not a problem in typical use when loading models once, but for large models (like the ones used in AGXCave) that are repeatedly being reloaded (like when using pytest) it can cause memory issues.
+
+AGXCave therefore uses a close callchain on teardown with entrypoints at ManagerBasedEnv, the callchain typically looks like this:
+
+```
+ManagerBasedEnv.close()
+  viewer.close()
+  scene.close()
+    sensor.close()
+    asset.close()
+      Forwarder895.close()
+        EngineControl.close()
+        Articulation.close()
+      Articulation.close()
+        joint_interface.close()
+          signals.close()
+    terrain.close()
+  SimulationContext.close()
+    call agxSDK.Simulation.cleanup(...)
+```
+
+### Close Callchain in pytest
+
+During normal execution the close callchain is invoked from `ManagerBasedEnv.close()`, but tests may allocate entities further down in the call chain and therefore need to make sure those entities are closed properly, see example below or existing tests
+
+```
+try:
+    sim_ctx = SimulationContext(...)
+    robot = Articulation(FRANKA_PANDA_CFG.copy())
+finally:
+    robot.close()
+    sim_ctx.close()
+```
+
+### pytest memory report
+
+It is possible to get a memory report from pytest by using `--mem-report`, e.g. `uv run pytest --mem-report`, top ten looked like below as of 2026-09-02.
+Note that delta is not 0, the reason for this is not traceable from python but is related to the Python-C++ bridge. For now the graph below can be used to compare whether tests have incurred additional memory leaks.
+
+```bash
+==================================================================================== RSS memory by test =====================================================================================
+ delta MiB  after MiB  before MiB  test
+    1276.3     1935.7       659.4  tests/test_events.py::test_reset_joints_from_range_event_randomizes_panda_joint4_across_episodes
+    1246.3     3182.0      1935.7  tests/test_forwarder_openplx_memory.py::test_forwarder_openplx_repeated_load_memory
+     634.4     4731.8      4097.5  tests/test_kinematic_chain.py::test_kinematic_chain_fk_world_matches_panda_ee_frame
+     389.8     6272.6      5882.8  tests/test_unitree_assets.py::test_unitree_articulations_expose_configured_joints_and_signals[g1_with_hand]
+     260.8     3444.1      3183.2  tests/test_init_and_close_env.py::test_init_and_close_env_smoke[agxcave/Excavator-Reach-3d-v0]
+     239.6     5843.0      5603.3  tests/test_unitree_assets.py::test_unitree_articulations_load[g1_with_hand]
+     230.4     3851.2      3620.9  tests/test_init_and_close_env.py::test_init_and_close_env_smoke[agxcave/Lift-Cube-Franka-v0]
+     183.3     5073.8      4890.4  tests/test_task_space_actions.py::test_task_space_position_action_relative_targets_resolve_base_frame_delta_target
+     152.2     5603.3      5451.1  tests/test_unitree_assets.py::test_unitree_articulations_load[g1]
+     126.5     4857.8      4731.3  tests/test_kinematic_chain.py::test_kinematic_chain_ik_round_trip_from_current_fk_pose
+```

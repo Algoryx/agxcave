@@ -7,6 +7,12 @@ import gymnasium as gym
 import pytest
 
 
+def _make_module(name: str, **attributes: object) -> types.ModuleType:
+    module = types.ModuleType(name)
+    module.__dict__.update(attributes)
+    return module
+
+
 class FakeSimulation:
     def __init__(self):
         self.timestamp = 0.0
@@ -59,37 +65,54 @@ def wrappers_module(monkeypatch):
     app = FakeApplication()
     binds = []
 
-    agx_module = types.ModuleType("agx")
-
     class HighAccuracyTimer:
         def __init__(self, enabled):
             self.enabled = enabled
 
-    agx_module.HighAccuracyTimer = HighAccuracyTimer
+    agx_module = _make_module("agx", HighAccuracyTimer=HighAccuracyTimer)
 
-    environment_module = types.ModuleType("agxPythonModules.utils.environment")
-    environment_module.simulation = lambda: sim
-    environment_module.application = lambda: app
-
-    callback_module = types.ModuleType("agxPythonModules.utils.callbacks")
-    callback_module.KeyboardCallback = types.SimpleNamespace(
-        Mode=types.SimpleNamespace(NATIVE="native"),
-        KEY_Page_Up="page_up",
-        bind=lambda **kwargs: binds.append(kwargs),
+    environment_module = _make_module(
+        "agxPythonModules.utils.environment",
+        simulation=lambda: sim,
+        application=lambda: app,
     )
 
-    sim_context_module = types.ModuleType("agxcave.agxenvs.sim.simulation_context")
+    callback_module = _make_module(
+        "agxPythonModules.utils.callbacks",
+        KeyboardCallback=types.SimpleNamespace(
+            Mode=types.SimpleNamespace(NATIVE="native"),
+            KEY_Page_Up="page_up",
+            bind=lambda **kwargs: binds.append(kwargs),
+        ),
+    )
 
     class ExitException(Exception):
         pass
 
-    sim_context_module.ExitException = ExitException
+    sim_context_module = _make_module("agxcave.agxenvs.sim.simulation_context", ExitException=ExitException)
+
+    class KeyboardCommandControlCfg:
+        class CommandKeyMappingCfg:
+            pass
+
+    command_control_cfg_module = _make_module(
+        "agxcave.agxenvs.ui.command_control_cfg",
+        KeyboardCommandControlCfg=KeyboardCommandControlCfg,
+    )
+
+    class StepContext:
+        def __init__(self, **kwargs):
+            self.__dict__.update(kwargs)
+
+    scene_decorator_module = _make_module("agxcave.agxenvs.scene.scene_decorator", StepContext=StepContext)
 
     parent_modules = [
         "agxPythonModules",
         "agxPythonModules.utils",
         "agxcave.agxenvs",
         "agxcave.agxenvs.sim",
+        "agxcave.agxenvs.ui",
+        "agxcave.agxenvs.scene",
     ]
     for module_name in parent_modules:
         parent_module = types.ModuleType(module_name)
@@ -100,14 +123,17 @@ def wrappers_module(monkeypatch):
     monkeypatch.setitem(sys.modules, "agxPythonModules.utils.environment", environment_module)
     monkeypatch.setitem(sys.modules, "agxPythonModules.utils.callbacks", callback_module)
     monkeypatch.setitem(sys.modules, "agxcave.agxenvs.sim.simulation_context", sim_context_module)
+    monkeypatch.setitem(sys.modules, "agxcave.agxenvs.ui.command_control_cfg", command_control_cfg_module)
+    monkeypatch.setitem(sys.modules, "agxcave.agxenvs.scene.scene_decorator", scene_decorator_module)
 
     module_name = "_agxcave_test_sb3_wrappers"
     monkeypatch.delitem(sys.modules, module_name, raising=False)
     wrappers_path = Path(__file__).resolve().parents[1] / "agxcave" / "agxrl" / "sb3" / "wrappers.py"
     spec = importlib.util.spec_from_file_location(module_name, wrappers_path)
+    assert spec is not None
+    assert spec.loader is not None
     module = importlib.util.module_from_spec(spec)
     monkeypatch.setitem(sys.modules, module_name, module)
-    assert spec.loader is not None
     spec.loader.exec_module(module)
 
     return types.SimpleNamespace(module=module, sim=sim, app=app, binds=binds)

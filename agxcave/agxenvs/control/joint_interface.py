@@ -10,6 +10,7 @@ from agxcave.agxenvs.control.signals import Signals
 from agxcave.agxenvs.control.joint import Joint, JointType
 from agxcave.agxenvs.control.joint_builder import build_joints
 from agxcave.agxenvs.control.controller_builder import build_controllers
+from agxcave.agxenvs.utils.deallocatable_step_event_listener import DeallocateableStepEventListener
 from .controllers import JointControllerBase
 
 if TYPE_CHECKING:
@@ -20,7 +21,7 @@ if TYPE_CHECKING:
 logger = logging.getLogger(__name__)
 
 
-class JointInterface(agxSDK.StepEventListener):
+class JointInterface(DeallocateableStepEventListener):
     def __init__(self, articulation: Articulation) -> None:
         super().__init__(agxSDK.StepEventListener.PRE_COLLIDE)
         sim = simulation()
@@ -53,6 +54,9 @@ class JointInterface(agxSDK.StepEventListener):
             self.signals,
             self._cfg,
         )
+        self._joint_mappings = {
+            name: mapping_cfg.class_type(mapping_cfg) for name, mapping_cfg in self._cfg.joint_mappings.items()
+        }
 
     def __repr__(self) -> str:
         return (
@@ -64,6 +68,10 @@ class JointInterface(agxSDK.StepEventListener):
 
     def preCollide(self, _t: float) -> None:
         self._update()
+
+    def close(self) -> None:
+        self.signals.close()
+        super().close()
 
     def _update(self) -> None:
         for controller in self._controllers.values():
@@ -127,15 +135,40 @@ class JointInterface(agxSDK.StepEventListener):
         self,
         target: dict[str, float],
     ) -> None:
+        mapped = {}
+
         for name, target_pos in target.items():
+            mapping = self._joint_mappings.get(name)
+
+            if mapping is not None:
+                target_pos = mapping.position(target_pos)
+                name = mapping.actuator_joint
+
+            if name in mapped:
+                raise ValueError(f"Multiple commands target actuator {name!r}")
+
+            mapped[name] = target_pos
+
+        for name, target_pos in mapped.items():
             self.controllers[name].set_target(position=target_pos)
 
-    def set_velocity_target(
-        self,
-        target: dict[str, float],
-    ) -> None:
-        for name, target_vel in target.items():
-            self.controllers[name].set_target(velocity=target_vel)
+    def set_velocity_target(self, target: dict[str, float]) -> None:
+        mapped = {}
+
+        for name, velocity in target.items():
+            mapping = self._joint_mappings.get(name)
+
+            if mapping is not None:
+                velocity = mapping.velocity(self.joints[name].position, velocity)
+                name = mapping.actuator_joint
+
+            if name in mapped:
+                raise ValueError(f"Multiple commands target actuator {name!r}")
+
+            mapped[name] = velocity
+
+        for name, velocity in mapped.items():
+            self.controllers[name].set_target(velocity=velocity)
 
     def set_effort_target(
         self,

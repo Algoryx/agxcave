@@ -3,12 +3,11 @@
 from pathlib import Path
 from typing import ClassVar, Literal
 
-from agxcave.agxenvs.utils.configclass import configclass
-from agxcave.agxenvs.assets.openplx_cfg import OpenplxCfg
-from agxcave.agxenvs.assets.KomatsuForwarder.forwarder_895 import Forwarder895
-from agxcave.agxenvs.assets import ArticulationCfg
 import agxcave.agxenvs.scene.materials.contact_material_cfg as cm_cfg
-
+from agxcave.agxenvs.assets import ArticulationCfg
+from agxcave.agxenvs.assets.KomatsuForwarder.forwarder_895 import Forwarder895
+from agxcave.agxenvs.assets.openplx_load_cfg import OpenPLXArticulationCfg
+from agxcave.agxenvs.utils.configclass import configclass
 
 # Add when we create other OpenPLX models
 ForwarderControlModels = Literal["PrismaticVelocityForwarder"]
@@ -19,7 +18,6 @@ class KomatsuForwarderCfg(ArticulationCfg):
     class_type: ClassVar[type[Forwarder895]] = Forwarder895
 
     # Related to the OpenPLX model.
-    model_name: ForwarderControlModels = "PrismaticVelocityForwarder"
     ee_frame_name: str = "Gripper.ee_frame"
     reference_body_name: str = "FrontFrame"
 
@@ -32,8 +30,9 @@ class KomatsuForwarderCfg(ArticulationCfg):
         "grapple_rotate_hinge_joint",
     )
 
-    plx_cfg = OpenplxCfg(
-        bundle_name="forwarder",
+    plx_cfg = OpenPLXArticulationCfg(
+        namespace="forwarder",
+        model_name="PrismaticVelocityForwarder",
         model_path=Path(__file__).parent / Path("openPLX/ForwarderVariants.openplx"),
         signal_interface_name="signal_interface",
     )

@@ -2,29 +2,38 @@ import argparse
 import os
 
 
-def add_hydra_args(parser: argparse.ArgumentParser) -> argparse.ArgumentParser:
+def add_hydra_args(parser: argparse.ArgumentParser, *, include_multirun: bool = True) -> argparse.ArgumentParser:
     parser.add_argument(
-        "--hydra_config",
+        "--hydra-config",
         type=str,
         default=None,
         help="Hydra config file path or name (e.g., conf/sweeps/rock_capture or sweeps/rock_capture).",
     )
     parser.add_argument(
-        "--hydra_config_path",
+        "--hydra-config-path",
         type=str,
         default=None,
-        help="Hydra config directory path (use with --hydra_config_name).",
+        help="Hydra config directory path (use with --hydra-config-name).",
     )
     parser.add_argument(
-        "--hydra_config_name",
+        "--hydra-config-name",
         type=str,
         default=None,
-        help="Hydra config name (use with --hydra_config_path).",
+        help="Hydra config name (use with --hydra-config-path).",
     )
+    if include_multirun:
+        parser.add_argument(
+            "--hydra-multirun",
+            action="store_true",
+            help="Enable Hydra multirun (-m) when using a config file.",
+        )
     parser.add_argument(
-        "--hydra_multirun",
-        action="store_true",
-        help="Enable Hydra multirun (-m) when using a config file.",
+        "--hydra-override",
+        dest="hydra_overrides",
+        action="append",
+        default=[],
+        metavar="KEY=VALUE",
+        help="Apply a Hydra override. Repeat the option for multiple overrides.",
     )
     return parser
 
@@ -37,7 +46,7 @@ def build_hydra_argv(args_namespace) -> list[str]:
     hydra_config_name = getattr(args_namespace, "hydra_config_name", None)
 
     if hydra_config and (hydra_config_path or hydra_config_name):
-        raise ValueError("--hydra_config cannot be combined with --hydra_config_path/--hydra_config_name.")
+        raise ValueError("--hydra-config cannot be combined with --hydra-config-path/--hydra-config-name.")
 
     if hydra_config:
         candidate = hydra_config
@@ -51,7 +60,7 @@ def build_hydra_argv(args_namespace) -> list[str]:
             hydra_config_name = candidate
 
     if (hydra_config_path and not hydra_config_name) or (hydra_config_name and not hydra_config_path):
-        raise ValueError("--hydra_config_path and --hydra_config_name must be provided together.")
+        raise ValueError("--hydra-config-path and --hydra-config-name must be provided together.")
 
     if hydra_config_path and hydra_config_name:
         if not os.path.isabs(hydra_config_path) and os.path.exists(hydra_config_path):
@@ -61,5 +70,7 @@ def build_hydra_argv(args_namespace) -> list[str]:
 
     if getattr(args_namespace, "hydra_multirun", False):
         resolved_hydra_args.append("-m")
+
+    resolved_hydra_args.extend(getattr(args_namespace, "hydra_overrides", []))
 
     return resolved_hydra_args

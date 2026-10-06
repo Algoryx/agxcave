@@ -12,7 +12,7 @@ from agxPythonModules.utils.environment import simulation, application, init_app
 from agxcave.agxenvs.sim import SimulationContext
 from agxcave.agxenvs.assets import Articulation
 from agxcave.agxenvs.assets.rigid_body import RigidBody
-from agxcave.agxtasks.Franka.lift.config import SceneCfg as TableSceneCfg
+from agxcave.agxtasks.manipulation.lift.config.franka import FrankaCubeLiftEnvCfg
 from agxcave.agxenvs.scene import InteractiveScene
 
 
@@ -44,7 +44,7 @@ def build_scene():
     """
 
     sim_ctx = SimulationContext.create_from_agx_env(simulation(), application())
-    scene = InteractiveScene(TableSceneCfg(), sim_ctx=sim_ctx)
+    scene = InteractiveScene(FrankaCubeLiftEnvCfg().scene, sim_ctx=sim_ctx)
     scene.reset()
 
     panda: Articulation = scene.assets["robot"]  # type: ignore
@@ -75,7 +75,7 @@ def _solve_hover_pose(
     hover_pose_base = hover_pose_world * robot.ref_body.getTransform().inverse()
     seed = [robot.joint_interface.position(joint_name) for joint_name in ARM_JOINTS]
 
-    status, joint_positions = robot.kinematic_chain.agx_chain.computeInverseKinematics(hover_pose_base, seed)
+    status, joint_positions = robot.kinematic_chains["arm"].agx_chain.computeInverseKinematics(hover_pose_base, seed)
     if status != agxModel.KinematicChain.SUCCESS:
         raise RuntimeError(f"Failed to solve Panda hover IK. Status: {status}")
     agxOSG.createAxes(hover_pose_world, root(), 0.05)

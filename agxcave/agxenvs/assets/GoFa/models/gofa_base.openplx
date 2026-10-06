@@ -1,0 +1,96 @@
+import @"generated/crb15000_5_95.urdf" as gofa5_basic.gofa:
+    .package_path: ["abb_crb15000_description", @"abb_crb15000_description"]
+
+import @"generated/crb15000_10_152.urdf" as gofa10_basic.gofa:
+    .package_path: ["abb_crb15000_description", @"abb_crb15000_description"]
+
+import @"generated/crb15000_12_127.urdf" as gofa12_basic.gofa:
+    .package_path: ["abb_crb15000_description", @"abb_crb15000_description"]
+
+trait GoFaBaseTrait:
+    reference_body: base_link
+    base_link.is_dynamic: false
+
+    collision_group is Simulation.CollisionGroup:
+        systems: [this]
+
+    disable_collisions is Simulation.DisableCollisionPair:
+        group1: collision_group
+        group2: collision_group
+
+    tool0:
+        connector is Physics3D.Interactions.MateConnector:
+            main_axis: Math.Vec3.X_AXIS()
+            normal: -Math.Vec3.Y_AXIS()
+        ee_frame is Physics3D.Interactions.MateConnector:
+            .agx_observer_frame: true
+            main_axis: Math.Vec3.X_AXIS()
+            normal: -Math.Vec3.Y_AXIS()
+
+    joint_1.angle_output.enabled: true
+    joint_2.angle_output.enabled: true
+    joint_3.angle_output.enabled: true
+    joint_4.angle_output.enabled: true
+    joint_5.angle_output.enabled: true
+    joint_6.angle_output.enabled: true
+
+    joint_1.angular_velocity_output.enabled: true
+    joint_2.angular_velocity_output.enabled: true
+    joint_3.angular_velocity_output.enabled: true
+    joint_4.angular_velocity_output.enabled: true
+    joint_5.angular_velocity_output.enabled: true
+    joint_6.angular_velocity_output.enabled: true
+
+    signal_interface is Physics.Signals.SignalInterface:
+        enable: true
+
+
+trait GoFaVelocityControl:
+    joint_1_actuator becomes Physics3D.Interactions.RotationalVelocityMotor
+    joint_2_actuator becomes Physics3D.Interactions.RotationalVelocityMotor
+    joint_3_actuator becomes Physics3D.Interactions.RotationalVelocityMotor
+    joint_4_actuator becomes Physics3D.Interactions.RotationalVelocityMotor
+    joint_5_actuator becomes Physics3D.Interactions.RotationalVelocityMotor
+    joint_6_actuator becomes Physics3D.Interactions.RotationalVelocityMotor
+
+    signal_interface:
+        joint1_vel_input is Physics.Signals.Input: joint_1_actuator.target_angular_velocity_input
+        joint2_vel_input is Physics.Signals.Input: joint_2_actuator.target_angular_velocity_input
+        joint3_vel_input is Physics.Signals.Input: joint_3_actuator.target_angular_velocity_input
+        joint4_vel_input is Physics.Signals.Input: joint_4_actuator.target_angular_velocity_input
+        joint5_vel_input is Physics.Signals.Input: joint_5_actuator.target_angular_velocity_input
+        joint6_vel_input is Physics.Signals.Input: joint_6_actuator.target_angular_velocity_input
+
+
+trait GoFaTorqueControl:
+    joint_1_actuator becomes Physics3D.Interactions.TorqueMotor
+    joint_2_actuator becomes Physics3D.Interactions.TorqueMotor
+    joint_3_actuator becomes Physics3D.Interactions.TorqueMotor
+    joint_4_actuator becomes Physics3D.Interactions.TorqueMotor
+    joint_5_actuator becomes Physics3D.Interactions.TorqueMotor
+    joint_6_actuator becomes Physics3D.Interactions.TorqueMotor
+
+    signal_interface:
+        joint1_torque_input is Physics.Signals.Input: joint_1_actuator.torque_input
+        joint2_torque_input is Physics.Signals.Input: joint_2_actuator.torque_input
+        joint3_torque_input is Physics.Signals.Input: joint_3_actuator.torque_input
+        joint4_torque_input is Physics.Signals.Input: joint_4_actuator.torque_input
+        joint5_torque_input is Physics.Signals.Input: joint_5_actuator.torque_input
+        joint6_torque_input is Physics.Signals.Input: joint_6_actuator.torque_input
+
+
+trait GoFaPositionControl:
+    joint_1_actuator becomes Physics3D.Interactions.TorsionSpring
+    joint_2_actuator becomes Physics3D.Interactions.TorsionSpring
+    joint_3_actuator becomes Physics3D.Interactions.TorsionSpring
+    joint_4_actuator becomes Physics3D.Interactions.TorsionSpring
+    joint_5_actuator becomes Physics3D.Interactions.TorsionSpring
+    joint_6_actuator becomes Physics3D.Interactions.TorsionSpring
+
+    signal_interface:
+        joint1_input is Physics.Signals.Input: joint_1_actuator.target_angle_input
+        joint2_input is Physics.Signals.Input: joint_2_actuator.target_angle_input
+        joint3_input is Physics.Signals.Input: joint_3_actuator.target_angle_input
+        joint4_input is Physics.Signals.Input: joint_4_actuator.target_angle_input
+        joint5_input is Physics.Signals.Input: joint_5_actuator.target_angle_input
+        joint6_input is Physics.Signals.Input: joint_6_actuator.target_angle_input

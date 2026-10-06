@@ -1,0 +1,784 @@
+import importlib.util
+from collections.abc import Generator
+from dataclasses import dataclass
+from pathlib import Path
+from types import SimpleNamespace
+from typing import Any, cast
+
+import numpy as np
+import pytest
+import torch
+
+pytest.importorskip("agx", reason="AGX Dynamics bindings are required for action-space conversion tests.")
+pytest.importorskip("agxSDK", reason="AGX Dynamics bindings are required for action-space conversion tests.")
+
+from agxcave.agxenvs.mdp.actions.task_space_actions import TaskSpacePoseAction
+from agxcave.agxenvs.scene import InteractiveScene
+from agxcave.agxrl.lerobot import convert_spaces
+from agxcave.agxrl.lerobot.convert_spaces import FromJointSpaceConverter, FromTaskSpaceConverter
+
+_SCRIPT_PATH = Path(__file__).parents[1] / "scripts/imitation_learning/convert_action_space.py"
+_SPEC = importlib.util.spec_from_file_location("convert_action_space", _SCRIPT_PATH)
+assert _SPEC is not None and _SPEC.loader is not None
+convert_action_space = importlib.util.module_from_spec(_SPEC)
+_SPEC.loader.exec_module(convert_action_space)
+
+
+@dataclass
+class _ConverterEnv:
+    scene: InteractiveScene
+    device: str = "cpu"
+
+
+def _make_panda_conversion_env(sim_ctx):
+
+    from agxcave.agxenvs.assets.asset_cfg import AssetBaseCfg
+    from agxcave.agxenvs.assets.Franka.franka import FRANKA_PANDA_CFG
+    from agxcave.agxenvs.scene import InteractiveSceneCfg
+    from agxcave.agxenvs.utils.configclass import configclass
+
+    @configclass
+    class SceneCfg(InteractiveSceneCfg):
+        robot: AssetBaseCfg = FRANKA_PANDA_CFG
+
+    scene = InteractiveScene(cfg=SceneCfg(), sim_ctx=sim_ctx)
+    scene.reset()
+    return _ConverterEnv(scene=scene)
+
+
+@pytest.fixture()
+def panda_conversion_env(sim_ctx) -> Generator[_ConverterEnv, None, None]:
+    env = _make_panda_conversion_env(sim_ctx)
+    try:
+        yield env
+    finally:
+        env.scene.close()
+
+
+@pytest.mark.parametrize(
+    ("position_mode", "expected_seed_space"),
+    [
+        ("rel_init", "rel_init_joint_pos"),
+        ("absolute", "joint_pos"),
+    ],
+)
+def test_joint_position_seed_type(position_mode, expected_seed_space):
+    assert convert_action_space._joint_position_seed_type(position_mode) == expected_seed_space
+
+
+def test_joint_position_seed_type_rejects_unsupported_mode():
+    with pytest.raises(ValueError, match="Unsupported joint-position mode"):
+        convert_action_space._joint_position_seed_type("unsupported")
+
+
+def test_resolve_action_term_slice_uses_active_term_dimensions():
+    action_manager = SimpleNamespace(
+        active_terms=("gripper_action", "arm_action", "tool_action"),
+        action_term_dim=(1, 6, 2),
+    )
+
+    assert convert_action_space._resolve_action_term_slice(action_manager, "arm_action") == slice(1, 7)
+
+
+def test_resolve_action_term_slice_rejects_inactive_term():
+    action_manager = SimpleNamespace(active_terms=("arm_action",), action_term_dim=(6,))
+
+    with pytest.raises(ValueError, match="Action term 'tool_action' is not active"):
+        convert_action_space._resolve_action_term_slice(action_manager, "tool_action")
+
+
+def test_validate_action_layout_rejects_dataset_shape_that_does_not_match_task():
+    features = {"action": {"shape": [7]}}
+    action_manager = SimpleNamespace(total_action_dim=8)
+
+    with pytest.raises(ValueError, match="Dataset action shape.*does not match source task action shape"):
+        convert_action_space._validate_action_layout(features, action_manager)
+
+
+@pytest.mark.parametrize(
+    ("source_relative", "output_relative"),
+    [
+        ("agx/source", "agx/source"),
+        ("agx/source", "agx"),
+        ("agx/source", "agx/source/converted"),
+    ],
+)
+def test_dataset_paths_must_not_overlap(tmp_path, source_relative, output_relative):
+    source_root = tmp_path / source_relative
+    output_root = tmp_path / output_relative
+
+    with pytest.raises(ValueError, match="Source and output dataset paths must not overlap"):
+        convert_action_space._validate_distinct_dataset_paths(source_root, output_root)
+
+
+def test_dataset_paths_allow_distinct_siblings(tmp_path):
+    convert_action_space._validate_distinct_dataset_paths(
+        tmp_path / "agx/source",
+        tmp_path / "agx/converted",
+    )
+
+
+def test_joint_to_ee_rejects_task_space_position_target(monkeypatch):
+    from agxcave.agxenvs.mdp.actions.actions_cfg import JointPositionActionCfg, TaskSpacePositionActionCfg
+    from agxcave.agxenvs.utils import parse_cfg
+
+    source_action_cfg = JointPositionActionCfg(asset_name="robot", joint_names=("joint_1", "joint_2"))
+    target_action_cfg = TaskSpacePositionActionCfg(asset_name="robot", chain_name="arm")
+    monkeypatch.setattr(
+        parse_cfg,
+        "parse_env_cfg",
+        lambda *args, **kwargs: SimpleNamespace(actions=SimpleNamespace(arm_action=target_action_cfg)),
+    )
+
+    with pytest.raises(ValueError, match="joint_to_ee requires a TaskSpacePoseActionCfg target"):
+        convert_action_space._parse_new_action_space_from_task(
+            "agxcave/position-task",
+            "arm_action",
+            "joint_to_ee",
+            source_action_cfg,
+            None,
+            None,
+        )
+
+
+def test_ee_to_joint_rejects_task_space_target(monkeypatch):
+    from agxcave.agxenvs.mdp.actions.actions_cfg import TaskSpacePoseActionCfg
+    from agxcave.agxenvs.utils import parse_cfg
+
+    source_action_cfg = TaskSpacePoseActionCfg(asset_name="robot", chain_name="arm")
+    target_action_cfg = TaskSpacePoseActionCfg(asset_name="robot", chain_name="arm")
+    monkeypatch.setattr(
+        parse_cfg,
+        "parse_env_cfg",
+        lambda *args, **kwargs: SimpleNamespace(actions=SimpleNamespace(arm_action=target_action_cfg)),
+    )
+
+    with pytest.raises(ValueError, match="ee_to_joint requires a JointPositionActionCfg target"):
+        convert_action_space._parse_new_action_space_from_task(
+            "agxcave/pose-task",
+            "arm_action",
+            "ee_to_joint",
+            source_action_cfg,
+            None,
+            None,
+        )
+
+
+def test_absolute_relative_conversion_rejects_different_target_action_family(monkeypatch):
+    from agxcave.agxenvs.mdp.actions.actions_cfg import TaskSpacePoseActionCfg, TaskSpacePositionActionCfg
+    from agxcave.agxenvs.utils import parse_cfg
+
+    source_action_cfg = TaskSpacePoseActionCfg(asset_name="robot", chain_name="arm")
+    target_action_cfg = TaskSpacePositionActionCfg(asset_name="robot", chain_name="arm")
+    monkeypatch.setattr(
+        parse_cfg,
+        "parse_env_cfg",
+        lambda *args, **kwargs: SimpleNamespace(actions=SimpleNamespace(arm_action=target_action_cfg)),
+    )
+
+    with pytest.raises(ValueError, match="abs_to_rel requires matching source and target action config types"):
+        convert_action_space._parse_new_action_space_from_task(
+            "agxcave/position-task",
+            "arm_action",
+            "abs_to_rel",
+            source_action_cfg,
+            None,
+            None,
+        )
+
+
+def test_absolute_relative_conversion_rejects_different_joint_dimensions(monkeypatch):
+    from agxcave.agxenvs.mdp.actions.actions_cfg import JointPositionActionCfg
+    from agxcave.agxenvs.utils import parse_cfg
+
+    source_action_cfg = JointPositionActionCfg(asset_name="robot", joint_names=("joint_1", "joint_2"))
+    target_action_cfg = JointPositionActionCfg(asset_name="robot", joint_names=("joint_1",))
+    monkeypatch.setattr(
+        parse_cfg,
+        "parse_env_cfg",
+        lambda *args, **kwargs: SimpleNamespace(actions=SimpleNamespace(arm_action=target_action_cfg)),
+    )
+
+    with pytest.raises(ValueError, match="rel_to_abs requires matching source and target action dimensions"):
+        convert_action_space._parse_new_action_space_from_task(
+            "agxcave/joint-task",
+            "arm_action",
+            "rel_to_abs",
+            source_action_cfg,
+            None,
+            None,
+        )
+
+
+def test_task_space_pose_uses_rel_init_joint_positions_for_forward_kinematics():
+    class Affine:
+        def inv_map(self, value):
+            return value
+
+    captured_q = None
+
+    def compute_fk_b(q):
+        nonlocal captured_q
+        captured_q = q
+        return "quaternion", "position"
+
+    converter = cast(Any, object.__new__(FromTaskSpaceConverter))
+    converter._joint_names = ("joint_1", "joint_2")
+    converter._joints = {name: SimpleNamespace(affine=Affine()) for name in converter.joint_names}
+    converter._asset = SimpleNamespace(
+        cfg=SimpleNamespace(init_state=SimpleNamespace(joint_pos={"joint_1": 10.0, "joint_2": 20.0}))
+    )
+    converter._chain = SimpleNamespace(compute_FK_b=compute_fk_b)
+
+    position, quaternion = converter._get_pose([1.0, 2.0, 3.0], "rel_init_joint_pos")
+
+    assert captured_q == [11.0, 22.0]
+    assert (position, quaternion) == ("position", "quaternion")
+
+
+@pytest.mark.parametrize(
+    ("operation", "converter_type"),
+    [
+        ("ee_to_joint", FromTaskSpaceConverter),
+        ("joint_to_ee", FromJointSpaceConverter),
+    ],
+)
+def test_resolve_processor_returns_converter_operation(operation, converter_type):
+    converter = object.__new__(converter_type)
+
+    processor = convert_action_space._resolve_processor(converter, operation)
+
+    assert processor.__self__ is converter
+    assert processor.__name__ == "transform_action_space"
+
+
+@pytest.mark.parametrize(
+    ("operation", "converter_type"),
+    [
+        ("ee_to_joint", FromJointSpaceConverter),
+        ("joint_to_ee", FromTaskSpaceConverter),
+    ],
+)
+def test_resolve_processor_rejects_mismatched_source_space(operation, converter_type):
+    converter = object.__new__(converter_type)
+
+    with pytest.raises(RuntimeError, match="cannot be converted"):
+        convert_action_space._resolve_processor(converter, operation)
+
+
+def test_resolve_processor_rejects_unsupported_operation():
+    with pytest.raises(ValueError, match="Operation unsupported is not a valid choice"):
+        convert_action_space._resolve_processor(SimpleNamespace(), "unsupported")
+
+
+@pytest.mark.parametrize(
+    ("operation", "method_name"),
+    [
+        ("abs_to_rel", "absolute_to_relative_action"),
+        ("rel_to_abs", "relative_to_absolute_action"),
+    ],
+)
+def test_resolve_processor_returns_absolute_relative_converter_operation(operation, method_name):
+    converter = object.__new__(FromJointSpaceConverter)
+
+    processor = convert_action_space._resolve_processor(converter, operation)
+
+    assert processor.__self__ is converter
+    assert processor.__name__ == method_name
+
+
+@pytest.mark.parametrize(
+    ("cfg_type", "cfg_kwargs", "converter_name"),
+    [
+        ("JointPositionActionCfg", {"joint_names": ("joint_1",)}, "FromJointSpaceConverter"),
+        ("TaskSpacePositionActionCfg", {"chain_name": "arm"}, "FromTaskSpaceConverter"),
+        ("TaskSpacePoseActionCfg", {"chain_name": "arm"}, "FromTaskSpaceConverter"),
+    ],
+)
+def test_converter_factory_selects_converter_from_task_action_config(monkeypatch, cfg_type, cfg_kwargs, converter_name):
+    from agxcave.agxenvs.mdp.actions import actions_cfg
+    from agxcave.agxenvs.utils import parse_cfg
+
+    action_cfg = getattr(actions_cfg, cfg_type)(asset_name="robot", **cfg_kwargs)
+    monkeypatch.setattr(
+        parse_cfg,
+        "parse_env_cfg",
+        lambda *args, **kwargs: SimpleNamespace(actions=SimpleNamespace(custom_action=action_cfg)),
+    )
+    converter = object()
+    captured_kwargs = None
+
+    def create_converter(**kwargs):
+        nonlocal captured_kwargs
+        captured_kwargs = kwargs
+        return converter
+
+    monkeypatch.setattr(convert_spaces, converter_name, create_converter)
+    env = SimpleNamespace()
+
+    result = convert_spaces.create_action_space_converter(
+        "agxcave/test",
+        env,  # type: ignore
+        action_term="custom_action",
+        converted_action_scale=0.5,
+        converted_action_offset=0.25,
+    )
+
+    assert result is converter
+    assert captured_kwargs == {
+        "cfg": action_cfg,
+        "env": env,
+        "converted_action_scale": 0.5,
+        "converted_action_offset": 0.25,
+    }
+
+
+@pytest.mark.parametrize(
+    ("cfg_type", "cfg_kwargs"),
+    [
+        ("JointVelocityActionCfg", {"joint_names": ("joint_1",)}),
+        ("JointEffortActionCfg", {"joint_names": ("joint_1",)}),
+        ("TaskSpaceActionCfg", {"chain_name": "arm", "command_type": "position"}),
+    ],
+)
+def test_converter_factory_rejects_unsupported_action_configs(monkeypatch, cfg_type, cfg_kwargs):
+    from agxcave.agxenvs.mdp.actions import actions_cfg
+    from agxcave.agxenvs.utils import parse_cfg
+
+    unsupported_cfg = getattr(actions_cfg, cfg_type)(asset_name="robot", **cfg_kwargs)
+    monkeypatch.setattr(
+        parse_cfg,
+        "parse_env_cfg",
+        lambda *args, **kwargs: SimpleNamespace(actions=SimpleNamespace(arm_action=unsupported_cfg)),
+    )
+    with pytest.raises(RuntimeError, match=rf"unsupported config type {cfg_type}"):
+        convert_spaces.create_action_space_converter("agxcave/test", SimpleNamespace())  # type: ignore
+
+
+def test_converter_factory_rejects_missing_action_term(monkeypatch):
+    from agxcave.agxenvs.utils import parse_cfg
+
+    monkeypatch.setattr(
+        parse_cfg,
+        "parse_env_cfg",
+        lambda *args, **kwargs: SimpleNamespace(actions=SimpleNamespace()),
+    )
+
+    with pytest.raises(RuntimeError, match="Action term 'arm_action'.*unsupported config type missing"):
+        convert_spaces.create_action_space_converter("agxcave/test", SimpleNamespace())  # type: ignore
+
+
+def test_dataset_action_space_and_absolute_relative_round_trips(tmp_path, panda_conversion_env):
+    """Joint-space dataset actions survive joint -> EE -> joint conversion."""
+    from lerobot.datasets import LeRobotDataset
+
+    from agxcave.agxenvs.assets.Franka.franka import FRANKA_PANDA_CFG
+    from agxcave.agxenvs.mdp.actions.actions_cfg import (
+        JointPositionActionCfg,
+        TaskSpacePoseActionCfg,
+        TaskSpacePositionActionCfg,
+    )
+
+    env = panda_conversion_env
+    arm_joint_names = FRANKA_PANDA_CFG.joint_names[:7]
+    joint_to_ee = FromJointSpaceConverter(
+        JointPositionActionCfg(asset_name="robot", joint_names=arm_joint_names),
+        env,  # type: ignore
+    )
+    ee_to_joint = FromTaskSpaceConverter(
+        TaskSpacePoseActionCfg(
+            asset_name="robot",
+            chain_name="arm",
+            scale=1.0,
+            use_relative_targets=False,
+        ),
+        env,  # type: ignore
+    )
+
+    joint_actions = np.asarray(
+        [
+            [0.0, -0.569, 0.0, -2.810, 0.0, 3.037, 0.741],
+            [0.02, -0.55, -0.02, -2.79, 0.02, 3.02, 0.73],
+        ],
+        dtype=np.float32,
+    )
+    dataset_root = tmp_path / "round_trip"
+    dataset = LeRobotDataset.create(
+        repo_id="agx/round_trip",
+        root=dataset_root,
+        fps=10,
+        use_videos=False,
+        features={
+            "observation.state": {
+                "dtype": "float32",
+                "shape": (len(arm_joint_names),),
+                "names": list(arm_joint_names),
+            },
+            "action": {
+                "dtype": "float32",
+                "shape": (len(arm_joint_names),),
+                "names": list(arm_joint_names),
+            },
+        },
+    )
+    for joint_action in joint_actions:
+        dataset.add_frame(
+            {
+                "observation.state": joint_action,
+                "action": joint_action,
+                "task": "round trip",
+            }
+        )
+    dataset.save_episode()
+    dataset.finalize()
+
+    convert_action_space._rewrite_action_parquets(
+        dataset_root,
+        lambda action, state: joint_to_ee.transform_action_space(action),
+        expected_action_dim=6,
+    )
+    ee_actions = np.asarray(
+        convert_action_space.pd.read_parquet(next((dataset_root / "data").glob("*/*.parquet")))["action"].tolist(),
+        dtype=np.float32,
+    )
+    convert_action_space._rewrite_action_parquets(
+        dataset_root,
+        ee_to_joint.transform_action_space,
+        expected_action_dim=len(arm_joint_names),
+    )
+    round_tripped_actions = np.asarray(
+        convert_action_space.pd.read_parquet(next((dataset_root / "data").glob("*/*.parquet")))["action"].tolist(),
+        dtype=np.float32,
+    )
+
+    np.testing.assert_allclose(round_tripped_actions, joint_actions, atol=2e-3)
+
+    joint_relative_action = joint_to_ee.absolute_to_relative_action(
+        joint_actions[1].tolist(), joint_actions[0].tolist()
+    )
+    joint_absolute_action = joint_to_ee.relative_to_absolute_action(joint_relative_action, joint_actions[0].tolist())
+    np.testing.assert_allclose(joint_absolute_action, joint_actions[1], atol=1e-6)
+
+    ee_relative_action = ee_to_joint.absolute_to_relative_action(ee_actions[1].tolist(), joint_actions[0].tolist())
+    ee_absolute_action = ee_to_joint.relative_to_absolute_action(ee_relative_action, joint_actions[0].tolist())
+    np.testing.assert_allclose(ee_absolute_action, ee_actions[1], atol=2e-5)
+
+    scaled_ee_converter = FromTaskSpaceConverter(
+        TaskSpacePoseActionCfg(
+            asset_name="robot",
+            chain_name="arm",
+            scale=0.5,
+            use_relative_targets=False,
+        ),
+        env,  # type: ignore
+        converted_action_scale=0.5,
+    )
+    scaled_relative_action = np.asarray([0.02, -0.03, 0.01, 0.04, -0.02, 0.03], dtype=np.float32)
+    scaled_absolute_action = scaled_ee_converter.relative_to_absolute_action(
+        scaled_relative_action.tolist(), joint_actions[0].tolist()
+    )
+    scaled_round_tripped_action = scaled_ee_converter.absolute_to_relative_action(
+        scaled_absolute_action, joint_actions[0].tolist()
+    )
+    np.testing.assert_allclose(scaled_round_tripped_action, scaled_relative_action, atol=2e-5)
+
+    position_to_joint = FromTaskSpaceConverter(
+        TaskSpacePositionActionCfg(
+            asset_name="robot",
+            chain_name="arm",
+            scale=1.0,
+            use_relative_targets=False,
+        ),
+        env,  # type: ignore
+    )
+    position_action = joint_to_ee.transform_space(joint_actions[0])
+    assert position_action is not None
+    position_action = position_action[:3]
+    converted_position_action = position_to_joint.transform_action_space(position_action, joint_actions[0].tolist())
+    assert position_to_joint.action_dim == 3
+    assert converted_position_action is not None
+    np.testing.assert_allclose(converted_position_action, joint_actions[0], atol=2e-3)
+
+    relative_position_action = position_to_joint.absolute_to_relative_action(position_action, joint_actions[0].tolist())
+    round_tripped_position_action = position_to_joint.relative_to_absolute_action(
+        relative_position_action,
+        joint_actions[0].tolist(),
+    )
+    np.testing.assert_allclose(round_tripped_position_action, position_action, atol=2e-5)
+
+
+@pytest.mark.parametrize(
+    ("operation", "expected"),
+    [
+        ("absolute_to_relative_action", [1.0, 2.5, 4.0, -0.5, -0.5, -0.5]),
+        ("relative_to_absolute_action", [2.0, 4.5, 7.0, -0.5, -0.5, -0.5]),
+    ],
+)
+def test_ee_absolute_relative_conversion_applies_source_and_target_scales(operation, expected):
+    agx = pytest.importorskip("agx", reason="AGX Dynamics bindings are required for action-space conversion tests.")
+
+    converter = cast(Any, object.__new__(FromTaskSpaceConverter))
+    converter.cfg = SimpleNamespace(class_type=TaskSpacePoseAction)
+    converter._joint_names = ()
+    converter._raw_actions = torch.zeros(6)
+    converter._processed_actions = torch.zeros(6)
+    converter._scale = torch.full((6,), 2.0)
+    converter._converted_action_scale = [0.5] * 6
+    converter._converted_action_offset = [0.25] * 6
+    converter._get_pose = lambda state, init_guess_type: (agx.Vec3(0.25, 0.5, 0.75), agx.Quat())
+
+    converted = getattr(converter, operation)([0.5, 1.0, 1.5, 0.0, 0.0, 0.0], [])
+
+    np.testing.assert_allclose(converted, expected, atol=1e-6)
+
+
+@pytest.mark.parametrize(
+    ("operation", "expected"),
+    [
+        ("absolute_to_relative_action", [1.5, 1.25]),
+        ("relative_to_absolute_action", [9.5, 0.25]),
+    ],
+)
+def test_joint_absolute_relative_conversion_applies_source_and_target_transforms(operation, expected):
+    converter = cast(Any, object.__new__(FromJointSpaceConverter))
+    converter._joint_names = ("joint_1", "joint_2")
+    converter._raw_actions = torch.zeros(2)
+    converter._processed_actions = torch.zeros(2)
+    converter._scale = torch.tensor([2.0, 0.5])
+    converter._offset = torch.tensor([1.0, -1.0])
+    converter._converted_action_scale = [0.5, 2.0]
+    converter._converted_action_offset = [0.25, -0.5]
+    converter.cfg = SimpleNamespace(clip=None)
+
+    converted = getattr(converter, operation)([1.0, 4.0], [2.0, -1.0])
+
+    np.testing.assert_allclose(converted, expected, atol=1e-6)
+
+
+@pytest.mark.parametrize("operation", ["absolute_to_relative_action", "relative_to_absolute_action"])
+def test_joint_absolute_relative_conversion_preserves_extra_action(operation):
+    converter = cast(Any, object.__new__(FromJointSpaceConverter))
+    converter._joint_names = ("joint_1", "joint_2")
+    converter._raw_actions = torch.zeros(2)
+    converter._processed_actions = torch.zeros(2)
+    converter._scale = torch.ones(2)
+    converter._offset = torch.zeros(2)
+    converter._converted_action_scale = 1.0
+    converter._converted_action_offset = 0.0
+    converter.cfg = SimpleNamespace(clip=None)
+
+    converted = getattr(converter, operation)([1.0, 2.0, 0.6], [0.25, 0.5])
+
+    assert converted[2] == pytest.approx(0.6)
+
+
+def test_joint_absolute_to_relative_conversion_restores_initial_joint_positions():
+    converter = cast(Any, object.__new__(FromJointSpaceConverter))
+    converter._joint_names = ("joint_1", "joint_2")
+    converter._raw_actions = torch.zeros(2)
+    converter._processed_actions = torch.zeros(2)
+    converter._scale = 1.0
+    converter._offset = 0.0
+    converter._converted_action_scale = 1.0
+    converter._converted_action_offset = 0.0
+    converter.cfg = SimpleNamespace(clip=None)
+    converter._asset = SimpleNamespace(
+        cfg=SimpleNamespace(init_state=SimpleNamespace(joint_pos={"joint_1": 10.0, "joint_2": 20.0}))
+    )
+
+    converted = converter.absolute_to_relative_action(
+        [11.5, 24.0],
+        [1.0, 2.0],
+        init_guess_type="rel_init_joint_pos",
+    )
+
+    np.testing.assert_allclose(converted, [0.5, 2.0], atol=1e-6)
+
+
+def test_convert_action_prefers_previous_converted_action_within_episode():
+    calls = []
+
+    def action_processor(action, state=None, **kwargs):
+        calls.append((action, state, kwargs))
+        return [0.4, 0.5]
+
+    result = convert_action_space._convert_action(
+        action=[1.0, 2.0],
+        action_processor=action_processor,
+        last_converted_action=[0.1, 0.2],
+        state=[0.3, 0.4],
+        episode_index=7,
+        last_episode_index=7,
+        use_last_converted_action_as_seed=True,
+    )
+
+    assert result == [0.4, 0.5]
+    assert calls == [
+        (
+            [1.0, 2.0],
+            [0.1, 0.2],
+            {"init_guess_type": "action"},
+        )
+    ]
+
+
+def test_convert_action_falls_back_from_previous_action_to_state_then_current_position():
+    calls = []
+    responses = iter([None, None, [0.6, 0.7]])
+
+    def action_processor(action, state=None, **kwargs):
+        calls.append((action, state, kwargs))
+        return next(responses)
+
+    result = convert_action_space._convert_action(
+        action=[1.0, 2.0],
+        action_processor=action_processor,
+        last_converted_action=[0.1, 0.2],
+        state=[0.3, 0.4],
+        episode_index=7,
+        last_episode_index=7,
+        use_last_converted_action_as_seed=True,
+    )
+
+    assert result == [0.6, 0.7]
+    assert calls == [
+        (
+            [1.0, 2.0],
+            [0.1, 0.2],
+            {"init_guess_type": "action"},
+        ),
+        ([1.0, 2.0], [0.3, 0.4], {}),
+        ([1.0, 2.0], None, {}),
+    ]
+
+
+def test_convert_action_does_not_reuse_previous_action_across_episodes():
+    calls = []
+
+    def action_processor(action, state=None, **kwargs):
+        calls.append((action, state, kwargs))
+        return [0.6, 0.7]
+
+    result = convert_action_space._convert_action(
+        action=[1.0, 2.0],
+        action_processor=action_processor,
+        last_converted_action=[0.1, 0.2],
+        state=[0.3, 0.4],
+        episode_index=8,
+        last_episode_index=7,
+        use_last_converted_action_as_seed=False,
+    )
+
+    assert result == [0.6, 0.7]
+    assert calls == [([1.0, 2.0], [0.3, 0.4], {})]
+
+
+def test_process_action_term_reconstructs_nonleading_term_and_slices_action_seed():
+    calls = []
+
+    def processor(action, context, *, init_guess_type):
+        calls.append((action, context, init_guess_type))
+        return [10.0, 11.0, 12.0]
+
+    converted = convert_action_space._process_action_term(
+        [0.1, 1.0, 2.0, 0.2],
+        [0.3, 3.0, 4.0, 5.0, 0.4],
+        processor=processor,
+        source_action_slice=slice(1, 3),
+        converted_action_slice=slice(1, 4),
+        init_guess_type="action",
+    )
+
+    assert converted == [0.1, 10.0, 11.0, 12.0, 0.2]
+    assert calls == [([1.0, 2.0], [3.0, 4.0, 5.0], "action")]
+
+
+def test_process_action_term_passes_observation_state_without_slicing():
+    calls = []
+
+    def processor(action, state, *, init_guess_type):
+        calls.append((action, state, init_guess_type))
+        return [10.0, 11.0]
+
+    state = [3.0, 4.0, 5.0]
+    converted = convert_action_space._process_action_term(
+        [0.1, 1.0, 2.0, 0.2],
+        state,
+        processor=processor,
+        source_action_slice=slice(1, 3),
+        converted_action_slice=slice(1, 3),
+    )
+
+    assert converted == [0.1, 10.0, 11.0, 0.2]
+    assert calls == [([1.0, 2.0], state, "joint_pos")]
+
+
+@pytest.mark.parametrize(
+    ("operation", "source_names", "action_dim", "expected_names"),
+    [
+        (
+            "joint_to_ee",
+            ["joint_1", "joint_2", "gripper"],
+            2,
+            [*convert_action_space.EE_ACTION_NAMES, "gripper"],
+        ),
+        (
+            "ee_to_joint",
+            [*convert_action_space.EE_ACTION_NAMES, "gripper"],
+            6,
+            ["joint_1", "joint_2", "gripper"],
+        ),
+        (
+            "ee_to_joint",
+            [*convert_action_space.EE_ACTION_NAMES[:3], "gripper"],
+            3,
+            ["joint_1", "joint_2", "gripper"],
+        ),
+        (
+            "abs_to_rel",
+            ["joint_1", "joint_2", "gripper"],
+            2,
+            ["joint_1", "joint_2", "gripper"],
+        ),
+        (
+            "rel_to_abs",
+            [*convert_action_space.EE_ACTION_NAMES, "gripper"],
+            6,
+            [*convert_action_space.EE_ACTION_NAMES, "gripper"],
+        ),
+    ],
+)
+def test_converted_features_updates_action_names_and_shape(operation, source_names, action_dim, expected_names):
+    features = {
+        "action": {"names": source_names, "shape": [len(source_names)]},
+        "observation.state": {"names": ["joint_pos_0"], "shape": [1]},
+    }
+    converter = SimpleNamespace(joint_names=("joint_1", "joint_2"), action_dim=action_dim)
+
+    converted = convert_action_space._converted_features(features, converter, operation, slice(0, action_dim))
+
+    assert converted["action"] == {"names": expected_names, "shape": [len(expected_names)]}
+    assert converted["observation.state"] == features["observation.state"]
+    assert features["action"] == {"names": source_names, "shape": [len(source_names)]}
+
+
+def test_converted_features_replaces_nonleading_action_term_in_place():
+    features = {
+        "action": {
+            "names": ["gripper", *convert_action_space.EE_ACTION_NAMES, "tool"],
+            "shape": [8],
+        }
+    }
+    converter = SimpleNamespace(joint_names=("joint_1", "joint_2"), action_dim=6)
+
+    converted = convert_action_space._converted_features(
+        features,
+        converter,
+        "ee_to_joint",
+        slice(1, 7),
+    )
+
+    assert converted["action"] == {
+        "names": ["gripper", "joint_1", "joint_2", "tool"],
+        "shape": [4],
+    }

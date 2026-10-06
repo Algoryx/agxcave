@@ -1,8 +1,6 @@
-# Viktor Wiberg | viktor.wiberg@algoryx.com
-
 from __future__ import annotations
 
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, cast
 from scipy.interpolate import RegularGridInterpolator
 
 import numpy as np
@@ -13,7 +11,6 @@ import agxSDK
 import agxUtil
 import agxOSG
 import agxRender
-import agxTerrain
 from agxPythonModules.utils.environment import simulation, root
 from agxPythonModules.utils.numpy_utils import wrap_vector_as_numpy_array
 
@@ -35,104 +32,88 @@ class HeightScanner(Sensor):
     def __init__(self, cfg: HeightScannerCfg):
         self._instance_id = HeightScanner._instance_counter
         HeightScanner._instance_counter += 1
+
         super().__init__(cfg)
-        self._observer_frame: agx.ObserverFrame = self._find_observerframe(cfg.frame_name)
+
+        self.observer_frame: agx.ObserverFrame = self._create_scanner_frame()
         self._grid_points = self._setup_grid()
-        self._interpolator: RegularGridInterpolator | None = None
-        self._terrain: agxTerrain.Terrain | None = None
-        self._terrain_heights: np.ndarray | None = None
-        self._debug_vis: bool = self.cfg.debug_vis
+        self.debug_vis: bool = self.cfg.debug_vis
 
         # If to calculate heights relative some frame
         if cfg.relative_heights_frame_name:
-            # Find that frame
             self._relative_heights_frame = self._find_observerframe(cfg.relative_heights_frame_name)
         else:
             self._relative_heights_frame = None
+
+        height_field_geometry, self._height_field = self._resolve_height_field()
+        self._terrain_heights = self._height_field_heights(self._height_field)
+        self._interpolator = self._create_interpolator(height_field_geometry)
 
     def _initialize_impl(self) -> None:
         return
 
     @property
     def data(self) -> np.ndarray:
-
         if self.cfg.update_terrain_heights_every == "step":
-            self._terrain_heights = None
-            self.interpolator.values = self.terrain_heights
+            self._refresh_terrain_heights()
 
         yaw = self.yaw_from_xy_projection(self.observer_frame)
+        position = self.observer_frame.getPosition()
 
-        heights, grid_points = self.scan_heights(yaw, self.observer_frame.getPosition())
+        grid_points = self.grid_points_world(yaw, position)
+        heights = self.scan_heights(grid_points)
 
         if self.debug_vis:
-            self.debug_grid(heights, grid_points)
+            self._debug_grid(heights, grid_points)
 
         return heights
 
-    @property
-    def terrain(self):
-        if self._terrain is None:
-            terrains = agxTerrain.Terrain.findAll(simulation())
-            terrain: agxTerrain.Terrain = terrains[0]
-            if terrain is None:
-                raise RuntimeError("No terrain found in simulation")
-            self._terrain = terrain
-        return self._terrain
-
-    @property
-    def terrain_heights(self):
-        if self._terrain_heights is None:
-            heights_vec = self.terrain.getResizedHeightField(1, 1)
-            sx, sy = self.terrain.getResolutionX(), self.terrain.getResolutionY()  # type: ignore
-            np_heights = wrap_vector_as_numpy_array(heights_vec, float).reshape((sx, sy), order="F")
-            self._terrain_heights = np_heights.copy()
-        return self._terrain_heights
-
-    @property
-    def observer_frame(self):
-        return self._observer_frame
-
-    def _find_observerframe(self, frame_name: str) -> agx.ObserverFrame:
-        frame: agx.ObserverFrame | None = simulation().getObserverFrame(frame_name)  # type: ignore
-        if frame is None:
-            raise RuntimeError(f"ObserverFrame '{frame_name}' not found")
-        return frame
-
-    @property
-    def interpolator(self):
-        if self._interpolator is None:
-            rx, ry = self.terrain_heights.shape
-            sx, sy = self.terrain.getSize().x(), self.terrain.getSize().y()  # type: ignore
-            x0 = np.linspace(-sx / 2.0, sx / 2.0, rx, dtype=np.float64)
-            y0 = np.linspace(-sy / 2.0, sy / 2.0, ry, dtype=np.float64)
-
-            self._interpolator = RegularGridInterpolator(
-                (x0, y0),
-                self.terrain_heights,
-                bounds_error=self.cfg.bounds_error,
-                fill_value=self.cfg.fill_value,
-            )
-        elif self._interpolator.values is None:
-            self._interpolator.values = self.terrain_heights
-
-        return self._interpolator
-
     def reset(self) -> None:
         if self.cfg.update_terrain_heights_every == "reset":
-            self.interpolator.values = None
-            self._terrain_heights = None
+            self._refresh_terrain_heights()
 
-    @property
-    def debug_vis(self) -> bool:
-        return self._debug_vis
+    def grid_points_world(self, yaw: float, position: agx.Vec3) -> np.ndarray:
+        R = self._rotmat(yaw)
+        return self._grid_points @ R.T + np.array([position.x(), position.y()])
 
-    @debug_vis.setter
-    def debug_vis(self, enable: bool) -> None:
-        self._debug_vis = enable
+    def scan_heights(self, grid_points: np.ndarray) -> np.ndarray:
+        """
+        Sample the terrain at the rotated and translated grid points
+        """
 
-    @staticmethod
-    def wrap_to_pi(a: float) -> float:
-        return (a + np.pi) % (2 * np.pi) - np.pi
+        heights = self._interpolator(grid_points)
+        height_map = heights.reshape(self.cfg.shape)
+
+        # Possibly adjust heights using height of reference frame
+        if self._relative_heights_frame is not None:
+            obs_frame_height = self._relative_heights_frame.getPosition().z()
+            obs_frame_height += self.cfg.heights_offset
+            height_map = height_map - obs_frame_height
+
+        return height_map
+
+    def get_height_from_point(self, point: np.ndarray) -> float:
+        """
+        Interpolate height at 2D point.
+        """
+        xy = point[..., :2]
+        height = self._interpolator(xy)
+        return float(height.squeeze())
+
+    def scale_heights(
+        self,
+        heights: np.ndarray,
+        v_offset: float = 0.0,
+        rng_low: float = 0.0,
+        rng_high: float = 1.0,
+    ) -> np.ndarray:
+        """
+        Shift, clip to cfg.height_range, then scale to (rng_low, rng_high)
+        """
+        shifted = heights - v_offset
+        lo, hi = self.cfg.height_range
+        clipped = np.clip(shifted, lo, hi)
+        return np.interp(clipped, (lo, hi), (rng_low, rng_high))
 
     @staticmethod
     def yaw_from_xy_projection(
@@ -161,49 +142,138 @@ class HeightScanner(Sensor):
         yaw = np.arctan2(s, c)
         return HeightScanner.wrap_to_pi(yaw)
 
-    def scan_heights(self, yaw: float, translate: agx.Vec3) -> tuple[np.ndarray, np.ndarray]:
-        """
-        Sample the terrain at the rotated and translated grid points
-        """
-        R = self._rotmat(yaw)
-        xy = (self._grid_points @ R.T) + np.array([translate.x(), translate.y()])
-        heights = self.interpolator(xy)
-        height_map = heights.reshape(self.cfg.shape)
+    @staticmethod
+    def wrap_to_pi(a: float) -> float:
+        return (a + np.pi) % (2 * np.pi) - np.pi
 
-        # Possibly adjust heights using height of reference frame
-        if self._relative_heights_frame is not None:
-            obs_frame_height = self._relative_heights_frame.getPosition().z()
-            # Add offset
-            obs_frame_height += self.cfg.heights_offset
-            # Adjust heights
-            height_map = height_map - obs_frame_height
+    def _resolve_height_field(self) -> tuple[agxCollide.Geometry, agxCollide.HeightField]:
+        geometry: agxCollide.Geometry | None = simulation().getGeometry(self.cfg.height_field_geometry_name)  # type: ignore
+        if geometry is None:
+            raise RuntimeError(
+                "HeightScanner could not find heightfield geometry "
+                f"{self.cfg.height_field_geometry_name!r} in the simulation."
+            )
 
-        return height_map, xy
+        height_fields: list[agxCollide.HeightField] = []
+        for shape in geometry.getShapes():  # type: ignore
+            height_field = shape.asHeightField()
+            if height_field is not None:
+                height_fields.append(height_field)
 
-    def scale_heights(
+        if not height_fields:
+            raise RuntimeError(
+                "HeightScanner geometry "
+                f"{self.cfg.height_field_geometry_name!r} does not contain an agxCollide.HeightField."
+            )
+        if len(height_fields) > 1:
+            raise RuntimeError(
+                f"HeightScanner geometry {self.cfg.height_field_geometry_name!r} contains multiple height fields."
+            )
+        return geometry, height_fields[0]
+
+    def _create_scanner_frame(self) -> agx.ObserverFrame:
+        cfg = self.cfg
+        sim = simulation()
+
+        name = cfg.name or f"height_scanner_frame_{self._instance_id}"
+        angle, axis = self.cfg.origin_rotation
+        origin_to_scanner = agx.AffineMatrix4x4(agx.Quat(angle, agx.Vec3(*axis)), agx.Vec3(*self.cfg.origin_offset))
+
+        match cfg.origin_type:
+            case "observer":
+                assert cfg.origin_name is not None
+                source_observer = self._find_observerframe(cfg.origin_name)
+                ref_body: agx.RigidBody | None = source_observer.getRigidBody()
+                body_to_origin: agx.AffineMatrix4x4 = source_observer.getLocalTransform()
+
+                return self._add_observer_frame(
+                    name=name,
+                    ref_body=ref_body,
+                    local_transform=origin_to_scanner * body_to_origin,
+                )
+
+            case "body":
+                assert cfg.origin_name is not None
+                ref_body: agx.RigidBody | None = sim.getRigidBody(cfg.origin_name)  # type: ignore
+                if ref_body is None:
+                    raise RuntimeError(f"Rigid body {cfg.origin_name!r} not found in simulation.")
+
+                return self._add_observer_frame(
+                    name=name,
+                    ref_body=ref_body,
+                    local_transform=origin_to_scanner,
+                )
+
+            case "world":
+                return self._add_observer_frame(
+                    name=name,
+                    ref_body=None,
+                    local_transform=origin_to_scanner,
+                )
+
+            case _:
+                raise RuntimeError(f"Unsupported HeightScanner origin type: {cfg.origin_type!r}.")
+
+    @staticmethod
+    def _add_observer_frame(
+        name: str,
+        ref_body: agx.RigidBody | None,
+        local_transform: agx.AffineMatrix4x4,
+    ) -> agx.ObserverFrame:
+        if ref_body is None:
+            observer = agx.ObserverFrame()
+            observer.setName(name)
+            observer.setLocalTransform(local_transform)
+        else:
+            observer = agx.ObserverFrame(name, ref_body, local_transform)
+
+        simulation().add(observer)
+        return observer
+
+    def _find_observerframe(self, frame_name: str) -> agx.ObserverFrame:
+        frame: agx.ObserverFrame | None = simulation().getObserverFrame(frame_name)  # type: ignore
+        if frame is None:
+            raise RuntimeError(f"ObserverFrame '{frame_name}' not found")
+        return frame
+
+    def _create_interpolator(
         self,
-        heights: np.ndarray,
-        v_offset: float = 0.0,
-        rng_low: float = 0.0,
-        rng_high: float = 1.0,
+        height_field_geometry: agxCollide.Geometry,
+    ) -> RegularGridInterpolator:
+        rx, ry = self._terrain_heights.shape
+        height_field_size = cast(agx.Vec2, self._height_field.getSize())
+        sx, sy = height_field_size.x(), height_field_size.y()
+        position = cast(agx.Vec3, height_field_geometry.getPosition())
+        px, py = position.x(), position.y()
+        x0 = px + np.linspace(-sx / 2.0, sx / 2.0, rx, dtype=np.float64)
+        y0 = py + np.linspace(-sy / 2.0, sy / 2.0, ry, dtype=np.float64)
+
+        return RegularGridInterpolator(
+            (x0, y0),
+            self._terrain_heights,
+            bounds_error=self.cfg.bounds_error,
+            fill_value=self.cfg.fill_value,
+        )
+
+    def _refresh_terrain_heights(self) -> None:
+        self._terrain_heights = self._height_field_heights(self._height_field)
+        self._interpolator.values = self._terrain_heights
+
+    @staticmethod
+    def _height_field_heights(
+        height_field: agxCollide.HeightField,
     ) -> np.ndarray:
-        """
-        Shift, clip to cfg.height_range, then scale to (rng_low, rng_high)
-        """
-        shifted = heights - v_offset
-        lo, hi = self.cfg.height_range
-        clipped = np.clip(shifted, lo, hi)
-        return np.interp(clipped, (lo, hi), (rng_low, rng_high))
+        nx = height_field.getResolutionX()
+        ny = height_field.getResolutionY()
 
-    def get_height_from_point(self, point: np.ndarray) -> float:
-        """
-        Interpolate height at 2D point.
-        """
-        xy = point[..., :2]
-        height = self.interpolator(xy)
-        return float(height.squeeze())
+        vertices = height_field.getMeshData().getVertices()  # type: ignore
+        vertex_array = wrap_vector_as_numpy_array(vertices, np.float64)
 
-    def _setup_grid(self):
+        # AGX stores vertex (x, y) at x + y * resolutionX.
+        # Vec3 occupies four scalar columns because of alignment.
+        return vertex_array[:, 2].reshape(ny, nx).T.copy()
+
+    def _setup_grid(self) -> np.ndarray:
         half_x = self.cfg.size[0] / 2
         half_y = self.cfg.size[1] / 2
         nx, ny = self.cfg.shape
@@ -220,7 +290,7 @@ class HeightScanner(Sensor):
     def _debug_grid_name(self) -> str:
         return f"height_scanner_debug_grid_{self._instance_id}"
 
-    def debug_grid(
+    def _debug_grid(
         self,
         heights: np.ndarray,
         grid_points: np.ndarray,

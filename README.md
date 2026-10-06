@@ -14,7 +14,10 @@ Comes with [stable-baselines3](https://pypi.org/project/stable-baselines3/) and 
 
 AGXCave Version | Recommended AGX Version
 ----------------|------------------------
-0.1.13 -        | 2.42.1.0
+0.1.23 -        | 2.42.3.0
+0.1.18 - 0.1.22 | 2.42.2.0
+0.1.16 - 0.1.17 | 2.42.1.1
+0.1.13 - 0.1.15 | 2.42.1.0
 0.1.11 - 0.1.12 | 2.42.0.2
 0.1.2 - 0.1.10  | 2.41.3.2
 
@@ -23,4 +26,7 @@ AGXCave Version | Recommended AGX Version
 - [Getting started](docs/getting_started.md)
 - [Robotic arm tutorial](docs/tutorials/robotic_arm.md)
 - [Safe RL training guide](docs/safe_rl.md).
+- [Imitation Learning with LeRobot](docs/lerobot_ecosystem.md)
 - [Developer Guidelines](docs/developer_guidelines.md)
+- [Outline of AGXCave's high-level concepts and architecture](docs/architecture.md)
+- [Teleoperation documentation](docs/teleoperation.md)

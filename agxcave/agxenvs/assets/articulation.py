@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 import logging
-import os
 from typing import List, TYPE_CHECKING, Dict
 
 import agx
@@ -12,13 +11,14 @@ import agxVehicle
 import agxPowerLine
 import agxOpenPLX
 
-from agxPythonModules.utils.environment import simulation, root, application
+from agxPythonModules.utils.environment import simulation
 from agxcave.agxenvs.assets.asset_base import AssetBase
 from agxcave.agxenvs.relaxation_cfg import RelaxedBodyCfg
 from agxcave.agxenvs.relaxation import ResetRelaxationStatus, velocity_status_for_bodies
 from agxcave.agxenvs.control import JointInterface
-from agxcave.agxenvs.control.signals import OPENPLX_SIGNAL_BACKEND_ENV, QUEUE_BACKEND
+from agxcave.agxenvs.control.signals import QUEUE_BACKEND, get_openplx_signal_backend
 
+from agxcave.agxenvs.utils.openplx import get_agx_name
 from .kinematic_chain import KinematicChain
 
 if TYPE_CHECKING:
@@ -46,36 +46,40 @@ class Articulation(AssetBase):
     _materials: dict[str, agx.Material]
     _body_transforms: list
     _assembly_transform: agx.AffineMatrix4x4
-    _kinematic_chain: KinematicChain | None
+    _kinematic_chains: dict[str, KinematicChain]
 
     def __init__(self, cfg: ArticulationCfg):
         super().__init__(cfg)
+
+    @property
+    def model_name(self) -> str:
+        return self.cfg.plx_cfg.model_name
 
     def _initialize_impl(self):
         cfg = self.cfg
         self._register_asset_file_paths()  # Let's agx find textures in added path
 
         # Load OpenPLX scene
-        opt_params = agxOpenPLX.OptParams().withModelName(cfg.model_name)
-        if os.environ.get(OPENPLX_SIGNAL_BACKEND_ENV, "").lower() == QUEUE_BACKEND:
-            opt_params = opt_params.withSignalQueues()
-        self._openplx_result = application().loadOpenPlxFile(str(cfg.plx_cfg.model_path), root(), opt_params)
-        self._assembly = self._openplx_result.assembly().get()  # type: ignore
+        openplx_load = cfg.plx_cfg.class_type(cfg.plx_cfg)
+        self._openplx_result, self._assembly = openplx_load.load(
+            with_signal_queues=get_openplx_signal_backend() == QUEUE_BACKEND
+        )
 
         # Joint interface handles all the actuated joints and their signals
         self.joint_interface = JointInterface(self)
 
-        self._kinematic_chain = None
-        if cfg.kinematic_chain is not None:
-            self._kinematic_chain = KinematicChain(self, cfg.kinematic_chain)
+        self._kinematic_chains = {
+            name: KinematicChain(self, chain_cfg) for name, chain_cfg in cfg.kinematic_chains.items()
+        }
 
         # Cache constraints, bodies and transforms
         self._bodies = self._collect_bodies()
         self._constraints = self._collect_constraints()
 
-        self.ref_body = self._assembly.getRigidBody(f"{cfg.model_name}.{cfg.reference_body_name}")  # type: ignore
-        if self.ref_body is None:
-            raise RuntimeError(f"Reference body {cfg.model_name}.{cfg.reference_body_name!s} not found.")
+        ref_body = self._assembly.getRigidBody(get_agx_name(self._openplx_result, cfg.reference_body_name))
+        if ref_body is None:
+            raise RuntimeError(f"Reference body {self.model_name}.{cfg.reference_body_name!s} not found.")
+        self.ref_body = ref_body
 
         # class for transforming constrained bodies according to joint angles
         self._rr = agxModel.ReconfigureRequest()
@@ -112,27 +116,26 @@ class Articulation(AssetBase):
         return self._assembly
 
     @property
-    def kinematic_chain(self) -> KinematicChain:
-        if self._kinematic_chain is None:
-            raise RuntimeError("Articulation does not have a kinematic chain configured.")
-        return self._kinematic_chain
+    def kinematic_chains(self) -> dict[str, KinematicChain]:
+        """Named kinematic chains configured for this articulation."""
+        return self._kinematic_chains
 
     def get_rigid_body(self, name: str) -> agx.RigidBody:
         """
         Returns the rigid body with name relative to articulation
         throws if body cannot be found
         """
-        full_name = f"{self.cfg.model_name}.{name}"
-        body: agx.RigidBody | None = self._assembly.getRigidBody(full_name)  # type: ignore
+        full_name = get_agx_name(self._openplx_result, name)
+        body: agx.RigidBody | None = self._assembly.getRigidBody(full_name)
         if body is None:
-            raise RuntimeError(f"Rigid body {self.cfg.model_name}.{name!s} not found in assembly.")
+            raise RuntimeError(f"Rigid body {self.model_name}.{name!s} not found in assembly.")
         return body
 
     def get_observer_frame(self, name: str) -> agx.ObserverFrame:
-        full_name = f"{self.cfg.model_name}.{name}"
-        observer: agx.ObserverFrame | None = self._assembly.getObserverFrame(full_name)  # type: ignore
+        full_name = get_agx_name(self._openplx_result, name)
+        observer: agx.ObserverFrame | None = self._assembly.getObserverFrame(full_name)
         if observer is None:
-            raise RuntimeError(f"Observer frame {self.cfg.model_name}.{name!s} not found in assembly.")
+            raise RuntimeError(f"Observer frame {self.model_name}.{name!s} not found in assembly.")
         return observer
 
     def get_material(self, name: str) -> agx.Material:
@@ -148,6 +151,10 @@ class Articulation(AssetBase):
         self._assembly.setPosition(self._assembly_transform.getTranslate())
         self._assembly.setRotation(self._assembly_transform.getRotate())
         self.joint_interface.reset()
+
+    def close(self) -> None:
+        self.joint_interface.close()
+        super().close()
 
     def reset_relaxation_status(self) -> ResetRelaxationStatus:
         body_cfgs = self.cfg.relaxation.bodies or (RelaxedBodyCfg(body=self.cfg.reference_body_name),)

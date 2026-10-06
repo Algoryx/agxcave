@@ -35,3 +35,11 @@ class Sensor(ABC):
     @abstractmethod
     def data(self):
         raise NotImplementedError
+
+    def reset(self) -> None:
+        """Reset episode-specific sensor state."""
+        pass
+
+    def close(self) -> None:
+        """Release resources that are not automatically garbage collected, e.g. AGX StepEventListeners."""
+        pass

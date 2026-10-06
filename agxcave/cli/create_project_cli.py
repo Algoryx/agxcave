@@ -252,7 +252,7 @@ def _render_pyproject(spec: ProjectSpec) -> str:
         version = "0.1.0"
         description = "AGXCave project generated from the starter template"
         readme = "README.md"
-        requires-python = ">=3.10"
+        requires-python = ">=3.12"
         dependencies = [
           "{dependency}",
         ]
@@ -330,7 +330,7 @@ def _render_readme(spec: ProjectSpec) -> str:
         After implementing the environment config:
 
         ```bash
-        uv run agxcave random-agent {spec.env_id} --num_episodes 1 --headless
+        uv run agxcave random-agent {spec.env_id} --num-episodes 1 --headless
         ```
 
         {{training_section}}
@@ -357,7 +357,7 @@ def _render_training_readme_section(spec: ProjectSpec) -> str:
             After implementing the environment config and tuning the PPO settings:
 
             ```bash
-            uv run agxcave train {spec.env_id} --headless --num_envs 4 --device cpu
+            uv run agxcave train {spec.env_id} --headless --num-envs 4 --device cpu
             ```
             """
         ).strip()

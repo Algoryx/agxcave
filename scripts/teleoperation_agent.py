@@ -5,8 +5,10 @@ import importlib
 import logging
 import os
 import gymnasium as gym
-from agxcave.agxenvs.utils.parse_cfg import parse_env_cfg
 import agxcave.agxtasks  # noqa: F401
+from agxcave.agxenvs.utils.parse_cfg import parse_env_cfg
+from agxcave.agxrl.sb3.wrappers import optional_realtime_wrapper
+from agxcave.cli.argparse_helper import realtime_from_args  # noqa: F401
 
 
 logging.basicConfig(level=logging.INFO, force=True)
@@ -20,14 +22,14 @@ parser.add_argument(
     default="joystick",
     help="Teleoperation device type",
 )
-parser.add_argument("--num_episodes", type=int, default=3, help="Number of episodes")
+parser.add_argument("--num-episodes", type=int, default=3, help="Number of episodes")
 parser.add_argument(
-    "--show_transitions",
+    "--show-transitions",
     action="store_true",
     help="Overlay rewards, actions, and observations to screen",
 )
 parser.add_argument("--video", action="store_true", default=False, help="Record video during evaluation")
-parser.add_argument("--video_dir", type=str, default="teleoperation_runs/video", help="Directory to save videos")
+parser.add_argument("--video-dir", type=str, default="teleoperation_runs/video", help="Directory to save videos")
 parser.add_argument("agx_args", nargs=argparse.REMAINDER, help="Additional AGX arguments (e.g., -- --useShadows)")
 
 args = parser.parse_args()
@@ -63,6 +65,8 @@ cfg = teleop_module.create_env_cfg_with_teleoperation(cfg, args.device, args.sho
 logger.info(f"Teleoperation enabled: {args.device}")
 
 env = gym.make(args.task, cfg=cfg, agx_args=agx_args)
+real_time = realtime_from_args(args)
+env = optional_realtime_wrapper(env, real_time=real_time)
 
 # Run episodes
 for episode in range(args.num_episodes):

@@ -1,0 +1,1 @@
+from .cube_lift_env_cfg import GoFaCubeLiftEnvCfg

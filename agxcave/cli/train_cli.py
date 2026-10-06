@@ -1,25 +1,32 @@
 import argparse
+from enum import Enum
 import multiprocessing as mp
 import os
+from pathlib import Path
 import random
 import sys
 
 import numpy as np
 import torch
+import yaml
 from stable_baselines3 import PPO
 from stable_baselines3.common.callbacks import BaseCallback
 from stable_baselines3.common.vec_env import VecNormalize
 
-from agxcave.agxenvs.utils.hydra_utils import hydra_task_config
+from agxcave.agxenvs.utils.dict import replace_slices_with_strings
+from agxcave.agxenvs.utils.hydra_utils import convert_numpy_types_minimal, hydra_task_config
 from agxcave.agxrl.sb3 import (
     create_sb3_env,
+    expected_vec_normalize_path,
     get_wandb_callback,
+    normalize_obs_enabled,
     setup_logging_directory,
     setup_wandb_logging,
     Sb3VecEnvWrapper,
 )
 from agxcave.agxrl.sb3.callbacks import VideoEvalCallback, RewardBreakdownCallback
 from .argparse_helper import split_passthrough_args
+from .config_path_utils import serialize_config_path
 from .hydra_cli_utils import add_hydra_args, build_hydra_argv
 
 import agxcave.agxtasks  # noqa: F401 - task registration
@@ -36,6 +43,10 @@ class SimpleCheckpointCallback(BaseCallback):
         if self.num_timesteps - self.last_save >= self.save_freq:
             model_path = f"{self.save_path}/model_checkpoint_{self.num_timesteps}_steps"
             self.model.save(model_path)
+            if isinstance(self.model.env, VecNormalize):
+                vec_normalize_path = f"{self.save_path}/vec_normalize_{self.num_timesteps}_steps.pkl"
+                self.model.env.save(vec_normalize_path)
+                print(f"Saved VecNormalize stats: {vec_normalize_path}")
             self.last_save = self.num_timesteps
             print(f"Saved checkpoint: {model_path}.zip")
         return True
@@ -87,13 +98,58 @@ def _parse_policy_kwargs(policy_kwargs):
     raise TypeError(f"policy_kwargs must be a YAML mapping, got {type(policy_kwargs)}")
 
 
+def _yaml_safe_data(data):
+    if isinstance(data, Path):
+        return serialize_config_path(data)
+    if isinstance(data, dict):
+        return {str(key): _yaml_safe_data(value) for key, value in data.items()}
+    if isinstance(data, (list, tuple, set)):
+        return [_yaml_safe_data(value) for value in data]
+    if isinstance(data, np.ndarray):
+        return _yaml_safe_data(data.tolist())
+    if isinstance(data, np.generic):
+        return _yaml_safe_data(data.item())
+    if isinstance(data, Enum):
+        return data.name
+    if isinstance(data, type):
+        return f"{data.__module__}.{data.__qualname__}"
+    if data is None or isinstance(data, (str, int, float, bool)):
+        return data
+    if hasattr(data, "to_dict"):
+        return _yaml_safe_data(data.to_dict())
+    return str(data)
+
+
+def _cfg_to_yaml_data(cfg):
+    data = cfg if isinstance(cfg, dict) else cfg.to_dict()
+    data = replace_slices_with_strings(data)
+    data = convert_numpy_types_minimal(data)
+    return _yaml_safe_data(data)
+
+
+def _save_yaml(path: str, data):
+    with open(path, "w", encoding="utf-8") as handle:
+        yaml.safe_dump(data, handle, sort_keys=False)
+
+
+def _save_resolved_configs(log_dir: str, env_cfg, agent_cfg: dict):
+    _save_yaml(os.path.join(log_dir, "agent.yaml"), _cfg_to_yaml_data(agent_cfg))
+    _save_yaml(os.path.join(log_dir, "env.yaml"), _cfg_to_yaml_data(env_cfg))
+
+
 def configure_parser(parser: argparse.ArgumentParser | None = None) -> argparse.ArgumentParser:
     if parser is None:
         parser = argparse.ArgumentParser(description="Train an SB3 PPO agent on an AgxCave task.")
 
     parser.add_argument("task", type=str, help="Name of the task to train.")
-    parser.add_argument("--num_envs", type=int, default=None, help="Number of parallel environments.")
-    parser.add_argument("--device", type=str, default="cpu", choices=["cpu", "cuda"], help="Device to run training on.")
+    parser.add_argument("--num-envs", type=int, default=None, help="Number of parallel environments.")
+    parser.add_argument(
+        "--device",
+        type=str,
+        default=None,
+        choices=["cpu", "cuda"],
+        help="Device to run training on (defaults to the task configuration).",
+    )
     parser.add_argument("--headless", action="store_true", help="Run simulation in headless mode.")
     parser.add_argument(
         "--render-interval",
@@ -109,21 +165,15 @@ def configure_parser(parser: argparse.ArgumentParser | None = None) -> argparse.
         choices=["tensorboard", "wandb"],
         help="Logger to use for monitoring.",
     )
-    parser.add_argument(
-        "--normalize",
-        action=argparse.BooleanOptionalAction,
-        default=None,
-        help="Override VecNormalize usage. By default, follow the agent config.",
-    )
     parser.add_argument("--checkpoint", type=str, default=None, help="Restore weights from a checkpoint.")
-    parser.add_argument("--total_timesteps", type=int, default=None, help="Total number of timesteps to train.")
-    parser.add_argument("--save_freq", type=int, default=None, help="Save checkpoints every N steps.")
-    parser.add_argument("--video_freq", type=int, default=None, help="Record evaluation videos every N steps.")
-    parser.add_argument("--video_episodes", type=int, default=1, help="Number of episodes per video evaluation batch.")
-    parser.add_argument("--profile_envs", action="store_true", help="cProfile to profile all the environment processes")
+    parser.add_argument("--total-timesteps", type=int, default=None, help="Total number of timesteps to train.")
+    parser.add_argument("--save-freq", type=int, default=None, help="Save checkpoints every N steps.")
+    parser.add_argument("--video-freq", type=int, default=None, help="Record evaluation videos every N steps.")
+    parser.add_argument("--video-episodes", type=int, default=1, help="Number of episodes per video evaluation batch.")
+    parser.add_argument("--profile-envs", action="store_true", help="cProfile to profile all the environment processes")
     add_hydra_args(parser)
     parser.add_argument(
-        "--wandb_project_name",
+        "--wandb-project-name",
         default="AGXCave",
         help="The project name used with W&B logging. Defaults to AGXCave",
     )
@@ -144,18 +194,28 @@ def _run_sb3_training(env_cfg, agent_cfg, args_cli):
     env_cfg.sim.render_interval = args_cli.render_interval
 
     num_envs = args_cli.num_envs or agent_cfg["num_envs"]
-    device = args_cli.device if args_cli.device != "cpu" else agent_cfg["device"]
+    device = args_cli.device or agent_cfg["device"]
     save_freq = (args_cli.save_freq or agent_cfg.get("save_freq", 0)) * num_envs
     total_timesteps = args_cli.total_timesteps or agent_cfg.get(
         "total_timesteps",
         agent_cfg.get("max_iterations", 1000) * agent_cfg.get("n_steps", 2048) * num_envs,
     )
 
-    use_normalize = args_cli.normalize
-    if use_normalize is None:
-        use_normalize = agent_cfg.get("normalize_obs", True)
+    use_normalize = normalize_obs_enabled(agent_cfg)
+    run_agent_cfg = dict(agent_cfg)
+    run_agent_cfg.update(
+        {
+            "num_envs": num_envs,
+            "device": device,
+            "total_timesteps": total_timesteps,
+        }
+    )
 
     print(f"Training {args_cli.task} for {total_timesteps:,} timesteps with {num_envs} envs")
+    print(f"agent.normalize_obs: {use_normalize}")
+
+    log_dir = setup_logging_directory(agent_cfg["experiment_name"])
+    _save_resolved_configs(log_dir, env_cfg, run_agent_cfg)
 
     agx_args = list(args_cli.agx_args) if getattr(args_cli, "agx_args", None) else []
     env_fns = [
@@ -169,9 +229,22 @@ def _run_sb3_training(env_cfg, agent_cfg, args_cli):
         )
         for i in range(num_envs)
     ]
-    vec_env = Sb3VecEnvWrapper.create_vec_env(env_fns, agent_cfg, normalize_obs=use_normalize)
-
-    log_dir = setup_logging_directory(agent_cfg["experiment_name"])
+    resuming_normalized_checkpoint = bool(args_cli.checkpoint and use_normalize)
+    if resuming_normalized_checkpoint:
+        # First create the vector environment without normalization. Then load
+        # the checkpoint's VecNormalize state onto that raw environment. The
+        # saved statistics expect raw observations; wrapping first would
+        # normalize observations twice.
+        vec_env = Sb3VecEnvWrapper.create_vec_env(env_fns, agent_cfg, normalize_obs=False)
+        vec_normalize_path = expected_vec_normalize_path(args_cli.checkpoint)
+        if not os.path.isfile(vec_normalize_path):
+            raise FileNotFoundError(
+                f"agent.normalize_obs is true, but the expected VecNormalize file was not found: {vec_normalize_path}"
+            )
+        print(f"Loading VecNormalize from: {vec_normalize_path}")
+        vec_env = VecNormalize.load(vec_normalize_path, vec_env)
+    else:
+        vec_env = Sb3VecEnvWrapper.create_vec_env(env_fns, agent_cfg, normalize_obs=use_normalize)
 
     wandb_run = None
     if args_cli.logger == "wandb":
@@ -181,7 +254,7 @@ def _run_sb3_training(env_cfg, agent_cfg, args_cli):
             "num_envs": num_envs,
             "total_timesteps": total_timesteps,
             "device": device,
-            "agent": agent_cfg,
+            "agent": run_agent_cfg,
             "env": env_cfg.to_dict(),
             "log_dir": log_dir,
         }
@@ -199,38 +272,6 @@ def _run_sb3_training(env_cfg, agent_cfg, args_cli):
                 handle.write(f"id: {wandb_run.id}\n")
                 handle.write(f"name: {wandb_run.name}\n")
                 handle.write(f"url: {wandb_run.url}\n")
-
-    if args_cli.checkpoint and use_normalize:
-        checkpoint_dir = os.path.dirname(args_cli.checkpoint)
-
-        vec_normalize_paths = [
-            os.path.join(checkpoint_dir, "vec_normalize.pkl"),
-            os.path.join(checkpoint_dir, "model_vecnormalize.pkl"),
-        ]
-
-        checkpoint_name = os.path.basename(args_cli.checkpoint)
-        if "steps.zip" in checkpoint_name:
-            timesteps = checkpoint_name.split("_steps.zip")[0].split("_")[-1]
-            vec_normalize_paths.append(
-                os.path.join(
-                    checkpoint_dir,
-                    f"vec_normalize_{timesteps}_steps.pkl",
-                )
-            )
-
-        loaded = False
-        for vec_path in vec_normalize_paths:
-            if os.path.exists(vec_path):
-                print(f"Loading VecNormalize from: {vec_path}")
-                try:
-                    vec_env = VecNormalize.load(vec_path, vec_env)
-                    loaded = True
-                    break
-                except Exception as exc:
-                    print(f"Failed to load {vec_path}: {exc}")
-
-        if not loaded:
-            print("Warning: No VecNormalize file found, using fresh normalization")
 
     if args_cli.checkpoint:
         model = PPO.load(args_cli.checkpoint, env=vec_env, device=device)

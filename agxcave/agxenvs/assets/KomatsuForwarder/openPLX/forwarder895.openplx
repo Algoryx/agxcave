@@ -24,16 +24,16 @@ Forwarder895 is Forwarder895Basic:
             position: {0, 0, 0}
 
     # Front Tires
-    FrontTire_fr.CollisionCylinder_1.material: TireMaterial
-    RearTire_fr.CollisionCylinder_1.material: TireMaterial
-    FrontTire_fl.CollisionCylinder_1.material: TireMaterial
-    RearTire_fl.CollisionCylinder_1.material: TireMaterial
+    FrontTire_fr.CollisionCylinder.material: TireMaterial
+    RearTire_fr.CollisionCylinder.material: TireMaterial
+    FrontTire_fl.CollisionCylinder.material: TireMaterial
+    RearTire_fl.CollisionCylinder.material: TireMaterial
     
     # Rear tires
-    FrontTire_rr.CollisionCylinder_1.material: TireMaterial
-    RearTire_rr.CollisionCylinder_1.material: TireMaterial
-    FrontTire_rl.CollisionCylinder_1.material: TireMaterial
-    RearTire_rl.CollisionCylinder_1.material: TireMaterial
+    FrontTire_rr.CollisionCylinder.material: TireMaterial
+    RearTire_rr.CollisionCylinder.material: TireMaterial
+    FrontTire_rl.CollisionCylinder.material: TireMaterial
+    RearTire_rl.CollisionCylinder.material: TireMaterial
 
     FrontFrame:
         linear_velocity_world_output.enabled: true

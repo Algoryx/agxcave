@@ -2,12 +2,14 @@ import pytest
 
 pytest.importorskip("agx", reason="AGX Dynamics bindings are required for Franka event tests.")
 
+from agxcave.agxenvs.assets import BoxRigidBody, BoxRigidBodyCfg, RigidBodyCollection, RigidBodyCollectionCfg
+from agxcave.agxenvs.mdp import events as mdp_events
 from agxcave.agxenvs import ManagerBasedEnv
 from agxcave.agxenvs.managers import EventTermCfg
 from agxcave.agxenvs.managers.scene_entity_cfg import SceneEntityCfg
 from agxcave.agxenvs.sim import SimulationContext
-from agxcave.agxtasks.Franka import mdp
-from agxcave.agxtasks.Franka.lift.config.lift_cfg import FrankaCubeLiftEnvCfg
+from agxcave.agxtasks.manipulation.lift import mdp
+from agxcave.agxtasks.manipulation.lift.config.franka.joint_position_env_cfg import FrankaCubeLiftEnvCfg
 
 
 PANDA_JOINT4 = "panda_joint4"
@@ -76,3 +78,40 @@ def test_reset_joints_from_range_event_randomizes_panda_joint4_across_episodes(m
             env.close()
         else:
             _cleanup_simulation_context()
+
+
+def test_randomize_rigid_body_mass_sets_sampled_mass_for_single_body(application, monkeypatch):
+    asset = BoxRigidBody(BoxRigidBodyCfg(name="single_body", size=(0.1, 0.1, 0.1)))
+    env = type("Env", (), {"scene": type("Scene", (), {"assets": {"single_body": asset}})()})()
+
+    monkeypatch.setattr(mdp_events.random, "uniform", lambda low, high: 0.125)
+
+    mdp_events.randomize_rigid_body_mass(
+        env,
+        asset_cfg=SceneEntityCfg("single_body"),
+        mass_range=(0.1, 0.2),
+    )
+
+    assert asset.body.getMassProperties().getMass() == pytest.approx(0.125)
+
+
+def test_randomize_rigid_body_mass_sets_sampled_mass_for_each_collection_body(application, monkeypatch):
+    collection = RigidBodyCollection(
+        RigidBodyCollectionCfg(
+            rigid_bodies={
+                "first": BoxRigidBodyCfg(name="first", size=(0.1, 0.1, 0.1)),
+                "second": BoxRigidBodyCfg(name="second", size=(0.1, 0.1, 0.1)),
+            }
+        )
+    )
+    env = type("Env", (), {"scene": type("Scene", (), {"assets": {"collection": collection}})()})()
+    sampled_masses = iter((0.125, 0.175))
+    monkeypatch.setattr(mdp_events.random, "uniform", lambda low, high: next(sampled_masses))
+
+    mdp_events.randomize_rigid_body_mass(
+        env,
+        asset_cfg=SceneEntityCfg("collection"),
+        mass_range=(0.1, 0.2),
+    )
+
+    assert [body.getMassProperties().getMass() for body in collection.bodies.values()] == pytest.approx([0.125, 0.175])

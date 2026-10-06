@@ -10,3 +10,5 @@ from .height_scanner import HeightScanner
 from .height_scanner_cfg import HeightScannerCfg
 from .lidar import Lidar
 from .lidar_cfg import LidarCfg
+from .contact_sensor import ContactSensor
+from .contact_sensor_cfg import ContactSensorCfg

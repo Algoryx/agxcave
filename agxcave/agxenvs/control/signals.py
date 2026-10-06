@@ -1,6 +1,9 @@
-from typing import Dict, Any
 import logging
 import os
+from typing import Any, Dict, Tuple
+
+import agx
+import agxOpenPLX
 from openplx.Physics.Signals import (
     RealInputSignal,
     Vec3InputSignal,
@@ -9,11 +12,10 @@ from openplx.Physics.Signals import (
     IntInputSignal,
 )
 import openplx
-import agxOpenPLX
-import agx
-import agxSDK
 from agxPythonModules.openplx.control import PyControlInterface
 from agxPythonModules.utils.environment import simulation
+
+from agxcave.agxenvs.utils.deallocatable_step_event_listener import DeallocateableStepEventListener
 
 logger = logging.getLogger(__name__)
 
@@ -22,7 +24,20 @@ QUEUE_BACKEND = "queue"
 CONTROL_BACKEND = "control"
 
 
-class Signals(agxSDK.StepEventListener):
+def get_openplx_signal_backend() -> str:
+    """Return the configured OpenPLX signal backend."""
+    backend = os.environ.get(OPENPLX_SIGNAL_BACKEND_ENV, CONTROL_BACKEND).lower()
+    if backend not in (QUEUE_BACKEND, CONTROL_BACKEND):
+        raise ValueError(
+            f"Unsupported {OPENPLX_SIGNAL_BACKEND_ENV}={backend!r}. Expected {CONTROL_BACKEND!r} or {QUEUE_BACKEND!r}."
+        )
+    return backend
+
+
+class Signals(DeallocateableStepEventListener):
+    # TODO We will remove this when signal.is_x is available for these types.
+    _EXTRACTORS: Tuple[str, ...] = ("as_real", "as_int", "as_bool", "as_vec2", "as_vec3")
+
     def __init__(self, plx_load_result: agxOpenPLX.LoadResult, signal_interface: str):
         super().__init__()
         simulation().add(self)
@@ -31,7 +46,7 @@ class Signals(agxSDK.StepEventListener):
         self.interface = self._scene.getObject(signal_interface)
         if self.interface is None:
             raise RuntimeError(f"Could not find OpenPLX signal interface {signal_interface!r}.")
-        self._backend = os.environ.get(OPENPLX_SIGNAL_BACKEND_ENV, CONTROL_BACKEND).lower()
+        self._backend = get_openplx_signal_backend()
         if self._backend == QUEUE_BACKEND:
             self._inq = plx_load_result.getInputSignalQueue()
             self._outq = plx_load_result.getOutputSignalQueue()
@@ -43,11 +58,6 @@ class Signals(agxSDK.StepEventListener):
                 plx_load_result,
                 self.interface,
                 collapse_single_field_controls=True,
-            )
-        else:
-            raise ValueError(
-                f"Unsupported {OPENPLX_SIGNAL_BACKEND_ENV}={self._backend!r}. "
-                f"Expected {CONTROL_BACKEND!r} or {QUEUE_BACKEND!r}."
             )
         self.inputs = self.interface.getInputs()
         self.outputs = self.interface.getOutputs()
@@ -73,7 +83,7 @@ class Signals(agxSDK.StepEventListener):
         output_values = self._outq.getSignalsForInterface(self.interface)
 
         for key, signal in output_values.items():
-            for method in ("as_real", "as_int", "as_bool", "as_vec2", "as_vec3"):
+            for method in self._EXTRACTORS:
                 try:
                     extractor = getattr(signal, method)
                     self.output_values[key] = extractor()

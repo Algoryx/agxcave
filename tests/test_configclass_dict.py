@@ -1,3 +1,5 @@
+from dataclasses import fields
+
 import pytest
 
 pytest.importorskip("agx")
@@ -20,6 +22,19 @@ class ExampleCfg:
     mapping: dict[str, float] = {"left": 1.0}
     nested: NestedCfg = NestedCfg()
     bounds: tuple[float, float] | dict[str, tuple[float, float]] = (-2.0, 2.0)
+
+
+def test_configclass_preserves_lazily_stored_annotations():
+    assert ExampleCfg.__annotations__["count"] is int
+    assert [item.name for item in fields(ExampleCfg)] == [
+        "count",
+        "ratio",
+        "name",
+        "pair",
+        "mapping",
+        "nested",
+        "bounds",
+    ]
 
 
 def test_from_dict_updates_scalar_fields_and_converts_list_to_tuple():

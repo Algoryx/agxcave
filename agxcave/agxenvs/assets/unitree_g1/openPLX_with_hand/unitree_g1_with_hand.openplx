@@ -1,0 +1,219 @@
+# Unitree G1 with Unitree's articulated 7-DoF hands (43 actuated DoFs total).
+# This is deliberately a separate OpenPLX model from unitree_g1.openplx: the
+# two URDFs have different body and joint topologies and must remain selectable
+# as independent AGXCave assets.
+
+import @"../resources/urdf/g1_29dof_with_hand_rev_1_0.urdf" as humanoid.UnitreeG1WithHand:
+    .package_path: ["meshes", @"../resources/meshes"]
+
+const FootMaterial is Physics.Geometries.Material:
+    unique_name: "UnitreeG1WithHand.FootMaterial"
+const FloorMaterial is Physics.Geometries.Material
+
+FootFloorModel is Physics.Interactions.SurfaceContact.Model:
+    material_1: FootMaterial
+    material_2: FloorMaterial
+    tangential_restitution: 0.0
+    normal_restitution: 0.0
+    friction becomes Physics.Interactions.Dissipation.DryScaleBoxFriction:
+        coefficient: 0.6
+
+
+# Ground for standalone OpenPLX inspection. AGXCave debug scenes create their
+# own ground, so this object remains inactive in the scene below.
+GroundPlane is Physics3D.Bodies.RigidBody:
+    geometry is Physics3D.Geometries.Box:
+        size:
+            x: 20
+            y: 20
+            z: 0.05
+        material: FloorMaterial
+    is_dynamic: false
+    kinematics.local_transform.position.z: -0.787
+
+
+UnitreeG1WithHandTool is humanoid.UnitreeG1WithHand:
+    surface_contact_model is FootFloorModel
+    reference_body: pelvis
+
+    left_ankle_roll_link.contact_geometry.material: FootMaterial
+    right_ankle_roll_link.contact_geometry.material: FootMaterial
+    collision_group is Simulation.CollisionGroup:
+        systems: [this]
+
+    # Keep the same no-self-collision policy as the 29-DoF baseline. External
+    # object contacts, including palm/finger contacts, remain enabled.
+    disable_collisions is Simulation.DisableCollisionPair:
+        group1: collision_group
+        group2: collision_group
+
+
+trait G1WithHandInitialJointStates:
+    left_hip_pitch_joint.initial_angle: -0.1
+    left_hip_roll_joint.initial_angle: 0.0
+    left_hip_yaw_joint.initial_angle: 0.0
+    left_knee_joint.initial_angle: 0.3
+    left_ankle_pitch_joint.initial_angle: -0.2
+    left_ankle_roll_joint.initial_angle: 0.0
+
+    right_hip_pitch_joint.initial_angle: -0.1
+    right_hip_roll_joint.initial_angle: 0.0
+    right_hip_yaw_joint.initial_angle: 0.0
+    right_knee_joint.initial_angle: 0.3
+    right_ankle_pitch_joint.initial_angle: -0.2
+    right_ankle_roll_joint.initial_angle: 0.0
+
+    waist_yaw_joint.initial_angle: 0.0
+    waist_roll_joint.initial_angle: 0.0
+    waist_pitch_joint.initial_angle: 0.0
+
+    left_shoulder_pitch_joint.initial_angle: 0.0
+    left_shoulder_roll_joint.initial_angle: 0.0
+    left_shoulder_yaw_joint.initial_angle: 0.0
+    left_elbow_joint.initial_angle: 1.2
+    left_wrist_roll_joint.initial_angle: 0.0
+    left_wrist_pitch_joint.initial_angle: 0.0
+    left_wrist_yaw_joint.initial_angle: 0.0
+
+    right_shoulder_pitch_joint.initial_angle: 0.0
+    right_shoulder_roll_joint.initial_angle: 0.0
+    right_shoulder_yaw_joint.initial_angle: 0.0
+    right_elbow_joint.initial_angle: 1.2
+    right_wrist_roll_joint.initial_angle: 0.0
+    right_wrist_pitch_joint.initial_angle: 0.0
+    right_wrist_yaw_joint.initial_angle: 0.0
+
+    # Unitree's 7-DoF hand: thumb has three joints, middle and index fingers
+    # have two joints each. Start every finger open at zero angle.
+    left_hand_thumb_0_joint.initial_angle: 0.0
+    left_hand_thumb_1_joint.initial_angle: 0.0
+    left_hand_thumb_2_joint.initial_angle: 0.0
+    left_hand_middle_0_joint.initial_angle: 0.0
+    left_hand_middle_1_joint.initial_angle: 0.0
+    left_hand_index_0_joint.initial_angle: 0.0
+    left_hand_index_1_joint.initial_angle: 0.0
+
+    right_hand_thumb_0_joint.initial_angle: 0.0
+    right_hand_thumb_1_joint.initial_angle: 0.0
+    right_hand_thumb_2_joint.initial_angle: 0.0
+    right_hand_middle_0_joint.initial_angle: 0.0
+    right_hand_middle_1_joint.initial_angle: 0.0
+    right_hand_index_0_joint.initial_angle: 0.0
+    right_hand_index_1_joint.initial_angle: 0.0
+
+
+# Position control is the only mode needed for the first import and collision
+# audit. Torque/velocity modes and the AGXCave signal interface will be added
+# after this model's generated names are verified.
+trait G1WithHandPositionControl is G1WithHandInitialJointStates:
+    left_hip_pitch_joint_actuator becomes Physics3D.Interactions.TorsionSpring
+    left_hip_roll_joint_actuator becomes Physics3D.Interactions.TorsionSpring
+    left_hip_yaw_joint_actuator becomes Physics3D.Interactions.TorsionSpring
+    left_knee_joint_actuator becomes Physics3D.Interactions.TorsionSpring
+    left_ankle_pitch_joint_actuator becomes Physics3D.Interactions.TorsionSpring
+    left_ankle_roll_joint_actuator becomes Physics3D.Interactions.TorsionSpring
+
+    right_hip_pitch_joint_actuator becomes Physics3D.Interactions.TorsionSpring
+    right_hip_roll_joint_actuator becomes Physics3D.Interactions.TorsionSpring
+    right_hip_yaw_joint_actuator becomes Physics3D.Interactions.TorsionSpring
+    right_knee_joint_actuator becomes Physics3D.Interactions.TorsionSpring
+    right_ankle_pitch_joint_actuator becomes Physics3D.Interactions.TorsionSpring
+    right_ankle_roll_joint_actuator becomes Physics3D.Interactions.TorsionSpring
+
+    waist_yaw_joint_actuator becomes Physics3D.Interactions.TorsionSpring
+    waist_roll_joint_actuator becomes Physics3D.Interactions.TorsionSpring
+    waist_pitch_joint_actuator becomes Physics3D.Interactions.TorsionSpring
+
+    left_shoulder_pitch_joint_actuator becomes Physics3D.Interactions.TorsionSpring
+    left_shoulder_roll_joint_actuator becomes Physics3D.Interactions.TorsionSpring
+    left_shoulder_yaw_joint_actuator becomes Physics3D.Interactions.TorsionSpring
+    left_elbow_joint_actuator becomes Physics3D.Interactions.TorsionSpring
+    left_wrist_roll_joint_actuator becomes Physics3D.Interactions.TorsionSpring
+    left_wrist_pitch_joint_actuator becomes Physics3D.Interactions.TorsionSpring
+    left_wrist_yaw_joint_actuator becomes Physics3D.Interactions.TorsionSpring
+
+    right_shoulder_pitch_joint_actuator becomes Physics3D.Interactions.TorsionSpring
+    right_shoulder_roll_joint_actuator becomes Physics3D.Interactions.TorsionSpring
+    right_shoulder_yaw_joint_actuator becomes Physics3D.Interactions.TorsionSpring
+    right_elbow_joint_actuator becomes Physics3D.Interactions.TorsionSpring
+    right_wrist_roll_joint_actuator becomes Physics3D.Interactions.TorsionSpring
+    right_wrist_pitch_joint_actuator becomes Physics3D.Interactions.TorsionSpring
+    right_wrist_yaw_joint_actuator becomes Physics3D.Interactions.TorsionSpring
+
+    left_hand_thumb_0_joint_actuator becomes Physics3D.Interactions.TorsionSpring
+    left_hand_thumb_1_joint_actuator becomes Physics3D.Interactions.TorsionSpring
+    left_hand_thumb_2_joint_actuator becomes Physics3D.Interactions.TorsionSpring
+    left_hand_middle_0_joint_actuator becomes Physics3D.Interactions.TorsionSpring
+    left_hand_middle_1_joint_actuator becomes Physics3D.Interactions.TorsionSpring
+    left_hand_index_0_joint_actuator becomes Physics3D.Interactions.TorsionSpring
+    left_hand_index_1_joint_actuator becomes Physics3D.Interactions.TorsionSpring
+
+    right_hand_thumb_0_joint_actuator becomes Physics3D.Interactions.TorsionSpring
+    right_hand_thumb_1_joint_actuator becomes Physics3D.Interactions.TorsionSpring
+    right_hand_thumb_2_joint_actuator becomes Physics3D.Interactions.TorsionSpring
+    right_hand_middle_0_joint_actuator becomes Physics3D.Interactions.TorsionSpring
+    right_hand_middle_1_joint_actuator becomes Physics3D.Interactions.TorsionSpring
+    right_hand_index_0_joint_actuator becomes Physics3D.Interactions.TorsionSpring
+    right_hand_index_1_joint_actuator becomes Physics3D.Interactions.TorsionSpring
+
+trait G1WithHandPositionSignalInterfaceTrait:
+    # The Python controller layer drives the OpenPLX torsion-spring actuator
+    # targets through this direct model interface. Output signals can be added
+    # later alongside an RL task; the import smoke test needs inputs only.
+    rl_interface is Physics.Signals.SignalInterface:
+        enable: true
+
+        cmd_left_hip_pitch_angle is Physics.Signals.Input: left_hip_pitch_joint_actuator.target_angle_input
+        cmd_left_hip_roll_angle is Physics.Signals.Input: left_hip_roll_joint_actuator.target_angle_input
+        cmd_left_hip_yaw_angle is Physics.Signals.Input: left_hip_yaw_joint_actuator.target_angle_input
+        cmd_left_knee_angle is Physics.Signals.Input: left_knee_joint_actuator.target_angle_input
+        cmd_left_ankle_pitch_angle is Physics.Signals.Input: left_ankle_pitch_joint_actuator.target_angle_input
+        cmd_left_ankle_roll_angle is Physics.Signals.Input: left_ankle_roll_joint_actuator.target_angle_input
+
+        cmd_right_hip_pitch_angle is Physics.Signals.Input: right_hip_pitch_joint_actuator.target_angle_input
+        cmd_right_hip_roll_angle is Physics.Signals.Input: right_hip_roll_joint_actuator.target_angle_input
+        cmd_right_hip_yaw_angle is Physics.Signals.Input: right_hip_yaw_joint_actuator.target_angle_input
+        cmd_right_knee_angle is Physics.Signals.Input: right_knee_joint_actuator.target_angle_input
+        cmd_right_ankle_pitch_angle is Physics.Signals.Input: right_ankle_pitch_joint_actuator.target_angle_input
+        cmd_right_ankle_roll_angle is Physics.Signals.Input: right_ankle_roll_joint_actuator.target_angle_input
+
+        cmd_waist_yaw_angle is Physics.Signals.Input: waist_yaw_joint_actuator.target_angle_input
+        cmd_waist_roll_angle is Physics.Signals.Input: waist_roll_joint_actuator.target_angle_input
+        cmd_waist_pitch_angle is Physics.Signals.Input: waist_pitch_joint_actuator.target_angle_input
+
+        cmd_left_shoulder_pitch_angle is Physics.Signals.Input: left_shoulder_pitch_joint_actuator.target_angle_input
+        cmd_left_shoulder_roll_angle is Physics.Signals.Input: left_shoulder_roll_joint_actuator.target_angle_input
+        cmd_left_shoulder_yaw_angle is Physics.Signals.Input: left_shoulder_yaw_joint_actuator.target_angle_input
+        cmd_left_elbow_angle is Physics.Signals.Input: left_elbow_joint_actuator.target_angle_input
+        cmd_left_wrist_roll_angle is Physics.Signals.Input: left_wrist_roll_joint_actuator.target_angle_input
+        cmd_left_wrist_pitch_angle is Physics.Signals.Input: left_wrist_pitch_joint_actuator.target_angle_input
+        cmd_left_wrist_yaw_angle is Physics.Signals.Input: left_wrist_yaw_joint_actuator.target_angle_input
+
+        cmd_right_shoulder_pitch_angle is Physics.Signals.Input: right_shoulder_pitch_joint_actuator.target_angle_input
+        cmd_right_shoulder_roll_angle is Physics.Signals.Input: right_shoulder_roll_joint_actuator.target_angle_input
+        cmd_right_shoulder_yaw_angle is Physics.Signals.Input: right_shoulder_yaw_joint_actuator.target_angle_input
+        cmd_right_elbow_angle is Physics.Signals.Input: right_elbow_joint_actuator.target_angle_input
+        cmd_right_wrist_roll_angle is Physics.Signals.Input: right_wrist_roll_joint_actuator.target_angle_input
+        cmd_right_wrist_pitch_angle is Physics.Signals.Input: right_wrist_pitch_joint_actuator.target_angle_input
+        cmd_right_wrist_yaw_angle is Physics.Signals.Input: right_wrist_yaw_joint_actuator.target_angle_input
+
+        cmd_left_hand_thumb_0_angle is Physics.Signals.Input: left_hand_thumb_0_joint_actuator.target_angle_input
+        cmd_left_hand_thumb_1_angle is Physics.Signals.Input: left_hand_thumb_1_joint_actuator.target_angle_input
+        cmd_left_hand_thumb_2_angle is Physics.Signals.Input: left_hand_thumb_2_joint_actuator.target_angle_input
+        cmd_left_hand_middle_0_angle is Physics.Signals.Input: left_hand_middle_0_joint_actuator.target_angle_input
+        cmd_left_hand_middle_1_angle is Physics.Signals.Input: left_hand_middle_1_joint_actuator.target_angle_input
+        cmd_left_hand_index_0_angle is Physics.Signals.Input: left_hand_index_0_joint_actuator.target_angle_input
+        cmd_left_hand_index_1_angle is Physics.Signals.Input: left_hand_index_1_joint_actuator.target_angle_input
+
+        cmd_right_hand_thumb_0_angle is Physics.Signals.Input: right_hand_thumb_0_joint_actuator.target_angle_input
+        cmd_right_hand_thumb_1_angle is Physics.Signals.Input: right_hand_thumb_1_joint_actuator.target_angle_input
+        cmd_right_hand_thumb_2_angle is Physics.Signals.Input: right_hand_thumb_2_joint_actuator.target_angle_input
+        cmd_right_hand_middle_0_angle is Physics.Signals.Input: right_hand_middle_0_joint_actuator.target_angle_input
+        cmd_right_hand_middle_1_angle is Physics.Signals.Input: right_hand_middle_1_joint_actuator.target_angle_input
+        cmd_right_hand_index_0_angle is Physics.Signals.Input: right_hand_index_0_joint_actuator.target_angle_input
+        cmd_right_hand_index_1_angle is Physics.Signals.Input: right_hand_index_1_joint_actuator.target_angle_input
+
+
+UnitreeG1WithHandToolPositionControl is UnitreeG1WithHandTool:
+    with G1WithHandPositionControl
+    with G1WithHandPositionSignalInterfaceTrait

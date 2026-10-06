@@ -1,0 +1,206 @@
+<?xml version="1.0" encoding="utf-8"?>
+<COLLADA version="1.4.1" xmlns="http://www.collada.org/2005/11/COLLADASchema">
+  <asset>
+    <contributor>
+      <authoring_tool>Mxperf mxperf_write_urdf_package</authoring_tool>
+    </contributor>
+    <created>2026-09-04T15:26:33Z</created>
+    <modified>2026-09-04T15:26:33Z</modified>
+    <unit meter="1" name="meter" />
+    <up_axis>Z_UP</up_axis>
+  </asset>
+  <library_effects>
+    <effect id="collision_effect">
+      <profile_COMMON>
+        <technique sid="COMMON">
+          <phong>
+            <emission>
+              <color>0 0 0 1</color>
+            </emission>
+            <ambient>
+              <color>0.5019608 0.5019608 0.5019608 1</color>
+            </ambient>
+            <diffuse>
+              <color>0.5019608 0.5019608 0.5019608 1</color>
+            </diffuse>
+            <specular>
+              <color>0.7490196 0.7490196 0.7490196 1</color>
+            </specular>
+          </phong>
+        </technique>
+      </profile_COMMON>
+    </effect>
+  </library_effects>
+  <library_materials>
+    <material id="collision_material">
+      <instance_effect url="#collision_effect" />
+    </material>
+  </library_materials>
+  <library_geometries>
+    <geometry id="hull_0" name="hull_0">
+      <mesh>
+        <source id="hull_0_positions">
+          <float_array id="hull_0_positions_array" count="111">0.001017 0 -0.065853 0.010265 0.105675 -0.064207 0 -0.085 -0.063464 -0.025959 -0.085 -0.062688 -0.021383 0.104678 -0.060136 0.031214 0 -0.059667 0.029922 -0.085 -0.058725 0.035435 0.104288 -0.052722 -0.049031 0.046662 -0.045318 -0.049831 0.104849 -0.042226 0.057927 9e-05 -0.034183 -0.058403 -0.085 -0.030243 0.058725 -0.085 -0.029922 0.059031 0.105094 -0.028782 -0.063297 0 -0.018196 -0.064376 0.104165 -0.009362 0.063464 -0.085 0 0.002431 0.113885 0.002996 0.062601 0.10449 0.004128 -0.065656 -0.085 0.009213 -0.060444 0.105156 0.020468 -0.062794 0 0.023869 0.058725 -0.085 0.029922 0.052622 0.104579 0.032518 -0.051343 -0.085 0.037303 -0.049734 0.103131 0.038178 0.078823 -0.000482 0.044076 0.031784 0.105123 0.052926 -0.03427 0.105122 0.053463 -0.029922 -0.085 0.058725 0.029922 -0.085 0.058725 0 -0.085 0.063464 -0.023186 -0.073133 0.064388 0.077038 0.033451 0.064388 0.077038 -0.033451 0.064388 -0.001614 0.104403 0.065019 -0.0325 0.005633 0.06529</float_array>
+          <technique_common>
+            <accessor count="37" source="#hull_0_positions_array" stride="3">
+              <param name="X" type="float" />
+              <param name="Y" type="float" />
+              <param name="Z" type="float" />
+            </accessor>
+          </technique_common>
+        </source>
+        <source id="hull_0_normals">
+          <float_array id="hull_0_normals_array" count="210">0 -1 0 0.00823431 0 0.999966 0.00818776 0.000183292 0.999966 0 -1 0 -0 -1 0 0.0918414 0.989657 -0.110197 -0.0686836 0.990569 -0.118554 -0.0474963 0.990818 -0.126582 -0.136637 0.989818 -0.0398718 0.572759 -0.586425 0.572759 0.898846 -0.4145 0.142358 0 -1 0 -0 -1 -0 0.853576 0.426839 0.298691 0.153141 0.986901 0.0507348 0.154246 0.988032 0.0014012 0.617079 0.488309 0.617064 0.313705 0.339864 0.886613 0.0341856 0.987602 0.153213 0.124027 0.987194 0.100325 -0.329663 0.105662 0.938167 -0.705817 0.0712282 0.704804 -0.0309926 0.98834 0.149075 0.996161 0 0.0875417 0.982989 -0.0974442 -0.155684 0.9864 -0.121562 -0.110626 0.988191 0.113562 -0.102874 0.988055 0.112689 -0.105114 0.125457 0.979656 -0.156637 -0.112337 0.989574 0.0901334 -0.141382 0.989853 -0.0142484 -0.476718 0.793165 0.378984 -0.705331 -0.071151 0.705298 0 -1 -0 0.151705 -0.243887 0.957865 0 -1 -0 -0.991193 0.0263482 0.129777 -0.99496 0.0164455 0.0989158 -0.80609 -0.0150937 0.591601 -0.808329 0.0207293 0.588367 -0.889964 -0.0482238 0.453473 -0.853323 0.0358926 0.520145 -0.146103 -0.357288 0.922496 -0.560171 -0.0756862 0.824912 0.0173627 -0.0438527 0.998887 0.004331 -0.0109387 0.999931 -0.128364 0.0266752 -0.991368 -0.170309 0.0173645 -0.985238 0.416716 0.0436007 -0.90799 0.200687 -0.00230367 -0.979653 0.200668 -0.013906 -0.979561 0 -1 0 0 -1 0 0 -1 0 0.15636 -0.0296185 -0.987256 -0.0298685 -0.0277252 -0.999169 0.966138 -0.00385885 -0.257997 0.966153 0.00310996 -0.257951 0.690181 -0.0185077 -0.7234 0.706814 -0.028766 -0.706814 0.690089 0.0202462 -0.723441 0.711431 0.0286371 -0.702172 -0.891985 0.0117505 -0.451913 -0.706786 -0.0306123 -0.706764 -0.532238 0.0376252 -0.845758 -0.510722 0.0238841 -0.859414 -0.983048 -0.0309887 -0.180709 -0.995647 -0.00241182 -0.0931714 -0.893831 0.0120655 -0.448242 -0.914352 0.0248045 -0.404159</float_array>
+          <technique_common>
+            <accessor count="70" source="#hull_0_normals_array" stride="3">
+              <param name="X" type="float" />
+              <param name="Y" type="float" />
+              <param name="Z" type="float" />
+            </accessor>
+          </technique_common>
+        </source>
+        <vertices id="hull_0_vertices">
+          <input semantic="POSITION" source="#hull_0_positions" />
+        </vertices>
+        <triangles count="70" material="hull_0_material">
+          <input semantic="VERTEX" source="#hull_0_vertices" offset="0" />
+          <input semantic="NORMAL" source="#hull_0_normals" offset="1" />
+          <p>11 0 29 0 19 0 36 1 34 1 33 1 36 2 33 2 35 2 12 3 30 3 29 3 12 4 29 4 11 4 17 5 13 5 1 5 17 6 4 6 9 6 17 7 1 7 4 7 17 8 9 8 15 8 22 9 34 9 30 9 22 10 16 10 34 10 22 11 12 11 16 11 22 12 30 12 12 12 18 13 23 13 33 13 18 14 17 14 23 14 18 15 13 15 17 15 27 16 33 16 23 16 27 17 35 17 33 17 27 18 17 18 35 18 27 19 23 19 17 19 28 20 36 20 35 20 28 21 25 21 36 21 28 22 35 22 17 22 26 23 33 23 34 23 26 24 16 24 12 24 26 25 34 25 16 25 26 26 18 26 33 26 26 27 13 27 18 27 7 28 1 28 13 28 20 29 28 29 17 29 20 30 17 30 15 30 20 31 25 31 28 31 24 32 29 32 36 32 24 33 19 33 29 33 31 34 30 34 34 34 31 35 29 35 30 35 21 36 20 36 15 36 21 37 15 37 19 37 21 38 24 38 36 38 21 39 36 39 25 39 21 40 19 40 24 40 21 41 25 41 20 41 32 42 29 42 31 42 32 43 36 43 29 43 32 44 31 44 34 44 32 45 34 45 36 45 0 46 4 46 1 46 0 47 3 47 4 47 5 48 1 48 7 48 5 49 0 49 1 49 5 50 6 50 0 50 2 51 12 51 11 51 2 52 11 52 3 52 2 53 6 53 12 53 2 54 0 54 6 54 2 55 3 55 0 55 10 56 26 56 12 56 10 57 13 57 26 57 10 58 6 58 5 58 10 59 12 59 6 59 10 60 5 60 7 60 10 61 7 61 13 61 8 62 11 62 9 62 8 63 3 63 11 63 8 64 9 64 4 64 8 65 4 65 3 65 14 66 11 66 19 66 14 67 19 67 15 67 14 68 9 68 11 68 14 69 15 69 9 69</p>
+        </triangles>
+      </mesh>
+    </geometry>
+    <geometry id="hull_1" name="hull_1">
+      <mesh>
+        <source id="hull_1_positions">
+          <float_array id="hull_1_positions_array" count="57">0.077188 -0.033866 0.064388 0.096 -0.029786 0.064388 0.096 0.029786 0.064388 0.077188 0.033686 0.064688 0.077188 0.052117 0.087807 0.077188 -0.052117 0.088308 0.096 -0.051755 0.091842 0.096 0.051755 0.091842 0.077188 -0.052117 0.120949 0.077188 0.052117 0.121809 0.096 0.051755 0.128158 0.096 -0.051755 0.128158 0.077188 -0.041371 0.143361 0.077188 0.041371 0.143361 0.096 -0.028859 0.156771 0.077188 0.019352 0.158621 0.096 0.026387 0.15986 0.077188 -0.012515 0.16336 0.096 -0.006374 0.164731</float_array>
+          <technique_common>
+            <accessor count="19" source="#hull_1_positions_array" stride="3">
+              <param name="X" type="float" />
+              <param name="Y" type="float" />
+              <param name="Z" type="float" />
+            </accessor>
+          </technique_common>
+        </source>
+        <source id="hull_1_normals">
+          <float_array id="hull_1_normals_array" count="102">-0.0150247 0.00444048 -0.999877 -1 0 0 -1 -0 0 0.166963 -0.769829 -0.616026 -0 0 -1 -1 0 0 0.128186 -0.788452 -0.60159 0.0737349 -0.778669 0.623087 1 -0 0 0.0192395 -0.999815 0 -0.119296 0.146044 0.982059 -1 0 -0 -0.202724 -0.557801 0.804836 -1 -0 -0 0.0192395 0.999815 0 1 0 -0 0.0192395 0.999815 -0 0.147135 0.773417 -0.616586 0.150182 0.771933 -0.617709 1 0 0 1 0 0 1 0 0 1 0 0 1 0 0 0.0402059 -0.333449 0.94191 -0.119238 0.146017 0.98207 -1 -0 -0 -1 0 0 -0.132205 0.88707 0.4423 0.0737386 0.778666 0.62309 -0.258097 0.550316 0.794064 -0.146724 -0.891949 0.427667 0.0192395 -0.999815 0 -1 0 0</float_array>
+          <technique_common>
+            <accessor count="34" source="#hull_1_normals_array" stride="3">
+              <param name="X" type="float" />
+              <param name="Y" type="float" />
+              <param name="Z" type="float" />
+            </accessor>
+          </technique_common>
+        </source>
+        <vertices id="hull_1_vertices">
+          <input semantic="POSITION" source="#hull_1_positions" />
+        </vertices>
+        <triangles count="34" material="hull_1_material">
+          <input semantic="VERTEX" source="#hull_1_vertices" offset="0" />
+          <input semantic="NORMAL" source="#hull_1_normals" offset="1" />
+          <p>3 0 2 0 0 0 3 1 12 1 4 1 3 2 0 2 12 2 1 3 6 3 0 3 1 4 0 4 2 4 5 5 12 5 0 5 5 6 0 6 6 6 11 7 14 7 12 7 11 8 6 8 14 8 11 9 5 9 6 9 17 10 16 10 15 10 17 11 15 11 12 11 17 12 12 12 14 12 9 13 4 13 12 13 9 14 10 14 4 14 7 15 10 15 2 15 7 16 4 16 10 16 7 17 3 17 4 17 7 18 2 18 3 18 18 19 2 19 10 19 18 20 10 20 16 20 18 21 6 21 1 21 18 22 14 22 6 22 18 23 1 23 2 23 18 24 17 24 14 24 18 25 16 25 17 25 13 26 9 26 12 26 13 27 12 27 15 27 13 28 10 28 9 28 13 29 16 29 10 29 13 30 15 30 16 30 8 31 11 31 12 31 8 32 5 32 11 32 8 33 12 33 5 33</p>
+        </triangles>
+      </mesh>
+    </geometry>
+    <geometry id="hull_2" name="hull_2">
+      <mesh>
+        <source id="hull_2_positions">
+          <float_array id="hull_2_positions_array" count="75">0.077038 -0.033451 0.064388 -0.029145 -0.027959 0.064388 -0.035118 0.017318 0.064388 0.077038 0.033451 0.064388 0.058452 0.046633 0.064388 -0.009312 0.061897 0.064388 0.001513 0.062939 0.064388 -0.0069 -0.065898 0.064388 0.058548 -0.046566 0.064388 0.077253 -0.047452 0.081957 0.077253 0.047453 0.081958 0.077188 0.053694 0.108164 0.077188 -0.053694 0.108164 0.01735 0.030809 0.125279 0.00821 -0.016818 0.127521 0.005366 0.003579 0.129521 0.050083 -0.041667 0.132994 0.077188 0.047652 0.13306 0.077188 -0.047222 0.134832 0.046163 0.036061 0.142754 0.038968 -0.030312 0.143075 0.077188 -0.030492 0.153935 0.03993 -0.000611 0.155373 0.077188 0.026651 0.158927 0.077193 -0.007709 0.163902</float_array>
+          <technique_common>
+            <accessor count="25" source="#hull_2_positions_array" stride="3">
+              <param name="X" type="float" />
+              <param name="Y" type="float" />
+              <param name="Z" type="float" />
+            </accessor>
+          </technique_common>
+        </source>
+        <source id="hull_2_normals">
+          <float_array id="hull_2_normals_array" count="138">0 0 -1 0 0 -1 -0.344243 0.357277 0.868245 -0.195395 0.140506 0.970607 -0.253642 -0.387646 0.886226 -0.272828 -0.360492 0.89197 -0.854382 -0.112711 0.507274 0 0 -1 0 0 -1 -0.195407 0.881882 0.42907 -0.0927008 0.773005 0.62759 0.0182579 -0.971629 0.235803 -0.187369 -0.738963 0.647168 -0 -0 -1 -0.533609 -0.308734 0.787366 -0.60358 -0.160732 0.780933 -0.555402 -0.586869 0.589163 -0.739821 -0.433784 0.514292 -0.835168 -0.167807 0.523771 -0 0 -1 0.999986 0.00515828 0.00125186 0.999998 0.0015592 0.00126589 1 0.000278699 0.000919818 0.483472 0.681673 -0.54916 0.483505 -0.681663 -0.549144 0.267379 -0.905206 -0.330317 0.253 -0.94128 -0.223567 0.999925 1.28928e-07 -0.012236 0.999925 0 -0.0122365 0.999998 -0.00141069 0.00123545 1 -7.7151e-09 0.000732202 0.999999 -0.000685151 0.00106449 0.999986 -0.00515779 0.00125173 -0.734451 0.407749 0.542514 -0.730686 0.422982 0.535895 -0.462782 0.690924 0.555388 -0.531256 0.354998 0.769249 -0.532252 0.354043 0.769 -0.0177056 0.971639 0.235807 -0.0910658 0.946053 0.310952 0.260698 0.910333 -0.321449 0 -0 -1 0.244847 0.94332 -0.224046 -0.196725 -0.751565 0.629642 -0.207496 -0.85546 0.474483 -0.3133 -0.783325 0.536885</float_array>
+          <technique_common>
+            <accessor count="46" source="#hull_2_normals_array" stride="3">
+              <param name="X" type="float" />
+              <param name="Y" type="float" />
+              <param name="Z" type="float" />
+            </accessor>
+          </technique_common>
+        </source>
+        <vertices id="hull_2_vertices">
+          <input semantic="POSITION" source="#hull_2_positions" />
+        </vertices>
+        <triangles count="46" material="hull_2_material">
+          <input semantic="VERTEX" source="#hull_2_vertices" offset="0" />
+          <input semantic="NORMAL" source="#hull_2_normals" offset="1" />
+          <p>0 0 5 0 3 0 2 1 5 1 0 1 19 2 22 2 23 2 24 3 23 3 22 3 24 4 20 4 21 4 24 5 22 5 20 5 1 6 15 6 2 6 1 7 2 7 0 7 1 8 0 8 7 8 17 9 5 9 19 9 17 10 19 10 23 10 18 11 7 11 12 11 18 12 21 12 20 12 4 13 3 13 5 13 14 14 20 14 22 14 14 15 22 15 15 15 14 16 7 16 20 16 14 17 1 17 7 17 14 18 15 18 1 18 8 19 7 19 0 19 10 20 11 20 17 20 10 21 17 21 23 21 10 22 23 22 24 22 10 23 3 23 4 23 9 24 8 24 0 24 9 25 7 25 8 25 9 26 12 26 7 26 9 27 3 27 10 27 9 28 0 28 3 28 9 29 21 29 18 29 9 30 10 30 24 30 9 31 24 31 21 31 9 32 18 32 12 32 13 33 2 33 15 33 13 34 5 34 2 34 13 35 19 35 5 35 13 36 22 36 19 36 13 37 15 37 22 37 6 38 17 38 11 38 6 39 5 39 17 39 6 40 10 40 4 40 6 41 4 41 5 41 6 42 11 42 10 42 16 43 18 43 20 43 16 44 7 44 18 44 16 45 20 45 7 45</p>
+        </triangles>
+      </mesh>
+    </geometry>
+    <geometry id="hull_3" name="hull_3">
+      <mesh>
+        <source id="hull_3_positions">
+          <float_array id="hull_3_positions_array" count="21">0.077188 -0.005426 0.03602 0.077188 0.014371 0.045022 0.096 0 0.056954 0.077188 -0.033108 0.064205 0.077188 0.033108 0.064205 0.098168 -0.023698 0.064409 0.098168 0.023698 0.064409</float_array>
+          <technique_common>
+            <accessor count="7" source="#hull_3_positions_array" stride="3">
+              <param name="X" type="float" />
+              <param name="Y" type="float" />
+              <param name="Z" type="float" />
+            </accessor>
+          </technique_common>
+        </source>
+        <source id="hull_3_normals">
+          <float_array id="hull_3_normals_array" count="30">-1 0 0 -0.00972309 0 0.999953 -0.00972309 0 0.999953 0.310641 -0.678148 -0.666046 0.311368 0.679812 -0.664007 -1 -0 0 0.549193 0.34592 -0.76074 0.754091 -0.13332 -0.643096 0.96022 0 -0.279243 0.715972 0.149055 -0.682031</float_array>
+          <technique_common>
+            <accessor count="10" source="#hull_3_normals_array" stride="3">
+              <param name="X" type="float" />
+              <param name="Y" type="float" />
+              <param name="Z" type="float" />
+            </accessor>
+          </technique_common>
+        </source>
+        <vertices id="hull_3_vertices">
+          <input semantic="POSITION" source="#hull_3_positions" />
+        </vertices>
+        <triangles count="10" material="hull_3_material">
+          <input semantic="VERTEX" source="#hull_3_vertices" offset="0" />
+          <input semantic="NORMAL" source="#hull_3_normals" offset="1" />
+          <p>0 0 3 0 4 0 5 1 6 1 4 1 5 2 4 2 3 2 5 3 3 3 0 3 1 4 4 4 6 4 1 5 0 5 4 5 1 6 6 6 0 6 2 7 5 7 0 7 2 8 6 8 5 8 2 9 0 9 6 9</p>
+        </triangles>
+      </mesh>
+    </geometry>
+  </library_geometries>
+  <library_visual_scenes>
+    <visual_scene id="collision_scene" name="link_3">
+      <node id="link_3_node" name="link_3" type="NODE">
+        <instance_geometry url="#hull_0">
+          <bind_material>
+            <technique_common>
+              <instance_material symbol="hull_0_material" target="#collision_material" />
+            </technique_common>
+          </bind_material>
+        </instance_geometry>
+        <instance_geometry url="#hull_1">
+          <bind_material>
+            <technique_common>
+              <instance_material symbol="hull_1_material" target="#collision_material" />
+            </technique_common>
+          </bind_material>
+        </instance_geometry>
+        <instance_geometry url="#hull_2">
+          <bind_material>
+            <technique_common>
+              <instance_material symbol="hull_2_material" target="#collision_material" />
+            </technique_common>
+          </bind_material>
+        </instance_geometry>
+        <instance_geometry url="#hull_3">
+          <bind_material>
+            <technique_common>
+              <instance_material symbol="hull_3_material" target="#collision_material" />
+            </technique_common>
+          </bind_material>
+        </instance_geometry>
+      </node>
+    </visual_scene>
+  </library_visual_scenes>
+  <scene>
+    <instance_visual_scene url="#collision_scene" />
+  </scene>
+</COLLADA>

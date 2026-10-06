@@ -115,7 +115,6 @@ class ManagerBasedEnv(gym.Env):
         self.cost_buf = {}
         self._sim_step_count = 0
         self.step_count = 0
-        self._closed = False
         self._last_obs = None  # Cache for idle frames
         self.episode_length_buf = torch.zeros(1, device=self.device, dtype=torch.long)
 
@@ -381,29 +380,27 @@ class ManagerBasedEnv(gym.Env):
         return seed
 
     def close(self):
-        if self._closed:
-            return
 
-        else:
-            self._sim_ctx.close()
-            # Delete all managers & scene so SimulationContext can clean up AGX
-            for attr in (
-                "action_manager",
-                "observation_manager",
-                "reward_manager",
-                "cost_manager",
-                "command_manager",
-                "curriculum_manager",
-                "event_manager",
-                "termination_manager",
-                "scene",
-                "teleoperation_manager",
-            ):
-                if hasattr(self, attr):
-                    delattr(self, attr)
+        if self.viewer is not None:
+            self.viewer.close()
+        self.scene.close()
 
-        # Clear any AGX callbacks (forces, sensors, etc.)
-        self._closed = True
+        self._sim_ctx.close()
+        # Delete all managers & scene after scene-owned AGX objects have been closed.
+        for attr in (
+            "action_manager",
+            "observation_manager",
+            "reward_manager",
+            "cost_manager",
+            "command_manager",
+            "curriculum_manager",
+            "event_manager",
+            "termination_manager",
+            "scene",
+            "teleoperation_manager",
+        ):
+            if hasattr(self, attr):
+                delattr(self, attr)
 
     # ────────────────────────────────────────────────────────────────────────────
     #  Internal – Build Gym spaces from managers

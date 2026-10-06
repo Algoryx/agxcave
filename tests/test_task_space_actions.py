@@ -1,6 +1,6 @@
-from dataclasses import dataclass
 import math
 from collections.abc import Generator
+from dataclasses import dataclass, replace
 from typing import Any, cast
 
 import agx
@@ -9,12 +9,28 @@ import torch
 
 pytest.importorskip("agx", reason="AGX Dynamics bindings are required for task-space action tests.")
 
-from agxcave.agxenvs.assets.Franka.franka import FRANKA_PANDA_CFG
 from agxcave.agxenvs import ManagerBasedEnv
+from agxcave.agxenvs.assets.articulation_cfg import ArticulationCfg
 from agxcave.agxenvs.assets.asset_cfg import AssetBaseCfg
+from agxcave.agxenvs.assets.Franka.franka import FRANKA_PANDA_CFG
+from agxcave.agxenvs.assets.GoFa.gofa import GOFA_5_SCHUNK_EGPC_FINGER2_VEL_CTRL_CFG
+from agxcave.agxenvs.assets.kinematic_chain_cfg import KinematicChainCfg
 from agxcave.agxenvs.common import ViewerCfg
-from agxcave.agxenvs.mdp.actions.actions_cfg import TaskSpacePositionActionCfg, TaskSpacePoseActionCfg
-from agxcave.agxenvs.mdp.actions.task_space_actions import TaskSpacePositionAction, TaskSpacePoseAction
+from agxcave.agxenvs.managers.action_manager import ActionAcceptance
+from agxcave.agxenvs.mdp.actions.actions_cfg import (
+    PositionDifferentialIKMethodCfg,
+    PositionIKMethodCfg,
+    TaskSpaceLinearVelocityActionCfg,
+    TaskSpacePoseActionCfg,
+    TaskSpacePositionActionCfg,
+    TaskSpaceTwistActionCfg,
+)
+from agxcave.agxenvs.mdp.actions.task_space_actions import (
+    TaskSpaceLinearVelocityAction,
+    TaskSpacePoseAction,
+    TaskSpacePositionAction,
+    TaskSpaceTwistAction,
+)
 from agxcave.agxenvs.scene import InteractiveScene, InteractiveSceneCfg
 from agxcave.agxenvs.sim import SimulationContext
 from agxcave.agxenvs.sim.simulation_cfg import SimulationCfg
@@ -41,6 +57,30 @@ class _SceneCfg(InteractiveSceneCfg):
     robot: AssetBaseCfg = FRANKA_PANDA_CFG
 
 
+@configclass
+class _MultiChainSceneCfg(InteractiveSceneCfg):
+    robot: AssetBaseCfg = replace(
+        FRANKA_PANDA_CFG,
+        kinematic_chains={
+            "primary": KinematicChainCfg(
+                base_body="panda_link0",
+                end_body="panda_hand",
+                ee_frame_name="panda_hand.ee_frame",
+            ),
+            "secondary": KinematicChainCfg(
+                base_body="panda_link0",
+                end_body="panda_hand",
+                ee_frame_name="panda_hand.ee_frame",
+            ),
+        },
+    )
+
+
+@configclass
+class _GoFaVelocitySceneCfg(InteractiveSceneCfg):
+    robot: AssetBaseCfg = GOFA_5_SCHUNK_EGPC_FINGER2_VEL_CTRL_CFG
+
+
 _TEST_VIEWER_CFG = ViewerCfg(
     eye=(1.6, -1.8, 1.2),
     center=(0.45, 0.0, 0.45),
@@ -49,10 +89,23 @@ _TEST_VIEWER_CFG = ViewerCfg(
 
 
 @pytest.fixture()
-def panda_action_env(sim_ctx) -> ManagerBasedEnv:
+def panda_action_env(sim_ctx) -> Generator[ManagerBasedEnv, None, None]:
     scene = InteractiveScene(cfg=_SceneCfg(), sim_ctx=sim_ctx)
     scene.reset()
-    return cast(ManagerBasedEnv, _Env(scene=scene))
+    try:
+        yield cast(ManagerBasedEnv, _Env(scene=scene))
+    finally:
+        scene.close()
+
+
+@pytest.fixture()
+def multi_chain_panda_action_env(sim_ctx) -> Generator[ManagerBasedEnv, None, None]:
+    scene = InteractiveScene(cfg=_MultiChainSceneCfg(), sim_ctx=sim_ctx)
+    scene.reset()
+    try:
+        yield cast(ManagerBasedEnv, _Env(scene=scene))
+    finally:
+        scene.close()
 
 
 @pytest.fixture()
@@ -68,6 +121,28 @@ def panda_action_runtime_env(request) -> Generator[ManagerBasedEnv, None, None]:
     try:
         yield cast(ManagerBasedEnv, _RuntimeEnv(scene=scene, sim_ctx=sim_ctx, render=render, viewer=viewer))
     finally:
+        if viewer is not None:
+            viewer.close()
+        scene.close()
+        sim_ctx.close()
+
+
+@pytest.fixture()
+def gofa_velocity_action_runtime_env(request) -> Generator[ManagerBasedEnv, None, None]:
+    render = request.config.getoption("--view-agx")
+    sim_ctx = SimulationContext(
+        SimulationCfg(headless=not render, render_interval=1 if render else 0),
+        agx_args=None,
+    )
+    scene = InteractiveScene(cfg=_GoFaVelocitySceneCfg(), sim_ctx=sim_ctx)
+    scene.reset()
+    viewer = Viewer(_TEST_VIEWER_CFG) if render else None
+    try:
+        yield cast(ManagerBasedEnv, _RuntimeEnv(scene=scene, sim_ctx=sim_ctx, render=render, viewer=viewer))
+    finally:
+        if viewer is not None:
+            viewer.close()
+        scene.close()
         sim_ctx.close()
 
 
@@ -79,13 +154,30 @@ def _quat_is_close(actual: agx.Quat, expected: agx.Quat, tol: float) -> bool:
     return min(same_sign_error, flipped_sign_error) <= tol
 
 
+def test_task_space_action_resolves_configured_named_chain(multi_chain_panda_action_env: ManagerBasedEnv):
+    action = TaskSpacePositionAction(
+        TaskSpacePositionActionCfg(
+            asset_name="robot",
+            chain_name="secondary",
+            scale=1.0,
+            use_relative_targets=True,
+            method=PositionIKMethodCfg(),
+        ),
+        multi_chain_panda_action_env,
+    )
+
+    robot = cast(ArticulationCfg, multi_chain_panda_action_env.scene.assets["robot"])
+    assert action._chain is robot.kinematic_chains["secondary"]
+
+
 def test_task_space_position_action_absolute_mode_resolves_absolute_target(panda_action_env: ManagerBasedEnv):
     action = TaskSpacePositionAction(
         TaskSpacePositionActionCfg(
             asset_name="robot",
+            chain_name="arm",
             scale=1.0,
             use_relative_targets=False,
-            method="ik",
+            method=PositionIKMethodCfg(),
         ),
         panda_action_env,
     )
@@ -102,9 +194,10 @@ def test_task_space_position_action_relative_targets_resolve_base_frame_delta_ta
     action = TaskSpacePositionAction(
         TaskSpacePositionActionCfg(
             asset_name="robot",
+            chain_name="arm",
             scale=1.0,
             use_relative_targets=True,
-            method="ik",
+            method=PositionIKMethodCfg(),
         ),
         panda_action_env,
     )
@@ -115,15 +208,39 @@ def test_task_space_position_action_relative_targets_resolve_base_frame_delta_ta
     assert tuple(cast(Any, action._resolve_position_target_b(current_pos_b))) == pytest.approx([1.4, 1.8, 3.1])
 
 
+@pytest.mark.parametrize("candidate", [[0.0], None])
+def test_task_space_action_reset_clears_acceptance(
+    panda_action_env: ManagerBasedEnv,
+    candidate: list[float] | None,
+):
+    action = TaskSpacePositionAction(
+        TaskSpacePositionActionCfg(
+            asset_name="robot",
+            chain_name="arm",
+            scale=1.0,
+            use_relative_targets=True,
+            method=PositionIKMethodCfg(),
+        ),
+        panda_action_env,
+    )
+    action._record_ik_result(candidate)
+    assert action.action_was_accepted != ActionAcceptance.NOT_EVALUATED
+
+    action.reset()
+
+    assert action.action_was_accepted == ActionAcceptance.NOT_EVALUATED
+
+
 def test_task_space_position_action_apply_actions_emits_mapped_ik_targets(
     panda_action_env: ManagerBasedEnv, monkeypatch: pytest.MonkeyPatch
 ):
     action = TaskSpacePositionAction(
         TaskSpacePositionActionCfg(
             asset_name="robot",
+            chain_name="arm",
             scale=1.0,
             use_relative_targets=True,
-            method="ik",
+            method=PositionIKMethodCfg(),
         ),
         panda_action_env,
     )
@@ -137,7 +254,8 @@ def test_task_space_position_action_apply_actions_emits_mapped_ik_targets(
         captured["fk_q"] = list(q)
         return ee_rot_current, ee_pos_current
 
-    def _fake_ik_b(*, q_current, p_target, rot_target):
+    def _fake_ik_b(*, q_current, target_pose):
+        rot_target, p_target = target_pose
         captured["ik_q_current"] = list(q_current)
         captured["ik_p_target"] = list(cast(Any, p_target))
         captured["ik_rot_target"] = tuple(cast(Any, rot_target))
@@ -151,8 +269,10 @@ def test_task_space_position_action_apply_actions_emits_mapped_ik_targets(
     monkeypatch.setattr(action._asset, "set_joint_position_target", _fake_set_joint_position_target)
 
     action.process_actions(torch.tensor([0.02, -0.01, 0.03], device=action.device))
+    assert action.action_was_accepted == ActionAcceptance.NOT_EVALUATED
     action.apply_actions()
 
+    assert action.action_was_accepted == ActionAcceptance.ACCEPTED
     assert captured["fk_q"] == pytest.approx(q_current)
     assert captured["ik_q_current"] == pytest.approx(q_current)
     assert captured["ik_p_target"] == pytest.approx([0.52, -0.26, 0.13])
@@ -168,9 +288,10 @@ def test_task_space_position_action_apply_actions_falls_back_to_current_q_when_i
     action = TaskSpacePositionAction(
         TaskSpacePositionActionCfg(
             asset_name="robot",
+            chain_name="arm",
             scale=1.0,
             use_relative_targets=False,
-            method="ik",
+            method=PositionIKMethodCfg(),
         ),
         panda_action_env,
     )
@@ -181,11 +302,11 @@ def test_task_space_position_action_apply_actions_falls_back_to_current_q_when_i
         captured["fk_q"] = list(q)
         return agx.Quat(), agx.Vec3(0.1, 0.2, 0.3)
 
-    def _fake_ik_b(*, q_current, p_target, rot_target):
+    def _fake_ik_b(*, q_current, target_pose):
+        rot_target, p_target = target_pose
         captured["ik_q_current"] = list(q_current)
         captured["ik_p_target"] = list(cast(Any, p_target))
         captured["ik_rot_target"] = tuple(cast(Any, rot_target))
-        return None
 
     def _fake_set_joint_position_target(target):
         captured["joint_target"] = target
@@ -195,8 +316,10 @@ def test_task_space_position_action_apply_actions_falls_back_to_current_q_when_i
     monkeypatch.setattr(action._asset, "set_joint_position_target", _fake_set_joint_position_target)
 
     action.process_actions(torch.tensor([0.4, -0.2, 0.1], device=action.device))
+    assert action.action_was_accepted == ActionAcceptance.NOT_EVALUATED
     action.apply_actions()
 
+    assert action.action_was_accepted == ActionAcceptance.REJECTED
     assert captured["fk_q"] == pytest.approx(q_current)
     assert captured["ik_q_current"] == pytest.approx(q_current)
     assert captured["ik_p_target"] == pytest.approx([0.4, -0.2, 0.1])
@@ -206,26 +329,70 @@ def test_task_space_position_action_apply_actions_falls_back_to_current_q_when_i
     }
 
 
-def test_task_space_position_action_unsupported_method_raises(panda_action_env: ManagerBasedEnv):
-    with pytest.raises(NotImplementedError, match="not implemented yet"):
-        TaskSpacePositionAction(
-            TaskSpacePositionActionCfg(
-                asset_name="robot",
-                scale=1.0,
-                use_relative_targets=False,
-                method="differential_ik",
-            ),
-            panda_action_env,
-        )
+@pytest.mark.parametrize(
+    ("use_relative_targets", "expected_p_target"),
+    [(True, [0.52, -0.26, 0.13]), (False, [0.02, -0.01, 0.03])],
+)
+def test_task_space_position_action_uses_differential_ik_and_falls_back_when_it_fails(
+    panda_action_env: ManagerBasedEnv,
+    monkeypatch: pytest.MonkeyPatch,
+    use_relative_targets: bool,
+    expected_p_target: list[float],
+):
+    differential_ik_cfg = PositionDifferentialIKMethodCfg(solver="damped_least_squares", damping_coefficient=0.02)
+    action = TaskSpacePositionAction(
+        TaskSpacePositionActionCfg(
+            asset_name="robot",
+            chain_name="arm",
+            scale=1.0,
+            use_relative_targets=use_relative_targets,
+            method=differential_ik_cfg,
+        ),
+        panda_action_env,
+    )
+    q_current = action._get_current_q()
+    ee_rot_current = agx_math.quat_from_angle_axis(agx.Vec3(0.0, 0.0, 0.5 * math.pi))
+    ee_pos_current = agx.Vec3(0.5, -0.25, 0.1)
+    captured: dict[str, object] = {}
+
+    def _fake_fk_b(q):
+        captured["fk_q"] = list(q)
+        return ee_rot_current, ee_pos_current
+
+    def _fake_compute_joint_targets(*, q_current, target):
+        captured["q_current"] = list(q_current)
+        captured["target"] = target
+        return None
+
+    def _fake_set_joint_position_target(target):
+        captured["joint_target"] = target
+
+    monkeypatch.setattr(action._chain, "compute_FK_b", _fake_fk_b)
+    monkeypatch.setattr(action._ik_method, "compute_joint_targets", _fake_compute_joint_targets)
+    monkeypatch.setattr(action._asset, "set_joint_position_target", _fake_set_joint_position_target)
+
+    action.process_actions(torch.tensor([0.02, -0.01, 0.03], device=action.device))
+    action.apply_actions()
+
+    assert action.action_was_accepted == ActionAcceptance.REJECTED
+    assert captured["fk_q"] == pytest.approx(q_current)
+    assert captured["q_current"] == pytest.approx(q_current)
+    target_rot, target_pos = cast(Any, captured["target"])
+    assert tuple(target_pos) == pytest.approx(expected_p_target)
+    assert tuple(target_rot) == tuple(cast(Any, ee_rot_current))
+    assert captured["joint_target"] == {
+        jname: action._joints[jname].affine.map(v) for jname, v in zip(action._joints, q_current, strict=True)
+    }
 
 
 def test_task_space_pose_action_absolute_mode_resolves_angle_axis_target(panda_action_env: ManagerBasedEnv):
     action = TaskSpacePoseAction(
         TaskSpacePoseActionCfg(
             asset_name="robot",
+            chain_name="arm",
             scale=1.0,
             use_relative_targets=False,
-            method="ik",
+            method=PositionIKMethodCfg(),
         ),
         panda_action_env,
     )
@@ -246,9 +413,10 @@ def test_task_space_pose_action_relative_targets_left_multiply_rotation_delta(
     action = TaskSpacePoseAction(
         TaskSpacePoseActionCfg(
             asset_name="robot",
+            chain_name="arm",
             scale=1.0,
             use_relative_targets=True,
-            method="ik",
+            method=PositionIKMethodCfg(),
         ),
         panda_action_env,
     )
@@ -268,9 +436,10 @@ def test_task_space_pose_action_apply_actions_emits_quaternion_rotation_target(
     action = TaskSpacePoseAction(
         TaskSpacePoseActionCfg(
             asset_name="robot",
+            chain_name="arm",
             scale=1.0,
             use_relative_targets=True,
-            method="ik",
+            method=PositionIKMethodCfg(),
         ),
         panda_action_env,
     )
@@ -284,7 +453,8 @@ def test_task_space_pose_action_apply_actions_emits_quaternion_rotation_target(
         captured["fk_q"] = list(q)
         return ee_rot_current, ee_pos_current
 
-    def _fake_ik_b(*, q_current, p_target, rot_target):
+    def _fake_ik_b(*, q_current, target_pose):
+        rot_target, p_target = target_pose
         captured["ik_q_current"] = list(q_current)
         captured["ik_p_target"] = list(cast(Any, p_target))
         captured["ik_rot_target"] = tuple(cast(Any, rot_target))
@@ -311,14 +481,170 @@ def test_task_space_pose_action_apply_actions_emits_quaternion_rotation_target(
     }
 
 
+@pytest.mark.parametrize(
+    ("use_relative_targets", "expected_p_target"),
+    [(True, [0.52, -0.26, 0.13]), (False, [0.02, -0.01, 0.03])],
+)
+def test_task_space_pose_action_uses_differential_ik(
+    panda_action_env: ManagerBasedEnv,
+    monkeypatch: pytest.MonkeyPatch,
+    use_relative_targets: bool,
+    expected_p_target: list[float],
+):
+    differential_ik_cfg = PositionDifferentialIKMethodCfg(solver="damped_least_squares", damping_coefficient=0.02)
+    action = TaskSpacePoseAction(
+        TaskSpacePoseActionCfg(
+            asset_name="robot",
+            chain_name="arm",
+            scale=1.0,
+            use_relative_targets=use_relative_targets,
+            method=differential_ik_cfg,
+        ),
+        panda_action_env,
+    )
+    q_current = action._get_current_q()
+    ee_rot_current = agx_math.quat_from_angle_axis(agx.Vec3(0.0, 0.0, 0.2))
+    ee_pos_current = agx.Vec3(0.5, -0.25, 0.1)
+    q_candidate = [q + 0.05 for q in q_current]
+    captured: dict[str, object] = {}
+
+    def _fake_fk_b(q):
+        captured["fk_q"] = list(q)
+        return ee_rot_current, ee_pos_current
+
+    def _fake_compute_joint_targets(*, q_current, target):
+        captured["q_current"] = list(q_current)
+        captured["target"] = target
+        return q_candidate
+
+    def _fake_set_joint_position_target(target):
+        captured["joint_target"] = target
+
+    monkeypatch.setattr(action._chain, "compute_FK_b", _fake_fk_b)
+    monkeypatch.setattr(action._ik_method, "compute_joint_targets", _fake_compute_joint_targets)
+    monkeypatch.setattr(action._asset, "set_joint_position_target", _fake_set_joint_position_target)
+
+    action.process_actions(torch.tensor([0.02, -0.01, 0.03, 0.1, 0.1, 0.0], device=action.device))
+    action.apply_actions()
+
+    rotation_delta = agx_math.quat_from_angle_axis(agx.Vec3(0.1, 0.1, 0.0))
+    expected_rot = rotation_delta * ee_rot_current if use_relative_targets else rotation_delta
+
+    assert action.action_was_accepted == ActionAcceptance.ACCEPTED
+    assert captured["fk_q"] == pytest.approx(q_current)
+    assert captured["q_current"] == pytest.approx(q_current)
+    target_rot, target_pos = cast(Any, captured["target"])
+    assert tuple(target_pos) == pytest.approx(expected_p_target)
+    assert tuple(target_rot) == pytest.approx(tuple(cast(Any, expected_rot)), abs=1e-9)
+    assert captured["joint_target"] == {
+        jname: action._joints[jname].affine.map(v) for jname, v in zip(action._joints, q_candidate, strict=True)
+    }
+
+
+@pytest.mark.parametrize(
+    ("action_type", "cfg_type", "command", "expected_twist"),
+    [
+        (
+            TaskSpaceLinearVelocityAction,
+            TaskSpaceLinearVelocityActionCfg,
+            [0.02, -0.01, 0.03],
+            [0.02, -0.01, 0.03, 0.0, 0.0, 0.0],
+        ),
+        (
+            TaskSpaceTwistAction,
+            TaskSpaceTwistActionCfg,
+            [0.02, -0.01, 0.03, 0.1, -0.2, 0.3],
+            [0.02, -0.01, 0.03, 0.1, -0.2, 0.3],
+        ),
+    ],
+)
+def test_task_space_velocity_actions_apply_joint_velocity_targets(
+    panda_action_env: ManagerBasedEnv,
+    monkeypatch: pytest.MonkeyPatch,
+    action_type,
+    cfg_type,
+    command: list[float],
+    expected_twist: list[float],
+):
+    action = action_type(
+        cfg_type(
+            asset_name="robot",
+            chain_name="arm",
+            scale=1.0,
+        ),
+        panda_action_env,
+    )
+    q_current = action._get_current_q()
+    q_candidate = [0.1 * (index + 1) for index in range(len(q_current))]
+    captured: dict[str, object] = {}
+
+    def _fake_compute_joint_targets(*, q_current, target):
+        captured["q_current"] = list(q_current)
+        captured["target"] = target
+        return q_candidate
+
+    def _fake_set_joint_velocity_target(target):
+        captured["joint_target"] = target
+
+    monkeypatch.setattr(action._ik_method, "compute_joint_targets", _fake_compute_joint_targets)
+    monkeypatch.setattr(action._asset, "set_joint_velocity_target", _fake_set_joint_velocity_target)
+
+    action.process_actions(torch.tensor(command, device=action.device))
+    action.apply_actions()
+
+    assert action.action_was_accepted == ActionAcceptance.ACCEPTED
+    assert captured["q_current"] == pytest.approx(q_current)
+    linear_velocity, angular_velocity = cast(Any, captured["target"])
+    assert [*linear_velocity, *angular_velocity] == pytest.approx(expected_twist)
+    assert captured["joint_target"] == {
+        jname: action._joints[jname].affine.map(value) for jname, value in zip(action._joints, q_candidate, strict=True)
+    }
+
+
+@pytest.mark.parametrize(
+    ("action_type", "cfg_type", "command"),
+    [
+        (TaskSpaceLinearVelocityAction, TaskSpaceLinearVelocityActionCfg, [0.02, -0.01, 0.03]),
+        (TaskSpaceTwistAction, TaskSpaceTwistActionCfg, [0.02, -0.01, 0.03, 0.1, -0.2, 0.3]),
+    ],
+)
+def test_task_space_velocity_actions_command_zero_velocity_when_ik_fails(
+    panda_action_env: ManagerBasedEnv,
+    monkeypatch: pytest.MonkeyPatch,
+    action_type,
+    cfg_type,
+    command: list[float],
+):
+    action = action_type(cfg_type(asset_name="robot", chain_name="arm", scale=1.0), panda_action_env)
+    captured: dict[str, object] = {}
+
+    def _fake_compute_joint_targets(*, q_current, target):
+        captured["q_current"] = list(q_current)
+        captured["target"] = target
+        return None
+
+    def _fake_set_joint_velocity_target(target):
+        captured["joint_target"] = target
+
+    monkeypatch.setattr(action._ik_method, "compute_joint_targets", _fake_compute_joint_targets)
+    monkeypatch.setattr(action._asset, "set_joint_velocity_target", _fake_set_joint_velocity_target)
+
+    action.process_actions(torch.tensor(command, device=action.device))
+    action.apply_actions()
+
+    assert action.action_was_accepted == ActionAcceptance.REJECTED
+    assert captured["joint_target"] == {jname: action._joints[jname].affine.map(0.0) for jname in action.joint_names}
+
+
 def test_task_space_pose_action_reaches_relative_target_in_sim(panda_action_runtime_env: ManagerBasedEnv):
     runtime_env = cast(_RuntimeEnv, panda_action_runtime_env)
     action = TaskSpacePoseAction(
         TaskSpacePoseActionCfg(
             asset_name="robot",
+            chain_name="arm",
             scale=1.0,
             use_relative_targets=True,
-            method="ik",
+            method=PositionIKMethodCfg(),
         ),
         panda_action_runtime_env,
     )
@@ -339,3 +665,230 @@ def test_task_space_pose_action_reaches_relative_target_in_sim(panda_action_runt
 
     assert tuple(cast(Any, ee_pos_final)) == pytest.approx(tuple(cast(Any, expected_pos)), abs=2e-2)
     assert _quat_is_close(ee_rot_final, expected_rot, tol=2e-2)
+
+
+def test_task_space_twist_action_follows_twist_in_sim(gofa_velocity_action_runtime_env: ManagerBasedEnv):
+    runtime_env = cast(_RuntimeEnv, gofa_velocity_action_runtime_env)
+    action = TaskSpaceTwistAction(
+        TaskSpaceTwistActionCfg(
+            asset_name="robot",
+            chain_name="arm",
+            scale=1.0,
+        ),
+        gofa_velocity_action_runtime_env,
+    )
+    q_current = action._get_current_q()
+    ee_rot_current, ee_pos_current = action._chain.compute_FK_b(q=q_current)
+    target_twist = [0.03, 0.0, 0.0, 0.0, 0.0, 0.01]
+
+    action.process_actions(torch.tensor(target_twist, device=action.device))
+    for _ in range(180):
+        action.apply_actions()
+        runtime_env.sim_ctx.step(render=runtime_env.render)  # type: ignore[union-attr]
+
+    q_final = action._get_current_q()
+    ee_rot_final, ee_pos_final = action._chain.compute_FK_b(q=q_final)
+    duration = 180 * runtime_env.sim_ctx.dt  # type: ignore[union-attr]
+    expected_rot = agx_math.quat_from_angle_axis(agx.Vec3(*target_twist[3:]) * duration) * ee_rot_current
+
+    assert action.action_was_accepted == ActionAcceptance.ACCEPTED
+    assert ee_pos_final.x() == pytest.approx(ee_pos_current.x() + target_twist[0] * duration, abs=2e-2)
+    assert _quat_is_close(ee_rot_final, expected_rot, tol=3e-2)
+
+
+@pytest.mark.parametrize(
+    "action_type,cfg_type",
+    [
+        (TaskSpacePositionAction, TaskSpacePositionActionCfg),
+        (TaskSpacePoseAction, TaskSpacePoseActionCfg),
+    ],
+)
+@pytest.mark.parametrize("decimation", [1, 4, 10])
+@pytest.mark.parametrize("method", [PositionIKMethodCfg(), PositionDifferentialIKMethodCfg()])
+def test_relative_action_latches_pose_once_per_command(
+    panda_action_env, monkeypatch, action_type, cfg_type, decimation, method
+):
+    action = action_type(
+        cfg_type(asset_name="robot", chain_name="arm", scale=0.5, use_relative_targets=True, method=method),
+        panda_action_env,
+    )
+    initial_rotation = agx_math.quat_from_angle_axis(agx.Vec3(0.2, 0, 0))
+    current = {"rotation": initial_rotation, "position": agx.Vec3(0.4, 0.1, 0.3)}
+    targets = []
+
+    def fk(q):
+        return current["rotation"], current["position"]
+
+    def ik(*, q_current, target):
+        targets.append(target)
+        return list(q_current)
+
+    monkeypatch.setattr(action._chain, "compute_FK_b", fk)
+    monkeypatch.setattr(action._ik_method, "compute_joint_targets", ik)
+    command = [0.2, 0, 0] + ([0, 0, 0.2] if action.action_dim == 6 else [])
+    action.process_actions(torch.tensor(command))
+    expected_rotation = (
+        agx_math.quat_from_angle_axis(agx.Vec3(0, 0, 0.1)) * initial_rotation
+        if action.action_dim == 6
+        else agx.Quat(*initial_rotation)
+    )
+    # Mutate the original FK objects as well as changing the measured pose:
+    # the cached target must own copies rather than aliasing current state.
+    initial_rotation.set(0, 0, 0, 1)
+    for step in range(decimation):
+        current["position"] = agx.Vec3(0.41 + 0.01 * step, 0.1, 0.3)
+        current["rotation"] = agx_math.quat_from_angle_axis(agx.Vec3(0, 0.3, 0))
+        action.apply_actions()
+        assert tuple(targets[-1][1]) == pytest.approx([0.5, 0.1, 0.3])
+        assert _quat_is_close(targets[-1][0], expected_rotation, 1e-7)
+    assert action.action_was_accepted == ActionAcceptance.ACCEPTED
+    latest_position = tuple(current["position"])
+    latest_rotation = agx.Quat(*current["rotation"])
+    action.process_actions(torch.tensor(command))
+    action.apply_actions()
+    assert tuple(targets[-1][1]) == pytest.approx([latest_position[0] + 0.1, latest_position[1], latest_position[2]])
+    expected_rotation = (
+        agx_math.quat_from_angle_axis(agx.Vec3(0, 0, 0.1)) * latest_rotation
+        if action.action_dim == 6
+        else latest_rotation
+    )
+    assert _quat_is_close(targets[-1][0], expected_rotation, 1e-7)
+    action.process_actions(torch.zeros(action.action_dim))
+    action.apply_actions()
+    assert tuple(targets[-1][1]) == pytest.approx(latest_position)
+    assert _quat_is_close(targets[-1][0], latest_rotation, 1e-7)
+
+
+@pytest.mark.parametrize(
+    "action_type,cfg_type",
+    [
+        (TaskSpacePositionAction, TaskSpacePositionActionCfg),
+        (TaskSpacePoseAction, TaskSpacePoseActionCfg),
+    ],
+)
+@pytest.mark.parametrize("use_relative_targets", [False, True])
+def test_task_space_action_initializes_and_resets_target_to_current_pose(
+    panda_action_env, monkeypatch, action_type, cfg_type, use_relative_targets
+):
+    action = action_type(
+        cfg_type(asset_name="robot", chain_name="arm", use_relative_targets=use_relative_targets), panda_action_env
+    )
+    targets = []
+    solves = []
+
+    def ik(*, q_current, target):
+        solves.append(target)
+        return None
+
+    monkeypatch.setattr(action._ik_method, "compute_joint_targets", ik)
+    monkeypatch.setattr(action._asset, "set_joint_position_target", targets.append)
+    initial_rotation, initial_position = action._chain.compute_FK_b(q=action._get_current_q())
+    assert action.action_was_accepted == ActionAcceptance.NOT_EVALUATED
+    action.apply_actions()
+    assert len(solves) == 1
+    assert tuple(solves[0][1]) == pytest.approx(tuple(initial_position))
+    assert _quat_is_close(solves[0][0], initial_rotation, 1e-7)
+    action.process_actions(torch.full((action.action_dim,), 0.1))
+    action.apply_actions()
+    action.apply_actions()
+    assert action.action_was_accepted == ActionAcceptance.REJECTED
+    assert tuple(solves[1][1]) == pytest.approx(tuple(solves[2][1]))
+    reset_rotation = agx_math.quat_from_angle_axis(agx.Vec3(0, 0.3, 0))
+    reset_position = agx.Vec3(0.3, 0.2, 0.1)
+    monkeypatch.setattr(action._chain, "compute_FK_b", lambda q: (reset_rotation, reset_position))
+    action.reset()
+    assert action.action_was_accepted == ActionAcceptance.NOT_EVALUATED
+    action.apply_actions()
+    assert len(solves) == 4
+    assert tuple(solves[-1][1]) == pytest.approx(tuple(reset_position))
+    assert _quat_is_close(solves[-1][0], reset_rotation, 1e-7)
+    assert action.action_was_accepted == ActionAcceptance.REJECTED
+    expected = {
+        name: joint.affine.map(value)
+        for (name, joint), value in zip(action._joints.items(), action._get_current_q(), strict=True)
+    }
+    assert targets[-1] == pytest.approx(expected)
+
+
+@pytest.mark.parametrize(
+    "action_type,cfg_type",
+    [
+        (TaskSpacePositionAction, TaskSpacePositionActionCfg),
+        (TaskSpacePoseAction, TaskSpacePoseActionCfg),
+    ],
+)
+def test_absolute_action_uses_fixed_command_with_fresh_joint_state(
+    panda_action_env, monkeypatch, action_type, cfg_type
+):
+    action = action_type(
+        cfg_type(asset_name="robot", chain_name="arm", scale=0.5, use_relative_targets=False), panda_action_env
+    )
+    rotation = agx_math.quat_from_angle_axis(agx.Vec3(0.2, 0, 0))
+    current_q = action._get_current_q()
+    targets = []
+    seeds = []
+
+    def fk(q):
+        return rotation, agx.Vec3(0.4, 0.1, 0.3)
+
+    def ik(*, q_current, target):
+        seeds.append(list(q_current))
+        targets.append(target)
+        return list(q_current)
+
+    monkeypatch.setattr(action._chain, "compute_FK_b", fk)
+    monkeypatch.setattr(action, "_get_current_q", lambda: list(current_q))
+    monkeypatch.setattr(action._ik_method, "compute_joint_targets", ik)
+    command = [0.2, 0.4, 0.6] + ([0, 0, 0.2] if action.action_dim == 6 else [])
+    expected_rotation = (
+        agx_math.quat_from_angle_axis(agx.Vec3(0, 0, 0.1)) if action.action_dim == 6 else agx.Quat(*rotation)
+    )
+    action.process_actions(torch.tensor(command))
+    action.apply_actions()
+    rotation = agx.Quat()
+    current_q = [q + 0.01 for q in current_q]
+    action.apply_actions()
+
+    assert seeds[1] == pytest.approx(current_q)
+    assert seeds[1] != seeds[0]
+    for _, target_position in targets:
+        assert tuple(target_position) == pytest.approx([0.1, 0.2, 0.3])
+    assert _quat_is_close(targets[0][0], expected_rotation, 1e-7)
+    assert _quat_is_close(targets[1][0], expected_rotation, 1e-7)
+
+    action.process_actions(torch.tensor(command))
+    action.apply_actions()
+    if action.action_dim == 3:
+        assert _quat_is_close(targets[-1][0], rotation, 1e-7)
+
+
+@pytest.mark.parametrize(
+    "action_type,cfg_type,command,expected",
+    [
+        (TaskSpaceLinearVelocityAction, TaskSpaceLinearVelocityActionCfg, [0.2, 0.4, 0.6], [0.1, 0.2, 0.3, 0, 0, 0]),
+        (TaskSpaceTwistAction, TaskSpaceTwistActionCfg, [0.2] * 6, [0.1] * 6),
+    ],
+)
+def test_velocity_target_lifecycle(panda_action_env, monkeypatch, action_type, cfg_type, command, expected):
+    action = action_type(cfg_type(asset_name="robot", chain_name="arm", scale=0.5), panda_action_env)
+    targets = []
+
+    def ik(*, q_current, target):
+        targets.append([*target[0], *target[1]])
+        return [0.0] * len(q_current)
+
+    monkeypatch.setattr(action._ik_method, "compute_joint_targets", ik)
+    action.apply_actions()
+    assert targets[-1] == pytest.approx([0.0] * 6)
+    action.process_actions(torch.tensor(command))
+    action.apply_actions()
+    action.apply_actions()
+    assert targets[-2] == pytest.approx(expected)
+    assert targets[-1] == pytest.approx(expected)
+    action.process_actions(torch.tensor(command) * 2)
+    action.apply_actions()
+    assert targets[-1] == pytest.approx([2 * value for value in expected])
+    action.reset()
+    assert action.action_was_accepted == ActionAcceptance.NOT_EVALUATED
+    action.apply_actions()
+    assert targets[-1] == pytest.approx([0.0] * 6)

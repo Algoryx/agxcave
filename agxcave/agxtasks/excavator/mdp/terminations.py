@@ -221,7 +221,7 @@ def bucket_velocity_termination(
 def base_motion_termination(
     env,
     robot_cfg: SceneEntityCfg,
-    threshold=0.1,
+    threshold=0.2,
 ):
     """T5: Base motion"""
 
