@@ -75,7 +75,7 @@ def test_deformable_terrain_cfg_uses_calibrated_visual_material_by_default():
     assert cfg.visual_roughness == 1.0
     assert cfg.visual_specular_color == (0.0, 0.0, 0.0)
     assert cfg.shader_diffuse_color == (2.0, 2.0, 2.0)
-    assert cfg.visual_gamma == 0.67
+    assert cfg.visual_gamma == 1.0
 
 
 def test_deformable_terrain_applies_visual_material_to_renderer(monkeypatch):
