@@ -44,7 +44,6 @@ class CurriculumManager(ManagerBase):
         self._term_names: list[str] = list()
         self._term_cfgs: list[CurriculumTermCfg] = list()
         self._class_term_cfgs: list[CurriculumTermCfg] = list()
-        self._terms: dict[str, Callable[..., float | dict[str, float] | None] | ManagerTermBase] = {}
 
         # call the base class constructor (this will parse the terms config)
         super().__init__(cfg, env)
@@ -82,9 +81,9 @@ class CurriculumManager(ManagerBase):
         """Name of active curriculum terms."""
         return self._term_names
 
-    def get_term(self, name: str) -> Callable[..., float | dict[str, float] | None] | ManagerTermBase:
-        """Return the configured curriculum term named ``name``."""
-        return self._terms[name]
+    def get_term(self, name: str) -> Callable[..., float | dict[str, float] | None]:
+        """Return the resolved curriculum term with the given name."""
+        return self._term_cfgs[self._term_names.index(name)].func
 
     """
     Operations.
@@ -196,12 +195,9 @@ class CurriculumManager(ManagerBase):
                 )
             # resolve common parameters
             self._resolve_common_term_cfg(term_name, term_cfg, min_argc=2)
-            if isinstance(term_cfg.func, type):
-                raise TypeError(f"Curriculum term '{term_name}' was not instantiated.")
             # add name and config to list
             self._term_names.append(term_name)
             self._term_cfgs.append(term_cfg)
-            self._terms[term_name] = term_cfg.func
             # check if the term is a class
             if isinstance(term_cfg.func, ManagerTermBase):
                 self._class_term_cfgs.append(term_cfg)
