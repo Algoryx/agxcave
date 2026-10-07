@@ -12,6 +12,20 @@ SchunkEGU60 is Schunk_EGU_60:
     finger_joint_2.position_output.enabled: true
     finger_joint_2.velocity_output.enabled: true
 
+SchunkEGU60WARA is Schunk_EGU_60_WARA:
+	with BaseConnector
+	with DisableCollisions
+	with CoupledFingers
+	with ContactMaterials
+	with FingerJointRange
+
+	gripper_house.inertia.mass: 2.77	# From datasheet
+
+    finger_joint_1.position_output.enabled: true
+    finger_joint_1.velocity_output.enabled: true
+    finger_joint_2.position_output.enabled: true
+    finger_joint_2.velocity_output.enabled: true
+
 trait FingerJointRange:
 	finger_joint_1_range is Physics3D.Interactions.LinearRange:
         connectors: finger_joint_1.connectors

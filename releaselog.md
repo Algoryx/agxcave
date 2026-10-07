@@ -3,6 +3,7 @@
   - Add typed `ConfigBase` helpers for copying, replacement, dictionary conversion, and validation. Copies and replacements preserve their concrete subclass type for Pyright. Migrate maintained config hierarchies while preserving the runtime helper API for existing decorator-only configs and running required-field checks before custom validation.
   - Fix blank SB3 playback windows after headless training by enabling rendering before creating the environment and viewer camera.
   - Add `--headless` and `--render-interval` to `agxcave play sb3` for evaluation without graphics or with offscreen rendering and video capture. Finalize video capture before closing the environment to avoid a shutdown crash.
+  - Add a Schunk EGU 60 WARA variant with specialized fingers.
 
 0.1.24 (2026-10-07):
   - Fix the Unitree G1 body-only and articulated-hand OpenPLX models to initialize their floating pelvis root deterministically.
