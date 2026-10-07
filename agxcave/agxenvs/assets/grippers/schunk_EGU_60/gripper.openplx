@@ -1,3 +1,8 @@
+import @"wrist_camera_mount/base_front.obj" as ExportedMeshes.wrist_camera_mount_base_front.Root
+import @"wrist_camera_mount/base_back.obj" as ExportedMeshes.wrist_camera_mount_base_back.Root
+import @"wrist_camera_mount/extension.obj" as ExportedMeshes.wrist_camera_mount_extension.Root
+import @"wrist_camera_mount/adapter.obj" as ExportedMeshes.wrist_camera_mount_adapter.Root
+
 SchunkEGU60 is SchunkEGU60Assembly:
     finger_1 becomes Physics3D.Bodies.RigidBody with finger_1Body
     finger_2 becomes Physics3D.Bodies.RigidBody with finger_2Body
@@ -7,6 +12,44 @@ SchunkEGU60WARA is SchunkEGU60Assembly:
     finger_1 becomes Physics3D.Bodies.RigidBody with WaraFinger1Body
     finger_2 becomes Physics3D.Bodies.RigidBody with WaraFinger2Body
     with SchunkEGU60Behavior
+
+    # Aim the camera's view axis through ee_frame (the TCP).
+    camera_mount_hinge_angle_deg is Real: -7.0
+    realsense_d405_size is Math.Vec3: {0.042, 0.042, 0.023}
+    camera_mount_hinge_center is Math.Vec3: {-0.07045603, 0.0, 0.00872897}
+    camera_mount_hinge_rotation is Math.Quat: Math.Quat.angle_axis(Math.Functions.deg_to_rad(camera_mount_hinge_angle_deg), Math.Vec3.Y_AXIS())
+    gripper_house:
+        # Camera mount attached to wrist.
+        visual_wrist_camera_mount_base_front is ExportedMeshes.wrist_camera_mount_base_front.Root with Visuals.Materials.VisualMaterialOverrideTrait:
+            material_override: CameraMountBlack
+            local_transform.position: {0.0, 0.0, 0.0}
+            local_transform.rotation: {0.5, -0.5, -0.5, 0.5}
+            local_transform.scale: {1.0, 1.0, 1.0}
+        visual_wrist_camera_mount_base_back is ExportedMeshes.wrist_camera_mount_base_back.Root with Visuals.Materials.VisualMaterialOverrideTrait:
+            material_override: CameraMountBlack
+            local_transform.position: {0.0, 0.0, 0.0}
+            local_transform.rotation: {0.5, -0.5, -0.5, 0.5}
+            local_transform.scale: {1.0, 1.0, 1.0}
+        visual_wrist_camera_mount_extension is ExportedMeshes.wrist_camera_mount_extension.Root with Visuals.Materials.VisualMaterialOverrideTrait:
+            material_override: CameraMountBlack
+            local_transform.position: camera_mount_hinge_center + camera_mount_hinge_rotation.rotate(Math.Vec3.from_xyz(0.000174304, 0.0, 0.01613124) - camera_mount_hinge_center)
+            local_transform.rotation: camera_mount_hinge_rotation * Math.Quat.from_xyzw(-0.49449175, -0.49449175, 0.50544822, 0.50544822)
+            local_transform.scale: {-1.0, 1.0, 1.0}
+        visual_wrist_camera_mount_adapter is ExportedMeshes.wrist_camera_mount_adapter.Root with Visuals.Materials.VisualMaterialOverrideTrait:
+            material_override: CameraMountBlack
+            local_transform.position: camera_mount_hinge_center + camera_mount_hinge_rotation.rotate(Math.Vec3.from_xyz(-0.09500029, 0.0, -0.026541786) - camera_mount_hinge_center)
+            local_transform.rotation: camera_mount_hinge_rotation * Math.Quat.from_xyzw(0.707106781, -0.707106781, 0.0, 0.0)
+            local_transform.scale: {1.0, 1.0, 1.0}
+        visual_wrist_camera is Visuals.Geometries.Box:
+            material: mat_1_017
+            size: realsense_d405_size
+            local_transform.rotation: gripper_house.visual_wrist_camera_mount_adapter.local_transform.rotation * Math.Quat.angle_axis(Math.Functions.deg_to_rad(30.0), Math.Vec3.X_AXIS())
+            local_transform.position: gripper_house.visual_wrist_camera_mount_adapter.local_transform.position + gripper_house.visual_wrist_camera_mount_adapter.local_transform.rotation.rotate(Math.Vec3.from_xyz(0.0, 0.0173205 - 0.25 * realsense_d405_size.z, 0.025 + 0.433012702 * realsense_d405_size.z))
+        wrist_camera_frame is Physics3D.Interactions.MateConnector:
+            .agx_observer_frame: true
+            position: gripper_house.visual_wrist_camera.local_transform.position + gripper_house.visual_wrist_camera.local_transform.rotation.rotate(Math.Vec3.from_xyz(0.0, 0.0, gripper_house.visual_wrist_camera.size.z * 0.5))
+            main_axis: gripper_house.visual_wrist_camera.local_transform.rotation.rotate(Math.Vec3.Z_AXIS())
+            normal: gripper_house.visual_wrist_camera.local_transform.rotation.rotate(Math.Vec3.X_AXIS())
 
 # Apply this behavior to any model derived from SchunkEGU60Assembly that supplies
 # geometry_finger_1_collision and geometry_finger_2_collision on its finger bodies.
@@ -85,3 +128,11 @@ trait GripperOutputSignals:
 
 const GripperMaterial is Physics.Geometries.Material:
     unique_name: "SchunkEGU60.GripperMaterial"
+
+const CameraMountBlack is Visuals.Materials.Material:
+    with Visuals.Materials.SurfaceFeatures.BaseColor
+    with Visuals.Materials.SurfaceFeatures.Roughness
+    with Visuals.Materials.SurfaceFeatures.Metallic
+    base_color_tint: {0.0, 0.0, 0.0, 1.0}
+    roughness: 0.5
+    metallic: 0.0

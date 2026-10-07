@@ -52,7 +52,7 @@ The main components are:
 * **`part_a`** — A loose Volvo part that the robot can manipulate. The properties of the rigid body is defined in the [OpenPLX](https://openplx.org/) file that is referenced in the config.
 * **`<foo>_cm`**, — Define contact materials between the objects in the scene. These configurations control properties such as friction and restitution.
 * **`fixed_camera_behind`** and **`fixed_camera_front`** — Fixed RGB cameras attached relative to the robot's reference body.
-* **`wrist_mounted_camera`** — An RGB camera that follows the robot's end-effector frame.
+* **`wrist_mounted_camera`** — An RGB camera attached above the gripper, pointed roughly at the robot's end-effector frame.
 Each camera's placement and resolution are configured using `CameraSensorCfg`.
 * **`scene_decorator`** — Configures visual elements such as the skybox and other scene decoration.
 

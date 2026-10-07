@@ -493,10 +493,9 @@ class WaraChallengeSceneCfg(InteractiveSceneCfg):
         up=(0.0272, 0.0164, 0.9995),
     )
 
-    assert GOFA_12_WARA_SCHUNK_EGU_60_CFG.ee_frame_name
     wrist_mounted_camera = CameraSensorCfg(
         origin_type="observer",
-        origin_name=GOFA_12_WARA_SCHUNK_EGU_60_CFG.plx_cfg.get_full_name(GOFA_12_WARA_SCHUNK_EGU_60_CFG.ee_frame_name),
+        origin_name=GOFA_12_WARA_SCHUNK_EGU_60_CFG.plx_cfg.get_full_name("tool.gripper_house.wrist_camera_frame"),
         show_in_viewer=True,
         width=D405_CAMERA_RESOLUTION[0],
         height=D405_CAMERA_RESOLUTION[1],
@@ -506,7 +505,7 @@ class WaraChallengeSceneCfg(InteractiveSceneCfg):
         depth_camera=False,
         eye_relative=(0.0, 0.0, 0.0),
         center_relative=(0.0, 0.0, 1.0),
-        up=(0.0, 1.0, 0.0),
+        up=(0.0, -1.0, 0.0),
     )
 
     # ---- Visuals ----
