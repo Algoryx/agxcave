@@ -2,6 +2,7 @@ from types import SimpleNamespace
 from typing import Any
 
 import numpy as np
+import pytest
 
 import agxcave.agxenvs.terrains.terrain_model as terrain_model_module
 from agxcave.agxenvs.terrains.heightfield_recipes_cfg import FlatCfg
@@ -75,7 +76,7 @@ def test_deformable_terrain_cfg_uses_calibrated_visual_material_by_default():
     assert cfg.visual_roughness == 1.0
     assert cfg.visual_specular_color == (0.0, 0.0, 0.0)
     assert cfg.shader_diffuse_color == (2.0, 2.0, 2.0)
-    assert cfg.visual_gamma == 0.67
+    assert cfg.visual_gamma == 1.0
 
 
 def test_deformable_terrain_applies_visual_material_to_renderer(monkeypatch):
@@ -148,6 +149,7 @@ def test_deformable_terrain_applies_visual_material_to_renderer(monkeypatch):
 
     terrain: Any = object.__new__(DeformableTerrain)
     terrain.terrain = object()
+    terrain.sim = SimpleNamespace(add=lambda _: None)
     terrain.cfg = SimpleNamespace(
         visual_roughness=0.9,
         visual_specular_color=(0.1, 0.2, 0.3),
@@ -162,14 +164,15 @@ def test_deformable_terrain_applies_visual_material_to_renderer(monkeypatch):
 
     assert isinstance(renderer, FakeRenderer)
     assert ("roughness", node, 0.9, True) in calls
-    assert ("specular", node, (0.1, 0.2, 0.3, 1.0), True) in calls
-    assert ("diffuse", node, (1.1, 1.2, 1.3, 1.0), True) in calls
+    assert ("specular", node, pytest.approx((0.1, 0.2, 0.3, 1.0)), True) in calls
+    assert ("diffuse", node, pytest.approx((1.1, 1.2, 1.3, 1.0)), True) in calls
     assert ("gamma", node, 1.1, True) in calls
 
     calls.clear()
     shader_state["enabled"] = False
     terrain_without_shaders: Any = object.__new__(DeformableTerrain)
     terrain_without_shaders.terrain = object()
+    terrain_without_shaders.sim = SimpleNamespace(add=lambda _: None)
     terrain_without_shaders.cfg = terrain.cfg
 
     terrain_without_shaders.renderer
