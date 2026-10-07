@@ -1,10 +1,7 @@
 # Releases
-0.1.24-SNAPSHOT:
-<<<<<<< HEAD
+0.1.24 (2026-10-07):
   - Add configurable viewer camera modes: `auto`, `free`, and interactive `orbit`. Body- and observer-based views default to orbit behavior in `auto` mode, while `free` allows an initially body/observer-relative camera without following it.
-=======
   - Add example policies under pretrained, first out is Lift-Cube-Franka-v0, see getting_started.
->>>>>>> origin/main
   - Add reproducible SB3 policy playback from explicit model paths, restoring saved environment, agent, and normalization state alongside pretrained policies.
     - Breaking changes
        - agxcave play command requires {sb3|lerobot} parameter
