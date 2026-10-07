@@ -16,7 +16,6 @@ from agxcave.agxenvs.assets.asset_base import AssetBase
 from agxcave.agxenvs.relaxation_cfg import RelaxedBodyCfg
 from agxcave.agxenvs.relaxation import ResetRelaxationStatus, velocity_status_for_bodies
 from agxcave.agxenvs.control import JointInterface
-from agxcave.agxenvs.control.signals import QUEUE_BACKEND, get_openplx_signal_backend
 
 from agxcave.agxenvs.utils.openplx import get_agx_name
 from .kinematic_chain import KinematicChain
@@ -61,9 +60,7 @@ class Articulation(AssetBase):
 
         # Load OpenPLX scene
         openplx_load = cfg.plx_cfg.class_type(cfg.plx_cfg)
-        self._openplx_result, self._assembly = openplx_load.load(
-            with_signal_queues=get_openplx_signal_backend() == QUEUE_BACKEND
-        )
+        self._openplx_result, self._assembly = openplx_load.load()
 
         # Joint interface handles all the actuated joints and their signals
         self.joint_interface = JointInterface(self)

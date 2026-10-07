@@ -1,13 +1,13 @@
 """Probe OpenPLX's newer control interface against existing agxcave models.
 
 This is intentionally a diagnostic script, not framework code. It loads the
-OpenPLX models directly, bypassing agxcave's ``JointInterface`` so the legacy
-signal queue path cannot overwrite the control-interface input.
+OpenPLX models directly, bypassing agxcave's ``JointInterface`` to test control
+payloads independently of a task.
 
 Run from the agxcave repo root after sourcing AGX and activating the venv:
 
     python scripts/debug/openplx_control_interface_probe.py
-    python scripts/debug/openplx_control_interface_probe.py --asset all-assets --no-signal-queues
+    python scripts/debug/openplx_control_interface_probe.py --asset all-assets
 """
 
 from __future__ import annotations
@@ -57,19 +57,19 @@ def _try_control_write(control: PyControlInterface, input_name: str, value: floa
     raise RuntimeError(f"All control write attempts failed for {input_name!r}:\n  {joined}")
 
 
-def _load_cfg(cfg, use_signal_queues: bool):
+def _load_cfg(cfg):
     plx_cfg = cfg.plx_cfg
     openplx_load = plx_cfg.class_type(plx_cfg)
-    load_result, _ = openplx_load.load(with_signal_queues=use_signal_queues)
+    load_result, _ = openplx_load.load()
     interface = load_result.scene().getObject(plx_cfg.signal_interface_name)
     if interface is None:
         raise RuntimeError(f"Could not find interface {plx_cfg.signal_interface_name!r}.")
     return load_result, interface
 
 
-def _load_franka(use_signal_queues: bool):
+def _load_franka():
     cfg = FRANKA_PANDA_CFG.copy()
-    load_result, interface = _load_cfg(cfg, use_signal_queues)
+    load_result, interface = _load_cfg(cfg)
     assembly = load_result.assembly().get()
     constraints = {
         "panda_joint1_input": assembly.getConstraint(cfg.plx_cfg.get_full_name("panda_joint1_actuator")),
@@ -109,14 +109,14 @@ def _constraint_target_position(constraint) -> float | None:
     return None
 
 
-def run_probe(target: float, use_signal_queues: bool, collapse_single_field_controls: bool) -> None:
+def run_probe(target: float, collapse_single_field_controls: bool) -> None:
     sim_ctx = SimulationContext(
         SimulationCfg(headless=True, render_interval=0),
         agx_args=None,
     )
 
     try:
-        cfg, load_result, interface, constraints = _load_franka(use_signal_queues)
+        cfg, load_result, interface, constraints = _load_franka()
         control = PyControlInterface(
             load_result,
             interface,
@@ -132,7 +132,6 @@ def run_probe(target: float, use_signal_queues: bool, collapse_single_field_cont
         initial_targets = {name: _constraint_target_position(constraint) for name, constraint in constraints.items()}
         print("OpenPLX control probe")
         print(f"  model: {cfg.plx_cfg.get_full_model_name()}")
-        print(f"  loaded with signal queues: {use_signal_queues}")
         print(f"  collapse single-field controls: {collapse_single_field_controls}")
         print(f"  interface: {cfg.plx_cfg.signal_interface_name}")
         print(f"  inputs: {sorted(interface.getInputs().keys())}")
@@ -164,13 +163,13 @@ def run_probe(target: float, use_signal_queues: bool, collapse_single_field_cont
         sim_ctx.close()
 
 
-def _load_excavator(use_signal_queues: bool):
+def _load_excavator():
     cfg = KOMATSU_EXCAVATOR_CFG.copy()
-    load_result, interface = _load_cfg(cfg, use_signal_queues)
+    load_result, interface = _load_cfg(cfg)
     return cfg, load_result, interface
 
 
-def run_excavator_output_probe(use_signal_queues: bool, collapse_single_field_controls: bool) -> None:
+def run_excavator_output_probe(collapse_single_field_controls: bool) -> None:
     """Read a few excavator outputs through PyControlInterface."""
     sim_ctx = SimulationContext(
         SimulationCfg(headless=True, render_interval=0),
@@ -185,7 +184,7 @@ def run_excavator_output_probe(use_signal_queues: bool, collapse_single_field_co
     )
 
     try:
-        cfg, load_result, interface = _load_excavator(use_signal_queues)
+        cfg, load_result, interface = _load_excavator()
         control = PyControlInterface(
             load_result,
             interface,
@@ -194,7 +193,6 @@ def run_excavator_output_probe(use_signal_queues: bool, collapse_single_field_co
 
         print("OpenPLX control output probe")
         print(f"  model: {cfg.plx_cfg.get_full_model_name()}")
-        print(f"  loaded with signal queues: {use_signal_queues}")
         print(f"  collapse single-field controls: {collapse_single_field_controls}")
         print(f"  interface: {cfg.plx_cfg.signal_interface_name}")
         print(f"  inputs: {sorted(interface.getInputs().keys())}")
@@ -294,10 +292,9 @@ def _try_payloads(
     return False, "; ".join(errors)
 
 
-def run_all_io_probe(use_signal_queues: bool, collapse_single_field_controls: bool) -> None:
+def run_all_io_probe(collapse_single_field_controls: bool) -> None:
     """Try every input and output exposed by known agxcave OpenPLX assets."""
     print("OpenPLX control interface input/output matrix")
-    print(f"  loaded with signal queues: {use_signal_queues}")
     print(f"  collapse single-field controls: {collapse_single_field_controls}")
 
     for model in _probe_models():
@@ -307,7 +304,7 @@ def run_all_io_probe(use_signal_queues: bool, collapse_single_field_controls: bo
         )
         try:
             cfg = model.cfg.copy()
-            load_result, interface = _load_cfg(cfg, use_signal_queues)
+            load_result, interface = _load_cfg(cfg)
             control = PyControlInterface(
                 load_result,
                 interface,
@@ -347,7 +344,6 @@ def main() -> None:
         help="Which diagnostic to run.",
     )
     parser.add_argument("--target", type=float, default=0.25)
-    parser.add_argument("--no-signal-queues", action="store_true")
     parser.add_argument(
         "--expanded-controls",
         action="store_true",
@@ -357,22 +353,18 @@ def main() -> None:
         ),
     )
     args = parser.parse_args()
-    use_signal_queues = not args.no_signal_queues
     collapse_single_field_controls = not args.expanded_controls
     if args.asset == "franka-inputs":
         run_probe(
             args.target,
-            use_signal_queues=use_signal_queues,
             collapse_single_field_controls=collapse_single_field_controls,
         )
     elif args.asset == "excavator-outputs":
         run_excavator_output_probe(
-            use_signal_queues=use_signal_queues,
             collapse_single_field_controls=collapse_single_field_controls,
         )
     else:
         run_all_io_probe(
-            use_signal_queues=use_signal_queues,
             collapse_single_field_controls=collapse_single_field_controls,
         )
 
