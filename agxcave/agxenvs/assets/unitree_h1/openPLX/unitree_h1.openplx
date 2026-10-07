@@ -29,7 +29,6 @@ GroundPlane is Physics3D.Bodies.RigidBody:
 
 UnitreeH1Tool is humanoid.UnitreeH1:
     surface_contact_model is FootFloorModel
-    reference_body: pelvis
     # Anchor the imported URDF at its declared root. Without this, SNAP chooses
     # an arbitrary valid pose for the underconstrained joint graph.
     pelvis.kinematics.local_transform.position: {0.0, 0.0, 0.0}
