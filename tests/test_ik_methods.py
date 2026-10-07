@@ -96,3 +96,57 @@ def test_velocity_differential_ik_method_forwards_target_twist():
 def test_differential_ik_config_rejects_negative_damping(cfg_type):
     with pytest.raises(ValueError, match="damping_coefficient must be non-negative"):
         cfg_type(damping_coefficient=-0.1)
+
+
+@pytest.mark.parametrize("solver", ["pseudoinverse", "damped_least_squares"])
+@pytest.mark.parametrize("ignore_rotation", [False, True])
+@pytest.mark.parametrize("rotation_angle", [0.0, 0.4])
+def test_position_differential_ik_translation_and_rotation(solver, ignore_rotation, rotation_angle):
+    # Each joint contributes 2 to translation and 3 to rotation. This has a
+    # closed-form solution that distinguishes the three-row and six-row solves.
+    class FakeChain:
+        def compute_FK_b(self, q):
+            return agx.Quat(), agx.Vec3(1.0, 2.0, 3.0)
+
+        def compute_jacobian(self, *, q_current):
+            return np.vstack((2.0 * np.eye(3), 3.0 * np.eye(3)))
+
+    cfg = PositionDifferentialIKMethodCfg(solver=solver, damping_coefficient=0.3, ignore_rotation=ignore_rotation)
+    q = np.array([0.1, 0.2, -0.3])
+    translation = np.array([0.1, -0.2, 0.3])
+    result = cfg.class_type(cfg, cast(KinematicChain, FakeChain())).compute_joint_targets(
+        q_current=q,
+        target=(agx.Quat(rotation_angle, agx.Vec3(0, 0, 1)), agx.Vec3(*(translation + [1.0, 2.0, 3.0]))),
+    )
+
+    damping_squared = 0.3**2 if solver == "damped_least_squares" else 0.0
+    numerator = 2.0 * translation
+    denominator = 4.0 + damping_squared
+    if not ignore_rotation:
+        numerator += 3.0 * np.array([0.0, 0.0, rotation_angle])
+        denominator += 9.0
+    assert result == pytest.approx(q + numerator / denominator)
+
+
+@pytest.mark.parametrize("solver", ["pseudoinverse", "damped_least_squares"])
+@pytest.mark.parametrize("ignore_rotation", [False, True])
+@pytest.mark.parametrize("angular_velocity", [(0.0, 0.0, 0.0), (0.4, -0.5, 0.6)])
+def test_velocity_differential_ik_translation_and_rotation(solver, ignore_rotation, angular_velocity):
+    class FakeChain:
+        def compute_jacobian(self, *, q_current):
+            return np.vstack((2.0 * np.eye(3), 3.0 * np.eye(3)))
+
+    cfg = VelocityDifferentialIKMethodCfg(solver=solver, damping_coefficient=0.3, ignore_rotation=ignore_rotation)
+    linear_velocity = np.array([0.1, -0.2, 0.3])
+    result = cfg.class_type(cfg, cast(KinematicChain, FakeChain())).compute_joint_targets(
+        q_current=[0.1, 0.2, -0.3],
+        target=(agx.Vec3(*linear_velocity), agx.Vec3(*angular_velocity)),
+    )
+
+    damping_squared = 0.3**2 if solver == "damped_least_squares" else 0.0
+    numerator = 2.0 * linear_velocity
+    denominator = 4.0 + damping_squared
+    if not ignore_rotation:
+        numerator += 3.0 * np.array(angular_velocity)
+        denominator += 9.0
+    assert result == pytest.approx(numerator / denominator)

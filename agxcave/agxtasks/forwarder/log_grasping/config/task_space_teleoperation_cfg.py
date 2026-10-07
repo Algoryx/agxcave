@@ -91,7 +91,7 @@ def create_env_cfg_with_teleoperation(
     show_transitions: bool = False,
 ):
     """Attach keyboard or joystick teleoperation to the task-space environment."""
-    cfg = add_teleoperation_to_env_cfg(
+    return add_teleoperation_to_env_cfg(
         env_cfg=cfg,
         available_teleoperation_cfgs={
             "keyboard": KeyboardTeleoperationCfg,
@@ -100,6 +100,3 @@ def create_env_cfg_with_teleoperation(
         device_type=device_type,
         show_transitions=show_transitions,
     )
-    cfg.scene.scene_decorator.observations_to_screen = False
-    cfg.scene.scene_decorator.rewards_to_screen = False
-    return cfg
