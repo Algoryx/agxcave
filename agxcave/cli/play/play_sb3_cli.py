@@ -347,8 +347,11 @@ def _run_play(env_cfg, agent_cfg, args_cli):
         print(f"Min/Max reward: {min(episode_rewards):.3f}/{max(episode_rewards):.3f}")
     print(f"Mean length: {mean_length:.1f} steps")
     if args_cli.video and video_path:
-        # Flush the capture worker and encoder while the AGX application and
-        # simulation are still alive, before env.close() releases their state.
+        # Finish capture and encoding while AGX state is still alive. Otherwise
+        # env.close() can release simulation resources before the native capture
+        # worker finishes cleanup. Leaving this to process shutdown causes a
+        # segmentation fault during headless video playback, even if the
+        # episode has completed and the video file has been written.
         base_env.get_wrapper_attr("app").getVideoServerCapture().stopProcess()
         print(f"Video saved to: {video_path}.mp4")
     print("=" * 50)
