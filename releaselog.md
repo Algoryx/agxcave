@@ -1,5 +1,6 @@
 # Releases
 0.1.24 (2026-10-07):
+  - Fix the Unitree G1 body-only and articulated-hand OpenPLX models to initialize their floating pelvis root deterministically.
   - Add configurable viewer camera modes: `auto`, `free`, and interactive `orbit`. Body- and observer-based views default to orbit behavior in `auto` mode, while `free` allows an initially body/observer-relative camera without following it.
   - Add example policies under pretrained, first out is Lift-Cube-Franka-v0, see getting_started.
   - Add reproducible SB3 policy playback from explicit model paths, restoring saved environment, agent, and normalization state alongside pretrained policies.
