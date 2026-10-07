@@ -111,6 +111,12 @@ Forwarder895 is Forwarder895Basic:
             start: -Math.PI
             end: 0
 
+    grapple_drivetrain is Robotics.Joints.CoupledJointDriveTrain:
+        primary_actuator becomes DriveTrain.HingeActuator:
+            mate_3d: hinge_gripper_inner
+        mimic_actuator becomes DriveTrain.HingeActuator:
+            mate_3d: hinge_gripper_outer
+
     grapple_rotate_hinge_joint is Robotics.Joints.HingeJoint:
         links: []
         mate: hinge_gripper_rotate
