@@ -67,18 +67,22 @@ def test_play_accepts_hydra_configuration_selection():
         (["--render-interval", "4"], False, 4),
     ],
 )
-def test_play_accepts_rendering_options(options, headless, render_interval):
-    args = configure_parser(argparse.ArgumentParser()).parse_args(["sb3", "agxcave/Task-v0", "run-001", *options])
+@pytest.mark.parametrize("source", ["sb3", "lerobot"])
+def test_play_accepts_rendering_options(source, options, headless, render_interval):
+    model_args = ["run-001"] if source == "sb3" else []
+    args = configure_parser(argparse.ArgumentParser()).parse_args([source, "agxcave/Task-v0", *model_args, *options])
 
     assert args.headless is headless
     assert args.render_interval == render_interval
 
 
 @pytest.mark.parametrize("interval", ["-1", "1.5", "invalid"])
-def test_play_rejects_invalid_render_interval(interval):
+@pytest.mark.parametrize("source", ["sb3", "lerobot"])
+def test_play_rejects_invalid_render_interval(source, interval):
     parser = configure_parser(argparse.ArgumentParser())
+    model_args = ["run-001"] if source == "sb3" else []
     with pytest.raises(SystemExit):
-        parser.parse_args(["sb3", "agxcave/Task-v0", "run-001", "--render-interval", interval])
+        parser.parse_args([source, "agxcave/Task-v0", *model_args, "--render-interval", interval])
 
 
 def test_play_rejects_hydra_multirun():

@@ -36,13 +36,6 @@ from ..hydra_cli_utils import (
 )
 
 
-def _nonnegative_int(value: str) -> int:
-    interval = int(value)
-    if interval < 0:
-        raise argparse.ArgumentTypeError("must be a nonnegative integer")
-    return interval
-
-
 def configure_parser(subparsers: argparse._SubParsersAction) -> argparse.ArgumentParser:
     """Register the SB3 source parser."""
     parser = subparsers.add_parser("sb3", help="Play a Stable-Baselines3 policy.")
@@ -68,14 +61,6 @@ def configure_parser(subparsers: argparse._SubParsersAction) -> argparse.Argumen
         choices=["keyboard"],
         default=None,
         help="Interactively control the task command with this device.",
-    )
-    parser.add_argument("--headless", action="store_true", help="Play without a visible window.")
-    parser.add_argument(
-        "--render-interval",
-        type=_nonnegative_int,
-        default=None,
-        help="Simulation steps between rendered frames. 0 disables rendering (requires --headless, without "
-        "--video). Defaults to the saved/configured interval, with at least 1 for visible playback or video.",
     )
     add_realtime_arg(parser)
     add_rcs_arg(parser)
