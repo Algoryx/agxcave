@@ -1,9 +1,7 @@
 import logging
 from typing import Any, Dict
 
-import agx
 import agxOpenPLX
-import openplx
 from agxPythonModules.openplx.control import PyControlInterface
 from agxPythonModules.utils.environment import simulation
 
@@ -53,33 +51,10 @@ class Signals(DeallocateableStepEventListener):
         if key not in self.inputs:
             raise KeyError(f"No input registered under key: {key}")
 
-        errors: list[str] = []
-        for payload in self._control_payloads(value):
-            try:
-                ok = self._control.write(key, payload)
-                if not ok:
-                    errors.append(f"{payload!r}: write returned False")
-                    continue
-                self._control.heap_if.flush()
-                return
-            except Exception as e:
-                errors.append(f"{payload!r}: {e}")
-
-        joined = "\n  ".join(errors)
-        raise RuntimeError(f"Failed to write OpenPLX control input {key!r}:\n  {joined}")
-
-    def _control_payloads(self, value):
-        """Return likely JSON payloads for OpenPLX control writes."""
-        if isinstance(value, openplx.Math.Vec3):
-            x, y, z = value.x(), value.y(), value.z()
-            return ([x, y, z], {"x": x, "y": y, "z": z})
-        elif isinstance(value, agx.Vec3):
-            x, y, z = value.x(), value.y(), value.z()
-            return ([x, y, z], {"x": x, "y": y, "z": z})
-        elif isinstance(value, openplx.Math.Vec2):
-            x, y = value.x(), value.y()
-            return ({"min": x, "max": y}, {"lower": x, "upper": y}, {"x": x, "y": y}, [x, y])
-        elif isinstance(value, agx.Vec2):
-            x, y = value.x(), value.y()
-            return ({"min": x, "max": y}, {"lower": x, "upper": y}, {"x": x, "y": y}, [x, y])
-        return (value,)
+        try:
+            ok = self._control.write(key, value)
+        except Exception as e:
+            raise RuntimeError(f"Failed to write OpenPLX control input {key!r}: {e}") from e
+        if not ok:
+            raise RuntimeError(f"Failed to write OpenPLX control input {key!r}: write returned False")
+        self._control.heap_if.flush()

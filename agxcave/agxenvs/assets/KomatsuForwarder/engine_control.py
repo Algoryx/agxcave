@@ -6,8 +6,6 @@ import agxPowerLine
 from agxPythonModules.utils.environment import simulation
 from agxcave.agxenvs.utils.deallocatable_step_event_listener import DeallocateableStepEventListener
 
-import openplx
-
 
 class EngineControl(DeallocateableStepEventListener):
     """
@@ -89,8 +87,10 @@ class EngineControl(DeallocateableStepEventListener):
         """
         Set available torque range for engine
         """
-        torque_range = openplx.Math.Vec2.from_xy(torque_min, torque_max)
-        self.signals.send("engine_torque_range_input", torque_range)
+        self.signals.send(
+            "engine_torque_range_input",
+            {"min": torque_min, "max": torque_max},
+        )
 
     def parametric_torque(self, rpm, tau0=1500, omega1=600, tau1=2000, alpha=1e-4, **kwargs):
         """
