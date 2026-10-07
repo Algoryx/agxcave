@@ -97,12 +97,13 @@ class JoystickTeleoperationCfg(ConfigBase):
                     magnitude=0.2,
                 ),
                 rot_x=JoystickControlCfg.ScalarActionThumbstickMappingCfg(
-                    axis=ThumbstickAxis.R3_Y,
+                    axis=ThumbstickAxis.R3_X,
                     magnitude=0.5,
                 ),
                 rot_y=JoystickControlCfg.ScalarActionThumbstickMappingCfg(
-                    axis=ThumbstickAxis.R3_X,
-                    magnitude=1.0,
+                    axis=ThumbstickAxis.R3_Y,
+                    magnitude=0.5,
+                    is_inverted=True,
                 ),
                 rot_z=JoystickControlCfg.ScalarActionButtonMappingCfg(
                     button_positive=Button.L1,

@@ -4,9 +4,9 @@ SchunkEGU60 is Schunk_EGU_60:
 	with CoupledFingers
 	with ContactMaterials
 	with FingerJointRange
-	
+
 	gripper_house.inertia.mass: 2.77	# From datasheet
-    
+
     finger_joint_1.position_output.enabled: true
     finger_joint_1.velocity_output.enabled: true
     finger_joint_2.position_output.enabled: true
@@ -26,9 +26,10 @@ trait BaseConnector:
 			normal: Math.Vec3.X_AXIS()
 		ee_frame is Physics3D.Interactions.MateConnector:
 			.agx_observer_frame: true
-			position: Math.Vec3.from_xyz(0, 0, -0.23)
-			main_axis: Math.Vec3.Z_AXIS()
-			normal: Math.Vec3.Y_AXIS()
+			# GoFa tool0 -> gripper end-effector: (0, 0, 0.195) m with identity rotation.
+			position: Math.Vec3.from_xyz(0, 0, -0.195)
+			main_axis: -Math.Vec3.Z_AXIS()
+			normal: -Math.Vec3.Y_AXIS()
 
 
 trait CoupledFingers:

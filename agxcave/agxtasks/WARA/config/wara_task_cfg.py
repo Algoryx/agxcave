@@ -497,7 +497,7 @@ class WaraChallengeSceneCfg(InteractiveSceneCfg):
         far=600.0,
         depth_camera=False,
         eye_relative=(0.0, 0.0, 0.0),
-        center_relative=(0.0, 0.0, -1.0),
+        center_relative=(0.0, 0.0, 1.0),
         up=(0.0, 1.0, 0.0),
     )
 
