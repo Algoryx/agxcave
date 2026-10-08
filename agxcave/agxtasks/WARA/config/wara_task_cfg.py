@@ -63,6 +63,9 @@ D405_CAMERA_VERTICAL_FOV = 58.0
 PALLET_HEIGHT = 0.143432
 PALLET_TOP_OFFSET = -0.071717 + PALLET_HEIGHT / 2
 
+FIXED_CAMERA_POSITION = (0.74252, 0.39614, 1.49402)
+FIXED_CAMERA_ROTATION = Rotation.from_quat((-0.680145, 0.730329, -0.051787, -0.036597))
+
 
 def _rack_screens_cfg(rack_cfg: OpenPlxRigidBodyCfg, model_path: Path) -> RigidBodyCollectionCfg:
     """Six touching screens around the rack's left, back, and right sides."""
@@ -540,11 +543,8 @@ class WaraChallengeSceneCfg(InteractiveSceneCfg):
     )
 
     # ----- Cameras (aspect ratio, and FOV based on SICK PLB-521/522 and RealSense D405) ------
-    fixed_camera_behind = CameraSensorCfg(
-        origin_type="body",
-        origin_name=GOFA_12_WARA_SCHUNK_EGU_60_CFG.plx_cfg.get_full_name(
-            GOFA_12_WARA_SCHUNK_EGU_60_CFG.reference_body_name
-        ),
+    fixed_camera_above = CameraSensorCfg(
+        origin_type="world",
         show_in_viewer=False,
         width=SICK_CAMERA_RESOLUTION[0],
         height=SICK_CAMERA_RESOLUTION[1],
@@ -552,26 +552,9 @@ class WaraChallengeSceneCfg(InteractiveSceneCfg):
         near=0.1,
         far=600.0,
         depth_camera=False,
-        eye_relative=(0.0629, -0.1673, 1.2),
-        center_relative=(0.4013, -0.0227, 0.5440),
-        up=(0.9071, 0.2053, 0.3674),
-    )
-
-    fixed_camera_front = CameraSensorCfg(
-        origin_type="body",
-        origin_name=GOFA_12_WARA_SCHUNK_EGU_60_CFG.plx_cfg.get_full_name(
-            GOFA_12_WARA_SCHUNK_EGU_60_CFG.reference_body_name
-        ),
-        show_in_viewer=False,
-        width=SICK_CAMERA_RESOLUTION[0],
-        height=SICK_CAMERA_RESOLUTION[1],
-        fovy=SICK_CAMERA_VERTICAL_FOV,
-        near=0.1,
-        far=600.0,
-        depth_camera=False,
-        eye_relative=(1.4, 0, 0.3),
-        center_relative=(0.3433, 0, 0.3486),
-        up=(0.0272, 0.0164, 0.9995),
+        eye_relative=FIXED_CAMERA_POSITION,
+        center_relative=tuple(FIXED_CAMERA_ROTATION.apply((0.0, 0.0, 1.0)) + FIXED_CAMERA_POSITION),
+        up=tuple(FIXED_CAMERA_ROTATION.apply((0.0, -1.0, 0.0))),
     )
 
     wrist_mounted_camera = CameraSensorCfg(
@@ -617,11 +600,8 @@ class VisualObservationsCfg(ConfigBase):
         wrist_camera = ObservationTermCfg(
             func=mdp.camera_rgb, params={"camera_cfg": SceneEntityCfg(name="wrist_mounted_camera")}
         )
-        fixed_camera_behind = ObservationTermCfg(
-            func=mdp.camera_rgb, params={"camera_cfg": SceneEntityCfg(name="fixed_camera_behind")}
-        )
-        fixed_camera_front = ObservationTermCfg(
-            func=mdp.camera_rgb, params={"camera_cfg": SceneEntityCfg(name="fixed_camera_front")}
+        fixed_camera_above = ObservationTermCfg(
+            func=mdp.camera_rgb, params={"camera_cfg": SceneEntityCfg(name="fixed_camera_above")}
         )
 
         def __post_init__(self):
