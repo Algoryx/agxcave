@@ -1,12 +1,12 @@
-from agxcave.agxenvs.utils.configclass import MISSING, configclass
+from agxcave.agxenvs.utils.configclass import ConfigBase, MISSING, configclass
 
 
 @configclass
-class KeyboardCommandControlCfg:
+class KeyboardCommandControlCfg(ConfigBase):
     """Configuration for incremental keyboard control of a command term."""
 
     @configclass
-    class CommandKeyMappingCfg:
+    class CommandKeyMappingCfg(ConfigBase):
         """Configuration for a single command dimension mapping."""
 
         index: int = MISSING

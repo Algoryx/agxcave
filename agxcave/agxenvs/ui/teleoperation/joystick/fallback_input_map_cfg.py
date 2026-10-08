@@ -1,8 +1,8 @@
-from agxcave.agxenvs.utils.configclass import configclass
+from agxcave.agxenvs.utils.configclass import ConfigBase, configclass
 
 
 @configclass
-class JoystickFallbackInputMapCfg:
+class JoystickFallbackInputMapCfg(ConfigBase):
     """Input mapping for an unsupported device."""
 
     button_a: int = 0

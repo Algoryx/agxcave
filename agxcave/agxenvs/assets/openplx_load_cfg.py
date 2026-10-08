@@ -2,7 +2,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Protocol, Sequence
 
-from agxcave.agxenvs.utils.configclass import MISSING, configclass
+from agxcave.agxenvs.utils.configclass import ConfigBase, MISSING, configclass
 
 from .openplx_load import OpenPLXArticulation, OpenPLXLoad
 
@@ -28,7 +28,7 @@ class Physics3DReadMode:
 
 
 @configclass
-class OpenPLXLoadCfg:
+class OpenPLXLoadCfg(ConfigBase):
     """Configuration for loading an OpenPLX model."""
 
     class_type: type[OpenPLXLoad] = OpenPLXLoad

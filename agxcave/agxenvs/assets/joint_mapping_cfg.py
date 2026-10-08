@@ -1,12 +1,12 @@
 from __future__ import annotations
 
-from agxcave.agxenvs.utils.configclass import MISSING, configclass
+from agxcave.agxenvs.utils.configclass import ConfigBase, MISSING, configclass
 
 from .joint_mapping import JointMapping, PolynomialJointMapping
 
 
 @configclass
-class JointMappingCfg:
+class JointMappingCfg(ConfigBase):
     """Configuration for a mapping from a commanded joint to an actuator joint."""
 
     class_type: type[JointMapping] = MISSING

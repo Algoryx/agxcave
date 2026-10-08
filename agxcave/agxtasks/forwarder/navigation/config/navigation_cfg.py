@@ -1,6 +1,6 @@
 # Viktor Wiberg | viktor.wiberg@algoryx.com
 
-from agxcave.agxenvs.utils.configclass import MISSING, configclass
+from agxcave.agxenvs.utils.configclass import ConfigBase, MISSING, configclass
 from agxcave.agxenvs import ManagerBasedEnvCfg
 from agxcave.agxenvs.sim import SimulationCfg
 from agxcave.agxenvs.scene import InteractiveSceneCfg
@@ -74,7 +74,7 @@ class RigidTerrainNavigationSceneCfg(_BaseNavigationSceneCfg):
 
 
 @configclass
-class NavigationActionCfg:
+class NavigationActionCfg(ConfigBase):
     vehicle_actions = VehicleActionCfg(
         asset_name="robot",
         command_names=("speed", "steering"),
@@ -83,7 +83,7 @@ class NavigationActionCfg:
 
 # TODO Add reward function (like its a small thing to do)
 @configclass
-class NavigationRewardsCfg:
+class NavigationRewardsCfg(ConfigBase):
     dummy = RewardTermCfg(
         func=mdp.dummy_reward,
         weight=1.0,
@@ -92,7 +92,7 @@ class NavigationRewardsCfg:
 
 # TODO Add observation space
 @configclass
-class NavigationObservationsCfg:
+class NavigationObservationsCfg(ConfigBase):
     @configclass
     class PolicyCfg(ObservationGroupCfg):
         joint_dummy = ObservationTermCfg(
@@ -103,7 +103,7 @@ class NavigationObservationsCfg:
 
 
 @configclass
-class TerminationsCfg:
+class TerminationsCfg(ConfigBase):
     max_steps = TerminationTermCfg(
         func=mdp.time_out,
         time_out=True,

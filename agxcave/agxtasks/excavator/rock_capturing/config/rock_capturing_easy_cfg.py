@@ -3,7 +3,7 @@
 
 # PPO-optimized config for easier rock capturing learning
 
-from agxcave.agxenvs.utils.configclass import configclass
+from agxcave.agxenvs.utils.configclass import ConfigBase, configclass
 from agxcave.agxtasks.excavator.rock_capturing.config.rock_capturing_cfg import RockCapturingEnvCfg
 from agxcave.agxtasks.excavator.mdp.actions.excavator_action_cfg import (
     ExcavatorJointVelocityActionCfg,
@@ -11,7 +11,7 @@ from agxcave.agxtasks.excavator.mdp.actions.excavator_action_cfg import (
 
 
 @configclass
-class ActionWithoutRotCfg:
+class ActionWithoutRotCfg(ConfigBase):
     joint_actions = ExcavatorJointVelocityActionCfg(
         asset_name="robot",
         joint_names=(
@@ -34,7 +34,7 @@ class ActionWithoutRotCfg:
 
 
 @configclass
-class ActionWithoutTiltCfg:
+class ActionWithoutTiltCfg(ConfigBase):
     joint_actions = ExcavatorJointVelocityActionCfg(
         asset_name="robot",
         joint_names=(

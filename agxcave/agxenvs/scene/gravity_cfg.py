@@ -1,12 +1,12 @@
 from typing import Any, Type, ClassVar
 
 import agx
-from agxcave.agxenvs.utils.configclass import MISSING, configclass
+from agxcave.agxenvs.utils.configclass import ConfigBase, MISSING, configclass
 from agxcave.agxenvs.scene.gravity import UniformGravityField, PointGravityField
 
 
 @configclass
-class GravityFieldCfg:
+class GravityFieldCfg(ConfigBase):
     class_type: ClassVar[Type[Any]] = MISSING
     x: float = 0.0
     y: float = 0.0

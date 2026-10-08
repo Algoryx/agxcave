@@ -6,7 +6,7 @@ from enum import IntEnum
 
 import agx
 
-from agxcave.agxenvs.utils.configclass import MISSING, configclass
+from agxcave.agxenvs.utils.configclass import ConfigBase, MISSING, configclass
 
 
 TerrainMaterialVariant = Literal["terrain", "particle"]
@@ -30,18 +30,18 @@ DirectionalParamType: TypeAlias = DirectionalParam | TwoDirectionalParams
 
 
 @configclass
-class AssetMaterialRef:
+class AssetMaterialRef(ConfigBase):
     asset_name: str = MISSING
     material_name: str = MISSING
 
 
 @configclass
-class TerrainMaterialRef:
+class TerrainMaterialRef(ConfigBase):
     variant: TerrainMaterialVariant = MISSING
 
 
 @configclass
-class ContactMaterialParametersCfg:
+class ContactMaterialParametersCfg(ConfigBase):
     """
     Contact material template: Just to se what we have to choose from.
     During runtime these are converted to CamelCase, which maps to their
@@ -73,7 +73,7 @@ friction_models = agx.ScaleBoxFrictionModel | agx.IterativeProjectedConeFriction
 
 
 @configclass
-class FrictionModelCfg:
+class FrictionModelCfg(ConfigBase):
     """Friction model setup for a contact material."""
 
     model: type[friction_models] = agx.ScaleBoxFrictionModel
@@ -85,7 +85,7 @@ class FrictionModelCfg:
 
 
 @configclass
-class ContactMaterialCfg:
+class ContactMaterialCfg(ConfigBase):
     entity1: AssetMaterialRef = MISSING
     entity2: AssetMaterialRef | TerrainMaterialRef = MISSING
 

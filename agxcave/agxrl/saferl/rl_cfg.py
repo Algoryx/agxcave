@@ -2,11 +2,11 @@ from __future__ import annotations
 
 from typing import Any, Literal, Union
 
-from agxcave.agxenvs.utils.configclass import MISSING, configclass
+from agxcave.agxenvs.utils.configclass import ConfigBase, MISSING, configclass
 
 
 @configclass
-class SafeRlPpoActorCriticCfg:
+class SafeRlPpoActorCriticCfg(ConfigBase):
     """Configuration for the PPO actor-critic networks."""
 
     class_name: str = "ActorCritic"
@@ -56,7 +56,7 @@ class SafeRlP3oActorCriticCfg(SafeRlPpoActorCriticCfg):
 
 
 @configclass
-class SafeRlPpoAlgorithmCfg:
+class SafeRlPpoAlgorithmCfg(ConfigBase):
     """Configuration for the PPO algorithm."""
 
     class_name: str = "PPO"
@@ -150,7 +150,7 @@ class SafeRlP3oAlgorithmCfg(SafeRlPpoAlgorithmCfg):
 
 
 @configclass
-class SafeRlSacActorCriticCfg:
+class SafeRlSacActorCriticCfg(ConfigBase):
     """Configuration for the SAC actor-critic networks."""
 
     class_name: str = "SACActorCritic"
@@ -167,7 +167,7 @@ class SafeRlSacActorCriticCfg:
 
 
 @configclass
-class SafeRlSacAlgorithmCfg:
+class SafeRlSacAlgorithmCfg(ConfigBase):
     """Configuration for the SAC algorithm."""
 
     class_name: str = "SAC"
@@ -219,7 +219,7 @@ class SafeRlSacAlgorithmCfg:
 
 
 @configclass
-class SafeRlOnPolicyRunnerCfg:
+class SafeRlOnPolicyRunnerCfg(ConfigBase):
     """Configuration of the runner for on-policy algorithms."""
 
     seed: int = 42
@@ -290,7 +290,7 @@ class SafeRlOnPolicyRunnerCfg:
 
 
 @configclass
-class SafeRlOffPolicyRunnerCfg:
+class SafeRlOffPolicyRunnerCfg(ConfigBase):
     """Configuration of the runner for off-policy algorithms (e.g. SAC)."""
 
     seed: int = 42

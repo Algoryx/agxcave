@@ -1,10 +1,10 @@
 from __future__ import annotations
 
-from agxcave.agxenvs.utils.configclass import MISSING, configclass
+from agxcave.agxenvs.utils.configclass import ConfigBase, MISSING, configclass
 
 
 @configclass
-class ResetRelaxationCfg:
+class ResetRelaxationCfg(ConfigBase):
     """Configures scene-owned reset relaxation"""
 
     enabled: bool = True
@@ -58,14 +58,14 @@ class ResetRelaxationCfg:
 
 
 @configclass
-class RelaxedBodyCfg:
+class RelaxedBodyCfg(ConfigBase):
     body: str = MISSING
     max_linear_velocity: float = 0.05
     max_angular_velocity: float = 0.05
 
 
 @configclass
-class RelaxationCfg:
+class RelaxationCfg(ConfigBase):
     """Configures asset participation in scene-owned reset relaxation."""
 
     enabled: bool = True
