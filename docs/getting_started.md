@@ -177,6 +177,8 @@ Common options:
 - `--num-envs`: Number of parallel environments.
 - `--device`: Training device, either `cpu` or `cuda`.
 - `--headless`: Disable the viewer during training.
+- `--render-interval`: Simulation steps between rendered frames (default `1`); use
+  `--headless --render-interval 0` to train without a window or graphics rendering.
 - `--logger`: Logging backend, either `tensorboard` or `wandb`.
 - `--checkpoint`: Resume from a saved checkpoint `.zip`.
 - `--total-timesteps`: Override the total number of training timesteps.
@@ -211,10 +213,28 @@ Useful options:
 - `--deterministic`: Use deterministic actions during evaluation.
 - `--device`: Inference device, either `cpu` or `cuda`.
 - `--video`: Record a video into the model directory.
+- `--headless`: Play without a visible window. Real-time pacing is off by default;
+  use `--realtime 1` to enable it. Keyboard command control requires a visible window.
+- `--render-interval`: Simulation steps between rendered frames. Overrides the saved
+  configuration and Hydra settings. Use `0` with `--headless` to disable graphics;
+  video recording requires a positive interval.
+
+To evaluate without graphics:
+
+```bash
+agxcave play sb3 <task> <model-path> --headless --render-interval 0
+```
+
+`--headless` alone preserves the configured render interval, which allows cameras
+to render offscreen. `--headless --video` enables rendering if the saved interval
+was zero. Explicitly combining `--video` with `--render-interval 0` is rejected.
 
 Training saves the resolved `agent.yaml` and `env.yaml` into the SB3 run directory so play can reproduce the trained
 policy's configuration. During play, the CLI restores both model-directory files when present, then applies
-playback-only settings such as opening a viewer. This keeps saved observation, action, scene, and simulation settings
+playback-only settings such as opening a viewer unless `--headless` is supplied. Visible playback and video enable
+frame rendering when the saved render interval is zero. Positive configured intervals are preserved unless
+`--render-interval` overrides them; keyboard command control defaults to every frame.
+This keeps saved observation, action, scene, and physics settings
 intact even if task defaults later change. For legacy runs without either file, play reports the fallback and uses the
 registered task configuration instead.
 
