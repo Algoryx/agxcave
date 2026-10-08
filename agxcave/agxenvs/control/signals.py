@@ -28,7 +28,7 @@ class Signals(DeallocateableStepEventListener):
         self.outputs = self.interface.getOutputs()
         self.output_values: Dict[str, Any] = dict.fromkeys(self.outputs, None)
 
-    def post(self, _):
+    def post(self, time):
         self._update_outputs()
 
     def _update_outputs(self):
