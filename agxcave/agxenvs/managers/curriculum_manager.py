@@ -81,8 +81,7 @@ class CurriculumManager(ManagerBase):
         """Name of active curriculum terms."""
         return self._term_names
 
-    def get_term(self, name: str) -> Callable[..., float | dict[str, float] | None]:
-        """Return the resolved curriculum term with the given name."""
+    def get_term(self, name: str) -> Callable[..., float | dict[str, float] | None] | type[ManagerTermBase]:
         return self._term_cfgs[self._term_names.index(name)].func
 
     """
