@@ -152,8 +152,8 @@ Their reset implementations use helpers from
 - Vehicle assets keep relaxation mechanics out of `reset()`. The excavator and
   forwarder lock actuators in `prepare_reset_relaxation()` and unlock them in
   `finalize_reset_relaxation()`.
-- Some assets also send zero targets through the OpenPLX signal queue using the
-  joint interface and `Signals.send(...)`.
+- Some assets also send zero targets through the OpenPLX control interface using
+  the joint interface and `Signals.send(...)`.
 
 The excavator reset is a heavier reset than the Franka reset. The Franka
 restores its cached body/constraint state and re-applies configured position and

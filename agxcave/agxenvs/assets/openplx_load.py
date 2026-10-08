@@ -7,7 +7,7 @@ import agxSDK
 from agxPythonModules.utils.environment import application, root
 
 if TYPE_CHECKING:
-    from agxcave.agxenvs.assets.openplx_load_cfg import OpenPLXArticulationCfg, OpenPLXLoadCfg
+    from agxcave.agxenvs.assets.openplx_load_cfg import OpenPLXLoadCfg
 
 
 class OpenPLXLoad:
@@ -21,8 +21,7 @@ class OpenPLXLoad:
             .withBundlePaths(tuple(str(path) for path in self.cfg.additional_bundle_paths))
         )
 
-    def load(self) -> tuple[agxOpenPLX.LoadResult, agxSDK.Assembly]:
-        options = self._build_options()
+    def _load(self, options: agxOpenPLX.OptParams) -> tuple[agxOpenPLX.LoadResult, agxSDK.Assembly]:
         result = application().loadOpenPlxFile(str(self.cfg.model_path), root(), options)
         assembly = result.assembly().get()
 
@@ -40,10 +39,9 @@ class OpenPLXLoad:
 
         return result, assembly
 
+    def load(self) -> tuple[agxOpenPLX.LoadResult, agxSDK.Assembly]:
+        return self._load(self._build_options())
+
 
 class OpenPLXArticulation(OpenPLXLoad):
-    def __init__(self, cfg: OpenPLXArticulationCfg) -> None:
-        super().__init__(cfg)
-
-    def _build_options(self) -> agxOpenPLX.OptParams:
-        return super()._build_options().withSignalQueues()
+    """OpenPLX loader for articulated assets."""
