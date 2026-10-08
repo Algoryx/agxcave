@@ -151,9 +151,9 @@ def run_probe(target: float, collapse_single_field_controls: bool) -> None:
         print(f"  constraint targets/positions after one step: {final_targets}")
 
         failures = {
-            name: (expected, final_targets[name])
-            for name, expected in targets.items()
-            if final_targets[name] is None or abs(final_targets[name] - expected) > 1.0e-9
+            name: (targets[name], actual)
+            for name, actual in final_targets.items()
+            if actual is None or abs(actual - targets[name]) > 1.0e-9
         }
         if not failures:
             print("  result: PASS")
