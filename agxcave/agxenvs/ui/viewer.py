@@ -95,31 +95,6 @@ class Viewer:
 
         raise ValueError(f"Unknown origin_type {self.cfg.origin_type}")
 
-    def _set_orbit_camera(self) -> None:
-        """Configure an interactive orbit camera centered on the configured body."""
-        body = self._sim.getRigidBody(self.cfg.origin_name)
-        if body is None:
-            raise RuntimeError(f"Rigid body '{self.cfg.origin_name}' not found in simulation.")
-
-        marker = agxCollide.Geometry(agxCollide.Sphere(0.001))
-        marker.setEnableCollisions(False)
-        body.add(marker)
-        self._sim.add(marker)
-
-        marker_node = agxOSG.createVisual(marker, self._root)
-        agxOSG.setOrbitCamera(
-            self._app.getViewer(),
-            marker_node,
-            agx.Vec3(*self.cfg.eye),
-            agx.Vec3(*self.cfg.center),
-            agx.Vec3(*self.cfg.up),
-        )
-
-        # AGX's orbit manipulator keeps the node as its target. Retain the
-        # geometry and node as well for the viewer's lifetime.
-        self._orbit_marker = marker
-        self._orbit_marker_node = marker_node
-
     def close(self) -> None:
         self._orbit_marker = None
         self._orbit_marker_node = None

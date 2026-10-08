@@ -44,8 +44,6 @@ class ViewerCfg:
     def __post_init__(self):
         if self.origin_type in ("body", "observer") and not self.origin_name:
             raise ValueError("origin_name must be set when origin_type is 'body' or 'observer'.")
-        if self.camera_mode == "orbit" and self.origin_type != "body":
-            raise ValueError("origin_type must be 'body' when camera_mode is 'orbit'.")
 
 
 VIEWER_CFG = ViewerCfg()
