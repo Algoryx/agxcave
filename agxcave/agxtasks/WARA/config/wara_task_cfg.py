@@ -8,7 +8,6 @@ from agxcave.agxenvs.assets.GoFa.gofa import (
     GOFA_DEFAULT_JOINT_POSITIONS,
 )
 from agxcave.agxenvs.assets.openplx_load_cfg import OpenPLXLoadCfg
-from agxcave.agxenvs.assets.rigid_body_cfg import BoxRigidBodyCfg
 from agxcave.agxenvs.common import ViewerCfg
 from agxcave.agxenvs.managers import (
     CurriculumTermCfg,
@@ -58,26 +57,49 @@ D405_CAMERA_RESOLUTION = (512, 288)
 """Actual resolution of RealSense D405 is 2.5 times larger: 1280x720."""
 D405_CAMERA_VERTICAL_FOV = 58.0
 
+# Local collision bounds from pallet.openplx (center Z + half height).
+PALLET_HEIGHT = 0.143432
+PALLET_TOP_OFFSET = -0.071717 + PALLET_HEIGHT / 2
+
 
 @configclass
 class WaraChallengeSceneCfg(InteractiveSceneCfg):
     # ----- Assets ------
     robot: ArticulationCfg = GOFA_12_WARA_SCHUNK_EGU_60_CFG
 
-    table = BoxRigidBodyCfg(
+    # Define wara_assets folder
+    wara_assets = Path(__file__).resolve().parents[3] / "agxenvs/assets/wara_assets"
+
+    # Top pallet is used as the table.
+    table = OpenPlxRigidBodyCfg(
         name="table",
-        size=(0.79216160, 1.18293406, 0.132),
+        plx_cfg=OpenPLXLoadCfg(
+            namespace=None,
+            model_path=wara_assets / "pallet/pallet.openplx",
+            model_name="pallet",
+        ),
+        body_name="pallet",
         material_name="TableMaterial",
-        color=(0.3, 0.3, 0.3),
         motion_control="static",
-        init_state=BoxRigidBodyCfg.InitialStateCfg(
-            pos=(0.6465, 0.054, 0.066),
+        init_state=OpenPlxRigidBodyCfg.InitialStateCfg(
+            pos=(0.6465, 0.054, 0.132 - PALLET_TOP_OFFSET),
             rot=(0.0, 0.0, -0.01009946, 0.99994900),
         ),
     )
-
-    # Define wara_assets folder
-    wara_assets = Path(__file__).resolve().parents[3] / "agxenvs/assets/wara_assets"
+    pallet_middle = table.replace(
+        name="pallet_middle",
+        init_state=OpenPlxRigidBodyCfg.InitialStateCfg(
+            pos=(table.init_state.pos[0], table.init_state.pos[1], table.init_state.pos[2] - PALLET_HEIGHT),
+            rot=table.init_state.rot,
+        ),
+    )
+    pallet_bottom = table.replace(
+        name="pallet_bottom",
+        init_state=OpenPlxRigidBodyCfg.InitialStateCfg(
+            pos=(table.init_state.pos[0], table.init_state.pos[1], table.init_state.pos[2] - 2 * PALLET_HEIGHT),
+            rot=table.init_state.rot,
+        ),
+    )
 
     # Storage boxes on the work table.
     box_table_right = OpenPlxRigidBodyCfg(
@@ -91,7 +113,7 @@ class WaraChallengeSceneCfg(InteractiveSceneCfg):
         material_name="ContainerMaterial",
         motion_control="dynamics",
         init_state=OpenPlxRigidBodyCfg.InitialStateCfg(
-            pos=(0.5, -0.25, table.init_state.pos[2] + table.size[2] / 2 + 0.003),
+            pos=(0.5, -0.25, table.init_state.pos[2] + PALLET_TOP_OFFSET + 0.003),
         ),
     )
     box_table_left = OpenPlxRigidBodyCfg(
@@ -105,7 +127,7 @@ class WaraChallengeSceneCfg(InteractiveSceneCfg):
         material_name="ContainerMaterial",
         motion_control="dynamics",
         init_state=OpenPlxRigidBodyCfg.InitialStateCfg(
-            pos=(0.5, 0.25, table.init_state.pos[2] + table.size[2] / 2 + 0.003),
+            pos=(0.5, 0.25, table.init_state.pos[2] + PALLET_TOP_OFFSET + 0.003),
         ),
     )
 

@@ -1,0 +1,29 @@
+import @"pallet.obj" as ExportedMeshes.pallet.Root
+import @"shared_pallet_ed0dea_basecolor.png" as ExportedTextures.shared_pallet_ed0dea_basecolor
+import @"shared_pallet_ed0dea_roughness.png" as ExportedTextures.shared_pallet_ed0dea_roughness
+import @"shared_pallet_ed0dea_metallic.png" as ExportedTextures.shared_pallet_ed0dea_metallic
+const shared_pallet_ed0dea_export is Visuals.Materials.Material:
+	with Visuals.Materials.SurfaceFeatures.BaseColor
+	with Visuals.Materials.SurfaceFeatures.Roughness
+	with Visuals.Materials.SurfaceFeatures.Metallic
+	base_color_map: ExportedTextures.shared_pallet_ed0dea_basecolor
+	roughness_map: ExportedTextures.shared_pallet_ed0dea_roughness
+	metallic_map: ExportedTextures.shared_pallet_ed0dea_metallic
+trait palletBody:
+	visual_pallet is ExportedMeshes.pallet.Root with Visuals.Materials.VisualMaterialOverrideTrait:
+		material_override: shared_pallet_ed0dea_export
+		local_transform.position: {0.000000, 0.000000, 0.000000}
+		local_transform.rotation: {0.000000, 0.000000, 0.000000, 1.000000}
+		local_transform.scale: {0.990202, 0.985778383333333, 1.000000}
+	geometry_pallet_collision is Physics3D.Geometries.Box:
+		local_transform.position: {-0.000002970606, -0.000000, -0.071717}
+		local_transform.rotation: {0.000000, 0.000000, 0.000000, 1.000000}
+		size: {0.79216160, 1.18293406, 0.143432}
+	inertia.mass: 25.0
+
+pallet is Physics3D.System:
+	pallet is Physics3D.Bodies.RigidBody with palletBody:
+		kinematics.local_transform.position: {-0.226388, 1.813200, 0.001247}
+		kinematics.local_transform.rotation: {0.000000, 0.000000, 0.000000, 1.000000}
+	collision_group is Simulation.CollisionGroup:
+		bodies: [pallet]
