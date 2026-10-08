@@ -70,6 +70,10 @@ class RigidTerrainCfg(TerrainBaseCfg):
     class_type: type = RigidTerrain
     material_name: str = "RigidTerrainMaterial"
     color: tuple[float, float, float] = (0.45, 0.55, 0.42)
+    texture: str | None = None
+    """Diffuse image path, resolved using AGX's resource search paths when relative."""
+    texture_scale: tuple[float, float] = (1.0, 1.0)
+    """Multipliers for the visual's U/V texture coordinates; textures repeat."""
 
 
 @configclass

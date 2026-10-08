@@ -83,6 +83,14 @@ agxcave/agxenvs/assets/unitree_h1/
 
 ## Terrain experiments
 
+Rigid terrain supports an optional diffuse `texture` image and `texture_scale`
+(U/V coordinate multipliers). H1 uses AGX's bundled `textures/grid.png` with
+`texture_scale=(30.0, 30.0)`. Relative paths use AGX's resource search paths;
+an absolute image path can be supplied for a custom texture. Images repeat,
+and `color` tints the visual. Set `texture=None` to restore a plain surface.
+These settings affect rendering only. Saved `env.yaml` settings take precedence
+over task defaults during playback; use `--hydra-override` to override them.
+
 The default task uses flat rigid terrain. To manually test a rigid heightfield, edit `SceneCfg.terrain` in `locomotion_cfg.py` and use the current terrain API:
 
 ```python

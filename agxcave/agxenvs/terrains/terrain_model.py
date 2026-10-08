@@ -123,6 +123,8 @@ class RigidTerrain(TerrainBase):
         node = agxOSG.createVisual(self._geometry, root())
         r, g, b = self.cfg.color
         agxOSG.setDiffuseColor(node, agx.Vec4f(r, g, b, 1.0))
+        if self.cfg.texture is not None:
+            agxOSG.setTexture(node, self.cfg.texture, True, agxOSG.DIFFUSE_TEXTURE, *self.cfg.texture_scale)
 
     def _set_material(self) -> None:
         mm: agxSDK.MaterialManager = self.sim.getMaterialManager()
