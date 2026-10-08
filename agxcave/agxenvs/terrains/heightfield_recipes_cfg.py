@@ -5,14 +5,14 @@
 import os
 from typing import Literal
 
-from agxcave.agxenvs.utils.configclass import configclass
+from agxcave.agxenvs.utils.configclass import ConfigBase, configclass
 
 from dataclasses import field, fields
 import numpy as np
 
 
 @configclass
-class HeightfieldRecipeCfg:
+class HeightfieldRecipeCfg(ConfigBase):
     def set_parameter(self, name: str, value: object) -> int:
         """Set a configuration field and return the number of updated recipes."""
         if name not in {config_field.name for config_field in fields(self)}:

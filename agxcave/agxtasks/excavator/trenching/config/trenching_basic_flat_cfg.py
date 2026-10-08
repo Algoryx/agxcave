@@ -1,6 +1,6 @@
 # Viktor Wiberg | viktor.wiberg@algoryx.com
 
-from agxcave.agxenvs.utils.configclass import configclass
+from agxcave.agxenvs.utils.configclass import ConfigBase, configclass
 from agxcave.agxenvs import ManagerBasedEnvCfg
 from agxcave.agxenvs.sim import SimulationCfg
 from agxcave.agxenvs.managers import RewardTermCfg
@@ -40,7 +40,7 @@ class SceneCfg(InteractiveSceneCfg):
 
 
 @configclass
-class ActionCfg:
+class ActionCfg(ConfigBase):
     joint_actions = ExcavatorJointVelocityActionCfg(
         joint_names=(
             "boom_left_hinge_joint",
@@ -62,7 +62,7 @@ class ActionCfg:
 
 
 @configclass
-class ObservationsCfg:
+class ObservationsCfg(ConfigBase):
     @configclass
     class PolicyCfg(ObservationGroupCfg):
         joint_positions = ObservationTermCfg(
@@ -128,13 +128,13 @@ class ObservationsCfg:
 
 
 @configclass
-class RewardsCfg:
+class RewardsCfg(ConfigBase):
     # Sparse rewards
     dummy = RewardTermCfg(mdp.dummy_reward, weight=1.0)
 
 
 @configclass
-class TerminationsCfg:
+class TerminationsCfg(ConfigBase):
     # an externally-defined timeout (e.g. after 100 steps)
     max_steps = TerminationTermCfg(
         func=excavator_mdp.time_out,

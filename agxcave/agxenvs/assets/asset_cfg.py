@@ -2,13 +2,13 @@
 # Viktor Wiberg | viktor.wiberg@algoryx.com
 # Inspired by IsaacLab: https://github.com/isaac-sim/IsaacLab
 
-from agxcave.agxenvs.utils.configclass import MISSING, configclass
+from agxcave.agxenvs.utils.configclass import ConfigBase, MISSING, configclass
 from agxcave.agxenvs.assets.mesh_object import MeshObject
 from agxcave.agxenvs.relaxation_cfg import DISABLED_RELAXATION_CFG, RelaxationCfg
 
 
 @configclass
-class AssetBaseCfg:
+class AssetBaseCfg(ConfigBase):
     """
     In real code this would include init_state, etc.
     """
@@ -20,7 +20,7 @@ class AssetBaseCfg:
     relaxation: RelaxationCfg = DISABLED_RELAXATION_CFG
 
     @configclass
-    class InitialStateCfg:
+    class InitialStateCfg(ConfigBase):
         """
         In real code this would include init_state, etc.
         """

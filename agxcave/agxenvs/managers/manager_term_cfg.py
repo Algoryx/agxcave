@@ -7,7 +7,7 @@ from typing import Any, Callable, Optional, TYPE_CHECKING
 
 import torch
 
-from agxcave.agxenvs.utils.configclass import MISSING, configclass
+from agxcave.agxenvs.utils.configclass import ConfigBase, MISSING, configclass
 from agxcave.agxenvs.utils.noise import NoiseCfg
 
 if TYPE_CHECKING:
@@ -22,7 +22,7 @@ if TYPE_CHECKING:
 
 
 @configclass
-class ManagerTermBaseCfg:
+class ManagerTermBaseCfg(ConfigBase):
     """
     Base parameters shared by every manager term.
 
@@ -51,7 +51,7 @@ ActionBounds = tuple[float, float] | dict[str, tuple[float, float]]
 
 
 @configclass
-class ActionTermCfg:
+class ActionTermCfg(ConfigBase):
     """
     Configuration for an *action* term that converts a policy output into
     low-level AGX actuator commands.
@@ -70,7 +70,7 @@ class ActionTermCfg:
 
 
 @configclass
-class CommandTermCfg:
+class CommandTermCfg(ConfigBase):
     """
     Generates high-level commands that are fed into lower-layer controllers.
     """
@@ -113,7 +113,7 @@ class ObservationTermCfg(ManagerTermBaseCfg):
 
 
 @configclass
-class ObservationGroupCfg:
+class ObservationGroupCfg(ConfigBase):
     """
     Combines several :class:`ObservationTermCfg` objects into a single export.
     """

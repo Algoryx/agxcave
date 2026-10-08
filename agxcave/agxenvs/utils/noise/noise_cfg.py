@@ -7,13 +7,13 @@ import torch
 from collections.abc import Callable
 from typing import Literal
 
-from agxcave.agxenvs.utils.configclass import MISSING, configclass
+from agxcave.agxenvs.utils.configclass import ConfigBase, MISSING, configclass
 
 from . import noise_model
 
 
 @configclass
-class NoiseCfg:
+class NoiseCfg(ConfigBase):
     """Base configuration for a noise term."""
 
     func: Callable[[torch.Tensor, NoiseCfg], torch.Tensor] = MISSING
@@ -66,7 +66,7 @@ class GaussianNoiseCfg(NoiseCfg):
 
 
 @configclass
-class NoiseModelCfg:
+class NoiseModelCfg(ConfigBase):
     """Configuration for a noise model."""
 
     class_type: type = noise_model.NoiseModel
