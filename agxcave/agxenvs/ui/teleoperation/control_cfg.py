@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from agxcave.agxenvs.utils.configclass import configclass
+from agxcave.agxenvs.utils.configclass import ConfigBase, configclass
 from .control import TeleoperationControl
 from .mapping_cfg import (
     ActionMappingCfg,
@@ -9,7 +9,7 @@ from .mapping_cfg import (
 
 
 @configclass
-class TeleoperationControlCfg:
+class TeleoperationControlCfg(ConfigBase):
     """Base configuration for teleoperation control.
 
     Contains all mapping configurations and should be subclassed for each

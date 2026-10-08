@@ -90,6 +90,25 @@ classes to implement behavior. For example, an asset config declares the asset's
 source, initial state, and options; the corresponding asset class loads the AGX
 objects, exposes runtime methods, and owns lifecycle behavior such as `close()`.
 
+Root configuration classes inherit `ConfigBase` from
+`agxcave.agxenvs.utils.configclass` and retain the `@configclass` decorator:
+
+```python
+from agxcave.agxenvs.utils.configclass import ConfigBase, configclass
+
+
+@configclass
+class ExampleCfg(ConfigBase):
+    count: int = 1
+```
+
+`ConfigBase.copy()` returns the concrete config type, so copying a subclass
+preserves its fields in both Python and Pyright. It uses `dataclasses.replace()`
+and the existing config initialization chain, including mutable-member copying.
+Subclasses inherit this method through their config parent; independent nested
+config classes also need `ConfigBase`. Existing decorator-only configs retain
+the runtime copy API, but need the base to expose that API to static checking.
+
 Configurations are validated starting with `@configclass`, which adds a
 `validate()` method that recursively rejects fields left as `MISSING`. Config
 classes may add their own `validate()` method for local invariants; it is

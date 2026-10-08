@@ -9,8 +9,8 @@ import inspect
 import types
 from collections.abc import Callable
 from copy import deepcopy
-from dataclasses import MISSING as _DATACLASS_MISSING, Field, dataclass, field, replace
-from typing import Any, ClassVar
+from dataclasses import MISSING as _DATACLASS_MISSING, Field, dataclass, field, is_dataclass, replace
+from typing import Any, ClassVar, Self
 
 from .dict import class_to_dict, update_class_from_dict
 
@@ -18,7 +18,21 @@ MISSING: Any = _DATACLASS_MISSING
 """Required-field marker for AGXCave config classes."""
 
 _CONFIGCLASS_METHODS = ["to_dict", "from_dict", "replace", "copy", "validate"]
-"""List of class methods added at runtime to dataclass."""
+"""Config helper methods excluded from field discovery, whether inherited or injected."""
+
+
+class ConfigBase:
+    """Base for config classes with a copy method that preserves the concrete type.
+
+    Subclasses still need ``@configclass`` to process fields and initialization.
+    """
+
+    def copy(self) -> Self:
+        """Return a new config using the existing initialization and mutable-field copying."""
+        if not is_dataclass(self):
+            raise TypeError("ConfigBase.copy() requires a dataclass instance")
+        return replace(self)
+
 
 """
 Wrapper around dataclass.
@@ -48,17 +62,17 @@ def configclass(cls, **kwargs):
 
     .. code-block:: python
 
-        from agxcave.agxenvs.utils.configclass import MISSING, configclass
+        from agxcave.agxenvs.utils.configclass import ConfigBase, MISSING, configclass
 
 
         @configclass
-        class ViewerCfg:
+        class ViewerCfg(ConfigBase):
             eye: list = [7.5, 7.5, 7.5]  # field missing on purpose
             lookat: list = field(default_factory=[0.0, 0.0, 0.0])
 
 
         @configclass
-        class EnvCfg:
+        class EnvCfg(ConfigBase):
             num_envs: int = MISSING
             episode_length: int = 2000
             viewer: ViewerCfg = ViewerCfg()
@@ -98,7 +112,6 @@ def configclass(cls, **kwargs):
     setattr(cls, "to_dict", _class_to_dict)
     setattr(cls, "from_dict", _update_class_from_dict)
     setattr(cls, "replace", _replace_class_with_kwargs)
-    setattr(cls, "copy", _copy_class)
     # note: unlike the other helpers above, a user-defined `validate` is combined
     # with (not clobbered by) the generic MISSING-field checker, mirroring how
     # __post_init__ is combined rather than overwritten above. The generic check
@@ -108,6 +121,9 @@ def configclass(cls, **kwargs):
         setattr(cls, "validate", _combined_function(_validate, cls.validate))
     else:
         setattr(cls, "validate", _validate)
+    # Preserve decorator-only configs while typed configs inherit the implementation.
+    if not issubclass(cls, ConfigBase):
+        setattr(cls, "copy", ConfigBase.copy)
     # wrap around dataclass
     cls = dataclass(cls, **kwargs)
     # return wrapped class
@@ -158,7 +174,7 @@ def _replace_class_with_kwargs(obj: object, **kwargs: Any) -> object:
     .. code-block:: python
 
         @configclass(frozen=True)
-        class C:
+        class C(ConfigBase):
             x: int
             y: int
 
@@ -174,11 +190,6 @@ def _replace_class_with_kwargs(obj: object, **kwargs: Any) -> object:
         The new object.
     """
     return replace(obj, **kwargs)
-
-
-def _copy_class(obj: object) -> object:
-    """Return a new object with the same fields as the original."""
-    return replace(obj)
 
 
 """

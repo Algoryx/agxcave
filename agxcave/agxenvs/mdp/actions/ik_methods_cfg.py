@@ -1,4 +1,4 @@
-from agxcave.agxenvs.utils.configclass import MISSING, configclass
+from agxcave.agxenvs.utils.configclass import ConfigBase, MISSING, configclass
 
 from .ik_methods import (
     BaseIKMethod,
@@ -10,7 +10,7 @@ from .ik_methods import (
 
 
 @configclass
-class BaseIKMethodCfg:
+class BaseIKMethodCfg(ConfigBase):
     """Base configuration for inverse kinematics methods."""
 
     class_type: type[BaseIKMethod] = MISSING

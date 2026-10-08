@@ -1,11 +1,11 @@
 from typing import Literal
 
-from agxcave.agxenvs.utils.configclass import configclass
+from agxcave.agxenvs.utils.configclass import ConfigBase, configclass
 from agxcave.agxenvs.ui import Viewer
 
 
 @configclass
-class ViewerCfg:
+class ViewerCfg(ConfigBase):
     """Configuration for a viewing camera in AGX."""
 
     class_type: type = Viewer

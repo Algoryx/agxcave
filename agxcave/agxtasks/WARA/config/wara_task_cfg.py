@@ -33,7 +33,7 @@ from agxcave.agxenvs.scene.scene_decorator_cfg import SceneDecoratorCfg
 from agxcave.agxenvs.scene.sky_box_cfg import SkyBoxCfg
 from agxcave.agxenvs.sensors import CameraSensorCfg
 from agxcave.agxenvs.sim import SimulationCfg
-from agxcave.agxenvs.utils.configclass import MISSING, configclass
+from agxcave.agxenvs.utils.configclass import ConfigBase, MISSING, configclass
 from agxcave.agxtasks.manipulation.lift import mdp
 
 GRIPPER_CM_PARAMS = ContactMaterialParametersCfg(
@@ -512,7 +512,7 @@ class WaraChallengeSceneCfg(InteractiveSceneCfg):
 
 
 @configclass
-class VisualObservationsCfg:
+class VisualObservationsCfg(ConfigBase):
     @configclass
     class CameraCfg(ObservationGroupCfg):
         """Camera observations from both ee-mounted and stationary cameras."""
@@ -568,7 +568,7 @@ class VisualObservationsCfg:
 
 
 @configclass
-class EventsCfg:
+class EventsCfg(ConfigBase):
     """This class decides what should happen att environment reset."""
 
     reset_cube_position = EventTermCfg(
@@ -608,7 +608,7 @@ class EventsCfg:
 
 
 @configclass
-class TerminationsCfg:
+class TerminationsCfg(ConfigBase):
     object_dropping = TerminationTermCfg(
         func=mdp.object_dropping,
         time_out=False,
@@ -623,13 +623,13 @@ class TerminationsCfg:
 
 
 @configclass
-class GoFaActionCfg:
+class GoFaActionCfg(ConfigBase):
     arm_action: ActionTermCfg = MISSING
     gripper_action: BinaryJointPositionActionCfg = MISSING
 
 
 @configclass
-class LiftCommandsCfg:
+class LiftCommandsCfg(ConfigBase):
     object_goal: UniformPositionCommandCfg = UniformPositionCommandCfg(
         frame_name=GOFA_12_SCHUNK_EGU_60_CFG.plx_cfg.get_full_name(GOFA_12_SCHUNK_EGU_60_CFG.ee_frame_name),
         resampling_time_range=(5.0, 5.0),
@@ -644,7 +644,7 @@ class LiftCommandsCfg:
 
 
 @configclass
-class RewardsCfg:
+class RewardsCfg(ConfigBase):
     reaching_object = RewardTermCfg(
         func=mdp.object_ee_distance,
         weight=1.0,
@@ -696,7 +696,7 @@ class RewardsCfg:
 
 
 @configclass
-class LiftCurriculumCfg:
+class LiftCurriculumCfg(ConfigBase):
     action_rate_weight = CurriculumTermCfg(
         func=mdp.modify_reward_weight,
         params={

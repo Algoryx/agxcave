@@ -2,11 +2,11 @@ import pytest
 
 pytest.importorskip("agx")
 
-from agxcave.agxenvs.utils.configclass import MISSING, configclass
+from agxcave.agxenvs.utils.configclass import ConfigBase, MISSING, configclass
 
 
 @configclass
-class _CustomValidateCfg:
+class _CustomValidateCfg(ConfigBase):
     count: int = MISSING
     validate_calls: list = []
 
