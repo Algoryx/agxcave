@@ -28,34 +28,102 @@ class ConfigBase:
     """
 
     def to_dict(self) -> dict[str, Any]:
-        """Convert the config and its nested members to a dictionary."""
+        """Convert the config and its nested members to a dictionary recursively.
+
+        Returns:
+            Converted dictionary mapping.
+        """
         return class_to_dict(self)
 
     def from_dict(self, data: dict[str, Any]) -> None:
-        """Update config members in place from a dictionary.
+        """Read a dictionary and set config members recursively.
 
-        Unknown keys and incompatible values retain the errors raised by
-        ``update_class_from_dict``. Nested configs are updated in place.
+        This method updates the existing config's member attributes in place.
+        Nested configs are also updated in place rather than replaced.
+
+        Args:
+            data: Input (nested) dictionary to update from.
+
+        Raises:
+            ValueError: When a dictionary value has an incompatible type or
+                collection length for the existing config member.
+            KeyError: When a dictionary key does not exist in the config.
         """
         update_class_from_dict(self, data, _ns="")
 
     def replace(self, **kwargs: Any) -> Self:
-        """Return a config of the same concrete type with the supplied fields replaced."""
+        """Return a new config with the specified fields replaced.
+
+        This is especially useful for frozen dataclasses. Example usage:
+
+        .. code-block:: python
+
+            from dataclasses import dataclass
+
+            from agxcave.agxenvs.utils.configclass import ConfigBase
+
+
+            @dataclass(frozen=True)
+            class C(ConfigBase):
+                x: int
+                y: int
+
+            c = C(1, 2)
+            c1 = c.replace(x=3)
+            assert c1.x == 3 and c1.y == 2
+            assert c.x == 1 and c.y == 2
+
+        The new instance runs the dataclass initialization and post-initialization
+        hooks. For ``@configclass`` instances, this includes the existing
+        mutable-member copying behavior.
+
+        Args:
+            **kwargs: The fields to replace and their new values.
+
+        Returns:
+            A new config of the same concrete type, with the requested field values.
+
+        Raises:
+            TypeError: When this instance is not a dataclass or a supplied field
+                name is not accepted by its constructor.
+            ValueError: When a supplied field is declared with ``init=False``.
+        """
         if not is_dataclass(self):
             raise TypeError("ConfigBase.replace() requires a dataclass instance")
         return replace(self, **kwargs)
 
     def copy(self) -> Self:
-        """Return a new config using the existing initialization and mutable-field copying."""
+        """Return a new config with the same fields as the original.
+
+        Copying uses ``dataclasses.replace`` and runs the existing initialization
+        and post-initialization hooks, including mutable-member copying for
+        ``@configclass`` instances. It does not run validation.
+
+        Returns:
+            A distinct config instance of the same concrete type.
+
+        Raises:
+            TypeError: When this instance is not a dataclass.
+        """
         if not is_dataclass(self):
             raise TypeError("ConfigBase.copy() requires a dataclass instance")
         return replace(self)
 
     def validate(self) -> list[str] | None:
-        """Reject fields left as MISSING before any custom validation runs.
+        """Check that the config and its nested members contain no MISSING entries.
 
-        The generic check returns an empty list on success. The decorator wraps
-        custom validators so they run after this check and return None instead.
+        The required-field check recursively inspects nested objects, dictionaries,
+        lists, and tuples. Missing fields are reported together with their paths.
+        The decorator wraps custom validators so this check runs first; a missing
+        field prevents custom validation from running.
+        Exceptions raised by custom validators are propagated unchanged.
+
+        Returns:
+            An empty list when the generic check succeeds. Wrapped custom
+            validators return None after both generic and custom checks succeed.
+
+        Raises:
+            TypeError: When the config contains fields left as MISSING.
         """
         return _validate(self)
 
