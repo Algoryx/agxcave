@@ -45,15 +45,15 @@ class SceneCfg(InteractiveSceneCfg):
         camera_mode="orbit",
         origin_type="body",
         origin_name=f"{UNITREE_H1_MODEL_NAME}.{UNITREE_H1_CFG.reference_body_name}",
-        eye=(-3.0, 0.0, 1.0),
+        eye=(-3.5, -2.5, 1.5),
         center=(0.0, 0.0, 0.0),
         up=(0.0, 0.0, 1.0),
     )
-    # A simple scene decorator to set background color and disable shadows for better visibility.
+    # Neutral surroundings and contact shadows make foot placement easier to see.
     scene_decorator = SceneDecoratorCfg(
-        background_colour=(0.58, 0.74, 0.92, 1.0),  # soft sky blue
+        background_colour=(0.72, 0.78, 0.84, 1.0),
         enable_logo=False,
-        enable_shadows=False,
+        enable_shadows=True,
     )
 
     # Spawn the robot
@@ -65,7 +65,10 @@ class SceneCfg(InteractiveSceneCfg):
         num_elements_x=401,
         num_elements_y=401,
         element_size=0.075,
-        color=(0.58, 0.52, 0.42),
+        color=(0.62, 0.65, 0.68),
+        # Grid image supplied by AGX; repeat it to provide ground-motion cues.
+        texture="textures/grid.png",
+        texture_scale=(30.0, 30.0),
     )
 
     terrain_height_scanner = HeightScannerCfg(
