@@ -136,15 +136,15 @@ class WaraChallengeSceneCfg(InteractiveSceneCfg):
         name="rack",
         plx_cfg=OpenPLXLoadCfg(
             namespace=None,
-            model_path=wara_assets / "rack_a/rack_a.openplx",
-            model_name="rack_a",
+            model_path=wara_assets / "rack_b/rack_b.openplx",
+            model_name="rack_b",
         ),
-        body_name="rack_a",
+        body_name="body",
         material_name="BoxMaterial",
         motion_control="static",
         init_state=OpenPlxRigidBodyCfg.InitialStateCfg(
-            pos=(1.248375241940614, 0.060154445221593, -0.5),
-            rot=(0.0, 0.0, -0.019917798359530, 0.999801620977136),
+            pos=(1.322892842642614, 0.062764793671691, 0.489 - 0.785),
+            rot=table.init_state.rot,
         ),
     )
 
@@ -162,9 +162,9 @@ class WaraChallengeSceneCfg(InteractiveSceneCfg):
             pos=(
                 rack.init_state.pos[0],
                 rack.init_state.pos[1],
-                rack.init_state.pos[2] + 0.65 + 0.097547 - 0.015346,
+                rack.init_state.pos[2] + 0.785 + 0.015 + 0.008547,
             ),
-            rot=(0.0, 0.0, -0.721050516320565, 0.692882495747905),
+            rot=(0.0, 0.0, -0.714212114788345, 0.699929321495793),
         ),
     )
     box_rack_top_right = OpenPlxRigidBodyCfg(
@@ -179,9 +179,9 @@ class WaraChallengeSceneCfg(InteractiveSceneCfg):
         motion_control="dynamics",
         init_state=OpenPlxRigidBodyCfg.InitialStateCfg(
             pos=(
-                rack.init_state.pos[0] - 0.008324160434972,
-                rack.init_state.pos[1] - 0.208838495618554,
-                rack.init_state.pos[2] + 0.9 + 0.097547,
+                rack.init_state.pos[0] - 0.004221446378229,
+                rack.init_state.pos[1] - 0.208961690961869,
+                rack.init_state.pos[2] + 1.020 + 0.015 + 0.008547,
             ),
             rot=box_rack_middle_center.init_state.rot,
         ),
@@ -198,9 +198,9 @@ class WaraChallengeSceneCfg(InteractiveSceneCfg):
         motion_control="dynamics",
         init_state=OpenPlxRigidBodyCfg.InitialStateCfg(
             pos=(
-                rack.init_state.pos[0] + 0.008324160434972,
-                rack.init_state.pos[1] + 0.208838495618554,
-                rack.init_state.pos[2] + 0.9 + 0.097547,
+                rack.init_state.pos[0] + 0.004221446378229,
+                rack.init_state.pos[1] + 0.208961690961869,
+                rack.init_state.pos[2] + 1.020 + 0.015 + 0.008547,
             ),
             rot=box_rack_middle_center.init_state.rot,
         ),
@@ -255,7 +255,7 @@ class WaraChallengeSceneCfg(InteractiveSceneCfg):
                 box_rack_top_right.init_state.pos[1],
                 box_rack_top_right.init_state.pos[2] + 0.1,
             ),
-            rot=(0.489941911308803, -0.509859709668333, -0.509859709668333, 0.489941911308803),
+            rot=(0.5, -0.5, -0.5, 0.5),
         ),
         sigma_pos=(0.1, 0.03, 0.0),
         sigma_rot=(0.0, 0.0, 0.0),
