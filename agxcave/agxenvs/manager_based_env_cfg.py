@@ -1,4 +1,4 @@
-from agxcave.agxenvs.utils.configclass import MISSING, configclass
+from agxcave.agxenvs.utils.configclass import ConfigBase, MISSING, configclass
 
 from agxcave.agxenvs.managers import TerminationTermCfg
 from agxcave.agxenvs.sim import SimulationCfg
@@ -6,12 +6,12 @@ from agxcave.agxenvs.scene import InteractiveSceneCfg
 
 
 @configclass
-class TerminationsCfg:
+class TerminationsCfg(ConfigBase):
     max_steps: TerminationTermCfg = MISSING
 
 
 @configclass
-class ManagerBasedEnvCfg:
+class ManagerBasedEnvCfg(ConfigBase):
     sim: SimulationCfg = SimulationCfg()
 
     # general settings

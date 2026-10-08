@@ -1,6 +1,6 @@
 # Viktor Wiberg | viktor.wiberg@algoryx.com
 
-from agxcave.agxenvs.utils.configclass import configclass
+from agxcave.agxenvs.utils.configclass import ConfigBase, configclass
 from agxcave.agxenvs.terrains import HeightfieldGeneratorCfg
 from agxcave.agxtasks.excavator.trenching.config.trenching_vision_cfg import TrenchingVisionEnvCfg
 from agxcave.agxenvs.terrains.heightfield_recipes_cfg import FlatCfg
@@ -10,7 +10,7 @@ from agxcave.agxtasks.excavator.mdp.actions.excavator_action_cfg import (
 
 
 @configclass
-class Action2DCfg:
+class Action2DCfg(ConfigBase):
     joint_actions = ExcavatorJointVelocityActionCfg(
         asset_name="robot",
         joint_names=(

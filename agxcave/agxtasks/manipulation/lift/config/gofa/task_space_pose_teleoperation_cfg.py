@@ -1,14 +1,14 @@
 from agxcave.agxenvs import ManagerBasedEnvCfg
 from agxcave.agxenvs.assets.GoFa.gofa import GOFA_5_SCHUNK_EGPC_FINGER2_CFG
 from agxcave.agxenvs.ui.teleoperation import Button, JoystickControlCfg, Key, KeyboardControlCfg, ThumbstickAxis
-from agxcave.agxenvs.utils.configclass import configclass
+from agxcave.agxenvs.utils.configclass import ConfigBase, configclass
 from agxcave.agxenvs.utils.teleoperation_utils import add_teleoperation_to_env_cfg
 
 GOFA_GRIPPER_JOINT_NAME = GOFA_5_SCHUNK_EGPC_FINGER2_CFG.joint_names[-1]
 
 
 @configclass
-class KeyboardTeleoperationCfg:
+class KeyboardTeleoperationCfg(ConfigBase):
     keyboard_control = KeyboardControlCfg(
         action_mappings={
             "arm_action": KeyboardControlCfg.PoseActionMappingCfg(
@@ -74,7 +74,7 @@ class KeyboardTeleoperationCfg:
 
 
 @configclass
-class JoystickTeleoperationCfg:
+class JoystickTeleoperationCfg(ConfigBase):
     joystick_control = JoystickControlCfg(
         action_mappings={
             "arm_action": JoystickControlCfg.PoseActionMappingCfg(

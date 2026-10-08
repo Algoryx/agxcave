@@ -1,4 +1,4 @@
-from agxcave.agxenvs.utils.configclass import configclass
+from agxcave.agxenvs.utils.configclass import ConfigBase, configclass
 from agxcave.agxenvs import ManagerBasedEnvCfg
 from agxcave.agxenvs.managers import RewardTermCfg
 from agxcave.agxenvs.managers import EventTermCfg
@@ -58,7 +58,7 @@ class SceneCfg(InteractiveSceneCfg):
 
 
 @configclass
-class ActionCfg:
+class ActionCfg(ConfigBase):
     joint_actions = ExcavatorJointVelocityActionCfg(
         asset_name="robot",
         joint_names=(
@@ -87,7 +87,7 @@ class ActionCfg:
 
 
 @configclass
-class ObservationsCfg:
+class ObservationsCfg(ConfigBase):
     @configclass
     class PolicyCfg(ObservationGroupCfg):
         joint_positions = ObservationTermCfg(
@@ -146,7 +146,7 @@ class ObservationsCfg:
 
 
 @configclass
-class RewardsCfg:
+class RewardsCfg(ConfigBase):
     # Coarse tracking: raw L2 distance with negative weight — always penalises distance.
     # Being far is bad; being at the goal gives 0 penalty (not a bonus that fades to 0).
     ee_position_tracking = RewardTermCfg(
@@ -197,7 +197,7 @@ class RewardsCfg:
 
 
 @configclass
-class TerminationsCfg:
+class TerminationsCfg(ConfigBase):
     # Episode timeout (truncation) — 1000 steps, 3 goals per episode
     max_steps = TerminationTermCfg(
         func=mdp.time_out,
@@ -221,7 +221,7 @@ class TerminationsCfg:
 
 
 @configclass
-class CommandsCfg:
+class CommandsCfg(ConfigBase):
     # 1000 steps at 60Hz → ~16.67s; resample every ~5.56s → 3 goals per episode
     ee_pose = UniformPositionCommandCfg(
         frame_name=bucket_edge_frame_name(KOMATSU_EXCAVATOR_CFG),
@@ -233,7 +233,7 @@ class CommandsCfg:
 
 
 @configclass
-class EventsCfg:
+class EventsCfg(ConfigBase):
     randomize_joints = EventTermCfg(
         func=mdp.reset_joints_from_range,
         mode="reset",
@@ -259,7 +259,7 @@ class EventsCfg:
 
 
 @configclass
-class CurriculumCfg:
+class CurriculumCfg(ConfigBase):
     # Gradually tighten the smooth-movement penalty (mirrors IsaacLab's action-rate curriculum)
     action_smoothness_weight = CurriculumTermCfg(
         func=mdp.modify_reward_weight,
@@ -305,7 +305,7 @@ class ExcavatorReachEnvCfg(ManagerBasedEnvCfg):
 
 
 @configclass
-class ActionEasyCfg:
+class ActionEasyCfg(ConfigBase):
     """3-DoF action space: boom + arm + bucket_curl (no cabin rotation)."""
 
     joint_actions = ExcavatorJointVelocityActionCfg(
@@ -321,7 +321,7 @@ class ActionEasyCfg:
 
 
 @configclass
-class ObservationsEasyCfg:
+class ObservationsEasyCfg(ConfigBase):
     @configclass
     class PolicyCfg(ObservationGroupCfg):
         joint_positions = ObservationTermCfg(

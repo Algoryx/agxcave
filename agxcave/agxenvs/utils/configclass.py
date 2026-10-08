@@ -9,8 +9,8 @@ import inspect
 import types
 from collections.abc import Callable
 from copy import deepcopy
-from dataclasses import MISSING as _DATACLASS_MISSING, Field, dataclass, field, replace
-from typing import Any, ClassVar
+from dataclasses import MISSING as _DATACLASS_MISSING, Field, dataclass, field, is_dataclass, replace
+from typing import Any, ClassVar, Self
 
 from .dict import class_to_dict, update_class_from_dict
 
@@ -18,7 +18,115 @@ MISSING: Any = _DATACLASS_MISSING
 """Required-field marker for AGXCave config classes."""
 
 _CONFIGCLASS_METHODS = ["to_dict", "from_dict", "replace", "copy", "validate"]
-"""List of class methods added at runtime to dataclass."""
+"""Config helper methods excluded from field discovery, whether inherited or injected."""
+
+
+class ConfigBase:
+    """Typed helpers for config conversion, copying, replacement, and validation.
+
+    Subclasses still need ``@configclass`` to process fields and initialization.
+    """
+
+    def to_dict(self) -> dict[str, Any]:
+        """Convert the config and its nested members to a dictionary recursively.
+
+        Returns:
+            Converted dictionary mapping.
+        """
+        return class_to_dict(self)
+
+    def from_dict(self, data: dict[str, Any]) -> None:
+        """Read a dictionary and set config members recursively.
+
+        This method updates the existing config's member attributes in place.
+        Nested configs are also updated in place rather than replaced.
+
+        Args:
+            data: Input (nested) dictionary to update from.
+
+        Raises:
+            ValueError: When a dictionary value has an incompatible type or
+                collection length for the existing config member.
+            KeyError: When a dictionary key does not exist in the config.
+        """
+        update_class_from_dict(self, data, _ns="")
+
+    def replace(self, **kwargs: Any) -> Self:
+        """Return a new config with the specified fields replaced.
+
+        This is especially useful for frozen dataclasses. Example usage:
+
+        .. code-block:: python
+
+            from dataclasses import dataclass
+
+            from agxcave.agxenvs.utils.configclass import ConfigBase
+
+
+            @dataclass(frozen=True)
+            class C(ConfigBase):
+                x: int
+                y: int
+
+            c = C(1, 2)
+            c1 = c.replace(x=3)
+            assert c1.x == 3 and c1.y == 2
+            assert c.x == 1 and c.y == 2
+
+        The new instance runs the dataclass initialization and post-initialization
+        hooks. For ``@configclass`` instances, this includes the existing
+        mutable-member copying behavior.
+
+        Args:
+            **kwargs: The fields to replace and their new values.
+
+        Returns:
+            A new config of the same concrete type, with the requested field values.
+
+        Raises:
+            TypeError: When this instance is not a dataclass or a supplied field
+                name is not accepted by its constructor.
+            ValueError: When a supplied field is declared with ``init=False``.
+        """
+        if not is_dataclass(self):
+            raise TypeError("ConfigBase.replace() requires a dataclass instance")
+        return replace(self, **kwargs)
+
+    def copy(self) -> Self:
+        """Return a new config with the same fields as the original.
+
+        Copying uses ``dataclasses.replace`` and runs the existing initialization
+        and post-initialization hooks, including mutable-member copying for
+        ``@configclass`` instances. It does not run validation.
+
+        Returns:
+            A distinct config instance of the same concrete type.
+
+        Raises:
+            TypeError: When this instance is not a dataclass.
+        """
+        if not is_dataclass(self):
+            raise TypeError("ConfigBase.copy() requires a dataclass instance")
+        return replace(self)
+
+    def validate(self) -> list[str] | None:
+        """Check that the config and its nested members contain no MISSING entries.
+
+        The required-field check recursively inspects nested objects, dictionaries,
+        lists, and tuples. Missing fields are reported together with their paths.
+        The decorator wraps custom validators so this check runs first; a missing
+        field prevents custom validation from running.
+        Exceptions raised by custom validators are propagated unchanged.
+
+        Returns:
+            An empty list when the generic check succeeds. Wrapped custom
+            validators return None after both generic and custom checks succeed.
+
+        Raises:
+            TypeError: When the config contains fields left as MISSING.
+        """
+        return _validate(self)
+
 
 """
 Wrapper around dataclass.
@@ -48,17 +156,17 @@ def configclass(cls, **kwargs):
 
     .. code-block:: python
 
-        from agxcave.agxenvs.utils.configclass import MISSING, configclass
+        from agxcave.agxenvs.utils.configclass import ConfigBase, MISSING, configclass
 
 
         @configclass
-        class ViewerCfg:
+        class ViewerCfg(ConfigBase):
             eye: list = [7.5, 7.5, 7.5]  # field missing on purpose
             lookat: list = field(default_factory=[0.0, 0.0, 0.0])
 
 
         @configclass
-        class EnvCfg:
+        class EnvCfg(ConfigBase):
             num_envs: int = MISSING
             episode_length: int = 2000
             viewer: ViewerCfg = ViewerCfg()
@@ -94,91 +202,23 @@ def configclass(cls, **kwargs):
         setattr(cls, "__post_init__", _combined_function(cls.__post_init__, _custom_post_init))
     else:
         setattr(cls, "__post_init__", _custom_post_init)
-    # add helper functions for dictionary conversion
-    setattr(cls, "to_dict", _class_to_dict)
-    setattr(cls, "from_dict", _update_class_from_dict)
-    setattr(cls, "replace", _replace_class_with_kwargs)
-    setattr(cls, "copy", _copy_class)
-    # note: unlike the other helpers above, a user-defined `validate` is combined
-    # with (not clobbered by) the generic MISSING-field checker, mirroring how
-    # __post_init__ is combined rather than overwritten above. The generic check
-    # runs first so a MISSING field is reported clearly instead of tripping a
-    # confusing error in a user assertion that compares against it.
+    # Keep the inherited generic validator as-is. Custom validators still run
+    # after the generic MISSING check, so they never receive missing fields.
     if hasattr(cls, "validate"):
-        setattr(cls, "validate", _combined_function(_validate, cls.validate))
+        if cls.validate is not ConfigBase.validate:
+            setattr(cls, "validate", _combined_function(ConfigBase.validate, cls.validate))
     else:
-        setattr(cls, "validate", _validate)
+        setattr(cls, "validate", ConfigBase.validate)
+    # Preserve decorator-only configs while typed configs inherit the implementation.
+    if not issubclass(cls, ConfigBase):
+        setattr(cls, "to_dict", ConfigBase.to_dict)
+        setattr(cls, "from_dict", ConfigBase.from_dict)
+        setattr(cls, "replace", ConfigBase.replace)
+        setattr(cls, "copy", ConfigBase.copy)
     # wrap around dataclass
     cls = dataclass(cls, **kwargs)
     # return wrapped class
     return cls
-
-
-"""
-Dictionary <-> Class operations.
-
-These are redefined here to add new docstrings.
-"""
-
-
-def _class_to_dict(obj: object) -> dict[str, Any]:
-    """Convert an object into dictionary recursively.
-
-    Args:
-        obj: The object to convert.
-
-    Returns:
-        Converted dictionary mapping.
-    """
-    return class_to_dict(obj)
-
-
-def _update_class_from_dict(obj, data: dict[str, Any]) -> None:
-    """Reads a dictionary and sets object variables recursively.
-
-    This function performs in-place update of the class member attributes.
-
-    Args:
-        obj: The object to update.
-        data: Input (nested) dictionary to update from.
-
-    Raises:
-        TypeError: When input is not a dictionary.
-        ValueError: When dictionary has a value that does not match default config type.
-        KeyError: When dictionary has a key that does not exist in the default config type.
-    """
-    update_class_from_dict(obj, data, _ns="")
-
-
-def _replace_class_with_kwargs(obj: object, **kwargs: Any) -> object:
-    """Return a new object replacing specified fields with new values.
-
-    This is especially useful for frozen classes.  Example usage:
-
-    .. code-block:: python
-
-        @configclass(frozen=True)
-        class C:
-            x: int
-            y: int
-
-        c = C(1, 2)
-        c1 = c.replace(x=3)
-        assert c1.x == 3 and c1.y == 2
-
-    Args:
-        obj: The object to replace.
-        **kwargs: The fields to replace and their new values.
-
-    Returns:
-        The new object.
-    """
-    return replace(obj, **kwargs)
-
-
-def _copy_class(obj: object) -> object:
-    """Return a new object with the same fields as the original."""
-    return replace(obj)
 
 
 """

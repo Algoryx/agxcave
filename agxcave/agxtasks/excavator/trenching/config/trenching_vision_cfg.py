@@ -1,6 +1,6 @@
 # Viktor Wiberg | viktor.wiberg@algoryx.com
 
-from agxcave.agxenvs.utils.configclass import configclass
+from agxcave.agxenvs.utils.configclass import ConfigBase, configclass
 from agxcave.agxenvs.managers import ObservationTermCfg, ObservationGroupCfg
 from agxcave.agxenvs.managers.scene_entity_cfg import SceneEntityCfg
 from agxcave.agxenvs.sensors import CameraSensorCfg
@@ -40,7 +40,7 @@ class TrenchingVisionSceneCfg(SceneCfg):
 
 
 @configclass
-class VisionObservationsCfg:
+class VisionObservationsCfg(ConfigBase):
     @configclass
     class CameraCfg(ObservationGroupCfg):
         """Camera observations from both bucket-mounted and stationary cameras."""
