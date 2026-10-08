@@ -30,27 +30,20 @@ class UniformVelocityCommand(CommandTerm):
         """Generates a new command and resets the timer."""
         ranges = self.cfg.ranges
 
-        # If curriculum is disabled, hold a zero command instead of sampling.
-        if not self.cfg.curriculum:
-            vx = 0.0
-            vy = 0.0
-            heading = 0.0
+        vx = np.random.uniform(*ranges.lin_vel_x)
+        vy = np.random.uniform(*ranges.lin_vel_y)
+
+        if self.cfg.heading_command:
+            heading = np.random.uniform(*ranges.heading)
             wz = 0.0
         else:
-            vx = np.random.uniform(*ranges.lin_vel_x)
-            vy = np.random.uniform(*ranges.lin_vel_y)
+            heading = 0.0
+            wz = np.random.uniform(*ranges.ang_vel_z)
 
-            if self.cfg.heading_command:
-                heading = np.random.uniform(*ranges.heading)
-                wz = 0.0
-            else:
-                heading = 0.0
-                wz = np.random.uniform(*ranges.ang_vel_z)
-
-            # Deadzone for near-zero planar velocity commands.
-            if np.linalg.norm([vx, vy]) <= 0.2:
-                vx = 0.0
-                vy = 0.0
+        # Deadzone for near-zero planar velocity commands.
+        if np.linalg.norm([vx, vy]) <= 0.2:
+            vx = 0.0
+            vy = 0.0
 
         command = torch.tensor([vx, vy, wz, heading], device=self.device, dtype=torch.float32)
         self._apply_command(command)
@@ -66,7 +59,7 @@ class UniformVelocityCommand(CommandTerm):
 
         # Resample at the start of the policy step after the previous command
         # has been active for the configured duration.
-        if self.cfg.curriculum and self._elapsed_time >= self._current_resample_time:
+        if self._elapsed_time >= self._current_resample_time:
             self._resample()
 
         if self.cfg.heading_command:
