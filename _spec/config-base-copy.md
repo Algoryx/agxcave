@@ -1,191 +1,163 @@
-# Specification: Typed ConfigBase.copy()
+# Specification: Typed ConfigBase Helpers
 
 ## Goal
 
-Make `.copy()` visible to Pyright by moving its implementation onto an explicit
-`ConfigBase` class. Config copies must preserve their concrete subclass type in
-both Python and static analysis, while retaining the current copy behavior.
+Make all public config helpers visible to Pyright by implementing them on
+`ConfigBase`: `copy()`, `replace()`, `to_dict()`, `from_dict()`, and `validate()`.
+Copies and replacements preserve the concrete subclass type in both Python and
+static analysis. Existing initialization, dictionary conversion, and validation
+behavior remains owned by the existing config utilities.
 
-Status: implemented; runtime verification is pending user permission for pytest.
-Static verification is complete. See the implementation results below.
+Status: implemented; runtime verification awaits user permission for pytest.
+Static verification is complete. The original copy-only scope was extended at
+the user's request to include all public helpers.
 
-## Current Behavior
+## Background
 
-[`configclass.py`](../agxcave/agxenvs/utils/configclass.py) attaches `.copy()` to
-each decorated class with `setattr(cls, "copy", _copy_class)`. The helper calls
-`dataclasses.replace(obj)`.
-
-Pyright recognizes the dataclass behavior of `@configclass`, but does not infer
-the extra method from this assignment. Calls such as
-`KOMATSU_EXCAVATOR_CFG.copy()` therefore produce an unknown-attribute diagnostic.
-
-`dataclasses.replace()` constructs a new instance and runs its initialization
-and post-initialization behavior. For these configs, that includes the existing
-mutable-member copying performed by `_custom_post_init`. Preserving that chain
-is part of this change's contract.
+Previously, [`configclass.py`](../agxcave/agxenvs/utils/configclass.py) injected
+helper functions into decorated classes using `setattr`. Pyright understood the
+dataclass behavior but could not see the additional methods. Giving the helpers
+real implementations on an explicit base provides a shared runtime and typing
+contract without per-caller casts or duplicate stub declarations.
 
 ## Scope
 
-This change covers the real `ConfigBase.copy()` implementation, migration of
-maintained config hierarchies to that base, documentation, and regression tests.
+The base owns the five public instance helpers. The decorator continues to own
+field processing, dataclass construction, and composition of initialization and
+custom validation. Its private class-processing functions remain implementation
+details, as does the recursive validation routine that traverses dictionaries,
+lists, tuples, and nested objects.
 
-The following remain separate work:
-
-- Moving `replace()`, `to_dict()`, `from_dict()`, or `validate()` onto the base.
-- Replacing the existing dataclass-transform marker or otherwise redesigning
-  `@configclass`.
-- Fixing unrelated Pyright diagnostics, changing config fields, or changing
-  asset and simulation behavior.
-
-In particular, `validate()` currently combines the generic `MISSING` check with
-custom validation. Adding an inherited validator would affect the decorator's
-method detection and needs its own design and tests.
+Changing the dataclass-transform marker, redesigning constructor behavior,
+changing config fields, and fixing unrelated Pyright diagnostics are outside
+this change.
 
 ## ConfigBase Contract
 
-Define `ConfigBase` in `agxcave/agxenvs/utils/configclass.py`, alongside the
-decorator. The supported import is:
+Define the ordinary, undecorated base in
+`agxcave/agxenvs/utils/configclass.py`. It introduces no fields, constructor, or
+post-initialization hook. Config subclasses still use `@configclass`:
 
 ```python
 from agxcave.agxenvs.utils.configclass import ConfigBase, configclass
+
+
+@configclass
+class ExampleCfg(ConfigBase):
+    count: int = 1
 ```
 
-Use a normal class with a real method, rather than a typing-only declaration or
-a separate stub:
+| Method | Return type | Behavior |
+| --- | --- | --- |
+| `copy()` | `Self` | Construct a new config through `dataclasses.replace(self)`. |
+| `replace(**kwargs: Any)` | `Self` | Construct a new config through `dataclasses.replace(self, **kwargs)`. |
+| `to_dict()` | `dict[str, Any]` | Delegate recursive conversion to `class_to_dict`. |
+| `from_dict(data: dict[str, Any])` | `None` | Delegate in-place updates to `update_class_from_dict` with the existing empty namespace prefix. |
+| `validate()` | `list[str] \| None` | Run the existing recursive required-field check; custom validators are composed by the decorator. |
 
-```python
-from dataclasses import is_dataclass, replace
-from typing import Self
+`copy()` and `replace()` use an `is_dataclass(self)` guard before calling
+`dataclasses.replace()`. This makes the implementation type-check without a
+cast and rejects direct use on a non-dataclass instance with a clear `TypeError`.
+Both methods use `Self`, preserving the concrete type for root and derived
+configs. Keep the existing initialization chain and mutable-member copying;
+substituting `deepcopy()` would change post-initialization semantics.
 
+Dictionary conversion and update retain the current behavior for nested configs,
+collections, unknown keys, and incompatible values. Copying and replacement do
+not start running validation. Explicit overrides of these four helpers follow
+ordinary method inheritance and are not overwritten by the decorator.
 
-class ConfigBase:
-    def copy(self) -> Self:
-        """Return a new config of the same concrete type."""
-        if not is_dataclass(self):
-            raise TypeError("ConfigBase.copy() requires a dataclass instance")
-        return replace(self)
-```
+## Validation Contract
 
-The guard expresses the dataclass requirement to Pyright as well as rejecting
-an invalid direct use of the base. This pattern was checked with the repository's
-installed Pyright, including subclasses decorated with the existing
-`@configclass`, and produced zero diagnostics in an isolated example.
+`ConfigBase.validate()` delegates to the existing recursive `_validate` helper.
+That helper retains its internal path-prefix argument, traversal rules, error
+messages, and `TypeError` for fields left as `MISSING`. The public instance
+method is called as `cfg.validate()`.
 
-`ConfigBase` introduces no fields, constructor, post-initialization hook, or
-validation method. It is not itself decorated with `@dataclass` or `@configclass`.
-This avoids introducing dataclass inheritance constraints solely to type the
-method implementation.
+The decorator handles validation as follows:
 
-Required behavior:
+1. If the class inherits exactly `ConfigBase.validate`, leave it untouched.
+   Generic-only roots and subclasses share the method directly and return an
+   empty list on success. They do not acquire a redundant wrapper.
+2. If the class supplies or inherits a custom validator, compose
+   `ConfigBase.validate` before that validator using the existing
+   `_combined_function`. A missing field stops execution before custom code.
+3. If a legacy class has no validator, attach `ConfigBase.validate`.
 
-- `cfg.copy()` returns a distinct instance of `type(cfg)`.
-- Pyright infers that same concrete type through `Self`, including for subclasses.
-- Existing field values, mutable-member independence, initialization behavior,
-  and exception propagation match the current `dataclasses.replace()` path.
-- Copying does not introduce a call to `validate()`.
-- No `Any` cast, ignore comment, or replacement of `.copy()` is needed at callers.
+Custom validators remain written as `def validate(self) -> None`. Their wrappers
+return `None`, matching the existing custom-validation convention. The base
+return annotation allows both successful result forms without making those
+custom overrides incompatible with Pyright. Callers should use validation for
+its exceptions rather than depending on a return value.
+
+Inherited custom validators must run once per validation call. A custom child
+validator may use `super().validate()` to include parent-specific checks. The
+existing composition can repeat the generic check through such an inheritance
+chain; this change does not redesign that behavior or remove required checks.
 
 ## Decorator Integration and Compatibility
 
-Remove the unconditional `setattr(cls, "copy", _copy_class)` assignment and
-delete `_copy_class` after checking that it has no remaining references.
+Remove the superseded `_copy_class`, `_class_to_dict`,
+`_update_class_from_dict`, and `_replace_class_with_kwargs` wrappers. Their
+implementations live on `ConfigBase`.
 
-For classes inheriting `ConfigBase`, the decorator must leave `.copy()` alone.
-They use normal method inheritance, including any explicitly declared override.
-Do not insert bases dynamically or synthesize replacement classes.
+Typed configs inherit the methods. For downstream classes that still use only
+`@configclass`, attach the four non-validation implementations directly from
+`ConfigBase`; attach or compose validation as described above. This preserves
+the existing runtime API without a second implementation or runtime warnings.
+Legacy classes must add the base to gain static visibility.
 
-Preserve existing decorator-only usage for downstream code during this
-migration. A class that does not inherit `ConfigBase` may still receive the
-shared implementation through this narrow compatibility branch:
+Keep all five names excluded from config-field discovery. Do not insert bases
+dynamically, synthesize replacement classes, or weaken signatures to hide typing
+errors.
 
-```python
-if not issubclass(cls, ConfigBase):
-    setattr(cls, "copy", ConfigBase.copy)
-```
+## Hierarchy and Documentation Migration
 
-This retains the existing runtime API without keeping a second implementation.
-It does not make legacy classes statically typed: their authors must add
-`ConfigBase` to obtain the Pyright benefit. Do not add runtime warnings or remove
-this compatibility path as part of this change.
+Each independent maintained `@configclass` hierarchy inherits `ConfigBase` at
+its root. Existing descendants keep their current parents. Independent nested
+config classes also need the base, including `AssetBaseCfg.InitialStateCfg`.
+Ordinary dataclasses are not migrated merely because they represent settings.
 
-Keep the other generated methods and their existing behavior unchanged. Keep
-`copy` excluded from config-field discovery, and update comments that currently
-describe every helper as dynamically injected.
+The original migration covered 133 roots in 50 Python files, including task
+config groups and test fixtures. Keep deliberate decorator-only fixtures for
+compatibility tests. New generated projects must use the typed API through the
+updated [`env_cfg.py.template`](../agxcave/cli/templates/env_cfg.py.template).
 
-## Migration
-
-Add `ConfigBase` to each independent maintained `@configclass` hierarchy. Add it
-to the root only when descendants already inherit that root:
-
-```python
-@configclass
-class AssetBaseCfg(ConfigBase):
-    # Existing fields remain here.
-    ...
-
-
-@configclass
-class ArticulationCfg(AssetBaseCfg):
-    ...
-```
-
-`KomatsuExcavatorCfg` and other articulation subclasses then obtain the method
-without repeating the base or its declaration. Nested classes are independent
-unless they explicitly inherit a migrated config: for example,
-`AssetBaseCfg.InitialStateCfg` also needs `ConfigBase`.
-
-Inventory all `@configclass` definitions rather than relying on a filename or
-`Cfg` suffix. Cover the package, maintained scripts, and tests, including config
-groups in task files, nested definitions, and locally defined test configs.
-Retain decorator-only fixtures specifically testing legacy compatibility.
-
-Update examples in the decorator docstring and documentation, plus root configs
-in [`env_cfg.py.template`](../agxcave/cli/templates/env_cfg.py.template), so newly
-generated projects use the typed API. Existing subclasses of migrated package
-configs need no redundant inheritance change.
-
-Keep existing `.copy()` call sites. Restore any workaround introduced solely for
-an unknown `.copy()` diagnostic where that code still exists; leave legitimate
-`dataclasses.replace()` calls in place. Ordinary dataclasses do not need to
-inherit this base merely because they are configuration objects.
-
-Document the new base in [`architecture.md`](../docs/architecture.md) and add an
-entry to the next development release in `releaselog.md` when implementing.
+Document the complete helper API in
+[`architecture.md`](../docs/architecture.md), keep current examples and the
+release log aligned, and preserve historical version-specific examples.
+Existing method call sites remain valid. No decision-log changes are part of
+this work.
 
 ## Verification
 
-Add focused tests in `tests/test_configclass_copy.py` covering:
+Keep all existing tests and add coverage for the complete helper API:
 
-1. A copied config is a distinct instance with the same concrete type and values.
-2. Mutating copied lists, dictionaries, and nested configs leaves the original
-   unchanged.
-3. A decorated subclass preserves its subclass fields and inherits the shared
-   method. Check that the decorator does not replace the inherited method.
-4. Custom post-initialization behavior still runs through the existing copy path;
-   copying does not start running validation.
-5. Adding `ConfigBase` does not add dataclass fields or serialized config keys.
-6. Legacy decorator-only configs retain working `.copy()` behavior using the
-   shared implementation.
-7. Calling `.copy()` on an undecorated, non-dataclass `ConfigBase` instance raises
-   the specified `TypeError`.
+- Distinct copies and replacements preserve concrete types, field values, and
+  independence of mutable collections and nested configs.
+- Initialization hooks still run; copying and replacement do not run validation.
+- Unknown replacement fields and invalid direct uses of the base raise errors.
+- Inherited helpers are not converted into dataclass fields or serialized keys.
+- `to_dict()` and `from_dict()` retain recursive conversion, in-place nested
+  updates, and existing error behavior.
+- Explicit helper overrides remain effective.
+- Generic validation reports nested missing-field paths and stays inherited.
+- Missing-field checks precede custom validators; inherited custom validators
+  run once, and child validators can call their parent with `super()`.
+- Decorator-only classes retain all five shared helpers and custom validation.
+- `typing.assert_type()` verifies dictionary and mutation return types,
+  validation's result contract, and concrete `Self` results for root, derived,
+  and representative asset configs.
 
-Include `typing.assert_type()` checks analyzed by Pyright for a root config and a
-derived config. Verify chained access to subclass fields after `.copy()`, plus
-a representative migrated asset config. Runtime tests alone cannot establish
-that Pyright preserves `Self`.
-
-Retain and run the existing dictionary and validation tests to detect accidental
-changes to field discovery, serialization, and generic/custom validation order.
-
-Before running pytest, obtain user permission as required by `AGENTS.md` and
-ensure the local AGX environment is sourced. The initial focused command is:
+Before pytest, obtain user permission under `AGENTS.md` and ensure the local
+AGX environment is sourced. Start with:
 
 ```bash
-uv run pytest tests/test_configclass_copy.py tests/test_configclass_dict.py tests/test_configclass_validate.py
+uv run pytest tests/test_configclass_copy.py tests/test_configclass_helpers.py tests/test_configclass_dict.py tests/test_configclass_validate.py tests/test_manager_based_env_cfg.py
 ```
 
-After the repository-wide inheritance migration, run the full suite with user
-permission. Complete the normal static checks:
+Run the full suite with permission because config helpers affect all config
+hierarchies. Run the normal static checks:
 
 ```bash
 uv run ruff check
@@ -193,46 +165,28 @@ uv run ruff format
 uv run pyright
 ```
 
-Compare Pyright diagnostics before and after in the same environment, with the
-`learn` extra installed as required by the developer guidelines. Check diagnostic
-details as well as totals: migrated config instances must have no unknown
-`.copy()` errors, and `Self` must not be replaced by `Any` to reduce the count.
-Resolve diagnostics introduced or exposed by this migration within its affected
-code. Update `pyright-status.txt` only after measuring a lower total.
-
-## Decisions and Acceptance Criteria
-
-- The base owns the implementation and its type declaration in one place.
-- `Self` preserves concrete config types without per-class overrides.
-- `dataclasses.replace()` remains the copying mechanism; substituting
-  `deepcopy()` would change initialization semantics.
-- Explicit root inheritance provides the static contract. A compatibility
-  assignment preserves the existing downstream decorator-only runtime API.
-- The decorator continues to own field processing and initialization; migrating
-  additional generated helpers is outside this change.
-
-The change is complete when maintained config hierarchies expose `.copy()` to
-Pyright, the new typing checks and runtime tests pass, and existing config
-initialization, mutable-field isolation, serialization, and validation behavior
-are preserved. Keep this specification current if implementation evidence
-requires a different decision. Do not modify `decision-log.md`.
+Compare diagnostic details before and after in the same environment with the
+`learn` extra installed. There must be no new diagnostics or unknown-attribute
+errors for the five helpers on migrated configs. Update `pyright-status.txt`
+only to a measured lower count.
 
 ## Implementation Results
 
-- Added the real `ConfigBase.copy() -> Self` method and retained the shared-method
-  compatibility assignment for decorator-only configs. The compatibility branch
-  follows validation setup so Pyright's `issubclass` narrowing does not affect
-  the existing dynamically supplied `validate()` method.
-- Migrated 133 existing root classes in 50 Python files; descendants inherit
-  the method through their existing parents. Updated the project template,
-  current documentation examples, architecture documentation, and release log.
-  Historical version-specific migration examples retain their original API.
-- Added nine copy regression tests, including static `assert_type()` checks.
-  Existing dictionary and validation tests remain in place.
-- Ran `uv sync --extra learn` before recording comparable Pyright results:
-  454 errors before and 442 after. All 11 unknown-`copy` diagnostics disappeared,
-  with no new diagnostics. Updated `pyright-status.txt` to the measured count.
-- Ruff lint and formatting pass. An AST comparison confirmed that the 50 config
-  migration files contain only base-class and import changes. The generated
-  environment template parses successfully.
-- Focused and full pytest runs await user permission under `AGENTS.md`.
+- The copy migration reduced Pyright errors from 454 to 442, removing all 11
+  unknown-copy diagnostics without introducing new diagnostics.
+- Moving the remaining helpers reduced errors from 442 to 428, again with no
+  new diagnostics. No unknown-attribute diagnostics remain for any of the five
+  helper names. `pyright-status.txt` records 428 errors.
+- Added six helper tests and four validation tests alongside the nine copy tests
+  and the existing dictionary and validation coverage.
+- Ruff lint and formatting pass. Runtime pytest verification is pending user
+  permission; successful static checks do not establish runtime test results.
+
+## Acceptance Criteria
+
+All five public helpers have real, typed implementations on the shared base.
+Config hierarchies expose them to Pyright, concrete copy/replacement types are
+preserved, legacy runtime APIs remain available, and required-field checks still
+precede custom validation. Completion of runtime verification requires the
+focused and full test suites to pass. Keep this specification current as the
+implementation and verification evolve.

@@ -22,16 +22,42 @@ _CONFIGCLASS_METHODS = ["to_dict", "from_dict", "replace", "copy", "validate"]
 
 
 class ConfigBase:
-    """Base for config classes with a copy method that preserves the concrete type.
+    """Typed helpers for config conversion, copying, replacement, and validation.
 
     Subclasses still need ``@configclass`` to process fields and initialization.
     """
+
+    def to_dict(self) -> dict[str, Any]:
+        """Convert the config and its nested members to a dictionary."""
+        return class_to_dict(self)
+
+    def from_dict(self, data: dict[str, Any]) -> None:
+        """Update config members in place from a dictionary.
+
+        Unknown keys and incompatible values retain the errors raised by
+        ``update_class_from_dict``. Nested configs are updated in place.
+        """
+        update_class_from_dict(self, data, _ns="")
+
+    def replace(self, **kwargs: Any) -> Self:
+        """Return a config of the same concrete type with the supplied fields replaced."""
+        if not is_dataclass(self):
+            raise TypeError("ConfigBase.replace() requires a dataclass instance")
+        return replace(self, **kwargs)
 
     def copy(self) -> Self:
         """Return a new config using the existing initialization and mutable-field copying."""
         if not is_dataclass(self):
             raise TypeError("ConfigBase.copy() requires a dataclass instance")
         return replace(self)
+
+    def validate(self) -> list[str] | None:
+        """Reject fields left as MISSING before any custom validation runs.
+
+        The generic check returns an empty list on success. The decorator wraps
+        custom validators so they run after this check and return None instead.
+        """
+        return _validate(self)
 
 
 """
@@ -108,88 +134,23 @@ def configclass(cls, **kwargs):
         setattr(cls, "__post_init__", _combined_function(cls.__post_init__, _custom_post_init))
     else:
         setattr(cls, "__post_init__", _custom_post_init)
-    # add helper functions for dictionary conversion
-    setattr(cls, "to_dict", _class_to_dict)
-    setattr(cls, "from_dict", _update_class_from_dict)
-    setattr(cls, "replace", _replace_class_with_kwargs)
-    # note: unlike the other helpers above, a user-defined `validate` is combined
-    # with (not clobbered by) the generic MISSING-field checker, mirroring how
-    # __post_init__ is combined rather than overwritten above. The generic check
-    # runs first so a MISSING field is reported clearly instead of tripping a
-    # confusing error in a user assertion that compares against it.
+    # Keep the inherited generic validator as-is. Custom validators still run
+    # after the generic MISSING check, so they never receive missing fields.
     if hasattr(cls, "validate"):
-        setattr(cls, "validate", _combined_function(_validate, cls.validate))
+        if cls.validate is not ConfigBase.validate:
+            setattr(cls, "validate", _combined_function(ConfigBase.validate, cls.validate))
     else:
-        setattr(cls, "validate", _validate)
+        setattr(cls, "validate", ConfigBase.validate)
     # Preserve decorator-only configs while typed configs inherit the implementation.
     if not issubclass(cls, ConfigBase):
+        setattr(cls, "to_dict", ConfigBase.to_dict)
+        setattr(cls, "from_dict", ConfigBase.from_dict)
+        setattr(cls, "replace", ConfigBase.replace)
         setattr(cls, "copy", ConfigBase.copy)
     # wrap around dataclass
     cls = dataclass(cls, **kwargs)
     # return wrapped class
     return cls
-
-
-"""
-Dictionary <-> Class operations.
-
-These are redefined here to add new docstrings.
-"""
-
-
-def _class_to_dict(obj: object) -> dict[str, Any]:
-    """Convert an object into dictionary recursively.
-
-    Args:
-        obj: The object to convert.
-
-    Returns:
-        Converted dictionary mapping.
-    """
-    return class_to_dict(obj)
-
-
-def _update_class_from_dict(obj, data: dict[str, Any]) -> None:
-    """Reads a dictionary and sets object variables recursively.
-
-    This function performs in-place update of the class member attributes.
-
-    Args:
-        obj: The object to update.
-        data: Input (nested) dictionary to update from.
-
-    Raises:
-        TypeError: When input is not a dictionary.
-        ValueError: When dictionary has a value that does not match default config type.
-        KeyError: When dictionary has a key that does not exist in the default config type.
-    """
-    update_class_from_dict(obj, data, _ns="")
-
-
-def _replace_class_with_kwargs(obj: object, **kwargs: Any) -> object:
-    """Return a new object replacing specified fields with new values.
-
-    This is especially useful for frozen classes.  Example usage:
-
-    .. code-block:: python
-
-        @configclass(frozen=True)
-        class C(ConfigBase):
-            x: int
-            y: int
-
-        c = C(1, 2)
-        c1 = c.replace(x=3)
-        assert c1.x == 3 and c1.y == 2
-
-    Args:
-        obj: The object to replace.
-        **kwargs: The fields to replace and their new values.
-
-    Returns:
-        The new object.
-    """
-    return replace(obj, **kwargs)
 
 
 """

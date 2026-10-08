@@ -102,17 +102,23 @@ class ExampleCfg(ConfigBase):
     count: int = 1
 ```
 
-`ConfigBase.copy()` returns the concrete config type, so copying a subclass
-preserves its fields in both Python and Pyright. It uses `dataclasses.replace()`
-and the existing config initialization chain, including mutable-member copying.
-Subclasses inherit this method through their config parent; independent nested
-config classes also need `ConfigBase`. Existing decorator-only configs retain
-the runtime copy API, but need the base to expose that API to static checking.
+`ConfigBase` implements `copy()`, `replace()`, `to_dict()`, `from_dict()`, and
+`validate()` with typed signatures. Both `copy()` and `replace()` return the
+concrete config type, preserving subclass fields in Python and Pyright. They use
+`dataclasses.replace()` and the existing config initialization chain, including
+mutable-member copying. `to_dict()` converts nested members recursively, while
+`from_dict()` updates the existing config and its nested configs in place.
 
-Configurations are validated starting with `@configclass`, which adds a
-`validate()` method that recursively rejects fields left as `MISSING`. Config
-classes may add their own `validate()` method for local invariants; it is
-combined with the generic required-field check.
+Subclasses inherit these helpers through their config parent; independent nested
+config classes also need `ConfigBase`. Existing decorator-only configs retain
+the runtime helper API, but need the base to expose that API to static checking.
+
+`ConfigBase.validate()` recursively rejects fields left as `MISSING`. Config
+classes may add their own `validate()` method for local invariants; `@configclass`
+wraps it so the generic required-field check runs first. Custom validators do not
+need to call `super()` to get that check, but may call it to run parent-specific
+validation. The generic validator returns an empty list on success, while a
+wrapped custom validator returns `None`.
 
 Runtime owners call validation when they consume a config. For example,
 `ManagerBasedEnv` validates `ManagerBasedEnvCfg` during construction, asset
