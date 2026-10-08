@@ -12,6 +12,8 @@ SchunkEGU60WARA is SchunkEGU60Assembly:
     finger_1 becomes Physics3D.Bodies.RigidBody with WaraFinger1Body
     finger_2 becomes Physics3D.Bodies.RigidBody with WaraFinger2Body
     with SchunkEGU60Behavior
+    # Prevent overlapping fingers.
+    finger_joint_1_range.start: 0.011
 
     # Aim the camera's view axis through ee_frame (the TCP).
     camera_mount_hinge_angle_deg is Real: -7.0

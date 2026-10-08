@@ -35,23 +35,33 @@ trait finger_1Body:
 trait WaraFinger1Body:
 	visual_finger_1 is ExportedMeshes.wara_finger.Root with Visuals.Materials.VisualMaterialOverrideTrait:
 		material_override: mat_1_001
-		local_transform.position: {-0.010800, -0.011710, -0.070004}
-		local_transform.rotation: {0.707106781, 0.000000000, 0.000000000, 0.707106781}
+		local_transform.position: {-0.010800, 0.007290, -0.000004}
+		local_transform.rotation: {-0.707106781, 0.000000000, 0.000000000, 0.707106781}
 		local_transform.scale: {0.001000, 0.001000, 0.001000}
 	geometry_finger_1_collision is Physics3D.Geometries.Box:
 		local_transform.position: {0.016700, -0.002210, -0.035004}
-		local_transform.rotation: {0.707106781, 0.000000000, 0.000000000, 0.707106781}
+		local_transform.rotation: {-0.707106781, 0.000000000, 0.000000000, 0.707106781}
 		size: {0.033000, 0.070000, 0.019000}
+	geometry_finger_1_tip_collision is Physics3D.Geometries.Box:
+		local_transform.position: {-0.005300, -0.002210, -0.063504}
+		local_transform.rotation: {-0.707106781, 0.000000000, 0.000000000, 0.707106781}
+		size: {0.011000, 0.013000, 0.019000}
+		material: GripperMaterial
 	inertia.mass: 0.05000000074505806
 
 trait WaraFinger2Body:
 	visual_finger_2 is ExportedMeshes.wara_finger.Root with Visuals.Materials.VisualMaterialOverrideTrait:
 		material_override: mat_1_015
-		local_transform.position: {-0.010531, -0.009511, -0.070004}
-		local_transform.rotation: {0.707106781, 0.000000000, 0.000000000, 0.707106781}
+		local_transform.position: {-0.010531, 0.009489, -0.000004}
+		local_transform.rotation: {-0.707106781, 0.000000000, 0.000000000, 0.707106781}
 		local_transform.scale: {0.001000, 0.001000, 0.001000}
 	geometry_finger_2_collision is Physics3D.Geometries.Box:
 		local_transform.position: {0.016969, -0.000011, -0.035004}
-		local_transform.rotation: {0.707106781, 0.000000000, 0.000000000, 0.707106781}
+		local_transform.rotation: {-0.707106781, 0.000000000, 0.000000000, 0.707106781}
 		size: {0.033000, 0.070000, 0.019000}
+	geometry_finger_2_tip_collision is Physics3D.Geometries.Box:
+		local_transform.position: {-0.005031, -0.000011, -0.063504}
+		local_transform.rotation: {-0.707106781, 0.000000000, 0.000000000, 0.707106781}
+		size: {0.011000, 0.013000, 0.019000}
+		material: GripperMaterial
 	inertia.mass: 0.05000000074505806
