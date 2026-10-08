@@ -102,32 +102,35 @@ class WaraChallengeSceneCfg(InteractiveSceneCfg):
     )
 
     # Storage boxes on the work table.
+    # The real scene has a lid instead of the right box.
     box_table_right = OpenPlxRigidBodyCfg(
         name="box_table_right",
         plx_cfg=OpenPLXLoadCfg(
             namespace=None,
-            model_path=wara_assets / "box_a_001/box_a_001.openplx",
-            model_name="box_a_001",
+            model_path=wara_assets / "box_b.001/box_b.001.openplx",
+            model_name="box_b_001",
         ),
-        body_name="box_a_001",
+        body_name="box_b_001",
         material_name="ContainerMaterial",
         motion_control="dynamics",
         init_state=OpenPlxRigidBodyCfg.InitialStateCfg(
-            pos=(0.5, -0.25, table.init_state.pos[2] + PALLET_TOP_OFFSET + 0.003),
+            pos=(0.634164048550230, -0.205011407863226, 0.132 - 0.011448),
+            rot=(0.0, 0.0, -0.721032387514593, 0.692901361057262),
         ),
     )
     box_table_left = OpenPlxRigidBodyCfg(
         name="box_table_left",
         plx_cfg=OpenPLXLoadCfg(
             namespace=None,
-            model_path=wara_assets / "box_a_001/box_a_001.openplx",
-            model_name="box_a_001",
+            model_path=wara_assets / "box_b.001/box_b.001.openplx",
+            model_name="box_b_001",
         ),
-        body_name="box_a_001",
+        body_name="box_b_001",
         material_name="ContainerMaterial",
         motion_control="dynamics",
         init_state=OpenPlxRigidBodyCfg.InitialStateCfg(
-            pos=(0.5, 0.25, table.init_state.pos[2] + PALLET_TOP_OFFSET + 0.003),
+            pos=(0.737161883941396, 0.421027581475552, 0.132 - 0.011448),
+            rot=(0.0, 0.0, -0.721822742622415, 0.692077978433829),
         ),
     )
 
@@ -292,7 +295,11 @@ class WaraChallengeSceneCfg(InteractiveSceneCfg):
         material_name="HardPlasticMaterial",
         motion_control="dynamics",
         init_state=OpenPlxRigidBodyCfg.InitialStateCfg(
-            pos=(0.5, -0.25, box_table_right.init_state.pos[2] + 0.08),
+            pos=(
+                box_table_right.init_state.pos[0],
+                box_table_right.init_state.pos[1],
+                box_table_right.init_state.pos[2] + 0.08,
+            ),
             rot=(0.0, 0.0, 0.0, 1.0),
         ),
     )
@@ -309,7 +316,11 @@ class WaraChallengeSceneCfg(InteractiveSceneCfg):
                 body_name="part_b_002",
                 material_name="AluminiumMaterial",
                 init_state=OpenPlxRigidBodyCfg.InitialStateCfg(
-                    pos=(0.46, 0.22, box_table_left.init_state.pos[2] + 0.08),
+                    pos=(
+                        box_table_left.init_state.pos[0] - 0.04,
+                        box_table_left.init_state.pos[1] - 0.03,
+                        box_table_left.init_state.pos[2] + 0.08,
+                    ),
                 ),
             ),
             "part_b_1": OpenPlxRigidBodyCfg(
@@ -321,7 +332,11 @@ class WaraChallengeSceneCfg(InteractiveSceneCfg):
                 body_name="part_b_002",
                 material_name="AluminiumMaterial",
                 init_state=OpenPlxRigidBodyCfg.InitialStateCfg(
-                    pos=(0.54, 0.22, box_table_left.init_state.pos[2] + 0.08),
+                    pos=(
+                        box_table_left.init_state.pos[0] + 0.04,
+                        box_table_left.init_state.pos[1] - 0.03,
+                        box_table_left.init_state.pos[2] + 0.08,
+                    ),
                 ),
             ),
             "part_b_2": OpenPlxRigidBodyCfg(
@@ -333,7 +348,11 @@ class WaraChallengeSceneCfg(InteractiveSceneCfg):
                 body_name="part_b_002",
                 material_name="AluminiumMaterial",
                 init_state=OpenPlxRigidBodyCfg.InitialStateCfg(
-                    pos=(0.50, 0.29, box_table_left.init_state.pos[2] + 0.11),
+                    pos=(
+                        box_table_left.init_state.pos[0],
+                        box_table_left.init_state.pos[1] + 0.04,
+                        box_table_left.init_state.pos[2] + 0.11,
+                    ),
                 ),
             ),
         }
@@ -615,8 +634,12 @@ class EventsCfg(ConfigBase):
         params={
             "asset_cfg": SceneEntityCfg("part_a"),
             "position_range": {
-                "x": (0.4, 0.6),
-                "y": (-0.45, -0.05),
+                "x": tuple(
+                    WaraChallengeSceneCfg().box_table_right.init_state.pos[0] + offset for offset in (-0.18, 0.18)
+                ),
+                "y": tuple(
+                    WaraChallengeSceneCfg().box_table_right.init_state.pos[1] + offset for offset in (-0.1, 0.1)
+                ),
                 "z": (WaraChallengeSceneCfg().part_a.init_state.pos[2],) * 2,
             },
         },
