@@ -14,8 +14,9 @@ from __future__ import annotations
 
 import argparse
 from dataclasses import dataclass
-from typing import Any, Iterable
+from typing import Any, Iterable, cast
 
+import agx
 from agxPythonModules.openplx.control import PyControlInterface
 
 from agxcave.agxenvs.assets.Franka.franka import FRANKA_PANDA_CFG, make_franka_cfg
@@ -103,7 +104,8 @@ def _constraint_target_position(constraint) -> float | None:
         except Exception:  # noqa: BLE001 - diagnostic best effort.
             continue
         if hasattr(obj, "getPosition"):
-            return float(obj.getPosition())
+            lock_controller = cast(agx.LockController, obj)
+            return float(lock_controller.getPosition())
         if isinstance(obj, (float, int)):
             return float(obj)
     return None
