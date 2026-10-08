@@ -62,9 +62,9 @@ class SceneCfg(InteractiveSceneCfg):
     terrain = RigidTerrainCfg(
         name="UnitreeH1.RigidTerrain",
         material_name="UnitreeH1.FloorMaterial",
-        num_elements_x=401,
-        num_elements_y=401,
-        element_size=0.075,
+        num_elements_x=201,
+        num_elements_y=201,
+        element_size=0.2,
         color=(0.62, 0.65, 0.68),
         # Grid image supplied by AGX; repeat it to provide ground-motion cues.
         texture="textures/grid.png",
