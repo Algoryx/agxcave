@@ -1,5 +1,7 @@
 from pathlib import Path
 
+from scipy.spatial.transform import Rotation
+
 from agxcave.agxenvs import ManagerBasedEnvCfg
 from agxcave.agxenvs.assets import ArticulationCfg, OpenPlxRigidBodyCfg, PileCfg, RigidBodyCollectionCfg
 from agxcave.agxenvs.assets.GoFa.gofa import (
@@ -60,6 +62,42 @@ D405_CAMERA_VERTICAL_FOV = 58.0
 # Local collision bounds from pallet.openplx (center Z + half height).
 PALLET_HEIGHT = 0.143432
 PALLET_TOP_OFFSET = -0.071717 + PALLET_HEIGHT / 2
+
+
+def _rack_screens_cfg(rack_cfg: OpenPlxRigidBodyCfg, model_path: Path) -> RigidBodyCollectionCfg:
+    """Six touching screens around the rack's left, back, and right sides."""
+    screen_length, screen_thickness, screen_height = 0.9, 0.1, 1.57
+    rack_width, rack_depth, tube_radius = 0.53, 0.83, 0.015
+    clearance = 0.4
+    back_x = rack_width / 2 + tube_radius + clearance + screen_thickness / 2
+    left_y = rack_depth / 2 + tube_radius + clearance + screen_thickness / 2
+    left_x = back_x - screen_thickness / 2 - screen_length / 2
+    back_start_y = left_y + screen_thickness / 2 - screen_length / 2
+    right_y = -(rack_depth / 2 + tube_radius + 0.8 + screen_thickness / 2)
+    rack_rotation = Rotation.from_quat(rack_cfg.init_state.rot)
+    bodies = {}
+    for name, x, y, yaw in (
+        ("screen_left", left_x, left_y, 0.0),
+        ("screen_back_left", back_x, back_start_y, 90.0),
+        ("screen_back_middle", back_x, back_start_y - screen_length, 90.0),
+        ("screen_back_right", back_x, back_start_y - 2 * screen_length, 90.0),
+        ("screen_right_back", left_x, right_y, 0.0),
+        ("screen_right_front", left_x - screen_length, right_y, 0.0),
+    ):
+        position = rack_rotation.apply((x, y, screen_height / 2)) + rack_cfg.init_state.pos
+        rotation = rack_rotation * Rotation.from_euler("z", yaw, degrees=True)
+        bodies[name] = OpenPlxRigidBodyCfg(
+            name=name,
+            plx_cfg=OpenPLXLoadCfg(namespace=None, model_path=model_path, model_name="gray_screen"),
+            body_name="gray_screen",
+            material_name="ScreenMaterial",
+            motion_control="static",
+            init_state=OpenPlxRigidBodyCfg.InitialStateCfg(
+                pos=tuple(position),
+                rot=tuple(rotation.as_quat()),
+            ),
+        )
+    return RigidBodyCollectionCfg(rigid_bodies=bodies)
 
 
 @configclass
@@ -150,6 +188,8 @@ class WaraChallengeSceneCfg(InteractiveSceneCfg):
             rot=table.init_state.rot,
         ),
     )
+
+    screens = _rack_screens_cfg(rack_cfg=rack, model_path=wara_assets / "gray_screen/gray_screen.openplx")
 
     box_rack_middle_center = OpenPlxRigidBodyCfg(
         name="box_rack_middle_center",
