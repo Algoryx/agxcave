@@ -192,7 +192,6 @@ def _run_sb3_training(env_cfg, agent_cfg, args_cli):
         env_cfg.sim.headless = True
     env_cfg.sim.render_interval = args_cli.render_interval
 
-
     num_envs = args_cli.num_envs or agent_cfg["num_envs"]
     device = args_cli.device or agent_cfg["device"]
     save_freq = (args_cli.save_freq or agent_cfg.get("save_freq", 0)) * num_envs
