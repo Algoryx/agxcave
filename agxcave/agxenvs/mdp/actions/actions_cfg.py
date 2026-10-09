@@ -6,6 +6,7 @@ from agxcave.agxenvs.utils.configclass import MISSING, configclass
 from . import binary_joint_actions, joint_actions, task_space_actions, vehicle_actions
 from .ik_methods_cfg import (
     BaseIKMethodCfg,
+    DifferentialIKMethodCfg,
     PositionDifferentialIKMethodCfg,
     PositionIKMethodCfg,
     VelocityDifferentialIKMethodCfg,
@@ -95,6 +96,13 @@ class TaskSpacePoseActionCfg(TaskSpaceActionCfg):
     command_type = "pose"
     method: PositionIKMethodCfg | PositionDifferentialIKMethodCfg = PositionDifferentialIKMethodCfg()
 
+    def __post_init__(self) -> None:
+        if isinstance(self.method, DifferentialIKMethodCfg) and self.method.ignore_rotation:
+            raise ValueError(
+                "TaskSpacePoseActionCfg does not support a differential IK method with "
+                "ignore_rotation=True because pose actions command rotation."
+            )
+
 
 @configclass
 class TaskSpaceLinearVelocityActionCfg(TaskSpaceActionCfg):
@@ -125,3 +133,8 @@ class TaskSpaceTwistActionCfg(TaskSpaceActionCfg):
     def __post_init__(self):
         if self.use_relative_targets:
             raise NotImplementedError("relative_targets is not supported for TaskSpaceTwistActionCfg.")
+        if self.method.ignore_rotation:
+            raise ValueError(
+                "TaskSpaceTwistActionCfg does not support a differential IK method with "
+                "ignore_rotation=True because twist actions command angular velocity."
+            )

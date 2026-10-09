@@ -24,6 +24,7 @@ from agxcave.agxenvs.mdp.actions.actions_cfg import (
     TaskSpacePoseActionCfg,
     TaskSpacePositionActionCfg,
     TaskSpaceTwistActionCfg,
+    VelocityDifferentialIKMethodCfg,
 )
 from agxcave.agxenvs.mdp.actions.task_space_actions import (
     TaskSpaceLinearVelocityAction,
@@ -50,6 +51,18 @@ class _RuntimeEnv(_Env):
     sim_ctx: SimulationContext | None = None
     render: bool = False
     viewer: Viewer | None = None
+
+
+@pytest.mark.parametrize(
+    ("cfg_type", "method"),
+    [
+        (TaskSpacePoseActionCfg, PositionDifferentialIKMethodCfg(ignore_rotation=True)),
+        (TaskSpaceTwistActionCfg, VelocityDifferentialIKMethodCfg(ignore_rotation=True)),
+    ],
+)
+def test_task_space_actions_reject_differential_ik_that_ignores_commanded_rotation(cfg_type, method):
+    with pytest.raises(ValueError, match="ignore_rotation=True"):
+        cfg_type(asset_name="robot", chain_name="arm", method=method)
 
 
 @configclass
