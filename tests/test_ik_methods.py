@@ -112,10 +112,11 @@ def test_position_differential_ik_translation_and_rotation(solver, ignore_rotati
             return np.vstack((2.0 * np.eye(3), 3.0 * np.eye(3)))
 
     cfg = PositionDifferentialIKMethodCfg(solver=solver, damping_coefficient=0.3, ignore_rotation=ignore_rotation)
-    q = np.array([0.1, 0.2, -0.3])
+    q_current = (0.1, 0.2, -0.3)
+    q = np.array(q_current)
     translation = np.array([0.1, -0.2, 0.3])
     result = cfg.class_type(cfg, cast(KinematicChain, FakeChain())).compute_joint_targets(
-        q_current=q,
+        q_current=q_current,
         target=(agx.Quat(rotation_angle, agx.Vec3(0, 0, 1)), agx.Vec3(*(translation + [1.0, 2.0, 3.0]))),
     )
 
