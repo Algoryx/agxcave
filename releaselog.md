@@ -4,6 +4,11 @@
   - Add optional repeating diffuse textures to rigid terrain and enable the AGX grid texture for H1 locomotion.
   - Fix blank SB3 playback windows after headless training by enabling rendering before creating the environment and viewer camera.
   - Add `--headless` and `--render-interval` to `agxcave play sb3` for evaluation without graphics or with offscreen rendering and video capture. Finalize video capture before closing the environment to avoid a shutdown crash.
+  - Update WARA scene to reflect real setup
+    - Refactor Schunk EGU-60 gripper asset to more easily swap fingers and add a WARA finger variant
+    - Attach WARA wrist camera on mount comprised only of visuals and keep only one fixed camera placed above the table looking down
+    - Replace the table and rack with updated models and add screens partially surrounding the scene
+    - Swapped model and modified positions of the boxes on the table to match the real scene
   - Migrate OpenPLX articulated-asset signal I/O to `PyControlInterface` and remove legacy signal queues.
 
 0.1.24 (2026-10-07):

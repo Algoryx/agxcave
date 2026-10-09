@@ -1,0 +1,206 @@
+# Parametric tubular steel rack. All dimensions are metres.
+const rack_metal is Visuals.Materials.Material:
+    with Visuals.Materials.SurfaceFeatures.BaseColor
+    with Visuals.Materials.SurfaceFeatures.Roughness
+    with Visuals.Materials.SurfaceFeatures.Metallic
+    # A moderately metallic, light grey steel that remains visible without
+    # a bright environment map.
+    base_color_tint: {0.62, 0.65, 0.68, 1.0}
+    roughness: 0.42
+    metallic: 0.35
+
+rack_b is Physics3D.System:
+    # Overall frame dimensions and tube size.
+    post_height is Real: 1.50
+    width is Real: 0.53
+    depth is Real: 0.83
+    tube_radius is Real: 0.015
+    base_frame_height is Real: 0.10
+    lower_rail_height is Real: 0.785
+    upper_rail_height is Real: 1.020
+    # Long-side offsets. 0 = inline with the corresponding pair of posts.
+    # Positive values move the front/back rails toward the center of the rack.
+    lower_front_offset is Real: 0.085
+    lower_back_offset is Real: 0.185
+    upper_front_offset is Real: 0.085
+    upper_back_offset is Real: 0.105
+
+    body is Physics3D.Bodies.RigidBody:
+        is_dynamic: true
+
+        # The cylinder's local Y axis is rotated onto Z for the four posts.
+        post_front_left is Physics3D.Geometries.Cylinder:
+            radius: tube_radius
+            height: post_height
+            local_transform.position: {-width * 0.5, -depth * 0.5, post_height * 0.5}
+            local_transform.rotation: {0.707107, 0, 0, 0.707107}
+        post_front_right is Physics3D.Geometries.Cylinder:
+            radius: tube_radius
+            height: post_height
+            local_transform.position: {width * 0.5, -depth * 0.5, post_height * 0.5}
+            local_transform.rotation: {0.707107, 0, 0, 0.707107}
+        post_back_left is Physics3D.Geometries.Cylinder:
+            radius: tube_radius
+            height: post_height
+            local_transform.position: {-width * 0.5, depth * 0.5, post_height * 0.5}
+            local_transform.rotation: {0.707107, 0, 0, 0.707107}
+        post_back_right is Physics3D.Geometries.Cylinder:
+            radius: tube_radius
+            height: post_height
+            local_transform.position: {width * 0.5, depth * 0.5, post_height * 0.5}
+            local_transform.rotation: {0.707107, 0, 0, 0.707107}
+
+        # Front and rear rails run along X at the two requested heights.
+        front_lower_rail is Physics3D.Geometries.Cylinder:
+            radius: tube_radius
+            height: width
+            local_transform.position: {0, -depth * 0.5, lower_rail_height}
+            local_transform.rotation: {0, 0, -0.707107, 0.707107}
+        front_upper_rail is Physics3D.Geometries.Cylinder:
+            radius: tube_radius
+            height: width
+            local_transform.position: {0, -depth * 0.5, upper_rail_height}
+            local_transform.rotation: {0, 0, -0.707107, 0.707107}
+        back_lower_rail is Physics3D.Geometries.Cylinder:
+            radius: tube_radius
+            height: width
+            local_transform.position: {0, depth * 0.5, lower_rail_height}
+            local_transform.rotation: {0, 0, -0.707107, 0.707107}
+        back_upper_rail is Physics3D.Geometries.Cylinder:
+            radius: tube_radius
+            height: width
+            local_transform.position: {0, depth * 0.5, upper_rail_height}
+            local_transform.rotation: {0, 0, -0.707107, 0.707107}
+
+        # 83 cm front/back rails. They remain parallel and keep their length.
+        lower_front_long_rail is Physics3D.Geometries.Cylinder:
+            radius: tube_radius
+            height: depth
+            local_transform.position: {-width * 0.5 + lower_front_offset, 0, lower_rail_height}
+        lower_back_long_rail is Physics3D.Geometries.Cylinder:
+            radius: tube_radius
+            height: depth
+            local_transform.position: {width * 0.5 - lower_back_offset, 0, lower_rail_height}
+        upper_front_long_rail is Physics3D.Geometries.Cylinder:
+            radius: tube_radius
+            height: depth
+            local_transform.position: {-width * 0.5 + upper_front_offset, 0, upper_rail_height}
+        upper_back_long_rail is Physics3D.Geometries.Cylinder:
+            radius: tube_radius
+            height: depth
+            local_transform.position: {width * 0.5 - upper_back_offset, 0, upper_rail_height}
+
+        # Low rectangular frame between the four posts.
+        base_front_rail is Physics3D.Geometries.Cylinder:
+            radius: tube_radius
+            height: width
+            local_transform.position: {0, -depth * 0.5, base_frame_height}
+            local_transform.rotation: {0, 0, -0.707107, 0.707107}
+        base_back_rail is Physics3D.Geometries.Cylinder:
+            radius: tube_radius
+            height: width
+            local_transform.position: {0, depth * 0.5, base_frame_height}
+            local_transform.rotation: {0, 0, -0.707107, 0.707107}
+        base_left_rail is Physics3D.Geometries.Cylinder:
+            radius: tube_radius
+            height: depth
+            local_transform.position: {-width * 0.5, 0, base_frame_height}
+        base_right_rail is Physics3D.Geometries.Cylinder:
+            radius: tube_radius
+            height: depth
+            local_transform.position: {width * 0.5, 0, base_frame_height}
+
+        # Matching visual cylinders.
+        post_front_left_visual is Visuals.Geometries.Cylinder with Visuals.Materials.VisualMaterialOverrideTrait:
+            radius: tube_radius
+            height: post_height
+            local_transform.position: {-width * 0.5, -depth * 0.5, post_height * 0.5}
+            local_transform.rotation: {0.707107, 0, 0, 0.707107}
+            material_override: rack_metal
+        post_front_right_visual is Visuals.Geometries.Cylinder with Visuals.Materials.VisualMaterialOverrideTrait:
+            radius: tube_radius
+            height: post_height
+            local_transform.position: {width * 0.5, -depth * 0.5, post_height * 0.5}
+            local_transform.rotation: {0.707107, 0, 0, 0.707107}
+            material_override: rack_metal
+        post_back_left_visual is Visuals.Geometries.Cylinder with Visuals.Materials.VisualMaterialOverrideTrait:
+            radius: tube_radius
+            height: post_height
+            local_transform.position: {-width * 0.5, depth * 0.5, post_height * 0.5}
+            local_transform.rotation: {0.707107, 0, 0, 0.707107}
+            material_override: rack_metal
+        post_back_right_visual is Visuals.Geometries.Cylinder with Visuals.Materials.VisualMaterialOverrideTrait:
+            radius: tube_radius
+            height: post_height
+            local_transform.position: {width * 0.5, depth * 0.5, post_height * 0.5}
+            local_transform.rotation: {0.707107, 0, 0, 0.707107}
+            material_override: rack_metal
+        front_lower_rail_visual is Visuals.Geometries.Cylinder with Visuals.Materials.VisualMaterialOverrideTrait:
+            radius: tube_radius
+            height: width
+            local_transform.position: {0, -depth * 0.5, lower_rail_height}
+            local_transform.rotation: {0, 0, -0.707107, 0.707107}
+            material_override: rack_metal
+        front_upper_rail_visual is Visuals.Geometries.Cylinder with Visuals.Materials.VisualMaterialOverrideTrait:
+            radius: tube_radius
+            height: width
+            local_transform.position: {0, -depth * 0.5, upper_rail_height}
+            local_transform.rotation: {0, 0, -0.707107, 0.707107}
+            material_override: rack_metal
+        back_lower_rail_visual is Visuals.Geometries.Cylinder with Visuals.Materials.VisualMaterialOverrideTrait:
+            radius: tube_radius
+            height: width
+            local_transform.position: {0, depth * 0.5, lower_rail_height}
+            local_transform.rotation: {0, 0, -0.707107, 0.707107}
+            material_override: rack_metal
+        back_upper_rail_visual is Visuals.Geometries.Cylinder with Visuals.Materials.VisualMaterialOverrideTrait:
+            radius: tube_radius
+            height: width
+            local_transform.position: {0, depth * 0.5, upper_rail_height}
+            local_transform.rotation: {0, 0, -0.707107, 0.707107}
+            material_override: rack_metal
+        lower_front_long_rail_visual is Visuals.Geometries.Cylinder with Visuals.Materials.VisualMaterialOverrideTrait:
+            radius: tube_radius
+            height: depth
+            local_transform.position: {-width * 0.5 + lower_front_offset, 0, lower_rail_height}
+            material_override: rack_metal
+        lower_back_long_rail_visual is Visuals.Geometries.Cylinder with Visuals.Materials.VisualMaterialOverrideTrait:
+            radius: tube_radius
+            height: depth
+            local_transform.position: {width * 0.5 - lower_back_offset, 0, lower_rail_height}
+            material_override: rack_metal
+        upper_front_long_rail_visual is Visuals.Geometries.Cylinder with Visuals.Materials.VisualMaterialOverrideTrait:
+            radius: tube_radius
+            height: depth
+            local_transform.position: {-width * 0.5 + upper_front_offset, 0, upper_rail_height}
+            material_override: rack_metal
+        upper_back_long_rail_visual is Visuals.Geometries.Cylinder with Visuals.Materials.VisualMaterialOverrideTrait:
+            radius: tube_radius
+            height: depth
+            local_transform.position: {width * 0.5 - upper_back_offset, 0, upper_rail_height}
+            material_override: rack_metal
+        base_front_rail_visual is Visuals.Geometries.Cylinder with Visuals.Materials.VisualMaterialOverrideTrait:
+            radius: tube_radius
+            height: width
+            local_transform.position: {0, -depth * 0.5, base_frame_height}
+            local_transform.rotation: {0, 0, -0.707107, 0.707107}
+            material_override: rack_metal
+        base_back_rail_visual is Visuals.Geometries.Cylinder with Visuals.Materials.VisualMaterialOverrideTrait:
+            radius: tube_radius
+            height: width
+            local_transform.position: {0, depth * 0.5, base_frame_height}
+            local_transform.rotation: {0, 0, -0.707107, 0.707107}
+            material_override: rack_metal
+        base_left_rail_visual is Visuals.Geometries.Cylinder with Visuals.Materials.VisualMaterialOverrideTrait:
+            radius: tube_radius
+            height: depth
+            local_transform.position: {-width * 0.5, 0, base_frame_height}
+            material_override: rack_metal
+        base_right_rail_visual is Visuals.Geometries.Cylinder with Visuals.Materials.VisualMaterialOverrideTrait:
+            radius: tube_radius
+            height: depth
+            local_transform.position: {width * 0.5, 0, base_frame_height}
+            material_override: rack_metal
+
+    collision_group is Simulation.CollisionGroup:
+        bodies: [body]
