@@ -243,12 +243,12 @@ class WaraChallengeSceneCfg(InteractiveSceneCfg):
     )
 
     # Easy-lift task part in the left table box; the right box is empty.
-    part_f = OpenPlxRigidBodyCfg(
-        name="part_f",
+    part_g = OpenPlxRigidBodyCfg(
+        name="part_g",
         plx_cfg=OpenPLXLoadCfg(
-            namespace=None, model_path=wara_assets / "part_f.001/part_f.001.openplx", model_name="part_f_001"
+            namespace=None, model_path=wara_assets / "part_g.001/part_g.001.openplx", model_name="part_g_001"
         ),
-        body_name="part_f_001",
+        body_name="part_g_001",
         material_name="HardPlasticMaterial",
         motion_control="dynamics",
         init_state=OpenPlxRigidBodyCfg.InitialStateCfg(
@@ -293,7 +293,7 @@ class WaraChallengeSceneCfg(InteractiveSceneCfg):
     # ----- Contact Materials -----
     # asset_name identifies an asset from which to resolve the named material.
     hard_plastic_table_cm = ContactMaterialCfg(
-        entity1=AssetMaterialRef(asset_name="part_f", material_name="HardPlasticMaterial"),
+        entity1=AssetMaterialRef(asset_name="part_g", material_name="HardPlasticMaterial"),
         entity2=AssetMaterialRef(asset_name="table", material_name="TableMaterial"),
         mode="create",
         parameters=ContactMaterialParametersCfg(
@@ -334,7 +334,7 @@ class WaraChallengeSceneCfg(InteractiveSceneCfg):
     )
     container_hard_plastic_cm = ContactMaterialCfg(
         entity1=AssetMaterialRef(asset_name="box_table_left", material_name="ContainerMaterial"),
-        entity2=AssetMaterialRef(asset_name="part_f", material_name="HardPlasticMaterial"),
+        entity2=AssetMaterialRef(asset_name="part_g", material_name="HardPlasticMaterial"),
         mode="create",
         parameters=ContactMaterialParametersCfg(
             restitution=0.0,
@@ -353,8 +353,8 @@ class WaraChallengeSceneCfg(InteractiveSceneCfg):
         friction_model=FrictionModelCfg(),
     )
     hard_plastic_hard_plastic_cm = ContactMaterialCfg(
-        entity1=AssetMaterialRef(asset_name="part_f", material_name="HardPlasticMaterial"),
-        entity2=AssetMaterialRef(asset_name="part_f", material_name="HardPlasticMaterial"),
+        entity1=AssetMaterialRef(asset_name="part_g", material_name="HardPlasticMaterial"),
+        entity2=AssetMaterialRef(asset_name="part_g", material_name="HardPlasticMaterial"),
         mode="create",
         parameters=ContactMaterialParametersCfg(
             restitution=0.0,
@@ -381,7 +381,7 @@ class WaraChallengeSceneCfg(InteractiveSceneCfg):
     )
     finger_hard_plastic_cm: ContactMaterialCfg = ContactMaterialCfg(
         entity1=AssetMaterialRef(asset_name="robot", material_name=FINGER_MATERIAL_NAME),
-        entity2=AssetMaterialRef(asset_name="part_f", material_name="HardPlasticMaterial"),
+        entity2=AssetMaterialRef(asset_name="part_g", material_name="HardPlasticMaterial"),
         mode="create",
         parameters=GRIPPER_CM_PARAMS,
         friction_model=FrictionModelCfg(),
@@ -484,7 +484,7 @@ class VisualObservationsCfg(ConfigBase):
             func=mdp.object_position_in_robot_root_frame,
             params={
                 "robot_cfg": SceneEntityCfg("robot"),
-                "object_cfg": SceneEntityCfg("part_f"),
+                "object_cfg": SceneEntityCfg("part_g"),
             },
         )
 
@@ -504,7 +504,7 @@ class EventsCfg(ConfigBase):
         func=mdp.reset_asset_state_uniform,
         mode="reset",
         params={
-            "asset_cfg": SceneEntityCfg("part_f"),
+            "asset_cfg": SceneEntityCfg("part_g"),
             "position_range": {
                 "x": tuple(
                     WaraChallengeSceneCfg().box_table_left.init_state.pos[0] + offset for offset in (-0.12, 0.12)
@@ -512,15 +512,15 @@ class EventsCfg(ConfigBase):
                 "y": tuple(
                     WaraChallengeSceneCfg().box_table_left.init_state.pos[1] + offset for offset in (-0.06, 0.06)
                 ),
-                "z": (WaraChallengeSceneCfg().part_f.init_state.pos[2],) * 2,
+                "z": (WaraChallengeSceneCfg().part_g.init_state.pos[2],) * 2,
             },
         },
     )
 
-    randomize_part_f_mass = EventTermCfg(
+    randomize_part_g_mass = EventTermCfg(
         func=mdp.randomize_rigid_body_mass,
         mode="reset",
-        params={"asset_cfg": SceneEntityCfg("part_f"), "mass_range": (0.001, 0.05)},
+        params={"asset_cfg": SceneEntityCfg("part_g"), "mass_range": (0.8, 1.2)},
     )
 
 
@@ -529,7 +529,7 @@ class TerminationsCfg(ConfigBase):
     object_dropping = TerminationTermCfg(
         func=mdp.object_dropping,
         time_out=False,
-        params={"minimum_height": -0.05, "object_cfg": SceneEntityCfg("part_f")},
+        params={"minimum_height": -0.05, "object_cfg": SceneEntityCfg("part_g")},
     )
 
     max_steps = TerminationTermCfg(
@@ -568,14 +568,14 @@ class RewardsCfg(ConfigBase):
         params={
             "std": 0.1,
             "robot_cfg": SceneEntityCfg("robot"),
-            "object_cfg": SceneEntityCfg("part_f"),
+            "object_cfg": SceneEntityCfg("part_g"),
         },
     )
 
     lifting_object = RewardTermCfg(
         func=mdp.object_is_lifted,
         weight=15.0,
-        params={"minimal_height": 0.04, "object_cfg": SceneEntityCfg("part_f")},
+        params={"minimal_height": 0.04, "object_cfg": SceneEntityCfg("part_g")},
     )
 
     tracking_goal_coarse = RewardTermCfg(
@@ -585,7 +585,7 @@ class RewardsCfg(ConfigBase):
             "std": 0.3,
             "minimal_height": 0.04,
             "command_name": "object_goal",
-            "object_cfg": SceneEntityCfg("part_f"),
+            "object_cfg": SceneEntityCfg("part_g"),
         },
     )
 
@@ -596,7 +596,7 @@ class RewardsCfg(ConfigBase):
             "std": 0.05,
             "minimal_height": 0.04,
             "command_name": "object_goal",
-            "object_cfg": SceneEntityCfg("part_f"),
+            "object_cfg": SceneEntityCfg("part_g"),
         },
     )
 
