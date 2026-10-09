@@ -201,9 +201,6 @@ class LogGraspingTaskSpaceEnvCfg(ManagerBasedEnvCfg):
         robot = self.scene.robot
         robot.joint_names += ("boom_hinge_joint", "stick_hinge_joint")
         robot.joint_mappings = {
-            # Degree-5 fits from bidirectional 0.01 m/s cylinder sweeps using the
-            # actual chain hinge angles (AGX 2.42.3.0, 2026-10-01). Position RMSE:
-            # boom 0.000031 m, stick 0.000127 m. Recalibrate after geometry changes.
             "boom_hinge_joint": PolynomialJointMappingCfg(
                 actuator_joint="boom_prismatic_joint",
                 coefficients=(
