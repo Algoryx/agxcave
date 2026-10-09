@@ -20,10 +20,10 @@ rack_b is Physics3D.System:
     upper_rail_height is Real: 1.020
     # Long-side offsets. 0 = inline with the corresponding pair of posts.
     # Positive values move the front/back rails toward the center of the rack.
-    lower_front_offset is Real: 0.10
-    lower_back_offset is Real: 0.19
-    upper_front_offset is Real: 0.10
-    upper_back_offset is Real: 0.13
+    lower_front_offset is Real: 0.085
+    lower_back_offset is Real: 0.185
+    upper_front_offset is Real: 0.085
+    upper_back_offset is Real: 0.105
 
     body is Physics3D.Bodies.RigidBody:
         is_dynamic: true
