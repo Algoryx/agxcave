@@ -41,7 +41,10 @@ from agxcave.agxenvs.sim import SimulationCfg
 from agxcave.agxenvs.utils.configclass import ConfigBase, MISSING, configclass
 from agxcave.agxtasks.manipulation.lift import mdp
 
+RIGID_CONTACT_YOUNGS_MODULUS = 1.0e9
+
 GRIPPER_CM_PARAMS = ContactMaterialParametersCfg(
+    youngs_modulus=RIGID_CONTACT_YOUNGS_MODULUS,
     restitution=0.0,
     friction_coefficient=1.0,
 )
@@ -184,7 +187,7 @@ class WaraChallengeSceneCfg(InteractiveSceneCfg):
             model_name="rack_b",
         ),
         body_name="body",
-        material_name="BoxMaterial",
+        material_name="RackMaterial",
         motion_control="static",
         init_state=OpenPlxRigidBodyCfg.InitialStateCfg(
             pos=(1.322892842642614, 0.062764793671691, 0.489 - 0.785),
@@ -297,6 +300,7 @@ class WaraChallengeSceneCfg(InteractiveSceneCfg):
         entity2=AssetMaterialRef(asset_name="table", material_name="TableMaterial"),
         mode="create",
         parameters=ContactMaterialParametersCfg(
+            youngs_modulus=RIGID_CONTACT_YOUNGS_MODULUS,
             restitution=0.0,
             friction_coefficient=0.5,
         ),
@@ -337,6 +341,7 @@ class WaraChallengeSceneCfg(InteractiveSceneCfg):
         entity2=AssetMaterialRef(asset_name="part_g", material_name="HardPlasticMaterial"),
         mode="create",
         parameters=ContactMaterialParametersCfg(
+            youngs_modulus=RIGID_CONTACT_YOUNGS_MODULUS,
             restitution=0.0,
             friction_coefficient=1.0,
         ),
@@ -357,8 +362,31 @@ class WaraChallengeSceneCfg(InteractiveSceneCfg):
         entity2=AssetMaterialRef(asset_name="part_g", material_name="HardPlasticMaterial"),
         mode="create",
         parameters=ContactMaterialParametersCfg(
+            youngs_modulus=RIGID_CONTACT_YOUNGS_MODULUS,
             restitution=0.0,
             friction_coefficient=1.0,
+        ),
+        friction_model=FrictionModelCfg(),
+    )
+    hard_plastic_rack_cm = ContactMaterialCfg(
+        entity1=AssetMaterialRef(asset_name="part_g", material_name="HardPlasticMaterial"),
+        entity2=AssetMaterialRef(asset_name="rack", material_name="RackMaterial"),
+        mode="create",
+        parameters=ContactMaterialParametersCfg(
+            youngs_modulus=RIGID_CONTACT_YOUNGS_MODULUS,
+            restitution=0.0,
+            friction_coefficient=0.5,
+        ),
+        friction_model=FrictionModelCfg(),
+    )
+    box_rack_cm = ContactMaterialCfg(
+        entity1=AssetMaterialRef(asset_name="box_rack_middle_center", material_name="BoxMaterial"),
+        entity2=AssetMaterialRef(asset_name="rack", material_name="RackMaterial"),
+        mode="create",
+        parameters=ContactMaterialParametersCfg(
+            youngs_modulus=RIGID_CONTACT_YOUNGS_MODULUS,
+            restitution=0.0,
+            friction_coefficient=0.5,
         ),
         friction_model=FrictionModelCfg(),
     )
@@ -382,6 +410,13 @@ class WaraChallengeSceneCfg(InteractiveSceneCfg):
     finger_hard_plastic_cm: ContactMaterialCfg = ContactMaterialCfg(
         entity1=AssetMaterialRef(asset_name="robot", material_name=FINGER_MATERIAL_NAME),
         entity2=AssetMaterialRef(asset_name="part_g", material_name="HardPlasticMaterial"),
+        mode="create",
+        parameters=GRIPPER_CM_PARAMS,
+        friction_model=FrictionModelCfg(),
+    )
+    finger_rack_cm: ContactMaterialCfg = ContactMaterialCfg(
+        entity1=AssetMaterialRef(asset_name="robot", material_name=FINGER_MATERIAL_NAME),
+        entity2=AssetMaterialRef(asset_name="rack", material_name="RackMaterial"),
         mode="create",
         parameters=GRIPPER_CM_PARAMS,
         friction_model=FrictionModelCfg(),
