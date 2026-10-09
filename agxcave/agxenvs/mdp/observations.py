@@ -6,6 +6,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, Sequence
 
+import agx
 import torch
 
 from agxcave.agxenvs.assets import Articulation
@@ -68,6 +69,41 @@ def height_scan(
     t = torch.from_numpy(heights)
     t = t.reshape(1, -1) if flatten else t.unsqueeze(0)
     return t.to(device=env.device, dtype=dtype)
+
+
+def base_lin_vel(
+    env: ManagerBasedEnv,
+    robot_cfg: SceneEntityCfg = SceneEntityCfg(name="robot"),
+    scale: float = 1.0,
+) -> torch.Tensor:
+    """Return reference-body linear velocity in its local frame."""
+    robot = env.scene.assets[robot_cfg.name]
+    assert isinstance(robot, Articulation)
+    local_velocity = robot.ref_body.getFrame().transformVectorToLocal(robot.ref_body.getVelocity())
+    return scale * torch.tensor([*local_velocity], device=env.device, dtype=torch.float32).unsqueeze(0)
+
+
+def base_ang_vel(
+    env: ManagerBasedEnv,
+    robot_cfg: SceneEntityCfg = SceneEntityCfg(name="robot"),
+    scale: float = 1.0,
+) -> torch.Tensor:
+    """Return reference-body angular velocity in its local frame."""
+    robot = env.scene.assets[robot_cfg.name]
+    assert isinstance(robot, Articulation)
+    local_velocity = robot.ref_body.getFrame().transformVectorToLocal(robot.ref_body.getAngularVelocity())
+    return scale * torch.tensor([*local_velocity], device=env.device, dtype=torch.float32).unsqueeze(0)
+
+
+def projected_gravity(
+    env: ManagerBasedEnv,
+    robot_cfg: SceneEntityCfg = SceneEntityCfg(name="robot"),
+) -> torch.Tensor:
+    """Return the unit gravity vector expressed in the reference-body frame."""
+    robot = env.scene.assets[robot_cfg.name]
+    assert isinstance(robot, Articulation)
+    gravity_local = robot.ref_body.getFrame().transformVectorToLocal(agx.Vec3(0.0, 0.0, -1.0))
+    return torch.tensor([*gravity_local], device=env.device, dtype=torch.float32).unsqueeze(0)
 
 
 def signal_values(env: ManagerBasedEnv, asset_cfg: SceneEntityCfg, signal_names: list[str]) -> torch.Tensor:

@@ -17,6 +17,7 @@ def parse_args():
         help="file with data",
     )
     p.add_argument("--degree", type=int, default=4, help="degree of polyfit")
+    p.add_argument("--output", help="Save the figure to this path instead of opening a window (e.g. fit.png).")
 
     return p.parse_args()
 
@@ -97,7 +98,12 @@ def main():
 
     for ax in axs.ravel():
         ax.legend()
-    plt.show()
+    if args.output:
+        fig.savefig(args.output, bbox_inches="tight")
+        plt.close(fig)
+        print("Saved figure to", args.output)
+    else:
+        plt.show()
 
 
 if __name__ == "__main__":

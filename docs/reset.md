@@ -152,8 +152,8 @@ Their reset implementations use helpers from
 - Vehicle assets keep relaxation mechanics out of `reset()`. The excavator and
   forwarder lock actuators in `prepare_reset_relaxation()` and unlock them in
   `finalize_reset_relaxation()`.
-- Some assets also send zero targets through the OpenPLX signal queue using the
-  joint interface and `Signals.send(...)`.
+- Some assets also send zero targets through the OpenPLX control interface using
+  the joint interface and `Signals.send(...)`.
 
 The excavator reset is a heavier reset than the Franka reset. The Franka
 restores its cached body/constraint state and re-applies configured position and
@@ -277,8 +277,11 @@ A generic velocity-based relaxed configuration is a useful first criterion for
 assets whose relevant AGX bodies can be named:
 
 ```python
+from agxcave.agxenvs.utils.configclass import ConfigBase, configclass
+
+
 @configclass
-class ResetRelaxationCfg:
+class ResetRelaxationCfg(ConfigBase):
     enabled: bool = True
     max_steps: int = 120
     stable_steps: int = 3
@@ -288,14 +291,14 @@ class ResetRelaxationCfg:
 
 
 @configclass
-class RelaxedBodyCfg:
+class RelaxedBodyCfg(ConfigBase):
     body: str
     max_linear_velocity: float = 0.05
     max_angular_velocity: float = 0.05
 
 
 @configclass
-class RelaxationCfg:
+class RelaxationCfg(ConfigBase):
     enabled: bool = True
     bodies: tuple[RelaxedBodyCfg, ...] = ()
     required: bool = True
@@ -305,7 +308,7 @@ DISABLED_RELAXATION_CFG = RelaxationCfg(enabled=False)
 
 
 @configclass
-class AssetBaseCfg:
+class AssetBaseCfg(ConfigBase):
     relaxation: RelaxationCfg = DISABLED_RELAXATION_CFG
 ```
 

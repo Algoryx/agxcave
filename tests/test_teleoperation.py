@@ -62,7 +62,7 @@ from agxcave.agxenvs.ui.teleoperation.keyboard.mapping import (
 )
 from agxcave.agxenvs.ui.teleoperation.mapping import PositionActionMapping, ScalarActionMapping
 from agxcave.agxenvs.utils import agx_math
-from agxcave.agxenvs.utils.configclass import MISSING, configclass
+from agxcave.agxenvs.utils.configclass import ConfigBase, MISSING, configclass
 from agxcave.agxtasks.manipulation.lift.config.franka.joint_position_env_cfg import (
     FRANKA_ARM_DEFAULTS,
     FRANKA_ARM_JOINTS,
@@ -98,27 +98,27 @@ class SceneCfg(InteractiveSceneCfg):
 
 
 @configclass
-class ObservationsCfg: ...
+class ObservationsCfg(ConfigBase): ...
 
 
 @configclass
-class RewardsCfg: ...
+class RewardsCfg(ConfigBase): ...
 
 
 @configclass
-class ActionsCfg:
+class ActionsCfg(ConfigBase):
     arm_action: ActionTermCfg = MISSING
     gripper_action: BinaryJointPositionActionCfg = MISSING
 
 
 @configclass
-class MultiArmActionsCfg:
+class MultiArmActionsCfg(ConfigBase):
     arm_1_action: ActionTermCfg = MISSING
     arm_2_action: ActionTermCfg = MISSING
 
 
 @configclass
-class OrderedKeyboardTeleoperationCfg:
+class OrderedKeyboardTeleoperationCfg(ConfigBase):
     keyboard_control = KeyboardControlCfg(
         # The mappings are intentionally defined in the same order as the corresponding actions.
         action_mappings={
@@ -159,7 +159,7 @@ class OrderedKeyboardTeleoperationCfg:
 
 
 @configclass
-class OrderedJoystickTeleoperationCfg:
+class OrderedJoystickTeleoperationCfg(ConfigBase):
     joystick_control = JoystickControlCfg(
         fallback_input_map=JoystickControlCfg.FallbackInputMapCfg(),
         # The mappings are intentionally defined in the same order as the corresponding actions.
@@ -197,7 +197,7 @@ class OrderedJoystickTeleoperationCfg:
 
 
 @configclass
-class UnorderedKeyboardTeleoperationCfg:
+class UnorderedKeyboardTeleoperationCfg(ConfigBase):
     keyboard_control = KeyboardControlCfg(
         # The mappings are intentionally defined scrambled to ensure they are
         # automatically reordered.
@@ -243,7 +243,7 @@ class UnorderedKeyboardTeleoperationCfg:
 
 
 @configclass
-class UnorderedJoystickTeleoperationCfg:
+class UnorderedJoystickTeleoperationCfg(ConfigBase):
     joystick_control = JoystickControlCfg(
         fallback_input_map=JoystickControlCfg.FallbackInputMapCfg(),
         # The mappings are intentionally defined scrambled to ensure they are
@@ -286,7 +286,7 @@ class UnorderedJoystickTeleoperationCfg:
 
 
 @configclass
-class ArmFirstKeyboardTeleoperationCfg:
+class ArmFirstKeyboardTeleoperationCfg(ConfigBase):
     keyboard_control = KeyboardControlCfg(
         action_mappings={
             "arm_action": KeyboardControlCfg.PositionActionMappingCfg(
@@ -312,7 +312,7 @@ class ArmFirstKeyboardTeleoperationCfg:
 
 
 @configclass
-class ArmLastKeyboardTeleoperationCfg:
+class ArmLastKeyboardTeleoperationCfg(ConfigBase):
     keyboard_control = KeyboardControlCfg(
         action_mappings={
             "panda_finger_joint1": KeyboardControlCfg.ScalarActionMappingCfg(
@@ -338,7 +338,7 @@ class ArmLastKeyboardTeleoperationCfg:
 
 
 @configclass
-class MultiArmKeyboardTeleoperationCfg:
+class MultiArmKeyboardTeleoperationCfg(ConfigBase):
     keyboard_control = KeyboardControlCfg(
         action_mappings={
             "arm_1_action": KeyboardControlCfg.PositionActionMappingCfg(

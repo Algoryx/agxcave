@@ -34,7 +34,10 @@ GroundPlane is Physics3D.Bodies.RigidBody:
 
 UnitreeG1WithHandTool is humanoid.UnitreeG1WithHand:
     surface_contact_model is FootFloorModel
-    reference_body: pelvis
+    # The URDF's optional world-to-pelvis floating joint is commented out.
+    # Anchor its free root deterministically; AGXCave applies the spawn pose afterward.
+    pelvis.kinematics.local_transform.position: {0.0, 0.0, 0.0}
+    pelvis.kinematics.local_transform.rotation: {0.0, 0.0, 0.0, 1.0}
 
     left_ankle_roll_link.contact_geometry.material: FootMaterial
     right_ankle_roll_link.contact_geometry.material: FootMaterial

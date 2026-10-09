@@ -160,10 +160,10 @@ from agxcave.agxenvs.mdp.actions.actions_cfg import (
     TaskSpacePoseActionCfg,
 )
 from agxcave.agxenvs.ui.teleoperation import JoystickControlCfg
-from agxcave.agxenvs.utils.configclass import configclass
+from agxcave.agxenvs.utils.configclass import ConfigBase, configclass
 
 @configclass
-class LiftActionCfg:
+class LiftActionCfg(ConfigBase):
     # No action_names. Use key "arm_action".
     arm_action = TaskSpacePoseActionCfg(
         asset_name="robot",
@@ -183,7 +183,7 @@ class LiftActionCfg:
 
 
 @configclass
-class JoystickTeleoperationCfg:
+class JoystickTeleoperationCfg(ConfigBase):
     joystick_control = JoystickControlCfg(
         action_mappings={
             "arm_action": ...,  # Name of action term.
@@ -197,10 +197,10 @@ Here is part of a joystick teleoperation config for a robot arm with a pose acti
 
 ```python
 from agxcave.agxenvs.ui.teleoperation import Button, JoystickControlCfg, ThumbstickAxis
-from agxcave.agxenvs.utils.configclass import configclass
+from agxcave.agxenvs.utils.configclass import ConfigBase, configclass
 
 @configclass
-class JoystickTeleoperationCfg:
+class JoystickTeleoperationCfg(ConfigBase):
     joystick_control = JoystickControlCfg(
         joystick_naming_convention="Xbox Series X",
         action_mappings={

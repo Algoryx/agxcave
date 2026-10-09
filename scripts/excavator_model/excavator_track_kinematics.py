@@ -2,10 +2,10 @@
 INTERNAL MODELLING SCRIPT.
 Drives one joint end-to-end with a smooth sinusoidal velocity profile.
 Typical workflow:
-1) Run long sweeps for all joints using HingeVelocityExcavator to fit hinge->prismatic kinematics.
+1) Run direct prismatic sweeps (the default) to collect hinge/cylinder measurements.
 2) Use excavator_kinematics_polyfit.py for plotting and polynomial fitting.
 3) Add the fitted polynomials to komatsu_excavator_cfg.py.
-4) Run slow sweeps with PrismaticVelocityExcavator to validate the mapping.
+4) Run slow sweeps with --validate-mapping to validate fitted hinge commands.
 """
 
 import argparse
@@ -19,16 +19,28 @@ from agxPythonModules.utils.environment import simulation, application, init_app
 
 from agxcave.agxenvs.assets.KomatsuExcavator.komatsu_excavator_cfg import (
     KOMATSU_EXCAVATOR_CFG,
-    HINGE_KOMATSU_EXCAVATOR_CFG,
+    KomatsuExcavatorCfg,
 )
 from agxcave.agxenvs.assets.KomatsuExcavator.komatsu_excavator import KomatsuExcavator
-from agxcave.agxenvs.control.controllers import ImplicitJointControllerCfg, MimicJointControllerCfg
+from agxcave.agxenvs.control.controllers import (
+    ImplicitJointControllerCfg,
+    JointControllerBaseCfg,
+    MimicJointControllerCfg,
+)
 from scripts.excavator_model.joint_overlay import JointOverlay
 from scripts.excavator_model.modelling_utils import REAL_RANGES, decorate_scene
 from scripts.excavator_model.datalogging import DataLogger
 
 logging.basicConfig(level=logging.INFO, force=True)
 logger = logging.getLogger(__name__)
+
+# Mechanical joint pairs are needed before any command mapping has been fitted.
+HINGE_TO_PRISMATIC = {
+    "boom_right_hinge_joint": "boom_right_prismatic_joint",
+    "boom_left_hinge_joint": "boom_left_prismatic_joint",
+    "arm_hinge_joint": "arm_prismatic_joint",
+    "bucket_curl_hinge_joint": "bucket_curl_prismatic_joint",
+}
 
 
 def parse_args():
@@ -40,8 +52,17 @@ def parse_args():
         help="Hinge or prismatic joint name to sweep.",
     )
     p.add_argument("--duration", type=float, default=15.0, help="Sweep duration (s).")
-    p.add_argument("--model", type=str, default="HingeVelocityExcavator", help="Excavator model.")
-    p.add_argument("--endpoint-eps", type=float, default=0.01, help="Endpoint offset.")
+    p.add_argument(
+        "--validate-mapping",
+        action="store_true",
+        help="Send hinge commands through the fitted mapping instead of collecting direct cylinder sweeps.",
+    )
+    p.add_argument(
+        "--endpoint-eps",
+        type=float,
+        default=0.01,
+        help="Endpoint offset (m for collection, rad for mapping validation).",
+    )
     p.add_argument(
         "--output-dir",
         type=str,
@@ -51,26 +72,25 @@ def parse_args():
     return p.parse_args()
 
 
+def make_sweep_cfg(validate_mapping: bool = False) -> KomatsuExcavatorCfg:
+    cfg = KOMATSU_EXCAVATOR_CFG.copy()
+    if not validate_mapping:
+        cfg.joint_mappings = {}
+    # Direct, undelayed constraint controllers; paired boom cylinders move together.
+    controllers: dict[str, JointControllerBaseCfg] = {name: ImplicitJointControllerCfg() for name in cfg.controllers}
+    controllers["boom_left_prismatic_joint"] = MimicJointControllerCfg(mimic="boom_right_prismatic_joint")
+    controllers["bucket_left_tilt_prismatic_joint"] = MimicJointControllerCfg(
+        mimic="bucket_right_tilt_prismatic_joint",
+        control_sign=-1.0,
+    )
+    cfg.controllers = controllers
+    return cfg
+
+
 def build_scene():
     args = parse_args()
-
-    if args.model == "PrismaticVelocityExcavator":
-        excavator_cfg = KOMATSU_EXCAVATOR_CFG.copy()
-        excavator_cfg.controllers = {
-            "boom_right_prismatic_joint": ImplicitJointControllerCfg(),
-            "boom_left_prismatic_joint": MimicJointControllerCfg(mimic="boom_right_prismatic_joint"),
-            "arm_prismatic_joint": ImplicitJointControllerCfg(),
-            "bucket_curl_prismatic_joint": ImplicitJointControllerCfg(),
-            "bucket_rot_hinge_joint": ImplicitJointControllerCfg(),
-            "bucket_right_tilt_prismatic_joint": ImplicitJointControllerCfg(),
-            "bucket_left_tilt_prismatic_joint": MimicJointControllerCfg(
-                mimic="bucket_right_tilt_prismatic_joint",
-                control_sign=-1.0,
-            ),
-        }
-        robot = excavator_cfg.class_type(excavator_cfg)
-    else:
-        robot = HINGE_KOMATSU_EXCAVATOR_CFG.class_type(HINGE_KOMATSU_EXCAVATOR_CFG)
+    excavator_cfg = make_sweep_cfg(args.validate_mapping)
+    robot = excavator_cfg.class_type(excavator_cfg)
 
     robot.ref_body.setMotionControl(agx.RigidBody.STATIC)
 
@@ -79,14 +99,17 @@ def build_scene():
         joint_name=args.joint,
         duration=args.duration,
         endpoint_eps=args.endpoint_eps,
+        validate_mapping=args.validate_mapping,
     )
 
     timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
     duration_tag = f"{args.duration:.1f}s"
-    filename = f"{robot.model_name}_{controller.hinge_joint_name}_dur_{duration_tag}_{timestamp}.npz"
+    mode = "validation" if args.validate_mapping else "collection"
+    filename = f"{robot.model_name}_{mode}_{controller.hinge_joint_name}_dur_{duration_tag}_{timestamp}.npz"
     output_path = Path(args.output_dir) / filename
 
     data_logger = DataLogger(output_path=output_path)
+    data_logger.add_series_name("command_joint_name", controller.command_joint_name)
     data_logger.add_series_name("hinge_joint_name", controller.hinge_joint_name)
     data_logger.add_series_name("prismatic_joint_name", controller.prismatic_joint_name)
     hinge_joint_name = controller.hinge_joint_name
@@ -131,6 +154,7 @@ class StepController(agxSDK.StepEventListener):
         joint_name: str,
         duration: float,
         endpoint_eps: float = 0.05,
+        validate_mapping: bool = False,
     ):
         super().__init__()
         self.robot = robot
@@ -138,12 +162,19 @@ class StepController(agxSDK.StepEventListener):
         self.endpoint_eps = endpoint_eps
 
         self.hinge_joint_name, self.prismatic_joint_name = self._resolve_joint_pair(joint_name)
-        self.command_joint_name = self.hinge_joint_name
+        self.command_joint_name = self.hinge_joint_name if validate_mapping else self.prismatic_joint_name
         self.current_vel: float = 0.0
         self.logger: DataLogger | None = None
 
-        self.control_range = REAL_RANGES[self.hinge_joint_name]
+        self.control_range = (
+            REAL_RANGES[self.hinge_joint_name]
+            if validate_mapping
+            else robot.joint_interface.joints[self.prismatic_joint_name].range_limit
+        )
         lo, hi = self.control_range
+
+        if not (math.isfinite(lo) and math.isfinite(hi)) or not 0 <= endpoint_eps < (hi - lo) / 2:
+            raise ValueError("Sweep requires finite limits and an endpoint offset smaller than half the range")
 
         self.start = lo + self.endpoint_eps
         self.end = hi - self.endpoint_eps
@@ -166,6 +197,8 @@ class StepController(agxSDK.StepEventListener):
 
     def post(self, time: float):
         if time >= self.duration:
+            self.current_vel = 0.0
+            self.robot.set_joint_velocity_target({self.command_joint_name: 0.0})
             if self.logger is not None:
                 self.logger.save()
             application().stop()
@@ -177,16 +210,13 @@ class StepController(agxSDK.StepEventListener):
         self.robot.set_joint_velocity_target({self.command_joint_name: vel})
 
     def _init_state(self) -> None:
-        self.robot.set_joint_positions({self.hinge_joint_name: self.start})
+        self.robot.set_joint_positions({self.command_joint_name: self.start})
         simulation().setUniformGravity(agx.Vec3())
         simulation().stepTo(0.5)  # type: ignore
         simulation().setTimeStamp(0.0)  # type: ignore
 
     def _resolve_joint_pair(self, joint_name: str) -> tuple[str, str]:
-        hinge_to_prismatic = {
-            commanded_joint: mapping_cfg.actuator_joint
-            for commanded_joint, mapping_cfg in self.robot.cfg.joint_mappings.items()
-        }
+        hinge_to_prismatic = HINGE_TO_PRISMATIC
         if joint_name in hinge_to_prismatic:
             return joint_name, hinge_to_prismatic[joint_name]
 

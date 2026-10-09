@@ -1,8 +1,8 @@
-from agxcave.agxenvs.utils.configclass import MISSING, configclass
+from agxcave.agxenvs.utils.configclass import ConfigBase, MISSING, configclass
 
 
 @configclass
-class JointControllerBaseCfg:
+class JointControllerBaseCfg(ConfigBase):
     """Configuration for default actuators in an articulation."""
 
     class_type: type = MISSING

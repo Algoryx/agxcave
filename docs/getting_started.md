@@ -121,7 +121,7 @@ This CLI is installed with the package and provides a single entry point for lis
 agxcave list-tasks
 agxcave random-agent <task>
 agxcave train <task> ...
-agxcave play <task> <run> ...
+agxcave play {sb3|lerobot} <task> <model-path> ...
 ```
 
 ### List registered tasks
@@ -146,6 +146,17 @@ Run headless:
 agxcave random-agent agxcave/Rock-Capturing-v0 --num-episodes 3 --headless
 ```
 
+### Play pretrained policies
+
+Pretrained policies are put in the `pretrained` directory and the path reflects which task, e.g. `pretrained/agxcave/Lift-Cube-Franka-v0/sb3/final_model.zip` is pretrained policy for the Lift-Cube-Franka-v0 task.
+
+To run it use `agxcave play`, i.e.
+```bash
+uv run agxcave play sb3 \
+  agxcave/Lift-Cube-Franka-v0 \
+  pretrained/agxcave/Lift-Cube-Franka-v0/sb3/final_model.zip
+```
+
 ### Train an SB3 agent
 
 The `train` subcommand currently trains a Stable-Baselines3 PPO agent:
@@ -166,8 +177,9 @@ Common options:
 - `--num-envs`: Number of parallel environments.
 - `--device`: Training device, either `cpu` or `cuda`.
 - `--headless`: Disable the viewer during training.
+- `--render-interval`: Simulation steps between rendered frames (default `1`); use
+  `--headless --render-interval 0` to train without a window or graphics rendering.
 - `--logger`: Logging backend, either `tensorboard` or `wandb`.
-- `--normalize`: Enable `VecNormalize`.
 - `--checkpoint`: Resume from a saved checkpoint `.zip`.
 - `--total-timesteps`: Override the total number of training timesteps.
 - `--save-freq`: Save checkpoints every `N * num_envs` steps.
@@ -180,30 +192,54 @@ Common options:
 Use the `play` subcommand to evaluate or visualize a trained PPO policy:
 
 ```bash
-agxcave play \
+agxcave play sb3 \
   agxcave/Rock-Capturing-v0 \
-  2025-09-01_10-31-06 \
-  --checkpoint final
+  logs/sb3/rock_capturing_sb3/2025-09-01_10-31-06/final_model.zip
 ```
 
 To load an intermediate checkpoint instead of the final model:
 
 ```bash
-agxcave play \
+agxcave play sb3 \
   agxcave/Rock-Capturing-v0 \
-  2025-09-01_10-31-06 \
-  --checkpoint 1120000
+  logs/sb3/rock_capturing_sb3/2025-09-01_10-31-06/model_checkpoint_1120000_steps.zip
 ```
 
 Useful options:
 
 - `<task>`: Task to evaluate.
-- `<load_run>`: Run directory name under `logs/sb3/<experiment_name>/`.
-- `--checkpoint`: Checkpoint step number, or `final` for `final_model.zip`.
+- `<model-path>`: Full path to the SB3 `.zip` model file.
 - `--num-episodes`: Number of evaluation episodes.
 - `--deterministic`: Use deterministic actions during evaluation.
 - `--device`: Inference device, either `cpu` or `cuda`.
-- `--video`: Record a video into the run directory.
+- `--video`: Record a video into the model directory.
+- `--headless`: Play without a visible window. Real-time pacing is off by default;
+  use `--realtime 1` to enable it. Keyboard command control requires a visible window.
+- `--render-interval`: Simulation steps between rendered frames. Overrides the saved
+  configuration and Hydra settings. Use `0` with `--headless` to disable graphics;
+  video recording requires a positive interval.
+
+To evaluate without graphics:
+
+```bash
+agxcave play sb3 <task> <model-path> --headless --render-interval 0
+```
+
+`--headless` alone preserves the configured render interval, which allows cameras
+to render offscreen. `--headless --video` enables rendering if the saved interval
+was zero. Explicitly combining `--video` with `--render-interval 0` is rejected.
+
+Training saves the resolved `agent.yaml` and `env.yaml` into the SB3 run directory so play can reproduce the trained
+policy's configuration. During play, the CLI restores both model-directory files when present, then applies
+playback-only settings such as opening a viewer unless `--headless` is supplied. Visible playback and video enable
+frame rendering when the saved render interval is zero. Positive configured intervals are preserved unless
+`--render-interval` overrides them; keyboard command control defaults to every frame.
+This keeps saved observation, action, scene, and physics settings
+intact even if task defaults later change. For legacy runs without either file, play reports the fallback and uses the
+registered task configuration instead.
+
+Asset paths bundled with AGXCave are stored in `env.yaml` as portable `agxcave://` paths and resolve against the
+installed package when playing. Paths to external user assets remain absolute.
 
 ### Hydra configuration overrides
 
@@ -224,12 +260,27 @@ agxcave train \
   --hydra-config-name rock_capture
 ```
 
+For a model directory containing `env.yaml`, that saved environment configuration takes precedence over selected Hydra
+configuration values. Explicit `--hydra-override` values are applied afterwards, so they can safely modify a saved
+run for playback:
+
+```bash
+agxcave play sb3 \
+  agxcave/Rock-Capturing-v0 \
+  logs/sb3/rock_capturing_sb3/<run>/final_model.zip \
+  --hydra-override env.sim.render_interval=4
+```
+
+Repeat `--hydra-override` for multiple values. Playback overrides must use the `env.` or `agent.` namespace; for
+example, `--hydra-override agent.normalize_obs=false`. Hydra's own `hydra.*` overrides are also forwarded normally.
+
 Available Hydra-related options:
 
 - `--hydra-config`: Config path or name.
 - `--hydra-config-path`: Config directory.
 - `--hydra-config-name`: Config file name.
 - `--hydra-multirun`: Enable Hydra multirun mode.
+- `--hydra-override KEY=VALUE`: Apply a Hydra override; repeat for multiple values.
 
 ### Forwarding AGX arguments
 
@@ -238,9 +289,9 @@ The CLI forwards extra agxViewer or simulator arguments after `--`.
 Example:
 
 ```bash
-agxcave play \
+agxcave play sb3 \
   agxcave/Rock-Capturing-v0 \
-  2025-09-01_10-31-06 \
+  logs/sb3/rock_capturing_sb3/2025-09-01_10-31-06/final_model.zip \
   -- --captureVideo 1
 ```
 
@@ -325,7 +376,7 @@ python scripts/reinforcement_learning/sb3/train.py \
 
 **Advanced Options**
 
-- `--normalize`: Normalize observation space using `VecNormalize`
+- Configure `normalize_obs` in the SB3 agent config to control `VecNormalize`.
 
 > **Note**: Video logging during training is not currently supported.
 
@@ -356,7 +407,7 @@ python scripts/reinforcement_learning/sb3/play.py \
 - `--device`: Compute device - `cpu` or `cuda` (default: `cpu`)
 - `--video`: Record evaluation videos (default: False)
 
-> **Note**: If you used the `--normalize` flag during training, the evaluation script will automatically detect and load the normalization parameters from the corresponding `.pkl` file at your checkpoint.
+> **Note**: For the `agxcave` CLI, normalization is controlled by `agent.normalize_obs` in the SB3 agent config, and training saves the resolved config in the run directory.
 
 
 ### Safe Reinforcement Learning

@@ -1,5 +1,8 @@
 import numpy as np
 
+from agxcave.agxenvs.utils.configclass import ConfigBase, configclass
+from agxcave.agxenvs import ManagerBasedEnvCfg
+from agxcave.agxenvs.sim import SimulationCfg
 from agxcave.agxenvs import ManagerBasedEnvCfg, mdp
 from agxcave.agxenvs.assets import ArticulationCfg, KinematicChainCfg, PolynomialJointMappingCfg
 from agxcave.agxenvs.assets.KomatsuForwarder.forwarder_895_cfg import (
@@ -100,7 +103,7 @@ class LogGraspingSceneCfg(InteractiveSceneCfg):
 
 
 @configclass
-class ActionCfg:
+class ActionCfg(ConfigBase):
     joint_actions = JointVelocityActionCfg(
         asset_name="robot",
         scale={
@@ -138,7 +141,7 @@ class TaskSpaceActionCfg:
 
 # TODO
 @configclass
-class GraspingRewardsCfg:
+class GraspingRewardsCfg(ConfigBase):
     dummy = RewardTermCfg(
         func=mdp.dummy_reward,
         weight=1.0,
@@ -146,7 +149,7 @@ class GraspingRewardsCfg:
 
 
 @configclass
-class GraspingObservationsCfg:
+class GraspingObservationsCfg(ConfigBase):
     @configclass
     class PolicyCfg(ObservationGroupCfg):
         joint_angles = ObservationTermCfg(
@@ -168,7 +171,7 @@ class GraspingObservationsCfg:
 
 
 @configclass
-class TerminationsCfg:
+class TerminationsCfg(ConfigBase):
     max_steps = TerminationTermCfg(
         func=mdp.time_out,
         time_out=True,

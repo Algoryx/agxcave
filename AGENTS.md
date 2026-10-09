@@ -17,6 +17,11 @@ AGXCave is a Python package for AGX Dynamics-based robotics simulation and learn
 - Keep plan and spec files up to date as the implementation evolves; treat
   them as living design docs, not one-off scratch notes.
 
+## Decision log
+
+- Review `decision-log.md` before making a significant architectural or workflow decision.
+- Do not modify `decision-log.md`; only the user records decisions there.
+
 ## Development
 
 - Keep changes scoped to the package, scripts, tests, or docs relevant to the task.

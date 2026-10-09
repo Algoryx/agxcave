@@ -1,15 +1,8 @@
-from typing import Dict, Any, Tuple
 import logging
-from openplx.Physics.Signals import (
-    RealInputSignal,
-    Vec3InputSignal,
-    RealRangeInputSignal,
-    BoolInputSignal,
-    IntInputSignal,
-)
-import openplx
+from typing import Any, Dict
+
 import agxOpenPLX
-import agx
+from agxPythonModules.openplx.control import PyControlInterface
 from agxPythonModules.utils.environment import simulation
 
 from agxcave.agxenvs.utils.deallocatable_step_event_listener import DeallocateableStepEventListener
@@ -18,37 +11,32 @@ logger = logging.getLogger(__name__)
 
 
 class Signals(DeallocateableStepEventListener):
-    # TODO We will remove this when signal.is_x is available for these types.
-    _EXTRACTORS: Tuple[str, ...] = ("as_real", "as_int", "as_bool", "as_vec2", "as_vec3")
-
     def __init__(self, plx_load_result: agxOpenPLX.LoadResult, signal_interface: str):
         super().__init__()
         simulation().add(self)
 
         self._scene = plx_load_result.scene()
-        self._inq = plx_load_result.getInputSignalQueue()
-        self._outq = plx_load_result.getOutputSignalQueue()
-
         self.interface = self._scene.getObject(signal_interface)
+        if self.interface is None:
+            raise RuntimeError(f"Could not find OpenPLX signal interface {signal_interface!r}.")
+        self._control = PyControlInterface(
+            plx_load_result,
+            self.interface,
+            collapse_single_field_controls=True,
+        )
         self.inputs = self.interface.getInputs()
         self.outputs = self.interface.getOutputs()
         self.output_values: Dict[str, Any] = dict.fromkeys(self.outputs, None)
 
-    def post(self, _):
+    def post(self, time):
         self._update_outputs()
 
     def _update_outputs(self):
-        output_values = self._outq.getSignalsForInterface(self.interface)
-
-        for key, signal in output_values.items():
-            for method in self._EXTRACTORS:
-                try:
-                    extractor = getattr(signal, method)
-                    self.output_values[key] = extractor()
-                    break
-                except RuntimeError as _:
-                    pass
-                    # logger.error("Extractor %s failed for key %r: %s", method, key, e)
+        for key in self.outputs:
+            try:
+                self.output_values[key] = self._control.read(key)
+            except Exception as e:
+                logger.debug("Failed to read OpenPLX control output %r: %s", key, e)
 
     def get_output_dict(self, *keys) -> Dict:
         return {k: self.output_values[k] for k in keys}
@@ -63,20 +51,10 @@ class Signals(DeallocateableStepEventListener):
         if key not in self.inputs:
             raise KeyError(f"No input registered under key: {key}")
 
-        if isinstance(value, openplx.Math.Vec3):
-            sig = Vec3InputSignal.create(value, self.inputs[key])
-        elif isinstance(value, agx.Vec3):
-            plx_value = openplx.Math.Vec3.from_xyz(value.x(), value.y(), value.z())
-            sig = Vec3InputSignal.create(plx_value, self.inputs[key])
-        elif isinstance(value, openplx.Math.Vec2):
-            sig = RealRangeInputSignal.create(value, self.inputs[key])
-        elif isinstance(value, agx.Vec2):
-            plx_value = openplx.Math.Vec2.from_xy(value.x(), value.y())
-            sig = RealRangeInputSignal.create(plx_value, self.inputs[key])
-        elif isinstance(value, bool):
-            sig = BoolInputSignal.create(value, self.inputs[key])
-        elif isinstance(value, int):
-            sig = IntInputSignal.create(value, self.inputs[key])
-        else:
-            sig = RealInputSignal.create(value, self.inputs[key])
-        self._inq.send(sig)
+        try:
+            ok = self._control.write(key, value)
+        except Exception as e:
+            raise RuntimeError(f"Failed to write OpenPLX control input {key!r}: {e}") from e
+        if not ok:
+            raise RuntimeError(f"Failed to write OpenPLX control input {key!r}: write returned False")
+        self._control.heap_if.flush()

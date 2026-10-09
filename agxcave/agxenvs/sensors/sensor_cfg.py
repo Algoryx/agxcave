@@ -1,12 +1,12 @@
 from __future__ import annotations
 
-from agxcave.agxenvs.utils.configclass import MISSING, configclass
+from agxcave.agxenvs.utils.configclass import ConfigBase, MISSING, configclass
 
 from .sensor import Sensor
 
 
 @configclass
-class SensorCfg:
+class SensorCfg(ConfigBase):
     """
     Minimal, asset-like configuration for a sensor.
 

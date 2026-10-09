@@ -2,7 +2,7 @@
 
 import numpy as np
 
-from agxcave.agxenvs.utils.configclass import configclass
+from agxcave.agxenvs.utils.configclass import ConfigBase, configclass
 from agxcave.agxenvs import ManagerBasedEnvCfg
 from agxcave.agxenvs.sim import SimulationCfg
 from agxcave.agxenvs.managers import EventTermCfg
@@ -100,7 +100,7 @@ class SceneCfg(InteractiveSceneCfg):
 
 
 @configclass
-class ActionCfg:
+class ActionCfg(ConfigBase):
     joint_actions = ExcavatorJointVelocityActionCfg(
         asset_name="robot",
         joint_names=(
@@ -126,7 +126,7 @@ class ActionCfg:
 
 
 @configclass
-class ObservationsCfg:
+class ObservationsCfg(ConfigBase):
     @configclass
     class PolicyCfg(ObservationGroupCfg):
         joint_positions = ObservationTermCfg(
@@ -196,7 +196,7 @@ class ObservationsCfg:
 
 
 @configclass
-class EventsCfg:
+class EventsCfg(ConfigBase):
     randomize_terrain_bulk_props: EventTermCfg | None = EventTermCfg(
         func=mdp.randomize_terrain_bulk_properties,
         mode="reset",
@@ -238,7 +238,7 @@ class EventsCfg:
 
 
 @configclass
-class RewardsCfg:
+class RewardsCfg(ConfigBase):
     # Sparse rewards
     full_bucket_reward = RewardTermCfg(
         func=excavator_mdp.full_bucket_reward,
@@ -330,7 +330,7 @@ class RewardsCfg:
 
 
 @configclass
-class TerminationsCfg:
+class TerminationsCfg(ConfigBase):
     # an externally-defined timeout (e.g. after 100 steps)
     max_steps = TerminationTermCfg(
         func=excavator_mdp.time_out,
@@ -400,7 +400,7 @@ class TerminationsCfg:
 
 
 @configclass
-class CurriculumCfg:
+class CurriculumCfg(ConfigBase):
     # Update difficulty parameter depending on success rate
     difficulty = CurriculumTermCfg(
         func=mdp.DifficultyCurriculum,

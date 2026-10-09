@@ -408,7 +408,7 @@ class EpisodeStatsWrapper(gym.ObservationWrapper):
         for term_name, total in self.episode_reward_components.items():
             info["episode"][f"reward_{term_name}"] = total
 
-        logger.info(
+        logger.debug(
             f"[ENV-{id(self) % 1000}] Episode completed: reward={self.episode_reward_sum:.2f}, time={episode_time:.2f}s"
         )
         self._reset_episode_tracking()

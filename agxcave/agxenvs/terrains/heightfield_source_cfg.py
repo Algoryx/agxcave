@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from agxcave.agxenvs.utils.configclass import MISSING, configclass
+from agxcave.agxenvs.utils.configclass import ConfigBase, MISSING, configclass
 
 from .heightfield_recipes_cfg import HeightfieldRecipeCfg
 from .heightfield_source import (
@@ -11,7 +11,7 @@ from .heightfield_source import (
 
 
 @configclass
-class HeightfieldSourceCfg:
+class HeightfieldSourceCfg(ConfigBase):
     class_type: type[HeightfieldSource] = MISSING
 
 

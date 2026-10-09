@@ -1,0 +1,119 @@
+# Unitree H1 Locomotion
+
+The Unitree H1 locomotion task trains a humanoid policy to follow commanded forward, lateral, and yaw velocities on rigid terrain. It uses Stable-Baselines3 PPO and the standard AGXCave manager-based environment.
+
+This page describes the task-specific workflow. For installation, AGX setup, and the generic CLI, see the [getting-started guide](../getting_started.md).
+
+## Task
+
+The registered task ID is:
+
+```text
+agxcave/UnitreeH1-Locomotion-v0
+```
+
+The default PPO configuration preserves the validated 192-environment H1 recipe. `--num-envs` and `--total-timesteps` can override parallelism and training budget, but a run with different PPO rollout characteristics should be treated as a new training recipe rather than assumed equivalent to the reference policy. The shipped YAML defaults to 40 million timesteps; the explicit 200-million-step override below matches the historical reference-model budget.
+
+## Train
+
+From the repository root, start a headless 192-environment run with:
+
+```powershell
+uv run agxcave train agxcave/UnitreeH1-Locomotion-v0 --headless --num-envs 192 --total-timesteps 200000000 --device cpu
+```
+
+If you are using an already activated virtual environment rather than `uv`, omit `uv run`.
+
+Training outputs are written below:
+
+```text
+logs/sb3/unitree_h1_locomotion/<timestamp>/
+```
+
+The final checkpoint is `final_model.zip`; intermediate checkpoints use the form `model_checkpoint_<steps>_steps.zip`. New runs also save their resolved `agent.yaml` and `env.yaml` beside the model so playback can restore the training configuration. If observation normalization is enabled, the matching final statistics are saved as `vec_normalize.pkl`.
+
+Open TensorBoard with:
+
+```powershell
+uv run tensorboard --logdir logs/sb3/unitree_h1_locomotion
+```
+
+Monitor episode length, reward terms, PPO diagnostics, and command-range curriculum progress. A high aggregate reward is not sufficient by itself: validate the policy in interactive play.
+
+## Interactive velocity-command play
+
+Play the bundled reference policy while setting its velocity command from the keyboard:
+
+```powershell
+uv run agxcave play sb3 agxcave/UnitreeH1-Locomotion-v0 pretrained/agxcave/UnitreeH1-Locomotion-v0/sb3/final_model.zip --command-device keyboard
+```
+
+To play a local model, replace the pretrained path with its explicit `.zip` path, for example `logs/sb3/unitree_h1_locomotion/<timestamp>/final_model.zip`. `--deterministic` is the default; use `--no-deterministic` only when stochastic actions are intentional.
+
+`--command-device keyboard` enables the task's configured velocity-command interface. It is an optional mode of the regular `agxcave play` command, not a separate H1 CLI.
+
+Keyboard controls:
+
+- `Up` / `Down`: increase or decrease forward velocity.
+- `a` / `d`: increase or decrease lateral velocity.
+- `Left` / `Right`: increase or decrease yaw velocity.
+- `z`: set all commanded velocities to zero.
+- `n`: reset the episode.
+- `e`: pause or resume simulation stepping.
+- `PageUp`: advance one step while paused.
+
+The configured command ranges are forward velocity `[-1.0, 2.0] m/s`, lateral velocity `[-0.5, 0.5] m/s`, and yaw velocity `[-1.0, 1.0] rad/s`.
+
+## Task layout
+
+```text
+agxcave/agxtasks/locomotion/
+├── __init__.py                         # task registration
+├── config/unitree_h1/
+│   ├── locomotion_cfg.py               # scene, managers, rewards, and terminations
+│   ├── command_play_cfg.py             # keyboard-command configuration
+│   └── agents/sb3_ppo_cfg.yaml          # PPO configuration
+└── mdp/                                # commands, observations, rewards, events, and curriculum
+
+agxcave/agxenvs/assets/unitree_h1/
+└── unitree_h1.py                       # H1 articulation, controllers, and reference pose
+```
+
+`locomotion_cfg.py` is the central task configuration. Change reward weights, command ranges, observation terms, episode duration, terrain, or curriculum there. Use the MDP modules only when changing the corresponding implementation.
+
+## Terrain experiments
+
+Rigid terrain supports an optional diffuse `texture` image and `texture_scale`
+(U/V coordinate multipliers). H1 uses AGX's bundled `textures/grid.png` with
+`texture_scale=(30.0, 30.0)`. Relative paths use AGX's resource search paths;
+an absolute image path can be supplied for a custom texture. Images repeat,
+and `color` tints the visual. Set `texture=None` to restore a plain surface.
+These settings affect rendering only. Saved `env.yaml` settings take precedence
+over task defaults during playback; use `--hydra-override` to override them.
+
+The default task uses flat rigid terrain. To manually test a rigid heightfield, edit `SceneCfg.terrain` in `locomotion_cfg.py` and use the current terrain API:
+
+```python
+from agxcave.agxenvs.terrains import HeightfieldGeneratorCfg
+from agxcave.agxenvs.terrains.heightfield_recipes_cfg import ExplicitFunctionCfg
+
+terrain = RigidTerrainCfg(
+    name="UnitreeH1.RigidTestTerrain",
+    material_name="UnitreeH1.FloorMaterial",
+    heightfield=HeightfieldGeneratorCfg(
+        recipe=ExplicitFunctionCfg(function="0.05*x")
+    ),
+)
+```
+
+The H1 fall condition compares pelvis height with the heightfield beneath the robot, so it remains meaningful on slopes and uneven rigid terrain. See the general [terrain documentation](../terrains.md) for terrain configuration details.
+
+The supplied policy is trained for flat terrain. Treat uneven-terrain play as manual evaluation, not as a guaranteed supported capability or evidence of uneven-terrain training.
+
+## Development checks
+
+After changing the task, verify it in proportion to the change:
+
+1. List the task and start a short play session.
+2. Reset several times with `n` and confirm the robot stands and accepts commands.
+3. Run the relevant test suite and formatting checks described in the [developer guidelines](../developer_guidelines.md).
