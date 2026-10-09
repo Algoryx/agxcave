@@ -121,7 +121,7 @@ class TaskSpaceActionCfg:
         asset_name="robot",
         chain_name="crane_tip",
         action_bounds=(-1, 1),
-        scale=(0.5, 0.2, 0.2),
+        scale=(1, 1, 1),
         method=VelocityDifferentialIKMethodCfg(ignore_rotation=True),
     )
     gripper_actions = JointVelocityActionCfg(

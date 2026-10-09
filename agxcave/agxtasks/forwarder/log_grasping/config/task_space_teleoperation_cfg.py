@@ -15,22 +15,22 @@ class KeyboardTeleoperationCfg:
                     key_increase=Key.KEY_2,
                     key_decrease=Key.KEY_1,
                     increment=0.5,
-                    max_value=None,
-                    min_value=None,
+                    max_value=1.0,
+                    min_value=-1.0,
                 ),
                 y=KeyboardControlCfg.ScalarActionMappingCfg(
                     key_increase=Key.KEY_4,
                     key_decrease=Key.KEY_3,
                     increment=0.5,
-                    max_value=None,
-                    min_value=None,
+                    max_value=1.0,
+                    min_value=-1.0,
                 ),
                 z=KeyboardControlCfg.ScalarActionMappingCfg(
                     key_increase=Key.KEY_6,
                     key_decrease=Key.KEY_5,
                     increment=0.5,
-                    max_value=None,
-                    min_value=None,
+                    max_value=1.0,
+                    min_value=-1.0,
                 ),
             ),
             "grapple_grip_hinge_joint": KeyboardControlCfg.ScalarActionMappingCfg(
@@ -58,16 +58,16 @@ class JoystickTeleoperationCfg:
             "task_space_actions": JoystickControlCfg.PositionActionMappingCfg(
                 x=JoystickControlCfg.ScalarActionThumbstickMappingCfg(
                     axis=ThumbstickAxis.L3_X,
-                    magnitude=5.0,
+                    magnitude=1.0,
                     deadzone=0.2,
                     is_inverted=False,
                 ),
                 y=JoystickControlCfg.ScalarActionTriggerMappingCfg(
-                    magnitude=5.0,
+                    magnitude=1.0,
                 ),
                 z=JoystickControlCfg.ScalarActionThumbstickMappingCfg(
                     axis=ThumbstickAxis.L3_Y,
-                    magnitude=5.0,
+                    magnitude=1.0,
                     deadzone=0.2,
                     is_inverted=False,
                 ),
