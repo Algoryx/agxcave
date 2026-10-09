@@ -151,9 +151,12 @@ class EventTermCfg(ManagerTermBaseCfg):
 class RewardTermCfg(ManagerTermBaseCfg):
     """
     Computes one scalar reward term.
+
+    ``func`` may be either a stateless reward function or a stateful
+    :class:`ManagerTermBase` class that the reward manager instantiates.
     """
 
-    func: Callable[..., torch.Tensor] = MISSING
+    func: Callable[..., torch.Tensor] | type[ManagerTermBase] = MISSING
     weight: float = MISSING  # 0 ⇒ term ignored
 
 

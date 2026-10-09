@@ -194,3 +194,29 @@ def test_deformable_terrain_cfg_rejects_invalid_visual_material():
             pass
         else:
             raise AssertionError("Expected invalid terrain visual material configuration to fail validation")
+
+
+@pytest.mark.parametrize("texture", [None, "textures/grid.png"])
+def test_rigid_terrain_texture_is_optional_and_applied(monkeypatch, texture):
+    import agxCollide
+    import agxOSG
+    import osg
+
+    from agxcave.agxenvs.terrains.terrain_model import RigidTerrain
+    from agxcave.agxenvs.terrains.terrain_model_cfg import RigidTerrainCfg
+
+    terrain = object.__new__(RigidTerrain)
+    terrain.cfg = RigidTerrainCfg(texture=texture, texture_scale=(3.0, 5.0))
+    terrain._geometry = agxCollide.Geometry(agxCollide.HeightField(3, 3, 2.0, 2.0))
+    visual_root = osg.Group()
+    monkeypatch.setattr(terrain_model_module, "root", lambda: visual_root)
+    calls = []
+    original = agxOSG.setTexture
+
+    def apply_texture(node, path, repeat, mode, scale_u, scale_v):
+        calls.append((path, repeat, mode, scale_u, scale_v))
+        return original(node, path, repeat, mode, scale_u, scale_v)
+
+    monkeypatch.setattr(agxOSG, "setTexture", apply_texture)
+    terrain._set_visual()
+    assert calls == ([] if texture is None else [(texture, True, agxOSG.DIFFUSE_TEXTURE, 3.0, 5.0)])

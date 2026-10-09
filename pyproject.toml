@@ -99,6 +99,9 @@ include = ["agxcave*"]
     "pretrained/agxcave/Lift-Cube-Franka-v0/sb3/final_model.zip",
     "pretrained/agxcave/Lift-Cube-Franka-v0/sb3/vec_normalize.pkl",
 ]
+"share/agxcave/pretrained/agxcave/UnitreeH1-Locomotion-v0/sb3" = [
+    "pretrained/agxcave/UnitreeH1-Locomotion-v0/sb3/final_model.zip",
+]
 
 [build-system]
 requires = ["setuptools>=61.0"]
