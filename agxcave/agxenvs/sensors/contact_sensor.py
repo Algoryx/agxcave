@@ -91,9 +91,7 @@ class ContactSensor(Sensor):
             for point in contact.points():
                 normal_force = point.getNormalForce()
                 tangential_force = point.getTangentialForce()
-                force = np.array(normal_force.asVec3(), dtype=np.float32) + np.array(
-                    tangential_force.asVec3(), dtype=np.float32
-                )
+                force = np.array([*normal_force], dtype=np.float32) + np.array([*tangential_force], dtype=np.float32)
                 total_force += sign * force
 
         return total_force
