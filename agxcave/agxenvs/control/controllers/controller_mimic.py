@@ -34,6 +34,8 @@ class MimicJointController(JointControllerBase):
 
     def reset(self):
         if self.joint.has_motor_actuator:
+            # Disable first to release the previously held position.
+            self.joint.actuator_locked_at_zero_speed = False
             self.joint.actuator_locked_at_zero_speed = self.source_controller.joint.actuator_locked_at_zero_speed
 
     def set_target(

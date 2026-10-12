@@ -79,8 +79,6 @@ class JointInterface(DeallocateableStepEventListener):
             self.signals.send(controller.signal_alias, value)
 
     def reset(self) -> None:
-        for joint in self.actuated_joints.values():
-            joint.reset_motor_lock()
         # build_controllers inserts source controllers before their mimics.
         # Therefore, this reset safely resets the sources before the mimics.
         for controller in self._controllers.values():

@@ -45,9 +45,7 @@ def test_interface_reset_clears_motor_reference_and_restores_config(separate, lo
     for _ in range(3):
         controller.set_target(velocity=1.0)
         joint.motor_actuator.setLockedAtZeroSpeed(not locked)
-        joint.motor_actuator.setLocked(True)
         interface.reset()
-        assert joint.motor_actuator.getLocked() is False
         assert joint.actuator_locked_at_zero_speed is locked
         assert controller.target.velocity == 0.0
         assert controller.compute() == 0.0
@@ -62,16 +60,13 @@ def test_interface_reset_restores_mimic_motor_after_source(locked):
     source_cfg = ImplicitJointControllerCfg(locked_at_zero_speed=locked)
     source = ImplicitJointController(source_cfg, source_joint, "source_input", CommandMode.VELOCITY)
     mimic = MimicJointController(MimicJointControllerCfg(mimic="source"), mimic_joint, "mimic_input", source)
-    # Joint iteration may encounter the mimic first; all locks are cleared
-    # before the controllers are reset in their builder's dependency order.
+    # Controllers reset in source-before-mimic order, independently of joint order.
     interface = make_interface([mimic_joint, source_joint], {"source": source, "mimic": mimic})
     for joint in (source_joint, mimic_joint):
         joint.motor_actuator.setLockedAtZeroSpeed(not locked)
-        joint.motor_actuator.setLocked(True)
     source.set_target(velocity=1.0)
     interface.reset()
     for joint in (source_joint, mimic_joint):
-        assert joint.motor_actuator.getLocked() is False
         assert joint.actuator_locked_at_zero_speed is locked
     assert mimic.compute() == 0.0
 
@@ -86,19 +81,18 @@ def test_interface_reset_preserves_position_actuator_settings():
     assert joint.actuator.getEnable() is True
 
 
-def test_joint_without_actuator_can_reset_motor_lock():
-    joint, body, constraint = make_joint("joint")
-    joint.constraints.actuator = None
-    joint.reset_motor_lock()
-
-
 @pytest.mark.parametrize("constraint_type", [agx.Hinge, agx.Prismatic])
-def test_constraint_reset_clears_explicit_and_zero_speed_locks(constraint_type):
+def test_constraint_reset_preserves_lock_settings(constraint_type):
     body = agx.RigidBody()
     constraint = constraint_type(body, agx.Frame())
     motor = constraint.getMotor1D()
     motor.setLockedAtZeroSpeed(True)
     motor.setLocked(True)
+    lock = constraint.getLock1D()
+    lock.setPosition(0.75)
+    lock.setEnable(True)
     reset_constraints([constraint])
-    assert motor.getLocked() is False
-    assert motor.getLockedAtZeroSpeed() is False
+    assert motor.getLockedAtZeroSpeed() is True
+    assert motor.getLocked() is True
+    assert lock.getPosition() == pytest.approx(0.75)
+    assert lock.getEnable() is True

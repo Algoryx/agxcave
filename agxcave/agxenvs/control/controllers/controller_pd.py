@@ -78,6 +78,8 @@ class ImplicitJointController(JointControllerBase):
     def reset(self) -> None:
         super().reset()
         if self.joint.has_motor_actuator:
+            # Disable first to release the previously held position.
+            self.joint.actuator_locked_at_zero_speed = False
             self.joint.actuator_locked_at_zero_speed = self.cfg.locked_at_zero_speed
 
     def compute(self) -> float:
