@@ -25,6 +25,7 @@ AGXCave Version | Recommended AGX Version
 
 - [Getting started](docs/getting_started.md)
 - [Unitree H1 locomotion](docs/tasks/unitree_h1_locomotion.md)
+- [Schunk EGU 60 stable grip and scripted experiments](docs/tasks/stable_grip_schunk.md)
 - [Robotic arm tutorial](docs/tutorials/robotic_arm.md)
 - [Safe RL training guide](docs/safe_rl.md).
 - [Imitation Learning with LeRobot](docs/lerobot_ecosystem.md)

@@ -1,0 +1,33 @@
+# Standalone research variant with the existing WARA two-box fingers.
+SchunkEGU60StableGrip is SchunkEGU60Assembly:
+    finger_1 becomes Physics3D.Bodies.RigidBody with WaraFinger1Body
+    finger_2 becomes Physics3D.Bodies.RigidBody with WaraFinger2Body
+    with SchunkEGU60Behavior
+    with VelocityControl
+    finger_joint_1_range.start: 0.011
+    finger_1:
+        contact_frame is Physics3D.Interactions.MateConnector:
+            .agx_observer_frame: true
+            position: {-0.010800, -0.002210, -0.063504}
+            normal: {1, 0, 0}
+            main_axis: {0, -1, 0}
+    finger_2:
+        contact_frame is Physics3D.Interactions.MateConnector:
+            .agx_observer_frame: true
+            position: {-0.010531, -0.000011, -0.063504}
+            normal: {1, 0, 0}
+            main_axis: {0, -1, 0}
+    finger_joint_1_actuator.min_effort: -100
+    finger_joint_1_actuator.max_effort: 100
+    signal_interface is Physics.Signals.SignalInterface:
+        finger_joint_1_input is Physics.Signals.Input: finger_joint_1_actuator.target_linear_velocity_input
+        finger_joint_1_pos is Physics.Signals.Output: finger_joint_1.position_output
+        finger_joint_1_vel is Physics.Signals.Output: finger_joint_1.velocity_output
+        finger_joint_2_pos is Physics.Signals.Output: finger_joint_2.position_output
+        finger_joint_2_vel is Physics.Signals.Output: finger_joint_2.velocity_output
+    gripper_house:
+        grasp_frame is Physics3D.Interactions.MateConnector:
+            .agx_observer_frame: true
+            position: {0, 0, -0.186504}
+            normal: {1, 0, 0}
+            main_axis: {0, 0, 1}

@@ -73,6 +73,17 @@ class SimulationContext:
         self._sim.setTimeStep(cfg.dt)
         self._dt = cfg.dt
 
+        if cfg.solver is not None:
+            solver = self._sim.getDynamicsSystem().getSolver()
+            if cfg.solver.force_iterative is not None:
+                solver.setForceIterative(cfg.solver.force_iterative)
+            if cfg.solver.resting_iterations is not None:
+                solver.setNumRestingIterations(cfg.solver.resting_iterations)
+            if cfg.solver.impact_iterations is not None:
+                solver.setNumImpactIterations(cfg.solver.impact_iterations)
+            if cfg.solver.dry_friction_iterations is not None:
+                solver.setNumDryFrictionIterations(cfg.solver.dry_friction_iterations)
+
         # Set up the Python script context so agxPython.getContext() works in
         # callbacks or utilities. Without this, context-dependent calls
         # (e.g. environment.getSceneRoot()) may fail.
