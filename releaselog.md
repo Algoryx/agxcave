@@ -1,5 +1,6 @@
 # Releases
 0.1.25 (2026-10-09):
+  - Add Locomotion task for Unitree H1, including pretrained policy for play.
   - Add optional repeating diffuse textures to rigid terrain and enable the AGX grid texture for H1 locomotion.
   - Fix blank SB3 playback windows after headless training by enabling rendering before creating the environment and viewer camera.
   - Add `--headless` and `--render-interval` to `agxcave play sb3` for evaluation without graphics or with offscreen rendering and video capture. Finalize video capture before closing the environment to avoid a shutdown crash.
