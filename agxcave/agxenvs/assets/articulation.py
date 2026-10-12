@@ -382,6 +382,7 @@ def reset_constraints(cs: List[agx.Constraint], rebind: bool = False):
         if c.asPrismatic():
             p: agx.Prismatic = c.asPrismatic()
             p.getLock1D().setPosition(0.0)
+            p.getMotor1D().setLocked(False)
             p.getMotor1D().setLockedAtZeroSpeed(False)
         elif c.asHinge():
             h: agx.Hinge = c.asHinge()
@@ -395,6 +396,7 @@ def reset_constraints(cs: List[agx.Constraint], rebind: bool = False):
             h.getAttachmentPair().transform()
 
             h.getLock1D().setPosition(0.0)
+            h.getMotor1D().setLocked(False)
             h.getMotor1D().setLockedAtZeroSpeed(False)
     return cs
 

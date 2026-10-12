@@ -166,3 +166,10 @@ class Joint:
 
     def enable_lock(self, enable: bool):
         self.constraints.main_lock.setEnable(enable)
+
+    def reset_motor_lock(self) -> None:
+        """Clear retained motor lock references, including separate OpenPLX actuators."""
+        if self.has_motor_actuator:
+            motor = self.motor_actuator
+            motor.setLocked(False)
+            motor.setLockedAtZeroSpeed(False)

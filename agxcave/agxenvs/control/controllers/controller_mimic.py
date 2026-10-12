@@ -33,7 +33,8 @@ class MimicJointController(JointControllerBase):
         return self.cfg.control_sign * self.source_controller.compute()
 
     def reset(self):
-        pass
+        if self.joint.has_motor_actuator:
+            self.joint.actuator_locked_at_zero_speed = self.source_controller.joint.actuator_locked_at_zero_speed
 
     def set_target(
         self,
