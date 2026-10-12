@@ -1,7 +1,7 @@
 import agx
 import pytest
 
-from agxcave.agxenvs.assets.articulation import reset_constraints
+from agxcave.agxenvs.assets.articulation import reset_hinge_angle_history
 from agxcave.agxenvs.control.controllers import (
     CommandMode,
     DelayedImplicitJointControllerCfg,
@@ -91,7 +91,7 @@ def test_constraint_reset_preserves_lock_settings(constraint_type):
     lock = constraint.getLock1D()
     lock.setPosition(0.75)
     lock.setEnable(True)
-    reset_constraints([constraint])
+    reset_hinge_angle_history([constraint])
     assert motor.getLockedAtZeroSpeed() is True
     assert motor.getLocked() is True
     assert lock.getPosition() == pytest.approx(0.75)

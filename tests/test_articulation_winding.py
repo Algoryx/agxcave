@@ -7,7 +7,7 @@ import agx
 import agxCollide
 import agxSDK
 
-from agxcave.agxenvs.assets.articulation import reset_bodies, reset_constraints
+from agxcave.agxenvs.assets.articulation import reset_bodies, reset_hinge_angle_history
 
 
 RESET_ANGLE = 3.0432488028414943
@@ -34,7 +34,7 @@ def _make_hinged_body_scene():
     return sim, body, hinge, reset_transform
 
 
-def test_reset_constraints_refreshes_hinge_angle_before_zeroing_winding():
+def test_reset_hinge_angle_history_refreshes_hinge_angle_before_zeroing_winding():
     sim, body, hinge, reset_transform = _make_hinged_body_scene()
 
     try:
@@ -42,7 +42,7 @@ def test_reset_constraints_refreshes_hinge_angle_before_zeroing_winding():
             sim.stepForward()
 
         reset_bodies([body], [reset_transform])
-        reset_constraints([hinge])
+        reset_hinge_angle_history([hinge])
 
         reset_angle = hinge.getAngle()
         assert reset_angle == pytest.approx(RESET_ANGLE)

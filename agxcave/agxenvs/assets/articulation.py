@@ -143,7 +143,7 @@ class Articulation(AssetBase):
 
     def reset(self):
         reset_bodies(self._bodies, self._body_transforms)
-        reset_constraints(self._constraints, rebind=False)
+        reset_hinge_angle_history(self._constraints)
 
         self._assembly.setPosition(self._assembly_transform.getTranslate())
         self._assembly.setRotation(self._assembly_transform.getRotate())
@@ -374,13 +374,10 @@ def reset_bodies(rbs: List[agx.RigidBody], ts: List[agx.AffineMatrix4x4]):
     return rbs, ts
 
 
-def reset_constraints(cs: List[agx.Constraint], rebind: bool = False):
-    for c in cs:
-        if rebind:
-            c.rebind()
-
-        elif c.asHinge():
-            h = c.asHinge()
+def reset_hinge_angle_history(constraints: List[agx.Constraint]):
+    for c in constraints:
+        h = c.asHinge()
+        if h is not None:
             hinge_angle = agx.RotationalAngle.safeCast(h.getAttachmentPair().getAngle(0))
 
             # Both windingNumber together with lastAngle keeps the history of how the hinge
@@ -389,7 +386,7 @@ def reset_constraints(cs: List[agx.Constraint], rebind: bool = False):
             hinge_angle.setWindingNumber(0)
             hinge_angle.setLastAngle(0)
             h.getAttachmentPair().transform()
-    return cs
+    return constraints
 
 
 def reset_powerline(powerline: agxPowerLine.PowerLine):

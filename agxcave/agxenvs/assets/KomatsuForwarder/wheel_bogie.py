@@ -57,11 +57,13 @@ class WheelBogie:
         front_rim = vehicle_assembly.getRigidBody(plx_model_path + ".FrontRim_" + pos)
 
         front_hinge = vehicle_assembly.getConstraint(plx_model_path + ".hinge_bogie_front_wheel_" + pos)
-        front_hinge: agx.Hinge = front_hinge.asHinge()
+        front_hinge = front_hinge.asHinge()
+        assert isinstance(front_hinge, agx.Hinge)
 
         rear_hinge = vehicle_assembly.getConstraint(plx_model_path + ".hinge_bogie_rear_wheel_" + pos)
         assert rear_hinge, plx_model_path + ".hinge_bogie_rear_wheel_" + pos
-        rear_hinge: agx.Hinge = rear_hinge.asHinge()
+        rear_hinge = rear_hinge.asHinge()
+        assert isinstance(rear_hinge, agx.Hinge)
 
         self.rear_tire = rear_tire
         self.front_tire = front_tire
