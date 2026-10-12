@@ -31,6 +31,7 @@ from agxcave.agxenvs.utils.configclass import ConfigBase, configclass
 
 from . import mdp
 from .sensing import GripSensorCfg
+from .visuals import GridBackdrop
 
 
 def cone_friction(_scene, solve=agx.FrictionModel.DIRECT):
@@ -42,11 +43,32 @@ def cone_friction(_scene, solve=agx.FrictionModel.DIRECT):
 @configclass
 class GripSceneCfg(InteractiveSceneCfg):
     # The shader state produces a blank scene with the current AGX viewer setup.
-    scene_decorator: SceneDecoratorCfg = SceneDecoratorCfg(enable_shaders=False)
+    scene_decorator: SceneDecoratorCfg = SceneDecoratorCfg(enable_shaders=False, enable_shadows=True)
     gravity: UniformGravityFieldCfg = UniformGravityFieldCfg(z=-9.81)
-    viewer: ViewerCfg = ViewerCfg(eye=(0.35, -0.5, 0.9), center=(0, 0, 0.74), near_clip=0.005)
+    # Look along world +y, so lateral x and vertical z motion remain visible.
+    viewer: ViewerCfg = ViewerCfg(
+        camera_mode="free",
+        eye=(0, -0.75, 0.74),
+        center=(0, 0, 0.74),
+        fov=45.0,
+        near_clip=0.005,
+    )
     reset_relaxation: ResetRelaxationCfg = ResetRelaxationCfg(max_steps=100, stable_steps=2)
     gripper: StableGripGripperCfg = StableGripGripperCfg()
+    backdrop: BoxRigidBodyCfg = BoxRigidBodyCfg(
+        class_type=GridBackdrop,
+        name="grip_grid_backdrop",
+        # Local xy face becomes a vertical world xz plane facing the camera.
+        size=(1.2, 1.2, 0.002),
+        motion_control="static",
+        material_name="GripBackdropMaterial",
+        texture_file="textures/grid.png",
+        texture_scale=(2.0, 2.0),
+        init_state=BoxRigidBodyCfg.InitialStateCfg(
+            pos=(0, 0.15, 0.74),
+            rot=(0.7071067811865476, 0, 0, 0.7071067811865476),
+        ),
+    )
     cube: BoxRigidBodyCfg = BoxRigidBodyCfg(
         name="cube",
         size=(0.04, 0.04, 0.04),

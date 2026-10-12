@@ -25,6 +25,16 @@ the shader state produces a blank normal view even though the visual meshes load
 and collision debug rendering works. Offscreen captures confirmed that disabling
 shaders displays the WARA gripper and cube.
 
+The default perspective camera looks straight along world +y from
+`(0, -0.75, 0.74)`, with world z up and a 45-degree field of view. It stays fixed
+so both lateral x and vertical z motion are visible. A stationary, vertical grid
+panel sits behind the gripper at world y=0.15 m, using AGX's `textures/grid.png`.
+The panel has collisions disabled and does not participate in reset relaxation.
+Camera placement is configured by `scene.viewer`; grid placement, size, and
+texture repetition are configured by `scene.backdrop`. Perspective means the
+background grid is a movement reference, rather than a calibrated ruler at the
+gripper's depth.
+
 ## Starting parameters
 
 | Parameter | Default |
