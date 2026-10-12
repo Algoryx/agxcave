@@ -1,6 +1,6 @@
 # Releases
 0.1.26-SNAPSHOT:
-  - Add a managed Schunk EGU 60 stable-grip task with convex finger geometry, reset-event grasp preparation, ideal wrench/slip observations, and scripted force/motion/solver sweeps.
+  - Add a managed Schunk EGU 60 stable-grip task with WARA two-box fingers, reset-event grasp preparation, ideal wrench/slip observations, and scripted force/motion/solver sweeps.
   - Add optional simulation solver overrides and experiment trace, summary, plotting, and geometry export tools.
 
 0.1.25 (2026-10-09):

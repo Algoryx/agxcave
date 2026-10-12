@@ -17,6 +17,7 @@ from agxcave.agxenvs.mdp.actions.actions_cfg import JointVelocityActionCfg
 from agxcave.agxenvs.relaxation_cfg import RelaxationCfg, ResetRelaxationCfg
 from agxcave.agxenvs.scene import InteractiveSceneCfg
 from agxcave.agxenvs.scene.gravity_cfg import UniformGravityFieldCfg
+from agxcave.agxenvs.scene.scene_decorator_cfg import SceneDecoratorCfg
 from agxcave.agxenvs.scene.materials.contact_material_cfg import (
     AssetMaterialRef,
     ContactMaterialCfg,
@@ -40,15 +41,17 @@ def cone_friction(_scene, solve=agx.FrictionModel.DIRECT):
 
 @configclass
 class GripSceneCfg(InteractiveSceneCfg):
+    # The shader state produces a blank scene with the current AGX viewer setup.
+    scene_decorator: SceneDecoratorCfg = SceneDecoratorCfg(enable_shaders=False)
     gravity: UniformGravityFieldCfg = UniformGravityFieldCfg(z=-9.81)
-    viewer: ViewerCfg = ViewerCfg(eye=(0.35, -0.5, 0.8), center=(0, 0, 0.6), near_clip=0.005)
+    viewer: ViewerCfg = ViewerCfg(eye=(0.35, -0.5, 0.9), center=(0, 0, 0.74), near_clip=0.005)
     reset_relaxation: ResetRelaxationCfg = ResetRelaxationCfg(max_steps=100, stable_steps=2)
     gripper: StableGripGripperCfg = StableGripGripperCfg()
     cube: BoxRigidBodyCfg = BoxRigidBodyCfg(
         name="cube",
         size=(0.04, 0.04, 0.04),
         density=1000.0,
-        init_state=BoxRigidBodyCfg.InitialStateCfg(pos=(0, 0, 0.623)),
+        init_state=BoxRigidBodyCfg.InitialStateCfg(pos=(0, 0, 0.636504)),
         relaxation=RelaxationCfg(),
         color=(0.8, 0.2, 0.2),
     )
@@ -58,7 +61,7 @@ class GripSceneCfg(InteractiveSceneCfg):
         size=(0.03, 0.03, 0.01),
         motion_control="static",
         material_name="GripSupportMaterial",
-        init_state=BoxRigidBodyCfg.InitialStateCfg(pos=(0, 0, 0.598)),
+        init_state=BoxRigidBodyCfg.InitialStateCfg(pos=(0, 0, 0.611504)),
     )
     finger_cube_contact: ContactMaterialCfg = ContactMaterialCfg(
         entity1=AssetMaterialRef(asset_name="gripper", material_name="SchunkEGU60.GripperMaterial"),

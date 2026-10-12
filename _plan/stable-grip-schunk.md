@@ -8,8 +8,8 @@ observations, and physics as RL. No automated tests or training runs are request
 
 ## Implementation Steps
 
-1. Export offline AGX V-HACD convex decompositions of the standard EGU 60 fingers
-   into OpenPLX, with source hashes, bounds, parameters, and a geometry preview.
+1. Reuse the existing EGU 60 WARA finger traits, with two collision boxes per
+   finger and their existing visual meshes. Record source and task geometry hashes.
 2. Add a standalone coupled-finger asset, kinematic housing, and calibrated
    measurement frames. Reuse the shared assembly and existing joint controllers.
 3. Register `agxcave/Stable-Grip-Schunk-EGU60-v0` using `ManagerBasedEnv` directly.
@@ -32,7 +32,7 @@ and preparation/episode separation. Do not add tests or run pytest.
 ## Decisions
 
 - Standard ManagerBasedEnv and reset events; no environment subclass.
-- EGU 60 standard fingers, offline convex decomposition resolution 200, coupled
+- EGU 60 WARA fingers with two collision boxes per finger, coupled
   velocity action, dynamic fingers, kinematic housing, ideal sensing.
 - 500 Hz physics, 100 Hz control; positive action closes, speed limit 0.01 m/s,
   driving actuator limit +/-100 N.
@@ -59,13 +59,18 @@ and preparation/episode separation. Do not add tests or run pytest.
 
 Implemented the registered managed task, reset event, coupled gripper asset,
 41-value ideal observations, rewards/terminations, solver overrides, SB3 config,
-offline exporter, previews, experiment recording, sweeps, summaries, and plots.
-Each exported finger has 10 hulls / 153 vertices at resolution 200.
+experiment recording, sweeps, summaries, and plots.
+The task now reuses the existing WARA finger geometry. Generated hull assets,
+export metadata, the offline exporter, and the geometry preview were removed
+at the user's request.
 
 Implementation refinements:
 - The loaded assembly closes along world y; motion is in world x/z. Finger frames
   use outward normal x, vertical tangent y, and the corresponding lateral tangent z.
-- Initial joints open to 0.025 m to avoid spawning the 40 mm cube inside the fingers.
+- Initial joints open to 0.035 m to avoid spawning the 40 mm cube inside the WARA
+  fingers. The WARA lower joint limit is 0.011 m. Cube/support centers are at world
+  z=0.636504/0.611504 m, aligned with the WARA tip region. Finger measurement frames
+  lie on the inward tip-box faces; the housing grasp frame is at z=-0.186504 m.
 - Preparation gain is 1e-6 m/(s N), with fast approach until bilateral contact;
   the scripted feedback gain is 1e-5 m/(s N), preserving the hard contact material.
 - Scripted force transition ramps for 1 s, then requires 0.1 s near target before
@@ -74,11 +79,12 @@ Implementation refinements:
 - Physics traces use end-of-step timestamps; disabled contact points are excluded.
 - Motion limits use analytic ramp extrema and conservative one-axis velocity bounds;
   the quadrature combined-motion bound is exact and does not miss between-step peaks.
-- Measurement aperture refers to nominal CAD planes; exported hull boundary offsets
-  remain explicit rather than silently changing calibration with decomposition.
+- Measurement aperture is the separation between the inward tip-box planes.
 - Scripted phases are seeded by default; --phase fixes a controlled phase.
 
-Scripted verification completed in /tmp (no generated outputs added to the repo):
+Historical scripted verification used the previous finger geometry, with artifacts
+in /tmp (no generated outputs added to the repo). These results do not verify the
+WARA geometry change:
 - All five force targets retained the cube in short direct static runs.
 - Vertical, lateral, and combined 3 s motions retained the cube at 1.748142 N.
 - Direct and split solving completed for both box and cone; 40-iteration iterative
@@ -88,7 +94,7 @@ Scripted verification completed in /tmp (no generated outputs added to the repo)
 - Repeated resets restored counters/action history and the same seeded trajectory;
   measured preparation forces stay within a settling range, not bit-identical.
 - Confirmed cube mass, target calculation, observation shape, wrench signs,
-  exact direct cone setting, CSV/trace/plot generation, and geometry overlay.
+  exact direct cone setting, and CSV/trace/plot generation.
 - Zero-velocity hold and smooth force-ramp runs completed; reusable caller configs
   keep their original episode duration when passed to the experiment runner.
 - Ruff check/format and targeted Pyright passed (0 errors/warnings); no tests were
@@ -97,3 +103,18 @@ Scripted verification completed in /tmp (no generated outputs added to the repo)
 Remaining research calibration includes actuator/controller gains across solver
 settings, force acquisition transients, and the shared source assembly's micron-scale
 connector snapping discrepancies. Hardware calibration and RL training remain deferred.
+
+WARA change verification: run Ruff check/format and inspect references. No new
+automated tests or simulation runs are requested for this change.
+
+Visual debugging subsequently reproduced the user's blank normal view in offscreen
+captures. Shaders were enabled and visual nodes existed, but the entire normal
+scene was invisible. Disabling shaders displayed the WARA meshes and cube; the
+stable-grip scene now explicitly sets `enable_shaders=False`. This was checked
+with viewer captures, without automated tests or grasp experiment runs.
+
+The standalone assembly is rotated 180 degrees about world x to point the fingers
+down. Its origin moves to z=0.823008 m, preserving cube/support heights and the
+tip contact region. Finger frame tangents are reversed locally to keep measured
+vertical slip positive world-up. Grasp axes now align with world (+x, +y, +z).
+The viewer is centered at z=0.74 m to include the housing and cube.

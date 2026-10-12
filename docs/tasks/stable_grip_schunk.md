@@ -5,6 +5,21 @@ EGU 60 fingers while a kinematic housing follows a prescribed trajectory. Script
 agents and RL use the same `ManagerBasedEnv`, reset event, action manager,
 observations, materials, and physics loop. There is no environment subclass.
 
+The gripper reuses the existing `WaraFinger1Body` and `WaraFinger2Body` traits
+from `schunk_EGU_60/fingers.openplx`: two collision boxes per finger, with their
+existing WARA visual meshes. These are EGU 60 fingers. The standalone task uses
+the shared assembly and drive train, with no wrist camera or camera mount.
+Initial jaw positions are 0.035 m, with the WARA minimum of 0.011 m. The cube
+center starts at world z=0.636504 m, aligned with the fingertip region; the
+invisible support center is at z=0.611504 m.
+The assembly starts at z=0.823008 m with a 180-degree rotation about world x,
+so the fingers point down from the housing toward the cube.
+
+The scene disables shader rendering. In the current AGX viewer setup, enabling
+the shader state produces a blank normal view even though the visual meshes load
+and collision debug rendering works. Offscreen captures confirmed that disabling
+shaders displays the WARA gripper and cube.
+
 ## Starting parameters
 
 | Parameter | Default |
@@ -69,9 +84,6 @@ uv run python -m scripts.stable_grip.sweep --timesteps 0.001,0.002,0.005 --limit
 # Figures for a run or an entire sweep; optionally export every trace.
 uv run python -m scripts.stable_grip.plot outputs/stable_grip/<run-or-sweep> --all-traces
 
-# Recreate the offline hull assets and inspect their approximation.
-uv run python -m scripts.stable_grip.export_fingers --resolution 200
-uv run python -m scripts.stable_grip.preview_geometry
 ```
 
 Run directories are unique by default. An explicit `--output` must name a new
@@ -147,7 +159,9 @@ Scripted phase is sampled from the seed by default; `--phase 0` fixes it explici
 
 ## Measurement conventions
 
-Each finger frame is fixed at local `(0, 0, -0.05)` m relative to its mesh/body.
+Each finger frame lies at the center of the inward face of its WARA tip box:
+local `(-0.010800, -0.002210, -0.063504)` m for finger 1 and
+`(-0.010531, -0.000011, -0.063504)` m for finger 2, relative to its body.
 Frame x is the outward contact normal; frame y is world-up; frame z is the lateral
 tangent completing a right-handed frame. Consequently, lateral slip has opposite
 coordinate signs on the two fingers.
@@ -160,16 +174,15 @@ coordinate signs on the two fingers.
 - Angular slip: cube angular velocity minus finger angular velocity, in the finger
   frame, in rad/s. These are ideal kinematic measurements; no optical sensor model
   or contact-validity masking is applied to policy slip values.
-- Aperture: nominal measurement-plane separation along the closing axis, in m.
-  The hull approximation can place its collision surface slightly beyond this
-  nominal CAD plane; geometry bounds and contact positions are recorded.
+- Aperture: separation between the inward tip-box planes along the closing axis,
+  in m. Contact positions are recorded separately.
 - Actual finger velocities: velocity relative to the housing, positive closing,
   in m/s. Previous executed action is the bounded closing velocity, also in m/s.
 - Motion lookahead: world acceleration vectors in m/s² at offsets
   `[0, 0.05, 0.1, 0.2, 0.4]` s, using the actual ramped motion reference.
 - Relative displacement: cube center in the housing's grasp frame minus its prepared
   reference, in m. With the supplied housing orientation, grasp axes are world
-  `(+x, -y, -z)`; the displacement plots use these grasp coordinates.
+  `(+x, +y, +z)`; the displacement plots use these grasp coordinates.
 
 The 41-value policy vector concatenates: both planar slips (4), both angular slips
 (6), both wrenches (12), aperture (1), finger velocities (2), previous executed
@@ -185,7 +198,7 @@ at physics rate so events between policy updates remain detectable.
 ## Recorded files and comparison
 
 - `env.yaml`: resolved managed configuration, including the scripted timeout guard.
-- `metadata.json`: physical/software values, geometry export provenance, controller,
+- `metadata.json`: physical/software values, WARA finger traits and geometry hashes, controller,
   actual trajectory, preparation phases, effective solver configuration, and target.
 - `preparation.jsonl`, `transition.jsonl`, `physics.jsonl`: separate physics-rate
   traces. Each row contains contact diagnostics, executed velocity, actuator effort,
@@ -205,12 +218,9 @@ Compare measured force at matched empirical retention rates and inspect uncertai
 with enough repetitions; the initial scripts do not estimate a hardware discrepancy
 score or establish real-world transfer performance.
 
-Initial scripted checks completed all five static force targets, three motion modes,
-direct/split box and cone configurations, and 1/5 ms timestep variants. At 40
-iterations, iterative contact solving timed out below the requested preparation
-force with the same controller. Such runs remain recorded preparation failures;
-controller/iteration calibration is needed before retained-grasp comparisons for
-those configurations.
+The earlier scripted checks used the previous finger geometry. The WARA finger
+change has not been verified with simulation runs. Controller and solver
+calibration should be checked with the new geometry before comparing results.
 
 ## RL configuration
 

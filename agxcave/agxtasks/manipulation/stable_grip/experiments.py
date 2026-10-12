@@ -114,7 +114,7 @@ def run_experiment(
     cfg.validate()
     serialized = json.loads(json.dumps(cfg.to_dict(), default=str))
     (output / "env.yaml").write_text(yaml.safe_dump(serialized, sort_keys=False))
-    geometry = ASSET_DIR / "convex_fingers.openplx"
+    geometry = ASSET_DIR / "fingers.openplx"
     metadata = {
         "seed": cfg.seed,
         "agx_version": agx.agxGetVersion(),
@@ -122,7 +122,12 @@ def run_experiment(
         "numpy_version": np.__version__,
         "torch_version": version("torch"),
         "geometry_sha256": hashlib.sha256(geometry.read_bytes()).hexdigest(),
-        "geometry_export": json.loads(geometry.with_suffix(".metadata.json").read_text()),
+        "geometry": {
+            "source": "fingers.openplx",
+            "finger_traits": ["WaraFinger1Body", "WaraFinger2Body"],
+            "collision_boxes_per_finger": 2,
+            "task_model_sha256": hashlib.sha256((ASSET_DIR / "stable_grip.openplx").read_bytes()).hexdigest(),
+        },
         "static_hold_force_per_finger_N": cfg.static_hold_force,
         "force_targets_per_finger_N": cfg.force_targets(),
         "target_force_per_finger_N": target_force,

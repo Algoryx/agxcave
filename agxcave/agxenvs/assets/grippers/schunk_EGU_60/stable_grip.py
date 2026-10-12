@@ -195,8 +195,11 @@ class StableGripGripperCfg(ArticulationCfg):
     )
     controllers: dict = {"finger_joint_1": ImplicitJointControllerCfg(locked_at_zero_speed=True)}
     init_state: ArticulationCfg.InitialStateCfg = ArticulationCfg.InitialStateCfg(
-        pos=(0, 0, 0.45),
-        joint_pos={"finger_joint_1": 0.025, "finger_joint_2": 0.025},
+        # Rotate the assembly so the fingers hang below the housing. Reflect
+        # its origin about the cube height to preserve the prepared grasp location.
+        pos=(0, 0, 0.823008),
+        rot=(1, 0, 0, 0),
+        joint_pos={"finger_joint_1": 0.035, "finger_joint_2": 0.035},
     )
     motion: GripMotionCfg = GripMotionCfg()
     jaw_velocity_limit: float = 0.01
