@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from time import perf_counter
 from typing import cast
 
 import numpy as np
@@ -20,24 +21,29 @@ class InvisibleSupport(BoxRigidBody):
 
 @configclass
 class GraspPreparationCfg(ConfigBase):
-    target_force: float = 10.0
+    target_force: float = 2.0
+    approach_speed: float = 0.005
     closing_speed: float = 0.001
-    settling_seconds: float = 0.25
-    airborne_seconds: float = 0.25
+    settling_seconds: float = 0.01
+    airborne_seconds: float = 0.01
     phase_timeout: float = 15.0
     stable_speed: float = 0.005
-    force_gain: float = 1e-6
+    force_gain: float = 1e-3
+    actuator_force_limit_factor: float = 2.2
+    """Preparation actuator cap / per-finger target; the coupled jaws need about 2."""
 
     def __post_init__(self):
         if (
             min(
                 self.target_force,
+                self.approach_speed,
                 self.closing_speed,
                 self.settling_seconds,
                 self.airborne_seconds,
                 self.phase_timeout,
                 self.stable_speed,
                 self.force_gain,
+                self.actuator_force_limit_factor,
             )
             <= 0
         ):
@@ -75,9 +81,12 @@ def set_velocity_action(env, closing_velocity):
 
 
 def prepare_grasp(env):
-    """Reset event; uses the same action processing/decimation, without episode accounting."""
+    """Reset event; physics-rate action-manager control without episode accounting."""
     asset, sensing = gripper(env), sensor(env)
     cfg = env.cfg.preparation
+    started = perf_counter()
+    effort_limits = asset.joint_interface.joint_effort_limits(("finger_joint_1",))
+    preparation_force_limit = min(asset.cfg.actuator_force_limit, cfg.actuator_force_limit_factor * cfg.target_force)
     sensing.gripper = asset
     sensing.recording = env.cfg.record_diagnostics
     support = env.scene.assets["support"]
@@ -88,15 +97,30 @@ def prepare_grasp(env):
         for geometry in body.getGeometries():
             env.sim.getSpace().setEnableCollisions(support_geometry, geometry, False)
     asset.sample_motion()
-    preparation_log = {"success": False, "phase": "close", "phase_seconds": {}}
+    preparation_log = {
+        "success": False,
+        "phase": "close",
+        "phase_seconds": {},
+        "actuator_force_limit_N": preparation_force_limit,
+        "control_frequency_hz": 1.0 / env.physics_dt,
+    }
     env.extras["grasp_preparation"] = preparation_log
+    physics_steps = 0
+    peak_force = np.zeros(2)
 
     def advance(closing_velocity):
+        nonlocal physics_steps
         set_velocity_action(env, closing_velocity)
-        for _ in range(env.cfg.decimation):
-            env.action_manager.apply_action()
-            env._sim_ctx.step(render=env.cfg.scene.reset_relaxation.render_relaxation)
+        env.action_manager.apply_action()
+        physics_steps += 1
+        render = (
+            env.cfg.scene.reset_relaxation.render_relaxation
+            and env.cfg.sim.render_interval > 0
+            and physics_steps % env.cfg.sim.render_interval == 0
+        )
+        env._sim_ctx.step(render=render)
         sample = sensing.data
+        np.maximum(peak_force, sample["normal_force"], out=peak_force)
         if np.max(sample["normal_force"]) > asset.cfg.actuator_force_limit:
             raise RuntimeError(f"Grasp preparation excessive force in {sensing.phase}: {sample['normal_force']}")
         return sample
@@ -108,29 +132,43 @@ def prepare_grasp(env):
         stable_seconds = 0.0
         while env.sim.getTimeStamp() - start < cfg.phase_timeout:
             sample = advance(command(sensing.data))
-            stable_seconds = stable_seconds + env.step_dt if done(sample) else 0.0
+            stable_seconds = stable_seconds + env.physics_dt if done(sample) else 0.0
             if stable_seconds >= duration:
                 preparation_log["phase_seconds"][name] = float(env.sim.getTimeStamp() - start)
                 return
         raise RuntimeError(f"Grasp preparation timed out during {name}; forces={sensing.data['normal_force']}")
 
+    contact_acquired = False
+
+    def closing_command(sample):
+        nonlocal contact_acquired
+        contact_acquired = contact_acquired or np.max(sample["normal_force"]) > 0.1
+        if np.all(sample["contact_valid"]) and np.all(
+            (sample["normal_force"] >= cfg.target_force) & (sample["normal_force"] <= 1.25 * cfg.target_force)
+        ):
+            return 0.0
+        # Brake before the next step could close the remaining tip-plane gap.
+        # This avoids hitting the hard contact at the free-space approach speed.
+        remaining_gap = sample["aperture"] - env.cfg.scene.cube.size[1]
+        if not contact_acquired and remaining_gap > 2 * cfg.approach_speed * env.physics_dt:
+            return cfg.approach_speed
+        return np.clip(
+            cfg.force_gain * (cfg.target_force - np.mean(sample["normal_force"])),
+            -cfg.closing_speed,
+            cfg.closing_speed,
+        )
+
     try:
+        asset.joint_interface.set_joint_effort_limits(
+            {"finger_joint_1": (-preparation_force_limit, preparation_force_limit)}
+        )
         phase(
             "close",
             cfg.settling_seconds,
             lambda s: bool(
-                np.all(s["contact_valid"])
-                and np.max(np.abs(s["normal_force"] - cfg.target_force)) <= 0.1 * cfg.target_force
+                np.all(s["contact_valid"]) and np.allclose(s["normal_force"], cfg.target_force, rtol=0.1, atol=1e-6)
             ),
-            lambda s: (
-                np.clip(
-                    cfg.force_gain * (cfg.target_force - np.mean(s["normal_force"])),
-                    -cfg.closing_speed,
-                    cfg.closing_speed,
-                )
-                if np.min(s["normal_force"]) > 0.1
-                else cfg.closing_speed
-            ),
+            closing_command,
         )
 
         def stable(s):
@@ -148,6 +186,15 @@ def prepare_grasp(env):
         set_velocity_action(env, 0.0)
         env.action_manager.apply_action()
         raise
+    finally:
+        asset.refresh_velocity_hold()
+        asset.joint_interface.set_joint_effort_limits(effort_limits)
+        preparation_log.update(
+            physics_steps=physics_steps,
+            simulated_seconds=physics_steps * env.physics_dt,
+            wall_seconds=perf_counter() - started,
+            peak_normal_force_per_finger_N=peak_force.tolist(),
+        )
     env.action_manager.reset()
     set_velocity_action(env, 0.0)
     env.action_manager.apply_action()

@@ -192,7 +192,9 @@ class GripSensor(Sensor):
         timestamp = float(self.sim.getTimeStamp() + self.sim.getTimeStep())
         sample = self._measure(timestamp)
         self._data = sample
-        self._cached_time = None
+        # Reuse this physics-step measurement in the preparation controller and
+        # policy observations instead of querying the same contacts twice.
+        self._cached_time = timestamp
         active = self.gripper is not None and self.gripper.motion_start is not None
         if active or self.phase == "force_transition":
             self.accumulated_slip += np.linalg.norm(sample["slip"], axis=1) * self.sim.getTimeStep()

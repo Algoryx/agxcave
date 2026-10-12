@@ -9,7 +9,12 @@ The gripper reuses the existing `WaraFinger1Body` and `WaraFinger2Body` traits
 from `schunk_EGU_60/fingers.openplx`: two collision boxes per finger, with their
 existing WARA visual meshes. These are EGU 60 fingers. The standalone task uses
 the shared assembly and drive train, with no wrist camera or camera mount.
-Initial jaw positions are 0.035 m, with the WARA minimum of 0.011 m. The cube
+Initial geometric jaw positions are 0.03095 m, with the WARA minimum of 0.011 m.
+The joints are rebound at this pose to avoid a coupled-drive startup correction;
+reported main-joint positions therefore use this pose as their zero reference.
+The nominal initial tip-plane gap exceeds the default cube width by about 47 µm.
+The cube is centered between the asymmetric tip planes at world y=-0.0007353 m.
+The cube
 center starts at world z=0.636504 m, aligned with the fingertip region; the
 invisible support center is at z=0.611504 m.
 The assembly starts at z=0.823008 m with a 180-degree rotation about world x,
@@ -30,8 +35,12 @@ shaders displays the WARA gripper and cube.
 | Physics / policy frequency | 500 Hz / 100 Hz |
 | Driving actuator force range | -100 to +100 N |
 | Maximum commanded jaw velocity | 0.01 m/s |
-| Preparation force | 10 N per finger |
-| Preparation / scripted speed limit | 0.001 m/s |
+| Preparation force | 2 N per finger |
+| Preparation approach / correction speed limits | 0.005 / 0.001 m/s |
+| Preparation force gain | 1e-3 m/(s N) |
+| Preparation stability windows | 0.01 s each |
+| Preparation actuator cap | min(actuator limit, 2.2 × target), default 4.4 N |
+| Scripted speed limit | 0.001 m/s |
 | Episode / motion ramp duration | 10 s / 2 s |
 | Drop displacement / excessive force | 0.04 m / 50 N per finger |
 
@@ -64,6 +73,9 @@ source /opt/Algoryx/AGX-2.42.3.0/setup_env.bash
 
 # Lowest computed static force target; add --render for the viewer.
 uv run python -m scripts.stable_grip.run --motion static
+
+# Inspect closing and support removal as well (drawing increases reset wall time).
+uv run python -m scripts.stable_grip.run --motion static --render-preparation
 
 # A prescribed motion with a fixed force target, in N per finger.
 uv run python -m scripts.stable_grip.run --motion combined --frequency 1 --acceleration 2 --force-target 1.748142
@@ -119,9 +131,30 @@ stability. Normal scene relaxation completes reset. Grasp preparation has bounde
 phase timeouts, is excluded from episode rewards/counters, and is recorded when
 diagnostics are enabled.
 
-The proportional preparation controller approaches at up to 1 mm/s until
-bilateral contact, then uses a smaller force gain of `1e-6 m/(s N)`. Hard contact
-can produce acquisition transients, which remain visible in the preparation trace.
+The preparation controller updates every physics step (500 Hz by default) through
+the existing action manager. Free-space approach uses up to 5 mm/s. It brakes
+before the next step could close the nominal tip-plane gap, then uses force gain
+`1e-3 m/(s N)` with a separate 1 mm/s correction cap. First contact latches force
+control, preventing a brief contact loss from triggering another fast approach.
+The temporary support has zero friction to permit centering; finger–cube friction
+remains 1.0. The preparation actuator cap bounds acquisition forces, and the
+original actuator range is restored before returning control to the policy.
+Zero-speed hold captures the current jaw position; a nonzero velocity command
+releases it. Hard contact can produce acquisition transients, which remain visible
+in the preparation trace.
+
+`GraspPreparationCfg` owns `target_force`, `approach_speed`, `closing_speed`,
+`force_gain`, `actuator_force_limit_factor`, `settling_seconds`, `airborne_seconds`,
+`stable_speed`, and `phase_timeout`. `settling_seconds` is used for target-force
+acquisition (both fingers within 10%, plus a 1 µN numerical tolerance) and supported
+settling. The three continuous stability windows default to 10 ms each. Phase
+timeouts remain 15 s. Rendering during preparation follows `sim.render_interval`.
+The preparation log records phase durations, physics steps, simulation/wall time,
+control frequency, and the temporary actuator cap.
+`--render` draws the experiment and force transition after reset. Preparation runs
+without drawing by default; `--render-preparation` enables preparation drawing and
+also opens the viewer. Offscreen viewer checks took about 0.23–0.24 s for repeated
+resets with preparation drawing, versus about 0.06–0.07 s without drawing.
 The source assembly also reports micron-scale connector snapping discrepancies
 from its existing rounded mounting transforms; these are retained for inspection.
 
@@ -218,9 +251,15 @@ Compare measured force at matched empirical retention rates and inspect uncertai
 with enough repetitions; the initial scripts do not estimate a hardware discrepancy
 score or establish real-world transfer performance.
 
-The earlier scripted checks used the previous finger geometry. The WARA finger
-change has not been verified with simulation runs. Controller and solver
-calibration should be checked with the new geometry before comparing results.
+The earlier broad numerical sweeps used the previous finger geometry. Reset speed
+tuning and a short static experiment have since exercised the WARA model with the
+default direct box contact solver. Repeated headless resets complete in about
+0.06–0.07 s with diagnostics, with the first reset around 0.12 s on the development
+machine; timings exclude application/model initialization. All ten repeated resets
+succeeded, peak preparation force was about 2.25 N per finger, and a one-second
+static experiment retained the cube at the first sweep target. Rendering adds
+overhead. These timings are measurements, not a guaranteed bound. Other solver
+settings, cube dimensions, and material values still need calibration.
 
 ## RL configuration
 

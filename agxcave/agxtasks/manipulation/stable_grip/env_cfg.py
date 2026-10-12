@@ -51,7 +51,8 @@ class GripSceneCfg(InteractiveSceneCfg):
         name="cube",
         size=(0.04, 0.04, 0.04),
         density=1000.0,
-        init_state=BoxRigidBodyCfg.InitialStateCfg(pos=(0, 0, 0.636504)),
+        # Center the cube between the asymmetric WARA tip planes.
+        init_state=BoxRigidBodyCfg.InitialStateCfg(pos=(0, -0.0007353, 0.636504)),
         relaxation=RelaxationCfg(),
         color=(0.8, 0.2, 0.2),
     )
@@ -61,7 +62,7 @@ class GripSceneCfg(InteractiveSceneCfg):
         size=(0.03, 0.03, 0.01),
         motion_control="static",
         material_name="GripSupportMaterial",
-        init_state=BoxRigidBodyCfg.InitialStateCfg(pos=(0, 0, 0.611504)),
+        init_state=BoxRigidBodyCfg.InitialStateCfg(pos=(0, -0.0007353, 0.611504)),
     )
     finger_cube_contact: ContactMaterialCfg = ContactMaterialCfg(
         entity1=AssetMaterialRef(asset_name="gripper", material_name="SchunkEGU60.GripperMaterial"),
@@ -79,7 +80,8 @@ class GripSceneCfg(InteractiveSceneCfg):
         entity1=AssetMaterialRef(asset_name="cube", material_name="BoxMaterial"),
         entity2=AssetMaterialRef(asset_name="support", material_name="GripSupportMaterial"),
         mode="create",
-        parameters=ContactMaterialParametersCfg(friction_coefficient=1.0, restitution=0.0, youngs_modulus=3.5e9),
+        # The temporary support permits lateral centering during grasp acquisition.
+        parameters=ContactMaterialParametersCfg(friction_coefficient=0.0, restitution=0.0, youngs_modulus=3.5e9),
         friction_model=FrictionModelCfg(),
     )
     grip_sensor: GripSensorCfg = GripSensorCfg()

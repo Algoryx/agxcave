@@ -41,8 +41,9 @@ and preparation/episode separation. Do not add tests or run pytest.
 - Per-finger static hold prediction N=mg/(2 mu); five sweep targets
   N_k=1.1 N * 1.5^k for k=0..4. For g=9.81 they are
   0.345312, 0.517968, 0.776952, 1.165428, 1.748142 N.
-- Preparation target 10 N/finger, speed limit 0.001 m/s, 0.25 s settling and
-  airborne stability windows; explicit timeouts and saved failure traces.
+- Preparation target 2 N/finger, approach/correction speed limits 0.005/0.001 m/s,
+  gain 1e-3 m/(s N), 0.01 s stability windows, and temporary actuator cap 2.2 times
+  the per-finger target; explicit timeouts and saved failure traces.
 - Motion ramp 2 s; f=0.5..2 Hz, acceleration=1..4 m/s^2, displacement limit
   0.15 m and velocity limit 0.5 m/s; enforce combined ramped limits.
 - Episodes 10 s including startup. Drop displacement 0.04 m; excessive contact
@@ -67,11 +68,11 @@ at the user's request.
 Implementation refinements:
 - The loaded assembly closes along world y; motion is in world x/z. Finger frames
   use outward normal x, vertical tangent y, and the corresponding lateral tangent z.
-- Initial joints open to 0.035 m to avoid spawning the 40 mm cube inside the WARA
+- Initial joints open to 0.03095 m to avoid spawning the 40 mm cube inside the WARA
   fingers. The WARA lower joint limit is 0.011 m. Cube/support centers are at world
   z=0.636504/0.611504 m, aligned with the WARA tip region. Finger measurement frames
   lie on the inward tip-box faces; the housing grasp frame is at z=-0.186504 m.
-- Preparation gain is 1e-6 m/(s N), with fast approach until bilateral contact;
+- Preparation gain is 1e-3 m/(s N), with fast approach before contact;
   the scripted feedback gain is 1e-5 m/(s N), preserving the hard contact material.
 - Scripted force transition ramps for 1 s, then requires 0.1 s near target before
   motion. Transition and acquisition forces are excluded from measured force means
@@ -118,3 +119,65 @@ down. Its origin moves to z=0.823008 m, preserving cube/support heights and the
 tip contact region. Finger frame tangents are reversed locally to keep measured
 vertical slip positive world-up. Grasp axes now align with world (+x, +y, +z).
 The viewer is centered at z=0.74 m to include the housing and cube.
+
+## Reset speed tuning
+
+Goal: reduce reset toward less than 0.1 seconds of wall time, clarified by the
+user during tuning. Preserve the user's 2 N target; tune the stability windows.
+
+Implementation steps:
+1. Recompute preparation commands every physics step through the action manager.
+2. Separate free-space approach speed from the force-correction speed cap; switch
+   to force control on first contact. Reduce the initial opening while leaving
+   clearance around the default 40 mm cube.
+3. Render preparation at the configured render interval and record physics steps,
+   simulated duration, and preparation control frequency.
+4. Tune gains/speeds with actual reset runs, inspect peak forces and repeated reset
+   success, and update defaults/documentation with the measurements.
+
+Verification: the user explicitly requested tuning runs. Use temporary artifacts
+under /tmp, without adding automated tests or running pytest. Check Ruff afterward.
+
+Decisions: policy/experiment control remains at 100 Hz; preparation runs at 500 Hz
+with the default physics timestep. Preserve the user's staged preparation edits
+(2 N target, 0.1 s stability windows) as the tuning baseline. The tuned windows
+are 0.01 s; complete reset timing includes ordinary scene relaxation.
+
+Baseline: the current 100 Hz controller with 5 mm/s speed and gain 1e-4 timed out
+after 15 simulated seconds (10.37 wall seconds); peak forces were about 50.6 N
+and final contacts were lost. Faster reset requires controlled contact acquisition,
+as well as a shorter approach.
+
+Implemented physics-rate preparation, separate approach/correction caps, a
+prediction of the remaining tip-plane gap, latched contact acquisition, and
+rendering at the configured interval. Reuse the sensor's end-of-step cache rather
+than recomputing contacts for each preparation command. The cube/support are
+centered at y=-0.0007353 m, and the temporary support permits frictionless centering.
+The gripper's initial joints are rebound at their prepared opening, avoiding the
+passive finger's initial coupled-drive correction. A temporary 4.4 N actuator cap
+bounds acquisition; current-position hold is captured and the original 100 N cap
+is restored before ordinary scene relaxation/policy control.
+
+Tuning compared gains, speed caps, clearances, and actuator caps. Higher correction
+speeds were less repeatable. The selected gain is 1e-3, correction cap 1 mm/s,
+approach cap 5 mm/s, and geometric initial opening 0.03095 m. Main-joint position
+readings are relative to this rebound pose; policy aperture remains geometric.
+
+Ten repeated resets succeeded with the final 10 ms windows: about 0.06–0.07 s
+headless with diagnostics for subsequent resets, with the first around 0.12 s.
+Peak acquisition force was about 2.25 N/finger; completed reset forces were about
+1.8 N/finger. A one-second static run reached the first force-sweep target and
+retained the cube, with measured mean force about 0.351 N/finger. Application/model
+initialization is excluded from reset timings. The sub-0.1 s target is reached for
+repeated headless resets, not guaranteed for the first reset or rendered runs.
+Other numerical/physical settings need separate calibration.
+Rendering preparation took about 0.23–0.24 s for repeated offscreen resets. The
+single-run CLI now leaves preparation drawing off with `--render`; use
+`--render-preparation` to explicitly inspect acquisition, with the same physics.
+
+Final verification also reset after one-second combined-motion zero-velocity
+episodes: the cube remained held, subsequent resets took about 0.076/0.086 s
+while another experiment process was running, and the actuator range was restored
+to (-100, 100) N. The final one-second static runner completed and retained the
+cube at the lowest sweep target. Ruff check/format and whitespace checks passed.
+No automated tests were added or run.

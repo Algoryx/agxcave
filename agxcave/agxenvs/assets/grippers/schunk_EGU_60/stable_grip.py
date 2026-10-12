@@ -164,6 +164,8 @@ class StableGripGripper(Articulation):
 
     def set_joint_velocity_target(self, target: dict[str, float]):
         velocity = float(np.clip(target["finger_joint_1"], -self.cfg.jaw_velocity_limit, self.cfg.jaw_velocity_limit))
+        if velocity != 0.0:
+            self.joint_interface.joints["finger_joint_1"].motor_actuator.setLocked(False)
         self.executed_velocity = -velocity  # positive observation means closing
         if self.motion_ready and self.motion_start is None:
             self.motion_start = float(self.sim.getTimeStamp())
@@ -173,6 +175,15 @@ class StableGripGripper(Articulation):
         timestamp = self.sim.getTimeStamp() if timestamp is None else timestamp
         elapsed = 0.0 if self.motion_start is None else max(0.0, timestamp - self.motion_start)
         return np.stack([self.trajectory.evaluate(elapsed + offset)[2] for offset in LOOKAHEAD])
+
+    def refresh_velocity_hold(self):
+        """Capture the current jaw position after a force-limited preparation hold."""
+        motor = self.joint_interface.joints["finger_joint_1"].motor_actuator
+        motor.setLockedAtZeroSpeed(False)
+        motor.setLocked(False)
+        motor.setLocked(True)
+        motor.setLockedAtZeroSpeed(True)
+        motor.setSpeed(0.0)
 
     def close(self):
         self.sim.remove(self._motion_listener)
@@ -199,7 +210,9 @@ class StableGripGripperCfg(ArticulationCfg):
         # its origin about the cube height to preserve the prepared grasp location.
         pos=(0, 0, 0.823008),
         rot=(1, 0, 0, 0),
-        joint_pos={"finger_joint_1": 0.035, "finger_joint_2": 0.035},
+        joint_pos={"finger_joint_1": 0.03095, "finger_joint_2": 0.03095},
+        # Bind the coupled drive at this opening to avoid its startup correction.
+        rebind=True,
     )
     motion: GripMotionCfg = GripMotionCfg()
     jaw_velocity_limit: float = 0.01

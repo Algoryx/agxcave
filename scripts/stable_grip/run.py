@@ -28,6 +28,11 @@ def add_environment_arguments(parser):
     parser.add_argument("--force-gain", type=float, default=1e-5)
     parser.add_argument("--deadband", type=float, default=0.01)
     parser.add_argument("--render", action="store_true")
+    parser.add_argument(
+        "--render-preparation",
+        action="store_true",
+        help="Also draw reset preparation (slower resets); implies --render.",
+    )
 
 
 def config_from_arguments(args):
@@ -45,14 +50,15 @@ def config_from_arguments(args):
     cfg.scene.cube.size = (args.cube_size,) * 3
     cfg.scene.cube.density = args.density
     cfg.drop_displacement = args.cube_size
-    cfg.scene.support.init_state.pos = (0, 0, cfg.scene.cube.init_state.pos[2] - args.cube_size / 2 - 0.005)
+    cube_x, cube_y, cube_z = cfg.scene.cube.init_state.pos
+    cfg.scene.support.init_state.pos = (cube_x, cube_y, cube_z - args.cube_size / 2 - 0.005)
     cfg.scene.finger_cube_contact.parameters.friction_coefficient = args.friction
     cfg.scene.finger_cube_contact.parameters.youngs_modulus = args.youngs_modulus
     cfg.scene.cube_support_contact.parameters.youngs_modulus = args.youngs_modulus
     configure_physics(cfg, args.model, args.solve, args.iterations, args.force_iterative)
-    if args.render:
+    if args.render or args.render_preparation:
         cfg.sim.headless, cfg.sim.render_interval = False, cfg.decimation
-        cfg.scene.reset_relaxation.render_relaxation = True
+        cfg.scene.reset_relaxation.render_relaxation = args.render_preparation
     cfg.validate()
     return cfg
 
