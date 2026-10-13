@@ -21,6 +21,7 @@ from agxcave.agxenvs.managers import (
 )
 from agxcave.agxenvs.managers.scene_entity_cfg import SceneEntityCfg
 from agxcave.agxenvs.mdp.actions.actions_cfg import (
+    CylindricalTaskSpaceVelocityActionCfg,
     JointVelocityActionCfg,
     TaskSpaceLinearVelocityActionCfg,
 )
@@ -231,3 +232,17 @@ class LogGraspingTaskSpaceEnvCfg(ManagerBasedEnvCfg):
                 end_body="CraneExtension",
             ),
         }
+
+
+@configclass
+class LogGraspingCylindricalTaskSpaceEnvCfg(LogGraspingTaskSpaceEnvCfg):
+    """Log grasping environment with cylindrical crane-tip velocity control."""
+
+    def __post_init__(self):
+        super().__post_init__()
+        self.actions.task_space_actions = CylindricalTaskSpaceVelocityActionCfg(
+            asset_name="robot",
+            chain_name="crane_tip",
+            action_bounds=(-1, 1),
+            scale=(1, 1, 1),
+        )

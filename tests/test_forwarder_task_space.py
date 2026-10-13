@@ -19,12 +19,35 @@ from agxcave.agxenvs import ManagerBasedEnv
 from agxcave.agxenvs.assets.KomatsuForwarder.forwarder_895 import Forwarder895
 from agxcave.agxenvs.assets.joint_mapping_cfg import PolynomialJointMappingCfg
 from agxcave.agxenvs.managers.action_manager import ActionAcceptance
-from agxcave.agxenvs.mdp.actions.task_space_actions import TaskSpaceLinearVelocityAction
+from agxcave.agxenvs.mdp.actions.task_space_actions import (
+    CylindricalTaskSpaceVelocityAction,
+    TaskSpaceLinearVelocityAction,
+)
 from agxcave.agxenvs.relaxation_cfg import RelaxedBodyCfg
 from agxcave.agxenvs.sim import SimulationContext
 from agxcave.agxenvs.utils.parse_cfg import parse_env_cfg
 from agxcave.agxtasks import agxcave_task_id
-from agxcave.agxtasks.forwarder.log_grasping.config.log_grasping_cfg import LogGraspingTaskSpaceEnvCfg
+from agxcave.agxtasks.forwarder.log_grasping.config.log_grasping_cfg import (
+    LogGraspingCylindricalTaskSpaceEnvCfg,
+    LogGraspingTaskSpaceEnvCfg,
+)
+
+
+def test_cylindrical_task_space_env_uses_cylindrical_velocity_action():
+    cfg = LogGraspingCylindricalTaskSpaceEnvCfg()
+
+    action_cfg = cfg.actions.task_space_actions
+    assert action_cfg.class_type is CylindricalTaskSpaceVelocityAction
+    assert action_cfg.chain_name == "crane_tip"
+    assert action_cfg.method.ignore_rotation
+
+
+def test_cylindrical_task_space_env_is_registered():
+    task_id = agxcave_task_id("Forwarder-Grasping-Cylindrical-Task-Space")
+
+    spec = gym.spec(task_id)
+
+    assert spec.kwargs["env_cfg_entry_point"].endswith("LogGraspingCylindricalTaskSpaceEnvCfg")
 
 
 @pytest.fixture
