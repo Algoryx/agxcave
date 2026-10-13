@@ -2,6 +2,7 @@ from types import SimpleNamespace
 
 import numpy as np
 import pytest
+from typing import TYPE_CHECKING, cast
 
 pytest.importorskip("agx")
 
@@ -12,7 +13,7 @@ from agxcave.agxenvs.utils.configclass import configclass
 
 class FakeActionTerm(ActionTerm):
     def __init__(self, cfg, env):
-        self.cfg = cfg
+        self.cfg = cast(FakeActionCfg, cfg)
         self._env = env
 
     @property
