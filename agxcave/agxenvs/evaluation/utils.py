@@ -249,6 +249,7 @@ Usage:
 """
 
 import gymnasium as gym
+from pathlib import Path
 from agxcave.agxenvs.evaluation import BenchmarkSuite, BenchmarkConfig
 
 def main():
@@ -290,8 +291,9 @@ def main():
     results = suite.run_benchmark(make_env)
 
     # Save results
-    suite.save_results('{output_dir}/benchmark_results.json')
-    suite.generate_report('{output_dir}/benchmark_report.txt')
+    results_dir = Path({output_dir!r})
+    suite.save_results(results_dir / 'benchmark_results.json')
+    suite.generate_report(results_dir / 'benchmark_report.txt')
 
     print(f"\\nBenchmark completed!")
     print(f"Results saved to: {output_dir}/")
