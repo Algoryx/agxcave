@@ -26,7 +26,7 @@ def object_ee_distance(
 ) -> torch.Tensor:
     robot = cast(Articulation, env.scene.assets[robot_cfg.name])
     cube = cast(RigidBody, env.scene.assets[object_cfg.name])
-    ee_pos = robot.get_observer_frame(robot.cfg.ee_frame_name).getPosition()
+    ee_pos = robot.get_observer_frame(cast(str, robot.cfg.ee_frame_name)).getPosition()
     cube_pos = cube.body.getPosition()
 
     ee_pos_t = vec3_to_tensor(ee_pos, env.device)

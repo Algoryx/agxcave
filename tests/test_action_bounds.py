@@ -2,7 +2,7 @@ from types import SimpleNamespace
 
 import numpy as np
 import pytest
-from typing import TYPE_CHECKING, cast
+from typing import cast
 
 pytest.importorskip("agx")
 

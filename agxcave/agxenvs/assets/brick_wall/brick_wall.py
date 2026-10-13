@@ -11,6 +11,8 @@ if TYPE_CHECKING:
 class BrickWall(RigidBodyCollection):
     """RigidBodyCollection that spawns a staggered brick wall."""
 
+    cfg: BrickWallCfg
+
     def _initialize_impl(self) -> None:
         self.cfg.rigid_bodies = self._build_brick_cfgs()
         super()._initialize_impl()
