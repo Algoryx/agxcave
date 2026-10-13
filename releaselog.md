@@ -1,7 +1,5 @@
 # Releases
 0.1.26-SNAPSHOT:
-  - Add a managed Schunk EGU 60 stable-grip task with WARA two-box fingers, reset-event grasp preparation, ideal wrench/slip observations, and scripted force/motion/solver sweeps.
-  - Add optional simulation solver overrides and experiment trace, summary, plotting, and geometry export tools.
   - Clear retained actuator motor lock references during articulation resets, and restore configured zero-speed locking for implicit and mimic controllers.
 
 0.1.25 (2026-10-09):
