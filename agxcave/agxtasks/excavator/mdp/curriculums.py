@@ -4,8 +4,9 @@
 from __future__ import annotations
 
 import math
-from typing import TYPE_CHECKING, Dict
+from typing import TYPE_CHECKING, Dict, cast
 
+from agxcave.agxenvs.assets import Articulation
 from agxcave.agxenvs.managers.manager_base import ManagerTermBase
 from agxcave.agxenvs.managers import CurriculumTermCfg
 
@@ -32,7 +33,7 @@ class ExcavatorPositionCurriculum(ManagerTermBase):
         # Curriculum parameters
         self.start_steps_per_env = cfg.params.get("start_steps_per_env", 50_000)
         self.end_steps_per_env = cfg.params.get("end_steps_per_env", 500_000)
-        self.robot = env.scene.assets[cfg.params.get("robot_cfg").name]
+        self.robot = cast(Articulation, env.scene.assets[cfg.params.get("robot_cfg").name])
 
         # Store current curriculum state
         self.current_difficulty = 0.0
