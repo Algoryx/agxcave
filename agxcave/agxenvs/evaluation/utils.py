@@ -20,7 +20,7 @@ if TYPE_CHECKING:
     from .protocols import EvaluationConfig
 
 
-def save_results(results: dict, filepath: str, include_timestamp: bool = True):
+def save_results(results: dict, filepath: str | Path, include_timestamp: bool = True):
     """
     Save evaluation results to JSON file with metadata.
 
@@ -59,7 +59,7 @@ def save_results(results: dict, filepath: str, include_timestamp: bool = True):
     return str(filepath)
 
 
-def load_results(filepath: str) -> dict:
+def load_results(filepath: str | Path) -> dict:
     """
     Load evaluation results from JSON file.
 

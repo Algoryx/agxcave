@@ -9,9 +9,11 @@ from typing import TYPE_CHECKING, Dict, cast
 from agxcave.agxenvs.assets import Articulation
 from agxcave.agxenvs.managers.manager_base import ManagerTermBase
 from agxcave.agxenvs.managers import CurriculumTermCfg
+from agxcave.agxenvs.managers.scene_entity_cfg import SceneEntityCfg
 
 if TYPE_CHECKING:
     from agxcave.agxenvs import ManagerBasedEnv
+    from agxcave.agxtasks.excavator.rock_capturing.config.rock_capturing_cfg import EventsCfg
 
 
 # ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
@@ -31,9 +33,10 @@ class ExcavatorPositionCurriculum(ManagerTermBase):
         super().__init__(cfg, env)
 
         # Curriculum parameters
-        self.start_steps_per_env = cfg.params.get("start_steps_per_env", 50_000)
-        self.end_steps_per_env = cfg.params.get("end_steps_per_env", 500_000)
-        self.robot = cast(Articulation, env.scene.assets[cfg.params.get("robot_cfg").name])
+        self.start_steps_per_env = cast(int, cfg.params.get("start_steps_per_env", 50_000))
+        self.end_steps_per_env = cast(int, cfg.params.get("end_steps_per_env", 500_000))
+        robot_cfg = cast(SceneEntityCfg, cfg.params["robot_cfg"])
+        self.robot = cast(Articulation, env.scene.assets[robot_cfg.name])
 
         # Store current curriculum state
         self.current_difficulty = 0.0
@@ -52,9 +55,10 @@ class ExcavatorPositionCurriculum(ManagerTermBase):
         self.current_difficulty = progress
 
         # Get current and target ranges from event config
-        current_ranges = env.cfg.events.randomize_attachment.params["position_range"]
+        events = cast("EventsCfg", env.cfg.events)
+        current_ranges = cast(dict[str, tuple[float, float]], events.randomize_attachment.params["position_range"])
 
-        limit_ranges = self.robot.joint_interface.joint_range_limits(current_ranges)
+        limit_ranges = self.robot.joint_interface.joint_range_limits(list(current_ranges))
 
         # Interpolate toward limit ranges based on progress
         new_ranges = {}
@@ -66,7 +70,7 @@ class ExcavatorPositionCurriculum(ManagerTermBase):
             new_max = curr_max + progress * (limit_max - curr_max)
             new_ranges[joint_name] = (curr_min, new_max)
 
-        env.cfg.events.randomize_attachment.params["position_range"] = new_ranges
+        events.randomize_attachment.params["position_range"] = new_ranges
 
         return {
             "difficulty": progress,
@@ -89,8 +93,8 @@ class RockPositionCurriculum(ManagerTermBase):
         super().__init__(cfg, env)
 
         # Curriculum parameters
-        self.start_steps_per_env = cfg.params.get("start_steps_per_env", 100_000)
-        self.end_steps_per_env = cfg.params.get("end_steps_per_env", 600_000)
+        self.start_steps_per_env = cast(int, cfg.params.get("start_steps_per_env", 100_000))
+        self.end_steps_per_env = cast(int, cfg.params.get("end_steps_per_env", 600_000))
 
     def __call__(self, env: ManagerBasedEnv, **kwargs) -> Dict[str, float]:
         """Update rock position curriculum."""
@@ -103,8 +107,9 @@ class RockPositionCurriculum(ManagerTermBase):
         )
 
         # Get current and target ranges from event config
-        current_ranges = env.cfg.events.reset_stone.params["position_range"]
-        limit_ranges = env.cfg.events.reset_stone.params["limit_range"]
+        events = cast("EventsCfg", env.cfg.events)
+        current_ranges = cast(dict[str, tuple[float, float]], events.reset_stone.params["position_range"])
+        limit_ranges = cast(dict[str, tuple[float, float]], events.reset_stone.params["limit_range"])
 
         # Interpolate toward limit ranges based on progress
         new_ranges = {}
@@ -117,7 +122,7 @@ class RockPositionCurriculum(ManagerTermBase):
             new_max = curr_max + progress * (limit_max - curr_max)
             new_ranges[axis] = (new_min, new_max)
 
-        env.cfg.events.reset_stone.params["position_range"] = new_ranges
+        events.reset_stone.params["position_range"] = new_ranges
 
         return {
             "progress": progress,
@@ -133,10 +138,10 @@ class RockReachDifficultyCurriculum(ManagerTermBase):
 
     def __init__(self, cfg: CurriculumTermCfg, env: ManagerBasedEnv):
         super().__init__(cfg, env)
-        self.reach_difficulty = cfg.params.get("reach_difficulty", 0.6)
+        self.reach_difficulty = cast(float, cfg.params.get("reach_difficulty", 0.6))
         self.episode_count = 0
         self.success_count = 0
-        self.evaluation_interval = cfg.params.get("evaluation_interval", 100)
+        self.evaluation_interval = cast(int, cfg.params.get("evaluation_interval", 100))
 
     def __call__(self, env: ManagerBasedEnv, **kwargs) -> Dict[str, float]:
         """Update difficulty based on success rate."""

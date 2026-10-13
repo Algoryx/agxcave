@@ -44,9 +44,8 @@ class RigidBody(AssetBase, ABC):
 
     def _initialize_body(self, body: agx.RigidBody) -> None:
         mm: agxSDK.MaterialManager = simulation().getMaterialManager()
-        self._mat = mm.getMaterial(self.cfg.material_name)
-        if self._mat is None:
-            self._mat = agx.Material(self.cfg.material_name)
+        material = mm.getMaterial(self.cfg.material_name)
+        self._mat = material if material is not None else agx.Material(self.cfg.material_name)
         if self.cfg.density is not None:
             self._mat.getBulkMaterial().setDensity(self.cfg.density)
 

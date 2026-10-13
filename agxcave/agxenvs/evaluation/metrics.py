@@ -15,6 +15,7 @@ import numpy as np
 import time
 from collections import defaultdict, deque
 from dataclasses import dataclass, field
+from typing import Any
 
 
 @dataclass
@@ -33,22 +34,22 @@ class MetricsBuffer:
         """Add a new value to the named metric buffer."""
         self.data[name].append(value)
 
-    def get_recent(self, name: str, n: int = None) -> list:
+    def get_recent(self, name: str, n: int | None = None) -> list:
         """Get the most recent n values (or all if n=None)."""
         values = list(self.data[name])
         return values[-n:] if n else values
 
-    def get_mean(self, name: str, n: int = None) -> float:
+    def get_mean(self, name: str, n: int | None = None) -> float:
         """Get mean of recent n values."""
         values = self.get_recent(name, n)
-        return np.mean(values) if values else 0.0
+        return float(np.mean(values)) if values else 0.0
 
-    def get_std(self, name: str, n: int = None) -> float:
+    def get_std(self, name: str, n: int | None = None) -> float:
         """Get standard deviation of recent n values."""
         values = self.get_recent(name, n)
-        return np.std(values) if len(values) > 1 else 0.0
+        return float(np.std(values)) if len(values) > 1 else 0.0
 
-    def get_stats(self, name: str, n: int = None) -> dict:
+    def get_stats(self, name: str, n: int | None = None) -> dict:
         """Get comprehensive statistics for a metric."""
         values = self.get_recent(name, n)
         if not values:
@@ -94,7 +95,7 @@ class MetricsCollector:
         self.buffer = MetricsBuffer(maxlen=buffer_size)
 
         # Current episode tracking
-        self.current_episode = {
+        self.current_episode: dict[str, Any] = {
             "start_time": None,
             "total_reward": 0.0,
             "step_count": 0,
@@ -120,7 +121,7 @@ class MetricsCollector:
             "reward_components": defaultdict(float),
         }
 
-    def record_step(self, action, reward: float, info: dict = None):
+    def record_step(self, action, reward: float, info: dict | None = None):
         """
         Record metrics from a single environment step.
 
@@ -164,13 +165,13 @@ class MetricsCollector:
 
         # Calculate episode-level metrics
         episode_duration = time.time() - self.current_episode["start_time"]
-        action_magnitude = np.mean(self.current_episode["actions"]) if self.current_episode["actions"] else 0.0
+        action_magnitude = float(np.mean(self.current_episode["actions"])) if self.current_episode["actions"] else 0.0
 
         # Action smoothness (how much actions change between steps)
         action_smoothness = 0.0
         if len(self.current_episode["actions"]) > 1:
             action_diffs = np.diff(self.current_episode["actions"])
-            action_smoothness = np.mean(np.abs(action_diffs))
+            action_smoothness = float(np.mean(np.abs(action_diffs)))
 
         # Safety rate for this episode
         safety_rate = 1.0 - (self.current_episode["safety_violations"] / max(self.current_episode["step_count"], 1))
@@ -205,7 +206,7 @@ class MetricsCollector:
             "reward_components": defaultdict(float),
         }
 
-    def get_recent_stats(self, episodes: int = None, steps: int = None) -> dict:
+    def get_recent_stats(self, episodes: int | None = None, steps: int | None = None) -> dict:
         """
         Get statistics for recent episodes or steps.
 
@@ -219,7 +220,7 @@ class MetricsCollector:
         # Determine how many data points to use
         n = steps if steps else episodes
 
-        stats = {
+        stats: dict[str, Any] = {
             "episodes_analyzed": len(self.buffer.get_recent("episode_reward", n)),
             "total_episodes": self.total_episodes,
             "total_steps": self.total_steps,
@@ -244,7 +245,7 @@ class MetricsCollector:
         termination_stats = {}
         for reason in ["success", "failure", "timeout"]:
             values = self.buffer.get_recent(f"termination_{reason}", n)
-            termination_stats[reason] = np.sum(values) if values else 0
+            termination_stats[reason] = int(np.sum(values)) if values else 0
 
         total_terminations = sum(termination_stats.values())
         if total_terminations > 0:
@@ -374,7 +375,7 @@ class PerformanceMetrics:
             }
         )
 
-    def get_best_algorithm(self, metric: str = "composite_score") -> tuple[str, float]:
+    def get_best_algorithm(self, metric: str = "composite_score") -> tuple[str | None, float]:
         """
         Find the best performing algorithm according to specified metric.
 
