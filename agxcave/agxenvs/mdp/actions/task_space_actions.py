@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import logging
+import math
 from abc import abstractmethod
 from typing import TYPE_CHECKING, ClassVar, Sequence
 
@@ -253,6 +254,95 @@ class TaskSpaceTwistAction(TaskSpaceAction[agx_math.AgxTwist]):
     def apply_actions(self) -> None:
         q = self._get_current_q()
 
+        candidate = self._ik_method.compute_joint_targets(q_current=q, target=self._target)
+        self._record_ik_result(candidate)
+
+        joint_velocities = [0.0] * self._num_joints if candidate is None else candidate
+        joint_action = {
+            name: self._joints[name].affine.map(value)
+            for name, value in zip(self._joints, joint_velocities, strict=True)
+        }
+        self._asset.set_joint_velocity_target(joint_action)
+
+
+class CylindricalTaskSpaceAction(TaskSpaceAction[agx_math.AgxPose]):
+    """Command end-effector position as ``[r, θ, z]`` in the chain base frame.
+
+    The cylindrical position is converted to Cartesian coordinates before it is
+    passed to inverse kinematics. Relative commands are added to the current
+    cylindrical position. θ is measured in radians from the base-frame
+    x-axis towards the base-frame y-axis.
+    """
+
+    cfg: actions_cfg.CylindricalTaskSpaceActionCfg
+    ACTION_DIM = 3
+
+    @property
+    def initial_target(self) -> agx_math.AgxPose:
+        return self._chain.compute_FK_b(q=self._get_current_q())
+
+    @staticmethod
+    def _cylindrical_to_cartesian(cylindrical: agx.Vec3) -> agx.Vec3:
+        radius = cylindrical.x()
+        theta = cylindrical.y()
+        return agx.Vec3(radius * math.cos(theta), radius * math.sin(theta), cylindrical.z())
+
+    @staticmethod
+    def _cartesian_to_cylindrical(position: agx.Vec3) -> agx.Vec3:
+        return agx.Vec3(math.hypot(position.x(), position.y()), math.atan2(position.y(), position.x()), position.z())
+
+    def process_actions(self, actions: torch.Tensor) -> None:
+        super().process_actions(actions)
+        rotation, current_position = self._chain.compute_FK_b(q=self._get_current_q())
+        target_cylindrical = agx.Vec3(*self._processed_actions.tolist())
+        if self._use_relative_targets:
+            target_cylindrical = target_cylindrical + self._cartesian_to_cylindrical(current_position)
+        self._target = (agx.Quat(*rotation), self._cylindrical_to_cartesian(target_cylindrical))
+
+    def apply_actions(self) -> None:
+        q = self._get_current_q()
+        candidate = self._ik_method.compute_joint_targets(q_current=q, target=self._target)
+        self._record_ik_result(candidate)
+
+        new_q = q if candidate is None else candidate
+        joint_action = {
+            name: self._joints[name].affine.map(value) for name, value in zip(self._joints, new_q, strict=True)
+        }
+        self._asset.set_joint_position_target(joint_action)
+
+
+class CylindricalTaskSpaceVelocityAction(TaskSpaceAction[agx_math.AgxTwist]):
+    """Command end-effector velocity as ``[r_dot, theta_dot, z_dot]``.
+
+    The velocity is converted to Cartesian coordinates in the chain base
+    frame before differential inverse kinematics is applied. ``theta_dot`` is
+    measured in radians per second.
+    """
+
+    cfg: actions_cfg.CylindricalTaskSpaceVelocityActionCfg
+    ACTION_DIM = 3
+
+    @property
+    def initial_target(self) -> agx_math.AgxTwist:
+        return agx.Vec3(), agx.Vec3()
+
+    def process_actions(self, actions: torch.Tensor) -> None:
+        super().process_actions(actions)
+        _, position = self._chain.compute_FK_b(q=self._get_current_q())
+        radius = math.hypot(position.x(), position.y())
+        theta = math.atan2(position.y(), position.x())
+        radius_velocity, theta_velocity, z_velocity = self._processed_actions.tolist()
+        self._target = (
+            agx.Vec3(
+                radius_velocity * math.cos(theta) - radius * theta_velocity * math.sin(theta),
+                radius_velocity * math.sin(theta) + radius * theta_velocity * math.cos(theta),
+                z_velocity,
+            ),
+            agx.Vec3(),
+        )
+
+    def apply_actions(self) -> None:
+        q = self._get_current_q()
         candidate = self._ik_method.compute_joint_targets(q_current=q, target=self._target)
         self._record_ik_result(candidate)
 

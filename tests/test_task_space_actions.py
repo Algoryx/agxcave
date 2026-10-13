@@ -18,6 +18,8 @@ from agxcave.agxenvs.assets.kinematic_chain_cfg import KinematicChainCfg
 from agxcave.agxenvs.common import ViewerCfg
 from agxcave.agxenvs.managers.action_manager import ActionAcceptance
 from agxcave.agxenvs.mdp.actions.actions_cfg import (
+    CylindricalTaskSpaceActionCfg,
+    CylindricalTaskSpaceVelocityActionCfg,
     PositionDifferentialIKMethodCfg,
     PositionIKMethodCfg,
     TaskSpaceLinearVelocityActionCfg,
@@ -27,6 +29,8 @@ from agxcave.agxenvs.mdp.actions.actions_cfg import (
     VelocityDifferentialIKMethodCfg,
 )
 from agxcave.agxenvs.mdp.actions.task_space_actions import (
+    CylindricalTaskSpaceAction,
+    CylindricalTaskSpaceVelocityAction,
     TaskSpaceLinearVelocityAction,
     TaskSpacePoseAction,
     TaskSpacePositionAction,
@@ -219,6 +223,73 @@ def test_task_space_position_action_relative_targets_resolve_base_frame_delta_ta
     action.process_actions(torch.tensor([0.4, -0.2, 0.1], device=action.device))
 
     assert tuple(cast(Any, action._resolve_position_target_b(current_pos_b))) == pytest.approx([1.4, 1.8, 3.1])
+
+
+@pytest.mark.parametrize(
+    ("use_relative_targets", "command", "current_position", "expected_position"),
+    [
+        (False, [2.0, 0.5 * math.pi, 0.3], agx.Vec3(0.4, 0.1, 0.2), [0.0, 2.0, 0.3]),
+        (True, [0.5, 0.5 * math.pi, 0.1], agx.Vec3(1.0, 0.0, 0.2), [0.0, 1.5, 0.3]),
+    ],
+)
+def test_cylindrical_task_space_action_converts_target_to_cartesian(
+    panda_action_env: ManagerBasedEnv,
+    monkeypatch: pytest.MonkeyPatch,
+    use_relative_targets: bool,
+    command: list[float],
+    current_position: agx.Vec3,
+    expected_position: list[float],
+):
+    action = CylindricalTaskSpaceAction(
+        CylindricalTaskSpaceActionCfg(
+            asset_name="robot",
+            chain_name="arm",
+            scale=1.0,
+            use_relative_targets=use_relative_targets,
+            method=PositionDifferentialIKMethodCfg(ignore_rotation=True),
+        ),
+        panda_action_env,
+    )
+    rotation = agx_math.quat_from_angle_axis(agx.Vec3(0.1, 0.2, 0.3))
+    monkeypatch.setattr(action._chain, "compute_FK_b", lambda q: (rotation, current_position))
+
+    action.process_actions(torch.tensor(command, device=action.device))
+
+    target_rotation, target_position = action._target
+    assert _quat_is_close(target_rotation, rotation, 1e-7)
+    assert tuple(target_position) == pytest.approx(expected_position, abs=1e-7)
+
+
+@pytest.mark.parametrize(
+    ("current_position", "command", "expected_velocity"),
+    [
+        (agx.Vec3(2.0, 0.0, 0.4), [0.5, 1.5, -0.2], [0.5, 3.0, -0.2]),
+        (agx.Vec3(0.0, 2.0, 0.4), [0.5, 1.5, -0.2], [-3.0, 0.5, -0.2]),
+    ],
+)
+def test_cylindrical_task_space_velocity_action_converts_target_to_cartesian_velocity(
+    panda_action_env: ManagerBasedEnv,
+    monkeypatch: pytest.MonkeyPatch,
+    current_position: agx.Vec3,
+    command: list[float],
+    expected_velocity: list[float],
+):
+    action = CylindricalTaskSpaceVelocityAction(
+        CylindricalTaskSpaceVelocityActionCfg(
+            asset_name="robot",
+            chain_name="arm",
+            scale=1.0,
+            method=VelocityDifferentialIKMethodCfg(ignore_rotation=True),
+        ),
+        panda_action_env,
+    )
+    monkeypatch.setattr(action._chain, "compute_FK_b", lambda q: (agx.Quat(), current_position))
+
+    action.process_actions(torch.tensor(command, device=action.device))
+
+    target_velocity, target_angular_velocity = action._target
+    assert tuple(target_velocity) == pytest.approx(expected_velocity, abs=1e-7)
+    assert tuple(target_angular_velocity) == pytest.approx([0.0, 0.0, 0.0])
 
 
 @pytest.mark.parametrize("candidate", [[0.0], None])

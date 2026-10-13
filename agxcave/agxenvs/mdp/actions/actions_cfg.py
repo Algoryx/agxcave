@@ -12,6 +12,8 @@ from .ik_methods_cfg import (
     VelocityDifferentialIKMethodCfg,
 )
 
+CommandType = Literal["position", "pose", "linear_velocity", "twist", "cylindrical_position", "cylindrical_velocity"]
+
 
 @configclass
 class JointActionCfg(ActionTermCfg):
@@ -66,7 +68,7 @@ class TaskSpaceActionCfg(ActionTermCfg):
     """Name of the kinematic chain on ``asset_name`` used by this action."""
 
     scale: float | tuple[float, ...] = 1.0
-    command_type: Literal["position", "pose", "linear_velocity", "twist"] = MISSING
+    command_type: CommandType = MISSING
 
     use_relative_targets: bool = False
     """Use delta targets instead of absolute targets."""
@@ -137,4 +139,47 @@ class TaskSpaceTwistActionCfg(TaskSpaceActionCfg):
             raise ValueError(
                 "TaskSpaceTwistActionCfg does not support a differential IK method with "
                 "ignore_rotation=True because twist actions command angular velocity."
+            )
+
+
+@configclass
+class CylindricalTaskSpaceActionCfg(TaskSpaceActionCfg):
+    """Configuration for cylindrical task-space position actions.
+
+    Commands are ``[r, θ, z]`` in the kinematic chain base frame,
+    where θ is in radians.
+    """
+
+    class_type: type[ActionTerm] = task_space_actions.CylindricalTaskSpaceAction
+    command_type = "cylindrical_position"
+    method: PositionDifferentialIKMethodCfg = PositionDifferentialIKMethodCfg(
+        ignore_rotation=True,
+    )
+
+    def __post_init__(self):
+        if not self.method.ignore_rotation:
+            raise NotImplementedError(
+                "CylindricalTaskSpaceActionCfg does not support a differential IK method with ignore_rotation=False."
+            )
+
+
+@configclass
+class CylindricalTaskSpaceVelocityActionCfg(TaskSpaceActionCfg):
+    """Configuration for cylindrical task-space velocity actions.
+
+    Commands are ``[r_dot, theta_dot, z_dot]`` in the kinematic chain base
+    frame, where ``theta_dot`` is in radians per second.
+    """
+
+    class_type: type[ActionTerm] = task_space_actions.CylindricalTaskSpaceVelocityAction
+    command_type = "cylindrical_velocity"
+    method: VelocityDifferentialIKMethodCfg = VelocityDifferentialIKMethodCfg(ignore_rotation=True)
+
+    def __post_init__(self) -> None:
+        if self.use_relative_targets:
+            raise NotImplementedError("relative_targets is not supported for CylindricalTaskSpaceVelocityActionCfg.")
+        if not self.method.ignore_rotation:
+            raise NotImplementedError(
+                "CylindricalTaskSpaceVelocityActionCfg does not support a differential IK method "
+                "with ignore_rotation=False."
             )
