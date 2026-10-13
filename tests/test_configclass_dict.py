@@ -4,17 +4,17 @@ import pytest
 
 pytest.importorskip("agx")
 
-from agxcave.agxenvs.utils.configclass import configclass
+from agxcave.agxenvs.utils.configclass import ConfigBase, configclass
 
 
 @configclass
-class NestedCfg:
+class NestedCfg(ConfigBase):
     amount: float = 1.0
     label: str = "nested"
 
 
 @configclass
-class ExampleCfg:
+class ExampleCfg(ConfigBase):
     count: int = 1
     ratio: float = 0.5
     name: str = "default"

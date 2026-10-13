@@ -1,6 +1,6 @@
 # Viktor Wiberg | viktor.wiberg@algoryx.com
 
-from agxcave.agxenvs.utils.configclass import configclass
+from agxcave.agxenvs.utils.configclass import ConfigBase, configclass
 from agxcave.agxtasks.excavator.trenching.config.trenching_cfg import TrenchingEnvCfg
 from agxcave.agxtasks.excavator.mdp.actions.excavator_action_cfg import (
     ExcavatorJointVelocityActionCfg,
@@ -8,7 +8,7 @@ from agxcave.agxtasks.excavator.mdp.actions.excavator_action_cfg import (
 
 
 @configclass
-class ActionCfg:
+class ActionCfg(ConfigBase):
     joint_actions = ExcavatorJointVelocityActionCfg(
         asset_name="robot",
         joint_names=(

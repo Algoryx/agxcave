@@ -22,6 +22,9 @@ GoFaWithGripperControlModels = Literal[
     "GoFa12WithSchunkEGPCFinger1AndTorqueControl",
     "GoFa12WithSchunkEGPCFinger1AndVelocityControl",
     "GoFa12WithSchunkEGU60AndPositionControl",
+    "GoFa12WithWARASchunkEGU60AndPositionControl",
+    "GoFa12WithWARASchunkEGU60AndVelocityControl",
+    "GoFa12WithWARASchunkEGU60AndTorqueControl",
     "GoFa12WithSchunkEGU60AndVelocityControl",
     "GoFa12WithSchunkEGU60AndTorqueControl",
 ]
@@ -156,3 +159,39 @@ GOFA_12_SCHUNK_EGU_60_CFG = make_gofa_with_gripper_cfg(
 
 This configuration uses position commands for the joints.
 """
+
+GOFA_12_WARA_SCHUNK_EGU_60_CFG = make_gofa_with_gripper_cfg(
+    model_name="GoFa12WithWARASchunkEGU60AndPositionControl",
+    gofa_variant=12,
+    tool_joint_name="tool.finger_joint_1",
+    end_body="tool.gripper_house",
+    ee_frame_name="tool.gripper_house.ee_frame",
+    tool_default_position=0.06,
+    joint_velocity_limits=_GOFA_12_joint_velocity_limits,
+    tool_velocity_limit=0.110,
+)
+"""ABB GoFa CRB 15000-12 with position control and the WARA-specific Schunk EGU 60 fingers."""
+
+GOFA_12_WARA_SCHUNK_EGU_60_VEL_CTRL_CFG = make_gofa_with_gripper_cfg(
+    model_name="GoFa12WithWARASchunkEGU60AndVelocityControl",
+    gofa_variant=12,
+    tool_joint_name="tool.finger_joint_1",
+    end_body="tool.gripper_house",
+    ee_frame_name="tool.gripper_house.ee_frame",
+    tool_default_position=0.06,
+    joint_velocity_limits=_GOFA_12_joint_velocity_limits,
+    tool_velocity_limit=0.110,
+)
+"""ABB GoFa CRB 15000-12 with velocity control and the WARA-specific Schunk EGU 60 fingers."""
+
+GOFA_12_WARA_SCHUNK_EGU_60_TORQUE_CTRL_CFG = make_gofa_with_gripper_cfg(
+    model_name="GoFa12WithWARASchunkEGU60AndTorqueControl",
+    gofa_variant=12,
+    tool_joint_name="tool.finger_joint_1",
+    end_body="tool.gripper_house",
+    ee_frame_name="tool.gripper_house.ee_frame",
+    tool_default_position=0.06,
+    joint_velocity_limits=_GOFA_12_joint_velocity_limits,
+    tool_velocity_limit=0.110,
+)
+"""ABB GoFa CRB 15000-12 with torque control and the WARA-specific Schunk EGU 60 fingers."""

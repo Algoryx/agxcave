@@ -74,8 +74,6 @@ class ManagerBasedEnv(gym.Env):
         logger.info(self.command_manager)
         self.action_manager = ActionManager(cfg.actions, self)
         logger.info(self.action_manager)
-        self.observation_manager = ObservationManager(cfg.observations, self)
-        logger.info(self.observation_manager)
         self.reward_manager = RewardManager(cfg.rewards, self)
         logger.info(self.reward_manager)
         # Initialize curriculum manager AFTER reward manager so it can access reward terms
@@ -84,6 +82,9 @@ class ManagerBasedEnv(gym.Env):
             logger.info(self.curriculum_manager)
         else:
             self.curriculum_manager = None
+        # Initialize observations after curriculum so terms may read curriculum state.
+        self.observation_manager = ObservationManager(cfg.observations, self)
+        logger.info(self.observation_manager)
         if cfg.costs is not None:
             self.cost_manager = CostManager(cfg.costs, self)
             logger.info(self.cost_manager)

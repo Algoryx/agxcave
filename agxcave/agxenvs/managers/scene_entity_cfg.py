@@ -3,11 +3,11 @@
 
 from dataclasses import field
 
-from agxcave.agxenvs.utils.configclass import MISSING, configclass
+from agxcave.agxenvs.utils.configclass import ConfigBase, MISSING, configclass
 
 
 @configclass
-class SceneEntityCfg:
+class SceneEntityCfg(ConfigBase):
     # ------------------------------------------------------------------ #
     # user-settable Felder
     # ------------------------------------------------------------------ #

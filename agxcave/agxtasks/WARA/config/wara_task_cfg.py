@@ -1,10 +1,15 @@
 from pathlib import Path
 
+from scipy.spatial.transform import Rotation
+
 from agxcave.agxenvs import ManagerBasedEnvCfg
 from agxcave.agxenvs.assets import ArticulationCfg, OpenPlxRigidBodyCfg, PileCfg, RigidBodyCollectionCfg
-from agxcave.agxenvs.assets.GoFa.gofa import GOFA_12_SCHUNK_EGU_60_CFG, GOFA_ARM_JOINTS, GOFA_DEFAULT_JOINT_POSITIONS
+from agxcave.agxenvs.assets.GoFa.gofa import (
+    GOFA_12_WARA_SCHUNK_EGU_60_CFG,
+    GOFA_ARM_JOINTS,
+    GOFA_DEFAULT_JOINT_POSITIONS,
+)
 from agxcave.agxenvs.assets.openplx_load_cfg import OpenPLXLoadCfg
-from agxcave.agxenvs.assets.rigid_body_cfg import BoxRigidBodyCfg
 from agxcave.agxenvs.common import ViewerCfg
 from agxcave.agxenvs.managers import (
     CurriculumTermCfg,
@@ -33,10 +38,13 @@ from agxcave.agxenvs.scene.scene_decorator_cfg import SceneDecoratorCfg
 from agxcave.agxenvs.scene.sky_box_cfg import SkyBoxCfg
 from agxcave.agxenvs.sensors import CameraSensorCfg
 from agxcave.agxenvs.sim import SimulationCfg
-from agxcave.agxenvs.utils.configclass import MISSING, configclass
+from agxcave.agxenvs.utils.configclass import ConfigBase, MISSING, configclass
 from agxcave.agxtasks.manipulation.lift import mdp
 
+RIGID_CONTACT_YOUNGS_MODULUS = 1.0e9
+
 GRIPPER_CM_PARAMS = ContactMaterialParametersCfg(
+    youngs_modulus=RIGID_CONTACT_YOUNGS_MODULUS,
     restitution=0.0,
     friction_coefficient=1.0,
 )
@@ -54,52 +62,119 @@ D405_CAMERA_RESOLUTION = (512, 288)
 """Actual resolution of RealSense D405 is 2.5 times larger: 1280x720."""
 D405_CAMERA_VERTICAL_FOV = 58.0
 
+# Local collision bounds from pallet.openplx (center Z + half height).
+PALLET_HEIGHT = 0.143432
+PALLET_TOP_OFFSET = -0.071717 + PALLET_HEIGHT / 2
+
+FIXED_CAMERA_POSITION = (0.74252, 0.39614, 1.49402)
+FIXED_CAMERA_ROTATION = Rotation.from_quat((-0.680145, 0.730329, -0.051787, -0.036597))
+
+
+def _rack_screens_cfg(rack_cfg: OpenPlxRigidBodyCfg, model_path: Path) -> RigidBodyCollectionCfg:
+    """Six touching screens around the rack's left, back, and right sides."""
+    screen_length, screen_thickness, screen_height = 0.9, 0.1, 1.57
+    rack_width, rack_depth, tube_radius = 0.53, 0.83, 0.015
+    clearance = 0.4
+    back_x = rack_width / 2 + tube_radius + clearance + screen_thickness / 2
+    left_y = rack_depth / 2 + tube_radius + clearance + screen_thickness / 2
+    left_x = back_x - screen_thickness / 2 - screen_length / 2
+    back_start_y = left_y + screen_thickness / 2 - screen_length / 2
+    right_y = -(rack_depth / 2 + tube_radius + 0.8 + screen_thickness / 2)
+    rack_rotation = Rotation.from_quat(rack_cfg.init_state.rot)
+    bodies = {}
+    for name, x, y, yaw in (
+        ("screen_left", left_x, left_y, 0.0),
+        ("screen_back_left", back_x, back_start_y, 90.0),
+        ("screen_back_middle", back_x, back_start_y - screen_length, 90.0),
+        ("screen_back_right", back_x, back_start_y - 2 * screen_length, 90.0),
+        ("screen_right_back", left_x, right_y, 0.0),
+        ("screen_right_front", left_x - screen_length, right_y, 0.0),
+    ):
+        position = rack_rotation.apply((x, y, screen_height / 2)) + rack_cfg.init_state.pos
+        rotation = rack_rotation * Rotation.from_euler("z", yaw, degrees=True)
+        bodies[name] = OpenPlxRigidBodyCfg(
+            name=name,
+            plx_cfg=OpenPLXLoadCfg(namespace=None, model_path=model_path, model_name="gray_screen"),
+            body_name="gray_screen",
+            material_name="ScreenMaterial",
+            motion_control="static",
+            init_state=OpenPlxRigidBodyCfg.InitialStateCfg(
+                pos=tuple(position),
+                rot=tuple(rotation.as_quat()),
+            ),
+        )
+    return RigidBodyCollectionCfg(rigid_bodies=bodies)
+
 
 @configclass
 class WaraChallengeSceneCfg(InteractiveSceneCfg):
     # ----- Assets ------
-    robot: ArticulationCfg = GOFA_12_SCHUNK_EGU_60_CFG
-
-    table = BoxRigidBodyCfg(
-        name="table",
-        size=(0.91, 1.28, 1.0),
-        material_name="TableMaterial",
-        color=(0.3, 0.3, 0.3),
-        motion_control="static",
-        init_state=BoxRigidBodyCfg.InitialStateCfg(
-            pos=(0.3439, 0.0, -0.503),
-            rot=(0.0, 0.0, 0.70710678, 0.70710678),
-        ),
-    )
+    robot: ArticulationCfg = GOFA_12_WARA_SCHUNK_EGU_60_CFG
 
     # Define wara_assets folder
     wara_assets = Path(__file__).resolve().parents[3] / "agxenvs/assets/wara_assets"
 
+    # Top pallet is used as the table.
+    table = OpenPlxRigidBodyCfg(
+        name="table",
+        plx_cfg=OpenPLXLoadCfg(
+            namespace=None,
+            model_path=wara_assets / "pallet/pallet.openplx",
+            model_name="pallet",
+        ),
+        body_name="pallet",
+        material_name="TableMaterial",
+        motion_control="static",
+        init_state=OpenPlxRigidBodyCfg.InitialStateCfg(
+            pos=(0.6465, 0.054, 0.132 - PALLET_TOP_OFFSET),
+            rot=(0.0, 0.0, -0.01009946, 0.99994900),
+        ),
+    )
+    pallet_middle = table.replace(
+        name="pallet_middle",
+        init_state=OpenPlxRigidBodyCfg.InitialStateCfg(
+            pos=(table.init_state.pos[0], table.init_state.pos[1], table.init_state.pos[2] - PALLET_HEIGHT),
+            rot=table.init_state.rot,
+        ),
+    )
+    pallet_bottom = table.replace(
+        name="pallet_bottom",
+        init_state=OpenPlxRigidBodyCfg.InitialStateCfg(
+            pos=(table.init_state.pos[0], table.init_state.pos[1], table.init_state.pos[2] - 2 * PALLET_HEIGHT),
+            rot=table.init_state.rot,
+        ),
+    )
+
     # Storage boxes on the work table.
+    # The real scene has a lid instead of the right box.
     box_table_right = OpenPlxRigidBodyCfg(
         name="box_table_right",
         plx_cfg=OpenPLXLoadCfg(
             namespace=None,
-            model_path=wara_assets / "box_a_001/box_a_001.openplx",
-            model_name="box_a_001",
+            model_path=wara_assets / "box_b.001/box_b.001.openplx",
+            model_name="box_b_001",
         ),
-        body_name="box_a_001",
+        body_name="box_b_001",
         material_name="ContainerMaterial",
         motion_control="dynamics",
-        init_state=OpenPlxRigidBodyCfg.InitialStateCfg(pos=(0.5, -0.25, 0.0)),
+        init_state=OpenPlxRigidBodyCfg.InitialStateCfg(
+            pos=(0.634164048550230, -0.205011407863226, 0.132 - 0.011448),
+            rot=(0.0, 0.0, -0.721032387514593, 0.692901361057262),
+        ),
     )
     box_table_left = OpenPlxRigidBodyCfg(
         name="box_table_left",
         plx_cfg=OpenPLXLoadCfg(
             namespace=None,
-            model_path=wara_assets / "box_a_001/box_a_001.openplx",
-            model_name="box_a_001",
+            model_path=wara_assets / "box_b.001/box_b.001.openplx",
+            model_name="box_b_001",
         ),
-        body_name="box_a_001",
+        body_name="box_b_001",
         material_name="ContainerMaterial",
         motion_control="dynamics",
         init_state=OpenPlxRigidBodyCfg.InitialStateCfg(
-            pos=(0.5, 0.25, 0.0),
+            pos=(0.737161883941396, 0.421027581475552, 0.132 - 0.011448),
+            rot=(0.0, 0.0, -0.721822742622415, 0.692077978433829),
         ),
     )
 
@@ -108,17 +183,19 @@ class WaraChallengeSceneCfg(InteractiveSceneCfg):
         name="rack",
         plx_cfg=OpenPLXLoadCfg(
             namespace=None,
-            model_path=wara_assets / "rack_a/rack_a.openplx",
-            model_name="rack_a",
+            model_path=wara_assets / "rack_b/rack_b.openplx",
+            model_name="rack_b",
         ),
-        body_name="rack_a",
-        material_name="BoxMaterial",
+        body_name="body",
+        material_name="RackMaterial",
         motion_control="static",
         init_state=OpenPlxRigidBodyCfg.InitialStateCfg(
-            pos=(0.0, -1.0, -0.5),
-            rot=(0.0, 0.0, 0.70710678, 0.70710678),
+            pos=(1.322892842642614, 0.062764793671691, 0.489 - 0.785),
+            rot=table.init_state.rot,
         ),
     )
+
+    screens = _rack_screens_cfg(rack_cfg=rack, model_path=wara_assets / "gray_screen/gray_screen.openplx")
 
     box_rack_middle_center = OpenPlxRigidBodyCfg(
         name="box_rack_middle_center",
@@ -133,81 +210,16 @@ class WaraChallengeSceneCfg(InteractiveSceneCfg):
         init_state=OpenPlxRigidBodyCfg.InitialStateCfg(
             pos=(
                 rack.init_state.pos[0],
-                rack.init_state.pos[1],
-                rack.init_state.pos[2] + 0.65,
+                rack.init_state.pos[1] + 0.15,
+                rack.init_state.pos[2] + 0.785 + 0.015 + 0.008547,
             ),
-            # rot=rack.init_state.rot,
+            rot=(0.0, 0.0, -0.714212114788345, 0.699929321495793),
         ),
     )
-    box_rack_top_right = OpenPlxRigidBodyCfg(
-        name="box_rack_top_right",
-        plx_cfg=OpenPLXLoadCfg(
-            namespace=None,
-            model_path=wara_assets / "box_b.001/box_b.001.openplx",
-            model_name="box_b_001",
-        ),
-        body_name="box_b_001",
-        material_name="BoxMaterial",
-        motion_control="dynamics",
-        init_state=OpenPlxRigidBodyCfg.InitialStateCfg(
-            pos=(
-                rack.init_state.pos[0] - 0.25,
-                rack.init_state.pos[1],
-                rack.init_state.pos[2] + 0.9,
-            ),
-            # rot=rack.init_state.rot,
-        ),
-    )
-    box_rack_top_left = OpenPlxRigidBodyCfg(
-        name="box_rack_top_left",
-        plx_cfg=OpenPLXLoadCfg(
-            namespace=None,
-            model_path=wara_assets / "box_b.001/box_b.001.openplx",
-            model_name="box_b_001",
-        ),
-        body_name="box_b_001",
-        material_name="BoxMaterial",
-        motion_control="dynamics",
-        init_state=OpenPlxRigidBodyCfg.InitialStateCfg(
-            pos=(
-                rack.init_state.pos[0] + 0.25,
-                rack.init_state.pos[1],
-                rack.init_state.pos[2] + 0.9,
-            ),
-            # rot=rack.init_state.rot,
-        ),
-    )
-
-    # Aluminum parts in the middle-center rack box.
-    pile_part_b_rack_middle = PileCfg(
-        object_cfg=OpenPlxRigidBodyCfg(
-            name="part_b",
-            plx_cfg=OpenPLXLoadCfg(
-                namespace=None,
-                model_path=wara_assets / "part_b.002/part_b.002.openplx",
-                model_name="part_b_002",
-            ),
-            body_name="part_b_002",
-            material_name="AluminiumMaterial",
-            motion_control="dynamics",
-        ),
-        num_objects=5,
-        init_state=PileCfg.InitialStateCfg(
-            pos=(
-                box_rack_middle_center.init_state.pos[0],
-                box_rack_middle_center.init_state.pos[1],
-                box_rack_middle_center.init_state.pos[2] + 0.1,
-            ),
-        ),
-        sigma_pos=(0.1, 0.16, 0.05),
-        sigma_rot=(0.4, 0.4, 3.14),
-        position_bounds=((-0.12, 0.12), (-0.2, 0.2), (0.0, 0.12)),
-    )
-
-    # Long parts in the top-right rack box.
+    # Long parts in the remaining middle-center rack box.
     # part_d.001 is long along its local Z axis. The pile rotation maps that
-    # axis into the rack's horizontal Y direction, where there is no variation.
-    pile_part_d_rack_top_right = PileCfg(
+    # axis into the rack's local X direction, where there is no variation.
+    pile_part_d_rack_middle = PileCfg(
         object_cfg=OpenPlxRigidBodyCfg(
             name="part_d",
             plx_cfg=OpenPLXLoadCfg(
@@ -219,115 +231,83 @@ class WaraChallengeSceneCfg(InteractiveSceneCfg):
             material_name="RubberMaterial",
             motion_control="dynamics",
         ),
-        num_objects=5,
+        num_objects=3,
         init_state=PileCfg.InitialStateCfg(
             pos=(
-                box_rack_top_right.init_state.pos[0],
-                box_rack_top_right.init_state.pos[1],
-                box_rack_top_right.init_state.pos[2] + 0.1,
+                box_rack_middle_center.init_state.pos[0],
+                box_rack_middle_center.init_state.pos[1],
+                box_rack_middle_center.init_state.pos[2] + 0.1,
             ),
-            rot=(0.70710678, 0.0, 0.0, 0.70710678),
+            rot=(0.5, -0.5, -0.5, 0.5),
         ),
         sigma_pos=(0.1, 0.03, 0.0),
         sigma_rot=(0.0, 0.0, 0.0),
         position_bounds=((-0.1, 0.1), (-0.03, 0.03), (0.0, 0.0)),
     )
 
-    # Single part in the top-left rack box.
-    part_c_001 = OpenPlxRigidBodyCfg(
-        name="part_c_001",
+    # Easy-lift task part in the left table box; the right box is empty.
+    part_g = OpenPlxRigidBodyCfg(
+        name="part_g",
         plx_cfg=OpenPLXLoadCfg(
-            namespace=None,
-            model_path=wara_assets / "part_c.001/part_c.001.openplx",
-            model_name="part_c_001",
+            namespace=None, model_path=wara_assets / "part_g.001/part_g.001.openplx", model_name="part_g_001"
         ),
-        body_name="part_c_001",
-        material_name="RubberMaterial",
-        init_state=OpenPlxRigidBodyCfg.InitialStateCfg(
-            pos=(
-                box_rack_top_left.init_state.pos[0],
-                box_rack_top_left.init_state.pos[1],
-                box_rack_top_left.init_state.pos[2] + 0.15,
-            ),
-            # rot=box_rack_top_left.init_state.rot,
-        ),
-    )
-
-    # Single part in the right table box.
-    part_a = OpenPlxRigidBodyCfg(
-        name="part_a",
-        plx_cfg=OpenPLXLoadCfg(
-            namespace=None, model_path=wara_assets / "part_a.004/part_a.004.openplx", model_name="part_a_004"
-        ),
-        body_name="part_a_004",
+        body_name="part_g_001",
         material_name="HardPlasticMaterial",
         motion_control="dynamics",
         init_state=OpenPlxRigidBodyCfg.InitialStateCfg(
-            pos=(0.5, -0.25, 0.08),
+            pos=(
+                box_table_left.init_state.pos[0],
+                box_table_left.init_state.pos[1],
+                box_table_left.init_state.pos[2] + 0.2,
+            ),
             rot=(0.0, 0.0, 0.0, 1.0),
         ),
     )
 
-    # Loose parts in the left table box.
-    part_b_collection = RigidBodyCollectionCfg(
-        rigid_bodies={
-            "part_b_0": OpenPlxRigidBodyCfg(
-                plx_cfg=OpenPLXLoadCfg(
-                    namespace=None,
-                    model_path=wara_assets / "part_b.002/part_b.002.openplx",
-                    model_name="part_b_002",
-                ),
-                body_name="part_b_002",
-                material_name="AluminiumMaterial",
-                init_state=OpenPlxRigidBodyCfg.InitialStateCfg(pos=(0.46, 0.22, 0.08)),
+    # Optional pile of aluminium parts in the left table box.
+    """
+    pile_part_b_table_left = PileCfg(
+        object_cfg=OpenPlxRigidBodyCfg(
+            name="part_b",
+            plx_cfg=OpenPLXLoadCfg(
+                namespace=None,
+                model_path=wara_assets / "part_b.002/part_b.002.openplx",
+                model_name="part_b_002",
             ),
-            "part_b_1": OpenPlxRigidBodyCfg(
-                plx_cfg=OpenPLXLoadCfg(
-                    namespace=None,
-                    model_path=wara_assets / "part_b.002/part_b.002.openplx",
-                    model_name="part_b_002",
-                ),
-                body_name="part_b_002",
-                material_name="AluminiumMaterial",
-                init_state=OpenPlxRigidBodyCfg.InitialStateCfg(pos=(0.54, 0.22, 0.08)),
+            body_name="part_b_002",
+            material_name="AluminiumMaterial",
+            motion_control="dynamics",
+        ),
+        num_objects=3,
+        init_state=PileCfg.InitialStateCfg(
+            pos=(
+                box_table_left.init_state.pos[0],
+                box_table_left.init_state.pos[1],
+                box_table_left.init_state.pos[2] + 0.1,
             ),
-            "part_b_2": OpenPlxRigidBodyCfg(
-                plx_cfg=OpenPLXLoadCfg(
-                    namespace=None,
-                    model_path=wara_assets / "part_b.002/part_b.002.openplx",
-                    model_name="part_b_002",
-                ),
-                body_name="part_b_002",
-                material_name="AluminiumMaterial",
-                init_state=OpenPlxRigidBodyCfg.InitialStateCfg(pos=(0.50, 0.29, 0.11)),
-            ),
-        }
+            rot=box_table_left.init_state.rot,
+        ),
+        sigma_pos=(0.03, 0.04, 0.02),
+        sigma_rot=(0.0, 0.0, 0.0),
+        position_bounds=((-0.04, 0.04), (-0.05, 0.05), (0.0, 0.03)),
     )
+    """
 
     # ----- Contact Materials -----
     # asset_name identifies an asset from which to resolve the named material.
-    aluminium_table_cm = ContactMaterialCfg(
-        entity1=AssetMaterialRef(asset_name="part_b_collection", material_name="AluminiumMaterial"),
-        entity2=AssetMaterialRef(asset_name="table", material_name="TableMaterial"),
-        mode="create",
-        parameters=ContactMaterialParametersCfg(
-            restitution=0.0,
-            friction_coefficient=0.5,
-        ),
-        friction_model=FrictionModelCfg(),
-    )
     hard_plastic_table_cm = ContactMaterialCfg(
-        entity1=AssetMaterialRef(asset_name="part_a", material_name="HardPlasticMaterial"),
+        entity1=AssetMaterialRef(asset_name="part_g", material_name="HardPlasticMaterial"),
         entity2=AssetMaterialRef(asset_name="table", material_name="TableMaterial"),
         mode="create",
         parameters=ContactMaterialParametersCfg(
+            youngs_modulus=RIGID_CONTACT_YOUNGS_MODULUS,
             restitution=0.0,
             friction_coefficient=0.5,
         ),
         friction_model=FrictionModelCfg(),
     )
     rubber_table_cm = ContactMaterialCfg(
-        entity1=AssetMaterialRef(asset_name="pile_part_d_rack_top_right", material_name="RubberMaterial"),
+        entity1=AssetMaterialRef(asset_name="pile_part_d_rack_middle", material_name="RubberMaterial"),
         entity2=AssetMaterialRef(asset_name="table", material_name="TableMaterial"),
         mode="create",
         parameters=ContactMaterialParametersCfg(
@@ -357,20 +337,11 @@ class WaraChallengeSceneCfg(InteractiveSceneCfg):
         friction_model=FrictionModelCfg(),
     )
     container_hard_plastic_cm = ContactMaterialCfg(
-        entity1=AssetMaterialRef(asset_name="box_table_right", material_name="ContainerMaterial"),
-        entity2=AssetMaterialRef(asset_name="part_a", material_name="HardPlasticMaterial"),
+        entity1=AssetMaterialRef(asset_name="box_table_left", material_name="ContainerMaterial"),
+        entity2=AssetMaterialRef(asset_name="part_g", material_name="HardPlasticMaterial"),
         mode="create",
         parameters=ContactMaterialParametersCfg(
-            restitution=0.0,
-            friction_coefficient=1.0,
-        ),
-        friction_model=FrictionModelCfg(),
-    )
-    container_aluminium_cm = ContactMaterialCfg(
-        entity1=AssetMaterialRef(asset_name="box_table_right", material_name="ContainerMaterial"),
-        entity2=AssetMaterialRef(asset_name="part_b_collection", material_name="AluminiumMaterial"),
-        mode="create",
-        parameters=ContactMaterialParametersCfg(
+            youngs_modulus=RIGID_CONTACT_YOUNGS_MODULUS,
             restitution=0.0,
             friction_coefficient=1.0,
         ),
@@ -378,7 +349,7 @@ class WaraChallengeSceneCfg(InteractiveSceneCfg):
     )
     container_rubber_cm = ContactMaterialCfg(
         entity1=AssetMaterialRef(asset_name="box_table_right", material_name="ContainerMaterial"),
-        entity2=AssetMaterialRef(asset_name="pile_part_d_rack_top_right", material_name="RubberMaterial"),
+        entity2=AssetMaterialRef(asset_name="pile_part_d_rack_middle", material_name="RubberMaterial"),
         mode="create",
         parameters=ContactMaterialParametersCfg(
             restitution=0.0,
@@ -387,28 +358,41 @@ class WaraChallengeSceneCfg(InteractiveSceneCfg):
         friction_model=FrictionModelCfg(),
     )
     hard_plastic_hard_plastic_cm = ContactMaterialCfg(
-        entity1=AssetMaterialRef(asset_name="part_a", material_name="HardPlasticMaterial"),
-        entity2=AssetMaterialRef(asset_name="part_a", material_name="HardPlasticMaterial"),
+        entity1=AssetMaterialRef(asset_name="part_g", material_name="HardPlasticMaterial"),
+        entity2=AssetMaterialRef(asset_name="part_g", material_name="HardPlasticMaterial"),
         mode="create",
         parameters=ContactMaterialParametersCfg(
+            youngs_modulus=RIGID_CONTACT_YOUNGS_MODULUS,
             restitution=0.0,
             friction_coefficient=1.0,
         ),
         friction_model=FrictionModelCfg(),
     )
-    aluminium_aluminium_cm = ContactMaterialCfg(
-        entity1=AssetMaterialRef(asset_name="part_b_collection", material_name="AluminiumMaterial"),
-        entity2=AssetMaterialRef(asset_name="part_b_collection", material_name="AluminiumMaterial"),
+    hard_plastic_rack_cm = ContactMaterialCfg(
+        entity1=AssetMaterialRef(asset_name="part_g", material_name="HardPlasticMaterial"),
+        entity2=AssetMaterialRef(asset_name="rack", material_name="RackMaterial"),
         mode="create",
         parameters=ContactMaterialParametersCfg(
+            youngs_modulus=RIGID_CONTACT_YOUNGS_MODULUS,
             restitution=0.0,
-            friction_coefficient=1.0,
+            friction_coefficient=0.5,
+        ),
+        friction_model=FrictionModelCfg(),
+    )
+    box_rack_cm = ContactMaterialCfg(
+        entity1=AssetMaterialRef(asset_name="box_rack_middle_center", material_name="BoxMaterial"),
+        entity2=AssetMaterialRef(asset_name="rack", material_name="RackMaterial"),
+        mode="create",
+        parameters=ContactMaterialParametersCfg(
+            youngs_modulus=RIGID_CONTACT_YOUNGS_MODULUS,
+            restitution=0.0,
+            friction_coefficient=0.5,
         ),
         friction_model=FrictionModelCfg(),
     )
     rubber_rubber_cm = ContactMaterialCfg(
-        entity1=AssetMaterialRef(asset_name="pile_part_d_rack_top_right", material_name="RubberMaterial"),
-        entity2=AssetMaterialRef(asset_name="pile_part_d_rack_top_right", material_name="RubberMaterial"),
+        entity1=AssetMaterialRef(asset_name="pile_part_d_rack_middle", material_name="RubberMaterial"),
+        entity2=AssetMaterialRef(asset_name="pile_part_d_rack_middle", material_name="RubberMaterial"),
         mode="create",
         parameters=ContactMaterialParametersCfg(
             restitution=0.0,
@@ -425,30 +409,29 @@ class WaraChallengeSceneCfg(InteractiveSceneCfg):
     )
     finger_hard_plastic_cm: ContactMaterialCfg = ContactMaterialCfg(
         entity1=AssetMaterialRef(asset_name="robot", material_name=FINGER_MATERIAL_NAME),
-        entity2=AssetMaterialRef(asset_name="part_a", material_name="HardPlasticMaterial"),
+        entity2=AssetMaterialRef(asset_name="part_g", material_name="HardPlasticMaterial"),
         mode="create",
         parameters=GRIPPER_CM_PARAMS,
         friction_model=FrictionModelCfg(),
     )
-    finger_aluminium_cm: ContactMaterialCfg = ContactMaterialCfg(
+    finger_rack_cm: ContactMaterialCfg = ContactMaterialCfg(
         entity1=AssetMaterialRef(asset_name="robot", material_name=FINGER_MATERIAL_NAME),
-        entity2=AssetMaterialRef(asset_name="part_b_collection", material_name="AluminiumMaterial"),
+        entity2=AssetMaterialRef(asset_name="rack", material_name="RackMaterial"),
         mode="create",
         parameters=GRIPPER_CM_PARAMS,
         friction_model=FrictionModelCfg(),
     )
     finger_rubber_cm: ContactMaterialCfg = ContactMaterialCfg(
         entity1=AssetMaterialRef(asset_name="robot", material_name=FINGER_MATERIAL_NAME),
-        entity2=AssetMaterialRef(asset_name="pile_part_d_rack_top_right", material_name="RubberMaterial"),
+        entity2=AssetMaterialRef(asset_name="pile_part_d_rack_middle", material_name="RubberMaterial"),
         mode="create",
         parameters=GRIPPER_CM_PARAMS,
         friction_model=FrictionModelCfg(),
     )
 
     # ----- Cameras (aspect ratio, and FOV based on SICK PLB-521/522 and RealSense D405) ------
-    fixed_camera_behind = CameraSensorCfg(
-        origin_type="body",
-        origin_name=GOFA_12_SCHUNK_EGU_60_CFG.plx_cfg.get_full_name(GOFA_12_SCHUNK_EGU_60_CFG.reference_body_name),
+    fixed_camera_above = CameraSensorCfg(
+        origin_type="world",
         show_in_viewer=False,
         width=SICK_CAMERA_RESOLUTION[0],
         height=SICK_CAMERA_RESOLUTION[1],
@@ -456,30 +439,14 @@ class WaraChallengeSceneCfg(InteractiveSceneCfg):
         near=0.1,
         far=600.0,
         depth_camera=False,
-        eye_relative=(0.0629, -0.1673, 1.2),
-        center_relative=(0.4013, -0.0227, 0.5440),
-        up=(0.9071, 0.2053, 0.3674),
+        eye_relative=FIXED_CAMERA_POSITION,
+        center_relative=tuple(FIXED_CAMERA_ROTATION.apply((0.0, 0.0, 1.0)) + FIXED_CAMERA_POSITION),
+        up=tuple(FIXED_CAMERA_ROTATION.apply((0.0, -1.0, 0.0))),
     )
 
-    fixed_camera_front = CameraSensorCfg(
-        origin_type="body",
-        origin_name=GOFA_12_SCHUNK_EGU_60_CFG.plx_cfg.get_full_name(GOFA_12_SCHUNK_EGU_60_CFG.reference_body_name),
-        show_in_viewer=False,
-        width=SICK_CAMERA_RESOLUTION[0],
-        height=SICK_CAMERA_RESOLUTION[1],
-        fovy=SICK_CAMERA_VERTICAL_FOV,
-        near=0.1,
-        far=600.0,
-        depth_camera=False,
-        eye_relative=(1.4, 0, 0.3),
-        center_relative=(0.3433, 0, 0.3486),
-        up=(0.0272, 0.0164, 0.9995),
-    )
-
-    assert GOFA_12_SCHUNK_EGU_60_CFG.ee_frame_name
     wrist_mounted_camera = CameraSensorCfg(
         origin_type="observer",
-        origin_name=GOFA_12_SCHUNK_EGU_60_CFG.plx_cfg.get_full_name(GOFA_12_SCHUNK_EGU_60_CFG.ee_frame_name),
+        origin_name=GOFA_12_WARA_SCHUNK_EGU_60_CFG.plx_cfg.get_full_name("tool.gripper_house.wrist_camera_frame"),
         show_in_viewer=True,
         width=D405_CAMERA_RESOLUTION[0],
         height=D405_CAMERA_RESOLUTION[1],
@@ -488,8 +455,8 @@ class WaraChallengeSceneCfg(InteractiveSceneCfg):
         far=600.0,
         depth_camera=False,
         eye_relative=(0.0, 0.0, 0.0),
-        center_relative=(0.0, 0.0, -1.0),
-        up=(0.0, 1.0, 0.0),
+        center_relative=(0.0, 0.0, 1.0),
+        up=(0.0, -1.0, 0.0),
     )
 
     # ---- Visuals ----
@@ -512,7 +479,7 @@ class WaraChallengeSceneCfg(InteractiveSceneCfg):
 
 
 @configclass
-class VisualObservationsCfg:
+class VisualObservationsCfg(ConfigBase):
     @configclass
     class CameraCfg(ObservationGroupCfg):
         """Camera observations from both ee-mounted and stationary cameras."""
@@ -520,11 +487,8 @@ class VisualObservationsCfg:
         wrist_camera = ObservationTermCfg(
             func=mdp.camera_rgb, params={"camera_cfg": SceneEntityCfg(name="wrist_mounted_camera")}
         )
-        fixed_camera_behind = ObservationTermCfg(
-            func=mdp.camera_rgb, params={"camera_cfg": SceneEntityCfg(name="fixed_camera_behind")}
-        )
-        fixed_camera_front = ObservationTermCfg(
-            func=mdp.camera_rgb, params={"camera_cfg": SceneEntityCfg(name="fixed_camera_front")}
+        fixed_camera_above = ObservationTermCfg(
+            func=mdp.camera_rgb, params={"camera_cfg": SceneEntityCfg(name="fixed_camera_above")}
         )
 
         def __post_init__(self):
@@ -555,7 +519,7 @@ class VisualObservationsCfg:
             func=mdp.object_position_in_robot_root_frame,
             params={
                 "robot_cfg": SceneEntityCfg("robot"),
-                "object_cfg": SceneEntityCfg("part_a"),
+                "object_cfg": SceneEntityCfg("part_g"),
             },
         )
 
@@ -568,51 +532,39 @@ class VisualObservationsCfg:
 
 
 @configclass
-class EventsCfg:
+class EventsCfg(ConfigBase):
     """This class decides what should happen att environment reset."""
 
     reset_cube_position = EventTermCfg(
         func=mdp.reset_asset_state_uniform,
         mode="reset",
         params={
-            "asset_cfg": SceneEntityCfg("part_a"),
+            "asset_cfg": SceneEntityCfg("part_g"),
             "position_range": {
-                "x": (0.4, 0.6),
-                "y": (-0.45, -0.05),
-                "z": (0.055, 0.055),
+                "x": tuple(
+                    WaraChallengeSceneCfg().box_table_left.init_state.pos[0] + offset for offset in (-0.12, 0.12)
+                ),
+                "y": tuple(
+                    WaraChallengeSceneCfg().box_table_left.init_state.pos[1] + offset for offset in (-0.06, 0.06)
+                ),
+                "z": (WaraChallengeSceneCfg().part_g.init_state.pos[2],) * 2,
             },
         },
     )
 
-    randomize_finger_aluminium_friction = EventTermCfg(
-        func=mdp.randomize_contact_material_parameters,
-        mode="reset",
-        params={
-            "low": ContactMaterialParametersCfg(friction_coefficient=0.4),
-            "high": ContactMaterialParametersCfg(friction_coefficient=0.7),
-            "cm_cfg": SceneEntityCfg("finger_aluminium_cm"),
-        },
-    )
-
-    randomize_part_a_mass = EventTermCfg(
+    randomize_part_g_mass = EventTermCfg(
         func=mdp.randomize_rigid_body_mass,
         mode="reset",
-        params={"asset_cfg": SceneEntityCfg("part_a"), "mass_range": (0.001, 0.05)},
-    )
-
-    randomize_part_b_collection_mass = EventTermCfg(
-        func=mdp.randomize_rigid_body_mass,
-        mode="reset",
-        params={"asset_cfg": SceneEntityCfg("part_b_collection"), "mass_range": (0.05, 0.2)},
+        params={"asset_cfg": SceneEntityCfg("part_g"), "mass_range": (0.8, 1.2)},
     )
 
 
 @configclass
-class TerminationsCfg:
+class TerminationsCfg(ConfigBase):
     object_dropping = TerminationTermCfg(
         func=mdp.object_dropping,
         time_out=False,
-        params={"minimum_height": -0.05, "object_cfg": SceneEntityCfg("part_a")},
+        params={"minimum_height": -0.05, "object_cfg": SceneEntityCfg("part_g")},
     )
 
     max_steps = TerminationTermCfg(
@@ -623,15 +575,15 @@ class TerminationsCfg:
 
 
 @configclass
-class GoFaActionCfg:
+class GoFaActionCfg(ConfigBase):
     arm_action: ActionTermCfg = MISSING
     gripper_action: BinaryJointPositionActionCfg = MISSING
 
 
 @configclass
-class LiftCommandsCfg:
+class LiftCommandsCfg(ConfigBase):
     object_goal: UniformPositionCommandCfg = UniformPositionCommandCfg(
-        frame_name=GOFA_12_SCHUNK_EGU_60_CFG.plx_cfg.get_full_name(GOFA_12_SCHUNK_EGU_60_CFG.ee_frame_name),
+        frame_name=GOFA_12_WARA_SCHUNK_EGU_60_CFG.plx_cfg.get_full_name(GOFA_12_WARA_SCHUNK_EGU_60_CFG.ee_frame_name),
         resampling_time_range=(5.0, 5.0),
         debug_vis=True,
         reached_threshold=0.04,
@@ -644,21 +596,21 @@ class LiftCommandsCfg:
 
 
 @configclass
-class RewardsCfg:
+class RewardsCfg(ConfigBase):
     reaching_object = RewardTermCfg(
         func=mdp.object_ee_distance,
         weight=1.0,
         params={
             "std": 0.1,
             "robot_cfg": SceneEntityCfg("robot"),
-            "object_cfg": SceneEntityCfg("part_a"),
+            "object_cfg": SceneEntityCfg("part_g"),
         },
     )
 
     lifting_object = RewardTermCfg(
         func=mdp.object_is_lifted,
         weight=15.0,
-        params={"minimal_height": 0.04, "object_cfg": SceneEntityCfg("part_a")},
+        params={"minimal_height": 0.04, "object_cfg": SceneEntityCfg("part_g")},
     )
 
     tracking_goal_coarse = RewardTermCfg(
@@ -668,7 +620,7 @@ class RewardsCfg:
             "std": 0.3,
             "minimal_height": 0.04,
             "command_name": "object_goal",
-            "object_cfg": SceneEntityCfg("part_a"),
+            "object_cfg": SceneEntityCfg("part_g"),
         },
     )
 
@@ -679,7 +631,7 @@ class RewardsCfg:
             "std": 0.05,
             "minimal_height": 0.04,
             "command_name": "object_goal",
-            "object_cfg": SceneEntityCfg("part_a"),
+            "object_cfg": SceneEntityCfg("part_g"),
         },
     )
 
@@ -696,7 +648,7 @@ class RewardsCfg:
 
 
 @configclass
-class LiftCurriculumCfg:
+class LiftCurriculumCfg(ConfigBase):
     action_rate_weight = CurriculumTermCfg(
         func=mdp.modify_reward_weight,
         params={

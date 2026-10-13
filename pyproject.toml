@@ -1,6 +1,6 @@
 [project]
 name = "agxcave"
-version = "0.1.23"
+version = "0.1.25"
 description = "AGX-based simulation tools for the XsCave project"
 authors = [
     { name = "Karam Daaboul", email = "daaboul@fzi.de" },
@@ -98,6 +98,9 @@ include = ["agxcave*"]
 "share/agxcave/pretrained/agxcave/Lift-Cube-Franka-v0/sb3" = [
     "pretrained/agxcave/Lift-Cube-Franka-v0/sb3/final_model.zip",
     "pretrained/agxcave/Lift-Cube-Franka-v0/sb3/vec_normalize.pkl",
+]
+"share/agxcave/pretrained/agxcave/UnitreeH1-Locomotion-v0/sb3" = [
+    "pretrained/agxcave/UnitreeH1-Locomotion-v0/sb3/final_model.zip",
 ]
 
 [build-system]

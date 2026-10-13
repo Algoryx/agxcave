@@ -24,7 +24,7 @@ from agxcave.agxenvs.scene.materials.contact_material_cfg import (
     FrictionModelCfg,
 )
 from agxcave.agxenvs.sim import SimulationCfg
-from agxcave.agxenvs.utils.configclass import MISSING, configclass
+from agxcave.agxenvs.utils.configclass import ConfigBase, MISSING, configclass
 from agxcave.agxenvs.assets.rigid_body_cfg import BoxRigidBodyCfg
 from agxcave.agxtasks.manipulation.lift import mdp
 
@@ -78,13 +78,13 @@ class ObjectTableSceneCfg(InteractiveSceneCfg):
 
 
 @configclass
-class LiftActionCfg:
+class LiftActionCfg(ConfigBase):
     arm_action: JointPositionActionCfg | TaskSpacePositionActionCfg | TaskSpacePoseActionCfg = MISSING
     gripper_action: BinaryJointPositionActionCfg = MISSING
 
 
 @configclass
-class LiftObservationsCfg:
+class LiftObservationsCfg(ConfigBase):
     @configclass
     class PolicyCfg(ObservationGroupCfg):
         joint_pos = ObservationTermCfg(
@@ -118,7 +118,7 @@ class LiftObservationsCfg:
 
 
 @configclass
-class LiftCommandsCfg:
+class LiftCommandsCfg(ConfigBase):
     object_goal: UniformPositionCommandCfg = UniformPositionCommandCfg(
         frame_name=MISSING,
         resampling_time_range=(5.0, 5.0),
@@ -133,7 +133,7 @@ class LiftCommandsCfg:
 
 
 @configclass
-class LiftRewardsCfg:
+class LiftRewardsCfg(ConfigBase):
     reaching_object = RewardTermCfg(
         func=mdp.object_ee_distance,
         weight=1.0,
@@ -185,7 +185,7 @@ class LiftRewardsCfg:
 
 
 @configclass
-class LiftCurriculumCfg:
+class LiftCurriculumCfg(ConfigBase):
     action_rate_weight = CurriculumTermCfg(
         func=mdp.modify_reward_weight,
         params={
@@ -206,7 +206,7 @@ class LiftCurriculumCfg:
 
 
 @configclass
-class LiftTerminationsCfg:
+class LiftTerminationsCfg(ConfigBase):
     object_dropping = TerminationTermCfg(
         func=mdp.object_dropping,
         time_out=False,
@@ -221,7 +221,7 @@ class LiftTerminationsCfg:
 
 
 @configclass
-class LiftEventsCfg:
+class LiftEventsCfg(ConfigBase):
     reset_cube_position = EventTermCfg(
         func=mdp.reset_asset_state_uniform,
         mode="reset",

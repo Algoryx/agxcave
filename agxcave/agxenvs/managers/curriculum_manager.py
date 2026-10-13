@@ -4,7 +4,7 @@
 from __future__ import annotations
 
 from typing import TYPE_CHECKING
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from prettytable import PrettyTable
 import torch
 
@@ -80,6 +80,9 @@ class CurriculumManager(ManagerBase):
     def active_terms(self) -> list[str]:
         """Name of active curriculum terms."""
         return self._term_names
+
+    def get_term(self, name: str) -> Callable[..., float | dict[str, float] | None] | type[ManagerTermBase]:
+        return self._term_cfgs[self._term_names.index(name)].func
 
     """
     Operations.

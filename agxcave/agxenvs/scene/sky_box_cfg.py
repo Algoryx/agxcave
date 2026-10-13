@@ -1,13 +1,13 @@
 from pathlib import Path
 from typing import Literal
 
-from agxcave.agxenvs.utils.configclass import configclass, MISSING
+from agxcave.agxenvs.utils.configclass import ConfigBase, configclass, MISSING
 
 from .sky_box import SkyBox
 
 
 @configclass
-class SkyBoxCfg:
+class SkyBoxCfg(ConfigBase):
     """Cube map skybox using 6 images of type .png or .dds.
 
     NOTE: Ensure camera far clipping plane is large enough to see skybox.

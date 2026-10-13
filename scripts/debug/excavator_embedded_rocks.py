@@ -46,10 +46,10 @@ def build_scene():
     args = parse_args()
 
     # load the excavator
-    komatsu_cfg = KomatsuExcavatorCfg(
-        use_kinematic_mapping=args.model == "PrismaticVelocityExcavator",
-    )
+    komatsu_cfg = KomatsuExcavatorCfg()
     komatsu_cfg.plx_cfg.model_name = args.model
+    if args.model != "PrismaticVelocityExcavator":
+        komatsu_cfg.joint_mappings = {}
 
     @configclass
     class SceneCfg(InteractiveSceneCfg):

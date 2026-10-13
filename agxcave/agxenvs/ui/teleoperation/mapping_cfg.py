@@ -2,13 +2,13 @@ from __future__ import annotations
 
 from typing import Literal
 
-from agxcave.agxenvs.utils.configclass import MISSING, configclass
+from agxcave.agxenvs.utils.configclass import ConfigBase, MISSING, configclass
 
 from .mapping import ActionMapping, Mapping, PoseActionMapping, PositionActionMapping, ScaleModifierMapping
 
 
 @configclass
-class MappingCfg:
+class MappingCfg(ConfigBase):
     """Base configuration for mapping device inputs.
 
     A mapping is bound to one or more inputs on a device and is used to, e.g.,

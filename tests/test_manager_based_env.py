@@ -57,19 +57,15 @@ def test_manager_based_env_close_continues_close_callchain():
     assert calls == ["viewer.close", "scene.close", "sim_ctx.close"]
 
 
-def test_viewer_close_propagates_to_follow_viewer():
-    calls: list[str] = []
-
-    class FollowViewer:
-        def close(self):
-            calls.append("follow_viewer.close")
-
+def test_viewer_close_releases_orbit_target_references():
     viewer = Viewer.__new__(Viewer)
-    viewer._follow_viewer = FollowViewer()
+    viewer._orbit_marker = object()
+    viewer._orbit_marker_node = object()
 
     Viewer.close(viewer)
 
-    assert calls == ["follow_viewer.close"]
+    assert viewer._orbit_marker is None
+    assert viewer._orbit_marker_node is None
 
 
 def test_manager_based_env_reset_relaxes_after_events_before_initial_compute():

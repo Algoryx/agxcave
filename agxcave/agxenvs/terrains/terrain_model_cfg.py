@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 from typing import Literal
-from agxcave.agxenvs.utils.configclass import MISSING, configclass
+from agxcave.agxenvs.utils.configclass import ConfigBase, MISSING, configclass
 from .heightfield_recipes_cfg import FlatCfg
 from .heightfield_source_cfg import HeightfieldGeneratorCfg, HeightfieldSourceCfg
 from .terrain_model import DeformableTerrain, RigidTerrain
@@ -23,7 +23,7 @@ TerrainMaterialLib = Literal[
 
 
 @configclass
-class TerrainBaseCfg:
+class TerrainBaseCfg(ConfigBase):
     class_type: type = MISSING
     name: str = "TerrainGeometry"  # Need to be exactly TerrainGeometry for SimulationView
     num_elements_x: int = 300
@@ -70,10 +70,14 @@ class RigidTerrainCfg(TerrainBaseCfg):
     class_type: type = RigidTerrain
     material_name: str = "RigidTerrainMaterial"
     color: tuple[float, float, float] = (0.45, 0.55, 0.42)
+    texture: str | None = None
+    """Diffuse image path, resolved using AGX's resource search paths when relative."""
+    texture_scale: tuple[float, float] = (1.0, 1.0)
+    """Multipliers for the visual's U/V texture coordinates; textures repeat."""
 
 
 @configclass
-class TerrainBulkPropertiesCfg:
+class TerrainBulkPropertiesCfg(ConfigBase):
     # the bulk cohesion (Pa) of the bulk material.
     cohesion: float | None = None
     # the delta repose angle.

@@ -1,7 +1,7 @@
 # Karam Daaboul | daaboul@fzi.de
 # Viktor Wiberg | viktor.wiberg@algoryx.com
 
-from agxcave.agxenvs.utils.configclass import configclass
+from agxcave.agxenvs.utils.configclass import ConfigBase, configclass
 from agxcave.agxenvs import ManagerBasedEnvCfg
 from agxcave.agxenvs.managers import RewardTermCfg
 from agxcave.agxenvs.managers import EventTermCfg
@@ -70,7 +70,7 @@ class SceneCfg(InteractiveSceneCfg):
 
 
 @configclass
-class ActionCfg:
+class ActionCfg(ConfigBase):
     joint_actions = ExcavatorJointVelocityActionCfg(
         asset_name="robot",
         joint_names=(
@@ -96,7 +96,7 @@ class ActionCfg:
 
 
 @configclass
-class ObservationsCfg:
+class ObservationsCfg(ConfigBase):
     @configclass
     class RockPolicyCfg(ObservationGroupCfg):
         joint_positions = ObservationTermCfg(
@@ -169,7 +169,7 @@ class ObservationsCfg:
 
 
 @configclass
-class TerminationsCfg:
+class TerminationsCfg(ConfigBase):
     # an externally-defined timeout (e.g. after 100 steps)
     max_steps = TerminationTermCfg(
         func=mdp.time_out,
@@ -197,7 +197,7 @@ class TerminationsCfg:
 
 
 @configclass
-class EventsCfg:
+class EventsCfg(ConfigBase):
     randomize_attachment = EventTermCfg(
         func=mdp.reset_joints_from_range,
         mode="reset",
@@ -242,7 +242,7 @@ class EventsCfg:
 
 
 @configclass
-class RockRewardsCfg:
+class RockRewardsCfg(ConfigBase):
     rock_reach = RewardTermCfg(
         func=mdp.rock_reach_reward,
         # Increase the overall importance of the main task
@@ -313,7 +313,7 @@ class RockRewardsCfg:
 
 
 @configclass
-class RockCurriculumCfg:
+class RockCurriculumCfg(ConfigBase):
     smooth_movement_weight = CurriculumTermCfg(
         func=mdp.modify_reward_weight,
         params={

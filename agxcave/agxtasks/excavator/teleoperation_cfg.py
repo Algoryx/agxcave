@@ -1,11 +1,11 @@
 from agxcave.agxenvs import ManagerBasedEnvCfg
 from agxcave.agxenvs.ui.teleoperation import Button, JoystickControlCfg, Key, KeyboardControlCfg, ThumbstickAxis
-from agxcave.agxenvs.utils.configclass import configclass
+from agxcave.agxenvs.utils.configclass import ConfigBase, configclass
 from agxcave.agxenvs.utils.teleoperation_utils import add_teleoperation_to_env_cfg
 
 
 @configclass
-class KeyboardTeleoperationCfg:
+class KeyboardTeleoperationCfg(ConfigBase):
     keyboard_control = KeyboardControlCfg(
         action_mappings={
             "boom_left_hinge_joint": KeyboardControlCfg.ScalarActionMappingCfg(
@@ -55,7 +55,7 @@ class KeyboardTeleoperationCfg:
 
 
 @configclass
-class JoystickTeleoperationCfg:
+class JoystickTeleoperationCfg(ConfigBase):
     joystick_control = JoystickControlCfg(
         action_mappings={
             "boom_left_hinge_joint": JoystickControlCfg.ScalarActionThumbstickMappingCfg(

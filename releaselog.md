@@ -1,10 +1,27 @@
 # Releases
-0.1.24-SNAPSHOT:
+0.1.25 (2026-10-09):
+  - Add Locomotion task for Unitree H1, including pretrained policy for play.
+  - Add optional repeating diffuse textures to rigid terrain and enable the AGX grid texture for H1 locomotion.
+  - Fix blank SB3 playback windows after headless training by enabling rendering before creating the environment and viewer camera.
+  - Add `--headless` and `--render-interval` to `agxcave play sb3` for evaluation without graphics or with offscreen rendering and video capture. Finalize video capture before closing the environment to avoid a shutdown crash.
+  - Update WARA scene to reflect real setup
+    - Refactor Schunk EGU-60 gripper asset to more easily swap fingers and add a WARA finger variant
+    - Attach WARA wrist camera on mount comprised only of visuals and keep only one fixed camera placed above the table looking down
+    - Replace the table and rack with updated models and add screens partially surrounding the scene
+    - Swapped model and modified positions of the boxes on the table to match the real scene
+  - Migrate OpenPLX articulated-asset signal I/O to `PyControlInterface` and remove legacy signal queues.
+  - Add typed `ConfigBase` helpers for copying, replacement, dictionary conversion, and validation. Copies and replacements preserve their concrete subclass type for Pyright.
+
+0.1.24 (2026-10-07):
+  - Fix the Unitree G1 body-only and articulated-hand OpenPLX models to initialize their floating pelvis root deterministically.
+  - Add configurable viewer camera modes: `auto`, `free`, and interactive `orbit`. Body- and observer-based views default to orbit behavior in `auto` mode, while `free` allows an initially body/observer-relative camera without following it.
+  - Add example policies under pretrained, first out is Lift-Cube-Franka-v0, see getting_started.
   - Add reproducible SB3 policy playback from explicit model paths, restoring saved environment, agent, and normalization state alongside pretrained policies.
     - Breaking changes
        - agxcave play command requires {sb3|lerobot} parameter
        - agxcave play sb3 now requires explicit path to trained model instead of timestamp.
   - Fix relative task-space position and pose actions to resolve their target once per policy action and hold it through all inner physics steps. Each new delta references the latest measured pose; it is no longer reapplied during decimation. Absolute position actions also hold the orientation measured at action arrival.
+  - Add joint-space command mappings: articulations can now map commanded joints to actuator joints. The Komatsu excavator's hinge-to-cylinder polynomial mapping now uses this mechanism.
 
 0.1.23 (2026-09-30):
   - Updated to use AGX 2.42.3.0 with OpenPLX 0.30.3

@@ -1,12 +1,12 @@
-from agxcave.agxenvs.utils.configclass import MISSING, configclass
+from agxcave.agxenvs.utils.configclass import ConfigBase, MISSING, configclass
 
 from .kinematic_chain import KinematicChain
 
 
 @configclass
-class KinematicChainCfg:
+class KinematicChainCfg(ConfigBase):
     @configclass
-    class OffsetCfg:
+    class OffsetCfg(ConfigBase):
         """The offset pose from end-effector frame to the tool-tip.
 
         On many robots, end-effector or tool-tip frames are fictitious without a corresponding rigid body.

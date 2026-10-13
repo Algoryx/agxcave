@@ -3,7 +3,11 @@ from pathlib import Path
 
 from agxcave.agxenvs import ManagerBasedEnvCfg
 from agxcave.agxenvs.assets import ArticulationCfg, OpenPlxRigidBodyCfg
-from agxcave.agxenvs.assets.GoFa.gofa import GOFA_12_SCHUNK_EGU_60_CFG, GOFA_ARM_JOINTS, GOFA_DEFAULT_JOINT_POSITIONS
+from agxcave.agxenvs.assets.GoFa.gofa import (
+    GOFA_12_WARA_SCHUNK_EGU_60_CFG,
+    GOFA_ARM_JOINTS,
+    GOFA_DEFAULT_JOINT_POSITIONS,
+)
 from agxcave.agxenvs.assets.openplx_load_cfg import OpenPLXLoadCfg
 from agxcave.agxenvs.assets.rigid_body_cfg import BoxRigidBodyCfg
 from agxcave.agxenvs.common import ViewerCfg
@@ -34,7 +38,7 @@ from agxcave.agxenvs.scene.scene_decorator_cfg import SceneDecoratorCfg
 from agxcave.agxenvs.scene.sky_box_cfg import SkyBoxCfg
 from agxcave.agxenvs.sensors import CameraSensorCfg
 from agxcave.agxenvs.sim import SimulationCfg
-from agxcave.agxenvs.utils.configclass import MISSING, configclass
+from agxcave.agxenvs.utils.configclass import ConfigBase, MISSING, configclass
 from agxcave.agxtasks.manipulation.lift import mdp
 
 GRIPPER_CM_PARAMS = ContactMaterialParametersCfg(
@@ -59,7 +63,7 @@ D405_CAMERA_VERTICAL_FOV = 58.0
 @configclass
 class LiftPartSceneCfg(InteractiveSceneCfg):
     # ----- Assets ------
-    robot: ArticulationCfg = GOFA_12_SCHUNK_EGU_60_CFG
+    robot: ArticulationCfg = GOFA_12_WARA_SCHUNK_EGU_60_CFG
 
     table = BoxRigidBodyCfg(
         name="table",
@@ -109,7 +113,9 @@ class LiftPartSceneCfg(InteractiveSceneCfg):
     # ----- Cameras (aspect ratio, and FOV based on SICK PLB-521/522 and RealSense D405) ------
     fixed_camera_behind = CameraSensorCfg(
         origin_type="body",
-        origin_name=GOFA_12_SCHUNK_EGU_60_CFG.plx_cfg.get_full_name(GOFA_12_SCHUNK_EGU_60_CFG.reference_body_name),
+        origin_name=GOFA_12_WARA_SCHUNK_EGU_60_CFG.plx_cfg.get_full_name(
+            GOFA_12_WARA_SCHUNK_EGU_60_CFG.reference_body_name
+        ),
         show_in_viewer=False,
         width=SICK_CAMERA_RESOLUTION[0],
         height=SICK_CAMERA_RESOLUTION[1],
@@ -124,7 +130,9 @@ class LiftPartSceneCfg(InteractiveSceneCfg):
 
     fixed_camera_front = CameraSensorCfg(
         origin_type="body",
-        origin_name=GOFA_12_SCHUNK_EGU_60_CFG.plx_cfg.get_full_name(GOFA_12_SCHUNK_EGU_60_CFG.reference_body_name),
+        origin_name=GOFA_12_WARA_SCHUNK_EGU_60_CFG.plx_cfg.get_full_name(
+            GOFA_12_WARA_SCHUNK_EGU_60_CFG.reference_body_name
+        ),
         show_in_viewer=False,
         width=SICK_CAMERA_RESOLUTION[0],
         height=SICK_CAMERA_RESOLUTION[1],
@@ -137,10 +145,9 @@ class LiftPartSceneCfg(InteractiveSceneCfg):
         up=(0.0272, 0.0164, 0.9995),
     )
 
-    assert GOFA_12_SCHUNK_EGU_60_CFG.ee_frame_name is not None
     wrist_mounted_camera = CameraSensorCfg(
         origin_type="observer",
-        origin_name=GOFA_12_SCHUNK_EGU_60_CFG.plx_cfg.get_full_name(GOFA_12_SCHUNK_EGU_60_CFG.ee_frame_name),
+        origin_name=GOFA_12_WARA_SCHUNK_EGU_60_CFG.plx_cfg.get_full_name("tool.gripper_house.wrist_camera_frame"),
         show_in_viewer=True,
         width=D405_CAMERA_RESOLUTION[0],
         height=D405_CAMERA_RESOLUTION[1],
@@ -149,8 +156,8 @@ class LiftPartSceneCfg(InteractiveSceneCfg):
         far=600.0,
         depth_camera=False,
         eye_relative=(0.0, 0.0, 0.0),
-        center_relative=(0.0, 0.0, -1.0),
-        up=(0.0, 1.0, 0.0),
+        center_relative=(0.0, 0.0, 1.0),
+        up=(0.0, -1.0, 0.0),
     )
 
     # ---- Visuals ----
@@ -173,7 +180,7 @@ class LiftPartSceneCfg(InteractiveSceneCfg):
 
 
 @configclass
-class ObservationsCfg:
+class ObservationsCfg(ConfigBase):
     @configclass
     class CameraCfg(ObservationGroupCfg):
         """Camera observations from both ee-mounted and stationary cameras."""
@@ -229,7 +236,7 @@ class ObservationsCfg:
 
 
 @configclass
-class PolicyObservationsCfg:
+class PolicyObservationsCfg(ConfigBase):
     @configclass
     class PolicyCfg(ObservationGroupCfg):
         joint_pos = ObservationTermCfg(
@@ -270,7 +277,7 @@ class PolicyObservationsCfg:
 
 
 @configclass
-class EventsCfg:
+class EventsCfg(ConfigBase):
     """This class decides what should happen att environment reset."""
 
     reset_cube_position = EventTermCfg(
@@ -289,7 +296,7 @@ class EventsCfg:
 
 
 @configclass
-class TerminationsCfg:
+class TerminationsCfg(ConfigBase):
     object_dropping = TerminationTermCfg(
         func=mdp.object_dropping,
         time_out=False,
@@ -304,15 +311,15 @@ class TerminationsCfg:
 
 
 @configclass
-class GoFaActionCfg:
+class GoFaActionCfg(ConfigBase):
     arm_action: ActionTermCfg = MISSING
     gripper_action: BinaryJointPositionActionCfg = MISSING
 
 
 @configclass
-class LiftCommandsCfg:
+class LiftCommandsCfg(ConfigBase):
     object_goal: UniformPositionCommandCfg = UniformPositionCommandCfg(
-        frame_name=GOFA_12_SCHUNK_EGU_60_CFG.plx_cfg.get_full_name(GOFA_12_SCHUNK_EGU_60_CFG.ee_frame_name),
+        frame_name=GOFA_12_WARA_SCHUNK_EGU_60_CFG.plx_cfg.get_full_name(GOFA_12_WARA_SCHUNK_EGU_60_CFG.ee_frame_name),
         resampling_time_range=(5.0, 5.0),
         debug_vis=True,
         reached_threshold=0.04,
@@ -325,7 +332,7 @@ class LiftCommandsCfg:
 
 
 @configclass
-class RewardsCfg:
+class RewardsCfg(ConfigBase):
     reaching_object = RewardTermCfg(
         func=mdp.object_ee_distance,
         weight=1.0,
@@ -377,7 +384,7 @@ class RewardsCfg:
 
 
 @configclass
-class LiftCurriculumCfg:
+class LiftCurriculumCfg(ConfigBase):
     action_rate_weight = CurriculumTermCfg(
         func=mdp.modify_reward_weight,
         params={

@@ -15,7 +15,7 @@ from agxcave.agxenvs.managers import (
 from agxcave.agxenvs.mdp import UniformPositionCommandCfg
 from agxcave.agxenvs.scene import InteractiveSceneCfg
 from agxcave.agxenvs.sim import SimulationCfg
-from agxcave.agxenvs.utils.configclass import configclass
+from agxcave.agxenvs.utils.configclass import ConfigBase, configclass
 from . import mdp
 
 
@@ -28,7 +28,7 @@ class SceneCfg(InteractiveSceneCfg):
 
 
 @configclass
-class ActionCfg:
+class ActionCfg(ConfigBase):
     """Robot or tool actions available to the policy."""
 
     # TODO: define task actions.
@@ -36,7 +36,7 @@ class ActionCfg:
 
 
 @configclass
-class CommandsCfg:
+class CommandsCfg(ConfigBase):
     """High-level task commands and goals."""
 
     # TODO: define commands.
@@ -44,7 +44,7 @@ class CommandsCfg:
 
 
 @configclass
-class ObservationCfg:
+class ObservationCfg(ConfigBase):
     """Policy and critic observations."""
 
     # TODO: define observations (and remove dummy code).
@@ -58,7 +58,7 @@ class ObservationCfg:
 
 
 @configclass
-class RewardCfg:
+class RewardCfg(ConfigBase):
     """Reward terms."""
 
     # TODO: define rewards.
@@ -66,7 +66,7 @@ class RewardCfg:
 
 
 @configclass
-class TerminationCfg:
+class TerminationCfg(ConfigBase):
     """Episode termination terms."""
 
     # TODO: define terminations.
@@ -74,7 +74,7 @@ class TerminationCfg:
 
 
 @configclass
-class CurriculumCfg:
+class CurriculumCfg(ConfigBase):
     """Progressive task difficulty and reward schedules."""
 
     # TODO: define curriculum.

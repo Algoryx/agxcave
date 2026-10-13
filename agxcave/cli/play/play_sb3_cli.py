@@ -237,15 +237,26 @@ def _run_play(env_cfg, agent_cfg, args_cli):
     agent_cfg = _load_play_agent_cfg(checkpoint_path, agent_cfg, args_cli.task)
     env_cfg, agent_cfg = _apply_play_hydra_overrides(env_cfg, agent_cfg, args_cli.hydra_overrides)
 
-    # override env_cfg to always create a window and use reasonable render_interval.
-    env_cfg.sim.headless = False
+    if args_cli.headless and args_cli.command_device is not None:
+        raise ValueError("--command-device requires a visible window; omit --headless.")
+    if args_cli.render_interval == 0 and (not args_cli.headless or args_cli.video):
+        raise ValueError("--render-interval 0 requires --headless and cannot be combined with --video.")
+
+    env_cfg.sim.headless = args_cli.headless
+    if args_cli.render_interval is not None:
+        env_cfg.sim.render_interval = args_cli.render_interval
+    # Saved headless training runs may disable draws. Visible playback and video
+    # need scheduled rendering to initialize the camera and show frames.
+    if not env_cfg.sim.headless or args_cli.video:
+        env_cfg.sim.render_interval = max(1, env_cfg.sim.render_interval)
 
     command_device_cfg = None
     command_cfg = None
     if args_cli.command_device is not None:
         command_device_cfg = _load_command_device_cfg(args_cli.task)
         command_cfg = command_device_cfg.keyboard_command_control
-        env_cfg.sim.render_interval = 1
+        if args_cli.render_interval is None:
+            env_cfg.sim.render_interval = 1
         env_cfg.scene.scene_decorator.font_size = 0.014
         _print_command_bindings(command_cfg)
 
@@ -273,10 +284,11 @@ def _run_play(env_cfg, agent_cfg, args_cli):
     base_env = gym.make(args_cli.task, cfg=env_cfg, agx_args=agx_args)
     policy_env = base_env
     if command_cfg is not None:
-        command_device_cfg.setup_viewer(base_env)
         policy_env = KeyboardCommandControlWrapper(policy_env, command_cfg)
 
-    wrapped_env = KeyBoardListenerWrapper(EpisodeStatsWrapper(policy_env))
+    wrapped_env = EpisodeStatsWrapper(policy_env)
+    if not args_cli.headless:
+        wrapped_env = KeyBoardListenerWrapper(wrapped_env)
     real_time = realtime_from_args(args_cli)
     wrapped_env = optional_realtime_wrapper(wrapped_env, real_time=real_time)
     env = DummyVecEnv([lambda: wrapped_env])
@@ -334,6 +346,12 @@ def _run_play(env_cfg, agent_cfg, args_cli):
         print(f"Min/Max reward: {min(episode_rewards):.3f}/{max(episode_rewards):.3f}")
     print(f"Mean length: {mean_length:.1f} steps")
     if args_cli.video and video_path:
+        # Finish capture and encoding while AGX state is still alive. Otherwise
+        # env.close() can release simulation resources before the native capture
+        # worker finishes cleanup. Leaving this to process shutdown causes a
+        # segmentation fault during headless video playback, even if the
+        # episode has completed and the video file has been written.
+        base_env.get_wrapper_attr("app").getVideoServerCapture().stopProcess()
         print(f"Video saved to: {video_path}.mp4")
     print("=" * 50)
 
