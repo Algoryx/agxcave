@@ -6,6 +6,7 @@ from agxcave.agxenvs.utils.configclass import MISSING, configclass
 from . import binary_joint_actions, joint_actions, task_space_actions, vehicle_actions
 from .ik_methods_cfg import (
     BaseIKMethodCfg,
+    HybridVelocityIKMethodCfg,
     DifferentialIKMethodCfg,
     PositionDifferentialIKMethodCfg,
     PositionIKMethodCfg,
@@ -99,10 +100,13 @@ class TaskSpacePoseActionCfg(TaskSpaceActionCfg):
     method: PositionIKMethodCfg | PositionDifferentialIKMethodCfg = PositionDifferentialIKMethodCfg()
 
     def __post_init__(self) -> None:
-        if isinstance(self.method, DifferentialIKMethodCfg) and self.method.ignore_rotation:
+        if isinstance(self.method, DifferentialIKMethodCfg) and set(self.method.task_space_components) != {
+            "linear",
+            "angular",
+        }:
             raise ValueError(
                 "TaskSpacePoseActionCfg does not support a differential IK method with "
-                "ignore_rotation=True because pose actions command rotation."
+                "task_space_components other than ('linear', 'angular') because pose actions command rotation."
             )
 
 
@@ -115,7 +119,7 @@ class TaskSpaceLinearVelocityActionCfg(TaskSpaceActionCfg):
 
     class_type: type[ActionTerm] = task_space_actions.TaskSpaceLinearVelocityAction
     command_type = "linear_velocity"
-    method: VelocityDifferentialIKMethodCfg = VelocityDifferentialIKMethodCfg()
+    method: VelocityDifferentialIKMethodCfg = VelocityDifferentialIKMethodCfg(task_space_components=("linear",))
 
     def __post_init__(self):
         if self.use_relative_targets:
@@ -135,10 +139,10 @@ class TaskSpaceTwistActionCfg(TaskSpaceActionCfg):
     def __post_init__(self):
         if self.use_relative_targets:
             raise NotImplementedError("relative_targets is not supported for TaskSpaceTwistActionCfg.")
-        if self.method.ignore_rotation:
+        if set(self.method.task_space_components) != {"linear", "angular"}:
             raise ValueError(
                 "TaskSpaceTwistActionCfg does not support a differential IK method with "
-                "ignore_rotation=True because twist actions command angular velocity."
+                "task_space_components other than ('linear', 'angular') because twist actions command angular velocity."
             )
 
 
@@ -152,34 +156,35 @@ class CylindricalTaskSpaceActionCfg(TaskSpaceActionCfg):
 
     class_type: type[ActionTerm] = task_space_actions.CylindricalTaskSpaceAction
     command_type = "cylindrical_position"
+    cylindrical_origin_joint_name: str = MISSING
+    """Joint whose first attachment defines the center of the cylindrical coordinates."""
     method: PositionDifferentialIKMethodCfg = PositionDifferentialIKMethodCfg(
-        ignore_rotation=True,
+        task_space_components=("linear",),
     )
 
     def __post_init__(self):
-        if not self.method.ignore_rotation:
-            raise NotImplementedError(
-                "CylindricalTaskSpaceActionCfg does not support a differential IK method with ignore_rotation=False."
-            )
+        if self.method.task_space_components != ("linear",):
+            raise NotImplementedError("CylindricalTaskSpaceActionCfg supports only task_space_components=('linear',).")
 
 
 @configclass
-class CylindricalTaskSpaceVelocityActionCfg(TaskSpaceActionCfg):
+class BoomTipActionCfg(TaskSpaceActionCfg):
     """Configuration for cylindrical task-space velocity actions.
 
     Commands are ``[r_dot, theta_dot, z_dot]`` in the kinematic chain base
     frame, where ``theta_dot`` is in radians per second.
     """
 
-    class_type: type[ActionTerm] = task_space_actions.CylindricalTaskSpaceVelocityAction
+    class_type: type[ActionTerm] = task_space_actions.BoomTipAction
     command_type = "cylindrical_velocity"
-    method: VelocityDifferentialIKMethodCfg = VelocityDifferentialIKMethodCfg(ignore_rotation=True)
+    cylindrical_origin_joint_name: str = MISSING
+    """Joint whose first attachment defines the center of the cylindrical coordinates."""
+    azimuth_joint_name: str = MISSING
+    """Joint driven directly by the azimuth velocity command."""
+    method: HybridVelocityIKMethodCfg = HybridVelocityIKMethodCfg(task_space_components=("linear",))
 
     def __post_init__(self) -> None:
         if self.use_relative_targets:
-            raise NotImplementedError("relative_targets is not supported for CylindricalTaskSpaceVelocityActionCfg.")
-        if not self.method.ignore_rotation:
-            raise NotImplementedError(
-                "CylindricalTaskSpaceVelocityActionCfg does not support a differential IK method "
-                "with ignore_rotation=False."
-            )
+            raise NotImplementedError("relative_targets is not supported for BoomTipActionCfg.")
+        if self.method.task_space_components != ("linear",):
+            raise NotImplementedError("BoomTipActionCfg supports only task_space_components=('linear',).")

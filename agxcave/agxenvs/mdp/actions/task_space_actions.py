@@ -12,6 +12,8 @@ from agxcave.agxenvs.assets import Articulation
 from agxcave.agxenvs.managers.action_manager import ActionAcceptance, ActionTerm
 from agxcave.agxenvs.utils import agx_math
 
+from .ik_methods import HybridVelocityTarget
+
 if TYPE_CHECKING:
     from agxcave.agxenvs import ManagerBasedEnv
 
@@ -265,7 +267,33 @@ class TaskSpaceTwistAction(TaskSpaceAction[agx_math.AgxTwist]):
         self._asset.set_joint_velocity_target(joint_action)
 
 
-class CylindricalTaskSpaceAction(TaskSpaceAction[agx_math.AgxPose]):
+class CylindricalTaskSpaceActionBase[TargetT](TaskSpaceAction[TargetT]):
+    """Base class for cylindrical actions centered on a configured joint attachment."""
+
+    cfg: actions_cfg.CylindricalTaskSpaceActionCfg | actions_cfg.BoomTipActionCfg
+
+    def __init__(
+        self,
+        cfg: actions_cfg.CylindricalTaskSpaceActionCfg | actions_cfg.BoomTipActionCfg,
+        env: ManagerBasedEnv,
+    ) -> None:
+        super().__init__(cfg, env)
+        try:
+            origin_joint = self._asset.joint_interface.joints[cfg.cylindrical_origin_joint_name]
+        except KeyError as error:
+            raise ValueError(
+                f"Cylindrical origin joint {cfg.cylindrical_origin_joint_name!r} was not found on asset "
+                f"{cfg.asset_name!r}."
+            ) from error
+        self._cylindrical_origin_frame = origin_joint.constraints.main.getAttachment(0).getFrame()
+
+    def _cylindrical_origin_b(self) -> agx.Vec3:
+        base_frame = self._asset.get_rigid_body(self._chain.cfg.base_body).getFrame()
+        origin_w = self._cylindrical_origin_frame.getMatrix().getTranslate()
+        return base_frame.transformPointToLocal(origin_w)
+
+
+class CylindricalTaskSpaceAction(CylindricalTaskSpaceActionBase[agx_math.AgxPose]):
     """Command end-effector position as ``[r, θ, z]`` in the chain base frame.
 
     The cylindrical position is converted to Cartesian coordinates before it is
@@ -294,10 +322,11 @@ class CylindricalTaskSpaceAction(TaskSpaceAction[agx_math.AgxPose]):
     def process_actions(self, actions: torch.Tensor) -> None:
         super().process_actions(actions)
         rotation, current_position = self._chain.compute_FK_b(q=self._get_current_q())
+        origin_b = self._cylindrical_origin_b()
         target_cylindrical = agx.Vec3(*self._processed_actions.tolist())
         if self._use_relative_targets:
-            target_cylindrical = target_cylindrical + self._cartesian_to_cylindrical(current_position)
-        self._target = (agx.Quat(*rotation), self._cylindrical_to_cartesian(target_cylindrical))
+            target_cylindrical = target_cylindrical + self._cartesian_to_cylindrical(current_position - origin_b)
+        self._target = (agx.Quat(*rotation), self._cylindrical_to_cartesian(target_cylindrical) + origin_b)
 
     def apply_actions(self) -> None:
         q = self._get_current_q()
@@ -311,34 +340,41 @@ class CylindricalTaskSpaceAction(TaskSpaceAction[agx_math.AgxPose]):
         self._asset.set_joint_position_target(joint_action)
 
 
-class CylindricalTaskSpaceVelocityAction(TaskSpaceAction[agx_math.AgxTwist]):
+class BoomTipAction(CylindricalTaskSpaceActionBase[HybridVelocityTarget]):
     """Command end-effector velocity as ``[r_dot, theta_dot, z_dot]``.
 
-    The velocity is converted to Cartesian coordinates in the chain base
-    frame before differential inverse kinematics is applied. ``theta_dot`` is
-    measured in radians per second.
+    ``theta_dot`` directly commands ``azimuth_joint_name``. Radial and vertical
+    velocity are solved with the azimuth joint removed from the Jacobian.
     """
 
-    cfg: actions_cfg.CylindricalTaskSpaceVelocityActionCfg
+    cfg: actions_cfg.BoomTipActionCfg
     ACTION_DIM = 3
 
+    def __init__(self, cfg: actions_cfg.BoomTipActionCfg, env: ManagerBasedEnv) -> None:
+        self._azimuth_joint_index = 0
+        super().__init__(cfg, env)
+        try:
+            self._azimuth_joint_index = self.joint_names.index(cfg.azimuth_joint_name)
+        except ValueError as error:
+            raise ValueError(
+                f"Azimuth joint {cfg.azimuth_joint_name!r} is not controlled by chain {cfg.chain_name!r}."
+            ) from error
+        self._target = self.initial_target
+
     @property
-    def initial_target(self) -> agx_math.AgxTwist:
-        return agx.Vec3(), agx.Vec3()
+    def initial_target(self) -> HybridVelocityTarget:
+        return HybridVelocityTarget({self._azimuth_joint_index: 0.0}, (agx.Vec3(), agx.Vec3()))
 
     def process_actions(self, actions: torch.Tensor) -> None:
         super().process_actions(actions)
-        _, position = self._chain.compute_FK_b(q=self._get_current_q())
-        radius = math.hypot(position.x(), position.y())
-        theta = math.atan2(position.y(), position.x())
         radius_velocity, theta_velocity, z_velocity = self._processed_actions.tolist()
-        self._target = (
-            agx.Vec3(
-                radius_velocity * math.cos(theta) - radius * theta_velocity * math.sin(theta),
-                radius_velocity * math.sin(theta) + radius * theta_velocity * math.cos(theta),
-                z_velocity,
-            ),
-            agx.Vec3(),
+        theta = self._get_current_q()[self._azimuth_joint_index]
+        radial_and_vertical_velocity = agx.Vec3(
+            radius_velocity * math.cos(theta), radius_velocity * math.sin(theta), z_velocity
+        )
+        self._target = HybridVelocityTarget(
+            {self._azimuth_joint_index: theta_velocity},
+            (radial_and_vertical_velocity, agx.Vec3()),
         )
 
     def apply_actions(self) -> None:

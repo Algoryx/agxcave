@@ -13,6 +13,7 @@ if TYPE_CHECKING:
     from .control import MappingContext
     from .mapping_cfg import (
         MappingCfg,
+        CylindricalVelocityActionMappingCfg,
         PoseActionMappingCfg,
         PositionActionMappingCfg,
         ScaleModifierMappingCfg,
@@ -132,6 +133,35 @@ class PositionActionMapping(ActionMapping):
             target_position = current_position + mapped_position
 
         return target_position
+
+
+class CylindricalVelocityActionMapping(ActionMapping):
+    """Map scalar inputs directly to a cylindrical task-space velocity action."""
+
+    cfg: CylindricalVelocityActionMappingCfg
+
+    @override
+    def _initialize_impl(self) -> None:
+        self._action: TaskSpaceAction
+        self._r = self.cfg.r.class_type(self.cfg.r, f"{self.name}_r", self._context, self._action)
+        self._theta = self.cfg.theta.class_type(self.cfg.theta, f"{self.name}_theta", self._context, self._action)
+        self._z = self.cfg.z.class_type(self.cfg.z, f"{self.name}_z", self._context, self._action)
+
+    @override
+    def reset(self) -> None:
+        self._r.reset()
+        self._theta.reset()
+        self._z.reset()
+
+    @property
+    @override
+    def values(self) -> Sequence[float]:
+        return self._r.values[0], self._theta.values[0], self._z.values[0]
+
+    @property
+    @override
+    def info(self) -> str:
+        return f"r: {self._r.info}, theta: {self._theta.info}, z: {self._z.info}"
 
 
 class PoseActionMapping(PositionActionMapping):

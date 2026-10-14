@@ -4,6 +4,7 @@ from typing import Literal
 
 from agxcave.agxenvs.utils.configclass import MISSING, configclass
 from ..mapping_cfg import (
+    CylindricalVelocityActionMappingCfg,
     PoseActionMappingCfg,
     PositionActionMappingCfg,
     ScalarActionMappingCfg,
@@ -11,6 +12,7 @@ from ..mapping_cfg import (
 )
 from .buttons import Button
 from .mapping import (
+    JoystickCylindricalVelocityActionMapping,
     JoystickPoseMapping,
     JoystickPositionActionMapping,
     JoystickScalarActionButtonMapping,
@@ -126,6 +128,25 @@ class JoystickPositionActionMappingCfg(PositionActionMappingCfg):
             raise TypeError("Mapping for x is not a joystick scalar mapping.")
         if not isinstance(self.y, JoystickScalarActionMappingCfg):
             raise TypeError("Mapping for y is not a joystick scalar mapping.")
+        if not isinstance(self.z, JoystickScalarActionMappingCfg):
+            raise TypeError("Mapping for z is not a joystick scalar mapping.")
+
+
+@configclass
+class JoystickCylindricalVelocityActionMappingCfg(CylindricalVelocityActionMappingCfg):
+    """Map joystick inputs to cylindrical velocity ``[r_dot, theta_dot, z_dot]``."""
+
+    class_type: type[JoystickCylindricalVelocityActionMapping] = JoystickCylindricalVelocityActionMapping
+
+    r: JoystickScalarActionMappingCfg = MISSING
+    theta: JoystickScalarActionMappingCfg = MISSING
+    z: JoystickScalarActionMappingCfg = MISSING
+
+    def __post_init__(self):
+        if not isinstance(self.r, JoystickScalarActionMappingCfg):
+            raise TypeError("Mapping for r is not a joystick scalar mapping.")
+        if not isinstance(self.theta, JoystickScalarActionMappingCfg):
+            raise TypeError("Mapping for theta is not a joystick scalar mapping.")
         if not isinstance(self.z, JoystickScalarActionMappingCfg):
             raise TypeError("Mapping for z is not a joystick scalar mapping.")
 

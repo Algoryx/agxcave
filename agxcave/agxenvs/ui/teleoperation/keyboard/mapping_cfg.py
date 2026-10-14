@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from agxcave.agxenvs.utils.configclass import MISSING, configclass
 from ..mapping_cfg import (
+    CylindricalVelocityActionMappingCfg,
     PoseActionMappingCfg,
     PositionActionMappingCfg,
     ScalarActionMappingCfg,
@@ -9,6 +10,7 @@ from ..mapping_cfg import (
 )
 from .keys import Key
 from .mapping import (
+    KeyboardCylindricalVelocityActionMapping,
     KeyboardScalarActionMapping,
     KeyboardScaleModifierMapping,
 )
@@ -53,6 +55,25 @@ class KeyboardPositionActionMappingCfg(PositionActionMappingCfg):
             raise TypeError("Mapping for x is not a keyboard scalar mapping.")
         if not isinstance(self.y, KeyboardScalarActionMappingCfg):
             raise TypeError("Mapping for y is not a keyboard scalar mapping.")
+        if not isinstance(self.z, KeyboardScalarActionMappingCfg):
+            raise TypeError("Mapping for z is not a keyboard scalar mapping.")
+
+
+@configclass
+class KeyboardCylindricalVelocityActionMappingCfg(CylindricalVelocityActionMappingCfg):
+    """Map keyboard inputs to cylindrical velocity ``[r_dot, theta_dot, z_dot]``."""
+
+    class_type: type[KeyboardCylindricalVelocityActionMapping] = KeyboardCylindricalVelocityActionMapping
+
+    r: KeyboardScalarActionMappingCfg = MISSING
+    theta: KeyboardScalarActionMappingCfg = MISSING
+    z: KeyboardScalarActionMappingCfg = MISSING
+
+    def __post_init__(self):
+        if not isinstance(self.r, KeyboardScalarActionMappingCfg):
+            raise TypeError("Mapping for r is not a keyboard scalar mapping.")
+        if not isinstance(self.theta, KeyboardScalarActionMappingCfg):
+            raise TypeError("Mapping for theta is not a keyboard scalar mapping.")
         if not isinstance(self.z, KeyboardScalarActionMappingCfg):
             raise TypeError("Mapping for z is not a keyboard scalar mapping.")
 

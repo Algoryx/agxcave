@@ -21,7 +21,7 @@ from agxcave.agxenvs.managers import (
 )
 from agxcave.agxenvs.managers.scene_entity_cfg import SceneEntityCfg
 from agxcave.agxenvs.mdp.actions.actions_cfg import (
-    CylindricalTaskSpaceVelocityActionCfg,
+    BoomTipActionCfg,
     JointVelocityActionCfg,
     TaskSpaceLinearVelocityActionCfg,
 )
@@ -123,7 +123,7 @@ class TaskSpaceActionCfg:
         chain_name="crane_tip",
         action_bounds=(-1, 1),
         scale=(1, 1, 1),
-        method=VelocityDifferentialIKMethodCfg(ignore_rotation=True),
+        method=VelocityDifferentialIKMethodCfg(task_space_components=("linear",)),
     )
     gripper_actions = JointVelocityActionCfg(
         asset_name="robot",
@@ -240,9 +240,11 @@ class LogGraspingCylindricalTaskSpaceEnvCfg(LogGraspingTaskSpaceEnvCfg):
 
     def __post_init__(self):
         super().__post_init__()
-        self.actions.task_space_actions = CylindricalTaskSpaceVelocityActionCfg(
+        self.actions.task_space_actions = BoomTipActionCfg(
             asset_name="robot",
             chain_name="crane_tip",
+            cylindrical_origin_joint_name="slew_hinge_joint",
+            azimuth_joint_name="slew_hinge_joint",
             action_bounds=(-1, 1),
             scale=(1, 1, 1),
         )

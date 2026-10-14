@@ -20,16 +20,21 @@ from agxcave.agxenvs.assets.KomatsuForwarder.forwarder_895 import Forwarder895
 from agxcave.agxenvs.assets.joint_mapping_cfg import PolynomialJointMappingCfg
 from agxcave.agxenvs.managers.action_manager import ActionAcceptance
 from agxcave.agxenvs.mdp.actions.task_space_actions import (
-    CylindricalTaskSpaceVelocityAction,
+    BoomTipAction,
     TaskSpaceLinearVelocityAction,
 )
 from agxcave.agxenvs.relaxation_cfg import RelaxedBodyCfg
 from agxcave.agxenvs.sim import SimulationContext
+from agxcave.agxenvs.ui.teleoperation import Key, ThumbstickAxis
 from agxcave.agxenvs.utils.parse_cfg import parse_env_cfg
 from agxcave.agxtasks import agxcave_task_id
 from agxcave.agxtasks.forwarder.log_grasping.config.log_grasping_cfg import (
     LogGraspingCylindricalTaskSpaceEnvCfg,
     LogGraspingTaskSpaceEnvCfg,
+)
+from agxcave.agxtasks.forwarder.log_grasping.config.cylindrical_task_space_teleoperation_cfg import (
+    JoystickTeleoperationCfg,
+    KeyboardTeleoperationCfg,
 )
 
 
@@ -37,9 +42,11 @@ def test_cylindrical_task_space_env_uses_cylindrical_velocity_action():
     cfg = LogGraspingCylindricalTaskSpaceEnvCfg()
 
     action_cfg = cfg.actions.task_space_actions
-    assert action_cfg.class_type is CylindricalTaskSpaceVelocityAction
+    assert action_cfg.class_type is BoomTipAction
     assert action_cfg.chain_name == "crane_tip"
-    assert action_cfg.method.ignore_rotation
+    assert action_cfg.cylindrical_origin_joint_name == "slew_hinge_joint"
+    assert action_cfg.azimuth_joint_name == "slew_hinge_joint"
+    assert action_cfg.method.task_space_components == ("linear",)
 
 
 def test_cylindrical_task_space_env_is_registered():
@@ -48,6 +55,29 @@ def test_cylindrical_task_space_env_is_registered():
     spec = gym.spec(task_id)
 
     assert spec.kwargs["env_cfg_entry_point"].endswith("LogGraspingCylindricalTaskSpaceEnvCfg")
+    assert spec.kwargs["teleoperation_cfg_entry_point"].endswith("cylindrical_task_space_teleoperation_cfg")
+
+
+def test_cylindrical_task_space_joystick_mapping_uses_r_theta_and_z():
+    mapping = JoystickTeleoperationCfg().joystick_control.action_mappings["task_space_actions"]
+
+    assert mapping.r.axis == ThumbstickAxis.L3_X
+    assert mapping.theta.magnitude == 1.0
+    assert mapping.z.axis == ThumbstickAxis.L3_Y
+
+
+def test_cylindrical_task_space_keyboard_mapping_uses_r_theta_and_z():
+    mapping = KeyboardTeleoperationCfg().keyboard_control.action_mappings["task_space_actions"]
+
+    assert mapping.r.key_increase == Key.KEY_2
+    assert mapping.theta.key_increase == Key.KEY_4
+    assert mapping.z.key_increase == Key.KEY_6
+
+
+def test_forwarder_visualizes_rear_frame_observer(forwarder_task_env):
+    robot = cast(Forwarder895, forwarder_task_env.scene.assets["robot"])
+
+    assert robot.rear_frame_observer.getRigidBody() == robot.rear_frame
 
 
 @pytest.fixture

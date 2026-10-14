@@ -4,7 +4,14 @@ from typing import Literal
 
 from agxcave.agxenvs.utils.configclass import ConfigBase, MISSING, configclass
 
-from .mapping import ActionMapping, Mapping, PoseActionMapping, PositionActionMapping, ScaleModifierMapping
+from .mapping import (
+    ActionMapping,
+    CylindricalVelocityActionMapping,
+    Mapping,
+    PoseActionMapping,
+    PositionActionMapping,
+    ScaleModifierMapping,
+)
 
 
 @configclass
@@ -51,6 +58,17 @@ class PositionActionMappingCfg(ActionMappingCfg):
 
     x: ScalarActionMappingCfg = MISSING
     y: ScalarActionMappingCfg = MISSING
+    z: ScalarActionMappingCfg = MISSING
+
+
+@configclass
+class CylindricalVelocityActionMappingCfg(ActionMappingCfg):
+    """Map three scalar inputs to cylindrical velocity ``[r_dot, theta_dot, z_dot]``."""
+
+    class_type: type[ActionMapping] = CylindricalVelocityActionMapping
+
+    r: ScalarActionMappingCfg = MISSING
+    theta: ScalarActionMappingCfg = MISSING
     z: ScalarActionMappingCfg = MISSING
 
 

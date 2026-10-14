@@ -9,9 +9,11 @@ from agxcave.agxenvs.assets.kinematic_chain import KinematicChain
 pytest.importorskip("agx", reason="AGX Dynamics bindings are required for IK method tests.")
 
 from agxcave.agxenvs.mdp.actions.ik_methods import (
+    HybridVelocityTarget,
     PositionIKMethod,
 )
 from agxcave.agxenvs.mdp.actions.ik_methods_cfg import (
+    HybridVelocityIKMethodCfg,
     PositionDifferentialIKMethodCfg,
     VelocityDifferentialIKMethodCfg,
     PositionIKMethodCfg,
@@ -98,10 +100,22 @@ def test_differential_ik_config_rejects_negative_damping(cfg_type):
         cfg_type(damping_coefficient=-0.1)
 
 
+@pytest.mark.parametrize(
+    ("task_space_components", "message"),
+    [
+        ((), "at least one component"),
+        (("linear", "linear"), "must not contain duplicate"),
+    ],
+)
+def test_differential_ik_config_rejects_invalid_task_space_components(task_space_components, message):
+    with pytest.raises(ValueError, match=message):
+        VelocityDifferentialIKMethodCfg(task_space_components=task_space_components)
+
+
 @pytest.mark.parametrize("solver", ["pseudoinverse", "damped_least_squares"])
-@pytest.mark.parametrize("ignore_rotation", [False, True])
+@pytest.mark.parametrize("task_space_components", [("linear", "angular"), ("linear",)])
 @pytest.mark.parametrize("rotation_angle", [0.0, 0.4])
-def test_position_differential_ik_translation_and_rotation(solver, ignore_rotation, rotation_angle):
+def test_position_differential_ik_translation_and_rotation(solver, task_space_components, rotation_angle):
     # Each joint contributes 2 to translation and 3 to rotation. This has a
     # closed-form solution that distinguishes the three-row and six-row solves.
     class FakeChain:
@@ -111,7 +125,11 @@ def test_position_differential_ik_translation_and_rotation(solver, ignore_rotati
         def compute_jacobian(self, *, q_current):
             return np.vstack((2.0 * np.eye(3), 3.0 * np.eye(3)))
 
-    cfg = PositionDifferentialIKMethodCfg(solver=solver, damping_coefficient=0.3, ignore_rotation=ignore_rotation)
+    cfg = PositionDifferentialIKMethodCfg(
+        solver=solver,
+        damping_coefficient=0.3,
+        task_space_components=task_space_components,
+    )
     q_current = (0.1, 0.2, -0.3)
     q = np.array(q_current)
     translation = np.array([0.1, -0.2, 0.3])
@@ -123,21 +141,25 @@ def test_position_differential_ik_translation_and_rotation(solver, ignore_rotati
     damping_squared = 0.3**2 if solver == "damped_least_squares" else 0.0
     numerator = 2.0 * translation
     denominator = 4.0 + damping_squared
-    if not ignore_rotation:
+    if "angular" in task_space_components:
         numerator += 3.0 * np.array([0.0, 0.0, rotation_angle])
         denominator += 9.0
     assert result == pytest.approx(q + numerator / denominator)
 
 
 @pytest.mark.parametrize("solver", ["pseudoinverse", "damped_least_squares"])
-@pytest.mark.parametrize("ignore_rotation", [False, True])
+@pytest.mark.parametrize("task_space_components", [("linear", "angular"), ("linear",)])
 @pytest.mark.parametrize("angular_velocity", [(0.0, 0.0, 0.0), (0.4, -0.5, 0.6)])
-def test_velocity_differential_ik_translation_and_rotation(solver, ignore_rotation, angular_velocity):
+def test_velocity_differential_ik_translation_and_rotation(solver, task_space_components, angular_velocity):
     class FakeChain:
         def compute_jacobian(self, *, q_current):
             return np.vstack((2.0 * np.eye(3), 3.0 * np.eye(3)))
 
-    cfg = VelocityDifferentialIKMethodCfg(solver=solver, damping_coefficient=0.3, ignore_rotation=ignore_rotation)
+    cfg = VelocityDifferentialIKMethodCfg(
+        solver=solver,
+        damping_coefficient=0.3,
+        task_space_components=task_space_components,
+    )
     linear_velocity = np.array([0.1, -0.2, 0.3])
     result = cfg.class_type(cfg, cast(KinematicChain, FakeChain())).compute_joint_targets(
         q_current=[0.1, 0.2, -0.3],
@@ -147,7 +169,26 @@ def test_velocity_differential_ik_translation_and_rotation(solver, ignore_rotati
     damping_squared = 0.3**2 if solver == "damped_least_squares" else 0.0
     numerator = 2.0 * linear_velocity
     denominator = 4.0 + damping_squared
-    if not ignore_rotation:
+    if "angular" in task_space_components:
         numerator += 3.0 * np.array(angular_velocity)
         denominator += 9.0
     assert result == pytest.approx(numerator / denominator)
+
+
+def test_hybrid_velocity_ik_uses_configured_task_space_components_before_removing_fixed_joints():
+    class FakeChain:
+        def compute_jacobian(self, *, q_current):
+            return np.vstack(
+                (np.zeros((3, 4)), np.array([[0.0, 1.0, 0.0, 0.0], [0.0, 0.0, 1.0, 0.0], [0.0, 0.0, 0.0, 1.0]]))
+            )
+
+    cfg = HybridVelocityIKMethodCfg(solver="pseudoinverse", task_space_components=("angular",))
+    result = cfg.class_type(cfg, cast(KinematicChain, FakeChain())).compute_joint_targets(
+        q_current=[0.0, 0.0, 0.0, 0.0],
+        target=HybridVelocityTarget(
+            fixed_joint_velocities={0: 0.2},
+            remaining_task_velocity=(agx.Vec3(), agx.Vec3(0.4, -0.5, 0.6)),
+        ),
+    )
+
+    assert result == pytest.approx([0.2, 0.4, -0.5, 0.6])

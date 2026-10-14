@@ -2,9 +2,11 @@ from agxcave.agxenvs.utils.configclass import ConfigBase, MISSING, configclass
 
 from .ik_methods import (
     BaseIKMethod,
+    HybridVelocityIKMethod,
     JacobianInverseMethod,
     PositionDifferentialIKMethod,
     PositionIKMethod,
+    TaskSpaceComponent,
     VelocityDifferentialIKMethod,
 )
 
@@ -20,7 +22,7 @@ class BaseIKMethodCfg(ConfigBase):
 class DifferentialIKMethodCfg(BaseIKMethodCfg):
     """Configure Jacobian-based differential inverse kinematics."""
 
-    class_type: type[PositionDifferentialIKMethod | VelocityDifferentialIKMethod] = MISSING
+    class_type: type[PositionDifferentialIKMethod | VelocityDifferentialIKMethod | HybridVelocityIKMethod] = MISSING
 
     solver: JacobianInverseMethod = "damped_least_squares"
     """Method used to compute the inverse Jacobian."""
@@ -31,12 +33,16 @@ class DifferentialIKMethodCfg(BaseIKMethodCfg):
     Ignored when ``solver`` is ``"pseudoinverse"``. Must be non-negative.
     """
 
-    ignore_rotation: bool = False
-    """Ignore rotational constraints and solve only with the translational Jacobian rows."""
+    task_space_components: tuple[TaskSpaceComponent, ...] = ("linear", "angular")
+    """Task-space components constrained by the differential IK solve."""
 
     def __post_init__(self) -> None:
         if self.damping_coefficient < 0.0:
             raise ValueError(f"damping_coefficient must be non-negative; got {self.damping_coefficient}.")
+        if not self.task_space_components:
+            raise ValueError("task_space_components must contain at least one component.")
+        if len(set(self.task_space_components)) != len(self.task_space_components):
+            raise ValueError("task_space_components must not contain duplicate components.")
 
 
 @configclass
@@ -58,3 +64,10 @@ class VelocityDifferentialIKMethodCfg(DifferentialIKMethodCfg):
     """Configure differential inverse kinematics for twist targets."""
 
     class_type: type[VelocityDifferentialIKMethod] = VelocityDifferentialIKMethod
+
+
+@configclass
+class HybridVelocityIKMethodCfg(DifferentialIKMethodCfg):
+    """Configure mixed fixed-joint and differential task-space velocity IK."""
+
+    class_type: type[HybridVelocityIKMethod] = HybridVelocityIKMethod

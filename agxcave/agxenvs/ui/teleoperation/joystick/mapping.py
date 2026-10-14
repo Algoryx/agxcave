@@ -3,7 +3,13 @@ from __future__ import annotations
 from typing import TYPE_CHECKING, Sequence, override
 
 
-from ..mapping import PoseActionMapping, PositionActionMapping, ScalarActionMapping, ScaleModifierMapping
+from ..mapping import (
+    CylindricalVelocityActionMapping,
+    PoseActionMapping,
+    PositionActionMapping,
+    ScalarActionMapping,
+    ScaleModifierMapping,
+)
 from .triggers import Trigger
 
 if TYPE_CHECKING:
@@ -195,6 +201,10 @@ class JoystickScalarActionButtonMapping(ScalarActionMapping):
 
 class JoystickPositionActionMapping(PositionActionMapping):
     """Class for mapping three axes to a position action."""
+
+
+class JoystickCylindricalVelocityActionMapping(CylindricalVelocityActionMapping):
+    """Class for mapping three axes to a cylindrical velocity action."""
 
 
 class JoystickPoseMapping(PoseActionMapping):

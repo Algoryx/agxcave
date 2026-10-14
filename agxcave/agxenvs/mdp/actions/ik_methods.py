@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from abc import ABC, abstractmethod
+from dataclasses import dataclass
 from typing import TYPE_CHECKING, Literal, Sequence, assert_never
 
 import agx
@@ -15,6 +16,15 @@ if TYPE_CHECKING:
 
 
 type JacobianInverseMethod = Literal["pseudoinverse", "damped_least_squares"]
+type TaskSpaceComponent = Literal["linear", "angular"]
+
+
+@dataclass(frozen=True)
+class HybridVelocityTarget:
+    """Fixed joint velocities plus a task-space twist for the remaining joints."""
+
+    fixed_joint_velocities: dict[int, float]
+    remaining_task_velocity: AgxTwist
 
 
 class BaseIKMethod[TargetT](ABC):
@@ -85,9 +95,7 @@ class PositionDifferentialIKMethod(BaseIKMethod[AgxPose]):
         if jacobian is None:
             return None
 
-        if self.cfg.ignore_rotation:
-            jacobian = jacobian[:3]
-            delta_x = delta_x[:3]
+        jacobian, delta_x = _select_task_space_components(jacobian, delta_x, self.cfg.task_space_components)
 
         inverse_jacobian = _compute_inverse_jacobian(jacobian, self.cfg.solver, self.cfg.damping_coefficient)
 
@@ -117,14 +125,56 @@ class VelocityDifferentialIKMethod(BaseIKMethod[AgxTwist]):
         if jacobian is None:
             return None
 
-        if self.cfg.ignore_rotation:
-            jacobian = jacobian[:3]
-            target_twist = target_twist[:3]
+        jacobian, target_twist = _select_task_space_components(jacobian, target_twist, self.cfg.task_space_components)
 
         inverse_jacobian = _compute_inverse_jacobian(jacobian, self.cfg.solver, self.cfg.damping_coefficient)
 
         q_dot_target = inverse_jacobian @ target_twist
         return q_dot_target.tolist()
+
+
+class HybridVelocityIKMethod(BaseIKMethod[HybridVelocityTarget]):
+    """Solve task velocity with selected joint velocities held fixed."""
+
+    cfg: DifferentialIKMethodCfg
+
+    def compute_joint_targets(self, *, q_current: Sequence[float], target: HybridVelocityTarget) -> list[float] | None:
+        joint_velocities = np.zeros(len(q_current))
+        fixed_indices = tuple(target.fixed_joint_velocities)
+        for index, velocity in target.fixed_joint_velocities.items():
+            joint_velocities[index] = velocity
+
+        linear_velocity, angular_velocity = target.remaining_task_velocity
+        target_twist = np.array([*linear_velocity, *angular_velocity], dtype=float)
+        if not np.any(target_twist):
+            return joint_velocities.tolist()
+
+        jacobian = self._chain.compute_jacobian(q_current=q_current)
+        if jacobian is None:
+            return None
+
+        jacobian, target_twist = _select_task_space_components(jacobian, target_twist, self.cfg.task_space_components)
+        remaining_jacobian = np.delete(jacobian, fixed_indices, axis=1)
+
+        inverse_jacobian = _compute_inverse_jacobian(remaining_jacobian, self.cfg.solver, self.cfg.damping_coefficient)
+        unconstrained = np.ones(len(q_current), dtype=bool)
+        unconstrained[list(fixed_indices)] = False
+        joint_velocities[unconstrained] = inverse_jacobian @ target_twist
+        return joint_velocities.tolist()
+
+
+def _select_task_space_components(
+    jacobian: np.ndarray,
+    task_vector: np.ndarray,
+    components: tuple[TaskSpaceComponent, ...],
+) -> tuple[np.ndarray, np.ndarray]:
+    """Keep Jacobian rows and target entries for the configured task components."""
+    row_indices: list[int] = []
+    if "linear" in components:
+        row_indices.extend((0, 1, 2))
+    if "angular" in components:
+        row_indices.extend((3, 4, 5))
+    return jacobian[row_indices], task_vector[row_indices]
 
 
 def _compute_inverse_jacobian(
