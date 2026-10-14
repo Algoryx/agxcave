@@ -9,7 +9,7 @@ from agxcave.agxenvs.assets.kinematic_chain import KinematicChain
 pytest.importorskip("agx", reason="AGX Dynamics bindings are required for IK method tests.")
 
 from agxcave.agxenvs.mdp.actions.ik_methods import (
-    HybridVelocityTarget,
+    HybridTarget,
     PositionIKMethod,
 )
 from agxcave.agxenvs.mdp.actions.ik_methods_cfg import (
@@ -185,9 +185,9 @@ def test_hybrid_velocity_ik_uses_configured_task_space_components_before_removin
     cfg = HybridVelocityIKMethodCfg(solver="pseudoinverse", task_space_components=("angular",))
     result = cfg.class_type(cfg, cast(KinematicChain, FakeChain())).compute_joint_targets(
         q_current=[0.0, 0.0, 0.0, 0.0],
-        target=HybridVelocityTarget(
-            fixed_joint_velocities={0: 0.2},
-            remaining_task_velocity=(agx.Vec3(), agx.Vec3(0.4, -0.5, 0.6)),
+        target=HybridTarget(
+            fixed_joint_targets={0: 0.2},
+            remaining_task_target=(agx.Vec3(), agx.Vec3(0.4, -0.5, 0.6)),
         ),
     )
 

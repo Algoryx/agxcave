@@ -12,7 +12,7 @@ from agxcave.agxenvs.assets import Articulation
 from agxcave.agxenvs.managers.action_manager import ActionAcceptance, ActionTerm
 from agxcave.agxenvs.utils import agx_math
 
-from .ik_methods import HybridVelocityTarget
+from .ik_methods import HybridTarget
 
 if TYPE_CHECKING:
     from agxcave.agxenvs import ManagerBasedEnv
@@ -340,7 +340,7 @@ class CylindricalTaskSpaceAction(CylindricalTaskSpaceActionBase[agx_math.AgxPose
         self._asset.set_joint_position_target(joint_action)
 
 
-class BoomTipAction(CylindricalTaskSpaceActionBase[HybridVelocityTarget]):
+class BoomTipAction(CylindricalTaskSpaceActionBase[HybridTarget]):
     """Command end-effector velocity as ``[r_dot, theta_dot, z_dot]``.
 
     ``theta_dot`` directly commands ``azimuth_joint_name``. Radial and vertical
@@ -362,8 +362,8 @@ class BoomTipAction(CylindricalTaskSpaceActionBase[HybridVelocityTarget]):
         self._target = self.initial_target
 
     @property
-    def initial_target(self) -> HybridVelocityTarget:
-        return HybridVelocityTarget({self._azimuth_joint_index: 0.0}, (agx.Vec3(), agx.Vec3()))
+    def initial_target(self) -> HybridTarget:
+        return HybridTarget({self._azimuth_joint_index: 0.0}, (agx.Vec3(), agx.Vec3()))
 
     def process_actions(self, actions: torch.Tensor) -> None:
         super().process_actions(actions)
@@ -372,7 +372,7 @@ class BoomTipAction(CylindricalTaskSpaceActionBase[HybridVelocityTarget]):
         radial_and_vertical_velocity = agx.Vec3(
             radius_velocity * math.cos(theta), radius_velocity * math.sin(theta), z_velocity
         )
-        self._target = HybridVelocityTarget(
+        self._target = HybridTarget(
             {self._azimuth_joint_index: theta_velocity},
             (radial_and_vertical_velocity, agx.Vec3()),
         )

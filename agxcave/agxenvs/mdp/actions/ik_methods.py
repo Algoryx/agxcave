@@ -20,11 +20,18 @@ type TaskSpaceComponent = Literal["linear", "angular"]
 
 
 @dataclass(frozen=True)
-class HybridVelocityTarget:
-    """Fixed joint velocities plus a task-space twist for the remaining joints."""
+class HybridTarget[TaskTargetT]:
+    """Target with directly commanded and IK-solved joints."""
 
-    fixed_joint_velocities: dict[int, float]
-    remaining_task_velocity: AgxTwist
+    fixed_joint_targets: dict[int, float]
+    """Map from kinematic-chain joint indices to direct joint targets.
+
+    These joints are excluded from the IK solve and retain the specified target
+    in the returned joint-space command.
+    """
+
+    remaining_task_target: TaskTargetT
+    """Task-space target to realize using the remaining joints."""
 
 
 class BaseIKMethod[TargetT](ABC):
@@ -133,18 +140,18 @@ class VelocityDifferentialIKMethod(BaseIKMethod[AgxTwist]):
         return q_dot_target.tolist()
 
 
-class HybridVelocityIKMethod(BaseIKMethod[HybridVelocityTarget]):
+class HybridVelocityIKMethod(BaseIKMethod[HybridTarget]):
     """Solve task velocity with selected joint velocities held fixed."""
 
     cfg: DifferentialIKMethodCfg
 
-    def compute_joint_targets(self, *, q_current: Sequence[float], target: HybridVelocityTarget) -> list[float] | None:
+    def compute_joint_targets(self, *, q_current: Sequence[float], target: HybridTarget) -> list[float] | None:
         joint_velocities = np.zeros(len(q_current))
-        fixed_indices = tuple(target.fixed_joint_velocities)
-        for index, velocity in target.fixed_joint_velocities.items():
+        fixed_indices = tuple(target.fixed_joint_targets)
+        for index, velocity in target.fixed_joint_targets.items():
             joint_velocities[index] = velocity
 
-        linear_velocity, angular_velocity = target.remaining_task_velocity
+        linear_velocity, angular_velocity = target.remaining_task_target
         target_twist = np.array([*linear_velocity, *angular_velocity], dtype=float)
         if not np.any(target_twist):
             return joint_velocities.tolist()
