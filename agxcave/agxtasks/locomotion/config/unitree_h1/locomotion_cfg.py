@@ -19,8 +19,8 @@ from agxcave.agxenvs.managers.manager_term_cfg import RewardTermCfg
 from agxcave.agxenvs.mdp.actions.actions_cfg import JointPositionActionCfg
 from agxcave.agxtasks.locomotion.mdp.commands.velocity_command_cfg import UniformVelocityCommandCfg
 from agxcave.agxtasks.locomotion.mdp import rewards
-from agxcave.agxenvs.managers import TerminationTermCfg, CurriculumTermCfg, EventTermCfg
-from agxcave.agxtasks.locomotion.mdp import curriculums, events
+from agxcave.agxenvs.managers import TerminationTermCfg, CurriculumTermCfg
+from agxcave.agxtasks.locomotion.mdp import curriculums
 
 from agxcave.agxenvs.scene.scene_decorator_cfg import SceneDecoratorCfg
 from agxcave.agxenvs.scene.materials.contact_material_cfg import (
@@ -177,13 +177,6 @@ class CommandsCfg:
         resampling_time_range=(10.0, 10.0),
         curriculum=True,
     )
-
-
-@configclass
-class EventsCfg:
-    """Legacy reset events retained for saved locomotion configurations."""
-
-    reset_episode_step_count = EventTermCfg(func=events.reset_episode_step_count, mode="reset")
 
 
 @configclass
@@ -402,7 +395,6 @@ class LocomotionEnvCfg(ManagerBasedEnvCfg):
     scene: SceneCfg = SceneCfg()
     actions: ActionCfg = ActionCfg()
     observations: ObservationsCfg = ObservationsCfg()
-    events = None
     rewards: RewardsCfg = RewardsCfg()
     terminations: TerminationsCfg = TerminationsCfg()
     curriculums: CurriculumCfg = CurriculumCfg()
