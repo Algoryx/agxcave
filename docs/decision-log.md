@@ -23,7 +23,7 @@ Cons
 Using Generics would solve this but is deemed to intrusive at this point. It would be quite intrusive in the code.
 We can still opt-in to generics by removing the ignore and ask Codex/Claude to fix them with generics.
 
-## How to solve "Cannot access attribute" and "is not assignable to declared type"
+## How to solve "Cannot access attribute" and "is not assignable to declared type" (2026-10-13)
 
 Decision: explicitly cast to subclass when need of subclass attributes and methods
 
