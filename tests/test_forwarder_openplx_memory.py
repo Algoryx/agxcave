@@ -66,7 +66,7 @@ def test_forwarder_openplx_repeated_load_memory():
             constraint_count = len(robot._constraints)
             after_load_mib = _rss_mib(process)
         finally:
-            assert robot is not None
+            assert robot is not None, "Test failed - robot was never created"
             openplx_ref = weakref.ref(robot._openplx_result)
             robot.close()
             if sim_ctx is not None:
