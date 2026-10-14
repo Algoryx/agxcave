@@ -22,7 +22,7 @@ from agxcave.agxenvs.terrains.terrain_model import DeformableTerrain
 from agxcave.agxenvs.terrains.terrain_model_cfg import DeformableTerrainCfg
 from agxcave.agxenvs.control.controllers import ImplicitJointControllerCfg
 from agxcave.agxenvs.assets import ArticulationCfg
-from agxcave.agxenvs.control.joint import JointType, JointState
+from agxcave.agxenvs.control.joint import JointState
 
 
 logging.basicConfig(level=logging.INFO, force=True)
@@ -45,7 +45,6 @@ def build_scene():
                 "arm": -2.0,
                 "bucket_curl": -1.0,
             },
-            prefer=JointType.HINGE,
         ),
         controllers={
             "boom": ImplicitJointControllerCfg(stiffness=5.0e5, damping=5.0e4),

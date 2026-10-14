@@ -8,7 +8,8 @@ import numpy as np
 import gymnasium as gym
 from datetime import datetime
 import multiprocessing as mp
-from rsl_rl.runners import OnPolicyRunner
+from typing import Any, cast
+from safe_rl.runners import OnPolicyRunner
 
 from agxcave.agxenvs.utils.hydra_utils import hydra_task_config
 from agxcave.agxrl.saferl.vecenv_wrapper import SubprocSafeRlWrapper
@@ -24,17 +25,17 @@ class PolicyObsWrapper(gym.ObservationWrapper):
 
     def __init__(self, env):
         super().__init__(env)
-        policy_space = env.observation_space["policy"]
+        policy_space = cast(gym.spaces.Box, cast(gym.spaces.Dict, env.observation_space)["policy"])
 
         if hasattr(policy_space, "shape") and len(policy_space.shape) > 1:
             from gymnasium.spaces import Box
 
-            flat_size = np.prod(policy_space.shape)
+            flat_size = int(np.prod(policy_space.shape))
             self.observation_space = Box(
                 low=np.full(flat_size, policy_space.low.min()),
                 high=np.full(flat_size, policy_space.high.max()),
                 shape=(flat_size,),
-                dtype=policy_space.dtype,
+                dtype=cast(Any, policy_space.dtype),
             )
         else:
             self.observation_space = policy_space
@@ -57,7 +58,7 @@ def make_env(rank: int, task: str, env_cfg, seed=None):
         # Set seed if provided
         if seed is not None:
             try:
-                env.seed(seed + rank)
+                cast(Any, env).seed(seed + rank)
             except (AttributeError, NotImplementedError):
                 pass
 

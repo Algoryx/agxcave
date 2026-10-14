@@ -19,17 +19,10 @@ import argparse
 import multiprocessing as mp
 import os
 import sys
+from typing import Any, cast
 from stable_baselines3 import PPO
 from stable_baselines3.common.callbacks import CheckpointCallback
 from stable_baselines3.common.vec_env import VecNormalize
-
-try:
-    import wandb
-
-    WANDB_AVAILABLE = True
-except ImportError:
-    WANDB_AVAILABLE = False
-    print("Warning: wandb not available. Sweep integration disabled.")
 
 from agxcave.agxenvs.utils.hydra_utils import hydra_task_config
 from agxcave.agxrl.sb3 import (
@@ -43,6 +36,16 @@ from agxcave.agxrl.sb3 import (
     VecNormalizeCheckpointCallback,
 )
 import agxcave.agxtasks  # noqa: F401 - task registration
+
+wandb: Any = None
+try:
+    import wandb as wandb_module
+
+    wandb = wandb_module
+    WANDB_AVAILABLE = True
+except ImportError:
+    WANDB_AVAILABLE = False
+    print("Warning: wandb not available. Sweep integration disabled.")
 
 
 def add_sb3_args(parser):
@@ -305,6 +308,9 @@ add_env_sweep_args(parser)
 
 task_name, original_argv = get_task_and_clean_args()
 args_cli = parser.parse_args(original_argv[1:])
+if task_name is None:
+    parser.error("--task is required")
+task_name = cast(str, task_name)
 # Strip env sweep args from sys.argv so Hydra only sees its own key=value overrides
 _, _remaining_argv = parser.parse_known_args(sys.argv[1:])
 sys.argv[1:] = _remaining_argv

@@ -3,6 +3,7 @@
 import argparse
 import os
 import time
+from typing import cast
 import numpy as np
 from stable_baselines3 import PPO
 from stable_baselines3.common.vec_env import VecNormalize, DummyVecEnv
@@ -49,15 +50,19 @@ parser = argparse.ArgumentParser(
 add_play_args(parser)
 task_name, original_argv = get_task_and_clean_args()
 args_cli = parser.parse_args(original_argv[1:])
+if task_name is None:
+    parser.error("--task is required")
+task_name = cast(str, task_name)
 
 
 @hydra_task_config(task_name, "sb3_cfg_entry_point")
 def main(env_cfg, agent_cfg):
+    task = cast(str, task_name)
     env_cfg.sim.headless = False
-    cfg = parse_env_cfg(task_name, device="cpu", headless=False)
+    cfg = parse_env_cfg(task, device="cpu", headless=False)
 
     # Construct paths from simplified arguments
-    folder_name = task_name_to_folder(task_name)
+    folder_name = task_name_to_folder(task)
     run_dir = os.path.join("logs/sb3", folder_name, args_cli.load_run)
 
     # Determine if using final model or checkpoint
@@ -89,6 +94,7 @@ def main(env_cfg, agent_cfg):
         print(f"No VecNormalize file found for {model_type}. Evaluation will not be normalized.")
 
     agx_args = build_agx_args(args_cli.agx_args, rcs=args_cli.rcs)
+    video_path: str | None = None
     if args_cli.video:
         video_dir = os.path.join(run_dir, "video")
         os.makedirs(video_dir, exist_ok=True)
@@ -99,7 +105,7 @@ def main(env_cfg, agent_cfg):
         if "--videoName" not in agx_args:
             agx_args.extend(["--videoName", video_path])
 
-    base_env = gym.make(task_name, cfg=cfg, render_mode="human", agx_args=agx_args)
+    base_env = gym.make(task, cfg=cfg, render_mode="human", agx_args=agx_args)
     wrapped_env = KeyBoardListenerWrapper(EpisodeStatsWrapper(base_env))
     real_time = realtime_from_args(args_cli)
     wrapped_env = optional_realtime_wrapper(wrapped_env, real_time=real_time)
@@ -138,7 +144,7 @@ def main(env_cfg, agent_cfg):
         done = False
 
         while not done:
-            action, _states = model.predict(obs, deterministic=args_cli.deterministic)
+            action, _states = model.predict(cast(np.ndarray, obs), deterministic=args_cli.deterministic)
             try:
                 obs, reward, done, info = env.step(action)
             except ExitException as e:
@@ -170,7 +176,7 @@ def main(env_cfg, agent_cfg):
     print(f"Mean length: {mean_length:.1f} steps")
     print(f"Min/Max reward: {min(episode_rewards):.3f}/{max(episode_rewards):.3f}")
 
-    if args_cli.video:
+    if video_path is not None:
         print(f"Video saved to: {video_path}.mp4")
 
     print("=" * 50)

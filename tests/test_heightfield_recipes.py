@@ -1,3 +1,5 @@
+from typing import Any, cast
+
 from agxcave.agxenvs.terrains.heightfield_recipes_cfg import (
     AndFlatInCenterCfg,
     AndSetDifficulty,
@@ -26,7 +28,7 @@ def test_recipe_without_difficulty_ignores_update():
 
 
 def test_combined_recipe_updates_arbitrary_parameter():
-    recipe = FlatCfg() + AndFlatInCenterCfg(width=5.0)
+    recipe = FlatCfg() + cast(Any, AndFlatInCenterCfg)(width=5.0)
 
     updated = recipe.set_parameter("width", 7.0)
 
@@ -35,7 +37,7 @@ def test_combined_recipe_updates_arbitrary_parameter():
 
 
 def test_combined_recipe_reports_and_updates_parameter_name_conflicts():
-    recipe = AndFlatInCenterCfg(width=5.0) + MountansInHorizonCfg(width=30.0)
+    recipe = cast(Any, AndFlatInCenterCfg)(width=5.0) + cast(Any, MountansInHorizonCfg)(width=30.0)
 
     updated = recipe.set_parameter("width", 7.0)
 

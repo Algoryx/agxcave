@@ -8,6 +8,7 @@ import numpy as np
 import gymnasium as gym
 from datetime import datetime
 import multiprocessing as mp
+from typing import Any, cast
 from safe_rl.runners import OnPolicyRunner, OffPolicyRunner
 
 from agxcave.agxenvs.utils.hydra_utils import hydra_task_config
@@ -82,17 +83,17 @@ class PolicyObsWrapper(gym.ObservationWrapper):
 
     def __init__(self, env):
         super().__init__(env)
-        policy_space = env.observation_space["policy"]
+        policy_space = cast(gym.spaces.Box, cast(gym.spaces.Dict, env.observation_space)["policy"])
 
         if hasattr(policy_space, "shape") and len(policy_space.shape) > 1:
             from gymnasium.spaces import Box
 
-            flat_size = np.prod(policy_space.shape)
+            flat_size = int(np.prod(policy_space.shape))
             self.observation_space = Box(
                 low=np.full(flat_size, policy_space.low.min()),
                 high=np.full(flat_size, policy_space.high.max()),
                 shape=(flat_size,),
-                dtype=policy_space.dtype,
+                dtype=cast(Any, policy_space.dtype),
             )
         else:
             self.observation_space = policy_space
@@ -112,7 +113,7 @@ def make_env(rank: int, task: str, env_cfg, seed=None):
         env = PolicyObsWrapper(env)
         if seed is not None:
             try:
-                env.seed(seed + rank)
+                cast(Any, env).seed(seed + rank)
             except (AttributeError, NotImplementedError):
                 pass
         return env
@@ -126,6 +127,9 @@ add_training_args(parser)
 add_saferl_args(parser)
 task_name, original_argv = get_task_and_clean_args()
 args_cli = parser.parse_args(original_argv[1:])
+if task_name is None:
+    parser.error("--task is required")
+task_name = cast(str, task_name)
 
 algorithm = args_cli.algorithm
 AGENT = AGENT_ENTRY_POINTS[algorithm]
@@ -134,6 +138,7 @@ AGENT = AGENT_ENTRY_POINTS[algorithm]
 @hydra_task_config(task_name, AGENT)
 def main(env_cfg, agent_cfg):
     """Safe-RL training (PPO or SAC)."""
+    task = cast(str, task_name)
     print(f"[INFO] Starting Safe-RL {algorithm.upper()} training...")
 
     mp.set_start_method("spawn", force=True)
@@ -165,11 +170,11 @@ def main(env_cfg, agent_cfg):
         agent_cfg.wandb_project = args_cli.log_project_name
         agent_cfg.neptune_project = args_cli.log_project_name
     if agent_cfg.logger == "wandb":
-        tags = [task_name, algorithm, f"seed{agent_cfg.seed}"]
+        tags = [task, algorithm, f"seed{agent_cfg.seed}"]
         os.environ["WANDB_TAGS"] = ",".join(tags)
 
     print("[INFO] Configuration:")
-    print(f"  - Task: {task_name}")
+    print(f"  - Task: {task}")
     print(f"  - Algorithm: {algorithm.upper()}")
     print(f"  - Environments: {num_envs}")
     if hasattr(agent_cfg, "num_steps_per_env"):
@@ -180,7 +185,7 @@ def main(env_cfg, agent_cfg):
     print(f"  - Seed: {agent_cfg.seed}")
 
     # Create environments
-    env_fns = [make_env(i, task_name, env_cfg, agent_cfg.seed) for i in range(num_envs)]
+    env_fns = [make_env(i, task, env_cfg, agent_cfg.seed) for i in range(num_envs)]
 
     clip_actions = getattr(agent_cfg, "clip_actions", None)
     env = SubprocSafeRlWrapper(env_fns, env_cfg, clip_actions=clip_actions)
@@ -188,7 +193,7 @@ def main(env_cfg, agent_cfg):
     print(f"[INFO] Created {env.num_envs} environments successfully")
 
     # Setup logging: logs/saferl/<task>/<algorithm>/<timestamp>
-    log_root_path = os.path.join("logs", "saferl", task_name, algorithm)
+    log_root_path = os.path.join("logs", "saferl", task, algorithm)
     log_dir = os.path.join(log_root_path, datetime.now().strftime("%Y-%m-%d_%H-%M-%S"))
     os.makedirs(log_dir, exist_ok=True)
 

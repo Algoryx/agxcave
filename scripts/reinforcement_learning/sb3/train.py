@@ -2,6 +2,7 @@
 
 import argparse
 import multiprocessing as mp
+from typing import cast
 from stable_baselines3 import PPO
 from stable_baselines3.common.callbacks import BaseCallback
 from stable_baselines3.common.vec_env import VecNormalize
@@ -61,6 +62,9 @@ class SimpleCheckpointCallback(BaseCallback):
 
 task_name, original_argv = get_task_and_clean_args()
 args_cli = parser.parse_args(original_argv[1:])
+if task_name is None:
+    parser.error("--task is required")
+task_name = cast(str, task_name)
 
 
 @hydra_task_config(task_name, "sb3_cfg_entry_point")

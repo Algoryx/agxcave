@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from types import SimpleNamespace
+from typing import Any
 
 import pytest
 
@@ -12,7 +13,7 @@ except Exception:
 
 
 def _viewer_for_origin(origin_type: str, origin_name: str, simulation) -> Viewer:
-    viewer = Viewer.__new__(Viewer)
+    viewer: Any = Viewer.__new__(Viewer)
     viewer.cfg = SimpleNamespace(origin_type=origin_type, origin_name=origin_name)
     viewer._sim = simulation
     return viewer
@@ -56,7 +57,7 @@ def test_viewer_cfg_allows_world_origin_orbit_camera():
     ],
 )
 def test_viewer_resolves_camera_mode(camera_mode: str, origin_type: str, expected_mode: str):
-    viewer = Viewer.__new__(Viewer)
+    viewer: Any = Viewer.__new__(Viewer)
     viewer.cfg = SimpleNamespace(camera_mode=camera_mode, origin_type=origin_type)
 
     assert viewer._resolve_camera_mode() == expected_mode

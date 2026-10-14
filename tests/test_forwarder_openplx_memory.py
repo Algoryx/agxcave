@@ -53,7 +53,7 @@ def test_forwarder_openplx_repeated_load_memory():
         after_load_mib = before_mib
         body_count = 0
         constraint_count = 0
-        robot: Forwarder895 = None
+        robot: Forwarder895 | None = None
         sim_ctx = None
 
         try:
@@ -66,6 +66,7 @@ def test_forwarder_openplx_repeated_load_memory():
             constraint_count = len(robot._constraints)
             after_load_mib = _rss_mib(process)
         finally:
+            assert robot is not None
             openplx_ref = weakref.ref(robot._openplx_result)
             robot.close()
             if sim_ctx is not None:

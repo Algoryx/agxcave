@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from types import SimpleNamespace
+from typing import Any
 
 import pytest
 
@@ -38,7 +39,7 @@ def _start_viewer(monkeypatch):
     monkeypatch.setattr(simulation_context_module.agxOSG, "ExampleApplication", lambda: app)
     monkeypatch.setattr(simulation_context_module.agx, "HighAccuracyTimer", lambda enabled: enabled)
 
-    context = SimulationContext.__new__(SimulationContext)
+    context: Any = SimulationContext.__new__(SimulationContext)
     context._sim = SimpleNamespace()
 
     result = context._start_viewer([])

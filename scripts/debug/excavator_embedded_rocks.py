@@ -25,7 +25,11 @@ from agxcave.agxenvs.scene import InteractiveScene
 from agxcave.agxenvs.common import ViewerCfg
 from agxcave.agxenvs.ui import Viewer
 
-from scripts.excavator_model.gamepad_control import GamepadControl
+from scripts.excavator_model.gamepad_control import (
+    ExcavatorArmGamepadController,
+    ExcavatorDriveGamepadController,
+    GamepadControl,
+)
 
 logging.basicConfig(level=logging.INFO, force=True)
 logger = logging.getLogger(__name__)
@@ -76,7 +80,8 @@ def build_scene():
     # robot.cache_body_transforms()
     # robot.reset()
 
-    _ = GamepadControl(robot)
+    control = GamepadControl(ExcavatorArmGamepadController(robot), ExcavatorDriveGamepadController(robot))
+    control.enable(True)
 
 
 if __name__ == "__main__":
