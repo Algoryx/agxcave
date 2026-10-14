@@ -1,5 +1,7 @@
 # Releases
 0.1.26-SNAPSHOT:
+  - Fix episode reset ordering: reset events establish physical state before relaxation and stateful reward/cost initialization; episode counters clear before initial observations. Trenching terrain generation now uses the current curriculum difficulty, and locomotion no longer needs a counter-reset event.
+  - Breaking change: `EventManager.reset()` only resets event-term state and logs/clears event metrics. Use `EventManager.apply("reset")` to execute reset events.
   - Breaking change: Use command line interface `agxcave play lerobot` instead of running `play_lerobot.py`.
 
 0.1.25 (2026-10-09):

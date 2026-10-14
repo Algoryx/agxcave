@@ -228,14 +228,6 @@ class EventsCfg(ConfigBase):
         },
     )
 
-    update_terrain_difficulty: EventTermCfg | None = EventTermCfg(
-        func=mdp.update_terrain_difficulty,
-        mode="reset",
-        params={
-            "terrain_cfg": SceneEntityCfg(name="terrain"),
-        },
-    )
-
 
 @configclass
 class RewardsCfg(ConfigBase):
@@ -403,7 +395,7 @@ class TerminationsCfg(ConfigBase):
 class CurriculumCfg(ConfigBase):
     # Update difficulty parameter depending on success rate
     difficulty = CurriculumTermCfg(
-        func=mdp.DifficultyCurriculum,
+        func=excavator_mdp.TrenchingDifficultyCurriculum,
         params={
             "downgrade_level": 0.3,
             "upgrade_level": 0.7,

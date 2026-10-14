@@ -14,12 +14,10 @@ if TYPE_CHECKING:
 
 
 class EventManager(ManagerBase):
-    """
-    Single-env EventManager for AGX (only “reset” mode; no env_ids).
+    """Single-env reset events with separate application and bookkeeping.
 
-    – Parses only EventTermCfg entries whose .mode == "reset".
-    – On each call to reset(), loops over all these terms and calls `func(env, **params)`.
-    – If a term’s func is a ManagerTermBase subclass, it may hold .metrics; we collect & zero them.
+    ``apply("reset")`` executes events after scene reset. ``reset()`` logs and
+    clears metrics and resets stateful terms after dependent managers reset.
     """
 
     def __init__(self, cfg: object, env: ManagerBasedEnv):
@@ -29,6 +27,9 @@ class EventManager(ManagerBase):
                  Each EventTermCfg.mode must be "reset".
             env: The single AGX environment.
         """
+        self._term_names: list[str] = []
+        self._term_cfgs: list[EventTermCfg] = []
+        self._class_term_cfgs: list[EventTermCfg] = []
         super().__init__(cfg, env)
         # ManagerBase.__init__ will invoke self._prepare_terms(), which populates:
         #   self._term_names       (list[str])
@@ -70,15 +71,11 @@ class EventManager(ManagerBase):
         return [(name, [int(flag)]) for name, flag in self._term_dones.items()]
 
     def reset(self) -> dict[str, float]:
-        """
-        Called once per AGX-env reset. Invokes each EventTermCfg in turn:
-            term_cfg.func(env, **term_cfg.params)
+        """Log/clear event metrics and reset stateful event terms.
 
-        If a term’s func is a ManagerTermBase subclass, we also look for a .metrics dict
-        and log & zero any accumulated values.
-
-        Returns:
-            A dict of metric_name → float (the mean of any tensors in term_cfg.func.metrics).
+        This does not execute event functions. The environment calls
+        ``apply("reset")`` after scene reset, then resets dependent managers
+        before calling this bookkeeping method.
         """
         extras: dict[str, float] = {}
 
@@ -88,10 +85,7 @@ class EventManager(ManagerBase):
 
         # Loop over every reset-mode term
         for term_cfg in self._term_cfgs:
-            # 1) Call the function (no env_ids; single-env).
-            term_cfg.func(self._env, **term_cfg.params)
-
-            # 2) If func is a ManagerTermBase, it may have .metrics (a dict of tensors/lists).
+            # Collect metrics before clearing stateful event terms.
             if isinstance(term_cfg.func, ManagerTermBase) and hasattr(term_cfg.func, "metrics"):
                 for m_name, m_value in term_cfg.func.metrics.items():
                     # Compute mean if it’s a Tensor or a list of floats
@@ -111,16 +105,17 @@ class EventManager(ManagerBase):
                 for m_name in term_cfg.func.metrics:
                     term_cfg.func.metrics[m_name] = torch.tensor(0.0, device=self.device)
 
+            if isinstance(term_cfg.func, ManagerTermBase):
+                term_cfg.func.reset()
+
         return extras
 
-    def apply(self, mode: str, *args, **kwargs):
-        """
-        Only “reset” is supported. Any other mode is ignored (raised as TypeError).
-        """
+    def apply(self, mode: str) -> None:
+        """Execute reset events in configured order, without clearing term state."""
         if mode != "reset":
             raise ValueError(f"[EventManager AGX] Unsupported mode '{mode}'. Only 'reset' is allowed.")
-        # Simply forward to reset()
-        return self.reset()
+        for term_cfg in self._term_cfgs:
+            term_cfg.func(self._env, **term_cfg.params)
 
     def _prepare_terms(self) -> None:
         """
