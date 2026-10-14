@@ -1,12 +1,13 @@
 from __future__ import annotations
 
 from types import SimpleNamespace
-from typing import Any
+from typing import Any, cast
 
 import pytest
 import torch
 
 try:
+    from agxCollide import Geometry
     from agxcave.agxenvs import ManagerBasedEnv
     from agxcave.agxenvs.ui import Viewer
 except Exception:
@@ -58,8 +59,8 @@ def test_manager_based_env_close_continues_close_callchain():
 
 
 def test_viewer_close_releases_orbit_target_references():
-    viewer: Any = Viewer.__new__(Viewer)
-    viewer._orbit_marker = object()
+    viewer = Viewer.__new__(Viewer)
+    viewer._orbit_marker = cast(Geometry, object())
     viewer._orbit_marker_node = object()
 
     Viewer.close(viewer)
