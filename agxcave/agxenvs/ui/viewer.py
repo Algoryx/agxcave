@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import math
 from typing import TYPE_CHECKING
 
 import agx
@@ -22,6 +23,10 @@ class Viewer:
         self._root = root()
         self._orbit_marker = None
         self._orbit_marker_node = None
+        self._orbit_heading: float | None = None
+        self._orbit_elevation: float | None = None
+        self._orbit_distance: float | None = None
+        self._camera_mode = self._resolve_camera_mode()
 
         cam = self._app.getCameraData()
         cam.nearClippingPlane = self.cfg.near_clip
@@ -30,8 +35,7 @@ class Viewer:
         if self.cfg.fov is not None:
             cam.fieldOfView = self.cfg.fov
 
-        camera_mode = self._resolve_camera_mode()
-        if camera_mode == "orbit":
+        if self._camera_mode == "orbit":
             self._app.applyCameraData(cam)
             self._set_orbit_camera()
             return
@@ -75,10 +79,47 @@ class Viewer:
             agx.Vec3(*self.cfg.up),
         )
 
+        offset_x = self.cfg.eye[0] - self.cfg.center[0]
+        offset_y = self.cfg.eye[1] - self.cfg.center[1]
+        offset_z = self.cfg.eye[2] - self.cfg.center[2]
+        horizontal_distance = math.hypot(offset_x, offset_y)
+        # ``ExampleApplication.setOrbitCamera`` measures heading from the
+        # negative Y axis towards positive X.  Use its convention here so the
+        # first joystick adjustment preserves the camera pose configured above.
+        self._orbit_heading = math.atan2(offset_x, -offset_y)
+        self._orbit_elevation = math.atan2(offset_z, horizontal_distance)
+        self._orbit_distance = math.sqrt(horizontal_distance**2 + offset_z**2)
+
         # AGX's orbit manipulator keeps the node as its target. Retain the
         # geometry and node as well for the viewer's lifetime.
         self._orbit_marker = marker
         self._orbit_marker_node = marker_node
+
+    def apply_orbit_camera_delta(self, *, yaw_delta: float, pitch_delta: float, zoom_delta: float) -> None:
+        """Apply relative orbit-camera input while retaining the configured target."""
+        if self._camera_mode != "orbit":
+            raise RuntimeError("Joystick orbit input requires an orbit camera.")
+
+        if yaw_delta == 0.0 and pitch_delta == 0.0 and zoom_delta == 0.0:
+            return
+
+        assert self._orbit_marker_node is not None
+        assert self._orbit_heading is not None
+        assert self._orbit_elevation is not None
+        assert self._orbit_distance is not None
+
+        self._orbit_heading += yaw_delta
+        self._orbit_elevation = max(
+            math.radians(-85.0),
+            min(math.radians(85.0), self._orbit_elevation + pitch_delta),
+        )
+        self._orbit_distance = max(0.5, min(100.0, self._orbit_distance * math.exp(-zoom_delta)))
+        self._app.setOrbitCamera(
+            self._orbit_marker_node,
+            self._orbit_heading,
+            self._orbit_elevation,
+            self._orbit_distance,
+        )
 
     def _get_origin_frame(self):
         if self.cfg.origin_type == "body":

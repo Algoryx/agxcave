@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import math
 from types import SimpleNamespace
 
 import pytest
@@ -42,6 +43,71 @@ def test_viewer_cfg_allows_world_origin_orbit_camera():
     cfg = ViewerCfg(camera_mode="orbit", origin_type="world")
 
     assert cfg.camera_mode == "orbit"
+
+
+def test_viewer_orbit_state_preserves_configured_pose_on_first_joystick_update(monkeypatch):
+    """The first relative joystick update must start from the configured orbit pose."""
+    from agxcave.agxenvs.ui import viewer as viewer_module
+
+    marker = SimpleNamespace(setEnableCollisions=lambda _enabled: None, setParentFrame=lambda _frame: None)
+    marker_node = object()
+    orbit_camera_calls = []
+    joystick_camera_calls = []
+
+    monkeypatch.setattr(viewer_module.agxCollide, "Geometry", lambda _shape: marker)
+    monkeypatch.setattr(viewer_module.agxCollide, "Sphere", lambda _radius: object())
+    monkeypatch.setattr(viewer_module.agx, "Vec3", lambda *values: values)
+    monkeypatch.setattr(viewer_module.agxOSG, "createVisual", lambda _marker, _root: marker_node)
+    monkeypatch.setattr(viewer_module.agxOSG, "setAlpha", lambda _node, _alpha: None)
+    monkeypatch.setattr(
+        viewer_module.agxOSG,
+        "setOrbitCamera",
+        lambda *args: orbit_camera_calls.append(args),
+    )
+
+    viewer = Viewer.__new__(Viewer)
+    viewer.cfg = SimpleNamespace(
+        origin_type="world",
+        eye=(-3.0, 0.0, 1.0),
+        center=(0.0, 0.0, 0.0),
+        up=(0.0, 0.0, 1.0),
+    )
+    viewer._sim = SimpleNamespace(add=lambda _marker: None)
+    viewer._app = SimpleNamespace(
+        getViewer=lambda: object(),
+        setOrbitCamera=lambda *args: joystick_camera_calls.append(args),
+    )
+    viewer._root = object()
+    viewer._camera_mode = "orbit"
+
+    viewer._set_orbit_camera()
+    viewer.apply_orbit_camera_delta(yaw_delta=0.0, pitch_delta=0.0, zoom_delta=0.0)
+    viewer.apply_orbit_camera_delta(yaw_delta=0.1, pitch_delta=0.0, zoom_delta=0.0)
+
+    assert len(orbit_camera_calls) == 1
+    assert joystick_camera_calls == [
+        (
+            marker_node,
+            pytest.approx(-math.pi / 2 + 0.1),
+            pytest.approx(math.atan2(1.0, 3.0)),
+            pytest.approx(math.sqrt(10.0)),
+        )
+    ]
+
+
+def test_viewer_orbit_camera_clamps_pitch_and_zoom():
+    viewer = Viewer.__new__(Viewer)
+    calls = []
+    viewer._camera_mode = "orbit"
+    viewer._orbit_marker_node = object()
+    viewer._orbit_heading = 0.0
+    viewer._orbit_elevation = 0.0
+    viewer._orbit_distance = 1.0
+    viewer._app = SimpleNamespace(setOrbitCamera=lambda *args: calls.append(args))
+
+    viewer.apply_orbit_camera_delta(yaw_delta=0.0, pitch_delta=10.0, zoom_delta=10.0)
+
+    assert calls == [(viewer._orbit_marker_node, 0.0, pytest.approx(math.radians(85.0)), 0.5)]
 
 
 @pytest.mark.parametrize(

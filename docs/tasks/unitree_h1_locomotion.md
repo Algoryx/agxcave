@@ -64,6 +64,35 @@ Keyboard controls:
 
 The configured command ranges are forward velocity `[-1.0, 2.0] m/s`, lateral velocity `[-0.5, 0.5] m/s`, and yaw velocity `[-1.0, 1.0] rad/s`.
 
+### Joystick command control
+
+Use a gamepad instead of the keyboard with:
+
+```powershell
+uv run agxcave play sb3 agxcave/UnitreeH1-Locomotion-v0 pretrained/agxcave/UnitreeH1-Locomotion-v0/sb3/final_model.zip --command-device joystick
+```
+
+The sticks use rate control: hold a stick to change the stored command target,
+then release it to keep that target. This avoids needing to hold a partial stick
+deflection for the whole walk.
+
+- Left stick up/down: increase/decrease forward velocity.
+- Left stick left/right: increase/decrease lateral velocity.
+- L1/LB and R1/RB: increase left/right yaw velocity.
+- Right stick: orbit the camera around the robot.
+- D-pad Up/Down: zoom the camera in/out.
+- Cross / A: reset all velocity commands to zero.
+- Create / View: start a new episode.
+- Square / X: pause or continue simulation stepping.
+- Triangle / Y: advance one step while paused.
+- Options / Menu: close the simulation.
+
+AGXCave uses SDL's standardized controller mapping when available. H1 also
+supplies the standard AGXCave fallback index map for controllers SDL does not
+recognize. If an unsupported controller has a different physical layout, adjust
+`fallback_input_map` in `command_play_cfg.py`; see the general
+[teleoperation fallback-map documentation](../teleoperation.md#fallback-input-map).
+
 ## Task layout
 
 ```text
@@ -71,7 +100,7 @@ agxcave/agxtasks/locomotion/
 ├── __init__.py                         # task registration
 ├── config/unitree_h1/
 │   ├── locomotion_cfg.py               # scene, managers, rewards, and terminations
-│   ├── command_play_cfg.py             # keyboard-command configuration
+│   ├── command_play_cfg.py             # keyboard/joystick command configuration
 │   └── agents/sb3_ppo_cfg.yaml          # PPO configuration
 └── mdp/                                # commands, observations, rewards, events, and curriculum
 

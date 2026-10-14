@@ -7,7 +7,7 @@
 
 import time
 import logging
-from typing import Optional, Any, Dict
+from typing import Optional, Any, Dict, cast
 import numpy as np
 import torch
 import gymnasium as gym
@@ -17,8 +17,10 @@ from agxcave.agxenvs.sim.simulation_context import ExitException
 import agx
 from agxPythonModules.utils.environment import simulation, application
 from agxPythonModules.utils.callbacks import KeyboardCallback as kc
-from agxcave.agxenvs.ui.command_control_cfg import KeyboardCommandControlCfg
+from agxcave.agxenvs.ui.command_control_cfg import KeyboardCommandControlCfg, JoystickCommandControlCfg
 from agxcave.agxenvs.scene.scene_decorator import StepContext
+from agxcave.agxenvs.ui.teleoperation.joystick.control import Joystick
+from agxcave.agxenvs.ui.viewer import Viewer
 
 
 logger = logging.getLogger(__name__)
@@ -59,17 +61,29 @@ class KeyBoardListenerWrapper(gym.Wrapper):
 
     def _on_toggle_stepping(self, data):
         if data.down:
-            self.environment_stepping_enabled = not self.environment_stepping_enabled
-            self.prev_reward = 0
+            self.toggle_stepping()
 
     def _on_toggle_step_once(self, data):
         if data.down:
-            self.step_once = True
-            self.prev_reward = 0
+            self.request_single_step()
 
     def _on_reset(self, data):
         if data.down:
-            self.should_reset = True
+            self.request_reset()
+
+    def toggle_stepping(self) -> None:
+        """Toggle simulation stepping while retaining an interactive viewer."""
+        self.environment_stepping_enabled = not self.environment_stepping_enabled
+        self.prev_reward = 0
+
+    def request_single_step(self) -> None:
+        """Request one simulation step when stepping is paused."""
+        self.step_once = True
+        self.prev_reward = 0
+
+    def request_reset(self) -> None:
+        """End the current episode at the next environment step."""
+        self.should_reset = True
 
     def step(self, action):
 
@@ -108,10 +122,10 @@ class KeyBoardListenerWrapper(gym.Wrapper):
         return r
 
 
-class KeyboardCommandControlWrapper(gym.Wrapper):
-    """Keyboard control of a command term while a policy still provides actions."""
+class CommandControlWrapper(gym.Wrapper):
+    """Stateful manual control of a command term while a policy provides actions."""
 
-    def __init__(self, env: gym.Env, cfg: KeyboardCommandControlCfg):
+    def __init__(self, env: gym.Env, cfg: KeyboardCommandControlCfg | JoystickCommandControlCfg):
         super().__init__(env)
         self.cfg = cfg
 
@@ -121,15 +135,9 @@ class KeyboardCommandControlWrapper(gym.Wrapper):
         self.current_command = initial_command.detach().clone().to(dtype=torch.float32).cpu()
         self._install_scene_overlay_hook()
 
-        for mapping_name, mapping_cfg in cfg.command_mappings.items():
-            self._bind_command_mapping(mapping_name, mapping_cfg)
-
-        kc.bind(
-            name=f"Reset command: {cfg.command_term_name}",
-            key=cfg.reset_key,
-            mode=kc.Mode.NATIVE,
-            callback=self._on_reset_command,
-        )
+    def _build_info_lines(self) -> list[str]:
+        """Return HUD lines supplied by a concrete command-control device."""
+        raise NotImplementedError
 
     def _install_scene_overlay_hook(self):
         """Inject command-control lines into the normal SceneDecorator HUD pass."""
@@ -214,6 +222,46 @@ class KeyboardCommandControlWrapper(gym.Wrapper):
     def _set_command_override(self) -> None:
         self._command_manager.set_override(self.cfg.command_term_name, self.current_command)
 
+    def _before_step(self) -> None:
+        """Update the persistent command immediately before an environment step."""
+
+    def step(self, action):
+        self._before_step()
+        self._set_command_override()
+
+        obs, reward, done, truncated, info = self.env.step(action)
+
+        info["command_override"] = self.current_command.clone().numpy()
+
+        return obs, reward, done, truncated, info
+
+    def reset(self, **kwargs):
+        self.current_command.zero_()
+        self._set_command_override()
+        obs, info = self.env.reset(**kwargs)
+
+        info["command_override"] = self.current_command.clone().numpy()
+        return obs, info
+
+
+class KeyboardCommandControlWrapper(CommandControlWrapper):
+    """Keyboard control of a command term while a policy still provides actions."""
+
+    cfg: KeyboardCommandControlCfg
+
+    def __init__(self, env: gym.Env, cfg: KeyboardCommandControlCfg):
+        super().__init__(env, cfg)
+
+        for mapping_name, mapping_cfg in cfg.command_mappings.items():
+            self._bind_command_mapping(mapping_name, mapping_cfg)
+
+        kc.bind(
+            name=f"Reset command: {cfg.command_term_name}",
+            key=cfg.reset_key,
+            mode=kc.Mode.NATIVE,
+            callback=self._on_reset_command,
+        )
+
     def _key_to_label(self, key: str | int) -> str:
         special_keys = {
             kc.KEY_Up: "Up",
@@ -246,22 +294,162 @@ class KeyboardCommandControlWrapper(gym.Wrapper):
         lines.append("n: Reset episode")
         return lines
 
+
+class JoystickCommandControlWrapper(CommandControlWrapper):
+    """Rate-based joystick control of a command term while a policy provides actions."""
+
+    cfg: JoystickCommandControlCfg
+
+    def __init__(self, env: gym.Env, cfg: JoystickCommandControlCfg):
+        super().__init__(env, cfg)
+        self._joystick = Joystick(fallback_input_map=cfg.fallback_input_map)
+        for mapping_cfg in cfg.command_mappings.values():
+            if isinstance(mapping_cfg, JoystickCommandControlCfg.CommandAxisMappingCfg):
+                self._joystick.reserve_analog(mapping_cfg.axis, cfg.joystick_naming_convention)
+            elif isinstance(mapping_cfg, JoystickCommandControlCfg.CommandButtonMappingCfg):
+                self._joystick.reserve_button(mapping_cfg.button_positive, cfg.joystick_naming_convention)
+                self._joystick.reserve_button(mapping_cfg.button_negative, cfg.joystick_naming_convention)
+            else:
+                raise TypeError(f"Unsupported joystick command mapping: {type(mapping_cfg)!r}")
+        self._joystick.reserve_button(cfg.reset_button, cfg.joystick_naming_convention)
+        self._step_dt = float(self.get_wrapper_attr("step_dt"))
+
+    @property
+    def joystick(self) -> Joystick:
+        """Joystick shared with the outer play-control wrapper."""
+        return self._joystick
+
+    def _before_step(self) -> None:
+        import pygame
+
+        pygame.event.pump()
+
+        reset_pressed = self._joystick.read_button(self.cfg.reset_button)
+        if reset_pressed:
+            self.current_command.zero_()
+            return
+
+        for mapping_cfg in self.cfg.command_mappings.values():
+            if isinstance(mapping_cfg, JoystickCommandControlCfg.CommandAxisMappingCfg):
+                input_value = self._joystick.read_thumbstick(mapping_cfg.axis)
+                if abs(input_value) < mapping_cfg.deadzone:
+                    input_value = 0.0
+                if mapping_cfg.is_inverted:
+                    input_value = -input_value
+            elif isinstance(mapping_cfg, JoystickCommandControlCfg.CommandButtonMappingCfg):
+                input_value = float(self._joystick.read_button(mapping_cfg.button_positive))
+                input_value -= float(self._joystick.read_button(mapping_cfg.button_negative))
+            else:
+                raise TypeError(f"Unsupported joystick command mapping: {type(mapping_cfg)!r}")
+
+            value = float(self.current_command[mapping_cfg.index]) + input_value * mapping_cfg.rate * self._step_dt
+            self.current_command[mapping_cfg.index] = max(mapping_cfg.min_value, min(mapping_cfg.max_value, value))
+
+    def _build_info_lines(self) -> list[str]:
+        lines = [
+            f"Joystick command control ({self.cfg.command_term_name})",
+            "-" * 50,
+        ]
+        for mapping_name, mapping_cfg in self.cfg.command_mappings.items():
+            value = float(self.current_command[mapping_cfg.index])
+            if isinstance(mapping_cfg, JoystickCommandControlCfg.CommandAxisMappingCfg):
+                control_name = mapping_cfg.axis.get_name(self.cfg.joystick_naming_convention)
+            elif isinstance(mapping_cfg, JoystickCommandControlCfg.CommandButtonMappingCfg):
+                positive = mapping_cfg.button_positive.get_name(self.cfg.joystick_naming_convention)
+                negative = mapping_cfg.button_negative.get_name(self.cfg.joystick_naming_convention)
+                control_name = f"{positive}/{negative}"
+            else:
+                raise TypeError(f"Unsupported joystick command mapping: {type(mapping_cfg)!r}")
+            lines.append(f"{mapping_name:<12s} | {control_name} | {value:+.2f}")
+            lines.append(f"  {mapping_cfg.doc}")
+
+        lines.extend(
+            [
+                "-" * 50,
+                "R3: Orbit camera",
+                "D-pad Up/Down: Zoom camera in/out",
+                "Cross/A: Reset all commands",
+                "Create/View: Start new episode",
+                "Square/X: Pause/continue",
+                "Triangle/Y: Step once while paused",
+                "Options/Menu: Close simulation",
+            ]
+        )
+        return lines
+
+
+class JoystickPlayControlWrapper(gym.Wrapper):
+    """Map reserved and viewer controls from a joystick to policy playback."""
+
+    def __init__(self, env: KeyBoardListenerWrapper, cfg: JoystickCommandControlCfg):
+        super().__init__(env)
+        self.cfg = cfg
+        self._keyboard_listener = env
+        self._joystick: Joystick = self.get_wrapper_attr("joystick")
+        self._step_dt = float(self.get_wrapper_attr("step_dt"))
+        self._joystick.reserve_button(cfg.pause_button, cfg.joystick_naming_convention)
+        self._joystick.reserve_button(cfg.single_step_button, cfg.joystick_naming_convention)
+        self._previous_button_states = {
+            cfg.pause_button: False,
+            cfg.single_step_button: False,
+        }
+        self._camera_control = cfg.camera_control
+        self._viewer: Viewer | None = None
+        if self._camera_control is not None:
+            self._joystick.reserve_analog(self._camera_control.orbit_yaw_axis, cfg.joystick_naming_convention)
+            self._joystick.reserve_analog(self._camera_control.orbit_pitch_axis, cfg.joystick_naming_convention)
+            self._joystick.reserve_hat(self._camera_control.zoom_hat_axis)
+            self._viewer = cast(Viewer | None, self.get_wrapper_attr("viewer"))
+            if self._viewer is None:
+                raise RuntimeError("Joystick camera control requires a configured viewer.")
+
+    def _button_pressed(self, button) -> bool:
+        is_pressed = self._joystick.read_button(button)
+        was_pressed = self._previous_button_states[button]
+        self._previous_button_states[button] = is_pressed
+        return is_pressed and not was_pressed
+
+    def _process_events(self) -> None:
+        import pygame
+
+        for event in pygame.event.get():
+            if event.type == pygame.QUIT or self._joystick.is_close_event(event):
+                raise ExitException("*** User has closed the application with the joystick.")
+            if self._joystick.is_terminate_episode_event(event):
+                self._keyboard_listener.request_reset()
+
+    def _update_camera(self) -> None:
+        if self._camera_control is None:
+            return
+        assert self._viewer is not None
+
+        import pygame
+
+        pygame.event.pump()
+        yaw = self._joystick.read_thumbstick(self._camera_control.orbit_yaw_axis)
+        pitch = self._joystick.read_thumbstick(self._camera_control.orbit_pitch_axis)
+        if abs(yaw) < self._camera_control.deadzone:
+            yaw = 0.0
+        if abs(pitch) < self._camera_control.deadzone:
+            pitch = 0.0
+        if self._camera_control.is_pitch_inverted:
+            pitch = -pitch
+        zoom = self._joystick.read_hat(self._camera_control.zoom_hat_axis)
+
+        self._viewer.apply_orbit_camera_delta(
+            yaw_delta=yaw * self._camera_control.orbit_rate * self._step_dt,
+            pitch_delta=pitch * self._camera_control.orbit_rate * self._step_dt,
+            zoom_delta=zoom * self._camera_control.zoom_rate * self._step_dt,
+        )
+
     def step(self, action):
-        self._set_command_override()
-
-        obs, reward, done, truncated, info = self.env.step(action)
-
-        info["command_override"] = self.current_command.clone().numpy()
-
-        return obs, reward, done, truncated, info
-
-    def reset(self, **kwargs):
-        self.current_command.zero_()
-        self._set_command_override()
-        obs, info = self.env.reset(**kwargs)
-
-        info["command_override"] = self.current_command.clone().numpy()
-        return obs, info
+        self._process_events()
+        self._update_camera()
+        if self._button_pressed(self.cfg.pause_button):
+            self._keyboard_listener.toggle_stepping()
+        if self._button_pressed(self.cfg.single_step_button):
+            self._keyboard_listener.request_single_step()
+        return super().step(action)
 
 
 class RealtimeWrapper(gym.Wrapper):

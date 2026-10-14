@@ -1,4 +1,7 @@
 # Releases
+Unreleased:
+  - Add joystick command control for H1 locomotion play, including rate-based velocity targets, controller lifecycle controls, and orbit-camera control.
+
 0.1.25 (2026-10-09):
   - Add Locomotion task for Unitree H1, including pretrained policy for play.
   - Add optional repeating diffuse textures to rigid terrain and enable the AGX grid texture for H1 locomotion.
