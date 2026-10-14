@@ -7,6 +7,8 @@
 """Sub-module with utilities for the hydra configuration system."""
 
 import functools
+from collections.abc import Callable
+from typing import Any, Concatenate, ParamSpec
 
 try:
     import hydra
@@ -24,6 +26,8 @@ from agxcave.agxenvs.utils.dict import replace_slices_with_strings, replace_stri
 
 # Import the Enum class we need to reconstruct
 from agxcave.agxenvs.scene.materials.contact_material_cfg import ParamDirection
+
+_P = ParamSpec("_P")
 
 
 # Your existing helper functions (convert_numpy_types_minimal, etc.) are fine and remain unchanged.
@@ -103,12 +107,14 @@ def register_task_to_hydra(task_name: str, agent_cfg_entry_point: str) -> tuple[
     return env_cfg, agent_cfg
 
 
-def hydra_task_config(task_name: str, agent_cfg_entry_point: str):
+def hydra_task_config(
+    task_name: str, agent_cfg_entry_point: str
+) -> Callable[[Callable[Concatenate[Any, Any, _P], Any]], Callable[_P, None]]:
     """Decorator to handle the Hydra configuration for a task."""
 
-    def decorator(func):
+    def decorator(func: Callable[Concatenate[Any, Any, _P], Any]) -> Callable[_P, None]:
         @functools.wraps(func)
-        def wrapper(*args, **kwargs):
+        def wrapper(*args: _P.args, **kwargs: _P.kwargs) -> None:
             env_cfg, agent_cfg = register_task_to_hydra(task_name.split(":")[-1], agent_cfg_entry_point)
 
             @hydra.main(config_path=None, config_name=task_name.split(":")[-1], version_base="1.3")
