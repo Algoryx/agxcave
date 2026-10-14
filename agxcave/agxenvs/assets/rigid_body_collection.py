@@ -19,6 +19,8 @@ logger = logging.getLogger(__name__)
 class RigidBodyCollection(AssetBase):
     """Collection of rigid bodies spawned as a single asset."""
 
+    cfg: RigidBodyCollectionCfg
+
     def __init__(self, cfg: RigidBodyCollectionCfg):
         self.assets: dict[str, RigidBody] = {}
         self.bodies: dict[str, agx.RigidBody] = {}

@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 import math
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, cast
 
 import agx
 import numpy as np
@@ -20,7 +20,7 @@ class UniformVelocityCommand(CommandTerm):
     cfg: velocity_command_cfg.UniformVelocityCommandCfg
 
     def __init__(self, cfg: velocity_command_cfg.UniformVelocityCommandCfg, env: ManagerBasedEnv) -> None:
-        self.robot: Articulation = env.scene.assets["robot"]
+        self.robot = cast(Articulation, env.scene.assets["robot"])
         self._elapsed_time = 0.0
         self._current_resample_time = 0.0
 

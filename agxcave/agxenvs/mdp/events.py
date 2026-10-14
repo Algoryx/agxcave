@@ -5,7 +5,7 @@ from __future__ import annotations
 
 import random
 import logging
-from typing import Dict, Tuple, Any, TYPE_CHECKING
+from typing import Dict, Tuple, Any, TYPE_CHECKING, cast
 from dataclasses import fields
 import numpy as np
 
@@ -27,6 +27,8 @@ from agxcave.agxenvs.scene.materials.contact_material_cfg import (
 )
 from agxcave.agxenvs.scene.materials.material import set_material_parameters_from_cfg
 from agxcave.agxenvs.terrains.heightfield_source_cfg import HeightfieldGeneratorCfg
+from agxcave.agxenvs.terrains import DeformableTerrain
+from agxcave.agxenvs.sensors import HeightScanner
 from agxcave.agxenvs.utils.agx_math import quat_from
 from agxcave.agxenvs.mdp.utils import extract_non_none_params
 
@@ -243,7 +245,7 @@ def reset_joints_to_ground_pose(
     distance = random.uniform(*distance_range)
 
     # Get heights from height-scanner
-    sensor = env.scene.sensors[scanner_cfg.name]
+    sensor = cast(HeightScanner, env.scene.sensors[scanner_cfg.name])
 
     # Get data from sensor, in world coordinates
     yaw = sensor.yaw_from_xy_projection(sensor.observer_frame)
@@ -340,7 +342,7 @@ def randomize_terrain_bulk_properties(
     high: TerrainBulkPropertiesCfg,
 ) -> None:
 
-    terrain = env.scene.terrain
+    terrain = cast(DeformableTerrain, env.scene.terrain)
     assert terrain
     terrain_material = terrain.terrain.getTerrainMaterial()
     bulk_properties = terrain_material.getBulkProperties()
