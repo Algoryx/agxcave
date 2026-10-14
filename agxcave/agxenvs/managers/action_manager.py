@@ -35,6 +35,8 @@ class ActionTerm(ManagerTermBase):
     Each term must process raw actions and apply them to simulation assets.
     """
 
+    cfg: ActionTermCfg
+
     def __init__(self, cfg: ActionTermCfg, env: ManagerBasedEnv):
         super().__init__(cfg, env)
         self._asset: AssetBase = self._env.scene.assets[self.cfg.asset_name]
@@ -123,7 +125,7 @@ class ActionManager(ManagerBase):
         return ActionAcceptance.NOT_EVALUATED
 
     @property
-    def space(self) -> gym.Space:
+    def space(self) -> gym.spaces.Box:
         low, high = self._action_space_bounds()
         return gym.spaces.Box(
             low=low,

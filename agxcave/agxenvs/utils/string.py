@@ -10,7 +10,7 @@ import importlib
 import inspect
 import re
 from collections.abc import Callable, Sequence
-from typing import Any
+from typing import Any, cast
 
 """
 String formatting.
@@ -99,8 +99,12 @@ def is_lambda_expression(name: str) -> bool:
         Whether the input string is a lambda expression.
     """
     try:
-        ast.parse(name)
-        return isinstance(ast.parse(name).body[0], ast.Expr) and isinstance(ast.parse(name).body[0].value, ast.Lambda)
+        parsed = ast.parse(name)
+        return (
+            len(parsed.body) == 1
+            and isinstance(parsed.body[0], ast.Expr)
+            and isinstance(parsed.body[0].value, ast.Lambda)
+        )
     except SyntaxError:
         return False
 
@@ -219,7 +223,7 @@ def resolve_matching_names(
     key_idx_list = []
     # book-keeping to check that we always have a one-to-one mapping
     # i.e. each target string should match only one regular expression
-    target_strings_match_found = [None for _ in range(len(list_of_strings))]
+    target_strings_match_found: list[str | None] = [None for _ in range(len(list_of_strings))]
     keys_match_found = [[] for _ in range(len(keys))]
     # loop over all target strings
     for target_index, potential_match_string in enumerate(list_of_strings):
@@ -240,7 +244,7 @@ def resolve_matching_names(
                 keys_match_found[key_index].append(potential_match_string)
     # reorder keys if they should be returned in order of the query keys
     if preserve_order:
-        reordered_index_list = [None] * len(index_list)
+        reordered_index_list: list[int | None] = [None] * len(index_list)
         global_index = 0
         for key_index in range(len(keys)):
             for key_idx_position, key_idx_entry in enumerate(key_idx_list):
@@ -248,14 +252,15 @@ def resolve_matching_names(
                     reordered_index_list[key_idx_position] = global_index
                     global_index += 1
         # reorder index and names list
-        index_list_reorder = [None] * len(index_list)
-        names_list_reorder = [None] * len(index_list)
+        index_list_reorder: list[int | None] = [None] * len(index_list)
+        names_list_reorder: list[str | None] = [None] * len(index_list)
         for idx, reorder_idx in enumerate(reordered_index_list):
+            assert reorder_idx is not None
             index_list_reorder[reorder_idx] = index_list[idx]
             names_list_reorder[reorder_idx] = names_list[idx]
         # update
-        index_list = index_list_reorder
-        names_list = names_list_reorder
+        index_list = cast(list[int], index_list_reorder)
+        names_list = cast(list[str], names_list_reorder)
     # check that all regular expressions are matched
     if not all(keys_match_found):
         # make this print nicely aligned for debugging
@@ -312,7 +317,7 @@ def resolve_matching_names_values(
     key_idx_list = []
     # book-keeping to check that we always have a one-to-one mapping
     # i.e. each target string should match only one regular expression
-    target_strings_match_found = [None for _ in range(len(list_of_strings))]
+    target_strings_match_found: list[str | None] = [None for _ in range(len(list_of_strings))]
     keys_match_found = [[] for _ in range(len(data))]
     # loop over all target strings
     for target_index, potential_match_string in enumerate(list_of_strings):
@@ -334,7 +339,7 @@ def resolve_matching_names_values(
                 keys_match_found[key_index].append(potential_match_string)
     # reorder keys if they should be returned in order of the query keys
     if preserve_order:
-        reordered_index_list = [None] * len(index_list)
+        reordered_index_list: list[int | None] = [None] * len(index_list)
         global_index = 0
         for key_index in range(len(data)):
             for key_idx_position, key_idx_entry in enumerate(key_idx_list):
@@ -342,16 +347,17 @@ def resolve_matching_names_values(
                     reordered_index_list[key_idx_position] = global_index
                     global_index += 1
         # reorder index and names list
-        index_list_reorder = [None] * len(index_list)
-        names_list_reorder = [None] * len(index_list)
-        values_list_reorder = [None] * len(index_list)
+        index_list_reorder: list[int | None] = [None] * len(index_list)
+        names_list_reorder: list[str | None] = [None] * len(index_list)
+        values_list_reorder: list[Any] = [None] * len(index_list)
         for idx, reorder_idx in enumerate(reordered_index_list):
+            assert reorder_idx is not None
             index_list_reorder[reorder_idx] = index_list[idx]
             names_list_reorder[reorder_idx] = names_list[idx]
             values_list_reorder[reorder_idx] = values_list[idx]
         # update
-        index_list = index_list_reorder
-        names_list = names_list_reorder
+        index_list = cast(list[int], index_list_reorder)
+        names_list = cast(list[str], names_list_reorder)
         values_list = values_list_reorder
     # check that all regular expressions are matched
     if not all(keys_match_found):

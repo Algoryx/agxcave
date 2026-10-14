@@ -1,9 +1,10 @@
-from typing import Sequence
+from typing import Sequence, cast
 
 import torch
 import numpy as np
 
 from agxcave.agxenvs.manager_based_env import ManagerBasedEnv
+from agxcave.agxenvs.sensors import ContactSensor
 from agxcave.agxenvs.managers.scene_entity_cfg import SceneEntityCfg
 from agxcave.agxenvs.mdp import observations as core_mdp_obs
 from agxcave.agxenvs.assets.unitree_h1.unitree_h1 import UNITREE_H1_FOOT_BODY_NAMES
@@ -45,7 +46,7 @@ def stance_mask(env: ManagerBasedEnv) -> torch.Tensor:
 
 def foot_contact(env: ManagerBasedEnv, contact_sensor_name: str = "contact_sensor") -> torch.Tensor:
     """Return H1 foot contact based on cached net contact forces."""
-    sensor = env.scene.sensors[contact_sensor_name]
+    sensor = cast(ContactSensor, env.scene.sensors[contact_sensor_name])
     foot_forces = sensor.net_forces(UNITREE_H1_FOOT_BODY_NAMES)
 
     left_contact = 1.0 if foot_forces[0, 2] > 1.0 else 0.0
