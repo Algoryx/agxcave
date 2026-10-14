@@ -4,15 +4,17 @@ import argparse
 import os
 import sys
 import time
-from typing import cast
+from typing import TYPE_CHECKING, cast
 import torch
 import numpy as np
 import gymnasium as gym
 from agxcave.agxenvs.utils.hydra_utils import hydra_task_config
 from agxcave.agxenvs.sim.simulation_context import ExitException
 from agxcave.agxrl.saferl.vecenv_wrapper import SubprocSafeRlWrapper
-from safe_rl.modules import SACActorCritic
 import agxcave.agxtasks  # noqa: F401 - task registration
+
+if TYPE_CHECKING:
+    from safe_rl.modules import SACActorCritic
 
 AGENT_ENTRY_POINTS = {
     "ppo": "saferl_cfg_entry_point",
@@ -22,7 +24,7 @@ AGENT_ENTRY_POINTS = {
 
 
 def add_play_args(parser):
-    parser.add_argument("--task", type=str, default=None, help="Name of the task.")
+    parser.add_argument("--task", type=str, required=True, help="Name of the task.")
     parser.add_argument(
         "--algorithm",
         type=str,
@@ -118,11 +120,9 @@ def make_env(task: str, env_cfg, agx_args: list[str]):
 
 parser = argparse.ArgumentParser(description="Evaluate trained Safe-RL agent.")
 add_play_args(parser)
-task_name, original_argv = get_task_and_clean_args()
+_, original_argv = get_task_and_clean_args()
 args_cli = parser.parse_args(original_argv[1:])
-if task_name is None:
-    parser.error("--task is required")
-task_name = cast(str, task_name)
+task_name: str = args_cli.task
 
 AGENT = AGENT_ENTRY_POINTS[args_cli.algorithm]
 
@@ -130,9 +130,8 @@ AGENT = AGENT_ENTRY_POINTS[args_cli.algorithm]
 @hydra_task_config(task_name, AGENT)
 def main(env_cfg, agent_cfg):
     """Load a checkpoint and run evaluation episodes."""
-    task = cast(str, task_name)
     candidates = [
-        os.path.join("logs", "saferl", task, args_cli.algorithm, args_cli.load_run),
+        os.path.join("logs", "saferl", task_name, args_cli.algorithm, args_cli.load_run),
         os.path.join("logs", "saferl", args_cli.load_run),
         args_cli.load_run,
     ]
@@ -164,7 +163,7 @@ def main(env_cfg, agent_cfg):
             agx_args.extend(["--videoName", video_path])
 
     env = SubprocSafeRlWrapper(
-        [make_env(task, env_cfg, agx_args)],
+        [make_env(task_name, env_cfg, agx_args)],
         cfg=env_cfg,
         clip_actions=getattr(agent_cfg, "clip_actions", None),
         use_subproc=False,
@@ -180,6 +179,8 @@ def main(env_cfg, agent_cfg):
     policy_class_name = policy_cfg.pop("class_name", "ActorCritic")
 
     if args_cli.algorithm == "sac":
+        from safe_rl.modules import SACActorCritic
+
         policy = SACActorCritic(num_obs, num_obs, num_actions, **policy_cfg).to(device)
     elif policy_class_name == "ActorCriticCost":
         from safe_rl.modules import ActorCriticCost
@@ -223,7 +224,7 @@ def main(env_cfg, agent_cfg):
                 if args_cli.deterministic:
                     action = policy.act_inference(normalized_obs)
                 elif args_cli.algorithm == "sac":
-                    action = cast(SACActorCritic, policy).act(normalized_obs, deterministic=False)
+                    action = cast("SACActorCritic", policy).act(normalized_obs, deterministic=False)
                 else:
                     action = policy.act(normalized_obs)
 

@@ -19,7 +19,7 @@ import agxcave.agxtasks  # noqa: F401 - task registration
 
 
 def add_play_args(parser):
-    parser.add_argument("--task", type=str, default=None, help="Name of the task.")
+    parser.add_argument("--task", type=str, required=True, help="Name of the task.")
     parser.add_argument("--load-run", type=str, required=True, help="Run timestamp (e.g., 2025-09-01_10-31-06)")
     parser.add_argument(
         "--checkpoint",
@@ -48,21 +48,18 @@ parser = argparse.ArgumentParser(
     description="Evaluate trained SB3 agent in AGX Cave environments. If no checkpoint is specified, uses final model."
 )
 add_play_args(parser)
-task_name, original_argv = get_task_and_clean_args()
+_, original_argv = get_task_and_clean_args()
 args_cli = parser.parse_args(original_argv[1:])
-if task_name is None:
-    parser.error("--task is required")
-task_name = cast(str, task_name)
+task_name: str = args_cli.task
 
 
 @hydra_task_config(task_name, "sb3_cfg_entry_point")
 def main(env_cfg, agent_cfg):
-    task = cast(str, task_name)
     env_cfg.sim.headless = False
-    cfg = parse_env_cfg(task, device="cpu", headless=False)
+    cfg = parse_env_cfg(task_name, device="cpu", headless=False)
 
     # Construct paths from simplified arguments
-    folder_name = task_name_to_folder(task)
+    folder_name = task_name_to_folder(task_name)
     run_dir = os.path.join("logs/sb3", folder_name, args_cli.load_run)
 
     # Determine if using final model or checkpoint
@@ -105,7 +102,7 @@ def main(env_cfg, agent_cfg):
         if "--videoName" not in agx_args:
             agx_args.extend(["--videoName", video_path])
 
-    base_env = gym.make(task, cfg=cfg, render_mode="human", agx_args=agx_args)
+    base_env = gym.make(task_name, cfg=cfg, render_mode="human", agx_args=agx_args)
     wrapped_env = KeyBoardListenerWrapper(EpisodeStatsWrapper(base_env))
     real_time = realtime_from_args(args_cli)
     wrapped_env = optional_realtime_wrapper(wrapped_env, real_time=real_time)

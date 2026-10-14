@@ -9,7 +9,7 @@ import gymnasium as gym
 from datetime import datetime
 import multiprocessing as mp
 from typing import Any, cast
-from safe_rl.runners import OnPolicyRunner
+from rsl_rl.runners import OnPolicyRunner  # pyright: ignore[reportMissingImports]
 
 from agxcave.agxenvs.utils.hydra_utils import hydra_task_config
 from agxcave.agxrl.saferl.vecenv_wrapper import SubprocSafeRlWrapper

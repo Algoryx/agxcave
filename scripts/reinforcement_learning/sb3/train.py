@@ -2,7 +2,6 @@
 
 import argparse
 import multiprocessing as mp
-from typing import cast
 from stable_baselines3 import PPO
 from stable_baselines3.common.callbacks import BaseCallback
 from stable_baselines3.common.vec_env import VecNormalize
@@ -25,7 +24,7 @@ import random
 
 
 def add_sb3_args(parser):
-    parser.add_argument("--task", type=str, default=None, help="Name of the task.")
+    parser.add_argument("--task", type=str, required=True, help="Name of the task.")
     parser.add_argument("--num-envs", type=int, default=None, help="Number of environments.")
     parser.add_argument("--device", type=str, default="cpu", choices=["cpu", "cuda"], help="Device for training")
     parser.add_argument("--headless", action="store_true", help="Run simulation in headless mode")
@@ -60,11 +59,9 @@ class SimpleCheckpointCallback(BaseCallback):
         return True
 
 
-task_name, original_argv = get_task_and_clean_args()
+_, original_argv = get_task_and_clean_args()
 args_cli = parser.parse_args(original_argv[1:])
-if task_name is None:
-    parser.error("--task is required")
-task_name = cast(str, task_name)
+task_name: str = args_cli.task
 
 
 @hydra_task_config(task_name, "sb3_cfg_entry_point")
