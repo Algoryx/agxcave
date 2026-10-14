@@ -79,6 +79,7 @@ include = ["agxcave*"]
 "agxcave" = [
     "**/*.openplx",
     "**/*.agx",
+    "**/*.dae",
     "**/*.obj",
     "**/*.mtl",
     "**/*.png",
