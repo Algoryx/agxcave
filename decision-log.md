@@ -73,9 +73,7 @@ We want to be able to showcase what AGXCave can achieve. The goal is to have a p
 - Download policies somewhere else.
 
 
-# Decisions
-
-## Ignore Incompatible Variable Overrides
+## Ignore Incompatible Variable Overrides (2026-09-23)
 
 Decision: Ignore Incompatible Variable Overrides
 
