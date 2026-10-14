@@ -4,6 +4,7 @@ from types import SimpleNamespace
 from typing import cast
 import warnings
 
+import numpy as np
 import pytest
 import yaml
 from stable_baselines3.common.vec_env import DummyVecEnv
@@ -11,7 +12,7 @@ from stable_baselines3.common.vec_env import DummyVecEnv
 from agxcave.cli import train_cli
 from agxcave.cli.hydra_cli_utils import build_hydra_argv
 from agxcave.cli.play.play_cli import configure_parser
-from agxcave.cli.play import play_sb3_cli
+from agxcave.cli.play import play_lerobot_cli, play_sb3_cli
 from agxcave.cli.play.play_sb3_cli import (
     _apply_play_hydra_overrides,
     _build_vec_normalized_env,
@@ -34,6 +35,191 @@ def test_play_command_device_is_optional(arguments, command_device):
     args = configure_parser(argparse.ArgumentParser()).parse_args(["sb3", *arguments])
 
     assert args.command_device == command_device
+
+
+def test_lerobot_play_accepts_a_pretrained_model_path():
+    args = configure_parser(argparse.ArgumentParser()).parse_args(
+        [
+            "lerobot",
+            "agxcave/Task-v0",
+            "outputs/diffusion/example/pretrained_model",
+            "--task-prompt",
+            "lift cube",
+            "--n-action-steps",
+            "8",
+            "--num-episodes",
+            "2",
+            "--video",
+        ]
+    )
+
+    assert args.task == "agxcave/Task-v0"
+    assert args.path == Path("outputs/diffusion/example/pretrained_model")
+    assert args.task_prompt == "lift cube"
+    assert args.n_action_steps == 8
+    assert args.num_episodes == 2
+    assert args.video
+    assert args.device is None
+
+
+def test_lerobot_play_requires_a_task():
+    parser = configure_parser(argparse.ArgumentParser())
+
+    with pytest.raises(SystemExit):
+        parser.parse_args(["lerobot", "model/pretrained_model"])
+
+
+def test_lerobot_play_accepts_a_model_path():
+    args = configure_parser(argparse.ArgumentParser()).parse_args(
+        ["lerobot", "agxcave/Task-v0", "model/pretrained_model"]
+    )
+
+    assert args.path == Path("model/pretrained_model")
+
+
+def test_lerobot_play_rejects_checkpoint_option():
+    parser = configure_parser(argparse.ArgumentParser())
+
+    with pytest.raises(SystemExit):
+        parser.parse_args(["lerobot", "agxcave/Task-v0", "model/pretrained_model", "--checkpoint", "last"])
+
+
+def test_lerobot_play_uses_a_direct_checkpoint_without_hydra(monkeypatch):
+    args = configure_parser(argparse.ArgumentParser()).parse_args(
+        ["lerobot", "agxcave/Task-v0", "model/pretrained_model"]
+    )
+    captured = {}
+
+    def fake_run_play(play_args):
+        captured["args"] = play_args
+
+    monkeypatch.setattr(play_lerobot_cli, "_run_play", fake_run_play)
+
+    play_lerobot_cli.run(args)
+
+    assert captured["args"].path == Path("model/pretrained_model")
+
+
+def _create_pretrained_model(path):
+    path.mkdir(parents=True)
+    (path / "config.json").touch()
+    (path / "model.safetensors").touch()
+
+
+def test_lerobot_play_resolves_a_model_directory(tmp_path):
+    pretrained_path = tmp_path / "pretrained_model"
+    _create_pretrained_model(pretrained_path)
+
+    assert play_lerobot_cli._resolve_playback_pretrained_path(pretrained_path) == pretrained_path
+
+
+def test_lerobot_play_requires_a_pretrained_model_directory(tmp_path):
+    with pytest.raises(FileNotFoundError, match="Expected a LeRobot pretrained_model directory"):
+        play_lerobot_cli._resolve_playback_pretrained_path(tmp_path / "unknown")
+
+
+def test_lerobot_play_rejects_checkpoint_features_missing_from_task_environment():
+    with pytest.raises(ValueError, match="does not provide checkpoint feature"):
+        play_lerobot_cli._validate_checkpoint_features(
+            {"observation.state": SimpleNamespace(shape=(2,))},
+            {},
+        )
+
+
+def test_lerobot_play_rejects_incompatible_checkpoint_feature_shapes():
+    with pytest.raises(ValueError, match="incompatible"):
+        play_lerobot_cli._validate_checkpoint_features(
+            {"observation.state": SimpleNamespace(shape=(2,))},
+            {"observation.state": {"shape": (3,)}},
+        )
+
+
+def test_checkpoint_playback_environment_uses_task_feature_schema(monkeypatch):
+    class FakeApplication:
+        def __init__(self):
+            self.closed = False
+
+        def done(self):
+            return self.closed
+
+    class FakeEnvironment:
+        def __init__(self):
+            self.actions = []
+            self.closed = False
+            self.app = FakeApplication()
+            self.unwrapped = self
+
+        def reset(self, *, seed):
+            return {"state": "initial"}, {"seed": seed}
+
+        def step(self, action):
+            self.actions.append(action)
+            return {"state": "next"}, 1.0, False, False, {"result": "running"}
+
+        def close(self):
+            self.closed = True
+
+    environment = FakeEnvironment()
+    features = {
+        "observation.state": {"dtype": "float32", "shape": (2,), "names": ["joint_0", "joint_1"]},
+        "action": {"dtype": "float32", "shape": (2,), "names": ["joint_0", "joint_1"]},
+    }
+    create_env_calls = []
+
+    def fake_create_env(*args, **kwargs):
+        create_env_calls.append((args, kwargs))
+        return environment
+
+    monkeypatch.setattr(play_lerobot_cli, "create_env", fake_create_env)
+    monkeypatch.setattr(play_lerobot_cli, "get_features_from_env", lambda env: features)
+    policy_features = {
+        "observation.state": SimpleNamespace(shape=(2,)),
+        "action": SimpleNamespace(shape=(2,)),
+    }
+    playback_environment = play_lerobot_cli._CheckpointPlaybackEnvironment(
+        task="agxcave/Task-v0",
+        policy_features=policy_features,
+        input_features=["observation.state"],
+        output_features=["action"],
+        seed=3,
+        max_steps=None,
+        agx_args=[],
+        headless=True,
+        render_interval=5,
+        capture_video=False,
+        video_path=None,
+    )
+
+    playback_environment.connect()
+    assert not playback_environment.viewer_has_closed()
+
+    environment.app.closed = True
+    assert playback_environment.viewer_has_closed()
+
+    playback_environment.send_action(np.array([[0.25, -0.5]], dtype=np.float32))
+    playback_environment.disconnect()
+
+    assert playback_environment.features == features
+    assert create_env_calls == [
+        (
+            ("agxcave/Task-v0", "policy"),
+            {
+                "keep_only_max_steps": True,
+                "max_steps": None,
+                "headless": True,
+                "render_interval": 5,
+                "agx_args": [],
+            },
+        )
+    ]
+    np.testing.assert_allclose(environment.actions[0], [0.25, -0.5])
+    assert environment.closed
+
+
+def test_lerobot_action_conversion_flattens_torch_actions():
+    action = play_lerobot_cli._policy_action_to_array(play_lerobot_cli.torch.tensor([[1.0, 2.0]]))
+
+    assert action.tolist() == [1.0, 2.0]
 
 
 @pytest.mark.parametrize(
@@ -67,9 +253,11 @@ def test_play_accepts_hydra_configuration_selection():
         (["--render-interval", "4"], False, 4),
     ],
 )
-@pytest.mark.parametrize("source", ["sb3", "lerobot"])
-def test_play_accepts_rendering_options(source, options, headless, render_interval):
-    model_args = ["run-001"] if source == "sb3" else []
+@pytest.mark.parametrize(
+    ("source", "model_args"),
+    [("sb3", ["run-001"]), ("lerobot", ["model/pretrained_model"])],
+)
+def test_play_accepts_rendering_options(source, model_args, options, headless, render_interval):
     args = configure_parser(argparse.ArgumentParser()).parse_args([source, "agxcave/Task-v0", *model_args, *options])
 
     assert args.headless is headless
@@ -77,10 +265,12 @@ def test_play_accepts_rendering_options(source, options, headless, render_interv
 
 
 @pytest.mark.parametrize("interval", ["-1", "1.5", "invalid"])
-@pytest.mark.parametrize("source", ["sb3", "lerobot"])
-def test_play_rejects_invalid_render_interval(source, interval):
+@pytest.mark.parametrize(
+    ("source", "model_args"),
+    [("sb3", ["run-001"]), ("lerobot", ["model/pretrained_model"])],
+)
+def test_play_rejects_invalid_render_interval(source, model_args, interval):
     parser = configure_parser(argparse.ArgumentParser())
-    model_args = ["run-001"] if source == "sb3" else []
     with pytest.raises(SystemExit):
         parser.parse_args([source, "agxcave/Task-v0", *model_args, "--render-interval", interval])
 
