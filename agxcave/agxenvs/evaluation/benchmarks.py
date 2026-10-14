@@ -69,6 +69,8 @@ class BenchmarkSuite:
     5. Integration with wandb experiment tracking
 
     Usage:
+        from pathlib import Path
+
         suite = BenchmarkSuite(config=BenchmarkConfig())
 
         # Add algorithms to benchmark
@@ -81,7 +83,7 @@ class BenchmarkSuite:
 
         # Generate reports
         suite.generate_report()
-        suite.save_results('benchmark_results.json')
+        suite.save_results(Path('benchmark_results.json'))
     """
 
     def __init__(self, config: BenchmarkConfig = None):
@@ -442,7 +444,7 @@ class BenchmarkSuite:
 
         print("=" * 70)
 
-    def generate_report(self, filepath: str = None) -> str:
+    def generate_report(self, filepath: Path | None = None) -> str:
         """
         Generate comprehensive benchmark report.
 
@@ -493,15 +495,15 @@ class BenchmarkSuite:
         report_text = "\n".join(report_parts)
 
         # Save to file if requested
-        if filepath:
-            Path(filepath).parent.mkdir(parents=True, exist_ok=True)
-            with open(filepath, "w") as f:
+        if filepath is not None:
+            filepath.parent.mkdir(parents=True, exist_ok=True)
+            with filepath.open("w") as f:
                 f.write(report_text)
             print(f"Report saved to {filepath}")
 
         return report_text
 
-    def save_results(self, filepath: str):
+    def save_results(self, filepath: Path):
         """Save complete benchmark results to JSON file."""
         import json
 
@@ -526,9 +528,9 @@ class BenchmarkSuite:
             "generated_at": time.time(),
         }
 
-        Path(filepath).parent.mkdir(parents=True, exist_ok=True)
+        filepath.parent.mkdir(parents=True, exist_ok=True)
 
-        with open(filepath, "w") as f:
+        with filepath.open("w") as f:
             json.dump(save_data, f, indent=2)
 
         print(f"Results saved to {filepath}")

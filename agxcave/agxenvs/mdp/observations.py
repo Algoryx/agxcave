@@ -4,12 +4,13 @@
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Sequence
+from typing import TYPE_CHECKING, Sequence, cast
 
 import agx
 import torch
 
 from agxcave.agxenvs.assets import Articulation
+from agxcave.agxenvs.assets.KomatsuExcavator.komatsu_excavator import KomatsuExcavator
 from agxcave.agxenvs.managers.scene_entity_cfg import SceneEntityCfg
 
 if TYPE_CHECKING:
@@ -236,21 +237,21 @@ def joint_effort_norm(
 
 def robot_ypr(env: ManagerBasedEnv, robot_cfg: SceneEntityCfg) -> torch.Tensor:
     # TODO: The imu should also be a dedicated sensor.
-    robot = env.scene.assets[robot_cfg.name]
+    robot = cast(KomatsuExcavator, env.scene.assets[robot_cfg.name])
     ypr = robot.imu.get_ypr()
     return torch.tensor(ypr, device=env.device).unsqueeze(0)
 
 
 def robot_pitch_from_ypr(env: ManagerBasedEnv, robot_cfg: SceneEntityCfg) -> torch.Tensor:
     # TODO: Use function robot_yrp
-    robot = env.scene.assets[robot_cfg.name]
+    robot = cast(KomatsuExcavator, env.scene.assets[robot_cfg.name])
     _, pitch, _ = robot.imu.get_ypr()
     return torch.tensor([pitch], device=env.device).unsqueeze(0)
 
 
 def robot_yaw_from_ypr(env: ManagerBasedEnv, robot_cfg: SceneEntityCfg) -> torch.Tensor:
     # TODO: Use function robot_yrp
-    robot = env.scene.assets[robot_cfg.name]
+    robot = cast(KomatsuExcavator, env.scene.assets[robot_cfg.name])
     yaw, _, _ = robot.imu.get_ypr()
     return torch.tensor([yaw], device=env.device).unsqueeze(0)
 

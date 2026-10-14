@@ -2,13 +2,14 @@ import torch
 import numpy as np
 import agx
 from agxcave.agxenvs.assets import Articulation
+from agxcave.agxenvs.sensors import ContactSensor
 from agxcave.agxenvs.assets.unitree_h1.unitree_h1 import UNITREE_H1_FOOT_BODY_NAMES
 from agxcave.agxenvs.manager_based_env import ManagerBasedEnv
 from agxcave.agxenvs.managers.scene_entity_cfg import SceneEntityCfg
 import agxcave.agxtasks.locomotion.mdp.observations as obs
 
 from agxcave.agxenvs.managers.manager_base import ManagerTermBase
-from typing import Mapping, Sequence
+from typing import Mapping, Sequence, cast
 
 
 # ---------------------------------------------------------
@@ -20,7 +21,7 @@ def tracking_lin_vel_x(
     command_name: str = "base_velocity",
     sigma: float = 0.25,
 ) -> torch.Tensor:
-    robot: Articulation = env.scene.assets[robot_cfg.name]
+    robot = cast(Articulation, env.scene.assets[robot_cfg.name])
     pelvis = robot.ref_body
 
     local_vel = pelvis.getFrame().transformVectorToLocal(pelvis.getVelocity())
@@ -43,7 +44,7 @@ def tracking_lin_vel_x_high_speed(
     min_speed: float = 1.0,
     max_speed: float = 2.0,
 ) -> torch.Tensor:
-    robot: Articulation = env.scene.assets[robot_cfg.name]
+    robot = cast(Articulation, env.scene.assets[robot_cfg.name])
     pelvis = robot.ref_body
 
     local_vel = pelvis.getFrame().transformVectorToLocal(pelvis.getVelocity())
@@ -69,7 +70,7 @@ def tracking_lin_vel_y(
     command_name: str = "base_velocity",
     sigma: float = 0.05,
 ) -> torch.Tensor:
-    robot: Articulation = env.scene.assets[robot_cfg.name]
+    robot = cast(Articulation, env.scene.assets[robot_cfg.name])
     pelvis = robot.ref_body
 
     local_vel = pelvis.getFrame().transformVectorToLocal(pelvis.getVelocity())
@@ -92,7 +93,7 @@ def tracking_ang_vel(
     command_name: str = "base_velocity",
     sigma: float = 0.25,
 ) -> torch.Tensor:
-    robot: Articulation = env.scene.assets[robot_cfg.name]
+    robot = cast(Articulation, env.scene.assets[robot_cfg.name])
     pelvis = robot.ref_body
 
     pelvis_ang_vel = pelvis.getFrame().transformVectorToLocal(pelvis.getAngularVelocity())
@@ -113,7 +114,7 @@ def tracking_ang_vel(
 # 3. POSTURAL STABILITY
 # ---------------------------------------------------------
 def postural_stability(env: ManagerBasedEnv, robot_cfg: SceneEntityCfg = SceneEntityCfg("robot")) -> torch.Tensor:
-    robot: Articulation = env.scene.assets[robot_cfg.name]
+    robot = cast(Articulation, env.scene.assets[robot_cfg.name])
     pelvis = robot.ref_body
 
     local_ang_vel = pelvis.getFrame().transformVectorToLocal(pelvis.getAngularVelocity())
@@ -141,7 +142,7 @@ def base_height_tracking(
 ) -> torch.Tensor:
     """Tracking of linear velocity commands (xy axes) combined with adaptive crouching based on forward speed. The faster the command, the more the robot should crouch to maintain stability."""
 
-    robot: Articulation = env.scene.assets[robot_cfg.name]
+    robot = cast(Articulation, env.scene.assets[robot_cfg.name])
     pelvis = robot.ref_body
 
     # 1. Calculate Stance Mask using phase from observations
@@ -254,7 +255,7 @@ class feet_air_time(ManagerTermBase):
         contact_sensor_name: str = "contact_sensor",
     ) -> torch.Tensor:
         # 1. Get Force Contacts
-        sensor = self._env.scene.sensors[contact_sensor_name]
+        sensor = cast(ContactSensor, self._env.scene.sensors[contact_sensor_name])
         foot_forces = sensor.net_forces(UNITREE_H1_FOOT_BODY_NAMES)
         current_contact = torch.tensor(foot_forces[:, 2] > 1.0, device=self.device, dtype=torch.bool)
 
@@ -298,7 +299,7 @@ def contact(
 ) -> torch.Tensor:
     """Rewards striking the ground at the correct phase, penalizes striking early."""
     # Get Force
-    sensor = env.scene.sensors[contact_sensor_name]
+    sensor = cast(ContactSensor, env.scene.sensors[contact_sensor_name])
     foot_forces = sensor.net_forces(UNITREE_H1_FOOT_BODY_NAMES)
     is_contacting = torch.tensor(foot_forces[:, 2] > 1.0, device=env.device, dtype=torch.float32)
 
@@ -319,7 +320,7 @@ def limb_synchronization(
     env: ManagerBasedEnv, robot_cfg: SceneEntityCfg = SceneEntityCfg("robot"), sigma: float = 0.25
 ) -> torch.Tensor:
     """Cross-limb (Left Hip to Right Shoulder) synchronization."""
-    robot: Articulation = env.scene.assets[robot_cfg.name]
+    robot = cast(Articulation, env.scene.assets[robot_cfg.name])
 
     # Fetch exactly the 4 joints we need
     lh = robot.joint_interface.positions(["left_hip_pitch_joint"])["left_hip_pitch_joint"]
@@ -348,7 +349,7 @@ def rest_pose_penalty(
     if joint_names is None:
         joint_names = ()
 
-    robot: Articulation = env.scene.assets[robot_cfg.name]
+    robot = cast(Articulation, env.scene.assets[robot_cfg.name])
 
     positions = robot.joint_interface.positions(joint_names)
     pos_array = torch.tensor([positions[j] for j in joint_names], device=env.device, dtype=torch.float32)
@@ -365,7 +366,7 @@ def dof_vel_penalty(
     robot_cfg: SceneEntityCfg = SceneEntityCfg("robot"),
 ) -> torch.Tensor:
     """Penalizes excessive joint velocity across the entire robot."""
-    robot: Articulation = env.scene.assets[robot_cfg.name]
+    robot = cast(Articulation, env.scene.assets[robot_cfg.name])
 
     # Fetch all joint velocities
     velocities = robot.joint_interface.velocities(robot.cfg.joint_names)
@@ -400,10 +401,10 @@ class feet_clearance(ManagerTermBase):
         max_lin_vel: float = 2.0,
         contact_sensor_name: str = "contact_sensor",
     ) -> torch.Tensor:
-        robot: Articulation = self._env.scene.assets[robot_cfg.name]
+        robot = cast(Articulation, self._env.scene.assets[robot_cfg.name])
 
         # 1. Contact Detection (> 0.1 N)
-        sensor = self._env.scene.sensors[contact_sensor_name]
+        sensor = cast(ContactSensor, self._env.scene.sensors[contact_sensor_name])
         foot_forces = sensor.net_forces(UNITREE_H1_FOOT_BODY_NAMES)
         contact_mask = torch.tensor(foot_forces[:, 2] > 0.1, device=self.device, dtype=torch.bool)
 
@@ -468,7 +469,7 @@ def joint_position_tracking(
     Reward encouraging accurate joint position tracking with velocity-based stride adaptation.
     """
 
-    robot: Articulation = env.scene.assets[robot_cfg.name]
+    robot = cast(Articulation, env.scene.assets[robot_cfg.name])
 
     positions = robot.joint_interface.positions(robot.cfg.joint_names)
     velocities = robot.joint_interface.velocities(robot.cfg.joint_names)
@@ -496,7 +497,7 @@ def orientation(env: ManagerBasedEnv, robot_cfg: SceneEntityCfg = SceneEntityCfg
     """
     Penalizes the robot for tilting away from upright gravity alignment. If the robot is perfectly upright (aligned with gravity), the X and Y components of gravity_orientation should be close to 0, and only the Z component should be dominant. If the robot leans or tilts, the X and Y components will grow, increasing the reward value (which might be used as a penalty).
     """
-    robot: Articulation = env.scene.assets[robot_cfg.name]
+    robot = cast(Articulation, env.scene.assets[robot_cfg.name])
     pelvis = robot.ref_body
 
     gravity_world = agx.Vec3(0.0, 0.0, -1.0)
@@ -514,7 +515,7 @@ def angular_momentum_regularization(
     env: ManagerBasedEnv, robot_cfg: SceneEntityCfg = SceneEntityCfg("robot")
 ) -> torch.Tensor:
     """Encourages the upper body to counter-balance the lower body's momentum."""
-    robot: Articulation = env.scene.assets[robot_cfg.name]
+    robot = cast(Articulation, env.scene.assets[robot_cfg.name])
 
     L_total = np.zeros(3)
     for rb in robot._bodies:
@@ -534,7 +535,7 @@ def collision(
     contact_sensor_name: str = "contact_sensor",
 ) -> torch.Tensor:
     collisions = 0
-    sensor = env.scene.sensors[contact_sensor_name]
+    sensor = cast(ContactSensor, env.scene.sensors[contact_sensor_name])
     body_forces = sensor.net_forces()
 
     for body_name, total_force in zip(sensor.cfg.body_names, body_forces):
@@ -563,7 +564,7 @@ class dof_acc(ManagerTermBase):
         env: ManagerBasedEnv,
         robot_cfg: SceneEntityCfg = SceneEntityCfg("robot"),
     ) -> torch.Tensor:
-        robot: Articulation = env.scene.assets[robot_cfg.name]
+        robot = cast(Articulation, env.scene.assets[robot_cfg.name])
 
         velocities = robot.joint_interface.velocities(robot.cfg.joint_names)
         dof_v = torch.tensor([velocities[j] for j in robot.cfg.joint_names], device=env.device, dtype=torch.float32)
@@ -587,7 +588,7 @@ def rest_alignment(
     align_joint_names: Sequence[str] | None = None,
     ref_p: Mapping[str, float] | None = None,
 ) -> torch.Tensor:
-    robot: Articulation = env.scene.assets[robot_cfg.name]
+    robot = cast(Articulation, env.scene.assets[robot_cfg.name])
 
     if align_joint_names is None:
         align_joint_names = ()
@@ -615,7 +616,7 @@ def rest_alignment(
 
 
 def torques(env: ManagerBasedEnv, robot_cfg: SceneEntityCfg = SceneEntityCfg("robot")) -> torch.Tensor:
-    robot: Articulation = env.scene.assets[robot_cfg.name]
+    robot = cast(Articulation, env.scene.assets[robot_cfg.name])
 
     # Query only motorized joints for their applied efforts.
     actuated_names = list(robot.joint_interface.actuated_joints.keys())
