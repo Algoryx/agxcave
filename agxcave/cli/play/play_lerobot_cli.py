@@ -115,6 +115,8 @@ class _CheckpointPlaybackEnvironment:
         seed: int,
         max_steps: int | None,
         agx_args: list[str],
+        headless: bool,
+        render_interval: int,
         capture_video: bool,
         video_path: str | None,
     ) -> None:
@@ -125,6 +127,8 @@ class _CheckpointPlaybackEnvironment:
         self.seed = seed
         self.max_steps = max_steps
         self.agx_args = agx_args
+        self.headless = headless
+        self.render_interval = render_interval
         self.capture_video = capture_video
         self.video_path = video_path
         self.features: dict[str, dict] = {}
@@ -143,6 +147,8 @@ class _CheckpointPlaybackEnvironment:
             "policy",
             keep_only_max_steps=True,
             max_steps=self.max_steps,
+            headless=self.headless,
+            render_interval=self.render_interval,
             agx_args=self.agx_args,
         )
         try:
@@ -257,6 +263,8 @@ def _run_play(args: argparse.Namespace) -> None:
         seed=args.seed,
         max_steps=args.max_steps,
         agx_args=build_agx_args(args.agx_args, rcs=args.rcs),
+        headless=args.headless,
+        render_interval=args.render_interval if args.render_interval is not None else 1,
         capture_video=args.video,
         video_path=video_path,
     )

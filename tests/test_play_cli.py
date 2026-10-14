@@ -164,7 +164,13 @@ def test_checkpoint_playback_environment_uses_task_feature_schema(monkeypatch):
         "observation.state": {"dtype": "float32", "shape": (2,), "names": ["joint_0", "joint_1"]},
         "action": {"dtype": "float32", "shape": (2,), "names": ["joint_0", "joint_1"]},
     }
-    monkeypatch.setattr(play_lerobot_cli, "create_env", lambda *args, **kwargs: environment)
+    create_env_calls = []
+
+    def fake_create_env(*args, **kwargs):
+        create_env_calls.append((args, kwargs))
+        return environment
+
+    monkeypatch.setattr(play_lerobot_cli, "create_env", fake_create_env)
     monkeypatch.setattr(play_lerobot_cli, "get_features_from_env", lambda env: features)
     policy_features = {
         "observation.state": SimpleNamespace(shape=(2,)),
@@ -178,6 +184,8 @@ def test_checkpoint_playback_environment_uses_task_feature_schema(monkeypatch):
         seed=3,
         max_steps=None,
         agx_args=[],
+        headless=True,
+        render_interval=5,
         capture_video=False,
         video_path=None,
     )
@@ -192,6 +200,18 @@ def test_checkpoint_playback_environment_uses_task_feature_schema(monkeypatch):
     playback_environment.disconnect()
 
     assert playback_environment.features == features
+    assert create_env_calls == [
+        (
+            ("agxcave/Task-v0", "policy"),
+            {
+                "keep_only_max_steps": True,
+                "max_steps": None,
+                "headless": True,
+                "render_interval": 5,
+                "agx_args": [],
+            },
+        )
+    ]
     np.testing.assert_allclose(environment.actions[0], [0.25, -0.5])
     assert environment.closed
 
