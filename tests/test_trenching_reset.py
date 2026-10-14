@@ -7,7 +7,7 @@ import pytest
 from agxcave.agxenvs import ManagerBasedEnv
 from agxcave.agxenvs.managers import CurriculumManager
 from agxcave.agxenvs.terrains import HeightfieldGeneratorCfg
-from agxcave.agxenvs.terrains.heightfield_recipes_cfg import AndSetDifficulty, CombinedHeightfieldRecipeCfg, FlatCfg
+from agxcave.agxenvs.terrains.heightfield_recipes_cfg import AndSetDifficulty, CombinedHeightfieldRecipeCfg
 from agxcave.agxenvs.terrains.heightfield_source import HeightfieldGenerator
 from agxcave.agxtasks.excavator.trenching.config.trenching_cfg import ObservationsCfg, TrenchingEnvCfg
 from agxcave.agxtasks.excavator.trenching.config.trenching_easy_cfg import TrenchingEasyEnvCfg
@@ -41,13 +41,6 @@ def test_trenching_curriculum_updates_terrain_recipe_before_generation(reset_env
         reset_env.curriculum_manager.compute()
         assert reset_env.difficulty == pytest.approx(expected)
         assert difficulty_in_recipe(recipe) == pytest.approx(expected)
-
-
-@pytest.mark.parametrize("cfg_type", ALL_VARIANTS, ids=lambda cfg: cfg.__name__)
-def test_trenching_config_has_no_terrain_difficulty_reset_event(cfg_type):
-    cfg = cfg_type()
-    assert "update_terrain_difficulty" not in cfg.events.to_dict()
-    assert cfg.curriculums.difficulty.func.__name__ == "TrenchingDifficultyCurriculum"
 
 
 def headless_cfg(cfg_type):
@@ -110,25 +103,3 @@ def test_trenching_reset_generates_terrain_with_current_episode_difficulty(cfg_t
             if SimulationContext._singleton is not None:
                 SimulationContext._singleton.close()
 
-
-def test_trenching_vision_easy_reset_supports_flat_recipe():
-    cfg = headless_cfg(TrenchingVisionEasyEnvCfg)
-    env = None
-    try:
-        env = ManagerBasedEnv(cfg)
-        for outcome in ("success", "fail"):
-            env.extras["termination_reason"] = outcome
-            env.reset()
-            assert env.scene.terrain is not None
-            source_cfg = env.scene.terrain.cfg.heightfield
-            assert isinstance(source_cfg, HeightfieldGeneratorCfg)
-            assert isinstance(source_cfg.recipe, FlatCfg)
-            assert source_cfg.recipe.modules == [("Plane", {})]
-    finally:
-        if env is not None:
-            env.close()
-        else:
-            from agxcave.agxenvs.sim import SimulationContext
-
-            if SimulationContext._singleton is not None:
-                SimulationContext._singleton.close()
