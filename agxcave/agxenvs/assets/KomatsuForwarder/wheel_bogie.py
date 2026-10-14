@@ -2,6 +2,7 @@ import agx
 import agxCollide
 import agxModel
 import agxPowerLine
+from typing import Any
 
 import numpy as np
 from agxPythonModules.utils.Struct import Struct
@@ -9,7 +10,7 @@ from agxPythonModules.utils.Struct import Struct
 from agxPythonModules.utils.environment import simulation
 
 # Settings for TwoBodyTire and rolling friction
-tire_settings = dict(
+tire_settings: dict[str, Any] = dict(
     {
         "stiffness": {
             "radial": 1.0e7,

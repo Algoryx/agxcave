@@ -5,6 +5,7 @@ import os
 from pathlib import Path
 import random
 import sys
+from typing import Any
 
 import numpy as np
 import torch
@@ -277,7 +278,7 @@ def _run_sb3_training(env_cfg, agent_cfg, args_cli):
         model.set_env(vec_env)
     else:
         # Add required settings defined in sb3_ppo_cfg.yaml
-        ppo_kwargs = dict(
+        ppo_kwargs: dict[str, Any] = dict(
             policy=agent_cfg["policy"],
             env=vec_env,
             learning_rate=agent_cfg["learning_rate"],
@@ -340,7 +341,7 @@ def _run_sb3_training(env_cfg, agent_cfg, args_cli):
             callbacks.append(wandb_callback)
 
     print(f"Starting training - Logs: {log_dir}")
-    learn_kwargs = dict(
+    learn_kwargs: dict[str, Any] = dict(
         total_timesteps=total_timesteps,
         callback=callbacks,
         progress_bar=True,
