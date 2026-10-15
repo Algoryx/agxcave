@@ -340,40 +340,40 @@ class CylindricalTaskSpaceAction(CylindricalTaskSpaceActionBase[agx_math.AgxPose
         self._asset.set_joint_position_target(joint_action)
 
 
-class BoomTipAction(CylindricalTaskSpaceActionBase[HybridTarget]):
+class BoomTipAction(CylindricalTaskSpaceActionBase[HybridTarget[agx_math.AgxTwist]]):
     """Command end-effector velocity as ``[r_dot, theta_dot, z_dot]``.
 
-    ``theta_dot`` directly commands ``azimuth_joint_name``. Radial and vertical
-    velocity are solved with the azimuth joint removed from the Jacobian.
+    ``theta_dot`` directly commands ``theta_joint_name``. Radial and vertical
+    velocity are solved with the theta joint removed from the Jacobian.
     """
 
     cfg: actions_cfg.BoomTipActionCfg
     ACTION_DIM = 3
 
     def __init__(self, cfg: actions_cfg.BoomTipActionCfg, env: ManagerBasedEnv) -> None:
-        self._azimuth_joint_index = 0
+        self._theta_joint_index = 0
         super().__init__(cfg, env)
         try:
-            self._azimuth_joint_index = self.joint_names.index(cfg.azimuth_joint_name)
+            self._theta_joint_index = self.joint_names.index(cfg.theta_joint_name)
         except ValueError as error:
             raise ValueError(
-                f"Azimuth joint {cfg.azimuth_joint_name!r} is not controlled by chain {cfg.chain_name!r}."
+                f"theta joint {cfg.theta_joint_name!r} is not controlled by chain {cfg.chain_name!r}."
             ) from error
         self._target = self.initial_target
 
     @property
-    def initial_target(self) -> HybridTarget:
-        return HybridTarget({self._azimuth_joint_index: 0.0}, (agx.Vec3(), agx.Vec3()))
+    def initial_target(self) -> HybridTarget[agx_math.AgxTwist]:
+        return HybridTarget({self._theta_joint_index: 0.0}, (agx.Vec3(), agx.Vec3()))
 
     def process_actions(self, actions: torch.Tensor) -> None:
         super().process_actions(actions)
         radius_velocity, theta_velocity, z_velocity = self._processed_actions.tolist()
-        theta = self._get_current_q()[self._azimuth_joint_index]
+        theta = self._get_current_q()[self._theta_joint_index]
         radial_and_vertical_velocity = agx.Vec3(
             radius_velocity * math.cos(theta), radius_velocity * math.sin(theta), z_velocity
         )
         self._target = HybridTarget(
-            {self._azimuth_joint_index: theta_velocity},
+            {self._theta_joint_index: theta_velocity},
             (radial_and_vertical_velocity, agx.Vec3()),
         )
 

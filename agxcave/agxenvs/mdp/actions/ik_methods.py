@@ -140,7 +140,7 @@ class VelocityDifferentialIKMethod(BaseIKMethod[AgxTwist]):
         return q_dot_target.tolist()
 
 
-class HybridVelocityIKMethod(BaseIKMethod[HybridTarget]):
+class HybridVelocityIKMethod(BaseIKMethod[HybridTarget[AgxTwist]]):
     """Solve task velocity with selected joint velocities held fixed."""
 
     cfg: DifferentialIKMethodCfg

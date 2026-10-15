@@ -179,8 +179,8 @@ class BoomTipActionCfg(TaskSpaceActionCfg):
     command_type = "cylindrical_velocity"
     cylindrical_origin_joint_name: str = MISSING
     """Joint whose first attachment defines the center of the cylindrical coordinates."""
-    azimuth_joint_name: str = MISSING
-    """Joint driven directly by the azimuth velocity command."""
+    theta_joint_name: str = MISSING
+    """Joint driven directly by the theta velocity command."""
     method: HybridVelocityIKMethodCfg = HybridVelocityIKMethodCfg(task_space_components=("linear",))
 
     def __post_init__(self) -> None:
