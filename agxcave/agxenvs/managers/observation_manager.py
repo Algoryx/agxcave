@@ -51,9 +51,10 @@ class ObservationManager(ManagerBase):
         for group_name, group_dim in self._group_obs_dim.items():
             # create table for term information
             table = PrettyTable()
-            table.title = f"Active Observation Terms in Group: '{group_name}'"
+            title = f"Active Observation Terms in Group: '{group_name}'"
             if self._group_obs_concatenate[group_name]:
-                table.title += f" (shape: {group_dim})"
+                title += f" (shape: {group_dim})"
+            table.title = title
             table.field_names = ["Index", "Name", "Shape"]
             # set alignment of table columns
             table.align["Name"] = "l"

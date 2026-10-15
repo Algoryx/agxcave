@@ -75,7 +75,7 @@ def class_to_dict(obj: object) -> dict[str, Any]:
     return data
 
 
-def update_class_from_dict(obj, data: dict[str, Any], _ns: str = "") -> None:
+def update_class_from_dict(obj, data: Mapping[str, Any], _ns: str = "") -> None:
     """Reads a dictionary and sets object variables recursively.
 
     This function performs in-place update of the class member attributes.

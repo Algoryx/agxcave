@@ -330,7 +330,7 @@ if __name__ == "__main__":
 
 
 def integrate_with_wandb(
-    results: dict, project_name: str = "agxcave-benchmark", run_name: str = None, tags: list = None
+    results: dict, project_name: str = "agxcave-benchmark", run_name: str | None = None, tags: list | None = None
 ):
     """
     Log evaluation results to Weights & Biases.

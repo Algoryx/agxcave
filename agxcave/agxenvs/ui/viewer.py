@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, cast
 
 import agx
 import agxCollide
@@ -82,13 +82,13 @@ class Viewer:
 
     def _get_origin_frame(self):
         if self.cfg.origin_type == "body":
-            body = self._sim.getRigidBody(self.cfg.origin_name)
+            body = self._sim.getRigidBody(cast(str, self.cfg.origin_name))
             if body is None:
                 raise RuntimeError(f"Rigid body '{self.cfg.origin_name}' not found in simulation.")
             return body.getFrame()
 
         if self.cfg.origin_type == "observer":
-            observer = self._sim.getObserverFrame(self.cfg.origin_name)
+            observer = self._sim.getObserverFrame(cast(str, self.cfg.origin_name))
             if observer is None:
                 raise RuntimeError(f"Observer frame '{self.cfg.origin_name}' not found in simulation.")
             return observer.getFrame()

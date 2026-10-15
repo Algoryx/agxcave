@@ -15,7 +15,7 @@ class Sb3VecEnvWrapper:
     """Wrapper for creating and configuring SB3 vectorized environments."""
 
     @staticmethod
-    def create_vec_env(env_fns, agent_cfg: dict, normalize_obs: bool = None):
+    def create_vec_env(env_fns, agent_cfg: dict, normalize_obs: bool | None = None):
         """Create vectorized environment with optional normalization.
 
         Args:

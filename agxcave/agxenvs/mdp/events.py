@@ -91,7 +91,7 @@ def reset_asset_state_uniform(
     pitch_val = random.uniform(pitch_min, pitch_max)
     yaw_val = random.uniform(yaw_min, yaw_max)
 
-    rot = tuple(quat_from(roll_val, pitch_val, yaw_val))  # type: ignore[arg-type]
+    rot = cast(tuple[float, float, float, float], tuple(quat_from(roll_val, pitch_val, yaw_val)))
     if isinstance(asset, (RigidBody, Articulation, MeshObject)):
         asset.set_root_pose(pos=(x_val, y_val, z_val), rot=rot)
         asset.set_root_velocity((0.0, 0.0, 0.0), (0.0, 0.0, 0.0))
@@ -455,7 +455,7 @@ def sample_parameter(
 
 def sample_reach_target_pos(
     env,
-    position_range: dict[str, tuple[float, float]] = None,
+    position_range: dict[str, tuple[float, float]] | None = None,
     target_attr: str = "reach_target_pos",
 ) -> None:
     """

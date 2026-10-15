@@ -905,7 +905,7 @@ def bucket_curl_reward(
 def digging_direction_reward(
     env,
     robot_cfg: SceneEntityCfg,
-    frame_name: str = None,
+    frame_name: str | None = None,
 ) -> torch.Tensor:
     """
     Reward digging in teeth direction.

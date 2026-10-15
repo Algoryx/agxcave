@@ -8,7 +8,7 @@
 
 import functools
 from collections.abc import Callable
-from typing import Any, Concatenate, ParamSpec
+from typing import Any, Concatenate, ParamSpec, cast
 
 try:
     import hydra
@@ -119,7 +119,7 @@ def hydra_task_config(
 
             @hydra.main(config_path=None, config_name=task_name.split(":")[-1], version_base="1.3")
             def hydra_main(hydra_cfg: DictConfig, env_cfg=env_cfg, agent_cfg=agent_cfg):
-                hydra_cfg_dict = OmegaConf.to_container(hydra_cfg, resolve=True)
+                hydra_cfg_dict = cast(dict, OmegaConf.to_container(hydra_cfg, resolve=True))
                 hydra_cfg_dict = replace_strings_with_slices(hydra_cfg_dict)
 
                 # ... (your reconstruct_enums_in_config function stays here) ...
