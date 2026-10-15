@@ -19,7 +19,8 @@ from agxcave.agxenvs.common import ViewerCfg
 from agxcave.agxenvs.managers.action_manager import ActionAcceptance
 from agxcave.agxenvs.mdp.actions.actions_cfg import (
     CylindricalTaskSpaceActionCfg,
-    BoomTipActionCfg,
+    BoomTipPositionActionCfg,
+    BoomTipVelocityActionCfg,
     PositionDifferentialIKMethodCfg,
     PositionIKMethodCfg,
     TaskSpaceLinearVelocityActionCfg,
@@ -30,7 +31,8 @@ from agxcave.agxenvs.mdp.actions.actions_cfg import (
 )
 from agxcave.agxenvs.mdp.actions.task_space_actions import (
     CylindricalTaskSpaceAction,
-    BoomTipAction,
+    BoomTipPositionAction,
+    BoomTipVelocityAction,
     TaskSpaceLinearVelocityAction,
     TaskSpacePoseAction,
     TaskSpacePositionAction,
@@ -270,7 +272,7 @@ def test_cylindrical_task_space_action_converts_target_to_cartesian(
         (agx.Vec3(0.0, 2.0, 0.4), agx.Vec3(), [0.5, 1.5, -0.2], [-3.0, 0.5, -0.2]),
     ],
 )
-def test_cylindrical_task_space_velocity_action_converts_target_to_cartesian_velocity(
+def test_boom_tip_velocity_action_converts_target_to_cartesian_velocity(
     panda_action_env: ManagerBasedEnv,
     monkeypatch: pytest.MonkeyPatch,
     current_position: agx.Vec3,
@@ -278,35 +280,37 @@ def test_cylindrical_task_space_velocity_action_converts_target_to_cartesian_vel
     command: list[float],
     expected_velocity: list[float],
 ):
-    action = BoomTipAction(
-        BoomTipActionCfg(
+    action = BoomTipVelocityAction(
+        BoomTipVelocityActionCfg(
             asset_name="robot",
             chain_name="arm",
             cylindrical_origin_joint_name="panda_joint1",
-            azimuth_joint_name="panda_joint1",
+            theta_joint_name="panda_joint1",
             scale=1.0,
         ),
         panda_action_env,
     )
-    monkeypatch.setattr(action._chain, "compute_FK_b", lambda q: (agx.Quat(), current_position))
+    monkeypatch.setattr(action, "_get_current_q", lambda: [0.0] * action._num_joints)
     monkeypatch.setattr(action, "_cylindrical_origin_b", lambda: origin_position)
 
     action.process_actions(torch.tensor(command, device=action.device))
 
-    assert action._target.radius_velocity == pytest.approx(command[0])
-    assert action._target.theta_velocity == pytest.approx(command[1])
-    assert action._target.z_velocity == pytest.approx(command[2])
+    fixed_joint_targets = action._target.fixed_joint_targets
+    linear_velocity, angular_velocity = action._target.remaining_task_target
+    assert fixed_joint_targets[action._theta_joint_index] == pytest.approx(command[1])
+    assert tuple(linear_velocity) == pytest.approx([command[0], 0.0, command[2]])
+    assert tuple(angular_velocity) == pytest.approx([0.0, 0.0, 0.0])
 
 
-def test_boom_tip_action_moves_only_azimuth_joint_for_pure_theta_command(
+def test_boom_tip_velocity_action_moves_only_theta_joint_for_pure_theta_command(
     panda_action_env: ManagerBasedEnv, monkeypatch: pytest.MonkeyPatch
 ):
-    action = BoomTipAction(
-        BoomTipActionCfg(
+    action = BoomTipVelocityAction(
+        BoomTipVelocityActionCfg(
             asset_name="robot",
             chain_name="arm",
             cylindrical_origin_joint_name="panda_joint1",
-            azimuth_joint_name="panda_joint1",
+            theta_joint_name="panda_joint1",
             scale=1.0,
         ),
         panda_action_env,
@@ -323,6 +327,34 @@ def test_boom_tip_action_moves_only_azimuth_joint_for_pure_theta_command(
     assert joint_targets == [
         {name: joint.affine.map(0.3 if name == "panda_joint1" else 0.0) for name, joint in action._joints.items()}
     ]
+
+
+def test_boom_tip_position_action_converts_cylindrical_target_and_directly_targets_theta(
+    panda_action_env: ManagerBasedEnv,
+    monkeypatch: pytest.MonkeyPatch,
+):
+    action = BoomTipPositionAction(
+        BoomTipPositionActionCfg(
+            asset_name="robot",
+            chain_name="arm",
+            cylindrical_origin_joint_name="panda_joint1",
+            theta_joint_name="panda_joint1",
+            scale=1.0,
+        ),
+        panda_action_env,
+    )
+    rotation = agx_math.quat_from_angle_axis(agx.Vec3(0.1, 0.2, 0.3))
+    monkeypatch.setattr(action, "_get_current_q", lambda: [0.0] * action._num_joints)
+    monkeypatch.setattr(action._chain, "compute_FK_b", lambda q: (rotation, agx.Vec3(0.5, 0.0, 0.2)))
+    monkeypatch.setattr(action, "_cylindrical_origin_b", lambda: agx.Vec3(0.5, 0.0, 0.0))
+
+    action.process_actions(torch.tensor([2.0, 0.5 * math.pi, 0.3], device=action.device))
+
+    fixed_joint_targets = action._target.fixed_joint_targets
+    target_rotation, target_position = action._target.remaining_task_target
+    assert fixed_joint_targets[action._theta_joint_index] == pytest.approx(0.5 * math.pi)
+    assert _quat_is_close(target_rotation, rotation, 1e-7)
+    assert tuple(target_position) == pytest.approx([0.5, 2.0, 0.3])
 
 
 @pytest.mark.parametrize("candidate", [[0.0], None])

@@ -2,6 +2,7 @@ from agxcave.agxenvs.utils.configclass import ConfigBase, MISSING, configclass
 
 from .ik_methods import (
     BaseIKMethod,
+    HybridPositionIKMethod,
     HybridVelocityIKMethod,
     JacobianInverseMethod,
     PositionDifferentialIKMethod,
@@ -22,7 +23,9 @@ class BaseIKMethodCfg(ConfigBase):
 class DifferentialIKMethodCfg(BaseIKMethodCfg):
     """Configure Jacobian-based differential inverse kinematics."""
 
-    class_type: type[PositionDifferentialIKMethod | VelocityDifferentialIKMethod | HybridVelocityIKMethod] = MISSING
+    class_type: type[
+        PositionDifferentialIKMethod | VelocityDifferentialIKMethod | HybridPositionIKMethod | HybridVelocityIKMethod
+    ] = MISSING
 
     solver: JacobianInverseMethod = "damped_least_squares"
     """Method used to compute the inverse Jacobian."""
@@ -71,3 +74,10 @@ class HybridVelocityIKMethodCfg(DifferentialIKMethodCfg):
     """Configure mixed fixed-joint and differential task-space velocity IK."""
 
     class_type: type[HybridVelocityIKMethod] = HybridVelocityIKMethod
+
+
+@configclass
+class HybridPositionIKMethodCfg(DifferentialIKMethodCfg):
+    """Configure mixed fixed-joint and differential task-space position IK."""
+
+    class_type: type[HybridPositionIKMethod] = HybridPositionIKMethod

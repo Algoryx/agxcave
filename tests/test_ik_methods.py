@@ -13,6 +13,7 @@ from agxcave.agxenvs.mdp.actions.ik_methods import (
     PositionIKMethod,
 )
 from agxcave.agxenvs.mdp.actions.ik_methods_cfg import (
+    HybridPositionIKMethodCfg,
     HybridVelocityIKMethodCfg,
     PositionDifferentialIKMethodCfg,
     VelocityDifferentialIKMethodCfg,
@@ -192,3 +193,31 @@ def test_hybrid_velocity_ik_uses_configured_task_space_components_before_removin
     )
 
     assert result == pytest.approx([0.2, 0.4, -0.5, 0.6])
+
+
+def test_hybrid_position_ik_evaluates_the_direct_joint_targets_before_solving_the_remainder():
+    captured: dict[str, np.ndarray] = {}
+
+    class FakeChain:
+        def compute_FK_b(self, q):
+            captured["fk_q"] = np.asarray(q)
+            return agx.Quat(), agx.Vec3(q[1], q[2], q[3])
+
+        def compute_jacobian(self, *, q_current):
+            captured["jacobian_q"] = np.asarray(q_current)
+            return np.vstack(
+                (np.array([[0.0, 1.0, 0.0, 0.0], [0.0, 0.0, 1.0, 0.0], [0.0, 0.0, 0.0, 1.0]]), np.zeros((3, 4)))
+            )
+
+    cfg = HybridPositionIKMethodCfg(solver="pseudoinverse", task_space_components=("linear",))
+    result = cfg.class_type(cfg, cast(KinematicChain, FakeChain())).compute_joint_targets(
+        q_current=[0.0, 0.0, 0.0, 0.0],
+        target=HybridTarget(
+            fixed_joint_targets={0: 0.2},
+            remaining_task_target=(agx.Quat(), agx.Vec3(0.4, -0.5, 0.6)),
+        ),
+    )
+
+    assert result == pytest.approx([0.2, 0.4, -0.5, 0.6])
+    assert captured["fk_q"] == pytest.approx([0.2, 0.0, 0.0, 0.0])
+    assert captured["jacobian_q"] == pytest.approx([0.2, 0.0, 0.0, 0.0])

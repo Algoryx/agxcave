@@ -20,7 +20,7 @@ from agxcave.agxenvs.assets.KomatsuForwarder.forwarder_895 import Forwarder895
 from agxcave.agxenvs.assets.joint_mapping_cfg import PolynomialJointMappingCfg
 from agxcave.agxenvs.managers.action_manager import ActionAcceptance
 from agxcave.agxenvs.mdp.actions.task_space_actions import (
-    BoomTipAction,
+    BoomTipVelocityAction,
     TaskSpaceLinearVelocityAction,
 )
 from agxcave.agxenvs.relaxation_cfg import RelaxedBodyCfg
@@ -42,10 +42,10 @@ def test_cylindrical_task_space_env_uses_cylindrical_velocity_action():
     cfg = LogGraspingCylindricalTaskSpaceEnvCfg()
 
     action_cfg = cfg.actions.task_space_actions
-    assert action_cfg.class_type is BoomTipAction
+    assert action_cfg.class_type is BoomTipVelocityAction
     assert action_cfg.chain_name == "crane_tip"
     assert action_cfg.cylindrical_origin_joint_name == "slew_hinge_joint"
-    assert action_cfg.azimuth_joint_name == "slew_hinge_joint"
+    assert action_cfg.theta_joint_name == "slew_hinge_joint"
     assert action_cfg.method.task_space_components == ("linear",)
 
 

@@ -6,6 +6,7 @@ from agxcave.agxenvs.utils.configclass import MISSING, configclass
 from . import binary_joint_actions, joint_actions, task_space_actions, vehicle_actions
 from .ik_methods_cfg import (
     BaseIKMethodCfg,
+    HybridPositionIKMethodCfg,
     HybridVelocityIKMethodCfg,
     DifferentialIKMethodCfg,
     PositionDifferentialIKMethodCfg,
@@ -168,14 +169,14 @@ class CylindricalTaskSpaceActionCfg(TaskSpaceActionCfg):
 
 
 @configclass
-class BoomTipActionCfg(TaskSpaceActionCfg):
+class BoomTipVelocityActionCfg(TaskSpaceActionCfg):
     """Configuration for cylindrical task-space velocity actions.
 
     Commands are ``[r_dot, theta_dot, z_dot]`` in the kinematic chain base
     frame, where ``theta_dot`` is in radians per second.
     """
 
-    class_type: type[ActionTerm] = task_space_actions.BoomTipAction
+    class_type: type[ActionTerm] = task_space_actions.BoomTipVelocityAction
     command_type = "cylindrical_velocity"
     cylindrical_origin_joint_name: str = MISSING
     """Joint whose first attachment defines the center of the cylindrical coordinates."""
@@ -185,6 +186,27 @@ class BoomTipActionCfg(TaskSpaceActionCfg):
 
     def __post_init__(self) -> None:
         if self.use_relative_targets:
-            raise NotImplementedError("relative_targets is not supported for BoomTipActionCfg.")
+            raise NotImplementedError("relative_targets is not supported for BoomTipVelocityActionCfg.")
         if self.method.task_space_components != ("linear",):
-            raise NotImplementedError("BoomTipActionCfg supports only task_space_components=('linear',).")
+            raise NotImplementedError("BoomTipVelocityActionCfg supports only task_space_components=('linear',).")
+
+
+@configclass
+class BoomTipPositionActionCfg(TaskSpaceActionCfg):
+    """Configuration for cylindrical boom-tip position actions.
+
+    Commands are ``[r, theta, z]`` in the kinematic chain base frame, where
+    ``theta`` is the direct target position for ``theta_joint_name``.
+    """
+
+    class_type: type[ActionTerm] = task_space_actions.BoomTipPositionAction
+    command_type = "cylindrical_position"
+    cylindrical_origin_joint_name: str = MISSING
+    """Joint whose first attachment defines the center of the cylindrical coordinates."""
+    theta_joint_name: str = MISSING
+    """Joint driven directly by the theta position command."""
+    method: HybridPositionIKMethodCfg = HybridPositionIKMethodCfg(task_space_components=("linear",))
+
+    def __post_init__(self) -> None:
+        if self.method.task_space_components != ("linear",):
+            raise NotImplementedError("BoomTipPositionActionCfg supports only task_space_components=('linear',).")

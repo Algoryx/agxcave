@@ -140,12 +140,55 @@ class VelocityDifferentialIKMethod(BaseIKMethod[AgxTwist]):
         return q_dot_target.tolist()
 
 
+class HybridPositionIKMethod(BaseIKMethod[HybridTarget[AgxPose]]):
+    """Solve task position with selected joint positions held fixed."""
+
+    cfg: DifferentialIKMethodCfg
+
+    def compute_joint_targets(
+        self,
+        *,
+        q_current: Sequence[float],
+        target: HybridTarget[AgxPose],
+    ) -> list[float] | None:
+        joint_positions = np.asarray(q_current, dtype=float).copy()
+        fixed_indices = tuple(target.fixed_joint_targets)
+        for index, position in target.fixed_joint_targets.items():
+            joint_positions[index] = position
+
+        current_pose = self._chain.compute_FK_b(joint_positions.tolist())
+        current_matrix = agx.AffineMatrix4x4(*current_pose)
+        target_matrix = agx.AffineMatrix4x4(*target.remaining_task_target)
+        pose_error = angle_axis_error(current_matrix, target_matrix)
+        angular_error_base_frame = np.asarray(current_pose[0] * agx.Vec3(*pose_error[3:]))
+        delta_x = np.hstack((pose_error[:3], angular_error_base_frame))
+        if not np.any(delta_x):
+            return joint_positions.tolist()
+
+        jacobian = self._chain.compute_jacobian(q_current=joint_positions.tolist())
+        if jacobian is None:
+            return None
+
+        jacobian, delta_x = _select_task_space_components(jacobian, delta_x, self.cfg.task_space_components)
+        remaining_jacobian = np.delete(jacobian, fixed_indices, axis=1)
+        inverse_jacobian = _compute_inverse_jacobian(remaining_jacobian, self.cfg.solver, self.cfg.damping_coefficient)
+        unconstrained = np.ones(len(joint_positions), dtype=bool)
+        unconstrained[list(fixed_indices)] = False
+        joint_positions[unconstrained] += inverse_jacobian @ delta_x
+        return joint_positions.tolist()
+
+
 class HybridVelocityIKMethod(BaseIKMethod[HybridTarget[AgxTwist]]):
     """Solve task velocity with selected joint velocities held fixed."""
 
     cfg: DifferentialIKMethodCfg
 
-    def compute_joint_targets(self, *, q_current: Sequence[float], target: HybridTarget) -> list[float] | None:
+    def compute_joint_targets(
+        self,
+        *,
+        q_current: Sequence[float],
+        target: HybridTarget[AgxTwist],
+    ) -> list[float] | None:
         joint_velocities = np.zeros(len(q_current))
         fixed_indices = tuple(target.fixed_joint_targets)
         for index, velocity in target.fixed_joint_targets.items():
