@@ -36,7 +36,7 @@ class PolicyObsWrapper(gym.ObservationWrapper):
                 low=np.full(flat_size, policy_space.low.min()),
                 high=np.full(flat_size, policy_space.high.max()),
                 shape=(flat_size,),
-                dtype=cast(Any, policy_space.dtype),
+                dtype=policy_space.dtype.type,
             )
         else:
             self.observation_space = policy_space
