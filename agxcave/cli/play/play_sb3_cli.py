@@ -168,11 +168,13 @@ def _apply_play_hydra_overrides(env_cfg, agent_cfg: dict, hydra_overrides: list[
 
     if env_overrides:
         env_override_cfg = OmegaConf.from_dotlist(env_overrides)
+        # from_dotlist returns a DictConfig, so to_container returns a dict
         env_override_dict = cast(dict, OmegaConf.to_container(env_override_cfg, resolve=True))
         env_cfg.from_dict(replace_strings_with_slices(env_override_dict))
 
     if agent_overrides:
         agent_override_cfg = OmegaConf.from_dotlist(agent_overrides)
+        # merging DictConfigs returns a DictConfig, so to_container returns a dict
         agent_cfg = cast(
             dict,
             OmegaConf.to_container(OmegaConf.merge(OmegaConf.create(agent_cfg), agent_override_cfg), resolve=True),

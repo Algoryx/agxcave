@@ -91,7 +91,8 @@ def reset_asset_state_uniform(
     pitch_val = random.uniform(pitch_min, pitch_max)
     yaw_val = random.uniform(yaw_min, yaw_max)
 
-    rot = cast(tuple[float, float, float, float], tuple(quat_from(roll_val, pitch_val, yaw_val)))
+    quat = quat_from(roll_val, pitch_val, yaw_val)
+    rot = (quat.x(), quat.y(), quat.z(), quat.w())
     if isinstance(asset, (RigidBody, Articulation, MeshObject)):
         asset.set_root_pose(pos=(x_val, y_val, z_val), rot=rot)
         asset.set_root_velocity((0.0, 0.0, 0.0), (0.0, 0.0, 0.0))
