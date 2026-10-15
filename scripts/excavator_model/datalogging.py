@@ -82,6 +82,6 @@ class DataLogger(agxSDK.StepEventListener):
         for key, value in self._static_fields.items():
             payload[key] = np.array(value)
         self._output_path.parent.mkdir(parents=True, exist_ok=True)
-        np.savez(self._output_path, **cast(Any, payload))
+        np.savez(self._output_path, allow_pickle = True, **payload)
         self._saved = True
         logger.info("DataLogger saved %d series to %s", len(payload), self._output_path)
