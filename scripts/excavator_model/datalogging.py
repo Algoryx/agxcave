@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any, Callable, cast
+from typing import Callable
 import logging
 
 import numpy as np
@@ -82,6 +82,6 @@ class DataLogger(agxSDK.StepEventListener):
         for key, value in self._static_fields.items():
             payload[key] = np.array(value)
         self._output_path.parent.mkdir(parents=True, exist_ok=True)
-        np.savez(self._output_path, allow_pickle = True, **payload)
+        np.savez(self._output_path, allow_pickle=True, **payload)
         self._saved = True
         logger.info("DataLogger saved %d series to %s", len(payload), self._output_path)
