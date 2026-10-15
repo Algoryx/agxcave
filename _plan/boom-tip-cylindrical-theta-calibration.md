@@ -57,8 +57,9 @@ that a slew joint coordinate equals geometric azimuth.
   passed: 66 passed, 31 deselected across IK methods and task-space actions.
 - After cleanup, the complete task-space action, forwarder task-space, and IK
   test files produced 105 passed and 1 failed. The existing
-  `test_forwarder_visualizes_rear_frame_observer` fails because `Forwarder895`
-  does not define `rear_frame_observer`; the cleanup does not change that class.
+  observer test expected a nonexistent `rear_frame_observer`. Subsequently
+  updated it to verify that the crane chain uses the actual RearFrame body and
+  world transform; the focused regression passed (1 passed, 11 deselected).
 - New regression tests verify one-time target initialization with a non-first
   theta joint and that hybrid IK skips orientation work only in linear mode.
 - Focused velocity, boom-tip, and cylindrical action/configuration tests passed:

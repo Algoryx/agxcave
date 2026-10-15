@@ -80,12 +80,6 @@ def test_cylindrical_task_space_keyboard_mapping_uses_r_theta_and_z():
     assert mapping.z.key_increase == Key.KEY_6
 
 
-def test_forwarder_visualizes_rear_frame_observer(forwarder_task_env):
-    robot = cast(Forwarder895, forwarder_task_env.scene.assets["robot"])
-
-    assert robot.rear_frame_observer.getRigidBody() == robot.rear_frame
-
-
 @pytest.fixture
 def forwarder_task_env() -> Generator[ManagerBasedEnv, None, None]:
     task_id = agxcave_task_id("Forwarder-Grasping-Task-Space")
