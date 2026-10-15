@@ -30,9 +30,29 @@ that a slew joint coordinate equals geometric azimuth.
 10. Completed: share base-frame pose-error calculation between differential
     and hybrid position IK, including the translation-only shortcut. Extend
     linear/angular regression coverage to both methods.
+11. Completed: remove the unused standalone cylindrical action and config.
+    Move attachment lookup and reference transforms into BoomTipActionBase;
+    remove coordinate conversion helpers and redundant transform wrappers.
+    Adapt all existing cylindrical tests to cover boom-tip targets and geometry.
+12. Completed: move boom-tip unit tests into tests/test_boom_tip_actions.py,
+    including their affine velocity regression cases; share the Panda action
+    environment fixture through tests/conftest.py.
+13. Completed: use the real forwarder crane asset for velocity-action tests and
+    retain the position-controlled Panda for position tests. Shared fixture
+    setup builds only the articulation scene needed by each unit test.
+    Rename the pure-slew test to describe commanded targets, and verify actual
+    forwarder controller modes and velocity targets.
 
 ## Verification
 
+- After switching velocity fixtures to the forwarder, focused velocity and
+  boom-tip tests passed: 29 passed, 36 deselected. The pure-slew regression also
+  checks velocity controller modes and targets through the real joint interface.
+- After splitting test files, all 65 action tests passed: 17 boom-tip tests and
+  48 general task-space tests. The total collected case count is unchanged.
+- After removing the generic cylindrical action, focused boom-tip, cylindrical
+  configuration, and velocity tests passed: 37 passed, 40 deselected. Searches
+  found no remaining references to the removed classes or conversion helpers.
 - After extracting the shared pose-error helper, focused position/pose tests
   passed: 66 passed, 31 deselected across IK methods and task-space actions.
 - After cleanup, the complete task-space action, forwarder task-space, and IK
@@ -61,3 +81,5 @@ that a slew joint coordinate equals geometric azimuth.
 - Fix reference geometry before considering changes to the hybrid IK solver.
 - The task-space action initialization hook runs after joint resolution and
   before initial-target construction; reset does not rerun structural setup.
+- Keep cylindrical command types for boom-tip teleoperation. The unused generic
+  cylindrical action was unreleased, so no deprecation compatibility is needed.

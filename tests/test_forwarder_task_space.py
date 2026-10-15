@@ -143,7 +143,7 @@ def test_forwarder_boom_tip_radial_velocity_after_slewing(forwarder_task_env, mo
         env,
     )
     q_initial = action._get_current_q()
-    origin = np.array(list(action._cylindrical_origin_b()))
+    origin = np.array(list(action._cylindrical_frame_b().getTranslate()))
     # Independent world-vertical direction expressed in the chain base frame.
     base = action._asset.get_rigid_body("RearFrame").getFrame()
     vertical = np.array(list(base.transformVectorToLocal(agx.Vec3.Z_AXIS())))
@@ -184,8 +184,8 @@ def test_forwarder_cylindrical_reference_matches_fk_slew_axis(forwarder_task_env
     position = np.array(list(action._chain.compute_FK_b(q)[1]))
     # The slew Jacobian column identifies its axis line independently of attachments.
     axis_point = position - np.cross(jacobian[:3, action._theta_joint_index], omega) / (omega @ omega)
-    origin = np.array(list(action._cylindrical_origin_b()))
-    reference_z = np.array(list(action._cylindrical_vector_to_b(agx.Vec3.Z_AXIS())))
+    origin = np.array(list(action._cylindrical_frame_b().getTranslate()))
+    reference_z = np.array(list(action._cylindrical_frame_b().transformVector(agx.Vec3.Z_AXIS())))
     assert abs(reference_z @ axis) > 0.9999
     assert np.linalg.norm(np.cross(origin - axis_point, axis)) < 0.005
 

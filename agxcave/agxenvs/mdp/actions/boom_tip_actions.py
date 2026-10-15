@@ -9,13 +9,13 @@ import torch
 from agxcave.agxenvs.utils import agx_math
 
 from .ik_methods import HybridTarget
-from .task_space_actions import CylindricalTaskSpaceActionBase
+from .task_space_actions import TaskSpaceAction
 
 if TYPE_CHECKING:
     from . import actions_cfg
 
 
-class BoomTipActionBase[TargetT](CylindricalTaskSpaceActionBase[TargetT]):
+class BoomTipActionBase[TargetT](TaskSpaceAction[TargetT]):
     """Common setup for boom-tip actions with a directly commanded theta joint.
 
     The selected attachment defines the origin and vertical axis. Radial
@@ -27,11 +27,31 @@ class BoomTipActionBase[TargetT](CylindricalTaskSpaceActionBase[TargetT]):
     def _initialize_action(self) -> None:
         super()._initialize_action()
         try:
+            origin_joint = self._asset.joint_interface.joints[self.cfg.cylindrical_origin_joint_name]
+        except KeyError as error:
+            raise ValueError(
+                f"Cylindrical origin joint {self.cfg.cylindrical_origin_joint_name!r} was not found on asset "
+                f"{self.cfg.asset_name!r}."
+            ) from error
+        self._cylindrical_origin_constraint = origin_joint.constraints.main
+        try:
             self._theta_joint_index = self.joint_names.index(self.cfg.theta_joint_name)
         except ValueError as error:
             raise ValueError(
                 f"theta joint {self.cfg.theta_joint_name!r} is not controlled by chain {self.cfg.chain_name!r}."
             ) from error
+
+    def _cylindrical_frame_b(self) -> agx.AffineMatrix4x4:
+        """Return the selected attachment transform relative to the chain base."""
+        index = self.cfg.cylindrical_origin_attachment_index
+        constraint = self._cylindrical_origin_constraint
+        attachment_transform = constraint.getAttachment(index).getFrame().getMatrix()
+        body = constraint.getBodyAt(index)
+        # Constraint attachment frames are relative to their owning body.
+        # AGX composes transforms using row vectors; a null body denotes world.
+        if body is not None:
+            attachment_transform = attachment_transform * body.getFrame().getMatrix()
+        return attachment_transform * self._chain.base_transform_w.inverse()
 
     def _radial_direction_b(self, position_b: agx.Vec3, origin_b: agx.Vec3, z_axis_b: agx.Vec3) -> agx.Vec3:
         offset_b = np.array(list(position_b - origin_b))

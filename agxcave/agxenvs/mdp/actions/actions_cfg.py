@@ -148,29 +148,6 @@ class TaskSpaceTwistActionCfg(TaskSpaceActionCfg):
 
 
 @configclass
-class CylindricalTaskSpaceActionCfg(TaskSpaceActionCfg):
-    """Configuration for cylindrical task-space position actions.
-
-    Commands are ``[r, θ, z]`` in the frame of the first attachment of
-    ``cylindrical_origin_joint_name``, where θ is in radians.
-    """
-
-    class_type: type[ActionTerm] = task_space_actions.CylindricalTaskSpaceAction
-    command_type = "cylindrical_position"
-    cylindrical_origin_joint_name: str = MISSING
-    """Joint whose selected attachment defines the cylindrical coordinate frame."""
-    cylindrical_origin_attachment_index: Literal[0, 1] = 0
-    """Index of the attachment defining the cylindrical coordinate frame."""
-    method: PositionDifferentialIKMethodCfg = PositionDifferentialIKMethodCfg(
-        task_space_components=("linear",),
-    )
-
-    def __post_init__(self):
-        if self.method.task_space_components != ("linear",):
-            raise NotImplementedError("CylindricalTaskSpaceActionCfg supports only task_space_components=('linear',).")
-
-
-@configclass
 class BoomTipVelocityActionCfg(TaskSpaceActionCfg):
     """Configuration for cylindrical task-space velocity actions.
 
