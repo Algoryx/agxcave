@@ -244,6 +244,7 @@ class LogGraspingCylindricalTaskSpaceEnvCfg(LogGraspingTaskSpaceEnvCfg):
             asset_name="robot",
             chain_name="crane_tip",
             cylindrical_origin_joint_name="slew_hinge_joint",
+            cylindrical_origin_attachment_index=1,
             theta_joint_name="slew_hinge_joint",
             action_bounds=(-1, 1),
             scale=(1, 1, 1),

@@ -6,6 +6,7 @@ from abc import abstractmethod
 from typing import TYPE_CHECKING, ClassVar, Sequence
 
 import agx
+import numpy as np
 import torch
 
 from agxcave.agxenvs.assets import Articulation
@@ -52,6 +53,7 @@ class TaskSpaceAction[TargetT](ActionTerm):
         self._use_relative_targets = self.cfg.use_relative_targets
         self._ik_method = self.cfg.method.class_type(self.cfg.method, self._chain)
 
+        self._initialize_action()
         self._target = self.initial_target
 
         # create tensors for raw and processed actions
@@ -65,6 +67,9 @@ class TaskSpaceAction[TargetT](ActionTerm):
             if len(cfg.scale) != self.action_dim:
                 raise ValueError(f"Task-space scale must have length {self.action_dim}, got {len(cfg.scale)}.")
             self._scale = torch.tensor(cfg.scale, device=self.device)
+
+    def _initialize_action(self) -> None:
+        """Initialize action-specific state after resolving the chain and joints."""
 
     @property
     @abstractmethod
@@ -232,7 +237,7 @@ class TaskSpaceLinearVelocityAction(TaskSpaceAction[agx_math.AgxTwist]):
 
         joint_velocities = [0.0] * self._num_joints if candidate is None else candidate
         joint_action = {
-            name: self._joints[name].affine.map(value)
+            name: self._joints[name].affine.scale * value
             for name, value in zip(self._joints, joint_velocities, strict=True)
         }
         self._asset.set_joint_velocity_target(joint_action)
@@ -261,7 +266,7 @@ class TaskSpaceTwistAction(TaskSpaceAction[agx_math.AgxTwist]):
 
         joint_velocities = [0.0] * self._num_joints if candidate is None else candidate
         joint_action = {
-            name: self._joints[name].affine.map(value)
+            name: self._joints[name].affine.scale * value
             for name, value in zip(self._joints, joint_velocities, strict=True)
         }
         self._asset.set_joint_velocity_target(joint_action)
@@ -293,12 +298,30 @@ class CylindricalTaskSpaceActionBase[TargetT](TaskSpaceAction[TargetT]):
                 f"Cylindrical origin joint {cfg.cylindrical_origin_joint_name!r} was not found on asset "
                 f"{cfg.asset_name!r}."
             ) from error
-        self._cylindrical_origin_frame = origin_joint.constraints.main.getAttachment(0).getFrame()
+        self._cylindrical_origin_constraint = origin_joint.constraints.main
+
+    def _cylindrical_frame_b(self) -> agx.AffineMatrix4x4:
+        """Return the selected attachment transform relative to the chain base."""
+        index = self.cfg.cylindrical_origin_attachment_index
+        constraint = self._cylindrical_origin_constraint
+        attachment_transform = constraint.getAttachment(index).getFrame().getMatrix()
+        body = constraint.getBodyAt(index)
+        # Constraint attachment frames are relative to their owning body.
+        # AGX composes transforms using row vectors; a null body denotes world.
+        if body is not None:
+            attachment_transform = attachment_transform * body.getFrame().getMatrix()
+        return attachment_transform * self._chain.base_transform_w.inverse()
 
     def _cylindrical_origin_b(self) -> agx.Vec3:
-        base_frame = self._asset.get_rigid_body(self._chain.cfg.base_body).getFrame()
-        origin_w = self._cylindrical_origin_frame.getMatrix().getTranslate()
-        return base_frame.transformPointToLocal(origin_w)
+        return self._cylindrical_frame_b().getTranslate()
+
+    def _cylindrical_vector_to_b(self, vector: agx.Vec3) -> agx.Vec3:
+        """Transform a vector in the cylindrical-origin frame to the chain base frame."""
+        return self._cylindrical_frame_b().transformVector(vector)
+
+    def _vector_b_to_cylindrical(self, vector: agx.Vec3) -> agx.Vec3:
+        """Transform a vector in the chain base frame to the cylindrical-origin frame."""
+        return self._cylindrical_frame_b().inverse().transformVector(vector)
 
     @staticmethod
     def _cylindrical_to_cartesian(cylindrical: agx.Vec3) -> agx.Vec3:
@@ -312,12 +335,12 @@ class CylindricalTaskSpaceActionBase[TargetT](TaskSpaceAction[TargetT]):
 
 
 class CylindricalTaskSpaceAction(CylindricalTaskSpaceActionBase[agx_math.AgxPose]):
-    """Command end-effector position as ``[r, θ, z]`` in the chain base frame.
+    """Command end-effector position as ``[r, θ, z]`` in the cylindrical-origin frame.
 
     The cylindrical position is converted to Cartesian coordinates before it is
     passed to inverse kinematics. Relative commands are added to the current
-    cylindrical position. θ is measured in radians from the base-frame
-    x-axis towards the base-frame y-axis.
+    cylindrical position. θ is measured in radians from the origin-frame
+    x-axis towards the origin-frame y-axis.
     """
 
     cfg: actions_cfg.CylindricalTaskSpaceActionCfg
@@ -333,8 +356,10 @@ class CylindricalTaskSpaceAction(CylindricalTaskSpaceActionBase[agx_math.AgxPose
         origin_b = self._cylindrical_origin_b()
         target_cylindrical = agx.Vec3(*self._processed_actions.tolist())
         if self._use_relative_targets:
-            target_cylindrical = target_cylindrical + self._cartesian_to_cylindrical(current_position - origin_b)
-        self._target = (agx.Quat(*rotation), self._cylindrical_to_cartesian(target_cylindrical) + origin_b)
+            current_position_c = self._vector_b_to_cylindrical(current_position - origin_b)
+            target_cylindrical = target_cylindrical + self._cartesian_to_cylindrical(current_position_c)
+        target_position_b = origin_b + self._cylindrical_vector_to_b(self._cylindrical_to_cartesian(target_cylindrical))
+        self._target = (agx.Quat(*rotation), target_position_b)
 
     def apply_actions(self) -> None:
         q = self._get_current_q()
@@ -348,24 +373,33 @@ class CylindricalTaskSpaceAction(CylindricalTaskSpaceActionBase[agx_math.AgxPose
         self._asset.set_joint_position_target(joint_action)
 
 
+# TODO: Move BoomTipActions to their own file.
 class BoomTipActionBase[TargetT](CylindricalTaskSpaceActionBase[TargetT]):
-    """Common setup for boom-tip actions with a directly commanded theta joint."""
+    """Common setup for boom-tip actions with a directly commanded theta joint.
+
+    The selected attachment defines the origin and vertical axis. Radial
+    directions come from FK, without assuming a slew sign or azimuth offset.
+    """
 
     cfg: actions_cfg.BoomTipPositionActionCfg | actions_cfg.BoomTipVelocityActionCfg
 
-    def __init__(
-        self,
-        cfg: actions_cfg.BoomTipPositionActionCfg | actions_cfg.BoomTipVelocityActionCfg,
-        env: ManagerBasedEnv,
-    ) -> None:
-        self._theta_joint_index = 0
-        super().__init__(cfg, env)
+    def _initialize_action(self) -> None:
+        super()._initialize_action()
         try:
-            self._theta_joint_index = self.joint_names.index(cfg.theta_joint_name)
+            self._theta_joint_index = self.joint_names.index(self.cfg.theta_joint_name)
         except ValueError as error:
             raise ValueError(
-                f"theta joint {cfg.theta_joint_name!r} is not controlled by chain {cfg.chain_name!r}."
+                f"theta joint {self.cfg.theta_joint_name!r} is not controlled by chain {self.cfg.chain_name!r}."
             ) from error
+
+    def _radial_direction_b(self, position_b: agx.Vec3, origin_b: agx.Vec3, z_axis_b: agx.Vec3) -> agx.Vec3:
+        offset_b = np.array(list(position_b - origin_b))
+        z_axis = np.array(list(z_axis_b))
+        radial_b = offset_b - np.dot(offset_b, z_axis) * z_axis
+        radius = np.linalg.norm(radial_b)
+        if radius < 1e-9:
+            raise RuntimeError("Cannot determine radial direction when the tip lies on the slew axis.")
+        return agx.Vec3(*(radial_b / radius))
 
 
 class BoomTipVelocityAction(BoomTipActionBase[HybridTarget[agx_math.AgxTwist]]):
@@ -378,34 +412,34 @@ class BoomTipVelocityAction(BoomTipActionBase[HybridTarget[agx_math.AgxTwist]]):
     cfg: actions_cfg.BoomTipVelocityActionCfg
     ACTION_DIM = 3
 
-    def __init__(self, cfg: actions_cfg.BoomTipVelocityActionCfg, env: ManagerBasedEnv) -> None:
-        super().__init__(cfg, env)
-        self._target = self.initial_target
-
     @property
     def initial_target(self) -> HybridTarget[agx_math.AgxTwist]:
         return HybridTarget({self._theta_joint_index: 0.0}, (agx.Vec3(), agx.Vec3()))
 
-    def process_actions(self, actions: torch.Tensor) -> None:
-        super().process_actions(actions)
-        radius_velocity, theta_velocity, z_velocity = self._processed_actions.tolist()
-        theta = self._get_current_q()[self._theta_joint_index]
-        radial_and_vertical_velocity = agx.Vec3(
-            radius_velocity * math.cos(theta), radius_velocity * math.sin(theta), z_velocity
-        )
-        self._target = HybridTarget(
-            {self._theta_joint_index: theta_velocity},
-            (radial_and_vertical_velocity, agx.Vec3()),
-        )
+    def reset(self) -> None:
+        super().reset()
+        self._processed_actions.zero_()
 
     def apply_actions(self) -> None:
         q = self._get_current_q()
+        radius_velocity, theta_velocity, z_velocity = self._processed_actions.tolist()
+        reference_b = self._cylindrical_frame_b()
+        z_axis_b = reference_b.transformVector(agx.Vec3.Z_AXIS())
+        linear_velocity_b = z_velocity * z_axis_b
+        if radius_velocity != 0.0:
+            _, position_b = self._chain.compute_FK_b(q=q)
+            radial_b = self._radial_direction_b(position_b, reference_b.getTranslate(), z_axis_b)
+            linear_velocity_b += radius_velocity * radial_b
+        self._target = HybridTarget(
+            {self._theta_joint_index: theta_velocity},
+            (linear_velocity_b, agx.Vec3()),
+        )
         candidate = self._ik_method.compute_joint_targets(q_current=q, target=self._target)
         self._record_ik_result(candidate)
 
         joint_velocities = [0.0] * self._num_joints if candidate is None else candidate
         joint_action = {
-            name: self._joints[name].affine.map(value)
+            name: self._joints[name].affine.scale * value
             for name, value in zip(self._joints, joint_velocities, strict=True)
         }
         self._asset.set_joint_velocity_target(joint_action)
@@ -414,8 +448,9 @@ class BoomTipVelocityAction(BoomTipActionBase[HybridTarget[agx_math.AgxTwist]]):
 class BoomTipPositionAction(BoomTipActionBase[HybridTarget[agx_math.AgxPose]]):
     """Control the boom tip with ``[r, theta, z]`` position commands.
 
-    ``theta`` directly targets ``theta_joint_name``. The radial and vertical
-    position target is solved with the theta joint removed from the Jacobian.
+    ``theta`` directly targets ``theta_joint_name``. FK at that joint target
+    determines the radial direction. Radial and vertical position are solved
+    with the theta joint removed from the Jacobian.
     """
 
     cfg: actions_cfg.BoomTipPositionActionCfg
@@ -433,27 +468,24 @@ class BoomTipPositionAction(BoomTipActionBase[HybridTarget[agx_math.AgxPose]]):
         super().process_actions(actions)
         q_current = self._get_current_q()
         rotation, current_position = self._chain.compute_FK_b(q=q_current)
-        origin_b = self._cylindrical_origin_b()
+        reference_b = self._cylindrical_frame_b()
+        origin_b = reference_b.getTranslate()
+        z_axis_b = reference_b.transformVector(agx.Vec3.Z_AXIS())
         radius, theta, z = self._processed_actions.tolist()
         if self._use_relative_targets:
-            current_position_from_origin = current_position - origin_b
-            current_radius = agx.Vec3(
-                current_position_from_origin.x(),
-                current_position_from_origin.y(),
-                0.0,
-            ).length()
-            theta_joint_target = q_current[self._theta_joint_index] + theta
-            target_cylindrical = agx.Vec3(
-                current_radius + radius,
-                theta_joint_target,
-                current_position_from_origin.z() + z,
-            )
-        else:
-            theta_joint_target = theta
-            target_cylindrical = agx.Vec3(radius, theta, z)
+            offset_b = np.array(list(current_position - origin_b))
+            z_axis = np.array(list(z_axis_b))
+            current_z = float(np.dot(offset_b, z_axis))
+            radius += float(np.linalg.norm(offset_b - current_z * z_axis))
+            z += current_z
+            theta += q_current[self._theta_joint_index]
+        q_target = list(q_current)
+        q_target[self._theta_joint_index] = theta
+        _, position_at_theta_b = self._chain.compute_FK_b(q=q_target)
+        radial_b = self._radial_direction_b(position_at_theta_b, origin_b, z_axis_b)
         self._target = HybridTarget(
-            {self._theta_joint_index: theta_joint_target},
-            (agx.Quat(*rotation), self._cylindrical_to_cartesian(target_cylindrical) + origin_b),
+            {self._theta_joint_index: theta},
+            (agx.Quat(*rotation), origin_b + radius * radial_b + z * z_axis_b),
         )
 
     def apply_actions(self) -> None:

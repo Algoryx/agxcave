@@ -92,11 +92,7 @@ class PositionDifferentialIKMethod(BaseIKMethod[AgxPose]):
     ) -> list[float] | None:
         current_pose = self._chain.compute_FK_b(q_current)
 
-        current_matrix = agx.AffineMatrix4x4(*current_pose)
-        target_matrix = agx.AffineMatrix4x4(*target)
-        pose_error = angle_axis_error(current_matrix, target_matrix)
-        angular_error_base_frame = np.asarray(current_pose[0] * agx.Vec3(*pose_error[3:]))
-        delta_x = np.hstack((pose_error[:3], angular_error_base_frame))
+        delta_x = _compute_pose_error_b(current_pose, target, self.cfg.task_space_components)
 
         jacobian = self._chain.compute_jacobian(q_current=q_current)
         if jacobian is None:
@@ -157,11 +153,7 @@ class HybridPositionIKMethod(BaseIKMethod[HybridTarget[AgxPose]]):
             joint_positions[index] = position
 
         current_pose = self._chain.compute_FK_b(joint_positions.tolist())
-        current_matrix = agx.AffineMatrix4x4(*current_pose)
-        target_matrix = agx.AffineMatrix4x4(*target.remaining_task_target)
-        pose_error = angle_axis_error(current_matrix, target_matrix)
-        angular_error_base_frame = np.asarray(current_pose[0] * agx.Vec3(*pose_error[3:]))
-        delta_x = np.hstack((pose_error[:3], angular_error_base_frame))
+        delta_x = _compute_pose_error_b(current_pose, target.remaining_task_target, self.cfg.task_space_components)
         if not np.any(delta_x):
             return joint_positions.tolist()
 
@@ -211,6 +203,22 @@ class HybridVelocityIKMethod(BaseIKMethod[HybridTarget[AgxTwist]]):
         unconstrained[list(fixed_indices)] = False
         joint_velocities[unconstrained] = inverse_jacobian @ target_twist
         return joint_velocities.tolist()
+
+
+def _compute_pose_error_b(
+    current_pose: AgxPose,
+    target_pose: AgxPose,
+    components: tuple[TaskSpaceComponent, ...],
+) -> np.ndarray:
+    """Return a six-component base-frame error, skipping unused orientation work."""
+    if components == ("linear",):
+        return np.array([*(target_pose[1] - current_pose[1]), 0.0, 0.0, 0.0])
+
+    current_matrix = agx.AffineMatrix4x4(*current_pose)
+    target_matrix = agx.AffineMatrix4x4(*target_pose)
+    pose_error = angle_axis_error(current_matrix, target_matrix)
+    angular_error_b = np.asarray(current_pose[0] * agx.Vec3(*pose_error[3:]))
+    return np.hstack((pose_error[:3], angular_error_b))
 
 
 def _select_task_space_components(

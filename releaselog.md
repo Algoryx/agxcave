@@ -1,5 +1,9 @@
 # Releases
 0.1.25-SNAPSHOT:
+  - Simplify boom-tip initialization and reference-frame reads; share pose-error calculation between differential and hybrid position IK, skipping orientation work for translation-only commands.
+  - Correct cylindrical and boom-tip reference transforms by composing each constraint attachment with its owning body's world transform.
+  - Exclude affine position offsets when converting task-space IK joint velocities, including zero commands and IK failure fallback.
+  - Fix boom-tip radial control after slewing by deriving radial directions from forward kinematics on every physics step; remove reference-frame calibration and use FK for boom-tip position targets.
   - Add typed `ConfigBase` helpers for copying, replacement, dictionary conversion, and validation. Copies and replacements preserve their concrete subclass type for Pyright. Migrate maintained config hierarchies while preserving the runtime helper API for existing decorator-only configs and running required-field checks before custom validation.
   - Add optional repeating diffuse textures to rigid terrain and enable the AGX grid texture for H1 locomotion.
   - Fix blank SB3 playback windows after headless training by enabling rendering before creating the environment and viewer camera.

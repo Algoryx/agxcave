@@ -12,6 +12,7 @@ from agxcave.agxenvs.mdp.actions.ik_methods import (
     HybridTarget,
     PositionIKMethod,
 )
+from agxcave.agxenvs.mdp.actions import ik_methods
 from agxcave.agxenvs.mdp.actions.ik_methods_cfg import (
     HybridPositionIKMethodCfg,
     HybridVelocityIKMethodCfg,
@@ -221,3 +222,46 @@ def test_hybrid_position_ik_evaluates_the_direct_joint_targets_before_solving_th
     assert result == pytest.approx([0.2, 0.4, -0.5, 0.6])
     assert captured["fk_q"] == pytest.approx([0.2, 0.0, 0.0, 0.0])
     assert captured["jacobian_q"] == pytest.approx([0.2, 0.0, 0.0, 0.0])
+
+
+@pytest.mark.parametrize(
+    "components, expected",
+    [
+        (("linear",), [0.2, 0.4, -0.5, 0.6]),
+        (("angular",), [0.2, 0.8, 0.0, 0.0]),
+        (("linear", "angular"), [0.2, 0.6, -0.5, 0.6]),
+    ],
+)
+@pytest.mark.parametrize("cfg_type", [PositionDifferentialIKMethodCfg, HybridPositionIKMethodCfg])
+def test_hybrid_position_ik_computes_orientation_error_only_when_requested(monkeypatch, components, expected, cfg_type):
+    class FakeChain:
+        def compute_FK_b(self, q):
+            return agx.Quat(), agx.Vec3()
+
+        def compute_jacobian(self, *, q_current):
+            jacobian = np.zeros((6, 4))
+            jacobian[:3, 1:] = np.eye(3)
+            jacobian[5, 1] = 1.0
+            return jacobian
+
+    orientation_calls = []
+    original_error = ik_methods.angle_axis_error
+
+    def capture_error(*args):
+        orientation_calls.append(True)
+        return original_error(*args)
+
+    monkeypatch.setattr(ik_methods, "angle_axis_error", capture_error)
+    cfg = cfg_type(solver="pseudoinverse", task_space_components=components)
+    pose = (agx.Quat(0.8, agx.Vec3.Z_AXIS()), agx.Vec3(0.4, -0.5, 0.6))
+    target = (
+        HybridTarget(fixed_joint_targets={0: 0.2}, remaining_task_target=pose)
+        if cfg_type is HybridPositionIKMethodCfg
+        else pose
+    )
+    result = cfg.class_type(cfg, cast(KinematicChain, FakeChain())).compute_joint_targets(
+        q_current=[0.2, 0.0, 0.0, 0.0],
+        target=target,
+    )
+    assert result == pytest.approx(expected)
+    assert orientation_calls == ([True] if "angular" in components else [])

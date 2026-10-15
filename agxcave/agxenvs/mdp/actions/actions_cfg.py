@@ -151,14 +151,16 @@ class TaskSpaceTwistActionCfg(TaskSpaceActionCfg):
 class CylindricalTaskSpaceActionCfg(TaskSpaceActionCfg):
     """Configuration for cylindrical task-space position actions.
 
-    Commands are ``[r, θ, z]`` in the kinematic chain base frame,
-    where θ is in radians.
+    Commands are ``[r, θ, z]`` in the frame of the first attachment of
+    ``cylindrical_origin_joint_name``, where θ is in radians.
     """
 
     class_type: type[ActionTerm] = task_space_actions.CylindricalTaskSpaceAction
     command_type = "cylindrical_position"
     cylindrical_origin_joint_name: str = MISSING
-    """Joint whose first attachment defines the center of the cylindrical coordinates."""
+    """Joint whose selected attachment defines the cylindrical coordinate frame."""
+    cylindrical_origin_attachment_index: Literal[0, 1] = 0
+    """Index of the attachment defining the cylindrical coordinate frame."""
     method: PositionDifferentialIKMethodCfg = PositionDifferentialIKMethodCfg(
         task_space_components=("linear",),
     )
@@ -172,14 +174,17 @@ class CylindricalTaskSpaceActionCfg(TaskSpaceActionCfg):
 class BoomTipVelocityActionCfg(TaskSpaceActionCfg):
     """Configuration for cylindrical task-space velocity actions.
 
-    Commands are ``[r_dot, theta_dot, z_dot]`` in the kinematic chain base
-    frame, where ``theta_dot`` is in radians per second.
+    Commands are ``[r_dot, theta_dot, z_dot]``. Radial direction follows the
+    current FK tip position; ``theta_dot`` directly drives the slew joint in
+    radians per second.
     """
 
     class_type: type[ActionTerm] = task_space_actions.BoomTipVelocityAction
     command_type = "cylindrical_velocity"
     cylindrical_origin_joint_name: str = MISSING
-    """Joint whose first attachment defines the center of the cylindrical coordinates."""
+    """Joint whose selected attachment defines the cylindrical origin and vertical axis."""
+    cylindrical_origin_attachment_index: Literal[0, 1] = 0
+    """Index of the attachment defining the cylindrical origin and vertical axis."""
     theta_joint_name: str = MISSING
     """Joint driven directly by the theta velocity command."""
     method: HybridVelocityIKMethodCfg = HybridVelocityIKMethodCfg(task_space_components=("linear",))
@@ -195,14 +200,16 @@ class BoomTipVelocityActionCfg(TaskSpaceActionCfg):
 class BoomTipPositionActionCfg(TaskSpaceActionCfg):
     """Configuration for cylindrical boom-tip position actions.
 
-    Commands are ``[r, theta, z]`` in the kinematic chain base frame, where
-    ``theta`` is the direct target position for ``theta_joint_name``.
+    Commands are ``[r, theta, z]``, where ``theta`` directly targets
+    ``theta_joint_name``. FK at that joint target determines radial direction.
     """
 
     class_type: type[ActionTerm] = task_space_actions.BoomTipPositionAction
     command_type = "cylindrical_position"
     cylindrical_origin_joint_name: str = MISSING
-    """Joint whose first attachment defines the center of the cylindrical coordinates."""
+    """Joint whose selected attachment defines the cylindrical origin and vertical axis."""
+    cylindrical_origin_attachment_index: Literal[0, 1] = 0
+    """Index of the attachment defining the cylindrical origin and vertical axis."""
     theta_joint_name: str = MISSING
     """Joint driven directly by the theta position command."""
     method: HybridPositionIKMethodCfg = HybridPositionIKMethodCfg(task_space_components=("linear",))
