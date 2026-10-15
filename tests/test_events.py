@@ -1,5 +1,5 @@
 import pytest
-from typing import Any, cast
+from typing import Protocol, cast
 
 pytest.importorskip("agx", reason="AGX Dynamics bindings are required for Franka event tests.")
 
@@ -23,11 +23,15 @@ PANDA_JOINT4 = "panda_joint4"
 PANDA_JOINT4_RANGE = (-1.0, -3.0)
 
 
+class _EventsWithRandomizeJoints(Protocol):
+    randomize_joints: EventTermCfg
+
+
 def _make_cfg() -> FrankaCubeLiftEnvCfg:
     cfg = FrankaCubeLiftEnvCfg()
     cfg.sim.headless = True
     cfg.sim.render_interval = 0
-    events = cast(Any, cfg.events)
+    events = cast(_EventsWithRandomizeJoints, cfg.events)
     events.randomize_joints = EventTermCfg(
         func=mdp.reset_joints_from_range,
         mode="reset",

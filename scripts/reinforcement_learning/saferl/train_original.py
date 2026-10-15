@@ -8,10 +8,11 @@ import numpy as np
 import gymnasium as gym
 from datetime import datetime
 import multiprocessing as mp
-from typing import Any, cast
+from typing import cast
 from rsl_rl.runners import OnPolicyRunner  # pyright: ignore[reportMissingImports]
 
 from agxcave.agxenvs.utils.hydra_utils import hydra_task_config
+from agxcave.agxenvs import ManagerBasedEnv
 from agxcave.agxrl.saferl.vecenv_wrapper import SubprocSafeRlWrapper
 import agxcave.agxtasks  # noqa: F401 - register tasks
 
@@ -58,7 +59,7 @@ def make_env(rank: int, task: str, env_cfg, seed=None):
         # Set seed if provided
         if seed is not None:
             try:
-                cast(Any, env).seed(seed + rank)
+                cast(ManagerBasedEnv, env.unwrapped).seed(seed + rank)
             except (AttributeError, NotImplementedError):
                 pass
 

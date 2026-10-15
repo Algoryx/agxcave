@@ -8,10 +8,11 @@ import numpy as np
 import gymnasium as gym
 from datetime import datetime
 import multiprocessing as mp
-from typing import Any, cast
+from typing import cast
 from safe_rl.runners import OnPolicyRunner, OffPolicyRunner
 
 from agxcave.agxenvs.utils.hydra_utils import hydra_task_config
+from agxcave.agxenvs import ManagerBasedEnv
 from agxcave.agxrl.saferl.vecenv_wrapper import SubprocSafeRlWrapper
 from agxcave.agxrl.saferl.cli_args import add_saferl_args
 import agxcave.agxtasks  # noqa: F401 - task registration
@@ -113,7 +114,7 @@ def make_env(rank: int, task: str, env_cfg, seed=None):
         env = PolicyObsWrapper(env)
         if seed is not None:
             try:
-                cast(Any, env).seed(seed + rank)
+                cast(ManagerBasedEnv, env.unwrapped).seed(seed + rank)
             except (AttributeError, NotImplementedError):
                 pass
         return env
