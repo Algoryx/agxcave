@@ -2,6 +2,7 @@ from typing import Literal
 
 from agxcave.agxenvs.ui.teleoperation import Button, ThumbstickAxis
 from agxcave.agxenvs.ui.teleoperation.joystick.fallback_input_map_cfg import JoystickFallbackInputMapCfg
+from agxcave.agxenvs.ui.teleoperation.joystick.triggers import Trigger
 from agxcave.agxenvs.utils.configclass import ConfigBase, MISSING, configclass
 
 
@@ -28,30 +29,29 @@ class KeyboardCommandControlCfg(ConfigBase):
 
 @configclass
 class JoystickCommandControlCfg(ConfigBase):
-    """Configuration for rate-based joystick control of a command term."""
+    """Configuration for direct joystick control of a command term."""
 
     @configclass
     class CommandAxisMappingCfg(ConfigBase):
-        """Map one thumbstick axis to the rate of change of a command dimension."""
+        """Map one thumbstick axis directly to a command dimension."""
 
         index: int = MISSING
         axis: ThumbstickAxis = MISSING
         doc: str = MISSING
-        rate: float = 1.0
         deadzone: float = 0.1
         is_inverted: bool = False
         max_value: float = 1.0
         min_value: float = -1.0
 
     @configclass
-    class CommandButtonMappingCfg(ConfigBase):
-        """Map two buttons to opposite rates of change of a command dimension."""
+    class CommandTriggerMappingCfg(ConfigBase):
+        """Map two analog triggers directly to opposite directions of a command dimension."""
 
         index: int = MISSING
-        button_positive: Button = MISSING
-        button_negative: Button = MISSING
+        trigger_positive: Trigger = MISSING
+        trigger_negative: Trigger = MISSING
         doc: str = MISSING
-        rate: float = 1.0
+        deadzone: float = 0.1
         max_value: float = 1.0
         min_value: float = -1.0
 
@@ -65,10 +65,11 @@ class JoystickCommandControlCfg(ConfigBase):
         orbit_rate: float = 1.5
         zoom_rate: float = 1.5
         deadzone: float = 0.1
+        is_yaw_inverted: bool = False
         is_pitch_inverted: bool = False
 
     command_term_name: str = MISSING
-    command_mappings: dict[str, CommandAxisMappingCfg | CommandButtonMappingCfg] = MISSING
+    command_mappings: dict[str, CommandAxisMappingCfg | CommandTriggerMappingCfg] = MISSING
     camera_control: CameraControlCfg | None = None
     reset_button: Button = Button.CROSS
     pause_button: Button = Button.SQUARE
@@ -80,20 +81,20 @@ class JoystickCommandControlCfg(ConfigBase):
         axis_mappings = [
             mapping for mapping in self.command_mappings.values() if isinstance(mapping, self.CommandAxisMappingCfg)
         ]
-        button_mappings = [
-            mapping for mapping in self.command_mappings.values() if isinstance(mapping, self.CommandButtonMappingCfg)
+        trigger_mappings = [
+            mapping for mapping in self.command_mappings.values() if isinstance(mapping, self.CommandTriggerMappingCfg)
         ]
-        if len(axis_mappings) + len(button_mappings) != len(self.command_mappings):
-            raise TypeError("Joystick command mappings must use an axis or button mapping configuration.")
+        if len(axis_mappings) + len(trigger_mappings) != len(self.command_mappings):
+            raise TypeError("Joystick command mappings must use an axis or trigger mapping configuration.")
 
-        axes = [mapping.axis for mapping in axis_mappings]
+        axis_ids = [mapping.axis.axis_id for mapping in axis_mappings]
+        for mapping in trigger_mappings:
+            axis_ids.extend((mapping.trigger_positive.axis_id, mapping.trigger_negative.axis_id))
         if self.camera_control is not None:
-            axes.extend((self.camera_control.orbit_yaw_axis, self.camera_control.orbit_pitch_axis))
-        if len(set(axes)) != len(axes):
+            axis_ids.extend((self.camera_control.orbit_yaw_axis.axis_id, self.camera_control.orbit_pitch_axis.axis_id))
+        if len(set(axis_ids)) != len(axis_ids):
             raise ValueError("A joystick command axis may only control one command dimension.")
 
-        buttons = [self.reset_button, self.pause_button, self.single_step_button]
-        for mapping in button_mappings:
-            buttons.extend((mapping.button_positive, mapping.button_negative))
-        if len(set(buttons)) != len(buttons):
-            raise ValueError("A joystick command button may only control one command dimension or viewer action.")
+        for mapping in self.command_mappings.values():
+            if mapping.min_value > 0.0 or mapping.max_value < 0.0:
+                raise ValueError("Direct joystick command ranges must include zero.")

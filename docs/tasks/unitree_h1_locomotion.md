@@ -72,13 +72,12 @@ Use a gamepad instead of the keyboard with:
 uv run agxcave play sb3 agxcave/UnitreeH1-Locomotion-v0 pretrained/agxcave/UnitreeH1-Locomotion-v0/sb3/final_model.zip --command-device joystick
 ```
 
-The sticks use rate control: hold a stick to change the stored command target,
-then release it to keep that target. This avoids needing to hold a partial stick
-deflection for the whole walk.
+The sticks and triggers use direct control: their current deflection sets the
+command, and releasing them returns that command dimension to zero.
 
-- Left stick up/down: increase/decrease forward velocity.
-- Left stick left/right: increase/decrease lateral velocity.
-- L1/LB and R1/RB: increase left/right yaw velocity.
+- Left stick up/down: set forward/backward velocity.
+- Left stick left/right: set left/right yaw velocity.
+- L2/LT and R2/RT: set left/right lateral velocity.
 - Right stick: orbit the camera around the robot.
 - D-pad Up/Down: zoom the camera in/out.
 - Cross / A: reset all velocity commands to zero.

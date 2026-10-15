@@ -14,7 +14,8 @@ from agxcave.cli.hydra_cli_utils import build_hydra_argv
 from agxcave.cli.play.play_cli import configure_parser
 from agxcave.cli.play import play_lerobot_cli, play_sb3_cli
 from agxcave.agxenvs.ui.command_control_cfg import JoystickCommandControlCfg
-from agxcave.agxenvs.ui.teleoperation import Button, ThumbstickAxis
+from agxcave.agxenvs.ui.teleoperation import ThumbstickAxis
+from agxcave.agxenvs.ui.teleoperation.joystick.triggers import Trigger
 from agxcave.cli.play.play_sb3_cli import (
     _apply_play_hydra_overrides,
     _build_vec_normalized_env,
@@ -32,6 +33,7 @@ from agxcave.agxenvs.sim import SimulationCfg
     [
         (["agxcave/Task-v0", "run-001"], None),
         (["agxcave/Task-v0", "run-001", "--command-device", "keyboard"], "keyboard"),
+        (["agxcave/Task-v0", "run-001", "--command-device", "joystick"], "joystick"),
     ],
 )
 def test_play_command_device_is_optional(arguments, command_device):
@@ -123,10 +125,15 @@ def test_play_prints_joystick_axis_and_button_command_bindings(capsys):
                 axis=ThumbstickAxis.L3_Y,
                 doc="forward",
             ),
-            "ang_vel_z": JoystickCommandControlCfg.CommandButtonMappingCfg(
+            "lin_vel_y": JoystickCommandControlCfg.CommandTriggerMappingCfg(
+                index=1,
+                trigger_positive=Trigger.L2,
+                trigger_negative=Trigger.R2,
+                doc="lateral",
+            ),
+            "ang_vel_z": JoystickCommandControlCfg.CommandAxisMappingCfg(
                 index=2,
-                button_positive=Button.L1,
-                button_negative=Button.R1,
+                axis=ThumbstickAxis.L3_X,
                 doc="yaw",
             ),
         },
@@ -138,7 +145,8 @@ def test_play_prints_joystick_axis_and_button_command_bindings(capsys):
 
     output = capsys.readouterr().out
     assert "lin_vel_x: L3-y" in output
-    assert "ang_vel_z: L1/R1" in output
+    assert "lin_vel_y: L2/R2" in output
+    assert "ang_vel_z: L3-x" in output
     assert "camera orbit: R3" in output
     assert "camera zoom: D-pad Up/Down" in output
 

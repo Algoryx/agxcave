@@ -236,13 +236,13 @@ def _print_command_bindings(command_device: str, command_cfg) -> None:
         for name, mapping in command_cfg.command_mappings.items():
             if isinstance(mapping, JoystickCommandControlCfg.CommandAxisMappingCfg):
                 control_name = mapping.axis.get_name(command_cfg.joystick_naming_convention)
-            elif isinstance(mapping, JoystickCommandControlCfg.CommandButtonMappingCfg):
-                positive = mapping.button_positive.get_name(command_cfg.joystick_naming_convention)
-                negative = mapping.button_negative.get_name(command_cfg.joystick_naming_convention)
+            elif isinstance(mapping, JoystickCommandControlCfg.CommandTriggerMappingCfg):
+                positive = mapping.trigger_positive.get_name(command_cfg.joystick_naming_convention)
+                negative = mapping.trigger_negative.get_name(command_cfg.joystick_naming_convention)
                 control_name = f"{positive}/{negative}"
             else:
                 raise TypeError(f"Unsupported joystick command mapping: {type(mapping)!r}")
-            print(f"  {name}: {control_name} (rate {mapping.rate}, range [{mapping.min_value}, {mapping.max_value}])")
+            print(f"  {name}: {control_name} (range [{mapping.min_value}, {mapping.max_value}])")
         if command_cfg.camera_control is not None:
             print("  camera orbit: R3")
             print("  camera zoom: D-pad Up/Down")

@@ -296,7 +296,7 @@ class KeyboardCommandControlWrapper(CommandControlWrapper):
 
 
 class JoystickCommandControlWrapper(CommandControlWrapper):
-    """Rate-based joystick control of a command term while a policy provides actions."""
+    """Direct joystick control of a command term while a policy provides actions."""
 
     cfg: JoystickCommandControlCfg
 
@@ -306,13 +306,12 @@ class JoystickCommandControlWrapper(CommandControlWrapper):
         for mapping_cfg in cfg.command_mappings.values():
             if isinstance(mapping_cfg, JoystickCommandControlCfg.CommandAxisMappingCfg):
                 self._joystick.reserve_analog(mapping_cfg.axis, cfg.joystick_naming_convention)
-            elif isinstance(mapping_cfg, JoystickCommandControlCfg.CommandButtonMappingCfg):
-                self._joystick.reserve_button(mapping_cfg.button_positive, cfg.joystick_naming_convention)
-                self._joystick.reserve_button(mapping_cfg.button_negative, cfg.joystick_naming_convention)
+            elif isinstance(mapping_cfg, JoystickCommandControlCfg.CommandTriggerMappingCfg):
+                self._joystick.reserve_analog(mapping_cfg.trigger_positive, cfg.joystick_naming_convention)
+                self._joystick.reserve_analog(mapping_cfg.trigger_negative, cfg.joystick_naming_convention)
             else:
                 raise TypeError(f"Unsupported joystick command mapping: {type(mapping_cfg)!r}")
         self._joystick.reserve_button(cfg.reset_button, cfg.joystick_naming_convention)
-        self._step_dt = float(self.get_wrapper_attr("step_dt"))
 
     @property
     def joystick(self) -> Joystick:
@@ -336,14 +335,19 @@ class JoystickCommandControlWrapper(CommandControlWrapper):
                     input_value = 0.0
                 if mapping_cfg.is_inverted:
                     input_value = -input_value
-            elif isinstance(mapping_cfg, JoystickCommandControlCfg.CommandButtonMappingCfg):
-                input_value = float(self._joystick.read_button(mapping_cfg.button_positive))
-                input_value -= float(self._joystick.read_button(mapping_cfg.button_negative))
+            elif isinstance(mapping_cfg, JoystickCommandControlCfg.CommandTriggerMappingCfg):
+                input_value = self._joystick.read_trigger(mapping_cfg.trigger_positive)
+                input_value -= self._joystick.read_trigger(mapping_cfg.trigger_negative)
+                if abs(input_value) < mapping_cfg.deadzone:
+                    input_value = 0.0
             else:
                 raise TypeError(f"Unsupported joystick command mapping: {type(mapping_cfg)!r}")
 
-            value = float(self.current_command[mapping_cfg.index]) + input_value * mapping_cfg.rate * self._step_dt
-            self.current_command[mapping_cfg.index] = max(mapping_cfg.min_value, min(mapping_cfg.max_value, value))
+            if input_value >= 0.0:
+                value = input_value * mapping_cfg.max_value
+            else:
+                value = input_value * -mapping_cfg.min_value
+            self.current_command[mapping_cfg.index] = value
 
     def _build_info_lines(self) -> list[str]:
         lines = [
@@ -354,9 +358,9 @@ class JoystickCommandControlWrapper(CommandControlWrapper):
             value = float(self.current_command[mapping_cfg.index])
             if isinstance(mapping_cfg, JoystickCommandControlCfg.CommandAxisMappingCfg):
                 control_name = mapping_cfg.axis.get_name(self.cfg.joystick_naming_convention)
-            elif isinstance(mapping_cfg, JoystickCommandControlCfg.CommandButtonMappingCfg):
-                positive = mapping_cfg.button_positive.get_name(self.cfg.joystick_naming_convention)
-                negative = mapping_cfg.button_negative.get_name(self.cfg.joystick_naming_convention)
+            elif isinstance(mapping_cfg, JoystickCommandControlCfg.CommandTriggerMappingCfg):
+                positive = mapping_cfg.trigger_positive.get_name(self.cfg.joystick_naming_convention)
+                negative = mapping_cfg.trigger_negative.get_name(self.cfg.joystick_naming_convention)
                 control_name = f"{positive}/{negative}"
             else:
                 raise TypeError(f"Unsupported joystick command mapping: {type(mapping_cfg)!r}")
@@ -432,6 +436,8 @@ class JoystickPlayControlWrapper(gym.Wrapper):
             yaw = 0.0
         if abs(pitch) < self._camera_control.deadzone:
             pitch = 0.0
+        if self._camera_control.is_yaw_inverted:
+            yaw = -yaw
         if self._camera_control.is_pitch_inverted:
             pitch = -pitch
         zoom = self._joystick.read_hat(self._camera_control.zoom_hat_axis)

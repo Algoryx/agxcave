@@ -118,7 +118,7 @@ def wrappers_module(monkeypatch):
             def __init__(self, **kwargs):
                 self.__dict__.update(kwargs)
 
-        class CommandButtonMappingCfg:
+        class CommandTriggerMappingCfg:
             def __init__(self, **kwargs):
                 self.__dict__.update(kwargs)
 
@@ -134,6 +134,7 @@ def wrappers_module(monkeypatch):
         def __init__(self, fallback_input_map=None):
             self.fallback_input_map = fallback_input_map
             self.axis_values = {}
+            self.trigger_values = {}
             self.hat_values = {}
             self.button_values = {}
             self.reserved_axes = []
@@ -152,6 +153,9 @@ def wrappers_module(monkeypatch):
 
         def read_thumbstick(self, axis):
             return self.axis_values.get(axis, 0.0)
+
+        def read_trigger(self, trigger):
+            return self.trigger_values.get(trigger, 0.0)
 
         def read_button(self, button):
             return self.button_values.get(button, False)
@@ -304,13 +308,13 @@ def test_optional_realtime_wrapper_can_disable_realtime(wrappers_module, monkeyp
     assert env is base_env
 
 
-def test_joystick_command_control_latches_rate_adjustments_and_resets(wrappers_module):
+def test_joystick_command_control_sets_direct_values_and_resets(wrappers_module):
     wrappers = wrappers_module.module
     env = CommandDummyEnv(wrappers_module.sim)
     forward_axis = "left-y"
-    lateral_axis = "left-x"
-    yaw_positive_button = "left-shoulder"
-    yaw_negative_button = "right-shoulder"
+    lateral_positive_trigger = "left-trigger"
+    lateral_negative_trigger = "right-trigger"
+    yaw_axis = "left-x"
     reset_button = "cross"
     cfg = types.SimpleNamespace(
         command_term_name="base_velocity",
@@ -318,28 +322,26 @@ def test_joystick_command_control_latches_rate_adjustments_and_resets(wrappers_m
             "lin_vel_x": wrappers.JoystickCommandControlCfg.CommandAxisMappingCfg(
                 index=0,
                 axis=forward_axis,
-                rate=1.0,
-                deadzone=0.1,
-                is_inverted=True,
+                deadzone=0.15,
                 min_value=-1.0,
-                max_value=0.15,
+                max_value=2.0,
+                is_inverted=True,
             ),
-            "lin_vel_y": wrappers.JoystickCommandControlCfg.CommandAxisMappingCfg(
+            "lin_vel_y": wrappers.JoystickCommandControlCfg.CommandTriggerMappingCfg(
                 index=1,
-                axis=lateral_axis,
-                rate=0.5,
-                deadzone=0.1,
-                is_inverted=False,
+                trigger_positive=lateral_positive_trigger,
+                trigger_negative=lateral_negative_trigger,
+                deadzone=0.05,
                 min_value=-0.5,
                 max_value=0.5,
             ),
-            "ang_vel_z": wrappers.JoystickCommandControlCfg.CommandButtonMappingCfg(
+            "ang_vel_z": wrappers.JoystickCommandControlCfg.CommandAxisMappingCfg(
                 index=2,
-                button_positive=yaw_positive_button,
-                button_negative=yaw_negative_button,
-                rate=1.0,
+                axis=yaw_axis,
+                deadzone=0.15,
                 min_value=-1.0,
                 max_value=1.0,
+                is_inverted=True,
             ),
         },
         camera_control=None,
@@ -353,39 +355,40 @@ def test_joystick_command_control_latches_rate_adjustments_and_resets(wrappers_m
     joystick = wrappers_module.joystick.latest
 
     # A negative physical axis value is forward on this controller. The
-    # configured inversion must therefore produce a positive command target.
+    # configured inversion must therefore produce a positive direct command.
     joystick.axis_values[forward_axis] = -0.5
     wrapper.step(0)
-    torch.testing.assert_close(env.command_manager.override, torch.tensor([0.1, 0.0, 0.0]))
+    torch.testing.assert_close(env.command_manager.override, torch.tensor([1.0, 0.0, 0.0]))
 
-    # Small stick drift must not modify the persistent target.
-    joystick.axis_values[forward_axis] = 0.05
+    # Small stick drift must become a zero command, rather than a persistent
+    # target from a previous frame.
+    joystick.axis_values[forward_axis] = 0.1
     wrapper.step(0)
-    torch.testing.assert_close(env.command_manager.override, torch.tensor([0.1, 0.0, 0.0]))
+    torch.testing.assert_close(env.command_manager.override, torch.zeros(3))
 
-    # Rate integration must respect the configured range rather than allowing
-    # an out-of-range command to reach the policy.
-    joystick.axis_values[forward_axis] = -1.0
+    # Full backwards input reaches the configured negative range directly.
+    joystick.axis_values[forward_axis] = 1.0
     wrapper.step(0)
-    torch.testing.assert_close(env.command_manager.override, torch.tensor([0.15, 0.0, 0.0]))
+    torch.testing.assert_close(env.command_manager.override, torch.tensor([-1.0, 0.0, 0.0]))
 
-    # Releasing the stick latches the last requested command.
+    # Sticks and triggers set the command from their current deflection.
     joystick.axis_values[forward_axis] = 0.0
-    joystick.axis_values[lateral_axis] = 1.0
-    joystick.button_values[yaw_negative_button] = True
+    joystick.trigger_values[lateral_positive_trigger] = 0.25
+    joystick.trigger_values[lateral_negative_trigger] = 0.75
+    joystick.axis_values[yaw_axis] = -0.5
     wrapper.step(0)
-    torch.testing.assert_close(env.command_manager.override, torch.tensor([0.15, 0.1, -0.2]))
+    torch.testing.assert_close(env.command_manager.override, torch.tensor([0.0, -0.25, 0.5]))
 
     joystick.button_values[reset_button] = True
     wrapper.step(0)
     torch.testing.assert_close(env.command_manager.override, torch.zeros(3))
     assert joystick.reserved_axes == [
         (forward_axis, "Playstation 5"),
-        (lateral_axis, "Playstation 5"),
+        (lateral_positive_trigger, "Playstation 5"),
+        (lateral_negative_trigger, "Playstation 5"),
+        (yaw_axis, "Playstation 5"),
     ]
     assert joystick.reserved_buttons == [
-        (yaw_positive_button, "Playstation 5"),
-        (yaw_negative_button, "Playstation 5"),
         (reset_button, "Playstation 5"),
     ]
 
@@ -445,7 +448,8 @@ def test_joystick_play_controls_send_right_stick_and_dpad_to_orbit_camera(wrappe
         orbit_rate=1.5,
         zoom_rate=1.5,
         deadzone=0.1,
-        is_pitch_inverted=True,
+        is_yaw_inverted=True,
+        is_pitch_inverted=False,
     )
     cfg = types.SimpleNamespace(
         command_term_name="base_velocity",
@@ -469,8 +473,8 @@ def test_joystick_play_controls_send_right_stick_and_dpad_to_orbit_camera(wrappe
 
     assert camera_updates == [
         {
-            "yaw_delta": pytest.approx(0.15),
-            "pitch_delta": pytest.approx(0.15),
+            "yaw_delta": pytest.approx(-0.15),
+            "pitch_delta": pytest.approx(-0.15),
             "zoom_delta": pytest.approx(0.3),
         }
     ]

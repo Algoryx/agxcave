@@ -3,6 +3,7 @@ import agxSDK
 from agxcave.agxenvs.ui.command_control_cfg import KeyboardCommandControlCfg, JoystickCommandControlCfg
 from agxcave.agxenvs.ui.teleoperation import Button, ThumbstickAxis
 from agxcave.agxenvs.ui.teleoperation.joystick.fallback_input_map_cfg import JoystickFallbackInputMapCfg
+from agxcave.agxenvs.ui.teleoperation.joystick.triggers import Trigger
 from agxcave.agxenvs.utils.configclass import configclass
 
 
@@ -46,41 +47,42 @@ class CommandPlayCfg:
 
     joystick_command_control = JoystickCommandControlCfg(
         command_term_name="base_velocity",
-        # SDL reports stick-up as negative, while positive lateral H1 commands
-        # mean leftward motion. Invert the stick axes so physical directions
-        # remain intuitive: stick up/right commands forward/right.
+        # SDL reports stick-up/left as negative, while positive H1 yaw and
+        # lateral commands mean leftward motion. Invert stick axes so their
+        # physical directions remain intuitive.
         command_mappings={
             "lin_vel_x": JoystickCommandControlCfg.CommandAxisMappingCfg(
                 index=0,
                 axis=ThumbstickAxis.L3_Y,
-                doc="L3 up/down: adjust forward/backward velocity",
-                rate=1.5,
+                doc="L3 up/down: set forward/backward velocity",
                 min_value=-1.0,
                 max_value=2.0,
                 is_inverted=True,
+                deadzone=0.15,
             ),
-            "lin_vel_y": JoystickCommandControlCfg.CommandAxisMappingCfg(
+            "lin_vel_y": JoystickCommandControlCfg.CommandTriggerMappingCfg(
                 index=1,
-                axis=ThumbstickAxis.L3_X,
-                doc="L3 left/right: adjust lateral velocity",
-                rate=0.75,
+                trigger_positive=Trigger.L2,
+                trigger_negative=Trigger.R2,
+                doc="L2/R2: set left/right lateral velocity",
                 min_value=-0.5,
                 max_value=0.5,
-                is_inverted=True,
+                deadzone=0.05,
             ),
-            "ang_vel_z": JoystickCommandControlCfg.CommandButtonMappingCfg(
+            "ang_vel_z": JoystickCommandControlCfg.CommandAxisMappingCfg(
                 index=2,
-                button_positive=Button.L1,
-                button_negative=Button.R1,
-                doc="L1/R1: adjust left/right yaw velocity",
-                rate=1.5,
+                axis=ThumbstickAxis.L3_X,
+                doc="L3 left/right: set left/right yaw velocity",
                 min_value=-1.0,
                 max_value=1.0,
+                is_inverted=True,
+                deadzone=0.15,
             ),
         },
         camera_control=JoystickCommandControlCfg.CameraControlCfg(
             orbit_rate=3.0,
-            is_pitch_inverted=True,
+            deadzone=0.15,
+            is_yaw_inverted=True,
         ),
         reset_button=Button.CROSS,
         # Standard lower-level joystick indices for controllers SDL does not
