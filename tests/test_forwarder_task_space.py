@@ -21,9 +21,11 @@ from agxcave.agxenvs.assets.KomatsuForwarder.forwarder_895 import Forwarder895
 from agxcave.agxenvs.assets.joint_mapping_cfg import PolynomialJointMappingCfg
 from agxcave.agxenvs.managers.action_manager import ActionAcceptance
 from agxcave.agxenvs.mdp.actions.actions_cfg import BoomTipPositionActionCfg, BoomTipVelocityActionCfg
-from agxcave.agxenvs.mdp.actions.task_space_actions import (
+from agxcave.agxenvs.mdp.actions.boom_tip_actions import (
     BoomTipPositionAction,
     BoomTipVelocityAction,
+)
+from agxcave.agxenvs.mdp.actions.task_space_actions import (
     TaskSpaceLinearVelocityAction,
 )
 from agxcave.agxenvs.relaxation_cfg import RelaxedBodyCfg

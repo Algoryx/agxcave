@@ -29,10 +29,12 @@ from agxcave.agxenvs.mdp.actions.actions_cfg import (
     TaskSpaceTwistActionCfg,
     VelocityDifferentialIKMethodCfg,
 )
-from agxcave.agxenvs.mdp.actions.task_space_actions import (
-    CylindricalTaskSpaceAction,
+from agxcave.agxenvs.mdp.actions.boom_tip_actions import (
     BoomTipPositionAction,
     BoomTipVelocityAction,
+)
+from agxcave.agxenvs.mdp.actions.task_space_actions import (
+    CylindricalTaskSpaceAction,
     TaskSpaceLinearVelocityAction,
     TaskSpacePoseAction,
     TaskSpacePositionAction,

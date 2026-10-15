@@ -3,7 +3,7 @@ from typing import Literal
 from agxcave.agxenvs.managers.action_manager import ActionTerm, ActionTermCfg
 from agxcave.agxenvs.utils.configclass import MISSING, configclass
 
-from . import binary_joint_actions, joint_actions, task_space_actions, vehicle_actions
+from . import binary_joint_actions, boom_tip_actions, joint_actions, task_space_actions, vehicle_actions
 from .ik_methods_cfg import (
     BaseIKMethodCfg,
     HybridPositionIKMethodCfg,
@@ -179,7 +179,7 @@ class BoomTipVelocityActionCfg(TaskSpaceActionCfg):
     radians per second.
     """
 
-    class_type: type[ActionTerm] = task_space_actions.BoomTipVelocityAction
+    class_type: type[ActionTerm] = boom_tip_actions.BoomTipVelocityAction
     command_type = "cylindrical_velocity"
     cylindrical_origin_joint_name: str = MISSING
     """Joint whose selected attachment defines the cylindrical origin and vertical axis."""
@@ -204,7 +204,7 @@ class BoomTipPositionActionCfg(TaskSpaceActionCfg):
     ``theta_joint_name``. FK at that joint target determines radial direction.
     """
 
-    class_type: type[ActionTerm] = task_space_actions.BoomTipPositionAction
+    class_type: type[ActionTerm] = boom_tip_actions.BoomTipPositionAction
     command_type = "cylindrical_position"
     cylindrical_origin_joint_name: str = MISSING
     """Joint whose selected attachment defines the cylindrical origin and vertical axis."""
