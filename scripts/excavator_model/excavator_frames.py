@@ -194,8 +194,9 @@ def angle_between_x_axes(of_a: agx.ObserverFrame, of_b: agx.ObserverFrame) -> fl
     xb = qb * agx.Vec3.X_AXIS()
     zb = qb * agx.Vec3.Z_AXIS()
 
-    # Signed angle around the second frame's Z axis
-    dot = max(-1.0, min(1.0, xa.x() * xb.x() + xa.y() * xb.y() + xa.z() * xb.z()))
+    # Signed angle around the second frame's Z axis.
+    # Note: Vec3 * Vec3 is the dot product in AGX, not component-wise.
+    dot = max(-1.0, min(1.0, xa * xb))
     angle = math.atan2(zb * xa.cross(xb), dot)
     return angle
 
