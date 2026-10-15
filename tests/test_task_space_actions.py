@@ -361,6 +361,66 @@ def test_boom_tip_position_action_converts_cylindrical_target_and_directly_targe
     assert tuple(target_position) == pytest.approx([0.5, 2.0, 0.3])
 
 
+def test_relative_boom_tip_position_action_keeps_current_tip_position_for_a_zero_command(
+    panda_action_env: ManagerBasedEnv,
+    monkeypatch: pytest.MonkeyPatch,
+):
+    action = BoomTipPositionAction(
+        BoomTipPositionActionCfg(
+            asset_name="robot",
+            chain_name="arm",
+            cylindrical_origin_joint_name="panda_joint1",
+            theta_joint_name="panda_joint1",
+            scale=1.0,
+            use_relative_targets=True,
+        ),
+        panda_action_env,
+    )
+    current_position = agx.Vec3(2.0 * math.cos(0.7), 2.0 * math.sin(0.7), 0.3)
+    monkeypatch.setattr(action, "_get_current_q", lambda: [0.7] + [0.0] * (action._num_joints - 1))
+    monkeypatch.setattr(action._chain, "compute_FK_b", lambda q: (agx.Quat(), current_position))
+    monkeypatch.setattr(action, "_cylindrical_origin_b", lambda: agx.Vec3())
+    action.reset()
+
+    action.process_actions(torch.zeros(3, device=action.device))
+
+    fixed_joint_targets = action._target.fixed_joint_targets
+    _, target_position = action._target.remaining_task_target
+    assert fixed_joint_targets[action._theta_joint_index] == pytest.approx(0.7)
+    assert tuple(target_position) == pytest.approx(tuple(current_position))
+
+
+def test_boom_tip_position_action_sends_controlled_joint_position_targets(
+    panda_action_env: ManagerBasedEnv,
+    monkeypatch: pytest.MonkeyPatch,
+):
+    action = BoomTipPositionAction(
+        BoomTipPositionActionCfg(
+            asset_name="robot",
+            chain_name="arm",
+            cylindrical_origin_joint_name="panda_joint1",
+            theta_joint_name="panda_joint1",
+            scale=1.0,
+        ),
+        panda_action_env,
+    )
+    candidate = [0.1 * index for index in range(action._num_joints)]
+    joint_position_targets: list[dict[str, float]] = []
+    monkeypatch.setattr(action, "_get_current_q", lambda: [0.0] * action._num_joints)
+    monkeypatch.setattr(action._ik_method, "compute_joint_targets", lambda **_: candidate)
+    monkeypatch.setattr(action._asset, "set_joint_position_target", joint_position_targets.append)
+
+    action.apply_actions()
+
+    assert action.action_was_accepted == ActionAcceptance.ACCEPTED
+    assert joint_position_targets == [
+        {
+            name: joint.affine.map(value)
+            for name, joint, value in zip(action._joints, action._joints.values(), candidate, strict=True)
+        }
+    ]
+
+
 @pytest.mark.parametrize("candidate", [[0.0], None])
 def test_task_space_action_reset_clears_acceptance(
     panda_action_env: ManagerBasedEnv,

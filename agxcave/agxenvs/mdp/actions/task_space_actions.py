@@ -421,10 +421,6 @@ class BoomTipPositionAction(BoomTipActionBase[HybridTarget[agx_math.AgxPose]]):
     cfg: actions_cfg.BoomTipPositionActionCfg
     ACTION_DIM = 3
 
-    def __init__(self, cfg: actions_cfg.BoomTipPositionActionCfg, env: ManagerBasedEnv) -> None:
-        super().__init__(cfg, env)
-        self._target = self.initial_target
-
     @property
     def initial_target(self) -> HybridTarget[agx_math.AgxPose]:
         q_current = self._get_current_q()
@@ -440,16 +436,23 @@ class BoomTipPositionAction(BoomTipActionBase[HybridTarget[agx_math.AgxPose]]):
         origin_b = self._cylindrical_origin_b()
         radius, theta, z = self._processed_actions.tolist()
         if self._use_relative_targets:
-            current_cylindrical = self._cartesian_to_cylindrical(current_position - origin_b)
+            current_position_from_origin = current_position - origin_b
+            current_radius = agx.Vec3(
+                current_position_from_origin.x(),
+                current_position_from_origin.y(),
+                0.0,
+            ).length()
+            theta_joint_target = q_current[self._theta_joint_index] + theta
             target_cylindrical = agx.Vec3(
-                current_cylindrical.x() + radius,
-                q_current[self._theta_joint_index] + theta,
-                current_cylindrical.z() + z,
+                current_radius + radius,
+                theta_joint_target,
+                current_position_from_origin.z() + z,
             )
         else:
+            theta_joint_target = theta
             target_cylindrical = agx.Vec3(radius, theta, z)
         self._target = HybridTarget(
-            {self._theta_joint_index: target_cylindrical.y()},
+            {self._theta_joint_index: theta_joint_target},
             (agx.Quat(*rotation), self._cylindrical_to_cartesian(target_cylindrical) + origin_b),
         )
 
