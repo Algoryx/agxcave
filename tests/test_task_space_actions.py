@@ -320,12 +320,16 @@ def test_boom_tip_velocity_action_moves_only_theta_joint_for_pure_theta_command(
     monkeypatch.setattr(action._chain, "compute_FK_b", lambda q: (agx.Quat(), agx.Vec3(2.0, 0.0, 0.0)))
     monkeypatch.setattr(action._asset, "set_joint_velocity_target", joint_targets.append)
 
-    action.process_actions(torch.tensor([0.0, 0.3, 0.0], device=action.device))
+    command = torch.tensor([0.0, 0.3, 0.0], device=action.device)
+    action.process_actions(command)
     action.apply_actions()
 
     assert action.action_was_accepted == ActionAcceptance.ACCEPTED
     assert joint_targets == [
-        {name: joint.affine.map(0.3 if name == "panda_joint1" else 0.0) for name, joint in action._joints.items()}
+        {
+            name: joint.affine.map(command[1].item() if name == "panda_joint1" else 0.0)
+            for name, joint in action._joints.items()
+        }
     ]
 
 
