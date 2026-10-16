@@ -26,6 +26,10 @@ def _assert_pose(frame, expected):
     )
 
 
+def _agx_quat_to_tuple(quaternion: agx.Quat):
+    return (quaternion.x(), quaternion.y(), quaternion.z(), quaternion.w())
+
+
 @pytest.mark.parametrize("locked_at_zero_speed", [False, True])
 def test_excavator_reset_restores_configured_pose_and_constraints(sim_ctx, locked_at_zero_speed):
     commands = {"boom_right_hinge_joint": 0.1, "arm_hinge_joint": 0.2, "bucket_curl_hinge_joint": 0.3}
@@ -33,7 +37,7 @@ def test_excavator_reset_restores_configured_pose_and_constraints(sim_ctx, locke
     # 1. Configure and load the excavator.
     cfg = KOMATSU_EXCAVATOR_CFG.copy()
     cfg.init_state.pos = (1.0, -2.0, 0.5)
-    cfg.init_state.rot = tuple(agx.Quat(0.3, agx.Vec3.Z_AXIS()))
+    cfg.init_state.rot = _agx_quat_to_tuple(agx.Quat(0.3, agx.Vec3.Z_AXIS()))
     for controller_cfg in cfg.controllers.values():
         if isinstance(controller_cfg, ImplicitJointControllerCfg):
             controller_cfg.locked_at_zero_speed = locked_at_zero_speed
@@ -96,7 +100,7 @@ def test_excavator_reset_restores_configured_pose_and_constraints(sim_ctx, locke
                 sim.stepForward()
             # Leave non-zero velocity targets queued so reset also has to clear controller history.
             robot.set_joint_velocity_target(commands)
-            robot.set_root_pose((3.0, 1.0, 2.0), tuple(agx.Quat(0.7, agx.Vec3.Z_AXIS())))
+            robot.set_root_pose((3.0, 1.0, 2.0), _agx_quat_to_tuple(agx.Quat(0.7, agx.Vec3.Z_AXIS())))
             robot.set_root_velocity((0.1, 0.2, 0.3), (0.2, 0.1, 0.3))
 
             timestamp = sim.getTimeStamp()
