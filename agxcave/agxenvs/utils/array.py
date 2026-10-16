@@ -45,7 +45,7 @@ inner dictionary are the source backend (``np.ndarray``, ``torch.Tensor``, ``wp.
 
 def convert_to_torch(
     array: TensorData,
-    dtype: torch.dtype = None,
+    dtype: torch.dtype | None = None,
     device: torch.device | str | None = None,
 ) -> torch.Tensor:
     """Converts a given array into a torch tensor.

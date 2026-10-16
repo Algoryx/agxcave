@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, cast
 from itertools import count
 import numpy as np
 
@@ -110,7 +110,7 @@ class Lidar(Sensor):
             return of
 
         if self.cfg.origin_type == "observer":
-            src = sim.getObserverFrame(cfg.origin_name)
+            src = sim.getObserverFrame(cast(str, cfg.origin_name))
             if src is None:
                 raise RuntimeError(f"Observer frame: {cfg.origin_name} not in simulation")
             ref_body = src.getRigidBody()  # type: ignore
@@ -120,7 +120,7 @@ class Lidar(Sensor):
             sim.add(lidar_observer)
 
         elif self.cfg.origin_type == "body":
-            ref_body = sim.getRigidBody(cfg.origin_name)
+            ref_body = sim.getRigidBody(cast(str, cfg.origin_name))
             if ref_body is None:
                 raise RuntimeError(f"Rigid body: {cfg.origin_name} not in simulation")
             lidar_observer = agx.ObserverFrame(cfg.name, ref_body, T_rel)

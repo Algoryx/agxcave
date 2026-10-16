@@ -183,6 +183,7 @@ def main(env_cfg, agent_cfg):
 
         policy = SACActorCritic(num_obs, num_obs, num_actions, **policy_cfg).to(device)
     elif policy_class_name == "ActorCriticCost":
+        # TODO: Switch out ActorCriticCost, safe_rl.modules does not contain it. Leave these errors until then.
         from safe_rl.modules import ActorCriticCost
 
         num_costs = len(env.cost_limits) if env.cost_limits else 1
