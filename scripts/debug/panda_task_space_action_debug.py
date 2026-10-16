@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import logging
 from dataclasses import dataclass
+from typing import cast
 
 import agxSDK
 import torch
@@ -118,7 +119,7 @@ def build_scene() -> None:
         method=PositionIKMethodCfg(),
     )
     action = _DebugTaskSpacePositionAction(cfg, env)  # type: ignore
-    robot: Articulation = scene.assets["robot"]  # type: ignore
+    robot: Articulation = cast(Articulation, scene.assets["robot"])
     chain = robot.kinematic_chains["arm"]
 
     q_current = action._get_current_q()

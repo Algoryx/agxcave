@@ -4,6 +4,7 @@ Use this to validate direct gamepad control of the Franka Panda joints.
 """
 
 import logging
+from typing import cast
 
 from agxPythonModules.utils.environment import application, init_app, simulation
 
@@ -26,7 +27,7 @@ def build_scene():
     scene = InteractiveScene(FrankaCubeLiftEnvCfg().scene, sim_ctx=sim_ctx)
     scene.reset()
 
-    robot: Articulation = scene.get_asset("robot")  # type: ignore
+    robot: Articulation = cast(Articulation, scene.get_asset("robot"))
 
     control = PandaGamepadController(robot)
     control.activate()
