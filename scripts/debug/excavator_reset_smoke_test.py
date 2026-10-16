@@ -28,7 +28,7 @@ from agxcave.agxenvs.assets.KomatsuExcavator.komatsu_excavator_cfg import (
     KOMATSU_EXCAVATOR_CFG,
 )
 from agxcave.agxenvs.assets.articulation import Articulation
-from agxcave.agxenvs.assets.articulation import reset_bodies, reset_constraints
+from agxcave.agxenvs.assets.articulation import reset_bodies, reset_hinge_angle_history
 
 
 @configclass
@@ -128,7 +128,7 @@ def reset(self):
     """
 
     reset_bodies(self._bodies, self._body_transforms)
-    reset_constraints(self._constraints, rebind=False)
+    reset_hinge_angle_history(self._constraints)
 
     # This is for the entire assembly relative to the world frame
     self._assembly.setPosition(self._assembly_transform.getTranslate())

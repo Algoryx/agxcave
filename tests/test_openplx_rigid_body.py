@@ -12,7 +12,7 @@ OPENPLX_TEST_DATA = Path(__file__).parent / "data/openplx"
 
 def test_openplx_rigid_body_cfg_rejects_density_override():
     with pytest.raises(ValueError, match="mass properties are defined by the loaded OpenPLX model"):
-        OpenPlxRigidBodyCfg(density=1000.0)  # pyright: ignore[reportArgumentType]
+        OpenPlxRigidBodyCfg(density=1000.0)
 
 
 @pytest.mark.parametrize(
@@ -39,7 +39,7 @@ def test_openplx_rigid_body_loads_one_body_model(application, filename, model_na
 
     assert asset.body.getName() == f"{body_name}"
     assert isinstance(asset, OpenPlxRigidBody)
-    assert len(asset.body.getGeometries()) > 0  # type: ignore
+    assert len(asset.body.getGeometries()) > 0
     assert asset.get_material("OpenPlxTestMaterial").getName() == "OpenPlxTestMaterial"
     assert asset.body.getMotionControl() == getattr(agx.RigidBody, motion_control.upper())
 

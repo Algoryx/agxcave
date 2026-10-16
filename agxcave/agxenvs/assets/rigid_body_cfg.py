@@ -98,7 +98,7 @@ class OpenPlxRigidBodyCfg(RigidBodyCfg):
     class_type: type = OpenPlxRigidBody
     plx_cfg: OpenPLXLoadCfg = MISSING
     body_name: str = MISSING
-    density: None = None  # pyright: ignore[reportIncompatibleVariableOverride]
+    density: float | None = None
 
     def __post_init__(self):
         if self.density is not None:
