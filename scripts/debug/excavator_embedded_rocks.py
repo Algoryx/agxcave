@@ -5,6 +5,7 @@ Created for testing of excavation using embedded rocks.
 
 import argparse
 import logging
+from typing import cast
 
 from agxPythonModules.utils.environment import simulation, application, root, init_app
 
@@ -73,7 +74,7 @@ def build_scene():
     _ = Viewer(scene.cfg.viewer)
     scene.reset()
 
-    robot: KomatsuExcavator = scene.get_asset("robot")  # type: ignore
+    robot: KomatsuExcavator = cast(KomatsuExcavator, scene.get_asset("robot"))
 
     slew_hinge_joint = robot.joint_interface.joints["slew_hinge_joint"]
     robot.set_joint_positions({slew_hinge_joint.name: 0.1})
