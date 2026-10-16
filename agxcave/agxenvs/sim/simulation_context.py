@@ -153,6 +153,16 @@ class SimulationContext:
     def app(self):
         return self._app
 
+    def reset_time(self) -> None:
+        """Rewind simulation time and its video capture schedule together."""
+        self.sim.setTimeStamp(0.0)
+        assert self._app is not None
+        capture = self._app.getVideoServerCapture()
+        if capture is not None and capture.getEnableSyncWithSimulation():
+            # Otherwise capture waits for the previous episode's timestamp.
+            # Keep the encoder and frame numbering running across resets.
+            capture.resetTime()
+
     def step(self, render: bool = False):
         # Crash if step() is called after close()
         assert self._sim is not None

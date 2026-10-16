@@ -35,6 +35,9 @@ class _RecordingSimCtx:
         self.render_calls.append(render)
         self.sim.stepForward()
 
+    def reset_time(self) -> None:
+        self.sim.setTimeStamp(0.0)
+
 
 def test_uniform_gravity_scene(
     simulation: agxSDK.Simulation,
@@ -426,11 +429,14 @@ def test_interactive_scene_post_reset_relaxation_finalizes_when_stepping_fails()
     calls: list[str] = []
 
     class Sim:
-        def setTimeStamp(self, _timestamp: float):
-            return None
+        timestamp = 42.0
+
+        def setTimeStamp(self, timestamp: float):
+            self.timestamp = timestamp
 
         def stepForward(self):
             calls.append("step")
+            self.timestamp += 0.1
             raise RuntimeError("step failed")
 
     class Asset:
@@ -455,6 +461,7 @@ def test_interactive_scene_post_reset_relaxation_finalizes_when_stepping_fails()
         scene.post_reset_relaxation()
 
     assert calls == ["prepare", "step", "finalize"]
+    assert sim.timestamp == 0.0
 
 
 def test_interactive_scene_post_reset_relaxation_fails_unstable_required_asset():

@@ -168,7 +168,7 @@ class InteractiveScene:
             for name, asset in self.assets.items()
             if asset.cfg.relaxation.enabled
         ]
-        self.sim.setTimeStamp(0.0)  # type: ignore
+        self._sim_ctx.reset_time()
         try:
             with ResetRelaxation(
                 participants,
@@ -186,7 +186,7 @@ class InteractiveScene:
 
                 return relaxation.max_steps_result()
         finally:
-            self.sim.setTimeStamp(0.0)  # type: ignore
+            self._sim_ctx.reset_time()
 
     def get_asset(self, name: str) -> AssetBase | None:
         """Return any asset by name."""

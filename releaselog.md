@@ -1,5 +1,6 @@
 # Releases
 0.1.26-SNAPSHOT:
+  - Fix video capture skipping later episodes in SB3 play and teleoperation by resetting capture timing when simulation time rewinds.
   - Breaking change: Use command line interface `agxcave play lerobot` instead of running `play_lerobot.py`.
 
 0.1.25 (2026-10-09):
