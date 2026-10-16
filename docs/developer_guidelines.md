@@ -6,6 +6,7 @@ Before committing to code review, please make sure
 - Tests run with no failures
 - There are no linting and formatting issues from ruff
 - No more pyright errors are introduced - see [pyright](###pyright) below
+- No more `# type: ignore` or other ignores are introduced, and if one is then there is a comment explaining the reason - use very rarely!
 - There is a high-level description in [releaselog.md](../releaselog.md) explaining what this MR adds
 
 We also encourage asking Codex, Claude or other LLM to perform code review before human code review takes place.
@@ -50,6 +51,7 @@ When performing Code Reviews these are things to look for
 
 - That [the prerequisites](#code-review-prerequisites) of code review are met
 - That tests are triggering the close callchain to prevent memory leaks, see [close callchain in pytest](./architecture.md#close-callchain-in-pytest) for more info.
+- That `# type: ignore` or other ignores are not introduced, and if they are there is a comment explaining the reason
 
 ## Upgrading AGX
 
