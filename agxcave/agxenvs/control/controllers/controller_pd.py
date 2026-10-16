@@ -75,6 +75,13 @@ class ImplicitJointController(JointControllerBase):
         ):
             self.joint.constraints.main_motor.setCompliance(1 / cfg.velocity_limit_stiffness)
 
+    def reset(self) -> None:
+        super().reset()
+        if self.joint.has_motor_actuator:
+            # Disable first to release the previously held position.
+            self.joint.actuator_locked_at_zero_speed = False
+            self.joint.actuator_locked_at_zero_speed = self.cfg.locked_at_zero_speed
+
     def compute(self) -> float:
         target = self._effective_target
 
