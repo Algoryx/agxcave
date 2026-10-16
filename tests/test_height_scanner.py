@@ -15,7 +15,7 @@ def _add_height_field(simulation, name: str) -> agxCollide.HeightField:
     height_field.setHeights(heights, False)
 
     geometry = agxCollide.Geometry(height_field)
-    geometry.setName(name)  # type: ignore
+    geometry.setName(name)
     simulation.add(geometry)
     return height_field
 
@@ -56,7 +56,7 @@ def test_height_scanner_reset_eagerly_refreshes_interpolator_values(simulation):
         )
     )
 
-    height_field.setHeight(2, 1, 42.0)  # type: ignore
+    height_field.setHeight(2, 1, 42.0)
     scanner.reset()
 
     assert scanner._terrain_heights[2, 1] == 42.0
@@ -76,7 +76,7 @@ def test_height_scanner_step_refreshes_before_scanning(simulation):
         )
     )
 
-    height_field.setHeight(2, 1, 42.0)  # type: ignore
+    height_field.setHeight(2, 1, 42.0)
     _ = scanner.data
 
     assert scanner._terrain_heights[2, 1] == 42.0

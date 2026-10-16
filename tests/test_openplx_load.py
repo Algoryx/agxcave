@@ -107,7 +107,7 @@ def test_articulation_uses_configured_openplx_load_class():
     )
 
     try:
-        cfg = FRANKA_PANDA_CFG.copy()  # type: ignore
+        cfg = FRANKA_PANDA_CFG.copy()
         cfg.plx_cfg.class_type = RecordingOpenPLXArticulation
         robot = Articulation(cfg)
 
