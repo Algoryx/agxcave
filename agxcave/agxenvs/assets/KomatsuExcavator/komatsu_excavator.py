@@ -236,7 +236,7 @@ def create_track_friction_model(
 
     return agx.ConstantNormalForceOrientedBoxFrictionModel(
         mass_scale * asset.get_mass(),
-        body.getFrame(),  # type: ignore[arg-type]
+        body.getFrame(),
         agx.Vec3(*primary_direction),
         solve_type,
         scale_with_depth,

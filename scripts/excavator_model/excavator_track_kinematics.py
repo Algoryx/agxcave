@@ -117,7 +117,7 @@ def build_scene():
     ji = robot.joint_interface
     data_logger.add_entries(
         {
-            "time": lambda: simulation().getTimeStamp(),  # type: ignore
+            "time": lambda: simulation().getTimeStamp(),
             "vel_cmd": lambda: controller.current_vel,
             "hinge_pos": lambda: ji.position(hinge_joint_name),
             "hinge_vel": lambda: ji.velocity(hinge_joint_name),
@@ -212,8 +212,8 @@ class StepController(agxSDK.StepEventListener):
     def _init_state(self) -> None:
         self.robot.set_joint_positions({self.command_joint_name: self.start})
         simulation().setUniformGravity(agx.Vec3())
-        simulation().stepTo(0.5)  # type: ignore
-        simulation().setTimeStamp(0.0)  # type: ignore
+        simulation().stepTo(0.5)
+        simulation().setTimeStamp(0.0)
 
     def _resolve_joint_pair(self, joint_name: str) -> tuple[str, str]:
         hinge_to_prismatic = HINGE_TO_PRISMATIC

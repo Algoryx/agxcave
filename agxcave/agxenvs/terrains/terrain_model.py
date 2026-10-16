@@ -49,7 +49,7 @@ class TerrainBase(ABC):
     @property
     def size(self) -> tuple[float, float]:
         size = self._height_field.getSize()
-        return size.x(), size.y()  # type: ignore
+        return size.x(), size.y()
 
     @abstractmethod
     def reset(self) -> None: ...
@@ -90,7 +90,7 @@ class RigidTerrain(TerrainBase):
 
         self._height_field = self._create_height_field()
         self._geometry = agxCollide.Geometry(self._height_field)
-        self._geometry.setName(cfg.name)  # type: ignore
+        self._geometry.setName(cfg.name)
 
         self.sim.add(self._geometry)
         self._set_material()
@@ -166,9 +166,9 @@ class DeformableTerrain(TerrainBase):
         self.terrain.setName(cfg.name)
         self.sim.add(self.terrain)
 
-        self._height_field = self.terrain.getHeightField()  # type: ignore
-        self._geometry = self._height_field.getGeometry()  # type: ignore
-        self._geometry.setName(cfg.name)  # type: ignore
+        self._height_field = self.terrain.getHeightField()
+        self._geometry = self._height_field.getGeometry()
+        self._geometry.setName(cfg.name)
 
         self._load_material()
 
@@ -208,13 +208,13 @@ class DeformableTerrain(TerrainBase):
     def _load_material(self) -> None:
         material_name = self.cfg.terrain_material
 
-        success = self.terrain.loadLibraryMaterial(material_name)  # type: ignore
+        success = self.terrain.loadLibraryMaterial(material_name)
         if not success:
             available = self.terrain.getAvailableLibraryMaterials()
 
             raise RuntimeError(
                 f"Could not load terrain-library material {material_name!r}. "
-                f"Available names are:\n  " + "\n  ".join(sorted(available))  # type: ignore
+                f"Available names are:\n  " + "\n  ".join(sorted(available))
             )
 
     def _generate_and_apply(self) -> np.ndarray:
@@ -237,7 +237,7 @@ class DeformableTerrain(TerrainBase):
         )
 
     def _set_position_xy(self, position_xy: np.ndarray) -> None:
-        position: agx.Vec3 = self.terrain.getPosition()  # type: ignore
+        position: agx.Vec3 = self.terrain.getPosition()
         position[:2] = position_xy
         self.terrain.setPosition(position)
 
@@ -265,4 +265,4 @@ class DeformableTerrain(TerrainBase):
             allowed = ", ".join(_MATERIAL_MAP)
             raise ValueError(f"Unknown material variant {variant!r}; choose one of {allowed}.") from exc
 
-        return self.terrain.getMaterial(material_type)  # type: ignore
+        return self.terrain.getMaterial(material_type)

@@ -180,7 +180,7 @@ def remove_joint_ranges(robot: KomatsuExcavator, joint_names: Sequence[str]) -> 
 
 
 def render_observers(sim: agxSDK.Simulation):
-    for oframe in sim.getObserverFrames():  # type: ignore
+    for oframe in sim.getObserverFrames():
         agxOSG.createVisual(oframe, root(), 0.5)
 
 
