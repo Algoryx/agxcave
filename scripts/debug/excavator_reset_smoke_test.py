@@ -7,11 +7,13 @@ import agxOSG
 import agxSDK
 import agxIO
 import numpy as np
+from typing import cast
 
 
 from agxPythonModules.utils.environment import create_or_set_script_context
 from agxcave.agxenvs.sim import SimulationContext
 from agxcave.agxenvs.terrains.terrain_model_cfg import DeformableTerrainCfg
+from agxcave.agxenvs.terrains.terrain_model import DeformableTerrain
 from agxcave.agxenvs.terrains.heightfield_source_cfg import HeightfieldGeneratorCfg
 
 # Currently, these are the ones which one can parameterize
@@ -71,12 +73,13 @@ def main(args):
     if scene_cfg.viewer is not None:
         from agxcave.agxenvs.ui import Viewer
 
-        scene.viewer = Viewer(scene_cfg.viewer)
+        _ = Viewer(scene_cfg.viewer)
 
     # Get robot, reset terrain
     robot = scene.assets["robot"]
     assert isinstance(robot, Articulation)
-    scene.terrain.reset()
+    terrain = cast(DeformableTerrain, scene.terrain)
+    terrain.reset()
 
     num_resets = 10
     reset_steps = 20
@@ -95,7 +98,7 @@ def main(args):
             sim.stepForward()
 
         # Reset robot, and terrain
-        scene.terrain.reset()
+        terrain.reset()
         reset(robot)
 
         # Take steps and observe kinetic energy of the krane

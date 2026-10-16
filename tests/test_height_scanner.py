@@ -10,9 +10,8 @@ from agxcave.agxenvs.terrains.terrain_model import set_heightfield_heights
 def _add_height_field(simulation, name: str) -> agxCollide.HeightField:
     height_field = agxCollide.HeightField(3, 2, 2.0, 1.0)
     heights = agx.RealVector()
-    heights.resize(6)
-    for index, height in enumerate((0.0, 2.0, 4.0, 1.0, 3.0, 5.0)):
-        heights[index] = height
+    for height in (0.0, 2.0, 4.0, 1.0, 3.0, 5.0):
+        heights.append(height)
     height_field.setHeights(heights, False)
 
     geometry = agxCollide.Geometry(height_field)

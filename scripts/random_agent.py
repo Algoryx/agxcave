@@ -50,7 +50,7 @@ for ep in range(args.num_episodes):
     while not done:
         action = env.action_space.sample()
         obs, reward, terminated, truncated, info = env.step(action)
-        total_reward += reward
+        total_reward += float(reward)
         if "cost" in info:
             total_cost += info["cost"]
         done = terminated or truncated

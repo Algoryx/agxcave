@@ -19,6 +19,7 @@ from agxcave.agxenvs.assets import Articulation
 from agxcave.agxenvs.assets.Franka.franka import FRANKA_PANDA_CFG
 from agxcave.agxenvs.assets.asset_cfg import AssetBaseCfg
 from agxcave.agxenvs.mdp.actions.actions_cfg import TaskSpacePositionActionCfg
+from agxcave.agxenvs.mdp.actions.ik_methods_cfg import PositionIKMethodCfg
 from agxcave.agxenvs.mdp.actions.task_space_actions import TaskSpacePositionAction
 from agxcave.agxenvs.scene import InteractiveScene, InteractiveSceneCfg
 from agxcave.agxenvs.utils.configclass import configclass
@@ -59,7 +60,7 @@ class _TargetSequenceController(agxSDK.StepEventListener):
         self._step_idx = 0
         self._started = False
 
-    def post(self, _time: float) -> None:
+    def post(self, time: float) -> None:
         if self._target_idx >= len(self._targets):
             simulation().remove(self)
             application().stop()
@@ -114,7 +115,7 @@ def build_scene() -> None:
         chain_name="arm",
         scale=1.0,
         use_relative_targets=True,
-        method="ik",
+        method=PositionIKMethodCfg(),
     )
     action = _DebugTaskSpacePositionAction(cfg, env)  # type: ignore
     robot: Articulation = scene.assets["robot"]  # type: ignore

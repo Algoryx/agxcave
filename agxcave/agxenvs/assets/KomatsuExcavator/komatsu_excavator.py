@@ -34,7 +34,7 @@ class KomatsuExcavator(Articulation):
         self.track_width = self._resolve_lateral_track_distance()
         self.steering_info = self._set_steering_info(self.track_width)
 
-        self.imu = InertialMeasurementUnit(self.get_observer_frame("Body.B1_ObserverBase"))  # type: ignore
+        self.imu = InertialMeasurementUnit(self.get_observer_frame("Body.B1_ObserverBase"))
 
     def reset(self):
         super().reset()
@@ -62,9 +62,9 @@ class KomatsuExcavator(Articulation):
         right_roller = self.get_rigid_body("RightRoller4")
         left_roller = self.get_rigid_body("LeftRoller4")
 
-        frame = uc.getFrame()  # type: ignore
-        right_local = frame.transformPointToLocal(right_roller.getPosition())  # type: ignore
-        left_local = frame.transformPointToLocal(left_roller.getPosition())  # type: ignore
+        frame = uc.getFrame()
+        right_local = frame.transformPointToLocal(right_roller.getPosition())
+        left_local = frame.transformPointToLocal(left_roller.getPosition())
         return (right_local - left_local).x()
 
     def _set_steering_info(

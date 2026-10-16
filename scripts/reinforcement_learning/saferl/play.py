@@ -4,6 +4,7 @@ import argparse
 import os
 import sys
 import time
+from typing import TYPE_CHECKING, cast
 import torch
 import numpy as np
 import gymnasium as gym
@@ -11,6 +12,9 @@ from agxcave.agxenvs.utils.hydra_utils import hydra_task_config
 from agxcave.agxenvs.sim.simulation_context import ExitException
 from agxcave.agxrl.saferl.vecenv_wrapper import SubprocSafeRlWrapper
 import agxcave.agxtasks  # noqa: F401 - task registration
+
+if TYPE_CHECKING:
+    from safe_rl.modules import SACActorCritic
 
 AGENT_ENTRY_POINTS = {
     "ppo": "saferl_cfg_entry_point",
@@ -20,7 +24,7 @@ AGENT_ENTRY_POINTS = {
 
 
 def add_play_args(parser):
-    parser.add_argument("--task", type=str, default=None, help="Name of the task.")
+    parser.add_argument("--task", type=str, required=True, help="Name of the task.")
     parser.add_argument(
         "--algorithm",
         type=str,
@@ -95,7 +99,7 @@ class PolicyObsWrapper(gym.ObservationWrapper):
 
     def __init__(self, env):
         super().__init__(env)
-        self.observation_space = env.observation_space["policy"]
+        self.observation_space = cast(gym.spaces.Dict, env.observation_space)["policy"]
 
     def observation(self, observation):
         obs = observation["policy"]
@@ -116,8 +120,9 @@ def make_env(task: str, env_cfg, agx_args: list[str]):
 
 parser = argparse.ArgumentParser(description="Evaluate trained Safe-RL agent.")
 add_play_args(parser)
-task_name, original_argv = get_task_and_clean_args()
+_, original_argv = get_task_and_clean_args()
 args_cli = parser.parse_args(original_argv[1:])
+task_name: str = args_cli.task
 
 AGENT = AGENT_ENTRY_POINTS[args_cli.algorithm]
 
@@ -147,6 +152,7 @@ def main(env_cfg, agent_cfg):
     env_cfg.sim.headless = args_cli.headless
 
     agx_args = list(args_cli.agx_args) if args_cli.agx_args else []
+    video_path: str | None = None
     if args_cli.video:
         video_dir = os.path.join(run_dir, "video")
         os.makedirs(video_dir, exist_ok=True)
@@ -163,8 +169,8 @@ def main(env_cfg, agent_cfg):
         use_subproc=False,
     )
 
-    num_obs = env.observation_space.shape[0]
-    num_actions = env.action_space.shape[0]
+    num_obs = env.num_obs
+    num_actions = env.num_actions
     device = args_cli.device if args_cli.device is not None else agent_cfg.device
 
     loaded = torch.load(model_path, map_location=device, weights_only=False)
@@ -218,7 +224,7 @@ def main(env_cfg, agent_cfg):
                 if args_cli.deterministic:
                     action = policy.act_inference(normalized_obs)
                 elif args_cli.algorithm == "sac":
-                    action = policy.act(normalized_obs, deterministic=False)
+                    action = cast("SACActorCritic", policy).act(normalized_obs, deterministic=False)
                 else:
                     action = policy.act(normalized_obs)
 
@@ -252,7 +258,7 @@ def main(env_cfg, agent_cfg):
         f"  (min {min(episode_rewards):.3f} / max {max(episode_rewards):.3f})"
     )
     print(f"Length   : {mean_length:.1f} steps")
-    if args_cli.video:
+    if video_path is not None:
         print(f"Video    : {video_path}.mp4")
 
     env.close()

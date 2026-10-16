@@ -1,16 +1,21 @@
 from types import SimpleNamespace
+from typing import cast
 
 import pytest
 import torch
 
 from agxcave.agxenvs.managers.command_manager import CommandManager, CommandTerm
+from agxcave.agxenvs.managers.command_manager import CommandTermCfg
+from agxcave.agxenvs import ManagerBasedEnv
 
 
 class _TestCommandTerm(CommandTerm):
     def __init__(self):
         self.sample_count = 0
         self.changed_commands: list[torch.Tensor] = []
-        super().__init__(SimpleNamespace(debug_vis=False), SimpleNamespace())
+        super().__init__(
+            cast(CommandTermCfg, SimpleNamespace(debug_vis=False)), cast(ManagerBasedEnv, SimpleNamespace())
+        )
 
     def _resample(self) -> None:
         self.sample_count += 1
