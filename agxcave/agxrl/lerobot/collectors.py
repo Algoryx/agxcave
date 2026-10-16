@@ -7,7 +7,7 @@
 from __future__ import annotations
 
 import logging
-from typing import TYPE_CHECKING, Any, Callable, Literal, Self
+from typing import TYPE_CHECKING, Any, Callable, Literal, Self, cast
 
 import gymnasium as gym
 import numpy as np
@@ -60,7 +60,7 @@ class LeRobotCollector:
         self._rejected_task_space_actions = 0
         self._filtered_task_space_actions = 0
 
-        self._man_env: ManagerBasedEnv = env.unwrapped  # type: ignore
+        self._man_env = cast("ManagerBasedEnv", env.unwrapped)
 
         if self.control == "policy" and self.policy is None:
             raise ValueError("control='policy' requires a policy callable")
