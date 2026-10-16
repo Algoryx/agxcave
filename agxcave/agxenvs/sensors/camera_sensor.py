@@ -92,13 +92,13 @@ class CameraSensor(Sensor):
             src = sim.getObserverFrame(self.cfg.origin_name)  # type: ignore
             if src is None:
                 raise RuntimeError(f"Observer frame: {self.cfg.origin_name} not in simulation")
-            rigid_body = src.getRigidBody()  # type: ignore
+            rigid_body = src.getRigidBody()
 
         else:
             raise RuntimeError(f"Unsupported origin type: {self.cfg.origin_type}")
 
         # Get the frame to compute initial world positions
-        frame = src.getFrame()  # type: ignore
+        frame = src.getFrame()
 
         # Transform relative positions to world coordinates for
         # initial setup

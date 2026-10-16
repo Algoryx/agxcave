@@ -9,7 +9,8 @@ import gymnasium as gym
 from datetime import datetime
 import multiprocessing as mp
 from typing import cast
-from rsl_rl.runners import OnPolicyRunner  # pyright: ignore[reportMissingImports]
+# NOTE: Keep this import error until root cause is decided and handled
+from rsl_rl.runners import OnPolicyRunner
 
 from agxcave.agxenvs.utils.hydra_utils import hydra_task_config
 from agxcave.agxenvs import ManagerBasedEnv

@@ -140,7 +140,7 @@ class Joint:
     @property
     def actuator_damping(self) -> float:
         spook_damping: float = self.actuator.getDamping()
-        return convertSpookDampingToDampingCoefficient(spook_damping, self.actuator_stiffness)  # type: ignore
+        return convertSpookDampingToDampingCoefficient(spook_damping, self.actuator_stiffness)
 
     @actuator_stiffness.setter
     def actuator_stiffness(

@@ -147,7 +147,7 @@ class HeightScanner(Sensor):
         return (a + np.pi) % (2 * np.pi) - np.pi
 
     def _resolve_height_field(self) -> tuple[agxCollide.Geometry, agxCollide.HeightField]:
-        geometry: agxCollide.Geometry | None = simulation().getGeometry(self.cfg.height_field_geometry_name)  # type: ignore
+        geometry: agxCollide.Geometry | None = simulation().getGeometry(self.cfg.height_field_geometry_name)
         if geometry is None:
             raise RuntimeError(
                 "HeightScanner could not find heightfield geometry "
@@ -155,7 +155,7 @@ class HeightScanner(Sensor):
             )
 
         height_fields: list[agxCollide.HeightField] = []
-        for shape in geometry.getShapes():  # type: ignore
+        for shape in geometry.getShapes():
             height_field = shape.asHeightField()
             if height_field is not None:
                 height_fields.append(height_field)
