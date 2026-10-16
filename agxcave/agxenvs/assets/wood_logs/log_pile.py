@@ -1,10 +1,11 @@
 from __future__ import annotations
 
 import operator
-from typing import Iterator, Sequence, TYPE_CHECKING
+from typing import Iterator, Sequence, TYPE_CHECKING, cast
 import random
 
 import numpy as np
+import numpy.typing as npt
 import agx
 import agxSDK
 import agxRender
@@ -12,20 +13,22 @@ import agxRender
 from agxPythonModules.utils.environment import simulation
 
 from agxcave.agxenvs.assets.rigid_body_collection import RigidBodyCollection
-from agxcave.agxenvs.assets.wood_logs.wood_log import log_info_dtype, pile_info_dtype
+from agxcave.agxenvs.assets.wood_logs.wood_log import log_info_dtype, pile_info_dtype, process_log_info
 from agxcave.agxenvs.assets.wood_logs.wood_log import Log
 
 if TYPE_CHECKING:
-    from agxcave.agxenvs.assets.wood_logs.log_pile_cfg import LogPileCfg, WoodLogCfg
+    from agxcave.agxenvs.assets.rigid_body_cfg import RigidBodyCfg
+    from agxcave.agxenvs.assets.wood_logs.log_pile_cfg import LogPileCfg
 
 
 class LogPile(RigidBodyCollection):
     """Collection with the log-specific pile behaviour used by the forwarder tasks."""
 
     cfg: LogPileCfg
+    logs: list[Log]
     logs_dict: dict[str, Log] | None
     yaw: float
-    position: Sequence[float]
+    position: npt.NDArray[np.float64]
     sim: agxSDK.Simulation
     _log_material: agx.Material
 
@@ -46,7 +49,7 @@ class LogPile(RigidBodyCollection):
         self.cfg.rigid_bodies = self._build_log_cfgs()
         super()._initialize_impl()
 
-        self.logs = list(self.assets.values())
+        self.logs = [cast(Log, asset) for asset in self.assets.values()]
         self._log_material = agx.Material(self.cfg.wood_log_cfg.material_name)
         self.apply_material(self._log_material)
         self.reset()
@@ -100,8 +103,8 @@ class LogPile(RigidBodyCollection):
             log.set_properties(src.get_properties())
         return pile_obj
 
-    def _build_log_cfgs(self) -> dict[str, WoodLogCfg]:
-        cfgs = {}
+    def _build_log_cfgs(self) -> dict[str, RigidBodyCfg]:
+        cfgs: dict[str, RigidBodyCfg] = {}
         x, y, z = self.position
         dz = 0.0
         for i in range(self.cfg.num_logs):
@@ -219,7 +222,7 @@ class LogPile(RigidBodyCollection):
             raise KeyError(name)
         return self._log_material
 
-    def set_position(self, position: Sequence[float]):
+    def set_position(self, position: Sequence[float] | npt.NDArray[np.float64]):
         # Make sure position is 3-vector...
         self.position = np.array(position).astype(np.float64)
 
@@ -265,7 +268,7 @@ class LogPile(RigidBodyCollection):
         # Use dz as a 'counter' for stacking logs on each other
         dz = 0
         # Shuffle log order
-        random.shuffle(self)
+        random.shuffle(self.logs)
         for log in self:
             log.reset()
             # Add half-diameter
@@ -285,7 +288,7 @@ class LogPile(RigidBodyCollection):
         speeds = []
         for log in self:
             velocity = log.body.getVelocity()
-            speeds.append(np.sqrt(np.sum(np.square(velocity))))
+            speeds.append(velocity.length())
         return np.mean(speeds)
 
 
@@ -341,13 +344,10 @@ PILE_TYPES_INV = {v: k for k, v in PILE_TYPES.items()}
 
 
 def load_pile_info(filename):
-    from agx_env.Log import log_info_dtype, pile_info_dtype
-    from agx_env.Log import process_log_info
-
     # Open filen get header and load log-information
     with open(filename, "rb") as f:
         # Open header, and read number of logs
-        header = np.fromfile(f, pile_info_dtype, count=1)
+        header: npt.NDArray[np.void] = np.fromfile(f, pile_info_dtype, count=1)
         pile_type_int = header["pile_type_int"][0]
         terrain_type_int = header["terrain_type_int"][0]
         num_logs = header["num_logs"][0]
