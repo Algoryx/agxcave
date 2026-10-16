@@ -57,12 +57,11 @@ def test_articulation_reset_resets_joint_interface_after_restoring_state(monkeyp
     def fake_reset_bodies(_bodies, _transforms):
         calls.append("bodies")
 
-    def fake_reset_constraints(_constraints, rebind=False):
-        assert rebind is False
+    def fake_reset_hinge_angle_history(_constraints):
         calls.append("constraints")
 
     monkeypatch.setattr("agxcave.agxenvs.assets.articulation.reset_bodies", fake_reset_bodies)
-    monkeypatch.setattr("agxcave.agxenvs.assets.articulation.reset_constraints", fake_reset_constraints)
+    monkeypatch.setattr("agxcave.agxenvs.assets.articulation.reset_hinge_angle_history", fake_reset_hinge_angle_history)
 
     articulation = Articulation.__new__(Articulation)
     articulation._bodies = []
