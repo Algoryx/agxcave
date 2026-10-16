@@ -10,7 +10,7 @@ import types
 from collections.abc import Callable
 from copy import deepcopy
 from dataclasses import MISSING as _DATACLASS_MISSING, Field, dataclass, field, is_dataclass, replace
-from typing import Any, ClassVar, Self
+from typing import TYPE_CHECKING, Any, ClassVar, Self
 
 from .dict import class_to_dict, update_class_from_dict
 
@@ -26,6 +26,10 @@ class ConfigBase:
 
     Subclasses still need ``@configclass`` to process fields and initialization.
     """
+
+    if TYPE_CHECKING:
+        # Injected on every config class by ``@configclass``; declared here for static type checkers only.
+        def __post_init__(self) -> None: ...
 
     def to_dict(self) -> dict[str, Any]:
         """Convert the config and its nested members to a dictionary recursively.

@@ -26,12 +26,12 @@ class ManagerTermBase(ABC):
 
     # convenience -----------------------------------------------------------
     @property
-    def device(self) -> torch.device:
+    def device(self) -> str:
         return "cpu"
         # return getattr(self._env, "device", torch.device("cpu"))
 
     # lifecycle -------------------------------------------------------------
-    def reset(self) -> None:
+    def reset(self) -> dict[str, float] | None:
         """Per-episode reset (override iff the term is stateful)."""
         return
 

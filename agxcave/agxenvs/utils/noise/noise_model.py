@@ -163,10 +163,9 @@ class NoiseModelWithAdditiveBias(NoiseModel):
                 in which case all environments are considered.
         """
         # resolve the environment ids
-        if env_ids is None:
-            env_ids = slice(None)
+        indices = slice(None) if env_ids is None else env_ids
         # reset the bias term
-        self._bias[env_ids] = self._bias_noise_cfg.func(self._bias[env_ids], self._bias_noise_cfg)
+        self._bias[indices] = self._bias_noise_cfg.func(self._bias[indices], self._bias_noise_cfg)
 
     def apply(self, data: torch.Tensor) -> torch.Tensor:
         """Apply bias noise to the data.
