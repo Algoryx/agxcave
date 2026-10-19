@@ -43,21 +43,11 @@ gym.register(
 )
 
 gym.register(
-    id=agxcave_task_id("Forwarder-Grasping-Task-Space", version=0),
+    id=agxcave_task_id("Forwarder-Grasping-Boom-Tip-Control", version=0),
     entry_point="agxcave.agxenvs:ManagerBasedEnv",
     disable_env_checker=True,
     kwargs={
-        "env_cfg_entry_point": f"{GRASP_CONFIG}.log_grasping_cfg:LogGraspingTaskSpaceEnvCfg",
-        "teleoperation_cfg_entry_point": f"{GRASP_CONFIG}.task_space_teleoperation_cfg",
-    },
-)
-
-gym.register(
-    id=agxcave_task_id("Forwarder-Grasping-Cylindrical-Task-Space", version=0),
-    entry_point="agxcave.agxenvs:ManagerBasedEnv",
-    disable_env_checker=True,
-    kwargs={
-        "env_cfg_entry_point": f"{GRASP_CONFIG}.log_grasping_cfg:LogGraspingCylindricalTaskSpaceEnvCfg",
+        "env_cfg_entry_point": f"{GRASP_CONFIG}.log_grasping_cfg:LogGraspingBoomTipControlEnvCfg",
         "teleoperation_cfg_entry_point": f"{GRASP_CONFIG}.cylindrical_task_space_teleoperation_cfg",
     },
 )

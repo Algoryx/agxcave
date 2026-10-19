@@ -20,9 +20,7 @@ from agxcave.agxenvs.managers.scene_entity_cfg import SceneEntityCfg
 from agxcave.agxenvs.mdp.actions.actions_cfg import (
     BoomTipVelocityActionCfg,
     JointVelocityActionCfg,
-    TaskSpaceLinearVelocityActionCfg,
 )
-from agxcave.agxenvs.mdp.actions.ik_methods_cfg import VelocityDifferentialIKMethodCfg
 from agxcave.agxenvs.relaxation_cfg import ResetRelaxationCfg
 from agxcave.agxenvs.scene import InteractiveSceneCfg
 from agxcave.agxenvs.scene.materials.contact_material_cfg import (
@@ -116,13 +114,13 @@ class ActionCfg(ConfigBase):
 
 
 @configclass
-class TaskSpaceActionCfg:
-    task_space_actions = TaskSpaceLinearVelocityActionCfg(
+class BoomTipActionCfg:
+    task_space_actions = BoomTipVelocityActionCfg(
         asset_name="robot",
         chain_name="crane_tip",
+        slew_joint_name="slew_hinge_joint",
         action_bounds=(-1, 1),
         scale=(1, 1, 1),
-        method=VelocityDifferentialIKMethodCfg(task_space_components=("linear",)),
     )
     gripper_actions = JointVelocityActionCfg(
         asset_name="robot",
@@ -189,14 +187,8 @@ class LogGraspingEnvCfg(ManagerBasedEnvCfg):
 
 
 @configclass
-class LogGraspingTaskSpaceEnvCfg(ManagerBasedEnvCfg):
-    sim: SimulationCfg = SimulationCfg(dt=1 / 60, headless=False)
-    scene: LogGraspingSceneCfg = LogGraspingSceneCfg()
-    actions: TaskSpaceActionCfg = TaskSpaceActionCfg()
-    rewards: GraspingRewardsCfg = GraspingRewardsCfg()
-    observations: GraspingObservationsCfg = GraspingObservationsCfg()
-    terminations: TerminationsCfg = TerminationsCfg()
-    decimation: int = 10
+class LogGraspingBoomTipControlEnvCfg(LogGraspingEnvCfg):
+    actions: BoomTipActionCfg = BoomTipActionCfg()
 
     def __post_init__(self):
         robot = self.scene.robot
@@ -231,18 +223,3 @@ class LogGraspingTaskSpaceEnvCfg(ManagerBasedEnvCfg):
                 end_body="CraneExtension",
             ),
         }
-
-
-@configclass
-class LogGraspingCylindricalTaskSpaceEnvCfg(LogGraspingTaskSpaceEnvCfg):
-    """Log grasping environment with cylindrical crane-tip velocity control."""
-
-    def __post_init__(self):
-        super().__post_init__()
-        self.actions.task_space_actions = BoomTipVelocityActionCfg(
-            asset_name="robot",
-            chain_name="crane_tip",
-            slew_joint_name="slew_hinge_joint",
-            action_bounds=(-1, 1),
-            scale=(1, 1, 1),
-        )
