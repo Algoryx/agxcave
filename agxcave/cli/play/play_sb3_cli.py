@@ -8,7 +8,7 @@ import os
 import sys
 import time
 import warnings
-from typing import cast
+from typing import Protocol, cast
 
 import gymnasium as gym
 import numpy as np
@@ -28,6 +28,7 @@ from agxcave.agxrl.sb3.wrappers import (
     optional_realtime_wrapper,
 )
 from agxcave.agxenvs.sim.simulation_context import ExitException
+from agxcave.agxenvs.ui.command_control_cfg import KeyboardCommandControlCfg
 import agxcave.agxtasks  # noqa: F401 - task registration
 from ..argparse_helper import build_agx_args, realtime_from_args
 from ..config_path_utils import deserialize_config_path
@@ -220,11 +221,15 @@ def _build_vec_normalized_env(env: DummyVecEnv, vec_normalize_path: str, agent_c
     return venv
 
 
-def _load_command_device_cfg(task_name: str):
-    return load_cfg_from_registry(task_name, "command_play_cfg_entry_point")
+class _CommandPlayCfg(Protocol):
+    keyboard_command_control: KeyboardCommandControlCfg
 
 
-def _print_command_bindings(command_cfg) -> None:
+def _load_command_device_cfg(task_name: str) -> _CommandPlayCfg:
+    return cast(_CommandPlayCfg, load_cfg_from_registry(task_name, "command_play_cfg_entry_point"))
+
+
+def _print_command_bindings(command_cfg: KeyboardCommandControlCfg) -> None:
     print("Interactive command control:")
     for name, mapping in command_cfg.command_mappings.items():
         print(
@@ -319,7 +324,9 @@ def _run_play(env_cfg, agent_cfg, args_cli):
         episode_length = 0
         done = False
         while not done:
-            action, _states = model.predict(obs, deterministic=args_cli.deterministic)
+            # DummyVecEnv only returns tuple observations for Tuple observation spaces, which tasks do not use.
+            policy_obs = cast(np.ndarray | dict[str, np.ndarray], obs)
+            action, _states = model.predict(policy_obs, deterministic=args_cli.deterministic)
             try:
                 obs, reward, done, info = env.step(action)
             except ExitException as e:
