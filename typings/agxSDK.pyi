@@ -11,6 +11,7 @@ class EventListener:
     def __getattr__(self, name: str) -> Any: ...
 
 class StepEventListener(EventListener):
+    PRE_COLLIDE: int
     PRE_STEP: int
     POST_STEP: int
     def pre(self, time: float) -> None: ...

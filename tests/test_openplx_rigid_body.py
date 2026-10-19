@@ -39,7 +39,7 @@ def test_openplx_rigid_body_loads_one_body_model(application, filename, model_na
 
     assert asset.body.getName() == f"{body_name}"
     assert isinstance(asset, OpenPlxRigidBody)
-    assert len(asset.body.getGeometries()) > 0  # type: ignore
+    assert len(asset.body.getGeometries()) > 0
     assert asset.get_material("OpenPlxTestMaterial").getName() == "OpenPlxTestMaterial"
     assert asset.body.getMotionControl() == getattr(agx.RigidBody, motion_control.upper())
 

@@ -7,6 +7,7 @@ NOTE: Run excavator_frames.py first to compute offsets/ranges and update the PLX
 
 import argparse
 import logging
+from typing import cast
 
 from agxPythonModules.utils.environment import simulation, application, root, init_app
 
@@ -84,7 +85,7 @@ def build_scene():
     _ = Viewer(scene.cfg.viewer)
     scene.reset()
 
-    robot: KomatsuExcavator = scene.get_asset("robot")  # type: ignore
+    robot: KomatsuExcavator = cast(KomatsuExcavator, scene.get_asset("robot"))
 
     control = GamepadControl(
         arm_control=ExcavatorArmGamepadController(robot),

@@ -97,7 +97,7 @@ class CylinderLog(Log):
         super().__init__(cfg, **kwargs)
 
     def _build_geometry(self) -> agxCollide.Geometry:
-        shape = agxCollide.Cylinder(0.5 * self.diameter, self.length)  # type: ignore
+        shape = agxCollide.Cylinder(0.5 * self.diameter, self.length)
         return agxCollide.Geometry(shape)
 
 
@@ -229,7 +229,7 @@ class MeshLog(Log):
             raise ValueError("MeshLog requires mesh_file or log_mesh to be set.")
 
         mesh_reader = agxIO.MeshReader()
-        mesh_reader.readFile(mesh_file)  # type: ignore
+        mesh_reader.readFile(mesh_file)
 
         scale = agx.Vec3(self.length, self.diameter, self.diameter)
         scaled_vertices = agx.Vec3Vector()

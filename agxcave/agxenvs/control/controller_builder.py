@@ -75,7 +75,7 @@ def _resolve_mimics(
 ) -> dict[str, JointControllerBase]:
     for mimic_spec in mimic_specs:
         src_controller = controllers[mimic_spec.cfg.mimic]
-        src_cfg_copy = src_controller.cfg.copy()  # type: ignore[reportAttributeAccessIssue]
+        src_cfg_copy = src_controller.cfg.copy()
         src_cfg_copy.control_sign = mimic_spec.cfg.control_sign
 
         controllers[mimic_spec.joint.name] = mimic_spec.cfg.class_type(

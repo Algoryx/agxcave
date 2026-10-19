@@ -143,7 +143,7 @@ class Articulation(AssetBase):
 
     def reset(self):
         reset_bodies(self._bodies, self._body_transforms)
-        reset_constraints(self._constraints, rebind=False)
+        reset_hinge_angle_history(self._constraints)
 
         self._assembly.setPosition(self._assembly_transform.getTranslate())
         self._assembly.setRotation(self._assembly_transform.getRotate())
@@ -206,7 +206,7 @@ class Articulation(AssetBase):
             joint = self.joint_interface.joints[jname]
             c_pos = agxModel.ConstraintPosition(
                 joint.constraints.main,
-                joint.affine.inv_map(target_position),  # type: ignore
+                joint.affine.inv_map(target_position),
             )
             pos_vec.append(c_pos)
 
@@ -278,7 +278,7 @@ class Articulation(AssetBase):
                 "Recaching after init changes the reset baseline and can e.g. accumulate relaxation drift etc."
             )
         self._body_transforms = [rb.getLocalTransform() for rb in self._bodies]
-        self._assembly_transform = self._assembly.getFrame().getMatrix()  # type: ignore
+        self._assembly_transform = self._assembly.getFrame().getMatrix()
 
     def _refresh_cached_members(self) -> None:
         """Refresh cached bodies, constraints, and reset transforms during initialization."""
@@ -374,17 +374,10 @@ def reset_bodies(rbs: List[agx.RigidBody], ts: List[agx.AffineMatrix4x4]):
     return rbs, ts
 
 
-def reset_constraints(cs: List[agx.Constraint], rebind: bool = False):
-    for c in cs:
-        if rebind:
-            c.rebind()
-
-        if c.asPrismatic():
-            p: agx.Prismatic = c.asPrismatic()
-            p.getLock1D().setPosition(0.0)
-            p.getMotor1D().setLockedAtZeroSpeed(False)
-        elif c.asHinge():
-            h: agx.Hinge = c.asHinge()
+def reset_hinge_angle_history(constraints: List[agx.Constraint]):
+    for c in constraints:
+        h = c.asHinge()
+        if h is not None:
             hinge_angle = agx.RotationalAngle.safeCast(h.getAttachmentPair().getAngle(0))
 
             # Both windingNumber together with lastAngle keeps the history of how the hinge
@@ -393,10 +386,7 @@ def reset_constraints(cs: List[agx.Constraint], rebind: bool = False):
             hinge_angle.setWindingNumber(0)
             hinge_angle.setLastAngle(0)
             h.getAttachmentPair().transform()
-
-            h.getLock1D().setPosition(0.0)
-            h.getMotor1D().setLockedAtZeroSpeed(False)
-    return cs
+    return constraints
 
 
 def reset_powerline(powerline: agxPowerLine.PowerLine):

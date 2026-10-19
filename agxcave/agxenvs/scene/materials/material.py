@@ -48,6 +48,6 @@ def apply_material(material: agx.Material, body: agx.RigidBody) -> None:
     """
     Helper to apply material to all geometries that have collisions enabled.
     """
-    for g in body.getGeometries():  # type: ignore
+    for g in body.getGeometries():
         if g.getEnableCollisions():
             g.setMaterial(material)

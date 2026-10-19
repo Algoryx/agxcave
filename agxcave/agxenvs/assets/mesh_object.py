@@ -56,9 +56,7 @@ class MeshObject(AssetBase):
         self._body = body
         sim.add(self._body)
 
-    def _build_convex_shape(
-        self, mesh_file: str, scale_range: tuple[float, float] | None = None
-    ) -> agxCollide.Geometry:
+    def _build_convex_shape(self, mesh_file: str, scale_range: tuple[float, float] | None = None) -> agxCollide.Convex:
         """
         1) Read raw vertices + indices from `mesh_file`.
         2) If `scale_range` is given, sample a uniform scalar s ∈ [min, max],
@@ -73,7 +71,7 @@ class MeshObject(AssetBase):
                           one scalar uniformly and use it for all three axes.
                           If None, we use self.cfg.scale instead.
         Returns:
-            A fresh agxCollide.Geometry with a convex collider inside.
+            A fresh agxCollide.Convex collider.
         """
         # (1) Read raw vertices via MeshReader
         reader = agxIO.MeshReader()

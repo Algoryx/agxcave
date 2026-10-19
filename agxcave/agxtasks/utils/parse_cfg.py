@@ -4,6 +4,7 @@ import inspect
 import os
 import yaml
 import collections
+from typing import cast
 
 
 def load_cfg_from_registry(task_name: str, entry_point_key: str):
@@ -52,7 +53,7 @@ def load_cfg_from_registry(task_name: str, entry_point_key: str):
         else:
             # Resolve path to the module location
             mod_name, file_name = cfg_entry_point.split(":")
-            mod_path = os.path.dirname(importlib.import_module(mod_name).__file__)
+            mod_path = os.path.dirname(cast(str, importlib.import_module(mod_name).__file__))
             config_file = os.path.join(mod_path, file_name)
 
         print(f"[INFO]: Parsing configuration from: {config_file}")

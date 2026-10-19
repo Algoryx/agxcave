@@ -89,7 +89,7 @@ class Forwarder895(Articulation):
 
         # drive
         self.engine_control.set_target_speed(speed)
-        angular_speed = speed / self.bogies[0].wheel_radius  # type: ignore
+        angular_speed = speed / self.bogies[0].wheel_radius
 
         final_ratio = float(np.prod([6.0, 3.0]))
         self.joint_interface.signals.send("engine_velocity_input", abs(final_ratio * angular_speed))
@@ -131,7 +131,7 @@ class Forwarder895(Articulation):
         if half_load:
             inds = [0]
         for i in inds:
-            self.loads[i].setEnable(True)  # type: ignore
+            self.loads[i].setEnable(True)
             if visual:
                 agxOSG.createVisual(self.loads[i], root())
 
@@ -149,7 +149,7 @@ class Forwarder895(Articulation):
                 load_inds = [0]
         for i in load_inds:
             self.loads[i].setEnable(False)
-            for geom in self.loads[i].getGeometries():  # type: ignore
+            for geom in self.loads[i].getGeometries():
                 node = agxOSG.findGeometryNode(geom, root())
                 if node:
                     node.removeFromParents()
