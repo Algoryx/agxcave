@@ -90,7 +90,7 @@ class ImplicitJointController(JointControllerBase):
             return self.joint.affine.inv_map(target.position)
         if target.velocity is not None:
             self._clip_to_velocity_limit()
-            return target.velocity * self.joint.control_sign
+            return target.velocity * self.joint.control_sign / self.joint.affine.scale
         if target.effort is not None:
             self._enforce_velocity_limit()
             return target.effort * self.joint.control_sign
