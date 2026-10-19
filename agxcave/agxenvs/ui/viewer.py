@@ -89,8 +89,8 @@ class Viewer:
         if yaw_delta == 0.0 and pitch_delta == 0.0 and zoom_delta == 0.0:
             return
 
-        assert self._orbit_marker_node is not None
-        assert self._orbit_marker is not None
+        assert self._orbit_marker_node is not None, "Internal error - uninitialized _orbit_marker_node"
+        assert self._orbit_marker is not None, "Internal error - uninitialized _orbit_marker"
         camera = self._app.getCameraData()
         # CameraData.eye is in world coordinates, while a node-tracked
         # manipulator reports its orbit center relative to the tracked node.
