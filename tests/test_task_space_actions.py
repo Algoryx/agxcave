@@ -597,8 +597,42 @@ def test_task_space_velocity_actions_apply_joint_velocity_targets(
     linear_velocity, angular_velocity = cast(Any, captured["target"])
     assert [*linear_velocity, *angular_velocity] == pytest.approx(expected_twist)
     assert captured["joint_target"] == {
-        jname: action._joints[jname].affine.map(value) for jname, value in zip(action._joints, q_candidate, strict=True)
+        jname: action._joints[jname].affine.scale * value
+        for jname, value in zip(action._joints, q_candidate, strict=True)
     }
+
+
+@pytest.mark.parametrize(
+    "cfg_type,command",
+    [
+        (TaskSpaceLinearVelocityActionCfg, [0.02, -0.01, 0.03]),
+        (TaskSpaceTwistActionCfg, [0.02, -0.01, 0.03, 0.1, -0.2, 0.3]),
+    ],
+)
+@pytest.mark.parametrize("affine_scale", [1.0, 2.0, -2.0])
+@pytest.mark.parametrize("affine_offset", [0.0, 1.0])
+def test_task_space_velocity_actions_preserve_joint_speed_with_affine_scaling(
+    gofa_velocity_action_runtime_env, monkeypatch, cfg_type, command, affine_scale, affine_offset
+):
+    cfg = cfg_type(asset_name="robot", chain_name="arm", scale=1.0)
+    action = cfg.class_type(cfg, gofa_velocity_action_runtime_env)
+    joint = action._asset.joint_interface.joints["joint_1"]
+    controller = action._asset.joint_interface.controllers["joint_1"]
+    command_tensor = torch.tensor(command, device=action.device)
+
+    action.process_actions(command_tensor)
+    action.apply_actions()
+    assert action.action_was_accepted == ActionAcceptance.ACCEPTED
+    native_velocity = controller.compute()
+    assert abs(native_velocity) > 1e-6
+
+    # Changing only the interface coordinate scale must preserve actuator output.
+    monkeypatch.setattr(joint.affine, "scale", affine_scale)
+    monkeypatch.setattr(joint.affine, "offset", affine_offset)
+    action.process_actions(command_tensor)
+    action.apply_actions()
+    assert action.action_was_accepted == ActionAcceptance.ACCEPTED
+    assert controller.compute() == pytest.approx(native_velocity)
 
 
 @pytest.mark.parametrize(
@@ -633,7 +667,7 @@ def test_task_space_velocity_actions_command_zero_velocity_when_ik_fails(
     action.apply_actions()
 
     assert action.action_was_accepted == ActionAcceptance.REJECTED
-    assert captured["joint_target"] == {jname: action._joints[jname].affine.map(0.0) for jname in action.joint_names}
+    assert captured["joint_target"] == {jname: 0.0 for jname in action.joint_names}
 
 
 def test_task_space_pose_action_reaches_relative_target_in_sim(panda_action_runtime_env: ManagerBasedEnv):
