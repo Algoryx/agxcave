@@ -15,6 +15,7 @@ import agxSDK
 import torch
 from agxPythonModules.utils.environment import application, init_app, simulation
 
+from agxcave.agxenvs import ManagerBasedEnv
 from agxcave.agxenvs.sim import SimulationContext
 from agxcave.agxenvs.assets import Articulation
 from agxcave.agxenvs.assets.Franka.franka import FRANKA_PANDA_CFG
@@ -118,7 +119,7 @@ def build_scene() -> None:
         use_relative_targets=True,
         method=PositionIKMethodCfg(),
     )
-    action = _DebugTaskSpacePositionAction(cfg, env)  # type: ignore
+    action = _DebugTaskSpacePositionAction(cfg, cast(ManagerBasedEnv, env))
     robot: Articulation = cast(Articulation, scene.assets["robot"])
     chain = robot.kinematic_chains["arm"]
 

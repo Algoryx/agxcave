@@ -5,7 +5,7 @@
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, cast
 import agx
 from agxPythonModules.sensors.camera_sensors import (
     VirtualCameraSensor,
@@ -83,16 +83,18 @@ class CameraSensor(Sensor):
 
         if self.cfg.origin_type == "body":
             # Get the rigid body to follow
-            src: agx.RigidBody = sim.getRigidBody(self.cfg.origin_name)  # type: ignore
+            src = sim.getRigidBody(cast(str, self.cfg.origin_name))
             if src is None:
                 raise ValueError(f"Rigid body '{self.cfg.origin_name}' not found in the simulation. ")
             rigid_body = src
 
         elif self.cfg.origin_type == "observer":
-            src = sim.getObserverFrame(self.cfg.origin_name)  # type: ignore
+            src = sim.getObserverFrame(cast(str, self.cfg.origin_name))
             if src is None:
                 raise RuntimeError(f"Observer frame: {self.cfg.origin_name} not in simulation")
             rigid_body = src.getRigidBody()
+            if rigid_body is None:
+                raise RuntimeError(f"Observer frame: {self.cfg.origin_name} is not attached to a rigid body")
 
         else:
             raise RuntimeError(f"Unsupported origin type: {self.cfg.origin_type}")
