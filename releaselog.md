@@ -1,5 +1,7 @@
 # Releases
 0.1.26-SNAPSHOT:
+  - Fix affine joint velocity conversion.
+  - Breaking change: Rename `Affine.map` and `Affine.inv_map` to `map_position` and `inv_map_position`. Use the new `map_velocity` and `inv_map_velocity` methods for velocity conversion.
   - Breaking change: Use command line interface `agxcave play lerobot` instead of running `play_lerobot.py`.
   - Clear retained actuator motor lock references during articulation resets, and restore configured zero-speed locking for implicit and mimic controllers.
 

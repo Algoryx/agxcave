@@ -212,7 +212,7 @@ def test_absolute_relative_conversion_rejects_different_joint_dimensions(monkeyp
 
 def test_task_space_pose_uses_rel_init_joint_positions_for_forward_kinematics():
     class Affine:
-        def inv_map(self, value):
+        def inv_map_position(self, value):
             return value
 
     captured_q = None

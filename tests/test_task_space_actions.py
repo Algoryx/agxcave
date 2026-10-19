@@ -278,7 +278,8 @@ def test_task_space_position_action_apply_actions_emits_mapped_ik_targets(
     assert captured["ik_p_target"] == pytest.approx([0.52, -0.26, 0.13])
     assert captured["ik_rot_target"] == tuple(cast(Any, ee_rot_current))
     assert captured["joint_target"] == {
-        jname: action._joints[jname].affine.map(v) for jname, v in zip(action._joints, q_candidate, strict=True)
+        jname: action._joints[jname].affine.map_position(v)
+        for jname, v in zip(action._joints, q_candidate, strict=True)
     }
 
 
@@ -325,7 +326,7 @@ def test_task_space_position_action_apply_actions_falls_back_to_current_q_when_i
     assert captured["ik_p_target"] == pytest.approx([0.4, -0.2, 0.1])
     assert captured["ik_rot_target"] == tuple(cast(Any, agx.Quat()))
     assert captured["joint_target"] == {
-        jname: action._joints[jname].affine.map(v) for jname, v in zip(action._joints, q_current, strict=True)
+        jname: action._joints[jname].affine.map_position(v) for jname, v in zip(action._joints, q_current, strict=True)
     }
 
 
@@ -381,7 +382,7 @@ def test_task_space_position_action_uses_differential_ik_and_falls_back_when_it_
     assert tuple(target_pos) == pytest.approx(expected_p_target)
     assert tuple(target_rot) == tuple(cast(Any, ee_rot_current))
     assert captured["joint_target"] == {
-        jname: action._joints[jname].affine.map(v) for jname, v in zip(action._joints, q_current, strict=True)
+        jname: action._joints[jname].affine.map_position(v) for jname, v in zip(action._joints, q_current, strict=True)
     }
 
 
@@ -477,7 +478,8 @@ def test_task_space_pose_action_apply_actions_emits_quaternion_rotation_target(
     assert captured["ik_p_target"] == pytest.approx([0.52, -0.26, 0.13])
     assert captured["ik_rot_target"] == pytest.approx(tuple(cast(Any, expected_rot)), abs=1e-9)
     assert captured["joint_target"] == {
-        jname: action._joints[jname].affine.map(v) for jname, v in zip(action._joints, q_candidate, strict=True)
+        jname: action._joints[jname].affine.map_position(v)
+        for jname, v in zip(action._joints, q_candidate, strict=True)
     }
 
 
@@ -537,7 +539,8 @@ def test_task_space_pose_action_uses_differential_ik(
     assert tuple(target_pos) == pytest.approx(expected_p_target)
     assert tuple(target_rot) == pytest.approx(tuple(cast(Any, expected_rot)), abs=1e-9)
     assert captured["joint_target"] == {
-        jname: action._joints[jname].affine.map(v) for jname, v in zip(action._joints, q_candidate, strict=True)
+        jname: action._joints[jname].affine.map_position(v)
+        for jname, v in zip(action._joints, q_candidate, strict=True)
     }
 
 
@@ -597,7 +600,7 @@ def test_task_space_velocity_actions_apply_joint_velocity_targets(
     linear_velocity, angular_velocity = cast(Any, captured["target"])
     assert [*linear_velocity, *angular_velocity] == pytest.approx(expected_twist)
     assert captured["joint_target"] == {
-        jname: action._joints[jname].affine.scale * value
+        jname: action._joints[jname].affine.map_velocity(value)
         for jname, value in zip(action._joints, q_candidate, strict=True)
     }
 
@@ -838,7 +841,7 @@ def test_task_space_action_initializes_and_resets_target_to_current_pose(
     assert _quat_is_close(solves[-1][0], reset_rotation, 1e-7)
     assert action.action_was_accepted == ActionAcceptance.REJECTED
     expected = {
-        name: joint.affine.map(value)
+        name: joint.affine.map_position(value)
         for (name, joint), value in zip(action._joints.items(), action._get_current_q(), strict=True)
     }
     assert targets[-1] == pytest.approx(expected)
