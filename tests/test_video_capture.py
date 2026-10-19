@@ -43,9 +43,12 @@ def test_video_capture_collects_frames_after_episode_reset(tmp_path: Path, rende
         ],
     )
     scene = None
-    capture = context.app.getVideoServerCapture()
+    capture = None
     measurements = []
     try:
+        app = context.app
+        assert app is not None, "AGX application did not initialize."
+        capture = app.getVideoServerCapture()
         assert capture is not None, "Video capture did not initialize."
         scene_cfg = _CaptureSceneCfg()
         if render_relaxation:

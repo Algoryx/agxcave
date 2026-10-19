@@ -55,6 +55,20 @@ Results on AGX 2.42.3.0:
   1,370 captured frames.
 - Formatting and whitespace checks passed; no new Ruff findings were introduced.
 
+Post-merge static verification on 2026-10-19:
+
+- Retained `SimulationContext.reset_time()` at both scene clock rewinds when
+  resolving the merge with main.
+- Pyright 1.1.414 reports 121 errors and zero warnings on both main revision
+  `b2f331fb` and the merged feature tree, using the same shared Python/AGX
+  environment. Diagnostic comparison found no added or removed errors.
+- Fixed one new test error by asserting that the AGX application initialized
+  before accessing its capture object. No type ignores were added; acquisition
+  is inside the existing cleanup block.
+- All five changed Python files pass the formatting check. The nine Ruff
+  findings in existing files also occur on main; the new capture test is clean.
+- The runtime results above predate this merge. A post-merge pytest run is pending.
+
 ## Decisions
 
 - `SimulationContext` owns coordination because it already owns the simulation
