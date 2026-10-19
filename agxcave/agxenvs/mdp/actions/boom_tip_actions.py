@@ -55,45 +55,6 @@ class BoomTipActionBase[TargetT](TaskSpaceAction[TargetT]):
         return agx.Vec3(*(radial_b / radius))
 
 
-class BoomTipVelocityAction(BoomTipActionBase[HybridTarget[agx_math.AgxTwist]]):
-    """Command end-effector velocity as ``[r_dot, theta_dot, z_dot]``.
-
-    ``theta_dot`` directly commands ``swing_joint_name``. Radial and vertical
-    velocity are solved with the theta joint removed from the Jacobian.
-    """
-
-    cfg: actions_cfg.BoomTipVelocityActionCfg
-    ACTION_DIM = 3
-
-    @property
-    def initial_target(self) -> HybridTarget[agx_math.AgxTwist]:
-        return HybridTarget({self._theta_joint_index: 0.0}, (agx.Vec3(), agx.Vec3()))
-
-    def apply_actions(self) -> None:
-        q = self._get_current_q()
-        radius_velocity, theta_velocity, z_velocity = self._processed_actions.tolist()
-        reference_b = self._cylindrical_frame_b()
-        z_axis_b = reference_b.transformVector(agx.Vec3.Z_AXIS())
-        linear_velocity_b = z_velocity * z_axis_b
-        if radius_velocity != 0.0:
-            _, position_b = self._chain.compute_FK_b(q=q)
-            radial_b = self._radial_direction_b(position_b, reference_b.getTranslate(), z_axis_b)
-            linear_velocity_b += radius_velocity * radial_b
-        self._target = HybridTarget(
-            {self._theta_joint_index: theta_velocity},
-            (linear_velocity_b, agx.Vec3()),
-        )
-        candidate = self._ik_method.compute_joint_targets(q_current=q, target=self._target)
-        self._record_ik_result(candidate)
-
-        joint_velocities = [0.0] * self._num_joints if candidate is None else candidate
-        joint_action = {
-            name: self._joints[name].affine.scale * value
-            for name, value in zip(self._joints, joint_velocities, strict=True)
-        }
-        self._asset.set_joint_velocity_target(joint_action)
-
-
 class BoomTipPositionAction(BoomTipActionBase[HybridTarget[agx_math.AgxPose]]):
     """Control the boom tip with ``[r, theta, z]`` position commands.
 
@@ -148,3 +109,42 @@ class BoomTipPositionAction(BoomTipActionBase[HybridTarget[agx_math.AgxPose]]):
             for name, value in zip(self._joints, joint_positions, strict=True)
         }
         self._asset.set_joint_position_target(joint_action)
+
+
+class BoomTipVelocityAction(BoomTipActionBase[HybridTarget[agx_math.AgxTwist]]):
+    """Command end-effector velocity as ``[r_dot, theta_dot, z_dot]``.
+
+    ``theta_dot`` directly commands ``swing_joint_name``. Radial and vertical
+    velocity are solved with the theta joint removed from the Jacobian.
+    """
+
+    cfg: actions_cfg.BoomTipVelocityActionCfg
+    ACTION_DIM = 3
+
+    @property
+    def initial_target(self) -> HybridTarget[agx_math.AgxTwist]:
+        return HybridTarget({self._theta_joint_index: 0.0}, (agx.Vec3(), agx.Vec3()))
+
+    def apply_actions(self) -> None:
+        q = self._get_current_q()
+        radius_velocity, theta_velocity, z_velocity = self._processed_actions.tolist()
+        reference_b = self._cylindrical_frame_b()
+        z_axis_b = reference_b.transformVector(agx.Vec3.Z_AXIS())
+        linear_velocity_b = z_velocity * z_axis_b
+        if radius_velocity != 0.0:
+            _, position_b = self._chain.compute_FK_b(q=q)
+            radial_b = self._radial_direction_b(position_b, reference_b.getTranslate(), z_axis_b)
+            linear_velocity_b += radius_velocity * radial_b
+        self._target = HybridTarget(
+            {self._theta_joint_index: theta_velocity},
+            (linear_velocity_b, agx.Vec3()),
+        )
+        candidate = self._ik_method.compute_joint_targets(q_current=q, target=self._target)
+        self._record_ik_result(candidate)
+
+        joint_velocities = [0.0] * self._num_joints if candidate is None else candidate
+        joint_action = {
+            name: self._joints[name].affine.scale * value
+            for name, value in zip(self._joints, joint_velocities, strict=True)
+        }
+        self._asset.set_joint_velocity_target(joint_action)
