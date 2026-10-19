@@ -2,6 +2,7 @@
 
 import math
 
+import numpy as np
 import pytest
 
 pytest.importorskip("agx", reason="AGX Dynamics bindings are required for boom-tip action tests.")
@@ -440,3 +441,110 @@ def test_boom_tip_velocity_action_ignores_affine_position_offsets(
     assert targets == [
         {name: (2.0 if index % 2 == 0 else -3.0) * expected_velocity for index, name in enumerate(action.joint_names)}
     ]
+
+
+def test_forwarder_boom_tip_radial_velocity_after_slewing(forwarder_action_env, monkeypatch):
+    env = forwarder_action_env
+    action = BoomTipVelocityAction(
+        BoomTipVelocityActionCfg(
+            asset_name="robot",
+            chain_name="crane_tip",
+            swing_joint_name="slew_hinge_joint",
+        ),
+        env,
+    )
+    q_initial = action._get_current_q()
+    action.process_actions(torch.tensor([0.25, 0.0, 0.0], device=env.device))
+    for delta in (0.0, 0.5, 0.8, 1.5):
+        q = list(q_initial)
+        q[action._theta_joint_index] += delta
+        monkeypatch.setattr(action, "_get_current_q", lambda: q)
+        action.apply_actions()
+        velocities = action._ik_method.compute_joint_targets(q_current=q, target=action._target)
+        assert velocities is not None
+        jacobian = action._chain.compute_jacobian(q)
+        assert jacobian is not None
+        # For slew motion v = omega x offset. Thus v x omega points outward
+        # from the actual slew axis, independently of the action's reference
+        # frame and without assuming that the crane is upright.
+        radial = np.cross(jacobian[:3, action._theta_joint_index], jacobian[3:, action._theta_joint_index])
+        radial /= np.linalg.norm(radial)
+        achieved_velocity = jacobian[:3] @ velocities
+        # Allow the damped solve 10% of the commanded speed in vector error,
+        # including any unwanted sideways or vertical motion.
+        assert np.linalg.norm(achieved_velocity - 0.25 * radial) < 0.025
+
+
+@pytest.mark.parametrize("slew_offset", [0.0, 0.5])
+def test_forwarder_cylindrical_reference_matches_fk_slew_axis(forwarder_action_env, slew_offset):
+    action = BoomTipVelocityAction(
+        BoomTipVelocityActionCfg(
+            asset_name="robot",
+            chain_name="crane_tip",
+            swing_joint_name="slew_hinge_joint",
+        ),
+        forwarder_action_env,
+    )
+    q = action._get_current_q()
+    q[action._theta_joint_index] += slew_offset
+    jacobian = action._chain.compute_jacobian(q)
+    assert jacobian is not None
+    omega = jacobian[3:, action._theta_joint_index]
+    axis = omega / np.linalg.norm(omega)
+    position = np.array(list(action._chain.compute_FK_b(q)[1]))
+    # The slew Jacobian column identifies its axis line independently of attachments.
+    axis_point = position - np.cross(jacobian[:3, action._theta_joint_index], omega) / (omega @ omega)
+    origin = np.array(list(action._cylindrical_frame_b().getTranslate()))
+    reference_z = np.array(list(action._cylindrical_frame_b().transformVector(agx.Vec3.Z_AXIS())))
+    assert abs(reference_z @ axis) > 0.9999
+    assert np.linalg.norm(np.cross(origin - axis_point, axis)) < 0.005
+
+
+@pytest.mark.parametrize(
+    "command",
+    ([0.5, 0.0, 0.0], [0.0, 0.5, 0.0], [0.5, 0.5, 0.0], [0.0, 0.0, 0.25], [0.5, 0.5, 0.25]),
+    ids=["radial", "slew", "radial_and_slew", "vertical", "combined"],
+)
+def test_forwarder_boom_tip_position_ik_converges(forwarder_action_env, command):
+    action = BoomTipPositionAction(
+        BoomTipPositionActionCfg(
+            asset_name="robot",
+            chain_name="crane_tip",
+            swing_joint_name="slew_hinge_joint",
+            use_relative_targets=True,
+            scale=1.0,
+        ),
+        forwarder_action_env,
+    )
+    q_initial = action._get_current_q()
+    initial_position = np.array(list(action._chain.compute_FK_b(q_initial)[1]))
+    jacobian = action._chain.compute_jacobian(q_initial)
+    assert jacobian is not None
+    # Derive the cylindrical axis line from the Jacobian, independently of the
+    # action's reference frame and generated target.
+    omega = jacobian[3:, action._theta_joint_index]
+    axis = omega / np.linalg.norm(omega)
+    base = action._asset.get_rigid_body("RearFrame").getFrame()
+    world_up_b = np.array(list(base.transformVectorToLocal(agx.Vec3.Z_AXIS())))
+    if axis @ world_up_b < 0.0:
+        axis = -axis
+    origin = initial_position - np.cross(jacobian[:3, action._theta_joint_index], omega) / (omega @ omega)
+    initial_offset = initial_position - origin
+    initial_height = initial_offset @ axis
+    initial_radius = np.linalg.norm(initial_offset - initial_height * axis)
+
+    action.process_actions(torch.tensor(command, device=action.device))
+    q = q_initial
+    for _ in range(50):
+        candidate = action._ik_method.compute_joint_targets(q_current=q, target=action._target)
+        assert candidate is not None
+        q = candidate
+    actual = np.array(list(action._chain.compute_FK_b(q)[1]))
+    target = np.array(list(action._target.remaining_task_target[1]))
+    assert np.linalg.norm(actual - target) < 0.001
+    offset = actual - origin
+    height = offset @ axis
+    radius = np.linalg.norm(offset - height * axis)
+    assert radius - initial_radius == pytest.approx(command[0], abs=0.001)
+    assert height - initial_height == pytest.approx(command[2], abs=0.001)
+    assert q[action._theta_joint_index] == pytest.approx(q_initial[action._theta_joint_index] + command[1])

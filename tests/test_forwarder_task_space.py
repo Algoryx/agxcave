@@ -1,4 +1,4 @@
-"""Exercise the registered task with real AGX joints, signals, and physics."""
+"""Check physical task-space motion through the registered forwarder task."""
 
 import os
 from collections.abc import Generator
@@ -12,70 +12,23 @@ if "AGX_DIR" not in os.environ:
         "Source the AGX Dynamics environment before running forwarder integration tests.", allow_module_level=True
     )
 
-import agx
 import gymnasium as gym
 import torch
 
 from agxcave.agxenvs import ManagerBasedEnv
-from agxcave.agxenvs.assets.KomatsuForwarder.forwarder_895 import Forwarder895
 from agxcave.agxenvs.assets.joint_mapping_cfg import PolynomialJointMappingCfg
+from agxcave.agxenvs.assets.KomatsuForwarder.forwarder_895 import Forwarder895
 from agxcave.agxenvs.managers.action_manager import ActionAcceptance
-from agxcave.agxenvs.mdp.actions.actions_cfg import BoomTipPositionActionCfg, BoomTipVelocityActionCfg
-from agxcave.agxenvs.mdp.actions.boom_tip_actions import (
-    BoomTipPositionAction,
-    BoomTipVelocityAction,
-)
 from agxcave.agxenvs.mdp.actions.task_space_actions import (
     TaskSpaceLinearVelocityAction,
 )
 from agxcave.agxenvs.relaxation_cfg import RelaxedBodyCfg
 from agxcave.agxenvs.sim import SimulationContext
-from agxcave.agxenvs.ui.teleoperation import Key, ThumbstickAxis
 from agxcave.agxenvs.utils.parse_cfg import parse_env_cfg
 from agxcave.agxtasks import agxcave_task_id
 from agxcave.agxtasks.forwarder.log_grasping.config.log_grasping_cfg import (
-    LogGraspingCylindricalTaskSpaceEnvCfg,
     LogGraspingTaskSpaceEnvCfg,
 )
-from agxcave.agxtasks.forwarder.log_grasping.config.cylindrical_task_space_teleoperation_cfg import (
-    JoystickTeleoperationCfg,
-    KeyboardTeleoperationCfg,
-)
-
-
-def test_cylindrical_task_space_env_uses_cylindrical_velocity_action():
-    cfg = LogGraspingCylindricalTaskSpaceEnvCfg()
-
-    action_cfg = cfg.actions.task_space_actions
-    assert action_cfg.class_type is BoomTipVelocityAction
-    assert action_cfg.chain_name == "crane_tip"
-    assert action_cfg.swing_joint_name == "slew_hinge_joint"
-    assert action_cfg.method.task_space_components == ("linear",)
-
-
-def test_cylindrical_task_space_env_is_registered():
-    task_id = agxcave_task_id("Forwarder-Grasping-Cylindrical-Task-Space")
-
-    spec = gym.spec(task_id)
-
-    assert spec.kwargs["env_cfg_entry_point"].endswith("LogGraspingCylindricalTaskSpaceEnvCfg")
-    assert spec.kwargs["teleoperation_cfg_entry_point"].endswith("cylindrical_task_space_teleoperation_cfg")
-
-
-def test_cylindrical_task_space_joystick_mapping_uses_r_theta_and_z():
-    mapping = JoystickTeleoperationCfg().joystick_control.action_mappings["task_space_actions"]
-
-    assert mapping.r.axis == ThumbstickAxis.L3_X
-    assert mapping.theta.magnitude == 1.0
-    assert mapping.z.axis == ThumbstickAxis.L3_Y
-
-
-def test_cylindrical_task_space_keyboard_mapping_uses_r_theta_and_z():
-    mapping = KeyboardTeleoperationCfg().keyboard_control.action_mappings["task_space_actions"]
-
-    assert mapping.r.key_increase == Key.KEY_2
-    assert mapping.theta.key_increase == Key.KEY_4
-    assert mapping.z.key_increase == Key.KEY_6
 
 
 @pytest.fixture
@@ -120,88 +73,6 @@ def _tip_position_b(robot: Forwarder895) -> np.ndarray:
     relative_transform = tip.getFrame().getMatrix() * chain.base_transform_w.inverse()
     position = relative_transform.getTranslate()
     return np.array([position.x(), position.y(), position.z()])
-
-
-def test_forwarder_boom_tip_radial_velocity_after_slewing(forwarder_task_env, monkeypatch):
-    env = forwarder_task_env
-    action = BoomTipVelocityAction(
-        BoomTipVelocityActionCfg(
-            asset_name="robot",
-            chain_name="crane_tip",
-            swing_joint_name="slew_hinge_joint",
-        ),
-        env,
-    )
-    q_initial = action._get_current_q()
-    origin = np.array(list(action._cylindrical_frame_b().getTranslate()))
-    # Independent world-vertical direction expressed in the chain base frame.
-    base = action._asset.get_rigid_body("RearFrame").getFrame()
-    vertical = np.array(list(base.transformVectorToLocal(agx.Vec3.Z_AXIS())))
-    action.process_actions(torch.tensor([0.25, 0.0, 0.0], device=env.device))
-    for delta in (0.0, 0.5, 0.8, 1.5):
-        q = list(q_initial)
-        q[action._theta_joint_index] += delta
-        monkeypatch.setattr(action, "_get_current_q", lambda: q)
-        action.apply_actions()
-        velocities = action._ik_method.compute_joint_targets(q_current=q, target=action._target)
-        assert velocities is not None
-        jacobian = action._chain.compute_jacobian(q)
-        assert jacobian is not None
-        offset = np.array(list(action._chain.compute_FK_b(q)[1])) - origin
-        radial = offset - vertical * (offset @ vertical)
-        radial /= np.linalg.norm(radial)
-        achieved_radial_speed = radial @ jacobian[:3] @ velocities
-        assert achieved_radial_speed == pytest.approx(0.25, rel=0.1)
-
-
-@pytest.mark.parametrize("slew_offset", [0.0, 0.5])
-def test_forwarder_cylindrical_reference_matches_fk_slew_axis(forwarder_task_env, slew_offset):
-    action = BoomTipVelocityAction(
-        BoomTipVelocityActionCfg(
-            asset_name="robot",
-            chain_name="crane_tip",
-            swing_joint_name="slew_hinge_joint",
-        ),
-        forwarder_task_env,
-    )
-    q = action._get_current_q()
-    q[action._theta_joint_index] += slew_offset
-    jacobian = action._chain.compute_jacobian(q)
-    assert jacobian is not None
-    omega = jacobian[3:, action._theta_joint_index]
-    axis = omega / np.linalg.norm(omega)
-    position = np.array(list(action._chain.compute_FK_b(q)[1]))
-    # The slew Jacobian column identifies its axis line independently of attachments.
-    axis_point = position - np.cross(jacobian[:3, action._theta_joint_index], omega) / (omega @ omega)
-    origin = np.array(list(action._cylindrical_frame_b().getTranslate()))
-    reference_z = np.array(list(action._cylindrical_frame_b().transformVector(agx.Vec3.Z_AXIS())))
-    assert abs(reference_z @ axis) > 0.9999
-    assert np.linalg.norm(np.cross(origin - axis_point, axis)) < 0.005
-
-
-def test_forwarder_boom_tip_position_targets_converge(forwarder_task_env):
-    action = BoomTipPositionAction(
-        BoomTipPositionActionCfg(
-            asset_name="robot",
-            chain_name="crane_tip",
-            swing_joint_name="slew_hinge_joint",
-            use_relative_targets=True,
-        ),
-        forwarder_task_env,
-    )
-    for command in ([0.5, 0.0, 0.0], [0.0, 0.5, 0.0], [0.5, 0.5, 0.0]):
-        action.process_actions(torch.tensor(command, device=action.device))
-        q = action._get_current_q()
-        for _ in range(50):
-            candidate = action._ik_method.compute_joint_targets(q_current=q, target=action._target)
-            assert candidate is not None
-            q = candidate
-        actual = np.array(list(action._chain.compute_FK_b(q)[1]))
-        target = np.array(list(action._target.remaining_task_target[1]))
-        assert np.linalg.norm(actual - target) < 0.001
-        assert q[action._theta_joint_index] == pytest.approx(
-            action._target.fixed_joint_targets[action._theta_joint_index]
-        )
 
 
 @pytest.mark.parametrize("axis", [0, 1, 2], ids=["x", "y", "z"])
