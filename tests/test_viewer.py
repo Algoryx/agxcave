@@ -2,19 +2,18 @@ from __future__ import annotations
 
 import math
 from types import SimpleNamespace
-from typing import cast
+from typing import Any, cast
 
 import pytest
 
-try:
-    from agxcave.agxenvs.common import ViewerCfg
-    from agxcave.agxenvs.ui import Viewer
-except Exception:
-    pytest.skip("AGX Dynamics bindings are required to import Viewer.", allow_module_level=True)
+pytest.importorskip("agx", reason="AGX Dynamics bindings are required to import Viewer.")
+
+from agxcave.agxenvs.common import ViewerCfg
+from agxcave.agxenvs.ui import Viewer
 
 
 def _viewer_for_origin(origin_type: str, origin_name: str, simulation) -> Viewer:
-    viewer = Viewer.__new__(Viewer)
+    viewer: Any = Viewer.__new__(Viewer)
     viewer.cfg = cast(ViewerCfg, SimpleNamespace(origin_type=origin_type, origin_name=origin_name))
     viewer._sim = simulation
     return viewer
@@ -66,7 +65,7 @@ def test_viewer_orbit_state_preserves_configured_pose_on_first_joystick_update(m
         lambda *args: orbit_camera_calls.append(args),
     )
 
-    viewer = Viewer.__new__(Viewer)
+    viewer: Any = Viewer.__new__(Viewer)
     viewer.cfg = SimpleNamespace(
         origin_type="world",
         eye=(-3.0, 0.0, 1.0),
@@ -97,7 +96,7 @@ def test_viewer_orbit_state_preserves_configured_pose_on_first_joystick_update(m
 
 
 def test_viewer_orbit_camera_clamps_pitch_and_zoom():
-    viewer = Viewer.__new__(Viewer)
+    viewer: Any = Viewer.__new__(Viewer)
     calls = []
     viewer._camera_mode = "orbit"
     viewer._orbit_marker_node = object()
