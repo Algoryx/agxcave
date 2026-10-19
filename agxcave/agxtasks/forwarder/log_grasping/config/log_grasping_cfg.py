@@ -61,14 +61,14 @@ class LogGraspingSceneCfg(InteractiveSceneCfg):
         init_state=ArticulationCfg.InitialStateCfg(
             pos=(0.0, 0.0, 1.0),
             joint_pos={
-                "slew_hinge_joint": -1.5,
-                "boom_prismatic_joint": 0.442,
-                "stick_prismatic_joint": -0.393,
+                "boom_prismatic_joint": 0.405,
+                "stick_prismatic_joint": -0.387,
+                "extension_prismatic_joint": -0.351,
             },
         ),
     )
     reset_relaxation = ResetRelaxationCfg(
-        max_steps=300,
+        max_steps=50,
         stable_steps=2,
         log_every_n_steps=30,
     )
