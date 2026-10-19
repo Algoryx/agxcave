@@ -12,13 +12,12 @@ from agxcave.agxenvs.mdp.actions.ik_methods import (
     HybridTarget,
     PositionIKMethod,
 )
-from agxcave.agxenvs.mdp.actions import ik_methods
 from agxcave.agxenvs.mdp.actions.ik_methods_cfg import (
     HybridPositionIKMethodCfg,
     HybridVelocityIKMethodCfg,
     PositionDifferentialIKMethodCfg,
-    VelocityDifferentialIKMethodCfg,
     PositionIKMethodCfg,
+    VelocityDifferentialIKMethodCfg,
 )
 
 

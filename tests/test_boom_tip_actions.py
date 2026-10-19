@@ -413,20 +413,23 @@ def test_boom_tip_position_action_sends_controlled_joint_position_targets(
     ]
 
 
-# TODO: Remove pyright errors
 @pytest.mark.parametrize("velocity", [0.3, 0.0, None], ids=["moving", "stopped", "ik_failure"])
-def test_boom_tip_velocity_action_ignores_affine_position_offsets(forwarder_action_env, monkeypatch, velocity):
+def test_boom_tip_velocity_action_ignores_affine_position_offsets(
+    forwarder_action_env: ManagerBasedEnv,
+    monkeypatch: pytest.MonkeyPatch,
+    velocity: float | None,
+):
     cfg = BoomTipVelocityActionCfg(
         asset_name="robot",
         chain_name="crane_tip",
         swing_joint_name="slew_hinge_joint",
     )
-    action = cfg.class_type(cfg, forwarder_action_env)
-    targets = []
+    action = BoomTipVelocityAction(cfg, forwarder_action_env)
+    targets: list[dict[str, float]] = []
     for index, joint in enumerate(action._joints.values()):
         monkeypatch.setattr(joint.affine, "scale", 2.0 if index % 2 == 0 else -3.0)
         monkeypatch.setattr(joint.affine, "offset", 5.0 + index)
-    candidate = None if velocity is None else [velocity] * action._num_joints
+    candidate: list[float] | None = None if velocity is None else [velocity] * action._num_joints
     monkeypatch.setattr(action._ik_method, "compute_joint_targets", lambda **_: candidate)
     monkeypatch.setattr(action._asset, "set_joint_velocity_target", targets.append)
 
