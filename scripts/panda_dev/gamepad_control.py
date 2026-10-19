@@ -59,7 +59,7 @@ class PandaGamepadController(agxSDK.StepEventListener):
         self.is_active = False
         self.name = "panda_arm"
 
-        self._axis_state = {joint: 0.0 for joint in self._JOINTS}
+        self._axis_state: dict[str, float] = {joint: 0.0 for joint in self._JOINTS}
         self._trigger_state = {
             "joint5_positive": 0.0,
             "joint5_negative": 0.0,
@@ -119,7 +119,7 @@ class PandaGamepadController(agxSDK.StepEventListener):
         self._target_positions = self.robot.joint_interface.positions(self._JOINTS)
         self.robot.set_joint_position_target(self._target_positions)
 
-    def pre(self, _time: float) -> None:
+    def pre(self, time: float) -> None:
         if not self.is_active:
             return
 

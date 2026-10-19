@@ -10,8 +10,8 @@ from agxcave.agxenvs.utils import agx_math
 
 
 def _quat_is_close(actual: agx.Quat, expected: agx.Quat, tol: float = 1e-9) -> bool:
-    actual_xyzw = tuple(actual)  # type: ignore
-    expected_xyzw = tuple(expected)  # type: ignore
+    actual_xyzw = tuple(actual)
+    expected_xyzw = tuple(expected)
     same_sign_error = max(abs(a - e) for a, e in zip(actual_xyzw, expected_xyzw, strict=True))
     flipped_sign_error = max(abs(a + e) for a, e in zip(actual_xyzw, expected_xyzw, strict=True))
     return min(same_sign_error, flipped_sign_error) <= tol
@@ -54,4 +54,4 @@ def test_angle_axis_round_trip_preserves_angle_and_axis():
     angle, axis = agx_math.angle_axis_from(quat)
 
     assert angle == pytest.approx(math.pi / 3)
-    assert tuple(axis) == pytest.approx((0.0, 1.0, 0.0))  # type: ignore
+    assert tuple(axis) == pytest.approx((0.0, 1.0, 0.0))

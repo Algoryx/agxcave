@@ -11,11 +11,12 @@ def enable_child_profiler(prefix="profiles/sb3"):
     if PROFILING_ENVIRONMENT is not None:
         return  # already enabled
     os.makedirs(os.path.dirname(prefix), exist_ok=True)
-    PROFILING_ENVIRONMENT = cProfile.Profile()
-    PROFILING_ENVIRONMENT.enable()
+    profiler = cProfile.Profile()
+    PROFILING_ENVIRONMENT = profiler
+    profiler.enable()
 
     def _dump():
-        PROFILING_ENVIRONMENT.disable()
-        PROFILING_ENVIRONMENT.dump_stats(f"{prefix}/{os.getpid()}.prof")
+        profiler.disable()
+        profiler.dump_stats(f"{prefix}/{os.getpid()}.prof")
 
     atexit.register(_dump)

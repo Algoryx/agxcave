@@ -604,7 +604,7 @@ def smooth_action_penalty(
     current_actions = env.action_manager.action
     action_change = torch.norm(current_actions - env.action_manager.prev_action)
 
-    dt: float = simulation().getTimeStep()  # type: ignore
+    dt: float = simulation().getTimeStep()
 
     return -action_change / dt
 
@@ -905,7 +905,7 @@ def bucket_curl_reward(
 def digging_direction_reward(
     env,
     robot_cfg: SceneEntityCfg,
-    frame_name: str = None,
+    frame_name: str | None = None,
 ) -> torch.Tensor:
     """
     Reward digging in teeth direction.

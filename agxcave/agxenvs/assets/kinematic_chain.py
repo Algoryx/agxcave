@@ -97,7 +97,7 @@ class KinematicChain:
 
     @property
     def joints(self) -> list[agx.Constraint]:
-        jvec: agx.ConstraintRefVector = self._agx_chain.getJoints()  # type: ignore
+        jvec: agx.ConstraintRefVector = self._agx_chain.getJoints()
         return list(jvec)
 
     @property

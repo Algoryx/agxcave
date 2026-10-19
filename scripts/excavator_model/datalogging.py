@@ -57,10 +57,10 @@ class DataLogger(agxSDK.StepEventListener):
         self._static_fields.clear()
         self._saved = False
 
-    def pre(self, _):
+    def pre(self, time):
         self._record(agxSDK.StepEventListener.PRE_STEP)
 
-    def post(self, _):
+    def post(self, time):
         self._record(agxSDK.StepEventListener.POST_STEP)
 
     def _record(self, when: int) -> None:
@@ -82,6 +82,6 @@ class DataLogger(agxSDK.StepEventListener):
         for key, value in self._static_fields.items():
             payload[key] = np.array(value)
         self._output_path.parent.mkdir(parents=True, exist_ok=True)
-        np.savez(self._output_path, **payload)
+        np.savez(self._output_path, allow_pickle=True, **payload)
         self._saved = True
         logger.info("DataLogger saved %d series to %s", len(payload), self._output_path)

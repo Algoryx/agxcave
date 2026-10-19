@@ -29,7 +29,7 @@ class UniformPositionCommand(CommandTerm):
 
     def __init__(self, cfg: commands_cfg.UniformPositionCommandCfg, env: ManagerBasedEnv):
         sim = simulation()
-        frame: agx.ObserverFrame | None = sim.getObserverFrame(cfg.frame_name)  # type: ignore
+        frame: agx.ObserverFrame | None = sim.getObserverFrame(cfg.frame_name)
         if frame is None:
             raise RuntimeError(
                 f"ObserverFrame {cfg.frame_name!r} configured in UniformPositionCommandCfg was not found in simulation!"

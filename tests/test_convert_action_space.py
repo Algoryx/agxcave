@@ -383,7 +383,7 @@ def test_dataset_action_space_and_absolute_relative_round_trips(tmp_path, panda_
     arm_joint_names = FRANKA_PANDA_CFG.joint_names[:7]
     joint_to_ee = FromJointSpaceConverter(
         JointPositionActionCfg(asset_name="robot", joint_names=arm_joint_names),
-        env,  # type: ignore
+        env,
     )
     ee_to_joint = FromTaskSpaceConverter(
         TaskSpacePoseActionCfg(
@@ -392,7 +392,7 @@ def test_dataset_action_space_and_absolute_relative_round_trips(tmp_path, panda_
             scale=1.0,
             use_relative_targets=False,
         ),
-        env,  # type: ignore
+        env,
     )
 
     joint_actions = np.asarray(
@@ -470,7 +470,7 @@ def test_dataset_action_space_and_absolute_relative_round_trips(tmp_path, panda_
             scale=0.5,
             use_relative_targets=False,
         ),
-        env,  # type: ignore
+        env,
         converted_action_scale=0.5,
     )
     scaled_relative_action = np.asarray([0.02, -0.03, 0.01, 0.04, -0.02, 0.03], dtype=np.float32)
@@ -489,7 +489,7 @@ def test_dataset_action_space_and_absolute_relative_round_trips(tmp_path, panda_
             scale=1.0,
             use_relative_targets=False,
         ),
-        env,  # type: ignore
+        env,
     )
     position_action = joint_to_ee.transform_space(joint_actions[0])
     assert position_action is not None

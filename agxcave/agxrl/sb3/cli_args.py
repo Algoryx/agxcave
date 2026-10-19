@@ -27,7 +27,7 @@ def add_sb3_args(parser: argparse.ArgumentParser):
         "--video-interval", type=int, default=2000, help="Interval between video recordings (in steps)."
     )
     parser.add_argument("--num-envs", type=int, default=None, help="Number of environments to simulate.")
-    parser.add_argument("--task", type=str, default=None, help="Name of the task.")
+    parser.add_argument("--task", type=str, required=True, help="Name of the task.")
     parser.add_argument(
         "--agent", type=str, default="sb3_cfg_entry_point", help="Name of the RL agent configuration entry point."
     )

@@ -206,7 +206,7 @@ class Articulation(AssetBase):
             joint = self.joint_interface.joints[jname]
             c_pos = agxModel.ConstraintPosition(
                 joint.constraints.main,
-                joint.affine.inv_map(target_position),  # type: ignore
+                joint.affine.inv_map(target_position),
             )
             pos_vec.append(c_pos)
 
@@ -278,7 +278,7 @@ class Articulation(AssetBase):
                 "Recaching after init changes the reset baseline and can e.g. accumulate relaxation drift etc."
             )
         self._body_transforms = [rb.getLocalTransform() for rb in self._bodies]
-        self._assembly_transform = self._assembly.getFrame().getMatrix()  # type: ignore
+        self._assembly_transform = self._assembly.getFrame().getMatrix()
 
     def _refresh_cached_members(self) -> None:
         """Refresh cached bodies, constraints, and reset transforms during initialization."""

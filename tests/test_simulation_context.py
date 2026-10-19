@@ -1,10 +1,12 @@
 from __future__ import annotations
 
 from types import SimpleNamespace
+from typing import cast
 
 import pytest
 
 try:
+    import agxSDK
     import agxcave.agxenvs.sim.simulation_context as simulation_context_module
     from agxcave.agxenvs.sim import SimulationContext
 except Exception:
@@ -39,7 +41,7 @@ def _start_viewer(monkeypatch):
     monkeypatch.setattr(simulation_context_module.agx, "HighAccuracyTimer", lambda enabled: enabled)
 
     context = SimulationContext.__new__(SimulationContext)
-    context._sim = SimpleNamespace()
+    context._sim = cast(agxSDK.Simulation, SimpleNamespace())
 
     result = context._start_viewer([])
 

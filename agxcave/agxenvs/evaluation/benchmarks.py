@@ -18,7 +18,7 @@ Key Features:
 import time
 import numpy as np
 from pathlib import Path
-from typing import Callable, Any
+from typing import Callable, Any, cast
 from dataclasses import dataclass
 from concurrent.futures import ThreadPoolExecutor, as_completed
 
@@ -86,7 +86,7 @@ class BenchmarkSuite:
         suite.save_results(Path('benchmark_results.json'))
     """
 
-    def __init__(self, config: BenchmarkConfig = None):
+    def __init__(self, config: BenchmarkConfig | None = None):
         self.config = config or BenchmarkConfig()
         self.algorithms = {}  # {name: agent}
         self.results = {}  # {algorithm_name: [run_results]}
@@ -259,7 +259,7 @@ class BenchmarkSuite:
                 "episodes_per_run": self.config.episodes_per_run,
                 "total_episodes": self.config.num_evaluation_runs * self.config.episodes_per_run,
                 "benchmark_duration": self.benchmark_end_time - self.benchmark_start_time
-                if self.benchmark_end_time
+                if self.benchmark_end_time and self.benchmark_start_time
                 else None,
             },
             "algorithm_statistics": {},
@@ -323,7 +323,7 @@ class BenchmarkSuite:
 
         return summary
 
-    def _compute_confidence_interval(self, values: list, confidence: float = None) -> tuple:
+    def _compute_confidence_interval(self, values: list, confidence: float | None = None) -> tuple:
         """Compute confidence interval for a list of values."""
         if not values or len(values) < 2:
             return (0.0, 0.0)
@@ -367,7 +367,7 @@ class BenchmarkSuite:
                 scores2 = [r["composite_score"] for r in self.results[name2]]
 
                 # Perform t-test
-                t_stat, p_value = ttest_ind(scores1, scores2)
+                t_stat, p_value = cast(tuple[float, float], ttest_ind(scores1, scores2))
 
                 # Effect size (Cohen's d)
                 pooled_std = np.sqrt((np.var(scores1) + np.var(scores2)) / 2)
@@ -603,7 +603,7 @@ class AlgorithmComparison:
         std1, std2 = np.std(values1), np.std(values2)
 
         # Statistical test
-        t_stat, p_value = ttest_ind(values1, values2)
+        t_stat, p_value = cast(tuple[float, float], ttest_ind(values1, values2))
 
         # Effect size (Cohen's d)
         pooled_std = np.sqrt((np.var(values1) + np.var(values2)) / 2)

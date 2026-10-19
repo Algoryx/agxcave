@@ -22,7 +22,11 @@ from agxcave.agxenvs.scene import InteractiveSceneCfg
 from agxcave.agxenvs.scene import InteractiveScene
 from agxcave.agxenvs.ui import Viewer
 
-from scripts.excavator_model.gamepad_control import GamepadControl
+from scripts.excavator_model.gamepad_control import (
+    ExcavatorArmGamepadController,
+    ExcavatorDriveGamepadController,
+    GamepadControl,
+)
 
 
 def build_scene():
@@ -42,7 +46,8 @@ def build_scene():
     scene.reset()
 
     robot: KomatsuExcavator = scene.get_asset("robot")  # type: ignore
-    _ = GamepadControl(robot)
+    control = GamepadControl(ExcavatorArmGamepadController(robot), ExcavatorDriveGamepadController(robot))
+    control.enable(True)
 
 
 if __name__ == "__main__":
