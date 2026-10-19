@@ -7,7 +7,7 @@ from ..control_cfg import TeleoperationControlCfg
 from .control import JoystickControl
 from .fallback_input_map_cfg import JoystickFallbackInputMapCfg
 from .mapping_cfg import (
-    JoystickCylindricalVelocityActionMappingCfg,
+    JoystickCylindricalActionMappingCfg,
     JoystickPoseActionMappingCfg,
     JoystickPositionActionMappingCfg,
     JoystickScalarActionMappingCfg,
@@ -21,7 +21,7 @@ from .mapping_cfg import (
 JoystickActionMappingCfg: TypeAlias = (
     JoystickPoseActionMappingCfg
     | JoystickPositionActionMappingCfg
-    | JoystickCylindricalVelocityActionMappingCfg
+    | JoystickCylindricalActionMappingCfg
     | JoystickScalarActionMappingCfg
 )
 
@@ -38,7 +38,7 @@ class JoystickControlCfg(TeleoperationControlCfg):
     # the user.
     PoseActionMappingCfg = JoystickPoseActionMappingCfg
     PositionActionMappingCfg = JoystickPositionActionMappingCfg
-    CylindricalVelocityActionMappingCfg = JoystickCylindricalVelocityActionMappingCfg
+    CylindricalActionMappingCfg = JoystickCylindricalActionMappingCfg
     ScalarActionButtonMappingCfg = JoystickScalarActionButtonMappingCfg
     ScalarActionHatMappingCfg = JoystickScalarActionHatMappingCfg
     ScalarActionThumbstickMappingCfg = JoystickScalarActionThumbstickMappingCfg

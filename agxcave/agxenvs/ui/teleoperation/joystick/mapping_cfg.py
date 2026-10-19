@@ -4,7 +4,7 @@ from typing import Literal
 
 from agxcave.agxenvs.utils.configclass import MISSING, configclass
 from ..mapping_cfg import (
-    CylindricalVelocityActionMappingCfg,
+    CylindricalActionMappingCfg,
     PoseActionMappingCfg,
     PositionActionMappingCfg,
     ScalarActionMappingCfg,
@@ -12,7 +12,7 @@ from ..mapping_cfg import (
 )
 from .buttons import Button
 from .mapping import (
-    JoystickCylindricalVelocityActionMapping,
+    JoystickCylindricalActionMapping,
     JoystickPoseMapping,
     JoystickPositionActionMapping,
     JoystickScalarActionButtonMapping,
@@ -133,10 +133,10 @@ class JoystickPositionActionMappingCfg(PositionActionMappingCfg):
 
 
 @configclass
-class JoystickCylindricalVelocityActionMappingCfg(CylindricalVelocityActionMappingCfg):
-    """Map joystick inputs to cylindrical velocity ``[r_dot, theta_dot, z_dot]``."""
+class JoystickCylindricalActionMappingCfg(CylindricalActionMappingCfg):
+    """Map joystick inputs to cylindrical position offsets or velocities."""
 
-    class_type: type[JoystickCylindricalVelocityActionMapping] = JoystickCylindricalVelocityActionMapping
+    class_type: type[JoystickCylindricalActionMapping] = JoystickCylindricalActionMapping
 
     r: JoystickScalarActionMappingCfg = MISSING
     theta: JoystickScalarActionMappingCfg = MISSING

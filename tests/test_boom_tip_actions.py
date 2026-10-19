@@ -18,6 +18,26 @@ from agxcave.agxenvs.mdp.actions.boom_tip_actions import BoomTipPositionAction, 
 from agxcave.agxenvs.utils import agx_math
 
 
+@pytest.mark.parametrize("position", [agx.Vec3(-3.0, 4.0, -2.0), agx.Vec3(0.0, 0.0, 1.0)])
+def test_boom_tip_current_cylindrical_position_uses_reference_frame_and_swing_joint(
+    panda_action_env, monkeypatch, position
+):
+    action = BoomTipPositionAction(
+        BoomTipPositionActionCfg(asset_name="robot", chain_name="arm", swing_joint_name="panda_joint3"),
+        panda_action_env,
+    )
+    reference = agx.AffineMatrix4x4(agx.Quat(0.7, agx.Vec3.Y_AXIS()), agx.Vec3(1.0, -2.0, 3.0))
+    q = [0.0] * action._num_joints
+    q[action._theta_joint_index] = 7.2
+    monkeypatch.setattr(action, "_get_current_q", lambda: q)
+    monkeypatch.setattr(action, "_cylindrical_frame_b", lambda: reference)
+    monkeypatch.setattr(action._chain, "compute_FK_b", lambda q: (agx.Quat(), reference.transformPoint(position)))
+
+    assert tuple(action.current_cylindrical_position) == pytest.approx(
+        [math.hypot(position.x(), position.y()), 7.2, position.z()]
+    )
+
+
 @pytest.mark.parametrize(
     ("use_relative_targets", "command", "current_position", "origin_position", "expected_position"),
     [

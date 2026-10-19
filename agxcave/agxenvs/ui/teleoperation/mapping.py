@@ -6,6 +6,7 @@ from typing import TYPE_CHECKING, Sequence, override
 import agx
 
 from agxcave.agxenvs.managers.action_manager import ActionTerm
+from agxcave.agxenvs.mdp.actions.boom_tip_actions import BoomTipPositionAction, BoomTipVelocityAction
 from agxcave.agxenvs.mdp.actions.task_space_actions import TaskSpaceAction
 from agxcave.agxenvs.utils import agx_math
 
@@ -13,7 +14,7 @@ if TYPE_CHECKING:
     from .control import MappingContext
     from .mapping_cfg import (
         MappingCfg,
-        CylindricalVelocityActionMappingCfg,
+        CylindricalActionMappingCfg,
         PoseActionMappingCfg,
         PositionActionMappingCfg,
         ScaleModifierMappingCfg,
@@ -135,14 +136,20 @@ class PositionActionMapping(ActionMapping):
         return target_position
 
 
-class CylindricalVelocityActionMapping(ActionMapping):
-    """Map scalar inputs directly to a cylindrical task-space velocity action."""
+class CylindricalActionMapping(ActionMapping):
+    """Map scalar inputs to cylindrical position offsets or velocities.
 
-    cfg: CylindricalVelocityActionMappingCfg
+    For absolute position actions, add the measured cylindrical position in
+    unscaled action units. Theta is the swing joint coordinate.
+    """
+
+    cfg: CylindricalActionMappingCfg
 
     @override
     def _initialize_impl(self) -> None:
-        self._action: TaskSpaceAction
+        self._action: BoomTipPositionAction | BoomTipVelocityAction
+        if not isinstance(self._action, (BoomTipPositionAction, BoomTipVelocityAction)):
+            raise TypeError("CylindricalActionMapping requires a boom-tip position or velocity action.")
         self._r = self.cfg.r.class_type(self.cfg.r, f"{self.name}_r", self._context, self._action)
         self._theta = self.cfg.theta.class_type(self.cfg.theta, f"{self.name}_theta", self._context, self._action)
         self._z = self.cfg.z.class_type(self.cfg.z, f"{self.name}_z", self._context, self._action)
@@ -156,7 +163,14 @@ class CylindricalVelocityActionMapping(ActionMapping):
     @property
     @override
     def values(self) -> Sequence[float]:
-        return self._r.values[0], self._theta.values[0], self._z.values[0]
+        mapped = self._r.values[0], self._theta.values[0], self._z.values[0]
+        if isinstance(self._action, BoomTipVelocityAction) or self._action.cfg.use_relative_targets:
+            return mapped
+
+        current = self._action.current_cylindrical_position
+        action_scale = self._action.cfg.scale
+        scale = action_scale if isinstance(action_scale, tuple) else (action_scale,) * 3
+        return tuple(value / factor + offset for value, factor, offset in zip(current, scale, mapped, strict=True))
 
     @property
     @override

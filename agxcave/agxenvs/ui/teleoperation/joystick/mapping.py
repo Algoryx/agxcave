@@ -4,7 +4,7 @@ from typing import TYPE_CHECKING, Sequence, override
 
 
 from ..mapping import (
-    CylindricalVelocityActionMapping,
+    CylindricalActionMapping,
     PoseActionMapping,
     PositionActionMapping,
     ScalarActionMapping,
@@ -203,8 +203,8 @@ class JoystickPositionActionMapping(PositionActionMapping):
     """Class for mapping three axes to a position action."""
 
 
-class JoystickCylindricalVelocityActionMapping(CylindricalVelocityActionMapping):
-    """Class for mapping three axes to a cylindrical velocity action."""
+class JoystickCylindricalActionMapping(CylindricalActionMapping):
+    """Map three axes to a cylindrical position or velocity action."""
 
 
 class JoystickPoseMapping(PoseActionMapping):

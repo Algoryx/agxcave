@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from agxcave.agxenvs.utils.configclass import MISSING, configclass
 from ..mapping_cfg import (
-    CylindricalVelocityActionMappingCfg,
+    CylindricalActionMappingCfg,
     PoseActionMappingCfg,
     PositionActionMappingCfg,
     ScalarActionMappingCfg,
@@ -10,7 +10,7 @@ from ..mapping_cfg import (
 )
 from .keys import Key
 from .mapping import (
-    KeyboardCylindricalVelocityActionMapping,
+    KeyboardCylindricalActionMapping,
     KeyboardScalarActionMapping,
     KeyboardScaleModifierMapping,
 )
@@ -60,10 +60,10 @@ class KeyboardPositionActionMappingCfg(PositionActionMappingCfg):
 
 
 @configclass
-class KeyboardCylindricalVelocityActionMappingCfg(CylindricalVelocityActionMappingCfg):
-    """Map keyboard inputs to cylindrical velocity ``[r_dot, theta_dot, z_dot]``."""
+class KeyboardCylindricalActionMappingCfg(CylindricalActionMappingCfg):
+    """Map keyboard inputs to cylindrical position offsets or velocities."""
 
-    class_type: type[KeyboardCylindricalVelocityActionMapping] = KeyboardCylindricalVelocityActionMapping
+    class_type: type[KeyboardCylindricalActionMapping] = KeyboardCylindricalActionMapping
 
     r: KeyboardScalarActionMappingCfg = MISSING
     theta: KeyboardScalarActionMappingCfg = MISSING

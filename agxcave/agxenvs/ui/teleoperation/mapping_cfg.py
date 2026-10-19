@@ -6,7 +6,7 @@ from agxcave.agxenvs.utils.configclass import ConfigBase, MISSING, configclass
 
 from .mapping import (
     ActionMapping,
-    CylindricalVelocityActionMapping,
+    CylindricalActionMapping,
     Mapping,
     PoseActionMapping,
     PositionActionMapping,
@@ -62,10 +62,14 @@ class PositionActionMappingCfg(ActionMappingCfg):
 
 
 @configclass
-class CylindricalVelocityActionMappingCfg(ActionMappingCfg):
-    """Map three scalar inputs to cylindrical velocity ``[r_dot, theta_dot, z_dot]``."""
+class CylindricalActionMappingCfg(ActionMappingCfg):
+    """Map three scalar inputs to cylindrical position offsets or velocities.
 
-    class_type: type[ActionMapping] = CylindricalVelocityActionMapping
+    Position inputs are offsets from the measured ``[r, theta, z]``, including
+    when the action expects absolute targets. Velocity inputs pass through.
+    """
+
+    class_type: type[CylindricalActionMapping] = CylindricalActionMapping
 
     r: ScalarActionMappingCfg = MISSING
     theta: ScalarActionMappingCfg = MISSING

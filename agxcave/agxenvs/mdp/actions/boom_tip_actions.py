@@ -67,6 +67,15 @@ class BoomTipPositionAction(BoomTipActionBase[HybridTarget[agx_math.AgxPose]]):
     ACTION_DIM = 3
 
     @property
+    def current_cylindrical_position(self) -> agx.Vec3:
+        """Measured ``[r, theta, z]`` in command units, with theta from the swing joint."""
+        q = self._get_current_q()
+        _, position_b = self._chain.compute_FK_b(q=q)
+        position = self._cylindrical_frame_b().inverse().transformPoint(position_b)
+        radius = agx.Vec3(position.x(), position.y(), 0.0).length()
+        return agx.Vec3(radius, q[self._theta_joint_index], position.z())
+
+    @property
     def initial_target(self) -> HybridTarget[agx_math.AgxPose]:
         q_current = self._get_current_q()
         return HybridTarget(

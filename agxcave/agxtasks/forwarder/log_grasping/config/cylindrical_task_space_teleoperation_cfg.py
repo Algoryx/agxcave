@@ -16,7 +16,7 @@ from agxcave.agxenvs.utils.teleoperation_utils import add_teleoperation_to_env_c
 class JoystickTeleoperationCfg:
     joystick_control = JoystickControlCfg(
         action_mappings={
-            "task_space_actions": JoystickControlCfg.CylindricalVelocityActionMappingCfg(
+            "task_space_actions": JoystickControlCfg.CylindricalActionMappingCfg(
                 r=JoystickControlCfg.ScalarActionThumbstickMappingCfg(
                     axis=ThumbstickAxis.L3_X,
                     magnitude=1.0,
@@ -49,7 +49,7 @@ class JoystickTeleoperationCfg:
 class KeyboardTeleoperationCfg:
     keyboard_control = KeyboardControlCfg(
         action_mappings={
-            "task_space_actions": KeyboardControlCfg.CylindricalVelocityActionMappingCfg(
+            "task_space_actions": KeyboardControlCfg.CylindricalActionMappingCfg(
                 r=KeyboardControlCfg.ScalarActionMappingCfg(
                     key_increase=Key.KEY_2,
                     key_decrease=Key.KEY_1,

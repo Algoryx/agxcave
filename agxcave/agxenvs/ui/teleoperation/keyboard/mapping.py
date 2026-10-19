@@ -7,7 +7,7 @@ import numpy as np
 from agxPythonModules.utils.callbacks import KeyboardCallback
 
 from ..mapping import (
-    CylindricalVelocityActionMapping,
+    CylindricalActionMapping,
     PoseActionMapping,
     PositionActionMapping,
     ScalarActionMapping,
@@ -91,8 +91,8 @@ class KeyboardPositionActionMapping(PositionActionMapping):
     """Class for mapping three pairs of keys to a position action."""
 
 
-class KeyboardCylindricalVelocityActionMapping(CylindricalVelocityActionMapping):
-    """Class for mapping three key pairs to a cylindrical velocity action."""
+class KeyboardCylindricalActionMapping(CylindricalActionMapping):
+    """Map three key pairs to a cylindrical position or velocity action."""
 
 
 class KeyboardPoseActionMapping(PoseActionMapping):
