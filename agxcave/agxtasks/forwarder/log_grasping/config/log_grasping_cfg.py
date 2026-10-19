@@ -114,13 +114,13 @@ class ActionCfg(ConfigBase):
 
 
 @configclass
-class BoomTipActionCfg:
+class BoomTipActionCfg(ConfigBase):
     task_space_actions = BoomTipVelocityActionCfg(
         asset_name="robot",
         chain_name="crane_tip",
         slew_joint_name="slew_hinge_joint",
         action_bounds=(-1, 1),
-        scale=(1, 1, 1),
+        scale=(0.5, 0.5, 0.5),
     )
     gripper_actions = JointVelocityActionCfg(
         asset_name="robot",
