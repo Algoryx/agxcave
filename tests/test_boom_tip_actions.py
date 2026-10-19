@@ -251,6 +251,31 @@ def test_boom_tip_velocity_action_commands_only_theta_joint_for_pure_theta_comma
         assert controller.target.velocity == pytest.approx(expected_velocity)
 
 
+@pytest.mark.parametrize("joint_scale", [1.0, 2.0])
+def test_boom_tip_velocity_action_preserves_slew_speed_with_affine_scaling(
+    forwarder_action_env: ManagerBasedEnv, monkeypatch: pytest.MonkeyPatch, joint_scale: float
+):
+    action = BoomTipVelocityAction(
+        BoomTipVelocityActionCfg(
+            asset_name="robot",
+            chain_name="crane_tip",
+            swing_joint_name="slew_hinge_joint",
+        ),
+        forwarder_action_env,
+    )
+    joint = action._asset.joint_interface.joints["slew_hinge_joint"]
+    monkeypatch.setattr(joint.affine, "scale", joint_scale)
+    command = torch.tensor([0.0, 0.3, 0.0], device=action.device)
+
+    action.process_actions(command)
+    action.apply_actions()
+
+    controller = action._asset.joint_interface.controllers["slew_hinge_joint"]
+    assert controller.command_mode == CommandMode.VELOCITY
+    # Changing interface units must not change the native actuator speed.
+    assert controller.compute() == pytest.approx(command[1].item() * joint.control_sign)
+
+
 def test_boom_tip_position_action_converts_cylindrical_target_and_directly_targets_theta(
     panda_action_env: ManagerBasedEnv,
     monkeypatch: pytest.MonkeyPatch,
