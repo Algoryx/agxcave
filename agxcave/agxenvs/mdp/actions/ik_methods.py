@@ -210,10 +210,7 @@ def _compute_pose_error_b(
     target_pose: AgxPose,
     components: tuple[TaskSpaceComponent, ...],
 ) -> np.ndarray:
-    """Return a six-component base-frame error, skipping unused orientation work."""
-    if components == ("linear",):
-        return np.array([*(target_pose[1] - current_pose[1]), 0.0, 0.0, 0.0])
-
+    """Return a six-component base-frame error."""
     current_matrix = agx.AffineMatrix4x4(*current_pose)
     target_matrix = agx.AffineMatrix4x4(*target_pose)
     pose_error = angle_axis_error(current_matrix, target_matrix)
