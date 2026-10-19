@@ -1,17 +1,20 @@
 # Releases
-0.1.25-SNAPSHOT:
-  - Remove the unused cylindrical task-space position action and config; keep cylindrical boom-tip commands and move reference geometry into the boom-tip base.
-  - Simplify boom-tip initialization and reference-frame reads; share pose-error calculation between differential and hybrid position IK, skipping orientation work for translation-only commands.
-  - Correct boom-tip reference transforms by composing each constraint attachment with its owning body's world transform.
-  - Exclude affine position offsets when converting task-space IK joint velocities, including zero commands and IK failure fallback.
-  - Fix boom-tip radial control after slewing by deriving radial directions from forward kinematics on every physics step; remove reference-frame calibration and use FK for boom-tip position targets.
-  - Add typed `ConfigBase` helpers for copying, replacement, dictionary conversion, and validation. Copies and replacements preserve their concrete subclass type for Pyright. Migrate maintained config hierarchies while preserving the runtime helper API for existing decorator-only configs and running required-field checks before custom validation.
+0.1.26-SNAPSHOT:
+  - Breaking change: Use command line interface `agxcave play lerobot` instead of running `play_lerobot.py`.
+  - Clear retained actuator motor lock references during articulation resets, and restore configured zero-speed locking for implicit and mimic controllers.
+
+0.1.25 (2026-10-09):
+  - Add Locomotion task for Unitree H1, including pretrained policy for play.
   - Add optional repeating diffuse textures to rigid terrain and enable the AGX grid texture for H1 locomotion.
   - Fix blank SB3 playback windows after headless training by enabling rendering before creating the environment and viewer camera.
   - Add `--headless` and `--render-interval` to `agxcave play sb3` for evaluation without graphics or with offscreen rendering and video capture. Finalize video capture before closing the environment to avoid a shutdown crash.
+  - Update WARA scene to reflect real setup
+    - Refactor Schunk EGU-60 gripper asset to more easily swap fingers and add a WARA finger variant
+    - Attach WARA wrist camera on mount comprised only of visuals and keep only one fixed camera placed above the table looking down
+    - Replace the table and rack with updated models and add screens partially surrounding the scene
+    - Swapped model and modified positions of the boxes on the table to match the real scene
   - Migrate OpenPLX articulated-asset signal I/O to `PyControlInterface` and remove legacy signal queues.
-  - Add `ignore_rotation` to differential IK configurations, allowing position and velocity task-space actions to solve translational constraints only.
-  - Add a task-space-controlled Komatsu Forwarder log-grasping environment, including translation-only differential IK for the crane, coupled grapple jaws, and keyboard/joystick teleoperation mappings.
+  - Add typed `ConfigBase` helpers for copying, replacement, dictionary conversion, and validation. Copies and replacements preserve their concrete subclass type for Pyright.
 
 0.1.24 (2026-10-07):
   - Fix the Unitree G1 body-only and articulated-hand OpenPLX models to initialize their floating pelvis root deterministically.
