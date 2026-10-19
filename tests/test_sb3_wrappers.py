@@ -30,11 +30,20 @@ class FakeApplication:
     def __init__(self):
         self.closed = False
         self.render_steps = 0
+        self.listeners = []
+
+    def addListener(self, listener):
+        self.listeners.append(listener)
+
+    def render_frame(self):
+        for listener in self.listeners:
+            listener.preFrame(self)
 
     def done(self):
         return self.closed
 
     def executeOneStepWithGraphics(self, timer):
+        self.render_frame()
         self.render_steps += 1
 
 
@@ -88,6 +97,11 @@ def wrappers_module(monkeypatch):
             self.enabled = enabled
 
     agx_module = _make_module("agx", HighAccuracyTimer=HighAccuracyTimer)
+    agx_osg_module = _make_module(
+        "agxOSG",
+        ExampleApplicationListener=type("ExampleApplicationListener", (), {}),
+        ExampleApplication=FakeApplication,
+    )
 
     environment_module = _make_module(
         "agxPythonModules.utils.environment",
@@ -114,6 +128,9 @@ def wrappers_module(monkeypatch):
             pass
 
     class JoystickCommandControlCfg:
+        class CameraControlCfg:
+            pass
+
         class CommandAxisMappingCfg:
             def __init__(self, **kwargs):
                 self.__dict__.update(kwargs)
@@ -194,6 +211,7 @@ def wrappers_module(monkeypatch):
         monkeypatch.setitem(sys.modules, module_name, parent_module)
 
     monkeypatch.setitem(sys.modules, "agx", agx_module)
+    monkeypatch.setitem(sys.modules, "agxOSG", agx_osg_module)
     monkeypatch.setitem(sys.modules, "agxPythonModules.utils.environment", environment_module)
     monkeypatch.setitem(sys.modules, "agxPythonModules.utils.callbacks", callback_module)
     monkeypatch.setitem(sys.modules, "agxcave.agxenvs.sim.simulation_context", sim_context_module)
@@ -452,8 +470,9 @@ def test_joystick_play_controls_manage_episode_and_viewer_stepping(wrappers_modu
         wrapper.step(0)
 
 
-def test_joystick_play_controls_send_right_stick_and_dpad_to_orbit_camera(wrappers_module):
+def test_joystick_play_controls_send_right_stick_and_dpad_to_orbit_camera(wrappers_module, monkeypatch):
     wrappers = wrappers_module.module
+    install_clock(monkeypatch, wrappers, [10.0, 10.02, 10.04])
     env = CommandDummyEnv(wrappers_module.sim)
     camera_updates = []
     env.viewer = types.SimpleNamespace(apply_orbit_camera_delta=lambda **kwargs: camera_updates.append(kwargs))
@@ -485,15 +504,21 @@ def test_joystick_play_controls_send_right_stick_and_dpad_to_orbit_camera(wrappe
     joystick.axis_values["right-x"] = 0.5
     joystick.axis_values["right-y"] = -0.5
     joystick.hat_values["y"] = 1.0
+    wrappers_module.app.render_frame()
+    wrappers_module.app.render_frame()
     wrapper.step(0)
 
-    assert camera_updates == [
-        {
-            "yaw_delta": pytest.approx(-0.15),
-            "pitch_delta": pytest.approx(-0.15),
-            "zoom_delta": pytest.approx(0.3),
-        }
-    ]
+    assert (
+        camera_updates
+        == [
+            {
+                "yaw_delta": pytest.approx(-0.015),
+                "pitch_delta": pytest.approx(-0.015),
+                "zoom_delta": pytest.approx(0.03),
+            }
+        ]
+        * 2
+    )
     assert joystick.reserved_axes == [
         ("right-x", "Playstation 5"),
         ("right-y", "Playstation 5"),

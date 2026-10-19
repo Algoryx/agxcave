@@ -15,6 +15,7 @@ import gymnasium as gym
 from agxcave.agxenvs.sim.simulation_context import ExitException
 
 import agx
+import agxOSG
 from agxPythonModules.utils.environment import simulation, application
 from agxPythonModules.utils.callbacks import KeyboardCallback as kc
 from agxcave.agxenvs.ui.command_control_cfg import KeyboardCommandControlCfg, JoystickCommandControlCfg
@@ -385,6 +386,46 @@ class JoystickCommandControlWrapper(CommandControlWrapper):
         return lines
 
 
+class _JoystickCameraListener(agxOSG.ExampleApplicationListener):
+    """Apply joystick camera input on graphics frames, including while paused."""
+
+    def __init__(self, joystick: Joystick, viewer: Viewer, cfg: JoystickCommandControlCfg.CameraControlCfg):
+        super().__init__()
+        self._joystick = joystick
+        self._viewer = viewer
+        self._cfg = cfg
+        self._last_update = time.monotonic()
+
+    def preFrame(self, app: agxOSG.ExampleApplication) -> None:
+        now = time.monotonic()
+        elapsed = now - self._last_update
+        if elapsed < 1.0 / 60.0:
+            return
+        self._last_update = now
+        dt = min(elapsed, 0.05)
+
+        import pygame
+
+        pygame.event.pump()
+        yaw = self._joystick.read_thumbstick(self._cfg.orbit_yaw_axis)
+        pitch = self._joystick.read_thumbstick(self._cfg.orbit_pitch_axis)
+        if abs(yaw) < self._cfg.deadzone:
+            yaw = 0.0
+        if abs(pitch) < self._cfg.deadzone:
+            pitch = 0.0
+        if self._cfg.is_yaw_inverted:
+            yaw = -yaw
+        if self._cfg.is_pitch_inverted:
+            pitch = -pitch
+        zoom = self._joystick.read_hat(self._cfg.zoom_hat_axis)
+
+        self._viewer.apply_orbit_camera_delta(
+            yaw_delta=yaw * self._cfg.orbit_rate * dt,
+            pitch_delta=pitch * self._cfg.orbit_rate * dt,
+            zoom_delta=zoom * self._cfg.zoom_rate * dt,
+        )
+
+
 class JoystickPlayControlWrapper(gym.Wrapper):
     """Map reserved and viewer controls from a joystick to policy playback."""
 
@@ -393,22 +434,22 @@ class JoystickPlayControlWrapper(gym.Wrapper):
         self.cfg = cfg
         self._keyboard_listener = env
         self._joystick: Joystick = self.get_wrapper_attr("joystick")
-        self._step_dt = float(self.get_wrapper_attr("step_dt"))
         self._joystick.reserve_button(cfg.pause_button, cfg.joystick_naming_convention)
         self._joystick.reserve_button(cfg.single_step_button, cfg.joystick_naming_convention)
         self._previous_button_states = {
             cfg.pause_button: False,
             cfg.single_step_button: False,
         }
-        self._camera_control = cfg.camera_control
-        self._viewer: Viewer | None = None
-        if self._camera_control is not None:
-            self._joystick.reserve_analog(self._camera_control.orbit_yaw_axis, cfg.joystick_naming_convention)
-            self._joystick.reserve_analog(self._camera_control.orbit_pitch_axis, cfg.joystick_naming_convention)
-            self._joystick.reserve_hat(self._camera_control.zoom_hat_axis)
-            self._viewer = cast(Viewer | None, self.get_wrapper_attr("viewer"))
-            if self._viewer is None:
+        self._camera_listener: _JoystickCameraListener | None = None
+        if cfg.camera_control is not None:
+            self._joystick.reserve_analog(cfg.camera_control.orbit_yaw_axis, cfg.joystick_naming_convention)
+            self._joystick.reserve_analog(cfg.camera_control.orbit_pitch_axis, cfg.joystick_naming_convention)
+            self._joystick.reserve_hat(cfg.camera_control.zoom_hat_axis)
+            viewer = cast(Viewer | None, self.get_wrapper_attr("viewer"))
+            if viewer is None:
                 raise RuntimeError("Joystick camera control requires a configured viewer.")
+            self._camera_listener = _JoystickCameraListener(self._joystick, viewer, cfg.camera_control)
+            application().addListener(self._camera_listener)
 
     def _button_pressed(self, button) -> bool:
         is_pressed = self._joystick.read_button(button)
@@ -425,35 +466,8 @@ class JoystickPlayControlWrapper(gym.Wrapper):
             if self._joystick.is_terminate_episode_event(event):
                 self._keyboard_listener.request_reset()
 
-    def _update_camera(self) -> None:
-        if self._camera_control is None:
-            return
-        assert self._viewer is not None
-
-        import pygame
-
-        pygame.event.pump()
-        yaw = self._joystick.read_thumbstick(self._camera_control.orbit_yaw_axis)
-        pitch = self._joystick.read_thumbstick(self._camera_control.orbit_pitch_axis)
-        if abs(yaw) < self._camera_control.deadzone:
-            yaw = 0.0
-        if abs(pitch) < self._camera_control.deadzone:
-            pitch = 0.0
-        if self._camera_control.is_yaw_inverted:
-            yaw = -yaw
-        if self._camera_control.is_pitch_inverted:
-            pitch = -pitch
-        zoom = self._joystick.read_hat(self._camera_control.zoom_hat_axis)
-
-        self._viewer.apply_orbit_camera_delta(
-            yaw_delta=yaw * self._camera_control.orbit_rate * self._step_dt,
-            pitch_delta=pitch * self._camera_control.orbit_rate * self._step_dt,
-            zoom_delta=zoom * self._camera_control.zoom_rate * self._step_dt,
-        )
-
     def step(self, action):
         self._process_events()
-        self._update_camera()
         if self._button_pressed(self.cfg.pause_button):
             self._keyboard_listener.toggle_stepping()
         if self._button_pressed(self.cfg.single_step_button):

@@ -8,6 +8,8 @@ import pytest
 
 pytest.importorskip("agx", reason="AGX Dynamics bindings are required to import Viewer.")
 
+import agx
+import agxCollide
 import agxOSG
 import agxSDK
 import osg
@@ -53,14 +55,17 @@ def test_viewer_orbit_state_preserves_configured_pose_on_first_joystick_update(m
     """The first relative joystick update must start from the configured orbit pose."""
     from agxcave.agxenvs.ui import viewer as viewer_module
 
-    marker = SimpleNamespace(setEnableCollisions=lambda _enabled: None, setParentFrame=lambda _frame: None)
+    marker = SimpleNamespace(
+        setEnableCollisions=lambda _enabled: None,
+        setParentFrame=lambda _frame: None,
+        getPosition=lambda: agx.Vec3(0.0, 0.0, 0.0),
+    )
     marker_node = object()
     orbit_camera_calls = []
     joystick_camera_calls = []
 
     monkeypatch.setattr(viewer_module.agxCollide, "Geometry", lambda _shape: marker)
     monkeypatch.setattr(viewer_module.agxCollide, "Sphere", lambda _radius: object())
-    monkeypatch.setattr(viewer_module.agx, "Vec3", lambda *values: values)
     monkeypatch.setattr(viewer_module.agxOSG, "createVisual", lambda _marker, _root: marker_node)
     monkeypatch.setattr(viewer_module.agxOSG, "setAlpha", lambda _node, _alpha: None)
     monkeypatch.setattr(
@@ -80,6 +85,10 @@ def test_viewer_orbit_state_preserves_configured_pose_on_first_joystick_update(m
         agxOSG.ExampleApplication,
         SimpleNamespace(
             getViewer=lambda: object(),
+            getCameraData=lambda: SimpleNamespace(
+                eye=agx.Vec3(-3.0, 0.0, 1.0),
+                center=agx.Vec3(0.0, 0.0, 0.0),
+            ),
             setOrbitCamera=lambda *args: joystick_camera_calls.append(args),
         ),
     )
@@ -106,14 +115,58 @@ def test_viewer_orbit_camera_clamps_pitch_and_zoom():
     calls = []
     viewer._camera_mode = "orbit"
     viewer._orbit_marker_node = object()
-    viewer._orbit_heading = 0.0
-    viewer._orbit_elevation = 0.0
-    viewer._orbit_distance = 1.0
-    viewer._app = cast(agxOSG.ExampleApplication, SimpleNamespace(setOrbitCamera=lambda *args: calls.append(args)))
+    viewer._orbit_marker = cast(
+        agxCollide.Geometry,
+        SimpleNamespace(getPosition=lambda: agx.Vec3(0.0, 0.0, 0.0)),
+    )
+    viewer._app = cast(
+        agxOSG.ExampleApplication,
+        SimpleNamespace(
+            getCameraData=lambda: SimpleNamespace(
+                eye=agx.Vec3(0.0, -1.0, 0.0),
+                center=agx.Vec3(0.0, 0.0, 0.0),
+            ),
+            setOrbitCamera=lambda *args: calls.append(args),
+        ),
+    )
 
     viewer.apply_orbit_camera_delta(yaw_delta=0.0, pitch_delta=10.0, zoom_delta=10.0)
 
     assert calls == [(viewer._orbit_marker_node, 0.0, pytest.approx(math.radians(85.0)), 0.5)]
+
+
+def test_joystick_orbit_continues_from_mouse_adjusted_camera():
+    """Use the live pose relative to a moving orbit target, including mouse zoom."""
+    viewer = Viewer.__new__(Viewer)
+    calls = []
+    viewer._camera_mode = "orbit"
+    viewer._orbit_marker_node = object()
+    viewer._orbit_marker = cast(
+        agxCollide.Geometry,
+        SimpleNamespace(getPosition=lambda: agx.Vec3(10.0, 0.0, 0.0)),
+    )
+    live_camera = SimpleNamespace(
+        eye=agx.Vec3(8.0, -4.0, 4.0),
+        center=agx.Vec3(0.0, 0.0, 0.0),
+    )
+    viewer._app = cast(
+        agxOSG.ExampleApplication,
+        SimpleNamespace(
+            getCameraData=lambda: live_camera,
+            setOrbitCamera=lambda *args: calls.append(args),
+        ),
+    )
+
+    viewer.apply_orbit_camera_delta(yaw_delta=0.1, pitch_delta=0.0, zoom_delta=0.0)
+
+    assert calls == [
+        (
+            viewer._orbit_marker_node,
+            pytest.approx(math.atan2(-1.0, 2.0) + 0.1),
+            pytest.approx(math.atan2(2.0, math.sqrt(5.0))),
+            pytest.approx(6.0),
+        )
+    ]
 
 
 @pytest.mark.parametrize(
