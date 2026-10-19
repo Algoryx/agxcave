@@ -6,9 +6,9 @@ from agxcave.agxenvs.utils.configclass import MISSING, configclass
 from . import binary_joint_actions, boom_tip_actions, joint_actions, task_space_actions, vehicle_actions
 from .ik_methods_cfg import (
     BaseIKMethodCfg,
+    DifferentialIKMethodCfg,
     HybridPositionIKMethodCfg,
     HybridVelocityIKMethodCfg,
-    DifferentialIKMethodCfg,
     PositionDifferentialIKMethodCfg,
     PositionIKMethodCfg,
     VelocityDifferentialIKMethodCfg,
@@ -149,11 +149,10 @@ class TaskSpaceTwistActionCfg(TaskSpaceActionCfg):
 
 @configclass
 class BoomTipVelocityActionCfg(TaskSpaceActionCfg):
-    """Configuration for cylindrical task-space velocity actions.
+    """Command boom-tip velocity as ``[r_dot, theta_dot, z_dot]`` (m/s, rad/s, m/s).
 
-    Commands are ``[r_dot, theta_dot, z_dot]``. Radial direction follows the
-    current FK tip position; ``theta_dot`` directly drives the slew joint in
-    radians per second.
+    ``theta_dot`` drives ``swing_joint_name`` directly; IK solves radial and
+    vertical tip motion using the remaining joints.
     """
 
     class_type: type[ActionTerm] = boom_tip_actions.BoomTipVelocityAction
@@ -162,7 +161,7 @@ class BoomTipVelocityActionCfg(TaskSpaceActionCfg):
     """Joint whose selected attachment defines the cylindrical origin and vertical axis."""
     cylindrical_origin_attachment_index: Literal[0, 1] = 0
     """Index of the attachment defining the cylindrical origin and vertical axis."""
-    theta_joint_name: str = MISSING
+    swing_joint_name: str = MISSING
     """Joint driven directly by the theta velocity command."""
     method: HybridVelocityIKMethodCfg = HybridVelocityIKMethodCfg(task_space_components=("linear",))
 
@@ -175,10 +174,10 @@ class BoomTipVelocityActionCfg(TaskSpaceActionCfg):
 
 @configclass
 class BoomTipPositionActionCfg(TaskSpaceActionCfg):
-    """Configuration for cylindrical boom-tip position actions.
+    """Command boom-tip position as ``[r, theta, z]`` (m, rad, m).
 
-    Commands are ``[r, theta, z]``, where ``theta`` directly targets
-    ``theta_joint_name``. FK at that joint target determines radial direction.
+    ``theta`` targets ``swing_joint_name`` directly; IK solves tip radius and
+    height using the remaining joints.
     """
 
     class_type: type[ActionTerm] = boom_tip_actions.BoomTipPositionAction
@@ -187,7 +186,7 @@ class BoomTipPositionActionCfg(TaskSpaceActionCfg):
     """Joint whose selected attachment defines the cylindrical origin and vertical axis."""
     cylindrical_origin_attachment_index: Literal[0, 1] = 0
     """Index of the attachment defining the cylindrical origin and vertical axis."""
-    theta_joint_name: str = MISSING
+    swing_joint_name: str = MISSING
     """Joint driven directly by the theta position command."""
     method: HybridPositionIKMethodCfg = HybridPositionIKMethodCfg(task_space_components=("linear",))
 

@@ -1,9 +1,6 @@
 import numpy as np
 
-from agxcave.agxenvs.utils.configclass import ConfigBase, configclass
-from agxcave.agxenvs import ManagerBasedEnvCfg
-from agxcave.agxenvs.sim import SimulationCfg
-from agxcave.agxenvs import mdp
+from agxcave.agxenvs import ManagerBasedEnvCfg, mdp
 from agxcave.agxenvs.assets import ArticulationCfg, KinematicChainCfg, PolynomialJointMappingCfg
 from agxcave.agxenvs.assets.KomatsuForwarder.forwarder_895_cfg import (
     FORWARDER_GRAPPLE_LOG_CFG,
@@ -34,7 +31,9 @@ from agxcave.agxenvs.scene.materials.contact_material_cfg import (
     FrictionModelCfg,
 )
 from agxcave.agxenvs.scene.scene_decorator_cfg import SceneDecoratorCfg
+from agxcave.agxenvs.sim import SimulationCfg
 from agxcave.agxenvs.terrains import DeformableTerrainCfg
+from agxcave.agxenvs.utils.configclass import ConfigBase, configclass
 
 from .contact_material_cfg import LOG_TERRAIN_CFG
 
@@ -245,7 +244,7 @@ class LogGraspingCylindricalTaskSpaceEnvCfg(LogGraspingTaskSpaceEnvCfg):
             chain_name="crane_tip",
             cylindrical_origin_joint_name="slew_hinge_joint",
             cylindrical_origin_attachment_index=1,
-            theta_joint_name="slew_hinge_joint",
+            swing_joint_name="slew_hinge_joint",
             action_bounds=(-1, 1),
             scale=(1, 1, 1),
         )

@@ -35,10 +35,10 @@ class BoomTipActionBase[TargetT](TaskSpaceAction[TargetT]):
             ) from error
         self._cylindrical_origin_constraint = origin_joint.constraints.main
         try:
-            self._theta_joint_index = self.joint_names.index(self.cfg.theta_joint_name)
+            self._theta_joint_index = self.joint_names.index(self.cfg.swing_joint_name)
         except ValueError as error:
             raise ValueError(
-                f"theta joint {self.cfg.theta_joint_name!r} is not controlled by chain {self.cfg.chain_name!r}."
+                f"theta joint {self.cfg.swing_joint_name!r} is not controlled by chain {self.cfg.chain_name!r}."
             ) from error
 
     def _cylindrical_frame_b(self) -> agx.AffineMatrix4x4:
@@ -66,7 +66,7 @@ class BoomTipActionBase[TargetT](TaskSpaceAction[TargetT]):
 class BoomTipVelocityAction(BoomTipActionBase[HybridTarget[agx_math.AgxTwist]]):
     """Command end-effector velocity as ``[r_dot, theta_dot, z_dot]``.
 
-    ``theta_dot`` directly commands ``theta_joint_name``. Radial and vertical
+    ``theta_dot`` directly commands ``swing_joint_name``. Radial and vertical
     velocity are solved with the theta joint removed from the Jacobian.
     """
 
@@ -109,7 +109,7 @@ class BoomTipVelocityAction(BoomTipActionBase[HybridTarget[agx_math.AgxTwist]]):
 class BoomTipPositionAction(BoomTipActionBase[HybridTarget[agx_math.AgxPose]]):
     """Control the boom tip with ``[r, theta, z]`` position commands.
 
-    ``theta`` directly targets ``theta_joint_name``. FK at that joint target
+    ``theta`` directly targets ``swing_joint_name``. FK at that joint target
     determines the radial direction. Radial and vertical position are solved
     with the theta joint removed from the Jacobian.
     """

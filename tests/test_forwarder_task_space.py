@@ -51,7 +51,7 @@ def test_cylindrical_task_space_env_uses_cylindrical_velocity_action():
     assert action_cfg.chain_name == "crane_tip"
     assert action_cfg.cylindrical_origin_joint_name == "slew_hinge_joint"
     assert action_cfg.cylindrical_origin_attachment_index == 1
-    assert action_cfg.theta_joint_name == "slew_hinge_joint"
+    assert action_cfg.swing_joint_name == "slew_hinge_joint"
     assert action_cfg.method.task_space_components == ("linear",)
 
 
@@ -132,7 +132,7 @@ def test_forwarder_boom_tip_radial_velocity_after_slewing(forwarder_task_env, mo
             chain_name="crane_tip",
             cylindrical_origin_joint_name="slew_hinge_joint",
             cylindrical_origin_attachment_index=1,
-            theta_joint_name="slew_hinge_joint",
+            swing_joint_name="slew_hinge_joint",
         ),
         env,
     )
@@ -166,7 +166,7 @@ def test_forwarder_cylindrical_reference_matches_fk_slew_axis(forwarder_task_env
             chain_name="crane_tip",
             cylindrical_origin_joint_name="slew_hinge_joint",
             cylindrical_origin_attachment_index=attachment_index,
-            theta_joint_name="slew_hinge_joint",
+            swing_joint_name="slew_hinge_joint",
         ),
         forwarder_task_env,
     )
@@ -191,7 +191,7 @@ def test_forwarder_boom_tip_position_targets_converge(forwarder_task_env):
             chain_name="crane_tip",
             cylindrical_origin_joint_name="slew_hinge_joint",
             cylindrical_origin_attachment_index=1,
-            theta_joint_name="slew_hinge_joint",
+            swing_joint_name="slew_hinge_joint",
             use_relative_targets=True,
         ),
         forwarder_task_env,
