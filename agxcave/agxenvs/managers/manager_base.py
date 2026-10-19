@@ -8,7 +8,6 @@ import inspect
 from abc import ABC, abstractmethod
 from typing import TYPE_CHECKING, Any
 from collections.abc import Sequence
-import torch
 
 from agxcave.agxenvs.utils.string import string_to_callable, resolve_matching_names
 from .manager_term_cfg import ManagerTermBaseCfg
