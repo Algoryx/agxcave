@@ -27,23 +27,16 @@ class BoomTipActionBase[TargetT](TaskSpaceAction[TargetT]):
     def _initialize_action(self) -> None:
         super()._initialize_action()
         try:
-            origin_joint = self._asset.joint_interface.joints[self.cfg.cylindrical_origin_joint_name]
-        except KeyError as error:
-            raise ValueError(
-                f"Cylindrical origin joint {self.cfg.cylindrical_origin_joint_name!r} was not found on asset "
-                f"{self.cfg.asset_name!r}."
-            ) from error
-        self._cylindrical_origin_constraint = origin_joint.constraints.main
-        try:
             self._theta_joint_index = self.joint_names.index(self.cfg.swing_joint_name)
         except ValueError as error:
             raise ValueError(
-                f"theta joint {self.cfg.swing_joint_name!r} is not controlled by chain {self.cfg.chain_name!r}."
+                f"Swing joint {self.cfg.swing_joint_name!r} is not controlled by chain {self.cfg.chain_name!r}."
             ) from error
+        self._swing_constraint = self._joints[self.cfg.swing_joint_name].constraints.main
 
     def _cylindrical_frame_b(self) -> agx.AffineMatrix4x4:
         """Return the joint attachment transform in the chain base frame."""
-        constraint = self._cylindrical_origin_constraint
+        constraint = self._swing_constraint
         attachment_transform = constraint.getAttachment(0).getFrame().getMatrix()
         body = constraint.getBodyAt(0)
         # Constraint attachment frames are relative to their owning body.

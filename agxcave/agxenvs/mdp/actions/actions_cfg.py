@@ -157,10 +157,8 @@ class BoomTipVelocityActionCfg(TaskSpaceActionCfg):
 
     class_type: type[ActionTerm] = boom_tip_actions.BoomTipVelocityAction
     command_type = "cylindrical_velocity"
-    cylindrical_origin_joint_name: str = MISSING
-    """Joint whose second attachment defines the cylindrical origin and vertical axis."""
     swing_joint_name: str = MISSING
-    """Joint driven directly by the theta velocity command."""
+    """Swing joint defining the cylindrical reference and commanded theta velocity."""
     method: HybridVelocityIKMethodCfg = HybridVelocityIKMethodCfg(task_space_components=("linear",))
 
     def __post_init__(self) -> None:
@@ -180,10 +178,8 @@ class BoomTipPositionActionCfg(TaskSpaceActionCfg):
 
     class_type: type[ActionTerm] = boom_tip_actions.BoomTipPositionAction
     command_type = "cylindrical_position"
-    cylindrical_origin_joint_name: str = MISSING
-    """Joint whose attachment defines the cylindrical origin and vertical axis."""
     swing_joint_name: str = MISSING
-    """Joint driven directly by the theta position command."""
+    """Swing joint defining the cylindrical reference and commanded theta position."""
     method: HybridPositionIKMethodCfg = HybridPositionIKMethodCfg(task_space_components=("linear",))
 
     def __post_init__(self) -> None:

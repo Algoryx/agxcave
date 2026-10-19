@@ -49,7 +49,6 @@ def test_cylindrical_task_space_env_uses_cylindrical_velocity_action():
     action_cfg = cfg.actions.task_space_actions
     assert action_cfg.class_type is BoomTipVelocityAction
     assert action_cfg.chain_name == "crane_tip"
-    assert action_cfg.cylindrical_origin_joint_name == "slew_hinge_joint"
     assert action_cfg.swing_joint_name == "slew_hinge_joint"
     assert action_cfg.method.task_space_components == ("linear",)
 
@@ -129,7 +128,6 @@ def test_forwarder_boom_tip_radial_velocity_after_slewing(forwarder_task_env, mo
         BoomTipVelocityActionCfg(
             asset_name="robot",
             chain_name="crane_tip",
-            cylindrical_origin_joint_name="slew_hinge_joint",
             swing_joint_name="slew_hinge_joint",
         ),
         env,
@@ -162,7 +160,6 @@ def test_forwarder_cylindrical_reference_matches_fk_slew_axis(forwarder_task_env
         BoomTipVelocityActionCfg(
             asset_name="robot",
             chain_name="crane_tip",
-            cylindrical_origin_joint_name="slew_hinge_joint",
             swing_joint_name="slew_hinge_joint",
         ),
         forwarder_task_env,
@@ -187,7 +184,6 @@ def test_forwarder_boom_tip_position_targets_converge(forwarder_task_env):
         BoomTipPositionActionCfg(
             asset_name="robot",
             chain_name="crane_tip",
-            cylindrical_origin_joint_name="slew_hinge_joint",
             swing_joint_name="slew_hinge_joint",
             use_relative_targets=True,
         ),

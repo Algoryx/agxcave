@@ -46,9 +46,15 @@ that a slew joint coordinate equals geometric azimuth.
     attachment internally. Keep geometry
     coverage for rotated/translated owning bodies, world attachments, and
     different slew coordinates.
+15. Completed: remove the separate origin-joint field. Resolve both the direct
+    theta command and cylindrical reference from swing_joint_name, validating
+    it once against the controlled chain.
 
 ## Verification
 
+- After consolidating the reference joint into swing_joint_name, focused
+  boom-tip and forwarder regressions passed: 25 passed, 3 deselected. Tests
+  verify that initialization uses that same joint's constraint for the frame.
 - With the user's index-0 implementation, the attachment-independent reference
   regressions passed: 5 passed, 23 deselected.
 - After removing the attachment-index option, focused boom-tip and forwarder
