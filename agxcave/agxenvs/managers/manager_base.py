@@ -8,7 +8,6 @@ import inspect
 from abc import ABC, abstractmethod
 from typing import TYPE_CHECKING, Any
 from collections.abc import Sequence
-import torch
 
 from agxcave.agxenvs.utils.string import string_to_callable, resolve_matching_names
 from .manager_term_cfg import ManagerTermBaseCfg
@@ -26,12 +25,12 @@ class ManagerTermBase(ABC):
 
     # convenience -----------------------------------------------------------
     @property
-    def device(self) -> torch.device:
+    def device(self) -> str:
         return "cpu"
         # return getattr(self._env, "device", torch.device("cpu"))
 
     # lifecycle -------------------------------------------------------------
-    def reset(self) -> None:
+    def reset(self) -> dict[str, float] | None:
         """Per-episode reset (override iff the term is stateful)."""
         return
 

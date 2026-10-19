@@ -1,3 +1,7 @@
+from typing import cast
+
+import agx
+
 from agxcave.agxenvs.relaxation_cfg import RelaxedBodyCfg
 from agxcave.agxenvs.relaxation import velocity_status_for_bodies
 
@@ -36,7 +40,7 @@ def test_velocity_status_for_bodies_reports_threshold_failures():
             RelaxedBodyCfg(body="base", max_linear_velocity=0.05, max_angular_velocity=0.05),
             RelaxedBodyCfg(body="tool", max_linear_velocity=0.05, max_angular_velocity=0.05),
         ),
-        bodies=(bodies["base"], bodies["tool"]),  # type: ignore[arg-type]
+        bodies=cast(tuple[agx.RigidBody, ...], (bodies["base"], bodies["tool"])),
     )
 
     assert status.relaxed is False

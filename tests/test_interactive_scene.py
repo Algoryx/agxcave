@@ -357,8 +357,8 @@ def test_interactive_scene_post_reset_relaxation_raises_when_status_not_implemen
         def _create_visual(self):
             pass
 
-        def get_material(self, ref=None):  # type: ignore[override]
-            pass
+        def get_material(self, name: str):
+            raise NotImplementedError
 
         def reset(self):
             pass
