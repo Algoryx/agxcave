@@ -2044,7 +2044,7 @@ def test_cylindrical_mapping_handles_position_and_velocity(panda_action_env, mon
     action_cfg = cfg_type(
         asset_name="robot",
         chain_name="arm",
-        swing_joint_name="panda_joint3",
+        slew_joint_name="panda_joint3",
         scale=scale,
         use_relative_targets=command == "relative_position",
     )

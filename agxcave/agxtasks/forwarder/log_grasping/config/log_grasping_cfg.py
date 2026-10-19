@@ -242,7 +242,7 @@ class LogGraspingCylindricalTaskSpaceEnvCfg(LogGraspingTaskSpaceEnvCfg):
         self.actions.task_space_actions = BoomTipVelocityActionCfg(
             asset_name="robot",
             chain_name="crane_tip",
-            swing_joint_name="slew_hinge_joint",
+            slew_joint_name="slew_hinge_joint",
             action_bounds=(-1, 1),
             scale=(1, 1, 1),
         )

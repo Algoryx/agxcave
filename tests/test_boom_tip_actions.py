@@ -19,11 +19,11 @@ from agxcave.agxenvs.utils import agx_math
 
 
 @pytest.mark.parametrize("position", [agx.Vec3(-3.0, 4.0, -2.0), agx.Vec3(0.0, 0.0, 1.0)])
-def test_boom_tip_current_cylindrical_position_uses_reference_frame_and_swing_joint(
+def test_boom_tip_current_cylindrical_position_uses_reference_frame_and_slew_joint(
     panda_action_env, monkeypatch, position
 ):
     action = BoomTipPositionAction(
-        BoomTipPositionActionCfg(asset_name="robot", chain_name="arm", swing_joint_name="panda_joint3"),
+        BoomTipPositionActionCfg(asset_name="robot", chain_name="arm", slew_joint_name="panda_joint3"),
         panda_action_env,
     )
     reference = agx.AffineMatrix4x4(agx.Quat(0.7, agx.Vec3.Y_AXIS()), agx.Vec3(1.0, -2.0, 3.0))
@@ -58,7 +58,7 @@ def test_boom_tip_position_action_converts_absolute_and_relative_targets(
         BoomTipPositionActionCfg(
             asset_name="robot",
             chain_name="arm",
-            swing_joint_name="panda_joint1",
+            slew_joint_name="panda_joint1",
             scale=1.0,
             use_relative_targets=use_relative_targets,
         ),
@@ -89,7 +89,7 @@ def test_boom_tip_reference_includes_attachment_body_transform(panda_action_env,
         BoomTipPositionActionCfg(
             asset_name="robot",
             chain_name="arm",
-            swing_joint_name="panda_joint1",
+            slew_joint_name="panda_joint1",
         ),
         panda_action_env,
     )
@@ -110,7 +110,7 @@ def test_boom_tip_reference_includes_attachment_body_transform(panda_action_env,
         for body in bodies
     ]
     hinge = agx.Hinge(bodies[0], frames[0], bodies[1], frames[1])
-    monkeypatch.setattr(action, "_swing_constraint", hinge)
+    monkeypatch.setattr(action, "_slew_constraint", hinge)
     vector = agx.Vec3(0.2, -0.4, 0.7)
     for displacement in (agx.Vec3(), agx.Vec3(0.5, -1.0, 2.0)):
         if bodies[1] is not None:
@@ -151,11 +151,11 @@ def test_boom_tip_action_initializes_target_once_with_resolved_theta_joint(
         cfg_type(
             asset_name="robot",
             chain_name=chain,
-            swing_joint_name=theta_joint,
+            slew_joint_name=theta_joint,
         ),
         action_env,
     )
-    assert action._swing_constraint == action._asset.joint_interface.joints[theta_joint].constraints.main
+    assert action._slew_constraint == action._asset.joint_interface.joints[theta_joint].constraints.main
     theta_index = action.joint_names.index(theta_joint)
     expected_theta = 0.0 if cfg_type is BoomTipVelocityActionCfg else action._get_current_q()[theta_index]
     assert theta_index != 0
@@ -174,7 +174,7 @@ def test_boom_tip_velocity_action_converts_target_to_cartesian_velocity(
         BoomTipVelocityActionCfg(
             asset_name="robot",
             chain_name="crane_tip",
-            swing_joint_name="slew_hinge_joint",
+            slew_joint_name="slew_hinge_joint",
             scale=1.0,
         ),
         forwarder_action_env,
@@ -203,7 +203,7 @@ def test_boom_tip_velocity_action_follows_tip_pose_on_every_physics_step(
         BoomTipVelocityActionCfg(
             asset_name="robot",
             chain_name="crane_tip",
-            swing_joint_name="slew_hinge_joint",
+            slew_joint_name="slew_hinge_joint",
             scale=1.0,
         ),
         forwarder_action_env,
@@ -236,7 +236,7 @@ def test_boom_tip_velocity_action_commands_only_theta_joint_for_pure_theta_comma
         BoomTipVelocityActionCfg(
             asset_name="robot",
             chain_name="crane_tip",
-            swing_joint_name="slew_hinge_joint",
+            slew_joint_name="slew_hinge_joint",
             scale=1.0,
         ),
         forwarder_action_env,
@@ -280,7 +280,7 @@ def test_boom_tip_velocity_action_preserves_slew_speed_with_affine_scaling(
         BoomTipVelocityActionCfg(
             asset_name="robot",
             chain_name="crane_tip",
-            swing_joint_name="slew_hinge_joint",
+            slew_joint_name="slew_hinge_joint",
         ),
         forwarder_action_env,
     )
@@ -305,7 +305,7 @@ def test_boom_tip_position_action_converts_cylindrical_target_and_directly_targe
         BoomTipPositionActionCfg(
             asset_name="robot",
             chain_name="arm",
-            swing_joint_name="panda_joint1",
+            slew_joint_name="panda_joint1",
             scale=1.0,
         ),
         panda_action_env,
@@ -338,7 +338,7 @@ def test_boom_tip_position_action_uses_fk_slew_sign_and_offset(
         BoomTipPositionActionCfg(
             asset_name="robot",
             chain_name="arm",
-            swing_joint_name="panda_joint1",
+            slew_joint_name="panda_joint1",
             scale=1.0,
         ),
         panda_action_env,
@@ -384,7 +384,7 @@ def test_relative_boom_tip_position_action_keeps_current_tip_position_for_a_zero
         BoomTipPositionActionCfg(
             asset_name="robot",
             chain_name="arm",
-            swing_joint_name="panda_joint1",
+            slew_joint_name="panda_joint1",
             scale=1.0,
             use_relative_targets=True,
         ),
@@ -412,7 +412,7 @@ def test_boom_tip_position_action_sends_controlled_joint_position_targets(
         BoomTipPositionActionCfg(
             asset_name="robot",
             chain_name="arm",
-            swing_joint_name="panda_joint1",
+            slew_joint_name="panda_joint1",
             scale=1.0,
         ),
         panda_action_env,
@@ -443,7 +443,7 @@ def test_boom_tip_velocity_action_ignores_affine_position_offsets(
     cfg = BoomTipVelocityActionCfg(
         asset_name="robot",
         chain_name="crane_tip",
-        swing_joint_name="slew_hinge_joint",
+        slew_joint_name="slew_hinge_joint",
     )
     action = BoomTipVelocityAction(cfg, forwarder_action_env)
     targets: list[dict[str, float]] = []
@@ -469,7 +469,7 @@ def test_forwarder_boom_tip_radial_velocity_after_slewing(forwarder_action_env, 
         BoomTipVelocityActionCfg(
             asset_name="robot",
             chain_name="crane_tip",
-            swing_joint_name="slew_hinge_joint",
+            slew_joint_name="slew_hinge_joint",
         ),
         env,
     )
@@ -501,7 +501,7 @@ def test_forwarder_cylindrical_reference_matches_fk_slew_axis(forwarder_action_e
         BoomTipVelocityActionCfg(
             asset_name="robot",
             chain_name="crane_tip",
-            swing_joint_name="slew_hinge_joint",
+            slew_joint_name="slew_hinge_joint",
         ),
         forwarder_action_env,
     )
@@ -530,7 +530,7 @@ def test_forwarder_boom_tip_position_ik_converges(forwarder_action_env, command)
         BoomTipPositionActionCfg(
             asset_name="robot",
             chain_name="crane_tip",
-            swing_joint_name="slew_hinge_joint",
+            slew_joint_name="slew_hinge_joint",
             use_relative_targets=True,
             scale=1.0,
         ),

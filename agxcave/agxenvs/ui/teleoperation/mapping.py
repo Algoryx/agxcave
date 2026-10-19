@@ -140,7 +140,7 @@ class CylindricalActionMapping(ActionMapping):
     """Map scalar inputs to cylindrical position offsets or velocities.
 
     For absolute position actions, add the measured cylindrical position in
-    unscaled action units. Theta is the swing joint coordinate.
+    unscaled action units. Theta is the slew joint coordinate.
     """
 
     cfg: CylindricalActionMappingCfg

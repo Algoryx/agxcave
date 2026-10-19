@@ -148,17 +148,36 @@ class TaskSpaceTwistActionCfg(TaskSpaceActionCfg):
 
 
 @configclass
+class BoomTipPositionActionCfg(TaskSpaceActionCfg):
+    """Command boom-tip position as ``[r, theta, z]`` (m, rad, m).
+
+    ``theta`` targets ``slew_joint_name`` directly; IK solves tip radius and
+    height using the remaining joints.
+    """
+
+    class_type: type[ActionTerm] = boom_tip_actions.BoomTipPositionAction
+    command_type = "cylindrical_position"
+    slew_joint_name: str = MISSING
+    """Name of the base slew joint that defines the cylindrical reference and commanded theta position."""
+    method: HybridPositionIKMethodCfg = HybridPositionIKMethodCfg(task_space_components=("linear",))
+
+    def __post_init__(self) -> None:
+        if self.method.task_space_components != ("linear",):
+            raise NotImplementedError("BoomTipPositionActionCfg supports only task_space_components=('linear',).")
+
+
+@configclass
 class BoomTipVelocityActionCfg(TaskSpaceActionCfg):
     """Command boom-tip velocity as ``[r_dot, theta_dot, z_dot]`` (m/s, rad/s, m/s).
 
-    ``theta_dot`` drives ``swing_joint_name`` directly; IK solves radial and
+    ``theta_dot`` drives ``slew_joint_name`` directly; IK solves radial and
     vertical tip motion using the remaining joints.
     """
 
     class_type: type[ActionTerm] = boom_tip_actions.BoomTipVelocityAction
     command_type = "cylindrical_velocity"
-    swing_joint_name: str = MISSING
-    """Swing joint defining the cylindrical reference and commanded theta velocity."""
+    slew_joint_name: str = MISSING
+    """Name of the base slew joint that defines the cylindrical reference and commanded theta velocity."""
     method: HybridVelocityIKMethodCfg = HybridVelocityIKMethodCfg(task_space_components=("linear",))
 
     def __post_init__(self) -> None:
@@ -166,22 +185,3 @@ class BoomTipVelocityActionCfg(TaskSpaceActionCfg):
             raise NotImplementedError("relative_targets is not supported for BoomTipVelocityActionCfg.")
         if self.method.task_space_components != ("linear",):
             raise NotImplementedError("BoomTipVelocityActionCfg supports only task_space_components=('linear',).")
-
-
-@configclass
-class BoomTipPositionActionCfg(TaskSpaceActionCfg):
-    """Command boom-tip position as ``[r, theta, z]`` (m, rad, m).
-
-    ``theta`` targets ``swing_joint_name`` directly; IK solves tip radius and
-    height using the remaining joints.
-    """
-
-    class_type: type[ActionTerm] = boom_tip_actions.BoomTipPositionAction
-    command_type = "cylindrical_position"
-    swing_joint_name: str = MISSING
-    """Swing joint defining the cylindrical reference and commanded theta position."""
-    method: HybridPositionIKMethodCfg = HybridPositionIKMethodCfg(task_space_components=("linear",))
-
-    def __post_init__(self) -> None:
-        if self.method.task_space_components != ("linear",):
-            raise NotImplementedError("BoomTipPositionActionCfg supports only task_space_components=('linear',).")

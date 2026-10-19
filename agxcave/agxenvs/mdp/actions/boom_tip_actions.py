@@ -19,7 +19,7 @@ class BoomTipActionBase[TargetT](TaskSpaceAction[TargetT]):
     """Common setup for boom-tip actions with a directly commanded theta joint.
 
     The joint attachment defines the origin and vertical axis. Radial
-    directions come from FK, without assuming a slew sign or azimuth offset.
+    directions come from FK, without assuming a slew sign or offset.
     """
 
     cfg: actions_cfg.BoomTipPositionActionCfg | actions_cfg.BoomTipVelocityActionCfg
@@ -27,16 +27,16 @@ class BoomTipActionBase[TargetT](TaskSpaceAction[TargetT]):
     def _initialize_action(self) -> None:
         super()._initialize_action()
         try:
-            self._theta_joint_index = self.joint_names.index(self.cfg.swing_joint_name)
+            self._theta_joint_index = self.joint_names.index(self.cfg.slew_joint_name)
         except ValueError as error:
             raise ValueError(
-                f"Swing joint {self.cfg.swing_joint_name!r} is not controlled by chain {self.cfg.chain_name!r}."
+                f"Slew joint {self.cfg.slew_joint_name!r} is not controlled by chain {self.cfg.chain_name!r}."
             ) from error
-        self._swing_constraint = self._joints[self.cfg.swing_joint_name].constraints.main
+        self._slew_constraint = self._joints[self.cfg.slew_joint_name].constraints.main
 
     def _cylindrical_frame_b(self) -> agx.AffineMatrix4x4:
         """Return the joint attachment transform in the chain base frame."""
-        constraint = self._swing_constraint
+        constraint = self._slew_constraint
         attachment_transform = constraint.getAttachment(0).getFrame().getMatrix()
         body = constraint.getBodyAt(0)
         # Constraint attachment frames are relative to their owning body.
@@ -58,7 +58,7 @@ class BoomTipActionBase[TargetT](TaskSpaceAction[TargetT]):
 class BoomTipPositionAction(BoomTipActionBase[HybridTarget[agx_math.AgxPose]]):
     """Control the boom tip with ``[r, theta, z]`` position commands.
 
-    ``theta`` directly targets ``swing_joint_name``. FK at that joint target
+    ``theta`` directly targets ``slew_joint_name``. FK at that joint target
     determines the radial direction. Radial and vertical position are solved
     with the theta joint removed from the Jacobian.
     """
@@ -68,7 +68,7 @@ class BoomTipPositionAction(BoomTipActionBase[HybridTarget[agx_math.AgxPose]]):
 
     @property
     def current_cylindrical_position(self) -> agx.Vec3:
-        """Measured ``[r, theta, z]`` in command units, with theta from the swing joint."""
+        """Measured ``[r, theta, z]`` in command units, with theta from the slew joint."""
         q = self._get_current_q()
         _, position_b = self._chain.compute_FK_b(q=q)
         position = self._cylindrical_frame_b().inverse().transformPoint(position_b)
@@ -123,7 +123,7 @@ class BoomTipPositionAction(BoomTipActionBase[HybridTarget[agx_math.AgxPose]]):
 class BoomTipVelocityAction(BoomTipActionBase[HybridTarget[agx_math.AgxTwist]]):
     """Command end-effector velocity as ``[r_dot, theta_dot, z_dot]``.
 
-    ``theta_dot`` directly commands ``swing_joint_name``. Radial and vertical
+    ``theta_dot`` directly commands ``slew_joint_name``. Radial and vertical
     velocity are solved with the theta joint removed from the Jacobian.
     """
 
