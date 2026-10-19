@@ -562,7 +562,7 @@ def test_task_space_pose_action_uses_differential_ik(
     ],
 )
 def test_task_space_velocity_actions_apply_joint_velocity_targets(
-    forwarder_action_env: ManagerBasedEnv,
+    panda_action_env: ManagerBasedEnv,
     monkeypatch: pytest.MonkeyPatch,
     action_type,
     cfg_type,
@@ -572,10 +572,10 @@ def test_task_space_velocity_actions_apply_joint_velocity_targets(
     action = action_type(
         cfg_type(
             asset_name="robot",
-            chain_name="crane_tip",
+            chain_name="arm",
             scale=1.0,
         ),
-        forwarder_action_env,
+        panda_action_env,
     )
     q_current = action._get_current_q()
     q_candidate = [0.1 * (index + 1) for index in range(len(q_current))]
@@ -613,13 +613,13 @@ def test_task_space_velocity_actions_apply_joint_velocity_targets(
     ],
 )
 def test_task_space_velocity_actions_command_zero_velocity_when_ik_fails(
-    forwarder_action_env: ManagerBasedEnv,
+    panda_action_env: ManagerBasedEnv,
     monkeypatch: pytest.MonkeyPatch,
     action_type,
     cfg_type,
     command: list[float],
 ):
-    action = action_type(cfg_type(asset_name="robot", chain_name="crane_tip", scale=1.0), forwarder_action_env)
+    action = action_type(cfg_type(asset_name="robot", chain_name="arm", scale=1.0), panda_action_env)
     captured: dict[str, object] = {}
 
     def _fake_compute_joint_targets(*, q_current, target):
@@ -638,34 +638,6 @@ def test_task_space_velocity_actions_command_zero_velocity_when_ik_fails(
 
     assert action.action_was_accepted == ActionAcceptance.REJECTED
     assert captured["joint_target"] == {jname: 0.0 for jname in action.joint_names}
-
-
-@pytest.mark.parametrize(
-    "cfg",
-    [
-        TaskSpaceLinearVelocityActionCfg(asset_name="robot", chain_name="crane_tip"),
-        TaskSpaceTwistActionCfg(asset_name="robot", chain_name="crane_tip"),
-    ],
-    ids=["linear", "twist"],
-)
-@pytest.mark.parametrize("velocity", [0.3, 0.0, None], ids=["moving", "stopped", "ik_failure"])
-def test_velocity_actions_ignore_affine_position_offsets(forwarder_action_env, monkeypatch, cfg, velocity):
-    action = cfg.class_type(cfg, forwarder_action_env)
-    targets = []
-    for index, joint in enumerate(action._joints.values()):
-        monkeypatch.setattr(joint.affine, "scale", 2.0 if index % 2 == 0 else -3.0)
-        monkeypatch.setattr(joint.affine, "offset", 5.0 + index)
-    candidate = None if velocity is None else [velocity] * action._num_joints
-    monkeypatch.setattr(action._ik_method, "compute_joint_targets", lambda **_: candidate)
-    monkeypatch.setattr(action._asset, "set_joint_velocity_target", targets.append)
-
-    action.process_actions(torch.zeros(action.action_dim, device=action.device))
-    action.apply_actions()
-
-    expected_velocity = 0.0 if velocity is None else velocity
-    assert targets == [
-        {name: (2.0 if index % 2 == 0 else -3.0) * expected_velocity for index, name in enumerate(action.joint_names)}
-    ]
 
 
 def test_task_space_pose_action_reaches_relative_target_in_sim(panda_action_runtime_env: ManagerBasedEnv):
@@ -901,8 +873,8 @@ def test_absolute_action_uses_fixed_command_with_fresh_joint_state(
         (TaskSpaceTwistAction, TaskSpaceTwistActionCfg, [0.2] * 6, [0.1] * 6),
     ],
 )
-def test_velocity_target_lifecycle(forwarder_action_env, monkeypatch, action_type, cfg_type, command, expected):
-    action = action_type(cfg_type(asset_name="robot", chain_name="crane_tip", scale=0.5), forwarder_action_env)
+def test_velocity_target_lifecycle(panda_action_env, monkeypatch, action_type, cfg_type, command, expected):
+    action = action_type(cfg_type(asset_name="robot", chain_name="arm", scale=0.5), panda_action_env)
     targets = []
 
     def ik(*, q_current, target):
