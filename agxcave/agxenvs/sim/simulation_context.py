@@ -153,14 +153,13 @@ class SimulationContext:
     def app(self):
         return self._app
 
-    def reset_time(self) -> None:
+    def reset_sim_and_capture_time(self) -> None:
         """Rewind simulation time and its video capture schedule together."""
         self.sim.setTimeStamp(0.0)
         assert self._app is not None, "An active simulation context must have an initialized AGX application."
         capture = self._app.getVideoServerCapture()
         if capture is not None and capture.getEnableSyncWithSimulation():
-            # Otherwise capture waits for the previous episode's timestamp.
-            # Keep the encoder and frame numbering running across resets.
+            # Capture must not wait for the previous episode's timestamp; it should resume immediately.
             capture.resetTime()
 
     def step(self, render: bool = False):

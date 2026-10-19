@@ -64,12 +64,12 @@ def test_start_viewer_uses_active_scene_group(monkeypatch):
     assert root == "active-scene"
 
 
-def test_reset_time_without_graphics(sim_ctx):
+def test_reset_sim_and_capture_time_without_graphics(sim_ctx):
     assert sim_ctx.app.getVideoServerCapture() is None
     sim_ctx.step()
     assert sim_ctx.sim.getTimeStamp() > 0.0
 
-    sim_ctx.reset_time()
+    sim_ctx.reset_sim_and_capture_time()
 
     assert sim_ctx.sim.getTimeStamp() == pytest.approx(0.0)
     sim_ctx.step()

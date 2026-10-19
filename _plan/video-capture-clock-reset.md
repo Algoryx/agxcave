@@ -13,7 +13,7 @@ only its final portion.
 
 ## Implementation Steps
 
-1. Add `SimulationContext.reset_time()` to rewind the simulation clock and reset
+1. Add `SimulationContext.reset_sim_and_capture_time()` to rewind the simulation clock and reset
    the existing video capture scheduler when it uses simulation time.
 2. Route both existing clock rewinds in `InteractiveScene.post_reset_relaxation()`
    through that method: before settling and in its final cleanup.
@@ -57,7 +57,7 @@ Results on AGX 2.42.3.0:
 
 Post-merge static verification on 2026-10-19:
 
-- Retained `SimulationContext.reset_time()` at both scene clock rewinds when
+- Retained `SimulationContext.reset_sim_and_capture_time()` at both scene clock rewinds when
   resolving the merge with main.
 - Pyright 1.1.414 reports 121 errors and zero warnings on both main revision
   `b2f331fb` and the merged feature tree, using the same shared Python/AGX

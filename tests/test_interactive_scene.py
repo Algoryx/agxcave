@@ -35,7 +35,7 @@ class _RecordingSimCtx:
         self.render_calls.append(render)
         self.sim.stepForward()
 
-    def reset_time(self) -> None:
+    def reset_sim_and_capture_time(self) -> None:
         self.sim.setTimeStamp(0.0)
 
 
