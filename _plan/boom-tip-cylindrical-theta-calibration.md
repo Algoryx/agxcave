@@ -13,7 +13,8 @@ that a slew joint coordinate equals geometric azimuth.
 3. Completed: derive position-target radial direction from FK at the requested
    slew coordinate, preserving absolute and relative position commands.
 4. Completed: remove stored reference basis, lazy calibration, angle unwinding,
-   and redundant velocity initialization. Clear velocity commands on reset.
+   and redundant velocity initialization. Process each new command before
+   applying it, including after reset; no velocity-specific reset is needed.
 5. Completed: adapt existing tests and add real-forwarder FK/Jacobian regression
    coverage across slew angles.
 6. Completed: correct shared cylindrical frame conversion by composing the
@@ -97,6 +98,8 @@ that a slew joint coordinate equals geometric azimuth.
 - Fix reference geometry before considering changes to the hybrid IK solver.
 - The task-space action initialization hook runs after joint resolution and
   before initial-target construction; reset does not rerun structural setup.
+- Tests follow the environment lifecycle: reset, process a new command, then
+  apply it. Reset need not clear command buffers that will be overwritten.
 - Keep cylindrical command types for boom-tip teleoperation. The unused generic
   cylindrical action was unreleased, so no deprecation compatibility is needed.
 - Both hinge attachments describe the same cylindrical origin and normal.

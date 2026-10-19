@@ -69,10 +69,6 @@ class BoomTipVelocityAction(BoomTipActionBase[HybridTarget[agx_math.AgxTwist]]):
     def initial_target(self) -> HybridTarget[agx_math.AgxTwist]:
         return HybridTarget({self._theta_joint_index: 0.0}, (agx.Vec3(), agx.Vec3()))
 
-    def reset(self) -> None:
-        super().reset()
-        self._processed_actions.zero_()
-
     def apply_actions(self) -> None:
         q = self._get_current_q()
         radius_velocity, theta_velocity, z_velocity = self._processed_actions.tolist()

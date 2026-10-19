@@ -203,6 +203,7 @@ def test_boom_tip_velocity_action_follows_tip_pose_on_every_physics_step(
         assert tuple(linear_velocity) == pytest.approx([math.cos(1.9 - theta_joint), math.sin(1.9 - theta_joint), 0.0])
 
     action.reset()
+    action.process_actions(torch.zeros(action.action_dim, device=action.device))
     action.apply_actions()
     assert tuple(action._target.remaining_task_target[0]) == pytest.approx([0.0, 0.0, 0.0])
 
