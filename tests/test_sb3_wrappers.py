@@ -283,6 +283,22 @@ def test_keyboard_listener_wrapper_does_not_use_wall_clock(wrappers_module, monk
     assert not hasattr(wrapper, "_dt")
 
 
+def test_keyboard_listener_wrapper_can_pause_before_the_first_step(wrappers_module):
+    wrappers = wrappers_module.module
+    wrapper = wrappers.KeyBoardListenerWrapper(DummyEnv(wrappers_module.sim))
+
+    assert wrapper.reset() == (0, {})
+    wrapper.toggle_stepping()
+
+    # Paused playback must return the reset result until simulation stepping
+    # resumes, rather than returning the uninitialized ``None`` cache.
+    assert wrapper.step(0) == (0, 0, False, False, {})
+    assert wrapper.step(0) == (0, 0, False, False, {})
+
+    wrapper.toggle_stepping()
+    assert wrapper.step(0) == (1, 1.0, False, False, {})
+
+
 def test_optional_realtime_wrapper_uses_realtime_by_default(wrappers_module, monkeypatch):
     wrappers = wrappers_module.module
     install_clock(monkeypatch, wrappers, [1.0])

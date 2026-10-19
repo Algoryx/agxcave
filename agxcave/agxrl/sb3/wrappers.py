@@ -117,9 +117,12 @@ class KeyBoardListenerWrapper(gym.Wrapper):
         )
 
     def reset(self, *, seed: Optional[int] = None, options: Optional[Dict[str, Any]] = None):
-        r = super().reset(seed=seed, options=options)
+        self.prev_obs, self.prev_info = super().reset(seed=seed, options=options)
+        self.prev_reward = 0
+        self.prev_done = False
+        self.prev_truncated = False
         self.should_reset = False
-        return r
+        return self.prev_obs, self.prev_info
 
 
 class CommandControlWrapper(gym.Wrapper):
