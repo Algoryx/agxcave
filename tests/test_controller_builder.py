@@ -1,13 +1,15 @@
 import agx
 import pytest
 from openplx.Physics.Signals import (
-    AngularVelocity1DInput,
     AngleInput,
+    AngularVelocity1DInput,
     Force1DInput,
     LinearVelocity1DInput,
     Position1DInput,
     Torque1DInput,
 )
+
+from agxcave.agxenvs.assets import ArticulationCfg
 from agxcave.agxenvs.control.controller_builder import build_controllers
 from agxcave.agxenvs.control.controllers import (
     CommandMode,
@@ -15,8 +17,7 @@ from agxcave.agxenvs.control.controllers import (
     ImplicitJointControllerCfg,
     MimicJointControllerCfg,
 )
-from agxcave.agxenvs.assets import ArticulationCfg
-from agxcave.agxenvs.control.joint import AGXConstraints, Affine, Joint, JointType
+from agxcave.agxenvs.control.joint import Affine, AGXConstraints, Joint, JointType
 from agxcave.agxenvs.control.signals import Signals
 
 
@@ -256,7 +257,7 @@ def test_velocity_controller_should_clip_velocity_target_to_limit(
 
     controller.set_target(velocity=target)
 
-    assert controller.compute() == pytest.approx(expected / affine_scale)
+    assert controller.compute() == pytest.approx(joint.affine.inv_map_velocity(expected))
     assert controller.target.velocity == -expected
 
 
