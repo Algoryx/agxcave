@@ -1,13 +1,9 @@
 import argparse
-from pathlib import Path
-
-from .play_common_cli import add_common_options
-
-from ..argparse_helper import add_rcs_arg, add_realtime_arg
 import os
 import sys
 import time
 import warnings
+from pathlib import Path
 from typing import Protocol, cast
 
 import gymnasium as gym
@@ -15,27 +11,31 @@ import numpy as np
 import yaml
 from omegaconf import OmegaConf
 from stable_baselines3 import PPO
-from stable_baselines3.common.vec_env import DummyVecEnv, VecNormalize, VecEnvWrapper
+from stable_baselines3.common.vec_env import DummyVecEnv, VecEnvWrapper, VecNormalize
 
-from agxcave.agxenvs.utils.hydra_utils import hydra_task_config
+import agxcave.agxtasks  # noqa: F401 - task registration
+from agxcave.agxenvs.sim.simulation_context import ExitException
+from agxcave.agxenvs.ui.command_control_cfg import JoystickCommandControlCfg, KeyboardCommandControlCfg
 from agxcave.agxenvs.utils.dict import replace_strings_with_slices
-from agxcave.agxrl.sb3 import expected_vec_normalize_path, normalize_obs_enabled
+from agxcave.agxenvs.utils.hydra_utils import hydra_task_config
 from agxcave.agxenvs.utils.parse_cfg import load_cfg_from_registry
+from agxcave.agxrl.sb3 import expected_vec_normalize_path, normalize_obs_enabled
 from agxcave.agxrl.sb3.wrappers import (
     EpisodeStatsWrapper,
-    KeyBoardListenerWrapper,
+    JoystickCommandControlWrapper,
+    JoystickPlayControlWrapper,
     KeyboardCommandControlWrapper,
+    KeyBoardListenerWrapper,
     optional_realtime_wrapper,
 )
-from agxcave.agxenvs.sim.simulation_context import ExitException
-from agxcave.agxenvs.ui.command_control_cfg import KeyboardCommandControlCfg
-import agxcave.agxtasks  # noqa: F401 - task registration
-from ..argparse_helper import build_agx_args, realtime_from_args
+
+from ..argparse_helper import add_rcs_arg, add_realtime_arg, build_agx_args, realtime_from_args
 from ..config_path_utils import deserialize_config_path
 from ..hydra_cli_utils import (
     add_hydra_args,
     build_hydra_argv,
 )
+from .play_common_cli import add_common_options
 
 
 def configure_parser(subparsers: argparse._SubParsersAction) -> argparse.ArgumentParser:
@@ -60,7 +60,7 @@ def configure_parser(subparsers: argparse._SubParsersAction) -> argparse.Argumen
     )
     parser.add_argument(
         "--command-device",
-        choices=["keyboard"],
+        choices=["keyboard", "joystick"],
         default=None,
         help="Interactively control the task command with this device.",
     )
@@ -229,15 +229,65 @@ def _load_command_device_cfg(task_name: str) -> _CommandPlayCfg:
     return cast(_CommandPlayCfg, load_cfg_from_registry(task_name, "command_play_cfg_entry_point"))
 
 
-def _print_command_bindings(command_cfg: KeyboardCommandControlCfg) -> None:
+def _print_command_bindings(
+    command_device: str,
+    command_cfg: KeyboardCommandControlCfg | JoystickCommandControlCfg,
+) -> None:
     print("Interactive command control:")
-    for name, mapping in command_cfg.command_mappings.items():
-        print(
-            f"  {name}: +{mapping.key_positive!s} / -{mapping.key_negative!s} "
-            f"(step {mapping.increment}, range [{mapping.min_value}, {mapping.max_value}])"
-        )
-    print(f"  reset all commands: {command_cfg.reset_key!s}")
-    print("  other controls: e=pause, PageUp=single-step when paused, n=reset episode")
+    if command_device == "keyboard":
+        keyboard_command_cfg = cast(KeyboardCommandControlCfg, command_cfg)
+        for name, mapping in keyboard_command_cfg.command_mappings.items():
+            print(
+                f"  {name}: +{mapping.key_positive!s} / -{mapping.key_negative!s} "
+                f"(step {mapping.increment}, range [{mapping.min_value}, {mapping.max_value}])"
+            )
+        print(f"  reset all commands: {keyboard_command_cfg.reset_key!s}")
+    elif command_device == "joystick":
+        joystick_command_cfg = cast(JoystickCommandControlCfg, command_cfg)
+        for name, mapping in joystick_command_cfg.command_mappings.items():
+            if isinstance(mapping, JoystickCommandControlCfg.CommandAxisMappingCfg):
+                control_name = mapping.axis.get_name(joystick_command_cfg.joystick_naming_convention)
+            elif isinstance(mapping, JoystickCommandControlCfg.CommandTriggerMappingCfg):
+                positive = mapping.trigger_positive.get_name(joystick_command_cfg.joystick_naming_convention)
+                negative = mapping.trigger_negative.get_name(joystick_command_cfg.joystick_naming_convention)
+                control_name = f"{positive}/{negative}"
+            else:
+                raise TypeError(f"Unsupported joystick command mapping: {type(mapping)!r}")
+            print(f"  {name}: {control_name} (range [{mapping.min_value}, {mapping.max_value}])")
+        if joystick_command_cfg.camera_control is not None:
+            print("  camera orbit: R3")
+            print("  camera zoom: D-pad Up/Down")
+        print("  reset all commands: Cross/A")
+        print("  start new episode: Create/View")
+        print("  pause/continue: Square/X")
+        print("  step once while paused: Triangle/Y")
+        print("  close simulation: Options/Menu")
+    else:
+        print("  other controls: e=pause, PageUp=single-step when paused, n=reset episode")
+
+
+def _print_play_results(
+    command_device_enabled: bool,
+    episode_rewards: list[float],
+    episode_lengths: list[int],
+    requested_episodes: int,
+    exit_early: bool,
+) -> None:
+    """Print playback results for completed episodes only."""
+    mean_reward = np.mean(episode_rewards) if episode_rewards else 0.0
+    std_reward = np.std(episode_rewards) if episode_rewards else 0.0
+    mean_length = np.mean(episode_lengths) if episode_lengths else 0.0
+
+    print("\n" + "=" * 50)
+    print("COMMAND-DEVICE PLAY RESULTS" if command_device_enabled else "EVALUATION RESULTS")
+    print("=" * 50)
+    print(f"Episodes: {len(episode_rewards)}")
+    if exit_early:
+        print(f"Requested episodes: {requested_episodes} (stopped early)")
+    print(f"Mean reward: {mean_reward:.3f} +/- {std_reward:.3f}")
+    if episode_rewards:
+        print(f"Min/Max reward: {min(episode_rewards):.3f}/{max(episode_rewards):.3f}")
+    print(f"Mean length: {mean_length:.1f} steps")
 
 
 def _run_play(env_cfg, agent_cfg, args_cli):
@@ -263,11 +313,17 @@ def _run_play(env_cfg, agent_cfg, args_cli):
     command_cfg = None
     if args_cli.command_device is not None:
         command_device_cfg = _load_command_device_cfg(args_cli.task)
-        command_cfg = command_device_cfg.keyboard_command_control
+        config_name = f"{args_cli.command_device}_command_control"
+        try:
+            command_cfg = getattr(command_device_cfg, config_name)
+        except AttributeError as exc:
+            raise ValueError(
+                f"Task {args_cli.task!r} does not configure --command-device {args_cli.command_device!r}."
+            ) from exc
         if args_cli.render_interval is None:
             env_cfg.sim.render_interval = 1
         env_cfg.scene.scene_decorator.font_size = 0.014
-        _print_command_bindings(command_cfg)
+        _print_command_bindings(args_cli.command_device, command_cfg)
 
     agx_args = build_agx_args(getattr(args_cli, "agx_args", None), rcs=getattr(args_cli, "rcs", False))
 
@@ -293,11 +349,19 @@ def _run_play(env_cfg, agent_cfg, args_cli):
     base_env = gym.make(args_cli.task, cfg=env_cfg, agx_args=agx_args)
     policy_env = base_env
     if command_cfg is not None:
-        policy_env = KeyboardCommandControlWrapper(policy_env, command_cfg)
+        if args_cli.command_device == "keyboard":
+            policy_env = KeyboardCommandControlWrapper(policy_env, command_cfg)
+        else:
+            if not isinstance(command_cfg, JoystickCommandControlCfg):
+                raise TypeError("Joystick command control must use JoystickCommandControlCfg.")
+            policy_env = JoystickCommandControlWrapper(policy_env, command_cfg)
 
     wrapped_env = EpisodeStatsWrapper(policy_env)
     if not args_cli.headless:
         wrapped_env = KeyBoardListenerWrapper(wrapped_env)
+        if args_cli.command_device == "joystick":
+            assert isinstance(command_cfg, JoystickCommandControlCfg)
+            wrapped_env = JoystickPlayControlWrapper(wrapped_env, command_cfg)
     real_time = realtime_from_args(args_cli)
     wrapped_env = optional_realtime_wrapper(wrapped_env, real_time=real_time)
     env = DummyVecEnv([lambda: wrapped_env])
@@ -328,7 +392,7 @@ def _run_play(env_cfg, agent_cfg, args_cli):
             policy_obs = cast(np.ndarray | dict[str, np.ndarray], obs)
             action, _states = model.predict(policy_obs, deterministic=args_cli.deterministic)
             try:
-                obs, reward, done, info = env.step(action)
+                obs, reward, done, _info = env.step(action)
             except ExitException as e:
                 print(e)
                 exit_early = True
@@ -340,22 +404,19 @@ def _run_play(env_cfg, agent_cfg, args_cli):
                 done = done[0]
             episode_reward += reward
             episode_length += 1
+        if exit_early:
+            break
         episode_rewards.append(episode_reward)
         episode_lengths.append(episode_length)
         print(f"  Reward: {episode_reward:.3f}, Length: {episode_length} steps")
 
-    mean_reward = np.mean(episode_rewards) if episode_rewards else 0.0
-    std_reward = np.std(episode_rewards) if episode_rewards else 0.0
-    mean_length = np.mean(episode_lengths) if episode_lengths else 0.0
-
-    print("\n" + "=" * 50)
-    print("COMMAND-DEVICE PLAY RESULTS" if command_cfg is not None else "EVALUATION RESULTS")
-    print("=" * 50)
-    print(f"Episodes: {args_cli.num_episodes}")
-    print(f"Mean reward: {mean_reward:.3f} +/- {std_reward:.3f}")
-    if episode_rewards:
-        print(f"Min/Max reward: {min(episode_rewards):.3f}/{max(episode_rewards):.3f}")
-    print(f"Mean length: {mean_length:.1f} steps")
+    _print_play_results(
+        command_device_enabled=command_cfg is not None,
+        episode_rewards=episode_rewards,
+        episode_lengths=episode_lengths,
+        requested_episodes=args_cli.num_episodes,
+        exit_early=exit_early,
+    )
     if args_cli.video and video_path:
         # Finish capture and encoding while AGX state is still alive. Otherwise
         # env.close() can release simulation resources before the native capture

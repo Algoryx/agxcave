@@ -1,27 +1,31 @@
 import argparse
+import warnings
 from pathlib import Path
 from types import SimpleNamespace
 from typing import cast
-import warnings
 
 import numpy as np
 import pytest
 import yaml
 from stable_baselines3.common.vec_env import DummyVecEnv
 
+from agxcave.agxenvs.sim import SimulationCfg
+from agxcave.agxenvs.ui.command_control_cfg import JoystickCommandControlCfg, KeyboardCommandControlCfg
+from agxcave.agxenvs.ui.teleoperation import ThumbstickAxis
+from agxcave.agxenvs.ui.teleoperation.joystick.triggers import Trigger
+from agxcave.agxenvs.utils.parse_cfg import _resolve_entry_point
 from agxcave.cli import train_cli
 from agxcave.cli.hydra_cli_utils import build_hydra_argv
-from agxcave.cli.play.play_cli import configure_parser
 from agxcave.cli.play import play_lerobot_cli, play_sb3_cli
+from agxcave.cli.play.play_cli import configure_parser
 from agxcave.cli.play.play_sb3_cli import (
     _apply_play_hydra_overrides,
     _build_vec_normalized_env,
     _load_play_agent_cfg,
     _load_play_env_cfg,
+    _print_command_bindings,
     _resolve_model_path,
 )
-from agxcave.agxenvs.utils.parse_cfg import _resolve_entry_point
-from agxcave.agxenvs.sim import SimulationCfg
 
 
 @pytest.mark.parametrize(
@@ -29,12 +33,141 @@ from agxcave.agxenvs.sim import SimulationCfg
     [
         (["agxcave/Task-v0", "run-001"], None),
         (["agxcave/Task-v0", "run-001", "--command-device", "keyboard"], "keyboard"),
+        (["agxcave/Task-v0", "run-001", "--command-device", "joystick"], "joystick"),
     ],
 )
 def test_play_command_device_is_optional(arguments, command_device):
     args = configure_parser(argparse.ArgumentParser()).parse_args(["sb3", *arguments])
 
     assert args.command_device == command_device
+
+
+def test_joystick_play_reports_only_completed_episodes_after_early_exit(monkeypatch, tmp_path, capsys):
+    """A user closing interactive play must not count a partial episode as completed."""
+    model_path = tmp_path / "final_model.zip"
+    model_path.touch()
+
+    class ExitDuringFirstEpisodeEnv:
+        def __init__(self):
+            self.closed = False
+
+        def reset(self):
+            return object()
+
+        def step(self, _action):
+            raise play_sb3_cli.ExitException("closed by joystick")
+
+        def close(self):
+            self.closed = True
+
+    env = ExitDuringFirstEpisodeEnv()
+    command_cfg = JoystickCommandControlCfg(command_term_name="base_velocity", command_mappings={})
+    command_device_cfg = SimpleNamespace(joystick_command_control=command_cfg)
+    joystick_command_wrappers = []
+    joystick_play_wrappers = []
+
+    monkeypatch.setattr(play_sb3_cli, "build_agx_args", lambda *_args, **_kwargs: [])
+    monkeypatch.setattr(play_sb3_cli, "_resolve_model_path", lambda _path: str(model_path))
+    monkeypatch.setattr(play_sb3_cli, "_load_play_env_cfg", lambda _path, cfg, _task: cfg)
+    monkeypatch.setattr(play_sb3_cli, "_load_play_agent_cfg", lambda *_args: {"normalize_obs": False})
+    monkeypatch.setattr(play_sb3_cli, "_load_command_device_cfg", lambda _task: command_device_cfg)
+    monkeypatch.setattr(play_sb3_cli.gym, "make", lambda *_args, **_kwargs: object())
+    monkeypatch.setattr(
+        play_sb3_cli,
+        "JoystickCommandControlWrapper",
+        lambda wrapped, cfg: joystick_command_wrappers.append(cfg) or wrapped,
+    )
+    monkeypatch.setattr(play_sb3_cli, "EpisodeStatsWrapper", lambda wrapped: wrapped)
+    monkeypatch.setattr(play_sb3_cli, "KeyBoardListenerWrapper", lambda wrapped: wrapped)
+    monkeypatch.setattr(
+        play_sb3_cli, "JoystickPlayControlWrapper", lambda wrapped, cfg: joystick_play_wrappers.append(cfg) or wrapped
+    )
+    monkeypatch.setattr(play_sb3_cli, "optional_realtime_wrapper", lambda wrapped, **_kwargs: wrapped)
+    monkeypatch.setattr(play_sb3_cli, "realtime_from_args", lambda _args: False)
+    monkeypatch.setattr(play_sb3_cli, "DummyVecEnv", lambda _env_fns: env)
+    monkeypatch.setattr(play_sb3_cli.PPO, "load", lambda _path, **_kwargs: _FinishedPolicy())
+
+    env_cfg = SimpleNamespace(
+        sim=SimulationCfg(headless=False),
+        scene=SimpleNamespace(scene_decorator=SimpleNamespace(font_size=0.0)),
+    )
+    args_cli = SimpleNamespace(
+        task="agxcave/Task-v0",
+        command_device="joystick",
+        agx_args=[],
+        rcs=False,
+        model_path=str(model_path),
+        video=False,
+        num_episodes=10,
+        device="cpu",
+        deterministic=True,
+        hydra_overrides=[],
+        headless=False,
+        render_interval=None,
+    )
+
+    play_sb3_cli._run_play(env_cfg, {"normalize_obs": False}, args_cli)
+
+    output = capsys.readouterr().out
+    assert joystick_command_wrappers == [command_cfg]
+    assert joystick_play_wrappers == [command_cfg]
+    assert "COMMAND-DEVICE PLAY RESULTS" in output
+    assert "Episodes: 0" in output
+    assert "Requested episodes: 10 (stopped early)" in output
+    assert env.closed
+
+
+def test_play_prints_joystick_axis_and_button_command_bindings(capsys):
+    command_cfg = cast(
+        JoystickCommandControlCfg,
+        SimpleNamespace(
+            command_mappings={
+                "lin_vel_x": JoystickCommandControlCfg.CommandAxisMappingCfg(
+                    index=0,
+                    axis=ThumbstickAxis.L3_Y,
+                    doc="forward",
+                ),
+                "lin_vel_y": JoystickCommandControlCfg.CommandTriggerMappingCfg(
+                    index=1,
+                    trigger_positive=Trigger.L2,
+                    trigger_negative=Trigger.R2,
+                    doc="lateral",
+                ),
+                "ang_vel_z": JoystickCommandControlCfg.CommandAxisMappingCfg(
+                    index=2,
+                    axis=ThumbstickAxis.L3_X,
+                    doc="yaw",
+                ),
+            },
+            camera_control=JoystickCommandControlCfg.CameraControlCfg(),
+            joystick_naming_convention="Playstation 5",
+        ),
+    )
+
+    _print_command_bindings("joystick", command_cfg)
+
+    output = capsys.readouterr().out
+    assert "lin_vel_x: L3-y" in output
+    assert "lin_vel_y: L2/R2" in output
+    assert "ang_vel_z: L3-x" in output
+    assert "camera orbit: R3" in output
+    assert "camera zoom: D-pad Up/Down" in output
+
+
+def test_joystick_command_config_rejects_controls_with_conflicting_uses():
+    """A command and the camera cannot silently compete for one physical axis."""
+    with pytest.raises(ValueError, match="may only control one"):
+        JoystickCommandControlCfg(
+            command_term_name="base_velocity",
+            command_mappings={
+                "lin_vel_x": JoystickCommandControlCfg.CommandAxisMappingCfg(
+                    index=0,
+                    axis=ThumbstickAxis.R3_X,
+                    doc="forward",
+                )
+            },
+            camera_control=JoystickCommandControlCfg.CameraControlCfg(orbit_yaw_axis=ThumbstickAxis.R3_X),
+        )
 
 
 def test_lerobot_play_accepts_a_pretrained_model_path():
@@ -639,7 +772,7 @@ def test_play_passes_saved_environment_config_to_gym_before_playback_overrides(
     )
     args_cli.agx_args = []
     env_cfg = _RestorableEnvCfg()
-    command_cfg = SimpleNamespace(command_mappings={}, reset_key="r")
+    command_cfg = KeyboardCommandControlCfg(command_term_name="base_velocity", command_mappings={}, reset_key="r")
     command_device_cfg = SimpleNamespace(keyboard_command_control=command_cfg, setup_viewer=lambda _env: None)
     monkeypatch.setattr(play_sb3_cli, "_load_command_device_cfg", lambda _task: command_device_cfg)
     monkeypatch.setattr(play_sb3_cli, "KeyboardCommandControlWrapper", lambda wrapped_env, _cfg: wrapped_env)
