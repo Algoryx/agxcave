@@ -48,6 +48,6 @@ gym.register(
     disable_env_checker=True,
     kwargs={
         "env_cfg_entry_point": f"{GRASP_CONFIG}.log_grasping_cfg:LogGraspingBoomTipControlEnvCfg",
-        "teleoperation_cfg_entry_point": f"{GRASP_CONFIG}.cylindrical_task_space_teleoperation_cfg",
+        "teleoperation_cfg_entry_point": f"{GRASP_CONFIG}.boom_tip_teleoperation_cfg",
     },
 )

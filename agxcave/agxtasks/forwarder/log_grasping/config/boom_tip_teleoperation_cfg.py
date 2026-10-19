@@ -1,4 +1,4 @@
-"""Joystick teleoperation mappings for cylindrical forwarder task-space control."""
+"""Joystick teleoperation mappings for boom-tip control forwarder task-space control."""
 
 from agxcave.agxenvs import ManagerBasedEnvCfg
 from agxcave.agxenvs.ui.teleoperation import (
@@ -18,17 +18,17 @@ class JoystickTeleoperationCfg:
         action_mappings={
             "task_space_actions": JoystickControlCfg.CylindricalActionMappingCfg(
                 r=JoystickControlCfg.ScalarActionThumbstickMappingCfg(
-                    axis=ThumbstickAxis.L3_X,
-                    magnitude=1.0,
-                    deadzone=0.2,
-                    is_inverted=False,
-                ),
-                theta=JoystickControlCfg.ScalarActionTriggerMappingCfg(magnitude=1.0),
-                z=JoystickControlCfg.ScalarActionThumbstickMappingCfg(
                     axis=ThumbstickAxis.L3_Y,
                     magnitude=1.0,
                     deadzone=0.2,
-                    is_inverted=False,
+                    is_inverted=True,
+                ),
+                theta=JoystickControlCfg.ScalarActionTriggerMappingCfg(magnitude=1.0),
+                z=JoystickControlCfg.ScalarActionThumbstickMappingCfg(
+                    axis=ThumbstickAxis.R3_Y,
+                    magnitude=1.0,
+                    deadzone=0.2,
+                    is_inverted=True,
                 ),
             ),
             "grapple_grip_hinge_joint": JoystickControlCfg.ScalarActionButtonMappingCfg(
@@ -53,21 +53,21 @@ class KeyboardTeleoperationCfg:
                 r=KeyboardControlCfg.ScalarActionMappingCfg(
                     key_increase=Key.KEY_2,
                     key_decrease=Key.KEY_1,
-                    increment=0.25,
+                    increment=0.2,
                     max_value=1.0,
                     min_value=-1.0,
                 ),
                 theta=KeyboardControlCfg.ScalarActionMappingCfg(
                     key_increase=Key.KEY_4,
                     key_decrease=Key.KEY_3,
-                    increment=0.25,
+                    increment=0.2,
                     max_value=1.0,
                     min_value=-1.0,
                 ),
                 z=KeyboardControlCfg.ScalarActionMappingCfg(
                     key_increase=Key.KEY_6,
                     key_decrease=Key.KEY_5,
-                    increment=0.25,
+                    increment=0.2,
                     max_value=1.0,
                     min_value=-1.0,
                 ),
