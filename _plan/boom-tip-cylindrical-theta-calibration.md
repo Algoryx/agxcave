@@ -42,9 +42,18 @@ that a slew joint coordinate equals geometric azimuth.
     setup builds only the articulation scene needed by each unit test.
     Rename the pure-slew test to describe commanded targets, and verify actual
     forwarder controller modes and velocity targets.
+14. Completed: remove the configurable origin attachment index. Select the
+    attachment internally. Keep geometry
+    coverage for rotated/translated owning bodies, world attachments, and
+    different slew coordinates.
 
 ## Verification
 
+- With the user's index-0 implementation, the attachment-independent reference
+  regressions passed: 5 passed, 23 deselected.
+- After removing the attachment-index option, focused boom-tip and forwarder
+  tests passed: 25 passed, 3 deselected. No references to the removed config
+  field remain in package code, scripts, or tests.
 - After switching velocity fixtures to the forwarder, focused velocity and
   boom-tip tests passed: 29 passed, 36 deselected. The pure-slew regression also
   checks velocity controller modes and targets through the real joint interface.
@@ -84,3 +93,6 @@ that a slew joint coordinate equals geometric azimuth.
   before initial-target construction; reset does not rerun structural setup.
 - Keep cylindrical command types for boom-tip teleoperation. The unused generic
   cylindrical action was unreleased, so no deprecation compatibility is needed.
+- Both hinge attachments describe the same cylindrical origin and normal.
+  Reference tests preserve that relationship by moving both bodies together,
+  and verify the transform without assuming which attachment is selected.

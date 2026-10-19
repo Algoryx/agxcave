@@ -50,7 +50,6 @@ def test_cylindrical_task_space_env_uses_cylindrical_velocity_action():
     assert action_cfg.class_type is BoomTipVelocityAction
     assert action_cfg.chain_name == "crane_tip"
     assert action_cfg.cylindrical_origin_joint_name == "slew_hinge_joint"
-    assert action_cfg.cylindrical_origin_attachment_index == 1
     assert action_cfg.swing_joint_name == "slew_hinge_joint"
     assert action_cfg.method.task_space_components == ("linear",)
 
@@ -131,7 +130,6 @@ def test_forwarder_boom_tip_radial_velocity_after_slewing(forwarder_task_env, mo
             asset_name="robot",
             chain_name="crane_tip",
             cylindrical_origin_joint_name="slew_hinge_joint",
-            cylindrical_origin_attachment_index=1,
             swing_joint_name="slew_hinge_joint",
         ),
         env,
@@ -158,19 +156,19 @@ def test_forwarder_boom_tip_radial_velocity_after_slewing(forwarder_task_env, mo
         assert achieved_radial_speed == pytest.approx(0.25, rel=0.1)
 
 
-@pytest.mark.parametrize("attachment_index", [0, 1])
-def test_forwarder_cylindrical_reference_matches_fk_slew_axis(forwarder_task_env, attachment_index):
+@pytest.mark.parametrize("slew_offset", [0.0, 0.5])
+def test_forwarder_cylindrical_reference_matches_fk_slew_axis(forwarder_task_env, slew_offset):
     action = BoomTipVelocityAction(
         BoomTipVelocityActionCfg(
             asset_name="robot",
             chain_name="crane_tip",
             cylindrical_origin_joint_name="slew_hinge_joint",
-            cylindrical_origin_attachment_index=attachment_index,
             swing_joint_name="slew_hinge_joint",
         ),
         forwarder_task_env,
     )
     q = action._get_current_q()
+    q[action._theta_joint_index] += slew_offset
     jacobian = action._chain.compute_jacobian(q)
     assert jacobian is not None
     omega = jacobian[3:, action._theta_joint_index]
@@ -190,7 +188,6 @@ def test_forwarder_boom_tip_position_targets_converge(forwarder_task_env):
             asset_name="robot",
             chain_name="crane_tip",
             cylindrical_origin_joint_name="slew_hinge_joint",
-            cylindrical_origin_attachment_index=1,
             swing_joint_name="slew_hinge_joint",
             use_relative_targets=True,
         ),

@@ -63,16 +63,14 @@ def test_boom_tip_position_action_converts_absolute_and_relative_targets(
     assert tuple(target_position) == pytest.approx(expected_position, abs=1e-7)
 
 
-@pytest.mark.parametrize("attachment", ["body0", "body1", "world"])
+@pytest.mark.parametrize("attachment", ["rotated_body", "translated_body", "world"])
 def test_boom_tip_reference_includes_attachment_body_transform(panda_action_env, monkeypatch, attachment):
-    index = 0 if attachment == "body0" else 1
     action = BoomTipPositionAction(
         BoomTipPositionActionCfg(
             asset_name="robot",
             chain_name="arm",
             cylindrical_origin_joint_name="panda_joint1",
             swing_joint_name="panda_joint1",
-            cylindrical_origin_attachment_index=index,
         ),
         panda_action_env,
     )
@@ -84,7 +82,7 @@ def test_boom_tip_reference_includes_attachment_body_transform(panda_action_env,
     bodies[0].setRotation(agx.Quat(0.7, agx.Vec3.X_AXIS()))
     if bodies[1] is not None:
         bodies[1].setPosition(agx.Vec3(-2.0, 4.0, 1.0))
-        bodies[1].setRotation(agx.Quat(-0.5, agx.Vec3.Y_AXIS()))
+        bodies[1].setRotation(agx.Quat(-0.5 if attachment == "rotated_body" else 0.0, agx.Vec3.Y_AXIS()))
     expected_world = agx.Frame(agx.AffineMatrix4x4(agx.Quat(0.3, agx.Vec3.Z_AXIS()), agx.Vec3(3.0, 1.0, 5.0)))
     frames = [
         agx.Frame(expected_world.getMatrix() * body.getFrame().getMatrix().inverse())
@@ -96,8 +94,10 @@ def test_boom_tip_reference_includes_attachment_body_transform(panda_action_env,
     monkeypatch.setattr(action, "_cylindrical_origin_constraint", hinge)
     vector = agx.Vec3(0.2, -0.4, 0.7)
     for displacement in (agx.Vec3(), agx.Vec3(0.5, -1.0, 2.0)):
-        if bodies[index] is not None:
-            bodies[index].setPosition(bodies[index].getPosition() + displacement)
+        if bodies[1] is not None:
+            # Move both sides together so their attachment anchors stay aligned.
+            for body in bodies:
+                body.setPosition(body.getPosition() + displacement)
             expected_world.setTranslate(expected_world.getTranslate() + displacement)
         expected_origin = base.getFrame().transformPointToLocal(expected_world.getTranslate())
         expected_vector = base.getFrame().transformVectorToLocal(expected_world.transformVectorToWorld(vector))
@@ -395,7 +395,7 @@ def test_boom_tip_position_action_sends_controlled_joint_position_targets(
         }
     ]
 
-
+#TODO: Remove pyright errors
 @pytest.mark.parametrize("velocity", [0.3, 0.0, None], ids=["moving", "stopped", "ik_failure"])
 def test_boom_tip_velocity_action_ignores_affine_position_offsets(forwarder_action_env, monkeypatch, velocity):
     cfg = BoomTipVelocityActionCfg(

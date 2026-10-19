@@ -18,7 +18,7 @@ if TYPE_CHECKING:
 class BoomTipActionBase[TargetT](TaskSpaceAction[TargetT]):
     """Common setup for boom-tip actions with a directly commanded theta joint.
 
-    The selected attachment defines the origin and vertical axis. Radial
+    The joint attachment defines the origin and vertical axis. Radial
     directions come from FK, without assuming a slew sign or azimuth offset.
     """
 
@@ -42,11 +42,10 @@ class BoomTipActionBase[TargetT](TaskSpaceAction[TargetT]):
             ) from error
 
     def _cylindrical_frame_b(self) -> agx.AffineMatrix4x4:
-        """Return the selected attachment transform relative to the chain base."""
-        index = self.cfg.cylindrical_origin_attachment_index
+        """Return the joint attachment transform in the chain base frame."""
         constraint = self._cylindrical_origin_constraint
-        attachment_transform = constraint.getAttachment(index).getFrame().getMatrix()
-        body = constraint.getBodyAt(index)
+        attachment_transform = constraint.getAttachment(0).getFrame().getMatrix()
+        body = constraint.getBodyAt(0)
         # Constraint attachment frames are relative to their owning body.
         # AGX composes transforms using row vectors; a null body denotes world.
         if body is not None:
