@@ -1,6 +1,6 @@
 import agxSDK
 
-from agxcave.agxenvs.ui.command_control_cfg import KeyboardCommandControlCfg, JoystickCommandControlCfg
+from agxcave.agxenvs.ui.command_control_cfg import JoystickCommandControlCfg, KeyboardCommandControlCfg
 from agxcave.agxenvs.ui.teleoperation import Button, ThumbstickAxis
 from agxcave.agxenvs.ui.teleoperation.joystick.fallback_input_map_cfg import JoystickFallbackInputMapCfg
 from agxcave.agxenvs.ui.teleoperation.joystick.triggers import Trigger

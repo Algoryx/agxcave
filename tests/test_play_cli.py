@@ -1,21 +1,23 @@
 import argparse
+import warnings
 from pathlib import Path
 from types import SimpleNamespace
 from typing import cast
-import warnings
 
 import numpy as np
 import pytest
 import yaml
 from stable_baselines3.common.vec_env import DummyVecEnv
 
-from agxcave.cli import train_cli
-from agxcave.cli.hydra_cli_utils import build_hydra_argv
-from agxcave.cli.play.play_cli import configure_parser
-from agxcave.cli.play import play_lerobot_cli, play_sb3_cli
-from agxcave.agxenvs.ui.command_control_cfg import JoystickCommandControlCfg
+from agxcave.agxenvs.sim import SimulationCfg
+from agxcave.agxenvs.ui.command_control_cfg import JoystickCommandControlCfg, KeyboardCommandControlCfg
 from agxcave.agxenvs.ui.teleoperation import ThumbstickAxis
 from agxcave.agxenvs.ui.teleoperation.joystick.triggers import Trigger
+from agxcave.agxenvs.utils.parse_cfg import _resolve_entry_point
+from agxcave.cli import train_cli
+from agxcave.cli.hydra_cli_utils import build_hydra_argv
+from agxcave.cli.play import play_lerobot_cli, play_sb3_cli
+from agxcave.cli.play.play_cli import configure_parser
 from agxcave.cli.play.play_sb3_cli import (
     _apply_play_hydra_overrides,
     _build_vec_normalized_env,
@@ -24,8 +26,6 @@ from agxcave.cli.play.play_sb3_cli import (
     _print_command_bindings,
     _resolve_model_path,
 )
-from agxcave.agxenvs.utils.parse_cfg import _resolve_entry_point
-from agxcave.agxenvs.sim import SimulationCfg
 
 
 @pytest.mark.parametrize(
@@ -118,27 +118,30 @@ def test_joystick_play_reports_only_completed_episodes_after_early_exit(monkeypa
 
 
 def test_play_prints_joystick_axis_and_button_command_bindings(capsys):
-    command_cfg = SimpleNamespace(
-        command_mappings={
-            "lin_vel_x": JoystickCommandControlCfg.CommandAxisMappingCfg(
-                index=0,
-                axis=ThumbstickAxis.L3_Y,
-                doc="forward",
-            ),
-            "lin_vel_y": JoystickCommandControlCfg.CommandTriggerMappingCfg(
-                index=1,
-                trigger_positive=Trigger.L2,
-                trigger_negative=Trigger.R2,
-                doc="lateral",
-            ),
-            "ang_vel_z": JoystickCommandControlCfg.CommandAxisMappingCfg(
-                index=2,
-                axis=ThumbstickAxis.L3_X,
-                doc="yaw",
-            ),
-        },
-        camera_control=JoystickCommandControlCfg.CameraControlCfg(),
-        joystick_naming_convention="Playstation 5",
+    command_cfg = cast(
+        JoystickCommandControlCfg,
+        SimpleNamespace(
+            command_mappings={
+                "lin_vel_x": JoystickCommandControlCfg.CommandAxisMappingCfg(
+                    index=0,
+                    axis=ThumbstickAxis.L3_Y,
+                    doc="forward",
+                ),
+                "lin_vel_y": JoystickCommandControlCfg.CommandTriggerMappingCfg(
+                    index=1,
+                    trigger_positive=Trigger.L2,
+                    trigger_negative=Trigger.R2,
+                    doc="lateral",
+                ),
+                "ang_vel_z": JoystickCommandControlCfg.CommandAxisMappingCfg(
+                    index=2,
+                    axis=ThumbstickAxis.L3_X,
+                    doc="yaw",
+                ),
+            },
+            camera_control=JoystickCommandControlCfg.CameraControlCfg(),
+            joystick_naming_convention="Playstation 5",
+        ),
     )
 
     _print_command_bindings("joystick", command_cfg)
@@ -769,7 +772,7 @@ def test_play_passes_saved_environment_config_to_gym_before_playback_overrides(
     )
     args_cli.agx_args = []
     env_cfg = _RestorableEnvCfg()
-    command_cfg = SimpleNamespace(command_mappings={}, reset_key="r")
+    command_cfg = KeyboardCommandControlCfg(command_term_name="base_velocity", command_mappings={}, reset_key="r")
     command_device_cfg = SimpleNamespace(keyboard_command_control=command_cfg, setup_viewer=lambda _env: None)
     monkeypatch.setattr(play_sb3_cli, "_load_command_device_cfg", lambda _task: command_device_cfg)
     monkeypatch.setattr(play_sb3_cli, "KeyboardCommandControlWrapper", lambda wrapped_env, _cfg: wrapped_env)

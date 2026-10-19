@@ -54,7 +54,7 @@ class KeyBoardListenerWrapper(gym.Wrapper):
         self.prev_reward = None
         self.prev_done = None
         self.prev_truncated = None
-        self.prev_info = None
+        self.prev_info: dict[str, Any] = {}
 
         self.should_reset = False
         self._timer = agx.HighAccuracyTimer(True)

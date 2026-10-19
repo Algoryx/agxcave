@@ -1,13 +1,9 @@
 import argparse
-from pathlib import Path
-
-from .play_common_cli import add_common_options
-
-from ..argparse_helper import add_rcs_arg, add_realtime_arg
 import os
 import sys
 import time
 import warnings
+from pathlib import Path
 from typing import Protocol, cast
 
 import gymnasium as gym
@@ -15,30 +11,31 @@ import numpy as np
 import yaml
 from omegaconf import OmegaConf
 from stable_baselines3 import PPO
-from stable_baselines3.common.vec_env import DummyVecEnv, VecNormalize, VecEnvWrapper
+from stable_baselines3.common.vec_env import DummyVecEnv, VecEnvWrapper, VecNormalize
 
-from agxcave.agxenvs.utils.hydra_utils import hydra_task_config
+import agxcave.agxtasks  # noqa: F401 - task registration
+from agxcave.agxenvs.sim.simulation_context import ExitException
+from agxcave.agxenvs.ui.command_control_cfg import JoystickCommandControlCfg, KeyboardCommandControlCfg
 from agxcave.agxenvs.utils.dict import replace_strings_with_slices
-from agxcave.agxrl.sb3 import expected_vec_normalize_path, normalize_obs_enabled
+from agxcave.agxenvs.utils.hydra_utils import hydra_task_config
 from agxcave.agxenvs.utils.parse_cfg import load_cfg_from_registry
-from agxcave.agxenvs.ui.command_control_cfg import JoystickCommandControlCfg
+from agxcave.agxrl.sb3 import expected_vec_normalize_path, normalize_obs_enabled
 from agxcave.agxrl.sb3.wrappers import (
     EpisodeStatsWrapper,
-    KeyBoardListenerWrapper,
-    KeyboardCommandControlWrapper,
     JoystickCommandControlWrapper,
     JoystickPlayControlWrapper,
+    KeyboardCommandControlWrapper,
+    KeyBoardListenerWrapper,
     optional_realtime_wrapper,
 )
-from agxcave.agxenvs.sim.simulation_context import ExitException
-from agxcave.agxenvs.ui.command_control_cfg import KeyboardCommandControlCfg
-import agxcave.agxtasks  # noqa: F401 - task registration
-from ..argparse_helper import build_agx_args, realtime_from_args
+
+from ..argparse_helper import add_rcs_arg, add_realtime_arg, build_agx_args, realtime_from_args
 from ..config_path_utils import deserialize_config_path
 from ..hydra_cli_utils import (
     add_hydra_args,
     build_hydra_argv,
 )
+from .play_common_cli import add_common_options
 
 
 def configure_parser(subparsers: argparse._SubParsersAction) -> argparse.ArgumentParser:
@@ -238,24 +235,26 @@ def _print_command_bindings(
 ) -> None:
     print("Interactive command control:")
     if command_device == "keyboard":
-        for name, mapping in command_cfg.command_mappings.items():
+        keyboard_command_cfg = cast(KeyboardCommandControlCfg, command_cfg)
+        for name, mapping in keyboard_command_cfg.command_mappings.items():
             print(
                 f"  {name}: +{mapping.key_positive!s} / -{mapping.key_negative!s} "
                 f"(step {mapping.increment}, range [{mapping.min_value}, {mapping.max_value}])"
             )
-        print(f"  reset all commands: {command_cfg.reset_key!s}")
+        print(f"  reset all commands: {keyboard_command_cfg.reset_key!s}")
     elif command_device == "joystick":
-        for name, mapping in command_cfg.command_mappings.items():
+        joystick_command_cfg = cast(JoystickCommandControlCfg, command_cfg)
+        for name, mapping in joystick_command_cfg.command_mappings.items():
             if isinstance(mapping, JoystickCommandControlCfg.CommandAxisMappingCfg):
-                control_name = mapping.axis.get_name(command_cfg.joystick_naming_convention)
+                control_name = mapping.axis.get_name(joystick_command_cfg.joystick_naming_convention)
             elif isinstance(mapping, JoystickCommandControlCfg.CommandTriggerMappingCfg):
-                positive = mapping.trigger_positive.get_name(command_cfg.joystick_naming_convention)
-                negative = mapping.trigger_negative.get_name(command_cfg.joystick_naming_convention)
+                positive = mapping.trigger_positive.get_name(joystick_command_cfg.joystick_naming_convention)
+                negative = mapping.trigger_negative.get_name(joystick_command_cfg.joystick_naming_convention)
                 control_name = f"{positive}/{negative}"
             else:
                 raise TypeError(f"Unsupported joystick command mapping: {type(mapping)!r}")
             print(f"  {name}: {control_name} (range [{mapping.min_value}, {mapping.max_value}])")
-        if command_cfg.camera_control is not None:
+        if joystick_command_cfg.camera_control is not None:
             print("  camera orbit: R3")
             print("  camera zoom: D-pad Up/Down")
         print("  reset all commands: Cross/A")
@@ -393,7 +392,7 @@ def _run_play(env_cfg, agent_cfg, args_cli):
             policy_obs = cast(np.ndarray | dict[str, np.ndarray], obs)
             action, _states = model.predict(policy_obs, deterministic=args_cli.deterministic)
             try:
-                obs, reward, done, info = env.step(action)
+                obs, reward, done, _info = env.step(action)
             except ExitException as e:
                 print(e)
                 exit_early = True
