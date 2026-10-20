@@ -1,6 +1,8 @@
 from __future__ import annotations
 
+import json
 import operator
+import struct
 from typing import Iterator, Sequence, TYPE_CHECKING, cast
 import random
 
@@ -13,12 +15,21 @@ import agxRender
 from agxPythonModules.utils.environment import simulation
 
 from agxcave.agxenvs.assets.rigid_body_collection import RigidBodyCollection
-from agxcave.agxenvs.assets.wood_logs.wood_log import log_info_dtype, pile_info_dtype, process_log_info
+from agxcave.agxenvs.assets.wood_logs.wood_log import (
+    log_info_dtype,
+    pile_info_dtype,
+    process_log_info,
+    process_log_properties,
+)
 from agxcave.agxenvs.assets.wood_logs.wood_log import Log
 
 if TYPE_CHECKING:
     from agxcave.agxenvs.assets.rigid_body_cfg import RigidBodyCfg
     from agxcave.agxenvs.assets.wood_logs.log_pile_cfg import LogPileCfg
+
+
+_PILE_FILE_MAGIC = b"AGXCPILE"
+_PILE_FILE_VERSION = 1
 
 
 class LogPile(RigidBodyCollection):
@@ -46,7 +57,8 @@ class LogPile(RigidBodyCollection):
         self.set_position(self.cfg.position)
         self.set_yaw(self.cfg.yaw)
 
-        self.cfg.rigid_bodies = self._build_log_cfgs()
+        if not self.cfg.rigid_bodies:
+            self.cfg.rigid_bodies = self._build_log_cfgs()
         super()._initialize_impl()
 
         self.logs = [cast(Log, asset) for asset in self.assets.values()]
@@ -87,20 +99,21 @@ class LogPile(RigidBodyCollection):
 
         from .log_pile_cfg import LogPileCfg
 
-        base_cfg = log_list[0].cfg.copy()
+        _, base_cfg, _ = process_log_properties(log_list[0].get_properties())
         pile_cfg = LogPileCfg(
             wood_log_cfg=base_cfg,
             num_logs=len(log_list),
         )
         pile_cfg.rigid_bodies = {}
         for i, log in enumerate(log_list):
-            cfg = log.cfg.copy()
+            _, cfg, _ = process_log_properties(log.get_properties())
             cfg.name = f"Log_{i:05d}"
             pile_cfg.rigid_bodies[cfg.name] = cfg
 
         pile_obj = cls(pile_cfg)
-        for log, src in zip(pile_obj.logs, log_list):
-            log.set_properties(src.get_properties())
+        for i, src in enumerate(log_list):
+            log = cast(Log, pile_obj.assets[f"Log_{i:05d}"])
+            log.set_pose(src.body.getTransform())
         return pile_obj
 
     def _build_log_cfgs(self) -> dict[str, RigidBodyCfg]:
@@ -121,7 +134,7 @@ class LogPile(RigidBodyCollection):
     def from_file(cls, filename):
         """Return a Pile, from a file with saved pile information"""
         # Load pile info, as a dict and a list of (class, kwargs) tuples
-        pile_info_dict, log_class_and_kwargs_list = load_pile_info(filename)
+        _, log_class_and_kwargs_list = load_pile_info(filename)
 
         from .log_pile_cfg import LogPileCfg
 
@@ -140,8 +153,9 @@ class LogPile(RigidBodyCollection):
             pile_cfg.rigid_bodies[cfg.name] = cfg
 
         pile_obj = cls(pile_cfg)
-        for log, (_, _, transform) in zip(pile_obj.logs, log_class_and_kwargs_list):
-            log.body.setTransform(transform)
+        for i, (_, _, transform) in enumerate(log_class_and_kwargs_list):
+            log = cast(Log, pile_obj.assets[f"Log_{i:05d}"])
+            log.set_pose(transform)
 
         return pile_obj
 
@@ -149,45 +163,35 @@ class LogPile(RigidBodyCollection):
         # Visuals are created by each rigid body asset.
         pass
 
-    def save(self, filename, info_dict={}):
+    def save(self, filename, info_dict=None):
         """
-        Save pile to file
+        Save a versioned pile file, including sampled composite-log bends.
+
+        New files use the version 1 format. ``load_pile_info`` and
+        ``from_file`` also accept the original fixed-record binary format.
 
         Args:
           filename: (str) filename (path) to save to
           info_dict: dict with additional information to save to header
             can be used to store e.g. 'grip_position', and 'grip_direction'
         """
-        # Write header, with number of logs and grip pose
+        # Version 1: magic, little-endian uint32 version, then a UTF-8 JSON
+        # payload. Variable-length bend arrays are stored without float32 loss.
+        header = np.zeros((1,), dtype=pile_info_dtype)
+        header["pile_type_int"] = PILE_TYPES[type(self)]
+        header["terrain_type_int"] = 0
+        for name, value in (info_dict or {}).items():
+            header[name] = value
+        header["num_logs"] = len(self)
+        payload = {
+            "header": {name: header[name][0].tolist() for name in pile_info_dtype.names},
+            "logs": [log.get_properties() for log in self],
+        }
+        encoded = json.dumps(payload, allow_nan=False).encode("utf-8")
         with open(filename, "wb") as f:
-            f.seek(0, 0)
-            header = np.zeros((1,), dtype=pile_info_dtype)
-            header["pile_type_int"] = PILE_TYPES[type(self)]
-            header["terrain_type_int"] = 0  # not used for now
-            header["num_logs"] = len(self)
-
-            # Write some extra information to the header
-            # (not 100% sure I can do this dynamically)
-            for name, value in info_dict.items():
-                header[name] = value
-            # header['grip_position'] = grip_pose[0]
-            # header['grip_direction'] = grip_pose[1]
-
-            header.tofile(f)
-            f.close()
-
-        # Write log data
-        with open(filename, "ab") as f:
-            f.seek(0, 2)  # seek end of file
-            data = np.zeros((1,), dtype=log_info_dtype)
-            for log in self:
-                # Get log properties
-                properties = log.get_properties()
-                # Take log properties from dict to array
-                for key, value in properties.items():
-                    data[key] = value
-                f.write(data.tobytes())
-            f.close()
+            f.write(_PILE_FILE_MAGIC)
+            f.write(struct.pack("<I", _PILE_FILE_VERSION))
+            f.write(encoded)
 
     def activate(self):
         """Make all logs dynamic"""
@@ -330,6 +334,7 @@ PILES = {
 PILE_TYPES = {
     SingleLogPile: 0,
     MultiLogPile: 1,
+    LogPile: 2,
 }
 
 # Compatibility aliases for the previous public log-pile names. These remain
@@ -344,10 +349,33 @@ PILE_TYPES_INV = {v: k for k, v in PILE_TYPES.items()}
 
 
 def load_pile_info(filename):
-    # Open filen get header and load log-information
+    """Read versioned pile files or the original fixed-record binary format."""
     with open(filename, "rb") as f:
+        if f.read(len(_PILE_FILE_MAGIC)) == _PILE_FILE_MAGIC:
+            version_bytes = f.read(4)
+            if len(version_bytes) != 4:
+                raise ValueError("Truncated log pile file version.")
+            version = struct.unpack("<I", version_bytes)[0]
+            if version != _PILE_FILE_VERSION:
+                raise ValueError(f"Unsupported log pile file version: {version}.")
+            payload = json.load(f)
+            file_header = payload["header"]
+            if file_header["num_logs"] != len(payload["logs"]):
+                raise ValueError("Log pile header count does not match its records.")
+            pile_info = {
+                "pile_type_int": file_header["pile_type_int"],
+                "pile_type": PILE_TYPES_INV[file_header["pile_type_int"]],
+                "terrain_type_int": file_header["terrain_type_int"],
+                "grip_position": np.asarray(file_header["grip_position"], dtype=np.float32),
+                "grip_direction": np.asarray(file_header["grip_direction"], dtype=np.float32),
+            }
+            return pile_info, [process_log_properties(record) for record in payload["logs"]]
+
+        f.seek(0)
         # Open header, and read number of logs
         header: npt.NDArray[np.void] = np.fromfile(f, pile_info_dtype, count=1)
+        if len(header) != 1:
+            raise ValueError("Truncated legacy log pile header.")
         pile_type_int = header["pile_type_int"][0]
         terrain_type_int = header["terrain_type_int"][0]
         num_logs = header["num_logs"][0]
@@ -355,6 +383,8 @@ def load_pile_info(filename):
         grip_direction = header["grip_direction"][0]
 
         log_info = np.fromfile(f, count=num_logs, dtype=log_info_dtype)
+        if len(log_info) != num_logs:
+            raise ValueError("Truncated legacy log pile records.")
 
     pile_info_dict = {
         "pile_type_int": pile_type_int,

@@ -26,6 +26,8 @@ class WoodLogCfg(RigidBodyCfg):
     num_segments: int = 8
     bend_angle_sigma: float = np.pi / 160
     taper_ratio: float = 0.985
+    # Optional (X, Z) bend angles per segment, for exact geometry reconstruction.
+    segment_bends: tuple[tuple[float, float], ...] | None = None
     log_mesh: int | None = None
     mesh_file: str | None = None
     material_name = "LogMaterial"

@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 from abc import abstractmethod
-from typing import TYPE_CHECKING, Tuple
+from typing import TYPE_CHECKING, Any, Tuple
 
 import agx
 import agxCollide
@@ -54,29 +54,47 @@ class Log(RigidBody):
         self.body.setVelocity(agx.Vec3(0, 0, 0))
         self.body.setAngularVelocity(agx.Vec3(0, 0, 0))
 
-    def get_properties(self):
-        """Return all log properties (needed to recreate log)"""
+    def get_properties(self) -> dict[str, Any]:
+        """Return geometry, color and world pose for ``Log.from_properties``."""
         # Construct properties dict
         properties = {
             "log_type_int": LOG_TYPES[type(self)],
             "diameter": self.diameter,
             "length": self.length,
             "transform": agx_affine_matrix4x4_to_list(self.body.getTransform()),
-            "color": self.cfg.color,
+            "color": np.asarray(self.cfg.color).tolist(),
         }
 
         return properties
 
-    def set_properties(self, log_info):
-        """
-        Update log from properties tuple
+    @classmethod
+    def from_properties(cls, properties: dict[str, Any]) -> Log:
+        """Create the recorded log subclass with its geometry, color and pose.
 
-        Args:
-          log_info tuple: (log_type_int, diameter, length, transform)
+        Calling this on a concrete subclass requires a matching recorded type.
+        The input dictionary is not modified.
         """
-        transform_raw = log_info["transform"]
-        transform_list = transform_raw.tolist() if hasattr(transform_raw, "tolist") else transform_raw
-        transform = list_to_agx_affine_matrix4x4(transform_list)
+        log_class, cfg, transform = process_log_properties(properties)
+        if not issubclass(log_class, cls):
+            raise ValueError(f"Recorded log type {log_class.__name__} is not a subclass of {cls.__name__}.")
+        log = log_class(cfg)
+        log.set_pose(transform)
+        return log
+
+    @classmethod
+    def _config_from_properties(cls, properties: dict[str, Any]) -> WoodLogCfg:
+        """Decode the configuration owned by this log class."""
+        from .log_pile_cfg import WoodLogCfg
+
+        return WoodLogCfg(
+            class_type=cls,
+            diameter=properties["diameter"],
+            length=properties["length"],
+            color=list(properties["color"]),
+        )
+
+    def set_pose(self, transform: agx.AffineMatrix4x4) -> None:
+        """Set the world pose of the existing log body."""
         self.body.setTransform(transform)
 
     def get_endpoints(self) -> Tuple[agx.Vec3, agx.Vec3]:
@@ -112,6 +130,15 @@ class SquareLog(Log):
 
 
 class MultiSquareLog(Log):
+    def get_properties(self) -> dict[str, Any]:
+        return {**super().get_properties(), "num_boxes": self.cfg.num_boxes}
+
+    @classmethod
+    def _config_from_properties(cls, properties: dict[str, Any]) -> WoodLogCfg:
+        cfg = super()._config_from_properties(properties)
+        cfg.num_boxes = properties.get("num_boxes")
+        return cfg
+
     def __init__(self, cfg: WoodLogCfg, num_boxes: int = 3, **kwargs):
         if cfg.num_boxes is None:
             cfg.num_boxes = num_boxes
@@ -138,6 +165,15 @@ class CompositeLog(Log):
 
     shapes_per_segment: int
 
+    @classmethod
+    def _config_from_properties(cls, properties: dict[str, Any]) -> WoodLogCfg:
+        cfg = super()._config_from_properties(properties)
+        cfg.num_segments = properties["num_segments"]
+        cfg.bend_angle_sigma = properties["bend_angle_sigma"]
+        cfg.taper_ratio = properties["taper_ratio"]
+        cfg.segment_bends = tuple(tuple(pair) for pair in properties["segment_bends"])
+        return cfg
+
     def __init__(self, cfg: WoodLogCfg, **kwargs):
         if cfg.num_segments < 1:
             raise ValueError("Composite logs require num_segments to be at least 1.")
@@ -145,7 +181,21 @@ class CompositeLog(Log):
             raise ValueError("Composite logs require a non-negative bend_angle_sigma.")
         if not 0.0 < cfg.taper_ratio <= 1.0:
             raise ValueError("Composite logs require taper_ratio in the interval (0, 1].")
+        if cfg.segment_bends is not None:
+            bends = np.asarray(cfg.segment_bends, dtype=float)
+            if bends.shape != (cfg.num_segments, 2) or not np.isfinite(bends).all():
+                raise ValueError("segment_bends must contain one finite (X, Z) angle pair per segment.")
         super().__init__(cfg, **kwargs)
+
+    def get_properties(self):
+        properties = super().get_properties()
+        properties.update(
+            num_segments=self.cfg.num_segments,
+            bend_angle_sigma=self.cfg.bend_angle_sigma,
+            taper_ratio=self.cfg.taper_ratio,
+            segment_bends=self.cfg.segment_bends,
+        )
+        return properties
 
     def _build_geometry(self) -> agxCollide.Geometry:
         geometry = agxCollide.Geometry()
@@ -156,8 +206,13 @@ class CompositeLog(Log):
         endpoint = agx.Vec3(-self.length / 2, 0.0, 0.0)
         orientation = agx.Quat()
         base_endpoint = endpoint
+        segment_bends = []
         for index in range(self.cfg.num_segments):
-            bend_x, bend_z = np.random.normal(0.0, self.cfg.bend_angle_sigma, size=2)
+            if self.cfg.segment_bends is None:
+                bend_x, bend_z = np.random.normal(0.0, self.cfg.bend_angle_sigma, size=2)
+            else:
+                bend_x, bend_z = self.cfg.segment_bends[index]
+            segment_bends.append((float(bend_x), float(bend_z)))
             bend = agx.Quat(agx.EulerAngles(bend_x, 0.0, bend_z, agx.EulerConvention.XYZs))
             orientation = orientation * bend
             center = endpoint + orientation * agx.Vec3(segment_length / 2, 0.0, 0.0)
@@ -172,6 +227,7 @@ class CompositeLog(Log):
             endpoint = endpoint + orientation * agx.Vec3(segment_length, 0.0, 0.0)
 
         self._local_endpoints = (base_endpoint, endpoint)
+        self.cfg.segment_bends = tuple(segment_bends)
         return geometry
 
     @abstractmethod
@@ -240,6 +296,16 @@ class OctagonalLog(CompositeLog):
 class MultiSkewLog(Log):
     num_boxes = 2
 
+    def get_properties(self) -> dict[str, Any]:
+        return {**super().get_properties(), "num_boxes": self.cfg.num_boxes, "skew": self.cfg.skew}
+
+    @classmethod
+    def _config_from_properties(cls, properties: dict[str, Any]) -> WoodLogCfg:
+        cfg = super()._config_from_properties(properties)
+        cfg.num_boxes = properties.get("num_boxes")
+        cfg.skew = properties.get("skew", cfg.skew)
+        return cfg
+
     def __init__(
         self,
         cfg: WoodLogCfg | None = None,
@@ -252,8 +318,8 @@ class MultiSkewLog(Log):
             raise TypeError("MultiSkewLog requires cfg as a positional argument or keyword argument.")
         if cfg.num_boxes is None:
             cfg.num_boxes = num_boxes
+        self.skew = cfg.skew
         super().__init__(cfg, **kwargs)
-        self.skew = self.cfg.skew
 
     def _build_geometry(self) -> agxCollide.Geometry:
         num_boxes = self.cfg.num_boxes if self.cfg.num_boxes else self.num_boxes
@@ -283,6 +349,13 @@ class MultiSkewLog(Log):
 class TestLog(Log):
     """Testing some features"""
 
+    @classmethod
+    def _config_from_properties(cls, properties: dict[str, Any]) -> WoodLogCfg:
+        cfg = super()._config_from_properties(properties)
+        # The saved diameter is already sampled; reconstruction must not resample it.
+        cfg.sigma = 0.0
+        return cfg
+
     def __init__(
         self,
         cfg: WoodLogCfg | None = None,
@@ -295,8 +368,6 @@ class TestLog(Log):
         sigma = cfg.sigma
         cfg.diameter = cfg.diameter * (1 + sigma * 2 * (np.random.rand() - 0.5))
         super().__init__(cfg, **kwargs)
-        # Add random part to diameter
-        self.diameter = self.diameter * (1 + self.cfg.sigma * 2 * (np.random.rand() - 0.5))
 
     def _build_geometry(self) -> agxCollide.Geometry:
         shape = agxCollide.Box(self.length / 2, self.diameter / 2, self.diameter / 2)
@@ -305,6 +376,13 @@ class TestLog(Log):
 
 class MeshLog(Log):
     """Testing mesh log"""
+
+    @classmethod
+    def _config_from_properties(cls, properties: dict[str, Any]) -> WoodLogCfg:
+        cfg = super()._config_from_properties(properties)
+        cfg.log_mesh = properties.get("log_mesh")
+        cfg.mesh_file = properties.get("mesh_file")
+        return cfg
 
     def __init__(
         self,
@@ -322,6 +400,7 @@ class MeshLog(Log):
         # Get and update properties from super class
         properties = super(MeshLog, self).get_properties()
         properties["log_mesh"] = self.log_mesh
+        properties["mesh_file"] = self.cfg.mesh_file
 
         return properties
 
@@ -415,3 +494,10 @@ def process_log_info(log_info):
     log_transform = list_to_agx_affine_matrix4x4(transform.tolist())
 
     return log_class, cfg, log_transform
+
+
+def process_log_properties(properties):
+    """Reconstruct a log configuration and pose from a versioned file record."""
+    log_class = LOG_TYPES_INV[properties["log_type_int"]]
+    cfg = log_class._config_from_properties(properties)
+    return log_class, cfg, list_to_agx_affine_matrix4x4(properties["transform"])
