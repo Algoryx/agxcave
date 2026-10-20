@@ -1,10 +1,10 @@
 """Geometry and persistence contracts for segmented wood logs."""
 
+import copy
+import json
 import math
 import random
 import struct
-import copy
-import json
 
 import agx
 import numpy as np
@@ -23,6 +23,8 @@ from agxcave.agxenvs.assets.wood_logs.wood_log import (
     MultiSkewLog,
     MultiSquareLog,
     SquareLog,
+)
+from agxcave.agxenvs.assets.wood_logs.wood_log import (
     TestLog as RandomDiameterLog,
 )
 
@@ -657,7 +659,7 @@ def test_log_cfg_from_properties_needs_no_active_simulation(monkeypatch):
 
     assert cfg.class_type is HexagonalLog
     assert (cfg.length, cfg.diameter) == (3.0, 0.5)
-    assert cfg.color == [0.1, 0.2, 0.3]
+    assert cfg.color == (0.1, 0.2, 0.3)
     assert (cfg.num_segments, cfg.bend_angle_sigma, cfg.taper_ratio) == (2, 0.1, 0.9)
     assert cfg.segment_bends == ((0.1, 0.2), (0.3, 0.4))
     assert cfg.pose is not None
@@ -666,7 +668,7 @@ def test_log_cfg_from_properties_needs_no_active_simulation(monkeypatch):
     assert cfg.init_state.rot == pytest.approx((0.0, 0.0, 0.0, 1.0))
     assert tuple(cfg.pose[0] * agx.Vec3.X_AXIS()) == pytest.approx((1.0, 0.0, 0.0))
     assert properties == before
-    cfg.color[0] = 0.9
+    cfg.color = (0.9, 0.2, 0.3)
     assert properties["color"] == [0.1, 0.2, 0.3]
 
 
@@ -794,7 +796,7 @@ def test_initial_randomized_pile_can_be_recreated_from_snapshot(application):
         assert type(log) is LOG_TYPES_INV[properties["log_type_int"]]
         assert log.length == properties["length"]
         assert log.diameter == properties["diameter"]
-        assert log.cfg.color == properties["color"]
+        assert log.cfg.color == tuple(properties["color"])
         pose = agx.AffineMatrix4x4(*properties["transform"])
         assert agx.equivalent(log.body.getTransform(), pose, 1e-12)
         np.testing.assert_allclose(_geometry_snapshot(log), geometry[index], atol=1e-12)

@@ -2,27 +2,26 @@ from __future__ import annotations
 
 import json
 import operator
+import random
 import struct
 from copy import deepcopy
-from typing import Any, Iterator, Sequence, TYPE_CHECKING, cast
-import random
+from typing import TYPE_CHECKING, Any, Iterator, Sequence, cast
 
+import agx
+import agxRender
+import agxSDK
 import numpy as np
 import numpy.typing as npt
-import agx
-import agxSDK
-import agxRender
-
 from agxPythonModules.utils.environment import simulation
 
 from agxcave.agxenvs.assets.rigid_body_collection import RigidBodyCollection
 from agxcave.agxenvs.assets.wood_logs.wood_log import (
+    Log,
     log_info_dtype,
     pile_info_dtype,
     process_log_info,
     process_log_properties,
 )
-from agxcave.agxenvs.assets.wood_logs.wood_log import Log
 
 if TYPE_CHECKING:
     from agxcave.agxenvs.assets.rigid_body_cfg import RigidBodyCfg
@@ -189,8 +188,9 @@ class LogPile(RigidBodyCollection):
         for name, value in (info_dict or {}).items():
             header[name] = value
         header["num_logs"] = len(self)
+        field_names = cast(tuple[str, ...], pile_info_dtype.names)
         payload = {
-            "header": {name: header[name][0].tolist() for name in pile_info_dtype.names},
+            "header": {name: header[name][0].tolist() for name in field_names},
             "logs": [log.get_properties() for log in self],
         }
         encoded = json.dumps(payload, allow_nan=False).encode("utf-8")

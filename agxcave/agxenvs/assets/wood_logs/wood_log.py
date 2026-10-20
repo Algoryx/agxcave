@@ -87,11 +87,12 @@ class Log(RigidBody):
         """Decode the configuration owned by this log class."""
         from .log_pile_cfg import WoodLogCfg
 
+        red, green, blue = properties["color"]
         return WoodLogCfg(
             class_type=cls,
             diameter=properties["diameter"],
             length=properties["length"],
-            color=list(properties["color"]),
+            color=(float(red), float(green), float(blue)),
         )
 
     def set_pose(self, transform: agx.AffineMatrix4x4) -> None:

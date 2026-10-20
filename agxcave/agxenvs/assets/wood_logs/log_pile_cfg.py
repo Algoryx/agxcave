@@ -9,9 +9,9 @@ from agxcave.agxenvs.assets import RigidBodyCfg, RigidBodyCollectionCfg
 from agxcave.agxenvs.scene.materials.contact_material import (
     ContactMaterialParametersCfg,
 )
-from agxcave.agxenvs.utils.configclass import configclass
 from agxcave.agxenvs.utils.agx_math import AgxPose
 from agxcave.agxenvs.utils.agx_utils import list_to_agx_affine_matrix4x4
+from agxcave.agxenvs.utils.configclass import configclass
 
 from .log_pile import LogPile
 from .wood_log import LOG_TYPES_INV, Log
