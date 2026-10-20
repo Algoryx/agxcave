@@ -120,7 +120,7 @@ class BoomTipActionCfg(ConfigBase):
         chain_name="crane_tip",
         slew_joint_name="slew_hinge_joint",
         action_bounds=(-1, 1),
-        scale=(0.5, 0.5, 0.5),
+        scale=(0.5, 0.25, 0.5),
     )
     gripper_actions = JointVelocityActionCfg(
         asset_name="robot",
