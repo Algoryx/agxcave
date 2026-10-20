@@ -111,8 +111,8 @@ class CurriculumManager(ManagerBase):
                     extras[f"Curriculum/{term_name}"] = term_state
         # reset all the curriculum terms
         for term_cfg in self._class_term_cfgs:
-            if isinstance(term_cfg.func, ManagerTermBase):
-                term_cfg.func.reset()
+            # _prepare_terms only adds terms whose func is a ManagerTermBase instance to _class_term_cfgs.
+            cast(ManagerTermBase, term_cfg.func).reset()
         # return logged information
         return extras
 
