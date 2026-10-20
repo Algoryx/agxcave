@@ -124,12 +124,11 @@ class Viewer:
         roll = math.atan2(view_axis * rotated_up.cross(level_up), rotated_up * level_up)
         roll_step = roll * (1.0 - math.exp(-4.0 * dt))
         up = agx.Quat(roll_step, view_axis) * rotated_up
-        self._app.setOrbitCamera(
-            self._orbit_marker_node,
-            camera.center + rotated_offset,
-            camera.center,
-            up,
-        )
+        # Updating CameraData retains the node-tracking mouse manipulator;
+        # setOrbitCamera would replace it on every joystick frame.
+        camera.eye = camera.center + rotated_offset
+        camera.up = up
+        self._app.applyCameraData(camera)
 
     def _get_origin_frame(self):
         if self.cfg.origin_type == "body":
