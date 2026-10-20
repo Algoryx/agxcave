@@ -131,8 +131,8 @@ Forwarder895 is Forwarder895Basic:
             start: -Math.PI
             end: Math.PI
 
-    #Add gripper hinge friction
-    friction_coefficient is Real: 0.01
+    # Configure friction for the passive hinges connecting the grapple to the crane.
+    friction_coefficient is Real: 0.05
     hinge_gripper_top.friction becomes Physics.Interactions.Dissipation.DryScaleBoxFriction:
             coefficient: friction_coefficient
     hinge_gripper_swing.friction becomes Physics.Interactions.Dissipation.DryScaleBoxFriction:
