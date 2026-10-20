@@ -28,8 +28,8 @@ class IdealPDJointController(JointControllerBase):
 
     def __init__(self, cfg: JointControllerBaseCfg, joint: Joint, signal_alias: str, command_mode: CommandMode):
         super().__init__(cfg, joint, signal_alias, command_mode)
-        self.stiffness = self._cfg.stiffness if self._cfg.stiffness is not None else 0.0
-        self.damping = self._cfg.damping if self._cfg.damping is not None else 0.0
+        self.stiffness = self.cfg.stiffness if self.cfg.stiffness is not None else 0.0
+        self.damping = self.cfg.damping if self.cfg.damping is not None else 0.0
 
     def compute(self) -> float:
         state = self.joint.state
