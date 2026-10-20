@@ -172,6 +172,7 @@ class WheelBogie:
 
     def setup_planetary_gear(self):
         pl = agxPowerLine.PowerLine.find(simulation(), "OpenPlxPowerLine")
+        assert pl is not None, "Could not find: OpenPlxPowerLine"
         shaft_unit = pl.getUnit(self.model_path + ".drive_train.diff_shaft_" + self.name)
         assert shaft_unit, "Could not find: " + self.model_path + ".drive_train.diff_shaft_" + self.name
         shaft_dim = shaft_unit.getActiveDimension(0)

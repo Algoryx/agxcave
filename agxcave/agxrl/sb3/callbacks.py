@@ -198,6 +198,8 @@ class VideoEvalCallback(BaseCallback):
             except Exception as e:
                 logger.debug(f"Could not check existing AGX processes: {e}")
 
+        base_env = None
+        temp_eval_env = None
         try:
             # Ensure video directory exists
             os.makedirs(self.video_dir, exist_ok=True)
@@ -325,9 +327,9 @@ class VideoEvalCallback(BaseCallback):
             logger.error(f"Error during video evaluation: {e}")
             # Ensure cleanup happens even on error
             try:
-                if "temp_eval_env" in locals():
+                if temp_eval_env is not None:
                     temp_eval_env.close()
-                if "base_env" in locals() and hasattr(base_env, "close"):
+                if base_env is not None and hasattr(base_env, "close"):
                     base_env.close()
 
                 # Force cleanup AGX processes even on error

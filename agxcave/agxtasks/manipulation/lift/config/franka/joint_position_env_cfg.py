@@ -18,7 +18,8 @@ FRANKA_ARM_JOINTS = (
 )
 
 FRANKA_ARM_DEFAULTS = {
-    joint_name: cast(dict[str, float], FRANKA_PANDA_CFG.init_state.joint_pos)[joint_name] for joint_name in FRANKA_ARM_JOINTS
+    joint_name: cast(dict[str, float], FRANKA_PANDA_CFG.init_state.joint_pos)[joint_name]
+    for joint_name in FRANKA_ARM_JOINTS
 }
 
 
