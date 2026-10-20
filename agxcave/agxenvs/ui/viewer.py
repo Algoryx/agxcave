@@ -99,16 +99,28 @@ class Viewer:
         horizontal_distance = math.hypot(offset.x(), offset.y())
         # The AGX orbit camera measures heading from negative Y toward positive X.
         heading = math.atan2(offset.x(), -offset.y()) + yaw_delta
+        current_elevation = math.atan2(offset.z(), horizontal_distance)
         elevation = max(
             math.radians(-85.0),
-            min(math.radians(85.0), math.atan2(offset.z(), horizontal_distance) + pitch_delta),
+            min(math.radians(85.0), current_elevation + pitch_delta),
         )
         distance = max(0.5, min(100.0, offset.length() * math.exp(-zoom_delta)))
+
+        # Rotate the live up vector with the eye offset to retain mouse-created
+        # roll. Supplying only heading/elevation would rebuild an upright view.
+        yaw_rotation = agx.Quat(yaw_delta, agx.Vec3.Z_AXIS())
+        pitch_rotation = agx.Quat(
+            current_elevation - elevation,
+            agx.Vec3(math.cos(heading), math.sin(heading), 0.0),
+        )
+        rotated_offset = pitch_rotation * (yaw_rotation * offset)
+        rotated_offset *= distance / offset.length()
+        up = pitch_rotation * (yaw_rotation * camera.up)
         self._app.setOrbitCamera(
             self._orbit_marker_node,
-            heading,
-            elevation,
-            distance,
+            camera.center + rotated_offset,
+            camera.center,
+            up,
         )
 
     def _get_origin_frame(self):
