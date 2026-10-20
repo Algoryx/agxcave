@@ -206,7 +206,7 @@ class Articulation(AssetBase):
             joint = self.joint_interface.joints[jname]
             c_pos = agxModel.ConstraintPosition(
                 joint.constraints.main,
-                joint.affine.inv_map(target_position),
+                joint.affine.inv_map_position(target_position),
             )
             pos_vec.append(c_pos)
 
