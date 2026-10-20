@@ -5,7 +5,7 @@ from __future__ import annotations
 
 import torch
 from collections.abc import Sequence
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, cast
 
 if TYPE_CHECKING:
     from . import noise_cfg
@@ -15,7 +15,7 @@ if TYPE_CHECKING:
 ##
 
 
-def constant_noise(data: torch.Tensor, cfg: noise_cfg.ConstantNoiseCfg) -> torch.Tensor:
+def constant_noise(data: torch.Tensor, cfg: noise_cfg.NoiseCfg) -> torch.Tensor:
     """Applies a constant noise bias to a given data set.
 
     Args:
@@ -25,6 +25,8 @@ def constant_noise(data: torch.Tensor, cfg: noise_cfg.ConstantNoiseCfg) -> torch
     Returns:
         The data modified by the noise parameters provided.
     """
+    # Only assigned as ConstantNoiseCfg.func, which is called as cfg.func(data, cfg).
+    cfg = cast("noise_cfg.ConstantNoiseCfg", cfg)
 
     # fix tensor device for bias on first call and update config parameters
     if isinstance(cfg.bias, torch.Tensor):
@@ -40,7 +42,7 @@ def constant_noise(data: torch.Tensor, cfg: noise_cfg.ConstantNoiseCfg) -> torch
         raise ValueError(f"Unknown operation in noise: {cfg.operation}")
 
 
-def uniform_noise(data: torch.Tensor, cfg: noise_cfg.UniformNoiseCfg) -> torch.Tensor:
+def uniform_noise(data: torch.Tensor, cfg: noise_cfg.NoiseCfg) -> torch.Tensor:
     """Applies a uniform noise to a given data set.
 
     Args:
@@ -50,6 +52,8 @@ def uniform_noise(data: torch.Tensor, cfg: noise_cfg.UniformNoiseCfg) -> torch.T
     Returns:
         The data modified by the noise parameters provided.
     """
+    # Only assigned as UniformNoiseCfg.func, which is called as cfg.func(data, cfg).
+    cfg = cast("noise_cfg.UniformNoiseCfg", cfg)
 
     # fix tensor device for n_max on first call and update config parameters
     if isinstance(cfg.n_max, torch.Tensor):
@@ -68,7 +72,7 @@ def uniform_noise(data: torch.Tensor, cfg: noise_cfg.UniformNoiseCfg) -> torch.T
         raise ValueError(f"Unknown operation in noise: {cfg.operation}")
 
 
-def gaussian_noise(data: torch.Tensor, cfg: noise_cfg.GaussianNoiseCfg) -> torch.Tensor:
+def gaussian_noise(data: torch.Tensor, cfg: noise_cfg.NoiseCfg) -> torch.Tensor:
     """Applies a gaussian noise to a given data set.
 
     Args:
@@ -78,6 +82,8 @@ def gaussian_noise(data: torch.Tensor, cfg: noise_cfg.GaussianNoiseCfg) -> torch
     Returns:
         The data modified by the noise parameters provided.
     """
+    # Only assigned as GaussianNoiseCfg.func, which is called as cfg.func(data, cfg).
+    cfg = cast("noise_cfg.GaussianNoiseCfg", cfg)
 
     # fix tensor device for mean on first call and update config parameters
     if isinstance(cfg.mean, torch.Tensor):
