@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Dict
+from typing import TYPE_CHECKING, Dict, cast
 
 from agxcave.agxenvs.managers.manager_base import ManagerTermBase
 from agxcave.agxenvs.managers import CurriculumTermCfg
@@ -16,6 +16,8 @@ from collections import deque
 
 class modify_reward_weight(ManagerTermBase):
     """Curriculum that modifies the reward weight based on step-wise schedule - IsaacLab style."""
+
+    cfg: CurriculumTermCfg
 
     def __init__(self, cfg: CurriculumTermCfg, env: ManagerBasedEnv):
         super().__init__(cfg, env)
@@ -32,8 +34,8 @@ class modify_reward_weight(ManagerTermBase):
 
     def __call__(self, env: ManagerBasedEnv, **kwargs) -> float:
         # Get parameters from config
-        weight = self.cfg.params["weight"]
-        num_steps = self.cfg.params["num_steps"]
+        weight = cast(float, self.cfg.params["weight"])
+        num_steps = cast(int, self.cfg.params["num_steps"])
 
         # Update term settings after num_steps (use parameters from config)
         if env.total_step_count > num_steps:
@@ -71,12 +73,12 @@ class DifficultyCurriculum(ManagerTermBase):
         super().__init__(cfg, env)
 
         # Get any already set difficulty, or use 0 by default.
-        env.difficulty = cfg.params.get("difficulty", 0.0)
+        env.difficulty = cast(float, cfg.params.get("difficulty", 0.0))
         # Get other parameters
-        self.downgrade_level = cfg.params.get("downgrade_level", 0.3)
-        self.upgrade_level = cfg.params.get("upgrade_level", 0.7)
-        maxlen = cfg.params.get("maxlen", 10)
-        self.increment = cfg.params.get("increment", 1 / 100.0)
+        self.downgrade_level = cast(float, cfg.params.get("downgrade_level", 0.3))
+        self.upgrade_level = cast(float, cfg.params.get("upgrade_level", 0.7))
+        maxlen = cast(int, cfg.params.get("maxlen", 10))
+        self.increment = cast(float, cfg.params.get("increment", 1 / 100.0))
         # Make instance of list
         self.success_list = deque(maxlen=maxlen)
 

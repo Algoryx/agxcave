@@ -15,7 +15,7 @@ class SkyBox:
             # The skybox only looks for cube maps via the AGX environment.
             environment: agxIO.Environment = agxIO.Environment.instance()
             paths: agxIO.FilePathContainer = environment.getFilePath(environment.RESOURCE_PATH)
-            paths.addFilePath(str(cfg.directory))  # pyright: ignore[reportArgumentType]
+            paths.addFilePath(str(cfg.directory))
 
         sky_box = agxOSG.SkyBox(
             name=cfg.name,

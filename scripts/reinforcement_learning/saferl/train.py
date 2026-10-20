@@ -8,9 +8,11 @@ import numpy as np
 import gymnasium as gym
 from datetime import datetime
 import multiprocessing as mp
+from typing import cast
 from safe_rl.runners import OnPolicyRunner, OffPolicyRunner
 
 from agxcave.agxenvs.utils.hydra_utils import hydra_task_config
+from agxcave.agxenvs import ManagerBasedEnv
 from agxcave.agxrl.saferl.vecenv_wrapper import SubprocSafeRlWrapper
 from agxcave.agxrl.saferl.cli_args import add_saferl_args
 import agxcave.agxtasks  # noqa: F401 - task registration
@@ -23,7 +25,7 @@ AGENT_ENTRY_POINTS = {
 
 
 def add_training_args(parser):
-    parser.add_argument("--task", type=str, default=None, help="Name of the task.")
+    parser.add_argument("--task", type=str, required=True, help="Name of the task.")
     parser.add_argument(
         "--algorithm",
         type=str,
@@ -82,17 +84,17 @@ class PolicyObsWrapper(gym.ObservationWrapper):
 
     def __init__(self, env):
         super().__init__(env)
-        policy_space = env.observation_space["policy"]
+        policy_space = cast(gym.spaces.Box, cast(gym.spaces.Dict, env.observation_space)["policy"])
 
         if hasattr(policy_space, "shape") and len(policy_space.shape) > 1:
             from gymnasium.spaces import Box
 
-            flat_size = np.prod(policy_space.shape)
+            flat_size = int(np.prod(policy_space.shape))
             self.observation_space = Box(
                 low=np.full(flat_size, policy_space.low.min()),
                 high=np.full(flat_size, policy_space.high.max()),
                 shape=(flat_size,),
-                dtype=policy_space.dtype,
+                dtype=policy_space.dtype.type,
             )
         else:
             self.observation_space = policy_space
@@ -112,7 +114,7 @@ def make_env(rank: int, task: str, env_cfg, seed=None):
         env = PolicyObsWrapper(env)
         if seed is not None:
             try:
-                env.seed(seed + rank)
+                cast(ManagerBasedEnv, env.unwrapped).seed(seed + rank)
             except (AttributeError, NotImplementedError):
                 pass
         return env
@@ -124,8 +126,9 @@ def make_env(rank: int, task: str, env_cfg, seed=None):
 parser = argparse.ArgumentParser(description="Train Safe-RL agent.")
 add_training_args(parser)
 add_saferl_args(parser)
-task_name, original_argv = get_task_and_clean_args()
+_, original_argv = get_task_and_clean_args()
 args_cli = parser.parse_args(original_argv[1:])
+task_name: str = args_cli.task
 
 algorithm = args_cli.algorithm
 AGENT = AGENT_ENTRY_POINTS[algorithm]

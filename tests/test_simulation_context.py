@@ -1,10 +1,12 @@
 from __future__ import annotations
 
 from types import SimpleNamespace
+from typing import cast
 
 import pytest
 
 try:
+    import agxSDK
     import agxcave.agxenvs.sim.simulation_context as simulation_context_module
     from agxcave.agxenvs.sim import SimulationContext
 except Exception:
@@ -39,7 +41,7 @@ def _start_viewer(monkeypatch):
     monkeypatch.setattr(simulation_context_module.agx, "HighAccuracyTimer", lambda enabled: enabled)
 
     context = SimulationContext.__new__(SimulationContext)
-    context._sim = SimpleNamespace()
+    context._sim = cast(agxSDK.Simulation, SimpleNamespace())
 
     result = context._start_viewer([])
 
@@ -60,3 +62,15 @@ def test_start_viewer_uses_active_scene_group(monkeypatch):
     _returned_app, _timer, root = result
 
     assert root == "active-scene"
+
+
+def test_reset_sim_and_capture_time_without_graphics(sim_ctx):
+    assert sim_ctx.app.getVideoServerCapture() is None
+    sim_ctx.step()
+    assert sim_ctx.sim.getTimeStamp() > 0.0
+
+    sim_ctx.reset_sim_and_capture_time()
+
+    assert sim_ctx.sim.getTimeStamp() == pytest.approx(0.0)
+    sim_ctx.step()
+    assert sim_ctx.sim.getTimeStamp() == pytest.approx(sim_ctx.dt)

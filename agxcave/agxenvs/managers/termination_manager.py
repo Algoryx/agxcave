@@ -64,9 +64,9 @@ class TerminationManager(ManagerBase):
     # ------------------------------------------------------------------ #
     # RL-loop hooks
     # ------------------------------------------------------------------ #
-    def reset(self) -> dict[str, int]:
+    def reset(self) -> dict[str, float]:
         """Return episode counts and clear internal flags."""
-        extras: dict[str, int] = {}
+        extras: dict[str, float] = {}
         for name, flag in self._term_dones.items():
             extras[f"Episode_Termination/{name}"] = int(flag)
             self._term_dones[name] = False

@@ -3,6 +3,7 @@
 import argparse
 import os
 import time
+from typing import cast
 import numpy as np
 from stable_baselines3 import PPO
 from stable_baselines3.common.vec_env import VecNormalize, DummyVecEnv
@@ -18,7 +19,7 @@ import agxcave.agxtasks  # noqa: F401 - task registration
 
 
 def add_play_args(parser):
-    parser.add_argument("--task", type=str, default=None, help="Name of the task.")
+    parser.add_argument("--task", type=str, required=True, help="Name of the task.")
     parser.add_argument("--load-run", type=str, required=True, help="Run timestamp (e.g., 2025-09-01_10-31-06)")
     parser.add_argument(
         "--checkpoint",
@@ -47,8 +48,9 @@ parser = argparse.ArgumentParser(
     description="Evaluate trained SB3 agent in AGX Cave environments. If no checkpoint is specified, uses final model."
 )
 add_play_args(parser)
-task_name, original_argv = get_task_and_clean_args()
+_, original_argv = get_task_and_clean_args()
 args_cli = parser.parse_args(original_argv[1:])
+task_name: str = args_cli.task
 
 
 @hydra_task_config(task_name, "sb3_cfg_entry_point")
@@ -89,6 +91,7 @@ def main(env_cfg, agent_cfg):
         print(f"No VecNormalize file found for {model_type}. Evaluation will not be normalized.")
 
     agx_args = build_agx_args(args_cli.agx_args, rcs=args_cli.rcs)
+    video_path: str | None = None
     if args_cli.video:
         video_dir = os.path.join(run_dir, "video")
         os.makedirs(video_dir, exist_ok=True)
@@ -138,7 +141,7 @@ def main(env_cfg, agent_cfg):
         done = False
 
         while not done:
-            action, _states = model.predict(obs, deterministic=args_cli.deterministic)
+            action, _states = model.predict(cast(np.ndarray, obs), deterministic=args_cli.deterministic)
             try:
                 obs, reward, done, info = env.step(action)
             except ExitException as e:
@@ -170,7 +173,7 @@ def main(env_cfg, agent_cfg):
     print(f"Mean length: {mean_length:.1f} steps")
     print(f"Min/Max reward: {min(episode_rewards):.3f}/{max(episode_rewards):.3f}")
 
-    if args_cli.video:
+    if video_path is not None:
         print(f"Video saved to: {video_path}.mp4")
 
     print("=" * 50)

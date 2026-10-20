@@ -14,12 +14,24 @@ Comes with [stable-baselines3](https://pypi.org/project/stable-baselines3/) and 
 
 AGXCave Version | Recommended AGX Version
 ----------------|------------------------
-0.1.23 - 0.1.24 | 2.42.3.0
+0.1.23 - 0.1.25 | 2.42.3.0
 0.1.18 - 0.1.22 | 2.42.2.0
 0.1.16 - 0.1.17 | 2.42.1.1
 0.1.13 - 0.1.15 | 2.42.1.0
 0.1.11 - 0.1.12 | 2.42.0.2
 0.1.2 - 0.1.10  | 2.41.3.2
+
+## Pytest on Ubuntu 26.04 with Python 3.14.4
+
+Python 3.14.4 is the current default for Ubuntu 26.04. The now reverted incremental garbage collector cause `pytest` to fail. Python 3.14.5 and later use the restored garbage collector (see the [Python 3.14.5 release notes](https://docs.python.org/3.14/whatsnew/3.14.html#notable-changes-in-3-14-5)). Pin a newer 3.14 patch version to fix the problem:
+
+```bash
+# Upgrade uv to support python pin
+uv self update
+uv python pin 3.14.5
+uv sync --extra learn
+uv run pytest
+```
 
 ## Resources
 

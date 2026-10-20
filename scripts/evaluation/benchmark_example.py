@@ -292,8 +292,8 @@ def demo_metrics_collection(env_name: str = "agxcave/Rock-Capturing-v0"):
             obs, reward, done, truncated, info = env.step(action)
 
             # Record step metrics
-            collector.record_step(action, reward, info)
-            total_reward += reward
+            collector.record_step(action, float(reward), info)
+            total_reward += float(reward)
 
             if done or truncated:
                 break

@@ -20,7 +20,7 @@ if TYPE_CHECKING:
     from .protocols import EvaluationConfig
 
 
-def save_results(results: dict, filepath: str, include_timestamp: bool = True):
+def save_results(results: dict, filepath: str | Path, include_timestamp: bool = True):
     """
     Save evaluation results to JSON file with metadata.
 
@@ -59,7 +59,7 @@ def save_results(results: dict, filepath: str, include_timestamp: bool = True):
     return str(filepath)
 
 
-def load_results(filepath: str) -> dict:
+def load_results(filepath: str | Path) -> dict:
     """
     Load evaluation results from JSON file.
 
@@ -249,6 +249,7 @@ Usage:
 """
 
 import gymnasium as gym
+from pathlib import Path
 from agxcave.agxenvs.evaluation import BenchmarkSuite, BenchmarkConfig
 
 def main():
@@ -290,8 +291,9 @@ def main():
     results = suite.run_benchmark(make_env)
 
     # Save results
-    suite.save_results('{output_dir}/benchmark_results.json')
-    suite.generate_report('{output_dir}/benchmark_report.txt')
+    results_dir = Path({output_dir!r})
+    suite.save_results(results_dir / 'benchmark_results.json')
+    suite.generate_report(results_dir / 'benchmark_report.txt')
 
     print(f"\\nBenchmark completed!")
     print(f"Results saved to: {output_dir}/")
@@ -328,7 +330,7 @@ if __name__ == "__main__":
 
 
 def integrate_with_wandb(
-    results: dict, project_name: str = "agxcave-benchmark", run_name: str = None, tags: list = None
+    results: dict, project_name: str = "agxcave-benchmark", run_name: str | None = None, tags: list | None = None
 ):
     """
     Log evaluation results to Weights & Biases.

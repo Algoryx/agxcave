@@ -39,12 +39,12 @@ def build_joints(
 
         if hinge is not None:
             joint_type = JointType.HINGE
+            c1dof = hinge
         elif prism is not None:
             joint_type = JointType.PRISMATIC
+            c1dof = prism
         else:
             raise ValueError(f"Joint {joint_name!r} has neither hinge nor prismatic constraints")
-
-        c1dof = hinge or prism
 
         relative_actuator_name = f"{joint_name}{read_mode.actuator_suffix}"
         try:

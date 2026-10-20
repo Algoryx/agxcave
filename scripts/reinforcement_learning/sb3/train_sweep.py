@@ -28,6 +28,7 @@ try:
 
     WANDB_AVAILABLE = True
 except ImportError:
+    wandb = None
     WANDB_AVAILABLE = False
     print("Warning: wandb not available. Sweep integration disabled.")
 
@@ -110,7 +111,7 @@ _EXCAVATION_PARAM_MAPPINGS = {
 
 def update_env_config_from_wandb(env_cfg, args_cli):
     """Update environment configuration with wandb sweep parameters."""
-    if not WANDB_AVAILABLE or wandb.run is None:
+    if wandb is None or wandb.run is None:
         return env_cfg
 
     wandb_config = dict(wandb.config)
@@ -303,8 +304,9 @@ parser = argparse.ArgumentParser(description="Train RL agent with SB3 and wandb 
 add_sb3_args(parser)
 add_env_sweep_args(parser)
 
-task_name, original_argv = get_task_and_clean_args()
+_, original_argv = get_task_and_clean_args()
 args_cli = parser.parse_args(original_argv[1:])
+task_name: str = args_cli.task
 # Strip env sweep args from sys.argv so Hydra only sees its own key=value overrides
 _, _remaining_argv = parser.parse_known_args(sys.argv[1:])
 sys.argv[1:] = _remaining_argv

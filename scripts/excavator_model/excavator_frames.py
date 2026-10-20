@@ -78,6 +78,7 @@ def build_scene():
     b2 = sim.getObserverFrame("HingeVelocityExcavator.Boom.B2_ObserverBoom")
     b3 = sim.getObserverFrame("HingeVelocityExcavator.Arm.B3_ObserverArm")
     b4 = sim.getObserverFrame("HingeVelocityExcavator.TiltRotAttachmentPlate.B4_ObserverBucket")
+    assert base is not None and b2 is not None and b3 is not None and b4 is not None
 
     frame_pairs = [
         (base, b2),  # boom_right_hinge_joint
@@ -92,10 +93,7 @@ def build_scene():
         name: hinge_joints[name] for name in joint_names if name in hinge_joints and name.endswith("hinge_joint")
     }
 
-    joint_offsets = {
-        joint: angle_between_x_axes(prev, nxt)  # type: ignore
-        for joint, (prev, nxt) in zip(hinge_joints, frame_pairs)
-    }
+    joint_offsets = {joint: angle_between_x_axes(prev, nxt) for joint, (prev, nxt) in zip(hinge_joints, frame_pairs)}
 
     # remove the excavator from the simulation and reload it with the offsets.
     sim.cleanup(agxSDK.Simulation.CLEANUP_ALL, False)
@@ -180,7 +178,7 @@ def remove_joint_ranges(robot: KomatsuExcavator, joint_names: Sequence[str]) -> 
 
 
 def render_observers(sim: agxSDK.Simulation):
-    for oframe in sim.getObserverFrames():  # type: ignore
+    for oframe in sim.getObserverFrames():
         agxOSG.createVisual(oframe, root(), 0.5)
 
 
@@ -194,7 +192,8 @@ def angle_between_x_axes(of_a: agx.ObserverFrame, of_b: agx.ObserverFrame) -> fl
     xb = qb * agx.Vec3.X_AXIS()
     zb = qb * agx.Vec3.Z_AXIS()
 
-    # Signed angle around the second frame's Z axis
+    # Signed angle around the second frame's Z axis.
+    # Note: Vec3 * Vec3 is the dot product in AGX, not component-wise.
     dot = max(-1.0, min(1.0, xa * xb))
     angle = math.atan2(zb * xa.cross(xb), dot)
     return angle

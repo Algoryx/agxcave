@@ -36,6 +36,7 @@ Example Usage:
     results = protocol.evaluate_agent(your_agent, your_env)
 
     # Full benchmark suite comparing multiple algorithms
+    from pathlib import Path
     from agxcave.agxenvs.evaluation import BenchmarkSuite, BenchmarkConfig
 
     suite = BenchmarkSuite(BenchmarkConfig(num_evaluation_runs=5, episodes_per_run=50))
@@ -44,7 +45,7 @@ Example Usage:
     suite.add_algorithm('Random', lambda obs: env.action_space.sample())
 
     results = suite.run_benchmark(lambda: gym.make('agxcave/Rock-Capturing-v0'))
-    suite.generate_report('benchmark_report.txt')
+    suite.generate_report(Path('benchmark_report.txt'))
 
     # Real-time metrics collection during training
     from agxcave.agxenvs.evaluation import MetricsCollector

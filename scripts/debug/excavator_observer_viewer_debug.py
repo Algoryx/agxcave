@@ -3,6 +3,8 @@ INTERNAL DEBUG SCRIPT.
 Created for testing observer-based viewer origin on the excavator scene.
 """
 
+from typing import cast
+
 from agxPythonModules.utils.environment import simulation, application, root, init_app
 
 from agxcave.agxenvs.sim import SimulationContext
@@ -22,7 +24,11 @@ from agxcave.agxenvs.scene import InteractiveSceneCfg
 from agxcave.agxenvs.scene import InteractiveScene
 from agxcave.agxenvs.ui import Viewer
 
-from scripts.excavator_model.gamepad_control import GamepadControl
+from scripts.excavator_model.gamepad_control import (
+    ExcavatorArmGamepadController,
+    ExcavatorDriveGamepadController,
+    GamepadControl,
+)
 
 
 def build_scene():
@@ -41,8 +47,9 @@ def build_scene():
     _ = Viewer(scene.cfg.viewer)
     scene.reset()
 
-    robot: KomatsuExcavator = scene.get_asset("robot")  # type: ignore
-    _ = GamepadControl(robot)
+    robot: KomatsuExcavator = cast(KomatsuExcavator, scene.get_asset("robot"))
+    control = GamepadControl(ExcavatorArmGamepadController(robot), ExcavatorDriveGamepadController(robot))
+    control.enable(True)
 
 
 if __name__ == "__main__":

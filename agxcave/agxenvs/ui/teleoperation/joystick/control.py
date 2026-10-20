@@ -187,9 +187,22 @@ class Joystick:
             return value
 
     def read_hat(self, axis: Literal["x", "y"]) -> float:
-        """Returns the state of the hat axis."""
+        """Return the signed D-pad state for a horizontal or vertical axis."""
 
-        # Only one hat is supported.
+        if self._is_controller:
+            import pygame
+
+            if axis == "x":
+                positive = pygame.CONTROLLER_BUTTON_DPAD_RIGHT
+                negative = pygame.CONTROLLER_BUTTON_DPAD_LEFT
+            else:
+                positive = pygame.CONTROLLER_BUTTON_DPAD_UP
+                negative = pygame.CONTROLLER_BUTTON_DPAD_DOWN
+            return float(self._controller.get_button(positive)) - float(self._controller.get_button(negative))
+
+        # The raw joystick fallback exposes its D-pad as one hat. Only one
+        # hat is supported because the fallback map currently addresses a
+        # single gamepad.
         hat_index = 0
 
         axis_index = 0 if axis == "x" else 1

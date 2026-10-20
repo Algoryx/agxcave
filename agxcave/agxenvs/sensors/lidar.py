@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, cast
 from itertools import count
 import numpy as np
 
@@ -79,7 +79,7 @@ class Lidar(Sensor):
             terrain: agxTerrain.Terrain = terrains[0]
             env.add(terrain)
             # then add all the rigid bodies in the simulation
-            for rb in simulation().getRigidBodies():  # type: ignore
+            for rb in simulation().getRigidBodies():
                 env.add(rb)
             self._environment = env
             assert self._environment is not None
@@ -110,17 +110,17 @@ class Lidar(Sensor):
             return of
 
         if self.cfg.origin_type == "observer":
-            src = sim.getObserverFrame(cfg.origin_name)
+            src = sim.getObserverFrame(cast(str, cfg.origin_name))
             if src is None:
                 raise RuntimeError(f"Observer frame: {cfg.origin_name} not in simulation")
-            ref_body = src.getRigidBody()  # type: ignore
+            ref_body = src.getRigidBody()
             # Transformation from origin body to reference frame
-            T_body_to_ref = src.getLocalTransform()  # type: ignore
+            T_body_to_ref = src.getLocalTransform()
             lidar_observer = _make_observer(cfg.name, ref_body, T_rel * T_body_to_ref)
             sim.add(lidar_observer)
 
         elif self.cfg.origin_type == "body":
-            ref_body = sim.getRigidBody(cfg.origin_name)
+            ref_body = sim.getRigidBody(cast(str, cfg.origin_name))
             if ref_body is None:
                 raise RuntimeError(f"Rigid body: {cfg.origin_name} not in simulation")
             lidar_observer = agx.ObserverFrame(cfg.name, ref_body, T_rel)

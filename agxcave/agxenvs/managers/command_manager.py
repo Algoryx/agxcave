@@ -3,7 +3,7 @@
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Sequence, Dict, Any
+from typing import TYPE_CHECKING, Dict, Any
 import torch
 from prettytable import PrettyTable
 import agx
@@ -161,7 +161,7 @@ class CommandManager(ManagerBase):
     # ------------------------------------------------------------------
 
     @property
-    def active_terms(self) -> Sequence[str]:
+    def active_terms(self) -> list[str]:
         return list(self._term_names)
 
     def get_command(self, name: str) -> torch.Tensor:
@@ -218,9 +218,9 @@ class CommandManager(ManagerBase):
         if isinstance(self.cfg, dict):
             cfg_items = list(self.cfg.items())
         else:  # dataclass or namespace – collect class attrs then instance attrs
-            cfg_items: Dict[str, Any] = {k: v for k, v in vars(self.cfg.__class__).items() if not k.startswith("__")}
-            cfg_items.update(self.cfg.__dict__)
-            cfg_items = list(cfg_items.items())
+            cfg_dict: Dict[str, Any] = {k: v for k, v in vars(self.cfg.__class__).items() if not k.startswith("__")}
+            cfg_dict.update(self.cfg.__dict__)
+            cfg_items = list(cfg_dict.items())
 
         for name, term_cfg in cfg_items:
             if term_cfg is None or callable(term_cfg):

@@ -3,6 +3,7 @@ INTERNAL DEV SCRIPT.
 """
 
 import logging
+from typing import cast
 
 import agx
 import agxModel
@@ -47,8 +48,8 @@ def build_scene():
     scene = InteractiveScene(FrankaCubeLiftEnvCfg().scene, sim_ctx=sim_ctx)
     scene.reset()
 
-    panda: Articulation = scene.assets["robot"]  # type: ignore
-    cube: RigidBody = scene.assets["cube"]  # type: ignore
+    panda: Articulation = cast(Articulation, scene.assets["robot"])
+    cube: RigidBody = cast(RigidBody, scene.assets["cube"])
     hover_joint_targets = _solve_hover_pose(panda, cube)
     panda.set_joint_positions(hover_joint_targets | GRIPPER_OPEN)
     panda.set_joint_position_target(hover_joint_targets | GRIPPER_OPEN)

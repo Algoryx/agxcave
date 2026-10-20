@@ -18,7 +18,7 @@ Key Features:
 import time
 import numpy as np
 from pathlib import Path
-from typing import Callable, Any
+from typing import Callable, Any, cast
 from dataclasses import dataclass
 from concurrent.futures import ThreadPoolExecutor, as_completed
 
@@ -69,6 +69,8 @@ class BenchmarkSuite:
     5. Integration with wandb experiment tracking
 
     Usage:
+        from pathlib import Path
+
         suite = BenchmarkSuite(config=BenchmarkConfig())
 
         # Add algorithms to benchmark
@@ -81,10 +83,10 @@ class BenchmarkSuite:
 
         # Generate reports
         suite.generate_report()
-        suite.save_results('benchmark_results.json')
+        suite.save_results(Path('benchmark_results.json'))
     """
 
-    def __init__(self, config: BenchmarkConfig = None):
+    def __init__(self, config: BenchmarkConfig | None = None):
         self.config = config or BenchmarkConfig()
         self.algorithms = {}  # {name: agent}
         self.results = {}  # {algorithm_name: [run_results]}
@@ -257,7 +259,7 @@ class BenchmarkSuite:
                 "episodes_per_run": self.config.episodes_per_run,
                 "total_episodes": self.config.num_evaluation_runs * self.config.episodes_per_run,
                 "benchmark_duration": self.benchmark_end_time - self.benchmark_start_time
-                if self.benchmark_end_time
+                if self.benchmark_end_time and self.benchmark_start_time
                 else None,
             },
             "algorithm_statistics": {},
@@ -321,7 +323,7 @@ class BenchmarkSuite:
 
         return summary
 
-    def _compute_confidence_interval(self, values: list, confidence: float = None) -> tuple:
+    def _compute_confidence_interval(self, values: list, confidence: float | None = None) -> tuple:
         """Compute confidence interval for a list of values."""
         if not values or len(values) < 2:
             return (0.0, 0.0)
@@ -365,7 +367,7 @@ class BenchmarkSuite:
                 scores2 = [r["composite_score"] for r in self.results[name2]]
 
                 # Perform t-test
-                t_stat, p_value = ttest_ind(scores1, scores2)
+                t_stat, p_value = cast(tuple[float, float], ttest_ind(scores1, scores2))
 
                 # Effect size (Cohen's d)
                 pooled_std = np.sqrt((np.var(scores1) + np.var(scores2)) / 2)
@@ -442,7 +444,7 @@ class BenchmarkSuite:
 
         print("=" * 70)
 
-    def generate_report(self, filepath: str = None) -> str:
+    def generate_report(self, filepath: Path | None = None) -> str:
         """
         Generate comprehensive benchmark report.
 
@@ -493,15 +495,15 @@ class BenchmarkSuite:
         report_text = "\n".join(report_parts)
 
         # Save to file if requested
-        if filepath:
-            Path(filepath).parent.mkdir(parents=True, exist_ok=True)
-            with open(filepath, "w") as f:
+        if filepath is not None:
+            filepath.parent.mkdir(parents=True, exist_ok=True)
+            with filepath.open("w") as f:
                 f.write(report_text)
             print(f"Report saved to {filepath}")
 
         return report_text
 
-    def save_results(self, filepath: str):
+    def save_results(self, filepath: Path):
         """Save complete benchmark results to JSON file."""
         import json
 
@@ -526,9 +528,9 @@ class BenchmarkSuite:
             "generated_at": time.time(),
         }
 
-        Path(filepath).parent.mkdir(parents=True, exist_ok=True)
+        filepath.parent.mkdir(parents=True, exist_ok=True)
 
-        with open(filepath, "w") as f:
+        with filepath.open("w") as f:
             json.dump(save_data, f, indent=2)
 
         print(f"Results saved to {filepath}")
@@ -601,7 +603,7 @@ class AlgorithmComparison:
         std1, std2 = np.std(values1), np.std(values2)
 
         # Statistical test
-        t_stat, p_value = ttest_ind(values1, values2)
+        t_stat, p_value = cast(tuple[float, float], ttest_ind(values1, values2))
 
         # Effect size (Cohen's d)
         pooled_std = np.sqrt((np.var(values1) + np.var(values2)) / 2)

@@ -14,7 +14,7 @@ from agxcave.agxenvs.common import VIEWER_CFG
 # ----------------------------------------------------------------------
 # Helpers
 # ----------------------------------------------------------------------
-def create_visual(obj, color: Color = None):
+def create_visual(obj, color: Color | None = None):
     node = agxOSG.createVisual(obj, root())
     if color is not None:
         agxOSG.setDiffuseColor(node, color)

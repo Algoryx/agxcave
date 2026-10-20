@@ -642,6 +642,7 @@ def test_task_space_velocity_actions_command_zero_velocity_when_ik_fails(
 
 def test_task_space_pose_action_reaches_relative_target_in_sim(panda_action_runtime_env: ManagerBasedEnv):
     runtime_env = cast(_RuntimeEnv, panda_action_runtime_env)
+    assert runtime_env.sim_ctx is not None
     action = TaskSpacePoseAction(
         TaskSpacePoseActionCfg(
             asset_name="robot",
@@ -662,7 +663,7 @@ def test_task_space_pose_action_reaches_relative_target_in_sim(panda_action_runt
     action.apply_actions()
 
     for _ in range(180):
-        runtime_env.sim_ctx.step(render=runtime_env.render)  # type: ignore[union-attr]
+        runtime_env.sim_ctx.step(render=runtime_env.render)
 
     q_final = action._get_current_q()
     ee_rot_final, ee_pos_final = action._chain.compute_FK_b(q=q_final)
@@ -673,6 +674,7 @@ def test_task_space_pose_action_reaches_relative_target_in_sim(panda_action_runt
 
 def test_task_space_twist_action_follows_twist_in_sim(gofa_velocity_action_runtime_env: ManagerBasedEnv):
     runtime_env = cast(_RuntimeEnv, gofa_velocity_action_runtime_env)
+    assert runtime_env.sim_ctx is not None
     action = TaskSpaceTwistAction(
         TaskSpaceTwistActionCfg(
             asset_name="robot",
@@ -688,11 +690,11 @@ def test_task_space_twist_action_follows_twist_in_sim(gofa_velocity_action_runti
     action.process_actions(torch.tensor(target_twist, device=action.device))
     for _ in range(180):
         action.apply_actions()
-        runtime_env.sim_ctx.step(render=runtime_env.render)  # type: ignore[union-attr]
+        runtime_env.sim_ctx.step(render=runtime_env.render)
 
     q_final = action._get_current_q()
     ee_rot_final, ee_pos_final = action._chain.compute_FK_b(q=q_final)
-    duration = 180 * runtime_env.sim_ctx.dt  # type: ignore[union-attr]
+    duration = 180 * runtime_env.sim_ctx.dt
     expected_rot = agx_math.quat_from_angle_axis(agx.Vec3(*target_twist[3:]) * duration) * ee_rot_current
 
     assert action.action_was_accepted == ActionAcceptance.ACCEPTED

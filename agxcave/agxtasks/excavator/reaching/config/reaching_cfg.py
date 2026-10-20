@@ -295,7 +295,7 @@ class ExcavatorReachEnvCfg(ManagerBasedEnvCfg):
     terminations: TerminationsCfg = TerminationsCfg()
     events: EventsCfg = EventsCfg()
     commands: CommandsCfg = CommandsCfg()
-    curriculums: CurriculumCfg = CurriculumCfg()
+    curriculums: CurriculumCfg | None = CurriculumCfg()
     decimation: int = 4
 
 

@@ -44,9 +44,10 @@ class MeshObject(AssetBase):
         # Wrap that Convex in a Geometry, then create material & set density
         geom = agxCollide.Geometry(initial_convex)
         mm: agxSDK.MaterialManager = simulation().getMaterialManager()
-        self._mat: agx.Material = mm.getMaterial(self.cfg.material_name)  # type: ignore
-        if self._mat is None:
-            self._mat = agx.Material(self.cfg.material_name)
+        material = mm.getMaterial(self.cfg.material_name)
+        if material is None:
+            material = agx.Material(self.cfg.material_name)
+        self._mat: agx.Material = material
         self._mat.getBulkMaterial().setDensity(self.cfg.density)
         geom.setMaterial(self._mat)
 
@@ -56,9 +57,7 @@ class MeshObject(AssetBase):
         self._body = body
         sim.add(self._body)
 
-    def _build_convex_shape(
-        self, mesh_file: str, scale_range: tuple[float, float] | None = None
-    ) -> agxCollide.Geometry:
+    def _build_convex_shape(self, mesh_file: str, scale_range: tuple[float, float] | None = None) -> agxCollide.Convex:
         """
         1) Read raw vertices + indices from `mesh_file`.
         2) If `scale_range` is given, sample a uniform scalar s ∈ [min, max],
@@ -73,7 +72,7 @@ class MeshObject(AssetBase):
                           one scalar uniformly and use it for all three axes.
                           If None, we use self.cfg.scale instead.
         Returns:
-            A fresh agxCollide.Geometry with a convex collider inside.
+            A fresh agxCollide.Convex collider.
         """
         # (1) Read raw vertices via MeshReader
         reader = agxIO.MeshReader()

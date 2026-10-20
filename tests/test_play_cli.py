@@ -1,26 +1,31 @@
 import argparse
+import warnings
 from pathlib import Path
 from types import SimpleNamespace
 from typing import cast
-import warnings
 
+import numpy as np
 import pytest
 import yaml
 from stable_baselines3.common.vec_env import DummyVecEnv
 
+from agxcave.agxenvs.sim import SimulationCfg
+from agxcave.agxenvs.ui.command_control_cfg import JoystickCommandControlCfg, KeyboardCommandControlCfg
+from agxcave.agxenvs.ui.teleoperation import ThumbstickAxis
+from agxcave.agxenvs.ui.teleoperation.joystick.triggers import Trigger
+from agxcave.agxenvs.utils.parse_cfg import _resolve_entry_point
 from agxcave.cli import train_cli
 from agxcave.cli.hydra_cli_utils import build_hydra_argv
+from agxcave.cli.play import play_lerobot_cli, play_sb3_cli
 from agxcave.cli.play.play_cli import configure_parser
-from agxcave.cli.play import play_sb3_cli
 from agxcave.cli.play.play_sb3_cli import (
     _apply_play_hydra_overrides,
     _build_vec_normalized_env,
     _load_play_agent_cfg,
     _load_play_env_cfg,
+    _print_command_bindings,
     _resolve_model_path,
 )
-from agxcave.agxenvs.utils.parse_cfg import _resolve_entry_point
-from agxcave.agxenvs.sim import SimulationCfg
 
 
 @pytest.mark.parametrize(
@@ -28,12 +33,326 @@ from agxcave.agxenvs.sim import SimulationCfg
     [
         (["agxcave/Task-v0", "run-001"], None),
         (["agxcave/Task-v0", "run-001", "--command-device", "keyboard"], "keyboard"),
+        (["agxcave/Task-v0", "run-001", "--command-device", "joystick"], "joystick"),
     ],
 )
 def test_play_command_device_is_optional(arguments, command_device):
     args = configure_parser(argparse.ArgumentParser()).parse_args(["sb3", *arguments])
 
     assert args.command_device == command_device
+
+
+def test_joystick_play_reports_only_completed_episodes_after_early_exit(monkeypatch, tmp_path, capsys):
+    """A user closing interactive play must not count a partial episode as completed."""
+    model_path = tmp_path / "final_model.zip"
+    model_path.touch()
+
+    class ExitDuringFirstEpisodeEnv:
+        def __init__(self):
+            self.closed = False
+
+        def reset(self):
+            return object()
+
+        def step(self, _action):
+            raise play_sb3_cli.ExitException("closed by joystick")
+
+        def close(self):
+            self.closed = True
+
+    env = ExitDuringFirstEpisodeEnv()
+    command_cfg = JoystickCommandControlCfg(command_term_name="base_velocity", command_mappings={})
+    command_device_cfg = SimpleNamespace(joystick_command_control=command_cfg)
+    joystick_command_wrappers = []
+    joystick_play_wrappers = []
+
+    monkeypatch.setattr(play_sb3_cli, "build_agx_args", lambda *_args, **_kwargs: [])
+    monkeypatch.setattr(play_sb3_cli, "_resolve_model_path", lambda _path: str(model_path))
+    monkeypatch.setattr(play_sb3_cli, "_load_play_env_cfg", lambda _path, cfg, _task: cfg)
+    monkeypatch.setattr(play_sb3_cli, "_load_play_agent_cfg", lambda *_args: {"normalize_obs": False})
+    monkeypatch.setattr(play_sb3_cli, "_load_command_device_cfg", lambda _task: command_device_cfg)
+    monkeypatch.setattr(play_sb3_cli.gym, "make", lambda *_args, **_kwargs: object())
+    monkeypatch.setattr(
+        play_sb3_cli,
+        "JoystickCommandControlWrapper",
+        lambda wrapped, cfg: joystick_command_wrappers.append(cfg) or wrapped,
+    )
+    monkeypatch.setattr(play_sb3_cli, "EpisodeStatsWrapper", lambda wrapped: wrapped)
+    monkeypatch.setattr(play_sb3_cli, "KeyBoardListenerWrapper", lambda wrapped: wrapped)
+    monkeypatch.setattr(
+        play_sb3_cli, "JoystickPlayControlWrapper", lambda wrapped, cfg: joystick_play_wrappers.append(cfg) or wrapped
+    )
+    monkeypatch.setattr(play_sb3_cli, "optional_realtime_wrapper", lambda wrapped, **_kwargs: wrapped)
+    monkeypatch.setattr(play_sb3_cli, "realtime_from_args", lambda _args: False)
+    monkeypatch.setattr(play_sb3_cli, "DummyVecEnv", lambda _env_fns: env)
+    monkeypatch.setattr(play_sb3_cli.PPO, "load", lambda _path, **_kwargs: _FinishedPolicy())
+
+    env_cfg = SimpleNamespace(
+        sim=SimulationCfg(headless=False),
+        scene=SimpleNamespace(scene_decorator=SimpleNamespace(font_size=0.0)),
+    )
+    args_cli = SimpleNamespace(
+        task="agxcave/Task-v0",
+        command_device="joystick",
+        agx_args=[],
+        rcs=False,
+        model_path=str(model_path),
+        video=False,
+        num_episodes=10,
+        device="cpu",
+        deterministic=True,
+        hydra_overrides=[],
+        headless=False,
+        render_interval=None,
+    )
+
+    play_sb3_cli._run_play(env_cfg, {"normalize_obs": False}, args_cli)
+
+    output = capsys.readouterr().out
+    assert joystick_command_wrappers == [command_cfg]
+    assert joystick_play_wrappers == [command_cfg]
+    assert "COMMAND-DEVICE PLAY RESULTS" in output
+    assert "Episodes: 0" in output
+    assert "Requested episodes: 10 (stopped early)" in output
+    assert env.closed
+
+
+def test_play_prints_joystick_axis_and_button_command_bindings(capsys):
+    command_cfg = cast(
+        JoystickCommandControlCfg,
+        SimpleNamespace(
+            command_mappings={
+                "lin_vel_x": JoystickCommandControlCfg.CommandAxisMappingCfg(
+                    index=0,
+                    axis=ThumbstickAxis.L3_Y,
+                    doc="forward",
+                ),
+                "lin_vel_y": JoystickCommandControlCfg.CommandTriggerMappingCfg(
+                    index=1,
+                    trigger_positive=Trigger.L2,
+                    trigger_negative=Trigger.R2,
+                    doc="lateral",
+                ),
+                "ang_vel_z": JoystickCommandControlCfg.CommandAxisMappingCfg(
+                    index=2,
+                    axis=ThumbstickAxis.L3_X,
+                    doc="yaw",
+                ),
+            },
+            camera_control=JoystickCommandControlCfg.CameraControlCfg(),
+            joystick_naming_convention="Playstation 5",
+        ),
+    )
+
+    _print_command_bindings("joystick", command_cfg)
+
+    output = capsys.readouterr().out
+    assert "lin_vel_x: L3-y" in output
+    assert "lin_vel_y: L2/R2" in output
+    assert "ang_vel_z: L3-x" in output
+    assert "camera orbit: R3" in output
+    assert "camera zoom: D-pad Up/Down" in output
+
+
+def test_joystick_command_config_rejects_controls_with_conflicting_uses():
+    """A command and the camera cannot silently compete for one physical axis."""
+    with pytest.raises(ValueError, match="may only control one"):
+        JoystickCommandControlCfg(
+            command_term_name="base_velocity",
+            command_mappings={
+                "lin_vel_x": JoystickCommandControlCfg.CommandAxisMappingCfg(
+                    index=0,
+                    axis=ThumbstickAxis.R3_X,
+                    doc="forward",
+                )
+            },
+            camera_control=JoystickCommandControlCfg.CameraControlCfg(orbit_yaw_axis=ThumbstickAxis.R3_X),
+        )
+
+
+def test_lerobot_play_accepts_a_pretrained_model_path():
+    args = configure_parser(argparse.ArgumentParser()).parse_args(
+        [
+            "lerobot",
+            "agxcave/Task-v0",
+            "outputs/diffusion/example/pretrained_model",
+            "--task-prompt",
+            "lift cube",
+            "--n-action-steps",
+            "8",
+            "--num-episodes",
+            "2",
+            "--video",
+        ]
+    )
+
+    assert args.task == "agxcave/Task-v0"
+    assert args.path == Path("outputs/diffusion/example/pretrained_model")
+    assert args.task_prompt == "lift cube"
+    assert args.n_action_steps == 8
+    assert args.num_episodes == 2
+    assert args.video
+    assert args.device is None
+
+
+def test_lerobot_play_requires_a_task():
+    parser = configure_parser(argparse.ArgumentParser())
+
+    with pytest.raises(SystemExit):
+        parser.parse_args(["lerobot", "model/pretrained_model"])
+
+
+def test_lerobot_play_accepts_a_model_path():
+    args = configure_parser(argparse.ArgumentParser()).parse_args(
+        ["lerobot", "agxcave/Task-v0", "model/pretrained_model"]
+    )
+
+    assert args.path == Path("model/pretrained_model")
+
+
+def test_lerobot_play_rejects_checkpoint_option():
+    parser = configure_parser(argparse.ArgumentParser())
+
+    with pytest.raises(SystemExit):
+        parser.parse_args(["lerobot", "agxcave/Task-v0", "model/pretrained_model", "--checkpoint", "last"])
+
+
+def test_lerobot_play_uses_a_direct_checkpoint_without_hydra(monkeypatch):
+    args = configure_parser(argparse.ArgumentParser()).parse_args(
+        ["lerobot", "agxcave/Task-v0", "model/pretrained_model"]
+    )
+    captured = {}
+
+    def fake_run_play(play_args):
+        captured["args"] = play_args
+
+    monkeypatch.setattr(play_lerobot_cli, "_run_play", fake_run_play)
+
+    play_lerobot_cli.run(args)
+
+    assert captured["args"].path == Path("model/pretrained_model")
+
+
+def _create_pretrained_model(path):
+    path.mkdir(parents=True)
+    (path / "config.json").touch()
+    (path / "model.safetensors").touch()
+
+
+def test_lerobot_play_resolves_a_model_directory(tmp_path):
+    pretrained_path = tmp_path / "pretrained_model"
+    _create_pretrained_model(pretrained_path)
+
+    assert play_lerobot_cli._resolve_playback_pretrained_path(pretrained_path) == pretrained_path
+
+
+def test_lerobot_play_requires_a_pretrained_model_directory(tmp_path):
+    with pytest.raises(FileNotFoundError, match="Expected a LeRobot pretrained_model directory"):
+        play_lerobot_cli._resolve_playback_pretrained_path(tmp_path / "unknown")
+
+
+def test_lerobot_play_rejects_checkpoint_features_missing_from_task_environment():
+    with pytest.raises(ValueError, match="does not provide checkpoint feature"):
+        play_lerobot_cli._validate_checkpoint_features(
+            {"observation.state": SimpleNamespace(shape=(2,))},
+            {},
+        )
+
+
+def test_lerobot_play_rejects_incompatible_checkpoint_feature_shapes():
+    with pytest.raises(ValueError, match="incompatible"):
+        play_lerobot_cli._validate_checkpoint_features(
+            {"observation.state": SimpleNamespace(shape=(2,))},
+            {"observation.state": {"shape": (3,)}},
+        )
+
+
+def test_checkpoint_playback_environment_uses_task_feature_schema(monkeypatch):
+    class FakeApplication:
+        def __init__(self):
+            self.closed = False
+
+        def done(self):
+            return self.closed
+
+    class FakeEnvironment:
+        def __init__(self):
+            self.actions = []
+            self.closed = False
+            self.app = FakeApplication()
+            self.unwrapped = self
+
+        def reset(self, *, seed):
+            return {"state": "initial"}, {"seed": seed}
+
+        def step(self, action):
+            self.actions.append(action)
+            return {"state": "next"}, 1.0, False, False, {"result": "running"}
+
+        def close(self):
+            self.closed = True
+
+    environment = FakeEnvironment()
+    features = {
+        "observation.state": {"dtype": "float32", "shape": (2,), "names": ["joint_0", "joint_1"]},
+        "action": {"dtype": "float32", "shape": (2,), "names": ["joint_0", "joint_1"]},
+    }
+    create_env_calls = []
+
+    def fake_create_env(*args, **kwargs):
+        create_env_calls.append((args, kwargs))
+        return environment
+
+    monkeypatch.setattr(play_lerobot_cli, "create_env", fake_create_env)
+    monkeypatch.setattr(play_lerobot_cli, "get_features_from_env", lambda env: features)
+    policy_features = {
+        "observation.state": SimpleNamespace(shape=(2,)),
+        "action": SimpleNamespace(shape=(2,)),
+    }
+    playback_environment = play_lerobot_cli._CheckpointPlaybackEnvironment(
+        task="agxcave/Task-v0",
+        policy_features=policy_features,
+        input_features=["observation.state"],
+        output_features=["action"],
+        seed=3,
+        max_steps=None,
+        agx_args=[],
+        headless=True,
+        render_interval=5,
+        capture_video=False,
+        video_path=None,
+    )
+
+    playback_environment.connect()
+    assert not playback_environment.viewer_has_closed()
+
+    environment.app.closed = True
+    assert playback_environment.viewer_has_closed()
+
+    playback_environment.send_action(np.array([[0.25, -0.5]], dtype=np.float32))
+    playback_environment.disconnect()
+
+    assert playback_environment.features == features
+    assert create_env_calls == [
+        (
+            ("agxcave/Task-v0", "policy"),
+            {
+                "keep_only_max_steps": True,
+                "max_steps": None,
+                "headless": True,
+                "render_interval": 5,
+                "agx_args": [],
+            },
+        )
+    ]
+    np.testing.assert_allclose(environment.actions[0], [0.25, -0.5])
+    assert environment.closed
+
+
+def test_lerobot_action_conversion_flattens_torch_actions():
+    action = play_lerobot_cli._policy_action_to_array(play_lerobot_cli.torch.tensor([[1.0, 2.0]]))
+
+    assert action.tolist() == [1.0, 2.0]
 
 
 @pytest.mark.parametrize(
@@ -67,9 +386,11 @@ def test_play_accepts_hydra_configuration_selection():
         (["--render-interval", "4"], False, 4),
     ],
 )
-@pytest.mark.parametrize("source", ["sb3", "lerobot"])
-def test_play_accepts_rendering_options(source, options, headless, render_interval):
-    model_args = ["run-001"] if source == "sb3" else []
+@pytest.mark.parametrize(
+    ("source", "model_args"),
+    [("sb3", ["run-001"]), ("lerobot", ["model/pretrained_model"])],
+)
+def test_play_accepts_rendering_options(source, model_args, options, headless, render_interval):
     args = configure_parser(argparse.ArgumentParser()).parse_args([source, "agxcave/Task-v0", *model_args, *options])
 
     assert args.headless is headless
@@ -77,10 +398,12 @@ def test_play_accepts_rendering_options(source, options, headless, render_interv
 
 
 @pytest.mark.parametrize("interval", ["-1", "1.5", "invalid"])
-@pytest.mark.parametrize("source", ["sb3", "lerobot"])
-def test_play_rejects_invalid_render_interval(source, interval):
+@pytest.mark.parametrize(
+    ("source", "model_args"),
+    [("sb3", ["run-001"]), ("lerobot", ["model/pretrained_model"])],
+)
+def test_play_rejects_invalid_render_interval(source, model_args, interval):
     parser = configure_parser(argparse.ArgumentParser())
-    model_args = ["run-001"] if source == "sb3" else []
     with pytest.raises(SystemExit):
         parser.parse_args([source, "agxcave/Task-v0", *model_args, "--render-interval", interval])
 
@@ -449,7 +772,7 @@ def test_play_passes_saved_environment_config_to_gym_before_playback_overrides(
     )
     args_cli.agx_args = []
     env_cfg = _RestorableEnvCfg()
-    command_cfg = SimpleNamespace(command_mappings={}, reset_key="r")
+    command_cfg = KeyboardCommandControlCfg(command_term_name="base_velocity", command_mappings={}, reset_key="r")
     command_device_cfg = SimpleNamespace(keyboard_command_control=command_cfg, setup_viewer=lambda _env: None)
     monkeypatch.setattr(play_sb3_cli, "_load_command_device_cfg", lambda _task: command_device_cfg)
     monkeypatch.setattr(play_sb3_cli, "KeyboardCommandControlWrapper", lambda wrapped_env, _cfg: wrapped_env)

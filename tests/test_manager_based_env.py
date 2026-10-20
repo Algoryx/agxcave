@@ -1,12 +1,13 @@
 from __future__ import annotations
 
 from types import SimpleNamespace
-from typing import Any
+from typing import Any, cast
 
 import pytest
 import torch
 
 try:
+    from agxCollide import Geometry
     from agxcave.agxenvs import ManagerBasedEnv
     from agxcave.agxenvs.ui import Viewer
 except Exception:
@@ -59,7 +60,7 @@ def test_manager_based_env_close_continues_close_callchain():
 
 def test_viewer_close_releases_orbit_target_references():
     viewer = Viewer.__new__(Viewer)
-    viewer._orbit_marker = object()
+    viewer._orbit_marker = cast(Geometry, object())
     viewer._orbit_marker_node = object()
 
     Viewer.close(viewer)
@@ -120,8 +121,8 @@ def test_manager_based_env_reset_relaxes_after_events_before_initial_compute():
     obs, info = ManagerBasedEnv.reset(env)
 
     assert set(obs) == {"policy"}
-    assert torch.equal(obs["policy"], torch.zeros(1))  # type: ignore[arg-type]
-    assert info["extras"]["log"]["ResetRelaxation/steps"] == 2  # type: ignore[index]
+    assert torch.equal(cast(torch.Tensor, obs["policy"]), torch.zeros(1))
+    assert cast(dict[str, Any], info)["extras"]["log"]["ResetRelaxation/steps"] == 2
     assert calls == [
         "scene.reset",
         "curriculum.compute",

@@ -74,7 +74,7 @@ def load_excavator(
 
 
 def print_contacting_bodies() -> None:
-    contacts = simulation().getSpace().getGeometryContacts()  # type: ignore
+    contacts = simulation().getSpace().getGeometryContacts()
     print(f"Contacting body pairs: {len(contacts)}")
     for idx, c in enumerate(contacts):
         rb0 = c.rigidBody(0)

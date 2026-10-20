@@ -50,7 +50,7 @@ class JointOverlay(agxSDK.StepEventListener):
         """Remove all lines from the overlay."""
         self._lines.clear()
 
-    def pre(self, _):
+    def pre(self, time):
         self._update()
 
     def _format_value(self, line: "JointOverlay.Line") -> str:

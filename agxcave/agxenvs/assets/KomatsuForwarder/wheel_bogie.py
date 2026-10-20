@@ -2,6 +2,7 @@ import agx
 import agxCollide
 import agxModel
 import agxPowerLine
+from typing import Any
 
 import numpy as np
 from agxPythonModules.utils.Struct import Struct
@@ -9,7 +10,7 @@ from agxPythonModules.utils.Struct import Struct
 from agxPythonModules.utils.environment import simulation
 
 # Settings for TwoBodyTire and rolling friction
-tire_settings = dict(
+tire_settings: dict[str, Any] = dict(
     {
         "stiffness": {
             "radial": 1.0e7,
@@ -56,12 +57,16 @@ class WheelBogie:
         rear_rim = vehicle_assembly.getRigidBody(plx_model_path + ".RearRim_" + pos)
         front_rim = vehicle_assembly.getRigidBody(plx_model_path + ".FrontRim_" + pos)
 
-        front_hinge = vehicle_assembly.getConstraint(plx_model_path + ".hinge_bogie_front_wheel_" + pos)
-        front_hinge: agx.Hinge = front_hinge.asHinge()
+        front_hinge_name = plx_model_path + ".hinge_bogie_front_wheel_" + pos
+        front_hinge = vehicle_assembly.getConstraint(front_hinge_name)
+        front_hinge = front_hinge.asHinge()
+        assert isinstance(front_hinge, agx.Hinge), f"{front_hinge_name} is not a hinge"
 
+        rear_hinge_name = plx_model_path + ".hinge_bogie_rear_wheel_" + pos
         rear_hinge = vehicle_assembly.getConstraint(plx_model_path + ".hinge_bogie_rear_wheel_" + pos)
         assert rear_hinge, plx_model_path + ".hinge_bogie_rear_wheel_" + pos
-        rear_hinge: agx.Hinge = rear_hinge.asHinge()
+        rear_hinge = rear_hinge.asHinge()
+        assert isinstance(rear_hinge, agx.Hinge), f"{rear_hinge_name} is not a hinge"
 
         self.rear_tire = rear_tire
         self.front_tire = front_tire
@@ -167,6 +172,7 @@ class WheelBogie:
 
     def setup_planetary_gear(self):
         pl = agxPowerLine.PowerLine.find(simulation(), "OpenPlxPowerLine")
+        assert pl is not None, "Could not find: OpenPlxPowerLine"
         shaft_unit = pl.getUnit(self.model_path + ".drive_train.diff_shaft_" + self.name)
         assert shaft_unit, "Could not find: " + self.model_path + ".drive_train.diff_shaft_" + self.name
         shaft_dim = shaft_unit.getActiveDimension(0)

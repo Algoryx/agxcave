@@ -99,7 +99,7 @@ class ManagerBasedEnv(gym.Env):
             self.termination_manager = TerminationManager(cfg.terminations, self)
             logger.info(self.termination_manager)
         else:
-            self.termination_manager = None  # type: ignore
+            self.termination_manager = None
         # Initialize teleoperation manager if configured
         if cfg.teleoperation is not None:
             self.teleoperation_manager = TeleoperationManager(cfg.teleoperation, self)

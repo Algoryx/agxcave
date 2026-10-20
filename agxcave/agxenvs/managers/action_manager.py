@@ -35,6 +35,8 @@ class ActionTerm(ManagerTermBase):
     Each term must process raw actions and apply them to simulation assets.
     """
 
+    cfg: ActionTermCfg
+
     def __init__(self, cfg: ActionTermCfg, env: ManagerBasedEnv):
         super().__init__(cfg, env)
         self._asset: AssetBase = self._env.scene.assets[self.cfg.asset_name]
@@ -78,9 +80,9 @@ class ActionManager(ManagerBase):
             raise ValueError("Action manager configuration is None.")
         super().__init__(cfg, env)
         # single-env: action is 1D
-        self._action = None  # set on reset
-        self._prev_action = None
-        # prepare initial buffers
+        self._action: torch.Tensor
+        self._prev_action: torch.Tensor
+        # prepare initial buffers (sets _action and _prev_action)
         self.reset()
 
     def __str__(self) -> str:
@@ -91,7 +93,7 @@ class ActionManager(ManagerBase):
         return msg + table.get_string() + "\n"
 
     @property
-    def active_terms(self) -> Sequence[str]:
+    def active_terms(self) -> list[str]:
         return self._term_names
 
     @property
@@ -123,7 +125,7 @@ class ActionManager(ManagerBase):
         return ActionAcceptance.NOT_EVALUATED
 
     @property
-    def space(self) -> gym.Space:
+    def space(self) -> gym.spaces.Box:
         low, high = self._action_space_bounds()
         return gym.spaces.Box(
             low=low,

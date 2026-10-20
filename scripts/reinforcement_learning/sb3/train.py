@@ -24,7 +24,7 @@ import random
 
 
 def add_sb3_args(parser):
-    parser.add_argument("--task", type=str, default=None, help="Name of the task.")
+    parser.add_argument("--task", type=str, required=True, help="Name of the task.")
     parser.add_argument("--num-envs", type=int, default=None, help="Number of environments.")
     parser.add_argument("--device", type=str, default="cpu", choices=["cpu", "cuda"], help="Device for training")
     parser.add_argument("--headless", action="store_true", help="Run simulation in headless mode")
@@ -59,8 +59,9 @@ class SimpleCheckpointCallback(BaseCallback):
         return True
 
 
-task_name, original_argv = get_task_and_clean_args()
+_, original_argv = get_task_and_clean_args()
 args_cli = parser.parse_args(original_argv[1:])
+task_name: str = args_cli.task
 
 
 @hydra_task_config(task_name, "sb3_cfg_entry_point")
