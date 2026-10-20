@@ -23,15 +23,24 @@ class WoodLogCfg(RigidBodyCfg):
     diameter: float = 0.4
     length: float = 5.5
     num_boxes: int | None = None
+    """Box count for multi-square logs; None uses the log type's default."""
     color = (0.4, 0.2, 0.2)
     skew: float = 1.1
+    """Cross-section scale factor for the first box of a MultiSkewLog."""
     sigma: float = 0.5
+    """Maximum relative uniform diameter variation for TestLog."""
     num_segments: int = 8
+    """Number of collision segments in a hexagonal or octagonal log."""
     bend_angle_sigma: float = np.pi / 160
+    """Standard deviation of per-segment X/Z bend angles, in radians."""
     taper_ratio: float = 0.985
+    """Diameter multiplier per segment; 1 disables taper."""
     segment_bends: tuple[tuple[float, float], ...] | None = None
+    """Explicit (X, Z) angles in radians per segment; None samples them."""
     log_mesh: int | None = None
+    """Legacy mesh index used by MeshLog when mesh_file is unset."""
     mesh_file: str | None = None
+    """Mesh source for MeshLog; overrides log_mesh."""
     material_name = "LogMaterial"
     pose: AgxPose | None = None
     """Optional fixed pile-relative (rotation, position), reapplied on reset."""
@@ -93,13 +102,22 @@ class LogPileCfg(RigidBodyCollectionCfg):
 
     class_type: type = LogPile
     wood_log_cfg: WoodLogCfg | None = None
-    logs: list[WoodLogCfg] | None = None
+    """Template for generated logs; mutually exclusive with logs."""
 
+    logs: list[WoodLogCfg] | None = None
+    """Individual log configurations; the list determines count and iteration order."""
     num_logs: int | None = None
+    """Number of template-generated logs; None defaults to three."""
+
     yaw: float = 0.5 * np.pi
+    """Pile frame's rotation about world Z, in radians."""
     position: Sequence[float] = (-1.0, -4.0, 0.0)
+    """Pile frame's world origin, in metres."""
+
     sigma_pos: float = 0.0
+    """Maximum uniform X/Y displacement in metres for logs without a pose."""
     sigma_rot: float = 0.0
+    """Maximum uniform yaw deviation in radians for logs without a pose."""
 
     def validate(self) -> None:
         if self.logs is not None:

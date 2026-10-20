@@ -72,13 +72,7 @@ class LogPile(RigidBodyCollection):
 
     @property
     def initial_log_properties(self) -> list[dict[str, Any]]:
-        """Independent copy of log geometry, colors and world poses after reset.
-
-        Refreshed at the end of every reset, including the construction-time
-        reset, or after restoring saved poses when copying/loading a pile.
-        Movement does not change the snapshot. Each access returns an independent
-        copy in the order captured by the latest reset.
-        """
+        """Independent copy of log geometry, colors and world poses after reset."""
         return deepcopy(self._initial_log_properties)
 
     def __iter__(self) -> Iterator[Log]:
