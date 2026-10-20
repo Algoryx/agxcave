@@ -88,13 +88,8 @@ class CurriculumManager(ManagerBase):
     Operations.
     """
 
-    def reset(self, env_ids: Sequence[int] | None = None) -> dict[str, float]:
+    def reset(self) -> dict[str, float]:
         """Returns the current state of individual curriculum terms.
-
-        Note:
-            This function does not use the environment indices :attr:`env_ids`
-            and logs the state of all the terms. The argument is only present
-            to maintain consistency with other classes.
 
         Returns:
             Dictionary of curriculum terms and their states.
@@ -121,14 +116,10 @@ class CurriculumManager(ManagerBase):
         # return logged information
         return extras
 
-    def compute(self, env_ids: Sequence[int] | None = None):
+    def compute(self):
         """Update the curriculum terms.
 
         This function calls each curriculum term managed by the class.
-
-        Args:
-            env_ids: The list of environment IDs to update.
-                If None, all the environments are updated. Defaults to None.
         """
         # iterate over all the curriculum terms
         for name, term_cfg in zip(self._term_names, self._term_cfgs):
