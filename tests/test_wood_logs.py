@@ -43,10 +43,6 @@ def preserve_random_state():
         random.setstate(python_state)
 
 
-def _xyz(vector):
-    return (vector.x(), vector.y(), vector.z())
-
-
 def _shapes(log):
     geometries = log.body.getGeometries()
     assert len(geometries) == 1
@@ -71,11 +67,11 @@ def _geometry_snapshot(log):
         rotation = transform.getRotate()
         snapshot.append(
             (
-                *_xyz(shape.asBox().getHalfExtents()),
-                *_xyz(transform.getTranslate()),
-                *_xyz(rotation * agx.Vec3.X_AXIS()),
-                *_xyz(rotation * agx.Vec3.Y_AXIS()),
-                *_xyz(rotation * agx.Vec3.Z_AXIS()),
+                *tuple(shape.asBox().getHalfExtents()),
+                *tuple(transform.getTranslate()),
+                *tuple(rotation * agx.Vec3.X_AXIS()),
+                *tuple(rotation * agx.Vec3.Y_AXIS()),
+                *tuple(rotation * agx.Vec3.Z_AXIS()),
             )
         )
     return np.array(snapshot)
@@ -99,18 +95,18 @@ def test_straight_log_geometry(application, log_type, num_segments):
     for segment in range(num_segments):
         center_x = -cfg.length / 2 + (segment + 0.5) * segment_length
         for index, shape in enumerate(shapes[segment * count : (segment + 1) * count]):
-            assert _xyz(shape.asBox().getHalfExtents()) == pytest.approx(
+            assert tuple(shape.asBox().getHalfExtents()) == pytest.approx(
                 _half_extents(log_type, segment_length, cfg.diameter)
             )
             transform = shape.getLocalTransform()
-            assert _xyz(transform.getTranslate()) == pytest.approx((center_x, 0.0, 0.0))
+            assert tuple(transform.getTranslate()) == pytest.approx((center_x, 0.0, 0.0))
             rotation = transform.getRotate()
-            assert _xyz(rotation * agx.Vec3.X_AXIS()) == pytest.approx((1.0, 0.0, 0.0))
+            assert tuple(rotation * agx.Vec3.X_AXIS()) == pytest.approx((1.0, 0.0, 0.0))
             angle = index * math.pi / count
-            assert _xyz(rotation * agx.Vec3.Y_AXIS()) == pytest.approx((0.0, math.cos(angle), math.sin(angle)))
+            assert tuple(rotation * agx.Vec3.Y_AXIS()) == pytest.approx((0.0, math.cos(angle), math.sin(angle)))
     start, end = log.get_endpoints()
-    assert _xyz(start) == pytest.approx((-cfg.length / 2, 0.0, 0.0))
-    assert _xyz(end) == pytest.approx((cfg.length / 2, 0.0, 0.0))
+    assert tuple(start) == pytest.approx((-cfg.length / 2, 0.0, 0.0))
+    assert tuple(end) == pytest.approx((cfg.length / 2, 0.0, 0.0))
 
 
 def test_bent_segments_follow_centerline(application, log_type, monkeypatch):
@@ -127,15 +123,15 @@ def test_bent_segments_follow_centerline(application, log_type, monkeypatch):
         center = endpoint + direction
         for shape in shapes[segment * count : (segment + 1) * count]:
             transform = shape.getLocalTransform()
-            assert _xyz(transform.getTranslate()) == pytest.approx(center)
-            axis = np.array(_xyz(transform.getRotate() * agx.Vec3.X_AXIS()))
+            assert tuple(transform.getTranslate()) == pytest.approx(center)
+            axis = np.array(tuple(transform.getRotate() * agx.Vec3.X_AXIS()))
             assert axis == pytest.approx(direction)
             assert center - axis == pytest.approx(endpoint)
             assert center + axis == pytest.approx(endpoint + 2 * direction)
         endpoint += 2 * direction
     start, end = log.get_endpoints()
-    assert _xyz(start) == pytest.approx((-2.0, 0.0, 0.0))
-    assert _xyz(end) == pytest.approx(endpoint)
+    assert tuple(start) == pytest.approx((-2.0, 0.0, 0.0))
+    assert tuple(end) == pytest.approx(endpoint)
 
 
 @pytest.mark.parametrize("taper_ratio", [1.0, 0.8])
@@ -157,19 +153,19 @@ def test_segment_diameters_follow_taper(application, log_type, taper_ratio):
         top = base * taper_ratio
         expected = _half_extents(log_type, 1.0, (base + top) / 2)
         for shape in _shapes(log)[segment * count : (segment + 1) * count]:
-            assert _xyz(shape.asBox().getHalfExtents()) == pytest.approx(expected)
+            assert tuple(shape.asBox().getHalfExtents()) == pytest.approx(expected)
 
 
 @pytest.mark.parametrize("bend_angle_sigma", [0.0, 0.1])
 def test_endpoints_follow_body_pose(application, log_type, bend_angle_sigma):
     np.random.seed(42)
     log = log_type(WoodLogCfg(class_type=log_type, bend_angle_sigma=bend_angle_sigma))
-    original = [_xyz(point) for point in log.get_endpoints()]
+    original = [tuple(point) for point in log.get_endpoints()]
     # A 90 degree Z rotation followed by a translation has a simple independent oracle.
     log.body.setRotation(agx.Quat(math.pi / 2, agx.Vec3.Z_AXIS()))
     log.body.setPosition(agx.Vec3(1.0, 2.0, 3.0))
     for point, (x, y, z) in zip(log.get_endpoints(), original):
-        assert _xyz(point) == pytest.approx((1.0 - y, 2.0 + x, 3.0 + z))
+        assert tuple(point) == pytest.approx((1.0 - y, 2.0 + x, 3.0 + z))
 
 
 @pytest.mark.parametrize(
@@ -198,7 +194,7 @@ def test_log_geometry_is_reproducible_with_seed(application, log_type):
     np.random.seed(18)
     different = log_type(cfg.copy())
     np.testing.assert_allclose(_geometry_snapshot(first), _geometry_snapshot(second))
-    np.testing.assert_allclose([_xyz(p) for p in first.get_endpoints()], [_xyz(p) for p in second.get_endpoints()])
+    np.testing.assert_allclose([tuple(p) for p in first.get_endpoints()], [tuple(p) for p in second.get_endpoints()])
     assert not np.allclose(_geometry_snapshot(first), _geometry_snapshot(different))
 
 
@@ -265,7 +261,7 @@ def test_save_load_preserves_sampled_geometry(application, log_type, tmp_path, m
     original = _geometry_snapshot(pile.logs[0])
     path = tmp_path / "bent.bin"
     pile.save(path)
-    original_endpoints = [_xyz(p) for p in pile.logs[0].get_endpoints()]
+    original_endpoints = [tuple(p) for p in pile.logs[0].get_endpoints()]
 
     def reject_resampling(*args, **kwargs):
         pytest.fail("Loading saved bends must not sample new bends.")
@@ -273,7 +269,7 @@ def test_save_load_preserves_sampled_geometry(application, log_type, tmp_path, m
     monkeypatch.setattr(np.random, "normal", reject_resampling)
     restored = LogPile.from_file(path).logs[0]
     np.testing.assert_allclose(_geometry_snapshot(restored), original, atol=1e-12)
-    np.testing.assert_allclose([_xyz(p) for p in restored.get_endpoints()], original_endpoints, atol=1e-12)
+    np.testing.assert_allclose([tuple(p) for p in restored.get_endpoints()], original_endpoints, atol=1e-12)
 
 
 @pytest.mark.parametrize("segment_bends", [(), ((0.0, 0.0),), ((0.0,), (0.0,)), ((0.0, 0.0), (float("nan"), 0.0))])
@@ -296,8 +292,8 @@ def test_explicit_segment_bends_override_sampling(application, log_type, monkeyp
     )
     log = log_type(cfg)
     start, end = log.get_endpoints()
-    assert _xyz(start) == pytest.approx((-1.0, 0.0, 0.0))
-    assert _xyz(end) == pytest.approx((-1.0, 2.0, 0.0))
+    assert tuple(start) == pytest.approx((-1.0, 0.0, 0.0))
+    assert tuple(end) == pytest.approx((-1.0, 2.0, 0.0))
     assert log.get_properties()["segment_bends"] == cfg.segment_bends
 
 
@@ -327,7 +323,7 @@ def test_save_load_preserves_mixed_pile_after_shuffle(application, tmp_path, mon
             assert agx.equivalent(loaded.body.getTransform(), original.body.getTransform(), 1e-12)
             np.testing.assert_allclose(_geometry_snapshot(loaded), _geometry_snapshot(original), atol=1e-12)
             np.testing.assert_allclose(
-                [_xyz(p) for p in loaded.get_endpoints()], [_xyz(p) for p in original.get_endpoints()], atol=1e-12
+                [tuple(p) for p in loaded.get_endpoints()], [tuple(p) for p in original.get_endpoints()], atol=1e-12
             )
 
 
@@ -347,7 +343,7 @@ def test_load_legacy_fixed_record_file(application, tmp_path, legacy_log_type):
     assert type(loaded) is legacy_log_type
     assert loaded.length == 2.0
     assert loaded.diameter == 0.25
-    assert _xyz(loaded.body.getPosition()) == pytest.approx((1.0, 2.0, 3.0))
+    assert tuple(loaded.body.getPosition()) == pytest.approx((1.0, 2.0, 3.0))
     if legacy_log_type is not SquareLog:
         defaults = WoodLogCfg()
         assert loaded.cfg.num_segments == defaults.num_segments
@@ -399,7 +395,7 @@ def test_from_properties_restores_segmented_log(application, log_type, monkeypat
         assert json.loads(json.dumps(restored.get_properties())) == before
         np.testing.assert_allclose(_geometry_snapshot(restored), _geometry_snapshot(original), atol=1e-12)
         np.testing.assert_allclose(
-            [_xyz(p) for p in restored.get_endpoints()], [_xyz(p) for p in original.get_endpoints()], atol=1e-12
+            [tuple(p) for p in restored.get_endpoints()], [tuple(p) for p in original.get_endpoints()], atol=1e-12
         )
     assert properties == before
     properties["color"][0] = 0.9
@@ -449,8 +445,8 @@ def test_from_properties_restores_mesh_source_and_geometry(application, tmp_path
     restored_mesh = _shapes(restored)[0].asTrimesh()
     assert restored_mesh.getNumVertices() == original_mesh.getNumVertices()
     np.testing.assert_allclose(
-        [_xyz(restored_mesh.getVertex(index)) for index in range(restored_mesh.getNumVertices())],
-        [_xyz(original_mesh.getVertex(index)) for index in range(original_mesh.getNumVertices())],
+        [tuple(restored_mesh.getVertex(index)) for index in range(restored_mesh.getNumVertices())],
+        [tuple(original_mesh.getVertex(index)) for index in range(original_mesh.getNumVertices())],
     )
 
 
@@ -458,7 +454,7 @@ def test_set_pose_updates_world_pose_and_preserves_geometry(application, log_typ
     log = log_type(WoodLogCfg(class_type=log_type))
     geometry = _geometry_snapshot(log)
     properties = log.get_properties()
-    endpoints = [_xyz(p) for p in log.get_endpoints()]
+    endpoints = [tuple(p) for p in log.get_endpoints()]
     log.body.setVelocity(agx.Vec3(0.1, 0.2, 0.3))
     pose = agx.AffineMatrix4x4(agx.Quat(math.pi / 2, agx.Vec3.Z_AXIS()), agx.Vec3(1, 2, 3))
 
@@ -466,12 +462,12 @@ def test_set_pose_updates_world_pose_and_preserves_geometry(application, log_typ
 
     assert agx.equivalent(log.body.getTransform(), pose, 1e-12)
     np.testing.assert_allclose(_geometry_snapshot(log), geometry, atol=1e-12)
-    assert _xyz(log.body.getVelocity()) == pytest.approx((0.1, 0.2, 0.3))
+    assert tuple(log.body.getVelocity()) == pytest.approx((0.1, 0.2, 0.3))
     assert {key: value for key, value in log.get_properties().items() if key != "transform"} == {
         key: value for key, value in properties.items() if key != "transform"
     }
     for point, (x, y, z) in zip(log.get_endpoints(), endpoints):
-        assert _xyz(point) == pytest.approx((1 - y, 2 + x, 3 + z))
+        assert tuple(point) == pytest.approx((1 - y, 2 + x, 3 + z))
 
 
 def test_explicit_log_configs_preserve_types_names_and_order(application, monkeypatch):
@@ -509,12 +505,12 @@ def test_explicit_poses_use_pile_frame_and_preserve_identity_pose(application):
         )
     )
     first, identity = pile.logs
-    assert _xyz(first.body.getPosition()) == pytest.approx((8.0, 21.0, 33.0))
+    assert tuple(first.body.getPosition()) == pytest.approx((8.0, 21.0, 33.0))
     rotation = first.body.getRotation()
-    assert _xyz(rotation * agx.Vec3.X_AXIS()) == pytest.approx((0.0, 1.0, 0.0))
-    assert _xyz(rotation * agx.Vec3.Y_AXIS()) == pytest.approx((0.0, 0.0, 1.0))
-    assert _xyz(identity.body.getPosition()) == pytest.approx((10.0, 20.0, 30.0))
-    assert _xyz(identity.body.getRotation() * agx.Vec3.X_AXIS()) == pytest.approx((0.0, 1.0, 0.0))
+    assert tuple(rotation * agx.Vec3.X_AXIS()) == pytest.approx((0.0, 1.0, 0.0))
+    assert tuple(rotation * agx.Vec3.Y_AXIS()) == pytest.approx((0.0, 0.0, 1.0))
+    assert tuple(identity.body.getPosition()) == pytest.approx((10.0, 20.0, 30.0))
+    assert tuple(identity.body.getRotation() * agx.Vec3.X_AXIS()) == pytest.approx((0.0, 1.0, 0.0))
 
 
 def test_reset_reapplies_fixed_poses_and_resamples_only_generated_logs(application, monkeypatch):
@@ -538,9 +534,9 @@ def test_reset_reapplies_fixed_poses_and_resamples_only_generated_logs(applicati
     for value in (0.25, 0.75):
         monkeypatch.setattr(np.random, "rand", lambda *size: np.full(size, value) if size else value)
         pile.reset()
-        assert _xyz(fixed.body.getPosition()) == pytest.approx((1.0, 2.0, 10.0))
-        assert _xyz(generated.body.getPosition()) == pytest.approx((2 * value - 1, 2 * value - 1, 0.2))
-        assert _xyz(fixed.body.getRotation() * agx.Vec3.X_AXIS()) == pytest.approx((1.0, 0.0, 0.0))
+        assert tuple(fixed.body.getPosition()) == pytest.approx((1.0, 2.0, 10.0))
+        assert tuple(generated.body.getPosition()) == pytest.approx((2 * value - 1, 2 * value - 1, 0.2))
+        assert tuple(fixed.body.getRotation() * agx.Vec3.X_AXIS()) == pytest.approx((1.0, 0.0, 0.0))
         for log in pile:
             assert log.body.getVelocity().length() == 0.0
             assert log.body.getAngularVelocity().length() == 0.0
@@ -564,7 +560,7 @@ def test_fixed_poses_follow_pile_translation_and_rotation_on_reset(application):
     pile.rotate(math.pi / 2)
     log = pile.logs[0]
     before = log.body.getTransform()
-    assert _xyz(log.body.getPosition()) == pytest.approx((3.0, 6.0, 1.0))
+    assert tuple(log.body.getPosition()) == pytest.approx((3.0, 6.0, 1.0))
     pile.reset()
     assert agx.equivalent(log.body.getTransform(), before, 1e-12)
 
@@ -581,8 +577,8 @@ def test_log_config_with_agx_pose_can_be_copied_without_aliasing():
     original_pose, copied_pose = cfg.logs[0].pose, copied.logs[0].pose
     assert original_pose is not None and copied_pose is not None
     copied_pose[1].set(4, 5, 6)
-    assert _xyz(original_pose[1]) == pytest.approx((1.0, 2.0, 3.0))
-    assert _xyz(copied_pose[1]) == pytest.approx((4.0, 5.0, 6.0))
+    assert tuple(original_pose[1]) == pytest.approx((1.0, 2.0, 3.0))
+    assert tuple(copied_pose[1]) == pytest.approx((4.0, 5.0, 6.0))
 
 
 @pytest.mark.parametrize(
@@ -665,10 +661,10 @@ def test_log_cfg_from_properties_needs_no_active_simulation(monkeypatch):
     assert (cfg.num_segments, cfg.bend_angle_sigma, cfg.taper_ratio) == (2, 0.1, 0.9)
     assert cfg.segment_bends == ((0.1, 0.2), (0.3, 0.4))
     assert cfg.pose is not None
-    assert _xyz(cfg.pose[1]) == pytest.approx((1.0, 2.0, 3.0))
+    assert tuple(cfg.pose[1]) == pytest.approx((1.0, 2.0, 3.0))
     assert cfg.init_state.pos == pytest.approx((1.0, 2.0, 3.0))
     assert cfg.init_state.rot == pytest.approx((0.0, 0.0, 0.0, 1.0))
-    assert _xyz(cfg.pose[0] * agx.Vec3.X_AXIS()) == pytest.approx((1.0, 0.0, 0.0))
+    assert tuple(cfg.pose[0] * agx.Vec3.X_AXIS()) == pytest.approx((1.0, 0.0, 0.0))
     assert properties == before
     cfg.color[0] = 0.9
     assert properties["color"] == [0.1, 0.2, 0.3]
@@ -713,9 +709,9 @@ def test_log_cfg_from_properties_converts_world_pose_to_pile_frame(application, 
     cfg = WoodLogCfg.from_properties(original.get_properties(), pile_frame=(frame_rotation, frame_position))
 
     assert cfg.pose is not None
-    assert _xyz(cfg.pose[1]) == pytest.approx((1.0, 2.0, 3.0))
+    assert tuple(cfg.pose[1]) == pytest.approx((1.0, 2.0, 3.0))
     for axis in (agx.Vec3.X_AXIS(), agx.Vec3.Y_AXIS(), agx.Vec3.Z_AXIS()):
-        assert _xyz(cfg.pose[0] * axis) == pytest.approx(_xyz(local_rotation * axis))
+        assert tuple(cfg.pose[0] * axis) == pytest.approx(tuple(local_rotation * axis))
     restored = LogPile(LogPileCfg(logs=[cfg], position=(10.0, 20.0, 30.0), yaw=yaw))
     assert agx.equivalent(restored.logs[0].body.getTransform(), world_pose, 1e-12)
 
@@ -726,7 +722,7 @@ def test_log_cfg_from_properties_can_use_generated_placement(application, log_ty
     cfg = WoodLogCfg.from_properties(original.get_properties(), restore_pose=False)
     assert cfg.pose is None
     pile = LogPile(LogPileCfg(logs=[cfg], position=(0.0, 0.0, 0.0), yaw=0.0))
-    assert _xyz(pile.logs[0].body.getPosition()) == pytest.approx((0.0, 0.0, cfg.diameter / 2))
+    assert tuple(pile.logs[0].body.getPosition()) == pytest.approx((0.0, 0.0, cfg.diameter / 2))
     np.testing.assert_allclose(_geometry_snapshot(pile.logs[0]), _geometry_snapshot(original), atol=1e-12)
 
 

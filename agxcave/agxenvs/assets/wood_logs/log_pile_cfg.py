@@ -29,7 +29,6 @@ class WoodLogCfg(RigidBodyCfg):
     num_segments: int = 8
     bend_angle_sigma: float = np.pi / 160
     taper_ratio: float = 0.985
-    # Optional (X, Z) bend angles per segment, for exact geometry reconstruction.
     segment_bends: tuple[tuple[float, float], ...] | None = None
     log_mesh: int | None = None
     mesh_file: str | None = None
@@ -62,10 +61,9 @@ class WoodLogCfg(RigidBodyCfg):
             # Standalone logs use init_state; pile placement uses pose below.
             position = transform.getTranslate()
             rotation = transform.getRotate()
-            cfg.init_state.pos = (position.x(), position.y(), position.z())
-            cfg.init_state.rot = (rotation.x(), rotation.y(), rotation.z(), rotation.w())
+            cfg.init_state.pos = tuple(position)
+            cfg.init_state.rot = tuple(rotation)
             if pile_frame is not None:
-                # AGX uses row-vector transforms: world = local * frame.
                 transform = transform * agx.AffineMatrix4x4(*pile_frame).inverse()
             cfg.pose = (transform.getRotate(), transform.getTranslate())
         cfg.validate()
@@ -74,9 +72,9 @@ class WoodLogCfg(RigidBodyCfg):
     def validate(self) -> None:
         if self.pose is not None:
             rotation, position = self.pose
-            if not np.isfinite((position.x(), position.y(), position.z())).all():
+            if not np.isfinite(tuple(position)).all():
                 raise ValueError("WoodLogCfg.pose position must contain finite coordinates.")
-            components = (rotation.x(), rotation.y(), rotation.z(), rotation.w())
+            components = tuple(rotation)
             if not np.isfinite(components).all() or not np.isclose(np.linalg.norm(components), 1.0):
                 raise ValueError("WoodLogCfg.pose rotation must be a finite unit quaternion.")
 
