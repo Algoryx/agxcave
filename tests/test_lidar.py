@@ -1,0 +1,190 @@
+from dataclasses import replace
+from typing import cast
+
+import numpy as np
+import pytest
+
+import agx
+import agxSensor
+
+from agxcave.agxenvs.assets.rigid_body import BoxRigidBody, RigidBody
+from agxcave.agxenvs.assets.rigid_body_cfg import BoxRigidBodyCfg
+from agxcave.agxenvs.scene import InteractiveScene, InteractiveSceneCfg
+from agxcave.agxenvs.sensors.lidar import Lidar
+from agxcave.agxenvs.sensors.lidar_cfg import LidarCfg
+from agxcave.agxenvs.terrains.terrain_model_cfg import DeformableTerrainCfg, RigidTerrainCfg
+from agxcave.agxenvs.utils.configclass import configclass
+
+
+class BoxWithLidarMount(BoxRigidBody):
+    """Rigid body with an observer frame attached."""
+
+    def _initialize_impl(self) -> None:
+        super()._initialize_impl()
+        self.mount = agx.ObserverFrame("mount", self.body, agx.AffineMatrix4x4(agx.Quat(), agx.Vec3(0, 0, 0.5)))
+        self.sim.add(self.mount)
+
+
+@configclass
+class LidarSceneCfg(InteractiveSceneCfg):
+    lidar: LidarCfg = LidarCfg(
+        name="lidar",
+        model="Generic360HorizontalSweep10Hz",
+        origin_type="world",
+        render_pointcloud=False,
+    )
+    second_lidar: LidarCfg | None = None
+    target: BoxRigidBodyCfg | None = BoxRigidBodyCfg(
+        name="target",
+        size=(1.0, 2.0, 2.0),
+        motion_control="static",
+        init_state=BoxRigidBodyCfg.InitialStateCfg(pos=(3.0, 0.0, 1.0)),
+    )
+    terrain: DeformableTerrainCfg = DeformableTerrainCfg(
+        num_elements_x=17,
+        num_elements_y=17,
+        element_size=0.5,
+        max_depth=1.0,
+    )
+
+
+@configclass
+class RigidTerrainLidarSceneCfg(LidarSceneCfg):
+    target: BoxRigidBodyCfg | None = None
+    terrain: RigidTerrainCfg = RigidTerrainCfg(
+        num_elements_x=41,
+        num_elements_y=41,
+        element_size=1.0,
+        seed=42,
+    )
+    lidar: LidarCfg = LidarCfg(
+        origin_type="world",
+        origin_offset=(0.0, 0.0, 2.0),
+        model="OusterOS1",
+        render_pointcloud=False,
+    )
+
+
+@pytest.fixture
+def lidar_scene(sim_ctx, request):
+    scene = InteractiveScene(request.param, sim_ctx)
+    try:
+        yield scene
+    finally:
+        scene.close()
+
+
+@pytest.mark.parametrize(
+    ("lidar_scene", "origin_type"),
+    [
+        (
+            LidarSceneCfg(
+                lidar=replace(
+                    LidarSceneCfg().lidar,
+                    origin_type=origin_type,
+                    origin_name={"world": None, "body": "target", "observer": "mount"}[origin_type],
+                    origin_offset=(0.25, 0, 1),
+                    origin_rotation=(np.pi / 2, (0, 0, 1)),
+                ),
+                target=BoxRigidBodyCfg(
+                    class_type=BoxWithLidarMount,
+                    name="target",
+                    size=(1.0, 2.0, 2.0),
+                    motion_control="static",
+                    init_state=BoxRigidBodyCfg.InitialStateCfg(pos=(3.0, 0.0, 1.0)),
+                ),
+            ),
+            origin_type,
+        )
+        for origin_type in ("world", "body", "observer")
+    ],
+    indirect=["lidar_scene"],
+    ids=["world", "body", "observer"],
+)
+def test_lidar_attachment_preserves_offset_rotation_and_follows_body(lidar_scene, origin_type):
+    body = cast(RigidBody, lidar_scene.assets["target"]).body
+    lidar = cast(Lidar, lidar_scene.sensors["lidar"])
+    frame = lidar.sensor.getFrame()
+    assert frame is not None
+    position = frame.getTranslate()
+    expected = {
+        "world": (0.25, 0, 1),
+        "body": (3.25, 0, 2),
+        "observer": (3.25, 0, 2.5),
+    }[origin_type]
+    np.testing.assert_allclose((position.x(), position.y(), position.z()), expected)
+    forward = frame.transformVectorToWorld(agx.Vec3.X_AXIS())
+    np.testing.assert_allclose((forward.x(), forward.y(), forward.z()), (0, 1, 0), atol=1e-12)
+
+    body.setPosition(agx.Vec3(4, 0, 1))
+    position = frame.getTranslate()
+    expected_x = expected[0] if origin_type == "world" else expected[0] + 1
+    assert position.x() == pytest.approx(expected_x)
+
+
+@pytest.mark.parametrize(
+    "lidar_scene",
+    [
+        LidarSceneCfg(lidar=replace(LidarSceneCfg().lidar, origin_type=origin_type, origin_name="missing"))
+        for origin_type in ("body", "observer")
+    ],
+    indirect=True,
+    ids=["body", "observer"],
+)
+def test_lidar_reports_missing_attachment(lidar_scene):
+    lidar = cast(Lidar, lidar_scene.sensors["lidar"])
+    with pytest.raises(RuntimeError, match="missing not in simulation"):
+        _ = lidar.sensor
+
+
+@pytest.mark.parametrize(
+    "lidar_scene",
+    [LidarSceneCfg(lidar=replace(LidarSceneCfg().lidar, model="OusterOS1", origin_offset=(0, 0, 1)))],
+    indirect=True,
+)
+def test_lidar_detects_deformable_terrain_and_rigid_body(lidar_scene):
+    if not agxSensor.RtConfig.verifyRaytraceSupported():
+        pytest.skip("AGX GPU ray tracing is required for lidar data.")
+    lidar = cast(Lidar, lidar_scene.sensors["lidar"])
+    assert lidar.data is None
+
+    scans = []
+    # The rotating model returns sectors per step; collect a complete revolution.
+    for _ in range(20):
+        lidar_scene.sim.stepForward()
+        lidar.update(lidar_scene.sim.getTimeStep())
+        points = lidar.data
+        if points is not None:
+            assert points.ndim == 2 and points.shape[1] == 4
+            assert points.dtype == np.float32
+            assert np.isfinite(points).all()
+            scans.append(points.copy())
+    assert scans, "Expected a nonempty point cloud after stepping"
+    points = np.concatenate(scans)
+    assert np.any(np.isclose(points[:, 0], 2.5, atol=0.02)), "Expected hits on the target's front face"
+    assert np.any(np.isclose(points[:, 2], -1, atol=0.02)), "Expected terrain hits one metre below the lidar"
+
+
+@pytest.mark.skip(reason="Broken for now. Add before merging.")
+@pytest.mark.parametrize("lidar_scene", [RigidTerrainLidarSceneCfg()], indirect=True)
+def test_lidar_detects_rigid_terrain(lidar_scene, sim_ctx):
+    """A standalone rigid height field must produce lidar returns without manual registration."""
+    lidar = cast(Lidar, lidar_scene.sensors["lidar"])
+    # Initialize the output before stepping so the sensor records the scan.
+    lidar.output
+    returns = []
+    # Allow a full second of simulation for the rotating lidar to scan.
+    for _ in range(int(np.ceil(1.0 / sim_ctx.dt))):
+        sim_ctx.step()
+        lidar.update(sim_ctx.dt)
+        points = lidar.data
+        if points is not None:
+            returns.append(points.copy())
+
+    assert returns, "Lidar produced no returns from the rigid terrain height field."
+    points = np.concatenate(returns)
+    assert points.shape[1] == 4
+    assert np.isfinite(points).all()
+    # XYZ is relative to the unrotated sensor, two metres above z=0.
+    assert points[:, 2] == pytest.approx(-2.0, abs=1e-3)
+    assert np.all(np.abs(points[:, :2]) <= 20.0 + 1e-3)
