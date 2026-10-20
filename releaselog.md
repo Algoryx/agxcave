@@ -1,5 +1,8 @@
 # Releases
 0.1.26-SNAPSHOT:
+  - Add boom-tip position and velocity actions with independent radial, slew, and vertical commands. Hybrid inverse kinematics combines direct joint commands with an IK solve for the remaining joints. Differential IK can constrain linear motion, angular motion, or both.
+  - Add the `Forwarder-Grasping-Boom-Tip-Control-v0` task with keyboard and joystick teleoperation and hinge-to-cylinder mappings.
+  - Update the forwarder model to expose boom and stick hinges for task-space kinematics, couple the grapple jaws, enable actuator zero-speed locking, and increase friction in the passive grapple hinges.
   - Breaking change: Use command line interface `agxcave play lerobot` instead of running `play_lerobot.py`.
   - Clear retained actuator motor lock references during articulation resets, and restore configured zero-speed locking for implicit and mimic controllers.
 
