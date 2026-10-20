@@ -1,6 +1,8 @@
+import gc
 import importlib.util
 import sys
 import types
+import weakref
 from pathlib import Path
 
 import gymnasium as gym
@@ -525,3 +527,58 @@ def test_joystick_play_controls_send_right_stick_and_dpad_to_orbit_camera(wrappe
         ("right-y", "Playstation 5"),
     ]
     assert joystick.reserved_hats == ["y"]
+
+
+def test_joystick_camera_listener_releases_references_on_close(wrappers_module, monkeypatch):
+    wrappers = wrappers_module.module
+    install_clock(monkeypatch, wrappers, [10.0, 10.02, 10.04])
+    camera_updates = []
+
+    class CameraViewer:
+        def apply_orbit_camera_delta(self, **kwargs):
+            camera_updates.append(kwargs)
+
+    env = CommandDummyEnv(wrappers_module.sim)
+    viewer = CameraViewer()
+    env.viewer = viewer
+    camera_cfg = types.SimpleNamespace(
+        orbit_yaw_axis="right-x",
+        orbit_pitch_axis="right-y",
+        zoom_hat_axis="y",
+        orbit_rate=1.5,
+        zoom_rate=1.5,
+        deadzone=0.1,
+        is_yaw_inverted=False,
+        is_pitch_inverted=False,
+    )
+    cfg = types.SimpleNamespace(
+        command_term_name="base_velocity",
+        command_mappings={},
+        camera_control=camera_cfg,
+        reset_button="cross",
+        pause_button="square",
+        single_step_button="triangle",
+        joystick_naming_convention="Playstation 5",
+        fallback_input_map=None,
+    )
+    command_wrapper = wrappers.JoystickCommandControlWrapper(env, cfg)
+    keyboard_wrapper = wrappers.KeyBoardListenerWrapper(command_wrapper)
+    wrapper = wrappers.JoystickPlayControlWrapper(keyboard_wrapper, cfg)
+    joystick = wrappers_module.joystick.latest
+    joystick.axis_values["right-x"] = 0.5
+    viewer_ref = weakref.ref(viewer)
+    joystick_ref = weakref.ref(joystick)
+
+    wrappers_module.app.render_frame()
+    assert len(camera_updates) == 1
+
+    wrapper.close()
+    wrappers_module.app.render_frame()
+    assert len(camera_updates) == 1
+
+    wrappers_module.joystick.latest = None
+    wrappers_module.binds.clear()
+    del wrapper, keyboard_wrapper, command_wrapper, env, viewer, joystick
+    gc.collect()
+    assert viewer_ref() is None
+    assert joystick_ref() is None

@@ -391,12 +391,17 @@ class _JoystickCameraListener(agxOSG.ExampleApplicationListener):
 
     def __init__(self, joystick: Joystick, viewer: Viewer, cfg: JoystickCommandControlCfg.CameraControlCfg):
         super().__init__()
-        self._joystick = joystick
-        self._viewer = viewer
+        self._joystick: Joystick | None = joystick
+        self._viewer: Viewer | None = viewer
         self._cfg = cfg
         self._last_update = time.monotonic()
 
     def preFrame(self, app: agxOSG.ExampleApplication) -> None:
+        joystick = self._joystick
+        viewer = self._viewer
+        if joystick is None or viewer is None:
+            return
+
         now = time.monotonic()
         elapsed = now - self._last_update
         if elapsed < 1.0 / 60.0:
@@ -407,8 +412,8 @@ class _JoystickCameraListener(agxOSG.ExampleApplicationListener):
         import pygame
 
         pygame.event.pump()
-        yaw = self._joystick.read_thumbstick(self._cfg.orbit_yaw_axis)
-        pitch = self._joystick.read_thumbstick(self._cfg.orbit_pitch_axis)
+        yaw = joystick.read_thumbstick(self._cfg.orbit_yaw_axis)
+        pitch = joystick.read_thumbstick(self._cfg.orbit_pitch_axis)
         if abs(yaw) < self._cfg.deadzone:
             yaw = 0.0
         if abs(pitch) < self._cfg.deadzone:
@@ -417,14 +422,18 @@ class _JoystickCameraListener(agxOSG.ExampleApplicationListener):
             yaw = -yaw
         if self._cfg.is_pitch_inverted:
             pitch = -pitch
-        zoom = self._joystick.read_hat(self._cfg.zoom_hat_axis)
+        zoom = joystick.read_hat(self._cfg.zoom_hat_axis)
 
-        self._viewer.apply_orbit_camera_delta(
+        viewer.apply_orbit_camera_delta(
             yaw_delta=yaw * self._cfg.orbit_rate * dt,
             pitch_delta=pitch * self._cfg.orbit_rate * dt,
             zoom_delta=zoom * self._cfg.zoom_rate * dt,
             dt=dt,
         )
+
+    def close(self) -> None:
+        self._joystick = None
+        self._viewer = None
 
 
 class JoystickPlayControlWrapper(gym.Wrapper):
@@ -451,6 +460,12 @@ class JoystickPlayControlWrapper(gym.Wrapper):
                 raise RuntimeError("Joystick camera control requires a configured viewer.")
             self._camera_listener = _JoystickCameraListener(self._joystick, viewer, cfg.camera_control)
             application().addListener(self._camera_listener)
+
+    def close(self) -> None:
+        if self._camera_listener is not None:
+            self._camera_listener.close()
+            self._camera_listener = None
+        super().close()
 
     def _button_pressed(self, button) -> bool:
         is_pressed = self._joystick.read_button(button)
