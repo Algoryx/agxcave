@@ -104,8 +104,15 @@ class Viewer:
         orbit_center = self._orbit_marker.getPosition() + camera.center
         offset = camera.eye - orbit_center
         horizontal_distance = math.hypot(offset.x(), offset.y())
+        if horizontal_distance > 1e-6 * offset.length():
+            heading_x, heading_y = offset.x(), offset.y()
+        else:
+            # A vertical view has no horizontal offset; the eye sits opposite
+            # the screen-up direction when looking down, and along it when up.
+            side = -1.0 if offset.z() > 0.0 else 1.0
+            heading_x, heading_y = side * camera.up.x(), side * camera.up.y()
         # The AGX orbit camera measures heading from negative Y toward positive X.
-        heading = math.atan2(offset.x(), -offset.y()) + yaw_delta
+        heading = math.atan2(heading_x, -heading_y) + yaw_delta
         current_elevation = math.atan2(offset.z(), horizontal_distance)
         # Clamp joystick input to the limits, but widen them to the current
         # pose so a mouse pose outside the limits is not snapped back.
@@ -132,10 +139,14 @@ class Viewer:
         # an upright view for as long as joystick camera input is active.
         view_axis = rotated_offset * (-1.0 / rotated_offset.length())
         level_up = agx.Vec3.Z_AXIS() - view_axis * view_axis.z()
-        level_up *= 1.0 / level_up.length()
-        roll = math.atan2(view_axis * rotated_up.cross(level_up), rotated_up * level_up)
-        roll_step = roll * (1.0 - math.exp(-4.0 * dt))
-        up = agx.Quat(roll_step, view_axis) * rotated_up
+        if level_up.length() > 1e-6:
+            level_up *= 1.0 / level_up.length()
+            roll = math.atan2(view_axis * rotated_up.cross(level_up), rotated_up * level_up)
+            roll_step = roll * (1.0 - math.exp(-4.0 * dt))
+            up = agx.Quat(roll_step, view_axis) * rotated_up
+        else:
+            # Every up vector is level when looking straight up or down.
+            up = rotated_up
         # Updating CameraData retains the node-tracking mouse manipulator;
         # setOrbitCamera would replace it on every joystick frame.
         camera.eye = camera.center + rotated_offset

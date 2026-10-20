@@ -292,7 +292,7 @@ def test_viewer_exposes_resolved_camera_mode():
     assert viewer.camera_mode == "orbit"
 
 
-def _viewer_with_live_camera(eye: agx.Vec3) -> tuple[Viewer, list]:
+def _viewer_with_live_camera(eye: agx.Vec3, up: agx.Vec3 | None = None) -> tuple[Viewer, list]:
     viewer = Viewer.__new__(Viewer)
     calls = []
     viewer._camera_mode = "orbit"
@@ -307,9 +307,9 @@ def _viewer_with_live_camera(eye: agx.Vec3) -> tuple[Viewer, list]:
             getCameraData=lambda: SimpleNamespace(
                 eye=eye,
                 center=agx.Vec3(0.0, 0.0, 0.0),
-                up=agx.Vec3(0.0, 0.0, 1.0),
+                up=agx.Vec3(0.0, 0.0, 1.0) if up is None else up,
             ),
-            applyCameraData=lambda data: calls.append(data.eye),
+            applyCameraData=lambda data: calls.append((data.eye, data.up)),
         ),
     )
     return viewer, calls
@@ -329,7 +329,7 @@ def test_joystick_orbit_does_not_snap_mouse_elevation_beyond_pitch_limit(
     viewer.apply_orbit_camera_delta(yaw_delta=0.1, pitch_delta=pitch_delta, zoom_delta=0.0)
 
     assert len(calls) == 1
-    eye = calls[0]
+    eye, _up = calls[0]
     assert math.degrees(math.asin(eye.z() / eye.length())) == pytest.approx(expected_elevation_deg)
     assert eye.length() == pytest.approx(3.0)
 
@@ -354,4 +354,45 @@ def test_joystick_orbit_does_not_snap_mouse_distance_beyond_zoom_limits(
     viewer.apply_orbit_camera_delta(yaw_delta=0.1, pitch_delta=0.0, zoom_delta=zoom_delta)
 
     assert len(calls) == 1
-    assert calls[0].length() == pytest.approx(expected_distance)
+    eye, _up = calls[0]
+    assert eye.length() == pytest.approx(expected_distance)
+
+
+@pytest.mark.parametrize("eye_z", [3.0, -3.0])
+@pytest.mark.parametrize(
+    ("yaw_delta", "pitch_delta", "zoom_delta"),
+    [(0.1, 0.0, 0.0), (0.0, 0.1, 0.0), (0.0, -0.1, 0.0), (0.0, 0.0, 0.1)],
+)
+def test_joystick_orbit_handles_exactly_vertical_view(
+    eye_z: float, yaw_delta: float, pitch_delta: float, zoom_delta: float
+):
+    """A mouse pose looking straight up or down must not break joystick input."""
+    viewer, calls = _viewer_with_live_camera(agx.Vec3(0.0, 0.0, eye_z), up=agx.Vec3(0.0, 1.0, 0.0))
+
+    viewer.apply_orbit_camera_delta(yaw_delta=yaw_delta, pitch_delta=pitch_delta, zoom_delta=zoom_delta)
+
+    assert len(calls) == 1
+    eye, up = calls[0]
+    assert all(math.isfinite(value) for value in (*eye, *up))
+    assert up.length() == pytest.approx(1.0)
+    assert up * eye == pytest.approx(0.0, abs=1e-9)
+
+
+@pytest.mark.parametrize(
+    ("eye_z", "pitch_delta", "expected_eye"),
+    [
+        (3.0, -0.1, (0.0, -3.0 * math.sin(0.1), 3.0 * math.cos(0.1))),
+        (-3.0, 0.1, (0.0, 3.0 * math.sin(0.1), -3.0 * math.cos(0.1))),
+    ],
+)
+def test_joystick_pitch_leaves_vertical_view_along_screen_up(
+    eye_z: float, pitch_delta: float, expected_eye: tuple[float, float, float]
+):
+    """Pitching away from a vertical view moves the eye along the camera's screen up axis."""
+    viewer, calls = _viewer_with_live_camera(agx.Vec3(0.0, 0.0, eye_z), up=agx.Vec3(0.0, 1.0, 0.0))
+
+    viewer.apply_orbit_camera_delta(yaw_delta=0.0, pitch_delta=pitch_delta, zoom_delta=0.0)
+
+    assert len(calls) == 1
+    eye, _up = calls[0]
+    assert tuple(eye) == pytest.approx(expected_eye, abs=1e-9)
