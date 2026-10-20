@@ -260,7 +260,7 @@ def test_boom_tip_velocity_action_commands_only_theta_joint_for_pure_theta_comma
     assert action.action_was_accepted == ActionAcceptance.ACCEPTED
     assert joint_targets == [
         {
-            name: joint.affine.scale * (command[1].item() if name == "slew_hinge_joint" else 0.0)
+            name: joint.affine.map_velocity(command[1].item() if name == "slew_hinge_joint" else 0.0)
             for name, joint in action._joints.items()
         }
     ]
@@ -428,7 +428,7 @@ def test_boom_tip_position_action_sends_controlled_joint_position_targets(
     assert action.action_was_accepted == ActionAcceptance.ACCEPTED
     assert joint_position_targets == [
         {
-            name: joint.affine.map(value)
+            name: joint.affine.map_position(value)
             for name, joint, value in zip(action._joints, action._joints.values(), candidate, strict=True)
         }
     ]

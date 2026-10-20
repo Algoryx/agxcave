@@ -81,7 +81,7 @@ def _tip_cylindrical_position(robot: Forwarder895) -> np.ndarray:
     relative_transform = tip.getFrame().getMatrix() * chain.base_transform_w.inverse()
     position = _slew_frame_b(robot).inverse().transformPoint(relative_transform.getTranslate())
     slew = robot.joint_interface.joints["slew_hinge_joint"]
-    return np.array([np.hypot(position.x(), position.y()), slew.affine.inv_map(slew.position), position.z()])
+    return np.array([np.hypot(position.x(), position.y()), slew.affine.inv_map_position(slew.position), position.z()])
 
 
 @pytest.mark.parametrize("axis", [0, 1, 2], ids=["radial", "slew", "vertical"])
@@ -102,7 +102,7 @@ def test_forwarder_boom_tip_action_maps_cylinders_and_moves_tip(forwarder_task_e
 
     command = np.zeros(5, dtype=np.float32)
     command[axis] = 0.2
-    q = [interface.joints[name].affine.inv_map(interface.joints[name].position) for name in action.joint_names]
+    q = [interface.joints[name].affine.inv_map_position(interface.joints[name].position) for name in action.joint_names]
     jacobian = chain.compute_jacobian(q)
     assert jacobian is not None
     velocity = command[:3] * np.array(env.cfg.actions.task_space_actions.scale)
