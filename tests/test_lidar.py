@@ -7,6 +7,8 @@ import pytest
 import agx
 import agxSensor
 
+from agxcave.agxenvs.assets.articulation_cfg import ArticulationCfg
+from agxcave.agxenvs.assets.Franka.franka import FRANKA_PANDA_CFG
 from agxcave.agxenvs.assets.rigid_body import BoxRigidBody, RigidBody
 from agxcave.agxenvs.assets.rigid_body_cfg import BoxRigidBodyCfg
 from agxcave.agxenvs.scene import InteractiveScene, InteractiveSceneCfg
@@ -60,6 +62,18 @@ class RigidTerrainLidarSceneCfg(LidarSceneCfg):
     lidar: LidarCfg = LidarCfg(
         origin_type="world",
         origin_offset=(0.0, 0.0, 2.0),
+        model="OusterOS1",
+        render_pointcloud=False,
+    )
+
+
+@configclass
+class PandaLidarSceneCfg(LidarSceneCfg):
+    target: BoxRigidBodyCfg | None = None
+    robot: ArticulationCfg = FRANKA_PANDA_CFG
+    lidar: LidarCfg = LidarCfg(
+        origin_type="world",
+        origin_offset=(2.0, 0.0, 1.0),
         model="OusterOS1",
         render_pointcloud=False,
     )
@@ -163,6 +177,35 @@ def test_lidar_detects_deformable_terrain_and_rigid_body(lidar_scene):
     points = np.concatenate(scans)
     assert np.any(np.isclose(points[:, 0], 2.5, atol=0.02)), "Expected hits on the target's front face"
     assert np.any(np.isclose(points[:, 2], -1, atol=0.02)), "Expected terrain hits one metre below the lidar"
+
+
+@pytest.mark.skip(reason="Segfaults due to visual geometry being added to the sensor environment.")
+@pytest.mark.parametrize("lidar_scene", [PandaLidarSceneCfg()], indirect=True)
+def test_lidar_detects_panda(lidar_scene):
+    """Exercise whole-body sensor registration, including Panda's visual meshes."""
+    if not agxSensor.RtConfig.verifyRaytraceSupported():
+        pytest.skip("AGX GPU ray tracing is required for lidar data.")
+    lidar = cast(Lidar, lidar_scene.sensors["lidar"])
+    # Reading data initializes the sensor environment on the original lidar implementation.
+    assert lidar.data is None
+
+    scans = []
+    for _ in range(20):
+        lidar_scene.sim.stepForward()
+        lidar.update(lidar_scene.sim.getTimeStep())
+        points = lidar.data
+        if points is not None:
+            assert points.ndim == 2 and points.shape[1] == 4
+            assert points.dtype == np.float32
+            assert np.isfinite(points).all()
+            scans.append(points.copy())
+    assert scans, "Expected a nonempty point cloud after stepping"
+    points = np.concatenate(scans)
+    assert np.any(np.isclose(points[:, 2], -1.0, atol=0.02)), "Expected terrain hits one metre below the lidar"
+    # Panda is the only object above the flat terrain. Convert sensor XYZ to world coordinates.
+    world_points = points[:, :3] + np.asarray(lidar.cfg.origin_offset)
+    panda_hits = (world_points[:, 2] > 0.2) & np.all(np.abs(world_points[:, :2]) < 1.0, axis=1)
+    assert np.any(panda_hits), "Expected hits on Panda above the terrain near the robot's base"
 
 
 @pytest.mark.skip(reason="Broken for now. Add before merging.")
