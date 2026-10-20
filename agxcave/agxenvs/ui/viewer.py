@@ -107,11 +107,18 @@ class Viewer:
         # The AGX orbit camera measures heading from negative Y toward positive X.
         heading = math.atan2(offset.x(), -offset.y()) + yaw_delta
         current_elevation = math.atan2(offset.z(), horizontal_distance)
+        # Clamp joystick input to the limits, but widen them to the current
+        # pose so a mouse pose outside the limits is not snapped back.
+        elevation_limit = math.radians(85.0)
         elevation = max(
-            math.radians(-85.0),
-            min(math.radians(85.0), current_elevation + pitch_delta),
+            min(-elevation_limit, current_elevation),
+            min(max(elevation_limit, current_elevation), current_elevation + pitch_delta),
         )
-        distance = max(0.5, min(100.0, offset.length() * math.exp(-zoom_delta)))
+        current_distance = offset.length()
+        distance = max(
+            min(0.5, current_distance),
+            min(max(100.0, current_distance), current_distance * math.exp(-zoom_delta)),
+        )
         yaw_rotation = agx.Quat(yaw_delta, agx.Vec3.Z_AXIS())
         pitch_rotation = agx.Quat(
             current_elevation - elevation,

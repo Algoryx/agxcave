@@ -290,3 +290,68 @@ def test_viewer_exposes_resolved_camera_mode():
     viewer._camera_mode = "orbit"
 
     assert viewer.camera_mode == "orbit"
+
+
+def _viewer_with_live_camera(eye: agx.Vec3) -> tuple[Viewer, list]:
+    viewer = Viewer.__new__(Viewer)
+    calls = []
+    viewer._camera_mode = "orbit"
+    viewer._orbit_marker_node = object()
+    viewer._orbit_marker = cast(
+        agxCollide.Geometry,
+        SimpleNamespace(getPosition=lambda: agx.Vec3(0.0, 0.0, 0.0)),
+    )
+    viewer._app = cast(
+        agxOSG.ExampleApplication,
+        SimpleNamespace(
+            getCameraData=lambda: SimpleNamespace(
+                eye=eye,
+                center=agx.Vec3(0.0, 0.0, 0.0),
+                up=agx.Vec3(0.0, 0.0, 1.0),
+            ),
+            applyCameraData=lambda data: calls.append(data.eye),
+        ),
+    )
+    return viewer, calls
+
+
+@pytest.mark.parametrize(
+    ("pitch_delta", "expected_elevation_deg"),
+    [(0.0, 89.0), (0.1, 89.0), (-0.01, 89.0 - math.degrees(0.01))],
+)
+def test_joystick_orbit_does_not_snap_mouse_elevation_beyond_pitch_limit(
+    pitch_delta: float, expected_elevation_deg: float
+):
+    """A mouse pose past the pitch limit is kept unless joystick input moves it back inside."""
+    elevation = math.radians(89.0)
+    viewer, calls = _viewer_with_live_camera(agx.Vec3(0.0, -3.0 * math.cos(elevation), 3.0 * math.sin(elevation)))
+
+    viewer.apply_orbit_camera_delta(yaw_delta=0.1, pitch_delta=pitch_delta, zoom_delta=0.0)
+
+    assert len(calls) == 1
+    eye = calls[0]
+    assert math.degrees(math.asin(eye.z() / eye.length())) == pytest.approx(expected_elevation_deg)
+    assert eye.length() == pytest.approx(3.0)
+
+
+@pytest.mark.parametrize(
+    ("distance", "zoom_delta", "expected_distance"),
+    [
+        (150.0, 0.0, 150.0),
+        (150.0, -0.1, 150.0),
+        (150.0, 0.1, 150.0 * math.exp(-0.1)),
+        (0.2, 0.0, 0.2),
+        (0.2, 0.1, 0.2),
+        (0.2, -0.1, 0.2 * math.exp(0.1)),
+    ],
+)
+def test_joystick_orbit_does_not_snap_mouse_distance_beyond_zoom_limits(
+    distance: float, zoom_delta: float, expected_distance: float
+):
+    """A mouse zoom past the distance limits is kept unless joystick input moves it back inside."""
+    viewer, calls = _viewer_with_live_camera(agx.Vec3(0.0, -distance, 0.0))
+
+    viewer.apply_orbit_camera_delta(yaw_delta=0.1, pitch_delta=0.0, zoom_delta=zoom_delta)
+
+    assert len(calls) == 1
+    assert calls[0].length() == pytest.approx(expected_distance)

@@ -404,7 +404,9 @@ class _JoystickCameraListener(agxOSG.ExampleApplicationListener):
 
         now = time.monotonic()
         elapsed = now - self._last_update
-        if elapsed < 1.0 / 60.0:
+        # Cap updates at 120 Hz; a 60 Hz cap would drop vsync frames that
+        # arrive slightly early and make the camera stutter.
+        if elapsed < 1.0 / 120.0:
             return
         self._last_update = now
         dt = min(elapsed, 0.05)
