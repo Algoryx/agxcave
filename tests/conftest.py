@@ -37,9 +37,9 @@ def panda_action_env(sim_ctx) -> Generator["ManagerBasedEnv", None, None]:
 
 @pytest.fixture()
 def forwarder_action_env(sim_ctx) -> Generator["ManagerBasedEnv", None, None]:
-    from agxcave.agxtasks.forwarder.log_grasping.config.log_grasping_cfg import LogGraspingTaskSpaceEnvCfg
+    from agxcave.agxtasks.forwarder.log_grasping.config.log_grasping_cfg import LogGraspingBoomTipControlEnvCfg
 
-    robot_cfg = LogGraspingTaskSpaceEnvCfg().scene.robot
+    robot_cfg = LogGraspingBoomTipControlEnvCfg().scene.robot
     # Keep the model's default joint positions so the joints and kinematic chain stay aligned.
     robot_cfg.init_state.joint_pos = None
     yield from _articulation_action_env(sim_ctx, robot_cfg)

@@ -27,15 +27,15 @@ from agxcave.agxenvs.sim import SimulationContext
 from agxcave.agxenvs.utils.parse_cfg import parse_env_cfg
 from agxcave.agxtasks import agxcave_task_id
 from agxcave.agxtasks.forwarder.log_grasping.config.log_grasping_cfg import (
-    LogGraspingTaskSpaceEnvCfg,
+    LogGraspingBoomTipControlEnvCfg,
 )
 
 
 @pytest.fixture
 def forwarder_task_env() -> Generator[ManagerBasedEnv, None, None]:
-    task_id = agxcave_task_id("Forwarder-Grasping-Task-Space")
-    cfg: LogGraspingTaskSpaceEnvCfg = cast(
-        LogGraspingTaskSpaceEnvCfg, parse_env_cfg(task_id, headless=True, render_interval=0)
+    task_id = agxcave_task_id("Forwarder-Grasping-Boom-Tip-Control")
+    cfg: LogGraspingBoomTipControlEnvCfg = cast(
+        LogGraspingBoomTipControlEnvCfg, parse_env_cfg(task_id, headless=True, render_interval=0)
     )
     cfg.seed = 7
     # Exercise free-space motion without random log contacts resisting the jaws.
