@@ -1,19 +1,19 @@
 from __future__ import annotations
 
-from typing import Tuple, TYPE_CHECKING
 from abc import abstractmethod
-import numpy as np
+from typing import TYPE_CHECKING, Tuple
 
 import agx
 import agxCollide
 import agxIO
+import numpy as np
 
+from agxcave.agxenvs.assets.rigid_body import RigidBody
 from agxcave.agxenvs.utils.agx_utils import (
     agx_affine_matrix4x4_to_list,
     list_to_agx_affine_matrix4x4,
 )
 from agxcave.agxenvs.utils.distributions import color_distribution
-from agxcave.agxenvs.assets.rigid_body import RigidBody
 
 if TYPE_CHECKING:
     from .log_pile_cfg import WoodLogCfg
@@ -49,7 +49,7 @@ class Log(RigidBody):
         self.body.setMotionControl(agx.RigidBody.DYNAMICS)
 
     def deactivate(self):
-        """Deacitvate by making kinematic and not-moving"""
+        """Deactivate by making kinematic and not-moving"""
         self.body.setMotionControl(agx.RigidBody.KINEMATICS)
         self.body.setVelocity(agx.Vec3(0, 0, 0))
         self.body.setAngularVelocity(agx.Vec3(0, 0, 0))
@@ -131,6 +131,110 @@ class MultiSquareLog(Log):
             geom.add(shape, local_transform)
 
         return geom
+
+
+class CompositeLog(Log):
+    """Base for bent, tapered logs assembled from short collision segments."""
+
+    shapes_per_segment: int
+
+    def __init__(self, cfg: WoodLogCfg, **kwargs):
+        if cfg.num_segments < 1:
+            raise ValueError("Composite logs require num_segments to be at least 1.")
+        if cfg.bend_angle_sigma < 0.0:
+            raise ValueError("Composite logs require a non-negative bend_angle_sigma.")
+        if not 0.0 < cfg.taper_ratio <= 1.0:
+            raise ValueError("Composite logs require taper_ratio in the interval (0, 1].")
+        super().__init__(cfg, **kwargs)
+
+    def _build_geometry(self) -> agxCollide.Geometry:
+        geometry = agxCollide.Geometry()
+        segment_length = self.length / self.cfg.num_segments
+        diameter_powers = np.arange(self.cfg.num_segments + 1) - self.cfg.num_segments / 2
+        diameters = self.diameter * self.cfg.taper_ratio**diameter_powers
+
+        endpoint = agx.Vec3(-self.length / 2, 0.0, 0.0)
+        orientation = agx.Quat()
+        base_endpoint = endpoint
+        for index in range(self.cfg.num_segments):
+            bend_x, bend_z = np.random.normal(0.0, self.cfg.bend_angle_sigma, size=2)
+            bend = agx.Quat(agx.EulerAngles(bend_x, 0.0, bend_z, agx.EulerConvention.XYZs))
+            orientation = orientation * bend
+            center = endpoint + orientation * agx.Vec3(segment_length / 2, 0.0, 0.0)
+            self._add_segment(
+                geometry,
+                center=center,
+                orientation=orientation,
+                length=segment_length,
+                base_diameter=float(diameters[index]),
+                top_diameter=float(diameters[index + 1]),
+            )
+            endpoint = endpoint + orientation * agx.Vec3(segment_length, 0.0, 0.0)
+
+        self._local_endpoints = (base_endpoint, endpoint)
+        return geometry
+
+    @abstractmethod
+    def _add_segment(
+        self,
+        geometry: agxCollide.Geometry,
+        *,
+        center: agx.Vec3,
+        orientation: agx.Quat,
+        length: float,
+        base_diameter: float,
+        top_diameter: float,
+    ) -> None:
+        raise NotImplementedError
+
+    def get_endpoints(self) -> Tuple[agx.Vec3, agx.Vec3]:
+        transform = self.body.getTransform()
+        return transform * self._local_endpoints[0], transform * self._local_endpoints[1]
+
+
+class HexagonalLog(CompositeLog):
+    """Segmented log with a six-sided collision cross-section."""
+
+    shapes_per_segment = 3
+
+    def _add_segment(
+        self,
+        geometry: agxCollide.Geometry,
+        *,
+        center: agx.Vec3,
+        orientation: agx.Quat,
+        length: float,
+        base_diameter: float,
+        top_diameter: float,
+    ) -> None:
+        diameter = 0.5 * (base_diameter + top_diameter)
+        for index in range(self.shapes_per_segment):
+            shape = agxCollide.Box(length / 2, diameter / 4, diameter * np.sqrt(3) / 4)
+            cross_section_rotation = agx.Quat(index * np.pi / 3, agx.Vec3.X_AXIS())
+            geometry.add(shape, agx.AffineMatrix4x4(cross_section_rotation * orientation, center))
+
+
+class OctagonalLog(CompositeLog):
+    """Segmented log with an eight-sided collision cross-section."""
+
+    shapes_per_segment = 4
+
+    def _add_segment(
+        self,
+        geometry: agxCollide.Geometry,
+        *,
+        center: agx.Vec3,
+        orientation: agx.Quat,
+        length: float,
+        base_diameter: float,
+        top_diameter: float,
+    ) -> None:
+        diameter = 0.5 * (base_diameter + top_diameter)
+        half_width = diameter / (2 * (1 + np.sqrt(2)))
+        for index in range(self.shapes_per_segment):
+            shape = agxCollide.Box(length / 2, half_width, diameter / 2)
+            cross_section_rotation = agx.Quat(index * np.pi / 4, agx.Vec3.X_AXIS())
+            geometry.add(shape, agx.AffineMatrix4x4(cross_section_rotation * orientation, center))
 
 
 class MultiSkewLog(Log):
@@ -247,6 +351,8 @@ LOGS = {
     "mesh": MeshLog,
     "multisquare": MultiSquareLog,
     "multiskew": MultiSkewLog,
+    "hexagonal": HexagonalLog,
+    "octagonal": OctagonalLog,
 }
 
 # Mapping between log-types and integers
@@ -257,6 +363,8 @@ LOG_TYPES = {
     MeshLog: 3,
     MultiSquareLog: 4,
     MultiSkewLog: 5,
+    HexagonalLog: 6,
+    OctagonalLog: 7,
 }
 # Inverse map
 LOG_TYPES_INV = {v: k for k, v in LOG_TYPES.items()}

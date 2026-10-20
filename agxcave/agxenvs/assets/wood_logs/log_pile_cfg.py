@@ -1,11 +1,15 @@
+from __future__ import annotations
+
 from typing import Sequence
+
 import numpy as np
 
-from agxcave.agxenvs.utils.configclass import MISSING, configclass
 from agxcave.agxenvs.assets import RigidBodyCfg, RigidBodyCollectionCfg
 from agxcave.agxenvs.scene.materials.contact_material import (
     ContactMaterialParametersCfg,
 )
+from agxcave.agxenvs.utils.configclass import MISSING, configclass
+
 from .log_pile import LogPile
 from .wood_log import Log
 
@@ -19,6 +23,9 @@ class WoodLogCfg(RigidBodyCfg):
     color = (0.4, 0.2, 0.2)
     skew: float = 1.1
     sigma: float = 0.5
+    num_segments: int = 8
+    bend_angle_sigma: float = np.pi / 160
+    taper_ratio: float = 0.985
     log_mesh: int | None = None
     mesh_file: str | None = None
     material_name = "LogMaterial"
