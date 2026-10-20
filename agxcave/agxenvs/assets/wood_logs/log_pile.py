@@ -3,7 +3,8 @@ from __future__ import annotations
 import json
 import operator
 import struct
-from typing import Iterator, Sequence, TYPE_CHECKING, cast
+from copy import deepcopy
+from typing import Any, Iterator, Sequence, TYPE_CHECKING, cast
 import random
 
 import numpy as np
@@ -33,7 +34,7 @@ _PILE_FILE_VERSION = 1
 
 
 class LogPile(RigidBodyCollection):
-    """Collection with the log-specific pile behaviour used by the forwarder tasks."""
+    """Collection with the log-specific pile behavior used by the forwarder tasks."""
 
     cfg: LogPileCfg
     logs: list[Log]
@@ -48,6 +49,7 @@ class LogPile(RigidBodyCollection):
         super().__init__(cfg)
 
     def _initialize_impl(self):
+        self.cfg.validate()
         self.logs_dict = None
         self.assembly = None
 
@@ -57,14 +59,28 @@ class LogPile(RigidBodyCollection):
         self.set_position(self.cfg.position)
         self.set_yaw(self.cfg.yaw)
 
-        if not self.cfg.rigid_bodies:
+        if self.cfg.logs is not None or not self.cfg.rigid_bodies:
             self.cfg.rigid_bodies = self._build_log_cfgs()
         super()._initialize_impl()
 
         self.logs = [cast(Log, asset) for asset in self.assets.values()]
-        self._log_material = agx.Material(self.cfg.wood_log_cfg.material_name)
+        self._log_material = agx.Material(self.logs[0].cfg.material_name)
         self.apply_material(self._log_material)
         self.reset()
+
+    def _capture_initial_log_properties(self) -> None:
+        self._initial_log_properties = deepcopy([log.get_properties() for log in self])
+
+    @property
+    def initial_log_properties(self) -> list[dict[str, Any]]:
+        """Independent copy of log geometry, colors and world poses after reset.
+
+        Refreshed at the end of every reset, including the construction-time
+        reset, or after restoring saved poses when copying/loading a pile.
+        Movement does not change the snapshot. Each access returns an independent
+        copy in the order captured by the latest reset.
+        """
+        return deepcopy(self._initial_log_properties)
 
     def __iter__(self) -> Iterator[Log]:
         return iter(self.logs)
@@ -96,33 +112,42 @@ class LogPile(RigidBodyCollection):
         """Return a LogPile from a list of logs (spawns new logs with same properties)."""
         if not log_list:
             raise ValueError("from_list requires at least one log.")
+        return cls._from_records([process_log_properties(log.get_properties()) for log in log_list])
 
+    @classmethod
+    def _from_records(cls, records):
+        """Restore saved world poses as fixed poses in a pile at the world origin."""
         from .log_pile_cfg import LogPileCfg
 
-        _, base_cfg, _ = process_log_properties(log_list[0].get_properties())
-        pile_cfg = LogPileCfg(
-            wood_log_cfg=base_cfg,
-            num_logs=len(log_list),
-        )
-        pile_cfg.rigid_bodies = {}
-        for i, log in enumerate(log_list):
-            _, cfg, _ = process_log_properties(log.get_properties())
+        log_cfgs = []
+        for i, (_, source_cfg, transform) in enumerate(records):
+            cfg = source_cfg.copy()
+            position = transform.getTranslate()
+            rotation = transform.getRotate()
+            cfg.pose = (rotation, position)
             cfg.name = f"Log_{i:05d}"
-            pile_cfg.rigid_bodies[cfg.name] = cfg
+            log_cfgs.append(cfg)
 
-        pile_obj = cls(pile_cfg)
-        for i, src in enumerate(log_list):
+        pile_obj = cls(cfg=LogPileCfg(logs=log_cfgs, position=(0.0, 0.0, 0.0), yaw=0.0))
+        for i, (_, _, transform) in enumerate(records):
             log = cast(Log, pile_obj.assets[f"Log_{i:05d}"])
-            log.set_pose(src.body.getTransform())
+            log.set_pose(transform)
+        pile_obj._capture_initial_log_properties()
         return pile_obj
 
     def _build_log_cfgs(self) -> dict[str, RigidBodyCfg]:
         cfgs: dict[str, RigidBodyCfg] = {}
         x, y, z = self.position
         dz = 0.0
-        for i in range(self.cfg.num_logs):
-            log_cfg = self.cfg.wood_log_cfg.copy()
-            log_cfg.name = f"Log_{i:05d}"
+        if self.cfg.logs is not None:
+            source_cfgs = self.cfg.logs
+        else:
+            assert self.cfg.wood_log_cfg is not None
+            count = self.cfg.num_logs if self.cfg.num_logs is not None else 3
+            source_cfgs = [self.cfg.wood_log_cfg] * count
+        for i, source_cfg in enumerate(source_cfgs):
+            log_cfg = source_cfg.copy()
+            log_cfg.name = source_cfg.name if self.cfg.logs is not None and source_cfg.name else f"Log_{i:05d}"
             dz += log_cfg.diameter / 2
             log_cfg.init_state.pos = (x, y, z + dz)
             log_cfg.init_state.rot = (1.0, 0.0, 0.0, 0.0)
@@ -136,28 +161,9 @@ class LogPile(RigidBodyCollection):
         # Load pile info, as a dict and a list of (class, kwargs) tuples
         _, log_class_and_kwargs_list = load_pile_info(filename)
 
-        from .log_pile_cfg import LogPileCfg
-
         if not log_class_and_kwargs_list:
             raise ValueError("No logs found in file.")
-
-        first_cfg = log_class_and_kwargs_list[0][1].copy()
-        pile_cfg = LogPileCfg(
-            wood_log_cfg=first_cfg,
-            num_logs=len(log_class_and_kwargs_list),
-        )
-        pile_cfg.rigid_bodies = {}
-        for i, (_, log_cfg, _) in enumerate(log_class_and_kwargs_list):
-            cfg = log_cfg.copy()
-            cfg.name = f"Log_{i:05d}"
-            pile_cfg.rigid_bodies[cfg.name] = cfg
-
-        pile_obj = cls(pile_cfg)
-        for i, (_, _, transform) in enumerate(log_class_and_kwargs_list):
-            log = cast(Log, pile_obj.assets[f"Log_{i:05d}"])
-            log.set_pose(transform)
-
-        return pile_obj
+        return cls._from_records(log_class_and_kwargs_list)
 
     def _create_visual(self):
         # Visuals are created by each rigid body asset.
@@ -264,17 +270,32 @@ class LogPile(RigidBodyCollection):
             initial_rot = log.body.getRotation()
             new_rot = initial_rot * rotation_matrix
             log.body.setRotation(new_rot)
+        self.set_yaw(self.yaw + yaw)
 
     def reset(self):
+        """Reapply fixed pile-relative poses and resample the remaining logs."""
         # Take current position and yaw
         x, y, z = self.position
         yaw = self.yaw
         # Use dz as a 'counter' for stacking logs on each other
         dz = 0
-        # Shuffle log order
-        random.shuffle(self.logs)
+        # Preserve explicit list order; only generated placements are shuffled.
+        if self.cfg.logs is None:
+            random.shuffle(self.logs)
+        generated_logs = []
+        pile_rotation = agx.Quat(yaw, agx.Vec3.Z_AXIS())
         for log in self:
             log.reset()
+            local_pose = log.get_configured_pose()
+            if local_pose is None:
+                generated_logs.append(log)
+            else:
+                position = agx.Vec3(x, y, z) + pile_rotation * local_pose.getTranslate()
+                rotation = local_pose.getRotate() * pile_rotation
+                log.set_pose(agx.AffineMatrix4x4(rotation, position))
+        if self.cfg.logs is not None:
+            random.shuffle(generated_logs)
+        for log in generated_logs:
             # Add half-diameter
             dz += log.diameter / 2
             # Generate random x- and y- displacements
@@ -286,6 +307,7 @@ class LogPile(RigidBodyCollection):
             log.body.setRotation(agx.EulerAngles(yaw + random_deviation, 0, 0, agx.EulerConvention.ZYXr))
             # Add second diameter of log to counter, to prepare for next layer
             dz += log.diameter / 2
+        self._capture_initial_log_properties()
 
     def get_mean_speed(self):
         """Return mean speed of all logs"""

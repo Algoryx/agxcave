@@ -472,3 +472,351 @@ def test_set_pose_updates_world_pose_and_preserves_geometry(application, log_typ
     }
     for point, (x, y, z) in zip(log.get_endpoints(), endpoints):
         assert _xyz(point) == pytest.approx((1 - y, 2 + x, 3 + z))
+
+
+def test_explicit_log_configs_preserve_types_names_and_order(application, monkeypatch):
+    monkeypatch.setattr(random, "shuffle", lambda logs: logs.reverse())
+    configs = [
+        WoodLogCfg(name="hex", class_type=HexagonalLog, length=2.0, num_segments=2),
+        WoodLogCfg(class_type=OctagonalLog, length=3.0, num_segments=3),
+    ]
+    pile = LogPile(LogPileCfg(logs=configs))
+    assert len(pile) == 2
+    assert [type(log) for log in pile] == [HexagonalLog, OctagonalLog]
+    assert [log.body.getName() for log in pile] == ["hex", "Log_00001"]
+    assert [len(_shapes(log)) for log in pile] == [6, 12]
+    assert [log.length for log in pile] == [2.0, 3.0]
+    assert all(cfg.segment_bends is None for cfg in configs)
+    assert configs[1].name is None
+    pile.reset()
+    assert [log.body.getName() for log in pile] == ["hex", "Log_00001"]
+
+
+def test_explicit_poses_use_pile_frame_and_preserve_identity_pose(application):
+    pile = LogPile(
+        LogPileCfg(
+            position=(10.0, 20.0, 30.0),
+            yaw=math.pi / 2,
+            sigma_pos=10.0,
+            sigma_rot=1.0,
+            logs=[
+                WoodLogCfg(
+                    class_type=HexagonalLog,
+                    pose=(agx.Quat(math.pi / 2, agx.Vec3.X_AXIS()), agx.Vec3(1, 2, 3)),
+                ),
+                WoodLogCfg(class_type=OctagonalLog, pose=(agx.Quat(), agx.Vec3())),
+            ],
+        )
+    )
+    first, identity = pile.logs
+    assert _xyz(first.body.getPosition()) == pytest.approx((8.0, 21.0, 33.0))
+    rotation = first.body.getRotation()
+    assert _xyz(rotation * agx.Vec3.X_AXIS()) == pytest.approx((0.0, 1.0, 0.0))
+    assert _xyz(rotation * agx.Vec3.Y_AXIS()) == pytest.approx((0.0, 0.0, 1.0))
+    assert _xyz(identity.body.getPosition()) == pytest.approx((10.0, 20.0, 30.0))
+    assert _xyz(identity.body.getRotation() * agx.Vec3.X_AXIS()) == pytest.approx((0.0, 1.0, 0.0))
+
+
+def test_reset_reapplies_fixed_poses_and_resamples_only_generated_logs(application, monkeypatch):
+    pile = LogPile(
+        LogPileCfg(
+            position=(0.0, 0.0, 0.0),
+            yaw=0.0,
+            sigma_pos=1.0,
+            sigma_rot=0.5,
+            logs=[
+                WoodLogCfg(class_type=HexagonalLog, pose=(agx.Quat(), agx.Vec3(1, 2, 10))),
+                WoodLogCfg(class_type=OctagonalLog, diameter=0.4),
+            ],
+        )
+    )
+    fixed, generated = pile.logs
+    for log in pile:
+        log.body.setPosition(agx.Vec3(100, 100, 100))
+        log.body.setVelocity(agx.Vec3(1, 2, 3))
+        log.body.setAngularVelocity(agx.Vec3(3, 2, 1))
+    for value in (0.25, 0.75):
+        monkeypatch.setattr(np.random, "rand", lambda *size: np.full(size, value) if size else value)
+        pile.reset()
+        assert _xyz(fixed.body.getPosition()) == pytest.approx((1.0, 2.0, 10.0))
+        assert _xyz(generated.body.getPosition()) == pytest.approx((2 * value - 1, 2 * value - 1, 0.2))
+        assert _xyz(fixed.body.getRotation() * agx.Vec3.X_AXIS()) == pytest.approx((1.0, 0.0, 0.0))
+        for log in pile:
+            assert log.body.getVelocity().length() == 0.0
+            assert log.body.getAngularVelocity().length() == 0.0
+    assert pile.logs == [fixed, generated]
+
+
+def test_fixed_poses_follow_pile_translation_and_rotation_on_reset(application):
+    pile = LogPile(
+        LogPileCfg(
+            position=(1.0, 2.0, 0.0),
+            yaw=0.0,
+            logs=[
+                WoodLogCfg(
+                    class_type=HexagonalLog,
+                    pose=(agx.Quat(0.4, agx.Vec3.X_AXIS()), agx.Vec3(1, 0, 0)),
+                )
+            ],
+        )
+    )
+    pile.translate((2.0, 3.0, 1.0))
+    pile.rotate(math.pi / 2)
+    log = pile.logs[0]
+    before = log.body.getTransform()
+    assert _xyz(log.body.getPosition()) == pytest.approx((3.0, 6.0, 1.0))
+    pile.reset()
+    assert agx.equivalent(log.body.getTransform(), before, 1e-12)
+
+
+def test_template_mode_retains_default_count(application):
+    pile = LogPile(LogPileCfg(wood_log_cfg=WoodLogCfg(class_type=HexagonalLog)))
+    assert len(pile) == 3
+
+
+def test_log_config_with_agx_pose_can_be_copied_without_aliasing():
+    cfg = LogPileCfg(logs=[WoodLogCfg(class_type=HexagonalLog, pose=(agx.Quat(), agx.Vec3(1, 2, 3)))])
+    copied = cfg.copy()
+    assert cfg.logs is not None and copied.logs is not None
+    original_pose, copied_pose = cfg.logs[0].pose, copied.logs[0].pose
+    assert original_pose is not None and copied_pose is not None
+    copied_pose[1].set(4, 5, 6)
+    assert _xyz(original_pose[1]) == pytest.approx((1.0, 2.0, 3.0))
+    assert _xyz(copied_pose[1]) == pytest.approx((4.0, 5.0, 6.0))
+
+
+@pytest.mark.parametrize(
+    ("kwargs", "message"),
+    [
+        ({}, "requires wood_log_cfg or logs"),
+        ({"logs": []}, "at least one"),
+        ({"logs": [WoodLogCfg()], "wood_log_cfg": WoodLogCfg()}, "cannot be combined"),
+        ({"logs": [WoodLogCfg()], "num_logs": 3}, "cannot be combined"),
+        ({"wood_log_cfg": WoodLogCfg(), "num_logs": 0}, "positive integer"),
+        ({"wood_log_cfg": WoodLogCfg(), "num_logs": 1.5}, "positive integer"),
+        ({"logs": [WoodLogCfg(name="same"), WoodLogCfg(name="same")]}, "unique log names"),
+        ({"logs": [WoodLogCfg(name="Log_00001"), WoodLogCfg()]}, "unique log names"),
+        ({"wood_log_cfg": WoodLogCfg(pose=(agx.Quat(), agx.Vec3()))}, "individual log poses"),
+    ],
+)
+def test_log_pile_configuration_rejects_ambiguous_modes(kwargs, message):
+    with pytest.raises(ValueError, match=message):
+        LogPileCfg(**kwargs).validate()
+
+
+@pytest.mark.parametrize(
+    "pose",
+    [
+        (agx.Quat(), agx.Vec3(float("nan"), 0, 0)),
+        (agx.Quat(0, 0, 0, 0), agx.Vec3()),
+        (agx.Quat(0, 0, 0, float("inf")), agx.Vec3()),
+    ],
+)
+def test_log_configuration_rejects_invalid_pose(pose):
+    with pytest.raises(ValueError, match="pose"):
+        LogPileCfg(logs=[WoodLogCfg(pose=pose)]).validate()
+
+
+def test_loaded_and_copied_piles_keep_saved_poses_on_reset(application, tmp_path):
+    original = LogPile(
+        LogPileCfg(
+            position=(3.0, 4.0, 5.0),
+            yaw=0.3,
+            logs=[
+                WoodLogCfg(class_type=HexagonalLog, pose=(agx.Quat(), agx.Vec3(1, 2, 3))),
+                WoodLogCfg(class_type=OctagonalLog),
+            ],
+        )
+    )
+    path = tmp_path / "explicit.bin"
+    original.save(path)
+    for restored in (LogPile.from_file(path), LogPile.from_list(original.logs)):
+        poses = [log.body.getTransform() for log in restored]
+        for log in restored:
+            log.body.setPosition(agx.Vec3(100, 100, 100))
+        restored.reset()
+        for log, pose in zip(restored, poses):
+            assert agx.equivalent(log.body.getTransform(), pose, 1e-12)
+
+
+def test_log_cfg_from_properties_needs_no_active_simulation(monkeypatch):
+    properties = {
+        "log_type_int": LOG_TYPES[HexagonalLog],
+        "length": 3.0,
+        "diameter": 0.5,
+        "color": [0.1, 0.2, 0.3],
+        "num_segments": 2,
+        "bend_angle_sigma": 0.1,
+        "taper_ratio": 0.9,
+        "segment_bends": [[0.1, 0.2], [0.3, 0.4]],
+        "transform": [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 1, 2, 3, 1],
+    }
+    before = copy.deepcopy(properties)
+
+    def reject_construction(*args, **kwargs):
+        pytest.fail("Decoding a config must not construct a simulation asset.")
+
+    monkeypatch.setattr(HexagonalLog, "__init__", reject_construction)
+    cfg = WoodLogCfg.from_properties(properties)
+
+    assert cfg.class_type is HexagonalLog
+    assert (cfg.length, cfg.diameter) == (3.0, 0.5)
+    assert cfg.color == [0.1, 0.2, 0.3]
+    assert (cfg.num_segments, cfg.bend_angle_sigma, cfg.taper_ratio) == (2, 0.1, 0.9)
+    assert cfg.segment_bends == ((0.1, 0.2), (0.3, 0.4))
+    assert cfg.pose is not None
+    assert _xyz(cfg.pose[1]) == pytest.approx((1.0, 2.0, 3.0))
+    assert cfg.init_state.pos == pytest.approx((1.0, 2.0, 3.0))
+    assert cfg.init_state.rot == pytest.approx((0.0, 0.0, 0.0, 1.0))
+    assert _xyz(cfg.pose[0] * agx.Vec3.X_AXIS()) == pytest.approx((1.0, 0.0, 0.0))
+    assert properties == before
+    cfg.color[0] = 0.9
+    assert properties["color"] == [0.1, 0.2, 0.3]
+
+
+def test_log_cfg_from_properties_recreates_log_in_scene(application, log_type, monkeypatch):
+    original = log_type(WoodLogCfg(class_type=log_type, num_segments=3, taper_ratio=0.8))
+    pose = agx.AffineMatrix4x4(agx.Quat(0.4, agx.Vec3.X_AXIS()), agx.Vec3(2, 3, 4))
+    original.set_pose(pose)
+    properties = original.get_properties()
+    cfg = WoodLogCfg.from_properties(properties).replace(name="restored")
+
+    def reject_resampling(*args, **kwargs):
+        pytest.fail("Scene construction must reuse the saved segment bends.")
+
+    monkeypatch.setattr(np.random, "normal", reject_resampling)
+    standalone = cfg.class_type(cfg.copy())
+    assert agx.equivalent(standalone.body.getTransform(), pose, 1e-12)
+    pile = LogPile(LogPileCfg(logs=[cfg], position=(0.0, 0.0, 0.0), yaw=0.0))
+    restored = pile.logs[0]
+    assert restored.body.getName() == "restored"
+    assert type(restored) is log_type
+    assert agx.equivalent(restored.body.getTransform(), pose, 1e-12)
+    np.testing.assert_allclose(_geometry_snapshot(restored), _geometry_snapshot(original), atol=1e-12)
+    restored.body.setPosition(agx.Vec3(100, 100, 100))
+    pile.reset()
+    assert agx.equivalent(restored.body.getTransform(), pose, 1e-12)
+
+
+@pytest.mark.parametrize("yaw", [math.pi / 2, -0.3])
+def test_log_cfg_from_properties_converts_world_pose_to_pile_frame(application, yaw):
+    local_rotation = agx.Quat(0.7, agx.Vec3.X_AXIS())
+    local_position = agx.Vec3(1, 2, 3)
+    frame_rotation = agx.Quat(yaw, agx.Vec3.Z_AXIS())
+    frame_position = agx.Vec3(10, 20, 30)
+    world_pose = agx.AffineMatrix4x4(
+        local_rotation * frame_rotation,
+        frame_position + frame_rotation * local_position,
+    )
+    original = OctagonalLog(WoodLogCfg(class_type=OctagonalLog))
+    original.set_pose(world_pose)
+    cfg = WoodLogCfg.from_properties(original.get_properties(), pile_frame=(frame_rotation, frame_position))
+
+    assert cfg.pose is not None
+    assert _xyz(cfg.pose[1]) == pytest.approx((1.0, 2.0, 3.0))
+    for axis in (agx.Vec3.X_AXIS(), agx.Vec3.Y_AXIS(), agx.Vec3.Z_AXIS()):
+        assert _xyz(cfg.pose[0] * axis) == pytest.approx(_xyz(local_rotation * axis))
+    restored = LogPile(LogPileCfg(logs=[cfg], position=(10.0, 20.0, 30.0), yaw=yaw))
+    assert agx.equivalent(restored.logs[0].body.getTransform(), world_pose, 1e-12)
+
+
+def test_log_cfg_from_properties_can_use_generated_placement(application, log_type):
+    original = log_type(WoodLogCfg(class_type=log_type))
+    original.body.setPosition(agx.Vec3(100, 100, 100))
+    cfg = WoodLogCfg.from_properties(original.get_properties(), restore_pose=False)
+    assert cfg.pose is None
+    pile = LogPile(LogPileCfg(logs=[cfg], position=(0.0, 0.0, 0.0), yaw=0.0))
+    assert _xyz(pile.logs[0].body.getPosition()) == pytest.approx((0.0, 0.0, cfg.diameter / 2))
+    np.testing.assert_allclose(_geometry_snapshot(pile.logs[0]), _geometry_snapshot(original), atol=1e-12)
+
+
+def test_initial_log_properties_refresh_after_reset_and_survive_movement(application, log_type):
+    pile = LogPile(LogPileCfg(wood_log_cfg=WoodLogCfg(class_type=log_type), num_logs=3, sigma_pos=1.0, sigma_rot=0.5))
+    initial = [log.get_properties() for log in pile]
+    assert pile.initial_log_properties == initial
+
+    pile.translate((100.0, 200.0, 300.0))
+    pile.rotate(0.5)
+    assert [log.get_properties() for log in pile] != initial
+    assert pile.initial_log_properties == initial
+
+    pile.reset()
+    latest = [log.get_properties() for log in pile]
+    assert latest != initial
+    assert pile.initial_log_properties == latest
+    pile.logs[0].body.setPosition(agx.Vec3(1000, 1000, 1000))
+    assert pile.initial_log_properties == latest
+
+    pile.reset()
+    assert pile.initial_log_properties == [log.get_properties() for log in pile]
+
+
+def test_initial_log_properties_return_independent_nested_copies(application):
+    pile = LogPile(LogPileCfg(wood_log_cfg=WoodLogCfg(class_type=HexagonalLog, color=[0.1, 0.2, 0.3]), num_logs=2))
+    initial = pile.initial_log_properties
+    edited = pile.initial_log_properties
+    edited[0]["color"][0] = 0.9
+    edited[0]["transform"][12] = 1000.0
+    edited[0]["segment_bends"] = ((10.0, 10.0),)
+    edited.pop()
+    assert pile.initial_log_properties == initial
+    assert [log.get_properties() for log in pile] == initial
+
+    # The snapshot must also be independent of mutable state owned by live logs.
+    pile.logs[0].cfg.color[0] = 0.8
+    assert pile.initial_log_properties == initial
+
+
+def test_initial_randomized_pile_can_be_recreated_from_snapshot(application):
+    pile = LogPile(
+        LogPileCfg(
+            position=(3.0, 4.0, 5.0),
+            yaw=0.3,
+            sigma_pos=0.2,
+            sigma_rot=0.4,
+            logs=[
+                WoodLogCfg(class_type=HexagonalLog, length=2.0, num_segments=2, taper_ratio=0.8),
+                WoodLogCfg(class_type=OctagonalLog, length=3.0, num_segments=3, taper_ratio=0.9),
+            ],
+        )
+    )
+    pile.reset()
+    assert pile.initial_log_properties == [log.get_properties() for log in pile]
+    geometry = [_geometry_snapshot(log) for log in pile]
+    # Exercise JSON persistence as a caller would when exporting a configuration.
+    snapshot = json.loads(json.dumps(pile.initial_log_properties))
+    pile.translate((100.0, 100.0, 100.0))
+    pile.reset()
+    recreated = LogPile(
+        LogPileCfg(
+            logs=[WoodLogCfg.from_properties(properties) for properties in snapshot],
+            position=(0.0, 0.0, 0.0),
+            yaw=0.0,
+        )
+    )
+    for index, (log, properties) in enumerate(zip(recreated, snapshot)):
+        assert type(log) is LOG_TYPES_INV[properties["log_type_int"]]
+        assert log.length == properties["length"]
+        assert log.diameter == properties["diameter"]
+        assert log.cfg.color == properties["color"]
+        pose = agx.AffineMatrix4x4(*properties["transform"])
+        assert agx.equivalent(log.body.getTransform(), pose, 1e-12)
+        np.testing.assert_allclose(_geometry_snapshot(log), geometry[index], atol=1e-12)
+
+
+def test_initial_log_properties_of_loaded_and_copied_piles_match_restored_state(application, tmp_path):
+    source = HexagonalLog(WoodLogCfg(class_type=HexagonalLog))
+    source.set_pose(agx.AffineMatrix4x4(agx.Quat(0.37, agx.Vec3.X_AXIS()), agx.Vec3(1, 2, 3)))
+    copied = LogPile.from_list([source])
+    path = tmp_path / "snapshot.bin"
+    copied.save(path)
+    loaded = LogPile.from_file(path)
+    for pile in (copied, loaded):
+        initial = [log.get_properties() for log in pile]
+        assert pile.initial_log_properties == initial
+        assert agx.equivalent(pile.logs[0].body.getTransform(), source.body.getTransform(), 1e-12)
+        pile.translate((1.0, 2.0, 3.0))
+        translated_pose = pile.logs[0].body.getTransform()
+        pile.reset()
+        assert pile.initial_log_properties == [log.get_properties() for log in pile]
+        assert agx.equivalent(pile.logs[0].body.getTransform(), translated_pose, 1e-12)

@@ -27,6 +27,7 @@ class Log(RigidBody):
     cfg: WoodLogCfg
 
     def __init__(self, cfg: WoodLogCfg, **_):
+        cfg.validate()
         self.diameter = cfg.diameter
         self.length = cfg.length
         if cfg.color is None:
@@ -55,7 +56,7 @@ class Log(RigidBody):
         self.body.setAngularVelocity(agx.Vec3(0, 0, 0))
 
     def get_properties(self) -> dict[str, Any]:
-        """Return geometry, color and world pose for ``Log.from_properties``."""
+        """Return geometry, color and world pose for log or config reconstruction."""
         # Construct properties dict
         properties = {
             "log_type_int": LOG_TYPES[type(self)],
@@ -96,6 +97,13 @@ class Log(RigidBody):
     def set_pose(self, transform: agx.AffineMatrix4x4) -> None:
         """Set the world pose of the existing log body."""
         self.body.setTransform(transform)
+
+    def get_configured_pose(self) -> agx.AffineMatrix4x4 | None:
+        """Return the optional fixed pose configured relative to a log pile."""
+        if self.cfg.pose is None:
+            return None
+        rotation, position = self.cfg.pose
+        return agx.AffineMatrix4x4(rotation, position)
 
     def get_endpoints(self) -> Tuple[agx.Vec3, agx.Vec3]:
         """Return positions of log endpoints, in world frame"""
@@ -498,6 +506,7 @@ def process_log_info(log_info):
 
 def process_log_properties(properties):
     """Reconstruct a log configuration and pose from a versioned file record."""
-    log_class = LOG_TYPES_INV[properties["log_type_int"]]
-    cfg = log_class._config_from_properties(properties)
-    return log_class, cfg, list_to_agx_affine_matrix4x4(properties["transform"])
+    from .log_pile_cfg import WoodLogCfg
+
+    cfg = WoodLogCfg.from_properties(properties)
+    return cfg.class_type, cfg, list_to_agx_affine_matrix4x4(properties["transform"])
