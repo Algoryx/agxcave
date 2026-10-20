@@ -12,7 +12,11 @@ from copy import deepcopy
 from dataclasses import MISSING as _DATACLASS_MISSING, Field, dataclass, field, is_dataclass, replace
 from typing import TYPE_CHECKING, Any, ClassVar, Self
 
+from .agx_copy import register_agx_copy_handlers
 from .dict import class_to_dict, update_class_from_dict
+
+# Config fields may contain AGX values.
+register_agx_copy_handlers()
 
 MISSING: Any = _DATACLASS_MISSING
 """Required-field marker for AGXCave config classes."""

@@ -1,4 +1,6 @@
 import math
+import copy
+import pickle
 
 import pytest
 
@@ -55,3 +57,21 @@ def test_angle_axis_round_trip_preserves_angle_and_axis():
 
     assert angle == pytest.approx(math.pi / 3)
     assert tuple(axis) == pytest.approx((0.0, 1.0, 0.0))
+
+
+@pytest.mark.parametrize(
+    "round_trip",
+    [copy.deepcopy, lambda value: pickle.loads(pickle.dumps(value))],
+    ids=["deepcopy", "pickle"],
+)
+def test_agx_pose_copy_preserves_values_without_sharing_objects(round_trip):
+    pose: agx_math.AgxPose = (agx_math.quat_from(0.1, 0.2, 0.3), agx.Vec3(1, 2, 3))
+
+    rotation, position = round_trip(pose)
+
+    assert rotation is not pose[0]
+    assert position is not pose[1]
+    assert _quat_is_close(rotation, pose[0])
+    assert tuple(position) == pytest.approx((1.0, 2.0, 3.0))
+    position.set(4, 5, 6)
+    assert tuple(pose[1]) == pytest.approx((1.0, 2.0, 3.0))
