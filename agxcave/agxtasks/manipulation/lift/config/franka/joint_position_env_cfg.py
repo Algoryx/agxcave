@@ -1,3 +1,5 @@
+from typing import cast
+
 from agxcave.agxenvs.mdp.actions.actions_cfg import BinaryJointPositionActionCfg, JointPositionActionCfg
 from agxcave.agxenvs.scene.materials.contact_material_cfg import AssetMaterialRef, ContactMaterialCfg, FrictionModelCfg
 from agxcave.agxenvs.assets.Franka.franka import FRANKA_PANDA_CFG
@@ -16,7 +18,8 @@ FRANKA_ARM_JOINTS = (
 )
 
 FRANKA_ARM_DEFAULTS = {
-    joint_name: FRANKA_PANDA_CFG.init_state.joint_pos[joint_name] for joint_name in FRANKA_ARM_JOINTS
+    joint_name: cast(dict[str, float], FRANKA_PANDA_CFG.init_state.joint_pos)[joint_name]
+    for joint_name in FRANKA_ARM_JOINTS
 }
 
 

@@ -9,7 +9,7 @@ import shutil
 import tempfile
 from collections.abc import Callable, Sequence
 from pathlib import Path
-from typing import get_args
+from typing import cast, get_args
 
 import gymnasium as gym
 import numpy as np
@@ -18,6 +18,7 @@ from lerobot.datasets import LeRobotDataset
 from lerobot.datasets.dataset_tools import delete_episodes, recompute_stats
 from tqdm import tqdm
 
+from agxcave.agxenvs.manager_based_env import ManagerBasedEnv
 from agxcave.agxenvs.mdp.actions.actions_cfg import (
     JointPositionActionCfg,
     TaskSpaceActionCfg,
@@ -542,15 +543,16 @@ def main() -> None:
 
     try:
         env.reset()
+        man_env = cast(ManagerBasedEnv, env.unwrapped)
         converter = create_action_space_converter(
             task=agxcave_task,
-            env=env.unwrapped,  # type: ignore
+            env=man_env,
             action_term=args.source_action_term,
             converted_action_scale=converted_action_scale,
             converted_action_offset=converted_action_offset,
         )
         converter_processor = _resolve_processor(converter, args.operation)
-        action_manager = env.unwrapped.action_manager  # type: ignore
+        action_manager = man_env.action_manager
         _validate_action_layout(original_ds.meta.features, action_manager)
         source_action_slice = _resolve_action_term_slice(action_manager, args.source_action_term)
         source_action_dim = source_action_slice.stop - source_action_slice.start

@@ -121,8 +121,8 @@ def test_manager_based_env_reset_relaxes_after_events_before_initial_compute():
     obs, info = ManagerBasedEnv.reset(env)
 
     assert set(obs) == {"policy"}
-    assert torch.equal(obs["policy"], torch.zeros(1))  # type: ignore[arg-type]
-    assert info["extras"]["log"]["ResetRelaxation/steps"] == 2  # type: ignore[index]
+    assert torch.equal(cast(torch.Tensor, obs["policy"]), torch.zeros(1))
+    assert cast(dict[str, Any], info)["extras"]["log"]["ResetRelaxation/steps"] == 2
     assert calls == [
         "scene.reset",
         "curriculum.compute",

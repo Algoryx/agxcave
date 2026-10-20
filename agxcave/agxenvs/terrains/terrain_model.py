@@ -108,7 +108,10 @@ class RigidTerrain(TerrainBase):
         if variant != "terrain":
             raise ValueError("RigidTerrain only exposes the 'terrain' material variant.")
 
-        return self._geometry.getMaterial()  # type: ignore
+        material = self._geometry.getMaterial()
+        if material is None:
+            raise RuntimeError("RigidTerrain geometry has no material.")
+        return material
 
     def _create_height_field(self) -> agxCollide.HeightField:
         nx, ny = self.cfg.num_elements_x, self.cfg.num_elements_y
@@ -128,7 +131,7 @@ class RigidTerrain(TerrainBase):
 
     def _set_material(self) -> None:
         mm: agxSDK.MaterialManager = self.sim.getMaterialManager()
-        material: agx.Material = mm.getMaterial(self.cfg.material_name)  # type: ignore
+        material = mm.getMaterial(self.cfg.material_name)
         if material is None:
             material = agx.Material(self.cfg.material_name)
         self._geometry.setMaterial(material)

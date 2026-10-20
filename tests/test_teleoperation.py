@@ -982,6 +982,19 @@ def test_fallback_input_map_is_used_for_reads(monkeypatch):
     assert joystick.read_button(Button.A)
 
 
+def test_controller_dpad_is_read_as_hat_axis(mock_controller, monkeypatch):
+    """Ensures SDL controller D-pad buttons have the same API as a raw joystick hat."""
+    if not mock_controller:
+        pytest.skip("This assertion applies to pygame Controller devices.")
+
+    joystick = Joystick()
+    pressed = {pygame.CONTROLLER_BUTTON_DPAD_UP, pygame.CONTROLLER_BUTTON_DPAD_LEFT}
+    monkeypatch.setattr(joystick._controller, "get_button", lambda index: index in pressed)
+
+    assert joystick.read_hat("x") == -1.0
+    assert joystick.read_hat("y") == 1.0
+
+
 def test_fallback_input_map_rejects_reused_analog_axis():
     """Ensures thumbsticks and triggers cannot use the same joystick axis."""
 

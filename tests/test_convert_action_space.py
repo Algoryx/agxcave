@@ -12,6 +12,7 @@ import torch
 pytest.importorskip("agx", reason="AGX Dynamics bindings are required for action-space conversion tests.")
 pytest.importorskip("agxSDK", reason="AGX Dynamics bindings are required for action-space conversion tests.")
 
+from agxcave.agxenvs.manager_based_env import ManagerBasedEnv
 from agxcave.agxenvs.mdp.actions.task_space_actions import TaskSpacePoseAction
 from agxcave.agxenvs.scene import InteractiveScene
 from agxcave.agxrl.lerobot import convert_spaces
@@ -314,11 +315,11 @@ def test_converter_factory_selects_converter_from_task_action_config(monkeypatch
         return converter
 
     monkeypatch.setattr(convert_spaces, converter_name, create_converter)
-    env = SimpleNamespace()
+    env = cast(ManagerBasedEnv, SimpleNamespace())
 
     result = convert_spaces.create_action_space_converter(
         "agxcave/test",
-        env,  # type: ignore
+        env,
         action_term="custom_action",
         converted_action_scale=0.5,
         converted_action_offset=0.25,
@@ -352,7 +353,7 @@ def test_converter_factory_rejects_unsupported_action_configs(monkeypatch, cfg_t
         lambda *args, **kwargs: SimpleNamespace(actions=SimpleNamespace(arm_action=unsupported_cfg)),
     )
     with pytest.raises(RuntimeError, match=rf"unsupported config type {cfg_type}"):
-        convert_spaces.create_action_space_converter("agxcave/test", SimpleNamespace())  # type: ignore
+        convert_spaces.create_action_space_converter("agxcave/test", cast(ManagerBasedEnv, SimpleNamespace()))
 
 
 def test_converter_factory_rejects_missing_action_term(monkeypatch):
@@ -365,7 +366,7 @@ def test_converter_factory_rejects_missing_action_term(monkeypatch):
     )
 
     with pytest.raises(RuntimeError, match="Action term 'arm_action'.*unsupported config type missing"):
-        convert_spaces.create_action_space_converter("agxcave/test", SimpleNamespace())  # type: ignore
+        convert_spaces.create_action_space_converter("agxcave/test", cast(ManagerBasedEnv, SimpleNamespace()))
 
 
 def test_dataset_action_space_and_absolute_relative_round_trips(tmp_path, panda_conversion_env):

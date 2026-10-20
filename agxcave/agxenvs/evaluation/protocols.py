@@ -106,8 +106,8 @@ class StandardEvaluationProtocol(EvaluationProtocol):
     def __init__(self, config: EvaluationConfig):
         super().__init__(config)
         self.episode_results = []  # Stores results from each episode
-        self.evaluation_start_time = None  # Track total evaluation time
-        self.evaluation_end_time = None
+        self.evaluation_start_time = 0.0  # Track total evaluation time
+        self.evaluation_end_time = 0.0
 
     def evaluate_agent(self, agent, env) -> dict:
         """
