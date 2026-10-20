@@ -233,7 +233,7 @@ class TaskSpaceLinearVelocityAction(TaskSpaceAction[agx_math.AgxTwist]):
 
         joint_velocities = [0.0] * self._num_joints if candidate is None else candidate
         joint_action = {
-            name: self._joints[name].affine.scale * value
+            name: self._joints[name].affine.map(value)
             for name, value in zip(self._joints, joint_velocities, strict=True)
         }
         self._asset.set_joint_velocity_target(joint_action)
@@ -262,7 +262,7 @@ class TaskSpaceTwistAction(TaskSpaceAction[agx_math.AgxTwist]):
 
         joint_velocities = [0.0] * self._num_joints if candidate is None else candidate
         joint_action = {
-            name: self._joints[name].affine.scale * value
+            name: self._joints[name].affine.map(value)
             for name, value in zip(self._joints, joint_velocities, strict=True)
         }
         self._asset.set_joint_velocity_target(joint_action)
