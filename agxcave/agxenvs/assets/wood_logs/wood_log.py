@@ -189,7 +189,7 @@ class CompositeLog(Log):
 
     def get_endpoints(self) -> Tuple[agx.Vec3, agx.Vec3]:
         transform = self.body.getTransform()
-        return transform * self._local_endpoints[0], transform * self._local_endpoints[1]
+        return transform.transformPoint(self._local_endpoints[0]), transform.transformPoint(self._local_endpoints[1])
 
 
 class HexagonalLog(CompositeLog):

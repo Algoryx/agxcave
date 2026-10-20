@@ -146,11 +146,6 @@ def test_segment_diameters_follow_taper(application, log_type, taper_ratio):
             assert _xyz(shape.asBox().getHalfExtents()) == pytest.approx(expected)
 
 
-@pytest.mark.xfail(
-    strict=True,
-    raises=AssertionError,
-    reason="CompositeLog.get_endpoints uses matrix * point, which does not apply AGX world poses correctly.",
-)
 @pytest.mark.parametrize("bend_angle_sigma", [0.0, 0.1])
 def test_endpoints_follow_body_pose(application, log_type, bend_angle_sigma):
     np.random.seed(42)
