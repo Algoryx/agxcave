@@ -99,6 +99,52 @@ class LogGraspingSceneCfg(InteractiveSceneCfg):
 
 
 @configclass
+class LogGraspingBoomTipSceneCfg(LogGraspingSceneCfg):
+    robot = LogGraspingSceneCfg().robot.replace(
+        joint_names=(
+            "slew_hinge_joint",
+            "boom_prismatic_joint",
+            "stick_prismatic_joint",
+            "extension_prismatic_joint",
+            "grapple_grip_hinge_joint",
+            "grapple_rotate_hinge_joint",
+            "boom_hinge_joint",
+            "stick_hinge_joint",
+        ),
+        joint_mappings={
+            "boom_hinge_joint": PolynomialJointMappingCfg(
+                actuator_joint="boom_prismatic_joint",
+                coefficients=(
+                    5.50939443568e-05,
+                    -0.29388785953,
+                    0.229119835151,
+                    0.135831496282,
+                    0.0242176983669,
+                    0.00183490957967,
+                ),
+            ),
+            "stick_hinge_joint": PolynomialJointMappingCfg(
+                actuator_joint="stick_prismatic_joint",
+                coefficients=(
+                    0.000356324465075,
+                    -0.285728417379,
+                    -0.0112683792482,
+                    0.0050515325637,
+                    -0.0114328936865,
+                    0.00308886334905,
+                ),
+            ),
+        },
+        kinematic_chains={
+            "crane_tip": KinematicChainCfg(
+                base_body="RearFrame",
+                end_body="CraneExtension",
+            ),
+        },
+    )
+
+
+@configclass
 class ActionCfg(ConfigBase):
     joint_actions = JointVelocityActionCfg(
         asset_name="robot",
@@ -188,38 +234,5 @@ class LogGraspingEnvCfg(ManagerBasedEnvCfg):
 
 @configclass
 class LogGraspingBoomTipControlEnvCfg(LogGraspingEnvCfg):
+    scene: LogGraspingBoomTipSceneCfg = LogGraspingBoomTipSceneCfg()
     actions: BoomTipActionCfg = BoomTipActionCfg()
-
-    def __post_init__(self):
-        robot = self.scene.robot
-        robot.joint_names += ("boom_hinge_joint", "stick_hinge_joint")
-        robot.joint_mappings = {
-            "boom_hinge_joint": PolynomialJointMappingCfg(
-                actuator_joint="boom_prismatic_joint",
-                coefficients=(
-                    5.50939443568e-05,
-                    -0.29388785953,
-                    0.229119835151,
-                    0.135831496282,
-                    0.0242176983669,
-                    0.00183490957967,
-                ),
-            ),
-            "stick_hinge_joint": PolynomialJointMappingCfg(
-                actuator_joint="stick_prismatic_joint",
-                coefficients=(
-                    0.000356324465075,
-                    -0.285728417379,
-                    -0.0112683792482,
-                    0.0050515325637,
-                    -0.0114328936865,
-                    0.00308886334905,
-                ),
-            ),
-        }
-        robot.kinematic_chains = {
-            "crane_tip": KinematicChainCfg(
-                base_body="RearFrame",
-                end_body="CraneExtension",
-            ),
-        }
