@@ -76,7 +76,7 @@ class TerminationManager(ManagerBase):
 
         # reset any stateful objects
         for cfg in self._class_term_cfgs:
-            if hasattr(cfg.func, "reset"):
+            if isinstance(cfg.func, ManagerTermBase):
                 cfg.func.reset()
 
         return extras
