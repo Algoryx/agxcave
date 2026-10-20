@@ -477,7 +477,9 @@ def test_joystick_play_controls_send_right_stick_and_dpad_to_orbit_camera(wrappe
     install_clock(monkeypatch, wrappers, [10.0, 10.02, 10.04])
     env = CommandDummyEnv(wrappers_module.sim)
     camera_updates = []
-    env.viewer = types.SimpleNamespace(apply_orbit_camera_delta=lambda **kwargs: camera_updates.append(kwargs))
+    env.viewer = types.SimpleNamespace(
+        camera_mode="orbit", apply_orbit_camera_delta=lambda **kwargs: camera_updates.append(kwargs)
+    )
     camera_cfg = types.SimpleNamespace(
         orbit_yaw_axis="right-x",
         orbit_pitch_axis="right-y",
@@ -535,6 +537,8 @@ def test_joystick_camera_listener_releases_references_on_close(wrappers_module, 
     camera_updates = []
 
     class CameraViewer:
+        camera_mode = "orbit"
+
         def apply_orbit_camera_delta(self, **kwargs):
             camera_updates.append(kwargs)
 
@@ -582,3 +586,35 @@ def test_joystick_camera_listener_releases_references_on_close(wrappers_module, 
     gc.collect()
     assert viewer_ref() is None
     assert joystick_ref() is None
+
+
+def test_joystick_camera_control_requires_orbit_camera_at_construction(wrappers_module):
+    wrappers = wrappers_module.module
+    env = CommandDummyEnv(wrappers_module.sim)
+    env.viewer = types.SimpleNamespace(camera_mode="free", apply_orbit_camera_delta=lambda **kwargs: None)
+    camera_cfg = types.SimpleNamespace(
+        orbit_yaw_axis="right-x",
+        orbit_pitch_axis="right-y",
+        zoom_hat_axis="y",
+        orbit_rate=1.5,
+        zoom_rate=1.5,
+        deadzone=0.1,
+        is_yaw_inverted=False,
+        is_pitch_inverted=False,
+    )
+    cfg = types.SimpleNamespace(
+        command_term_name="base_velocity",
+        command_mappings={},
+        camera_control=camera_cfg,
+        reset_button="cross",
+        pause_button="square",
+        single_step_button="triangle",
+        joystick_naming_convention="Playstation 5",
+        fallback_input_map=None,
+    )
+    command_wrapper = wrappers.JoystickCommandControlWrapper(env, cfg)
+    keyboard_wrapper = wrappers.KeyBoardListenerWrapper(command_wrapper)
+
+    with pytest.raises(RuntimeError, match="orbit camera"):
+        wrappers.JoystickPlayControlWrapper(keyboard_wrapper, cfg)
+    assert wrappers_module.app.listeners == []

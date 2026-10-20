@@ -183,7 +183,7 @@ class SimulationContext:
             )
 
         # Drop viewer references first
-        self._app = None # type: ignore - Should not affect _app type
+        self._app = None  # type: ignore - Should not affect _app type
         self._timer = None
         self._root = None
 

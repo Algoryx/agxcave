@@ -458,6 +458,8 @@ class JoystickPlayControlWrapper(gym.Wrapper):
             viewer = cast(Viewer | None, self.get_wrapper_attr("viewer"))
             if viewer is None:
                 raise RuntimeError("Joystick camera control requires a configured viewer.")
+            if viewer.camera_mode != "orbit":
+                raise RuntimeError("Joystick camera control requires an orbit camera.")
             self._camera_listener = _JoystickCameraListener(self._joystick, viewer, cfg.camera_control)
             application().addListener(self._camera_listener)
 

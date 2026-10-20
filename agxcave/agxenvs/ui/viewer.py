@@ -41,6 +41,11 @@ class Viewer:
 
         self._app.applyCameraData(cam)
 
+    @property
+    def camera_mode(self) -> str:
+        """Resolved camera mode, either "free" or "orbit"."""
+        return self._camera_mode
+
     def _resolve_camera_mode(self) -> str:
         if self.cfg.camera_mode != "auto":
             return self.cfg.camera_mode

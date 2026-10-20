@@ -283,3 +283,10 @@ def test_viewer_resolves_camera_mode(camera_mode: str, origin_type: str, expecte
     viewer.cfg = cast(ViewerCfg, SimpleNamespace(camera_mode=camera_mode, origin_type=origin_type))
 
     assert viewer._resolve_camera_mode() == expected_mode
+
+
+def test_viewer_exposes_resolved_camera_mode():
+    viewer = Viewer.__new__(Viewer)
+    viewer._camera_mode = "orbit"
+
+    assert viewer.camera_mode == "orbit"
