@@ -515,6 +515,7 @@ def test_joystick_play_controls_send_right_stick_and_dpad_to_orbit_camera(wrappe
                 "yaw_delta": pytest.approx(-0.015),
                 "pitch_delta": pytest.approx(-0.015),
                 "zoom_delta": pytest.approx(0.03),
+                "dt": pytest.approx(0.02),
             }
         ]
         * 2

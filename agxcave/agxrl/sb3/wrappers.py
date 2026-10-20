@@ -423,6 +423,7 @@ class _JoystickCameraListener(agxOSG.ExampleApplicationListener):
             yaw_delta=yaw * self._cfg.orbit_rate * dt,
             pitch_delta=pitch * self._cfg.orbit_rate * dt,
             zoom_delta=zoom * self._cfg.zoom_rate * dt,
+            dt=dt,
         )
 
 

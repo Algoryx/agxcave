@@ -81,7 +81,9 @@ class Viewer:
         self._orbit_marker = marker
         self._orbit_marker_node = marker_node
 
-    def apply_orbit_camera_delta(self, *, yaw_delta: float, pitch_delta: float, zoom_delta: float) -> None:
+    def apply_orbit_camera_delta(
+        self, *, yaw_delta: float, pitch_delta: float, zoom_delta: float, dt: float = 1.0 / 60.0
+    ) -> None:
         """Apply relative orbit-camera input while retaining the configured target."""
         if self._camera_mode != "orbit":
             raise RuntimeError("Joystick orbit input requires an orbit camera.")
@@ -99,16 +101,34 @@ class Viewer:
         horizontal_distance = math.hypot(offset.x(), offset.y())
         # The AGX orbit camera measures heading from negative Y toward positive X.
         heading = math.atan2(offset.x(), -offset.y()) + yaw_delta
+        current_elevation = math.atan2(offset.z(), horizontal_distance)
         elevation = max(
             math.radians(-85.0),
-            min(math.radians(85.0), math.atan2(offset.z(), horizontal_distance) + pitch_delta),
+            min(math.radians(85.0), current_elevation + pitch_delta),
         )
         distance = max(0.5, min(100.0, offset.length() * math.exp(-zoom_delta)))
+        yaw_rotation = agx.Quat(yaw_delta, agx.Vec3.Z_AXIS())
+        pitch_rotation = agx.Quat(
+            current_elevation - elevation,
+            agx.Vec3(math.cos(heading), math.sin(heading), 0.0),
+        )
+        rotated_offset = pitch_rotation * (yaw_rotation * offset)
+        rotated_offset *= distance / offset.length()
+        rotated_up = pitch_rotation * (yaw_rotation * camera.up)
+
+        # Keep the mouse's roll on the first joystick frame, then ease toward
+        # an upright view for as long as joystick camera input is active.
+        view_axis = rotated_offset * (-1.0 / rotated_offset.length())
+        level_up = agx.Vec3.Z_AXIS() - view_axis * view_axis.z()
+        level_up *= 1.0 / level_up.length()
+        roll = math.atan2(view_axis * rotated_up.cross(level_up), rotated_up * level_up)
+        roll_step = roll * (1.0 - math.exp(-4.0 * dt))
+        up = agx.Quat(roll_step, view_axis) * rotated_up
         self._app.setOrbitCamera(
             self._orbit_marker_node,
-            heading,
-            elevation,
-            distance,
+            camera.center + rotated_offset,
+            camera.center,
+            up,
         )
 
     def _get_origin_frame(self):
