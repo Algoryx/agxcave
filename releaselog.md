@@ -1,5 +1,6 @@
 # Releases
 0.1.26-SNAPSHOT:
+  - Add RigidBodyCfg.enable_collisions to disable collisions on all body geometries while preserving authored flags by default.
   - Fix video capture skipping later episodes in SB3 play and teleoperation by resetting capture timing when simulation time rewinds.
   - Breaking change: Use command line interface `agxcave play lerobot` instead of running `play_lerobot.py`.
   - Add joystick command control for H1 locomotion play, including direct stick/trigger velocity commands, controller lifecycle controls, and orbit-camera control.

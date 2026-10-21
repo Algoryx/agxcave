@@ -60,6 +60,10 @@ class RigidBody(AssetBase, ABC):
         body.setAngularVelocity(agx.Vec3(*self.cfg.init_state.ang_vel))
         apply_material(self._mat, body)
 
+        if not self.cfg.enable_collisions:
+            for geometry in body.getGeometries():
+                geometry.setEnableCollisions(False)
+
         self._body = body
 
     @abstractmethod
