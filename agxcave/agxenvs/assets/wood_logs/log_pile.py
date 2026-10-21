@@ -116,7 +116,10 @@ class LogPile(RigidBodyCollection):
             cfg = source_cfg.copy()
             position = transform.getTranslate()
             rotation = transform.getRotate()
-            cfg.pose = (rotation, position)
+            cfg.pose = (
+                tuple(rotation),
+                tuple(position),
+            )
             cfg.name = f"Log_{i:05d}"
             log_cfgs.append(cfg)
 

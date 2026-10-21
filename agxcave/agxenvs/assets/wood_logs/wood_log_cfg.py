@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from typing import Any, Self
+from typing import Any, Self, cast
 
 import agx
 import numpy as np
@@ -35,8 +35,8 @@ class WoodLogCfg(RigidBodyCfg):
     material_name = "LogMaterial"
     composite: CompositeGeometryCfg | None = None
     """Optional segmented geometry; None creates a straight log. MeshLogCfg requires None."""
-    pose: AgxPose | None = None
-    """Optional fixed pile-relative (rotation, position), reapplied on reset."""
+    pose: tuple[tuple[float, float, float, float], tuple[float, float, float]] | None = None
+    """Optional pile-relative ((qx, qy, qz, qw), (x, y, z)), reapplied on reset."""
 
     @classmethod
     def from_properties(
@@ -64,11 +64,16 @@ class WoodLogCfg(RigidBodyCfg):
             transform = list_to_agx_affine_matrix4x4(properties["transform"])
             position = transform.getTranslate()
             rotation = transform.getRotate()
-            cfg.init_state.pos = (position.x(), position.y(), position.z())
-            cfg.init_state.rot = (rotation.x(), rotation.y(), rotation.z(), rotation.w())
+            cfg.init_state.pos = cast(tuple[float, float, float], tuple(position))
+            cfg.init_state.rot = cast(tuple[float, float, float, float], tuple(rotation))
             if pile_frame is not None:
                 transform = transform * agx.AffineMatrix4x4(*pile_frame).inverse()
-            cfg.pose = (transform.getRotate(), transform.getTranslate())
+            rotation = transform.getRotate()
+            position = transform.getTranslate()
+            cfg.pose = (
+                cast(tuple[float, float, float, float], tuple(rotation)),
+                cast(tuple[float, float, float], tuple(position)),
+            )
         cfg.validate()
         return cfg
 
@@ -102,10 +107,13 @@ class WoodLogCfg(RigidBodyCfg):
     def validate(self) -> None:
         if self.pose is not None:
             rotation, position = self.pose
-            if not np.isfinite((position.x(), position.y(), position.z())).all():
-                raise ValueError("WoodLogCfg.pose position must contain finite coordinates.")
-            components = (rotation.x(), rotation.y(), rotation.z(), rotation.w())
-            if not np.isfinite(components).all() or not np.isclose(np.linalg.norm(components), 1.0):
+            if np.shape(position) != (3,) or not np.isfinite(position).all():
+                raise ValueError("WoodLogCfg.pose position must contain three finite coordinates.")
+            if (
+                np.shape(rotation) != (4,)
+                or not np.isfinite(rotation).all()
+                or not np.isclose(np.linalg.norm(rotation), 1.0)
+            ):
                 raise ValueError("WoodLogCfg.pose rotation must be a finite unit quaternion.")
         if self.composite is not None:
             self.composite.validate()

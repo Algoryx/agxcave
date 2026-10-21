@@ -94,7 +94,7 @@ class Log(RigidBody):
         if self.cfg.pose is None:
             return None
         rotation, position = self.cfg.pose
-        return agx.AffineMatrix4x4(rotation, position)
+        return agx.AffineMatrix4x4(agx.Quat(*rotation), agx.Vec3(*position))
 
     def _longitudinal_axis(self) -> agx.Vec3:
         return agx.Vec3.X_AXIS()

@@ -10,6 +10,8 @@ from dataclasses import fields
 import agx
 import numpy as np
 import pytest
+import yaml
+from omegaconf import OmegaConf
 
 from agxcave.agxenvs.assets.wood_logs import HexagonalLog, OctagonalLog
 from agxcave.agxenvs.assets.wood_logs.log_pile import LogPile, SingleLogPile, load_pile_info
@@ -545,9 +547,10 @@ def test_explicit_poses_use_pile_frame_and_preserve_identity_pose(application):
             sigma_rot=1.0,
             logs=[
                 HexagonalLogCfg(
-                    pose=(agx.Quat(math.pi / 2, agx.Vec3.X_AXIS()), agx.Vec3(1, 2, 3)), composite=CompositeGeometryCfg()
+                    pose=((math.sin(math.pi / 4), 0.0, 0.0, math.cos(math.pi / 4)), (1.0, 2.0, 3.0)),
+                    composite=CompositeGeometryCfg(),
                 ),
-                OctagonalLogCfg(pose=(agx.Quat(), agx.Vec3()), composite=CompositeGeometryCfg()),
+                OctagonalLogCfg(pose=((0.0, 0.0, 0.0, 1.0), (0.0, 0.0, 0.0)), composite=CompositeGeometryCfg()),
             ],
         )
     )
@@ -568,7 +571,7 @@ def test_reset_reapplies_fixed_poses_and_resamples_only_generated_logs(applicati
             sigma_pos=1.0,
             sigma_rot=0.5,
             logs=[
-                HexagonalLogCfg(pose=(agx.Quat(), agx.Vec3(1, 2, 10)), composite=CompositeGeometryCfg()),
+                HexagonalLogCfg(pose=((0.0, 0.0, 0.0, 1.0), (1.0, 2.0, 10.0)), composite=CompositeGeometryCfg()),
                 OctagonalLogCfg(diameter=0.4, composite=CompositeGeometryCfg()),
             ],
         )
@@ -597,7 +600,7 @@ def test_fixed_poses_follow_pile_translation_and_rotation_on_reset(application):
             yaw=0.0,
             logs=[
                 HexagonalLogCfg(
-                    pose=(agx.Quat(0.4, agx.Vec3.X_AXIS()), agx.Vec3(1, 0, 0)), composite=CompositeGeometryCfg()
+                    pose=((math.sin(0.2), 0.0, 0.0, math.cos(0.2)), (1.0, 0.0, 0.0)), composite=CompositeGeometryCfg()
                 )
             ],
         )
@@ -616,15 +619,17 @@ def test_template_mode_retains_default_count(application):
     assert len(pile) == 3
 
 
-def test_log_config_with_agx_pose_can_be_copied_without_aliasing():
-    cfg = LogPileCfg(logs=[HexagonalLogCfg(pose=(agx.Quat(), agx.Vec3(1, 2, 3)), composite=CompositeGeometryCfg())])
+def test_log_config_with_numeric_pose_can_be_copied_without_aliasing():
+    cfg = LogPileCfg(
+        logs=[HexagonalLogCfg(pose=((0.0, 0.0, 0.0, 1.0), (1.0, 2.0, 3.0)), composite=CompositeGeometryCfg())]
+    )
     copied = cfg.copy()
     assert cfg.logs is not None and copied.logs is not None
     original_pose, copied_pose = cfg.logs[0].pose, copied.logs[0].pose
     assert original_pose is not None and copied_pose is not None
-    copied_pose[1].set(4, 5, 6)
+    copied.logs[0].pose = (copied_pose[0], (4.0, 5.0, 6.0))
     assert tuple(original_pose[1]) == pytest.approx((1.0, 2.0, 3.0))
-    assert tuple(copied_pose[1]) == pytest.approx((4.0, 5.0, 6.0))
+    assert copied.logs[0].pose[1] == pytest.approx((4.0, 5.0, 6.0))
 
 
 @pytest.mark.parametrize(
@@ -638,7 +643,7 @@ def test_log_config_with_agx_pose_can_be_copied_without_aliasing():
         ({"wood_log_cfg": WoodLogCfg(), "num_logs": 1.5}, "positive integer"),
         ({"logs": [WoodLogCfg(name="same"), WoodLogCfg(name="same")]}, "unique log names"),
         ({"logs": [WoodLogCfg(name="Log_00001"), WoodLogCfg()]}, "unique log names"),
-        ({"wood_log_cfg": WoodLogCfg(pose=(agx.Quat(), agx.Vec3()))}, "individual log poses"),
+        ({"wood_log_cfg": WoodLogCfg(pose=((0.0, 0.0, 0.0, 1.0), (0.0, 0.0, 0.0)))}, "individual log poses"),
     ],
 )
 def test_log_pile_configuration_rejects_ambiguous_modes(kwargs, message):
@@ -649,14 +654,41 @@ def test_log_pile_configuration_rejects_ambiguous_modes(kwargs, message):
 @pytest.mark.parametrize(
     "pose",
     [
-        (agx.Quat(), agx.Vec3(float("nan"), 0, 0)),
-        (agx.Quat(0, 0, 0, 0), agx.Vec3()),
-        (agx.Quat(0, 0, 0, float("inf")), agx.Vec3()),
+        ((0.0, 0.0, 0.0, 1.0), (float("nan"), 0.0, 0.0)),
+        ((0.0, 0.0, 0.0, 0.0), (0.0, 0.0, 0.0)),
+        ((0.0, 0.0, 0.0, float("inf")), (0.0, 0.0, 0.0)),
+        ((0.0, 0.0, 0.0), (0.0, 0.0, 0.0)),
+        ((0.0, 0.0, 0.0, 1.0), (0.0, 0.0)),
+        ((0.0, 0.0, 0.0, 2.0), (0.0, 0.0, 0.0)),
     ],
 )
 def test_log_configuration_rejects_invalid_pose(pose):
     with pytest.raises(ValueError, match="pose"):
         LogPileCfg(logs=[WoodLogCfg(pose=pose)]).validate()
+
+
+@pytest.mark.parametrize("has_default_pose", [False, True])
+def test_numeric_pose_survives_hydra_and_yaml_round_trip(application, has_default_pose):
+    pose = ((math.sin(0.2), 0.0, 0.0, math.cos(0.2)), (1.0, 2.0, 3.0))
+    cfg = LogPileCfg(logs=[HexagonalLogCfg(pose=pose)], position=(10.0, 20.0, 30.0), yaw=math.pi / 2)
+    source = LogPile(cfg)
+    # Use the properties decoder too: snapshots must produce config-safe poses.
+    decoded = WoodLogCfg.from_properties(source.logs[0].get_properties())
+    assert decoded.pose is not None
+    hydra_cfg = OmegaConf.create(decoded.to_dict())
+    saved = yaml.safe_load(OmegaConf.to_yaml(hydra_cfg))
+    assert saved["pose"][0] == pytest.approx(decoded.pose[0])
+    assert saved["pose"][1] == pytest.approx(decoded.pose[1])
+
+    restored_cfg = HexagonalLogCfg(pose=pose if has_default_pose else None)
+    restored_cfg.from_dict(saved)
+    restored_cfg.validate()
+    restored = LogPile(LogPileCfg(logs=[restored_cfg], position=(0.0, 0.0, 0.0), yaw=0.0))
+    expected = source.logs[0].body.getTransform()
+    assert agx.equivalent(restored.logs[0].body.getTransform(), expected, 1e-12)
+    restored.logs[0].body.setPosition(agx.Vec3(100, 100, 100))
+    restored.reset()
+    assert agx.equivalent(restored.logs[0].body.getTransform(), expected, 1e-12)
 
 
 def test_loaded_and_copied_piles_keep_saved_poses_on_reset(application, tmp_path):
@@ -665,7 +697,7 @@ def test_loaded_and_copied_piles_keep_saved_poses_on_reset(application, tmp_path
             position=(3.0, 4.0, 5.0),
             yaw=0.3,
             logs=[
-                HexagonalLogCfg(pose=(agx.Quat(), agx.Vec3(1, 2, 3)), composite=CompositeGeometryCfg()),
+                HexagonalLogCfg(pose=((0.0, 0.0, 0.0, 1.0), (1.0, 2.0, 3.0)), composite=CompositeGeometryCfg()),
                 OctagonalLogCfg(composite=CompositeGeometryCfg()),
             ],
         )
@@ -715,7 +747,7 @@ def test_log_cfg_from_properties_needs_no_active_simulation(monkeypatch):
     assert tuple(cfg.pose[1]) == pytest.approx((1.0, 2.0, 3.0))
     assert cfg.init_state.pos == pytest.approx((1.0, 2.0, 3.0))
     assert cfg.init_state.rot == pytest.approx((0.0, 0.0, 0.0, 1.0))
-    assert tuple(cfg.pose[0] * agx.Vec3.X_AXIS()) == pytest.approx((1.0, 0.0, 0.0))
+    assert tuple(agx.Quat(*cfg.pose[0]) * agx.Vec3.X_AXIS()) == pytest.approx((1.0, 0.0, 0.0))
     assert properties == before
     cfg.color = (0.9, 0.2, 0.3)
     assert properties["color"] == [0.1, 0.2, 0.3]
@@ -762,7 +794,7 @@ def test_log_cfg_from_properties_converts_world_pose_to_pile_frame(application, 
     assert cfg.pose is not None
     assert tuple(cfg.pose[1]) == pytest.approx((1.0, 2.0, 3.0))
     for axis in (agx.Vec3.X_AXIS(), agx.Vec3.Y_AXIS(), agx.Vec3.Z_AXIS()):
-        assert tuple(cfg.pose[0] * axis) == pytest.approx(tuple(local_rotation * axis))
+        assert tuple(agx.Quat(*cfg.pose[0]) * axis) == pytest.approx(tuple(local_rotation * axis))
     restored = LogPile(LogPileCfg(logs=[cfg], position=(10.0, 20.0, 30.0), yaw=yaw))
     assert agx.equivalent(restored.logs[0].body.getTransform(), world_pose, 1e-12)
 
