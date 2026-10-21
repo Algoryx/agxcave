@@ -22,6 +22,10 @@ class LogPileCfg(RigidBodyCollectionCfg):
     ``sigma_pos`` and ``sigma_rot`` apply only to logs with ``pose=None``.
     Explicit poses receive no random variation.
     Template mode defaults to three logs when ``num_logs`` is omitted.
+
+    Define the pile mode, explicit list length, and concrete log config types in
+    Python. Hydra and saved-environment loading update existing config objects;
+    they do not reconstruct explicit lists or support changing their structure.
     """
 
     class_type: type = LogPile
