@@ -253,13 +253,21 @@ def _run_play(args: argparse.Namespace) -> None:
         postprocessor_overrides={"device_processor": device_override},
     )
 
+    input_features = policy.config.input_features
+    output_features = policy.config.output_features
+    # LeRobot permits missing features during training so they can be inferred
+    # from a dataset. Direct checkpoint playback has no dataset metadata, so
+    # the checkpoint must provide both feature mappings.
+    if input_features is None or output_features is None:
+        raise ValueError("Checkpoint configuration must define input and output features for playback.")
+
     video_path = _video_path(pretrained_path, args.task_prompt) if args.video else None
-    policy_features = {**policy.config.input_features, **policy.config.output_features}
+    policy_features = {**input_features, **output_features}
     robot = _CheckpointPlaybackEnvironment(
         task=task,
         policy_features=policy_features,
-        input_features=list(policy.config.input_features),
-        output_features=list(policy.config.output_features),
+        input_features=list(input_features),
+        output_features=list(output_features),
         seed=args.seed,
         max_steps=args.max_steps,
         agx_args=build_agx_args(args.agx_args, rcs=args.rcs),
