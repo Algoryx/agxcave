@@ -2,8 +2,9 @@
 
 ``Viewer`` sets the camera pose and clipping settings on the AGX
 ``ExampleApplication``. In orbit mode, it creates a small tracked marker so the
-mouse and joystick can orbit a world, body, or observer-frame target. It also
-applies joystick camera deltas while preserving the mouse manipulator.
+mouse and joystick can orbit a world, body, or observer-frame target. AGX's
+camera manipulator handles mouse input; Viewer reads its resulting pose when
+applying joystick deltas and keeps that manipulator installed.
 
 ``ManagerBasedEnv`` creates a Viewer only when the scene has a ``ViewerCfg`` and
 ``render_interval`` is positive. This includes headless runs that still render
@@ -110,7 +111,7 @@ class Viewer:
     def apply_orbit_camera_delta(
         self, *, yaw_delta: float, pitch_delta: float, zoom_delta: float, dt: float = 1.0 / 60.0
     ) -> None:
-        """Apply relative orbit-camera input while retaining the configured target."""
+        """Apply joystick input to the orbit camera without replacing its mouse manipulator."""
         if self._camera_mode != "orbit":
             raise RuntimeError("Joystick orbit input requires an orbit camera.")
 
@@ -120,6 +121,13 @@ class Viewer:
         assert self._orbit_marker_node is not None, "Internal error - uninitialized _orbit_marker_node"
         assert self._orbit_marker is not None, "Internal error - uninitialized _orbit_marker"
         camera = self._app.getCameraData()
+        offset = self._current_orbit_offset(camera)
+        rotated_offset, rotated_up = self._rotate_orbit_pose(offset, camera.up, yaw_delta, pitch_delta, zoom_delta)
+        up = self._level_orbit_up(rotated_offset, rotated_up, dt)
+        self._apply_orbit_pose(camera, rotated_offset, up)
+
+    def _current_orbit_offset(self, camera: agxOSG.CameraData) -> agx.Vec3:
+        """Continue joystick motion or adopt a camera pose changed by the mouse."""
         last_submission = self._last_orbit_submission
         if last_submission is not None and all(
             (actual - submitted).length() <= 1e-6
@@ -128,12 +136,19 @@ class Viewer:
             # Before the next render, AGX returns the target-relative eye that
             # applyCameraData wrote into the camera matrix. Continue from our
             # previous target-relative offset instead of subtracting the marker again.
-            offset = last_submission[3]
-        else:
-            # After rendering, the eye is in world coordinates relative to
-            # the tracked marker. CameraData.center is the manipulator's local
-            # center, used when submitting the target-relative eye below.
-            offset = camera.eye - self._orbit_marker.getPosition()
+            return last_submission[3]
+
+        # After rendering, the eye is in world coordinates relative to
+        # the tracked marker. CameraData.center is the manipulator's local
+        # center, used when submitting the target-relative eye below.
+        assert self._orbit_marker is not None, "Internal error - uninitialized _orbit_marker"
+        return camera.eye - self._orbit_marker.getPosition()
+
+    @staticmethod
+    def _rotate_orbit_pose(
+        offset: agx.Vec3, up: agx.Vec3, yaw_delta: float, pitch_delta: float, zoom_delta: float
+    ) -> tuple[agx.Vec3, agx.Vec3]:
+        """Rotate and zoom the tracked eye while retaining out-of-range mouse poses."""
         horizontal_distance = math.hypot(offset.x(), offset.y())
         if horizontal_distance > 1e-6 * offset.length():
             heading_x, heading_y = offset.x(), offset.y()
@@ -141,7 +156,7 @@ class Viewer:
             # A vertical view has no horizontal offset; the eye sits opposite
             # the screen-up direction when looking down, and along it when up.
             side = -1.0 if offset.z() > 0.0 else 1.0
-            heading_x, heading_y = side * camera.up.x(), side * camera.up.y()
+            heading_x, heading_y = side * up.x(), side * up.y()
         # The AGX orbit camera measures heading from negative Y toward positive X.
         heading = math.atan2(heading_x, -heading_y) + yaw_delta
         current_elevation = math.atan2(offset.z(), horizontal_distance)
@@ -164,23 +179,29 @@ class Viewer:
         )
         rotated_offset = pitch_rotation * (yaw_rotation * offset)
         rotated_offset *= distance / offset.length()
-        rotated_up = pitch_rotation * (yaw_rotation * camera.up)
+        rotated_up = pitch_rotation * (yaw_rotation * up)
+        return rotated_offset, rotated_up
 
+    @staticmethod
+    def _level_orbit_up(offset: agx.Vec3, up: agx.Vec3, dt: float) -> agx.Vec3:
+        """Ease mouse-created camera roll toward upright during joystick input."""
         # Keep the mouse's roll on the first joystick frame, then ease toward
         # an upright view for as long as joystick camera input is active.
-        view_axis = rotated_offset * (-1.0 / rotated_offset.length())
+        view_axis = offset * (-1.0 / offset.length())
         level_up = agx.Vec3.Z_AXIS() - view_axis * view_axis.z()
         if level_up.length() > 1e-6:
             level_up *= 1.0 / level_up.length()
-            roll = math.atan2(view_axis * rotated_up.cross(level_up), rotated_up * level_up)
+            roll = math.atan2(view_axis * up.cross(level_up), up * level_up)
             roll_step = roll * (1.0 - math.exp(-4.0 * dt))
-            up = agx.Quat(roll_step, view_axis) * rotated_up
-        else:
-            # Every up vector is level when looking straight up or down.
-            up = rotated_up
+            return agx.Quat(roll_step, view_axis) * up
+        # Every up vector is level when looking straight up or down.
+        return up
+
+    def _apply_orbit_pose(self, camera: agxOSG.CameraData, offset: agx.Vec3, up: agx.Vec3) -> None:
+        """Submit a target-relative pose and remember AGX's stored camera state."""
         # Updating CameraData retains the node-tracking mouse manipulator;
         # setOrbitCamera would replace it on every joystick frame.
-        camera.eye = camera.center + rotated_offset
+        camera.eye = camera.center + offset
         camera.up = up
         self._app.applyCameraData(camera)
         # AGX can orthogonalize the submitted up vector in its view matrix.
@@ -190,7 +211,7 @@ class Viewer:
             agx.Vec3(*applied_camera.eye),
             agx.Vec3(*applied_camera.center),
             agx.Vec3(*applied_camera.up),
-            agx.Vec3(*rotated_offset),
+            agx.Vec3(*offset),
         )
 
     def _get_origin_frame(self):
