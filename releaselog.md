@@ -1,6 +1,6 @@
 # Releases
 0.1.26-SNAPSHOT:
-  - Add optional `CompositeGeometryCfg` through the shared `WoodLogCfg` and `Log` bases for segmentation, bending, and stepped taper.
+  - Add `CompositeGeometryCfg` through the shared `WoodLogCfg` and `Log` bases for segmentation, bending, and stepped taper.
   - Breaking change: Split wood-log settings into concrete config types in `wood_log_cfg.py`, with matching defaults and reconstruction for each log shape. Use e.g. `CylinderLogCfg` or `HexagonalLogCfg` instead of setting shape-specific fields on `WoodLogCfg`.
   - Breaking change: Replace the transform-only log `set_properties` API with `set_pose`; add `Log.from_properties` to reconstruct geometry, color, and pose from saved properties.
   - Fix video capture skipping later episodes in SB3 play and teleoperation by resetting capture timing when simulation time rewinds.

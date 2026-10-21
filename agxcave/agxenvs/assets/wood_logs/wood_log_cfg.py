@@ -25,6 +25,37 @@ from .wood_log import (
 
 
 @configclass
+class CompositeGeometryCfg(ConfigBase):
+    """Optional segmentation, bending and stepped taper for procedural logs."""
+
+    enabled: bool = True
+    """Enable segmented geometry; False creates a straight log."""
+
+    num_segments: int = 8
+    """Number of collision segments along the log."""
+    bend_angle_sigma: float = np.pi / 160
+    """Standard deviation of per-segment X/Z bend angles, in radians."""
+    taper_ratio: float = 0.985
+    """Diameter multiplier per segment; 1 disables taper."""
+    segment_bends: tuple[tuple[float, float], ...] | None = None
+    """Explicit (X, Z) angles in radians per segment; None samples them."""
+
+    def validate(self) -> None:
+        if not self.enabled:
+            return
+        if not isinstance(self.num_segments, int) or self.num_segments < 1:
+            raise ValueError("Composite logs require num_segments to be at least 1.")
+        if not np.isfinite(self.bend_angle_sigma) or self.bend_angle_sigma < 0.0:
+            raise ValueError("Composite logs require a non-negative bend_angle_sigma.")
+        if not 0.0 < self.taper_ratio <= 1.0:
+            raise ValueError("Composite logs require taper_ratio in the interval (0, 1].")
+        if self.segment_bends is not None:
+            bends = np.asarray(self.segment_bends, dtype=float)
+            if bends.shape != (self.num_segments, 2) or not np.isfinite(bends).all():
+                raise ValueError("segment_bends must contain one finite (X, Z) angle pair per segment.")
+
+
+@configclass
 class WoodLogCfg(RigidBodyCfg):
     """Common geometry, appearance and placement settings for wood logs."""
 
@@ -33,8 +64,8 @@ class WoodLogCfg(RigidBodyCfg):
     length: float = 5.5
     color = (0.4, 0.2, 0.2)
     material_name = "LogMaterial"
-    composite: CompositeGeometryCfg | None = None
-    """Optional segmented geometry; None creates a straight log. MeshLogCfg requires None."""
+    composite: CompositeGeometryCfg = CompositeGeometryCfg(enabled=False)
+    """Segmented geometry settings; disabled by default. MeshLogCfg requires disabled geometry."""
     pose: tuple[tuple[float, float, float, float], tuple[float, float, float]] | None = None
     """Optional pile-relative ((qx, qy, qz, qw), (x, y, z)), reapplied on reset."""
 
@@ -89,14 +120,20 @@ class WoodLogCfg(RigidBodyCfg):
             raw = properties["composite"]
             if raw is not None:
                 cfg.composite = CompositeGeometryCfg(
+                    enabled=raw.get("enabled", True),
                     num_segments=raw["num_segments"],
                     bend_angle_sigma=raw["bend_angle_sigma"],
                     taper_ratio=raw["taper_ratio"],
-                    segment_bends=tuple(tuple(pair) for pair in raw["segment_bends"]),
+                    segment_bends=(
+                        tuple(tuple(pair) for pair in raw["segment_bends"])
+                        if raw["segment_bends"] is not None
+                        else None
+                    ),
                 )
         elif "num_segments" in properties:
             # Earlier versioned records stored composite settings at the top level.
             cfg.composite = CompositeGeometryCfg(
+                enabled=True,
                 num_segments=properties["num_segments"],
                 bend_angle_sigma=properties["bend_angle_sigma"],
                 taper_ratio=properties["taper_ratio"],
@@ -115,34 +152,7 @@ class WoodLogCfg(RigidBodyCfg):
                 or not np.isclose(np.linalg.norm(rotation), 1.0)
             ):
                 raise ValueError("WoodLogCfg.pose rotation must be a finite unit quaternion.")
-        if self.composite is not None:
-            self.composite.validate()
-
-
-@configclass
-class CompositeGeometryCfg(ConfigBase):
-    """Optional segmentation, bending and stepped taper for procedural logs."""
-
-    num_segments: int = 8
-    """Number of collision segments along the log."""
-    bend_angle_sigma: float = np.pi / 160
-    """Standard deviation of per-segment X/Z bend angles, in radians."""
-    taper_ratio: float = 0.985
-    """Diameter multiplier per segment; 1 disables taper."""
-    segment_bends: tuple[tuple[float, float], ...] | None = None
-    """Explicit (X, Z) angles in radians per segment; None samples them."""
-
-    def validate(self) -> None:
-        if not isinstance(self.num_segments, int) or self.num_segments < 1:
-            raise ValueError("Composite logs require num_segments to be at least 1.")
-        if not np.isfinite(self.bend_angle_sigma) or self.bend_angle_sigma < 0.0:
-            raise ValueError("Composite logs require a non-negative bend_angle_sigma.")
-        if not 0.0 < self.taper_ratio <= 1.0:
-            raise ValueError("Composite logs require taper_ratio in the interval (0, 1].")
-        if self.segment_bends is not None:
-            bends = np.asarray(self.segment_bends, dtype=float)
-            if bends.shape != (self.num_segments, 2) or not np.isfinite(bends).all():
-                raise ValueError("segment_bends must contain one finite (X, Z) angle pair per segment.")
+        self.composite.validate()
 
 
 @configclass
@@ -221,7 +231,7 @@ class MeshLogCfg(WoodLogCfg):
     """Configuration for a log loaded from a mesh."""
 
     def validate(self) -> None:
-        if self.composite is not None:
+        if self.composite.enabled:
             raise ValueError("MeshLogCfg does not support composite geometry.")
         super().validate()
 

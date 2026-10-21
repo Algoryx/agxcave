@@ -66,7 +66,7 @@ class Log(RigidBody):
             "length": self.length,
             "transform": agx_affine_matrix4x4_to_list(self.body.getTransform()),
             "color": np.asarray(self.cfg.color).tolist(),
-            "composite": self.cfg.composite.to_dict() if self.cfg.composite is not None else None,
+            "composite": self.cfg.composite.to_dict(),
         }
 
         return properties
@@ -103,7 +103,7 @@ class Log(RigidBody):
         geometry = agxCollide.Geometry()
         axis = self._longitudinal_axis()
         composite = self.cfg.composite
-        if composite is None:
+        if not composite.enabled:
             self._add_segment(
                 geometry, center=agx.Vec3(), orientation=agx.Quat(), length=self.length, diameter=self.diameter
             )
@@ -431,7 +431,7 @@ def process_log_info(log_info):
         color=(float(color[0]), float(color[1]), float(color[2])),
     )
     if isinstance(cfg, (HexagonalLogCfg, OctagonalLogCfg)):
-        cfg.composite = CompositeGeometryCfg()
+        cfg.composite = CompositeGeometryCfg(enabled=True)
     if isinstance(cfg, MeshLogCfg):
         cfg.log_mesh = int(log_mesh)
     if isinstance(cfg, TestLogCfg):
