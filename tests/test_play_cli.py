@@ -10,6 +10,7 @@ import yaml
 from stable_baselines3.common.vec_env import DummyVecEnv
 
 from agxcave.agxenvs.sim import SimulationCfg
+from agxcave.agxenvs.common import ViewerCfg
 from agxcave.agxenvs.ui.command_control_cfg import JoystickCommandControlCfg, KeyboardCommandControlCfg
 from agxcave.agxenvs.ui.teleoperation import ThumbstickAxis
 from agxcave.agxenvs.ui.teleoperation.joystick.triggers import Trigger
@@ -40,6 +41,72 @@ def test_play_command_device_is_optional(arguments, command_device):
     args = configure_parser(argparse.ArgumentParser()).parse_args(["sb3", *arguments])
 
     assert args.command_device == command_device
+
+
+@pytest.mark.parametrize(
+    ("viewer_cfg", "expected_error"),
+    [
+        (None, "configured viewer"),
+        (ViewerCfg(camera_mode="free"), "orbit camera"),
+        (ViewerCfg(camera_mode="auto", origin_type="world"), "orbit camera"),
+        (ViewerCfg(camera_mode="orbit"), None),
+        (ViewerCfg(camera_mode="auto", origin_type="body", origin_name="robot"), None),
+    ],
+)
+def test_joystick_camera_configuration_is_checked_before_environment_creation(
+    monkeypatch, tmp_path, viewer_cfg, expected_error
+):
+    model_path = tmp_path / "final_model.zip"
+    model_path.touch()
+    command_cfg = JoystickCommandControlCfg(
+        command_term_name="base_velocity",
+        command_mappings={},
+        camera_control=JoystickCommandControlCfg.CameraControlCfg(),
+    )
+    monkeypatch.setattr(play_sb3_cli, "_resolve_model_path", lambda _path: str(model_path))
+    monkeypatch.setattr(play_sb3_cli, "_load_play_env_cfg", lambda _path, cfg, _task: cfg)
+    monkeypatch.setattr(play_sb3_cli, "_load_play_agent_cfg", lambda *_args: {"normalize_obs": False})
+    monkeypatch.setattr(
+        play_sb3_cli,
+        "_load_command_device_cfg",
+        lambda _task: SimpleNamespace(joystick_command_control=command_cfg),
+    )
+    monkeypatch.setattr(play_sb3_cli, "build_agx_args", lambda *_args, **_kwargs: [])
+
+    class EnvironmentCreationReached(Exception):
+        pass
+
+    created = []
+
+    def make_environment(*_args, **_kwargs):
+        created.append(True)
+        raise EnvironmentCreationReached
+
+    monkeypatch.setattr(play_sb3_cli.gym, "make", make_environment)
+    env_cfg = SimpleNamespace(
+        sim=SimulationCfg(headless=False),
+        scene=SimpleNamespace(viewer=viewer_cfg, scene_decorator=SimpleNamespace(font_size=0.0)),
+    )
+    args_cli = SimpleNamespace(
+        task="agxcave/Task-v0",
+        command_device="joystick",
+        model_path=str(model_path),
+        headless=False,
+        render_interval=None,
+        video=False,
+        hydra_overrides=[],
+        agx_args=[],
+        rcs=False,
+    )
+
+    if expected_error is None:
+        with pytest.raises(EnvironmentCreationReached):
+            play_sb3_cli._run_play(env_cfg, {"normalize_obs": False}, args_cli)
+        assert created == [True]
+    else:
+        with pytest.raises(RuntimeError, match=expected_error):
+            play_sb3_cli._run_play(env_cfg, {"normalize_obs": False}, args_cli)
+        assert created == []
 
 
 def test_joystick_play_reports_only_completed_episodes_after_early_exit(monkeypatch, tmp_path, capsys):

@@ -62,9 +62,14 @@ class Viewer:
         return self._camera_mode
 
     def _resolve_camera_mode(self) -> str:
-        if self.cfg.camera_mode != "auto":
-            return self.cfg.camera_mode
-        return "free" if self.cfg.origin_type == "world" else "orbit"
+        return self.resolve_camera_mode(self.cfg)
+
+    @staticmethod
+    def resolve_camera_mode(cfg: ViewerCfg) -> str:
+        """Resolve auto mode from configuration before a viewer is created."""
+        if cfg.camera_mode != "auto":
+            return cfg.camera_mode
+        return "free" if cfg.origin_type == "world" else "orbit"
 
     def _set_free_camera_pose(self, cam) -> None:
         if self.cfg.origin_type == "world":

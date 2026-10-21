@@ -16,6 +16,7 @@ from stable_baselines3.common.vec_env import DummyVecEnv, VecEnvWrapper, VecNorm
 import agxcave.agxtasks  # noqa: F401 - task registration
 from agxcave.agxenvs.sim.simulation_context import ExitException
 from agxcave.agxenvs.ui.command_control_cfg import JoystickCommandControlCfg, KeyboardCommandControlCfg
+from agxcave.agxenvs.ui.viewer import Viewer
 from agxcave.agxenvs.utils.dict import replace_strings_with_slices
 from agxcave.agxenvs.utils.hydra_utils import hydra_task_config
 from agxcave.agxenvs.utils.parse_cfg import load_cfg_from_registry
@@ -320,6 +321,15 @@ def _run_play(env_cfg, agent_cfg, args_cli):
             raise ValueError(
                 f"Task {args_cli.task!r} does not configure --command-device {args_cli.command_device!r}."
             ) from exc
+        if args_cli.command_device == "joystick":
+            if not isinstance(command_cfg, JoystickCommandControlCfg):
+                raise TypeError("Joystick command control must use JoystickCommandControlCfg.")
+            if command_cfg.camera_control is not None:
+                viewer_cfg = env_cfg.scene.viewer
+                if viewer_cfg is None:
+                    raise RuntimeError("Joystick camera control requires a configured viewer.")
+                if Viewer.resolve_camera_mode(viewer_cfg) != "orbit":
+                    raise RuntimeError("Joystick camera control requires an orbit camera.")
         env_cfg.scene.scene_decorator.font_size = 0.014
         _print_command_bindings(args_cli.command_device, command_cfg)
 
@@ -350,8 +360,6 @@ def _run_play(env_cfg, agent_cfg, args_cli):
         if args_cli.command_device == "keyboard":
             policy_env = KeyboardCommandControlWrapper(policy_env, command_cfg)
         else:
-            if not isinstance(command_cfg, JoystickCommandControlCfg):
-                raise TypeError("Joystick command control must use JoystickCommandControlCfg.")
             policy_env = JoystickCommandControlWrapper(policy_env, command_cfg)
 
     wrapped_env = EpisodeStatsWrapper(policy_env)
