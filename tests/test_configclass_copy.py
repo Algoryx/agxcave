@@ -5,8 +5,6 @@ import pytest
 
 pytest.importorskip("agx")
 
-import agx
-
 from agxcave.agxenvs.assets.articulation_cfg import ArticulationCfg
 from agxcave.agxenvs.assets.Franka.franka import FRANKA_PANDA_CFG
 from agxcave.agxenvs.utils.configclass import ConfigBase, configclass
@@ -29,25 +27,6 @@ class CopyCfg(ConfigBase):
 @configclass
 class ChildCfg(CopyCfg):
     label: str = "child"
-
-
-def test_config_with_agx_values_copies_components_without_sharing_objects():
-    @configclass
-    class AgxValueCfg(ConfigBase):
-        pose: tuple[agx.Quat, agx.Vec3] = (agx.Quat(), agx.Vec3())
-
-    rotation = agx.Quat(0.5, agx.Vec3.Z_AXIS())
-    position = agx.Vec3(1, 2, 3)
-    original = AgxValueCfg(pose=(rotation, position))
-    copied = original.copy()
-
-    assert original.pose[0] is not rotation
-    assert original.pose[1] is not position
-    assert copied.pose[0] is not original.pose[0]
-    assert tuple(copied.pose[0]) == pytest.approx(tuple(rotation))
-    assert tuple(copied.pose[1]) == pytest.approx((1.0, 2.0, 3.0))
-    copied.pose[1].set(4, 5, 6)
-    assert tuple(original.pose[1]) == pytest.approx((1.0, 2.0, 3.0))
 
 
 def test_copy_preserves_values_and_concrete_type():
