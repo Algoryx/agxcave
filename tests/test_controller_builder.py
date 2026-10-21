@@ -1,5 +1,6 @@
 import agx
 import pytest
+from agxPythonModules.agxRender.environment import simulation
 from openplx.Physics.Signals import (
     AngleInput,
     AngularVelocity1DInput,
@@ -25,7 +26,12 @@ pytestmark = pytest.mark.usefixtures("joint_controller_simulation")
 
 
 def make_joint(name: str) -> Joint:
-    hinge = agx.Hinge()
+    sim = simulation()
+    body = agx.RigidBody()
+    hinge = agx.Hinge(body, agx.Frame())
+    sim.add(body)
+    sim.add(hinge)
+    assert hinge.getValid()
     return Joint(
         name=name,
         group_name=name,
