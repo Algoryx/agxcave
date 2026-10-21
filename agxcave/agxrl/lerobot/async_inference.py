@@ -6,6 +6,7 @@ from queue import Queue
 from typing import Any
 
 import torch
+from lerobot.async_inference.configs import RobotClientConfig
 from lerobot.async_inference.helpers import (
     TimedAction,
     TimedObservation,
@@ -48,6 +49,16 @@ class AgxCaveRobotClient(RobotClient):
 
     robot: AgxCaveRobot
 
+    def __init__(self, config: RobotClientConfig, *, num_episodes: int | None = None) -> None:
+        self.num_episodes = num_episodes
+        super().__init__(config)
+
+    def actions_available(self):
+        if self.robot.viewer_has_closed():
+            self.shutdown_event.set()
+            return False
+        return super().actions_available()
+
     def send_observation(self, obs) -> bool:
         _mark_episode(obs, self.robot.episode_index)
         return super().send_observation(obs)
@@ -76,7 +87,10 @@ class AgxCaveRobotClient(RobotClient):
     def control_loop_action(self, verbose: bool = False) -> dict[str, Any]:
         performed_action = super().control_loop_action(verbose)
         if self.robot.last_terminated or self.robot.last_truncated:
-            self._reset_for_next_episode()
+            if self.num_episodes is not None and self.robot.episode_index >= self.num_episodes:
+                self.shutdown_event.set()
+            else:
+                self._reset_for_next_episode()
         return performed_action
 
 
