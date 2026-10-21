@@ -1,3 +1,17 @@
+"""Configure the camera for an AGX simulation environment.
+
+``Viewer`` sets the camera pose and clipping settings on the AGX
+``ExampleApplication``. In orbit mode, it creates a small tracked marker so the
+mouse and joystick can orbit a world, body, or observer-frame target. It also
+applies joystick camera deltas while preserving the mouse manipulator.
+
+``ManagerBasedEnv`` creates a Viewer only when the scene has a ``ViewerCfg`` and
+``render_interval`` is positive. This includes headless runs that still render
+frames; runs with rendering disabled do not create one. The simulation context
+owns the AGX application and performs rendering. Viewer configures its camera
+and retains the orbit marker for the environment's lifetime.
+"""
+
 from __future__ import annotations
 
 import math
