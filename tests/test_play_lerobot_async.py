@@ -10,11 +10,28 @@ from unittest.mock import Mock
 
 import pytest
 from lerobot.configs import FeatureType, PolicyFeature
+from lerobot.robots.utils import make_robot_from_config
 
 from agxcave.agxrl.lerobot.agxcave_robot import AgxCaveRobot, AgxCaveRobotConfig
 from agxcave.agxrl.lerobot.async_inference import AgxCaveRobotClient
 from agxcave.agxrl.lerobot.cli_args import add_play_options
 from scripts.imitation_learning import play_lerobot_async
+
+
+def test_lerobot_factory_discovers_agxcave_robot():
+    config = AgxCaveRobotConfig(
+        task="agxcave/Wara-Challenge-Task-Space-v0",
+        policy_features={
+            "observation.state": PolicyFeature(type=FeatureType.STATE, shape=(14,)),
+            "action": PolicyFeature(type=FeatureType.ACTION, shape=(7,)),
+        },
+    )
+
+    robot = make_robot_from_config(config)
+
+    assert isinstance(robot, AgxCaveRobot)
+    assert robot.config is config
+    assert not robot.is_connected
 
 
 def test_async_playback_parser_shares_checkpoint_options():
