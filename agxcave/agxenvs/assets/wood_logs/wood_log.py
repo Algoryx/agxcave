@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-from abc import abstractmethod
 from typing import TYPE_CHECKING, Any, Tuple
 
 import agx
@@ -17,7 +16,7 @@ from agxcave.agxenvs.utils.distributions import color_distribution
 
 if TYPE_CHECKING:
     from .wood_log_cfg import (
-        CompositeLogCfg,
+        CompositeGeometryCfg,
         CylinderLogCfg,
         MeshLogCfg,
         MultiSkewLogCfg,
@@ -29,9 +28,7 @@ if TYPE_CHECKING:
 
 
 class Log(RigidBody):
-    """
-    Class for tree logs
-    """
+    """Rigid log with shared placement, serialization and optional segmented geometry."""
 
     cfg: WoodLogCfg
 
@@ -43,10 +40,6 @@ class Log(RigidBody):
             cfg.color = color_distribution(variation=0.5)
         self.color = cfg.color
         super().__init__(cfg)
-
-    @abstractmethod
-    def _build_geometry(self) -> agxCollide.Geometry:
-        raise NotImplementedError
 
     def reset(self):
         """Reset log, here means set velocities to 0"""
@@ -73,6 +66,7 @@ class Log(RigidBody):
             "length": self.length,
             "transform": agx_affine_matrix4x4_to_list(self.body.getTransform()),
             "color": np.asarray(self.cfg.color).tolist(),
+            "composite": self.cfg.composite.to_dict() if self.cfg.composite is not None else None,
         }
 
         return properties
@@ -102,110 +96,53 @@ class Log(RigidBody):
         rotation, position = self.cfg.pose
         return agx.AffineMatrix4x4(rotation, position)
 
-    def get_endpoints(self) -> Tuple[agx.Vec3, agx.Vec3]:
-        """Return positions of log endpoints, in world frame"""
-        rb = self.body
-        center_position = rb.getPosition()
-        # Get rotation quaternion
-        rot_quat = rb.getTransform().getRotate()
-        # Calculate endpoint positions
-        endpoint1 = center_position + rot_quat * agx.Vec3(self.length / 2, 0, 0)
-        endpoint2 = center_position + rot_quat * agx.Vec3(-self.length / 2, 0, 0)
-
-        return (endpoint1, endpoint2)
-
-
-class CylinderLog(Log):
-    def __init__(self, cfg: CylinderLogCfg, **kwargs):
-        super().__init__(cfg, **kwargs)
-
-    def _build_geometry(self) -> agxCollide.Geometry:
-        shape = agxCollide.Cylinder(0.5 * self.diameter, self.length)
-        return agxCollide.Geometry(shape)
-
-
-class SquareLog(Log):
-    def __init__(self, cfg: SquareLogCfg, **kwargs):
-        super().__init__(cfg, **kwargs)
-
-    def _build_geometry(self) -> agxCollide.Geometry:
-        # Box uses half-extents. We divide all by 2
-        shape = agxCollide.Box(self.diameter / 2, self.length / 2, self.diameter / 2)
-        return agxCollide.Geometry(shape)
-
-
-class MultiSquareLog(Log):
-    cfg: MultiSquareLogCfg
-
-    def get_properties(self) -> dict[str, Any]:
-        return {**super().get_properties(), "num_boxes": self.cfg.num_boxes}
-
-    def _build_geometry(self) -> agxCollide.Geometry:
-        # Create a geometry which we can add box-shapes to.
-        num_boxes = self.cfg.num_boxes
-        geom = agxCollide.Geometry()
-        for i in range(num_boxes):
-            # Box uses half-extents. We divide all by 2
-            shape = agxCollide.Box(self.diameter / 2 / np.sqrt(2), self.length / 2, self.diameter / 2 / np.sqrt(2))
-            # Rotate box around its x-axis.
-            angle = 0.5 * np.pi / num_boxes * i
-            local_transform = agx.AffineMatrix4x4(agx.Quat(angle, agx.Vec3.Y_AXIS()))
-            # Add to geometry
-            geom.add(shape, local_transform)
-
-        return geom
-
-
-class CompositeLog(Log):
-    """Base for bent, tapered logs assembled from short collision segments."""
-
-    cfg: CompositeLogCfg
-    shapes_per_segment: int
-
-    def get_properties(self):
-        properties = super().get_properties()
-        properties.update(
-            num_segments=self.cfg.num_segments,
-            bend_angle_sigma=self.cfg.bend_angle_sigma,
-            taper_ratio=self.cfg.taper_ratio,
-            segment_bends=self.cfg.segment_bends,
-        )
-        return properties
+    def _longitudinal_axis(self) -> agx.Vec3:
+        return agx.Vec3.X_AXIS()
 
     def _build_geometry(self) -> agxCollide.Geometry:
         geometry = agxCollide.Geometry()
-        segment_length = self.length / self.cfg.num_segments
-        diameter_powers = np.arange(self.cfg.num_segments + 1) - self.cfg.num_segments / 2
-        diameters = self.diameter * self.cfg.taper_ratio**diameter_powers
+        axis = self._longitudinal_axis()
+        composite = self.cfg.composite
+        if composite is None:
+            self._add_segment(
+                geometry, center=agx.Vec3(), orientation=agx.Quat(), length=self.length, diameter=self.diameter
+            )
+            self._local_endpoints = (axis * (-self.length / 2), axis * (self.length / 2))
+            return geometry
+        return self._build_composite_geometry(geometry, axis, composite)
 
-        endpoint = agx.Vec3(-self.length / 2, 0.0, 0.0)
-        orientation = agx.Quat()
+    def _build_composite_geometry(
+        self, geometry: agxCollide.Geometry, axis: agx.Vec3, composite: CompositeGeometryCfg
+    ) -> agxCollide.Geometry:
+        segment_length = self.length / composite.num_segments
+        powers = np.arange(composite.num_segments + 1) - composite.num_segments / 2
+        diameters = self.diameter * composite.taper_ratio**powers
+        endpoint = axis * (-self.length / 2)
         base_endpoint = endpoint
+        orientation = agx.Quat()
         segment_bends = []
-        for index in range(self.cfg.num_segments):
-            if self.cfg.segment_bends is None:
-                bend_x, bend_z = np.random.normal(0.0, self.cfg.bend_angle_sigma, size=2)
+        for index in range(composite.num_segments):
+            if composite.segment_bends is None:
+                bend_x, bend_z = np.random.normal(0.0, composite.bend_angle_sigma, size=2)
             else:
-                bend_x, bend_z = self.cfg.segment_bends[index]
+                bend_x, bend_z = composite.segment_bends[index]
             segment_bends.append((float(bend_x), float(bend_z)))
             bend = agx.Quat(agx.EulerAngles(bend_x, 0.0, bend_z, agx.EulerConvention.XYZs))
             orientation = orientation * bend
-            center = endpoint + orientation * agx.Vec3(segment_length / 2, 0.0, 0.0)
+            center = endpoint + orientation * (axis * (segment_length / 2))
             self._add_segment(
                 geometry,
                 center=center,
                 orientation=orientation,
                 length=segment_length,
-                base_diameter=float(diameters[index]),
-                top_diameter=float(diameters[index + 1]),
+                # Taper is stepped: each segment has a constant cross-section.
+                diameter=float((diameters[index] + diameters[index + 1]) / 2),
             )
-            endpoint = endpoint + orientation * agx.Vec3(segment_length, 0.0, 0.0)
-
+            endpoint = endpoint + orientation * (axis * segment_length)
         self._local_endpoints = (base_endpoint, endpoint)
-        self.cfg.segment_bends = tuple(segment_bends)
+        composite.segment_bends = tuple(segment_bends)
         return geometry
 
-    @abstractmethod
     def _add_segment(
         self,
         geometry: agxCollide.Geometry,
@@ -213,18 +150,83 @@ class CompositeLog(Log):
         center: agx.Vec3,
         orientation: agx.Quat,
         length: float,
-        base_diameter: float,
-        top_diameter: float,
+        diameter: float,
     ) -> None:
-        raise NotImplementedError
+        raise NotImplementedError("Log shapes must implement _add_segment or override _build_geometry.")
 
     def get_endpoints(self) -> Tuple[agx.Vec3, agx.Vec3]:
         transform = self.body.getTransform()
         return transform.transformPoint(self._local_endpoints[0]), transform.transformPoint(self._local_endpoints[1])
 
 
-class HexagonalLog(CompositeLog):
-    """Segmented log with a six-sided collision cross-section."""
+class CylinderLog(Log):
+    cfg: CylinderLogCfg
+    shapes_per_segment = 1
+
+    def _longitudinal_axis(self) -> agx.Vec3:
+        return agx.Vec3.Y_AXIS()
+
+    def _add_segment(
+        self,
+        geometry: agxCollide.Geometry,
+        *,
+        center: agx.Vec3,
+        orientation: agx.Quat,
+        length: float,
+        diameter: float,
+    ) -> None:
+        shape = agxCollide.Cylinder(diameter / 2, length)
+        geometry.add(shape, agx.AffineMatrix4x4(orientation, center))
+
+
+class SquareLog(Log):
+    cfg: SquareLogCfg
+    shapes_per_segment = 1
+
+    def _longitudinal_axis(self) -> agx.Vec3:
+        return agx.Vec3.Y_AXIS()
+
+    def _add_segment(
+        self,
+        geometry: agxCollide.Geometry,
+        *,
+        center: agx.Vec3,
+        orientation: agx.Quat,
+        length: float,
+        diameter: float,
+    ) -> None:
+        shape = agxCollide.Box(diameter / 2, length / 2, diameter / 2)
+        geometry.add(shape, agx.AffineMatrix4x4(orientation, center))
+
+
+class MultiSquareLog(Log):
+    cfg: MultiSquareLogCfg
+
+    def _longitudinal_axis(self) -> agx.Vec3:
+        return agx.Vec3.Y_AXIS()
+
+    def get_properties(self) -> dict[str, Any]:
+        return {**super().get_properties(), "num_boxes": self.cfg.num_boxes}
+
+    def _add_segment(
+        self,
+        geometry: agxCollide.Geometry,
+        *,
+        center: agx.Vec3,
+        orientation: agx.Quat,
+        length: float,
+        diameter: float,
+    ) -> None:
+        half_width = diameter / (2 * np.sqrt(2))
+        for index in range(self.cfg.num_boxes):
+            shape = agxCollide.Box(half_width, length / 2, half_width)
+            angle = 0.5 * np.pi / self.cfg.num_boxes * index
+            cross_section_rotation = agx.Quat(angle, agx.Vec3.Y_AXIS())
+            geometry.add(shape, agx.AffineMatrix4x4(cross_section_rotation * orientation, center))
+
+
+class HexagonalLog(Log):
+    """Log with a six-sided collision cross-section."""
 
     shapes_per_segment = 3
 
@@ -235,18 +237,16 @@ class HexagonalLog(CompositeLog):
         center: agx.Vec3,
         orientation: agx.Quat,
         length: float,
-        base_diameter: float,
-        top_diameter: float,
+        diameter: float,
     ) -> None:
-        diameter = 0.5 * (base_diameter + top_diameter)
         for index in range(self.shapes_per_segment):
             shape = agxCollide.Box(length / 2, diameter / 4, diameter * np.sqrt(3) / 4)
             cross_section_rotation = agx.Quat(index * np.pi / 3, agx.Vec3.X_AXIS())
             geometry.add(shape, agx.AffineMatrix4x4(cross_section_rotation * orientation, center))
 
 
-class OctagonalLog(CompositeLog):
-    """Segmented log with an eight-sided collision cross-section."""
+class OctagonalLog(Log):
+    """Log with an eight-sided collision cross-section."""
 
     shapes_per_segment = 4
 
@@ -257,10 +257,8 @@ class OctagonalLog(CompositeLog):
         center: agx.Vec3,
         orientation: agx.Quat,
         length: float,
-        base_diameter: float,
-        top_diameter: float,
+        diameter: float,
     ) -> None:
-        diameter = 0.5 * (base_diameter + top_diameter)
         half_width = diameter / (2 * (1 + np.sqrt(2)))
         for index in range(self.shapes_per_segment):
             shape = agxCollide.Box(length / 2, half_width, diameter / 2)
@@ -274,58 +272,63 @@ class MultiSkewLog(Log):
     def get_properties(self) -> dict[str, Any]:
         return {**super().get_properties(), "num_boxes": self.cfg.num_boxes, "skew": self.cfg.skew}
 
-    def _build_geometry(self) -> agxCollide.Geometry:
-        num_boxes = self.cfg.num_boxes
-        shape1 = [
-            self.length / 2,
-            self.cfg.skew * self.diameter / 2 / np.sqrt(2),
-            self.cfg.skew * self.diameter / 2 / np.sqrt(2),
-        ]
-        shape2 = [self.length / 2, self.diameter / 2 / np.sqrt(2), self.diameter / 2 / np.sqrt(2)]
-
-        shapes = [shape1, shape2]
-
-        # Create a geometry which we can add box-shapes to.
-        geom = agxCollide.Geometry()
-        for i in range(num_boxes):
-            # Box uses half-extents. We divide all by 2
-            shape = agxCollide.Box(*shapes[i])
-            # Rotate box around its x-axis.
-            angle = 0.5 * np.pi / num_boxes * i
-            localTransform = agx.AffineMatrix4x4(agx.EulerAngles(angle, 0, 0))
-            # Add to geometry
-            geom.add(shape, localTransform)
-
-        return geom
+    def _add_segment(
+        self,
+        geometry: agxCollide.Geometry,
+        *,
+        center: agx.Vec3,
+        orientation: agx.Quat,
+        length: float,
+        diameter: float,
+    ) -> None:
+        half_width = diameter / (2 * np.sqrt(2))
+        for index in range(self.cfg.num_boxes):
+            scale = self.cfg.skew if index == 0 else 1.0
+            shape = agxCollide.Box(length / 2, scale * half_width, scale * half_width)
+            angle = 0.5 * np.pi / self.cfg.num_boxes * index
+            cross_section_rotation = agx.Quat(angle, agx.Vec3.X_AXIS())
+            geometry.add(shape, agx.AffineMatrix4x4(cross_section_rotation * orientation, center))
 
 
 class TestLog(Log):
-    """Testing some features"""
+    """Log with randomized diameter."""
 
     cfg: TestLogCfg
+    shapes_per_segment = 1
 
-    def __init__(
-        self,
-        cfg: TestLogCfg | None = None,
-        **kwargs,
-    ):
-        if cfg is None:
-            cfg = kwargs.pop("cfg", None)
-        if cfg is None:
-            raise TypeError("TestLog requires cfg as a positional argument or keyword argument.")
-        sigma = cfg.sigma
-        cfg.diameter = cfg.diameter * (1 + sigma * 2 * (np.random.rand() - 0.5))
+    def __init__(self, cfg: TestLogCfg, **kwargs):
+        cfg.diameter *= 1 + cfg.sigma * 2 * (np.random.rand() - 0.5)
         super().__init__(cfg, **kwargs)
 
-    def _build_geometry(self) -> agxCollide.Geometry:
-        shape = agxCollide.Box(self.length / 2, self.diameter / 2, self.diameter / 2)
-        return agxCollide.Geometry(shape)
+    def _add_segment(
+        self,
+        geometry: agxCollide.Geometry,
+        *,
+        center: agx.Vec3,
+        orientation: agx.Quat,
+        length: float,
+        diameter: float,
+    ) -> None:
+        shape = agxCollide.Box(length / 2, diameter / 2, diameter / 2)
+        geometry.add(shape, agx.AffineMatrix4x4(orientation, center))
 
 
 class MeshLog(Log):
     """Testing mesh log"""
 
     cfg: MeshLogCfg
+
+    def get_endpoints(self) -> Tuple[agx.Vec3, agx.Vec3]:
+        """Return positions of log endpoints, in world frame"""
+        rb = self.body
+        center_position = rb.getPosition()
+        # Get rotation quaternion
+        rot_quat = rb.getTransform().getRotate()
+        # Calculate endpoint positions
+        endpoint1 = center_position + rot_quat * agx.Vec3(self.length / 2, 0, 0)
+        endpoint2 = center_position + rot_quat * agx.Vec3(-self.length / 2, 0, 0)
+
+        return (endpoint1, endpoint2)
 
     def get_properties(self):
         # Get and update properties from super class
@@ -411,7 +414,14 @@ def process_log_info(log_info):
     Returns:
       log_class, log_kwargs
     """
-    from .wood_log_cfg import LOG_CFG_TYPES, MeshLogCfg, TestLogCfg
+    from .wood_log_cfg import (
+        LOG_CFG_TYPES,
+        CompositeGeometryCfg,
+        HexagonalLogCfg,
+        OctagonalLogCfg,
+        MeshLogCfg,
+        TestLogCfg,
+    )
 
     log_type_int, diameter, length, transform, color, log_mesh = log_info
     log_class = LOG_TYPES_INV[log_type_int]
@@ -420,6 +430,8 @@ def process_log_info(log_info):
         length=float(length),
         color=(float(color[0]), float(color[1]), float(color[2])),
     )
+    if isinstance(cfg, (HexagonalLogCfg, OctagonalLogCfg)):
+        cfg.composite = CompositeGeometryCfg()
     if isinstance(cfg, MeshLogCfg):
         cfg.log_mesh = int(log_mesh)
     if isinstance(cfg, TestLogCfg):

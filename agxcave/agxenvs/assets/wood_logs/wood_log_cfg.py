@@ -8,11 +8,10 @@ import numpy as np
 from agxcave.agxenvs.assets.rigid_body_cfg import RigidBodyCfg
 from agxcave.agxenvs.utils.agx_math import AgxPose
 from agxcave.agxenvs.utils.agx_utils import list_to_agx_affine_matrix4x4
-from agxcave.agxenvs.utils.configclass import configclass
+from agxcave.agxenvs.utils.configclass import ConfigBase, configclass
 
 from .wood_log import (
     LOG_TYPES_INV,
-    CompositeLog,
     CylinderLog,
     HexagonalLog,
     Log,
@@ -34,6 +33,8 @@ class WoodLogCfg(RigidBodyCfg):
     length: float = 5.5
     color = (0.4, 0.2, 0.2)
     material_name = "LogMaterial"
+    composite: CompositeGeometryCfg | None = None
+    """Optional segmented geometry; None creates a straight log. MeshLogCfg requires None."""
     pose: AgxPose | None = None
     """Optional fixed pile-relative (rotation, position), reapplied on reset."""
 
@@ -74,11 +75,29 @@ class WoodLogCfg(RigidBodyCfg):
     @classmethod
     def _from_properties(cls, properties: dict[str, Any]) -> Self:
         red, green, blue = properties["color"]
-        return cls(
+        cfg = cls(
             diameter=properties["diameter"],
             length=properties["length"],
             color=(float(red), float(green), float(blue)),
         )
+        if "composite" in properties:
+            raw = properties["composite"]
+            if raw is not None:
+                cfg.composite = CompositeGeometryCfg(
+                    num_segments=raw["num_segments"],
+                    bend_angle_sigma=raw["bend_angle_sigma"],
+                    taper_ratio=raw["taper_ratio"],
+                    segment_bends=tuple(tuple(pair) for pair in raw["segment_bends"]),
+                )
+        elif "num_segments" in properties:
+            # Earlier versioned records stored composite settings at the top level.
+            cfg.composite = CompositeGeometryCfg(
+                num_segments=properties["num_segments"],
+                bend_angle_sigma=properties["bend_angle_sigma"],
+                taper_ratio=properties["taper_ratio"],
+                segment_bends=tuple(tuple(pair) for pair in properties["segment_bends"]),
+            )
+        return cfg
 
     def validate(self) -> None:
         if self.pose is not None:
@@ -88,6 +107,34 @@ class WoodLogCfg(RigidBodyCfg):
             components = (rotation.x(), rotation.y(), rotation.z(), rotation.w())
             if not np.isfinite(components).all() or not np.isclose(np.linalg.norm(components), 1.0):
                 raise ValueError("WoodLogCfg.pose rotation must be a finite unit quaternion.")
+        if self.composite is not None:
+            self.composite.validate()
+
+
+@configclass
+class CompositeGeometryCfg(ConfigBase):
+    """Optional segmentation, bending and stepped taper for procedural logs."""
+
+    num_segments: int = 8
+    """Number of collision segments along the log."""
+    bend_angle_sigma: float = np.pi / 160
+    """Standard deviation of per-segment X/Z bend angles, in radians."""
+    taper_ratio: float = 0.985
+    """Diameter multiplier per segment; 1 disables taper."""
+    segment_bends: tuple[tuple[float, float], ...] | None = None
+    """Explicit (X, Z) angles in radians per segment; None samples them."""
+
+    def validate(self) -> None:
+        if not isinstance(self.num_segments, int) or self.num_segments < 1:
+            raise ValueError("Composite logs require num_segments to be at least 1.")
+        if not np.isfinite(self.bend_angle_sigma) or self.bend_angle_sigma < 0.0:
+            raise ValueError("Composite logs require a non-negative bend_angle_sigma.")
+        if not 0.0 < self.taper_ratio <= 1.0:
+            raise ValueError("Composite logs require taper_ratio in the interval (0, 1].")
+        if self.segment_bends is not None:
+            bends = np.asarray(self.segment_bends, dtype=float)
+            if bends.shape != (self.num_segments, 2) or not np.isfinite(bends).all():
+                raise ValueError("segment_bends must contain one finite (X, Z) angle pair per segment.")
 
 
 @configclass
@@ -148,52 +195,15 @@ class MultiSkewLogCfg(WoodLogCfg):
 
 
 @configclass
-class CompositeLogCfg(WoodLogCfg):
-    """Shared segmentation, bending and taper settings for composite logs."""
-
-    class_type: type[Log] = CompositeLog
-    num_segments: int = 8
-    """Number of collision segments along the log."""
-    bend_angle_sigma: float = np.pi / 160
-    """Standard deviation of per-segment X/Z bend angles, in radians."""
-    taper_ratio: float = 0.985
-    """Diameter multiplier per segment; 1 disables taper."""
-    segment_bends: tuple[tuple[float, float], ...] | None = None
-    """Explicit (X, Z) angles in radians per segment; None samples them."""
-
-    @classmethod
-    def _from_properties(cls, properties: dict[str, Any]) -> Self:
-        cfg = super()._from_properties(properties)
-        cfg.num_segments = properties["num_segments"]
-        cfg.bend_angle_sigma = properties["bend_angle_sigma"]
-        cfg.taper_ratio = properties["taper_ratio"]
-        cfg.segment_bends = tuple(tuple(pair) for pair in properties["segment_bends"])
-        return cfg
-
-    def validate(self) -> None:
-        super().validate()
-        if not isinstance(self.num_segments, int) or self.num_segments < 1:
-            raise ValueError("Composite logs require num_segments to be at least 1.")
-        if self.bend_angle_sigma < 0.0:
-            raise ValueError("Composite logs require a non-negative bend_angle_sigma.")
-        if not 0.0 < self.taper_ratio <= 1.0:
-            raise ValueError("Composite logs require taper_ratio in the interval (0, 1].")
-        if self.segment_bends is not None:
-            bends = np.asarray(self.segment_bends, dtype=float)
-            if bends.shape != (self.num_segments, 2) or not np.isfinite(bends).all():
-                raise ValueError("segment_bends must contain one finite (X, Z) angle pair per segment.")
-
-
-@configclass
-class HexagonalLogCfg(CompositeLogCfg):
-    """Configuration for a segmented log with a hexagonal cross-section."""
+class HexagonalLogCfg(WoodLogCfg):
+    """Configuration for a log with a hexagonal cross-section."""
 
     class_type: type[Log] = HexagonalLog
 
 
 @configclass
-class OctagonalLogCfg(CompositeLogCfg):
-    """Configuration for a segmented log with an octagonal cross-section."""
+class OctagonalLogCfg(WoodLogCfg):
+    """Configuration for a log with an octagonal cross-section."""
 
     class_type: type[Log] = OctagonalLog
 
@@ -201,6 +211,11 @@ class OctagonalLogCfg(CompositeLogCfg):
 @configclass
 class MeshLogCfg(WoodLogCfg):
     """Configuration for a log loaded from a mesh."""
+
+    def validate(self) -> None:
+        if self.composite is not None:
+            raise ValueError("MeshLogCfg does not support composite geometry.")
+        super().validate()
 
     class_type: type[Log] = MeshLog
     log_mesh: int | None = None

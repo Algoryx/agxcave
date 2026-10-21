@@ -16,7 +16,7 @@ from agxcave.agxenvs.assets.wood_logs.log_pile import LogPile, SingleLogPile, lo
 from agxcave.agxenvs.assets.wood_logs.log_pile_cfg import LogPileCfg
 from agxcave.agxenvs.assets.wood_logs.wood_log_cfg import (
     LOG_CFG_TYPES,
-    CompositeLogCfg,
+    CompositeGeometryCfg,
     CylinderLogCfg,
     HexagonalLogCfg,
     MeshLogCfg,
@@ -48,8 +48,13 @@ def log_type(request):
     return request.param
 
 
-def _composite_cfg_type(log_class) -> type[CompositeLogCfg]:
+def _composite_cfg_type(log_class) -> type[WoodLogCfg]:
     return HexagonalLogCfg if log_class is HexagonalLog else OctagonalLogCfg
+
+
+def _composite_geometry(cfg: WoodLogCfg) -> CompositeGeometryCfg:
+    assert cfg.composite is not None
+    return cfg.composite
 
 
 @pytest.fixture(autouse=True)
@@ -85,9 +90,14 @@ def _geometry_snapshot(log):
     for shape in _shapes(log):
         transform = shape.getLocalTransform()
         rotation = transform.getRotate()
+        if isinstance(log, CylinderLog):
+            cylinder = shape.asCylinder()
+            dimensions = (cylinder.getRadius(), cylinder.getHeight(), 0.0)
+        else:
+            dimensions = tuple(shape.asBox().getHalfExtents())
         snapshot.append(
             (
-                *tuple(shape.asBox().getHalfExtents()),
+                *dimensions,
                 *tuple(transform.getTranslate()),
                 *tuple(rotation * agx.Vec3.X_AXIS()),
                 *tuple(rotation * agx.Vec3.Y_AXIS()),
@@ -102,9 +112,7 @@ def test_straight_log_geometry(application, log_type, num_segments):
     cfg = _composite_cfg_type(log_type)(
         length=4.0,
         diameter=0.6,
-        num_segments=num_segments,
-        bend_angle_sigma=0.0,
-        taper_ratio=1.0,
+        composite=CompositeGeometryCfg(num_segments=num_segments, bend_angle_sigma=0.0, taper_ratio=1.0),
     )
     log = log_type(cfg)
     shapes = _shapes(log)
@@ -133,7 +141,9 @@ def test_bent_segments_follow_centerline(application, log_type, monkeypatch):
     # independently with trigonometry, including every cross-section box.
     bends = iter([(0.0, math.pi / 6), (0.0, -math.pi / 12)])
     monkeypatch.setattr(np.random, "normal", lambda loc, scale, size: np.array(next(bends)))
-    log = log_type(_composite_cfg_type(log_type)(length=4.0, num_segments=2, taper_ratio=1.0))
+    log = log_type(
+        _composite_cfg_type(log_type)(length=4.0, composite=CompositeGeometryCfg(num_segments=2, taper_ratio=1.0))
+    )
     count = _shapes_per_segment(log_type)
     shapes = _shapes(log)
     endpoint = np.array([-2.0, 0.0, 0.0])
@@ -158,13 +168,11 @@ def test_segment_diameters_follow_taper(application, log_type, taper_ratio):
     cfg = _composite_cfg_type(log_type)(
         diameter=0.6,
         length=4.0,
-        num_segments=4,
-        bend_angle_sigma=0.0,
-        taper_ratio=taper_ratio,
+        composite=CompositeGeometryCfg(num_segments=4, bend_angle_sigma=0.0, taper_ratio=taper_ratio),
     )
     log = log_type(cfg)
     count = _shapes_per_segment(log_type)
-    for segment in range(cfg.num_segments):
+    for segment in range(_composite_geometry(cfg).num_segments):
         # The configured diameter is at the center boundary; each box uses
         # the mean diameter of its segment's two boundaries.
         base = cfg.diameter * taper_ratio ** (segment - 2)
@@ -177,7 +185,7 @@ def test_segment_diameters_follow_taper(application, log_type, taper_ratio):
 @pytest.mark.parametrize("bend_angle_sigma", [0.0, 0.1])
 def test_endpoints_follow_body_pose(application, log_type, bend_angle_sigma):
     np.random.seed(42)
-    log = log_type(_composite_cfg_type(log_type)(bend_angle_sigma=bend_angle_sigma))
+    log = log_type(_composite_cfg_type(log_type)(composite=CompositeGeometryCfg(bend_angle_sigma=bend_angle_sigma)))
     original = [tuple(point) for point in log.get_endpoints()]
     # A 90 degree Z rotation followed by a translation has a simple independent oracle.
     log.body.setRotation(agx.Quat(math.pi / 2, agx.Vec3.Z_AXIS()))
@@ -192,19 +200,21 @@ def test_endpoints_follow_body_pose(application, log_type, bend_angle_sigma):
         ("num_segments", 0),
         ("num_segments", -1),
         ("bend_angle_sigma", -0.1),
+        ("bend_angle_sigma", float("nan")),
+        ("bend_angle_sigma", float("inf")),
         ("taper_ratio", 0.0),
         ("taper_ratio", -0.1),
         ("taper_ratio", 1.01),
     ],
 )
 def test_invalid_composite_log_configuration(log_type, field, value):
-    cfg = _composite_cfg_type(log_type)(**{field: value})
+    cfg = _composite_cfg_type(log_type)(composite=CompositeGeometryCfg(**{field: value}))
     with pytest.raises(ValueError, match=field):
         log_type(cfg)
 
 
 def test_log_geometry_is_reproducible_with_seed(application, log_type):
-    cfg = _composite_cfg_type(log_type)(bend_angle_sigma=0.1)
+    cfg = _composite_cfg_type(log_type)(composite=CompositeGeometryCfg(bend_angle_sigma=0.1))
     np.random.seed(17)
     first = log_type(cfg.copy())
     np.random.seed(17)
@@ -228,7 +238,9 @@ def test_log_pile_constructs_segmented_logs(application, log_type):
     pile = LogPile(
         LogPileCfg(
             num_logs=3,
-            wood_log_cfg=_composite_cfg_type(log_type)(num_segments=2, bend_angle_sigma=0.0),
+            wood_log_cfg=_composite_cfg_type(log_type)(
+                composite=CompositeGeometryCfg(num_segments=2, bend_angle_sigma=0.0)
+            ),
         )
     )
     assert len(pile.logs) == 3
@@ -241,7 +253,10 @@ def test_log_pile_constructs_segmented_logs(application, log_type):
 
 def test_save_load_preserves_log_type_dimensions_and_pose(application, log_type, tmp_path):
     pile = SingleLogPile(
-        cfg=LogPileCfg(wood_log_cfg=_composite_cfg_type(log_type)(length=3.0, diameter=0.3), num_logs=1)
+        cfg=LogPileCfg(
+            wood_log_cfg=_composite_cfg_type(log_type)(length=3.0, diameter=0.3, composite=CompositeGeometryCfg()),
+            num_logs=1,
+        )
     )
     original = pile.logs[0]
     original.body.setPosition(agx.Vec3(1.0, 2.0, 3.0))
@@ -259,16 +274,22 @@ def test_save_load_preserves_log_type_dimensions_and_pose(application, log_type,
 
 
 def test_save_load_preserves_composite_configuration(application, log_type, tmp_path):
-    cfg = _composite_cfg_type(log_type)(num_segments=3, bend_angle_sigma=0.1, taper_ratio=0.8)
+    cfg = _composite_cfg_type(log_type)(
+        composite=CompositeGeometryCfg(num_segments=3, bend_angle_sigma=0.1, taper_ratio=0.8)
+    )
     pile = SingleLogPile(cfg=LogPileCfg(wood_log_cfg=cfg, num_logs=1))
     path = tmp_path / "composite.bin"
     pile.save(path)
     restored = LogPile.from_file(path).logs[0]
-    assert isinstance(restored.cfg, CompositeLogCfg)
-    assert (restored.cfg.num_segments, restored.cfg.bend_angle_sigma, restored.cfg.taper_ratio) == (
-        cfg.num_segments,
-        cfg.bend_angle_sigma,
-        cfg.taper_ratio,
+    assert isinstance(restored.cfg, WoodLogCfg)
+    assert (
+        _composite_geometry(restored.cfg).num_segments,
+        _composite_geometry(restored.cfg).bend_angle_sigma,
+        _composite_geometry(restored.cfg).taper_ratio,
+    ) == (
+        _composite_geometry(cfg).num_segments,
+        _composite_geometry(cfg).bend_angle_sigma,
+        _composite_geometry(cfg).taper_ratio,
     )
     np.testing.assert_allclose(_geometry_snapshot(restored), _geometry_snapshot(pile.logs[0]), atol=1e-12)
 
@@ -276,7 +297,9 @@ def test_save_load_preserves_composite_configuration(application, log_type, tmp_
 def test_save_load_preserves_sampled_geometry(application, log_type, tmp_path, monkeypatch):
     # Default configuration isolates lost random bends from lost configuration.
     np.random.seed(42)
-    pile = SingleLogPile(cfg=LogPileCfg(wood_log_cfg=_composite_cfg_type(log_type)(), num_logs=1))
+    pile = SingleLogPile(
+        cfg=LogPileCfg(wood_log_cfg=_composite_cfg_type(log_type)(composite=CompositeGeometryCfg()), num_logs=1)
+    )
     original = _geometry_snapshot(pile.logs[0])
     path = tmp_path / "bent.bin"
     pile.save(path)
@@ -293,7 +316,7 @@ def test_save_load_preserves_sampled_geometry(application, log_type, tmp_path, m
 
 @pytest.mark.parametrize("segment_bends", [(), ((0.0, 0.0),), ((0.0,), (0.0,)), ((0.0, 0.0), (float("nan"), 0.0))])
 def test_invalid_saved_segment_bends(log_type, segment_bends):
-    cfg = _composite_cfg_type(log_type)(num_segments=2, segment_bends=segment_bends)
+    cfg = _composite_cfg_type(log_type)(composite=CompositeGeometryCfg(num_segments=2, segment_bends=segment_bends))
     with pytest.raises(ValueError, match="segment_bends"):
         log_type(cfg)
 
@@ -304,22 +327,20 @@ def test_explicit_segment_bends_override_sampling(application, log_type, monkeyp
 
     monkeypatch.setattr(np.random, "normal", reject_resampling)
     cfg = _composite_cfg_type(log_type)(
-        length=2.0,
-        num_segments=1,
-        segment_bends=((0.0, math.pi / 2),),
+        length=2.0, composite=CompositeGeometryCfg(num_segments=1, segment_bends=((0.0, math.pi / 2),))
     )
     log = log_type(cfg)
     start, end = log.get_endpoints()
     assert tuple(start) == pytest.approx((-1.0, 0.0, 0.0))
     assert tuple(end) == pytest.approx((-1.0, 2.0, 0.0))
-    assert log.get_properties()["segment_bends"] == cfg.segment_bends
+    assert log.get_properties()["composite"]["segment_bends"] == _composite_geometry(cfg).segment_bends
 
 
 def test_save_load_preserves_mixed_pile_after_shuffle(application, tmp_path, monkeypatch):
     # Force a nonidentity shuffle so positional zips cannot silently pass.
     monkeypatch.setattr(random, "shuffle", lambda logs: logs.reverse())
-    hex_cfg = HexagonalLogCfg(length=2.0, num_segments=2, taper_ratio=0.9)
-    oct_cfg = OctagonalLogCfg(length=3.0, num_segments=3, taper_ratio=0.8)
+    hex_cfg = HexagonalLogCfg(length=2.0, composite=CompositeGeometryCfg(num_segments=2, taper_ratio=0.9))
+    oct_cfg = OctagonalLogCfg(length=3.0, composite=CompositeGeometryCfg(num_segments=3, taper_ratio=0.8))
     pile = LogPile(LogPileCfg(wood_log_cfg=hex_cfg, num_logs=2, rigid_bodies={"hex": hex_cfg, "oct": oct_cfg}))
     for index, log in enumerate(pile):
         log.body.setPosition(agx.Vec3(index + 1.0, 2.0, 3.0))
@@ -363,11 +384,11 @@ def test_load_legacy_fixed_record_file(application, tmp_path, legacy_log_type):
     assert loaded.diameter == 0.25
     assert tuple(loaded.body.getPosition()) == pytest.approx((1.0, 2.0, 3.0))
     if legacy_log_type is not SquareLog:
-        assert isinstance(loaded.cfg, CompositeLogCfg)
-        defaults = CompositeLogCfg()
-        assert loaded.cfg.num_segments == defaults.num_segments
-        assert loaded.cfg.bend_angle_sigma == defaults.bend_angle_sigma
-        assert loaded.cfg.taper_ratio == defaults.taper_ratio
+        assert isinstance(loaded.cfg, WoodLogCfg)
+        defaults = CompositeGeometryCfg()
+        assert _composite_geometry(loaded.cfg).num_segments == defaults.num_segments
+        assert _composite_geometry(loaded.cfg).bend_angle_sigma == defaults.bend_angle_sigma
+        assert _composite_geometry(loaded.cfg).taper_ratio == defaults.taper_ratio
     # Legacy input can be migrated simply by saving the loaded pile.
     migrated = tmp_path / "migrated.bin"
     LogPile.from_list([loaded]).save(migrated)
@@ -394,7 +415,12 @@ def test_rejects_unsupported_or_truncated_pile_file(tmp_path, contents, message)
 
 def test_from_properties_restores_segmented_log(application, log_type, monkeypatch):
     original = log_type(
-        _composite_cfg_type(log_type)(length=3.1, diameter=0.7, num_segments=3, taper_ratio=0.8, color=(0.1, 0.3, 0.6))
+        _composite_cfg_type(log_type)(
+            length=3.1,
+            diameter=0.7,
+            color=(0.1, 0.3, 0.6),
+            composite=CompositeGeometryCfg(num_segments=3, taper_ratio=0.8),
+        )
     )
     original.set_pose(agx.AffineMatrix4x4(agx.Quat(0.7, agx.Vec3.Y_AXIS()), agx.Vec3(1, 2, 3)))
     # Exercise dictionaries decoded from JSON as well as preserving caller-owned data.
@@ -421,7 +447,7 @@ def test_from_properties_restores_segmented_log(application, log_type, monkeypat
 
 
 def test_from_properties_rejects_mismatched_subclass(application):
-    properties = HexagonalLog(HexagonalLogCfg()).get_properties()
+    properties = HexagonalLog(HexagonalLogCfg(composite=CompositeGeometryCfg())).get_properties()
     with pytest.raises(ValueError, match="HexagonalLog.*OctagonalLog"):
         OctagonalLog.from_properties(properties)
 
@@ -473,7 +499,7 @@ def test_from_properties_restores_mesh_source_and_geometry(application, tmp_path
 
 
 def test_set_pose_updates_world_pose_and_preserves_geometry(application, log_type):
-    log = log_type(_composite_cfg_type(log_type)())
+    log = log_type(_composite_cfg_type(log_type)(composite=CompositeGeometryCfg()))
     geometry = _geometry_snapshot(log)
     properties = log.get_properties()
     endpoints = [tuple(p) for p in log.get_endpoints()]
@@ -495,8 +521,8 @@ def test_set_pose_updates_world_pose_and_preserves_geometry(application, log_typ
 def test_explicit_log_configs_preserve_types_names_and_order(application, monkeypatch):
     monkeypatch.setattr(random, "shuffle", lambda logs: logs.reverse())
     configs = [
-        HexagonalLogCfg(name="hex", length=2.0, num_segments=2),
-        OctagonalLogCfg(length=3.0, num_segments=3),
+        HexagonalLogCfg(name="hex", length=2.0, composite=CompositeGeometryCfg(num_segments=2)),
+        OctagonalLogCfg(length=3.0, composite=CompositeGeometryCfg(num_segments=3)),
     ]
     pile = LogPile(LogPileCfg(logs=configs))
     assert len(pile) == 2
@@ -504,7 +530,7 @@ def test_explicit_log_configs_preserve_types_names_and_order(application, monkey
     assert [log.body.getName() for log in pile] == ["hex", "Log_00001"]
     assert [len(_shapes(log)) for log in pile] == [6, 12]
     assert [log.length for log in pile] == [2.0, 3.0]
-    assert all(cfg.segment_bends is None for cfg in configs)
+    assert all(_composite_geometry(cfg).segment_bends is None for cfg in configs)
     assert configs[1].name is None
     pile.reset()
     assert [log.body.getName() for log in pile] == ["hex", "Log_00001"]
@@ -519,9 +545,9 @@ def test_explicit_poses_use_pile_frame_and_preserve_identity_pose(application):
             sigma_rot=1.0,
             logs=[
                 HexagonalLogCfg(
-                    pose=(agx.Quat(math.pi / 2, agx.Vec3.X_AXIS()), agx.Vec3(1, 2, 3)),
+                    pose=(agx.Quat(math.pi / 2, agx.Vec3.X_AXIS()), agx.Vec3(1, 2, 3)), composite=CompositeGeometryCfg()
                 ),
-                OctagonalLogCfg(pose=(agx.Quat(), agx.Vec3())),
+                OctagonalLogCfg(pose=(agx.Quat(), agx.Vec3()), composite=CompositeGeometryCfg()),
             ],
         )
     )
@@ -542,8 +568,8 @@ def test_reset_reapplies_fixed_poses_and_resamples_only_generated_logs(applicati
             sigma_pos=1.0,
             sigma_rot=0.5,
             logs=[
-                HexagonalLogCfg(pose=(agx.Quat(), agx.Vec3(1, 2, 10))),
-                OctagonalLogCfg(diameter=0.4),
+                HexagonalLogCfg(pose=(agx.Quat(), agx.Vec3(1, 2, 10)), composite=CompositeGeometryCfg()),
+                OctagonalLogCfg(diameter=0.4, composite=CompositeGeometryCfg()),
             ],
         )
     )
@@ -571,7 +597,7 @@ def test_fixed_poses_follow_pile_translation_and_rotation_on_reset(application):
             yaw=0.0,
             logs=[
                 HexagonalLogCfg(
-                    pose=(agx.Quat(0.4, agx.Vec3.X_AXIS()), agx.Vec3(1, 0, 0)),
+                    pose=(agx.Quat(0.4, agx.Vec3.X_AXIS()), agx.Vec3(1, 0, 0)), composite=CompositeGeometryCfg()
                 )
             ],
         )
@@ -586,12 +612,12 @@ def test_fixed_poses_follow_pile_translation_and_rotation_on_reset(application):
 
 
 def test_template_mode_retains_default_count(application):
-    pile = LogPile(LogPileCfg(wood_log_cfg=HexagonalLogCfg()))
+    pile = LogPile(LogPileCfg(wood_log_cfg=HexagonalLogCfg(composite=CompositeGeometryCfg())))
     assert len(pile) == 3
 
 
 def test_log_config_with_agx_pose_can_be_copied_without_aliasing():
-    cfg = LogPileCfg(logs=[HexagonalLogCfg(pose=(agx.Quat(), agx.Vec3(1, 2, 3)))])
+    cfg = LogPileCfg(logs=[HexagonalLogCfg(pose=(agx.Quat(), agx.Vec3(1, 2, 3)), composite=CompositeGeometryCfg())])
     copied = cfg.copy()
     assert cfg.logs is not None and copied.logs is not None
     original_pose, copied_pose = cfg.logs[0].pose, copied.logs[0].pose
@@ -639,8 +665,8 @@ def test_loaded_and_copied_piles_keep_saved_poses_on_reset(application, tmp_path
             position=(3.0, 4.0, 5.0),
             yaw=0.3,
             logs=[
-                HexagonalLogCfg(pose=(agx.Quat(), agx.Vec3(1, 2, 3))),
-                OctagonalLogCfg(),
+                HexagonalLogCfg(pose=(agx.Quat(), agx.Vec3(1, 2, 3)), composite=CompositeGeometryCfg()),
+                OctagonalLogCfg(composite=CompositeGeometryCfg()),
             ],
         )
     )
@@ -679,8 +705,12 @@ def test_log_cfg_from_properties_needs_no_active_simulation(monkeypatch):
     assert type(cfg) is HexagonalLogCfg
     assert (cfg.length, cfg.diameter) == (3.0, 0.5)
     assert cfg.color == (0.1, 0.2, 0.3)
-    assert (cfg.num_segments, cfg.bend_angle_sigma, cfg.taper_ratio) == (2, 0.1, 0.9)
-    assert cfg.segment_bends == ((0.1, 0.2), (0.3, 0.4))
+    assert (
+        _composite_geometry(cfg).num_segments,
+        _composite_geometry(cfg).bend_angle_sigma,
+        _composite_geometry(cfg).taper_ratio,
+    ) == (2, 0.1, 0.9)
+    assert _composite_geometry(cfg).segment_bends == ((0.1, 0.2), (0.3, 0.4))
     assert cfg.pose is not None
     assert tuple(cfg.pose[1]) == pytest.approx((1.0, 2.0, 3.0))
     assert cfg.init_state.pos == pytest.approx((1.0, 2.0, 3.0))
@@ -692,7 +722,7 @@ def test_log_cfg_from_properties_needs_no_active_simulation(monkeypatch):
 
 
 def test_log_cfg_from_properties_recreates_log_in_scene(application, log_type, monkeypatch):
-    original = log_type(_composite_cfg_type(log_type)(num_segments=3, taper_ratio=0.8))
+    original = log_type(_composite_cfg_type(log_type)(composite=CompositeGeometryCfg(num_segments=3, taper_ratio=0.8)))
     pose = agx.AffineMatrix4x4(agx.Quat(0.4, agx.Vec3.X_AXIS()), agx.Vec3(2, 3, 4))
     original.set_pose(pose)
     properties = original.get_properties()
@@ -725,7 +755,7 @@ def test_log_cfg_from_properties_converts_world_pose_to_pile_frame(application, 
         local_rotation * frame_rotation,
         frame_position + frame_rotation * local_position,
     )
-    original = OctagonalLog(OctagonalLogCfg())
+    original = OctagonalLog(OctagonalLogCfg(composite=CompositeGeometryCfg()))
     original.set_pose(world_pose)
     cfg = WoodLogCfg.from_properties(original.get_properties(), pile_frame=(frame_rotation, frame_position))
 
@@ -738,7 +768,7 @@ def test_log_cfg_from_properties_converts_world_pose_to_pile_frame(application, 
 
 
 def test_log_cfg_from_properties_can_use_generated_placement(application, log_type):
-    original = log_type(_composite_cfg_type(log_type)())
+    original = log_type(_composite_cfg_type(log_type)(composite=CompositeGeometryCfg()))
     original.body.setPosition(agx.Vec3(100, 100, 100))
     cfg = WoodLogCfg.from_properties(original.get_properties(), restore_pose=False)
     assert cfg.pose is None
@@ -748,7 +778,14 @@ def test_log_cfg_from_properties_can_use_generated_placement(application, log_ty
 
 
 def test_initial_log_properties_refresh_after_reset_and_survive_movement(application, log_type):
-    pile = LogPile(LogPileCfg(wood_log_cfg=_composite_cfg_type(log_type)(), num_logs=3, sigma_pos=1.0, sigma_rot=0.5))
+    pile = LogPile(
+        LogPileCfg(
+            wood_log_cfg=_composite_cfg_type(log_type)(composite=CompositeGeometryCfg()),
+            num_logs=3,
+            sigma_pos=1.0,
+            sigma_rot=0.5,
+        )
+    )
     initial = [log.get_properties() for log in pile]
     assert pile.initial_log_properties == initial
 
@@ -769,12 +806,14 @@ def test_initial_log_properties_refresh_after_reset_and_survive_movement(applica
 
 
 def test_initial_log_properties_return_independent_nested_copies(application):
-    pile = LogPile(LogPileCfg(wood_log_cfg=HexagonalLogCfg(color=(0.1, 0.2, 0.3)), num_logs=2))
+    pile = LogPile(
+        LogPileCfg(wood_log_cfg=HexagonalLogCfg(color=(0.1, 0.2, 0.3), composite=CompositeGeometryCfg()), num_logs=2)
+    )
     initial = pile.initial_log_properties
     edited = pile.initial_log_properties
     edited[0]["color"][0] = 0.9
     edited[0]["transform"][12] = 1000.0
-    edited[0]["segment_bends"] = ((10.0, 10.0),)
+    edited[0]["composite"]["segment_bends"] = ((10.0, 10.0),)
     edited.pop()
     assert pile.initial_log_properties == initial
     assert [log.get_properties() for log in pile] == initial
@@ -792,8 +831,8 @@ def test_initial_randomized_pile_can_be_recreated_from_snapshot(application):
             sigma_pos=0.2,
             sigma_rot=0.4,
             logs=[
-                HexagonalLogCfg(length=2.0, num_segments=2, taper_ratio=0.8),
-                OctagonalLogCfg(length=3.0, num_segments=3, taper_ratio=0.9),
+                HexagonalLogCfg(length=2.0, composite=CompositeGeometryCfg(num_segments=2, taper_ratio=0.8)),
+                OctagonalLogCfg(length=3.0, composite=CompositeGeometryCfg(num_segments=3, taper_ratio=0.9)),
             ],
         )
     )
@@ -822,7 +861,7 @@ def test_initial_randomized_pile_can_be_recreated_from_snapshot(application):
 
 
 def test_initial_log_properties_of_loaded_and_copied_piles_match_restored_state(application, tmp_path):
-    source = HexagonalLog(HexagonalLogCfg())
+    source = HexagonalLog(HexagonalLogCfg(composite=CompositeGeometryCfg()))
     source.set_pose(agx.AffineMatrix4x4(agx.Quat(0.37, agx.Vec3.X_AXIS()), agx.Vec3(1, 2, 3)))
     copied = LogPile.from_list([source])
     path = tmp_path / "snapshot.bin"
@@ -866,9 +905,9 @@ def test_log_config_selects_its_asset_class(cfg_type, log_class):
         (SquareLogCfg, set()),
         (MultiSquareLogCfg, {"num_boxes"}),
         (MultiSkewLogCfg, {"num_boxes", "skew"}),
-        (CompositeLogCfg, {"num_segments", "bend_angle_sigma", "taper_ratio", "segment_bends"}),
-        (HexagonalLogCfg, {"num_segments", "bend_angle_sigma", "taper_ratio", "segment_bends"}),
-        (OctagonalLogCfg, {"num_segments", "bend_angle_sigma", "taper_ratio", "segment_bends"}),
+        (CompositeGeometryCfg, {"num_segments", "bend_angle_sigma", "taper_ratio", "segment_bends"}),
+        (HexagonalLogCfg, set()),
+        (OctagonalLogCfg, set()),
         (MeshLogCfg, {"log_mesh", "mesh_file"}),
         (RandomDiameterLogCfg, {"sigma"}),
     ],
@@ -905,3 +944,181 @@ def test_multi_box_configs_reject_unsupported_box_counts(cfg):
 def test_config_from_properties_rejects_mismatched_concrete_config():
     with pytest.raises(ValueError, match="HexagonalLogCfg.*OctagonalLogCfg"):
         OctagonalLogCfg.from_properties({"log_type_int": LOG_TYPES[HexagonalLog]})
+
+
+@pytest.fixture(
+    params=[
+        (CylinderLogCfg, (0, 1, 0), 1),
+        (SquareLogCfg, (0, 1, 0), 1),
+        (MultiSquareLogCfg, (0, 1, 0), 3),
+        (MultiSkewLogCfg, (1, 0, 0), 2),
+        (HexagonalLogCfg, (1, 0, 0), 3),
+        (OctagonalLogCfg, (1, 0, 0), 4),
+        (RandomDiameterLogCfg, (1, 0, 0), 1),
+    ],
+    ids=["cylinder", "square", "multisquare", "multiskew", "hexagonal", "octagonal", "random_diameter"],
+)
+def procedural_profile(request):
+    cfg_type, axis, shape_count = request.param
+    cfg = cfg_type(length=4.0, diameter=0.6)
+    if isinstance(cfg, RandomDiameterLogCfg):
+        cfg.sigma = 0.0
+    return cfg, np.array(axis, dtype=float), shape_count
+
+
+def test_procedural_profiles_default_to_straight_geometry(application, procedural_profile, monkeypatch):
+    cfg, axis, count = procedural_profile
+
+    def reject_bend_sampling(*args, **kwargs):
+        pytest.fail("Straight logs must not sample segment bends.")
+
+    monkeypatch.setattr(np.random, "normal", reject_bend_sampling)
+    log = cfg.class_type(cfg)
+    assert cfg.composite is None
+    assert len(_shapes(log)) == count
+    assert log.get_properties()["composite"] is None
+    start, end = log.get_endpoints()
+    assert tuple(start) == pytest.approx(-axis * 2)
+    assert tuple(end) == pytest.approx(axis * 2)
+    for shape in _shapes(log):
+        transform = shape.getLocalTransform()
+        assert tuple(transform.getTranslate()) == pytest.approx((0.0, 0.0, 0.0))
+        assert tuple(transform.getRotate() * agx.Vec3(*axis)) == pytest.approx(axis)
+
+
+def test_single_unbent_segment_matches_straight_profile(application, procedural_profile):
+    cfg, _, _ = procedural_profile
+    straight = cfg.class_type(cfg.copy())
+    cfg.composite = CompositeGeometryCfg(num_segments=1, bend_angle_sigma=0.0, taper_ratio=1.0)
+    segmented = cfg.class_type(cfg)
+    np.testing.assert_allclose(_geometry_snapshot(segmented), _geometry_snapshot(straight), atol=1e-12)
+    np.testing.assert_allclose(
+        [tuple(p) for p in segmented.get_endpoints()], [tuple(p) for p in straight.get_endpoints()], atol=1e-12
+    )
+
+
+def test_all_composite_profiles_follow_bent_centerline_and_stepped_taper(application, procedural_profile):
+    cfg, axis, count = procedural_profile
+    cfg.composite = CompositeGeometryCfg(
+        num_segments=2, taper_ratio=0.8, segment_bends=((0.0, math.pi / 6), (0.0, -math.pi / 12))
+    )
+    log = cfg.class_type(cfg)
+    shapes = _shapes(log)
+    assert len(shapes) == count * 2
+    endpoint = -axis * 2
+    for segment, heading in enumerate((math.pi / 6, math.pi / 12)):
+        if axis[0] == 1:
+            direction = np.array([math.cos(heading), math.sin(heading), 0.0])
+        else:
+            direction = np.array([-math.sin(heading), math.cos(heading), 0.0])
+        diameter = cfg.diameter * 0.8 ** (segment - 1) * (1 + 0.8) / 2
+        center = endpoint + direction
+        for index, shape in enumerate(shapes[segment * count : (segment + 1) * count]):
+            transform = shape.getLocalTransform()
+            assert tuple(transform.getTranslate()) == pytest.approx(center)
+            shape_axis = np.array(tuple(transform.getRotate() * agx.Vec3(*axis)))
+            assert shape_axis == pytest.approx(direction)
+            assert center - shape_axis == pytest.approx(endpoint)
+            if isinstance(cfg, CylinderLogCfg):
+                assert shape.asCylinder().getRadius() == pytest.approx(diameter / 2)
+                assert shape.asCylinder().getHeight() == pytest.approx(2.0)
+            else:
+                if isinstance(cfg, SquareLogCfg):
+                    expected = (diameter / 2, 1.0, diameter / 2)
+                elif isinstance(cfg, MultiSquareLogCfg):
+                    expected = (diameter / (2 * math.sqrt(2)), 1.0, diameter / (2 * math.sqrt(2)))
+                elif isinstance(cfg, MultiSkewLogCfg):
+                    half_width = diameter / (2 * math.sqrt(2)) * (cfg.skew if index == 0 else 1)
+                    expected = (1.0, half_width, half_width)
+                elif isinstance(cfg, RandomDiameterLogCfg):
+                    expected = (1.0, diameter / 2, diameter / 2)
+                else:
+                    expected = _half_extents(cfg.class_type, 2.0, diameter)
+                assert tuple(shape.asBox().getHalfExtents()) == pytest.approx(expected)
+        endpoint += 2 * direction
+    assert tuple(log.get_endpoints()[0]) == pytest.approx(-axis * 2)
+    assert tuple(log.get_endpoints()[1]) == pytest.approx(endpoint)
+    log.set_pose(agx.AffineMatrix4x4(agx.Quat(math.pi / 2, agx.Vec3.Z_AXIS()), agx.Vec3(1, 2, 3)))
+    assert tuple(log.get_endpoints()[1]) == pytest.approx((1 - endpoint[1], 2 + endpoint[0], 3 + endpoint[2]))
+
+
+@pytest.mark.parametrize("use_composite", [False, True], ids=["straight", "composite"])
+def test_all_profiles_round_trip_geometry_mode_and_sampled_bends(
+    application, procedural_profile, use_composite, monkeypatch, tmp_path
+):
+    cfg, _, _ = procedural_profile
+    if use_composite:
+        cfg.composite = CompositeGeometryCfg(num_segments=3, taper_ratio=0.9, bend_angle_sigma=0.1)
+    source = cfg.class_type(cfg)
+    source.set_pose(agx.AffineMatrix4x4(agx.Quat(0.4, agx.Vec3.X_AXIS()), agx.Vec3(1, 2, 3)))
+    properties = json.loads(json.dumps(source.get_properties()))
+
+    def reject_bend_sampling(*args, **kwargs):
+        pytest.fail("Reconstruction must reuse saved bends or retain straight geometry.")
+
+    monkeypatch.setattr(np.random, "normal", reject_bend_sampling)
+    decoded = WoodLogCfg.from_properties(properties)
+    assert isinstance(decoded, WoodLogCfg)
+    assert (decoded.composite is not None) == use_composite
+    direct = Log.from_properties(properties)
+    pile = LogPile.from_list([source])
+    path = tmp_path / "profile.bin"
+    pile.save(path)
+    assert struct.unpack("<I", path.read_bytes()[8:12])[0] == 2
+    loaded = LogPile.from_file(path)
+    for restored in (direct, pile.logs[0], loaded.logs[0]):
+        assert type(restored) is type(source)
+        np.testing.assert_allclose(_geometry_snapshot(restored), _geometry_snapshot(source), atol=1e-12)
+        assert agx.equivalent(restored.body.getTransform(), source.body.getTransform(), 1e-12)
+        np.testing.assert_allclose(
+            [tuple(p) for p in restored.get_endpoints()], [tuple(p) for p in source.get_endpoints()], atol=1e-12
+        )
+
+
+def test_mesh_configs_do_not_accept_composite_geometry():
+    cfg = MeshLogCfg(composite=CompositeGeometryCfg())
+    with pytest.raises(ValueError, match="does not support composite"):
+        cfg.validate()
+    with pytest.raises(ValueError, match="does not support composite"):
+        MeshLog(cfg)
+
+
+def test_mesh_config_accepts_disabled_composite_geometry():
+    cfg = MeshLogCfg(composite=None)
+    cfg.validate()
+    assert cfg.composite is None
+
+
+def test_saved_mesh_properties_reject_enabled_composite_before_construction():
+    properties = {
+        "log_type_int": LOG_TYPES[MeshLog],
+        "length": 3.0,
+        "diameter": 0.4,
+        "color": [0.4, 0.2, 0.2],
+        "transform": [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1],
+        "composite": {
+            "num_segments": 1,
+            "bend_angle_sigma": 0.0,
+            "taper_ratio": 1.0,
+            "segment_bends": [[0.0, 0.0]],
+        },
+    }
+    with pytest.raises(ValueError, match="does not support composite"):
+        WoodLogCfg.from_properties(properties)
+    with pytest.raises(ValueError, match="does not support composite"):
+        Log.from_properties(properties)
+
+
+def test_version_one_flat_composite_records_still_restore_geometry(application, log_type, tmp_path):
+    cfg = _composite_cfg_type(log_type)(composite=CompositeGeometryCfg(num_segments=3, taper_ratio=0.8))
+    pile = LogPile(LogPileCfg(logs=[cfg]))
+    path = tmp_path / "version_one.bin"
+    pile.save(path)
+    raw = path.read_bytes()
+    payload = json.loads(raw[12:])
+    record = payload["logs"][0]
+    record.update(record.pop("composite"))
+    path.write_bytes(raw[:8] + struct.pack("<I", 1) + json.dumps(payload).encode("utf-8"))
+    restored = LogPile.from_file(path).logs[0]
+    np.testing.assert_allclose(_geometry_snapshot(restored), _geometry_snapshot(pile.logs[0]), atol=1e-12)
+    assert agx.equivalent(restored.body.getTransform(), pile.logs[0].body.getTransform(), 1e-12)

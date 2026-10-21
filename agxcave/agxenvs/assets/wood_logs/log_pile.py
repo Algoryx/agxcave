@@ -29,7 +29,7 @@ if TYPE_CHECKING:
 
 
 _PILE_FILE_MAGIC = b"AGXCPILE"
-_PILE_FILE_VERSION = 1
+_PILE_FILE_VERSION = 2
 
 
 class LogPile(RigidBodyCollection):
@@ -166,15 +166,15 @@ class LogPile(RigidBodyCollection):
         """
         Save a versioned pile file, including sampled composite-log bends.
 
-        New files use the version 1 format. ``load_pile_info`` and
-        ``from_file`` also accept the original fixed-record binary format.
+        New files use version 2 with nested composite settings. ``load_pile_info``
+        and ``from_file`` also accept version 1 and fixed-record binary files.
 
         Args:
           filename: (str) filename (path) to save to
           info_dict: dict with additional information to save to header
             can be used to store e.g. 'grip_position', and 'grip_direction'
         """
-        # Version 1: magic, little-endian uint32 version, then a UTF-8 JSON
+        # Version 2: magic, little-endian uint32 version, then a UTF-8 JSON
         # payload. Variable-length bend arrays are stored without float32 loss.
         header = np.zeros((1,), dtype=pile_info_dtype)
         header["pile_type_int"] = PILE_TYPES[type(self)]
@@ -372,7 +372,7 @@ def load_pile_info(filename):
             if len(version_bytes) != 4:
                 raise ValueError("Truncated log pile file version.")
             version = struct.unpack("<I", version_bytes)[0]
-            if version != _PILE_FILE_VERSION:
+            if version not in (1, _PILE_FILE_VERSION):
                 raise ValueError(f"Unsupported log pile file version: {version}.")
             payload = json.load(f)
             file_header = payload["header"]
