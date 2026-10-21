@@ -38,6 +38,9 @@ if TYPE_CHECKING:
 
 logger = logging.getLogger(__name__)
 
+# Debug sphere shown by reset_joints_to_ground_pose(debug_logging=True), replaced on each reset.
+_ground_pose_debug_body: agx.RigidBody | None = None
+
 
 def reset_asset_state_uniform(
     env,
@@ -268,10 +271,10 @@ def reset_joints_to_ground_pose(
 
     if debug_logging:
         # Debug sphere
-        try:
-            simulation().remove(env.rb)
-        except Exception:
-            pass
+        global _ground_pose_debug_body
+        if _ground_pose_debug_body is not None:
+            # After reset/in new simulation _ground_pose_debug_body will already be removed but that's ok
+            simulation().remove(_ground_pose_debug_body)
 
         rb = agx.RigidBody()
         rb.add(agxCollide.Geometry(agxCollide.Sphere(0.1)))
@@ -282,7 +285,7 @@ def reset_joints_to_ground_pose(
             vis = agxOSG.createVisual(rb, root())
             agxOSG.setDiffuseColor(vis, agxRender.Color(0.0, 0.0, 0.0))
         simulation().add(rb)
-        env.rb = rb
+        _ground_pose_debug_body = rb
 
     # Get the transform of the undercarriage
     undercarriage = chain.getLinks()[0]
@@ -446,6 +449,8 @@ def sample_parameter(
     if distribution == "uniform":
         distribution_func = np.random.uniform
     # TODO: Add other distributions
+    else:
+        raise ValueError(f"Unsupported distribution: {distribution}")
 
     # Sample
     values = distribution_func(*parameter_limits)

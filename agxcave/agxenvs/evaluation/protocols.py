@@ -106,8 +106,8 @@ class StandardEvaluationProtocol(EvaluationProtocol):
     def __init__(self, config: EvaluationConfig):
         super().__init__(config)
         self.episode_results = []  # Stores results from each episode
-        self.evaluation_start_time = None  # Track total evaluation time
-        self.evaluation_end_time = None
+        self.evaluation_start_time = 0.0  # Track total evaluation time
+        self.evaluation_end_time = 0.0
 
     def evaluate_agent(self, agent, env) -> dict:
         """
@@ -211,18 +211,7 @@ class StandardEvaluationProtocol(EvaluationProtocol):
 
         # Run episode steps
         for step in range(self.config.max_steps_per_episode):
-            # Get action from agent (flexible interface)
-            if hasattr(agent, "predict"):
-                # SB3-style agent
-                action, _ = agent.predict(obs, deterministic=self.config.deterministic)
-            elif hasattr(agent, "act"):
-                # Custom agent interface
-                action = agent.act(obs)
-            elif callable(agent):
-                # Function-based agent
-                action = agent(obs)
-            else:
-                raise ValueError("Agent must have 'predict', 'act' method or be callable")
+            action = self._get_action(agent, obs)
 
             # Track action statistics for efficiency analysis
             if isinstance(action, np.ndarray):
@@ -282,6 +271,25 @@ class StandardEvaluationProtocol(EvaluationProtocol):
         episode_data["episode_duration"] = episode_data["end_time"] - episode_data["start_time"]
 
         return episode_data
+
+    def _get_action(self, agent, obs):
+        """Get an action from the agent (flexible interface).
+
+        Kept out of the step loop in ``_evaluate_episode``: there, pyright carries the ``callable(agent)``
+        narrowing back to the top of the loop and then rejects ``agent.predict`` and ``agent.act``.
+        """
+        if hasattr(agent, "predict"):
+            # SB3-style agent
+            action, _ = agent.predict(obs, deterministic=self.config.deterministic)
+        elif hasattr(agent, "act"):
+            # Custom agent interface
+            action = agent.act(obs)
+        elif callable(agent):
+            # Function-based agent
+            action = agent(obs)
+        else:
+            raise ValueError("Agent must have 'predict', 'act' method or be callable")
+        return action
 
     def _compute_final_metrics(self) -> dict:
         """

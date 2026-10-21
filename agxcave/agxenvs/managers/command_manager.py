@@ -6,7 +6,6 @@ from __future__ import annotations
 from typing import TYPE_CHECKING, Dict, Any
 import torch
 from prettytable import PrettyTable
-import agx
 
 from agxcave.agxenvs.managers.manager_base import ManagerBase, ManagerTermBase
 from agxcave.agxenvs.managers.manager_term_cfg import CommandTermCfg
@@ -89,9 +88,6 @@ class CommandTerm(ManagerTermBase):
 
     def compute(self, dt: float):  # called every sim‑step AFTER physics
         self._update_metrics()
-        if hasattr(self, "_marker"):
-            p = self.command[:3].cpu().tolist()
-            self._marker.setPosition(agx.Vec3(*p))
 
     def set_debug_vis(self, debug_vis: bool):
         pass  # ← base class now does nothing

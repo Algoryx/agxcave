@@ -98,7 +98,7 @@ class ObservationManager(ManagerBase):
     # manager API
     # ------------------------------------------------------------------
 
-    def compute(self):
+    def compute(self) -> dict[str, torch.Tensor | dict[str, torch.Tensor]]:
         """Compute and cache observations for **all** groups."""
         self._obs_buffer = {g: self._compute_group(g) for g in self._group_obs_term_names}
 
@@ -111,13 +111,13 @@ class ObservationManager(ManagerBase):
         simulation instance.  It is kept solely to satisfy the abstract
         interface.
         """
-        if self._obs_buffer is None:
-            self.compute()
+        obs_buffer = self._obs_buffer if self._obs_buffer is not None else self.compute()
 
         terms: list[tuple[str, list[float]]] = []
         for group_name in self._group_obs_term_names:
-            if self._group_obs_concatenate[group_name]:
-                data = self._obs_buffer[group_name]
+            data = obs_buffer[group_name]
+            # Concatenated groups are stored as one tensor, other groups as a dict of term tensors.
+            if isinstance(data, torch.Tensor):
                 idx = 0
                 for name, shape in zip(
                     self._group_obs_term_names[group_name],
@@ -128,7 +128,7 @@ class ObservationManager(ManagerBase):
                     terms.append((f"{group_name}-{name}", slice_.cpu().tolist()))
                     idx += length
             else:
-                for name, tensor in self._obs_buffer[group_name].items():
+                for name, tensor in data.items():
                     terms.append((f"{group_name}-{name}", tensor[0].cpu().tolist()))
         return terms
 
@@ -239,8 +239,10 @@ class ObservationManager(ManagerBase):
     def space(self):
         obs_space = gym.spaces.Dict()
         for g, names in self._group_obs_term_names.items():
-            if self._group_obs_concatenate[g]:
-                obs_space[g] = gym.spaces.Box(low=-np.inf, high=np.inf, shape=self._group_obs_dim[g])
+            group_dim = self._group_obs_dim[g]
+            # Concatenated groups have a single shape tuple, other groups a list of per-term shapes.
+            if isinstance(group_dim, tuple):
+                obs_space[g] = gym.spaces.Box(low=-np.inf, high=np.inf, shape=group_dim)
             else:
                 shapes = self._group_obs_term_dim[g]
                 obs_space[g] = gym.spaces.Dict(

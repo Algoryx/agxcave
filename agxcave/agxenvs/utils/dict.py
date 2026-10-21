@@ -11,8 +11,8 @@ import inspect
 import json
 import sys
 import types
-from collections.abc import Iterable, Mapping
-from typing import Any, Union, get_args, get_origin
+from collections.abc import Iterable, Mapping, Sequence
+from typing import Any, Union, cast, get_args, get_origin
 
 import torch
 
@@ -75,13 +75,13 @@ def class_to_dict(obj: object) -> dict[str, Any]:
     return data
 
 
-def update_class_from_dict(obj, data: Mapping[str, Any], _ns: str = "") -> None:
+def update_class_from_dict(obj: object, data: Mapping[str, Any], _ns: str = "") -> None:
     """Reads a dictionary and sets object variables recursively.
 
     This function performs in-place update of the class member attributes.
 
     Args:
-        obj: An instance of a class to update.
+        obj: An instance of a class to update, or a dictionary or list element when recursing into nested members.
         data: Input dictionary to update from.
         _ns: Namespace of the current object. This is useful for nested configuration
             classes or dictionaries. Defaults to "".
@@ -121,6 +121,9 @@ def update_class_from_dict(obj, data: Mapping[str, Any], _ns: str = "") -> None:
         elif isinstance(value, Iterable) and not isinstance(value, str):
             # check length of value to be safe
             if obj_mem is not None and isinstance(obj_mem, Iterable) and not isinstance(obj_mem, str):
+                # Config members (lists, tuples, tensors) and parsed YAML/Hydra values (lists) are sized and indexable.
+                obj_mem = cast(Sequence[Any], obj_mem)
+                value = cast(Sequence[Any], value)
                 if len(obj_mem) != len(value):
                     raise ValueError(
                         f"[Config]: Incorrect length under namespace: {key_ns}."

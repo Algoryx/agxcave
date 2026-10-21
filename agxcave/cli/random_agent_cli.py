@@ -61,7 +61,7 @@ def main(args_namespace: argparse.Namespace):
                 print(e)
                 exit_early = True
                 break
-            total_reward += reward
+            total_reward += float(reward)
             if "cost" in info:
                 total_cost += info["cost"]
             done = terminated or truncated
