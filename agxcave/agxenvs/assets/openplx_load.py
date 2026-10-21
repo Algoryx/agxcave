@@ -4,6 +4,7 @@ from typing import TYPE_CHECKING
 
 import agxOpenPLX
 import agxSDK
+import agxOSG
 from agxPythonModules.utils.environment import application, root
 
 if TYPE_CHECKING:
@@ -22,7 +23,12 @@ class OpenPLXLoad:
         )
 
     def _load(self, options: agxOpenPLX.OptParams) -> tuple[agxOpenPLX.LoadResult, agxSDK.Assembly]:
-        result = application().loadOpenPlxFile(str(self.cfg.model_path), root(), options)
+        # A detached root also prevents application-level mapping from attaching
+        # imported visuals to the scene when visibility is disabled.
+        visual_root = root() if self.cfg.visible else agxOSG.osg.Group()
+        if not self.cfg.visible:
+            options = options.withMapVisuals(False)
+        result = application().loadOpenPlxFile(str(self.cfg.model_path), visual_root, options)
         assembly = result.assembly().get()
 
         model_name: str = assembly.getName()
