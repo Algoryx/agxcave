@@ -44,7 +44,7 @@ class LogPile(RigidBodyCollection):
 
     def __init__(self, cfg: LogPileCfg):
         self.sim = simulation()
-        super().__init__(cfg)
+        super().__init__(cfg.copy())
 
     def _initialize_impl(self):
         self.cfg.validate()

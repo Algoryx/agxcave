@@ -645,6 +645,25 @@ def test_template_mode_retains_default_count(application):
     assert len(pile) == 3
 
 
+def test_template_pile_construction_preserves_caller_config_for_reuse(application):
+    cfg = LogPileCfg(wood_log_cfg=CylinderLogCfg(length=2.0, diameter=0.4), num_logs=2)
+    first = LogPile(cfg)
+    assert first.cfg is not cfg
+    assert cfg.rigid_bodies == {}
+
+    second_cfg = cfg.replace(num_logs=5)
+    assert second_cfg.wood_log_cfg is not None
+    second_cfg.wood_log_cfg.length = 3.0
+    second_cfg.wood_log_cfg.diameter = 0.6
+    second = LogPile(second_cfg)
+
+    assert second_cfg.rigid_bodies == {}
+    assert len(first) == 2
+    assert all(log.length == 2.0 and log.diameter == 0.4 for log in first)
+    assert len(second) == 5
+    assert all(log.length == 3.0 and log.diameter == 0.6 for log in second)
+
+
 def test_log_config_with_numeric_pose_can_be_copied_without_aliasing():
     cfg = LogPileCfg(
         logs=[
