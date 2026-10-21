@@ -1,38 +1,37 @@
-from agxcave.agxenvs.utils.configclass import configclass
 from agxcave.agxenvs import ManagerBasedEnvCfg
-from agxcave.agxenvs.sim import SimulationCfg
-from agxcave.agxenvs.scene import InteractiveSceneCfg
-from agxcave.agxenvs.common import ViewerCfg
-from agxcave.agxenvs.managers import ObservationTermCfg, ObservationGroupCfg
 from agxcave.agxenvs import mdp as core_mdp
-
-from agxcave.agxtasks.locomotion.mdp import observations as obs
 from agxcave.agxenvs.assets.unitree_h1.unitree_h1 import (
-    UNITREE_H1_CFG,
     UNITREE_H1_BODY_NAMES,
+    UNITREE_H1_CFG,
     UNITREE_H1_JOINT_NAMES,
     UNITREE_H1_JOINT_POSITIONS,
 )
-from agxcave.agxenvs.managers.scene_entity_cfg import SceneEntityCfg
+from agxcave.agxenvs.common import ViewerCfg
+from agxcave.agxenvs.managers import (
+    CurriculumTermCfg,
+    EventTermCfg,
+    ObservationGroupCfg,
+    ObservationTermCfg,
+    TerminationTermCfg,
+)
 from agxcave.agxenvs.managers.manager_term_cfg import RewardTermCfg
-
+from agxcave.agxenvs.managers.scene_entity_cfg import SceneEntityCfg
 from agxcave.agxenvs.mdp.actions.actions_cfg import JointPositionActionCfg
-from agxcave.agxtasks.locomotion.mdp.commands.velocity_command_cfg import UniformVelocityCommandCfg
-from agxcave.agxtasks.locomotion.mdp import rewards
-from agxcave.agxenvs.managers import TerminationTermCfg, CurriculumTermCfg, EventTermCfg
-from agxcave.agxtasks.locomotion.mdp import curriculums
-from agxcave.agxtasks.locomotion.mdp import events
-
-from agxcave.agxenvs.scene.scene_decorator_cfg import SceneDecoratorCfg
+from agxcave.agxenvs.scene import InteractiveSceneCfg
 from agxcave.agxenvs.scene.materials.contact_material_cfg import (
     AssetMaterialRef,
     ContactMaterialCfg,
     ContactMaterialParametersCfg,
     TerrainMaterialRef,
 )
-from agxcave.agxenvs.terrains.terrain_model_cfg import RigidTerrainCfg
+from agxcave.agxenvs.scene.scene_decorator_cfg import SceneDecoratorCfg
 from agxcave.agxenvs.sensors import ContactSensorCfg, HeightScannerCfg
-
+from agxcave.agxenvs.sim import SimulationCfg
+from agxcave.agxenvs.terrains.terrain_model_cfg import RigidTerrainCfg
+from agxcave.agxenvs.utils.configclass import configclass
+from agxcave.agxtasks.locomotion.mdp import curriculums, events, rewards
+from agxcave.agxtasks.locomotion.mdp import observations as obs
+from agxcave.agxtasks.locomotion.mdp.commands.velocity_command_cfg import UniformVelocityCommandCfg
 
 UNITREE_H1_MODEL_NAME = UNITREE_H1_CFG.plx_cfg.get_full_model_name()
 
@@ -398,7 +397,7 @@ class LocomotionEnvCfg(ManagerBasedEnvCfg):
     """Ties all configurations together."""
 
     # Simulation physics loop timing (500Hz sim / 50Hz control)
-    sim: SimulationCfg = SimulationCfg(dt=0.002, headless=False, render_interval=1)
+    sim: SimulationCfg = SimulationCfg(dt=0.002, headless=False, render_interval=10)
 
     decimation: int = 10
 
