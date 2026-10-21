@@ -8,7 +8,6 @@ from copy import deepcopy
 from typing import TYPE_CHECKING, Any, Iterator, Sequence, cast
 
 import agx
-import agxRender
 import agxSDK
 import numpy as np
 import numpy.typing as npt
@@ -417,40 +416,3 @@ def load_pile_info(filename):
         log_class_and_kwargs_list.append((log_class, log_cfg, log_transform))
 
     return pile_info_dict, log_class_and_kwargs_list
-
-
-# TODO: Remove this
-def build_scene():
-    # pylint: disable=import-outside-toplevel
-
-    from agxPythonModules.utils.environment import application
-    from agxcave.agxenvs.assets.wood_logs.wood_log_cfg import SquareLogCfg
-    from agxcave.agxenvs.assets.wood_logs.log_pile_cfg import LogPileCfg
-
-    from agxcave.agxenvs.assets.KomatsuForwarder.forwarder_895 import Forwarder895
-    from agxcave.agxenvs.assets.KomatsuForwarder.forwarder_895_cfg import KOMATSU_FORWARDER_CFG
-
-    # Read and set up forwarder from OpenPLX-file
-    vehicle = Forwarder895(KOMATSU_FORWARDER_CFG)
-    vehicle.reset()
-
-    # Read and set up pile of logs
-    pile_cfg = LogPileCfg(num_logs=5, wood_log_cfg=SquareLogCfg(diameter=0.4, length=5.5))
-    log_pile = LogPile(pile_cfg)
-    log_pile.reset()
-
-    # Fix near and far plane of camera to remove some flickering
-    camera_data = application().getCameraData()
-    camera_data.nearClippingPlane = 0.1
-    camera_data.farClippingPlane = 5000
-    application().applyCameraData(camera_data)
-
-    application().getSceneDecorator().setBackgroundColor(agxRender.Color_LightSkyBlue().asVec4f())
-
-
-if __name__ == "__main__":
-    # pylint: disable=import-outside-toplevel
-
-    from agxPythonModules.utils.environment import init_app
-
-    init = init_app(name="__main__", scenes=[(build_scene, "1")], autoStepping=True)

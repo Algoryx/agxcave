@@ -418,8 +418,8 @@ def process_log_info(log_info):
         LOG_CFG_TYPES,
         CompositeGeometryCfg,
         HexagonalLogCfg,
-        OctagonalLogCfg,
         MeshLogCfg,
+        OctagonalLogCfg,
         TestLogCfg,
     )
 
