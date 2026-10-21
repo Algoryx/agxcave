@@ -309,7 +309,7 @@ Hydra's runtime output directory; it does not read an `output_dir` setting.
 To esure that hydra and training outputs gets saved together, we recommend having these lines in your config-files:
 ```yaml
 # Keep Hydra metadata and training outputs in the same run directory.
-# This is the expected directory layout for loading runs with --run-dir.
+# Checkpoints are stored under <run_dir>/train/checkpoints/.
 # Most users should leave these settings unchanged.
 hydra:
   run:
@@ -320,7 +320,7 @@ hydra:
     dir: ${sweep_dir}
     subdir: ${hydra:job.num}
 ```
-This makes it possible to find all relevant settings with the `--run-dir` flag during inference. More details on this can be found in the **Inference** section of this doc.
+For inference, pass the checkpoint’s `pretrained_model` directory directly. Playback does not require the training Hydra configuration or dataset; see **Inference** below.
 
 ### Dataset Image Transforms
 
@@ -470,30 +470,44 @@ uv run python scripts/imitation_learning/serve_lerobot_async.py \
 Then start an AGXCave robot client in another terminal:
 
 ```bash
-uv run scripts/imitation_learning/play_lerobot_async.py \
+uv run python scripts/imitation_learning/play_lerobot_async.py \
+  agxcave/<task-id> \
+  outputs/groot/2026-07-03_12-34-56/train/checkpoints/last/pretrained_model \
   --server-address 127.0.0.1:8080 \
-  --run-dir outputs/groot/2026-07-03_12-34-56 \
   --task-prompt "lift cube" \
-  --policy-device cuda \
+  --device cuda \
   --client-device cpu \
-  --actions-per-chunk 16 \
+  --n-action-steps 16 \
+  --num-episodes 1 \
   --aggregate-fn-name weighted_average \
-  --chunk-size-threshold 0.5 \
-  hydra.run.dir=. \
-  hydra.output_subdir=null
+  --chunk-size-threshold 0.5
 ```
 
 Key async settings:
 
-- `--actions-per-chunk`: number of future actions requested from the policy at
-  once.
+- `--n-action-steps` (alias `--actions-per-chunk`): number of future actions
+  requested per chunk; defaults to 16.
 - `--chunk-size-threshold`: when the queued action count falls below this
   fraction of the chunk size, the client sends a new observation to the server.
 - `--aggregate-fn-name`: how overlapping action chunks are combined.
-- `--policy-device`: device used by the policy server, normally `cuda`.
+- `--device` (alias `--policy-device`): device used by the policy server;
+  defaults to CUDA when available, otherwise CPU.
 - `--client-device`: device used by the robot client, normally `cpu`.
 
-It is not necessesary to specify more setting beyond `--run-dir`. Default values will be used.
+Only the positional task identifier and checkpoint path are required. Like
+synchronous playback, the async script loads policy features from `config.json`
+and validates them against the task environment, without loading a dataset or
+Hydra config. The policy server must be able to access the same checkpoint path,
+including the saved pre/post-processors.
+
+Shared options include `--task-prompt`, `--seed`, `--max-steps`,
+`--num-episodes` (default 10), `--video`, `--headless`, `--render-interval`,
+`--rcs`, and `--log-level`. Video is saved next to `pretrained_model` in `video/`.
+AGX arguments can be passed after `--`.
+
+`--fps` defaults to the task's simulation control rate. Set the server's `--fps`
+to the same rate. The old `--run-dir`, `--checkpoint`, `--model-path`, `--task`,
+and Hydra overrides are replaced by the positional task and checkpoint path.
 
 
 ## Hydra Sweep
