@@ -1,15 +1,16 @@
 from __future__ import annotations
 
-from typing import TYPE_CHECKING
 from abc import ABC, abstractmethod
 from enum import IntEnum
-import numpy as np
+from typing import TYPE_CHECKING, override
 
 import agx
 import agxCollide
 import agxRender
 import agxSDK
+import agxSensor
 import agxTerrain
+import numpy as np
 
 from agxPythonModules.utils.numpy_utils import wrap_vector_as_numpy_array
 from agxPythonModules.agxRender.environment import simulation
@@ -47,6 +48,12 @@ class TerrainBase(ABC):
         source_cfg = cfg.heightfield
         self._height_source = source_cfg.class_type(source_cfg)
 
+        self._initialize_impl()
+        self._add_to_sensor_environment()
+
+    @abstractmethod
+    def _initialize_impl(self): ...
+
     @property
     def geometry(self) -> agxCollide.Geometry:
         return self._geometry
@@ -76,6 +83,10 @@ class TerrainBase(ABC):
         variant: TerrainMaterialVariant,
     ) -> agx.Material: ...
 
+    @abstractmethod
+    def _add_to_sensor_environment(self):
+        """Adds terrain to the `agxSensor.Environment`."""
+
     def close(self) -> None:
         """Release resources that are not automatically garbage collected, e.g. AGX StepEventListeners."""
         pass
@@ -104,19 +115,23 @@ class RigidTerrain(TerrainBase):
     def __init__(self, cfg: RigidTerrainCfg):
         super().__init__(cfg)
 
+    @override
+    def _initialize_impl(self):
         self._height_field = self._create_height_field()
         self._geometry = agxCollide.Geometry(self._height_field)
-        self._geometry.setName(cfg.name)
+        self._geometry.setName(self.cfg.name)
 
         self.sim.add(self._geometry)
         self._set_material()
         self._set_visual()
         self._regenerate()
 
+    @override
     def reset(self) -> None:
         if self.cfg.regenerate_each_episode:
             self._regenerate()
 
+    @override
     def get_material(
         self,
         variant: TerrainMaterialVariant,
@@ -128,6 +143,11 @@ class RigidTerrain(TerrainBase):
         if material is None:
             raise RuntimeError("RigidTerrain geometry has no material.")
         return material
+
+    @override
+    def _add_to_sensor_environment(self):
+        environment = agxSensor.Environment.getOrCreate(simulation())
+        environment.add(self._geometry)
 
     def _create_height_field(self) -> agxCollide.HeightField:
         nx, ny = self.cfg.num_elements_x, self.cfg.num_elements_y
@@ -177,19 +197,21 @@ class DeformableTerrain(TerrainBase):
     def __init__(self, cfg: DeformableTerrainCfg) -> None:
         super().__init__(cfg)
 
+    @override
+    def _initialize_impl(self):
         self.terrain = agxTerrain.Terrain(
-            cfg.num_elements_x,
-            cfg.num_elements_y,
-            cfg.element_size,
-            cfg.max_depth,
+            self.cfg.num_elements_x,
+            self.cfg.num_elements_y,
+            self.cfg.element_size,
+            self.cfg.max_depth,
         )
-        self.terrain.getProperties().setSoilParticleSizeScaling(cfg.soil_particle_size_scaling)
-        self.terrain.setName(cfg.name)
+        self.terrain.getProperties().setSoilParticleSizeScaling(self.cfg.soil_particle_size_scaling)
+        self.terrain.setName(self.cfg.name)
         self.sim.add(self.terrain)
 
         self._height_field = self.terrain.getHeightField()
         self._geometry = self._height_field.getGeometry()
-        self._geometry.setName(cfg.name)
+        self._geometry.setName(self.cfg.name)
 
         self._load_material()
 
@@ -198,7 +220,7 @@ class DeformableTerrain(TerrainBase):
         # Always initialize the terrain so it is valid before the first environment reset.
         heights = self._generate_and_apply()
 
-        if not cfg.regenerate_each_episode:
+        if not self.cfg.regenerate_each_episode:
             self._initial_heights = heights
 
         agxTerrain.TerrainJournalRecorder.addTerrainJournalRecorders(
@@ -278,6 +300,7 @@ class DeformableTerrain(TerrainBase):
         position[:2] = position_xy
         self.terrain.setPosition(position)
 
+    @override
     def reset(self) -> None:
         soil = self.terrain.getSoilSimulationInterface()
         soil.getGranularBodySystem().clearAllParticles()
@@ -290,6 +313,7 @@ class DeformableTerrain(TerrainBase):
 
         self.terrain.triggerForceAvalancheAll()
 
+    @override
     def get_material(
         self,
         variant: TerrainMaterialVariant,
@@ -301,3 +325,8 @@ class DeformableTerrain(TerrainBase):
             raise ValueError(f"Unknown material variant {variant!r}; choose one of {allowed}.") from exc
 
         return self.terrain.getMaterial(material_type)
+
+    @override
+    def _add_to_sensor_environment(self):
+        environment = agxSensor.Environment.getOrCreate(simulation())
+        environment.add(self.terrain)

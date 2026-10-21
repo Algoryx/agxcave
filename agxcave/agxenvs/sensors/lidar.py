@@ -81,10 +81,6 @@ class Lidar(Sensor):
     def environment(self) -> agxSensor.Environment:
         if self._environment is None:
             env = agxSensor.Environment.getOrCreate(simulation())
-            # add terrain to the sensor environment
-            terrains = agxTerrain.Terrain.findAll(simulation())
-            terrain: agxTerrain.Terrain = terrains[0]
-            env.add(terrain)
             self._environment = env
             assert self._environment is not None
         return self._environment

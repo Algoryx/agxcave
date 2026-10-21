@@ -207,7 +207,6 @@ def test_lidar_detects_panda(lidar_scene):
     assert np.any(panda_hits), "Expected hits on Panda above the terrain near the robot's base"
 
 
-@pytest.mark.skip(reason="Broken for now. Add before merging.")
 @pytest.mark.parametrize("lidar_scene", [RigidTerrainLidarSceneCfg()], indirect=True)
 def test_lidar_detects_rigid_terrain(lidar_scene, sim_ctx):
     """A standalone rigid height field must produce lidar returns without manual registration."""
