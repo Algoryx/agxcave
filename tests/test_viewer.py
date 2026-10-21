@@ -113,6 +113,7 @@ def test_viewer_orbit_camera_clamps_pitch_and_zoom():
     calls = []
     viewer._camera_mode = "orbit"
     viewer._orbit_marker_node = object()
+    viewer._last_orbit_submission = None
     viewer._orbit_marker = cast(
         agxCollide.Geometry,
         SimpleNamespace(getPosition=lambda: agx.Vec3(0.0, 0.0, 0.0)),
@@ -145,6 +146,7 @@ def test_joystick_orbit_continues_from_mouse_adjusted_camera():
     calls = []
     viewer._camera_mode = "orbit"
     viewer._orbit_marker_node = object()
+    viewer._last_orbit_submission = None
     viewer._orbit_marker = cast(
         agxCollide.Geometry,
         SimpleNamespace(getPosition=lambda: agx.Vec3(10.0, 0.0, 0.0)),
@@ -173,6 +175,61 @@ def test_joystick_orbit_continues_from_mouse_adjusted_camera():
     assert up.length() == pytest.approx(1.0)
 
 
+def test_joystick_zoom_accumulates_between_renders_and_resyncs_after_mouse_move():
+    """A target-relative eye must not be mistaken for a world-space eye."""
+    viewer = Viewer.__new__(Viewer)
+    viewer._camera_mode = "orbit"
+    viewer._orbit_marker_node = object()
+    viewer._last_orbit_submission = None
+    marker_position = agx.Vec3(10.0, 0.0, 0.0)
+    viewer._orbit_marker = cast(
+        agxCollide.Geometry,
+        SimpleNamespace(getPosition=lambda: marker_position),
+    )
+    camera_state = SimpleNamespace(
+        eye=agx.Vec3(10.0, -3.0, 0.0),
+        center=agx.Vec3(0.0, 0.0, 0.5),
+        up=agx.Vec3(0.0, 0.0, 1.0),
+    )
+    submitted_eyes = []
+
+    def get_camera_data():
+        return SimpleNamespace(
+            eye=agx.Vec3(*camera_state.eye),
+            center=agx.Vec3(*camera_state.center),
+            up=agx.Vec3(*camera_state.up),
+        )
+
+    def apply_camera_data(data):
+        camera_state.eye = agx.Vec3(*data.eye)
+        camera_state.center = agx.Vec3(*data.center)
+        # CameraData reads AGX's look-at matrix, which orthogonalizes up.
+        view_axis = (data.center - data.eye) * (1.0 / (data.center - data.eye).length())
+        projected_up = data.up - view_axis * (data.up * view_axis)
+        camera_state.up = projected_up * (1.0 / projected_up.length())
+        submitted_eyes.append(tuple(data.eye))
+
+    viewer._app = cast(
+        agxOSG.ExampleApplication,
+        SimpleNamespace(getCameraData=get_camera_data, applyCameraData=apply_camera_data),
+    )
+
+    viewer.apply_orbit_camera_delta(yaw_delta=0.0, pitch_delta=0.0, zoom_delta=0.01)
+    viewer.apply_orbit_camera_delta(yaw_delta=0.0, pitch_delta=0.0, zoom_delta=0.01)
+    assert submitted_eyes[0] == pytest.approx((0.0, -3.0 * math.exp(-0.01), 0.5))
+    assert submitted_eyes[1] == pytest.approx((0.0, -3.0 * math.exp(-0.02), 0.5))
+
+    # A rendered AGX frame puts the tracked eye back in world coordinates.
+    camera_state.eye = marker_position + camera_state.eye - camera_state.center
+    viewer.apply_orbit_camera_delta(yaw_delta=0.0, pitch_delta=0.0, zoom_delta=0.01)
+    assert submitted_eyes[2] == pytest.approx((0.0, -3.0 * math.exp(-0.03), 0.5))
+
+    # Mouse movement changes the live world pose; the next joystick update starts there.
+    camera_state.eye = agx.Vec3(8.0, -4.0, 0.0)
+    viewer.apply_orbit_camera_delta(yaw_delta=0.0, pitch_delta=0.0, zoom_delta=0.01)
+    assert submitted_eyes[3] == pytest.approx((-2.0 * math.exp(-0.01), -4.0 * math.exp(-0.01), 0.5))
+
+
 @pytest.mark.parametrize(
     ("yaw_delta", "pitch_delta", "zoom_delta"),
     [(0.01, 0.0, 0.0), (0.0, 0.01, 0.0), (0.0, 0.0, 0.01)],
@@ -182,6 +239,7 @@ def test_joystick_camera_gradually_levels_mouse_roll(yaw_delta: float, pitch_del
     viewer = Viewer.__new__(Viewer)
     viewer._camera_mode = "orbit"
     viewer._orbit_marker_node = object()
+    viewer._last_orbit_submission = None
     viewer._orbit_marker = cast(
         agxCollide.Geometry,
         SimpleNamespace(getPosition=lambda: agx.Vec3(0.0, 0.0, 0.0)),
@@ -226,6 +284,7 @@ def test_joystick_orbit_keeps_the_mouse_manipulator():
     viewer = Viewer.__new__(Viewer)
     viewer._camera_mode = "orbit"
     viewer._orbit_marker_node = object()
+    viewer._last_orbit_submission = None
     viewer._orbit_marker = cast(
         agxCollide.Geometry,
         SimpleNamespace(getPosition=lambda: agx.Vec3(0.0, 0.0, 0.0)),
@@ -297,6 +356,7 @@ def _viewer_with_live_camera(eye: agx.Vec3, up: agx.Vec3 | None = None) -> tuple
     calls = []
     viewer._camera_mode = "orbit"
     viewer._orbit_marker_node = object()
+    viewer._last_orbit_submission = None
     viewer._orbit_marker = cast(
         agxCollide.Geometry,
         SimpleNamespace(getPosition=lambda: agx.Vec3(0.0, 0.0, 0.0)),

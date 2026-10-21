@@ -23,6 +23,7 @@ class Viewer:
         self._root = root()
         self._orbit_marker = None
         self._orbit_marker_node = None
+        self._last_orbit_submission: tuple[agx.Vec3, agx.Vec3, agx.Vec3, agx.Vec3] | None = None
         self._camera_mode = self._resolve_camera_mode()
 
         cam = self._app.getCameraData()
@@ -65,6 +66,7 @@ class Viewer:
 
     def _set_orbit_camera(self) -> None:
         """Configure an interactive orbit camera centered on the configured origin frame."""
+        self._last_orbit_submission = None
         marker = agxCollide.Geometry(agxCollide.Sphere(0.001))
         marker.setEnableCollisions(False)
         if self.cfg.origin_type != "world":
@@ -99,10 +101,20 @@ class Viewer:
         assert self._orbit_marker_node is not None, "Internal error - uninitialized _orbit_marker_node"
         assert self._orbit_marker is not None, "Internal error - uninitialized _orbit_marker"
         camera = self._app.getCameraData()
-        # CameraData.eye is in world coordinates, while a node-tracked
-        # manipulator reports its orbit center relative to the tracked node.
-        orbit_center = self._orbit_marker.getPosition() + camera.center
-        offset = camera.eye - orbit_center
+        last_submission = self._last_orbit_submission
+        if last_submission is not None and all(
+            (actual - submitted).length() <= 1e-6
+            for actual, submitted in zip((camera.eye, camera.center, camera.up), last_submission[:3], strict=True)
+        ):
+            # Before the next render, AGX returns the target-relative eye that
+            # applyCameraData wrote into the camera matrix. Continue from our
+            # previous target-relative offset instead of subtracting the marker again.
+            offset = last_submission[3]
+        else:
+            # After rendering, the eye is in world coordinates relative to
+            # the tracked marker. CameraData.center is the manipulator's local
+            # center, used when submitting the target-relative eye below.
+            offset = camera.eye - self._orbit_marker.getPosition()
         horizontal_distance = math.hypot(offset.x(), offset.y())
         if horizontal_distance > 1e-6 * offset.length():
             heading_x, heading_y = offset.x(), offset.y()
@@ -152,6 +164,15 @@ class Viewer:
         camera.eye = camera.center + rotated_offset
         camera.up = up
         self._app.applyCameraData(camera)
+        # AGX can orthogonalize the submitted up vector in its view matrix.
+        # Compare future reads against the pose AGX actually stored.
+        applied_camera = self._app.getCameraData()
+        self._last_orbit_submission = (
+            agx.Vec3(*applied_camera.eye),
+            agx.Vec3(*applied_camera.center),
+            agx.Vec3(*applied_camera.up),
+            agx.Vec3(*rotated_offset),
+        )
 
     def _get_origin_frame(self):
         if self.cfg.origin_type == "body":
@@ -169,5 +190,6 @@ class Viewer:
         raise ValueError(f"Unknown origin_type {self.cfg.origin_type}")
 
     def close(self) -> None:
+        self._last_orbit_submission = None
         self._orbit_marker = None
         self._orbit_marker_node = None
