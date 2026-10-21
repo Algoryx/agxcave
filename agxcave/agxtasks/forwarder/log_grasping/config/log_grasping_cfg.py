@@ -9,8 +9,8 @@ from agxcave.agxenvs.assets.KomatsuForwarder.forwarder_895_cfg import (
     FORWARDER_TIRE_TERRAIN_CFG,
     KOMATSU_FORWARDER_CFG,
 )
-from agxcave.agxenvs.assets.wood_logs.log_pile_cfg import LogPileCfg, WoodLogCfg, LOG_LOG_CM_PARAMS
-from agxcave.agxenvs.assets.wood_logs.wood_log import MultiSquareLog
+from agxcave.agxenvs.assets.wood_logs.log_pile_cfg import LogPileCfg, LOG_LOG_CM_PARAMS
+from agxcave.agxenvs.assets.wood_logs.wood_log_cfg import MultiSquareLogCfg
 from agxcave.agxenvs.managers import (
     RewardTermCfg,
     ObservationTermCfg,
@@ -57,7 +57,7 @@ class LogGraspingSceneCfg(InteractiveSceneCfg):
         position=(-1, -6, 0),
         sigma_pos=0.1,
         sigma_rot=np.deg2rad(0),
-        wood_log_cfg=WoodLogCfg(class_type=MultiSquareLog, diameter=0.4, length=5.5),
+        wood_log_cfg=MultiSquareLogCfg(diameter=0.4, length=5.5),
     )
     log_log_cm = ContactMaterialCfg(
         entity1=AssetMaterialRef(asset_name="log_pile", material_name="LogMaterial"),

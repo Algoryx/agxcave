@@ -247,7 +247,7 @@ class LogPile(RigidBodyCollection):
         for log in self:
             log.body.setPosition(log.body.getPosition() + agx.Vec3(*delta_position))
 
-    def rotate(self, yaw=0):
+    def rotate(self, yaw: float = 0.0):
         # Construct rotation matrix
         rotation_matrix = agx.Quat(agx.EulerAngles(0, 0, yaw, agx.EulerConvention.XYZs))
 
@@ -419,12 +419,13 @@ def load_pile_info(filename):
     return pile_info_dict, log_class_and_kwargs_list
 
 
+# TODO: Remove this
 def build_scene():
     # pylint: disable=import-outside-toplevel
 
     from agxPythonModules.utils.environment import application
-    from agxcave.agxenvs.assets.wood_logs.wood_log import SquareLog
-    from agxcave.agxenvs.assets.wood_logs.log_pile_cfg import LogPileCfg, WoodLogCfg
+    from agxcave.agxenvs.assets.wood_logs.wood_log_cfg import SquareLogCfg
+    from agxcave.agxenvs.assets.wood_logs.log_pile_cfg import LogPileCfg
 
     from agxcave.agxenvs.assets.KomatsuForwarder.forwarder_895 import Forwarder895
     from agxcave.agxenvs.assets.KomatsuForwarder.forwarder_895_cfg import KOMATSU_FORWARDER_CFG
@@ -434,7 +435,7 @@ def build_scene():
     vehicle.reset()
 
     # Read and set up pile of logs
-    pile_cfg = LogPileCfg(num_logs=5, wood_log_cfg=WoodLogCfg(class_type=SquareLog, diameter=0.4, length=5.5))
+    pile_cfg = LogPileCfg(num_logs=5, wood_log_cfg=SquareLogCfg(diameter=0.4, length=5.5))
     log_pile = LogPile(pile_cfg)
     log_pile.reset()
 

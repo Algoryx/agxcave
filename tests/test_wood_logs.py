@@ -5,6 +5,7 @@ import json
 import math
 import random
 import struct
+from dataclasses import fields
 
 import agx
 import numpy as np
@@ -12,7 +13,20 @@ import pytest
 
 from agxcave.agxenvs.assets.wood_logs import HexagonalLog, OctagonalLog
 from agxcave.agxenvs.assets.wood_logs.log_pile import LogPile, SingleLogPile, load_pile_info
-from agxcave.agxenvs.assets.wood_logs.log_pile_cfg import LogPileCfg, WoodLogCfg
+from agxcave.agxenvs.assets.wood_logs.log_pile_cfg import LogPileCfg
+from agxcave.agxenvs.assets.wood_logs.wood_log_cfg import (
+    LOG_CFG_TYPES,
+    CompositeLogCfg,
+    CylinderLogCfg,
+    HexagonalLogCfg,
+    MeshLogCfg,
+    MultiSkewLogCfg,
+    MultiSquareLogCfg,
+    OctagonalLogCfg,
+    SquareLogCfg,
+    TestLogCfg as RandomDiameterLogCfg,
+    WoodLogCfg,
+)
 from agxcave.agxenvs.assets.wood_logs.wood_log import (
     LOG_TYPES,
     LOG_TYPES_INV,
@@ -32,6 +46,10 @@ from agxcave.agxenvs.assets.wood_logs.wood_log import (
 @pytest.fixture(params=[HexagonalLog, OctagonalLog], ids=["hexagonal", "octagonal"])
 def log_type(request):
     return request.param
+
+
+def _composite_cfg_type(log_class) -> type[CompositeLogCfg]:
+    return HexagonalLogCfg if log_class is HexagonalLog else OctagonalLogCfg
 
 
 @pytest.fixture(autouse=True)
@@ -81,8 +99,7 @@ def _geometry_snapshot(log):
 
 @pytest.mark.parametrize("num_segments", [1, 4, 8])
 def test_straight_log_geometry(application, log_type, num_segments):
-    cfg = WoodLogCfg(
-        class_type=log_type,
+    cfg = _composite_cfg_type(log_type)(
         length=4.0,
         diameter=0.6,
         num_segments=num_segments,
@@ -116,7 +133,7 @@ def test_bent_segments_follow_centerline(application, log_type, monkeypatch):
     # independently with trigonometry, including every cross-section box.
     bends = iter([(0.0, math.pi / 6), (0.0, -math.pi / 12)])
     monkeypatch.setattr(np.random, "normal", lambda loc, scale, size: np.array(next(bends)))
-    log = log_type(WoodLogCfg(class_type=log_type, length=4.0, num_segments=2, taper_ratio=1.0))
+    log = log_type(_composite_cfg_type(log_type)(length=4.0, num_segments=2, taper_ratio=1.0))
     count = _shapes_per_segment(log_type)
     shapes = _shapes(log)
     endpoint = np.array([-2.0, 0.0, 0.0])
@@ -138,8 +155,7 @@ def test_bent_segments_follow_centerline(application, log_type, monkeypatch):
 
 @pytest.mark.parametrize("taper_ratio", [1.0, 0.8])
 def test_segment_diameters_follow_taper(application, log_type, taper_ratio):
-    cfg = WoodLogCfg(
-        class_type=log_type,
+    cfg = _composite_cfg_type(log_type)(
         diameter=0.6,
         length=4.0,
         num_segments=4,
@@ -161,7 +177,7 @@ def test_segment_diameters_follow_taper(application, log_type, taper_ratio):
 @pytest.mark.parametrize("bend_angle_sigma", [0.0, 0.1])
 def test_endpoints_follow_body_pose(application, log_type, bend_angle_sigma):
     np.random.seed(42)
-    log = log_type(WoodLogCfg(class_type=log_type, bend_angle_sigma=bend_angle_sigma))
+    log = log_type(_composite_cfg_type(log_type)(bend_angle_sigma=bend_angle_sigma))
     original = [tuple(point) for point in log.get_endpoints()]
     # A 90 degree Z rotation followed by a translation has a simple independent oracle.
     log.body.setRotation(agx.Quat(math.pi / 2, agx.Vec3.Z_AXIS()))
@@ -182,13 +198,13 @@ def test_endpoints_follow_body_pose(application, log_type, bend_angle_sigma):
     ],
 )
 def test_invalid_composite_log_configuration(log_type, field, value):
-    cfg = WoodLogCfg(class_type=log_type, **{field: value})
+    cfg = _composite_cfg_type(log_type)(**{field: value})
     with pytest.raises(ValueError, match=field):
         log_type(cfg)
 
 
 def test_log_geometry_is_reproducible_with_seed(application, log_type):
-    cfg = WoodLogCfg(class_type=log_type, bend_angle_sigma=0.1)
+    cfg = _composite_cfg_type(log_type)(bend_angle_sigma=0.1)
     np.random.seed(17)
     first = log_type(cfg.copy())
     np.random.seed(17)
@@ -212,7 +228,7 @@ def test_log_pile_constructs_segmented_logs(application, log_type):
     pile = LogPile(
         LogPileCfg(
             num_logs=3,
-            wood_log_cfg=WoodLogCfg(class_type=log_type, num_segments=2, bend_angle_sigma=0.0),
+            wood_log_cfg=_composite_cfg_type(log_type)(num_segments=2, bend_angle_sigma=0.0),
         )
     )
     assert len(pile.logs) == 3
@@ -225,7 +241,7 @@ def test_log_pile_constructs_segmented_logs(application, log_type):
 
 def test_save_load_preserves_log_type_dimensions_and_pose(application, log_type, tmp_path):
     pile = SingleLogPile(
-        cfg=LogPileCfg(wood_log_cfg=WoodLogCfg(class_type=log_type, length=3.0, diameter=0.3), num_logs=1)
+        cfg=LogPileCfg(wood_log_cfg=_composite_cfg_type(log_type)(length=3.0, diameter=0.3), num_logs=1)
     )
     original = pile.logs[0]
     original.body.setPosition(agx.Vec3(1.0, 2.0, 3.0))
@@ -243,11 +259,12 @@ def test_save_load_preserves_log_type_dimensions_and_pose(application, log_type,
 
 
 def test_save_load_preserves_composite_configuration(application, log_type, tmp_path):
-    cfg = WoodLogCfg(class_type=log_type, num_segments=3, bend_angle_sigma=0.1, taper_ratio=0.8)
+    cfg = _composite_cfg_type(log_type)(num_segments=3, bend_angle_sigma=0.1, taper_ratio=0.8)
     pile = SingleLogPile(cfg=LogPileCfg(wood_log_cfg=cfg, num_logs=1))
     path = tmp_path / "composite.bin"
     pile.save(path)
     restored = LogPile.from_file(path).logs[0]
+    assert isinstance(restored.cfg, CompositeLogCfg)
     assert (restored.cfg.num_segments, restored.cfg.bend_angle_sigma, restored.cfg.taper_ratio) == (
         cfg.num_segments,
         cfg.bend_angle_sigma,
@@ -259,7 +276,7 @@ def test_save_load_preserves_composite_configuration(application, log_type, tmp_
 def test_save_load_preserves_sampled_geometry(application, log_type, tmp_path, monkeypatch):
     # Default configuration isolates lost random bends from lost configuration.
     np.random.seed(42)
-    pile = SingleLogPile(cfg=LogPileCfg(wood_log_cfg=WoodLogCfg(class_type=log_type), num_logs=1))
+    pile = SingleLogPile(cfg=LogPileCfg(wood_log_cfg=_composite_cfg_type(log_type)(), num_logs=1))
     original = _geometry_snapshot(pile.logs[0])
     path = tmp_path / "bent.bin"
     pile.save(path)
@@ -276,7 +293,7 @@ def test_save_load_preserves_sampled_geometry(application, log_type, tmp_path, m
 
 @pytest.mark.parametrize("segment_bends", [(), ((0.0, 0.0),), ((0.0,), (0.0,)), ((0.0, 0.0), (float("nan"), 0.0))])
 def test_invalid_saved_segment_bends(log_type, segment_bends):
-    cfg = WoodLogCfg(class_type=log_type, num_segments=2, segment_bends=segment_bends)
+    cfg = _composite_cfg_type(log_type)(num_segments=2, segment_bends=segment_bends)
     with pytest.raises(ValueError, match="segment_bends"):
         log_type(cfg)
 
@@ -286,8 +303,7 @@ def test_explicit_segment_bends_override_sampling(application, log_type, monkeyp
         pytest.fail("Explicit segment bends must not sample random angles.")
 
     monkeypatch.setattr(np.random, "normal", reject_resampling)
-    cfg = WoodLogCfg(
-        class_type=log_type,
+    cfg = _composite_cfg_type(log_type)(
         length=2.0,
         num_segments=1,
         segment_bends=((0.0, math.pi / 2),),
@@ -302,8 +318,8 @@ def test_explicit_segment_bends_override_sampling(application, log_type, monkeyp
 def test_save_load_preserves_mixed_pile_after_shuffle(application, tmp_path, monkeypatch):
     # Force a nonidentity shuffle so positional zips cannot silently pass.
     monkeypatch.setattr(random, "shuffle", lambda logs: logs.reverse())
-    hex_cfg = WoodLogCfg(class_type=HexagonalLog, length=2.0, num_segments=2, taper_ratio=0.9)
-    oct_cfg = WoodLogCfg(class_type=OctagonalLog, length=3.0, num_segments=3, taper_ratio=0.8)
+    hex_cfg = HexagonalLogCfg(length=2.0, num_segments=2, taper_ratio=0.9)
+    oct_cfg = OctagonalLogCfg(length=3.0, num_segments=3, taper_ratio=0.8)
     pile = LogPile(LogPileCfg(wood_log_cfg=hex_cfg, num_logs=2, rigid_bodies={"hex": hex_cfg, "oct": oct_cfg}))
     for index, log in enumerate(pile):
         log.body.setPosition(agx.Vec3(index + 1.0, 2.0, 3.0))
@@ -347,7 +363,8 @@ def test_load_legacy_fixed_record_file(application, tmp_path, legacy_log_type):
     assert loaded.diameter == 0.25
     assert tuple(loaded.body.getPosition()) == pytest.approx((1.0, 2.0, 3.0))
     if legacy_log_type is not SquareLog:
-        defaults = WoodLogCfg()
+        assert isinstance(loaded.cfg, CompositeLogCfg)
+        defaults = CompositeLogCfg()
         assert loaded.cfg.num_segments == defaults.num_segments
         assert loaded.cfg.bend_angle_sigma == defaults.bend_angle_sigma
         assert loaded.cfg.taper_ratio == defaults.taper_ratio
@@ -377,9 +394,7 @@ def test_rejects_unsupported_or_truncated_pile_file(tmp_path, contents, message)
 
 def test_from_properties_restores_segmented_log(application, log_type, monkeypatch):
     original = log_type(
-        WoodLogCfg(
-            class_type=log_type, length=3.1, diameter=0.7, num_segments=3, taper_ratio=0.8, color=(0.1, 0.3, 0.6)
-        )
+        _composite_cfg_type(log_type)(length=3.1, diameter=0.7, num_segments=3, taper_ratio=0.8, color=(0.1, 0.3, 0.6))
     )
     original.set_pose(agx.AffineMatrix4x4(agx.Quat(0.7, agx.Vec3.Y_AXIS()), agx.Vec3(1, 2, 3)))
     # Exercise dictionaries decoded from JSON as well as preserving caller-owned data.
@@ -393,6 +408,7 @@ def test_from_properties_restores_segmented_log(application, log_type, monkeypat
     for factory in (Log, log_type):
         restored = factory.from_properties(properties)
         assert type(restored) is log_type
+        assert type(restored.cfg) is _composite_cfg_type(log_type)
         assert restored.body is not original.body
         assert json.loads(json.dumps(restored.get_properties())) == before
         np.testing.assert_allclose(_geometry_snapshot(restored), _geometry_snapshot(original), atol=1e-12)
@@ -405,21 +421,24 @@ def test_from_properties_restores_segmented_log(application, log_type, monkeypat
 
 
 def test_from_properties_rejects_mismatched_subclass(application):
-    properties = HexagonalLog(WoodLogCfg(class_type=HexagonalLog)).get_properties()
+    properties = HexagonalLog(HexagonalLogCfg()).get_properties()
     with pytest.raises(ValueError, match="HexagonalLog.*OctagonalLog"):
         OctagonalLog.from_properties(properties)
 
 
 @pytest.mark.parametrize("simple_log_type", [CylinderLog, SquareLog, MultiSquareLog, MultiSkewLog, RandomDiameterLog])
 def test_from_properties_restores_other_log_types(application, simple_log_type, tmp_path):
-    cfg = WoodLogCfg(class_type=simple_log_type, diameter=0.7, length=2.3, color=(0.6, 0.2, 0.1), skew=1.3)
-    if simple_log_type is MultiSquareLog:
+    cfg = LOG_CFG_TYPES[simple_log_type](diameter=0.7, length=2.3, color=(0.6, 0.2, 0.1))
+    if isinstance(cfg, MultiSquareLogCfg):
         cfg.num_boxes = 5
+    if isinstance(cfg, MultiSkewLogCfg):
+        cfg.skew = 1.3
     original = simple_log_type(cfg)
     original.set_pose(agx.AffineMatrix4x4(agx.Quat(0.4, agx.Vec3.Z_AXIS()), agx.Vec3(1, 2, 3)))
     properties = original.get_properties()
     restored = Log.from_properties(properties)
     assert type(restored) is simple_log_type
+    assert type(restored.cfg) is LOG_CFG_TYPES[simple_log_type]
     assert restored.get_properties() == properties
     if simple_log_type is CylinderLog:
         first, second = _shapes(original)[0].asCylinder(), _shapes(restored)[0].asCylinder()
@@ -438,10 +457,11 @@ def test_from_properties_restores_other_log_types(application, simple_log_type, 
 def test_from_properties_restores_mesh_source_and_geometry(application, tmp_path):
     mesh_file = tmp_path / "tetrahedron.obj"
     mesh_file.write_text("v 0 0 0\nv 1 0 0\nv 0 1 0\nv 0 0 1\nf 1 3 2\nf 1 2 4\nf 1 4 3\nf 2 3 4\n")
-    original = MeshLog(WoodLogCfg(class_type=MeshLog, mesh_file=str(mesh_file), diameter=0.4, length=2.0))
+    original = MeshLog(MeshLogCfg(mesh_file=str(mesh_file), diameter=0.4, length=2.0))
     properties = original.get_properties()
     restored = Log.from_properties(properties)
     assert type(restored) is MeshLog
+    assert type(restored.cfg) is MeshLogCfg
     assert restored.get_properties() == properties
     original_mesh = _shapes(original)[0].asTrimesh()
     restored_mesh = _shapes(restored)[0].asTrimesh()
@@ -453,7 +473,7 @@ def test_from_properties_restores_mesh_source_and_geometry(application, tmp_path
 
 
 def test_set_pose_updates_world_pose_and_preserves_geometry(application, log_type):
-    log = log_type(WoodLogCfg(class_type=log_type))
+    log = log_type(_composite_cfg_type(log_type)())
     geometry = _geometry_snapshot(log)
     properties = log.get_properties()
     endpoints = [tuple(p) for p in log.get_endpoints()]
@@ -475,8 +495,8 @@ def test_set_pose_updates_world_pose_and_preserves_geometry(application, log_typ
 def test_explicit_log_configs_preserve_types_names_and_order(application, monkeypatch):
     monkeypatch.setattr(random, "shuffle", lambda logs: logs.reverse())
     configs = [
-        WoodLogCfg(name="hex", class_type=HexagonalLog, length=2.0, num_segments=2),
-        WoodLogCfg(class_type=OctagonalLog, length=3.0, num_segments=3),
+        HexagonalLogCfg(name="hex", length=2.0, num_segments=2),
+        OctagonalLogCfg(length=3.0, num_segments=3),
     ]
     pile = LogPile(LogPileCfg(logs=configs))
     assert len(pile) == 2
@@ -498,11 +518,10 @@ def test_explicit_poses_use_pile_frame_and_preserve_identity_pose(application):
             sigma_pos=10.0,
             sigma_rot=1.0,
             logs=[
-                WoodLogCfg(
-                    class_type=HexagonalLog,
+                HexagonalLogCfg(
                     pose=(agx.Quat(math.pi / 2, agx.Vec3.X_AXIS()), agx.Vec3(1, 2, 3)),
                 ),
-                WoodLogCfg(class_type=OctagonalLog, pose=(agx.Quat(), agx.Vec3())),
+                OctagonalLogCfg(pose=(agx.Quat(), agx.Vec3())),
             ],
         )
     )
@@ -523,8 +542,8 @@ def test_reset_reapplies_fixed_poses_and_resamples_only_generated_logs(applicati
             sigma_pos=1.0,
             sigma_rot=0.5,
             logs=[
-                WoodLogCfg(class_type=HexagonalLog, pose=(agx.Quat(), agx.Vec3(1, 2, 10))),
-                WoodLogCfg(class_type=OctagonalLog, diameter=0.4),
+                HexagonalLogCfg(pose=(agx.Quat(), agx.Vec3(1, 2, 10))),
+                OctagonalLogCfg(diameter=0.4),
             ],
         )
     )
@@ -551,8 +570,7 @@ def test_fixed_poses_follow_pile_translation_and_rotation_on_reset(application):
             position=(1.0, 2.0, 0.0),
             yaw=0.0,
             logs=[
-                WoodLogCfg(
-                    class_type=HexagonalLog,
+                HexagonalLogCfg(
                     pose=(agx.Quat(0.4, agx.Vec3.X_AXIS()), agx.Vec3(1, 0, 0)),
                 )
             ],
@@ -568,12 +586,12 @@ def test_fixed_poses_follow_pile_translation_and_rotation_on_reset(application):
 
 
 def test_template_mode_retains_default_count(application):
-    pile = LogPile(LogPileCfg(wood_log_cfg=WoodLogCfg(class_type=HexagonalLog)))
+    pile = LogPile(LogPileCfg(wood_log_cfg=HexagonalLogCfg()))
     assert len(pile) == 3
 
 
 def test_log_config_with_agx_pose_can_be_copied_without_aliasing():
-    cfg = LogPileCfg(logs=[WoodLogCfg(class_type=HexagonalLog, pose=(agx.Quat(), agx.Vec3(1, 2, 3)))])
+    cfg = LogPileCfg(logs=[HexagonalLogCfg(pose=(agx.Quat(), agx.Vec3(1, 2, 3)))])
     copied = cfg.copy()
     assert cfg.logs is not None and copied.logs is not None
     original_pose, copied_pose = cfg.logs[0].pose, copied.logs[0].pose
@@ -621,8 +639,8 @@ def test_loaded_and_copied_piles_keep_saved_poses_on_reset(application, tmp_path
             position=(3.0, 4.0, 5.0),
             yaw=0.3,
             logs=[
-                WoodLogCfg(class_type=HexagonalLog, pose=(agx.Quat(), agx.Vec3(1, 2, 3))),
-                WoodLogCfg(class_type=OctagonalLog),
+                HexagonalLogCfg(pose=(agx.Quat(), agx.Vec3(1, 2, 3))),
+                OctagonalLogCfg(),
             ],
         )
     )
@@ -658,6 +676,7 @@ def test_log_cfg_from_properties_needs_no_active_simulation(monkeypatch):
     cfg = WoodLogCfg.from_properties(properties)
 
     assert cfg.class_type is HexagonalLog
+    assert type(cfg) is HexagonalLogCfg
     assert (cfg.length, cfg.diameter) == (3.0, 0.5)
     assert cfg.color == (0.1, 0.2, 0.3)
     assert (cfg.num_segments, cfg.bend_angle_sigma, cfg.taper_ratio) == (2, 0.1, 0.9)
@@ -673,7 +692,7 @@ def test_log_cfg_from_properties_needs_no_active_simulation(monkeypatch):
 
 
 def test_log_cfg_from_properties_recreates_log_in_scene(application, log_type, monkeypatch):
-    original = log_type(WoodLogCfg(class_type=log_type, num_segments=3, taper_ratio=0.8))
+    original = log_type(_composite_cfg_type(log_type)(num_segments=3, taper_ratio=0.8))
     pose = agx.AffineMatrix4x4(agx.Quat(0.4, agx.Vec3.X_AXIS()), agx.Vec3(2, 3, 4))
     original.set_pose(pose)
     properties = original.get_properties()
@@ -706,7 +725,7 @@ def test_log_cfg_from_properties_converts_world_pose_to_pile_frame(application, 
         local_rotation * frame_rotation,
         frame_position + frame_rotation * local_position,
     )
-    original = OctagonalLog(WoodLogCfg(class_type=OctagonalLog))
+    original = OctagonalLog(OctagonalLogCfg())
     original.set_pose(world_pose)
     cfg = WoodLogCfg.from_properties(original.get_properties(), pile_frame=(frame_rotation, frame_position))
 
@@ -719,7 +738,7 @@ def test_log_cfg_from_properties_converts_world_pose_to_pile_frame(application, 
 
 
 def test_log_cfg_from_properties_can_use_generated_placement(application, log_type):
-    original = log_type(WoodLogCfg(class_type=log_type))
+    original = log_type(_composite_cfg_type(log_type)())
     original.body.setPosition(agx.Vec3(100, 100, 100))
     cfg = WoodLogCfg.from_properties(original.get_properties(), restore_pose=False)
     assert cfg.pose is None
@@ -729,7 +748,7 @@ def test_log_cfg_from_properties_can_use_generated_placement(application, log_ty
 
 
 def test_initial_log_properties_refresh_after_reset_and_survive_movement(application, log_type):
-    pile = LogPile(LogPileCfg(wood_log_cfg=WoodLogCfg(class_type=log_type), num_logs=3, sigma_pos=1.0, sigma_rot=0.5))
+    pile = LogPile(LogPileCfg(wood_log_cfg=_composite_cfg_type(log_type)(), num_logs=3, sigma_pos=1.0, sigma_rot=0.5))
     initial = [log.get_properties() for log in pile]
     assert pile.initial_log_properties == initial
 
@@ -750,7 +769,7 @@ def test_initial_log_properties_refresh_after_reset_and_survive_movement(applica
 
 
 def test_initial_log_properties_return_independent_nested_copies(application):
-    pile = LogPile(LogPileCfg(wood_log_cfg=WoodLogCfg(class_type=HexagonalLog, color=[0.1, 0.2, 0.3]), num_logs=2))
+    pile = LogPile(LogPileCfg(wood_log_cfg=HexagonalLogCfg(color=(0.1, 0.2, 0.3)), num_logs=2))
     initial = pile.initial_log_properties
     edited = pile.initial_log_properties
     edited[0]["color"][0] = 0.9
@@ -761,7 +780,7 @@ def test_initial_log_properties_return_independent_nested_copies(application):
     assert [log.get_properties() for log in pile] == initial
 
     # The snapshot must also be independent of mutable state owned by live logs.
-    pile.logs[0].cfg.color[0] = 0.8
+    pile.logs[0].cfg.color = (0.8, 0.2, 0.3)
     assert pile.initial_log_properties == initial
 
 
@@ -773,8 +792,8 @@ def test_initial_randomized_pile_can_be_recreated_from_snapshot(application):
             sigma_pos=0.2,
             sigma_rot=0.4,
             logs=[
-                WoodLogCfg(class_type=HexagonalLog, length=2.0, num_segments=2, taper_ratio=0.8),
-                WoodLogCfg(class_type=OctagonalLog, length=3.0, num_segments=3, taper_ratio=0.9),
+                HexagonalLogCfg(length=2.0, num_segments=2, taper_ratio=0.8),
+                OctagonalLogCfg(length=3.0, num_segments=3, taper_ratio=0.9),
             ],
         )
     )
@@ -803,7 +822,7 @@ def test_initial_randomized_pile_can_be_recreated_from_snapshot(application):
 
 
 def test_initial_log_properties_of_loaded_and_copied_piles_match_restored_state(application, tmp_path):
-    source = HexagonalLog(WoodLogCfg(class_type=HexagonalLog))
+    source = HexagonalLog(HexagonalLogCfg())
     source.set_pose(agx.AffineMatrix4x4(agx.Quat(0.37, agx.Vec3.X_AXIS()), agx.Vec3(1, 2, 3)))
     copied = LogPile.from_list([source])
     path = tmp_path / "snapshot.bin"
@@ -818,3 +837,71 @@ def test_initial_log_properties_of_loaded_and_copied_piles_match_restored_state(
         pile.reset()
         assert pile.initial_log_properties == [log.get_properties() for log in pile]
         assert agx.equivalent(pile.logs[0].body.getTransform(), translated_pose, 1e-12)
+
+
+@pytest.mark.parametrize(
+    ("cfg_type", "log_class"),
+    [
+        (CylinderLogCfg, CylinderLog),
+        (SquareLogCfg, SquareLog),
+        (MultiSquareLogCfg, MultiSquareLog),
+        (MultiSkewLogCfg, MultiSkewLog),
+        (HexagonalLogCfg, HexagonalLog),
+        (OctagonalLogCfg, OctagonalLog),
+        (MeshLogCfg, MeshLog),
+        (RandomDiameterLogCfg, RandomDiameterLog),
+    ],
+)
+def test_log_config_selects_its_asset_class(cfg_type, log_class):
+    cfg = cfg_type()
+    assert cfg.class_type is log_class
+    assert LOG_CFG_TYPES[log_class] is cfg_type
+    assert type(cfg.copy()) is cfg_type
+
+
+@pytest.mark.parametrize(
+    ("cfg_type", "specific_fields"),
+    [
+        (CylinderLogCfg, set()),
+        (SquareLogCfg, set()),
+        (MultiSquareLogCfg, {"num_boxes"}),
+        (MultiSkewLogCfg, {"num_boxes", "skew"}),
+        (CompositeLogCfg, {"num_segments", "bend_angle_sigma", "taper_ratio", "segment_bends"}),
+        (HexagonalLogCfg, {"num_segments", "bend_angle_sigma", "taper_ratio", "segment_bends"}),
+        (OctagonalLogCfg, {"num_segments", "bend_angle_sigma", "taper_ratio", "segment_bends"}),
+        (MeshLogCfg, {"log_mesh", "mesh_file"}),
+        (RandomDiameterLogCfg, {"sigma"}),
+    ],
+)
+def test_log_configs_expose_only_relevant_settings(cfg_type, specific_fields):
+    common = {field.name for field in fields(WoodLogCfg)}
+    actual = {field.name for field in fields(cfg_type)}
+    assert actual - common == specific_fields
+
+
+@pytest.mark.parametrize(
+    ("cfg_type", "parameters"),
+    [
+        (CylinderLogCfg, {"num_segments": 2}),
+        (SquareLogCfg, {"mesh_file": "log.obj"}),
+        (HexagonalLogCfg, {"skew": 1.3}),
+        (MeshLogCfg, {"bend_angle_sigma": 0.1}),
+    ],
+)
+def test_log_configs_reject_unrelated_constructor_settings(cfg_type, parameters):
+    with pytest.raises(TypeError):
+        cfg_type(**parameters)
+
+
+@pytest.mark.parametrize(
+    "cfg",
+    [MultiSquareLogCfg(num_boxes=0), MultiSkewLogCfg(num_boxes=3), MultiSkewLogCfg(num_boxes=0)],
+)
+def test_multi_box_configs_reject_unsupported_box_counts(cfg):
+    with pytest.raises(ValueError, match="num_boxes"):
+        cfg.validate()
+
+
+def test_config_from_properties_rejects_mismatched_concrete_config():
+    with pytest.raises(ValueError, match="HexagonalLogCfg.*OctagonalLogCfg"):
+        OctagonalLogCfg.from_properties({"log_type_int": LOG_TYPES[HexagonalLog]})
