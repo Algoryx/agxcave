@@ -3,18 +3,18 @@ import json
 import logging
 import time
 from pathlib import Path
-from typing import Any, cast
+from typing import TYPE_CHECKING, Any, cast
 
 import numpy as np
 import torch
-from lerobot.policies.factory import get_policy_class, make_pre_post_processors
-from lerobot.policies.utils import build_inference_frame
 
 from agxcave.agxenvs import ManagerBasedEnv
-from agxcave.agxrl.lerobot.dataset_utils import create_env, get_features_from_env, prepare_obs_for_lerobot
 
 from ..argparse_helper import add_rcs_arg, build_agx_args
 from .play_common_cli import add_common_options
+
+if TYPE_CHECKING:
+    from lerobot.configs import PolicyFeature
 
 log = logging.getLogger("agxcave.play.lerobot")
 
@@ -120,6 +120,9 @@ class _CheckpointPlaybackEnvironment:
         capture_video: bool,
         video_path: str | None,
     ) -> None:
+        from agxcave.agxrl.lerobot.dataset_utils import prepare_obs_for_lerobot
+
+        self._prepare_obs_for_lerobot = prepare_obs_for_lerobot
         self.task = task
         self.policy_features = policy_features
         self.input_features = input_features
@@ -142,6 +145,8 @@ class _CheckpointPlaybackEnvironment:
         self._video_capture = None
 
     def connect(self) -> None:
+        from agxcave.agxrl.lerobot.dataset_utils import create_env, get_features_from_env
+
         self._env = create_env(
             self.task,
             "policy",
@@ -193,7 +198,7 @@ class _CheckpointPlaybackEnvironment:
     def get_observation(self) -> dict[str, Any]:
         if self.obs is None:
             raise RuntimeError("Task environment has not produced an observation.")
-        return prepare_obs_for_lerobot(self.obs, self.features)
+        return self._prepare_obs_for_lerobot(self.obs, self.features)
 
     def send_action(self, action: torch.Tensor | np.ndarray) -> None:
         if self._env is None:
@@ -232,6 +237,10 @@ def _run_play(args: argparse.Namespace) -> None:
     pretrained_path = _resolve_playback_pretrained_path(args.path)
     log.info("Loading policy from: %s", pretrained_path)
 
+    # Keep LeRobot's policy and processor dependencies out of other CLI backends.
+    from lerobot.policies.factory import get_policy_class, make_pre_post_processors
+    from lerobot.policies.utils import build_inference_frame
+
     task = args.task
 
     # LeRobot needs a policy class to deserialize config.json. The small config file
@@ -254,12 +263,15 @@ def _run_play(args: argparse.Namespace) -> None:
     )
 
     video_path = _video_path(pretrained_path, args.task_prompt) if args.video else None
-    policy_features = {**policy.config.input_features, **policy.config.output_features}
+    # Saved checkpoints supply the feature dictionaries required for playback.
+    input_features = cast("dict[str, PolicyFeature]", policy.config.input_features)
+    output_features = cast("dict[str, PolicyFeature]", policy.config.output_features)
+    policy_features = {**input_features, **output_features}
     robot = _CheckpointPlaybackEnvironment(
         task=task,
         policy_features=policy_features,
-        input_features=list(policy.config.input_features),
-        output_features=list(policy.config.output_features),
+        input_features=list(input_features),
+        output_features=list(output_features),
         seed=args.seed,
         max_steps=args.max_steps,
         agx_args=build_agx_args(args.agx_args, rcs=args.rcs),
