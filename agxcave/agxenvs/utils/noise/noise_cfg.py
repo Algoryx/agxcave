@@ -5,7 +5,7 @@ from __future__ import annotations
 
 import torch
 from collections.abc import Callable
-from typing import Literal
+from typing import Literal, cast
 
 from agxcave.agxenvs.utils.configclass import ConfigBase, MISSING, configclass
 
@@ -26,11 +26,19 @@ class NoiseCfg(ConfigBase):
     """The operation to apply the noise on the data. Defaults to "add"."""
 
 
+NoiseFunc = Callable[[torch.Tensor, NoiseCfg], torch.Tensor]
+"""Signature of :attr:`NoiseCfg.func`.
+
+Each noise function takes its own config subclass, so the subclasses below cast it to this signature.
+This holds because ``func`` is only called as ``cfg.func(data, cfg)`` with the config it belongs to.
+"""
+
+
 @configclass
 class ConstantNoiseCfg(NoiseCfg):
     """Configuration for an additive constant noise term."""
 
-    func: Callable[[torch.Tensor, NoiseCfg], torch.Tensor] = noise_model.constant_noise
+    func: NoiseFunc = cast(NoiseFunc, noise_model.constant_noise)
 
     bias: torch.Tensor | float = 0.0
     """The bias to add. Defaults to 0.0."""
@@ -40,7 +48,7 @@ class ConstantNoiseCfg(NoiseCfg):
 class UniformNoiseCfg(NoiseCfg):
     """Configuration for a additive uniform noise term."""
 
-    func: Callable[[torch.Tensor, NoiseCfg], torch.Tensor] = noise_model.uniform_noise
+    func: NoiseFunc = cast(NoiseFunc, noise_model.uniform_noise)
 
     n_min: torch.Tensor | float = -1.0
     """The minimum value of the noise. Defaults to -1.0."""
@@ -52,7 +60,7 @@ class UniformNoiseCfg(NoiseCfg):
 class GaussianNoiseCfg(NoiseCfg):
     """Configuration for an additive gaussian noise term."""
 
-    func: Callable[[torch.Tensor, NoiseCfg], torch.Tensor] = noise_model.gaussian_noise
+    func: NoiseFunc = cast(NoiseFunc, noise_model.gaussian_noise)
 
     mean: torch.Tensor | float = 0.0
     """The mean of the noise. Defaults to 0.0."""
