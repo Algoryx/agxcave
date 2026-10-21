@@ -3,7 +3,7 @@ import json
 import logging
 import time
 from pathlib import Path
-from typing import TYPE_CHECKING, Any, cast
+from typing import Any, cast
 
 import numpy as np
 import torch
@@ -12,9 +12,6 @@ from agxcave.agxenvs import ManagerBasedEnv
 
 from ..argparse_helper import add_rcs_arg, build_agx_args
 from .play_common_cli import add_common_options
-
-if TYPE_CHECKING:
-    from lerobot.configs import PolicyFeature
 
 log = logging.getLogger("agxcave.play.lerobot")
 
@@ -262,10 +259,15 @@ def _run_play(args: argparse.Namespace) -> None:
         postprocessor_overrides={"device_processor": device_override},
     )
 
+    input_features = policy.config.input_features
+    output_features = policy.config.output_features
+    # LeRobot permits missing features during training so they can be inferred
+    # from a dataset. Direct checkpoint playback has no dataset metadata, so
+    # the checkpoint must provide both feature mappings.
+    if input_features is None or output_features is None:
+        raise ValueError("Checkpoint configuration must define input and output features for playback.")
+
     video_path = _video_path(pretrained_path, args.task_prompt) if args.video else None
-    # Saved checkpoints supply the feature dictionaries required for playback.
-    input_features = cast("dict[str, PolicyFeature]", policy.config.input_features)
-    output_features = cast("dict[str, PolicyFeature]", policy.config.output_features)
     policy_features = {**input_features, **output_features}
     robot = _CheckpointPlaybackEnvironment(
         task=task,
