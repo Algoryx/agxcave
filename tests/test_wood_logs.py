@@ -746,6 +746,19 @@ def test_template_mode_retains_default_count(application):
     assert len(pile) == 3
 
 
+@pytest.mark.parametrize("num_logs", [1, 3, 100])
+def test_explicit_mapping_overrides_num_logs(application, num_logs):
+    cfg = LogPileCfg(
+        rigid_bodies={"first": CylinderLogCfg(), "second": SquareLogCfg()},
+        num_logs=num_logs,
+    )
+    cfg.validate()
+    pile = LogPile(cfg)
+    assert len(pile) == 2
+    assert list(pile.assets) == ["first", "second"]
+    assert cfg.num_logs == num_logs
+
+
 def test_template_pile_construction_preserves_caller_config_for_reuse(application):
     cfg = LogPileCfg(wood_log_cfg=CylinderLogCfg(length=2.0, diameter=0.4), num_logs=2)
     first = LogPile(cfg)
@@ -792,7 +805,7 @@ def test_log_config_with_numeric_pose_can_be_copied_without_aliasing():
         ({}, "requires wood_log_cfg or non-empty rigid_bodies"),
         ({"rigid_bodies": {}}, "non-empty rigid_bodies"),
         ({"rigid_bodies": {"log": WoodLogCfg()}, "wood_log_cfg": WoodLogCfg()}, "cannot be combined"),
-        ({"rigid_bodies": {"log": WoodLogCfg()}, "num_logs": 3}, "cannot be combined"),
+        ({"wood_log_cfg": WoodLogCfg(), "num_logs": None}, "positive integer"),
         ({"wood_log_cfg": WoodLogCfg(), "num_logs": 0}, "positive integer"),
         ({"wood_log_cfg": WoodLogCfg(), "num_logs": 1.5}, "positive integer"),
         ({"rigid_bodies": {"invalid": RigidBodyCfg(class_type=RigidBody, material_name="wood")}}, "WoodLogCfg"),

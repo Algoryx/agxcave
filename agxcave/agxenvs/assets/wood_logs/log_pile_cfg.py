@@ -17,7 +17,7 @@ from .wood_log_cfg import WoodLogCfg
 class LogPileCfg(RigidBodyCollectionCfg):
     """Use a template and count, or named individual log configs.
 
-    Inherited ``rigid_bodies`` determines the count and preserves insertion order.
+    Non-empty ``rigid_bodies`` overrides ``num_logs`` and preserves insertion order.
     Mapping keys identify assets; an entry's optional name overrides its body name,
     following :class:`RigidBodyCollectionCfg`. Entries with a
     ``pose`` are placed relative to ``position`` and ``yaw`` on every reset.
@@ -38,13 +38,14 @@ class LogPileCfg(RigidBodyCollectionCfg):
     """
 
     class_type: type = LogPile
+
     wood_log_cfg: WoodLogCfg | None = None
     """Template for generated logs; mutually exclusive with rigid_bodies."""
-    num_logs: int | None = None
-    """Number of template-generated logs; None defaults to three."""
+    num_logs: int = 3
+    """Number of template-generated logs; ignored when rigid_bodies is non-empty."""
 
     rigid_bodies: dict[str, WoodLogCfg] = {}
-    """Named log configurations; mutually exclusive with template/count settings."""
+    """Named log configurations; overrides num_logs and is mutually exclusive with wood_log_cfg."""
 
     yaw: float = 0.5 * np.pi
     """Pile frame's rotation about world Z, in radians."""
@@ -58,8 +59,8 @@ class LogPileCfg(RigidBodyCollectionCfg):
 
     def validate(self) -> None:
         if self.rigid_bodies:
-            if self.wood_log_cfg is not None or self.num_logs is not None:
-                raise ValueError("LogPileCfg.rigid_bodies cannot be combined with wood_log_cfg or num_logs.")
+            if self.wood_log_cfg is not None:
+                raise ValueError("LogPileCfg.rigid_bodies cannot be combined with wood_log_cfg.")
             for log_cfg in self.rigid_bodies.values():
                 if not isinstance(log_cfg, WoodLogCfg):
                     raise ValueError("LogPileCfg.rigid_bodies entries must be WoodLogCfg objects.")
@@ -72,7 +73,7 @@ class LogPileCfg(RigidBodyCollectionCfg):
             self.wood_log_cfg.validate()
             if self.wood_log_cfg.pose is not None:
                 raise ValueError("Use LogPileCfg.rigid_bodies to configure individual log poses.")
-            if self.num_logs is not None and (not isinstance(self.num_logs, int) or self.num_logs < 1):
+            if not isinstance(self.num_logs, int) or self.num_logs < 1:
                 raise ValueError("LogPileCfg.num_logs must be a positive integer.")
 
 

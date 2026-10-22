@@ -145,8 +145,7 @@ class LogPile(RigidBodyCollection):
         x, y, z = self.position
         dz = 0.0
         assert self.cfg.wood_log_cfg is not None
-        count = self.cfg.num_logs if self.cfg.num_logs is not None else 3
-        for i in range(count):
+        for i in range(self.cfg.num_logs):
             log_cfg = self.cfg.wood_log_cfg.copy()
             log_cfg.name = f"Log_{i:05d}"
             dz += log_cfg.diameter / 2
