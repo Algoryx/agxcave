@@ -54,15 +54,12 @@ See `agxcave/agxtasks/excavator/trenching/config/trenching_vision_cfg.py` for an
 ## Dataset Names and Paths
 
 LeRobot identifies datasets with a `repo_id`, for example
-`agx/teleop_gofa_vision`. In AGXCave local runs, that id is stored under the
+`agx/my_dataset`. In AGXCave local runs, that id is stored under the
 dataset root:
 
 ```text
-datasets/agx/teleop_gofa_vision
+datasets/agx/my_dataset
 ```
-
-Use the same dataset ID and dataset root when collecting, visualizing,
-training, and running inference.
 
 ## Collect Demonstrations
 
@@ -149,14 +146,14 @@ uv run scripts/imitation_learning/collect_dataset.py \
 
 Before training, it may be useful to inspect the dataset to see that it looks correct.
 
-### Dataset vizualization
+### Dataset visualization
 Open the dataset viewer and inspect the collected data:
 
 ```bash
 uv run lerobot-dataset-viz \
   --mode local \
-  --root datasets/agx/teleop_gofa_vision \
-  --repo-id agx/teleop_gofa_vision \
+  --root datasets/agx/my_dataset \
+  --repo-id agx/my_dataset \
   --episode-index 0
 ```
 > **Note**: Currently, metrics logged under `environment_state` is not being displayed by the viz. (Hardcoded in `.venv/lib/python3.12/site-packages/lerobot/scripts/lerobot_dataset_viz.py`)
@@ -166,7 +163,7 @@ Replay episodes 0, 2, 5, 6, and 7:
 
 ```bash
 uv run scripts/imitation_learning/replay_lerobot.py \
-  --dataset-id agx/teleop_gofa_vision \
+  --dataset-id agx/my_dataset \
   --episodes 0,2,5-7
 ```
 
@@ -306,7 +303,7 @@ Hydra's runtime output directory; it does not read an `output_dir` setting.
 
 ### Output paths
 
-To esure that hydra and training outputs gets saved together, we recommend having these lines in your config-files:
+To ensure that hydra and training outputs gets saved together, we recommend having these lines in your config-files:
 ```yaml
 # Keep Hydra metadata and training outputs in the same run directory.
 # Checkpoints are stored under <run_dir>/train/checkpoints/.
@@ -320,7 +317,6 @@ hydra:
     dir: ${sweep_dir}
     subdir: ${hydra:job.num}
 ```
-For inference, pass the checkpoint’s `pretrained_model` directory directly. Playback does not require the training Hydra configuration or dataset; see **Inference** below.
 
 ### Dataset Image Transforms
 
@@ -423,13 +419,7 @@ directory. For a training checkpoint, pass its nested model directory directly:
 <run_dir>/train/checkpoints/last/pretrained_model
 ```
 
-Playback restores the policy configuration and saved pre/post-processors from
-that directory; it does not require the training run's Hydra configuration or
-the training dataset:
-
-```bash
-uv run agxcave play lerobot agxcave/<task-id> <path>/pretrained_model
-```
+Playback restores the policy configuration and saved pre/post-processors from that directory.
 
 The task environment must expose the same observation and action feature names
 and shapes as the checkpoint. Playback validates this before evaluating the
@@ -438,19 +428,16 @@ policy.
 
 ## Run Synchronous Inference
 
-Synchronous inference runs policy evaluation and simulation in the same process. To run one episode of a trained GR00T policy and save it as a video, run:
+Synchronous inference runs policy evaluation and simulation in the same process. To run one episode of a trained policy and save it as a video, run:
 
 ```bash
-uv run agxcave play lerobot \
-  agxcave/<task-id> \
-  outputs/groot/2026-07-03_12-34-56/train/checkpoints/last/pretrained_model \
-  --task-prompt "lift cube" \
-  --num-episodes 1 \
-  --video
+uv run agxcave play lerobot agxcave/<task-id> <path>/pretrained_model
 ```
 
-The video will be saved in a `video/` subdirectory next to the loaded
-`pretrained_model` directory.
+Additional options are available. See all with 
+```bash
+uv run agxcave play --help
+```
 
 ## Run Asynchronous Inference
 
@@ -461,10 +448,7 @@ computed on the GPU while the client continues stepping the environment.
 Start the policy server in one terminal:
 
 ```bash
-uv run python scripts/imitation_learning/serve_lerobot_async.py \
-  --host=127.0.0.1 \
-  --port=8080 \
-  --fps=60
+uv run python scripts/imitation_learning/serve_lerobot_async.py
 ```
 
 Then start an AGXCave robot client in another terminal:
@@ -472,15 +456,7 @@ Then start an AGXCave robot client in another terminal:
 ```bash
 uv run python scripts/imitation_learning/play_lerobot_async.py \
   agxcave/<task-id> \
-  outputs/groot/2026-07-03_12-34-56/train/checkpoints/last/pretrained_model \
-  --server-address 127.0.0.1:8080 \
-  --task-prompt "lift cube" \
-  --device cuda \
-  --client-device cpu \
-  --n-action-steps 16 \
-  --num-episodes 1 \
-  --aggregate-fn-name weighted_average \
-  --chunk-size-threshold 0.5
+  <path>/pretrained_model
 ```
 
 Key async settings:
@@ -494,20 +470,7 @@ Key async settings:
   defaults to CUDA when available, otherwise CPU.
 - `--client-device`: device used by the robot client, normally `cpu`.
 
-Only the positional task identifier and checkpoint path are required. Like
-synchronous playback, the async script loads policy features from `config.json`
-and validates them against the task environment, without loading a dataset or
-Hydra config. The policy server must be able to access the same checkpoint path,
-including the saved pre/post-processors.
-
-Shared options include `--task-prompt`, `--seed`, `--max-steps`,
-`--num-episodes` (default 10), `--video`, `--headless`, `--render-interval`,
-`--rcs`, and `--log-level`. Video is saved next to `pretrained_model` in `video/`.
-AGX arguments can be passed after `--`.
-
-`--fps` defaults to the task's simulation control rate. Set the server's `--fps`
-to the same rate. The old `--run-dir`, `--checkpoint`, `--model-path`, `--task`,
-and Hydra overrides are replaced by the positional task and checkpoint path.
+Only the positional task identifier and checkpoint path are required.
 
 
 ## Hydra Sweep
