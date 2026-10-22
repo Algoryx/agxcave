@@ -103,7 +103,7 @@ class Log(RigidBody):
         geometry = agxCollide.Geometry()
         axis = self._longitudinal_axis()
         composite = self.cfg.composite
-        if not composite.enabled:
+        if composite.num_segments < 2:
             self._add_segment(
                 geometry, center=agx.Vec3(), orientation=agx.Quat(), length=self.length, diameter=self.diameter
             )
@@ -416,10 +416,7 @@ def process_log_info(log_info):
     """
     from .wood_log_cfg import (
         LOG_CFG_TYPES,
-        CompositeGeometryCfg,
-        HexagonalLogCfg,
         MeshLogCfg,
-        OctagonalLogCfg,
         TestLogCfg,
     )
 
@@ -430,8 +427,6 @@ def process_log_info(log_info):
         length=float(length),
         color=(float(color[0]), float(color[1]), float(color[2])),
     )
-    if isinstance(cfg, (HexagonalLogCfg, OctagonalLogCfg)):
-        cfg.composite = CompositeGeometryCfg(enabled=True)
     if isinstance(cfg, MeshLogCfg):
         cfg.log_mesh = int(log_mesh)
     if isinstance(cfg, TestLogCfg):
