@@ -771,7 +771,7 @@ def test_play_loads_vec_normalize_only_when_configured(monkeypatch, tmp_path, no
         (0, ["--headless", "--video"], 1, False),
         (0, ["--headless", "--video", "--render-interval", "3"], 3, False),
         (0, ["--video"], 1, True),
-        (4, ["--command-device", "keyboard"], 1, True),
+        (4, ["--command-device", "keyboard"], 4, True),
         (4, ["--command-device", "keyboard", "--render-interval", "3"], 3, True),
     ],
 )

@@ -5,6 +5,7 @@
   - Breaking change: Use command line interface `agxcave play lerobot` instead of running `play_lerobot.py`.
   - Add joystick command control for H1 locomotion play, including direct stick/trigger velocity commands, controller lifecycle controls, and orbit-camera control.
   - Clear retained actuator motor lock references during articulation resets, and restore configured zero-speed locking for implicit and mimic controllers.
+  - Fix command-device playback overriding the configured `SimulationCfg.render_interval` when `--render-interval` is omitted.
 
 0.1.25 (2026-10-09):
   - Add Locomotion task for Unitree H1, including pretrained policy for play.

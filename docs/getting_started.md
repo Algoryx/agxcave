@@ -233,7 +233,7 @@ Training saves the resolved `agent.yaml` and `env.yaml` into the SB3 run directo
 policy's configuration. During play, the CLI restores both model-directory files when present, then applies
 playback-only settings such as opening a viewer unless `--headless` is supplied. Visible playback and video enable
 frame rendering when the saved render interval is zero. Positive configured intervals are preserved unless
-`--render-interval` overrides them; keyboard command control defaults to every frame.
+`--render-interval` overrides them. Command-device control preserves the resolved task configuration.
 This keeps saved observation, action, scene, and physics settings
 intact even if task defaults later change. For legacy runs without either file, play reports the fallback and uses the
 registered task configuration instead.
