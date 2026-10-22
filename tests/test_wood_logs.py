@@ -6,6 +6,7 @@ import math
 import random
 import struct
 from dataclasses import fields
+from typing import cast
 
 import agx
 import numpy as np
@@ -13,6 +14,7 @@ import pytest
 import yaml
 from omegaconf import OmegaConf
 
+from agxcave.agxenvs.assets import RigidBody, RigidBodyCfg
 from agxcave.agxenvs.assets.wood_logs import HexagonalLog, OctagonalLog
 from agxcave.agxenvs.assets.wood_logs.log_pile import LogPile, SingleLogPile, load_pile_info
 from agxcave.agxenvs.assets.wood_logs.log_pile_cfg import LogPileCfg
@@ -364,7 +366,7 @@ def test_save_load_preserves_mixed_pile_after_shuffle(application, tmp_path, mon
     monkeypatch.setattr(random, "shuffle", lambda logs: logs.reverse())
     hex_cfg = HexagonalLogCfg(length=2.0, composite=CompositeGeometryCfg(enabled=True, num_segments=2, taper_ratio=0.9))
     oct_cfg = OctagonalLogCfg(length=3.0, composite=CompositeGeometryCfg(enabled=True, num_segments=3, taper_ratio=0.8))
-    pile = LogPile(LogPileCfg(wood_log_cfg=hex_cfg, num_logs=2, rigid_bodies={"hex": hex_cfg, "oct": oct_cfg}))
+    pile = LogPile(LogPileCfg(rigid_bodies={"hex": hex_cfg, "oct": oct_cfg}))
     for index, log in enumerate(pile):
         log.body.setPosition(agx.Vec3(index + 1.0, 2.0, 3.0))
         log.body.setRotation(agx.Quat(index + 0.3, agx.Vec3.Z_AXIS()))
@@ -547,7 +549,7 @@ def test_explicit_log_configs_preserve_types_names_and_order(application, monkey
         HexagonalLogCfg(name="hex", length=2.0, composite=CompositeGeometryCfg(enabled=True, num_segments=2)),
         OctagonalLogCfg(length=3.0, composite=CompositeGeometryCfg(enabled=True, num_segments=3)),
     ]
-    pile = LogPile(LogPileCfg(logs=configs))
+    pile = LogPile(LogPileCfg(rigid_bodies={f"Log_{index:05}": config for index, config in enumerate(configs)}))
     assert len(pile) == 2
     assert [type(log) for log in pile] == [HexagonalLog, OctagonalLog]
     assert [log.body.getName() for log in pile] == ["hex", "Log_00001"]
@@ -559,6 +561,105 @@ def test_explicit_log_configs_preserve_types_names_and_order(application, monkey
     assert [log.body.getName() for log in pile] == ["hex", "Log_00001"]
 
 
+@pytest.mark.parametrize("body_name", [None, "shared"])
+def test_explicit_mapping_keys_identify_assets_independently_of_body_names(application, body_name):
+    cfg = LogPileCfg(
+        rigid_bodies={
+            "z_first": CylinderLogCfg(name=body_name, length=2.0),
+            "a_second": SquareLogCfg(name=body_name, length=3.0),
+        }
+    )
+    pile = LogPile(cfg)
+    assert list(pile.assets) == ["z_first", "a_second"]
+    assert list(pile.bodies) == ["z_first", "a_second"]
+    assert pile.logs == list(pile.assets.values())
+    expected_names = ["z_first", "a_second"] if body_name is None else [body_name, body_name]
+    assert [log.body.getName() for log in pile] == expected_names
+    for key, asset in pile.assets.items():
+        assert pile.bodies[key] is asset.body
+        assert asset.cfg is not cfg.rigid_bodies[key]
+    pile.reset()
+    assert [log.body.getName() for log in pile] == expected_names
+
+
+def test_explicit_pile_construction_preserves_caller_config_for_reuse(application):
+    cfg = LogPileCfg(
+        rigid_bodies={
+            "named": HexagonalLogCfg(length=2.0, composite=CompositeGeometryCfg(enabled=True)),
+        }
+    )
+    original = cfg.to_dict()
+    first = LogPile(cfg)
+    cfg.validate()
+    assert cfg.to_dict() == original
+    assert first.cfg is not cfg
+    assert cfg.rigid_bodies["named"].name is None
+    assert cast(WoodLogCfg, cfg.rigid_bodies["named"]).composite.segment_bends is None
+    assert cast(Log, first.assets["named"]).cfg.composite.segment_bends is not None
+
+    second_cfg = cfg.copy()
+    cast(WoodLogCfg, second_cfg.rigid_bodies["named"]).length = 4.0
+    second = LogPile(second_cfg)
+    assert cast(Log, first.assets["named"]).length == 2.0
+    assert cast(Log, second.assets["named"]).length == 4.0
+    assert cfg.to_dict() == original
+    assert cast(WoodLogCfg, second_cfg.rigid_bodies["named"]).composite.segment_bends is None
+
+
+def test_explicit_mapping_survives_nested_hydra_and_yaml_environment_round_trip(application):
+    template = CompositeOverrideEnvCfg()
+    template.scene.log_pile = LogPileCfg(
+        rigid_bodies={
+            "z_hex": HexagonalLogCfg(
+                length=2.0,
+                pose=((0.0, 0.0, 0.0, 1.0), (1.0, 2.0, 3.0)),
+                composite=CompositeGeometryCfg(enabled=True, num_segments=2, segment_bends=((0.1, 0.2), (0.0, -0.1))),
+            ),
+            "a_square": SquareLogCfg(
+                length=3.0,
+                pose=((0.0, 0.0, 0.0, 1.0), (4.0, 5.0, 6.0)),
+            ),
+        },
+        position=(10.0, 20.0, 30.0),
+        yaw=0.3,
+    )
+    env_cfg = template.copy()
+    hydra_cfg = OmegaConf.create({"env": env_cfg.to_dict()})
+    overrides = OmegaConf.from_dotlist(
+        [
+            "env.scene.log_pile.rigid_bodies.z_hex.length=4.0",
+            "env.scene.log_pile.rigid_bodies.z_hex.composite.taper_ratio=0.8",
+            "env.scene.log_pile.rigid_bodies.a_square.diameter=0.6",
+        ]
+    )
+    merged = OmegaConf.to_container(OmegaConf.merge(hydra_cfg, overrides), resolve=True)
+    assert isinstance(merged, dict)
+    env_cfg.from_dict(merged["env"])
+    env_cfg.validate()
+    expected = LogPile(env_cfg.scene.log_pile)
+
+    saved = yaml.safe_load(OmegaConf.to_yaml(OmegaConf.create(env_cfg.to_dict())))
+    restored_env = template.copy()
+    restored_env.from_dict(saved)
+    restored_env.validate()
+    restored = LogPile(restored_env.scene.log_pile)
+    assert list(restored.assets) == ["z_hex", "a_square"]
+    assert isinstance(restored_env.scene.log_pile.rigid_bodies["z_hex"], HexagonalLogCfg)
+    assert isinstance(restored_env.scene.log_pile.rigid_bodies["a_square"], SquareLogCfg)
+    assert cast(Log, restored.assets["z_hex"]).length == 4.0
+    assert cast(Log, restored.assets["a_square"]).diameter == 0.6
+    for key in expected.assets:
+        source, loaded = expected.assets[key], restored.assets[key]
+        assert type(loaded) is type(source)
+        assert loaded.body.getName() == key
+        np.testing.assert_allclose(_geometry_snapshot(loaded), _geometry_snapshot(source), atol=1e-12)
+        assert agx.equivalent(loaded.body.getTransform(), source.body.getTransform(), 1e-12)
+        loaded.body.setPosition(agx.Vec3(100, 100, 100))
+    restored.reset()
+    for key in expected.assets:
+        assert agx.equivalent(restored.assets[key].body.getTransform(), expected.assets[key].body.getTransform(), 1e-12)
+
+
 def test_explicit_poses_use_pile_frame_and_preserve_identity_pose(application):
     pile = LogPile(
         LogPileCfg(
@@ -566,15 +667,15 @@ def test_explicit_poses_use_pile_frame_and_preserve_identity_pose(application):
             yaw=math.pi / 2,
             sigma_pos=10.0,
             sigma_rot=1.0,
-            logs=[
-                HexagonalLogCfg(
+            rigid_bodies={
+                "Log_00000": HexagonalLogCfg(
                     pose=((math.sin(math.pi / 4), 0.0, 0.0, math.cos(math.pi / 4)), (1.0, 2.0, 3.0)),
                     composite=CompositeGeometryCfg(enabled=True),
                 ),
-                OctagonalLogCfg(
+                "Log_00001": OctagonalLogCfg(
                     pose=((0.0, 0.0, 0.0, 1.0), (0.0, 0.0, 0.0)), composite=CompositeGeometryCfg(enabled=True)
                 ),
-            ],
+            },
         )
     )
     first, identity = pile.logs
@@ -593,12 +694,12 @@ def test_reset_reapplies_fixed_poses_and_resamples_only_generated_logs(applicati
             yaw=0.0,
             sigma_pos=1.0,
             sigma_rot=0.5,
-            logs=[
-                HexagonalLogCfg(
+            rigid_bodies={
+                "Log_00000": HexagonalLogCfg(
                     pose=((0.0, 0.0, 0.0, 1.0), (1.0, 2.0, 10.0)), composite=CompositeGeometryCfg(enabled=True)
                 ),
-                OctagonalLogCfg(diameter=0.4, composite=CompositeGeometryCfg(enabled=True)),
-            ],
+                "Log_00001": OctagonalLogCfg(diameter=0.4, composite=CompositeGeometryCfg(enabled=True)),
+            },
         )
     )
     fixed, generated = pile.logs
@@ -623,12 +724,12 @@ def test_fixed_poses_follow_pile_translation_and_rotation_on_reset(application):
         LogPileCfg(
             position=(1.0, 2.0, 0.0),
             yaw=0.0,
-            logs=[
-                HexagonalLogCfg(
+            rigid_bodies={
+                "Log_00000": HexagonalLogCfg(
                     pose=((math.sin(0.2), 0.0, 0.0, math.cos(0.2)), (1.0, 0.0, 0.0)),
                     composite=CompositeGeometryCfg(enabled=True),
                 )
-            ],
+            },
         )
     )
     pile.translate((2.0, 3.0, 1.0))
@@ -649,6 +750,8 @@ def test_template_pile_construction_preserves_caller_config_for_reuse(applicatio
     cfg = LogPileCfg(wood_log_cfg=CylinderLogCfg(length=2.0, diameter=0.4), num_logs=2)
     first = LogPile(cfg)
     assert first.cfg is not cfg
+    first.cfg.validate()
+    assert first.cfg.rigid_bodies == {}
     assert cfg.rigid_bodies == {}
 
     second_cfg = cfg.replace(num_logs=5)
@@ -666,30 +769,35 @@ def test_template_pile_construction_preserves_caller_config_for_reuse(applicatio
 
 def test_log_config_with_numeric_pose_can_be_copied_without_aliasing():
     cfg = LogPileCfg(
-        logs=[
-            HexagonalLogCfg(pose=((0.0, 0.0, 0.0, 1.0), (1.0, 2.0, 3.0)), composite=CompositeGeometryCfg(enabled=True))
-        ]
+        rigid_bodies={
+            "Log_00000": HexagonalLogCfg(
+                pose=((0.0, 0.0, 0.0, 1.0), (1.0, 2.0, 3.0)), composite=CompositeGeometryCfg(enabled=True)
+            )
+        }
     )
     copied = cfg.copy()
-    assert cfg.logs is not None and copied.logs is not None
-    original_pose, copied_pose = cfg.logs[0].pose, copied.logs[0].pose
+    assert cfg.rigid_bodies and copied.rigid_bodies
+    original_log_cfg = cast(WoodLogCfg, cfg.rigid_bodies["Log_00000"])
+    copied_log_cfg = cast(WoodLogCfg, copied.rigid_bodies["Log_00000"])
+    original_pose, copied_pose = original_log_cfg.pose, copied_log_cfg.pose
     assert original_pose is not None and copied_pose is not None
-    copied.logs[0].pose = (copied_pose[0], (4.0, 5.0, 6.0))
+    copied_log_cfg.pose = (copied_pose[0], (4.0, 5.0, 6.0))
     assert tuple(original_pose[1]) == pytest.approx((1.0, 2.0, 3.0))
-    assert copied.logs[0].pose[1] == pytest.approx((4.0, 5.0, 6.0))
+    assert copied_log_cfg.pose[1] == pytest.approx((4.0, 5.0, 6.0))
 
 
 @pytest.mark.parametrize(
     ("kwargs", "message"),
     [
-        ({}, "requires wood_log_cfg or logs"),
-        ({"logs": []}, "at least one"),
-        ({"logs": [WoodLogCfg()], "wood_log_cfg": WoodLogCfg()}, "cannot be combined"),
-        ({"logs": [WoodLogCfg()], "num_logs": 3}, "cannot be combined"),
+        ({}, "requires wood_log_cfg or non-empty rigid_bodies"),
+        ({"rigid_bodies": {}}, "non-empty rigid_bodies"),
+        ({"rigid_bodies": {"log": WoodLogCfg()}, "wood_log_cfg": WoodLogCfg()}, "cannot be combined"),
+        ({"rigid_bodies": {"log": WoodLogCfg()}, "num_logs": 3}, "cannot be combined"),
         ({"wood_log_cfg": WoodLogCfg(), "num_logs": 0}, "positive integer"),
         ({"wood_log_cfg": WoodLogCfg(), "num_logs": 1.5}, "positive integer"),
-        ({"logs": [WoodLogCfg(name="same"), WoodLogCfg(name="same")]}, "unique log names"),
-        ({"logs": [WoodLogCfg(name="Log_00001"), WoodLogCfg()]}, "unique log names"),
+        ({"rigid_bodies": {"invalid": RigidBodyCfg(class_type=RigidBody, material_name="wood")}}, "WoodLogCfg"),
+        ({"rigid_bodies": {"invalid": WoodLogCfg().to_dict()}}, "WoodLogCfg"),
+        ({"rigid_bodies": {"invalid": WoodLogCfg(class_type=cast(type[Log], RigidBody))}}, "construct Log objects"),
         ({"wood_log_cfg": WoodLogCfg(pose=((0.0, 0.0, 0.0, 1.0), (0.0, 0.0, 0.0)))}, "individual log poses"),
     ],
 )
@@ -711,13 +819,15 @@ def test_log_pile_configuration_rejects_ambiguous_modes(kwargs, message):
 )
 def test_log_configuration_rejects_invalid_pose(pose):
     with pytest.raises(ValueError, match="pose"):
-        LogPileCfg(logs=[WoodLogCfg(pose=pose)]).validate()
+        LogPileCfg(rigid_bodies={"Log_00000": WoodLogCfg(pose=pose)}).validate()
 
 
 @pytest.mark.parametrize("has_default_pose", [False, True])
 def test_numeric_pose_survives_hydra_and_yaml_round_trip(application, has_default_pose):
     pose = ((math.sin(0.2), 0.0, 0.0, math.cos(0.2)), (1.0, 2.0, 3.0))
-    cfg = LogPileCfg(logs=[HexagonalLogCfg(pose=pose)], position=(10.0, 20.0, 30.0), yaw=math.pi / 2)
+    cfg = LogPileCfg(
+        rigid_bodies={"Log_00000": HexagonalLogCfg(pose=pose)}, position=(10.0, 20.0, 30.0), yaw=math.pi / 2
+    )
     source = LogPile(cfg)
     # Use the properties decoder too: snapshots must produce config-safe poses.
     decoded = WoodLogCfg.from_properties(source.logs[0].get_properties())
@@ -730,7 +840,7 @@ def test_numeric_pose_survives_hydra_and_yaml_round_trip(application, has_defaul
     restored_cfg = HexagonalLogCfg(pose=pose if has_default_pose else None)
     restored_cfg.from_dict(saved)
     restored_cfg.validate()
-    restored = LogPile(LogPileCfg(logs=[restored_cfg], position=(0.0, 0.0, 0.0), yaw=0.0))
+    restored = LogPile(LogPileCfg(rigid_bodies={"Log_00000": restored_cfg}, position=(0.0, 0.0, 0.0), yaw=0.0))
     expected = source.logs[0].body.getTransform()
     assert agx.equivalent(restored.logs[0].body.getTransform(), expected, 1e-12)
     restored.logs[0].body.setPosition(agx.Vec3(100, 100, 100))
@@ -743,12 +853,12 @@ def test_loaded_and_copied_piles_keep_saved_poses_on_reset(application, tmp_path
         LogPileCfg(
             position=(3.0, 4.0, 5.0),
             yaw=0.3,
-            logs=[
-                HexagonalLogCfg(
+            rigid_bodies={
+                "Log_00000": HexagonalLogCfg(
                     pose=((0.0, 0.0, 0.0, 1.0), (1.0, 2.0, 3.0)), composite=CompositeGeometryCfg(enabled=True)
                 ),
-                OctagonalLogCfg(composite=CompositeGeometryCfg(enabled=True)),
-            ],
+                "Log_00001": OctagonalLogCfg(composite=CompositeGeometryCfg(enabled=True)),
+            },
         )
     )
     path = tmp_path / "explicit.bin"
@@ -817,7 +927,7 @@ def test_log_cfg_from_properties_recreates_log_in_scene(application, log_type, m
     monkeypatch.setattr(np.random, "normal", reject_resampling)
     standalone = cfg.class_type(cfg.copy())
     assert agx.equivalent(standalone.body.getTransform(), pose, 1e-12)
-    pile = LogPile(LogPileCfg(logs=[cfg], position=(0.0, 0.0, 0.0), yaw=0.0))
+    pile = LogPile(LogPileCfg(rigid_bodies={"Log_00000": cfg}, position=(0.0, 0.0, 0.0), yaw=0.0))
     restored = pile.logs[0]
     assert restored.body.getName() == "restored"
     assert type(restored) is log_type
@@ -846,7 +956,7 @@ def test_log_cfg_from_properties_converts_world_pose_to_pile_frame(application, 
     assert tuple(cfg.pose[1]) == pytest.approx((1.0, 2.0, 3.0))
     for axis in (agx.Vec3.X_AXIS(), agx.Vec3.Y_AXIS(), agx.Vec3.Z_AXIS()):
         assert tuple(agx.Quat(*cfg.pose[0]) * axis) == pytest.approx(tuple(local_rotation * axis))
-    restored = LogPile(LogPileCfg(logs=[cfg], position=(10.0, 20.0, 30.0), yaw=yaw))
+    restored = LogPile(LogPileCfg(rigid_bodies={"Log_00000": cfg}, position=(10.0, 20.0, 30.0), yaw=yaw))
     assert agx.equivalent(restored.logs[0].body.getTransform(), world_pose, 1e-12)
 
 
@@ -855,7 +965,7 @@ def test_log_cfg_from_properties_can_use_generated_placement(application, log_ty
     original.body.setPosition(agx.Vec3(100, 100, 100))
     cfg = WoodLogCfg.from_properties(original.get_properties(), restore_pose=False)
     assert cfg.pose is None
-    pile = LogPile(LogPileCfg(logs=[cfg], position=(0.0, 0.0, 0.0), yaw=0.0))
+    pile = LogPile(LogPileCfg(rigid_bodies={"Log_00000": cfg}, position=(0.0, 0.0, 0.0), yaw=0.0))
     assert tuple(pile.logs[0].body.getPosition()) == pytest.approx((0.0, 0.0, cfg.diameter / 2))
     np.testing.assert_allclose(_geometry_snapshot(pile.logs[0]), _geometry_snapshot(original), atol=1e-12)
 
@@ -916,14 +1026,14 @@ def test_initial_randomized_pile_can_be_recreated_from_snapshot(application):
             yaw=0.3,
             sigma_pos=0.2,
             sigma_rot=0.4,
-            logs=[
-                HexagonalLogCfg(
+            rigid_bodies={
+                "Log_00000": HexagonalLogCfg(
                     length=2.0, composite=CompositeGeometryCfg(enabled=True, num_segments=2, taper_ratio=0.8)
                 ),
-                OctagonalLogCfg(
+                "Log_00001": OctagonalLogCfg(
                     length=3.0, composite=CompositeGeometryCfg(enabled=True, num_segments=3, taper_ratio=0.9)
                 ),
-            ],
+            },
         )
     )
     pile.reset()
@@ -935,7 +1045,9 @@ def test_initial_randomized_pile_can_be_recreated_from_snapshot(application):
     pile.reset()
     recreated = LogPile(
         LogPileCfg(
-            logs=[WoodLogCfg.from_properties(properties) for properties in snapshot],
+            rigid_bodies={
+                f"Log_{index:05}": WoodLogCfg.from_properties(properties) for index, properties in enumerate(snapshot)
+            },
             position=(0.0, 0.0, 0.0),
             yaw=0.0,
         )
@@ -1242,7 +1354,7 @@ def test_saved_mesh_properties_reject_enabled_composite_before_construction():
 
 def test_version_one_flat_composite_records_still_restore_geometry(application, log_type, tmp_path):
     cfg = _composite_cfg_type(log_type)(composite=CompositeGeometryCfg(enabled=True, num_segments=3, taper_ratio=0.8))
-    pile = LogPile(LogPileCfg(logs=[cfg]))
+    pile = LogPile(LogPileCfg(rigid_bodies={"Log_00000": cfg}))
     path = tmp_path / "version_one.bin"
     pile.save(path)
     raw = path.read_bytes()
@@ -1260,7 +1372,7 @@ def test_version_one_flat_composite_records_still_restore_geometry(application, 
 @pytest.mark.parametrize("enabled", [False, True])
 def test_version_two_records_without_enabled_flag_restore_geometry(application, log_type, tmp_path, enabled):
     cfg = _composite_cfg_type(log_type)(composite=CompositeGeometryCfg(enabled=enabled))
-    pile = LogPile(LogPileCfg(logs=[cfg]))
+    pile = LogPile(LogPileCfg(rigid_bodies={"Log_00000": cfg}))
     path = tmp_path / "old_version_two.bin"
     pile.save(path)
     raw = path.read_bytes()

@@ -375,12 +375,12 @@ Current asset behavior:
 - `Articulation` provides a reset that restores cached AGX body transforms,
   hinge rotational history, assembly pose, and controller state. Subclasses can
   extend this behavior.
-- `LogPile` resamples generated log placements on reset. An explicit `logs` list
-  preserves list order and reapplies each entry's optional fixed pose relative
-  to the pile's `position` and `yaw`. Entries without a pose are shuffled for
-  placement and stacked independently of fixed logs. Individual logs only clear
-  velocities. Piles restored from files or copied from logs keep their saved
-  world poses on reset.
+- `LogPile` resamples generated log placements on reset. An explicit
+  `rigid_bodies` mapping preserves insertion order and reapplies each entry's
+  optional fixed pose relative to the pile's `position` and `yaw`. Entries without
+  a pose are shuffled for placement and stacked independently of fixed logs.
+  Individual logs only clear velocities. Piles restored from files or copied from
+  logs keep their saved world poses on reset.
 - `MeshObject.reset()` is a no-op, so the scene reset does not restore its pose.
   Tasks that need a mesh object reset,
   such as the rock-capturing stone, use a reset event like

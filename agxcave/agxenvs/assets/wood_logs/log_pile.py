@@ -57,9 +57,19 @@ class LogPile(RigidBodyCollection):
         self.set_position(self.cfg.position)
         self.set_yaw(self.cfg.yaw)
 
-        if self.cfg.logs is not None or not self.cfg.rigid_bodies:
-            self.cfg.rigid_bodies = self._build_log_cfgs()
-        super()._initialize_impl()
+        self._explicit_logs = bool(self.cfg.rigid_bodies)
+        if self._explicit_logs:
+            super()._initialize_impl()
+        else:
+            # The base collection needs the generated log configs in rigid_bodies.
+            # Supply them temporarily, then restore the template config so it can
+            # be reused to generate a different number or size of logs.
+            template_cfg = self.cfg
+            self.cfg = template_cfg.replace(rigid_bodies=self._build_log_cfgs())
+            try:
+                super()._initialize_impl()
+            finally:
+                self.cfg = template_cfg
 
         self.logs = [cast(Log, asset) for asset in self.assets.values()]
         self._log_material = agx.Material(self.logs[0].cfg.material_name)
@@ -111,7 +121,7 @@ class LogPile(RigidBodyCollection):
         """Restore saved world poses as fixed poses in a pile at the world origin."""
         from .log_pile_cfg import LogPileCfg
 
-        log_cfgs = []
+        log_cfgs = {}
         for i, (_, source_cfg, transform) in enumerate(records):
             cfg = source_cfg.copy()
             position = transform.getTranslate()
@@ -121,9 +131,9 @@ class LogPile(RigidBodyCollection):
                 tuple(position),
             )
             cfg.name = f"Log_{i:05d}"
-            log_cfgs.append(cfg)
+            log_cfgs[cfg.name] = cfg
 
-        pile_obj = cls(cfg=LogPileCfg(logs=log_cfgs, position=(0.0, 0.0, 0.0), yaw=0.0))
+        pile_obj = cls(cfg=LogPileCfg(rigid_bodies=log_cfgs, position=(0.0, 0.0, 0.0), yaw=0.0))
         for i, (_, _, transform) in enumerate(records):
             log = cast(Log, pile_obj.assets[f"Log_{i:05d}"])
             log.set_pose(transform)
@@ -134,15 +144,11 @@ class LogPile(RigidBodyCollection):
         cfgs: dict[str, RigidBodyCfg] = {}
         x, y, z = self.position
         dz = 0.0
-        if self.cfg.logs is not None:
-            source_cfgs = self.cfg.logs
-        else:
-            assert self.cfg.wood_log_cfg is not None
-            count = self.cfg.num_logs if self.cfg.num_logs is not None else 3
-            source_cfgs = [self.cfg.wood_log_cfg] * count
-        for i, source_cfg in enumerate(source_cfgs):
-            log_cfg = source_cfg.copy()
-            log_cfg.name = source_cfg.name if self.cfg.logs is not None and source_cfg.name else f"Log_{i:05d}"
+        assert self.cfg.wood_log_cfg is not None
+        count = self.cfg.num_logs if self.cfg.num_logs is not None else 3
+        for i in range(count):
+            log_cfg = self.cfg.wood_log_cfg.copy()
+            log_cfg.name = f"Log_{i:05d}"
             dz += log_cfg.diameter / 2
             log_cfg.init_state.pos = (x, y, z + dz)
             log_cfg.init_state.rot = (1.0, 0.0, 0.0, 0.0)
@@ -275,8 +281,8 @@ class LogPile(RigidBodyCollection):
         yaw = self.yaw
         # Use dz as a 'counter' for stacking logs on each other
         dz = 0
-        # Preserve explicit list order; only generated placements are shuffled.
-        if self.cfg.logs is None:
+        # Preserve explicit mapping order; only generated placements are shuffled.
+        if not self._explicit_logs:
             random.shuffle(self.logs)
         generated_logs = []
         pile_rotation = agx.Quat(yaw, agx.Vec3.Z_AXIS())
@@ -289,7 +295,7 @@ class LogPile(RigidBodyCollection):
                 position = agx.Vec3(x, y, z) + pile_rotation * local_pose.getTranslate()
                 rotation = local_pose.getRotate() * pile_rotation
                 log.set_pose(agx.AffineMatrix4x4(rotation, position))
-        if self.cfg.logs is not None:
+        if self._explicit_logs:
             random.shuffle(generated_logs)
         for log in generated_logs:
             # Add half-diameter
