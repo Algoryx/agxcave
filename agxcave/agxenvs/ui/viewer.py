@@ -16,7 +16,7 @@ and retains the orbit marker for the environment's lifetime.
 from __future__ import annotations
 
 import math
-from typing import TYPE_CHECKING, cast
+from typing import TYPE_CHECKING, NamedTuple, cast
 
 import agx
 import agxCollide
@@ -25,6 +25,18 @@ from agxPythonModules.utils.environment import application, root, simulation
 
 if TYPE_CHECKING:
     from agxcave.agxenvs.common import ViewerCfg
+
+
+class _OrbitSubmission(NamedTuple):
+    eye: agx.Vec3
+    center: agx.Vec3
+    up: agx.Vec3
+    offset: agx.Vec3
+
+
+def _clamp_preserving_current(value: float, current: float, lower: float, upper: float) -> float:
+    """Keep an existing mouse pose outside the joystick limits until it moves back inside."""
+    return max(min(lower, current), min(max(upper, current), value))
 
 
 class Viewer:
@@ -38,7 +50,7 @@ class Viewer:
         self._root = root()
         self._orbit_marker = None
         self._orbit_marker_node = None
-        self._last_orbit_submission: tuple[agx.Vec3, agx.Vec3, agx.Vec3, agx.Vec3] | None = None
+        self._last_orbit_submission: _OrbitSubmission | None = None
         self._camera_mode = self._resolve_camera_mode()
 
         cam = self._app.getCameraData()
@@ -48,14 +60,11 @@ class Viewer:
         if self.cfg.fov is not None:
             cam.fieldOfView = self.cfg.fov
 
-        if self._camera_mode == "orbit":
-            self._app.applyCameraData(cam)
-            self._set_orbit_camera()
-            return
-
-        self._set_free_camera_pose(cam)
-
+        if self._camera_mode == "free":
+            self._set_free_camera_pose(cam)
         self._app.applyCameraData(cam)
+        if self._camera_mode == "orbit":
+            self._set_orbit_camera()
 
     @property
     def camera_mode(self) -> str:
@@ -129,14 +138,15 @@ class Viewer:
     def _current_orbit_offset(self, camera: agxOSG.CameraData) -> agx.Vec3:
         """Continue joystick motion or adopt a camera pose changed by the mouse."""
         last_submission = self._last_orbit_submission
-        if last_submission is not None and all(
-            (actual - submitted).length() <= 1e-6
-            for actual, submitted in zip((camera.eye, camera.center, camera.up), last_submission[:3], strict=True)
+        if last_submission is not None and (
+            (camera.eye - last_submission.eye).length() <= 1e-6
+            and (camera.center - last_submission.center).length() <= 1e-6
+            and (camera.up - last_submission.up).length() <= 1e-6
         ):
             # Before the next render, AGX returns the target-relative eye that
             # applyCameraData wrote into the camera matrix. Continue from our
             # previous target-relative offset instead of subtracting the marker again.
-            return last_submission[3]
+            return last_submission.offset
 
         # After rendering, the eye is in world coordinates relative to
         # the tracked marker. CameraData.center is the manipulator's local
@@ -150,7 +160,8 @@ class Viewer:
     ) -> tuple[agx.Vec3, agx.Vec3]:
         """Rotate and zoom the tracked eye while retaining out-of-range mouse poses."""
         horizontal_distance = math.hypot(offset.x(), offset.y())
-        if horizontal_distance > 1e-6 * offset.length():
+        current_distance = offset.length()
+        if horizontal_distance > 1e-6 * current_distance:
             heading_x, heading_y = offset.x(), offset.y()
         else:
             # A vertical view has no horizontal offset; the eye sits opposite
@@ -163,22 +174,17 @@ class Viewer:
         # Clamp joystick input to the limits, but widen them to the current
         # pose so a mouse pose outside the limits is not snapped back.
         elevation_limit = math.radians(85.0)
-        elevation = max(
-            min(-elevation_limit, current_elevation),
-            min(max(elevation_limit, current_elevation), current_elevation + pitch_delta),
+        elevation = _clamp_preserving_current(
+            current_elevation + pitch_delta, current_elevation, -elevation_limit, elevation_limit
         )
-        current_distance = offset.length()
-        distance = max(
-            min(0.5, current_distance),
-            min(max(100.0, current_distance), current_distance * math.exp(-zoom_delta)),
-        )
+        distance = _clamp_preserving_current(current_distance * math.exp(-zoom_delta), current_distance, 0.5, 100.0)
         yaw_rotation = agx.Quat(yaw_delta, agx.Vec3.Z_AXIS())
         pitch_rotation = agx.Quat(
             current_elevation - elevation,
             agx.Vec3(math.cos(heading), math.sin(heading), 0.0),
         )
         rotated_offset = pitch_rotation * (yaw_rotation * offset)
-        rotated_offset *= distance / offset.length()
+        rotated_offset *= distance / current_distance
         rotated_up = pitch_rotation * (yaw_rotation * up)
         return rotated_offset, rotated_up
 
@@ -207,7 +213,7 @@ class Viewer:
         # AGX can orthogonalize the submitted up vector in its view matrix.
         # Compare future reads against the pose AGX actually stored.
         applied_camera = self._app.getCameraData()
-        self._last_orbit_submission = (
+        self._last_orbit_submission = _OrbitSubmission(
             agx.Vec3(*applied_camera.eye),
             agx.Vec3(*applied_camera.center),
             agx.Vec3(*applied_camera.up),
