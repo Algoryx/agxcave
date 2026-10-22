@@ -326,6 +326,16 @@ def test_from_properties_restores_mesh_source_and_geometry(application, tmp_path
     )
 
 
+def test_set_pose_preserves_velocity(application):
+    log = HexagonalLog(HexagonalLogCfg())
+    log.body.setVelocity(agx.Vec3(0.1, 0.2, 0.3))
+    pose = agx.AffineMatrix4x4(agx.Quat(math.pi / 2, agx.Vec3.Z_AXIS()), agx.Vec3(1, 2, 3))
+
+    log.set_pose(pose)
+
+    assert tuple(log.body.getVelocity()) == pytest.approx((0.1, 0.2, 0.3))
+
+
 def test_explicit_log_configs_preserve_types_names_and_order(application, monkeypatch):
     monkeypatch.setattr(random, "shuffle", lambda logs: logs.reverse())
     configs = [
