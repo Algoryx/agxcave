@@ -115,27 +115,15 @@ class WoodLogCfg(RigidBodyCfg):
             length=properties["length"],
             color=(float(red), float(green), float(blue)),
         )
-        if "composite" in properties:
-            raw = properties["composite"]
-            if raw is not None:
-                cfg.composite = CompositeGeometryCfg(
-                    num_segments=raw["num_segments"],
-                    bend_angle_sigma=raw["bend_angle_sigma"],
-                    taper_ratio=raw["taper_ratio"],
-                    segment_bends=(
-                        tuple(tuple(pair) for pair in raw["segment_bends"])
-                        if raw["segment_bends"] is not None
-                        else None
-                    ),
-                )
-        elif "num_segments" in properties:
-            # Earlier versioned records stored composite settings at the top level.
-            cfg.composite = CompositeGeometryCfg(
-                num_segments=properties["num_segments"],
-                bend_angle_sigma=properties["bend_angle_sigma"],
-                taper_ratio=properties["taper_ratio"],
-                segment_bends=tuple(tuple(pair) for pair in properties["segment_bends"]),
-            )
+        raw = properties["composite"]
+        cfg.composite = CompositeGeometryCfg(
+            num_segments=raw["num_segments"],
+            bend_angle_sigma=raw["bend_angle_sigma"],
+            taper_ratio=raw["taper_ratio"],
+            segment_bends=(
+                tuple(tuple(pair) for pair in raw["segment_bends"]) if raw["segment_bends"] is not None else None
+            ),
+        )
         return cfg
 
     def validate(self) -> None:

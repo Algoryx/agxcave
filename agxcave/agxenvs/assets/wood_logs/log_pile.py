@@ -174,7 +174,7 @@ class LogPile(RigidBodyCollection):
         Save a versioned pile file, including sampled composite-log bends.
 
         New files use version 2 with nested composite settings. ``load_pile_info``
-        and ``from_file`` also accept version 1 and fixed-record binary files.
+        and ``from_file`` also accept the original fixed-record binary format.
 
         Args:
           filename: (str) filename (path) to save to
@@ -379,7 +379,7 @@ def load_pile_info(filename):
             if len(version_bytes) != 4:
                 raise ValueError("Truncated log pile file version.")
             version = struct.unpack("<I", version_bytes)[0]
-            if version not in (1, _PILE_FILE_VERSION):
+            if version != _PILE_FILE_VERSION:
                 raise ValueError(f"Unsupported log pile file version: {version}.")
             payload = json.load(f)
             file_header = payload["header"]
