@@ -16,11 +16,11 @@ from agxcave.agxenvs.utils.distributions import color_distribution
 
 if TYPE_CHECKING:
     from .wood_log_cfg import (
-        SegmentedGeometryCfg,
         CylinderLogCfg,
         MeshLogCfg,
         MultiSkewLogCfg,
         MultiSquareLogCfg,
+        SegmentedGeometryCfg,
         SquareLogCfg,
         TestLogCfg,
         WoodLogCfg,
@@ -32,7 +32,8 @@ class Log(RigidBody):
 
     cfg: WoodLogCfg
 
-    def __init__(self, cfg: WoodLogCfg, **_):
+    def __init__(self, cfg: WoodLogCfg, *, rng: np.random.Generator | None = None, **_):
+        self._rng = rng
         cfg.validate()
         self.diameter = cfg.diameter
         self.length = cfg.length
@@ -123,7 +124,10 @@ class Log(RigidBody):
         segment_bends = []
         for index in range(segmented_geometry.num_segments):
             if segmented_geometry.segment_bends is None:
-                bend_x, bend_z = np.random.normal(0.0, segmented_geometry.bend_angle_sigma, size=2)
+                if self._rng is None:
+                    bend_x, bend_z = np.random.normal(0.0, segmented_geometry.bend_angle_sigma, size=2)
+                else:
+                    bend_x, bend_z = self._rng.normal(0.0, segmented_geometry.bend_angle_sigma, size=2)
             else:
                 bend_x, bend_z = segmented_geometry.segment_bends[index]
             segment_bends.append((float(bend_x), float(bend_z)))
@@ -296,9 +300,12 @@ class TestLog(Log):
     cfg: TestLogCfg
     shapes_per_segment = 1
 
-    def __init__(self, cfg: TestLogCfg, **kwargs):
-        cfg.diameter *= 1 + cfg.sigma * 2 * (np.random.rand() - 0.5)
-        super().__init__(cfg, **kwargs)
+    def __init__(self, cfg: TestLogCfg, *, rng: np.random.Generator | None = None, **kwargs):
+        if rng is None:
+            cfg.diameter *= 1 + cfg.sigma * 2 * (np.random.rand() - 0.5)
+        else:
+            cfg.diameter *= 1 + cfg.sigma * 2 * (rng.random() - 0.5)
+        super().__init__(cfg, rng=rng, **kwargs)
 
     def _add_segment(
         self,

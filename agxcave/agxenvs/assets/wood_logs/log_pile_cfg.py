@@ -42,7 +42,12 @@ class LogPileCfg(RigidBodyCollectionCfg):
     sigma_rot: float = 0.0
     """Maximum uniform yaw deviation in radians for logs without a pose."""
 
+    seed: int | None = None
+    """Seed repeatable geometry and placement; None uses fresh entropy, and resets advance the random stream."""
+
     def validate(self) -> None:
+        if self.seed is not None and (not isinstance(self.seed, int) or isinstance(self.seed, bool) or self.seed < 0):
+            raise ValueError("LogPileCfg.seed must be a non-negative integer or None.")
         if self.rigid_bodies:
             if self.wood_log_cfg is not None:
                 raise ValueError("LogPileCfg.rigid_bodies cannot be combined with wood_log_cfg.")

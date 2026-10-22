@@ -3,6 +3,7 @@
 import copy
 import json
 import math
+import pickle
 import random
 import struct
 from typing import cast
@@ -28,13 +29,13 @@ from agxcave.agxenvs.assets.wood_logs.wood_log import (
 )
 from agxcave.agxenvs.assets.wood_logs.wood_log_cfg import (
     LOG_CFG_TYPES,
-    SegmentedGeometryCfg,
     CylinderLogCfg,
     HexagonalLogCfg,
     MeshLogCfg,
     MultiSkewLogCfg,
     MultiSquareLogCfg,
     OctagonalLogCfg,
+    SegmentedGeometryCfg,
     SquareLogCfg,
     WoodLogCfg,
 )
@@ -63,7 +64,7 @@ def _segmented_geometry_cfg_type(log_class) -> type[WoodLogCfg]:
     return HexagonalLogCfg if log_class is HexagonalLog else OctagonalLogCfg
 
 
-def _segmented_geometry_geometry(cfg: WoodLogCfg) -> SegmentedGeometryCfg:
+def _segmented_geometry(cfg: WoodLogCfg) -> SegmentedGeometryCfg:
     assert cfg.segmented_geometry.num_segments > 1
     return cfg.segmented_geometry
 
@@ -174,6 +175,45 @@ def test_log_construction_validates_segmented_geometry_configuration():
         CylinderLog(cfg)
 
 
+def test_log_pile_seed_reproduces_logs_without_changing_global_random_state(application):
+    cfg = LogPileCfg(
+        wood_log_cfg=RandomDiameterLogCfg(
+            sigma=0.3,
+            segmented_geometry=SegmentedGeometryCfg(num_segments=4, bend_angle_sigma=0.1),
+        ),
+        num_logs=3,
+        sigma_pos=0.2,
+        sigma_rot=0.3,
+        seed=1234,
+    )
+    numpy_state = pickle.dumps(np.random.get_state())
+    python_state = random.getstate()
+
+    first = LogPile(cfg)
+    assert pickle.dumps(np.random.get_state()) == numpy_state
+    assert random.getstate() == python_state
+
+    second = LogPile(cfg)
+    assert random.getstate() == python_state
+    assert pickle.dumps(np.random.get_state()) == numpy_state
+    for first_log, second_log in zip(first, second):
+        assert first_log.get_properties() == second_log.get_properties()
+        np.testing.assert_allclose(_geometry_snapshot(first_log), _geometry_snapshot(second_log), atol=1e-12)
+
+    different = LogPile(cfg.replace(seed=1235))
+    assert any(
+        not np.allclose(_geometry_snapshot(first_log), _geometry_snapshot(other_log))
+        for first_log, other_log in zip(first, different)
+    )
+
+
+@pytest.mark.parametrize("seed", [-1, 1.5, True])
+def test_log_pile_rejects_invalid_seed(seed):
+    cfg = LogPileCfg(wood_log_cfg=SquareLogCfg(), seed=seed)
+    with pytest.raises(ValueError, match="seed"):
+        cfg.validate()
+
+
 def test_log_geometry_is_reproducible_with_seed(application):
     cfg = HexagonalLogCfg(segmented_geometry=SegmentedGeometryCfg(num_segments=8, bend_angle_sigma=0.1))
     np.random.seed(17)
@@ -232,14 +272,12 @@ def test_explicit_segment_bends_override_sampling(application, log_type, monkeyp
     start, end = log.get_endpoints()
     assert tuple(start) == pytest.approx((-1.0, 0.0, 0.0))
     assert tuple(end) == pytest.approx((-1.0, 2.0, 0.0))
-    assert (
-        log.get_properties()["segmented_geometry"]["segment_bends"] == _segmented_geometry_geometry(cfg).segment_bends
-    )
+    assert log.get_properties()["segmented_geometry"]["segment_bends"] == _segmented_geometry(cfg).segment_bends
 
 
 def test_save_load_preserves_mixed_pile_after_shuffle(application, tmp_path, monkeypatch):
     # Force a nonidentity shuffle so positional zips cannot silently pass.
-    monkeypatch.setattr(random, "shuffle", lambda logs: logs.reverse())
+    monkeypatch.setattr(random.Random, "shuffle", lambda self, logs: logs.reverse())
     hex_cfg = HexagonalLogCfg(length=2.0, segmented_geometry=SegmentedGeometryCfg(num_segments=2, taper_ratio=0.9))
     oct_cfg = OctagonalLogCfg(length=3.0, segmented_geometry=SegmentedGeometryCfg(num_segments=3, taper_ratio=0.8))
     pile = LogPile(LogPileCfg(rigid_bodies={"hex": hex_cfg, "oct": oct_cfg}))
@@ -339,7 +377,7 @@ def test_set_pose_preserves_velocity(application):
 
 
 def test_explicit_log_configs_preserve_types_names_and_order(application, monkeypatch):
-    monkeypatch.setattr(random, "shuffle", lambda logs: logs.reverse())
+    monkeypatch.setattr(random.Random, "shuffle", lambda self, logs: logs.reverse())
     configs = [
         HexagonalLogCfg(name="hex", length=2.0, segmented_geometry=SegmentedGeometryCfg(num_segments=2)),
         OctagonalLogCfg(length=3.0, segmented_geometry=SegmentedGeometryCfg(num_segments=3)),
@@ -350,7 +388,7 @@ def test_explicit_log_configs_preserve_types_names_and_order(application, monkey
     assert [log.body.getName() for log in pile] == ["hex", "Log_00001"]
     assert [len(_shapes(log)) for log in pile] == [6, 12]
     assert [log.length for log in pile] == [2.0, 3.0]
-    assert all(_segmented_geometry_geometry(cfg).segment_bends is None for cfg in configs)
+    assert all(_segmented_geometry(cfg).segment_bends is None for cfg in configs)
     assert configs[1].name is None
     pile.reset()
     assert [log.body.getName() for log in pile] == ["hex", "Log_00001"]
@@ -483,7 +521,7 @@ def test_explicit_poses_use_pile_frame_and_preserve_identity_pose(application):
     assert tuple(identity.body.getRotation() * agx.Vec3.X_AXIS()) == pytest.approx((0.0, 1.0, 0.0))
 
 
-def test_reset_reapplies_fixed_poses_and_resamples_only_generated_logs(application, monkeypatch):
+def test_reset_reapplies_fixed_poses_and_resamples_only_generated_logs(application):
     pile = LogPile(
         LogPileCfg(
             position=(0.0, 0.0, 0.0),
@@ -504,8 +542,18 @@ def test_reset_reapplies_fixed_poses_and_resamples_only_generated_logs(applicati
         log.body.setPosition(agx.Vec3(100, 100, 100))
         log.body.setVelocity(agx.Vec3(1, 2, 3))
         log.body.setAngularVelocity(agx.Vec3(3, 2, 1))
+
+    class FixedRng:
+        value = 0.0
+
+        def uniform(self, low, high, size=None):
+            value = low + (high - low) * self.value
+            return np.full(size, value) if size is not None else value
+
+    fixed_rng = FixedRng()
+    pile._rng = cast(np.random.Generator, fixed_rng)
     for value in (0.25, 0.75):
-        monkeypatch.setattr(np.random, "rand", lambda *size: np.full(size, value) if size else value)
+        fixed_rng.value = value
         pile.reset()
         assert tuple(fixed.body.getPosition()) == pytest.approx((1.0, 2.0, 10.0))
         assert tuple(generated.body.getPosition()) == pytest.approx((2 * value - 1, 2 * value - 1, 0.2))
@@ -639,11 +687,11 @@ def test_log_cfg_from_properties_needs_no_active_simulation(monkeypatch):
     assert (cfg.length, cfg.diameter) == (3.0, 0.5)
     assert cfg.color == (0.1, 0.2, 0.3)
     assert (
-        _segmented_geometry_geometry(cfg).num_segments,
-        _segmented_geometry_geometry(cfg).bend_angle_sigma,
-        _segmented_geometry_geometry(cfg).taper_ratio,
+        _segmented_geometry(cfg).num_segments,
+        _segmented_geometry(cfg).bend_angle_sigma,
+        _segmented_geometry(cfg).taper_ratio,
     ) == (2, 0.1, 0.9)
-    assert _segmented_geometry_geometry(cfg).segment_bends == ((0.1, 0.2), (0.3, 0.4))
+    assert _segmented_geometry(cfg).segment_bends == ((0.1, 0.2), (0.3, 0.4))
     assert cfg.pose is not None
     assert tuple(cfg.pose[1]) == pytest.approx((1.0, 2.0, 3.0))
     assert cfg.init_state.pos == pytest.approx((1.0, 2.0, 3.0))
@@ -971,7 +1019,7 @@ def test_mesh_configs_do_not_accept_segmented_geometry():
         MeshLog(cfg)
 
 
-def test_nested_hydra_override_enables_updates_and_disables_segmented_geometry_geometry(application):
+def test_nested_hydra_override_enables_updates_and_disables_segmented_geometry(application):
     env_cfg = SegmentedLogOverrideEnvCfg()
     hydra_cfg = OmegaConf.create({"env": env_cfg.to_dict()})
     override = OmegaConf.from_dotlist(
@@ -985,7 +1033,7 @@ def test_nested_hydra_override_enables_updates_and_disables_segmented_geometry_g
     env_cfg.from_dict(merged["env"])
     log_cfg = env_cfg.scene.log_pile.wood_log_cfg
     assert log_cfg is not None
-    segmented_geometry = _segmented_geometry_geometry(log_cfg)
+    segmented_geometry = _segmented_geometry(log_cfg)
     assert segmented_geometry.num_segments == 2
     assert segmented_geometry.taper_ratio == SegmentedGeometryCfg().taper_ratio
     env_cfg.scene.log_pile.validate()
@@ -997,7 +1045,7 @@ def test_nested_hydra_override_enables_updates_and_disables_segmented_geometry_g
     restored.from_dict(saved)
     restored_log_cfg = restored.scene.log_pile.wood_log_cfg
     assert restored_log_cfg is not None
-    assert _segmented_geometry_geometry(restored_log_cfg).num_segments == 2
+    assert _segmented_geometry(restored_log_cfg).num_segments == 2
 
     env_cfg.from_dict({"scene": {"log_pile": {"wood_log_cfg": {"segmented_geometry": {"num_segments": 4}}}}})
     assert log_cfg.segmented_geometry is segmented_geometry
@@ -1031,7 +1079,7 @@ def test_saved_mesh_properties_reject_enabled_segmented_geometry_before_construc
             "segment_bends": [[0.0, 0.0], [0.0, 0.0]],
         },
     }
-    with pytest.raises(ValueError, match="does not support segmented_geometry"):
+    with pytest.raises(ValueError, match="does not support segmented geometry"):
         WoodLogCfg.from_properties(properties)
-    with pytest.raises(ValueError, match="does not support segmented_geometry"):
+    with pytest.raises(ValueError, match="does not support segmented geometry"):
         Log.from_properties(properties)

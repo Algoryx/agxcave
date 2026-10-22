@@ -44,7 +44,20 @@ class LogPile(RigidBodyCollection):
 
     def __init__(self, cfg: LogPileCfg):
         self.sim = simulation()
+        cfg.validate()
+        self._rng = np.random.default_rng(cfg.seed)
+        self._py_rng = random.Random(cfg.seed)
         super().__init__(cfg.copy())
+
+    def _create_asset(self, cfg: RigidBodyCfg):
+        """Construct logs with the pile's local random generator."""
+        from .wood_log_cfg import WoodLogCfg
+
+        if not isinstance(cfg, WoodLogCfg):
+            raise TypeError("LogPile child assets must use WoodLogCfg.")
+        if not isinstance(cfg.class_type, type) or not issubclass(cfg.class_type, Log):
+            raise TypeError("LogPile child configs must construct Log subclasses.")
+        return cfg.class_type(cfg, rng=self._rng)
 
     def _initialize_impl(self):
         self.cfg.validate()
@@ -282,7 +295,7 @@ class LogPile(RigidBodyCollection):
         dz = 0
         # Preserve explicit mapping order; only generated placements are shuffled.
         if not self._explicit_logs:
-            random.shuffle(self.logs)
+            self._py_rng.shuffle(self.logs)
         generated_logs = []
         pile_rotation = agx.Quat(yaw, agx.Vec3.Z_AXIS())
         for log in self:
@@ -295,16 +308,16 @@ class LogPile(RigidBodyCollection):
                 rotation = local_pose.getRotate() * pile_rotation
                 log.set_pose(agx.AffineMatrix4x4(rotation, position))
         if self._explicit_logs:
-            random.shuffle(generated_logs)
+            self._py_rng.shuffle(generated_logs)
         for log in generated_logs:
             # Add half-diameter
             dz += log.diameter / 2
             # Generate random x- and y- displacements
-            dx, dy = 2 * (np.random.rand(2) - 0.5) * self.sigma_pos
+            dx, dy = self._rng.uniform(-self.sigma_pos, self.sigma_pos, size=2)
             # Set position
             log.body.setPosition(agx.Vec3(x + dx, y + dy, z + dz))
             # Set rotation
-            random_deviation = 2 * (np.random.rand() - 0.5) * self.sigma_rot
+            random_deviation = self._rng.uniform(-self.sigma_rot, self.sigma_rot)
             log.body.setRotation(agx.EulerAngles(yaw + random_deviation, 0, 0, agx.EulerConvention.ZYXr))
             # Add second diameter of log to counter, to prepare for next layer
             dz += log.diameter / 2
