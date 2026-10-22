@@ -224,10 +224,26 @@ def _build_vec_normalized_env(env: DummyVecEnv, vec_normalize_path: str, agent_c
 
 class _CommandPlayCfg(Protocol):
     keyboard_command_control: KeyboardCommandControlCfg
+    joystick_command_control: JoystickCommandControlCfg
 
 
-def _load_command_device_cfg(task_name: str) -> _CommandPlayCfg:
-    return cast(_CommandPlayCfg, load_cfg_from_registry(task_name, "command_play_cfg_entry_point"))
+def _select_command_cfg(task_name: str, command_device: str) -> KeyboardCommandControlCfg | JoystickCommandControlCfg:
+    device_cfg = cast(_CommandPlayCfg, load_cfg_from_registry(task_name, "command_play_cfg_entry_point"))
+    if command_device == "keyboard" and hasattr(device_cfg, "keyboard_command_control"):
+        return device_cfg.keyboard_command_control
+    if command_device == "joystick" and hasattr(device_cfg, "joystick_command_control"):
+        return device_cfg.joystick_command_control
+    raise ValueError(f"Task {task_name!r} does not configure --command-device {command_device!r}.")
+
+
+def _wrap_command_control(
+    env: gym.Env, command_cfg: KeyboardCommandControlCfg | JoystickCommandControlCfg | None
+) -> gym.Env:
+    if command_cfg is None:
+        return env
+    if isinstance(command_cfg, KeyboardCommandControlCfg):
+        return KeyboardCommandControlWrapper(env, command_cfg)
+    return JoystickCommandControlWrapper(env, command_cfg)
 
 
 def _print_command_bindings(
@@ -310,17 +326,9 @@ def _run_play(env_cfg, agent_cfg, args_cli):
     if not env_cfg.sim.headless or args_cli.video:
         env_cfg.sim.render_interval = max(1, env_cfg.sim.render_interval)
 
-    command_device_cfg = None
     command_cfg = None
     if args_cli.command_device is not None:
-        command_device_cfg = _load_command_device_cfg(args_cli.task)
-        config_name = f"{args_cli.command_device}_command_control"
-        try:
-            command_cfg = getattr(command_device_cfg, config_name)
-        except AttributeError as exc:
-            raise ValueError(
-                f"Task {args_cli.task!r} does not configure --command-device {args_cli.command_device!r}."
-            ) from exc
+        command_cfg = _select_command_cfg(args_cli.task, args_cli.command_device)
         if args_cli.command_device == "joystick":
             if not isinstance(command_cfg, JoystickCommandControlCfg):
                 raise TypeError("Joystick command control must use JoystickCommandControlCfg.")
@@ -355,12 +363,7 @@ def _run_play(env_cfg, agent_cfg, args_cli):
             agx_args.extend(["--videoName", video_path])
 
     base_env = gym.make(args_cli.task, cfg=env_cfg, agx_args=agx_args)
-    policy_env = base_env
-    if command_cfg is not None:
-        if args_cli.command_device == "keyboard":
-            policy_env = KeyboardCommandControlWrapper(policy_env, command_cfg)
-        else:
-            policy_env = JoystickCommandControlWrapper(policy_env, command_cfg)
+    policy_env = _wrap_command_control(base_env, command_cfg)
 
     wrapped_env = EpisodeStatsWrapper(policy_env)
     if not args_cli.headless:

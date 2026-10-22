@@ -43,6 +43,16 @@ def test_play_command_device_is_optional(arguments, command_device):
     assert args.command_device == command_device
 
 
+@pytest.mark.parametrize("command_device", ["keyboard", "joystick"])
+def test_missing_command_device_config_reports_task_and_device(monkeypatch, command_device):
+    monkeypatch.setattr(play_sb3_cli, "load_cfg_from_registry", lambda _task, _key: SimpleNamespace())
+
+    with pytest.raises(ValueError) as exc_info:
+        play_sb3_cli._select_command_cfg("agxcave/Task-v0", command_device)
+
+    assert str(exc_info.value) == f"Task 'agxcave/Task-v0' does not configure --command-device {command_device!r}."
+
+
 @pytest.mark.parametrize(
     ("viewer_cfg", "expected_error"),
     [
@@ -68,8 +78,8 @@ def test_joystick_camera_configuration_is_checked_before_environment_creation(
     monkeypatch.setattr(play_sb3_cli, "_load_play_agent_cfg", lambda *_args: {"normalize_obs": False})
     monkeypatch.setattr(
         play_sb3_cli,
-        "_load_command_device_cfg",
-        lambda _task: SimpleNamespace(joystick_command_control=command_cfg),
+        "load_cfg_from_registry",
+        lambda _task, _key: SimpleNamespace(joystick_command_control=command_cfg),
     )
     monkeypatch.setattr(play_sb3_cli, "build_agx_args", lambda *_args, **_kwargs: [])
 
@@ -137,7 +147,7 @@ def test_joystick_play_reports_only_completed_episodes_after_early_exit(monkeypa
     monkeypatch.setattr(play_sb3_cli, "_resolve_model_path", lambda _path: str(model_path))
     monkeypatch.setattr(play_sb3_cli, "_load_play_env_cfg", lambda _path, cfg, _task: cfg)
     monkeypatch.setattr(play_sb3_cli, "_load_play_agent_cfg", lambda *_args: {"normalize_obs": False})
-    monkeypatch.setattr(play_sb3_cli, "_load_command_device_cfg", lambda _task: command_device_cfg)
+    monkeypatch.setattr(play_sb3_cli, "load_cfg_from_registry", lambda _task, _key: command_device_cfg)
     monkeypatch.setattr(play_sb3_cli.gym, "make", lambda *_args, **_kwargs: object())
     monkeypatch.setattr(
         play_sb3_cli,
@@ -841,7 +851,7 @@ def test_play_passes_saved_environment_config_to_gym_before_playback_overrides(
     env_cfg = _RestorableEnvCfg()
     command_cfg = KeyboardCommandControlCfg(command_term_name="base_velocity", command_mappings={}, reset_key="r")
     command_device_cfg = SimpleNamespace(keyboard_command_control=command_cfg, setup_viewer=lambda _env: None)
-    monkeypatch.setattr(play_sb3_cli, "_load_command_device_cfg", lambda _task: command_device_cfg)
+    monkeypatch.setattr(play_sb3_cli, "load_cfg_from_registry", lambda _task, _key: command_device_cfg)
     monkeypatch.setattr(play_sb3_cli, "KeyboardCommandControlWrapper", lambda wrapped_env, _cfg: wrapped_env)
 
     play_sb3_cli._run_play(env_cfg, {"normalize_obs": False}, args_cli)
