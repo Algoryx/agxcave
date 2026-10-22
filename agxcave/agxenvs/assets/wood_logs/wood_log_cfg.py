@@ -74,15 +74,17 @@ class WoodLogCfg(RigidBodyCfg):
         pile_frame: AgxPose | None = None,
         restore_pose: bool = True,
     ) -> WoodLogCfg:
-        """Decode saved log properties without creating simulation objects.
+        """Build a config to recreate a log from ``Log.get_properties()``.
 
-        Saved transforms are world poses. With no ``pile_frame``, use a pile
-        with zero position and yaw. Otherwise pass its world (rotation, position)
-        to convert the saved pose into pile-local coordinates. Standalone logs
-        receive the saved world pose through ``init_state``.
+        Returns the matching concrete config with the saved geometry and color.
+        By default, restores the world pose in ``init_state`` and sets ``pose``
+        for fixed placement in a pile.
 
-        ``restore_pose=False`` selects generated placement. The recorded log type
-        determines the concrete config subclass. The input is not modified.
+        Pass the target pile's world ``(rotation, position)`` as ``pile_frame``
+        to express ``pose`` in that pile's coordinates. Without it, ``pose``
+        uses world coordinates, suitable for a pile at zero position and yaw.
+        Set ``restore_pose=False`` to keep the default initial state and let
+        the pile generate placement.
         """
         cfg_type = LOG_CFG_TYPES[LOG_TYPES_INV[properties["log_type_int"]]]
         if not issubclass(cfg_type, cls):
