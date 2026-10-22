@@ -16,7 +16,7 @@ from agxcave.agxenvs.utils.distributions import color_distribution
 
 if TYPE_CHECKING:
     from .wood_log_cfg import (
-        CompositeGeometryCfg,
+        SegmentedGeometryCfg,
         CylinderLogCfg,
         MeshLogCfg,
         MultiSkewLogCfg,
@@ -66,7 +66,7 @@ class Log(RigidBody):
             "length": self.length,
             "transform": agx_affine_matrix4x4_to_list(self.body.getTransform()),
             "color": np.asarray(self.cfg.color).tolist(),
-            "composite": self.cfg.composite.to_dict(),
+            "segmented_geometry": self.cfg.segmented_geometry.to_dict(),
         }
 
         return properties
@@ -102,30 +102,30 @@ class Log(RigidBody):
     def _build_geometry(self) -> agxCollide.Geometry:
         geometry = agxCollide.Geometry()
         axis = self._longitudinal_axis()
-        composite = self.cfg.composite
-        if composite.num_segments < 2:
+        segmented_geometry = self.cfg.segmented_geometry
+        if segmented_geometry.num_segments < 2:
             self._add_segment(
                 geometry, center=agx.Vec3(), orientation=agx.Quat(), length=self.length, diameter=self.diameter
             )
             self._local_endpoints = (axis * (-self.length / 2), axis * (self.length / 2))
             return geometry
-        return self._build_composite_geometry(geometry, axis, composite)
+        return self._build_segmented_geometry(geometry, axis, segmented_geometry)
 
-    def _build_composite_geometry(
-        self, geometry: agxCollide.Geometry, axis: agx.Vec3, composite: CompositeGeometryCfg
+    def _build_segmented_geometry(
+        self, geometry: agxCollide.Geometry, axis: agx.Vec3, segmented_geometry: SegmentedGeometryCfg
     ) -> agxCollide.Geometry:
-        segment_length = self.length / composite.num_segments
-        powers = np.arange(composite.num_segments + 1) - composite.num_segments / 2
-        diameters = self.diameter * composite.taper_ratio**powers
+        segment_length = self.length / segmented_geometry.num_segments
+        powers = np.arange(segmented_geometry.num_segments + 1) - segmented_geometry.num_segments / 2
+        diameters = self.diameter * segmented_geometry.taper_ratio**powers
         endpoint = axis * (-self.length / 2)
         base_endpoint = endpoint
         orientation = agx.Quat()
         segment_bends = []
-        for index in range(composite.num_segments):
-            if composite.segment_bends is None:
-                bend_x, bend_z = np.random.normal(0.0, composite.bend_angle_sigma, size=2)
+        for index in range(segmented_geometry.num_segments):
+            if segmented_geometry.segment_bends is None:
+                bend_x, bend_z = np.random.normal(0.0, segmented_geometry.bend_angle_sigma, size=2)
             else:
-                bend_x, bend_z = composite.segment_bends[index]
+                bend_x, bend_z = segmented_geometry.segment_bends[index]
             segment_bends.append((float(bend_x), float(bend_z)))
             bend = agx.Quat(agx.EulerAngles(bend_x, 0.0, bend_z, agx.EulerConvention.XYZs))
             orientation = orientation * bend
@@ -140,7 +140,7 @@ class Log(RigidBody):
             )
             endpoint = endpoint + orientation * (axis * segment_length)
         self._local_endpoints = (base_endpoint, endpoint)
-        composite.segment_bends = tuple(segment_bends)
+        segmented_geometry.segment_bends = tuple(segment_bends)
         return geometry
 
     def _add_segment(

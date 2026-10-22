@@ -171,9 +171,9 @@ class LogPile(RigidBodyCollection):
 
     def save(self, filename, info_dict=None):
         """
-        Save a versioned pile file, including sampled composite-log bends.
+        Save a versioned pile file, including sampled segmented-log bends.
 
-        New files use version 2 with nested composite settings. ``load_pile_info``
+        New files use version 2 with nested segmented-log settings. ``load_pile_info``
         and ``from_file`` also accept the original fixed-record binary format.
 
         Args:

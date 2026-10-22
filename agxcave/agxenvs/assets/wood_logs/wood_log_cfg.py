@@ -25,8 +25,8 @@ from .wood_log import (
 
 
 @configclass
-class CompositeGeometryCfg(ConfigBase):
-    """Configure a log built from multiple wood-log segments, enabling bending and tapering."""
+class SegmentedGeometryCfg(ConfigBase):
+    """Configure segmentation, bending, and tapering along a log's length."""
 
     num_segments: int = 1
     """Number of segments; one creates a straight log and ignores bend and taper settings."""
@@ -39,13 +39,13 @@ class CompositeGeometryCfg(ConfigBase):
 
     def validate(self) -> None:
         if not isinstance(self.num_segments, int) or self.num_segments < 1:
-            raise ValueError("Composite logs require num_segments to be at least 1.")
+            raise ValueError("Segmented logs require num_segments to be at least 1.")
         if self.num_segments < 2:
             return
         if not np.isfinite(self.bend_angle_sigma) or self.bend_angle_sigma < 0.0:
-            raise ValueError("Composite logs require a non-negative bend_angle_sigma.")
+            raise ValueError("Segmented logs require a non-negative bend_angle_sigma.")
         if not 0.0 < self.taper_ratio <= 1.0:
-            raise ValueError("Composite logs require taper_ratio in the interval (0, 1].")
+            raise ValueError("Segmented logs require taper_ratio in the interval (0, 1].")
         if self.segment_bends is not None:
             bends = np.asarray(self.segment_bends, dtype=float)
             if bends.shape != (self.num_segments, 2) or not np.isfinite(bends).all():
@@ -61,7 +61,7 @@ class WoodLogCfg(RigidBodyCfg):
     length: float = 5.5
     color = (0.4, 0.2, 0.2)
     material_name = "LogMaterial"
-    composite: CompositeGeometryCfg = CompositeGeometryCfg()
+    segmented_geometry: SegmentedGeometryCfg = SegmentedGeometryCfg()
     """Geometry settings; num_segments=1 creates a straight log. MeshLogCfg requires one segment."""
     pose: tuple[tuple[float, float, float, float], tuple[float, float, float]] | None = None
     """Optional pile-relative ((qx, qy, qz, qw), (x, y, z)), reapplied on reset."""
@@ -115,8 +115,8 @@ class WoodLogCfg(RigidBodyCfg):
             length=properties["length"],
             color=(float(red), float(green), float(blue)),
         )
-        raw = properties["composite"]
-        cfg.composite = CompositeGeometryCfg(
+        raw = properties["segmented_geometry"]
+        cfg.segmented_geometry = SegmentedGeometryCfg(
             num_segments=raw["num_segments"],
             bend_angle_sigma=raw["bend_angle_sigma"],
             taper_ratio=raw["taper_ratio"],
@@ -137,7 +137,7 @@ class WoodLogCfg(RigidBodyCfg):
                 or not np.isclose(np.linalg.norm(rotation), 1.0)
             ):
                 raise ValueError("WoodLogCfg.pose rotation must be a finite unit quaternion.")
-        self.composite.validate()
+        self.segmented_geometry.validate()
 
 
 @configclass
@@ -217,8 +217,8 @@ class MeshLogCfg(WoodLogCfg):
 
     def validate(self) -> None:
         super().validate()
-        if self.composite.num_segments > 1:
-            raise ValueError("MeshLogCfg does not support composite geometry.")
+        if self.segmented_geometry.num_segments > 1:
+            raise ValueError("MeshLogCfg does not support segmented geometry.")
 
     class_type: type[Log] = MeshLog
     log_mesh: int | None = None
