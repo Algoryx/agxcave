@@ -7,7 +7,6 @@
   - Breaking change: Rename `Affine.map` and `Affine.inv_map` to `map_position` and `inv_map_position`. Use the new `map_velocity` and `inv_map_velocity` methods for velocity conversion.
   - Fix affine joint velocity conversion.
   - Fix command-device playback overriding the configured `SimulationCfg.render_interval` when `--render-interval` is omitted.
-  - Breaking change: Use command line interface `agxcave play lerobot` instead of running `play_lerobot.py`.
   - Add boom-tip position and velocity actions with independent radial, slew, and vertical commands. Hybrid inverse kinematics combines direct joint commands with an IK solve for the remaining joints. Differential IK can constrain linear motion, angular motion, or both.
   - Add the `Forwarder-Grasping-Boom-Tip-Control-v0` task with keyboard and joystick teleoperation and hinge-to-cylinder mappings.
   - Update the forwarder model to expose boom and stick hinges for task-space kinematics, couple the grapple jaws, enable actuator zero-speed locking, and increase friction in the passive grapple hinges.
