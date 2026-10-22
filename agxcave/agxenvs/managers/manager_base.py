@@ -13,11 +13,16 @@ from agxcave.agxenvs.utils.string import string_to_callable, resolve_matching_na
 from .manager_term_cfg import ManagerTermBaseCfg
 
 if TYPE_CHECKING:
+    import torch
+
     from agxcave.agxenvs import ManagerBasedEnv
 
 
 class ManagerTermBase(ABC):
     """Parent for every manager term (reward, observation, action, …)."""
+
+    metrics: dict[str, torch.Tensor | list[float] | tuple[float, ...] | float]
+    """Optional per-episode metrics. Only set by terms that report metrics, so check with ``hasattr`` first."""
 
     def __init__(self, cfg: object, env: ManagerBasedEnv):
         self.cfg = cfg
@@ -103,9 +108,7 @@ class ManagerBase(ABC):
             term_cfg.func = string_to_callable(term_cfg.func)
 
         # instantiate class-based terms
-        if inspect.isclass(term_cfg.func) and (
-            issubclass(term_cfg.func, ManagerBase) or issubclass(term_cfg.func, ManagerTermBase)
-        ):
+        if inspect.isclass(term_cfg.func) and issubclass(term_cfg.func, ManagerTermBase):
             term_cfg.func = term_cfg.func(cfg=term_cfg, env=self._env)
 
         if not callable(term_cfg.func):

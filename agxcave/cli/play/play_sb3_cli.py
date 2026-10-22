@@ -320,8 +320,6 @@ def _run_play(env_cfg, agent_cfg, args_cli):
             raise ValueError(
                 f"Task {args_cli.task!r} does not configure --command-device {args_cli.command_device!r}."
             ) from exc
-        if args_cli.render_interval is None:
-            env_cfg.sim.render_interval = 1
         env_cfg.scene.scene_decorator.font_size = 0.014
         _print_command_bindings(args_cli.command_device, command_cfg)
 

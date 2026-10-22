@@ -3,7 +3,7 @@
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, cast
 from collections.abc import Callable, Sequence
 from prettytable import PrettyTable
 import torch
@@ -88,13 +88,8 @@ class CurriculumManager(ManagerBase):
     Operations.
     """
 
-    def reset(self, env_ids: Sequence[int] | None = None) -> dict[str, float]:
+    def reset(self) -> dict[str, float]:
         """Returns the current state of individual curriculum terms.
-
-        Note:
-            This function does not use the environment indices :attr:`env_ids`
-            and logs the state of all the terms. The argument is only present
-            to maintain consistency with other classes.
 
         Returns:
             Dictionary of curriculum terms and their states.
@@ -116,25 +111,21 @@ class CurriculumManager(ManagerBase):
                     extras[f"Curriculum/{term_name}"] = term_state
         # reset all the curriculum terms
         for term_cfg in self._class_term_cfgs:
-            term_cfg.func.reset()
+            # _prepare_terms only adds terms whose func is a ManagerTermBase instance to _class_term_cfgs.
+            cast(ManagerTermBase, term_cfg.func).reset()
         # return logged information
         return extras
 
-    def compute(self, env_ids: Sequence[int] | None = None):
+    def compute(self):
         """Update the curriculum terms.
 
         This function calls each curriculum term managed by the class.
-
-        Args:
-            env_ids: The list of environment IDs to update.
-                If None, all the environments are updated. Defaults to None.
         """
-        # resolve environment indices
-        if env_ids is None:
-            env_ids = slice(None)
         # iterate over all the curriculum terms
         for name, term_cfg in zip(self._term_names, self._term_cfgs):
-            state = term_cfg.func(self._env, **term_cfg.params)
+            # Term classes were instantiated by _resolve_common_term_cfg, so func is a callable term here.
+            func = cast(Callable[..., float | dict[str, float] | None], term_cfg.func)
+            state = func(self._env, **term_cfg.params)
             self._curriculum_state[name] = state
 
     def get_active_iterable_terms(self) -> Sequence[tuple[str, Sequence[float]]]:
