@@ -14,6 +14,7 @@ import pytest
         ("cli", ["--help"], "list-tasks"),
         ("cli", ["play", "sb3", "--help"], "--deterministic"),
         ("cli", ["play", "lerobot", "--help"], "--task-prompt"),
+        ("lerobot-cli", ["--help"], "--task-prompt"),
         ("saferl", ["--help"], "--algorithm"),
     ],
 )
@@ -26,18 +27,32 @@ def test_playback_help_does_not_import_lerobot(entry_point: str, arguments: list
         import runpy
         import sys
 
+        entry_point = sys.argv[1]
+
         class RejectLeRobot(importlib.abc.MetaPathFinder):
             def find_spec(self, fullname, path=None, target=None):
-                if fullname == "lerobot" or fullname.startswith("lerobot.") or fullname == "agxcave.agxrl.lerobot":
+                if (
+                    fullname == "lerobot"
+                    or fullname.startswith("lerobot.")
+                    or fullname == "agxcave.agxrl.lerobot"
+                    or fullname == "agxcave.cli.play.play_lerobot_impl"
+                ):
                     raise ImportError(f"Unexpected LeRobot startup import: {fullname}")
+                if entry_point == "lerobot-cli" and fullname.split(".")[0] in {"numpy", "torch", "agx", "agxSDK", "agxOSG"}:
+                    raise ImportError(f"Unexpected playback dependency during parser registration: {fullname}")
 
         sys.meta_path.insert(0, RejectLeRobot())
-        entry_point = sys.argv[1]
         sys.argv = ["agxcave", *sys.argv[2:]]
         try:
             if entry_point == "cli":
                 from agxcave.cli.cli import main
                 main()
+            elif entry_point == "lerobot-cli":
+                import argparse
+                from agxcave.cli.play.play_lerobot_cli import configure_parser
+                parser = argparse.ArgumentParser()
+                configure_parser(parser.add_subparsers(dest="source", required=True))
+                parser.parse_args(["lerobot", *sys.argv[1:]])
             else:
                 runpy.run_path("scripts/reinforcement_learning/saferl/play.py", run_name="__main__")
         except SystemExit as error:
@@ -51,6 +66,7 @@ def test_playback_help_does_not_import_lerobot(entry_point: str, arguments: list
             if name.split(".")[0] in {"lerobot", "transformers", "diffusers"}
             or name == "agxcave.agxrl.lerobot"
             or name.startswith("agxcave.agxrl.lerobot.")
+            or name == "agxcave.cli.play.play_lerobot_impl"
         ]
         assert not unexpected, f"Unexpected backend dependencies: {unexpected}"
         """

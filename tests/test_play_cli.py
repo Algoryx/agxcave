@@ -218,6 +218,8 @@ def test_lerobot_play_rejects_checkpoint_option():
 
 
 def test_lerobot_play_uses_a_direct_checkpoint_without_hydra(monkeypatch):
+    from agxcave.cli.play import play_lerobot_impl as lerobot_playback
+
     args = configure_parser(argparse.ArgumentParser()).parse_args(
         ["lerobot", "agxcave/Task-v0", "model/pretrained_model"]
     )
@@ -226,15 +228,16 @@ def test_lerobot_play_uses_a_direct_checkpoint_without_hydra(monkeypatch):
     def fake_run_play(play_args):
         captured["args"] = play_args
 
-    monkeypatch.setattr(play_lerobot_cli, "_run_play", fake_run_play)
+    monkeypatch.setattr(lerobot_playback, "run_play", fake_run_play)
 
     play_lerobot_cli.run(args)
 
+    assert captured["args"] is args
     assert captured["args"].path == Path("model/pretrained_model")
 
 
 def test_lerobot_play_loads_policy_dependencies_when_selected(monkeypatch, tmp_path):
-    from lerobot.policies import factory
+    from agxcave.cli.play import play_lerobot_impl as lerobot_playback
 
     pretrained_path = tmp_path / "pretrained_model"
     _create_pretrained_model(pretrained_path)
@@ -269,9 +272,9 @@ def test_lerobot_play_loads_policy_dependencies_when_selected(monkeypatch, tmp_p
         last_terminated=False,
         last_truncated=False,
     )
-    monkeypatch.setattr(factory, "get_policy_class", get_policy_class)
-    monkeypatch.setattr(factory, "make_pre_post_processors", make_pre_post_processors)
-    monkeypatch.setattr(play_lerobot_cli, "_CheckpointPlaybackEnvironment", lambda **kwargs: robot)
+    monkeypatch.setattr(lerobot_playback, "get_policy_class", get_policy_class)
+    monkeypatch.setattr(lerobot_playback, "make_pre_post_processors", make_pre_post_processors)
+    monkeypatch.setattr(lerobot_playback, "_CheckpointPlaybackEnvironment", lambda **kwargs: robot)
 
     play_lerobot_cli.run(args)
 
@@ -292,35 +295,43 @@ def _create_pretrained_model(path):
 
 
 def test_lerobot_play_resolves_a_model_directory(tmp_path):
+    from agxcave.cli.play import play_lerobot_impl as lerobot_playback
+
     pretrained_path = tmp_path / "pretrained_model"
     _create_pretrained_model(pretrained_path)
 
-    assert play_lerobot_cli._resolve_playback_pretrained_path(pretrained_path) == pretrained_path
+    assert lerobot_playback._resolve_playback_pretrained_path(pretrained_path) == pretrained_path
 
 
 def test_lerobot_play_requires_a_pretrained_model_directory(tmp_path):
+    from agxcave.cli.play import play_lerobot_impl as lerobot_playback
+
     with pytest.raises(FileNotFoundError, match="Expected a LeRobot pretrained_model directory"):
-        play_lerobot_cli._resolve_playback_pretrained_path(tmp_path / "unknown")
+        lerobot_playback._resolve_playback_pretrained_path(tmp_path / "unknown")
 
 
 def test_lerobot_play_rejects_checkpoint_features_missing_from_task_environment():
+    from agxcave.cli.play import play_lerobot_impl as lerobot_playback
+
     with pytest.raises(ValueError, match="does not provide checkpoint feature"):
-        play_lerobot_cli._validate_checkpoint_features(
+        lerobot_playback._validate_checkpoint_features(
             {"observation.state": SimpleNamespace(shape=(2,))},
             {},
         )
 
 
 def test_lerobot_play_rejects_incompatible_checkpoint_feature_shapes():
+    from agxcave.cli.play import play_lerobot_impl as lerobot_playback
+
     with pytest.raises(ValueError, match="incompatible"):
-        play_lerobot_cli._validate_checkpoint_features(
+        lerobot_playback._validate_checkpoint_features(
             {"observation.state": SimpleNamespace(shape=(2,))},
             {"observation.state": {"shape": (3,)}},
         )
 
 
 def test_checkpoint_playback_environment_uses_task_feature_schema(monkeypatch):
-    from agxcave.agxrl.lerobot import dataset_utils
+    from agxcave.cli.play import play_lerobot_impl as lerobot_playback
 
     class FakeApplication:
         def __init__(self):
@@ -357,14 +368,14 @@ def test_checkpoint_playback_environment_uses_task_feature_schema(monkeypatch):
         create_env_calls.append((args, kwargs))
         return environment
 
-    monkeypatch.setattr(dataset_utils, "create_env", fake_create_env)
-    monkeypatch.setattr(dataset_utils, "get_features_from_env", lambda env: features)
-    monkeypatch.setattr(dataset_utils, "prepare_obs_for_lerobot", lambda obs, schema: {"joint_0": obs["state"]})
+    monkeypatch.setattr(lerobot_playback, "create_env", fake_create_env)
+    monkeypatch.setattr(lerobot_playback, "get_features_from_env", lambda env: features)
+    monkeypatch.setattr(lerobot_playback, "prepare_obs_for_lerobot", lambda obs, schema: {"joint_0": obs["state"]})
     policy_features = {
         "observation.state": SimpleNamespace(shape=(2,)),
         "action": SimpleNamespace(shape=(2,)),
     }
-    playback_environment = play_lerobot_cli._CheckpointPlaybackEnvironment(
+    playback_environment = lerobot_playback._CheckpointPlaybackEnvironment(
         task="agxcave/Task-v0",
         policy_features=policy_features,
         input_features=["observation.state"],
@@ -407,7 +418,9 @@ def test_checkpoint_playback_environment_uses_task_feature_schema(monkeypatch):
 
 
 def test_lerobot_action_conversion_flattens_torch_actions():
-    action = play_lerobot_cli._policy_action_to_array(play_lerobot_cli.torch.tensor([[1.0, 2.0]]))
+    from agxcave.cli.play import play_lerobot_impl as lerobot_playback
+
+    action = lerobot_playback._policy_action_to_array(lerobot_playback.torch.tensor([[1.0, 2.0]]))
 
     assert action.tolist() == [1.0, 2.0]
 
