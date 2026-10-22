@@ -15,37 +15,22 @@ from .wood_log_cfg import WoodLogCfg
 
 @configclass
 class LogPileCfg(RigidBodyCollectionCfg):
-    """Use a template and count, or named individual log configs.
+    """Configure a log pile from a template ``wood_log_cfg`` or named ``rigid_bodies``.
 
-    Non-empty ``rigid_bodies`` overrides ``num_logs`` and preserves insertion order.
-    Mapping keys identify assets; an entry's optional name overrides its body name,
-    following :class:`RigidBodyCollectionCfg`. Entries with a
-    ``pose`` are placed relative to ``position`` and ``yaw`` on every reset.
-    Entries without a pose use the pile's stacking and random sampling rules.
-    ``sigma_pos`` and ``sigma_rot`` apply only to logs with ``pose=None``.
-    Explicit poses receive no random variation.
-    Template mode defaults to three logs when ``num_logs`` is omitted.
-
-    Define the pile mode, explicit mapping keys, and concrete log config types in
-    Python. Hydra and saved-environment loading update existing config objects;
-    they do not reconstruct concrete configs for new mapping entries. Saved log
-    properties can populate this mapping using ``WoodLogCfg.from_properties()``.
-
-    For example, ``rigid_bodies={"short": CylinderLogCfg(length=2.0),
-    "long": HexagonalLogCfg(length=5.0)}`` selects two individually configured
-    logs. Use ``wood_log_cfg=CylinderLogCfg(), num_logs=3`` instead to generate
-    three logs from one template.
+    Explicit bodies override ``num_logs`` and preserve insertion order.
+    Configured poses are reapplied relative to the pile on reset;
+    logs without poses use randomized stacking.
     """
 
     class_type: type = LogPile
 
     wood_log_cfg: WoodLogCfg | None = None
-    """Template for generated logs; mutually exclusive with rigid_bodies."""
+    """Template for generated logs; mutually exclusive with ``rigid_bodies``."""
     num_logs: int = 3
-    """Number of template-generated logs; ignored when rigid_bodies is non-empty."""
+    """Number of template-generated logs; ignored when ``rigid_bodies`` is non-empty."""
 
     rigid_bodies: dict[str, WoodLogCfg] = {}
-    """Named log configurations; overrides num_logs and is mutually exclusive with wood_log_cfg."""
+    """Named log configurations; overrides ``num_logs`` and is mutually exclusive with ``wood_log_cfg``."""
 
     yaw: float = 0.5 * np.pi
     """Pile frame's rotation about world Z, in radians."""
