@@ -68,7 +68,7 @@ def _current_chain_q(robot, chain_name: str = "arm") -> list[float]:
         for joint in robot.kinematic_chains[chain_name].controllable_joints
     )
     return [
-        robot.joint_interface.joints[name].affine.inv_map(robot.joint_interface.joints[name].position)
+        robot.joint_interface.joints[name].affine.inv_map_position(robot.joint_interface.joints[name].position)
         for name in joint_names
     ]
 

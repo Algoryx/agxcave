@@ -69,13 +69,13 @@ def _invert_new_action_term_transform(
 def _inv_affine_map(q: Sequence[float], joints: Sequence[Any] | dict[str, Any]):
     if type(joints) is dict:
         joints = tuple(joints.values())
-    return [joint.affine.inv_map(q_value) for joint, q_value in zip(joints, q, strict=True)]
+    return [joint.affine.inv_map_position(q_value) for joint, q_value in zip(joints, q, strict=True)]
 
 
 def _apply_affine_map(q: Sequence[float], joints: Sequence[Any] | dict[str, Any]):
     if type(joints) is dict:
         joints = tuple(joints.values())
-    return [joint.affine.map(q_value) for joint, q_value in zip(joints, q, strict=True)]
+    return [joint.affine.map_position(q_value) for joint, q_value in zip(joints, q, strict=True)]
 
 
 class FromTaskSpaceConverter(TaskSpaceAction[agx_math.AgxPose]):
@@ -284,7 +284,7 @@ class FromJointSpaceConverter(JointPositionAction):
         return q, extra_joint
 
     def _get_current_q(self) -> list[float]:
-        return [joint.affine.inv_map(joint.position) for joint in self._joints.values()]
+        return [joint.affine.inv_map_position(joint.position) for joint in self._joints.values()]
 
     def _resolve_joint_state(
         self,

@@ -1,13 +1,15 @@
 import agx
 import pytest
 from openplx.Physics.Signals import (
-    AngularVelocity1DInput,
     AngleInput,
+    AngularVelocity1DInput,
     Force1DInput,
     LinearVelocity1DInput,
     Position1DInput,
     Torque1DInput,
 )
+
+from agxcave.agxenvs.assets import ArticulationCfg
 from agxcave.agxenvs.control.controller_builder import build_controllers
 from agxcave.agxenvs.control.controllers import (
     CommandMode,
@@ -15,8 +17,7 @@ from agxcave.agxenvs.control.controllers import (
     ImplicitJointControllerCfg,
     MimicJointControllerCfg,
 )
-from agxcave.agxenvs.assets import ArticulationCfg
-from agxcave.agxenvs.control.joint import AGXConstraints, Affine, Joint, JointType
+from agxcave.agxenvs.control.joint import Affine, AGXConstraints, Joint, JointType
 from agxcave.agxenvs.control.signals import Signals
 
 
@@ -163,6 +164,59 @@ def test_controller_builder_should_resolve_effort_command_mode(
     assert controllers[joint.name].command_mode is CommandMode.EFFORT
 
 
+@pytest.mark.parametrize("signal_type", [AngleInput, Position1DInput])
+@pytest.mark.parametrize(
+    ("scale", "offset", "target", "expected"),
+    [
+        (1.0, 0.0, 3.0, 3.0),
+        (2.0, 0.0, 3.0, 1.5),
+        (2.0, 1.0, 3.0, 1.0),
+        (-2.0, 1.0, 3.0, -1.0),
+    ],
+)
+def test_position_controller_should_convert_affine_target_to_native_position(
+    signal_type, scale, offset, target, expected
+):
+    joint = make_joint("joint")
+    joint.affine = Affine(scale=scale, offset=offset)
+    signals = make_signals("joint_input", signal_type=signal_type)
+    cfg = ArticulationCfg(controllers={joint.name: ImplicitJointControllerCfg()})
+    controller = build_controllers([joint], signals, cfg)[joint.name]
+
+    controller.set_target(position=target)
+
+    assert controller.compute() == pytest.approx(expected)
+
+
+@pytest.mark.parametrize("signal_type", [AngularVelocity1DInput, LinearVelocity1DInput])
+@pytest.mark.parametrize("control_sign", [1.0, -1.0])
+@pytest.mark.parametrize("offset", [0.0, 1.0])
+@pytest.mark.parametrize(
+    ("scale", "target", "expected"),
+    [
+        (1.0, 0.6, 0.6),
+        (2.0, 0.6, 0.3),
+        (-2.0, 0.6, -0.3),
+        (2.0, -0.6, -0.3),
+        (2.0, 0.0, 0.0),
+        (-2.0, 0.0, 0.0),
+    ],
+)
+def test_velocity_controller_should_convert_affine_target_to_native_velocity(
+    signal_type, control_sign, offset, scale, target, expected
+):
+    joint = make_joint("joint")
+    joint.affine = Affine(scale=scale, offset=offset)
+    joint.control_sign = control_sign
+    signals = make_signals("joint_input", signal_type=signal_type)
+    cfg = ArticulationCfg(controllers={joint.name: ImplicitJointControllerCfg(control_sign=control_sign)})
+    controller = build_controllers([joint], signals, cfg)[joint.name]
+
+    controller.set_target(velocity=target)
+
+    assert controller.compute() == pytest.approx(expected * control_sign)
+
+
 def test_position_controller_should_enable_main_motor_at_velocity_limit(
     monkeypatch: pytest.MonkeyPatch,
 ):
@@ -188,11 +242,14 @@ def test_position_controller_should_enable_main_motor_at_velocity_limit(
         (-1.5, 1.0),
     ],
 )
+@pytest.mark.parametrize("affine_scale", [1.0, 2.0, -2.0])
 def test_velocity_controller_should_clip_velocity_target_to_limit(
     target: float,
     expected: float,
+    affine_scale: float,
 ):
     joint = make_joint("joint")
+    joint.affine = Affine(scale=affine_scale, offset=1.0)
     joint.control_sign = -1.0
     signals = make_signals("joint_input", signal_type=AngularVelocity1DInput)
     cfg = ArticulationCfg(controllers={joint.name: ImplicitJointControllerCfg(velocity_limit=1.0)})
@@ -200,7 +257,7 @@ def test_velocity_controller_should_clip_velocity_target_to_limit(
 
     controller.set_target(velocity=target)
 
-    assert controller.compute() == expected
+    assert controller.compute() == pytest.approx(joint.affine.inv_map_velocity(expected))
     assert controller.target.velocity == -expected
 
 
