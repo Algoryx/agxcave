@@ -16,7 +16,7 @@ from agxcave.agxenvs.utils.configclass import ConfigBase, configclass
 class RecordingEvent(ManagerTermBase):
     def __init__(self, cfg, env):
         super().__init__(cfg, env)
-        self.metrics = {"applications": torch.tensor(5.0)}
+        self.metrics: dict[str, torch.Tensor] = {"applications": torch.tensor(5.0)}
         self.application_count = 0
         self.reset_count = 0
 
@@ -144,7 +144,9 @@ def test_apply_executes_terms_preserves_metrics_and_rejects_other_modes(env: Any
 
     assert manager.apply("reset") is None
     metrics = cast(_MetricEvent, manager._term_cfgs[1].func).metrics
-    assert torch.equal(metrics["tensor"], torch.tensor([1.0, 3.0]))
+    tensor_metric = metrics["tensor"]
+    assert isinstance(tensor_metric, torch.Tensor)
+    assert torch.equal(tensor_metric, torch.tensor([1.0, 3.0]))
     assert metrics["list"] == [2.0, 4.0]
     assert metrics["scalar"] == 5.0
     assert metrics["empty"] == []
