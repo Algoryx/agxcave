@@ -4,7 +4,8 @@ from agxcave.agxtasks import get_registered_task_ids
 
 from . import random_agent_cli, train_cli
 from .argparse_helper import split_passthrough_args
-from .play import play_async_cli, play_cli
+from .play import play_cli
+from .play_async import play_async_cli
 
 
 def list_tasks(_):

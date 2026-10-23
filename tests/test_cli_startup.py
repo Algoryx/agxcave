@@ -40,7 +40,8 @@ def test_playback_help_does_not_import_lerobot(entry_point: str, arguments: list
                     or fullname.startswith("lerobot.")
                     or fullname == "agxcave.agxrl.lerobot"
                     or fullname == "agxcave.cli.play.play_lerobot_impl"
-                    or fullname.startswith("agxcave.cli.play_async.")
+                    or fullname == "agxcave.cli.play_async.play_lerobot_async_impl"
+                    or fullname == "agxcave.cli.play_async.serve_lerobot_async_impl"
                 ):
                     raise ImportError(f"Unexpected LeRobot startup import: {fullname}")
                 if entry_point == "lerobot-cli" and fullname.split(".")[0] in {"numpy", "torch", "agx", "agxSDK", "agxOSG"}:

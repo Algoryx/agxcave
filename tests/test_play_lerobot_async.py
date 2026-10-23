@@ -14,9 +14,9 @@ from lerobot.robots.utils import make_robot_from_config
 
 from agxcave.agxrl.lerobot.agxcave_robot import AgxCaveRobot, AgxCaveRobotConfig
 from agxcave.agxrl.lerobot.async_inference import AgxCaveRobotClient
-from agxcave.cli.play.play_async_cli import add_client_options, configure_parser
-from agxcave.cli.play.play_lerobot_cli import add_play_options
+from agxcave.cli.lerobot_options import add_play_options
 from agxcave.cli.play_async import play_lerobot_async_impl as play_lerobot_async
+from agxcave.cli.play_async.play_async_cli import add_client_options, configure_parser
 
 
 def test_lerobot_factory_discovers_agxcave_robot():

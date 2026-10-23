@@ -2,7 +2,7 @@
 
 import argparse
 
-from .play_lerobot_cli import add_play_options
+from ..lerobot_options import add_play_options
 
 
 def configure_parser(parser: argparse.ArgumentParser) -> argparse.ArgumentParser:

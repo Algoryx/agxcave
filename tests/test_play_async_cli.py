@@ -7,7 +7,7 @@ from unittest.mock import Mock
 
 import pytest
 
-from agxcave.cli.play import play_async_cli
+from agxcave.cli.play_async import play_async_cli
 
 
 @pytest.mark.parametrize("arguments", [[], ["lerobot"]])
