@@ -14,6 +14,10 @@ import pytest
         ("cli", ["--help"], "list-tasks"),
         ("cli", ["play", "sb3", "--help"], "--deterministic"),
         ("cli", ["play", "lerobot", "--help"], "--task-prompt"),
+        ("cli", ["play-async", "--help"], "lerobot"),
+        ("cli", ["play-async", "lerobot", "--help"], "server"),
+        ("cli", ["play-async", "lerobot", "server", "--help"], "--obs-queue-timeout"),
+        ("cli", ["play-async", "lerobot", "client", "--help"], "--server-address"),
         ("lerobot-cli", ["--help"], "--task-prompt"),
         ("saferl", ["--help"], "--algorithm"),
     ],
@@ -36,6 +40,7 @@ def test_playback_help_does_not_import_lerobot(entry_point: str, arguments: list
                     or fullname.startswith("lerobot.")
                     or fullname == "agxcave.agxrl.lerobot"
                     or fullname == "agxcave.cli.play.play_lerobot_impl"
+                    or fullname.startswith("agxcave.cli.play_async.")
                 ):
                     raise ImportError(f"Unexpected LeRobot startup import: {fullname}")
                 if entry_point == "lerobot-cli" and fullname.split(".")[0] in {"numpy", "torch", "agx", "agxSDK", "agxOSG"}:

@@ -4,7 +4,7 @@ from agxcave.agxtasks import get_registered_task_ids
 
 from . import random_agent_cli, train_cli
 from .argparse_helper import split_passthrough_args
-from .play import play_cli
+from .play import play_async_cli, play_cli
 
 
 def list_tasks(_):
@@ -33,6 +33,9 @@ def main():
 
     play_parser = subparsers.add_parser("play", help="Play back a trained policy")
     play_parser = play_cli.configure_parser(play_parser)
+
+    play_async_parser = subparsers.add_parser("play-async", help="Play back a trained policy with async inference")
+    play_async_cli.configure_parser(play_async_parser)
 
     cli_argv, agx_args = split_passthrough_args(sys.argv[1:])
     args = parser.parse_args(cli_argv)

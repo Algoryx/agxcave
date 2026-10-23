@@ -448,18 +448,24 @@ computed on the GPU while the client continues stepping the environment.
 Start the policy server in one terminal:
 
 ```bash
-uv run python scripts/imitation_learning/serve_lerobot_async.py
+uv run agxcave play-async lerobot server
 ```
 
 Then start an AGXCave robot client in another terminal:
 
 ```bash
-uv run python scripts/imitation_learning/play_lerobot_async.py \
+uv run agxcave play-async lerobot client \
   agxcave/<task-id> \
   <path>/pretrained_model
 ```
 
-Key async settings:
+Use `agxcave play-async lerobot server --help` or
+`agxcave play-async lerobot client --help` to see all options.
+The server accepts `--host`, `--port`, `--fps`, `--inference-latency`, and
+`--obs-queue-timeout`. Use the client’s `--server-address` to connect to a
+server at a different address. AGX viewer arguments follow `--` on the client.
+
+Key async client settings:
 
 - `--n-action-steps` (alias `--actions-per-chunk`): number of future actions
   requested per chunk; defaults to 16.

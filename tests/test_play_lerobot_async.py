@@ -15,7 +15,8 @@ from lerobot.robots.utils import make_robot_from_config
 from agxcave.agxrl.lerobot.agxcave_robot import AgxCaveRobot, AgxCaveRobotConfig
 from agxcave.agxrl.lerobot.async_inference import AgxCaveRobotClient
 from agxcave.agxrl.lerobot.cli_args import add_play_options
-from scripts.imitation_learning import play_lerobot_async
+from agxcave.cli.play.play_async_cli import add_client_options, configure_parser
+from agxcave.cli.play_async import play_lerobot_async_impl as play_lerobot_async
 
 
 def test_lerobot_factory_discovers_agxcave_robot():
@@ -38,7 +39,7 @@ def test_async_playback_parser_shares_checkpoint_options():
     sync_parser = argparse.ArgumentParser()
     add_play_options(sync_parser)
     async_parser = argparse.ArgumentParser()
-    play_lerobot_async.add_play_args(async_parser)
+    add_client_options(async_parser)
     argv = [
         "agxcave/task",
         "checkpoint/pretrained_model",
@@ -93,25 +94,25 @@ def test_async_playback_loads_checkpoint_without_dataset_or_hydra(tmp_path, monk
     client.start.return_value = False
     factory = Mock(return_value=client)
     monkeypatch.setattr(play_lerobot_async, "AgxCaveRobotClient", factory)
+    args = configure_parser(argparse.ArgumentParser()).parse_args(
+        [
+            "lerobot",
+            "client",
+            "agxcave/task",
+            str(model_path),
+            "--device",
+            "cpu",
+            "--num-episodes",
+            "2",
+            "--headless",
+            "--render-interval",
+            "0",
+            "--rcs",
+        ]
+    )
+    args.agx_args = ["--window", "800", "600"]
     with pytest.raises(RuntimeError, match="Failed to connect"):
-        play_lerobot_async.main(
-            [
-                "agxcave/task",
-                str(model_path),
-                "--device",
-                "cpu",
-                "--num-episodes",
-                "2",
-                "--headless",
-                "--render-interval",
-                "0",
-                "--rcs",
-                "--",
-                "--window",
-                "800",
-                "600",
-            ]
-        )
+        args.func(args)
     cfg = factory.call_args.args[0]
     assert cfg.policy_type == "groot"
     assert cfg.robot.dataset_id is None
