@@ -9,7 +9,6 @@ from agxcave.agxenvs.assets.unitree_h1.unitree_h1 import (
 from agxcave.agxenvs.common import ViewerCfg
 from agxcave.agxenvs.managers import (
     CurriculumTermCfg,
-    EventTermCfg,
     ObservationGroupCfg,
     ObservationTermCfg,
     TerminationTermCfg,
@@ -17,12 +16,6 @@ from agxcave.agxenvs.managers import (
 from agxcave.agxenvs.managers.manager_term_cfg import RewardTermCfg
 from agxcave.agxenvs.managers.scene_entity_cfg import SceneEntityCfg
 from agxcave.agxenvs.mdp.actions.actions_cfg import JointPositionActionCfg
-from agxcave.agxtasks.locomotion.mdp.commands.velocity_command_cfg import UniformVelocityCommandCfg
-from agxcave.agxtasks.locomotion.mdp import rewards
-from agxcave.agxenvs.managers import TerminationTermCfg, CurriculumTermCfg
-from agxcave.agxtasks.locomotion.mdp import curriculums
-
-from agxcave.agxenvs.scene.scene_decorator_cfg import SceneDecoratorCfg
 from agxcave.agxenvs.scene import InteractiveSceneCfg
 from agxcave.agxenvs.scene.materials.contact_material_cfg import (
     AssetMaterialRef,
@@ -35,7 +28,7 @@ from agxcave.agxenvs.sensors import ContactSensorCfg, HeightScannerCfg
 from agxcave.agxenvs.sim import SimulationCfg
 from agxcave.agxenvs.terrains.terrain_model_cfg import RigidTerrainCfg
 from agxcave.agxenvs.utils.configclass import configclass
-from agxcave.agxtasks.locomotion.mdp import curriculums, events, rewards
+from agxcave.agxtasks.locomotion.mdp import curriculums, rewards
 from agxcave.agxtasks.locomotion.mdp import observations as obs
 from agxcave.agxtasks.locomotion.mdp.commands.velocity_command_cfg import UniformVelocityCommandCfg
 

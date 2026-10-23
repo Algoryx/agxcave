@@ -6,7 +6,6 @@ import pytest
 
 from agxcave.agxenvs import ManagerBasedEnv
 from agxcave.agxenvs.managers import CurriculumManager
-from agxcave.agxenvs.terrains import HeightfieldGeneratorCfg
 from agxcave.agxenvs.terrains.heightfield_recipes_cfg import AndSetDifficulty, CombinedHeightfieldRecipeCfg
 from agxcave.agxenvs.terrains.heightfield_source import HeightfieldGenerator
 from agxcave.agxtasks.excavator.trenching.config.trenching_cfg import ObservationsCfg, TrenchingEnvCfg
@@ -102,4 +101,3 @@ def test_trenching_reset_generates_terrain_with_current_episode_difficulty(cfg_t
 
             if SimulationContext._singleton is not None:
                 SimulationContext._singleton.close()
-

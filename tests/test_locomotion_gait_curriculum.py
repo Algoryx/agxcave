@@ -51,4 +51,3 @@ def test_walking_curriculum_reset_preserves_cycle_time():
 
     assert curriculum.cycle_time == 0.6
     assert 0.0 <= curriculum.gait_phase_offset < 1.0
-
