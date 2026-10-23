@@ -87,10 +87,10 @@ class ImplicitJointController(JointControllerBase):
 
         if target.position is not None:
             self._enforce_velocity_limit()
-            return self.joint.affine.inv_map(target.position)
+            return self.joint.affine.inv_map_position(target.position)
         if target.velocity is not None:
             self._clip_to_velocity_limit()
-            return target.velocity * self.joint.control_sign
+            return self.joint.affine.inv_map_velocity(target.velocity) * self.joint.control_sign
         if target.effort is not None:
             self._enforce_velocity_limit()
             return target.effort * self.joint.control_sign
@@ -112,7 +112,7 @@ class ImplicitJointController(JointControllerBase):
             return
 
         sign = 1.0 if self.joint.velocity >= 0.0 else -1.0
-        target_speed = sign * self.cfg.velocity_limit / (self.joint.affine.scale * self.joint.control_sign)
+        target_speed = self.joint.affine.inv_map_velocity(sign * self.cfg.velocity_limit) / self.joint.control_sign
         force_range = (-float("inf"), 0.0) if target_speed > 0.0 else (0.0, float("inf"))
 
         motor.setSpeed(target_speed)

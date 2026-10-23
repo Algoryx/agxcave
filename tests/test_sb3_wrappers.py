@@ -1,6 +1,8 @@
+import gc
 import importlib.util
 import sys
 import types
+import weakref
 from pathlib import Path
 
 import gymnasium as gym
@@ -30,11 +32,20 @@ class FakeApplication:
     def __init__(self):
         self.closed = False
         self.render_steps = 0
+        self.listeners = []
+
+    def addListener(self, listener):
+        self.listeners.append(listener)
+
+    def render_frame(self):
+        for listener in self.listeners:
+            listener.preFrame(self)
 
     def done(self):
         return self.closed
 
     def executeOneStepWithGraphics(self, timer):
+        self.render_frame()
         self.render_steps += 1
 
 
@@ -88,6 +99,11 @@ def wrappers_module(monkeypatch):
             self.enabled = enabled
 
     agx_module = _make_module("agx", HighAccuracyTimer=HighAccuracyTimer)
+    agx_osg_module = _make_module(
+        "agxOSG",
+        ExampleApplicationListener=type("ExampleApplicationListener", (), {}),
+        ExampleApplication=FakeApplication,
+    )
 
     environment_module = _make_module(
         "agxPythonModules.utils.environment",
@@ -114,6 +130,9 @@ def wrappers_module(monkeypatch):
             pass
 
     class JoystickCommandControlCfg:
+        class CameraControlCfg:
+            pass
+
         class CommandAxisMappingCfg:
             def __init__(self, **kwargs):
                 self.__dict__.update(kwargs)
@@ -194,6 +213,7 @@ def wrappers_module(monkeypatch):
         monkeypatch.setitem(sys.modules, module_name, parent_module)
 
     monkeypatch.setitem(sys.modules, "agx", agx_module)
+    monkeypatch.setitem(sys.modules, "agxOSG", agx_osg_module)
     monkeypatch.setitem(sys.modules, "agxPythonModules.utils.environment", environment_module)
     monkeypatch.setitem(sys.modules, "agxPythonModules.utils.callbacks", callback_module)
     monkeypatch.setitem(sys.modules, "agxcave.agxenvs.sim.simulation_context", sim_context_module)
@@ -452,11 +472,14 @@ def test_joystick_play_controls_manage_episode_and_viewer_stepping(wrappers_modu
         wrapper.step(0)
 
 
-def test_joystick_play_controls_send_right_stick_and_dpad_to_orbit_camera(wrappers_module):
+def test_joystick_play_controls_send_right_stick_and_dpad_to_orbit_camera(wrappers_module, monkeypatch):
     wrappers = wrappers_module.module
+    install_clock(monkeypatch, wrappers, [10.0, 10.02, 10.04])
     env = CommandDummyEnv(wrappers_module.sim)
     camera_updates = []
-    env.viewer = types.SimpleNamespace(apply_orbit_camera_delta=lambda **kwargs: camera_updates.append(kwargs))
+    env.viewer = types.SimpleNamespace(
+        camera_mode="orbit", apply_orbit_camera_delta=lambda **kwargs: camera_updates.append(kwargs)
+    )
     camera_cfg = types.SimpleNamespace(
         orbit_yaw_axis="right-x",
         orbit_pitch_axis="right-y",
@@ -485,17 +508,152 @@ def test_joystick_play_controls_send_right_stick_and_dpad_to_orbit_camera(wrappe
     joystick.axis_values["right-x"] = 0.5
     joystick.axis_values["right-y"] = -0.5
     joystick.hat_values["y"] = 1.0
+    wrappers_module.app.render_frame()
+    wrappers_module.app.render_frame()
     wrapper.step(0)
 
-    assert camera_updates == [
-        {
-            "yaw_delta": pytest.approx(-0.15),
-            "pitch_delta": pytest.approx(-0.15),
-            "zoom_delta": pytest.approx(0.3),
-        }
-    ]
+    assert (
+        camera_updates
+        == [
+            {
+                "yaw_delta": pytest.approx(-0.015),
+                "pitch_delta": pytest.approx(-0.015),
+                "zoom_delta": pytest.approx(0.03),
+                "dt": pytest.approx(0.02),
+            }
+        ]
+        * 2
+    )
     assert joystick.reserved_axes == [
         ("right-x", "Playstation 5"),
         ("right-y", "Playstation 5"),
     ]
     assert joystick.reserved_hats == ["y"]
+
+
+def test_joystick_camera_listener_releases_references_on_close(wrappers_module, monkeypatch):
+    wrappers = wrappers_module.module
+    install_clock(monkeypatch, wrappers, [10.0, 10.02, 10.04])
+    camera_updates = []
+
+    class CameraViewer:
+        camera_mode = "orbit"
+
+        def apply_orbit_camera_delta(self, **kwargs):
+            camera_updates.append(kwargs)
+
+    env = CommandDummyEnv(wrappers_module.sim)
+    viewer = CameraViewer()
+    env.viewer = viewer
+    camera_cfg = types.SimpleNamespace(
+        orbit_yaw_axis="right-x",
+        orbit_pitch_axis="right-y",
+        zoom_hat_axis="y",
+        orbit_rate=1.5,
+        zoom_rate=1.5,
+        deadzone=0.1,
+        is_yaw_inverted=False,
+        is_pitch_inverted=False,
+    )
+    cfg = types.SimpleNamespace(
+        command_term_name="base_velocity",
+        command_mappings={},
+        camera_control=camera_cfg,
+        reset_button="cross",
+        pause_button="square",
+        single_step_button="triangle",
+        joystick_naming_convention="Playstation 5",
+        fallback_input_map=None,
+    )
+    command_wrapper = wrappers.JoystickCommandControlWrapper(env, cfg)
+    keyboard_wrapper = wrappers.KeyBoardListenerWrapper(command_wrapper)
+    wrapper = wrappers.JoystickPlayControlWrapper(keyboard_wrapper, cfg)
+    joystick = wrappers_module.joystick.latest
+    joystick.axis_values["right-x"] = 0.5
+    viewer_ref = weakref.ref(viewer)
+    joystick_ref = weakref.ref(joystick)
+
+    wrappers_module.app.render_frame()
+    assert len(camera_updates) == 1
+
+    wrapper.close()
+    wrappers_module.app.render_frame()
+    assert len(camera_updates) == 1
+
+    wrappers_module.joystick.latest = None
+    wrappers_module.binds.clear()
+    del wrapper, keyboard_wrapper, command_wrapper, env, viewer, joystick
+    gc.collect()
+    assert viewer_ref() is None
+    assert joystick_ref() is None
+
+
+def test_joystick_camera_control_requires_orbit_camera_at_construction(wrappers_module):
+    wrappers = wrappers_module.module
+    env = CommandDummyEnv(wrappers_module.sim)
+    env.viewer = types.SimpleNamespace(camera_mode="free", apply_orbit_camera_delta=lambda **kwargs: None)
+    camera_cfg = types.SimpleNamespace(
+        orbit_yaw_axis="right-x",
+        orbit_pitch_axis="right-y",
+        zoom_hat_axis="y",
+        orbit_rate=1.5,
+        zoom_rate=1.5,
+        deadzone=0.1,
+        is_yaw_inverted=False,
+        is_pitch_inverted=False,
+    )
+    cfg = types.SimpleNamespace(
+        command_term_name="base_velocity",
+        command_mappings={},
+        camera_control=camera_cfg,
+        reset_button="cross",
+        pause_button="square",
+        single_step_button="triangle",
+        joystick_naming_convention="Playstation 5",
+        fallback_input_map=None,
+    )
+    command_wrapper = wrappers.JoystickCommandControlWrapper(env, cfg)
+    keyboard_wrapper = wrappers.KeyBoardListenerWrapper(command_wrapper)
+
+    with pytest.raises(RuntimeError, match="orbit camera"):
+        wrappers.JoystickPlayControlWrapper(keyboard_wrapper, cfg)
+    assert wrappers_module.app.listeners == []
+
+
+def test_joystick_camera_listener_updates_on_every_jittered_60hz_frame(wrappers_module, monkeypatch):
+    wrappers = wrappers_module.module
+    install_clock(monkeypatch, wrappers, [10.0, 10.0165, 10.0335, 10.0500, 10.0505])
+    camera_updates = []
+    env = CommandDummyEnv(wrappers_module.sim)
+    env.viewer = types.SimpleNamespace(
+        camera_mode="orbit", apply_orbit_camera_delta=lambda **kwargs: camera_updates.append(kwargs)
+    )
+    camera_cfg = types.SimpleNamespace(
+        orbit_yaw_axis="right-x",
+        orbit_pitch_axis="right-y",
+        zoom_hat_axis="y",
+        orbit_rate=1.5,
+        zoom_rate=1.5,
+        deadzone=0.1,
+        is_yaw_inverted=False,
+        is_pitch_inverted=False,
+    )
+    cfg = types.SimpleNamespace(
+        command_term_name="base_velocity",
+        command_mappings={},
+        camera_control=camera_cfg,
+        reset_button="cross",
+        pause_button="square",
+        single_step_button="triangle",
+        joystick_naming_convention="Playstation 5",
+        fallback_input_map=None,
+    )
+    command_wrapper = wrappers.JoystickCommandControlWrapper(env, cfg)
+    keyboard_wrapper = wrappers.KeyBoardListenerWrapper(command_wrapper)
+    wrappers.JoystickPlayControlWrapper(keyboard_wrapper, cfg)
+
+    for _ in range(4):
+        wrappers_module.app.render_frame()
+
+    # Frames slightly under 1/60 s apart are applied; a back-to-back redraw is skipped.
+    assert [update["dt"] for update in camera_updates] == pytest.approx([0.0165, 0.017, 0.0165])

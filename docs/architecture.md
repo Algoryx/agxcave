@@ -180,3 +180,28 @@ Note that delta is not 0, the reason for this is not traceable from python but i
      152.2     5603.3      5451.1  tests/test_unitree_assets.py::test_unitree_articulations_load[g1]
      126.5     4857.8      4731.3  tests/test_kinematic_chain.py::test_kinematic_chain_ik_round_trip_from_current_fk_pose
 ```
+
+
+## Episode reset lifecycle
+
+`ManagerBasedEnv.reset()` computes curriculum using the completed episode's scene
+state, counters, and manager statistics before resetting the scene. A curriculum
+that changes generation inputs must update those inputs during `compute()`.
+Trenching's difficulty curriculum synchronizes its terrain recipe this way.
+
+`scene.reset()` resets terrain, assets, and sensors, then
+`event_manager.apply("reset")` establishes randomized physical state. Only the
+`reset` event mode is supported; these events run after scene reset so default
+asset resets do not overwrite their poses or joint states.
+
+Scene relaxation runs before managers reset in IsaacLab order: observation,
+action, reward/cost, curriculum, command, event, and termination. Event bookkeeping
+collects/clears metrics and resets stateful event terms after dependent reward/cost
+terms have captured the settled scene. Teleoperation resets next. Episode counters
+clear after these callbacks while lifetime counters are preserved, so initial
+observations and the existing reward/cost evaluation at `dt=0` see episode step
+zero. That evaluation still calls terms and can update their internal state.
+
+`EventManager.reset()` does not execute events. Direct callers that previously used
+it for randomization must call `apply("reset")` separately, after resetting the
+scene. Event application retains metrics until the following bookkeeping reset.
