@@ -445,6 +445,10 @@ Asynchronous inference separates the policy server from the AGXCave robot
 client. This is useful for heavier policies because action chunks can be
 computed on the GPU while the client continues stepping the environment.
 
+The server only needs the Python learning dependencies; it does not need AGX
+Dynamics installed or its environment sourced. The AGXCave robot client still
+requires a sourced AGX Dynamics environment.
+
 Start the policy server in one terminal:
 
 ```bash

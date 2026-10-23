@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from queue import Queue
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 import torch
 from lerobot.async_inference.configs import RobotClientConfig
@@ -15,7 +15,8 @@ from lerobot.async_inference.robot_client import RobotClient
 from lerobot.configs import PolicyFeature
 from lerobot.utils.constants import OBS_IMAGES, OBS_STR
 
-from .agxcave_robot import AgxCaveRobot
+if TYPE_CHECKING:
+    from .agxcave_robot import AgxCaveRobot
 
 _EPISODE_INDEX_ATTR = "_agxcave_episode_index"
 

@@ -1,5 +1,6 @@
 # Releases
 0.1.26-SNAPSHOT:
+  - Allow the async LeRobot policy server to run without installing or sourcing AGX Dynamics.
   - Breaking change: Replace the async LeRobot scripts with `agxcave play-async lerobot server` and `agxcave play-async lerobot client`.
   - Fix video capture skipping later episodes in SB3 play and teleoperation by resetting capture timing when simulation time rewinds.
   - Breaking change: Use command line interface `agxcave play lerobot` instead of running `play_lerobot.py`.
