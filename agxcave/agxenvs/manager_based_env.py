@@ -1,7 +1,3 @@
-# Karam Daaboul | daaboul@fzi.de
-# Viktor Wiberg | viktor.wiberg@algoryx.com
-# Inspired by IsaacLab: https://github.com/isaac-sim/IsaacLab
-
 from __future__ import annotations
 
 from typing import Optional
@@ -164,37 +160,16 @@ class ManagerBasedEnv(gym.Env):
         if seed is not None:
             ManagerBasedEnv.seed(seed)
 
-        # 2) Reset terrain, assets and sensors in scene
-        self.scene.reset()
+        self.extras["log"] = {}
 
-        # 3) Reset all managers and collect logs (IsaacLab pattern)
-        self.extras["log"] = dict()
-
-        # List of managers to reset and collect logs from
-        # Compute curriculum BEFORE reset to provide fresh curriculum state for events
+        # Curriculum consumes the completed episode before scene state, counters,
+        # or manager statistics are cleared, and prepares the next scene reset.
         if self.curriculum_manager is not None:
             self.curriculum_manager.compute()
 
-        managers = [
-            self.command_manager,
-            self.curriculum_manager,
-            self.action_manager,
-            self.observation_manager,
-            self.reward_manager,
-            self.cost_manager,
-            self.termination_manager,
-        ]
-
-        for manager in managers:
-            if manager is not None:
-                manager_info = manager.reset()
-                if manager_info:
-                    self.extras["log"].update(manager_info)
-
+        self.scene.reset()
         if self.event_manager is not None:
-            event_info = self.event_manager.reset()
-            if event_info:
-                self.extras["log"].update(event_info)
+            self.event_manager.apply(mode="reset")
 
         relaxation_result = self.scene.post_reset_relaxation()
         self.extras["log"].update(
@@ -204,6 +179,21 @@ class ManagerBasedEnv(gym.Env):
             }
         )
 
+        # Follow IsaacLab's manager order after establishing the settled scene.
+        # Event bookkeeping resets stateful event terms without reapplying events.
+        for manager in (
+            self.observation_manager,
+            self.action_manager,
+            self.reward_manager,
+            self.cost_manager,
+            self.curriculum_manager,
+            self.command_manager,
+            self.event_manager,
+            self.termination_manager,
+        ):
+            if manager is not None:
+                self.extras["log"].update(manager.reset())
+
         # Handle teleoperation separately due to scene update requirement
         if self.teleoperation_manager:
             teleopt_info = self.teleoperation_manager.reset()
@@ -212,7 +202,12 @@ class ManagerBasedEnv(gym.Env):
             if self.scene.scene_decorator is not None:
                 self.scene.update(StepContext(info=teleopt_info.get("keybind_info")))
 
-        # 4) Compute initial observation and reward/cost (dt=0.0 indicates "instantaneous" reset)
+        # Reset callbacks retain the completed episode's counters. Initial
+        # observations and dt=0 reward/cost evaluation start at episode step zero.
+        self.step_count = 0
+        self.episode_length_buf = torch.zeros((), device=self.device, dtype=torch.long)
+
+        # Compute initial observation and reward/cost (dt=0.0 indicates "instantaneous" reset)
         self.obs_buf = self.observation_manager.compute()
         if self.reward_manager:
             self.reward = self.reward_manager.compute(dt=0.0)
@@ -223,8 +218,6 @@ class ManagerBasedEnv(gym.Env):
         # Add extras to info for external access
         info["extras"] = self.extras
 
-        self.step_count = 0
-        self.episode_length_buf = torch.zeros((), device=self.device, dtype=torch.long)
         self._last_obs = self.obs_buf
         return self.obs_buf, info
 
