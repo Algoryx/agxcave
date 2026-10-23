@@ -20,7 +20,7 @@ def main():
     subparsers = parser.add_subparsers(dest="command", required=True)
 
     # list-tasks
-    list_parser = subparsers.add_parser("list-tasks", help="Lists all the registrated tasks")
+    list_parser = subparsers.add_parser("list-tasks", help="Lists all the registered tasks")
     list_parser.set_defaults(func=list_tasks)
 
     # train
