@@ -329,7 +329,7 @@ def reset_joints_to_ground_pose(
     for name, angle in zip(name_list, q):
         # Map angles, as robot.set_joint_position will inverse-map them
         # in the controller.
-        joint_pos[name] = asset.joint_interface.joints[name].affine.map(angle)
+        joint_pos[name] = asset.joint_interface.joints[name].affine.map_position(angle)
 
     # Reset some
     joint_pos["slew_hinge_joint"] = 0
