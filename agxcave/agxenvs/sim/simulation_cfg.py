@@ -17,7 +17,3 @@ class SimulationCfg:
     render_interval: int = 1
 
     num_threads: int | None = None
-    """Positive AGX worker thread count. None preserves the current process setting.
-
-    AGX's thread count is process-wide and remains in effect after this context closes.
-    """
