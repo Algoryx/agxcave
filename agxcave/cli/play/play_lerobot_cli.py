@@ -1,10 +1,8 @@
 """Register LeRobot playback arguments without importing its runtime dependencies."""
 
 import argparse
-from pathlib import Path
 
-from ..argparse_helper import add_rcs_arg
-from .play_common_cli import add_common_options
+from agxcave.agxrl.lerobot.cli_args import add_play_options
 
 
 def configure_parser(subparsers: argparse._SubParsersAction) -> argparse.ArgumentParser:
