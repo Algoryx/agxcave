@@ -10,13 +10,12 @@ from agxcave.agxenvs.terrains.terrain_model import set_heightfield_heights
 def _add_height_field(simulation, name: str) -> agxCollide.HeightField:
     height_field = agxCollide.HeightField(3, 2, 2.0, 1.0)
     heights = agx.RealVector()
-    heights.resize(6)
-    for index, height in enumerate((0.0, 2.0, 4.0, 1.0, 3.0, 5.0)):
-        heights[index] = height
+    for height in (0.0, 2.0, 4.0, 1.0, 3.0, 5.0):
+        heights.append(height)
     height_field.setHeights(heights, False)
 
     geometry = agxCollide.Geometry(height_field)
-    geometry.setName(name)  # type: ignore
+    geometry.setName(name)
     simulation.add(geometry)
     return height_field
 
@@ -57,7 +56,7 @@ def test_height_scanner_reset_eagerly_refreshes_interpolator_values(simulation):
         )
     )
 
-    height_field.setHeight(2, 1, 42.0)  # type: ignore
+    height_field.setHeight(2, 1, 42.0)
     scanner.reset()
 
     assert scanner._terrain_heights[2, 1] == 42.0
@@ -77,7 +76,7 @@ def test_height_scanner_step_refreshes_before_scanning(simulation):
         )
     )
 
-    height_field.setHeight(2, 1, 42.0)  # type: ignore
+    height_field.setHeight(2, 1, 42.0)
     _ = scanner.data
 
     assert scanner._terrain_heights[2, 1] == 42.0

@@ -120,32 +120,42 @@ Their reset implementations use helpers from
 - `reset_bodies(...)` calls `setLocalTransform(...)`,
   `setVelocity(agx.Vec3())`, and `setAngularVelocity(agx.Vec3())` for each
   cached `agx.RigidBody`.
-- `reset_constraints(...)` optionally calls `constraint.rebind()`, resets
-  prismatic lock position with `getLock1D().setPosition(0.0)`, clears
-  `getMotor1D().setLockedAtZeroSpeed(False)`, resets hinge winding with
-  `agx.RotationalAngle.safeCast(...).setWindingNumber(0)`, and resets hinge
-  lock position with `getLock1D().setPosition(0.0)`.
+- `reset_hinge_angle_history(...)` clears hinge rotational history with
+  `setWindingNumber(0)` and `setLastAngle(0)`, then calls
+  `getAttachmentPair().transform()` to refresh the angle from the restored pose.
+  This helper preserves constraint reference configurations, lock targets, and
+  motor lock settings; it does not set joint targets to zero.
 - The asset restores the whole assembly pose with
   `_assembly.setPosition(...)` and `_assembly.setRotation(...)`.
 - Vehicle assets keep relaxation mechanics out of `reset()`. The excavator and
   forwarder lock actuators in `prepare_reset_relaxation()` and unlock them in
   `finalize_reset_relaxation()`.
-- Some assets also send zero targets through the OpenPLX control interface using
-  the joint interface and `Signals.send(...)`.
-
-The excavator reset is a heavier reset than the Franka reset. The Franka
-restores its cached body/constraint state and re-applies configured position and
-zero velocity targets without a relaxation loop.
+- `Articulation.reset()` then calls `joint_interface.reset()` to reset controller
+  targets and actuator holding references. Controller commands are sent through
+  the OpenPLX signal interface on the next joint-interface update.
 
 ### Joint Interfaces And Controllers
 
-After each asset reset, `InteractiveScene.reset()` checks whether the asset has
-a `joint_interface`. If so, it calls `joint_interface.reset()`, which calls
-`reset()` on each controller.
+`Articulation.reset()` calls `joint_interface.reset()` after restoring the bodies
+and assembly pose. The interface resets controllers in construction order, with
+source controllers before their mimics. The scene calls each asset's `reset()`;
+it does not separately reset joint interfaces.
 
-Most controllers currently have no internal reset work. The delayed implicit
-controller is stateful: it samples a new delay, clears its target history, and
-fills the history with the current target.
+The base controller resets its target according to command mode: current joint
+position for position control, zero velocity for velocity control, or zero
+effort for effort control. The ideal PD controller restores the current joint
+position with zero velocity and effort. The delayed implicit controller also
+samples a new delay, clears its target history, and seeds the history with the
+reset target.
+
+For motor actuators, the implicit controller first disables zero-speed locking
+through `actuator_locked_at_zero_speed = False`, then restores
+`cfg.locked_at_zero_speed`. Mimic controllers perform the same disable step and
+restore their source controller's setting. Disabling first is necessary to
+release the previous holding reference: assigning `True` to an already enabled
+zero-speed lock retains its old held position after a body teleport. This
+refresh belongs to the actuator controller, which can drive a motor separate
+from the joint's main constraint.
 
 ### Sensors
 
@@ -335,21 +345,22 @@ method.
 
 ## How Assets Are Handled
 
-Asset reset is opt-in and polymorphic. `InteractiveScene.reset()` simply calls
-`reset()` on every asset that implements it. There is no common `AssetBase.reset`
-method.
+Asset reset is polymorphic. `AssetBase` declares an abstract `reset()` method,
+and `InteractiveScene.reset()` calls it on every scene asset. Each asset defines
+which state it restores.
 
 Current asset behavior:
 
 - `RigidBody` assets restore their configured initial transform and velocities.
 - `RigidBodyCollection` delegates reset to its child assets and restores the
   collection assembly pose.
-- `Articulation` subclasses implement their own reset. They restore cached AGX
-  body transforms, constraint state, and assembly pose.
+- `Articulation` provides a reset that restores cached AGX body transforms,
+  hinge rotational history, assembly pose, and controller state. Subclasses can
+  extend this behavior.
 - `LogPile` randomizes child log order and positions on reset. Individual logs
   only clear velocities.
-- `MeshObject` does not implement a default `reset()`. It is not automatically
-  restored by `InteractiveScene.reset()`. Tasks that need a mesh object reset,
+- `MeshObject.reset()` is a no-op, so the scene reset does not restore its pose.
+  Tasks that need a mesh object reset,
   such as the rock-capturing stone, use a reset event like
   `reset_asset_state_uniform`.
 
@@ -366,8 +377,9 @@ Normal episode reset does not:
 - reload OpenPLX files;
 - call `Simulation.cleanup(...)`;
 - automatically reset when `step()` returns `terminated` or `truncated`;
-- guarantee that every asset returns to `cfg.init_state`, because assets without
-  a `reset()` method rely on reset events or custom code.
+- guarantee that every asset returns to `cfg.init_state`, because some assets
+  use a no-op reset or custom reset behavior and rely on reset events to restore
+  their state.
 
 Full AGX teardown happens in `ManagerBasedEnv.close()`, where
 `SimulationContext.close()` calls `sim.cleanup(agxSDK.Simulation.CLEANUP_ALL,

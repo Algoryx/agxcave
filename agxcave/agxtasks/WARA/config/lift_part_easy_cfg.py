@@ -1,5 +1,6 @@
 import math
 from pathlib import Path
+from typing import cast
 
 from agxcave.agxenvs import ManagerBasedEnvCfg
 from agxcave.agxenvs.assets import ArticulationCfg, OpenPlxRigidBodyCfg
@@ -319,7 +320,9 @@ class GoFaActionCfg(ConfigBase):
 @configclass
 class LiftCommandsCfg(ConfigBase):
     object_goal: UniformPositionCommandCfg = UniformPositionCommandCfg(
-        frame_name=GOFA_12_WARA_SCHUNK_EGU_60_CFG.plx_cfg.get_full_name(GOFA_12_WARA_SCHUNK_EGU_60_CFG.ee_frame_name),
+        frame_name=GOFA_12_WARA_SCHUNK_EGU_60_CFG.plx_cfg.get_full_name(
+            cast(str, GOFA_12_WARA_SCHUNK_EGU_60_CFG.ee_frame_name)
+        ),
         resampling_time_range=(5.0, 5.0),
         debug_vis=True,
         reached_threshold=0.04,

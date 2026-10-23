@@ -414,11 +414,8 @@ def slow_down_reward(
         env.last_bucket_velocity = bucket_velocity
         return torch.tensor(0, device=env.device)
 
-    if terminal_bucket_height_range is not None:
-        height_threshold = np.interp(env.difficulty, [0, 1], terminal_bucket_height_range)
-
-    if terminal_fill_ratio_range is not None:
-        fill_threshold = np.interp(env.difficulty, [0, 1], terminal_fill_ratio_range)
+    height_threshold = np.interp(env.difficulty, [0, 1], terminal_bucket_height_range)
+    fill_threshold = np.interp(env.difficulty, [0, 1], terminal_fill_ratio_range)
 
     shovel = env.scene.terrain.terrain.getShovels()[0]
 
@@ -461,11 +458,8 @@ def bucket_angle_target_reward(
         env.last_bucket_angle_error = angle_error
         return torch.tensor(0, device=env.device)
 
-    if terminal_bucket_height_range is not None:
-        height_threshold = np.interp(env.difficulty, [0, 1], terminal_bucket_height_range)
-
-    if terminal_fill_ratio_range is not None:
-        fill_threshold = np.interp(env.difficulty, [0, 1], terminal_fill_ratio_range)
+    height_threshold = np.interp(env.difficulty, [0, 1], terminal_bucket_height_range)
+    fill_threshold = np.interp(env.difficulty, [0, 1], terminal_fill_ratio_range)
 
     shovel = env.scene.terrain.terrain.getShovels()[0]
 
@@ -604,7 +598,7 @@ def smooth_action_penalty(
     current_actions = env.action_manager.action
     action_change = torch.norm(current_actions - env.action_manager.prev_action)
 
-    dt: float = simulation().getTimeStep()  # type: ignore
+    dt: float = simulation().getTimeStep()
 
     return -action_change / dt
 
@@ -905,7 +899,7 @@ def bucket_curl_reward(
 def digging_direction_reward(
     env,
     robot_cfg: SceneEntityCfg,
-    frame_name: str = None,
+    frame_name: str | None = None,
 ) -> torch.Tensor:
     """
     Reward digging in teeth direction.

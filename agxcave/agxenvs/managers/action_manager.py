@@ -80,9 +80,9 @@ class ActionManager(ManagerBase):
             raise ValueError("Action manager configuration is None.")
         super().__init__(cfg, env)
         # single-env: action is 1D
-        self._action = None  # set on reset
-        self._prev_action = None
-        # prepare initial buffers
+        self._action: torch.Tensor
+        self._prev_action: torch.Tensor
+        # prepare initial buffers (sets _action and _prev_action)
         self.reset()
 
     def __str__(self) -> str:
@@ -93,7 +93,7 @@ class ActionManager(ManagerBase):
         return msg + table.get_string() + "\n"
 
     @property
-    def active_terms(self) -> Sequence[str]:
+    def active_terms(self) -> list[str]:
         return self._term_names
 
     @property

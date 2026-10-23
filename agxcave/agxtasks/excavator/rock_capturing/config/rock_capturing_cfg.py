@@ -370,5 +370,5 @@ class RockCapturingEnvCfg(ManagerBasedEnvCfg):
     terminations: TerminationsCfg = TerminationsCfg()
     events: EventsCfg = EventsCfg()
     rewards: RockRewardsCfg = RockRewardsCfg()
-    curriculums: RockCurriculumCfg = RockCurriculumCfg()
+    curriculums: RockCurriculumCfg | None = RockCurriculumCfg()
     decimation: int = 1

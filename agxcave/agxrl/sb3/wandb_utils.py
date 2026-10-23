@@ -47,7 +47,7 @@ def setup_wandb_logging(
         return None
 
 
-def get_wandb_callback(video_folder: str = None, video_interval: int = 2000):
+def get_wandb_callback(video_folder: str | None = None, video_interval: int = 2000):
     """Get the wandb callback for SB3 training.
 
     Args:
@@ -64,7 +64,7 @@ def get_wandb_callback(video_folder: str = None, video_interval: int = 2000):
         class WandbCallback(BaseCallback):
             """Enhanced wandb callback for SB3 with SafeRL-style batch logging."""
 
-            def __init__(self, verbose: int = 0, video_folder: str = None, video_interval: int = 2000):
+            def __init__(self, verbose: int = 0, video_folder: str | None = None, video_interval: int = 2000):
                 super().__init__(verbose)
                 self.episode_count = 0
                 self.video_folder = video_folder
@@ -243,7 +243,7 @@ def get_wandb_callback(video_folder: str = None, video_interval: int = 2000):
                     import os
                     import glob
 
-                    if not os.path.exists(self.video_folder):
+                    if self.video_folder is None or not os.path.exists(self.video_folder):
                         return
 
                     # Find the most recent video file

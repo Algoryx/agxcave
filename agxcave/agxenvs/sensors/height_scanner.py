@@ -147,7 +147,7 @@ class HeightScanner(Sensor):
         return (a + np.pi) % (2 * np.pi) - np.pi
 
     def _resolve_height_field(self) -> tuple[agxCollide.Geometry, agxCollide.HeightField]:
-        geometry: agxCollide.Geometry | None = simulation().getGeometry(self.cfg.height_field_geometry_name)  # type: ignore
+        geometry: agxCollide.Geometry | None = simulation().getGeometry(self.cfg.height_field_geometry_name)
         if geometry is None:
             raise RuntimeError(
                 "HeightScanner could not find heightfield geometry "
@@ -155,7 +155,7 @@ class HeightScanner(Sensor):
             )
 
         height_fields: list[agxCollide.HeightField] = []
-        for shape in geometry.getShapes():  # type: ignore
+        for shape in geometry.getShapes():
             height_field = shape.asHeightField()
             if height_field is not None:
                 height_fields.append(height_field)
@@ -194,7 +194,7 @@ class HeightScanner(Sensor):
 
             case "body":
                 assert cfg.origin_name is not None
-                ref_body: agx.RigidBody | None = sim.getRigidBody(cfg.origin_name)  # type: ignore
+                ref_body: agx.RigidBody | None = sim.getRigidBody(cfg.origin_name)
                 if ref_body is None:
                     raise RuntimeError(f"Rigid body {cfg.origin_name!r} not found in simulation.")
 
@@ -231,7 +231,7 @@ class HeightScanner(Sensor):
         return observer
 
     def _find_observerframe(self, frame_name: str) -> agx.ObserverFrame:
-        frame: agx.ObserverFrame | None = simulation().getObserverFrame(frame_name)  # type: ignore
+        frame: agx.ObserverFrame | None = simulation().getObserverFrame(frame_name)
         if frame is None:
             raise RuntimeError(f"ObserverFrame '{frame_name}' not found")
         return frame
@@ -266,7 +266,7 @@ class HeightScanner(Sensor):
         nx = height_field.getResolutionX()
         ny = height_field.getResolutionY()
 
-        vertices = height_field.getMeshData().getVertices()  # type: ignore
+        vertices = height_field.getMeshData().getVertices()
         vertex_array = wrap_vector_as_numpy_array(vertices, np.float64)
 
         # AGX stores vertex (x, y) at x + y * resolutionX.
@@ -309,7 +309,7 @@ class HeightScanner(Sensor):
 
         # create assemblu of spheres for debug purposes.
         assembly = agxSDK.Assembly()
-        assembly.setName(grid_name)  # type: ignore
+        assembly.setName(grid_name)
 
         for p, h in zip(grid_points, heights):
             rb = agx.RigidBody()

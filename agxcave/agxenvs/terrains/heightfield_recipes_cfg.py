@@ -77,7 +77,7 @@ class FlatCfg(HeightfieldRecipeCfg):
 
 @configclass
 class AngledPlaneCfg(HeightfieldRecipeCfg):
-    pitch_deg = 10
+    pitch_deg: float = 10
 
     @property
     def modules(self):
@@ -88,8 +88,8 @@ class AngledPlaneCfg(HeightfieldRecipeCfg):
 
 @configclass
 class AndFlatInCenterCfg(HeightfieldRecipeCfg):
-    width = 5
-    pitch_deg = 0
+    width: float = 5
+    pitch_deg: float = 0
 
     @property
     def modules(self):
@@ -105,7 +105,7 @@ class AndFlatInCenterCfg(HeightfieldRecipeCfg):
 # Gaussian hill, fully parameterized
 @configclass
 class GaussianHillCfg(HeightfieldRecipeCfg):
-    position = (0, 5)
+    position: tuple[float, float] = (0, 5)
 
     @property
     def modules(self):
@@ -127,7 +127,7 @@ class GaussianHillCfg(HeightfieldRecipeCfg):
 # N number of random Gaussian hills
 @configclass
 class GaussianHillRandomCfg(HeightfieldRecipeCfg):
-    number = 3
+    number: int = 3
 
     @property
     def modules(self):
@@ -137,7 +137,7 @@ class GaussianHillRandomCfg(HeightfieldRecipeCfg):
 # Mountain in horizon
 @configclass
 class MountansInHorizonCfg(HeightfieldRecipeCfg):
-    width = 30
+    width: float = 30
 
     @property
     def modules(self):
@@ -153,7 +153,7 @@ class MountansInHorizonCfg(HeightfieldRecipeCfg):
 # Explicit function
 @configclass
 class ExplicitFunctionCfg(HeightfieldRecipeCfg):
-    function = "np.sin(2*np.pi*x/20.0)"
+    function: str = "np.sin(2*np.pi*x/20.0)"
 
     @property
     def modules(self):
@@ -165,7 +165,7 @@ class ExplicitFunctionCfg(HeightfieldRecipeCfg):
 # Save
 @configclass
 class AndSaveCfg(HeightfieldRecipeCfg):
-    folder = "Terrains/basic"
+    folder: str = "Terrains/basic"
 
     @property
     def modules(self):
@@ -175,7 +175,7 @@ class AndSaveCfg(HeightfieldRecipeCfg):
 # Load
 @configclass
 class LoadCfg(HeightfieldRecipeCfg):
-    folder = "Terrains/basic"
+    folder: str = "Terrains/basic"
 
     @property
     def modules(self):
@@ -186,9 +186,9 @@ class LoadCfg(HeightfieldRecipeCfg):
 class LoadOrGenerateAndSetSlopeCfg(HeightfieldRecipeCfg):
     """Example of some extended functionality"""
 
-    folder = "Terrains/octaves"
-    slope_deg = 8
-    roughness = 1.03
+    folder: str = "Terrains/octaves"
+    slope_deg: float = 8
+    roughness: float = 1.03
 
     @property
     def modules(self):

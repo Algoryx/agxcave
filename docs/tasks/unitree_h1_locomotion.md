@@ -64,6 +64,34 @@ Keyboard controls:
 
 The configured command ranges are forward velocity `[-1.0, 2.0] m/s`, lateral velocity `[-0.5, 0.5] m/s`, and yaw velocity `[-1.0, 1.0] rad/s`.
 
+### Joystick command control
+
+Use a gamepad instead of the keyboard with:
+
+```powershell
+uv run agxcave play sb3 agxcave/UnitreeH1-Locomotion-v0 pretrained/agxcave/UnitreeH1-Locomotion-v0/sb3/final_model.zip --command-device joystick
+```
+
+The sticks and triggers use direct control: their current deflection sets the
+command, and releasing them returns that command dimension to zero.
+
+- Left stick up/down: set forward/backward velocity.
+- Left stick left/right: set left/right yaw velocity.
+- L2/LT and R2/RT: set left/right lateral velocity.
+- Right stick: orbit the camera around the robot.
+- D-pad Up/Down: zoom the camera in/out.
+- Cross / A: reset all velocity commands to zero.
+- Create / View: start a new episode.
+- Square / X: pause or continue simulation stepping.
+- Triangle / Y: advance one step while paused.
+- Options / Menu: close the simulation.
+
+AGXCave uses SDL's standardized controller mapping when available. H1 also
+supplies the standard AGXCave fallback index map for controllers SDL does not
+recognize. If an unsupported controller has a different physical layout, adjust
+`fallback_input_map` in `command_play_cfg.py`; see the general
+[teleoperation fallback-map documentation](../teleoperation.md#fallback-input-map).
+
 ## Task layout
 
 ```text
@@ -71,7 +99,7 @@ agxcave/agxtasks/locomotion/
 ├── __init__.py                         # task registration
 ├── config/unitree_h1/
 │   ├── locomotion_cfg.py               # scene, managers, rewards, and terminations
-│   ├── command_play_cfg.py             # keyboard-command configuration
+│   ├── command_play_cfg.py             # keyboard/joystick command configuration
 │   └── agents/sb3_ppo_cfg.yaml          # PPO configuration
 └── mdp/                                # commands, observations, rewards, events, and curriculum
 

@@ -38,6 +38,9 @@ if TYPE_CHECKING:
 
 logger = logging.getLogger(__name__)
 
+# Debug sphere shown by reset_joints_to_ground_pose(debug_logging=True), replaced on each reset.
+_ground_pose_debug_body: agx.RigidBody | None = None
+
 
 def reset_asset_state_uniform(
     env,
@@ -91,7 +94,8 @@ def reset_asset_state_uniform(
     pitch_val = random.uniform(pitch_min, pitch_max)
     yaw_val = random.uniform(yaw_min, yaw_max)
 
-    rot = tuple(quat_from(roll_val, pitch_val, yaw_val))  # type: ignore[arg-type]
+    quat = quat_from(roll_val, pitch_val, yaw_val)
+    rot = (quat.x(), quat.y(), quat.z(), quat.w())
     if isinstance(asset, (RigidBody, Articulation, MeshObject)):
         asset.set_root_pose(pos=(x_val, y_val, z_val), rot=rot)
         asset.set_root_velocity((0.0, 0.0, 0.0), (0.0, 0.0, 0.0))
@@ -267,10 +271,10 @@ def reset_joints_to_ground_pose(
 
     if debug_logging:
         # Debug sphere
-        try:
-            simulation().remove(env.rb)
-        except Exception:
-            pass
+        global _ground_pose_debug_body
+        if _ground_pose_debug_body is not None:
+            # After reset/in new simulation _ground_pose_debug_body will already be removed but that's ok
+            simulation().remove(_ground_pose_debug_body)
 
         rb = agx.RigidBody()
         rb.add(agxCollide.Geometry(agxCollide.Sphere(0.1)))
@@ -281,7 +285,7 @@ def reset_joints_to_ground_pose(
             vis = agxOSG.createVisual(rb, root())
             agxOSG.setDiffuseColor(vis, agxRender.Color(0.0, 0.0, 0.0))
         simulation().add(rb)
-        env.rb = rb
+        _ground_pose_debug_body = rb
 
     # Get the transform of the undercarriage
     undercarriage = chain.getLinks()[0]
@@ -325,7 +329,7 @@ def reset_joints_to_ground_pose(
     for name, angle in zip(name_list, q):
         # Map angles, as robot.set_joint_position will inverse-map them
         # in the controller.
-        joint_pos[name] = asset.joint_interface.joints[name].affine.map(angle)
+        joint_pos[name] = asset.joint_interface.joints[name].affine.map_position(angle)
 
     # Reset some
     joint_pos["slew_hinge_joint"] = 0
@@ -445,6 +449,8 @@ def sample_parameter(
     if distribution == "uniform":
         distribution_func = np.random.uniform
     # TODO: Add other distributions
+    else:
+        raise ValueError(f"Unsupported distribution: {distribution}")
 
     # Sample
     values = distribution_func(*parameter_limits)
@@ -455,7 +461,7 @@ def sample_parameter(
 
 def sample_reach_target_pos(
     env,
-    position_range: dict[str, tuple[float, float]] = None,
+    position_range: dict[str, tuple[float, float]] | None = None,
     target_attr: str = "reach_target_pos",
 ) -> None:
     """

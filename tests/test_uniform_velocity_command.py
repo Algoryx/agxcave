@@ -1,10 +1,12 @@
 from types import SimpleNamespace
+from typing import cast
 
 import numpy as np
 import torch
 
 from agxcave.agxtasks.locomotion.mdp.commands.velocity_command import UniformVelocityCommand
 from agxcave.agxtasks.locomotion.mdp.commands.velocity_command_cfg import UniformVelocityCommandCfg
+from agxcave.agxenvs import ManagerBasedEnv
 
 
 def test_non_curriculum_velocity_command_samples_and_resamples(monkeypatch):
@@ -17,7 +19,7 @@ def test_non_curriculum_velocity_command_samples_and_resamples(monkeypatch):
         curriculum=False,
         resampling_time_range=(0.0, 0.0),
     )
-    term = UniformVelocityCommand(cfg, env)
+    term = UniformVelocityCommand(cfg, cast(ManagerBasedEnv, env))
 
     torch.testing.assert_close(term.command, torch.tensor((0.3, 0.4, 0.5, 0.0)))
 

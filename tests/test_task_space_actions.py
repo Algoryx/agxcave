@@ -278,7 +278,8 @@ def test_task_space_position_action_apply_actions_emits_mapped_ik_targets(
     assert captured["ik_p_target"] == pytest.approx([0.52, -0.26, 0.13])
     assert captured["ik_rot_target"] == tuple(cast(Any, ee_rot_current))
     assert captured["joint_target"] == {
-        jname: action._joints[jname].affine.map(v) for jname, v in zip(action._joints, q_candidate, strict=True)
+        jname: action._joints[jname].affine.map_position(v)
+        for jname, v in zip(action._joints, q_candidate, strict=True)
     }
 
 
@@ -325,7 +326,7 @@ def test_task_space_position_action_apply_actions_falls_back_to_current_q_when_i
     assert captured["ik_p_target"] == pytest.approx([0.4, -0.2, 0.1])
     assert captured["ik_rot_target"] == tuple(cast(Any, agx.Quat()))
     assert captured["joint_target"] == {
-        jname: action._joints[jname].affine.map(v) for jname, v in zip(action._joints, q_current, strict=True)
+        jname: action._joints[jname].affine.map_position(v) for jname, v in zip(action._joints, q_current, strict=True)
     }
 
 
@@ -381,7 +382,7 @@ def test_task_space_position_action_uses_differential_ik_and_falls_back_when_it_
     assert tuple(target_pos) == pytest.approx(expected_p_target)
     assert tuple(target_rot) == tuple(cast(Any, ee_rot_current))
     assert captured["joint_target"] == {
-        jname: action._joints[jname].affine.map(v) for jname, v in zip(action._joints, q_current, strict=True)
+        jname: action._joints[jname].affine.map_position(v) for jname, v in zip(action._joints, q_current, strict=True)
     }
 
 
@@ -477,7 +478,8 @@ def test_task_space_pose_action_apply_actions_emits_quaternion_rotation_target(
     assert captured["ik_p_target"] == pytest.approx([0.52, -0.26, 0.13])
     assert captured["ik_rot_target"] == pytest.approx(tuple(cast(Any, expected_rot)), abs=1e-9)
     assert captured["joint_target"] == {
-        jname: action._joints[jname].affine.map(v) for jname, v in zip(action._joints, q_candidate, strict=True)
+        jname: action._joints[jname].affine.map_position(v)
+        for jname, v in zip(action._joints, q_candidate, strict=True)
     }
 
 
@@ -537,7 +539,8 @@ def test_task_space_pose_action_uses_differential_ik(
     assert tuple(target_pos) == pytest.approx(expected_p_target)
     assert tuple(target_rot) == pytest.approx(tuple(cast(Any, expected_rot)), abs=1e-9)
     assert captured["joint_target"] == {
-        jname: action._joints[jname].affine.map(v) for jname, v in zip(action._joints, q_candidate, strict=True)
+        jname: action._joints[jname].affine.map_position(v)
+        for jname, v in zip(action._joints, q_candidate, strict=True)
     }
 
 
@@ -597,8 +600,42 @@ def test_task_space_velocity_actions_apply_joint_velocity_targets(
     linear_velocity, angular_velocity = cast(Any, captured["target"])
     assert [*linear_velocity, *angular_velocity] == pytest.approx(expected_twist)
     assert captured["joint_target"] == {
-        jname: action._joints[jname].affine.map(value) for jname, value in zip(action._joints, q_candidate, strict=True)
+        jname: action._joints[jname].affine.map_velocity(value)
+        for jname, value in zip(action._joints, q_candidate, strict=True)
     }
+
+
+@pytest.mark.parametrize(
+    "cfg_type,command",
+    [
+        (TaskSpaceLinearVelocityActionCfg, [0.02, -0.01, 0.03]),
+        (TaskSpaceTwistActionCfg, [0.02, -0.01, 0.03, 0.1, -0.2, 0.3]),
+    ],
+)
+@pytest.mark.parametrize("affine_scale", [1.0, 2.0, -2.0])
+@pytest.mark.parametrize("affine_offset", [0.0, 1.0])
+def test_task_space_velocity_actions_preserve_joint_speed_with_affine_scaling(
+    gofa_velocity_action_runtime_env, monkeypatch, cfg_type, command, affine_scale, affine_offset
+):
+    cfg = cfg_type(asset_name="robot", chain_name="arm", scale=1.0)
+    action = cfg.class_type(cfg, gofa_velocity_action_runtime_env)
+    joint = action._asset.joint_interface.joints["joint_1"]
+    controller = action._asset.joint_interface.controllers["joint_1"]
+    command_tensor = torch.tensor(command, device=action.device)
+
+    action.process_actions(command_tensor)
+    action.apply_actions()
+    assert action.action_was_accepted == ActionAcceptance.ACCEPTED
+    native_velocity = controller.compute()
+    assert abs(native_velocity) > 1e-6
+
+    # Changing only the interface coordinate scale must preserve actuator output.
+    monkeypatch.setattr(joint.affine, "scale", affine_scale)
+    monkeypatch.setattr(joint.affine, "offset", affine_offset)
+    action.process_actions(command_tensor)
+    action.apply_actions()
+    assert action.action_was_accepted == ActionAcceptance.ACCEPTED
+    assert controller.compute() == pytest.approx(native_velocity)
 
 
 @pytest.mark.parametrize(
@@ -633,11 +670,12 @@ def test_task_space_velocity_actions_command_zero_velocity_when_ik_fails(
     action.apply_actions()
 
     assert action.action_was_accepted == ActionAcceptance.REJECTED
-    assert captured["joint_target"] == {jname: action._joints[jname].affine.map(0.0) for jname in action.joint_names}
+    assert captured["joint_target"] == {jname: 0.0 for jname in action.joint_names}
 
 
 def test_task_space_pose_action_reaches_relative_target_in_sim(panda_action_runtime_env: ManagerBasedEnv):
     runtime_env = cast(_RuntimeEnv, panda_action_runtime_env)
+    assert runtime_env.sim_ctx is not None
     action = TaskSpacePoseAction(
         TaskSpacePoseActionCfg(
             asset_name="robot",
@@ -658,7 +696,7 @@ def test_task_space_pose_action_reaches_relative_target_in_sim(panda_action_runt
     action.apply_actions()
 
     for _ in range(180):
-        runtime_env.sim_ctx.step(render=runtime_env.render)  # type: ignore[union-attr]
+        runtime_env.sim_ctx.step(render=runtime_env.render)
 
     q_final = action._get_current_q()
     ee_rot_final, ee_pos_final = action._chain.compute_FK_b(q=q_final)
@@ -669,6 +707,7 @@ def test_task_space_pose_action_reaches_relative_target_in_sim(panda_action_runt
 
 def test_task_space_twist_action_follows_twist_in_sim(gofa_velocity_action_runtime_env: ManagerBasedEnv):
     runtime_env = cast(_RuntimeEnv, gofa_velocity_action_runtime_env)
+    assert runtime_env.sim_ctx is not None
     action = TaskSpaceTwistAction(
         TaskSpaceTwistActionCfg(
             asset_name="robot",
@@ -684,11 +723,11 @@ def test_task_space_twist_action_follows_twist_in_sim(gofa_velocity_action_runti
     action.process_actions(torch.tensor(target_twist, device=action.device))
     for _ in range(180):
         action.apply_actions()
-        runtime_env.sim_ctx.step(render=runtime_env.render)  # type: ignore[union-attr]
+        runtime_env.sim_ctx.step(render=runtime_env.render)
 
     q_final = action._get_current_q()
     ee_rot_final, ee_pos_final = action._chain.compute_FK_b(q=q_final)
-    duration = 180 * runtime_env.sim_ctx.dt  # type: ignore[union-attr]
+    duration = 180 * runtime_env.sim_ctx.dt
     expected_rot = agx_math.quat_from_angle_axis(agx.Vec3(*target_twist[3:]) * duration) * ee_rot_current
 
     assert action.action_was_accepted == ActionAcceptance.ACCEPTED
@@ -804,7 +843,7 @@ def test_task_space_action_initializes_and_resets_target_to_current_pose(
     assert _quat_is_close(solves[-1][0], reset_rotation, 1e-7)
     assert action.action_was_accepted == ActionAcceptance.REJECTED
     expected = {
-        name: joint.affine.map(value)
+        name: joint.affine.map_position(value)
         for (name, joint), value in zip(action._joints.items(), action._get_current_q(), strict=True)
     }
     assert targets[-1] == pytest.approx(expected)

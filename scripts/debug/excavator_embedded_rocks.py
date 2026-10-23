@@ -5,6 +5,7 @@ Created for testing of excavation using embedded rocks.
 
 import argparse
 import logging
+from typing import cast
 
 from agxPythonModules.utils.environment import simulation, application, root, init_app
 
@@ -25,7 +26,11 @@ from agxcave.agxenvs.scene import InteractiveScene
 from agxcave.agxenvs.common import ViewerCfg
 from agxcave.agxenvs.ui import Viewer
 
-from scripts.excavator_model.gamepad_control import GamepadControl
+from scripts.excavator_model.gamepad_control import (
+    ExcavatorArmGamepadController,
+    ExcavatorDriveGamepadController,
+    GamepadControl,
+)
 
 logging.basicConfig(level=logging.INFO, force=True)
 logger = logging.getLogger(__name__)
@@ -69,14 +74,15 @@ def build_scene():
     _ = Viewer(scene.cfg.viewer)
     scene.reset()
 
-    robot: KomatsuExcavator = scene.get_asset("robot")  # type: ignore
+    robot: KomatsuExcavator = cast(KomatsuExcavator, scene.get_asset("robot"))
 
     slew_hinge_joint = robot.joint_interface.joints["slew_hinge_joint"]
     robot.set_joint_positions({slew_hinge_joint.name: 0.1})
     # robot.cache_body_transforms()
     # robot.reset()
 
-    _ = GamepadControl(robot)
+    control = GamepadControl(ExcavatorArmGamepadController(robot), ExcavatorDriveGamepadController(robot))
+    control.enable(True)
 
 
 if __name__ == "__main__":

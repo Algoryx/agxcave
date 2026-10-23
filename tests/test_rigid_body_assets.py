@@ -45,7 +45,7 @@ def test_box_rigid_body_creation(application):
 
     assert asset.body is not None
     assert asset.body.getName() == "box"
-    assert len(asset.body.getGeometries()) == 1  # type: ignore
+    assert len(asset.body.getGeometries()) == 1
 
 
 def test_box_rigid_body_relaxation_status_uses_relaxation_cfg(application):
@@ -121,7 +121,7 @@ def test_sphere_rigid_body_creation(application):
 
     assert asset.body is not None
     assert asset.body.getName() == "sphere"
-    assert len(asset.body.getGeometries()) == 1  # type: ignore
+    assert len(asset.body.getGeometries()) == 1
 
 
 def test_cylinder_rigid_body_creation(application):
@@ -134,7 +134,7 @@ def test_cylinder_rigid_body_creation(application):
 
     assert asset.body is not None
     assert asset.body.getName() == "cylinder"
-    assert len(asset.body.getGeometries()) == 1  # type: ignore
+    assert len(asset.body.getGeometries()) == 1
 
 
 def test_capsule_rigid_body_creation(application):
@@ -147,7 +147,7 @@ def test_capsule_rigid_body_creation(application):
 
     assert asset.body is not None
     assert asset.body.getName() == "capsule"
-    assert len(asset.body.getGeometries()) == 1  # type: ignore
+    assert len(asset.body.getGeometries()) == 1
 
 
 def test_mesh_rigid_body_creation(application):
@@ -168,7 +168,7 @@ def test_mesh_rigid_body_creation(application):
 
     assert asset.body is not None
     assert asset.body.getName() == "mesh"
-    assert len(asset.body.getGeometries()) == 1  # type: ignore
+    assert len(asset.body.getGeometries()) == 1
 
 
 def test_rigid_body_collection_creation(application):

@@ -4,7 +4,7 @@
 from __future__ import annotations
 
 from prettytable import PrettyTable
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, cast
 
 from agxcave.agxenvs.managers.manager_base import ManagerBase, ManagerTermBase
 from agxcave.agxenvs.managers.manager_term_cfg import TerminationTermCfg
@@ -64,9 +64,9 @@ class TerminationManager(ManagerBase):
     # ------------------------------------------------------------------ #
     # RL-loop hooks
     # ------------------------------------------------------------------ #
-    def reset(self) -> dict[str, int]:
+    def reset(self) -> dict[str, float]:
         """Return episode counts and clear internal flags."""
-        extras: dict[str, int] = {}
+        extras: dict[str, float] = {}
         for name, flag in self._term_dones.items():
             extras[f"Episode_Termination/{name}"] = int(flag)
             self._term_dones[name] = False
@@ -76,8 +76,8 @@ class TerminationManager(ManagerBase):
 
         # reset any stateful objects
         for cfg in self._class_term_cfgs:
-            if hasattr(cfg.func, "reset"):
-                cfg.func.reset()
+            # _prepare_terms only adds terms whose func is a ManagerTermBase instance to _class_term_cfgs.
+            cast(ManagerTermBase, cfg.func).reset()
 
         return extras
 

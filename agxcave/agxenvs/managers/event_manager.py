@@ -67,8 +67,9 @@ class EventManager(ManagerBase):
     # manager API
     # ------------------------------------------------------------------
 
-    def get_active_iterable_terms(self, *_, **__) -> list[tuple[str, list[int]]]:
-        return [(name, [int(flag)]) for name, flag in self._term_dones.items()]
+    def get_active_iterable_terms(self, *_, **__) -> list[tuple[str, list[float]]]:
+        # Reset events have no per-step values to show.
+        return []
 
     def reset(self) -> dict[str, float]:
         """Log/clear event metrics and reset stateful event terms.
@@ -91,11 +92,12 @@ class EventManager(ManagerBase):
                     # Compute mean if it’s a Tensor or a list of floats
                     if isinstance(m_value, torch.Tensor):
                         extras[m_name] = float(m_value.cpu().mean().item())
-                    elif isinstance(m_value, (list, tuple)) and len(m_value) > 0:
-                        # assume a list of float‐compatible entries
-                        extras[m_name] = float(torch.tensor(m_value, device=self.device).mean().item())
+                    elif isinstance(m_value, (list, tuple)):
+                        # assume a list of float‐compatible entries; an empty list has no mean and is skipped
+                        if len(m_value) > 0:
+                            extras[m_name] = float(torch.tensor(m_value, device=self.device).mean().item())
                     else:
-                        # If it’s a single float or empty, just record as float(m_value)
+                        # If it’s a single float, just record as float(m_value)
                         try:
                             extras[m_name] = float(m_value)
                         except Exception:

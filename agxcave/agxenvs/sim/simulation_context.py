@@ -66,7 +66,8 @@ class SimulationContext:
         # Combine input-args, allowing override
         agx_args = list(argv) + list(agx_args or [])
 
-        self._app, self._timer, self._root = self._start_viewer(agx_args)
+        _app, self._timer, self._root = self._start_viewer(agx_args)
+        self._app: agxOSG.ExampleApplication = _app
 
         # Set timestep
         # (placed after creation of timer, but I'm not sure if this is needed)
@@ -153,11 +154,18 @@ class SimulationContext:
     def app(self):
         return self._app
 
+    def reset_sim_and_capture_time(self) -> None:
+        """Rewind simulation time and its video capture schedule together."""
+        self.sim.setTimeStamp(0.0)
+        capture = self._app.getVideoServerCapture()
+        if capture is not None and capture.getEnableSyncWithSimulation():
+            # Capture must not wait for the previous episode's timestamp; it should resume immediately.
+            capture.resetTime()
+
     def step(self, render: bool = False):
-        # Crash if step() is called after close()
-        assert self._sim is not None
-        assert self._app is not None
-        assert self._timer is not None
+        assert self._sim is not None, "step() was called after close()"
+        assert self._app is not None, "step() was called after close()"
+        assert self._timer is not None, "step() was called after close()"
 
         self._sim.stepForward()
         if render:
@@ -168,15 +176,14 @@ class SimulationContext:
             self._app.executeOneStepWithoutGraphics()
 
     def close(self):
-        # Crash if close is called twice
-        assert self._sim is not None
+        assert self._sim is not None, "close was called twice"
         if self._external_agx_env:
             raise RuntimeError(
                 "Cannot close a SimulationContext created via create_from_agx_env(); it does not own the AGX process."
             )
 
         # Drop viewer references first
-        self._app = None
+        self._app = None  # type: ignore - Should not affect _app type
         self._timer = None
         self._root = None
 

@@ -115,7 +115,7 @@ class TaskSpaceAction[TargetT](ActionTerm):
         return tuple(interface_name_by_constraint_name[name] for name in chain_joint_names)
 
     def _get_current_q(self) -> list[float]:
-        return [joint.affine.inv_map(joint.position) for joint in self._joints.values()]
+        return [joint.affine.inv_map_position(joint.position) for joint in self._joints.values()]
 
     def _resolve_position_target_b(self, current_pos_b: agx.Vec3) -> agx.Vec3:
         command_pos = self._processed_actions.tolist()[:3]
@@ -170,7 +170,7 @@ class TaskSpacePositionAction(TaskSpaceAction[agx_math.AgxPose]):
 
         new_q = q if candidate is None else candidate
         joint_action = {
-            name: self._joints[name].affine.map(value) for name, value in zip(self._joints, new_q, strict=True)
+            name: self._joints[name].affine.map_position(value) for name, value in zip(self._joints, new_q, strict=True)
         }
         self._asset.set_joint_position_target(joint_action)
 
@@ -202,7 +202,7 @@ class TaskSpacePoseAction(TaskSpaceAction[agx_math.AgxPose]):
 
         new_q = q if candidate is None else candidate
         joint_action = {
-            name: self._joints[name].affine.map(value) for name, value in zip(self._joints, new_q, strict=True)
+            name: self._joints[name].affine.map_position(value) for name, value in zip(self._joints, new_q, strict=True)
         }
         self._asset.set_joint_position_target(joint_action)
 
@@ -229,7 +229,7 @@ class TaskSpaceLinearVelocityAction(TaskSpaceAction[agx_math.AgxTwist]):
 
         joint_velocities = [0.0] * self._num_joints if candidate is None else candidate
         joint_action = {
-            name: self._joints[name].affine.map(value)
+            name: self._joints[name].affine.map_velocity(value)
             for name, value in zip(self._joints, joint_velocities, strict=True)
         }
         self._asset.set_joint_velocity_target(joint_action)
@@ -258,7 +258,7 @@ class TaskSpaceTwistAction(TaskSpaceAction[agx_math.AgxTwist]):
 
         joint_velocities = [0.0] * self._num_joints if candidate is None else candidate
         joint_action = {
-            name: self._joints[name].affine.map(value)
+            name: self._joints[name].affine.map_velocity(value)
             for name, value in zip(self._joints, joint_velocities, strict=True)
         }
         self._asset.set_joint_velocity_target(joint_action)

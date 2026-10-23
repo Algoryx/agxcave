@@ -15,6 +15,8 @@ AGXActuator = agx.Motor1D | agx.LockController
 
 @dataclass
 class Affine:
+    """Convert native joint coordinates to interface coordinates and back."""
+
     scale: float = 1.0
     offset: float = 0.0
 
@@ -22,11 +24,17 @@ class Affine:
     def sign(self) -> float:
         return 1.0 if self.scale >= 0.0 else -1.0
 
-    def map(self, sim_value: float) -> float:
+    def map_position(self, sim_value: float) -> float:
         return self.scale * sim_value + self.offset
 
-    def inv_map(self, real_value: float) -> float:
+    def inv_map_position(self, real_value: float) -> float:
         return (real_value - self.offset) / self.scale
+
+    def map_velocity(self, sim_value: float) -> float:
+        return self.scale * sim_value
+
+    def inv_map_velocity(self, real_value: float) -> float:
+        return real_value / self.scale
 
 
 class JointType(Enum):
@@ -67,11 +75,11 @@ class Joint:
 
     @property
     def position(self) -> float:
-        return self.affine.map(self.constraints.main.getAngle())
+        return self.affine.map_position(self.constraints.main.getAngle())
 
     @property
     def velocity(self) -> float:
-        return self.constraints.main.getCurrentSpeed() * self.affine.scale * self.control_sign
+        return self.affine.map_velocity(self.constraints.main.getCurrentSpeed()) * self.control_sign
 
     @property
     def actuator(self) -> AGXActuator:
@@ -108,15 +116,15 @@ class Joint:
         if self.constraints.range is None:
             return (-float("inf"), float("inf"))
         rng: agx.RangeReal = self.constraints.range.getRange()
-        lo = self.affine.map(rng.lower())
-        hi = self.affine.map(rng.upper())
+        lo = self.affine.map_position(rng.lower())
+        hi = self.affine.map_position(rng.upper())
         return (min(lo, hi), max(lo, hi))
 
     @range_limit.setter
     def range_limit(self, new_range: tuple[float, float]) -> None:
         if self.constraints.range is None:
             raise RuntimeError("Cannot set range limit on joint w/o RangeController")
-        lo, hi = map(self.affine.inv_map, new_range)
+        lo, hi = map(self.affine.inv_map_position, new_range)
         mapped_range = (min(lo, hi), max(lo, hi))
         self.constraints.range.setRange(*mapped_range)
 
@@ -140,7 +148,7 @@ class Joint:
     @property
     def actuator_damping(self) -> float:
         spook_damping: float = self.actuator.getDamping()
-        return convertSpookDampingToDampingCoefficient(spook_damping, self.actuator_stiffness)  # type: ignore
+        return convertSpookDampingToDampingCoefficient(spook_damping, self.actuator_stiffness)
 
     @actuator_stiffness.setter
     def actuator_stiffness(
@@ -154,7 +162,7 @@ class Joint:
         self,
         damping: float,
     ) -> None:
-        self.actuator.setDamping(convertDampingCoefficientToSpookDamping(damping, self.actuator_stiffness))  # type: ignore
+        self.actuator.setDamping(convertDampingCoefficientToSpookDamping(damping, self.actuator_stiffness))
 
     @property
     def actuator_locked_at_zero_speed(self) -> bool:
