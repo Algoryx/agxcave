@@ -9,8 +9,8 @@ from typing import Any
 
 import numpy as np
 import torch
+from stable_baselines3 import PPO, SAC
 import yaml
-from stable_baselines3 import PPO
 from stable_baselines3.common.callbacks import BaseCallback
 from stable_baselines3.common.vec_env import VecNormalize
 
@@ -31,6 +31,9 @@ from .config_path_utils import serialize_config_path
 from .hydra_cli_utils import add_hydra_args, build_hydra_argv
 
 import agxcave.agxtasks  # noqa: F401 - task registration
+
+# Force wandb to use thread-isolated service layers to survive spawn processes
+os.environ["WANDB_START_METHOD"] = "thread"
 
 
 class SimpleCheckpointCallback(BaseCallback):
@@ -99,6 +102,68 @@ def _parse_policy_kwargs(policy_kwargs):
     raise TypeError(f"policy_kwargs must be a YAML mapping, got {type(policy_kwargs)}")
 
 
+def _create_ppo_model(vec_env, agent_cfg, device, log_dir, args_cli):
+    """Create a PPO model with the given configuration."""
+    ppo_kwargs = dict(
+        policy=agent_cfg["policy"],
+        env=vec_env,
+        learning_rate=agent_cfg["learning_rate"],
+        n_steps=agent_cfg["n_steps"],
+        batch_size=agent_cfg["batch_size"],
+        n_epochs=agent_cfg["n_epochs"],
+        gamma=agent_cfg["gamma"],
+        gae_lambda=agent_cfg["gae_lambda"],
+        clip_range=agent_cfg["clip_range"],
+        ent_coef=agent_cfg["ent_coef"],
+        vf_coef=agent_cfg["vf_coef"],
+        max_grad_norm=agent_cfg["max_grad_norm"],
+        verbose=1,
+        tensorboard_log=log_dir if args_cli.logger == "tensorboard" else None,
+        device=device,
+    )
+
+    # Add optional settings defined in sb3_ppo_cfg.yaml
+    _add_optional_cfg(ppo_kwargs, agent_cfg, "target_kl")
+    _add_optional_cfg(ppo_kwargs, agent_cfg, "clip_range_vf")
+    _add_optional_cfg(ppo_kwargs, agent_cfg, "use_sde")
+
+    # Add optional PPO arguments
+    if "policy_kwargs" in agent_cfg:
+        ppo_kwargs["policy_kwargs"] = _parse_policy_kwargs(agent_cfg["policy_kwargs"])
+
+    return PPO(**ppo_kwargs)
+
+
+def _create_sac_model(vec_env, agent_cfg, device, log_dir, args_cli):
+    """Create a SAC model with the given configuration."""
+    sac_kwargs = dict(
+        policy=agent_cfg["policy"],
+        env=vec_env,
+        learning_rate=agent_cfg["learning_rate"],
+        buffer_size=agent_cfg.get("buffer_size", 1000000),
+        learning_starts=agent_cfg.get("learning_starts", 10000),
+        batch_size=agent_cfg["batch_size"],
+        tau=agent_cfg.get("tau", 0.005),
+        gamma=agent_cfg["gamma"],
+        train_freq=agent_cfg.get("train_freq", 1),
+        gradient_steps=agent_cfg.get("gradient_steps", 1),
+        ent_coef=agent_cfg.get("ent_coef", "auto"),
+        target_entropy=agent_cfg.get("target_entropy", "auto"),
+        verbose=1,
+        tensorboard_log=log_dir if args_cli.logger == "tensorboard" else None,
+        device=device,
+    )
+
+    # Add optional SAC settings
+    _add_optional_cfg(sac_kwargs, agent_cfg, "use_sde")
+    _add_optional_cfg(sac_kwargs, agent_cfg, "sde_sample_freq")
+
+    # Add optional SAC arguments
+    if "policy_kwargs" in agent_cfg:
+        sac_kwargs["policy_kwargs"] = _parse_policy_kwargs(agent_cfg["policy_kwargs"])
+
+    return SAC(**sac_kwargs)
+
 def _yaml_safe_data(data):
     if isinstance(data, Path):
         return serialize_config_path(data)
@@ -140,10 +205,17 @@ def _save_resolved_configs(log_dir: str, env_cfg, agent_cfg: dict):
 
 def configure_parser(parser: argparse.ArgumentParser | None = None) -> argparse.ArgumentParser:
     if parser is None:
-        parser = argparse.ArgumentParser(description="Train an SB3 PPO agent on an AgxCave task.")
+        parser = argparse.ArgumentParser(description="Train an SB3 agent on an AgxCave task.")
 
     parser.add_argument("task", type=str, help="Name of the task to train.")
-    parser.add_argument("--num-envs", type=int, default=None, help="Number of parallel environments.")
+    parser.add_argument(
+        "--algorithm",
+        type=str,
+        default="PPO",
+        choices=["PPO", "SAC"],
+        help="RL algorithm to use for training (default: PPO).",
+    )
+    parser.add_argument("--num_envs", type=int, default=None, help="Number of parallel environments.")
     parser.add_argument(
         "--device",
         type=str,
@@ -183,6 +255,8 @@ def configure_parser(parser: argparse.ArgumentParser | None = None) -> argparse.
 def _run_sb3_training(env_cfg, agent_cfg, args_cli):
     mp.set_start_method("spawn", force=True)
 
+    algorithm = getattr(args_cli, "algorithm", "PPO")
+
     torch.manual_seed(agent_cfg["seed"])
     np.random.seed(agent_cfg["seed"])
     random.seed(agent_cfg["seed"])
@@ -196,10 +270,21 @@ def _run_sb3_training(env_cfg, agent_cfg, args_cli):
     num_envs = args_cli.num_envs or agent_cfg["num_envs"]
     device = args_cli.device or agent_cfg["device"]
     save_freq = (args_cli.save_freq or agent_cfg.get("save_freq", 0)) * num_envs
-    total_timesteps = args_cli.total_timesteps or agent_cfg.get(
-        "total_timesteps",
-        agent_cfg.get("max_iterations", 1000) * agent_cfg.get("n_steps", 2048) * num_envs,
-    )
+
+    # Calculate total_timesteps based on algorithm
+    if args_cli.total_timesteps:
+        total_timesteps = args_cli.total_timesteps
+    elif "total_timesteps" in agent_cfg:
+        total_timesteps = agent_cfg["total_timesteps"]
+    else:
+        # For PPO: max_iterations * n_steps * num_envs
+        # For SAC: max_iterations * num_envs (SAC doesn't use n_steps)
+        max_iterations = agent_cfg.get("max_iterations", 1000)
+        if algorithm == "PPO":
+            n_steps = agent_cfg.get("n_steps", 2048)
+            total_timesteps = max_iterations * n_steps * num_envs
+        else:  # SAC
+            total_timesteps = max_iterations * num_envs
 
     use_normalize = normalize_obs_enabled(agent_cfg)
     run_agent_cfg = dict(agent_cfg)
@@ -211,7 +296,7 @@ def _run_sb3_training(env_cfg, agent_cfg, args_cli):
         }
     )
 
-    print(f"Training {args_cli.task} for {total_timesteps:,} timesteps with {num_envs} envs")
+    print(f"Training {args_cli.task} with {algorithm} for {total_timesteps:,} timesteps with {num_envs} envs")
     print(f"agent.normalize_obs: {use_normalize}")
 
     log_dir = setup_logging_directory(agent_cfg["experiment_name"])
@@ -250,7 +335,7 @@ def _run_sb3_training(env_cfg, agent_cfg, args_cli):
     if args_cli.logger == "wandb":
         wandb_config = {
             "task": args_cli.task,
-            "algorithm": "PPO",
+            "algorithm": algorithm,
             "num_envs": num_envs,
             "total_timesteps": total_timesteps,
             "device": device,
@@ -263,8 +348,8 @@ def _run_sb3_training(env_cfg, agent_cfg, args_cli):
             project_name=args_cli.wandb_project_name,
             experiment_name=agent_cfg["experiment_name"],
             config=wandb_config,
-            run_name=f"ppo_{task_clean}_sb3",
-            tags=["sb3", "ppo", task_clean],
+            run_name=f"{algorithm.lower()}_{task_clean}_sb3",
+            tags=["sb3", algorithm.lower(), task_clean],
         )
         if wandb_run is not None:
             wandb_info_path = os.path.join(log_dir, "wandb_run.txt")
@@ -274,38 +359,18 @@ def _run_sb3_training(env_cfg, agent_cfg, args_cli):
                 handle.write(f"url: {wandb_run.url}\n")
 
     if args_cli.checkpoint:
-        model = PPO.load(args_cli.checkpoint, env=vec_env, device=device)
+        # Load the appropriate model type based on algorithm
+        if algorithm == "PPO":
+            model = PPO.load(args_cli.checkpoint, env=vec_env, device=device)
+        elif algorithm == "SAC":
+            model = SAC.load(args_cli.checkpoint, env=vec_env, device=device)
         model.set_env(vec_env)
     else:
-        # Add required settings defined in sb3_ppo_cfg.yaml
-        ppo_kwargs: dict[str, Any] = dict(
-            policy=agent_cfg["policy"],
-            env=vec_env,
-            learning_rate=agent_cfg["learning_rate"],
-            n_steps=agent_cfg["n_steps"],
-            batch_size=agent_cfg["batch_size"],
-            n_epochs=agent_cfg["n_epochs"],
-            gamma=agent_cfg["gamma"],
-            gae_lambda=agent_cfg["gae_lambda"],
-            clip_range=agent_cfg["clip_range"],
-            ent_coef=agent_cfg["ent_coef"],
-            vf_coef=agent_cfg["vf_coef"],
-            max_grad_norm=agent_cfg["max_grad_norm"],
-            verbose=1,
-            tensorboard_log=log_dir if args_cli.logger == "tensorboard" else None,
-            device=device,
-        )
-
-        # Add optional settings definied in sb3_ppo_cfg.yaml
-        _add_optional_cfg(ppo_kwargs, agent_cfg, "target_kl")
-        _add_optional_cfg(ppo_kwargs, agent_cfg, "clip_range_vf")
-        _add_optional_cfg(ppo_kwargs, agent_cfg, "use_sde")
-
-        # Add optional PPO arguments
-        if "policy_kwargs" in agent_cfg:
-            ppo_kwargs["policy_kwargs"] = _parse_policy_kwargs(agent_cfg["policy_kwargs"])
-
-        model = PPO(**ppo_kwargs)
+        # Create the appropriate model based on algorithm
+        if algorithm == "PPO":
+            model = _create_ppo_model(vec_env, agent_cfg, device, log_dir, args_cli)
+        elif algorithm == "SAC":
+            model = _create_sac_model(vec_env, agent_cfg, device, log_dir, args_cli)
 
     callbacks = []
     effective_save_freq = save_freq if save_freq > 0 else 500_000
@@ -372,13 +437,17 @@ def _run_sb3_training(env_cfg, agent_cfg, args_cli):
 
 def main(args_namespace: argparse.Namespace):
     if not getattr(args_namespace, "task", None):
-        raise ValueError("You must provide a task to train a PPO agent.")
+        raise ValueError("You must provide a task to train an SB3 agent.")
+
+    # Determine the agent config entry point based on algorithm
+    algorithm = getattr(args_namespace, "algorithm", "PPO")
+    agent_cfg_entry_point = f"sb3_{algorithm.lower()}_cfg_entry_point"
 
     original_argv = sys.argv.copy()
     sys.argv = [sys.argv[0]] + build_hydra_argv(args_namespace)
     try:
 
-        @hydra_task_config(args_namespace.task, "sb3_cfg_entry_point")
+        @hydra_task_config(args_namespace.task, agent_cfg_entry_point)
         def _train(env_cfg, agent_cfg, cli_args):
             _run_sb3_training(env_cfg, agent_cfg, cli_args)
 

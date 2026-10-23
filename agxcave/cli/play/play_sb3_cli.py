@@ -10,7 +10,7 @@ import gymnasium as gym
 import numpy as np
 import yaml
 from omegaconf import OmegaConf
-from stable_baselines3 import PPO
+from stable_baselines3 import PPO, SAC
 from stable_baselines3.common.vec_env import DummyVecEnv, VecEnvWrapper, VecNormalize
 
 import agxcave.agxtasks  # noqa: F401 - task registration
@@ -45,6 +45,13 @@ def configure_parser(subparsers: argparse._SubParsersAction) -> argparse.Argumen
     parser.set_defaults(func=run)
 
     add_common_options(parser)
+    parser.add_argument(
+        "--algorithm",
+        type=str,
+        default="PPO",
+        choices=["PPO", "SAC"],
+        help="RL algorithm used for the saved model (default: PPO).",
+    )
     parser.add_argument(
         "model_path",
         metavar="model-path",
@@ -379,7 +386,14 @@ def _run_play(env_cfg, agent_cfg, args_cli):
         assert vec_normalize_path is not None
         env = _build_vec_normalized_env(env, vec_normalize_path, agent_cfg)
 
-    model = PPO.load(checkpoint_path, env=env, device=args_cli.device)
+    # Load the appropriate model type based on algorithm
+    algorithm = getattr(args_cli, "algorithm", "PPO")
+    if algorithm == "PPO":
+        model = PPO.load(checkpoint_path, env=env, device=args_cli.device)
+    elif algorithm == "SAC":
+        model = SAC.load(checkpoint_path, env=env, device=args_cli.device)
+    
+    #model = PPO.load(checkpoint_path, env=env, device=args_cli.device)
 
     episode_rewards: list[float] = []
     episode_lengths: list[int] = []
@@ -446,6 +460,7 @@ def run(args_namespace: argparse.Namespace):
         raise ValueError("You must provide an SB3 run ID or a path to a trained model .zip file.")
 
     args_namespace.model_path = _resolve_model_path(args_namespace.model_path)
+    algorithm = getattr(args_namespace, "algorithm", "PPO")
 
     original_argv = sys.argv.copy()
     sys.argv = [sys.argv[0]] + build_hydra_argv(args_namespace)
