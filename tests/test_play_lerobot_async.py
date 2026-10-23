@@ -185,7 +185,7 @@ def test_async_client_honors_episode_limit(monkeypatch, episode_index, resets, s
 
 @pytest.mark.parametrize("compatible", [True, False])
 def test_checkpoint_robot_connect_forwards_rendering_and_closes_on_feature_error(monkeypatch, compatible):
-    from agxcave.agxrl.lerobot import agxcave_robot, dataset_utils
+    from agxcave.agxrl.lerobot import agxcave_robot
 
     robot = AgxCaveRobot(
         AgxCaveRobotConfig(
@@ -209,7 +209,7 @@ def test_checkpoint_robot_connect_forwards_rendering_and_closes_on_feature_error
     env.reset.return_value = ({}, {})
     env.unwrapped.app.done.return_value = False
     create_env = Mock(return_value=env)
-    monkeypatch.setattr(dataset_utils, "create_env", create_env)
+    monkeypatch.setattr(agxcave_robot, "create_env", create_env)
     monkeypatch.setattr(
         agxcave_robot,
         "get_features_from_env",

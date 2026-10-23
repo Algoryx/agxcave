@@ -13,6 +13,7 @@ from lerobot.robots.robot import Robot
 
 from agxcave.agxenvs import ManagerBasedEnv
 from agxcave.agxrl.lerobot.dataset_utils import get_features_from_env, prepare_obs_for_lerobot
+from agxcave.agxrl.lerobot.environment import create_env
 
 if TYPE_CHECKING:
     import gymnasium as gym
@@ -158,9 +159,6 @@ class AgxCaveRobot(Robot):
 
     def connect(self, calibrate: bool = True) -> None:
         """Start AgxCave task in simulation."""
-        import agxcave.agxtasks  # noqa: F401 - register tasks
-        from agxcave.agxrl.lerobot.dataset_utils import create_env
-
         self._env = create_env(
             self.config.task,
             "policy",
