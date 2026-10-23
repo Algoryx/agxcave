@@ -1,10 +1,18 @@
 # Releases
 0.1.26-SNAPSHOT:
-  - Add RigidBodyCfg.enable_collisions to disable collisions on all body geometries while preserving authored flags by default.
+  - Fix episode reset ordering: reset events establish physical state before relaxation and stateful reward/cost initialization; episode counters clear before initial observations. Trenching terrain generation now uses the current curriculum difficulty, and locomotion no longer needs a counter-reset event.
+  - Breaking change: Older saved locomotion and trenching runs containing removed reset events require manual migration of the `env.yaml` beside the policy checkpoint before playback. These snapshots are not migrated automatically.
+    - Locomotion: Replace the `events` block containing `reset_episode_step_count` with `events: null`.
+    - Trenching: Remove the entire `events.update_terrain_difficulty` entry and set `curriculums.difficulty.func` to `agxcave.agxtasks.excavator.mdp.curriculums:TrenchingDifficultyCurriculum`. Keep the other events and existing curriculum parameters unchanged.
+  - Breaking change: `EventManager.reset()` only resets event-term state and logs/clears event metrics. Use `EventManager.apply("reset")` to execute reset events.
   - Fix video capture skipping later episodes in SB3 play and teleoperation by resetting capture timing when simulation time rewinds.
   - Breaking change: Use command line interface `agxcave play lerobot` instead of running `play_lerobot.py`.
   - Add joystick command control for H1 locomotion play, including direct stick/trigger velocity commands, controller lifecycle controls, and orbit-camera control.
   - Clear retained actuator motor lock references during articulation resets, and restore configured zero-speed locking for implicit and mimic controllers.
+  - Breaking change: Rename `Affine.map` and `Affine.inv_map` to `map_position` and `inv_map_position`. Use the new `map_velocity` and `inv_map_velocity` methods for velocity conversion.
+  - Fix affine joint velocity conversion.
+  - Fix command-device playback overriding the configured `SimulationCfg.render_interval` when `--render-interval` is omitted.
+  - Add RigidBodyCfg.enable_collisions to disable collisions on all body geometries while preserving authored flags by default.
 
 0.1.25 (2026-10-09):
   - Add Locomotion task for Unitree H1, including pretrained policy for play.

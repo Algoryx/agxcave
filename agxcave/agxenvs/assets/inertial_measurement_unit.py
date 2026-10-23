@@ -75,10 +75,10 @@ class InertialMeasurementUnit:
     def get_local_velocity(self) -> Tuple[float, float, float]:
         return self.transform_vector_to_local(self.get_velocity())
 
-    def get_roll_velocity(self) -> agx.Vec3:
-        return self.attachment_frame.getAngularVelocity()[0]
+    def get_roll_velocity(self) -> float:
+        return self.attachment_frame.getAngularVelocity().x()
 
-    def get_pitch_rate(self) -> agx.Vec3:
+    def get_pitch_rate(self) -> float:
         return self.attachment_frame.getAngularVelocity().y()
 
     def get_acceleration(self) -> agx.Vec3:
