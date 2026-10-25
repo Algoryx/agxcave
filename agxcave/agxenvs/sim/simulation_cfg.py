@@ -16,4 +16,4 @@ class SimulationCfg:
     # sim-steps between draws, 0 means never
     render_interval: int = 1
 
-    num_threads: int | None = None
+    num_threads: int = 1
