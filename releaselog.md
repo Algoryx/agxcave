@@ -14,7 +14,6 @@
   - Fix command-device playback overriding the configured `SimulationCfg.render_interval` when `--render-interval` is omitted.
   - Add SimulationCfg.num_threads to configure AGX's process-wide worker thread count; None preserves the current setting.
   - Validate scalar Hydra and dictionary overrides against declared types, supporting union type transitions and fields defaulting to None or MISSING.
-  - Preserve task and saved-YAML compatibility during scalar validation: accept integers for float fields without coercion, resolve Python type aliases, and correct the friction solver type. Integer fields remain strict, and numeric fields reject booleans unless bool is explicitly declared.
 
 0.1.25 (2026-10-09):
   - Add Locomotion task for Unitree H1, including pretrained policy for play.

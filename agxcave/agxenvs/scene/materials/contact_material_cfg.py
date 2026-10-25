@@ -77,7 +77,7 @@ class FrictionModelCfg(ConfigBase):
     """Friction model setup for a contact material."""
 
     model: type[friction_models] = agx.ScaleBoxFrictionModel
-    solve: int = agx.FrictionModel.DIRECT
+    solve: agx.FrictionModel = agx.FrictionModel.DIRECT
 
     # Rare escape hatch for scene-dependent friction models.
     factory: Callable[..., agx.FrictionModel] | None = None

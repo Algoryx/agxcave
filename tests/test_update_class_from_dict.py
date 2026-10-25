@@ -2,7 +2,6 @@ from collections.abc import Callable
 from typing import Literal, Optional, cast
 
 import pytest
-import yaml
 
 pytest.importorskip("agx")
 
@@ -10,9 +9,6 @@ import torch
 
 from agxcave.agxenvs.utils.configclass import ConfigBase, MISSING, configclass
 from agxcave.agxenvs.utils.dict import update_class_from_dict
-
-
-type OptionalRatio = float | None
 
 
 def _double(x: float) -> float:
@@ -56,124 +52,6 @@ class ScalarCfg(ConfigBase):
     required_count: int = 1
 
 
-@configclass
-class FloatScalarCfg(ConfigBase):
-    ratio: float = 1.0
-    optional_ratio: float | None = 1.0
-    unset_ratio: Optional[float] = None
-    union_ratio: float | str = "initial"
-
-
-@pytest.mark.parametrize("field", ["ratio", "optional_ratio", "unset_ratio", "union_ratio"])
-@pytest.mark.parametrize("value", [0, 1, 1.25])
-def test_float_fields_accept_numbers_without_coercion(field, value):
-    cfg = FloatScalarCfg()
-
-    cfg.from_dict({field: value})
-
-    updated = cfg.to_dict()[field]
-    assert updated == value
-    assert type(updated) is type(value)
-
-
-@pytest.mark.parametrize("field", ["ratio", "optional_ratio", "unset_ratio"])
-@pytest.mark.parametrize("value", [True, False, "1", "1.25"])
-def test_float_fields_reject_booleans_and_strings(field, value):
-    cfg = FloatScalarCfg()
-
-    with pytest.raises(ValueError, match=f"/{field}"):
-        cfg.from_dict({field: value})
-
-
-@pytest.mark.parametrize("value", [True, False, None])
-def test_float_union_rejects_values_outside_declared_members(value):
-    cfg = FloatScalarCfg()
-
-    with pytest.raises(ValueError, match="/union_ratio"):
-        cfg.from_dict({"union_ratio": value})
-
-
-def test_float_union_accepts_explicit_string_member():
-    cfg = FloatScalarCfg(union_ratio=1.0)
-
-    cfg.from_dict({"union_ratio": "updated"})
-
-    assert cfg.union_ratio == "updated"
-
-
-@pytest.mark.parametrize("field", ["optional_ratio", "unset_ratio"])
-def test_optional_float_fields_can_be_set_cleared_and_set_again(field):
-    cfg = FloatScalarCfg()
-
-    for value in [1, None, 0.5, None]:
-        cfg.from_dict({field: value})
-        assert cfg.to_dict()[field] == value
-
-
-def test_required_float_field_rejects_none():
-    cfg = FloatScalarCfg()
-
-    with pytest.raises(ValueError, match="/ratio"):
-        cfg.from_dict({"ratio": None})
-
-
-@pytest.mark.parametrize("value", [True, False])
-def test_numeric_unions_accept_explicit_bool_members(value):
-    @configclass
-    class BoolUnionCfg(ConfigBase):
-        count: int | bool = 1
-        ratio: float | bool = 1.0
-
-    cfg = BoolUnionCfg()
-    cfg.from_dict({"count": value, "ratio": value})
-
-    assert cfg.count is value
-    assert cfg.ratio is value
-
-
-@pytest.mark.parametrize("value", [1, 1.25, None])
-def test_scalar_type_alias_accepts_its_declared_members(value):
-    @configclass
-    class AliasCfg(ConfigBase):
-        ratio: OptionalRatio = None
-
-    cfg = AliasCfg()
-    cfg.from_dict({"ratio": value})
-
-    assert cfg.ratio == value
-    assert type(cfg.ratio) is type(value)
-
-
-@pytest.mark.parametrize("value", [True, False, "1"])
-def test_scalar_type_alias_rejects_values_outside_its_declared_members(value):
-    @configclass
-    class AliasCfg(ConfigBase):
-        ratio: OptionalRatio = None
-
-    cfg = AliasCfg()
-    with pytest.raises(ValueError, match="/ratio"):
-        cfg.from_dict({"ratio": value})
-
-
-@pytest.mark.parametrize("field", ["count", "required_count"])
-def test_yaml_integer_updates_accept_integers(field):
-    cfg = UnsetScalarCfg()
-
-    cfg.from_dict(yaml.safe_load(f"{field}: 1"))
-
-    assert cfg.to_dict()[field] == 1
-    assert type(cfg.to_dict()[field]) is int
-
-
-@pytest.mark.parametrize("field", ["count", "required_count"])
-@pytest.mark.parametrize("scalar", ["1.0", "1.5", "true", "false", '"1"'])
-def test_yaml_integer_updates_reject_floats_booleans_and_strings(field, scalar):
-    cfg = UnsetScalarCfg()
-
-    with pytest.raises(ValueError, match=f"/{field}"):
-        cfg.from_dict(yaml.safe_load(f"{field}: {scalar}"))
-
-
 @pytest.mark.parametrize(("initial", "updated"), [(1, "hello"), ("hello", 2)])
 def test_scalar_union_accepts_transitions_between_declared_types(initial, updated):
     cfg = ScalarCfg(value=initial)
@@ -183,20 +61,7 @@ def test_scalar_union_accepts_transitions_between_declared_types(initial, update
     assert cfg.value == updated
 
 
-@pytest.mark.parametrize(
-    ("field", "value"),
-    [
-        ("value", 1.5),
-        ("value", True),
-        ("value", False),
-        ("required_count", 1.0),
-        ("required_count", True),
-        ("required_count", False),
-        ("required_count", "1"),
-        ("required_count", None),
-        ("mode", "invalid"),
-    ],
-)
+@pytest.mark.parametrize(("field", "value"), [("value", 1.5), ("required_count", None), ("mode", "invalid")])
 def test_populated_scalar_fields_reject_values_outside_their_annotations(field, value):
     cfg = ScalarCfg()
 

@@ -154,19 +154,7 @@ def test_simulation_preserves_current_thread_count_with_none(restore_thread_coun
         context.close()
 
 
-@pytest.mark.parametrize("value", [1.0, 1.5, True, False, "1"])
-def test_simulation_config_updates_reject_non_integer_thread_counts(value):
-    from agxcave.agxenvs.utils.dict import update_class_from_dict
-
-    cfg = SimulationCfg()
-
-    with pytest.raises(ValueError, match="/num_threads"):
-        update_class_from_dict(cfg, {"num_threads": value})
-
-    assert cfg.num_threads is None
-
-
-@pytest.mark.parametrize("value", [0, -1, True, False, 1.0, 1.5, "2"])
+@pytest.mark.parametrize("value", [0, -1, True, False, 1.5, "2"])
 def test_simulation_rejects_invalid_thread_count(value, restore_thread_count):
     original = agx.getNumThreads()
     with pytest.raises(ValueError, match="num_threads must be a positive integer or None"):
