@@ -12,7 +12,7 @@ import json
 import sys
 import types
 from collections.abc import Iterable, Mapping, Sequence
-from typing import Any, Literal, Union, cast, get_args, get_origin
+from typing import Any, Literal, TypeAliasType, Union, cast, get_args, get_origin
 
 import torch
 
@@ -81,6 +81,8 @@ def update_class_from_dict(obj: object, data: Mapping[str, Any], _ns: str = "") 
     This function performs in-place update of the class member attributes.
     Scalar updates are checked against resolved field annotations. When no
     annotation is available, validation falls back to the current value's type.
+    Float annotations also accept integers without coercion; numeric annotations
+    reject booleans unless a union explicitly includes bool.
 
     Args:
         obj: An instance of a class to update, or a dictionary or list element when recursing into nested members.
@@ -198,6 +200,8 @@ def _get_field_annotation(obj: object, key: str) -> object:
 
 def _annotation_accepts_scalar_value(annotation: object, value: object) -> bool:
     """Check an atomic value after handling containers and callable conversion."""
+    if isinstance(annotation, TypeAliasType):
+        return _annotation_accepts_scalar_value(annotation.__value__, value)
     if annotation is Any:
         return True
     if annotation is None:
@@ -207,6 +211,10 @@ def _annotation_accepts_scalar_value(annotation: object, value: object) -> bool:
         return any(_annotation_accepts_scalar_value(arg, value) for arg in get_args(annotation))
     if origin is Literal:
         return any(type(value) is type(item) and value == item for item in get_args(annotation))
+    if annotation in (int, float) and isinstance(value, bool):
+        return False
+    if annotation is float:
+        return isinstance(value, (int, float))
     return isinstance(annotation, type) and isinstance(value, annotation)
 
 
