@@ -1,35 +1,19 @@
 from __future__ import annotations
 
-import sys
 from types import SimpleNamespace
 from typing import cast
 
-import gymnasium as gym
 import pytest
-from gymnasium.envs.registration import EnvSpec
-from hydra.core.config_store import ConfigStore
 
 try:
-    import agx
     import agxSDK
     import agxcave.agxenvs.sim.simulation_context as simulation_context_module
-    from agxcave.agxenvs import ManagerBasedEnvCfg
-    from agxcave.agxenvs.sim import SimulationCfg, SimulationContext
-    from agxcave.agxenvs.utils.hydra_utils import hydra_task_config
+    from agxcave.agxenvs.sim import SimulationContext
 except Exception:
     pytest.skip(
         "AGX Dynamics bindings are required to import SimulationContext.",
         allow_module_level=True,
     )
-
-
-@pytest.fixture
-def restore_thread_count():
-    original = agx.getNumThreads()
-    try:
-        yield
-    finally:
-        agx.setNumThreads(original)
 
 
 def _start_viewer(monkeypatch):
@@ -90,74 +74,3 @@ def test_reset_sim_and_capture_time_without_graphics(sim_ctx):
     assert sim_ctx.sim.getTimeStamp() == pytest.approx(0.0)
     sim_ctx.step()
     assert sim_ctx.sim.getTimeStamp() == pytest.approx(sim_ctx.dt)
-
-
-def test_simulation_sets_explicit_thread_count(restore_thread_count):
-    agx.setNumThreads(1)
-    context = SimulationContext(SimulationCfg(headless=True, render_interval=0, num_threads=2), agx_args=None)
-    try:
-        assert agx.getNumThreads() == 2
-    finally:
-        context.close()
-
-
-def test_hydra_override_sets_simulation_thread_count(monkeypatch, tmp_path, restore_thread_count):
-    task_name = "SimulationNumThreadsTest-v0"
-    monkeypatch.setitem(
-        gym.registry,
-        task_name,
-        EnvSpec(
-            id=task_name,
-            entry_point="agxcave.agxenvs:ManagerBasedEnv",
-            kwargs={"env_cfg_entry_point": "agxcave.agxenvs:ManagerBasedEnvCfg"},
-        ),
-    )
-    monkeypatch.setattr(
-        sys,
-        "argv",
-        [
-            "test",
-            "env.sim.num_threads=2",
-            "env.sim.headless=true",
-            "env.sim.render_interval=0",
-            f"hydra.run.dir={tmp_path}",
-            "hydra.output_subdir=null",
-            "hydra.job.chdir=false",
-        ],
-    )
-    resolved_thread_counts = []
-
-    @hydra_task_config(task_name, "")
-    def run(env_cfg: ManagerBasedEnvCfg, agent_cfg):
-        context = SimulationContext(env_cfg.sim, agx_args=None)
-        try:
-            resolved_thread_counts.append(env_cfg.sim.num_threads)
-            assert agx.getNumThreads() == 2
-        finally:
-            context.close()
-
-    agx.setNumThreads(1)
-    try:
-        run()
-    finally:
-        ConfigStore.instance().repo.pop(f"{task_name}.yaml", None)
-
-    assert resolved_thread_counts == [2]
-
-
-def test_simulation_preserves_current_thread_count_with_none(restore_thread_count):
-    agx.setNumThreads(2)
-    context = SimulationContext(SimulationCfg(headless=True, render_interval=0), agx_args=None)
-    try:
-        assert agx.getNumThreads() == 2
-    finally:
-        context.close()
-
-
-@pytest.mark.parametrize("value", [0, -1, True, False, 1.5, "2"])
-def test_simulation_rejects_invalid_thread_count(value, restore_thread_count):
-    original = agx.getNumThreads()
-    with pytest.raises(ValueError, match="num_threads must be a positive integer or None"):
-        SimulationContext(SimulationCfg(headless=True, render_interval=0, num_threads=cast(int, value)), agx_args=None)
-    assert agx.getNumThreads() == original
-    assert SimulationContext._singleton is None

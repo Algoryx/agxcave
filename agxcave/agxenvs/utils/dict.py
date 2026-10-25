@@ -12,7 +12,7 @@ import json
 import sys
 import types
 from collections.abc import Iterable, Mapping, Sequence
-from typing import Any, Literal, Union, cast, get_args, get_origin
+from typing import Any, Union, cast, get_args, get_origin
 
 import torch
 
@@ -79,8 +79,6 @@ def update_class_from_dict(obj: object, data: Mapping[str, Any], _ns: str = "") 
     """Reads a dictionary and sets object variables recursively.
 
     This function performs in-place update of the class member attributes.
-    Scalar updates are checked against resolved field annotations. When no
-    annotation is available, validation falls back to the current value's type.
 
     Args:
         obj: An instance of a class to update, or a dictionary or list element when recursing into nested members.
@@ -90,7 +88,7 @@ def update_class_from_dict(obj: object, data: Mapping[str, Any], _ns: str = "") 
 
     Raises:
         TypeError: When input is not a dictionary.
-        ValueError: When a value does not match its field annotation or, if unavailable, its current value's type.
+        ValueError: When dictionary has a value that does not match default config type.
         KeyError: When dictionary has a key that does not exist in the default config type.
     """
     for key, value in data.items():
@@ -151,20 +149,13 @@ def update_class_from_dict(obj: object, data: Mapping[str, Any], _ns: str = "") 
         elif callable(obj_mem):
             # update function name
             value = string_to_callable(value)
+        elif isinstance(value, type(obj_mem)) or value is None:
+            pass
         else:
-            annotation = _get_field_annotation(obj, key)
-            if annotation is _UNRESOLVED_ANNOTATION:
-                # Preserve existing behavior for dictionaries and unannotated fields.
-                valid = isinstance(value, type(obj_mem)) or value is None
-                expected = type(obj_mem)
-            else:
-                valid = _annotation_accepts_scalar_value(annotation, value)
-                expected = annotation
-            if not valid:
-                raise ValueError(
-                    f"[Config]: Incorrect type under namespace: {key_ns}."
-                    f" Expected: {expected}, Received: {type(value)}."
-                )
+            raise ValueError(
+                f"[Config]: Incorrect type under namespace: {key_ns}."
+                f" Expected: {type(obj_mem)}, Received: {type(value)}."
+            )
         # set value
         if isinstance(obj, dict):
             obj[key] = value
@@ -180,11 +171,6 @@ def _field_allows_mapping_value(obj: object, key: str) -> bool:
     if isinstance(obj, dict):
         return True
 
-    return _annotation_allows_mapping_value(_get_field_annotation(obj, key))
-
-
-def _get_field_annotation(obj: object, key: str) -> object:
-    """Find a resolvable field annotation, including inherited fields."""
     for cls in obj.__class__.__mro__:
         annotations = inspect.get_annotations(cls, eval_str=False)
         if key not in annotations:
@@ -192,22 +178,8 @@ def _get_field_annotation(obj: object, key: str) -> object:
         annotation = _resolve_field_annotation(cls, annotations[key])
         if annotation is _UNRESOLVED_ANNOTATION:
             continue
-        return annotation
-    return _UNRESOLVED_ANNOTATION
-
-
-def _annotation_accepts_scalar_value(annotation: object, value: object) -> bool:
-    """Check an atomic value after handling containers and callable conversion."""
-    if annotation is Any:
-        return True
-    if annotation is None:
-        return value is None
-    origin = get_origin(annotation)
-    if origin in (Union, types.UnionType):
-        return any(_annotation_accepts_scalar_value(arg, value) for arg in get_args(annotation))
-    if origin is Literal:
-        return any(type(value) is type(item) and value == item for item in get_args(annotation))
-    return isinstance(annotation, type) and isinstance(value, annotation)
+        return _annotation_allows_mapping_value(annotation)
+    return False
 
 
 def _resolve_field_annotation(cls: type, annotation: Any) -> Any:

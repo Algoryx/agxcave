@@ -1,5 +1,4 @@
 from collections.abc import Callable
-from typing import Literal, Optional, cast
 
 import pytest
 
@@ -7,7 +6,7 @@ pytest.importorskip("agx")
 
 import torch
 
-from agxcave.agxenvs.utils.configclass import ConfigBase, MISSING, configclass
+from agxcave.agxenvs.utils.configclass import ConfigBase, configclass
 from agxcave.agxenvs.utils.dict import update_class_from_dict
 
 
@@ -32,181 +31,6 @@ class ContainerCfg(ConfigBase):
     optional: float | None = 1.0
     indices: slice = slice(None)
     gains: torch.Tensor = torch.zeros(3)
-
-
-@configclass
-class UnsetScalarCfg(ConfigBase):
-    count: int | None = None
-    required_count: int = MISSING
-    ratio: "float | None" = None
-    enabled: Optional[bool] = None
-    label: str | None = None
-    mode: Literal["position", "pose"] = MISSING
-    empty: None = None
-
-
-@configclass
-class ScalarCfg(ConfigBase):
-    value: int | str = 1
-    mode: Literal["position", "pose"] = "position"
-    required_count: int = 1
-
-
-@pytest.mark.parametrize(("initial", "updated"), [(1, "hello"), ("hello", 2)])
-def test_scalar_union_accepts_transitions_between_declared_types(initial, updated):
-    cfg = ScalarCfg(value=initial)
-
-    cfg.from_dict({"value": updated})
-
-    assert cfg.value == updated
-
-
-@pytest.mark.parametrize(("field", "value"), [("value", 1.5), ("required_count", None), ("mode", "invalid")])
-def test_populated_scalar_fields_reject_values_outside_their_annotations(field, value):
-    cfg = ScalarCfg()
-
-    with pytest.raises(ValueError, match=f"/{field}"):
-        cfg.from_dict({field: value})
-
-
-def test_scalar_literal_accepts_another_declared_value():
-    cfg = ScalarCfg()
-
-    cfg.from_dict({"mode": "pose"})
-
-    assert cfg.mode == "pose"
-
-
-@pytest.mark.parametrize("value", [2, None])
-def test_incorrect_default_type_does_not_override_scalar_annotation(value):
-    class InvalidDefaultCfg:
-        # Deliberately inconsistent default: validation must trust the annotation.
-        value: str = cast(str, 1)
-
-    cfg = InvalidDefaultCfg()
-    with pytest.raises(ValueError, match="/value"):
-        update_class_from_dict(cfg, {"value": value})
-
-    update_class_from_dict(cfg, {"value": "hello"})
-    assert cfg.value == "hello"
-
-
-def test_populated_scalar_uses_inherited_string_annotation():
-    class InheritedCfg:
-        value: "int | str" = 1
-
-    class ChildCfg(InheritedCfg):
-        pass
-
-    cfg = ChildCfg()
-    update_class_from_dict(cfg, {"value": "hello"})
-
-    assert cfg.value == "hello"
-
-
-@pytest.mark.parametrize("unresolved", [False, True])
-def test_unavailable_scalar_annotation_falls_back_to_current_value_type(unresolved):
-    class UnannotatedCfg:
-        value = 1
-
-    if unresolved:
-        UnannotatedCfg.__annotations__ = {"value": "UnavailableType"}
-
-    cfg = UnannotatedCfg()
-    update_class_from_dict(cfg, {"value": 2})
-    assert cfg.value == 2
-
-    with pytest.raises(ValueError, match="/value"):
-        update_class_from_dict(cfg, {"value": "hello"})
-
-    update_class_from_dict(cfg, {"value": None})
-    assert cfg.value is None
-
-
-@pytest.mark.parametrize(
-    ("field", "value"),
-    [
-        ("count", 4),
-        ("required_count", 4),
-        ("ratio", 0.5),
-        ("enabled", True),
-        ("label", "updated"),
-        ("mode", "pose"),
-        ("empty", None),
-    ],
-)
-def test_unset_scalar_fields_accept_values_matching_their_annotations(field, value):
-    cfg = UnsetScalarCfg()
-
-    cfg.from_dict({field: value})
-
-    assert cfg.to_dict()[field] == value
-
-
-@pytest.mark.parametrize(
-    ("field", "value"),
-    [
-        ("count", "4"),
-        ("count", 1.5),
-        ("required_count", "4"),
-        ("required_count", None),
-        ("ratio", "0.5"),
-        ("enabled", 1),
-        ("label", 4),
-        ("mode", "invalid"),
-        ("empty", 4),
-    ],
-)
-def test_unset_scalar_fields_reject_values_outside_their_annotations(field, value):
-    cfg = UnsetScalarCfg()
-
-    with pytest.raises(ValueError, match=f"/{field}"):
-        cfg.from_dict({field: value})
-
-
-def test_optional_scalar_can_be_set_cleared_and_set_again():
-    cfg = UnsetScalarCfg()
-
-    for value in [4, None, 2, None]:
-        cfg.from_dict({"count": value})
-        assert cfg.count == value
-
-
-def test_unset_scalar_uses_inherited_annotation():
-    class InheritedCfg:
-        count: int | None = None
-
-    class ChildCfg(InheritedCfg):
-        pass
-
-    cfg = ChildCfg()
-    update_class_from_dict(cfg, {"count": 4})
-
-    assert cfg.count == 4
-
-
-def test_unresolvable_annotation_does_not_break_other_unset_fields():
-    class UnresolvedConfig:
-        pass
-
-    class ForwardRefCfg:
-        unrelated: "UnresolvedConfig | None" = None
-        count: "int | None" = None
-
-    cfg = ForwardRefCfg()
-    update_class_from_dict(cfg, {"count": 4})
-
-    assert cfg.count == 4
-
-
-def test_unannotated_none_field_preserves_existing_validation():
-    class UnannotatedCfg:
-        count = None
-
-    cfg = UnannotatedCfg()
-    update_class_from_dict(cfg, {"count": None})
-    with pytest.raises(ValueError, match="/count"):
-        update_class_from_dict(cfg, {"count": 4})
 
 
 def test_updates_plain_dict_and_adds_new_keys():
