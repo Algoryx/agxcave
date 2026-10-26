@@ -33,6 +33,8 @@ class RigidBodyCfg(AssetBaseCfg):
 
     density: None | float = 1000.0
     color: tuple[float, float, float] = (0.7, 0.7, 0.7)
+    visible: bool = True
+    """Create/map body visuals, including optional center-of-mass axes."""
     texture_file: str | None = None
     texture_scale: tuple[float, float] = (1.0, 1.0)
     texture_repeat: bool = True
