@@ -448,7 +448,6 @@ def sample_parameter(
     """
     if distribution == "uniform":
         distribution_func = np.random.uniform
-    # TODO: Add other distributions
     else:
         raise ValueError(f"Unsupported distribution: {distribution}")
 

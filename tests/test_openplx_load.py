@@ -9,6 +9,9 @@ if "AGX_DIR" not in os.environ:
         allow_module_level=True,
     )
 
+import agxOpenPLX
+import agxOSG
+
 from agxcave.agxenvs.assets import Articulation, OpenPlxRigidBody, OpenPlxRigidBodyCfg
 from agxcave.agxenvs.assets.Franka.franka import FRANKA_PANDA_CFG
 from agxcave.agxenvs.assets.openplx_load import OpenPLXArticulation, OpenPLXLoad
@@ -16,7 +19,51 @@ from agxcave.agxenvs.assets.openplx_load_cfg import OpenPLXLoadCfg
 from agxcave.agxenvs.sim import SimulationContext
 from agxcave.agxenvs.sim.simulation_cfg import SimulationCfg
 
+
 OPENPLX_TEST_DATA = Path(__file__).parent / "data/openplx"
+
+
+@pytest.mark.parametrize("map_visuals", [False, True])
+@pytest.mark.parametrize("attach_visuals", [False, True])
+def test_agx_application_loader_visual_mapping_contract(tmp_path, map_visuals, attach_visuals):
+    """Flag changes to AGX's option override and null-root behavior on upgrades."""
+    model = tmp_path / "cube.openplx"
+    model.write_text(
+        """cube is Physics3D.System:
+    cube_body is Physics3D.Bodies.RigidBody:
+        geometry is Physics3D.Geometries.Box:
+            size: {2.0, 2.0, 2.0}
+        visual is Visuals.Geometries.Box:
+            size: {2.0, 2.0, 2.0}
+        inertia.mass: 1.0
+""",
+        encoding="utf-8",
+    )
+    ctx = SimulationContext(SimulationCfg(headless=True, render_interval=1), agx_args=None)
+    try:
+        assert not ctx.app.getEnableDebugRenderer()
+        children = ctx.root.getNumChildren()
+        options = agxOpenPLX.OptParams().withModelName("cube").withMapVisuals(map_visuals)
+        result = ctx.app.loadOpenPlxFile(
+            str(model),
+            ctx.root if attach_visuals else None,
+            options,
+        )
+        assert result.visualsAdded(), (
+            "AGX application loader no longer unconditionally maps authored visuals. "
+            "Revisit OpenPLXLoad's visual-mapping assumptions."
+        )
+        assembly = result.assembly().get()
+        body = assembly.getRigidBodies()[0]
+        assert len(body.getGeometries()) == 2
+        ctx.step(render=True)
+        assert not ctx.app.getEnableDebugRenderer()
+        nodes = [agxOSG.findGeometryNode(geometry, ctx.root) for geometry in body.getGeometries()]
+        assert any(node is not None for node in nodes) == attach_visuals
+        if not attach_visuals:
+            assert ctx.root.getNumChildren() == children
+    finally:
+        ctx.close()
 
 
 def test_openplx_load_rejects_missing_model(application):
