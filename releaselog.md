@@ -12,9 +12,11 @@
   - Breaking change: Rename `Affine.map` and `Affine.inv_map` to `map_position` and `inv_map_position`. Use the new `map_velocity` and `inv_map_velocity` methods for velocity conversion.
   - Fix affine joint velocity conversion.
   - Fix command-device playback overriding the configured `SimulationCfg.render_interval` when `--render-interval` is omitted.
+  - Skip local and inherited property getters when constructing or copying configuration classes.
   - Add RigidBodyCfg.enable_collisions to disable collisions on all body geometries while preserving authored flags by default.
   - Add rigid-body and OpenPLX loader visibility settings to suppress body visuals and center-of-mass axes without changing caller-owned loader configuration.
   - Add SimulationCfg.num_threads to configure AGX's process-wide worker thread count, defaulting to 1. Values must be positive integers.
+>>>>>>> releaselog.md
 
 0.1.25 (2026-10-09):
   - Add Locomotion task for Unitree H1, including pretrained policy for play.
