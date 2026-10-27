@@ -117,14 +117,15 @@ def test_walking_curriculum_changes_ranges_before_command_resampling(walking_res
     # Accumulate a qualifying episode score without stepping physics or training.
     env.reward_manager.compute(dt=episode_duration)
 
-    _, info = env.reset()
+    env.reset()
+    logs = env.extras["log"]
 
     assert command.cfg.ranges.lin_vel_x == (-0.75, 0.75)
     torch.testing.assert_close(command.command, torch.tensor([0.375, 0.0, 0.0, 0.0]))
     assert curriculum.cycle_time == pytest.approx(0.64 * 0.975)
-    assert info["extras"]["log"]["Episode_Reward/tracking_lin_vel_x"] == episode_duration
-    assert info["extras"]["log"]["Curriculum/vel_prog/expanded"] == 1.0
-    assert info["extras"]["log"]["Curriculum/vel_prog/vel_fwd"] == 0.75
+    assert logs["Episode_Reward/tracking_lin_vel_x"] == episode_duration
+    assert logs["Curriculum/vel_prog/expanded"] == 1.0
+    assert logs["Curriculum/vel_prog/vel_fwd"] == 0.75
     assert env.step_count == env.episode_length_buf.item() == 0
     assert env.total_step_count == episode_steps
 
@@ -138,13 +139,14 @@ def test_walking_curriculum_initial_reset_has_no_completed_episode(walking_reset
     assert isinstance(curriculum, WalkingCurriculum)
     assert env.extras == {}
 
-    _, info = env.reset()
+    env.reset()
+    logs = env.extras["log"]
 
     # Report initial state without treating startup as a successful episode.
     assert command.cfg.ranges.lin_vel_x == (-0.5, 0.5)
     torch.testing.assert_close(command.command, torch.tensor([0.25, 0.0, 0.0, 0.0]))
     assert curriculum.cycle_time == 0.64
-    assert info["extras"]["log"]["Episode_Reward/tracking_lin_vel_x"] == 0.0
-    assert info["extras"]["log"]["Curriculum/vel_prog/expanded"] == 0.0
-    assert info["extras"]["log"]["Curriculum/vel_prog/vel_fwd"] == 0.5
+    assert logs["Episode_Reward/tracking_lin_vel_x"] == 0.0
+    assert logs["Curriculum/vel_prog/expanded"] == 0.0
+    assert logs["Curriculum/vel_prog/vel_fwd"] == 0.5
     assert env.step_count == env.episode_length_buf.item() == env.total_step_count == 0
