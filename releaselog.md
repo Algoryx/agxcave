@@ -5,6 +5,7 @@
     - Locomotion: Replace the `events` block containing `reset_episode_step_count` with `events: null`.
     - Trenching: Remove the entire `events.update_terrain_difficulty` entry and set `curriculums.difficulty.func` to `agxcave.agxtasks.excavator.mdp.curriculums:TrenchingDifficultyCurriculum`. Keep the other events and existing curriculum parameters unchanged.
   - Breaking change: `EventManager.reset()` only resets event-term state and logs/clears event metrics. Use `EventManager.apply("reset")` to execute reset events.
+  - Breaking change: Replace the async LeRobot scripts with `agxcave play-async lerobot server` and `agxcave play-async lerobot client`.
   - Fix video capture skipping later episodes in SB3 play and teleoperation by resetting capture timing when simulation time rewinds.
   - Breaking change: Use command line interface `agxcave play lerobot` instead of running `play_lerobot.py`.
   - Add joystick command control for H1 locomotion play, including direct stick/trigger velocity commands, controller lifecycle controls, and orbit-camera control.
