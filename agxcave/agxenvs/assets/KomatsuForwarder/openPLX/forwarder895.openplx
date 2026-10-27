@@ -58,8 +58,6 @@ Forwarder895 is Forwarder895Basic:
     boom_prismatic_joint is Robotics.Joints.PrismaticJoint:
         links: []
         mate: prismatic_crane
-        actuator becomes Physics3D.Interactions.LinearVelocityMotor:
-            zero_speed_as_spring: true
         range:
             start: 0
             end: 0.65
@@ -67,8 +65,6 @@ Forwarder895 is Forwarder895Basic:
     stick_prismatic_joint is Robotics.Joints.PrismaticJoint:
         links: []
         mate: prismatic_crane_top
-        actuator becomes Physics3D.Interactions.LinearVelocityMotor:
-            zero_speed_as_spring: true
         range:
             start: -0.92
             end: 0.07
@@ -86,8 +82,6 @@ Forwarder895 is Forwarder895Basic:
     extension_prismatic_joint is Robotics.Joints.PrismaticJoint:
         links: []
         mate: prismatic_crane_extend
-        actuator becomes Physics3D.Interactions.LinearVelocityMotor:
-            zero_speed_as_spring: true
         range:
             start: -2.35
             end: 0.0
@@ -113,8 +107,6 @@ Forwarder895 is Forwarder895Basic:
     grapple_grip_hinge_joint is  Robotics.Joints.HingeJoint:
         links: []
         mate: hinge_gripper_inner
-        actuator becomes Physics3D.Interactions.RotationalVelocityMotor:
-            zero_speed_as_spring: true
         range:
             start: -Math.PI
             end: 0
@@ -128,8 +120,6 @@ Forwarder895 is Forwarder895Basic:
     grapple_rotate_hinge_joint is Robotics.Joints.HingeJoint:
         links: []
         mate: hinge_gripper_rotate
-        actuator becomes Physics3D.Interactions.RotationalVelocityMotor:
-            zero_speed_as_spring: true
         range:
             start: -Math.PI
             end: Math.PI
@@ -137,8 +127,6 @@ Forwarder895 is Forwarder895Basic:
     slew_hinge_joint is Robotics.Joints.HingeJoint:
         links: []
         mate: hinge_crane_base_rotation
-        actuator becomes Physics3D.Interactions.RotationalVelocityMotor:
-            zero_speed_as_spring: true
         range:
             start: -Math.PI
             end: Math.PI
