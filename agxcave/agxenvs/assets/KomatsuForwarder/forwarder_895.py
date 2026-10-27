@@ -14,7 +14,7 @@ from agxPythonModules.tools.read_file import SimulationFile
 
 from agxcave.agxenvs.assets.articulation import Articulation
 from agxcave.agxenvs.assets.KomatsuForwarder.wheel_bogie import WheelBogie
-from agxcave.agxenvs.assets.inertial_measurement_unit import InertialMeasurementUnit
+from agxcave.agxenvs.sensors import IdealIMU, IdealIMUCfg
 from agxcave.agxenvs.assets.KomatsuForwarder.engine_control import EngineControl
 
 
@@ -59,7 +59,9 @@ class Forwarder895(Articulation):
         # fmt: on
         self.observer = agx.ObserverFrame("front_frame_observer", self.get_rigid_body("FrontFrame"), transform)
         self.sim.add(self.observer)
-        self.imu = InertialMeasurementUnit(self.observer, agx.EulerAngles(0, 0, -np.pi / 2, agx.EulerConvention.ZYXr))
+        self.imu = IdealIMU(
+            IdealIMUCfg(attachment_frame_name=self.observer.getName(), euler_angle_adjustment=(0.0, 0.0, -np.pi / 2))
+        )
 
         self.engine_control = EngineControl(self.joint_interface.signals, self.imu)
         self.sim.add(self.engine_control)

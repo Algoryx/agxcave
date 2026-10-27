@@ -238,21 +238,21 @@ def joint_effort_norm(
 def robot_ypr(env: ManagerBasedEnv, robot_cfg: SceneEntityCfg) -> torch.Tensor:
     # TODO: The imu should also be a dedicated sensor.
     robot = cast(KomatsuExcavator, env.scene.assets[robot_cfg.name])
-    ypr = robot.imu.get_ypr()
+    ypr = robot.imu.ypr
     return torch.tensor(ypr, device=env.device).unsqueeze(0)
 
 
 def robot_pitch_from_ypr(env: ManagerBasedEnv, robot_cfg: SceneEntityCfg) -> torch.Tensor:
     # TODO: Use function robot_yrp
     robot = cast(KomatsuExcavator, env.scene.assets[robot_cfg.name])
-    _, pitch, _ = robot.imu.get_ypr()
+    _, pitch, _ = robot.imu.ypr
     return torch.tensor([pitch], device=env.device).unsqueeze(0)
 
 
 def robot_yaw_from_ypr(env: ManagerBasedEnv, robot_cfg: SceneEntityCfg) -> torch.Tensor:
     # TODO: Use function robot_yrp
     robot = cast(KomatsuExcavator, env.scene.assets[robot_cfg.name])
-    yaw, _, _ = robot.imu.get_ypr()
+    yaw, _, _ = robot.imu.ypr
     return torch.tensor([yaw], device=env.device).unsqueeze(0)
 
 

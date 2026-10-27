@@ -1,5 +1,6 @@
 # Releases
 0.1.26-SNAPSHOT:
+  - Migrate ideal IMU measurements to the sensor API with configurable observer frames and live pose/motion data. Replace the removed asset-level InertialMeasurementUnit with IdealIMU and IdealIMUCfg; access measurements through properties such as position, velocity, and ypr.
   - Fix episode reset ordering: reset events establish physical state before relaxation and stateful reward/cost initialization; episode counters clear before initial observations. Trenching terrain generation now uses the current curriculum difficulty, and locomotion no longer needs a counter-reset event.
   - Breaking change: Older saved locomotion and trenching runs containing removed reset events require manual migration of the `env.yaml` beside the policy checkpoint before playback. These snapshots are not migrated automatically.
     - Locomotion: Replace the `events` block containing `reset_episode_step_count` with `events: null`.

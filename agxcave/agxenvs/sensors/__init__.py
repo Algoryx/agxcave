@@ -12,3 +12,5 @@ from .lidar import Lidar
 from .lidar_cfg import LidarCfg
 from .contact_sensor import ContactSensor
 from .contact_sensor_cfg import ContactSensorCfg
+from .imu import IdealIMU
+from .imu_cfg import IdealIMUCfg

@@ -243,7 +243,7 @@ def chassis_stability_penalty(env, robot_cfg: SceneEntityCfg, min_threshold: flo
     Chassis stability with smooth penalty.
     """
     robot = cast(KomatsuExcavator, env.scene.assets[robot_cfg.name])
-    _, pitch, _ = robot.imu.get_ypr()
+    _, pitch, _ = robot.imu.ypr
     pitch = abs(pitch)
 
     if pitch > min_threshold:
@@ -492,7 +492,7 @@ def move_down_reward(
     dt = simulation().getTimeStep()
 
     # Close enough
-    base_position = robot.imu.get_position()
+    base_position = robot.imu.position
     distance_to_base = (robot.get_bucket_position() - base_position).length()
     PD = 3  # lite mer än minsta avståndet
     condition_2 = distance_to_base < PD + pullup_zone_width
@@ -561,7 +561,7 @@ def bucket_curling_velocity_reward(
     shovel_fraction = shovel.getDeadLoadFraction()
 
     # Close enough
-    base_position = robot.imu.get_position()
+    base_position = robot.imu.position
     distance_to_base = (robot.get_bucket_position() - base_position).length()
 
     PD = 3  # lite mer än minsta avståndet
@@ -620,7 +620,7 @@ def power_reward(
 
     condition_1 = shovel_fraction > fill_threshold
 
-    base_position = robot.imu.get_position()
+    base_position = robot.imu.position
     distance_to_base = (robot.get_bucket_position() - base_position).length()
     PD = 3  # lite mer än minsta avståndet
     condition_2 = distance_to_base < PD + pullup_zone_width
@@ -668,7 +668,7 @@ def max_depth_tracking_reward(
 
     condition_1 = shovel_fraction > fill_threshold
 
-    base_position = robot.imu.get_position()
+    base_position = robot.imu.position
     distance_to_base = (robot.get_bucket_position() - base_position).length()
     PD = 3  # lite mer än minsta avståndet
     condition_2 = distance_to_base < PD + pullup_zone_width
