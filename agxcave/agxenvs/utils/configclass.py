@@ -436,12 +436,12 @@ def _custom_post_init(obj):
         # skip dunder members
         if key.startswith("__"):
             continue
-        # get data member
+        # Inspect descriptors before reading them, including inherited properties.
+        if isinstance(inspect.getattr_static(type(obj), key, None), property):
+            continue
         value = getattr(obj, key)
-        # check annotation
-        ann = obj.__class__.__dict__.get(key)
         # duplicate data members that are mutable
-        if not callable(value) and not isinstance(ann, property):
+        if not callable(value):
             setattr(obj, key, deepcopy(value))
 
 

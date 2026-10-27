@@ -9,7 +9,6 @@ from agxcave.agxenvs.assets.unitree_h1.unitree_h1 import (
 from agxcave.agxenvs.common import ViewerCfg
 from agxcave.agxenvs.managers import (
     CurriculumTermCfg,
-    EventTermCfg,
     ObservationGroupCfg,
     ObservationTermCfg,
     TerminationTermCfg,
@@ -29,7 +28,7 @@ from agxcave.agxenvs.sensors import ContactSensorCfg, HeightScannerCfg
 from agxcave.agxenvs.sim import SimulationCfg
 from agxcave.agxenvs.terrains.terrain_model_cfg import RigidTerrainCfg
 from agxcave.agxenvs.utils.configclass import configclass
-from agxcave.agxtasks.locomotion.mdp import curriculums, events, rewards
+from agxcave.agxtasks.locomotion.mdp import curriculums, rewards
 from agxcave.agxtasks.locomotion.mdp import observations as obs
 from agxcave.agxtasks.locomotion.mdp.commands.velocity_command_cfg import UniformVelocityCommandCfg
 
@@ -176,16 +175,6 @@ class CommandsCfg:
         # Resamples every 10 physics seconds
         resampling_time_range=(10.0, 10.0),
         curriculum=True,
-    )
-
-
-@configclass
-class EventsCfg:
-    """Reset-time task state."""
-
-    reset_episode_step_count = EventTermCfg(
-        func=events.reset_episode_step_count,
-        mode="reset",
     )
 
 
@@ -405,7 +394,6 @@ class LocomotionEnvCfg(ManagerBasedEnvCfg):
     scene: SceneCfg = SceneCfg()
     actions: ActionCfg = ActionCfg()
     observations: ObservationsCfg = ObservationsCfg()
-    events: EventsCfg = EventsCfg()
     rewards: RewardsCfg = RewardsCfg()
     terminations: TerminationsCfg = TerminationsCfg()
     curriculums: CurriculumCfg = CurriculumCfg()
