@@ -29,7 +29,7 @@ from agxcave.agxenvs.mdp.actions.actions_cfg import (
 from agxcave.agxenvs.mdp.actions.ik_methods_cfg import (
     BoomTipIKMethodCfg,
     DifferentialIKMethodCfg,
-    PoseIKMethodCfg,
+    PositionIKMethodCfg,
 )
 from agxcave.agxenvs.mdp.actions.task_space_actions import (
     TaskSpaceLinearVelocityAction,
@@ -62,7 +62,7 @@ class _RuntimeEnv(_Env):
     ("cfg_type", "method"),
     [
         (TaskSpacePoseActionCfg, BoomTipIKMethodCfg()),
-        (TaskSpaceTwistActionCfg, PoseIKMethodCfg()),
+        (TaskSpaceTwistActionCfg, PositionIKMethodCfg()),
         (BoomTipPositionActionCfg, DifferentialIKMethodCfg()),
         (BoomTipVelocityActionCfg, DifferentialIKMethodCfg()),
     ],
@@ -175,7 +175,7 @@ def test_task_space_action_resolves_configured_named_chain(multi_chain_panda_act
             chain_name="secondary",
             scale=1.0,
             use_relative_targets=True,
-            method=PoseIKMethodCfg(),
+            method=PositionIKMethodCfg(),
         ),
         multi_chain_panda_action_env,
     )
@@ -191,7 +191,7 @@ def test_task_space_position_action_absolute_mode_resolves_absolute_target(panda
             chain_name="arm",
             scale=1.0,
             use_relative_targets=False,
-            method=PoseIKMethodCfg(),
+            method=PositionIKMethodCfg(),
         ),
         panda_action_env,
     )
@@ -211,7 +211,7 @@ def test_task_space_position_action_relative_targets_resolve_base_frame_delta_ta
             chain_name="arm",
             scale=1.0,
             use_relative_targets=True,
-            method=PoseIKMethodCfg(),
+            method=PositionIKMethodCfg(),
         ),
         panda_action_env,
     )
@@ -233,7 +233,7 @@ def test_task_space_action_reset_clears_acceptance(
             chain_name="arm",
             scale=1.0,
             use_relative_targets=True,
-            method=PoseIKMethodCfg(),
+            method=PositionIKMethodCfg(),
         ),
         panda_action_env,
     )
@@ -254,7 +254,7 @@ def test_task_space_position_action_apply_actions_emits_mapped_ik_targets(
             chain_name="arm",
             scale=1.0,
             use_relative_targets=True,
-            method=PoseIKMethodCfg(),
+            method=PositionIKMethodCfg(),
         ),
         panda_action_env,
     )
@@ -306,7 +306,7 @@ def test_task_space_position_action_apply_actions_falls_back_to_current_q_when_i
             chain_name="arm",
             scale=1.0,
             use_relative_targets=False,
-            method=PoseIKMethodCfg(),
+            method=PositionIKMethodCfg(),
         ),
         panda_action_env,
     )
@@ -408,7 +408,7 @@ def test_task_space_pose_action_absolute_mode_resolves_angle_axis_target(panda_a
             chain_name="arm",
             scale=1.0,
             use_relative_targets=False,
-            method=PoseIKMethodCfg(),
+            method=PositionIKMethodCfg(),
         ),
         panda_action_env,
     )
@@ -432,7 +432,7 @@ def test_task_space_pose_action_relative_targets_left_multiply_rotation_delta(
             chain_name="arm",
             scale=1.0,
             use_relative_targets=True,
-            method=PoseIKMethodCfg(),
+            method=PositionIKMethodCfg(),
         ),
         panda_action_env,
     )
@@ -455,7 +455,7 @@ def test_task_space_pose_action_apply_actions_emits_quaternion_rotation_target(
             chain_name="arm",
             scale=1.0,
             use_relative_targets=True,
-            method=PoseIKMethodCfg(),
+            method=PositionIKMethodCfg(),
         ),
         panda_action_env,
     )
@@ -701,7 +701,7 @@ def test_task_space_velocity_actions_command_zero_velocity_when_ik_fails(
     action.apply_actions()
 
     assert action.action_was_accepted == ActionAcceptance.REJECTED
-    assert captured["joint_target"] == {jname: 0.0 for jname in action.joint_names}
+    assert captured["joint_target"] == dict.fromkeys(action.joint_names, 0.0)
 
 
 def test_task_space_pose_action_reaches_relative_target_in_sim(panda_action_runtime_env: ManagerBasedEnv):
@@ -713,7 +713,7 @@ def test_task_space_pose_action_reaches_relative_target_in_sim(panda_action_runt
             chain_name="arm",
             scale=1.0,
             use_relative_targets=True,
-            method=PoseIKMethodCfg(),
+            method=PositionIKMethodCfg(),
         ),
         panda_action_runtime_env,
     )
@@ -774,7 +774,7 @@ def test_task_space_twist_action_follows_twist_in_sim(gofa_velocity_action_runti
     ],
 )
 @pytest.mark.parametrize("decimation", [1, 4, 10])
-@pytest.mark.parametrize("method", [PoseIKMethodCfg(), DifferentialIKMethodCfg()])
+@pytest.mark.parametrize("method", [PositionIKMethodCfg(), DifferentialIKMethodCfg()])
 def test_relative_action_latches_pose_once_per_command(
     panda_action_env, monkeypatch, action_type, cfg_type, decimation, method
 ):
@@ -1008,7 +1008,7 @@ def test_orientation_optional_actions_reject_boom_tip_methods(cfg_type, method):
 def test_unconstrained_position_action_rejects_full_pose_solver():
     with pytest.raises(ValueError, match="requires constrain_orientation=True"):
         TaskSpacePositionActionCfg(
-            asset_name="robot", chain_name="arm", constrain_orientation=False, method=PoseIKMethodCfg()
+            asset_name="robot", chain_name="arm", constrain_orientation=False, method=PositionIKMethodCfg()
         )
 
 

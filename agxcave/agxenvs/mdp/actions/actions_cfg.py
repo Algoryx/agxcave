@@ -8,7 +8,7 @@ from .ik_methods_cfg import (
     BaseIKMethodCfg,
     BoomTipIKMethodCfg,
     DifferentialIKMethodCfg,
-    PoseIKMethodCfg,
+    PositionIKMethodCfg,
 )
 
 CommandType = Literal["position", "pose", "linear_velocity", "twist", "cylindrical_position", "cylindrical_velocity"]
@@ -91,7 +91,7 @@ class TaskSpacePositionActionCfg(TaskSpaceActionCfg):
     command_type = "position"
     constrain_orientation: bool = True
     """Hold orientation captured when processing each action; otherwise leave it unconstrained."""
-    method: DifferentialIKMethodCfg | PoseIKMethodCfg = DifferentialIKMethodCfg()
+    method: DifferentialIKMethodCfg | PositionIKMethodCfg = DifferentialIKMethodCfg()
     """Configuration for the inverse kinematics method used to compute joint targets.
 
     Use ``PositionIKMethodCfg`` to solve full inverse kinematics, or ``PositionDifferentialIKMethodCfg``
@@ -99,9 +99,9 @@ class TaskSpacePositionActionCfg(TaskSpaceActionCfg):
     """
 
     def __post_init__(self) -> None:
-        self._validate_method(self.method, (DifferentialIKMethodCfg, PoseIKMethodCfg))
-        if isinstance(self.method, PoseIKMethodCfg) and not self.constrain_orientation:
-            raise ValueError("PoseIKMethodCfg requires constrain_orientation=True.")
+        self._validate_method(self.method, (DifferentialIKMethodCfg, PositionIKMethodCfg))
+        if isinstance(self.method, PositionIKMethodCfg) and not self.constrain_orientation:
+            raise ValueError("PositionIKMethodCfg requires constrain_orientation=True.")
 
 
 @configclass
@@ -110,7 +110,7 @@ class TaskSpacePoseActionCfg(TaskSpaceActionCfg):
 
     class_type: type[ActionTerm] = task_space_actions.TaskSpacePoseAction
     command_type = "pose"
-    method: DifferentialIKMethodCfg | PoseIKMethodCfg = DifferentialIKMethodCfg()
+    method: DifferentialIKMethodCfg | PositionIKMethodCfg = DifferentialIKMethodCfg()
     """Configuration for the inverse kinematics method used to compute joint targets.
 
     Use ``PositionIKMethodCfg`` to solve full inverse kinematics, or ``PositionDifferentialIKMethodCfg``
@@ -118,7 +118,7 @@ class TaskSpacePoseActionCfg(TaskSpaceActionCfg):
     """
 
     def __post_init__(self) -> None:
-        self._validate_method(self.method, (DifferentialIKMethodCfg, PoseIKMethodCfg))
+        self._validate_method(self.method, (DifferentialIKMethodCfg, PositionIKMethodCfg))
 
 
 @configclass

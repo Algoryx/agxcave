@@ -12,21 +12,21 @@ from agxcave.agxenvs.mdp.actions.ik_methods import (
     BoomTipIKMethod,
     BoomTipPositionTarget,
     BoomTipVelocityTarget,
-    PoseIKMethod,
     DifferentialIKMethod,
+    PositionIKMethod,
 )
 from agxcave.agxenvs.mdp.actions.ik_methods_cfg import (
     BaseIKMethodCfg,
     BoomTipIKMethodCfg,
     DifferentialIKMethodCfg,
-    PoseIKMethodCfg,
+    PositionIKMethodCfg,
 )
 
 
 @pytest.mark.parametrize(
     ("cfg_type", "method_type"),
     [
-        (PoseIKMethodCfg, PoseIKMethod),
+        (PositionIKMethodCfg, PositionIKMethod),
         (DifferentialIKMethodCfg, DifferentialIKMethod),
         (BoomTipIKMethodCfg, BoomTipIKMethod),
     ],
@@ -56,7 +56,7 @@ def test_position_ik_method_forwards_pose_target():
             captured.update(kwargs)
             return [1.0, 2.0]
 
-    result = PoseIKMethod(PoseIKMethodCfg(), cast(KinematicChain, FakeChain())).solve_pose(
+    result = PositionIKMethod(PositionIKMethodCfg(), cast(KinematicChain, FakeChain())).solve_pose(
         q_current=[0.1, 0.2],
         pose=target_pose,
     )

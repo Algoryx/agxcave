@@ -47,7 +47,7 @@ class BaseIKMethod:
         self.cfg = cfg
 
 
-class PoseIKMethod(BaseIKMethod):
+class PositionIKMethod(BaseIKMethod):
     """Map base-frame end-effector poses to joint positions using AGX's Orocos IK solver."""
 
     def solve_pose(self, *, q_current: Sequence[float], pose: AgxPose) -> list[float] | None:

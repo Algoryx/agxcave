@@ -11,7 +11,7 @@ from agxcave.agxenvs.assets import Articulation
 from agxcave.agxenvs.managers.action_manager import ActionAcceptance, ActionTerm
 from agxcave.agxenvs.utils import agx_math
 
-from .ik_methods import BaseIKMethod, DifferentialIKMethod, PoseIKMethod
+from .ik_methods import BaseIKMethod, DifferentialIKMethod, PositionIKMethod
 
 if TYPE_CHECKING:
     from agxcave.agxenvs import ManagerBasedEnv
@@ -159,7 +159,7 @@ class TaskSpacePositionAction(TaskSpaceAction[agx.Vec3]):
     cfg: actions_cfg.TaskSpacePositionActionCfg
     ACTION_DIM = 3
 
-    _ik_method: DifferentialIKMethod | PoseIKMethod
+    _ik_method: DifferentialIKMethod | PositionIKMethod
 
     @property
     def initial_target(self) -> agx.Vec3:
@@ -180,7 +180,7 @@ class TaskSpacePositionAction(TaskSpaceAction[agx.Vec3]):
         elif isinstance(self._ik_method, DifferentialIKMethod):
             candidate = self._ik_method.solve_position(q_current=q, position=self._target)
         else:
-            raise ValueError("PoseIKMethodCfg requires constrain_orientation=True.")
+            raise ValueError("PositionIKMethodCfg requires constrain_orientation=True.")
         self._record_ik_result(candidate)
 
         new_q = q if candidate is None else candidate
@@ -201,7 +201,7 @@ class TaskSpacePoseAction(TaskSpaceAction[agx_math.AgxPose]):
     cfg: actions_cfg.TaskSpacePoseActionCfg
     ACTION_DIM = 6
 
-    _ik_method: DifferentialIKMethod | PoseIKMethod
+    _ik_method: DifferentialIKMethod | PositionIKMethod
 
     @property
     def initial_target(self) -> agx_math.AgxPose:

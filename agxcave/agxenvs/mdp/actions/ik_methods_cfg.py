@@ -5,7 +5,7 @@ from .ik_methods import (
     BoomTipIKMethod,
     DifferentialIKMethod,
     JacobianInverseMethod,
-    PoseIKMethod,
+    PositionIKMethod,
 )
 
 
@@ -37,10 +37,10 @@ class DifferentialIKMethodCfg(BaseIKMethodCfg):
 
 
 @configclass
-class PoseIKMethodCfg(BaseIKMethodCfg):
+class PositionIKMethodCfg(BaseIKMethodCfg):
     """Configure AGX's Orocos-based inverse-kinematics solver for pose targets."""
 
-    class_type: type[PoseIKMethod] = PoseIKMethod
+    class_type: type[PositionIKMethod] = PositionIKMethod
 
 
 @configclass
