@@ -16,7 +16,10 @@ class Sensor(ABC):
         self,
         cfg: SensorCfg,
     ):
+        cfg.validate()
         self.cfg = cfg
+        self._elapsed_since_update = 0.0
+        self._is_outdated = True
         self._initialize_impl()  # delegate construction
 
     @abstractmethod
@@ -27,9 +30,30 @@ class Sensor(ABC):
         """
         raise NotImplementedError
 
-    # optional per-step hook – scene.update(dt) may call this
-    def update(self, dt: float = 0.0):
-        pass
+    def update(self, dt: float = 0.0, force_recompute: bool = False) -> None:
+        """Advance simulation time and mark buffers due for a lazy refresh.
+
+        force_recompute refreshes due buffers immediately instead of waiting
+        for data access. It does not bypass update_period.
+        """
+        self._elapsed_since_update += dt
+        # Allow for floating-point rounding at the sampling boundary.
+        if self._elapsed_since_update + 1e-12 >= self.cfg.update_period:
+            self._is_outdated = True
+        if force_recompute:
+            self._update_outdated_buffers()
+
+    def _update_outdated_buffers(self) -> None:
+        """Refresh once when due. Buffered sensors call this from their data property."""
+        if self._is_outdated:
+            self._update_buffers_impl()
+            self._elapsed_since_update = 0.0
+            self._is_outdated = False
+
+    @abstractmethod
+    def _update_buffers_impl(self) -> None:
+        """Refresh the sensor's cached readings without performing timing checks."""
+        raise NotImplementedError
 
     @property
     @abstractmethod
@@ -38,7 +62,8 @@ class Sensor(ABC):
 
     def reset(self) -> None:
         """Reset episode-specific sensor state."""
-        pass
+        self._elapsed_since_update = 0.0
+        self._is_outdated = True
 
     def close(self) -> None:
         """Release resources that are not automatically garbage collected, e.g. AGX StepEventListeners."""

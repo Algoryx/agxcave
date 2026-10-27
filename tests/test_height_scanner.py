@@ -1,4 +1,5 @@
 import numpy as np
+import pytest
 
 import agx
 import agxCollide
@@ -43,7 +44,8 @@ def test_height_scanner_eagerly_initializes_height_field_and_interpolator(simula
     assert scanner._interpolator.values is scanner._terrain_heights
 
 
-def test_height_scanner_reset_eagerly_refreshes_interpolator_values(simulation):
+@pytest.mark.parametrize("refresh_policy", ["reset", "step"])
+def test_height_scanner_reset_eagerly_refreshes_interpolator_values(simulation, refresh_policy):
     height_field = _add_height_field(simulation, "reset_height_field")
     scanner = HeightScanner(
         HeightScannerCfg(
@@ -52,7 +54,7 @@ def test_height_scanner_reset_eagerly_refreshes_interpolator_values(simulation):
             origin_type="world",
             size=(1.0, 1.0),
             shape=(2, 2),
-            update_terrain_heights_every="reset",
+            update_terrain_heights_every=refresh_policy,
         )
     )
 
@@ -81,6 +83,32 @@ def test_height_scanner_step_refreshes_before_scanning(simulation):
 
     assert scanner._terrain_heights[2, 1] == 42.0
     assert scanner._interpolator.values is scanner._terrain_heights
+
+
+@pytest.mark.parametrize("period", [0.0, 0.1])
+def test_height_scanner_respects_sampling_period_and_reset(simulation, period):
+    height_field = _add_height_field(simulation, "timed_height_field")
+    scanner = HeightScanner(
+        HeightScannerCfg(
+            height_field_geometry_name="timed_height_field",
+            origin_type="world",
+            size=(1.0, 1.0),
+            shape=(2, 2),
+            update_period=period,
+        )
+    )
+    initial = scanner.data.copy()
+    set_heightfield_heights(height_field, np.full((3, 2), 42.0))
+    np.testing.assert_array_equal(scanner.data, initial)
+    scanner.update(0.02)
+    np.testing.assert_array_equal(scanner.data, np.full((2, 2), 42.0) if period == 0.0 else initial)
+    scanner.update(0.08)
+    assert scanner.get_height_from_point(np.zeros(2)) == pytest.approx(42.0)
+    np.testing.assert_allclose(scanner.data, 42.0)
+
+    set_heightfield_heights(height_field, np.full((3, 2), 43.0))
+    scanner.reset()
+    np.testing.assert_allclose(scanner.data, 43.0)
 
 
 def test_height_scanner_scans_known_height_field_coordinates(simulation):

@@ -48,12 +48,17 @@ class HeightScanner(Sensor):
         height_field_geometry, self._height_field = self._resolve_height_field()
         self._terrain_heights = self._height_field_heights(self._height_field)
         self._interpolator = self._create_interpolator(height_field_geometry)
+        self._data = np.zeros(cfg.shape, dtype=np.float64)
 
     def _initialize_impl(self) -> None:
         return
 
     @property
     def data(self) -> np.ndarray:
+        self._update_outdated_buffers()
+        return self._data
+
+    def _update_buffers_impl(self) -> None:
         if self.cfg.update_terrain_heights_every == "step":
             self._refresh_terrain_heights()
 
@@ -66,11 +71,12 @@ class HeightScanner(Sensor):
         if self.debug_vis:
             self._debug_grid(heights, grid_points)
 
-        return heights
+        self._data = heights
 
     def reset(self) -> None:
-        if self.cfg.update_terrain_heights_every == "reset":
-            self._refresh_terrain_heights()
+        super().reset()
+        # Reset events may query geometry directly before the first timed sample.
+        self._refresh_terrain_heights()
 
     def grid_points_world(self, yaw: float, position: agx.Vec3) -> np.ndarray:
         R = self._rotmat(yaw)
@@ -78,7 +84,10 @@ class HeightScanner(Sensor):
 
     def scan_heights(self, grid_points: np.ndarray) -> np.ndarray:
         """
-        Sample the terrain at the rotated and translated grid points
+        Interpolate the cached terrain at explicit points, bypassing sample timing.
+
+        Use data for a timed sensor reading. This geometric helper is also used
+        by reset events to query the terrain before the episode starts.
         """
 
         heights = self._interpolator(grid_points)
@@ -94,8 +103,9 @@ class HeightScanner(Sensor):
 
     def get_height_from_point(self, point: np.ndarray) -> float:
         """
-        Interpolate height at 2D point.
+        Interpolate height at an explicit point using the current sensor terrain cache.
         """
+        self._update_outdated_buffers()
         xy = point[..., :2]
         height = self._interpolator(xy)
         return float(height.squeeze())

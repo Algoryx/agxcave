@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import math
+
 from agxcave.agxenvs.utils.configclass import ConfigBase, MISSING, configclass
 
 from .sensor import Sensor
@@ -20,3 +22,12 @@ class SensorCfg(ConfigBase):
     # Optional symbolic name – lets you refer to this sensor via
     # SceneEntityCfg or env.assets["<name>"]
     name: str | None = None
+
+    # Simulation seconds between buffer updates. Buffers refresh lazily on
+    # data access unless update(force_recompute=True) is used. Zero marks
+    # them outdated after every physics step.
+    update_period: float = 0.0
+
+    def validate(self) -> None:
+        if not math.isfinite(self.update_period) or self.update_period < 0.0:
+            raise ValueError("Sensor update_period must be finite and non-negative.")
