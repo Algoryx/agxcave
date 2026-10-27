@@ -205,6 +205,7 @@ class HybridVelocityIKMethod(BaseIKMethod[HybridTarget[AgxTwist]]):
         return joint_velocities.tolist()
 
 
+# TODO: Move to agx_math or remove unused components
 def _compute_pose_error_b(
     current_pose: AgxPose,
     target_pose: AgxPose,
