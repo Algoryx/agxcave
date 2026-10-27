@@ -16,10 +16,12 @@
   - Add RigidBodyCfg.enable_collisions to disable collisions on all body geometries while preserving authored flags by default.
   - Add rigid-body and OpenPLX loader visibility settings to suppress body visuals and center-of-mass axes without changing caller-owned loader configuration.
   - Add SimulationCfg.num_threads to configure AGX's process-wide worker thread count, defaulting to 1. Values must be positive integers.
->>>>>>> releaselog.md
-  - Add boom-tip position and velocity actions with independent radial, slew, and vertical commands. Hybrid inverse kinematics combines direct joint commands with an IK solve for the remaining joints. Differential IK can constrain linear motion, angular motion, or both.
+  - Add boom-tip position and velocity actions with independent radial, slew, and vertical commands. `BoomTipIKMethod` commands slew directly and solves translation with the remaining joints, leaving orientation unconstrained.
+  - Breaking changes: Replace the generic IK `compute_joint_targets` interface with explicit solve methods selected by each action class.
+    - Use `solve_pose` for pose targets, `solve_position` for position targets, `solve_twist` for linear and angular velocity targets, and `solve_linear_velocity` for linear velocity targets.
+    - Replace `PositionDifferentialIKMethod` and `VelocityDifferentialIKMethod` with `DifferentialIKMethod`, and their corresponding configuration classes with `DifferentialIKMethodCfg`.
   - Add the `Forwarder-Grasping-Boom-Tip-Control-v0` task with keyboard and joystick teleoperation and hinge-to-cylinder mappings.
-  - Update the forwarder model to expose boom and stick hinges for task-space kinematics, couple the grapple jaws, enable actuator zero-speed locking, and increase friction in the passive grapple hinges.
+  - Update the forwarder model to expose boom and stick hinges for task-space kinematics, couple the grapple jaws, and increase friction in the passive grapple hinges.
 
 0.1.25 (2026-10-09):
   - Add Locomotion task for Unitree H1, including pretrained policy for play.
