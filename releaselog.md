@@ -13,7 +13,6 @@
   - Fix affine joint velocity conversion.
   - Fix command-device playback overriding the configured `SimulationCfg.render_interval` when `--render-interval` is omitted.
   - Fix `agxcave play sb3` failing to restore enum values from saved `env.yaml` configurations.
-  - Fix `agxcave play sb3` failing to restore enum values from saved `env.yaml` configurations.
 
 
 0.1.25 (2026-10-09):
