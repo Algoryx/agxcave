@@ -1,7 +1,7 @@
 from agxcave.agxenvs.utils.configclass import configclass
 
-from .controller_base_cfg import JointControllerBaseCfg
 from . import controller_pd
+from .controller_base_cfg import JointControllerBaseCfg
 
 
 @configclass
@@ -13,7 +13,7 @@ class IdealPDJointControllerCfg(JointControllerBaseCfg):
 
 @configclass
 class ImplicitJointControllerCfg(JointControllerBaseCfg):
-    """Configuration for an implicit constriant based controller."""
+    """Configuration for an implicit constraint based controller."""
 
     class_type: type = controller_pd.ImplicitJointController
     locked_at_zero_speed: bool = False
