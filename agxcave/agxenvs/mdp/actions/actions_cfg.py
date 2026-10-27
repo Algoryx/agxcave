@@ -127,7 +127,7 @@ class TaskSpaceLinearVelocityActionCfg(TaskSpaceActionCfg):
 
     class_type: type[ActionTerm] = task_space_actions.TaskSpaceLinearVelocityAction
     command_type = "linear_velocity"
-    constrain_orientation: bool = False
+    constrain_orientation: bool = True
     """Constrain angular velocity to zero. This does not correct orientation drift.
 
     When False, orientation is unconstrained and may change during translation.
