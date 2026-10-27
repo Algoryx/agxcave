@@ -120,7 +120,7 @@ class TaskSpaceLinearVelocityActionCfg(TaskSpaceActionCfg):
 
     class_type: type[ActionTerm] = task_space_actions.TaskSpaceLinearVelocityAction
     command_type = "linear_velocity"
-    method: VelocityDifferentialIKMethodCfg = VelocityDifferentialIKMethodCfg(task_space_components=("linear",))
+    method: VelocityDifferentialIKMethodCfg = VelocityDifferentialIKMethodCfg()
 
     def __post_init__(self):
         if self.use_relative_targets:
