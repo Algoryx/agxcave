@@ -10,6 +10,7 @@ from agxcave.agxenvs.assets.KomatsuForwarder.forwarder_895_cfg import (
 from agxcave.agxenvs.assets.wood_logs.log_pile_cfg import LOG_LOG_CM_PARAMS, LogPileCfg, WoodLogCfg
 from agxcave.agxenvs.assets.wood_logs.wood_log import MultiSquareLog
 from agxcave.agxenvs.common import ViewerCfg
+from agxcave.agxenvs.control.controllers import ImplicitJointControllerCfg
 from agxcave.agxenvs.managers import (
     ObservationGroupCfg,
     ObservationTermCfg,
@@ -35,6 +36,15 @@ from agxcave.agxenvs.utils.configclass import ConfigBase, configclass
 
 from .contact_material_cfg import LOG_TERRAIN_CFG
 
+JOINT_NAMES = (
+    "slew_hinge_joint",
+    "boom_prismatic_joint",
+    "stick_prismatic_joint",
+    "extension_prismatic_joint",
+    "grapple_grip_hinge_joint",
+    "grapple_rotate_hinge_joint",
+)
+
 
 @configclass
 class LogGraspingSceneCfg(InteractiveSceneCfg):
@@ -50,14 +60,7 @@ class LogGraspingSceneCfg(InteractiveSceneCfg):
     )
 
     robot = KomatsuForwarderCfg(
-        joint_names=(
-            "slew_hinge_joint",
-            "boom_prismatic_joint",
-            "stick_prismatic_joint",
-            "extension_prismatic_joint",
-            "grapple_grip_hinge_joint",
-            "grapple_rotate_hinge_joint",
-        ),
+        joint_names=JOINT_NAMES,
         init_state=ArticulationCfg.InitialStateCfg(
             pos=(0.0, 0.0, 1.0),
             joint_pos={
@@ -66,6 +69,7 @@ class LogGraspingSceneCfg(InteractiveSceneCfg):
                 "extension_prismatic_joint": -0.351,
             },
         ),
+        controllers={name: ImplicitJointControllerCfg(locked_at_zero_speed=True) for name in JOINT_NAMES},
     )
     reset_relaxation = ResetRelaxationCfg(
         max_steps=50,
