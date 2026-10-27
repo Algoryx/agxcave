@@ -4,7 +4,7 @@ import agx
 import numpy as np
 import pytest
 
-from agxcave.agxenvs.sensors import IdealIMU, IdealIMUCfg, Sensor
+from agxcave.agxenvs.sensors import IdealIMU, IdealIMUCfg
 
 
 def _xyz(vector):
@@ -36,7 +36,7 @@ def test_imu_configuration_and_missing_frame(simulation):
 
 def test_imu_pose_and_motion(imu_setup):
     imu, _, frame = imu_setup
-    assert isinstance(imu, Sensor)
+    assert isinstance(imu, IdealIMU)
     assert imu.attachment_frame == frame
     assert _xyz(imu.position) == pytest.approx((1, 2, 3))
     assert _xyz(imu.velocity) == pytest.approx((4, 5, 6))
