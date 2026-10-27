@@ -29,6 +29,25 @@ class ChildCfg(CopyCfg):
     label: str = "child"
 
 
+def test_construction_and_copy_do_not_evaluate_local_or_inherited_properties():
+    @configclass
+    class WithProperty(ConfigBase):
+        @property
+        def derived(self):
+            raise AssertionError("Construction and copy must not evaluate properties")
+
+    @configclass
+    class Derived(WithProperty):
+        label: str = "child"
+
+    for cfg_type in (WithProperty, Derived):
+        original = cfg_type()
+        copied = original.copy()
+        assert type(copied) is cfg_type
+        assert copied is not original
+        assert copied == original
+
+
 def test_copy_preserves_values_and_concrete_type():
     original = CopyCfg(count=7)
 
