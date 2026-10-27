@@ -2127,9 +2127,9 @@ def test_cylindrical_mapping_handles_position_and_velocity(panda_action_env, mon
         )
     else:
         # Both position modes resolve to the same physical target after action scaling.
-        target = action._target
-        assert target.fixed_joint_targets[action._theta_joint_index] == pytest.approx(7.2 + 0.5 * factors[1])
-        _, target_position = target.remaining_task_target
+        target = cast(BoomTipPositionAction, action)._target
+        assert target.slew_position == pytest.approx(7.2 + 0.5 * factors[1])
+        target_position = target.position_b
         local_target = reference.inverse().transformPoint(target_position)
         assert agx.Vec3(local_target.x(), local_target.y(), 0.0).length() == pytest.approx(5.0 + 0.25 * factors[0])
         assert local_target.z() == pytest.approx(-2.0 + 0.75 * factors[2])

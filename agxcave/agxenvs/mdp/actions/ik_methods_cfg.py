@@ -1,14 +1,11 @@
-from agxcave.agxenvs.utils.configclass import ConfigBase, MISSING, configclass
+from agxcave.agxenvs.utils.configclass import MISSING, ConfigBase, configclass
 
 from .ik_methods import (
     BaseIKMethod,
-    HybridPositionIKMethod,
-    HybridVelocityIKMethod,
+    BoomTipIKMethod,
+    DifferentialIKMethod,
     JacobianInverseMethod,
-    PositionDifferentialIKMethod,
-    PositionIKMethod,
-    TaskSpaceComponent,
-    VelocityDifferentialIKMethod,
+    PoseIKMethod,
 )
 
 
@@ -21,11 +18,9 @@ class BaseIKMethodCfg(ConfigBase):
 
 @configclass
 class DifferentialIKMethodCfg(BaseIKMethodCfg):
-    """Configure Jacobian-based differential inverse kinematics."""
+    """Configure a differential IK method and its numerical settings."""
 
-    class_type: type[
-        PositionDifferentialIKMethod | VelocityDifferentialIKMethod | HybridPositionIKMethod | HybridVelocityIKMethod
-    ] = MISSING
+    class_type: type[DifferentialIKMethod] = DifferentialIKMethod
 
     solver: JacobianInverseMethod = "damped_least_squares"
     """Method used to compute the inverse Jacobian."""
@@ -36,48 +31,20 @@ class DifferentialIKMethodCfg(BaseIKMethodCfg):
     Ignored when ``solver`` is ``"pseudoinverse"``. Must be non-negative.
     """
 
-    task_space_components: tuple[TaskSpaceComponent, ...] = ("linear", "angular")
-    """Task-space components constrained by the differential IK solve."""
-
     def __post_init__(self) -> None:
         if self.damping_coefficient < 0.0:
             raise ValueError(f"damping_coefficient must be non-negative; got {self.damping_coefficient}.")
-        if not self.task_space_components:
-            raise ValueError("task_space_components must contain at least one component.")
-        if len(set(self.task_space_components)) != len(self.task_space_components):
-            raise ValueError("task_space_components must not contain duplicate components.")
 
 
 @configclass
-class PositionIKMethodCfg(BaseIKMethodCfg):
+class PoseIKMethodCfg(BaseIKMethodCfg):
     """Configure AGX's Orocos-based inverse-kinematics solver for pose targets."""
 
-    class_type: type[PositionIKMethod] = PositionIKMethod
+    class_type: type[PoseIKMethod] = PoseIKMethod
 
 
 @configclass
-class PositionDifferentialIKMethodCfg(DifferentialIKMethodCfg):
-    """Configure differential inverse kinematics for pose targets."""
+class BoomTipIKMethodCfg(DifferentialIKMethodCfg):
+    """Numerical settings for boom-tip position and linear velocity solves."""
 
-    class_type: type[PositionDifferentialIKMethod] = PositionDifferentialIKMethod
-
-
-@configclass
-class VelocityDifferentialIKMethodCfg(DifferentialIKMethodCfg):
-    """Configure differential inverse kinematics for twist targets."""
-
-    class_type: type[VelocityDifferentialIKMethod] = VelocityDifferentialIKMethod
-
-
-@configclass
-class HybridVelocityIKMethodCfg(DifferentialIKMethodCfg):
-    """Configure mixed fixed-joint and differential task-space velocity IK."""
-
-    class_type: type[HybridVelocityIKMethod] = HybridVelocityIKMethod
-
-
-@configclass
-class HybridPositionIKMethodCfg(DifferentialIKMethodCfg):
-    """Configure mixed fixed-joint and differential task-space position IK."""
-
-    class_type: type[HybridPositionIKMethod] = HybridPositionIKMethod
+    class_type: type[BoomTipIKMethod] = BoomTipIKMethod

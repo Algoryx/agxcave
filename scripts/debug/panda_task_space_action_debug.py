@@ -21,7 +21,7 @@ from agxcave.agxenvs.assets import Articulation
 from agxcave.agxenvs.assets.Franka.franka import FRANKA_PANDA_CFG
 from agxcave.agxenvs.assets.asset_cfg import AssetBaseCfg
 from agxcave.agxenvs.mdp.actions.actions_cfg import TaskSpacePositionActionCfg
-from agxcave.agxenvs.mdp.actions.ik_methods_cfg import PositionIKMethodCfg
+from agxcave.agxenvs.mdp.actions.ik_methods_cfg import PoseIKMethodCfg
 from agxcave.agxenvs.mdp.actions.task_space_actions import TaskSpacePositionAction
 from agxcave.agxenvs.scene import InteractiveScene, InteractiveSceneCfg
 from agxcave.agxenvs.utils.configclass import configclass
@@ -117,7 +117,7 @@ def build_scene() -> None:
         chain_name="arm",
         scale=1.0,
         use_relative_targets=True,
-        method=PositionIKMethodCfg(),
+        method=PoseIKMethodCfg(),
     )
     action = _DebugTaskSpacePositionAction(cfg, cast(ManagerBasedEnv, env))
     robot: Articulation = cast(Articulation, scene.assets["robot"])

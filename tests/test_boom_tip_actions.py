@@ -78,8 +78,7 @@ def test_boom_tip_position_action_converts_absolute_and_relative_targets(
 
     action.process_actions(torch.tensor(command, device=action.device))
 
-    target_rotation, target_position = action._target.remaining_task_target
-    assert tuple(target_rotation) == pytest.approx(tuple(rotation), abs=1e-7)
+    target_position = action._target.position_b
     assert tuple(target_position) == pytest.approx(expected_position, abs=1e-7)
 
 
@@ -160,10 +159,18 @@ def test_boom_tip_action_initializes_target_once_with_resolved_theta_joint(
     expected_theta = 0.0 if cfg_type is BoomTipVelocityActionCfg else action._get_current_q()[theta_index]
     assert theta_index != 0
     assert len(targets) == 1
-    assert action._target.fixed_joint_targets == {theta_index: expected_theta}
+    assert action._target.slew_joint_index == theta_index
+    if isinstance(action, BoomTipPositionAction):
+        assert action._target.slew_position == expected_theta
+    else:
+        assert action._target.slew_velocity == expected_theta
     action.reset()
     assert len(targets) == 2
-    assert action._target.fixed_joint_targets == {theta_index: expected_theta}
+    assert action._target.slew_joint_index == theta_index
+    if isinstance(action, BoomTipPositionAction):
+        assert action._target.slew_position == expected_theta
+    else:
+        assert action._target.slew_velocity == expected_theta
 
 
 def test_boom_tip_velocity_action_converts_target_to_cartesian_velocity(
@@ -188,11 +195,10 @@ def test_boom_tip_velocity_action_converts_target_to_cartesian_velocity(
     action.process_actions(torch.tensor(command, device=action.device))
     action.apply_actions()
 
-    fixed_joint_targets = action._target.fixed_joint_targets
-    linear_velocity, angular_velocity = action._target.remaining_task_target
-    assert fixed_joint_targets[action._theta_joint_index] == pytest.approx(command[1])
+    linear_velocity = action._target.linear_velocity_b
+    assert action._target.slew_velocity == pytest.approx(command[1])
     assert tuple(linear_velocity) == pytest.approx([command[0], 0.0, command[2]])
-    assert tuple(angular_velocity) == pytest.approx([0.0, 0.0, 0.0])
+    assert action._target.slew_joint_index == action._theta_joint_index
 
 
 def test_boom_tip_velocity_action_follows_tip_pose_on_every_physics_step(
@@ -220,13 +226,13 @@ def test_boom_tip_velocity_action_follows_tip_pose_on_every_physics_step(
     action.process_actions(torch.tensor([1.0, 0.0, 0.0], device=action.device))
     for theta_joint in (0.7, 1.2, 1.5, 2.2):
         action.apply_actions()
-        linear_velocity, _ = action._target.remaining_task_target
+        linear_velocity = action._target.linear_velocity_b
         assert tuple(linear_velocity) == pytest.approx([math.cos(1.9 - theta_joint), math.sin(1.9 - theta_joint), 0.0])
 
     action.reset()
     action.process_actions(torch.zeros(action.action_dim, device=action.device))
     action.apply_actions()
-    assert tuple(action._target.remaining_task_target[0]) == pytest.approx([0.0, 0.0, 0.0])
+    assert tuple(action._target.linear_velocity_b) == pytest.approx([0.0, 0.0, 0.0])
 
 
 def test_boom_tip_velocity_action_commands_only_theta_joint_for_pure_theta_command(
@@ -323,10 +329,8 @@ def test_boom_tip_position_action_converts_cylindrical_target_and_directly_targe
 
     action.process_actions(torch.tensor([2.0, 0.5 * math.pi, 0.3], device=action.device))
 
-    fixed_joint_targets = action._target.fixed_joint_targets
-    target_rotation, target_position = action._target.remaining_task_target
-    assert fixed_joint_targets[action._theta_joint_index] == pytest.approx(0.5 * math.pi)
-    assert tuple(target_rotation) == pytest.approx(tuple(rotation), abs=1e-7)
+    target_position = action._target.position_b
+    assert action._target.slew_position == pytest.approx(0.5 * math.pi)
     assert tuple(target_position) == pytest.approx([0.5, 2.0, 0.3])
 
 
@@ -364,9 +368,8 @@ def test_boom_tip_position_action_uses_fk_slew_sign_and_offset(
 
     action.process_actions(torch.tensor([3.0, theta_joint_target, 0.4], device=action.device))
 
-    fixed_joint_targets = action._target.fixed_joint_targets
-    _, target_position = action._target.remaining_task_target
-    assert fixed_joint_targets[action._theta_joint_index] == pytest.approx(theta_joint_target)
+    target_position = action._target.position_b
+    assert action._target.slew_position == pytest.approx(theta_joint_target)
     assert tuple(target_position) == pytest.approx(
         [
             3.0 * math.cos(theta_cylindrical_target),
@@ -398,9 +401,8 @@ def test_relative_boom_tip_position_action_keeps_current_tip_position_for_a_zero
 
     action.process_actions(torch.zeros(3, device=action.device))
 
-    fixed_joint_targets = action._target.fixed_joint_targets
-    _, target_position = action._target.remaining_task_target
-    assert fixed_joint_targets[action._theta_joint_index] == pytest.approx(0.7)
+    target_position = action._target.position_b
+    assert action._target.slew_position == pytest.approx(0.7)
     assert tuple(target_position) == pytest.approx(tuple(current_position))
 
 
@@ -420,7 +422,7 @@ def test_boom_tip_position_action_sends_controlled_joint_position_targets(
     candidate = [0.1 * index for index in range(action._num_joints)]
     joint_position_targets: list[dict[str, float]] = []
     monkeypatch.setattr(action, "_get_current_q", lambda: [0.0] * action._num_joints)
-    monkeypatch.setattr(action._ik_method, "compute_joint_targets", lambda **_: candidate)
+    monkeypatch.setattr(action._ik_method, "solve_position", lambda **_: candidate)
     monkeypatch.setattr(action._asset, "set_joint_position_target", joint_position_targets.append)
 
     action.apply_actions()
@@ -451,7 +453,7 @@ def test_boom_tip_velocity_action_ignores_affine_position_offsets(
         monkeypatch.setattr(joint.affine, "scale", 2.0 if index % 2 == 0 else -3.0)
         monkeypatch.setattr(joint.affine, "offset", 5.0 + index)
     candidate: list[float] | None = None if velocity is None else [velocity] * action._num_joints
-    monkeypatch.setattr(action._ik_method, "compute_joint_targets", lambda **_: candidate)
+    monkeypatch.setattr(action._ik_method, "solve_linear_velocity", lambda **_: candidate)
     monkeypatch.setattr(action._asset, "set_joint_velocity_target", targets.append)
 
     action.process_actions(torch.zeros(action.action_dim, device=action.device))
@@ -480,7 +482,7 @@ def test_forwarder_boom_tip_radial_velocity_after_slewing(forwarder_action_env, 
         q[action._theta_joint_index] += delta
         monkeypatch.setattr(action, "_get_current_q", lambda: q)
         action.apply_actions()
-        velocities = action._ik_method.compute_joint_targets(q_current=q, target=action._target)
+        velocities = action._ik_method.solve_linear_velocity(q_current=q, target=action._target)
         assert velocities is not None
         jacobian = action._chain.compute_jacobian(q)
         assert jacobian is not None
@@ -556,11 +558,11 @@ def test_forwarder_boom_tip_position_ik_converges(forwarder_action_env, command)
     action.process_actions(torch.tensor(command, device=action.device))
     q = q_initial
     for _ in range(50):
-        candidate = action._ik_method.compute_joint_targets(q_current=q, target=action._target)
+        candidate = action._ik_method.solve_position(q_current=q, target=action._target)
         assert candidate is not None
         q = candidate
     actual = np.array(list(action._chain.compute_FK_b(q)[1]))
-    target = np.array(list(action._target.remaining_task_target[1]))
+    target = np.array(list(action._target.position_b))
     assert np.linalg.norm(actual - target) < 0.001
     offset = actual - origin
     height = offset @ axis

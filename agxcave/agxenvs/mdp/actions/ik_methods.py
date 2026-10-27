@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-from abc import ABC, abstractmethod
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Literal, Sequence, assert_never
 
@@ -12,237 +11,164 @@ from agxcave.agxenvs.utils.agx_math import AgxPose, AgxTwist, angle_axis_error
 if TYPE_CHECKING:
     from agxcave.agxenvs.assets.kinematic_chain import KinematicChain
 
-    from .ik_methods_cfg import BaseIKMethodCfg, DifferentialIKMethodCfg, VelocityDifferentialIKMethodCfg
+    from .ik_methods_cfg import BaseIKMethodCfg, DifferentialIKMethodCfg
 
 
 type JacobianInverseMethod = Literal["pseudoinverse", "damped_least_squares"]
-type TaskSpaceComponent = Literal["linear", "angular"]
 
 
 @dataclass(frozen=True)
-class HybridTarget[TaskTargetT]:
-    """Target with directly commanded and IK-solved joints."""
+class BoomTipPositionTarget:
+    """Base-frame tip position and prescribed slew joint position, in chain units."""
 
-    fixed_joint_targets: dict[int, float]
-    """Map from kinematic-chain joint indices to direct joint targets.
+    slew_joint_index: int
+    slew_position: float
+    position_b: agx.Vec3
 
-    These joints are excluded from the IK solve and retain the specified target
-    in the returned joint-space command.
+
+@dataclass(frozen=True)
+class BoomTipVelocityTarget:
+    """Base-frame linear velocity for remaining joints and prescribed slew velocity.
+
+    Slew contributes its own tip motion in addition to this velocity.
+    Orientation is unconstrained. Joint commands use kinematic-chain units.
     """
 
-    remaining_task_target: TaskTargetT
-    """Task-space target to realize using the remaining joints."""
+    slew_joint_index: int
+    slew_velocity: float
+    linear_velocity_b: agx.Vec3
 
 
-class BaseIKMethod[TargetT](ABC):
-    """Common interface for methods that convert task-space targets to joint-space targets."""
+class BaseIKMethod:
+    """Common interface for methods converting task-space targets to joint-space targets."""
 
     def __init__(self, cfg: BaseIKMethodCfg, chain: KinematicChain) -> None:
         self._chain = chain
         self.cfg = cfg
 
-    @abstractmethod
-    def compute_joint_targets(
-        self,
-        *,
-        q_current: Sequence[float],
-        target: TargetT,
-    ) -> list[float] | None:
-        """Compute joint-space targets for the given task-space target.
 
-        Args:
-            q_current: Current joint positions.
-            target: Task-space target interpreted by the concrete IK method.
+class PoseIKMethod(BaseIKMethod):
+    """Map base-frame end-effector poses to joint positions using AGX's Orocos IK solver."""
 
-        Returns:
-            Joint-space targets, or ``None`` if they could not be computed.
-        """
-        raise NotImplementedError
+    def solve_pose(self, *, q_current: Sequence[float], pose: AgxPose) -> list[float] | None:
+        return self._chain.compute_IK_b(q_current=q_current, target_pose=pose)
 
 
-class PositionIKMethod(BaseIKMethod[AgxPose]):
-    """Map target end-effector poses to joint positions with AGX's Orocos-based IK solver.
+class DifferentialIKMethod(BaseIKMethod):
+    """Solve fixed task-space objectives with shared Jacobian inversion.
 
-    Target poses are expressed in the chain base frame.
-    """
-
-    def compute_joint_targets(
-        self,
-        *,
-        q_current: Sequence[float],
-        target: AgxPose,
-    ) -> list[float] | None:
-        angles = self._chain.compute_IK_b(q_current=q_current, target_pose=target)
-        return angles
-
-
-class PositionDifferentialIKMethod(BaseIKMethod[AgxPose]):
-    """Map target end-effector poses to joint positions using differential inverse kinematics.
-
-    Target poses are expressed in the chain base frame.
+    Targets use the chain base frame. Position and pose solves return joint
+    positions; linear velocity and twist solves return joint velocities.
+    Each position solve takes one differential step toward the target.
     """
 
     cfg: DifferentialIKMethodCfg
 
-    def compute_joint_targets(
-        self,
-        *,
-        q_current: Sequence[float],
-        target: AgxPose,
-    ) -> list[float] | None:
+    def solve_pose(self, *, q_current: Sequence[float], pose: AgxPose) -> list[float] | None:
+        """Constrain translation and orientation, returning joint positions."""
         current_pose = self._chain.compute_FK_b(q_current)
+        delta_x = _compute_pose_error_b(current_pose, pose)
+        delta_q = self._solve(q_current, delta_x, translation_only=False)
+        return None if delta_q is None else (np.asarray(q_current) + delta_q).tolist()
 
-        delta_x = _compute_pose_error_b(current_pose, target, self.cfg.task_space_components)
+    def solve_position(self, *, q_current: Sequence[float], position: agx.Vec3) -> list[float] | None:
+        """Constrain translation only, returning joint positions; orientation is free."""
+        _, current_position = self._chain.compute_FK_b(q_current)
+        error = position - current_position
+        delta_q = self._solve(q_current, np.array([*error]), translation_only=True)
+        return None if delta_q is None else (np.asarray(q_current) + delta_q).tolist()
 
+    def solve_twist(self, *, q_current: Sequence[float], twist: AgxTwist) -> list[float] | None:
+        """Constrain linear and angular velocity, returning joint velocities."""
+        linear, angular = twist
+        result = self._solve(q_current, np.array([*linear, *angular], dtype=float), translation_only=False)
+        return None if result is None else result.tolist()
+
+    def solve_linear_velocity(self, *, q_current: Sequence[float], linear_velocity: agx.Vec3) -> list[float] | None:
+        """Return joint velocities for translation only; angular velocity is free."""
+        velocity = np.array([*linear_velocity])
+        result = self._solve(q_current, velocity, translation_only=True)
+        return None if result is None else result.tolist()
+
+    def _solve(
+        self, q_current: Sequence[float], task_vector: np.ndarray, *, translation_only: bool
+    ) -> np.ndarray | None:
         jacobian = self._chain.compute_jacobian(q_current=q_current)
         if jacobian is None:
             return None
-
-        jacobian, delta_x = _select_task_space_components(jacobian, delta_x, self.cfg.task_space_components)
-
-        inverse_jacobian = _compute_inverse_jacobian(jacobian, self.cfg.solver, self.cfg.damping_coefficient)
-
-        delta_q = inverse_jacobian @ delta_x
-        q_target = q_current + delta_q
-        return list(q_target.squeeze())
+        if translation_only:
+            jacobian = jacobian[:3]
+        inverse = _compute_inverse_jacobian(jacobian, self.cfg.solver, self.cfg.damping_coefficient)
+        return inverse @ task_vector
 
 
-class VelocityDifferentialIKMethod(BaseIKMethod[AgxTwist]):
-    """Map target end-effector twists to joint velocities using differential inverse kinematics.
+class BoomTipIKMethod(BaseIKMethod):
+    """Solve boom-tip translation with prescribed slew commands.
 
-    Target twists are expressed in the chain base frame.
+    Position and velocity solves share Jacobian column exclusion and inversion.
+    Both leave orientation unconstrained. Targets use the chain base frame.
     """
-
-    cfg: VelocityDifferentialIKMethodCfg
-
-    def compute_joint_targets(
-        self,
-        *,
-        q_current: Sequence[float],
-        target: AgxTwist,
-    ) -> list[float] | None:
-        target_linear_velocity, target_angular_velocity = target
-        target_twist = np.array([*target_linear_velocity, *target_angular_velocity], dtype=float)
-
-        jacobian = self._chain.compute_jacobian(q_current=q_current)
-        if jacobian is None:
-            return None
-
-        jacobian, target_twist = _select_task_space_components(jacobian, target_twist, self.cfg.task_space_components)
-
-        inverse_jacobian = _compute_inverse_jacobian(jacobian, self.cfg.solver, self.cfg.damping_coefficient)
-
-        q_dot_target = inverse_jacobian @ target_twist
-        return q_dot_target.tolist()
-
-
-class HybridPositionIKMethod(BaseIKMethod[HybridTarget[AgxPose]]):
-    """Solve task position with selected joint positions held fixed."""
 
     cfg: DifferentialIKMethodCfg
 
-    def compute_joint_targets(
-        self,
-        *,
-        q_current: Sequence[float],
-        target: HybridTarget[AgxPose],
-    ) -> list[float] | None:
+    def solve_position(self, *, q_current: Sequence[float], target: BoomTipPositionTarget) -> list[float] | None:
+        """Return joint positions, evaluating FK and the Jacobian at the prescribed slew position."""
         joint_positions = np.asarray(q_current, dtype=float).copy()
-        fixed_indices = tuple(target.fixed_joint_targets)
-        for index, position in target.fixed_joint_targets.items():
-            joint_positions[index] = position
-
-        current_pose = self._chain.compute_FK_b(joint_positions.tolist())
-        delta_x = _compute_pose_error_b(current_pose, target.remaining_task_target, self.cfg.task_space_components)
+        joint_positions[target.slew_joint_index] = target.slew_position
+        _, position = self._chain.compute_FK_b(joint_positions.tolist())
+        error = target.position_b - position
+        delta_x = np.array([*error])
         if not np.any(delta_x):
             return joint_positions.tolist()
-
-        jacobian = self._chain.compute_jacobian(q_current=joint_positions.tolist())
-        if jacobian is None:
+        delta_q = self._solve_translation(joint_positions.tolist(), target.slew_joint_index, delta_x)
+        if delta_q is None:
             return None
-
-        jacobian, delta_x = _select_task_space_components(jacobian, delta_x, self.cfg.task_space_components)
-        remaining_jacobian = np.delete(jacobian, fixed_indices, axis=1)
-        inverse_jacobian = _compute_inverse_jacobian(remaining_jacobian, self.cfg.solver, self.cfg.damping_coefficient)
-        unconstrained = np.ones(len(joint_positions), dtype=bool)
-        unconstrained[list(fixed_indices)] = False
-        joint_positions[unconstrained] += inverse_jacobian @ delta_x
+        remaining = np.arange(len(joint_positions)) != target.slew_joint_index
+        joint_positions[remaining] += delta_q
         return joint_positions.tolist()
 
-
-class HybridVelocityIKMethod(BaseIKMethod[HybridTarget[AgxTwist]]):
-    """Solve task velocity with selected joint velocities held fixed."""
-
-    cfg: DifferentialIKMethodCfg
-
-    def compute_joint_targets(
-        self,
-        *,
-        q_current: Sequence[float],
-        target: HybridTarget[AgxTwist],
-    ) -> list[float] | None:
+    def solve_linear_velocity(self, *, q_current: Sequence[float], target: BoomTipVelocityTarget) -> list[float] | None:
+        """Return joint velocities; prescribed slew adds its own tip motion to the requested translation."""
         joint_velocities = np.zeros(len(q_current))
-        fixed_indices = tuple(target.fixed_joint_targets)
-        for index, velocity in target.fixed_joint_targets.items():
-            joint_velocities[index] = velocity
-
-        linear_velocity, angular_velocity = target.remaining_task_target
-        target_twist = np.array([*linear_velocity, *angular_velocity], dtype=float)
-        if not np.any(target_twist):
+        joint_velocities[target.slew_joint_index] = target.slew_velocity
+        velocity = target.linear_velocity_b
+        target_linear = np.array([*velocity])
+        if not np.any(target_linear):
             return joint_velocities.tolist()
+        remaining_velocities = self._solve_translation(q_current, target.slew_joint_index, target_linear)
+        if remaining_velocities is None:
+            return None
+        remaining = np.arange(len(q_current)) != target.slew_joint_index
+        joint_velocities[remaining] = remaining_velocities
+        return joint_velocities.tolist()
 
+    def _solve_translation(
+        self, q_current: Sequence[float], slew_joint_index: int, task_vector: np.ndarray
+    ) -> np.ndarray | None:
+        """Solve translation using the joints other than the prescribed slew joint."""
         jacobian = self._chain.compute_jacobian(q_current=q_current)
         if jacobian is None:
             return None
-
-        jacobian, target_twist = _select_task_space_components(jacobian, target_twist, self.cfg.task_space_components)
-        remaining_jacobian = np.delete(jacobian, fixed_indices, axis=1)
-
-        inverse_jacobian = _compute_inverse_jacobian(remaining_jacobian, self.cfg.solver, self.cfg.damping_coefficient)
-        unconstrained = np.ones(len(q_current), dtype=bool)
-        unconstrained[list(fixed_indices)] = False
-        joint_velocities[unconstrained] = inverse_jacobian @ target_twist
-        return joint_velocities.tolist()
+        remaining_jacobian = np.delete(jacobian[:3], slew_joint_index, axis=1)
+        inverse = _compute_inverse_jacobian(remaining_jacobian, self.cfg.solver, self.cfg.damping_coefficient)
+        return inverse @ task_vector
 
 
-# TODO: Move to agx_math or remove unused components
-def _compute_pose_error_b(
-    current_pose: AgxPose,
-    target_pose: AgxPose,
-    components: tuple[TaskSpaceComponent, ...],
-) -> np.ndarray:
-    """Return a six-component base-frame error."""
+def _compute_pose_error_b(current_pose: AgxPose, target_pose: AgxPose) -> np.ndarray:
+    """Return translation and angular error in the chain base frame."""
     current_matrix = agx.AffineMatrix4x4(*current_pose)
     target_matrix = agx.AffineMatrix4x4(*target_pose)
     pose_error = angle_axis_error(current_matrix, target_matrix)
-    angular_error_b = np.asarray(current_pose[0] * agx.Vec3(*pose_error[3:]))
+    angular_error = current_pose[0] * agx.Vec3(*pose_error[3:])
+    angular_error_b = np.array([*angular_error])
     return np.hstack((pose_error[:3], angular_error_b))
 
 
-def _select_task_space_components(
-    jacobian: np.ndarray,
-    task_vector: np.ndarray,
-    components: tuple[TaskSpaceComponent, ...],
-) -> tuple[np.ndarray, np.ndarray]:
-    """Keep Jacobian rows and target entries for the configured task components."""
-    row_indices: list[int] = []
-    if "linear" in components:
-        row_indices.extend((0, 1, 2))
-    if "angular" in components:
-        row_indices.extend((3, 4, 5))
-    return jacobian[row_indices], task_vector[row_indices]
-
-
-def _compute_inverse_jacobian(
-    jacobian: np.ndarray,
-    solver: JacobianInverseMethod,
-    damping: float,
-) -> np.ndarray:
-    """Compute the Jacobian inverse using the selected method."""
+def _compute_inverse_jacobian(jacobian: np.ndarray, solver: JacobianInverseMethod, damping: float) -> np.ndarray:
+    """Compute the Jacobian inverse using the selected numerical method."""
     if solver == "pseudoinverse":
         return np.linalg.pinv(jacobian)
     elif solver == "damped_least_squares":
         system = jacobian @ jacobian.T + damping**2 * np.eye(jacobian.shape[0])
         return np.linalg.solve(system, jacobian).T
-
     assert_never(solver)

@@ -6,12 +6,9 @@ from agxcave.agxenvs.utils.configclass import MISSING, configclass
 from . import binary_joint_actions, boom_tip_actions, joint_actions, task_space_actions, vehicle_actions
 from .ik_methods_cfg import (
     BaseIKMethodCfg,
+    BoomTipIKMethodCfg,
     DifferentialIKMethodCfg,
-    HybridPositionIKMethodCfg,
-    HybridVelocityIKMethodCfg,
-    PositionDifferentialIKMethodCfg,
-    PositionIKMethodCfg,
-    VelocityDifferentialIKMethodCfg,
+    PoseIKMethodCfg,
 )
 
 CommandType = Literal["position", "pose", "linear_velocity", "twist", "cylindrical_position", "cylindrical_velocity"]
@@ -76,20 +73,31 @@ class TaskSpaceActionCfg(ActionTermCfg):
     """Use delta targets instead of absolute targets."""
 
     method: BaseIKMethodCfg = MISSING
-    """Configuration for the inverse kinematics method used to compute joint targets.
+    """Configuration of the IK method constructed by the action."""
 
-    Use ``PositionIKMethodCfg`` to solve full inverse kinematics, or ``PositionDifferentialIKMethodCfg``
-    to use differential inverse kinematics.
-    """
+    def _validate_method(self, method: BaseIKMethodCfg, supported: tuple[type[BaseIKMethodCfg], ...]) -> None:
+        if not isinstance(method, supported) or not any(
+            issubclass(method.class_type, cfg_type.class_type) for cfg_type in supported
+        ):
+            names = ", ".join(cfg_type.__name__ for cfg_type in supported)
+            raise ValueError(f"{type(self).__name__}.method must be one of: {names}.")
 
 
 @configclass
 class TaskSpacePositionActionCfg(TaskSpaceActionCfg):
-    """Configuration for task-space position actions."""
+    """Reach position with optional orientation constraints."""
 
     class_type: type[ActionTerm] = task_space_actions.TaskSpacePositionAction
     command_type = "position"
-    method: PositionIKMethodCfg | PositionDifferentialIKMethodCfg = PositionDifferentialIKMethodCfg()
+    constrain_orientation: bool = True
+    """Hold orientation captured when processing each action; otherwise leave it unconstrained."""
+    method: DifferentialIKMethodCfg | PoseIKMethodCfg = DifferentialIKMethodCfg()
+    """Differential numerical settings."""
+
+    def __post_init__(self) -> None:
+        self._validate_method(self.method, (DifferentialIKMethodCfg, PoseIKMethodCfg))
+        if isinstance(self.method, PoseIKMethodCfg) and not self.constrain_orientation:
+            raise ValueError("PoseIKMethodCfg requires constrain_orientation=True.")
 
 
 @configclass
@@ -98,31 +106,28 @@ class TaskSpacePoseActionCfg(TaskSpaceActionCfg):
 
     class_type: type[ActionTerm] = task_space_actions.TaskSpacePoseAction
     command_type = "pose"
-    method: PositionIKMethodCfg | PositionDifferentialIKMethodCfg = PositionDifferentialIKMethodCfg()
+    method: DifferentialIKMethodCfg | PoseIKMethodCfg = DifferentialIKMethodCfg()
 
     def __post_init__(self) -> None:
-        if isinstance(self.method, DifferentialIKMethodCfg) and set(self.method.task_space_components) != {
-            "linear",
-            "angular",
-        }:
-            raise ValueError(
-                "TaskSpacePoseActionCfg does not support a differential IK method with "
-                "task_space_components other than ('linear', 'angular') because pose actions command rotation."
-            )
+        self._validate_method(self.method, (DifferentialIKMethodCfg, PoseIKMethodCfg))
 
 
 @configclass
 class TaskSpaceLinearVelocityActionCfg(TaskSpaceActionCfg):
-    """Configuration for task-space linear velocity actions.
-
-    Target end-effector velocity is translated to joint-wise target velocities.
-    """
+    """Track linear velocity with optional zero angular velocity constraints."""
 
     class_type: type[ActionTerm] = task_space_actions.TaskSpaceLinearVelocityAction
     command_type = "linear_velocity"
-    method: VelocityDifferentialIKMethodCfg = VelocityDifferentialIKMethodCfg()
+    constrain_orientation: bool = False
+    """Constrain angular velocity to zero. This does not correct orientation drift.
 
-    def __post_init__(self):
+    When False, orientation is unconstrained and may change during translation.
+    """
+    method: DifferentialIKMethodCfg = DifferentialIKMethodCfg()
+    """Numerical settings; the action selects the method matching its objective."""
+
+    def __post_init__(self) -> None:
+        self._validate_method(self.method, (DifferentialIKMethodCfg,))
         if self.use_relative_targets:
             raise NotImplementedError("relative_targets is not supported for TaskSpaceLinearVelocityActionCfg.")
 
@@ -135,16 +140,12 @@ class TaskSpaceTwistActionCfg(TaskSpaceActionCfg):
 
     class_type: type[ActionTerm] = task_space_actions.TaskSpaceTwistAction
     command_type = "twist"
-    method: VelocityDifferentialIKMethodCfg = VelocityDifferentialIKMethodCfg()
+    method: DifferentialIKMethodCfg = DifferentialIKMethodCfg()
 
     def __post_init__(self):
+        self._validate_method(self.method, (DifferentialIKMethodCfg,))
         if self.use_relative_targets:
             raise NotImplementedError("relative_targets is not supported for TaskSpaceTwistActionCfg.")
-        if set(self.method.task_space_components) != {"linear", "angular"}:
-            raise ValueError(
-                "TaskSpaceTwistActionCfg does not support a differential IK method with "
-                "task_space_components other than ('linear', 'angular') because twist actions command angular velocity."
-            )
 
 
 @configclass
@@ -159,11 +160,10 @@ class BoomTipPositionActionCfg(TaskSpaceActionCfg):
     command_type = "cylindrical_position"
     slew_joint_name: str = MISSING
     """Name of the base slew joint that defines the cylindrical reference and commanded theta position."""
-    method: HybridPositionIKMethodCfg = HybridPositionIKMethodCfg(task_space_components=("linear",))
+    method: BoomTipIKMethodCfg = BoomTipIKMethodCfg()
 
     def __post_init__(self) -> None:
-        if self.method.task_space_components != ("linear",):
-            raise NotImplementedError("BoomTipPositionActionCfg supports only task_space_components=('linear',).")
+        self._validate_method(self.method, (BoomTipIKMethodCfg,))
 
 
 @configclass
@@ -178,10 +178,9 @@ class BoomTipVelocityActionCfg(TaskSpaceActionCfg):
     command_type = "cylindrical_velocity"
     slew_joint_name: str = MISSING
     """Name of the base slew joint that defines the cylindrical reference and commanded theta velocity."""
-    method: HybridVelocityIKMethodCfg = HybridVelocityIKMethodCfg(task_space_components=("linear",))
+    method: BoomTipIKMethodCfg = BoomTipIKMethodCfg()
 
     def __post_init__(self) -> None:
         if self.use_relative_targets:
             raise NotImplementedError("relative_targets is not supported for BoomTipVelocityActionCfg.")
-        if self.method.task_space_components != ("linear",):
-            raise NotImplementedError("BoomTipVelocityActionCfg supports only task_space_components=('linear',).")
+        self._validate_method(self.method, (BoomTipIKMethodCfg,))
