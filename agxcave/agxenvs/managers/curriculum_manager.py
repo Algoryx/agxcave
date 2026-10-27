@@ -184,7 +184,7 @@ class CurriculumManager(ManagerBase):
                     f" Received: '{type(term_cfg)}'."
                 )
             # resolve common parameters
-            self._resolve_common_term_cfg(term_name, term_cfg, min_argc=2)
+            self._resolve_common_term_cfg(term_name, term_cfg)
             # add name and config to list
             self._term_names.append(term_name)
             self._term_cfgs.append(term_cfg)
