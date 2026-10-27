@@ -12,6 +12,9 @@
   - Breaking change: Rename `Affine.map` and `Affine.inv_map` to `map_position` and `inv_map_position`. Use the new `map_velocity` and `inv_map_velocity` methods for velocity conversion.
   - Fix affine joint velocity conversion.
   - Fix command-device playback overriding the configured `SimulationCfg.render_interval` when `--render-interval` is omitted.
+  - Fix `agxcave play sb3` failing to restore enum values from saved `env.yaml` configurations.
+  - Fix `agxcave play sb3` failing to restore enum values from saved `env.yaml` configurations.
+
 
 0.1.25 (2026-10-09):
   - Add Locomotion task for Unitree H1, including pretrained policy for play.

@@ -3,8 +3,9 @@ import os
 import sys
 import time
 import warnings
+from enum import Enum
 from pathlib import Path
-from typing import Protocol, cast
+from typing import Any, Protocol, cast
 
 import gymnasium as gym
 import numpy as np
@@ -109,6 +110,43 @@ def _rehydrate_path_values(value, reference):
         ]
     return value
 
+def _rehydrate_enum_values(value: Any, reference: Any) -> Any:
+    """Restore serialized enum values using the registered config as a type guide.
+
+    A direct enum in a configuration pair, such as ``(0.4,
+    ParamDirection.BOTH_PRIMARY_AND_SECONDARY)``, is saved as a mapping with
+    ``_name_`` and ``_value_`` fields. An enum nested one level deeper, such
+    as the track-friction pair ``((1.0, PRIMARY_DIRECTION), ...)``, is saved
+    as its member-name string instead. For either representation, the matching
+    enum member from ``reference`` is returned. Other mappings and sequences
+    are traversed with their corresponding reference values until an enum is
+    found.
+    """
+    if isinstance(reference, Enum):
+        if isinstance(value, str) and value in type(reference).__members__:
+            return type(reference)[value]
+        if isinstance(value, dict) and "_value_" in value and isinstance(value.get("_name_"), str):
+            return type(reference)[value["_name_"]]
+    if isinstance(value, dict):
+        reference_values = vars(reference) if hasattr(reference, "__dict__") else reference
+        if not isinstance(reference_values, dict):
+            reference_values = {}
+        return {key: _rehydrate_enum_values(item, reference_values.get(key)) for key, item in value.items()}
+    if isinstance(value, list):
+        reference_values = reference if isinstance(reference, (list, tuple)) else ()
+        return [
+            _rehydrate_enum_values(item, reference_values[index] if index < len(reference_values) else None)
+            for index, item in enumerate(value)
+        ]
+    if isinstance(value, tuple):
+        reference_values = reference if isinstance(reference, (list, tuple)) else ()
+        return tuple(
+            _rehydrate_enum_values(item, reference_values[index] if index < len(reference_values) else None)
+            for index, item in enumerate(value)
+        )
+    return value
+
+
 
 def _load_play_agent_cfg(model_path: str, registered_agent_cfg, task: str):
     agent_yaml_path = _agent_yaml_path(model_path)
@@ -136,7 +174,7 @@ def _load_play_env_cfg(model_path: str, registered_env_cfg, task: str):
             saved_env_cfg = yaml.safe_load(handle)
         if not isinstance(saved_env_cfg, dict):
             raise ValueError(f"Expected {env_yaml_path} to contain a YAML mapping.")
-        saved_env_cfg = replace_strings_with_slices(saved_env_cfg)
+        saved_env_cfg = _rehydrate_enum_values(replace_strings_with_slices(saved_env_cfg), registered_env_cfg)
         registered_env_cfg.from_dict(_rehydrate_path_values(saved_env_cfg, registered_env_cfg))
         print(f"Using environment config: {env_yaml_path}")
         return registered_env_cfg
