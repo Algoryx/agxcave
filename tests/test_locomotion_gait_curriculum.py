@@ -32,12 +32,17 @@ def test_curriculum_manager_lookup_returns_the_lifecycle_term():
 
     term = manager.get_term("walking")
     assert isinstance(term, RecordingCurriculum)
+    assert manager.get_active_iterable_terms() == []
 
-    manager.compute()
-    assert term.compute_count == 1
+    for count in (1, 2):
+        manager.compute()
+        assert term.compute_count == count
+        assert manager.get_term("walking") is term
+        assert manager.get_active_iterable_terms() == [("walking", [float(count)])]
 
-    manager.reset()
-    assert term.reset_count == 1
+        assert manager.reset() == {"Curriculum/walking/compute_count": float(count)}
+        assert term.reset_count == count
+        assert manager.get_term("walking") is term
 
 
 def test_walking_curriculum_reset_preserves_cycle_time():

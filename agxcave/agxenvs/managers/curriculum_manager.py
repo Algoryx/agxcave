@@ -4,12 +4,12 @@
 from __future__ import annotations
 
 from typing import TYPE_CHECKING, cast
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from prettytable import PrettyTable
 import torch
 
 from .manager_base import ManagerBase, ManagerTermBase
-from .manager_term_cfg import CurriculumTermCfg
+from .manager_term_cfg import CurriculumResult, CurriculumTermCfg
 
 if TYPE_CHECKING:
     from agxcave.agxenvs import ManagerBasedEnv
@@ -49,9 +49,9 @@ class CurriculumManager(ManagerBase):
         super().__init__(cfg, env)
 
         # prepare logging
-        self._curriculum_state = dict()
-        for term_name in self._term_names:
-            self._curriculum_state[term_name] = None
+        self._curriculum_state: dict[str, float | dict[str, float] | None] = {
+            term_name: None for term_name in self._term_names
+        }
 
     def __str__(self) -> str:
         """Returns: A string representation for curriculum manager."""
@@ -81,33 +81,42 @@ class CurriculumManager(ManagerBase):
         """Name of active curriculum terms."""
         return self._term_names
 
-    def get_term(self, name: str) -> Callable[..., float | dict[str, float] | None] | type[ManagerTermBase]:
-        return self._term_cfgs[self._term_names.index(name)].func
+    def get_term(self, name: str) -> Callable[..., CurriculumResult] | ManagerTermBase:
+        """Return the registered callable, including the instantiated stateful term.
+
+        This is the same object used by compute and reset, not its class or its
+        last returned metrics. Unknown names raise ``ValueError``.
+        """
+        # Shared resolution has already replaced configured term classes with instances.
+        return cast(
+            Callable[..., CurriculumResult] | ManagerTermBase, self._term_cfgs[self._term_names.index(name)].func
+        )
 
     """
     Operations.
     """
 
     def reset(self) -> dict[str, float]:
-        """Returns the current state of individual curriculum terms.
+        """Collect the last computed metrics, then reset stateful term instances.
+
+        Scalars are logged as ``Curriculum/<term>`` and named metrics as
+        ``Curriculum/<term>/<metric>``. Values are plain floats. Terms returning
+        ``None`` or an empty mapping produce no metrics, but are still reset.
+        This method does not compute curricula or clear their last results.
 
         Returns:
-            Dictionary of curriculum terms and their states.
+            Dictionary of metric names and their last computed values.
         """
-        extras = {}
+        extras: dict[str, float] = {}
         for term_name, term_state in self._curriculum_state.items():
             if term_state is not None:
                 # deal with dict
                 if isinstance(term_state, dict):
                     # each key is a separate state to log
                     for key, value in term_state.items():
-                        if isinstance(value, torch.Tensor):
-                            value = value.item()
                         extras[f"Curriculum/{term_name}/{key}"] = value
                 else:
                     # log directly if not a dict
-                    if isinstance(term_state, torch.Tensor):
-                        term_state = term_state.item()
                     extras[f"Curriculum/{term_name}"] = term_state
         # reset all the curriculum terms
         for term_cfg in self._class_term_cfgs:
@@ -116,48 +125,56 @@ class CurriculumManager(ManagerBase):
         # return logged information
         return extras
 
-    def compute(self):
-        """Update the curriculum terms.
+    def compute(self) -> None:
+        """Execute each curriculum and snapshot its optional scalar metrics.
 
-        This function calls each curriculum term managed by the class.
+        Accept real numbers, real one-element tensors, mappings of string names
+        to those values, or ``None``. Store numbers as floats for consistent
+        reset logs and iterable display. Each call replaces the previous result.
+
+        Raises:
+            TypeError: If a metric type or mapping key is unsupported.
+            ValueError: If a tensor metric does not contain exactly one element.
         """
         # iterate over all the curriculum terms
         for name, term_cfg in zip(self._term_names, self._term_cfgs):
             # Term classes were instantiated by _resolve_common_term_cfg, so func is a callable term here.
-            func = cast(Callable[..., float | dict[str, float] | None], term_cfg.func)
+            func = cast(Callable[..., CurriculumResult], term_cfg.func)
             state = func(self._env, **term_cfg.params)
-            self._curriculum_state[name] = state
+            if state is None:
+                self._curriculum_state[name] = None
+            elif isinstance(state, Mapping):
+                metrics: dict[str, float] = {}
+                for key, value in state.items():
+                    if not isinstance(key, str):
+                        raise TypeError(
+                            f"Curriculum term '{name}' metric keys must be strings; received {type(key).__name__}."
+                        )
+                    metrics[key] = self._to_float(value, f"{name}/{key}")
+                self._curriculum_state[name] = metrics
+            else:
+                self._curriculum_state[name] = self._to_float(state, name)
 
     def get_active_iterable_terms(self) -> Sequence[tuple[str, Sequence[float]]]:
         """Returns the active terms as iterable sequence of tuples.
 
-        The first element of the tuple is the name of the term and the second element is the raw value(s) of the term.
-
-        Args:
-            env_idx: The specific environment to pull the active terms from.
+        Each tuple contains a term name and its last computed metrics as floats.
+        Named metrics follow mapping insertion order. Terms returning ``None``
+        (including before the first compute) are omitted. Empty mappings produce
+        an empty value sequence. This method does not execute curriculum terms.
 
         Returns:
             The active terms.
         """
 
-        terms = []
+        terms: list[tuple[str, Sequence[float]]] = []
 
         for term_name, term_state in self._curriculum_state.items():
             if term_state is not None:
-                # deal with dict
-                data = []
-
                 if isinstance(term_state, dict):
-                    # each key is a separate state to log
-                    for key, value in term_state.items():
-                        if isinstance(value, torch.Tensor):
-                            value = value.item()
-                        data.append(value)
+                    data = list(term_state.values())
                 else:
-                    # log directly if not a dict
-                    if isinstance(term_state, torch.Tensor):
-                        term_state = term_state.item()
-                    data.append(term_state)
+                    data = [term_state]
                 terms.append((term_name, data))
 
         return terms
@@ -165,6 +182,25 @@ class CurriculumManager(ManagerBase):
     """
     Helper functions.
     """
+
+    @staticmethod
+    def _to_float(value: object, metric_name: str) -> float:
+        """Validate and snapshot one curriculum metric with an actionable error."""
+        if isinstance(value, torch.Tensor):
+            if value.numel() != 1:
+                raise ValueError(
+                    f"Curriculum metric '{metric_name}' must contain exactly one element;"
+                    f" received tensor shape {tuple(value.shape)}."
+                )
+            if value.is_complex():
+                raise TypeError(f"Curriculum metric '{metric_name}' must be real; received a complex tensor.")
+            return float(value.item())
+        if isinstance(value, (float, int)):
+            return float(value)
+        raise TypeError(
+            f"Curriculum metric '{metric_name}' must be a real number or a one-element tensor;"
+            f" received {type(value).__name__}."
+        )
 
     def _prepare_terms(self):
         # check if config is dict already

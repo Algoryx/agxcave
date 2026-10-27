@@ -3,6 +3,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Mapping
 from typing import Any, Callable, Optional, TYPE_CHECKING
 
 import torch
@@ -84,15 +85,31 @@ class CommandTermCfg(ConfigBase):
 #  Curriculum (progressive difficulty)                                          #
 # -----------------------------------------------------------------------------#
 
+CurriculumMetric = float | torch.Tensor
+"""A real numeric scalar or a real tensor containing exactly one element."""
+
+CurriculumResult = CurriculumMetric | Mapping[str, CurriculumMetric] | None
+"""Optional curriculum metrics, either one scalar or a mapping of named scalars."""
+
 
 @configclass
 class CurriculumTermCfg(ManagerTermBaseCfg):
     """
     Progressive-curriculum term that can modify environment parameters online
     and return optional metrics.
+
+    ``func(env, **params)`` may return a real number, a real tensor containing
+    exactly one element, a mapping from string names to those values, or
+    ``None``. Integer values are accepted and converted to floats. Nested
+    mappings, complex values, and tensors with zero or multiple elements are
+    unsupported. The manager validates and snapshots metrics during compute.
+
+    On manager reset, a single metric is logged as ``Curriculum/<term>`` and
+    named metrics as ``Curriculum/<term>/<metric>``. ``None`` produces no metric;
+    the term may still modify the environment and receive reset callbacks.
     """
 
-    func: Callable[..., float | dict[str, float] | None] | type[ManagerTermBase] = MISSING
+    func: Callable[..., CurriculumResult] | type[ManagerTermBase] = MISSING
 
 
 # -----------------------------------------------------------------------------#
