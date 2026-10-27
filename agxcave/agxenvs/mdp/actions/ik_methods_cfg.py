@@ -18,7 +18,7 @@ class BaseIKMethodCfg(ConfigBase):
 
 @configclass
 class DifferentialIKMethodCfg(BaseIKMethodCfg):
-    """Configure a differential IK method and its numerical settings."""
+    """Configure Jacobian-based differential inverse kinematics."""
 
     class_type: type[DifferentialIKMethod] = DifferentialIKMethod
 
@@ -45,6 +45,6 @@ class PoseIKMethodCfg(BaseIKMethodCfg):
 
 @configclass
 class BoomTipIKMethodCfg(DifferentialIKMethodCfg):
-    """Numerical settings for boom-tip position and linear velocity solves."""
+    """Configure Jacobian-based differential inverse kinematics for boom-tip actions."""
 
     class_type: type[BoomTipIKMethod] = BoomTipIKMethod

@@ -73,7 +73,7 @@ class TaskSpaceActionCfg(ActionTermCfg):
     """Use delta targets instead of absolute targets."""
 
     method: BaseIKMethodCfg = MISSING
-    """Configuration of the IK method constructed by the action."""
+    """Configuration for the inverse kinematics method used to compute joint targets."""
 
     def _validate_method(self, method: BaseIKMethodCfg, supported: tuple[type[BaseIKMethodCfg], ...]) -> None:
         if not isinstance(method, supported) or not any(
@@ -85,14 +85,18 @@ class TaskSpaceActionCfg(ActionTermCfg):
 
 @configclass
 class TaskSpacePositionActionCfg(TaskSpaceActionCfg):
-    """Reach position with optional orientation constraints."""
+    """Configuration for task-space position actions."""
 
     class_type: type[ActionTerm] = task_space_actions.TaskSpacePositionAction
     command_type = "position"
     constrain_orientation: bool = True
     """Hold orientation captured when processing each action; otherwise leave it unconstrained."""
     method: DifferentialIKMethodCfg | PoseIKMethodCfg = DifferentialIKMethodCfg()
-    """Differential numerical settings."""
+    """Configuration for the inverse kinematics method used to compute joint targets.
+
+    Use ``PositionIKMethodCfg`` to solve full inverse kinematics, or ``PositionDifferentialIKMethodCfg``
+    to use differential inverse kinematics.
+    """
 
     def __post_init__(self) -> None:
         self._validate_method(self.method, (DifferentialIKMethodCfg, PoseIKMethodCfg))
@@ -107,6 +111,11 @@ class TaskSpacePoseActionCfg(TaskSpaceActionCfg):
     class_type: type[ActionTerm] = task_space_actions.TaskSpacePoseAction
     command_type = "pose"
     method: DifferentialIKMethodCfg | PoseIKMethodCfg = DifferentialIKMethodCfg()
+    """Configuration for the inverse kinematics method used to compute joint targets.
+
+    Use ``PositionIKMethodCfg`` to solve full inverse kinematics, or ``PositionDifferentialIKMethodCfg``
+    to use differential inverse kinematics.
+    """
 
     def __post_init__(self) -> None:
         self._validate_method(self.method, (DifferentialIKMethodCfg, PoseIKMethodCfg))
@@ -114,7 +123,7 @@ class TaskSpacePoseActionCfg(TaskSpaceActionCfg):
 
 @configclass
 class TaskSpaceLinearVelocityActionCfg(TaskSpaceActionCfg):
-    """Track linear velocity with optional zero angular velocity constraints."""
+    """Configuration for task-space linear velocity actions."""
 
     class_type: type[ActionTerm] = task_space_actions.TaskSpaceLinearVelocityAction
     command_type = "linear_velocity"
@@ -124,7 +133,7 @@ class TaskSpaceLinearVelocityActionCfg(TaskSpaceActionCfg):
     When False, orientation is unconstrained and may change during translation.
     """
     method: DifferentialIKMethodCfg = DifferentialIKMethodCfg()
-    """Numerical settings; the action selects the method matching its objective."""
+    """Configuration for the inverse kinematics method used to compute joint targets."""
 
     def __post_init__(self) -> None:
         self._validate_method(self.method, (DifferentialIKMethodCfg,))
@@ -141,6 +150,7 @@ class TaskSpaceTwistActionCfg(TaskSpaceActionCfg):
     class_type: type[ActionTerm] = task_space_actions.TaskSpaceTwistAction
     command_type = "twist"
     method: DifferentialIKMethodCfg = DifferentialIKMethodCfg()
+    """Configuration for the inverse kinematics method used to compute joint targets."""
 
     def __post_init__(self):
         self._validate_method(self.method, (DifferentialIKMethodCfg,))
@@ -161,6 +171,7 @@ class BoomTipPositionActionCfg(TaskSpaceActionCfg):
     slew_joint_name: str = MISSING
     """Name of the base slew joint that defines the cylindrical reference and commanded theta position."""
     method: BoomTipIKMethodCfg = BoomTipIKMethodCfg()
+    """Configuration for the inverse kinematics method used to compute joint targets."""
 
     def __post_init__(self) -> None:
         self._validate_method(self.method, (BoomTipIKMethodCfg,))
@@ -179,6 +190,7 @@ class BoomTipVelocityActionCfg(TaskSpaceActionCfg):
     slew_joint_name: str = MISSING
     """Name of the base slew joint that defines the cylindrical reference and commanded theta velocity."""
     method: BoomTipIKMethodCfg = BoomTipIKMethodCfg()
+    """Configuration for the inverse kinematics method used to compute joint targets."""
 
     def __post_init__(self) -> None:
         if self.use_relative_targets:
