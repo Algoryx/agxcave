@@ -1,14 +1,20 @@
 """Typed motion objectives, independent of the numerical IK algorithm."""
 
+from __future__ import annotations
+
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from enum import Enum, auto
+from typing import TYPE_CHECKING
 
 import agx
 import numpy as np
 
 from agxcave.agxenvs.assets.kinematic_chain import KinematicChain
 from agxcave.agxenvs.utils.agx_math import AgxPose, AgxTwist, angle_axis_error
+
+if TYPE_CHECKING:
+    from .boom_tip_actions import BoomTipPositionTarget, BoomTipVelocityTarget
 
 
 class IKObjectiveType(Enum):
@@ -20,28 +26,6 @@ class IKObjectiveType(Enum):
     TWIST = auto()
     BOOM_TIP_POSITION = auto()
     BOOM_TIP_VELOCITY = auto()
-
-
-@dataclass(frozen=True)
-class BoomTipPositionTarget:
-    """Base-frame tip position and prescribed slew position, in chain units."""
-
-    slew_joint_index: int
-    slew_position: float
-    position_b: agx.Vec3
-
-
-@dataclass(frozen=True)
-class BoomTipVelocityTarget:
-    """Remaining-joint linear velocity and additional prescribed slew velocity.
-
-    The slew joint contributes its own tip motion. Its contribution is not
-    subtracted from the remaining-joint objective.
-    """
-
-    slew_joint_index: int
-    slew_velocity: float
-    linear_velocity_b: agx.Vec3
 
 
 @dataclass(frozen=True)

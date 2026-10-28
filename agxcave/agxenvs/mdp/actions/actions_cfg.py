@@ -5,7 +5,7 @@ from agxcave.agxenvs.utils.agx_math import AgxPose, AgxTwist
 from agxcave.agxenvs.utils.configclass import MISSING, configclass
 
 from . import binary_joint_actions, boom_tip_actions, joint_actions, task_space_actions, vehicle_actions
-from .ik_objectives import BoomTipPositionTarget, BoomTipVelocityTarget
+from .boom_tip_actions import BoomTipPositionTarget, BoomTipVelocityTarget
 from .ik_methods_cfg import (
     BaseIKMethodCfg,
     BoomTipIKMethodCfg,

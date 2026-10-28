@@ -8,6 +8,7 @@ from agxcave.agxenvs.assets.kinematic_chain import KinematicChain
 
 pytest.importorskip("agx", reason="AGX Dynamics bindings are required for IK method tests.")
 
+from agxcave.agxenvs.mdp.actions.boom_tip_actions import BoomTipPositionTarget, BoomTipVelocityTarget
 from agxcave.agxenvs.mdp.actions.ik_methods import (
     BoomTipIKMethod,
     DifferentialIKMethod,
@@ -26,8 +27,6 @@ from agxcave.agxenvs.mdp.actions.ik_objectives import (
     POSE,
     POSITION,
     TWIST,
-    BoomTipPositionTarget,
-    BoomTipVelocityTarget,
     IKObjectiveType,
 )
 

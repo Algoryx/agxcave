@@ -1,16 +1,38 @@
 from __future__ import annotations
 
+from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
 import agx
 import numpy as np
 import torch
 
-from .ik_objectives import BOOM_TIP_POSITION, BOOM_TIP_VELOCITY, BoomTipPositionTarget, BoomTipVelocityTarget
+from .ik_objectives import BOOM_TIP_POSITION, BOOM_TIP_VELOCITY
 from .task_space_actions import TaskSpaceAction
 
 if TYPE_CHECKING:
     from . import actions_cfg
+
+
+@dataclass(frozen=True)
+class BoomTipPositionTarget:
+    """Tip position in the chain base frame (m) and prescribed slew angle (rad)."""
+
+    slew_joint_index: int
+    slew_position: float
+    position_b: agx.Vec3
+
+
+@dataclass(frozen=True)
+class BoomTipVelocityTarget:
+    """Tip velocity in the chain base frame (m/s), produced by the non-slew joints.
+
+    The slew joint is controlled independently by slew_velocity (rad/s).
+    """
+
+    slew_joint_index: int
+    slew_velocity: float
+    linear_velocity_b: agx.Vec3
 
 
 class BoomTipActionBase[TargetT](TaskSpaceAction[TargetT]):
