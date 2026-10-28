@@ -35,7 +35,7 @@ class ContactSensor(Sensor):
         self._bodies = {}
         for body_name in self.cfg.body_names:
             full_body_name = f"{self.cfg.model_name}.{body_name}"
-            body = cast(agx.RigidBody | None, self._sim.getRigidBody(full_body_name))
+            body = self._sim.getRigidBody(full_body_name)
             if body is None:
                 raise RuntimeError(f"Rigid body {full_body_name!r} not found in simulation.")
             self._bodies[body_name] = body
