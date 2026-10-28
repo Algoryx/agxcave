@@ -6,12 +6,14 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any, cast
 
 import numpy as np
+from lerobot.configs import PolicyFeature
 from lerobot.datasets.lerobot_dataset import LeRobotDatasetMetadata
 from lerobot.robots.config import RobotConfig
 from lerobot.robots.robot import Robot
 
 from agxcave.agxenvs import ManagerBasedEnv
-from agxcave.agxrl.lerobot.dataset_utils import prepare_obs_for_lerobot
+from agxcave.agxrl.lerobot.dataset_utils import get_features_from_env, prepare_obs_for_lerobot
+from agxcave.agxrl.lerobot.environment import create_env
 
 if TYPE_CHECKING:
     import gymnasium as gym
@@ -31,7 +33,8 @@ def _feature_names(configured: list[str] | str | None, default: list[str]) -> li
 @dataclass(kw_only=True)
 class AgxCaveRobotConfig(RobotConfig):
     task: str
-    dataset_id: str
+    dataset_id: str | None = None
+    policy_features: dict[str, PolicyFeature] | None = None
     dataset_root: str = "datasets"
     seed: int = 0
     max_steps: int | None = None
@@ -41,6 +44,7 @@ class AgxCaveRobotConfig(RobotConfig):
     capture_eval_video: bool = False
     captured_eval_video_path: str | None = None
     headless: bool = False
+    render_interval: int = 1
 
 
 class AgxCaveRobot(Robot):
@@ -50,9 +54,13 @@ class AgxCaveRobot(Robot):
     def __init__(self, config: AgxCaveRobotConfig) -> None:
         super().__init__(config)
         self.config = config
-        self.meta = LeRobotDatasetMetadata(
-            repo_id=config.dataset_id,
-            root=str(Path(config.dataset_root) / Path(config.dataset_id)),
+        self.meta = (
+            LeRobotDatasetMetadata(
+                repo_id=config.dataset_id,
+                root=str(Path(config.dataset_root) / Path(config.dataset_id)),
+            )
+            if config.dataset_id is not None
+            else None
         )
         self.obs: dict[str, Any] | None = None
         self.info: dict[str, Any] = {}
@@ -63,27 +71,30 @@ class AgxCaveRobot(Robot):
         self._episode_index = 0
         self._video_capture = None
 
-        default_input_keys = [key for key in self.meta.features if key.startswith("observation.")]
-        default_output_keys = [key for key in self.meta.features if key == "action" or key.startswith("action.")]
-        valid_input_keys = _feature_names(config.input_features, default_input_keys)
-        valid_output_keys = _feature_names(config.output_features, default_output_keys)
-
-        self.features = self._select_features(valid_input_keys + valid_output_keys)
-        self.action_names = self._select_action_names(valid_output_keys)
+        self.features: dict[str, dict] = {}
+        self.action_names: list[str] = []
+        if self.meta is not None:
+            self._configure_features(self.meta.features)
+        elif config.policy_features is None:
+            raise ValueError("Provide dataset_id or checkpoint policy_features.")
 
         self._env = None
 
-    def _select_features(self, feature_keys: list[str]) -> dict[str, dict]:
-        unknown = [key for key in feature_keys if key not in self.meta.features]
+    def _configure_features(self, available_features: dict[str, dict]) -> None:
+        default_inputs = [key for key in available_features if key.startswith("observation.")]
+        default_outputs = [key for key in available_features if key == "action" or key.startswith("action.")]
+        inputs = _feature_names(self.config.input_features, default_inputs)
+        outputs = _feature_names(self.config.output_features, default_outputs)
+        keys = inputs + outputs
+        unknown = [key for key in keys if key not in available_features]
         if unknown:
             raise ValueError(f"Unknown LeRobot feature(s): {unknown}")
-        return {key: self.meta.features[key] for key in feature_keys}
-
-    def _select_action_names(self, valid_output_keys) -> list[str]:
-        names = []
-        for key in valid_output_keys:
-            names.extend(self.meta.features[key]["names"])
-        return names
+        if self.config.policy_features is not None:
+            for key, feature in self.config.policy_features.items():
+                if key not in available_features or tuple(feature.shape) != tuple(available_features[key]["shape"]):
+                    raise ValueError(f"Checkpoint feature {key!r} is incompatible with the task environment.")
+        self.features = {key: available_features[key] for key in keys}
+        self.action_names = [name for key in outputs for name in self.features[key]["names"]]
 
     def _configure_video_capture(self) -> None:
         if not self.config.capture_eval_video or self._env is None:
@@ -148,9 +159,6 @@ class AgxCaveRobot(Robot):
 
     def connect(self, calibrate: bool = True) -> None:
         """Start AgxCave task in simulation."""
-        import agxcave.agxtasks  # noqa: F401 - register tasks
-        from agxcave.agxrl.lerobot.dataset_utils import create_env
-
         self._env = create_env(
             self.config.task,
             "policy",
@@ -158,9 +166,16 @@ class AgxCaveRobot(Robot):
             max_steps=self.config.max_steps,
             agx_args=self.config.agx_args,
             headless=self.config.headless,
+            render_interval=self.config.render_interval,
         )
-        self._configure_video_capture()
-        self.obs, self.info = self.env.reset(seed=self.config.seed)
+        try:
+            if self.config.policy_features is not None:
+                self._configure_features(get_features_from_env(self.env))
+            self._configure_video_capture()
+            self.obs, self.info = self.env.reset(seed=self.config.seed)
+        except Exception:
+            self.disconnect()
+            raise
         self.last_reward = 0.0
         self.last_terminated = False
         self.last_truncated = False
@@ -209,6 +224,10 @@ class AgxCaveRobot(Robot):
         self.last_terminated = terminated
         self.last_truncated = truncated
         return action
+
+    def viewer_has_closed(self) -> bool:
+        app = cast(ManagerBasedEnv, self.env.unwrapped).app
+        return app is not None and app.done()
 
     def disconnect(self) -> None:
         if self._video_capture is not None:

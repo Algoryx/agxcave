@@ -5,7 +5,8 @@ from types import SimpleNamespace
 import pytest
 
 from agxcave.agxenvs.sim import SimulationCfg
-from agxcave.cli import train_cli
+from agxcave.cli import train_impl
+from agxcave.cli.train_cli import configure_parser
 
 
 class _StopAfterResolvedConfigSaved(RuntimeError):
@@ -30,10 +31,10 @@ def test_train_rendering_flags_reach_resolved_configuration(
         assert env_cfg.sim.render_interval == expected_interval
         raise _StopAfterResolvedConfigSaved
 
-    monkeypatch.setattr(train_cli, "setup_logging_directory", lambda _name: "logs/rendering-test")
-    monkeypatch.setattr(train_cli, "_save_resolved_configs", capture_resolved_config)
+    monkeypatch.setattr(train_impl, "setup_logging_directory", lambda _name: "logs/rendering-test")
+    monkeypatch.setattr(train_impl, "_save_resolved_configs", capture_resolved_config)
 
-    args = train_cli.configure_parser().parse_args(["Task-v0", *cli_args])
+    args = configure_parser().parse_args(["Task-v0", *cli_args])
     env_cfg = SimpleNamespace(sim=SimulationCfg(headless=configured_headless, render_interval=8))
     agent_cfg = {
         "seed": 1,
@@ -44,4 +45,4 @@ def test_train_rendering_flags_reach_resolved_configuration(
     }
 
     with pytest.raises(_StopAfterResolvedConfigSaved):
-        train_cli._run_sb3_training(env_cfg, agent_cfg, args)
+        train_impl._run_sb3_training(env_cfg, agent_cfg, args)
