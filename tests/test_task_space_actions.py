@@ -863,8 +863,12 @@ def test_task_space_action_initializes_and_resets_target_to_current_pose(
     reset_rotation = agx_math.quat_from_angle_axis(agx.Vec3(0, 0.3, 0))
     reset_position = agx.Vec3(0.3, 0.2, 0.1)
     monkeypatch.setattr(action._chain, "compute_FK_b", lambda q: (reset_rotation, reset_position))
+    assert torch.all(action.raw_actions != 0)
+    assert torch.all(action.processed_actions != 0)
     action.reset()
     assert action.action_was_accepted == ActionAcceptance.NOT_EVALUATED
+    assert action.raw_actions.tolist() == [0.0] * action.action_dim
+    assert action.processed_actions.tolist() == [0.0] * action.action_dim
     action.apply_actions()
     assert len(solves) == 4
     assert tuple(solves[-1][1]) == pytest.approx(tuple(reset_position))
@@ -959,8 +963,12 @@ def test_velocity_target_lifecycle(panda_action_env, monkeypatch, action_type, c
     action.process_actions(torch.tensor(command) * 2)
     action.apply_actions()
     assert targets[-1] == pytest.approx([2 * value for value in expected])
+    assert torch.all(action.raw_actions != 0)
+    assert torch.all(action.processed_actions != 0)
     action.reset()
     assert action.action_was_accepted == ActionAcceptance.NOT_EVALUATED
+    assert action.raw_actions.tolist() == [0.0] * action.action_dim
+    assert action.processed_actions.tolist() == [0.0] * action.action_dim
     action.apply_actions()
     assert targets[-1] == pytest.approx([0.0] * len(expected))
 

@@ -100,6 +100,8 @@ class TaskSpaceAction[TargetT](ActionTerm):
 
     def reset(self) -> None:
         self._action_was_accepted = ActionAcceptance.NOT_EVALUATED
+        self._raw_actions.zero_()
+        self._processed_actions.zero_()
         self._target = self.initial_target
 
     def process_actions(self, actions: torch.Tensor) -> None:
