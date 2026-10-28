@@ -53,6 +53,48 @@ def test_sensor_refreshes_only_on_access_and_clears_outdated_flag():
     assert sensor.data == 2
 
 
+@pytest.mark.parametrize("delay", [1.1, 3.1])
+@pytest.mark.parametrize("force_recompute", [False, True])
+def test_late_sensor_refresh_preserves_sampling_schedule(delay, force_recompute):
+    sensor = RecordingSensor(SensorCfg(class_type=RecordingSensor, update_period=1.0))
+    assert sensor.data == 1
+
+    sensor.update(delay, force_recompute=force_recompute)
+    assert sensor.samples == (2 if force_recompute else 1)
+    assert sensor.data == 2
+    assert sensor.data == 2
+    sensor.update(0.8, force_recompute=force_recompute)
+    assert sensor.data == 2
+    sensor.update(0.1, force_recompute=force_recompute)
+    assert sensor.data == 3
+
+
+@pytest.mark.parametrize("elapsed", [0.1 - 5e-13, 0.3])
+def test_sensor_boundary_rounding_does_not_trigger_an_extra_sample(elapsed):
+    sensor = RecordingSensor(SensorCfg(class_type=RecordingSensor, update_period=0.1))
+    assert sensor.data == 1
+    sensor.update(elapsed)
+    assert sensor.data == 2
+    sensor.update(0.001)
+    assert sensor.data == 2
+    sensor.update(0.099)
+    assert sensor.data == 3
+
+
+def test_initial_sensor_read_preserves_time_elapsed_since_reset():
+    sensor = RecordingSensor(SensorCfg(class_type=RecordingSensor, update_period=1.0))
+    sensor.update(0.2)
+    assert sensor.data == 1
+    sensor.update(0.8)
+    assert sensor.data == 2
+
+    sensor.reset()
+    sensor.update(0.2)
+    assert sensor.data == 3
+    sensor.update(0.8)
+    assert sensor.data == 4
+
+
 def test_zero_period_samples_every_physics_step():
     sensor = RecordingSensor(SensorCfg(class_type=RecordingSensor))
     for step in range(1, 5):

@@ -7,6 +7,10 @@ if TYPE_CHECKING:  # avoid circular import at runtime
     from .sensor_cfg import SensorCfg
 
 
+# Absolute tolerance in simulation seconds for sampling boundaries.
+_SAMPLING_TIME_TOLERANCE = 1e-12
+
+
 class Sensor(ABC):
     """
     Base class for implementing a sensor
@@ -34,11 +38,12 @@ class Sensor(ABC):
         """Advance simulation time and mark buffers due for a lazy refresh.
 
         force_recompute refreshes due buffers immediately instead of waiting
-        for data access. It does not bypass update_period.
+        for data access. It does not bypass update_period. Late refreshes retain
+        the sampling schedule, skipping missed periods.
         """
         self._elapsed_since_update += dt
         # Allow for floating-point rounding at the sampling boundary.
-        if self._elapsed_since_update + 1e-12 >= self.cfg.update_period:
+        if self._elapsed_since_update + _SAMPLING_TIME_TOLERANCE >= self.cfg.update_period:
             self._is_outdated = True
         if force_recompute:
             self._update_outdated_buffers()
@@ -47,7 +52,13 @@ class Sensor(ABC):
         """Refresh once when due. Buffered sensors call this from their data property."""
         if self._is_outdated:
             self._update_buffers_impl()
-            self._elapsed_since_update = 0.0
+            period = self.cfg.update_period
+            if period > 0.0:
+                remainder = self._elapsed_since_update % period
+                # Match update()'s tolerance when refreshing just before a boundary.
+                self._elapsed_since_update = 0.0 if period - remainder <= _SAMPLING_TIME_TOLERANCE else remainder
+            else:
+                self._elapsed_since_update = 0.0
             self._is_outdated = False
 
     @abstractmethod
