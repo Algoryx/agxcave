@@ -3,9 +3,8 @@ import os
 import sys
 import time
 import warnings
-from enum import Enum
 from pathlib import Path
-from typing import Any, Protocol, cast
+from typing import Protocol, cast
 
 import gymnasium as gym
 import numpy as np
@@ -19,7 +18,7 @@ from agxcave.agxenvs.sim.simulation_context import ExitException
 from agxcave.agxenvs.ui.command_control_cfg import JoystickCommandControlCfg, KeyboardCommandControlCfg
 from agxcave.agxenvs.ui.viewer import Viewer
 from agxcave.agxenvs.utils.dict import replace_strings_with_slices
-from agxcave.agxenvs.utils.hydra_utils import hydra_task_config
+from agxcave.agxenvs.utils.hydra_utils import _rehydrate_enum_values, hydra_task_config
 from agxcave.agxenvs.utils.parse_cfg import load_cfg_from_registry
 from agxcave.agxrl.sb3 import expected_vec_normalize_path, normalize_obs_enabled
 from agxcave.agxrl.sb3.wrappers import (
@@ -109,43 +108,6 @@ def _rehydrate_path_values(value, reference):
             for index, item in enumerate(value)
         ]
     return value
-
-def _rehydrate_enum_values(value: Any, reference: Any) -> Any:
-    """Restore serialized enum values using the registered config as a type guide.
-
-    A direct enum in a configuration pair, such as ``(0.4,
-    ParamDirection.BOTH_PRIMARY_AND_SECONDARY)``, is saved as a mapping with
-    ``_name_`` and ``_value_`` fields. An enum nested one level deeper, such
-    as the track-friction pair ``((1.0, PRIMARY_DIRECTION), ...)``, is saved
-    as its member-name string instead. For either representation, the matching
-    enum member from ``reference`` is returned. Other mappings and sequences
-    are traversed with their corresponding reference values until an enum is
-    found.
-    """
-    if isinstance(reference, Enum):
-        if isinstance(value, str) and value in type(reference).__members__:
-            return type(reference)[value]
-        if isinstance(value, dict) and "_value_" in value and isinstance(value.get("_name_"), str):
-            return type(reference)[value["_name_"]]
-    if isinstance(value, dict):
-        reference_values = vars(reference) if hasattr(reference, "__dict__") else reference
-        if not isinstance(reference_values, dict):
-            reference_values = {}
-        return {key: _rehydrate_enum_values(item, reference_values.get(key)) for key, item in value.items()}
-    if isinstance(value, list):
-        reference_values = reference if isinstance(reference, (list, tuple)) else ()
-        return [
-            _rehydrate_enum_values(item, reference_values[index] if index < len(reference_values) else None)
-            for index, item in enumerate(value)
-        ]
-    if isinstance(value, tuple):
-        reference_values = reference if isinstance(reference, (list, tuple)) else ()
-        return tuple(
-            _rehydrate_enum_values(item, reference_values[index] if index < len(reference_values) else None)
-            for index, item in enumerate(value)
-        )
-    return value
-
 
 
 def _load_play_agent_cfg(model_path: str, registered_agent_cfg, task: str):

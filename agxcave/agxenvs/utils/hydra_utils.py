@@ -8,6 +8,7 @@
 
 import functools
 from collections.abc import Callable
+from enum import Enum
 from typing import Any, Concatenate, cast
 
 try:
@@ -21,11 +22,8 @@ import numpy as np
 import gymnasium as gym
 
 from agxcave.agxenvs import ManagerBasedEnvCfg
-from agxcave.agxenvs.utils.parse_cfg import _resolve_entry_point
 from agxcave.agxenvs.utils.dict import replace_slices_with_strings, replace_strings_with_slices
-
-# Import the Enum class we need to reconstruct
-from agxcave.agxenvs.scene.materials.contact_material_cfg import ParamDirection
+from agxcave.agxenvs.utils.parse_cfg import _resolve_entry_point
 
 
 # Your existing helper functions (convert_numpy_types_minimal, etc.) are fine and remain unchanged.
@@ -72,6 +70,33 @@ def convert_python_types_to_numpy(data, reference_data):
         return np.bool_(data)
     else:
         return data
+
+
+def _rehydrate_enum_values(value: Any, reference: Any) -> Any:
+    """Restore serialized enum values using the registered config as a type guide."""
+    if isinstance(reference, Enum):
+        if isinstance(value, str) and value in type(reference).__members__:
+            return type(reference)[value]
+        if isinstance(value, dict) and "_value_" in value and isinstance(value.get("_name_"), str):
+            return type(reference)[value["_name_"]]
+    if isinstance(value, dict):
+        reference_values = vars(reference) if hasattr(reference, "__dict__") else reference
+        if not isinstance(reference_values, dict):
+            reference_values = {}
+        return {key: _rehydrate_enum_values(item, reference_values.get(key)) for key, item in value.items()}
+    if isinstance(value, list):
+        reference_values = reference if isinstance(reference, (list, tuple)) else ()
+        return [
+            _rehydrate_enum_values(item, reference_values[index] if index < len(reference_values) else None)
+            for index, item in enumerate(value)
+        ]
+    if isinstance(value, tuple):
+        reference_values = reference if isinstance(reference, (list, tuple)) else ()
+        return tuple(
+            _rehydrate_enum_values(item, reference_values[index] if index < len(reference_values) else None)
+            for index, item in enumerate(value)
+        )
+    return value
 
 
 def _store_task_config(task_name: str, cfg_dict: dict):
@@ -121,31 +146,8 @@ def hydra_task_config[**P](
                 hydra_cfg_dict = cast(dict, OmegaConf.to_container(hydra_cfg, resolve=True))
                 hydra_cfg_dict = replace_strings_with_slices(hydra_cfg_dict)
 
-                # ... (your reconstruct_enums_in_config function stays here) ...
-                def reconstruct_enums_in_config(data):
-                    # ... (no changes needed inside this function) ...
-                    if isinstance(data, dict):
-                        return {k: reconstruct_enums_in_config(v) for k, v in data.items()}
-                    elif isinstance(data, (list, tuple)) and len(data) > 0 and isinstance(data[0], (list, tuple)):
-                        return type(data)(reconstruct_enums_in_config(item) for item in data)
-                    elif isinstance(data, (list, tuple)) and len(data) == 2 and isinstance(data[1], dict):
-                        value = data[0]
-                        enum_dict = data[1]
-                        if "_name_" in enum_dict:
-                            enum_name = enum_dict["_name_"]
-                            try:
-                                reconstructed_enum = ParamDirection[enum_name]
-                                # Add a print here to confirm the fix is happening
-                                return (value, reconstructed_enum)
-                            except KeyError:
-                                print(f"Warning: Could not find Enum member '{enum_name}' in ParamDirection.")
-                                return data
-                        else:
-                            return data
-                    else:
-                        return data
-
-                hydra_cfg_dict["env"] = reconstruct_enums_in_config(hydra_cfg_dict["env"])
+                hydra_cfg_dict["env"] = _rehydrate_enum_values(hydra_cfg_dict["env"], env_cfg)
+                hydra_cfg_dict["agent"] = _rehydrate_enum_values(hydra_cfg_dict["agent"], agent_cfg)
 
                 env_cfg.from_dict(hydra_cfg_dict["env"])
                 if isinstance(agent_cfg, dict) or agent_cfg is None:
