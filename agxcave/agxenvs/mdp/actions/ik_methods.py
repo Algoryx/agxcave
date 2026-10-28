@@ -59,8 +59,8 @@ class DifferentialIKMethod[TargetT](BaseIKMethod[TargetT]):
     cfg: DifferentialIKMethodCfg[TargetT]
 
     def solve(self, *, q_current: Sequence[float], target: TargetT) -> list[float] | None:
-        problem = self._objective.prepare(self._chain, q_current, target)
-        if problem.skip_zero_error and not np.any(problem.task_vector):
+        problem = self._objective.build_problem(self._chain, q_current, target)
+        if problem.skip_zero_task and not np.any(problem.task_vector):
             return problem.joint_targets.tolist()
         jacobian = self._chain.compute_jacobian(q_current=problem.q)
         if jacobian is None:

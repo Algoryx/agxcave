@@ -13,6 +13,12 @@ from agxcave.agxenvs.mdp.actions.ik_methods import (
     DifferentialIKMethod,
     PositionIKMethod,
 )
+from agxcave.agxenvs.mdp.actions.ik_methods_cfg import (
+    BaseIKMethodCfg,
+    BoomTipIKMethodCfg,
+    DifferentialIKMethodCfg,
+    PositionIKMethodCfg,
+)
 from agxcave.agxenvs.mdp.actions.ik_objectives import (
     BOOM_TIP_POSITION,
     BOOM_TIP_VELOCITY,
@@ -23,12 +29,6 @@ from agxcave.agxenvs.mdp.actions.ik_objectives import (
     BoomTipPositionTarget,
     BoomTipVelocityTarget,
     IKObjectiveType,
-)
-from agxcave.agxenvs.mdp.actions.ik_methods_cfg import (
-    BaseIKMethodCfg,
-    BoomTipIKMethodCfg,
-    DifferentialIKMethodCfg,
-    PositionIKMethodCfg,
 )
 
 
@@ -409,7 +409,7 @@ def test_ik_method_validates_objective_in_config_and_construction(cfg_type, obje
 
 
 def test_differential_ik_accepts_a_new_typed_objective_without_a_new_constructor():
-    from agxcave.agxenvs.mdp.actions.ik_objectives import IKLinearization, IKObjective
+    from agxcave.agxenvs.mdp.actions.ik_objectives import DifferentialIKProblem, IKObjective
 
     class Chain(KinematicChain):
         def __init__(self):
@@ -419,10 +419,10 @@ def test_differential_ik_accepts_a_new_typed_objective_without_a_new_constructor
             self.calls.append(list(q_current))
             return np.eye(6, 3)
 
-    def prepare(chain: KinematicChain, q, distance: float) -> IKLinearization:
-        return IKLinearization(q, np.array([distance]), np.array(q, dtype=float), np.array([0]))
+    def build_problem(chain: KinematicChain, q, distance: float) -> DifferentialIKProblem:
+        return DifferentialIKProblem(q, np.array([distance]), np.array(q, dtype=float), np.array([0]))
 
-    objective = IKObjective(IKObjectiveType.POSITION, prepare, slice(1))
+    objective = IKObjective(IKObjectiveType.POSITION, build_problem, slice(1))
 
     class CustomMethod(DifferentialIKMethod[float]):
         SUPPORTED_OBJECTIVES = frozenset({IKObjectiveType.POSITION})

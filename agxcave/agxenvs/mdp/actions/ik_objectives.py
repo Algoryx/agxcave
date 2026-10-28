@@ -45,14 +45,19 @@ class BoomTipVelocityTarget:
 
 
 @dataclass(frozen=True)
-class IKLinearization:
-    """One differential solve, including its joint-space starting command."""
+class DifferentialIKProblem:
+    """Inputs for one differential IK solve.
+
+    Defines the joint positions for Jacobian evaluation, the task-space error
+    or requested velocity, the initial joint commands, and which joints the
+    solver may adjust.
+    """
 
     q: Sequence[float]
     task_vector: np.ndarray
     joint_targets: np.ndarray
     joint_indices: np.ndarray
-    skip_zero_error: bool = False
+    skip_zero_task: bool = False
 
 
 @dataclass(frozen=True)
@@ -65,45 +70,51 @@ class IKObjective[TargetT]:
     """
 
     type: IKObjectiveType
-    prepare: Callable[[KinematicChain, Sequence[float], TargetT], IKLinearization]
+    build_problem: Callable[[KinematicChain, Sequence[float], TargetT], DifferentialIKProblem]
     rows: slice
 
 
-def _position(chain: KinematicChain, q: Sequence[float], target: AgxPose) -> IKLinearization:
+def _position(chain: KinematicChain, q: Sequence[float], target: AgxPose) -> DifferentialIKProblem:
     _, current = chain.compute_FK_b(q)
-    return IKLinearization(q, np.array([*(target[1] - current)]), np.array(q, dtype=float), np.arange(len(q)))
+    return DifferentialIKProblem(q, np.array([*(target[1] - current)]), np.array(q, dtype=float), np.arange(len(q)))
 
 
-def _pose(chain: KinematicChain, q: Sequence[float], target: AgxPose) -> IKLinearization:
+def _pose(chain: KinematicChain, q: Sequence[float], target: AgxPose) -> DifferentialIKProblem:
     current = chain.compute_FK_b(q)
     error = angle_axis_error(agx.AffineMatrix4x4(*current), agx.AffineMatrix4x4(*target))
     angular_error = current[0] * agx.Vec3(*error[3:])
     vector = np.array([*error[:3], *angular_error])
-    return IKLinearization(q, vector, np.array(q, dtype=float), np.arange(len(q)))
+    return DifferentialIKProblem(q, vector, np.array(q, dtype=float), np.arange(len(q)))
 
 
-def _linear_velocity(chain: KinematicChain, q: Sequence[float], target: AgxTwist) -> IKLinearization:
-    return IKLinearization(q, np.array([*target[0]]), np.zeros(len(q)), np.arange(len(q)))
+def _linear_velocity(chain: KinematicChain, q: Sequence[float], target: AgxTwist) -> DifferentialIKProblem:
+    return DifferentialIKProblem(q, np.array([*target[0]]), np.zeros(len(q)), np.arange(len(q)))
 
 
-def _twist(chain: KinematicChain, q: Sequence[float], target: AgxTwist) -> IKLinearization:
-    return IKLinearization(q, np.array([*target[0], *target[1]]), np.zeros(len(q)), np.arange(len(q)))
+def _twist(chain: KinematicChain, q: Sequence[float], target: AgxTwist) -> DifferentialIKProblem:
+    return DifferentialIKProblem(q, np.array([*target[0], *target[1]]), np.zeros(len(q)), np.arange(len(q)))
 
 
-def _boom_tip_position(chain: KinematicChain, q: Sequence[float], target: BoomTipPositionTarget) -> IKLinearization:
+def _boom_tip_position(
+    chain: KinematicChain, q: Sequence[float], target: BoomTipPositionTarget
+) -> DifferentialIKProblem:
     joints = np.array(q, dtype=float)
     joints[target.slew_joint_index] = target.slew_position
     solve_q = joints.tolist()
     _, current = chain.compute_FK_b(solve_q)
     indices = np.delete(np.arange(len(q)), target.slew_joint_index)
-    return IKLinearization(solve_q, np.array([*(target.position_b - current)]), joints, indices, skip_zero_error=True)
+    return DifferentialIKProblem(
+        solve_q, np.array([*(target.position_b - current)]), joints, indices, skip_zero_task=True
+    )
 
 
-def _boom_tip_velocity(chain: KinematicChain, q: Sequence[float], target: BoomTipVelocityTarget) -> IKLinearization:
+def _boom_tip_velocity(
+    chain: KinematicChain, q: Sequence[float], target: BoomTipVelocityTarget
+) -> DifferentialIKProblem:
     joints = np.zeros(len(q))
     joints[target.slew_joint_index] = target.slew_velocity
     indices = np.delete(np.arange(len(q)), target.slew_joint_index)
-    return IKLinearization(q, np.array([*target.linear_velocity_b]), joints, indices, skip_zero_error=True)
+    return DifferentialIKProblem(q, np.array([*target.linear_velocity_b]), joints, indices, skip_zero_task=True)
 
 
 POSITION = IKObjective(IKObjectiveType.POSITION, _position, slice(3))
