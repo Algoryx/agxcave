@@ -1,16 +1,18 @@
 import argparse
 import warnings
+from enum import Enum
 from pathlib import Path
 from types import SimpleNamespace
-from typing import cast
+from typing import Any, cast
 
 import numpy as np
 import pytest
 import yaml
 from stable_baselines3.common.vec_env import DummyVecEnv
 
-from agxcave.agxenvs.sim import SimulationCfg
 from agxcave.agxenvs.common import ViewerCfg
+from agxcave.agxenvs.scene.materials.contact_material_cfg import ParamDirection
+from agxcave.agxenvs.sim import SimulationCfg
 from agxcave.agxenvs.ui.command_control_cfg import JoystickCommandControlCfg, KeyboardCommandControlCfg
 from agxcave.agxenvs.ui.teleoperation import ThumbstickAxis
 from agxcave.agxenvs.ui.teleoperation.joystick.triggers import Trigger
@@ -693,6 +695,60 @@ def test_play_loads_environment_config_saved_with_model(tmp_path, capsys):
     assert env_cfg.marker == "saved"
     assert env_cfg.sim.headless
     assert f"Using environment config: {tmp_path / 'env.yaml'}" in capsys.readouterr().out
+
+class _PlaybackMode(Enum):
+    STOPPED = "stopped"
+    RUNNING = "running"
+
+
+class _EnumRestorableEnvCfg:
+    def __init__(self):
+        self.scene = SimpleNamespace(
+            contact_material=SimpleNamespace(
+                parameters=SimpleNamespace(
+                    friction_coefficient=(0.4, ParamDirection.PRIMARY_DIRECTION),
+                    surface_viscosity=(
+                        (1e-6, ParamDirection.PRIMARY_DIRECTION),
+                        (6e-6, ParamDirection.SECONDARY_DIRECTION),
+                    ),
+                    playback_mode=_PlaybackMode.STOPPED,
+                )
+            )
+        )
+        self.parameters: dict[str, Any] | None = None
+
+    def from_dict(self, data: dict[str, Any]) -> None:
+        self.parameters = data["scene"]["contact_material"]["parameters"]
+
+
+def test_play_rehydrates_all_enum_types_in_saved_environment_config(tmp_path):
+    model_path = tmp_path / "final_model.zip"
+    saved_env_cfg = {
+        "scene": {
+            "contact_material": {
+                "parameters": {
+                    "friction_coefficient": [
+                        0.4,
+                        {"_value_": 2, "_name_": "BOTH_PRIMARY_AND_SECONDARY", "_sort_order_": 2},
+                    ],
+                    "surface_viscosity": [[1e-6, "PRIMARY_DIRECTION"], [6e-6, "SECONDARY_DIRECTION"]],
+                    "playback_mode": "RUNNING",
+                }
+            }
+        }
+    }
+    with open(tmp_path / "env.yaml", "w", encoding="utf-8") as handle:
+        yaml.safe_dump(saved_env_cfg, handle)
+    env_cfg = _EnumRestorableEnvCfg()
+
+    _load_play_env_cfg(str(model_path), env_cfg, "agxcave/Task-v0")
+
+    assert env_cfg.parameters is not None
+    assert env_cfg.parameters["friction_coefficient"][1] is ParamDirection.BOTH_PRIMARY_AND_SECONDARY
+    assert env_cfg.parameters["surface_viscosity"][0][1] is ParamDirection.PRIMARY_DIRECTION
+    assert env_cfg.parameters["surface_viscosity"][1][1] is ParamDirection.SECONDARY_DIRECTION
+    assert env_cfg.parameters["playback_mode"] is _PlaybackMode.RUNNING
+
 
 
 def test_play_restores_path_values_in_saved_environment_config(tmp_path):

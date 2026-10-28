@@ -18,7 +18,7 @@ from agxcave.agxenvs.sim.simulation_context import ExitException
 from agxcave.agxenvs.ui.command_control_cfg import JoystickCommandControlCfg, KeyboardCommandControlCfg
 from agxcave.agxenvs.ui.viewer import Viewer
 from agxcave.agxenvs.utils.dict import replace_strings_with_slices
-from agxcave.agxenvs.utils.hydra_utils import hydra_task_config
+from agxcave.agxenvs.utils.hydra_utils import _rehydrate_enum_values, hydra_task_config
 from agxcave.agxenvs.utils.parse_cfg import load_cfg_from_registry
 from agxcave.agxrl.sb3 import expected_vec_normalize_path, normalize_obs_enabled
 from agxcave.agxrl.sb3.wrappers import (
@@ -99,7 +99,7 @@ def _load_play_env_cfg(model_path: str, registered_env_cfg, task: str):
             saved_env_cfg = yaml.safe_load(handle)
         if not isinstance(saved_env_cfg, dict):
             raise ValueError(f"Expected {env_yaml_path} to contain a YAML mapping.")
-        saved_env_cfg = replace_strings_with_slices(saved_env_cfg)
+        saved_env_cfg = _rehydrate_enum_values(replace_strings_with_slices(saved_env_cfg), registered_env_cfg)
         registered_env_cfg.from_dict(_rehydrate_path_values(saved_env_cfg, registered_env_cfg))
         print(f"Using environment config: {env_yaml_path}")
         return registered_env_cfg

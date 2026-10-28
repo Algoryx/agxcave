@@ -13,10 +13,12 @@
   - Breaking change: Rename `Affine.map` and `Affine.inv_map` to `map_position` and `inv_map_position`. Use the new `map_velocity` and `inv_map_velocity` methods for velocity conversion.
   - Fix affine joint velocity conversion.
   - Fix command-device playback overriding the configured `SimulationCfg.render_interval` when `--render-interval` is omitted.
+  - Fix `agxcave play sb3` failing to restore enum values from saved `env.yaml` configurations.
   - Skip local and inherited property getters when constructing or copying configuration classes.
   - Add RigidBodyCfg.enable_collisions to disable collisions on all body geometries while preserving authored flags by default.
   - Add rigid-body and OpenPLX loader visibility settings to suppress body visuals and center-of-mass axes without changing caller-owned loader configuration.
   - Add SimulationCfg.num_threads to configure AGX's process-wide worker thread count, defaulting to 1. Values must be positive integers.
+  - Fix Hydra overrides so serialized enum values are restored to their configured enum types.
   - Add boom-tip position and velocity actions with independent radial, slew, and vertical commands. Slew is commanded directly; translation is solved using the remaining joints, leaving orientation unconstrained.
   - Add the `Forwarder-Grasping-Boom-Tip-Control-v0` task with keyboard and joystick teleoperation and hinge-to-cylinder mappings.
   - Add `constrain_orientation` to task-space position and linear-velocity actions, allowing orientation to remain unconstrained. Defaults preserve previous behavior.
