@@ -6,7 +6,7 @@ from agxcave.agxenvs.assets.KomatsuExcavator.komatsu_excavator import KomatsuExc
 from agxcave.agxenvs.assets import MeshObject
 from agxcave.agxenvs.managers.scene_entity_cfg import SceneEntityCfg
 from agxcave.agxenvs.sensors import IdealIMU
-from agxcave.agxenvs.utils.agx_utils import vec3_to_tensor
+from agxcave.agxenvs.utils.agx_utils import transform_point_to_local, vec3_to_tensor
 
 
 def stone_position_reached(env, object_cfg, threshold: float = 0.5):
@@ -161,7 +161,9 @@ def partially_filled_bucket_termination(
     condition_1 = shovel_fraction > fill_threshold
 
     # II: Close enough
-    bucket_position_c = robot.transform_point_to_local(robot.get_bucket_position(), frame_name="Body.B1_ObserverBase")
+    bucket_position_c = transform_point_to_local(
+        robot.get_bucket_position(), robot.get_observer_frame("Body.B1_ObserverBase")
+    )
     distance_to_base = math.hypot(*bucket_position_c)
     PD = 3  # lite mer än minsta avståndet
     condition_2 = distance_to_base < PD + pullup_zone_width
@@ -290,7 +292,9 @@ def pullup_distance_termination(
     """T7: Pullup distance"""
     robot = cast(KomatsuExcavator, env.scene.assets[robot_cfg.name])
 
-    bucket_position_c = robot.transform_point_to_local(robot.get_bucket_position(), frame_name="Body.B1_ObserverBase")
+    bucket_position_c = transform_point_to_local(
+        robot.get_bucket_position(), robot.get_observer_frame("Body.B1_ObserverBase")
+    )
     distance_to_base = math.hypot(*bucket_position_c)
     PD = 3  # lite mer än minsta avståndet
     too_close_to_base = distance_to_base < PD

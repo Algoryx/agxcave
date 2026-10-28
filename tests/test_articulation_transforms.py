@@ -7,6 +7,7 @@ import pytest
 import torch
 
 from agxcave.agxenvs import ManagerBasedEnv
+from agxcave.agxenvs.utils.agx_utils import transform_point_to_local, transform_vector_to_local
 from agxcave.agxenvs.managers.scene_entity_cfg import SceneEntityCfg
 from agxcave.agxenvs.assets.KomatsuExcavator.komatsu_excavator import KomatsuExcavator
 from agxcave.agxenvs.assets.KomatsuExcavator.komatsu_excavator_cfg import KOMATSU_EXCAVATOR_CFG
@@ -19,6 +20,20 @@ BUCKET_FRAME = "Bucket.G_ObserverBucketEdge"
 
 def _xyz(vector: agx.Vec3) -> tuple[float, float, float]:
     return vector.x(), vector.y(), vector.z()
+
+
+def test_frame_utilities_support_world_fixed_observers():
+    frame = agx.ObserverFrame("world_reference")
+    frame.setLocalTransform(agx.AffineMatrix4x4(agx.Quat(math.pi / 2, agx.Vec3.Z_AXIS()), agx.Vec3(1, 2, 3)))
+    point = agx.Vec3(1, 3, 3)
+    vector = agx.Vec3(0, 1, 0)
+    assert transform_point_to_local(point, frame) == pytest.approx((1, 0, 0), abs=1e-12)
+    assert transform_vector_to_local(vector, frame) == pytest.approx((1, 0, 0), abs=1e-12)
+    assert _xyz(point) == (1, 3, 3)
+    assert _xyz(vector) == (0, 1, 0)
+    frame.setLocalTransform(agx.AffineMatrix4x4())
+    assert transform_point_to_local(point, frame) == pytest.approx((1, 3, 3))
+    assert transform_vector_to_local(vector, frame) == pytest.approx((0, 1, 0))
 
 
 @pytest.fixture
@@ -36,13 +51,15 @@ def robot(sim_ctx):
         excavator.close()
 
 
-def test_articulation_transforms_points_and_vectors_to_selected_frame(robot):
+def test_frame_utilities_transform_points_and_vectors(robot):
     point = agx.Vec3(1, 3, 3)
     vector = agx.Vec3(0, 1, 0)
-    assert isinstance(robot.transform_point_to_local(point, frame_name=CABIN_FRAME), tuple)
-    assert isinstance(robot.transform_vector_to_local(vector, frame_name=CABIN_FRAME), tuple)
-    assert robot.transform_point_to_local(point, frame_name=CABIN_FRAME) == pytest.approx((1, 0, 0), abs=1e-12)
-    assert robot.transform_vector_to_local(vector, frame_name=CABIN_FRAME) == pytest.approx((1, 0, 0), abs=1e-12)
+    assert isinstance(transform_point_to_local(point, robot.get_observer_frame(CABIN_FRAME)), tuple)
+    assert isinstance(transform_vector_to_local(vector, robot.get_observer_frame(CABIN_FRAME)), tuple)
+    assert transform_point_to_local(point, robot.get_observer_frame(CABIN_FRAME)) == pytest.approx((1, 0, 0), abs=1e-12)
+    assert transform_vector_to_local(vector, robot.get_observer_frame(CABIN_FRAME)) == pytest.approx(
+        (1, 0, 0), abs=1e-12
+    )
     assert _xyz(point) == (1, 3, 3)
     assert _xyz(vector) == (0, 1, 0)
 
@@ -51,18 +68,18 @@ def test_articulation_transforms_points_and_vectors_to_selected_frame(robot):
     bucket = robot.get_rigid_body("Bucket")
     bucket.setPosition(agx.Vec3(4, 5, 6))
     bucket.setRotation(agx.Quat())
-    assert robot.transform_point_to_local(point, frame_name=BUCKET_FRAME) == pytest.approx((-3, -2, -3))
-    assert robot.transform_vector_to_local(vector, frame_name=BUCKET_FRAME) == pytest.approx((0, 1, 0))
+    assert transform_point_to_local(point, robot.get_observer_frame(BUCKET_FRAME)) == pytest.approx((-3, -2, -3))
+    assert transform_vector_to_local(vector, robot.get_observer_frame(BUCKET_FRAME)) == pytest.approx((0, 1, 0))
 
 
-def test_articulation_transforms_report_unknown_frame(robot):
+def test_transform_callers_report_unknown_frame(robot):
     with pytest.raises(KeyError, match="missing_frame"):
-        robot.transform_point_to_local(agx.Vec3(), frame_name="missing_frame")
+        transform_point_to_local(agx.Vec3(), robot.get_observer_frame("missing_frame"))
     with pytest.raises(KeyError, match="missing_frame"):
-        robot.transform_vector_to_local(agx.Vec3(), frame_name="missing_frame")
+        transform_vector_to_local(agx.Vec3(), robot.get_observer_frame("missing_frame"))
 
 
-def test_excavator_observations_use_articulation_transforms(robot, monkeypatch):
+def test_excavator_observations_use_frame_utilities(robot, monkeypatch):
     tip_position = agx.Vec3(1, 3, 3)
     tip_velocity = agx.Vec3(0, 1, 0)
     monkeypatch.setattr(robot, "get_tip_position", lambda: tip_position)
