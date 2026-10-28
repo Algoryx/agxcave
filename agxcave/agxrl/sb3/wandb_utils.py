@@ -17,6 +17,7 @@ def setup_wandb_logging(
     config: Dict[str, Any],
     run_name: Optional[str] = None,
     tags: Optional[list] = None,
+    log_dir: str | None = None,
 ):
     """Initialize Weights & Biases logging.
 
@@ -26,6 +27,7 @@ def setup_wandb_logging(
         config: Configuration dictionary to log
         run_name: Optional custom run name
         tags: Optional list of tags for the run
+        log_dir: Training run directory for local W&B files
 
     Returns:
         wandb run object or None if wandb not available
@@ -34,7 +36,9 @@ def setup_wandb_logging(
         import wandb
 
         # Initialize wandb
-        run = wandb.init(project=project_name, name=run_name or experiment_name, config=config, tags=tags, reinit=True)
+        run = wandb.init(
+            project=project_name, name=run_name or experiment_name, config=config, tags=tags, reinit=True, dir=log_dir
+        )
 
         logger.info(f"Initialized wandb logging - Project: {project_name}, Run: {run.name}")
         return run

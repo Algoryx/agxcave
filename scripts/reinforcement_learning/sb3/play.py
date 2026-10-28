@@ -3,7 +3,9 @@
 import argparse
 import os
 import time
+from pathlib import Path
 from typing import cast
+from hydra.utils import to_absolute_path
 import numpy as np
 from stable_baselines3 import PPO
 from stable_baselines3.common.vec_env import VecNormalize, DummyVecEnv
@@ -20,7 +22,12 @@ import agxcave.agxtasks  # noqa: F401 - task registration
 
 def add_play_args(parser):
     parser.add_argument("--task", type=str, required=True, help="Name of the task.")
-    parser.add_argument("--load-run", type=str, required=True, help="Run timestamp (e.g., 2025-09-01_10-31-06)")
+    parser.add_argument(
+        "--load-run",
+        type=str,
+        required=True,
+        help="Run timestamp under agxcave_outputs/sb3/<experiment>, or an explicit run directory.",
+    )
     parser.add_argument(
         "--checkpoint",
         type=str,
@@ -34,14 +41,6 @@ def add_play_args(parser):
     add_realtime_arg(parser)
     add_rcs_arg(parser)
     parser.add_argument("agx_args", nargs=argparse.REMAINDER, help="Additional AGX arguments")
-
-
-def task_name_to_folder(task_name):
-    if "Play" in task_name:  # remove play from task name if it exists
-        task_name = task_name.replace("-Play", "")
-    name = task_name.rsplit("/", 1)[-1].rsplit("-v", 1)[0]
-    name = name.lower().replace("-", "_")
-    return f"{name}_sb3"  # Add sb3 suffix
 
 
 parser = argparse.ArgumentParser(
@@ -58,9 +57,13 @@ def main(env_cfg, agent_cfg):
     env_cfg.sim.headless = False
     cfg = parse_env_cfg(task_name, device="cpu", headless=False)
 
-    # Construct paths from simplified arguments
-    folder_name = task_name_to_folder(task_name)
-    run_dir = os.path.join("logs/sb3", folder_name, args_cli.load_run)
+    folder_name = agent_cfg["experiment_name"]
+    explicit_dir = Path(to_absolute_path(args_cli.load_run))
+    run_dir = (
+        str(explicit_dir)
+        if explicit_dir.is_dir() or Path(args_cli.load_run).is_absolute()
+        else to_absolute_path(os.path.join("agxcave_outputs", "sb3", folder_name, args_cli.load_run))
+    )
 
     # Determine if using final model or checkpoint
     if args_cli.checkpoint is None or args_cli.checkpoint == "final":

@@ -8,6 +8,7 @@ from typing import Any, cast
 import hydra
 import torch
 from hydra.core.hydra_config import HydraConfig
+from hydra.utils import to_absolute_path
 from lerobot.configs import PreTrainedConfig
 from lerobot.configs.default import DatasetConfig, EvalConfig, PeftConfig, WandBConfig
 from lerobot.configs.train import TrainPipelineConfig
@@ -40,10 +41,7 @@ def resolve_lerobot_output_dir(cfg) -> Path | None:
         hydra_output_dir = Path(HydraConfig.get().runtime.output_dir)
     except ValueError:
         return None
-    if hydra_output_dir.name.endswith("hydra"):
-        return hydra_output_dir.parent / "train"
-    else:
-        return hydra_output_dir / "train"
+    return hydra_output_dir / "train"
 
 
 def flatten_to_cli_args(data: dict, prefix: str = "") -> list[str]:
@@ -177,11 +175,11 @@ def make_lerobot_policy_config(cfg, input_features, output_features, device) -> 
     )
 
 
-def make_lerobot_train_pipeline_config(cfg, resume=False) -> tuple[TrainPipelineConfig, Path]:
+def make_lerobot_train_pipeline_config(cfg, resume: bool = False) -> tuple[TrainPipelineConfig, Path]:
     device = torch.device(cfg.device) if cfg.device else torch.device("cuda" if torch.cuda.is_available() else "cpu")
 
     # Resolve dataset path like from the collection: <dataset_root><repo_id>
-    ds_root = Path(cfg.dataset_root) / cfg.dataset_id
+    ds_root = Path(to_absolute_path(str(cfg.dataset_root))) / cfg.dataset_id
 
     metadata = LeRobotDatasetMetadata(repo_id=cfg.dataset_id, root=str(ds_root))
     features = dataset_to_policy_features(metadata.features)
@@ -262,12 +260,17 @@ def main(cfg) -> None:
 
     resume = cfg.get("resume_from")
 
-    train_pipeline_config, output_directory = make_lerobot_train_pipeline_config(cfg, resume)
+    train_pipeline_config, output_directory = make_lerobot_train_pipeline_config(cfg, bool(resume))
 
-    if resume:
-        sys.argv.append(f"--config_path={cfg.resume_from}")
-
-    train(train_pipeline_config)
+    original_argv = sys.argv.copy()
+    try:
+        if resume:
+            resume_path = Path(to_absolute_path(str(cfg.resume_from)))
+            resume_source = str(resume_path) if resume_path.exists() else str(cfg.resume_from)
+            sys.argv.extend([f"--config_path={resume_source}", f"--output_dir={output_directory}"])
+        train(train_pipeline_config)
+    finally:
+        sys.argv = original_argv
     logger.info("Training complete; model saved to %s", output_directory)
 
 

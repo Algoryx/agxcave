@@ -3,11 +3,14 @@ from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
+import hydra
 from lerobot.configs.default import DatasetConfig
 from lerobot.configs.train import TrainPipelineConfig
 from lerobot.optim import AdamWConfig
 from lerobot.transforms import ImageTransformConfig, ImageTransformsConfig
 from omegaconf import OmegaConf
+
+from agxcave.agxrl.lerobot.run_utils import resolve_hydra_config_path, resolve_pretrained_path
 
 
 def load_train_lerobot_module():
@@ -166,7 +169,7 @@ def test_make_lerobot_train_pipeline_config_requires_output_dir(monkeypatch, tmp
         module.make_lerobot_train_pipeline_config(cfg)
 
 
-def test_resolve_lerobot_output_dir_uses_hydra_run_root(monkeypatch, tmp_path):
+def test_resolve_lerobot_output_dir_keeps_runs_named_hydra_isolated(monkeypatch, tmp_path):
     module = load_train_lerobot_module()
     hydra_output_dir = tmp_path / "run" / "hydra"
     monkeypatch.setattr(
@@ -178,7 +181,7 @@ def test_resolve_lerobot_output_dir_uses_hydra_run_root(monkeypatch, tmp_path):
 
     output_dir = module.resolve_lerobot_output_dir(cfg)
 
-    assert output_dir == tmp_path / "run" / "train"
+    assert output_dir == hydra_output_dir / "train"
 
 
 def test_resolve_lerobot_output_dir_returns_none_without_hydra(monkeypatch, tmp_path):
@@ -276,9 +279,175 @@ def test_main_forwards_resume_from_as_lerobot_config_path(monkeypatch, tmp_path)
 
     module.main.__wrapped__(cfg)
 
-    assert captured["builder_resume"] == str(resume_from)
+    assert captured["builder_resume"] is True
     assert captured["train_cfg"] is train_cfg
-    assert captured["argv"] == ["train_lerobot.py", f"--config_path={resume_from}"]
+    assert captured["argv"] == [
+        "train_lerobot.py",
+        f"--config_path={resume_from}",
+        f"--output_dir={tmp_path / 'run' / 'train'}",
+    ]
+    assert module.sys.argv == ["train_lerobot.py"]
+
+
+@pytest.mark.parametrize("recipe", ["act", "diffusion", "gr00t"])
+@pytest.mark.parametrize("chdir", [False, True])
+def test_lerobot_recipe_keeps_hydra_and_checkpoints_in_one_run(monkeypatch, tmp_path, recipe, chdir):
+    module = load_train_lerobot_module()
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setenv("HYDRA_FULL_ERROR", "1")
+    monkeypatch.setattr(module, "LeRobotDatasetMetadata", FakeLeRobotDatasetMetadata)
+    monkeypatch.setattr(
+        module.sys,
+        "argv",
+        ["test", "dataset_id=agx/test", "device=cpu", f"hydra.job.chdir={str(chdir).lower()}"],
+    )
+    config_dir = Path(__file__).resolve().parents[1] / "training_configs" / "lerobot"
+    outputs: list[Path] = []
+
+    @hydra.main(version_base="1.3", config_path=str(config_dir), config_name=recipe)
+    def run(cfg):
+        train_cfg, output_dir = module.make_lerobot_train_pipeline_config(cfg)
+        assert train_cfg.output_dir == output_dir
+        assert train_cfg.dataset.root == str(tmp_path / "datasets" / "agx" / "test")
+        checkpoint = output_dir / "checkpoints" / "010000" / "pretrained_model"
+        checkpoint.mkdir(parents=True)
+        assert resolve_pretrained_path(run_dir=output_dir.parent, checkpoint="010000") == checkpoint
+        assert resolve_hydra_config_path(output_dir.parent)[2].is_file()
+        outputs.append(output_dir)
+
+    run()
+
+    assert len(outputs) == 1
+    output = outputs[0]
+    policy_type = "groot" if recipe == "gr00t" else recipe
+    assert output.parent.parent == tmp_path / "agxcave_outputs" / "lerobot" / policy_type
+    assert output.name == "train"
+    assert not (tmp_path / "outputs").exists()
+    assert Path.cwd() == tmp_path
+
+
+@pytest.mark.parametrize("multirun", [False, True])
+@pytest.mark.parametrize("direct_hydra_override", [False, True])
+def test_lerobot_explicit_output_overrides_and_sweep_jobs(monkeypatch, tmp_path, multirun, direct_hydra_override):
+    module = load_train_lerobot_module()
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setenv("HYDRA_FULL_ERROR", "1")
+    monkeypatch.setattr(module, "LeRobotDatasetMetadata", FakeLeRobotDatasetMetadata)
+    if multirun:
+        key = "hydra.sweep.dir" if direct_hydra_override else "sweep_dir"
+        cli_args = ["-m", "seed=1,2", f"{key}=selected-sweep"]
+    else:
+        key = "hydra.run.dir" if direct_hydra_override else "run_dir"
+        cli_args = [f"{key}=selected"]
+    monkeypatch.setattr(module.sys, "argv", ["test", *cli_args, "dataset_id=agx/test", "device=cpu"])
+    config_dir = Path(__file__).resolve().parents[1] / "training_configs" / "lerobot"
+    outputs: list[Path] = []
+
+    @hydra.main(version_base="1.3", config_path=str(config_dir), config_name="act")
+    def run(cfg):
+        train_cfg, output_dir = module.make_lerobot_train_pipeline_config(cfg)
+        assert train_cfg.output_dir == output_dir
+        outputs.append(output_dir)
+
+    run()
+
+    expected = (
+        [tmp_path / "selected-sweep" / str(index) / "train" for index in range(2)]
+        if multirun
+        else [tmp_path / "selected" / "train"]
+    )
+    assert outputs == expected
+    for output in outputs:
+        assert (output.parent / ".hydra" / "config.yaml").is_file()
+    assert not (tmp_path / "agxcave_outputs").exists()
+
+
+@pytest.mark.parametrize("on_exist", ["error", "overwrite"])
+def test_lerobot_collision_or_overwrite_is_restricted_to_selected_train_directory(monkeypatch, tmp_path, on_exist):
+    module = load_train_lerobot_module()
+    monkeypatch.setattr(module, "LeRobotDatasetMetadata", FakeLeRobotDatasetMetadata)
+    run_dir = tmp_path / "run" / "myhydra"
+    train_dir = run_dir / "train"
+    train_dir.mkdir(parents=True)
+    existing_model = train_dir / "model"
+    existing_model.touch()
+    sibling_model = run_dir.parent / "train" / "model"
+    sibling_model.parent.mkdir()
+    sibling_model.touch()
+    metadata = run_dir / ".hydra" / "config.yaml"
+    metadata.parent.mkdir()
+    metadata.touch()
+    dataset = tmp_path / "datasets" / "keep"
+    dataset.parent.mkdir()
+    dataset.touch()
+    set_hydra_output_dir(monkeypatch, module, run_dir)
+    cfg = OmegaConf.create(
+        {
+            "device": "cpu",
+            "dataset_root": str(dataset.parent),
+            "dataset_id": "agx/test",
+            "policy": {"type": "act", "push_to_hub": False},
+            "on_exist": on_exist,
+        }
+    )
+
+    if on_exist == "error":
+        with pytest.raises(ValueError, match="already exists"):
+            module.make_lerobot_train_pipeline_config(cfg)
+        assert existing_model.exists()
+    else:
+        train_cfg, output_dir = module.make_lerobot_train_pipeline_config(cfg)
+        assert output_dir == train_dir
+        assert train_cfg.output_dir == train_dir
+        assert not train_dir.exists()
+    assert sibling_model.exists()
+    assert metadata.exists()
+    assert dataset.exists()
+
+
+@pytest.mark.parametrize("hub_source", [False, True])
+def test_lerobot_resume_validation_retains_selected_output_directory(monkeypatch, tmp_path, hub_source):
+    module = load_train_lerobot_module()
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setattr(module, "LeRobotDatasetMetadata", FakeLeRobotDatasetMetadata)
+    output_dir = tmp_path / "selected" / "train"
+    set_hydra_output_dir(monkeypatch, module, output_dir.parent)
+    checkpoint = tmp_path / "legacy" / "checkpoints" / "010000"
+    pretrained = checkpoint / "pretrained_model"
+    pretrained.mkdir(parents=True)
+    resume_source = "org/checkpoint-repo" if hub_source else str(pretrained)
+    if hub_source:
+        from lerobot.common import train_utils
+
+        def resolve_hub_checkpoint(source, destination):
+            assert source == resume_source
+            assert destination == output_dir
+            return checkpoint
+
+        monkeypatch.setattr(train_utils, "resolve_resume_checkpoint", resolve_hub_checkpoint)
+    cfg = OmegaConf.create(
+        {
+            "device": "cpu",
+            "dataset_root": str(tmp_path / "datasets"),
+            "dataset_id": "agx/test",
+            "policy": {"type": "act", "push_to_hub": False},
+            "resume_from": resume_source,
+        }
+    )
+    captured: list[TrainPipelineConfig] = []
+
+    def validate_without_training(train_cfg):
+        train_cfg.validate()
+        captured.append(train_cfg)
+
+    monkeypatch.setattr(module, "train", validate_without_training)
+    monkeypatch.setattr(module.sys, "argv", ["test"])
+    module.main.__wrapped__(cfg)
+
+    assert len(captured) == 1
+    assert captured[0].output_dir == output_dir
+    assert captured[0].checkpoint_path == checkpoint
+    assert module.sys.argv == ["test"]
 
 
 def test_make_lerobot_train_pipeline_config_with_present_optional_sections(monkeypatch, tmp_path):

@@ -6,8 +6,8 @@ defaults:
   - _self_
 
 # Save paths for normal training, and hyperparameter sweeping, respectively.
-run_dir: outputs/${policy.type}/${now:%Y-%m-%d_%H-%M-%S}
-sweep_dir: outputs/${policy.type}/sweeps/${now:%Y-%m-%d_%H-%M-%S}
+run_dir: agxcave_outputs/lerobot/${policy.type}/${now:%Y-%m-%d_%H-%M-%S_%f}
+sweep_dir: agxcave_outputs/lerobot/${policy.type}/sweeps/${now:%Y-%m-%d_%H-%M-%S_%f}
 
 on_exist: "error"  # What to do if output_dir already exists. Options: (overwrite, error)
 device: "cuda"

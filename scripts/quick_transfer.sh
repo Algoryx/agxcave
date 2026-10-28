@@ -21,14 +21,14 @@ RUN_NAME="$1"
 CHECKPOINT_STEPS="$2"
 
 # Construct the full remote path
-REMOTE_RUN_PATH="/home/daaboul@fzi.de/workspaces/agxcave/logs/sb3/rock_capturing_easy_sb3/${RUN_NAME}"
+REMOTE_RUN_PATH="/home/daaboul@fzi.de/workspaces/agxcave/agxcave_outputs/sb3/rock_capturing_easy_sb3/${RUN_NAME}"
 
 # Get script directory
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 WORKSPACE_DIR="$(dirname "$SCRIPT_DIR")"
 
 # Create local run directory with same name as cluster
-LOCAL_DIR="$WORKSPACE_DIR/logs/sb3/rock_capturing_easy_sb3/$RUN_NAME"
+LOCAL_DIR="$WORKSPACE_DIR/agxcave_outputs/sb3/rock_capturing_easy_sb3/$RUN_NAME"
 
 echo "Creating local directory: $LOCAL_DIR"
 mkdir -p "$LOCAL_DIR"
@@ -72,6 +72,13 @@ echo "Copying $NORMALIZE_FILE..."
 scp -o ControlPath="$SSH_CONTROL_PATH" "daaboul@fzi.de@fzi-gpu-mgmt-01.fzi.de:${REMOTE_RUN_PATH}/${NORMALIZE_FILE}" "$LOCAL_DIR/" 2>/dev/null || {
     echo "Warning: Could not copy $NORMALIZE_FILE (might not exist)"
 }
+
+# Keep effective training configuration beside the transferred checkpoint.
+for CONFIG_FILE in env.yaml agent.yaml; do
+    scp -o ControlPath="$SSH_CONTROL_PATH" "daaboul@fzi.de@fzi-gpu-mgmt-01.fzi.de:${REMOTE_RUN_PATH}/${CONFIG_FILE}" "$LOCAL_DIR/" 2>/dev/null || {
+        echo "Warning: Could not copy $CONFIG_FILE (might not exist in an older run)"
+    }
+done
 
 # Close SSH master connection
 ssh -o ControlPath="$SSH_CONTROL_PATH" -O exit daaboul@fzi.de@fzi-gpu-mgmt-01.fzi.de 2>/dev/null

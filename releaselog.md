@@ -1,5 +1,6 @@
 # Releases
 0.1.26-SNAPSHOT:
+  - Store new SB3 and LeRobot training runs under `agxcave_outputs/{sb3,lerobot}/`, with Hydra metadata alongside models and training metrics. SB3 resumes write TensorBoard events into the selected new run. Explicit model paths remain supported.
   - Fix episode reset ordering: reset events establish physical state before relaxation and stateful reward/cost initialization; episode counters clear before initial observations. Trenching terrain generation now uses the current curriculum difficulty, and locomotion no longer needs a counter-reset event.
   - Breaking change: Older saved locomotion and trenching runs containing removed reset events require manual migration of the `env.yaml` beside the policy checkpoint before playback. These snapshots are not migrated automatically.
     - Locomotion: Replace the `events` block containing `reset_episode_step_count` with `events: null`.

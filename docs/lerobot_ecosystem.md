@@ -100,8 +100,8 @@ Options:
   evaluated, `0` means rejected, and `1` means accepted.
 - `--policy-task`: task configuration used by the pretrained policy. It
   defaults to `--task` and is used only with `--control policy`.
-- `--load-run`: required for policy collection; the SB3 run timestamp under
-  `logs/sb3/`.
+- `--policy-run-dir`: required for policy collection; the explicit SB3 run
+  directory, such as `agxcave_outputs/sb3/<experiment>/<timestamp>`.
 - `--checkpoint`: SB3 checkpoint step to load; omit it or use `final` for
   `final_model.zip`.
 - `--deterministic-policy`: use deterministic actions from the loaded policy.
@@ -133,7 +133,7 @@ uv run scripts/imitation_learning/collect_dataset.py \
   --task-instruction "solve task" \
   --control policy \
   --policy-task <name-of-task-with-pretrained-policy> \
-  --load-run 0000-00-00_00-00-00 \
+  --policy-run-dir agxcave_outputs/sb3/<experiment>/<timestamp> \
   --headless \
   --num-episodes 30 \
   --num-envs 4 \
@@ -264,8 +264,8 @@ defaults:
   - override hydra/job_logging: disabled  # Suppress the creation of an (empty) log file
   - _self_
 
-run_dir: outputs/${policy.type}/${now:%Y-%m-%d_%H-%M-%S}
-sweep_dir: outputs/${policy.type}/sweeps/${now:%Y-%m-%d_%H-%M-%S}
+run_dir: agxcave_outputs/lerobot/${policy.type}/${now:%Y-%m-%d_%H-%M-%S_%f}
+sweep_dir: agxcave_outputs/lerobot/${policy.type}/sweeps/${now:%Y-%m-%d_%H-%M-%S_%f}
 
 dataset_root: datasets
 dataset_id: ???
@@ -290,7 +290,7 @@ This is roughly equivalent to:
 lerobot-train \
 --policy.type=groot \
 --policy.push_to_hub=false \
---output_dir='outputs/<policy_type>/<yyyy-mm-dd_HH-MM-SS>/train' \
+--output_dir='agxcave_outputs/lerobot/<policy_type>/<timestamp>/train' \
 --dataset.repo_id=agx/my_dataset \
 --dataset.root=datasets/agx/my_dataset \
 --steps=20000 \
@@ -302,6 +302,25 @@ Hydra's runtime output directory; it does not read an `output_dir` setting.
 
 
 ### Output paths
+
+The bundled recipes save new runs below
+`agxcave_outputs/lerobot/<policy.type>/<timestamp>/`, relative to the command's
+launch directory. Hydra stores configuration in `<run_dir>/.hydra/`; LeRobot
+stores checkpoints and training state under `<run_dir>/train/checkpoints/`.
+The nested `pretrained_model/` directory contains the loadable policy; keep
+the surrounding checkpoint training state if you need to resume training.
+LeRobot's local W&B files also live under `train/`.
+
+Set `run_dir=/path/to/run` or `hydra.run.dir=/path/to/run` to choose a single-run
+destination. For sweeps, set `sweep_dir` or `hydra.sweep.dir`; the default is
+`agxcave_outputs/lerobot/<policy.type>/sweeps/<timestamp>/<job-number>/`.
+Each sweep job has its own `.hydra/` and `train/` directories. Paths resolve
+from the original launch directory even with `hydra.job.chdir=true`.
+
+The Hydra runtime output directory is always the run root, including when
+its name ends in `hydra`. `on_exist: error` protects existing training output;
+`on_exist: overwrite` removes only that run's `train/` child, retaining Hydra
+metadata. Existing explicit run and pretrained-model paths remain usable.
 
 To ensure that hydra and training outputs gets saved together, we recommend having these lines in your config-files:
 ```yaml
@@ -409,7 +428,7 @@ uv run scripts/imitation_learning/train_lerobot.py \
   +resume_from=<run_dir>/train/checkpoints/last/pretrained_model/train_config.json
 ```
 In this example, `--config-path` and `--config-name` points to the config file saved in the original `run_dir`. This ensures that settings are identical to the original run.
-> **Note**: `resume_from` replaces and combines LeRobot's `--config_path` and `resume=true`. Resuming reuses the existing `<run_dir>/train` directory and ignores `on_exist` so that the checkpoint is preserved.
+> **Note**: `resume_from` replaces and combines LeRobot's `--config_path` and `resume=true`. The selected Hydra run determines the destination, including when resuming from a Hub checkpoint. To continue writing into the original run, explicitly set `run_dir=<original-run-dir>`; a timestamp-based recipe otherwise selects a new run. Resume ignores `on_exist` and never deletes the existing training output.
 ## Inference
 
 The unified play command requires the full path to a LeRobot `pretrained_model`
@@ -492,8 +511,8 @@ Use `--multirun` to launch a Hydra sweep. This is useful for comparing different
 where `<sweep_dir>` is set in the hydra config, for example with:
 ```yaml
 # Save paths for normal training, and hyperparameter sweeping, respectively.
-run_dir: outputs/${policy.type}/${now:%Y-%m-%d_%H-%M-%S}
-sweep_dir: outputs/${policy.type}/sweeps/${now:%Y-%m-%d_%H-%M-%S}
+run_dir: agxcave_outputs/lerobot/${policy.type}/${now:%Y-%m-%d_%H-%M-%S_%f}
+sweep_dir: agxcave_outputs/lerobot/${policy.type}/sweeps/${now:%Y-%m-%d_%H-%M-%S_%f}
 ```
 The following command launches four sequential jobs using each combination of specified overrides:
 ```bash

@@ -1,0 +1,125 @@
+# Align SB3 and LeRobot training artifact paths
+
+## Goal
+
+Keep new SB3 and LeRobot training runs under one dedicated training-output
+root, with each run's models, configuration, Hydra metadata, and training
+metrics together. General tool and inference logs remain under logs/.
+
+Status: layout approved by the user on 28 October 2026; implementation and
+regression tests written. Scoped Ruff and whitespace checks pass. The user's
+first pytest run found 23 failures. After reproducing and fixing the Hydra
+fixture and argument-order issues, the original 174-test selection passes.
+Pyright comparison completed with user authorization: main and this branch
+both report 16 errors and no warnings, with no introduced or resolved diagnostics.
+Starting main revision: 1441555c. No commits, pushes, merges, or training runs.
+
+## Implementation Steps
+
+1. Agreed default root and override contract:
+   agxcave_outputs/sb3/<experiment>/<run> and
+   agxcave_outputs/lerobot/<policy>/<run>. Relative defaults are based on
+   the command's original working directory; absolute destinations are supported.
+2. Configure training-specific Hydra run/sweep defaults before Hydra starts.
+   Use Hydra's resolved runtime output directory for the training run instead
+   of creating another timestamped SB3 directory inside the callback. Keep
+   generic Hydra behavior for playback, data tools, and other frameworks scoped
+   separately. Implemented as an SB3-specific hydra/output config group,
+   selected only by SB3 training entry points before composition; the shared
+   hydra_task_config decorator is unchanged.
+3. Preserve standard hydra.run.dir, hydra.sweep.dir, and hydra.sweep.subdir
+   overrides, and LeRobot's existing run_dir/sweep_dir recipe settings. Avoid
+   introducing a competing CLI path mechanism unless a concrete need emerges.
+4. Send SB3 checkpoints, final model, env.yaml, agent.yaml, normalization state,
+   video/evaluation artifacts, and TensorBoard to the selected run directory.
+   Explicitly redirect TensorBoard for resumed policies. Preserve saved
+   effective configuration and portable agxcave:// asset paths.
+5. Update LeRobot recipe defaults while retaining run/.hydra and
+   run/train/checkpoints/<checkpoint>/pretrained_model. Installed LeRobot
+   0.6.1 retains the supplied output directory for local resume but can choose
+   a separate destination for Hub resume without --output_dir. The wrapper
+   now supplies that argument together with --config_path and restores argv
+   after the call. Overwrite stays restricted to the selected train directory.
+6. Update affected standalone SB3 training/play consumers and genuine path
+   assumptions in documentation, templates, cluster helpers, and gitignore.
+   Local SB3 W&B files now use the selected run; LeRobot already places them
+   under its training output. Preserve explicit legacy model paths.
+7. Add focused regression tests and a next-unreleased releaselog entry.
+
+## Verification
+
+- Passed: scoped Ruff check and format checks on all 13 changed Python files;
+  git diff --check. Recheck after any subsequent changes.
+- Passed after the user's authorization to reproduce failures: 40 tests in
+  test_training_artifact_paths.py, test_lerobot_train_config.py, and
+  test_hydra_utils.py; then the original 174-test selection, covering training
+  configuration, normalization resume, Hydra, SB3/LeRobot playback, and async
+  CLI behavior (174 passed in 30.53 seconds). AGX 2.42.3.0 was sourced and the
+  issue worktree's own Python 3.12.10 environment was used.
+- Logs: local_only/artifact-paths-pytest.txt contains the reproduced failures;
+  local_only/artifact-paths-pytest-fixed.txt contains the 40-test verification;
+  local_only/artifact-paths-pytest-full.txt contains the 174-test verification.
+- The first sandboxed reproduction could not access pytest's temporary/cache
+  directories; subsequent runs used approved escalation. The successful test
+  process exits zero and emits an AGX SWIG EulerAngles leak message at shutdown.
+- Passed Pyright regression comparison: Pyright 1.1.414 on main at 1441555c
+  (434 files) and this branch including the new tests (435 files), using the
+  issue worktree's Python 3.12.10 environment and AGX 2.42.3.0 for both runs.
+  Both report 16 errors, zero warnings, and zero information diagnostics.
+  Comparing relative file paths, severity, rule, and message (ignoring line
+  shifts) finds zero introduced and zero resolved diagnostics.
+- Reports: local_only/pyright-main.json, local_only/pyright-branch.json, and
+  local_only/pyright-comparison.json. Initial sandboxed interpreter probes
+  could not resolve installed dependencies; valid reports came from approved
+  unsandboxed runs. No package installation, GUI probe, simulation, or policy
+  training has been run.
+- Exercise actual Hydra configuration/startup and training plumbing, including
+  defaults, explicit overrides, custom configs, single runs, and multiruns.
+- Verify metadata and model outputs share the same resolved run directory,
+  including with hydra.job.chdir enabled and launches from another directory.
+- Verify fresh/resumed SB3 TensorBoard and checkpoint destinations, adjacent
+  configs/normalization files, and playback of explicit existing checkpoints.
+- Verify LeRobot run/direct-model resolution, saved Hydra config lookup,
+  resume destination, and safe collision/overwrite handling in temporary paths.
+- No long training job is needed to verify path selection. Do not claim a
+  real LeRobot training run without suitable data and an authorized run.
+
+## Decisions
+
+Accepted design and implementation choices:
+
+- Prefer agxcave_outputs/ over outputs/ because the latter already holds
+  unrelated generated files. Separate sb3/ and lerobot/ immediately below it.
+- Preserve framework-specific checkpoint formats and LeRobot's train/ child.
+- Let Hydra select each run directory once, before the trainer executes.
+- Use <experiment>/sweeps/<sweep-id>/<job-number> (policy in place of
+  experiment for LeRobot) for default multiruns.
+- Keep TensorBoard below the SB3 run in tensorboard/.
+- Resume SB3 into a new run by default, reading the source checkpoint and
+  matching normalization state without overwriting the source run.
+- Default timestamps include microseconds. SB3 checks for existing training
+  contents and exclusively creates a .agxcave-training marker to prevent two
+  trainers from sharing the destination. It preserves existing models and
+  effective env.yaml/agent.yaml on rejection. Hydra writes its own metadata
+  before the trainer executes, so reusing a destination can still refresh
+  Hydra's metadata/log files; each invocation should select a new directory.
+- Respect explicit Hydra output-group and metadata-subdirectory overrides.
+- Remove LeRobot's directory-name heuristic: a run named hydra or myhydra
+  now still writes to <that-run>/train, never a sibling run's train directory.
+- Resolve relative checkpoint and dataset paths against the launch directory
+  so Hydra changing cwd does not redirect those inputs.
+- Standalone SB3 scripts retain their existing trainer/configuration semantics
+  while sharing the new output defaults and resume logger destination.
+- Regression fix: task fixtures remove only their own ConfigStore entry;
+  restoring the whole store discards lazily registered Hydra plugin configs.
+  Hydra flags precede positional overrides: append SB3's default output-group
+  selection, and put -m before dataset/policy overrides in LeRobot sweep tests.
+- The historical explicit checkpoint in cluster_experiments/train_continue.sh
+  intentionally remains under logs/sb3; existing artifacts were not moved.
+
+Scope constraints:
+
+- Do not change decision-log.md or the H1 locomotion experiment worktree.
+- Do not migrate/delete existing artifacts or move bundled pretrained models.
+- SafeRL conventions and dataset/cache/export paths are outside this issue.
+- No commits, pushes, merges, or long training without explicit instruction.

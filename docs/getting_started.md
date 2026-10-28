@@ -187,6 +187,39 @@ Common options:
 - `--video-episodes`: Number of episodes to record for each video evaluation.
 - `--wandb-project-name`: Override the default W&B project name `AGXCave`.
 
+### Training artifacts
+
+New SB3 runs are stored in
+`agxcave_outputs/sb3/<agent.experiment_name>/<timestamp>/`, relative to the
+directory where training was launched. Each run contains its checkpoints,
+matching normalization files, effective `env.yaml` and `agent.yaml`, Hydra's
+`.hydra/` metadata, and `tensorboard/` events. Local W&B files and evaluation
+videos also stay inside the run. General application logs remain in `logs/`.
+
+Hydra chooses the run directory once. To select a different destination:
+
+```bash
+agxcave train agxcave/UnitreeH1-Locomotion-v0 --headless \
+  --hydra-override hydra.run.dir=agxcave_outputs/sb3/h1-pilot
+```
+
+Relative destinations are based on the launch directory even with
+`hydra.job.chdir=true`. Absolute paths are supported. Use a new destination for
+each run; SB3 refuses to replace existing training artifacts.
+
+Multiruns default to
+`agxcave_outputs/sb3/<agent.experiment_name>/sweeps/<timestamp>/<job-number>/`.
+Override `hydra.sweep.dir` and `hydra.sweep.subdir` to customize that layout.
+Each job keeps its own metadata and training files together.
+
+`--checkpoint` reads an existing model and its matching normalization state;
+the resumed run writes models and TensorBoard events into its newly selected
+directory. Existing explicit model paths, including paths under `logs/sb3/`
+and bundled `pretrained/` policies, still work. Existing artifacts are not moved.
+
+For LeRobot's corresponding `agxcave_outputs/lerobot/` layout and overrides,
+see [the LeRobot guide](lerobot_ecosystem.md#output-paths).
+
 ### Play a trained policy
 
 Use the `play` subcommand to evaluate or visualize a trained PPO policy:
@@ -194,7 +227,7 @@ Use the `play` subcommand to evaluate or visualize a trained PPO policy:
 ```bash
 agxcave play sb3 \
   agxcave/Rock-Capturing-v0 \
-  logs/sb3/rock_capturing_sb3/2025-09-01_10-31-06/final_model.zip
+  agxcave_outputs/sb3/rock_capturing_sb3/2025-09-01_10-31-06/final_model.zip
 ```
 
 To load an intermediate checkpoint instead of the final model:
@@ -202,7 +235,7 @@ To load an intermediate checkpoint instead of the final model:
 ```bash
 agxcave play sb3 \
   agxcave/Rock-Capturing-v0 \
-  logs/sb3/rock_capturing_sb3/2025-09-01_10-31-06/model_checkpoint_1120000_steps.zip
+  agxcave_outputs/sb3/rock_capturing_sb3/2025-09-01_10-31-06/model_checkpoint_1120000_steps.zip
 ```
 
 Useful options:
@@ -267,7 +300,7 @@ run for playback:
 ```bash
 agxcave play sb3 \
   agxcave/Rock-Capturing-v0 \
-  logs/sb3/rock_capturing_sb3/<run>/final_model.zip \
+  agxcave_outputs/sb3/rock_capturing_sb3/<run>/final_model.zip \
   --hydra-override env.sim.render_interval=4
 ```
 
@@ -291,7 +324,7 @@ Example:
 ```bash
 agxcave play sb3 \
   agxcave/Rock-Capturing-v0 \
-  logs/sb3/rock_capturing_sb3/2025-09-01_10-31-06/final_model.zip \
+  agxcave_outputs/sb3/rock_capturing_sb3/2025-09-01_10-31-06/final_model.zip \
   -- --captureVideo 1
 ```
 
@@ -397,7 +430,7 @@ python scripts/reinforcement_learning/sb3/play.py \
 
 **Required**
 
-- `--load-run`: Run directory path relative to `logs/sb3/` (e.g., `rock_capturing_sb3/2025-09-01_10-31-06`)
+- `--load-run`: Run timestamp under `agxcave_outputs/sb3/<agent.experiment_name>/`, or an explicit run directory (including an existing legacy run).
 - `--checkpoint`: Checkpoint step number (e.g., `1120000`)
 - `--task`: Environment to evaluate (if not specified, uses task from training config)
 
