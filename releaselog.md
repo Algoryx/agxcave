@@ -5,6 +5,7 @@
     - Locomotion: Replace the `events` block containing `reset_episode_step_count` with `events: null`.
     - Trenching: Remove the entire `events.update_terrain_difficulty` entry and set `curriculums.difficulty.func` to `agxcave.agxtasks.excavator.mdp.curriculums:TrenchingDifficultyCurriculum`. Keep the other events and existing curriculum parameters unchanged.
   - Breaking change: `EventManager.reset()` only resets event-term state and logs/clears event metrics. Use `EventManager.apply("reset")` to execute reset events.
+  - Breaking change: Replace the async LeRobot scripts with `agxcave play-async lerobot server` and `agxcave play-async lerobot client`.
   - Fix video capture skipping later episodes in SB3 play and teleoperation by resetting capture timing when simulation time rewinds.
   - Breaking change: Use command line interface `agxcave play lerobot` instead of running `play_lerobot.py`.
   - Add joystick command control for H1 locomotion play, including direct stick/trigger velocity commands, controller lifecycle controls, and orbit-camera control.
@@ -18,6 +19,13 @@
   - Add rigid-body and OpenPLX loader visibility settings to suppress body visuals and center-of-mass axes without changing caller-owned loader configuration.
   - Add SimulationCfg.num_threads to configure AGX's process-wide worker thread count, defaulting to 1. Values must be positive integers.
   - Fix Hydra overrides so serialized enum values are restored to their configured enum types.
+  - Add boom-tip position and velocity actions with independent radial, slew, and vertical commands. Slew is commanded directly; translation is solved using the remaining joints, leaving orientation unconstrained.
+  - Add the `Forwarder-Grasping-Boom-Tip-Control-v0` task with keyboard and joystick teleoperation and hinge-to-cylinder mappings.
+  - Add `constrain_orientation` to task-space position and linear-velocity actions, allowing orientation to remain unconstrained. Defaults preserve previous behavior.
+  - Breaking changes:
+    - Direct IK method construction now requires an explicit `objective`. Built-in actions supply it automatically.
+    - Replace `PositionDifferentialIKMethod` and `VelocityDifferentialIKMethod` with `DifferentialIKMethod`, and their configuration classes with `DifferentialIKMethodCfg`.
+  - Update the forwarder model to expose boom and stick hinges for task-space kinematics, couple the grapple jaws, and increase friction in the passive grapple hinges.
 
 0.1.25 (2026-10-09):
   - Add Locomotion task for Unitree H1, including pretrained policy for play.

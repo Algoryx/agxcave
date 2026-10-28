@@ -467,7 +467,7 @@ which also records a video `agx_mov.mp4` in the current working directory, since
 You may notice that the simulation slows down significantly.
 This is expected because Diffusion Policies require multiple denoising steps per action, making synchronous inference slower than real time.
 
-To alleviate this, LeRobot supports asynchronous inference, see https://huggingface.co/docs/lerobot/en/async, but AGXCave does not yet implement this mode.
+To alleviate this, AGXCave supports LeRobot asynchronous inference with a separate policy server and simulation client. See [Run Asynchronous Inference](lerobot_ecosystem.md#run-asynchronous-inference) for setup and checkpoint playback options.
 
 #### How many demonstrations do I need?
 There is no single answer because it depends on the quality of the demonstrations, task difficulty, domain randomization, etc.

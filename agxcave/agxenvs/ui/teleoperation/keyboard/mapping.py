@@ -6,7 +6,13 @@ from typing import TYPE_CHECKING, Sequence, override
 import numpy as np
 from agxPythonModules.utils.callbacks import KeyboardCallback
 
-from ..mapping import PoseActionMapping, PositionActionMapping, ScalarActionMapping, ScaleModifierMapping
+from ..mapping import (
+    CylindricalActionMapping,
+    PoseActionMapping,
+    PositionActionMapping,
+    ScalarActionMapping,
+    ScaleModifierMapping,
+)
 from .control import KeyboardMappingContext
 
 if TYPE_CHECKING:
@@ -83,6 +89,10 @@ class KeyboardScalarActionMapping(ScalarActionMapping):
 
 class KeyboardPositionActionMapping(PositionActionMapping):
     """Class for mapping three pairs of keys to a position action."""
+
+
+class KeyboardCylindricalActionMapping(CylindricalActionMapping):
+    """Map three key pairs to a cylindrical position or velocity action."""
 
 
 class KeyboardPoseActionMapping(PoseActionMapping):

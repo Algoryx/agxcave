@@ -4,7 +4,8 @@ from types import SimpleNamespace
 
 import pytest
 
-from agxcave.cli import train_cli
+from agxcave.cli import train_impl
+from agxcave.cli.train_cli import configure_parser
 
 
 class _StopAfterResolvedConfigSaved(RuntimeError):
@@ -29,10 +30,10 @@ def test_device_uses_config_unless_overridden(monkeypatch, cli_args, configured_
     def capture_resolved_config(_log_dir, _env_cfg, resolved_agent_cfg):
         raise _StopAfterResolvedConfigSaved(resolved_agent_cfg)
 
-    monkeypatch.setattr(train_cli, "setup_logging_directory", lambda _name: "logs/device-test")
-    monkeypatch.setattr(train_cli, "_save_resolved_configs", capture_resolved_config)
+    monkeypatch.setattr(train_impl, "setup_logging_directory", lambda _name: "logs/device-test")
+    monkeypatch.setattr(train_impl, "_save_resolved_configs", capture_resolved_config)
 
-    args_cli = train_cli.configure_parser().parse_args(["Task-v0", *cli_args])
+    args_cli = configure_parser().parse_args(["Task-v0", *cli_args])
     env_cfg = SimpleNamespace(sim=SimpleNamespace(headless=False, render_interval=None))
     agent_cfg = {
         "seed": 1,
@@ -43,6 +44,6 @@ def test_device_uses_config_unless_overridden(monkeypatch, cli_args, configured_
     }
 
     with pytest.raises(_StopAfterResolvedConfigSaved) as captured:
-        train_cli._run_sb3_training(env_cfg, agent_cfg, args_cli)
+        train_impl._run_sb3_training(env_cfg, agent_cfg, args_cli)
 
     assert captured.value.agent_cfg["device"] == expected_device

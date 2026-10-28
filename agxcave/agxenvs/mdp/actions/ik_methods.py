@@ -1,12 +1,13 @@
 from __future__ import annotations
 
 from abc import ABC, abstractmethod
-from typing import TYPE_CHECKING, Literal, Sequence, assert_never
+from typing import TYPE_CHECKING, ClassVar, Literal, Sequence, assert_never
 
-import agx
 import numpy as np
 
-from agxcave.agxenvs.utils.agx_math import AgxPose, AgxTwist, angle_axis_error
+from agxcave.agxenvs.utils.agx_math import AgxPose
+
+from .ik_objectives import IKObjective, IKObjectiveType
 
 if TYPE_CHECKING:
     from agxcave.agxenvs.assets.kinematic_chain import KinematicChain
@@ -18,117 +19,69 @@ type JacobianInverseMethod = Literal["pseudoinverse", "damped_least_squares"]
 
 
 class BaseIKMethod[TargetT](ABC):
-    """Common interface for methods that convert task-space targets to joint-space targets."""
+    """Common typed joint-target computation contract; construction is shared by all IK methods."""
 
-    def __init__(self, cfg: BaseIKMethodCfg, chain: KinematicChain) -> None:
-        self._chain = chain
+    SUPPORTED_OBJECTIVES: ClassVar[frozenset[IKObjectiveType]]
+    cfg: BaseIKMethodCfg[TargetT]
+
+    def __init__(self, cfg: BaseIKMethodCfg[TargetT], chain: KinematicChain, objective: IKObjective[TargetT]) -> None:
+        self.validate_objective(objective.type)
         self.cfg = cfg
+        self._chain = chain
+        self._objective = objective
+
+    @classmethod
+    def validate_objective(cls, objective_type: IKObjectiveType) -> None:
+        if objective_type not in cls.SUPPORTED_OBJECTIVES:
+            raise ValueError(f"{cls.__name__} does not support IK objective {objective_type.name!r}.")
 
     @abstractmethod
-    def compute_joint_targets(
-        self,
-        *,
-        q_current: Sequence[float],
-        target: TargetT,
-    ) -> list[float] | None:
-        """Compute joint-space targets for the given task-space target.
-
-        Args:
-            q_current: Current joint positions.
-            target: Task-space target interpreted by the concrete IK method.
-
-        Returns:
-            Joint-space targets, or ``None`` if they could not be computed.
-        """
+    def compute_joint_targets(self, *, q_current: Sequence[float], target: TargetT) -> list[float] | None:
+        """Return joint commands in chain units, or None when the solve fails."""
         raise NotImplementedError
 
 
 class PositionIKMethod(BaseIKMethod[AgxPose]):
-    """Map target end-effector poses to joint positions with AGX's Orocos-based IK solver.
+    """Solve full poses using AGX's Orocos IK solver."""
 
-    Target poses are expressed in the chain base frame.
-    """
+    SUPPORTED_OBJECTIVES = frozenset({IKObjectiveType.POSE})
 
-    def compute_joint_targets(
-        self,
-        *,
-        q_current: Sequence[float],
-        target: AgxPose,
-    ) -> list[float] | None:
-        angles = self._chain.compute_IK_b(q_current=q_current, target_pose=target)
-        return angles
+    def compute_joint_targets(self, *, q_current: Sequence[float], target: AgxPose) -> list[float] | None:
+        return self._chain.compute_IK_b(q_current=q_current, target_pose=target)
 
 
-class PositionDifferentialIKMethod(BaseIKMethod[AgxPose]):
-    """Map target end-effector poses to joint positions using differential inverse kinematics.
+class DifferentialIKMethod[TargetT](BaseIKMethod[TargetT]):
+    """Invert the objective's linearization without inspecting its target type."""
 
-    Target poses are expressed in the chain base frame.
-    """
+    SUPPORTED_OBJECTIVES = frozenset(
+        {IKObjectiveType.POSITION, IKObjectiveType.POSE, IKObjectiveType.LINEAR_VELOCITY, IKObjectiveType.TWIST}
+    )
+    cfg: DifferentialIKMethodCfg[TargetT]
 
-    cfg: DifferentialIKMethodCfg
-
-    def compute_joint_targets(
-        self,
-        *,
-        q_current: Sequence[float],
-        target: AgxPose,
-    ) -> list[float] | None:
-        current_pose = self._chain.compute_FK_b(q_current)
-
-        current_matrix = agx.AffineMatrix4x4(*current_pose)
-        target_matrix = agx.AffineMatrix4x4(*target)
-        pose_error = angle_axis_error(current_matrix, target_matrix)
-        angular_error_base_frame = np.asarray(current_pose[0] * agx.Vec3(*pose_error[3:]))
-        delta_x = np.hstack((pose_error[:3], angular_error_base_frame))
-
-        jacobian = self._chain.compute_jacobian(q_current=q_current)
+    def compute_joint_targets(self, *, q_current: Sequence[float], target: TargetT) -> list[float] | None:
+        problem = self._objective.build_problem(self._chain, q_current, target)
+        if problem.skip_zero_task and not np.any(problem.task_vector):
+            return problem.joint_targets.tolist()
+        jacobian = self._chain.compute_jacobian(q_current=problem.q)
         if jacobian is None:
             return None
-
-        inverse_jacobian = _compute_inverse_jacobian(jacobian, self.cfg.solver, self.cfg.damping_coefficient)
-
-        delta_q = inverse_jacobian @ delta_x
-        q_target = q_current + delta_q
-        return list(q_target.squeeze())
+        jacobian = jacobian[self._objective.rows][:, problem.joint_indices]
+        inverse = _compute_inverse_jacobian(jacobian, self.cfg.solver, self.cfg.damping_coefficient)
+        problem.joint_targets[problem.joint_indices] += inverse @ problem.task_vector
+        return problem.joint_targets.tolist()
 
 
-class VelocityDifferentialIKMethod(BaseIKMethod[AgxTwist]):
-    """Map target end-effector twists to joint velocities using differential inverse kinematics.
+class BoomTipIKMethod[TargetT](DifferentialIKMethod[TargetT]):
+    """Differential IK for objectives that prescribe slew and solve the other joints."""
 
-    Target twists are expressed in the chain base frame.
-    """
-
-    cfg: DifferentialIKMethodCfg
-
-    def compute_joint_targets(
-        self,
-        *,
-        q_current: Sequence[float],
-        target: AgxTwist,
-    ) -> list[float] | None:
-        target_linear_velocity, target_angular_velocity = target
-        target_twist = np.array([*target_linear_velocity, *target_angular_velocity], dtype=float)
-
-        jacobian = self._chain.compute_jacobian(q_current=q_current)
-        if jacobian is None:
-            return None
-
-        inverse_jacobian = _compute_inverse_jacobian(jacobian, self.cfg.solver, self.cfg.damping_coefficient)
-
-        q_dot_target = inverse_jacobian @ target_twist
-        return q_dot_target.tolist()
+    SUPPORTED_OBJECTIVES = frozenset({IKObjectiveType.BOOM_TIP_POSITION, IKObjectiveType.BOOM_TIP_VELOCITY})
 
 
-def _compute_inverse_jacobian(
-    jacobian: np.ndarray,
-    solver: JacobianInverseMethod,
-    damping: float,
-) -> np.ndarray:
-    """Compute the Jacobian inverse using the selected method."""
+def _compute_inverse_jacobian(jacobian: np.ndarray, solver: JacobianInverseMethod, damping: float) -> np.ndarray:
+    """Compute the Jacobian inverse using the selected numerical method."""
     if solver == "pseudoinverse":
         return np.linalg.pinv(jacobian)
     elif solver == "damped_least_squares":
-        system = jacobian @ jacobian.T + damping**2 * np.eye(6)
+        system = jacobian @ jacobian.T + damping**2 * np.eye(jacobian.shape[0])
         return np.linalg.solve(system, jacobian).T
-
     assert_never(solver)

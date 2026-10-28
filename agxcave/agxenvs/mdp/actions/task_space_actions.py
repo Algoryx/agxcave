@@ -11,11 +11,13 @@ from agxcave.agxenvs.assets import Articulation
 from agxcave.agxenvs.managers.action_manager import ActionAcceptance, ActionTerm
 from agxcave.agxenvs.utils import agx_math
 
+from .ik_methods import BaseIKMethod
+from .ik_objectives import LINEAR_VELOCITY, POSE, POSITION, TWIST, IKObjective
+
 if TYPE_CHECKING:
     from agxcave.agxenvs import ManagerBasedEnv
 
     from . import actions_cfg
-    from .ik_methods import BaseIKMethod
 
 logger = logging.getLogger(__name__)
 
@@ -26,18 +28,19 @@ class TaskSpaceAction[TargetT](ActionTerm):
     ACTION_DIM: ClassVar[int]
     """Number of input action components, defined by each concrete action class."""
 
-    cfg: actions_cfg.TaskSpaceActionCfg
+    cfg: actions_cfg.TaskSpaceActionCfg[TargetT]
     """The configuration of the action term."""
     _asset: Articulation
     """The articulation asset on which the action term is applied."""
     _scale: torch.Tensor
     """The scaling factor applied to the input action."""
+    IK_OBJECTIVE: IKObjective[TargetT]
+    """Typed target semantics, independent of the configured numerical method."""
     _ik_method: BaseIKMethod[TargetT]
-    """IK method consuming the same target type as this action."""
     _target: TargetT
     """Resolved command, initialized from initial_target and updated by each concrete action."""
 
-    def __init__(self, cfg: actions_cfg.TaskSpaceActionCfg, env: ManagerBasedEnv) -> None:
+    def __init__(self, cfg: actions_cfg.TaskSpaceActionCfg[TargetT], env: ManagerBasedEnv) -> None:
         super().__init__(cfg, env)
 
         asset_joints = self._asset.joint_interface.joints
@@ -47,8 +50,9 @@ class TaskSpaceAction[TargetT](ActionTerm):
         self._joints = {jname: asset_joints[jname] for jname in self._joint_names}
         self._num_joints = len(self._joints)
         self._use_relative_targets = self.cfg.use_relative_targets
-        self._ik_method = self.cfg.method.class_type(self.cfg.method, self._chain)
+        self._ik_method = cfg.method.class_type(cfg.method, self._chain, self.ik_objective)
 
+        self._initialize_action()
         self._target = self.initial_target
 
         # create tensors for raw and processed actions
@@ -56,12 +60,17 @@ class TaskSpaceAction[TargetT](ActionTerm):
         self._processed_actions = torch.zeros_like(self.raw_actions)
         self._action_was_accepted = ActionAcceptance.NOT_EVALUATED
 
-        if isinstance(cfg.scale, (float, int)):
-            self._scale = torch.full((self.action_dim,), float(cfg.scale), device=self.device)
-        else:
-            if len(cfg.scale) != self.action_dim:
-                raise ValueError(f"Task-space scale must have length {self.action_dim}, got {len(cfg.scale)}.")
-            self._scale = torch.tensor(cfg.scale, device=self.device)
+        scale = torch.as_tensor(cfg.scale, dtype=torch.float32, device=self.device)
+        if scale.ndim != 0 and scale.shape != (self.action_dim,):
+            raise ValueError(f"Task-space scale must have length {self.action_dim}, got {scale.numel()}.")
+        self._scale = scale.expand(self.action_dim).clone()
+
+    @property
+    def ik_objective(self) -> IKObjective[TargetT]:
+        return self.IK_OBJECTIVE
+
+    def _initialize_action(self) -> None:
+        """Initialize action-specific state after resolving the chain and joints."""
 
     @property
     @abstractmethod
@@ -91,6 +100,8 @@ class TaskSpaceAction[TargetT](ActionTerm):
 
     def reset(self) -> None:
         self._action_was_accepted = ActionAcceptance.NOT_EVALUATED
+        self._raw_actions.zero_()
+        self._processed_actions.zero_()
         self._target = self.initial_target
 
     def process_actions(self, actions: torch.Tensor) -> None:
@@ -147,16 +158,26 @@ class TaskSpacePositionAction(TaskSpaceAction[agx_math.AgxPose]):
     """Command end-effector position in the chain base frame.
 
     Relative commands add a delta to the position measured when processed.
-    Both modes hold the orientation measured at that time through the inner
-    physics steps.
+    When constrain_orientation is True, both modes hold orientation measured
+    at that time through the inner physics steps. Otherwise rotation is free.
     """
 
     cfg: actions_cfg.TaskSpacePositionActionCfg
     ACTION_DIM = 3
+    IK_OBJECTIVE = POSE
+
+    @classmethod
+    def select_ik_objective(cls, constrain_orientation: bool) -> IKObjective[agx_math.AgxPose]:
+        return cls.IK_OBJECTIVE if constrain_orientation else POSITION
+
+    @property
+    def ik_objective(self) -> IKObjective[agx_math.AgxPose]:
+        return self.select_ik_objective(self.cfg.constrain_orientation)
 
     @property
     def initial_target(self) -> agx_math.AgxPose:
-        return self._chain.compute_FK_b(q=self._get_current_q())
+        rotation, position = self._chain.compute_FK_b(q=self._get_current_q())
+        return agx.Quat(*rotation), agx.Vec3(position)
 
     def process_actions(self, actions: torch.Tensor) -> None:
         super().process_actions(actions)
@@ -185,6 +206,7 @@ class TaskSpacePoseAction(TaskSpaceAction[agx_math.AgxPose]):
 
     cfg: actions_cfg.TaskSpacePoseActionCfg
     ACTION_DIM = 6
+    IK_OBJECTIVE = POSE
 
     @property
     def initial_target(self) -> agx_math.AgxPose:
@@ -208,10 +230,23 @@ class TaskSpacePoseAction(TaskSpaceAction[agx_math.AgxPose]):
 
 
 class TaskSpaceLinearVelocityAction(TaskSpaceAction[agx_math.AgxTwist]):
-    """Command end-effector linear velocity [vx, vy, vz]."""
+    """Command base-frame linear velocity [vx, vy, vz].
+
+    constrain_orientation adds a zero angular velocity objective, without
+    correcting orientation drift. Otherwise rotation is unconstrained.
+    """
 
     cfg: actions_cfg.TaskSpaceLinearVelocityActionCfg
     ACTION_DIM = 3
+    IK_OBJECTIVE = LINEAR_VELOCITY
+
+    @classmethod
+    def select_ik_objective(cls, constrain_orientation: bool) -> IKObjective[agx_math.AgxTwist]:
+        return TWIST if constrain_orientation else cls.IK_OBJECTIVE
+
+    @property
+    def ik_objective(self) -> IKObjective[agx_math.AgxTwist]:
+        return self.select_ik_objective(self.cfg.constrain_orientation)
 
     @property
     def initial_target(self) -> agx_math.AgxTwist:
@@ -240,6 +275,7 @@ class TaskSpaceTwistAction(TaskSpaceAction[agx_math.AgxTwist]):
 
     cfg: actions_cfg.TaskSpaceTwistActionCfg
     ACTION_DIM = 6
+    IK_OBJECTIVE = TWIST
 
     @property
     def initial_target(self) -> agx_math.AgxTwist:
