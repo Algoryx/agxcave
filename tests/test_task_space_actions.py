@@ -1021,7 +1021,10 @@ def test_orientation_flag_selects_fixed_objective_with_coupled_jacobian(
     )
     # Overrides made after config construction must also select the right method.
     cfg.constrain_orientation = constrain_orientation
-    action = cast(TaskSpacePositionAction | TaskSpaceLinearVelocityAction, cfg.class_type(cfg, panda_action_env))
+    action = cast(
+        TaskSpacePositionAction | TaskSpaceLinearVelocityAction,
+        cast(Any, cfg.class_type)(cfg, panda_action_env),
+    )
     q = [0.0] * action._num_joints
     monkeypatch.setattr(action, "_get_current_q", lambda: q)
     rotation = agx_math.quat_from_angle_axis(agx.Vec3(0.2, -0.1, 0.3))

@@ -41,12 +41,14 @@ def test_agx_application_loader_visual_mapping_contract(tmp_path, map_visuals, a
     )
     ctx = SimulationContext(SimulationCfg(headless=True, render_interval=1), agx_args=None)
     try:
+        root = ctx.root
+        assert root is not None, "Graphics initialization must create a scene root."
         assert not ctx.app.getEnableDebugRenderer()
-        children = ctx.root.getNumChildren()
+        children = root.getNumChildren()
         options = agxOpenPLX.OptParams().withModelName("cube").withMapVisuals(map_visuals)
         result = ctx.app.loadOpenPlxFile(
             str(model),
-            ctx.root if attach_visuals else None,
+            root if attach_visuals else None,
             options,
         )
         assert result.visualsAdded(), (
@@ -58,10 +60,10 @@ def test_agx_application_loader_visual_mapping_contract(tmp_path, map_visuals, a
         assert len(body.getGeometries()) == 2
         ctx.step(render=True)
         assert not ctx.app.getEnableDebugRenderer()
-        nodes = [agxOSG.findGeometryNode(geometry, ctx.root) for geometry in body.getGeometries()]
+        nodes = [agxOSG.findGeometryNode(geometry, root) for geometry in body.getGeometries()]
         assert any(node is not None for node in nodes) == attach_visuals
         if not attach_visuals:
-            assert ctx.root.getNumChildren() == children
+            assert root.getNumChildren() == children
     finally:
         ctx.close()
 
