@@ -1,13 +1,16 @@
 from __future__ import annotations
 
 from typing import TYPE_CHECKING
+
 import torch
+
 from agxcave.agxenvs.assets import Articulation
 from agxcave.agxenvs.managers.action_manager import ActionTerm
 
 if TYPE_CHECKING:
-    from . import actions_cfg
     from agxcave.agxenvs import ManagerBasedEnv
+
+    from . import actions_cfg
 
 
 class JointAction(ActionTerm):
