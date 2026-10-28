@@ -1,5 +1,6 @@
 # Releases
 0.1.26-SNAPSHOT:
+  - Breaking change: Rename `HeightScanner.scan_heights` to `scan_cached_heights` to clarify its cached grid interpolation behavior.
   - Add shared lazy sensor buffering and configurable `update_period` for cameras, contact sensors, height scanners, and lidar. `Sensor.update(dt, force_recompute=True)` refreshes due buffers immediately; camera rendering and lidar acquisition rates remain controlled by their backends.
   - Breaking change: Custom sensors must implement `_update_buffers_impl()` and use `_update_outdated_buffers()` when exposing readings. Standalone sensor users must call `sensor.update(dt)` after advancing physics; manager-based environments do this automatically.
   - Invalidate sensor readings after reset relaxation. Normalize depth camera output to `(H, W)` and fix depth observations to read from scene sensors. Camera observation errors now propagate instead of silently returning a fixed-size black image; cameras still provide correctly sized zero buffers when no image is available.

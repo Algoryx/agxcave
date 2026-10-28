@@ -125,7 +125,7 @@ def test_height_scanner_scans_known_height_field_coordinates(simulation):
     )
 
     points = scanner.grid_points_world(0.0, agx.Vec3())
-    heights = scanner.scan_heights(points)
+    heights = scanner.scan_cached_heights(points)
 
     np.testing.assert_array_equal(
         points,

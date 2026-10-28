@@ -66,7 +66,7 @@ class HeightScanner(Sensor):
         position = self.observer_frame.getPosition()
 
         grid_points = self.grid_points_world(yaw, position)
-        heights = self.scan_heights(grid_points)
+        heights = self.scan_cached_heights(grid_points)
 
         if self.debug_vis:
             self._debug_grid(heights, grid_points)
@@ -82,12 +82,14 @@ class HeightScanner(Sensor):
         R = self._rotmat(yaw)
         return self._grid_points @ R.T + np.array([position.x(), position.y()])
 
-    def scan_heights(self, grid_points: np.ndarray) -> np.ndarray:
+    def scan_cached_heights(self, grid_points: np.ndarray) -> np.ndarray:
         """
-        Interpolate the cached terrain at explicit points, bypassing sample timing.
+        Interpolate cached terrain at world XY points into a grid of cfg.shape.
 
-        Use data for a timed sensor reading. This geometric helper is also used
-        by reset events to query the terrain before the episode starts.
+        Applies the configured relative-height adjustment without refreshing the
+        terrain cache or sensor buffers. Use data for a timed sensor reading, or
+        get_height_from_point for a single world height with lazy buffer updates.
+        Reset events use this helper to query terrain before the episode starts.
         """
 
         heights = self._interpolator(grid_points)
