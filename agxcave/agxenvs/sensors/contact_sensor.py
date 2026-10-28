@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Sequence, cast
+from typing import TYPE_CHECKING, Sequence
 
 import agx
 import agxCollide
@@ -65,7 +65,7 @@ class ContactSensor(Sensor):
     def _net_force_on_body(self, body: agx.RigidBody) -> np.ndarray:
         total_force = np.zeros(3, dtype=np.float32)
         contacts = agxCollide.GeometryContactPtrVector()
-        space = cast(agxCollide.Space, self._sim.getSpace())
+        space = self._sim.getSpace()
         space.getGeometryContacts(contacts, body)
 
         body_name = body.getName()
