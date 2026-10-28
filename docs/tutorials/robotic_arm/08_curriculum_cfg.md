@@ -40,33 +40,36 @@ Add this to `CurriculumCfg`:
 
 Each curriculum is called as `func(env, **params)`. It changes the environment
 inside that call; its return value supplies optional metrics for monitoring.
-Supported results are:
+The return contract is `dict[str, float] | None`: metric names mapped to plain
+floats, such as `{"difficulty": 0.5}`, or `None` when there are no metrics.
 
-- A real number, such as `0.5`.
-- A real PyTorch tensor containing exactly one element, such as
-  `torch.tensor(0.5)` or `torch.tensor([0.5])`.
-- A dictionary (or another mapping) from string metric names to either kind of
-  scalar, such as `{"difficulty": 0.5, "success_rate": torch.tensor(0.9)}`.
-- `None`, when no metric needs to be reported.
+Terms convert tensor or NumPy values themselves before returning. For example,
+if a term calculates a single-element tensor called `success_rate`, it can return:
 
-The manager converts metrics to plain floats during `compute()`, recording their
-values at that time. Later changes to a returned tensor do not change the stored
-metrics. Empty or multi-element tensors, complex values, nested mappings, and
-non-string metric keys raise an error identifying the curriculum or metric.
+```python
+return {"success_rate": float(success_rate.item())}
+```
 
-For a term named `progress`, `reset()` reports a single value under
-`Curriculum/progress`. A dictionary result such as `{"difficulty": 0.5}` is
-reported under `Curriculum/progress/difficulty`. `None` and empty mappings produce
-no logged metrics. Stateful terms still receive their reset callbacks.
+The manager treats `None` as an empty dictionary and copies returned dictionaries
+during `compute()`. Later changes to the returned dictionary do not change the
+stored metrics. The manager does not convert scalar or tensor results.
+
+For a term named `progress`, `reset()` reports `{"difficulty": 0.5}` under
+`Curriculum/progress/difficulty`. `None` and empty dictionaries produce no logged
+metrics. Class-based terms still receive their reset callbacks.
 
 `get_active_iterable_terms()` provides the last computed numbers for display,
-using dictionary insertion order for named metrics. It omits terms whose result
-is `None` and returns an empty value sequence for empty mappings. Neither display
-nor reset runs the curricula again; reset retains the last computed metrics.
+using dictionary insertion order for named metrics. It omits terms without
+metrics, including before the first compute. Neither display nor reset runs the
+curricula again; reset retains the last computed metrics.
 
 `get_term(name)` retrieves the registered function or instantiated term object,
-not its last returned metrics. Stateful objects are the same instances used by
-compute and reset.
+not its last returned metrics. Class-based objects are the same instances used
+by compute and reset.
+
+The provided `modify_reward_weight` term returns `{"weight": current_weight}`.
+For example, its `action_rate_weight` configuration above logs
+`Curriculum/action_rate_weight/weight`.
 
 ---
 

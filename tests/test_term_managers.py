@@ -1,4 +1,3 @@
-from collections import UserDict
 from types import SimpleNamespace
 from typing import Any, cast
 
@@ -15,9 +14,12 @@ from agxcave.agxenvs.managers.manager_term_cfg import (
     CommandTermCfg,
     CurriculumResult,
     CurriculumTermCfg,
+    RewardTermCfg,
     TerminationTermCfg,
 )
+from agxcave.agxenvs.managers.reward_manager import RewardManager
 from agxcave.agxenvs.managers.termination_manager import TerminationManager
+from agxcave.agxenvs.mdp.curriculums import DifficultyCurriculum, modify_reward_weight
 from agxcave.agxenvs.utils.configclass import ConfigBase, configclass
 
 
@@ -31,8 +33,8 @@ def env() -> Any:
 # ---------------------------------------------------------------------------
 
 
-def _level_curriculum(env: Any, env_ids: Any = None, level: float = 1.0) -> float:
-    return level
+def _level_curriculum(env: Any, level: float = 1.0) -> dict[str, float]:
+    return {"value": level}
 
 
 class _StagedCurriculum(ManagerTermBase):
@@ -44,8 +46,8 @@ class _StagedCurriculum(ManagerTermBase):
     def reset(self) -> None:
         self.reset_count += 1
 
-    def __call__(self, env: Any) -> dict[str, torch.Tensor]:
-        return {"stage": self.stage}
+    def __call__(self, env: Any) -> dict[str, float]:
+        return {"stage": float(self.stage.item())}
 
 
 @configclass
@@ -59,7 +61,7 @@ def test_curriculum_compute_stores_term_states_and_reset_logs_them(env: Any):
 
     manager.compute()
 
-    assert manager.reset() == {"Curriculum/level": 0.5, "Curriculum/staged/stage": 2.0}
+    assert manager.reset() == {"Curriculum/level/value": 0.5, "Curriculum/staged/stage": 2.0}
 
 
 def test_curriculum_reset_resets_class_terms(env: Any):
@@ -79,28 +81,14 @@ def _return_curriculum_result(env: ManagerBasedEnv, result: CurriculumResult) ->
     ("result", "expected_logs", "expected_values"),
     [
         pytest.param(None, {}, None, id="none"),
-        pytest.param(0.5, {"Curriculum/progress": 0.5}, [0.5], id="float"),
-        pytest.param(2, {"Curriculum/progress": 2.0}, [2.0], id="integer"),
-        pytest.param(torch.tensor(0.5), {"Curriculum/progress": 0.5}, [0.5], id="scalar-tensor"),
-        pytest.param(torch.tensor([0.5]), {"Curriculum/progress": 0.5}, [0.5], id="one-element-vector"),
-        pytest.param(torch.tensor([[0.5]]), {"Curriculum/progress": 0.5}, [0.5], id="one-element-matrix"),
-        pytest.param(torch.tensor(2), {"Curriculum/progress": 2.0}, [2.0], id="integer-tensor"),
-        pytest.param(torch.tensor(True), {"Curriculum/progress": 1.0}, [1.0], id="boolean-tensor"),
-        pytest.param({}, {}, [], id="empty-dictionary"),
+        pytest.param({}, {}, None, id="empty-dictionary"),
         pytest.param({"level": 0.5}, {"Curriculum/progress/level": 0.5}, [0.5], id="float-dictionary"),
         pytest.param(
-            {"level": torch.tensor([0.5])},
-            {"Curriculum/progress/level": 0.5},
-            [0.5],
-            id="tensor-dictionary",
-        ),
-        pytest.param(
-            {"level": 0.5, "steps": torch.tensor(2)},
+            {"level": 0.5, "steps": 2.0},
             {"Curriculum/progress/level": 0.5, "Curriculum/progress/steps": 2.0},
             [0.5, 2.0],
-            id="mixed-dictionary-in-insertion-order",
+            id="named-metrics-in-insertion-order",
         ),
-        pytest.param(UserDict({"level": torch.tensor(0.5)}), {"Curriculum/progress/level": 0.5}, [0.5], id="mapping"),
     ],
 )
 def test_curriculum_results_produce_consistent_float_logs_and_display(
@@ -127,45 +115,9 @@ def test_curriculum_results_produce_consistent_float_logs_and_display(
     assert manager.reset() == expected_logs
 
 
-@pytest.mark.parametrize(
-    ("result", "error_type", "message"),
-    [
-        pytest.param(torch.tensor([0.5, 1.0]), ValueError, "'progress'.*exactly one element", id="multiple-elements"),
-        pytest.param(torch.empty(0), ValueError, "'progress'.*exactly one element", id="empty-tensor"),
-        pytest.param(
-            {"level": torch.tensor([0.5, 1.0])},
-            ValueError,
-            "'progress/level'.*exactly one element",
-            id="invalid-named-tensor",
-        ),
-        pytest.param(0.5 + 1j, TypeError, "'progress'.*real number", id="complex-number"),
-        pytest.param(torch.tensor(0.5 + 1j), TypeError, "'progress'.*real", id="complex-tensor"),
-        pytest.param("0.5", TypeError, "'progress'.*real number", id="string"),
-        pytest.param([0.5], TypeError, "'progress'.*real number", id="list"),
-        pytest.param({"level": {"nested": 0.5}}, TypeError, "'progress/level'.*real number", id="nested-dictionary"),
-        pytest.param({"level": None}, TypeError, "'progress/level'.*real number", id="none-inside-dictionary"),
-        pytest.param({1: 0.5}, TypeError, "'progress'.*keys must be strings", id="non-string-key"),
-    ],
-)
-def test_curriculum_rejects_invalid_results_during_compute(
-    env: ManagerBasedEnv, result: object, error_type: type[Exception], message: str
-):
-    # Deliberately bypass the declared return type to verify runtime errors.
-    def invalid_result(env: ManagerBasedEnv) -> CurriculumResult:
-        return cast(CurriculumResult, result)
-
-    manager = CurriculumManager({"progress": CurriculumTermCfg(func=invalid_result)}, env)
-
-    with pytest.raises(error_type, match=message):
-        manager.compute()
-
-    assert manager.get_active_iterable_terms() == []
-    assert manager.reset() == {}
-
-
-def test_curriculum_snapshots_tensors_and_replaces_previous_metrics(env: ManagerBasedEnv):
-    level = torch.tensor(0.5)
-    results: list[CurriculumResult] = [{"level": level}, {"new_level": level}, None]
+def test_curriculum_copies_and_replaces_previous_metrics(env: ManagerBasedEnv):
+    metrics = {"level": 0.5}
+    results: list[CurriculumResult] = [metrics, {"new_level": 1.0}, None]
     result_iterator = iter(results)
 
     def next_result(env: ManagerBasedEnv) -> CurriculumResult:
@@ -174,7 +126,7 @@ def test_curriculum_snapshots_tensors_and_replaces_previous_metrics(env: Manager
     manager = CurriculumManager({"progress": CurriculumTermCfg(func=next_result)}, env)
 
     manager.compute()
-    level.fill_(1.0)
+    metrics["level"] = 1.0
     assert manager.reset() == {"Curriculum/progress/level": 0.5}
     assert manager.get_active_iterable_terms() == [("progress", [0.5])]
 
@@ -185,6 +137,61 @@ def test_curriculum_snapshots_tensors_and_replaces_previous_metrics(env: Manager
     manager.compute()
     assert manager.reset() == {}
     assert manager.get_active_iterable_terms() == []
+
+
+def test_curriculum_term_converts_tensors_before_returning_metrics(env: ManagerBasedEnv):
+    level = torch.tensor(0.5)
+
+    def report_level(env: ManagerBasedEnv) -> dict[str, float]:
+        return {"level": float(level.item())}
+
+    manager = CurriculumManager({"progress": CurriculumTermCfg(func=report_level)}, env)
+
+    manager.compute()
+    level.fill_(1.0)
+    assert manager.reset() == {"Curriculum/progress/level": 0.5}
+
+    manager.compute()
+    logs = manager.reset()
+    assert logs == {"Curriculum/progress/level": 1.0}
+    assert isinstance(logs["Curriculum/progress/level"], float)
+
+
+@pytest.mark.parametrize(("steps", "expected_weight"), [(0, 1.0), (10, 1.0), (11, 0.25)])
+def test_reward_weight_curriculum_returns_named_float_metric(steps: int, expected_weight: float):
+    env = cast(ManagerBasedEnv, SimpleNamespace(device="cpu", total_step_count=steps))
+
+    def reward(env: ManagerBasedEnv) -> torch.Tensor:
+        return torch.tensor(1.0)
+
+    env.reward_manager = RewardManager(SimpleNamespace(score=RewardTermCfg(func=reward, weight=1.0)), env)
+    manager = CurriculumManager(
+        {
+            "weight_schedule": CurriculumTermCfg(
+                func=modify_reward_weight, params={"term_name": "score", "weight": 0.25, "num_steps": 10}
+            )
+        },
+        env,
+    )
+
+    manager.compute()
+
+    assert env.reward_manager.get_term_cfg("score").weight == expected_weight
+    assert manager.reset() == {"Curriculum/weight_schedule/weight": expected_weight}
+    assert manager.get_active_iterable_terms() == [("weight_schedule", [expected_weight])]
+
+
+def test_difficulty_curriculum_returns_plain_float_metric(env: ManagerBasedEnv):
+    env.extras = {}
+    manager = CurriculumManager(
+        {"progress": CurriculumTermCfg(func=DifficultyCurriculum, params={"difficulty": 0.4})}, env
+    )
+
+    manager.compute()
+    logs = manager.reset()
+
+    assert logs == {"Curriculum/progress/difficulty": 0.4}
+    assert isinstance(logs["Curriculum/progress/difficulty"], float)
 
 
 class _NoMetricCurriculum(ManagerTermBase):

@@ -14,52 +14,52 @@ from agxcave.agxenvs.managers.manager_term_cfg import CurriculumTermCfg, RewardT
 from agxcave.agxenvs.managers.reward_manager import RewardManager
 
 
-def _required(env: ManagerBasedEnv, increment: float) -> float:
-    return increment
+def _required(env: ManagerBasedEnv, increment: float) -> dict[str, float]:
+    return {"increment": increment}
 
 
-def _defaulted(env: ManagerBasedEnv, increment: float = 0.25) -> float:
-    return increment
+def _defaulted(env: ManagerBasedEnv, increment: float = 0.25) -> dict[str, float]:
+    return {"increment": increment}
 
 
-def _keyword_only(env: ManagerBasedEnv, *, increment: float) -> float:
-    return increment
+def _keyword_only(env: ManagerBasedEnv, *, increment: float) -> dict[str, float]:
+    return {"increment": increment}
 
 
-def _variadic(env: ManagerBasedEnv, *args: float, **kwargs: float) -> float:
-    return sum(args) + kwargs.get("increment", 0.25)
+def _variadic(env: ManagerBasedEnv, *args: float, **kwargs: float) -> dict[str, float]:
+    return {"increment": sum(args) + kwargs.get("increment", 0.25)}
 
 
-def _positional_env(env: ManagerBasedEnv, /, increment: float = 0.25) -> float:
-    return increment
+def _positional_env(env: ManagerBasedEnv, /, increment: float = 0.25) -> dict[str, float]:
+    return {"increment": increment}
 
 
-def _positional_setting(env: ManagerBasedEnv, increment: float, /) -> float:
-    return increment
+def _positional_setting(env: ManagerBasedEnv, increment: float, /) -> dict[str, float]:
+    return {"increment": increment}
 
 
-def _no_env() -> float:
-    return 0.25
+def _no_env() -> dict[str, float]:
+    return {"increment": 0.25}
 
 
 class _RequiredCurriculum(ManagerTermBase):
-    def __call__(self, env: ManagerBasedEnv, increment: float) -> float:
-        return increment
+    def __call__(self, env: ManagerBasedEnv, increment: float) -> dict[str, float]:
+        return {"increment": increment}
 
 
 class _DefaultedCurriculum(ManagerTermBase):
-    def __call__(self, env: ManagerBasedEnv, increment: float = 0.25) -> float:
-        return increment
+    def __call__(self, env: ManagerBasedEnv, increment: float = 0.25) -> dict[str, float]:
+        return {"increment": increment}
 
 
 class _KeywordOnlyCurriculum(ManagerTermBase):
-    def __call__(self, env: ManagerBasedEnv, *, increment: float) -> float:
-        return increment
+    def __call__(self, env: ManagerBasedEnv, *, increment: float) -> dict[str, float]:
+        return {"increment": increment}
 
 
 class _VariadicCurriculum(ManagerTermBase):
-    def __call__(self, env: ManagerBasedEnv, **kwargs: float) -> float:
-        return kwargs.get("increment", 0.25)
+    def __call__(self, env: ManagerBasedEnv, **kwargs: float) -> dict[str, float]:
+        return {"increment": kwargs.get("increment", 0.25)}
 
 
 class _UnsupportedTerm:
@@ -92,7 +92,7 @@ def env() -> ManagerBasedEnv:
 )
 def test_curriculum_validates_and_executes_supported_signatures(
     env: ManagerBasedEnv,
-    term: Callable[..., float] | type[ManagerTermBase],
+    term: Callable[..., dict[str, float]] | type[ManagerTermBase],
     params: dict[str, float],
     expected: float,
 ):
@@ -103,7 +103,7 @@ def test_curriculum_validates_and_executes_supported_signatures(
     assert cfg.func is term
     assert cfg.params == params
     manager.compute()
-    assert manager.reset() == {"Curriculum/progress": expected}
+    assert manager.reset() == {"Curriculum/progress/increment": expected}
 
 
 @pytest.mark.parametrize(
@@ -127,7 +127,7 @@ def test_curriculum_validates_and_executes_supported_signatures(
 )
 def test_curriculum_rejects_invalid_arguments_during_construction(
     env: ManagerBasedEnv,
-    term: Callable[..., float] | type[ManagerTermBase],
+    term: Callable[..., dict[str, float]] | type[ManagerTermBase],
     params: dict[str, float],
     message: str,
 ):
@@ -151,18 +151,18 @@ def test_curriculum_rejects_unsupported_classes(env: ManagerBasedEnv, from_strin
 @pytest.mark.parametrize("name", ["_required", "_RequiredCurriculum"])
 def test_curriculum_resolves_string_terms_before_validating(env: ManagerBasedEnv, name: str):
     # String callables are supported at runtime but not represented in CurriculumTermCfg.func's annotation.
-    term = cast(Callable[..., float], f"{__name__}:{name}")
+    term = cast(Callable[..., dict[str, float]], f"{__name__}:{name}")
     cfg = CurriculumTermCfg(func=term, params={"increment": 0.5})
     manager = CurriculumManager({"progress": cfg}, env)
 
     manager.compute()
 
-    assert manager.reset() == {"Curriculum/progress": 0.5}
+    assert manager.reset() == {"Curriculum/progress/increment": 0.5}
     assert cfg.func == f"{__name__}:{name}"
 
 
 def test_curriculum_argument_validation_does_not_execute_term(env: ManagerBasedEnv):
-    def must_not_run(env: ManagerBasedEnv, increment: float) -> float:
+    def must_not_run(env: ManagerBasedEnv, increment: float) -> dict[str, float]:
         raise AssertionError("Argument validation must not execute the curriculum")
 
     manager = CurriculumManager({"progress": CurriculumTermCfg(func=must_not_run, params={"increment": 0.5})}, env)

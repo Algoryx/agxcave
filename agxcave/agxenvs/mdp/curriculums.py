@@ -32,7 +32,7 @@ class modify_reward_weight(ManagerTermBase):
                 self._term_cfg = env.reward_manager._term_cfgs[i]
                 break
 
-    def __call__(self, env: ManagerBasedEnv, **kwargs) -> float:
+    def __call__(self, env: ManagerBasedEnv, **kwargs) -> dict[str, float]:
         # Get parameters from config
         weight = cast(float, self.cfg.params["weight"])
         num_steps = cast(int, self.cfg.params["num_steps"])
@@ -42,7 +42,7 @@ class modify_reward_weight(ManagerTermBase):
             if self._term_cfg is not None:
                 self._term_cfg.weight = weight
 
-        return self._term_cfg.weight if self._term_cfg else 0.0
+        return {"weight": float(self._term_cfg.weight) if self._term_cfg else 0.0}
 
     def reset(self):
         """Reset curriculum state."""
@@ -102,7 +102,7 @@ class DifficultyCurriculum(ManagerTermBase):
             self.success_list.clear()
 
         # Make sure difficulty is in [0, 1]
-        env.difficulty = np.clip(env.difficulty, 0, 1)
+        env.difficulty = float(np.clip(env.difficulty, 0, 1))
 
         return {"difficulty": env.difficulty}
 

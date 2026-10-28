@@ -3,7 +3,6 @@
 
 from __future__ import annotations
 
-from collections.abc import Mapping
 from typing import Any, Callable, Optional, TYPE_CHECKING
 
 import torch
@@ -85,11 +84,8 @@ class CommandTermCfg(ConfigBase):
 #  Curriculum (progressive difficulty)                                          #
 # -----------------------------------------------------------------------------#
 
-CurriculumMetric = float | torch.Tensor
-"""A real numeric scalar or a real tensor containing exactly one element."""
-
-CurriculumResult = CurriculumMetric | Mapping[str, CurriculumMetric] | None
-"""Optional curriculum metrics, either one scalar or a mapping of named scalars."""
+CurriculumResult = dict[str, float] | None
+"""Named curriculum metrics as plain floats, or None when there are no metrics."""
 
 
 @configclass
@@ -98,15 +94,14 @@ class CurriculumTermCfg(ManagerTermBaseCfg):
     Progressive-curriculum term that can modify environment parameters online
     and return optional metrics.
 
-    ``func(env, **params)`` may return a real number, a real tensor containing
-    exactly one element, a mapping from string names to those values, or
-    ``None``. Integer values are accepted and converted to floats. Nested
-    mappings, complex values, and tensors with zero or multiple elements are
-    unsupported. The manager validates and snapshots metrics during compute.
+    ``func(env, **params)`` returns a dictionary from metric names to plain
+    floats, or ``None`` when there are no metrics. Terms convert tensor or NumPy
+    values themselves before returning. The manager treats ``None`` as an empty
+    dictionary and copies returned dictionaries during compute.
 
-    On manager reset, a single metric is logged as ``Curriculum/<term>`` and
-    named metrics as ``Curriculum/<term>/<metric>``. ``None`` produces no metric;
-    the term may still modify the environment and receive reset callbacks.
+    On manager reset, metrics are logged as ``Curriculum/<term>/<metric>``.
+    Empty dictionaries produce no metrics or display values. Class-based terms
+    still receive reset callbacks, including when they report no metrics.
     """
 
     func: Callable[..., CurriculumResult] | type[ManagerTermBase] = MISSING
