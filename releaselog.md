@@ -16,11 +16,12 @@
   - Add RigidBodyCfg.enable_collisions to disable collisions on all body geometries while preserving authored flags by default.
   - Add rigid-body and OpenPLX loader visibility settings to suppress body visuals and center-of-mass axes without changing caller-owned loader configuration.
   - Add SimulationCfg.num_threads to configure AGX's process-wide worker thread count, defaulting to 1. Values must be positive integers.
-  - Add boom-tip position and velocity actions with independent radial, slew, and vertical commands. `BoomTipIKMethod` commands slew directly and solves translation with the remaining joints, leaving orientation unconstrained.
-  - Breaking changes: IK method constructors now require an explicit objective, selected by each action through its typed `IK_OBJECTIVE`.
-    - Actions own target conversion and orientation policy; objective strategies prepare the solve, while methods own numerical settings and inversion. Constructors take the objective explicitly. Move boom-tip target imports to `ik_objectives`.
-    - Replace `PositionDifferentialIKMethod` and `VelocityDifferentialIKMethod` with `DifferentialIKMethod`, and their corresponding configuration classes with `DifferentialIKMethodCfg`.
+  - Add boom-tip position and velocity actions with independent radial, slew, and vertical commands. Slew is commanded directly; translation is solved using the remaining joints, leaving orientation unconstrained.
   - Add the `Forwarder-Grasping-Boom-Tip-Control-v0` task with keyboard and joystick teleoperation and hinge-to-cylinder mappings.
+  - Add `constrain_orientation` to task-space position and linear-velocity actions, allowing orientation to remain unconstrained. Defaults preserve previous behavior.
+  - Breaking changes:
+    - Direct IK method construction now requires an explicit `objective`. Built-in actions supply it automatically.
+    - Replace `PositionDifferentialIKMethod` and `VelocityDifferentialIKMethod` with `DifferentialIKMethod`, and their configuration classes with `DifferentialIKMethodCfg`.
   - Update the forwarder model to expose boom and stick hinges for task-space kinematics, couple the grapple jaws, and increase friction in the passive grapple hinges.
 
 0.1.25 (2026-10-09):
