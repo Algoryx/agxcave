@@ -318,7 +318,7 @@ class RewardsCfg(ConfigBase):
         weight=0.05,
         params={
             "robot_cfg": SceneEntityCfg("robot"),
-            "frame_name": bucket_edge_frame_name(KOMATSU_EXCAVATOR_CFG),
+            "frame_name": "Bucket.G_ObserverBucketEdge",
         },
     )
 

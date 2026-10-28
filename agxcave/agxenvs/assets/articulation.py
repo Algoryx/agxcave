@@ -135,6 +135,25 @@ class Articulation(AssetBase):
             raise RuntimeError(f"Observer frame {self.model_name}.{name!s} not found in assembly.")
         return observer
 
+    def transform_point_to_local(self, point: agx.Vec3, frame_name: str) -> tuple[float, float, float]:
+        """Return a world-space point as local (x, y, z) coordinates.
+
+        ``frame_name`` is relative to the articulation, as in
+        :meth:`get_observer_frame`. Applies both translation and rotation.
+        """
+        local = self.get_observer_frame(frame_name).transformPointToLocal(point)
+        return local.x(), local.y(), local.z()
+
+    def transform_vector_to_local(self, vector: agx.Vec3, frame_name: str) -> tuple[float, float, float]:
+        """Return a world-space vector as local (x, y, z) components.
+
+        ``frame_name`` is relative to the articulation, as in
+        :meth:`get_observer_frame`. Applies rotation only, without translation.
+        This changes coordinates; it does not subtract the frame's velocity.
+        """
+        local = self.get_observer_frame(frame_name).transformVectorToLocal(vector)
+        return local.x(), local.y(), local.z()
+
     def get_material(self, name: str) -> agx.Material:
         return self._materials[name]
 

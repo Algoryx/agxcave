@@ -1,3 +1,4 @@
+import math
 from typing import cast
 import torch
 import numpy as np
@@ -37,7 +38,7 @@ def ee_position_reached(
     robot = cast(KomatsuExcavator, env.scene.assets[robot_cfg.name])
     ee_pos = robot.get_tip_position()
 
-    ee_t = torch.tensor([ee_pos.x(), ee_pos.y(), ee_pos.z()], dtype=torch.float32, device=env.device)
+    ee_t = vec3_to_tensor(ee_pos, env.device)
     tgt_t = env.command_manager.get_command(command_name).to(env.device).float()
 
     dist = torch.norm(ee_t - tgt_t)
@@ -160,8 +161,8 @@ def partially_filled_bucket_termination(
     condition_1 = shovel_fraction > fill_threshold
 
     # II: Close enough
-    base_position = robot.cabin_frame.getPosition()
-    distance_to_base = (robot.get_bucket_position() - base_position).length()
+    bucket_position_c = robot.transform_point_to_local(robot.get_bucket_position(), frame_name="Body.B1_ObserverBase")
+    distance_to_base = math.hypot(*bucket_position_c)
     PD = 3  # lite mer än minsta avståndet
     condition_2 = distance_to_base < PD + pullup_zone_width
 
@@ -289,8 +290,8 @@ def pullup_distance_termination(
     """T7: Pullup distance"""
     robot = cast(KomatsuExcavator, env.scene.assets[robot_cfg.name])
 
-    base_position = robot.cabin_frame.getPosition()
-    distance_to_base = (robot.get_bucket_position() - base_position).length()
+    bucket_position_c = robot.transform_point_to_local(robot.get_bucket_position(), frame_name="Body.B1_ObserverBase")
+    distance_to_base = math.hypot(*bucket_position_c)
     PD = 3  # lite mer än minsta avståndet
     too_close_to_base = distance_to_base < PD
 
