@@ -36,22 +36,29 @@ class Lidar(Sensor):
         self._environment: None | agxSensor.Environment = None
         self._renderer: None | agxOSG.LidarOutputRenderer = None
         self._output: None | agxSensor.RtOutputVec4f = None
+        self._data: np.ndarray | None = None
 
     def _initialize_impl(self) -> None:
         return
 
     @property
     def data(self) -> np.ndarray | None:
+        self._update_outdated_buffers()
+        return self._data
+
+    def _update_buffers_impl(self) -> None:
         if self._renderer is None and self.cfg.render_pointcloud:
             self._start_rendering()
 
         view = self.output.view()
         # handle the case of no point returns
         if (n_returns := view.size()) == 0:
-            return None
+            self._data = None
+            return
 
         # efficient way to create np array from data pointed at by swig obj pointer.
-        return create_numpy_array(view.begin().ptr(), (n_returns, 4), np.float32)
+        # Own the sample: AGX may overwrite the output memory on later steps.
+        self._data = create_numpy_array(view.begin().ptr(), (n_returns, 4), np.float32).copy()
 
     @property
     def sensor(self) -> agxSensor.Lidar:

@@ -76,6 +76,7 @@ def test_manager_based_env_reset_relaxes_after_events_before_initial_compute():
 
     class Scene:
         scene_decorator = None
+        sensors = {}
 
         def reset(self):
             calls.append("scene.reset")

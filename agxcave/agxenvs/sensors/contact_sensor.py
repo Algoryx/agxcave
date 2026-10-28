@@ -19,15 +19,14 @@ class ContactSensor(Sensor):
     Bodies are resolved as ``<cfg.model_name>.<cfg.body_name>``. For each
     configured body, the sensor sums active AGX normal and tangential contact
     forces and returns one force vector per body in ``cfg.body_names`` order.
-    Results are cached per simulation timestamp.
+    Results refresh lazily according to ``cfg.update_period``. Standalone
+    callers must call ``update(dt)`` after advancing the simulation.
     """
 
     cfg: ContactSensorCfg
 
     def __init__(self, cfg: ContactSensorCfg) -> None:
-        self._sim = None
         self._bodies: dict[str, agx.RigidBody] = {}
-        self._cached_timestamp: float | None = None
         self._cached_forces: dict[str, np.ndarray] = {}
         super().__init__(cfg)
 
@@ -48,33 +47,26 @@ class ContactSensor(Sensor):
         return self.net_forces()
 
     def reset(self) -> None:
-        self._cached_timestamp = None
+        super().reset()
         self._cached_forces = {}
 
     def net_forces(self, body_names: Sequence[str] | None = None) -> np.ndarray:
         """Return cached net signed contact forces for the requested body names."""
-        self._refresh_cache()
         names = self.cfg.body_names if body_names is None else tuple(body_names)
         unknown_names = set(names).difference(self._bodies)
         if unknown_names:
             raise KeyError(f"Bodies are not configured for this contact sensor: {sorted(unknown_names)}")
+        self._update_outdated_buffers()
         return np.stack([self._cached_forces[name] for name in names], axis=0)
 
-    def _refresh_cache(self) -> None:
-        if self._sim is None:
-            raise RuntimeError("Contact sensor has not been initialized.")
-
-        timestamp = float(self._sim.getTimeStamp())
-        if self._cached_timestamp == timestamp:
-            return
-
+    def _update_buffers_impl(self) -> None:
         self._cached_forces = {name: self._net_force_on_body(body) for name, body in self._bodies.items()}
-        self._cached_timestamp = timestamp
 
     def _net_force_on_body(self, body: agx.RigidBody) -> np.ndarray:
         total_force = np.zeros(3, dtype=np.float32)
         contacts = agxCollide.GeometryContactPtrVector()
-        self._sim.getSpace().getGeometryContacts(contacts, body)  # type: ignore[union-attr]
+        space = self._sim.getSpace()
+        space.getGeometryContacts(contacts, body)
 
         body_name = body.getName()
         for contact in contacts:
