@@ -422,7 +422,7 @@ def test_boom_tip_position_action_sends_controlled_joint_position_targets(
     candidate = [0.1 * index for index in range(action._num_joints)]
     joint_position_targets: list[dict[str, float]] = []
     monkeypatch.setattr(action, "_get_current_q", lambda: [0.0] * action._num_joints)
-    monkeypatch.setattr(action._ik_method, "solve_position", lambda **_: candidate)
+    monkeypatch.setattr(action._ik_method, "solve", lambda **_: candidate)
     monkeypatch.setattr(action._asset, "set_joint_position_target", joint_position_targets.append)
 
     action.apply_actions()
@@ -453,7 +453,7 @@ def test_boom_tip_velocity_action_ignores_affine_position_offsets(
         monkeypatch.setattr(joint.affine, "scale", 2.0 if index % 2 == 0 else -3.0)
         monkeypatch.setattr(joint.affine, "offset", 5.0 + index)
     candidate: list[float] | None = None if velocity is None else [velocity] * action._num_joints
-    monkeypatch.setattr(action._ik_method, "solve_linear_velocity", lambda **_: candidate)
+    monkeypatch.setattr(action._ik_method, "solve", lambda **_: candidate)
     monkeypatch.setattr(action._asset, "set_joint_velocity_target", targets.append)
 
     action.process_actions(torch.zeros(action.action_dim, device=action.device))
@@ -482,7 +482,7 @@ def test_forwarder_boom_tip_radial_velocity_after_slewing(forwarder_action_env, 
         q[action._theta_joint_index] += delta
         monkeypatch.setattr(action, "_get_current_q", lambda: q)
         action.apply_actions()
-        velocities = action._ik_method.solve_linear_velocity(q_current=q, target=action._target)
+        velocities = action._ik_method.solve(q_current=q, target=action._target)
         assert velocities is not None
         jacobian = action._chain.compute_jacobian(q)
         assert jacobian is not None
@@ -558,7 +558,7 @@ def test_forwarder_boom_tip_position_ik_converges(forwarder_action_env, command)
     action.process_actions(torch.tensor(command, device=action.device))
     q = q_initial
     for _ in range(50):
-        candidate = action._ik_method.solve_position(q_current=q, target=action._target)
+        candidate = action._ik_method.solve(q_current=q, target=action._target)
         assert candidate is not None
         q = candidate
     actual = np.array(list(action._chain.compute_FK_b(q)[1]))

@@ -6,7 +6,7 @@ import agx
 import numpy as np
 import torch
 
-from .ik_methods import BoomTipIKMethod, BoomTipPositionTarget, BoomTipVelocityTarget
+from .ik_objectives import BOOM_TIP_POSITION, BOOM_TIP_VELOCITY, BoomTipPositionTarget, BoomTipVelocityTarget
 from .task_space_actions import TaskSpaceAction
 
 if TYPE_CHECKING:
@@ -64,7 +64,7 @@ class BoomTipPositionAction(BoomTipActionBase[BoomTipPositionTarget]):
     cfg: actions_cfg.BoomTipPositionActionCfg
     ACTION_DIM = 3
 
-    _ik_method: BoomTipIKMethod
+    IK_OBJECTIVE = BOOM_TIP_POSITION
 
     @property
     def current_cylindrical_position(self) -> agx.Vec3:
@@ -107,7 +107,7 @@ class BoomTipPositionAction(BoomTipActionBase[BoomTipPositionTarget]):
 
     def apply_actions(self) -> None:
         q_current = self._get_current_q()
-        candidate = self._ik_method.solve_position(q_current=q_current, target=self._target)
+        candidate = self._ik_method.solve(q_current=q_current, target=self._target)
         self._record_ik_result(candidate)
 
         joint_positions = q_current if candidate is None else candidate
@@ -128,7 +128,7 @@ class BoomTipVelocityAction(BoomTipActionBase[BoomTipVelocityTarget]):
     cfg: actions_cfg.BoomTipVelocityActionCfg
     ACTION_DIM = 3
 
-    _ik_method: BoomTipIKMethod
+    IK_OBJECTIVE = BOOM_TIP_VELOCITY
 
     @property
     def initial_target(self) -> BoomTipVelocityTarget:
@@ -145,7 +145,7 @@ class BoomTipVelocityAction(BoomTipActionBase[BoomTipVelocityTarget]):
             radial_b = self._radial_direction_b(position_b, reference_b.getTranslate(), z_axis_b)
             linear_velocity_b += radius_velocity * radial_b
         self._target = BoomTipVelocityTarget(self._theta_joint_index, theta_velocity, linear_velocity_b)
-        candidate = self._ik_method.solve_linear_velocity(q_current=q, target=self._target)
+        candidate = self._ik_method.solve(q_current=q, target=self._target)
         self._record_ik_result(candidate)
 
         joint_velocities = [0.0] * self._num_joints if candidate is None else candidate

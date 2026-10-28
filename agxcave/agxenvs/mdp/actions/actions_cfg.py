@@ -1,9 +1,11 @@
 from typing import Literal
 
 from agxcave.agxenvs.managers.action_manager import ActionTerm, ActionTermCfg
+from agxcave.agxenvs.utils.agx_math import AgxPose, AgxTwist
 from agxcave.agxenvs.utils.configclass import MISSING, configclass
 
 from . import binary_joint_actions, boom_tip_actions, joint_actions, task_space_actions, vehicle_actions
+from .ik_objectives import BoomTipPositionTarget, BoomTipVelocityTarget
 from .ik_methods_cfg import (
     BaseIKMethodCfg,
     BoomTipIKMethodCfg,
@@ -59,10 +61,10 @@ class VehicleActionCfg(ActionTermCfg):
 
 
 @configclass
-class TaskSpaceActionCfg(ActionTermCfg):
+class TaskSpaceActionCfg[TargetT](ActionTermCfg):
     """Common configuration for task-space actions."""
 
-    class_type: type[ActionTerm] = task_space_actions.TaskSpaceAction
+    class_type: type[task_space_actions.TaskSpaceAction[TargetT]] = task_space_actions.TaskSpaceAction
     chain_name: str = MISSING
     """Name of the kinematic chain on ``asset_name`` used by this action."""
 
@@ -72,127 +74,120 @@ class TaskSpaceActionCfg(ActionTermCfg):
     use_relative_targets: bool = False
     """Use delta targets instead of absolute targets."""
 
-    method: BaseIKMethodCfg = MISSING
+    method: BaseIKMethodCfg[TargetT] = MISSING
     """Configuration for the inverse kinematics method used to compute joint targets."""
-
-    def _validate_method(self, method: BaseIKMethodCfg, supported: tuple[type[BaseIKMethodCfg], ...]) -> None:
-        if not isinstance(method, supported) or not any(
-            issubclass(method.class_type, cfg_type.class_type) for cfg_type in supported
-        ):
-            names = ", ".join(cfg_type.__name__ for cfg_type in supported)
-            raise ValueError(f"{type(self).__name__}.method must be one of: {names}.")
 
 
 @configclass
-class TaskSpacePositionActionCfg(TaskSpaceActionCfg):
+class TaskSpacePositionActionCfg(TaskSpaceActionCfg[AgxPose]):
     """Configuration for task-space position actions."""
 
-    class_type: type[ActionTerm] = task_space_actions.TaskSpacePositionAction
+    class_type: type[task_space_actions.TaskSpacePositionAction] = task_space_actions.TaskSpacePositionAction
     command_type = "position"
     constrain_orientation: bool = True
     """Hold orientation captured when processing each action; otherwise leave it unconstrained."""
-    method: DifferentialIKMethodCfg | PositionIKMethodCfg = DifferentialIKMethodCfg()
+    method: DifferentialIKMethodCfg[AgxPose] | PositionIKMethodCfg = DifferentialIKMethodCfg()
     """Configuration for the inverse kinematics method used to compute joint targets.
 
-    Use ``PositionIKMethodCfg`` to solve full inverse kinematics, or ``PositionDifferentialIKMethodCfg``
+    Use ``PositionIKMethodCfg`` to solve full inverse kinematics, or ``DifferentialIKMethodCfg``
     to use differential inverse kinematics.
     """
 
     def __post_init__(self) -> None:
-        self._validate_method(self.method, (DifferentialIKMethodCfg, PositionIKMethodCfg))
-        if isinstance(self.method, PositionIKMethodCfg) and not self.constrain_orientation:
-            raise ValueError("PositionIKMethodCfg requires constrain_orientation=True.")
+        self.method.validate_objective(self.class_type.select_ik_objective(self.constrain_orientation))
 
 
 @configclass
-class TaskSpacePoseActionCfg(TaskSpaceActionCfg):
+class TaskSpacePoseActionCfg(TaskSpaceActionCfg[AgxPose]):
     """Configuration for task-space pose action."""
 
-    class_type: type[ActionTerm] = task_space_actions.TaskSpacePoseAction
+    class_type: type[task_space_actions.TaskSpacePoseAction] = task_space_actions.TaskSpacePoseAction
     command_type = "pose"
-    method: DifferentialIKMethodCfg | PositionIKMethodCfg = DifferentialIKMethodCfg()
+    method: DifferentialIKMethodCfg[AgxPose] | PositionIKMethodCfg = DifferentialIKMethodCfg()
     """Configuration for the inverse kinematics method used to compute joint targets.
 
-    Use ``PositionIKMethodCfg`` to solve full inverse kinematics, or ``PositionDifferentialIKMethodCfg``
+    Use ``PositionIKMethodCfg`` to solve full inverse kinematics, or ``DifferentialIKMethodCfg``
     to use differential inverse kinematics.
     """
 
     def __post_init__(self) -> None:
-        self._validate_method(self.method, (DifferentialIKMethodCfg, PositionIKMethodCfg))
+        self.method.validate_objective(self.class_type.IK_OBJECTIVE)
 
 
 @configclass
-class TaskSpaceLinearVelocityActionCfg(TaskSpaceActionCfg):
+class TaskSpaceLinearVelocityActionCfg(TaskSpaceActionCfg[AgxTwist]):
     """Configuration for task-space linear velocity actions."""
 
-    class_type: type[ActionTerm] = task_space_actions.TaskSpaceLinearVelocityAction
+    class_type: type[task_space_actions.TaskSpaceLinearVelocityAction] = (
+        task_space_actions.TaskSpaceLinearVelocityAction
+    )
     command_type = "linear_velocity"
     constrain_orientation: bool = True
     """Constrain angular velocity to zero. This does not correct orientation drift.
 
     When False, orientation is unconstrained and may change during translation.
     """
-    method: DifferentialIKMethodCfg = DifferentialIKMethodCfg()
+    method: DifferentialIKMethodCfg[AgxTwist] = DifferentialIKMethodCfg()
     """Configuration for the inverse kinematics method used to compute joint targets."""
 
     def __post_init__(self) -> None:
-        self._validate_method(self.method, (DifferentialIKMethodCfg,))
+        self.method.validate_objective(self.class_type.select_ik_objective(self.constrain_orientation))
         if self.use_relative_targets:
             raise NotImplementedError("relative_targets is not supported for TaskSpaceLinearVelocityActionCfg.")
 
 
 @configclass
-class TaskSpaceTwistActionCfg(TaskSpaceActionCfg):
+class TaskSpaceTwistActionCfg(TaskSpaceActionCfg[AgxTwist]):
     """Configuration for task-space twist action.
 
     Target end-effector twist is translated to joint-wise target velocities."""
 
-    class_type: type[ActionTerm] = task_space_actions.TaskSpaceTwistAction
+    class_type: type[task_space_actions.TaskSpaceTwistAction] = task_space_actions.TaskSpaceTwistAction
     command_type = "twist"
-    method: DifferentialIKMethodCfg = DifferentialIKMethodCfg()
+    method: DifferentialIKMethodCfg[AgxTwist] = DifferentialIKMethodCfg()
     """Configuration for the inverse kinematics method used to compute joint targets."""
 
     def __post_init__(self):
-        self._validate_method(self.method, (DifferentialIKMethodCfg,))
+        self.method.validate_objective(self.class_type.IK_OBJECTIVE)
         if self.use_relative_targets:
             raise NotImplementedError("relative_targets is not supported for TaskSpaceTwistActionCfg.")
 
 
 @configclass
-class BoomTipPositionActionCfg(TaskSpaceActionCfg):
+class BoomTipPositionActionCfg(TaskSpaceActionCfg[BoomTipPositionTarget]):
     """Command boom-tip position as ``[r, theta, z]`` (m, rad, m).
 
     ``theta`` targets ``slew_joint_name`` directly; IK solves tip radius and
     height using the remaining joints.
     """
 
-    class_type: type[ActionTerm] = boom_tip_actions.BoomTipPositionAction
+    class_type: type[boom_tip_actions.BoomTipPositionAction] = boom_tip_actions.BoomTipPositionAction
     command_type = "cylindrical_position"
     slew_joint_name: str = MISSING
     """Name of the base slew joint that defines the cylindrical reference and commanded theta position."""
-    method: BoomTipIKMethodCfg = BoomTipIKMethodCfg()
+    method: BoomTipIKMethodCfg[BoomTipPositionTarget] = BoomTipIKMethodCfg()
     """Configuration for the inverse kinematics method used to compute joint targets."""
 
     def __post_init__(self) -> None:
-        self._validate_method(self.method, (BoomTipIKMethodCfg,))
+        self.method.validate_objective(self.class_type.IK_OBJECTIVE)
 
 
 @configclass
-class BoomTipVelocityActionCfg(TaskSpaceActionCfg):
+class BoomTipVelocityActionCfg(TaskSpaceActionCfg[BoomTipVelocityTarget]):
     """Command boom-tip velocity as ``[r_dot, theta_dot, z_dot]`` (m/s, rad/s, m/s).
 
     ``theta_dot`` drives ``slew_joint_name`` directly; IK solves radial and
     vertical tip motion using the remaining joints.
     """
 
-    class_type: type[ActionTerm] = boom_tip_actions.BoomTipVelocityAction
+    class_type: type[boom_tip_actions.BoomTipVelocityAction] = boom_tip_actions.BoomTipVelocityAction
     command_type = "cylindrical_velocity"
     slew_joint_name: str = MISSING
     """Name of the base slew joint that defines the cylindrical reference and commanded theta velocity."""
-    method: BoomTipIKMethodCfg = BoomTipIKMethodCfg()
+    method: BoomTipIKMethodCfg[BoomTipVelocityTarget] = BoomTipIKMethodCfg()
     """Configuration for the inverse kinematics method used to compute joint targets."""
 
     def __post_init__(self) -> None:
+        self.method.validate_objective(self.class_type.IK_OBJECTIVE)
         if self.use_relative_targets:
             raise NotImplementedError("relative_targets is not supported for BoomTipVelocityActionCfg.")
-        self._validate_method(self.method, (BoomTipIKMethodCfg,))

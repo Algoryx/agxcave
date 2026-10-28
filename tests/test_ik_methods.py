@@ -10,10 +10,19 @@ pytest.importorskip("agx", reason="AGX Dynamics bindings are required for IK met
 
 from agxcave.agxenvs.mdp.actions.ik_methods import (
     BoomTipIKMethod,
-    BoomTipPositionTarget,
-    BoomTipVelocityTarget,
     DifferentialIKMethod,
     PositionIKMethod,
+)
+from agxcave.agxenvs.mdp.actions.ik_objectives import (
+    BOOM_TIP_POSITION,
+    BOOM_TIP_VELOCITY,
+    LINEAR_VELOCITY,
+    POSE,
+    POSITION,
+    TWIST,
+    BoomTipPositionTarget,
+    BoomTipVelocityTarget,
+    IKObjectiveType,
 )
 from agxcave.agxenvs.mdp.actions.ik_methods_cfg import (
     BaseIKMethodCfg,
@@ -40,7 +49,7 @@ def test_ik_method_config_constructs_method_with_chain(cfg_type, method_type):
     cfg = cfg_type()
     assert isinstance(cfg, BaseIKMethodCfg)
     cfg.validate()
-    method = cfg.class_type(cfg, chain)
+    method = cfg.class_type(cfg, chain, objective=BOOM_TIP_POSITION if cfg_type is BoomTipIKMethodCfg else POSE)
 
     assert isinstance(method, method_type)
     assert method.cfg is cfg
@@ -56,9 +65,9 @@ def test_position_ik_method_forwards_pose_target():
             captured.update(kwargs)
             return [1.0, 2.0]
 
-    result = PositionIKMethod(PositionIKMethodCfg(), cast(KinematicChain, FakeChain())).solve_pose(
+    result = PositionIKMethod(PositionIKMethodCfg(), cast(KinematicChain, FakeChain()), objective=POSE).solve(
         q_current=[0.1, 0.2],
-        pose=target_pose,
+        target=target_pose,
     )
 
     assert result == [1.0, 2.0]
@@ -80,9 +89,9 @@ def test_position_differential_ik_method_forwards_solver_configuration():
             captured.update(kwargs)
             return np.eye(6, 2)
 
-    result = DifferentialIKMethod(cfg, cast(KinematicChain, FakeChain())).solve_pose(
+    result = DifferentialIKMethod(cfg, cast(KinematicChain, FakeChain()), objective=POSE).solve(
         q_current=[0.1, 0.2],
-        pose=target_pose,
+        target=target_pose,
     )
 
     assert result == pytest.approx([1.1, 2.2])
@@ -99,9 +108,9 @@ def test_velocity_differential_ik_method_forwards_target_twist():
             captured.update(kwargs)
             return np.eye(6, 2)
 
-    result = DifferentialIKMethod(cfg, cast(KinematicChain, FakeChain())).solve_twist(
+    result = DifferentialIKMethod(cfg, cast(KinematicChain, FakeChain()), objective=TWIST).solve(
         q_current=[0.1, 0.2],
-        twist=(agx.Vec3(*target_twist[:3]), agx.Vec3(*target_twist[3:])),
+        target=(agx.Vec3(*target_twist[:3]), agx.Vec3(*target_twist[3:])),
     )
 
     assert result == pytest.approx([0.1 / 1.09, 0.2 / 1.09])
@@ -152,12 +161,14 @@ def test_position_differential_ik_translation_and_rotation(solver, rotation_angl
     chain = cast(KinematicChain, FakeChain())
     if constrain_orientation:
         cfg = DifferentialIKMethodCfg(solver=solver, damping_coefficient=0.3)
-        result = DifferentialIKMethod(cfg, chain).solve_pose(
-            q_current=q_current, pose=(agx.Quat(rotation_angle, agx.Vec3.Z_AXIS()), position)
+        result = DifferentialIKMethod(cfg, chain, objective=POSE).solve(
+            q_current=q_current, target=(agx.Quat(rotation_angle, agx.Vec3.Z_AXIS()), position)
         )
     else:
         position_cfg = DifferentialIKMethodCfg(solver=solver, damping_coefficient=0.3)
-        result = DifferentialIKMethod(position_cfg, chain).solve_position(q_current=q_current, position=position)
+        result = DifferentialIKMethod(position_cfg, chain, objective=POSITION).solve(
+            q_current=q_current, target=(agx.Quat(), position)
+        )
 
     damping_squared = 0.3**2 if solver == "damped_least_squares" else 0.0
     numerator = 2.0 * translation
@@ -180,13 +191,13 @@ def test_velocity_differential_ik_translation_and_rotation(solver, translation_o
     chain = cast(KinematicChain, FakeChain())
     if translation_only:
         cfg = DifferentialIKMethodCfg(solver=solver, damping_coefficient=0.3)
-        result = DifferentialIKMethod(cfg, chain).solve_linear_velocity(
-            q_current=[0.1, 0.2, -0.3], linear_velocity=agx.Vec3(*linear_velocity)
+        result = DifferentialIKMethod(cfg, chain, objective=LINEAR_VELOCITY).solve(
+            q_current=[0.1, 0.2, -0.3], target=(agx.Vec3(*linear_velocity), agx.Vec3())
         )
     else:
         twist_cfg = DifferentialIKMethodCfg(solver=solver, damping_coefficient=0.3)
-        result = DifferentialIKMethod(twist_cfg, chain).solve_twist(
-            q_current=[0.1, 0.2, -0.3], twist=(agx.Vec3(*linear_velocity), agx.Vec3(*angular_velocity))
+        result = DifferentialIKMethod(twist_cfg, chain, objective=TWIST).solve(
+            q_current=[0.1, 0.2, -0.3], target=(agx.Vec3(*linear_velocity), agx.Vec3(*angular_velocity))
         )
 
     damping_squared = 0.3**2 if solver == "damped_least_squares" else 0.0
@@ -206,7 +217,7 @@ def test_boom_tip_velocity_ik_solves_translation_and_preserves_slew_velocity():
             )
 
     cfg = BoomTipIKMethodCfg(solver="pseudoinverse")
-    result = cfg.class_type(cfg, cast(KinematicChain, FakeChain())).solve_linear_velocity(
+    result = cfg.class_type(cfg, cast(KinematicChain, FakeChain()), objective=BOOM_TIP_VELOCITY).solve(
         q_current=[0.0, 0.0, 0.0, 0.0],
         target=BoomTipVelocityTarget(slew_joint_index=0, slew_velocity=0.2, linear_velocity_b=agx.Vec3(0.4, -0.5, 0.6)),
     )
@@ -229,7 +240,7 @@ def test_boom_tip_position_ik_evaluates_the_prescribed_slew_before_solving_trans
             )
 
     cfg = BoomTipIKMethodCfg(solver="pseudoinverse")
-    result = cfg.class_type(cfg, cast(KinematicChain, FakeChain())).solve_position(
+    result = cfg.class_type(cfg, cast(KinematicChain, FakeChain()), objective=BOOM_TIP_POSITION).solve(
         q_current=[0.0, 0.0, 0.0, 0.0],
         target=BoomTipPositionTarget(slew_joint_index=0, slew_position=0.2, position_b=agx.Vec3(0.4, -0.5, 0.6)),
     )
@@ -247,17 +258,23 @@ def test_shared_solver_keeps_each_explicit_objective_independent():
         def compute_jacobian(self, *, q_current):
             return np.vstack((2.0 * np.eye(3), 3.0 * np.eye(3)))
 
-    solver = DifferentialIKMethod(DifferentialIKMethodCfg(solver="pseudoinverse"), cast(KinematicChain, FakeChain()))
+    def solver(objective):
+        return DifferentialIKMethod(
+            DifferentialIKMethodCfg(solver="pseudoinverse"), cast(KinematicChain, FakeChain()), objective=objective
+        )
+
     q = [0.1, 0.2, 0.3]
     target = agx.Vec3(0.2, -0.4, 0.6)
     # Zero angular velocity and unconstrained angular velocity are distinct
-    # objectives, even when called on the same solver in succession.
-    assert solver.solve_twist(q_current=q, twist=(target, agx.Vec3())) == pytest.approx([0.4 / 13, -0.8 / 13, 1.2 / 13])
-    assert solver.solve_linear_velocity(q_current=q, linear_velocity=target) == pytest.approx([0.1, -0.2, 0.3])
-    assert solver.solve_pose(q_current=q, pose=(agx.Quat(), target)) == pytest.approx(
+    # objectives, even when using the same numerical solver configuration.
+    assert solver(TWIST).solve(q_current=q, target=(target, agx.Vec3())) == pytest.approx(
+        [0.4 / 13, -0.8 / 13, 1.2 / 13]
+    )
+    assert solver(LINEAR_VELOCITY).solve(q_current=q, target=(target, agx.Vec3())) == pytest.approx([0.1, -0.2, 0.3])
+    assert solver(POSE).solve(q_current=q, target=(agx.Quat(), target)) == pytest.approx(
         np.array(q) + [0.4 / 13, -0.8 / 13, 1.2 / 13]
     )
-    assert solver.solve_position(q_current=q, position=target) == pytest.approx([0.2, 0.0, 0.6])
+    assert solver(POSITION).solve(q_current=q, target=(agx.Quat(), target)) == pytest.approx([0.2, 0.0, 0.6])
 
 
 def test_explicit_solves_return_none_when_jacobian_is_unavailable():
@@ -268,13 +285,15 @@ def test_explicit_solves_return_none_when_jacobian_is_unavailable():
         def compute_jacobian(self, *, q_current):
             return None
 
-    solver = DifferentialIKMethod(DifferentialIKMethodCfg(), cast(KinematicChain, FakeChain()))
+    def solver(objective):
+        return DifferentialIKMethod(DifferentialIKMethodCfg(), cast(KinematicChain, FakeChain()), objective=objective)
+
     q = [0.0] * 3
     vector = agx.Vec3(0.1, 0.2, 0.3)
-    assert solver.solve_position(q_current=q, position=vector) is None
-    assert solver.solve_pose(q_current=q, pose=(agx.Quat(), vector)) is None
-    assert solver.solve_linear_velocity(q_current=q, linear_velocity=vector) is None
-    assert solver.solve_twist(q_current=q, twist=(vector, agx.Vec3())) is None
+    assert solver(POSITION).solve(q_current=q, target=(agx.Quat(), vector)) is None
+    assert solver(POSE).solve(q_current=q, target=(agx.Quat(), vector)) is None
+    assert solver(LINEAR_VELOCITY).solve(q_current=q, target=(vector, agx.Vec3())) is None
+    assert solver(TWIST).solve(q_current=q, target=(vector, agx.Vec3())) is None
 
 
 @pytest.mark.parametrize("solver_name", ["pseudoinverse", "damped_least_squares"])
@@ -294,7 +313,10 @@ def test_boom_tip_solver_supports_both_objectives_with_the_same_configuration(so
             return jacobian
 
     cfg = BoomTipIKMethodCfg(solver=solver_name, damping_coefficient=0.3)
-    solver = cfg.class_type(cfg, cast(KinematicChain, FakeChain()))
+
+    def solver(objective):
+        return cfg.class_type(cfg, cast(KinematicChain, FakeChain()), objective=objective)
+
     q = [0.1, 0.2, 0.3, 0.4]
     delta = np.array([0.4, -0.5, 0.6])
     position = np.array(q)[remaining] + delta
@@ -302,7 +324,7 @@ def test_boom_tip_solver_supports_both_objectives_with_the_same_configuration(so
     expected_positions = np.array(q)
     expected_positions[slew_index] = 0.7
     expected_positions[remaining] += delta / denominator
-    assert solver.solve_position(
+    assert solver(BOOM_TIP_POSITION).solve(
         q_current=q,
         target=BoomTipPositionTarget(slew_index, 0.7, agx.Vec3(*position)),
     ) == pytest.approx(expected_positions)
@@ -313,7 +335,7 @@ def test_boom_tip_solver_supports_both_objectives_with_the_same_configuration(so
     expected_velocities = np.zeros(4)
     expected_velocities[slew_index] = -0.2
     expected_velocities[remaining] = delta / denominator
-    assert solver.solve_linear_velocity(
+    assert solver(BOOM_TIP_VELOCITY).solve(
         q_current=q,
         target=BoomTipVelocityTarget(slew_index, -0.2, agx.Vec3(*delta)),
     ) == pytest.approx(expected_velocities)
@@ -330,11 +352,14 @@ def test_boom_tip_solver_preserves_slew_commands_without_a_translation_solve():
             raise AssertionError("Zero translation must not require a Jacobian solve.")
 
     cfg = BoomTipIKMethodCfg()
-    solver = cfg.class_type(cfg, cast(KinematicChain, FakeChain()))
-    assert solver.solve_position(
+
+    def solver(objective):
+        return cfg.class_type(cfg, cast(KinematicChain, FakeChain()), objective=objective)
+
+    assert solver(BOOM_TIP_POSITION).solve(
         q_current=[0.1, 0.2, 0.3], target=BoomTipPositionTarget(1, 0.7, agx.Vec3())
     ) == pytest.approx([0.1, 0.7, 0.3])
-    assert solver.solve_linear_velocity(
+    assert solver(BOOM_TIP_VELOCITY).solve(
         q_current=[0.1, 0.2, 0.3], target=BoomTipVelocityTarget(1, -0.4, agx.Vec3())
     ) == pytest.approx([0.0, -0.4, 0.0])
 
@@ -348,14 +373,109 @@ def test_boom_tip_solver_returns_none_when_translation_jacobian_is_unavailable()
             return None
 
     cfg = BoomTipIKMethodCfg()
-    solver = cfg.class_type(cfg, cast(KinematicChain, FakeChain()))
+
+    def solver(objective):
+        return cfg.class_type(cfg, cast(KinematicChain, FakeChain()), objective=objective)
+
     assert (
-        solver.solve_position(q_current=[0.1, 0.2, 0.3], target=BoomTipPositionTarget(1, 0.7, agx.Vec3(1, 0, 0)))
+        solver(BOOM_TIP_POSITION).solve(
+            q_current=[0.1, 0.2, 0.3], target=BoomTipPositionTarget(1, 0.7, agx.Vec3(1, 0, 0))
+        )
         is None
     )
     assert (
-        solver.solve_linear_velocity(
+        solver(BOOM_TIP_VELOCITY).solve(
             q_current=[0.1, 0.2, 0.3], target=BoomTipVelocityTarget(1, -0.4, agx.Vec3(1, 0, 0))
         )
         is None
     )
+
+
+@pytest.mark.parametrize(
+    "cfg_type,objective",
+    [
+        (PositionIKMethodCfg, POSITION),
+        (PositionIKMethodCfg, TWIST),
+        (DifferentialIKMethodCfg, BOOM_TIP_POSITION),
+        (BoomTipIKMethodCfg, POSE),
+    ],
+)
+def test_ik_method_validates_objective_in_config_and_construction(cfg_type, objective):
+    cfg = cfg_type()
+    with pytest.raises(ValueError, match=f"does not support IK objective {objective.type.name!r}"):
+        cfg.validate_objective(objective)
+    with pytest.raises(ValueError, match=f"does not support IK objective {objective.type.name!r}"):
+        cfg.class_type(cfg, cast(KinematicChain, None), objective)
+
+
+def test_differential_ik_accepts_a_new_typed_objective_without_a_new_constructor():
+    from agxcave.agxenvs.mdp.actions.ik_objectives import IKLinearization, IKObjective
+
+    class Chain(KinematicChain):
+        def __init__(self):
+            self.calls = []
+
+        def compute_jacobian(self, q_current):
+            self.calls.append(list(q_current))
+            return np.eye(6, 3)
+
+    def prepare(chain: KinematicChain, q, distance: float) -> IKLinearization:
+        return IKLinearization(q, np.array([distance]), np.array(q, dtype=float), np.array([0]))
+
+    objective = IKObjective(IKObjectiveType.POSITION, prepare, slice(1))
+
+    class CustomMethod(DifferentialIKMethod[float]):
+        SUPPORTED_OBJECTIVES = frozenset({IKObjectiveType.POSITION})
+
+    cfg = DifferentialIKMethodCfg[float](class_type=CustomMethod, solver="pseudoinverse")
+    cfg.validate_objective(objective)
+    chain = Chain()
+    solver = cfg.class_type(cfg, chain, objective)
+    q = [1, 2, 3]
+    assert solver.solve(q_current=q, target=0.5) == pytest.approx([1.5, 2, 3])
+    assert solver.solve(q_current=q, target=-0.5) == pytest.approx([0.5, 2, 3])
+    assert q == [1, 2, 3]
+    assert chain.calls == [q, q]
+
+
+@pytest.mark.parametrize(
+    "cfg_name,extra",
+    [
+        ("TaskSpacePositionActionCfg", {}),
+        ("TaskSpacePoseActionCfg", {}),
+        ("TaskSpaceLinearVelocityActionCfg", {}),
+        ("TaskSpaceTwistActionCfg", {}),
+        ("BoomTipPositionActionCfg", {"slew_joint_name": "slew_hinge_joint"}),
+        ("BoomTipVelocityActionCfg", {"slew_joint_name": "slew_hinge_joint"}),
+    ],
+)
+def test_action_config_round_trip_keeps_objectives_out_of_serialized_settings(cfg_name, extra):
+    from agxcave.agxenvs.mdp.actions import actions_cfg
+
+    configs = {
+        "TaskSpacePositionActionCfg": actions_cfg.TaskSpacePositionActionCfg,
+        "TaskSpacePoseActionCfg": actions_cfg.TaskSpacePoseActionCfg,
+        "TaskSpaceLinearVelocityActionCfg": actions_cfg.TaskSpaceLinearVelocityActionCfg,
+        "TaskSpaceTwistActionCfg": actions_cfg.TaskSpaceTwistActionCfg,
+        "BoomTipPositionActionCfg": actions_cfg.BoomTipPositionActionCfg,
+        "BoomTipVelocityActionCfg": actions_cfg.BoomTipVelocityActionCfg,
+    }
+    cfg_type = configs[cfg_name]
+    cfg = cfg_type(asset_name="robot", chain_name="crane_tip", **extra)
+    data = cfg.to_dict()
+    assert set(data["method"]) == {"class_type", "solver", "damping_coefficient"}
+    assert "IK_OBJECTIVE" not in data
+    restored = cfg_type(asset_name="robot", chain_name="crane_tip", **extra)
+    restored.from_dict(data)
+    restored.validate()
+    assert restored.to_dict() == data
+
+
+@pytest.mark.parametrize("method_type", [PositionIKMethod, DifferentialIKMethod, BoomTipIKMethod])
+def test_objective_validation_uses_enum_members_and_symbolic_names(method_type):
+    for objective_type in IKObjectiveType:
+        if objective_type in method_type.SUPPORTED_OBJECTIVES:
+            method_type.validate_objective(objective_type)
+        else:
+            with pytest.raises(ValueError, match=f"IK objective {objective_type.name!r}"):
+                method_type.validate_objective(objective_type)
