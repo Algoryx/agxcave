@@ -207,6 +207,11 @@ Relative destinations are based on the launch directory even with
 `hydra.job.chdir=true`. Absolute paths are supported. Use a new destination for
 each run; SB3 refuses to replace existing training artifacts.
 
+A custom YAML config can select an output group with
+`override hydra/output: <layout>` in its defaults list. That selection takes
+precedence over SB3's default layout; an explicit command-line
+`--hydra-override hydra/output=<layout>` takes precedence over the YAML selection.
+
 Multiruns default to
 `agxcave_outputs/sb3/<agent.experiment_name>/sweeps/<timestamp>/<job-number>/`.
 Override `hydra.sweep.dir` and `hydra.sweep.subdir` to customize that layout.

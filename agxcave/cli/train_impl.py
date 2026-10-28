@@ -23,7 +23,7 @@ from agxcave.agxrl.sb3 import (
     get_wandb_callback,
     normalize_obs_enabled,
     setup_training_directory,
-    training_hydra_args,
+    training_hydra_output,
     setup_wandb_logging,
     Sb3VecEnvWrapper,
 )
@@ -331,6 +331,7 @@ def _run_sb3_training(env_cfg, agent_cfg, args_cli):
             pass
 
 
+@training_hydra_output()
 def main(args_namespace: argparse.Namespace):
     if not getattr(args_namespace, "task", None):
         raise ValueError("You must provide a task to train a PPO agent.")
@@ -339,7 +340,7 @@ def main(args_namespace: argparse.Namespace):
     # Resolve source paths before Hydra can change the working directory.
     if args_namespace.checkpoint:
         args_namespace.checkpoint = to_absolute_path(args_namespace.checkpoint)
-    sys.argv = [sys.argv[0]] + training_hydra_args(build_hydra_argv(args_namespace))
+    sys.argv = [sys.argv[0]] + build_hydra_argv(args_namespace)
     try:
 
         @hydra_task_config(args_namespace.task, "sb3_cfg_entry_point")

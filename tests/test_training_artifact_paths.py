@@ -9,6 +9,8 @@ import yaml
 from gymnasium.envs.registration import EnvSpec
 from hydra.core.config_store import ConfigStore
 from hydra.core.hydra_config import HydraConfig
+from hydra.errors import ConfigCompositionException
+from omegaconf import OmegaConf
 from stable_baselines3 import PPO
 from stable_baselines3.common.vec_env import DummyVecEnv, VecNormalize
 
@@ -135,6 +137,67 @@ def test_sb3_custom_config_output_path_wins(monkeypatch, tmp_path, artifact_task
 
     assert runs == [tmp_path / "custom"]
     assert (runs[0] / ".hydra" / "config.yaml").is_file()
+
+
+@pytest.mark.parametrize("output_group", ["my_layout", "default"])
+@pytest.mark.parametrize("inherited", [False, True])
+@pytest.mark.parametrize("multirun", [False, True])
+@pytest.mark.parametrize("cli_override", [False, True])
+def test_sb3_yaml_output_group_and_cli_precedence(
+    monkeypatch, tmp_path, artifact_task, output_group, inherited, multirun, cli_override
+):
+    config_dir = tmp_path / "conf"
+    output_dir = config_dir / "hydra" / "output"
+    output_dir.mkdir(parents=True)
+    (output_dir / "my_layout.yaml").write_text(
+        "# @package hydra\nrun:\n  dir: custom-output\nsweep:\n  dir: custom-sweeps\n  subdir: job-${hydra.job.num}\n",
+        encoding="utf-8",
+    )
+    config = f"defaults:\n  - /{artifact_task}\n  - _self_\n  - override /hydra/output: {output_group}\n"
+    if inherited:
+        (config_dir / "base.yaml").write_text(config, encoding="utf-8")
+        config = "defaults:\n  - base\n  - _self_\n"
+    (config_dir / "custom.yaml").write_text(config, encoding="utf-8")
+    cli_args = ["--hydra-config-path", str(config_dir), "--hydra-config-name", "custom"]
+    if multirun:
+        cli_args += ["--hydra-multirun", "--hydra-override", "agent.seed=1,2"]
+    if cli_override:
+        output_group = "default" if output_group == "my_layout" else "my_layout"
+        cli_args += ["--hydra-override", f"hydra/output={output_group}"]
+
+    runs = select_runs(monkeypatch, artifact_task, cli_args)
+
+    if output_group == "my_layout":
+        expected = (
+            [tmp_path / "custom-sweeps" / f"job-{index}" for index in range(2)]
+            if multirun
+            else [tmp_path / "custom-output"]
+        )
+        assert runs == expected
+    else:
+        expected_root = tmp_path / ("multirun" if multirun else "outputs")
+        assert all(run.is_relative_to(expected_root) for run in runs)
+        assert len(runs) == (2 if multirun else 1)
+    for run in runs:
+        hydra_metadata = yaml.safe_load((run / ".hydra" / "hydra.yaml").read_text())
+        assert hydra_metadata["hydra"]["runtime"]["choices"]["hydra/output"] == output_group
+        assert (run / "env.yaml").is_file()
+    assert not (tmp_path / "agxcave_outputs").exists()
+
+
+@pytest.mark.parametrize("composition_error", [False, True])
+def test_sb3_training_output_default_is_scoped_to_training(monkeypatch, artifact_task, composition_error):
+    store = ConfigStore.instance()
+    before = OmegaConf.to_container(store.load("hydra/config.yaml").node, resolve=False)
+
+    if composition_error:
+        with pytest.raises(ConfigCompositionException):
+            select_runs(monkeypatch, artifact_task, ["--hydra-override", "missing=1"])
+    else:
+        select_runs(monkeypatch, artifact_task, [])
+
+    after = OmegaConf.to_container(store.load("hydra/config.yaml").node, resolve=False)
+    assert after == before
 
 
 @pytest.mark.parametrize("metadata_subdir", ["metadata", "null"])

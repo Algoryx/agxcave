@@ -7,24 +7,30 @@
 
 import os
 import re
+from collections.abc import Iterator
+from contextlib import contextmanager
+from copy import deepcopy
 from pathlib import Path
 
 from hydra.core.config_store import ConfigStore
 from hydra.core.hydra_config import HydraConfig
+from omegaconf import DictConfig
 
 _CHECKPOINT_MODEL_PATTERN = re.compile(r"^model_checkpoint_(?P<steps>\d+)_steps\.zip$")
 
 
-def training_hydra_args(args: list[str]) -> list[str]:
-    """Select SB3's Hydra output defaults, retaining explicit config/CLI paths.
+@contextmanager
+def training_hydra_output() -> Iterator[None]:
+    """Use SB3 output defaults only while composing/running a training command.
 
-    An output config group supplies defaults before the application config is
-    composed. A custom config's ``hydra.run.dir``/``hydra.sweep`` settings and
-    command-line path overrides therefore still take precedence.
+    Set Hydra's default output choice rather than adding a CLI override: both
+    YAML defaults-list selections and CLI selections must take precedence.
+    Restore the original Hydra config so other commands keep their defaults.
     """
     root = "${hydra.runtime.cwd}/agxcave_outputs/sb3/${agent.experiment_name}"
     run_id = "${now:%Y-%m-%d_%H-%M-%S_%f}"
-    ConfigStore.instance().store(
+    store = ConfigStore.instance()
+    store.store(
         group="hydra/output",
         name="agxcave_sb3",
         package="hydra",
@@ -33,10 +39,25 @@ def training_hydra_args(args: list[str]) -> list[str]:
             "sweep": {"dir": f"{root}/sweeps/{run_id}", "subdir": "${hydra.job.num}"},
         },
     )
-    if any(arg.startswith("hydra/output=") for arg in args):
-        return args
-    # Hydra's parser needs flags such as -m before positional overrides.
-    return [*args, "hydra/output=agxcave_sb3"]
+    original = store.load("hydra/config.yaml")
+    training_config = deepcopy(original.node)
+    for entry in training_config.defaults:
+        if isinstance(entry, DictConfig) and "output" in entry:
+            entry.output = "agxcave_sb3"
+            break
+    else:
+        raise ValueError("Hydra configuration is missing its default output group.")
+    store.store(group="hydra", name="config", node=training_config, provider="agxcave")
+    try:
+        yield
+    finally:
+        store.store(
+            group=original.group,
+            name=original.name,
+            node=original.node,
+            package=original.package,
+            provider=original.provider,
+        )
 
 
 def setup_training_directory() -> str:

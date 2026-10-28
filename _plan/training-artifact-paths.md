@@ -12,7 +12,10 @@ first pytest run found 23 failures. After reproducing and fixing the Hydra
 fixture and argument-order issues, the original 174-test selection passes.
 Pyright comparison completed with user authorization: main and this branch
 both report 16 errors and no warnings, with no introduced or resolved diagnostics.
-Starting main revision: 1441555c. No commits, pushes, merges, or training runs.
+Starting main revision: 1441555c. The user committed the initial implementation
+as f529a215. A follow-up fix for YAML output-group precedence is implemented
+and verified; its results are recorded separately below. No agent commits,
+pushes, merges, or training runs.
 
 ## Implementation Steps
 
@@ -25,8 +28,11 @@ Starting main revision: 1441555c. No commits, pushes, merges, or training runs.
    of creating another timestamped SB3 directory inside the callback. Keep
    generic Hydra behavior for playback, data tools, and other frameworks scoped
    separately. Implemented as an SB3-specific hydra/output config group,
-   selected only by SB3 training entry points before composition; the shared
-   hydra_task_config decorator is unchanged.
+   used as Hydra's scoped default output choice only inside SB3 training entry
+   points. Explicit YAML defaults-list selections and CLI selections retain
+   normal Hydra precedence. The original Hydra config is restored after the
+   call, including composition failures; the shared hydra_task_config decorator
+   is unchanged.
 3. Preserve standard hydra.run.dir, hydra.sweep.dir, and hydra.sweep.subdir
    overrides, and LeRobot's existing run_dir/sweep_dir recipe settings. Avoid
    introducing a competing CLI path mechanism unless a concrete need emerges.
@@ -73,6 +79,18 @@ Starting main revision: 1441555c. No commits, pushes, merges, or training runs.
   could not resolve installed dependencies; valid reports came from approved
   unsandboxed runs. No package installation, GUI probe, simulation, or policy
   training has been run.
+- YAML output-group review follow-up: eight new regression cases failed
+  against f529a215, confirming explicit YAML selections were being replaced.
+  After the fix, 23 focused artifact/Hydra tests passed. Expanded the cases
+  to cover YAML/CLI precedence in both directions and scoped restoration
+  after composition errors; the original selection plus these regressions
+  now passes all 192 tests in 45.23 seconds. Output is saved in
+  local_only/yaml-output-pytest-full.txt. Scoped Ruff check/format and
+  whitespace checks pass on the final changes.
+- Repeated the same-environment Pyright comparison after the YAML fix:
+  main at 1441555c and this branch both report 16 errors and zero warnings;
+  there are zero introduced or resolved diagnostics. The JSON reports above
+  now contain these latest results. The follow-up changes remain uncommitted.
 - Exercise actual Hydra configuration/startup and training plumbing, including
   defaults, explicit overrides, custom configs, single runs, and multiruns.
 - Verify metadata and model outputs share the same resolved run directory,
@@ -112,8 +130,15 @@ Accepted design and implementation choices:
   while sharing the new output defaults and resume logger destination.
 - Regression fix: task fixtures remove only their own ConfigStore entry;
   restoring the whole store discards lazily registered Hydra plugin configs.
-  Hydra flags precede positional overrides: append SB3's default output-group
-  selection, and put -m before dataset/policy overrides in LeRobot sweep tests.
+  Hydra flags precede positional overrides; LeRobot sweep tests put -m first.
+- Review follow-up: the previous CLI-injected hydra/output=agxcave_sb3 choice
+  overrode explicit YAML output-group selections. Reproduced in eight cases
+  (primary/included YAML, custom/default group, single run/multirun). Replace
+  the CLI override with a context manager that copies Hydra's root config,
+  changes only its default output choice, and restores that config in finally.
+  This preserves the rest of ConfigStore, including lazily registered plugins.
+  Regression coverage also checks explicit CLI precedence and restoration after
+  successful calls and composition failures.
 - The historical explicit checkpoint in cluster_experiments/train_continue.sh
   intentionally remains under logs/sb3; existing artifacts were not moved.
 

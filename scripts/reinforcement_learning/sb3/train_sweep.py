@@ -39,7 +39,7 @@ from agxcave.agxrl.sb3 import (
     get_task_and_clean_args,
     create_sb3_env,
     setup_training_directory,
-    training_hydra_args,
+    training_hydra_output,
     Sb3VecEnvWrapper,
     setup_wandb_logging,
     get_wandb_callback,
@@ -311,11 +311,12 @@ args_cli = parser.parse_args(original_argv[1:])
 task_name: str = args_cli.task
 # Strip env sweep args from sys.argv so Hydra only sees its own key=value overrides
 _, _remaining_argv = parser.parse_known_args(sys.argv[1:])
-sys.argv[1:] = training_hydra_args(_remaining_argv)
+sys.argv[1:] = _remaining_argv
 if args_cli.checkpoint:
     args_cli.checkpoint = to_absolute_path(args_cli.checkpoint)
 
 
+@training_hydra_output()
 @hydra_task_config(task_name, "sb3_cfg_entry_point")
 def main(env_cfg, agent_cfg):
     """Train PPO agent with environment configuration sweep support."""

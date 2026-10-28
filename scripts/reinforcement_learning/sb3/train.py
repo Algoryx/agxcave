@@ -3,7 +3,6 @@
 import argparse
 import multiprocessing as mp
 import os
-import sys
 from hydra.utils import to_absolute_path
 from stable_baselines3 import PPO
 from stable_baselines3.common.callbacks import BaseCallback
@@ -14,7 +13,7 @@ from agxcave.agxrl.sb3 import (
     get_task_and_clean_args,
     create_sb3_env,
     setup_training_directory,
-    training_hydra_args,
+    training_hydra_output,
     Sb3VecEnvWrapper,
     setup_wandb_logging,
     get_wandb_callback,
@@ -68,9 +67,9 @@ args_cli = parser.parse_args(original_argv[1:])
 task_name: str = args_cli.task
 if args_cli.checkpoint:
     args_cli.checkpoint = to_absolute_path(args_cli.checkpoint)
-sys.argv[1:] = training_hydra_args(sys.argv[1:])
 
 
+@training_hydra_output()
 @hydra_task_config(task_name, "sb3_cfg_entry_point")
 def main(env_cfg, agent_cfg):
     mp.set_start_method("spawn", force=True)
