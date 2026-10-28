@@ -1,6 +1,8 @@
 # Viktor Wiberg | viktor.wiberg@algoryx.com
 import numpy as np
 
+import math
+
 from agxcave.agxenvs.utils.configclass import ConfigBase, configclass
 from agxcave.agxenvs import ManagerBasedEnvCfg
 from agxcave.agxenvs.sim import SimulationCfg
@@ -28,6 +30,7 @@ from agxcave.agxenvs.scene.materials.contact_material_cfg import (
 )
 from agxcave.agxenvs.terrains import DeformableTerrainCfg
 from agxcave.agxenvs.common import ViewerCfg
+from agxcave.agxenvs.sensors import IdealIMUCfg
 from agxcave.agxenvs import mdp
 from .contact_material_cfg import LOG_TERRAIN_CFG
 
@@ -45,6 +48,10 @@ class LogGraspingSceneCfg(InteractiveSceneCfg):
         observations_to_screen=True,
     )
     robot = KOMATSU_FORWARDER_CFG
+    imu = IdealIMUCfg(
+        attachment_frame_name="front_frame_observer",
+        euler_angle_adjustment=(0.0, 0.0, -math.pi / 2),
+    )
     terrain = DeformableTerrainCfg(
         terrain_material="dirt_1",
         element_size=0.2,

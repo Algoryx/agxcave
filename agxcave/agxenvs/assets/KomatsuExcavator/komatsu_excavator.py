@@ -11,7 +11,6 @@ import agxVehicle
 
 from agxPythonModules.utils.environment import application, root
 from agxcave.agxenvs.assets.articulation import Articulation
-from agxcave.agxenvs.sensors import IdealIMU, IdealIMUCfg
 
 if TYPE_CHECKING:
     from agxcave.agxenvs.assets.KomatsuExcavator.komatsu_excavator_cfg import KomatsuExcavatorCfg
@@ -34,9 +33,7 @@ class KomatsuExcavator(Articulation):
         self.track_width = self._resolve_lateral_track_distance()
         self.steering_info = self._set_steering_info(self.track_width)
 
-        self.imu = IdealIMU(
-            IdealIMUCfg(attachment_frame_name=self.get_observer_frame("Body.B1_ObserverBase").getName())
-        )
+        self.cabin_frame: agx.ObserverFrame = self.get_observer_frame("Body.B1_ObserverBase")
 
     def reset(self):
         super().reset()
@@ -217,8 +214,8 @@ class KomatsuExcavator(Articulation):
         """
         Get approximate elevation of the vehicle,
         """
-        approximate_IMU_height = 1.4859372405066245
-        return self.imu.position.z() - approximate_IMU_height
+        approximate_cabin_frame_height = 1.4859372405066245
+        return self.cabin_frame.getPosition().z() - approximate_cabin_frame_height
 
 
 def create_track_friction_model(

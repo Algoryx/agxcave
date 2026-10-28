@@ -1,5 +1,6 @@
 import numpy as np
 
+import agx
 import agxSDK
 import agxPowerLine
 
@@ -13,11 +14,11 @@ class EngineControl(DeallocateableStepEventListener):
     at different engine RPM. The torque is decided using a lookup table and a PID controller.
     """
 
-    def __init__(self, signals, imu):
+    def __init__(self, signals, velocity_frame: agx.ObserverFrame):
         super().__init__(agxSDK.StepEventListener.PRE_STEP)
 
         self.signals = signals
-        self.imu = imu
+        self.velocity_frame = velocity_frame
 
         self.target_speed = 0
 
@@ -62,7 +63,8 @@ class EngineControl(DeallocateableStepEventListener):
 
     def pre(self, time):
         # get torque range center point from PI-controller
-        torque_c, torque_curve_max = self.pid.get_torque_range_midpoint(self.target_speed, self.imu.local_velocity[0])
+        local_velocity = self.velocity_frame.transformVectorToLocal(self.velocity_frame.getVelocity())
+        torque_c, torque_curve_max = self.pid.get_torque_range_midpoint(self.target_speed, local_velocity.x())
 
         # calculate torque range endpoints
         torque_min = torque_c - self.interval_size

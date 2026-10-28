@@ -4,6 +4,7 @@ import numpy as np
 from agxcave.agxenvs.assets.KomatsuExcavator.komatsu_excavator import KomatsuExcavator
 from agxcave.agxenvs.assets import MeshObject
 from agxcave.agxenvs.managers.scene_entity_cfg import SceneEntityCfg
+from agxcave.agxenvs.sensors import IdealIMU
 from agxcave.agxenvs.utils.agx_utils import vec3_to_tensor
 
 
@@ -159,7 +160,7 @@ def partially_filled_bucket_termination(
     condition_1 = shovel_fraction > fill_threshold
 
     # II: Close enough
-    base_position = robot.imu.position
+    base_position = robot.cabin_frame.getPosition()
     distance_to_base = (robot.get_bucket_position() - base_position).length()
     PD = 3  # lite mer än minsta avståndet
     condition_2 = distance_to_base < PD + pullup_zone_width
@@ -223,16 +224,13 @@ def bucket_velocity_termination(
 
 def base_motion_termination(
     env,
-    robot_cfg: SceneEntityCfg,
+    imu_cfg: SceneEntityCfg,
     threshold=0.2,
 ):
     """T5: Base motion"""
 
-    # Get robot
-    robot = cast(KomatsuExcavator, env.scene.assets[robot_cfg.name])
-
-    base_imu = robot.imu
-    velocity = base_imu.velocity
+    imu = cast(IdealIMU, env.scene.sensors[imu_cfg.name])
+    velocity = imu.velocity
     speed = velocity.length()
 
     too_fast = speed > threshold
@@ -291,7 +289,7 @@ def pullup_distance_termination(
     """T7: Pullup distance"""
     robot = cast(KomatsuExcavator, env.scene.assets[robot_cfg.name])
 
-    base_position = robot.imu.position
+    base_position = robot.cabin_frame.getPosition()
     distance_to_base = (robot.get_bucket_position() - base_position).length()
     PD = 3  # lite mer än minsta avståndet
     too_close_to_base = distance_to_base < PD

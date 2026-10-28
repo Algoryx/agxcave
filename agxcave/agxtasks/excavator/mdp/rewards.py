@@ -14,6 +14,7 @@ from agxcave.agxenvs.assets import MeshObject
 from agxcave.agxenvs.assets import Articulation
 from agxcave.agxenvs.assets.KomatsuExcavator.komatsu_excavator import KomatsuExcavator
 from agxcave.agxenvs.managers.scene_entity_cfg import SceneEntityCfg
+from agxcave.agxenvs.sensors import IdealIMU
 from agxcave.agxenvs.utils.agx_utils import vec3_to_tensor
 from agxcave.agxenvs.utils.openplx import get_agx_name
 
@@ -238,12 +239,12 @@ def too_deep_penalty(env, robot_cfg: SceneEntityCfg, depth_threshold: float = -1
     return torch.tensor(0.0, device=env.device)
 
 
-def chassis_stability_penalty(env, robot_cfg: SceneEntityCfg, min_threshold: float = 0.087) -> torch.Tensor:
+def chassis_stability_penalty(env, imu_cfg: SceneEntityCfg, min_threshold: float = 0.087) -> torch.Tensor:
     """
     Chassis stability with smooth penalty.
     """
-    robot = cast(KomatsuExcavator, env.scene.assets[robot_cfg.name])
-    _, pitch, _ = robot.imu.ypr
+    imu = cast(IdealIMU, env.scene.sensors[imu_cfg.name])
+    _, pitch, _ = imu.ypr
     pitch = abs(pitch)
 
     if pitch > min_threshold:
@@ -492,7 +493,7 @@ def move_down_reward(
     dt = simulation().getTimeStep()
 
     # Close enough
-    base_position = robot.imu.position
+    base_position = robot.cabin_frame.getPosition()
     distance_to_base = (robot.get_bucket_position() - base_position).length()
     PD = 3  # lite mer än minsta avståndet
     condition_2 = distance_to_base < PD + pullup_zone_width
@@ -561,7 +562,7 @@ def bucket_curling_velocity_reward(
     shovel_fraction = shovel.getDeadLoadFraction()
 
     # Close enough
-    base_position = robot.imu.position
+    base_position = robot.cabin_frame.getPosition()
     distance_to_base = (robot.get_bucket_position() - base_position).length()
 
     PD = 3  # lite mer än minsta avståndet
@@ -620,7 +621,7 @@ def power_reward(
 
     condition_1 = shovel_fraction > fill_threshold
 
-    base_position = robot.imu.position
+    base_position = robot.cabin_frame.getPosition()
     distance_to_base = (robot.get_bucket_position() - base_position).length()
     PD = 3  # lite mer än minsta avståndet
     condition_2 = distance_to_base < PD + pullup_zone_width
@@ -668,7 +669,7 @@ def max_depth_tracking_reward(
 
     condition_1 = shovel_fraction > fill_threshold
 
-    base_position = robot.imu.position
+    base_position = robot.cabin_frame.getPosition()
     distance_to_base = (robot.get_bucket_position() - base_position).length()
     PD = 3  # lite mer än minsta avståndet
     condition_2 = distance_to_base < PD + pullup_zone_width

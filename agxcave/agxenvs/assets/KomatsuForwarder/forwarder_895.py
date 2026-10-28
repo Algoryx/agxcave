@@ -14,7 +14,6 @@ from agxPythonModules.tools.read_file import SimulationFile
 
 from agxcave.agxenvs.assets.articulation import Articulation
 from agxcave.agxenvs.assets.KomatsuForwarder.wheel_bogie import WheelBogie
-from agxcave.agxenvs.sensors import IdealIMU, IdealIMUCfg
 from agxcave.agxenvs.assets.KomatsuForwarder.engine_control import EngineControl
 
 
@@ -29,7 +28,7 @@ class Forwarder895(Articulation):
     Create a komatsu forwarder from a given plx-file. This class will set up:
     - Signals for controlling the forwarder (forward speed and steering speed)
     - A special EngineControl class is added as a listener to control the toque of the engine
-    - An IMU in the front of the vehicle
+    - A reference frame in the front of the vehicle
     - Planetary Gears at the wheel bogies for correct behaviour of them
     - TwoBodyTires are set up for all wheels
     """
@@ -59,11 +58,7 @@ class Forwarder895(Articulation):
         # fmt: on
         self.observer = agx.ObserverFrame("front_frame_observer", self.get_rigid_body("FrontFrame"), transform)
         self.sim.add(self.observer)
-        self.imu = IdealIMU(
-            IdealIMUCfg(attachment_frame_name=self.observer.getName(), euler_angle_adjustment=(0.0, 0.0, -np.pi / 2))
-        )
-
-        self.engine_control = EngineControl(self.joint_interface.signals, self.imu)
+        self.engine_control = EngineControl(self.joint_interface.signals, self.observer)
         self.sim.add(self.engine_control)
 
         self.rear_frame = self.get_rigid_body("RearFrame")

@@ -10,6 +10,7 @@ from agxcave.agxenvs.scene import InteractiveSceneCfg, ResetRelaxationCfg, Scene
 from agxcave.agxenvs.managers.scene_entity_cfg import SceneEntityCfg
 from agxcave.agxenvs import mdp
 from agxcave.agxenvs.common import ViewerCfg
+from agxcave.agxenvs.sensors import IdealIMUCfg
 from agxcave.agxenvs.assets.KomatsuExcavator.komatsu_excavator_cfg import (
     BUCKET_PARTICLE_CFG,
     BUCKET_TERRAIN_CFG,
@@ -32,6 +33,7 @@ class SceneCfg(InteractiveSceneCfg):
         up=(0, 0, 1),
     )
     robot = KOMATSU_EXCAVATOR_CFG
+    imu = IdealIMUCfg(attachment_frame_name=robot.plx_cfg.get_full_name("Body.B1_ObserverBase"))
     reset_relaxation = ResetRelaxationCfg(max_steps=60, fail_on_unstable=False)
     terrain = DeformableTerrainCfg(terrain_material="sand_1")
     bucket_terrain_cm = BUCKET_TERRAIN_CFG
@@ -115,7 +117,7 @@ class ObservationsCfg(ConfigBase):
         cabin_pitch = ObservationTermCfg(
             func=mdp.robot_pitch_from_ypr,
             params={
-                "robot_cfg": SceneEntityCfg(name="robot"),
+                "imu_cfg": SceneEntityCfg("imu"),
             },
         )
         last_action = ObservationTermCfg(func=mdp.last_action)

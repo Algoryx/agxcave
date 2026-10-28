@@ -23,10 +23,10 @@ def rock_pos_rel_cabin(
     body = cast(MeshObject, env.scene.assets[body_cfg.name])
     body_pos_w = body.get_position()
 
-    # Use IMU/cabin frame for consistency with other observations
-    pos_rel_cabin = robot.imu.transform_point_to_local(body_pos_w)
+    # Express the position in the robot cabin frame
+    pos_rel_cabin = robot.cabin_frame.transformPointToLocal(body_pos_w)
 
-    return torch.tensor(list(pos_rel_cabin), device=env.device).unsqueeze(0)
+    return torch.tensor((pos_rel_cabin.x(), pos_rel_cabin.y(), pos_rel_cabin.z()), device=env.device).unsqueeze(0)
 
 
 def ee_lin_pos_c(
@@ -38,8 +38,8 @@ def ee_lin_pos_c(
     Returns [x, y, z] in cabin coordinates.
     """
     robot = cast(KomatsuExcavator, env.scene.assets[robot_cfg.name])
-    ee_pos_c = robot.imu.transform_point_to_local(robot.get_tip_position())
-    return torch.tensor(ee_pos_c, device=env.device).unsqueeze(0)
+    ee_pos_c = robot.cabin_frame.transformPointToLocal(robot.get_tip_position())
+    return torch.tensor((ee_pos_c.x(), ee_pos_c.y(), ee_pos_c.z()), device=env.device).unsqueeze(0)
 
 
 def ee_lin_vel_c(
@@ -51,9 +51,9 @@ def ee_lin_vel_c(
     Returns [vx, vy, vz] in cabin coordinates.
     """
     robot = cast(KomatsuExcavator, env.scene.assets[robot_cfg.name])
-    ee_vel_c = robot.imu.transform_vector_to_local(robot.get_tip_velocity())
+    ee_vel_c = robot.cabin_frame.transformVectorToLocal(robot.get_tip_velocity())
 
-    return torch.tensor(ee_vel_c, device=env.device).unsqueeze(0)
+    return torch.tensor((ee_vel_c.x(), ee_vel_c.y(), ee_vel_c.z()), device=env.device).unsqueeze(0)
 
 
 def ee_to_target_c(
@@ -74,8 +74,8 @@ def ee_to_target_c(
     ee_agx = agx.Vec3(ee_pos_w.x(), ee_pos_w.y(), ee_pos_w.z())
     delta_w = target_agx - ee_agx
 
-    delta_c = robot.imu.transform_vector_to_local(delta_w)
-    return torch.tensor(delta_c, device=env.device).unsqueeze(0)
+    delta_c = robot.cabin_frame.transformVectorToLocal(delta_w)
+    return torch.tensor((delta_c.x(), delta_c.y(), delta_c.z()), device=env.device).unsqueeze(0)
 
 
 def target_pos_relative_to_excavator(
@@ -99,6 +99,6 @@ def target_pos_relative_to_excavator(
     target_pos_w = agx.Vec3(target_world_pos[0], target_world_pos[1], target_world_pos[2])
 
     # Transform world position to excavator-relative coordinates
-    target_pos_rel = robot.imu.transform_point_to_local(target_pos_w)
+    target_pos_rel = robot.cabin_frame.transformPointToLocal(target_pos_w)
 
-    return torch.tensor(target_pos_rel, device=env.device).unsqueeze(0)
+    return torch.tensor((target_pos_rel.x(), target_pos_rel.y(), target_pos_rel.z()), device=env.device).unsqueeze(0)
