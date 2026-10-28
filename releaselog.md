@@ -17,7 +17,7 @@
   - Add rigid-body and OpenPLX loader visibility settings to suppress body visuals and center-of-mass axes without changing caller-owned loader configuration.
   - Add SimulationCfg.num_threads to configure AGX's process-wide worker thread count, defaulting to 1. Values must be positive integers.
   - Add boom-tip position and velocity actions with independent radial, slew, and vertical commands. `BoomTipIKMethod` commands slew directly and solves translation with the remaining joints, leaving orientation unconstrained.
-  - Breaking changes: Use the generic IK `solve(q_current=..., target=...)` interface with a typed `IK_OBJECTIVE` declared by each action.
+  - Breaking changes: IK method constructors now require an explicit objective, selected by each action through its typed `IK_OBJECTIVE`.
     - Actions own target conversion and orientation policy; objective strategies prepare the solve, while methods own numerical settings and inversion. Constructors take the objective explicitly. Move boom-tip target imports to `ik_objectives`.
     - Replace `PositionDifferentialIKMethod` and `VelocityDifferentialIKMethod` with `DifferentialIKMethod`, and their corresponding configuration classes with `DifferentialIKMethodCfg`.
   - Add the `Forwarder-Grasping-Boom-Tip-Control-v0` task with keyboard and joystick teleoperation and hinge-to-cylinder mappings.

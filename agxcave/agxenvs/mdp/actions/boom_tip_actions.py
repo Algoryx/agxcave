@@ -129,7 +129,7 @@ class BoomTipPositionAction(BoomTipActionBase[BoomTipPositionTarget]):
 
     def apply_actions(self) -> None:
         q_current = self._get_current_q()
-        candidate = self._ik_method.solve(q_current=q_current, target=self._target)
+        candidate = self._ik_method.compute_joint_targets(q_current=q_current, target=self._target)
         self._record_ik_result(candidate)
 
         joint_positions = q_current if candidate is None else candidate
@@ -167,7 +167,7 @@ class BoomTipVelocityAction(BoomTipActionBase[BoomTipVelocityTarget]):
             radial_b = self._radial_direction_b(position_b, reference_b.getTranslate(), z_axis_b)
             linear_velocity_b += radius_velocity * radial_b
         self._target = BoomTipVelocityTarget(self._theta_joint_index, theta_velocity, linear_velocity_b)
-        candidate = self._ik_method.solve(q_current=q, target=self._target)
+        candidate = self._ik_method.compute_joint_targets(q_current=q, target=self._target)
         self._record_ik_result(candidate)
 
         joint_velocities = [0.0] * self._num_joints if candidate is None else candidate

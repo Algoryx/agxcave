@@ -19,7 +19,7 @@ type JacobianInverseMethod = Literal["pseudoinverse", "damped_least_squares"]
 
 
 class BaseIKMethod[TargetT](ABC):
-    """Common typed solve contract; construction is shared by all IK methods."""
+    """Common typed joint-target computation contract; construction is shared by all IK methods."""
 
     SUPPORTED_OBJECTIVES: ClassVar[frozenset[IKObjectiveType]]
     cfg: BaseIKMethodCfg[TargetT]
@@ -36,7 +36,7 @@ class BaseIKMethod[TargetT](ABC):
             raise ValueError(f"{cls.__name__} does not support IK objective {objective_type.name!r}.")
 
     @abstractmethod
-    def solve(self, *, q_current: Sequence[float], target: TargetT) -> list[float] | None:
+    def compute_joint_targets(self, *, q_current: Sequence[float], target: TargetT) -> list[float] | None:
         """Return joint commands in chain units, or None when the solve fails."""
         raise NotImplementedError
 
@@ -46,7 +46,7 @@ class PositionIKMethod(BaseIKMethod[AgxPose]):
 
     SUPPORTED_OBJECTIVES = frozenset({IKObjectiveType.POSE})
 
-    def solve(self, *, q_current: Sequence[float], target: AgxPose) -> list[float] | None:
+    def compute_joint_targets(self, *, q_current: Sequence[float], target: AgxPose) -> list[float] | None:
         return self._chain.compute_IK_b(q_current=q_current, target_pose=target)
 
 
@@ -58,7 +58,7 @@ class DifferentialIKMethod[TargetT](BaseIKMethod[TargetT]):
     )
     cfg: DifferentialIKMethodCfg[TargetT]
 
-    def solve(self, *, q_current: Sequence[float], target: TargetT) -> list[float] | None:
+    def compute_joint_targets(self, *, q_current: Sequence[float], target: TargetT) -> list[float] | None:
         problem = self._objective.build_problem(self._chain, q_current, target)
         if problem.skip_zero_task and not np.any(problem.task_vector):
             return problem.joint_targets.tolist()

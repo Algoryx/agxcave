@@ -383,7 +383,7 @@ def test_task_space_position_action_uses_differential_ik_and_falls_back_when_it_
         captured["joint_target"] = target
 
     monkeypatch.setattr(action._chain, "compute_FK_b", _fake_fk_b)
-    monkeypatch.setattr(action._ik_method, "solve", _fake_solve)
+    monkeypatch.setattr(action._ik_method, "compute_joint_targets", _fake_solve)
     monkeypatch.setattr(action._asset, "set_joint_position_target", _fake_set_joint_position_target)
 
     action.process_actions(torch.tensor([0.02, -0.01, 0.03], device=action.device))
@@ -537,7 +537,7 @@ def test_task_space_pose_action_uses_differential_ik(
         captured["joint_target"] = target
 
     monkeypatch.setattr(action._chain, "compute_FK_b", _fake_fk_b)
-    monkeypatch.setattr(action._ik_method, "solve", _fake_solve)
+    monkeypatch.setattr(action._ik_method, "compute_joint_targets", _fake_solve)
     monkeypatch.setattr(action._asset, "set_joint_position_target", _fake_set_joint_position_target)
 
     action.process_actions(torch.tensor([0.02, -0.01, 0.03, 0.1, 0.1, 0.0], device=action.device))
@@ -605,7 +605,7 @@ def test_task_space_velocity_actions_apply_joint_velocity_targets(
 
     monkeypatch.setattr(
         action._ik_method,
-        "solve",
+        "compute_joint_targets",
         _fake_solve,
     )
     monkeypatch.setattr(action._asset, "set_joint_velocity_target", _fake_set_joint_velocity_target)
@@ -683,7 +683,7 @@ def test_task_space_velocity_actions_command_zero_velocity_when_ik_fails(
 
     monkeypatch.setattr(
         action._ik_method,
-        "solve",
+        "compute_joint_targets",
         _fake_solve,
     )
     monkeypatch.setattr(action._asset, "set_joint_velocity_target", _fake_set_joint_velocity_target)
@@ -791,7 +791,7 @@ def test_relative_action_latches_pose_once_per_command(
         return list(q_current)
 
     monkeypatch.setattr(action._chain, "compute_FK_b", fk)
-    monkeypatch.setattr(action._ik_method, "solve", ik)
+    monkeypatch.setattr(action._ik_method, "compute_joint_targets", ik)
     command = [0.2, 0, 0] + ([0, 0, 0.2] if action.action_dim == 6 else [])
     action.process_actions(torch.tensor(command))
     expected_rotation = (
@@ -847,7 +847,7 @@ def test_task_space_action_initializes_and_resets_target_to_current_pose(
         solves.append(target)
         return None
 
-    monkeypatch.setattr(action._ik_method, "solve", ik)
+    monkeypatch.setattr(action._ik_method, "compute_joint_targets", ik)
     monkeypatch.setattr(action._asset, "set_joint_position_target", targets.append)
     initial_rotation, initial_position = action._chain.compute_FK_b(q=action._get_current_q())
     assert action.action_was_accepted == ActionAcceptance.NOT_EVALUATED
@@ -909,7 +909,7 @@ def test_absolute_action_uses_fixed_command_with_fresh_joint_state(
 
     monkeypatch.setattr(action._chain, "compute_FK_b", fk)
     monkeypatch.setattr(action, "_get_current_q", lambda: list(current_q))
-    monkeypatch.setattr(action._ik_method, "solve", ik)
+    monkeypatch.setattr(action._ik_method, "compute_joint_targets", ik)
     command = [0.2, 0.4, 0.6] + ([0, 0, 0.2] if action.action_dim == 6 else [])
     expected_rotation = (
         agx_math.quat_from_angle_axis(agx.Vec3(0, 0, 0.1)) if action.action_dim == 6 else agx.Quat(*rotation)
@@ -950,7 +950,7 @@ def test_velocity_target_lifecycle(panda_action_env, monkeypatch, action_type, c
 
     monkeypatch.setattr(
         action._ik_method,
-        "solve",
+        "compute_joint_targets",
         ik,
     )
     action.apply_actions()

@@ -186,7 +186,7 @@ class TaskSpacePositionAction(TaskSpaceAction[agx_math.AgxPose]):
 
     def apply_actions(self) -> None:
         q = self._get_current_q()
-        candidate = self._ik_method.solve(q_current=q, target=self._target)
+        candidate = self._ik_method.compute_joint_targets(q_current=q, target=self._target)
         self._record_ik_result(candidate)
 
         new_q = q if candidate is None else candidate
@@ -219,7 +219,7 @@ class TaskSpacePoseAction(TaskSpaceAction[agx_math.AgxPose]):
 
     def apply_actions(self) -> None:
         q = self._get_current_q()
-        candidate = self._ik_method.solve(q_current=q, target=self._target)
+        candidate = self._ik_method.compute_joint_targets(q_current=q, target=self._target)
         self._record_ik_result(candidate)
 
         new_q = q if candidate is None else candidate
@@ -259,7 +259,7 @@ class TaskSpaceLinearVelocityAction(TaskSpaceAction[agx_math.AgxTwist]):
     def apply_actions(self) -> None:
         q = self._get_current_q()
 
-        candidate = self._ik_method.solve(q_current=q, target=self._target)
+        candidate = self._ik_method.compute_joint_targets(q_current=q, target=self._target)
         self._record_ik_result(candidate)
 
         joint_velocities = [0.0] * self._num_joints if candidate is None else candidate
@@ -289,7 +289,7 @@ class TaskSpaceTwistAction(TaskSpaceAction[agx_math.AgxTwist]):
     def apply_actions(self) -> None:
         q = self._get_current_q()
 
-        candidate = self._ik_method.solve(q_current=q, target=self._target)
+        candidate = self._ik_method.compute_joint_targets(q_current=q, target=self._target)
         self._record_ik_result(candidate)
 
         joint_velocities = [0.0] * self._num_joints if candidate is None else candidate
