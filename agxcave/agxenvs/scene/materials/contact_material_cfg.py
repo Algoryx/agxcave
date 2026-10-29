@@ -7,6 +7,7 @@ from enum import IntEnum
 import agx
 
 from agxcave.agxenvs.utils.configclass import ConfigBase, MISSING, configclass
+from .contact_material import ContactMaterial
 
 
 TerrainMaterialVariant = Literal["terrain", "particle"]
@@ -86,6 +87,8 @@ class FrictionModelCfg(ConfigBase):
 
 @configclass
 class ContactMaterialCfg(ConfigBase):
+    class_type: type[ContactMaterial] = ContactMaterial
+
     entity1: AssetMaterialRef = MISSING
     entity2: AssetMaterialRef | TerrainMaterialRef = MISSING
 
