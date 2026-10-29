@@ -17,6 +17,12 @@ as f529a215. A follow-up fix for YAML output-group precedence is implemented
 and verified; its results are recorded separately below. No agent commits,
 pushes, merges, or training runs.
 
+Review status, 29 October 2026: addressing Anna's comments one at a time.
+Comment 1 simplifies the getting-started instructions for choosing an output
+folder; it removes working-directory internals and output-group precedence
+details from the beginner training-artifacts section. This is a documentation
+change only; the implemented override behavior and regression tests are unchanged.
+
 ## Implementation Steps
 
 1. Agreed default root and override contract:
@@ -54,6 +60,8 @@ pushes, merges, or training runs.
 
 ## Verification
 
+- Anna review comment 1 (29 October): inspected the documentation diff and
+  passed git diff --check. No Python changes or runtime checks for this edit.
 - Passed: scoped Ruff check and format checks on all 13 changed Python files;
   git diff --check. Recheck after any subsequent changes.
 - Passed after the user's authorization to reproduce failures: 40 tests in

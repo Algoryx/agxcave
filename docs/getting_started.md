@@ -196,21 +196,16 @@ matching normalization files, effective `env.yaml` and `agent.yaml`, Hydra's
 `.hydra/` metadata, and `tensorboard/` events. Local W&B files and evaluation
 videos also stay inside the run. General application logs remain in `logs/`.
 
-Hydra chooses the run directory once. To select a different destination:
+To save a training run in a different folder:
 
 ```bash
 agxcave train agxcave/UnitreeH1-Locomotion-v0 --headless \
   --hydra-override hydra.run.dir=agxcave_outputs/sb3/h1-pilot
 ```
 
-Relative destinations are based on the launch directory even with
-`hydra.job.chdir=true`. Absolute paths are supported. Use a new destination for
-each run; SB3 refuses to replace existing training artifacts.
-
-A custom YAML config can select an output group with
-`override hydra/output: <layout>` in its defaults list. That selection takes
-precedence over SB3's default layout; an explicit command-line
-`--hydra-override hydra/output=<layout>` takes precedence over the YAML selection.
+Relative paths start from the folder where you run the command. You can also
+use an absolute path. Choose a new output folder for each run; training stops
+if the folder already contains training results.
 
 Multiruns default to
 `agxcave_outputs/sb3/<agent.experiment_name>/sweeps/<timestamp>/<job-number>/`.
