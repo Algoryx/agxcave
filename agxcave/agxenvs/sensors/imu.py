@@ -80,7 +80,10 @@ class IdealIMU(Sensor):
     def rpy(self) -> tuple[float, float, float]:
         quaternion = self.attachment_frame.getRotation()
         # adjust the yaw, pitch and roll if necessary
-        angle = agx.EulerAngles(quaternion, agx.EulerConvention.XYZs).asVec3() + self.euler_angle_adjustment.asVec3()
+        adjustment = self.euler_angle_adjustment.asVec3()
+        angle = agx.EulerAngles(quaternion, agx.EulerConvention.XYZs).asVec3() + agx.Vec3(
+            adjustment.z(), adjustment.y(), adjustment.x()
+        )
         rpy = agx.EulerAngles(angle, agx.EulerConvention.XYZs)
         return rpy.x(), rpy.y(), rpy.z()
 

@@ -667,7 +667,7 @@ def max_depth_tracking_reward(
 
     condition_1 = shovel_fraction > fill_threshold
 
-    base_position = robot.imu.get_position()
+    base_position = robot.cabin_frame.getPosition()
     distance_to_base = (robot.get_bucket_position() - base_position).length()
     PD = 3  # lite mer än minsta avståndet
     condition_2 = distance_to_base < PD + pullup_zone_width

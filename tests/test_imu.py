@@ -77,8 +77,9 @@ def test_imu_adjustment_and_relative_orientation(imu_setup, simulation):
     other = IdealIMU(IdealIMUCfg(attachment_frame_name="other_imu_frame"))
     try:
         assert adjusted.ypr == pytest.approx((0.2, 0.1, -0.3))
-        assert adjusted.rpy == pytest.approx((0.2, 0.1, -0.3))
+        assert adjusted.rpy == pytest.approx((-0.3, 0.1, 0.2))
         assert roll_adjusted.ypr == pytest.approx((0, 0, -math.pi / 2))
+        assert roll_adjusted.rpy == pytest.approx((-math.pi / 2, 0, 0))
         body.setRotation(agx.Quat(0.2, agx.Vec3.Z_AXIS()))
         assert relative_yaw_pitch_roll(imu.attachment_frame, other.attachment_frame) == pytest.approx(
             (0.3, 0, 0), abs=1e-12
@@ -87,6 +88,19 @@ def test_imu_adjustment_and_relative_orientation(imu_setup, simulation):
         adjusted.close()
         roll_adjusted.close()
         other.close()
+
+
+@pytest.mark.parametrize(
+    ("adjustment", "expected_rpy"),
+    [((0.2, 0, 0), (0, 0, 0.2)), ((0, 0.1, 0), (0, 0.1, 0)), ((0, 0, -0.3), (-0.3, 0, 0))],
+)
+def test_imu_adjustment_axes(imu_setup, adjustment, expected_rpy):
+    imu = IdealIMU(IdealIMUCfg(attachment_frame_name="imu_frame", euler_angle_adjustment=adjustment))
+    try:
+        assert imu.ypr == pytest.approx(adjustment)
+        assert imu.rpy == pytest.approx(expected_rpy)
+    finally:
+        imu.close()
 
 
 def test_imu_data_is_live_and_survives_reset(imu_setup):
