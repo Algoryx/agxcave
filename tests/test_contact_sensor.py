@@ -23,6 +23,7 @@ def test_contact_sensor_reports_force_for_a_contacting_model_body(simulation):
 
     for _ in range(10):
         simulation.stepForward()
+        sensor.update(simulation.getTimeStep())
 
     forces = sensor.net_forces()
 
@@ -54,6 +55,7 @@ def test_contact_sensor_reports_multiple_bodies_in_configured_order(simulation):
 
     for _ in range(10):
         simulation.stepForward()
+        sensor.update(simulation.getTimeStep())
 
     reader = agx.ContactForceReader(simulation)
     expected_forces = np.stack(
@@ -72,3 +74,35 @@ def test_contact_sensor_reports_multiple_bodies_in_configured_order(simulation):
         rtol=1.0e-5,
         atol=1.0e-6,
     )
+
+
+@pytest.mark.parametrize("period, steps_per_sample", [(0.0, 1), (0.1, 5)])
+def test_contact_sensor_uses_shared_period_and_refreshes_on_reset(simulation, monkeypatch, period, steps_per_sample):
+    _add_sphere(simulation, "test_robot.foot", (0.0, 0.0, 1.0), radius=0.25)
+    simulation.setTimeStep(0.02)
+    sensor = ContactSensor(ContactSensorCfg(model_name="test_robot", body_names=("foot",), update_period=period))
+    samples = []
+
+    def read_force(body):
+        samples.append(body)
+        return np.full(3, len(samples), dtype=np.float32)
+
+    monkeypatch.setattr(sensor, "_net_force_on_body", read_force)
+    np.testing.assert_array_equal(sensor.data, np.ones((1, 3), dtype=np.float32))
+    expected_samples = 1
+    for step in range(1, 13):
+        simulation.stepForward()
+        sensor.update(simulation.getTimeStep())
+        expected_samples = 1 + step // steps_per_sample
+        # Sampling is lazy, and both accessors share the same cached reading.
+        previous_samples = len(samples)
+        np.testing.assert_array_equal(sensor.net_forces(), np.full((1, 3), expected_samples))
+        np.testing.assert_array_equal(sensor.data, np.full((1, 3), expected_samples))
+        assert len(samples) == expected_samples
+        assert len(samples) - previous_samples <= 1
+
+    sensor.reset()
+    np.testing.assert_array_equal(sensor.data, np.full((1, 3), expected_samples + 1))
+    assert len(samples) == expected_samples + 1
+    sensor.update(0.02)
+    np.testing.assert_array_equal(sensor.data, np.full((1, 3), expected_samples + 1 + (period == 0.0)))

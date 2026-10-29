@@ -57,11 +57,11 @@ against the measured end-effector pose once in `process_actions()`. All inner
 physics steps pursue that fixed target. A new action references the latest
 measured pose, even if the previous target has not been reached. Rotational
 increments use base-frame rotation vectors in radians and left-multiply the
-measured quaternion. Both relative and absolute position actions hold the orientation measured
-at action arrival. Absolute pose commands also resolve their target during
+measured quaternion. With `constrain_orientation=True`, relative and absolute
+position actions hold orientation measured at action arrival. Absolute pose commands also resolve their target during
 processing. Position and pose actions initialize their target to the current
-pose and restore it to the current pose on reset. Velocity actions initialize
-and reset their twist target to zero. Each subclass resolves its generic target
+pose (or position when orientation is unconstrained) and restore it on reset. Velocity actions initialize
+and reset their velocity target to zero. Each subclass resolves its generic target
 during processing and uses it directly during application. Targets are always defined.
 
 This corrects the earlier behavior that reapplied each delta on every physics
@@ -189,6 +189,14 @@ state, counters, and manager statistics before resetting the scene. A curriculum
 that changes generation inputs must update those inputs during `compute()`.
 Trenching's difficulty curriculum synchronizes its terrain recipe this way.
 
+Curricula run on every environment reset, including the first reset, rather than
+on each policy step. At startup there is no completed episode: counters and reward
+sums are zero, and episode metadata in `extras` may be absent. Terms must handle
+this initial call safely. For example, H1 reports its starting velocity range and
+only expands it after a qualifying completed episode. The reset replaces
+`extras["log"]` before curriculum computation; curricula should read completed
+reward sums from the reward manager and episode metadata from the environment.
+
 `scene.reset()` resets terrain, assets, and sensors, then
 `event_manager.apply("reset")` establishes randomized physical state. Only the
 `reset` event mode is supported; these events run after scene reset so default
@@ -201,6 +209,12 @@ terms have captured the settled scene. Teleoperation resets next. Episode counte
 clear after these callbacks while lifetime counters are preserved, so initial
 observations and the existing reward/cost evaluation at `dt=0` see episode step
 zero. That evaluation still calls terms and can update their internal state.
+
+Curriculum computation precedes command reset, so updated ranges on the live
+command term are used when commands are resampled for the next episode. Command
+terms also sample during construction to make commands immediately available;
+the first environment reset samples again. A manual command override is preserved
+instead of resampling until the override is cleared.
 
 `EventManager.reset()` does not execute events. Direct callers that previously used
 it for randomization must call `apply("reset")` separately, after resetting the

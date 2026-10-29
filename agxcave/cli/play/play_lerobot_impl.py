@@ -13,7 +13,8 @@ from lerobot.policies.factory import get_policy_class, make_pre_post_processors
 from lerobot.policies.utils import build_inference_frame
 
 from agxcave.agxenvs import ManagerBasedEnv
-from agxcave.agxrl.lerobot.dataset_utils import create_env, get_features_from_env, prepare_obs_for_lerobot
+from agxcave.agxrl.lerobot.dataset_utils import get_features_from_env, prepare_obs_for_lerobot
+from agxcave.agxrl.lerobot.environment import create_env
 
 from ..argparse_helper import build_agx_args
 

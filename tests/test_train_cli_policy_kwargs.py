@@ -1,7 +1,7 @@
 import pytest
 import torch
 
-from agxcave.cli.train_cli import _parse_policy_kwargs
+from agxcave.cli.train_impl import _parse_policy_kwargs
 
 
 def test_parse_policy_kwargs_rejects_null_config():

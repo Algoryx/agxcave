@@ -62,6 +62,9 @@ def test_interactive_scene_defers_sensor_construction():
         def _initialize_impl(self):
             calls.append("sensor")
 
+        def _update_buffers_impl(self):
+            pass
+
         @property
         def data(self):
             return None

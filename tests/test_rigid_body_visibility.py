@@ -106,13 +106,15 @@ def test_hidden_openplx_preserves_debug_renderer_with_graphics(tmp_path, authore
     # Initialize graphics without opening a window; render_interval=0 would miss the fallback.
     ctx = SimulationContext(SimulationCfg(headless=True, render_interval=1), agx_args=None)
     try:
+        root = ctx.root
+        assert root is not None, "Graphics initialization must create a scene root."
         # Existing scene visuals must not affect the hidden import's behavior.
         other_cfg = BoxRigidBodyCfg()
         other = other_cfg.class_type(other_cfg)
         ctx.app.setEnableDebugRenderer(debug_enabled)
         ctx.step(render=True)
         assert ctx.app.getEnableDebugRenderer() == debug_enabled
-        children = ctx.root.getNumChildren()
+        children = root.getNumChildren()
 
         cfg = OpenPlxRigidBodyCfg(
             plx_cfg=OpenPLXLoadCfg(namespace=None, model_name="cube", model_path=model),
@@ -128,9 +130,9 @@ def test_hidden_openplx_preserves_debug_renderer_with_graphics(tmp_path, authore
             assert any(body == asset.body for body in ctx.sim.getRigidBodies())
             ctx.step(render=True)
             assert ctx.app.getEnableDebugRenderer() == debug_enabled
-            assert ctx.root.getNumChildren() == children
+            assert root.getNumChildren() == children
             for geometry in asset.body.getGeometries():
-                assert agxOSG.findGeometryNode(geometry, ctx.root) is None
+                assert agxOSG.findGeometryNode(geometry, root) is None
                 if not debug_enabled:
                     for shape in geometry.getShapes():
                         proxy = ctx.sim.getRenderManager().findShapeProxy(shape)

@@ -91,7 +91,7 @@ def test_accepts_none_value():
 
 
 def test_accepts_slice_value():
-    # play_sb3_cli converts slice strings in saved env.yaml back to slices before updating the config.
+    # play_sb3_impl converts slice strings in saved env.yaml back to slices before updating the config.
     cfg = ContainerCfg()
 
     update_class_from_dict(cfg, {"indices": slice(0, 2)})

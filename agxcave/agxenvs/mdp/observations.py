@@ -19,48 +19,20 @@ if TYPE_CHECKING:
 
 def camera_rgb(env, camera_cfg: SceneEntityCfg) -> torch.Tensor:
     """Return (3, H, W) float32 in [0,1] – only if depth_camera == False."""
-    # Graceful handling if camera sensor is not available
-    if camera_cfg.name not in env.scene.sensors:
-        # Return a dummy black image with the expected camera dimensions
-        dummy_img = torch.zeros((3, 240, 320), dtype=torch.float32)
-        return dummy_img
-
-    try:
-        cam = env.scene.sensors[camera_cfg.name]
-        img = cam.data  # (H,W,3) uint8
-
-        # Check if we got valid image data
-        if img is None or img.size == 0:
-            # Return dummy image if no data yet
-            dummy_img = torch.zeros((3, 240, 320), dtype=torch.float32)
-            return dummy_img
-
-        if img.ndim != 3:  # camera running in depth mode
-            raise RuntimeError("requested RGB but sensor is depth-only")
-        t = (
-            torch.from_numpy(img).permute(2, 0, 1).to(dtype=torch.float32)  # (3,H,W)
-            / 255.0
-        )
-        return t
-    except Exception as e:
-        # If anything goes wrong with camera, return dummy image
-        print(f"Camera error: {e}, returning dummy image")
-        dummy_img = torch.zeros((3, 240, 320), dtype=torch.float32)
-        return dummy_img
+    cam = env.scene.sensors[camera_cfg.name]
+    img = cam.data
+    if img.ndim != 3 or img.shape[-1] != 3:
+        raise RuntimeError("requested RGB but sensor is depth-only")
+    return torch.from_numpy(img).permute(2, 0, 1).to(device=env.device, dtype=torch.float32) / 255.0
 
 
 def camera_depth(env, camera_cfg: SceneEntityCfg) -> torch.Tensor:
-    """Return (1 , 1 , H , W)  float32  depth (meters)."""
-    cam = env.scene.assets[camera_cfg.name]
+    """Return (1, H, W) float32 depth (meters)."""
+    cam = env.scene.sensors[camera_cfg.name]
     depth = cam.data
-    if depth.shape[-1] != 1:  # camera running in RGB mode
+    if depth.ndim != 2:
         raise RuntimeError("requested depth but sensor is RGB-only")
-    t = (
-        torch.from_numpy(depth)
-        .permute(2, 0, 1)  # (1,H,W)
-        .to(dtype=torch.float32)
-    )
-    return t
+    return torch.from_numpy(depth).unsqueeze(0).to(device=env.device, dtype=torch.float32)
 
 
 def height_scan(

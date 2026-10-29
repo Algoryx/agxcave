@@ -172,6 +172,10 @@ class ManagerBasedEnv(gym.Env):
             self.event_manager.apply(mode="reset")
 
         relaxation_result = self.scene.post_reset_relaxation()
+        # Reset setup may have queried sensors before the physical state settled.
+        # Initial observations and manager baselines must sample the settled state.
+        for sensor in self.scene.sensors.values():
+            sensor.reset()
         self.extras["log"].update(
             {
                 "ResetRelaxation/steps": relaxation_result.steps,
@@ -241,6 +245,8 @@ class ManagerBasedEnv(gym.Env):
             )
             # Advance one physics step of the simulation
             self._sim_ctx.step(render=do_render)
+            for sensor in self.scene.sensors.values():
+                sensor.update(self._sim_ctx.dt)
             info["action_source"] = action_source
             if self.scene.scene_decorator is not None:
                 self.scene.update(StepContext(info=info.get("keybind_info")))
@@ -260,6 +266,9 @@ class ManagerBasedEnv(gym.Env):
 
             # Advance one physics step (with optional OSG draw)
             self._sim_ctx.step(render=do_render)
+
+            for sensor in self.scene.sensors.values():
+                sensor.update(self._sim_ctx.dt)
 
             # Update HUD only when we actually render
             if do_render and self.scene.scene_decorator is not None:
@@ -317,16 +326,8 @@ class ManagerBasedEnv(gym.Env):
         # Add curriculum state to extras for monitoring
         if self.curriculum_manager is not None:
             for term_name, term_state in self.curriculum_manager._curriculum_state.items():
-                if term_state is not None:
-                    if isinstance(term_state, dict):
-                        for key, value in term_state.items():
-                            if isinstance(value, torch.Tensor):
-                                value = value.item()
-                            self.extras[f"Curriculum/{term_name}/{key}"] = value
-                    else:
-                        if isinstance(term_state, torch.Tensor):
-                            term_state = term_state.item()
-                        self.extras[f"Curriculum/{term_name}"] = term_state
+                for key, value in term_state.items():
+                    self.extras[f"Curriculum/{term_name}/{key}"] = value
 
         # Update total step count for curriculum learning
         self.total_step_count += 1
