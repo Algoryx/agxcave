@@ -106,8 +106,9 @@ class StandardEvaluationProtocol(EvaluationProtocol):
     def __init__(self, config: EvaluationConfig):
         super().__init__(config)
         self.episode_results = []  # Stores results from each episode
-        self.evaluation_start_time = 0.0  # Track total evaluation time
+        self.evaluation_start_time = 0.0  # Wall-clock timestamp metadata
         self.evaluation_end_time = 0.0
+        self._evaluation_duration = 0.0
 
     def evaluate_agent(self, agent, env) -> dict:
         """
@@ -135,6 +136,8 @@ class StandardEvaluationProtocol(EvaluationProtocol):
             print(f"Starting evaluation with {self.config.num_episodes} episodes...")
 
         self.evaluation_start_time = time.time()
+        evaluation_start_counter = time.perf_counter()
+        self._evaluation_duration = 0.0
         self.episode_results = []
 
         # Set random seed for reproducible results
@@ -158,6 +161,7 @@ class StandardEvaluationProtocol(EvaluationProtocol):
                 )
 
         self.evaluation_end_time = time.time()
+        self._evaluation_duration = time.perf_counter() - evaluation_start_counter
 
         # Compute final statistical summaries
         results = self._compute_final_metrics()
@@ -190,6 +194,7 @@ class StandardEvaluationProtocol(EvaluationProtocol):
             Dictionary with all episode metrics
         """
         obs, info = env.reset()
+        episode_start_counter = time.perf_counter()
 
         # Initialize episode data structure
         episode_data = {
@@ -268,7 +273,7 @@ class StandardEvaluationProtocol(EvaluationProtocol):
             episode_data["action_smoothness"] = float(np.mean(action_diffs))
 
         episode_data["end_time"] = time.time()
-        episode_data["episode_duration"] = episode_data["end_time"] - episode_data["start_time"]
+        episode_data["episode_duration"] = time.perf_counter() - episode_start_counter
 
         return episode_data
 
@@ -353,8 +358,10 @@ class StandardEvaluationProtocol(EvaluationProtocol):
             "reward_components": self._analyze_reward_components(),
             # Evaluation metadata
             "num_episodes": len(self.episode_results),
-            "total_evaluation_time": self.evaluation_end_time - self.evaluation_start_time,
-            "episodes_per_second": len(self.episode_results) / (self.evaluation_end_time - self.evaluation_start_time),
+            "total_evaluation_time": self._evaluation_duration,
+            "episodes_per_second": (
+                len(self.episode_results) / self._evaluation_duration if self._evaluation_duration > 0 else 0.0
+            ),
         }
 
         # Composite score: weighted combination of success, safety, and efficiency
