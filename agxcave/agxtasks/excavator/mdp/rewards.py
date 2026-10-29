@@ -2,20 +2,18 @@
 
 from __future__ import annotations
 
-import torch
 from typing import Sequence, cast
-import torch.nn.functional as F
+
 import numpy as np
-
-
+import torch
+import torch.nn.functional as F
 from agxPythonModules.utils.environment import simulation
 
-from agxcave.agxenvs.assets import MeshObject
-from agxcave.agxenvs.assets import Articulation
+from agxcave.agxenvs.assets import Articulation, MeshObject
 from agxcave.agxenvs.assets.KomatsuExcavator.komatsu_excavator import KomatsuExcavator
 from agxcave.agxenvs.managers.scene_entity_cfg import SceneEntityCfg
 from agxcave.agxenvs.sensors import IdealIMU
-from agxcave.agxenvs.utils.agx_utils import transform_point_to_local, transform_vector_to_local, vec3_to_tensor
+from agxcave.agxenvs.utils.agx_utils import vec3_to_tensor
 from agxcave.agxenvs.utils.openplx import get_agx_name
 
 

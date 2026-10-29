@@ -6,21 +6,16 @@ import pytest
 import torch
 
 from agxcave.agxenvs import ManagerBasedEnv
-from agxcave.agxenvs.assets.KomatsuExcavator.komatsu_excavator import KomatsuExcavator
 from agxcave.agxenvs.assets.KomatsuExcavator.komatsu_excavator_cfg import (
     HINGE_KOMATSU_EXCAVATOR_CFG,
     KOMATSU_EXCAVATOR_CFG,
 )
 from agxcave.agxenvs.assets.KomatsuForwarder.forwarder_895_cfg import KOMATSU_FORWARDER_CFG
-from agxcave.agxenvs.assets.KomatsuForwarder.forwarder_895 import Forwarder895
 from agxcave.agxenvs.managers.scene_entity_cfg import SceneEntityCfg
 from agxcave.agxenvs.mdp.observations import imu_pitch_from_ypr, imu_yaw_from_ypr, imu_ypr
-from agxcave.agxenvs.scene import InteractiveScene, InteractiveSceneCfg
 from agxcave.agxenvs.sensors import IdealIMU, IdealIMUCfg
-from agxcave.agxenvs.utils.configclass import configclass
 from agxcave.agxenvs.utils.parse_cfg import parse_env_cfg
 from agxcave.agxtasks import get_registered_task_ids
-from agxcave.agxtasks.excavator.mdp.observations import ee_lin_pos_c, ee_lin_vel_c
 from agxcave.agxtasks.excavator.mdp.rewards import chassis_stability_penalty
 from agxcave.agxtasks.excavator.mdp.terminations import base_motion_termination
 

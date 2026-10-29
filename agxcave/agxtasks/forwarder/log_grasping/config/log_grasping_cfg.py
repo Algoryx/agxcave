@@ -26,7 +26,6 @@ from agxcave.agxenvs.scene.scene_decorator_cfg import SceneDecoratorCfg
 from agxcave.agxenvs.managers.scene_entity_cfg import SceneEntityCfg
 from agxcave.agxenvs.mdp.actions.actions_cfg import (
     BoomTipVelocityActionCfg,
-    JointVelocityActionCfg,
 )
 from agxcave.agxenvs.relaxation_cfg import ResetRelaxationCfg
 from agxcave.agxenvs.scene.materials.contact_material_cfg import (
@@ -35,16 +34,11 @@ from agxcave.agxenvs.scene.materials.contact_material_cfg import (
     FrictionModelCfg,
 )
 from agxcave.agxenvs.assets import ArticulationCfg, KinematicChainCfg, PolynomialJointMappingCfg
-from agxcave.agxenvs.scene.scene_decorator_cfg import SceneDecoratorCfg
-from agxcave.agxenvs.sim import SimulationCfg
 from agxcave.agxenvs.terrains import DeformableTerrainCfg
-from agxcave.agxenvs.utils.configclass import ConfigBase, configclass
 
-from agxcave.agxenvs.common import ViewerCfg
 from agxcave.agxenvs.sensors import IdealIMUCfg
 from agxcave.agxenvs import mdp
 from .contact_material_cfg import LOG_TERRAIN_CFG
-
 
 
 JOINT_NAMES = (
