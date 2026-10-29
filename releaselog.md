@@ -1,5 +1,7 @@
 # Releases
 0.1.26-SNAPSHOT:
+  - Keep task helper values out of scene entity registration: move trenching controller initialization outside the scene class and WARA resource paths into module constants. Fix forwarder log-pile config imports after the contact-material refactor.
+  - Declare WARA policy observations directly on the policy environment config, preserving inherited action initialization and correcting its observation type.
   - Move viewer creation and cleanup into the scene, after other scene entities are built. Construct through `ViewerCfg.class_type` only when the simulation render interval is positive; `scene.viewer` exposes the optional camera controller and `env.viewer` forwards to it.
   - Validate scene configs before constructing entities, rejecting missing required entries and nested settings while allowing `None` to disable optional entities.
   - Dispatch scene construction and asset indexing by type with private `singledispatchmethod` handlers. Use `CREATE` and `ATTACH` phases, preserve configuration order within each, and construct the viewer last without retaining sensor or contact-material config staging dictionaries.

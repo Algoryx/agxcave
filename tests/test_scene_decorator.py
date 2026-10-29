@@ -70,8 +70,8 @@ def test_scene_constructs_configured_decorator_and_forwards_updates(sim_ctx):
             super().__init__(cfg)
             self.contexts = []
 
-        def on_context(self, context):
-            self.contexts.append(context)
+        def on_context(self, ctx):
+            self.contexts.append(ctx)
 
     decorator_cfg = SceneDecoratorCfg(class_type=CustomDecorator)
     scene = InteractiveScene(InteractiveSceneCfg(scene_decorator=decorator_cfg), sim_ctx)

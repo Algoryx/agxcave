@@ -3,7 +3,7 @@ import numpy as np
 
 from agxcave.agxenvs.utils.configclass import MISSING, configclass
 from agxcave.agxenvs.assets import RigidBodyCfg, RigidBodyCollectionCfg
-from agxcave.agxenvs.scene.materials.contact_material import (
+from agxcave.agxenvs.scene.materials.contact_material_cfg import (
     ContactMaterialParametersCfg,
 )
 from .log_pile import LogPile

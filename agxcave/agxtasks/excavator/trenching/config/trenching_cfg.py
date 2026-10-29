@@ -40,6 +40,13 @@ from agxcave.agxenvs.terrains.heightfield_recipes_cfg import (
 )
 
 
+# Set task controller defaults outside the scene class so the loop variable
+# does not become a scene configuration field.
+for _controller in KOMATSU_EXCAVATOR_CFG.controllers.values():
+    _controller.min_delay = 0
+    _controller.max_delay = 0
+
+
 @configclass
 class SceneCfg(InteractiveSceneCfg):
     scene_decorator = SceneDecoratorCfg(enable_shaders=False)
@@ -50,11 +57,6 @@ class SceneCfg(InteractiveSceneCfg):
     )
     robot = KOMATSU_EXCAVATOR_CFG
     reset_relaxation = ResetRelaxationCfg(max_steps=60, fail_on_unstable=False)
-
-    # Set delays to 0
-    for controller in robot.controllers.values():
-        controller.min_delay = 0
-        controller.max_delay = 0
 
     # override the terrain from Excavator Scene, basically just to show it can be done.
     terrain = DeformableTerrainCfg(

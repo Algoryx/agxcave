@@ -1,10 +1,12 @@
 from collections import Counter
+from dataclasses import fields
 from pathlib import Path
 
 import pytest
 
 pytest.importorskip("agx")
 
+from agxcave.agxenvs import ManagerBasedEnvCfg
 from agxcave.agxenvs.assets import (
     Articulation,
     ArticulationCfg,
@@ -27,7 +29,58 @@ from agxcave.agxenvs.scene.materials.contact_material_cfg import (
 )
 from agxcave.agxenvs.mdp.events import sample_reach_target_pos
 from agxcave.agxenvs.sensors import Sensor, SensorCfg
-from agxcave.agxenvs.utils.configclass import configclass
+from agxcave.agxenvs.utils.configclass import MISSING, configclass
+from agxcave.agxenvs.utils.parse_cfg import load_cfg_from_registry
+from agxcave.agxtasks import get_registered_task_ids
+from agxcave.agxtasks.WARA.config.lift_part_easy_cfg import (
+    JointSpaceActionEnv,
+    LiftPartPolicyEnv,
+    ObservationsCfg,
+    PolicyObservationsCfg,
+)
+from agxcave.agxenvs.mdp.actions.actions_cfg import BinaryJointPositionActionCfg, JointPositionActionCfg
+
+
+def test_wara_policy_observations_preserve_inherited_action_initialization():
+    cfg = LiftPartPolicyEnv()
+    assert isinstance(cfg.observations, PolicyObservationsCfg)
+    assert isinstance(cfg.actions.arm_action, JointPositionActionCfg)
+    assert isinstance(cfg.actions.gripper_action, BinaryJointPositionActionCfg)
+    assert isinstance(JointSpaceActionEnv().observations, ObservationsCfg)
+
+    other = LiftPartPolicyEnv()
+    assert other.observations is not cfg.observations
+    assert other.actions is not cfg.actions
+
+
+@pytest.mark.parametrize(
+    "task_id",
+    ["agxcave/Wara-Challenge-Joint-Space-v0", "agxcave/Wara-Lift-Part-Easy-Policy-v0"],
+)
+def test_wara_scene_configs_do_not_contain_resource_path_helpers(task_id):
+    cfg = load_cfg_from_registry(task_id, "env_cfg_entry_point")
+    assert isinstance(cfg, ManagerBasedEnvCfg)
+    assert "wara_assets" not in vars(cfg.scene)
+    assert "skybox_path" not in vars(cfg.scene)
+
+
+@pytest.mark.parametrize("task_id", get_registered_task_ids())
+def test_registered_task_scene_fields_have_construction_handlers(task_id):
+    """Load every task config and catch helper values exposed as scene entities."""
+    cfg = load_cfg_from_registry(task_id, "env_cfg_entry_point")
+    assert isinstance(cfg, ManagerBasedEnvCfg)
+    dispatcher = vars(InteractiveScene)["_add_entity"].dispatcher
+    unsupported = dispatcher.dispatch(object)
+    for config_field in fields(cfg.scene):
+        if config_field.name in InteractiveScene._NON_ENTITY_CFG_FIELDS:
+            continue
+        value = getattr(cfg.scene, config_field.name)
+        # Required placeholders are rejected by validation, before registration.
+        if value is None or type(value) is type(MISSING):
+            continue
+        assert dispatcher.dispatch(type(value)) is not unsupported, (
+            f"{task_id}: {config_field.name!r} has unsupported config type {type(value).__name__}"
+        )
 
 
 class _CustomAsset(AssetBase):

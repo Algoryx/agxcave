@@ -50,6 +50,9 @@ GRIPPER_CM_PARAMS = ContactMaterialParametersCfg(
     friction_coefficient=1.0,
 )
 
+WARA_ASSETS_DIR = Path(__file__).resolve().parents[3] / "agxenvs/assets/wara_assets"
+SKYBOX_DIR = Path(__file__).resolve().parents[1] / "volvo_workshop"
+
 GOFA_ARM_DEFAULTS = {joint_name: GOFA_DEFAULT_JOINT_POSITIONS[joint_name] for joint_name in GOFA_ARM_JOINTS}
 
 FINGER_MATERIAL_NAME = "SchunkEGU60.GripperMaterial"
@@ -112,15 +115,12 @@ class WaraChallengeSceneCfg(InteractiveSceneCfg):
     # ----- Assets ------
     robot: ArticulationCfg = GOFA_12_WARA_SCHUNK_EGU_60_CFG
 
-    # Define wara_assets folder
-    wara_assets = Path(__file__).resolve().parents[3] / "agxenvs/assets/wara_assets"
-
     # Top pallet is used as the table.
     table = OpenPlxRigidBodyCfg(
         name="table",
         plx_cfg=OpenPLXLoadCfg(
             namespace=None,
-            model_path=wara_assets / "pallet/pallet.openplx",
+            model_path=WARA_ASSETS_DIR / "pallet/pallet.openplx",
             model_name="pallet",
         ),
         body_name="pallet",
@@ -152,7 +152,7 @@ class WaraChallengeSceneCfg(InteractiveSceneCfg):
         name="box_table_right",
         plx_cfg=OpenPLXLoadCfg(
             namespace=None,
-            model_path=wara_assets / "box_b.001/box_b.001.openplx",
+            model_path=WARA_ASSETS_DIR / "box_b.001/box_b.001.openplx",
             model_name="box_b_001",
         ),
         body_name="box_b_001",
@@ -167,7 +167,7 @@ class WaraChallengeSceneCfg(InteractiveSceneCfg):
         name="box_table_left",
         plx_cfg=OpenPLXLoadCfg(
             namespace=None,
-            model_path=wara_assets / "box_b.001/box_b.001.openplx",
+            model_path=WARA_ASSETS_DIR / "box_b.001/box_b.001.openplx",
             model_name="box_b_001",
         ),
         body_name="box_b_001",
@@ -184,7 +184,7 @@ class WaraChallengeSceneCfg(InteractiveSceneCfg):
         name="rack",
         plx_cfg=OpenPLXLoadCfg(
             namespace=None,
-            model_path=wara_assets / "rack_b/rack_b.openplx",
+            model_path=WARA_ASSETS_DIR / "rack_b/rack_b.openplx",
             model_name="rack_b",
         ),
         body_name="body",
@@ -196,13 +196,13 @@ class WaraChallengeSceneCfg(InteractiveSceneCfg):
         ),
     )
 
-    screens = _rack_screens_cfg(rack_cfg=rack, model_path=wara_assets / "gray_screen/gray_screen.openplx")
+    screens = _rack_screens_cfg(rack_cfg=rack, model_path=WARA_ASSETS_DIR / "gray_screen/gray_screen.openplx")
 
     box_rack_middle_center = OpenPlxRigidBodyCfg(
         name="box_rack_middle_center",
         plx_cfg=OpenPLXLoadCfg(
             namespace=None,
-            model_path=wara_assets / "box_b.001/box_b.001.openplx",
+            model_path=WARA_ASSETS_DIR / "box_b.001/box_b.001.openplx",
             model_name="box_b_001",
         ),
         body_name="box_b_001",
@@ -225,7 +225,7 @@ class WaraChallengeSceneCfg(InteractiveSceneCfg):
             name="part_d",
             plx_cfg=OpenPLXLoadCfg(
                 namespace=None,
-                model_path=wara_assets / "part_d.001/part_d.001.openplx",
+                model_path=WARA_ASSETS_DIR / "part_d.001/part_d.001.openplx",
                 model_name="part_d_001",
             ),
             body_name="part_d_001",
@@ -250,7 +250,7 @@ class WaraChallengeSceneCfg(InteractiveSceneCfg):
     part_g = OpenPlxRigidBodyCfg(
         name="part_g",
         plx_cfg=OpenPLXLoadCfg(
-            namespace=None, model_path=wara_assets / "part_g.001/part_g.001.openplx", model_name="part_g_001"
+            namespace=None, model_path=WARA_ASSETS_DIR / "part_g.001/part_g.001.openplx", model_name="part_g_001"
         ),
         body_name="part_g_001",
         material_name="HardPlasticMaterial",
@@ -272,7 +272,7 @@ class WaraChallengeSceneCfg(InteractiveSceneCfg):
             name="part_b",
             plx_cfg=OpenPLXLoadCfg(
                 namespace=None,
-                model_path=wara_assets / "part_b.002/part_b.002.openplx",
+                model_path=WARA_ASSETS_DIR / "part_b.002/part_b.002.openplx",
                 model_name="part_b_002",
             ),
             body_name="part_b_002",
@@ -461,11 +461,10 @@ class WaraChallengeSceneCfg(InteractiveSceneCfg):
     )
 
     # ---- Visuals ----
-    skybox_path = Path(__file__).resolve().parents[1] / "volvo_workshop"
     scene_decorator = SceneDecoratorCfg(
         sky_box=SkyBoxCfg(
             image_name="workshop_",
-            directory=skybox_path,
+            directory=SKYBOX_DIR,
             file_type=".png",
             size=500,
         ),
