@@ -84,15 +84,27 @@ class CommandTermCfg(ConfigBase):
 #  Curriculum (progressive difficulty)                                          #
 # -----------------------------------------------------------------------------#
 
+CurriculumResult = dict[str, float] | None
+"""Named curriculum metrics as plain floats, or None when there are no metrics."""
+
 
 @configclass
 class CurriculumTermCfg(ManagerTermBaseCfg):
     """
     Progressive-curriculum term that can modify environment parameters online
     and return optional metrics.
+
+    ``func(env, **params)`` returns a dictionary from metric names to plain
+    floats, or ``None`` when there are no metrics. Terms convert tensor or NumPy
+    values themselves before returning. The manager treats ``None`` as an empty
+    dictionary and copies returned dictionaries during compute.
+
+    On manager reset, metrics are logged as ``Curriculum/<term>/<metric>``.
+    Empty dictionaries produce no metrics or display values. Class-based terms
+    still receive reset callbacks, including when they report no metrics.
     """
 
-    func: Callable[..., float | dict[str, float] | None] | type[ManagerTermBase] = MISSING
+    func: Callable[..., CurriculumResult] | type[ManagerTermBase] = MISSING
 
 
 # -----------------------------------------------------------------------------#

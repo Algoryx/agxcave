@@ -326,16 +326,8 @@ class ManagerBasedEnv(gym.Env):
         # Add curriculum state to extras for monitoring
         if self.curriculum_manager is not None:
             for term_name, term_state in self.curriculum_manager._curriculum_state.items():
-                if term_state is not None:
-                    if isinstance(term_state, dict):
-                        for key, value in term_state.items():
-                            if isinstance(value, torch.Tensor):
-                                value = value.item()
-                            self.extras[f"Curriculum/{term_name}/{key}"] = value
-                    else:
-                        if isinstance(term_state, torch.Tensor):
-                            term_state = term_state.item()
-                        self.extras[f"Curriculum/{term_name}"] = term_state
+                for key, value in term_state.items():
+                    self.extras[f"Curriculum/{term_name}/{key}"] = value
 
         # Update total step count for curriculum learning
         self.total_step_count += 1

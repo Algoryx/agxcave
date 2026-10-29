@@ -99,7 +99,7 @@ class CostManager(ManagerBase):
                 raise TypeError(f"Config for term '{name}' is not CostTermCfg.")
             if not isinstance(term_cfg.weight, (float, int)):
                 raise TypeError(f"Weight for term '{name}' must be float or int.")
-            self._resolve_common_term_cfg(name, term_cfg, min_argc=1)
+            self._resolve_common_term_cfg(name, term_cfg)
             self._term_names.append(name)
             self._term_cfgs.append(term_cfg)
             if isinstance(term_cfg.func, ManagerTermBase):
