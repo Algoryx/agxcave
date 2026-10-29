@@ -183,9 +183,9 @@ def test_stateful_term_reset_uses_post_relaxation_state(reset_env, application, 
 
     asset = BoxRigidBody(BoxRigidBodyCfg(name="box", size=(0.1, 0.1, 0.1)))
     scene: Any = InteractiveScene.__new__(InteractiveScene)
-    scene.assets = {"box": asset}
-    scene.terrain = None
-    scene.sensors = {}
+    scene._assets = {"box": asset}
+    scene._terrain = None
+    scene._sensors = {}
     scene.scene_decorator = None
     reset_env.scene = scene
     reset_env.raw_progress = []
@@ -232,9 +232,9 @@ def test_reset_events_run_after_asset_reset_and_before_reward_reset(reset_env, a
 
     asset = BoxRigidBody(BoxRigidBodyCfg(name="box", size=(0.1, 0.1, 0.1)))
     scene: Any = InteractiveScene.__new__(InteractiveScene)
-    scene.assets = {"box": asset}
-    scene.terrain = None
-    scene.sensors = {}
+    scene._assets = {"box": asset}
+    scene._terrain = None
+    scene._sensors = {}
     scene.scene_decorator = None
     scene.post_reset_relaxation = lambda: ResetRelaxationResult(steps=0, stable=True)
     reset_env.scene = scene

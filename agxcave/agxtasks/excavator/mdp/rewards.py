@@ -10,7 +10,6 @@ import numpy as np
 
 from agxPythonModules.utils.environment import simulation
 
-from agxcave.agxenvs.assets import MeshObject
 from agxcave.agxenvs.assets import Articulation
 from agxcave.agxenvs.assets.KomatsuExcavator.komatsu_excavator import KomatsuExcavator
 from agxcave.agxenvs.managers.scene_entity_cfg import SceneEntityCfg
@@ -80,7 +79,7 @@ def rock_reach_reward(
     robot = cast(KomatsuExcavator, env.scene.assets[robot_cfg.name])
     tip_pos_agx = robot.get_tip_position()
     tip_rot_agx = robot.get_tip_rotation().asVec4()
-    rock_pos_agx = cast(MeshObject, env.scene.assets["stone"]).get_position()
+    rock_pos_agx = env.scene.mesh_objects["stone"].get_position()
     bucket_curl = torch.tensor(robot.get_bucket_curl(), device=env.device)
 
     # Convert positions to tensors
@@ -269,7 +268,7 @@ def lateral_stone_punishment(
     """
     Reward function to penalize lateral stone movement when stone is not lifted.
     """
-    stone = cast(MeshObject, env.scene.assets[stone_cfg.name])
+    stone = env.scene.mesh_objects[stone_cfg.name]
     stone_pos = vec3_to_tensor(stone.get_position(), env.device)
 
     # Only apply penalty when stone is not lifted (below threshold height)
@@ -734,7 +733,7 @@ def bucket_stone_distance(
     touches the stone and decays smoothly with distance.
     """
     robot = cast(KomatsuExcavator, env.scene.assets[robot_cfg.name])
-    stone = cast(MeshObject, env.scene.assets[stone_cfg.name])
+    stone = env.scene.mesh_objects[stone_cfg.name]
 
     tip_pos_agx = robot.get_tip_position()
     tip_pos = torch.tensor([tip_pos_agx.x(), tip_pos_agx.y(), tip_pos_agx.z()], device=env.device)
@@ -759,7 +758,7 @@ def stone_capture_score(
     bucket's scoop volume.
     """
     robot = cast(KomatsuExcavator, env.scene.assets[robot_cfg.name])
-    stone = cast(MeshObject, env.scene.assets[stone_cfg.name])
+    stone = env.scene.mesh_objects[stone_cfg.name]
 
     tip_pos_agx = robot.get_tip_position()
     tip_rot_agx = robot.get_tip_rotation().asVec4()
@@ -794,7 +793,7 @@ def stone_is_lifted(
     min_height: float = 1.5,
 ) -> torch.Tensor:
     """Binary reward: 1.0 when the stone's z-coordinate exceeds *min_height*."""
-    stone = cast(MeshObject, env.scene.assets[stone_cfg.name])
+    stone = env.scene.mesh_objects[stone_cfg.name]
     stone_z = stone.get_position().z()
     return torch.tensor(1.0 if stone_z > min_height else 0.0, device=env.device)
 
@@ -810,7 +809,7 @@ def stone_goal_tracking(
 
     The target position is read from ``env.scene.cfg.target_position``.
     """
-    stone = cast(MeshObject, env.scene.assets[stone_cfg.name])
+    stone = env.scene.mesh_objects[stone_cfg.name]
     stone_pos = vec3_to_tensor(stone.get_position(), env.device)
 
     target = torch.tensor(env.scene.cfg.target_position, device=env.device, dtype=torch.float32)

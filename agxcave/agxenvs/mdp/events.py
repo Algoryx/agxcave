@@ -473,15 +473,11 @@ def sample_reach_target_pos(
     z = random.uniform(*pr.get("z", (1.0, 3.0)))
     setattr(env, target_attr, [x, y, z])
 
-    if not hasattr(env.scene, "target_frame") or env.scene.target_frame is None:
-        env.scene.target_frame = agx.ObserverFrame("reach_target_frame")
-        env.scene.sim.add(env.scene.target_frame)
-        if env.scene.root is not None:
-            agxOSG.createVisual(env.scene.target_frame, env.scene.root, 0.8)
+    target_frame = env.scene.get_or_create_target_frame("reach_target_frame")
 
     transform = agx.AffineMatrix4x4()
     transform.setTranslate(agx.Vec3(x, y, z))
-    env.scene.target_frame.setTransform(transform)
+    target_frame.setTransform(transform)
 
 
 def update_terrain_difficulty(

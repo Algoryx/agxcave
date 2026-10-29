@@ -71,6 +71,28 @@ application may need their action scale retuned for the policy update rate.
 Assets are reusable AGX-backed objects such as robots, vehicles, tools, or
 props.
 
+`InteractiveScene` exposes read-only mappings by runtime category:
+`articulations`, `rigid_bodies`, `rigid_body_collections`, `mesh_objects`, and
+`sensors`. Use these when a term requires a particular category, for example
+`robot = env.scene.articulations[robot_cfg.name]`. The result is statically typed
+as `Articulation`, so no category cast is needed. More-specific robot or sensor
+subclasses still require explicit casts where their additional API is used.
+
+`scene.assets` remains the common read-only mapping of all top-level assets,
+including custom `AssetBase` subclasses. It preserves configuration construction
+order and drives asset reset, close, and relaxation exactly once per asset.
+Typed registries index the same instances; rigid-body collection members remain
+owned by their collection and are not separately registered in the scene.
+Objects retrieved from mappings remain mutable, but callers cannot insert,
+remove, or replace registry entries. Scene registration owns those changes.
+`SceneEntityCfg.resolve()` validates names against the common asset and sensor
+registries; category-specific terms then select the appropriate typed mapping.
+Terrain and target frame are exposed through getter properties, and
+`contact_materials` is a read-only mapping. Pending sensor and contact-material
+configs remain private construction details. Runtime reaching events use
+`get_or_create_target_frame()` so creation and simulation registration remain
+owned by the scene while callers can update the returned frame's transform.
+
 ```mermaid
 flowchart TD
     A[Task: Gymnasium ID and config] --> B[ManagerBasedEnv]

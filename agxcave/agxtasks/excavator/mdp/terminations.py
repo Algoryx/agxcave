@@ -2,7 +2,6 @@ from typing import cast
 import torch
 import numpy as np
 from agxcave.agxenvs.assets.KomatsuExcavator.komatsu_excavator import KomatsuExcavator
-from agxcave.agxenvs.assets import MeshObject
 from agxcave.agxenvs.managers.scene_entity_cfg import SceneEntityCfg
 from agxcave.agxenvs.utils.agx_utils import vec3_to_tensor
 
@@ -10,7 +9,7 @@ from agxcave.agxenvs.utils.agx_utils import vec3_to_tensor
 def stone_position_reached(env, object_cfg, threshold: float = 0.5):
     """Task completion when stone reaches target position."""
     # Get stone (object) position
-    stone = cast(MeshObject, env.scene.assets[object_cfg.name])
+    stone = env.scene.mesh_objects[object_cfg.name]
     stone_pos_t = vec3_to_tensor(stone.get_position(), env.device)
 
     target = env.scene.get_target_frame()
@@ -60,7 +59,7 @@ def too_deep_termination(env, robot_cfg: SceneEntityCfg, depth_threshold: float 
 
 def stone_x_distance_termination(env, stone_cfg: SceneEntityCfg, x_distance_threshold: float = 2.0) -> torch.Tensor:
     """Terminate episode if stone moves too far away on the x-axis."""
-    stone = cast(MeshObject, env.scene.assets[stone_cfg.name])
+    stone = env.scene.mesh_objects[stone_cfg.name]
     stone_pos = stone.get_position()
     # Check if stone has moved too far from initial x position (0.1)
     x_distance = abs(stone_pos.x() - 0.1)

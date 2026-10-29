@@ -4,7 +4,6 @@ from typing import cast
 import torch
 import agx
 from agxcave.agxenvs.assets.KomatsuExcavator.komatsu_excavator import KomatsuExcavator
-from agxcave.agxenvs.assets import MeshObject
 from agxcave.agxenvs import ManagerBasedEnv
 from agxcave.agxenvs.managers.scene_entity_cfg import SceneEntityCfg
 
@@ -20,7 +19,7 @@ def rock_pos_rel_cabin(
     """
     robot = cast(KomatsuExcavator, env.scene.assets[robot_cfg.name])
 
-    body = cast(MeshObject, env.scene.assets[body_cfg.name])
+    body = env.scene.mesh_objects[body_cfg.name]
     body_pos_w = body.get_position()
 
     # Use IMU/cabin frame for consistency with other observations

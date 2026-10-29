@@ -1,7 +1,9 @@
 from __future__ import annotations
 
 from typing import TYPE_CHECKING
+from collections.abc import Mapping
 from dataclasses import fields
+from types import MappingProxyType
 import logging
 
 import agx
@@ -11,6 +13,10 @@ import agxOSG
 from agxcave.agxenvs.scene.scene_decorator import SceneDecorator
 from agxcave.agxenvs.assets.asset_cfg import AssetBaseCfg
 from agxcave.agxenvs.assets.asset_base import AssetBase
+from agxcave.agxenvs.assets.articulation import Articulation
+from agxcave.agxenvs.assets.rigid_body import RigidBody
+from agxcave.agxenvs.assets.rigid_body_collection import RigidBodyCollection
+from agxcave.agxenvs.assets.mesh_object import MeshObject
 from agxcave.agxenvs.sensors import SensorCfg, Sensor
 from agxcave.agxenvs.scene.materials.contact_material import ContactMaterial
 from agxcave.agxenvs.scene.materials.contact_material_cfg import ContactMaterialCfg
@@ -35,18 +41,67 @@ class InteractiveScene:
         self._sim_ctx = sim_ctx
         self.cfg: InteractiveSceneCfg = cfg
 
-        self.assets: dict[str, AssetBase] = {}
-        self.terrain: TerrainBase | None = None
-        self.target_frame: agx.ObserverFrame | None = None
+        self._assets: dict[str, AssetBase] = {}
+        self._articulations: dict[str, Articulation] = {}
+        self._rigid_bodies: dict[str, RigidBody] = {}
+        self._rigid_body_collections: dict[str, RigidBodyCollection] = {}
+        self._mesh_objects: dict[str, MeshObject] = {}
+        self._terrain: TerrainBase | None = None
+        self._target_frame: agx.ObserverFrame | None = None
 
-        self.sensors: dict[str, Sensor] = {}
+        self._sensors: dict[str, Sensor] = {}
         self._sensor_cfgs: dict[str, SensorCfg] = {}
 
-        self.contact_materials: dict[str, ContactMaterial] = {}
-        self.contact_material_cfgs: dict[str, ContactMaterialCfg] = {}
+        self._contact_materials: dict[str, ContactMaterial] = {}
+        self._contact_material_cfgs: dict[str, ContactMaterialCfg] = {}
 
         logger.debug("Initializing InteractiveScene...")
         self._build_scene()
+
+    @property
+    def assets(self) -> Mapping[str, AssetBase]:
+        """All top-level assets in construction order, including custom asset types."""
+        return MappingProxyType(self._assets)
+
+    @property
+    def articulations(self) -> Mapping[str, Articulation]:
+        """Articulations indexed by scene configuration name."""
+        return MappingProxyType(self._articulations)
+
+    @property
+    def rigid_bodies(self) -> Mapping[str, RigidBody]:
+        """Single rigid-body assets indexed by scene configuration name."""
+        return MappingProxyType(self._rigid_bodies)
+
+    @property
+    def rigid_body_collections(self) -> Mapping[str, RigidBodyCollection]:
+        """Top-level collections; their members remain owned by the collection."""
+        return MappingProxyType(self._rigid_body_collections)
+
+    @property
+    def mesh_objects(self) -> Mapping[str, MeshObject]:
+        """Convex mesh assets indexed by scene configuration name."""
+        return MappingProxyType(self._mesh_objects)
+
+    @property
+    def sensors(self) -> Mapping[str, Sensor]:
+        """Sensors indexed by scene configuration name."""
+        return MappingProxyType(self._sensors)
+
+    @property
+    def terrain(self) -> TerrainBase | None:
+        """Terrain owned by the scene, if configured."""
+        return self._terrain
+
+    @property
+    def target_frame(self) -> agx.ObserverFrame | None:
+        """Target frame owned by the scene, if created."""
+        return self._target_frame
+
+    @property
+    def contact_materials(self) -> Mapping[str, ContactMaterial]:
+        """Configured contact materials indexed by scene configuration name."""
+        return MappingProxyType(self._contact_materials)
 
     @property
     def sim(self) -> agxSDK.Simulation:
@@ -65,7 +120,8 @@ class InteractiveScene:
 
     def _build_scene(self):
         """Parse cfg and build the whole simulation."""
-        self.scene_decorator = SceneDecorator(self.cfg.scene_decorator)
+        decorator_cfg = self.cfg.scene_decorator
+        self.scene_decorator: SceneDecorator = decorator_cfg.class_type(decorator_cfg)
 
         # other enteties
         self._add_entities_from_cfg()
@@ -93,14 +149,14 @@ class InteractiveScene:
             # -------- terrain -------------------------------------------------
             if isinstance(value, TerrainBaseCfg):
                 terrain_cls = value.class_type
-                self.terrain = terrain_cls(value)
+                self._terrain = terrain_cls(value)
                 continue
 
             # -------- assets --------------------------------------------------
             if isinstance(value, AssetBaseCfg):
                 asset_cls = value.class_type
                 asset = asset_cls(value)
-                self.assets[name] = asset
+                self._register_asset(name, asset)
                 continue
 
             # -------- sensors -------------------------------------------------
@@ -110,7 +166,7 @@ class InteractiveScene:
 
             # -------- contact materials ---------------------------------------
             if isinstance(value, ContactMaterialCfg):
-                self.contact_material_cfgs[name] = value
+                self._contact_material_cfgs[name] = value
                 continue
 
             # -------- gravity fields ------------------------------------------
@@ -124,14 +180,24 @@ class InteractiveScene:
     def _add_sensors_from_cfg(self) -> None:
         """Instantiate sensors after the rest of the scene has been built."""
         for name, cfg in self._sensor_cfgs.items():
-            self.sensors[name] = cfg.class_type(cfg)
+            self._sensors[name] = cfg.class_type(cfg)
+
+    def _register_asset(self, name: str, asset: AssetBase) -> None:
+        """Register one lifecycle participant and index its runtime category."""
+        self._assets[name] = asset
+        if isinstance(asset, Articulation):
+            self._articulations[name] = asset
+        elif isinstance(asset, RigidBody):
+            self._rigid_bodies[name] = asset
+        elif isinstance(asset, RigidBodyCollection):
+            self._rigid_body_collections[name] = asset
+        elif isinstance(asset, MeshObject):
+            self._mesh_objects[name] = asset
 
     def _handle_contact_materials(self) -> None:
-        if self.sim is None:
-            raise RuntimeError("Cannot setup contact material without sim.")
         # Loop through configs and delegate to ContactMaterial class
-        for name, cfg in self.contact_material_cfgs.items():
-            self.contact_materials[name] = cfg.class_type(cfg, self)
+        for name, cfg in self._contact_material_cfgs.items():
+            self._contact_materials[name] = cfg.class_type(cfg, self)
 
     def update(self, context):
         if self.scene_decorator is not None:
@@ -191,18 +257,21 @@ class InteractiveScene:
 
     def _create_target_frame_if_configured(self):
         """Create target frame visualization if target_position is configured"""
-        # Create observer frame with just a name (simplest approach)
-        self.target_frame = agx.ObserverFrame("target_frame")
+        target_frame = self.get_or_create_target_frame()
 
         # Set position using transform
         transform = agx.AffineMatrix4x4()
         transform.setTranslate(agx.Vec3(*self.cfg.target_position))  # pyright: ignore[reportAttributeAccessIssue]
-        self.target_frame.setTransform(transform)
+        target_frame.setTransform(transform)
 
-        # Add to simulation
-        self.sim.add(self.target_frame)
-        # Create visual representation with coordinate axes
-        agxOSG.createVisual(self.target_frame, self.root, 0.8)
+    def get_or_create_target_frame(self, name: str = "target_frame") -> agx.ObserverFrame:
+        """Return the existing target frame or create and register it once."""
+        if self._target_frame is None:
+            self._target_frame = agx.ObserverFrame(name)
+            self.sim.add(self._target_frame)
+            if self.root is not None:
+                agxOSG.createVisual(self._target_frame, self.root, 0.8)
+        return self._target_frame
 
-    def get_target_frame(self):
+    def get_target_frame(self) -> agx.ObserverFrame | None:
         return self.target_frame

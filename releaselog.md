@@ -1,5 +1,8 @@
 # Releases
 0.1.26-SNAPSHOT:
+  - Honor `SceneDecoratorCfg.class_type` when building scenes, allowing custom scene decorators through configuration.
+  - Add typed scene registries for articulations, rigid bodies, rigid-body collections, and mesh objects; remove 40 category casts from production callers (24 Articulation, 9 MeshObject, 7 RigidBody) while retaining shared asset lifecycle ordering.
+    - Breaking change: Scene asset, sensor, and contact-material registries are now read-only mappings. Terrain and target frame expose getter properties; contact-material config staging is private. Register entities through scene configuration, and use `get_or_create_target_frame()` for runtime target creation.
   - Construct contact materials through `ContactMaterialCfg.class_type(cfg, scene)`; constructors now resolve materials and apply friction models and parameters after scene assets and terrain are available, using the scene's simulation.
     - Expose the initialized AGX handle through the read-only `contact_material` property (previously `cm`). Keep construction dependencies local and parameter application private; `update_parameters()` preserves unspecified AGX values and records settings after successful application.
   - Preserve sensor sampling schedules after delayed buffer refreshes by retaining elapsed-time remainders and skipping missed periods.
