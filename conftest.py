@@ -168,6 +168,7 @@ def reset_env():
     import torch
 
     from agxcave.agxenvs import ManagerBasedEnv
+    from agxcave.agxenvs.managers import RewardManager, TerminationManager
     from agxcave.agxenvs.relaxation import ResetRelaxationResult
 
     class Manager:
@@ -191,6 +192,9 @@ def reset_env():
         def reset(self):
             pass
 
+        def update(self, context):
+            pass
+
         def post_reset_relaxation(self):
             return ResetRelaxationResult(steps=0, stable=True)
 
@@ -203,10 +207,10 @@ def reset_env():
     env.curriculum_manager = None
     env.action_manager = Manager()
     env.observation_manager = Observation()
-    env.reward_manager = None
+    env.reward_manager = RewardManager({}, env)
     env.cost_manager = None
     env.event_manager = None
-    env.termination_manager = None
+    env.termination_manager = TerminationManager({}, env)
     env.teleoperation_manager = None
     env.cost_buf = 0.0
     env.step_count = 37

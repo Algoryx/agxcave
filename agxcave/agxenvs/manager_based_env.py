@@ -50,9 +50,7 @@ class ManagerBasedEnv(gym.Env):
         # 0) Build SimulationContext + InteractiveScene
         # ────────────────────────────────────────────────────────────────────
 
-        # SimulationContext constructor takes (SimulationCfg)
         self._sim_ctx = SimulationContext(cfg.sim, agx_args=kwargs.get("agx_args", None))
-        # Build the scene under that same sim & app
         self.scene = InteractiveScene(cfg.scene, sim_ctx=self._sim_ctx)
 
         self.viewer = None
@@ -60,7 +58,7 @@ class ManagerBasedEnv(gym.Env):
             self.viewer = Viewer(self.cfg.scene.viewer)
 
         # ────────────────────────────────────────────────────────────────────
-        # 1) Instantiate all managers (most are optional)
+        # 1) Instantiate required managers and configured optional managers
         # ────────────────────────────────────────────────────────────────────
 
         self.command_manager = CommandManager(cfg.commands, self)
@@ -88,11 +86,8 @@ class ManagerBasedEnv(gym.Env):
             logger.info(self.event_manager)
         else:
             self.event_manager = None
-        if cfg.terminations is not None:
-            self.termination_manager = TerminationManager(cfg.terminations, self)
-            logger.info(self.termination_manager)
-        else:
-            self.termination_manager = None
+        self.termination_manager = TerminationManager(cfg.terminations, self)
+        logger.info(self.termination_manager)
         # Initialize teleoperation manager if configured
         if cfg.teleoperation is not None:
             self.teleoperation_manager = TeleoperationManager(cfg.teleoperation, self)
@@ -133,20 +128,19 @@ class ManagerBasedEnv(gym.Env):
         subprocess vectors (e.g., SB3's SubprocVecEnv.env_method).
         """
         summaries: list[str] = []
-        for attr_name in [
-            "action_manager",
-            "observation_manager",
-            "reward_manager",
-            "termination_manager",
-            "cost_manager",
-            "event_manager",
-            "command_manager",
-            "curriculum_manager",
-            "teleoperation_manager",
-        ]:
-            manager_obj = getattr(self, attr_name, None)
-            if manager_obj is not None:
-                summaries.append(str(manager_obj))
+        for manager in (
+            self.action_manager,
+            self.observation_manager,
+            self.reward_manager,
+            self.termination_manager,
+            self.cost_manager,
+            self.event_manager,
+            self.command_manager,
+            self.curriculum_manager,
+            self.teleoperation_manager,
+        ):
+            if manager is not None:
+                summaries.append(str(manager))
         return summaries
 
     # ────────────────────────────────────────────────────────────────────────────
@@ -198,10 +192,8 @@ class ManagerBasedEnv(gym.Env):
         # Handle teleoperation separately due to scene update requirement
         if self.teleoperation_manager:
             teleopt_info = self.teleoperation_manager.reset()
-            if teleopt_info:
-                self.extras["log"].update(teleopt_info)
-            if self.scene.scene_decorator is not None:
-                self.scene.update(StepContext(info=teleopt_info.get("keybind_info")))
+            self.extras["log"].update(teleopt_info)
+            self.scene.update(StepContext(info=teleopt_info.get("keybind_info")))
 
         # Reset callbacks retain the completed episode's counters. Initial
         # observations and dt=0 reward/cost evaluation start at episode step zero.
@@ -210,8 +202,7 @@ class ManagerBasedEnv(gym.Env):
 
         # Compute initial observation and reward/cost (dt=0.0 indicates "instantaneous" reset)
         self.obs_buf = self.observation_manager.compute()
-        if self.reward_manager:
-            self.reward = self.reward_manager.compute(dt=0.0)
+        self.reward = self.reward_manager.compute(dt=0.0)
         if self.cost_manager:
             self.cost_buf = self.cost_manager.compute(dt=0.0)
 
@@ -245,8 +236,7 @@ class ManagerBasedEnv(gym.Env):
             for sensor in self.scene.sensors.values():
                 sensor.update(self._sim_ctx.dt)
             info["action_source"] = action_source
-            if self.scene.scene_decorator is not None:
-                self.scene.update(StepContext(info=info.get("keybind_info")))
+            self.scene.update(StepContext(info=info.get("keybind_info")))
             return self._last_obs, 0.0, False, False, info
 
         # Process action if provided, from keyboard or from agent
@@ -255,8 +245,7 @@ class ManagerBasedEnv(gym.Env):
         # "Inner physics loop" = apply + possibly draw + step + scene.update
         for _ in range(self.cfg.decimation):
             self._sim_step_count += 1
-            if self.action_manager:
-                self.action_manager.apply_action()
+            self.action_manager.apply_action()
 
             # Decide whether to render this step
             do_render = self.cfg.sim.render_interval > 0 and (self._sim_step_count % self.cfg.sim.render_interval) == 0
@@ -268,7 +257,7 @@ class ManagerBasedEnv(gym.Env):
                 sensor.update(self._sim_ctx.dt)
 
             # Update HUD only when we actually render
-            if do_render and self.scene.scene_decorator is not None:
+            if do_render:
                 self.scene.update(
                     StepContext(
                         actions=self.action_manager.get_active_iterable_terms(),
@@ -283,42 +272,36 @@ class ManagerBasedEnv(gym.Env):
         self.obs_buf = self.observation_manager.compute()
 
         # Termination check
-        terminated = False
-        truncated = False
-        if self.termination_manager:
-            _ = self.termination_manager.compute()
-            terminated = self.termination_manager.terminated
-            truncated = self.termination_manager.time_outs
+        self.termination_manager.compute()
+        terminated = self.termination_manager.terminated
+        truncated = self.termination_manager.time_outs
 
-            if terminated or truncated:
-                for name, flag in self.termination_manager._term_dones.items():
-                    value = int(flag)
-                    self.extras[f"Episode_Termination/{name}"] = value
-                    if "log" in self.extras:
-                        self.extras["log"][f"Episode_Termination/{name}"] = value
+        if terminated or truncated:
+            for name, flag in self.termination_manager._term_dones.items():
+                value = int(flag)
+                self.extras[f"Episode_Termination/{name}"] = value
+                if "log" in self.extras:
+                    self.extras["log"][f"Episode_Termination/{name}"] = value
 
         # Check for teleoperation episode termination
         if info.get("teleop_terminate_episode", False):
             terminated = True
 
         # Reward/cost computations
-        if self.reward_manager:
-            self.reward = self.reward_manager.compute(dt=self.step_dt)
+        self.reward = self.reward_manager.compute(dt=self.step_dt)
         if self.cost_manager:
             self.cost_buf = self.cost_manager.compute(dt=self.step_dt)
             info["cost"] = self.cost_buf
-        if self.command_manager:
-            self.command_manager.compute(dt=self.step_dt)
+        self.command_manager.compute(dt=self.step_dt)
 
         self._last_obs = self.obs_buf
         info["action_source"] = action_source
 
         # Individual reward terms are already captured in self.extras["log"] from managers
         # Add step-level reward terms to extras for immediate monitoring
-        if self.reward_manager is not None:
-            for term_name in self.reward_manager._term_names:
-                step_reward = self.reward_manager._step_reward.get(term_name, 0.0)
-                self.extras[f"Step_Reward/{term_name}"] = step_reward
+        for term_name in self.reward_manager._term_names:
+            step_reward = self.reward_manager._step_reward.get(term_name, 0.0)
+            self.extras[f"Step_Reward/{term_name}"] = step_reward
 
         # Add curriculum state to extras for monitoring
         if self.curriculum_manager is not None:
