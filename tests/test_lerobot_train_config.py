@@ -1,4 +1,5 @@
 import importlib.util
+import json
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -296,6 +297,9 @@ def test_lerobot_recipe_keeps_hydra_and_checkpoints_in_one_run(monkeypatch, tmp_
     monkeypatch.chdir(tmp_path)
     monkeypatch.setenv("HYDRA_FULL_ERROR", "1")
     monkeypatch.setattr(module, "LeRobotDatasetMetadata", FakeLeRobotDatasetMetadata)
+    info_file = tmp_path / "datasets" / "agx" / "test" / "meta" / "info.json"
+    info_file.parent.mkdir(parents=True)
+    info_file.write_text(json.dumps({"robot_type": "agxcave/ArtifactPathsTest-v0"}), encoding="utf-8")
     monkeypatch.setattr(
         module.sys,
         "argv",
@@ -320,10 +324,108 @@ def test_lerobot_recipe_keeps_hydra_and_checkpoints_in_one_run(monkeypatch, tmp_
     assert len(outputs) == 1
     output = outputs[0]
     policy_type = "groot" if recipe == "gr00t" else recipe
-    assert output.parent.parent == tmp_path / "agxcave_outputs" / "lerobot" / policy_type
+    assert output.parent.parent == (
+        tmp_path / "agxcave_outputs" / "lerobot" / policy_type / "agxcave" / "ArtifactPathsTest-v0"
+    )
     assert output.name == "train"
     assert not (tmp_path / "outputs").exists()
     assert Path.cwd() == tmp_path
+
+
+@pytest.mark.parametrize("task", ["agxcave/Task-v0", "agxcave/Task-v1", "custom/Task-v0"])
+@pytest.mark.parametrize("explicit", [False, True])
+def test_lerobot_task_identity_in_default_run_path(monkeypatch, tmp_path, task, explicit):
+    module = load_train_lerobot_module()
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setenv("HYDRA_FULL_ERROR", "1")
+    monkeypatch.setattr(module, "LeRobotDatasetMetadata", FakeLeRobotDatasetMetadata)
+    info_file = tmp_path / "datasets" / "agx" / "demo" / "meta" / "info.json"
+    info_file.parent.mkdir(parents=True)
+    info_file.write_text(json.dumps({"robot_type": "franka" if explicit else task}), encoding="utf-8")
+    cli_args = ["test", "dataset_id=agx/demo", "device=cpu"]
+    if explicit:
+        cli_args.append(f"task={task}")
+    monkeypatch.setattr(module.sys, "argv", cli_args)
+    outputs: list[Path] = []
+    config_dir = Path(__file__).resolve().parents[1] / "training_configs" / "lerobot"
+
+    @hydra.main(version_base="1.3", config_path=str(config_dir), config_name="act")
+    def run(cfg):
+        train_cfg, output = module.make_lerobot_train_pipeline_config(cfg)
+        assert train_cfg.output_dir == output
+        outputs.append(output)
+
+    run()
+    assert len(outputs) == 1
+    assert outputs[0].parent.parent == tmp_path / "agxcave_outputs" / "lerobot" / "act" / task
+    assert (outputs[0].parent / ".hydra" / "config.yaml").is_file()
+
+
+def test_lerobot_explicit_task_does_not_need_metadata_for_output_selection(monkeypatch, tmp_path):
+    module = load_train_lerobot_module()
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setenv("HYDRA_FULL_ERROR", "1")
+    monkeypatch.setattr(module.sys, "argv", ["test", "dataset_id=agx/demo", "task=custom/Task-v2"])
+    config_dir = Path(__file__).resolve().parents[1] / "training_configs" / "lerobot"
+    outputs: list[Path] = []
+
+    @hydra.main(version_base="1.3", config_path=str(config_dir), config_name="act")
+    def run(cfg):
+        outputs.append(Path(module.HydraConfig.get().runtime.output_dir))
+
+    run()
+    assert outputs[0].parent == tmp_path / "agxcave_outputs" / "lerobot" / "act" / "custom" / "Task-v2"
+    assert not (tmp_path / "datasets").exists()
+
+
+def test_lerobot_default_sweep_keeps_task_and_job_metadata_together(monkeypatch, tmp_path):
+    module = load_train_lerobot_module()
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setenv("HYDRA_FULL_ERROR", "1")
+    info_file = tmp_path / "datasets" / "agx" / "demo" / "meta" / "info.json"
+    info_file.parent.mkdir(parents=True)
+    info_file.write_text(json.dumps({"robot_type": "agxcave/Task-v1"}), encoding="utf-8")
+    monkeypatch.setattr(module.sys, "argv", ["test", "-m", "dataset_id=agx/demo", "seed=1,2"])
+    config_dir = Path(__file__).resolve().parents[1] / "training_configs" / "lerobot"
+    outputs: list[Path] = []
+
+    @hydra.main(version_base="1.3", config_path=str(config_dir), config_name="act")
+    def run(cfg):
+        outputs.append(Path(module.HydraConfig.get().runtime.output_dir))
+
+    run()
+    assert len(outputs) == 2
+    assert outputs[0].parent == outputs[1].parent
+    assert (
+        outputs[0].parent.parent == tmp_path / "agxcave_outputs" / "lerobot" / "act" / "agxcave" / "Task-v1" / "sweeps"
+    )
+    assert [output.name for output in outputs] == ["0", "1"]
+    assert all((output / ".hydra" / "config.yaml").is_file() for output in outputs)
+
+
+def test_lerobot_forwards_pipeline_interpolations_without_resolving_unused_output_defaults(monkeypatch, tmp_path):
+    module = load_train_lerobot_module()
+    monkeypatch.setattr(module, "LeRobotDatasetMetadata", FakeLeRobotDatasetMetadata)
+    set_hydra_output_dir(monkeypatch, module, tmp_path / "explicit-run")
+    cfg = OmegaConf.create(
+        {
+            "device": "cpu",
+            "dataset_root": str(tmp_path / "missing"),
+            "dataset_id": "agx/demo",
+            "task": "${agxcave_dataset_task:${dataset_root},${dataset_id}}",
+            "run_dir": "${task}",
+            "sweep_dir": "${task}",
+            "policy": {"type": "act", "push_to_hub": False},
+            "requested_steps": 32,
+            "steps": "${requested_steps}",
+        }
+    )
+
+    train_cfg, output = module.make_lerobot_train_pipeline_config(cfg)
+
+    assert train_cfg.steps == 32
+    assert output == tmp_path / "explicit-run" / "train"
+    assert not (tmp_path / "missing").exists()
 
 
 @pytest.mark.parametrize("multirun", [False, True])

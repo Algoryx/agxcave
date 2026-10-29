@@ -1,6 +1,6 @@
 #!/bin/bash
 # Quick script to transfer specific model checkpoint and normalization vector from cluster.
-# Usage: ./quick_transfer.sh <run_name> <checkpoint_steps|final>
+# Usage: ./quick_transfer.sh <run_name> <checkpoint_steps|final> [task_id]
 #
 # Examples:
 # ./quick_transfer.sh 2025-08-31_20-37-42 768000
@@ -10,7 +10,7 @@ set -e  # Exit on any error
 
 # Check arguments
 if [ $# -lt 2 ]; then
-    echo "Usage: $0 <run_name> <checkpoint_steps|final>"
+    echo "Usage: $0 <run_name> <checkpoint_steps|final> [task_id]"
     echo "Examples:"
     echo "  $0 2025-08-31_20-37-42 768000"
     echo "  $0 2025-08-31_20-37-42 final"
@@ -19,16 +19,17 @@ fi
 
 RUN_NAME="$1"
 CHECKPOINT_STEPS="$2"
+TASK_ID="${3:-agxcave/Rock-Capturing-Easy-v0}"
 
 # Construct the full remote path
-REMOTE_RUN_PATH="/home/daaboul@fzi.de/workspaces/agxcave/agxcave_outputs/sb3/rock_capturing_easy_sb3/${RUN_NAME}"
+REMOTE_RUN_PATH="/home/daaboul@fzi.de/workspaces/agxcave/agxcave_outputs/sb3/rock_capturing_easy_sb3/${TASK_ID}/${RUN_NAME}"
 
 # Get script directory
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 WORKSPACE_DIR="$(dirname "$SCRIPT_DIR")"
 
 # Create local run directory with same name as cluster
-LOCAL_DIR="$WORKSPACE_DIR/agxcave_outputs/sb3/rock_capturing_easy_sb3/$RUN_NAME"
+LOCAL_DIR="$WORKSPACE_DIR/agxcave_outputs/sb3/rock_capturing_easy_sb3/$TASK_ID/$RUN_NAME"
 
 echo "Creating local directory: $LOCAL_DIR"
 mkdir -p "$LOCAL_DIR"

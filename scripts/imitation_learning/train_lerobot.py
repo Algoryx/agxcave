@@ -22,9 +22,25 @@ from lerobot.utils.feature_utils import dataset_to_policy_features
 from lerobot.utils.sample_weighting import SampleWeightingConfig
 from omegaconf import OmegaConf
 
+from agxcave.agxrl.lerobot.run_utils import resolve_dataset_task
+from agxcave.agxrl.training_paths import task_output_path
+
 logger = logging.getLogger(__name__)
 
-WRAPPER_CONFIG_KEYS = {"run_dir", "on_exist", "device", "log_level", "dataset_root", "dataset_id", "resume_from"}
+WRAPPER_CONFIG_KEYS = {
+    "run_dir",
+    "sweep_dir",
+    "task",
+    "on_exist",
+    "device",
+    "log_level",
+    "dataset_root",
+    "dataset_id",
+    "resume_from",
+}
+
+OmegaConf.register_new_resolver("agxcave_dataset_task", resolve_dataset_task, replace=True)
+OmegaConf.register_new_resolver("agxcave_task_path", task_output_path, replace=True)
 
 
 def _as_kwargs(value: object, name: str) -> dict[str, Any]:
@@ -239,10 +255,13 @@ def make_lerobot_train_pipeline_config(cfg, resume: bool = False) -> tuple[Train
     }
 
     train_pipeline_config_names = {field.name for field in fields(TrainPipelineConfig) if field.init}
-    cfg_data = _as_kwargs(OmegaConf.to_container(cfg, resolve=True), "Training configuration")
     excluded_keys = WRAPPER_CONFIG_KEYS | set(explicit_kwargs)
+    # Resolve only forwarded fields. Unused default run/sweep paths can require
+    # dataset task metadata that an explicit output directory does not need.
     train_pipeline_kwargs = {
-        key: value for key, value in cfg_data.items() if key in train_pipeline_config_names and key not in excluded_keys
+        key: OmegaConf.to_container(cfg[key], resolve=True) if OmegaConf.is_config(cfg[key]) else cfg[key]
+        for key in train_pipeline_config_names
+        if key in cfg and key not in excluded_keys
     }
 
     kwargs = {**train_pipeline_kwargs, **explicit_kwargs}

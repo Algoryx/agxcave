@@ -16,18 +16,20 @@ from hydra.core.config_store import ConfigStore
 from hydra.core.hydra_config import HydraConfig
 from omegaconf import DictConfig
 
+from agxcave.agxrl.training_paths import task_output_path
+
 _CHECKPOINT_MODEL_PATTERN = re.compile(r"^model_checkpoint_(?P<steps>\d+)_steps\.zip$")
 
 
 @contextmanager
-def training_hydra_output() -> Iterator[None]:
+def training_hydra_output(task_name: str) -> Iterator[None]:
     """Use SB3 output defaults only while composing/running a training command.
 
     Set Hydra's default output choice rather than adding a CLI override: both
     YAML defaults-list selections and CLI selections must take precedence.
     Restore the original Hydra config so other commands keep their defaults.
     """
-    root = "${hydra.runtime.cwd}/agxcave_outputs/sb3/${agent.experiment_name}"
+    root = "${hydra.runtime.cwd}/agxcave_outputs/sb3/${agent.experiment_name}/" + task_output_path(task_name)
     run_id = "${now:%Y-%m-%d_%H-%M-%S_%f}"
     store = ConfigStore.instance()
     store.store(

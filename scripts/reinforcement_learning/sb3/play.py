@@ -14,6 +14,7 @@ import gymnasium as gym
 from agxcave.agxenvs.utils.hydra_utils import hydra_task_config
 from agxcave.agxenvs.utils.parse_cfg import parse_env_cfg
 from agxcave.agxrl.sb3 import get_task_and_clean_args
+from agxcave.agxrl.training_paths import task_output_path
 from agxcave.agxrl.sb3.wrappers import EpisodeStatsWrapper, KeyBoardListenerWrapper, optional_realtime_wrapper
 from agxcave.agxenvs.sim.simulation_context import ExitException
 from agxcave.cli.argparse_helper import add_rcs_arg, add_realtime_arg, build_agx_args, realtime_from_args
@@ -26,7 +27,7 @@ def add_play_args(parser):
         "--load-run",
         type=str,
         required=True,
-        help="Run timestamp under agxcave_outputs/sb3/<experiment>, or an explicit run directory.",
+        help="Run timestamp under agxcave_outputs/sb3/<experiment>/<task>, or an explicit run directory.",
     )
     parser.add_argument(
         "--checkpoint",
@@ -62,7 +63,9 @@ def main(env_cfg, agent_cfg):
     run_dir = (
         str(explicit_dir)
         if explicit_dir.is_dir() or Path(args_cli.load_run).is_absolute()
-        else to_absolute_path(os.path.join("agxcave_outputs", "sb3", folder_name, args_cli.load_run))
+        else to_absolute_path(
+            os.path.join("agxcave_outputs", "sb3", folder_name, task_output_path(task_name), args_cli.load_run)
+        )
     )
 
     # Determine if using final model or checkpoint

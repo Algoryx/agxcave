@@ -96,7 +96,7 @@ def test_sb3_default_run_keeps_hydra_and_effective_configs_together(monkeypatch,
 
     assert len(runs) == 1
     run = runs[0]
-    assert run.parent == tmp_path / "agxcave_outputs" / "sb3" / "artifact-test"
+    assert run.parent == tmp_path / "agxcave_outputs" / "sb3" / "artifact-test" / artifact_task
     assert (run / ".hydra" / "config.yaml").is_file()
     assert (run / ".hydra" / "overrides.yaml").is_file()
     assert (run / "env.yaml").is_file()
@@ -105,6 +105,32 @@ def test_sb3_default_run_keeps_hydra_and_effective_configs_together(monkeypatch,
     assert not (tmp_path / "logs").exists()
     assert Path.cwd() == tmp_path
     assert sys.argv == original_argv
+
+
+@pytest.mark.parametrize("other_task", ["agxcave/ArtifactPathsTest-v1", "other/ArtifactPathsTest-v0"])
+def test_sb3_same_experiment_keeps_task_versions_and_namespaces_separate(
+    monkeypatch, tmp_path, artifact_task, other_task
+):
+    monkeypatch.setitem(
+        gym.registry,
+        other_task,
+        EnvSpec(
+            id=other_task, entry_point="agxcave.agxenvs:ManagerBasedEnv", kwargs=gym.spec(artifact_task).kwargs.copy()
+        ),
+    )
+    try:
+        first = select_runs(monkeypatch, artifact_task, [])[0]
+        second = select_runs(monkeypatch, other_task, [])[0]
+    finally:
+        namespace, name = other_task.split("/")
+        ConfigStore.instance().repo.get(namespace, {}).pop(f"{name}.yaml", None)
+
+    experiment = tmp_path / "agxcave_outputs" / "sb3" / "artifact-test"
+    assert first.parent == experiment / artifact_task
+    assert second.parent == experiment / other_task
+    assert first.parent != second.parent
+    assert (first / ".hydra" / "config.yaml").is_file()
+    assert (second / ".hydra" / "config.yaml").is_file()
 
 
 @pytest.mark.parametrize("absolute", [False, True])
@@ -233,7 +259,7 @@ def test_sb3_multirun_keeps_each_job_together(monkeypatch, tmp_path, artifact_ta
         assert sweep_dir == tmp_path / "selected-sweep"
         assert [run.name for run in runs] == ["job-0", "job-1"]
     else:
-        assert sweep_dir.parent == tmp_path / "agxcave_outputs" / "sb3" / "artifact-test" / "sweeps"
+        assert sweep_dir.parent == tmp_path / "agxcave_outputs" / "sb3" / "artifact-test" / artifact_task / "sweeps"
         assert [run.name for run in runs] == ["0", "1"]
     for seed, run in enumerate(runs, 1):
         assert (run / ".hydra" / "config.yaml").is_file()

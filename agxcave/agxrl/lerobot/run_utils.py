@@ -2,7 +2,33 @@
 
 from __future__ import annotations
 
+import json
+import re
 from pathlib import Path
+
+from hydra.utils import to_absolute_path
+
+from agxcave.agxrl.training_paths import task_output_path
+
+
+def resolve_dataset_task(dataset_root: str, dataset_id: str) -> str:
+    """Read the task recorded by AGXCave collection without loading AGX or data."""
+    info_path = Path(to_absolute_path(dataset_root)) / dataset_id / "meta" / "info.json"
+    try:
+        with info_path.open(encoding="utf-8") as handle:
+            info: object = json.load(handle)
+    except FileNotFoundError as error:
+        raise ValueError(
+            f"Cannot infer the training task: dataset metadata was not found at {info_path}. "
+            "Set task=<task-id> explicitly, for example task=agxcave/Lift-Cube-Franka-v0."
+        ) from error
+    task: object = info.get("robot_type") if isinstance(info, dict) else None
+    if not isinstance(task, str) or not re.search(r"-v\d+$", task):
+        raise ValueError(
+            f"Dataset metadata at {info_path} does not identify a versioned task in robot_type. "
+            "Set task=<task-id> explicitly."
+        )
+    return task_output_path(task)
 
 
 def resolve_pretrained_path(

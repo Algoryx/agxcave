@@ -331,7 +331,6 @@ def _run_sb3_training(env_cfg, agent_cfg, args_cli):
             pass
 
 
-@training_hydra_output()
 def main(args_namespace: argparse.Namespace):
     if not getattr(args_namespace, "task", None):
         raise ValueError("You must provide a task to train a PPO agent.")
@@ -347,7 +346,8 @@ def main(args_namespace: argparse.Namespace):
         def _train(env_cfg, agent_cfg, cli_args):
             _run_sb3_training(env_cfg, agent_cfg, cli_args)
 
-        _train(args_namespace)
+        with training_hydra_output(args_namespace.task):
+            _train(args_namespace)
     finally:
         sys.argv = original_argv
     print("Exiting")

@@ -101,7 +101,7 @@ Options:
 - `--policy-task`: task configuration used by the pretrained policy. It
   defaults to `--task` and is used only with `--control policy`.
 - `--policy-run-dir`: required for policy collection; the explicit SB3 run
-  directory, such as `agxcave_outputs/sb3/<experiment>/<timestamp>`.
+  directory, such as `agxcave_outputs/sb3/<experiment>/<task>/<timestamp>`.
 - `--checkpoint`: SB3 checkpoint step to load; omit it or use `final` for
   `final_model.zip`.
 - `--deterministic-policy`: use deterministic actions from the loaded policy.
@@ -133,7 +133,7 @@ uv run scripts/imitation_learning/collect_dataset.py \
   --task-instruction "solve task" \
   --control policy \
   --policy-task <name-of-task-with-pretrained-policy> \
-  --policy-run-dir agxcave_outputs/sb3/<experiment>/<timestamp> \
+  --policy-run-dir agxcave_outputs/sb3/<experiment>/<task>/<timestamp> \
   --headless \
   --num-episodes 30 \
   --num-envs 4 \
@@ -264,8 +264,9 @@ defaults:
   - override hydra/job_logging: disabled  # Suppress the creation of an (empty) log file
   - _self_
 
-run_dir: agxcave_outputs/lerobot/${policy.type}/${now:%Y-%m-%d_%H-%M-%S_%f}
-sweep_dir: agxcave_outputs/lerobot/${policy.type}/sweeps/${now:%Y-%m-%d_%H-%M-%S_%f}
+task: ${agxcave_dataset_task:${dataset_root},${dataset_id}}
+run_dir: agxcave_outputs/lerobot/${policy.type}/${agxcave_task_path:${task}}/${now:%Y-%m-%d_%H-%M-%S_%f}
+sweep_dir: agxcave_outputs/lerobot/${policy.type}/${agxcave_task_path:${task}}/sweeps/${now:%Y-%m-%d_%H-%M-%S_%f}
 
 dataset_root: datasets
 dataset_id: ???
@@ -290,7 +291,7 @@ This is roughly equivalent to:
 lerobot-train \
 --policy.type=groot \
 --policy.push_to_hub=false \
---output_dir='agxcave_outputs/lerobot/<policy_type>/<timestamp>/train' \
+--output_dir='agxcave_outputs/lerobot/<policy_type>/<task>/<timestamp>/train' \
 --dataset.repo_id=agx/my_dataset \
 --dataset.root=datasets/agx/my_dataset \
 --steps=20000 \
@@ -304,16 +305,31 @@ Hydra's runtime output directory; it does not read an `output_dir` setting.
 ### Output paths
 
 The bundled recipes save new runs below
-`agxcave_outputs/lerobot/<policy.type>/<timestamp>/`, relative to the command's
+`agxcave_outputs/lerobot/<policy.type>/<task>/<timestamp>/`, relative to the command's
 launch directory. Hydra stores configuration in `<run_dir>/.hydra/`; LeRobot
 stores checkpoints and training state under `<run_dir>/train/checkpoints/`.
 The nested `pretrained_model/` directory contains the loadable policy; keep
 the surrounding checkpoint training state if you need to resume training.
 LeRobot's local W&B files also live under `train/`.
 
+`<task>` is the full task ID, including its namespace and version, such as
+`agxcave/Trenching-Vision-Easy-v0`. The bundled recipes read it from the local
+dataset's `meta/info.json` field `robot_type`, where AGXCave collection records
+the task ID. For an imported dataset, missing metadata, or a different task,
+set it explicitly when launching training:
+
+```bash
+uv run scripts/imitation_learning/train_lerobot.py --config-name act \
+  dataset_id=agx/my_dataset task=agxcave/Trenching-Vision-Easy-v0
+```
+
+Task lookup reads metadata only and does not load an AGX environment. When
+sweeping `dataset_id`, set `task` explicitly if the datasets share a task, or
+choose a common `sweep_dir` explicitly.
+
 Set `run_dir=/path/to/run` or `hydra.run.dir=/path/to/run` to choose a single-run
 destination. For sweeps, set `sweep_dir` or `hydra.sweep.dir`; the default is
-`agxcave_outputs/lerobot/<policy.type>/sweeps/<timestamp>/<job-number>/`.
+`agxcave_outputs/lerobot/<policy.type>/<task>/sweeps/<timestamp>/<job-number>/`.
 Each sweep job has its own `.hydra/` and `train/` directories. Paths resolve
 from the original launch directory even with `hydra.job.chdir=true`.
 
@@ -511,8 +527,8 @@ Use `--multirun` to launch a Hydra sweep. This is useful for comparing different
 where `<sweep_dir>` is set in the hydra config, for example with:
 ```yaml
 # Save paths for normal training, and hyperparameter sweeping, respectively.
-run_dir: agxcave_outputs/lerobot/${policy.type}/${now:%Y-%m-%d_%H-%M-%S_%f}
-sweep_dir: agxcave_outputs/lerobot/${policy.type}/sweeps/${now:%Y-%m-%d_%H-%M-%S_%f}
+run_dir: agxcave_outputs/lerobot/${policy.type}/${agxcave_task_path:${task}}/${now:%Y-%m-%d_%H-%M-%S_%f}
+sweep_dir: agxcave_outputs/lerobot/${policy.type}/${agxcave_task_path:${task}}/sweeps/${now:%Y-%m-%d_%H-%M-%S_%f}
 ```
 The following command launches four sequential jobs using each combination of specified overrides:
 ```bash

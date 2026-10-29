@@ -5,9 +5,12 @@ defaults:
   - override hydra/job_logging: disabled  # Suppress the creation of an (empty) log file
   - _self_
 
+# Task ID recorded by AGXCave dataset collection; override task=... when needed.
+task: ${agxcave_dataset_task:${dataset_root},${dataset_id}}
+
 # Save paths for normal training, and hyperparameter sweeping, respectively.
-run_dir: agxcave_outputs/lerobot/${policy.type}/${now:%Y-%m-%d_%H-%M-%S_%f}
-sweep_dir: agxcave_outputs/lerobot/${policy.type}/sweeps/${now:%Y-%m-%d_%H-%M-%S_%f}
+run_dir: agxcave_outputs/lerobot/${policy.type}/${agxcave_task_path:${task}}/${now:%Y-%m-%d_%H-%M-%S_%f}
+sweep_dir: agxcave_outputs/lerobot/${policy.type}/${agxcave_task_path:${task}}/sweeps/${now:%Y-%m-%d_%H-%M-%S_%f}
 
 on_exist: "error"  # What to do if path already exists. Options: (overwrite, error)
 device: "cuda"
