@@ -46,7 +46,12 @@ class ManagerTermBase(ABC):
 
 
 class ManagerBase(ABC):
-    """Base class for all AGX managers (actions, observations, rewards, events, terminations)."""
+    """Base class for all AGX managers (actions, observations, rewards, events, terminations).
+
+    A configuration of None skips term preparation. Subclasses that accept absent
+    configuration initialize their bookkeeping before calling this constructor,
+    allowing empty managers to support their normal lifecycle methods.
+    """
 
     def __init__(self, cfg: object, env: Any):
         # deep copy the config to avoid external mutations

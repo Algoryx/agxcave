@@ -46,16 +46,17 @@ class ManagerBasedEnv(gym.Env):
         if cfg.seed is not None:
             ManagerBasedEnv.seed(cfg.seed)
 
-        # ────────────────────────────────────────────────────────────────────
-        # 0) Build SimulationContext + InteractiveScene
-        # ────────────────────────────────────────────────────────────────────
-
         self._sim_ctx = SimulationContext(cfg.sim, agx_args=kwargs.get("agx_args", None))
         self.scene = InteractiveScene(cfg.scene, sim_ctx=self._sim_ctx)
 
-        # ────────────────────────────────────────────────────────────────────
-        # 1) Instantiate required managers and configured optional managers
-        # ────────────────────────────────────────────────────────────────────
+        self._initialize_managers()
+        self._initialize_buffers()
+        self._configure_gym_spaces()
+        logger.info("ManagerBasedEnv initialized.")
+
+    def _initialize_managers(self) -> None:
+        """Construct managers in dependency order; absent configuration creates empty managers."""
+        cfg = self.cfg
 
         self.command_manager = CommandManager(cfg.commands, self)
         logger.info(self.command_manager)
@@ -63,56 +64,34 @@ class ManagerBasedEnv(gym.Env):
         logger.info(self.action_manager)
         self.reward_manager = RewardManager(cfg.rewards, self)
         logger.info(self.reward_manager)
-        # Initialize curriculum manager AFTER reward manager so it can access reward terms
-        if cfg.curriculums is not None:
-            self.curriculum_manager = CurriculumManager(cfg.curriculums, self)
-            logger.info(self.curriculum_manager)
-        else:
-            self.curriculum_manager = None
-        # Initialize observations after curriculum so terms may read curriculum state.
+        # Curriculum terms may access reward terms during initialization.
+        self.curriculum_manager = CurriculumManager(cfg.curriculums, self)
+        logger.info(self.curriculum_manager)
+        # Observation terms may read command, action, and curriculum state during initialization.
         self.observation_manager = ObservationManager(cfg.observations, self)
         logger.info(self.observation_manager)
-        if cfg.costs is not None:
-            self.cost_manager = CostManager(cfg.costs, self)
-            logger.info(self.cost_manager)
-        else:
-            self.cost_manager = None
-        if cfg.events is not None:
-            self.event_manager = EventManager(cfg.events, self)
-            logger.info(self.event_manager)
-        else:
-            self.event_manager = None
+        self.cost_manager = CostManager(cfg.costs, self)
+        logger.info(self.cost_manager)
+        self.event_manager = EventManager(cfg.events, self)
+        logger.info(self.event_manager)
         self.termination_manager = TerminationManager(cfg.terminations, self)
         logger.info(self.termination_manager)
-        # Initialize teleoperation manager if configured
-        if cfg.teleoperation is not None:
-            self.teleoperation_manager = TeleoperationManager(cfg.teleoperation, self)
-            logger.info(self.teleoperation_manager)
-        else:
-            self.teleoperation_manager = None
+        self.teleoperation_manager = TeleoperationManager(cfg.teleoperation, self)
+        logger.info(self.teleoperation_manager)
 
-        # ────────────────────────────────────────────────────────────────────
-        # 2) Internal buffers & counters
-        # ────────────────────────────────────────────────────────────────────
-
-        self.obs_buf = {}
-        self.reward = 0.0
-        self.cost_buf = {}
-        self._sim_step_count = 0
-        self.step_count = 0
-        self._last_obs = None  # Cache for idle frames
-        self.episode_length_buf = torch.zeros(1, device=self.device, dtype=torch.long)
+    def _initialize_buffers(self) -> None:
+        """Initialize observation caches, episode counters, and logging state."""
+        self.obs_buf: dict[str, torch.Tensor | dict[str, torch.Tensor]] = {}
+        self.reward: float = 0.0
+        self.cost_buf: float = 0.0
+        self._sim_step_count: int = 0
+        self.step_count: int = 0
+        self._last_obs: dict[str, torch.Tensor | dict[str, torch.Tensor]] | None = None  # Cache for idle frames
+        self.episode_length_buf: torch.Tensor = torch.zeros(1, device=self.device, dtype=torch.long)
 
         # Initialize extras dictionary for logging internal state
-        self.extras = {}
-        self.total_step_count = 0  # For curriculum learning
-
-        # ────────────────────────────────────────────────────────────────────
-        # 3) Build Gym-compatible spaces
-        # ────────────────────────────────────────────────────────────────────
-
-        self._configure_gym_spaces()
-        print("[INFO] ManagerBasedEnv initialized.")
+        self.extras: dict = {}
+        self.total_step_count: int = 0  # For curriculum learning
 
     # --------------------------------------------------------------------------
     # Introspection helpers (safe to use from subprocess workers)
@@ -135,8 +114,7 @@ class ManagerBasedEnv(gym.Env):
             self.curriculum_manager,
             self.teleoperation_manager,
         ):
-            if manager is not None:
-                summaries.append(str(manager))
+            summaries.append(str(manager))
         return summaries
 
     # ────────────────────────────────────────────────────────────────────────────
@@ -151,12 +129,10 @@ class ManagerBasedEnv(gym.Env):
 
         # Curriculum consumes the completed episode before scene state, counters,
         # or manager statistics are cleared, and prepares the next scene reset.
-        if self.curriculum_manager is not None:
-            self.curriculum_manager.compute()
+        self.curriculum_manager.compute()
 
         self.scene.reset()
-        if self.event_manager is not None:
-            self.event_manager.apply(mode="reset")
+        self.event_manager.apply(mode="reset")
 
         relaxation_result = self.scene.post_reset_relaxation()
         # Reset setup may have queried sensors before the physical state settled.
@@ -182,13 +158,12 @@ class ManagerBasedEnv(gym.Env):
             self.event_manager,
             self.termination_manager,
         ):
-            if manager is not None:
-                self.extras["log"].update(manager.reset())
+            self.extras["log"].update(manager.reset())
 
         # Handle teleoperation separately due to scene update requirement
-        if self.teleoperation_manager:
-            teleopt_info = self.teleoperation_manager.reset()
-            self.extras["log"].update(teleopt_info)
+        teleopt_info = self.teleoperation_manager.reset()
+        self.extras["log"].update(teleopt_info)
+        if teleopt_info:
             self.scene.update(StepContext(info=teleopt_info.get("keybind_info")))
 
         # Reset callbacks retain the completed episode's counters. Initial
@@ -199,10 +174,9 @@ class ManagerBasedEnv(gym.Env):
         # Compute initial observation and reward/cost (dt=0.0 indicates "instantaneous" reset)
         self.obs_buf = self.observation_manager.compute()
         self.reward = self.reward_manager.compute(dt=0.0)
-        if self.cost_manager:
-            self.cost_buf = self.cost_manager.compute(dt=0.0)
+        self.cost_buf = self.cost_manager.compute(dt=0.0)
 
-        info = {"cost": self.cost_buf} if self.cost_manager else {}
+        info: dict = {"cost": self.cost_buf} if self.cfg.costs is not None else {}
         # Add extras to info for external access
         info["extras"] = self.extras
 
@@ -214,12 +188,11 @@ class ManagerBasedEnv(gym.Env):
         info = {}
         action_source = "agent" if action is not None else "none"
 
-        if self.teleoperation_manager is not None:
-            action_override, teleopt_info = self.teleoperation_manager.compute()
-            info.update(teleopt_info)
-            if action_override is not None:
-                action = action_override
-                action_source = "teleop"
+        action_override, teleopt_info = self.teleoperation_manager.compute()
+        info.update(teleopt_info)
+        if action_override is not None:
+            action = action_override
+            action_source = "teleop"
 
         # If no action is provided, we don't need to compute observations, rewards, costs, events
         if action is None:
@@ -285,8 +258,8 @@ class ManagerBasedEnv(gym.Env):
 
         # Reward/cost computations
         self.reward = self.reward_manager.compute(dt=self.step_dt)
-        if self.cost_manager:
-            self.cost_buf = self.cost_manager.compute(dt=self.step_dt)
+        self.cost_buf = self.cost_manager.compute(dt=self.step_dt)
+        if self.cfg.costs is not None:
             info["cost"] = self.cost_buf
         self.command_manager.compute(dt=self.step_dt)
 
@@ -300,10 +273,9 @@ class ManagerBasedEnv(gym.Env):
             self.extras[f"Step_Reward/{term_name}"] = step_reward
 
         # Add curriculum state to extras for monitoring
-        if self.curriculum_manager is not None:
-            for term_name, term_state in self.curriculum_manager._curriculum_state.items():
-                for key, value in term_state.items():
-                    self.extras[f"Curriculum/{term_name}/{key}"] = value
+        for term_name, term_state in self.curriculum_manager._curriculum_state.items():
+            for key, value in term_state.items():
+                self.extras[f"Curriculum/{term_name}/{key}"] = value
 
         # Update total step count for curriculum learning
         self.total_step_count += 1
@@ -360,8 +332,9 @@ class ManagerBasedEnv(gym.Env):
         return self.cfg.sim.dt * self.cfg.decimation
 
     @property
-    def device(self):
-        return getattr(self._sim_ctx, "device", torch.device("cpu"))
+    def device(self) -> torch.device:
+        """CPU device used for environment tensors, independently of the policy device."""
+        return torch.device("cpu")
 
     @staticmethod
     def seed(seed: int):

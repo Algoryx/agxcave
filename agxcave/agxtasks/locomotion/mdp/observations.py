@@ -15,7 +15,6 @@ from .curriculums import WalkingCurriculum
 # helper for gait_phase and stance_mask.
 def get_gait_phase(env: ManagerBasedEnv) -> float:
     """Returns the normalized gait phase in [0, 1)."""
-    assert env.curriculum_manager is not None
     curriculum = env.curriculum_manager.get_term("vel_prog")
     assert isinstance(curriculum, WalkingCurriculum)
 

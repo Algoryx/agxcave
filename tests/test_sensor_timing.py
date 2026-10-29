@@ -6,7 +6,14 @@ import pytest
 import torch
 
 from agxcave.agxenvs import ManagerBasedEnv
-from agxcave.agxenvs.managers import CommandManager, RewardManager, TerminationManager
+from agxcave.agxenvs.managers import (
+    CommandManager,
+    CostManager,
+    CurriculumManager,
+    RewardManager,
+    TeleoperationManager,
+    TerminationManager,
+)
 from agxcave.agxenvs.sensors import CameraSensor, CameraSensorCfg, Lidar, LidarCfg, Sensor, SensorCfg
 
 
@@ -253,7 +260,7 @@ def test_environment_advances_sensor_clock_after_each_physics_step(render_interv
 
     env: Any = ManagerBasedEnv.__new__(ManagerBasedEnv)
     # The context timestep can differ from the task config when wrapping an existing simulation.
-    env.cfg = SimpleNamespace(sim=SimpleNamespace(dt=0.01, render_interval=render_interval), decimation=5)
+    env.cfg = SimpleNamespace(sim=SimpleNamespace(dt=0.01, render_interval=render_interval), decimation=5, costs=None)
     env._sim_ctx = SimpleNamespace(step=step_simulation, dt=0.02, device=torch.device("cpu"))
     env.scene = SimpleNamespace(sensors={"sensor": sensor}, update=scene_updates.append)
     env.action_manager = SimpleNamespace(
@@ -265,8 +272,9 @@ def test_environment_advances_sensor_clock_after_each_physics_step(render_interv
     env.command_manager = CommandManager({}, env)
     env.reward_manager = RewardManager({}, env)
     env.termination_manager = TerminationManager({}, env)
-    for name in ("teleoperation", "cost", "curriculum"):
-        setattr(env, f"{name}_manager", None)
+    env.teleoperation_manager = TeleoperationManager(None, env)
+    env.cost_manager = CostManager(None, env)
+    env.curriculum_manager = CurriculumManager(None, env)
     env._sim_step_count = env.step_count = env.total_step_count = 0
     env.reward = 0.0
     env.extras = {}

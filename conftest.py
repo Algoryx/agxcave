@@ -168,7 +168,14 @@ def reset_env():
     import torch
 
     from agxcave.agxenvs import ManagerBasedEnv
-    from agxcave.agxenvs.managers import RewardManager, TerminationManager
+    from agxcave.agxenvs.managers import (
+        CostManager,
+        CurriculumManager,
+        EventManager,
+        RewardManager,
+        TeleoperationManager,
+        TerminationManager,
+    )
     from agxcave.agxenvs.relaxation import ResetRelaxationResult
 
     class Manager:
@@ -200,18 +207,18 @@ def reset_env():
 
     env: Any = ManagerBasedEnv.__new__(ManagerBasedEnv)
     env._sim_ctx = SimpleNamespace(device=torch.device("cpu"))
-    env.cfg = SimpleNamespace(sim=SimpleNamespace(dt=0.01), decimation=2)
+    env.cfg = SimpleNamespace(sim=SimpleNamespace(dt=0.01), decimation=2, costs=None)
     env.scene = Scene()
     env.extras = {}
     env.command_manager = Manager()
-    env.curriculum_manager = None
+    env.curriculum_manager = CurriculumManager(None, env)
     env.action_manager = Manager()
     env.observation_manager = Observation()
     env.reward_manager = RewardManager({}, env)
-    env.cost_manager = None
-    env.event_manager = None
+    env.cost_manager = CostManager(None, env)
+    env.event_manager = EventManager(None, env)
     env.termination_manager = TerminationManager({}, env)
-    env.teleoperation_manager = None
+    env.teleoperation_manager = TeleoperationManager(None, env)
     env.cost_buf = 0.0
     env.step_count = 37
     env.episode_length_buf = torch.tensor(37)

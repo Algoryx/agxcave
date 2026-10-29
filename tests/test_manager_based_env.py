@@ -88,6 +88,89 @@ def test_manager_based_env_simulation_context_properties_are_read_only(attribute
         setattr(env, attribute, object())
 
 
+def test_empty_optional_managers_support_reset_and_compute(reset_env):
+    assert reset_env.cost_manager.active_terms == []
+    assert reset_env.event_manager.active_terms == []
+    assert reset_env.curriculum_manager.active_terms == []
+    assert reset_env.teleoperation_manager.active_terms == []
+
+    assert reset_env.cost_manager.reset() == {}
+    assert reset_env.event_manager.reset() == {}
+    assert reset_env.curriculum_manager.reset() == {}
+    assert reset_env.teleoperation_manager.reset() == {}
+
+    assert reset_env.cost_manager.compute(dt=0.0) == 0.0
+    assert reset_env.cost_manager.compute(dt=0.01) == 0.0
+    assert reset_env.curriculum_manager.compute() is None
+    assert reset_env.event_manager.apply(mode="reset") is None
+    assert reset_env.teleoperation_manager.compute() == (None, {})
+
+
+@pytest.mark.parametrize("cost_configuration", ["absent", "empty", "terms"])
+def test_environment_always_constructs_managers_and_preserves_cost_info(cost_configuration):
+    from agxcave.agxenvs.manager_based_env_cfg import ManagerBasedEnvCfg, TerminationsCfg
+    from agxcave.agxenvs.managers import (
+        CostManager,
+        CostTermCfg,
+        CurriculumManager,
+        EventManager,
+        TeleoperationManager,
+        TerminationTermCfg,
+    )
+    from agxcave.agxenvs.scene import InteractiveSceneCfg
+    from agxcave.agxenvs.sim import SimulationCfg
+
+    costs_configured = cost_configuration != "absent"
+    costs = (
+        SimpleNamespace(running=CostTermCfg(func=lambda env: torch.tensor(2.0), weight=1.0))
+        if cost_configuration == "terms"
+        else {}
+        if costs_configured
+        else None
+    )
+    cfg = ManagerBasedEnvCfg(
+        sim=SimulationCfg(headless=True, render_interval=0),
+        decimation=1,
+        scene=InteractiveSceneCfg(),
+        observations=SimpleNamespace(),
+        actions=SimpleNamespace(),
+        rewards=SimpleNamespace(),
+        terminations=TerminationsCfg(max_steps=TerminationTermCfg(func=lambda env: torch.tensor(False))),
+        costs=costs,
+    )
+    env = ManagerBasedEnv(cfg)
+    try:
+        assert isinstance(env.cost_manager, CostManager)
+        assert isinstance(env.curriculum_manager, CurriculumManager)
+        assert isinstance(env.event_manager, EventManager)
+        assert isinstance(env.teleoperation_manager, TeleoperationManager)
+        assert len(env.get_manager_summaries()) == 9
+
+        _, reset_info = env.reset()
+        _, reward, terminated, truncated, step_info = env.step(torch.empty(0))
+
+        expected_step_cost = 2.0 * env.step_dt if cost_configuration == "terms" else 0.0
+        for info, expected_cost in ((reset_info, 0.0), (step_info, expected_step_cost)):
+            assert ("cost" in info) == costs_configured
+            if costs_configured:
+                assert info["cost"] == pytest.approx(expected_cost)
+        assert env.cost_buf == pytest.approx(expected_step_cost)
+        assert reward == 0.0
+        assert not terminated
+        assert not truncated
+        assert step_info["action_source"] == "agent"
+        assert "teleop_override" not in step_info
+
+        # Empty teleoperation leaves idle steps idle and preserves cached observations.
+        _, reward, terminated, truncated, idle_info = env.step(None)
+        assert reward == 0.0
+        assert not terminated
+        assert not truncated
+        assert idle_info == {"action_source": "none"}
+    finally:
+        env.close()
+
+
 def test_viewer_close_releases_orbit_target_references():
     viewer = Viewer.__new__(Viewer)
     viewer._orbit_marker = cast(Geometry, object())
@@ -100,6 +183,8 @@ def test_viewer_close_releases_orbit_target_references():
 
 
 def test_manager_based_env_reset_relaxes_after_events_before_initial_compute():
+    from agxcave.agxenvs.managers import TeleoperationManager
+
     calls: list[str] = []
 
     class Scene:
@@ -143,6 +228,7 @@ def test_manager_based_env_reset_relaxes_after_events_before_initial_compute():
             return 0.0
 
     env: Any = ManagerBasedEnv.__new__(ManagerBasedEnv)
+    env.cfg = SimpleNamespace(costs={})
     env._sim_ctx = SimpleNamespace(device=torch.device("cpu"))
     env.scene = Scene()
     env.extras = {}
@@ -154,7 +240,7 @@ def test_manager_based_env_reset_relaxes_after_events_before_initial_compute():
     env.cost_manager = ScalarCompute("cost")
     env.event_manager = Manager("event")
     env.termination_manager = Manager("termination")
-    env.teleoperation_manager = None
+    env.teleoperation_manager = TeleoperationManager(None, env)
 
     obs, info = ManagerBasedEnv.reset(env)
 
