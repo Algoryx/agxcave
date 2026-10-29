@@ -69,13 +69,6 @@ class InteractiveScene:
 
         self._viewer: Viewer | None = self._create_viewer()
 
-    def _create_viewer(self) -> Viewer | None:
-        """Create the camera controller when configured and rendering is enabled."""
-        viewer_cfg = self.cfg.viewer
-        if viewer_cfg is not None and self._sim_ctx.render_interval > 0:
-            return viewer_cfg.class_type(viewer_cfg)
-        return None
-
     @property
     def assets(self) -> Mapping[str, AssetBase]:
         """All top-level assets in construction order, including custom asset types."""
@@ -163,6 +156,13 @@ class InteractiveScene:
                 self._add_entity(cfg, name)
 
         logger.debug("Scene initialization complete.")
+
+    def _create_viewer(self) -> Viewer | None:
+        """Create the camera controller when configured and rendering is enabled."""
+        viewer_cfg = self.cfg.viewer
+        if viewer_cfg is not None and self._sim_ctx.render_interval > 0:
+            return viewer_cfg.class_type(viewer_cfg)
+        return None
 
     @singledispatchmethod
     def _build_phase(self, cfg: object) -> _BuildPhase:
