@@ -52,9 +52,6 @@ class ManagerBasedEnv(gym.Env):
 
         # SimulationContext constructor takes (SimulationCfg)
         self._sim_ctx = SimulationContext(cfg.sim, agx_args=kwargs.get("agx_args", None))
-        self.sim: agxSDK.Simulation = self._sim_ctx.sim  # agxSDK.Simulation instance
-        self.app = self._sim_ctx.app  # agxOSG.ExampleApplication or None
-        self.root = self._sim_ctx.root
         # Build the scene under that same sim & app
         self.scene = InteractiveScene(cfg.scene, sim_ctx=self._sim_ctx)
 
@@ -354,6 +351,21 @@ class ManagerBasedEnv(gym.Env):
     # ────────────────────────────────────────────────────────────────────────────
     #  Misc helpers / properties
     # ────────────────────────────────────────────────────────────────────────────
+
+    @property
+    def sim(self) -> agxSDK.Simulation:
+        """AGX simulation owned by the simulation context."""
+        return self._sim_ctx.sim
+
+    @property
+    def app(self):
+        """Application owned by the simulation context."""
+        return self._sim_ctx.app
+
+    @property
+    def root(self):
+        """Scene root owned by the simulation context."""
+        return self._sim_ctx.root
 
     @property
     def physics_dt(self) -> float:

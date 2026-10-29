@@ -39,9 +39,6 @@ def test_manager_based_env_close_continues_close_callchain():
     env.scene = Scene()
     env.viewer = Viewer()
     env._sim_ctx = SimCtx()
-    env.sim = object()
-    env.app = object()
-    env.root = object()
     for attr in (
         "action_manager",
         "observation_manager",
@@ -58,6 +55,34 @@ def test_manager_based_env_close_continues_close_callchain():
     ManagerBasedEnv.close(env)
 
     assert calls == ["viewer.close", "scene.close", "sim_ctx.close"]
+
+
+def test_manager_based_env_exposes_current_simulation_context_objects(sim_ctx, monkeypatch):
+    env = ManagerBasedEnv.__new__(ManagerBasedEnv)
+    env._sim_ctx = sim_ctx
+
+    assert env.sim is sim_ctx.sim
+    assert env.app is sim_ctx.app
+    assert env.root is sim_ctx.root
+
+    # Context teardown must be reflected immediately rather than leaving stale aliases.
+    with monkeypatch.context() as patch:
+        patch.setattr(sim_ctx, "_app", None)
+        patch.setattr(sim_ctx, "_root", None)
+        patch.setattr(sim_ctx, "_sim", None)
+
+        assert env.app is None
+        assert env.root is None
+        with pytest.raises(RuntimeError, match="Simulation Context has been closed"):
+            _ = env.sim
+
+
+@pytest.mark.parametrize("attribute", ["sim", "app", "root"])
+def test_manager_based_env_simulation_context_properties_are_read_only(attribute):
+    env = ManagerBasedEnv.__new__(ManagerBasedEnv)
+
+    with pytest.raises(AttributeError):
+        setattr(env, attribute, object())
 
 
 def test_viewer_close_releases_orbit_target_references():
