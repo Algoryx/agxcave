@@ -36,8 +36,11 @@ class ManagerBasedEnv(gym.Env):
     def __init__(
         self,
         cfg: ManagerBasedEnvCfg,
-        **kwargs,
-    ):
+        *,
+        agx_args: list[str] | None = None,
+        **_: object,
+    ) -> None:
+        """Initialize from config and AGX arguments, accepting extra Gym registration and legacy keywords."""
         super().__init__()
         cfg.validate()
         self.cfg = cfg
@@ -46,7 +49,7 @@ class ManagerBasedEnv(gym.Env):
         if cfg.seed is not None:
             ManagerBasedEnv.seed(cfg.seed)
 
-        self._sim_ctx = SimulationContext(cfg.sim, agx_args=kwargs.get("agx_args", None))
+        self._sim_ctx = SimulationContext(cfg.sim, agx_args=agx_args)
         self.scene = InteractiveScene(cfg.scene, sim_ctx=self._sim_ctx)
 
         self._initialize_managers()
