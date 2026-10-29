@@ -92,6 +92,7 @@ def test_trenching_reset_generates_terrain_with_current_episode_difficulty(cfg_t
             env.reset()
             assert generations[start:] == pytest.approx([expected])
             assert env.difficulty == pytest.approx(expected)
+            assert not hasattr(env.scene.terrain, "_renderer")
             assert sequence == (["generate", "attachment"] if attachment is not None else ["generate"])
     finally:
         if env is not None:
