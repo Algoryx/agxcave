@@ -589,7 +589,7 @@ def env_cfg() -> ManagerBasedEnvCfg:
                 close_command={"panda_finger_joint1": 0.0},
             ),
         ),
-        terminations=TerminationsCfg(max_steps=TerminationTermCfg(func=lambda: torch.empty(0))),
+        terminations=TerminationsCfg(max_steps=TerminationTermCfg(func=lambda env: torch.tensor(False))),
     )
 
 
@@ -613,7 +613,7 @@ def task_space_env_cfg() -> ManagerBasedEnvCfg:
                 close_command={"panda_finger_joint1": 0.0},
             ),
         ),
-        terminations=TerminationsCfg(max_steps=TerminationTermCfg(func=lambda: torch.empty(0))),
+        terminations=TerminationsCfg(max_steps=TerminationTermCfg(func=lambda env: torch.tensor(False))),
     )
 
 
@@ -643,7 +643,7 @@ def multi_arm_env_cfg() -> ManagerBasedEnvCfg:
                 chain_name="arm_2",
             ),
         ),
-        terminations=TerminationsCfg(max_steps=TerminationTermCfg(func=lambda: torch.empty(0))),
+        terminations=TerminationsCfg(max_steps=TerminationTermCfg(func=lambda env: torch.tensor(False))),
     )
 
 

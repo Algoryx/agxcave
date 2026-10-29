@@ -6,6 +6,7 @@ import pytest
 import torch
 
 from agxcave.agxenvs import ManagerBasedEnv
+from agxcave.agxenvs.managers import CommandManager, RewardManager, TerminationManager
 from agxcave.agxenvs.sensors import CameraSensor, CameraSensorCfg, Lidar, LidarCfg, Sensor, SensorCfg
 
 
@@ -244,6 +245,7 @@ def test_environment_advances_sensor_clock_after_each_physics_step(render_interv
     sensor = RecordingSensor(SensorCfg(class_type=RecordingSensor, update_period=0.1))
     assert sensor.data == 1
     physics_steps = []
+    scene_updates = []
 
     def step_simulation(*, render):
         physics_steps.append(render)
@@ -253,10 +255,17 @@ def test_environment_advances_sensor_clock_after_each_physics_step(render_interv
     # The context timestep can differ from the task config when wrapping an existing simulation.
     env.cfg = SimpleNamespace(sim=SimpleNamespace(dt=0.01, render_interval=render_interval), decimation=5)
     env._sim_ctx = SimpleNamespace(step=step_simulation, dt=0.02, device=torch.device("cpu"))
-    env.scene = SimpleNamespace(sensors={"sensor": sensor}, scene_decorator=None)
-    env.action_manager = SimpleNamespace(process_action=lambda action: None, apply_action=lambda: None)
-    env.observation_manager = SimpleNamespace(compute=lambda: {"policy": sensor.data})
-    for name in ("teleoperation", "termination", "reward", "cost", "command", "curriculum"):
+    env.scene = SimpleNamespace(sensors={"sensor": sensor}, update=scene_updates.append)
+    env.action_manager = SimpleNamespace(
+        process_action=lambda action: None, apply_action=lambda: None, get_active_iterable_terms=lambda: []
+    )
+    env.observation_manager = SimpleNamespace(
+        compute=lambda: {"policy": sensor.data}, get_active_iterable_terms=lambda: []
+    )
+    env.command_manager = CommandManager({}, env)
+    env.reward_manager = RewardManager({}, env)
+    env.termination_manager = TerminationManager({}, env)
+    for name in ("teleoperation", "cost", "curriculum"):
         setattr(env, f"{name}_manager", None)
     env._sim_step_count = env.step_count = env.total_step_count = 0
     env.reward = 0.0
@@ -268,6 +277,7 @@ def test_environment_advances_sensor_clock_after_each_physics_step(render_interv
         obs, *_ = env.step(torch.zeros(1) if with_action else None)
 
     assert len(physics_steps) == 10
+    assert len(scene_updates) == (sum(physics_steps) if with_action else 10)
     assert sensor.data == 3
     if with_action:
         assert obs["policy"] == 3
