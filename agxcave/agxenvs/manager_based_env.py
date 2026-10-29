@@ -96,9 +96,6 @@ class ManagerBasedEnv(gym.Env):
         self.extras: dict = {}
         self.total_step_count: int = 0  # For curriculum learning
 
-    # --------------------------------------------------------------------------
-    # Introspection helpers (safe to use from subprocess workers)
-    # --------------------------------------------------------------------------
     def get_manager_summaries(self) -> list[str]:
         """Return printable summaries of available managers.
 
@@ -120,9 +117,6 @@ class ManagerBasedEnv(gym.Env):
             summaries.append(str(manager))
         return summaries
 
-    # ────────────────────────────────────────────────────────────────────────────
-    #  Required Gym API
-    # ────────────────────────────────────────────────────────────────────────────
     def reset(self, *, seed: Optional[int] = None, options=None):
         # 1) Seed the RNG if provided
         if seed is not None:
@@ -302,10 +296,6 @@ class ManagerBasedEnv(gym.Env):
     def render(self):
         pass
 
-    # ────────────────────────────────────────────────────────────────────────────
-    #  Misc helpers / properties
-    # ────────────────────────────────────────────────────────────────────────────
-
     @property
     def viewer(self) -> Viewer | None:
         """Camera controller owned by the scene, if rendering is enabled."""
@@ -361,9 +351,6 @@ class ManagerBasedEnv(gym.Env):
         del self.scene
         del self.teleoperation_manager
 
-    # ────────────────────────────────────────────────────────────────────────────
-    #  Internal – Build Gym spaces from managers
-    # ────────────────────────────────────────────────────────────────────────────
     def _configure_gym_spaces(self) -> None:
         self.observation_space = self.observation_manager.space
         self.action_space = self.action_manager.space
