@@ -32,6 +32,9 @@ class IdealIMU(Sensor):
         adjustment.get(quat)
         self.euler_angle_adjustment = agx.EulerAngles(quat, agx.EulerConvention.ZYXr)
 
+    def _update_buffers_impl(self) -> None:
+        """No buffers are needed because measurements are read on demand."""
+
     @property
     def data(self) -> np.ndarray:
         """Return a fresh float64 array of shape (12,).
