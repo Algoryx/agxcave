@@ -179,7 +179,7 @@ class ObservationsCfg(ConfigBase):
             func=excavator_mdp.ee_lin_vel_c, params={"robot_cfg": SceneEntityCfg(name="robot")}
         )
         cabin_pitch = ObservationTermCfg(
-            func=mdp.robot_pitch_from_ypr,
+            func=mdp.imu_pitch_from_ypr,
             params={
                 "imu_cfg": SceneEntityCfg("imu"),
             },

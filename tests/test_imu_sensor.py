@@ -14,7 +14,7 @@ from agxcave.agxenvs.assets.KomatsuExcavator.komatsu_excavator_cfg import (
 from agxcave.agxenvs.assets.KomatsuForwarder.forwarder_895_cfg import KOMATSU_FORWARDER_CFG
 from agxcave.agxenvs.assets.KomatsuForwarder.forwarder_895 import Forwarder895
 from agxcave.agxenvs.managers.scene_entity_cfg import SceneEntityCfg
-from agxcave.agxenvs.mdp.observations import robot_pitch_from_ypr, robot_yaw_from_ypr, robot_ypr
+from agxcave.agxenvs.mdp.observations import imu_pitch_from_ypr, imu_yaw_from_ypr, imu_ypr
 from agxcave.agxenvs.scene import InteractiveScene, InteractiveSceneCfg
 from agxcave.agxenvs.sensors import IdealIMU, IdealIMUCfg
 from agxcave.agxenvs.utils.configclass import configclass
@@ -64,9 +64,9 @@ def test_imu_terms_select_scene_sensor(simulation):
     selection = SceneEntityCfg("cabin_imu")
     selection.resolve(env.scene)
     try:
-        torch.testing.assert_close(robot_ypr(env, selection), torch.tensor([[0.3, 0.2, 0.1]]))
-        torch.testing.assert_close(robot_pitch_from_ypr(env, selection), torch.tensor([[0.2]]))
-        torch.testing.assert_close(robot_yaw_from_ypr(env, selection), torch.tensor([[0.3]]))
+        torch.testing.assert_close(imu_ypr(env, selection), torch.tensor([[0.3, 0.2, 0.1]]))
+        torch.testing.assert_close(imu_pitch_from_ypr(env, selection), torch.tensor([[0.2]]))
+        torch.testing.assert_close(imu_yaw_from_ypr(env, selection), torch.tensor([[0.3]]))
         assert chassis_stability_penalty(env, selection).item() > 0.0
         assert base_motion_termination(env, selection).item()
         assert env.extras["termination_reason"] == "fail"

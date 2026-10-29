@@ -235,19 +235,22 @@ def joint_effort_norm(
     return t.clamp_(-1.0, 1.0) if clamp else t
 
 
-def robot_ypr(env: ManagerBasedEnv, imu_cfg: SceneEntityCfg) -> torch.Tensor:
+def imu_ypr(env: ManagerBasedEnv, imu_cfg: SceneEntityCfg) -> torch.Tensor:
+    """Return yaw, pitch, and roll from an IdealIMU."""
     imu = cast(IdealIMU, env.scene.sensors[imu_cfg.name])
     ypr = imu.ypr
     return torch.tensor(ypr, device=env.device).unsqueeze(0)
 
 
-def robot_pitch_from_ypr(env: ManagerBasedEnv, imu_cfg: SceneEntityCfg) -> torch.Tensor:
+def imu_pitch_from_ypr(env: ManagerBasedEnv, imu_cfg: SceneEntityCfg) -> torch.Tensor:
+    """Return pitch from an IdealIMU's yaw, pitch, and roll."""
     imu = cast(IdealIMU, env.scene.sensors[imu_cfg.name])
     _, pitch, _ = imu.ypr
     return torch.tensor([pitch], device=env.device).unsqueeze(0)
 
 
-def robot_yaw_from_ypr(env: ManagerBasedEnv, imu_cfg: SceneEntityCfg) -> torch.Tensor:
+def imu_yaw_from_ypr(env: ManagerBasedEnv, imu_cfg: SceneEntityCfg) -> torch.Tensor:
+    """Return yaw from an IdealIMU's yaw, pitch, and roll."""
     imu = cast(IdealIMU, env.scene.sensors[imu_cfg.name])
     yaw, _, _ = imu.ypr
     return torch.tensor([yaw], device=env.device).unsqueeze(0)
