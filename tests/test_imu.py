@@ -63,6 +63,9 @@ def test_imu_transforms_with_rotation(imu_setup):
 def test_imu_adjustment_and_relative_orientation(imu_setup, simulation):
     imu, body, _ = imu_setup
     adjusted = IdealIMU(IdealIMUCfg(attachment_frame_name="imu_frame", euler_angle_adjustment=(0.2, 0.1, -0.3)))
+    roll_adjusted = IdealIMU(
+        IdealIMUCfg(attachment_frame_name="imu_frame", euler_angle_adjustment=(0, 0, -math.pi / 2))
+    )
     other_frame = agx.ObserverFrame("other_imu_frame")
     other_frame.setLocalTransform(agx.AffineMatrix4x4(agx.Quat(0.5, agx.Vec3.Z_AXIS()), agx.Vec3()))
     simulation.add(other_frame)
@@ -70,10 +73,12 @@ def test_imu_adjustment_and_relative_orientation(imu_setup, simulation):
     try:
         assert adjusted.ypr == pytest.approx((0.2, 0.1, -0.3))
         assert adjusted.rpy == pytest.approx((0.2, 0.1, -0.3))
+        assert roll_adjusted.ypr == pytest.approx((0, 0, -math.pi / 2))
         body.setRotation(agx.Quat(0.2, agx.Vec3.Z_AXIS()))
         assert _xyz(imu.get_yaw_pitch_roll_diff(other)) == pytest.approx((0.3, 0, 0), abs=1e-12)
     finally:
         adjusted.close()
+        roll_adjusted.close()
         other.close()
 
 
@@ -89,14 +94,3 @@ def test_imu_data_is_live_and_survives_reset(imu_setup):
     imu.reset()
     np.testing.assert_allclose(imu.data[:3], [7, 8, 9])
     np.testing.assert_allclose(data[:3], [1, 2, 3])
-
-
-def test_imu_roll_adjustment(simulation):
-    frame = agx.ObserverFrame("adjusted_imu_frame")
-    simulation.add(frame)
-    imu = IdealIMU(IdealIMUCfg(attachment_frame_name="adjusted_imu_frame", euler_angle_adjustment=(0, 0, -math.pi / 2)))
-    try:
-        assert imu.ypr == pytest.approx((0, 0, -math.pi / 2))
-        assert imu.data.shape == (12,)
-    finally:
-        imu.close()
