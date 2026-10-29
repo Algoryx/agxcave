@@ -370,9 +370,6 @@ class ManagerBasedEnv(gym.Env):
     # ────────────────────────────────────────────────────────────────────────────
     #  Internal – Build Gym spaces from managers
     # ────────────────────────────────────────────────────────────────────────────
-    def _configure_gym_spaces(self):
-        assert hasattr(self.observation_manager, "space"), "ObservationManager must expose .space"
+    def _configure_gym_spaces(self) -> None:
         self.observation_space = self.observation_manager.space
-
-        assert hasattr(self.action_manager, "space"), "ActionManager must expose .space"
         self.action_space = self.action_manager.space
