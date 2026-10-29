@@ -379,7 +379,7 @@ class TerminationsCfg(ConfigBase):
         func=excavator_mdp.base_motion_termination,
         time_out=False,
         params={
-            "imu_cfg": SceneEntityCfg("imu"),
+            "robot_cfg": SceneEntityCfg("robot"),
             "threshold": 0.2,
         },
     )

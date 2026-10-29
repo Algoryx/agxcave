@@ -15,10 +15,6 @@ from agxcave.agxenvs.utils.agx_math import (
 )
 
 
-def _xyz(vector):
-    return vector.x(), vector.y(), vector.z()
-
-
 @pytest.fixture
 def imu_setup(simulation):
     body = agx.RigidBody()
@@ -46,13 +42,13 @@ def test_imu_pose_and_motion(imu_setup):
     imu, _, frame = imu_setup
     assert isinstance(imu, IdealIMU)
     assert imu.attachment_frame == frame
-    assert _xyz(imu.position) == pytest.approx((1, 2, 3))
-    assert _xyz(imu.velocity) == pytest.approx((4, 5, 6))
-    assert imu.local_velocity == pytest.approx((4, 5, 6))
+    assert tuple(imu.position) == pytest.approx((1, 2, 3))
+    assert tuple(imu.velocity) == pytest.approx((4, 5, 6))
+    assert tuple(imu.local_velocity) == pytest.approx((4, 5, 6))
     assert imu.roll_velocity == pytest.approx(0.1)
     assert imu.pitch_rate == pytest.approx(0.2)
     assert distance_2d_from_frame_to_point(imu.attachment_frame, agx.Vec2(4, 6)) == pytest.approx(5)
-    assert _xyz(imu.acceleration) == pytest.approx(_xyz(frame.getAcceleration()))
+    assert tuple(imu.acceleration) == pytest.approx(tuple(frame.getAcceleration()))
     assert imu.acceleration_magnitude == pytest.approx(frame.getAcceleration().length())
 
 
@@ -60,11 +56,11 @@ def test_imu_transforms_with_rotation(imu_setup):
     imu, body, _ = imu_setup
     body.setRotation(agx.Quat(math.pi / 2, agx.Vec3.Z_AXIS()))
     frame = imu.attachment_frame
-    assert _xyz(transform_point_to_local(agx.Vec3(1, 3, 3), frame)) == pytest.approx((1, 0, 0), abs=1e-12)
-    assert _xyz(transform_point_to_world(agx.Vec3(1, 0, 0), frame)) == pytest.approx((1, 3, 3))
-    assert _xyz(transform_vector_to_world(agx.Vec3(1, 0, 0), frame)) == pytest.approx((0, 1, 0), abs=1e-12)
-    assert _xyz(transform_vector_to_local(agx.Vec3(0, 1, 0), frame)) == pytest.approx((1, 0, 0), abs=1e-12)
-    assert _xyz(imu.local_velocity) == pytest.approx((5, -4, 6))
+    assert tuple(transform_point_to_local(agx.Vec3(1, 3, 3), frame)) == pytest.approx((1, 0, 0), abs=1e-12)
+    assert tuple(transform_point_to_world(agx.Vec3(1, 0, 0), frame)) == pytest.approx((1, 3, 3))
+    assert tuple(transform_vector_to_world(agx.Vec3(1, 0, 0), frame)) == pytest.approx((0, 1, 0), abs=1e-12)
+    assert tuple(transform_vector_to_local(agx.Vec3(0, 1, 0), frame)) == pytest.approx((1, 0, 0), abs=1e-12)
+    assert tuple(imu.local_velocity) == pytest.approx((5, -4, 6))
     assert imu.ypr == pytest.approx((math.pi / 2, 0, 0), abs=1e-12)
     assert imu.rpy == pytest.approx((0, 0, math.pi / 2), abs=1e-12)
 
@@ -99,7 +95,7 @@ def test_imu_data_is_live_and_survives_reset(imu_setup):
     assert data.shape == (12,)
     assert data.dtype == np.float64
     np.testing.assert_allclose(data[:9], [1, 2, 3, 0, 0, 0, 4, 5, 6])
-    np.testing.assert_allclose(data[9:], _xyz(frame.getAcceleration()))
+    np.testing.assert_allclose(data[9:], tuple(frame.getAcceleration()))
     body.setPosition(agx.Vec3(7, 8, 9))
     imu.update(0.01)
     imu.reset()

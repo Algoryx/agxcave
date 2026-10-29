@@ -898,7 +898,7 @@ def bucket_curl_reward(
 def digging_direction_reward(
     env,
     robot_cfg: SceneEntityCfg,
-    frame_name: str | None = None,
+    frame_name: str = "Bucket.G_ObserverBucketEdge",
 ) -> torch.Tensor:
     """
     Reward digging in teeth direction.
@@ -918,7 +918,7 @@ def digging_direction_reward(
     bucket_velocity_w = robot.get_bucket_velocity()
 
     # Get bucket observer frame
-    obs_frame = env.sim.getObserverFrame(frame_name)
+    obs_frame = robot.get_observer_frame(frame_name)
     # Get velocity in bucket-frame
     v_local = obs_frame.transformVectorToLocal(bucket_velocity_w)
 
