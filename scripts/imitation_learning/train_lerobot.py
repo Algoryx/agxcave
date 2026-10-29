@@ -22,8 +22,7 @@ from lerobot.utils.feature_utils import dataset_to_policy_features
 from lerobot.utils.sample_weighting import SampleWeightingConfig
 from omegaconf import OmegaConf
 
-from agxcave.agxrl.lerobot.run_utils import resolve_dataset_task
-from agxcave.agxrl.training_paths import task_output_path
+from agxcave.agxrl.lerobot.run_utils import training_hydra_output
 
 logger = logging.getLogger(__name__)
 
@@ -38,9 +37,6 @@ WRAPPER_CONFIG_KEYS = {
     "dataset_id",
     "resume_from",
 }
-
-OmegaConf.register_new_resolver("agxcave_dataset_task", resolve_dataset_task, replace=True)
-OmegaConf.register_new_resolver("agxcave_task_path", task_output_path, replace=True)
 
 
 def _as_kwargs(value: object, name: str) -> dict[str, Any]:
@@ -216,9 +212,7 @@ def make_lerobot_train_pipeline_config(cfg, resume: bool = False) -> tuple[Train
 
     output_dir = resolve_lerobot_output_dir(cfg)
     if output_dir is None:
-        raise ValueError(
-            "Could not resolve output directory. Make sure 'run_dir' and/or 'sweep_dir' is set in Hydra config."
-        )
+        raise ValueError("Could not resolve output directory. Launch training through the LeRobot Hydra entry point.")
     on_exist = cfg.get("on_exist", "error")
     exists = output_dir.exists()
     if exists and not resume:
@@ -269,6 +263,7 @@ def make_lerobot_train_pipeline_config(cfg, resume: bool = False) -> tuple[Train
     return TrainPipelineConfig(**kwargs), output_dir
 
 
+@training_hydra_output()
 @hydra.main(version_base=None, config_path="../../training_configs/lerobot")
 def main(cfg) -> None:
     logging.basicConfig(

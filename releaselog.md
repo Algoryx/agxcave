@@ -1,7 +1,9 @@
 # Releases
 0.1.26-SNAPSHOT:
   - Preserve sensor sampling schedules after delayed buffer refreshes by retaining elapsed-time remainders and skipping missed periods.
-  - Store new SB3 and LeRobot training runs under `agxcave_outputs/{sb3,lerobot}/`, with Hydra metadata alongside models and training metrics. SB3 resumes write TensorBoard events into the selected new run. Explicit model paths remain supported.
+  - Store new SB3 and LeRobot training runs under `agxcave_outputs/{sb3,lerobot}/`, grouped by experiment or policy and full task ID, with Hydra metadata alongside models and training metrics. SB3 resumes write TensorBoard events into the selected new run. Explicit model paths remain supported.
+    - LeRobot supplies task lookup and Hydra output defaults automatically; recipes can omit `run_dir`, `sweep_dir`, and the `hydra` output block. Explicit YAML and command-line overrides retain precedence. The output-default helper is independent of AGX simulation imports.
+    - LeRobot's default output paths require a versioned task ID in local dataset metadata (`robot_type`); set `task=<task-id>` explicitly for imported datasets or unavailable metadata. Existing explicit output/model paths remain supported.
   - Breaking change: Rename `HeightScanner.scan_heights` to `scan_cached_heights` to clarify its cached grid interpolation behavior.
   - Add shared lazy sensor buffering and configurable `update_period` for cameras, contact sensors, height scanners, and lidar. `Sensor.update(dt, force_recompute=True)` refreshes due buffers immediately; camera rendering and lidar acquisition rates remain controlled by their backends.
   - Breaking change: Custom sensors must implement `_update_buffers_impl()` and use `_update_outdated_buffers()` when exposing readings. Standalone sensor users must call `sensor.update(dt)` after advancing physics; manager-based environments do this automatically.

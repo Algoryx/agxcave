@@ -31,12 +31,21 @@ SB3 uses the CLI task; LeRobot recipes infer a versioned task from local
 meta/info.json robot_type or accept an explicit task=... override. Arbitrary
 robot labels require an explicit task. Input validation prevents task IDs
 from escaping the output root. Explicit output/model paths stay supported.
-The separate LeRobot Hydra-defaults suggestion is deferred until this task-ID
-change is reviewed, verified, and committed by the user.
-The first part is verified and ready for the user's commit. Current source
-base is 3d4962d4; its merged main baseline is eb21e2a2. The user's previous
+The first part was verified and committed by the user as bb1d4a74. The user
+reverted its releaselog edit before merging main; the combined final release
+entry is restored with the second part below. The user's previous
 YAML-precedence fix is committed as af662c50 and documentation simplification
 as 3d4962d4. No agent commits or staging were performed.
+
+Comment 2, second part: preserve LeRobot training's independence from AGX
+setup. The user confirmed this interpretation. Current base is 6e99cf64,
+including main at 2616ea24. Implemented a shared, simulation-independent Hydra
+defaults context and used it from both frameworks. LeRobot composes task,
+run_dir, and sweep_dir defaults before the user's recipe and supplies the
+run/sweep/working-directory settings automatically. Removed duplicated defaults
+and Hydra output blocks from all three bundled recipes. YAML/CLI selections and
+run_dir/sweep_dir/task overrides keep precedence. The original Hydra root config
+is restored on exit. Documentation and the combined release entry are updated.
 
 ## Implementation Steps
 
@@ -48,9 +57,10 @@ as 3d4962d4. No agent commits or staging were performed.
    Use Hydra's resolved runtime output directory for the training run instead
    of creating another timestamped SB3 directory inside the callback. Keep
    generic Hydra behavior for playback, data tools, and other frameworks scoped
-   separately. Implemented as an SB3-specific hydra/output config group,
-   used as Hydra's scoped default output choice only inside SB3 training entry
-   points. Explicit YAML defaults-list selections and CLI selections retain
+   separately. Implemented as framework-specific hydra/output config groups,
+   used as scoped defaults only inside the training entry points. LeRobot also
+   composes application defaults into the global package before its recipe.
+   Explicit YAML defaults-list selections and CLI selections retain
    normal Hydra precedence. The original Hydra config is restored after the
    call, including composition failures; the shared hydra_task_config decorator
    is unchanged.
@@ -75,6 +85,36 @@ as 3d4962d4. No agent commits or staging were performed.
 
 ## Verification
 
+- LeRobot Hydra-defaults follow-up: initial existing training-path tests passed
+  (93 tests), and all 22 new default-configuration tests passed. Coverage checks
+  minimal recipes without output/Hydra fields, default single runs and sweeps,
+  explicit YAML/CLI folder overrides, inherited custom output groups, working
+  directory overrides, and root-config restoration after success/failure.
+  Final combined regression passed: 241 tests in 55.43 seconds, using the
+  worktree's Python 3.12.10 environment with AGX 2.42.3.0 sourced. The process
+  emitted the previously observed AGX SWIG EulerAngles leak message at shutdown.
+  Log: local_only/lerobot-hydra-full-pytest.txt. Scoped Ruff lint/format and
+  whitespace checks also pass.
+- Final Pyright comparison (1.1.414): current main at 2616ea24 (436 files) and
+  the branch including this follow-up (440 files) both report 16 errors and
+  zero warnings. Comparing normalized diagnostics finds zero introduced or
+  resolved diagnostics. Reports: local_only/pyright-main.json,
+  local_only/pyright-branch.json, and local_only/pyright-comparison.json.
+  Approved checks have finished; results are saved. Work is stopped while the
+  user is away, pending their return and final review/commit instructions.
+- AGX-free verification: a clean child process removes AGX environment variables,
+  AGX SDK entries from PATH, and PYTHONPATH; an import hook rejects AGX and
+  simulation-module imports. The real LeRobot output helper successfully
+  composes/resolves a minimal recipe without entering a training callback.
+- Separate local dependency finding: the full Windows LeRobot script crashes
+  during native PyArrow imports before it imports the changed AGXCave helper.
+  The committed wrapper reproduces the same crash without AGX setup. Importing
+  pyarrow.dataset first lets the full new wrapper display resolved configuration
+  without AGX. No production dependency workaround or package changes are folded
+  into this MR. Logs/reproducer are under local_only/unsourced-*.txt and
+  local_only/probe_lerobot_unsourced.py / probe_lerobot_direct.py. This limits
+  full-script startup validation in this local environment; the strict AGX-free
+  regression targets the new configuration helper. No policy training was run.
 - Task-ID review follow-up: all 219 targeted training/configuration/playback
   tests passed in 47.93 seconds. Coverage includes namespace/version separation,
   metadata inference and explicit task overrides, task input validation, default

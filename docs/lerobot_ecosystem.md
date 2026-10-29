@@ -257,16 +257,13 @@ primarily with ACT and Diffusion Policy.
   reducing the batch size may help.
 
 ### Configuration Shape
-The following is an example of a minimal config file:
+The wrapper supplies task lookup and Hydra output defaults. A custom recipe
+only needs its dataset, policy, and training settings, for example:
 
 ```yaml
 defaults:
   - override hydra/job_logging: disabled  # Suppress the creation of an (empty) log file
   - _self_
-
-task: ${agxcave_dataset_task:${dataset_root},${dataset_id}}
-run_dir: agxcave_outputs/lerobot/${policy.type}/${agxcave_task_path:${task}}/${now:%Y-%m-%d_%H-%M-%S_%f}
-sweep_dir: agxcave_outputs/lerobot/${policy.type}/${agxcave_task_path:${task}}/sweeps/${now:%Y-%m-%d_%H-%M-%S_%f}
 
 dataset_root: datasets
 dataset_id: ???
@@ -278,11 +275,6 @@ policy:
   type: "groot"
   push_to_hub: false
 
-hydra:
-  run:
-    dir: ${run_dir}
-  job:
-    chdir: false
 ```
 
 This is roughly equivalent to:
@@ -313,7 +305,7 @@ the surrounding checkpoint training state if you need to resume training.
 LeRobot's local W&B files also live under `train/`.
 
 `<task>` is the full task ID, including its namespace and version, such as
-`agxcave/Trenching-Vision-Easy-v0`. The bundled recipes read it from the local
+`agxcave/Trenching-Vision-Easy-v0`. The wrapper reads it from the local
 dataset's `meta/info.json` field `robot_type`, where AGXCave collection records
 the task ID. For an imported dataset, missing metadata, or a different task,
 set it explicitly when launching training:
@@ -338,20 +330,11 @@ its name ends in `hydra`. `on_exist: error` protects existing training output;
 `on_exist: overwrite` removes only that run's `train/` child, retaining Hydra
 metadata. Existing explicit run and pretrained-model paths remain usable.
 
-To ensure that hydra and training outputs gets saved together, we recommend having these lines in your config-files:
-```yaml
-# Keep Hydra metadata and training outputs in the same run directory.
-# Checkpoints are stored under <run_dir>/train/checkpoints/.
-# Most users should leave these settings unchanged.
-hydra:
-  run:
-    dir: ${run_dir}
-  job:
-    chdir: false
-  sweep:
-    dir: ${sweep_dir}
-    subdir: ${hydra:job.num}
-```
+Hydra's run/sweep directories and working-directory behavior are configured
+automatically, so recipes can omit the `hydra:` block. The default keeps the
+working directory unchanged. Explicit YAML and command-line output settings
+still take precedence, including custom Hydra output groups. The output-default
+helper imports no AGX simulation modules.
 
 ### Dataset Image Transforms
 
@@ -524,18 +507,17 @@ Use `--multirun` to launch a Hydra sweep. This is useful for comparing different
 
 `<sweep_dir>/<job_number>`,
 
-where `<sweep_dir>` is set in the hydra config, for example with:
+The wrapper provides the default sweep directory. To choose another folder,
+set `sweep_dir` in your recipe or on the command line, for example:
 ```yaml
-# Save paths for normal training, and hyperparameter sweeping, respectively.
-run_dir: agxcave_outputs/lerobot/${policy.type}/${agxcave_task_path:${task}}/${now:%Y-%m-%d_%H-%M-%S_%f}
-sweep_dir: agxcave_outputs/lerobot/${policy.type}/${agxcave_task_path:${task}}/sweeps/${now:%Y-%m-%d_%H-%M-%S_%f}
+sweep_dir: agxcave_outputs/lerobot/my-experiment
 ```
 The following command launches four sequential jobs using each combination of specified overrides:
 ```bash
 uv run scripts/imitation_learning/train_lerobot.py \
   --config-name diffusion \
-  dataset_id=agx/my_dataset \
   --multirun \
+  dataset_id=agx/my_dataset \
   steps=10000 \
   policy.clip_sample=false \
   policy.horizon=16,32 \
@@ -546,8 +528,8 @@ If the hyperparameters do not already exist in the hydra config, use a `+` in fr
 ```bash
 uv run scripts/imitation_learning/train_lerobot.py \
   --config-name diffusion \
-  dataset_id=agx/my_dataset \
   --multirun \
+  dataset_id=agx/my_dataset \
   steps=30000 \
   +policy.noise_scheduler_type="DDPM" \
   +policy.num_train_timesteps=1000

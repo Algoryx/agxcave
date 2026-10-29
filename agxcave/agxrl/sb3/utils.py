@@ -9,13 +9,11 @@ import os
 import re
 from collections.abc import Iterator
 from contextlib import contextmanager
-from copy import deepcopy
 from pathlib import Path
 
-from hydra.core.config_store import ConfigStore
 from hydra.core.hydra_config import HydraConfig
-from omegaconf import DictConfig
 
+from agxcave.agxrl.hydra_utils import training_output_defaults
 from agxcave.agxrl.training_paths import task_output_path
 
 _CHECKPOINT_MODEL_PATTERN = re.compile(r"^model_checkpoint_(?P<steps>\d+)_steps\.zip$")
@@ -31,35 +29,8 @@ def training_hydra_output(task_name: str) -> Iterator[None]:
     """
     root = "${hydra.runtime.cwd}/agxcave_outputs/sb3/${agent.experiment_name}/" + task_output_path(task_name)
     run_id = "${now:%Y-%m-%d_%H-%M-%S_%f}"
-    store = ConfigStore.instance()
-    store.store(
-        group="hydra/output",
-        name="agxcave_sb3",
-        package="hydra",
-        node={
-            "run": {"dir": f"{root}/{run_id}"},
-            "sweep": {"dir": f"{root}/sweeps/{run_id}", "subdir": "${hydra.job.num}"},
-        },
-    )
-    original = store.load("hydra/config.yaml")
-    training_config = deepcopy(original.node)
-    for entry in training_config.defaults:
-        if isinstance(entry, DictConfig) and "output" in entry:
-            entry.output = "agxcave_sb3"
-            break
-    else:
-        raise ValueError("Hydra configuration is missing its default output group.")
-    store.store(group="hydra", name="config", node=training_config, provider="agxcave")
-    try:
+    with training_output_defaults("agxcave_sb3", f"{root}/{run_id}", f"{root}/sweeps/{run_id}"):
         yield
-    finally:
-        store.store(
-            group=original.group,
-            name=original.name,
-            node=original.node,
-            package=original.package,
-            provider=original.provider,
-        )
 
 
 def setup_training_directory() -> str:

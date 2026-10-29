@@ -4,11 +4,35 @@ from __future__ import annotations
 
 import json
 import re
+from collections.abc import Iterator
+from contextlib import contextmanager
 from pathlib import Path
 
 from hydra.utils import to_absolute_path
+from omegaconf import OmegaConf
 
+from agxcave.agxrl.hydra_utils import training_output_defaults
 from agxcave.agxrl.training_paths import task_output_path
+
+
+@contextmanager
+def training_hydra_output() -> Iterator[None]:
+    """Supply LeRobot task/run/sweep defaults without importing AGX."""
+    OmegaConf.register_new_resolver("agxcave_dataset_task", resolve_dataset_task, replace=True)
+    OmegaConf.register_new_resolver("agxcave_task_path", task_output_path, replace=True)
+    root = "agxcave_outputs/lerobot/${policy.type}/${agxcave_task_path:${task}}"
+    run_id = "${now:%Y-%m-%d_%H-%M-%S_%f}"
+    with training_output_defaults(
+        "agxcave_lerobot",
+        "${run_dir}",
+        "${sweep_dir}",
+        application_defaults={
+            "task": "${agxcave_dataset_task:${dataset_root},${dataset_id}}",
+            "run_dir": f"{root}/{run_id}",
+            "sweep_dir": f"{root}/sweeps/{run_id}",
+        },
+    ):
+        yield
 
 
 def resolve_dataset_task(dataset_root: str, dataset_id: str) -> str:

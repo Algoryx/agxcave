@@ -165,7 +165,7 @@ def test_make_lerobot_train_pipeline_config_requires_output_dir(monkeypatch, tmp
 
     with pytest.raises(
         ValueError,
-        match="Could not resolve output directory. Make sure 'run_dir' and/or 'sweep_dir' is set in Hydra config.",
+        match="Could not resolve output directory. Launch training through the LeRobot Hydra entry point.",
     ):
         module.make_lerobot_train_pipeline_config(cfg)
 
@@ -308,6 +308,7 @@ def test_lerobot_recipe_keeps_hydra_and_checkpoints_in_one_run(monkeypatch, tmp_
     config_dir = Path(__file__).resolve().parents[1] / "training_configs" / "lerobot"
     outputs: list[Path] = []
 
+    @module.training_hydra_output()
     @hydra.main(version_base="1.3", config_path=str(config_dir), config_name=recipe)
     def run(cfg):
         train_cfg, output_dir = module.make_lerobot_train_pipeline_config(cfg)
@@ -349,6 +350,7 @@ def test_lerobot_task_identity_in_default_run_path(monkeypatch, tmp_path, task, 
     outputs: list[Path] = []
     config_dir = Path(__file__).resolve().parents[1] / "training_configs" / "lerobot"
 
+    @module.training_hydra_output()
     @hydra.main(version_base="1.3", config_path=str(config_dir), config_name="act")
     def run(cfg):
         train_cfg, output = module.make_lerobot_train_pipeline_config(cfg)
@@ -369,6 +371,7 @@ def test_lerobot_explicit_task_does_not_need_metadata_for_output_selection(monke
     config_dir = Path(__file__).resolve().parents[1] / "training_configs" / "lerobot"
     outputs: list[Path] = []
 
+    @module.training_hydra_output()
     @hydra.main(version_base="1.3", config_path=str(config_dir), config_name="act")
     def run(cfg):
         outputs.append(Path(module.HydraConfig.get().runtime.output_dir))
@@ -389,6 +392,7 @@ def test_lerobot_default_sweep_keeps_task_and_job_metadata_together(monkeypatch,
     config_dir = Path(__file__).resolve().parents[1] / "training_configs" / "lerobot"
     outputs: list[Path] = []
 
+    @module.training_hydra_output()
     @hydra.main(version_base="1.3", config_path=str(config_dir), config_name="act")
     def run(cfg):
         outputs.append(Path(module.HydraConfig.get().runtime.output_dir))
@@ -445,6 +449,7 @@ def test_lerobot_explicit_output_overrides_and_sweep_jobs(monkeypatch, tmp_path,
     config_dir = Path(__file__).resolve().parents[1] / "training_configs" / "lerobot"
     outputs: list[Path] = []
 
+    @module.training_hydra_output()
     @hydra.main(version_base="1.3", config_path=str(config_dir), config_name="act")
     def run(cfg):
         train_cfg, output_dir = module.make_lerobot_train_pipeline_config(cfg)
