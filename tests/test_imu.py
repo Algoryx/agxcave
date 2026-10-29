@@ -5,6 +5,14 @@ import numpy as np
 import pytest
 
 from agxcave.agxenvs.sensors import IdealIMU, IdealIMUCfg
+from agxcave.agxenvs.utils.agx_math import (
+    distance_2d_from_frame_to_point,
+    relative_yaw_pitch_roll,
+    transform_point_to_local,
+    transform_point_to_world,
+    transform_vector_to_local,
+    transform_vector_to_world,
+)
 
 
 def _xyz(vector):
@@ -43,7 +51,7 @@ def test_imu_pose_and_motion(imu_setup):
     assert imu.local_velocity == pytest.approx((4, 5, 6))
     assert imu.roll_velocity == pytest.approx(0.1)
     assert imu.pitch_rate == pytest.approx(0.2)
-    assert imu.get_2d_distance_to(agx.Vec2(4, 6)) == pytest.approx(5)
+    assert distance_2d_from_frame_to_point(imu.attachment_frame, agx.Vec2(4, 6)) == pytest.approx(5)
     assert _xyz(imu.acceleration) == pytest.approx(_xyz(frame.getAcceleration()))
     assert imu.acceleration_magnitude == pytest.approx(frame.getAcceleration().length())
 
@@ -51,11 +59,12 @@ def test_imu_pose_and_motion(imu_setup):
 def test_imu_transforms_with_rotation(imu_setup):
     imu, body, _ = imu_setup
     body.setRotation(agx.Quat(math.pi / 2, agx.Vec3.Z_AXIS()))
-    assert imu.transform_point_to_local(agx.Vec3(1, 3, 3)) == pytest.approx((1, 0, 0), abs=1e-12)
-    assert _xyz(imu.transform_point_to_world(agx.Vec3(1, 0, 0))) == pytest.approx((1, 3, 3))
-    assert _xyz(imu.transform_vector_to_world(agx.Vec3(1, 0, 0))) == pytest.approx((0, 1, 0), abs=1e-12)
-    assert imu.transform_vector_to_local(agx.Vec3(0, 1, 0)) == pytest.approx((1, 0, 0), abs=1e-12)
-    assert imu.local_velocity == pytest.approx((5, -4, 6))
+    frame = imu.attachment_frame
+    assert _xyz(transform_point_to_local(agx.Vec3(1, 3, 3), frame)) == pytest.approx((1, 0, 0), abs=1e-12)
+    assert _xyz(transform_point_to_world(agx.Vec3(1, 0, 0), frame)) == pytest.approx((1, 3, 3))
+    assert _xyz(transform_vector_to_world(agx.Vec3(1, 0, 0), frame)) == pytest.approx((0, 1, 0), abs=1e-12)
+    assert _xyz(transform_vector_to_local(agx.Vec3(0, 1, 0), frame)) == pytest.approx((1, 0, 0), abs=1e-12)
+    assert _xyz(imu.local_velocity) == pytest.approx((5, -4, 6))
     assert imu.ypr == pytest.approx((math.pi / 2, 0, 0), abs=1e-12)
     assert imu.rpy == pytest.approx((0, 0, math.pi / 2), abs=1e-12)
 
@@ -75,7 +84,9 @@ def test_imu_adjustment_and_relative_orientation(imu_setup, simulation):
         assert adjusted.rpy == pytest.approx((0.2, 0.1, -0.3))
         assert roll_adjusted.ypr == pytest.approx((0, 0, -math.pi / 2))
         body.setRotation(agx.Quat(0.2, agx.Vec3.Z_AXIS()))
-        assert _xyz(imu.get_yaw_pitch_roll_diff(other)) == pytest.approx((0.3, 0, 0), abs=1e-12)
+        assert relative_yaw_pitch_roll(imu.attachment_frame, other.attachment_frame) == pytest.approx(
+            (0.3, 0, 0), abs=1e-12
+        )
     finally:
         adjusted.close()
         roll_adjusted.close()

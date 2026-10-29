@@ -54,23 +54,3 @@ def vec3_to_tensor(vec_or_xyz, device):
             raise ValueError(f"vec_or_xyz must be array-like with 3 elements: {e}")
 
     return torch.as_tensor(xyz, device=device, dtype=torch.float32)
-
-
-def transform_point_to_local(point: agx.Vec3, frame: agx.ObserverFrame) -> tuple[float, float, float]:
-    """Return a world-space point as (x, y, z) in ``frame``.
-
-    Applies both translation and rotation. The frame may be attached to a
-    machine or fixed in the world; the input point is left unchanged.
-    """
-    local = frame.transformPointToLocal(point)
-    return local.x(), local.y(), local.z()
-
-
-def transform_vector_to_local(vector: agx.Vec3, frame: agx.ObserverFrame) -> tuple[float, float, float]:
-    """Return a world-space vector as (x, y, z) components in ``frame``.
-
-    Applies rotation only. This changes coordinates without subtracting the
-    frame's velocity; the input vector is left unchanged.
-    """
-    local = frame.transformVectorToLocal(vector)
-    return local.x(), local.y(), local.z()

@@ -6,6 +6,8 @@ import agx
 import numpy as np
 from agxPythonModules.utils.environment import simulation
 
+from agxcave.agxenvs.utils.agx_math import transform_vector_to_local
+
 from .sensor import Sensor
 
 if TYPE_CHECKING:
@@ -87,8 +89,8 @@ class IdealIMU(Sensor):
         return self.attachment_frame.getVelocity()
 
     @property
-    def local_velocity(self) -> tuple[float, float, float]:
-        return self.transform_vector_to_local(self.velocity)
+    def local_velocity(self) -> agx.Vec3:
+        return transform_vector_to_local(self.velocity, self.attachment_frame)
 
     @property
     def roll_velocity(self) -> float:
@@ -105,32 +107,3 @@ class IdealIMU(Sensor):
     @property
     def acceleration_magnitude(self) -> float:
         return self.acceleration.length()
-
-    def get_yaw_pitch_roll_diff(self, imu: IdealIMU) -> agx.EulerAngles:
-        quaternion1: agx.Quat = self.attachment_frame.getRotation()
-        quaternion2: agx.Quat = imu.attachment_frame.getRotation()
-        quaternion_diff: agx.Quat = quaternion2 * quaternion1.inverse()
-        # adjust the yaw, pitch and roll if necessary
-        angle = (
-            agx.EulerAngles(quaternion_diff, agx.EulerConvention.ZYXr).asVec3() + self.euler_angle_adjustment.asVec3()
-        )
-        return agx.EulerAngles(angle, agx.EulerConvention.ZYXr)
-
-    def get_2d_distance_to(self, point: agx.Vec2) -> float:
-        p_frame = self.attachment_frame.getPosition()
-        p_frame = agx.Vec2(p_frame.x(), p_frame.y())
-        return p_frame.distance(point)
-
-    def transform_point_to_local(self, point: agx.Vec3) -> tuple[float, float, float]:
-        pos = self.attachment_frame.transformPointToLocal(point)
-        return pos.x(), pos.y(), pos.z()
-
-    def transform_point_to_world(self, point: agx.Vec3) -> agx.Vec3:
-        return self.attachment_frame.transformPointToWorld(point)
-
-    def transform_vector_to_world(self, point: agx.Vec3) -> agx.Vec3:
-        return self.attachment_frame.transformVectorToWorld(point)
-
-    def transform_vector_to_local(self, vec: agx.Vec3) -> tuple[float, float, float]:
-        vec = self.attachment_frame.transformVectorToLocal(vec)
-        return vec.x(), vec.y(), vec.z()
