@@ -77,6 +77,8 @@ props.
 `robot = env.scene.articulations[robot_cfg.name]`. The result is statically typed
 as `Articulation`, so no category cast is needed. More-specific robot or sensor
 subclasses still require explicit casts where their additional API is used.
+Cross-category operations, such as material resolution and generic action-term
+ownership, continue to use the common asset registry.
 
 `scene.assets` remains the common read-only mapping of all top-level assets,
 including custom `AssetBase` subclasses. It preserves configuration construction
@@ -91,6 +93,8 @@ Terrain and target frame are exposed through getter properties, and
 `contact_materials` is a read-only mapping. Scene construction uses private
 single-dispatch handlers for configuration types and runtime asset categories.
 The scene constructor validates its config and creates the decorator.
+`InteractiveSceneCfg.target_position` is an optional world-space position;
+`None` leaves the target frame unconfigured until explicitly created at runtime.
 `_build_scene()` creates the configured target frame, then groups configs
 locally in an enum-keyed dictionary of dependency phases:
 `CREATE` builds assets, terrain, and gravity; `ATTACH` constructs contact

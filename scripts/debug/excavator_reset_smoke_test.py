@@ -27,7 +27,6 @@ from agxcave.agxenvs.common import ViewerCfg
 from agxcave.agxenvs.assets.KomatsuExcavator.komatsu_excavator_cfg import (
     KOMATSU_EXCAVATOR_CFG,
 )
-from agxcave.agxenvs.assets.articulation import Articulation
 from agxcave.agxenvs.assets.articulation import reset_bodies, reset_hinge_angle_history
 
 
@@ -70,8 +69,7 @@ def main(args):
     scene = InteractiveScene(scene_cfg, sim_ctx=sim_ctx)
 
     # Get robot, reset terrain
-    robot = scene.assets["robot"]
-    assert isinstance(robot, Articulation)
+    robot = scene.articulations["robot"]
     terrain = cast(DeformableTerrain, scene.terrain)
     terrain.reset()
 

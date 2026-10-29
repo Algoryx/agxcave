@@ -111,6 +111,19 @@ def test_interactive_scene_rejects_unsupported_entry(sim_ctx):
         InteractiveScene(SceneCfg(), sim_ctx)
 
 
+@pytest.mark.parametrize("position", [None, (1.0, 2.0, 3.0)])
+def test_interactive_scene_accepts_optional_target_position(sim_ctx, position):
+    scene = InteractiveScene(InteractiveSceneCfg(target_position=position), sim_ctx)
+    try:
+        if position is None:
+            assert scene.target_frame is None
+        else:
+            assert scene.target_frame is not None
+            assert tuple(scene.target_frame.getPosition()) == pytest.approx(position)
+    finally:
+        scene.close()
+
+
 def test_interactive_scene_defers_sensor_construction(sim_ctx):
     calls: list[str] = []
     scene = InteractiveScene.__new__(InteractiveScene)

@@ -45,7 +45,7 @@ def build_scene():
     scene = InteractiveScene(SceneCfg(), sim_ctx=sim_ctx)
     scene.reset()
 
-    robot: KomatsuExcavator = cast(KomatsuExcavator, scene.get_asset("robot"))
+    robot: KomatsuExcavator = cast(KomatsuExcavator, scene.articulations["robot"])
     control = GamepadControl(ExcavatorArmGamepadController(robot), ExcavatorDriveGamepadController(robot))
     control.enable(True)
 

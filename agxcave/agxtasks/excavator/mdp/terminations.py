@@ -12,7 +12,7 @@ def stone_position_reached(env, object_cfg, threshold: float = 0.5):
     stone = env.scene.mesh_objects[object_cfg.name]
     stone_pos_t = vec3_to_tensor(stone.get_position(), env.device)
 
-    target = env.scene.get_target_frame()
+    target = env.scene.target_frame
     target_pos_t = vec3_to_tensor(target.getPosition(), env.device)
 
     # Calculate distance to target
@@ -32,7 +32,7 @@ def ee_position_reached(
     Terminate successfully when the end-effector tip is within `threshold` metres
     of the reach target position (read from the CommandManager via command_name).
     """
-    robot = cast(KomatsuExcavator, env.scene.assets[robot_cfg.name])
+    robot = cast(KomatsuExcavator, env.scene.articulations[robot_cfg.name])
     ee_pos = robot.get_tip_position()
 
     ee_t = torch.tensor([ee_pos.x(), ee_pos.y(), ee_pos.z()], dtype=torch.float32, device=env.device)
@@ -49,7 +49,7 @@ def ee_position_reached(
 
 def too_deep_termination(env, robot_cfg: SceneEntityCfg, depth_threshold: float = -1.0) -> torch.Tensor:
     """Terminate episode if bucket goes too deep underground."""
-    robot = cast(KomatsuExcavator, env.scene.assets[robot_cfg.name])
+    robot = cast(KomatsuExcavator, env.scene.articulations[robot_cfg.name])
     bucket_pos = robot.get_bucket_position()
     too_deep = bucket_pos.z() < depth_threshold
     if too_deep:
@@ -94,7 +94,7 @@ def full_bucket_termination(
         angle_threshold = np.interp(env.difficulty, [0, 1], angle_threshold_range)
 
     # Get robot
-    robot = cast(KomatsuExcavator, env.scene.assets[robot_cfg.name])
+    robot = cast(KomatsuExcavator, env.scene.articulations[robot_cfg.name])
     shovel = env.scene.terrain.terrain.getShovels()[0]
 
     # I: Full enough
@@ -104,7 +104,6 @@ def full_bucket_termination(
     # II: Close enough
 
     # III: Bucket edge high enough
-    robot = cast(KomatsuExcavator, env.scene.assets[robot_cfg.name])
     bucket_pos = robot.get_bucket_position()
     condition_3 = bucket_pos.z() - robot.get_elevation() > height_threshold
 
@@ -150,7 +149,7 @@ def partially_filled_bucket_termination(
         fill_threshold = np.interp(env.difficulty, [0, 1], terminal_fill_ratio_range)
 
     # Get robot
-    robot = cast(KomatsuExcavator, env.scene.assets[robot_cfg.name])
+    robot = cast(KomatsuExcavator, env.scene.articulations[robot_cfg.name])
     shovel = env.scene.terrain.terrain.getShovels()[0]
 
     # I: Full enough
@@ -164,7 +163,6 @@ def partially_filled_bucket_termination(
     condition_2 = distance_to_base < PD + pullup_zone_width
 
     # III: Bucket edge high enough
-    robot = cast(KomatsuExcavator, env.scene.assets[robot_cfg.name])
     bucket_pos = robot.get_bucket_position()
     condition_3 = bucket_pos.z() - robot.get_elevation() > height_threshold
 
@@ -203,7 +201,7 @@ def bucket_velocity_termination(
 ):
     """T3: Bucket velocity"""
     # Get robot
-    robot = cast(KomatsuExcavator, env.scene.assets[robot_cfg.name])
+    robot = cast(KomatsuExcavator, env.scene.articulations[robot_cfg.name])
 
     velocity = robot.get_bucket_velocity()
     speed = velocity.length()
@@ -228,7 +226,7 @@ def base_motion_termination(
     """T5: Base motion"""
 
     # Get robot
-    robot = cast(KomatsuExcavator, env.scene.assets[robot_cfg.name])
+    robot = cast(KomatsuExcavator, env.scene.articulations[robot_cfg.name])
 
     base_imu = robot.imu
     velocity = base_imu.get_velocity()
@@ -248,7 +246,7 @@ def bucket_height_above_soil_termination(
     threshold=2.5,
 ):
     """T9: Bucket height above soil"""
-    robot = cast(KomatsuExcavator, env.scene.assets[robot_cfg.name])
+    robot = cast(KomatsuExcavator, env.scene.articulations[robot_cfg.name])
     position = robot.get_bucket_position()
 
     shovel = env.scene.terrain.terrain.getShovels()[0]
@@ -275,7 +273,7 @@ def max_depth_termination(
             raise TypeError(f"env.{threshold} must be a number, got {type(attr_value).__name__}")
         threshold = attr_value
 
-    robot = cast(KomatsuExcavator, env.scene.assets[robot_cfg.name])
+    robot = cast(KomatsuExcavator, env.scene.articulations[robot_cfg.name])
     position = robot.get_bucket_position()
 
     too_deep = position.z() - robot.get_elevation() < threshold
@@ -288,7 +286,7 @@ def pullup_distance_termination(
     robot_cfg: SceneEntityCfg,
 ):
     """T7: Pullup distance"""
-    robot = cast(KomatsuExcavator, env.scene.assets[robot_cfg.name])
+    robot = cast(KomatsuExcavator, env.scene.articulations[robot_cfg.name])
 
     base_position = robot.imu.get_position()
     distance_to_base = (robot.get_bucket_position() - base_position).length()

@@ -11,7 +11,6 @@ import torch
 pytest.importorskip("agx", reason="AGX Dynamics bindings are required for task-space action tests.")
 
 from agxcave.agxenvs import ManagerBasedEnv
-from agxcave.agxenvs.assets.articulation_cfg import ArticulationCfg
 from agxcave.agxenvs.assets.asset_cfg import AssetBaseCfg
 from agxcave.agxenvs.assets.Franka.franka import FRANKA_PANDA_CFG
 from agxcave.agxenvs.assets.GoFa.gofa import GOFA_5_SCHUNK_EGPC_FINGER2_VEL_CTRL_CFG
@@ -180,7 +179,7 @@ def test_task_space_action_resolves_configured_named_chain(multi_chain_panda_act
         multi_chain_panda_action_env,
     )
 
-    robot = cast(ArticulationCfg, multi_chain_panda_action_env.scene.assets["robot"])
+    robot = multi_chain_panda_action_env.scene.articulations["robot"]
     assert action._chain is robot.kinematic_chains["secondary"]
 
 

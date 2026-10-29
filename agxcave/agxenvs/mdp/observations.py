@@ -9,7 +9,6 @@ from typing import TYPE_CHECKING, Sequence, cast
 import agx
 import torch
 
-from agxcave.agxenvs.assets import Articulation
 from agxcave.agxenvs.assets.KomatsuExcavator.komatsu_excavator import KomatsuExcavator
 from agxcave.agxenvs.managers.scene_entity_cfg import SceneEntityCfg
 
@@ -50,8 +49,7 @@ def base_lin_vel(
     scale: float = 1.0,
 ) -> torch.Tensor:
     """Return reference-body linear velocity in its local frame."""
-    robot = env.scene.assets[robot_cfg.name]
-    assert isinstance(robot, Articulation)
+    robot = env.scene.articulations[robot_cfg.name]
     local_velocity = robot.ref_body.getFrame().transformVectorToLocal(robot.ref_body.getVelocity())
     return scale * torch.tensor([*local_velocity], device=env.device, dtype=torch.float32).unsqueeze(0)
 
@@ -62,8 +60,7 @@ def base_ang_vel(
     scale: float = 1.0,
 ) -> torch.Tensor:
     """Return reference-body angular velocity in its local frame."""
-    robot = env.scene.assets[robot_cfg.name]
-    assert isinstance(robot, Articulation)
+    robot = env.scene.articulations[robot_cfg.name]
     local_velocity = robot.ref_body.getFrame().transformVectorToLocal(robot.ref_body.getAngularVelocity())
     return scale * torch.tensor([*local_velocity], device=env.device, dtype=torch.float32).unsqueeze(0)
 
@@ -73,15 +70,13 @@ def projected_gravity(
     robot_cfg: SceneEntityCfg = SceneEntityCfg(name="robot"),
 ) -> torch.Tensor:
     """Return the unit gravity vector expressed in the reference-body frame."""
-    robot = env.scene.assets[robot_cfg.name]
-    assert isinstance(robot, Articulation)
+    robot = env.scene.articulations[robot_cfg.name]
     gravity_local = robot.ref_body.getFrame().transformVectorToLocal(agx.Vec3(0.0, 0.0, -1.0))
     return torch.tensor([*gravity_local], device=env.device, dtype=torch.float32).unsqueeze(0)
 
 
 def signal_values(env: ManagerBasedEnv, asset_cfg: SceneEntityCfg, signal_names: list[str]) -> torch.Tensor:
-    asset = env.scene.assets[asset_cfg.name]
-    assert isinstance(asset, Articulation)
+    asset = env.scene.articulations[asset_cfg.name]
     values = asset.joint_interface.signals.get_outputs(*signal_names)
 
     # Handle case where signals are not ready yet
@@ -108,8 +103,7 @@ def robot_joint_positions(
     if isinstance(joint_names, str):
         raise TypeError(f"joint_names must be sequence of strings not {joint_names!r}")
 
-    asset = env.scene.assets[asset_cfg.name]
-    assert isinstance(asset, Articulation)
+    asset = env.scene.articulations[asset_cfg.name]
     joint_names = asset.cfg.joint_names if joint_names is None else joint_names
 
     positions = asset.joint_interface.positions(joint_names)
@@ -127,8 +121,7 @@ def robot_joint_velocities(
     if isinstance(joint_names, str):
         raise TypeError(f"joint_names must be sequence of strings not {joint_names!r}")
 
-    asset = env.scene.assets[asset_cfg.name]
-    assert isinstance(asset, Articulation)
+    asset = env.scene.articulations[asset_cfg.name]
 
     velocities = asset.joint_interface.velocities(joint_names)
     # ensure order matches joint_names explicitly
@@ -145,8 +138,7 @@ def joint_pos_rel(
     if isinstance(joint_names, str):
         raise TypeError(f"joint_names must be sequence of strings not {joint_names!r}")
 
-    asset = env.scene.assets[asset_cfg.name]
-    assert isinstance(asset, Articulation)
+    asset = env.scene.articulations[asset_cfg.name]
 
     joint_names = asset.cfg.joint_names if joint_names is None else joint_names
     positions = asset.joint_interface.positions(joint_names)
@@ -164,8 +156,7 @@ def joint_vel_rel(
     if isinstance(joint_names, str):
         raise TypeError(f"joint_names must be sequence of strings not {joint_names!r}")
 
-    asset = env.scene.assets[asset_cfg.name]
-    assert isinstance(asset, Articulation)
+    asset = env.scene.articulations[asset_cfg.name]
 
     joint_names = asset.cfg.joint_names if joint_names is None else joint_names
     velocities = asset.joint_interface.velocities(joint_names)
@@ -187,8 +178,7 @@ def joint_effort_norm(
     if isinstance(joint_names, str):
         raise TypeError(f"joint_names must be sequence of strings not {joint_names!r}")
 
-    robot = env.scene.assets[asset_cfg.name]
-    assert isinstance(robot, Articulation)
+    robot = env.scene.articulations[asset_cfg.name]
 
     joint_names = robot.cfg.joint_names if joint_names is None else joint_names
     ji = robot.joint_interface
@@ -209,21 +199,21 @@ def joint_effort_norm(
 
 def robot_ypr(env: ManagerBasedEnv, robot_cfg: SceneEntityCfg) -> torch.Tensor:
     # TODO: The imu should also be a dedicated sensor.
-    robot = cast(KomatsuExcavator, env.scene.assets[robot_cfg.name])
+    robot = cast(KomatsuExcavator, env.scene.articulations[robot_cfg.name])
     ypr = robot.imu.get_ypr()
     return torch.tensor(ypr, device=env.device).unsqueeze(0)
 
 
 def robot_pitch_from_ypr(env: ManagerBasedEnv, robot_cfg: SceneEntityCfg) -> torch.Tensor:
     # TODO: Use function robot_yrp
-    robot = cast(KomatsuExcavator, env.scene.assets[robot_cfg.name])
+    robot = cast(KomatsuExcavator, env.scene.articulations[robot_cfg.name])
     _, pitch, _ = robot.imu.get_ypr()
     return torch.tensor([pitch], device=env.device).unsqueeze(0)
 
 
 def robot_yaw_from_ypr(env: ManagerBasedEnv, robot_cfg: SceneEntityCfg) -> torch.Tensor:
     # TODO: Use function robot_yrp
-    robot = cast(KomatsuExcavator, env.scene.assets[robot_cfg.name])
+    robot = cast(KomatsuExcavator, env.scene.articulations[robot_cfg.name])
     yaw, _, _ = robot.imu.get_ypr()
     return torch.tensor([yaw], device=env.device).unsqueeze(0)
 

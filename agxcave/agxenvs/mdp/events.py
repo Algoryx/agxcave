@@ -113,7 +113,7 @@ def randomize_asset_geometry(
     Look up the MeshObject by name, then pick one mesh and a random uniform
     scale in [scale_range[0], scale_range[1]]. All AGX calls are hidden inside MeshObject.
     """
-    asset: MeshObject = env.scene.assets[asset_cfg.name]
+    asset = env.scene.mesh_objects[asset_cfg.name]
     asset.randomize_geometry(asset_mesh_paths, scale_range=scale_range)
 
 
@@ -191,7 +191,7 @@ def reset_joints_from_range(
     env : ManagerBasedEnv
         The environment whose scene contains the target articulation.
     asset_cfg : SceneEntityCfg
-        Configuration identifying which asset in `env.scene.assets` to reset.
+        Configuration identifying which articulation in `env.scene.articulations` to reset.
     position_range : dict of str → (float, float)
         A mapping from joint name to a `(min_angle, max_angle)` tuple.
 
@@ -199,8 +199,7 @@ def reset_joints_from_range(
     -------
     None
     """
-    asset = env.scene.assets[asset_cfg.name]
-    assert isinstance(asset, Articulation)
+    asset = env.scene.articulations[asset_cfg.name]
 
     # Sample random joint positions
     joint_pos = {
@@ -228,7 +227,7 @@ def reset_joints_to_ground_pose(
     env : ManagerBasedEnv
         The environment whose scene contains the target articulation.
     asset_cfg : SceneEntityCfg
-        Configuration identifying which asset in `env.scene.assets` to reset.
+        Configuration identifying which articulation in `env.scene.articulations` to reset.
     distance_range : (min_distance, max_distance)
 
     Returns
@@ -238,8 +237,7 @@ def reset_joints_to_ground_pose(
     # the vehicle stands with the bucket in the +y direction.
     # camera looks from +x direction
     # scanner2 is connected to observer frame.
-    asset = env.scene.assets[asset_cfg.name]
-    assert isinstance(asset, Articulation)
+    asset = env.scene.articulations[asset_cfg.name]
 
     # Get the configured kinematic chain and current angles.
     chain = asset.kinematic_chains[chain_name].agx_chain

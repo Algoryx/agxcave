@@ -72,7 +72,7 @@ def build_scene():
     scene = InteractiveScene(SceneCfg(), sim_ctx=sim_ctx)
     scene.reset()
 
-    robot: KomatsuExcavator = cast(KomatsuExcavator, scene.get_asset("robot"))
+    robot: KomatsuExcavator = cast(KomatsuExcavator, scene.articulations["robot"])
 
     slew_hinge_joint = robot.joint_interface.joints["slew_hinge_joint"]
     robot.set_joint_positions({slew_hinge_joint.name: 0.1})

@@ -16,7 +16,7 @@ def test_base_height_uses_ground_height_when_scanner_is_out_of_bounds():
     robot.ref_body.setPosition(agx.Vec3(0.0, 0.0, 0.5))
     scanner = SimpleNamespace(get_height_from_point=lambda _point: float("nan"))
     env = SimpleNamespace(
-        scene=SimpleNamespace(assets={"robot": robot}, sensors={"terrain": scanner}),
+        scene=SimpleNamespace(articulations={"robot": robot}, sensors={"terrain": scanner}),
         device=torch.device("cpu"),
         extras={},
     )

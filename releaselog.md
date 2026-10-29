@@ -1,12 +1,13 @@
 # Releases
 0.1.26-SNAPSHOT:
+  - Audit scene access across the package, scripts, tests, and tutorials. Use typed registries for known asset categories and declare optional `target_position` on the base scene config, removing two scene-related Pyright ignores.
   - Keep task helper values out of scene entity registration: move trenching controller initialization outside the scene class and WARA resource paths into module constants. Fix forwarder log-pile config imports after the contact-material refactor.
   - Declare WARA policy observations directly on the policy environment config, preserving inherited action initialization and correcting its observation type.
   - Move viewer creation and cleanup into the scene, after other scene entities are built. Construct through `ViewerCfg.class_type` only when the simulation render interval is positive; `scene.viewer` exposes the optional camera controller and `env.viewer` forwards to it.
   - Validate scene configs before constructing entities, rejecting missing required entries and nested settings while allowing `None` to disable optional entities.
   - Dispatch scene construction and asset indexing by type with private `singledispatchmethod` handlers. Use `CREATE` and `ATTACH` phases, preserve configuration order within each, and construct the viewer last without retaining sensor or contact-material config staging dictionaries.
   - Honor `SceneDecoratorCfg.class_type` when building scenes, allowing custom scene decorators through configuration.
-  - Add typed scene registries for articulations, rigid bodies, rigid-body collections, and mesh objects; remove 40 category casts from production callers (24 Articulation, 9 MeshObject, 7 RigidBody) while retaining shared asset lifecycle ordering.
+  - Add typed scene registries for articulations, rigid bodies, rigid-body collections, and mesh objects; remove 46 asset casts from production callers (24 Articulation, 9 MeshObject, 7 RigidBody, 6 KomatsuExcavator) while retaining shared asset lifecycle ordering. Including scripts and tests, remove 57 casts compared with main.
     - Breaking change: Scene asset, sensor, and contact-material registries are now read-only mappings. Terrain and target frame expose getter properties; contact-material config staging is private. Register entities through scene configuration, and use `get_or_create_target_frame()` for runtime target creation.
   - Construct contact materials through `ContactMaterialCfg.class_type(cfg, scene)`; constructors now resolve materials and apply friction models and parameters after scene assets and terrain are available, using the scene's simulation.
     - Expose the initialized AGX handle through the read-only `contact_material` property (previously `cm`). Keep construction dependencies local and parameter application private; `update_parameters()` preserves unspecified AGX values and records settings after successful application.

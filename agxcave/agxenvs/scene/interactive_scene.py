@@ -136,8 +136,7 @@ class InteractiveScene:
 
     def _build_scene(self) -> None:
         """Build entities in dependency order without retaining staged configs."""
-        if hasattr(self.cfg, "target_position") and self.cfg.target_position is not None:  # pyright: ignore[reportAttributeAccessIssue]
-            self._create_target_frame_if_configured()
+        self._create_target_frame_if_configured()
 
         # Configuration order is preserved within each construction phase.
         phases: dict[_BuildPhase, list[tuple[str, object]]] = {phase: [] for phase in _BuildPhase}
@@ -287,11 +286,14 @@ class InteractiveScene:
 
     def _create_target_frame_if_configured(self):
         """Create target frame visualization if target_position is configured"""
+        position = self.cfg.target_position
+        if position is None:
+            return
         target_frame = self.get_or_create_target_frame()
 
         # Set position using transform
         transform = agx.AffineMatrix4x4()
-        transform.setTranslate(agx.Vec3(*self.cfg.target_position))  # pyright: ignore[reportAttributeAccessIssue]
+        transform.setTranslate(agx.Vec3(*position))
         target_frame.setTransform(transform)
 
     def get_or_create_target_frame(self, name: str = "target_frame") -> agx.ObserverFrame:
