@@ -346,26 +346,20 @@ class ManagerBasedEnv(gym.Env):
         random.seed(seed)
         return seed
 
-    def close(self):
-
+    def close(self) -> None:
         self.scene.close()
-
         self._sim_ctx.close()
         # Delete all managers & scene after scene-owned AGX objects have been closed.
-        for attr in (
-            "action_manager",
-            "observation_manager",
-            "reward_manager",
-            "cost_manager",
-            "command_manager",
-            "curriculum_manager",
-            "event_manager",
-            "termination_manager",
-            "scene",
-            "teleoperation_manager",
-        ):
-            if hasattr(self, attr):
-                delattr(self, attr)
+        del self.action_manager
+        del self.observation_manager
+        del self.reward_manager
+        del self.cost_manager
+        del self.command_manager
+        del self.curriculum_manager
+        del self.event_manager
+        del self.termination_manager
+        del self.scene
+        del self.teleoperation_manager
 
     # ────────────────────────────────────────────────────────────────────────────
     #  Internal – Build Gym spaces from managers
