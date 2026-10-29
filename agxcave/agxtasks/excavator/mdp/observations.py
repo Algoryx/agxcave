@@ -26,7 +26,7 @@ def rock_pos_rel_cabin(
     body_pos_w = body.get_position()
 
     # Express the position in the robot cabin frame
-    pos_rel_cabin = transform_point_to_local(body_pos_w, robot.get_observer_frame("Body.B1_ObserverBase"))
+    pos_rel_cabin = transform_point_to_local(body_pos_w, robot.cabin_frame)
 
     return vec3_to_tensor(pos_rel_cabin, env.device).unsqueeze(0)
 
@@ -40,7 +40,7 @@ def ee_lin_pos_c(
     Returns [x, y, z] in cabin coordinates.
     """
     robot = cast(KomatsuExcavator, env.scene.assets[robot_cfg.name])
-    ee_pos_c = transform_point_to_local(robot.get_tip_position(), robot.get_observer_frame("Body.B1_ObserverBase"))
+    ee_pos_c = transform_point_to_local(robot.get_tip_position(), robot.cabin_frame)
     return vec3_to_tensor(ee_pos_c, env.device).unsqueeze(0)
 
 
@@ -53,7 +53,7 @@ def ee_lin_vel_c(
     Returns [vx, vy, vz] in cabin coordinates.
     """
     robot = cast(KomatsuExcavator, env.scene.assets[robot_cfg.name])
-    ee_vel_c = transform_vector_to_local(robot.get_tip_velocity(), robot.get_observer_frame("Body.B1_ObserverBase"))
+    ee_vel_c = transform_vector_to_local(robot.get_tip_velocity(), robot.cabin_frame)
 
     return vec3_to_tensor(ee_vel_c, env.device).unsqueeze(0)
 
@@ -75,7 +75,7 @@ def ee_to_target_c(
     target_agx = agx.Vec3(float(target[0]), float(target[1]), float(target[2]))
     delta_w = target_agx - ee_pos_w
 
-    delta_c = transform_vector_to_local(delta_w, robot.get_observer_frame("Body.B1_ObserverBase"))
+    delta_c = transform_vector_to_local(delta_w, robot.cabin_frame)
     return vec3_to_tensor(delta_c, env.device).unsqueeze(0)
 
 
@@ -100,6 +100,6 @@ def target_pos_relative_to_excavator(
     target_pos_w = agx.Vec3(target_world_pos[0], target_world_pos[1], target_world_pos[2])
 
     # Transform world position to excavator-relative coordinates
-    target_pos_rel = transform_point_to_local(target_pos_w, robot.get_observer_frame("Body.B1_ObserverBase"))
+    target_pos_rel = transform_point_to_local(target_pos_w, robot.cabin_frame)
 
     return vec3_to_tensor(target_pos_rel, env.device).unsqueeze(0)
