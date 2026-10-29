@@ -1,6 +1,6 @@
 # Releases
 0.1.26-SNAPSHOT:
-  - Use shared frame-transform utilities in excavator rewards and terminations. digging_direction_reward.frame_name now takes a robot-relative observer path; update saved configurations to Bucket.G_ObserverBucketEdge.
+  - Use shared frame-transform utilities for cabin-relative distances in excavator terminations.
   - Add agx_utils.transform_point_to_local and transform_vector_to_local accepting observer frames and returning (x, y, z) tuples for world-to-observer-frame coordinates, and use them directly in excavator observation tensors.
   - Breaking change: Replace robot.imu access with scene.sensors["imu"]. Saved excavator and forwarder env.yaml files need a scene.imu IdealIMUCfg with the observer frame name (and the forwarder roll adjustment of -pi/2). IMU orientation observations, chassis_stability_penalty, and base_motion_termination now take imu_cfg: SceneEntityCfg("imu") instead of robot_cfg.
   - Migrate ideal IMU measurements to the sensor API with configurable observer frames and live pose/motion data. Replace the removed asset-level InertialMeasurementUnit with IdealIMU and IdealIMUCfg; access measurements through properties such as position, velocity, and ypr.

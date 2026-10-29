@@ -2,8 +2,6 @@
 
 from __future__ import annotations
 
-import math
-
 import torch
 from typing import Sequence, cast
 import torch.nn.functional as F
@@ -82,17 +80,19 @@ def rock_reach_reward(
     # Get relevant positions and orientations
     robot = cast(KomatsuExcavator, env.scene.assets[robot_cfg.name])
     tip_pos_agx = robot.get_tip_position()
+    tip_rot_agx = robot.get_tip_rotation().asVec4()
     rock_pos_agx = cast(MeshObject, env.scene.assets["stone"]).get_position()
     bucket_curl = torch.tensor(robot.get_bucket_curl(), device=env.device)
 
     # Convert positions to tensors
-    tip_pos = vec3_to_tensor(tip_pos_agx, env.device)
-    rock_pos = vec3_to_tensor(rock_pos_agx, env.device)
+    tip_pos = torch.tensor([tip_pos_agx.x(), tip_pos_agx.y(), tip_pos_agx.z()], device=env.device)
+    tip_rot_xyzw = torch.tensor([tip_rot_agx.x(), tip_rot_agx.y(), tip_rot_agx.z(), tip_rot_agx.w()], device=env.device)
+    rock_pos = torch.tensor([rock_pos_agx.x(), rock_pos_agx.y(), rock_pos_agx.z()], device=env.device)
 
     # --- 1. SMOOTH CAPTURE SCORE ---
     # Convert rock position to the bucket's local coordinate frame.
-    rock_position_local = transform_point_to_local(rock_pos_agx, robot.get_observer_frame(robot.cfg.ee_frame_name))
-    vec_to_rock_local = torch.tensor(rock_position_local, device=env.device)
+    vec_to_rock_world = rock_pos - tip_pos
+    vec_to_rock_local = rotate_vector_by_quat_xyzw(tip_rot_xyzw, vec_to_rock_world, inverse=True)
 
     # 1a. Smooth score for being past the tip (front-to-back)
     smooth_past_tip = 0.5 * (torch.tanh(80 * (vec_to_rock_local[0] - 0.15)) + 1.0)
@@ -172,7 +172,7 @@ def ee_position_error(
     """
     robot = cast(KomatsuExcavator, env.scene.assets[robot_cfg.name])
     ee_pos = robot.get_tip_position()
-    ee_t = vec3_to_tensor(ee_pos, env.device)
+    ee_t = torch.tensor([ee_pos.x(), ee_pos.y(), ee_pos.z()], dtype=torch.float32, device=env.device)
     tgt_t = env.command_manager.get_command(command_name).to(env.device).float()
     return torch.norm(ee_t - tgt_t)
 
@@ -191,7 +191,7 @@ def ee_position_tracking_reward(
     robot = cast(KomatsuExcavator, env.scene.assets[robot_cfg.name])
     ee_pos = robot.get_tip_position()
 
-    ee_t = vec3_to_tensor(ee_pos, env.device)
+    ee_t = torch.tensor([ee_pos.x(), ee_pos.y(), ee_pos.z()], dtype=torch.float32, device=env.device)
     tgt_t = env.command_manager.get_command(command_name).to(env.device).float()
 
     dist = torch.norm(ee_t - tgt_t)
@@ -216,7 +216,7 @@ def ee_position_tracking_fine_reward(
     robot = cast(KomatsuExcavator, env.scene.assets[robot_cfg.name])
     ee_pos = robot.get_tip_position()
 
-    ee_t = vec3_to_tensor(ee_pos, env.device)
+    ee_t = torch.tensor([ee_pos.x(), ee_pos.y(), ee_pos.z()], dtype=torch.float32, device=env.device)
     tgt_t = env.command_manager.get_command(command_name).to(env.device).float()
 
     dist = torch.norm(ee_t - tgt_t)
@@ -493,10 +493,8 @@ def move_down_reward(
     dt = simulation().getTimeStep()
 
     # Close enough
-    bucket_position_c = transform_point_to_local(
-        robot.get_bucket_position(), robot.get_observer_frame("Body.B1_ObserverBase")
-    )
-    distance_to_base = math.hypot(*bucket_position_c)
+    base_position = robot.cabin_frame.getPosition()
+    distance_to_base = (robot.get_bucket_position() - base_position).length()
     PD = 3  # lite mer än minsta avståndet
     condition_2 = distance_to_base < PD + pullup_zone_width
 
@@ -564,10 +562,8 @@ def bucket_curling_velocity_reward(
     shovel_fraction = shovel.getDeadLoadFraction()
 
     # Close enough
-    bucket_position_c = transform_point_to_local(
-        robot.get_bucket_position(), robot.get_observer_frame("Body.B1_ObserverBase")
-    )
-    distance_to_base = math.hypot(*bucket_position_c)
+    base_position = robot.imu.get_position()
+    distance_to_base = (robot.get_bucket_position() - base_position).length()
 
     PD = 3  # lite mer än minsta avståndet
     condition_2 = distance_to_base < PD + pullup_zone_width
@@ -625,10 +621,8 @@ def power_reward(
 
     condition_1 = shovel_fraction > fill_threshold
 
-    bucket_position_c = transform_point_to_local(
-        robot.get_bucket_position(), robot.get_observer_frame("Body.B1_ObserverBase")
-    )
-    distance_to_base = math.hypot(*bucket_position_c)
+    base_position = robot.imu.get_position()
+    distance_to_base = (robot.get_bucket_position() - base_position).length()
     PD = 3  # lite mer än minsta avståndet
     condition_2 = distance_to_base < PD + pullup_zone_width
 
@@ -675,10 +669,8 @@ def max_depth_tracking_reward(
 
     condition_1 = shovel_fraction > fill_threshold
 
-    bucket_position_c = transform_point_to_local(
-        robot.get_bucket_position(), robot.get_observer_frame("Body.B1_ObserverBase")
-    )
-    distance_to_base = math.hypot(*bucket_position_c)
+    base_position = robot.imu.get_position()
+    distance_to_base = (robot.get_bucket_position() - base_position).length()
     PD = 3  # lite mer än minsta avståndet
     condition_2 = distance_to_base < PD + pullup_zone_width
 
@@ -746,7 +738,7 @@ def bucket_stone_distance(
     stone = cast(MeshObject, env.scene.assets[stone_cfg.name])
 
     tip_pos_agx = robot.get_tip_position()
-    tip_pos = vec3_to_tensor(tip_pos_agx, env.device)
+    tip_pos = torch.tensor([tip_pos_agx.x(), tip_pos_agx.y(), tip_pos_agx.z()], device=env.device)
     stone_pos = vec3_to_tensor(stone.get_position(), env.device)
 
     dist = torch.norm(tip_pos - stone_pos)
@@ -770,11 +762,19 @@ def stone_capture_score(
     robot = cast(KomatsuExcavator, env.scene.assets[robot_cfg.name])
     stone = cast(MeshObject, env.scene.assets[stone_cfg.name])
 
-    # Rock position in bucket-local frame
-    rock_position_local = transform_point_to_local(
-        stone.get_position(), robot.get_observer_frame(robot.cfg.ee_frame_name)
+    tip_pos_agx = robot.get_tip_position()
+    tip_rot_agx = robot.get_tip_rotation().asVec4()
+
+    tip_pos = torch.tensor([tip_pos_agx.x(), tip_pos_agx.y(), tip_pos_agx.z()], device=env.device)
+    tip_rot_xyzw = torch.tensor(
+        [tip_rot_agx.x(), tip_rot_agx.y(), tip_rot_agx.z(), tip_rot_agx.w()],
+        device=env.device,
     )
-    vec_to_rock_local = torch.tensor(rock_position_local, device=env.device)
+    rock_pos = vec3_to_tensor(stone.get_position(), env.device)
+
+    # Rock position in bucket-local frame
+    vec_to_rock_world = rock_pos - tip_pos
+    vec_to_rock_local = rotate_vector_by_quat_xyzw(tip_rot_xyzw, vec_to_rock_world, inverse=True)
 
     # Smooth score for being past the tip (front-to-back)
     smooth_past_tip = 0.5 * (torch.tanh(80 * (vec_to_rock_local[0] - 0.15)) + 1.0)
@@ -900,11 +900,10 @@ def bucket_curl_reward(
 def digging_direction_reward(
     env,
     robot_cfg: SceneEntityCfg,
-    frame_name: str = "Bucket.G_ObserverBucketEdge",
+    frame_name: str | None = None,
 ) -> torch.Tensor:
     """
     Reward digging in teeth direction.
-    ``frame_name`` is an observer-frame path relative to the robot.
     Punish pushing down transverse
     OK to lift up transverse
 
@@ -920,8 +919,17 @@ def digging_direction_reward(
     # Get bucket velocity
     bucket_velocity_w = robot.get_bucket_velocity()
 
-    # Express velocity in the selected robot observer frame.
-    v_x, _, v_z = transform_vector_to_local(bucket_velocity_w, robot.get_observer_frame(frame_name))
+    # Get bucket observer frame
+    obs_frame = env.sim.getObserverFrame(frame_name)
+    # Get velocity in bucket-frame
+    v_local = obs_frame.transformVectorToLocal(bucket_velocity_w)
+
+    v_x = v_local.x()
+    # v_y = v_local.y()
+    v_z = v_local.z()
+    # comps = (abs(v_x), abs(v_y), abs(v_z))
+    # max_axis = ("x", "y", "z")[int(np.argmax(comps))]
+    # print(f"bucket_v_local=(x={v_x:.3f}, y={v_y:.3f}, z={v_z:.3f}) max_axis={max_axis}")
 
     # dig direction is -x, z is up
     dig_reward = -v_x

@@ -154,19 +154,20 @@ def test_cabin_distance_rewards_and_terminations(robot, sim_ctx, monkeypatch, di
     ).item() == (distance < 4.0)
 
 
-def test_digging_reward_uses_robot_relative_frame(robot, sim_ctx, monkeypatch):
+def test_digging_reward_uses_simulation_frame(robot, sim_ctx, monkeypatch):
     frame = robot.get_observer_frame(BUCKET_FRAME)
     velocity = frame.transformVectorToWorld(agx.Vec3(-2, 0, -0.5))
     monkeypatch.setattr(robot, "get_bucket_velocity", lambda: velocity)
     shovel = SimpleNamespace(isDigging=lambda: True)
     env = SimpleNamespace(
+        sim=sim_ctx.sim,
         scene=SimpleNamespace(
             assets={"robot": robot},
             terrain=SimpleNamespace(terrain=SimpleNamespace(getShovels=lambda: [shovel])),
         ),
         device="cpu",
     )
-    value = rewards.digging_direction_reward(env, SceneEntityCfg("robot"), frame_name=BUCKET_FRAME)
+    value = rewards.digging_direction_reward(env, SceneEntityCfg("robot"), frame_name=frame.getName())
     assert value.item() == pytest.approx(1.5 / sim_ctx.dt)
     shovel.isDigging = lambda: False
     assert rewards.digging_direction_reward(env, SceneEntityCfg("robot")).item() == 0.0
