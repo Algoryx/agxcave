@@ -56,6 +56,10 @@ class _SceneSensor(Sensor):
         return None
 
 
+class _CustomCollection(RigidBodyCollection):
+    pass
+
+
 @pytest.fixture
 def registry_scene(sim_ctx):
     mesh_file = Path(__file__).resolve().parents[1] / "agxcave/agxenvs/assets/convex_stones/convex_rock2.obj"
@@ -64,7 +68,9 @@ def registry_scene(sim_ctx):
     class SceneCfg(InteractiveSceneCfg):
         robot: ArticulationCfg = FRANKA_PANDA_CFG
         box: BoxRigidBodyCfg = BoxRigidBodyCfg()
-        collection: RigidBodyCollectionCfg = RigidBodyCollectionCfg(rigid_bodies={"member": BoxRigidBodyCfg()})
+        collection: RigidBodyCollectionCfg = RigidBodyCollectionCfg(
+            class_type=_CustomCollection, rigid_bodies={"member": BoxRigidBodyCfg()}
+        )
         mesh: MeshObjectCfg = MeshObjectCfg(mesh_file=str(mesh_file))
         custom: AssetBaseCfg = AssetBaseCfg(class_type=_CustomAsset)
         sensor: SensorCfg = SensorCfg(class_type=_SceneSensor)
@@ -101,6 +107,7 @@ def test_scene_indexes_top_level_assets_by_runtime_category(registry_scene):
         assert scene.get_asset(name) is registry[name]
 
     assert isinstance(scene.assets["custom"], _CustomAsset)
+    assert isinstance(scene.rigid_body_collections["collection"], _CustomCollection)
     assert "member" not in scene.assets
     assert scene.rigid_body_collections["collection"].assets["member"] is not scene.rigid_bodies["box"]
     with pytest.raises(KeyError):

@@ -1,10 +1,9 @@
-from dataclasses import dataclass
 from types import SimpleNamespace
 from typing import Any, cast
 import logging
 
 import pytest
-from agxcave.agxenvs.utils.configclass import configclass
+from agxcave.agxenvs.utils.configclass import MISSING, configclass
 from agxcave.agxenvs.scene.gravity_cfg import UniformGravityFieldCfg
 from agxcave.agxenvs.scene import InteractiveSceneCfg, InteractiveScene
 from agxcave.agxenvs.scene.scene_decorator import SceneDecorator
@@ -12,6 +11,15 @@ from agxcave.agxenvs.scene.scene_decorator_cfg import SceneDecoratorCfg
 from agxcave.agxenvs.relaxation_cfg import RelaxationCfg, ResetRelaxationCfg
 from agxcave.agxenvs.relaxation import ResetRelaxationStatus
 from agxcave.agxenvs.assets.asset_base import AssetBase
+from agxcave.agxenvs.assets import BoxRigidBody, BoxRigidBodyCfg
+from agxcave.agxenvs.common import ViewerCfg
+from agxcave.agxenvs.ui import Viewer
+from agxcave.agxenvs.scene.materials.contact_material import ContactMaterial
+from agxcave.agxenvs.scene.materials.contact_material_cfg import (
+    AssetMaterialRef,
+    ContactMaterialCfg,
+    ContactMaterialParametersCfg,
+)
 from agxcave.agxenvs.sensors import Sensor, SensorCfg
 
 try:
@@ -57,11 +65,59 @@ def test_uniform_gravity_scene(
         scene.close()
 
 
-def test_interactive_scene_defers_sensor_construction():
+@pytest.mark.parametrize("nested", [False, True], ids=["missing-entity", "missing-entity-setting"])
+def test_interactive_scene_rejects_missing_config_before_construction(sim_ctx, nested):
+    class MustNotConstructDecorator(SceneDecorator):
+        def __init__(self, cfg):
+            raise AssertionError("Scene construction must follow config validation")
+
+    @configclass
+    class SceneCfg(InteractiveSceneCfg):
+        scene_decorator: SceneDecoratorCfg = SceneDecoratorCfg(class_type=MustNotConstructDecorator)
+        box: BoxRigidBodyCfg = MISSING
+
+    cfg = SceneCfg()
+    if nested:
+        cfg.box = BoxRigidBodyCfg(class_type=MISSING)
+    missing_field = "box.class_type" if nested else "box"
+
+    with pytest.raises(TypeError, match=rf"(?s)Missing values detected.*{missing_field}"):
+        InteractiveScene(cfg, sim_ctx)
+
+
+def test_interactive_scene_allows_none_to_disable_inherited_entity(sim_ctx):
+    @configclass
+    class BaseSceneCfg(InteractiveSceneCfg):
+        box: BoxRigidBodyCfg | None = BoxRigidBodyCfg()
+
+    @configclass
+    class SceneCfg(BaseSceneCfg):
+        box: BoxRigidBodyCfg | None = None
+
+    scene = InteractiveScene(SceneCfg(), sim_ctx)
+    try:
+        assert scene.assets == {}
+        assert scene.rigid_bodies == {}
+    finally:
+        scene.close()
+
+
+def test_interactive_scene_rejects_unsupported_entry(sim_ctx):
+    @configclass
+    class SceneCfg(InteractiveSceneCfg):
+        unsupported: str = "not an entity config"
+
+    with pytest.raises(TypeError, match="Unsupported scene entry 'unsupported': str"):
+        InteractiveScene(SceneCfg(), sim_ctx)
+
+
+def test_interactive_scene_defers_sensor_construction(sim_ctx):
     calls: list[str] = []
+    scene = InteractiveScene.__new__(InteractiveScene)
 
     class RecordingSensor(Sensor):
         def _initialize_impl(self):
+            assert "box" in scene.rigid_bodies
             calls.append("sensor")
 
         def _update_buffers_impl(self):
@@ -71,56 +127,104 @@ def test_interactive_scene_defers_sensor_construction():
         def data(self):
             return None
 
-    @dataclass
-    class SceneCfg:
-        scanner: SensorCfg
+    @configclass
+    class SceneCfg(InteractiveSceneCfg):
+        # Deliberately precedes the asset it depends on.
+        scanner: SensorCfg = SensorCfg(class_type=RecordingSensor)
+        box: BoxRigidBodyCfg = BoxRigidBodyCfg()
 
-    scene = InteractiveScene.__new__(InteractiveScene)
-    scene.cfg = cast(InteractiveSceneCfg, SceneCfg(scanner=SensorCfg(class_type=RecordingSensor)))
-    scene._assets = {}
-    scene._sensors = {}
-    scene._sensor_cfgs = {}
-    scene._contact_material_cfgs = {}
-    scene._terrain = None
-
-    scene._add_entities_from_cfg()
-
-    assert calls == []
-    assert scene.sensors == {}
-    assert list(scene._sensor_cfgs) == ["scanner"]
-
-    scene._add_sensors_from_cfg()
-
-    assert calls == ["sensor"]
-    assert isinstance(scene.sensors["scanner"], RecordingSensor)
+    scene.__init__(SceneCfg(), sim_ctx)
+    try:
+        assert calls == ["sensor"]
+        assert isinstance(scene.sensors["scanner"], RecordingSensor)
+        assert not hasattr(scene, "_sensor_cfgs")
+        assert not hasattr(scene, "_contact_material_cfgs")
+    finally:
+        scene.close()
 
 
-def test_interactive_scene_builds_target_frame_before_sensors():
+@pytest.mark.parametrize("render_interval", [0, 1, 4])
+@pytest.mark.parametrize("viewer_enabled", [False, True])
+def test_interactive_scene_builds_target_frame_before_sensors(sim_ctx, monkeypatch, render_interval, viewer_enabled):
     calls: list[str] = []
+    monkeypatch.setattr(sim_ctx, "_render_interval", render_interval)
+
+    class RecordingViewer(Viewer):
+        def __init__(self, cfg):
+            assert "scanner" in scene.sensors
+            assert "box" in scene.rigid_bodies
+            self.cfg = cfg
+            calls.append("viewer")
+
+        def close(self):
+            pass
 
     class RecordingDecorator(SceneDecorator):
         def __init__(self, cfg):
             calls.append("decorator")
+            super().__init__(cfg)
 
-    class RecordingSensor:
-        def __init__(self, _cfg):
+    class RecordingBody(BoxRigidBody):
+        def __init__(self, cfg):
+            calls.append("entities")
+            super().__init__(cfg)
+
+    class RecordingContact(ContactMaterial):
+        def __init__(self, cfg, scene):
+            calls.append("contact_materials")
+            super().__init__(cfg, scene)
+
+    class RecordingSensor(Sensor):
+        def _initialize_impl(self):
+            assert scene.target_frame is not None
+            assert "box" in scene.rigid_bodies
             calls.append("sensor")
 
-    scene = InteractiveScene.__new__(InteractiveScene)
-    scene.cfg = cast(
-        InteractiveSceneCfg,
-        SimpleNamespace(
-            scene_decorator=SceneDecoratorCfg(class_type=RecordingDecorator), target_position=(1.0, 2.0, 3.0)
-        ),
-    )
-    scene._sensors = {}
-    scene._sensor_cfgs = {"sensor": cast(SensorCfg, SimpleNamespace(class_type=RecordingSensor))}
-    scene._add_entities_from_cfg = lambda: calls.append("entities")
-    scene._handle_contact_materials = lambda: calls.append("contact_materials")
-    scene._create_target_frame_if_configured = lambda: calls.append("target_frame")
-    scene._build_scene()
+        def _update_buffers_impl(self):
+            pass
 
-    assert calls == ["decorator", "entities", "contact_materials", "target_frame", "sensor"]
+        @property
+        def data(self):
+            return None
+
+    class RecordingScene(InteractiveScene):
+        def _create_target_frame_if_configured(self):
+            calls.append("target_frame")
+            super()._create_target_frame_if_configured()
+
+    @configclass
+    class SceneCfg(InteractiveSceneCfg):
+        viewer: ViewerCfg | None = ViewerCfg(class_type=RecordingViewer)
+        scene_decorator: SceneDecoratorCfg = SceneDecoratorCfg(class_type=RecordingDecorator)
+        scanner: SensorCfg = SensorCfg(class_type=RecordingSensor)
+        contact: ContactMaterialCfg = ContactMaterialCfg(
+            class_type=RecordingContact,
+            entity1=AssetMaterialRef(asset_name="box", material_name="BoxMaterial"),
+            entity2=AssetMaterialRef(asset_name="box", material_name="BoxMaterial"),
+            mode="create",
+            parameters=ContactMaterialParametersCfg(restitution=0.25),
+        )
+        box: BoxRigidBodyCfg = BoxRigidBodyCfg(class_type=RecordingBody)
+        target_position: tuple[float, float, float] = (1.0, 2.0, 3.0)
+
+    scene = RecordingScene.__new__(RecordingScene)
+    cfg = SceneCfg()
+    if not viewer_enabled:
+        cfg.viewer = None
+    scene.__init__(cfg, sim_ctx)
+    try:
+        expected = ["decorator", "target_frame", "entities", "sensor", "contact_materials"]
+        if render_interval > 0 and viewer_enabled:
+            expected.append("viewer")
+            assert isinstance(scene.viewer, RecordingViewer)
+            assert scene.viewer.cfg is scene.cfg.viewer
+        else:
+            assert scene.viewer is None
+        assert calls == expected
+        with pytest.raises(AttributeError):
+            setattr(scene, "viewer", None)
+    finally:
+        scene.close()
 
 
 def test_interactive_scene_reset_only_calls_asset_reset():
@@ -160,18 +264,18 @@ def test_interactive_scene_close_continues_close_callchain():
 
     scene: Any = InteractiveScene.__new__(InteractiveScene)
     scene._closed = False
+    scene._viewer = Closable("viewer")
     scene._sim_ctx = SimpleNamespace(sim=Sim())
     scene._assets = {"asset": Closable("asset")}
     scene._sensors = {"sensor": Closable("sensor")}
-    scene._sensor_cfgs = {"sensor": object()}
     scene._terrain = Closable("terrain")
     scene._contact_materials = {"contact": object()}
-    scene._contact_material_cfgs = {"contact": object()}
     scene._target_frame = "target_frame"
 
     scene.close()
 
     assert calls == [
+        "viewer.close",
         "sensor.close",
         "asset.close",
         "terrain.close",

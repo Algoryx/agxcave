@@ -88,8 +88,28 @@ remove, or replace registry entries. Scene registration owns those changes.
 `SceneEntityCfg.resolve()` validates names against the common asset and sensor
 registries; category-specific terms then select the appropriate typed mapping.
 Terrain and target frame are exposed through getter properties, and
-`contact_materials` is a read-only mapping. Pending sensor and contact-material
-configs remain private construction details. Runtime reaching events use
+`contact_materials` is a read-only mapping. Scene construction uses private
+single-dispatch handlers for configuration types and runtime asset categories.
+The scene constructor validates its config and creates the decorator.
+`_build_scene()` creates the configured target frame, then groups configs
+locally in an enum-keyed dictionary of dependency phases:
+`CREATE` builds assets, terrain, and gravity; `ATTACH` constructs contact
+materials and sensors. Contact materials and sensors are independent during
+construction, so their relative order follows the configuration.
+Enum declaration order defines construction order, and configuration order is
+preserved within each phase. Scene configs are validated before construction:
+`MISSING` entries are errors, while `None` disables optional entities.
+Unsupported entity config types raise `TypeError` instead of being skipped.
+Sensor and contact-material configs are not retained in separate scene attributes.
+The scene creates its camera controller through `ViewerCfg.class_type` after all
+other entities exist, and only when `SimulationContext.render_interval > 0`.
+`scene.viewer` is a getter returning the controller or `None`; `env.viewer`
+forwards to it. Setting the viewer config to `None` explicitly disables it.
+The runtime controller is also absent when rendering is disabled, avoiding
+camera setup and orbit-marker allocation in non-rendering runs.
+External AGX contexts created through `create_from_agx_env()` default to a render
+interval of one; callers can explicitly pass zero to disable the scene viewer.
+Runtime reaching events use
 `get_or_create_target_frame()` so creation and simulation registration remain
 owned by the scene while callers can update the returned frame's transform.
 
@@ -155,8 +175,8 @@ AGXCave therefore uses a close callchain on teardown with entrypoints at Manager
 
 ```
 ManagerBasedEnv.close()
-  viewer.close()
   scene.close()
+    viewer.close()
     sensor.close()
     asset.close()
       Forwarder895.close()

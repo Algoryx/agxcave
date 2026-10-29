@@ -3,6 +3,8 @@ from __future__ import annotations
 from typing import TYPE_CHECKING
 from collections.abc import Mapping
 from dataclasses import fields
+from enum import Enum, auto
+from functools import singledispatchmethod
 from types import MappingProxyType
 import logging
 
@@ -11,6 +13,7 @@ import agxSDK
 import agxOSG
 
 from agxcave.agxenvs.scene.scene_decorator import SceneDecorator
+from agxcave.agxenvs.ui import Viewer
 from agxcave.agxenvs.assets.asset_cfg import AssetBaseCfg
 from agxcave.agxenvs.assets.asset_base import AssetBase
 from agxcave.agxenvs.assets.articulation import Articulation
@@ -22,9 +25,7 @@ from agxcave.agxenvs.scene.materials.contact_material import ContactMaterial
 from agxcave.agxenvs.scene.materials.contact_material_cfg import ContactMaterialCfg
 from agxcave.agxenvs.terrains import TerrainBase, TerrainBaseCfg
 from agxcave.agxenvs.scene.gravity_cfg import GravityFieldCfg
-from agxcave.agxenvs.relaxation_cfg import ResetRelaxationCfg
 from agxcave.agxenvs.relaxation import ResetRelaxation, ResetRelaxationResult
-from agxcave.agxenvs.utils.configclass import MISSING
 from agxcave.agxenvs.sim import SimulationContext
 
 if TYPE_CHECKING:
@@ -33,13 +34,22 @@ if TYPE_CHECKING:
 logger = logging.getLogger(__name__)
 
 
+class _BuildPhase(Enum):
+    CREATE = auto()
+    ATTACH = auto()
+
+
 class InteractiveScene:
+    _NON_ENTITY_CFG_FIELDS = frozenset({"viewer", "scene_decorator", "reset_relaxation", "target_position"})
+    """Configuration fields handled outside entity registration."""
+
     def __init__(self, cfg: InteractiveSceneCfg, sim_ctx: SimulationContext) -> None:
         """Initializes the scene with the provided configuration."""
 
         self._closed = False
         self._sim_ctx = sim_ctx
         self.cfg: InteractiveSceneCfg = cfg
+        self.cfg.validate()
 
         self._assets: dict[str, AssetBase] = {}
         self._articulations: dict[str, Articulation] = {}
@@ -50,13 +60,21 @@ class InteractiveScene:
         self._target_frame: agx.ObserverFrame | None = None
 
         self._sensors: dict[str, Sensor] = {}
-        self._sensor_cfgs: dict[str, SensorCfg] = {}
-
         self._contact_materials: dict[str, ContactMaterial] = {}
-        self._contact_material_cfgs: dict[str, ContactMaterialCfg] = {}
+
+        self.scene_decorator: SceneDecorator = cfg.scene_decorator.class_type(cfg.scene_decorator)
 
         logger.debug("Initializing InteractiveScene...")
         self._build_scene()
+
+        self._viewer: Viewer | None = self._create_viewer()
+
+    def _create_viewer(self) -> Viewer | None:
+        """Create the camera controller when configured and rendering is enabled."""
+        viewer_cfg = self.cfg.viewer
+        if viewer_cfg is not None and self._sim_ctx.render_interval > 0:
+            return viewer_cfg.class_type(viewer_cfg)
+        return None
 
     @property
     def assets(self) -> Mapping[str, AssetBase]:
@@ -104,6 +122,11 @@ class InteractiveScene:
         return MappingProxyType(self._contact_materials)
 
     @property
+    def viewer(self) -> Viewer | None:
+        """Scene-owned camera controller, absent when rendering is disabled."""
+        return self._viewer
+
+    @property
     def sim(self) -> agxSDK.Simulation:
         """AGX simulation owned by the simulation context."""
         return self._sim_ctx.sim
@@ -118,86 +141,91 @@ class InteractiveScene:
         """Scene root owned by the simulation context."""
         return self._sim_ctx.root
 
-    def _build_scene(self):
-        """Parse cfg and build the whole simulation."""
-        decorator_cfg = self.cfg.scene_decorator
-        self.scene_decorator: SceneDecorator = decorator_cfg.class_type(decorator_cfg)
-
-        # other enteties
-        self._add_entities_from_cfg()
-        # When the terrain and the assets are in place we set up the contact materials
-        self._handle_contact_materials()
+    def _build_scene(self) -> None:
+        """Build entities in dependency order without retaining staged configs."""
         if hasattr(self.cfg, "target_position") and self.cfg.target_position is not None:  # pyright: ignore[reportAttributeAccessIssue]
-            # Create target frame visualization if configured
             self._create_target_frame_if_configured()
-        # Sensors are added last so all scene entities they may reference exist.
-        self._add_sensors_from_cfg()
+
+        # Configuration order is preserved within each construction phase.
+        phases: dict[_BuildPhase, list[tuple[str, object]]] = {phase: [] for phase in _BuildPhase}
+        for config_field in fields(self.cfg):
+            name = config_field.name
+            if name in self._NON_ENTITY_CFG_FIELDS:
+                continue
+            cfg = getattr(self.cfg, name)
+            if cfg is None:
+                continue
+            phases[self._build_phase(cfg)].append((name, cfg))
+
+        # Attach materials and sensors after their referenced objects exist.
+        for entries in phases.values():
+            for name, cfg in entries:
+                self._add_entity(cfg, name)
 
         logger.debug("Scene initialization complete.")
 
-    def _add_entities_from_cfg(self):
-        """Instantiate non-sensor entities and collect sensor configurations."""
-        for f in fields(self.cfg):  # <– hier statt vars(...)
-            name = f.name
-            value = getattr(self.cfg, name)
+    @singledispatchmethod
+    def _build_phase(self, cfg: object) -> _BuildPhase:
+        """Build terrain, assets, and gravity before contact materials and sensors."""
+        return _BuildPhase.CREATE
 
-            if value in (None, MISSING):
-                continue
-            if isinstance(value, ResetRelaxationCfg):
-                continue
+    @_build_phase.register
+    def _contact_material_build_phase(self, cfg: ContactMaterialCfg) -> _BuildPhase:
+        return _BuildPhase.ATTACH
 
-            # -------- terrain -------------------------------------------------
-            if isinstance(value, TerrainBaseCfg):
-                terrain_cls = value.class_type
-                self._terrain = terrain_cls(value)
-                continue
+    @_build_phase.register
+    def _sensor_build_phase(self, cfg: SensorCfg) -> _BuildPhase:
+        return _BuildPhase.ATTACH
 
-            # -------- assets --------------------------------------------------
-            if isinstance(value, AssetBaseCfg):
-                asset_cls = value.class_type
-                asset = asset_cls(value)
-                self._register_asset(name, asset)
-                continue
+    @singledispatchmethod
+    def _add_entity(self, cfg: object, name: str) -> None:
+        """Reject scene entries without a registered construction handler."""
+        raise TypeError(f"Unsupported scene entry {name!r}: {type(cfg).__name__}")
 
-            # -------- sensors -------------------------------------------------
-            if isinstance(value, SensorCfg):
-                self._sensor_cfgs[name] = value
-                continue
+    @_add_entity.register
+    def _add_terrain(self, cfg: TerrainBaseCfg, name: str) -> None:
+        self._terrain = cfg.class_type(cfg)
 
-            # -------- contact materials ---------------------------------------
-            if isinstance(value, ContactMaterialCfg):
-                self._contact_material_cfgs[name] = value
-                continue
+    @_add_entity.register
+    def _add_asset(self, cfg: AssetBaseCfg, name: str) -> None:
+        self._register_asset(name, cfg.class_type(cfg))
 
-            # -------- gravity fields ------------------------------------------
-            if isinstance(value, GravityFieldCfg):
-                gravity_cls = value.class_type
-                gravity_cls(value)
-                continue
+    @_add_entity.register
+    def _add_sensor(self, cfg: SensorCfg, name: str) -> None:
+        self._sensors[name] = cfg.class_type(cfg)
 
-            logger.warning("skipping asset %r: %r", name, type(value))
+    @_add_entity.register
+    def _add_contact_material(self, cfg: ContactMaterialCfg, name: str) -> None:
+        self._contact_materials[name] = cfg.class_type(cfg, self)
 
-    def _add_sensors_from_cfg(self) -> None:
-        """Instantiate sensors after the rest of the scene has been built."""
-        for name, cfg in self._sensor_cfgs.items():
-            self._sensors[name] = cfg.class_type(cfg)
+    @_add_entity.register
+    def _add_gravity(self, cfg: GravityFieldCfg, name: str) -> None:
+        cfg.class_type(cfg)
 
     def _register_asset(self, name: str, asset: AssetBase) -> None:
         """Register one lifecycle participant and index its runtime category."""
         self._assets[name] = asset
-        if isinstance(asset, Articulation):
-            self._articulations[name] = asset
-        elif isinstance(asset, RigidBody):
-            self._rigid_bodies[name] = asset
-        elif isinstance(asset, RigidBodyCollection):
-            self._rigid_body_collections[name] = asset
-        elif isinstance(asset, MeshObject):
-            self._mesh_objects[name] = asset
+        self._index_asset(asset, name)
 
-    def _handle_contact_materials(self) -> None:
-        # Loop through configs and delegate to ContactMaterial class
-        for name, cfg in self._contact_material_cfgs.items():
-            self._contact_materials[name] = cfg.class_type(cfg, self)
+    @singledispatchmethod
+    def _index_asset(self, asset: AssetBase, name: str) -> None:
+        """Custom asset types participate through the common registry only."""
+
+    @_index_asset.register
+    def _index_articulation(self, asset: Articulation, name: str) -> None:
+        self._articulations[name] = asset
+
+    @_index_asset.register
+    def _index_rigid_body(self, asset: RigidBody, name: str) -> None:
+        self._rigid_bodies[name] = asset
+
+    @_index_asset.register
+    def _index_rigid_body_collection(self, asset: RigidBodyCollection, name: str) -> None:
+        self._rigid_body_collections[name] = asset
+
+    @_index_asset.register
+    def _index_mesh_object(self, asset: MeshObject, name: str) -> None:
+        self._mesh_objects[name] = asset
 
     def update(self, context):
         if self.scene_decorator is not None:
@@ -216,6 +244,8 @@ class InteractiveScene:
             sensor.reset()
 
     def close(self) -> None:
+        if self._viewer is not None:
+            self._viewer.close()
         for sensor in self.sensors.values():
             sensor.close()
 

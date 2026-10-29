@@ -129,14 +129,14 @@ def panda_action_runtime_env(request) -> Generator[ManagerBasedEnv, None, None]:
         SimulationCfg(headless=not render, render_interval=1 if render else 0),
         agx_args=None,
     )
-    scene = InteractiveScene(cfg=_SceneCfg(), sim_ctx=sim_ctx)
+    scene_cfg = _SceneCfg()
+    scene_cfg.viewer = _TEST_VIEWER_CFG
+    scene = InteractiveScene(cfg=scene_cfg, sim_ctx=sim_ctx)
     scene.reset()
-    viewer = Viewer(_TEST_VIEWER_CFG) if render else None
+    viewer = scene.viewer
     try:
         yield cast(ManagerBasedEnv, _RuntimeEnv(scene=scene, sim_ctx=sim_ctx, render=render, viewer=viewer))
     finally:
-        if viewer is not None:
-            viewer.close()
         scene.close()
         sim_ctx.close()
 
@@ -148,14 +148,14 @@ def gofa_velocity_action_runtime_env(request) -> Generator[ManagerBasedEnv, None
         SimulationCfg(headless=not render, render_interval=1 if render else 0),
         agx_args=None,
     )
-    scene = InteractiveScene(cfg=_GoFaVelocitySceneCfg(), sim_ctx=sim_ctx)
+    scene_cfg = _GoFaVelocitySceneCfg()
+    scene_cfg.viewer = _TEST_VIEWER_CFG
+    scene = InteractiveScene(cfg=scene_cfg, sim_ctx=sim_ctx)
     scene.reset()
-    viewer = Viewer(_TEST_VIEWER_CFG) if render else None
+    viewer = scene.viewer
     try:
         yield cast(ManagerBasedEnv, _RuntimeEnv(scene=scene, sim_ctx=sim_ctx, render=render, viewer=viewer))
     finally:
-        if viewer is not None:
-            viewer.close()
         scene.close()
         sim_ctx.close()
 

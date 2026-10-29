@@ -69,12 +69,6 @@ def main(args):
     sim_ctx = SimulationContext.create_from_agx_env(sim, app, root, timer=timer)
     scene = InteractiveScene(scene_cfg, sim_ctx=sim_ctx)
 
-    # and some extra things to set up viewer
-    if scene_cfg.viewer is not None:
-        from agxcave.agxenvs.ui import Viewer
-
-        _ = Viewer(scene_cfg.viewer)
-
     # Get robot, reset terrain
     robot = scene.assets["robot"]
     assert isinstance(robot, Articulation)

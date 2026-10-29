@@ -22,7 +22,6 @@ from agxcave.agxenvs.terrains.heightfield_source_cfg import HeightfieldGenerator
 from agxcave.agxenvs.terrains.heightfield_recipes_cfg import MountansInHorizonCfg
 from agxcave.agxenvs.scene import InteractiveSceneCfg
 from agxcave.agxenvs.scene import InteractiveScene
-from agxcave.agxenvs.ui import Viewer
 
 from scripts.excavator_model.gamepad_control import (
     ExcavatorArmGamepadController,
@@ -44,7 +43,6 @@ def build_scene():
 
     sim_ctx = SimulationContext.create_from_agx_env(simulation(), application(), root())
     scene = InteractiveScene(SceneCfg(), sim_ctx=sim_ctx)
-    _ = Viewer(scene.cfg.viewer)
     scene.reset()
 
     robot: KomatsuExcavator = cast(KomatsuExcavator, scene.get_asset("robot"))

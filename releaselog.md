@@ -1,5 +1,8 @@
 # Releases
 0.1.26-SNAPSHOT:
+  - Move viewer creation and cleanup into the scene, after other scene entities are built. Construct through `ViewerCfg.class_type` only when the simulation render interval is positive; `scene.viewer` exposes the optional camera controller and `env.viewer` forwards to it.
+  - Validate scene configs before constructing entities, rejecting missing required entries and nested settings while allowing `None` to disable optional entities.
+  - Dispatch scene construction and asset indexing by type with private `singledispatchmethod` handlers. Use `CREATE` and `ATTACH` phases, preserve configuration order within each, and construct the viewer last without retaining sensor or contact-material config staging dictionaries.
   - Honor `SceneDecoratorCfg.class_type` when building scenes, allowing custom scene decorators through configuration.
   - Add typed scene registries for articulations, rigid bodies, rigid-body collections, and mesh objects; remove 40 category casts from production callers (24 Articulation, 9 MeshObject, 7 RigidBody) while retaining shared asset lifecycle ordering.
     - Breaking change: Scene asset, sensor, and contact-material registries are now read-only mappings. Terrain and target frame expose getter properties; contact-material config staging is private. Register entities through scene configuration, and use `get_or_create_target_frame()` for runtime target creation.

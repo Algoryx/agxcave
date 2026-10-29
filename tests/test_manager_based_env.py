@@ -27,7 +27,10 @@ def test_manager_based_env_close_continues_close_callchain():
             calls.append("viewer.close")
 
     class Scene:
+        viewer = Viewer()
+
         def close(self):
+            self.viewer.close()
             calls.append("scene.close")
 
     class SimCtx:
@@ -37,7 +40,7 @@ def test_manager_based_env_close_continues_close_callchain():
     env: Any = ManagerBasedEnv.__new__(ManagerBasedEnv)
     env._closed = False
     env.scene = Scene()
-    env.viewer = Viewer()
+    assert env.viewer is env.scene.viewer
     env._sim_ctx = SimCtx()
     env.sim = object()
     env.app = object()

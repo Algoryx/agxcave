@@ -58,10 +58,6 @@ class ManagerBasedEnv(gym.Env):
         # Build the scene under that same sim & app
         self.scene = InteractiveScene(cfg.scene, sim_ctx=self._sim_ctx)
 
-        self.viewer = None
-        if self.cfg.sim.render_interval > 0 and self.cfg.scene.viewer is not None:
-            self.viewer = Viewer(self.cfg.scene.viewer)
-
         # ────────────────────────────────────────────────────────────────────
         # 1) Instantiate all managers (most are optional)
         # ────────────────────────────────────────────────────────────────────
@@ -356,6 +352,11 @@ class ManagerBasedEnv(gym.Env):
     # ────────────────────────────────────────────────────────────────────────────
 
     @property
+    def viewer(self) -> Viewer | None:
+        """Camera controller owned by the scene, if rendering is enabled."""
+        return self.scene.viewer
+
+    @property
     def physics_dt(self) -> float:
         return self.cfg.sim.dt
 
@@ -376,8 +377,6 @@ class ManagerBasedEnv(gym.Env):
 
     def close(self):
 
-        if self.viewer is not None:
-            self.viewer.close()
         self.scene.close()
 
         self._sim_ctx.close()

@@ -7,7 +7,7 @@ from agxcave.agxenvs.relaxation_cfg import ResetRelaxationCfg
 
 @configclass
 class InteractiveSceneCfg(ConfigBase):
-    viewer: ViewerCfg = VIEWER_CFG
+    viewer: ViewerCfg | None = VIEWER_CFG
     scene_decorator: SceneDecoratorCfg = SCENE_DECORATOR_CFG
     gravity: GravityFieldCfg = UniformGravityFieldCfg()
     reset_relaxation: ResetRelaxationCfg = ResetRelaxationCfg()
