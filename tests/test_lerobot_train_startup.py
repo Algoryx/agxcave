@@ -1,4 +1,4 @@
-"""Exercise the training wrapper's real dependency imports in fresh processes."""
+"""Exercise the training wrapper's real dependency imports in a fresh process."""
 
 import os
 import subprocess
@@ -6,12 +6,11 @@ import sys
 from pathlib import Path
 from textwrap import dedent
 
-import pytest
 import yaml
 
 
-@pytest.mark.parametrize(("recipe", "policy_type"), [("act", "act"), ("diffusion", "diffusion"), ("gr00t", "groot")])
-def test_lerobot_training_configuration_starts_without_agx(tmp_path, recipe, policy_type):
+def test_lerobot_training_configuration_starts_without_agx(tmp_path):
+    """Use a fresh process so previous pytest imports cannot mask the startup crash."""
     script = Path(__file__).resolve().parents[1] / "scripts/imitation_learning/train_lerobot.py"
     bootstrap = dedent(
         """
@@ -61,7 +60,7 @@ def test_lerobot_training_configuration_starts_without_agx(tmp_path, recipe, pol
             bootstrap,
             str(script),
             "--config-name",
-            recipe,
+            "act",
             "--cfg",
             "job",
             "--resolve",
@@ -80,6 +79,6 @@ def test_lerobot_training_configuration_starts_without_agx(tmp_path, recipe, pol
     assert "Windows fatal exception" not in result.stderr, result.stderr
     assert "Fatal Python error" not in result.stderr, result.stderr
     config = yaml.safe_load(result.stdout)
-    assert config["policy"]["type"] == policy_type
+    assert config["policy"]["type"] == "act"
     assert config["dataset_id"] == "agx/demo"
     assert not list(tmp_path.iterdir())

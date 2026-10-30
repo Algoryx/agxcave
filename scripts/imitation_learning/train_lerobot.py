@@ -5,12 +5,10 @@ from dataclasses import fields
 from pathlib import Path
 from typing import Any, cast
 
-# Load PyArrow before LeRobot's training/processor imports can occupy the Windows
-# TLS slots assumed unused during startup by PyArrow 24's bundled mimalloc.
+# Import before lerobot.configs.train and lerobot.scripts.lerobot_train on Windows.
 from lerobot.datasets.lerobot_dataset import LeRobotDatasetMetadata
 
 # isort: split
-
 import hydra
 import torch
 from hydra.core.hydra_config import HydraConfig

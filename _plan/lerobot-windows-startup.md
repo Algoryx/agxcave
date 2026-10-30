@@ -12,7 +12,7 @@ paths MR and the six unrelated Windows pytest failures separate.
 1. Load the existing LeRobot dataset metadata dependency before the training
    configuration and processor dependencies. Preserve this order with a brief
    explanation and an import-sort boundary.
-2. Exercise the real wrapper in fresh subprocesses for ACT, Diffusion, and GR00T,
+2. Exercise the real wrapper in one fresh subprocess using the ACT recipe,
    with AGX environment settings removed and simulation imports rejected. Use
    Hydra configuration display only, with network access disabled for Hugging
    Face dependencies; do not train or fetch data/models.
@@ -22,6 +22,15 @@ paths MR and the six unrelated Windows pytest failures separate.
 
 ## Verification
 
+- Review follow-up: the single ACT startup regression passed in 26.81 seconds
+  (26.60 seconds in the test body). Log: local_only/startup-review-pytest.txt.
+  The first attempt was blocked by sandbox permissions on pytest's temporary
+  directory before the test ran; the approved rerun outside the sandbox passed.
+  Scoped Ruff lint/format checks on both changed Python files and whitespace
+  checks pass. No production behavior changed during review follow-up.
+- Review follow-up: shortened the import-order comment to name the training
+  imports and removed the blank line after the isort boundary. Scoped Ruff lint,
+  formatting, and whitespace checks pass; import order and behavior are unchanged.
 - Baseline: all three new real-wrapper startup tests failed with Windows native
   exit 0xC0000005 against the unchanged wrapper (78.27 seconds). Logs are saved
   in local_only/startup-baseline-pytest.txt. Scoped Ruff lint/format checks on
@@ -61,6 +70,11 @@ paths MR and the six unrelated Windows pytest failures separate.
 
 ## Decisions
 
+- Review follow-up: use one ACT startup regression rather than three recipe
+  cases. The failing imports run before recipe selection, so one fresh process
+  covers the crash. Existing training-configuration unit tests remain unchanged.
+  Retain subprocess isolation because earlier pytest imports can mask the bug,
+  and a native crash in the pytest process would terminate the entire suite.
 - This is an application workaround for bundled mimalloc startup behavior on
   Windows, not a modification to the allocator or a dependency upgrade.
 - PyArrow 24 pins mimalloc 3.2.7. Its initial Windows TLS lookup assumes slot 63
