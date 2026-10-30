@@ -41,13 +41,15 @@ uv python pin 3.xx
 uv sync --extra learn
 ```
 
+The pip-based options below require [pip 25.1 or newer](https://pip.pypa.io/en/stable/user_guide/#dependency-groups) for `--group dev`.
+
 ### 2b) Create and activate a Conda environment
 ```bash
 # Use the same python version as AGX (check with agxViewer --version)
 conda create -n env_agx python=3.xx
 conda activate env_agx
 # Install learning extras and dev dependencies
-pip install -e . --extra learn --group dev
+python -m pip install -e ".[learn]" --group dev
 ```
 
 ### 2c) Create and activate a Python venv
@@ -56,7 +58,7 @@ pip install -e . --extra learn --group dev
 python3.xx -m venv .venv
 source .venv/bin/activate
 # Install learning extras and dev dependencies
-pip install -e . --extra learn --group dev
+python -m pip install -e ".[learn]" --group dev
 ```
 
  ### Troubleshooting conda (GLIBCXX\_3.4.30)
@@ -66,9 +68,6 @@ pip install -e . --extra learn --group dev
 
 ---
 
-The uv setup above also installs the default `dev` dependency group, including
-pytest and pytest-xdist. See the [developer guidelines](developer_guidelines.md#parallel-tests-optional)
-for serial and optional parallel test commands.
 
 ## Using AGXCave from another repository
 Add a Git depencency in your `pyproject.toml` (change 0.1.7 to your preferred version or main):
