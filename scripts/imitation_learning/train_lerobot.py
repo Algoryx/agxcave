@@ -8,7 +8,9 @@ from typing import Any, cast
 import hydra
 import torch
 from hydra.core.hydra_config import HydraConfig
-from lerobot.datasets.lerobot_dataset import LeRobotDatasetMetadata  # Before lerobot.configs.train on Windows.
+from lerobot.datasets.lerobot_dataset import (
+    LeRobotDatasetMetadata,  # Must precede lerobot.configs.train to prevent a PyArrow startup crash on Windows.
+)
 from lerobot.configs import PreTrainedConfig
 from lerobot.configs.default import DatasetConfig, EvalConfig, PeftConfig, WandBConfig
 from lerobot.configs.train import TrainPipelineConfig

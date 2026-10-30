@@ -22,6 +22,10 @@ paths MR and the six unrelated Windows pytest failures separate.
 
 ## Verification
 
+- Final comment review: explain that metadata must precede lerobot.configs.train
+  to prevent a PyArrow startup crash on Windows. Wrapped the import to keep the
+  inline explanation within the configured line length. Import order and
+  behavior are unchanged; scoped Ruff lint/format and whitespace checks pass.
 - Latest layout review: moved dataset metadata to the first LeRobot import,
   after Hydra and Torch, removed the isort boundary and extra blank lines, and
   kept a short inline ordering comment. The unchanged fast regression passed
