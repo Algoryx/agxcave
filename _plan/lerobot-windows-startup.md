@@ -12,16 +12,29 @@ paths MR and the six unrelated Windows pytest failures separate.
 1. Load the existing LeRobot dataset metadata dependency before the training
    configuration and processor dependencies. Preserve this order with a brief
    explanation and an import-sort boundary.
-2. Exercise the real wrapper in one fresh subprocess using the ACT recipe,
-   with AGX environment settings removed and simulation imports rejected. Use
-   Hydra configuration display only, with network access disabled for Hugging
-   Face dependencies; do not train or fetch data/models.
+2. Guard the wrapper's top-level import order with a fast AST-based test. Check
+   that dataset metadata is imported before the training config and training
+   script without importing LeRobot or launching a subprocess. First verify
+   failure with the original order, then restore the fix and verify success.
 3. Add an unreleased note, run scoped Ruff checks, and verify the new regression
    fails before the workaround and passes afterward. Run existing wrapper and
    CLI regression tests with the worktree's own environment and AGX 2.42.3.0.
 
 ## Verification
 
+- Final review follow-up: replaced the subprocess smoke test with the static
+  import-order regression approved by the reviewer. Wrote the fast test, restored
+  the original pre-fix import order, and observed the expected assertion failure
+  against lerobot.configs.train: 1 failed in 0.40 seconds. Then restored the fix
+  and reran the unchanged test: 1 passed in 0.22 seconds. Logs:
+  local_only/startup-fast-order-{before,after}-fix.txt. The first baseline run
+  caught the same assertion but had sandbox cache warnings; the approved rerun
+  outside the sandbox produced the clean failure above.
+- Final review validation: scoped Ruff lint/format checks pass, and Pyright on
+  the replacement test reports zero errors and warnings. The production script
+  is unchanged from the committed fix. Earlier native startup evidence below
+  remains applicable; the new test guards import order rather than executing
+  startup or verifying AGX import isolation.
 - Review follow-up: the single ACT startup regression passed in 26.81 seconds
   (26.60 seconds in the test body). Log: local_only/startup-review-pytest.txt.
   The first attempt was blocked by sandbox permissions on pytest's temporary
@@ -50,16 +63,16 @@ paths MR and the six unrelated Windows pytest failures separate.
   tests imported datasets. The changed wrapper had not been reached. Kept this
   broader upstream limitation out of the production fix; collected the existing
   dataset tests first, matching their normal full-suite order. The standalone
-  startup regression still runs in independent fresh processes. Initial log:
+  startup regression at that stage ran in independent fresh processes. Initial log:
   local_only/startup-fixed-pytest.txt.
 - Pyright 1.1.414 using this worktree's interpreter for both runs: branch at
   base 2616ea24 plus this change (437 files), and current main at 218b9f82 (436
   files), both report 16 errors and zero warnings. Normalized comparison of
   relative paths, severity, rule, and message finds zero introduced or resolved
   diagnostics. Reports: local_only/pyright-startup-{branch,main,comparison}.json.
-- Final scoped Ruff lint and formatting checks on both changed Python files
-  pass, as does git diff --check. Only the wrapper, new startup test, release
-  note, and this plan are changed. All changes remain uncommitted.
+- Initial scoped Ruff lint and formatting checks on both changed Python files
+  passed, as did git diff --check. The original change comprised the wrapper,
+  startup test, release note, and this plan.
 - Environment: Python 3.12.10, LeRobot 0.6.1, PyArrow 24.0.0, torch 2.10.0,
   torchvision 0.25.0, SciPy 1.16.3, Transformers 5.5.4.
 - Prior investigation reproduced the native failure using torchvision,
@@ -70,11 +83,11 @@ paths MR and the six unrelated Windows pytest failures separate.
 
 ## Decisions
 
-- Review follow-up: use one ACT startup regression rather than three recipe
-  cases. The failing imports run before recipe selection, so one fresh process
-  covers the crash. Existing training-configuration unit tests remain unchanged.
-  Retain subprocess isolation because earlier pytest imports can mask the bug,
-  and a native crash in the pytest process would terminate the entire suite.
+- Final review decision: replace the native startup subprocess with a fast
+  top-level import-order guard, after proving that it fails before the fix and
+  passes afterward. This supersedes the intermediate reduction to one ACT
+  subprocess. It trades repeated end-to-end startup coverage for a fast check
+  of the import-order constraint, backed by the earlier native crash evidence.
 - This is an application workaround for bundled mimalloc startup behavior on
   Windows, not a modification to the allocator or a dependency upgrade.
 - PyArrow 24 pins mimalloc 3.2.7. Its initial Windows TLS lookup assumes slot 63
