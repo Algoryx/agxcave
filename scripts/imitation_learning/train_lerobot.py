@@ -8,11 +8,13 @@ from typing import Any, cast
 import hydra
 import torch
 from hydra.core.hydra_config import HydraConfig
+
+# Must precede lerobot.configs.train to prevent a PyArrow startup crash on Windows.
+from lerobot.datasets.lerobot_dataset import LeRobotDatasetMetadata
 from lerobot.configs import PreTrainedConfig
 from lerobot.configs.default import DatasetConfig, EvalConfig, PeftConfig, WandBConfig
 from lerobot.configs.train import TrainPipelineConfig
 from lerobot.configs.types import FeatureType, PolicyFeature
-from lerobot.datasets.lerobot_dataset import LeRobotDatasetMetadata
 from lerobot.optim import LRSchedulerConfig, OptimizerConfig
 from lerobot.policies.factory import make_policy_config
 from lerobot.scripts.lerobot_train import train
