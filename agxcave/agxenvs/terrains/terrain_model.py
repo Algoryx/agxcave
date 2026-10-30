@@ -23,10 +23,9 @@ class TerrainBase(ABC):
     _geometry: agxCollide.Geometry
     _height_field: agxCollide.HeightField
 
-    def __init__(self, cfg: TerrainBaseCfg, *, render_enabled: bool = True) -> None:
+    def __init__(self, cfg: TerrainBaseCfg) -> None:
         self.cfg = cfg
         self.sim = simulation()
-        self._render_enabled = render_enabled
         self._rng = np.random.default_rng(cfg.seed)
 
         source_cfg = cfg.heightfield
@@ -86,8 +85,8 @@ def set_heightfield_heights(
 class RigidTerrain(TerrainBase):
     cfg: RigidTerrainCfg
 
-    def __init__(self, cfg: RigidTerrainCfg, *, render_enabled: bool = True):
-        super().__init__(cfg, render_enabled=render_enabled)
+    def __init__(self, cfg: RigidTerrainCfg):
+        super().__init__(cfg)
 
         self._height_field = self._create_height_field()
         self._geometry = agxCollide.Geometry(self._height_field)
@@ -95,7 +94,7 @@ class RigidTerrain(TerrainBase):
 
         self.sim.add(self._geometry)
         self._set_material()
-        if self._render_enabled:
+        if application().hasRenderContext():
             self._set_visual()
         self._regenerate()
 
@@ -159,8 +158,8 @@ _MATERIAL_MAP: dict[TerrainMaterialVariant, int] = {
 class DeformableTerrain(TerrainBase):
     cfg: DeformableTerrainCfg
 
-    def __init__(self, cfg: DeformableTerrainCfg, *, render_enabled: bool = True) -> None:
-        super().__init__(cfg, render_enabled=render_enabled)
+    def __init__(self, cfg: DeformableTerrainCfg) -> None:
+        super().__init__(cfg)
 
         self.terrain = agxTerrain.Terrain(
             cfg.num_elements_x,
@@ -256,7 +255,7 @@ class DeformableTerrain(TerrainBase):
             assert self._initial_heights is not None
             self._set_heights(self._initial_heights)
 
-        if self._render_enabled:
+        if application().hasRenderContext():
             self.renderer.last(self.sim.getTimeStamp())
 
         self.terrain.triggerForceAvalancheAll()
