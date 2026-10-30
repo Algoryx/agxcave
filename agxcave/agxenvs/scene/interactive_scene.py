@@ -187,7 +187,9 @@ class InteractiveScene:
 
     @_add_entity.register
     def _add_asset(self, cfg: AssetBaseCfg, name: str) -> None:
-        self._register_asset(name, cfg.class_type(cfg))
+        asset = cfg.class_type(cfg)
+        self._assets[name] = asset
+        self._index_asset(asset, name)
 
     @_add_entity.register
     def _add_sensor(self, cfg: SensorCfg, name: str) -> None:
@@ -200,11 +202,6 @@ class InteractiveScene:
     @_add_entity.register
     def _add_gravity(self, cfg: GravityFieldCfg, name: str) -> None:
         cfg.class_type(cfg)
-
-    def _register_asset(self, name: str, asset: AssetBase) -> None:
-        """Register one lifecycle participant and index its runtime category."""
-        self._assets[name] = asset
-        self._index_asset(asset, name)
 
     @singledispatchmethod
     def _index_asset(self, asset: AssetBase, name: str) -> None:
