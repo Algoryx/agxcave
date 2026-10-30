@@ -21,6 +21,7 @@ from agxcave.agxenvs.scene.materials.contact_material_cfg import (
     ContactMaterialParametersCfg,
 )
 from agxcave.agxenvs.sensors import Sensor, SensorCfg
+from agxcave.agxenvs.terrains import RigidTerrain, RigidTerrainCfg
 
 try:
     import agx
@@ -268,6 +269,25 @@ def test_interactive_scene_reset_only_calls_asset_reset():
     assert reset_calls == ["asset", "sensor"]
 
 
+def test_interactive_scene_rejects_second_terrain(sim_ctx):
+    class MustNotConstructTerrain(RigidTerrain):
+        def __init__(self, cfg):
+            raise AssertionError("A second terrain must be rejected before construction")
+
+    scene = InteractiveScene(InteractiveSceneCfg(), sim_ctx)
+    try:
+        scene._add_entity(RigidTerrainCfg(num_elements_x=3, num_elements_y=3), "ground")
+        first_terrain = scene.terrain
+        assert isinstance(first_terrain, RigidTerrain)
+
+        with pytest.raises(ValueError, match="Cannot add terrain 'second': the scene already has a terrain"):
+            scene._add_entity(RigidTerrainCfg(class_type=MustNotConstructTerrain), "second")
+
+        assert scene.terrain is first_terrain
+    finally:
+        scene.close()
+
+
 def test_interactive_scene_close_continues_close_callchain():
     calls: list[str] = []
 
@@ -283,7 +303,6 @@ def test_interactive_scene_close_continues_close_callchain():
             calls.append(f"{self.name}.close")
 
     scene: Any = InteractiveScene.__new__(InteractiveScene)
-    scene._closed = False
     scene._viewer = Closable("viewer")
     scene._sim_ctx = SimpleNamespace(sim=Sim())
     scene._assets = {"asset": Closable("asset")}
