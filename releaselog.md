@@ -7,10 +7,6 @@
   - Add shared lazy sensor buffering and configurable `update_period` for cameras, contact sensors, height scanners, and lidar. `Sensor.update(dt, force_recompute=True)` refreshes due buffers immediately; camera rendering and lidar acquisition rates remain controlled by their backends.
   - Breaking change: Custom sensors must implement `_update_buffers_impl()` and use `_update_outdated_buffers()` when exposing readings. Standalone sensor users must call `sensor.update(dt)` after advancing physics; manager-based environments do this automatically.
   - Invalidate sensor readings after reset relaxation. Normalize depth camera output to `(H, W)` and fix depth observations to read from scene sensors. Camera observation errors now propagate instead of silently returning a fixed-size black image; cameras still provide correctly sized zero buffers when no image is available.
-  - Use shared frame-transform utilities for cabin-relative distances in excavator terminations.
-  - Add agx_utils.transform_point_to_local and transform_vector_to_local accepting observer frames and returning (x, y, z) tuples for world-to-observer-frame coordinates, and use them directly in excavator observation tensors.
-  - Breaking change: Replace robot.imu access with scene.sensors["imu"]. Saved excavator and forwarder env.yaml files need a scene.imu IdealIMUCfg with the observer frame name (and the forwarder roll adjustment of -pi/2). IMU orientation observations, chassis_stability_penalty, and base_motion_termination now take imu_cfg: SceneEntityCfg("imu") instead of robot_cfg.
-  - Migrate ideal IMU measurements to the sensor API with configurable observer frames and live pose/motion data. Replace the removed asset-level InertialMeasurementUnit with IdealIMU and IdealIMUCfg; access measurements through properties such as position, velocity, and ypr.
   - Fix episode reset ordering: reset events establish physical state before relaxation and stateful reward/cost initialization; episode counters clear before initial observations. Trenching terrain generation now uses the current curriculum difficulty, and locomotion no longer needs a counter-reset event.
   - Align CurriculumManager's API, validation, and lifecycle contract: validate actual manager call arguments and reject unsupported term classes during setup; use named float metrics consistently for logging and display; store class-based term instances directly for reset callbacks. Remove stale environment-index documentation and document and test term registration, metric logging, completed-episode statistics, command resampling, and the initial reset.
     - Breaking change: Curriculum terms return `dict[str, float] | None` and convert tensor values themselves. `modify_reward_weight` now logs `Curriculum/<term>/weight` instead of `Curriculum/<term>`.
@@ -39,6 +35,17 @@
     - Direct IK method construction now requires an explicit `objective`. Built-in actions supply it automatically.
     - Replace `PositionDifferentialIKMethod` and `VelocityDifferentialIKMethod` with `DifferentialIKMethod`, and their configuration classes with `DifferentialIKMethodCfg`.
   - Update the forwarder model to expose boom and stick hinges for task-space kinematics, couple the grapple jaws, and increase friction in the passive grapple hinges.
+  - Breaking change: Update IMU.
+    - Replace the asset-level `InertialMeasurementUnit` with `IdealIMU`, a scene
+      sensor for pose and motion measurements with configurable sampling. Configure
+      it with `IdealIMUCfg` and access it through `scene.sensors` using its
+      configured key. Saved excavator and forwarder `env.yaml` files need the
+      sensor and observer frame configured; forwarders also need a roll adjustment
+      of -pi/2. Observer-frame transform helpers are available in `agx_math`.
+    - Rename `robot_ypr`, `robot_pitch_from_ypr`, and `robot_yaw_from_ypr`
+      observations to `imu_ypr`, `imu_pitch_from_ypr`, and `imu_yaw_from_ypr`.
+      These observations and `chassis_stability_penalty` take `imu_cfg` instead
+      of `robot_cfg`, for example `SceneEntityCfg("imu")`.
 
 0.1.25 (2026-10-09):
   - Add Locomotion task for Unitree H1, including pretrained policy for play.
