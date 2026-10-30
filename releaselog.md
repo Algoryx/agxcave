@@ -1,5 +1,6 @@
 # Releases
 0.1.26-SNAPSHOT:
+  - Suppress known spurious NumPy 2.2.6/Accelerate matrix-multiplication warnings in macOS pytest runs.
   - Construct contact materials through `ContactMaterialCfg.class_type(cfg, scene)`; constructors now resolve materials and apply friction models and parameters after scene assets and terrain are available, using the scene's simulation.
     - Expose the initialized AGX handle through the read-only `contact_material` property (previously `cm`). Keep construction dependencies local and parameter application private; `update_parameters()` preserves unspecified AGX values and records settings after successful application.
   - Preserve sensor sampling schedules after delayed buffer refreshes by retaining elapsed-time remainders and skipping missed periods.
