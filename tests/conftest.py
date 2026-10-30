@@ -1,13 +1,24 @@
 """Fixtures shared by action tests."""
 
 from collections.abc import Generator
+from importlib.metadata import version
 from types import SimpleNamespace
 from typing import TYPE_CHECKING, cast
+import sys
 
 import pytest
 
 if TYPE_CHECKING:
     from agxcave.agxenvs import ManagerBasedEnv
+
+
+def pytest_configure(config: pytest.Config) -> None:
+    if sys.platform == "darwin" and version("numpy") == "2.2.6":
+        # NumPy 2.2.6/Accelerate emits these warnings for finite matrix products on macOS.
+        config.addinivalue_line(
+            "filterwarnings",
+            r"ignore:(divide by zero|overflow|invalid value) encountered in matmul:RuntimeWarning:artificial_terrains\.utils\.artificial_shapes",
+        )
 
 
 def _articulation_action_env(sim_ctx, robot_cfg) -> Generator["ManagerBasedEnv", None, None]:
