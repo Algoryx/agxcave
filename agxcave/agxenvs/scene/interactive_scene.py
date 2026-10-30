@@ -69,7 +69,6 @@ class InteractiveScene:
     def __init__(self, cfg: InteractiveSceneCfg, sim_ctx: SimulationContext) -> None:
         """Validate required config values and immediately construct the scene."""
 
-        self._closed = False
         self._sim_ctx = sim_ctx
         self.cfg: InteractiveSceneCfg = cfg
         self.cfg.validate()
