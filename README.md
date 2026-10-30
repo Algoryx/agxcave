@@ -12,8 +12,9 @@ Comes with [stable-baselines3](https://pypi.org/project/stable-baselines3/) and 
 
 ## AGX Compatibility matrix
 
-AGXCave Version | Recommended AGX Version
-----------------|------------------------
+AGXCave Version | Recommended AGX Versions
+----------------|-------------------------
+0.1.26          | 2.42.3.1
 0.1.23 - 0.1.25 | 2.42.3.0
 0.1.18 - 0.1.22 | 2.42.2.0
 0.1.16 - 0.1.17 | 2.42.1.1

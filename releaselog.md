@@ -1,5 +1,7 @@
 # Releases
-0.1.26-SNAPSHOT:
+0.1.26 (2026-10-30):
+  - Avoid constructing terrain visuals when AGX has no render context, preventing a bus error during headless resets.
+  - Measure evaluation durations with a high-resolution monotonic clock and handle zero elapsed time without dividing by zero. Make SB3 normalization-path tests portable across operating systems.
   - Construct contact materials through `ContactMaterialCfg.class_type(cfg, scene)`; constructors now resolve materials and apply friction models and parameters after scene assets and terrain are available, using the scene's simulation.
     - Expose the initialized AGX handle through the read-only `contact_material` property (previously `cm`). Keep construction dependencies local and parameter application private; `update_parameters()` preserves unspecified AGX values and records settings after successful application.
   - Preserve sensor sampling schedules after delayed buffer refreshes by retaining elapsed-time remainders and skipping missed periods.
@@ -39,6 +41,7 @@
     - Direct IK method construction now requires an explicit `objective`. Built-in actions supply it automatically.
     - Replace `PositionDifferentialIKMethod` and `VelocityDifferentialIKMethod` with `DifferentialIKMethod`, and their configuration classes with `DifferentialIKMethodCfg`.
   - Update the forwarder model to expose boom and stick hinges for task-space kinematics, couple the grapple jaws, and increase friction in the passive grapple hinges.
+  - Suppress known spurious NumPy 2.2.6/Accelerate matrix-multiplication warnings in macOS pytest runs.
 
 0.1.25 (2026-10-09):
   - Add Locomotion task for Unitree H1, including pretrained policy for play.
