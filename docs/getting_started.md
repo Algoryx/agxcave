@@ -196,10 +196,10 @@ matching normalization files, effective `env.yaml` and `agent.yaml`, Hydra's
 `.hydra/` metadata, and `tensorboard/` events. Local W&B files and evaluation
 videos also stay inside the run. General application logs remain in `logs/`.
 
-`<task>` is the full task ID, including its namespace and version, for example
-`agxcave/UnitreeH1-Locomotion-v0`. Task variants are stored in separate folders
-even when they share the same experiment name. Within each task folder,
-`agent.experiment_name` groups runs with different training settings.
+`<task>` includes the task name and version, such as `UnitreeH1-Locomotion-v0`.
+Task variants are stored in separate folders even when they share the same
+experiment name. Within each task folder, `agent.experiment_name` groups runs
+with different training settings.
 
 To save a training run in a different folder:
 
@@ -232,7 +232,7 @@ Use the `play` subcommand to evaluate or visualize a trained PPO policy:
 ```bash
 agxcave play sb3 \
   agxcave/Rock-Capturing-v0 \
-  agxcave_outputs/sb3/agxcave/Rock-Capturing-v0/rock_capturing_easy_sb3/2025-09-01_10-31-06/final_model.zip
+  agxcave_outputs/sb3/Rock-Capturing-v0/rock_capturing_easy_sb3/2025-09-01_10-31-06/final_model.zip
 ```
 
 To load an intermediate checkpoint instead of the final model:
@@ -240,7 +240,7 @@ To load an intermediate checkpoint instead of the final model:
 ```bash
 agxcave play sb3 \
   agxcave/Rock-Capturing-v0 \
-  agxcave_outputs/sb3/agxcave/Rock-Capturing-v0/rock_capturing_easy_sb3/2025-09-01_10-31-06/model_checkpoint_1120000_steps.zip
+  agxcave_outputs/sb3/Rock-Capturing-v0/rock_capturing_easy_sb3/2025-09-01_10-31-06/model_checkpoint_1120000_steps.zip
 ```
 
 Useful options:
@@ -305,7 +305,7 @@ run for playback:
 ```bash
 agxcave play sb3 \
   agxcave/Rock-Capturing-v0 \
-  agxcave_outputs/sb3/agxcave/Rock-Capturing-v0/rock_capturing_easy_sb3/<run>/final_model.zip \
+  agxcave_outputs/sb3/Rock-Capturing-v0/rock_capturing_easy_sb3/<run>/final_model.zip \
   --hydra-override env.sim.render_interval=4
 ```
 
@@ -329,7 +329,7 @@ Example:
 ```bash
 agxcave play sb3 \
   agxcave/Rock-Capturing-v0 \
-  agxcave_outputs/sb3/agxcave/Rock-Capturing-v0/rock_capturing_easy_sb3/2025-09-01_10-31-06/final_model.zip \
+  agxcave_outputs/sb3/Rock-Capturing-v0/rock_capturing_easy_sb3/2025-09-01_10-31-06/final_model.zip \
   -- --captureVideo 1
 ```
 

@@ -19,7 +19,7 @@ The command will print the configuration for each environment, you can read this
 After the training is complete it will print the path to the trained policy.
 
 Checkpoints and training metrics are saved under
-`agxcave_outputs/sb3/agxcave/PandaSandbox-Custom-Task-v0/<experiment>/<timestamp>/`.
+`agxcave_outputs/sb3/PandaSandbox-Custom-Task-v0/<experiment>/<timestamp>/`.
 The run's `tensorboard/` directory can be visualized with
 [TensorBoard](https://www.tensorflow.org/).
 
@@ -30,7 +30,7 @@ Use the play command to test the trained policy.
 **Replace the model path with the `final_model.zip` path printed by the train command above.**
 
 ```bash
-uv run agxcave play sb3 agxcave/PandaSandbox-Custom-Task-v0 agxcave_outputs/sb3/agxcave/PandaSandbox-Custom-Task-v0/panda_sandbox_custom_task_sb3/2026-05-12_15-56-33/final_model.zip
+uv run agxcave play sb3 agxcave/PandaSandbox-Custom-Task-v0 agxcave_outputs/sb3/PandaSandbox-Custom-Task-v0/panda_sandbox_custom_task_sb3/2026-05-12_15-56-33/final_model.zip
 ```
 
 This will use the same scene and use the trained policy to solve the task.

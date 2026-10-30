@@ -49,6 +49,15 @@ is restored on exit. Documentation and the combined release entry are updated.
 
 ## Implementation Steps
 
+Review follow-up, 30 October 2026: omit only the default agxcave/ namespace
+from task folders in both frameworks. Keep versions and custom namespaces,
+validate IDs before removing the prefix, and preserve full task IDs in CLI,
+dataset metadata, and Hydra configs. Update the shared path helper, transfer
+helper, examples, release note, and run/sweep regression expectations. Explicit
+output/model paths remain unchanged; no existing artifacts are moved.
+The user requested final-layout wording in the guides, helper docstring, and
+release entry, without explanations of intermediate namespace layout choices.
+
 Review follow-up, 30 October 2026: the user approved Anna's task-first SB3
 layout, agxcave_outputs/sb3/<task>/<experiment>/<run>. Update the shared default
 for single runs and sweeps, standalone playback timestamp lookup, transfer helper,
@@ -68,6 +77,7 @@ whitespace validation. No implementation or test changes.
    agxcave_outputs/sb3/<task>/<experiment>/<run> and
    agxcave_outputs/lerobot/<policy>/<task>/<run>. Relative defaults are based on
    the command's original working directory; absolute destinations are supported.
+   Task folders omit agxcave/ while retaining custom namespaces and versions.
 2. Configure training-specific Hydra run/sweep defaults before Hydra starts.
    Use Hydra's resolved runtime output directory for the training run instead
    of creating another timestamped SB3 directory inside the callback. Keep
@@ -100,6 +110,21 @@ whitespace validation. No implementation or test changes.
 
 ## Verification
 
+- Namespace-omission review, 30 October 2026: 228 focused dataset, SB3/LeRobot
+  path, Hydra-default, recipe, playback, and resume tests passed in 46.20 seconds.
+  Regression cases cover omission of only agxcave/, retained versions/custom
+  namespaces, registration prefixes, full inferred/configured task IDs, single
+  runs/sweeps, and explicit output/model paths. Log:
+  local_only/omit-agxcave-namespace-pytest-final.txt. The initial run caught three
+  failures because resolve_dataset_task returned the newly shortened path;
+  it now validates and returns the full task ID separately. The known AGX SWIG
+  EulerAngles shutdown message remains; pytest exited zero. Unchanged SB3 utility
+  tests with the previously recorded Windows separator failures were outside
+  this selection; their fixes remain on main.
+- Scoped Ruff lint/format and whitespace checks pass. Pyright on all six changed
+  Python files reports zero errors and warnings. Report:
+  local_only/omit-agxcave-namespace-pyright.txt. No training, downloads, artifact
+  migration, staging, or commits were performed.
 - Task-first SB3 review, 30 October 2026: focused path, normalization/resume,
   playback, Hydra, and LeRobot-default checks completed with 159 passed and two
   existing Windows separator-assertion failures in 40.67 seconds. Both failures
@@ -215,6 +240,10 @@ whitespace validation. No implementation or test changes.
 
 Accepted design and implementation choices:
 
+- Review revision: task folders omit the agxcave/ prefix in both frameworks.
+  Preserve other namespaces and task versions, and strip registration import
+  prefixes before validation as before. This affects only derived output paths;
+  task IDs used by registration, metadata, commands, and config remain complete.
 - Prefer agxcave_outputs/ over outputs/ because the latter already holds
   unrelated generated files. Separate sb3/ and lerobot/ immediately below it.
 - Preserve framework-specific checkpoint formats and LeRobot's train/ child.

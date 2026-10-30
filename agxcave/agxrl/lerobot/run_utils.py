@@ -52,7 +52,9 @@ def resolve_dataset_task(dataset_root: str, dataset_id: str) -> str:
             f"Dataset metadata at {info_path} does not identify a versioned task in robot_type. "
             "Set task=<task-id> explicitly."
         )
-    return task_output_path(task)
+    task_id = task.rsplit(":", 1)[-1]
+    task_output_path(task_id)
+    return task_id
 
 
 def resolve_pretrained_path(

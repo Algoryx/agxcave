@@ -20,16 +20,17 @@ fi
 RUN_NAME="$1"
 CHECKPOINT_STEPS="$2"
 TASK_ID="${3:-agxcave/Rock-Capturing-Easy-v0}"
+TASK_PATH="${TASK_ID#agxcave/}"
 
 # Construct the full remote path
-REMOTE_RUN_PATH="/home/daaboul@fzi.de/workspaces/agxcave/agxcave_outputs/sb3/${TASK_ID}/rock_capturing_easy_sb3/${RUN_NAME}"
+REMOTE_RUN_PATH="/home/daaboul@fzi.de/workspaces/agxcave/agxcave_outputs/sb3/${TASK_PATH}/rock_capturing_easy_sb3/${RUN_NAME}"
 
 # Get script directory
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 WORKSPACE_DIR="$(dirname "$SCRIPT_DIR")"
 
 # Create local run directory with same name as cluster
-LOCAL_DIR="$WORKSPACE_DIR/agxcave_outputs/sb3/$TASK_ID/rock_capturing_easy_sb3/$RUN_NAME"
+LOCAL_DIR="$WORKSPACE_DIR/agxcave_outputs/sb3/$TASK_PATH/rock_capturing_easy_sb3/$RUN_NAME"
 
 echo "Creating local directory: $LOCAL_DIR"
 mkdir -p "$LOCAL_DIR"

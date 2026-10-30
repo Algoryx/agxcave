@@ -6,13 +6,21 @@ from agxcave.agxrl.lerobot.run_utils import resolve_dataset_task, resolve_hydra_
 from agxcave.agxrl.training_paths import task_output_path
 
 
-def test_resolve_dataset_task_reads_collected_task_without_loading_dataset(monkeypatch, tmp_path):
+@pytest.mark.parametrize(
+    ("task", "expected"),
+    [
+        ("agxcave/Trenching-v1", "agxcave/Trenching-v1"),
+        ("custom/Trenching-v1", "custom/Trenching-v1"),
+        ("custom.registration:agxcave/Trenching-v1", "agxcave/Trenching-v1"),
+    ],
+)
+def test_resolve_dataset_task_reads_collected_task_without_loading_dataset(monkeypatch, tmp_path, task, expected):
     monkeypatch.chdir(tmp_path)
     info_path = tmp_path / "datasets" / "agx" / "demo" / "meta" / "info.json"
     info_path.parent.mkdir(parents=True)
-    info_path.write_text(json.dumps({"robot_type": "agxcave/Trenching-v1"}), encoding="utf-8")
+    info_path.write_text(json.dumps({"robot_type": task}), encoding="utf-8")
 
-    assert resolve_dataset_task("datasets", "agx/demo") == "agxcave/Trenching-v1"
+    assert resolve_dataset_task("datasets", "agx/demo") == expected
 
 
 @pytest.mark.parametrize("info", [{}, {"robot_type": None}, {"robot_type": "franka"}, {"robot_type": 4}, []])
@@ -47,8 +55,20 @@ def test_task_output_path_rejects_invalid_or_escaping_paths(task):
         task_output_path(task)
 
 
-def test_task_output_path_keeps_import_prefix_out_of_task_identity():
-    assert task_output_path("custom.registration:custom/Task-v2") == "custom/Task-v2"
+@pytest.mark.parametrize(
+    ("task", "expected"),
+    [
+        ("agxcave/Task-v0", "Task-v0"),
+        ("agxcave/Task-v1", "Task-v1"),
+        ("Task-v0", "Task-v0"),
+        ("custom/Task-v0", "custom/Task-v0"),
+        ("agxcave_custom/Task-v0", "agxcave_custom/Task-v0"),
+        ("custom.registration:agxcave/Task-v2", "Task-v2"),
+        ("custom.registration:custom/Task-v2", "custom/Task-v2"),
+    ],
+)
+def test_task_output_path_omits_only_default_namespace_and_import_prefix(task, expected):
+    assert task_output_path(task) == expected
 
 
 def test_resolve_pretrained_path_from_run_dir_defaults_to_last(tmp_path):

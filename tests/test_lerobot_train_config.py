@@ -325,17 +325,18 @@ def test_lerobot_recipe_keeps_hydra_and_checkpoints_in_one_run(monkeypatch, tmp_
     assert len(outputs) == 1
     output = outputs[0]
     policy_type = "groot" if recipe == "gr00t" else recipe
-    assert output.parent.parent == (
-        tmp_path / "agxcave_outputs" / "lerobot" / policy_type / "agxcave" / "ArtifactPathsTest-v0"
-    )
+    assert output.parent.parent == (tmp_path / "agxcave_outputs" / "lerobot" / policy_type / "ArtifactPathsTest-v0")
     assert output.name == "train"
     assert not (tmp_path / "outputs").exists()
     assert Path.cwd() == tmp_path
 
 
-@pytest.mark.parametrize("task", ["agxcave/Task-v0", "agxcave/Task-v1", "custom/Task-v0"])
+@pytest.mark.parametrize(
+    ("task", "task_folder"),
+    [("agxcave/Task-v0", "Task-v0"), ("agxcave/Task-v1", "Task-v1"), ("custom/Task-v0", "custom/Task-v0")],
+)
 @pytest.mark.parametrize("explicit", [False, True])
-def test_lerobot_task_identity_in_default_run_path(monkeypatch, tmp_path, task, explicit):
+def test_lerobot_task_identity_in_default_run_path(monkeypatch, tmp_path, task, task_folder, explicit):
     module = load_train_lerobot_module()
     monkeypatch.chdir(tmp_path)
     monkeypatch.setenv("HYDRA_FULL_ERROR", "1")
@@ -353,13 +354,14 @@ def test_lerobot_task_identity_in_default_run_path(monkeypatch, tmp_path, task, 
     @module.training_hydra_output()
     @hydra.main(version_base="1.3", config_path=str(config_dir), config_name="act")
     def run(cfg):
+        assert cfg.task == task
         train_cfg, output = module.make_lerobot_train_pipeline_config(cfg)
         assert train_cfg.output_dir == output
         outputs.append(output)
 
     run()
     assert len(outputs) == 1
-    assert outputs[0].parent.parent == tmp_path / "agxcave_outputs" / "lerobot" / "act" / task
+    assert outputs[0].parent.parent == tmp_path / "agxcave_outputs" / "lerobot" / "act" / task_folder
     assert (outputs[0].parent / ".hydra" / "config.yaml").is_file()
 
 
@@ -400,9 +402,7 @@ def test_lerobot_default_sweep_keeps_task_and_job_metadata_together(monkeypatch,
     run()
     assert len(outputs) == 2
     assert outputs[0].parent == outputs[1].parent
-    assert (
-        outputs[0].parent.parent == tmp_path / "agxcave_outputs" / "lerobot" / "act" / "agxcave" / "Task-v1" / "sweeps"
-    )
+    assert outputs[0].parent.parent == tmp_path / "agxcave_outputs" / "lerobot" / "act" / "Task-v1" / "sweeps"
     assert [output.name for output in outputs] == ["0", "1"]
     assert all((output / ".hydra" / "config.yaml").is_file() for output in outputs)
 

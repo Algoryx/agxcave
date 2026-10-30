@@ -52,7 +52,7 @@ def test_minimal_recipe_gets_task_paths_and_metadata_without_hydra_settings(
     runs = run_recipe(monkeypatch, minimal_recipe, ["-m", "seed=1,2"] if multirun else [])
 
     assert len(runs) == (2 if multirun else 1)
-    task_root = tmp_path / "agxcave_outputs" / "lerobot" / "act" / "agxcave" / "Task-v0"
+    task_root = tmp_path / "agxcave_outputs" / "lerobot" / "act" / "Task-v0"
     for run, cwd in runs:
         assert cwd == tmp_path
         assert run.parent.parent == task_root / "sweeps" if multirun else run.parent == task_root
@@ -216,5 +216,5 @@ run()
     assert result.returncode == 0, result.stdout + result.stderr
     config = yaml.safe_load(result.stdout)
     assert config["task"] == "agxcave/Task-v0"
-    assert Path(config["run_dir"]).parent == Path("agxcave_outputs/lerobot/act/agxcave/Task-v0")
+    assert Path(config["run_dir"]).parent == Path("agxcave_outputs/lerobot/act/Task-v0")
     assert not (tmp_path / "datasets").exists()

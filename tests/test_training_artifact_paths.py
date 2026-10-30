@@ -96,7 +96,7 @@ def test_sb3_default_run_keeps_hydra_and_effective_configs_together(monkeypatch,
 
     assert len(runs) == 1
     run = runs[0]
-    assert run.parent == tmp_path / "agxcave_outputs" / "sb3" / artifact_task / "artifact-test"
+    assert run.parent == tmp_path / "agxcave_outputs" / "sb3" / "ArtifactPathsTest-v0" / "artifact-test"
     assert (run / ".hydra" / "config.yaml").is_file()
     assert (run / ".hydra" / "overrides.yaml").is_file()
     assert (run / "env.yaml").is_file()
@@ -107,9 +107,15 @@ def test_sb3_default_run_keeps_hydra_and_effective_configs_together(monkeypatch,
     assert sys.argv == original_argv
 
 
-@pytest.mark.parametrize("other_task", ["agxcave/ArtifactPathsTest-v1", "other/ArtifactPathsTest-v0"])
+@pytest.mark.parametrize(
+    ("other_task", "other_folder"),
+    [
+        ("agxcave/ArtifactPathsTest-v1", "ArtifactPathsTest-v1"),
+        ("other/ArtifactPathsTest-v0", "other/ArtifactPathsTest-v0"),
+    ],
+)
 def test_sb3_same_experiment_keeps_task_versions_and_namespaces_separate(
-    monkeypatch, tmp_path, artifact_task, other_task
+    monkeypatch, tmp_path, artifact_task, other_task, other_folder
 ):
     monkeypatch.setitem(
         gym.registry,
@@ -126,8 +132,8 @@ def test_sb3_same_experiment_keeps_task_versions_and_namespaces_separate(
         ConfigStore.instance().repo.get(namespace, {}).pop(f"{name}.yaml", None)
 
     output_root = tmp_path / "agxcave_outputs" / "sb3"
-    assert first.parent == output_root / artifact_task / "artifact-test"
-    assert second.parent == output_root / other_task / "artifact-test"
+    assert first.parent == output_root / "ArtifactPathsTest-v0" / "artifact-test"
+    assert second.parent == output_root / other_folder / "artifact-test"
     assert first.parent != second.parent
     assert (first / ".hydra" / "config.yaml").is_file()
     assert (second / ".hydra" / "config.yaml").is_file()
@@ -137,7 +143,7 @@ def test_sb3_same_task_groups_experiments_under_task(monkeypatch, tmp_path, arti
     baseline = select_runs(monkeypatch, artifact_task, [])[0]
     tuned = select_runs(monkeypatch, artifact_task, ["--hydra-override", "agent.experiment_name=tuned"])[0]
 
-    task_root = tmp_path / "agxcave_outputs" / "sb3" / artifact_task
+    task_root = tmp_path / "agxcave_outputs" / "sb3" / "ArtifactPathsTest-v0"
     assert baseline.parent == task_root / "artifact-test"
     assert tuned.parent == task_root / "tuned"
     assert yaml.safe_load((baseline / "agent.yaml").read_text())["experiment_name"] == "artifact-test"
@@ -270,7 +276,9 @@ def test_sb3_multirun_keeps_each_job_together(monkeypatch, tmp_path, artifact_ta
         assert sweep_dir == tmp_path / "selected-sweep"
         assert [run.name for run in runs] == ["job-0", "job-1"]
     else:
-        assert sweep_dir.parent == tmp_path / "agxcave_outputs" / "sb3" / artifact_task / "artifact-test" / "sweeps"
+        assert sweep_dir.parent == (
+            tmp_path / "agxcave_outputs" / "sb3" / "ArtifactPathsTest-v0" / "artifact-test" / "sweeps"
+        )
         assert [run.name for run in runs] == ["0", "1"]
     for seed, run in enumerate(runs, 1):
         assert (run / ".hydra" / "config.yaml").is_file()
