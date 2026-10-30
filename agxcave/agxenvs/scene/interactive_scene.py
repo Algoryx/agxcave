@@ -12,7 +12,7 @@ import agx
 import agxSDK
 import agxOSG
 
-from agxcave.agxenvs.scene.scene_decorator import SceneDecorator
+from agxcave.agxenvs.scene.scene_decorator import SceneDecorator, StepContext
 from agxcave.agxenvs.ui import Viewer
 from agxcave.agxenvs.assets.asset_cfg import AssetBaseCfg
 from agxcave.agxenvs.assets.asset_base import AssetBase
@@ -147,12 +147,12 @@ class InteractiveScene:
         return self._sim_ctx.sim
 
     @property
-    def app(self):
+    def app(self) -> agxOSG.ExampleApplication | None:
         """Application owned by the simulation context."""
         return self._sim_ctx.app
 
     @property
-    def root(self):
+    def root(self) -> agxOSG.osg.Group | None:
         """Scene root owned by the simulation context."""
         return self._sim_ctx.root
 
@@ -253,12 +253,11 @@ class InteractiveScene:
     def _index_mesh_object(self, asset: MeshObject, name: str) -> None:
         self._mesh_objects[name] = asset
 
-    def update(self, context):
-        """Update the display overlay from a StepContext; physics and sensors are unchanged."""
-        if self.scene_decorator is not None:
-            self.scene_decorator.on_context(context)
+    def update_overlay(self, context: StepContext) -> None:
+        """Update the display overlay from the supplied step context."""
+        self.scene_decorator.on_context(context)
 
-    def reset(self):
+    def reset(self) -> None:
         """Reset terrain, assets, then sensor buffers; leave the target frame unchanged.
 
         Apply reset events and call post_reset_relaxation() afterward.
@@ -327,7 +326,7 @@ class InteractiveScene:
         """Return a top-level asset by config field name, or None if absent."""
         return self.assets.get(name, None)
 
-    def _create_target_frame_if_configured(self):
+    def _create_target_frame_if_configured(self) -> None:
         """Create and position the target frame when target_position is configured."""
         position = self.cfg.target_position
         if position is None:

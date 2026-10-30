@@ -200,7 +200,7 @@ class ManagerBasedEnv(gym.Env):
             if teleopt_info:
                 self.extras["log"].update(teleopt_info)
             if self.scene.scene_decorator is not None:
-                self.scene.update(StepContext(info=teleopt_info.get("keybind_info")))
+                self.scene.update_overlay(StepContext(info=teleopt_info.get("keybind_info")))
 
         # Reset callbacks retain the completed episode's counters. Initial
         # observations and dt=0 reward/cost evaluation start at episode step zero.
@@ -245,7 +245,7 @@ class ManagerBasedEnv(gym.Env):
                 sensor.update(self._sim_ctx.dt)
             info["action_source"] = action_source
             if self.scene.scene_decorator is not None:
-                self.scene.update(StepContext(info=info.get("keybind_info")))
+                self.scene.update_overlay(StepContext(info=info.get("keybind_info")))
             return self._last_obs, 0.0, False, False, info
 
         # Process action if provided, from keyboard or from agent
@@ -268,7 +268,7 @@ class ManagerBasedEnv(gym.Env):
 
             # Update HUD only when we actually render
             if do_render and self.scene.scene_decorator is not None:
-                self.scene.update(
+                self.scene.update_overlay(
                     StepContext(
                         actions=self.action_manager.get_active_iterable_terms(),
                         observations=self.observation_manager.get_active_iterable_terms(),

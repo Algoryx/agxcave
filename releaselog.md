@@ -1,5 +1,6 @@
 # Releases
 0.1.26-SNAPSHOT:
+  - Rename `InteractiveScene.update()` to `update_overlay()` to clarify that it updates display content. Complete scene method and property type annotations.
   - Audit scene access across the package, scripts, tests, and tutorials. Use typed registries for known asset categories and declare optional `target_position` on the base scene config, removing two scene-related Pyright ignores.
   - Keep task helper values out of scene entity registration: move trenching controller initialization outside the scene class and WARA resource paths into module constants. Fix forwarder log-pile config imports after the contact-material refactor.
   - Declare WARA policy observations directly on the policy environment config, preserving inherited action initialization and correcting its observation type.
