@@ -15,12 +15,14 @@ if TYPE_CHECKING:
 
 
 class IdealIMU(Sensor):
-    """Noise-free pose and motion measurements from an existing observer frame.
+    """Noise-free pose and motion measurements from an observer frame.
 
-    Acceleration is AGX's world-frame kinematic acceleration, without gravity
-    compensation. Euler adjustments are added to the measured angles.
-    With the default zero update period, measurements are read live. A positive
-    update period caches a snapshot using the standard sensor lifecycle.
+    Measurements use the frame's position, orientation, velocity and kinematic
+    acceleration. Acceleration is not an accelerometer specific-force reading;
+    no gravity correction is applied. Euler adjustments are added component-wise.
+
+    With a zero update period, readings are live. With a positive update period,
+    readings are cached and refreshed through the sensor update lifecycle.
     """
 
     cfg: IdealIMUCfg
