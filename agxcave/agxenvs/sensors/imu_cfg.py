@@ -6,7 +6,7 @@ from .imu import IdealIMU
 
 @configclass
 class IdealIMUCfg(SensorCfg):
-    """Configuration for an ideal IMU attached to an existing observer frame."""
+    """Ideal IMU configuration."""
 
     class_type: type = IdealIMU
     attachment_frame_name: str = MISSING

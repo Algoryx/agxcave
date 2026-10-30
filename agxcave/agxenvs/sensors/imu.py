@@ -19,7 +19,8 @@ class IdealIMU(Sensor):
 
     Acceleration is AGX's world-frame kinematic acceleration, without gravity
     compensation. Euler adjustments are added to the measured angles.
-    Measurements are read on demand; update and reset require no sensor state.
+    With the default zero update period, measurements are read live. A positive
+    update period caches a snapshot using the standard sensor lifecycle.
     """
 
     cfg: IdealIMUCfg
@@ -35,7 +36,18 @@ class IdealIMU(Sensor):
         self.euler_angle_adjustment = agx.EulerAngles(quat, agx.EulerConvention.ZYXr)
 
     def _update_buffers_impl(self) -> None:
-        """No buffers are needed because measurements are read on demand."""
+        self._position = self.attachment_frame.getPosition()
+        self._rotation = self.attachment_frame.getRotation()
+        self._velocity = self.attachment_frame.getVelocity()
+        self._local_velocity = transform_vector_to_local(self._velocity, self.attachment_frame)
+        self._angular_velocity = self.attachment_frame.getAngularVelocity()
+        self._acceleration = self.attachment_frame.getAcceleration()
+
+    def _cached(self) -> bool:
+        if self.cfg.update_period > 0.0:
+            self._update_outdated_buffers()
+            return True
+        return False
 
     @property
     def data(self) -> np.ndarray:
@@ -66,11 +78,13 @@ class IdealIMU(Sensor):
 
     @property
     def position(self) -> agx.Vec3:
+        if self._cached():
+            return self._position
         return self.attachment_frame.getPosition()
 
     @property
     def ypr(self) -> tuple[float, float, float]:
-        quaternion = self.attachment_frame.getRotation()
+        quaternion = self._rotation if self._cached() else self.attachment_frame.getRotation()
         # adjust the yaw, pitch and roll if necessary
         angle = agx.EulerAngles(quaternion, agx.EulerConvention.ZYXr).asVec3() + self.euler_angle_adjustment.asVec3()
         ypr = agx.EulerAngles(angle, agx.EulerConvention.XYZs)
@@ -78,7 +92,7 @@ class IdealIMU(Sensor):
 
     @property
     def rpy(self) -> tuple[float, float, float]:
-        quaternion = self.attachment_frame.getRotation()
+        quaternion = self._rotation if self._cached() else self.attachment_frame.getRotation()
         # adjust the yaw, pitch and roll if necessary
         adjustment = self.euler_angle_adjustment.asVec3()
         angle = agx.EulerAngles(quaternion, agx.EulerConvention.XYZs).asVec3() + agx.Vec3(
@@ -89,22 +103,32 @@ class IdealIMU(Sensor):
 
     @property
     def velocity(self) -> agx.Vec3:
+        if self._cached():
+            return self._velocity
         return self.attachment_frame.getVelocity()
 
     @property
     def local_velocity(self) -> agx.Vec3:
+        if self._cached():
+            return self._local_velocity
         return transform_vector_to_local(self.velocity, self.attachment_frame)
 
     @property
     def roll_velocity(self) -> float:
+        if self._cached():
+            return self._angular_velocity.x()
         return self.attachment_frame.getAngularVelocity().x()
 
     @property
     def pitch_rate(self) -> float:
+        if self._cached():
+            return self._angular_velocity.y()
         return self.attachment_frame.getAngularVelocity().y()
 
     @property
     def acceleration(self) -> agx.Vec3:
+        if self._cached():
+            return self._acceleration
         return self.attachment_frame.getAcceleration()
 
     @property

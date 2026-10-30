@@ -115,3 +115,30 @@ def test_imu_data_is_live_and_survives_reset(imu_setup):
     imu.reset()
     np.testing.assert_allclose(imu.data[:3], [7, 8, 9])
     np.testing.assert_allclose(data[:3], [1, 2, 3])
+
+
+def test_imu_period_caches_all_measurements(imu_setup):
+    _, body, _ = imu_setup
+    imu = IdealIMU(IdealIMUCfg(attachment_frame_name="imu_frame", update_period=0.1))
+    try:
+        initial = imu.data
+        initial_local_velocity = tuple(imu.local_velocity)
+        initial_roll_velocity = imu.roll_velocity
+        body.setPosition(agx.Vec3(7, 8, 9))
+        body.setVelocity(agx.Vec3(1, 2, 3))
+        body.setAngularVelocity(agx.Vec3(0.4, 0.5, 0.6))
+        body.setRotation(agx.Quat(math.pi / 2, agx.Vec3.Z_AXIS()))
+        imu.update(0.05)
+        np.testing.assert_allclose(imu.data, initial)
+        assert tuple(imu.local_velocity) == pytest.approx(initial_local_velocity)
+        assert imu.roll_velocity == pytest.approx(initial_roll_velocity)
+        imu.update(0.05)
+        np.testing.assert_allclose(imu.data[:3], [7, 8, 9])
+        assert imu.ypr == pytest.approx((math.pi / 2, 0, 0), abs=1e-12)
+        assert tuple(imu.local_velocity) == pytest.approx((2, -1, 3))
+        assert imu.roll_velocity == pytest.approx(0.4)
+        body.setPosition(agx.Vec3(10, 11, 12))
+        imu.reset()
+        np.testing.assert_allclose(imu.data[:3], [10, 11, 12])
+    finally:
+        imu.close()
