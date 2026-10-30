@@ -44,9 +44,11 @@ A task is a named problem definition registered with Gymnasium, for example
 an environment config. At runtime, `gym.make(...)` creates a `ManagerBasedEnv`
 instance from that config.
 
-The task config selects which scene, assets, terrain, sensors, managers, and
-MDP terms are active. Scenes assemble AGX-backed simulation objects such as
-assets, contact materials, sensors, and terrains.
+The task config selects which scene, assets, managers, and MDP terms are active.
+Scenes assemble AGX-backed scene objects such as articulations, rigid bodies,
+rigid-body collections, mesh objects, contact materials, sensors, and terrain.
+
+Articulations are reusable articulated objects such as robots, vehicles, or tools.
 
 Managers turn configured MDP terms into runtime behavior. They apply actions,
 compute observations, rewards, costs, commands, terminations, events,
@@ -68,54 +70,13 @@ This corrects the earlier behavior that reapplied each delta on every physics
 step. Existing policies or teleoperation settings that relied on that repeated
 application may need their action scale retuned for the policy update rate.
 
-Assets are reusable AGX-backed objects such as robots, vehicles, tools, or
-props.
+Rigid-body collections own and manage their member assets.
 
-`InteractiveScene` exposes read-only mappings by runtime category:
-`articulations`, `rigid_bodies`, `rigid_body_collections`, `mesh_objects`, and
-`sensors`. Use these when a term requires a particular category, for example
-`robot = env.scene.articulations[robot_cfg.name]`. The result is statically typed
-as `Articulation`, so no category cast is needed. More-specific robot or sensor
-subclasses still require explicit casts where their additional API is used.
-Cross-category operations, such as material resolution and generic action-term
-ownership, continue to use the common asset registry.
-
-`scene.assets` remains the common read-only mapping of all top-level assets,
-including custom `AssetBase` subclasses. It preserves configuration construction
-order and drives asset reset, close, and relaxation exactly once per asset.
-Typed registries index the same instances; rigid-body collection members remain
-owned by their collection and are not separately registered in the scene.
-Objects retrieved from mappings remain mutable, but callers cannot insert,
-remove, or replace registry entries. Scene registration owns those changes.
-`SceneEntityCfg.resolve()` validates names against the common asset and sensor
-registries; category-specific terms then select the appropriate typed mapping.
-Terrain and target frame are exposed through getter properties, and
-`contact_materials` is a read-only mapping. Scene construction uses private
-single-dispatch handlers for configuration types and runtime asset categories.
-The scene constructor validates its config and creates the decorator.
-`InteractiveSceneCfg.target_position` is an optional world-space position;
-`None` leaves the target frame unconfigured until explicitly created at runtime.
-`_build_scene()` creates the configured target frame, then groups configs
-locally in an enum-keyed dictionary of dependency phases:
-`CREATE` builds assets, terrain, and gravity; `ATTACH` constructs contact
-materials and sensors. Contact materials and sensors are independent during
-construction, so their relative order follows the configuration.
-Enum declaration order defines construction order, and configuration order is
-preserved within each phase. Scene configs are validated before construction:
-`MISSING` entries are errors, while `None` disables optional entities.
-Unsupported entity config types raise `TypeError` instead of being skipped.
-Sensor and contact-material configs are not retained in separate scene attributes.
-The scene creates its camera controller through `ViewerCfg.class_type` after all
-other entities exist, and only when `SimulationContext.render_interval > 0`.
-`scene.viewer` is a getter returning the controller or `None`; `env.viewer`
-forwards to it. Setting the viewer config to `None` explicitly disables it.
-The runtime controller is also absent when rendering is disabled, avoiding
-camera setup and orbit-marker allocation in non-rendering runs.
-External AGX contexts created through `create_from_agx_env()` default to a render
-interval of one; callers can explicitly pass zero to disable the scene viewer.
-Runtime reaching events use
-`get_or_create_target_frame()` so creation and simulation registration remain
-owned by the scene while callers can update the returned frame's transform.
+`InteractiveScene` assembles assets, terrain, contact materials, and sensors
+from the scene config and coordinates their lifecycle. Managers and MDP terms
+access these objects through the scene's common and category-specific registries.
+`SimulationContext` provides the simulation, application, and graphics root
+used by the scene and handles simulation teardown.
 
 ```mermaid
 flowchart TD
