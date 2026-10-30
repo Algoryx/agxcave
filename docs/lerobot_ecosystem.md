@@ -296,45 +296,21 @@ Hydra's runtime output directory; it does not read an `output_dir` setting.
 
 ### Output paths
 
-The bundled recipes save new runs below
-`agxcave_outputs/lerobot/<policy.type>/<task>/<timestamp>/`, relative to the command's
-launch directory. Hydra stores configuration in `<run_dir>/.hydra/`; LeRobot
-stores checkpoints and training state under `<run_dir>/train/checkpoints/`.
-The nested `pretrained_model/` directory contains the loadable policy; keep
-the surrounding checkpoint training state if you need to resume training.
-LeRobot's local W&B files also live under `train/`.
+The default save path for runs is
+`agxcave_outputs/lerobot/<policy.type>/<task>/<timestamp>/`, relative to the
+directory where the command is launched. LeRobot checkpoints and training state
+are saved in the `train/checkpoints/` subdirectory, and Hydra metadata is saved
+in `.hydra/`.
 
-`<task>` is the full task ID, including its namespace and version, such as
-`agxcave/Trenching-Vision-Easy-v0`. The wrapper reads it from the local
-dataset's `meta/info.json` field `robot_type`, where AGXCave collection records
-the task ID. For an imported dataset, missing metadata, or a different task,
-set it explicitly when launching training:
+Set `run_dir=/path/to/run` to choose a different destination. By default, a new
+training run stops if its `train/` directory already exists. Set
+`on_exist=overwrite` to delete and replace that directory.
 
-```bash
-uv run scripts/imitation_learning/train_lerobot.py --config-name act \
-  dataset_id=agx/my_dataset task=agxcave/Trenching-Vision-Easy-v0
-```
-
-Task lookup reads metadata only and does not load an AGX environment. When
-sweeping `dataset_id`, set `task` explicitly if the datasets share a task, or
-choose a common `sweep_dir` explicitly.
-
-Set `run_dir=/path/to/run` or `hydra.run.dir=/path/to/run` to choose a single-run
-destination. For sweeps, set `sweep_dir` or `hydra.sweep.dir`; the default is
+Sweep jobs are saved under
 `agxcave_outputs/lerobot/<policy.type>/<task>/sweeps/<timestamp>/<job-number>/`.
-Each sweep job has its own `.hydra/` and `train/` directories. Paths resolve
-from the original launch directory even with `hydra.job.chdir=true`.
-
-The Hydra runtime output directory is always the run root, including when
-its name ends in `hydra`. `on_exist: error` protects existing training output;
-`on_exist: overwrite` removes only that run's `train/` child, retaining Hydra
-metadata. Existing explicit run and pretrained-model paths remain usable.
-
-Hydra's run/sweep directories and working-directory behavior are configured
-automatically, so recipes can omit the `hydra:` block. The default keeps the
-working directory unchanged. Explicit YAML and command-line output settings
-still take precedence, including custom Hydra output groups. The output-default
-helper imports no AGX simulation modules.
+Set `sweep_dir=/path/to/sweep` to choose a different location. When sweeping over
+multiple datasets, pass a shared task ID using `task=<task-id>`, or set
+`sweep_dir=<path>` to choose the sweep directory directly.
 
 ### Dataset Image Transforms
 

@@ -49,6 +49,13 @@ is restored on exit. Documentation and the combined release entry are updated.
 
 ## Implementation Steps
 
+Review follow-up, 30 October 2026: condensed the LeRobot output-path documentation
+using Anna's proposed three-paragraph structure. Kept default run/sweep paths,
+artifact locations, destination overrides, train-directory collision/overwrite
+behavior, and the shared-task requirement for dataset sweeps. Verified wording
+against the current wrapper and path defaults; documentation-only change with
+whitespace validation. No implementation or test changes.
+
 1. Agreed default root and override contract:
    agxcave_outputs/sb3/<experiment>/<task>/<run> and
    agxcave_outputs/lerobot/<policy>/<task>/<run>. Relative defaults are based on
