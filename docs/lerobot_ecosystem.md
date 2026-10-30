@@ -303,8 +303,8 @@ are saved in the `train/checkpoints/` subdirectory, and Hydra metadata is saved
 in `.hydra/`.
 
 Set `run_dir=/path/to/run` to choose a different destination. By default, a new
-training run stops if its `train/` directory already exists. Set
-`on_exist=overwrite` to delete and replace that directory.
+training run stops if its `train/` directory already exists, leaving existing
+files unchanged. Set `on_exist=overwrite` to delete and replace that directory.
 
 Sweep jobs are saved under
 `agxcave_outputs/lerobot/<policy.type>/<task>/sweeps/<timestamp>/<job-number>/`.

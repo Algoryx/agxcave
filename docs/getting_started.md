@@ -210,7 +210,8 @@ agxcave train agxcave/UnitreeH1-Locomotion-v0 --headless \
 
 Relative paths start from the folder where you run the command. You can also
 use an absolute path. Choose a new output folder for each run; training stops
-if the folder already contains training results.
+if the folder already contains training results. Rejected runs leave existing
+files unchanged.
 
 Multiruns default to
 `agxcave_outputs/sb3/<task>/<agent.experiment_name>/sweeps/<timestamp>/<job-number>/`.

@@ -9,7 +9,7 @@ from contextlib import contextmanager
 from pathlib import Path
 
 from hydra.utils import to_absolute_path
-from omegaconf import OmegaConf
+from omegaconf import DictConfig, OmegaConf
 
 from agxcave.agxrl.hydra_utils import training_output_defaults
 from agxcave.agxrl.training_paths import task_output_path
@@ -31,8 +31,19 @@ def training_hydra_output() -> Iterator[None]:
             "run_dir": f"{root}/{run_id}",
             "sweep_dir": f"{root}/sweeps/{run_id}",
         },
+        output_validator="agxcave.agxrl.lerobot.run_utils.validate_training_output",
     ):
         yield
+
+
+def validate_training_output(config: DictConfig, run_dir: Path) -> bool:
+    """Reject collisions and return whether overwrite or resume permits reuse."""
+    if config.get("resume_from") or config.get("on_exist", "error") == "overwrite":
+        return True
+    output = run_dir / "train"
+    if output.exists():
+        raise ValueError(f"{output} already exists. Choose another run_dir or set 'on_exist: overwrite' to replace it.")
+    return False
 
 
 def resolve_dataset_task(dataset_root: str, dataset_id: str) -> str:

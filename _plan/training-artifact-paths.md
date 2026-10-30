@@ -49,6 +49,16 @@ is restored on exit. Documentation and the combined release entry are updated.
 
 ## Implementation Steps
 
+Final review, 30 October 2026: reject occupied training destinations before
+Hydra writes run metadata, job logs, or sweep metadata. Use scoped Hydra
+run/multirun-start callbacks; job-start callbacks are too late in Hydra 1.3.
+Preflight the standard sweep's resolved job destinations before launch, retaining
+timestamp caches and checking for duplicate destinations. Keep framework-owned
+collision policies: LeRobot permits overwrite/resume, SB3 refuses existing
+training artifacts. Retain trainer-side checks. Verify rejected directories
+byte-for-byte and by file modification times with custom metadata locations,
+working-directory changes, explicit output settings, and sweep jobs.
+
 Review follow-up, 30 October 2026: omit only the default agxcave/ namespace
 from task folders in both frameworks. Keep versions and custom namespaces,
 validate IDs before removing the prefix, and preserve full task IDs in CLI,
@@ -110,6 +120,19 @@ whitespace validation. No implementation or test changes.
 
 ## Verification
 
+- Metadata-protection review, 30 October 2026: 12 new collision regressions
+  failed before the fix, confirming that existing destinations were accepted
+  and metadata rewritten. The final expanded selection passed 251 tests in
+  61.24 seconds, with the same previously observed AGX SWIG shutdown message
+  and exit zero. Logs: local_only/metadata-preflight-before-fix.txt and
+  local_only/metadata-preflight-final-pytest.txt. Coverage includes file bytes
+  and modification times, default/custom/disabled metadata directories, chdir,
+  single runs and sweeps, later-job collisions before any job runs, custom YAML
+  output groups, user callbacks, scoped Hydra state restoration, and explicit
+  overwrite/resume including shared sweep destinations.
+- Scoped Ruff lint/format and whitespace checks pass. Pyright on the five
+  changed Python files reports zero errors and warnings. Report:
+  local_only/metadata-preflight-pyright.txt. No policy training or downloads.
 - Namespace-omission review, 30 October 2026: 228 focused dataset, SB3/LeRobot
   path, Hydra-default, recipe, playback, and resume tests passed in 46.20 seconds.
   Regression cases cover omission of only agxcave/, retained versions/custom
@@ -240,6 +263,14 @@ whitespace validation. No implementation or test changes.
 
 Accepted design and implementation choices:
 
+- Preflight uses run/multirun-start callbacks, before Hydra metadata and job
+  logging. The standard basic sweep is composed for validation before launch,
+  copying Hydra's timestamp cache and setting per-job indices. Framework-owned
+  validators report whether reuse is permitted, preserving LeRobot overwrite
+  and resume behavior. Duplicate destinations are rejected under error policy.
+  Callbacks abort with SystemExit because Hydra suppresses ordinary callback
+  exceptions as warnings. Hydra runtime configuration/read-only flags and the
+  scoped root config are restored even after rejection. Trainer checks remain.
 - Review revision: task folders omit the agxcave/ prefix in both frameworks.
   Preserve other namespaces and task versions, and strip registration import
   prefixes before validation as before. This affects only derived output paths;
@@ -258,9 +289,9 @@ Accepted design and implementation choices:
 - Default timestamps include microseconds. SB3 checks for existing training
   contents and exclusively creates a .agxcave-training marker to prevent two
   trainers from sharing the destination. It preserves existing models and
-  effective env.yaml/agent.yaml on rejection. Hydra writes its own metadata
-  before the trainer executes, so reusing a destination can still refresh
-  Hydra's metadata/log files; each invocation should select a new directory.
+  effective env.yaml/agent.yaml on rejection. Run/multirun-start preflight checks
+  now reject collisions before Hydra writes metadata/logs; trainer-side checks
+  remain in place as well.
 - Respect explicit Hydra output-group and metadata-subdirectory overrides.
 - Remove LeRobot's directory-name heuristic: a run named hydra or myhydra
   now still writes to <that-run>/train, never a sibling run's train directory.

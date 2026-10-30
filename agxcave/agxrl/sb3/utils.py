@@ -12,6 +12,7 @@ from contextlib import contextmanager
 from pathlib import Path
 
 from hydra.core.hydra_config import HydraConfig
+from omegaconf import DictConfig
 
 from agxcave.agxrl.hydra_utils import training_output_defaults
 from agxcave.agxrl.training_paths import task_output_path
@@ -29,8 +30,27 @@ def training_hydra_output(task_name: str) -> Iterator[None]:
     """
     root = "${hydra.runtime.cwd}/agxcave_outputs/sb3/" + task_output_path(task_name) + "/${agent.experiment_name}"
     run_id = "${now:%Y-%m-%d_%H-%M-%S_%f}"
-    with training_output_defaults("agxcave_sb3", f"{root}/{run_id}", f"{root}/sweeps/{run_id}"):
+    with training_output_defaults(
+        "agxcave_sb3",
+        f"{root}/{run_id}",
+        f"{root}/sweeps/{run_id}",
+        output_validator="agxcave.agxrl.sb3.utils.validate_training_output",
+    ):
         yield
+
+
+def _validate_training_contents(run_dir: Path, metadata_subdir: str | None) -> None:
+    metadata = Path(metadata_subdir) if metadata_subdir else None
+    metadata_root = metadata.parts[0] if metadata and not metadata.is_absolute() else None
+    if any(path.name != metadata_root and path.suffix != ".log" for path in run_dir.iterdir()):
+        raise FileExistsError(f"Training directory already contains artifacts: {run_dir}. Choose another destination.")
+
+
+def validate_training_output(config: DictConfig, run_dir: Path) -> bool:
+    """Reject existing artifacts; SB3 never permits reusing a training run."""
+    if run_dir.exists():
+        _validate_training_contents(run_dir, config.hydra.output_subdir)
+    return False
 
 
 def setup_training_directory() -> str:
@@ -43,10 +63,7 @@ def setup_training_directory() -> str:
     """
     hydra_cfg = HydraConfig.get()
     run_dir = Path(hydra_cfg.runtime.output_dir)
-    metadata = Path(hydra_cfg.output_subdir) if hydra_cfg.output_subdir else None
-    metadata_root = metadata.parts[0] if metadata and not metadata.is_absolute() else None
-    if any(path.name != metadata_root and path.suffix != ".log" for path in run_dir.iterdir()):
-        raise FileExistsError(f"Training directory already contains artifacts: {run_dir}. Choose another destination.")
+    _validate_training_contents(run_dir, hydra_cfg.output_subdir)
     with (run_dir / ".agxcave-training").open("x", encoding="utf-8"):
         pass
     return str(run_dir)

@@ -286,18 +286,40 @@ def test_sb3_multirun_keeps_each_job_together(monkeypatch, tmp_path, artifact_ta
     assert not (tmp_path / "outputs").exists()
 
 
-def test_sb3_reusing_destination_does_not_replace_models_or_effective_configs(monkeypatch, tmp_path, artifact_task):
-    cli_args = ["--hydra-override", "hydra.run.dir=selected"]
+@pytest.mark.parametrize("multirun", [False, True])
+def test_sb3_reusing_destination_does_not_replace_models_or_effective_configs(
+    monkeypatch, tmp_path, artifact_task, multirun
+):
+    cli_args = (
+        ["--hydra-multirun", "--hydra-override", "hydra.sweep.dir=selected", "--hydra-override", "agent.seed=1,2"]
+        if multirun
+        else ["--hydra-override", "hydra.run.dir=selected"]
+    )
     run = select_runs(monkeypatch, artifact_task, cli_args)[0]
     model = run / "final_model.zip"
     model.write_bytes(b"previous model")
     saved_agent = (run / "agent.yaml").read_bytes()
+    destination = tmp_path / "selected"
+    before = {
+        path.relative_to(destination): (path.read_bytes(), path.stat().st_mtime_ns)
+        for path in destination.rglob("*")
+        if path.is_file()
+    }
 
-    with pytest.raises(FileExistsError, match="already contains artifacts"):
-        select_runs(monkeypatch, artifact_task, [*cli_args, "--hydra-override", "agent.seed=2"])
+    with pytest.raises(SystemExit, match="already contains artifacts"):
+        select_runs(
+            monkeypatch,
+            artifact_task,
+            [*cli_args, "--hydra-override", "agent.seed=3,4" if multirun else "agent.seed=2"],
+        )
 
     assert model.read_bytes() == b"previous model"
     assert (run / "agent.yaml").read_bytes() == saved_agent
+    assert {
+        path.relative_to(destination): (path.read_bytes(), path.stat().st_mtime_ns)
+        for path in destination.rglob("*")
+        if path.is_file()
+    } == before
 
 
 @pytest.mark.parametrize("resume", [False, True])

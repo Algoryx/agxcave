@@ -145,6 +145,129 @@ def test_yaml_can_override_default_working_directory_behavior(monkeypatch, minim
     assert runs[0][0] == runs[0][1]
 
 
+def snapshot_files(directory):
+    return {
+        path.relative_to(directory): (path.read_bytes(), path.stat().st_mtime_ns)
+        for path in directory.rglob("*")
+        if path.is_file()
+    }
+
+
+@pytest.mark.parametrize("multirun", [False, True])
+@pytest.mark.parametrize("chdir", [False, True])
+@pytest.mark.parametrize("metadata_subdir", [".hydra", "metadata", "null"])
+def test_rejected_run_preserves_existing_metadata_and_training_files(
+    monkeypatch, tmp_path, minimal_recipe, multirun, chdir, metadata_subdir
+):
+    args = ["-m", "seed=1,2", "sweep_dir=selected"] if multirun else ["run_dir=selected"]
+    args += [f"hydra.job.chdir={str(chdir).lower()}", f"hydra.output_subdir={metadata_subdir}"]
+    runs = run_recipe(monkeypatch, minimal_recipe, args)
+    for run, _ in runs:
+        checkpoint = run / "train" / "checkpoints" / "model"
+        checkpoint.parent.mkdir(parents=True)
+        checkpoint.write_bytes(b"existing model")
+    before = snapshot_files(tmp_path / "selected")
+    original_runtime = HydraConfig.instance().cfg
+    original_root = OmegaConf.to_container(ConfigStore.instance().load("hydra/config.yaml").node, resolve=False)
+
+    with pytest.raises(SystemExit, match="already exists"):
+        run_recipe(monkeypatch, minimal_recipe, [*args, "policy.type=diffusion"])
+
+    assert snapshot_files(tmp_path / "selected") == before
+    assert Path.cwd() == tmp_path
+    assert HydraConfig.instance().cfg is original_runtime
+    assert OmegaConf.to_container(ConfigStore.instance().load("hydra/config.yaml").node, resolve=False) == original_root
+
+
+@pytest.mark.parametrize("mode", ["overwrite", "resume"])
+@pytest.mark.parametrize("multirun", [False, True])
+def test_existing_run_is_allowed_for_overwrite_or_resume(monkeypatch, tmp_path, minimal_recipe, mode, multirun):
+    args = ["-m", "seed=1,2", "sweep_dir=selected"] if multirun else ["run_dir=selected"]
+    original_runs = run_recipe(monkeypatch, minimal_recipe, args)
+    for run, _ in original_runs:
+        model = run / "train" / "model"
+        model.parent.mkdir()
+        model.write_bytes(b"existing model")
+    option = "+on_exist=overwrite" if mode == "overwrite" else "+resume_from=checkpoint"
+
+    runs = run_recipe(monkeypatch, minimal_recipe, [*args, "seed=2,3" if multirun else "seed=2", option])
+
+    assert runs == original_runs
+    for index, (run, _) in enumerate(runs):
+        assert (run / "train" / "model").read_bytes() == b"existing model"
+        assert yaml.safe_load((run / ".hydra" / "config.yaml").read_text())["seed"] == 2 + index
+
+
+def test_sweep_collision_is_rejected_before_any_job_or_sweep_metadata_is_written(monkeypatch, tmp_path, minimal_recipe):
+    sweep = tmp_path / "selected"
+    occupied_job = sweep / "1"
+    model = occupied_job / "train" / "model"
+    model.parent.mkdir(parents=True)
+    model.write_bytes(b"existing model")
+    (sweep / "multirun.yaml").write_text("previous sweep", encoding="utf-8")
+    before = snapshot_files(sweep)
+
+    with pytest.raises(SystemExit, match="already exists"):
+        run_recipe(monkeypatch, minimal_recipe, ["-m", "seed=1,2", "sweep_dir=selected"])
+
+    assert snapshot_files(sweep) == before
+    assert not (sweep / "0").exists()
+
+
+def test_sweep_jobs_must_have_distinct_destinations(monkeypatch, tmp_path, minimal_recipe):
+    with pytest.raises(SystemExit, match="unique directory per job"):
+        run_recipe(monkeypatch, minimal_recipe, ["-m", "seed=1,2", "sweep_dir=selected", "hydra.sweep.subdir=same"])
+
+    assert not (tmp_path / "selected").exists()
+
+
+def test_sweep_can_explicitly_overwrite_a_shared_destination(monkeypatch, tmp_path, minimal_recipe):
+    runs = run_recipe(
+        monkeypatch,
+        minimal_recipe,
+        ["-m", "seed=1,2", "sweep_dir=selected", "hydra.sweep.subdir=same", "+on_exist=overwrite"],
+    )
+
+    run = tmp_path / "selected" / "same"
+    assert [path for path, _ in runs] == [run, run]
+    assert yaml.safe_load((run / ".hydra" / "config.yaml").read_text())["seed"] == 2
+
+
+@pytest.mark.parametrize("multirun", [False, True])
+def test_collision_guard_uses_custom_yaml_output_group(monkeypatch, tmp_path, minimal_recipe, multirun):
+    group_dir = minimal_recipe / "hydra" / "output"
+    group_dir.mkdir(parents=True)
+    (group_dir / "selected.yaml").write_text(
+        "# @package hydra\nrun:\n  dir: selected\nsweep:\n  dir: selected\n  subdir: ${hydra.job.num}\n",
+        encoding="utf-8",
+    )
+    file = minimal_recipe / "minimal.yaml"
+    config = yaml.safe_load(file.read_text())
+    config["defaults"] = ["_self_", {"override /hydra/output": "selected"}]
+    file.write_text(yaml.safe_dump(config), encoding="utf-8")
+    args = ["-m", "seed=1,2"] if multirun else []
+    for run, _ in run_recipe(monkeypatch, minimal_recipe, args):
+        (run / "train").mkdir()
+    before = snapshot_files(tmp_path / "selected")
+
+    with pytest.raises(SystemExit, match="already exists"):
+        run_recipe(monkeypatch, minimal_recipe, [*args, "policy.type=diffusion"])
+
+    assert snapshot_files(tmp_path / "selected") == before
+
+
+def test_collision_guard_preserves_user_callbacks(monkeypatch, minimal_recipe):
+    file = minimal_recipe / "minimal.yaml"
+    config = yaml.safe_load(file.read_text())
+    config["hydra"] = {"callbacks": {"user_callback": {"_target_": "hydra.experimental.callback.Callback"}}}
+    file.write_text(yaml.safe_dump(config), encoding="utf-8")
+
+    run = run_recipe(monkeypatch, minimal_recipe, [])[0][0]
+
+    metadata = yaml.safe_load((run / ".hydra" / "hydra.yaml").read_text())
+    assert {"agxcave_output_guard", "user_callback"}.issubset(metadata["hydra"]["callbacks"])
+
+
 @pytest.mark.parametrize("composition_error", [False, True])
 def test_lerobot_defaults_restore_hydra_root_config(monkeypatch, minimal_recipe, composition_error):
     store = ConfigStore.instance()
