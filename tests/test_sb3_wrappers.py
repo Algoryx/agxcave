@@ -265,6 +265,23 @@ def test_realtime_wrapper_sleeps_until_wall_clock_matches_simulation_time(wrappe
     assert sleeps == pytest.approx([0.055])
 
 
+@pytest.mark.parametrize(("factor", "expected_sleep"), [(0.5, 0.13), (2.0, 0.0175)])
+def test_realtime_wrapper_scales_simulation_time(wrappers_module, monkeypatch, factor, expected_sleep):
+    wrappers = wrappers_module.module
+    sleeps = install_clock(monkeypatch, wrappers, [99.0, 100.0, 100.0, 100.02, 100.2])
+    env = wrappers.RealtimeWrapper(DummyEnv(wrappers_module.sim), real_time_factor=factor)
+    env.reset()
+    env.step(0)
+    env.step(0)
+    assert sleeps == pytest.approx([expected_sleep])
+
+
+@pytest.mark.parametrize("factor", [0, -1, float("nan"), float("inf")])
+def test_realtime_wrapper_rejects_invalid_factor(wrappers_module, factor):
+    with pytest.raises(ValueError, match="real_time_factor"):
+        wrappers_module.module.RealtimeWrapper(DummyEnv(wrappers_module.sim), real_time_factor=factor)
+
+
 def test_realtime_wrapper_resets_reference_when_simulation_does_not_advance(wrappers_module, monkeypatch):
     wrappers = wrappers_module.module
     sleeps = install_clock(monkeypatch, wrappers, [10.0, 20.0, 20.0, 50.0, 50.0, 50.02, 50.1])

@@ -7,6 +7,7 @@
 
 import time
 import logging
+import math
 from typing import Optional, Any, Dict, cast
 import numpy as np
 import torch
@@ -498,8 +499,11 @@ class JoystickPlayControlWrapper(gym.Wrapper):
 class RealtimeWrapper(gym.Wrapper):
     """Synchronize environment stepping to AGX simulation time."""
 
-    def __init__(self, env: gym.Env):
+    def __init__(self, env: gym.Env, *, real_time_factor: float = 1.0):
+        if not math.isfinite(real_time_factor) or real_time_factor <= 0:
+            raise ValueError("real_time_factor must be finite and greater than zero")
         super().__init__(env)
+        self.real_time_factor = real_time_factor
         self._first_step = True
         self._init_wall_clock_time = time.monotonic()
         self._init_simulation_time: float = simulation().getTimeStamp()
@@ -538,8 +542,10 @@ class RealtimeWrapper(gym.Wrapper):
 
         # Let wall clock time track simulation time in an absolute way. This can lead to jittery stepping
         # with long sleeps on some timesteps and no sleep on others, but avoids accumulating drift.
-        target = self._init_wall_clock_time + (sim_time_before_step - self._init_simulation_time)
-        _ = self._wait_until(target, self._dt / 4)
+        target = (
+            self._init_wall_clock_time + (sim_time_before_step - self._init_simulation_time) / self.real_time_factor
+        )
+        _ = self._wait_until(target, self._dt / self.real_time_factor / 4)
 
         result = super().step(action)
 
@@ -557,10 +563,10 @@ class RealtimeWrapper(gym.Wrapper):
         return r
 
 
-def optional_realtime_wrapper(env: gym.Env, *, real_time: bool = True) -> gym.Env:
+def optional_realtime_wrapper(env: gym.Env, *, real_time: bool = True, real_time_factor: float = 1.0) -> gym.Env:
     """Optionally synchronize environment stepping to AGX simulation time."""
     if real_time:
-        env = RealtimeWrapper(env)
+        env = RealtimeWrapper(env, real_time_factor=real_time_factor)
     return env
 
 

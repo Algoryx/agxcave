@@ -335,7 +335,7 @@ def _run_play(env_cfg, agent_cfg, args_cli):
             assert isinstance(command_cfg, JoystickCommandControlCfg)
             wrapped_env = JoystickPlayControlWrapper(wrapped_env, command_cfg)
     real_time = realtime_from_args(args_cli)
-    wrapped_env = optional_realtime_wrapper(wrapped_env, real_time=real_time)
+    wrapped_env = optional_realtime_wrapper(wrapped_env, real_time=bool(real_time), real_time_factor=real_time or 1.0)
     env = DummyVecEnv([lambda: wrapped_env])
 
     if use_normalize:

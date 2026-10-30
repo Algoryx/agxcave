@@ -40,7 +40,7 @@ headless = getattr(args, "headless", False)
 if not headless:
     env = KeyBoardListenerWrapper(env)
 real_time = realtime_from_args(args)
-env = optional_realtime_wrapper(env, real_time=real_time)
+env = optional_realtime_wrapper(env, real_time=bool(real_time), real_time_factor=real_time or 1.0)
 
 for ep in range(args.num_episodes):
     obs, info = env.reset()

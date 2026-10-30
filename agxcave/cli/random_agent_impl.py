@@ -25,7 +25,7 @@ def main(args_namespace: argparse.Namespace):
     if not headless:
         env = KeyBoardListenerWrapper(env)
     real_time = realtime_from_args(args_namespace)
-    env = optional_realtime_wrapper(env, real_time=real_time)
+    env = optional_realtime_wrapper(env, real_time=bool(real_time), real_time_factor=real_time or 1.0)
 
     exit_early = False
 

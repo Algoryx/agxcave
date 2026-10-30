@@ -24,6 +24,8 @@ from agxcave.agxrl.lerobot.dataset_utils import (
 )
 from agxcave.agxrl.lerobot.environment import create_env
 from agxcave.agxrl.lerobot.policy_control_utils import build_policy_action_fn
+from agxcave.agxrl.sb3.wrappers import optional_realtime_wrapper
+from agxcave.cli.argparse_helper import add_realtime_arg
 
 logger = logging.getLogger(__name__)
 
@@ -73,6 +75,7 @@ def build_parser() -> argparse.ArgumentParser:
         help="Number of parallel environments to use. Human control supports only one environment.",
     )
     p.add_argument("--fps", type=int, default=60, help="Frame rate stored in the LeRobot dataset metadata.")
+    add_realtime_arg(p, default=0.0)
     p.add_argument(
         "--use-videos",
         action="store_true",
@@ -340,7 +343,11 @@ def make_env_and_dataset(
         on_exist=on_exist,
     )
 
-    return env, dataset, features
+    return (
+        optional_realtime_wrapper(env, real_time=bool(args.realtime), real_time_factor=args.realtime or 1.0),
+        dataset,
+        features,
+    )
 
 
 def main() -> None:

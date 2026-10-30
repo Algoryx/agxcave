@@ -83,6 +83,9 @@ Options:
   only with `--control random` or `--control policy`; human control uses one
   environment.
 - `--fps`: frame rate saved in the dataset metadata (default: `60`).
+- `--realtime`: target simulation speed relative to wall-clock time. The default
+  `0` disables pacing; use `1` for real time or `0.5` for half speed. Collection
+  can run slower if simulation or recording is costly; this does not change `--fps`.
 - `--use-videos`: store image observations as MP4 videos rather than image
   data in Parquet files.
 - `--on-exist`: choose `append` to add more episodes to an existing dataset,
