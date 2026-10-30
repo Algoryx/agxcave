@@ -2,7 +2,8 @@ import logging
 import gymnasium as gym
 import argparse
 from agxcave.agxenvs.sim.simulation_context import ExitException
-from agxcave.agxrl.sb3.wrappers import EpisodeStatsWrapper, KeyBoardListenerWrapper, optional_realtime_wrapper
+from agxcave.agxenvs.realtime_wrapper import optional_realtime_wrapper
+from agxcave.agxrl.sb3.wrappers import EpisodeStatsWrapper, KeyBoardListenerWrapper
 import agxcave.agxtasks  # noqa: F401 - register tasks
 from agxcave.agxenvs.utils.parse_cfg import parse_env_cfg
 from .argparse_helper import build_agx_args, realtime_from_args

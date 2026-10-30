@@ -239,7 +239,15 @@ def wrappers_module(monkeypatch):
     monkeypatch.setitem(sys.modules, module_name, module)
     spec.loader.exec_module(module)
 
-    return types.SimpleNamespace(module=module, sim=sim, app=app, binds=binds, joystick=FakeJoystick, events=events)
+    realtime_path = Path(__file__).resolve().parents[1] / "agxcave" / "agxenvs" / "realtime_wrapper.py"
+    realtime_spec = importlib.util.spec_from_file_location("_agxcave_test_realtime", realtime_path)
+    assert realtime_spec is not None and realtime_spec.loader is not None
+    realtime_module = importlib.util.module_from_spec(realtime_spec)
+    realtime_spec.loader.exec_module(realtime_module)
+
+    return types.SimpleNamespace(
+        module=module, realtime=realtime_module, sim=sim, app=app, binds=binds, joystick=FakeJoystick, events=events
+    )
 
 
 def install_clock(monkeypatch, wrappers, monotonic_values):
@@ -254,7 +262,7 @@ def install_clock(monkeypatch, wrappers, monotonic_values):
 
 
 def test_realtime_wrapper_sleeps_until_wall_clock_matches_simulation_time(wrappers_module, monkeypatch):
-    wrappers = wrappers_module.module
+    wrappers = wrappers_module.realtime
     sleeps = install_clock(monkeypatch, wrappers, [99.0, 100.0, 100.0, 100.02, 100.1])
 
     env = wrappers.RealtimeWrapper(DummyEnv(wrappers_module.sim))
@@ -267,7 +275,7 @@ def test_realtime_wrapper_sleeps_until_wall_clock_matches_simulation_time(wrappe
 
 @pytest.mark.parametrize(("factor", "expected_sleep"), [(0.5, 0.13), (2.0, 0.0175)])
 def test_realtime_wrapper_scales_simulation_time(wrappers_module, monkeypatch, factor, expected_sleep):
-    wrappers = wrappers_module.module
+    wrappers = wrappers_module.realtime
     sleeps = install_clock(monkeypatch, wrappers, [99.0, 100.0, 100.0, 100.02, 100.2])
     env = wrappers.RealtimeWrapper(DummyEnv(wrappers_module.sim), real_time_factor=factor)
     env.reset()
@@ -279,11 +287,11 @@ def test_realtime_wrapper_scales_simulation_time(wrappers_module, monkeypatch, f
 @pytest.mark.parametrize("factor", [0, -1, float("nan"), float("inf")])
 def test_realtime_wrapper_rejects_invalid_factor(wrappers_module, factor):
     with pytest.raises(ValueError, match="real_time_factor"):
-        wrappers_module.module.RealtimeWrapper(DummyEnv(wrappers_module.sim), real_time_factor=factor)
+        wrappers_module.realtime.RealtimeWrapper(DummyEnv(wrappers_module.sim), real_time_factor=factor)
 
 
 def test_realtime_wrapper_resets_reference_when_simulation_does_not_advance(wrappers_module, monkeypatch):
-    wrappers = wrappers_module.module
+    wrappers = wrappers_module.realtime
     sleeps = install_clock(monkeypatch, wrappers, [10.0, 20.0, 20.0, 50.0, 50.0, 50.02, 50.1])
 
     base_env = DummyEnv(wrappers_module.sim, advances=False)
@@ -337,7 +345,7 @@ def test_keyboard_listener_wrapper_can_pause_before_the_first_step(wrappers_modu
 
 
 def test_optional_realtime_wrapper_uses_realtime_by_default(wrappers_module, monkeypatch):
-    wrappers = wrappers_module.module
+    wrappers = wrappers_module.realtime
     install_clock(monkeypatch, wrappers, [1.0])
 
     base_env = DummyEnv(wrappers_module.sim)
@@ -348,7 +356,7 @@ def test_optional_realtime_wrapper_uses_realtime_by_default(wrappers_module, mon
 
 
 def test_optional_realtime_wrapper_can_disable_realtime(wrappers_module, monkeypatch):
-    wrappers = wrappers_module.module
+    wrappers = wrappers_module.realtime
 
     def fail_monotonic():
         raise AssertionError("RealtimeWrapper should not be created when real_time is disabled")

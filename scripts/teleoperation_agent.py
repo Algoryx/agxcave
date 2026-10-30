@@ -7,7 +7,7 @@ import os
 import gymnasium as gym
 import agxcave.agxtasks  # noqa: F401
 from agxcave.agxenvs.utils.parse_cfg import parse_env_cfg
-from agxcave.agxrl.sb3.wrappers import optional_realtime_wrapper
+from agxcave.agxenvs.realtime_wrapper import optional_realtime_wrapper
 from agxcave.cli.argparse_helper import add_realtime_arg, realtime_from_args
 
 

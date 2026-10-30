@@ -14,6 +14,7 @@ from stable_baselines3 import PPO
 from stable_baselines3.common.vec_env import DummyVecEnv, VecEnvWrapper, VecNormalize
 
 import agxcave.agxtasks  # noqa: F401 - task registration
+from agxcave.agxenvs.realtime_wrapper import optional_realtime_wrapper
 from agxcave.agxenvs.sim.simulation_context import ExitException
 from agxcave.agxenvs.ui.command_control_cfg import JoystickCommandControlCfg, KeyboardCommandControlCfg
 from agxcave.agxenvs.ui.viewer import Viewer
@@ -27,7 +28,6 @@ from agxcave.agxrl.sb3.wrappers import (
     JoystickPlayControlWrapper,
     KeyboardCommandControlWrapper,
     KeyBoardListenerWrapper,
-    optional_realtime_wrapper,
 )
 
 from ..argparse_helper import build_agx_args, realtime_from_args

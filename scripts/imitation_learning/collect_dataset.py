@@ -24,7 +24,7 @@ from agxcave.agxrl.lerobot.dataset_utils import (
 )
 from agxcave.agxrl.lerobot.environment import create_env
 from agxcave.agxrl.lerobot.policy_control_utils import build_policy_action_fn
-from agxcave.agxrl.sb3.wrappers import optional_realtime_wrapper
+from agxcave.agxenvs.realtime_wrapper import optional_realtime_wrapper
 from agxcave.cli.argparse_helper import add_realtime_arg
 
 logger = logging.getLogger(__name__)
