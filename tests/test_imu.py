@@ -92,7 +92,12 @@ def test_imu_adjustment_and_relative_orientation(imu_setup, simulation):
 
 @pytest.mark.parametrize(
     ("adjustment", "expected_rpy"),
-    [((0.2, 0, 0), (0, 0, 0.2)), ((0, 0.1, 0), (0, 0.1, 0)), ((0, 0, -0.3), (-0.3, 0, 0))],
+    [
+        ((0.2, 0, 0), (0, 0, 0.2)),
+        ((0, 0.1, 0), (0, 0.1, 0)),
+        ((0, 0, -0.3), (-0.3, 0, 0)),
+        ((0, 2.0, 0), (0, 2.0, 0)),
+    ],
 )
 def test_imu_adjustment_axes(imu_setup, adjustment, expected_rpy):
     imu = IdealIMU(IdealIMUCfg(attachment_frame_name="imu_frame", euler_angle_adjustment=adjustment))

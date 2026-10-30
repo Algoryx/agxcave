@@ -30,10 +30,7 @@ class IdealIMU(Sensor):
         if frame is None:
             raise RuntimeError(f"ObserverFrame {self.cfg.attachment_frame_name!r} not found in simulation.")
         self.attachment_frame: agx.ObserverFrame = frame
-        adjustment = agx.EulerAngles(*self.cfg.euler_angle_adjustment, agx.EulerConvention.ZYXr)
-        quat = agx.Quat()
-        adjustment.get(quat)
-        self.euler_angle_adjustment = agx.EulerAngles(quat, agx.EulerConvention.ZYXr)
+        self.euler_angle_adjustment = agx.Vec3(*self.cfg.euler_angle_adjustment)
 
     def _update_buffers_impl(self) -> None:
         self._position = self.attachment_frame.getPosition()
@@ -86,7 +83,7 @@ class IdealIMU(Sensor):
     def ypr(self) -> tuple[float, float, float]:
         quaternion = self._rotation if self._cached() else self.attachment_frame.getRotation()
         # adjust the yaw, pitch and roll if necessary
-        angle = agx.EulerAngles(quaternion, agx.EulerConvention.ZYXr).asVec3() + self.euler_angle_adjustment.asVec3()
+        angle = agx.EulerAngles(quaternion, agx.EulerConvention.ZYXr).asVec3() + self.euler_angle_adjustment
         ypr = agx.EulerAngles(angle, agx.EulerConvention.XYZs)
         return ypr.x(), ypr.y(), ypr.z()
 
@@ -94,7 +91,7 @@ class IdealIMU(Sensor):
     def rpy(self) -> tuple[float, float, float]:
         quaternion = self._rotation if self._cached() else self.attachment_frame.getRotation()
         # adjust the yaw, pitch and roll if necessary
-        adjustment = self.euler_angle_adjustment.asVec3()
+        adjustment = self.euler_angle_adjustment
         angle = agx.EulerAngles(quaternion, agx.EulerConvention.XYZs).asVec3() + agx.Vec3(
             adjustment.z(), adjustment.y(), adjustment.x()
         )
