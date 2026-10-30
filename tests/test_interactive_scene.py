@@ -191,6 +191,7 @@ def test_interactive_scene_builds_target_frame_before_sensors(sim_ctx, monkeypat
         def _initialize_impl(self):
             assert scene.target_frame is not None
             assert "box" in scene.rigid_bodies
+            assert "contact" in scene.contact_materials
             calls.append("sensor")
 
         def _update_buffers_impl(self):
@@ -209,6 +210,7 @@ def test_interactive_scene_builds_target_frame_before_sensors(sim_ctx, monkeypat
     class SceneCfg(InteractiveSceneCfg):
         viewer: ViewerCfg | None = ViewerCfg(class_type=RecordingViewer)
         scene_decorator: SceneDecoratorCfg = SceneDecoratorCfg(class_type=RecordingDecorator)
+        # Sensors must follow contact-material construction regardless of field order.
         scanner: SensorCfg = SensorCfg(class_type=RecordingSensor)
         contact: ContactMaterialCfg = ContactMaterialCfg(
             class_type=RecordingContact,
@@ -226,7 +228,7 @@ def test_interactive_scene_builds_target_frame_before_sensors(sim_ctx, monkeypat
         cfg.viewer = None
     scene.__init__(cfg, sim_ctx)
     try:
-        expected = ["decorator", "target_frame", "entities", "sensor", "contact_materials"]
+        expected = ["decorator", "target_frame", "entities", "contact_materials", "sensor"]
         if render_interval > 0 and viewer_enabled:
             expected.append("viewer")
             assert isinstance(scene.viewer, RecordingViewer)

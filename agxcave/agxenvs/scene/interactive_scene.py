@@ -36,6 +36,7 @@ logger = logging.getLogger(__name__)
 
 class _BuildPhase(Enum):
     CREATE = auto()
+    CONFIGURE = auto()
     ATTACH = auto()
 
 
@@ -149,7 +150,7 @@ class InteractiveScene:
                 continue
             phases[self._build_phase(cfg)].append((name, cfg))
 
-        # Attach materials and sensors after their referenced objects exist.
+        # Configure contact materials before attaching sensors that may depend on them.
         for entries in phases.values():
             for name, cfg in entries:
                 self._add_entity(cfg, name)
@@ -165,12 +166,12 @@ class InteractiveScene:
 
     @singledispatchmethod
     def _build_phase(self, cfg: object) -> _BuildPhase:
-        """Build terrain, assets, and gravity before contact materials and sensors."""
+        """Create entities, configure contact materials, then attach sensors."""
         return _BuildPhase.CREATE
 
     @_build_phase.register
     def _contact_material_build_phase(self, cfg: ContactMaterialCfg) -> _BuildPhase:
-        return _BuildPhase.ATTACH
+        return _BuildPhase.CONFIGURE
 
     @_build_phase.register
     def _sensor_build_phase(self, cfg: SensorCfg) -> _BuildPhase:
