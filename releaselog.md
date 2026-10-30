@@ -1,15 +1,9 @@
 # Releases
 0.1.27-SNAPSHOT:
-  - Rename `InteractiveScene.update()` to `update_overlay()` to clarify that it updates display content. Complete scene method and property type annotations.
-  - Audit scene access across the package, scripts, tests, and tutorials. Use typed registries for known asset categories and declare optional `target_position` on the base scene config, removing two scene-related Pyright ignores.
-  - Keep task helper values out of scene entity registration: move trenching controller initialization outside the scene class and WARA resource paths into module constants. Fix forwarder log-pile config imports after the contact-material refactor.
-  - Declare WARA policy observations directly on the policy environment config, preserving inherited action initialization and correcting its observation type.
-  - Move viewer creation and cleanup into the scene, after other scene entities are built. Construct through `ViewerCfg.class_type` only when the simulation render interval is positive; `scene.viewer` exposes the optional camera controller and `env.viewer` forwards to it.
-  - Validate scene configs before constructing entities, rejecting missing required entries and nested settings while allowing `None` to disable optional entities.
-  - Dispatch scene construction and asset indexing by type with private `singledispatchmethod` handlers. Use `CREATE`, `CONFIGURE`, and `ATTACH` phases to construct contact materials before sensors, preserve configuration order within each, and construct the viewer last without retaining sensor or contact-material config staging dictionaries.
-  - Honor `SceneDecoratorCfg.class_type` when building scenes, allowing custom scene decorators through configuration.
-  - Add typed scene registries for articulations, rigid bodies, rigid-body collections, and mesh objects; remove 46 asset casts from production callers (24 Articulation, 9 MeshObject, 7 RigidBody, 6 KomatsuExcavator) while retaining shared asset lifecycle ordering. Including scripts and tests, remove 57 casts compared with main.
-    - Breaking change: Scene asset, sensor, and contact-material registries are now read-only mappings. Terrain and target frame expose getter properties; contact-material config staging is private. Register entities through scene configuration, and use `get_or_create_target_frame()` for runtime target creation.
+  - Add typed scene asset registries and optional target positioning.
+  - Breaking change: Scene registries are read-only; terrain and target frame use getter properties. Register entities through scene configs.
+  - Breaking change: Rename `InteractiveScene.update()` to `update_overlay()`.
+  - Improve scene configuration errors and support custom scene decorators. Scenes now manage viewer creation and cleanup.
 
 0.1.26 (2026-10-30):
   - Avoid constructing terrain visuals when AGX has no render context, preventing a bus error during headless resets.
