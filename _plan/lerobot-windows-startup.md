@@ -11,7 +11,7 @@ paths MR and the six unrelated Windows pytest failures separate.
 
 1. Load the existing LeRobot dataset metadata dependency before the training
    configuration and processor dependencies. Preserve this order with a brief
-   explanation and an import-sort boundary.
+   inline explanation, as the first LeRobot import after Hydra and Torch.
 2. Guard the wrapper's top-level import order with a fast AST-based test. Check
    that dataset metadata is imported before the training config and training
    script without importing LeRobot or launching a subprocess. First verify
@@ -22,6 +22,12 @@ paths MR and the six unrelated Windows pytest failures separate.
 
 ## Verification
 
+- Latest layout review: moved dataset metadata to the first LeRobot import,
+  after Hydra and Torch, removed the isort boundary and extra blank lines, and
+  kept a short inline ordering comment. The unchanged fast regression passed
+  in 0.22 seconds. Also ran the real ACT wrapper configuration-display command
+  with the new order: exit zero and empty stderr. Scoped Ruff lint/format and
+  whitespace checks pass. Logs: local_only/startup-first-lerobot-import-*.txt.
 - Final review follow-up: replaced the subprocess smoke test with the static
   import-order regression approved by the reviewer. Wrote the fast test, restored
   the original pre-fix import order, and observed the expected assertion failure
@@ -83,6 +89,9 @@ paths MR and the six unrelated Windows pytest failures separate.
 
 ## Decisions
 
+- Place metadata immediately before the other LeRobot imports. The project's
+  Ruff configuration does not enable import sorting, and the fast regression
+  guards the required order, so an isort split directive is unnecessary.
 - Final review decision: replace the native startup subprocess with a fast
   top-level import-order guard, after proving that it fails before the fix and
   passes afterward. This supersedes the intermediate reduction to one ACT

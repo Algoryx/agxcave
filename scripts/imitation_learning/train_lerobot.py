@@ -5,13 +5,10 @@ from dataclasses import fields
 from pathlib import Path
 from typing import Any, cast
 
-# Import before lerobot.configs.train and lerobot.scripts.lerobot_train on Windows.
-from lerobot.datasets.lerobot_dataset import LeRobotDatasetMetadata
-
-# isort: split
 import hydra
 import torch
 from hydra.core.hydra_config import HydraConfig
+from lerobot.datasets.lerobot_dataset import LeRobotDatasetMetadata  # Before lerobot.configs.train on Windows.
 from lerobot.configs import PreTrainedConfig
 from lerobot.configs.default import DatasetConfig, EvalConfig, PeftConfig, WandBConfig
 from lerobot.configs.train import TrainPipelineConfig
