@@ -140,7 +140,11 @@ class InteractiveScene:
         self._create_target_frame_if_configured()
 
         # Configuration order is preserved within each construction phase.
-        phases: dict[_BuildPhase, list[tuple[str, object]]] = {phase: [] for phase in _BuildPhase}
+        phases: dict[_BuildPhase, list[tuple[str, object]]] = {
+            _BuildPhase.CREATE: [],
+            _BuildPhase.CONFIGURE: [],
+            _BuildPhase.ATTACH: [],
+        }
         for config_field in fields(self.cfg):
             name = config_field.name
             if name in self._NON_ENTITY_CFG_FIELDS:
