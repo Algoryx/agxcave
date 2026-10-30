@@ -36,6 +36,7 @@
     - Direct IK method construction now requires an explicit `objective`. Built-in actions supply it automatically.
     - Replace `PositionDifferentialIKMethod` and `VelocityDifferentialIKMethod` with `DifferentialIKMethod`, and their configuration classes with `DifferentialIKMethodCfg`.
   - Update the forwarder model to expose boom and stick hinges for task-space kinematics, couple the grapple jaws, and increase friction in the passive grapple hinges.
+  - Suppress known spurious NumPy 2.2.6/Accelerate matrix-multiplication warnings in macOS pytest runs.
 
 0.1.25 (2026-10-09):
   - Add Locomotion task for Unitree H1, including pretrained policy for play.
