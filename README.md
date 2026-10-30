@@ -34,6 +34,9 @@ uv sync --extra learn
 uv run pytest
 ```
 
+For optional parallel execution with pytest-xdist, see the
+[parallel test instructions](docs/developer_guidelines.md#parallel-tests-optional).
+
 ## Resources
 
 - [Getting started](docs/getting_started.md)

@@ -27,6 +27,18 @@ ruff check
 ruff format
 ```
 
+### Parallel tests (optional)
+
+Run tests in parallel with pytest-xdist (included in the development dependencies):
+
+```bash
+uv run pytest -n 5 --dist=loadscope
+```
+
+`-n 5` uses five worker processes; adjust this for your machine's CPU and memory.
+`--dist=loadscope` groups test functions by module and test methods by class.
+Omit `uv run` in an activated venv. Without `-n`, tests run serially.
+
 ### pyright
 ```bash
 # You must run `uv sync --extra learn` to get the correct project-wide count

@@ -66,6 +66,10 @@ pip install -e . --extra learn --group dev
 
 ---
 
+The uv setup above also installs the default `dev` dependency group, including
+pytest and pytest-xdist. See the [developer guidelines](developer_guidelines.md#parallel-tests-optional)
+for serial and optional parallel test commands.
+
 ## Using AGXCave from another repository
 Add a Git depencency in your `pyproject.toml` (change 0.1.7 to your preferred version or main):
 ```toml
