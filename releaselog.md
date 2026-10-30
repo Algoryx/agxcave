@@ -1,6 +1,6 @@
 # Releases
 0.1.26-SNAPSHOT:
-  - Avoid constructing terrain visuals when rendering is disabled, preventing an AGX bus error during headless resets.
+  - Avoid constructing terrain visuals when AGX has no render context, preventing a bus error during headless resets.
   - Construct contact materials through `ContactMaterialCfg.class_type(cfg, scene)`; constructors now resolve materials and apply friction models and parameters after scene assets and terrain are available, using the scene's simulation.
     - Expose the initialized AGX handle through the read-only `contact_material` property (previously `cm`). Keep construction dependencies local and parameter application private; `update_parameters()` preserves unspecified AGX values and records settings after successful application.
   - Preserve sensor sampling schedules after delayed buffer refreshes by retaining elapsed-time remainders and skipping missed periods.
