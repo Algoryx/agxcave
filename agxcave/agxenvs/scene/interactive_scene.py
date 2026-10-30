@@ -213,6 +213,8 @@ class InteractiveScene:
 
     @_add_entity.register
     def _add_terrain(self, cfg: TerrainBaseCfg, name: str) -> None:
+        if self._terrain is not None:
+            raise ValueError(f"Cannot add terrain {name!r}: the scene already has a terrain.")
         self._terrain = cfg.class_type(cfg)
 
     @_add_entity.register
