@@ -8,6 +8,7 @@ from typing import Any, cast
 import hydra
 import torch
 from hydra.core.hydra_config import HydraConfig
+from hydra.utils import to_absolute_path
 
 # Must precede lerobot.configs.train to prevent a PyArrow startup crash on Windows.
 from lerobot.datasets.lerobot_dataset import LeRobotDatasetMetadata
@@ -23,9 +24,21 @@ from lerobot.utils.feature_utils import dataset_to_policy_features
 from lerobot.utils.sample_weighting import SampleWeightingConfig
 from omegaconf import OmegaConf
 
+from agxcave.agxrl.lerobot.run_utils import training_hydra_output
+
 logger = logging.getLogger(__name__)
 
-WRAPPER_CONFIG_KEYS = {"run_dir", "on_exist", "device", "log_level", "dataset_root", "dataset_id", "resume_from"}
+WRAPPER_CONFIG_KEYS = {
+    "run_dir",
+    "sweep_dir",
+    "task",
+    "on_exist",
+    "device",
+    "log_level",
+    "dataset_root",
+    "dataset_id",
+    "resume_from",
+}
 
 
 def _as_kwargs(value: object, name: str) -> dict[str, Any]:
@@ -42,10 +55,7 @@ def resolve_lerobot_output_dir(cfg) -> Path | None:
         hydra_output_dir = Path(HydraConfig.get().runtime.output_dir)
     except ValueError:
         return None
-    if hydra_output_dir.name.endswith("hydra"):
-        return hydra_output_dir.parent / "train"
-    else:
-        return hydra_output_dir / "train"
+    return hydra_output_dir / "train"
 
 
 def flatten_to_cli_args(data: dict, prefix: str = "") -> list[str]:
@@ -179,11 +189,11 @@ def make_lerobot_policy_config(cfg, input_features, output_features, device) -> 
     )
 
 
-def make_lerobot_train_pipeline_config(cfg, resume=False) -> tuple[TrainPipelineConfig, Path]:
+def make_lerobot_train_pipeline_config(cfg, resume: bool = False) -> tuple[TrainPipelineConfig, Path]:
     device = torch.device(cfg.device) if cfg.device else torch.device("cuda" if torch.cuda.is_available() else "cpu")
 
     # Resolve dataset path like from the collection: <dataset_root><repo_id>
-    ds_root = Path(cfg.dataset_root) / cfg.dataset_id
+    ds_root = Path(to_absolute_path(str(cfg.dataset_root))) / cfg.dataset_id
 
     metadata = LeRobotDatasetMetadata(repo_id=cfg.dataset_id, root=str(ds_root))
     features = dataset_to_policy_features(metadata.features)
@@ -204,9 +214,7 @@ def make_lerobot_train_pipeline_config(cfg, resume=False) -> tuple[TrainPipeline
 
     output_dir = resolve_lerobot_output_dir(cfg)
     if output_dir is None:
-        raise ValueError(
-            "Could not resolve output directory. Make sure 'run_dir' and/or 'sweep_dir' is set in Hydra config."
-        )
+        raise ValueError("Could not resolve output directory. Launch training through the LeRobot Hydra entry point.")
     on_exist = cfg.get("on_exist", "error")
     exists = output_dir.exists()
     if exists and not resume:
@@ -243,10 +251,13 @@ def make_lerobot_train_pipeline_config(cfg, resume=False) -> tuple[TrainPipeline
     }
 
     train_pipeline_config_names = {field.name for field in fields(TrainPipelineConfig) if field.init}
-    cfg_data = _as_kwargs(OmegaConf.to_container(cfg, resolve=True), "Training configuration")
     excluded_keys = WRAPPER_CONFIG_KEYS | set(explicit_kwargs)
+    # Resolve only forwarded fields. Unused default run/sweep paths can require
+    # dataset task metadata that an explicit output directory does not need.
     train_pipeline_kwargs = {
-        key: value for key, value in cfg_data.items() if key in train_pipeline_config_names and key not in excluded_keys
+        key: OmegaConf.to_container(cfg[key], resolve=True) if OmegaConf.is_config(cfg[key]) else cfg[key]
+        for key in train_pipeline_config_names
+        if key in cfg and key not in excluded_keys
     }
 
     kwargs = {**train_pipeline_kwargs, **explicit_kwargs}
@@ -254,6 +265,7 @@ def make_lerobot_train_pipeline_config(cfg, resume=False) -> tuple[TrainPipeline
     return TrainPipelineConfig(**kwargs), output_dir
 
 
+@training_hydra_output()
 @hydra.main(version_base=None, config_path="../../training_configs/lerobot")
 def main(cfg) -> None:
     logging.basicConfig(
@@ -264,12 +276,17 @@ def main(cfg) -> None:
 
     resume = cfg.get("resume_from")
 
-    train_pipeline_config, output_directory = make_lerobot_train_pipeline_config(cfg, resume)
+    train_pipeline_config, output_directory = make_lerobot_train_pipeline_config(cfg, bool(resume))
 
-    if resume:
-        sys.argv.append(f"--config_path={cfg.resume_from}")
-
-    train(train_pipeline_config)
+    original_argv = sys.argv.copy()
+    try:
+        if resume:
+            resume_path = Path(to_absolute_path(str(cfg.resume_from)))
+            resume_source = str(resume_path) if resume_path.exists() else str(cfg.resume_from)
+            sys.argv.extend([f"--config_path={resume_source}", f"--output_dir={output_directory}"])
+        train(train_pipeline_config)
+    finally:
+        sys.argv = original_argv
     logger.info("Training complete; model saved to %s", output_directory)
 
 

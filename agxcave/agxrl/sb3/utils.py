@@ -7,25 +7,66 @@
 
 import os
 import re
-from datetime import datetime
+from collections.abc import Iterator
+from contextlib import contextmanager
+from pathlib import Path
+
+from hydra.core.hydra_config import HydraConfig
+from omegaconf import DictConfig
+
+from agxcave.agxrl.hydra_utils import training_output_defaults
+from agxcave.agxrl.training_paths import task_output_path
 
 _CHECKPOINT_MODEL_PATTERN = re.compile(r"^model_checkpoint_(?P<steps>\d+)_steps\.zip$")
 
 
-def setup_logging_directory(experiment_name: str) -> str:
-    """Setup logging directory with timestamp.
+@contextmanager
+def training_hydra_output(task_name: str) -> Iterator[None]:
+    """Use SB3 output defaults only while composing/running a training command.
 
-    Args:
-        experiment_name: Name of the experiment
-
-    Returns:
-        Path to the created logging directory
+    Set Hydra's default output choice rather than adding a CLI override: both
+    YAML defaults-list selections and CLI selections must take precedence.
+    Restore the original Hydra config so other commands keep their defaults.
     """
-    log_root = os.path.join("logs", "sb3", experiment_name)
-    timestamp = datetime.now().strftime("%Y-%m-%d_%H-%M-%S")
-    log_dir = os.path.join(log_root, timestamp)
-    os.makedirs(log_dir, exist_ok=True)
-    return log_dir
+    root = "${hydra.runtime.cwd}/agxcave_outputs/sb3/" + task_output_path(task_name) + "/${agent.experiment_name}"
+    run_id = "${now:%Y-%m-%d_%H-%M-%S_%f}"
+    with training_output_defaults(
+        "agxcave_sb3",
+        f"{root}/{run_id}",
+        f"{root}/sweeps/{run_id}",
+        output_validator="agxcave.agxrl.sb3.utils.validate_training_output",
+    ):
+        yield
+
+
+def _validate_training_contents(run_dir: Path, metadata_subdir: str | None) -> None:
+    metadata = Path(metadata_subdir) if metadata_subdir else None
+    metadata_root = metadata.parts[0] if metadata and not metadata.is_absolute() else None
+    if any(path.name != metadata_root and path.suffix != ".log" for path in run_dir.iterdir()):
+        raise FileExistsError(f"Training directory already contains artifacts: {run_dir}. Choose another destination.")
+
+
+def validate_training_output(config: DictConfig, run_dir: Path) -> bool:
+    """Reject existing artifacts; SB3 never permits reusing a training run."""
+    if run_dir.exists():
+        _validate_training_contents(run_dir, config.hydra.output_subdir)
+    return False
+
+
+def setup_training_directory() -> str:
+    """Use Hydra's absolute run directory and refuse to mix training runs.
+
+    Hydra has already created its metadata and job log when training starts.
+    Other existing contents indicate a previous run, whose models and effective
+    configuration must not be replaced. The exclusive marker also prevents
+    simultaneous trainers from writing to the same destination.
+    """
+    hydra_cfg = HydraConfig.get()
+    run_dir = Path(hydra_cfg.runtime.output_dir)
+    _validate_training_contents(run_dir, hydra_cfg.output_subdir)
+    with (run_dir / ".agxcave-training").open("x", encoding="utf-8"):
+        pass
+    return str(run_dir)
 
 
 def expected_vec_normalize_path(model_path: str) -> str:

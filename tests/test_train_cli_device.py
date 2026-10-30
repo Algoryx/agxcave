@@ -30,7 +30,7 @@ def test_device_uses_config_unless_overridden(monkeypatch, cli_args, configured_
     def capture_resolved_config(_log_dir, _env_cfg, resolved_agent_cfg):
         raise _StopAfterResolvedConfigSaved(resolved_agent_cfg)
 
-    monkeypatch.setattr(train_impl, "setup_logging_directory", lambda _name: "logs/device-test")
+    monkeypatch.setattr(train_impl, "setup_training_directory", lambda: "agxcave_outputs/sb3/device-test")
     monkeypatch.setattr(train_impl, "_save_resolved_configs", capture_resolved_config)
 
     args_cli = configure_parser().parse_args(["Task-v0", *cli_args])
