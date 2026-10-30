@@ -49,7 +49,6 @@ class SimulationContext:
             )
 
         self._external_agx_env = False
-        self._render_enabled = cfg.render_interval > 0
 
         if isinstance(cfg.num_threads, bool) or not isinstance(cfg.num_threads, int) or cfg.num_threads < 1:
             raise ValueError("Simulation num_threads must be a positive integer.")
@@ -116,7 +115,6 @@ class SimulationContext:
         ctx._timer = timer if timer is not None else agx.HighAccuracyTimer(True)
         ctx._dt = sim.getTimeStep()
         ctx._external_agx_env = True
-        ctx._render_enabled = True
         return ctx
 
     # ------------------------------------------------------------------
@@ -151,10 +149,6 @@ class SimulationContext:
     @property
     def dt(self):
         return self._dt
-
-    @property
-    def render_enabled(self) -> bool:
-        return self._render_enabled
 
     @property
     def root(self):
