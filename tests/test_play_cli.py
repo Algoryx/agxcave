@@ -696,6 +696,7 @@ def test_play_loads_environment_config_saved_with_model(tmp_path, capsys):
     assert env_cfg.sim.headless
     assert f"Using environment config: {tmp_path / 'env.yaml'}" in capsys.readouterr().out
 
+
 class _PlaybackMode(Enum):
     STOPPED = "stopped"
     RUNNING = "running"
@@ -748,7 +749,6 @@ def test_play_rehydrates_all_enum_types_in_saved_environment_config(tmp_path):
     assert env_cfg.parameters["surface_viscosity"][0][1] is ParamDirection.PRIMARY_DIRECTION
     assert env_cfg.parameters["surface_viscosity"][1][1] is ParamDirection.SECONDARY_DIRECTION
     assert env_cfg.parameters["playback_mode"] is _PlaybackMode.RUNNING
-
 
 
 def test_play_restores_path_values_in_saved_environment_config(tmp_path):
