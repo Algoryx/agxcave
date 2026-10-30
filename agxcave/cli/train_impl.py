@@ -13,6 +13,7 @@ import yaml
 from stable_baselines3 import PPO
 from stable_baselines3.common.callbacks import BaseCallback
 from stable_baselines3.common.vec_env import VecNormalize
+from hydra.utils import to_absolute_path
 
 from agxcave.agxenvs.utils.dict import replace_slices_with_strings
 from agxcave.agxenvs.utils.hydra_utils import convert_numpy_types_minimal, hydra_task_config
@@ -21,7 +22,8 @@ from agxcave.agxrl.sb3 import (
     expected_vec_normalize_path,
     get_wandb_callback,
     normalize_obs_enabled,
-    setup_logging_directory,
+    setup_training_directory,
+    training_hydra_output,
     setup_wandb_logging,
     Sb3VecEnvWrapper,
 )
@@ -171,7 +173,8 @@ def _run_sb3_training(env_cfg, agent_cfg, args_cli):
     print(f"Training {args_cli.task} for {total_timesteps:,} timesteps with {num_envs} envs")
     print(f"agent.normalize_obs: {use_normalize}")
 
-    log_dir = setup_logging_directory(agent_cfg["experiment_name"])
+    log_dir = setup_training_directory()
+    tensorboard_dir = os.path.join(log_dir, "tensorboard") if args_cli.logger == "tensorboard" else None
     _save_resolved_configs(log_dir, env_cfg, run_agent_cfg)
 
     agx_args = list(args_cli.agx_args) if getattr(args_cli, "agx_args", None) else []
@@ -222,6 +225,7 @@ def _run_sb3_training(env_cfg, agent_cfg, args_cli):
             config=wandb_config,
             run_name=f"ppo_{task_clean}_sb3",
             tags=["sb3", "ppo", task_clean],
+            log_dir=log_dir,
         )
         if wandb_run is not None:
             wandb_info_path = os.path.join(log_dir, "wandb_run.txt")
@@ -231,7 +235,7 @@ def _run_sb3_training(env_cfg, agent_cfg, args_cli):
                 handle.write(f"url: {wandb_run.url}\n")
 
     if args_cli.checkpoint:
-        model = PPO.load(args_cli.checkpoint, env=vec_env, device=device)
+        model = PPO.load(args_cli.checkpoint, env=vec_env, device=device, tensorboard_log=tensorboard_dir)
         model.set_env(vec_env)
     else:
         # Add required settings defined in sb3_ppo_cfg.yaml
@@ -249,7 +253,7 @@ def _run_sb3_training(env_cfg, agent_cfg, args_cli):
             vf_coef=agent_cfg["vf_coef"],
             max_grad_norm=agent_cfg["max_grad_norm"],
             verbose=1,
-            tensorboard_log=log_dir if args_cli.logger == "tensorboard" else None,
+            tensorboard_log=tensorboard_dir,
             device=device,
         )
 
@@ -332,6 +336,9 @@ def main(args_namespace: argparse.Namespace):
         raise ValueError("You must provide a task to train a PPO agent.")
 
     original_argv = sys.argv.copy()
+    # Resolve source paths before Hydra can change the working directory.
+    if args_namespace.checkpoint:
+        args_namespace.checkpoint = to_absolute_path(args_namespace.checkpoint)
     sys.argv = [sys.argv[0]] + build_hydra_argv(args_namespace)
     try:
 
@@ -339,7 +346,8 @@ def main(args_namespace: argparse.Namespace):
         def _train(env_cfg, agent_cfg, cli_args):
             _run_sb3_training(env_cfg, agent_cfg, cli_args)
 
-        _train(args_namespace)
+        with training_hydra_output(args_namespace.task):
+            _train(args_namespace)
     finally:
         sys.argv = original_argv
     print("Exiting")

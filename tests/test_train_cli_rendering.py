@@ -31,7 +31,7 @@ def test_train_rendering_flags_reach_resolved_configuration(
         assert env_cfg.sim.render_interval == expected_interval
         raise _StopAfterResolvedConfigSaved
 
-    monkeypatch.setattr(train_impl, "setup_logging_directory", lambda _name: "logs/rendering-test")
+    monkeypatch.setattr(train_impl, "setup_training_directory", lambda: "agxcave_outputs/sb3/rendering-test")
     monkeypatch.setattr(train_impl, "_save_resolved_configs", capture_resolved_config)
 
     args = configure_parser().parse_args(["Task-v0", *cli_args])
