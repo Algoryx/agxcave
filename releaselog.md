@@ -1,5 +1,5 @@
 # Releases
-0.1.26-SNAPSHOT:
+0.1.27-SNAPSHOT:
   - Rename `InteractiveScene.update()` to `update_overlay()` to clarify that it updates display content. Complete scene method and property type annotations.
   - Audit scene access across the package, scripts, tests, and tutorials. Use typed registries for known asset categories and declare optional `target_position` on the base scene config, removing two scene-related Pyright ignores.
   - Keep task helper values out of scene entity registration: move trenching controller initialization outside the scene class and WARA resource paths into module constants. Fix forwarder log-pile config imports after the contact-material refactor.
@@ -10,6 +10,9 @@
   - Honor `SceneDecoratorCfg.class_type` when building scenes, allowing custom scene decorators through configuration.
   - Add typed scene registries for articulations, rigid bodies, rigid-body collections, and mesh objects; remove 46 asset casts from production callers (24 Articulation, 9 MeshObject, 7 RigidBody, 6 KomatsuExcavator) while retaining shared asset lifecycle ordering. Including scripts and tests, remove 57 casts compared with main.
     - Breaking change: Scene asset, sensor, and contact-material registries are now read-only mappings. Terrain and target frame expose getter properties; contact-material config staging is private. Register entities through scene configuration, and use `get_or_create_target_frame()` for runtime target creation.
+
+0.1.26 (2026-10-30):
+  - Avoid constructing terrain visuals when AGX has no render context, preventing a bus error during headless resets.
   - Measure evaluation durations with a high-resolution monotonic clock and handle zero elapsed time without dividing by zero. Make SB3 normalization-path tests portable across operating systems.
   - Construct contact materials through `ContactMaterialCfg.class_type(cfg, scene)`; constructors now resolve materials and apply friction models and parameters after scene assets and terrain are available, using the scene's simulation.
     - Expose the initialized AGX handle through the read-only `contact_material` property (previously `cm`). Keep construction dependencies local and parameter application private; `update_parameters()` preserves unspecified AGX values and records settings after successful application.
@@ -46,6 +49,7 @@
     - Direct IK method construction now requires an explicit `objective`. Built-in actions supply it automatically.
     - Replace `PositionDifferentialIKMethod` and `VelocityDifferentialIKMethod` with `DifferentialIKMethod`, and their configuration classes with `DifferentialIKMethodCfg`.
   - Update the forwarder model to expose boom and stick hinges for task-space kinematics, couple the grapple jaws, and increase friction in the passive grapple hinges.
+  - Suppress known spurious NumPy 2.2.6/Accelerate matrix-multiplication warnings in macOS pytest runs.
 
 0.1.25 (2026-10-09):
   - Add Locomotion task for Unitree H1, including pretrained policy for play.

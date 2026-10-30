@@ -1,4 +1,3 @@
-import sys
 import pytest
 import gymnasium as gym
 
@@ -31,15 +30,6 @@ def _cleanup_simulation_context():
             sim_ctx.close()
         except Exception:
             pass
-
-
-# Ignoring warnings from numpy 2.2.6 on macos (Fixed in numpy 2.3.1 and later but LeRobot 0.6.1 requires numpy<2.3 so must stay on 2.2.x)
-if sys.platform == "darwin":
-    pytestmark = [
-        pytest.mark.filterwarnings("ignore:divide by zero encountered in matmul:RuntimeWarning"),
-        pytest.mark.filterwarnings("ignore:overflow encountered in matmul:RuntimeWarning"),
-        pytest.mark.filterwarnings("ignore:invalid value encountered in matmul:RuntimeWarning"),
-    ]
 
 
 @pytest.mark.parametrize("task_id", AGXCAVE_TASK_IDS)
