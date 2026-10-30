@@ -35,17 +35,39 @@ logger = logging.getLogger(__name__)
 
 
 class _BuildPhase(Enum):
+    """Group entity configs by their construction dependencies.
+
+    CREATE builds independent scene objects, such as assets and terrain.
+    CONFIGURE sets up interactions between created objects, such as contact materials.
+    ATTACH builds consumers of the configured scene, such as sensors.
+
+    Each phase completes before the next begins. Within a phase, entries follow
+    config declaration order.
+    """
+
     CREATE = auto()
     CONFIGURE = auto()
     ATTACH = auto()
 
 
 class InteractiveScene:
+    """Construct and manage configured scene entities and their lifecycle.
+
+    Requires a SimulationContext for the active AGX environment. The context
+    controls simulation teardown; close the scene before closing the context.
+
+    Entities are registered by config field name. Registry mappings are
+    read-only, but their entities remain mutable. Collection members belong
+    to their collection and are not registered separately.
+
+    ManagerBasedEnv coordinates scene reset, reset events, and relaxation.
+    """
+
     _NON_ENTITY_CFG_FIELDS = frozenset({"viewer", "scene_decorator", "reset_relaxation", "target_position"})
     """Configuration fields handled outside entity registration."""
 
     def __init__(self, cfg: InteractiveSceneCfg, sim_ctx: SimulationContext) -> None:
-        """Initializes the scene with the provided configuration."""
+        """Validate required config values and immediately construct the scene."""
 
         self._closed = False
         self._sim_ctx = sim_ctx
@@ -117,7 +139,7 @@ class InteractiveScene:
 
     @property
     def viewer(self) -> Viewer | None:
-        """Scene-owned camera controller, absent when rendering is disabled."""
+        """Camera controller, absent when unconfigured or rendering is disabled."""
         return self._viewer
 
     @property
@@ -136,10 +158,14 @@ class InteractiveScene:
         return self._sim_ctx.root
 
     def _build_scene(self) -> None:
-        """Build entities in dependency order without retaining staged configs."""
+        """Create the optional target frame, then build enabled entity config fields.
+
+        Fields in _NON_ENTITY_CFG_FIELDS are handled separately; None disables
+        an entry. Declaration order is preserved within each build phase.
+        """
         self._create_target_frame_if_configured()
 
-        # Configuration order is preserved within each construction phase.
+        # Group enabled entity configs by phase, preserving declaration order in each group.
         phases: dict[_BuildPhase, list[tuple[str, object]]] = {
             _BuildPhase.CREATE: [],
             _BuildPhase.CONFIGURE: [],
@@ -154,7 +180,7 @@ class InteractiveScene:
                 continue
             phases[self._build_phase(cfg)].append((name, cfg))
 
-        # Configure contact materials before attaching sensors that may depend on them.
+        # Construct all CREATE entries, then CONFIGURE entries, then ATTACH entries.
         for entries in phases.values():
             for name, cfg in entries:
                 self._add_entity(cfg, name)
@@ -170,7 +196,7 @@ class InteractiveScene:
 
     @singledispatchmethod
     def _build_phase(self, cfg: object) -> _BuildPhase:
-        """Create entities, configure contact materials, then attach sensors."""
+        """Select a config's build phase by type, defaulting to CREATE."""
         return _BuildPhase.CREATE
 
     @_build_phase.register
@@ -229,11 +255,15 @@ class InteractiveScene:
         self._mesh_objects[name] = asset
 
     def update(self, context):
+        """Update the display overlay from a StepContext; physics and sensors are unchanged."""
         if self.scene_decorator is not None:
             self.scene_decorator.on_context(context)
 
     def reset(self):
-        """Reset the scene to its initial state."""
+        """Reset terrain, assets, then sensor buffers; leave the target frame unchanged.
+
+        Apply reset events and call post_reset_relaxation() afterward.
+        """
         if self.terrain:
             self.terrain.reset()
 
@@ -245,6 +275,11 @@ class InteractiveScene:
             sensor.reset()
 
     def close(self) -> None:
+        """Close the camera controller, sensors, assets, then terrain.
+
+        Simulation teardown handles remaining AGX objects. If a close() call
+        raises, subsequent objects are not closed.
+        """
         if self._viewer is not None:
             self._viewer.close()
         for sensor in self.sensors.values():
@@ -257,6 +292,13 @@ class InteractiveScene:
             self.terrain.close()
 
     def post_reset_relaxation(self) -> ResetRelaxationResult:
+        """Step the simulation to settle participating assets after reset events.
+
+        Uses asset cfg.relaxation settings and scene cfg.reset_relaxation.
+        Resets simulation and capture times before and after relaxation, even
+        when disabled or on failure. Reset sensor buffers before collecting
+        initial observations.
+        """
         participants = [
             (name, asset, asset.cfg.relaxation.required)
             for name, asset in self.assets.items()
@@ -283,11 +325,11 @@ class InteractiveScene:
             self._sim_ctx.reset_sim_and_capture_time()
 
     def get_asset(self, name: str) -> AssetBase | None:
-        """Return any asset by name."""
+        """Return a top-level asset by config field name, or None if absent."""
         return self.assets.get(name, None)
 
     def _create_target_frame_if_configured(self):
-        """Create target frame visualization if target_position is configured"""
+        """Create and position the target frame when target_position is configured."""
         position = self.cfg.target_position
         if position is None:
             return
@@ -299,7 +341,10 @@ class InteractiveScene:
         target_frame.setTransform(transform)
 
     def get_or_create_target_frame(self, name: str = "target_frame") -> agx.ObserverFrame:
-        """Return the existing target frame or create and register it once."""
+        """Return the target frame, creating it in the simulation if absent.
+
+        Uses name only on creation and adds a visual when a graphics root exists.
+        """
         if self._target_frame is None:
             self._target_frame = agx.ObserverFrame(name)
             self.sim.add(self._target_frame)
@@ -308,4 +353,5 @@ class InteractiveScene:
         return self._target_frame
 
     def get_target_frame(self) -> agx.ObserverFrame | None:
+        """Return the existing target frame, or None without creating one."""
         return self.target_frame
