@@ -45,8 +45,8 @@ def test_imu_pose_and_motion(imu_setup):
     assert tuple(imu.position) == pytest.approx((1, 2, 3))
     assert tuple(imu.velocity) == pytest.approx((4, 5, 6))
     assert tuple(imu.local_velocity) == pytest.approx((4, 5, 6))
-    assert imu.roll_velocity == pytest.approx(0.1)
-    assert imu.pitch_rate == pytest.approx(0.2)
+    assert tuple(imu.angular_velocity) == pytest.approx((0.1, 0.2, 0.3))
+    assert tuple(imu.local_angular_velocity) == pytest.approx((0.1, 0.2, 0.3))
     assert distance_2d_from_frame_to_point(imu.attachment_frame, agx.Vec2(4, 6)) == pytest.approx(5)
     assert tuple(imu.acceleration) == pytest.approx(tuple(frame.getAcceleration()))
     assert imu.acceleration_magnitude == pytest.approx(frame.getAcceleration().length())
@@ -61,6 +61,8 @@ def test_imu_transforms_with_rotation(imu_setup):
     assert tuple(transform_vector_to_world(agx.Vec3(1, 0, 0), frame)) == pytest.approx((0, 1, 0), abs=1e-12)
     assert tuple(transform_vector_to_local(agx.Vec3(0, 1, 0), frame)) == pytest.approx((1, 0, 0), abs=1e-12)
     assert tuple(imu.local_velocity) == pytest.approx((5, -4, 6))
+    assert tuple(imu.angular_velocity) == pytest.approx((0.1, 0.2, 0.3))
+    assert tuple(imu.local_angular_velocity) == pytest.approx((0.2, -0.1, 0.3))
     assert imu.ypr == pytest.approx((math.pi / 2, 0, 0), abs=1e-12)
     assert imu.rpy == pytest.approx((0, 0, math.pi / 2), abs=1e-12)
 
@@ -128,7 +130,8 @@ def test_imu_period_caches_all_measurements(imu_setup):
     try:
         initial = imu.data
         initial_local_velocity = tuple(imu.local_velocity)
-        initial_roll_velocity = imu.roll_velocity
+        initial_angular_velocity = tuple(imu.angular_velocity)
+        initial_local_angular_velocity = tuple(imu.local_angular_velocity)
         body.setPosition(agx.Vec3(7, 8, 9))
         body.setVelocity(agx.Vec3(1, 2, 3))
         body.setAngularVelocity(agx.Vec3(0.4, 0.5, 0.6))
@@ -136,14 +139,38 @@ def test_imu_period_caches_all_measurements(imu_setup):
         imu.update(0.05)
         np.testing.assert_allclose(imu.data, initial)
         assert tuple(imu.local_velocity) == pytest.approx(initial_local_velocity)
-        assert imu.roll_velocity == pytest.approx(initial_roll_velocity)
+        assert tuple(imu.angular_velocity) == pytest.approx(initial_angular_velocity)
+        assert tuple(imu.local_angular_velocity) == pytest.approx(initial_local_angular_velocity)
         imu.update(0.05)
         np.testing.assert_allclose(imu.data[:3], [7, 8, 9])
         assert imu.ypr == pytest.approx((math.pi / 2, 0, 0), abs=1e-12)
         assert tuple(imu.local_velocity) == pytest.approx((2, -1, 3))
-        assert imu.roll_velocity == pytest.approx(0.4)
+        assert tuple(imu.angular_velocity) == pytest.approx((0.4, 0.5, 0.6))
+        assert tuple(imu.local_angular_velocity) == pytest.approx((0.5, -0.4, 0.6))
         body.setPosition(agx.Vec3(10, 11, 12))
         imu.reset()
         np.testing.assert_allclose(imu.data[:3], [10, 11, 12])
     finally:
         imu.close()
+
+
+def test_local_acceleration_live_and_cached(imu_setup, simulation):
+    live, body, _ = imu_setup
+    cached = IdealIMU(IdealIMUCfg(attachment_frame_name="imu_frame", update_period=0.1))
+    try:
+        body.setAngularVelocity(agx.Vec3())
+        body.setRotation(agx.Quat(math.pi / 2, agx.Vec3.X_AXIS()))
+        simulation.stepForward()
+        world = tuple(live.acceleration)
+        assert abs(world[2]) > 0
+        expected_local = (world[0], world[2], -world[1])
+        assert tuple(live.local_acceleration) == pytest.approx(expected_local, abs=1e-10)
+        assert tuple(cached.local_acceleration) == pytest.approx(expected_local, abs=1e-10)
+
+        body.setRotation(agx.Quat())
+        cached.update(0.05)
+        assert tuple(cached.local_acceleration) == pytest.approx(expected_local, abs=1e-10)
+        cached.update(0.05)
+        assert tuple(cached.local_acceleration) == pytest.approx(tuple(live.acceleration), abs=1e-10)
+    finally:
+        cached.close()
