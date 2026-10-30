@@ -24,7 +24,7 @@ details from the beginner training-artifacts section. This is a documentation
 change only; the implemented override behavior and regression tests are unchanged.
 
 Comment 2, first part: Anna and the user agreed to include full task IDs in
-both framework paths, preserving namespaces and versions. Implemented
+both framework paths, preserving namespaces and versions. Initially implemented
 sb3/<experiment>/<task>/<run> and lerobot/<policy>/<task>/<run>, where a task
 such as agxcave/Task-v0 contributes namespace and task directory components.
 SB3 uses the CLI task; LeRobot recipes infer a versioned task from local
@@ -49,6 +49,14 @@ is restored on exit. Documentation and the combined release entry are updated.
 
 ## Implementation Steps
 
+Review follow-up, 30 October 2026: the user approved Anna's task-first SB3
+layout, agxcave_outputs/sb3/<task>/<experiment>/<run>. Update the shared default
+for single runs and sweeps, standalone playback timestamp lookup, transfer helper,
+documentation, release note, and regression expectations. Preserve explicit
+run/model paths and LeRobot's policy-first layout. Verify experiments for one
+task share its parent folder, task versions/namespaces remain separate, and
+explicit output settings still win.
+
 Review follow-up, 30 October 2026: condensed the LeRobot output-path documentation
 using Anna's proposed three-paragraph structure. Kept default run/sweep paths,
 artifact locations, destination overrides, train-directory collision/overwrite
@@ -57,7 +65,7 @@ against the current wrapper and path defaults; documentation-only change with
 whitespace validation. No implementation or test changes.
 
 1. Agreed default root and override contract:
-   agxcave_outputs/sb3/<experiment>/<task>/<run> and
+   agxcave_outputs/sb3/<task>/<experiment>/<run> and
    agxcave_outputs/lerobot/<policy>/<task>/<run>. Relative defaults are based on
    the command's original working directory; absolute destinations are supported.
 2. Configure training-specific Hydra run/sweep defaults before Hydra starts.
@@ -92,6 +100,19 @@ whitespace validation. No implementation or test changes.
 
 ## Verification
 
+- Task-first SB3 review, 30 October 2026: focused path, normalization/resume,
+  playback, Hydra, and LeRobot-default checks completed with 159 passed and two
+  existing Windows separator-assertion failures in 40.67 seconds. Both failures
+  are in unchanged tests/test_sb3_utils.py (final-model and checkpoint expected
+  VecNormalize paths); their portable tmp_path fixes already exist on main in
+  637bc778, but this worktree has not merged that revision. All task-first path,
+  namespace/version separation, experiment grouping, sweep, explicit override,
+  and playback/resume checks passed. Log: local_only/sb3-task-first-pytest.txt.
+- Scoped Ruff lint/format and whitespace checks pass. Pyright on the three
+  changed Python files reports zero errors and warnings with the worktree's
+  activated environment. Its first sandboxed attempt could not resolve installed
+  packages; the approved rerun outside the sandbox resolved them. Report:
+  local_only/sb3-task-first-pyright.txt. Existing artifacts were not moved.
 - LeRobot Hydra-defaults follow-up: initial existing training-path tests passed
   (93 tests), and all 22 new default-configuration tests passed. Coverage checks
   minimal recipes without output/Hydra fields, default single runs and sweeps,
@@ -198,8 +219,8 @@ Accepted design and implementation choices:
   unrelated generated files. Separate sb3/ and lerobot/ immediately below it.
 - Preserve framework-specific checkpoint formats and LeRobot's train/ child.
 - Let Hydra select each run directory once, before the trainer executes.
-- Use <experiment>/<task>/sweeps/<sweep-id>/<job-number> (policy in place of
-  experiment for LeRobot) for default multiruns. Dataset-ID sweeps can supply
+- Use <task>/<experiment>/sweeps/<sweep-id>/<job-number> for SB3 multiruns and
+  <policy>/<task>/sweeps/<sweep-id>/<job-number> for LeRobot. Dataset-ID sweeps can supply
   an explicit shared task or a common sweep_dir when no single task is known
   before Hydra launches the jobs.
 - Keep TensorBoard below the SB3 run in tensorboard/.

@@ -27,7 +27,7 @@ def training_hydra_output(task_name: str) -> Iterator[None]:
     YAML defaults-list selections and CLI selections must take precedence.
     Restore the original Hydra config so other commands keep their defaults.
     """
-    root = "${hydra.runtime.cwd}/agxcave_outputs/sb3/${agent.experiment_name}/" + task_output_path(task_name)
+    root = "${hydra.runtime.cwd}/agxcave_outputs/sb3/" + task_output_path(task_name) + "/${agent.experiment_name}"
     run_id = "${now:%Y-%m-%d_%H-%M-%S_%f}"
     with training_output_defaults("agxcave_sb3", f"{root}/{run_id}", f"{root}/sweeps/{run_id}"):
         yield

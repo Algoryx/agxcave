@@ -27,7 +27,7 @@ def add_play_args(parser):
         "--load-run",
         type=str,
         required=True,
-        help="Run timestamp under agxcave_outputs/sb3/<experiment>/<task>, or an explicit run directory.",
+        help="Run timestamp under agxcave_outputs/sb3/<task>/<experiment>, or an explicit run directory.",
     )
     parser.add_argument(
         "--checkpoint",
@@ -64,7 +64,7 @@ def main(env_cfg, agent_cfg):
         str(explicit_dir)
         if explicit_dir.is_dir() or Path(args_cli.load_run).is_absolute()
         else to_absolute_path(
-            os.path.join("agxcave_outputs", "sb3", folder_name, task_output_path(task_name), args_cli.load_run)
+            os.path.join("agxcave_outputs", "sb3", task_output_path(task_name), folder_name, args_cli.load_run)
         )
     )
 

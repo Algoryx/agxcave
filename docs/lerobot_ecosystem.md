@@ -101,7 +101,7 @@ Options:
 - `--policy-task`: task configuration used by the pretrained policy. It
   defaults to `--task` and is used only with `--control policy`.
 - `--policy-run-dir`: required for policy collection; the explicit SB3 run
-  directory, such as `agxcave_outputs/sb3/<experiment>/<task>/<timestamp>`.
+  directory, such as `agxcave_outputs/sb3/<task>/<experiment>/<timestamp>`.
 - `--checkpoint`: SB3 checkpoint step to load; omit it or use `final` for
   `final_model.zip`.
 - `--deterministic-policy`: use deterministic actions from the loaded policy.
@@ -133,7 +133,7 @@ uv run scripts/imitation_learning/collect_dataset.py \
   --task-instruction "solve task" \
   --control policy \
   --policy-task <name-of-task-with-pretrained-policy> \
-  --policy-run-dir agxcave_outputs/sb3/<experiment>/<task>/<timestamp> \
+  --policy-run-dir agxcave_outputs/sb3/<task>/<experiment>/<timestamp> \
   --headless \
   --num-episodes 30 \
   --num-envs 4 \
