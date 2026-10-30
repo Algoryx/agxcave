@@ -161,6 +161,8 @@ class InteractiveScene:
 
         Fields in _NON_ENTITY_CFG_FIELDS are handled separately; None disables
         an entry. Declaration order is preserved within each build phase.
+        Entries without a registered construction handler raise TypeError before
+        any phased entities are constructed.
         """
         self._create_target_frame_if_configured()
 
@@ -170,6 +172,8 @@ class InteractiveScene:
             _BuildPhase.CONFIGURE: [],
             _BuildPhase.ATTACH: [],
         }
+        dispatcher = vars(InteractiveScene)["_add_entity"].dispatcher
+        unsupported = dispatcher.dispatch(object)
         for config_field in fields(self.cfg):
             name = config_field.name
             if name in self._NON_ENTITY_CFG_FIELDS:
@@ -177,6 +181,8 @@ class InteractiveScene:
             cfg = getattr(self.cfg, name)
             if cfg is None:
                 continue
+            if dispatcher.dispatch(type(cfg)) is unsupported:
+                raise TypeError(f"Unsupported scene entry {name!r}: {type(cfg).__name__}")
             phases[self._build_phase(cfg)].append((name, cfg))
 
         # Construct all CREATE entries, then CONFIGURE entries, then ATTACH entries.

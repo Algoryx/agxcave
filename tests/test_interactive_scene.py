@@ -103,8 +103,13 @@ def test_interactive_scene_allows_none_to_disable_inherited_entity(sim_ctx):
 
 
 def test_interactive_scene_rejects_unsupported_entry(sim_ctx):
+    class MustNotConstructBody(BoxRigidBody):
+        def __init__(self, cfg):
+            raise AssertionError("Scene entries must be validated before asset construction")
+
     @configclass
     class SceneCfg(InteractiveSceneCfg):
+        box: BoxRigidBodyCfg = BoxRigidBodyCfg(class_type=MustNotConstructBody)
         unsupported: str = "not an entity config"
 
     with pytest.raises(TypeError, match="Unsupported scene entry 'unsupported': str"):
