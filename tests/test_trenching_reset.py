@@ -92,6 +92,7 @@ def test_trenching_reset_generates_terrain_with_current_episode_difficulty(cfg_t
             env.reset()
             assert generations[start:] == pytest.approx([expected])
             assert env.difficulty == pytest.approx(expected)
+            assert not hasattr(env.scene.terrain, "_renderer")
             assert sequence == (["generate", "attachment"] if attachment is not None else ["generate"])
     finally:
         if env is not None:
@@ -101,3 +102,15 @@ def test_trenching_reset_generates_terrain_with_current_episode_difficulty(cfg_t
 
             if SimulationContext._singleton is not None:
                 SimulationContext._singleton.close()
+
+
+def test_trenching_reset_skips_renderer_when_agx_disables_render_context():
+    cfg = headless_cfg(TrenchingEnvCfg)
+    cfg.sim.render_interval = 1
+    env = ManagerBasedEnv(cfg, agx_args=["-a"])
+    try:
+        assert not env.app.hasRenderContext()
+        env.reset()
+        assert not hasattr(env.scene.terrain, "_renderer")
+    finally:
+        env.close()

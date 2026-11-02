@@ -5,9 +5,8 @@ defaults:
   - override hydra/job_logging: disabled  # Suppress the creation of an (empty) log file
   - _self_
 
-# Save paths for normal training, and hyperparameter sweeping, respectively.
-run_dir: outputs/${policy.type}/${now:%Y-%m-%d_%H-%M-%S}
-sweep_dir: outputs/${policy.type}/sweeps/${now:%Y-%m-%d_%H-%M-%S}
+# Output paths and task lookup use the training wrapper defaults.
+# Override task=..., run_dir=..., or sweep_dir=... when needed.
 
 on_exist: "error"  # What to do if path already exists. Options: (overwrite, error)
 device: "cuda"
@@ -40,16 +39,3 @@ wandb:
   project: "agxcave_lerobot"
   mode: "online"
   disable_artifact: true
-
-
-# Keep Hydra metadata and training outputs in the same run directory.
-# This is the expected directory layout for loading runs with --run_dir.
-# Most users should leave these settings unchanged.
-hydra:
-  run:
-    dir: ${run_dir}
-  job:
-    chdir: false
-  sweep:
-    dir: ${sweep_dir}
-    subdir: ${hydra:job.num}

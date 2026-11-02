@@ -1,6 +1,9 @@
+from types import SimpleNamespace
+
 import numpy as np
 import pytest
 
+from agxcave.agxenvs.evaluation import protocols
 from agxcave.agxenvs.evaluation.protocols import EvaluationConfig, StandardEvaluationProtocol
 
 
@@ -87,3 +90,57 @@ def test_predict_takes_precedence_over_act():
 def test_invalid_agent_raises_value_error():
     with pytest.raises(ValueError, match="Agent must have"):
         _evaluate(object(), _Env())
+
+
+@pytest.mark.parametrize(
+    "wall_times",
+    [(1000.0, 1000.0, 1000.0, 1000.0), (1000.0, 999.0, 998.0, 997.0)],
+    ids=["frozen-wall-clock", "backward-wall-clock"],
+)
+def test_elapsed_metrics_use_monotonic_time_and_preserve_timestamps(monkeypatch, wall_times):
+    wall_clock = iter(wall_times)
+    counter = iter((10.0, 10.1, 10.3, 10.5))
+    monkeypatch.setattr(
+        protocols,
+        "time",
+        SimpleNamespace(time=lambda: next(wall_clock), perf_counter=lambda: next(counter)),
+    )
+    protocol = StandardEvaluationProtocol(EvaluationConfig(num_episodes=1, verbose=False))
+
+    results = protocol.evaluate_agent(_function_agent, _Env())
+
+    assert results["total_evaluation_time"] == pytest.approx(0.5)
+    assert results["episodes_per_second"] == pytest.approx(2.0)
+    assert protocol.evaluation_start_time == wall_times[0]
+    assert protocol.evaluation_end_time == wall_times[3]
+    episode = protocol.episode_results[0]
+    assert episode["start_time"] == wall_times[1]
+    assert episode["end_time"] == wall_times[2]
+    assert episode["episode_duration"] == pytest.approx(0.2)
+    assert protocol.get_evaluation_summary() == results
+
+
+def test_evaluation_handles_a_counter_that_does_not_advance(monkeypatch):
+    monkeypatch.setattr(protocols, "time", SimpleNamespace(time=lambda: 1000.0, perf_counter=lambda: 10.0))
+    protocol = StandardEvaluationProtocol(EvaluationConfig(num_episodes=1, verbose=False))
+
+    results = protocol.evaluate_agent(_function_agent, _Env())
+
+    assert results["total_evaluation_time"] == 0.0
+    assert results["episodes_per_second"] == 0.0
+    assert protocol.episode_results[0]["episode_duration"] == 0.0
+
+
+def test_repeated_evaluation_replaces_elapsed_metrics(monkeypatch):
+    counter = iter((10.0, 10.1, 10.3, 10.5, 20.0, 20.1, 20.3, 22.0))
+    monkeypatch.setattr(protocols, "time", SimpleNamespace(time=lambda: 1000.0, perf_counter=lambda: next(counter)))
+    protocol = StandardEvaluationProtocol(EvaluationConfig(num_episodes=1, verbose=False))
+
+    first = protocol.evaluate_agent(_function_agent, _Env())
+    second = protocol.evaluate_agent(_function_agent, _Env())
+
+    assert first["total_evaluation_time"] == pytest.approx(0.5)
+    assert second["total_evaluation_time"] == pytest.approx(2.0)
+    assert second["episodes_per_second"] == pytest.approx(0.5)
+    assert second["num_episodes"] == 1
+    assert protocol.get_evaluation_summary() == second
