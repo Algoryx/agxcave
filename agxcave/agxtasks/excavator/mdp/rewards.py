@@ -242,7 +242,7 @@ def chassis_stability_penalty(env, imu_cfg: SceneEntityCfg, min_threshold: float
     Chassis stability with smooth penalty.
     """
     imu = cast(IdealIMU, env.scene.sensors[imu_cfg.name])
-    _, pitch, _ = imu.ypr
+    _, pitch, _ = imu.data.ypr
     pitch = abs(pitch)
 
     if pitch > min_threshold:

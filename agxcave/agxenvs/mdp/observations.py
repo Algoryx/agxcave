@@ -210,21 +210,21 @@ def joint_effort_norm(
 def imu_ypr(env: ManagerBasedEnv, imu_cfg: SceneEntityCfg) -> torch.Tensor:
     """Return yaw, pitch, and roll from an IdealIMU."""
     imu = cast(IdealIMU, env.scene.sensors[imu_cfg.name])
-    ypr = imu.ypr
+    ypr = imu.data.ypr
     return torch.tensor(ypr, device=env.device).unsqueeze(0)
 
 
 def imu_pitch_from_ypr(env: ManagerBasedEnv, imu_cfg: SceneEntityCfg) -> torch.Tensor:
     """Return pitch from an IdealIMU's yaw, pitch, and roll."""
     imu = cast(IdealIMU, env.scene.sensors[imu_cfg.name])
-    _, pitch, _ = imu.ypr
+    _, pitch, _ = imu.data.ypr
     return torch.tensor([pitch], device=env.device).unsqueeze(0)
 
 
 def imu_yaw_from_ypr(env: ManagerBasedEnv, imu_cfg: SceneEntityCfg) -> torch.Tensor:
     """Return yaw from an IdealIMU's yaw, pitch, and roll."""
     imu = cast(IdealIMU, env.scene.sensors[imu_cfg.name])
-    yaw, _, _ = imu.ypr
+    yaw, _, _ = imu.data.ypr
     return torch.tensor([yaw], device=env.device).unsqueeze(0)
 
 
