@@ -17,9 +17,14 @@ def test_realtime_option_wraps_collection_environment(monkeypatch, tmp_path):
 
     monkeypatch.setattr(collect_dataset, "optional_realtime_wrapper", wrap)
     parser = collect_dataset.build_parser()
-    for flag, expected in (([], env), (["--realtime", "0.5"], wrapped)):
-        args = parser.parse_args(["--dataset-id", "test", *flag])
-        result = collect_dataset.make_env_and_dataset(args, tmp_path, "test")
+    cases = [
+        ([], False, wrapped, True, 1.0),
+        ([], True, env, False, 1.0),
+        (["--realtime", "0"], False, env, False, 1.0),
+        (["--realtime", "0.5"], True, wrapped, True, 0.5),
+    ]
+    for flags, headless, expected, enabled, factor in cases:
+        args = parser.parse_args(["--dataset-id", "test", *flags])
+        result = collect_dataset.make_env_and_dataset(args, tmp_path, "test", headless=headless)
         assert result == (expected, dataset, features)
-
-    assert calls == [(env, False, 1.0), (env, True, 0.5)]
+        assert calls[-1] == (env, enabled, factor)

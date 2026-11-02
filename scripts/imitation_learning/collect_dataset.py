@@ -75,7 +75,7 @@ def build_parser() -> argparse.ArgumentParser:
         help="Number of parallel environments to use. Human control supports only one environment.",
     )
     p.add_argument("--fps", type=int, default=60, help="Frame rate stored in the LeRobot dataset metadata.")
-    add_realtime_arg(p, default=0.0)
+    add_realtime_arg(p)
     p.add_argument(
         "--use-videos",
         action="store_true",
@@ -343,8 +343,9 @@ def make_env_and_dataset(
         on_exist=on_exist,
     )
 
+    real_time = args.realtime if args.realtime is not None else (0.0 if headless else 1.0)
     return (
-        optional_realtime_wrapper(env, real_time=bool(args.realtime), real_time_factor=args.realtime or 1.0),
+        optional_realtime_wrapper(env, real_time=bool(real_time), real_time_factor=real_time or 1.0),
         dataset,
         features,
     )

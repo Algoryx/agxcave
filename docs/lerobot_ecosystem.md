@@ -84,7 +84,8 @@ Options:
   environment.
 - `--fps`: frame rate saved in the dataset metadata (default: `60`).
 - `--realtime`: target simulation speed relative to wall-clock time. The default
-  `0` disables pacing. Use `1` for real time, or for example `0.5` for half speed. Collection
+  is `1` for visible runs and `0` for headless runs. Use `0` to disable pacing or
+  `0.5` for half speed. Collection
   can run slower if simulation or recording is costly; this does not change `--fps`.
 - `--use-videos`: store image observations as MP4 videos rather than image
   data in Parquet files.

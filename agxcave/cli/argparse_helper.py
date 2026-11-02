@@ -19,8 +19,10 @@ def add_realtime_arg(parser: argparse.ArgumentParser, *, default: float | None =
         "--realtime",
         type=nonnegative_factor,
         default=default,
-        help="Simulation speed relative to wall-clock time; 0 disables pacing. "
-        "Default: 1 for visible runs, 0 for headless runs (dataset collection: 0).",
+        help="Target simulation speed relative to real time (e.g. 0.5 for half speed). "
+        "Set to 0 to run as fast as possible. "
+        "Actual speed may be lower for computationally demanding simulations. "
+        "Defaults to 1 for visible runs and 0 for headless runs.",
     )
     return parser
 
