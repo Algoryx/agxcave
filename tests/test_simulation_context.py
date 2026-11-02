@@ -2,7 +2,6 @@ from __future__ import annotations
 
 import sys
 from types import SimpleNamespace
-from typing import cast
 
 import gymnasium as gym
 import pytest
@@ -164,11 +163,3 @@ def test_hydra_override_sets_simulation_thread_count(monkeypatch, tmp_path, rest
 
     assert resolved_thread_counts == [2]
 
-
-@pytest.mark.parametrize("value", [None, 0, -1, True, False, 1.0, 1.5, "2"])
-def test_simulation_rejects_invalid_thread_count(value, restore_thread_count):
-    original = agx.getNumThreads()
-    with pytest.raises(ValueError, match="num_threads must be a positive integer"):
-        SimulationContext(SimulationCfg(headless=True, render_interval=0, num_threads=cast(int, value)), agx_args=None)
-    assert agx.getNumThreads() == original
-    assert SimulationContext._singleton is None

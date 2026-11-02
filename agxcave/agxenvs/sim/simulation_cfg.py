@@ -17,3 +17,7 @@ class SimulationCfg:
     render_interval: int = 1
 
     num_threads: int = 1
+
+    def __post_init__(self) -> None:
+        if self.num_threads < 1:
+            raise ValueError("Simulation num_threads must be a positive integer.")
