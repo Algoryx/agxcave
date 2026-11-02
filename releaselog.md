@@ -19,6 +19,7 @@
       observations to `imu_ypr`, `imu_pitch_from_ypr`, and `imu_yaw_from_ypr`.
       These observations and `chassis_stability_penalty` take `imu_cfg` instead
       of `robot_cfg`, for example `SceneEntityCfg("imu")`.
+  - Add the abstract property `raw_actions` to `ActionTerm` since the `last_action()` assumes concreate classes implement it.
 
 0.1.26 (2026-10-30):
   - Avoid constructing terrain visuals when AGX has no render context, preventing a bus error during headless resets.
