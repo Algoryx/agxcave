@@ -47,3 +47,13 @@ gym.register(
         "teleoperation_cfg_entry_point": f"{BASE}.teleoperation_cfg",
     },
 )
+
+gym.register(
+    id=agxcave_task_id("Forwarder-Grasping-Boom-Tip-Control", version=0),
+    entry_point="agxcave.agxenvs:ManagerBasedEnv",
+    disable_env_checker=True,
+    kwargs={
+        "env_cfg_entry_point": f"{GRASP_CONFIG}.log_grasping_cfg:LogGraspingBoomTipControlEnvCfg",
+        "teleoperation_cfg_entry_point": f"{GRASP_CONFIG}.boom_tip_teleoperation_cfg",
+    },
+)

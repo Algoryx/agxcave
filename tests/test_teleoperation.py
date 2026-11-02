@@ -27,11 +27,14 @@ from agxcave.agxenvs.managers.manager_term_cfg import ActionTermCfg, Termination
 from agxcave.agxenvs.mdp.actions.actions_cfg import (
     BinaryJointActionCfg,
     BinaryJointPositionActionCfg,
+    BoomTipPositionActionCfg,
+    BoomTipVelocityActionCfg,
     JointActionCfg,
     JointPositionActionCfg,
     TaskSpacePoseActionCfg,
     TaskSpacePositionActionCfg,
 )
+from agxcave.agxenvs.mdp.actions.boom_tip_actions import BoomTipPositionAction, BoomTipVelocityAction
 from agxcave.agxenvs.scene.interactive_scene_cfg import InteractiveSceneCfg
 from agxcave.agxenvs.sim.simulation_cfg import SimulationCfg
 from agxcave.agxenvs.ui.teleoperation import (
@@ -60,7 +63,11 @@ from agxcave.agxenvs.ui.teleoperation.keyboard.mapping import (
     KeyboardScalarActionMapping,
     KeyboardScaleModifierMapping,
 )
-from agxcave.agxenvs.ui.teleoperation.mapping import PositionActionMapping, ScalarActionMapping
+from agxcave.agxenvs.ui.teleoperation.mapping import (
+    CylindricalActionMapping,
+    PositionActionMapping,
+    ScalarActionMapping,
+)
 from agxcave.agxenvs.utils import agx_math
 from agxcave.agxenvs.utils.configclass import ConfigBase, MISSING, configclass
 from agxcave.agxtasks.manipulation.lift.config.franka.joint_position_env_cfg import (
@@ -2040,3 +2047,114 @@ def test_absolute_task_space_pose_has_correct_output(
             action_initial_rotation[2] / action_scale,
         )
     )
+
+
+@pytest.mark.parametrize("device", ["keyboard", "joystick"])
+@pytest.mark.parametrize("command", ["absolute_position", "relative_position", "velocity"])
+@pytest.mark.parametrize("scale", [2.0, (2.0, 0.5, 4.0)])
+def test_cylindrical_mapping_handles_position_and_velocity(panda_action_env, monkeypatch, device, command, scale):
+    cfg_type = BoomTipVelocityActionCfg if command == "velocity" else BoomTipPositionActionCfg
+    action_cfg = cfg_type(
+        asset_name="robot",
+        chain_name="arm",
+        slew_joint_name="panda_joint3",
+        scale=scale,
+        use_relative_targets=command == "relative_position",
+    )
+    action = (
+        BoomTipVelocityAction(action_cfg, panda_action_env)
+        if isinstance(action_cfg, BoomTipVelocityActionCfg)
+        else BoomTipPositionAction(action_cfg, panda_action_env)
+    )
+    q = [0.0] * action._num_joints
+    q[action._theta_joint_index] = 7.2
+    reference = agx.AffineMatrix4x4(agx.Quat(0.7, agx.Vec3.Y_AXIS()), agx.Vec3(1.0, -2.0, 3.0))
+    position = agx.Vec3(-3.0, 4.0, -2.0)
+    monkeypatch.setattr(action, "_get_current_q", lambda: q)
+    monkeypatch.setattr(action, "_cylindrical_frame_b", lambda: reference)
+    monkeypatch.setattr(action._chain, "compute_FK_b", lambda q: (agx.Quat(), reference.transformPoint(position)))
+
+    if device == "keyboard":
+        context = KeyboardMappingContext()
+        scalar_cfgs = [
+            KeyboardControlCfg.ScalarActionMappingCfg(key_increase=up, key_decrease=down, increment=increment)
+            for up, down, increment in (
+                (Key.KEY_2, Key.KEY_1, 0.25),
+                (Key.KEY_4, Key.KEY_3, 0.5),
+                (Key.KEY_6, Key.KEY_5, 0.75),
+            )
+        ]
+        mapping_cfg = KeyboardControlCfg.CylindricalActionMappingCfg(
+            r=scalar_cfgs[0], theta=scalar_cfgs[1], z=scalar_cfgs[2]
+        )
+    else:
+        context = create_mapping_context_with_fallback()
+        scalar_cfgs = [
+            JoystickControlCfg.ScalarActionThumbstickMappingCfg(axis=axis)
+            for axis in (ThumbstickAxis.LS_X, ThumbstickAxis.LS_Y, ThumbstickAxis.RS_X)
+        ]
+        mapping_cfg = JoystickControlCfg.CylindricalActionMappingCfg(
+            r=scalar_cfgs[0], theta=scalar_cfgs[1], z=scalar_cfgs[2]
+        )
+
+    mapping = mapping_cfg.class_type(mapping_cfg, "tip", context, action)
+    assert isinstance(mapping, CylindricalActionMapping)
+    factors = scale if isinstance(scale, tuple) else (scale,) * 3
+    current = (5.0, 7.2, -2.0)
+    neutral = tuple(value / factor for value, factor in zip(current, factors))
+    assert mapping.values == pytest.approx(neutral if command == "absolute_position" else (0.0, 0.0, 0.0))
+    assert mapping.info.startswith("r: ")
+    assert ", theta: " in mapping.info
+    assert ", z: " in mapping.info
+
+    if device == "keyboard":
+        for scalar in (mapping._r, mapping._theta, mapping._z):
+            assert isinstance(scalar, KeyboardScalarActionMapping)
+            scalar._key_callback(cast(KeyboardCallback.Data, MockKeyboardEvent(down=True)), should_increase=True)
+    else:
+        assert isinstance(context, JoystickMappingContext)
+        inputs = {ThumbstickAxis.LS_X: 0.25, ThumbstickAxis.LS_Y: 0.5, ThumbstickAxis.RS_X: 0.75}
+        monkeypatch.setattr(context.joystick, "read_thumbstick", inputs.__getitem__)
+
+    offsets = (0.25, 0.5, 0.75)
+    expected = tuple(value + offset for value, offset in zip(neutral, offsets))
+    assert mapping.values == pytest.approx(expected if command == "absolute_position" else offsets)
+
+    action.process_actions(torch.tensor(mapping.values, device=action.device))
+    if command == "velocity":
+        assert action.processed_actions.tolist() == pytest.approx(
+            [offset * factor for offset, factor in zip(offsets, factors)]
+        )
+    else:
+        # Both position modes resolve to the same physical target after action scaling.
+        target = cast(BoomTipPositionAction, action)._target
+        assert target.slew_position == pytest.approx(7.2 + 0.5 * factors[1])
+        target_position = target.position_b
+        local_target = reference.inverse().transformPoint(target_position)
+        assert agx.Vec3(local_target.x(), local_target.y(), 0.0).length() == pytest.approx(5.0 + 0.25 * factors[0])
+        assert local_target.z() == pytest.approx(-2.0 + 0.75 * factors[2])
+
+    # Absolute commands must follow the latest measured state without caching it.
+    q[action._theta_joint_index] = 7.8
+    position = agx.Vec3(0.0, 6.0, 1.0)
+    moved_neutral = tuple(value / factor for value, factor in zip((6.0, 7.8, 1.0), factors))
+    moved_expected = tuple(value + offset for value, offset in zip(moved_neutral, offsets))
+    assert mapping.values == pytest.approx(moved_expected if command == "absolute_position" else offsets)
+
+    if device == "joystick":
+        assert isinstance(context, JoystickMappingContext)
+        monkeypatch.setattr(context.joystick, "read_thumbstick", lambda axis: 0.0)
+    mapping.reset()
+    assert mapping.values == pytest.approx(moved_neutral if command == "absolute_position" else (0.0, 0.0, 0.0))
+
+
+def test_cylindrical_mapping_rejects_cartesian_action(panda_action_env):
+    action_cfg = TaskSpacePositionActionCfg(asset_name="robot", chain_name="arm")
+    action = action_cfg.class_type(action_cfg, panda_action_env)
+    mapping_cfg = KeyboardControlCfg.CylindricalActionMappingCfg(
+        r=KeyboardControlCfg.ScalarActionMappingCfg(key_increase=Key.KEY_2, key_decrease=Key.KEY_1),
+        theta=KeyboardControlCfg.ScalarActionMappingCfg(key_increase=Key.KEY_4, key_decrease=Key.KEY_3),
+        z=KeyboardControlCfg.ScalarActionMappingCfg(key_increase=Key.KEY_6, key_decrease=Key.KEY_5),
+    )
+    with pytest.raises(TypeError, match="requires a boom-tip position or velocity action"):
+        mapping_cfg.class_type(mapping_cfg, "tip", KeyboardMappingContext(), action)
