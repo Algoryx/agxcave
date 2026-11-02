@@ -4,7 +4,6 @@ from typing import cast
 import torch
 import agx
 from agxcave.agxenvs.assets.KomatsuExcavator.komatsu_excavator import KomatsuExcavator
-from agxcave.agxenvs.assets import MeshObject
 from agxcave.agxenvs import ManagerBasedEnv
 from agxcave.agxenvs.utils.agx_math import transform_point_to_local, transform_vector_to_local
 from agxcave.agxenvs.utils.agx_utils import vec3_to_tensor
@@ -20,9 +19,9 @@ def rock_pos_rel_cabin(
     Rock position expressed in the cabin frame (consistent with other observations).
     Returns [x, y, z] in cabin coordinates.
     """
-    robot = cast(KomatsuExcavator, env.scene.assets[robot_cfg.name])
+    robot = cast(KomatsuExcavator, env.scene.articulations[robot_cfg.name])
 
-    body = cast(MeshObject, env.scene.assets[body_cfg.name])
+    body = env.scene.mesh_objects[body_cfg.name]
     body_pos_w = body.get_position()
 
     # Express the position in the robot cabin frame
@@ -39,7 +38,7 @@ def ee_lin_pos_c(
     End-effector linear position expressed in the cabin frame.
     Returns [x, y, z] in cabin coordinates.
     """
-    robot = cast(KomatsuExcavator, env.scene.assets[robot_cfg.name])
+    robot = cast(KomatsuExcavator, env.scene.articulations[robot_cfg.name])
     ee_pos_c = transform_point_to_local(robot.get_tip_position(), robot.cabin_frame)
     return vec3_to_tensor(ee_pos_c, env.device).unsqueeze(0)
 
@@ -52,7 +51,7 @@ def ee_lin_vel_c(
     End-effector linear velocity expressed in the cabin frame.
     Returns [vx, vy, vz] in cabin coordinates.
     """
-    robot = cast(KomatsuExcavator, env.scene.assets[robot_cfg.name])
+    robot = cast(KomatsuExcavator, env.scene.articulations[robot_cfg.name])
     ee_vel_c = transform_vector_to_local(robot.get_tip_velocity(), robot.cabin_frame)
 
     return vec3_to_tensor(ee_vel_c, env.device).unsqueeze(0)
@@ -68,7 +67,7 @@ def ee_to_target_c(
     The target position is read from the CommandManager via command_name.
     Returns [dx, dy, dz] in cabin coordinates.
     """
-    robot = cast(KomatsuExcavator, env.scene.assets[robot_cfg.name])
+    robot = cast(KomatsuExcavator, env.scene.articulations[robot_cfg.name])
     ee_pos_w = robot.get_tip_position()
     target = env.command_manager.get_command(command_name).float()
 
@@ -94,7 +93,7 @@ def target_pos_relative_to_excavator(
         robot_cfg: Configuration for the robot asset
         target_world_pos: Target position in world coordinates [x, y, z]
     """
-    robot = cast(KomatsuExcavator, env.scene.assets[robot_cfg.name])
+    robot = cast(KomatsuExcavator, env.scene.articulations[robot_cfg.name])
 
     # Convert target world position to AGX Vec3
     target_pos_w = agx.Vec3(target_world_pos[0], target_world_pos[1], target_world_pos[2])

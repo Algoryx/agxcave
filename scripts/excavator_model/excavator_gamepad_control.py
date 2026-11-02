@@ -23,7 +23,6 @@ from agxcave.agxenvs.assets.KomatsuExcavator.komatsu_excavator_cfg import (
 from agxcave.agxenvs.utils.configclass import configclass
 from agxcave.agxenvs.scene import InteractiveSceneCfg
 from agxcave.agxenvs.scene import InteractiveScene
-from agxcave.agxenvs.ui import Viewer
 from agxcave.agxenvs.common import ViewerCfg
 from agxcave.agxenvs.terrains.terrain_model_cfg import DeformableTerrainCfg
 from agxcave.agxenvs.terrains.heightfield_source_cfg import HeightfieldGeneratorCfg
@@ -82,10 +81,9 @@ def build_scene():
 
     sim_ctx = SimulationContext.create_from_agx_env(simulation(), application(), root())
     scene = InteractiveScene(SceneCfg(), sim_ctx=sim_ctx)
-    _ = Viewer(scene.cfg.viewer)
     scene.reset()
 
-    robot: KomatsuExcavator = cast(KomatsuExcavator, scene.get_asset("robot"))
+    robot: KomatsuExcavator = cast(KomatsuExcavator, scene.articulations["robot"])
 
     control = GamepadControl(
         arm_control=ExcavatorArmGamepadController(robot),

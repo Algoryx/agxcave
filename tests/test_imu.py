@@ -224,3 +224,24 @@ def test_imu_observations_and_stability_use_buffered_data(imu_setup):
     torch.testing.assert_close(imu_pitch_from_ypr(env, cfg), torch.tensor([[0.2]]), atol=1e-6, rtol=0)
     torch.testing.assert_close(imu_yaw_from_ypr(env, cfg), torch.tensor([[0.0]]), atol=1e-6, rtol=0)
     assert chassis_stability_penalty(env, cfg).item() == pytest.approx(2.0)
+
+
+def test_excavator_observations_use_cabin_frame_and_articulation_registry(imu_setup):
+    from types import SimpleNamespace
+    from typing import cast
+
+    import torch
+
+    from agxcave.agxenvs import ManagerBasedEnv
+    from agxcave.agxtasks.excavator.mdp.observations import ee_lin_pos_c, ee_lin_vel_c
+
+    _, body, frame = imu_setup
+    body.setRotation(agx.Quat(math.pi / 2, agx.Vec3.Z_AXIS()))
+    robot = SimpleNamespace(
+        cabin_frame=frame,
+        get_tip_position=lambda: agx.Vec3(1, 3, 3),
+        get_tip_velocity=lambda: agx.Vec3(0, 1, 0),
+    )
+    env = cast(ManagerBasedEnv, SimpleNamespace(scene=SimpleNamespace(articulations={"robot": robot}), device="cpu"))
+    torch.testing.assert_close(ee_lin_pos_c(env), torch.tensor([[1.0, 0.0, 0.0]]), atol=1e-6, rtol=0)
+    torch.testing.assert_close(ee_lin_vel_c(env), torch.tensor([[1.0, 0.0, 0.0]]), atol=1e-6, rtol=0)

@@ -11,7 +11,6 @@ import torch
 pytest.importorskip("agx", reason="AGX Dynamics bindings are required for task-space action tests.")
 
 from agxcave.agxenvs import ManagerBasedEnv
-from agxcave.agxenvs.assets.articulation_cfg import ArticulationCfg
 from agxcave.agxenvs.assets.asset_cfg import AssetBaseCfg
 from agxcave.agxenvs.assets.Franka.franka import FRANKA_PANDA_CFG
 from agxcave.agxenvs.assets.GoFa.gofa import GOFA_5_SCHUNK_EGPC_FINGER2_VEL_CTRL_CFG
@@ -129,14 +128,14 @@ def panda_action_runtime_env(request) -> Generator[ManagerBasedEnv, None, None]:
         SimulationCfg(headless=not render, render_interval=1 if render else 0),
         agx_args=None,
     )
-    scene = InteractiveScene(cfg=_SceneCfg(), sim_ctx=sim_ctx)
+    scene_cfg = _SceneCfg()
+    scene_cfg.viewer = _TEST_VIEWER_CFG
+    scene = InteractiveScene(cfg=scene_cfg, sim_ctx=sim_ctx)
     scene.reset()
-    viewer = Viewer(_TEST_VIEWER_CFG) if render else None
+    viewer = scene.viewer
     try:
         yield cast(ManagerBasedEnv, _RuntimeEnv(scene=scene, sim_ctx=sim_ctx, render=render, viewer=viewer))
     finally:
-        if viewer is not None:
-            viewer.close()
         scene.close()
         sim_ctx.close()
 
@@ -148,14 +147,14 @@ def gofa_velocity_action_runtime_env(request) -> Generator[ManagerBasedEnv, None
         SimulationCfg(headless=not render, render_interval=1 if render else 0),
         agx_args=None,
     )
-    scene = InteractiveScene(cfg=_GoFaVelocitySceneCfg(), sim_ctx=sim_ctx)
+    scene_cfg = _GoFaVelocitySceneCfg()
+    scene_cfg.viewer = _TEST_VIEWER_CFG
+    scene = InteractiveScene(cfg=scene_cfg, sim_ctx=sim_ctx)
     scene.reset()
-    viewer = Viewer(_TEST_VIEWER_CFG) if render else None
+    viewer = scene.viewer
     try:
         yield cast(ManagerBasedEnv, _RuntimeEnv(scene=scene, sim_ctx=sim_ctx, render=render, viewer=viewer))
     finally:
-        if viewer is not None:
-            viewer.close()
         scene.close()
         sim_ctx.close()
 
@@ -180,7 +179,7 @@ def test_task_space_action_resolves_configured_named_chain(multi_chain_panda_act
         multi_chain_panda_action_env,
     )
 
-    robot = cast(ArticulationCfg, multi_chain_panda_action_env.scene.assets["robot"])
+    robot = multi_chain_panda_action_env.scene.articulations["robot"]
     assert action._chain is robot.kinematic_chains["secondary"]
 
 

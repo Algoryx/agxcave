@@ -36,7 +36,7 @@ class ArticulationCfg(AssetBaseCfg):
         rebind: bool = False
         """If true, use this 'state' as the zero reference for the constraints """
 
-    class_type: type = Articulation
+    class_type: type[Articulation] = Articulation
 
     relaxation: RelaxationCfg = RelaxationCfg()
 

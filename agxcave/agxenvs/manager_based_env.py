@@ -58,10 +58,6 @@ class ManagerBasedEnv(gym.Env):
         # Build the scene under that same sim & app
         self.scene = InteractiveScene(cfg.scene, sim_ctx=self._sim_ctx)
 
-        self.viewer = None
-        if self.cfg.sim.render_interval > 0 and self.cfg.scene.viewer is not None:
-            self.viewer = Viewer(self.cfg.scene.viewer)
-
         # ────────────────────────────────────────────────────────────────────
         # 1) Instantiate all managers (most are optional)
         # ────────────────────────────────────────────────────────────────────
@@ -204,7 +200,7 @@ class ManagerBasedEnv(gym.Env):
             if teleopt_info:
                 self.extras["log"].update(teleopt_info)
             if self.scene.scene_decorator is not None:
-                self.scene.update(StepContext(info=teleopt_info.get("keybind_info")))
+                self.scene.update_overlay(StepContext(info=teleopt_info.get("keybind_info")))
 
         # Reset callbacks retain the completed episode's counters. Initial
         # observations and dt=0 reward/cost evaluation start at episode step zero.
@@ -249,7 +245,7 @@ class ManagerBasedEnv(gym.Env):
                 sensor.update(self._sim_ctx.dt)
             info["action_source"] = action_source
             if self.scene.scene_decorator is not None:
-                self.scene.update(StepContext(info=info.get("keybind_info")))
+                self.scene.update_overlay(StepContext(info=info.get("keybind_info")))
             return self._last_obs, 0.0, False, False, info
 
         # Process action if provided, from keyboard or from agent
@@ -272,7 +268,7 @@ class ManagerBasedEnv(gym.Env):
 
             # Update HUD only when we actually render
             if do_render and self.scene.scene_decorator is not None:
-                self.scene.update(
+                self.scene.update_overlay(
                     StepContext(
                         actions=self.action_manager.get_active_iterable_terms(),
                         observations=self.observation_manager.get_active_iterable_terms(),
@@ -356,6 +352,11 @@ class ManagerBasedEnv(gym.Env):
     # ────────────────────────────────────────────────────────────────────────────
 
     @property
+    def viewer(self) -> Viewer | None:
+        """Camera controller owned by the scene, if rendering is enabled."""
+        return self.scene.viewer
+
+    @property
     def physics_dt(self) -> float:
         return self.cfg.sim.dt
 
@@ -376,8 +377,6 @@ class ManagerBasedEnv(gym.Env):
 
     def close(self):
 
-        if self.viewer is not None:
-            self.viewer.close()
         self.scene.close()
 
         self._sim_ctx.close()

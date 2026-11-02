@@ -227,7 +227,7 @@ def create_track_friction_model(
     solve_type: agx.FrictionModel = agx.FrictionModel.DIRECT,
     scale_with_depth: bool = False,
 ) -> agx.ConstantNormalForceOrientedBoxFrictionModel:
-    asset = scene.assets.get(asset_name)
+    asset = scene.articulations.get(asset_name)
     if not isinstance(asset, KomatsuExcavator):
         raise TypeError(f"Expected KomatsuExcavator, got {type(asset).__name__}")
 
