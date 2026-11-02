@@ -33,6 +33,8 @@ from .hydra_cli_utils import build_hydra_argv
 
 import agxcave.agxtasks  # noqa: F401 - task registration
 
+# Force wandb to use thread-isolated service layers to survive spawn processes
+os.environ["WANDB_START_METHOD"] = "thread"
 
 class SimpleCheckpointCallback(BaseCallback):
     def __init__(self, save_freq: int, save_path: str, verbose: int = 1):
@@ -301,7 +303,6 @@ def _run_sb3_training(env_cfg, agent_cfg, args_cli):
             config=wandb_config,
             run_name=f"{algorithm.lower()}_{task_clean}_sb3",
             tags=["sb3", algorithm.lower(), task_clean],
-            log_dir=log_dir,
         )
         if wandb_run is not None:
             wandb_info_path = os.path.join(log_dir, "wandb_run.txt")
@@ -313,9 +314,9 @@ def _run_sb3_training(env_cfg, agent_cfg, args_cli):
     if args_cli.checkpoint:
         # Load the appropriate model type based on algorithm
         if algorithm == "PPO":
-            model = PPO.load(args_cli.checkpoint, env=vec_env, device=device, tensorboard_log=tensorboard_dir)
+            model = PPO.load(args_cli.checkpoint, env=vec_env, device=device)
         elif algorithm == "SAC":
-            model = SAC.load(args_cli.checkpoint, env=vec_env, device=device, tensorboard_log=tensorboard_dir)
+            model = SAC.load(args_cli.checkpoint, env=vec_env, device=device)
         model.set_env(vec_env)
     else:
         # Create the appropriate model based on algorithm
