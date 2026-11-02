@@ -1,4 +1,5 @@
 import math
+from typing import cast
 
 import agx
 import numpy as np
@@ -209,14 +210,16 @@ def test_imu_observations_and_stability_use_buffered_data(imu_setup):
 
     import torch
 
+    from agxcave.agxenvs import ManagerBasedEnv
     from agxcave.agxenvs.managers.scene_entity_cfg import SceneEntityCfg
     from agxcave.agxenvs.mdp.observations import imu_pitch_from_ypr, imu_yaw_from_ypr, imu_ypr
     from agxcave.agxtasks.excavator.mdp.rewards import chassis_stability_penalty
 
     imu, body, _ = imu_setup
     body.setRotation(agx.Quat(0.2, agx.Vec3.Y_AXIS()))
-    env = SimpleNamespace(scene=SimpleNamespace(sensors={"imu": imu}), device="cpu")
+    env = cast(ManagerBasedEnv, SimpleNamespace(scene=SimpleNamespace(sensors={"imu": imu}), device="cpu"))
     cfg = SceneEntityCfg(name="imu")
+
     torch.testing.assert_close(imu_ypr(env, cfg), torch.tensor([[0.0, 0.2, 0.0]]), atol=1e-6, rtol=0)
     torch.testing.assert_close(imu_pitch_from_ypr(env, cfg), torch.tensor([[0.2]]), atol=1e-6, rtol=0)
     torch.testing.assert_close(imu_yaw_from_ypr(env, cfg), torch.tensor([[0.0]]), atol=1e-6, rtol=0)
