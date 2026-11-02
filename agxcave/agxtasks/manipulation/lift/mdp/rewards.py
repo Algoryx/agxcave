@@ -3,7 +3,6 @@ from typing import Sequence, cast
 import torch
 
 from agxcave.agxenvs import ManagerBasedEnv
-from agxcave.agxenvs.assets import Articulation, RigidBody
 from agxcave.agxenvs.managers.scene_entity_cfg import SceneEntityCfg
 from agxcave.agxenvs.utils.agx_utils import vec3_to_tensor
 
@@ -11,7 +10,7 @@ from agxcave.agxenvs.utils.agx_utils import vec3_to_tensor
 def object_is_lifted(
     env: ManagerBasedEnv, minimal_height: float, object_cfg: SceneEntityCfg = SceneEntityCfg("cube")
 ) -> torch.Tensor:
-    cube = cast(RigidBody, env.scene.assets[object_cfg.name])
+    cube = env.scene.rigid_bodies[object_cfg.name]
     cube_z = cube.body.getPosition().z()
 
     is_lifted = 1.0 if cube_z > minimal_height else 0.0
@@ -24,8 +23,8 @@ def object_ee_distance(
     object_cfg: SceneEntityCfg = SceneEntityCfg("cube"),
     robot_cfg: SceneEntityCfg = SceneEntityCfg("robot"),
 ) -> torch.Tensor:
-    robot = cast(Articulation, env.scene.assets[robot_cfg.name])
-    cube = cast(RigidBody, env.scene.assets[object_cfg.name])
+    robot = env.scene.articulations[robot_cfg.name]
+    cube = env.scene.rigid_bodies[object_cfg.name]
     ee_pos = robot.get_observer_frame(cast(str, robot.cfg.ee_frame_name)).getPosition()
     cube_pos = cube.body.getPosition()
 
@@ -54,7 +53,7 @@ def joint_vel_l2(
     asset_cfg: SceneEntityCfg = SceneEntityCfg("robot"),
     joint_names: Sequence[str] | None = None,
 ) -> torch.Tensor:
-    robot = cast(Articulation, env.scene.assets[asset_cfg.name])
+    robot = env.scene.articulations[asset_cfg.name]
 
     joint_names = robot.cfg.joint_names if joint_names is None else joint_names
 
@@ -73,7 +72,7 @@ def object_goal_distance(
     object_cfg: SceneEntityCfg = SceneEntityCfg("cube"),
 ) -> torch.Tensor:
     """Reward the agent for moving the object to the commanded goal position."""
-    cube = cast(RigidBody, env.scene.assets[object_cfg.name])
+    cube = env.scene.rigid_bodies[object_cfg.name]
 
     command = env.command_manager.get_command(command_name).float()
     goal_pos = torch.tensor([*command.tolist()], device=env.device)
@@ -94,7 +93,7 @@ def object_goal_tracking_lifted(
     object_cfg: SceneEntityCfg = SceneEntityCfg("cube"),
 ) -> torch.Tensor:
     """Reward moving the object to the goal, but only while it is lifted."""
-    cube = cast(RigidBody, env.scene.assets[object_cfg.name])
+    cube = env.scene.rigid_bodies[object_cfg.name]
 
     command = env.command_manager.get_command(command_name).float()
     goal_pos = torch.tensor([*command.tolist()], device=env.device)

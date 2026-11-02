@@ -94,7 +94,7 @@ class UniformPositionCommand(CommandTerm):
             if self._marker_frame is None:
                 self._marker_frame = agx.ObserverFrame("reach_target_frame")
                 self._env.scene.sim.add(self._marker_frame)
-                root = getattr(self._env.scene, "root", None)
+                root = self._env.scene.root
                 if root is not None:
                     agxOSG.createVisual(self._marker_frame, root, 0.8)
 

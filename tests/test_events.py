@@ -4,7 +4,6 @@ from typing import Protocol, cast
 pytest.importorskip("agx", reason="AGX Dynamics bindings are required for Franka event tests.")
 
 from agxcave.agxenvs.assets import (
-    Articulation,
     BoxRigidBody,
     BoxRigidBodyCfg,
     RigidBodyCollection,
@@ -52,7 +51,7 @@ def _cleanup_simulation_context() -> None:
 
 
 def _panda_joint4_position(env: ManagerBasedEnv) -> float:
-    robot = cast(Articulation, env.scene.assets["robot"])
+    robot = env.scene.articulations["robot"]
     return robot.joint_interface.position(PANDA_JOINT4)
 
 

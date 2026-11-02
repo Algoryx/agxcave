@@ -26,7 +26,7 @@ def object_dropping(
     object_cfg: SceneEntityCfg = SceneEntityCfg("cube"),
 ) -> torch.Tensor:
     """Terminate the episode if the object falls off the table (below minimum height)."""
-    cube: RigidBody = env.scene.assets[object_cfg.name]
+    cube: RigidBody = env.scene.rigid_bodies[object_cfg.name]
     cube_z = cube.body.getPosition().z()
 
     # True if dropped

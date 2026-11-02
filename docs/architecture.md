@@ -44,9 +44,11 @@ A task is a named problem definition registered with Gymnasium, for example
 an environment config. At runtime, `gym.make(...)` creates a `ManagerBasedEnv`
 instance from that config.
 
-The task config selects which scene, assets, terrain, sensors, managers, and
-MDP terms are active. Scenes assemble AGX-backed simulation objects such as
-assets, contact materials, sensors, and terrains.
+The task config selects which scene, assets, managers, and MDP terms are active.
+Scenes assemble AGX-backed scene objects such as articulations, rigid bodies,
+rigid-body collections, mesh objects, contact materials, sensors, and terrain.
+
+Articulations are reusable articulated objects such as robots, vehicles, or tools.
 
 Managers turn configured MDP terms into runtime behavior. They apply actions,
 compute observations, rewards, costs, commands, terminations, events,
@@ -68,8 +70,13 @@ This corrects the earlier behavior that reapplied each delta on every physics
 step. Existing policies or teleoperation settings that relied on that repeated
 application may need their action scale retuned for the policy update rate.
 
-Assets are reusable AGX-backed objects such as robots, vehicles, tools, or
-props.
+Rigid-body collections own and manage their member assets.
+
+`InteractiveScene` assembles assets, terrain, contact materials, and sensors
+from the scene config and coordinates their lifecycle. Managers and MDP terms
+access these objects through the scene's common and category-specific registries.
+`SimulationContext` provides the simulation, application, and graphics root
+used by the scene and handles simulation teardown.
 
 ```mermaid
 flowchart TD
@@ -133,8 +140,8 @@ AGXCave therefore uses a close callchain on teardown with entrypoints at Manager
 
 ```
 ManagerBasedEnv.close()
-  viewer.close()
   scene.close()
+    viewer.close()
     sensor.close()
     asset.close()
       Forwarder895.close()

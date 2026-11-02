@@ -8,7 +8,7 @@ from agxcave.agxenvs.ui import Viewer
 class ViewerCfg(ConfigBase):
     """Configuration for a viewing camera in AGX."""
 
-    class_type: type = Viewer
+    class_type: type[Viewer] = Viewer
     """Class used to construct the viewer."""
 
     name: str = "main_camera"
