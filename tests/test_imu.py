@@ -1,10 +1,11 @@
 import math
+from dataclasses import FrozenInstanceError
 
 import agx
 import numpy as np
 import pytest
 
-from agxcave.agxenvs.sensors import IdealIMU, IdealIMUCfg
+from agxcave.agxenvs.sensors import IdealIMU, IdealIMUCfg, IdealImuData
 from agxcave.agxenvs.utils.agx_math import (
     distance_2d_from_frame_to_point,
     relative_yaw_pitch_roll,
@@ -112,7 +113,7 @@ def test_imu_adjustment_axes(imu_setup, adjustment, expected_rpy):
 
 def test_imu_data_refreshes_and_survives_reset(imu_setup):
     imu, body, frame = imu_setup
-    data = imu.data
+    data = imu.data.to_numpy()
     assert data.shape == (12,)
     assert data.dtype == np.float64
     np.testing.assert_allclose(data[:9], [1, 2, 3, 0, 0, 0, 4, 5, 6])
@@ -120,7 +121,7 @@ def test_imu_data_refreshes_and_survives_reset(imu_setup):
     body.setPosition(agx.Vec3(7, 8, 9))
     imu.update(0.01)
     imu.reset()
-    np.testing.assert_allclose(imu.data[:3], [7, 8, 9])
+    np.testing.assert_allclose(imu.data.to_numpy()[:3], [7, 8, 9])
     np.testing.assert_allclose(data[:3], [1, 2, 3])
 
 
@@ -140,7 +141,7 @@ def test_imu_period_caches_all_measurements(imu_setup):
     _, body, _ = imu_setup
     imu = IdealIMU(IdealIMUCfg(attachment_frame_name="imu_frame", update_period=0.1))
     try:
-        initial = imu.data
+        initial = imu.data.to_numpy()
         initial_local_velocity = tuple(imu.local_velocity)
         initial_angular_velocity = tuple(imu.angular_velocity)
         initial_local_angular_velocity = tuple(imu.local_angular_velocity)
@@ -149,19 +150,19 @@ def test_imu_period_caches_all_measurements(imu_setup):
         body.setAngularVelocity(agx.Vec3(0.4, 0.5, 0.6))
         body.setRotation(agx.Quat(math.pi / 2, agx.Vec3.Z_AXIS()))
         imu.update(0.05)
-        np.testing.assert_allclose(imu.data, initial)
+        np.testing.assert_allclose(imu.data.to_numpy(), initial)
         assert tuple(imu.local_velocity) == pytest.approx(initial_local_velocity)
         assert tuple(imu.angular_velocity) == pytest.approx(initial_angular_velocity)
         assert tuple(imu.local_angular_velocity) == pytest.approx(initial_local_angular_velocity)
         imu.update(0.05)
-        np.testing.assert_allclose(imu.data[:3], [7, 8, 9])
+        np.testing.assert_allclose(imu.data.to_numpy()[:3], [7, 8, 9])
         assert imu.ypr == pytest.approx((math.pi / 2, 0, 0), abs=1e-12)
         assert tuple(imu.local_velocity) == pytest.approx((2, -1, 3))
         assert tuple(imu.angular_velocity) == pytest.approx((0.4, 0.5, 0.6))
         assert tuple(imu.local_angular_velocity) == pytest.approx((0.5, -0.4, 0.6))
         body.setPosition(agx.Vec3(10, 11, 12))
         imu.reset()
-        np.testing.assert_allclose(imu.data[:3], [10, 11, 12])
+        np.testing.assert_allclose(imu.data.to_numpy()[:3], [10, 11, 12])
     finally:
         imu.close()
 

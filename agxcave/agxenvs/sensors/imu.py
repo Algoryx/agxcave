@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
 import agx
@@ -12,6 +13,61 @@ from .sensor import Sensor
 
 if TYPE_CHECKING:
     from .imu_cfg import IdealIMUCfg
+
+
+@dataclass(frozen=True)
+class IdealImuData:
+    """One reading from an IdealIMU."""
+
+    position: agx.Vec3
+    rotation: agx.Quat
+    velocity: agx.Vec3
+    local_velocity: agx.Vec3
+    angular_velocity: agx.Vec3
+    local_angular_velocity: agx.Vec3
+    acceleration: agx.Vec3
+    local_acceleration: agx.Vec3
+    euler_angle_adjustment: tuple[float, float, float]
+
+    @property
+    def ypr(self) -> tuple[float, float, float]:
+        """Adjusted yaw, pitch and roll in radians (AGX ZYXr convention)."""
+        angle = agx.EulerAngles(self.rotation, agx.EulerConvention.ZYXr).asVec3() + agx.Vec3(
+            *self.euler_angle_adjustment
+        )
+        ypr = agx.EulerAngles(angle, agx.EulerConvention.XYZs)
+        return ypr.x(), ypr.y(), ypr.z()
+
+    @property
+    def rpy(self) -> tuple[float, float, float]:
+        """Adjusted roll, pitch and yaw in radians (AGX XYZs convention)."""
+        yaw_adjustment, pitch_adjustment, roll_adjustment = self.euler_angle_adjustment
+        angle = agx.EulerAngles(self.rotation, agx.EulerConvention.XYZs).asVec3() + agx.Vec3(
+            roll_adjustment, pitch_adjustment, yaw_adjustment
+        )
+        rpy = agx.EulerAngles(angle, agx.EulerConvention.XYZs)
+        return rpy.x(), rpy.y(), rpy.z()
+
+    @property
+    def acceleration_magnitude(self) -> float:
+        """Magnitude of the kinematic acceleration in metres per second squared."""
+        return self.acceleration.length()
+
+    def to_numpy(self) -> np.ndarray:
+        """Return a fresh float64 array of shape (12,).
+
+        Layout: world position, adjusted yaw/pitch/roll, world linear velocity,
+        and world linear acceleration, each with three components.
+        """
+        return np.array(
+            [
+                *self.position,
+                *self.ypr,
+                *self.velocity,
+                *self.acceleration,
+            ],
+            dtype=np.float64,
+        )
 
 
 class IdealIMU(Sensor):
@@ -35,47 +91,36 @@ class IdealIMU(Sensor):
         self.euler_angle_adjustment = agx.Vec3(*self.cfg.euler_angle_adjustment)
 
     def _update_buffers_impl(self) -> None:
-        self._position = self.attachment_frame.getPosition()
-        self._rotation = self.attachment_frame.getRotation()
-        self._velocity = self.attachment_frame.getVelocity()
-        self._local_velocity = transform_vector_to_local(self._velocity, self.attachment_frame)
-        self._angular_velocity = self.attachment_frame.getAngularVelocity()
-        self._local_angular_velocity = transform_vector_to_local(self._angular_velocity, self.attachment_frame)
-        self._acceleration = self.attachment_frame.getAcceleration()
-        self._local_acceleration = transform_vector_to_local(self._acceleration, self.attachment_frame)
+        frame = self.attachment_frame
+        velocity = frame.getVelocity()
+        angular_velocity = frame.getAngularVelocity()
+        acceleration = frame.getAcceleration()
+        self._data = IdealImuData(
+            position=frame.getPosition(),
+            rotation=frame.getRotation(),
+            velocity=velocity,
+            local_velocity=transform_vector_to_local(velocity, frame),
+            angular_velocity=angular_velocity,
+            local_angular_velocity=transform_vector_to_local(angular_velocity, frame),
+            acceleration=acceleration,
+            local_acceleration=transform_vector_to_local(acceleration, frame),
+            euler_angle_adjustment=(
+                self.euler_angle_adjustment.x(),
+                self.euler_angle_adjustment.y(),
+                self.euler_angle_adjustment.z(),
+            ),
+        )
 
     @property
-    def data(self) -> np.ndarray:
-        """Return a fresh float64 array of shape (12,).
-
-        Layout: world position (x, y, z), adjusted yaw/pitch/roll, world linear
-        velocity (x, y, z), world linear acceleration (x, y, z). Units are
-        metres, radians, metres/second, and metres/second squared respectively.
-        """
-        position = self.position
-        velocity = self.velocity
-        acceleration = self.acceleration
-        return np.array(
-            [
-                position.x(),
-                position.y(),
-                position.z(),
-                *self.ypr,
-                velocity.x(),
-                velocity.y(),
-                velocity.z(),
-                acceleration.x(),
-                acceleration.y(),
-                acceleration.z(),
-            ],
-            dtype=np.float64,
-        )
+    def data(self) -> IdealImuData:
+        """Return the current buffered IMU sample."""
+        self._update_outdated_buffers()
+        return self._data
 
     @property
     def position(self) -> agx.Vec3:
         """Observer frame position in world coordinates (x, y, z), in metres."""
-        self._update_outdated_buffers()
-        return self._position
+        return self.data.position
 
     @property
     def ypr(self) -> tuple[float, float, float]:
@@ -83,12 +128,7 @@ class IdealIMU(Sensor):
 
         The configured adjustment is added component-wise to AGX ZYXr angles.
         """
-        self._update_outdated_buffers()
-        quaternion = self._rotation
-        # adjust the yaw, pitch and roll if necessary
-        angle = agx.EulerAngles(quaternion, agx.EulerConvention.ZYXr).asVec3() + self.euler_angle_adjustment
-        ypr = agx.EulerAngles(angle, agx.EulerConvention.XYZs)
-        return ypr.x(), ypr.y(), ypr.z()
+        return self.data.ypr
 
     @property
     def rpy(self) -> tuple[float, float, float]:
@@ -96,39 +136,27 @@ class IdealIMU(Sensor):
 
         The configured adjustment is added component-wise to AGX XYZs angles.
         """
-        self._update_outdated_buffers()
-        quaternion = self._rotation
-        # adjust the yaw, pitch and roll if necessary
-        adjustment = self.euler_angle_adjustment
-        angle = agx.EulerAngles(quaternion, agx.EulerConvention.XYZs).asVec3() + agx.Vec3(
-            adjustment.z(), adjustment.y(), adjustment.x()
-        )
-        rpy = agx.EulerAngles(angle, agx.EulerConvention.XYZs)
-        return rpy.x(), rpy.y(), rpy.z()
+        return self.data.rpy
 
     @property
     def velocity(self) -> agx.Vec3:
         """Linear velocity along the world X, Y and Z axes, in metres per second."""
-        self._update_outdated_buffers()
-        return self._velocity
+        return self.data.velocity
 
     @property
     def local_velocity(self) -> agx.Vec3:
         """Linear velocity along the observer frame's X, Y and Z axes, in metres per second."""
-        self._update_outdated_buffers()
-        return self._local_velocity
+        return self.data.local_velocity
 
     @property
     def angular_velocity(self) -> agx.Vec3:
         """Angular velocity around the world X, Y and Z axes, in radians per second."""
-        self._update_outdated_buffers()
-        return self._angular_velocity
+        return self.data.angular_velocity
 
     @property
     def local_angular_velocity(self) -> agx.Vec3:
         """Angular velocity around the observer frame's X, Y and Z axes, in radians per second."""
-        self._update_outdated_buffers()
-        return self._local_angular_velocity
+        return self.data.local_angular_velocity
 
     @property
     def acceleration(self) -> agx.Vec3:
@@ -136,8 +164,7 @@ class IdealIMU(Sensor):
 
         This is AGX's acceleration without gravity compensation.
         """
-        self._update_outdated_buffers()
-        return self._acceleration
+        return self.data.acceleration
 
     @property
     def local_acceleration(self) -> agx.Vec3:
@@ -146,10 +173,9 @@ class IdealIMU(Sensor):
         This is a coordinate transform of AGX's acceleration; it does not add
         gravity or simulate an accelerometer's specific-force reading.
         """
-        self._update_outdated_buffers()
-        return self._local_acceleration
+        return self.data.local_acceleration
 
     @property
     def acceleration_magnitude(self) -> float:
         """Magnitude of the kinematic acceleration, in metres per second squared."""
-        return self.acceleration.length()
+        return self.data.acceleration_magnitude
