@@ -46,18 +46,7 @@ class Forwarder895(Articulation):
         positions = ["fl", "fr", "rl", "rr"]
         self.bogies = [WheelBogie(p, model_path, self._assembly) for p in positions]
 
-        # Transform of front_frame is a bit twisted for some reason, this is the transform needed to
-        # get the observer frame straight.
-        # fmt:off
-        transform = agx.AffineMatrix4x4(
-            0.997841,    0.0631858, -0.0179085, 0.0,
-           -0.00855103, -0.145365,  -0.989341,  0.0,
-           -0.0651156,   0.987358,  -0.144511,  0.0,
-            0.0,          0.0,        0.0,       1.0,
-        )
-        # fmt: on
-        self.observer = agx.ObserverFrame("front_frame_observer", self.get_rigid_body("FrontFrame"), transform)
-        self.sim.add(self.observer)
+        self.observer = self.get_observer_frame("FrontFrame.front_frame_observer")
         self.engine_control = EngineControl(self.joint_interface.signals, self.observer)
         self.sim.add(self.engine_control)
 

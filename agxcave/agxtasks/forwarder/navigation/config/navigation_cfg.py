@@ -44,7 +44,7 @@ class _BaseNavigationSceneCfg(InteractiveSceneCfg):
     )
     robot = KOMATSU_FORWARDER_CFG
     imu = IdealIMUCfg(
-        attachment_frame_name="front_frame_observer",
+        attachment_frame_name=robot.plx_cfg.get_full_name("FrontFrame.front_frame_observer"),
         euler_angle_adjustment=(0.0, 0.0, -math.pi / 2),
     )
     terrain: TerrainBaseCfg = MISSING
