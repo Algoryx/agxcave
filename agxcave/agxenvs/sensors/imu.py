@@ -16,7 +16,7 @@ if TYPE_CHECKING:
 
 
 @dataclass(frozen=True)
-class IdealImuData:
+class IdealIMUData:
     """One reading from an IdealIMU."""
 
     position: agx.Vec3
@@ -101,7 +101,7 @@ class IdealIMU(Sensor):
         )
         ypr = agx.EulerAngles(ypr_angles, agx.EulerConvention.XYZs)
         rpy = agx.EulerAngles(rpy_angles, agx.EulerConvention.XYZs)
-        self._data = IdealImuData(
+        self._data = IdealIMUData(
             position=frame.getPosition(),
             velocity=velocity,
             local_velocity=transform_vector_to_local(velocity, frame),
@@ -114,7 +114,7 @@ class IdealIMU(Sensor):
         )
 
     @property
-    def data(self) -> IdealImuData:
+    def data(self) -> IdealIMUData:
         """Return the current buffered IMU sample."""
         self._update_outdated_buffers()
         return self._data
