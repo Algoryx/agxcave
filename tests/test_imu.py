@@ -5,7 +5,7 @@ import agx
 import numpy as np
 import pytest
 
-from agxcave.agxenvs.sensors import IdealIMU, IdealIMUCfg
+from agxcave.agxenvs.sensors import IdealIMU, IdealIMUCfg, IdealIMUData
 from agxcave.agxenvs.utils.agx_math import (
     distance_2d_from_frame_to_point,
     relative_yaw_pitch_roll,
@@ -118,8 +118,11 @@ def test_adjusted_orientation_is_stored_per_reading(imu_setup):
         assert reading.ypr == pytest.approx((0.2, 0.1, -0.3))
         assert reading.rpy == pytest.approx((-0.3, 0.1, 0.2))
         imu.euler_angle_adjustment = agx.Vec3(0.4, 0.0, 0.0)
+        _, body, _ = imu_setup
+        rotation = agx.Quat(0.3, agx.Vec3.Z_AXIS())
+        body.setRotation(rotation)
         imu.update(0.01)
-        assert imu.data.ypr == pytest.approx((0.4, 0.0, 0.0))
+        assert imu.data.ypr == pytest.approx((0.7, 0.0, 0.0))
         assert reading.ypr == pytest.approx((0.2, 0.1, -0.3))
         assert reading.rpy == pytest.approx((-0.3, 0.1, 0.2))
     finally:
@@ -129,10 +132,10 @@ def test_adjusted_orientation_is_stored_per_reading(imu_setup):
 def test_imu_data_refreshes_and_survives_reset(imu_setup):
     imu, body, frame = imu_setup
     data = imu.data.to_numpy()
-    assert data.shape == (12,)
+    assert data.shape == (27,)
     assert data.dtype == np.float64
-    np.testing.assert_allclose(data[:9], [1, 2, 3, 0, 0, 0, 4, 5, 6])
-    np.testing.assert_allclose(data[9:], tuple(frame.getAcceleration()))
+    np.testing.assert_allclose(data[:9], [1, 2, 3, 4, 5, 6, 4, 5, 6])
+    np.testing.assert_allclose(data[15:18], tuple(frame.getAcceleration()))
     body.setPosition(agx.Vec3(7, 8, 9))
     imu.update(0.01)
     imu.reset()

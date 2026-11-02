@@ -49,17 +49,23 @@ class IdealIMUData:
         return self.acceleration.length()
 
     def to_numpy(self) -> np.ndarray:
-        """Return a fresh float64 array of shape (12,).
+        """Return all stored fields as a fresh float64 array of shape (27,).
 
-        Layout: world position, adjusted yaw/pitch/roll, world linear velocity,
-        and world linear acceleration, each with three components.
+        Layout, with three components each: position, velocity, local velocity,
+        angular velocity, local angular velocity, acceleration, local
+        acceleration, yaw/pitch/roll, and roll/pitch/yaw.
         """
         return np.array(
             [
                 *self.position,
-                *self.ypr,
                 *self.velocity,
+                *self.local_velocity,
+                *self.angular_velocity,
+                *self.local_angular_velocity,
                 *self.acceleration,
+                *self.local_acceleration,
+                *self.ypr,
+                *self.rpy,
             ],
             dtype=np.float64,
         )
