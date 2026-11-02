@@ -1,5 +1,7 @@
 # Releases
 0.1.27-SNAPSHOT:
+  - Add scaled `--realtime` pacing to play, random, teleoperation, and LeRobot dataset collection; visible collection defaults to real time and headless collection to unpaced.
+    - Breaking change: Import `RealtimeWrapper` and `optional_realtime_wrapper` from `agxcave.agxenvs.realtime_wrapper` instead of `agxcave.agxrl.sb3.wrappers`.
   - Store new SB3 and LeRobot training runs under `agxcave_outputs/{sb3,lerobot}/`, grouping SB3 runs by task then experiment, and LeRobot runs by policy then task, with Hydra metadata alongside models and training metrics. SB3 resumes write TensorBoard events into the selected new run. Explicit model paths remain supported.
     - Check occupied destinations before Hydra writes run or sweep metadata, preserving existing files when a run is rejected. LeRobot still permits explicit overwrite and resume.
     - LeRobot supplies task lookup and Hydra output defaults automatically; recipes can omit `run_dir`, `sweep_dir`, and the `hydra` output block. Explicit YAML and command-line overrides retain precedence. The output-default helper is independent of AGX simulation imports.
