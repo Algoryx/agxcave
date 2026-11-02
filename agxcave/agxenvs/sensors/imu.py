@@ -21,8 +21,8 @@ class IdealIMU(Sensor):
     acceleration. Acceleration is not an accelerometer specific-force reading;
     no gravity correction is applied. Euler adjustments are added component-wise.
 
-    With a zero update period, readings are live. With a positive update period,
-    readings are cached and refreshed through the sensor update lifecycle.
+    Readings are buffered and refreshed through the sensor update lifecycle.
+    A zero update period makes the buffer due after every sensor update.
     """
 
     cfg: IdealIMUCfg
@@ -43,12 +43,6 @@ class IdealIMU(Sensor):
         self._local_angular_velocity = transform_vector_to_local(self._angular_velocity, self.attachment_frame)
         self._acceleration = self.attachment_frame.getAcceleration()
         self._local_acceleration = transform_vector_to_local(self._acceleration, self.attachment_frame)
-
-    def _cached(self) -> bool:
-        if self.cfg.update_period > 0.0:
-            self._update_outdated_buffers()
-            return True
-        return False
 
     @property
     def data(self) -> np.ndarray:
@@ -80,9 +74,8 @@ class IdealIMU(Sensor):
     @property
     def position(self) -> agx.Vec3:
         """Observer frame position in world coordinates (x, y, z), in metres."""
-        if self._cached():
-            return self._position
-        return self.attachment_frame.getPosition()
+        self._update_outdated_buffers()
+        return self._position
 
     @property
     def ypr(self) -> tuple[float, float, float]:
@@ -90,7 +83,8 @@ class IdealIMU(Sensor):
 
         The configured adjustment is added component-wise to AGX ZYXr angles.
         """
-        quaternion = self._rotation if self._cached() else self.attachment_frame.getRotation()
+        self._update_outdated_buffers()
+        quaternion = self._rotation
         # adjust the yaw, pitch and roll if necessary
         angle = agx.EulerAngles(quaternion, agx.EulerConvention.ZYXr).asVec3() + self.euler_angle_adjustment
         ypr = agx.EulerAngles(angle, agx.EulerConvention.XYZs)
@@ -102,7 +96,8 @@ class IdealIMU(Sensor):
 
         The configured adjustment is added component-wise to AGX XYZs angles.
         """
-        quaternion = self._rotation if self._cached() else self.attachment_frame.getRotation()
+        self._update_outdated_buffers()
+        quaternion = self._rotation
         # adjust the yaw, pitch and roll if necessary
         adjustment = self.euler_angle_adjustment
         angle = agx.EulerAngles(quaternion, agx.EulerConvention.XYZs).asVec3() + agx.Vec3(
@@ -114,30 +109,26 @@ class IdealIMU(Sensor):
     @property
     def velocity(self) -> agx.Vec3:
         """Linear velocity along the world X, Y and Z axes, in metres per second."""
-        if self._cached():
-            return self._velocity
-        return self.attachment_frame.getVelocity()
+        self._update_outdated_buffers()
+        return self._velocity
 
     @property
     def local_velocity(self) -> agx.Vec3:
         """Linear velocity along the observer frame's X, Y and Z axes, in metres per second."""
-        if self._cached():
-            return self._local_velocity
-        return transform_vector_to_local(self.velocity, self.attachment_frame)
+        self._update_outdated_buffers()
+        return self._local_velocity
 
     @property
     def angular_velocity(self) -> agx.Vec3:
         """Angular velocity around the world X, Y and Z axes, in radians per second."""
-        if self._cached():
-            return self._angular_velocity
-        return self.attachment_frame.getAngularVelocity()
+        self._update_outdated_buffers()
+        return self._angular_velocity
 
     @property
     def local_angular_velocity(self) -> agx.Vec3:
         """Angular velocity around the observer frame's X, Y and Z axes, in radians per second."""
-        if self._cached():
-            return self._local_angular_velocity
-        return transform_vector_to_local(self.angular_velocity, self.attachment_frame)
+        self._update_outdated_buffers()
+        return self._local_angular_velocity
 
     @property
     def acceleration(self) -> agx.Vec3:
@@ -145,9 +136,8 @@ class IdealIMU(Sensor):
 
         This is AGX's acceleration without gravity compensation.
         """
-        if self._cached():
-            return self._acceleration
-        return self.attachment_frame.getAcceleration()
+        self._update_outdated_buffers()
+        return self._acceleration
 
     @property
     def local_acceleration(self) -> agx.Vec3:
@@ -156,9 +146,8 @@ class IdealIMU(Sensor):
         This is a coordinate transform of AGX's acceleration; it does not add
         gravity or simulate an accelerometer's specific-force reading.
         """
-        if self._cached():
-            return self._local_acceleration
-        return transform_vector_to_local(self.acceleration, self.attachment_frame)
+        self._update_outdated_buffers()
+        return self._local_acceleration
 
     @property
     def acceleration_magnitude(self) -> float:

@@ -110,7 +110,7 @@ def test_imu_adjustment_axes(imu_setup, adjustment, expected_rpy):
         imu.close()
 
 
-def test_imu_data_is_live_and_survives_reset(imu_setup):
+def test_imu_data_refreshes_and_survives_reset(imu_setup):
     imu, body, frame = imu_setup
     data = imu.data
     assert data.shape == (12,)
@@ -122,6 +122,18 @@ def test_imu_data_is_live_and_survives_reset(imu_setup):
     imu.reset()
     np.testing.assert_allclose(imu.data[:3], [7, 8, 9])
     np.testing.assert_allclose(data[:3], [1, 2, 3])
+
+
+def test_zero_period_uses_sensor_buffer_lifecycle(imu_setup):
+    imu, body, _ = imu_setup
+    assert tuple(imu.position) == pytest.approx((1, 2, 3))
+    body.setPosition(agx.Vec3(7, 8, 9))
+    body.setVelocity(agx.Vec3(1, 2, 3))
+    assert tuple(imu.position) == pytest.approx((1, 2, 3))
+    assert tuple(imu.velocity) == pytest.approx((4, 5, 6))
+    imu.update(0.01)
+    assert tuple(imu.velocity) == pytest.approx((1, 2, 3))
+    assert tuple(imu.position) == pytest.approx((7, 8, 9))
 
 
 def test_imu_period_caches_all_measurements(imu_setup):
@@ -154,7 +166,7 @@ def test_imu_period_caches_all_measurements(imu_setup):
         imu.close()
 
 
-def test_local_acceleration_live_and_cached(imu_setup, simulation):
+def test_local_acceleration_respects_update_period(imu_setup, simulation):
     live, body, _ = imu_setup
     cached = IdealIMU(IdealIMUCfg(attachment_frame_name="imu_frame", update_period=0.1))
     try:
@@ -171,6 +183,7 @@ def test_local_acceleration_live_and_cached(imu_setup, simulation):
         cached.update(0.05)
         assert tuple(cached.local_acceleration) == pytest.approx(expected_local, abs=1e-10)
         cached.update(0.05)
+        live.update(0.0)
         assert tuple(cached.local_acceleration) == pytest.approx(tuple(live.acceleration), abs=1e-10)
     finally:
         cached.close()
