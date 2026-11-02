@@ -60,3 +60,47 @@ def angle_axis_from(quat: agx.Quat) -> tuple[float, agx.Vec3]:
     angle: float = quat.getAngle()
     axis: agx.Vec3 = quat.getUnitVector()
     return angle, axis
+
+
+def transform_point_to_local(point: agx.Vec3, frame: agx.ObserverFrame) -> agx.Vec3:
+    """Return a world-space point in ``frame`` coordinates.
+
+    Applies both translation and rotation. The frame may be attached to a
+    machine or fixed in the world; the input point is left unchanged.
+    """
+    return frame.transformPointToLocal(point)
+
+
+def transform_vector_to_local(vector: agx.Vec3, frame: agx.ObserverFrame) -> agx.Vec3:
+    """Return a world-space vector in ``frame`` coordinates.
+
+    Applies rotation only. This changes coordinates without subtracting the
+    frame's velocity; the input vector is left unchanged.
+    """
+    return frame.transformVectorToLocal(vector)
+
+
+def transform_point_to_world(point: agx.Vec3, frame: agx.ObserverFrame) -> agx.Vec3:
+    """Return a point in ``frame`` as a world-space point."""
+    return frame.transformPointToWorld(point)
+
+
+def transform_vector_to_world(vector: agx.Vec3, frame: agx.ObserverFrame) -> agx.Vec3:
+    """Return vector components in ``frame`` as a world-space vector."""
+    return frame.transformVectorToWorld(vector)
+
+
+def distance_2d_from_frame_to_point(frame: agx.ObserverFrame, point: agx.Vec2) -> float:
+    """Return the XY-plane distance from an observer frame to a point."""
+    position = frame.getPosition()
+    frame_position_2d = agx.Vec2(position.x(), position.y())
+    return frame_position_2d.distance(point)
+
+
+def relative_yaw_pitch_roll(frame1: agx.ObserverFrame, frame2: agx.ObserverFrame) -> tuple[float, float, float]:
+    """Return the relative yaw, pitch, and roll from ``frame1`` to ``frame2``."""
+    quaternion1 = frame1.getRotation()
+    quaternion2 = frame2.getRotation()
+    quaternion_diff = quaternion2 * quaternion1.inverse()
+    angles = agx.EulerAngles(quaternion_diff, agx.EulerConvention.ZYXr)
+    return angles.x(), angles.y(), angles.z()

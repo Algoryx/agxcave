@@ -157,7 +157,7 @@ def partially_filled_bucket_termination(
     condition_1 = shovel_fraction > fill_threshold
 
     # II: Close enough
-    base_position = robot.imu.get_position()
+    base_position = robot.cabin_frame.getPosition()
     distance_to_base = (robot.get_bucket_position() - base_position).length()
     PD = 3  # lite mer än minsta avståndet
     condition_2 = distance_to_base < PD + pullup_zone_width
@@ -228,8 +228,7 @@ def base_motion_termination(
     # Get robot
     robot = cast(KomatsuExcavator, env.scene.articulations[robot_cfg.name])
 
-    base_imu = robot.imu
-    velocity = base_imu.get_velocity()
+    velocity = robot.cabin_frame.getVelocity()
     speed = velocity.length()
 
     too_fast = speed > threshold
@@ -288,7 +287,7 @@ def pullup_distance_termination(
     """T7: Pullup distance"""
     robot = cast(KomatsuExcavator, env.scene.articulations[robot_cfg.name])
 
-    base_position = robot.imu.get_position()
+    base_position = robot.cabin_frame.getPosition()
     distance_to_base = (robot.get_bucket_position() - base_position).length()
     PD = 3  # lite mer än minsta avståndet
     too_close_to_base = distance_to_base < PD
