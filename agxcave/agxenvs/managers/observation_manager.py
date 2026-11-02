@@ -213,7 +213,7 @@ class ObservationManager(ManagerBase):
                         p_val.resolve(self._env.scene)
 
                 # 4) common resolution (noise, clipping, etc.)
-                self._resolve_common_term_cfg(f"{group_name}/{term_name}", term_cfg, min_argc=1)
+                self._resolve_common_term_cfg(f"{group_name}/{term_name}", term_cfg)
                 if not group_cfg.enable_corruption:
                     term_cfg.noise = None
 

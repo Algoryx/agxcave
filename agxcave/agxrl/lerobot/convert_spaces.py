@@ -15,6 +15,7 @@ from agxcave.agxenvs.mdp.actions.actions_cfg import (
     TaskSpacePoseActionCfg,
     TaskSpacePositionActionCfg,
 )
+from agxcave.agxenvs.mdp.actions.ik_objectives import POSE
 from agxcave.agxenvs.mdp.actions.joint_actions import JointPositionAction
 from agxcave.agxenvs.mdp.actions.task_space_actions import TaskSpaceAction
 from agxcave.agxenvs.utils import agx_math
@@ -79,6 +80,9 @@ def _apply_affine_map(q: Sequence[float], joints: Sequence[Any] | dict[str, Any]
 
 
 class FromTaskSpaceConverter(TaskSpaceAction[agx_math.AgxPose]):
+    # Position-only conversion preserves the end-effector orientation at the initial IK guess.
+    IK_OBJECTIVE = POSE
+
     @property
     def initial_target(self) -> agx_math.AgxPose:
         return self._chain.compute_FK_b(q=self._get_current_q())

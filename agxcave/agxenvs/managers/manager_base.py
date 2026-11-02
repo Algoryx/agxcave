@@ -94,10 +94,11 @@ class ManagerBase(ABC):
     Helper functions.
     """
 
-    def _resolve_common_term_cfg(self, term_name: str, term_cfg: ManagerTermBaseCfg, min_argc: int = 1):
+    def _resolve_common_term_cfg(self, term_name: str, term_cfg: ManagerTermBaseCfg) -> None:
         """
         Common validation/resolution for a single term config.
-        Converts string->callable, instantiates classes, checks signature.
+        Resolves strings, instantiates supported classes, and validates the
+        actual ``func(env, **params)`` call without executing the term.
         """
         # validate config type
         if not isinstance(term_cfg, ManagerTermBaseCfg):
@@ -108,31 +109,16 @@ class ManagerBase(ABC):
             term_cfg.func = string_to_callable(term_cfg.func)
 
         # instantiate class-based terms
-        if inspect.isclass(term_cfg.func) and issubclass(term_cfg.func, ManagerTermBase):
+        if inspect.isclass(term_cfg.func):
+            if not issubclass(term_cfg.func, ManagerTermBase):
+                raise ValueError(f"Term '{term_name}' class must inherit from ManagerTermBase: {term_cfg.func}")
             term_cfg.func = term_cfg.func(cfg=term_cfg, env=self._env)
 
         if not callable(term_cfg.func):
             raise ValueError(f"Term '{term_name}' func is not callable: {term_cfg.func}")
 
-        # check parameters match function signature
-        sig = inspect.signature(term_cfg.func)
-        params = list(term_cfg.params.keys())
-        args = list(sig.parameters.keys())
-
-        # For class-based terms, the 'env' is already passed during instantiation
-        # and doesn't need to be in params when calling the __call__ method
-        if isinstance(term_cfg.func, ManagerTermBase):
-            # For class instances, we check the __call__ method signature
-            sig = inspect.signature(term_cfg.func.__call__)
-            args = list(sig.parameters.keys())
-            # Skip 'self' and 'env' for class-based terms
-            expected = args[2:]  # Skip 'self' and 'env'
-        else:
-            # For function-based terms, skip the first arg (env)
-            expected = args[min_argc:]
-
-        missing = (
-            set(expected) - set(params) - {k for k in args if sig.parameters[k].default is not inspect.Parameter.empty}
-        )
-        if missing:
-            raise ValueError(f"Term '{term_name}' missing params: {missing}, signature expects {expected}")
+        # Bound callables already account for self; bind exactly what managers pass.
+        try:
+            inspect.signature(term_cfg.func).bind(self._env, **term_cfg.params)
+        except (TypeError, ValueError) as error:
+            raise ValueError(f"Term '{term_name}' has invalid parameters: {error}") from error

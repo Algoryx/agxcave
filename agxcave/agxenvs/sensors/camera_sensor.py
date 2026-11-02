@@ -40,6 +40,7 @@ class CameraSensor(Sensor):
 
         self._zero_rgb = np.zeros((cfg.height, cfg.width, 3), np.uint8)
         self._zero_depth = np.zeros((cfg.height, cfg.width), np.float32)
+        self._latest_frame = (self._zero_depth if cfg.depth_camera else self._zero_rgb).copy()
 
         # Precompute local offsets (Vec3) once
         self._eye_local = agx.Vec3(*cfg.eye_relative)
@@ -123,6 +124,19 @@ class CameraSensor(Sensor):
 
     @property
     def data(self) -> np.ndarray:
+        """Return the cached frame, sampling once on first access after reset.
+
+        update_period controls buffer sampling, not rendering. A fresh image
+        is only available when the simulation has rendered the camera.
+        """
+        self._update_outdated_buffers()
+        return self._latest_frame
+
+    def _update_buffers_impl(self) -> None:
+        # AGX may reuse its image memory between renders. Own the cached sample.
+        self._latest_frame = self._read_frame().copy()
+
+    def _read_frame(self) -> np.ndarray:
         """
         Return latest RGB or depth frame
         """
@@ -137,4 +151,7 @@ class CameraSensor(Sensor):
         if img is None or getattr(img, "size", 0) == 0:
             return self._zero_depth if self.cfg.depth_camera else self._zero_rgb
 
+        # AGX exposes depth with a trailing singleton channel; our API is (H, W).
+        if self.cfg.depth_camera and img.ndim == 3:
+            return img[..., 0]
         return img

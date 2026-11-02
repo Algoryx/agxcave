@@ -17,7 +17,9 @@ from agxcave.agxtasks.registry import agxcave_task_id
 
 
 def test_debug_logging_replaces_debug_body_on_each_reset():
-    env_cfg = cast(TrenchingEnvCfg, parse_env_cfg(agxcave_task_id("Trenching", version=0), headless=True))
+    env_cfg = cast(
+        TrenchingEnvCfg, parse_env_cfg(agxcave_task_id("Trenching", version=0), headless=True, render_interval=0)
+    )
     assert env_cfg.events.randomize_attachment is not None
     env_cfg.events.randomize_attachment.params["debug_logging"] = True
     env = cast(ManagerBasedEnv, gym.make(agxcave_task_id("Trenching", version=0), cfg=env_cfg).unwrapped)

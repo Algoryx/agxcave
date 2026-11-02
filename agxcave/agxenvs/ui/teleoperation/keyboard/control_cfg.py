@@ -6,6 +6,7 @@ from agxcave.agxenvs.utils.configclass import configclass
 from ..control_cfg import TeleoperationControlCfg
 from .control import KeyboardControl
 from .mapping_cfg import (
+    KeyboardCylindricalActionMappingCfg,
     KeyboardPoseActionMappingCfg,
     KeyboardPositionActionMappingCfg,
     KeyboardScalarActionMappingCfg,
@@ -13,7 +14,10 @@ from .mapping_cfg import (
 )
 
 KeyboardActionMappingCfg: TypeAlias = (
-    KeyboardPoseActionMappingCfg | KeyboardPositionActionMappingCfg | KeyboardScalarActionMappingCfg
+    KeyboardPoseActionMappingCfg
+    | KeyboardPositionActionMappingCfg
+    | KeyboardCylindricalActionMappingCfg
+    | KeyboardScalarActionMappingCfg
 )
 
 
@@ -27,6 +31,7 @@ class KeyboardControlCfg(TeleoperationControlCfg):
     # the user.
     PoseActionMappingCfg = KeyboardPoseActionMappingCfg
     PositionActionMappingCfg = KeyboardPositionActionMappingCfg
+    CylindricalActionMappingCfg = KeyboardCylindricalActionMappingCfg
     ScalarActionMappingCfg = KeyboardScalarActionMappingCfg
     ScaleModifierMappingCfg = KeyboardScaleModifierMappingCfg
 

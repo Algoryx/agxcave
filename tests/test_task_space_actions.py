@@ -4,13 +4,13 @@ from dataclasses import dataclass, replace
 from typing import Any, cast
 
 import agx
+import numpy as np
 import pytest
 import torch
 
 pytest.importorskip("agx", reason="AGX Dynamics bindings are required for task-space action tests.")
 
 from agxcave.agxenvs import ManagerBasedEnv
-from agxcave.agxenvs.assets.articulation_cfg import ArticulationCfg
 from agxcave.agxenvs.assets.asset_cfg import AssetBaseCfg
 from agxcave.agxenvs.assets.Franka.franka import FRANKA_PANDA_CFG
 from agxcave.agxenvs.assets.GoFa.gofa import GOFA_5_SCHUNK_EGPC_FINGER2_VEL_CTRL_CFG
@@ -18,12 +18,17 @@ from agxcave.agxenvs.assets.kinematic_chain_cfg import KinematicChainCfg
 from agxcave.agxenvs.common import ViewerCfg
 from agxcave.agxenvs.managers.action_manager import ActionAcceptance
 from agxcave.agxenvs.mdp.actions.actions_cfg import (
-    PositionDifferentialIKMethodCfg,
-    PositionIKMethodCfg,
+    BoomTipPositionActionCfg,
+    BoomTipVelocityActionCfg,
     TaskSpaceLinearVelocityActionCfg,
     TaskSpacePoseActionCfg,
     TaskSpacePositionActionCfg,
     TaskSpaceTwistActionCfg,
+)
+from agxcave.agxenvs.mdp.actions.ik_methods_cfg import (
+    BoomTipIKMethodCfg,
+    DifferentialIKMethodCfg,
+    PositionIKMethodCfg,
 )
 from agxcave.agxenvs.mdp.actions.task_space_actions import (
     TaskSpaceLinearVelocityAction,
@@ -50,6 +55,24 @@ class _RuntimeEnv(_Env):
     sim_ctx: SimulationContext | None = None
     render: bool = False
     viewer: Viewer | None = None
+
+
+@pytest.mark.parametrize(
+    ("cfg_type", "method"),
+    [
+        (TaskSpacePoseActionCfg, BoomTipIKMethodCfg()),
+        (TaskSpaceTwistActionCfg, PositionIKMethodCfg()),
+        (BoomTipPositionActionCfg, DifferentialIKMethodCfg()),
+        (BoomTipVelocityActionCfg, DifferentialIKMethodCfg()),
+    ],
+)
+def test_task_space_actions_reject_incompatible_methods(cfg_type, method):
+    with pytest.raises(ValueError, match="does not support IK objective"):
+        cfg_type(
+            asset_name="robot",
+            chain_name="arm",
+            method=method,
+        )
 
 
 @configclass
@@ -89,16 +112,6 @@ _TEST_VIEWER_CFG = ViewerCfg(
 
 
 @pytest.fixture()
-def panda_action_env(sim_ctx) -> Generator[ManagerBasedEnv, None, None]:
-    scene = InteractiveScene(cfg=_SceneCfg(), sim_ctx=sim_ctx)
-    scene.reset()
-    try:
-        yield cast(ManagerBasedEnv, _Env(scene=scene))
-    finally:
-        scene.close()
-
-
-@pytest.fixture()
 def multi_chain_panda_action_env(sim_ctx) -> Generator[ManagerBasedEnv, None, None]:
     scene = InteractiveScene(cfg=_MultiChainSceneCfg(), sim_ctx=sim_ctx)
     scene.reset()
@@ -115,14 +128,14 @@ def panda_action_runtime_env(request) -> Generator[ManagerBasedEnv, None, None]:
         SimulationCfg(headless=not render, render_interval=1 if render else 0),
         agx_args=None,
     )
-    scene = InteractiveScene(cfg=_SceneCfg(), sim_ctx=sim_ctx)
+    scene_cfg = _SceneCfg()
+    scene_cfg.viewer = _TEST_VIEWER_CFG
+    scene = InteractiveScene(cfg=scene_cfg, sim_ctx=sim_ctx)
     scene.reset()
-    viewer = Viewer(_TEST_VIEWER_CFG) if render else None
+    viewer = scene.viewer
     try:
         yield cast(ManagerBasedEnv, _RuntimeEnv(scene=scene, sim_ctx=sim_ctx, render=render, viewer=viewer))
     finally:
-        if viewer is not None:
-            viewer.close()
         scene.close()
         sim_ctx.close()
 
@@ -134,14 +147,14 @@ def gofa_velocity_action_runtime_env(request) -> Generator[ManagerBasedEnv, None
         SimulationCfg(headless=not render, render_interval=1 if render else 0),
         agx_args=None,
     )
-    scene = InteractiveScene(cfg=_GoFaVelocitySceneCfg(), sim_ctx=sim_ctx)
+    scene_cfg = _GoFaVelocitySceneCfg()
+    scene_cfg.viewer = _TEST_VIEWER_CFG
+    scene = InteractiveScene(cfg=scene_cfg, sim_ctx=sim_ctx)
     scene.reset()
-    viewer = Viewer(_TEST_VIEWER_CFG) if render else None
+    viewer = scene.viewer
     try:
         yield cast(ManagerBasedEnv, _RuntimeEnv(scene=scene, sim_ctx=sim_ctx, render=render, viewer=viewer))
     finally:
-        if viewer is not None:
-            viewer.close()
         scene.close()
         sim_ctx.close()
 
@@ -166,7 +179,7 @@ def test_task_space_action_resolves_configured_named_chain(multi_chain_panda_act
         multi_chain_panda_action_env,
     )
 
-    robot = cast(ArticulationCfg, multi_chain_panda_action_env.scene.assets["robot"])
+    robot = multi_chain_panda_action_env.scene.articulations["robot"]
     assert action._chain is robot.kinematic_chains["secondary"]
 
 
@@ -340,7 +353,7 @@ def test_task_space_position_action_uses_differential_ik_and_falls_back_when_it_
     use_relative_targets: bool,
     expected_p_target: list[float],
 ):
-    differential_ik_cfg = PositionDifferentialIKMethodCfg(solver="damped_least_squares", damping_coefficient=0.02)
+    differential_ik_cfg = DifferentialIKMethodCfg(solver="damped_least_squares", damping_coefficient=0.02)
     action = TaskSpacePositionAction(
         TaskSpacePositionActionCfg(
             asset_name="robot",
@@ -360,7 +373,7 @@ def test_task_space_position_action_uses_differential_ik_and_falls_back_when_it_
         captured["fk_q"] = list(q)
         return ee_rot_current, ee_pos_current
 
-    def _fake_compute_joint_targets(*, q_current, target):
+    def _fake_solve(*, q_current, target):
         captured["q_current"] = list(q_current)
         captured["target"] = target
         return None
@@ -369,7 +382,7 @@ def test_task_space_position_action_uses_differential_ik_and_falls_back_when_it_
         captured["joint_target"] = target
 
     monkeypatch.setattr(action._chain, "compute_FK_b", _fake_fk_b)
-    monkeypatch.setattr(action._ik_method, "compute_joint_targets", _fake_compute_joint_targets)
+    monkeypatch.setattr(action._ik_method, "compute_joint_targets", _fake_solve)
     monkeypatch.setattr(action._asset, "set_joint_position_target", _fake_set_joint_position_target)
 
     action.process_actions(torch.tensor([0.02, -0.01, 0.03], device=action.device))
@@ -493,7 +506,7 @@ def test_task_space_pose_action_uses_differential_ik(
     use_relative_targets: bool,
     expected_p_target: list[float],
 ):
-    differential_ik_cfg = PositionDifferentialIKMethodCfg(solver="damped_least_squares", damping_coefficient=0.02)
+    differential_ik_cfg = DifferentialIKMethodCfg(solver="damped_least_squares", damping_coefficient=0.02)
     action = TaskSpacePoseAction(
         TaskSpacePoseActionCfg(
             asset_name="robot",
@@ -514,7 +527,7 @@ def test_task_space_pose_action_uses_differential_ik(
         captured["fk_q"] = list(q)
         return ee_rot_current, ee_pos_current
 
-    def _fake_compute_joint_targets(*, q_current, target):
+    def _fake_solve(*, q_current, target):
         captured["q_current"] = list(q_current)
         captured["target"] = target
         return q_candidate
@@ -523,7 +536,7 @@ def test_task_space_pose_action_uses_differential_ik(
         captured["joint_target"] = target
 
     monkeypatch.setattr(action._chain, "compute_FK_b", _fake_fk_b)
-    monkeypatch.setattr(action._ik_method, "compute_joint_targets", _fake_compute_joint_targets)
+    monkeypatch.setattr(action._ik_method, "compute_joint_targets", _fake_solve)
     monkeypatch.setattr(action._asset, "set_joint_position_target", _fake_set_joint_position_target)
 
     action.process_actions(torch.tensor([0.02, -0.01, 0.03, 0.1, 0.1, 0.0], device=action.device))
@@ -581,7 +594,7 @@ def test_task_space_velocity_actions_apply_joint_velocity_targets(
     q_candidate = [0.1 * (index + 1) for index in range(len(q_current))]
     captured: dict[str, object] = {}
 
-    def _fake_compute_joint_targets(*, q_current, target):
+    def _fake_solve(*, q_current, target):
         captured["q_current"] = list(q_current)
         captured["target"] = target
         return q_candidate
@@ -589,7 +602,11 @@ def test_task_space_velocity_actions_apply_joint_velocity_targets(
     def _fake_set_joint_velocity_target(target):
         captured["joint_target"] = target
 
-    monkeypatch.setattr(action._ik_method, "compute_joint_targets", _fake_compute_joint_targets)
+    monkeypatch.setattr(
+        action._ik_method,
+        "compute_joint_targets",
+        _fake_solve,
+    )
     monkeypatch.setattr(action._asset, "set_joint_velocity_target", _fake_set_joint_velocity_target)
 
     action.process_actions(torch.tensor(command, device=action.device))
@@ -655,7 +672,7 @@ def test_task_space_velocity_actions_command_zero_velocity_when_ik_fails(
     action = action_type(cfg_type(asset_name="robot", chain_name="arm", scale=1.0), panda_action_env)
     captured: dict[str, object] = {}
 
-    def _fake_compute_joint_targets(*, q_current, target):
+    def _fake_solve(*, q_current, target):
         captured["q_current"] = list(q_current)
         captured["target"] = target
         return None
@@ -663,14 +680,18 @@ def test_task_space_velocity_actions_command_zero_velocity_when_ik_fails(
     def _fake_set_joint_velocity_target(target):
         captured["joint_target"] = target
 
-    monkeypatch.setattr(action._ik_method, "compute_joint_targets", _fake_compute_joint_targets)
+    monkeypatch.setattr(
+        action._ik_method,
+        "compute_joint_targets",
+        _fake_solve,
+    )
     monkeypatch.setattr(action._asset, "set_joint_velocity_target", _fake_set_joint_velocity_target)
 
     action.process_actions(torch.tensor(command, device=action.device))
     action.apply_actions()
 
     assert action.action_was_accepted == ActionAcceptance.REJECTED
-    assert captured["joint_target"] == {jname: 0.0 for jname in action.joint_names}
+    assert captured["joint_target"] == dict.fromkeys(action.joint_names, 0.0)
 
 
 def test_task_space_pose_action_reaches_relative_target_in_sim(panda_action_runtime_env: ManagerBasedEnv):
@@ -743,12 +764,18 @@ def test_task_space_twist_action_follows_twist_in_sim(gofa_velocity_action_runti
     ],
 )
 @pytest.mark.parametrize("decimation", [1, 4, 10])
-@pytest.mark.parametrize("method", [PositionIKMethodCfg(), PositionDifferentialIKMethodCfg()])
+@pytest.mark.parametrize("method", [PositionIKMethodCfg(), DifferentialIKMethodCfg()])
 def test_relative_action_latches_pose_once_per_command(
     panda_action_env, monkeypatch, action_type, cfg_type, decimation, method
 ):
     action = action_type(
-        cfg_type(asset_name="robot", chain_name="arm", scale=0.5, use_relative_targets=True, method=method),
+        cfg_type(
+            asset_name="robot",
+            chain_name="arm",
+            scale=0.5,
+            use_relative_targets=True,
+            method=method,
+        ),
         panda_action_env,
     )
     initial_rotation = agx_math.quat_from_angle_axis(agx.Vec3(0.2, 0, 0))
@@ -835,8 +862,12 @@ def test_task_space_action_initializes_and_resets_target_to_current_pose(
     reset_rotation = agx_math.quat_from_angle_axis(agx.Vec3(0, 0.3, 0))
     reset_position = agx.Vec3(0.3, 0.2, 0.1)
     monkeypatch.setattr(action._chain, "compute_FK_b", lambda q: (reset_rotation, reset_position))
+    assert torch.all(action.raw_actions != 0)
+    assert torch.all(action.processed_actions != 0)
     action.reset()
     assert action.action_was_accepted == ActionAcceptance.NOT_EVALUATED
+    assert action.raw_actions.tolist() == [0.0] * action.action_dim
+    assert action.processed_actions.tolist() == [0.0] * action.action_dim
     action.apply_actions()
     assert len(solves) == 4
     assert tuple(solves[-1][1]) == pytest.approx(tuple(reset_position))
@@ -916,9 +947,13 @@ def test_velocity_target_lifecycle(panda_action_env, monkeypatch, action_type, c
         targets.append([*target[0], *target[1]])
         return [0.0] * len(q_current)
 
-    monkeypatch.setattr(action._ik_method, "compute_joint_targets", ik)
+    monkeypatch.setattr(
+        action._ik_method,
+        "compute_joint_targets",
+        ik,
+    )
     action.apply_actions()
-    assert targets[-1] == pytest.approx([0.0] * 6)
+    assert targets[-1] == pytest.approx([0.0] * len(expected))
     action.process_actions(torch.tensor(command))
     action.apply_actions()
     action.apply_actions()
@@ -927,7 +962,145 @@ def test_velocity_target_lifecycle(panda_action_env, monkeypatch, action_type, c
     action.process_actions(torch.tensor(command) * 2)
     action.apply_actions()
     assert targets[-1] == pytest.approx([2 * value for value in expected])
+    assert torch.all(action.raw_actions != 0)
+    assert torch.all(action.processed_actions != 0)
     action.reset()
     assert action.action_was_accepted == ActionAcceptance.NOT_EVALUATED
+    assert action.raw_actions.tolist() == [0.0] * action.action_dim
+    assert action.processed_actions.tolist() == [0.0] * action.action_dim
     action.apply_actions()
-    assert targets[-1] == pytest.approx([0.0] * 6)
+    assert targets[-1] == pytest.approx([0.0] * len(expected))
+
+
+@pytest.mark.parametrize(
+    ("cfg_type", "method_type"),
+    [
+        (TaskSpacePositionActionCfg, DifferentialIKMethodCfg),
+        (TaskSpacePoseActionCfg, DifferentialIKMethodCfg),
+        (TaskSpaceLinearVelocityActionCfg, DifferentialIKMethodCfg),
+        (TaskSpaceTwistActionCfg, DifferentialIKMethodCfg),
+        (BoomTipPositionActionCfg, BoomTipIKMethodCfg),
+        (BoomTipVelocityActionCfg, BoomTipIKMethodCfg),
+    ],
+)
+def test_task_space_action_defaults_match_the_control_objective(cfg_type, method_type):
+    cfg = cfg_type(asset_name="robot", chain_name="arm")
+    settings = cfg.method
+    assert isinstance(settings, method_type)
+    assert isinstance(settings, DifferentialIKMethodCfg)
+    assert settings.solver == "damped_least_squares"
+
+
+@pytest.mark.parametrize("cfg_type", [TaskSpacePositionActionCfg, TaskSpaceLinearVelocityActionCfg])
+@pytest.mark.parametrize("method", [BoomTipIKMethodCfg(), BoomTipIKMethodCfg(damping_coefficient=0.2)])
+def test_orientation_optional_actions_reject_boom_tip_methods(cfg_type, method):
+    with pytest.raises(ValueError, match="does not support IK objective"):
+        cfg_type(asset_name="robot", chain_name="arm", method=method)
+
+
+def test_unconstrained_position_action_rejects_full_pose_solver():
+    with pytest.raises(ValueError, match="does not support IK objective"):
+        TaskSpacePositionActionCfg(
+            asset_name="robot", chain_name="arm", constrain_orientation=False, method=PositionIKMethodCfg()
+        )
+
+
+@pytest.mark.parametrize("solver", ["pseudoinverse", "damped_least_squares"])
+@pytest.mark.parametrize("constrain_orientation", [False, True])
+@pytest.mark.parametrize("velocity", [False, True])
+def test_orientation_flag_selects_fixed_objective_with_coupled_jacobian(
+    panda_action_env, monkeypatch, solver, constrain_orientation, velocity
+):
+    cfg_type = TaskSpaceLinearVelocityActionCfg if velocity else TaskSpacePositionActionCfg
+    cfg = cfg_type(
+        asset_name="robot",
+        chain_name="arm",
+        scale=1.0,
+        method=DifferentialIKMethodCfg(solver=solver, damping_coefficient=0.3),
+    )
+    # Overrides made after config construction must also select the right method.
+    cfg.constrain_orientation = constrain_orientation
+    action = cast(
+        TaskSpacePositionAction | TaskSpaceLinearVelocityAction,
+        cast(Any, cfg.class_type)(cfg, panda_action_env),
+    )
+    q = [0.0] * action._num_joints
+    monkeypatch.setattr(action, "_get_current_q", lambda: q)
+    rotation = agx_math.quat_from_angle_axis(agx.Vec3(0.2, -0.1, 0.3))
+    monkeypatch.setattr(action._chain, "compute_FK_b", lambda q: (rotation, agx.Vec3()))
+    jacobian = np.zeros((6, len(q)))
+    jacobian[:3, :3] = 2.0 * np.eye(3)
+    jacobian[3:, :3] = 3.0 * np.eye(3)
+    monkeypatch.setattr(action._chain, "compute_jacobian", lambda q_current: jacobian)
+    emitted = []
+    setter = "set_joint_velocity_target" if velocity else "set_joint_position_target"
+    monkeypatch.setattr(action._asset, setter, emitted.append)
+    command = [0.1, -0.2, 0.3]
+    action.process_actions(torch.tensor(command))
+    action.apply_actions()
+    damping_squared = 0.3**2 if solver == "damped_least_squares" else 0.0
+    denominator = 4.0 + (9.0 if constrain_orientation else 0.0) + damping_squared
+    expected = [2.0 * value / denominator for value in command] + [0.0] * (len(q) - 3)
+    joint_values = [
+        action._joints[name].affine.map_velocity(value) if velocity else action._joints[name].affine.map_position(value)
+        for name, value in zip(action.joint_names, expected, strict=True)
+    ]
+    assert emitted[-1] == pytest.approx(dict(zip(action.joint_names, joint_values, strict=True)))
+    assert action.action_was_accepted == ActionAcceptance.ACCEPTED
+
+
+@pytest.mark.parametrize("relative", [False, True])
+def test_unconstrained_position_target_lifecycle(panda_action_env, monkeypatch, relative):
+    action = TaskSpacePositionAction(
+        TaskSpacePositionActionCfg(
+            asset_name="robot", chain_name="arm", constrain_orientation=False, use_relative_targets=relative
+        ),
+        panda_action_env,
+    )
+    assert isinstance(action._target[1], agx.Vec3)
+    position = agx.Vec3(0.5, -0.1, 0.2)
+    monkeypatch.setattr(action._chain, "compute_FK_b", lambda q: (agx.Quat(), position))
+    action.process_actions(torch.tensor([0.1, 0.2, 0.3]))
+    expected = [0.6, 0.1, 0.5] if relative else [0.1, 0.2, 0.3]
+    assert isinstance(action._target[1], agx.Vec3)
+    assert list(action._target[1]) == pytest.approx(expected)
+    position = agx.Vec3(0.8, 0.4, 0.3)
+    assert list(action._target[1]) == pytest.approx(expected)
+    action.reset()
+    assert isinstance(action._target[1], agx.Vec3)
+    assert list(action._target[1]) == pytest.approx(list(position))
+
+
+@pytest.mark.parametrize("constrain_orientation", [False, True])
+def test_linear_velocity_orientation_flag_target_lifecycle(panda_action_env, constrain_orientation):
+    action = TaskSpaceLinearVelocityAction(
+        TaskSpaceLinearVelocityActionCfg(
+            asset_name="robot", chain_name="arm", constrain_orientation=constrain_orientation
+        ),
+        panda_action_env,
+    )
+    for command in ([0.0] * 3, [0.1, -0.2, 0.3]):
+        action.process_actions(torch.tensor(command))
+        assert isinstance(action._target[0], agx.Vec3)
+        assert list(action._target[0]) == pytest.approx(command)
+    action.reset()
+    values = list(action._target[0])
+    assert values == pytest.approx([0.0] * len(values))
+
+
+@pytest.mark.parametrize(
+    "cfg_type",
+    [TaskSpacePositionActionCfg, TaskSpacePoseActionCfg, TaskSpaceLinearVelocityActionCfg, TaskSpaceTwistActionCfg],
+)
+def test_task_space_action_constructs_configured_method_class(panda_action_env, cfg_type):
+    from agxcave.agxenvs.mdp.actions.ik_methods import DifferentialIKMethod
+
+    class CustomDifferentialIKMethod(DifferentialIKMethod):
+        pass
+
+    method_cfg = DifferentialIKMethodCfg(class_type=CustomDifferentialIKMethod, damping_coefficient=0.2)
+    cfg = cfg_type(asset_name="robot", chain_name="arm", method=method_cfg)
+    action = cfg.class_type(cfg, panda_action_env)
+    assert isinstance(action._ik_method, CustomDifferentialIKMethod)
+    assert action._ik_method.cfg is cfg.method
+    assert action._ik_method.cfg.damping_coefficient == 0.2

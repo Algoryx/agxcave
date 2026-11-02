@@ -1,30 +1,34 @@
 # Karam Daaboul | daaboul@fzi.de
 # Inspired by IsaacLab: https://github.com/isaac-sim/IsaacLab
 
+from __future__ import annotations
+
 from dataclasses import field
+from typing import TYPE_CHECKING
 
 from agxcave.agxenvs.utils.configclass import ConfigBase, MISSING, configclass
+
+if TYPE_CHECKING:
+    from agxcave.agxenvs.scene import InteractiveScene
 
 
 @configclass
 class SceneEntityCfg(ConfigBase):
-    # ------------------------------------------------------------------ #
-    # user-settable Felder
-    # ------------------------------------------------------------------ #
-    name: str = MISSING  # Schlüssel in scene.assets
+    """Reference to a top-level asset or sensor registered in a scene."""
 
-    # interne Flags / Variablen
+    name: str = MISSING
+
     _resolved: bool = field(default=False, init=False)
 
     # ================================================================== #
     # public API
     # ================================================================== #
-    def resolve(self, scene) -> None:
-        """Resolve regex → Indizes nur einmal pro Szene."""
+    def resolve(self, scene: InteractiveScene) -> None:
+        """Validate the name against the common asset and sensor registries."""
         if self._resolved:
             return
 
-        sensors = getattr(scene, "sensors", {})
+        sensors = scene.sensors
         if self.name not in scene.assets and self.name not in sensors:
             available_assets = list(scene.assets.keys())
             available_sensors = list(sensors.keys())

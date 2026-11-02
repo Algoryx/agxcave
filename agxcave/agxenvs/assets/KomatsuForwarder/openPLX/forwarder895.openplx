@@ -36,6 +36,11 @@ Forwarder895 is Forwarder895Basic:
     RearTire_rl.CollisionCylinder.material: TireMaterial
 
     FrontFrame:
+        # Align the observer with the vehicle axes in the imported body frame.
+        front_frame_observer is Physics3D.Interactions.MateConnector:
+            .agx_observer_frame: true
+            normal: {0.997841, 0.0631858, -0.0179085}
+            main_axis: {-0.0651156, 0.987358, -0.144511}
         linear_velocity_world_output.enabled: true
         position_output.enabled: true
 
@@ -69,6 +74,16 @@ Forwarder895 is Forwarder895Basic:
             start: -0.92
             end: 0.07
 
+    # Expose the physical crane hinges for task-space kinematics. Their commands
+    # are mapped to the hydraulic-cylinder joints in the task configuration.
+    boom_hinge_joint is Robotics.Joints.HingeJoint:
+        links: []
+        mate: Hinge19
+
+    stick_hinge_joint is Robotics.Joints.HingeJoint:
+        links: []
+        mate: Hinge18
+
     extension_prismatic_joint is Robotics.Joints.PrismaticJoint:
         links: []
         mate: prismatic_crane_extend
@@ -101,6 +116,12 @@ Forwarder895 is Forwarder895Basic:
             start: -Math.PI
             end: 0
 
+    grapple_drivetrain is Robotics.Joints.CoupledJointDriveTrain:
+        primary_actuator becomes DriveTrain.HingeActuator:
+            mate_3d: hinge_gripper_inner
+        mimic_actuator becomes DriveTrain.HingeActuator:
+            mate_3d: hinge_gripper_outer
+
     grapple_rotate_hinge_joint is Robotics.Joints.HingeJoint:
         links: []
         mate: hinge_gripper_rotate
@@ -115,8 +136,8 @@ Forwarder895 is Forwarder895Basic:
             start: -Math.PI
             end: Math.PI
 
-    #Add gripper hinge friction
-    friction_coefficient is Real: 0.01
+    # Configure friction for the passive hinges connecting the grapple to the crane.
+    friction_coefficient is Real: 0.05
     hinge_gripper_top.friction becomes Physics.Interactions.Dissipation.DryScaleBoxFriction:
             coefficient: friction_coefficient
     hinge_gripper_swing.friction becomes Physics.Interactions.Dissipation.DryScaleBoxFriction:

@@ -47,6 +47,9 @@ class OpenPLXLoadCfg(ConfigBase):
     model_path: Path = MISSING
     """Path to the ``.openplx`` file containing the model definitions to load."""
 
+    visible: bool = True
+    """Allow mapping imported visuals into the scene."""
+
     additional_bundle_paths: Sequence[Path] = ()
     """Paths to any additional custom bundle dependencies."""
 

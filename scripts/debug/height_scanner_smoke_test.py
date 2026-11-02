@@ -71,6 +71,7 @@ def build_scene():
     scanner = HeightScanner(scanner_cfg)
 
     def _cb(_t):
+        scanner.update(simulation().getTimeStep())
         _ = scanner.data
         return False
 

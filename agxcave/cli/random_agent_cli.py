@@ -1,16 +1,9 @@
-import logging
-import gymnasium as gym
+"""Random agent CLI registration without simulation runtime imports."""
+
 import argparse
 import sys
-from agxcave.agxenvs.sim.simulation_context import ExitException
-from agxcave.agxrl.sb3.wrappers import EpisodeStatsWrapper, KeyBoardListenerWrapper, optional_realtime_wrapper
-import agxcave.agxtasks  # noqa: F401 - register tasks
-from agxcave.agxenvs.utils.parse_cfg import parse_env_cfg
-from .argparse_helper import add_rcs_arg, add_realtime_arg, build_agx_args, realtime_from_args, split_passthrough_args
 
-logging.basicConfig(level=logging.INFO, force=True)
-
-logger = logging.getLogger(__name__)
+from .argparse_helper import add_rcs_arg, add_realtime_arg, split_passthrough_args
 
 
 def configure_parser(parser: argparse.ArgumentParser) -> argparse.ArgumentParser:
@@ -28,47 +21,10 @@ def configure_parser(parser: argparse.ArgumentParser) -> argparse.ArgumentParser
     return parser
 
 
-def main(args_namespace: argparse.Namespace):
-    task = args_namespace.task
-    headless = args_namespace.headless
-    num_episodes = args_namespace.num_episodes
-    agx_args = build_agx_args(getattr(args_namespace, "agx_args", None), rcs=getattr(args_namespace, "rcs", False))
-    if task is None:
-        raise ValueError("You must provide task to run a random agent.")
-    cfg = parse_env_cfg(task, device="cpu", headless=headless, render_interval=args_namespace.render_interval)
-    base_env = gym.make(task, cfg=cfg, agx_args=agx_args)
-    env = EpisodeStatsWrapper(base_env)
-    if not headless:
-        env = KeyBoardListenerWrapper(env)
-    real_time = realtime_from_args(args_namespace)
-    env = optional_realtime_wrapper(env, real_time=real_time)
+def run(args: argparse.Namespace) -> None:
+    from .random_agent_impl import main
 
-    exit_early = False
-
-    for ep in range(num_episodes):
-        if exit_early:
-            break
-
-        _, info = env.reset()
-        done = False
-        total_reward = 0.0
-        total_cost = 0.0
-        while not done:
-            action = env.action_space.sample()
-            try:
-                obs, reward, terminated, truncated, info = env.step(action)
-            except ExitException as e:
-                print(e)
-                exit_early = True
-                break
-            total_reward += float(reward)
-            if "cost" in info:
-                total_cost += info["cost"]
-            done = terminated or truncated
-
-        logger.info(f"Episode {ep + 1} finished. Total reward: {total_reward}")
-        if "cost" in info:
-            logger.info(f"Total cost: {total_cost}")
+    main(args)
 
 
 if __name__ == "__main__":
@@ -77,4 +33,4 @@ if __name__ == "__main__":
     cli_argv, agx_extra_args = split_passthrough_args(sys.argv[1:])
     args = parser.parse_args(cli_argv)
     args.agx_args = agx_extra_args
-    main(args_namespace=args)
+    run(args)

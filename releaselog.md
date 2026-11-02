@@ -1,5 +1,44 @@
 # Releases
-0.1.26-SNAPSHOT:
+0.1.27-SNAPSHOT:
+  - Add typed scene asset registries and optional target positioning.
+  - Breaking change: Scene registries are read-only; terrain and target frame use getter properties. Register entities through scene configs.
+  - Breaking change: Rename `InteractiveScene.update()` to `update_overlay()`.
+  - Improve scene configuration errors and support custom scene decorators. Scenes now manage viewer creation and cleanup.
+  - Store new SB3 and LeRobot training runs under `agxcave_outputs/{sb3,lerobot}/`, grouping SB3 runs by task then experiment, and LeRobot runs by policy then task, with Hydra metadata alongside models and training metrics. SB3 resumes write TensorBoard events into the selected new run. Explicit model paths remain supported.
+    - Check occupied destinations before Hydra writes run or sweep metadata, preserving existing files when a run is rejected. LeRobot still permits explicit overwrite and resume.
+    - LeRobot supplies task lookup and Hydra output defaults automatically; recipes can omit `run_dir`, `sweep_dir`, and the `hydra` output block. Explicit YAML and command-line overrides retain precedence. The output-default helper is independent of AGX simulation imports.
+    - LeRobot's default output paths require a versioned task ID in local dataset metadata (`robot_type`); set `task=<task-id>` explicitly for imported datasets or unavailable metadata. Existing explicit output/model paths remain supported.
+  - Breaking change: Update IMU.
+    - Replace the asset-level `InertialMeasurementUnit` with `IdealIMU`, a scene
+      sensor for pose and motion measurements with configurable sampling. Configure
+      it with `IdealIMUCfg` and access it through `scene.sensors` using its
+      configured key. Saved excavator and forwarder `env.yaml` files need the
+      sensor and observer frame configured; forwarders also need a roll adjustment
+      of -pi/2. Observer-frame transform helpers are available in `agx_math`.
+    - Rename `robot_ypr`, `robot_pitch_from_ypr`, and `robot_yaw_from_ypr`
+      observations to `imu_ypr`, `imu_pitch_from_ypr`, and `imu_yaw_from_ypr`.
+      These observations and `chassis_stability_penalty` take `imu_cfg` instead
+      of `robot_cfg`, for example `SceneEntityCfg("imu")`.
+
+0.1.26 (2026-10-30):
+  - Avoid constructing terrain visuals when AGX has no render context, preventing a bus error during headless resets.
+  - Measure evaluation durations with a high-resolution monotonic clock and handle zero elapsed time without dividing by zero. Make SB3 normalization-path tests portable across operating systems.
+  - Construct contact materials through `ContactMaterialCfg.class_type(cfg, scene)`; constructors now resolve materials and apply friction models and parameters after scene assets and terrain are available, using the scene's simulation.
+    - Expose the initialized AGX handle through the read-only `contact_material` property (previously `cm`). Keep construction dependencies local and parameter application private; `update_parameters()` preserves unspecified AGX values and records settings after successful application.
+  - Preserve sensor sampling schedules after delayed buffer refreshes by retaining elapsed-time remainders and skipping missed periods.
+  - Avoid a PyArrow import-order crash when starting LeRobot training on Windows.
+  - Breaking change: Rename `HeightScanner.scan_heights` to `scan_cached_heights` to clarify its cached grid interpolation behavior.
+  - Add shared lazy sensor buffering and configurable `update_period` for cameras, contact sensors, height scanners, and lidar. `Sensor.update(dt, force_recompute=True)` refreshes due buffers immediately; camera rendering and lidar acquisition rates remain controlled by their backends.
+  - Breaking change: Custom sensors must implement `_update_buffers_impl()` and use `_update_outdated_buffers()` when exposing readings. Standalone sensor users must call `sensor.update(dt)` after advancing physics; manager-based environments do this automatically.
+  - Invalidate sensor readings after reset relaxation. Normalize depth camera output to `(H, W)` and fix depth observations to read from scene sensors. Camera observation errors now propagate instead of silently returning a fixed-size black image; cameras still provide correctly sized zero buffers when no image is available.
+  - Fix episode reset ordering: reset events establish physical state before relaxation and stateful reward/cost initialization; episode counters clear before initial observations. Trenching terrain generation now uses the current curriculum difficulty, and locomotion no longer needs a counter-reset event.
+  - Align CurriculumManager's API, validation, and lifecycle contract: validate actual manager call arguments and reject unsupported term classes during setup; use named float metrics consistently for logging and display; store class-based term instances directly for reset callbacks. Remove stale environment-index documentation and document and test term registration, metric logging, completed-episode statistics, command resampling, and the initial reset.
+    - Breaking change: Curriculum terms return `dict[str, float] | None` and convert tensor values themselves. `modify_reward_weight` now logs `Curriculum/<term>/weight` instead of `Curriculum/<term>`.
+  - Breaking change: Older saved locomotion and trenching runs containing removed reset events require manual migration of the `env.yaml` beside the policy checkpoint before playback. These snapshots are not migrated automatically.
+    - Locomotion: Replace the `events` block containing `reset_episode_step_count` with `events: null`.
+    - Trenching: Remove the entire `events.update_terrain_difficulty` entry and set `curriculums.difficulty.func` to `agxcave.agxtasks.excavator.mdp.curriculums:TrenchingDifficultyCurriculum`. Keep the other events and existing curriculum parameters unchanged.
+  - Breaking change: `EventManager.reset()` only resets event-term state and logs/clears event metrics. Use `EventManager.apply("reset")` to execute reset events.
+  - Breaking change: Replace the async LeRobot scripts with `agxcave play-async lerobot server` and `agxcave play-async lerobot client`.
   - Fix video capture skipping later episodes in SB3 play and teleoperation by resetting capture timing when simulation time rewinds.
   - Breaking change: Use command line interface `agxcave play lerobot` instead of running `play_lerobot.py`.
   - Add joystick command control for H1 locomotion play, including direct stick/trigger velocity commands, controller lifecycle controls, and orbit-camera control.
@@ -7,6 +46,20 @@
   - Breaking change: Rename `Affine.map` and `Affine.inv_map` to `map_position` and `inv_map_position`. Use the new `map_velocity` and `inv_map_velocity` methods for velocity conversion.
   - Fix affine joint velocity conversion.
   - Fix command-device playback overriding the configured `SimulationCfg.render_interval` when `--render-interval` is omitted.
+  - Fix `agxcave play sb3` failing to restore enum values from saved `env.yaml` configurations.
+  - Skip local and inherited property getters when constructing or copying configuration classes.
+  - Add RigidBodyCfg.enable_collisions to disable collisions on all body geometries while preserving authored flags by default.
+  - Add rigid-body and OpenPLX loader visibility settings to suppress body visuals and center-of-mass axes without changing caller-owned loader configuration.
+  - Add SimulationCfg.num_threads to configure AGX's process-wide worker thread count, defaulting to 1. Values must be positive integers.
+  - Fix Hydra overrides so serialized enum values are restored to their configured enum types.
+  - Add boom-tip position and velocity actions with independent radial, slew, and vertical commands. Slew is commanded directly; translation is solved using the remaining joints, leaving orientation unconstrained.
+  - Add the `Forwarder-Grasping-Boom-Tip-Control-v0` task with keyboard and joystick teleoperation and hinge-to-cylinder mappings.
+  - Add `constrain_orientation` to task-space position and linear-velocity actions, allowing orientation to remain unconstrained. Defaults preserve previous behavior.
+  - Breaking changes:
+    - Direct IK method construction now requires an explicit `objective`. Built-in actions supply it automatically.
+    - Replace `PositionDifferentialIKMethod` and `VelocityDifferentialIKMethod` with `DifferentialIKMethod`, and their configuration classes with `DifferentialIKMethodCfg`.
+  - Update the forwarder model to expose boom and stick hinges for task-space kinematics, couple the grapple jaws, and increase friction in the passive grapple hinges.
+  - Suppress known spurious NumPy 2.2.6/Accelerate matrix-multiplication warnings in macOS pytest runs.
 
 0.1.25 (2026-10-09):
   - Add Locomotion task for Unitree H1, including pretrained policy for play.

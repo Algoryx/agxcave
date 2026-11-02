@@ -3,7 +3,6 @@ from __future__ import annotations
 import numpy as np
 import torch
 
-from agxcave.agxenvs.assets import Articulation
 from agxcave.agxenvs.managers.scene_entity_cfg import SceneEntityCfg
 
 
@@ -25,8 +24,7 @@ def base_height(
     limit: float = 0.6,
 ) -> torch.Tensor:
     """Terminate when the reference body falls below ``limit`` above the terrain."""
-    robot = env.scene.assets[robot_cfg.name]
-    assert isinstance(robot, Articulation)
+    robot = env.scene.articulations[robot_cfg.name]
 
     base_x, base_y, base_z = robot.ref_body.getPosition()
     ground_z = ground_height

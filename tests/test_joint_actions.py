@@ -5,7 +5,6 @@ import pytest
 import torch
 
 from agxcave.agxenvs import ManagerBasedEnv
-from agxcave.agxenvs.assets import Articulation
 from agxcave.agxenvs.assets.asset_cfg import AssetBaseCfg
 from agxcave.agxenvs.assets.GoFa.gofa import GOFA_5_SCHUNK_EGPC_FINGER2_VEL_CTRL_CFG
 from agxcave.agxenvs.mdp.actions.actions_cfg import JointVelocityActionCfg
@@ -45,7 +44,7 @@ def test_joint_velocity_action_converts_processed_command_to_native_velocity(
             ),
             env,
         )
-        robot = cast(Articulation, scene.assets["robot"])
+        robot = scene.articulations["robot"]
         interface = robot.joint_interface
         joint = interface.joints["joint_1"]
         controller = interface.controllers["joint_1"]

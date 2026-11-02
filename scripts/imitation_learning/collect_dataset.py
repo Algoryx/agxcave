@@ -14,16 +14,15 @@ from typing import Any, get_args
 import gymnasium as gym
 from lerobot.datasets.lerobot_dataset import LeRobotDataset
 
-import agxcave.agxtasks  # noqa: F401 - register tasks
 from agxcave.agxrl.lerobot.collectors import ControlMode, LeRobotCollector
 from agxcave.agxrl.lerobot.dataset_utils import (
     WriteMode,
-    create_env,
     create_or_open_dataset,
     ensure_output_path,
     get_features_from_env,
     merge_into_output_dataset,
 )
+from agxcave.agxrl.lerobot.environment import create_env
 from agxcave.agxrl.lerobot.policy_control_utils import build_policy_action_fn
 
 logger = logging.getLogger(__name__)
