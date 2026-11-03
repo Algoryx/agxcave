@@ -414,7 +414,6 @@ def run(args_namespace: argparse.Namespace):
         raise ValueError("You must provide an SB3 run ID or a path to a trained model .zip file.")
 
     args_namespace.model_path = _resolve_model_path(args_namespace.model_path)
-    algorithm = getattr(args_namespace, "algorithm", "PPO")
 
     original_argv = sys.argv.copy()
     sys.argv = [sys.argv[0]] + build_hydra_argv(args_namespace)
