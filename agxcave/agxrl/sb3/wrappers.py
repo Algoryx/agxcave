@@ -5,23 +5,24 @@
 
 """Environment wrappers for SB3 training."""
 
-import logging
 import time
-from typing import Any, Dict, Optional, cast
+import logging
+from typing import Optional, Any, Dict, cast
+import numpy as np
+import torch
+import gymnasium as gym
+
+from agxcave.agxenvs.sim.simulation_context import ExitException
 
 import agx
 import agxOSG
-import gymnasium as gym
-import numpy as np
-import torch
-from agxPythonModules.utils.callbacks import KeyboardCallback as kc
 from agxPythonModules.utils.environment import application
-
+from agxPythonModules.utils.callbacks import KeyboardCallback as kc
+from agxcave.agxenvs.ui.command_control_cfg import KeyboardCommandControlCfg, JoystickCommandControlCfg
 from agxcave.agxenvs.scene.scene_decorator import StepContext
-from agxcave.agxenvs.sim.simulation_context import ExitException
-from agxcave.agxenvs.ui.command_control_cfg import JoystickCommandControlCfg, KeyboardCommandControlCfg
 from agxcave.agxenvs.ui.teleoperation.joystick.control import Joystick
 from agxcave.agxenvs.ui.viewer import Viewer
+
 
 logger = logging.getLogger(__name__)
 
@@ -499,26 +500,18 @@ class EpisodeStatsWrapper(gym.ObservationWrapper):
 
     def __init__(self, env):
         super().__init__(env)
-        if not isinstance(env.observation_space, gym.spaces.Dict):
-            raise TypeError("EpisodeStatsWrapper requires a Dict observation space")
-        if "policy" not in env.observation_space.spaces:
-            raise KeyError("EpisodeStatsWrapper requires a 'policy' observation space")
-
         policy_space = env.observation_space["policy"]
 
         # Flatten observation space if needed for SB3 compatibility
-        if policy_space.shape is not None and len(policy_space.shape) > 1:
+        if hasattr(policy_space, "shape") and len(policy_space.shape) > 1:
             from gymnasium.spaces import Box
 
-            if not isinstance(policy_space, Box):
-                raise TypeError("Flattening requires a Box policy observation space")
-
-            flat_size = int(np.prod(policy_space.shape))
+            flat_size = np.prod(policy_space.shape)
             self.observation_space = Box(
                 low=np.full(flat_size, policy_space.low.min()),
                 high=np.full(flat_size, policy_space.high.max()),
                 shape=(flat_size,),
-                dtype=policy_space.dtype.type,
+                dtype=policy_space.dtype,
             )
         else:
             self.observation_space = policy_space
@@ -539,7 +532,7 @@ class EpisodeStatsWrapper(gym.ObservationWrapper):
         obs, reward, done, truncated, info = self.env.step(action)
 
         # Track cumulative reward and extract reward components
-        self.episode_reward_sum += float(reward)
+        self.episode_reward_sum += reward
         self._extract_reward_components()
 
         # Enhance episode info when episode completes
