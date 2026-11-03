@@ -270,10 +270,10 @@ def test_realtime_wrapper_sleeps_until_wall_clock_matches_simulation_time(wrappe
     env.step(0)
     env.step(0)
 
-    assert sleeps == pytest.approx([0.055])
+    assert sleeps == pytest.approx([0.07])
 
 
-@pytest.mark.parametrize(("factor", "expected_sleep"), [(0.5, 0.13), (2.0, 0.0175)])
+@pytest.mark.parametrize(("factor", "expected_sleep"), [(0.5, 0.17), (2.0, 0.02)])
 def test_realtime_wrapper_scales_simulation_time(wrappers_module, monkeypatch, factor, expected_sleep):
     wrappers = wrappers_module.realtime
     sleeps = install_clock(monkeypatch, wrappers, [99.0, 100.0, 100.0, 100.02, 100.2])
@@ -282,6 +282,18 @@ def test_realtime_wrapper_scales_simulation_time(wrappers_module, monkeypatch, f
     env.step(0)
     env.step(0)
     assert sleeps == pytest.approx([expected_sleep])
+
+
+def test_realtime_wrapper_limits_spin_wait_at_slow_speeds(wrappers_module, monkeypatch):
+    wrappers = wrappers_module.realtime
+    sleeps = install_clock(monkeypatch, wrappers, [0.0, 0.0, 0.0, 0.0, 99.9995, 100.0])
+    env = wrappers.RealtimeWrapper(DummyEnv(wrappers_module.sim), real_time_factor=0.001)
+
+    env.reset()
+    env.step(0)
+    env.step(0)
+
+    assert sleeps == pytest.approx([99.99])
 
 
 @pytest.mark.parametrize("factor", [0, -1, float("nan"), float("inf")])
@@ -303,7 +315,7 @@ def test_realtime_wrapper_resets_reference_when_simulation_does_not_advance(wrap
     env.step(0)
     env.step(0)
 
-    assert sleeps == pytest.approx([0.055])
+    assert sleeps == pytest.approx([0.07])
 
 
 def test_keyboard_listener_wrapper_does_not_use_wall_clock(wrappers_module, monkeypatch):

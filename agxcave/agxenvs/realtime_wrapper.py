@@ -57,7 +57,9 @@ class RealtimeWrapper(gym.Wrapper):
         target = (
             self._init_wall_clock_time + (sim_time_before_step - self._init_simulation_time) / self.real_time_factor
         )
-        _ = self._wait_until(target, self._dt / self.real_time_factor / 4)
+        # Cap the spin-wait to avoid long busy-waits at low simulation speeds.
+        guard = min(self._dt / self.real_time_factor / 4, 0.01)
+        _ = self._wait_until(target, guard)
 
         result = super().step(action)
 
