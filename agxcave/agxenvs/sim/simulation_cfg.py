@@ -19,5 +19,5 @@ class SimulationCfg:
     num_threads: int = 1
 
     def __post_init__(self) -> None:
-        if self.num_threads < 1:
+        if isinstance(self.num_threads, bool) or not isinstance(self.num_threads, int) or self.num_threads < 1:
             raise ValueError("Simulation num_threads must be a positive integer.")
