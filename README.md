@@ -31,11 +31,8 @@ Python 3.14.4 is the current default for Ubuntu 26.04. The now reverted incremen
 uv self update
 uv python pin 3.14.5
 uv sync --extra learn
-uv run pytest
+uv run pytest -n 5 # pytest with 5 parallell workers
 ```
-
-For optional parallel execution with pytest-xdist, see the
-[parallel test instructions](docs/developer_guidelines.md#parallel-tests-optional).
 
 ## Resources
 

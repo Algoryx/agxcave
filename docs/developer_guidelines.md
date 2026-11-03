@@ -15,21 +15,19 @@ We also encourage asking Codex, Claude or other LLM to perform code review befor
 
 ### With UV
 ```bash
-uv run pytest
+uv run pytest -n 5 # 5 parallel workers
 uv run ruff check
 uv run ruff format
 ```
 
 ### From within conda or Python venv
 ```bash
-pytest
+pytest -n 5 # 5 parallel workers
 ruff check
 ruff format
 ```
 
-### Parallel tests (optional)
-
-Run tests in parallel with pytest-xdist (included in the development dependencies):
+### Pytest commandline parameters
 
 ```bash
 uv run pytest -n 5 --dist=loadscope
@@ -37,7 +35,7 @@ uv run pytest -n 5 --dist=loadscope
 
 `-n 5` uses five worker processes; adjust this for your machine's CPU and memory.
 `--dist=loadscope` groups test functions by module and test methods by class.
-Omit `uv run` in an activated venv. Without `-n`, tests run serially.
+Without `-n`, tests run serially.
 
 ### pyright
 ```bash

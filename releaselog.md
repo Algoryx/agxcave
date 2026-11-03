@@ -3,7 +3,7 @@
   - Add typed scene asset registries and optional target positioning.
   - Breaking change: Scene registries are read-only; terrain and target frame use getter properties. Register entities through scene configs.
   - Breaking change: Rename `InteractiveScene.update()` to `update_overlay()`.
-  -   - Add pytest-xdist to development dependencies and document optional parallel test execution with configurable worker counts.
+  - Enable parallel pytest workers to speed up pytest 
   - Improve scene configuration errors and support custom scene decorators. Scenes now manage viewer creation and cleanup.
   - Store new SB3 and LeRobot training runs under `agxcave_outputs/{sb3,lerobot}/`, grouping SB3 runs by task then experiment, and LeRobot runs by policy then task, with Hydra metadata alongside models and training metrics. SB3 resumes write TensorBoard events into the selected new run. Explicit model paths remain supported.
     - Check occupied destinations before Hydra writes run or sweep metadata, preserving existing files when a run is rejected. LeRobot still permits explicit overwrite and resume.
