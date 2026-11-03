@@ -45,6 +45,26 @@ def test_play_command_device_is_optional(arguments, command_device):
     assert args.command_device == command_device
 
 
+@pytest.mark.parametrize(
+    ("algorithm", "entry_point"), [("PPO", "sb3_ppo_cfg_entry_point"), ("SAC", "sb3_sac_cfg_entry_point")]
+)
+def test_play_uses_algorithm_specific_agent_config(monkeypatch, tmp_path, algorithm, entry_point):
+    model_path = tmp_path / "model.zip"
+    model_path.touch()
+    registered_entry_points = []
+
+    def register_task(_task, agent_entry_point):
+        registered_entry_points.append(agent_entry_point)
+        return lambda _function: lambda: None
+
+    monkeypatch.setattr(play_sb3_impl, "build_hydra_argv", lambda _args: [])
+    monkeypatch.setattr(play_sb3_impl, "hydra_task_config", register_task)
+
+    play_sb3_impl.run(argparse.Namespace(task="agxcave/Task-v0", model_path=str(model_path), algorithm=algorithm))
+
+    assert registered_entry_points == [entry_point]
+
+
 @pytest.mark.parametrize("command_device", ["keyboard", "joystick"])
 def test_missing_command_device_config_reports_task_and_device(monkeypatch, command_device):
     monkeypatch.setattr(play_sb3_impl, "load_cfg_from_registry", lambda _task, _key: SimpleNamespace())

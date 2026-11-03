@@ -70,7 +70,7 @@ if args_cli.checkpoint:
 
 
 @training_hydra_output(task_name)
-@hydra_task_config(task_name, "sb3_cfg_entry_point")
+@hydra_task_config(task_name, "sb3_ppo_cfg_entry_point")
 def main(env_cfg, agent_cfg):
     mp.set_start_method("spawn", force=True)
     log_dir = setup_training_directory()

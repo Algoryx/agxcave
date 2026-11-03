@@ -10,7 +10,7 @@ import gymnasium as gym
 import numpy as np
 import yaml
 from omegaconf import OmegaConf
-from stable_baselines3 import PPO
+from stable_baselines3 import PPO, SAC
 from stable_baselines3.common.vec_env import DummyVecEnv, VecEnvWrapper, VecNormalize
 
 import agxcave.agxtasks  # noqa: F401 - task registration
@@ -342,7 +342,14 @@ def _run_play(env_cfg, agent_cfg, args_cli):
         assert vec_normalize_path is not None
         env = _build_vec_normalized_env(env, vec_normalize_path, agent_cfg)
 
-    model = PPO.load(checkpoint_path, env=env, device=args_cli.device)
+    # Load the appropriate model type based on algorithm
+    algorithm = getattr(args_cli, "algorithm", "PPO")
+    if algorithm == "PPO":
+        model = PPO.load(checkpoint_path, env=env, device=args_cli.device)
+    elif algorithm == "SAC":
+        model = SAC.load(checkpoint_path, env=env, device=args_cli.device)
+    else:
+        raise ValueError(f"Unsupported SB3 algorithm: {algorithm}")
 
     episode_rewards: list[float] = []
     episode_lengths: list[int] = []
@@ -413,8 +420,9 @@ def run(args_namespace: argparse.Namespace):
     original_argv = sys.argv.copy()
     sys.argv = [sys.argv[0]] + build_hydra_argv(args_namespace)
     try:
+        agent_cfg_entry_point = f"sb3_{args_namespace.algorithm.lower()}_cfg_entry_point"
 
-        @hydra_task_config(args_namespace.task, "sb3_cfg_entry_point")
+        @hydra_task_config(args_namespace.task, agent_cfg_entry_point)
         def _play(env_cfg, agent_cfg):
             _run_play(env_cfg, agent_cfg, args_namespace)
 

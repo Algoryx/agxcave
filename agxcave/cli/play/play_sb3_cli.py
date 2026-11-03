@@ -14,6 +14,13 @@ def configure_parser(subparsers: argparse._SubParsersAction) -> argparse.Argumen
 
     add_common_options(parser)
     parser.add_argument(
+        "--algorithm",
+        type=str,
+        default="PPO",
+        choices=["PPO", "SAC"],
+        help="RL algorithm used for the saved model (default: PPO).",
+    )
+    parser.add_argument(
         "model_path",
         metavar="model-path",
         type=str,
@@ -42,5 +49,4 @@ def configure_parser(subparsers: argparse._SubParsersAction) -> argparse.Argumen
 
 def run(args: argparse.Namespace) -> None:
     from .play_sb3_impl import run
-
     run(args)

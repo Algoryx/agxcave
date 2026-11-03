@@ -1,17 +1,22 @@
 """Training CLI registration without simulation runtime imports."""
-
 import argparse
 import sys
 
 from .argparse_helper import split_passthrough_args
 from .hydra_cli_utils import add_hydra_args
 
-
 def configure_parser(parser: argparse.ArgumentParser | None = None) -> argparse.ArgumentParser:
     if parser is None:
-        parser = argparse.ArgumentParser(description="Train an SB3 PPO agent on an AgxCave task.")
+        parser = argparse.ArgumentParser(description="Train an SB3 agent on an AgxCave task.")
 
     parser.add_argument("task", type=str, help="Name of the task to train.")
+    parser.add_argument(
+        "--algorithm",
+        type=str,
+        default="PPO",
+        choices=["PPO", "SAC"],
+        help="RL algorithm to use for training (default: PPO).",
+    )
     parser.add_argument("--num-envs", type=int, default=None, help="Number of parallel environments.")
     parser.add_argument(
         "--device",
@@ -51,7 +56,6 @@ def configure_parser(parser: argparse.ArgumentParser | None = None) -> argparse.
 
 def run(args: argparse.Namespace) -> None:
     from .train_impl import main
-
     main(args)
 
 
