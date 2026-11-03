@@ -72,6 +72,7 @@ def test_start_viewer_uses_active_scene_group(monkeypatch):
 
 
 def test_reset_sim_and_capture_time_without_graphics(sim_ctx):
+    assert sim_ctx.render_interval == 0
     assert sim_ctx.app.getVideoServerCapture() is None
     sim_ctx.step()
     assert sim_ctx.sim.getTimeStamp() > 0.0
@@ -81,6 +82,14 @@ def test_reset_sim_and_capture_time_without_graphics(sim_ctx):
     assert sim_ctx.sim.getTimeStamp() == pytest.approx(0.0)
     sim_ctx.step()
     assert sim_ctx.sim.getTimeStamp() == pytest.approx(sim_ctx.dt)
+
+
+@pytest.mark.parametrize("render_interval", [0, 3])
+def test_wrapped_simulation_context_preserves_render_interval(sim_ctx, render_interval):
+    context = SimulationContext.create_from_agx_env(
+        sim_ctx.sim, sim_ctx.app, sim_ctx.root, render_interval=render_interval
+    )
+    assert context.render_interval == render_interval
 
 
 @pytest.fixture

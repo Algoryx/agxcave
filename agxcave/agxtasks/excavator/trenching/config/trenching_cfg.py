@@ -2,21 +2,7 @@
 
 import numpy as np
 
-from agxcave.agxenvs.utils.configclass import ConfigBase, configclass
-from agxcave.agxenvs import ManagerBasedEnvCfg
-from agxcave.agxenvs.sim import SimulationCfg
-from agxcave.agxenvs.managers import EventTermCfg
-from agxcave.agxenvs.managers import RewardTermCfg
-from agxcave.agxenvs.managers import TerminationTermCfg
-from agxcave.agxenvs.managers import CurriculumTermCfg
-from agxcave.agxenvs.managers import ObservationGroupCfg, ObservationTermCfg
-from agxcave.agxenvs.scene import InteractiveSceneCfg, ResetRelaxationCfg, SceneDecoratorCfg
-from agxcave.agxenvs.managers.scene_entity_cfg import SceneEntityCfg
-from agxcave.agxenvs.scene.materials.contact_material_cfg import ContactMaterialParametersCfg, ParamDirection
-from agxcave.agxenvs.scene.materials.material import TerrainBulkPropertiesCfg
-from agxcave.agxenvs import mdp
-from agxcave.agxenvs.common import ViewerCfg
-from agxcave.agxenvs.sensors import HeightScannerCfg
+from agxcave.agxenvs import ManagerBasedEnvCfg, mdp
 from agxcave.agxenvs.assets.KomatsuExcavator.komatsu_excavator_cfg import (
     BUCKET_PARTICLE_CFG,
     BUCKET_TERRAIN_CFG,
@@ -25,19 +11,44 @@ from agxcave.agxenvs.assets.KomatsuExcavator.komatsu_excavator_cfg import (
     base_observer_name,
     bucket_edge_frame_name,
 )
-from agxcave.agxtasks.excavator.mdp.actions.excavator_action_cfg import (
-    ExcavatorJointVelocityActionCfg,
+from agxcave.agxenvs.common import ViewerCfg
+from agxcave.agxenvs.control.controllers import DelayedImplicitJointControllerCfg
+from agxcave.agxenvs.managers import (
+    CurriculumTermCfg,
+    EventTermCfg,
+    ObservationGroupCfg,
+    ObservationTermCfg,
+    RewardTermCfg,
+    TerminationTermCfg,
 )
-from agxcave.agxtasks.excavator import mdp as excavator_mdp
+from agxcave.agxenvs.managers.scene_entity_cfg import SceneEntityCfg
+from agxcave.agxenvs.scene import InteractiveSceneCfg, ResetRelaxationCfg, SceneDecoratorCfg
+from agxcave.agxenvs.scene.materials.contact_material_cfg import ContactMaterialParametersCfg, ParamDirection
+from agxcave.agxenvs.scene.materials.material import TerrainBulkPropertiesCfg
+from agxcave.agxenvs.sensors import HeightScannerCfg, IdealIMUCfg
+from agxcave.agxenvs.sim import SimulationCfg
 
 # Currently, these are the ones which one can parameterize
 from agxcave.agxenvs.terrains import DeformableTerrainCfg, HeightfieldGeneratorCfg
 from agxcave.agxenvs.terrains.heightfield_recipes_cfg import (
-    AndFlatInCenterCfg,
-    LoadOrGenerateAndSetSlopeCfg,
-    AndSetDifficulty,
     AndChanceOfAlreadyDug,
+    AndFlatInCenterCfg,
+    AndSetDifficulty,
+    LoadOrGenerateAndSetSlopeCfg,
 )
+from agxcave.agxenvs.utils.configclass import ConfigBase, configclass
+from agxcave.agxtasks.excavator import mdp as excavator_mdp
+from agxcave.agxtasks.excavator.mdp.actions.excavator_action_cfg import (
+    ExcavatorJointVelocityActionCfg,
+)
+
+
+# Set task controller defaults outside the scene class so the loop variable
+# does not become a scene configuration field.
+for _controller in KOMATSU_EXCAVATOR_CFG.controllers.values():
+    if isinstance(_controller, DelayedImplicitJointControllerCfg):
+        _controller.min_delay = 0
+        _controller.max_delay = 0
 
 
 @configclass
@@ -49,12 +60,8 @@ class SceneCfg(InteractiveSceneCfg):
         up=(0, 0, 1),
     )
     robot = KOMATSU_EXCAVATOR_CFG
+    imu = IdealIMUCfg(attachment_frame_name=robot.plx_cfg.get_full_name("Body.B1_ObserverBase"))
     reset_relaxation = ResetRelaxationCfg(max_steps=60, fail_on_unstable=False)
-
-    # Set delays to 0
-    for controller in robot.controllers.values():
-        controller.min_delay = 0
-        controller.max_delay = 0
 
     # override the terrain from Excavator Scene, basically just to show it can be done.
     terrain = DeformableTerrainCfg(
@@ -177,9 +184,9 @@ class ObservationsCfg(ConfigBase):
             func=excavator_mdp.ee_lin_vel_c, params={"robot_cfg": SceneEntityCfg(name="robot")}
         )
         cabin_pitch = ObservationTermCfg(
-            func=mdp.robot_pitch_from_ypr,
+            func=mdp.imu_pitch_from_ypr,
             params={
-                "robot_cfg": SceneEntityCfg(name="robot"),
+                "imu_cfg": SceneEntityCfg("imu"),
             },
         )
         last_action = ObservationTermCfg(func=mdp.last_action)
@@ -316,7 +323,7 @@ class RewardsCfg(ConfigBase):
         weight=0.05,
         params={
             "robot_cfg": SceneEntityCfg("robot"),
-            "frame_name": bucket_edge_frame_name(KOMATSU_EXCAVATOR_CFG),
+            "frame_name": "Bucket.G_ObserverBucketEdge",
         },
     )
 

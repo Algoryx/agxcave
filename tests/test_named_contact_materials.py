@@ -187,9 +187,9 @@ def test_named_asset_material_refs_create_scene_contact_materials():
             sim_ctx=sim_ctx,
         )
 
-        assert scene.assets["robot"].get_material("PandaFingerMaterial").getName() == "PandaFingerMaterial"
-        assert scene.assets["cube"].get_material("BoxMaterial").getName() == "BoxMaterial"
-        assert scene.assets["table"].get_material("TableMaterial").getName() == "TableMaterial"
+        assert scene.articulations["robot"].get_material("PandaFingerMaterial").getName() == "PandaFingerMaterial"
+        assert scene.rigid_bodies["cube"].get_material("BoxMaterial").getName() == "BoxMaterial"
+        assert scene.rigid_bodies["table"].get_material("TableMaterial").getName() == "TableMaterial"
         assert scene.contact_materials["cube_table_cm"].contact_material is not None
         assert scene.contact_materials["finger_cube_cm"].contact_material is not None
     finally:

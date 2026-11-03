@@ -47,6 +47,9 @@ GRIPPER_CM_PARAMS = ContactMaterialParametersCfg(
     friction_coefficient=1.0,
 )
 
+WARA_ASSETS_DIR = Path(__file__).resolve().parents[3] / "agxenvs/assets/wara_assets"
+SKYBOX_DIR = Path(__file__).resolve().parents[1] / "volvo_workshop"
+
 GOFA_ARM_DEFAULTS = {joint_name: GOFA_DEFAULT_JOINT_POSITIONS[joint_name] for joint_name in GOFA_ARM_JOINTS}
 
 FINGER_MATERIAL_NAME = "SchunkEGU60.GripperMaterial"
@@ -78,11 +81,10 @@ class LiftPartSceneCfg(InteractiveSceneCfg):
         ),
     )
 
-    wara_assets = Path(__file__).resolve().parents[3] / "agxenvs/assets/wara_assets"
     part_f = OpenPlxRigidBodyCfg(
         name="part_f",
         plx_cfg=OpenPLXLoadCfg(
-            namespace=None, model_path=wara_assets / "part_f.001/part_f.001.openplx", model_name="part_f_001"
+            namespace=None, model_path=WARA_ASSETS_DIR / "part_f.001/part_f.001.openplx", model_name="part_f_001"
         ),
         body_name="part_f_001",
         material_name="HardPlasticMaterial",
@@ -162,11 +164,10 @@ class LiftPartSceneCfg(InteractiveSceneCfg):
     )
 
     # ---- Visuals ----
-    skybox_path = Path(__file__).resolve().parents[1] / "volvo_workshop"
     scene_decorator = SceneDecoratorCfg(
         sky_box=SkyBoxCfg(
             image_name="workshop_",
-            directory=skybox_path,
+            directory=SKYBOX_DIR,
             file_type=".png",
             size=500,
         ),
@@ -459,6 +460,4 @@ class TaskSpaceActionEnv(WaraBasicEnvCfg):
 
 @configclass
 class LiftPartPolicyEnv(JointSpaceActionEnv):
-    def __post_init__(self):
-        super().__post_init__()
-        self.observations = PolicyObservationsCfg()
+    observations: PolicyObservationsCfg = PolicyObservationsCfg()

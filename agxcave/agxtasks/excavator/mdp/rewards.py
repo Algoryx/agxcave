@@ -2,18 +2,16 @@
 
 from __future__ import annotations
 
-import torch
 from typing import Sequence, cast
-import torch.nn.functional as F
+
 import numpy as np
-
-
+import torch
+import torch.nn.functional as F
 from agxPythonModules.utils.environment import simulation
 
-from agxcave.agxenvs.assets import MeshObject
-from agxcave.agxenvs.assets import Articulation
 from agxcave.agxenvs.assets.KomatsuExcavator.komatsu_excavator import KomatsuExcavator
 from agxcave.agxenvs.managers.scene_entity_cfg import SceneEntityCfg
+from agxcave.agxenvs.sensors import IdealIMU
 from agxcave.agxenvs.utils.agx_utils import vec3_to_tensor
 from agxcave.agxenvs.utils.openplx import get_agx_name
 
@@ -77,10 +75,10 @@ def rock_reach_reward(
     A reward function with a SMOOTH capture score to eliminate instability.
     """
     # Get relevant positions and orientations
-    robot = cast(KomatsuExcavator, env.scene.assets[robot_cfg.name])
+    robot = cast(KomatsuExcavator, env.scene.articulations[robot_cfg.name])
     tip_pos_agx = robot.get_tip_position()
     tip_rot_agx = robot.get_tip_rotation().asVec4()
-    rock_pos_agx = cast(MeshObject, env.scene.assets["stone"]).get_position()
+    rock_pos_agx = env.scene.mesh_objects["stone"].get_position()
     bucket_curl = torch.tensor(robot.get_bucket_curl(), device=env.device)
 
     # Convert positions to tensors
@@ -169,7 +167,7 @@ def ee_position_error(
     """Returns the raw L2 distance between the end-effector and the target.
     Use with a negative weight so the agent is always penalized for distance.
     """
-    robot = cast(KomatsuExcavator, env.scene.assets[robot_cfg.name])
+    robot = cast(KomatsuExcavator, env.scene.articulations[robot_cfg.name])
     ee_pos = robot.get_tip_position()
     ee_t = torch.tensor([ee_pos.x(), ee_pos.y(), ee_pos.z()], dtype=torch.float32, device=env.device)
     tgt_t = env.command_manager.get_command(command_name).to(env.device).float()
@@ -187,7 +185,7 @@ def ee_position_tracking_reward(
     Returns exp(-dist / std), which is 1.0 at the target and decays smoothly.
     Target is read from the CommandManager via command_name.
     """
-    robot = cast(KomatsuExcavator, env.scene.assets[robot_cfg.name])
+    robot = cast(KomatsuExcavator, env.scene.articulations[robot_cfg.name])
     ee_pos = robot.get_tip_position()
 
     ee_t = torch.tensor([ee_pos.x(), ee_pos.y(), ee_pos.z()], dtype=torch.float32, device=env.device)
@@ -212,7 +210,7 @@ def ee_position_tracking_fine_reward(
     Uses a tighter Gaussian (smaller std) to reward precision.
     Target is read from the CommandManager via command_name.
     """
-    robot = cast(KomatsuExcavator, env.scene.assets[robot_cfg.name])
+    robot = cast(KomatsuExcavator, env.scene.articulations[robot_cfg.name])
     ee_pos = robot.get_tip_position()
 
     ee_t = torch.tensor([ee_pos.x(), ee_pos.y(), ee_pos.z()], dtype=torch.float32, device=env.device)
@@ -226,7 +224,7 @@ def too_deep_penalty(env, robot_cfg: SceneEntityCfg, depth_threshold: float = -1
     """
     Depth penalty with smooth transition instead of binary penalty.
     """
-    robot = cast(KomatsuExcavator, env.scene.assets[robot_cfg.name])
+    robot = cast(KomatsuExcavator, env.scene.articulations[robot_cfg.name])
     bucket_pos = robot.get_bucket_position()
 
     if bucket_pos.z() < depth_threshold:
@@ -238,12 +236,12 @@ def too_deep_penalty(env, robot_cfg: SceneEntityCfg, depth_threshold: float = -1
     return torch.tensor(0.0, device=env.device)
 
 
-def chassis_stability_penalty(env, robot_cfg: SceneEntityCfg, min_threshold: float = 0.087) -> torch.Tensor:
+def chassis_stability_penalty(env, imu_cfg: SceneEntityCfg, min_threshold: float = 0.087) -> torch.Tensor:
     """
     Chassis stability with smooth penalty.
     """
-    robot = cast(KomatsuExcavator, env.scene.assets[robot_cfg.name])
-    _, pitch, _ = robot.imu.get_ypr()
+    imu = cast(IdealIMU, env.scene.sensors[imu_cfg.name])
+    _, pitch, _ = imu.data.ypr
     pitch = abs(pitch)
 
     if pitch > min_threshold:
@@ -269,7 +267,7 @@ def lateral_stone_punishment(
     """
     Reward function to penalize lateral stone movement when stone is not lifted.
     """
-    stone = cast(MeshObject, env.scene.assets[stone_cfg.name])
+    stone = env.scene.mesh_objects[stone_cfg.name]
     stone_pos = vec3_to_tensor(stone.get_position(), env.device)
 
     # Only apply penalty when stone is not lifted (below threshold height)
@@ -301,8 +299,7 @@ def energy_regularization_penalty(
     Energy regularization penalty based on joint torques/forces.
     Encourages efficient movement by penalizing high energy usage.
     """
-    robot = cast(KomatsuExcavator, env.scene.assets[robot_cfg.name])
-    assert isinstance(robot, Articulation)
+    robot = env.scene.articulations[robot_cfg.name]
 
     joint_names = joint_names if joint_names is not None else list(robot.joint_interface.actuated_joints.keys())
 
@@ -329,7 +326,7 @@ def bucket_orientation_reward(env, robot_cfg: SceneEntityCfg, joint_configs: dic
     Returns:
         Combined reward for achieving desired joint configurations
     """
-    robot = cast(KomatsuExcavator, env.scene.assets[robot_cfg.name])
+    robot = env.scene.articulations[robot_cfg.name]
 
     total_reward = torch.tensor(0.0, device=env.device)
     num_joints = len(joint_configs)
@@ -404,7 +401,7 @@ def slow_down_reward(
     terminal_bucket_height_range=(0, 0.8),
     terminal_fill_ratio_range=(0.25, 0.5),
 ):
-    robot = cast(KomatsuExcavator, env.scene.assets[robot_cfg.name])
+    robot = cast(KomatsuExcavator, env.scene.articulations[robot_cfg.name])
     bucket_velocity = robot.get_bucket_velocity()
     bucket_speed = bucket_velocity.length()
 
@@ -447,7 +444,7 @@ def bucket_angle_target_reward(
     terminal_bucket_height_range=(0, 0.8),
     terminal_fill_ratio_range=(0.25, 0.5),
 ) -> torch.Tensor:
-    robot = cast(KomatsuExcavator, env.scene.assets[robot_cfg.name])
+    robot = cast(KomatsuExcavator, env.scene.articulations[robot_cfg.name])
 
     angle_deg = robot.get_bucket_carry_angle_deg()
     angle_error = angle_deg - target_angle_deg
@@ -487,12 +484,12 @@ def move_down_reward(
     pullup_zone_width=1.0,
 ) -> torch.Tensor:
     """R1"""
-    robot = cast(KomatsuExcavator, env.scene.assets[robot_cfg.name])
+    robot = cast(KomatsuExcavator, env.scene.articulations[robot_cfg.name])
     shovel = env.scene.terrain.terrain.getShovels()[0]
     dt = simulation().getTimeStep()
 
     # Close enough
-    base_position = robot.imu.get_position()
+    base_position = robot.cabin_frame.getPosition()
     distance_to_base = (robot.get_bucket_position() - base_position).length()
     PD = 3  # lite mer än minsta avståndet
     condition_2 = distance_to_base < PD + pullup_zone_width
@@ -521,7 +518,7 @@ def filling_reward(
 
     V_t - V_{t-1}
     """
-    robot = env.scene.assets[robot_cfg.name]
+    robot = env.scene.articulations[robot_cfg.name]
     # TODO: Viktor vill att shovel ska vara nåt som man får från robot 100%
     shovel = env.scene.terrain.terrain.getShovels()[0]
 
@@ -555,13 +552,13 @@ def bucket_curling_velocity_reward(
     Per timestep reward for bucket curling velocity if bucket is full,
     or close to full
     """
-    robot = cast(KomatsuExcavator, env.scene.assets[robot_cfg.name])
+    robot = cast(KomatsuExcavator, env.scene.articulations[robot_cfg.name])
     shovel = env.scene.terrain.terrain.getShovels()[0]
     # Get shovel fraction
     shovel_fraction = shovel.getDeadLoadFraction()
 
     # Close enough
-    base_position = robot.imu.get_position()
+    base_position = robot.cabin_frame.getPosition()
     distance_to_base = (robot.get_bucket_position() - base_position).length()
 
     PD = 3  # lite mer än minsta avståndet
@@ -612,7 +609,7 @@ def power_reward(
     """
     R3 per-timestep reward for using power
     """
-    robot = cast(KomatsuExcavator, env.scene.assets[robot_cfg.name])
+    robot = cast(KomatsuExcavator, env.scene.articulations[robot_cfg.name])
 
     # Get shovel fraction
     shovel = env.scene.terrain.terrain.getShovels()[0]
@@ -620,7 +617,7 @@ def power_reward(
 
     condition_1 = shovel_fraction > fill_threshold
 
-    base_position = robot.imu.get_position()
+    base_position = robot.cabin_frame.getPosition()
     distance_to_base = (robot.get_bucket_position() - base_position).length()
     PD = 3  # lite mer än minsta avståndet
     condition_2 = distance_to_base < PD + pullup_zone_width
@@ -660,7 +657,7 @@ def max_depth_tracking_reward(
     """
     R4 per-timestep reward for being close to max-depth
     """
-    robot = env.scene.assets[robot_cfg.name]
+    robot = env.scene.articulations[robot_cfg.name]
 
     # Get shovel fraction
     shovel = env.scene.terrain.terrain.getShovels()[0]
@@ -668,7 +665,7 @@ def max_depth_tracking_reward(
 
     condition_1 = shovel_fraction > fill_threshold
 
-    base_position = robot.imu.get_position()
+    base_position = robot.cabin_frame.getPosition()
     distance_to_base = (robot.get_bucket_position() - base_position).length()
     PD = 3  # lite mer än minsta avståndet
     condition_2 = distance_to_base < PD + pullup_zone_width
@@ -733,8 +730,8 @@ def bucket_stone_distance(
     Returns ``1 - tanh(dist / std)`` so the reward is 1.0 when the bucket tip
     touches the stone and decays smoothly with distance.
     """
-    robot = cast(KomatsuExcavator, env.scene.assets[robot_cfg.name])
-    stone = cast(MeshObject, env.scene.assets[stone_cfg.name])
+    robot = cast(KomatsuExcavator, env.scene.articulations[robot_cfg.name])
+    stone = env.scene.mesh_objects[stone_cfg.name]
 
     tip_pos_agx = robot.get_tip_position()
     tip_pos = torch.tensor([tip_pos_agx.x(), tip_pos_agx.y(), tip_pos_agx.z()], device=env.device)
@@ -758,8 +755,8 @@ def stone_capture_score(
     Returns a value in [0, 1] that is high when the stone sits inside the
     bucket's scoop volume.
     """
-    robot = cast(KomatsuExcavator, env.scene.assets[robot_cfg.name])
-    stone = cast(MeshObject, env.scene.assets[stone_cfg.name])
+    robot = cast(KomatsuExcavator, env.scene.articulations[robot_cfg.name])
+    stone = env.scene.mesh_objects[stone_cfg.name]
 
     tip_pos_agx = robot.get_tip_position()
     tip_rot_agx = robot.get_tip_rotation().asVec4()
@@ -794,7 +791,7 @@ def stone_is_lifted(
     min_height: float = 1.5,
 ) -> torch.Tensor:
     """Binary reward: 1.0 when the stone's z-coordinate exceeds *min_height*."""
-    stone = cast(MeshObject, env.scene.assets[stone_cfg.name])
+    stone = env.scene.mesh_objects[stone_cfg.name]
     stone_z = stone.get_position().z()
     return torch.tensor(1.0 if stone_z > min_height else 0.0, device=env.device)
 
@@ -810,7 +807,7 @@ def stone_goal_tracking(
 
     The target position is read from ``env.scene.cfg.target_position``.
     """
-    stone = cast(MeshObject, env.scene.assets[stone_cfg.name])
+    stone = env.scene.mesh_objects[stone_cfg.name]
     stone_pos = vec3_to_tensor(stone.get_position(), env.device)
 
     target = torch.tensor(env.scene.cfg.target_position, device=env.device, dtype=torch.float32)
@@ -843,8 +840,7 @@ def joint_torques_l2(
     AGX hydraulic torques can be ~1e5 N·m, so raw squared sums explode.
     We normalize by 1e10 and average over joints, then clamp to [0, 2].
     """
-    robot = cast(KomatsuExcavator, env.scene.assets[robot_cfg.name])
-    assert isinstance(robot, Articulation)
+    robot = env.scene.articulations[robot_cfg.name]
 
     joint_names = joint_names if joint_names is not None else list(robot.joint_interface.actuated_joints.keys())
     efforts = robot.joint_interface.joint_efforts(joint_names)
@@ -862,8 +858,7 @@ def joint_vel_l2(
 
     Averaged over joints and clamped to prevent reward explosion.
     """
-    robot = cast(KomatsuExcavator, env.scene.assets[robot_cfg.name])
-    assert isinstance(robot, Articulation)
+    robot = env.scene.articulations[robot_cfg.name]
 
     joint_names = joint_names if joint_names is not None else list(robot.joint_interface.actuated_joints.keys())
     vels = robot.joint_interface.velocities(joint_names)
@@ -889,7 +884,7 @@ def bucket_curl_reward(
                       not a command, so it is fixed for the life of the config.
         std:          Width of the Gaussian (default 0.1 rad ≈ 5.7°).
     """
-    robot = cast(KomatsuExcavator, env.scene.assets[robot_cfg.name])
+    robot = cast(KomatsuExcavator, env.scene.articulations[robot_cfg.name])
     current_curl = robot.get_bucket_curl()
     error = current_curl - desired_curl
     reward = torch.exp(torch.tensor(-(error**2) / (2 * std**2), device=env.device))
@@ -899,7 +894,7 @@ def bucket_curl_reward(
 def digging_direction_reward(
     env,
     robot_cfg: SceneEntityCfg,
-    frame_name: str | None = None,
+    frame_name: str = "Bucket.G_ObserverBucketEdge",
 ) -> torch.Tensor:
     """
     Reward digging in teeth direction.
@@ -907,7 +902,7 @@ def digging_direction_reward(
     OK to lift up transverse
 
     """
-    robot = cast(KomatsuExcavator, env.scene.assets[robot_cfg.name])
+    robot = cast(KomatsuExcavator, env.scene.articulations[robot_cfg.name])
 
     # Get shovel fraction
     shovel = env.scene.terrain.terrain.getShovels()[0]
@@ -919,7 +914,7 @@ def digging_direction_reward(
     bucket_velocity_w = robot.get_bucket_velocity()
 
     # Get bucket observer frame
-    obs_frame = env.sim.getObserverFrame(frame_name)
+    obs_frame = robot.get_observer_frame(frame_name)
     # Get velocity in bucket-frame
     v_local = obs_frame.transformVectorToLocal(bucket_velocity_w)
 

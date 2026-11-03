@@ -6,7 +6,6 @@ from __future__ import annotations
 import math
 from typing import TYPE_CHECKING, Dict, cast
 
-from agxcave.agxenvs.assets import Articulation
 from agxcave.agxenvs.mdp.curriculums import DifficultyCurriculum
 from agxcave.agxenvs.mdp.events import update_terrain_difficulty
 from agxcave.agxenvs.managers.manager_base import ManagerTermBase
@@ -47,7 +46,7 @@ class ExcavatorPositionCurriculum(ManagerTermBase):
         self.start_steps_per_env = cast(int, cfg.params.get("start_steps_per_env", 50_000))
         self.end_steps_per_env = cast(int, cfg.params.get("end_steps_per_env", 500_000))
         robot_cfg = cast(SceneEntityCfg, cfg.params["robot_cfg"])
-        self.robot = cast(Articulation, env.scene.assets[robot_cfg.name])
+        self.robot = env.scene.articulations[robot_cfg.name]
 
         # Store current curriculum state
         self.current_difficulty = 0.0

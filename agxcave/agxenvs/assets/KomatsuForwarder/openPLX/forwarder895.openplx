@@ -36,6 +36,11 @@ Forwarder895 is Forwarder895Basic:
     RearTire_rl.CollisionCylinder.material: TireMaterial
 
     FrontFrame:
+        # Align the observer with the vehicle axes in the imported body frame.
+        front_frame_observer is Physics3D.Interactions.MateConnector:
+            .agx_observer_frame: true
+            normal: {0.997841, 0.0631858, -0.0179085}
+            main_axis: {-0.0651156, 0.987358, -0.144511}
         linear_velocity_world_output.enabled: true
         position_output.enabled: true
 

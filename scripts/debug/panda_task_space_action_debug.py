@@ -119,7 +119,7 @@ def build_scene() -> None:
         method=PositionIKMethodCfg(),
     )
     action = _DebugTaskSpacePositionAction(cfg, cast(ManagerBasedEnv, env))
-    robot: Articulation = cast(Articulation, scene.assets["robot"])
+    robot: Articulation = scene.articulations["robot"]
     chain = robot.kinematic_chains["arm"]
 
     q_current = action._get_current_q()

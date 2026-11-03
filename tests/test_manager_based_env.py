@@ -27,7 +27,10 @@ def test_manager_based_env_close_continues_close_callchain():
             calls.append("viewer.close")
 
     class Scene:
+        viewer = Viewer()
+
         def close(self):
+            self.viewer.close()
             calls.append("scene.close")
 
     class SimCtx:
@@ -37,7 +40,7 @@ def test_manager_based_env_close_continues_close_callchain():
     env: Any = ManagerBasedEnv.__new__(ManagerBasedEnv)
     env._closed = False
     env.scene = Scene()
-    env.viewer = Viewer()
+    assert env.viewer is env.scene.viewer
     env._sim_ctx = SimCtx()
     env.sim = object()
     env.app = object()
@@ -158,10 +161,10 @@ class PositionBaseline(ManagerTermBase):
 
     def reset(self):
         env = cast(Any, self._env)
-        self.baseline = env.scene.assets["box"].body.getPosition().x()
+        self.baseline = env.scene.rigid_bodies["box"].body.getPosition().x()
 
     def __call__(self, env):
-        progress = env.scene.assets["box"].body.getPosition().x() - self.baseline
+        progress = env.scene.rigid_bodies["box"].body.getPosition().x() - self.baseline
         env.raw_progress.append(progress)
         return torch.tensor(progress)
 
@@ -183,9 +186,10 @@ def test_stateful_term_reset_uses_post_relaxation_state(reset_env, application, 
 
     asset = BoxRigidBody(BoxRigidBodyCfg(name="box", size=(0.1, 0.1, 0.1)))
     scene: Any = InteractiveScene.__new__(InteractiveScene)
-    scene.assets = {"box": asset}
-    scene.terrain = None
-    scene.sensors = {}
+    scene._assets = {"box": asset}
+    scene._rigid_bodies = {"box": asset}
+    scene._terrain = None
+    scene._sensors = {}
     scene.scene_decorator = None
     reset_env.scene = scene
     reset_env.raw_progress = []
@@ -193,7 +197,7 @@ def test_stateful_term_reset_uses_post_relaxation_state(reset_env, application, 
 
     def randomize(env):
         event_calls.append("event")
-        env.scene.assets["box"].body.setPosition(agx.Vec3(2.0, 0.0, 0.0))
+        env.scene.rigid_bodies["box"].body.setPosition(agx.Vec3(2.0, 0.0, 0.0))
 
     def relax():
         assert asset.body.getPosition().x() == 2.0
@@ -232,9 +236,10 @@ def test_reset_events_run_after_asset_reset_and_before_reward_reset(reset_env, a
 
     asset = BoxRigidBody(BoxRigidBodyCfg(name="box", size=(0.1, 0.1, 0.1)))
     scene: Any = InteractiveScene.__new__(InteractiveScene)
-    scene.assets = {"box": asset}
-    scene.terrain = None
-    scene.sensors = {}
+    scene._assets = {"box": asset}
+    scene._rigid_bodies = {"box": asset}
+    scene._terrain = None
+    scene._sensors = {}
     scene.scene_decorator = None
     scene.post_reset_relaxation = lambda: ResetRelaxationResult(steps=0, stable=True)
     reset_env.scene = scene

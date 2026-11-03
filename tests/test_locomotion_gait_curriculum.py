@@ -74,7 +74,7 @@ def walking_reset_env(reset_env: ManagerBasedEnv, monkeypatch: pytest.MonkeyPatc
 
     monkeypatch.setattr(np.random, "uniform", sample_near_upper_bound)
     # Resampling only retains the robot reference; heading control is disabled.
-    reset_env.scene.assets = {"robot": cast(Articulation, object())}
+    monkeypatch.setattr(reset_env.scene, "articulations", {"robot": cast(Articulation, object())}, raising=False)
     reset_env.step_count = 0
     reset_env.episode_length_buf = torch.zeros((), dtype=torch.long)
     reset_env.total_step_count = 0
