@@ -20,6 +20,8 @@
       observations to `imu_ypr`, `imu_pitch_from_ypr`, and `imu_yaw_from_ypr`.
       These observations and `chassis_stability_penalty` take `imu_cfg` instead
       of `robot_cfg`, for example `SceneEntityCfg("imu")`.
+  - Added SAC support for SB3.
+  - Breaking change: SB3 PPO agent entry point has been renamed from `sb3_cfg_entry_point` to `sb3_ppo_cfg_entry_point`.
 
 0.1.26 (2026-10-30):
   - Avoid constructing terrain visuals when AGX has no render context, preventing a bus error during headless resets.
