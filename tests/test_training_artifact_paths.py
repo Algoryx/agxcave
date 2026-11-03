@@ -11,7 +11,7 @@ from hydra.core.config_store import ConfigStore
 from hydra.core.hydra_config import HydraConfig
 from hydra.errors import ConfigCompositionException
 from omegaconf import OmegaConf
-from stable_baselines3 import PPO
+from stable_baselines3 import PPO, SAC
 from stable_baselines3.common.vec_env import DummyVecEnv, VecNormalize
 
 from agxcave.agxenvs.sim import SimulationCfg
@@ -49,6 +49,29 @@ def artifact_agent_cfg() -> dict[str, object]:
     }
 
 
+def artifact_sac_agent_cfg() -> dict[str, object]:
+    return {
+        "experiment_name": "artifact-test",
+        "seed": 1,
+        "num_envs": 1,
+        "device": "cpu",
+        "total_timesteps": 2,
+        "normalize_obs": True,
+        "policy": "MlpPolicy",
+        "learning_rate": 0.0003,
+        "buffer_size": 100,
+        "learning_starts": 0,
+        "batch_size": 2,
+        "tau": 0.005,
+        "gamma": 0.99,
+        "train_freq": 1,
+        "gradient_steps": 1,
+        "ent_coef": "auto",
+        "target_entropy": "auto",
+        "policy_kwargs": {"net_arch": [8]},
+    }
+
+
 @pytest.fixture
 def artifact_task(monkeypatch, tmp_path):
     task = "agxcave/ArtifactPathsTest-v0"
@@ -63,6 +86,7 @@ def artifact_task(monkeypatch, tmp_path):
             kwargs={
                 "env_cfg_entry_point": f"{__name__}:ArtifactEnvCfg",
                 "sb3_ppo_cfg_entry_point": f"{__name__}:artifact_agent_cfg",
+                "sb3_sac_cfg_entry_point": f"{__name__}:artifact_sac_agent_cfg",
             },
         ),
     )
@@ -322,17 +346,21 @@ def test_sb3_reusing_destination_does_not_replace_models_or_effective_configs(
     } == before
 
 
+@pytest.mark.parametrize(("algorithm", "model_class"), [("PPO", PPO), ("SAC", SAC)])
 @pytest.mark.parametrize("resume", [False, True])
 def test_sb3_training_saves_models_configs_normalization_and_tensorboard_in_selected_run(
-    monkeypatch, tmp_path, artifact_task, resume
+    monkeypatch, tmp_path, artifact_task, algorithm, model_class, resume
 ):
-    """Use real PPO save/load/logger setup, replacing only simulation and learning."""
+    """Use real SB3 save/load/logger setup, replacing only simulation and learning."""
     source_dir = tmp_path / "legacy" / "logs" / "sb3" / "old-run"
     if resume:
         source_dir.mkdir(parents=True)
         source_env = VecNormalize(DummyVecEnv([lambda: gym.make("CartPole-v1")]))
         try:
-            model = PPO("MlpPolicy", source_env, n_steps=2, batch_size=2, tensorboard_log=str(source_dir), device="cpu")
+            model_kwargs = {"tensorboard_log": str(source_dir), "device": "cpu"}
+            if algorithm == "PPO":
+                model_kwargs.update(n_steps=2, batch_size=2)
+            model = model_class("MlpPolicy", source_env, **model_kwargs)
             model.save(source_dir / "final_model")
             source_env.save(source_dir / "vec_normalize.pkl")
         finally:
@@ -358,10 +386,12 @@ def test_sb3_training_saves_models_configs_normalization_and_tensorboard_in_sele
 
     monkeypatch.setattr(train_impl, "create_sb3_env", lambda *args, **kwargs: None)
     monkeypatch.setattr(train_impl.Sb3VecEnvWrapper, "create_vec_env", create_vec_env)
-    monkeypatch.setattr(PPO, "learn", setup_without_learning)
+    monkeypatch.setattr(model_class, "learn", setup_without_learning)
     args = configure_parser().parse_args(
         [
             artifact_task,
+            "--algorithm",
+            algorithm,
             "--headless",
             "--render-interval",
             "0",

@@ -103,7 +103,7 @@ def _parse_policy_kwargs(policy_kwargs):
     raise TypeError(f"policy_kwargs must be a YAML mapping, got {type(policy_kwargs)}")
 
 
-def _create_ppo_model(vec_env, agent_cfg, device, log_dir, args_cli):
+def _create_ppo_model(vec_env, agent_cfg, device, tensorboard_dir):
     """Create a PPO model with the given configuration."""
     ppo_kwargs: dict[str, Any] = dict(
         policy=agent_cfg["policy"],
@@ -119,7 +119,7 @@ def _create_ppo_model(vec_env, agent_cfg, device, log_dir, args_cli):
         vf_coef=agent_cfg["vf_coef"],
         max_grad_norm=agent_cfg["max_grad_norm"],
         verbose=1,
-        tensorboard_log=log_dir if args_cli.logger == "tensorboard" else None,
+        tensorboard_log=tensorboard_dir,
         device=device,
     )
 
@@ -135,7 +135,7 @@ def _create_ppo_model(vec_env, agent_cfg, device, log_dir, args_cli):
     return PPO(**ppo_kwargs)
 
 
-def _create_sac_model(vec_env, agent_cfg, device, log_dir, args_cli):
+def _create_sac_model(vec_env, agent_cfg, device, tensorboard_dir):
     """Create a SAC model with the given configuration."""
     sac_kwargs: dict[str, Any] = dict(
         policy=agent_cfg["policy"],
@@ -151,7 +151,7 @@ def _create_sac_model(vec_env, agent_cfg, device, log_dir, args_cli):
         ent_coef=agent_cfg.get("ent_coef", "auto"),
         target_entropy=agent_cfg.get("target_entropy", "auto"),
         verbose=1,
-        tensorboard_log=log_dir if args_cli.logger == "tensorboard" else None,
+        tensorboard_log=tensorboard_dir,
         device=device,
     )
 
@@ -315,18 +315,18 @@ def _run_sb3_training(env_cfg, agent_cfg, args_cli):
     if args_cli.checkpoint:
         # Load the appropriate model type based on algorithm
         if algorithm == "PPO":
-            model = PPO.load(args_cli.checkpoint, env=vec_env, device=device)
+            model = PPO.load(args_cli.checkpoint, env=vec_env, device=device, tensorboard_log=tensorboard_dir)
         elif algorithm == "SAC":
-            model = SAC.load(args_cli.checkpoint, env=vec_env, device=device)
+            model = SAC.load(args_cli.checkpoint, env=vec_env, device=device, tensorboard_log=tensorboard_dir)
         else:
             raise ValueError(f"Unsupported algorithm: {algorithm}")
         model.set_env(vec_env)
     else:
         # Create the appropriate model based on algorithm
         if algorithm == "PPO":
-            model = _create_ppo_model(vec_env, agent_cfg, device, log_dir, args_cli)
+            model = _create_ppo_model(vec_env, agent_cfg, device, tensorboard_dir)
         elif algorithm == "SAC":
-            model = _create_sac_model(vec_env, agent_cfg, device, log_dir, args_cli)
+            model = _create_sac_model(vec_env, agent_cfg, device, tensorboard_dir)
         else:
             raise ValueError(f"Unsupported algorithm: {algorithm}")
 
