@@ -418,8 +418,9 @@ def run(args_namespace: argparse.Namespace):
     original_argv = sys.argv.copy()
     sys.argv = [sys.argv[0]] + build_hydra_argv(args_namespace)
     try:
+        agent_cfg_entry_point = f"sb3_{args_namespace.algorithm.lower()}_cfg_entry_point"
 
-        @hydra_task_config(args_namespace.task, "sb3_cfg_entry_point")
+        @hydra_task_config(args_namespace.task, agent_cfg_entry_point)
         def _play(env_cfg, agent_cfg):
             _run_play(env_cfg, agent_cfg, args_namespace)
 

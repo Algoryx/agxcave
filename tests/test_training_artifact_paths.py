@@ -62,7 +62,7 @@ def artifact_task(monkeypatch, tmp_path):
             entry_point="agxcave.agxenvs:ManagerBasedEnv",
             kwargs={
                 "env_cfg_entry_point": f"{__name__}:ArtifactEnvCfg",
-                "sb3_cfg_entry_point": f"{__name__}:artifact_agent_cfg",
+                "sb3_ppo_cfg_entry_point": f"{__name__}:artifact_agent_cfg",
             },
         ),
     )
