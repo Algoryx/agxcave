@@ -357,7 +357,7 @@ def test_sb3_training_saves_models_configs_normalization_and_tensorboard_in_sele
         source_dir.mkdir(parents=True)
         source_env = VecNormalize(DummyVecEnv([lambda: gym.make("Pendulum-v1")]))
         try:
-            model_kwargs = {"tensorboard_log": str(source_dir), "device": "cpu"}
+            model_kwargs: dict[str, str | int] = {"tensorboard_log": str(source_dir), "device": "cpu"}
             if algorithm == "PPO":
                 model_kwargs.update(n_steps=2, batch_size=2)
             model = model_class("MlpPolicy", source_env, **model_kwargs)

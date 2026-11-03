@@ -348,6 +348,8 @@ def _run_play(env_cfg, agent_cfg, args_cli):
         model = PPO.load(checkpoint_path, env=env, device=args_cli.device)
     elif algorithm == "SAC":
         model = SAC.load(checkpoint_path, env=env, device=args_cli.device)
+    else:
+        raise ValueError(f"Unsupported SB3 algorithm: {algorithm}")
 
     episode_rewards: list[float] = []
     episode_lengths: list[int] = []
