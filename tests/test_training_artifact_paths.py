@@ -355,7 +355,7 @@ def test_sb3_training_saves_models_configs_normalization_and_tensorboard_in_sele
     source_dir = tmp_path / "legacy" / "logs" / "sb3" / "old-run"
     if resume:
         source_dir.mkdir(parents=True)
-        source_env = VecNormalize(DummyVecEnv([lambda: gym.make("CartPole-v1")]))
+        source_env = VecNormalize(DummyVecEnv([lambda: gym.make("Pendulum-v1")]))
         try:
             model_kwargs = {"tensorboard_log": str(source_dir), "device": "cpu"}
             if algorithm == "PPO":
@@ -369,7 +369,7 @@ def test_sb3_training_saves_models_configs_normalization_and_tensorboard_in_sele
     vec_envs: list[DummyVecEnv] = []
 
     def create_vec_env(env_fns, agent_cfg, normalize_obs):
-        raw_env = DummyVecEnv([lambda: gym.make("CartPole-v1")])
+        raw_env = DummyVecEnv([lambda: gym.make("Pendulum-v1")])
         vec_envs.append(raw_env)
         return VecNormalize(raw_env) if normalize_obs else raw_env
 
