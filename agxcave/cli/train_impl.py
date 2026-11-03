@@ -36,6 +36,7 @@ import agxcave.agxtasks  # noqa: F401 - task registration
 # Force wandb to use thread-isolated service layers to survive spawn processes
 os.environ["WANDB_START_METHOD"] = "thread"
 
+
 class SimpleCheckpointCallback(BaseCallback):
     def __init__(self, save_freq: int, save_path: str, verbose: int = 1):
         super().__init__(verbose)
@@ -104,7 +105,7 @@ def _parse_policy_kwargs(policy_kwargs):
 
 def _create_ppo_model(vec_env, agent_cfg, device, log_dir, args_cli):
     """Create a PPO model with the given configuration."""
-    ppo_kwargs = dict(
+    ppo_kwargs: dict[str, Any] = dict(
         policy=agent_cfg["policy"],
         env=vec_env,
         learning_rate=agent_cfg["learning_rate"],
@@ -136,7 +137,7 @@ def _create_ppo_model(vec_env, agent_cfg, device, log_dir, args_cli):
 
 def _create_sac_model(vec_env, agent_cfg, device, log_dir, args_cli):
     """Create a SAC model with the given configuration."""
-    sac_kwargs = dict(
+    sac_kwargs: dict[str, Any] = dict(
         policy=agent_cfg["policy"],
         env=vec_env,
         learning_rate=agent_cfg["learning_rate"],
@@ -317,6 +318,8 @@ def _run_sb3_training(env_cfg, agent_cfg, args_cli):
             model = PPO.load(args_cli.checkpoint, env=vec_env, device=device)
         elif algorithm == "SAC":
             model = SAC.load(args_cli.checkpoint, env=vec_env, device=device)
+        else:
+            raise ValueError(f"Unsupported algorithm: {algorithm}")
         model.set_env(vec_env)
     else:
         # Create the appropriate model based on algorithm
@@ -324,6 +327,8 @@ def _run_sb3_training(env_cfg, agent_cfg, args_cli):
             model = _create_ppo_model(vec_env, agent_cfg, device, log_dir, args_cli)
         elif algorithm == "SAC":
             model = _create_sac_model(vec_env, agent_cfg, device, log_dir, args_cli)
+        else:
+            raise ValueError(f"Unsupported algorithm: {algorithm}")
 
     callbacks = []
     effective_save_freq = save_freq if save_freq > 0 else 500_000
