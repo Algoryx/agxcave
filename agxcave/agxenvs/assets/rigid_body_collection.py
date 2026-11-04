@@ -1,10 +1,11 @@
 from __future__ import annotations
 
 import logging
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, override
 
 import agx
 import agxSDK
+import agxSensor
 from agxPythonModules.agxRender.environment import simulation
 
 from agxcave.agxenvs.assets.asset_base import AssetBase
@@ -28,6 +29,7 @@ class RigidBodyCollection(AssetBase):
         self._assembly = agxSDK.Assembly()
         super().__init__(cfg)
 
+    @override
     def _initialize_impl(self) -> None:
         self.assets = {}
         self.bodies = {}
@@ -42,17 +44,26 @@ class RigidBodyCollection(AssetBase):
             self._assembly.add(asset.body)
 
         simulation().add(self._assembly)
-        # TODO Remove
-        self._body = None
 
     def _create_asset(self, cfg: RigidBodyCfg) -> RigidBody:
         """Construct one configured child asset. Subclasses may provide runtime context."""
         return cfg.class_type(cfg)
 
+    @override
     def _create_visual(self) -> None:
         # Visuals are created by each rigid body asset itself.
         pass
 
+    @override
+    def _add_collision_geometries_to_sensor_environment(self) -> None:
+        environment = agxSensor.Environment.getOrCreate(self.sim)
+        for body in self.bodies.values():
+            for geometry in body.getGeometries():
+                # Only add collision geometries.
+                if geometry.getEnableCollisions():
+                    environment.add(geometry)
+
+    @override
     def get_material(self, name: str) -> agx.Material:
         for asset in self.assets.values():
             try:
@@ -62,6 +73,7 @@ class RigidBodyCollection(AssetBase):
 
         raise KeyError(name)
 
+    @override
     def reset(self) -> None:
         for asset in self.assets.values():
             reset_fn = getattr(asset, "reset", None)

@@ -10,6 +10,45 @@ from agxcave.agxenvs.assets.openplx_load_cfg import OpenPLXLoadCfg  # noqa: E402
 OPENPLX_TEST_DATA = Path(__file__).parent / "data/openplx"
 
 
+@pytest.mark.parametrize(
+    ("model_name", "body_name", "expected_registration"),
+    [
+        ("physical_and_visual", "body", {"physical": True, "disabled_physical": False, "visual": False}),
+        ("cube", "cube_body", {"geometry": True}),
+    ],
+)
+def test_openplx_rigid_body_registers_only_collision_enabled_physical_geometries(
+    sim_ctx, model_name, body_name, expected_registration
+):
+    import agxSensor
+
+    asset = OpenPlxRigidBody(
+        OpenPlxRigidBodyCfg(
+            plx_cfg=OpenPLXLoadCfg(
+                model_path=OPENPLX_TEST_DATA / f"{model_name}.openplx",
+                namespace=None,
+                model_name=model_name,
+            ),
+            body_name=body_name,
+            material_name="OpenPlxTestMaterial",
+        )
+    )
+    try:
+        environment = agxSensor.Environment.get(sim_ctx.sim)
+        assert environment is not None
+        geometries = {geometry.getName().rsplit(".", 1)[-1]: geometry for geometry in asset.body.getGeometries()}
+        assert geometries.keys() == expected_registration.keys()
+        for name, should_be_registered in expected_registration.items():
+            geometry = geometries[name]
+            if name == "disabled_physical":
+                # Collision participation is independent of the geometry's overall enabled state.
+                assert geometry.isEnabled()
+                assert not geometry.getEnableCollisions()
+            assert environment.remove(geometry) is should_be_registered, geometry.getName()
+    finally:
+        asset.close()
+
+
 def test_openplx_rigid_body_cfg_rejects_density_override():
     with pytest.raises(ValueError, match="mass properties are defined by the loaded OpenPLX model"):
         OpenPlxRigidBodyCfg(density=1000.0)

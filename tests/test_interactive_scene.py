@@ -518,6 +518,9 @@ def test_interactive_scene_post_reset_relaxation_raises_when_status_not_implemen
         def _create_visual(self):
             pass
 
+        def _add_collision_geometries_to_sensor_environment(self) -> None:
+            pass
+
         def get_material(self, name: str):
             raise NotImplementedError
 

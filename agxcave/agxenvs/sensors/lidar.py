@@ -85,9 +85,6 @@ class Lidar(Sensor):
             terrains = agxTerrain.Terrain.findAll(simulation())
             terrain: agxTerrain.Terrain = terrains[0]
             env.add(terrain)
-            # then add all the rigid bodies in the simulation
-            for rb in simulation().getRigidBodies():
-                env.add(rb)
             self._environment = env
             assert self._environment is not None
         return self._environment

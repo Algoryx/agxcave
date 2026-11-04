@@ -179,7 +179,6 @@ def test_lidar_detects_deformable_terrain_and_rigid_body(lidar_scene):
     assert np.any(np.isclose(points[:, 2], -1, atol=0.02)), "Expected terrain hits one metre below the lidar"
 
 
-@pytest.mark.skip(reason="Segfaults due to visual geometry being added to the sensor environment.")
 @pytest.mark.parametrize("lidar_scene", [PandaLidarSceneCfg()], indirect=True)
 def test_lidar_detects_panda(lidar_scene):
     """Exercise whole-body sensor registration, including Panda's visual meshes."""

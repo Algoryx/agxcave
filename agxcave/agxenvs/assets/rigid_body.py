@@ -8,6 +8,7 @@ import agx
 import agxCollide
 import agxRender
 import agxSDK
+import agxSensor
 import agxUtil
 from agxPythonModules.agxRender.environment import simulation
 
@@ -106,6 +107,14 @@ class RigidBody(AssetBase, ABC):
             agxRender.createAxes(self._body.getFrame(), self._body.getCmFrame().getLocalMatrix(), 1)
 
     @override
+    def _add_collision_geometries_to_sensor_environment(self) -> None:
+        environment = agxSensor.Environment.getOrCreate(simulation())
+        for geometry in self._body.getGeometries():
+            # Only add collision geometries.
+            if geometry.getEnableCollisions():
+                environment.add(geometry)
+
+    @override
     def get_material(self, name: str) -> agx.Material:
         if name != self.cfg.material_name:
             raise KeyError(name)
@@ -179,6 +188,7 @@ class OpenPlxRigidBody(RigidBody):
     """Rigid body loaded from a named body in an OpenPLX file."""
 
     cfg: OpenPlxRigidBodyCfg
+    _visual_geometry_uuids: list[agx.Uuid]
 
     @override
     def _initialize_impl(self) -> None:
@@ -202,6 +212,11 @@ class OpenPlxRigidBody(RigidBody):
         # Unlike articulations, rigid bodies do not use OpenPLX signals. Keep
         # the compiled scene local so it is released after extracting the body.
         result, assembly = openplx_load.load()
+
+        # We need to know which geometries to add to the sensor environment.
+        self._visual_geometry_uuids = [
+            geometry.getUuid() for geometry in result.toAgxVisualsMapper().getAddedVisualGeometries()
+        ]
 
         # Make sure there is exactly one rigidbody in the model
         bodies = collect_bodies(assembly)
@@ -231,6 +246,14 @@ class OpenPlxRigidBody(RigidBody):
         # But at least visualize cm-frame
         if self.cfg.visible and self.cfg.cm_frame_visual:
             agxRender.createAxes(self._body.getFrame(), self._body.getCmFrame().getLocalMatrix(), 1)
+
+    @override
+    def _add_collision_geometries_to_sensor_environment(self) -> None:
+        environment = agxSensor.Environment.getOrCreate(self.sim)
+        for geometry in self._body.getGeometries():
+            # Only add collision geometries.
+            if geometry.getEnableCollisions() and geometry.getUuid() not in self._visual_geometry_uuids:
+                environment.add(geometry)
 
 
 class BoxRigidBody(RigidBody):

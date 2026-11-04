@@ -26,6 +26,7 @@ class AssetBase(ABC):
             self._initialize_impl()
         finally:
             self._is_initializing = False
+        self._add_collision_geometries_to_sensor_environment()
         self._create_visual()
 
     @abstractmethod
@@ -41,6 +42,11 @@ class AssetBase(ABC):
 
     @abstractmethod
     def _create_visual(self):
+        raise NotImplementedError("Must implement in subclass")
+
+    @abstractmethod
+    def _add_collision_geometries_to_sensor_environment(self) -> None:
+        """Adds asset collision geometries to the `agxSensor.Environment`."""
         raise NotImplementedError("Must implement in subclass")
 
     def _get_spawn_transform(self):

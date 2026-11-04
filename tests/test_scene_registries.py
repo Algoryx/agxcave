@@ -91,6 +91,9 @@ class _CustomAsset(AssetBase):
     def _create_visual(self):
         pass
 
+    def _add_collision_geometries_to_sensor_environment(self):
+        pass
+
     def reset(self):
         pass
 
