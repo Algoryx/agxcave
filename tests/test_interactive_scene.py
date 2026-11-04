@@ -222,7 +222,6 @@ def test_interactive_scene_builds_target_frame_before_sensors(sim_ctx, monkeypat
             class_type=RecordingContact,
             entity1=AssetMaterialRef(asset_name="box", material_name="BoxMaterial"),
             entity2=AssetMaterialRef(asset_name="box", material_name="BoxMaterial"),
-            mode="create",
             parameters=ContactMaterialParametersCfg(restitution=0.25),
         )
         box: BoxRigidBodyCfg = BoxRigidBodyCfg(class_type=RecordingBody)

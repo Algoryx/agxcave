@@ -130,7 +130,6 @@ def registry_scene(sim_ctx):
         contact: ContactMaterialCfg = ContactMaterialCfg(
             entity1=AssetMaterialRef(asset_name="box", material_name="BoxMaterial"),
             entity2=AssetMaterialRef(asset_name="mesh", material_name="MeshObjectMaterial"),
-            mode="create",
             parameters=ContactMaterialParametersCfg(restitution=0.25),
         )
 

@@ -1,5 +1,6 @@
 # Releases
 0.1.27-SNAPSHOT:
+  - Breaking change: Remove `ContactMaterialCfg.mode`. Contact materials now always reuse an existing material pair or create it if missing, then apply configured settings. Remove `mode` from existing configurations.
   - Add typed scene asset registries and optional target positioning.
   - Breaking change: Scene registries are read-only; terrain and target frame use getter properties. Register entities through scene configs.
   - Breaking change: Rename `InteractiveScene.update()` to `update_overlay()`.
