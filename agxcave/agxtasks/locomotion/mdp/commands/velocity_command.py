@@ -1,13 +1,12 @@
 from __future__ import annotations
 
 import math
-from typing import TYPE_CHECKING, cast
+from typing import TYPE_CHECKING
 
 import agx
 import numpy as np
 import torch
 
-from agxcave.agxenvs.assets import Articulation
 from agxcave.agxenvs.managers.command_manager import CommandTerm
 
 if TYPE_CHECKING:
@@ -20,7 +19,7 @@ class UniformVelocityCommand(CommandTerm):
     cfg: velocity_command_cfg.UniformVelocityCommandCfg
 
     def __init__(self, cfg: velocity_command_cfg.UniformVelocityCommandCfg, env: ManagerBasedEnv) -> None:
-        self.robot = cast(Articulation, env.scene.assets["robot"])
+        self.robot = env.scene.articulations["robot"]
         self._elapsed_time = 0.0
         self._current_resample_time = 0.0
 

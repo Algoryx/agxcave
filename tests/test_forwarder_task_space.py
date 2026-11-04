@@ -18,7 +18,7 @@ import torch
 
 from agxcave.agxenvs import ManagerBasedEnv
 from agxcave.agxenvs.assets.joint_mapping_cfg import PolynomialJointMappingCfg
-from agxcave.agxenvs.assets.KomatsuForwarder.forwarder_895 import Forwarder895
+from agxcave.agxenvs.assets import Articulation
 from agxcave.agxenvs.managers.action_manager import ActionAcceptance
 from agxcave.agxenvs.mdp.actions.boom_tip_actions import BoomTipVelocityAction
 from agxcave.agxenvs.relaxation_cfg import RelaxedBodyCfg
@@ -66,7 +66,7 @@ def forwarder_task_env() -> Generator[ManagerBasedEnv, None, None]:
                 SimulationContext._singleton.close()
 
 
-def _slew_frame_b(robot: Forwarder895) -> agx.AffineMatrix4x4:
+def _slew_frame_b(robot: Articulation) -> agx.AffineMatrix4x4:
     slew = robot.joint_interface.joints["slew_hinge_joint"].constraints.main
     frame = slew.getAttachment(0).getFrame().getMatrix()
     body = slew.getBodyAt(0)
@@ -75,7 +75,7 @@ def _slew_frame_b(robot: Forwarder895) -> agx.AffineMatrix4x4:
     return frame * robot.kinematic_chains["crane_tip"].base_transform_w.inverse()
 
 
-def _tip_cylindrical_position(robot: Forwarder895) -> np.ndarray:
+def _tip_cylindrical_position(robot: Articulation) -> np.ndarray:
     chain = robot.kinematic_chains["crane_tip"]
     tip = robot.get_rigid_body("CraneExtension")
     relative_transform = tip.getFrame().getMatrix() * chain.base_transform_w.inverse()
@@ -87,7 +87,7 @@ def _tip_cylindrical_position(robot: Forwarder895) -> np.ndarray:
 @pytest.mark.parametrize("axis", [0, 1, 2], ids=["radial", "slew", "vertical"])
 def test_forwarder_boom_tip_action_maps_cylinders_and_moves_tip(forwarder_task_env, axis):
     env = forwarder_task_env
-    robot = cast(Forwarder895, env.scene.assets["robot"])
+    robot = env.scene.articulations["robot"]
     action = cast(BoomTipVelocityAction, env.action_manager.get_term("task_space_actions"))
     assert isinstance(action, BoomTipVelocityAction)
     chain = robot.kinematic_chains["crane_tip"]

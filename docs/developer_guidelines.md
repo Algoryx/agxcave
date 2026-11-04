@@ -27,6 +27,16 @@ ruff check
 ruff format
 ```
 
+### Pytest commandline parameters
+
+```bash
+uv run pytest -n 5 --dist=loadscope
+```
+
+Pytest uses five worker processes by default from `pyproject.toml`. Override this with
+`-n N` for a different worker count, or `-n 0` to run serially.
+`--dist=loadscope` groups test functions by module and test methods by class.
+
 ### pyright
 ```bash
 # You must run `uv sync --extra learn` to get the correct project-wide count

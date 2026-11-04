@@ -150,7 +150,7 @@ class CommandControlWrapper(gym.Wrapper):
         except AttributeError:
             return
 
-        scene_decorator = getattr(scene, "scene_decorator", None)
+        scene_decorator = scene.scene_decorator
         if scene_decorator is None or getattr(scene_decorator, "_command_control_hooked", False):
             return
 

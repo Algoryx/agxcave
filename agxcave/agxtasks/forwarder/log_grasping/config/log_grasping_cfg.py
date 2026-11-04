@@ -1,7 +1,10 @@
 import numpy as np
 
-from agxcave.agxenvs import ManagerBasedEnvCfg, mdp
-from agxcave.agxenvs.assets import ArticulationCfg, KinematicChainCfg, PolynomialJointMappingCfg
+import math
+
+from agxcave.agxenvs.utils.configclass import ConfigBase, configclass
+from agxcave.agxenvs import ManagerBasedEnvCfg
+from agxcave.agxenvs.sim import SimulationCfg
 from agxcave.agxenvs.assets.KomatsuForwarder.forwarder_895_cfg import (
     FORWARDER_GRAPPLE_LOG_CFG,
     FORWARDER_TIRE_TERRAIN_CFG,
@@ -12,29 +15,31 @@ from agxcave.agxenvs.assets.wood_logs.wood_log import MultiSquareLog
 from agxcave.agxenvs.common import ViewerCfg
 from agxcave.agxenvs.control.controllers import ImplicitJointControllerCfg
 from agxcave.agxenvs.managers import (
-    ObservationGroupCfg,
-    ObservationTermCfg,
     RewardTermCfg,
+    ObservationTermCfg,
+    ObservationGroupCfg,
     TerminationTermCfg,
 )
+from agxcave.agxenvs.mdp.actions.actions_cfg import JointVelocityActionCfg
+from agxcave.agxenvs.scene import InteractiveSceneCfg
+from agxcave.agxenvs.scene.scene_decorator_cfg import SceneDecoratorCfg
 from agxcave.agxenvs.managers.scene_entity_cfg import SceneEntityCfg
 from agxcave.agxenvs.mdp.actions.actions_cfg import (
     BoomTipVelocityActionCfg,
-    JointVelocityActionCfg,
 )
 from agxcave.agxenvs.relaxation_cfg import ResetRelaxationCfg
-from agxcave.agxenvs.scene import InteractiveSceneCfg
 from agxcave.agxenvs.scene.materials.contact_material_cfg import (
     AssetMaterialRef,
     ContactMaterialCfg,
     FrictionModelCfg,
 )
-from agxcave.agxenvs.scene.scene_decorator_cfg import SceneDecoratorCfg
-from agxcave.agxenvs.sim import SimulationCfg
+from agxcave.agxenvs.assets import ArticulationCfg, KinematicChainCfg, PolynomialJointMappingCfg
 from agxcave.agxenvs.terrains import DeformableTerrainCfg
-from agxcave.agxenvs.utils.configclass import ConfigBase, configclass
 
+from agxcave.agxenvs.sensors import IdealIMUCfg
+from agxcave.agxenvs import mdp
 from .contact_material_cfg import LOG_TERRAIN_CFG
+
 
 JOINT_NAMES = (
     "slew_hinge_joint",
@@ -75,6 +80,10 @@ class LogGraspingSceneCfg(InteractiveSceneCfg):
         max_steps=50,
         stable_steps=2,
         log_every_n_steps=30,
+    )
+    imu = IdealIMUCfg(
+        attachment_frame_name=robot.plx_cfg.get_full_name("FrontFrame.front_frame_observer"),
+        euler_angle_adjustment=(0.0, 0.0, -math.pi / 2),
     )
     terrain = DeformableTerrainCfg(
         terrain_material="dirt_1",

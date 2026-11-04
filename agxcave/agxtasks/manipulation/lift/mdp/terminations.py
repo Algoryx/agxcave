@@ -1,8 +1,6 @@
-from typing import cast
 import torch
 
 from agxcave.agxenvs import ManagerBasedEnv
-from agxcave.agxenvs.assets import Articulation, RigidBody
 from agxcave.agxenvs.managers.scene_entity_cfg import SceneEntityCfg
 
 
@@ -12,7 +10,7 @@ def object_dropping(
     object_cfg: SceneEntityCfg = SceneEntityCfg("cube"),
 ) -> torch.Tensor:
     """Terminate the episode if the object falls off the table."""
-    cube = cast(RigidBody, env.scene.assets[object_cfg.name])
+    cube = env.scene.rigid_bodies[object_cfg.name]
     cube_z = cube.body.getPosition().z()
 
     dropped = cube_z < minimum_height
@@ -28,7 +26,7 @@ def root_height_below_minimum(
     env: ManagerBasedEnv, minimum_height: float, asset_cfg: SceneEntityCfg = SceneEntityCfg("robot")
 ) -> torch.Tensor:
     """Terminate when the asset's root height is below the minimum height."""
-    robot = cast(Articulation, env.scene.assets[asset_cfg.name])
+    robot = env.scene.articulations[asset_cfg.name]
 
     root_z = robot.ref_body.getPosition().z()
     is_below = root_z < minimum_height

@@ -54,7 +54,7 @@ uv run ruff check
 uv run ruff format
 ```
 
-Run `uv run pytest` but ask user first because they take some time, use -k flag when there is an appropriate test that was changed or created.
+Run `uv run pytest` unless user has opted out - they take about 75 sec in total. Prefer -k flag when there is an appropriate test that was changed or created to limit the time.
 
 ## Code guidelines
 
