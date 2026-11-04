@@ -137,18 +137,19 @@ def test_lidar_attachment_preserves_offset_rotation_and_follows_body(lidar_scene
 
 
 @pytest.mark.parametrize(
-    "lidar_scene",
-    [
-        LidarSceneCfg(lidar=replace(LidarSceneCfg().lidar, origin_type=origin_type, origin_name="missing"))
-        for origin_type in ("body", "observer")
-    ],
-    indirect=True,
-    ids=["body", "observer"],
+    ("origin_type", "attachment_kind"),
+    [("body", "Rigid body"), ("observer", "Observer frame")],
 )
-def test_lidar_reports_missing_attachment(lidar_scene):
-    lidar = cast(Lidar, lidar_scene.sensors["lidar"])
-    with pytest.raises(RuntimeError, match="missing not in simulation"):
-        _ = lidar.sensor
+def test_lidar_reports_missing_attachment(sim_ctx, origin_type, attachment_kind):
+    """Ensure origin_name is correct for body and observer origin_Type."""
+    cfg = LidarSceneCfg(lidar=replace(LidarSceneCfg().lidar, origin_type=origin_type, origin_name="missing"))
+    scene = None
+    try:
+        with pytest.raises(RuntimeError, match=f"^{attachment_kind}: missing not in simulation$"):
+            scene = InteractiveScene(cfg, sim_ctx)
+    finally:
+        if scene is not None:
+            scene.close()
 
 
 @pytest.mark.parametrize(
@@ -157,6 +158,7 @@ def test_lidar_reports_missing_attachment(lidar_scene):
     indirect=True,
 )
 def test_lidar_detects_deformable_terrain_and_rigid_body(lidar_scene):
+    """Ensure both a deformable terrain and a rigid body is detectable."""
     if not agxSensor.RtConfig.verifyRaytraceSupported():
         pytest.skip("AGX GPU ray tracing is required for lidar data.")
     lidar = cast(Lidar, lidar_scene.sensors["lidar"])
@@ -181,11 +183,10 @@ def test_lidar_detects_deformable_terrain_and_rigid_body(lidar_scene):
 
 @pytest.mark.parametrize("lidar_scene", [PandaLidarSceneCfg()], indirect=True)
 def test_lidar_detects_panda(lidar_scene):
-    """Exercise whole-body sensor registration, including Panda's visual meshes."""
+    """Ensure the Panda robot is detectable."""
     if not agxSensor.RtConfig.verifyRaytraceSupported():
         pytest.skip("AGX GPU ray tracing is required for lidar data.")
     lidar = cast(Lidar, lidar_scene.sensors["lidar"])
-    # Reading data initializes the sensor environment on the original lidar implementation.
     assert lidar.data is None
 
     scans = []
@@ -209,10 +210,9 @@ def test_lidar_detects_panda(lidar_scene):
 
 @pytest.mark.parametrize("lidar_scene", [RigidTerrainLidarSceneCfg()], indirect=True)
 def test_lidar_detects_rigid_terrain(lidar_scene, sim_ctx):
-    """A standalone rigid height field must produce lidar returns without manual registration."""
+    """Ensure a rigid terrain is detectable."""
     lidar = cast(Lidar, lidar_scene.sensors["lidar"])
-    # Initialize the output before stepping so the sensor records the scan.
-    lidar.output
+    assert lidar.data is None
     returns = []
     # Allow a full second of simulation for the rotating lidar to scan.
     for _ in range(int(np.ceil(1.0 / sim_ctx.dt))):

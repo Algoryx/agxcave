@@ -2,17 +2,15 @@
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, cast
+from typing import TYPE_CHECKING, cast, override
 from itertools import count
 import numpy as np
 
 import agx
 import agxRender
 import agxSensor
-import agxTerrain
 from agxPythonModules.agxRender.environment import simulation
 from agxPythonModules.utils.numpy_utils import create_numpy_array
-
 
 from agxcave.agxenvs.sensors.sensor import Sensor
 
@@ -32,24 +30,31 @@ class Lidar(Sensor):
     def __init__(self, cfg: LidarCfg):
         super().__init__(cfg)
 
-        self._sensor: None | agxSensor.Lidar = None
-        self._environment: None | agxSensor.Environment = None
-        self._renderer: agxRender.LidarVisualizationHandle | None = None
-        self._output: None | agxSensor.RtOutputVec4f = None
         self._data: np.ndarray | None = None
 
+    @override
     def _initialize_impl(self) -> None:
-        return
+        self.sensor = self._create_lidar()
+        self.environment = agxSensor.Environment.getOrCreate(simulation())
+        self.environment.add(self.sensor)
+
+        output = agxSensor.RtOutputVec4f()
+        output.add(agxSensor.RtOutput.XYZ_VEC3_F32)
+        output.add(agxSensor.RtOutput.INTENSITY_F32)
+        self.sensor.getOutputHandler().add(next(_generate_output_id), output)
+        self.output = output
+
+        if self.cfg.render_pointcloud:
+            self._renderer = agxRender.addLidarVisualization(self.sensor)
 
     @property
+    @override
     def data(self) -> np.ndarray | None:
         self._update_outdated_buffers()
         return self._data
 
+    @override
     def _update_buffers_impl(self) -> None:
-        if self._renderer is None and self.cfg.render_pointcloud:
-            self._start_rendering()
-
         view = self.output.view()
         # handle the case of no point returns
         if (n_returns := view.size()) == 0:
@@ -59,34 +64,6 @@ class Lidar(Sensor):
         # efficient way to create np array from data pointed at by swig obj pointer.
         # Own the sample: AGX may overwrite the output memory on later steps.
         self._data = create_numpy_array(view.begin().ptr(), (n_returns, 4), np.float32).copy()
-
-    @property
-    def sensor(self) -> agxSensor.Lidar:
-        if self._sensor is None:
-            self._sensor = self._create_lidar()
-            self.environment.add(self._sensor)
-        return self._sensor
-
-    @property
-    def output(self) -> agxSensor.RtOutputVec4f:
-        if self._output is None:
-            output = agxSensor.RtOutputVec4f()
-            output.add(agxSensor.RtOutput.XYZ_VEC3_F32)
-            output.add(agxSensor.RtOutput.INTENSITY_F32)
-            self.sensor.getOutputHandler().add(next(_generate_output_id), output)
-            self._output = output
-        return self._output
-
-    @property
-    def environment(self) -> agxSensor.Environment:
-        if self._environment is None:
-            env = agxSensor.Environment.getOrCreate(simulation())
-            self._environment = env
-            assert self._environment is not None
-        return self._environment
-
-    def _start_rendering(self):
-        self._renderer = agxRender.addLidarVisualization(self.sensor)
 
     def _create_lidar(self) -> agxSensor.Lidar:
         cfg = self.cfg
