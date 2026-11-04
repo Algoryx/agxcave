@@ -129,8 +129,8 @@ def test_contact_material_creates_or_reuses_pair_and_preserves_unspecified_param
     scene = InteractiveScene(_BoxContactSceneCfg(), sim_ctx)
     try:
         manager = scene.sim.getMaterialManager()
-        first = scene.get_asset("first").get_material("FirstMaterial")
-        second = scene.get_asset("second").get_material("SecondMaterial")
+        first = scene.rigid_bodies["first"].get_material("FirstMaterial")
+        second = scene.rigid_bodies["second"].get_material("SecondMaterial")
         assert manager.getContactMaterial(first, second) is None
         original = None
         if existing_pair:
