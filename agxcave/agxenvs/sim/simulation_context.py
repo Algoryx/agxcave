@@ -48,6 +48,7 @@ class SimulationContext:
                 "A SimulationContext already exists in this process. Close it before creating a new one."
             )
 
+        cfg.validate()
         self._external_agx_env = False
         self._render_interval = cfg.render_interval
 

@@ -1,23 +1,28 @@
-# Karam Daaboul | daaboul@fzi.de
-# Inspired by IsaacLab: https://github.com/isaac-sim/IsaacLab
+import math
 
-from dataclasses import dataclass
+from agxcave.agxenvs.utils.configclass import ConfigBase, configclass
 
 
-@dataclass
-class SimulationCfg:
+@configclass
+class SimulationCfg(ConfigBase):
     """Configuration handed to SimulationContext via ManagerBasedEnv."""
 
     dt: float = 1.0 / 60.0
+    """Simulation timestep in seconds; must be finite and positive."""
 
-    # headless: no visible window/screen
     headless: bool = False
+    """Run without a visible window."""
 
-    # sim-steps between draws, 0 means never
     render_interval: int = 1
+    """Simulation steps between draws; zero disables rendering. Must be nonnegative."""
 
     num_threads: int = 1
+    """Number of AGX threads; must be at least one."""
 
-    def __post_init__(self) -> None:
-        if isinstance(self.num_threads, bool) or not isinstance(self.num_threads, int) or self.num_threads < 1:
-            raise ValueError("Simulation num_threads must be a positive integer.")
+    def validate(self) -> None:
+        if self.num_threads < 1:
+            raise ValueError("Simulation num_threads must be at least 1.")
+        if self.render_interval < 0:
+            raise ValueError("Simulation render_interval must be nonnegative.")
+        if not math.isfinite(self.dt) or self.dt <= 0:
+            raise ValueError("Simulation dt must be finite and positive.")
