@@ -1,32 +1,42 @@
 import argparse
+import math
 from collections.abc import Sequence
 
 RCS_PORT_RANGE_ARGS = ["--portRange", "5656", "5658"]
 
 
-def add_realtime_arg(parser: argparse.ArgumentParser) -> argparse.ArgumentParser:
+def add_realtime_arg(parser: argparse.ArgumentParser, *, default: float | None = None) -> argparse.ArgumentParser:
+    def nonnegative_factor(value: str) -> float:
+        try:
+            factor = float(value)
+        except ValueError as exc:
+            raise argparse.ArgumentTypeError("real-time factor must be a number") from exc
+        if not math.isfinite(factor) or factor < 0:
+            raise argparse.ArgumentTypeError("real-time factor must be finite and non-negative")
+        return factor
+
     parser.add_argument(
         "--realtime",
-        type=int,
-        choices=[0, 1],
-        default=None,
-        help="Slow down simulation to wallclock time: 1=on, 0=off. Default: Disabled when headless, enabled if not",
+        type=nonnegative_factor,
+        default=default,
+        help="Target simulation speed relative to real time (e.g. 0.5 for half speed). "
+        "Set to 0 to run as fast as possible. "
+        "Actual speed may be lower for computationally demanding simulations. "
+        "Defaults to 1 for visible runs and 0 for headless runs.",
     )
     return parser
 
 
-def realtime_from_args(args_cli: argparse.Namespace) -> bool:
+def realtime_from_args(args_cli: argparse.Namespace) -> float:
     """
-    Resolve realtime from parsed args, with --realtime overriding --headless. I.e:
-      no --realtime arg, no --headless --> realtime!
-      no --realtime arg with --headless --> not realtime!
-      --realtime arg --> override headless arg
+    Return the requested real-time factor, defaulting to 1 for visible runs
+    and 0 for headless runs when no explicit factor was supplied.
     """
     real_time = getattr(args_cli, "realtime", None)
     headless = getattr(args_cli, "headless", False)
     if real_time is None:
-        return not headless
-    return bool(real_time)
+        return 0.0 if headless else 1.0
+    return float(real_time)
 
 
 def add_rcs_arg(parser: argparse.ArgumentParser) -> argparse.ArgumentParser:
