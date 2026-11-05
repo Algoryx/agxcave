@@ -31,14 +31,11 @@ class RealtimeWrapper(gym.Wrapper):
         Python time.sleep has a tendency to oversleep, especially on Windows.
         This is noticeable in simulations with timesteps in the ms range.
         """
-        while True:
-            remaining = target - time.monotonic()
-            if remaining <= 0:
-                return remaining
-            if remaining > guard:
-                time.sleep(remaining - guard)
-            else:
-                break
+        remaining = target - time.monotonic()
+        if remaining <= 0:
+            return remaining
+        if remaining > guard:
+            time.sleep(remaining - guard)
 
         # Spin the remainder to avoid sleep overshoot for small timesteps.
         while time.monotonic() < target:
