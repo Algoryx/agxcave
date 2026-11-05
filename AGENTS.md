@@ -63,6 +63,12 @@ Use this both when generating code and reviewing code
 - using getattr is discouraged, use only when absolutely needed. Specifically do not use for class attributes or instance attributes defined in `__init__`.
 
 
+## Releaselog entries
+
+- Do not edit `releaselog.md` directly for merge requests. Instead add a Markdown file under `changes/`.
+- Use a unique filename based on the branch name, replacing `/` with `-`; for example, `fix/interactive-scene` becomes `changes/fix-interactive-scene.md`. Add a distinguishing suffix if needed to keep the filename unique.
+- Write the entry exactly as it should appear in `releaselog.md`, including the two leading spaces before top-level list bullets and the indentation of any nested bullets or continuation lines. Do not add a heading or wrap the entry in a code fence.
+
 ## Releases
 
 To prepare a release
