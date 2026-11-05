@@ -49,4 +49,5 @@ def configure_parser(subparsers: argparse._SubParsersAction) -> argparse.Argumen
 
 def run(args: argparse.Namespace) -> None:
     from .play_sb3_impl import run
+
     run(args)
