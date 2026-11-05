@@ -257,7 +257,9 @@ def install_clock(monkeypatch, wrappers, clock_values):
     def perf_counter():
         return next(values)
 
-    monkeypatch.setattr(wrappers, "time", types.SimpleNamespace(perf_counter=perf_counter, sleep=sleeps.append))
+    monkeypatch.setattr(
+        wrappers, "time", types.SimpleNamespace(perf_counter=perf_counter, monotonic=perf_counter, sleep=sleeps.append)
+    )
     return sleeps
 
 
