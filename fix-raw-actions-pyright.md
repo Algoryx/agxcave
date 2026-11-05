@@ -1,0 +1,1 @@
+  - Add the abstract property `raw_actions` to `ActionTerm` since the `last_action()` assumes concreate classes implement it.
