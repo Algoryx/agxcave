@@ -21,13 +21,13 @@ class RealtimeWrapper(gym.Wrapper):
         super().__init__(env)
         self.real_time_factor = real_time_factor
         self._first_step = True
-        self._init_wall_clock_time = time.monotonic()
+        self._init_wall_clock_time = time.perf_counter()
         self._init_simulation_time: float = simulation().getTimeStamp()
         self._dt: float = simulation().getTimeStep()
         self._sleep_overshoots: deque[float] = deque(maxlen=128)
 
     def _reset_reference_time(self):
-        self._init_wall_clock_time = time.monotonic()
+        self._init_wall_clock_time = time.perf_counter()
         self._init_simulation_time: float = simulation().getTimeStamp()
         self._dt: float = simulation().getTimeStep()
 
@@ -36,17 +36,17 @@ class RealtimeWrapper(gym.Wrapper):
         Python time.sleep has a tendency to oversleep, especially on Windows.
         This is noticeable in simulations with timesteps in the ms range.
         """
-        remaining = target - time.monotonic()
+        remaining = target - time.perf_counter()
         if remaining <= 0:
             return remaining
         if remaining > guard:
             duration = remaining - guard
-            start = time.monotonic()
+            start = time.perf_counter()
             time.sleep(duration)
-            self._sleep_overshoots.append(max(0.0, time.monotonic() - start - duration))
+            self._sleep_overshoots.append(max(0.0, time.perf_counter() - start - duration))
 
         # Spin the remainder to avoid sleep overshoot for small timesteps.
-        while time.monotonic() < target:
+        while time.perf_counter() < target:
             pass
         return 0.0
 

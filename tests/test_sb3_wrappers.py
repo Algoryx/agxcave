@@ -250,14 +250,14 @@ def wrappers_module(monkeypatch):
     )
 
 
-def install_clock(monkeypatch, wrappers, monotonic_values):
-    values = iter(monotonic_values)
+def install_clock(monkeypatch, wrappers, clock_values):
+    values = iter(clock_values)
     sleeps = []
 
-    def monotonic():
+    def perf_counter():
         return next(values)
 
-    monkeypatch.setattr(wrappers, "time", types.SimpleNamespace(monotonic=monotonic, sleep=sleeps.append))
+    monkeypatch.setattr(wrappers, "time", types.SimpleNamespace(perf_counter=perf_counter, sleep=sleeps.append))
     return sleeps
 
 
@@ -413,10 +413,10 @@ def test_optional_realtime_wrapper_uses_realtime_by_default(wrappers_module, mon
 def test_optional_realtime_wrapper_can_disable_realtime(wrappers_module, monkeypatch):
     wrappers = wrappers_module.realtime
 
-    def fail_monotonic():
+    def fail_perf_counter():
         raise AssertionError("RealtimeWrapper should not be created when real_time is disabled")
 
-    monkeypatch.setattr(wrappers, "time", types.SimpleNamespace(monotonic=fail_monotonic, sleep=lambda _: None))
+    monkeypatch.setattr(wrappers, "time", types.SimpleNamespace(perf_counter=fail_perf_counter, sleep=lambda _: None))
 
     base_env = DummyEnv(wrappers_module.sim)
     env = wrappers.optional_realtime_wrapper(base_env, real_time=False)

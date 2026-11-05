@@ -72,7 +72,7 @@ def main():
             wrapper = RealtimeWrapper(base, real_time_factor=factor)
 
             def measured_wait(self, target, unused_guard):
-                remaining = target - time.monotonic()
+                remaining = target - time.perf_counter()
                 guard = 0.0
                 if remaining <= 0:
                     if record[0]:
@@ -87,17 +87,17 @@ def main():
                         guard = min(max(estimate, floor), ceiling, interval / 4)
                     duration = remaining - guard
                     if duration > 0:
-                        started = time.monotonic()
+                        started = time.perf_counter()
                         time.sleep(duration)
                         if parameters is not None:
-                            overshoot = max(0.0, time.monotonic() - started - duration)
+                            overshoot = max(0.0, time.perf_counter() - started - duration)
                             history.append(overshoot)
                             if record[0]:
                                 overshoots.append(overshoot)
-                    while time.monotonic() < target:
+                    while time.perf_counter() < target:
                         pass
                 if record[0]:
-                    lateness.append(max(0.0, time.monotonic() - target))
+                    lateness.append(max(0.0, time.perf_counter() - target))
                     guards.append(guard)
                 return 0.0
 
@@ -106,7 +106,7 @@ def main():
             base.action_space.seed(42)
             count = {0.1: 90, 1.0: 300, 5.0: 1000}[factor]
             start_cpu = time.process_time()
-            start_wall = time.monotonic()
+            start_wall = time.perf_counter()
             exclude_next = True
             for i in range(count):
                 record[0] = not exclude_next
@@ -116,7 +116,7 @@ def main():
                     wrapper.reset(seed=42)
                     # Ignore the first step after each reference reset.
                     exclude_next = True
-            elapsed = time.monotonic() - start_wall
+            elapsed = time.perf_counter() - start_wall
             cpu = time.process_time() - start_cpu
             result = {
                 "factor": factor,
