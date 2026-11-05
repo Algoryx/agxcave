@@ -5,10 +5,10 @@ from typing import TYPE_CHECKING
 
 import agx
 import agxCollide
-import agxOSG
+import agxRender
 import agxSDK
 import agxUtil
-from agxPythonModules.utils.environment import root, simulation
+from agxPythonModules.agxRender.environment import simulation
 
 from agxcave.agxenvs.assets.asset_base import AssetBase
 from agxcave.agxenvs.relaxation import ResetRelaxationStatus, velocity_status_for_bodies
@@ -83,25 +83,19 @@ class RigidBody(AssetBase, ABC):
     def _create_visual(self) -> None:
         if not self.cfg.visible:
             return
-        node = agxOSG.createVisual(self._body, root())
+        visual = agxRender.createVisual(self._body)
         r, g, b = self.cfg.color
 
         if self.cfg.texture_file:
-            agxOSG.setDiffuseColor(node, agx.Vec4f(1.0, 1.0, 1.0, 1.0))
+            agxRender.setBaseColor(visual, agx.Vec4f(1.0, 1.0, 1.0, 1.0))
             scale_u, scale_v = self.cfg.texture_scale
-            agxOSG.setTexture(
-                node,
-                self.cfg.texture_file,
-                self.cfg.texture_repeat,
-                agxOSG.DIFFUSE_TEXTURE,
-                scale_u,
-                scale_v,
-            )
+            agxRender.setBaseColorTexturePath(visual, self.cfg.texture_file)
+            agxRender.setTextureScale(visual, scale_u, scale_v)
         else:
-            agxOSG.setDiffuseColor(node, agx.Vec4f(r, g, b, 1.0))
+            agxRender.setBaseColor(visual, agx.Vec4f(r, g, b, 1.0))
 
         if self.cfg.cm_frame_visual:
-            agxOSG.createAxes(self._body, self._body.getCmFrame().getLocalMatrix(), root(), 1)
+            agxRender.createAxes(self._body.getFrame(), self._body.getCmFrame().getLocalMatrix(), 1)
 
     def get_material(self, name: str) -> agx.Material:
         if name != self.cfg.material_name:
@@ -207,7 +201,7 @@ class OpenPlxRigidBody(RigidBody):
 
         # But at least visualize cm-frame
         if self.cfg.visible and self.cfg.cm_frame_visual:
-            agxOSG.createAxes(self._body, self._body.getCmFrame().getLocalMatrix(), root(), 1)
+            agxRender.createAxes(self._body.getFrame(), self._body.getCmFrame().getLocalMatrix(), 1)
 
 
 class BoxRigidBody(RigidBody):

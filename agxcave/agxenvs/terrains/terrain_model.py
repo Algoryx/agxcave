@@ -6,12 +6,12 @@ import numpy as np
 
 import agx
 import agxCollide
-import agxOSG
+import agxRender
 import agxSDK
 import agxTerrain
 
 from agxPythonModules.utils.numpy_utils import wrap_vector_as_numpy_array
-from agxPythonModules.utils.environment import application, simulation, root
+from agxPythonModules.agxRender.environment import simulation
 
 from agxcave.agxenvs.scene.materials.contact_material_cfg import TerrainMaterialVariant
 
@@ -94,8 +94,7 @@ class RigidTerrain(TerrainBase):
 
         self.sim.add(self._geometry)
         self._set_material()
-        if application().hasRenderContext():
-            self._set_visual()
+        self._set_visual()
         self._regenerate()
 
     def reset(self) -> None:
@@ -124,11 +123,12 @@ class RigidTerrain(TerrainBase):
         return height_field
 
     def _set_visual(self) -> None:
-        node = agxOSG.createVisual(self._geometry, root())
+        visual = agxRender.createVisual(self._geometry)
         r, g, b = self.cfg.color
-        agxOSG.setDiffuseColor(node, agx.Vec4f(r, g, b, 1.0))
+        agxRender.setBaseColor(visual, agx.Vec4f(r, g, b, 1.0))
         if self.cfg.texture is not None:
-            agxOSG.setTexture(node, self.cfg.texture, True, agxOSG.DIFFUSE_TEXTURE, *self.cfg.texture_scale)
+            agxRender.setBaseColorTexturePath(visual, self.cfg.texture)
+            agxRender.setTextureScale(visual, *self.cfg.texture_scale)
 
     def _set_material(self) -> None:
         mm: agxSDK.MaterialManager = self.sim.getMaterialManager()
@@ -177,6 +177,7 @@ class DeformableTerrain(TerrainBase):
         self._load_material()
 
         self._initial_heights: np.ndarray | None = None
+        self._renderer: agxRender.TerrainRendererHandle | None = None
 
         # Always initialize the terrain so it is valid before the first environment reset.
         heights = self._generate_and_apply()
@@ -190,23 +191,23 @@ class DeformableTerrain(TerrainBase):
         )
 
     @property
-    def renderer(self) -> agxOSG.TerrainVoxelRenderer:
-        if not hasattr(self, "_renderer"):
-            r = agxOSG.TerrainVoxelRenderer(self.terrain, root())
-            # Update terrain visuals according to config
-            agxOSG.setRoughness(r.getNode(), self.cfg.visual_roughness, True)
-            red, green, blue = self.cfg.visual_specular_color
-            agxOSG.setSpecularColor(r.getNode(), agx.Vec4f(red, green, blue, 1.0), True)
-            if application().getSceneDecorator().getEnableShaderState():
-                red, green, blue = self.cfg.shader_diffuse_color
-                agxOSG.setDiffuseColor(r.getNode(), agx.Vec4f(red, green, blue, 1.0), True)
-            agxOSG.setGamma(r.getNode(), self.cfg.visual_gamma, True)
+    def renderer(self) -> agxRender.TerrainRendererHandle:
+        if self._renderer is None:
+            renderer = agxRender.createTerrainRenderer(self.terrain)
+            surface = agxRender.getTerrainSurfaceMesh(renderer)
+            agxRender.setRoughness(surface, self.cfg.visual_roughness)
+            red, green, blue = self.cfg.shader_diffuse_color
+            agxRender.setBaseColor(surface, agx.Vec4f(red, green, blue, 1.0))
 
-            r.setRenderCompaction(self.cfg.render_compaction)
-            r.setRenderHeights(self.cfg.render_heights, agx.RangeReal(-1.25, 1.25))
-            r.setRenderSoilParticles(self.cfg.debug_render_particles)
-            self._renderer = r
-            self.sim.add(r)
+            compaction = agxRender.TerrainCompactionVizOptions()
+            compaction.enabled = self.cfg.render_compaction
+            agxRender.setTerrainCompactionVisualization(renderer, compaction)
+            heights = agxRender.TerrainHeightVizOptions()
+            heights.enabled = self.cfg.render_heights
+            heights.heightRange = agx.RangeReal(-1.25, 1.25)
+            agxRender.setTerrainHeightVisualization(renderer, heights)
+            agxRender.setTerrainSoilParticleMeshVisualization(renderer, self.cfg.debug_render_particles)
+            self._renderer = renderer
         return self._renderer
 
     def _load_material(self) -> None:
@@ -255,8 +256,7 @@ class DeformableTerrain(TerrainBase):
             assert self._initial_heights is not None
             self._set_heights(self._initial_heights)
 
-        if application().hasRenderContext():
-            self.renderer.last(self.sim.getTimeStamp())
+        self.renderer
 
         self.terrain.triggerForceAvalancheAll()
 

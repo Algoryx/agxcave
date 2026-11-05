@@ -24,56 +24,49 @@ except Exception:
 
 
 def _start_viewer(monkeypatch):
-    init_simulation_calls = []
+    calls = []
 
     class App:
-        def init(self, _parser):
-            pass
+        def parseArgumentList(self, args):
+            calls.append(("parse", args))
+            return True
+
+        def options(self):
+            return self._options
 
         def setAutoStepping(self, _enabled):
-            pass
+            calls.append(("auto", _enabled))
 
-        def initSimulation(self, simulation, initialize_graphics):
-            init_simulation_calls.append((simulation, initialize_graphics))
-
-        def getSceneRoot(self):
-            return "internal-root"
-
-        def getScene(self):
-            return "active-scene"
+        def beginSession(self):
+            calls.append(("begin",))
+            return True
 
     app = App()
-    monkeypatch.setattr(simulation_context_module.agxIO, "ArgumentParser", lambda args: tuple(args))
-    monkeypatch.setattr(simulation_context_module.agxOSG, "ExampleApplication", lambda: app)
-    monkeypatch.setattr(simulation_context_module.agx, "HighAccuracyTimer", lambda enabled: enabled)
+    app._options = SimpleNamespace()
+    monkeypatch.setattr(simulation_context_module.agxRender, "Application", lambda: app)
 
     context = SimulationContext.__new__(SimulationContext)
     context._sim = cast(agxSDK.Simulation, SimpleNamespace())
+    context._render_interval = 1
+    context._cfg = SimpleNamespace(headless=True)
 
     result = context._start_viewer([])
 
-    return context, app, init_simulation_calls, result
+    return context, app, calls, result
 
 
-def test_start_viewer_initializes_simulation_graphics(monkeypatch):
-    context, app, init_simulation_calls, result = _start_viewer(monkeypatch)
-    returned_app, timer, _root = result
+def test_start_viewer_initializes_renderer_session(monkeypatch):
+    context, app, calls, result = _start_viewer(monkeypatch)
 
-    assert init_simulation_calls == [(context._sim, True)]
-    assert returned_app is app
-    assert timer is True
-
-
-def test_start_viewer_uses_active_scene_group(monkeypatch):
-    _context, _app, _init_simulation_calls, result = _start_viewer(monkeypatch)
-    _returned_app, _timer, root = result
-
-    assert root == "active-scene"
+    assert result is app
+    assert calls == [("parse", []), ("auto", False), ("begin",)]
+    assert app.options().simulation is context._sim
+    assert app.options().headless
 
 
 def test_reset_sim_and_capture_time_without_graphics(sim_ctx):
     assert sim_ctx.render_interval == 0
-    assert sim_ctx.app.getVideoServerCapture() is None
+    assert sim_ctx.app is None
     sim_ctx.step()
     assert sim_ctx.sim.getTimeStamp() > 0.0
 
@@ -86,9 +79,7 @@ def test_reset_sim_and_capture_time_without_graphics(sim_ctx):
 
 @pytest.mark.parametrize("render_interval", [0, 3])
 def test_wrapped_simulation_context_preserves_render_interval(sim_ctx, render_interval):
-    context = SimulationContext.create_from_agx_env(
-        sim_ctx.sim, sim_ctx.app, sim_ctx.root, render_interval=render_interval
-    )
+    context = SimulationContext.create_from_agx_env(sim_ctx.sim, sim_ctx.app, render_interval=render_interval)
     assert context.render_interval == render_interval
 
 

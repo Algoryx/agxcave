@@ -4,7 +4,7 @@ from typing import TYPE_CHECKING, Sequence
 import logging
 import agxSDK
 import agxOpenPLX
-from agxPythonModules.utils.environment import simulation
+from agxPythonModules.agxRender.environment import simulation
 
 from agxcave.agxenvs.control.signals import Signals
 from agxcave.agxenvs.control.joint import Joint, JointType

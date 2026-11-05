@@ -11,57 +11,23 @@ except Exception:
     )
 
 
-class _SceneDecorator:
-    def __init__(self, shaders_enabled: bool):
-        self.shaders_enabled = shaders_enabled
-        self.shader_state_calls = []
+def test_configures_renderer_decorator(monkeypatch):
+    calls = []
+    monkeypatch.setattr(
+        scene_decorator_module.agxRender, "setBackgroundColor", lambda color: calls.append(("color", color))
+    )
+    monkeypatch.setattr(
+        scene_decorator_module.agxRender, "setEnableLogo", lambda enabled: calls.append(("logo", enabled))
+    )
+    monkeypatch.setattr(
+        scene_decorator_module.agxRender, "setEnableShadows", lambda enabled: calls.append(("shadows", enabled))
+    )
+    monkeypatch.setattr(scene_decorator_module.agxRender, "createHudText", lambda *_: object())
 
-    def setBackgroundColor(self, _color):
-        pass
+    SceneDecorator(SceneDecoratorCfg(enable_logo=True, enable_shadows=True))
 
-    def setEnableLogo(self, _enabled):
-        pass
-
-    def getEnableShaderState(self):
-        return self.shaders_enabled
-
-    def setEnableShaderState(self, enabled):
-        self.shader_state_calls.append(enabled)
-
-    def setEnableShadows(self, _enabled):
-        pass
-
-    def setShadowMethod(self, _method):
-        pass
-
-    def setFontSize(self, _size):
-        pass
-
-
-class _Application:
-    def __init__(self, scene_decorator):
-        self.scene_decorator = scene_decorator
-
-    def getSceneDecorator(self):
-        return self.scene_decorator
-
-
-@pytest.mark.parametrize(
-    ("initial_state", "configured_state", "expected_calls"),
-    [
-        (True, False, []),
-        (False, True, [True]),
-        (False, False, [False]),
-    ],
-)
-def test_use_shaders_argument_takes_precedence(monkeypatch, initial_state, configured_state, expected_calls):
-    scene_decorator = _SceneDecorator(initial_state)
-    app = _Application(scene_decorator)
-    monkeypatch.setattr(scene_decorator_module, "application", lambda: app)
-
-    SceneDecorator(SceneDecoratorCfg(enable_shaders=configured_state))
-
-    assert scene_decorator.shader_state_calls == expected_calls
+    assert [name for name, _ in calls] == ["color", "logo", "shadows"]
+    assert calls[1:] == [("logo", True), ("shadows", True)]
 
 
 def test_scene_constructs_configured_decorator_and_forwards_overlay_updates(sim_ctx):

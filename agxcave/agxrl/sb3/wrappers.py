@@ -15,8 +15,8 @@ import gymnasium as gym
 from agxcave.agxenvs.sim.simulation_context import ExitException
 
 import agx
-import agxOSG
-from agxPythonModules.utils.environment import simulation, application
+import agxRender
+from agxPythonModules.agxRender.environment import simulation
 from agxPythonModules.utils.callbacks import KeyboardCallback as kc
 from agxcave.agxenvs.ui.command_control_cfg import KeyboardCommandControlCfg, JoystickCommandControlCfg
 from agxcave.agxenvs.scene.scene_decorator import StepContext
@@ -29,25 +29,11 @@ logger = logging.getLogger(__name__)
 
 class KeyBoardListenerWrapper(gym.Wrapper):
     """
-    Adds a GuiEventListener to existing ExampleApplication instance in
-    the environment that listens to these keyboard events:
-
-    e: Pauses the stepping. Do not step the simuation. But continue to render.
-
-    n: Resets the environment now.
+    Uses agxRender's built-in E (pause) and R (single-step) viewer controls.
     """
 
     def __init__(self, env: gym.Env):
         super().__init__(env)
-        kc.bind(
-            name="toggle stepping",
-            key="e",
-            mode=kc.Mode.NATIVE,
-            callback=self._on_toggle_stepping,
-        )
-        kc.bind(name="RESET", key="n", mode=kc.Mode.NATIVE, callback=self._on_reset)
-        kc.bind(name="Step once", key=kc.KEY_Page_Up, mode=kc.Mode.NATIVE, callback=self._on_toggle_step_once)
-
         self.environment_stepping_enabled = True
         self.step_once = False
         # obs, reward, done, info
@@ -58,19 +44,6 @@ class KeyBoardListenerWrapper(gym.Wrapper):
         self.prev_info: dict[str, Any] = {}
 
         self.should_reset = False
-        self._timer = agx.HighAccuracyTimer(True)
-
-    def _on_toggle_stepping(self, data):
-        if data.down:
-            self.toggle_stepping()
-
-    def _on_toggle_step_once(self, data):
-        if data.down:
-            self.request_single_step()
-
-    def _on_reset(self, data):
-        if data.down:
-            self.request_reset()
 
     def toggle_stepping(self) -> None:
         """Toggle simulation stepping while retaining an interactive viewer."""
@@ -88,14 +61,8 @@ class KeyBoardListenerWrapper(gym.Wrapper):
 
     def step(self, action):
 
-        if application() is not None:
-            if application().done():
-                raise ExitException("*** User has closed the application.")
-        else:
-            raise ExitException("*** ExampleApplication must exist for KeyBoardListenerWrapper exists.")
-
         # enter here if stepping is enabled. This may or may not render depending on the rendering interval
-        if self.environment_stepping_enabled or self.step_once:
+        if (self.environment_stepping_enabled and agxRender.viewerSessionShouldStep()) or self.step_once:
             (
                 self.prev_obs,
                 self.prev_reward,
@@ -106,7 +73,8 @@ class KeyBoardListenerWrapper(gym.Wrapper):
             self.step_once = False
         # enter here if simulation is paused. This always renders since we want the graphics to stay interactive.
         else:
-            application().executeOneStepWithGraphics(self._timer)
+            if not agxRender.stepViewerSessionFrame():
+                raise ExitException("*** User has closed the agxRender viewer.")
             self.prev_reward = 0
 
         return (
@@ -386,17 +354,16 @@ class JoystickCommandControlWrapper(CommandControlWrapper):
         return lines
 
 
-class _JoystickCameraListener(agxOSG.ExampleApplicationListener):
-    """Apply joystick camera input on graphics frames, including while paused."""
+class _JoystickCameraListener:
+    """Apply joystick camera input before each environment frame."""
 
     def __init__(self, joystick: Joystick, viewer: Viewer, cfg: JoystickCommandControlCfg.CameraControlCfg):
-        super().__init__()
         self._joystick: Joystick | None = joystick
         self._viewer: Viewer | None = viewer
         self._cfg = cfg
         self._last_update = time.monotonic()
 
-    def preFrame(self, app: agxOSG.ExampleApplication) -> None:
+    def update(self) -> None:
         joystick = self._joystick
         viewer = self._viewer
         if joystick is None or viewer is None:
@@ -463,7 +430,6 @@ class JoystickPlayControlWrapper(gym.Wrapper):
             if viewer.camera_mode != "orbit":
                 raise RuntimeError("Joystick camera control requires an orbit camera.")
             self._camera_listener = _JoystickCameraListener(self._joystick, viewer, cfg.camera_control)
-            application().addListener(self._camera_listener)
 
     def close(self) -> None:
         if self._camera_listener is not None:
@@ -488,6 +454,8 @@ class JoystickPlayControlWrapper(gym.Wrapper):
 
     def step(self, action):
         self._process_events()
+        if self._camera_listener is not None:
+            self._camera_listener.update()
         if self._button_pressed(self.cfg.pause_button):
             self._keyboard_listener.toggle_stepping()
         if self._button_pressed(self.cfg.single_step_button):

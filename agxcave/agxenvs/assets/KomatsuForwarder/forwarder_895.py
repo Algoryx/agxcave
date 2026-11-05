@@ -6,10 +6,9 @@ from typing import TYPE_CHECKING, List
 import numpy as np
 
 import agx
-import agxOSG
+import agxRender
 import agxSDK
 
-from agxPythonModules.utils.environment import root
 from agxPythonModules.tools.read_file import SimulationFile
 
 from agxcave.agxenvs.assets.articulation import Articulation
@@ -91,7 +90,7 @@ class Forwarder895(Articulation):
         # Read file with load bodies, needs to be read into temp-simulation to not overwrite things
         # in current simulation
         temp_sim = agxSDK.Simulation()
-        data = SimulationFile(simulation=temp_sim, root=root())
+        data = SimulationFile(simulation=temp_sim)
         load_assembly = agxSDK.Assembly()
         load_dir = os.path.join(os.path.dirname(__file__), "Load.agx")
         if not data.load(load_dir, parent=load_assembly):
@@ -119,7 +118,7 @@ class Forwarder895(Articulation):
         for i in inds:
             self.loads[i].setEnable(True)
             if visual:
-                agxOSG.createVisual(self.loads[i], root())
+                agxRender.createVisual(self.loads[i])
 
     def remove_load(self, remove_all=True):
         """
@@ -136,6 +135,4 @@ class Forwarder895(Articulation):
         for i in load_inds:
             self.loads[i].setEnable(False)
             for geom in self.loads[i].getGeometries():
-                node = agxOSG.findGeometryNode(geom, root())
-                if node:
-                    node.removeFromParents()
+                agxRender.setVisualVisible(agxRender.findVisual(geom), False)

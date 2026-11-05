@@ -10,7 +10,7 @@ import logging
 
 import agx
 import agxSDK
-import agxOSG
+import agxRender
 
 from agxcave.agxenvs.scene.scene_decorator import SceneDecorator, StepContext
 from agxcave.agxenvs.ui import Viewer
@@ -147,14 +147,14 @@ class InteractiveScene:
         return self._sim_ctx.sim
 
     @property
-    def app(self) -> agxOSG.ExampleApplication | None:
+    def app(self) -> agxRender.Application | None:
         """Application owned by the simulation context."""
         return self._sim_ctx.app
 
     @property
-    def root(self) -> agxOSG.osg.Group | None:
-        """Scene root owned by the simulation context."""
-        return self._sim_ctx.root
+    def root(self) -> None:
+        """agxRender visuals are global and do not use a scene root."""
+        return None
 
     def _build_scene(self) -> None:
         """Create the optional target frame, then build enabled entity config fields.
@@ -349,13 +349,12 @@ class InteractiveScene:
     def get_or_create_target_frame(self, name: str = "target_frame") -> agx.ObserverFrame:
         """Return the target frame, creating it in the simulation if absent.
 
-        Uses name only on creation and adds a visual when a graphics root exists.
+        Uses name only on creation and adds a renderer axes marker.
         """
         if self._target_frame is None:
             self._target_frame = agx.ObserverFrame(name)
             self.sim.add(self._target_frame)
-            if self.root is not None:
-                agxOSG.createVisual(self._target_frame, self.root, 0.8)
+            agxRender.createAxes(self._target_frame.getFrame(), 0.8)
         return self._target_frame
 
     def get_target_frame(self) -> agx.ObserverFrame | None:

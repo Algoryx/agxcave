@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import operator
+import sys
 from typing import Iterator, Sequence, TYPE_CHECKING, cast
 import random
 
@@ -10,7 +11,7 @@ import agx
 import agxSDK
 import agxRender
 
-from agxPythonModules.utils.environment import simulation
+from agxPythonModules.agxRender.environment import create_or_set_script_context, simulation
 
 from agxcave.agxenvs.assets.rigid_body_collection import RigidBodyCollection
 from agxcave.agxenvs.assets.wood_logs.wood_log import log_info_dtype, pile_info_dtype, process_log_info
@@ -376,7 +377,6 @@ def load_pile_info(filename):
 def build_scene():
     # pylint: disable=import-outside-toplevel
 
-    from agxPythonModules.utils.environment import application
     from agxcave.agxenvs.assets.wood_logs.wood_log import SquareLog
     from agxcave.agxenvs.assets.wood_logs.log_pile_cfg import LogPileCfg, WoodLogCfg
 
@@ -393,17 +393,23 @@ def build_scene():
     log_pile.reset()
 
     # Fix near and far plane of camera to remove some flickering
-    camera_data = application().getCameraData()
+    camera_data = agxRender.getCameraData()
     camera_data.nearClippingPlane = 0.1
     camera_data.farClippingPlane = 5000
-    application().applyCameraData(camera_data)
+    agxRender.applyCameraData(camera_data)
 
-    application().getSceneDecorator().setBackgroundColor(agxRender.Color_LightSkyBlue().asVec4f())
+    agxRender.setBackgroundColor(agx.Vec4f(0.53, 0.81, 0.98, 1.0))
 
 
 if __name__ == "__main__":
     # pylint: disable=import-outside-toplevel
 
-    from agxPythonModules.utils.environment import init_app
-
-    init = init_app(name="__main__", scenes=[(build_scene, "1")], autoStepping=True)
+    sim = agxSDK.Simulation()
+    create_or_set_script_context(sim)
+    build_scene()
+    app = agxRender.Application()
+    if not app.parseArgumentList(sys.argv):
+        raise RuntimeError("agxRender.Application.parseArgumentList failed")
+    app.options().simulation = sim
+    if not app.run():
+        raise RuntimeError("agxRender.Application.run failed")

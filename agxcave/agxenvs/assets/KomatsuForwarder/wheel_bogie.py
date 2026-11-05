@@ -7,7 +7,7 @@ from typing import Any
 import numpy as np
 from agxPythonModules.utils.Struct import Struct
 
-from agxPythonModules.utils.environment import simulation
+from agxPythonModules.agxRender.environment import simulation
 
 # Settings for TwoBodyTire and rolling friction
 tire_settings: dict[str, Any] = dict(

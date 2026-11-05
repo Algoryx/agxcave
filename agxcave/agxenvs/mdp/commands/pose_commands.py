@@ -6,7 +6,7 @@ from typing import TYPE_CHECKING
 import torch
 
 import agx
-from agxPythonModules.utils.environment import simulation
+from agxPythonModules.agxRender.environment import simulation
 
 from agxcave.agxenvs.managers.command_manager import CommandTerm
 
@@ -89,14 +89,12 @@ class UniformPositionCommand(CommandTerm):
 
     def set_debug_vis(self, debug_vis: bool) -> None:
         try:
-            import agxOSG
+            import agxRender
 
             if self._marker_frame is None:
                 self._marker_frame = agx.ObserverFrame("reach_target_frame")
                 self._env.scene.sim.add(self._marker_frame)
-                root = self._env.scene.root
-                if root is not None:
-                    agxOSG.createVisual(self._marker_frame, root, 0.8)
+                agxRender.createAxes(self._marker_frame.getFrame(), 0.8)
 
             if self._command is not None:
                 self._move_marker()

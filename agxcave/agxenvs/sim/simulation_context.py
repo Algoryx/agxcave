@@ -1,14 +1,12 @@
 from __future__ import annotations
 
-import sys
 import logging
 from typing import TYPE_CHECKING, List
 
 import agx
 import agxSDK
-import agxIO
-import agxOSG
-from agxPythonModules.utils.environment import create_or_set_script_context
+import agxRender
+from agxPythonModules.agxRender.environment import create_or_set_script_context
 
 
 if TYPE_CHECKING:
@@ -24,7 +22,7 @@ class ExitException(Exception):
 
 class SimulationContext:
     """
-    Thin wrapper that owns an AGX `Simulation` and (optionally) an OSG viewer.
+    Thin wrapper that owns an AGX `Simulation` and (optionally) an agxRender viewer.
 
     Singleton by design: AGX/viewer/script context is effectively
     process-global, so multiple concurrent SimulationContexts in one Python
@@ -40,7 +38,7 @@ class SimulationContext:
         **kwargs,
     ):
         """
-        Create and own an AGX Dynamics simulation, and optionally an OSG viewer.
+        Create and own an AGX Dynamics simulation, and optionally an agxRender viewer.
         """
         # Make sure object is singleton
         if type(self)._singleton is not None:
@@ -49,6 +47,7 @@ class SimulationContext:
             )
 
         cfg.validate()
+        self._cfg = cfg
         self._external_agx_env = False
         self._render_interval = cfg.render_interval
 
@@ -57,21 +56,7 @@ class SimulationContext:
         # Create the simulation
         self._sim = agxSDK.Simulation()
 
-        # Setup arguments for headless
-        argv = [sys.executable, "--targetFPS", "-1"]
-
-        # Supress window creation
-        if cfg.headless and cfg.render_interval > 0:
-            argv += ["--osgWindow", "0"]
-        # With render_interval 0 we have no use of graphics context
-        if cfg.headless and cfg.render_interval == 0:
-            argv += ["-a"]
-
-        # Combine input-args, allowing override
-        agx_args = list(argv) + list(agx_args or [])
-
-        _app, self._timer, self._root = self._start_viewer(agx_args)
-        self._app: agxOSG.ExampleApplication = _app
+        self._app = self._start_viewer(list(agx_args or [])) if cfg.render_interval > 0 else None
 
         # Set timestep
         # (placed after creation of timer, but I'm not sure if this is needed)
@@ -81,7 +66,7 @@ class SimulationContext:
         # Set up the Python script context so agxPython.getContext() works in
         # callbacks or utilities. Without this, context-dependent calls
         # (e.g. environment.getSceneRoot()) may fail.
-        create_or_set_script_context(self._sim, self._app, self._root)
+        create_or_set_script_context(self._sim)
 
         # register singleton *after* full init succeeds
         SimulationContext._singleton = self
@@ -91,9 +76,9 @@ class SimulationContext:
     def create_from_agx_env(
         cls,
         sim: agxSDK.Simulation,
-        app: agxOSG.ExampleApplication,
+        app: agxRender.Application | None = None,
         root=None,
-        timer: agx.HighAccuracyTimer | None = None,
+        timer=None,
         *,
         render_interval: int = 1,
     ) -> "SimulationContext":
@@ -102,7 +87,7 @@ class SimulationContext:
 
         For callers that bootstrap AGX themselves (pytest fixtures,
         `agxPythonModules.utils.environment.init_app`-driven scripts) and only
-        need the `sim`/`app`/`root`/`step()` surface for `InteractiveScene`,
+        need the `sim`/`app`/`step()` surface for `InteractiveScene`,
         not ownership of AGX creation or teardown. Unlike the constructor,
         this does not register the process singleton and does not touch
         `app.setAutoStepping(...)` — callers may already be running under
@@ -112,10 +97,9 @@ class SimulationContext:
         application; pass ``render_interval=0`` to skip scene viewer creation.
         """
         ctx = cls.__new__(cls)
+        del root, timer  # Legacy agxOSG values retained only for call compatibility.
         ctx._sim = sim
         ctx._app = app
-        ctx._root = root
-        ctx._timer = timer if timer is not None else agx.HighAccuracyTimer(True)
         ctx._dt = sim.getTimeStep()
         ctx._external_agx_env = True
         ctx._render_interval = render_interval
@@ -125,24 +109,17 @@ class SimulationContext:
     def _start_viewer(
         self,
         agx_args: List[str],
-    ) -> tuple[agxOSG.ExampleApplication, agx.HighAccuracyTimer, agxOSG.osg.Group]:
-        """Create the OSG window and bind it to the simulation."""
-        parser = agxIO.ArgumentParser(agx_args)
-        # Create an 'application'. Handles windows
-        app = agxOSG.ExampleApplication()
-        # 'Initialize' the application
-        app.init(parser)
-        # Turn off autostepping to enable manual control.
-        # (Otherwise app.executeOneStepWithGraphics steps simulation.)
+    ) -> agxRender.Application:
+        """Create an explicit agxRender session bound to the simulation."""
+        app = agxRender.Application()
+        if not app.parseArgumentList(agx_args):
+            raise RuntimeError("agxRender.Application.parseArgumentList failed")
+        app.options().simulation = self._sim
+        app.options().headless = self._render_interval > 0 and self._cfg.headless
         app.setAutoStepping(False)
-        # Connect the simulation to the application
-        # (without this, the simulation runs without osg/rendering)
-        app.initSimulation(self._sim, True)
-        # Create a high-accuracy timer (passed to rendering step for frame timing)
-        timer = agx.HighAccuracyTimer(True)
-
-        # Return the scene group that agxViewer gives scripts, not AGX internal getSceneRoot()
-        return app, timer, app.getScene()
+        if not app.beginSession():
+            raise RuntimeError("agxRender.Application.beginSession failed")
+        return app
 
     @property
     def sim(self) -> agxSDK.Simulation:
@@ -161,7 +138,7 @@ class SimulationContext:
 
     @property
     def root(self):
-        return self._root
+        return None
 
     @property
     def app(self):
@@ -170,23 +147,12 @@ class SimulationContext:
     def reset_sim_and_capture_time(self) -> None:
         """Rewind simulation time and its video capture schedule together."""
         self.sim.setTimeStamp(0.0)
-        capture = self._app.getVideoServerCapture()
-        if capture is not None and capture.getEnableSyncWithSimulation():
-            # Capture must not wait for the previous episode's timestamp; it should resume immediately.
-            capture.resetTime()
 
     def step(self, render: bool = False):
         assert self._sim is not None, "step() was called after close()"
-        assert self._app is not None, "step() was called after close()"
-        assert self._timer is not None, "step() was called after close()"
-
         self._sim.stepForward()
-        if render:
-            # Does not step simulation, as autostepping is off.
-            # even if is sounds as if it will, by the name.
-            self._app.executeOneStepWithGraphics(self._timer)
-        else:
-            self._app.executeOneStepWithoutGraphics()
+        if render and self._app is not None and not self._app.stepFrame():
+            raise ExitException("agxRender viewer session ended")
 
     def close(self):
         assert self._sim is not None, "close was called twice"
@@ -195,10 +161,9 @@ class SimulationContext:
                 "Cannot close a SimulationContext created via create_from_agx_env(); it does not own the AGX process."
             )
 
-        # Drop viewer references first
-        self._app = None  # type: ignore - Should not affect _app type
-        self._timer = None
-        self._root = None
+        if self._app is not None:
+            self._app.endSession()
+            self._app = None
 
         # Tear down sim (consider CLEANUP_ALL if you want a full teardown)
         # if available in your build

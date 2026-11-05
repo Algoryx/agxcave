@@ -7,7 +7,7 @@ from typing import Sequence, cast
 import numpy as np
 import torch
 import torch.nn.functional as F
-from agxPythonModules.utils.environment import simulation
+from agxPythonModules.agxRender.environment import simulation
 
 from agxcave.agxenvs.assets.KomatsuExcavator.komatsu_excavator import KomatsuExcavator
 from agxcave.agxenvs.managers.scene_entity_cfg import SceneEntityCfg

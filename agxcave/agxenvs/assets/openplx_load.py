@@ -3,8 +3,10 @@ from __future__ import annotations
 from typing import TYPE_CHECKING
 
 import agxOpenPLX
+import agxRender
 import agxSDK
-from agxPythonModules.utils.environment import application, root
+from agxPythonModules.agxRender.environment import simulation
+from agxPythonModules.agxRender.openplx import load_openplx
 
 if TYPE_CHECKING:
     from agxcave.agxenvs.assets.openplx_load_cfg import OpenPLXLoadCfg
@@ -22,10 +24,13 @@ class OpenPLXLoad:
         )
 
     def _load(self, options: agxOpenPLX.OptParams) -> tuple[agxOpenPLX.LoadResult, agxSDK.Assembly]:
-        # A null root skips application-level visual attachment and the global
-        # debug-renderer fallback for models without authored visuals.
-        visual_root = root() if self.cfg.visible else None
-        result = application().loadOpenPlxFile(str(self.cfg.model_path), visual_root, options)
+        result = load_openplx(simulation(), str(self.cfg.model_path), options)
+        if not self.cfg.visible:
+            # agxRender has no per-load visual root. Hide the resulting collision visuals
+            # instead of creating a legacy OSG scene graph.
+            for body in result.assembly().get().getRigidBodies():
+                for geometry in body.getGeometries():
+                    agxRender.setVisualVisible(agxRender.findVisual(geometry), False)
         assembly = result.assembly().get()
 
         model_name: str = assembly.getName()

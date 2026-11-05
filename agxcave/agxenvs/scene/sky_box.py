@@ -1,9 +1,8 @@
 from __future__ import annotations
+from pathlib import Path
 from typing import TYPE_CHECKING
 
-import agxIO
-import agxOSG
-from agxPythonModules.utils.environment import root
+import agxRender
 
 if TYPE_CHECKING:
     from agxcave.agxenvs.scene.sky_box_cfg import SkyBoxCfg
@@ -11,17 +10,13 @@ if TYPE_CHECKING:
 
 class SkyBox:
     def __init__(self, cfg: SkyBoxCfg) -> None:
-        if cfg.directory is not None:
-            # The skybox only looks for cube maps via the AGX environment.
-            environment: agxIO.Environment = agxIO.Environment.instance()
-            paths: agxIO.FilePathContainer = environment.getFilePath(environment.RESOURCE_PATH)
-            paths.addFilePath(str(cfg.directory))
+        image_path = Path(cfg.image_name)
+        if image_path.suffix == "":
+            image_path = image_path.with_suffix(cfg.file_type)
+        if cfg.directory is not None and not image_path.is_absolute():
+            image_path = cfg.directory / image_path
 
-        sky_box = agxOSG.SkyBox(
-            name=cfg.name,
-            imagename=cfg.image_name,
-            filetype=cfg.file_type,
-            size=cfg.size,
-            offset=cfg.vertical_offset,
-        )
-        root().addChild(sky_box)
+        if not image_path.is_file():
+            raise FileNotFoundError(f"Skybox environment map not found: {image_path}")
+        if not agxRender.setEnvironmentMap(str(image_path)):
+            raise RuntimeError(f"agxRender could not load skybox environment map: {image_path}")

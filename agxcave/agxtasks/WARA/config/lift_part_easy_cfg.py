@@ -166,9 +166,9 @@ class LiftPartSceneCfg(InteractiveSceneCfg):
     # ---- Visuals ----
     scene_decorator = SceneDecoratorCfg(
         sky_box=SkyBoxCfg(
-            image_name="workshop_",
+            image_name="workshop_equirect",
             directory=SKYBOX_DIR,
-            file_type=".png",
+            file_type=".jpg",
             size=500,
         ),
         enable_logo=True,

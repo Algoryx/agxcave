@@ -1,15 +1,13 @@
 from __future__ import annotations
 
-import os
 import math
 import logging
 from typing import TYPE_CHECKING
 
 import agx
-import agxOSG
+import agxRender
 import agxVehicle
 
-from agxPythonModules.utils.environment import application, root
 from agxcave.agxenvs.assets.articulation import Articulation
 
 if TYPE_CHECKING:
@@ -87,35 +85,12 @@ class KomatsuExcavator(Articulation):
         """
         tracks = self._collect_tracks()
 
-        if not application().getEnableOSGRenderer():
-            print("Skipping track visuals - no OSG Renderer")
-            return tracks
-
-        # [0.001].scale in the name scales the obj mesh
-        shoe_visual_data = agxOSG.readNodeFile(
-            os.path.join(os.path.dirname(__file__), "excavator_shoe.obj.[0.001].scale"),
-            False,
-        )
-        shoe_visual_transform = agxOSG.Transform()
-        shoe_visual_transform.addChild(shoe_visual_data)
-
         for track in tracks:
             it = track.nodes().begin()
             while it != track.nodes().end():
                 node = it.get()
                 geom = node.getRigidBody().getGeometries()[0]
-                # Remove the box visual create by plx
-                old_gn = agxOSG.findGeometryNode(geom, root())
-                if old_gn:
-                    old_gn.removeFromParents()
-                else:
-                    logger.warning(
-                        "Skipping removal of track shoe visuals since there were no such visuals - are you missing a visual trait in LinkDescription?"
-                    )
-                # Add new visual, using obj-file
-                gn = agxOSG.GeometryNode(geom)
-                gn.addChild(shoe_visual_transform)
-                root().addChild(gn)
+                agxRender.createVisual(geom)
 
                 it.inc()
 

@@ -10,10 +10,9 @@ from dataclasses import fields
 import numpy as np
 
 import agx
-import agxOSG
 import agxCollide
 import agxRender
-from agxPythonModules.utils.environment import simulation, root
+from agxPythonModules.agxRender.environment import simulation
 import agxUtil
 
 from agxcave.agxenvs.managers.scene_entity_cfg import SceneEntityCfg
@@ -279,9 +278,8 @@ def reset_joints_to_ground_pose(
         rb.setPosition(p_w)
         rb.setMotionControl(agx.RigidBody.KINEMATICS)
         agxUtil.setEnableCollisions(rb, False)
-        if root() is not None:
-            vis = agxOSG.createVisual(rb, root())
-            agxOSG.setDiffuseColor(vis, agxRender.Color(0.0, 0.0, 0.0))
+        vis = agxRender.createVisual(rb)
+        agxRender.setBaseColor(vis, agx.Vec4f(0.0, 0.0, 0.0, 1.0))
         simulation().add(rb)
         _ground_pose_debug_body = rb
 
@@ -301,8 +299,8 @@ def reset_joints_to_ground_pose(
     # Build bucket pose, in world coordinates
     bucket_pose_w = agx.AffineMatrix4x4(bucket_rotation_world, p_w)
     # Show axes for debugging
-    if debug_logging and root() is not None:
-        agxOSG.createAxes(bucket_pose_w, root())
+    if debug_logging:
+        agxRender.createAxes(bucket_pose_w)
 
     # Transform pose to undercarriage frame, needed for IK
     # agx.AffineMatrix4x4 have position as last row

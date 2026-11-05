@@ -10,10 +10,10 @@ import random
 
 import agx
 import agxIO
-import agxOSG
+import agxRender
 import agxCollide
 import agxSDK
-from agxPythonModules.utils.environment import root, simulation
+from agxPythonModules.agxRender.environment import simulation
 
 from agxcave.agxenvs.assets.asset_base import AssetBase
 
@@ -174,12 +174,12 @@ class MeshObject(AssetBase):
         self.set_root_velocity((0.0, 0.0, 0.0), (0.0, 0.0, 0.0))
 
     def _create_visual(self):
-        """Attach an OSG node to visualize this body, then color it."""
-        node = agxOSG.createVisual(self._body, root())
+        """Create an agxRender visual for this body, then color it."""
+        visual = agxRender.createVisual(self._body)
         r, g, b = self.cfg.color  # cfg.color is a tuple of floats in [0,1]
-        agxOSG.setDiffuseColor(node, agx.Vec4f(r, g, b, 1.0))
+        agxRender.setBaseColor(visual, agx.Vec4f(r, g, b, 1.0))
         if self.cfg.cm_frame_visual:
-            agxOSG.createAxes(self._body, self._body.getCmFrame().getLocalMatrix(), root(), 1)
+            agxRender.createAxes(self._body.getFrame(), self._body.getCmFrame().getLocalMatrix(), 1)
 
     def reset(self):
         pass

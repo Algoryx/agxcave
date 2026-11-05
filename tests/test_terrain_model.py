@@ -81,70 +81,34 @@ def test_deformable_terrain_cfg_uses_calibrated_visual_material_by_default():
 
 def test_deformable_terrain_applies_visual_material_to_renderer(monkeypatch):
     calls: list[tuple] = []
-    node = object()
-    shader_state = {"enabled": True}
-
-    class FakeSceneDecorator:
-        def getEnableShaderState(self):
-            return shader_state["enabled"]
-
-    class FakeApplication:
-        def getSceneDecorator(self):
-            return FakeSceneDecorator()
-
-    class FakeRenderer:
-        def __init__(self, terrain, visual_root):
-            calls.append(("create", terrain, visual_root))
-
-        def getNode(self):
-            return node
-
-        def setRenderCompaction(self, enabled):
-            calls.append(("compaction", enabled))
-
-        def setRenderHeights(self, enabled, height_range):
-            calls.append(("heights", enabled, height_range))
-
-        def setRenderSoilParticles(self, enabled):
-            calls.append(("particles", enabled))
-
-    visual_root = object()
-    monkeypatch.setattr(terrain_model_module, "application", lambda: FakeApplication())
-    monkeypatch.setattr(terrain_model_module, "root", lambda: visual_root)
-    monkeypatch.setattr(terrain_model_module.agxOSG, "TerrainVoxelRenderer", FakeRenderer)
+    renderer = object()
+    surface = object()
+    monkeypatch.setattr(terrain_model_module.agxRender, "createTerrainRenderer", lambda terrain: renderer)
+    monkeypatch.setattr(terrain_model_module.agxRender, "getTerrainSurfaceMesh", lambda handle: surface)
     monkeypatch.setattr(
-        terrain_model_module.agxOSG,
+        terrain_model_module.agxRender,
         "setRoughness",
-        lambda material_node, roughness, override: calls.append(("roughness", material_node, roughness, override)),
+        lambda handle, roughness: calls.append(("roughness", handle, roughness)),
     )
-
-    def record_specular(material_node, color, override):
-        calls.append(
-            (
-                "specular",
-                material_node,
-                (color.x(), color.y(), color.z(), color.w()),
-                override,
-            )
-        )
-
-    monkeypatch.setattr(terrain_model_module.agxOSG, "setSpecularColor", record_specular)
-
-    def record_diffuse(material_node, color, override):
-        calls.append(
-            (
-                "diffuse",
-                material_node,
-                (color.x(), color.y(), color.z(), color.w()),
-                override,
-            )
-        )
-
-    monkeypatch.setattr(terrain_model_module.agxOSG, "setDiffuseColor", record_diffuse)
     monkeypatch.setattr(
-        terrain_model_module.agxOSG,
-        "setGamma",
-        lambda material_node, gamma, override: calls.append(("gamma", material_node, gamma, override)),
+        terrain_model_module.agxRender,
+        "setBaseColor",
+        lambda handle, color: calls.append(("color", handle, (color.x(), color.y(), color.z(), color.w()))),
+    )
+    monkeypatch.setattr(
+        terrain_model_module.agxRender,
+        "setTerrainCompactionVisualization",
+        lambda handle, options: calls.append(("compaction", handle, options.enabled)),
+    )
+    monkeypatch.setattr(
+        terrain_model_module.agxRender,
+        "setTerrainHeightVisualization",
+        lambda handle, options: calls.append(("heights", handle, options.enabled)),
+    )
+    monkeypatch.setattr(
+        terrain_model_module.agxRender,
+        "setTerrainSoilParticleMeshVisualization",
+        lambda handle, enabled: calls.append(("particles", handle, enabled)),
     )
 
     terrain: Any = object.__new__(DeformableTerrain)
@@ -160,24 +124,12 @@ def test_deformable_terrain_applies_visual_material_to_renderer(monkeypatch):
         debug_render_particles=True,
     )
 
-    renderer = terrain.renderer
-
-    assert isinstance(renderer, FakeRenderer)
-    assert ("roughness", node, 0.9, True) in calls
-    assert ("specular", node, pytest.approx((0.1, 0.2, 0.3, 1.0)), True) in calls
-    assert ("diffuse", node, pytest.approx((1.1, 1.2, 1.3, 1.0)), True) in calls
-    assert ("gamma", node, 1.1, True) in calls
-
-    calls.clear()
-    shader_state["enabled"] = False
-    terrain_without_shaders: Any = object.__new__(DeformableTerrain)
-    terrain_without_shaders.terrain = object()
-    terrain_without_shaders.sim = SimpleNamespace(add=lambda _: None)
-    terrain_without_shaders.cfg = terrain.cfg
-
-    terrain_without_shaders.renderer
-
-    assert not any(call[0] == "diffuse" for call in calls)
+    assert terrain.renderer is renderer
+    assert ("roughness", surface, 0.9) in calls
+    assert ("color", surface, pytest.approx((1.1, 1.2, 1.3, 1.0))) in calls
+    assert ("compaction", renderer, True) in calls
+    assert ("heights", renderer, False) in calls
+    assert ("particles", renderer, True) in calls
 
 
 def test_deformable_terrain_cfg_rejects_invalid_visual_material():
@@ -199,8 +151,6 @@ def test_deformable_terrain_cfg_rejects_invalid_visual_material():
 @pytest.mark.parametrize("texture", [None, "textures/grid.png"])
 def test_rigid_terrain_texture_is_optional_and_applied(monkeypatch, texture):
     import agxCollide
-    import agxOSG
-    import osg
 
     from agxcave.agxenvs.terrains.terrain_model import RigidTerrain
     from agxcave.agxenvs.terrains.terrain_model_cfg import RigidTerrainCfg
@@ -208,15 +158,19 @@ def test_rigid_terrain_texture_is_optional_and_applied(monkeypatch, texture):
     terrain = object.__new__(RigidTerrain)
     terrain.cfg = RigidTerrainCfg(texture=texture, texture_scale=(3.0, 5.0))
     terrain._geometry = agxCollide.Geometry(agxCollide.HeightField(3, 3, 2.0, 2.0))
-    visual_root = osg.Group()
-    monkeypatch.setattr(terrain_model_module, "root", lambda: visual_root)
-    calls = []
-    original = agxOSG.setTexture
-
-    def apply_texture(node, path, repeat, mode, scale_u, scale_v):
-        calls.append((path, repeat, mode, scale_u, scale_v))
-        return original(node, path, repeat, mode, scale_u, scale_v)
-
-    monkeypatch.setattr(agxOSG, "setTexture", apply_texture)
+    visual = object()
+    calls: list[tuple] = []
+    monkeypatch.setattr(terrain_model_module.agxRender, "createVisual", lambda geometry: visual)
+    monkeypatch.setattr(terrain_model_module.agxRender, "setBaseColor", lambda *_: None)
+    monkeypatch.setattr(
+        terrain_model_module.agxRender,
+        "setBaseColorTexturePath",
+        lambda handle, path: calls.append(("texture", handle, path)),
+    )
+    monkeypatch.setattr(
+        terrain_model_module.agxRender,
+        "setTextureScale",
+        lambda handle, scale_u, scale_v: calls.append(("scale", handle, scale_u, scale_v)),
+    )
     terrain._set_visual()
-    assert calls == ([] if texture is None else [(texture, True, agxOSG.DIFFUSE_TEXTURE, 3.0, 5.0)])
+    assert calls == ([] if texture is None else [("texture", visual, texture), ("scale", visual, 3.0, 5.0)])

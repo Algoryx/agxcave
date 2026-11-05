@@ -6,10 +6,8 @@ import numpy as np
 
 import agx
 import agxRender
-from agxPythonModules.utils.environment import application
 
 if TYPE_CHECKING:
-    import agxOSG
     from agxcave.agxenvs.scene.scene_decorator_cfg import SceneDecoratorCfg
 
 
@@ -26,30 +24,21 @@ class StepContext:
 class SceneDecorator:
     def __init__(self, cfg: SceneDecoratorCfg):
         self.cfg = cfg
-        self.app = application()
-        self.sd: agxOSG.SceneDecorator = self.app.getSceneDecorator()
-
-        self.sd.setBackgroundColor(agx.Vec4f(*self.cfg.background_colour))
-        self.sd.setEnableLogo(self.cfg.enable_logo)
-        # Let --useShaders cmdline flag have precedence
-        if not self.sd.getEnableShaderState():
-            self.sd.setEnableShaderState(self.cfg.enable_shaders)
-        self.sd.setEnableShadows(self.cfg.enable_shadows)
-        self.sd.setShadowMethod(self.cfg.shadow_method)
-        self.sd.setFontSize(self.cfg.font_size)
+        agxRender.setBackgroundColor(agx.Vec4f(*self.cfg.background_colour))
+        agxRender.setEnableLogo(self.cfg.enable_logo)
+        agxRender.setEnableShadows(self.cfg.enable_shadows)
 
         if self.cfg.sky_box is not None:
             skybox_cls = self.cfg.sky_box.class_type
             skybox_cls(self.cfg.sky_box)
 
         # simple colors
-        self.c_header = agxRender.Color.OrangeRed().asVec4f()
-        self.c_act = agxRender.Color.OrangeRed().asVec4f()
-        self.c_obs = agxRender.Color.OrangeRed().asVec4f()
-        self.c_rew = agxRender.Color.OrangeRed().asVec4f()
-        self.c_info = agxRender.Color.OrangeRed().asVec4f()
-
-        self._max_rows = getattr(self.cfg, "max_rows", 24)
+        self.c_header = agx.Vec4f(1.0, 0.27, 0.0, 1.0)
+        self.c_act = agx.Vec4f(1.0, 0.27, 0.0, 1.0)
+        self.c_obs = agx.Vec4f(1.0, 0.27, 0.0, 1.0)
+        self.c_rew = agx.Vec4f(1.0, 0.27, 0.0, 1.0)
+        self.c_info = agx.Vec4f(1.0, 0.27, 0.0, 1.0)
+        self._hud = agxRender.createHudText("", agx.Vec2f(0.02, 0.02), self.cfg.font_size, self.c_header)
 
     def _fmt(self, name: str, vals: np.ndarray, prec: int = 3) -> str:
         if vals.ndim == 1:
@@ -58,24 +47,17 @@ class SceneDecorator:
 
     def on_context(self, ctx: StepContext) -> None:
         """Render HUD sections: info, actions, observations."""
-        row = 0
         sep = "-" * 50
-
-        def write_block(start_row: int, lines: list[str], color) -> int:
-            """Write a block at start_row and return how many rows to advance."""
-            if not lines:
-                return 0
-            self.sd.setText(start_row, "\n".join(lines), color)
-            return len(lines) // 2 + 1
+        lines: list[str] = []
 
         # Info (e.g., teleop)
         if ctx.info:
-            row += write_block(row, list(ctx.info), self.c_info)
+            lines.extend(ctx.info)
 
         # Actions
         if self.cfg.actions_to_screen and ctx.actions:
             act_lns = ["Actions", sep, *(self._fmt(name, np.array(v)) for name, v in ctx.actions)]
-            row += write_block(row, act_lns, self.c_act)
+            lines.extend(act_lns)
 
         # Observations
         if self.cfg.observations_to_screen and ctx.observations:
@@ -84,13 +66,11 @@ class SceneDecorator:
                 sep,
                 *(self._fmt(name, np.array(v)) for name, v in ctx.observations),
             ]
-            row += write_block(row, obs_lns, self.c_obs)
+            lines.extend(obs_lns)
 
         # rewards
         if self.cfg.rewards_to_screen and ctx.rewards:
             obs_lns = ["Rewards", sep, *(self._fmt(name, np.array(v)) for name, v in ctx.rewards)]
-            row += write_block(row, obs_lns, self.c_rew)
+            lines.extend(obs_lns)
 
-        # Clear remaining rows so old text doesn't linger
-        for r in range(row, self._max_rows):
-            self.sd.setText(r, "", self.c_header)
+        agxRender.setHudText(self._hud, "\n".join(lines))

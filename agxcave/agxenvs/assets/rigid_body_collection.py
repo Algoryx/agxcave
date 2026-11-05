@@ -5,7 +5,7 @@ from typing import TYPE_CHECKING
 
 import agx
 import agxSDK
-from agxPythonModules.utils.environment import simulation
+from agxPythonModules.agxRender.environment import simulation
 
 from agxcave.agxenvs.assets.asset_base import AssetBase
 
