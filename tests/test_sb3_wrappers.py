@@ -263,20 +263,21 @@ def install_clock(monkeypatch, wrappers, monotonic_values):
 
 def test_realtime_wrapper_sleeps_until_wall_clock_matches_simulation_time(wrappers_module, monkeypatch):
     wrappers = wrappers_module.realtime
-    sleeps = install_clock(monkeypatch, wrappers, [99.0, 100.0, 100.0, 100.02, 100.1])
+    sleeps = install_clock(monkeypatch, wrappers, [99.0, 100.0, 100.0, 100.02, 100.02, 100.099, 100.1])
 
     env = wrappers.RealtimeWrapper(DummyEnv(wrappers_module.sim))
     env.reset()
     env.step(0)
     env.step(0)
 
-    assert sleeps == pytest.approx([0.07])
+    assert sleeps == pytest.approx([0.079])
 
 
-@pytest.mark.parametrize(("factor", "expected_sleep"), [(0.5, 0.17), (2.0, 0.02)])
+@pytest.mark.parametrize(("factor", "expected_sleep"), [(0.5, 0.179), (2.0, 0.029)])
 def test_realtime_wrapper_scales_simulation_time(wrappers_module, monkeypatch, factor, expected_sleep):
     wrappers = wrappers_module.realtime
-    sleeps = install_clock(monkeypatch, wrappers, [99.0, 100.0, 100.0, 100.02, 100.2])
+    target = 100.0 + 0.1 / factor
+    sleeps = install_clock(monkeypatch, wrappers, [99.0, 100.0, 100.0, 100.02, 100.02, target - 0.001, target])
     env = wrappers.RealtimeWrapper(DummyEnv(wrappers_module.sim), real_time_factor=factor)
     env.reset()
     env.step(0)
@@ -286,8 +287,9 @@ def test_realtime_wrapper_scales_simulation_time(wrappers_module, monkeypatch, f
 
 def test_realtime_wrapper_limits_spin_wait_at_slow_speeds(wrappers_module, monkeypatch):
     wrappers = wrappers_module.realtime
-    sleeps = install_clock(monkeypatch, wrappers, [0.0, 0.0, 0.0, 0.0, 99.9995, 100.0])
+    sleeps = install_clock(monkeypatch, wrappers, [0.0, 0.0, 0.0, 0.0, 0.0, 99.99, 99.9995, 100.0])
     env = wrappers.RealtimeWrapper(DummyEnv(wrappers_module.sim), real_time_factor=0.001)
+    env._sleep_overshoots.append(0.1)
 
     env.reset()
     env.step(0)
@@ -304,7 +306,7 @@ def test_realtime_wrapper_rejects_invalid_factor(wrappers_module, factor):
 
 def test_realtime_wrapper_resets_reference_when_simulation_does_not_advance(wrappers_module, monkeypatch):
     wrappers = wrappers_module.realtime
-    sleeps = install_clock(monkeypatch, wrappers, [10.0, 20.0, 20.0, 50.0, 50.0, 50.02, 50.1])
+    sleeps = install_clock(monkeypatch, wrappers, [10.0, 20.0, 20.0, 50.0, 50.0, 50.02, 50.02, 50.099, 50.1])
 
     base_env = DummyEnv(wrappers_module.sim, advances=False)
     env = wrappers.RealtimeWrapper(base_env)
@@ -315,7 +317,48 @@ def test_realtime_wrapper_resets_reference_when_simulation_does_not_advance(wrap
     env.step(0)
     env.step(0)
 
-    assert sleeps == pytest.approx([0.07])
+    assert sleeps == pytest.approx([0.079])
+
+
+def test_realtime_guard_adapts_and_bounds_overshoot(wrappers_module, monkeypatch):
+    wrappers = wrappers_module.realtime
+    install_clock(monkeypatch, wrappers, [0.0])
+    env = wrappers.RealtimeWrapper(DummyEnv(wrappers_module.sim))
+
+    assert env._spin_guard() == pytest.approx(0.001)
+    env._sleep_overshoots.extend([0.00002] * 19 + [0.002])
+    assert env._spin_guard() == pytest.approx(0.0001)
+    env._sleep_overshoots.append(0.003)
+    assert env._spin_guard() == pytest.approx(0.002)
+    env._sleep_overshoots.clear()
+    env._sleep_overshoots.append(0.1)
+    assert env._spin_guard() == pytest.approx(0.01)
+    env.real_time_factor = 1000
+    assert env._spin_guard() == pytest.approx(0.1 / 1000 / 4)
+
+
+def test_realtime_guard_records_oversleep_but_not_spin_only_wait(wrappers_module, monkeypatch):
+    wrappers = wrappers_module.realtime
+    sleeps = install_clock(monkeypatch, wrappers, [0.0, 0.0, 0.0, 0.092, 0.1, 0.9995, 1.0])
+    env = wrappers.RealtimeWrapper(DummyEnv(wrappers_module.sim))
+
+    env._wait_until(0.1, 0.01)
+    assert sleeps == pytest.approx([0.09])
+    assert list(env._sleep_overshoots) == pytest.approx([0.002])
+    env._wait_until(1.0, 0.01)
+    assert len(env._sleep_overshoots) == 1
+
+
+def test_realtime_guard_preserves_recent_samples_on_reset(wrappers_module, monkeypatch):
+    wrappers = wrappers_module.realtime
+    install_clock(monkeypatch, wrappers, [0.0, 0.0])
+    env = wrappers.RealtimeWrapper(DummyEnv(wrappers_module.sim))
+    env._sleep_overshoots.extend(range(130))
+
+    env.reset()
+
+    assert len(env._sleep_overshoots) == 128
+    assert env._sleep_overshoots[0] == 2
 
 
 def test_keyboard_listener_wrapper_does_not_use_wall_clock(wrappers_module, monkeypatch):

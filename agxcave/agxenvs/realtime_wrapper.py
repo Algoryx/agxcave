@@ -2,6 +2,7 @@
 
 import math
 import time
+from collections import deque
 from typing import Any, Dict, Optional
 
 import gymnasium as gym
@@ -9,7 +10,10 @@ from agxPythonModules.utils.environment import simulation
 
 
 class RealtimeWrapper(gym.Wrapper):
-    """Synchronize environment stepping to AGX simulation time."""
+    """Synchronize environment stepping to AGX simulation time on a best-effort basis.
+
+    Simulation cost and operating-system scheduling may delay steps beyond their target time.
+    """
 
     def __init__(self, env: gym.Env, *, real_time_factor: float = 1.0):
         if not math.isfinite(real_time_factor) or real_time_factor <= 0:
@@ -20,6 +24,7 @@ class RealtimeWrapper(gym.Wrapper):
         self._init_wall_clock_time = time.monotonic()
         self._init_simulation_time: float = simulation().getTimeStamp()
         self._dt: float = simulation().getTimeStep()
+        self._sleep_overshoots: deque[float] = deque(maxlen=128)
 
     def _reset_reference_time(self):
         self._init_wall_clock_time = time.monotonic()
@@ -35,12 +40,25 @@ class RealtimeWrapper(gym.Wrapper):
         if remaining <= 0:
             return remaining
         if remaining > guard:
-            time.sleep(remaining - guard)
+            duration = remaining - guard
+            start = time.monotonic()
+            time.sleep(duration)
+            self._sleep_overshoots.append(max(0.0, time.monotonic() - start - duration))
 
         # Spin the remainder to avoid sleep overshoot for small timesteps.
         while time.monotonic() < target:
             pass
         return 0.0
+
+    def _spin_guard(self) -> float:
+        # Use a recent high percentile to allow for typical sleep overshoot, with
+        # a limit on CPU use for large timesteps and fast simulation speeds.
+        if self._sleep_overshoots:
+            samples = sorted(self._sleep_overshoots)
+            estimate = samples[math.ceil(0.95 * len(samples)) - 1]
+        else:
+            estimate = 0.001
+        return min(max(estimate, 0.0001), 0.01, self._dt / self.real_time_factor / 4)
 
     def step(self, action):
         if self._first_step:
@@ -54,9 +72,7 @@ class RealtimeWrapper(gym.Wrapper):
         target = (
             self._init_wall_clock_time + (sim_time_before_step - self._init_simulation_time) / self.real_time_factor
         )
-        # Cap the spin-wait to avoid long busy-waits at low simulation speeds.
-        guard = min(self._dt / self.real_time_factor / 4, 0.01)
-        _ = self._wait_until(target, guard)
+        _ = self._wait_until(target, self._spin_guard())
 
         result = super().step(action)
 
