@@ -106,7 +106,7 @@ def wrappers_module(monkeypatch):
     )
 
     environment_module = _make_module(
-        "agxPythonModules.utils.environment",
+        "agxPythonModules.agxRender.environment",
         simulation=lambda: sim,
         application=lambda: app,
     )
@@ -199,6 +199,7 @@ def wrappers_module(monkeypatch):
 
     parent_modules = [
         "agxPythonModules",
+        "agxPythonModules.agxRender",
         "agxPythonModules.utils",
         "agxcave.agxenvs",
         "agxcave.agxenvs.sim",
@@ -213,8 +214,17 @@ def wrappers_module(monkeypatch):
         monkeypatch.setitem(sys.modules, module_name, parent_module)
 
     monkeypatch.setitem(sys.modules, "agx", agx_module)
+    monkeypatch.setitem(
+        sys.modules,
+        "agxRender",
+        _make_module(
+            "agxRender",
+            viewerSessionShouldStep=lambda: True,
+            stepViewerSessionFrame=lambda: not app.closed,
+        ),
+    )
     monkeypatch.setitem(sys.modules, "agxOSG", agx_osg_module)
-    monkeypatch.setitem(sys.modules, "agxPythonModules.utils.environment", environment_module)
+    monkeypatch.setitem(sys.modules, "agxPythonModules.agxRender.environment", environment_module)
     monkeypatch.setitem(sys.modules, "agxPythonModules.utils.callbacks", callback_module)
     monkeypatch.setitem(sys.modules, "agxcave.agxenvs.sim.simulation_context", sim_context_module)
     monkeypatch.setitem(sys.modules, "agxcave.agxenvs.ui.command_control_cfg", command_control_cfg_module)
@@ -293,7 +303,7 @@ def test_keyboard_listener_wrapper_does_not_use_wall_clock(wrappers_module, monk
     wrapper = wrappers.KeyBoardListenerWrapper(env)
     obs, reward, done, truncated, info = wrapper.step(0)
 
-    assert len(wrappers_module.binds) == 3
+    assert wrappers_module.binds == []
     assert obs == 1
     assert reward == 1.0
     assert done is False
@@ -508,8 +518,7 @@ def test_joystick_play_controls_send_right_stick_and_dpad_to_orbit_camera(wrappe
     joystick.axis_values["right-x"] = 0.5
     joystick.axis_values["right-y"] = -0.5
     joystick.hat_values["y"] = 1.0
-    wrappers_module.app.render_frame()
-    wrappers_module.app.render_frame()
+    wrapper.step(0)
     wrapper.step(0)
 
     assert (
@@ -573,11 +582,12 @@ def test_joystick_camera_listener_releases_references_on_close(wrappers_module, 
     viewer_ref = weakref.ref(viewer)
     joystick_ref = weakref.ref(joystick)
 
-    wrappers_module.app.render_frame()
+    listener = wrapper._camera_listener
+    wrapper.step(0)
     assert len(camera_updates) == 1
 
     wrapper.close()
-    wrappers_module.app.render_frame()
+    listener.update()
     assert len(camera_updates) == 1
 
     wrappers_module.joystick.latest = None
@@ -650,10 +660,10 @@ def test_joystick_camera_listener_updates_on_every_jittered_60hz_frame(wrappers_
     )
     command_wrapper = wrappers.JoystickCommandControlWrapper(env, cfg)
     keyboard_wrapper = wrappers.KeyBoardListenerWrapper(command_wrapper)
-    wrappers.JoystickPlayControlWrapper(keyboard_wrapper, cfg)
+    wrapper = wrappers.JoystickPlayControlWrapper(keyboard_wrapper, cfg)
 
     for _ in range(4):
-        wrappers_module.app.render_frame()
+        wrapper.step(0)
 
     # Frames slightly under 1/60 s apart are applied; a back-to-back redraw is skipped.
     assert [update["dt"] for update in camera_updates] == pytest.approx([0.0165, 0.017, 0.0165])
