@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import math
 import logging
+import os
 from typing import TYPE_CHECKING
 
 import agx
@@ -84,13 +85,25 @@ class KomatsuExcavator(Articulation):
         Replaces the track geometries with obj and returns the tracks
         """
         tracks = self._collect_tracks()
+        shoe_model = os.path.join(os.path.dirname(__file__), "excavator_shoe.obj")
+        shoe_model_scale = agx.Vec3f(0.001, 0.001, 0.001)  # The mesh is in millimeters.
+        # The OBJ importer assumes Y-up; restore this mesh's original AGX axes.
+        shoe_model_transform = agx.AffineMatrix4x4.rotate(-math.pi / 2, agx.Vec3.X_AXIS())
 
         for track in tracks:
             it = track.nodes().begin()
             while it != track.nodes().end():
                 node = it.get()
                 geom = node.getRigidBody().getGeometries()[0]
-                agxRender.createVisual(geom)
+                visual = agxRender.findVisual(geom)
+                if not visual.isValid():
+                    logger.warning(
+                        "Track shoe has no visual from OpenPLX - are you missing a visual trait in LinkDescription?"
+                    )
+                    visual = agxRender.createVisual(geom)
+                # Replace the box visual while preserving the collision geometry.
+                if not agxRender.attachModel(visual, shoe_model, shoe_model_scale, shoe_model_transform, True):
+                    raise FileNotFoundError(f"Unable to attach track shoe model {shoe_model}")
 
                 it.inc()
 
