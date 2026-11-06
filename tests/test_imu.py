@@ -5,7 +5,7 @@ import agx
 import numpy as np
 import pytest
 
-from agxcave.agxenvs.sensors import IdealIMU, IdealIMUCfg, IdealIMUData
+from agxcave.agxenvs.sensors import IdealIMU, IdealIMUCfg
 from agxcave.agxenvs.utils.agx_math import (
     distance_2d_from_frame_to_point,
     relative_yaw_pitch_roll,

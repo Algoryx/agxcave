@@ -14,6 +14,7 @@ from stable_baselines3 import PPO, SAC
 from stable_baselines3.common.vec_env import DummyVecEnv, VecEnvWrapper, VecNormalize
 
 import agxcave.agxtasks  # noqa: F401 - task registration
+from agxcave.agxenvs.realtime_wrapper import optional_realtime_wrapper
 from agxcave.agxenvs.sim.simulation_context import ExitException
 from agxcave.agxenvs.ui.command_control_cfg import JoystickCommandControlCfg, KeyboardCommandControlCfg
 from agxcave.agxenvs.ui.viewer import Viewer
@@ -27,7 +28,6 @@ from agxcave.agxrl.sb3.wrappers import (
     JoystickPlayControlWrapper,
     KeyboardCommandControlWrapper,
     KeyBoardListenerWrapper,
-    optional_realtime_wrapper,
 )
 
 from ..argparse_helper import build_agx_args, realtime_from_args
@@ -335,7 +335,7 @@ def _run_play(env_cfg, agent_cfg, args_cli):
             assert isinstance(command_cfg, JoystickCommandControlCfg)
             wrapped_env = JoystickPlayControlWrapper(wrapped_env, command_cfg)
     real_time = realtime_from_args(args_cli)
-    wrapped_env = optional_realtime_wrapper(wrapped_env, real_time=real_time)
+    wrapped_env = optional_realtime_wrapper(wrapped_env, real_time=bool(real_time), real_time_factor=real_time or 1.0)
     env = DummyVecEnv([lambda: wrapped_env])
 
     if use_normalize:
