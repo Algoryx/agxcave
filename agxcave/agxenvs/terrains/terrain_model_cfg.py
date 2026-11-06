@@ -44,9 +44,12 @@ class DeformableTerrainCfg(TerrainBaseCfg):
     terrain_material: TerrainMaterialLib = "dirt_1"
 
     # ----- rendering -----
+    visual_material: str | None = "resources/sandy_gravel_02_1k.zip"
+    """PBR material archive resolved through AGX search paths; None uses a plain color."""
+    visual_texture_scale: tuple[float, float] = (4.0, 4.0)
     visual_roughness: float = 1.0
     visual_specular_color: tuple[float, float, float] = (0.0, 0.0, 0.0)
-    shader_diffuse_color: tuple[float, float, float] = (2.0, 2.0, 2.0)
+    shader_diffuse_color: tuple[float, float, float] = (1.0, 1.0, 1.0)
     visual_gamma: float = 1.0
     render_heights: bool = False
     render_compaction: bool = True

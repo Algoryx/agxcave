@@ -26,6 +26,8 @@ class SceneDecorator:
         self.cfg = cfg
         agxRender.setEnableLogo(self.cfg.enable_logo)
         agxRender.setEnableShadows(self.cfg.enable_shadows)
+        agxRender.setEnableEyeAdaption(False)
+        agxRender.setExposure(self.cfg.exposure)
 
         if self.cfg.sky_box is not None:
             # An explicit background color overrides the renderer sky/environment map.
@@ -33,6 +35,18 @@ class SceneDecorator:
             skybox_cls = self.cfg.sky_box.class_type
             skybox_cls(self.cfg.sky_box)
         else:
+            sun = agxRender.getDefaultSunLight()
+            agxRender.setLightDirection(sun, agx.Vec3f(*self.cfg.sun_direction).normal())
+            agxRender.setLightColor(sun, agx.Vec4f(1.0, 0.96, 0.88, 1.0))
+            agxRender.setLightIntensity(sun, self.cfg.sun_intensity)
+            # A background color does not light PBR materials. Supply ambient light
+            # and reflections, as in agxRender's outdoor excavator examples.
+            if self.cfg.environment_map is None:
+                agxRender.removeEnvironmentMap()
+            else:
+                if not agxRender.setEnvironmentMap(self.cfg.environment_map):
+                    raise RuntimeError(f"agxRender could not load environment map: {self.cfg.environment_map}")
+                agxRender.setEnvironmentMapIntensity(self.cfg.environment_map_intensity)
             agxRender.setBackgroundColor(agx.Vec4f(*self.cfg.background_colour))
 
         # simple colors

@@ -195,6 +195,12 @@ class DeformableTerrain(TerrainBase):
         if self._renderer is None:
             renderer = agxRender.createTerrainRenderer(self.terrain)
             surface = agxRender.getTerrainSurfaceMesh(renderer)
+            if self.cfg.visual_material is not None:
+                material = agxRender.Material.fromFile(self.cfg.visual_material, "TerrainMaterial")
+                if material is None:
+                    raise RuntimeError(f"agxRender could not load terrain visual material: {self.cfg.visual_material}")
+                agxRender.setMaterial(surface, material)
+                agxRender.setTextureScale(surface, *self.cfg.visual_texture_scale)
             agxRender.setRoughness(surface, self.cfg.visual_roughness)
             red, green, blue = self.cfg.shader_diffuse_color
             agxRender.setBaseColor(surface, agx.Vec4f(red, green, blue, 1.0))
