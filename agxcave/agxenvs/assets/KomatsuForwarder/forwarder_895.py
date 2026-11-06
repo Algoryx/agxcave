@@ -7,12 +7,13 @@ import numpy as np
 
 import agx
 import agxOSG
+import agxPowerLine
 import agxSDK
 
 from agxPythonModules.utils.environment import root
 from agxPythonModules.tools.read_file import SimulationFile
 
-from agxcave.agxenvs.assets.articulation import Articulation
+from agxcave.agxenvs.assets.articulation import Articulation, powerline_shaft_transforms, reset_powerline
 from agxcave.agxenvs.assets.KomatsuForwarder.wheel_bogie import WheelBogie
 from agxcave.agxenvs.assets.KomatsuForwarder.engine_control import EngineControl
 
@@ -56,8 +57,16 @@ class Forwarder895(Articulation):
         self.remove_load()
         self._refresh_cached_members()
 
-    def reset(self):
-        super().reset()
+        # The drivetrain and grapple shafts, and their start transforms to restore on reset
+        powerline = agxPowerLine.PowerLine.find(self.sim, "OpenPlxPowerLine")
+        if powerline is None:
+            raise RuntimeError("Could not find: OpenPlxPowerLine")
+        self._powerline: agxPowerLine.PowerLine = powerline
+        self._shaft_transforms = powerline_shaft_transforms(powerline, exclude=self._bodies)
+
+    def _reset_internal_state(self) -> None:
+        # The grapple's coupled drivetrain holds the claws at an angle, so restore the shafts' rotation too
+        reset_powerline(self._powerline, self._shaft_transforms)
 
     def close(self) -> None:
         self.engine_control.close()
