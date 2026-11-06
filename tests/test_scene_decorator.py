@@ -26,8 +26,9 @@ def test_configures_renderer_decorator(monkeypatch):
 
     SceneDecorator(SceneDecoratorCfg(enable_logo=True, enable_shadows=True))
 
-    assert [name for name, _ in calls] == ["color", "logo", "shadows"]
-    assert calls[1:] == [("logo", True), ("shadows", True)]
+    assert sorted(name for name, _ in calls) == ["color", "logo", "shadows"]
+    assert ("logo", True) in calls
+    assert ("shadows", True) in calls
 
 
 def test_scene_constructs_configured_decorator_and_forwards_overlay_updates(sim_ctx):

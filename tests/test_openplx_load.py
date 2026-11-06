@@ -10,7 +10,8 @@ if "AGX_DIR" not in os.environ:
     )
 
 import agxOpenPLX
-import agxOSG
+import agxRender
+import agxRenderOpenPLX
 
 from agxcave.agxenvs.assets import Articulation, OpenPlxRigidBody, OpenPlxRigidBodyCfg
 from agxcave.agxenvs.assets.Franka.franka import FRANKA_PANDA_CFG
@@ -24,9 +25,9 @@ OPENPLX_TEST_DATA = Path(__file__).parent / "data/openplx"
 
 
 @pytest.mark.parametrize("map_visuals", [False, True])
-@pytest.mark.parametrize("attach_visuals", [False, True])
-def test_agx_application_loader_visual_mapping_contract(tmp_path, map_visuals, attach_visuals):
-    """Flag changes to AGX's option override and null-root behavior on upgrades."""
+@pytest.mark.parametrize("render_interval", [0, 1])
+def test_agx_application_loader_visual_mapping_contract(tmp_path, map_visuals, render_interval):
+    """The native loader maps visuals regardless of the option or viewer session."""
     model = tmp_path / "cube.openplx"
     model.write_text(
         """cube is Physics3D.System:
@@ -39,16 +40,12 @@ def test_agx_application_loader_visual_mapping_contract(tmp_path, map_visuals, a
 """,
         encoding="utf-8",
     )
-    ctx = SimulationContext(SimulationCfg(headless=True, render_interval=1), agx_args=None)
+    ctx = SimulationContext(SimulationCfg(headless=True, render_interval=render_interval), agx_args=None)
     try:
-        root = ctx.root
-        assert root is not None, "Graphics initialization must create a scene root."
-        assert not ctx.app.getEnableDebugRenderer()
-        children = root.getNumChildren()
         options = agxOpenPLX.OptParams().withModelName("cube").withMapVisuals(map_visuals)
-        result = ctx.app.loadOpenPlxFile(
+        result = agxRenderOpenPLX.loadOpenPlxFile(
+            ctx.sim,
             str(model),
-            root if attach_visuals else None,
             options,
         )
         assert result.visualsAdded(), (
@@ -56,14 +53,18 @@ def test_agx_application_loader_visual_mapping_contract(tmp_path, map_visuals, a
             "Revisit OpenPLXLoad's visual-mapping assumptions."
         )
         assembly = result.assembly().get()
-        body = assembly.getRigidBodies()[0]
+        body = assembly.getRigidBodies()[0].get()
         assert len(body.getGeometries()) == 2
         ctx.step(render=True)
-        assert not ctx.app.getEnableDebugRenderer()
-        nodes = [agxOSG.findGeometryNode(geometry, root) for geometry in body.getGeometries()]
-        assert any(node is not None for node in nodes) == attach_visuals
-        if not attach_visuals:
-            assert root.getNumChildren() == children
+        assert sum(agxRender.findVisual(geometry).isValid() for geometry in body.getGeometries()) == 1
+        for geometry in body.getGeometries():
+            visual = agxRender.findVisual(geometry)
+            # Authored visuals replace collision-shape rendering. Only the
+            # extra, non-colliding geometry receives a visual handle.
+            assert visual.isValid() == (not geometry.getEnableCollisions())
+            if visual.isValid():
+                assert agxRender.getVisualVisible(visual)
+        assert any(candidate == body for candidate in ctx.sim.getRigidBodies())
     finally:
         ctx.close()
 
@@ -75,7 +76,7 @@ def test_openplx_load_rejects_missing_model(application):
         model_path=Path(__file__).parent / "data/openplx/cube.openplx",
     )
 
-    with pytest.raises(RuntimeError, match="No model 'box' found"):
+    with pytest.raises(RuntimeError, match="No model box could be found"):
         cfg.class_type(cfg).load()
 
 

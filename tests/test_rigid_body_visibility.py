@@ -1,9 +1,8 @@
-"""Visual suppression is independent of whether headless AGX maps OSG nodes."""
+"""Visibility and CM axes use agxRender in both headless and rendered scenes."""
 
 from pathlib import Path
-from types import SimpleNamespace
 
-import agxOSG
+import agxRender
 import pytest
 
 from agxcave.agxenvs.assets import BoxRigidBodyCfg, OpenPlxRigidBodyCfg
@@ -17,27 +16,27 @@ from agxcave.agxenvs.sim.simulation_cfg import SimulationCfg
 @pytest.mark.parametrize("visible", [False, True])
 def test_primitive_visibility_controls_visuals_and_cm_axes(sim_ctx, monkeypatch, visible):
     axes = []
-    create_axes = agxOSG.createAxes
+    create_axes = agxRender.createAxes
 
     def record_axes(*args):
         axes.append(args)
         return create_axes(*args)
 
-    monkeypatch.setattr(agxOSG, "createAxes", record_axes)
+    monkeypatch.setattr(agxRender, "createAxes", record_axes)
     cfg = BoxRigidBodyCfg(cm_frame_visual=True)
     if not visible:
         cfg.visible = False
     asset = cfg.class_type(cfg)
     try:
         geometry = asset.body.getGeometries()[0]
-        assert (agxOSG.findGeometryNode(geometry, sim_ctx.root) is not None) == visible
+        assert agxRender.findVisual(geometry).isValid() == visible
         assert len(axes) == int(visible)
     finally:
         asset.close()
 
 
 @pytest.mark.parametrize("visible", [False, True])
-def test_imported_visibility_controls_loader_root_and_cm_axes(sim_ctx, tmp_path, monkeypatch, visible):
+def test_imported_visibility_controls_visuals_and_cm_axes(sim_ctx, tmp_path, monkeypatch, visible):
     model = tmp_path / "cube.openplx"
     model.write_text(
         """cube is Physics3D.System:
@@ -52,19 +51,19 @@ def test_imported_visibility_controls_loader_root_and_cm_axes(sim_ctx, tmp_path,
     )
     loads = []
     axes = []
-    load_file = sim_ctx.app.loadOpenPlxFile
-    create_axes = agxOSG.createAxes
+    load_file = loader_module.agxRenderOpenPLX.loadOpenPlxFile
+    create_axes = agxRender.createAxes
 
-    def record_load(path, visual_root, options):
-        loads.append(visual_root)
-        return load_file(path, visual_root, options)
+    def record_load(simulation, path, options):
+        loads.append((simulation, path))
+        return load_file(simulation, path, options)
 
     def record_axes(*args):
         axes.append(args)
         return create_axes(*args)
 
-    monkeypatch.setattr(loader_module, "application", lambda: SimpleNamespace(loadOpenPlxFile=record_load))
-    monkeypatch.setattr(agxOSG, "createAxes", record_axes)
+    monkeypatch.setattr(loader_module.agxRenderOpenPLX, "loadOpenPlxFile", record_load)
+    monkeypatch.setattr(agxRender, "createAxes", record_axes)
     cfg = OpenPlxRigidBodyCfg(
         plx_cfg=OpenPLXLoadCfg(namespace=None, model_name="cube", model_path=model),
         body_name="cube_body",
@@ -72,21 +71,19 @@ def test_imported_visibility_controls_loader_root_and_cm_axes(sim_ctx, tmp_path,
         cm_frame_visual=True,
         visible=visible,
     )
-    scene_root = loader_module.root()
-    # Keep the same Python wrapper so identity checks do not depend on SWIG equality.
-    monkeypatch.setattr(loader_module, "root", lambda: scene_root)
-    children = scene_root.getNumChildren()
     asset = cfg.class_type(cfg)
     try:
         # AGX maps the authored visual to a second, non-colliding geometry.
         assert len(asset.body.getGeometries()) == 2
         assert len(loads) == 1
-        visual_root = loads[0]
-        assert (visual_root is scene_root) == visible
+        assert loads[0] == (sim_ctx.sim, str(model))
         assert len(axes) == int(visible)
-        if not visible:
-            assert visual_root is None
-            assert scene_root.getNumChildren() == children
+        assert sum(agxRender.findVisual(geometry).isValid() for geometry in asset.body.getGeometries()) == 1
+        for geometry in asset.body.getGeometries():
+            visual = agxRender.findVisual(geometry)
+            assert visual.isValid() == (not geometry.getEnableCollisions())
+            if visual.isValid():
+                assert agxRender.getVisualVisible(visual) == visible
     finally:
         asset.close()
 
@@ -106,15 +103,13 @@ def test_hidden_openplx_preserves_debug_renderer_with_graphics(tmp_path, authore
     # Initialize graphics without opening a window; render_interval=0 would miss the fallback.
     ctx = SimulationContext(SimulationCfg(headless=True, render_interval=1), agx_args=None)
     try:
-        root = ctx.root
-        assert root is not None, "Graphics initialization must create a scene root."
-        # Existing scene visuals must not affect the hidden import's behavior.
+        # Existing scene visuals must retain their visibility across the hidden import.
         other_cfg = BoxRigidBodyCfg()
         other = other_cfg.class_type(other_cfg)
-        ctx.app.setEnableDebugRenderer(debug_enabled)
+        other_visual = agxRender.findVisual(other.body.getGeometries()[0])
+        agxRender.setEnableDebugRendering(debug_enabled)
         ctx.step(render=True)
-        assert ctx.app.getEnableDebugRenderer() == debug_enabled
-        children = root.getNumChildren()
+        assert agxRender.getEnableDebugRendering() == debug_enabled
 
         cfg = OpenPlxRigidBodyCfg(
             plx_cfg=OpenPLXLoadCfg(namespace=None, model_name="cube", model_path=model),
@@ -125,18 +120,20 @@ def test_hidden_openplx_preserves_debug_renderer_with_graphics(tmp_path, authore
         )
         asset = cfg.class_type(cfg)
         try:
-            assert ctx.app.getEnableDebugRenderer() == debug_enabled
+            assert agxRender.getEnableDebugRendering() == debug_enabled
             assert asset.body.getGeometries()[0].getEnable()
             assert any(body == asset.body for body in ctx.sim.getRigidBodies())
             ctx.step(render=True)
-            assert ctx.app.getEnableDebugRenderer() == debug_enabled
-            assert root.getNumChildren() == children
+            assert agxRender.getEnableDebugRendering() == debug_enabled
+            assert agxRender.getVisualVisible(other_visual)
+            assert sum(agxRender.findVisual(geometry).isValid() for geometry in asset.body.getGeometries()) == 1
             for geometry in asset.body.getGeometries():
-                assert agxOSG.findGeometryNode(geometry, root) is None
-                if not debug_enabled:
-                    for shape in geometry.getShapes():
-                        proxy = ctx.sim.getRenderManager().findShapeProxy(shape)
-                        assert proxy is None or not proxy.getEnable()
+                visual = agxRender.findVisual(geometry)
+                # With authored visuals the collision geometry is not rendered;
+                # without them the loader creates collision-shape visuals.
+                assert visual.isValid() == (not authored_visuals or not geometry.getEnableCollisions())
+                if visual.isValid():
+                    assert not agxRender.getVisualVisible(visual)
         finally:
             asset.close()
             other.close()
