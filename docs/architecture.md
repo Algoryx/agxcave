@@ -155,6 +155,14 @@ ManagerBasedEnv.close()
     call agxSDK.Simulation.cleanup(...)
 ```
 
+Articulations keep their OpenPLX `LoadResult` alive while in use so signal dispatch
+remains available. Their `close()` methods release that result after closing
+signal listeners, even if Python still references the articulation. Imported
+rigid bodies do not use signal dispatch and release the result immediately after
+extracting the body. This avoids retaining large native scenes unnecessarily or
+waiting for garbage collection. Simulation teardown also clears agxRender's
+global visuals before cleaning up the AGX simulation.
+
 ### Close Callchain in pytest
 
 During normal execution the close callchain is invoked from `ManagerBasedEnv.close()`, but tests may allocate entities further down in the call chain and therefore need to make sure those entities are closed properly, see example below or existing tests
@@ -171,6 +179,9 @@ finally:
 ### pytest memory report
 
 It is possible to get a memory report from pytest by using `--mem-report`, e.g. `uv run pytest --mem-report`, top ten looked like below as of 2026-09-02.
+The memory watcher forces garbage collection before and after each test. Also
+verify suspected leaks without `--mem-report`: forcing collection can mask
+resources that `close()` should release immediately.
 Note that delta is not 0, the reason for this is not traceable from python but is related to the Python-C++ bridge. For now the graph below can be used to compare whether tests have incurred additional memory leaks.
 
 ```bash

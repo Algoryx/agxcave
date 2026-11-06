@@ -173,6 +173,8 @@ class OpenPlxRigidBody(RigidBody):
         cfg = self.cfg
         load_cfg = cfg.plx_cfg if cfg.visible else cfg.plx_cfg.replace(visible=False)
         openplx_load = load_cfg.class_type(load_cfg)
+        # Unlike articulations, rigid bodies do not use OpenPLX signals. Keep
+        # the compiled scene local so it is released after extracting the body.
         result, assembly = openplx_load.load()
 
         # Make sure there is exactly one rigidbody in the model

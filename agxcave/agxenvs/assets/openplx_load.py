@@ -4,9 +4,9 @@ from typing import TYPE_CHECKING
 
 import agxOpenPLX
 import agxRender
+import agxRenderOpenPLX
 import agxSDK
 from agxPythonModules.agxRender.environment import simulation
-from agxPythonModules.agxRender.openplx import load_openplx
 
 if TYPE_CHECKING:
     from agxcave.agxenvs.assets.openplx_load_cfg import OpenPLXLoadCfg
@@ -24,7 +24,21 @@ class OpenPLXLoad:
         )
 
     def _load(self, options: agxOpenPLX.OptParams) -> tuple[agxOpenPLX.LoadResult, agxSDK.Assembly]:
-        result = load_openplx(simulation(), str(self.cfg.model_path), options)
+        # Cameras capture their rendering backend at construction time. Register
+        # before loading so cameras defined in the OpenPLX model use agxRender.
+        agxRender.registerCameraSensorBackend()
+
+        # The AGX helper agxPythonModules.agxRender.openplx.load_openplx() retains
+        # every LoadResult in its module-global _load_results_keepalive dictionary
+        # without removing entries when simulations closed, causing memory growth
+        # across repeated simulation lifetimes (for example during pytest).
+        # Call the native loader directly to bypass that dictionary and let assets
+        # control result lifetime: articulations retain it for signal dispatch and
+        # release it on close; rigid bodies release it after extracting the body.
+        result = agxRenderOpenPLX.loadOpenPlxFile(simulation(), str(self.cfg.model_path), options)
+        errors = list(agxOpenPLX.get_error_strings(result.errors()))
+        if errors:
+            raise RuntimeError(f"Failed to load OpenPLX file: {self.cfg.model_path}\n" + "\n".join(errors))
         if not self.cfg.visible:
             # agxRender has no per-load visual root. Hide the resulting collision visuals
             # instead of creating a legacy OSG scene graph.

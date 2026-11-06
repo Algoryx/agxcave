@@ -39,7 +39,7 @@ class Articulation(AssetBase):
     ref_body: agx.RigidBody
     joint_interface: JointInterface
     _assembly: agxSDK.Assembly
-    _openplx_result: agxOpenPLX.LoadResult
+    _openplx_result: agxOpenPLX.LoadResult | None
     _constraints: list
     _bodies: list
     _materials: dict[str, agx.Material]
@@ -73,7 +73,7 @@ class Articulation(AssetBase):
         self._bodies = self._collect_bodies()
         self._constraints = self._collect_constraints()
 
-        ref_body = self._assembly.getRigidBody(get_agx_name(self._openplx_result, cfg.reference_body_name))
+        ref_body = self._assembly.getRigidBody(get_agx_name(self.openplx_result, cfg.reference_body_name))
         if ref_body is None:
             raise RuntimeError(f"Reference body {self.model_name}.{cfg.reference_body_name!s} not found.")
         self.ref_body = ref_body
@@ -106,6 +106,8 @@ class Articulation(AssetBase):
 
     @property
     def openplx_result(self) -> agxOpenPLX.LoadResult:
+        if self._openplx_result is None:
+            raise RuntimeError("The articulation has been closed.")
         return self._openplx_result
 
     @property
@@ -122,14 +124,14 @@ class Articulation(AssetBase):
         Returns the rigid body with name relative to articulation
         throws if body cannot be found
         """
-        full_name = get_agx_name(self._openplx_result, name)
+        full_name = get_agx_name(self.openplx_result, name)
         body: agx.RigidBody | None = self._assembly.getRigidBody(full_name)
         if body is None:
             raise RuntimeError(f"Rigid body {self.model_name}.{name!s} not found in assembly.")
         return body
 
     def get_observer_frame(self, name: str) -> agx.ObserverFrame:
-        full_name = get_agx_name(self._openplx_result, name)
+        full_name = get_agx_name(self.openplx_result, name)
         observer: agx.ObserverFrame | None = self._assembly.getObserverFrame(full_name)
         if observer is None:
             raise RuntimeError(f"Observer frame {self.model_name}.{name!s} not found in assembly.")
@@ -151,6 +153,9 @@ class Articulation(AssetBase):
 
     def close(self) -> None:
         self.joint_interface.close()
+        # Python owners can outlive close (for example in exception tracebacks).
+        # Release the native scene without waiting for cyclic garbage collection.
+        self._openplx_result = None
         super().close()
 
     def reset_relaxation_status(self) -> ResetRelaxationStatus:

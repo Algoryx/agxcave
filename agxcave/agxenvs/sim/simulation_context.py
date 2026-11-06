@@ -165,6 +165,10 @@ class SimulationContext:
             self._app.endSession()
             self._app = None
 
+        # Imported visuals are registered globally even without a viewer session.
+        # Release their geometry and mesh references before destroying the sim.
+        agxRender.clearScene()
+
         # Tear down sim (consider CLEANUP_ALL if you want a full teardown)
         # if available in your build
         self._sim.cleanup(agxSDK.Simulation.CLEANUP_ALL, False)
