@@ -24,7 +24,7 @@ ThreeFingerGripper is Physics3D.System:
     palm_radius is Real: 0.03
     palm_height is Real: 0.04
 
-    connector is Physics3D.Interactions.RedirectedMateConnector:
+    connector is Physics3D.Interactions.MateConnector with Physics3D.Interactions.ConnectorProperties.Redirected:
         redirected_parent: palm
         main_axis: {1,0,0}
 
