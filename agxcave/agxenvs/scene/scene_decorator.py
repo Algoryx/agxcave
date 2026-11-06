@@ -24,13 +24,16 @@ class StepContext:
 class SceneDecorator:
     def __init__(self, cfg: SceneDecoratorCfg):
         self.cfg = cfg
-        agxRender.setBackgroundColor(agx.Vec4f(*self.cfg.background_colour))
         agxRender.setEnableLogo(self.cfg.enable_logo)
         agxRender.setEnableShadows(self.cfg.enable_shadows)
 
         if self.cfg.sky_box is not None:
+            # An explicit background color overrides the renderer sky/environment map.
+            agxRender.resetBackground()
             skybox_cls = self.cfg.sky_box.class_type
             skybox_cls(self.cfg.sky_box)
+        else:
+            agxRender.setBackgroundColor(agx.Vec4f(*self.cfg.background_colour))
 
         # simple colors
         self.c_header = agx.Vec4f(1.0, 0.27, 0.0, 1.0)

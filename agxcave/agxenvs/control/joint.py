@@ -5,9 +5,11 @@ from enum import Enum, auto
 
 import agx
 from agxUtil import (
-    convertDampingCoefficientToSpookDamping,
-    convertSpookDampingToDampingCoefficient,
+    convertAttenuationToDampingCoefficient,
+    convertDampingCoefficientToAttenuation,
 )
+
+from agxcave.agxenvs.sim.tools import sim
 
 
 AGXActuator = agx.Motor1D | agx.LockController
@@ -143,26 +145,27 @@ class Joint:
 
     @property
     def actuator_stiffness(self) -> float:
-        return self.actuator.getElasticity()
+        return self.actuator.getStiffness()
 
     @property
     def actuator_damping(self) -> float:
-        spook_damping: float = self.actuator.getDamping()
-        return convertSpookDampingToDampingCoefficient(spook_damping, self.actuator_stiffness)
+        attenuation: float = self.actuator.getAttenuation()
+        return convertAttenuationToDampingCoefficient(attenuation, self.actuator_stiffness, sim().getTimeStep())
 
     @actuator_stiffness.setter
     def actuator_stiffness(
         self,
         stiffness: float,
     ) -> None:
-        self.actuator.setElasticity(stiffness)
+        self.actuator.setStiffness(stiffness)
 
     @actuator_damping.setter
     def actuator_damping(
         self,
         damping: float,
     ) -> None:
-        self.actuator.setDamping(convertDampingCoefficientToSpookDamping(damping, self.actuator_stiffness))
+        attenuation = convertDampingCoefficientToAttenuation(damping, self.actuator_stiffness, sim().getTimeStep())
+        self.actuator.setAttenuation(attenuation)
 
     @property
     def actuator_locked_at_zero_speed(self) -> bool:
