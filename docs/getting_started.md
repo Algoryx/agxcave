@@ -371,8 +371,7 @@ python scripts/teleoperation_agent.py \
 
 Run the random agent headless:
 ```bash
-python scripts/random_agent.py \
-    --task agxcave/Rock-Capturing-v0 \
+agxcave random-agent agxcave/Rock-Capturing-v0 \
     --num-episodes 3 \
     --headless
 ```
