@@ -47,8 +47,7 @@ from agxcave.agxtasks.excavator.mdp.actions.excavator_action_cfg import (
 # does not become a scene configuration field.
 for _controller in KOMATSU_EXCAVATOR_CFG.controllers.values():
     if isinstance(_controller, DelayedImplicitJointControllerCfg):
-        _controller.min_delay = 0
-        _controller.max_delay = 0
+        _controller.delay = 0
 
 
 @configclass

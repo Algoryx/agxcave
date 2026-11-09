@@ -267,7 +267,7 @@ def test_velocity_controller_should_clip_velocity_target_to_limit(
         (AngleInput, ImplicitJointControllerCfg(), "position", "joint_position"),
         (Position1DInput, ImplicitJointControllerCfg(), "position", "joint_position"),
         (LinearVelocity1DInput, ImplicitJointControllerCfg(), "velocity", 0.0),
-        (AngularVelocity1DInput, DelayedImplicitJointControllerCfg(min_delay=0, max_delay=0), "velocity", 0.0),
+        (AngularVelocity1DInput, DelayedImplicitJointControllerCfg(delay=0), "velocity", 0.0),
         (Force1DInput, ImplicitJointControllerCfg(), "effort", 0.0),
         (Torque1DInput, ImplicitJointControllerCfg(), "effort", 0.0),
     ],
