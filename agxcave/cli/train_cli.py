@@ -1,9 +1,11 @@
 """Training CLI registration without simulation runtime imports."""
+
 import argparse
 import sys
 
 from .argparse_helper import split_passthrough_args
 from .hydra_cli_utils import add_hydra_args
+
 
 def configure_parser(parser: argparse.ArgumentParser | None = None) -> argparse.ArgumentParser:
     if parser is None:
@@ -56,6 +58,7 @@ def configure_parser(parser: argparse.ArgumentParser | None = None) -> argparse.
 
 def run(args: argparse.Namespace) -> None:
     from .train_impl import main
+
     main(args)
 
 

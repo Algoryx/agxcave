@@ -203,6 +203,7 @@ def test_joystick_play_reports_only_completed_episodes_after_early_exit(monkeypa
         hydra_overrides=[],
         headless=False,
         render_interval=None,
+        realtime_factor=1.0,
     )
 
     play_sb3_impl._run_play(env_cfg, {"normalize_obs": False}, args_cli)
@@ -912,6 +913,7 @@ def test_play_loads_vec_normalize_only_when_configured(monkeypatch, tmp_path, no
         hydra_overrides=[],
         headless=False,
         render_interval=None,
+        realtime_factor=1.0,
     )
 
     play_sb3_impl._run_play(env_cfg, {"normalize_obs": normalize_obs}, args_cli)
@@ -985,7 +987,7 @@ def test_play_passes_saved_environment_config_to_gym_before_playback_overrides(
     monkeypatch.setattr(
         play_sb3_impl,
         "optional_realtime_wrapper",
-        lambda wrapped_env, *, real_time: realtime_calls.append(real_time) or wrapped_env,
+        lambda wrapped_env, *, real_time, real_time_factor: realtime_calls.append(real_time) or wrapped_env,
     )
     monkeypatch.setattr(play_sb3_impl, "DummyVecEnv", lambda _env_fns: env)
     monkeypatch.setattr(play_sb3_impl.PPO, "load", lambda _path, **_kwargs: _FinishedPolicy())

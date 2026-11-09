@@ -9,7 +9,6 @@ import pytest
 pytest.importorskip("agx", reason="AGX Dynamics bindings are required to import Viewer.")
 
 import agx
-import agxSDK
 import agxRender
 
 from agxcave.agxenvs.common import ViewerCfg

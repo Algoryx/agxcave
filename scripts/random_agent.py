@@ -4,7 +4,8 @@ import argparse
 import agxcave.agxtasks  # noqa: F401 - register tasks
 from agxcave.agxenvs.utils.parse_cfg import parse_env_cfg
 from agxcave.cli.argparse_helper import add_rcs_arg, add_realtime_arg, build_agx_args, realtime_from_args
-from agxcave.agxrl.sb3.wrappers import KeyBoardListenerWrapper, optional_realtime_wrapper
+from agxcave.agxenvs.realtime_wrapper import optional_realtime_wrapper
+from agxcave.agxrl.sb3.wrappers import KeyBoardListenerWrapper
 
 logging.basicConfig(level=logging.INFO, force=True)
 
@@ -40,7 +41,7 @@ headless = getattr(args, "headless", False)
 if not headless:
     env = KeyBoardListenerWrapper(env)
 real_time = realtime_from_args(args)
-env = optional_realtime_wrapper(env, real_time=real_time)
+env = optional_realtime_wrapper(env, real_time=bool(real_time), real_time_factor=real_time or 1.0)
 
 for ep in range(args.num_episodes):
     obs, info = env.reset()
