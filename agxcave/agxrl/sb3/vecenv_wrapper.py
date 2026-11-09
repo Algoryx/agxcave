@@ -6,6 +6,8 @@
 """Vectorized environment wrapper for SB3 training."""
 
 import logging
+
+import gymnasium as gym
 from stable_baselines3.common.vec_env import SubprocVecEnv, VecNormalize
 
 logger = logging.getLogger(__name__)
@@ -33,6 +35,15 @@ class Sb3VecEnvWrapper:
         use_normalize = normalize_obs if normalize_obs is not None else agent_cfg.get("normalize_obs", False)
         if use_normalize:
             logger.info("Wrapping environment with VecNormalize...")
+            norm_obs_keys = None
+            if isinstance(vec_env.observation_space, gym.spaces.Dict):
+                norm_obs_keys = agent_cfg.get("norm_obs_keys")
+                if norm_obs_keys is None:
+                    norm_obs_keys = [
+                        key
+                        for key, space in vec_env.observation_space.spaces.items()
+                        if space.shape is None or len(space.shape) != 3
+                    ]
             vec_env = VecNormalize(
                 vec_env,
                 training=True,
@@ -41,6 +52,7 @@ class Sb3VecEnvWrapper:
                 clip_obs=agent_cfg.get("clip_obs", 10.0),
                 clip_reward=agent_cfg.get("clip_rewards", 10.0),
                 gamma=agent_cfg["gamma"],
+                norm_obs_keys=norm_obs_keys,
             )
 
         return vec_env

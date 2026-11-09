@@ -328,7 +328,7 @@ def _run_play(env_cfg, agent_cfg, args_cli):
     base_env = gym.make(args_cli.task, cfg=env_cfg, agx_args=agx_args)
     policy_env = _wrap_command_control(base_env, command_cfg)
 
-    wrapped_env = EpisodeStatsWrapper(policy_env)
+    wrapped_env = EpisodeStatsWrapper(policy_env, obs_groups=agent_cfg.get("obs_groups"))
     if not args_cli.headless:
         wrapped_env = KeyBoardListenerWrapper(wrapped_env)
         if args_cli.command_device == "joystick":

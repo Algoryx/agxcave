@@ -5,14 +5,15 @@
 
 """Custom callbacks for SB3 training."""
 
+import copy
 import logging
 import os
 from itertools import compress
 
-import numpy as np
 import gymnasium as gym
+import numpy as np
 from stable_baselines3.common.callbacks import BaseCallback
-from stable_baselines3.common.vec_env import VecNormalize, DummyVecEnv
+from stable_baselines3.common.vec_env import DummyVecEnv, VecNormalize
 
 logger = logging.getLogger(__name__)
 
@@ -96,10 +97,12 @@ class VideoEvalCallback(BaseCallback):
         deterministic: bool = True,
         verbose: int = 1,
         force_headless: bool = False,
+        obs_groups: dict | None = None,
     ):
         super().__init__(verbose)
         self.task_name = task_name
         self.env_cfg = env_cfg
+        self.obs_groups = obs_groups
         self.eval_freq = eval_freq
         self.save_path = save_path
         self.n_eval_episodes = n_eval_episodes
@@ -132,15 +135,15 @@ class VideoEvalCallback(BaseCallback):
             return  # Already created
 
         try:
-            # Import required modules
-            from agxcave.agxenvs.utils.parse_cfg import parse_env_cfg
             from agxcave.agxrl.sb3.wrappers import EpisodeStatsWrapper
 
             # Create evaluation environment with GUI for video recording
-            cfg = parse_env_cfg(self.task_name, device="cpu", headless=False)
+            cfg = copy.deepcopy(self.env_cfg)
+            cfg.sim.headless = False
+            cfg.sim.render_interval = max(1, cfg.sim.render_interval)
             # Note: We'll set video capture per evaluation, not here
             base_env = gym.make(self.task_name, cfg=cfg, render_mode="human")
-            wrapped_env = EpisodeStatsWrapper(base_env)
+            wrapped_env = EpisodeStatsWrapper(base_env, obs_groups=self.obs_groups)
             self.eval_env = DummyVecEnv([lambda: wrapped_env])
 
             # Apply same normalization as training environment if needed
@@ -152,6 +155,7 @@ class VideoEvalCallback(BaseCallback):
                     norm_reward=False,
                     clip_obs=self.model.env.clip_obs,
                     gamma=self.model.env.gamma,
+                    norm_obs_keys=self.model.env.norm_obs_keys,
                 )
                 self.eval_env.obs_rms = self.model.env.obs_rms
                 self.eval_env.ret_rms = self.model.env.ret_rms
@@ -210,15 +214,16 @@ class VideoEvalCallback(BaseCallback):
             agx_args = ["--captureVideo", "1", "--videoName", video_path]
 
             # Import required modules
-            from agxcave.agxenvs.utils.parse_cfg import parse_env_cfg
             from agxcave.agxrl.sb3.wrappers import EpisodeStatsWrapper
 
             # Create temporary evaluation environment with video recording
-            cfg = parse_env_cfg(self.task_name, device="cpu", headless=False)
+            cfg = copy.deepcopy(self.env_cfg)
+            cfg.sim.headless = False
+            cfg.sim.render_interval = max(1, cfg.sim.render_interval)
             logger.info(f"Creating environment with video capture: {video_path}")
             logger.info(f"AGX args: {agx_args}")
             base_env = gym.make(self.task_name, cfg=cfg, render_mode="human", agx_args=agx_args)
-            wrapped_env = EpisodeStatsWrapper(base_env)
+            wrapped_env = EpisodeStatsWrapper(base_env, obs_groups=self.obs_groups)
             temp_eval_env = DummyVecEnv([lambda: wrapped_env])
             logger.info("Environment created successfully for video recording")
 
@@ -231,6 +236,7 @@ class VideoEvalCallback(BaseCallback):
                     norm_reward=False,
                     clip_obs=self.model.env.clip_obs,
                     gamma=self.model.env.gamma,
+                    norm_obs_keys=self.model.env.norm_obs_keys,
                 )
                 temp_eval_env.obs_rms = self.model.env.obs_rms
                 temp_eval_env.ret_rms = self.model.env.ret_rms

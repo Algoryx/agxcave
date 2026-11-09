@@ -2,6 +2,7 @@ from typing import cast
 
 import gymnasium as gym
 import numpy as np
+import pytest
 import torch
 from lerobot.datasets.lerobot_dataset import LeRobotDataset
 from lerobot.utils.feature_utils import dataset_to_policy_features
@@ -98,6 +99,15 @@ class FakeFeatureEnv:
         self.observation_manager = FakeObservationManager()
         self.action_manager = FakeFeatureActionManager(acceptance)
         self.action_space = gym.spaces.Box(low=-1.0, high=1.0, shape=(3,), dtype=np.float32)
+
+
+def test_collection_rejects_mixed_nonconcatenated_group():
+    env = FakeFeatureEnv(None)
+    env.observation_manager.active_terms = {"policy": ["state", "camera"]}
+    env.observation_manager.group_obs_term_dim = {"policy": [(1, 2), (3, 64, 64)]}
+    env.observation_manager.group_obs_concatenate = {"policy": False}
+    with pytest.raises(ValueError, match="policy.*state"):
+        get_features_from_env(env)
 
 
 def test_collect_episode_records_observation_before_action_step():

@@ -1,37 +1,40 @@
 import argparse
-from enum import Enum
 import multiprocessing as mp
 import os
-from pathlib import Path
 import random
 import sys
+from enum import Enum
+from pathlib import Path
 from typing import Any
 
+import gymnasium as gym
 import numpy as np
 import torch
 import yaml
+from hydra.utils import to_absolute_path
 from stable_baselines3 import PPO, SAC
 from stable_baselines3.common.callbacks import BaseCallback
+from stable_baselines3.common.preprocessing import is_image_space
 from stable_baselines3.common.vec_env import VecNormalize
-from hydra.utils import to_absolute_path
 
+import agxcave.agxtasks  # noqa: F401 - task registration
 from agxcave.agxenvs.utils.dict import replace_slices_with_strings
 from agxcave.agxenvs.utils.hydra_utils import convert_numpy_types_minimal, hydra_task_config
 from agxcave.agxrl.sb3 import (
+    Sb3VecEnvWrapper,
     create_sb3_env,
     expected_vec_normalize_path,
     get_wandb_callback,
     normalize_obs_enabled,
     setup_training_directory,
-    training_hydra_output,
     setup_wandb_logging,
-    Sb3VecEnvWrapper,
+    training_hydra_output,
 )
-from agxcave.agxrl.sb3.callbacks import VideoEvalCallback, RewardBreakdownCallback
+from agxcave.agxrl.sb3.callbacks import RewardBreakdownCallback, VideoEvalCallback
+from agxcave.agxrl.sb3.wrappers import resolve_obs_groups
+
 from .config_path_utils import serialize_config_path
 from .hydra_cli_utils import build_hydra_argv
-
-import agxcave.agxtasks  # noqa: F401 - task registration
 
 # Force wandb to use thread-isolated service layers to survive spawn processes
 os.environ["WANDB_START_METHOD"] = "thread"
@@ -105,23 +108,23 @@ def _parse_policy_kwargs(policy_kwargs):
 
 def _create_ppo_model(vec_env, agent_cfg, device, tensorboard_dir):
     """Create a PPO model with the given configuration."""
-    ppo_kwargs: dict[str, Any] = dict(
-        policy=agent_cfg["policy"],
-        env=vec_env,
-        learning_rate=agent_cfg["learning_rate"],
-        n_steps=agent_cfg["n_steps"],
-        batch_size=agent_cfg["batch_size"],
-        n_epochs=agent_cfg["n_epochs"],
-        gamma=agent_cfg["gamma"],
-        gae_lambda=agent_cfg["gae_lambda"],
-        clip_range=agent_cfg["clip_range"],
-        ent_coef=agent_cfg["ent_coef"],
-        vf_coef=agent_cfg["vf_coef"],
-        max_grad_norm=agent_cfg["max_grad_norm"],
-        verbose=1,
-        tensorboard_log=tensorboard_dir,
-        device=device,
-    )
+    ppo_kwargs: dict[str, Any] = {
+        "policy": agent_cfg["policy"],
+        "env": vec_env,
+        "learning_rate": agent_cfg["learning_rate"],
+        "n_steps": agent_cfg["n_steps"],
+        "batch_size": agent_cfg["batch_size"],
+        "n_epochs": agent_cfg["n_epochs"],
+        "gamma": agent_cfg["gamma"],
+        "gae_lambda": agent_cfg["gae_lambda"],
+        "clip_range": agent_cfg["clip_range"],
+        "ent_coef": agent_cfg["ent_coef"],
+        "vf_coef": agent_cfg["vf_coef"],
+        "max_grad_norm": agent_cfg["max_grad_norm"],
+        "verbose": 1,
+        "tensorboard_log": tensorboard_dir,
+        "device": device,
+    }
 
     # Add optional settings defined in sb3_ppo_cfg.yaml
     _add_optional_cfg(ppo_kwargs, agent_cfg, "target_kl")
@@ -132,28 +135,29 @@ def _create_ppo_model(vec_env, agent_cfg, device, tensorboard_dir):
     if "policy_kwargs" in agent_cfg:
         ppo_kwargs["policy_kwargs"] = _parse_policy_kwargs(agent_cfg["policy_kwargs"])
 
+    _configure_observation_policy(ppo_kwargs, vec_env)
     return PPO(**ppo_kwargs)
 
 
 def _create_sac_model(vec_env, agent_cfg, device, tensorboard_dir):
     """Create a SAC model with the given configuration."""
-    sac_kwargs: dict[str, Any] = dict(
-        policy=agent_cfg["policy"],
-        env=vec_env,
-        learning_rate=agent_cfg["learning_rate"],
-        buffer_size=agent_cfg.get("buffer_size", 1000000),
-        learning_starts=agent_cfg.get("learning_starts", 10000),
-        batch_size=agent_cfg["batch_size"],
-        tau=agent_cfg.get("tau", 0.005),
-        gamma=agent_cfg["gamma"],
-        train_freq=agent_cfg.get("train_freq", 1),
-        gradient_steps=agent_cfg.get("gradient_steps", 1),
-        ent_coef=agent_cfg.get("ent_coef", "auto"),
-        target_entropy=agent_cfg.get("target_entropy", "auto"),
-        verbose=1,
-        tensorboard_log=tensorboard_dir,
-        device=device,
-    )
+    sac_kwargs: dict[str, Any] = {
+        "policy": agent_cfg["policy"],
+        "env": vec_env,
+        "learning_rate": agent_cfg["learning_rate"],
+        "buffer_size": agent_cfg.get("buffer_size", 1000000),
+        "learning_starts": agent_cfg.get("learning_starts", 10000),
+        "batch_size": agent_cfg["batch_size"],
+        "tau": agent_cfg.get("tau", 0.005),
+        "gamma": agent_cfg["gamma"],
+        "train_freq": agent_cfg.get("train_freq", 1),
+        "gradient_steps": agent_cfg.get("gradient_steps", 1),
+        "ent_coef": agent_cfg.get("ent_coef", "auto"),
+        "target_entropy": agent_cfg.get("target_entropy", "auto"),
+        "verbose": 1,
+        "tensorboard_log": tensorboard_dir,
+        "device": device,
+    }
 
     # Add optional SAC settings
     _add_optional_cfg(sac_kwargs, agent_cfg, "use_sde")
@@ -163,7 +167,44 @@ def _create_sac_model(vec_env, agent_cfg, device, tensorboard_dir):
     if "policy_kwargs" in agent_cfg:
         sac_kwargs["policy_kwargs"] = _parse_policy_kwargs(agent_cfg["policy_kwargs"])
 
+    _configure_observation_policy(sac_kwargs, vec_env)
     return SAC(**sac_kwargs)
+
+
+def _configure_observation_policy(kwargs, vec_env):
+    space = vec_env.observation_space
+    policy = kwargs["policy"]
+
+    if not isinstance(space, gym.spaces.Dict) and policy == "MultiInputPolicy":
+        raise ValueError("MultiInputPolicy requires a dictionary policy observation space.")
+
+    if isinstance(space, gym.spaces.Dict):
+        if policy != "MultiInputPolicy":
+            raise ValueError("A dictionary policy observation space requires MultiInputPolicy.")
+
+        images = [
+            subspace
+            for subspace in space.spaces.values()
+            if isinstance(subspace, gym.spaces.Box)
+            and is_image_space(subspace, check_channels=True, normalized_image=True)
+        ]
+        if images:
+            policy_kwargs = kwargs.setdefault("policy_kwargs", {})
+            if any(image.dtype != np.uint8 for image in images):
+                if any(image.dtype == np.uint8 for image in images):
+                    raise ValueError("Mixed uint8 and normalized float images require a custom feature extractor.")
+                for image in images:
+                    if not (np.all(image.low == 0) and np.all(image.high == 1)) and not (
+                        np.all(image.low == -1) and np.all(image.high == 1)
+                    ):
+                        raise ValueError("Float image observations must declare bounds [0, 1] or [-1, 1].")
+                    if image.shape[0] not in (1, 3, 4):
+                        raise ValueError("Normalized image observations must use channel-first layout.")
+                policy_kwargs.setdefault("normalize_images", False)
+                if policy_kwargs["normalize_images"]:
+                    raise ValueError(
+                        "Float image observations require 'policy_kwargs.normalize_images: false' with the default image extractor."
+                    )
 
 
 def _yaml_safe_data(data):
@@ -210,6 +251,15 @@ def _run_sb3_training(env_cfg, agent_cfg, args_cli):
 
     algorithm = getattr(args_cli, "algorithm", "PPO")
 
+    agent_cfg = dict(agent_cfg)
+    if args_cli.checkpoint:
+        saved_agent_path = os.path.join(os.path.dirname(os.path.abspath(args_cli.checkpoint)), "agent.yaml")
+        if os.path.isfile(saved_agent_path):
+            with open(saved_agent_path, encoding="utf-8") as stream:
+                saved_agent = yaml.safe_load(stream) or {}
+            agent_cfg["obs_groups"] = saved_agent.get("obs_groups")
+    agent_cfg["obs_groups"] = resolve_obs_groups(agent_cfg.get("obs_groups"))
+
     torch.manual_seed(agent_cfg["seed"])
     np.random.seed(agent_cfg["seed"])
     random.seed(agent_cfg["seed"])
@@ -246,6 +296,7 @@ def _run_sb3_training(env_cfg, agent_cfg, args_cli):
             "num_envs": num_envs,
             "device": device,
             "total_timesteps": total_timesteps,
+            "algorithm": algorithm,
         }
     )
 
@@ -265,6 +316,7 @@ def _run_sb3_training(env_cfg, agent_cfg, args_cli):
             agent_cfg["seed"],
             profile=args_cli.profile_envs,
             agx_args=agx_args,
+            obs_groups=agent_cfg["obs_groups"],
         )
         for i in range(num_envs)
     ]
@@ -351,6 +403,7 @@ def _run_sb3_training(env_cfg, agent_cfg, args_cli):
             deterministic=True,
             verbose=1,
             force_headless=args_cli.headless,
+            obs_groups=agent_cfg["obs_groups"],
         )
         callbacks.append(video_callback)
         print(f"Video evaluation enabled: every {eval_freq:,} steps, {video_episodes} episode(s) per eval")
@@ -364,12 +417,12 @@ def _run_sb3_training(env_cfg, agent_cfg, args_cli):
             callbacks.append(wandb_callback)
 
     print(f"Starting training - Logs: {log_dir}")
-    learn_kwargs: dict[str, Any] = dict(
-        total_timesteps=total_timesteps,
-        callback=callbacks,
-        progress_bar=True,
-        reset_num_timesteps=False if args_cli.checkpoint else True,
-    )
+    learn_kwargs: dict[str, Any] = {
+        "total_timesteps": total_timesteps,
+        "callback": callbacks,
+        "progress_bar": True,
+        "reset_num_timesteps": False if args_cli.checkpoint else True,
+    }
 
     if "log_interval" in agent_cfg and agent_cfg["log_interval"] is not None:
         learn_kwargs["log_interval"] = agent_cfg["log_interval"]
