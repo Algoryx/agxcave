@@ -38,7 +38,8 @@ class SceneDecoratorCfg(ConfigBase):
     enable_shadows: bool = True
     shadow_method: Literal[0, 1, 2] = 0
 
-    font_size: float = 0.008
+    font_size: float = 18.0
+    """HUD font size in pixels at a 720 px window height; scales with window height."""
     actions_to_screen: bool = False
     observations_to_screen: bool = False
     rewards_to_screen: bool = False

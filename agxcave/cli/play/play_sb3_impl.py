@@ -301,7 +301,7 @@ def _run_play(env_cfg, agent_cfg, args_cli):
                     raise RuntimeError("Joystick camera control requires a configured viewer.")
                 if Viewer.resolve_camera_mode(viewer_cfg) != "orbit":
                     raise RuntimeError("Joystick camera control requires an orbit camera.")
-        env_cfg.scene.scene_decorator.font_size = 0.014
+        env_cfg.scene.scene_decorator.font_size = 18.0
         _print_command_bindings(args_cli.command_device, command_cfg)
 
     agx_args = build_agx_args(getattr(args_cli, "agx_args", None), rcs=getattr(args_cli, "rcs", False))
