@@ -106,7 +106,7 @@ def wrappers_module(monkeypatch):
     )
 
     environment_module = _make_module(
-        "agxPythonModules.agxRender.environment",
+        "agxPythonModules.utils.environment",
         simulation=lambda: sim,
         application=lambda: app,
     )
@@ -224,7 +224,7 @@ def wrappers_module(monkeypatch):
         ),
     )
     monkeypatch.setitem(sys.modules, "agxOSG", agx_osg_module)
-    monkeypatch.setitem(sys.modules, "agxPythonModules.agxRender.environment", environment_module)
+    monkeypatch.setitem(sys.modules, "agxPythonModules.utils.environment", environment_module)
     monkeypatch.setitem(sys.modules, "agxPythonModules.utils.callbacks", callback_module)
     monkeypatch.setitem(sys.modules, "agxcave.agxenvs.sim.simulation_context", sim_context_module)
     monkeypatch.setitem(sys.modules, "agxcave.agxenvs.ui.command_control_cfg", command_control_cfg_module)
