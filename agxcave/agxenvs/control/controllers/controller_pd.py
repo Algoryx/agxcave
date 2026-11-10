@@ -3,7 +3,6 @@ from __future__ import annotations
 from dataclasses import replace
 from typing import TYPE_CHECKING
 from collections import deque
-import random
 
 from agxcave.agxenvs.control.controllers.controller_base_cfg import JointControllerBaseCfg
 from agxcave.agxenvs.control.joint import Joint
@@ -130,7 +129,7 @@ class ImplicitJointController(JointControllerBase):
 
 
 class DelayedImplicitJointController(ImplicitJointController):
-    """Implicit controller that applies a randomized target delay in steps."""
+    """Implicit controller that applies a fixed target delay in steps."""
 
     cfg: DelayedImplicitJointControllerCfg
 
@@ -142,14 +141,12 @@ class DelayedImplicitJointController(ImplicitJointController):
         command_mode: CommandMode,
     ):
         super().__init__(cfg, joint, signal_alias, command_mode)
-        self._target_history: deque[JointState] = deque(maxlen=cfg.max_delay + 1)
-        self._delay_steps = self._sample_delay_steps()
-        self._seed_target_history()
+        self._target_history: deque[JointState] = deque(maxlen=cfg.delay + 1)
+        self._initialize_target_history()
 
     def reset(self) -> None:
         super().reset()
-        self._delay_steps = self._sample_delay_steps()
-        self._seed_target_history()
+        self._initialize_target_history()
 
     def set_target(
         self,
@@ -163,13 +160,9 @@ class DelayedImplicitJointController(ImplicitJointController):
 
     @property
     def _effective_target(self) -> JointState:
-        return self._target_history[-1 - self._delay_steps]
+        return self._target_history[0]
 
-    def _sample_delay_steps(self) -> int:
-        return random.randint(self.cfg.min_delay, self.cfg.max_delay)
-
-    def _seed_target_history(self) -> None:
+    def _initialize_target_history(self) -> None:
         self._target_history.clear()
-        initial_target = replace(self.target)
-        for _ in range(self.cfg.max_delay + 1):
-            self._target_history.append(initial_target)
+        for _ in range(self.cfg.delay + 1):
+            self._target_history.append(replace(self.target))

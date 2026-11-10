@@ -77,7 +77,6 @@ from agxcave.agxenvs.scene.materials.contact_material_cfg import (
     cube_table_cm = ContactMaterialCfg(
         entity1=AssetMaterialRef(asset_name="cube", material_name="BoxMaterial"),
         entity2=AssetMaterialRef(asset_name="table", material_name="TableMaterial"),
-        mode="create",
         parameters=ContactMaterialParametersCfg(
             restitution=0.0,
             friction_coefficient=1.0,
@@ -89,7 +88,6 @@ from agxcave.agxenvs.scene.materials.contact_material_cfg import (
     left_finger_cube_cm = ContactMaterialCfg(
         entity1=AssetMaterialRef(asset_name="robot", material_name="PandaFingerMaterial"),
         entity2=AssetMaterialRef(asset_name="cube", material_name="BoxMaterial"),
-        mode="create",
         parameters=ContactMaterialParametersCfg(
             restitution=0.0,
             friction_coefficient=0.6,
@@ -101,7 +99,6 @@ from agxcave.agxenvs.scene.materials.contact_material_cfg import (
     right_finger_cube_cm = ContactMaterialCfg(
         entity1=AssetMaterialRef(asset_name="robot", material_name="PandaFingerMaterial"),
         entity2=AssetMaterialRef(asset_name="cube", material_name="BoxMaterial"),
-        mode="create",
         parameters=ContactMaterialParametersCfg(
             restitution=0.0,
             friction_coefficient=0.6,

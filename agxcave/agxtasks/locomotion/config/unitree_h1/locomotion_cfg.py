@@ -87,7 +87,6 @@ class SceneCfg(InteractiveSceneCfg):
     foot_ground_cm = ContactMaterialCfg(
         entity1=AssetMaterialRef(asset_name="robot", material_name="UnitreeH1.FootMaterial"),
         entity2=TerrainMaterialRef(variant="terrain"),
-        mode="create",
         parameters=ContactMaterialParametersCfg(
             damping=0.075,
             youngs_modulus=2.0e8,

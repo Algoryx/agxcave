@@ -623,7 +623,7 @@ class EpisodeStatsWrapper(gym.ObservationWrapper):
         obs, reward, done, truncated, info = self.env.step(action)
 
         # Track cumulative reward and extract reward components
-        self.episode_reward_sum += reward
+        self.episode_reward_sum += float(reward)
         self._extract_reward_components()
 
         # Enhance episode info when episode completes

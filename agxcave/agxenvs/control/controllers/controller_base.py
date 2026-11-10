@@ -33,6 +33,7 @@ class JointControllerBase(ABC):
         signal_alias: str,
         command_mode: CommandMode,
     ):
+        cfg.validate()
         self.cfg = cfg
         self.joint = joint
         self.signal_alias = signal_alias
