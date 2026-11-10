@@ -198,6 +198,12 @@ for each requested joint, places the assembly in an `agxSDK.Collection`, calls
 `agxModel.ReconfigureRequest.computeTransforms(...)`, applies the result with
 `applyTransforms(...)`, and optionally rebinds constraints.
 
+`ReconfigureRequest` does not support wires and only partially supports tracks.
+PowerLine components, including drivetrains and hydraulics, require explicit
+handling to keep their internal state consistent with reconfigured body poses.
+Assets using these subsystems must provide that handling; see the
+[official AGX reconfiguration documentation](https://www.algoryx.se/documentation/complete/agx/tags/latest/doc/UserManual/source/agxmodel.html#reconfigure-request).
+
 ## Scene-Owned Reset Relaxation
 
 Reset relaxation means stepping AGX immediately around reset so contacts,
