@@ -186,7 +186,6 @@ TRACK_TERRAIN_CFG = cm_cfg.ContactMaterialCfg(
             (6.0e-6, cm_cfg.ParamDirection.SECONDARY_DIRECTION),
         ),
     ),
-    mode="create",
     friction_model=cm_cfg.FrictionModelCfg(
         factory=create_track_friction_model,
         params={
@@ -201,7 +200,6 @@ TRACK_TERRAIN_CFG = cm_cfg.ContactMaterialCfg(
 BUCKET_TERRAIN_CFG = cm_cfg.ContactMaterialCfg(
     entity1=cm_cfg.AssetMaterialRef(asset_name="robot", material_name="ExcavatorBucketMaterial"),
     entity2=cm_cfg.TerrainMaterialRef(variant="terrain"),
-    mode="create",
     parameters=cm_cfg.ContactMaterialParametersCfg(
         youngs_modulus=1.0e8,
         restitution=0.0,
@@ -214,7 +212,6 @@ BUCKET_TERRAIN_CFG = cm_cfg.ContactMaterialCfg(
 BUCKET_PARTICLE_CFG = cm_cfg.ContactMaterialCfg(
     entity1=cm_cfg.AssetMaterialRef(asset_name="robot", material_name="ExcavatorBucketMaterial"),
     entity2=cm_cfg.TerrainMaterialRef(variant="particle"),
-    mode="create",
     parameters=cm_cfg.ContactMaterialParametersCfg(
         youngs_modulus=1.0e9,
         restitution=0.0,

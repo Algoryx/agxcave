@@ -17,7 +17,7 @@ if TYPE_CHECKING:
 
 class ContactMaterial:
     """
-    Creates and fully configures a contact material between existing scene entities.
+    Reuses or creates a contact material between existing scene entities and configures it.
     """
 
     def __init__(
@@ -74,16 +74,7 @@ class ContactMaterial:
         material1 = self._resolve_material(self.cfg.entity1, scene)
         material2 = self._resolve_material(self.cfg.entity2, scene)
 
-        if self.cfg.mode == "configure":
-            contact_material = material_manager.getContactMaterial(material1, material2)
-        elif self.cfg.mode == "create":
-            contact_material = material_manager.getOrCreateContactMaterial(material1, material2)
-        else:
-            raise ValueError(f"Unsupported contact material mode: {self.cfg.mode!r}")
-        if contact_material is None:
-            raise RuntimeError(f"No existing contact material between {material1.getName()} and {material2.getName()}")
-
-        return contact_material
+        return material_manager.getOrCreateContactMaterial(material1, material2)
 
     def _apply_parameters(self, parameters: ContactMaterialParametersCfg) -> None:
         from .material import set_material_parameters_from_cfg

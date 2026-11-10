@@ -99,7 +99,6 @@ class LiftPartSceneCfg(InteractiveSceneCfg):
     hard_plastic_table_cm = ContactMaterialCfg(
         entity1=AssetMaterialRef(asset_name="part_f", material_name="HardPlasticMaterial"),
         entity2=AssetMaterialRef(asset_name="table", material_name="TableMaterial"),
-        mode="create",
         parameters=ContactMaterialParametersCfg(
             restitution=0.0,
             friction_coefficient=0.8,
@@ -109,7 +108,6 @@ class LiftPartSceneCfg(InteractiveSceneCfg):
     finger_hard_plastic_cm: ContactMaterialCfg = ContactMaterialCfg(
         entity1=AssetMaterialRef(asset_name="robot", material_name=FINGER_MATERIAL_NAME),
         entity2=AssetMaterialRef(asset_name="part_f", material_name="HardPlasticMaterial"),
-        mode="create",
         parameters=GRIPPER_CM_PARAMS,
         friction_model=FrictionModelCfg(),
     )

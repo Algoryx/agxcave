@@ -1,0 +1,1 @@
+  - Breaking change: Remove `ContactMaterialCfg.mode`. Contact materials now always reuse an existing material pair or create it if missing, then apply configured settings. Remove `mode` from existing configurations.

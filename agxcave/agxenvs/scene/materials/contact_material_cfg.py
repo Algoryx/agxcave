@@ -87,6 +87,8 @@ class FrictionModelCfg(ConfigBase):
 
 @configclass
 class ContactMaterialCfg(ConfigBase):
+    """Configure a material pair, creating its contact material if missing."""
+
     class_type: type[ContactMaterial] = ContactMaterial
 
     entity1: AssetMaterialRef = MISSING
@@ -94,4 +96,3 @@ class ContactMaterialCfg(ConfigBase):
 
     parameters: ContactMaterialParametersCfg = MISSING
     friction_model: FrictionModelCfg | None = None
-    mode: Literal["create", "configure"] = "configure"
