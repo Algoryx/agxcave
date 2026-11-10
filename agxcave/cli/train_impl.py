@@ -171,40 +171,55 @@ def _create_sac_model(vec_env, agent_cfg, device, tensorboard_dir):
     return SAC(**sac_kwargs)
 
 
+def _validate_image_space(key, image):
+    is_raw = image.dtype == np.uint8 and np.all(image.low == 0) and np.all(image.high == 255)
+    is_normalized = (
+        np.issubdtype(image.dtype, np.floating)
+        and np.all(image.high == 1)
+        and (np.all(image.low == 0) or np.all(image.low == -1))
+    )
+    if not (is_raw or is_normalized):
+        raise ValueError(f"Image observation {key!r} needs float bounds [0, 1] or [-1, 1], or uint8 bounds [0, 255].")
+    channels_first = image.shape[0] in (1, 3, 4)
+    height, width = image.shape[1:] if channels_first else image.shape[:2]
+    if min(height, width) < 36:
+        raise ValueError(f"Image observation {key!r} must be at least 36 pixels in each dimension for SB3 CNN.")
+    if is_normalized and not channels_first:
+        raise ValueError("Normalized image observations must use channel-first layout.")
+
+
 def _configure_observation_policy(kwargs, vec_env):
     space = vec_env.observation_space
     policy = kwargs["policy"]
 
-    if not isinstance(space, gym.spaces.Dict) and policy == "MultiInputPolicy":
-        raise ValueError("MultiInputPolicy requires a dictionary policy observation space.")
+    if not isinstance(space, gym.spaces.Dict):
+        if policy == "MultiInputPolicy":
+            raise ValueError("MultiInputPolicy requires a dictionary policy observation space.")
+        return
+    if policy != "MultiInputPolicy":
+        raise ValueError("A dictionary policy observation space requires MultiInputPolicy.")
 
-    if isinstance(space, gym.spaces.Dict):
-        if policy != "MultiInputPolicy":
-            raise ValueError("A dictionary policy observation space requires MultiInputPolicy.")
+    images = {
+        key: subspace
+        for key, subspace in space.spaces.items()
+        if is_image_space(subspace, check_channels=True, normalized_image=True)
+    }
+    for key, image in images.items():
+        _validate_image_space(key, image)
 
-        images = [
-            subspace
-            for subspace in space.spaces.values()
-            if isinstance(subspace, gym.spaces.Box)
-            and is_image_space(subspace, check_channels=True, normalized_image=True)
-        ]
-        if images:
-            policy_kwargs = kwargs.setdefault("policy_kwargs", {})
-            if any(image.dtype != np.uint8 for image in images):
-                if any(image.dtype == np.uint8 for image in images):
-                    raise ValueError("Mixed uint8 and normalized float images require a custom feature extractor.")
-                for image in images:
-                    if not (np.all(image.low == 0) and np.all(image.high == 1)) and not (
-                        np.all(image.low == -1) and np.all(image.high == 1)
-                    ):
-                        raise ValueError("Float image observations must declare bounds [0, 1] or [-1, 1].")
-                    if image.shape[0] not in (1, 3, 4):
-                        raise ValueError("Normalized image observations must use channel-first layout.")
-                policy_kwargs.setdefault("normalize_images", False)
-                if policy_kwargs["normalize_images"]:
-                    raise ValueError(
-                        "Float image observations require 'policy_kwargs.normalize_images: false' with the default image extractor."
-                    )
+    has_float = any(image.dtype != np.uint8 for image in images.values())
+    if not has_float:
+        return
+    if any(image.dtype == np.uint8 for image in images.values()):
+        raise ValueError(
+            "SB3 observation dictionaries containing both uint8 and float images are not currently supported."
+        )
+    policy_kwargs = kwargs.setdefault("policy_kwargs", {})
+    policy_kwargs.setdefault("normalize_images", False)
+    if policy_kwargs["normalize_images"]:
+        raise ValueError(
+            "Float image observations require 'policy_kwargs.normalize_images: false' with the default image extractor."
+        )
 
 
 def _yaml_safe_data(data):

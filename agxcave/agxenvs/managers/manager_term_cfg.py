@@ -3,6 +3,7 @@
 
 from __future__ import annotations
 
+import math
 from typing import Any, Callable, Optional, TYPE_CHECKING
 
 import torch
@@ -120,8 +121,15 @@ class ObservationTermCfg(ManagerTermBaseCfg):
 
     func: Callable[..., torch.Tensor] = MISSING
     noise: NoiseCfg | None = None  # simple Gaussian noise
+    clip: tuple[float, float] | None = None
     # history_length: int = 0
     # flatten_history_dim: bool = False
+
+    def validate(self) -> None:
+        if self.clip is not None and (
+            len(self.clip) != 2 or not all(math.isfinite(bound) for bound in self.clip) or self.clip[0] >= self.clip[1]
+        ):
+            raise ValueError(f"Invalid clip bounds: {self.clip}.")
 
 
 @configclass

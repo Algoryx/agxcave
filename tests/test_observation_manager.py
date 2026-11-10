@@ -87,3 +87,44 @@ def test_space_matches_group_layout(manager: ObservationManager):
     assert isinstance(critic_space, gym.spaces.Dict)
     assert critic_space["pair"].shape == (1, 2)
     assert critic_space["single"].shape == (1, 1)
+
+
+def test_clip_applies_to_values_and_dictionary_space():
+    cfg = ObservationsCfg()
+    cfg.critic.pair.clip = (0.0, 1.5)
+    cfg.policy.pair.clip = (0.0, 1.5)
+    manager = ObservationManager(cfg, cast(Any, SimpleNamespace(device="cpu", scene=None)))
+    obs = manager.compute()
+    critic = obs["critic"]
+    policy = obs["policy"]
+    assert isinstance(critic, dict)
+    assert isinstance(policy, torch.Tensor)
+    assert torch.equal(critic["pair"], torch.tensor([[1.0, 1.5]]))
+    assert torch.equal(policy, torch.tensor([[1.0, 1.5, 3.0]]))
+    critic_space = manager.space["critic"]
+    assert isinstance(critic_space, gym.spaces.Dict)
+    pair_space = critic_space["pair"]
+    assert isinstance(pair_space, gym.spaces.Box)
+    assert pair_space.contains(critic["pair"].numpy())
+    assert pair_space.high.max() == 1.5
+
+
+def test_invalid_clip():
+    cfg = ObservationsCfg()
+    cfg.critic.pair.clip = (2.0, 1.0)
+    with pytest.raises(ValueError, match="critic/pair.*Invalid clip"):
+        ObservationManager(cfg, cast(Any, SimpleNamespace(device="cpu", scene=None)))
+
+
+def test_clip_follows_noise_on_each_compute():
+    from agxcave.agxenvs.utils.noise.noise_cfg import ConstantNoiseCfg
+
+    cfg = ObservationsCfg()
+    cfg.critic.enable_corruption = True
+    cfg.critic.pair.noise = ConstantNoiseCfg(bias=1.0)
+    cfg.critic.pair.clip = (0.0, 2.5)
+    manager = ObservationManager(cfg, cast(Any, SimpleNamespace(device="cpu", scene=None)))
+    for _ in range(2):
+        critic = manager.compute()["critic"]
+        assert isinstance(critic, dict)
+        torch.testing.assert_close(critic["pair"], torch.tensor([[2.0, 2.5]]))

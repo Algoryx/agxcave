@@ -5,15 +5,15 @@
 from __future__ import annotations
 
 from typing import TYPE_CHECKING
-import torch
-import numpy as np
+
 import gymnasium as gym
+import numpy as np
+import torch
 from prettytable import PrettyTable
 
-
 from agxcave.agxenvs.managers.manager_base import ManagerBase, ManagerTermBase
-from agxcave.agxenvs.managers.scene_entity_cfg import SceneEntityCfg
 from agxcave.agxenvs.managers.manager_term_cfg import ObservationGroupCfg, ObservationTermCfg
+from agxcave.agxenvs.managers.scene_entity_cfg import SceneEntityCfg
 
 if TYPE_CHECKING:
     from agxcave.agxenvs import ManagerBasedEnv
@@ -150,6 +150,9 @@ class ObservationManager(ManagerBase):
             if term_cfg.noise is not None:
                 obs = term_cfg.noise.func(obs, term_cfg.noise)
 
+            if term_cfg.clip is not None:
+                obs = torch.clamp(obs, *term_cfg.clip)
+
             group_obs[term_name] = obs
 
         if self._group_obs_concatenate[group_name]:
@@ -175,6 +178,7 @@ class ObservationManager(ManagerBase):
         self._group_obs_term_dim = {}
         self._group_obs_term_cfgs = {}
         self._group_obs_concatenate = {}
+        self._group_obs_term_dtype = {}
 
         # 1) collect top-level groups (class attrs + instance overrides)
         group_items = self.cfg.items() if isinstance(self.cfg, dict) else self.cfg.__dict__.items()
@@ -189,6 +193,7 @@ class ObservationManager(ManagerBase):
             self._group_obs_term_dim[group_name] = []
             self._group_obs_term_cfgs[group_name] = []
             self._group_obs_concatenate[group_name] = group_cfg.concatenate_terms
+            self._group_obs_term_dtype[group_name] = []
 
             # 2) gather all term configs (merge class & instance attrs)
             cls_items = {k: v for k, v in vars(group_cfg.__class__).items() if not k.startswith("__")}
@@ -205,6 +210,11 @@ class ObservationManager(ManagerBase):
                     raise TypeError(
                         f"Term '{group_name}/{term_name}' is not ObservationTermCfg (got {type(term_cfg)})."
                     )
+
+                try:
+                    term_cfg.validate()
+                except ValueError as exc:
+                    raise ValueError(f"Invalid observation term '{group_name}/{term_name}': {exc}") from exc
 
                 # 3) resolve any SceneEntityCfg in the term params
                 for p_name, p_val in term_cfg.params.items():
@@ -227,6 +237,9 @@ class ObservationManager(ManagerBase):
                 # So we just use the tensor shape as is
                 shape = tuple(sample.shape)
                 self._group_obs_term_dim[group_name].append(shape)
+                if term_cfg.clip is not None:
+                    sample = torch.clamp(sample, *term_cfg.clip)
+                self._group_obs_term_dtype[group_name].append(sample.detach().cpu().numpy().dtype)
 
                 # 7) reset stateful terms
                 if isinstance(term_cfg.func, ManagerTermBase):
@@ -245,7 +258,14 @@ class ObservationManager(ManagerBase):
                 obs_space[g] = gym.spaces.Box(low=-np.inf, high=np.inf, shape=group_dim)
             else:
                 shapes = self._group_obs_term_dim[g]
-                obs_space[g] = gym.spaces.Dict(
-                    {n: gym.spaces.Box(low=-np.inf, high=np.inf, shape=s) for n, s in zip(names, shapes)}
-                )
+                spaces = {}
+                for n, s, cfg, dtype in zip(names, shapes, self._group_obs_term_cfgs[g], self._group_obs_term_dtype[g]):
+                    if cfg.clip is not None:
+                        low, high = cfg.clip
+                    elif np.issubdtype(dtype, np.integer):
+                        low, high = np.iinfo(dtype).min, np.iinfo(dtype).max
+                    else:
+                        low, high = -np.inf, np.inf
+                    spaces[n] = gym.spaces.Box(low=low, high=high, shape=s, dtype=dtype)
+                obs_space[g] = gym.spaces.Dict(spaces)
         return obs_space

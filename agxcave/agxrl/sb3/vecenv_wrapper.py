@@ -8,6 +8,7 @@
 import logging
 
 import gymnasium as gym
+from stable_baselines3.common.preprocessing import is_image_space
 from stable_baselines3.common.vec_env import SubprocVecEnv, VecNormalize
 
 logger = logging.getLogger(__name__)
@@ -42,7 +43,7 @@ class Sb3VecEnvWrapper:
                     norm_obs_keys = [
                         key
                         for key, space in vec_env.observation_space.spaces.items()
-                        if space.shape is None or len(space.shape) != 3
+                        if not is_image_space(space, check_channels=True, normalized_image=True)
                     ]
             vec_env = VecNormalize(
                 vec_env,

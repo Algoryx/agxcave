@@ -5,6 +5,7 @@
 from __future__ import annotations
 
 from typing import TYPE_CHECKING, Sequence, cast
+import math
 
 import agx
 import torch
@@ -16,22 +17,42 @@ if TYPE_CHECKING:
     from agxcave.agxenvs import ManagerBasedEnv
 
 
-def camera_rgb(env, camera_cfg: SceneEntityCfg) -> torch.Tensor:
-    """Return (3, H, W) float32 in [0,1] – only if depth_camera == False."""
+def camera_rgb_raw(env, camera_cfg: SceneEntityCfg) -> torch.Tensor:
+    """Return channel-first (3, H, W) uint8 RGB in [0, 255]."""
     cam = env.scene.sensors[camera_cfg.name]
     img = cam.data
     if img.ndim != 3 or img.shape[-1] != 3:
         raise RuntimeError("requested RGB but sensor is depth-only")
-    return torch.from_numpy(img).permute(2, 0, 1).to(device=env.device, dtype=torch.float32) / 255.0
+    return torch.from_numpy(img).permute(2, 0, 1).to(device=env.device, dtype=torch.uint8)
 
 
-def camera_depth(env, camera_cfg: SceneEntityCfg) -> torch.Tensor:
-    """Return (1, H, W) float32 depth (meters)."""
+def camera_rgb(env, camera_cfg: SceneEntityCfg) -> torch.Tensor:
+    """Return channel-first (3, H, W) float32 RGB in [0, 1]."""
+    return camera_rgb_raw(env, camera_cfg).to(dtype=torch.float32) / 255.0
+
+
+def camera_depth(
+    env, camera_cfg: SceneEntityCfg, max_depth: float | None = None, invalid_value: float | None = None
+) -> torch.Tensor:
+    """Return (1, H, W) float32 depth; replace nonfinite values before optional normalization.
+
+    With max_depth, finite depths are clipped to [0, max_depth] and divided by max_depth.
+    Without invalid_value, nonfinite values remain nonfinite (including during normalization).
+    """
+    if max_depth is not None and (not math.isfinite(max_depth) or max_depth <= 0):
+        raise ValueError("max_depth must be finite and positive.")
+    if invalid_value is not None and not math.isfinite(invalid_value):
+        raise ValueError("invalid_value must be finite.")
     cam = env.scene.sensors[camera_cfg.name]
     depth = cam.data
     if depth.ndim != 2:
         raise RuntimeError("requested depth but sensor is RGB-only")
-    return torch.from_numpy(depth).unsqueeze(0).to(device=env.device, dtype=torch.float32)
+    result = torch.from_numpy(depth).unsqueeze(0).to(device=env.device, dtype=torch.float32)
+    if invalid_value is not None:
+        result = torch.where(torch.isfinite(result), result, invalid_value)
+    if max_depth is not None:
+        result = torch.where(torch.isfinite(result), result.clamp(0, max_depth) / max_depth, result)
+    return result
 
 
 def height_scan(

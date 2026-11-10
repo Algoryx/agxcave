@@ -901,3 +901,51 @@ def test_joystick_camera_listener_updates_on_every_jittered_60hz_frame(wrappers_
 
     # Frames slightly under 1/60 s apart are applied; a back-to-back redraw is skipped.
     assert [update["dt"] for update in camera_updates] == pytest.approx([0.0165, 0.017, 0.0165])
+
+
+@pytest.mark.parametrize("dtype", [np.float32, np.uint8])
+def test_raw_image_space_and_values_preserve_dtype(wrappers_module, dtype):
+    value = 127.5 if dtype == np.float32 else 127
+
+    class ImageEnv(gym.Env):
+        action_space = gym.spaces.Discrete(1)
+        observation_space = gym.spaces.Dict(
+            {"policy": gym.spaces.Dict({"rgb": gym.spaces.Box(0, 255, (3, 40, 40), dtype=dtype)})}
+        )
+
+        def reset(self, *, seed=None, options=None):
+            return {"policy": {"rgb": np.full((3, 40, 40), value, dtype=dtype)}}, {}
+
+        def step(self, action):
+            return self.reset()[0], 0.0, False, False, {}
+
+    env = wrappers_module.module.EpisodeStatsWrapper(ImageEnv())
+    for obs in (env.reset()[0], env.step(0)[0]):
+        assert env.observation_space.contains(obs)
+        assert env.observation_space["policy__rgb"].dtype == dtype
+        assert obs["policy__rgb"].dtype == dtype
+        assert np.all(obs["policy__rgb"] == value)
+    if dtype == np.float32:
+        from agxcave.cli.train_impl import _configure_observation_policy
+
+        with pytest.raises(ValueError, match=r"uint8 bounds \[0, 255\]"):
+            _configure_observation_policy({"policy": "MultiInputPolicy"}, env)
+    env.close()
+
+
+def test_rejects_unbounded_and_mixed_images():
+    from agxcave.cli.train_impl import _configure_observation_policy
+
+    spaces = {"depth": gym.spaces.Box(-np.inf, np.inf, (1, 40, 40), dtype=np.float32)}
+    with pytest.raises(ValueError, match="Image observation 'depth'.*float bounds"):
+        _configure_observation_policy(
+            {"policy": "MultiInputPolicy"}, types.SimpleNamespace(observation_space=gym.spaces.Dict(spaces))
+        )
+    spaces = {
+        "rgb": gym.spaces.Box(0, 255, (3, 40, 40), dtype=np.uint8),
+        "depth": gym.spaces.Box(-1, 1, (1, 40, 40), dtype=np.float32),
+    }
+    with pytest.raises(ValueError, match="both uint8 and float"):
+        _configure_observation_policy(
+            {"policy": "MultiInputPolicy"}, types.SimpleNamespace(observation_space=gym.spaces.Dict(spaces))
+        )
