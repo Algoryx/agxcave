@@ -217,22 +217,58 @@ def test_velocity_controller_should_convert_affine_target_to_native_velocity(
     assert controller.compute() == pytest.approx(expected * control_sign)
 
 
-def test_position_controller_should_enable_main_motor_at_velocity_limit(
+@pytest.mark.parametrize("signal_type", [AngleInput, Torque1DInput])
+@pytest.mark.parametrize("affine_scale", [2.0, -2.0])
+@pytest.mark.parametrize(
+    "lower, upper, velocity, limit, direction",
+    [
+        (-0.4, 1.0, 1.5, 1.0, -1.0),
+        (-0.4, 1.0, -0.5, -0.4, 1.0),
+        (None, 1.0, 1.0, 1.0, -1.0),
+        (-0.4, None, -0.4, -0.4, 1.0),
+        (0.0, None, -0.1, 0.0, 1.0),
+        (None, 0.0, 0.1, 0.0, -1.0),
+        (None, 1.0, -1.5, None, None),
+        (-0.4, None, 1.5, None, None),
+        (-0.4, 1.0, 0.0, None, None),
+    ],
+)
+def test_position_and_effort_controllers_enforce_velocity_limits(
     monkeypatch: pytest.MonkeyPatch,
+    signal_type,
+    affine_scale,
+    lower,
+    upper,
+    velocity,
+    limit,
+    direction,
 ):
     joint = make_joint("joint")
-    joint.affine = Affine(scale=2.0, offset=1.0)
+    joint.affine = Affine(scale=affine_scale, offset=1.0)
     joint.control_sign = -1.0
-    signals = make_signals("joint_input", signal_type=AngleInput)
-    cfg = ArticulationCfg(controllers={joint.name: ImplicitJointControllerCfg(velocity_limit=1.0)})
+    signals = make_signals("joint_input", signal_type=signal_type)
+    cfg = ArticulationCfg(controllers={joint.name: ImplicitJointControllerCfg(velocity_limits=(lower, upper))})
     controller = build_controllers([joint], signals, cfg)[joint.name]
-    monkeypatch.setattr(Joint, "velocity", property(lambda _joint: 1.5))
+    monkeypatch.setattr(Joint, "velocity", property(lambda _joint: velocity))
 
-    controller.set_target(position=3.0)
+    if signal_type == AngleInput:
+        controller.set_target(position=3.0)
+        assert controller.compute() == pytest.approx(2.0 / affine_scale)
+    else:
+        controller.set_target(effort=3.0)
+        assert controller.compute() == -3.0
 
-    assert controller.compute() == 1.0
-    assert joint.constraints.main_motor.getEnable() is True
-    assert joint.constraints.main_motor.getSpeed() == -0.5
+    motor = joint.constraints.main_motor
+    assert motor.getEnable() is (limit is not None)
+    if limit is not None:
+        assert motor.getSpeed() == pytest.approx(-limit / affine_scale)
+        force_range = motor.getForceRange()
+        if -direction / affine_scale > 0.0:
+            assert force_range.lower() == 0.0
+            assert force_range.upper() == float("inf")
+        else:
+            assert force_range.lower() == -float("inf")
+            assert force_range.upper() == 0.0
 
 
 @pytest.mark.parametrize(
@@ -252,7 +288,7 @@ def test_velocity_controller_limits_output_and_preserves_target(
     joint.affine = Affine(scale=affine_scale, offset=1.0)
     joint.control_sign = -1.0
     signals = make_signals("joint_input", signal_type=AngularVelocity1DInput)
-    cfg = ArticulationCfg(controllers={joint.name: ImplicitJointControllerCfg(velocity_limit=1.0)})
+    cfg = ArticulationCfg(controllers={joint.name: ImplicitJointControllerCfg(velocity_limits=(-1.0, 1.0))})
     controller = build_controllers([joint], signals, cfg)[joint.name]
 
     controller.set_target(velocity=target)

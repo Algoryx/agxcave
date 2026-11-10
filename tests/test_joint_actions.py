@@ -51,7 +51,7 @@ def test_joint_velocity_action_converts_processed_command_to_native_velocity(
         monkeypatch.setattr(joint.affine, "scale", affine_scale)
         monkeypatch.setattr(joint.affine, "offset", 1.25)
         monkeypatch.setattr(joint, "control_sign", control_sign)
-        monkeypatch.setattr(controller.cfg, "velocity_limit", 0.8)
+        monkeypatch.setattr(controller.cfg, "velocity_limits", (-0.8, 0.8))
 
         action.process_actions(torch.tensor([raw], device=action.device))
         action.apply_actions()

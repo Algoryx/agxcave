@@ -20,23 +20,27 @@ class ImplicitJointControllerCfg(JointControllerBaseCfg):
     class_type: type = controller_pd.ImplicitJointController
     locked_at_zero_speed: bool = False
 
-    velocity_deadband: float = 0.0
-    """Nonnegative finite velocity threshold (rad/s or m/s).
+    velocity_deadband: tuple[float, float] = (0.0, 0.0)
+    """Finite (lower, upper) velocity interval containing zero (rad/s or m/s).
 
-    Commands with magnitude at or below this threshold become zero before
-    velocity limiting and coordinate conversion. Larger commands are unchanged.
+    Commands inside this inclusive interval become zero before velocity
+    limiting and coordinate conversion. Commands outside it are unchanged.
     """
 
-    effort_deadband: float = 0.0
-    """Nonnegative finite effort threshold (Nm or N).
+    effort_deadband: tuple[float, float] = (0.0, 0.0)
+    """Finite (lower, upper) effort interval containing zero (Nm or N).
 
-    Commands with magnitude at or below this threshold become zero. Larger
-    commands are unchanged.
+    Commands inside this inclusive interval become zero before coordinate
+    conversion. Commands outside it are unchanged.
     """
 
-    velocity_limit: float | None = None
-    """Positive float indicating the max allowed speed in the joints.
-    If None, no limit is applied."""
+    velocity_limits: tuple[float | None, float | None] = (None, None)
+    """Inclusive (lower, upper) joint velocity bounds (rad/s or m/s).
+
+    Specified bounds must be finite and contain zero: lower <= 0 <= upper.
+    None leaves the corresponding side unbounded. Limits apply before
+    coordinate conversion.
+    """
 
     velocity_limit_stiffness: float | None = None
     """Stiffness of constraint enforcing the velocity limit.
@@ -47,12 +51,25 @@ class ImplicitJointControllerCfg(JointControllerBaseCfg):
 
     def validate(self) -> None:
         super().validate()
-        if not math.isfinite(self.velocity_deadband) or self.velocity_deadband < 0.0:
-            raise ValueError("velocity_deadband must be finite and nonnegative")
-        if not math.isfinite(self.effort_deadband) or self.effort_deadband < 0.0:
-            raise ValueError("effort_deadband must be finite and nonnegative")
-        if self.velocity_limit is not None and self.velocity_limit <= 0.0:
-            raise ValueError("velocity_limit must be positive when specified")
+        if (
+            len(self.velocity_deadband) != 2
+            or not all(math.isfinite(value) for value in self.velocity_deadband)
+            or not self.velocity_deadband[0] <= 0.0 <= self.velocity_deadband[1]
+        ):
+            raise ValueError("velocity_deadband must be a finite (lower, upper) interval containing zero")
+        if (
+            len(self.effort_deadband) != 2
+            or not all(math.isfinite(value) for value in self.effort_deadband)
+            or not self.effort_deadband[0] <= 0.0 <= self.effort_deadband[1]
+        ):
+            raise ValueError("effort_deadband must be a finite (lower, upper) interval containing zero")
+        if len(self.velocity_limits) != 2:
+            raise ValueError("velocity_limits must be a (lower, upper) interval")
+        lower, upper = self.velocity_limits
+        if lower is not None and (not math.isfinite(lower) or lower > 0.0):
+            raise ValueError("velocity_limits lower bound must be finite and nonpositive when specified")
+        if upper is not None and (not math.isfinite(upper) or upper < 0.0):
+            raise ValueError("velocity_limits upper bound must be finite and nonnegative when specified")
         if self.velocity_limit_stiffness is not None and self.velocity_limit_stiffness <= 0.0:
             raise ValueError("velocity_limit_stiffness must be positive when specified")
 
