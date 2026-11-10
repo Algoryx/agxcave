@@ -3,7 +3,7 @@ import gymnasium as gym
 import argparse
 from agxcave.agxenvs.sim.simulation_context import ExitException
 from agxcave.agxenvs.realtime_wrapper import optional_realtime_wrapper
-from agxcave.agxrl.sb3.wrappers import EpisodeStatsWrapper, KeyBoardListenerWrapper
+from agxcave.agxrl.sb3.wrappers import KeyBoardListenerWrapper
 import agxcave.agxtasks  # noqa: F401 - register tasks
 from agxcave.agxenvs.utils.parse_cfg import parse_env_cfg
 from .argparse_helper import build_agx_args, realtime_from_args
@@ -21,8 +21,7 @@ def main(args_namespace: argparse.Namespace):
     if task is None:
         raise ValueError("You must provide task to run a random agent.")
     cfg = parse_env_cfg(task, device="cpu", headless=headless, render_interval=args_namespace.render_interval)
-    base_env = gym.make(task, cfg=cfg, agx_args=agx_args)
-    env = EpisodeStatsWrapper(base_env)
+    env = gym.make(task, cfg=cfg, agx_args=agx_args)
     if not headless:
         env = KeyBoardListenerWrapper(env)
     real_time = realtime_from_args(args_namespace)
