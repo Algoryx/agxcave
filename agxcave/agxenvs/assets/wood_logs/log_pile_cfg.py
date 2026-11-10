@@ -48,23 +48,32 @@ class LogPileCfg(RigidBodyCollectionCfg):
     def validate(self) -> None:
         if self.seed is not None and (not isinstance(self.seed, int) or isinstance(self.seed, bool) or self.seed < 0):
             raise ValueError("LogPileCfg.seed must be a non-negative integer or None.")
+        for name, value in (("sigma_pos", self.sigma_pos), ("sigma_rot", self.sigma_rot)):
+            if not np.isfinite(value) or value < 0:
+                raise ValueError(f"LogPileCfg.{name} must be finite and non-negative.")
         if self.rigid_bodies:
-            if self.wood_log_cfg is not None:
-                raise ValueError("LogPileCfg.rigid_bodies cannot be combined with wood_log_cfg.")
-            for log_cfg in self.rigid_bodies.values():
-                if not isinstance(log_cfg, WoodLogCfg):
-                    raise ValueError("LogPileCfg.rigid_bodies entries must be WoodLogCfg objects.")
-                if not isinstance(log_cfg.class_type, type) or not issubclass(log_cfg.class_type, Log):
-                    raise ValueError("LogPileCfg.rigid_bodies entries must construct Log objects.")
-                log_cfg.validate()
+            self._validate_explicit_logs()
         else:
-            if self.wood_log_cfg is None:
-                raise ValueError("LogPileCfg requires wood_log_cfg or non-empty rigid_bodies.")
-            self.wood_log_cfg.validate()
-            if self.wood_log_cfg.pose is not None:
-                raise ValueError("Use LogPileCfg.rigid_bodies to configure individual log poses.")
-            if not isinstance(self.num_logs, int) or self.num_logs < 1:
-                raise ValueError("LogPileCfg.num_logs must be a positive integer.")
+            self._validate_template_logs()
+
+    def _validate_explicit_logs(self) -> None:
+        if self.wood_log_cfg is not None:
+            raise ValueError("LogPileCfg.rigid_bodies cannot be combined with wood_log_cfg.")
+        for log_cfg in self.rigid_bodies.values():
+            if not isinstance(log_cfg, WoodLogCfg):
+                raise ValueError("LogPileCfg.rigid_bodies entries must be WoodLogCfg objects.")
+            if not isinstance(log_cfg.class_type, type) or not issubclass(log_cfg.class_type, Log):
+                raise ValueError("LogPileCfg.rigid_bodies entries must construct Log objects.")
+            log_cfg.validate()
+
+    def _validate_template_logs(self) -> None:
+        if self.wood_log_cfg is None:
+            raise ValueError("LogPileCfg requires wood_log_cfg or non-empty rigid_bodies.")
+        self.wood_log_cfg.validate()
+        if self.wood_log_cfg.pose is not None:
+            raise ValueError("Use LogPileCfg.rigid_bodies to configure individual log poses.")
+        if not isinstance(self.num_logs, int) or self.num_logs < 1:
+            raise ValueError("LogPileCfg.num_logs must be a positive integer.")
 
 
 LOG_LOG_CM_PARAMS = ContactMaterialParametersCfg(
