@@ -60,6 +60,10 @@ class RigidBody(AssetBase, ABC):
         body.setAngularVelocity(agx.Vec3(*self.cfg.init_state.ang_vel))
         apply_material(self._mat, body)
 
+        if not self.cfg.enable_collisions:
+            for geometry in body.getGeometries():
+                geometry.setEnableCollisions(False)
+
         self._body = body
 
     @abstractmethod
@@ -77,6 +81,8 @@ class RigidBody(AssetBase, ABC):
             body.setMotionControl(agx.RigidBody.DYNAMICS)
 
     def _create_visual(self) -> None:
+        if not self.cfg.visible:
+            return
         node = agxOSG.createVisual(self._body, root())
         r, g, b = self.cfg.color
 
@@ -171,7 +177,8 @@ class OpenPlxRigidBody(RigidBody):
             return bodies
 
         cfg = self.cfg
-        openplx_load = cfg.plx_cfg.class_type(cfg.plx_cfg)
+        load_cfg = cfg.plx_cfg if cfg.visible else cfg.plx_cfg.replace(visible=False)
+        openplx_load = load_cfg.class_type(load_cfg)
         result, assembly = openplx_load.load()
 
         # Make sure there is exactly one rigidbody in the model
@@ -199,7 +206,7 @@ class OpenPlxRigidBody(RigidBody):
         # The OpenPLX loader creates the file-defined visuals
 
         # But at least visualize cm-frame
-        if self.cfg.cm_frame_visual:
+        if self.cfg.visible and self.cfg.cm_frame_visual:
             agxOSG.createAxes(self._body, self._body.getCmFrame().getLocalMatrix(), root(), 1)
 
 

@@ -14,17 +14,18 @@ from typing import Any, get_args
 import gymnasium as gym
 from lerobot.datasets.lerobot_dataset import LeRobotDataset
 
-import agxcave.agxtasks  # noqa: F401 - register tasks
 from agxcave.agxrl.lerobot.collectors import ControlMode, LeRobotCollector
 from agxcave.agxrl.lerobot.dataset_utils import (
     WriteMode,
-    create_env,
     create_or_open_dataset,
     ensure_output_path,
     get_features_from_env,
     merge_into_output_dataset,
 )
+from agxcave.agxrl.lerobot.environment import create_env
 from agxcave.agxrl.lerobot.policy_control_utils import build_policy_action_fn
+from agxcave.agxenvs.realtime_wrapper import optional_realtime_wrapper
+from agxcave.cli.argparse_helper import add_realtime_arg
 
 logger = logging.getLogger(__name__)
 
@@ -74,6 +75,7 @@ def build_parser() -> argparse.ArgumentParser:
         help="Number of parallel environments to use. Human control supports only one environment.",
     )
     p.add_argument("--fps", type=int, default=60, help="Frame rate stored in the LeRobot dataset metadata.")
+    add_realtime_arg(p)
     p.add_argument(
         "--use-videos",
         action="store_true",
@@ -341,7 +343,12 @@ def make_env_and_dataset(
         on_exist=on_exist,
     )
 
-    return env, dataset, features
+    real_time = args.realtime if args.realtime is not None else (0.0 if headless else 1.0)
+    return (
+        optional_realtime_wrapper(env, real_time=bool(real_time), real_time_factor=real_time or 1.0),
+        dataset,
+        features,
+    )
 
 
 def main() -> None:

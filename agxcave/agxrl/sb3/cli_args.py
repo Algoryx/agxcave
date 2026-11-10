@@ -29,7 +29,7 @@ def add_sb3_args(parser: argparse.ArgumentParser):
     parser.add_argument("--num-envs", type=int, default=None, help="Number of environments to simulate.")
     parser.add_argument("--task", type=str, required=True, help="Name of the task.")
     parser.add_argument(
-        "--agent", type=str, default="sb3_cfg_entry_point", help="Name of the RL agent configuration entry point."
+        "--agent", type=str, default="sb3_ppo_cfg_entry_point", help="Name of the RL agent configuration entry point."
     )
     parser.add_argument("--seed", type=int, default=None, help="Seed used for the environment")
     parser.add_argument("--log-interval", type=int, default=100_000, help="Log data every n timesteps.")

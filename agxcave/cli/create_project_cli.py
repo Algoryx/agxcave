@@ -393,7 +393,7 @@ def _render_root_package_init(spec: ProjectSpec) -> str:
 def _render_registration_kwargs(spec: ProjectSpec) -> str:
     lines = [f'"env_cfg_entry_point": f"{{CONFIG_BASE}}.{spec.config_module}:{spec.config_class}",']
     if spec.training_algorithm == TRAINING_ALGORITHM_SB3_PPO:
-        lines.append('"sb3_cfg_entry_point": f"{CONFIG_BASE}:sb3_ppo_cfg.yaml",')
+        lines.append('"sb3_ppo_cfg_entry_point": f"{CONFIG_BASE}:sb3_ppo_cfg.yaml",')
     lines.append('"teleoperation_cfg_entry_point": "agxcave.agxtasks.excavator.teleoperation_cfg",')
     return "\n".join(f"        {line}" for line in lines)
 

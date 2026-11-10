@@ -22,7 +22,10 @@ class OpenPLXLoad:
         )
 
     def _load(self, options: agxOpenPLX.OptParams) -> tuple[agxOpenPLX.LoadResult, agxSDK.Assembly]:
-        result = application().loadOpenPlxFile(str(self.cfg.model_path), root(), options)
+        # A null root skips application-level visual attachment and the global
+        # debug-renderer fallback for models without authored visuals.
+        visual_root = root() if self.cfg.visible else None
+        result = application().loadOpenPlxFile(str(self.cfg.model_path), visual_root, options)
         assembly = result.assembly().get()
 
         model_name: str = assembly.getName()

@@ -1,10 +1,13 @@
 # Viktor Wiberg | viktor.wiberg@algoryx.com
 
+import math
+
 from agxcave.agxenvs.utils.configclass import ConfigBase, MISSING, configclass
 from agxcave.agxenvs import ManagerBasedEnvCfg
 from agxcave.agxenvs.sim import SimulationCfg
 from agxcave.agxenvs.scene import InteractiveSceneCfg
 from agxcave.agxenvs.common import ViewerCfg
+from agxcave.agxenvs.sensors import IdealIMUCfg
 from agxcave.agxenvs.scene.scene_decorator_cfg import SceneDecoratorCfg
 from agxcave.agxenvs.assets.KomatsuForwarder.forwarder_895_cfg import (
     FORWARDER_TIRE_TERRAIN_CFG,
@@ -40,6 +43,10 @@ class _BaseNavigationSceneCfg(InteractiveSceneCfg):
         observations_to_screen=True,
     )
     robot = KOMATSU_FORWARDER_CFG
+    imu = IdealIMUCfg(
+        attachment_frame_name=robot.plx_cfg.get_full_name("FrontFrame.front_frame_observer"),
+        euler_angle_adjustment=(0.0, 0.0, -math.pi / 2),
+    )
     terrain: TerrainBaseCfg = MISSING
     tire_terrain_cm = FORWARDER_TIRE_TERRAIN_CFG
 

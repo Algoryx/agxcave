@@ -2,6 +2,8 @@
 
 import argparse
 import multiprocessing as mp
+import os
+from hydra.utils import to_absolute_path
 from stable_baselines3 import PPO
 from stable_baselines3.common.callbacks import BaseCallback
 from stable_baselines3.common.vec_env import VecNormalize
@@ -10,7 +12,8 @@ from agxcave.agxenvs.utils.hydra_utils import hydra_task_config
 from agxcave.agxrl.sb3 import (
     get_task_and_clean_args,
     create_sb3_env,
-    setup_logging_directory,
+    setup_training_directory,
+    training_hydra_output,
     Sb3VecEnvWrapper,
     setup_wandb_logging,
     get_wandb_callback,
@@ -62,11 +65,16 @@ class SimpleCheckpointCallback(BaseCallback):
 _, original_argv = get_task_and_clean_args()
 args_cli = parser.parse_args(original_argv[1:])
 task_name: str = args_cli.task
+if args_cli.checkpoint:
+    args_cli.checkpoint = to_absolute_path(args_cli.checkpoint)
 
 
-@hydra_task_config(task_name, "sb3_cfg_entry_point")
+@training_hydra_output(task_name)
+@hydra_task_config(task_name, "sb3_ppo_cfg_entry_point")
 def main(env_cfg, agent_cfg):
     mp.set_start_method("spawn", force=True)
+    log_dir = setup_training_directory()
+    tensorboard_dir = os.path.join(log_dir, "tensorboard") if args_cli.logger == "tensorboard" else None
 
     # Set global seeds
     torch.manual_seed(agent_cfg["seed"])
@@ -90,8 +98,6 @@ def main(env_cfg, agent_cfg):
     env_fns = [create_sb3_env(i, args_cli.task, env_cfg, agent_cfg["seed"], True) for i in range(num_envs)]
     vec_env = Sb3VecEnvWrapper.create_vec_env(env_fns, agent_cfg, normalize_obs=args_cli.normalize)
 
-    log_dir = setup_logging_directory(agent_cfg["experiment_name"])
-
     wandb_run = None
     if args_cli.logger == "wandb":
         # Include full agent and environment configurations
@@ -113,12 +119,11 @@ def main(env_cfg, agent_cfg):
             config=wandb_config,
             run_name=f"ppo_{task_clean}_sb3",
             tags=["sb3", "ppo", task_clean],
+            log_dir=log_dir,
         )
 
     # Handle VecNormalize loading when resuming from checkpoint
     if args_cli.checkpoint and args_cli.normalize:
-        import os
-
         checkpoint_dir = os.path.dirname(args_cli.checkpoint)
 
         # Try to find VecNormalize file (multiple naming patterns)
@@ -149,7 +154,7 @@ def main(env_cfg, agent_cfg):
             print("Warning: No VecNormalize file found, using fresh normalization")
 
     if args_cli.checkpoint:
-        model = PPO.load(args_cli.checkpoint, env=vec_env, device=device)
+        model = PPO.load(args_cli.checkpoint, env=vec_env, device=device, tensorboard_log=tensorboard_dir)
         # Ensure the model uses the correctly loaded VecNormalize environment
         model.set_env(vec_env)
     else:
@@ -167,7 +172,7 @@ def main(env_cfg, agent_cfg):
             vf_coef=agent_cfg["vf_coef"],
             max_grad_norm=agent_cfg["max_grad_norm"],
             verbose=1,
-            tensorboard_log=log_dir if args_cli.logger == "tensorboard" else None,
+            tensorboard_log=tensorboard_dir,
             device=device,
         )
 

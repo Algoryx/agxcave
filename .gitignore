@@ -42,6 +42,7 @@ env.bak/
 .idea/
 
 # AGX simulation outputs/logs
+agxcave_outputs/
 outputs/
 runs/
 logs/

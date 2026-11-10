@@ -18,9 +18,6 @@ if TYPE_CHECKING:
 class UniformPositionCommand(CommandTerm):
     """Samples a random [x, y, z] target position each episode (or at fixed intervals).
 
-    Writes ``env.reach_target_pos`` so that existing reward/termination functions
-    (``ref_position_tracking_reward``, ``ref_position_reached``, etc.) work without change.
-
     When ``cfg.reached_threshold > 0``, a new target is immediately resampled each time
     the end-effector comes within that distance of the current target (Isaac Lab style).
     """
@@ -60,8 +57,6 @@ class UniformPositionCommand(CommandTerm):
         self._time_left = random.uniform(lo, hi)
 
     def _on_command_changed(self) -> None:
-        assert self._command is not None
-        self._env.reach_target_pos = self._command.detach().cpu().tolist()
         self._move_marker()
 
     def _update_metrics(self) -> None:
@@ -99,7 +94,7 @@ class UniformPositionCommand(CommandTerm):
             if self._marker_frame is None:
                 self._marker_frame = agx.ObserverFrame("reach_target_frame")
                 self._env.scene.sim.add(self._marker_frame)
-                root = getattr(self._env.scene, "root", None)
+                root = self._env.scene.root
                 if root is not None:
                     agxOSG.createVisual(self._marker_frame, root, 0.8)
 

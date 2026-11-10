@@ -23,6 +23,7 @@ class JointControllerBase(ABC):
         CommandMode.VELOCITY: lambda _joint: JointState(velocity=0.0),
         CommandMode.EFFORT: lambda _joint: JointState(effort=0.0),
     }
+    cfg: JointControllerBaseCfg
     _target: JointState
 
     def __init__(
@@ -32,7 +33,8 @@ class JointControllerBase(ABC):
         signal_alias: str,
         command_mode: CommandMode,
     ):
-        self._cfg = cfg
+        cfg.validate()
+        self.cfg = cfg
         self.joint = joint
         self.signal_alias = signal_alias
         self._command_mode = command_mode
@@ -42,10 +44,6 @@ class JointControllerBase(ABC):
     @property
     def target(self) -> JointState:
         return self._target
-
-    @property
-    def cfg(self) -> JointControllerBaseCfg:
-        return self._cfg
 
     @property
     def command_mode(self) -> CommandMode:

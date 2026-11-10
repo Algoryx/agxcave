@@ -1,24 +1,27 @@
 import argparse
 import warnings
+from enum import Enum
 from pathlib import Path
 from types import SimpleNamespace
-from typing import cast
+from typing import Any, cast
 
 import numpy as np
 import pytest
 import yaml
 from stable_baselines3.common.vec_env import DummyVecEnv
 
+from agxcave.agxenvs.common import ViewerCfg
+from agxcave.agxenvs.scene.materials.contact_material_cfg import ParamDirection
 from agxcave.agxenvs.sim import SimulationCfg
 from agxcave.agxenvs.ui.command_control_cfg import JoystickCommandControlCfg, KeyboardCommandControlCfg
 from agxcave.agxenvs.ui.teleoperation import ThumbstickAxis
 from agxcave.agxenvs.ui.teleoperation.joystick.triggers import Trigger
 from agxcave.agxenvs.utils.parse_cfg import _resolve_entry_point
-from agxcave.cli import train_cli
+from agxcave.cli import train_impl
 from agxcave.cli.hydra_cli_utils import build_hydra_argv
-from agxcave.cli.play import play_lerobot_cli, play_sb3_cli
+from agxcave.cli.play import play_lerobot_cli, play_sb3_impl
 from agxcave.cli.play.play_cli import configure_parser
-from agxcave.cli.play.play_sb3_cli import (
+from agxcave.cli.play.play_sb3_impl import (
     _apply_play_hydra_overrides,
     _build_vec_normalized_env,
     _load_play_agent_cfg,
@@ -42,6 +45,102 @@ def test_play_command_device_is_optional(arguments, command_device):
     assert args.command_device == command_device
 
 
+@pytest.mark.parametrize(
+    ("algorithm", "entry_point"), [("PPO", "sb3_ppo_cfg_entry_point"), ("SAC", "sb3_sac_cfg_entry_point")]
+)
+def test_play_uses_algorithm_specific_agent_config(monkeypatch, tmp_path, algorithm, entry_point):
+    model_path = tmp_path / "model.zip"
+    model_path.touch()
+    registered_entry_points = []
+
+    def register_task(_task, agent_entry_point):
+        registered_entry_points.append(agent_entry_point)
+        return lambda _function: lambda: None
+
+    monkeypatch.setattr(play_sb3_impl, "build_hydra_argv", lambda _args: [])
+    monkeypatch.setattr(play_sb3_impl, "hydra_task_config", register_task)
+
+    play_sb3_impl.run(argparse.Namespace(task="agxcave/Task-v0", model_path=str(model_path), algorithm=algorithm))
+
+    assert registered_entry_points == [entry_point]
+
+
+@pytest.mark.parametrize("command_device", ["keyboard", "joystick"])
+def test_missing_command_device_config_reports_task_and_device(monkeypatch, command_device):
+    monkeypatch.setattr(play_sb3_impl, "load_cfg_from_registry", lambda _task, _key: SimpleNamespace())
+
+    with pytest.raises(ValueError) as exc_info:
+        play_sb3_impl._select_command_cfg("agxcave/Task-v0", command_device)
+
+    assert str(exc_info.value) == f"Task 'agxcave/Task-v0' does not configure --command-device {command_device!r}."
+
+
+@pytest.mark.parametrize(
+    ("viewer_cfg", "expected_error"),
+    [
+        (None, "configured viewer"),
+        (ViewerCfg(camera_mode="free"), "orbit camera"),
+        (ViewerCfg(camera_mode="auto", origin_type="world"), "orbit camera"),
+        (ViewerCfg(camera_mode="orbit"), None),
+        (ViewerCfg(camera_mode="auto", origin_type="body", origin_name="robot"), None),
+    ],
+)
+def test_joystick_camera_configuration_is_checked_before_environment_creation(
+    monkeypatch, tmp_path, viewer_cfg, expected_error
+):
+    model_path = tmp_path / "final_model.zip"
+    model_path.touch()
+    command_cfg = JoystickCommandControlCfg(
+        command_term_name="base_velocity",
+        command_mappings={},
+        camera_control=JoystickCommandControlCfg.CameraControlCfg(),
+    )
+    monkeypatch.setattr(play_sb3_impl, "_resolve_model_path", lambda _path: str(model_path))
+    monkeypatch.setattr(play_sb3_impl, "_load_play_env_cfg", lambda _path, cfg, _task: cfg)
+    monkeypatch.setattr(play_sb3_impl, "_load_play_agent_cfg", lambda *_args: {"normalize_obs": False})
+    monkeypatch.setattr(
+        play_sb3_impl,
+        "load_cfg_from_registry",
+        lambda _task, _key: SimpleNamespace(joystick_command_control=command_cfg),
+    )
+    monkeypatch.setattr(play_sb3_impl, "build_agx_args", lambda *_args, **_kwargs: [])
+
+    class EnvironmentCreationReached(Exception):
+        pass
+
+    created = []
+
+    def make_environment(*_args, **_kwargs):
+        created.append(True)
+        raise EnvironmentCreationReached
+
+    monkeypatch.setattr(play_sb3_impl.gym, "make", make_environment)
+    env_cfg = SimpleNamespace(
+        sim=SimulationCfg(headless=False),
+        scene=SimpleNamespace(viewer=viewer_cfg, scene_decorator=SimpleNamespace(font_size=0.0)),
+    )
+    args_cli = SimpleNamespace(
+        task="agxcave/Task-v0",
+        command_device="joystick",
+        model_path=str(model_path),
+        headless=False,
+        render_interval=None,
+        video=False,
+        hydra_overrides=[],
+        agx_args=[],
+        rcs=False,
+    )
+
+    if expected_error is None:
+        with pytest.raises(EnvironmentCreationReached):
+            play_sb3_impl._run_play(env_cfg, {"normalize_obs": False}, args_cli)
+        assert created == [True]
+    else:
+        with pytest.raises(RuntimeError, match=expected_error):
+            play_sb3_impl._run_play(env_cfg, {"normalize_obs": False}, args_cli)
+        assert created == []
+
+
 def test_joystick_play_reports_only_completed_episodes_after_early_exit(monkeypatch, tmp_path, capsys):
     """A user closing interactive play must not count a partial episode as completed."""
     model_path = tmp_path / "final_model.zip"
@@ -55,7 +154,7 @@ def test_joystick_play_reports_only_completed_episodes_after_early_exit(monkeypa
             return object()
 
         def step(self, _action):
-            raise play_sb3_cli.ExitException("closed by joystick")
+            raise play_sb3_impl.ExitException("closed by joystick")
 
         def close(self):
             self.closed = True
@@ -66,26 +165,26 @@ def test_joystick_play_reports_only_completed_episodes_after_early_exit(monkeypa
     joystick_command_wrappers = []
     joystick_play_wrappers = []
 
-    monkeypatch.setattr(play_sb3_cli, "build_agx_args", lambda *_args, **_kwargs: [])
-    monkeypatch.setattr(play_sb3_cli, "_resolve_model_path", lambda _path: str(model_path))
-    monkeypatch.setattr(play_sb3_cli, "_load_play_env_cfg", lambda _path, cfg, _task: cfg)
-    monkeypatch.setattr(play_sb3_cli, "_load_play_agent_cfg", lambda *_args: {"normalize_obs": False})
-    monkeypatch.setattr(play_sb3_cli, "_load_command_device_cfg", lambda _task: command_device_cfg)
-    monkeypatch.setattr(play_sb3_cli.gym, "make", lambda *_args, **_kwargs: object())
+    monkeypatch.setattr(play_sb3_impl, "build_agx_args", lambda *_args, **_kwargs: [])
+    monkeypatch.setattr(play_sb3_impl, "_resolve_model_path", lambda _path: str(model_path))
+    monkeypatch.setattr(play_sb3_impl, "_load_play_env_cfg", lambda _path, cfg, _task: cfg)
+    monkeypatch.setattr(play_sb3_impl, "_load_play_agent_cfg", lambda *_args: {"normalize_obs": False})
+    monkeypatch.setattr(play_sb3_impl, "load_cfg_from_registry", lambda _task, _key: command_device_cfg)
+    monkeypatch.setattr(play_sb3_impl.gym, "make", lambda *_args, **_kwargs: object())
     monkeypatch.setattr(
-        play_sb3_cli,
+        play_sb3_impl,
         "JoystickCommandControlWrapper",
         lambda wrapped, cfg: joystick_command_wrappers.append(cfg) or wrapped,
     )
-    monkeypatch.setattr(play_sb3_cli, "EpisodeStatsWrapper", lambda wrapped: wrapped)
-    monkeypatch.setattr(play_sb3_cli, "KeyBoardListenerWrapper", lambda wrapped: wrapped)
+    monkeypatch.setattr(play_sb3_impl, "EpisodeStatsWrapper", lambda wrapped: wrapped)
+    monkeypatch.setattr(play_sb3_impl, "KeyBoardListenerWrapper", lambda wrapped: wrapped)
     monkeypatch.setattr(
-        play_sb3_cli, "JoystickPlayControlWrapper", lambda wrapped, cfg: joystick_play_wrappers.append(cfg) or wrapped
+        play_sb3_impl, "JoystickPlayControlWrapper", lambda wrapped, cfg: joystick_play_wrappers.append(cfg) or wrapped
     )
-    monkeypatch.setattr(play_sb3_cli, "optional_realtime_wrapper", lambda wrapped, **_kwargs: wrapped)
-    monkeypatch.setattr(play_sb3_cli, "realtime_from_args", lambda _args: False)
-    monkeypatch.setattr(play_sb3_cli, "DummyVecEnv", lambda _env_fns: env)
-    monkeypatch.setattr(play_sb3_cli.PPO, "load", lambda _path, **_kwargs: _FinishedPolicy())
+    monkeypatch.setattr(play_sb3_impl, "optional_realtime_wrapper", lambda wrapped, **_kwargs: wrapped)
+    monkeypatch.setattr(play_sb3_impl, "realtime_from_args", lambda _args: False)
+    monkeypatch.setattr(play_sb3_impl, "DummyVecEnv", lambda _env_fns: env)
+    monkeypatch.setattr(play_sb3_impl.PPO, "load", lambda _path, **_kwargs: _FinishedPolicy())
 
     env_cfg = SimpleNamespace(
         sim=SimulationCfg(headless=False),
@@ -104,9 +203,10 @@ def test_joystick_play_reports_only_completed_episodes_after_early_exit(monkeypa
         hydra_overrides=[],
         headless=False,
         render_interval=None,
+        realtime_factor=1.0,
     )
 
-    play_sb3_cli._run_play(env_cfg, {"normalize_obs": False}, args_cli)
+    play_sb3_impl._run_play(env_cfg, {"normalize_obs": False}, args_cli)
 
     output = capsys.readouterr().out
     assert joystick_command_wrappers == [command_cfg]
@@ -218,6 +318,8 @@ def test_lerobot_play_rejects_checkpoint_option():
 
 
 def test_lerobot_play_uses_a_direct_checkpoint_without_hydra(monkeypatch):
+    from agxcave.cli.play import play_lerobot_impl as lerobot_playback
+
     args = configure_parser(argparse.ArgumentParser()).parse_args(
         ["lerobot", "agxcave/Task-v0", "model/pretrained_model"]
     )
@@ -226,11 +328,64 @@ def test_lerobot_play_uses_a_direct_checkpoint_without_hydra(monkeypatch):
     def fake_run_play(play_args):
         captured["args"] = play_args
 
-    monkeypatch.setattr(play_lerobot_cli, "_run_play", fake_run_play)
+    monkeypatch.setattr(lerobot_playback, "run_play", fake_run_play)
 
     play_lerobot_cli.run(args)
 
+    assert captured["args"] is args
     assert captured["args"].path == Path("model/pretrained_model")
+
+
+def test_lerobot_play_loads_policy_dependencies_when_selected(monkeypatch, tmp_path):
+    from agxcave.cli.play import play_lerobot_impl as lerobot_playback
+
+    pretrained_path = tmp_path / "pretrained_model"
+    _create_pretrained_model(pretrained_path)
+    (pretrained_path / "config.json").write_text('{"type": "act"}', encoding="utf-8")
+    args = configure_parser(argparse.ArgumentParser()).parse_args(
+        ["lerobot", "agxcave/Task-v0", str(pretrained_path), "--device", "cpu", "--num-episodes", "1"]
+    )
+    args.agx_args = []  # The outer CLI supplies passthrough arguments after parsing.
+    calls = []
+    policy = SimpleNamespace(
+        config=SimpleNamespace(input_features={}, output_features={}),
+        reset=lambda: calls.append("policy reset"),
+    )
+
+    def get_policy_class(policy_type):
+        calls.append(("policy type", policy_type))
+
+        def from_pretrained(path, *, cli_overrides):
+            calls.append(("checkpoint", path, cli_overrides))
+            return policy
+
+        return SimpleNamespace(from_pretrained=from_pretrained)
+
+    def make_pre_post_processors(config, **kwargs):
+        calls.append(("processors", config, kwargs["pretrained_path"]))
+        return (lambda frame: frame), (lambda action: action)
+
+    robot = SimpleNamespace(
+        connect=lambda: calls.append("connect"),
+        disconnect=lambda: calls.append("disconnect"),
+        viewer_has_closed=lambda: True,
+        last_terminated=False,
+        last_truncated=False,
+    )
+    monkeypatch.setattr(lerobot_playback, "get_policy_class", get_policy_class)
+    monkeypatch.setattr(lerobot_playback, "make_pre_post_processors", make_pre_post_processors)
+    monkeypatch.setattr(lerobot_playback, "_CheckpointPlaybackEnvironment", lambda **kwargs: robot)
+
+    play_lerobot_cli.run(args)
+
+    assert calls == [
+        ("policy type", "act"),
+        ("checkpoint", pretrained_path, ["--device=cpu"]),
+        ("processors", policy.config, str(pretrained_path)),
+        "connect",
+        "policy reset",
+        "disconnect",
+    ]
 
 
 def _create_pretrained_model(path):
@@ -240,34 +395,44 @@ def _create_pretrained_model(path):
 
 
 def test_lerobot_play_resolves_a_model_directory(tmp_path):
+    from agxcave.cli.play import play_lerobot_impl as lerobot_playback
+
     pretrained_path = tmp_path / "pretrained_model"
     _create_pretrained_model(pretrained_path)
 
-    assert play_lerobot_cli._resolve_playback_pretrained_path(pretrained_path) == pretrained_path
+    assert lerobot_playback._resolve_playback_pretrained_path(pretrained_path) == pretrained_path
 
 
 def test_lerobot_play_requires_a_pretrained_model_directory(tmp_path):
+    from agxcave.cli.play import play_lerobot_impl as lerobot_playback
+
     with pytest.raises(FileNotFoundError, match="Expected a LeRobot pretrained_model directory"):
-        play_lerobot_cli._resolve_playback_pretrained_path(tmp_path / "unknown")
+        lerobot_playback._resolve_playback_pretrained_path(tmp_path / "unknown")
 
 
 def test_lerobot_play_rejects_checkpoint_features_missing_from_task_environment():
+    from agxcave.cli.play import play_lerobot_impl as lerobot_playback
+
     with pytest.raises(ValueError, match="does not provide checkpoint feature"):
-        play_lerobot_cli._validate_checkpoint_features(
+        lerobot_playback._validate_checkpoint_features(
             {"observation.state": SimpleNamespace(shape=(2,))},
             {},
         )
 
 
 def test_lerobot_play_rejects_incompatible_checkpoint_feature_shapes():
+    from agxcave.cli.play import play_lerobot_impl as lerobot_playback
+
     with pytest.raises(ValueError, match="incompatible"):
-        play_lerobot_cli._validate_checkpoint_features(
+        lerobot_playback._validate_checkpoint_features(
             {"observation.state": SimpleNamespace(shape=(2,))},
             {"observation.state": {"shape": (3,)}},
         )
 
 
 def test_checkpoint_playback_environment_uses_task_feature_schema(monkeypatch):
+    from agxcave.cli.play import play_lerobot_impl as lerobot_playback
+
     class FakeApplication:
         def __init__(self):
             self.closed = False
@@ -303,13 +468,14 @@ def test_checkpoint_playback_environment_uses_task_feature_schema(monkeypatch):
         create_env_calls.append((args, kwargs))
         return environment
 
-    monkeypatch.setattr(play_lerobot_cli, "create_env", fake_create_env)
-    monkeypatch.setattr(play_lerobot_cli, "get_features_from_env", lambda env: features)
+    monkeypatch.setattr(lerobot_playback, "create_env", fake_create_env)
+    monkeypatch.setattr(lerobot_playback, "get_features_from_env", lambda env: features)
+    monkeypatch.setattr(lerobot_playback, "prepare_obs_for_lerobot", lambda obs, schema: {"joint_0": obs["state"]})
     policy_features = {
         "observation.state": SimpleNamespace(shape=(2,)),
         "action": SimpleNamespace(shape=(2,)),
     }
-    playback_environment = play_lerobot_cli._CheckpointPlaybackEnvironment(
+    playback_environment = lerobot_playback._CheckpointPlaybackEnvironment(
         task="agxcave/Task-v0",
         policy_features=policy_features,
         input_features=["observation.state"],
@@ -324,12 +490,14 @@ def test_checkpoint_playback_environment_uses_task_feature_schema(monkeypatch):
     )
 
     playback_environment.connect()
+    assert playback_environment.get_observation() == {"joint_0": "initial"}
     assert not playback_environment.viewer_has_closed()
 
     environment.app.closed = True
     assert playback_environment.viewer_has_closed()
 
     playback_environment.send_action(np.array([[0.25, -0.5]], dtype=np.float32))
+    assert playback_environment.get_observation() == {"joint_0": "next"}
     playback_environment.disconnect()
 
     assert playback_environment.features == features
@@ -350,7 +518,9 @@ def test_checkpoint_playback_environment_uses_task_feature_schema(monkeypatch):
 
 
 def test_lerobot_action_conversion_flattens_torch_actions():
-    action = play_lerobot_cli._policy_action_to_array(play_lerobot_cli.torch.tensor([[1.0, 2.0]]))
+    from agxcave.cli.play import play_lerobot_impl as lerobot_playback
+
+    action = lerobot_playback._policy_action_to_array(lerobot_playback.torch.tensor([[1.0, 2.0]]))
 
     assert action.tolist() == [1.0, 2.0]
 
@@ -442,7 +612,7 @@ def test_play_warns_when_vec_normalize_and_agent_config_differ(monkeypatch):
     agent_cfg = {"normalize_obs": True, "normalize_rewards": False}
 
     monkeypatch.setattr(
-        "agxcave.cli.play.play_sb3_cli.VecNormalize.load",
+        "agxcave.cli.play.play_sb3_impl.VecNormalize.load",
         lambda _path, _env: vec_normalize,
     )
 
@@ -462,7 +632,7 @@ def test_play_does_not_warn_when_vec_normalize_matches_agent_config(monkeypatch)
     agent_cfg = {"normalize_obs": True, "normalize_rewards": False}
 
     monkeypatch.setattr(
-        "agxcave.cli.play.play_sb3_cli.VecNormalize.load",
+        "agxcave.cli.play.play_sb3_impl.VecNormalize.load",
         lambda _path, _env: vec_normalize,
     )
 
@@ -548,6 +718,60 @@ def test_play_loads_environment_config_saved_with_model(tmp_path, capsys):
     assert f"Using environment config: {tmp_path / 'env.yaml'}" in capsys.readouterr().out
 
 
+class _PlaybackMode(Enum):
+    STOPPED = "stopped"
+    RUNNING = "running"
+
+
+class _EnumRestorableEnvCfg:
+    def __init__(self):
+        self.scene = SimpleNamespace(
+            contact_material=SimpleNamespace(
+                parameters=SimpleNamespace(
+                    friction_coefficient=(0.4, ParamDirection.PRIMARY_DIRECTION),
+                    surface_viscosity=(
+                        (1e-6, ParamDirection.PRIMARY_DIRECTION),
+                        (6e-6, ParamDirection.SECONDARY_DIRECTION),
+                    ),
+                    playback_mode=_PlaybackMode.STOPPED,
+                )
+            )
+        )
+        self.parameters: dict[str, Any] | None = None
+
+    def from_dict(self, data: dict[str, Any]) -> None:
+        self.parameters = data["scene"]["contact_material"]["parameters"]
+
+
+def test_play_rehydrates_all_enum_types_in_saved_environment_config(tmp_path):
+    model_path = tmp_path / "final_model.zip"
+    saved_env_cfg = {
+        "scene": {
+            "contact_material": {
+                "parameters": {
+                    "friction_coefficient": [
+                        0.4,
+                        {"_value_": 2, "_name_": "BOTH_PRIMARY_AND_SECONDARY", "_sort_order_": 2},
+                    ],
+                    "surface_viscosity": [[1e-6, "PRIMARY_DIRECTION"], [6e-6, "SECONDARY_DIRECTION"]],
+                    "playback_mode": "RUNNING",
+                }
+            }
+        }
+    }
+    with open(tmp_path / "env.yaml", "w", encoding="utf-8") as handle:
+        yaml.safe_dump(saved_env_cfg, handle)
+    env_cfg = _EnumRestorableEnvCfg()
+
+    _load_play_env_cfg(str(model_path), env_cfg, "agxcave/Task-v0")
+
+    assert env_cfg.parameters is not None
+    assert env_cfg.parameters["friction_coefficient"][1] is ParamDirection.BOTH_PRIMARY_AND_SECONDARY
+    assert env_cfg.parameters["surface_viscosity"][0][1] is ParamDirection.PRIMARY_DIRECTION
+    assert env_cfg.parameters["surface_viscosity"][1][1] is ParamDirection.SECONDARY_DIRECTION
+    assert env_cfg.parameters["playback_mode"] is _PlaybackMode.RUNNING
+
+
 def test_play_restores_path_values_in_saved_environment_config(tmp_path):
     model_path = tmp_path / "final_model.zip"
     saved_model_path = tmp_path / "PandaWithTool.openplx"
@@ -577,7 +801,7 @@ def test_play_resolves_packaged_asset_paths_in_saved_environment_config(tmp_path
     _load_play_env_cfg(str(model_path), env_cfg, "agxcave/Task-v0")
 
     expected_path = (
-        Path(play_sb3_cli.__file__).resolve().parents[2] / "agxenvs/assets/Franka/Panda/Variants/PandaWithTool.openplx"
+        Path(play_sb3_impl.__file__).resolve().parents[2] / "agxenvs/assets/Franka/Panda/Variants/PandaWithTool.openplx"
     )
     assert env_cfg.loaded_model_path == expected_path
     assert isinstance(env_cfg.loaded_model_path, Path)
@@ -648,29 +872,29 @@ def test_play_loads_vec_normalize_only_when_configured(monkeypatch, tmp_path, no
     env = _FinishedPlayEnv()
     loaded_vec_normalize_paths = []
 
-    monkeypatch.setattr(play_sb3_cli, "build_agx_args", lambda *_args, **_kwargs: [])
-    monkeypatch.setattr(play_sb3_cli, "_resolve_model_path", lambda _path: str(model_path))
-    monkeypatch.setattr(play_sb3_cli, "_load_play_agent_cfg", lambda *_args: {"normalize_obs": normalize_obs})
-    monkeypatch.setattr(play_sb3_cli.gym, "make", lambda *_args, **_kwargs: object())
-    monkeypatch.setattr(play_sb3_cli, "EpisodeStatsWrapper", lambda wrapped_env: wrapped_env)
-    monkeypatch.setattr(play_sb3_cli, "KeyBoardListenerWrapper", lambda wrapped_env: wrapped_env)
-    monkeypatch.setattr(play_sb3_cli, "optional_realtime_wrapper", lambda wrapped_env, **_kwargs: wrapped_env)
-    monkeypatch.setattr(play_sb3_cli, "realtime_from_args", lambda _args: False)
-    monkeypatch.setattr(play_sb3_cli, "DummyVecEnv", lambda _env_fns: env)
-    monkeypatch.setattr(play_sb3_cli.PPO, "load", lambda _path, **_kwargs: _FinishedPolicy())
+    monkeypatch.setattr(play_sb3_impl, "build_agx_args", lambda *_args, **_kwargs: [])
+    monkeypatch.setattr(play_sb3_impl, "_resolve_model_path", lambda _path: str(model_path))
+    monkeypatch.setattr(play_sb3_impl, "_load_play_agent_cfg", lambda *_args: {"normalize_obs": normalize_obs})
+    monkeypatch.setattr(play_sb3_impl.gym, "make", lambda *_args, **_kwargs: object())
+    monkeypatch.setattr(play_sb3_impl, "EpisodeStatsWrapper", lambda wrapped_env: wrapped_env)
+    monkeypatch.setattr(play_sb3_impl, "KeyBoardListenerWrapper", lambda wrapped_env: wrapped_env)
+    monkeypatch.setattr(play_sb3_impl, "optional_realtime_wrapper", lambda wrapped_env, **_kwargs: wrapped_env)
+    monkeypatch.setattr(play_sb3_impl, "realtime_from_args", lambda _args: False)
+    monkeypatch.setattr(play_sb3_impl, "DummyVecEnv", lambda _env_fns: env)
+    monkeypatch.setattr(play_sb3_impl.PPO, "load", lambda _path, **_kwargs: _FinishedPolicy())
 
     def build_vec_normalized_env(wrapped_env, path, _agent_cfg):
         assert wrapped_env is env
         loaded_vec_normalize_paths.append(path)
         return env
 
-    monkeypatch.setattr(play_sb3_cli, "_build_vec_normalized_env", build_vec_normalized_env)
+    monkeypatch.setattr(play_sb3_impl, "_build_vec_normalized_env", build_vec_normalized_env)
     if normalize_obs:
         expected_path = str(tmp_path / "vec_normalize.pkl")
-        monkeypatch.setattr(play_sb3_cli, "_required_vec_normalize_path", lambda _path: expected_path)
+        monkeypatch.setattr(play_sb3_impl, "_required_vec_normalize_path", lambda _path: expected_path)
     else:
         monkeypatch.setattr(
-            play_sb3_cli,
+            play_sb3_impl,
             "_required_vec_normalize_path",
             lambda _path: pytest.fail("VecNormalize must not load when normalize_obs is false."),
         )
@@ -689,9 +913,10 @@ def test_play_loads_vec_normalize_only_when_configured(monkeypatch, tmp_path, no
         hydra_overrides=[],
         headless=False,
         render_interval=None,
+        realtime_factor=1.0,
     )
 
-    play_sb3_cli._run_play(env_cfg, {"normalize_obs": normalize_obs}, args_cli)
+    play_sb3_impl._run_play(env_cfg, {"normalize_obs": normalize_obs}, args_cli)
 
     assert loaded_vec_normalize_paths == ([str(tmp_path / "vec_normalize.pkl")] if normalize_obs else [])
     assert env.closed
@@ -714,7 +939,7 @@ def test_play_loads_vec_normalize_only_when_configured(monkeypatch, tmp_path, no
         (0, ["--headless", "--video"], 1, False),
         (0, ["--headless", "--video", "--render-interval", "3"], 3, False),
         (0, ["--video"], 1, True),
-        (4, ["--command-device", "keyboard"], 1, True),
+        (4, ["--command-device", "keyboard"], 4, True),
         (4, ["--command-device", "keyboard", "--render-interval", "3"], 3, True),
     ],
 )
@@ -734,9 +959,9 @@ def test_play_passes_saved_environment_config_to_gym_before_playback_overrides(
     keyboard_calls = []
     realtime_calls = []
     video_stops = []
-    monkeypatch.setattr(play_sb3_cli, "build_agx_args", lambda *_args, **_kwargs: [])
-    monkeypatch.setattr(play_sb3_cli, "_resolve_model_path", lambda _path: str(model_path))
-    monkeypatch.setattr(play_sb3_cli, "_load_play_agent_cfg", lambda *_args: {"normalize_obs": False})
+    monkeypatch.setattr(play_sb3_impl, "build_agx_args", lambda *_args, **_kwargs: [])
+    monkeypatch.setattr(play_sb3_impl, "_resolve_model_path", lambda _path: str(model_path))
+    monkeypatch.setattr(play_sb3_impl, "_load_play_agent_cfg", lambda *_args: {"normalize_obs": False})
 
     def stop_video():
         assert not env.closed
@@ -754,18 +979,18 @@ def test_play_passes_saved_environment_config_to_gym_before_playback_overrides(
         gym_make_calls.append(cfg)
         return SimpleNamespace(get_wrapper_attr=lambda _name: app)
 
-    monkeypatch.setattr(play_sb3_cli.gym, "make", make_env)
-    monkeypatch.setattr(play_sb3_cli, "EpisodeStatsWrapper", lambda wrapped_env: wrapped_env)
+    monkeypatch.setattr(play_sb3_impl.gym, "make", make_env)
+    monkeypatch.setattr(play_sb3_impl, "EpisodeStatsWrapper", lambda wrapped_env: wrapped_env)
     monkeypatch.setattr(
-        play_sb3_cli, "KeyBoardListenerWrapper", lambda wrapped_env: keyboard_calls.append(True) or wrapped_env
+        play_sb3_impl, "KeyBoardListenerWrapper", lambda wrapped_env: keyboard_calls.append(True) or wrapped_env
     )
     monkeypatch.setattr(
-        play_sb3_cli,
+        play_sb3_impl,
         "optional_realtime_wrapper",
-        lambda wrapped_env, *, real_time: realtime_calls.append(real_time) or wrapped_env,
+        lambda wrapped_env, *, real_time, real_time_factor: realtime_calls.append(real_time) or wrapped_env,
     )
-    monkeypatch.setattr(play_sb3_cli, "DummyVecEnv", lambda _env_fns: env)
-    monkeypatch.setattr(play_sb3_cli.PPO, "load", lambda _path, **_kwargs: _FinishedPolicy())
+    monkeypatch.setattr(play_sb3_impl, "DummyVecEnv", lambda _env_fns: env)
+    monkeypatch.setattr(play_sb3_impl.PPO, "load", lambda _path, **_kwargs: _FinishedPolicy())
 
     args_cli = configure_parser(argparse.ArgumentParser()).parse_args(
         ["sb3", "agxcave/Task-v0", str(model_path), "--num-episodes", "1", *options]
@@ -774,10 +999,10 @@ def test_play_passes_saved_environment_config_to_gym_before_playback_overrides(
     env_cfg = _RestorableEnvCfg()
     command_cfg = KeyboardCommandControlCfg(command_term_name="base_velocity", command_mappings={}, reset_key="r")
     command_device_cfg = SimpleNamespace(keyboard_command_control=command_cfg, setup_viewer=lambda _env: None)
-    monkeypatch.setattr(play_sb3_cli, "_load_command_device_cfg", lambda _task: command_device_cfg)
-    monkeypatch.setattr(play_sb3_cli, "KeyboardCommandControlWrapper", lambda wrapped_env, _cfg: wrapped_env)
+    monkeypatch.setattr(play_sb3_impl, "load_cfg_from_registry", lambda _task, _key: command_device_cfg)
+    monkeypatch.setattr(play_sb3_impl, "KeyboardCommandControlWrapper", lambda wrapped_env, _cfg: wrapped_env)
 
-    play_sb3_cli._run_play(env_cfg, {"normalize_obs": False}, args_cli)
+    play_sb3_impl._run_play(env_cfg, {"normalize_obs": False}, args_cli)
 
     assert gym_make_calls == [env_cfg]
     assert env_cfg.marker == "saved"
@@ -804,18 +1029,18 @@ def test_play_rejects_incompatible_rendering_options_before_creating_environment
     model_path.touch()
     args = configure_parser(argparse.ArgumentParser()).parse_args(["sb3", "agxcave/Task-v0", str(model_path), *options])
     monkeypatch.setattr(
-        play_sb3_cli.gym, "make", lambda *_args, **_kwargs: pytest.fail("Environment must not be created")
+        play_sb3_impl.gym, "make", lambda *_args, **_kwargs: pytest.fail("Environment must not be created")
     )
 
     with pytest.raises(ValueError, match=message):
-        play_sb3_cli._run_play(_RestorableEnvCfg(), {"normalize_obs": False}, args)
+        play_sb3_impl._run_play(_RestorableEnvCfg(), {"normalize_obs": False}, args)
 
 
 def test_training_saves_agent_and_environment_configs(tmp_path):
     env_cfg = SimpleNamespace(to_dict=lambda: {"sim": {"headless": True}})
     agent_cfg = {"normalize_obs": False, "seed": 7}
 
-    train_cli._save_resolved_configs(str(tmp_path), env_cfg, agent_cfg)
+    train_impl._save_resolved_configs(str(tmp_path), env_cfg, agent_cfg)
 
     with open(tmp_path / "agent.yaml", encoding="utf-8") as handle:
         assert yaml.safe_load(handle) == agent_cfg
@@ -825,11 +1050,11 @@ def test_training_saves_agent_and_environment_configs(tmp_path):
 
 def test_training_saves_packaged_asset_paths_portably(tmp_path):
     asset_path = (
-        Path(train_cli.__file__).resolve().parents[1] / "agxenvs/assets/Franka/Panda/Variants/PandaWithTool.openplx"
+        Path(train_impl.__file__).resolve().parents[1] / "agxenvs/assets/Franka/Panda/Variants/PandaWithTool.openplx"
     )
     env_cfg = SimpleNamespace(to_dict=lambda: {"scene": {"model_path": asset_path}})
 
-    train_cli._save_resolved_configs(str(tmp_path), env_cfg, {})
+    train_impl._save_resolved_configs(str(tmp_path), env_cfg, {})
 
     with open(tmp_path / "env.yaml", encoding="utf-8") as handle:
         env_yaml = yaml.safe_load(handle)

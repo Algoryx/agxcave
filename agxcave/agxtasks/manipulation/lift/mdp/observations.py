@@ -1,9 +1,7 @@
-from typing import cast
 import agx
 import torch
 
 from agxcave.agxenvs import ManagerBasedEnv
-from agxcave.agxenvs.assets import Articulation, RigidBody
 from agxcave.agxenvs.managers.scene_entity_cfg import SceneEntityCfg
 
 
@@ -13,8 +11,8 @@ def object_position_in_robot_root_frame(
     object_cfg: SceneEntityCfg = SceneEntityCfg(name="cube"),
 ) -> torch.Tensor:
     """The position of the cube relative to the robot's base frame."""
-    robot = cast(Articulation, env.scene.assets[robot_cfg.name])
-    cube = cast(RigidBody, env.scene.assets[object_cfg.name])
+    robot = env.scene.articulations[robot_cfg.name]
+    cube = env.scene.rigid_bodies[object_cfg.name]
 
     cube_pos_w = cube.body.getPosition()
     base_body = robot.ref_body
@@ -33,8 +31,8 @@ def object_rotation_in_robot_root_frame(
     object_cfg: SceneEntityCfg = SceneEntityCfg(name="cube"),
 ) -> torch.Tensor:
     """The rotation of the cube relative to the robot's base frame."""
-    robot = cast(Articulation, env.scene.assets[robot_cfg.name])
-    cube = cast(RigidBody, env.scene.assets[object_cfg.name])
+    robot = env.scene.articulations[robot_cfg.name]
+    cube = env.scene.rigid_bodies[object_cfg.name]
 
     base_body = robot.ref_body
     cube_rot_w = cube.body.getRotation()
@@ -55,7 +53,7 @@ def goal_position_in_robot_root_frame(
     command_name: str = "object_goal",
 ) -> torch.Tensor:
     """The position of the current goal relative to the robot's base frame."""
-    robot = cast(Articulation, env.scene.assets[robot_cfg.name])
+    robot = env.scene.articulations[robot_cfg.name]
 
     command = env.command_manager.get_command(command_name).float()
     goal_agx = agx.Vec3(*command.tolist())

@@ -15,7 +15,8 @@ import gymnasium as gym
 from agxcave.agxenvs.sim.simulation_context import ExitException
 
 import agx
-from agxPythonModules.utils.environment import simulation, application
+import agxOSG
+from agxPythonModules.utils.environment import application
 from agxPythonModules.utils.callbacks import KeyboardCallback as kc
 from agxcave.agxenvs.ui.command_control_cfg import KeyboardCommandControlCfg, JoystickCommandControlCfg
 from agxcave.agxenvs.scene.scene_decorator import StepContext
@@ -149,7 +150,7 @@ class CommandControlWrapper(gym.Wrapper):
         except AttributeError:
             return
 
-        scene_decorator = getattr(scene, "scene_decorator", None)
+        scene_decorator = scene.scene_decorator
         if scene_decorator is None or getattr(scene_decorator, "_command_control_hooked", False):
             return
 
@@ -385,6 +386,58 @@ class JoystickCommandControlWrapper(CommandControlWrapper):
         return lines
 
 
+class _JoystickCameraListener(agxOSG.ExampleApplicationListener):
+    """Apply joystick camera input on graphics frames, including while paused."""
+
+    def __init__(self, joystick: Joystick, viewer: Viewer, cfg: JoystickCommandControlCfg.CameraControlCfg):
+        super().__init__()
+        self._joystick: Joystick | None = joystick
+        self._viewer: Viewer | None = viewer
+        self._cfg = cfg
+        self._last_update = time.monotonic()
+
+    def preFrame(self, app: agxOSG.ExampleApplication) -> None:
+        joystick = self._joystick
+        viewer = self._viewer
+        if joystick is None or viewer is None:
+            return
+
+        now = time.monotonic()
+        elapsed = now - self._last_update
+        # Cap updates at 120 Hz; a 60 Hz cap would drop vsync frames that
+        # arrive slightly early and make the camera stutter.
+        if elapsed < 1.0 / 120.0:
+            return
+        self._last_update = now
+        dt = min(elapsed, 0.05)
+
+        import pygame
+
+        pygame.event.pump()
+        yaw = joystick.read_thumbstick(self._cfg.orbit_yaw_axis)
+        pitch = joystick.read_thumbstick(self._cfg.orbit_pitch_axis)
+        if abs(yaw) < self._cfg.deadzone:
+            yaw = 0.0
+        if abs(pitch) < self._cfg.deadzone:
+            pitch = 0.0
+        if self._cfg.is_yaw_inverted:
+            yaw = -yaw
+        if self._cfg.is_pitch_inverted:
+            pitch = -pitch
+        zoom = joystick.read_hat(self._cfg.zoom_hat_axis)
+
+        viewer.apply_orbit_camera_delta(
+            yaw_delta=yaw * self._cfg.orbit_rate * dt,
+            pitch_delta=pitch * self._cfg.orbit_rate * dt,
+            zoom_delta=zoom * self._cfg.zoom_rate * dt,
+            dt=dt,
+        )
+
+    def close(self) -> None:
+        self._joystick = None
+        self._viewer = None
+
+
 class JoystickPlayControlWrapper(gym.Wrapper):
     """Map reserved and viewer controls from a joystick to policy playback."""
 
@@ -393,22 +446,30 @@ class JoystickPlayControlWrapper(gym.Wrapper):
         self.cfg = cfg
         self._keyboard_listener = env
         self._joystick: Joystick = self.get_wrapper_attr("joystick")
-        self._step_dt = float(self.get_wrapper_attr("step_dt"))
         self._joystick.reserve_button(cfg.pause_button, cfg.joystick_naming_convention)
         self._joystick.reserve_button(cfg.single_step_button, cfg.joystick_naming_convention)
         self._previous_button_states = {
             cfg.pause_button: False,
             cfg.single_step_button: False,
         }
-        self._camera_control = cfg.camera_control
-        self._viewer: Viewer | None = None
-        if self._camera_control is not None:
-            self._joystick.reserve_analog(self._camera_control.orbit_yaw_axis, cfg.joystick_naming_convention)
-            self._joystick.reserve_analog(self._camera_control.orbit_pitch_axis, cfg.joystick_naming_convention)
-            self._joystick.reserve_hat(self._camera_control.zoom_hat_axis)
-            self._viewer = cast(Viewer | None, self.get_wrapper_attr("viewer"))
-            if self._viewer is None:
+        self._camera_listener: _JoystickCameraListener | None = None
+        if cfg.camera_control is not None:
+            self._joystick.reserve_analog(cfg.camera_control.orbit_yaw_axis, cfg.joystick_naming_convention)
+            self._joystick.reserve_analog(cfg.camera_control.orbit_pitch_axis, cfg.joystick_naming_convention)
+            self._joystick.reserve_hat(cfg.camera_control.zoom_hat_axis)
+            viewer = cast(Viewer | None, self.get_wrapper_attr("viewer"))
+            if viewer is None:
                 raise RuntimeError("Joystick camera control requires a configured viewer.")
+            if viewer.camera_mode != "orbit":
+                raise RuntimeError("Joystick camera control requires an orbit camera.")
+            self._camera_listener = _JoystickCameraListener(self._joystick, viewer, cfg.camera_control)
+            application().addListener(self._camera_listener)
+
+    def close(self) -> None:
+        if self._camera_listener is not None:
+            self._camera_listener.close()
+            self._camera_listener = None
+        super().close()
 
     def _button_pressed(self, button) -> bool:
         is_pressed = self._joystick.read_button(button)
@@ -425,109 +486,13 @@ class JoystickPlayControlWrapper(gym.Wrapper):
             if self._joystick.is_terminate_episode_event(event):
                 self._keyboard_listener.request_reset()
 
-    def _update_camera(self) -> None:
-        if self._camera_control is None:
-            return
-        assert self._viewer is not None
-
-        import pygame
-
-        pygame.event.pump()
-        yaw = self._joystick.read_thumbstick(self._camera_control.orbit_yaw_axis)
-        pitch = self._joystick.read_thumbstick(self._camera_control.orbit_pitch_axis)
-        if abs(yaw) < self._camera_control.deadzone:
-            yaw = 0.0
-        if abs(pitch) < self._camera_control.deadzone:
-            pitch = 0.0
-        if self._camera_control.is_yaw_inverted:
-            yaw = -yaw
-        if self._camera_control.is_pitch_inverted:
-            pitch = -pitch
-        zoom = self._joystick.read_hat(self._camera_control.zoom_hat_axis)
-
-        self._viewer.apply_orbit_camera_delta(
-            yaw_delta=yaw * self._camera_control.orbit_rate * self._step_dt,
-            pitch_delta=pitch * self._camera_control.orbit_rate * self._step_dt,
-            zoom_delta=zoom * self._camera_control.zoom_rate * self._step_dt,
-        )
-
     def step(self, action):
         self._process_events()
-        self._update_camera()
         if self._button_pressed(self.cfg.pause_button):
             self._keyboard_listener.toggle_stepping()
         if self._button_pressed(self.cfg.single_step_button):
             self._keyboard_listener.request_single_step()
         return super().step(action)
-
-
-class RealtimeWrapper(gym.Wrapper):
-    """Synchronize environment stepping to AGX simulation time."""
-
-    def __init__(self, env: gym.Env):
-        super().__init__(env)
-        self._first_step = True
-        self._init_wall_clock_time = time.monotonic()
-        self._init_simulation_time: float = simulation().getTimeStamp()
-        self._dt: float = simulation().getTimeStep()
-
-    def _reset_reference_time(self):
-        self._init_wall_clock_time = time.monotonic()
-        self._init_simulation_time: float = simulation().getTimeStamp()
-        self._dt: float = simulation().getTimeStep()
-
-    def _wait_until(self, target, guard):
-        """
-        Python time.sleep has a tendency to oversleep, especially on Windows.
-        This is noticeable in simulations with timesteps in the ms range.
-        """
-        while True:
-            remaining = target - time.monotonic()
-            if remaining <= 0:
-                return remaining
-            if remaining > guard:
-                time.sleep(remaining - guard)
-            else:
-                break
-
-        # Spin the remainder to avoid sleep overshoot for small timesteps.
-        while time.monotonic() < target:
-            pass
-        return 0.0
-
-    def step(self, action):
-        if self._first_step:
-            self._first_step = False
-            self._reset_reference_time()
-
-        sim_time_before_step: float = simulation().getTimeStamp()
-
-        # Let wall clock time track simulation time in an absolute way. This can lead to jittery stepping
-        # with long sleeps on some timesteps and no sleep on others, but avoids accumulating drift.
-        target = self._init_wall_clock_time + (sim_time_before_step - self._init_simulation_time)
-        _ = self._wait_until(target, self._dt / 4)
-
-        result = super().step(action)
-
-        # If a wrapped environment renders without stepping the simulation, reset the reference clocks so
-        # resuming does not try to catch up by running faster than real time.
-        if simulation().getTimeStamp() == sim_time_before_step:
-            self._reset_reference_time()
-
-        return result
-
-    def reset(self, *, seed: Optional[int] = None, options: Optional[Dict[str, Any]] = None):
-        r = super().reset(seed=seed, options=options)
-        self._first_step = False
-        self._reset_reference_time()
-        return r
-
-
-def optional_realtime_wrapper(env: gym.Env, *, real_time: bool = True) -> gym.Env:
-    """Optionally synchronize environment stepping to AGX simulation time."""
-    if real_time:
-        env = RealtimeWrapper(env)
-    return env
 
 
 class EpisodeStatsWrapper(gym.ObservationWrapper):
@@ -567,7 +532,7 @@ class EpisodeStatsWrapper(gym.ObservationWrapper):
         obs, reward, done, truncated, info = self.env.step(action)
 
         # Track cumulative reward and extract reward components
-        self.episode_reward_sum += reward
+        self.episode_reward_sum += float(reward)
         self._extract_reward_components()
 
         # Enhance episode info when episode completes

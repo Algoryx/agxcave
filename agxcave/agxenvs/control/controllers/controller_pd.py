@@ -3,7 +3,6 @@ from __future__ import annotations
 from dataclasses import replace
 from typing import TYPE_CHECKING
 from collections import deque
-import random
 
 from agxcave.agxenvs.control.controllers.controller_base_cfg import JointControllerBaseCfg
 from agxcave.agxenvs.control.joint import Joint
@@ -28,8 +27,8 @@ class IdealPDJointController(JointControllerBase):
 
     def __init__(self, cfg: JointControllerBaseCfg, joint: Joint, signal_alias: str, command_mode: CommandMode):
         super().__init__(cfg, joint, signal_alias, command_mode)
-        self.stiffness = self._cfg.stiffness if self._cfg.stiffness is not None else 0.0
-        self.damping = self._cfg.damping if self._cfg.damping is not None else 0.0
+        self.stiffness = self.cfg.stiffness if self.cfg.stiffness is not None else 0.0
+        self.damping = self.cfg.damping if self.cfg.damping is not None else 0.0
 
     def compute(self) -> float:
         state = self.joint.state
@@ -87,10 +86,10 @@ class ImplicitJointController(JointControllerBase):
 
         if target.position is not None:
             self._enforce_velocity_limit()
-            return self.joint.affine.inv_map(target.position)
+            return self.joint.affine.inv_map_position(target.position)
         if target.velocity is not None:
             self._clip_to_velocity_limit()
-            return target.velocity * self.joint.control_sign
+            return self.joint.affine.inv_map_velocity(target.velocity) * self.joint.control_sign
         if target.effort is not None:
             self._enforce_velocity_limit()
             return target.effort * self.joint.control_sign
@@ -112,7 +111,7 @@ class ImplicitJointController(JointControllerBase):
             return
 
         sign = 1.0 if self.joint.velocity >= 0.0 else -1.0
-        target_speed = sign * self.cfg.velocity_limit / (self.joint.affine.scale * self.joint.control_sign)
+        target_speed = self.joint.affine.inv_map_velocity(sign * self.cfg.velocity_limit) / self.joint.control_sign
         force_range = (-float("inf"), 0.0) if target_speed > 0.0 else (0.0, float("inf"))
 
         motor.setSpeed(target_speed)
@@ -130,7 +129,7 @@ class ImplicitJointController(JointControllerBase):
 
 
 class DelayedImplicitJointController(ImplicitJointController):
-    """Implicit controller that applies a randomized target delay in steps."""
+    """Implicit controller that applies a fixed target delay in steps."""
 
     cfg: DelayedImplicitJointControllerCfg
 
@@ -142,14 +141,12 @@ class DelayedImplicitJointController(ImplicitJointController):
         command_mode: CommandMode,
     ):
         super().__init__(cfg, joint, signal_alias, command_mode)
-        self._target_history: deque[JointState] = deque(maxlen=cfg.max_delay + 1)
-        self._delay_steps = self._sample_delay_steps()
-        self._seed_target_history()
+        self._target_history: deque[JointState] = deque(maxlen=cfg.delay + 1)
+        self._initialize_target_history()
 
     def reset(self) -> None:
         super().reset()
-        self._delay_steps = self._sample_delay_steps()
-        self._seed_target_history()
+        self._initialize_target_history()
 
     def set_target(
         self,
@@ -163,13 +160,9 @@ class DelayedImplicitJointController(ImplicitJointController):
 
     @property
     def _effective_target(self) -> JointState:
-        return self._target_history[-1 - self._delay_steps]
+        return self._target_history[0]
 
-    def _sample_delay_steps(self) -> int:
-        return random.randint(self.cfg.min_delay, self.cfg.max_delay)
-
-    def _seed_target_history(self) -> None:
+    def _initialize_target_history(self) -> None:
         self._target_history.clear()
-        initial_target = replace(self.target)
-        for _ in range(self.cfg.max_delay + 1):
-            self._target_history.append(initial_target)
+        for _ in range(self.cfg.delay + 1):
+            self._target_history.append(replace(self.target))

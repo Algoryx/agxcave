@@ -6,7 +6,8 @@ from __future__ import annotations
 import math
 from typing import TYPE_CHECKING, Dict, cast
 
-from agxcave.agxenvs.assets import Articulation
+from agxcave.agxenvs.mdp.curriculums import DifficultyCurriculum
+from agxcave.agxenvs.mdp.events import update_terrain_difficulty
 from agxcave.agxenvs.managers.manager_base import ManagerTermBase
 from agxcave.agxenvs.managers import CurriculumTermCfg
 from agxcave.agxenvs.managers.scene_entity_cfg import SceneEntityCfg
@@ -14,6 +15,15 @@ from agxcave.agxenvs.managers.scene_entity_cfg import SceneEntityCfg
 if TYPE_CHECKING:
     from agxcave.agxenvs import ManagerBasedEnv
     from agxcave.agxtasks.excavator.rock_capturing.config.rock_capturing_cfg import EventsCfg
+
+
+class TrenchingDifficultyCurriculum(DifficultyCurriculum):
+    """Synchronize terrain generation inputs before the scene resets."""
+
+    def __call__(self, env: ManagerBasedEnv, **kwargs) -> Dict[str, float]:
+        state = super().__call__(env, **kwargs)
+        update_terrain_difficulty(env, terrain_cfg=SceneEntityCfg(name="terrain"))
+        return state
 
 
 # ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
@@ -36,7 +46,7 @@ class ExcavatorPositionCurriculum(ManagerTermBase):
         self.start_steps_per_env = cast(int, cfg.params.get("start_steps_per_env", 50_000))
         self.end_steps_per_env = cast(int, cfg.params.get("end_steps_per_env", 500_000))
         robot_cfg = cast(SceneEntityCfg, cfg.params["robot_cfg"])
-        self.robot = cast(Articulation, env.scene.assets[robot_cfg.name])
+        self.robot = env.scene.articulations[robot_cfg.name]
 
         # Store current curriculum state
         self.current_difficulty = 0.0

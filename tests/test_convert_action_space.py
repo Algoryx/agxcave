@@ -213,7 +213,7 @@ def test_absolute_relative_conversion_rejects_different_joint_dimensions(monkeyp
 
 def test_task_space_pose_uses_rel_init_joint_positions_for_forward_kinematics():
     class Affine:
-        def inv_map(self, value):
+        def inv_map_position(self, value):
             return value
 
     captured_q = None
@@ -531,6 +531,55 @@ def test_ee_absolute_relative_conversion_applies_source_and_target_scales(operat
     converted = getattr(converter, operation)([0.5, 1.0, 1.5, 0.0, 0.0, 0.0], [])
 
     np.testing.assert_allclose(converted, expected, atol=1e-6)
+
+
+@pytest.mark.parametrize(
+    ("command_type", "constrain_orientation", "method_type"),
+    [
+        ("pose", True, "differential"),
+        ("pose", True, "position"),
+        ("position", True, "differential"),
+        ("position", False, "differential"),
+        ("position", True, "position"),
+    ],
+)
+def test_task_space_converter_initializes_and_solves_full_pose(
+    panda_conversion_env, monkeypatch, command_type, constrain_orientation, method_type
+):
+    import agx
+
+    from agxcave.agxenvs.mdp.actions.actions_cfg import TaskSpacePoseActionCfg, TaskSpacePositionActionCfg
+    from agxcave.agxenvs.mdp.actions.ik_methods_cfg import DifferentialIKMethodCfg, PositionIKMethodCfg
+
+    method = PositionIKMethodCfg() if method_type == "position" else DifferentialIKMethodCfg()
+    if command_type == "position":
+        cfg = TaskSpacePositionActionCfg(
+            asset_name="robot",
+            chain_name="arm",
+            scale=1.0,
+            method=method,
+            constrain_orientation=constrain_orientation,
+        )
+    else:
+        cfg = TaskSpacePoseActionCfg(asset_name="robot", chain_name="arm", scale=1.0, method=method)
+    converter = FromTaskSpaceConverter(cfg, panda_conversion_env)
+    q = converter._get_current_q()
+    seed_rotation, _ = converter._chain.compute_FK_b(q)
+    captured = {}
+
+    def solve_pose(*, q_current, target_pose):
+        captured["pose"] = target_pose
+        return list(q_current)
+
+    monkeypatch.setattr(converter._chain, "compute_IK_b", solve_pose)
+    command = [0.4, 0.1, 0.3] + ([0.0] * 3 if command_type == "pose" else [])
+    result = converter.transform_action_space([*command, 0.7])
+
+    assert result == pytest.approx([*convert_spaces._apply_affine_map(q, converter._joints), 0.7])
+    rotation, position = captured["pose"]
+    assert list(position) == pytest.approx(command[:3])
+    expected_rotation = seed_rotation if command_type == "position" else agx.Quat()
+    assert abs((rotation.inverse() * expected_rotation).getAngle()) == pytest.approx(0.0, abs=1e-6)
 
 
 @pytest.mark.parametrize(

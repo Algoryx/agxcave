@@ -27,68 +27,46 @@ perform only their local part of the reset and do not run the full manager stack
 
 `ManagerBasedEnv.reset(seed=...)` performs these operations in order:
 
-1. Seeds PyTorch and NumPy if a seed is provided.
-2. Calls `self.scene.reset()` to restore terrain, assets, asset controllers, and
-   sensors to their baseline episode state.
-3. Clears `extras["log"]`.
-4. Computes curriculum state before event reset terms run.
-5. Resets managers in this order:
-   `CommandManager`, `CurriculumManager`, `ActionManager`,
-   `ObservationManager`, `RewardManager`, `CostManager`, and
-   `TerminationManager`.
-6. Calls `EventManager.reset()` to apply per-episode initialization.
-7. Calls `self.scene.post_reset_relaxation()` to settle the reset state.
-8. Resets teleoperation devices, if configured, and updates the scene decorator.
-9. Computes the initial observation, reward, and cost at `dt=0.0`.
-10. Resets episode counters and returns `(obs, info)`.
+1. Seeds Python, PyTorch, and NumPy if a seed is provided and clears `extras["log"]`.
+2. Computes curriculum using completed-episode state and statistics. Curriculum
+   updates any generation inputs before the scene resets; trenching synchronizes
+   terrain recipe difficulty here.
+3. Calls `self.scene.reset()` to reset terrain, assets, asset controllers, and sensors.
+4. Calls `EventManager.apply("reset")` to establish randomized episode state.
+5. Calls `self.scene.post_reset_relaxation()` to settle the reset state.
+6. Resets managers in IsaacLab order: `ObservationManager`, `ActionManager`,
+   `RewardManager`, `CostManager`, `CurriculumManager`, `CommandManager`,
+   `EventManager`, then `TerminationManager`. Stateful reward/cost terms capture
+   the settled scene before event-term bookkeeping resets. `EventManager.reset()`
+   collects/clears metrics and resets stateful event terms without executing events.
+7. Resets teleoperation devices, if configured, and updates the scene decorator.
+8. Clears episode counters while preserving lifetime counters. Events and manager
+   reset callbacks can still read the completed episode's counters.
+9. Computes initial observations and evaluates reward/cost terms at `dt=0.0`,
+   then returns `(obs, info)`. These computations see episode step zero;
+   zero dt does not suppress term execution.
 
-The important ordering detail is that `scene.reset()` restores the baseline
-scene first, and `EventManager.reset()` runs later. Reset events are therefore
-allowed to overwrite the restored asset state for the new episode, for example
-by randomizing a stone pose or setting excavator joints to a sampled pose.
-
-This ordering relies on `scene.reset()` being a restore-only operation. The
-implemented reset structure is: restore canonical state, apply per-episode
-event changes, then run relaxation centrally from the scene before computing
-observations, rewards, costs, or termination state.
+There is one event mode, `reset`. Its functions run after `scene.reset()` so
+asset default resets do not overwrite randomized physical state. Preparation
+that affects terrain generation belongs in the curriculum or the resetting
+object, rather than a physical reset event.
 
 ## Call Flow
 
 ```mermaid
 flowchart TD
-    A[External caller or RL wrapper] --> B[ManagerBasedEnv.reset]
-    B --> C[Seed NumPy and PyTorch if seed is given]
-    B --> D[InteractiveScene.reset]
-
-    D --> E[TerrainModel.reset]
-    E --> E1[clearAllParticles]
-    E --> E2[Rebuild or restore terrain heightfield]
-    E --> E3[Update renderer timestamp and trigger avalanche]
-
-    D --> F[For each scene asset]
-    F --> G[asset.reset]
-    G --> H{Asset type}
-    H --> I[Articulation: reset bodies, constraints, assembly pose]
-    H --> J[RigidBody: reset transform and velocities]
-    H --> K[Collection or pile: delegate to child assets]
-    I --> L[joint_interface.reset]
-    L --> M[controller.reset]
-
-    D --> N[For each sensor]
-    N --> O[sensor.reset]
-
-    B --> P[Compute curriculum state]
-    B --> Q[Reset bookkeeping managers]
-    Q --> R[Command, action, reward, cost, termination state]
-    B --> S[EventManager.reset]
-    S --> T[EventTermCfg mode=reset functions]
-    T --> U[Asset pose, joint pose, material, terrain, target randomization]
-
-    B --> V[InteractiveScene.post_reset_relaxation]
-    V --> V1[prepare hooks, central stepping, status checks, finalize hooks]
-    V --> W[Teleoperation reset]
-    W --> X[Initial observation, reward, cost]
-    X --> Y[Return obs and info]
+    A[External caller or RL wrapper] --> B[Seed and initialize log]
+    B --> C[Compute curriculum and generation inputs]
+    C --> D[InteractiveScene.reset: terrain, assets, sensors]
+    D --> E[EventManager.apply reset: physical randomization]
+    E --> F[InteractiveScene.post_reset_relaxation]
+    F --> G[Reset observation, action, reward, cost managers]
+    G --> H[Reset curriculum and command managers]
+    H --> I[EventManager.reset: metrics and stateful event terms]
+    I --> J[Reset termination and teleoperation]
+    J --> K[Clear episode counters]
+    K --> L[Compute initial observations and dt=0 reward/cost]
+    L --> M[Return obs and info]
 ```
 
 ## What Reset Does Through AGX
@@ -232,7 +210,7 @@ phase:
    baseline snapshot. Asset controllers and sensors clear their reset-time
    state. No simulation stepping is allowed, and no event should overwrite the
    cached baseline snapshot.
-2. Episode initialization phase: `EventManager.reset()` applies per-episode
+2. Episode initialization phase: `EventManager.apply("reset")` applies per-episode
    changes such as random joints, random root poses, terrain randomization,
    material randomization, and target sampling. These changes are episodic and
    must not refresh asset reset baselines.
@@ -351,10 +329,14 @@ per-step tuning is not needed.
 The intended environment reset order is therefore:
 
 ```python
+# Curriculum computes first, preparing terrain generation inputs.
 self.scene.reset()
-self.event_manager.reset()
+self.event_manager.apply("reset")
 self.scene.post_reset_relaxation()
-# compute observations, rewards, costs, and termination state
+# Reset observation, action, reward/cost, curriculum, and command managers.
+self.event_manager.reset()  # collect metrics and reset stateful event terms
+# Reset termination and teleoperation, then clear episode counters.
+# Compute initial observations and dt=0 reward/cost at episode step zero.
 ```
 
 That ordering keeps baseline restoration deterministic, keeps episodic

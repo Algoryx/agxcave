@@ -44,9 +44,11 @@ A task is a named problem definition registered with Gymnasium, for example
 an environment config. At runtime, `gym.make(...)` creates a `ManagerBasedEnv`
 instance from that config.
 
-The task config selects which scene, assets, terrain, sensors, managers, and
-MDP terms are active. Scenes assemble AGX-backed simulation objects such as
-assets, contact materials, sensors, and terrains.
+The task config selects which scene, assets, managers, and MDP terms are active.
+Scenes assemble AGX-backed scene objects such as articulations, rigid bodies,
+rigid-body collections, mesh objects, contact materials, sensors, and terrain.
+
+Articulations are reusable articulated objects such as robots, vehicles, or tools.
 
 Managers turn configured MDP terms into runtime behavior. They apply actions,
 compute observations, rewards, costs, commands, terminations, events,
@@ -57,19 +59,24 @@ against the measured end-effector pose once in `process_actions()`. All inner
 physics steps pursue that fixed target. A new action references the latest
 measured pose, even if the previous target has not been reached. Rotational
 increments use base-frame rotation vectors in radians and left-multiply the
-measured quaternion. Both relative and absolute position actions hold the orientation measured
-at action arrival. Absolute pose commands also resolve their target during
+measured quaternion. With `constrain_orientation=True`, relative and absolute
+position actions hold orientation measured at action arrival. Absolute pose commands also resolve their target during
 processing. Position and pose actions initialize their target to the current
-pose and restore it to the current pose on reset. Velocity actions initialize
-and reset their twist target to zero. Each subclass resolves its generic target
+pose (or position when orientation is unconstrained) and restore it on reset. Velocity actions initialize
+and reset their velocity target to zero. Each subclass resolves its generic target
 during processing and uses it directly during application. Targets are always defined.
 
 This corrects the earlier behavior that reapplied each delta on every physics
 step. Existing policies or teleoperation settings that relied on that repeated
 application may need their action scale retuned for the policy update rate.
 
-Assets are reusable AGX-backed objects such as robots, vehicles, tools, or
-props.
+Rigid-body collections own and manage their member assets.
+
+`InteractiveScene` assembles assets, terrain, contact materials, and sensors
+from the scene config and coordinates their lifecycle. Managers and MDP terms
+access these objects through the scene's common and category-specific registries.
+`SimulationContext` provides the simulation, application, and graphics root
+used by the scene and handles simulation teardown.
 
 ```mermaid
 flowchart TD
@@ -133,8 +140,8 @@ AGXCave therefore uses a close callchain on teardown with entrypoints at Manager
 
 ```
 ManagerBasedEnv.close()
-  viewer.close()
   scene.close()
+    viewer.close()
     sensor.close()
     asset.close()
       Forwarder895.close()
@@ -180,3 +187,42 @@ Note that delta is not 0, the reason for this is not traceable from python but i
      152.2     5603.3      5451.1  tests/test_unitree_assets.py::test_unitree_articulations_load[g1]
      126.5     4857.8      4731.3  tests/test_kinematic_chain.py::test_kinematic_chain_ik_round_trip_from_current_fk_pose
 ```
+
+
+## Episode reset lifecycle
+
+`ManagerBasedEnv.reset()` computes curriculum using the completed episode's scene
+state, counters, and manager statistics before resetting the scene. A curriculum
+that changes generation inputs must update those inputs during `compute()`.
+Trenching's difficulty curriculum synchronizes its terrain recipe this way.
+
+Curricula run on every environment reset, including the first reset, rather than
+on each policy step. At startup there is no completed episode: counters and reward
+sums are zero, and episode metadata in `extras` may be absent. Terms must handle
+this initial call safely. For example, H1 reports its starting velocity range and
+only expands it after a qualifying completed episode. The reset replaces
+`extras["log"]` before curriculum computation; curricula should read completed
+reward sums from the reward manager and episode metadata from the environment.
+
+`scene.reset()` resets terrain, assets, and sensors, then
+`event_manager.apply("reset")` establishes randomized physical state. Only the
+`reset` event mode is supported; these events run after scene reset so default
+asset resets do not overwrite their poses or joint states.
+
+Scene relaxation runs before managers reset in IsaacLab order: observation,
+action, reward/cost, curriculum, command, event, and termination. Event bookkeeping
+collects/clears metrics and resets stateful event terms after dependent reward/cost
+terms have captured the settled scene. Teleoperation resets next. Episode counters
+clear after these callbacks while lifetime counters are preserved, so initial
+observations and the existing reward/cost evaluation at `dt=0` see episode step
+zero. That evaluation still calls terms and can update their internal state.
+
+Curriculum computation precedes command reset, so updated ranges on the live
+command term are used when commands are resampled for the next episode. Command
+terms also sample during construction to make commands immediately available;
+the first environment reset samples again. A manual command override is preserved
+instead of resampling until the override is cleared.
+
+`EventManager.reset()` does not execute events. Direct callers that previously used
+it for randomization must call `apply("reset")` separately, after resetting the
+scene. Event application retains metrics until the following bookkeeping reset.

@@ -1,7 +1,7 @@
 from agxcave.agxenvs.utils.configclass import configclass
 
-from .controller_base_cfg import JointControllerBaseCfg
 from . import controller_pd
+from .controller_base_cfg import JointControllerBaseCfg
 
 
 @configclass
@@ -13,7 +13,7 @@ class IdealPDJointControllerCfg(JointControllerBaseCfg):
 
 @configclass
 class ImplicitJointControllerCfg(JointControllerBaseCfg):
-    """Configuration for an implicit constriant based controller."""
+    """Configuration for an implicit constraint based controller."""
 
     class_type: type = controller_pd.ImplicitJointController
     locked_at_zero_speed: bool = False
@@ -29,7 +29,8 @@ class ImplicitJointControllerCfg(JointControllerBaseCfg):
     If the controller is velocity based, the stiffness will be be the same as the actuator constraint.
     """
 
-    def __post_init__(self):
+    def validate(self) -> None:
+        super().validate()
         if self.velocity_limit is not None and self.velocity_limit <= 0.0:
             raise ValueError("velocity_limit must be positive when specified")
         if self.velocity_limit_stiffness is not None and self.velocity_limit_stiffness <= 0.0:
@@ -42,8 +43,10 @@ class DelayedImplicitJointControllerCfg(ImplicitJointControllerCfg):
 
     class_type: type = controller_pd.DelayedImplicitJointController
 
-    min_delay: int = 0
-    """Minimum number of simulation steps to delay commands."""
+    delay: int = 0
+    """Number of simulation steps to delay commands."""
 
-    max_delay: int = 0
-    """Maximum number of simulation steps to delay commands."""
+    def validate(self) -> None:
+        super().validate()
+        if self.delay < 0:
+            raise ValueError("delay must be non-negative")

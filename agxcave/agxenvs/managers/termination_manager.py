@@ -4,7 +4,7 @@
 from __future__ import annotations
 
 from prettytable import PrettyTable
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, cast
 
 from agxcave.agxenvs.managers.manager_base import ManagerBase, ManagerTermBase
 from agxcave.agxenvs.managers.manager_term_cfg import TerminationTermCfg
@@ -76,8 +76,8 @@ class TerminationManager(ManagerBase):
 
         # reset any stateful objects
         for cfg in self._class_term_cfgs:
-            if hasattr(cfg.func, "reset"):
-                cfg.func.reset()
+            # _prepare_terms only adds terms whose func is a ManagerTermBase instance to _class_term_cfgs.
+            cast(ManagerTermBase, cfg.func).reset()
 
         return extras
 
@@ -151,7 +151,7 @@ class TerminationManager(ManagerBase):
                 raise TypeError(f"Term '{name}': time_out must be bool, got {type(term_cfg.time_out)}.")
 
             # b) register & resolve common kwargs (noise etc.)
-            self._resolve_common_term_cfg(name, term_cfg, min_argc=1)
+            self._resolve_common_term_cfg(name, term_cfg)
 
             # c) store
             self._term_names.append(name)

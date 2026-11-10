@@ -3,13 +3,12 @@
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, cast
 from collections.abc import Callable, Sequence
 from prettytable import PrettyTable
-import torch
 
 from .manager_base import ManagerBase, ManagerTermBase
-from .manager_term_cfg import CurriculumTermCfg
+from .manager_term_cfg import CurriculumResult, CurriculumTermCfg
 
 if TYPE_CHECKING:
     from agxcave.agxenvs import ManagerBasedEnv
@@ -43,15 +42,13 @@ class CurriculumManager(ManagerBase):
         # create buffers to parse and store terms
         self._term_names: list[str] = list()
         self._term_cfgs: list[CurriculumTermCfg] = list()
-        self._class_term_cfgs: list[CurriculumTermCfg] = list()
+        self._class_terms: list[ManagerTermBase] = []
 
         # call the base class constructor (this will parse the terms config)
         super().__init__(cfg, env)
 
         # prepare logging
-        self._curriculum_state = dict()
-        for term_name in self._term_names:
-            self._curriculum_state[term_name] = None
+        self._curriculum_state: dict[str, dict[str, float]] = {term_name: {} for term_name in self._term_names}
 
     def __str__(self) -> str:
         """Returns: A string representation for curriculum manager."""
@@ -81,95 +78,69 @@ class CurriculumManager(ManagerBase):
         """Name of active curriculum terms."""
         return self._term_names
 
-    def get_term(self, name: str) -> Callable[..., float | dict[str, float] | None] | type[ManagerTermBase]:
-        return self._term_cfgs[self._term_names.index(name)].func
+    def get_term(self, name: str) -> Callable[..., CurriculumResult] | ManagerTermBase:
+        """Return the registered callable, including the instantiated stateful term.
+
+        This is the same object used by compute and reset, not its class or its
+        last returned metrics. Unknown names raise ``ValueError``.
+        """
+        # Shared resolution has already replaced configured term classes with instances.
+        return cast(
+            Callable[..., CurriculumResult] | ManagerTermBase, self._term_cfgs[self._term_names.index(name)].func
+        )
 
     """
     Operations.
     """
 
-    def reset(self, env_ids: Sequence[int] | None = None) -> dict[str, float]:
-        """Returns the current state of individual curriculum terms.
+    def reset(self) -> dict[str, float]:
+        """Collect the last computed metrics, then reset class-based term instances.
 
-        Note:
-            This function does not use the environment indices :attr:`env_ids`
-            and logs the state of all the terms. The argument is only present
-            to maintain consistency with other classes.
+        Metrics are logged as ``Curriculum/<term>/<metric>`` with plain float
+        values. Terms returning ``None`` or an empty dictionary produce no
+        metrics, but class-based terms are still reset.
+        This method does not compute curricula or clear their last results.
 
         Returns:
-            Dictionary of curriculum terms and their states.
+            Dictionary of metric names and their last computed values.
         """
-        extras = {}
+        extras: dict[str, float] = {}
         for term_name, term_state in self._curriculum_state.items():
-            if term_state is not None:
-                # deal with dict
-                if isinstance(term_state, dict):
-                    # each key is a separate state to log
-                    for key, value in term_state.items():
-                        if isinstance(value, torch.Tensor):
-                            value = value.item()
-                        extras[f"Curriculum/{term_name}/{key}"] = value
-                else:
-                    # log directly if not a dict
-                    if isinstance(term_state, torch.Tensor):
-                        term_state = term_state.item()
-                    extras[f"Curriculum/{term_name}"] = term_state
-        # reset all the curriculum terms
-        for term_cfg in self._class_term_cfgs:
-            term_cfg.func.reset()
+            for key, value in term_state.items():
+                extras[f"Curriculum/{term_name}/{key}"] = value
+        # Reset the same instances selected during registration.
+        for term in self._class_terms:
+            term.reset()
         # return logged information
         return extras
 
-    def compute(self, env_ids: Sequence[int] | None = None):
-        """Update the curriculum terms.
+    def compute(self) -> None:
+        """Execute curricula and copy their named float metrics.
 
-        This function calls each curriculum term managed by the class.
-
-        Args:
-            env_ids: The list of environment IDs to update.
-                If None, all the environments are updated. Defaults to None.
+        Terms return ``dict[str, float] | None`` and convert their own tensor or
+        NumPy values. ``None`` is stored as an empty dictionary. Each call
+        replaces the previous result used by reset logs and iterable display.
         """
-        # resolve environment indices
-        if env_ids is None:
-            env_ids = slice(None)
         # iterate over all the curriculum terms
         for name, term_cfg in zip(self._term_names, self._term_cfgs):
-            state = term_cfg.func(self._env, **term_cfg.params)
-            self._curriculum_state[name] = state
+            # Term classes were instantiated by _resolve_common_term_cfg, so func is a callable term here.
+            func = cast(Callable[..., CurriculumResult], term_cfg.func)
+            state = func(self._env, **term_cfg.params)
+            self._curriculum_state[name] = {} if state is None else state.copy()
 
     def get_active_iterable_terms(self) -> Sequence[tuple[str, Sequence[float]]]:
         """Returns the active terms as iterable sequence of tuples.
 
-        The first element of the tuple is the name of the term and the second element is the raw value(s) of the term.
-
-        Args:
-            env_idx: The specific environment to pull the active terms from.
+        Each tuple contains a term name and its last computed metrics as floats.
+        Named metrics follow dictionary insertion order. Terms without metrics
+        (including before the first compute) are omitted. This method does not
+        execute curriculum terms.
 
         Returns:
             The active terms.
         """
 
-        terms = []
-
-        for term_name, term_state in self._curriculum_state.items():
-            if term_state is not None:
-                # deal with dict
-                data = []
-
-                if isinstance(term_state, dict):
-                    # each key is a separate state to log
-                    for key, value in term_state.items():
-                        if isinstance(value, torch.Tensor):
-                            value = value.item()
-                        data.append(value)
-                else:
-                    # log directly if not a dict
-                    if isinstance(term_state, torch.Tensor):
-                        term_state = term_state.item()
-                    data.append(term_state)
-                terms.append((term_name, data))
-
-        return terms
+        return [(name, list(metrics.values())) for name, metrics in self._curriculum_state.items() if metrics]
 
     """
     Helper functions.
@@ -193,10 +164,10 @@ class CurriculumManager(ManagerBase):
                     f" Received: '{type(term_cfg)}'."
                 )
             # resolve common parameters
-            self._resolve_common_term_cfg(term_name, term_cfg, min_argc=2)
+            self._resolve_common_term_cfg(term_name, term_cfg)
             # add name and config to list
             self._term_names.append(term_name)
             self._term_cfgs.append(term_cfg)
-            # check if the term is a class
+            # Track class-based objects directly for reset callbacks.
             if isinstance(term_cfg.func, ManagerTermBase):
-                self._class_term_cfgs.append(term_cfg)
+                self._class_terms.append(term_cfg.func)

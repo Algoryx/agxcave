@@ -68,7 +68,7 @@ def _current_chain_q(robot, chain_name: str = "arm") -> list[float]:
         for joint in robot.kinematic_chains[chain_name].controllable_joints
     )
     return [
-        robot.joint_interface.joints[name].affine.inv_map(robot.joint_interface.joints[name].position)
+        robot.joint_interface.joints[name].affine.inv_map_position(robot.joint_interface.joints[name].position)
         for name in joint_names
     ]
 
@@ -84,20 +84,20 @@ def _assert_quat_close(actual: Sequence[float], expected: Sequence[float], tol: 
 
 
 def test_kinematic_chain_controllable_joint_count_matches_agx_chain(panda_scene):
-    robot = panda_scene.assets["robot"]
+    robot = panda_scene.articulations["robot"]
     chain = robot.kinematic_chains["arm"]
 
     assert len(chain.controllable_joints) == chain.agx_chain.getNumJoints()
 
 
 def test_articulation_kinematic_chains_exposes_explicitly_named_chain(panda_scene):
-    robot = panda_scene.assets["robot"]
+    robot = panda_scene.articulations["robot"]
 
     assert isinstance(robot.kinematic_chains["arm"], KinematicChain)
 
 
 def test_articulation_kinematic_chains_exposes_named_chains(multi_chain_panda_scene):
-    robot = multi_chain_panda_scene.assets["robot"]
+    robot = multi_chain_panda_scene.articulations["robot"]
 
     primary = robot.kinematic_chains["primary"]
     secondary = robot.kinematic_chains["secondary"]
@@ -116,7 +116,7 @@ def test_articulation_kinematic_chains_raises_for_missing_name():
 
 
 def test_kinematic_chain_fk_world_matches_panda_ee_frame(panda_scene):
-    robot = panda_scene.assets["robot"]
+    robot = panda_scene.articulations["robot"]
     chain = robot.kinematic_chains["arm"]
 
     q_current = _current_chain_q(robot)
@@ -131,7 +131,7 @@ def test_kinematic_chain_fk_world_matches_panda_ee_frame(panda_scene):
 
 
 def test_kinematic_chain_ik_round_trip_from_current_fk_pose(panda_scene):
-    robot = panda_scene.assets["robot"]
+    robot = panda_scene.articulations["robot"]
     chain = robot.kinematic_chains["arm"]
 
     q_current = _current_chain_q(robot)
@@ -144,7 +144,7 @@ def test_kinematic_chain_ik_round_trip_from_current_fk_pose(panda_scene):
 
 
 def test_kinematic_chain_jacobian_has_one_column_per_controllable_joint(panda_scene):
-    robot = panda_scene.assets["robot"]
+    robot = panda_scene.articulations["robot"]
     chain = robot.kinematic_chains["arm"]
 
     q_current = _current_chain_q(robot)
@@ -155,7 +155,7 @@ def test_kinematic_chain_jacobian_has_one_column_per_controllable_joint(panda_sc
 
 
 def test_kinematic_chain_jacobian_maps_zero_joint_velocity_to_zero_twist(panda_scene):
-    robot = panda_scene.assets["robot"]
+    robot = panda_scene.articulations["robot"]
     chain = robot.kinematic_chains["arm"]
     q_current = _current_chain_q(robot)
 
@@ -166,7 +166,7 @@ def test_kinematic_chain_jacobian_maps_zero_joint_velocity_to_zero_twist(panda_s
 
 
 def test_kinematic_chain_jacobian_maps_joint_velocity_to_six_dimensional_twist(panda_scene):
-    robot = panda_scene.assets["robot"]
+    robot = panda_scene.articulations["robot"]
     chain = robot.kinematic_chains["arm"]
 
     q_current = _current_chain_q(robot)

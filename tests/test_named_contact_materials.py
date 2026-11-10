@@ -16,6 +16,7 @@ from agxcave.agxenvs.assets.KomatsuForwarder.forwarder_895_cfg import KOMATSU_FO
 from agxcave.agxenvs.assets.asset_cfg import AssetBaseCfg
 from agxcave.agxenvs.assets.rigid_body_cfg import BoxRigidBodyCfg
 from agxcave.agxenvs.scene import InteractiveScene, InteractiveSceneCfg
+from agxcave.agxenvs.scene.materials.contact_material import ContactMaterial
 from agxcave.agxenvs.scene.materials.contact_material_cfg import (
     AssetMaterialRef,
     ContactMaterialCfg,
@@ -25,6 +26,111 @@ from agxcave.agxenvs.scene.materials.contact_material_cfg import (
 from agxcave.agxenvs.sim import SimulationContext
 from agxcave.agxenvs.sim.simulation_cfg import SimulationCfg
 from agxcave.agxenvs.utils.configclass import configclass
+
+
+@configclass
+class _BoxContactSceneCfg(InteractiveSceneCfg):
+    first: BoxRigidBodyCfg = BoxRigidBodyCfg(material_name="FirstMaterial")
+    second: BoxRigidBodyCfg = BoxRigidBodyCfg(material_name="SecondMaterial")
+    contact: ContactMaterialCfg | None = None
+
+
+@pytest.mark.parametrize("through_scene", [False, True], ids=["constructor", "scene-class-type"])
+@pytest.mark.parametrize("use_factory", [False, True], ids=["friction-model", "friction-factory"])
+def test_contact_material_construction_applies_parameters_and_supports_updates(
+    sim_ctx, through_scene: bool, use_factory: bool, monkeypatch
+):
+    class CustomContactMaterial(ContactMaterial):
+        def __init__(self, cfg, scene):
+            super().__init__(cfg, scene)
+            self.initial_restitution = self.contact_material.getRestitution()
+
+    friction_cfg = FrictionModelCfg()
+    factory_calls = []
+
+    def friction_factory(scene, *, scale):
+        factory_calls.append((scene, scale))
+        return friction_cfg.model(friction_cfg.solve)
+
+    if use_factory:
+        friction_cfg.factory = friction_factory
+        friction_cfg.params = {"scale": 0.5}
+    contact_cfg = ContactMaterialCfg(
+        entity1=AssetMaterialRef(asset_name="first", material_name="FirstMaterial"),
+        entity2=AssetMaterialRef(asset_name="second", material_name="SecondMaterial"),
+        mode="create",
+        parameters=ContactMaterialParametersCfg(restitution=0.25, friction_coefficient=0.6),
+        friction_model=friction_cfg,
+    )
+    scene_cfg = _BoxContactSceneCfg()
+    if through_scene:
+        contact_cfg.class_type = CustomContactMaterial
+        scene_cfg.contact = contact_cfg
+
+    scene = InteractiveScene(scene_cfg, sim_ctx)
+    try:
+        if through_scene:
+            contact = scene.contact_materials["contact"]
+            assert isinstance(contact, CustomContactMaterial)
+            assert contact.initial_restitution == pytest.approx(0.25)
+        else:
+            assert contact_cfg.class_type is ContactMaterial
+            contact = contact_cfg.class_type(contact_cfg, scene)
+
+        assert contact.contact_material.getRestitution() == pytest.approx(0.25)
+        assert contact.contact_material.getFrictionCoefficient() == pytest.approx(0.6)
+        assert factory_calls == ([(scene, 0.5)] if use_factory else [])
+        original_material = contact.contact_material
+        with pytest.raises(AttributeError):
+            setattr(contact, "contact_material", original_material)
+
+        updated_parameters = ContactMaterialParametersCfg(restitution=0.75)
+        contact.update_parameters(updated_parameters)
+
+        assert contact.contact_material.getRestitution() == pytest.approx(0.75)
+        assert contact.contact_material.getFrictionCoefficient() == pytest.approx(0.6)
+        assert contact.contact_material is original_material
+        assert contact.cfg.parameters is updated_parameters
+
+        # Configure mode must find the existing pair rather than require creation.
+        configure_cfg = contact_cfg.copy()
+        configure_cfg.mode = "configure"
+        configured = ContactMaterial(configure_cfg, scene)
+        assert configured.contact_material.getRestitution() == pytest.approx(0.75)
+
+        def reject_parameters(parameters, material):
+            raise RuntimeError("Parameter application failed")
+
+        monkeypatch.setattr(
+            "agxcave.agxenvs.scene.materials.material.set_material_parameters_from_cfg", reject_parameters
+        )
+        with pytest.raises(RuntimeError, match="Parameter application failed"):
+            contact.update_parameters(ContactMaterialParametersCfg(restitution=0.5))
+        assert contact.cfg.parameters is updated_parameters
+    finally:
+        scene.close()
+
+
+@pytest.mark.parametrize(
+    ("mode", "error", "message"),
+    [
+        ("configure", RuntimeError, "No existing contact material between FirstMaterial and SecondMaterial"),
+        ("invalid", ValueError, "Unsupported contact material mode"),
+    ],
+)
+def test_contact_material_construction_rejects_unavailable_material_or_invalid_mode(sim_ctx, mode, error, message):
+    scene = InteractiveScene(_BoxContactSceneCfg(), sim_ctx)
+    try:
+        cfg = ContactMaterialCfg(
+            entity1=AssetMaterialRef(asset_name="first", material_name="FirstMaterial"),
+            entity2=AssetMaterialRef(asset_name="second", material_name="SecondMaterial"),
+            parameters=ContactMaterialParametersCfg(restitution=0.25),
+            mode=mode,
+        )
+        with pytest.raises(error, match=message):
+            ContactMaterial(cfg, scene)
+    finally:
+        scene.close()
 
 
 @configclass
@@ -81,11 +187,11 @@ def test_named_asset_material_refs_create_scene_contact_materials():
             sim_ctx=sim_ctx,
         )
 
-        assert scene.assets["robot"].get_material("PandaFingerMaterial").getName() == "PandaFingerMaterial"
-        assert scene.assets["cube"].get_material("BoxMaterial").getName() == "BoxMaterial"
-        assert scene.assets["table"].get_material("TableMaterial").getName() == "TableMaterial"
-        assert scene.contact_materials["cube_table_cm"].cm is not None
-        assert scene.contact_materials["finger_cube_cm"].cm is not None
+        assert scene.articulations["robot"].get_material("PandaFingerMaterial").getName() == "PandaFingerMaterial"
+        assert scene.rigid_bodies["cube"].get_material("BoxMaterial").getName() == "BoxMaterial"
+        assert scene.rigid_bodies["table"].get_material("TableMaterial").getName() == "TableMaterial"
+        assert scene.contact_materials["cube_table_cm"].contact_material is not None
+        assert scene.contact_materials["finger_cube_cm"].contact_material is not None
     finally:
         if scene is not None:
             scene.close()

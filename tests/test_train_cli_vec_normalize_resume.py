@@ -4,7 +4,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from agxcave.cli import train_cli
+from agxcave.cli import train_impl
 
 
 class _RawVecEnv:
@@ -59,13 +59,13 @@ def test_resume_loads_vec_normalize_onto_the_raw_vec_env(monkeypatch):
     def capture_vec_normalize_load(path, vec_env):
         raise _StopAfterVecNormalizeLoad(path, vec_env)
 
-    monkeypatch.setattr(train_cli, "create_sb3_env", lambda *args, **kwargs: object())
-    monkeypatch.setattr(train_cli.Sb3VecEnvWrapper, "create_vec_env", create_vec_env)
-    monkeypatch.setattr(train_cli.VecNormalize, "load", capture_vec_normalize_load)
-    monkeypatch.setattr(train_cli, "setup_logging_directory", lambda _name: "logs/resume-test")
-    monkeypatch.setattr(train_cli, "_save_resolved_configs", lambda *args: None)
-    monkeypatch.setattr(train_cli, "expected_vec_normalize_path", lambda _checkpoint: "vec_normalize_1_steps.pkl")
-    monkeypatch.setattr(train_cli.os.path, "isfile", lambda _path: True)
+    monkeypatch.setattr(train_impl, "create_sb3_env", lambda *args, **kwargs: object())
+    monkeypatch.setattr(train_impl.Sb3VecEnvWrapper, "create_vec_env", create_vec_env)
+    monkeypatch.setattr(train_impl.VecNormalize, "load", capture_vec_normalize_load)
+    monkeypatch.setattr(train_impl, "setup_training_directory", lambda: "agxcave_outputs/sb3/resume-test")
+    monkeypatch.setattr(train_impl, "_save_resolved_configs", lambda *args: None)
+    monkeypatch.setattr(train_impl, "expected_vec_normalize_path", lambda _checkpoint: "vec_normalize_1_steps.pkl")
+    monkeypatch.setattr(train_impl.os.path, "isfile", lambda _path: True)
 
     # Setup: a normalized checkpoint is present, without creating any files.
     env_cfg = SimpleNamespace(
@@ -98,7 +98,7 @@ def test_resume_loads_vec_normalize_onto_the_raw_vec_env(monkeypatch):
 
     # Action: run the real training setup until it calls VecNormalize.load.
     with pytest.raises(_StopAfterVecNormalizeLoad) as load_call:
-        train_cli._run_sb3_training(env_cfg, agent_cfg, args_cli)
+        train_impl._run_sb3_training(env_cfg, agent_cfg, args_cli)
 
     # Assertions: with a correct resume setup the captured env is raw, so the
     # saved statistics produce 2.0. Current code captures the fresh normalizer

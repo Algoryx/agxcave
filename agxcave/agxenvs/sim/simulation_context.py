@@ -48,7 +48,11 @@ class SimulationContext:
                 "A SimulationContext already exists in this process. Close it before creating a new one."
             )
 
+        cfg.validate()
         self._external_agx_env = False
+        self._render_interval = cfg.render_interval
+
+        agx.setNumThreads(cfg.num_threads)
 
         # Create the simulation
         self._sim = agxSDK.Simulation()
@@ -90,6 +94,8 @@ class SimulationContext:
         app: agxOSG.ExampleApplication,
         root=None,
         timer: agx.HighAccuracyTimer | None = None,
+        *,
+        render_interval: int = 1,
     ) -> "SimulationContext":
         """
         Wrap an already-running AGX environment instead of creating a new one.
@@ -102,7 +108,8 @@ class SimulationContext:
         `app.setAutoStepping(...)` — callers may already be running under
         autostepping (e.g. `app.run()`), and forcing it off here would stop
         their simulation from advancing. `close()` must not be called on the
-        result.
+        result. Rendering defaults to an interval of one for an external AGX
+        application; pass ``render_interval=0`` to skip scene viewer creation.
         """
         ctx = cls.__new__(cls)
         ctx._sim = sim
@@ -111,6 +118,7 @@ class SimulationContext:
         ctx._timer = timer if timer is not None else agx.HighAccuracyTimer(True)
         ctx._dt = sim.getTimeStep()
         ctx._external_agx_env = True
+        ctx._render_interval = render_interval
         return ctx
 
     # ------------------------------------------------------------------
@@ -141,6 +149,11 @@ class SimulationContext:
         if self._sim is None:
             raise RuntimeError("Simulation Context has been closed")
         return self._sim
+
+    @property
+    def render_interval(self) -> int:
+        """Simulation steps between rendered frames; zero disables rendering."""
+        return self._render_interval
 
     @property
     def dt(self):

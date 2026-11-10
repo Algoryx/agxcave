@@ -5,7 +5,7 @@ from typing import Sequence
 import numpy as np
 
 from agxcave.agxenvs.assets import RigidBodyCollectionCfg
-from agxcave.agxenvs.scene.materials.contact_material import ContactMaterialParametersCfg
+from agxcave.agxenvs.scene.materials.contact_material_cfg import ContactMaterialParametersCfg
 from agxcave.agxenvs.utils.configclass import configclass
 
 from .log_pile import LogPile

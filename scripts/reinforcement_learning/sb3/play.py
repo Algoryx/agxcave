@@ -3,7 +3,9 @@
 import argparse
 import os
 import time
+from pathlib import Path
 from typing import cast
+from hydra.utils import to_absolute_path
 import numpy as np
 from stable_baselines3 import PPO
 from stable_baselines3.common.vec_env import VecNormalize, DummyVecEnv
@@ -12,7 +14,9 @@ import gymnasium as gym
 from agxcave.agxenvs.utils.hydra_utils import hydra_task_config
 from agxcave.agxenvs.utils.parse_cfg import parse_env_cfg
 from agxcave.agxrl.sb3 import get_task_and_clean_args
-from agxcave.agxrl.sb3.wrappers import EpisodeStatsWrapper, KeyBoardListenerWrapper, optional_realtime_wrapper
+from agxcave.agxenvs.realtime_wrapper import optional_realtime_wrapper
+from agxcave.agxrl.training_paths import task_output_path
+from agxcave.agxrl.sb3.wrappers import EpisodeStatsWrapper, KeyBoardListenerWrapper
 from agxcave.agxenvs.sim.simulation_context import ExitException
 from agxcave.cli.argparse_helper import add_rcs_arg, add_realtime_arg, build_agx_args, realtime_from_args
 import agxcave.agxtasks  # noqa: F401 - task registration
@@ -20,7 +24,12 @@ import agxcave.agxtasks  # noqa: F401 - task registration
 
 def add_play_args(parser):
     parser.add_argument("--task", type=str, required=True, help="Name of the task.")
-    parser.add_argument("--load-run", type=str, required=True, help="Run timestamp (e.g., 2025-09-01_10-31-06)")
+    parser.add_argument(
+        "--load-run",
+        type=str,
+        required=True,
+        help="Run timestamp under agxcave_outputs/sb3/<task>/<experiment>, or an explicit run directory.",
+    )
     parser.add_argument(
         "--checkpoint",
         type=str,
@@ -36,14 +45,6 @@ def add_play_args(parser):
     parser.add_argument("agx_args", nargs=argparse.REMAINDER, help="Additional AGX arguments")
 
 
-def task_name_to_folder(task_name):
-    if "Play" in task_name:  # remove play from task name if it exists
-        task_name = task_name.replace("-Play", "")
-    name = task_name.rsplit("/", 1)[-1].rsplit("-v", 1)[0]
-    name = name.lower().replace("-", "_")
-    return f"{name}_sb3"  # Add sb3 suffix
-
-
 parser = argparse.ArgumentParser(
     description="Evaluate trained SB3 agent in AGX Cave environments. If no checkpoint is specified, uses final model."
 )
@@ -53,14 +54,20 @@ args_cli = parser.parse_args(original_argv[1:])
 task_name: str = args_cli.task
 
 
-@hydra_task_config(task_name, "sb3_cfg_entry_point")
+@hydra_task_config(task_name, "sb3_ppo_cfg_entry_point")
 def main(env_cfg, agent_cfg):
     env_cfg.sim.headless = False
     cfg = parse_env_cfg(task_name, device="cpu", headless=False)
 
-    # Construct paths from simplified arguments
-    folder_name = task_name_to_folder(task_name)
-    run_dir = os.path.join("logs/sb3", folder_name, args_cli.load_run)
+    folder_name = agent_cfg["experiment_name"]
+    explicit_dir = Path(to_absolute_path(args_cli.load_run))
+    run_dir = (
+        str(explicit_dir)
+        if explicit_dir.is_dir() or Path(args_cli.load_run).is_absolute()
+        else to_absolute_path(
+            os.path.join("agxcave_outputs", "sb3", task_output_path(task_name), folder_name, args_cli.load_run)
+        )
+    )
 
     # Determine if using final model or checkpoint
     if args_cli.checkpoint is None or args_cli.checkpoint == "final":
@@ -105,7 +112,7 @@ def main(env_cfg, agent_cfg):
     base_env = gym.make(task_name, cfg=cfg, render_mode="human", agx_args=agx_args)
     wrapped_env = KeyBoardListenerWrapper(EpisodeStatsWrapper(base_env))
     real_time = realtime_from_args(args_cli)
-    wrapped_env = optional_realtime_wrapper(wrapped_env, real_time=real_time)
+    wrapped_env = optional_realtime_wrapper(wrapped_env, real_time=bool(real_time), real_time_factor=real_time or 1.0)
     # wrapped_env = EpisodeStatsWrapper(base_env)
     env = DummyVecEnv([lambda: wrapped_env])
 
