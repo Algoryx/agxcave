@@ -1,0 +1,4 @@
+- Update wood-log assets:
+    - Breaking change: Split shape-specific settings into concrete configs such as `CylinderLogCfg` and `HexagonalLogCfg`; use `SegmentedGeometryCfg` for bending, segmentation, and taper.
+    - Support seeded pile generation and individually configured logs with fixed pile-relative poses through `LogPileCfg`.
+    - Breaking change: Replace `set_properties` with `set_pose`; add `Log.from_properties` to reconstruct logs from saved properties.
