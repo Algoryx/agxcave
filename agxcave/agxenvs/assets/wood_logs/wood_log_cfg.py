@@ -115,6 +115,7 @@ class WoodLogCfg(RigidBodyCfg):
             length=properties["length"],
             color=(float(red), float(green), float(blue)),
         )
+        cfg.material_name = properties.get("material_name", cfg.material_name)
         raw = properties["segmented_geometry"]
         cfg.segmented_geometry = SegmentedGeometryCfg(
             num_segments=raw["num_segments"],

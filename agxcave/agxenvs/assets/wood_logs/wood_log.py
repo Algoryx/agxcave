@@ -67,6 +67,7 @@ class Log(RigidBody):
             "length": self.length,
             "transform": agx_affine_matrix4x4_to_list(self.body.getTransform()),
             "color": np.asarray(self.cfg.color).tolist(),
+            "material_name": self.cfg.material_name,
             "segmented_geometry": self.cfg.segmented_geometry.to_dict(),
         }
 

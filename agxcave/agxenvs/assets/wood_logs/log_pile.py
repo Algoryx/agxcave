@@ -40,7 +40,6 @@ class LogPile(RigidBodyCollection):
     yaw: float
     position: npt.NDArray[np.float64]
     sim: agxSDK.Simulation
-    _log_material: agx.Material
 
     def __init__(self, cfg: LogPileCfg):
         self.sim = simulation()
@@ -85,8 +84,6 @@ class LogPile(RigidBodyCollection):
                 self.cfg = template_cfg
 
         self.logs = [cast(Log, asset) for asset in self.assets.values()]
-        self._log_material = agx.Material(self.logs[0].cfg.material_name)
-        self.apply_material(self._log_material)
         self.reset()
 
     def _capture_initial_log_properties(self) -> None:
@@ -240,11 +237,6 @@ class LogPile(RigidBodyCollection):
         for log in self:
             for geom in log.body.getGeometries():
                 geom.setMaterial(material)
-
-    def get_material(self, name: str) -> agx.Material:
-        if name != self._log_material.getName():
-            raise KeyError(name)
-        return self._log_material
 
     def set_position(self, position: Sequence[float] | npt.NDArray[np.float64]):
         # Make sure position is 3-vector...

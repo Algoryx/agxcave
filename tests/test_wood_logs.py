@@ -292,6 +292,32 @@ def test_explicit_mapping_keys_identify_assets_independently_of_body_names(appli
     assert [log.body.getName() for log in pile] == expected_names
 
 
+def test_pile_preserves_and_restores_distinct_materials(application, tmp_path):
+    pile = LogPile(
+        LogPileCfg(
+            rigid_bodies={
+                "pine": CylinderLogCfg(material_name="Pine"),
+                "oak": SquareLogCfg(material_name="Oak"),
+                "pine2": CylinderLogCfg(material_name="Pine"),
+            }
+        )
+    )
+
+    def check_materials(candidate):
+        for log in candidate:
+            material = candidate.get_material(log.cfg.material_name)
+            assert log.body.getGeometries()[0].getMaterial() == material
+        with pytest.raises(KeyError):
+            candidate.get_material("Unknown")
+
+    check_materials(pile)
+    path = tmp_path / "materials.bin"
+    pile.save(path)
+    restored = LogPile.from_file(path)
+    assert [log.cfg.material_name for log in restored] == ["Pine", "Oak", "Pine"]
+    check_materials(restored)
+
+
 def test_explicit_pile_construction_preserves_caller_config_for_reuse(application):
     cfg = LogPileCfg(
         rigid_bodies={
