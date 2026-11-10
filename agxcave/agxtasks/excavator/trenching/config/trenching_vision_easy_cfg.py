@@ -3,7 +3,7 @@
 from agxcave.agxenvs.utils.configclass import ConfigBase, configclass
 from agxcave.agxenvs.terrains import HeightfieldGeneratorCfg
 from agxcave.agxtasks.excavator.trenching.config.trenching_vision_cfg import TrenchingVisionEnvCfg
-from agxcave.agxenvs.terrains.heightfield_recipes_cfg import FlatCfg
+from agxcave.agxenvs.terrains.heightfield_recipes_cfg import FlatCfg, AndMountainsInHorizonCfg
 from agxcave.agxtasks.excavator.mdp.actions.excavator_action_cfg import (
     ExcavatorJointVelocityActionCfg,
 )
@@ -48,5 +48,7 @@ class TrenchingVisionEasyEnvCfg(TrenchingVisionEnvCfg):
         self.events.randomize_tool_terrain_cm_params = None
         self.events.randomize_attachment = None
 
-        # Make the terrain completely flat
-        self.scene.terrain.heightfield = HeightfieldGeneratorCfg(recipe=FlatCfg())
+        # Keep the work area flat, retaining only the low peripheral hills.
+        self.scene.terrain.heightfield = HeightfieldGeneratorCfg(
+            recipe=FlatCfg() + AndMountainsInHorizonCfg(width=28, height_scale=0.4)
+        )

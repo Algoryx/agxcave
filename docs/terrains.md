@@ -28,12 +28,20 @@ terrain = at.get_terrain()
 `artificial_terrains`.
 
 ```python
+from agxcave.agxenvs.terrains import (
+    DeformableTerrainCfg,
+    HeightfieldGeneratorCfg,
+    ParticleMaterialMode,
+    ParticleUpsamplingMode,
+)
+from agxcave.agxenvs.terrains.heightfield_recipes_cfg import FlatCfg
+
 terrain = DeformableTerrainCfg(
     terrain_material="sand_1",
     visual_roughness=1.0,
-    visual_specular_color=(0.0, 0.0, 0.0),
-    shader_diffuse_color=(2.0, 2.0, 2.0),
-    visual_gamma=0.67,
+    shader_diffuse_color=(1.0, 1.0, 1.0),
+    particle_material_mode=ParticleMaterialMode.INHERIT_TERRAIN,
+    particle_upsampling_mode=ParticleUpsamplingMode.DISABLED,
     render_heights=False,
     render_compaction=True,
     num_elements_x=300,
@@ -44,12 +52,49 @@ terrain = DeformableTerrainCfg(
 )
 ```
 
-`visual_roughness`, `visual_specular_color`, and `visual_gamma` configure the rendered terrain surface.
-`shader_diffuse_color` is an HDR input applied only under `--useShaders`, before the shader's tone mapping. The
-defaults are calibrated to preserve the terrain texture's brightness and contrast while producing a matte surface,
-matching the non-shader terrain more closely without changing the physical terrain material.
+`visual_material` selects the PBR material archive; the default is bundled with the
+package. `visual_texture_scale` controls texture repetition, `visual_roughness`
+controls the surface roughness, and `shader_diffuse_color` applies a base-color tint
+in agxRender. These settings affect appearance independently of the physical
+`terrain_material`. `visual_specular_color`, `visual_gamma` and
+`debug_render_particles` have been removed.
+
+GPU soil particles inherit the terrain material by default. Set
+`particle_material_mode=ParticleMaterialMode.DEFAULT` to use the renderer's default
+particle material instead. Visual upsampling is disabled by default; optional
+`PARTICLE_BOUND` and `VOXEL_GRID` modes use `particle_upsampling_factor` to control
+refinement without changing physical particles or their collisions.
+
+Hydra overrides use enum names, for example:
+
+```text
+env.scene.terrain.particle_material_mode=INHERIT_TERRAIN
+env.scene.terrain.particle_upsampling_mode=DISABLED
+```
 
 `regenerate_each_episode` determines whether the terrain is regenerated each episode or reused.
+The renderer is created during terrain initialization and reused across resets.
+
+### Excavator scenes
+
+Excavator tasks share lighting and the bundled `minedump_flats_2k.hdr` background
+through `ExcavatorSceneCfg` in `agxcave/agxtasks/excavator/scene_cfg.py`. The sun
+direction matches the sun in that background. Fog and bloom are disabled; screen
+space global illumination and reflections are enabled. General render controls
+belong to `SceneDecoratorCfg`.
+
+Each task keeps its own `DeformableTerrainCfg`, using physical `sand_1`, the bundled
+sand visual material and a texture scale of `(8.0, 8.0)`. Low peripheral hills are
+added with `AndMountainsInHorizonCfg`, which uses the native Donut recipe and
+preserves the preceding terrain recipe. These hills change the outer heightfield;
+they are not a separate visual backdrop. Particle upsampling remains disabled.
+
+The base Komatsu model's paint, window tint, steel and undercarriage finishes are
+configured in `agxcave/agxenvs/assets/KomatsuExcavator/openPLX/visual_materials.openplx`
+and assigned in `excavatorPC138US.openplx`. Weathering uses existing mesh UVs;
+unmapped painted meshes use a plain material. Window glass uses transparency and
+tint; transmission and refraction are not configured by these materials.
+The custom track shoes use `Excavator_shoe.mtl` with separate link and pad materials.
 
 ### Installation and use
 The package is included in the requirements file (`agxcave/pyproject.toml`).

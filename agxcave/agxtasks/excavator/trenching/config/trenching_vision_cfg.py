@@ -5,7 +5,6 @@ from agxcave.agxenvs.managers import ObservationTermCfg, ObservationGroupCfg
 from agxcave.agxenvs.managers.scene_entity_cfg import SceneEntityCfg
 from agxcave.agxenvs.sensors import CameraSensorCfg
 
-from agxcave.agxenvs.scene.scene_decorator_cfg import SceneDecoratorCfg
 from agxcave.agxenvs.assets.KomatsuExcavator.komatsu_excavator_cfg import (
     KOMATSU_EXCAVATOR_CFG,
     base_observer_name,
@@ -20,7 +19,6 @@ from agxcave.agxtasks.excavator.trenching.config.trenching_cfg import (
 
 @configclass
 class TrenchingVisionSceneCfg(SceneCfg):
-    scene_decorator = SceneDecoratorCfg(enable_shaders=False, enable_shadows=False, shadow_method=1)
     robot = KOMATSU_EXCAVATOR_CFG
     # extend with camera
     cabin_camera = CameraSensorCfg(

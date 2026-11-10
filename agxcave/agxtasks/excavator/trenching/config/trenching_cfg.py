@@ -22,7 +22,7 @@ from agxcave.agxenvs.managers import (
     TerminationTermCfg,
 )
 from agxcave.agxenvs.managers.scene_entity_cfg import SceneEntityCfg
-from agxcave.agxenvs.scene import InteractiveSceneCfg, ResetRelaxationCfg, SceneDecoratorCfg
+from agxcave.agxenvs.scene import ResetRelaxationCfg
 from agxcave.agxenvs.scene.materials.contact_material_cfg import ContactMaterialParametersCfg, ParamDirection
 from agxcave.agxenvs.scene.materials.material import TerrainBulkPropertiesCfg
 from agxcave.agxenvs.sensors import HeightScannerCfg, IdealIMUCfg
@@ -35,8 +35,10 @@ from agxcave.agxenvs.terrains.heightfield_recipes_cfg import (
     AndFlatInCenterCfg,
     AndSetDifficulty,
     LoadOrGenerateAndSetSlopeCfg,
+    AndMountainsInHorizonCfg,
 )
 from agxcave.agxenvs.utils.configclass import ConfigBase, configclass
+from agxcave.agxtasks.excavator.scene_cfg import ExcavatorSceneCfg
 from agxcave.agxtasks.excavator import mdp as excavator_mdp
 from agxcave.agxtasks.excavator.mdp.actions.excavator_action_cfg import (
     ExcavatorJointVelocityActionCfg,
@@ -52,8 +54,7 @@ for _controller in KOMATSU_EXCAVATOR_CFG.controllers.values():
 
 
 @configclass
-class SceneCfg(InteractiveSceneCfg):
-    scene_decorator = SceneDecoratorCfg(enable_shaders=False)
+class SceneCfg(ExcavatorSceneCfg):
     viewer = ViewerCfg(
         eye=(16, 3, 5),
         center=(1, 3, 2),
@@ -63,8 +64,8 @@ class SceneCfg(InteractiveSceneCfg):
     imu = IdealIMUCfg(attachment_frame_name=robot.plx_cfg.get_full_name("Body.B1_ObserverBase"))
     reset_relaxation = ResetRelaxationCfg(max_steps=60, fail_on_unstable=False)
 
-    # override the terrain from Excavator Scene, basically just to show it can be done.
     terrain = DeformableTerrainCfg(
+        visual_texture_scale=(8.0, 8.0),
         terrain_material="sand_1",
         render_heights=False,
         render_compaction=True,
@@ -76,6 +77,7 @@ class SceneCfg(InteractiveSceneCfg):
             + AndFlatInCenterCfg(pitch_deg=5)
             + AndSetDifficulty(difficulty=0.2)
             + AndChanceOfAlreadyDug(direction="y", position=(0, 5))
+            + AndMountainsInHorizonCfg(width=28, height_scale=0.4)
         ),
         regenerate_each_episode=True,
     )

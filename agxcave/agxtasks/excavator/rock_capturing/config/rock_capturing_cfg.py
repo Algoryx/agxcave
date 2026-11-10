@@ -2,6 +2,7 @@
 # Viktor Wiberg | viktor.wiberg@algoryx.com
 
 from agxcave.agxenvs.utils.configclass import ConfigBase, configclass
+from agxcave.agxtasks.excavator.scene_cfg import ExcavatorSceneCfg
 from agxcave.agxenvs import ManagerBasedEnvCfg
 from agxcave.agxenvs.managers import RewardTermCfg
 from agxcave.agxenvs.managers import EventTermCfg
@@ -14,7 +15,9 @@ from agxcave.agxtasks.excavator.mdp.actions.excavator_action_cfg import (
 from agxcave.agxenvs.managers.scene_entity_cfg import SceneEntityCfg
 from agxcave.agxenvs.assets import MeshObjectCfg
 from agxcave.agxenvs.sim import SimulationCfg
-from agxcave.agxenvs.scene import InteractiveSceneCfg, ResetRelaxationCfg, SceneDecoratorCfg
+from agxcave.agxenvs.terrains import DeformableTerrainCfg, HeightfieldGeneratorCfg
+from agxcave.agxenvs.terrains.heightfield_recipes_cfg import FlatCfg, AndMountainsInHorizonCfg
+from agxcave.agxenvs.scene import ResetRelaxationCfg
 from agxcave.agxenvs.common import ViewerCfg
 from agxcave.agxenvs.sensors import IdealIMUCfg
 from agxcave.agxenvs.assets.KomatsuExcavator.komatsu_excavator_cfg import (
@@ -27,14 +30,12 @@ from agxcave.agxenvs.assets.KomatsuExcavator.komatsu_excavator_cfg import (
 # NOTE Use this for an operator view from the cabin
 # from agxcave.agxenvs.assets.KomatsuExcavator.komatsu_excavator_cfg import VIEWER_CABIN_CFG
 
-from agxcave.agxenvs.terrains import DeformableTerrainCfg
 from agxcave.agxtasks.excavator import mdp
 from .contact_material_cfg import STONE_PARTICLE_CFG, STONE_TERRAIN_CFG
 
 
 @configclass
-class SceneCfg(InteractiveSceneCfg):
-    scene_decorator = SceneDecoratorCfg(enable_shaders=False)
+class SceneCfg(ExcavatorSceneCfg):
     viewer = ViewerCfg(
         eye=(16, 3, 5),
         center=(1, 3, 2),
@@ -48,6 +49,8 @@ class SceneCfg(InteractiveSceneCfg):
     imu = IdealIMUCfg(attachment_frame_name=robot.plx_cfg.get_full_name("Body.B1_ObserverBase"))
     reset_relaxation = ResetRelaxationCfg(max_steps=60, fail_on_unstable=False)
     terrain = DeformableTerrainCfg(
+        heightfield=HeightfieldGeneratorCfg(recipe=FlatCfg() + AndMountainsInHorizonCfg(width=28, height_scale=0.4)),
+        visual_texture_scale=(8.0, 8.0),
         terrain_material="sand_1",
         render_heights=False,
         render_compaction=True,

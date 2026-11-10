@@ -1,12 +1,15 @@
 # Viktor Wiberg | viktor.wiberg@algoryx.com
 
 from agxcave.agxenvs.utils.configclass import ConfigBase, configclass
+from agxcave.agxtasks.excavator.scene_cfg import ExcavatorSceneCfg
 from agxcave.agxenvs import ManagerBasedEnvCfg
 from agxcave.agxenvs.sim import SimulationCfg
 from agxcave.agxenvs.managers import RewardTermCfg
 from agxcave.agxenvs.managers import TerminationTermCfg
 from agxcave.agxenvs.managers import ObservationGroupCfg, ObservationTermCfg
-from agxcave.agxenvs.scene import InteractiveSceneCfg, ResetRelaxationCfg, SceneDecoratorCfg
+from agxcave.agxenvs.terrains import DeformableTerrainCfg, HeightfieldGeneratorCfg
+from agxcave.agxenvs.terrains.heightfield_recipes_cfg import FlatCfg, AndMountainsInHorizonCfg
+from agxcave.agxenvs.scene import ResetRelaxationCfg
 from agxcave.agxenvs.managers.scene_entity_cfg import SceneEntityCfg
 from agxcave.agxenvs import mdp
 from agxcave.agxenvs.common import ViewerCfg
@@ -21,12 +24,10 @@ from agxcave.agxtasks.excavator.mdp.actions.excavator_action_cfg import (
     ExcavatorJointVelocityActionCfg,
 )
 from agxcave.agxtasks.excavator import mdp as excavator_mdp
-from agxcave.agxenvs.terrains import DeformableTerrainCfg
 
 
 @configclass
-class SceneCfg(InteractiveSceneCfg):
-    scene_decorator = SceneDecoratorCfg(enable_shaders=False)
+class SceneCfg(ExcavatorSceneCfg):
     viewer = ViewerCfg(
         eye=(16, 3, 5),
         center=(1, 3, 2),
@@ -35,7 +36,11 @@ class SceneCfg(InteractiveSceneCfg):
     robot = KOMATSU_EXCAVATOR_CFG
     imu = IdealIMUCfg(attachment_frame_name=robot.plx_cfg.get_full_name("Body.B1_ObserverBase"))
     reset_relaxation = ResetRelaxationCfg(max_steps=60, fail_on_unstable=False)
-    terrain = DeformableTerrainCfg(terrain_material="sand_1")
+    terrain = DeformableTerrainCfg(
+        heightfield=HeightfieldGeneratorCfg(recipe=FlatCfg() + AndMountainsInHorizonCfg(width=28, height_scale=0.4)),
+        terrain_material="sand_1",
+        visual_texture_scale=(8.0, 8.0),
+    )
     bucket_terrain_cm = BUCKET_TERRAIN_CFG
     bucket_particle_cm = BUCKET_PARTICLE_CFG
     track_terrain_cm = TRACK_TERRAIN_CFG
