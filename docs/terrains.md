@@ -81,7 +81,8 @@ Excavator tasks share lighting and the bundled `minedump_flats_2k.hdr` backgroun
 through `ExcavatorSceneCfg` in `agxcave/agxtasks/excavator/scene_cfg.py`. The sun
 direction matches the sun in that background. Fog and bloom are disabled; screen
 space global illumination and reflections are enabled. General render controls
-belong to `SceneDecoratorCfg`.
+belong to `SceneDecoratorCfg`. agxRender always uses shaders; the legacy
+`enable_shaders` switch has been removed.
 
 Each task keeps its own `DeformableTerrainCfg`, using physical `sand_1`, the bundled
 sand visual material and a texture scale of `(8.0, 8.0)`. Low peripheral hills are

@@ -1,0 +1,1 @@
+  - Remove the unused legacy enable_shaders option from SceneDecoratorCfg and update task, script and test configurations. agxRender always uses shaders.

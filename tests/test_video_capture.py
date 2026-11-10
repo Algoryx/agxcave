@@ -17,7 +17,7 @@ from agxcave.agxenvs.utils.configclass import configclass
 
 @configclass
 class _CaptureSceneCfg(InteractiveSceneCfg):
-    scene_decorator: SceneDecoratorCfg = SceneDecoratorCfg(enable_shaders=False)
+    scene_decorator: SceneDecoratorCfg = SceneDecoratorCfg()
     box: BoxRigidBodyCfg = BoxRigidBodyCfg(motion_control="static")
 
 

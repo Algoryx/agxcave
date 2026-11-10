@@ -64,8 +64,6 @@ class SceneDecoratorCfg(ConfigBase):
 
     enable_logo: bool = False
     """Show the AGX logo in the rendered view and captured images."""
-    enable_shaders: bool = True
-    """Legacy configuration option; agxRender always uses shaders and ignores this flag."""
     enable_shadows: bool = True
     """Enable shadows cast by scene lighting."""
     shadow_method: Literal[0, 1] = 0

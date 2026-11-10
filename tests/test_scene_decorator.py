@@ -18,6 +18,7 @@ def test_environment_map_is_disabled_by_default(monkeypatch):
     cfg = SceneDecoratorCfg()
     assert cfg.environment_map is None
     assert cfg.sky_box is None
+    assert "enable_shaders" not in cfg.to_dict()
     removed = []
     renderer = scene_decorator_module.agxRender
     monkeypatch.setattr(renderer, "removeEnvironmentMap", lambda: removed.append(True))

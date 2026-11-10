@@ -170,7 +170,6 @@ class LiftPartSceneCfg(InteractiveSceneCfg):
             size=500,
         ),
         enable_logo=True,
-        enable_shaders=False,
     )
     viewer = ViewerCfg(
         eye=(-0.1629, 2.0104, 0.4636),
