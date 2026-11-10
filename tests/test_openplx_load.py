@@ -169,3 +169,56 @@ def test_articulation_uses_configured_openplx_load_class():
         )
     finally:
         sim_ctx.close()
+
+
+@pytest.mark.parametrize("alpha", [None, 1.0, 0.98, 0.22])
+def test_openplx_load_honors_authored_transparency_without_changing_opaque_materials(application, tmp_path, alpha):
+    material = ""
+    assignment = ""
+    if alpha is not None:
+        material = f"""const Finish is Visuals.Materials.Material:
+    with Visuals.Materials.SurfaceFeatures.BaseColor
+    with Visuals.Materials.SurfaceFeatures.Transparency
+    base_color_tint: {{0.4, 0.5, 0.6, 1.0}}
+    alpha: {alpha}
+
+"""
+        assignment = "            material: Finish\n"
+    model = tmp_path / "transparency.openplx"
+    model.write_text(
+        material
+        + """TransparencySample is Physics3D.System:
+    body is Physics3D.Bodies.RigidBody:
+        inertia.mass: 1.0
+        collision is Physics3D.Geometries.Box:
+            size: {0.1, 0.1, 0.1}
+        visual is Visuals.Geometries.Box:
+            size: {0.1, 0.1, 0.1}
+"""
+        + assignment
+    )
+    result, _ = OpenPLXLoad(OpenPLXLoadCfg(namespace=None, model_path=model, model_name="TransparencySample")).load()
+    visuals = list(result.toAgxVisualsMapper().getAddedVisualGeometries())
+    assert len(visuals) == 1
+    handle = agxRender.findVisual(visuals[0])
+    expected = agxRender.BlendMode.ALPHA if alpha is not None and alpha < 1.0 else agxRender.BlendMode.OPAQUE
+    assert agxRender.getBlendMode(handle) == expected
+
+
+def test_excavator_glass_uses_alpha_blending(application):
+    assets = Path(__file__).resolve().parents[1] / "agxcave/agxenvs/assets"
+    result, _ = OpenPLXLoad(
+        OpenPLXLoadCfg(
+            namespace="excavator",
+            model_path=assets / "KomatsuExcavator/openPLX/excavatorPC138US.openplx",
+            model_name="KomatsuExcavator",
+        )
+    ).load()
+    visuals = list(result.toAgxVisualsMapper().getAddedVisualGeometries())
+    for name, expected in (
+        (".Body.visual_FrontWindow", agxRender.BlendMode.ALPHA),
+        (".Body.visual_CabinBottom", agxRender.BlendMode.OPAQUE),
+    ):
+        matching = [geometry for geometry in visuals if name in str(geometry.getName())]
+        assert matching, name
+        assert all(agxRender.getBlendMode(agxRender.findVisual(geometry)) == expected for geometry in matching)

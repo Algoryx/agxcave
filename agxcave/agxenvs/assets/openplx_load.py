@@ -39,6 +39,19 @@ class OpenPLXLoad:
         errors = list(agxOpenPLX.get_error_strings(result.errors()))
         if errors:
             raise RuntimeError(f"Failed to load OpenPLX file: {self.cfg.model_path}\n" + "\n".join(errors))
+        # NOTE: Temporary workaround: native mapping imports OpenPLX opacity but leaves
+        # the agxRender blend mode opaque. Request native support for authored
+        # transparency by default (including alpha maps with alpha=1), then remove
+        # this loop. A loader opt-in flag should not be required for that behavior.
+        for geometry in result.toAgxVisualsMapper().getAddedVisualGeometries():
+            for shape in geometry.getShapes():
+                render_data = shape.getRenderData()
+                if render_data is None:
+                    continue
+                material = render_data.getRenderMaterial()
+                if material is not None and material.getTransparency() > 0.0:
+                    agxRender.setBlendMode(agxRender.findVisual(geometry), agxRender.BlendMode.ALPHA)
+                    break
         if not self.cfg.visible:
             # agxRender has no per-load visual root. Hide the resulting collision visuals
             # instead of creating a legacy OSG scene graph.
