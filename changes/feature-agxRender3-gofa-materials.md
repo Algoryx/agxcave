@@ -1,0 +1,1 @@
+  - Refine default GoFa and Schunk OpenPLX finishes with grey/white robot paint, separate joint and flange materials, a satin metallic gripper housing, bright steel fingers and a matte camera bracket. Preserve existing detail colours, robot mechanics and finger geometry across control and tool variants.

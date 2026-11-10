@@ -5,7 +5,7 @@ import @"finger_wara.obj" as ExportedMeshes.wara_finger.Root
 
 trait finger_2Body:
 	visual_finger_2 is ExportedMeshes.finger_2.Root with Visuals.Materials.VisualMaterialOverrideTrait:
-		material_override: mat_1_015
+		material_override: EGU60FingerSteel
 		local_transform.position: {0.000000, 0.000000, -0.000008}
 		local_transform.rotation: {0.000000, -0.000000, -0.000000, 1.000000}
 		local_transform.scale: {0.001000, 0.001000, 0.001000}
@@ -17,7 +17,7 @@ trait finger_2Body:
 
 trait finger_1Body:
 	visual_finger_1 is ExportedMeshes.finger_1.Root with Visuals.Materials.VisualMaterialOverrideTrait:
-		material_override: mat_1_001
+		material_override: EGU60FingerSteel
 		local_transform.position: {0.000000, 0.000000, -0.000008}
 		local_transform.rotation: {0.000000, 0.000000, 0.000000, 1.000000}
 		local_transform.scale: {0.001000, 0.001000, 0.001000}
@@ -34,7 +34,7 @@ trait finger_1Body:
 
 trait WaraFinger1Body:
 	visual_finger_1 is ExportedMeshes.wara_finger.Root with Visuals.Materials.VisualMaterialOverrideTrait:
-		material_override: mat_1_001
+		material_override: EGU60FingerSteel
 		local_transform.position: {-0.010800, 0.007290, -0.000004}
 		local_transform.rotation: {-0.707106781, 0.000000000, 0.000000000, 0.707106781}
 		local_transform.scale: {0.001000, 0.001000, 0.001000}
@@ -51,7 +51,7 @@ trait WaraFinger1Body:
 
 trait WaraFinger2Body:
 	visual_finger_2 is ExportedMeshes.wara_finger.Root with Visuals.Materials.VisualMaterialOverrideTrait:
-		material_override: mat_1_015
+		material_override: EGU60FingerSteel
 		local_transform.position: {-0.010531, 0.009489, -0.000004}
 		local_transform.rotation: {-0.707106781, 0.000000000, 0.000000000, 0.707106781}
 		local_transform.scale: {0.001000, 0.001000, 0.001000}
