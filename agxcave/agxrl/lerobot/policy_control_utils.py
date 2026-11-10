@@ -132,16 +132,29 @@ def load_sb3_policy_model(
     if algorithm not in {"PPO", "SAC"}:
         raise ValueError(f"Unsupported SB3 algorithm: {algorithm}")
     model = (PPO if algorithm == "PPO" else SAC).load(checkpoint_path, device=device)
-    policy_space = policy_obs_wrapper.observation_space
-    matches = model.observation_space == policy_space
-    if isinstance(policy_space, gym.spaces.Box) and is_image_space(policy_space) and not matches:
-        if not is_image_space_channels_first(policy_space):
-            matches = model.observation_space == VecTransposeImage.transpose_space(policy_space)
-    if not matches:
+    if not _policy_observation_spaces_match(model.observation_space, policy_obs_wrapper.observation_space):
         raise ValueError("The policy observation space does not match the saved model observation space.")
     if model.action_space != policy_obs_wrapper.action_space:
         raise ValueError("The policy action space does not match the saved model action space.")
     return model, vec_normalize
+
+
+def _policy_observation_spaces_match(model_space: gym.Space, policy_space: gym.Space) -> bool:
+    """Compare policy spaces, accounting for SB3's image transposition."""
+    if model_space == policy_space:
+        return True
+    if isinstance(policy_space, gym.spaces.Dict):
+        transposed_spaces = {
+            key: VecTransposeImage.transpose_space(space, key)
+            if isinstance(space, gym.spaces.Box) and is_image_space(space) and not is_image_space_channels_first(space)
+            else space
+            for key, space in policy_space.spaces.items()
+        }
+        return model_space == gym.spaces.Dict(transposed_spaces)
+    if isinstance(policy_space, gym.spaces.Box) and is_image_space(policy_space):
+        if not is_image_space_channels_first(policy_space):
+            return model_space == VecTransposeImage.transpose_space(policy_space)
+    return False
 
 
 def build_policy_action_fn(
