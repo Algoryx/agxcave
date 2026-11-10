@@ -24,6 +24,7 @@ class StepContext:
 class SceneDecorator:
     def __init__(self, cfg: SceneDecoratorCfg):
         self.cfg = cfg
+        self._lights: dict[str, agxRender.LightHandle] = {}
         agxRender.setEnableLogo(self.cfg.enable_logo)
         agxRender.setEnableShadows(self.cfg.enable_shadows)
         agxRender.setEnableEyeAdaption(self.cfg.enable_eye_adaption)
@@ -34,6 +35,16 @@ class SceneDecorator:
         agxRender.setLightDirection(sun, agx.Vec3f(*self.cfg.sun_direction).normal())
         agxRender.setLightColor(sun, agx.Vec4f(*self.cfg.sun_color))
         agxRender.setLightIntensity(sun, self.cfg.sun_intensity)
+        for name, light in self.cfg.rectangular_lights.items():
+            self._lights[name] = agxRender.createRectangularLight(
+                agx.Vec3f(*light.position),
+                agx.Vec3f(*light.normal).normal(),
+                agx.Vec3f(*light.right).normal(),
+                light.width,
+                light.height,
+                agx.Vec4f(*light.color),
+                light.intensity,
+            )
 
         if self.cfg.sky_box is not None:
             # An explicit background color overrides the renderer sky/environment map.
@@ -59,6 +70,12 @@ class SceneDecorator:
         self.c_rew = agx.Vec4f(1.0, 0.27, 0.0, 1.0)
         self.c_info = agx.Vec4f(1.0, 0.27, 0.0, 1.0)
         self._hud = agxRender.createHudText("", agx.Vec2f(0.02, 0.02), self.cfg.font_size, self.c_header)
+
+    def close(self) -> None:
+        """Release owned lights without changing other scene lighting."""
+        for light in self._lights.values():
+            agxRender.destroyLight(light)
+        self._lights.clear()
 
     def _configure_render_settings(self) -> None:
         """Apply all configured renderer effects explicitly for this scene."""

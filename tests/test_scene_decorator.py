@@ -215,3 +215,63 @@ def test_scene_constructs_configured_decorator_and_forwards_overlay_updates(sim_
         assert decorator.contexts == [context]
     finally:
         scene.close()
+
+
+def test_rectangular_lights_apply_config_and_are_released_with_scene(sim_ctx, monkeypatch):
+    from agxcave.agxenvs.scene import RectangularLightCfg
+
+    renderer = scene_decorator_module.agxRender
+    native_create = renderer.createRectangularLight
+    created = []
+
+    def create_light(position, normal, right, width, height, color, intensity):
+        created.append((position, width, height))
+        return native_create(position, normal, right, width, height, color, intensity)
+
+    monkeypatch.setattr(renderer, "createRectangularLight", create_light)
+    cfg = InteractiveSceneCfg(
+        viewer=None,
+        scene_decorator=SceneDecoratorCfg(
+            rectangular_lights={
+                "ceiling": RectangularLightCfg(position=(0.2, 0.4, 2.5), width=1.2, height=0.5, intensity=10.0)
+            }
+        ),
+    )
+    scene = InteractiveScene(cfg, sim_ctx)
+    try:
+        light = scene.scene_decorator._lights["ceiling"]
+        assert light.isValid()
+        # Light world transforms are updated by rendering, which this headless
+        # test does not start. Verify the forwarded placement and real handle lifetime.
+        position, width, height = created[0]
+        assert (width, height) == (1.2, 0.5)
+        assert (position.x(), position.y(), position.z()) == pytest.approx((0.2, 0.4, 2.5))
+        assert renderer.getLightIntensity(light) == pytest.approx(10.0)
+    finally:
+        scene.close()
+    assert renderer.getLightIntensity(light) == -1.0
+    scene.scene_decorator.close()
+    assert scene.scene_decorator._lights == {}
+
+
+def test_rectangular_lights_survive_yaml_roundtrip_and_overrides():
+    from omegaconf import OmegaConf
+    from agxcave.agxenvs.scene import RectangularLightCfg
+
+    cfg = SceneDecoratorCfg(rectangular_lights={"ceiling": RectangularLightCfg(intensity=10.0)})
+    reference = cfg.copy()
+    serialized = OmegaConf.create(cfg.to_dict())
+    overridden = OmegaConf.merge(serialized, {"rectangular_lights": {"ceiling": {"intensity": 7.0}}})
+    restored = OmegaConf.to_container(OmegaConf.create(OmegaConf.to_yaml(overridden)), resolve=True)
+    reference.from_dict(restored)
+    assert isinstance(reference.rectangular_lights["ceiling"], RectangularLightCfg)
+    assert reference.rectangular_lights["ceiling"].intensity == 7.0
+    assert cfg.rectangular_lights["ceiling"].intensity == 10.0
+
+
+@pytest.mark.parametrize("settings", [{"width": 0}, {"height": -1}, {"intensity": -1}])
+def test_rectangular_light_rejects_invalid_dimensions_and_intensity(settings):
+    from agxcave.agxenvs.scene import RectangularLightCfg
+
+    with pytest.raises(ValueError):
+        RectangularLightCfg(**settings).validate()

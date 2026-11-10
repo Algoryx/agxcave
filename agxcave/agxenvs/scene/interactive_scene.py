@@ -281,7 +281,7 @@ class InteractiveScene:
             sensor.reset()
 
     def close(self) -> None:
-        """Close the camera controller, sensors, assets, then terrain.
+        """Close the camera controller, sensors, assets, terrain and decorator lights.
 
         Simulation teardown handles remaining AGX objects. If a close() call
         raises, subsequent objects are not closed.
@@ -296,6 +296,7 @@ class InteractiveScene:
 
         if self.terrain is not None:
             self.terrain.close()
+        self.scene_decorator.close()
 
     def post_reset_relaxation(self) -> ResetRelaxationResult:
         """Step the simulation to settle participating assets after reset events.

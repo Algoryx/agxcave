@@ -8,6 +8,32 @@ from .sky_box_cfg import SkyBoxCfg
 
 
 @configclass
+class RectangularLightCfg(ConfigBase):
+    """A broad light source, such as a ceiling fixture, in world coordinates."""
+
+    position: tuple[float, float, float] = (0.0, 0.0, 3.0)
+    """Centre of the light in metres."""
+    normal: tuple[float, float, float] = (0.0, 0.0, -1.0)
+    """Direction the light faces; normalized before use."""
+    right: tuple[float, float, float] = (1.0, 0.0, 0.0)
+    """Width direction of the light, perpendicular to its normal; normalized before use."""
+    width: float = 1.0
+    """Light width in metres."""
+    height: float = 1.0
+    """Light height in metres, measured in its plane."""
+    color: tuple[float, float, float, float] = (1.0, 1.0, 1.0, 1.0)
+    """Light RGB colour; alpha is ignored by agxRender."""
+    intensity: float = 1.0
+    """Light intensity in agxRender units."""
+
+    def validate(self) -> None:
+        if self.width <= 0 or self.height <= 0:
+            raise ValueError("Rectangular light width and height must be positive")
+        if self.intensity < 0:
+            raise ValueError("Rectangular light intensity must be non-negative")
+
+
+@configclass
 class SceneDecoratorCfg(ConfigBase):
     """Scene lighting, rendering effects and text overlays.
 
@@ -36,6 +62,8 @@ class SceneDecoratorCfg(ConfigBase):
     """RGBA color of the directional sun light."""
     sun_direction: Tuple[float, float, float] = (-0.38, -0.28, 0.88)
     """Direction toward the sun in AGX world coordinates, normalized before use."""
+    rectangular_lights: dict[str, RectangularLightCfg] = {}
+    """Named area lights created and owned by this decorator; empty leaves the default lighting unchanged."""
     exposure: float = 1.0
     """Exposure multiplier before tone mapping; scales automatic exposure when eye adaption is enabled."""
     enable_eye_adaption: bool = False

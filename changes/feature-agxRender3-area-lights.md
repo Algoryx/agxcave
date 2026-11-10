@@ -1,0 +1,1 @@
+  - Add named rectangular area lights to SceneDecoratorCfg for broad indoor lighting. SceneDecorator creates the configured lights and releases them when the scene closes. Light configurations support YAML round-tripping and overrides without changing default scene lighting when no extra lights are configured.

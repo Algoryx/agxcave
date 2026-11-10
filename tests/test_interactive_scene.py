@@ -309,6 +309,7 @@ def test_interactive_scene_close_continues_close_callchain():
     scene._terrain = Closable("terrain")
     scene._contact_materials = {"contact": object()}
     scene._target_frame = "target_frame"
+    scene.scene_decorator = Closable("decorator")
 
     scene.close()
 
@@ -317,6 +318,7 @@ def test_interactive_scene_close_continues_close_callchain():
         "sensor.close",
         "asset.close",
         "terrain.close",
+        "decorator.close",
     ]
 
 
