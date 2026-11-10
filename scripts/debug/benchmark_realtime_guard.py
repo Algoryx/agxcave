@@ -51,7 +51,7 @@ def main():
     if args.pin_cpu:
         if not hasattr(os, "sched_setaffinity"):
             parser.error("--pin-cpu requires OS CPU affinity support")
-        os.sched_setaffinity(0, {min(os.sched_getaffinity(0))})
+        os.sched_setaffinity(0, {min(os.sched_getaffinity(0))}) # pyright: ignore - runtime check prevents this call
     worker = None
     if args.load:
         worker = subprocess.Popen([sys.executable, "-c", "while True: pass"])
