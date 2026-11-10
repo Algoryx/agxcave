@@ -57,10 +57,13 @@ def test_viewer_orbit_state_preserves_configured_pose_on_first_joystick_update(m
     """The first relative joystick update must start from the configured orbit pose."""
     camera = agxRender.CameraData()
     calls = []
-    _patch_camera(monkeypatch, SimpleNamespace(
-        getCameraData=lambda: camera,
-        applyCameraData=lambda data: calls.append((data.eye, data.center, data.up)),
-    ))
+    _patch_camera(
+        monkeypatch,
+        SimpleNamespace(
+            getCameraData=lambda: camera,
+            applyCameraData=lambda data: calls.append((data.eye, data.center, data.up)),
+        ),
+    )
     viewer = Viewer.__new__(Viewer)
     viewer.cfg = ViewerCfg(eye=(-3.0, 0.0, 1.0), center=(0.0, 0.0, 0.0), up=(0.0, 0.0, 1.0))
     viewer._camera_mode = "orbit"
@@ -186,7 +189,9 @@ def test_joystick_zoom_accumulates_between_renders_and_resyncs_after_mouse_move(
     ("yaw_delta", "pitch_delta", "zoom_delta"),
     [(0.01, 0.0, 0.0), (0.0, 0.01, 0.0), (0.0, 0.0, 0.01)],
 )
-def test_joystick_camera_gradually_levels_mouse_roll(monkeypatch, yaw_delta: float, pitch_delta: float, zoom_delta: float):
+def test_joystick_camera_gradually_levels_mouse_roll(
+    monkeypatch, yaw_delta: float, pitch_delta: float, zoom_delta: float
+):
     """Any joystick camera input must ease a mouse-rolled camera upright."""
     viewer = Viewer.__new__(Viewer)
     viewer._camera_mode = "orbit"
@@ -321,7 +326,9 @@ def test_joystick_orbit_does_not_snap_mouse_elevation_beyond_pitch_limit(
 ):
     """A mouse pose past the pitch limit is kept unless joystick input moves it back inside."""
     elevation = math.radians(89.0)
-    viewer, calls = _viewer_with_live_camera(monkeypatch, agx.Vec3(0.0, -3.0 * math.cos(elevation), 3.0 * math.sin(elevation)))
+    viewer, calls = _viewer_with_live_camera(
+        monkeypatch, agx.Vec3(0.0, -3.0 * math.cos(elevation), 3.0 * math.sin(elevation))
+    )
 
     viewer.apply_orbit_camera_delta(yaw_delta=0.1, pitch_delta=pitch_delta, zoom_delta=0.0)
 
