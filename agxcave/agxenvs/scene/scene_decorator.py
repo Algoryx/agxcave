@@ -26,8 +26,14 @@ class SceneDecorator:
         self.cfg = cfg
         agxRender.setEnableLogo(self.cfg.enable_logo)
         agxRender.setEnableShadows(self.cfg.enable_shadows)
-        agxRender.setEnableEyeAdaption(False)
+        agxRender.setEnableEyeAdaption(self.cfg.enable_eye_adaption)
         agxRender.setExposure(self.cfg.exposure)
+        self._configure_render_settings()
+
+        sun = agxRender.getDefaultSunLight()
+        agxRender.setLightDirection(sun, agx.Vec3f(*self.cfg.sun_direction).normal())
+        agxRender.setLightColor(sun, agx.Vec4f(*self.cfg.sun_color))
+        agxRender.setLightIntensity(sun, self.cfg.sun_intensity)
 
         if self.cfg.sky_box is not None:
             # An explicit background color overrides the renderer sky/environment map.
@@ -35,19 +41,16 @@ class SceneDecorator:
             skybox_cls = self.cfg.sky_box.class_type
             skybox_cls(self.cfg.sky_box)
         else:
-            sun = agxRender.getDefaultSunLight()
-            agxRender.setLightDirection(sun, agx.Vec3f(*self.cfg.sun_direction).normal())
-            agxRender.setLightColor(sun, agx.Vec4f(1.0, 0.96, 0.88, 1.0))
-            agxRender.setLightIntensity(sun, self.cfg.sun_intensity)
-            # A background color does not light PBR materials. Supply ambient light
-            # and reflections, as in agxRender's outdoor excavator examples.
+            # Ambient environment lighting is optional behind the solid background.
             if self.cfg.environment_map is None:
                 agxRender.removeEnvironmentMap()
             else:
                 if not agxRender.setEnvironmentMap(self.cfg.environment_map):
                     raise RuntimeError(f"agxRender could not load environment map: {self.cfg.environment_map}")
-                agxRender.setEnvironmentMapIntensity(self.cfg.environment_map_intensity)
             agxRender.setBackgroundColor(agx.Vec4f(*self.cfg.background_colour))
+
+        if self.cfg.sky_box is not None or self.cfg.environment_map is not None:
+            agxRender.setEnvironmentMapIntensity(self.cfg.environment_map_intensity)
 
         # simple colors
         self.c_header = agx.Vec4f(1.0, 0.27, 0.0, 1.0)
@@ -56,6 +59,29 @@ class SceneDecorator:
         self.c_rew = agx.Vec4f(1.0, 0.27, 0.0, 1.0)
         self.c_info = agx.Vec4f(1.0, 0.27, 0.0, 1.0)
         self._hud = agxRender.createHudText("", agx.Vec2f(0.02, 0.02), self.cfg.font_size, self.c_header)
+
+    def _configure_render_settings(self) -> None:
+        """Apply all configured renderer effects explicitly for this scene."""
+        for enabled, setter in (
+            (self.cfg.enable_bloom, agxRender.setEnableBloom),
+            (self.cfg.enable_fog, agxRender.setEnableFog),
+            (self.cfg.enable_ssgi, agxRender.setEnableSSGI),
+            (self.cfg.enable_ssr, agxRender.setEnableSSR),
+            (self.cfg.enable_raytraced_diffuse, agxRender.setEnableRaytracedDiffuse),
+            (self.cfg.enable_surfel_gi, agxRender.setEnableSurfelGI),
+            (self.cfg.enable_ddgi, agxRender.setEnableDDGI),
+            (self.cfg.hud_visible, agxRender.setHudVisible),
+        ):
+            setter(enabled)
+        method = {
+            0: agxRender.ShadowMethod.SHADOW_MAPS,
+            1: agxRender.ShadowMethod.RAY_TRACED,
+        }[self.cfg.shadow_method]
+        agxRender.setShadowMethod(method)
+        agxRender.setShadowMapResolution(self.cfg.shadow_map_resolution)
+        settings = agxRender.getDepthOfField()
+        settings.enabled = self.cfg.enable_depth_of_field
+        agxRender.setDepthOfField(settings)
 
     def _fmt(self, name: str, vals: np.ndarray, prec: int = 3) -> str:
         if vals.ndim == 1:
@@ -68,7 +94,7 @@ class SceneDecorator:
         lines: list[str] = []
 
         # Info (e.g., teleop)
-        if ctx.info:
+        if self.cfg.info_to_screen and ctx.info:
             lines.extend(ctx.info)
 
         # Actions

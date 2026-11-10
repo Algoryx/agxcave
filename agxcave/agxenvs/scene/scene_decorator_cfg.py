@@ -9,40 +9,84 @@ from .sky_box_cfg import SkyBoxCfg
 
 @configclass
 class SceneDecoratorCfg(ConfigBase):
-    """
-    Configuration for decorating a scene with a specific AGX rendering style.
+    """Scene lighting, rendering effects and text overlays.
+
+    Rendering effect switches use the agxRender defaults explicitly, so a scene
+    does not inherit effect settings left by a previous session. Environment
+    maps and skyboxes are opt-in resources supplied by individual tasks.
     """
 
     class_type: type[SceneDecorator] = SceneDecorator
+    """Class responsible for applying this configuration."""
 
-    # a name to identify this entity
     name: str = "scene_decorator"
+    """Name identifying this scene decorator."""
 
-    # render background colour
-    # NOTE: Can also be vec3, or two colours, or four, to create gradients.
     background_colour: Tuple[float, float, float, float] = (1.0, 1.0, 1.0, 1.0)
+    """Solid background RGBA color, used when no skybox is configured."""
     sky_box: SkyBoxCfg | None = None
-    environment_map: str | None = "resources/minedump_flats_2k.hdr"
-    """Ambient lighting and reflections when no sky_box is configured; resolved through AGX search paths."""
+    """Optional environment image shown as the sky and used for ambient lighting; takes precedence over environment_map."""
+    environment_map: str | None = None
+    """Optional image for ambient lighting and reflections behind the solid background; None removes the environment map."""
     environment_map_intensity: float = 0.75
-    """Brightness of the default environment map. Custom skyboxes supply their own lighting."""
+    """Brightness multiplier for the environment map, including a configured skybox."""
     sun_intensity: float = 4.0
+    """Intensity of the renderer's default directional sun light."""
+    sun_color: Tuple[float, float, float, float] = (1.0, 0.96, 0.88, 1.0)
+    """RGBA color of the directional sun light."""
     sun_direction: Tuple[float, float, float] = (-0.38, -0.28, 0.88)
     """Direction toward the sun in AGX world coordinates, normalized before use."""
     exposure: float = 1.0
-    """Fixed exposure, independent of camera framing and saved viewer settings."""
+    """Exposure multiplier before tone mapping; scales automatic exposure when eye adaption is enabled."""
+    enable_eye_adaption: bool = False
+    """Adjust exposure automatically to scene brightness."""
+
+    enable_bloom: bool = True
+    """Add a glow around bright highlights; enabled by default in agxRender."""
+    enable_fog: bool = False
+    """Enable the renderer's distance fog."""
+    enable_ssgi: bool = False
+    """Enable screen-space global illumination for indirect lighting from visible surfaces."""
+    enable_ssr: bool = False
+    """Enable screen-space reflections using surfaces visible to the camera."""
+    enable_raytraced_diffuse: bool = False
+    """Enable ray-traced diffuse illumination; requires ray-tracing support."""
+    enable_surfel_gi: bool = False
+    """Enable surfel-based global illumination for indirect light between surfaces."""
+    enable_ddgi: bool = False
+    """Enable dynamic diffuse global illumination using light probes; requires ray-tracing support."""
+    enable_depth_of_field: bool = False
+    """Enable depth-of-field blur while retaining the renderer's focus and lens settings."""
+    hud_visible: bool = True
+    """Show the entire renderer HUD, including camera sensor images and decorator text."""
+    shadow_map_resolution: int = 1024
+    """Directional shadow-map resolution in pixels; must be positive. The agxRender default is 1024."""
 
     enable_logo: bool = False
+    """Show the AGX logo in the rendered view and captured images."""
     enable_shaders: bool = True
-    """Whether to use shaders in Simulation Renderer or not, use True with PBR materials e.g."""
+    """Legacy configuration option; agxRender always uses shaders and ignores this flag."""
     enable_shadows: bool = True
-    shadow_method: Literal[0, 1, 2] = 0
+    """Enable shadows cast by scene lighting."""
+    shadow_method: Literal[0, 1] = 0
+    """Shadow rendering method: 0 selects shadow maps; 1 selects ray tracing."""
 
     font_size: float = 18.0
-    """HUD font size in pixels at a 720 px window height; scales with window height."""
+    """Decorator text size in pixels at a 720-pixel window height; scales with window height."""
     actions_to_screen: bool = False
+    """Include action names and values in the decorator text overlay."""
     observations_to_screen: bool = False
+    """Include observation names and values in the decorator text overlay."""
     rewards_to_screen: bool = False
+    """Include reward names and values in the decorator text overlay."""
+    info_to_screen: bool = True
+    """Include scene information, such as teleoperation keybindings, without hiding camera images."""
+
+    def validate(self):
+        if self.shadow_method not in (0, 1):
+            raise ValueError("shadow_method must be 0 (shadow maps) or 1 (ray-traced shadows)")
+        if self.shadow_map_resolution <= 0:
+            raise ValueError("shadow_map_resolution must be positive")
 
 
 SCENE_DECORATOR_CFG = SceneDecoratorCfg()

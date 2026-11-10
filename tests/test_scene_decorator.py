@@ -1,3 +1,6 @@
+import subprocess
+import sys
+
 import pytest
 
 try:
@@ -9,6 +12,45 @@ except Exception:
         "AGX Dynamics bindings are required to import SceneDecorator.",
         allow_module_level=True,
     )
+
+
+def test_environment_map_is_disabled_by_default(monkeypatch):
+    cfg = SceneDecoratorCfg()
+    assert cfg.environment_map is None
+    assert cfg.sky_box is None
+    removed = []
+    renderer = scene_decorator_module.agxRender
+    monkeypatch.setattr(renderer, "removeEnvironmentMap", lambda: removed.append(True))
+    monkeypatch.setattr(renderer, "setEnvironmentMap", lambda *_: pytest.fail("Default scene must not load an HDR"))
+    monkeypatch.setattr(renderer, "createHudText", lambda *_: object())
+    SceneDecorator(cfg)
+    assert removed == [True]
+
+
+def test_effect_defaults_match_a_fresh_agxrender_process():
+    # A subprocess avoids settings modified by other tests or previously loaded scenes.
+    script = """
+import agxRender
+from agxcave.agxenvs.scene.scene_decorator_cfg import SceneDecoratorCfg
+cfg = SceneDecoratorCfg().to_dict()
+getters = {
+    "enable_bloom": "getEnableBloom",
+    "enable_fog": "getEnableFog",
+    "enable_ssgi": "getEnableSSGI",
+    "enable_ssr": "getEnableSSR",
+    "enable_raytraced_diffuse": "getEnableRaytracedDiffuse",
+    "enable_surfel_gi": "getEnableSurfelGI",
+    "enable_ddgi": "getEnableDDGI",
+    "hud_visible": "getHudVisible",
+    "shadow_map_resolution": "getShadowMapResolution",
+    "enable_eye_adaption": "getEnableEyeAdaption",
+}
+for field, getter in getters.items():
+    assert cfg[field] == vars(agxRender)[getter](), field
+assert cfg["enable_depth_of_field"] == agxRender.getDepthOfField().enabled
+"""
+    result = subprocess.run([sys.executable, "-c", script], capture_output=True, text=True)
+    assert result.returncode == 0, result.stderr
 
 
 def test_configures_renderer_decorator(monkeypatch):
@@ -29,6 +71,125 @@ def test_configures_renderer_decorator(monkeypatch):
     assert sorted(name for name, _ in calls) == ["color", "logo", "shadows"]
     assert ("logo", True) in calls
     assert ("shadows", True) in calls
+
+
+@pytest.mark.parametrize("enabled", [False, True])
+def test_render_settings_apply_explicit_flags(monkeypatch, enabled):
+    renderer = scene_decorator_module.agxRender
+    calls = {}
+    for method in (
+        "setEnableBloom",
+        "setEnableFog",
+        "setEnableSSGI",
+        "setEnableSSR",
+        "setEnableRaytracedDiffuse",
+        "setEnableSurfelGI",
+        "setEnableDDGI",
+        "setHudVisible",
+        "setShadowMapResolution",
+        "setDepthOfField",
+    ):
+        monkeypatch.setattr(renderer, method, lambda value, method=method: calls.update({method: value}))
+    dof = renderer.DepthOfFieldSettings()
+    dof.focusDistance = 7.25
+    monkeypatch.setattr(renderer, "getDepthOfField", lambda: dof)
+    cfg = SceneDecoratorCfg(
+        enable_shadows=False,
+        enable_bloom=enabled,
+        enable_fog=enabled,
+        enable_ssgi=enabled,
+        enable_ssr=enabled,
+        enable_raytraced_diffuse=enabled,
+        enable_surfel_gi=enabled,
+        enable_ddgi=enabled,
+        hud_visible=enabled,
+        enable_depth_of_field=enabled,
+        shadow_map_resolution=2048,
+    )
+    decorator = SceneDecorator.__new__(SceneDecorator)
+    decorator.cfg = cfg
+    decorator._configure_render_settings()
+    assert calls["setShadowMapResolution"] == 2048
+    assert calls["setDepthOfField"].enabled is enabled
+    assert calls["setDepthOfField"].focusDistance == pytest.approx(7.25)
+    assert all(
+        value is enabled for name, value in calls.items() if name.startswith("setEnable") or name == "setHudVisible"
+    )
+
+
+@pytest.mark.parametrize("method", [0, 1])
+def test_shadow_method_uses_the_installed_agx_enum(monkeypatch, method):
+    renderer = scene_decorator_module.agxRender
+    calls = []
+    monkeypatch.setattr(renderer, "setShadowMethod", calls.append)
+    decorator = SceneDecorator.__new__(SceneDecorator)
+    decorator.cfg = SceneDecoratorCfg(shadow_method=method)
+    decorator._configure_render_settings()
+    assert calls == [renderer.ShadowMethod.SHADOW_MAPS if method == 0 else renderer.ShadowMethod.RAY_TRACED]
+
+
+@pytest.mark.parametrize(
+    "settings", [{"shadow_method": 2}, {"shadow_map_resolution": 0}, {"shadow_map_resolution": -1}]
+)
+def test_invalid_shadow_settings_fail_validation(settings):
+    with pytest.raises(ValueError):
+        SceneDecoratorCfg(**settings).validate()
+
+
+def test_skybox_honors_configured_lighting_and_environment_intensity(monkeypatch):
+    from agxcave.agxenvs.scene.sky_box_cfg import SkyBoxCfg
+
+    calls = {}
+
+    class TestSkyBox:
+        def __init__(self, cfg):
+            calls["skybox"] = cfg.image_name
+
+    renderer = scene_decorator_module.agxRender
+    for method in (
+        "setEnableLogo",
+        "setEnableShadows",
+        "setEnableEyeAdaption",
+        "setExposure",
+        "setLightDirection",
+        "setLightColor",
+        "setLightIntensity",
+        "resetBackground",
+        "setEnvironmentMapIntensity",
+        "createHudText",
+    ):
+        monkeypatch.setattr(renderer, method, lambda *args, method=method: calls.update({method: args}))
+    monkeypatch.setattr(renderer, "getDefaultSunLight", lambda: "key_light")
+    cfg = SceneDecoratorCfg(
+        sky_box=SkyBoxCfg(class_type=TestSkyBox, image_name="workshop", file_type=".jpg"),
+        sun_direction=(0, 0, 2),
+        sun_intensity=2.0,
+        sun_color=(1.0, 0.98, 0.95, 1.0),
+        environment_map_intensity=0.45,
+    )
+    SceneDecorator(cfg)
+    assert calls["skybox"] == "workshop"
+    assert calls["setLightIntensity"] == ("key_light", 2.0)
+    direction = calls["setLightDirection"][1]
+    assert (direction.x(), direction.y(), direction.z()) == pytest.approx((0, 0, 1))
+    color = calls["setLightColor"][1]
+    assert (color.x(), color.y(), color.z(), color.w()) == pytest.approx(cfg.sun_color)
+    assert calls["setEnvironmentMapIntensity"] == (0.45,)
+    assert "resetBackground" in calls
+
+
+@pytest.mark.parametrize("show_info", [False, True])
+def test_info_visibility_does_not_disable_the_camera_hud(monkeypatch, show_info):
+    calls = []
+    monkeypatch.setattr(scene_decorator_module.agxRender, "setHudText", lambda handle, text: calls.append(text))
+    monkeypatch.setattr(
+        scene_decorator_module.agxRender, "setHudVisible", lambda *_: pytest.fail("Must preserve the camera HUD")
+    )
+    decorator = SceneDecorator.__new__(SceneDecorator)
+    decorator.cfg = SceneDecoratorCfg(info_to_screen=show_info)
+    decorator._hud = object()
+    decorator.on_context(StepContext(info=["Teleoperation controls"]))
+    assert calls == ["Teleoperation controls" if show_info else ""]
 
 
 def test_scene_constructs_configured_decorator_and_forwards_overlay_updates(sim_ctx):
