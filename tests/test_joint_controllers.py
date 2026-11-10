@@ -134,3 +134,98 @@ def test_mimic_controller_exposes_cfg_and_mirrors_source():
 
     assert controller.cfg is cfg
     assert controller.compute() == pytest.approx(-source.compute())
+
+
+@pytest.mark.parametrize("mode", [CommandMode.VELOCITY, CommandMode.EFFORT])
+@pytest.mark.parametrize("command", [-0.3, -0.2, -0.1, 0.0, 0.1, 0.2, 0.3])
+def test_implicit_deadband_filters_in_joint_coordinates(mode, command):
+    joint = make_joint("joint")
+    joint.affine.scale = -2.0
+    joint.control_sign = -1.0
+    cfg = ImplicitJointControllerCfg(velocity_deadband=0.2, effort_deadband=0.2)
+    controller = ImplicitJointController(cfg, joint, "joint_input", mode)
+    if mode == CommandMode.VELOCITY:
+        controller.set_target(velocity=command)
+        expected = command / 2.0
+    else:
+        controller.set_target(effort=command)
+        expected = -command
+
+    assert controller.compute() == pytest.approx(0.0 if abs(command) <= 0.2 else expected)
+    assert controller.compute() == pytest.approx(0.0 if abs(command) <= 0.2 else expected)
+    if mode == CommandMode.VELOCITY:
+        assert controller.target.velocity == command
+    else:
+        assert controller.target.effort == command
+
+
+@pytest.mark.parametrize("mode", [CommandMode.VELOCITY, CommandMode.EFFORT])
+def test_implicit_deadband_disabled_by_default(mode):
+    controller = ImplicitJointController(ImplicitJointControllerCfg(), make_joint("joint"), "joint_input", mode)
+    if mode == CommandMode.VELOCITY:
+        controller.set_target(velocity=1e-8)
+    else:
+        controller.set_target(effort=1e-8)
+    assert controller.compute() == pytest.approx(1e-8)
+
+
+@pytest.mark.parametrize("cfg_type", [ImplicitJointControllerCfg, DelayedImplicitJointControllerCfg])
+@pytest.mark.parametrize("field", ["velocity_deadband", "effort_deadband"])
+@pytest.mark.parametrize("value", [-0.1, float("inf"), -float("inf"), float("nan")])
+def test_implicit_deadband_rejects_invalid_thresholds(cfg_type, field, value):
+    with pytest.raises(ValueError, match=field):
+        cfg_type(**{field: value}).validate()
+
+
+@pytest.mark.parametrize("command", [-0.3, 0.3])
+def test_velocity_limit_preserves_requested_target_with_deadband_disabled(command):
+    cfg = ImplicitJointControllerCfg(velocity_limit=0.1)
+    controller = ImplicitJointController(cfg, make_joint("joint"), "joint_input", CommandMode.VELOCITY)
+    controller.set_target(velocity=command)
+
+    assert controller.compute() == pytest.approx(command / 3.0)
+    assert controller.target.velocity == command
+
+    cfg.velocity_limit = 0.4
+    assert controller.compute() == pytest.approx(command)
+    assert controller.target.velocity == command
+
+
+def test_velocity_deadband_precedes_limit_and_preserves_target():
+    cfg = ImplicitJointControllerCfg(velocity_deadband=0.2, velocity_limit=0.1)
+    controller = ImplicitJointController(cfg, make_joint("joint"), "joint_input", CommandMode.VELOCITY)
+    controller.set_target(velocity=0.3)
+    assert controller.compute() == pytest.approx(0.1)
+    assert controller.target.velocity == 0.3
+    controller.set_target(velocity=0.15)
+    assert controller.compute() == 0.0
+    assert controller.target.velocity == 0.15
+
+
+@pytest.mark.parametrize("mode", [CommandMode.VELOCITY, CommandMode.EFFORT])
+def test_delayed_deadband_filters_effective_target_and_mimic(mode):
+    cfg = DelayedImplicitJointControllerCfg(velocity_deadband=0.2, effort_deadband=0.2, delay=1)
+    source = DelayedImplicitJointController(cfg, make_joint("source"), "source_input", mode)
+    mimic = MimicJointController(
+        MimicJointControllerCfg(mimic="source", control_sign=-1.0),
+        make_joint("mimic"),
+        "mimic_input",
+        source,
+    )
+    for command, expected in [(0.1, 0.0), (0.3, 0.0), (-0.3, 0.3), (0.1, -0.3)]:
+        if mode == CommandMode.VELOCITY:
+            source.set_target(velocity=command)
+        else:
+            source.set_target(effort=command)
+        assert source.compute() == pytest.approx(expected)
+        assert mimic.compute() == pytest.approx(-expected)
+
+    source.reset()
+    assert source.compute() == 0.0
+
+
+def test_position_commands_ignore_velocity_and_effort_deadbands():
+    cfg = ImplicitJointControllerCfg(velocity_deadband=1.0, effort_deadband=1.0)
+    controller = ImplicitJointController(cfg, make_joint("joint"), "joint_input", CommandMode.POSITION)
+    controller.set_target(position=0.1)
+    assert controller.compute() == pytest.approx(0.1)

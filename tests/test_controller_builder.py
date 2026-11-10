@@ -243,7 +243,7 @@ def test_position_controller_should_enable_main_motor_at_velocity_limit(
     ],
 )
 @pytest.mark.parametrize("affine_scale", [1.0, 2.0, -2.0])
-def test_velocity_controller_should_clip_velocity_target_to_limit(
+def test_velocity_controller_limits_output_and_preserves_target(
     target: float,
     expected: float,
     affine_scale: float,
@@ -258,7 +258,7 @@ def test_velocity_controller_should_clip_velocity_target_to_limit(
     controller.set_target(velocity=target)
 
     assert controller.compute() == pytest.approx(joint.affine.inv_map_velocity(expected))
-    assert controller.target.velocity == -expected
+    assert controller.target.velocity == target
 
 
 @pytest.mark.parametrize(

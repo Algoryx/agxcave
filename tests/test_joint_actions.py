@@ -19,16 +19,16 @@ class _SceneCfg(InteractiveSceneCfg):
 
 
 @pytest.mark.parametrize(
-    ("raw", "affine_scale", "control_sign", "processed", "limited", "native"),
+    ("raw", "affine_scale", "control_sign", "processed", "native"),
     [
-        (0.0, 2.0, -1.0, 0.25, 0.25, -0.125),
-        (-0.5, -2.0, 1.0, -0.75, -0.75, 0.375),
-        (2.0, 2.0, 1.0, 1.0, 0.8, 0.4),
-        (-2.0, -2.0, -1.0, -1.0, -0.8, -0.4),
+        (0.0, 2.0, -1.0, 0.25, -0.125),
+        (-0.5, -2.0, 1.0, -0.75, 0.375),
+        (2.0, 2.0, 1.0, 1.0, 0.4),
+        (-2.0, -2.0, -1.0, -1.0, -0.4),
     ],
 )
 def test_joint_velocity_action_converts_processed_command_to_native_velocity(
-    sim_ctx, monkeypatch, raw, affine_scale, control_sign, processed, limited, native
+    sim_ctx, monkeypatch, raw, affine_scale, control_sign, processed, native
 ):
     scene = InteractiveScene(cfg=_SceneCfg(), sim_ctx=sim_ctx)
     try:
@@ -60,6 +60,5 @@ def test_joint_velocity_action_converts_processed_command_to_native_velocity(
         assert action.processed_actions.tolist() == pytest.approx([processed])
         assert controller.target.velocity == pytest.approx(processed)
         assert controller.compute() == pytest.approx(native)
-        assert controller.target.velocity == pytest.approx(limited)
     finally:
         scene.close()

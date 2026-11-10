@@ -88,11 +88,14 @@ class ImplicitJointController(JointControllerBase):
             self._enforce_velocity_limit()
             return self.joint.affine.inv_map_position(target.position)
         if target.velocity is not None:
-            self._clip_to_velocity_limit()
-            return self.joint.affine.inv_map_velocity(target.velocity) * self.joint.control_sign
+            velocity = 0.0 if abs(target.velocity) <= self.cfg.velocity_deadband else target.velocity
+            if self.cfg.velocity_limit is not None:
+                velocity = max(-self.cfg.velocity_limit, min(velocity, self.cfg.velocity_limit))
+            return self.joint.affine.inv_map_velocity(velocity) * self.joint.control_sign
         if target.effort is not None:
             self._enforce_velocity_limit()
-            return target.effort * self.joint.control_sign
+            effort = 0.0 if abs(target.effort) <= self.cfg.effort_deadband else target.effort
+            return effort * self.joint.control_sign
 
         raise ValueError("JointState has no position, velocity, or effort")
 
@@ -117,15 +120,6 @@ class ImplicitJointController(JointControllerBase):
         motor.setSpeed(target_speed)
         motor.setForceRange(*force_range)
         motor.setEnable(True)
-
-    def _clip_to_velocity_limit(self) -> None:
-        target = self._effective_target
-        limit = self.cfg.velocity_limit
-
-        if limit is None or target.velocity is None:
-            return
-
-        target.velocity = max(-limit, min(target.velocity, limit))
 
 
 class DelayedImplicitJointController(ImplicitJointController):

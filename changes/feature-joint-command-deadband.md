@@ -1,0 +1,2 @@
+  - Add configurable velocity and effort command deadbands to implicit joint controllers, including delayed controllers and their mimics.
+  - Breaking change: Implicit joint controllers now preserve requested targets when computing outputs. Previously, velocity limiting overwrote the stored target velocity; clipping and deadband filtering now affect only the computed output, leaving targets and delayed command history unchanged, even when deadbands are disabled.
