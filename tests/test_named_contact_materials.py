@@ -58,7 +58,6 @@ def test_contact_material_construction_applies_parameters_and_supports_updates(
     contact_cfg = ContactMaterialCfg(
         entity1=AssetMaterialRef(asset_name="first", material_name="FirstMaterial"),
         entity2=AssetMaterialRef(asset_name="second", material_name="SecondMaterial"),
-        mode="create",
         parameters=ContactMaterialParametersCfg(restitution=0.25, friction_coefficient=0.6),
         friction_model=friction_cfg,
     )
@@ -92,9 +91,8 @@ def test_contact_material_construction_applies_parameters_and_supports_updates(
         assert contact.contact_material is original_material
         assert contact.cfg.parameters is updated_parameters
 
-        # Configure mode must find the existing pair rather than require creation.
+        # A second wrapper reuses the existing pair.
         configure_cfg = contact_cfg.copy()
-        configure_cfg.mode = "configure"
         configured = ContactMaterial(configure_cfg, scene)
         assert configured.contact_material.getRestitution() == pytest.approx(0.75)
 
@@ -111,24 +109,47 @@ def test_contact_material_construction_applies_parameters_and_supports_updates(
         scene.close()
 
 
-@pytest.mark.parametrize(
-    ("mode", "error", "message"),
-    [
-        ("configure", RuntimeError, "No existing contact material between FirstMaterial and SecondMaterial"),
-        ("invalid", ValueError, "Unsupported contact material mode"),
-    ],
-)
-def test_contact_material_construction_rejects_unavailable_material_or_invalid_mode(sim_ctx, mode, error, message):
+@pytest.mark.parametrize("asset_name", ["first", "second"])
+def test_contact_material_construction_rejects_unavailable_material(sim_ctx, asset_name):
     scene = InteractiveScene(_BoxContactSceneCfg(), sim_ctx)
     try:
+        cfg = ContactMaterialCfg(
+            entity1=AssetMaterialRef(asset_name=asset_name, material_name="MissingMaterial"),
+            entity2=AssetMaterialRef(asset_name="second", material_name="SecondMaterial"),
+            parameters=ContactMaterialParametersCfg(restitution=0.25),
+        )
+        with pytest.raises(KeyError, match="MissingMaterial"):
+            ContactMaterial(cfg, scene)
+    finally:
+        scene.close()
+
+
+@pytest.mark.parametrize("existing_pair", [False, True], ids=["create", "reuse"])
+def test_contact_material_creates_or_reuses_pair_and_preserves_unspecified_parameters(sim_ctx, existing_pair):
+    scene = InteractiveScene(_BoxContactSceneCfg(), sim_ctx)
+    try:
+        manager = scene.sim.getMaterialManager()
+        first = scene.rigid_bodies["first"].get_material("FirstMaterial")
+        second = scene.rigid_bodies["second"].get_material("SecondMaterial")
+        assert manager.getContactMaterial(first, second) is None
+        original = None
+        if existing_pair:
+            original = manager.getOrCreateContactMaterial(first, second)
+            original.setRestitution(0.1)
+            original.setFrictionCoefficient(0.8)
+
         cfg = ContactMaterialCfg(
             entity1=AssetMaterialRef(asset_name="first", material_name="FirstMaterial"),
             entity2=AssetMaterialRef(asset_name="second", material_name="SecondMaterial"),
             parameters=ContactMaterialParametersCfg(restitution=0.25),
-            mode=mode,
         )
-        with pytest.raises(error, match=message):
-            ContactMaterial(cfg, scene)
+        contact = ContactMaterial(cfg, scene)
+        assert manager.getContactMaterial(first, second) is not None
+        assert contact.contact_material.getRestitution() == pytest.approx(0.25)
+        if original is not None:
+            # Mutations are visible through the original handle, proving reuse.
+            assert original.getRestitution() == pytest.approx(0.25)
+            assert contact.contact_material.getFrictionCoefficient() == pytest.approx(0.8)
     finally:
         scene.close()
 
@@ -155,7 +176,6 @@ class _PandaContactSceneCfg(InteractiveSceneCfg):
     cube_table_cm: ContactMaterialCfg = ContactMaterialCfg(
         entity1=AssetMaterialRef(asset_name="cube", material_name="BoxMaterial"),
         entity2=AssetMaterialRef(asset_name="table", material_name="TableMaterial"),
-        mode="create",
         parameters=ContactMaterialParametersCfg(
             restitution=0.0,
             friction_coefficient=1.0,
@@ -165,7 +185,6 @@ class _PandaContactSceneCfg(InteractiveSceneCfg):
     finger_cube_cm: ContactMaterialCfg = ContactMaterialCfg(
         entity1=AssetMaterialRef(asset_name="robot", material_name="PandaFingerMaterial"),
         entity2=AssetMaterialRef(asset_name="cube", material_name="BoxMaterial"),
-        mode="create",
         parameters=ContactMaterialParametersCfg(
             restitution=0.0,
             friction_coefficient=0.6,

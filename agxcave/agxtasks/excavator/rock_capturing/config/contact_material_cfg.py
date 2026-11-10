@@ -10,7 +10,6 @@ from agxcave.agxenvs.scene.materials.contact_material_cfg import (
 STONE_TERRAIN_CFG = ContactMaterialCfg(
     entity1=AssetMaterialRef(asset_name="stone", material_name="StoneMaterial"),
     entity2=TerrainMaterialRef(variant="terrain"),
-    mode="create",
     parameters=ContactMaterialParametersCfg(
         youngs_modulus=3.0e10,
         restitution=0.1,
@@ -24,7 +23,6 @@ STONE_TERRAIN_CFG = ContactMaterialCfg(
 STONE_PARTICLE_CFG = ContactMaterialCfg(
     entity1=AssetMaterialRef(asset_name="stone", material_name="StoneMaterial"),
     entity2=TerrainMaterialRef(variant="particle"),
-    mode="create",
     parameters=ContactMaterialParametersCfg(
         youngs_modulus=3.0e10,
         restitution=0.05,
