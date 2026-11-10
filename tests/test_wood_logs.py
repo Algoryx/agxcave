@@ -92,8 +92,8 @@ def _shapes_per_segment(log_type):
 
 def _half_extents(log_type, length, diameter):
     if log_type is HexagonalLog:
-        return (length / 2, diameter / 4, diameter * math.sqrt(3) / 4)
-    return (length / 2, diameter / (2 * (1 + math.sqrt(2))), diameter / 2)
+        return (diameter / 4, length / 2, diameter * math.sqrt(3) / 4)
+    return (diameter / (2 * (1 + math.sqrt(2))), length / 2, diameter / 2)
 
 
 def _geometry_snapshot(log):
@@ -138,14 +138,14 @@ def test_straight_log_geometry(application, log_type, num_segments):
                 _half_extents(log_type, segment_length, cfg.diameter)
             )
             transform = shape.getLocalTransform()
-            assert tuple(transform.getTranslate()) == pytest.approx((center_x, 0.0, 0.0))
+            assert tuple(transform.getTranslate()) == pytest.approx((0.0, center_x, 0.0))
             rotation = transform.getRotate()
-            assert tuple(rotation * agx.Vec3.X_AXIS()) == pytest.approx((1.0, 0.0, 0.0))
+            assert tuple(rotation * agx.Vec3.Y_AXIS()) == pytest.approx((0.0, 1.0, 0.0))
             angle = index * math.pi / count
-            assert tuple(rotation * agx.Vec3.Y_AXIS()) == pytest.approx((0.0, math.cos(angle), math.sin(angle)))
+            assert tuple(rotation * agx.Vec3.X_AXIS()) == pytest.approx((math.cos(angle), 0.0, -math.sin(angle)))
     start, end = log.get_endpoints()
-    assert tuple(start) == pytest.approx((-cfg.length / 2, 0.0, 0.0))
-    assert tuple(end) == pytest.approx((cfg.length / 2, 0.0, 0.0))
+    assert tuple(start) == pytest.approx((0.0, -cfg.length / 2, 0.0))
+    assert tuple(end) == pytest.approx((0.0, cfg.length / 2, 0.0))
 
 
 @pytest.mark.parametrize(
@@ -270,8 +270,8 @@ def test_explicit_segment_bends_override_sampling(application, log_type, monkeyp
     )
     log = log_type(cfg)
     start, end = log.get_endpoints()
-    assert tuple(start) == pytest.approx((-1.0, 0.0, 0.0))
-    assert tuple(end) == pytest.approx((-1.0, 2.0, 0.0))
+    assert tuple(start) == pytest.approx((0.0, -1.0, 0.0))
+    assert tuple(end) == pytest.approx((-2.0, -1.0, 0.0))
     assert log.get_properties()["segmented_geometry"]["segment_bends"] == _segmented_geometry(cfg).segment_bends
 
 
@@ -359,6 +359,9 @@ def test_from_properties_restores_mesh_source_and_geometry(application, tmp_path
     assert restored.get_properties() == properties
     original_mesh = _shapes(original)[0].asTrimesh()
     restored_mesh = _shapes(restored)[0].asTrimesh()
+    vertices = np.array([tuple(original_mesh.getVertex(index)) for index in range(original_mesh.getNumVertices())])
+    assert np.ptp(vertices, axis=0) == pytest.approx((0.4, 2.0, 0.4))
+    assert [tuple(point) for point in original.get_endpoints()] == pytest.approx([(0, 1, 0), (0, -1, 0)])
     assert restored_mesh.getNumVertices() == original_mesh.getNumVertices()
     np.testing.assert_allclose(
         [tuple(restored_mesh.getVertex(index)) for index in range(restored_mesh.getNumVertices())],
@@ -868,10 +871,10 @@ def test_config_from_properties_rejects_mismatched_concrete_config():
         (CylinderLogCfg, (0, 1, 0), 1),
         (SquareLogCfg, (0, 1, 0), 1),
         (MultiSquareLogCfg, (0, 1, 0), 5),
-        (MultiSkewLogCfg, (1, 0, 0), 2),
-        (HexagonalLogCfg, (1, 0, 0), 3),
-        (OctagonalLogCfg, (1, 0, 0), 4),
-        (RandomDiameterLogCfg, (1, 0, 0), 1),
+        (MultiSkewLogCfg, (0, 1, 0), 2),
+        (HexagonalLogCfg, (0, 1, 0), 3),
+        (OctagonalLogCfg, (0, 1, 0), 4),
+        (RandomDiameterLogCfg, (0, 1, 0), 1),
     ],
     ids=["cylinder", "square", "multisquare", "multiskew", "hexagonal", "octagonal", "random_diameter"],
 )
@@ -962,9 +965,9 @@ def test_all_segmented_profiles_follow_bent_centerline_and_stepped_taper(applica
                     expected = (diameter / (2 * math.sqrt(2)), 1.0, diameter / (2 * math.sqrt(2)))
                 elif isinstance(cfg, MultiSkewLogCfg):
                     half_width = diameter / (2 * math.sqrt(2)) * (cfg.skew if index == 0 else 1)
-                    expected = (1.0, half_width, half_width)
+                    expected = (half_width, 1.0, half_width)
                 elif isinstance(cfg, RandomDiameterLogCfg):
-                    expected = (1.0, diameter / 2, diameter / 2)
+                    expected = (diameter / 2, 1.0, diameter / 2)
                 else:
                     expected = _half_extents(cfg.class_type, 2.0, diameter)
                 assert tuple(shape.asBox().getHalfExtents()) == pytest.approx(expected)

@@ -98,7 +98,7 @@ class Log(RigidBody):
         return agx.AffineMatrix4x4(agx.Quat(*rotation), agx.Vec3(*position))
 
     def _longitudinal_axis(self) -> agx.Vec3:
-        return agx.Vec3.X_AXIS()
+        return agx.Vec3.Y_AXIS()
 
     def _build_geometry(self) -> agxCollide.Geometry:
         geometry = agxCollide.Geometry()
@@ -167,9 +167,6 @@ class CylinderLog(Log):
     cfg: CylinderLogCfg
     shapes_per_segment = 1
 
-    def _longitudinal_axis(self) -> agx.Vec3:
-        return agx.Vec3.Y_AXIS()
-
     def _add_segment(
         self,
         geometry: agxCollide.Geometry,
@@ -187,9 +184,6 @@ class SquareLog(Log):
     cfg: SquareLogCfg
     shapes_per_segment = 1
 
-    def _longitudinal_axis(self) -> agx.Vec3:
-        return agx.Vec3.Y_AXIS()
-
     def _add_segment(
         self,
         geometry: agxCollide.Geometry,
@@ -205,9 +199,6 @@ class SquareLog(Log):
 
 class MultiSquareLog(Log):
     cfg: MultiSquareLogCfg
-
-    def _longitudinal_axis(self) -> agx.Vec3:
-        return agx.Vec3.Y_AXIS()
 
     def get_properties(self) -> dict[str, Any]:
         return {**super().get_properties(), "num_boxes": self.cfg.num_boxes}
@@ -244,8 +235,8 @@ class HexagonalLog(Log):
         diameter: float,
     ) -> None:
         for index in range(self.shapes_per_segment):
-            shape = agxCollide.Box(length / 2, diameter / 4, diameter * np.sqrt(3) / 4)
-            cross_section_rotation = agx.Quat(index * np.pi / 3, agx.Vec3.X_AXIS())
+            shape = agxCollide.Box(diameter / 4, length / 2, diameter * np.sqrt(3) / 4)
+            cross_section_rotation = agx.Quat(index * np.pi / 3, agx.Vec3.Y_AXIS())
             geometry.add(shape, agx.AffineMatrix4x4(cross_section_rotation * orientation, center))
 
 
@@ -265,8 +256,8 @@ class OctagonalLog(Log):
     ) -> None:
         half_width = diameter / (2 * (1 + np.sqrt(2)))
         for index in range(self.shapes_per_segment):
-            shape = agxCollide.Box(length / 2, half_width, diameter / 2)
-            cross_section_rotation = agx.Quat(index * np.pi / 4, agx.Vec3.X_AXIS())
+            shape = agxCollide.Box(half_width, length / 2, diameter / 2)
+            cross_section_rotation = agx.Quat(index * np.pi / 4, agx.Vec3.Y_AXIS())
             geometry.add(shape, agx.AffineMatrix4x4(cross_section_rotation * orientation, center))
 
 
@@ -288,9 +279,9 @@ class MultiSkewLog(Log):
         half_width = diameter / (2 * np.sqrt(2))
         for index in range(self.cfg.num_boxes):
             scale = self.cfg.skew if index == 0 else 1.0
-            shape = agxCollide.Box(length / 2, scale * half_width, scale * half_width)
+            shape = agxCollide.Box(scale * half_width, length / 2, scale * half_width)
             angle = 0.5 * np.pi / self.cfg.num_boxes * index
-            cross_section_rotation = agx.Quat(angle, agx.Vec3.X_AXIS())
+            cross_section_rotation = agx.Quat(angle, agx.Vec3.Y_AXIS())
             geometry.add(shape, agx.AffineMatrix4x4(cross_section_rotation * orientation, center))
 
 
@@ -316,7 +307,7 @@ class TestLog(Log):
         length: float,
         diameter: float,
     ) -> None:
-        shape = agxCollide.Box(length / 2, diameter / 2, diameter / 2)
+        shape = agxCollide.Box(diameter / 2, length / 2, diameter / 2)
         geometry.add(shape, agx.AffineMatrix4x4(orientation, center))
 
 
@@ -332,8 +323,8 @@ class MeshLog(Log):
         # Get rotation quaternion
         rot_quat = rb.getTransform().getRotate()
         # Calculate endpoint positions
-        endpoint1 = center_position + rot_quat * agx.Vec3(self.length / 2, 0, 0)
-        endpoint2 = center_position + rot_quat * agx.Vec3(-self.length / 2, 0, 0)
+        endpoint1 = center_position + rot_quat * agx.Vec3(0, self.length / 2, 0)
+        endpoint2 = center_position + rot_quat * agx.Vec3(0, -self.length / 2, 0)
 
         return (endpoint1, endpoint2)
 
@@ -358,7 +349,9 @@ class MeshLog(Log):
         scale = agx.Vec3(self.length, self.diameter, self.diameter)
         scaled_vertices = agx.Vec3Vector()
         for v in mesh_reader.getVertices():
-            scaled_vertices.append(agx.Vec3.mul(v, scale))
+            scaled = agx.Vec3.mul(v, scale)
+            # Mesh sources are authored along X; rotate them into the log's Y axis.
+            scaled_vertices.append(agx.Vec3(-scaled.y(), scaled.x(), scaled.z()))
 
         mesh = agxCollide.Trimesh(scaled_vertices, mesh_reader.getIndices(), "Log")
         return agxCollide.Geometry(mesh)
