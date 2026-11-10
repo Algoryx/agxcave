@@ -547,25 +547,13 @@ class EpisodeStatsWrapper(gym.ObservationWrapper):
     def observation(self, observation):
         """Extract and flatten the policy observation."""
 
-        def convert(value, space):
-            if isinstance(space, gym.spaces.Dict):
-                return {key: convert(value[key], child) for key, child in space.spaces.items()}
-            if torch.is_tensor(value):
-                value = value.detach().cpu().numpy()
-            value = np.asarray(value, dtype=space.dtype)
-            if value.shape == (1, *space.shape):
-                value = value[0]
-            if value.size == np.prod(space.shape) and value.shape != space.shape:
-                value = value.reshape(space.shape)
-            return value
-
         if self._single_group:
             value = observation[self._single_name]
             if self._single_term is not None:
                 value = value[self._single_term]
-            return convert(value, self.observation_space)
+            return self._convert_observation(value, self.observation_space)
         return {
-            key: convert(
+            key: self._convert_observation(
                 observation[group] if term is None else observation[group][term], self._dict_observation_space[key]
             )
             for key, (group, term) in self._obs_paths.items()
@@ -590,6 +578,21 @@ class EpisodeStatsWrapper(gym.ObservationWrapper):
             self._enhance_episode_info(info)
 
         return self.observation(obs), reward, done, truncated, info
+
+    @staticmethod
+    def _convert_observation(value, space):
+        if isinstance(space, gym.spaces.Dict):
+            return {
+                key: EpisodeStatsWrapper._convert_observation(value[key], child) for key, child in space.spaces.items()
+            }
+        if torch.is_tensor(value):
+            value = value.detach().cpu().numpy()
+        value = np.asarray(value, dtype=space.dtype)
+        if value.shape == (1, *space.shape):
+            value = value[0]
+        if value.size == np.prod(space.shape) and value.shape != space.shape:
+            value = value.reshape(space.shape)
+        return value
 
     def _unwrap_single_term_space(self, group_space, policy):
         if len(group_space.spaces) != 1:
