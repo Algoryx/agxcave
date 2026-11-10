@@ -35,7 +35,7 @@ from agxcave.agxenvs.scene.materials.contact_material_cfg import (
     ContactMaterialParametersCfg,
     FrictionModelCfg,
 )
-from agxcave.agxenvs.scene.scene_decorator_cfg import SceneDecoratorCfg
+from agxcave.agxenvs.scene.scene_decorator_cfg import RectangularLightCfg, SceneDecoratorCfg
 from agxcave.agxenvs.scene.sky_box_cfg import SkyBoxCfg
 from agxcave.agxenvs.sensors import CameraSensorCfg
 from agxcave.agxenvs.sim import SimulationCfg
@@ -115,6 +115,26 @@ class WaraChallengeSceneCfg(InteractiveSceneCfg):
     # ----- Assets ------
     robot: ArticulationCfg = GOFA_12_WARA_SCHUNK_EGU_60_CFG
 
+    floor = OpenPlxRigidBodyCfg(
+        name="floor",
+        plx_cfg=OpenPLXLoadCfg(
+            namespace=None, model_path=WARA_ASSETS_DIR / "workshop/workshop.openplx", model_name="WorkshopFloor"
+        ),
+        body_name="floor",
+        material_name="FloorMaterial",
+        motion_control="static",
+        init_state=OpenPlxRigidBodyCfg.InitialStateCfg(pos=(0.0, 0.0, -0.298297)),
+    )
+    robot_pedestal = OpenPlxRigidBodyCfg(
+        name="robot_pedestal",
+        plx_cfg=OpenPLXLoadCfg(
+            namespace=None, model_path=WARA_ASSETS_DIR / "workshop/workshop.openplx", model_name="RobotPedestal"
+        ),
+        body_name="pedestal",
+        material_name="PedestalMaterial",
+        motion_control="static",
+    )
+
     # Top pallet is used as the table.
     table = OpenPlxRigidBodyCfg(
         name="table",
@@ -133,6 +153,7 @@ class WaraChallengeSceneCfg(InteractiveSceneCfg):
     )
     pallet_middle = table.replace(
         name="pallet_middle",
+        plx_cfg=table.plx_cfg.replace(model_name="pallet_middle"),
         init_state=OpenPlxRigidBodyCfg.InitialStateCfg(
             pos=(table.init_state.pos[0], table.init_state.pos[1], table.init_state.pos[2] - PALLET_HEIGHT),
             rot=table.init_state.rot,
@@ -140,6 +161,7 @@ class WaraChallengeSceneCfg(InteractiveSceneCfg):
     )
     pallet_bottom = table.replace(
         name="pallet_bottom",
+        plx_cfg=table.plx_cfg.replace(model_name="pallet_bottom"),
         init_state=OpenPlxRigidBodyCfg.InitialStateCfg(
             pos=(table.init_state.pos[0], table.init_state.pos[1], table.init_state.pos[2] - 2 * PALLET_HEIGHT),
             rot=table.init_state.rot,
@@ -455,6 +477,21 @@ class WaraChallengeSceneCfg(InteractiveSceneCfg):
             size=500,
         ),
         enable_logo=True,
+        # Broad ceiling fixtures and room fill, with only a weak directional key.
+        sun_color=(1.0, 1.0, 1.0, 1.0),
+        sun_direction=(-0.15, 0.15, 1.0),
+        sun_intensity=0.35,
+        environment_map_intensity=1.75,
+        rectangular_lights={
+            "ceiling_key": RectangularLightCfg(position=(0.3, 0.5, 2.5), width=1.2, height=0.5, intensity=10.0),
+            "ceiling_fill": RectangularLightCfg(position=(0.8, -0.7, 2.7), width=1.4, height=0.5, intensity=6.0),
+        },
+        enable_bloom=False,
+        enable_fog=False,
+        enable_ssgi=True,
+        # Screen-space reflections shimmer on the rack's thin metal tubes.
+        enable_ssr=False,
+        shadow_map_resolution=2048,
     )
     viewer = ViewerCfg(
         eye=(-0.1629, 2.0104, 0.4636),
