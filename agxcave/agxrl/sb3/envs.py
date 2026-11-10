@@ -20,6 +20,7 @@ def create_sb3_env(
     profile: bool = False,
     agx_args: list[str] | None = None,
     obs_groups: dict | None = None,
+    policy: str | None = None,
 ):
     """Create environment factory function for subprocess vectorization.
 
@@ -39,7 +40,7 @@ def create_sb3_env(
         # Wrap with Monitor for SB3 episode statistics
         env = Monitor(env)
 
-        env = EpisodeStatsWrapper(env, obs_groups=obs_groups)
+        env = EpisodeStatsWrapper(env, obs_groups=obs_groups, policy=policy)
 
         if profile:
             enable_child_profiler("profiles/sb3")

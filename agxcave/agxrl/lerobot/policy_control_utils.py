@@ -11,7 +11,8 @@ import numpy as np
 import yaml
 from stable_baselines3 import PPO, SAC
 from stable_baselines3.common.base_class import BaseAlgorithm
-from stable_baselines3.common.vec_env import DummyVecEnv, VecNormalize
+from stable_baselines3.common.preprocessing import is_image_space, is_image_space_channels_first
+from stable_baselines3.common.vec_env import DummyVecEnv, VecNormalize, VecTransposeImage
 
 from agxcave.agxenvs import ManagerBasedEnv
 from agxcave.agxenvs.managers.action_manager import ActionManager
@@ -41,9 +42,9 @@ class _PolicyEnv(gym.Env):
 class _PolicyObsWrapper(EpisodeStatsWrapper):
     """Computes policy observations and applies the SB3 observation wrapper."""
 
-    def __init__(self, env: gym.Env, observation_manager: ObservationManager, obs_groups=None) -> None:
+    def __init__(self, env: gym.Env, observation_manager: ObservationManager, obs_groups=None, policy=None) -> None:
         self.observation_manager = observation_manager
-        super().__init__(_PolicyEnv(observation_manager.space, env.action_space), obs_groups=obs_groups)
+        super().__init__(_PolicyEnv(observation_manager.space, env.action_space), obs_groups=obs_groups, policy=policy)
 
     def compute_policy_obs(self) -> Any:
         return self.observation(self.observation_manager.compute())
@@ -131,7 +132,12 @@ def load_sb3_policy_model(
     if algorithm not in {"PPO", "SAC"}:
         raise ValueError(f"Unsupported SB3 algorithm: {algorithm}")
     model = (PPO if algorithm == "PPO" else SAC).load(checkpoint_path, device=device)
-    if model.observation_space != policy_obs_wrapper.observation_space:
+    policy_space = policy_obs_wrapper.observation_space
+    matches = model.observation_space == policy_space
+    if isinstance(policy_space, gym.spaces.Box) and is_image_space(policy_space) and not matches:
+        if not is_image_space_channels_first(policy_space):
+            matches = model.observation_space == VecTransposeImage.transpose_space(policy_space)
+    if not matches:
         raise ValueError("The policy observation space does not match the saved model observation space.")
     if model.action_space != policy_obs_wrapper.action_space:
         raise ValueError("The policy action space does not match the saved model action space.")
@@ -176,7 +182,9 @@ def build_policy_action_fn(
     if os.path.isfile(agent_path):
         with open(agent_path, encoding="utf-8") as stream:
             agent_cfg = yaml.safe_load(stream) or {}
-    policy_obs_wrapper = _PolicyObsWrapper(base_env, policy_obs_manager, obs_groups=agent_cfg.get("obs_groups"))
+    policy_obs_wrapper = _PolicyObsWrapper(
+        base_env, policy_obs_manager, obs_groups=agent_cfg.get("obs_groups"), policy=agent_cfg.get("policy")
+    )
 
     model, vec_normalize = load_sb3_policy_model(
         run_dir=run_dir,

@@ -48,7 +48,9 @@ class Sb3VecEnvWrapper:
             vec_env = VecNormalize(
                 vec_env,
                 training=True,
-                norm_obs=True,
+                norm_obs=not (
+                    isinstance(vec_env.observation_space, gym.spaces.Box) and agent_cfg.get("policy") == "CnnPolicy"
+                ),
                 norm_reward=agent_cfg.get("normalize_rewards", True),
                 clip_obs=agent_cfg.get("clip_obs", 10.0),
                 clip_reward=agent_cfg.get("clip_rewards", 10.0),

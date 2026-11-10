@@ -511,7 +511,7 @@ def resolve_obs_groups(obs_groups=None):
 class EpisodeStatsWrapper(gym.ObservationWrapper):
     """Wrapper that flattens policy observations and tracks episode stats."""
 
-    def __init__(self, env, obs_groups=None):
+    def __init__(self, env, obs_groups=None, policy=None):
         super().__init__(env)
         if not isinstance(env.observation_space, gym.spaces.Dict):
             raise ValueError("SB3 requires a Dict observation space containing a 'policy' group.")
@@ -523,10 +523,16 @@ class EpisodeStatsWrapper(gym.ObservationWrapper):
         selected = [(name, env.observation_space[name]) for name in groups]
         self._obs_paths = {}
         first_name, first_space = selected[0]
-        if len(selected) == 1 and isinstance(first_space, gym.spaces.Box):
+        single_input = policy in ("MlpPolicy", "CnnPolicy")
+        if single_input and len(selected) != 1:
+            raise ValueError(f"{policy} requires exactly one observation group.")
+        self._single_term = None
+        if single_input and isinstance(first_space, gym.spaces.Dict):
+            first_space = self._unwrap_single_term_space(first_space, policy)
+        if len(selected) == 1 and isinstance(first_space, gym.spaces.Box) and policy != "MultiInputPolicy":
             policy_space = first_space
             self._single_group = True
-            if len(policy_space.shape) > 2:
+            if len(policy_space.shape) > 2 and policy != "CnnPolicy":
                 raise ValueError("A single Box group must be a vector; put images in a dictionary group.")
             self._single_name = first_name
         else:
@@ -535,7 +541,7 @@ class EpisodeStatsWrapper(gym.ObservationWrapper):
             policy_space = self._dict_observation_space
 
         # Flatten observation space if needed for SB3 compatibility
-        if isinstance(policy_space, gym.spaces.Box) and len(policy_space.shape) > 1:
+        if isinstance(policy_space, gym.spaces.Box) and len(policy_space.shape) > 1 and policy != "CnnPolicy":
             from gymnasium.spaces import Box
 
             flat_size = int(np.prod(policy_space.shape))
@@ -551,6 +557,16 @@ class EpisodeStatsWrapper(gym.ObservationWrapper):
         # Simple episode tracking
         self._reset_episode_tracking()
         logger.debug(f"EpisodeStatsWrapper created for env {id(self)}")
+
+    def _unwrap_single_term_space(self, group_space, policy):
+        if len(group_space.spaces) != 1:
+            raise ValueError(f"{policy} requires a group containing exactly one term; configure a dedicated group.")
+        self._single_term, space = next(iter(group_space.spaces.items()))
+        if not isinstance(space, gym.spaces.Box):
+            raise ValueError(f"{policy} requires a Box observation term.")
+        if policy == "MlpPolicy" and len(space.shape) == 2 and space.shape[0] == 1:
+            space = gym.spaces.Box(low=space.low[0], high=space.high[0], dtype=space.dtype)
+        return space
 
     def _build_dict_space(self, selected):
         entries = {}
@@ -591,7 +607,10 @@ class EpisodeStatsWrapper(gym.ObservationWrapper):
             return value
 
         if self._single_group:
-            return convert(observation[self._single_name], self.observation_space)
+            value = observation[self._single_name]
+            if self._single_term is not None:
+                value = value[self._single_term]
+            return convert(value, self.observation_space)
         return {
             key: convert(
                 observation[group] if term is None else observation[group][term], self._dict_observation_space[key]

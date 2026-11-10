@@ -50,3 +50,28 @@ def test_vecnormalize_only_normalizes_vectors(monkeypatch):
     assert np.all(obs["image"] == 1)
     assert not np.all(obs["state"] == 1)
     env.close()
+
+
+def test_single_image_policy_preprocessing_and_vecnormalize(monkeypatch):
+    class Env(gym.Env):
+        observation_space = gym.spaces.Box(0, 1, (1, 40, 40), dtype=np.float32)
+        action_space = gym.spaces.Discrete(2)
+
+        def reset(self, *, seed=None, options=None):
+            super().reset(seed=seed)
+            return np.ones((1, 40, 40), dtype=np.float32), {}
+
+    cfg = {"policy": "CnnPolicy", "normalize_obs": True, "normalize_rewards": True, "gamma": 0.99}
+    kwargs = {"policy": "CnnPolicy"}
+    _configure_observation_policy(kwargs, SimpleNamespace(observation_space=Env.observation_space))
+    assert kwargs["policy_kwargs"] == {"normalize_images": False}
+    with pytest.raises(ValueError, match="normalize_images"):
+        _configure_observation_policy(
+            {"policy": "CnnPolicy", "policy_kwargs": {"normalize_images": True}},
+            SimpleNamespace(observation_space=Env.observation_space),
+        )
+    monkeypatch.setattr("agxcave.agxrl.sb3.vecenv_wrapper.SubprocVecEnv", lambda fns, start_method: DummyVecEnv(fns))
+    env = cast(VecNormalize, Sb3VecEnvWrapper.create_vec_env([Env], cfg))
+    assert not env.norm_obs and env.norm_reward
+    assert np.all(env.reset() == 1)
+    env.close()

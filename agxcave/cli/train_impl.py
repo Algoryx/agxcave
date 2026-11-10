@@ -188,13 +188,29 @@ def _validate_image_space(key, image):
         raise ValueError("Normalized image observations must use channel-first layout.")
 
 
+def _configure_single_observation_policy(kwargs, space):
+    policy = kwargs["policy"]
+    if policy == "MultiInputPolicy":
+        raise ValueError("MultiInputPolicy requires a dictionary policy observation space.")
+    if policy == "CnnPolicy":
+        if not is_image_space(space, check_channels=True, normalized_image=True):
+            raise ValueError("CnnPolicy requires a compatible image Box observation.")
+        _validate_image_space("policy", space)
+        if space.dtype != np.uint8:
+            policy_kwargs = kwargs.setdefault("policy_kwargs", {})
+            policy_kwargs.setdefault("normalize_images", False)
+            if policy_kwargs["normalize_images"]:
+                raise ValueError("Float image observations require 'policy_kwargs.normalize_images: false'.")
+    elif policy == "MlpPolicy" and (not isinstance(space, gym.spaces.Box) or len(space.shape) != 1):
+        raise ValueError("MlpPolicy requires a vector Box observation.")
+
+
 def _configure_observation_policy(kwargs, vec_env):
     space = vec_env.observation_space
     policy = kwargs["policy"]
 
     if not isinstance(space, gym.spaces.Dict):
-        if policy == "MultiInputPolicy":
-            raise ValueError("MultiInputPolicy requires a dictionary policy observation space.")
+        _configure_single_observation_policy(kwargs, space)
         return
     if policy != "MultiInputPolicy":
         raise ValueError("A dictionary policy observation space requires MultiInputPolicy.")
@@ -273,6 +289,8 @@ def _run_sb3_training(env_cfg, agent_cfg, args_cli):
             with open(saved_agent_path, encoding="utf-8") as stream:
                 saved_agent = yaml.safe_load(stream) or {}
             agent_cfg["obs_groups"] = saved_agent.get("obs_groups")
+            if "policy" in saved_agent:
+                agent_cfg["policy"] = saved_agent["policy"]
     agent_cfg["obs_groups"] = resolve_obs_groups(agent_cfg.get("obs_groups"))
 
     torch.manual_seed(agent_cfg["seed"])
@@ -332,6 +350,7 @@ def _run_sb3_training(env_cfg, agent_cfg, args_cli):
             profile=args_cli.profile_envs,
             agx_args=agx_args,
             obs_groups=agent_cfg["obs_groups"],
+            policy=agent_cfg.get("policy"),
         )
         for i in range(num_envs)
     ]
@@ -419,6 +438,7 @@ def _run_sb3_training(env_cfg, agent_cfg, args_cli):
             verbose=1,
             force_headless=args_cli.headless,
             obs_groups=agent_cfg["obs_groups"],
+            policy=agent_cfg.get("policy"),
         )
         callbacks.append(video_callback)
         print(f"Video evaluation enabled: every {eval_freq:,} steps, {video_episodes} episode(s) per eval")

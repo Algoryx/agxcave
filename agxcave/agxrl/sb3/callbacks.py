@@ -98,11 +98,13 @@ class VideoEvalCallback(BaseCallback):
         verbose: int = 1,
         force_headless: bool = False,
         obs_groups: dict | None = None,
+        policy: str | None = None,
     ):
         super().__init__(verbose)
         self.task_name = task_name
         self.env_cfg = env_cfg
         self.obs_groups = obs_groups
+        self.policy = policy
         self.eval_freq = eval_freq
         self.save_path = save_path
         self.n_eval_episodes = n_eval_episodes
@@ -143,7 +145,7 @@ class VideoEvalCallback(BaseCallback):
             cfg.sim.render_interval = max(1, cfg.sim.render_interval)
             # Note: We'll set video capture per evaluation, not here
             base_env = gym.make(self.task_name, cfg=cfg, render_mode="human")
-            wrapped_env = EpisodeStatsWrapper(base_env, obs_groups=self.obs_groups)
+            wrapped_env = EpisodeStatsWrapper(base_env, obs_groups=self.obs_groups, policy=self.policy)
             self.eval_env = DummyVecEnv([lambda: wrapped_env])
 
             # Apply same normalization as training environment if needed
@@ -151,7 +153,7 @@ class VideoEvalCallback(BaseCallback):
                 self.eval_env = VecNormalize(
                     self.eval_env,
                     training=False,
-                    norm_obs=True,
+                    norm_obs=self.model.env.norm_obs,
                     norm_reward=False,
                     clip_obs=self.model.env.clip_obs,
                     gamma=self.model.env.gamma,
@@ -223,7 +225,7 @@ class VideoEvalCallback(BaseCallback):
             logger.info(f"Creating environment with video capture: {video_path}")
             logger.info(f"AGX args: {agx_args}")
             base_env = gym.make(self.task_name, cfg=cfg, render_mode="human", agx_args=agx_args)
-            wrapped_env = EpisodeStatsWrapper(base_env, obs_groups=self.obs_groups)
+            wrapped_env = EpisodeStatsWrapper(base_env, obs_groups=self.obs_groups, policy=self.policy)
             temp_eval_env = DummyVecEnv([lambda: wrapped_env])
             logger.info("Environment created successfully for video recording")
 
@@ -232,7 +234,7 @@ class VideoEvalCallback(BaseCallback):
                 temp_eval_env = VecNormalize(
                     temp_eval_env,
                     training=False,
-                    norm_obs=True,
+                    norm_obs=self.model.env.norm_obs,
                     norm_reward=False,
                     clip_obs=self.model.env.clip_obs,
                     gamma=self.model.env.gamma,

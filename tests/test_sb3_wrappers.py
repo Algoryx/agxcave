@@ -949,3 +949,90 @@ def test_rejects_unbounded_and_mixed_images():
         _configure_observation_policy(
             {"policy": "MultiInputPolicy"}, types.SimpleNamespace(observation_space=gym.spaces.Dict(spaces))
         )
+
+
+@pytest.mark.parametrize("dtype,channels", [(np.float32, 1), (np.float32, 3), (np.uint8, 3)])
+def test_single_image_policy_train_save_load(wrappers_module, tmp_path, dtype, channels):
+    from stable_baselines3 import PPO
+    from stable_baselines3.common.monitor import Monitor
+    from stable_baselines3.common.vec_env import DummyVecEnv, VecNormalize
+
+    high = 255 if dtype == np.uint8 else 1
+
+    class ImageEnv(gym.Env):
+        action_space = gym.spaces.Discrete(2)
+        observation_space = gym.spaces.Dict(
+            {"images": gym.spaces.Dict({"camera": gym.spaces.Box(0, high, (channels, 40, 40), dtype=dtype)})}
+        )
+
+        def reset(self, *, seed=None, options=None):
+            super().reset(seed=seed)
+            return {"images": {"camera": np.full((channels, 40, 40), high, dtype=dtype)}}, {}
+
+        def step(self, action):
+            return self.reset()[0], 0.0, False, True, {}
+
+    vec = DummyVecEnv(
+        [
+            lambda: wrappers_module.module.EpisodeStatsWrapper(
+                Monitor(ImageEnv()), obs_groups={"policy": ["images"]}, policy="CnnPolicy"
+            )
+        ]
+    )
+    kwargs = {"policy": "CnnPolicy"}
+    if dtype == np.float32:
+        kwargs["policy_kwargs"] = {"normalize_images": False}
+    vec = VecNormalize(vec, norm_obs=False, norm_reward=False)
+    obs = vec.reset()
+    assert vec.observation_space.contains(obs[0])
+    assert obs.dtype == dtype and np.all(obs == high)
+    model = PPO(env=vec, n_steps=2, batch_size=2, n_epochs=1, device="cpu", **kwargs)
+    model.learn(total_timesteps=2)
+    path = tmp_path / "model"
+    model.save(path)
+    loaded = PPO.load(path, env=vec, device="cpu")
+    loaded.predict(vec.reset())
+    loaded.learn(total_timesteps=2)
+    _, _, _, info = vec.step(np.array([0]))
+    assert vec.observation_space.contains(info[0]["terminal_observation"])
+    assert np.all(info[0]["terminal_observation"] == high)
+    vec.close()
+
+
+def test_single_input_group_contract(wrappers_module):
+    class Env(gym.Env):
+        action_space = gym.spaces.Discrete(1)
+        observation_space = gym.spaces.Dict(
+            {
+                "state": gym.spaces.Dict({"position": gym.spaces.Box(-1, 1, (1, 2), dtype=np.float32)}),
+                "images": gym.spaces.Dict(
+                    {"front": gym.spaces.Box(0, 1, (3, 40, 40)), "back": gym.spaces.Box(0, 1, (3, 40, 40))}
+                ),
+            }
+        )
+
+        def reset(self, *, seed=None, options=None):
+            return {"state": {"position": np.array([[0.2, 0.3]], dtype=np.float32)}}, {}
+
+    env = wrappers_module.module.EpisodeStatsWrapper(Env(), obs_groups={"policy": ["state"]}, policy="MlpPolicy")
+    assert env.observation_space.shape == (2,)
+    assert env.observation_space.contains(env.reset()[0])
+    multi = wrappers_module.module.EpisodeStatsWrapper(
+        Env(), obs_groups={"policy": ["state"]}, policy="MultiInputPolicy"
+    )
+    assert isinstance(multi.observation_space, gym.spaces.Dict)
+    assert multi.observation_space.contains(multi.reset()[0])
+    with pytest.raises(ValueError, match="exactly one term"):
+        wrappers_module.module.EpisodeStatsWrapper(Env(), obs_groups={"policy": ["images"]}, policy="CnnPolicy")
+    with pytest.raises(ValueError, match="exactly one observation group"):
+        wrappers_module.module.EpisodeStatsWrapper(
+            Env(), obs_groups={"policy": ["state", "images"]}, policy="MlpPolicy"
+        )
+
+
+def test_cnn_rejects_incompatible_spaces():
+    from agxcave.cli.train_impl import _configure_observation_policy
+
+    for space in (gym.spaces.Box(-1, 1, (4,)), gym.spaces.Box(0, 255, (3, 40, 40), dtype=np.float32)):
+        with pytest.raises(ValueError):
+            _configure_observation_policy({"policy": "CnnPolicy"}, types.SimpleNamespace(observation_space=space))
