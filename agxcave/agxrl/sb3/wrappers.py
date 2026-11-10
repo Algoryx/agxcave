@@ -565,7 +565,7 @@ class EpisodeStatsWrapper(gym.ObservationWrapper):
         if not isinstance(space, gym.spaces.Box):
             raise ValueError(f"{policy} requires a Box observation term.")
         if policy == "MlpPolicy" and len(space.shape) == 2 and space.shape[0] == 1:
-            space = gym.spaces.Box(low=space.low[0], high=space.high[0], dtype=space.dtype)
+            space = gym.spaces.Box(low=space.low[0], high=space.high[0], dtype=space.dtype.type)
         return space
 
     def _build_dict_space(self, selected):

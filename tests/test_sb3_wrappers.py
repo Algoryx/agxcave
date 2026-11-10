@@ -936,7 +936,7 @@ def test_raw_image_space_and_values_preserve_dtype(wrappers_module, dtype):
 def test_rejects_unbounded_and_mixed_images():
     from agxcave.cli.train_impl import _configure_observation_policy
 
-    spaces = {"depth": gym.spaces.Box(-np.inf, np.inf, (1, 40, 40), dtype=np.float32)}
+    spaces: dict[str, gym.Space] = {"depth": gym.spaces.Box(-np.inf, np.inf, (1, 40, 40), dtype=np.float32)}
     with pytest.raises(ValueError, match="Image observation 'depth'.*float bounds"):
         _configure_observation_policy(
             {"policy": "MultiInputPolicy"}, types.SimpleNamespace(observation_space=gym.spaces.Dict(spaces))
@@ -979,14 +979,19 @@ def test_single_image_policy_train_save_load(wrappers_module, tmp_path, dtype, c
             )
         ]
     )
-    kwargs = {"policy": "CnnPolicy"}
-    if dtype == np.float32:
-        kwargs["policy_kwargs"] = {"normalize_images": False}
     vec = VecNormalize(vec, norm_obs=False, norm_reward=False)
-    obs = vec.reset()
+    obs = cast(np.ndarray, vec.reset())
     assert vec.observation_space.contains(obs[0])
     assert obs.dtype == dtype and np.all(obs == high)
-    model = PPO(env=vec, n_steps=2, batch_size=2, n_epochs=1, device="cpu", **kwargs)
+    model = PPO(
+        "CnnPolicy",
+        env=vec,
+        n_steps=2,
+        batch_size=2,
+        n_epochs=1,
+        device="cpu",
+        policy_kwargs={"normalize_images": dtype == np.uint8},
+    )
     model.learn(total_timesteps=2)
     path = tmp_path / "model"
     model.save(path)
