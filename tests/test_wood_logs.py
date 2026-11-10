@@ -882,10 +882,14 @@ def test_nested_hydra_override_enables_updates_and_disables_segmented_geometry(a
     assert _segmented_geometry(restored_log_cfg).num_segments == 2
 
     env_cfg.from_dict({"scene": {"log_pile": {"wood_log_cfg": {"segmented_geometry": {"num_segments": 4}}}}})
-    assert env_cfg.scene.log_pile.wood_log_cfg.segmented_geometry.num_segments == 4
+    log_cfg = env_cfg.scene.log_pile.wood_log_cfg
+    assert log_cfg is not None, "The update must retain the log template."
+    assert _segmented_geometry(log_cfg).num_segments == 4
     env_cfg.from_dict({"scene": {"log_pile": {"wood_log_cfg": {"segmented_geometry": {"num_segments": 1}}}}})
-    assert env_cfg.scene.log_pile.wood_log_cfg.segmented_geometry.num_segments == 1
-    assert env_cfg.scene.log_pile.wood_log_cfg.segmented_geometry.taper_ratio == SegmentedGeometryCfg().taper_ratio
+    log_cfg = env_cfg.scene.log_pile.wood_log_cfg
+    assert log_cfg is not None, "The update must retain the log template."
+    assert log_cfg.segmented_geometry.num_segments == 1
+    assert log_cfg.segmented_geometry.taper_ratio == SegmentedGeometryCfg().taper_ratio
     assert len(_shapes(LogPile(env_cfg.scene.log_pile.copy()).logs[0])) == 1
     env_cfg.from_dict({"scene": {"log_pile": {"wood_log_cfg": {"segmented_geometry": {"num_segments": 4}}}}})
     assert len(_shapes(LogPile(env_cfg.scene.log_pile.copy()).logs[0])) == 4
