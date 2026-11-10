@@ -424,12 +424,12 @@ Choose a policy that matches the selected observations:
 | Policy | Required observations |
 |---|---|
 | `MlpPolicy` | A single vector `Box` observation, from either a concatenated group or a non-concatenated group containing one vector term. |
-| `CnnPolicy` | A single image `Box` observation, from either a concatenated group or a non-concatenated group containing one image term. |
+| `CnnPolicy` | A single image `Box` observation from a non-concatenated group containing one image term. |
 | `MultiInputPolicy` | A dictionary of observations assembled from one or more groups. |
 
 For dictionary observations, terms in non-concatenated groups become keys such as `images__rgb`, even when the group contains only one term.
 
-For example, to use `CnnPolicy` with a dedicated `images` group containing a single camera:
+For example, to use `CnnPolicy`, configure a dedicated `images` group with `concatenate_terms=False` and a single camera term, then select it in the agent config:
 
 ```yaml
 policy: CnnPolicy
