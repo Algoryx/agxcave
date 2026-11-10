@@ -925,16 +925,17 @@ def test_raw_image_space_and_values_preserve_dtype(wrappers_module, dtype):
         assert env.observation_space["policy__rgb"].dtype == dtype
         assert obs["policy__rgb"].dtype == dtype
         assert np.all(obs["policy__rgb"] == value)
-    if dtype == np.float32:
-        from agxcave.cli.train_impl import _configure_observation_policy
-
-        with pytest.raises(ValueError, match=r"uint8 bounds \[0, 255\]"):
-            _configure_observation_policy({"policy": "MultiInputPolicy"}, env)
     env.close()
 
 
 def test_rejects_unbounded_and_mixed_images():
     from agxcave.cli.train_impl import _configure_observation_policy
+
+    float_rgb = gym.spaces.Dict({"policy__rgb": gym.spaces.Box(0, 255, (3, 40, 40), dtype=np.float32)})
+    with pytest.raises(ValueError, match=r"uint8 bounds \[0, 255\]"):
+        _configure_observation_policy(
+            {"policy": "MultiInputPolicy"}, types.SimpleNamespace(observation_space=float_rgb)
+        )
 
     spaces: dict[str, gym.Space] = {"depth": gym.spaces.Box(-np.inf, np.inf, (1, 40, 40), dtype=np.float32)}
     with pytest.raises(ValueError, match="Image observation 'depth'.*float bounds"):
