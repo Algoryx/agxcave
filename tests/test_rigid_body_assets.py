@@ -192,7 +192,7 @@ def test_rigid_body_collection_creation(application):
     assert collection.get_material("CylinderMaterial") is not None
 
     with pytest.raises(TypeError):
-        collection.get_material()  # type: ignore[call-arg]
+        collection.get_material()  # type: ignore[call-arg] - ignore intentional wrong call
 
 
 def test_pile_spawns_clipped_positions_in_its_rotated_local_frame(application):
