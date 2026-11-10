@@ -9,6 +9,7 @@ import copy
 import logging
 import os
 from itertools import compress
+from typing import cast
 
 import gymnasium as gym
 import numpy as np
@@ -254,7 +255,9 @@ class VideoEvalCallback(BaseCallback):
                 done = False
 
                 while not done:
-                    action, _states = self.model.predict(obs, deterministic=self.deterministic)
+                    # EpisodeStatsWrapper exposes only Box or Dict-of-Box observations; VecEnv also types tuples.
+                    policy_obs = cast(np.ndarray | dict[str, np.ndarray], obs)
+                    action, _states = self.model.predict(policy_obs, deterministic=self.deterministic)
                     obs, reward, done, info = temp_eval_env.step(action)
 
                     if isinstance(reward, np.ndarray):
