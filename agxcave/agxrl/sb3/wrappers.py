@@ -494,20 +494,6 @@ class JoystickPlayControlWrapper(gym.Wrapper):
         return super().step(action)
 
 
-def resolve_obs_groups(obs_groups=None):
-    """Validate and resolve the SB3 policy observation selection."""
-    if obs_groups is None:
-        return {"policy": ["policy"]}
-    if not isinstance(obs_groups, dict) or set(obs_groups) != {"policy"}:
-        raise ValueError("SB3 obs_groups must contain only a 'policy' key, ")
-    groups = obs_groups["policy"]
-    if not isinstance(groups, (list, tuple)) or not groups or any(not isinstance(g, str) or not g for g in groups):
-        raise ValueError("obs_groups.policy must be a non-empty list of group names.")
-    if len(set(groups)) != len(groups):
-        raise ValueError("obs_groups.policy contains duplicate group names.")
-    return {"policy": list(groups)}
-
-
 class EpisodeStatsWrapper(gym.ObservationWrapper):
     """Wrapper that flattens policy observations and tracks episode stats."""
 
@@ -558,6 +544,53 @@ class EpisodeStatsWrapper(gym.ObservationWrapper):
         self._reset_episode_tracking()
         logger.debug(f"EpisodeStatsWrapper created for env {id(self)}")
 
+    def observation(self, observation):
+        """Extract and flatten the policy observation."""
+
+        def convert(value, space):
+            if isinstance(space, gym.spaces.Dict):
+                return {key: convert(value[key], child) for key, child in space.spaces.items()}
+            if torch.is_tensor(value):
+                value = value.detach().cpu().numpy()
+            value = np.asarray(value, dtype=space.dtype)
+            if value.shape == (1, *space.shape):
+                value = value[0]
+            if value.size == np.prod(space.shape) and value.shape != space.shape:
+                value = value.reshape(space.shape)
+            return value
+
+        if self._single_group:
+            value = observation[self._single_name]
+            if self._single_term is not None:
+                value = value[self._single_term]
+            return convert(value, self.observation_space)
+        return {
+            key: convert(
+                observation[group] if term is None else observation[group][term], self._dict_observation_space[key]
+            )
+            for key, (group, term) in self._obs_paths.items()
+        }
+
+    def reset(self, **kwargs):
+        """Reset environment and episode tracking."""
+        obs, info = self.env.reset(**kwargs)
+        self._reset_episode_tracking()
+        return self.observation(obs), info
+
+    def step(self, action):
+        """Track episode statistics and process observations."""
+        obs, reward, done, truncated, info = self.env.step(action)
+
+        # Track cumulative reward and extract reward components
+        self.episode_reward_sum += float(reward)
+        self._extract_reward_components()
+
+        # Enhance episode info when episode completes
+        if done or truncated:
+            self._enhance_episode_info(info)
+
+        return self.observation(obs), reward, done, truncated, info
+
     def _unwrap_single_term_space(self, group_space, policy):
         if len(group_space.spaces) != 1:
             raise ValueError(f"{policy} requires a group containing exactly one term; configure a dedicated group.")
@@ -590,47 +623,6 @@ class EpisodeStatsWrapper(gym.ObservationWrapper):
         if not entries:
             raise ValueError("Selected observation groups contain no terms.")
         return gym.spaces.Dict(entries)
-
-    def observation(self, observation):
-        """Extract and flatten the policy observation."""
-
-        def convert(value, space):
-            if isinstance(space, gym.spaces.Dict):
-                return {key: convert(value[key], child) for key, child in space.spaces.items()}
-            if torch.is_tensor(value):
-                value = value.detach().cpu().numpy()
-            value = np.asarray(value, dtype=space.dtype)
-            if value.shape == (1, *space.shape):
-                value = value[0]
-            if value.size == np.prod(space.shape) and value.shape != space.shape:
-                value = value.reshape(space.shape)
-            return value
-
-        if self._single_group:
-            value = observation[self._single_name]
-            if self._single_term is not None:
-                value = value[self._single_term]
-            return convert(value, self.observation_space)
-        return {
-            key: convert(
-                observation[group] if term is None else observation[group][term], self._dict_observation_space[key]
-            )
-            for key, (group, term) in self._obs_paths.items()
-        }
-
-    def step(self, action):
-        """Track episode statistics and process observations."""
-        obs, reward, done, truncated, info = self.env.step(action)
-
-        # Track cumulative reward and extract reward components
-        self.episode_reward_sum += float(reward)
-        self._extract_reward_components()
-
-        # Enhance episode info when episode completes
-        if done or truncated:
-            self._enhance_episode_info(info)
-
-        return self.observation(obs), reward, done, truncated, info
 
     def _extract_reward_components(self):
         """Extract individual reward component values for detailed logging."""
@@ -672,8 +664,16 @@ class EpisodeStatsWrapper(gym.ObservationWrapper):
         self.episode_start_time = time.time()
         self.episode_reward_components = {}
 
-    def reset(self, **kwargs):
-        """Reset environment and episode tracking."""
-        obs, info = self.env.reset(**kwargs)
-        self._reset_episode_tracking()
-        return self.observation(obs), info
+
+def resolve_obs_groups(obs_groups=None):
+    """Validate and resolve the SB3 policy observation selection."""
+    if obs_groups is None:
+        return {"policy": ["policy"]}
+    if not isinstance(obs_groups, dict) or set(obs_groups) != {"policy"}:
+        raise ValueError("SB3 obs_groups must contain only a 'policy' key, ")
+    groups = obs_groups["policy"]
+    if not isinstance(groups, (list, tuple)) or not groups or any(not isinstance(g, str) or not g for g in groups):
+        raise ValueError("obs_groups.policy must be a non-empty list of group names.")
+    if len(set(groups)) != len(groups):
+        raise ValueError("obs_groups.policy contains duplicate group names.")
+    return {"policy": list(groups)}
