@@ -1,3 +1,1 @@
-  - Support selecting observation groups and dictionary policy observations in SB3 PPO and SAC training.
-  - Add observation term clipping and configurable RGB and depth processing for SB3 dictionary image policies.
-  - Support SB3 CnnPolicy with a single image observation group, and unwrap single-term vector groups for MlpPolicy.
+  - Support observation group selection, image policies and dictionary policies in SB3 PPO and SAC, including observation clipping and RGB and depth processing.
