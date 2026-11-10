@@ -1,0 +1,2 @@
+  - Support selecting observation groups and dictionary policy observations in SB3 PPO and SAC training.
+  - Add observation term clipping and configurable RGB and depth processing for SB3 dictionary image policies.
