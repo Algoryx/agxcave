@@ -233,11 +233,6 @@ class LogPile(RigidBodyCollection):
         self.remove_log(log)
         other_pile.add_log(log)
 
-    def apply_material(self, material):
-        for log in self:
-            for geom in log.body.getGeometries():
-                geom.setMaterial(material)
-
     def set_position(self, position: Sequence[float] | npt.NDArray[np.float64]):
         # Make sure position is 3-vector...
         self.position = np.array(position).astype(np.float64)
