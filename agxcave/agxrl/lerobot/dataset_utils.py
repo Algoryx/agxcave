@@ -59,6 +59,13 @@ def get_features_from_env(
     for group, terms in obs_mgr.active_terms.items():
         term_shapes = obs_mgr.group_obs_term_dim[group]
         concat = obs_mgr.group_obs_concatenate[group]
+        if any(obs_mgr.group_obs_history_length[group].values()) and (
+            not concat or len(obs_mgr.group_obs_dim[group]) != 1
+        ):
+            raise NotImplementedError(
+                f"LeRobot dataset features require flattened, concatenated observation history in group '{group}'. "
+                "Stacked history and historical image/dictionary encoding are not supported."
+            )
 
         # handle the case where one group has sever terms but all terms should be concatenated
         if concat:

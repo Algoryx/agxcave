@@ -231,7 +231,8 @@ def test_reset_discards_samples_read_before_relaxation(reset_env):
     )
     reset_env.event_manager = SimpleNamespace(apply=setup, reset=lambda: {})
     reset_env.observation_manager = SimpleNamespace(
-        reset=lambda: manager_baselines.append(sensor.data) or {}, compute=lambda: {"policy": sensor.data}
+        reset=lambda: manager_baselines.append(sensor.data) or {},
+        compute=lambda *, update_history=False: {"policy": sensor.data},
     )
     obs, _ = reset_env.reset()
     assert manager_baselines == [2]
@@ -255,7 +256,7 @@ def test_environment_advances_sensor_clock_after_each_physics_step(render_interv
     env._sim_ctx = SimpleNamespace(step=step_simulation, dt=0.02, device=torch.device("cpu"))
     env.scene = SimpleNamespace(sensors={"sensor": sensor}, scene_decorator=None)
     env.action_manager = SimpleNamespace(process_action=lambda action: None, apply_action=lambda: None)
-    env.observation_manager = SimpleNamespace(compute=lambda: {"policy": sensor.data})
+    env.observation_manager = SimpleNamespace(compute=lambda *, update_history=False: {"policy": sensor.data})
     for name in ("teleoperation", "termination", "reward", "cost", "command", "curriculum"):
         setattr(env, f"{name}_manager", None)
     env._sim_step_count = env.step_count = env.total_step_count = 0

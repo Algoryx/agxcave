@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import logging
 import os
-from typing import Any, Callable, cast
+from typing import Any, cast
 
 import gymnasium as gym
 import numpy as np
@@ -45,7 +45,7 @@ class _PolicyObsWrapper(EpisodeStatsWrapper):
         super().__init__(_PolicyEnv(observation_manager.space, env.action_space))
 
     def compute_policy_obs(self) -> Any:
-        return self.observation(self.observation_manager.compute())
+        return self.observation(self.observation_manager.compute(update_history=True))
 
 
 def _dummy_observation(space: gym.Space) -> Any:
@@ -130,6 +130,34 @@ def load_sb3_policy_model(
     return model, vec_normalize
 
 
+class _PolicyAction:
+    """SB3 action callback with explicit reset of its separate observation manager."""
+
+    def __init__(
+        self,
+        model: BaseAlgorithm,
+        observation_wrapper: _PolicyObsWrapper,
+        vec_normalize: VecNormalize | None,
+        deterministic: bool,
+    ) -> None:
+        self._model = model
+        self._observation_wrapper = observation_wrapper
+        self._vec_normalize = vec_normalize
+        self._deterministic = deterministic
+
+    def reset(self) -> None:
+        self._observation_wrapper.observation_manager.reset()
+
+    def __call__(self, obs: object) -> np.ndarray:
+        policy_obs = self._observation_wrapper.compute_policy_obs()
+        if self._vec_normalize is not None:
+            policy_obs_space = self._observation_wrapper.observation_space
+            normalized_obs = self._vec_normalize.normalize_obs(_batch_observation(policy_obs, policy_obs_space))
+            policy_obs = _unbatch_observation(normalized_obs, policy_obs_space)
+        action, _states = self._model.predict(policy_obs, deterministic=self._deterministic)
+        return action
+
+
 def build_policy_action_fn(
     *,
     base_env: gym.Env,
@@ -139,7 +167,7 @@ def build_policy_action_fn(
     checkpoint: str | None,
     device: str,
     deterministic_policy: bool,
-) -> Callable[[Any], Any]:
+) -> _PolicyAction:
     """Build the action callback used for policy-controlled collection."""
     if run_dir is None:
         raise ValueError("--control policy requires --policy-run-dir so the SB3 checkpoint can be loaded.")
@@ -169,13 +197,4 @@ def build_policy_action_fn(
         device=device,
     )
 
-    def _policy(obs: Any) -> Any:
-        policy_obs = policy_obs_wrapper.compute_policy_obs()
-        if vec_normalize is not None:
-            policy_obs_space = policy_obs_wrapper.observation_space
-            normalized_obs = vec_normalize.normalize_obs(_batch_observation(policy_obs, policy_obs_space))
-            policy_obs = _unbatch_observation(normalized_obs, policy_obs_space)
-        action, _states = model.predict(policy_obs, deterministic=deterministic_policy)
-        return action
-
-    return _policy
+    return _PolicyAction(model, policy_obs_wrapper, vec_normalize, deterministic_policy)

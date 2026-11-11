@@ -105,7 +105,8 @@ def test_manager_based_env_reset_relaxes_after_events_before_initial_compute():
             calls.append("curriculum.compute")
 
     class Observation(Manager):
-        def compute(self):
+        def compute(self, *, update_history=False):
+            assert update_history
             calls.append("observation.compute")
             return {"policy": torch.zeros(1)}
 
@@ -376,7 +377,8 @@ def test_reset_initial_consumers_see_zero_episode_counters(reset_env, with_event
             record("observation.reset")
             return {}
 
-        def compute(self):
+        def compute(self, *, update_history=False):
+            assert update_history
             record("observation.compute")
             return {"policy": torch.zeros(1)}
 

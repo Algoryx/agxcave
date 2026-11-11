@@ -82,6 +82,7 @@ class FakeObservationManager:
         self.group_obs_term_dim = {"state": [(1,)]}
         self.group_obs_concatenate = {"state": True}
         self.group_obs_dim = {"state": (1,)}
+        self.group_obs_history_length = {"state": {"position": 0}}
 
 
 class FakeFeatureActionManager:
@@ -214,3 +215,27 @@ def test_standard_collection_features_omit_acceptance_annotation():
     features = get_features_from_env(FakeFeatureEnv(None))
 
     assert ACTION_ACCEPTANCE_ANNOTATION not in features
+
+
+def test_policy_reset_callback_runs_before_first_action_of_each_episode():
+    events: list[str] = []
+
+    def reset_policy() -> None:
+        events.append("reset")
+
+    def policy(obs: object) -> np.ndarray:
+        events.append("action")
+        return np.array([3.0], dtype=np.float32)
+
+    collector = LeRobotCollector(
+        cast(gym.Env, FakeEnv()),
+        cast(LeRobotDataset, FakeDataset()),
+        FEATURES,
+        task_name="lift cube",
+        control="policy",
+        policy=policy,
+        policy_reset=reset_policy,
+    )
+    collector.collect_episode()
+    collector.collect_episode()
+    assert events == ["reset", "action", "reset", "action"]

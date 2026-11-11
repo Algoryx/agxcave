@@ -43,8 +43,7 @@ class EpisodeStatsWrapper(gym.ObservationWrapper):
         """Extract and flatten the policy observation."""
         policy_obs = observation["policy"]
         if torch.is_tensor(policy_obs):
-            # Keep as tensor for SafeRL, just squeeze batch dimension
-            policy_obs = policy_obs.squeeze(0)
+            policy_obs = policy_obs.reshape(self.observation_space.shape)
         return policy_obs
 
     def step(self, action):

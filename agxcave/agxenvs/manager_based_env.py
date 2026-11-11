@@ -208,7 +208,7 @@ class ManagerBasedEnv(gym.Env):
         self.episode_length_buf = torch.zeros((), device=self.device, dtype=torch.long)
 
         # Compute initial observation and reward/cost (dt=0.0 indicates "instantaneous" reset)
-        self.obs_buf = self.observation_manager.compute()
+        self.obs_buf = self.observation_manager.compute(update_history=True)
         if self.reward_manager:
             self.reward = self.reward_manager.compute(dt=0.0)
         if self.cost_manager:
@@ -279,7 +279,7 @@ class ManagerBasedEnv(gym.Env):
 
         self.step_count += 1
         # Post‐step: recompute observations, rewards, costs, events
-        self.obs_buf = self.observation_manager.compute()
+        self.obs_buf = self.observation_manager.compute(update_history=True)
 
         # Termination check
         terminated = False

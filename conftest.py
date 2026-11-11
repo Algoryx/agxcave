@@ -181,7 +181,8 @@ def reset_env():
         def reset(self):
             return {}
 
-        def compute(self):
+        def compute(self, *, update_history=False):
+            assert update_history
             return {"policy": torch.zeros(1)}
 
     class Scene:
