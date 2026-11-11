@@ -123,3 +123,17 @@ robot = env.scene.assets[robot_cfg.name]
 assert isinstance(robot, Articulation)
 ```
 
+## Validation in `__post_init__` or `validate`? (2026-11-10)
+
+Decision: Put configuration validation in `validate` rather than `__post_init__`. Keep initialization and default-setting logic in `__post_init__`. Call `cfg.validate()` before consuming the configuration, preferably in the highest shared implementation constructor that owns the configuration contract. Overridden validators should call `super().validate()`.
+
+### Reasoning
+Configs can be modified between instantiation and usage in an implementation class. Therefore a config should be validated after configuration is complete, immediately before use.
+
+### Pros/Cons
+
+Pros
+- Implementation classes reject invalid configurations
+
+Cons
+- `cfg.validate()` must be called manually by implementation classes
