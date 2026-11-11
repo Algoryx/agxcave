@@ -45,7 +45,7 @@ learn = [
 constraint-dependencies = ["pygame<0"]
 
 [tool.pytest.ini_options]
-addopts = "-ra -n 5"
+addopts = "-ra -n 5 --maxschedchunk=1"
 testpaths = ["tests"]
 filterwarnings = ["ignore::UserWarning:pygame\\.pkgdata"]
 

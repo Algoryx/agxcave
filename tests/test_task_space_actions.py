@@ -763,18 +763,14 @@ def test_task_space_twist_action_follows_twist_in_sim(gofa_velocity_action_runti
         (TaskSpacePoseAction, TaskSpacePoseActionCfg),
     ],
 )
-@pytest.mark.parametrize("decimation", [1, 4, 10])
-@pytest.mark.parametrize("method", [PositionIKMethodCfg(), DifferentialIKMethodCfg()])
-def test_relative_action_latches_pose_once_per_command(
-    panda_action_env, monkeypatch, action_type, cfg_type, decimation, method
-):
+def test_relative_action_latches_pose_once_per_command(panda_action_env, monkeypatch, action_type, cfg_type):
     action = action_type(
         cfg_type(
             asset_name="robot",
             chain_name="arm",
             scale=0.5,
             use_relative_targets=True,
-            method=method,
+            method=DifferentialIKMethodCfg(),
         ),
         panda_action_env,
     )
@@ -801,7 +797,9 @@ def test_relative_action_latches_pose_once_per_command(
     # Mutate the original FK objects as well as changing the measured pose:
     # the cached target must own copies rather than aliasing current state.
     initial_rotation.set(0, 0, 0, 1)
-    for step in range(decimation):
+    # The solver is mocked: check target latching on the first and repeated calls
+    # here; numerical solver variants are covered in test_ik_methods.py.
+    for step in range(10):
         current["position"] = agx.Vec3(0.41 + 0.01 * step, 0.1, 0.3)
         current["rotation"] = agx_math.quat_from_angle_axis(agx.Vec3(0, 0.3, 0))
         action.apply_actions()

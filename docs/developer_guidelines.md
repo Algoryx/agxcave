@@ -43,7 +43,8 @@ ruff format
 uv run pytest -n 5 --dist=loadscope
 ```
 
-Pytest uses five worker processes by default from `pyproject.toml`. Override this with
+Pytest uses five worker processes with `--maxschedchunk=1` by default from
+`pyproject.toml`, so expensive tests can be distributed between workers. Override the worker count with
 `-n N` for a different worker count, or `-n 0` to run serially.
 `--dist=loadscope` groups test functions by module and test methods by class.
 
