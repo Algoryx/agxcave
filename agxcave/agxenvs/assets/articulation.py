@@ -147,7 +147,17 @@ class Articulation(AssetBase):
 
         self._assembly.setPosition(self._assembly_transform.getTranslate())
         self._assembly.setRotation(self._assembly_transform.getRotate())
+
+        # Before the controllers, which lock their joints at the angles they read on reset
+        self._reset_internal_state()
         self.joint_interface.reset()
+
+    def _reset_internal_state(self) -> None:
+        """Restore asset-specific simulation state that is not a body or constraint of the assembly.
+
+        Called by reset() after the bodies and constraint angles are restored, and before the joint controllers are
+        reset. Override it for state such as powerline shafts. The default does nothing.
+        """
 
     def close(self) -> None:
         self.joint_interface.close()
@@ -375,25 +385,60 @@ def reset_bodies(rbs: List[agx.RigidBody], ts: List[agx.AffineMatrix4x4]):
 
 
 def reset_hinge_angle_history(constraints: List[agx.Constraint]):
-    for c in constraints:
-        h = c.asHinge()
-        if h is not None:
-            hinge_angle = agx.RotationalAngle.safeCast(h.getAttachmentPair().getAngle(0))
+    """Clear the rotation history of every rotational 1-DOF constraint.
 
-            # Both windingNumber together with lastAngle keeps the history of how the hinge
-            # has been rotated before. Needs to reset them both. And tranform then updates
-            # the angle value.
-            hinge_angle.setWindingNumber(0)
-            hinge_angle.setLastAngle(0)
-            h.getAttachmentPair().transform()
+    Covers hinges as well as other 1-DOF constraints with a rotational angle, such as the ranges and actuators that
+    OpenPLX creates as separate constraints on a hinge. Otherwise those keep counting the turns of earlier episodes.
+    """
+    for c in constraints:
+        one_dof = c.asConstraint1DOF()
+        if one_dof is None:
+            continue
+        angle = agx.RotationalAngle.safeCast(one_dof.getAttachmentPair().getAngle(0))
+        if angle is None:
+            # Translational, e.g. a prismatic: no turns to count
+            continue
+
+        # Both windingNumber together with lastAngle keeps the history of how the constraint
+        # has been rotated before. Needs to reset them both. And transform then updates
+        # the angle value.
+        angle.setWindingNumber(0)
+        angle.setLastAngle(0)
+        one_dof.getAttachmentPair().transform()
     return constraints
 
 
-def reset_powerline(powerline: agxPowerLine.PowerLine):
+def reset_powerline(
+    powerline: agxPowerLine.PowerLine,
+    shaft_transforms: dict[str, agx.AffineMatrix4x4] | None = None,
+):
+    """Zero the velocity of every powerline body, and restore the transforms in shaft_transforms, by body name.
+
+    A shaft's rotation matters where the powerline couples it to a joint angle, e.g. through a hinge actuator.
+    Use powerline_shaft_transforms() to record the transforms to restore.
+    """
     for u in powerline.getUnits():
         for i in range(u.getNumActiveDimensions()):
             d = u.getActiveDimension(i)
             rb = d.getOrReserveBody()
+            if shaft_transforms is not None and rb.getName() in shaft_transforms:
+                rb.setLocalTransform(shaft_transforms[rb.getName()])
             rb.setAngularVelocity(agx.Vec3())
             rb.setVelocity(agx.Vec3())
     return powerline
+
+
+def powerline_shaft_transforms(
+    powerline: agxPowerLine.PowerLine, exclude: List[agx.RigidBody]
+) -> dict[str, agx.AffineMatrix4x4]:
+    """The current transforms of the powerline's bodies, by body name, except those in exclude.
+    Pass the articulation's own bodies as exclude: reset_bodies already restores those.
+    """
+    excluded_names = {rb.getName() for rb in exclude}
+    transforms = {}
+    for u in powerline.getUnits():
+        for i in range(u.getNumActiveDimensions()):
+            rb = u.getActiveDimension(i).getOrReserveBody()
+            if rb.getName() not in excluded_names:
+                transforms[rb.getName()] = rb.getLocalTransform()
+    return transforms
