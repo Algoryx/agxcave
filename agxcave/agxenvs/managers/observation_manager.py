@@ -4,8 +4,8 @@
 
 from __future__ import annotations
 
-import math
-from typing import TYPE_CHECKING, cast
+from collections import deque
+from typing import TYPE_CHECKING
 import torch
 import numpy as np
 import gymnasium as gym
@@ -20,45 +20,29 @@ if TYPE_CHECKING:
     from agxcave.agxenvs import ManagerBasedEnv
 
 
-class _ObservationHistory:
-    """Bounded per-term ring; retain samples independently of callers' tensor storage."""
+class ObservationHistory:
+    """Owned samples in oldest-to-newest order, including the current observation."""
 
-    def __init__(self, length: int, flatten: bool, sample: torch.Tensor):
-        self.length = length
+    def __init__(self, num_steps: int = 1, flatten: bool = True):
+        if num_steps < 1:
+            raise ValueError("num_steps must be >= 1")
+        self.num_steps = num_steps
         self.flatten = flatten
-        self.shape = sample.shape
-        self.dtype = sample.dtype
-        self.device = sample.device
-        self._data: torch.Tensor | None = None
-        self._next = 0
+        self._buffer: deque[torch.Tensor] = deque(maxlen=num_steps)
 
-    def clear(self) -> None:
-        self._data = None
-        self._next = 0
+    def reset(self, obs: torch.Tensor) -> None:
+        self._buffer.clear()
+        self._buffer.extend(obs.detach().clone() for _ in range(self.num_steps))
+
+    def append(self, obs: torch.Tensor) -> None:
+        self._buffer.append(obs.detach().clone())
 
     @property
-    def latest(self) -> torch.Tensor | None:
-        if self._data is None:
-            return None
-        return self._data[:, (self._next - 1) % self.length].clone()
-
-    def compute(self, sample: torch.Tensor | None, append: bool) -> torch.Tensor:
-        data = self._data
-        if sample is not None:
-            if sample.shape != self.shape or sample.dtype != self.dtype or sample.device != self.device:
-                raise ValueError("A history term must keep its construction-time shape, dtype and device.")
-            if data is None:
-                data = sample.detach().unsqueeze(1).expand(1, self.length, *sample.shape[1:]).clone()
-            else:
-                data[:, self._next].copy_(sample.detach())
-            if append:
-                self._data = data
-                self._next = (self._next + 1) % self.length
-        if data is None:
-            raise RuntimeError("History needs an initial observation.")
-        # A pre-start read uses a temporary repeat-filled tensor, without recording it.
-        ordered = torch.cat((data[:, self._next :], data[:, : self._next]), dim=1)
-        return ordered.reshape(1, -1) if self.flatten else ordered
+    def data(self) -> torch.Tensor:
+        if self.num_steps == 1:
+            return self._buffer[-1]
+        history = torch.stack(tuple(self._buffer), dim=1)
+        return history.flatten(start_dim=1) if self.flatten else history
 
 
 class ObservationManager(ManagerBase):
@@ -72,9 +56,7 @@ class ObservationManager(ManagerBase):
         if cfg is None:
             raise ValueError("Observation manager configuration is None.")
 
-        self._history_dt: float | None = None
-        self._history_timestamp: float | None = None
-        self._history_buffers: dict[str, dict[str, _ObservationHistory]] = {}
+        self._history_buffers: dict[str, dict[str, ObservationHistory]] = {}
         self._current_obs: dict[str, dict[str, torch.Tensor]] = {}
         super().__init__(cfg, env)
 
@@ -82,20 +64,16 @@ class ObservationManager(ManagerBase):
         self._group_obs_dim: dict[str, tuple[int, ...] | list[tuple[int, ...]]] = {}
         for g, dims in self._group_obs_term_dim.items():
             if self._group_obs_concatenate[g]:
-                if self._history_buffers[g]:
-                    if any(d[:-1] != dims[0][:-1] for d in dims):
-                        raise ValueError(
-                            f"Group '{g}' has incompatible history shapes {dims}; "
-                            "flatten all terms or set concatenate_terms=False."
-                        )
-                    self._group_obs_dim[g] = (*dims[0][1:-1], sum(d[-1] for d in dims))
-                else:
-                    total = sum(int(torch.tensor(d).prod()) for d in dims)
-                    self._group_obs_dim[g] = (total,)
+                if any(d[:-1] != dims[0][:-1] for d in dims):
+                    raise ValueError(
+                        f"Group '{g}' has incompatible observation shapes {dims}; "
+                        "flatten histories or set concatenate_terms=False."
+                    )
+                self._group_obs_dim[g] = (*dims[0][1:-1], sum(d[-1] for d in dims))
             else:
                 self._group_obs_dim[g] = dims
 
-        self._obs_buffer: dict[str, torch.Tensor | dict[str, torch.Tensor]] | None = None
+        self._obs_buffer = {g: self._get_group_observation(g) for g in self._group_obs_term_names}
 
     def __str__(self) -> str:
         """Returns: A string representation for the observation manager."""
@@ -150,63 +128,40 @@ class ObservationManager(ManagerBase):
 
     @property
     def group_obs_history_length(self) -> dict[str, dict[str, int]]:
-        """Resolved sample counts per term (zero means disabled), including current."""
+        """Sample counts per term, including current; one preserves the original shape."""
         return {
-            group: {
-                name: self._history_buffers[group][name].length if name in self._history_buffers[group] else 0
-                for name in names
-            }
-            for group, names in self._group_obs_term_names.items()
+            group: {name: history.num_steps for name, history in buffers.items()}
+            for group, buffers in self._history_buffers.items()
         }
+
+    @property
+    def observations(self) -> dict[str, torch.Tensor | dict[str, torch.Tensor]]:
+        """Latest observations, without computing terms or advancing history."""
+        return self._obs_buffer
 
     # ------------------------------------------------------------------
     # manager API
     # ------------------------------------------------------------------
 
     def reset(self) -> dict[str, float]:
-        """Clear episode history and reset stateful observation terms."""
-        for buffers in self._history_buffers.values():
-            for history in buffers.values():
-                history.clear()
+        """Reset terms and fill histories with the first processed episode observations."""
         for configs in self._group_obs_term_cfgs.values():
             for cfg in configs:
                 if isinstance(cfg.func, ManagerTermBase):
                     cfg.func.reset()
-        self._history_timestamp = None
-        self._obs_buffer = None
-        self._current_obs.clear()
+        for group_name, configs in self._group_obs_term_cfgs.items():
+            current_obs = {}
+            for term_name, cfg in zip(self._group_obs_term_names[group_name], configs):
+                obs = self._compute_term(cfg)
+                self._history_buffers[group_name][term_name].reset(obs)
+                current_obs[term_name] = obs
+            self._current_obs[group_name] = current_obs
+        self._obs_buffer = {g: self._get_group_observation(g) for g in self._group_obs_term_names}
         return {}
 
-    def compute(self, *, update_history: bool = False) -> dict[str, torch.Tensor | dict[str, torch.Tensor]]:
-        """Compute all groups; optionally record a sample when a control interval has elapsed.
-
-        Reads do not change stored history or resample its noise. Initial reads before
-        recording return temporary repeat-filled history. History-disabled terms retain
-        their existing recomputation behavior.
-        """
-        timestamp: float | None = None
-        append = False
-        if update_history and self._history_dt is not None:
-            timestamp = cast(float, self._env.sim.getTimeStamp())
-            if not math.isfinite(timestamp):
-                raise ValueError("Observation history requires a finite simulation timestamp.")
-            if self._history_timestamp is None:
-                append = True
-            else:
-                elapsed = timestamp - self._history_timestamp
-                if elapsed < 0:
-                    raise ValueError("Simulation time moved backwards; reset the observation manager first.")
-                # Use timestamp precision rather than a fixed absolute tolerance:
-                # a fixed tolerance can accept duplicate/early samples for tiny dt.
-                tolerance = 2 * max(math.ulp(timestamp), math.ulp(self._history_timestamp))
-                append = elapsed > 0 and (
-                    elapsed >= self._history_dt
-                    or math.isclose(elapsed, self._history_dt, rel_tol=1e-9, abs_tol=tolerance)
-                )
-        self._obs_buffer = {g: self._compute_group(g, append) for g in self._group_obs_term_names}
-        if append:
-            self._history_timestamp = timestamp
-
+    def compute(self) -> dict[str, torch.Tensor | dict[str, torch.Tensor]]:
+        """Compute each term once and append one sample per history for this step."""
+        self._obs_buffer = {g: self._compute_group(g) for g in self._group_obs_term_names}
         return self._obs_buffer
 
     def get_active_iterable_terms(self):
@@ -216,9 +171,6 @@ class ObservationManager(ManagerBase):
         simulation instance.  It is kept solely to satisfy the abstract
         interface.
         """
-        if self._obs_buffer is None:
-            self.compute()
-
         terms: list[tuple[str, list[float]]] = []
         for group_name in self._group_obs_term_names:
             for name, tensor in self._current_obs[group_name].items():
@@ -229,31 +181,28 @@ class ObservationManager(ManagerBase):
     # internal helpers
     # ------------------------------------------------------------------
 
-    def _compute_group(self, group_name: str, append_history: bool = False):
-        if group_name not in self._group_obs_term_names:
-            raise ValueError(f"Unknown observation group '{group_name}'.")
+    def _compute_term(self, term_cfg: ObservationTermCfg) -> torch.Tensor:
+        obs = term_cfg.func(self._env, **term_cfg.params).clone()
+        if term_cfg.noise is not None:
+            obs = term_cfg.noise.func(obs, term_cfg.noise)
+        return obs
 
-        group_obs: dict[str, torch.Tensor] = {}
+    def _compute_group(self, group_name: str):
         current_obs: dict[str, torch.Tensor] = {}
         for term_name, term_cfg in zip(
             self._group_obs_term_names[group_name],
             self._group_obs_term_cfgs[group_name],
         ):
-            history = self._history_buffers[group_name].get(term_name)
-            obs = history.latest if history is not None else None
-            sample = None
-            if history is None or append_history or obs is None:
-                obs = term_cfg.func(self._env, **term_cfg.params).clone()
-                if term_cfg.noise is not None:
-                    obs = term_cfg.noise.func(obs, term_cfg.noise)
-                sample = obs
-            current_obs[term_name] = obs.detach().clone() if history is not None else obs
-            group_obs[term_name] = history.compute(sample, append_history) if history is not None else obs
-
+            obs = self._compute_term(term_cfg)
+            self._history_buffers[group_name][term_name].append(obs)
+            current_obs[term_name] = obs
         self._current_obs[group_name] = current_obs
+        return self._get_group_observation(group_name)
 
+    def _get_group_observation(self, group_name: str):
+        group_obs = {name: history.data for name, history in self._history_buffers[group_name].items()}
         if self._group_obs_concatenate[group_name]:
-            return torch.cat(list(group_obs.values()), dim=-1)
+            return torch.cat(tuple(group_obs.values()), dim=-1)
         return group_obs
 
     # ------------------------------------------------------------------
@@ -292,8 +241,7 @@ class ObservationManager(ManagerBase):
             self._group_obs_concatenate[group_name] = group_cfg.concatenate_terms
             self._group_obs_term_dtype[group_name] = []
             self._history_buffers[group_name] = {}
-            if group_cfg.history_duration is not None:
-                self._history_length(group_cfg.history_duration)
+            self._current_obs[group_name] = {}
 
             # 2) gather all term configs (merge class & instance attrs)
             cls_items = {k: v for k, v in vars(group_cfg.__class__).items() if not k.startswith("__")}
@@ -302,7 +250,7 @@ class ObservationManager(ManagerBase):
 
             for term_name, term_cfg in term_items:
                 # skip group-level settings
-                if term_name in {"enable_corruption", "concatenate_terms", "history_duration", "flatten_history_dim"}:
+                if term_name in {"enable_corruption", "concatenate_terms"}:
                     continue
                 if term_cfg is None or callable(term_cfg):  # ← NEW guard
                     continue
@@ -321,60 +269,19 @@ class ObservationManager(ManagerBase):
                 self._resolve_common_term_cfg(f"{group_name}/{term_name}", term_cfg)
                 if not group_cfg.enable_corruption:
                     term_cfg.noise = None
-                if group_cfg.history_duration is not None:
-                    term_cfg.history_duration = group_cfg.history_duration
-                    term_cfg.flatten_history_dim = group_cfg.flatten_history_dim
-                history_length = self._history_length(term_cfg.history_duration)
+                history = ObservationHistory(term_cfg.num_steps, term_cfg.flatten_history)
+                self._history_buffers[group_name][term_name] = history
 
                 # 5) record the term
                 self._group_obs_term_names[group_name].append(term_name)
                 self._group_obs_term_cfgs[group_name].append(term_cfg)
 
-                # 6) peek his output shape (strip batch dim)
-                sample = term_cfg.func(self._env, **term_cfg.params)
-                # For single environment, tensors should not have a batch dimension
-                # So we just use the tensor shape as is
-                shape = tuple(sample.shape)
-                if history_length:
-                    if len(shape) < 2 or shape[0] != 1:
-                        raise ValueError(
-                            f"History term '{group_name}/{term_name}' must return (1, *features), got {shape}. "
-                            "Represent a scalar as (1, 1)."
-                        )
-                    self._history_buffers[group_name][term_name] = _ObservationHistory(
-                        history_length, term_cfg.flatten_history_dim, sample
-                    )
-                    shape = (
-                        (1, history_length * math.prod(shape[1:]))
-                        if term_cfg.flatten_history_dim
-                        else (1, history_length, *shape[1:])
-                    )
-                self._group_obs_term_dim[group_name].append(shape)
+                # 6) initialize from the processed observation; do not append it again.
+                sample = self._compute_term(term_cfg)
+                history.reset(sample)
+                self._current_obs[group_name][term_name] = sample
+                self._group_obs_term_dim[group_name].append(tuple(history.data.shape))
                 self._group_obs_term_dtype[group_name].append(sample.dtype)
-
-                # 7) reset stateful terms
-                if isinstance(term_cfg.func, ManagerTermBase):
-                    term_cfg.func.reset()
-
-    def _history_length(self, duration: float) -> int:
-        if isinstance(duration, bool) or not math.isfinite(duration) or duration < 0:
-            raise ValueError("history_duration must be finite and non-negative, in seconds.")
-        if duration == 0:
-            return 0
-        dt = self._env.step_dt
-        if not math.isfinite(dt) or dt <= 0:
-            raise ValueError("Observation history requires a finite, positive step_dt.")
-        self._history_dt = dt
-        intervals = duration / dt
-        if not math.isfinite(intervals):
-            raise ValueError("history_duration / step_dt must be finite.")
-        nearest = round(intervals)
-        # Avoid an extra slot when a mathematically integral ratio rounds slightly upward.
-        if nearest > 0 and math.isclose(intervals, nearest, rel_tol=1e-12, abs_tol=0.0):
-            intervals = float(nearest)
-        # A positive duration always needs at least two samples, even if the
-        # ratio underflows to zero for extreme (but finite) configurations.
-        return max(1, math.ceil(intervals)) + 1
 
     # ------------------------------------------------------------------ #
     # observation space helper
@@ -386,19 +293,15 @@ class ObservationManager(ManagerBase):
             group_dim = self._group_obs_dim[g]
             # Concatenated groups have a single shape tuple, other groups a list of per-term shapes.
             if isinstance(group_dim, tuple):
-                dtype = torch.float32
-                if self._history_buffers[g]:
-                    dtype = self._group_obs_term_dtype[g][0]
-                    for term_dtype in self._group_obs_term_dtype[g][1:]:
-                        dtype = torch.promote_types(dtype, term_dtype)
+                dtype = self._group_obs_term_dtype[g][0]
+                for term_dtype in self._group_obs_term_dtype[g][1:]:
+                    dtype = torch.promote_types(dtype, term_dtype)
                 obs_space[g] = self._make_space(group_dim, dtype)
             else:
                 shapes = self._group_obs_term_dim[g]
                 obs_space[g] = gym.spaces.Dict(
                     {
-                        n: self._make_space(
-                            s, self._group_obs_term_dtype[g][i] if n in self._history_buffers[g] else torch.float32
-                        )
+                        n: self._make_space(s, self._group_obs_term_dtype[g][i])
                         for i, (n, s) in enumerate(zip(names, shapes))
                     }
                 )

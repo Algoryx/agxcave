@@ -38,14 +38,14 @@ class _PolicyEnv(gym.Env):
 
 
 class _PolicyObsWrapper(EpisodeStatsWrapper):
-    """Computes policy observations and applies the SB3 observation wrapper."""
+    """Reads cached policy observations and applies the SB3 observation wrapper."""
 
     def __init__(self, env: gym.Env, observation_manager: ObservationManager) -> None:
         self.observation_manager = observation_manager
         super().__init__(_PolicyEnv(observation_manager.space, env.action_space))
 
-    def compute_policy_obs(self) -> Any:
-        return self.observation(self.observation_manager.compute(update_history=True))
+    def get_policy_obs(self) -> Any:
+        return self.observation(self.observation_manager.observations)
 
 
 def _dummy_observation(space: gym.Space) -> Any:
@@ -144,12 +144,19 @@ class _PolicyAction:
         self._observation_wrapper = observation_wrapper
         self._vec_normalize = vec_normalize
         self._deterministic = deterministic
+        self._first_action = True
 
     def reset(self) -> None:
         self._observation_wrapper.observation_manager.reset()
+        self._first_action = True
 
     def __call__(self, obs: object) -> np.ndarray:
-        policy_obs = self._observation_wrapper.compute_policy_obs()
+        # Reset already computed the first sample. Subsequent calls occur once
+        # after each collection step and advance this separate policy history.
+        if not self._first_action:
+            self._observation_wrapper.observation_manager.compute()
+        self._first_action = False
+        policy_obs = self._observation_wrapper.get_policy_obs()
         if self._vec_normalize is not None:
             policy_obs_space = self._observation_wrapper.observation_space
             normalized_obs = self._vec_normalize.normalize_obs(_batch_observation(policy_obs, policy_obs_space))

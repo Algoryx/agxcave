@@ -179,10 +179,9 @@ class ManagerBasedEnv(gym.Env):
             }
         )
 
-        # Follow IsaacLab's manager order after establishing the settled scene.
+        # Reset manager bookkeeping after establishing the settled scene.
         # Event bookkeeping resets stateful event terms without reapplying events.
         for manager in (
-            self.observation_manager,
             self.action_manager,
             self.reward_manager,
             self.cost_manager,
@@ -202,13 +201,16 @@ class ManagerBasedEnv(gym.Env):
             if self.scene.scene_decorator is not None:
                 self.scene.update_overlay(StepContext(info=teleopt_info.get("keybind_info")))
 
-        # Reset callbacks retain the completed episode's counters. Initial
-        # observations and dt=0 reward/cost evaluation start at episode step zero.
+        # Bookkeeping resets above retain the completed episode's counters.
+        # Observation history initialization and dt=0 reward/cost evaluation start at step zero.
         self.step_count = 0
         self.episode_length_buf = torch.zeros((), device=self.device, dtype=torch.long)
 
-        # Compute initial observation and reward/cost (dt=0.0 indicates "instantaneous" reset)
-        self.obs_buf = self.observation_manager.compute(update_history=True)
+        # Fill observation history after other managers and episode counters reset.
+        # Read the initialized result without appending the first sample twice.
+        self.extras["log"].update(self.observation_manager.reset())
+        self.obs_buf = self.observation_manager.observations
+        # dt=0.0 indicates "instantaneous" reset for reward/cost evaluation.
         if self.reward_manager:
             self.reward = self.reward_manager.compute(dt=0.0)
         if self.cost_manager:
@@ -279,7 +281,7 @@ class ManagerBasedEnv(gym.Env):
 
         self.step_count += 1
         # Post‐step: recompute observations, rewards, costs, events
-        self.obs_buf = self.observation_manager.compute(update_history=True)
+        self.obs_buf = self.observation_manager.compute()
 
         # Termination check
         terminated = False

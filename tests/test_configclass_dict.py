@@ -125,23 +125,3 @@ def test_from_dict_invalid_nested_key_reports_nested_namespace():
 
     with pytest.raises(KeyError, match="/nested/missing"):
         cfg.from_dict({"nested": {"missing": 1.0}})
-
-
-@configclass
-class OptionalScalarCfg(ConfigBase):
-    duration: float | None = None
-
-
-@pytest.mark.parametrize("duration", ["0.1", True])
-def test_from_dict_rejects_wrong_optional_scalar_type(duration: object):
-    cfg = OptionalScalarCfg()
-    with pytest.raises(ValueError, match="/duration"):
-        cfg.from_dict({"duration": duration})
-
-
-@pytest.mark.parametrize("first,second", [(0, 0.1), (0.1, 0)])
-def test_from_dict_optional_float_allows_subsequent_numeric_overrides(first: float, second: float):
-    cfg = OptionalScalarCfg()
-    cfg.from_dict({"duration": first})
-    cfg.from_dict({"duration": second})
-    assert cfg.duration == second

@@ -101,8 +101,8 @@ class LeRobotCollector:
             obs_new, _, done, truncated, info = self.env.step(action_cmd)
 
             # Since no observations are being updated in ManagerBasedEnv when action is None, do it manually
-            if action_cmd is None and info.get("teleop_override") == 0:
-                obs_new = self._man_env.observation_manager.compute(update_history=True)
+            if info.get("action_source") == "none":
+                obs_new = self._man_env.observation_manager.compute()
 
             # The manager retains the requested policy-space action even if a controller rejects it.
             action_requested = self._man_env.action_manager.action.numpy()

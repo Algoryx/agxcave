@@ -63,7 +63,7 @@ def test_group_dims(manager: ObservationManager):
     assert manager.group_obs_dim == {"policy": (3,), "critic": [(1, 2), (1, 1)]}
 
 
-def test_get_active_iterable_terms_computes_when_no_buffer(manager: ObservationManager):
+def test_get_active_iterable_terms_reads_initialized_observations(manager: ObservationManager):
     assert manager.get_active_iterable_terms() == [
         ("policy-pair", [1.0, 2.0]),
         ("policy-single", [3.0]),

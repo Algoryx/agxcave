@@ -105,10 +105,9 @@ def test_manager_based_env_reset_relaxes_after_events_before_initial_compute():
             calls.append("curriculum.compute")
 
     class Observation(Manager):
-        def compute(self, *, update_history=False):
-            assert update_history
-            calls.append("observation.compute")
-            return {"policy": torch.zeros(1)}
+        def reset(self):
+            self.observations = {"policy": torch.zeros(1)}
+            return super().reset()
 
     class ScalarCompute(Manager):
         def compute(self, dt: float):
@@ -139,7 +138,6 @@ def test_manager_based_env_reset_relaxes_after_events_before_initial_compute():
         "scene.reset",
         "event.apply",
         "scene.post_reset_relaxation",
-        "observation.reset",
         "action.reset",
         "reward.reset",
         "cost.reset",
@@ -147,7 +145,7 @@ def test_manager_based_env_reset_relaxes_after_events_before_initial_compute():
         "command.reset",
         "event.reset",
         "termination.reset",
-        "observation.compute",
+        "observation.reset",
         "reward.compute:0.0",
         "cost.compute:0.0",
     ]
@@ -375,12 +373,9 @@ def test_reset_initial_consumers_see_zero_episode_counters(reset_env, with_event
     class Observation:
         def reset(self):
             record("observation.reset")
-            return {}
-
-        def compute(self, *, update_history=False):
-            assert update_history
             record("observation.compute")
-            return {"policy": torch.zeros(1)}
+            self.observations = {"policy": torch.zeros(1)}
+            return {}
 
     class Event(ManagerTermBase):
         def __call__(self, env):
@@ -402,10 +397,16 @@ def test_reset_initial_consumers_see_zero_episode_counters(reset_env, with_event
         )
     reset_env.reset()
     assert seen
-    reset_callbacks = [(stage, step, length) for stage, step, length in seen if not stage.endswith(".compute")]
+    reset_callbacks = [
+        (stage, step, length)
+        for stage, step, length in seen
+        if not stage.endswith(".compute") and stage != "observation.reset"
+    ]
     initial_computations = [(stage, step, length) for stage, step, length in seen if stage.endswith(".compute")]
     assert reset_callbacks
     assert all((step, length) == (37, 37) for _, step, length in reset_callbacks), seen
+    # Observation reset now also computes the initial history sample.
+    assert ("observation.reset", 0, 0) in seen
     assert [stage for stage, _, _ in initial_computations] == ["observation.compute", "reward.compute", "cost.compute"]
     assert all((step, length) == (0, 0) for _, step, length in initial_computations), seen
     assert reset_env.step_count == reset_env.episode_length_buf.item() == 0

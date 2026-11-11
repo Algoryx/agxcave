@@ -179,10 +179,10 @@ def reset_env():
 
     class Observation:
         def reset(self):
+            self.observations = {"policy": torch.zeros(1)}
             return {}
 
-        def compute(self, *, update_history=False):
-            assert update_history
+        def compute(self):
             return {"policy": torch.zeros(1)}
 
     class Scene:

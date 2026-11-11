@@ -120,15 +120,13 @@ class ObservationTermCfg(ManagerTermBaseCfg):
 
     func: Callable[..., torch.Tensor] = MISSING
     noise: NoiseCfg | None = None  # simple Gaussian noise
-    history_duration: float = 0.0
-    """Minimum history span in simulation seconds, including current. Zero disables history.
+    num_steps: int = 1
+    """Number of samples including current. Reset fills history with the first observation."""
+    flatten_history: bool = True
+    """Flatten oldest-to-newest history to (1, num_steps * feature_count).
 
-    With control interval dt, retain ceil(history_duration / dt) + 1 samples.
-    History-enabled terms must return (1, *features), with at least one feature axis.
-    Missing startup samples repeat the first observation; reset clears old-episode data.
+    With num_steps=1, preserve the original observation shape regardless of this setting.
     """
-    flatten_history_dim: bool = True
-    """Flatten this term's oldest-to-newest history to (1, H * feature_count)."""
 
 
 @configclass
@@ -139,14 +137,6 @@ class ObservationGroupCfg(ConfigBase):
 
     concatenate_terms: bool = True
     enable_corruption: bool = False
-    history_duration: float | None = None
-    """Override every term's history duration in seconds; None keeps per-term settings.
-
-    Zero explicitly disables history for the group. This setting also makes the group's
-    flatten_history_dim override each term's setting, without adding another history layer.
-    """
-    flatten_history_dim: bool = True
-    """Flatten each term's history before concatenation when history_duration is set."""
 
 
 # -----------------------------------------------------------------------------#

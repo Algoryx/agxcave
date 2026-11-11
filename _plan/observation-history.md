@@ -2,86 +2,63 @@
 
 ## Goal
 
-Provide optional recent observations to controllers through the normal observation
-interface, configured in simulation seconds. A requested 0.1 s window must span
-at least 0.1 s between the oldest and current recorded samples after warm-up.
-Preserve existing task inputs when history is disabled.
+Implement Viktor's simplified observation history: a bounded deque per term,
+configured by sample count, with sampling owned by the existing environment
+lifecycle. This supersedes the duration-based implementation in commit 640026b5.
 
 ## Implementation Steps
 
-- [x] Compare the observation manager, environment lifecycle, controller consumers,
-  wrappers, and configuration serialization with the Isaac Lab reference.
-- [x] Implement per-term duration and optional group override in the configuration
-  owner and ObservationManager, with bounded per-term ring storage.
-- [x] Integrate explicit sampling at environment reset/control steps and direct
-  controller queries, and reset separate collection policy observation managers.
-- [x] Update spaces and SB3/SafeRL tensor conversion; support flattened concatenated
-  LeRobot history and reject unsupported dataset layouts explicitly.
-- [x] Document the contract and add changes/feature-observation-history.md.
-- [x] Review and consolidate regression coverage to 31 new functions / 44 cases.
-- [x] Run focused runtime, lint/format, diff, and matching-main typing checks.
-- [ ] Record the user's final full-suite result for the exact commit candidate.
-- [ ] Commit/push and prepare the MR when instructed.
+- [x] Replace duration settings and group overrides with per-term
+  `num_steps: int = 1` and `flatten_history: bool = True`.
+- [x] Replace the tensor ring with `ObservationHistory` using `collections.deque`.
+  Remove timestamps, duration rounding, update flags, and runtime tensor checks.
+- [x] Initialize histories from processed observations and use their output shapes
+  for dimensions and Gymnasium spaces. Check concatenation compatibility upfront.
+- [x] Reset stateful terms and repeat-fill histories after the scene, sensors,
+  other managers, and episode counters reset. Return initial cached observations
+  without appending again.
+- [x] Keep HUD reads passive. Adapt LeRobot idle collection and separate policy
+  history to avoid duplicate initial samples or duplicate step computations.
+- [x] Remove optional-scalar configuration changes that the old group duration
+  override required. Update documentation and replace superseded tests.
+- [x] Run focused tests, lint/format, and a typing comparison against main.
+- [ ] User runs the final full suite before committing/publishing.
 
 ## Decisions
 
-1. Configure history_duration in seconds: term default 0.0 disables history;
-   group default None preserves individual settings. A non-None group duration
-   overrides term duration and flattening, including zero to disable all history.
-2. Include current. Resolve ceil(duration / step_dt) + 1 samples, correcting
-   floating-point ratios near positive integers and retaining at least two samples
-   for any positive duration. Thus 0.1 s at 0.02 s intervals uses six samples;
-   0.1 s at 0.03 s intervals uses five and spans 0.12 s. No interpolation.
-3. Use explicit compute(update_history=True) sampling, gated by actual simulation
-   timestamps and at least step_dt since the last recording, with floating-point
-   tolerance. Reads, HUD inspection and construction probes do not record samples.
-   Do not reconstruct missed measurements; larger gaps can produce a longer span.
-4. Return oldest to newest, current recorded sample last. Flatten each term before
-   concatenating by default; support stacked and dictionary layouts when shapes
-   are compatible. Enabled terms use (1, *features); scalars use (1, 1).
-5. Store owned, detached samples after noise. Preserve inferred dtype/device and
-   reject runtime changes to shape/dtype/device. Returned history does not alias
-   ring storage; declared history spaces reflect inferred shapes/dtypes.
-6. Reset clears old-episode history and stateful observation terms. Repeat the
-   first recorded sample into missing slots; those entries are padding, not genuine
-   pre-episode measurements. Rewinding time requires manager reset.
-7. Policy-controlled LeRobot collection owns a separate observation manager.
-   Supply an explicit policy_reset callback at episode start to clear its history.
-   Keep support for ordinary stateless policy callables.
-8. Fix optional scalar configuration restoration so None defaults and subsequent
-   integer/float overrides work for saved history settings and playback overrides.
-9. Keep one native headless lifecycle regression. Retain distinct behavior tests
-   and representative parameter classes; remove overlap and unrealistic numerical
-   extremes. Strengthen group isolation, stacked concatenation and wrapper order
-   assertions rather than adding more cases.
-10. Existing checkpoints require their original input contract. History does not
-    automatically add temporal image encoding to every backend; LeRobot dataset
-    conversion currently requires flattened concatenated history.
+- Every term owns a history, including `num_steps=1`, which preserves original
+  shape. Counts include current; outputs are oldest first, current last.
+- History owns detached copies. Reset fills all slots from one processed sample.
+- `compute()` always appends. `observations` and HUD logging read cached results.
+  No clock or duplicate-call protection is maintained in the manager.
+- History settings belong to terms only. Concatenation remains along the last
+  dimension and requires all preceding dimensions to match.
+- Normal action-driven environment steps compute after physics/sensor updates.
+  Idle `step(None)` retains its existing cached-observation behavior; collection
+  explicitly computes once when the environment reports `action_source="none"`.
+- Separate collection policy history keeps its explicit episode-reset callback.
+  The first action uses reset observations; later requests compute one new sample.
+- Keep existing SB3/SafeRL tensor-space conversion and LeRobot flattened dataset
+  support. Do not add temporal image encoding or backend features in this refactor.
+- Replace tests for the removed duration, timestamp, override, and runtime-check
+  contracts with compact deque, lifecycle, layout, space, and integration coverage.
 
 ## Verification
 
-Base revision: origin/main at 9fcbc949 when implementation began.
-Use this worktree's Python 3.12.10 and AGX Dynamics 2.42.3.0 environment.
+Validated with this worktree's Python and AGX Dynamics 2.42.3.0:
 
-- New coverage: 28 history-test functions / 39 cases; 2 configuration-test
-  functions / 4 cases; 1 collector-test function / 1 case. Total: 31 / 44.
-- After consolidation: 133 focused tests passed in 30.11 seconds across observation
-  manager/history, config helpers/restore, environment reset, SB3 wrappers, LeRobot
-  collector/environment/entry point, and sensor timing tests. This includes a real
-  headless Franka reset/step/no-action sampling/reset/close check.
-- Scoped Ruff check and format check passed for all changed/new Python files;
-  git diff --check passed.
-- Focused Pyright comparison uses the same interpreter/dependencies/AGX setup
-  for the feature and a main Python-source snapshot. No introduced diagnostics:
-  both have three existing errors (two utils/dict.py return types and one SB3
-  wrapper Space indexing diagnostic).
-- Previous full-suite report: 1610 passed, 1 skipped, 1 existing warning in
-  519.14 seconds with five workers. That report predates the final optional-numeric
-  override correction and test consolidation; do not present it as final validation
-  of the exact commit candidate.
-- The user will run the final full suite. No training, GUI/GPU verification, commit,
-  push, or MR publication has been performed by the agent.
+- 114 focused tests passed in 29.55 seconds across observation manager/history,
+  configuration helpers, environment lifecycle, SB3 wrappers, LeRobot collection,
+  and sensor timing. Includes a real headless reset/step/idle/reset/close check.
+- New feature coverage totals 16 functions / 25 parameterized cases: 22 history
+  cases and 3 collector cases, replacing the previous 44-case design.
+- Ruff check and format check passed for all 15 Python files changed from the
+  main baseline; git diff --check passed.
+- Focused Pyright comparison against the main source baseline at 9fcbc949, using
+  identical dependencies and interpreter: one existing SB3 Space indexing error
+  on both sides; no introduced diagnostics.
+- The first run found a test-helper dtype promotion; corrected the helper and
+  reran the focused checks successfully.
 
-Keep generated reports and ignored local diagnostics out of the commit. The
-contract remains subject to maintainer review; test results establish the selected
-behavior, not an approval of the chosen semantics.
+The previous full-suite result belongs to the superseded design. The user retains
+the final full-suite run. Nothing has been staged, committed, pushed, or published.
