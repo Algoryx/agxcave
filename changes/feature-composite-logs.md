@@ -1,0 +1,9 @@
+- Update wood-log assets:
+    - Support segmented procedural logs with bends and taper using `SegmentedGeometryCfg`.
+    - Breaking change: Use shape-specific configs instead of setting `class_type` on `WoodLogCfg`. For example, replace `WoodLogCfg(class_type=CylinderLog, ...)` with `CylinderLogCfg(...)`.
+    - Breaking change: All log shapes now use the local Y axis as their longitudinal axis, including mesh logs. For existing `MeshLog`, `MultiSkewLog`, and `TestLog` poses or saved transforms, apply a local -90° rotation about Z to preserve the former longitudinal direction and check the resulting shape orientation. Legacy pile files are not automatically rotated. Review endpoint-dependent code: the previous endpoint calculation used local X even for some Y-aligned shapes.
+    - Support seeded pile generation and individually configured logs with fixed pile-relative poses through `LogPileCfg`.
+    - Preserve each log's material name and expose all configured materials for contact-material lookup.
+    - Breaking change: Remove `LogPile.apply_material`.
+    - Save pile files in a versioned format that preserves geometry settings. The new loader also supports the original format; older AGXCave versions cannot read the new format.
+    - Breaking change: Replace `set_properties` with `set_pose`; add `Log.from_properties` to reconstruct logs from saved properties.

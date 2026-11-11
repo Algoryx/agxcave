@@ -1,3 +1,15 @@
-from .log_pile_cfg import LogPileCfg, WoodLogCfg
 from .log_pile import LogPile, Pile
-from .wood_log import Log
+from .log_pile_cfg import LogPileCfg
+from .wood_log import HexagonalLog, Log, OctagonalLog
+from .wood_log_cfg import (
+    SegmentedGeometryCfg,
+    CylinderLogCfg,
+    HexagonalLogCfg,
+    MeshLogCfg,
+    MultiSkewLogCfg,
+    MultiSquareLogCfg,
+    OctagonalLogCfg,
+    SquareLogCfg,
+    TestLogCfg,
+    WoodLogCfg,
+)
