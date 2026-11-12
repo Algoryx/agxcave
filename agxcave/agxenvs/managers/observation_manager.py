@@ -6,6 +6,7 @@ from __future__ import annotations
 
 from collections import deque
 from dataclasses import dataclass
+from math import prod
 from typing import TYPE_CHECKING
 import torch
 import numpy as np
@@ -69,8 +70,14 @@ class _ObservationTerm:
         history = ObservationHistory(cfg.num_steps, cfg.flatten_history)
         sample = cls._compute_sample(cfg, env)
         history.reset(sample)
-        # Infer metadata from the same processed sample that filled history.
-        return cls(cfg=cfg, history=history, shape=tuple(history.data.shape), dtype=sample.dtype)
+        # Infer metadata without assembling another copy of the history tensor.
+        shape = tuple(sample.shape)
+        if history.num_steps > 1:
+            if history.flatten:
+                shape = (shape[0], history.num_steps * prod(shape[1:]))
+            else:
+                shape = (shape[0], history.num_steps, *shape[1:])
+        return cls(cfg=cfg, history=history, shape=shape, dtype=sample.dtype)
 
     def compute(self, env: ManagerBasedEnv) -> torch.Tensor:
         return self._compute_sample(self.cfg, env)

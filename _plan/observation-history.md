@@ -45,6 +45,8 @@ lifecycle. This supersedes the duration-based implementation in commit 640026b5.
 - Follow-up review, comment 1: `_ObservationTerm.create()` owns initial sampling,
   history filling, shape, and dtype. Records have regular, fully initialized
   dataclass fields; the manager no longer assigns their metadata afterward.
+- Follow-up review, comment 2: derive the term shape from the processed sample
+  and history settings without materializing `history.data` during construction.
 - `compute()` always appends. `observations` and HUD logging read cached results.
   No clock or duplicate-call protection is maintained in the manager.
 - History settings belong to terms only. Concatenation remains along the last
@@ -142,5 +144,13 @@ Follow-up review, comment 1 validation:
 - Existing regressions verify one initial observation evaluation per term, shared
   processed-sample metadata, and two-pass reset. Added an explicit assertion that
   initialization applies noise exactly once, without adding another test case.
+- Ruff check/format and git diff --check passed; Pyright reported zero diagnostics
+  in both changed Python files.
+
+Follow-up review, comment 2 validation:
+
+- 56 focused history, manager, and environment tests passed.
+- Six factory cases compare inferred shape with actual one-step/stacked/flattened
+  vector and image outputs, while prohibiting `history.data` access in creation.
 - Ruff check/format and git diff --check passed; Pyright reported zero diagnostics
   in both changed Python files.

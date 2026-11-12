@@ -1,5 +1,6 @@
 from types import SimpleNamespace
 from typing import Callable, cast
+from unittest.mock import PropertyMock, patch
 
 import gymnasium as gym
 import numpy as np
@@ -12,7 +13,7 @@ pytest.importorskip("agx")
 from agxcave.agxenvs import ManagerBasedEnv
 from agxcave.agxenvs.managers.manager_base import ManagerTermBase
 from agxcave.agxenvs.managers.manager_term_cfg import ObservationGroupCfg, ObservationTermCfg
-from agxcave.agxenvs.managers.observation_manager import ObservationHistory, ObservationManager
+from agxcave.agxenvs.managers.observation_manager import ObservationHistory, ObservationManager, _ObservationTerm
 from agxcave.agxenvs.utils.configclass import configclass
 from agxcave.agxenvs.utils.noise import NoiseCfg
 
@@ -106,6 +107,21 @@ def test_history_data_does_not_alias_stored_samples(num_steps, flatten):
     latest.fill_(-2)
     torch.testing.assert_close(history.latest, torch.tensor([[3.0, 4.0]]))
     torch.testing.assert_close(history.data, expected)
+
+
+@pytest.mark.parametrize("sample_shape", [(1, 2), (1, 3, 2, 4)], ids=["vector", "image"])
+@pytest.mark.parametrize("num_steps,flatten", [(1, True), (3, False), (3, True)])
+def test_term_factory_infers_shape_without_assembling_history(sample_shape, num_steps, flatten):
+    env = SimpleNamespace(value=torch.zeros(sample_shape))
+    cfg = ObservationTermCfg(func=values, num_steps=num_steps, flatten_history=flatten)
+    with patch.object(
+        ObservationHistory,
+        "data",
+        new_callable=PropertyMock,
+        side_effect=AssertionError("Factory must not assemble history to infer its shape"),
+    ):
+        term = _ObservationTerm.create(cfg, cast(ManagerBasedEnv, env))
+    assert term.shape == tuple(term.history.data.shape)
 
 
 def test_invalid_history_length():
