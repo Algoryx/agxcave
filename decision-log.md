@@ -102,7 +102,7 @@ Decision: explicitly cast to subclass when need of subclass attributes and metho
 
 ### Reasoning
 
-When a subclass is needed i.e. when doing `robot = env.scene.assets[robot_cfg.name]` and later need to access an Articulation attribute, cast to the subclass directly to show the intent.
+When a subclass is needed i.e. when doing `robot = env.scene.articulations[robot_cfg.name]` and later need to access a KomatsuExcavator attribute, cast to the subclass directly to show the intent.
 
 ### Pros/Cons
 
