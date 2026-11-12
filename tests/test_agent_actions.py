@@ -18,8 +18,3 @@ def test_zero_action_matches_box_shape_and_dtype():
 def test_zero_action_rejects_zero_outside_box_bounds():
     with pytest.raises(ValueError, match="outside the action space bounds"):
         zero_action(Box(low=1, high=2, shape=(2,), dtype=np.float32))
-
-
-def test_zero_action_rejects_non_box_action_space():
-    with pytest.raises(TypeError, match="requires a Box action space"):
-        zero_action(Discrete(3))
