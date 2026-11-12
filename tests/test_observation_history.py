@@ -233,6 +233,40 @@ def test_stateful_reset_and_noise_use_one_processed_sample_per_update():
     torch.testing.assert_close(manager.compute()["policy"], torch.tensor([[11.0, 11.0, 12.0]]))
 
 
+def test_initialization_samples_once_and_reset_clears_all_states_before_sampling():
+    class SharedResetObservation(ManagerTermBase):
+        def __call__(self, env, label):
+            env.calls.append(f"compute:{label}")
+            return torch.tensor([[float(env.pending_resets)]], dtype=torch.float64)
+
+        def reset(self):
+            env = cast(SimpleNamespace, self._env)
+            env.calls.append("reset")
+            env.pending_resets -= 1
+
+    env = SimpleNamespace(device="cpu", scene=None, calls=[], pending_resets=2)
+    groups = {
+        name: HistoryGroup(
+            value=ObservationTermCfg(
+                func=cast(Callable[..., torch.Tensor], SharedResetObservation), params={"label": name}, num_steps=steps
+            )
+        )
+        for name, steps in (("policy", 2), ("critic", 1))
+    }
+    manager = ObservationManager(groups, cast(ManagerBasedEnv, env))
+    assert manager.active_terms == {"policy": ["value"], "critic": ["value"]}
+    assert manager.group_obs_term_dim == {"policy": [(1, 2)], "critic": [(1, 1)]}
+    assert manager.space["policy"].dtype == np.float64
+    str(manager)
+    assert env.calls == ["compute:policy", "compute:critic"]
+    env.calls.clear()
+    manager.reset()
+    assert env.calls == ["reset", "reset", "compute:policy", "compute:critic"]
+    for result in manager.observations.values():
+        assert isinstance(result, torch.Tensor)
+        assert not result.any()
+
+
 def test_history_configuration_survives_yaml_and_restore():
     group = HistoryGroup()
     group.value.num_steps = 5

@@ -31,6 +31,10 @@ lifecycle. This supersedes the duration-based implementation in commit 640026b5.
 - History owns detached copies. Reset fills all slots from one processed sample.
 - Review comment 3: history outputs do not alias stored samples, including for
   `num_steps=1`. Reading cached `observations` does not make another copy.
+- Review comment 4: store each resolved term's config, history, shape, and dtype
+  in `_ObservationTerm` under `_terms[group][name]`; derive public term properties
+  from these records. Initialize metadata from the first processed sample and
+  reset all states before evaluating any initial observations across groups.
 - `compute()` always appends. `observations` and HUD logging read cached results.
   No clock or duplicate-call protection is maintained in the manager.
 - History settings belong to terms only. Concatenation remains along the last
@@ -84,3 +88,12 @@ Review comment 3 validation:
   cases covering one-step/multi-step and flattened/stacked histories.
 - Ruff check/format and git diff --check passed; Pyright reported zero diagnostics
   in both changed Python files.
+
+Review comment 4 validation:
+
+- 125 focused tests passed across history, manager, config, environment, wrappers,
+  collection, and sensor timing, including headless lifecycle coverage.
+- Added a regression proving one initial evaluation per term and that all term
+  states across groups reset before any first-episode observation is evaluated.
+- Ruff check/format and git diff --check passed; Pyright reported zero diagnostics
+  in both changed Python files. `_current_obs` cleanup is deferred to comment 5.
