@@ -42,6 +42,9 @@ lifecycle. This supersedes the duration-based implementation in commit 640026b5.
 - Review comment 7: complete manager/helper/property annotations with a shared
   `GroupObservation` alias, use descriptive names, and remove stale comments.
   Preserve documentation of batch shapes, tensor ownership, and two-pass reset.
+- Follow-up review, comment 1: `_ObservationTerm.create()` owns initial sampling,
+  history filling, shape, and dtype. Records have regular, fully initialized
+  dataclass fields; the manager no longer assigns their metadata afterward.
 - `compute()` always appends. `observations` and HUD logging read cached results.
   No clock or duplicate-call protection is maintained in the manager.
 - History settings belong to terms only. Concatenation remains along the last
@@ -132,3 +135,12 @@ Review comment 7 validation:
   sides, with no introduced diagnostics.
 - The user retains the final full-suite run after the review round. Changes for
   comment 7 are ready for a separate user-created commit.
+
+Follow-up review, comment 1 validation:
+
+- 50 focused history, manager, and environment tests passed.
+- Existing regressions verify one initial observation evaluation per term, shared
+  processed-sample metadata, and two-pass reset. Added an explicit assertion that
+  initialization applies noise exactly once, without adding another test case.
+- Ruff check/format and git diff --check passed; Pyright reported zero diagnostics
+  in both changed Python files.

@@ -230,6 +230,7 @@ def test_stateful_reset_and_noise_use_one_processed_sample_per_update():
     env = SimpleNamespace(device="cpu", scene=None)
     manager = ObservationManager({"policy": group}, cast(ManagerBasedEnv, env))
     torch.testing.assert_close(manager.observations["policy"], torch.tensor([[11.0, 11.0, 11.0]]))
+    assert len(calls) == 1
     torch.testing.assert_close(manager.compute()["policy"], torch.tensor([[11.0, 11.0, 12.0]]))
     assert len(calls) == 2
     cached = manager.observations

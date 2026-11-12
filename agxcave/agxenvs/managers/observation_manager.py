@@ -5,7 +5,7 @@
 from __future__ import annotations
 
 from collections import deque
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from typing import TYPE_CHECKING
 import torch
 import numpy as np
@@ -57,27 +57,37 @@ class ObservationHistory:
 
 @dataclass
 class _ObservationTerm:
-    """A resolved term and its runtime metadata, populated during manager preparation."""
+    """A resolved term with initialized history and complete runtime metadata."""
 
     cfg: ObservationTermCfg
     history: ObservationHistory
-    shape: tuple[int, ...] = field(init=False)
-    dtype: torch.dtype = field(init=False)
+    shape: tuple[int, ...]
+    dtype: torch.dtype
+
+    @classmethod
+    def create(cls, cfg: ObservationTermCfg, env: ManagerBasedEnv) -> _ObservationTerm:
+        history = ObservationHistory(cfg.num_steps, cfg.flatten_history)
+        sample = cls._compute_sample(cfg, env)
+        history.reset(sample)
+        # Infer metadata from the same processed sample that filled history.
+        return cls(cfg=cfg, history=history, shape=tuple(history.data.shape), dtype=sample.dtype)
 
     def compute(self, env: ManagerBasedEnv) -> torch.Tensor:
-        obs = self.cfg.func(env, **self.cfg.params).clone()
-        if self.cfg.noise is not None:
-            obs = self.cfg.noise.func(obs, self.cfg.noise)
+        return self._compute_sample(self.cfg, env)
+
+    @staticmethod
+    def _compute_sample(cfg: ObservationTermCfg, env: ManagerBasedEnv) -> torch.Tensor:
+        obs = cfg.func(env, **cfg.params).clone()
+        if cfg.noise is not None:
+            obs = cfg.noise.func(obs, cfg.noise)
         return obs
 
     def reset_state(self) -> None:
         if isinstance(self.cfg.func, ManagerTermBase):
             self.cfg.func.reset()
 
-    def initialize_history(self, env: ManagerBasedEnv) -> torch.Tensor:
-        obs = self.compute(env)
-        self.history.reset(obs)
-        return obs
+    def initialize_history(self, env: ManagerBasedEnv) -> None:
+        self.history.reset(self.compute(env))
 
     def update(self, env: ManagerBasedEnv) -> None:
         self.history.append(self.compute(env))
@@ -257,13 +267,7 @@ class ObservationManager(ManagerBase):
                 self._resolve_common_term_cfg(f"{group_name}/{term_name}", term_cfg)
                 if not group_cfg.enable_corruption:
                     term_cfg.noise = None
-                term = _ObservationTerm(term_cfg, ObservationHistory(term_cfg.num_steps, term_cfg.flatten_history))
-
-                # Derive metadata from the same processed sample used to fill history.
-                sample = term.initialize_history(self._env)
-                term.shape = tuple(term.history.data.shape)
-                term.dtype = sample.dtype
-                self._terms[group_name][term_name] = term
+                self._terms[group_name][term_name] = _ObservationTerm.create(term_cfg, self._env)
 
             if not self._terms[group_name]:
                 raise ValueError(
