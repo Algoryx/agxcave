@@ -359,12 +359,6 @@ To list all tasks registered under AGXCave run:
 python scripts/list_tasks.py
 ```
 
-AGXCave tasks can be launched in two ways:
-
-1. Teleoperation (interactive): control the agent with keyboard/gamepad.
-2. Random agent (baseline): run episodes with a random policy.
-
-
 ### Examples
 Run teleoperation while capturing video:
 
@@ -374,13 +368,6 @@ python scripts/teleoperation_agent.py \
     --device joystick \
     --num-episodes 3 \
     --video
-```
-
-Run the random agent headless:
-```bash
-agxcave random-agent agxcave/Rock-Capturing-v0 \
-    --num-episodes 3 \
-    --headless
 ```
 
 #### Special flag
