@@ -8,6 +8,8 @@
 import gymnasium as gym
 from stable_baselines3.common.monitor import Monitor
 
+from agxcave.agxenvs import ManagerBasedEnv
+
 from .wrappers import EpisodeStatsWrapper
 from .profiler_helper import enable_child_profiler
 
@@ -44,10 +46,10 @@ def create_sb3_env(
             enable_child_profiler("profiles/sb3")
 
         if seed is not None:
-            try:
-                env.seed(seed + rank)
-            except (AttributeError, NotImplementedError):
-                pass
+            base_env = env.unwrapped
+            if not isinstance(base_env, ManagerBasedEnv):
+                raise TypeError(f"Expected ManagerBasedEnv for task {task_name}, got {type(base_env).__name__}")
+            base_env.seed(seed + rank)
 
         return env
 
