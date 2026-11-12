@@ -35,6 +35,8 @@ lifecycle. This supersedes the duration-based implementation in commit 640026b5.
   in `_ObservationTerm` under `_terms[group][name]`; derive public term properties
   from these records. Initialize metadata from the first processed sample and
   reset all states before evaluating any initial observations across groups.
+- Review comment 5: use history's cloned `latest` sample for passive logging and
+  remove `_current_obs`; retain `_obs_buffer` as the assembled-observation cache.
 - `compute()` always appends. `observations` and HUD logging read cached results.
   No clock or duplicate-call protection is maintained in the manager.
 - History settings belong to terms only. Concatenation remains along the last
@@ -96,4 +98,13 @@ Review comment 4 validation:
 - Added a regression proving one initial evaluation per term and that all term
   states across groups reset before any first-episode observation is evaluated.
 - Ruff check/format and git diff --check passed; Pyright reported zero diagnostics
-  in both changed Python files. `_current_obs` cleanup is deferred to comment 5.
+  in both changed Python files. `_current_obs` cleanup is handled separately in comment 5.
+
+Review comment 5 validation:
+
+- 47 focused history, manager, and environment tests passed.
+- Extended existing mutation-isolation cases to `latest` for one-step/multi-step
+  and flat/stacked histories. Extended the stateful/noise regression to confirm
+  logging returns only the latest sample without evaluation or history updates.
+- Ruff check/format and git diff --check passed; Pyright reported zero diagnostics
+  in both changed Python files. No `_current_obs` references remain in Python code.

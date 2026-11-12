@@ -39,9 +39,14 @@ class ObservationHistory:
         self._buffer.append(obs.detach().clone())
 
     @property
+    def latest(self) -> torch.Tensor:
+        """Latest sample, without the history dimension."""
+        return self._buffer[-1].clone()
+
+    @property
     def data(self) -> torch.Tensor:
         if self.num_steps == 1:
-            return self._buffer[-1].clone()
+            return self.latest
         history = torch.stack(tuple(self._buffer), dim=1)
         return history.flatten(start_dim=1) if self.flatten else history
 
@@ -70,10 +75,8 @@ class _ObservationTerm:
         self.history.reset(obs)
         return obs
 
-    def update(self, env: ManagerBasedEnv) -> torch.Tensor:
-        obs = self.compute(env)
-        self.history.append(obs)
-        return obs
+    def update(self, env: ManagerBasedEnv) -> None:
+        self.history.append(self.compute(env))
 
 
 class ObservationManager(ManagerBase):
@@ -89,7 +92,6 @@ class ObservationManager(ManagerBase):
 
         self._terms: dict[str, dict[str, _ObservationTerm]] = {}
         self._group_obs_concatenate: dict[str, bool] = {}
-        self._current_obs: dict[str, dict[str, torch.Tensor]] = {}
         super().__init__(cfg, env)
 
         # Build per‑group concatenated shapes -----------------------------------
@@ -179,8 +181,9 @@ class ObservationManager(ManagerBase):
         for terms in self._terms.values():
             for term in terms.values():
                 term.reset_state()
-        for group_name, terms in self._terms.items():
-            self._current_obs[group_name] = {name: term.initialize_history(self._env) for name, term in terms.items()}
+        for terms in self._terms.values():
+            for term in terms.values():
+                term.initialize_history(self._env)
         self._obs_buffer = {g: self._get_group_observation(g) for g in self._terms}
         return {}
 
@@ -189,25 +192,21 @@ class ObservationManager(ManagerBase):
         self._obs_buffer = {g: self._compute_group(g) for g in self._terms}
         return self._obs_buffer
 
-    def get_active_iterable_terms(self):
-        """Return list of (term_name, values) for logging.
-
-        The *env_idx* argument is ignored because AGX Cave supports only one
-        simulation instance.  It is kept solely to satisfy the abstract
-        interface.
-        """
-        terms: list[tuple[str, list[float]]] = []
-        for group_name in self._terms:
-            for name, tensor in self._current_obs[group_name].items():
-                terms.append((f"{group_name}-{name}", tensor[0].reshape(-1).cpu().tolist()))
-        return terms
+    def get_active_iterable_terms(self) -> list[tuple[str, list[float]]]:
+        """Return only the latest samples for logging, without computing or advancing history."""
+        return [
+            (f"{group_name}-{term_name}", term.history.latest[0].reshape(-1).cpu().tolist())
+            for group_name, terms in self._terms.items()
+            for term_name, term in terms.items()
+        ]
 
     # ------------------------------------------------------------------
     # internal helpers
     # ------------------------------------------------------------------
 
     def _compute_group(self, group_name: str):
-        self._current_obs[group_name] = {name: term.update(self._env) for name, term in self._terms[group_name].items()}
+        for term in self._terms[group_name].values():
+            term.update(self._env)
         return self._get_group_observation(group_name)
 
     def _get_group_observation(self, group_name: str):
@@ -234,7 +233,6 @@ class ObservationManager(ManagerBase):
             # prepare the group's runtime terms and concatenation setting
             self._terms[group_name] = {}
             self._group_obs_concatenate[group_name] = group_cfg.concatenate_terms
-            self._current_obs[group_name] = {}
 
             # 2) gather all term configs (merge class & instance attrs)
             cls_items = {k: v for k, v in vars(group_cfg.__class__).items() if not k.startswith("__")}
@@ -269,7 +267,6 @@ class ObservationManager(ManagerBase):
                 term.shape = tuple(term.history.data.shape)
                 term.dtype = sample.dtype
                 self._terms[group_name][term_name] = term
-                self._current_obs[group_name][term_name] = sample
 
     # ------------------------------------------------------------------ #
     # observation space helper

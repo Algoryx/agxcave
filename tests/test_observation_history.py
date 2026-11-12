@@ -101,6 +101,11 @@ def test_history_data_does_not_alias_stored_samples(num_steps, flatten):
     returned = history.data
     returned.fill_(-1)
     torch.testing.assert_close(history.data, expected)
+    latest = history.latest
+    torch.testing.assert_close(latest, torch.tensor([[3.0, 4.0]]))
+    latest.fill_(-2)
+    torch.testing.assert_close(history.latest, torch.tensor([[3.0, 4.0]]))
+    torch.testing.assert_close(history.data, expected)
 
 
 def test_invalid_history_length():
@@ -227,9 +232,16 @@ def test_stateful_reset_and_noise_use_one_processed_sample_per_update():
     torch.testing.assert_close(manager.observations["policy"], torch.tensor([[11.0, 11.0, 11.0]]))
     torch.testing.assert_close(manager.compute()["policy"], torch.tensor([[11.0, 11.0, 12.0]]))
     assert len(calls) == 2
+    cached = manager.observations
+    for _ in range(2):
+        assert manager.get_active_iterable_terms() == [("policy-value", [12.0])]
+    assert manager.observations is cached
+    assert len(calls) == 2
+    # The next update exposes any accidental history advancement during logging.
+    torch.testing.assert_close(manager.compute()["policy"], torch.tensor([[11.0, 12.0, 13.0]]))
     manager.reset()
     torch.testing.assert_close(manager.observations["policy"], torch.tensor([[11.0, 11.0, 11.0]]))
-    assert len(calls) == 3
+    assert len(calls) == 4
     torch.testing.assert_close(manager.compute()["policy"], torch.tensor([[11.0, 11.0, 12.0]]))
 
 
