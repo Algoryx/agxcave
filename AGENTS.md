@@ -60,6 +60,7 @@ Run `uv run pytest` unless user has opted out - they take about 75 sec in total.
 
 Use this both when generating code and reviewing code
 
+- Follow the [file-header policy](docs/developer_guidelines.md#file-headers): remove personal author/contact and optional inspiration blocks when editing files, while preserving required third-party copyright and license notices.
 - using getattr is discouraged, use only when absolutely needed. Specifically do not use for class attributes or instance attributes defined in `__init__`.
 
 
