@@ -673,7 +673,7 @@ def resolve_obs_groups(obs_groups=None):
     if obs_groups is None:
         return {"policy": ["policy"]}
     if not isinstance(obs_groups, dict) or set(obs_groups) != {"policy"}:
-        raise ValueError("SB3 obs_groups must contain only a 'policy' key, ")
+        raise ValueError("SB3 obs_groups must contain only a 'policy' key.")
     groups = obs_groups["policy"]
     if not isinstance(groups, (list, tuple)) or not groups or any(not isinstance(g, str) or not g for g in groups):
         raise ValueError("obs_groups.policy must be a non-empty list of group names.")
