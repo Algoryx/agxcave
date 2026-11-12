@@ -303,7 +303,7 @@ class ObservationManager(ManagerBase):
                 shapes = self._group_obs_term_dim[g]
                 obs_space[g] = gym.spaces.Dict(
                     {
-                        n: self._make_space(s, self._group_obs_term_dtype[g][i])
+                        n: self._make_space(s[1:], self._group_obs_term_dtype[g][i])
                         for i, (n, s) in enumerate(zip(names, shapes))
                     }
                 )

@@ -42,6 +42,9 @@ lifecycle. This supersedes the duration-based implementation in commit 640026b5.
   support. Do not add temporal image encoding or backend features in this refactor.
 - Replace tests for the removed duration, timestamp, override, and runtime-check
   contracts with compact deque, lifecycle, layout, space, and integration coverage.
+- Review comment 2: built-in RGB/depth observations include the leading batch
+  dimension. All Gym spaces describe a single sample, including dictionary terms.
+  LeRobot image metadata excludes batch; conversion removes batch before CHW-to-HWC.
 
 ## Verification
 
@@ -60,5 +63,15 @@ Validated with this worktree's Python and AGX Dynamics 2.42.3.0:
 - The first run found a test-helper dtype promotion; corrected the helper and
   reran the focused checks successfully.
 
-The previous full-suite result belongs to the superseded design. The user retains
-the final full-suite run. Nothing has been staged, committed, pushed, or published.
+The user reported that the full suite passed for the simplified implementation
+before these review fixes. Review comments are applied as separate local changes;
+the user commits and publishes them.
+
+Review comment 2 validation:
+
+- 82 focused tests passed, including four built-in RGB/depth history cases across
+  stacked/flattened layouts and two single-step LeRobot metadata/conversion cases.
+- Updated existing camera and dictionary-space assertions to the batch convention.
+- Ruff check/format and git diff --check passed.
+- Scoped Pyright: zero errors/warnings in all six changed Python files, and zero
+  in their five existing counterparts at the merged main baseline 4c766314.

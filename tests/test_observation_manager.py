@@ -77,13 +77,10 @@ def test_space_matches_group_layout(manager: ObservationManager):
 
     policy_space = space["policy"]
     assert isinstance(policy_space, gym.spaces.Box)
-    # NOTE: This assertion is retrofitted to comply with the existing code, not with intended behavior.
-    # Terms return a batch of one, so the concatenated observation tensor has shape (1, 3), while the
-    # Box space drops the batch dimension and has shape (3,). The space and the observation therefore
-    # disagree on shape for concatenated groups; separate groups keep the batch dimension, see below.
+    # Runtime tensors have a leading batch of one; Gym spaces describe one sample.
     assert policy_space.shape == (3,)
 
     critic_space = space["critic"]
     assert isinstance(critic_space, gym.spaces.Dict)
-    assert critic_space["pair"].shape == (1, 2)
-    assert critic_space["single"].shape == (1, 1)
+    assert critic_space["pair"].shape == (2,)
+    assert critic_space["single"].shape == (1,)

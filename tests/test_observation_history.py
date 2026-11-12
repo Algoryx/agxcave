@@ -35,6 +35,31 @@ def make_manager(*, num_steps=3, flatten=True, concatenate=True):
     return ObservationManager({"policy": group}, cast(ManagerBasedEnv, env)), env
 
 
+@pytest.fixture(params=["rgb", "depth"])
+def builtin_camera(request, monkeypatch):
+    from agxcave.agxenvs.managers.scene_entity_cfg import SceneEntityCfg
+    from agxcave.agxenvs.mdp.observations import camera_depth, camera_rgb
+    from agxcave.agxenvs.sensors import CameraSensor, CameraSensorCfg
+
+    depth = request.param == "depth"
+    shape = (2, 4) if depth else (2, 4, 3)
+    image = np.arange(np.prod(shape), dtype=np.float32 if depth else np.uint8).reshape(shape)
+    sensor = CameraSensor(CameraSensorCfg(width=4, height=2, depth_camera=depth))
+    camera = SimpleNamespace(image=image)
+    monkeypatch.setattr(sensor, "camera", camera, raising=False)
+    sensor._camera_initialized = True
+    monkeypatch.setattr(sensor, "_ensure_camera_created", lambda: None)
+    env = SimpleNamespace(scene=SimpleNamespace(assets={}, sensors={"camera": sensor}), device="cpu")
+    term = ObservationTermCfg(
+        func=camera_depth if depth else camera_rgb, params={"camera_cfg": SceneEntityCfg(name="camera")}
+    )
+    expected_hwc = image[..., None] if depth else image.astype(np.float32) / 255
+    try:
+        yield env, sensor, camera, term, expected_hwc
+    finally:
+        sensor.close()
+
+
 @pytest.mark.parametrize("flatten", [True, False])
 def test_history_initialization_fifo_reset_and_owned_samples(flatten):
     history = ObservationHistory(3, flatten)
@@ -101,7 +126,7 @@ def test_manager_initialization_updates_layout_spaces_and_cached_reads(flatten, 
         assert isinstance(result, dict)
         torch.testing.assert_close(result["value"], expected)
         torch.testing.assert_close(result["other"], other)
-        assert manager.space["policy"].contains({name: data.numpy() for name, data in result.items()})
+        assert manager.space["policy"].contains({name: data[0].numpy() for name, data in result.items()})
 
 
 def test_flat_history_and_current_terms_can_be_concatenated():
@@ -134,7 +159,32 @@ def test_dictionary_image_history_preserves_feature_axes_and_dtype():
     result = camera["value"]
     assert result.shape == (1, 3, 1, 3, 4)
     assert result.dtype == torch.uint8
-    assert manager.space["camera"].contains({"value": result.numpy()})
+    assert manager.space["camera"].contains({"value": result[0].numpy()})
+
+
+@pytest.mark.parametrize("flatten", [False, True])
+def test_builtin_cameras_through_manager_with_history(builtin_camera, flatten):
+    env, sensor, camera, term, expected_hwc = builtin_camera
+    term.num_steps = 3
+    term.flatten_history = flatten
+    group = HistoryGroup(concatenate_terms=False, value=term)
+    manager = ObservationManager({"images": group}, cast(ManagerBasedEnv, env))
+    sample = torch.from_numpy(expected_hwc).permute(2, 0, 1).unsqueeze(0)
+    expected = sample.unsqueeze(1).repeat(1, 3, 1, 1, 1)
+    image_obs = cast(dict[str, torch.Tensor], manager.observations["images"])["value"]
+    torch.testing.assert_close(image_obs, expected.flatten(1) if flatten else expected)
+
+    # A fresh frame must advance time rather than stack along the channel axis.
+    camera.image = camera.image + 5
+    sensor.update(0.01)
+    image_obs = cast(dict[str, torch.Tensor], manager.compute()["images"])["value"]
+    expected[:, -1] += 5 if sample.shape[1] == 1 else 5 / 255
+    expected = expected.flatten(1) if flatten else expected
+    torch.testing.assert_close(image_obs, expected)
+    assert manager.group_obs_term_dim["images"] == [tuple(expected.shape)]
+    image_space = cast(gym.spaces.Dict, manager.space["images"])["value"]
+    assert image_space.shape == expected.shape[1:]
+    assert image_space.contains(image_obs[0].numpy())
 
 
 class CountingObservation(ManagerTermBase):
@@ -205,6 +255,21 @@ class FeatureEnv(gym.Env):
         self.observation_space = manager.space
         self.action_space = gym.spaces.Box(-1.0, 1.0, shape=(1,), dtype=np.float32)
         self.action_manager = SimpleNamespace(active_terms=["action"], action_term_dim=[1], total_action_dim=1)
+
+
+def test_lerobot_builtin_camera_metadata_and_hwc_conversion(builtin_camera):
+    from agxcave.agxrl.lerobot.dataset_utils import get_features_from_env, prepare_obs_for_lerobot
+
+    env, _, _, term, expected_hwc = builtin_camera
+    group = HistoryGroup(concatenate_terms=False, value=term)
+    manager = ObservationManager({"images": group}, cast(ManagerBasedEnv, env))
+    features = get_features_from_env(FeatureEnv(manager))
+    image_feature = features["observation.images.value"]
+    assert image_feature["dtype"] == "image"
+    assert image_feature["shape"] == (expected_hwc.shape[2], *expected_hwc.shape[:2])
+    converted = prepare_obs_for_lerobot(manager.observations, features)["value"]
+    np.testing.assert_allclose(converted, expected_hwc)
+    assert converted.flags.c_contiguous
 
 
 def test_lerobot_flat_history_features_match_values():

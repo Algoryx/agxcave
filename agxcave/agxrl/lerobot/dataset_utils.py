@@ -83,10 +83,10 @@ def get_features_from_env(
             # go through the names of the terms
             for term, shp in zip(terms, term_shapes):
                 # handle the case of rgb image
-                if len(shp) == 3:
+                if len(shp) == 4:
                     features[f"observation.{group}.{term}"] = {
                         "dtype": image_type,
-                        "shape": shp,
+                        "shape": shp[1:],
                         "names": ["channel", "height", "width"],
                     }
 
@@ -133,8 +133,8 @@ def prepare_obs_for_lerobot(obs: dict, features: dict) -> dict:
         if isinstance(obs_val, dict):
             for kk, vv in obs_val.items():
                 # For images, LeRobot expects top-level keys like "rgb" or "cam_wrist".
-                # It also assumes we have HWC and not CHW
-                lerobot_obs[kk] = vv.permute(1, 2, 0).contiguous().numpy()
+                # Remove the singleton batch dimension and convert CHW to HWC.
+                lerobot_obs[kk] = vv[0].permute(1, 2, 0).contiguous().numpy()
         else:
             lerobot_key = f"observation.{obs_key}"
             feature_dict = features[lerobot_key]

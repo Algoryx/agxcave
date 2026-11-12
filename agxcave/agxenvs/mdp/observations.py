@@ -17,21 +17,21 @@ if TYPE_CHECKING:
 
 
 def camera_rgb(env, camera_cfg: SceneEntityCfg) -> torch.Tensor:
-    """Return (3, H, W) float32 in [0,1] – only if depth_camera == False."""
+    """Return (1, 3, H, W) float32 RGB in [0, 1], including the batch dimension."""
     cam = env.scene.sensors[camera_cfg.name]
     img = cam.data
     if img.ndim != 3 or img.shape[-1] != 3:
         raise RuntimeError("requested RGB but sensor is depth-only")
-    return torch.from_numpy(img).permute(2, 0, 1).to(device=env.device, dtype=torch.float32) / 255.0
+    return torch.from_numpy(img).permute(2, 0, 1).unsqueeze(0).to(device=env.device, dtype=torch.float32) / 255.0
 
 
 def camera_depth(env, camera_cfg: SceneEntityCfg) -> torch.Tensor:
-    """Return (1, H, W) float32 depth (meters)."""
+    """Return (1, 1, H, W) float32 depth in meters, with batch and channel dimensions."""
     cam = env.scene.sensors[camera_cfg.name]
     depth = cam.data
     if depth.ndim != 2:
         raise RuntimeError("requested depth but sensor is RGB-only")
-    return torch.from_numpy(depth).unsqueeze(0).to(device=env.device, dtype=torch.float32)
+    return torch.from_numpy(depth).unsqueeze(0).unsqueeze(0).to(device=env.device, dtype=torch.float32)
 
 
 def height_scan(

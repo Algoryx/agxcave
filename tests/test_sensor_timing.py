@@ -197,7 +197,7 @@ def test_camera_observations_preserve_configured_shape_and_validate_mode(monkeyp
     entity = SceneEntityCfg(name="camera")
 
     observation = camera_depth(env, entity) if depth else camera_rgb(env, entity)
-    assert observation.shape == (1 if depth else 3, 3, 5)
+    assert observation.shape == (1, 1 if depth else 3, 3, 5)
     assert observation.dtype == torch.float32
     torch.testing.assert_close(
         observation, torch.full_like(observation, (128 if depth else 128 / 255) if has_image else 0)

@@ -46,8 +46,13 @@ Concatenation remains along the last dimension, with each term's history kept
 together. All other dimensions must match; incompatible layouts are rejected
 when preparing the manager. Use `concatenate_terms=False` for separate terms or
 different history lengths with stacked outputs. Gymnasium spaces reflect the
-resulting shapes. Concatenated spaces omit the leading singleton batch axis;
-dictionary term spaces retain it, following the existing manager convention.
+resulting shapes. Both concatenated and dictionary term spaces omit the leading
+singleton batch axis and describe one sample.
+
+Built-in camera observations also include a batch dimension: RGB returns
+`(1, 3, H, W)` and depth returns `(1, 1, H, W)`. With `T` history steps, stacked
+camera history is `(1, T, C, H, W)` and flattened history is
+`(1, T * C * H * W)`.
 
 ## Initialization, reset, and sampling
 
