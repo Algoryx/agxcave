@@ -29,7 +29,7 @@ def main():
     train_parser.set_defaults(func=train_cli.run)
 
     # random agent
-    random_agent_parser = subparsers.add_parser("random-agent", help="Run training")
+    random_agent_parser = subparsers.add_parser("random-agent", help="Run an agent that sends random actions")
     random_agent_parser = random_agent_cli.configure_parser(random_agent_parser)
     random_agent_parser.set_defaults(func=random_agent_cli.run)
 
