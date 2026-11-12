@@ -39,6 +39,9 @@ lifecycle. This supersedes the duration-based implementation in commit 640026b5.
   remove `_current_obs`; retain `_obs_buffer` as the assembled-observation cache.
 - Review comment 6: reject configured groups with no active terms for either
   concatenation setting. A group configured as `None` is skipped as before.
+- Review comment 7: complete manager/helper/property annotations with a shared
+  `GroupObservation` alias, use descriptive names, and remove stale comments.
+  Preserve documentation of batch shapes, tensor ownership, and two-pass reset.
 - `compute()` always appends. `observations` and HUD logging read cached results.
   No clock or duplicate-call protection is maintained in the manager.
 - History settings belong to terms only. Concatenation remains along the last
@@ -117,3 +120,15 @@ Review comment 6 validation:
   with concatenation on/off and a disabled `None` group alongside an active group.
 - Ruff check/format and git diff --check passed; Pyright reported zero diagnostics
   in both changed Python files.
+
+Review comment 7 validation:
+
+- 128 focused tests passed across observation history, manager/config/environment,
+  wrappers, LeRobot collection, and sensor timing after all seven review fixes.
+- Ruff check/format and git diff --check passed. No new tests were needed for this
+  annotation, naming, and comment cleanup.
+- Pyright across all 16 Python files changed by the MR and their 15 counterparts
+  at main baseline 4c766314: the same existing SB3 Space indexing error on both
+  sides, with no introduced diagnostics.
+- The user retains the final full-suite run after the review round. Changes for
+  comment 7 are ready for a separate user-created commit.

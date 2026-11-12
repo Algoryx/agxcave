@@ -21,10 +21,13 @@ if TYPE_CHECKING:
     from agxcave.agxenvs import ManagerBasedEnv
 
 
+type GroupObservation = torch.Tensor | dict[str, torch.Tensor]
+
+
 class ObservationHistory:
     """Own samples and return separate tensors in oldest-to-newest order, including current."""
 
-    def __init__(self, num_steps: int = 1, flatten: bool = True):
+    def __init__(self, num_steps: int = 1, flatten: bool = True) -> None:
         if num_steps < 1:
             raise ValueError("num_steps must be >= 1")
         self.num_steps = num_steps
@@ -41,6 +44,7 @@ class ObservationHistory:
     @property
     def latest(self) -> torch.Tensor:
         """Latest sample, without the history dimension."""
+        # Callers own the returned tensor and cannot mutate the stored sample.
         return self._buffer[-1].clone()
 
     @property
@@ -94,46 +98,39 @@ class ObservationManager(ManagerBase):
         self._group_obs_concatenate: dict[str, bool] = {}
         super().__init__(cfg, env)
 
-        # Build per‑group concatenated shapes -----------------------------------
+        # Preserve feature axes when concatenating; Gym shapes omit the batch axis.
         self._group_obs_dim: dict[str, tuple[int, ...] | list[tuple[int, ...]]] = {}
-        for g, terms in self._terms.items():
-            dims = [term.shape for term in terms.values()]
-            if self._group_obs_concatenate[g]:
-                if any(d[:-1] != dims[0][:-1] for d in dims):
+        for group_name, terms in self._terms.items():
+            shapes = [term.shape for term in terms.values()]
+            if self._group_obs_concatenate[group_name]:
+                if any(shape[:-1] != shapes[0][:-1] for shape in shapes):
                     raise ValueError(
-                        f"Group '{g}' has incompatible observation shapes {dims}; "
+                        f"Group '{group_name}' has incompatible observation shapes {shapes}; "
                         "flatten histories or set concatenate_terms=False."
                     )
-                self._group_obs_dim[g] = (*dims[0][1:-1], sum(d[-1] for d in dims))
+                self._group_obs_dim[group_name] = (*shapes[0][1:-1], sum(shape[-1] for shape in shapes))
             else:
-                self._group_obs_dim[g] = dims
+                self._group_obs_dim[group_name] = shapes
 
-        self._obs_buffer: dict[str, torch.Tensor | dict[str, torch.Tensor]] = {
-            g: self._get_group_observation(g) for g in self._terms
+        self._obs_buffer: dict[str, GroupObservation] = {
+            group_name: self._get_group_observation(group_name) for group_name in self._terms
         }
 
     def __str__(self) -> str:
-        """Returns: A string representation for the observation manager."""
+        """Describe active groups and their term shapes without the batch dimension."""
         msg = f"<ObservationManager> contains {len(self._terms)} groups.\n"
 
-        # add info for each group
-        for group_name, group_dim in self._group_obs_dim.items():
-            # create table for term information
+        for group_name, group_shape in self._group_obs_dim.items():
             table = PrettyTable()
             title = f"Active Observation Terms in Group: '{group_name}'"
             if self._group_obs_concatenate[group_name]:
-                title += f" (shape: {group_dim})"
+                title += f" (shape: {group_shape})"
             table.title = title
             table.field_names = ["Index", "Name", "Shape"]
-            # set alignment of table columns
             table.align["Name"] = "l"
-            # add info for each term
-            for index, (name, term) in enumerate(self._terms[group_name].items()):
-                # resolve inputs to simplify prints - remove batch dimension
-                tab_dims = term.shape[1:]
-                # add row
-                table.add_row([index, name, tab_dims])
-            # convert table to string
+            for index, (term_name, term) in enumerate(self._terms[group_name].items()):
+                shape = term.shape[1:]
+                table.add_row([index, term_name, shape])
             msg += table.get_string()
             msg += "\n"
 
@@ -144,31 +141,31 @@ class ObservationManager(ManagerBase):
     # ------------------------------------------------------------------
 
     @property
-    def active_terms(self) -> dict[str, list[str]]:  # noqa: D401
-        return {group: list(terms) for group, terms in self._terms.items()}
+    def active_terms(self) -> dict[str, list[str]]:
+        return {group_name: list(terms) for group_name, terms in self._terms.items()}
 
     @property
-    def group_obs_dim(self):  # noqa: D401
+    def group_obs_dim(self) -> dict[str, tuple[int, ...] | list[tuple[int, ...]]]:
         return self._group_obs_dim
 
     @property
     def group_obs_term_dim(self) -> dict[str, list[tuple[int, ...]]]:
-        return {group: [term.shape for term in terms.values()] for group, terms in self._terms.items()}
+        return {group_name: [term.shape for term in terms.values()] for group_name, terms in self._terms.items()}
 
     @property
-    def group_obs_concatenate(self):  # noqa: D401
+    def group_obs_concatenate(self) -> dict[str, bool]:
         return self._group_obs_concatenate
 
     @property
     def group_obs_history_length(self) -> dict[str, dict[str, int]]:
         """Sample counts per term, including current; one preserves the original shape."""
         return {
-            group: {name: term.history.num_steps for name, term in terms.items()}
-            for group, terms in self._terms.items()
+            group_name: {term_name: term.history.num_steps for term_name, term in terms.items()}
+            for group_name, terms in self._terms.items()
         }
 
     @property
-    def observations(self) -> dict[str, torch.Tensor | dict[str, torch.Tensor]]:
+    def observations(self) -> dict[str, GroupObservation]:
         """Latest observations, without computing terms or advancing history."""
         return self._obs_buffer
 
@@ -178,18 +175,19 @@ class ObservationManager(ManagerBase):
 
     def reset(self) -> dict[str, float]:
         """Reset terms and fill histories with the first processed episode observations."""
+        # Terms can depend on other terms' state: reset every group before sampling any.
         for terms in self._terms.values():
             for term in terms.values():
                 term.reset_state()
         for terms in self._terms.values():
             for term in terms.values():
                 term.initialize_history(self._env)
-        self._obs_buffer = {g: self._get_group_observation(g) for g in self._terms}
+        self._obs_buffer = {group_name: self._get_group_observation(group_name) for group_name in self._terms}
         return {}
 
-    def compute(self) -> dict[str, torch.Tensor | dict[str, torch.Tensor]]:
+    def compute(self) -> dict[str, GroupObservation]:
         """Compute each term once and append one sample per history for this step."""
-        self._obs_buffer = {g: self._compute_group(g) for g in self._terms}
+        self._obs_buffer = {group_name: self._compute_group(group_name) for group_name in self._terms}
         return self._obs_buffer
 
     def get_active_iterable_terms(self) -> list[tuple[str, list[float]]]:
@@ -204,13 +202,13 @@ class ObservationManager(ManagerBase):
     # internal helpers
     # ------------------------------------------------------------------
 
-    def _compute_group(self, group_name: str):
+    def _compute_group(self, group_name: str) -> GroupObservation:
         for term in self._terms[group_name].values():
             term.update(self._env)
         return self._get_group_observation(group_name)
 
-    def _get_group_observation(self, group_name: str):
-        group_obs = {name: term.history.data for name, term in self._terms[group_name].items()}
+    def _get_group_observation(self, group_name: str) -> GroupObservation:
+        group_obs = {term_name: term.history.data for term_name, term in self._terms[group_name].items()}
         if self._group_obs_concatenate[group_name]:
             return torch.cat(tuple(group_obs.values()), dim=-1)
         return group_obs
@@ -219,10 +217,10 @@ class ObservationManager(ManagerBase):
     # term parsing
     # ------------------------------------------------------------------
 
-    def _prepare_terms(self):
+    def _prepare_terms(self) -> None:
         """Discover terms, resolve scene references, and initialize runtime records."""
 
-        # 1) collect top-level groups (class attrs + instance overrides)
+        # Collect top-level groups from class attributes and instance overrides.
         group_items = self.cfg.items() if isinstance(self.cfg, dict) else self.cfg.__dict__.items()
         for group_name, group_cfg in group_items:
             if group_cfg is None:
@@ -230,33 +228,32 @@ class ObservationManager(ManagerBase):
             if not isinstance(group_cfg, ObservationGroupCfg):
                 raise TypeError(f"Group '{group_name}' is not ObservationGroupCfg (got {type(group_cfg)}).")
 
-            # prepare the group's runtime terms and concatenation setting
             self._terms[group_name] = {}
             self._group_obs_concatenate[group_name] = group_cfg.concatenate_terms
 
-            # 2) gather all term configs (merge class & instance attrs)
-            cls_items = {k: v for k, v in vars(group_cfg.__class__).items() if not k.startswith("__")}
-            inst_items = group_cfg.__dict__
-            term_items = {**cls_items, **inst_items}.items()
+            # Merge class attributes with instance overrides for term discovery.
+            class_items = {
+                name: value for name, value in vars(group_cfg.__class__).items() if not name.startswith("__")
+            }
+            instance_items = group_cfg.__dict__
+            term_items = {**class_items, **instance_items}.items()
 
             for term_name, term_cfg in term_items:
-                # skip group-level settings
+                # Skip group settings, disabled terms, and configuration methods.
                 if term_name in {"enable_corruption", "concatenate_terms"}:
                     continue
-                if term_cfg is None or callable(term_cfg):  # ← NEW guard
+                if term_cfg is None or callable(term_cfg):
                     continue
                 if not isinstance(term_cfg, ObservationTermCfg):
                     raise TypeError(
                         f"Term '{group_name}/{term_name}' is not ObservationTermCfg (got {type(term_cfg)})."
                     )
 
-                # 3) resolve any SceneEntityCfg in the term params
-                for p_name, p_val in term_cfg.params.items():
-                    if isinstance(p_val, SceneEntityCfg):
-                        # p_val.resolve(self._env.scene)
-                        p_val.resolve(self._env.scene)
+                for value in term_cfg.params.values():
+                    if isinstance(value, SceneEntityCfg):
+                        value.resolve(self._env.scene)
 
-                # 4) common resolution (noise, clipping, etc.)
+                # Resolve the callable, instantiate stateful terms, and validate call parameters.
                 self._resolve_common_term_cfg(f"{group_name}/{term_name}", term_cfg)
                 if not group_cfg.enable_corruption:
                     term_cfg.noise = None
@@ -278,19 +275,19 @@ class ObservationManager(ManagerBase):
     # observation space helper
     # ------------------------------------------------------------------ #
     @property
-    def space(self):
+    def space(self) -> gym.spaces.Dict:
         obs_space = gym.spaces.Dict()
-        for g, terms in self._terms.items():
-            group_dim = self._group_obs_dim[g]
+        for group_name, terms in self._terms.items():
+            group_shape = self._group_obs_dim[group_name]
             # Concatenated groups have a single shape tuple, other groups a list of per-term shapes.
-            if isinstance(group_dim, tuple):
+            if isinstance(group_shape, tuple):
                 dtype = next(iter(terms.values())).dtype
                 for term in terms.values():
                     dtype = torch.promote_types(dtype, term.dtype)
-                obs_space[g] = self._make_space(group_dim, dtype)
+                obs_space[group_name] = self._make_space(group_shape, dtype)
             else:
-                obs_space[g] = gym.spaces.Dict(
-                    {name: self._make_space(term.shape[1:], term.dtype) for name, term in terms.items()}
+                obs_space[group_name] = gym.spaces.Dict(
+                    {term_name: self._make_space(term.shape[1:], term.dtype) for term_name, term in terms.items()}
                 )
         return obs_space
 
