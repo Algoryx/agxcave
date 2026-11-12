@@ -73,7 +73,9 @@ class ObservationManager(ManagerBase):
             else:
                 self._group_obs_dim[g] = dims
 
-        self._obs_buffer = {g: self._get_group_observation(g) for g in self._group_obs_term_names}
+        self._obs_buffer: dict[str, torch.Tensor | dict[str, torch.Tensor]] = {
+            g: self._get_group_observation(g) for g in self._group_obs_term_names
+        }
 
     def __str__(self) -> str:
         """Returns: A string representation for the observation manager."""
