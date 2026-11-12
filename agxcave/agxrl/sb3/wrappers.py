@@ -23,6 +23,8 @@ from agxcave.agxenvs.ui.command_control_cfg import JoystickCommandControlCfg, Ke
 from agxcave.agxenvs.ui.teleoperation.joystick.control import Joystick
 from agxcave.agxenvs.ui.viewer import Viewer
 
+PolicyObservation = np.ndarray | dict[str, np.ndarray]
+
 logger = logging.getLogger(__name__)
 
 
@@ -494,11 +496,14 @@ class JoystickPlayControlWrapper(gym.Wrapper):
         return super().step(action)
 
 
-class EpisodeStatsWrapper(gym.ObservationWrapper):
+class EpisodeStatsWrapper(gym.ObservationWrapper[PolicyObservation, dict[str, Any], Any]):
     """Wrapper that flattens policy observations and tracks episode stats."""
 
     def __init__(
-        self, env: gym.Env, obs_groups: dict[str, list | tuple] | None = None, policy: str | None = None
+        self,
+        env: gym.Env[dict[str, Any], Any],
+        obs_groups: dict[str, list[str] | tuple[str, ...]] | None = None,
+        policy: str | None = None,
     ) -> None:
         super().__init__(env)
         if not isinstance(env.observation_space, gym.spaces.Dict):
@@ -546,7 +551,7 @@ class EpisodeStatsWrapper(gym.ObservationWrapper):
         self._reset_episode_tracking()
         logger.debug(f"EpisodeStatsWrapper created for env {id(self)}")
 
-    def observation(self, observation: dict[str, Any]) -> np.ndarray | dict[str, Any]:
+    def observation(self, observation: dict[str, Any]) -> PolicyObservation:
         """Extract and flatten the policy observation."""
 
         if self._single_group:
@@ -561,13 +566,13 @@ class EpisodeStatsWrapper(gym.ObservationWrapper):
             for key, (group, term) in self._obs_paths.items()
         }
 
-    def reset(self, **kwargs: Any) -> tuple[np.ndarray | dict[str, Any], dict[str, Any]]:
+    def reset(self, **kwargs: Any) -> tuple[PolicyObservation, dict[str, Any]]:
         """Reset environment and episode tracking."""
         obs, info = self.env.reset(**kwargs)
         self._reset_episode_tracking()
         return self.observation(obs), info
 
-    def step(self, action: Any) -> tuple[np.ndarray | dict[str, Any], SupportsFloat, bool, bool, dict[str, Any]]:
+    def step(self, action: Any) -> tuple[PolicyObservation, SupportsFloat, bool, bool, dict[str, Any]]:
         """Track episode statistics and process observations."""
         obs, reward, done, truncated, info = self.env.step(action)
 
@@ -582,11 +587,8 @@ class EpisodeStatsWrapper(gym.ObservationWrapper):
         return self.observation(obs), reward, done, truncated, info
 
     @staticmethod
-    def _convert_observation(value: Any, space: gym.Space) -> np.ndarray | dict[str, Any]:
-        if isinstance(space, gym.spaces.Dict):
-            return {
-                key: EpisodeStatsWrapper._convert_observation(value[key], child) for key, child in space.spaces.items()
-            }
+    def _convert_observation(value: Any, space: gym.Space) -> np.ndarray:
+        # Initialization ensures each observation converted here has a Box space.
         space = cast(gym.spaces.Box, space)
         if torch.is_tensor(value):
             value = value.detach().cpu().numpy()
