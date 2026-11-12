@@ -124,9 +124,27 @@ def test_term_factory_infers_shape_without_assembling_history(sample_shape, num_
     assert term.shape == tuple(term.history.data.shape)
 
 
-def test_invalid_history_length():
+@pytest.mark.parametrize("num_steps", [-1, 0])
+def test_term_config_rejects_invalid_history_length(num_steps):
+    cfg = ObservationTermCfg(func=values)
+    cfg.num_steps = num_steps
     with pytest.raises(ValueError, match="num_steps must be >= 1"):
-        ObservationHistory(0)
+        cfg.validate()
+
+
+@pytest.mark.parametrize("num_steps", [-1, 0])
+def test_manager_rejects_invalid_history_length_before_stateful_construction(num_steps):
+    class UnexpectedObservation(ManagerTermBase):
+        def __init__(self, cfg, env):
+            pytest.fail("Invalid config must be rejected before constructing the observation callable")
+
+    group = HistoryGroup(
+        value=ObservationTermCfg(func=cast(Callable[..., torch.Tensor], UnexpectedObservation), num_steps=num_steps)
+    )
+    env = SimpleNamespace(device="cpu", scene=None)
+
+    with pytest.raises(ValueError, match="num_steps must be >= 1"):
+        ObservationManager({"policy": group}, cast(ManagerBasedEnv, env))
 
 
 @pytest.mark.parametrize("flatten", [True, False])

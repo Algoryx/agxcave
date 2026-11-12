@@ -27,8 +27,6 @@ class ObservationHistory:
     """Own samples and return separate tensors in oldest-to-newest order, including current."""
 
     def __init__(self, num_steps: int = 1, flatten: bool = True) -> None:
-        if num_steps < 1:
-            raise ValueError("num_steps must be >= 1")
         self.num_steps = num_steps
         self.flatten = flatten
         self._buffer: deque[torch.Tensor] = deque(maxlen=num_steps)
@@ -101,10 +99,6 @@ class _ObservationTerm:
 class ObservationManager(ManagerBase):
     """Single-environment observation manager."""
 
-    # ------------------------------------------------------------------
-    # construction
-    # ------------------------------------------------------------------
-
     def __init__(self, cfg: object, env: ManagerBasedEnv) -> None:
         if cfg is None:
             raise ValueError("Observation manager configuration is None.")
@@ -113,17 +107,18 @@ class ObservationManager(ManagerBase):
         self._group_obs_concatenate: dict[str, bool] = {}
         super().__init__(cfg, env)
 
-        # Preserve feature axes when concatenating; Gym shapes omit the batch axis.
+        # Concatenated group dimensions omit batch; dictionary groups retain full term shapes.
         self._group_obs_dim: dict[str, tuple[int, ...] | list[tuple[int, ...]]] = {}
         for group_name, terms in self._terms.items():
             shapes = [term.shape for term in terms.values()]
             if self._group_obs_concatenate[group_name]:
-                if any(shape[:-1] != shapes[0][:-1] for shape in shapes):
+                first_shape = shapes[0]
+                if any(shape[:-1] != first_shape[:-1] for shape in shapes[1:]):
                     raise ValueError(
                         f"Group '{group_name}' has incompatible observation shapes {shapes}; "
                         "flatten histories or set concatenate_terms=False."
                     )
-                self._group_obs_dim[group_name] = (*shapes[0][1:-1], sum(shape[-1] for shape in shapes))
+                self._group_obs_dim[group_name] = (*first_shape[1:-1], sum(shape[-1] for shape in shapes))
             else:
                 self._group_obs_dim[group_name] = shapes
 
@@ -150,10 +145,6 @@ class ObservationManager(ManagerBase):
             msg += "\n"
 
         return msg
-
-    # ------------------------------------------------------------------
-    # public properties
-    # ------------------------------------------------------------------
 
     @property
     def active_terms(self) -> dict[str, list[str]]:
@@ -184,10 +175,6 @@ class ObservationManager(ManagerBase):
         """Latest observations, without computing terms or advancing history."""
         return self._obs_buffer
 
-    # ------------------------------------------------------------------
-    # manager API
-    # ------------------------------------------------------------------
-
     def reset(self) -> dict[str, float]:
         """Reset terms and fill histories with the first processed episode observations."""
         # Terms can depend on other terms' state: reset every group before sampling any.
@@ -213,10 +200,6 @@ class ObservationManager(ManagerBase):
             for term_name, term in terms.items()
         ]
 
-    # ------------------------------------------------------------------
-    # internal helpers
-    # ------------------------------------------------------------------
-
     def _compute_group(self, group_name: str) -> GroupObservation:
         for term in self._terms[group_name].values():
             term.update(self._env)
@@ -227,10 +210,6 @@ class ObservationManager(ManagerBase):
         if self._group_obs_concatenate[group_name]:
             return torch.cat(tuple(group_obs.values()), dim=-1)
         return group_obs
-
-    # ------------------------------------------------------------------
-    # term parsing
-    # ------------------------------------------------------------------
 
     def _prepare_terms(self) -> None:
         """Discover terms, resolve scene references, and initialize runtime records."""
@@ -264,6 +243,8 @@ class ObservationManager(ManagerBase):
                         f"Term '{group_name}/{term_name}' is not ObservationTermCfg (got {type(term_cfg)})."
                     )
 
+                # Validate before resolution introduces stateful terms with references back to cfg.
+                term_cfg.validate()
                 for value in term_cfg.params.values():
                     if isinstance(value, SceneEntityCfg):
                         value.resolve(self._env.scene)
@@ -280,9 +261,6 @@ class ObservationManager(ManagerBase):
                     "Disable the group with None or configure at least one term."
                 )
 
-    # ------------------------------------------------------------------ #
-    # observation space helper
-    # ------------------------------------------------------------------ #
     @property
     def space(self) -> gym.spaces.Dict:
         obs_space = gym.spaces.Dict()

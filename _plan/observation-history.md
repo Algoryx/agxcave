@@ -47,6 +47,20 @@ lifecycle. This supersedes the duration-based implementation in commit 640026b5.
   dataclass fields; the manager no longer assigns their metadata afterward.
 - Follow-up review, comment 2: derive the term shape from the processed sample
   and history settings without materializing `history.data` during construction.
+- November 12 review batch: move the history-length rule to
+  `ObservationTermCfg.validate()` with `super().validate()`. The observation
+  manager calls validation before resolving scene references/stateful callables
+  and invoking the existing two-argument term factory. Validating after stateful
+  resolution would recurse through `func.cfg` references. Remove duplicate
+  validation from `ObservationHistory`. Following discussion with the user, remove
+  the initially introduced resolver callback/partial: direct sequential calls
+  are simpler. This deliberately places validation in manager preparation rather
+  than the factory call site suggested by the reviewer; the validation rule stays
+  owned by the config and executes before construction.
+- In the same batch, use `first_shape` and compare remaining shapes only; clarify
+  that concatenated group dimensions exclude batch while dictionary groups retain
+  full term shapes. Remove decorative section headings from the observation
+  manager while preserving behavioral/design comments.
 - `compute()` always appends. `observations` and HUD logging read cached results.
   No clock or duplicate-call protection is maintained in the manager.
 - History settings belong to terms only. Concatenation remains along the last
@@ -154,3 +168,21 @@ Follow-up review, comment 2 validation:
   vector and image outputs, while prohibiting `history.data` access in creation.
 - Ruff check/format and git diff --check passed; Pyright reported zero diagnostics
   in both changed Python files.
+
+November 12 review batch validation (three comments together):
+
+- 56 focused tests passed in 21.96 seconds across observation history, observation
+  manager and configuration validation, using this worktree's Python 3.12.10 and
+  installed AGX Dynamics 2.42.3.0. Includes real headless environment lifecycle
+  coverage and the existing stateful-term reset/noise regressions.
+- Updated the invalid-length test to cover zero/negative values through config
+  validation after mutation, and through manager preparation before stateful
+  construction. The initial test run exposed recursive validation of resolved
+  stateful terms; ordering validation before shared resolution fixed it without
+  changing generic config validation. The final ordering uses direct calls and
+  preserves the original callable-resolution/noise-disabling order.
+- Scoped Ruff check/format and git diff --check passed. Scoped Pyright reports
+  zero errors/warnings in all three changed Python files, with dependency lookup
+  using this worktree's interpreter outside the sandbox.
+- These three comments are grouped into one uncommitted change for the user.
+  The final full-suite run remains with the user, as established above.

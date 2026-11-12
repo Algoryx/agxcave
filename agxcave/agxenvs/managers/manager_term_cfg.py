@@ -128,6 +128,11 @@ class ObservationTermCfg(ManagerTermBaseCfg):
     With num_steps=1, preserve the original observation shape regardless of this setting.
     """
 
+    def validate(self) -> None:
+        super().validate()
+        if self.num_steps < 1:
+            raise ValueError("num_steps must be >= 1")
+
 
 @configclass
 class ObservationGroupCfg(ConfigBase):
