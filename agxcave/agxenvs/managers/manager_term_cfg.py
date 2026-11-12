@@ -124,7 +124,6 @@ class ObservationTermCfg(ManagerTermBaseCfg):
     """Number of samples, including the current observation. Must be at least 1.
 
     A value of 1 uses only the current observation, with no history stacking.
-    Reset fills history with the first observation.
     """
     flatten_history: bool = True
     """Flatten oldest-to-newest history to (1, num_steps * feature_count).
