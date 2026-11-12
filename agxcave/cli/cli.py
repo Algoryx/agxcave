@@ -1,7 +1,7 @@
 import argparse
 import sys
 
-from . import random_agent_cli, train_cli
+from . import random_agent_cli, train_cli, zero_agent_cli
 from .argparse_helper import split_passthrough_args
 from .play import play_cli
 from .play_async import play_async_cli
@@ -32,6 +32,11 @@ def main():
     random_agent_parser = subparsers.add_parser("random-agent", help="Run training")
     random_agent_parser = random_agent_cli.configure_parser(random_agent_parser)
     random_agent_parser.set_defaults(func=random_agent_cli.run)
+
+    # zero agent
+    zero_agent_parser = subparsers.add_parser("zero-agent", help="Run an agent that sends zero actions")
+    zero_agent_parser = zero_agent_cli.configure_parser(zero_agent_parser)
+    zero_agent_parser.set_defaults(func=zero_agent_cli.run)
 
     play_parser = subparsers.add_parser("play", help="Play back a trained policy")
     play_parser = play_cli.configure_parser(play_parser)
