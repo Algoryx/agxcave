@@ -668,7 +668,7 @@ class EpisodeStatsWrapper(gym.ObservationWrapper):
         self.episode_reward_components = {}
 
 
-def resolve_obs_groups(obs_groups=None):
+def resolve_obs_groups(obs_groups: dict[str, list | tuple] | None = None) -> dict[str, list[str]]:
     """Validate and resolve the SB3 policy observation selection."""
     if obs_groups is None:
         return {"policy": ["policy"]}
