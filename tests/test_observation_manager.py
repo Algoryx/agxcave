@@ -20,6 +20,10 @@ def _scaled_value(env: Any, scale: float) -> torch.Tensor:
     return torch.tensor([[scale]])
 
 
+def _boolean_flags(env: Any) -> torch.Tensor:
+    return torch.tensor([[True, False]])
+
+
 @configclass
 class ConcatenatedGroupCfg(ObservationGroupCfg):
     pair: ObservationTermCfg = ObservationTermCfg(func=_two_values)
@@ -128,3 +132,18 @@ def test_clip_follows_noise_on_each_compute():
         critic = manager.compute()["critic"]
         assert isinstance(critic, dict)
         torch.testing.assert_close(critic["pair"], torch.tensor([[2.0, 2.5]]))
+
+
+def test_non_concatenated_boolean_term_space_contains_observation():
+    cfg = ObservationsCfg()
+    cfg.critic.pair.func = _boolean_flags
+    manager = ObservationManager(cfg, cast(Any, SimpleNamespace(device="cpu", scene=None)))
+
+    critic = manager.compute()["critic"]
+    assert isinstance(critic, dict)
+    assert critic["pair"].dtype == torch.bool
+
+    # Space construction must also support boolean terms in an auxiliary group.
+    critic_space = manager.space["critic"]
+    assert isinstance(critic_space, gym.spaces.Dict)
+    assert critic_space.contains({name: value.numpy() for name, value in critic.items()})

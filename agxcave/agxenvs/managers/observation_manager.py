@@ -262,6 +262,8 @@ class ObservationManager(ManagerBase):
                 for n, s, cfg, dtype in zip(names, shapes, self._group_obs_term_cfgs[g], self._group_obs_term_dtype[g]):
                     if cfg.clip is not None:
                         low, high = cfg.clip
+                    elif np.issubdtype(dtype, np.bool_):
+                        low, high = 0, 1
                     elif np.issubdtype(dtype, np.integer):
                         low, high = np.iinfo(dtype).min, np.iinfo(dtype).max
                     else:
