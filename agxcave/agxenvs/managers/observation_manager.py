@@ -1,6 +1,4 @@
-# Karam Daaboul | daaboul@fzi.de
-# Viktor Wiberg | viktor.wiberg@algoryx.com
-# Inspired by IsaacLab: https://github.com/isaac-sim/IsaacLab
+"""Observation computation, history buffering, and group assembly."""
 
 from __future__ import annotations
 
