@@ -237,6 +237,7 @@ def collect_worker_dataset(
         task_name=args.task_instruction,
         control=args.control,
         policy=policy,
+        policy_reset=policy.reset if policy is not None else None,
         keep_infeasible_actions=args.keep_infeasible_actions,
     ) as collector:
         saved = collector.collect_many(num_episodes)
@@ -416,6 +417,7 @@ def main() -> None:
             task_name=args.task_instruction,
             control=args.control,
             policy=policy,
+            policy_reset=policy.reset if policy is not None else None,
             keep_infeasible_actions=args.keep_infeasible_actions,
         ) as collector:
             saved = collector.collect_many(args.num_episodes)
