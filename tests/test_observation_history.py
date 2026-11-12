@@ -91,6 +91,18 @@ def test_one_step_preserves_original_shape(flatten):
     assert not history.data.any()
 
 
+@pytest.mark.parametrize("num_steps", [1, 3])
+@pytest.mark.parametrize("flatten", [True, False])
+def test_history_data_does_not_alias_stored_samples(num_steps, flatten):
+    history = ObservationHistory(num_steps, flatten)
+    history.reset(torch.tensor([[1.0, 2.0]]))
+    history.append(torch.tensor([[3.0, 4.0]]))
+    expected = history.data.clone()
+    returned = history.data
+    returned.fill_(-1)
+    torch.testing.assert_close(history.data, expected)
+
+
 def test_invalid_history_length():
     with pytest.raises(ValueError, match="num_steps must be >= 1"):
         ObservationHistory(0)

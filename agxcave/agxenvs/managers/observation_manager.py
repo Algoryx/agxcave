@@ -21,7 +21,7 @@ if TYPE_CHECKING:
 
 
 class ObservationHistory:
-    """Owned samples in oldest-to-newest order, including the current observation."""
+    """Own samples and return separate tensors in oldest-to-newest order, including current."""
 
     def __init__(self, num_steps: int = 1, flatten: bool = True):
         if num_steps < 1:
@@ -40,7 +40,7 @@ class ObservationHistory:
     @property
     def data(self) -> torch.Tensor:
         if self.num_steps == 1:
-            return self._buffer[-1]
+            return self._buffer[-1].clone()
         history = torch.stack(tuple(self._buffer), dim=1)
         return history.flatten(start_dim=1) if self.flatten else history
 

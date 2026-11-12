@@ -29,6 +29,8 @@ lifecycle. This supersedes the duration-based implementation in commit 640026b5.
 - Every term owns a history, including `num_steps=1`, which preserves original
   shape. Counts include current; outputs are oldest first, current last.
 - History owns detached copies. Reset fills all slots from one processed sample.
+- Review comment 3: history outputs do not alias stored samples, including for
+  `num_steps=1`. Reading cached `observations` does not make another copy.
 - `compute()` always appends. `observations` and HUD logging read cached results.
   No clock or duplicate-call protection is maintained in the manager.
 - History settings belong to terms only. Concatenation remains along the last
@@ -75,3 +77,10 @@ Review comment 2 validation:
 - Ruff check/format and git diff --check passed.
 - Scoped Pyright: zero errors/warnings in all six changed Python files, and zero
   in their five existing counterparts at the merged main baseline 4c766314.
+
+Review comment 3 validation:
+
+- 36 focused history/manager tests passed, including four returned-tensor mutation
+  cases covering one-step/multi-step and flattened/stacked histories.
+- Ruff check/format and git diff --check passed; Pyright reported zero diagnostics
+  in both changed Python files.
