@@ -125,26 +125,28 @@ def test_term_factory_infers_shape_without_assembling_history(sample_shape, num_
 
 
 @pytest.mark.parametrize("num_steps", [-1, 0])
-def test_term_config_rejects_invalid_history_length(num_steps):
-    cfg = ObservationTermCfg(func=values)
-    cfg.num_steps = num_steps
+def test_history_rejects_invalid_length(num_steps):
     with pytest.raises(ValueError, match="num_steps must be >= 1"):
-        cfg.validate()
+        ObservationHistory(num_steps)
 
 
-@pytest.mark.parametrize("num_steps", [-1, 0])
-def test_manager_rejects_invalid_history_length_before_stateful_construction(num_steps):
-    class UnexpectedObservation(ManagerTermBase):
-        def __init__(self, cfg, env):
-            pytest.fail("Invalid config must be rejected before constructing the observation callable")
-
-    group = HistoryGroup(
-        value=ObservationTermCfg(func=cast(Callable[..., torch.Tensor], UnexpectedObservation), num_steps=num_steps)
-    )
+@pytest.mark.parametrize("num_steps", [-1, 0, 3])
+def test_manager_handles_preconstructed_stateful_terms(num_steps):
     env = SimpleNamespace(device="cpu", scene=None)
+    cfg = ObservationTermCfg(func=values, num_steps=num_steps)
+    cfg.func = cast(Callable[..., torch.Tensor], CountingObservation(cfg, cast(ManagerBasedEnv, env)))
+    group = HistoryGroup(value=cfg)
 
-    with pytest.raises(ValueError, match="num_steps must be >= 1"):
-        ObservationManager({"policy": group}, cast(ManagerBasedEnv, env))
+    if num_steps < 1:
+        with pytest.raises(ValueError, match="num_steps must be >= 1"):
+            ObservationManager({"policy": group}, cast(ManagerBasedEnv, env))
+        return
+
+    manager = ObservationManager({"policy": group}, cast(ManagerBasedEnv, env))
+    torch.testing.assert_close(manager.observations["policy"], torch.tensor([[1.0, 1.0, 1.0]]))
+    torch.testing.assert_close(manager.compute()["policy"], torch.tensor([[1.0, 1.0, 2.0]]))
+    manager.reset()
+    torch.testing.assert_close(manager.observations["policy"], torch.tensor([[1.0, 1.0, 1.0]]))
 
 
 @pytest.mark.parametrize("flatten", [True, False])

@@ -47,16 +47,13 @@ lifecycle. This supersedes the duration-based implementation in commit 640026b5.
   dataclass fields; the manager no longer assigns their metadata afterward.
 - Follow-up review, comment 2: derive the term shape from the processed sample
   and history settings without materializing `history.data` during construction.
-- November 12 review batch: move the history-length rule to
-  `ObservationTermCfg.validate()` with `super().validate()`. The observation
-  manager calls validation before resolving scene references/stateful callables
-  and invoking the existing two-argument term factory. Validating after stateful
-  resolution would recurse through `func.cfg` references. Remove duplicate
-  validation from `ObservationHistory`. Following discussion with the user, remove
-  the initially introduced resolver callback/partial: direct sequential calls
-  are simpler. This deliberately places validation in manager preparation rather
-  than the factory call site suggested by the reviewer; the validation rule stays
-  owned by the config and executes before construction.
+- November 12 final validation review: restore the positive-length requirement
+  in `ObservationHistory.__init__()`. Remove the `ObservationTermCfg.validate()`
+  override and the observation manager's `term_cfg.validate()` call. The earlier
+  relocation, committed in c145bfde, still recurses on preconstructed stateful
+  terms through `cfg.func.cfg`, even before callable resolution. Keep existing
+  environment config validation in `ManagerBasedEnv.__init__()` and generic
+  validation unchanged. No resolver callback/partial is needed.
 - In the same batch, use `first_shape` and compare remaining shapes only; clarify
   that concatenated group dimensions exclude batch while dictionary groups retain
   full term shapes. Remove decorative section headings from the observation
@@ -169,7 +166,7 @@ Follow-up review, comment 2 validation:
 - Ruff check/format and git diff --check passed; Pyright reported zero diagnostics
   in both changed Python files.
 
-November 12 review batch validation (three comments together):
+November 12 review batch validation (three comments together; validation relocation superseded below):
 
 - 56 focused tests passed in 21.96 seconds across observation history, observation
   manager and configuration validation, using this worktree's Python 3.12.10 and
@@ -184,5 +181,22 @@ November 12 review batch validation (three comments together):
 - Scoped Ruff check/format and git diff --check passed. Scoped Pyright reports
   zero errors/warnings in all three changed Python files, with dependency lookup
   using this worktree's interpreter outside the sandbox.
-- These three comments are grouped into one uncommitted change for the user.
-  The final full-suite run remains with the user, as established above.
+- The user committed this batch as c145bfde. The validation relocation is
+  superseded by the final review below; the shape and comment cleanups remain.
+
+November 12 final validation review:
+
+- Restored the constructor length check and removed the config override/manager
+  call exactly as requested. Updated the invalid-length tests to exercise the
+  constructor directly and the manager with preconstructed stateful terms.
+- Regression cases cover zero/negative lengths raising `ValueError` rather than
+  `RecursionError`, and a valid preconstructed term initializing, advancing and
+  resetting its history. The earlier tests only covered term classes that the
+  manager constructed, so they missed the preconstructed case.
+- 57 focused observation history, manager and config-validation tests passed in
+  28.13 seconds with `uv run --no-sync pytest`, this worktree's Python 3.12.10,
+  and installed AGX Dynamics 2.42.3.0. Includes headless environment lifecycle
+  coverage. Scoped Ruff/format checks, Pyright (zero diagnostics), and
+  `git diff --check` passed.
+- This follow-up is uncommitted for the user. No branch/history changes were
+  made; the final full-suite run remains with the user as established above.

@@ -27,6 +27,8 @@ class ObservationHistory:
     """Own samples and return separate tensors in oldest-to-newest order, including current."""
 
     def __init__(self, num_steps: int = 1, flatten: bool = True) -> None:
+        if num_steps < 1:
+            raise ValueError("num_steps must be >= 1")
         self.num_steps = num_steps
         self.flatten = flatten
         self._buffer: deque[torch.Tensor] = deque(maxlen=num_steps)
@@ -243,8 +245,6 @@ class ObservationManager(ManagerBase):
                         f"Term '{group_name}/{term_name}' is not ObservationTermCfg (got {type(term_cfg)})."
                     )
 
-                # Validate before resolution introduces stateful terms with references back to cfg.
-                term_cfg.validate()
                 for value in term_cfg.params.values():
                     if isinstance(value, SceneEntityCfg):
                         value.resolve(self._env.scene)
