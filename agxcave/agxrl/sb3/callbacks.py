@@ -246,6 +246,8 @@ class VideoEvalCallback(BaseCallback):
                 done = False
 
                 while not done:
+                    if isinstance(obs, tuple):
+                        raise TypeError("Video evaluation does not support tuple observations")
                     action, _states = self.model.predict(obs, deterministic=self.deterministic)
                     obs, reward, done, info = temp_eval_env.step(action)
 
