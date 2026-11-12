@@ -7,7 +7,7 @@
 
 import logging
 import time
-from typing import Any, Dict, Optional, cast
+from typing import Any, Dict, Literal, Optional, SupportsFloat, cast
 
 import agx
 import agxOSG
@@ -497,7 +497,9 @@ class JoystickPlayControlWrapper(gym.Wrapper):
 class EpisodeStatsWrapper(gym.ObservationWrapper):
     """Wrapper that flattens policy observations and tracks episode stats."""
 
-    def __init__(self, env, obs_groups=None, policy=None):
+    def __init__(
+        self, env: gym.Env, obs_groups: dict[str, list | tuple] | None = None, policy: str | None = None
+    ) -> None:
         super().__init__(env)
         if not isinstance(env.observation_space, gym.spaces.Dict):
             raise ValueError("SB3 requires a Dict observation space containing a 'policy' group.")
@@ -544,7 +546,7 @@ class EpisodeStatsWrapper(gym.ObservationWrapper):
         self._reset_episode_tracking()
         logger.debug(f"EpisodeStatsWrapper created for env {id(self)}")
 
-    def observation(self, observation):
+    def observation(self, observation: dict[str, Any]) -> np.ndarray | dict[str, Any]:
         """Extract and flatten the policy observation."""
 
         if self._single_group:
@@ -559,13 +561,13 @@ class EpisodeStatsWrapper(gym.ObservationWrapper):
             for key, (group, term) in self._obs_paths.items()
         }
 
-    def reset(self, **kwargs):
+    def reset(self, **kwargs: Any) -> tuple[np.ndarray | dict[str, Any], dict[str, Any]]:
         """Reset environment and episode tracking."""
         obs, info = self.env.reset(**kwargs)
         self._reset_episode_tracking()
         return self.observation(obs), info
 
-    def step(self, action):
+    def step(self, action: Any) -> tuple[np.ndarray | dict[str, Any], SupportsFloat, bool, bool, dict[str, Any]]:
         """Track episode statistics and process observations."""
         obs, reward, done, truncated, info = self.env.step(action)
 
@@ -580,11 +582,12 @@ class EpisodeStatsWrapper(gym.ObservationWrapper):
         return self.observation(obs), reward, done, truncated, info
 
     @staticmethod
-    def _convert_observation(value, space):
+    def _convert_observation(value: Any, space: gym.Space) -> np.ndarray | dict[str, Any]:
         if isinstance(space, gym.spaces.Dict):
             return {
                 key: EpisodeStatsWrapper._convert_observation(value[key], child) for key, child in space.spaces.items()
             }
+        space = cast(gym.spaces.Box, space)
         if torch.is_tensor(value):
             value = value.detach().cpu().numpy()
         value = np.asarray(value, dtype=space.dtype)
@@ -594,7 +597,9 @@ class EpisodeStatsWrapper(gym.ObservationWrapper):
             value = value.reshape(space.shape)
         return value
 
-    def _unwrap_single_term_space(self, group_space, policy):
+    def _unwrap_single_term_space(
+        self, group_space: gym.spaces.Dict, policy: Literal["CnnPolicy", "MlpPolicy"]
+    ) -> gym.spaces.Box:
         if len(group_space.spaces) != 1:
             raise ValueError(f"{policy} requires a group containing exactly one term; configure a dedicated group.")
         self._single_term, space = next(iter(group_space.spaces.items()))
@@ -604,7 +609,7 @@ class EpisodeStatsWrapper(gym.ObservationWrapper):
             space = gym.spaces.Box(low=space.low[0], high=space.high[0], dtype=space.dtype.type)
         return space
 
-    def _build_dict_space(self, selected):
+    def _build_dict_space(self, selected: list[tuple[str, gym.Space]]) -> gym.spaces.Dict:
         entries = {}
         for name, group_space in selected:
             if isinstance(group_space, gym.spaces.Box):
@@ -627,7 +632,7 @@ class EpisodeStatsWrapper(gym.ObservationWrapper):
             raise ValueError("Selected observation groups contain no terms.")
         return gym.spaces.Dict(entries)
 
-    def _extract_reward_components(self):
+    def _extract_reward_components(self) -> None:
         """Extract individual reward component values for detailed logging."""
         try:
             reward_manager = self.get_wrapper_attr("reward_manager")
@@ -643,7 +648,7 @@ class EpisodeStatsWrapper(gym.ObservationWrapper):
             if rewards:
                 self.episode_reward_components[name] += float(rewards[0])
 
-    def _enhance_episode_info(self, info: dict):
+    def _enhance_episode_info(self, info: dict[str, Any]) -> None:
         """Add reward component breakdown to episode info after Monitor has created it."""
         episode_time = time.time() - self.episode_start_time
 
@@ -661,7 +666,7 @@ class EpisodeStatsWrapper(gym.ObservationWrapper):
         )
         self._reset_episode_tracking()
 
-    def _reset_episode_tracking(self):
+    def _reset_episode_tracking(self) -> None:
         """Reset episode tracking variables."""
         self.episode_reward_sum = 0.0
         self.episode_start_time = time.time()
