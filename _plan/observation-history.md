@@ -37,6 +37,8 @@ lifecycle. This supersedes the duration-based implementation in commit 640026b5.
   reset all states before evaluating any initial observations across groups.
 - Review comment 5: use history's cloned `latest` sample for passive logging and
   remove `_current_obs`; retain `_obs_buffer` as the assembled-observation cache.
+- Review comment 6: reject configured groups with no active terms for either
+  concatenation setting. A group configured as `None` is skipped as before.
 - `compute()` always appends. `observations` and HUD logging read cached results.
   No clock or duplicate-call protection is maintained in the manager.
 - History settings belong to terms only. Concatenation remains along the last
@@ -108,3 +110,10 @@ Review comment 5 validation:
   logging returns only the latest sample without evaluation or history updates.
 - Ruff check/format and git diff --check passed; Pyright reported zero diagnostics
   in both changed Python files. No `_current_obs` references remain in Python code.
+
+Review comment 6 validation:
+
+- 50 focused manager/history/environment tests passed, including empty groups
+  with concatenation on/off and a disabled `None` group alongside an active group.
+- Ruff check/format and git diff --check passed; Pyright reported zero diagnostics
+  in both changed Python files.

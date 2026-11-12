@@ -7,6 +7,7 @@ import torch
 
 pytest.importorskip("agx")
 
+from agxcave.agxenvs import ManagerBasedEnv
 from agxcave.agxenvs.managers.manager_term_cfg import ObservationGroupCfg, ObservationTermCfg
 from agxcave.agxenvs.managers.observation_manager import ObservationManager
 from agxcave.agxenvs.utils.configclass import ConfigBase, configclass
@@ -31,6 +32,12 @@ class SeparateGroupCfg(ObservationGroupCfg):
     concatenate_terms: bool = False
     pair: ObservationTermCfg = ObservationTermCfg(func=_two_values)
     single: ObservationTermCfg = ObservationTermCfg(func=_scaled_value, params={"scale": 4.0})
+
+
+@configclass
+class DisabledTermsGroupCfg(ConcatenatedGroupCfg):
+    pair: ObservationTermCfg | None = None
+    single: ObservationTermCfg | None = None
 
 
 @configclass
@@ -84,3 +91,19 @@ def test_space_matches_group_layout(manager: ObservationManager):
     assert isinstance(critic_space, gym.spaces.Dict)
     assert critic_space["pair"].shape == (2,)
     assert critic_space["single"].shape == (1,)
+
+
+@pytest.mark.parametrize("concatenate", [True, False])
+def test_group_with_all_terms_disabled_is_rejected(concatenate):
+    env = SimpleNamespace(device="cpu", scene=None)
+    group = DisabledTermsGroupCfg(concatenate_terms=concatenate)
+    with pytest.raises(ValueError, match="Observation group 'disabled' has no active terms"):
+        ObservationManager({"disabled": group}, cast(ManagerBasedEnv, env))
+
+
+def test_none_group_is_skipped():
+    env = SimpleNamespace(device="cpu", scene=None)
+    manager = ObservationManager({"disabled": None, "policy": ConcatenatedGroupCfg()}, cast(ManagerBasedEnv, env))
+    assert manager.active_terms == {"policy": ["pair", "single"]}
+    assert set(manager.compute()) == {"policy"}
+    assert set(manager.space.spaces) == {"policy"}

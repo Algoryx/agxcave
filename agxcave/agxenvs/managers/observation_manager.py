@@ -268,6 +268,12 @@ class ObservationManager(ManagerBase):
                 term.dtype = sample.dtype
                 self._terms[group_name][term_name] = term
 
+            if not self._terms[group_name]:
+                raise ValueError(
+                    f"Observation group '{group_name}' has no active terms. "
+                    "Disable the group with None or configure at least one term."
+                )
+
     # ------------------------------------------------------------------ #
     # observation space helper
     # ------------------------------------------------------------------ #
