@@ -481,6 +481,9 @@ For depth observations, configure `max_depth` and an appropriate `invalid_value`
 **Observation and reward normalization**
 
 Set `normalize_obs` in the SB3 agent config to enable `VecNormalize`. For a single image observation, it leaves the image unchanged but can still normalize rewards.
+For dictionary observations, image and boolean keys are excluded from observation normalization by default. Set `norm_obs_keys` to explicitly choose which keys to normalize. 
+
+> **Note**: Boolean values concatenated into another observation are normalized with that observation.
 
 Training and playback with camera observations require a working rendering environment.
 
