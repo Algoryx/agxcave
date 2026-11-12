@@ -123,6 +123,7 @@ This CLI is installed with the package and provides a single entry point for lis
 ```bash
 agxcave list-tasks
 agxcave random-agent <task>
+agxcave zero-agent <task>
 agxcave train <task> ...
 agxcave play {sb3|lerobot} <task> <model-path> ...
 ```
@@ -135,7 +136,7 @@ To print all AGXCave tasks registered with Gymnasium:
 agxcave list-tasks
 ```
 
-### Run a random agent
+### Run a simple agent
 
 Use the `random-agent` subcommand to sample random actions in an environment:
 
@@ -148,6 +149,12 @@ Run headless:
 ```bash
 agxcave random-agent agxcave/Rock-Capturing-v0 --num-episodes 3 --headless
 ```
+
+To run an agent that sends an all-zero action:
+```bash
+agxcave zero-agent agxcave/Rock-Capturing-v0
+```
+
 
 ### Play pretrained policies
 
