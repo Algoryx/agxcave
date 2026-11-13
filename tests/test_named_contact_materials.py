@@ -35,6 +35,26 @@ class _BoxContactSceneCfg(InteractiveSceneCfg):
     contact: ContactMaterialCfg | None = None
 
 
+@configclass
+class _SharedBoxMaterialSceneCfg(InteractiveSceneCfg):
+    first: BoxRigidBodyCfg = BoxRigidBodyCfg(material_name="SharedMaterial")
+    second: BoxRigidBodyCfg = BoxRigidBodyCfg(material_name="SharedMaterial")
+
+
+def test_rigid_bodies_with_same_material_name_share_registered_material(sim_ctx):
+    scene = InteractiveScene(_SharedBoxMaterialSceneCfg(), sim_ctx)
+    try:
+        first = scene.rigid_bodies["first"].get_material("SharedMaterial")
+        second = scene.rigid_bodies["second"].get_material("SharedMaterial")
+
+        registered = scene.sim.getMaterialManager().getMaterial("SharedMaterial")
+        # Compare UUIDs, not identity: separate SWIG proxies can wrap the same native material.
+        assert first.getUuid() == second.getUuid()
+        assert registered.getUuid() == first.getUuid()
+    finally:
+        scene.close()
+
+
 @pytest.mark.parametrize("through_scene", [False, True], ids=["constructor", "scene-class-type"])
 @pytest.mark.parametrize("use_factory", [False, True], ids=["friction-model", "friction-factory"])
 def test_contact_material_construction_applies_parameters_and_supports_updates(
