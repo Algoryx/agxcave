@@ -5,7 +5,12 @@ import numpy as np
 import pytest
 
 import agxcave.agxenvs.terrains.terrain_model as terrain_model_module
-from agxcave.agxenvs.terrains.heightfield_recipes_cfg import FlatCfg
+from agxcave.agxenvs.terrains.heightfield_recipes_cfg import (
+    CombinedHeightfieldRecipeCfg,
+    FlatCfg,
+    GaussianHillCfg,
+    HeightfieldRecipeCfg,
+)
 from agxcave.agxenvs.terrains.heightfield_source import HeightfieldGenerator
 from agxcave.agxenvs.terrains.heightfield_source_cfg import (
     HeightfieldGeneratorCfg,
@@ -57,6 +62,47 @@ def test_heightfield_generator_uses_repeatable_seed_sequence(monkeypatch):
         ("GridSize", [2, 2]),
         ("Plane", {}),
     ]
+
+
+@pytest.mark.parametrize(
+    "recipe",
+    [
+        pytest.param(GaussianHillCfg(position=(0.0, 0.0)), id="gaussian"),
+        pytest.param(
+            CombinedHeightfieldRecipeCfg(
+                children=[
+                    [
+                        (
+                            "Octaves",
+                            {
+                                "num_octaves": 3,
+                                "start": 2.0,
+                                "amplitude_start": 0.03,
+                                "random_amp": 0.0,
+                                "random_sign": False,
+                            },
+                        ),
+                        ("WeightedSum", {}),
+                    ]
+                ]
+            ),
+            id="simplex-noise",
+        ),
+    ],
+)
+def test_real_heightfield_recipes_are_finite_and_repeatable(recipe: HeightfieldRecipeCfg):
+    source = HeightfieldGenerator(HeightfieldGeneratorCfg(recipe=recipe))
+
+    first = source.generate(resolution=(33, 25), size=(8.0, 6.0), rng=np.random.default_rng(42))
+    first_heights = first.heights.copy()
+    second = source.generate(resolution=(33, 25), size=(8.0, 6.0), rng=np.random.default_rng(42))
+
+    assert first_heights.shape == (33, 25)
+    assert np.isfinite(first_heights).all()
+    assert np.ptp(first_heights) > 0.0
+    np.testing.assert_array_equal(first_heights, second.heights)
+    np.testing.assert_allclose(first.extent, [-4.0, 4.0, -3.0, 3.0])
+    np.testing.assert_array_equal(first.position_xy, [0.0, 0.0])
 
 
 def test_heightfield_source_cfg_constructs_configured_source():

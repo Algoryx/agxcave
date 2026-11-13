@@ -1,0 +1,1 @@
+  - Add per-term observation history configured with num_steps and flatten_history, using bounded deque buffers, oldest-to-newest outputs, and first-sample filling on reset. Update observation spaces, policy wrappers, and LeRobot collection for history outputs.

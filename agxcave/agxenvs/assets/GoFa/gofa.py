@@ -95,13 +95,62 @@ def make_gofa_with_gripper_cfg(
             }
         ),
         controllers={
-            "joint_1": ImplicitJointControllerCfg(stiffness=1e6, damping=8e5, velocity_limit=joint_velocity_limits[0]),
-            "joint_2": ImplicitJointControllerCfg(stiffness=1e6, damping=8e5, velocity_limit=joint_velocity_limits[1]),
-            "joint_3": ImplicitJointControllerCfg(stiffness=1e6, damping=8e5, velocity_limit=joint_velocity_limits[2]),
-            "joint_4": ImplicitJointControllerCfg(stiffness=1e6, damping=8e5, velocity_limit=joint_velocity_limits[3]),
-            "joint_5": ImplicitJointControllerCfg(stiffness=1e6, damping=8e5, velocity_limit=joint_velocity_limits[4]),
-            "joint_6": ImplicitJointControllerCfg(stiffness=1e6, damping=8e5, velocity_limit=joint_velocity_limits[5]),
-            tool_joint_name: ImplicitJointControllerCfg(stiffness=1e7, damping=5e5, velocity_limit=tool_velocity_limit),
+            "joint_1": ImplicitJointControllerCfg(
+                stiffness=1e6,
+                damping=8e5,
+                velocity_limits=(
+                    -joint_velocity_limits[0] if joint_velocity_limits[0] is not None else None,
+                    joint_velocity_limits[0],
+                ),
+            ),
+            "joint_2": ImplicitJointControllerCfg(
+                stiffness=1e6,
+                damping=8e5,
+                velocity_limits=(
+                    -joint_velocity_limits[1] if joint_velocity_limits[1] is not None else None,
+                    joint_velocity_limits[1],
+                ),
+            ),
+            "joint_3": ImplicitJointControllerCfg(
+                stiffness=1e6,
+                damping=8e5,
+                velocity_limits=(
+                    -joint_velocity_limits[2] if joint_velocity_limits[2] is not None else None,
+                    joint_velocity_limits[2],
+                ),
+            ),
+            "joint_4": ImplicitJointControllerCfg(
+                stiffness=1e6,
+                damping=8e5,
+                velocity_limits=(
+                    -joint_velocity_limits[3] if joint_velocity_limits[3] is not None else None,
+                    joint_velocity_limits[3],
+                ),
+            ),
+            "joint_5": ImplicitJointControllerCfg(
+                stiffness=1e6,
+                damping=8e5,
+                velocity_limits=(
+                    -joint_velocity_limits[4] if joint_velocity_limits[4] is not None else None,
+                    joint_velocity_limits[4],
+                ),
+            ),
+            "joint_6": ImplicitJointControllerCfg(
+                stiffness=1e6,
+                damping=8e5,
+                velocity_limits=(
+                    -joint_velocity_limits[5] if joint_velocity_limits[5] is not None else None,
+                    joint_velocity_limits[5],
+                ),
+            ),
+            tool_joint_name: ImplicitJointControllerCfg(
+                stiffness=1e7,
+                damping=5e5,
+                velocity_limits=(
+                    -tool_velocity_limit if tool_velocity_limit is not None else None,
+                    tool_velocity_limit,
+                ),
+            ),
         },
         kinematic_chains={
             "arm": KinematicChainCfg(

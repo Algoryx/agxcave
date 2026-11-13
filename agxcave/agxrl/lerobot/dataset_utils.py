@@ -59,6 +59,13 @@ def get_features_from_env(
     for group, terms in obs_mgr.active_terms.items():
         term_shapes = obs_mgr.group_obs_term_dim[group]
         concat = obs_mgr.group_obs_concatenate[group]
+        if any(steps > 1 for steps in obs_mgr.group_obs_history_length[group].values()) and (
+            not concat or len(obs_mgr.group_obs_dim[group]) != 1
+        ):
+            raise NotImplementedError(
+                f"LeRobot dataset features require flattened, concatenated observation history in group '{group}'. "
+                "Stacked history and historical image/dictionary encoding are not supported."
+            )
 
         # handle the case where one group has sever terms but all terms should be concatenated
         if concat:
@@ -73,7 +80,7 @@ def get_features_from_env(
         # Group with terms that should not be concatenated, like different cameras:
         # TODO handle rgbd, depth, and other terms that should not be concaternated?
         else:
-            unsupported = [term for term, shape in zip(terms, term_shapes) if len(shape) != 3]
+            unsupported = [term for term, shape in zip(terms, term_shapes) if len(shape) != 4]
             if unsupported:
                 raise ValueError(
                     f"LeRobot collection does not support non-image terms in non-concatenated observation "
@@ -83,10 +90,10 @@ def get_features_from_env(
             # go through the names of the terms
             for term, shp in zip(terms, term_shapes):
                 # handle the case of rgb image
-                if len(shp) == 3:
+                if len(shp) == 4:
                     features[f"observation.{group}.{term}"] = {
                         "dtype": image_type,
-                        "shape": shp,
+                        "shape": shp[1:],
                         "names": ["channel", "height", "width"],
                     }
 
@@ -133,8 +140,8 @@ def prepare_obs_for_lerobot(obs: dict, features: dict) -> dict:
         if isinstance(obs_val, dict):
             for kk, vv in obs_val.items():
                 # For images, LeRobot expects top-level keys like "rgb" or "cam_wrist".
-                # It also assumes we have HWC and not CHW
-                lerobot_obs[kk] = vv.permute(1, 2, 0).contiguous().numpy()
+                # Remove the singleton batch dimension and convert CHW to HWC.
+                lerobot_obs[kk] = vv[0].permute(1, 2, 0).contiguous().numpy()
         else:
             lerobot_key = f"observation.{obs_key}"
             feature_dict = features[lerobot_key]

@@ -18,23 +18,23 @@ if TYPE_CHECKING:
 
 
 def camera_rgb_raw(env, camera_cfg: SceneEntityCfg) -> torch.Tensor:
-    """Return channel-first (3, H, W) uint8 RGB in [0, 255]."""
+    """Return batched channel-first (1, 3, H, W) uint8 RGB in [0, 255]."""
     cam = env.scene.sensors[camera_cfg.name]
     img = cam.data
     if img.ndim != 3 or img.shape[-1] != 3:
         raise RuntimeError("requested RGB but sensor is depth-only")
-    return torch.from_numpy(img).permute(2, 0, 1).to(device=env.device, dtype=torch.uint8)
+    return torch.from_numpy(img).permute(2, 0, 1).unsqueeze(0).to(device=env.device, dtype=torch.uint8)
 
 
 def camera_rgb(env, camera_cfg: SceneEntityCfg) -> torch.Tensor:
-    """Return channel-first (3, H, W) float32 RGB in [0, 1]."""
+    """Return batched channel-first (1, 3, H, W) float32 RGB in [0, 1]."""
     return camera_rgb_raw(env, camera_cfg).to(dtype=torch.float32) / 255.0
 
 
 def camera_depth(
     env, camera_cfg: SceneEntityCfg, max_depth: float | None = None, invalid_value: float | None = None
 ) -> torch.Tensor:
-    """Return (1, H, W) float32 depth; replace nonfinite values before optional normalization.
+    """Return (1, 1, H, W) float32 depth; replace nonfinite values before optional normalization.
 
     With max_depth, finite depths are clipped to [0, max_depth] and divided by max_depth.
     Without invalid_value, nonfinite values remain nonfinite (including during normalization).
@@ -47,7 +47,7 @@ def camera_depth(
     depth = cam.data
     if depth.ndim != 2:
         raise RuntimeError("requested depth but sensor is RGB-only")
-    result = torch.from_numpy(depth).unsqueeze(0).to(device=env.device, dtype=torch.float32)
+    result = torch.from_numpy(depth).unsqueeze(0).unsqueeze(0).to(device=env.device, dtype=torch.float32)
     if invalid_value is not None:
         result = torch.where(torch.isfinite(result), result, invalid_value)
     if max_depth is not None:

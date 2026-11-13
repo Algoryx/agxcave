@@ -1,20 +1,22 @@
 from __future__ import annotations
 
+import math
+from collections import deque
 from dataclasses import replace
 from typing import TYPE_CHECKING
-from collections import deque
 
 from agxcave.agxenvs.control.controllers.controller_base_cfg import JointControllerBaseCfg
 from agxcave.agxenvs.control.joint import Joint
-from .controller_base import JointControllerBase
+
 from ..joint import JointState
+from .controller_base import JointControllerBase
 
 if TYPE_CHECKING:
     from .controller_base import CommandMode
     from .controller_pd_cfg import (
+        DelayedImplicitJointControllerCfg,
         IdealPDJointControllerCfg,
         ImplicitJointControllerCfg,
-        DelayedImplicitJointControllerCfg,
     )
 
 
@@ -68,7 +70,7 @@ class ImplicitJointController(JointControllerBase):
             self.joint.actuator_locked_at_zero_speed = True
 
         if (
-            cfg.velocity_limit is not None
+            any(bound is not None for bound in cfg.velocity_limits)
             and cfg.velocity_limit_stiffness is not None
             and not self.joint.has_motor_actuator
         ):
@@ -88,11 +90,19 @@ class ImplicitJointController(JointControllerBase):
             self._enforce_velocity_limit()
             return self.joint.affine.inv_map_position(target.position)
         if target.velocity is not None:
-            self._clip_to_velocity_limit()
-            return self.joint.affine.inv_map_velocity(target.velocity) * self.joint.control_sign
+            deadband_min, deadband_max = self.cfg.velocity_deadband
+            velocity = 0.0 if deadband_min <= target.velocity <= deadband_max else target.velocity
+            min_velocity, max_velocity = self.cfg.velocity_limits
+            if min_velocity is not None:
+                velocity = max(min_velocity, velocity)
+            if max_velocity is not None:
+                velocity = min(max_velocity, velocity)
+            return self.joint.affine.inv_map_velocity(velocity) * self.joint.control_sign
         if target.effort is not None:
             self._enforce_velocity_limit()
-            return target.effort * self.joint.control_sign
+            deadband_min, deadband_max = self.cfg.effort_deadband
+            effort = 0.0 if deadband_min <= target.effort <= deadband_max else target.effort
+            return effort * self.joint.control_sign
 
         raise ValueError("JointState has no position, velocity, or effort")
 
@@ -101,31 +111,29 @@ class ImplicitJointController(JointControllerBase):
         return self.target
 
     def _enforce_velocity_limit(self) -> None:
-        if self.cfg.velocity_limit is None:
+        min_velocity, max_velocity = self.cfg.velocity_limits
+        if min_velocity is None and max_velocity is None:
             return
 
         motor = self.joint.constraints.main_motor
-
-        if abs(self.joint.velocity) < self.cfg.velocity_limit:
+        velocity = self.joint.velocity
+        if min_velocity is not None and velocity <= min_velocity:
+            velocity_limit = min_velocity
+            corrective_direction = 1.0
+        elif max_velocity is not None and velocity >= max_velocity:
+            velocity_limit = max_velocity
+            corrective_direction = -1.0
+        else:
             motor.setEnable(False)
             return
 
-        sign = 1.0 if self.joint.velocity >= 0.0 else -1.0
-        target_speed = self.joint.affine.inv_map_velocity(sign * self.cfg.velocity_limit) / self.joint.control_sign
-        force_range = (-float("inf"), 0.0) if target_speed > 0.0 else (0.0, float("inf"))
+        target_velocity = self.joint.affine.inv_map_velocity(velocity_limit) * self.joint.control_sign
+        native_corrective_direction = corrective_direction * self.joint.affine.sign * self.joint.control_sign
+        force_range = (0.0, math.inf) if native_corrective_direction > 0.0 else (-math.inf, 0.0)
 
-        motor.setSpeed(target_speed)
+        motor.setSpeed(target_velocity)
         motor.setForceRange(*force_range)
         motor.setEnable(True)
-
-    def _clip_to_velocity_limit(self) -> None:
-        target = self._effective_target
-        limit = self.cfg.velocity_limit
-
-        if limit is None or target.velocity is None:
-            return
-
-        target.velocity = max(-limit, min(target.velocity, limit))
 
 
 class DelayedImplicitJointController(ImplicitJointController):

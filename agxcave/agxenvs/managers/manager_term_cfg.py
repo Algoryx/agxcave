@@ -124,6 +124,16 @@ class ObservationTermCfg(ManagerTermBaseCfg):
     clip: tuple[float, float] | None = None
     # history_length: int = 0
     # flatten_history_dim: bool = False
+    num_steps: int = 1
+    """Number of samples, including the current observation. Must be at least 1.
+
+    A value of 1 uses only the current observation, with no history stacking.
+    """
+    flatten_history: bool = True
+    """Flatten oldest-to-newest history to (1, num_steps * feature_count).
+
+    With num_steps=1, preserve the original observation shape regardless of this setting.
+    """
 
     def validate(self) -> None:
         if self.clip is not None and (
@@ -140,8 +150,6 @@ class ObservationGroupCfg(ConfigBase):
 
     concatenate_terms: bool = True
     enable_corruption: bool = False
-    # history_length: Optional[int] = None
-    # flatten_history_dim: bool = False
 
 
 # -----------------------------------------------------------------------------#

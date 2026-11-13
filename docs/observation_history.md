@@ -1,0 +1,94 @@
+# Observation history
+
+Controllers can receive recent observations by configuring individual terms:
+
+```python
+from agxcave.agxenvs.managers import ObservationGroupCfg, ObservationTermCfg
+from agxcave.agxenvs.managers.scene_entity_cfg import SceneEntityCfg
+from agxcave.agxenvs.mdp.observations import robot_joint_positions
+from agxcave.agxenvs.utils.configclass import configclass
+
+@configclass
+class PolicyObservations(ObservationGroupCfg):
+    position: ObservationTermCfg = ObservationTermCfg(
+        func=robot_joint_positions,
+        params={"asset_cfg": SceneEntityCfg(name="robot")},
+        num_steps=6,
+        flatten_history=True,
+    )
+```
+
+`num_steps` is a sample count including the current observation. Its default of
+`1` preserves the term's original shape. Settings apply per term; there is no
+group history override. The group still controls `concatenate_terms` and
+`enable_corruption` as usual.
+
+For action-driven environment steps, observations are sampled once after the
+decimated physics steps and sensor updates. With a 0.02 s control interval, six
+samples span 0.1 s from oldest to current after startup. Changing the timestep
+does not automatically change `num_steps`.
+
+## Output layout
+
+Samples are ordered oldest to newest. For a term returning `(1, D)`:
+
+| Configuration | Output shape |
+| --- | --- |
+| `num_steps=1` | `(1, D)`, regardless of `flatten_history` |
+| `num_steps=H`, `flatten_history=True` | `(1, H * D)` |
+| `num_steps=H`, `flatten_history=False` | `(1, H, D)` |
+
+For example, two samples `[1, 2]` and `[3, 4]` become `[1, 2, 3, 4]` when
+flattened. Higher-dimensional features retain their axes when stacked:
+`(1, *features)` becomes `(1, H, *features)`.
+
+Concatenation remains along the last dimension, with each term's history kept
+together. All other dimensions must match; incompatible layouts are rejected
+when preparing the manager. Use `concatenate_terms=False` for separate terms or
+different history lengths with stacked outputs. Gymnasium spaces reflect the
+resulting shapes. Both concatenated and dictionary term spaces omit the leading
+singleton batch axis and describe one sample.
+
+Built-in camera observations also include a batch dimension: RGB returns
+`(1, 3, H, W)` and depth returns `(1, 1, H, W)`. With `T` history steps, stacked
+camera history is `(1, T, C, H, W)` and flattened history is
+`(1, T * C * H * W)`.
+
+## Initialization, reset, and sampling
+
+Every term has a bounded `ObservationHistory` backed by `collections.deque`,
+including terms with `num_steps=1`. Samples are detached copies of observations
+after normal processing, including noise when enabled.
+
+Initialization fills the buffer by repeating the first processed observation.
+Episode reset resets stateful terms, clears old-episode samples, and fills the
+buffer with the new first observation. Startup repetitions are padding. The
+environment returns this initialized result without appending the sample again.
+
+`ObservationManager.compute()` evaluates terms and appends one sample each time
+it is called. There is no timestamp tracking or duplicate-call suppression.
+Use `observation_manager.observations` to read the latest result without advancing
+history. HUD logging also reads cached current observations.
+
+The existing `env.step(None)` idle path advances one physics step and returns
+cached observations. LeRobot collection computes observations once after this
+idle path; it reuses the environment's observations when an action or teleoperation
+already triggered normal computation. Its separate SB3 policy manager resets at
+episode start, uses that initial sample for the first action, and computes once
+for each subsequent action request.
+
+Custom callers must follow the same lifecycle: reset after scene/sensor reset,
+compute once for each desired observation update, and use cached reads otherwise.
+There are no runtime checks for changing tensor shape, dtype, or device; terms
+must keep their configured output contract.
+
+## Controller support
+
+SB3 and SafeRL tensor wrappers flatten stacked policy outputs to their declared
+policy spaces. LeRobot dataset conversion supports flattened, concatenated
+history; stacked history and historical image/dictionary encoding are rejected.
+Single-step image observations retain their existing behavior.
+
+History settings are saved with the normal environment configuration. Policies
+must be trained and played with matching observation settings; enabling history
+changes the input expected by an existing checkpoint.
