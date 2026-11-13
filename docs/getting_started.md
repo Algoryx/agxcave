@@ -439,6 +439,12 @@ python scripts/reinforcement_learning/sb3/play.py \
   --video
 ```
 
+This script restores `env.yaml` when available, applies the task's `play_mode()`
+settings, then reapplies explicit Hydra overrides before constructing the
+environment. Append overrides as positional arguments, such as
+`env.scene.terrain.num_elements_x=101`; Hydra's `+env...` and `++env...` forms
+retain their precedence too. See [task-owned playback settings](playback_settings.md).
+
 
 **Evaluation Parameters**
 

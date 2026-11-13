@@ -14,6 +14,7 @@ from typing import Any, Concatenate, cast, overload
 try:
     import hydra
     from hydra.core.config_store import ConfigStore
+    from hydra.core.override_parser.overrides_parser import OverridesParser
     from omegaconf import DictConfig, OmegaConf
 except ImportError:
     raise ImportError("Hydra is not installed. Please install it by running 'pip install hydra-core'.")
@@ -106,6 +107,14 @@ def _rehydrate_enum_values(value: Any, reference: Any) -> Any:
             for index, item in enumerate(value)
         )
     return value
+
+
+def hydra_overrides_to_config(overrides: list[str]) -> DictConfig:
+    """Parse Hydra value syntax without resolving references before merging."""
+    cfg = OmegaConf.create({})
+    for override in OverridesParser.create().parse_overrides(overrides):
+        OmegaConf.update(cfg, override.key_or_group, override.value(), merge=True)
+    return cfg
 
 
 def _store_task_config(task_name: str, cfg_dict: dict):

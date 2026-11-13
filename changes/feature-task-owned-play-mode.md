@@ -1,1 +1,2 @@
   - Add task-owned playback settings through ManagerBasedEnvCfg.play_mode(), applied by SB3, LeRobot and SafeRL policy playback and SB3 evaluation videos. Preserve saved configuration and explicit playback override precedence. H1 playback uses a fixed 0.54872-second gait period and forward commands from -1 to 2 m/s; other tasks retain their existing settings until their owners define profiles.
+    The standalone SB3 play script also applies the profile after restoring env.yaml; Hydra add and force-add overrides retain precedence over task playback defaults.

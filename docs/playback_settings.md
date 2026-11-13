@@ -111,9 +111,18 @@ profile retain their saved values. Without `env.yaml`, playback uses the loaded
 registered configuration as its baseline. Agent loading and normalization retain
 their existing behavior.
 
+The standalone `scripts/reinforcement_learning/sb3/play.py` script uses the same
+environment order: Hydra task config, saved `env.yaml` when present, task profile,
+explicit Hydra overrides, then visible rendering requirements. It preserves its
+existing run/checkpoint selection, agent configuration and normalization-file
+detection. Supply Hydra overrides as positional arguments to this script rather
+than using the main CLI's `--hydra-override` option.
+
 The separate SafeRL playback script applies the task method after Hydra config
 loading, reapplies explicit environment Hydra overrides, then applies playback
 CLI options. It does not acquire SB3's saved-environment loading behavior.
+Reapplication preserves Hydra's ordinary, add (`+env...`) and force-add
+(`++env...`) override forms in both standalone scripts and SB3's main CLI.
 
 LeRobot playback currently loads registered environment configuration, without
 SB3-style `env.yaml` restoration. Its shared environment helper applies the task
@@ -127,6 +136,7 @@ to true. The helper and robot config default to false for other workflows.
 | Workflow | Applies the task profile |
 | --- | --- |
 | SB3 PPO/SAC policy playback | Yes |
+| Standalone SB3 PPO playback script | Yes |
 | LeRobot synchronous policy playback | Yes |
 | LeRobot asynchronous policy playback | Yes |
 | SafeRL policy playback script | Yes |

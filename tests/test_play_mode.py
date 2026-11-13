@@ -1,7 +1,6 @@
 """Task profiles at real configuration-loading and playback construction boundaries."""
 
 import argparse
-import inspect
 import runpy
 import subprocess
 import sys
@@ -15,7 +14,6 @@ import numpy as np
 import pytest
 import yaml
 from gymnasium.envs.registration import EnvSpec
-from hydra.core.hydra_config import HydraConfig
 from hydra.core.config_store import ConfigStore
 from stable_baselines3.common.base_class import BaseAlgorithm
 
@@ -59,6 +57,7 @@ class PlaybackEnvCfg(ManagerBasedEnvCfg):
     observed_marker: str = ""
     profile_calls: int = 0
     seed: int = 0
+    profile_settings: dict[str, int] = {"difficulty": 0}
 
     def __post_init__(self):
         self.sim.dt = 0.02
@@ -68,6 +67,7 @@ class PlaybackEnvCfg(ManagerBasedEnvCfg):
         self.observed_marker = self.marker
         self.marker = "playback"
         self.seed = 99
+        self.profile_settings["difficulty"] = 99
         self.scene.terrain.num_elements_x = 51
         self.scene.terrain.num_elements_y = 51
         self.sim.headless = False
@@ -324,7 +324,16 @@ def test_video_evaluation_uses_independent_run_config(registered_task, tmp_path,
     assert cfg.scene.terrain.element_size == 0.4
 
 
-def test_saferl_applies_profile_before_hydra_and_cli_overrides(registered_task, tmp_path, monkeypatch):
+@pytest.mark.parametrize(
+    "env_overrides",
+    [
+        ["env.seed=11", "env.profile_settings.difficulty=11"],
+        ["env.seed=11", "+env.profile_settings={difficulty:11}"],
+        ["++env.seed=11", "++env.profile_settings.difficulty=11"],
+    ],
+    ids=["replace", "add", "force-add"],
+)
+def test_saferl_applies_profile_before_hydra_and_cli_overrides(registered_task, tmp_path, monkeypatch, env_overrides):
     pytest.importorskip("safe_rl")
     from agxcave.agxrl.saferl import vecenv_wrapper
 
@@ -332,19 +341,24 @@ def test_saferl_applies_profile_before_hydra_and_cli_overrides(registered_task, 
     model.touch()
     script = Path(__file__).resolve().parents[1] / "scripts/reinforcement_learning/saferl/play.py"
     monkeypatch.setattr(
-        sys, "argv", [str(script), "--task", registered_task, "--load-run", str(tmp_path), "--headless"]
+        sys,
+        "argv",
+        [
+            str(script),
+            "--task",
+            registered_task,
+            "--load-run",
+            str(tmp_path),
+            "--headless",
+            "env.marker=user",
+            "env.scene.terrain.num_elements_x=101",
+            *env_overrides,
+            f"hydra.run.dir={tmp_path / 'hydra'}",
+            "hydra.output_subdir=null",
+            "hydra.job.chdir=false",
+        ],
     )
-    monkeypatch.setattr(
-        HydraConfig,
-        "get",
-        staticmethod(
-            lambda: SimpleNamespace(
-                overrides=SimpleNamespace(
-                    task=["env.marker=user", "env.seed=11", "env.scene.terrain.num_elements_x=101"]
-                )
-            )
-        ),
-    )
+    monkeypatch.setenv("HYDRA_FULL_ERROR", "1")
     captured = []
 
     def make_env(env_fns, *, cfg, **kwargs):
@@ -353,15 +367,83 @@ def test_saferl_applies_profile_before_hydra_and_cli_overrides(registered_task, 
 
     monkeypatch.setattr(vecenv_wrapper, "SubprocSafeRlWrapper", make_env)
     namespace = runpy.run_path(str(script))
-    cfg = parse_env_cfg(registered_task)
-    with pytest.raises(EnvironmentReached):
-        inspect.unwrap(namespace["main"])(cfg, {})
+    try:
+        with pytest.raises(EnvironmentReached):
+            namespace["main"]()
+    finally:
+        ConfigStore.instance().repo.pop(f"{registered_task}.yaml", None)
 
-    assert captured == [cfg]
+    assert len(captured) == 1
+    cfg = captured[0]
     assert isinstance(cfg, PlaybackEnvCfg)
     assert cfg.profile_calls == 1
     assert cfg.marker == "user"
     assert cfg.seed == 11
+    assert cfg.profile_settings["difficulty"] == 11
     assert cfg.sim.headless is True
     assert cfg.scene.terrain.num_elements_x == 101
     assert cfg.scene.terrain.num_elements_y == 51
+
+
+@pytest.mark.parametrize("saved_config", [False, True])
+def test_standalone_sb3_applies_h1_profile_after_saved_config_before_hydra_overrides(
+    tmp_path, monkeypatch, saved_config
+):
+    from agxcave.agxtasks.locomotion.config.unitree_h1.locomotion_cfg import LocomotionEnvCfg
+
+    task = "agxcave/UnitreeH1-Locomotion-v0"
+    (tmp_path / "final_model.zip").touch()
+    if saved_config:
+        (tmp_path / "env.yaml").write_text(
+            yaml.safe_dump(
+                {
+                    "sim": {"dt": 0.003, "headless": True, "render_interval": 0},
+                    "commands": {"base_velocity": {"curriculum": True, "ranges": {"lin_vel_x": [-0.1, 0.1]}}},
+                    "curriculums": {"vel_prog": {"params": {"initial_cycle_time": 0.63}}},
+                }
+            ),
+            encoding="utf-8",
+        )
+    script = Path(__file__).resolve().parents[1] / "scripts/reinforcement_learning/sb3/play.py"
+    overrides = ["++env.curriculums.vel_prog.params.initial_cycle_time=0.6"] if saved_config else []
+    monkeypatch.setattr(
+        sys,
+        "argv",
+        [
+            str(script),
+            "--task",
+            task,
+            "--load-run",
+            str(tmp_path),
+            *overrides,
+            "env.scene.terrain.num_elements_x=101",
+            f"hydra.run.dir={tmp_path / 'hydra'}",
+            "hydra.output_subdir=null",
+            "hydra.job.chdir=false",
+        ],
+    )
+    monkeypatch.setenv("HYDRA_FULL_ERROR", "1")
+    captured = []
+
+    def make_env(task, *, cfg, **kwargs):
+        captured.append(cfg)
+        raise EnvironmentReached
+
+    monkeypatch.setattr(gym, "make", make_env)
+    namespace = runpy.run_path(str(script))
+    try:
+        with pytest.raises(EnvironmentReached):
+            namespace["main"]()
+    finally:
+        ConfigStore.instance().repo.get("agxcave", {}).pop("UnitreeH1-Locomotion-v0.yaml", None)
+
+    assert len(captured) == 1
+    cfg = captured[0]
+    assert isinstance(cfg, LocomotionEnvCfg)
+    assert cfg.commands.base_velocity.curriculum is False
+    assert cfg.commands.base_velocity.ranges.lin_vel_x == (-1.0, 2.0)
+    assert cfg.curriculums.vel_prog.params["initial_cycle_time"] == (0.6 if saved_config else 0.54872)
+    assert cfg.scene.terrain.num_elements_x == 101
+    assert cfg.sim.dt == (0.003 if saved_config else 0.002)
+    assert cfg.sim.headless is False
+    assert cfg.sim.render_interval >= 1

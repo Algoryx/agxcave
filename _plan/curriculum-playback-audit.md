@@ -5,14 +5,62 @@
 Provide a shared task-owned playback configuration contract, integrate policy
 playback callers, and add task profiles as their owners choose evaluation values.
 
-Status: shared infrastructure committed as `26d52f93`; H1 profile authorized on
-2026-11-13 and implemented as the next change. Working on
+Status: shared infrastructure committed as `26d52f93`; H1 profile and full-config
+clarification committed as `9471d178`. Addressing the two independent review
+findings on 2026-11-13. Working on
 `feature/task-owned-play-mode`, based on fetched main
 `10d9e449`, in the existing curriculum worktree. The two planning documents were
 carried across without data loss. After confirming that they were its only unique
 changes, the prior audit branch was deleted locally and remotely at user request.
 The November 13 scope below supersedes the earlier proposed task migration.
 External task-provider packages are outside this audit.
+
+## Review follow-up on 9471d178 (2026-11-13)
+
+### Findings and decisions
+
+- SafeRL filtered explicit overrides by the literal `env.` prefix, silently
+  dropping Hydra add/force-add forms before reapplying playback precedence.
+  Strip already-consumed `+` operators before namespace filtering. Apply the same
+  normalization in SB3's shared playback-override helper for consistent behavior.
+  The actual-Hydra add-container regression also exposed compact dictionary
+  syntax being misread by OmegaConf.from_dotlist. A small shared helper now uses
+  Hydra's OverridesParser and builds a DictConfig; callers retain their existing
+  merge/resolution order. An existing SB3 helper test also covers a relative
+  agent interpolation resolved after merging with the agent's baseline fields.
+- The documented standalone SB3 play script was missed in the caller audit. It
+  discarded its Hydra-configured environment and parsed fresh training settings.
+  Retain this supported entry point and reuse the CLI's saved-environment loader
+  and override helper. Order: Hydra config -> saved env.yaml -> play_mode ->
+  explicit overrides -> visible rendering -> construction. Preserve its run and
+  checkpoint selection, agent config and normalization detection.
+- Enforce visible rendering after saved headless configs, including a nonzero
+  render interval. Do not change training/resume or policy artifact formats.
+- Update the script documentation and scope table. No entry point is retired.
+
+### Implementation and verification
+
+- Upgraded the SafeRL boundary test to execute actual Hydra composition, covering
+  ordinary, add-container and force-add seed/parameter overrides. Intercept the
+  wrapper constructor before policy loading or simulation. Reuse this test rather
+  than retaining its previous mocked HydraConfig.get implementation.
+- Added two actual-Hydra standalone SB3 cases using the real registered H1 config,
+  with and without a saved snapshot, a force-add period override, terrain override,
+  frozen curriculum and saved headless/zero-render configuration.
+- On the unchanged production code: ordinary SafeRL overrides passed; both
+  prefixed cases and both standalone SB3 cases failed at the expected assertions.
+  The first regression attempt also exposed an invalid normal override into an
+  empty structured test dictionary; corrected the test fixture before the final
+  1-pass/4-fail reproduction. No production workaround was added for this fixture.
+- Final batch: 158 passed, one expected H1 base-no-op skip in 23.88 s across
+  `test_play_mode.py`, `test_play_cli.py`, `test_hydra_utils.py` and
+  `test_locomotion_gait_curriculum.py`. This adds four executions: two SafeRL
+  prefix variants and two standalone SB3 snapshot/fallback cases. No tests were
+  removed; the existing SafeRL test now uses real Hydra rather than a stub.
+- Scoped Ruff check/format pass for all six changed Python files;
+  `git diff --check` passes. Sourced project-wide Pyright analyzed 444 files and
+  reported the same three existing diagnostics, matched by path/rule/message.
+  No full task simulation, training, inference or visible playback was run.
 
 ## H1 follow-up and current task inventory (2026-11-13)
 
@@ -229,6 +277,10 @@ passed 54 with one expected skip of H1 in the base-no-op compatibility test;
 H1 has its own assertions. Scoped Ruff/format and whitespace checks pass.
 Project-wide Pyright matches the same three existing diagnostics, with no new
 errors. All 11 gait cases also passed after the final type annotation adjustment.
+The subsequent independent-review fixes passed a 158-case focused batch with
+one expected skip, including actual Hydra prefix parsing and standalone SB3
+saved-config/hook/override ordering. Lint, format, whitespace and same-baseline
+project type checks pass.
 No AGX rollout/training/video run was performed. Checkpoint-state restoration is
 outside this MR; profiles select evaluation conditions, not inferred model state.
 

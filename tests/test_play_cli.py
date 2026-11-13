@@ -832,13 +832,13 @@ def test_play_hydra_overrides_take_precedence_over_saved_environment_config(tmp_
     _load_play_env_cfg(str(model_path), env_cfg, "agxcave/Task-v0")
     _, agent_cfg = _apply_play_hydra_overrides(
         env_cfg,
-        {"normalize_obs": True},
-        ["env.sim.headless=false", "agent.normalize_obs=false"],
+        {"normalize_obs": True, "clip_obs": 10.0},
+        ["env.sim.headless=false", "agent.normalize_obs=false", "agent.clip_reward=${.clip_obs}"],
     )
 
     assert env_cfg.marker == "saved"
     assert not env_cfg.sim.headless
-    assert agent_cfg == {"normalize_obs": False}
+    assert agent_cfg == {"normalize_obs": False, "clip_obs": 10.0, "clip_reward": 10.0}
 
 
 def test_play_rejects_hydra_overrides_outside_supported_namespaces():

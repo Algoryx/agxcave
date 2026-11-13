@@ -19,7 +19,7 @@ from agxcave.agxenvs.sim.simulation_context import ExitException
 from agxcave.agxenvs.ui.command_control_cfg import JoystickCommandControlCfg, KeyboardCommandControlCfg
 from agxcave.agxenvs.ui.viewer import Viewer
 from agxcave.agxenvs.utils.dict import replace_strings_with_slices
-from agxcave.agxenvs.utils.hydra_utils import _rehydrate_enum_values, hydra_task_config
+from agxcave.agxenvs.utils.hydra_utils import _rehydrate_enum_values, hydra_overrides_to_config, hydra_task_config
 from agxcave.agxenvs.utils.parse_cfg import load_cfg_from_registry
 from agxcave.agxrl.sb3 import expected_vec_normalize_path, normalize_obs_enabled
 from agxcave.agxrl.sb3.wrappers import (
@@ -120,6 +120,8 @@ def _apply_play_hydra_overrides(env_cfg, agent_cfg: dict, hydra_overrides: list[
     unsupported_overrides = []
 
     for override in hydra_overrides:
+        # Hydra has already handled add/force-add; reapply the resulting value.
+        override = override.lstrip("+")
         if override.startswith("env."):
             env_overrides.append(override.removeprefix("env."))
         elif override.startswith("agent."):
@@ -132,13 +134,12 @@ def _apply_play_hydra_overrides(env_cfg, agent_cfg: dict, hydra_overrides: list[
         raise ValueError(f"Playback Hydra overrides must target 'env.', 'agent.', or 'hydra.'; received: {overrides}")
 
     if env_overrides:
-        env_override_cfg = OmegaConf.from_dotlist(env_overrides)
-        # from_dotlist returns a DictConfig, so to_container returns a dict
+        env_override_cfg = hydra_overrides_to_config(env_overrides)
         env_override_dict = cast(dict, OmegaConf.to_container(env_override_cfg, resolve=True))
         env_cfg.from_dict(replace_strings_with_slices(env_override_dict))
 
     if agent_overrides:
-        agent_override_cfg = OmegaConf.from_dotlist(agent_overrides)
+        agent_override_cfg = hydra_overrides_to_config(agent_overrides)
         # merging DictConfigs returns a DictConfig, so to_container returns a dict
         agent_cfg = cast(
             dict,
