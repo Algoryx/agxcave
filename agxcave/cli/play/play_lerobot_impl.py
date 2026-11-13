@@ -115,6 +115,7 @@ class _CheckpointPlaybackEnvironment:
             headless=self.headless,
             render_interval=self.render_interval,
             agx_args=self.agx_args,
+            play_mode=True,
         )
         try:
             available_features = get_features_from_env(self._env)

@@ -118,6 +118,7 @@ def test_joystick_camera_configuration_is_checked_before_environment_creation(
     env_cfg = SimpleNamespace(
         sim=SimulationCfg(headless=False),
         scene=SimpleNamespace(viewer=viewer_cfg, scene_decorator=SimpleNamespace(font_size=0.0)),
+        play_mode=lambda: None,
     )
     args_cli = SimpleNamespace(
         task="agxcave/Task-v0",
@@ -189,6 +190,7 @@ def test_joystick_play_reports_only_completed_episodes_after_early_exit(monkeypa
     env_cfg = SimpleNamespace(
         sim=SimulationCfg(headless=False),
         scene=SimpleNamespace(scene_decorator=SimpleNamespace(font_size=0.0)),
+        play_mode=lambda: None,
     )
     args_cli = SimpleNamespace(
         task="agxcave/Task-v0",
@@ -510,6 +512,7 @@ def test_checkpoint_playback_environment_uses_task_feature_schema(monkeypatch):
                 "headless": True,
                 "render_interval": 5,
                 "agx_args": [],
+                "play_mode": True,
             },
         )
     ]
@@ -680,6 +683,9 @@ class _RestorableEnvCfg:
         self.marker = marker
         self.sim = SimulationCfg(headless=headless)
         self.scene = SimpleNamespace(scene_decorator=SimpleNamespace(font_size=0.02))
+
+    def play_mode(self):
+        pass
 
     def from_dict(self, data):
         if "marker" in data:
@@ -899,7 +905,7 @@ def test_play_loads_vec_normalize_only_when_configured(monkeypatch, tmp_path, no
             lambda _path: pytest.fail("VecNormalize must not load when normalize_obs is false."),
         )
 
-    env_cfg = SimpleNamespace(sim=SimulationCfg(headless=True))
+    env_cfg = SimpleNamespace(sim=SimulationCfg(headless=True), play_mode=lambda: None)
     args_cli = SimpleNamespace(
         task="agxcave/Task-v0",
         command_device=None,

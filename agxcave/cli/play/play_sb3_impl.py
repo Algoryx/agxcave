@@ -273,6 +273,7 @@ def _print_play_results(
 def _run_play(env_cfg, agent_cfg, args_cli):
     checkpoint_path = _resolve_model_path(args_cli.model_path)
     env_cfg = _load_play_env_cfg(checkpoint_path, env_cfg, args_cli.task)
+    env_cfg.play_mode()
     agent_cfg = _load_play_agent_cfg(checkpoint_path, agent_cfg, args_cli.task)
     env_cfg, agent_cfg = _apply_play_hydra_overrides(env_cfg, agent_cfg, args_cli.hydra_overrides)
 

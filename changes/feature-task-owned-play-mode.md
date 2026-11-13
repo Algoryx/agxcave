@@ -1,0 +1,1 @@
+  - Add task-owned playback settings through ManagerBasedEnvCfg.play_mode(), applied by SB3, LeRobot and SafeRL policy playback and SB3 evaluation videos. Preserve saved configuration and explicit playback override precedence; existing task defaults remain unchanged until task owners define profiles.

@@ -30,6 +30,20 @@ class ManagerBasedEnvCfg(ConfigBase):
     teleoperation: object | None = None
     seed: int | None = None
 
+    def play_mode(self) -> None:
+        """Apply task-owned playback settings to this configuration in place.
+
+        Playback callers invoke this after loading the environment configuration
+        and before explicit playback overrides and environment construction.
+        Override this method in a task config to select curriculum and domain
+        randomization settings. Call ``super().play_mode()`` in overrides.
+
+        The default is a no-op: it neither freezes curricula nor changes noise,
+        resets, or command sampling. A profile does not restore checkpoint state.
+        Training, dataset collection, and ordinary environment construction do
+        not invoke this hook.
+        """
+
     def validate(self):
         assert self.scene is not None, "scene cfg required"
         assert self.observations is not None, "observations cfg required"

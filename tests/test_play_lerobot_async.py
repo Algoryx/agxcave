@@ -116,6 +116,7 @@ def test_async_playback_loads_checkpoint_without_dataset_or_hydra(tmp_path, monk
     cfg = factory.call_args.args[0]
     assert cfg.policy_type == "groot"
     assert cfg.robot.dataset_id is None
+    assert cfg.robot.play_mode is True
     assert cfg.robot.input_features == ["observation.state"]
     assert cfg.robot.output_features == ["action"]
     assert cfg.robot.policy_features["action"].shape == (1,)
@@ -184,7 +185,8 @@ def test_async_client_honors_episode_limit(monkeypatch, episode_index, resets, s
 
 
 @pytest.mark.parametrize("compatible", [True, False])
-def test_checkpoint_robot_connect_forwards_rendering_and_closes_on_feature_error(monkeypatch, compatible):
+@pytest.mark.parametrize("play_mode", [False, True])
+def test_checkpoint_robot_connect_forwards_rendering_and_closes_on_feature_error(monkeypatch, compatible, play_mode):
     from agxcave.agxrl.lerobot import agxcave_robot
 
     robot = AgxCaveRobot(
@@ -194,6 +196,7 @@ def test_checkpoint_robot_connect_forwards_rendering_and_closes_on_feature_error
             max_steps=20,
             headless=True,
             render_interval=2,
+            play_mode=play_mode,
             agx_args=["--rcs"],
             capture_eval_video=True,
             captured_eval_video_path="test.mp4",
@@ -234,6 +237,7 @@ def test_checkpoint_robot_connect_forwards_rendering_and_closes_on_feature_error
             agx_args=["--rcs"],
             headless=True,
             render_interval=2,
+            play_mode=play_mode,
         )
         env.reset.assert_called_once_with(seed=7)
         capture = env.unwrapped.app.getVideoServerCapture.return_value

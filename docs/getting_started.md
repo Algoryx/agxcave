@@ -280,6 +280,12 @@ This keeps saved observation, action, scene, and physics settings
 intact even if task defaults later change. For legacy runs without either file, play reports the fallback and uses the
 registered task configuration instead.
 
+Task configurations can define playback-specific settings through `play_mode()`.
+Playback applies this profile after restoring `env.yaml` and before explicit Hydra
+overrides. The base profile is a no-op; task owners choose their curriculum and
+randomization behavior. See [Task-owned playback settings](playback_settings.md)
+for the contract, caller scope, and checkpoint-state limitations.
+
 Asset paths bundled with AGXCave are stored in `env.yaml` as portable `agxcave://` paths and resolve against the
 installed package when playing. Paths to external user assets remain absolute.
 
