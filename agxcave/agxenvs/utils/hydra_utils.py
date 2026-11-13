@@ -28,7 +28,6 @@ from agxcave.agxenvs.utils.dict import replace_slices_with_strings, replace_stri
 from agxcave.agxenvs.utils.parse_cfg import _resolve_entry_point
 
 
-# Your existing helper functions (convert_numpy_types_minimal, etc.) are fine and remain unchanged.
 @overload
 def convert_numpy_types_minimal[K](data: dict[K, Any]) -> dict[K, Any]: ...
 

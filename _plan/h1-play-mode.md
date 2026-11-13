@@ -59,6 +59,10 @@ Verification results:
   An initial check lacked the sourced SDK and was discarded; the sourced check
   identified a parameter-union annotation, corrected using the repository's
   existing `cast` convention. No type ignores or unrelated fixes were added.
+- After the caller-review fixes, the focused playback/Hydra/H1 batch passed
+  158 cases with one expected skip. Nikia subsequently reported completing the
+  suggested visible H1 playback smoke runs through the main CLI and standalone
+  SB3 script. Their terminal output was not captured in this chat.
 
 ## Decisions
 

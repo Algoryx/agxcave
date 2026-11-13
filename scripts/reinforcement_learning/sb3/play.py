@@ -117,7 +117,6 @@ def main(env_cfg, agent_cfg):
     wrapped_env = KeyBoardListenerWrapper(EpisodeStatsWrapper(base_env))
     real_time = realtime_from_args(args_cli)
     wrapped_env = optional_realtime_wrapper(wrapped_env, real_time=bool(real_time), real_time_factor=real_time or 1.0)
-    # wrapped_env = EpisodeStatsWrapper(base_env)
     env = DummyVecEnv([lambda: wrapped_env])
 
     if use_normalize:

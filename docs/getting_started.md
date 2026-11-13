@@ -276,14 +276,16 @@ policy's configuration. During play, the CLI restores both model-directory files
 playback-only settings such as opening a viewer unless `--headless` is supplied. Visible playback and video enable
 frame rendering when the saved render interval is zero. Positive configured intervals are preserved unless
 `--render-interval` overrides them. Command-device control preserves the resolved task configuration.
-This keeps saved observation, action, scene, and physics settings
-intact even if task defaults later change. For legacy runs without either file, play reports the fallback and uses the
-registered task configuration instead.
+Saved observation, action, scene, and physics settings remain the baseline even
+if task defaults later change; a task's playback profile and explicit overrides
+can adjust selected fields. For legacy runs without either file, play reports the
+fallback and uses the registered task configuration instead.
 
 Task configurations can define playback-specific settings through `play_mode()`.
 Playback applies this profile after restoring `env.yaml` and before explicit Hydra
-overrides. The base profile is a no-op; task owners choose their curriculum and
-randomization behavior. See [Task-owned playback settings](playback_settings.md)
+overrides. The base profile is a no-op; task owners can adjust any environment
+configuration fields, including terrain, observations, curricula and randomization.
+See [Task-owned playback settings](playback_settings.md)
 for the contract, caller scope, and checkpoint-state limitations.
 
 Asset paths bundled with AGXCave are stored in `env.yaml` as portable `agxcave://` paths and resolve against the
@@ -425,7 +427,9 @@ python scripts/reinforcement_learning/sb3/train.py \
 
 - Configure `normalize_obs` in the SB3 agent config to control `VecNormalize`.
 
-> **Note**: Video logging during training is not currently supported.
+Training-video evaluation uses the task's playback profile on an independent copy
+of the run configuration. See [task-owned playback settings](playback_settings.md)
+for the evaluation behavior and workflow boundaries.
 
 #### Evaluating a Trained Model
 

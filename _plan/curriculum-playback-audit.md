@@ -6,8 +6,8 @@ Provide a shared task-owned playback configuration contract, integrate policy
 playback callers, and add task profiles as their owners choose evaluation values.
 
 Status: shared infrastructure committed as `26d52f93`; H1 profile and full-config
-clarification committed as `9471d178`. Addressing the two independent review
-findings on 2026-11-13. Working on
+clarification committed as `9471d178`; both independent review findings fixed
+in `614c08b0`. Final comment/documentation review completed on 2026-11-13. Working on
 `feature/task-owned-play-mode`, based on fetched main
 `10d9e449`, in the existing curriculum worktree. The two planning documents were
 carried across without data loss. After confirming that they were its only unique
@@ -61,6 +61,13 @@ External task-provider packages are outside this audit.
   `git diff --check` passes. Sourced project-wide Pyright analyzed 444 files and
   reported the same three existing diagnostics, matched by path/rule/message.
   No full task simulation, training, inference or visible playback was run.
+- Subsequent manual validation: Nikia reported completing the suggested visible
+  H1 smoke runs through both the main CLI and standalone SB3 script. No terminal
+  output from those runs was provided; this is user-reported validation.
+- Final cleanup removes a stale editing note and commented-out wrapper assignment,
+  clarifies that saved settings are the baseline for a full-config playback
+  profile, and corrects the getting-started training-video description. Runtime
+  behavior is unchanged by this cleanup.
 
 ## H1 follow-up and current task inventory (2026-11-13)
 
@@ -256,9 +263,9 @@ Title: Add task-owned playback settings across learning backends
 Policy playback previously had no shared task-config hook for selecting playback
 settings across the full environment configuration, including terrain size,
 assets, observations, simulation, curricula, commands and randomization.
-Add `ManagerBasedEnvCfg.play_mode()` and
-invoke it before construction in SB3 PPO/SAC, sync/async LeRobot, SafeRL playback,
-and SB3 evaluation videos. The base hook is a no-op; task owners can add their
+Add `ManagerBasedEnvCfg.play_mode()` and invoke it before construction in SB3
+PPO/SAC, standalone SB3, sync/async LeRobot, SafeRL playback, and SB3 evaluation
+videos. The base hook is a no-op; task owners can add their
 profiles independently.
 
 Add H1's chosen evaluation profile: a fixed 0.54872-second gait period and forward
@@ -272,19 +279,16 @@ after the task profile. LeRobot opts in only for policy playback, preserving
 collection and dataset replay defaults. Video evaluation applies the profile to
 an independent copy of the resolved run config, preserving unrelated run settings.
 
-Validation: the initial framework batch passed 159 cases. The H1 follow-up batch
-passed 54 with one expected skip of H1 in the base-no-op compatibility test;
-H1 has its own assertions. Scoped Ruff/format and whitespace checks pass.
-Project-wide Pyright matches the same three existing diagnostics, with no new
-errors. All 11 gait cases also passed after the final type annotation adjustment.
-The subsequent independent-review fixes passed a 158-case focused batch with
-one expected skip, including actual Hydra prefix parsing and standalone SB3
-saved-config/hook/override ordering. Lint, format, whitespace and same-baseline
-project type checks pass.
-No AGX rollout/training/video run was performed. Checkpoint-state restoration is
-outside this MR; profiles select evaluation conditions, not inferred model state.
+Validation: 158 focused tests passed with one expected skip; H1 has separate
+profile assertions. Coverage includes full-config changes, saved-config loading,
+Hydra add/force-add parsing, override precedence and training isolation. Scoped
+Ruff/format and whitespace checks pass. Project-wide Pyright reports the same
+three existing diagnostics. Nikia reported completing visible H1 smoke runs
+through the main CLI and standalone SB3 script. No new training was performed.
+Profiles select evaluation conditions; checkpoint-state restoration is outside
+this MR.
 
-## Revalidation and proposal: 2026-11-12
+## Historical revalidation and proposal: 2026-11-12
 
 ### Baseline and repository instructions
 
