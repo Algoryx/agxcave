@@ -25,14 +25,12 @@ class GoFaCubeLiftEnvCfg(LiftEnvCfg):
         self.scene.left_finger_cube_cm = ContactMaterialCfg(
             entity1=AssetMaterialRef(asset_name="robot", material_name="SchunkEGPC.FingerMaterial"),
             entity2=AssetMaterialRef(asset_name="cube", material_name="BoxMaterial"),
-            mode="create",
             parameters=GRIPPER_CM_PARAMS,
             friction_model=FrictionModelCfg(),
         )
         self.scene.right_finger_cube_cm = ContactMaterialCfg(
             entity1=AssetMaterialRef(asset_name="robot", material_name="SchunkEGPC.FingerMaterial"),
             entity2=AssetMaterialRef(asset_name="cube", material_name="BoxMaterial"),
-            mode="create",
             parameters=GRIPPER_CM_PARAMS,
             friction_model=FrictionModelCfg(),
         )

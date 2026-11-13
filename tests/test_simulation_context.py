@@ -72,6 +72,7 @@ def test_start_viewer_uses_active_scene_group(monkeypatch):
 
 
 def test_reset_sim_and_capture_time_without_graphics(sim_ctx):
+    assert sim_ctx.render_interval == 0
     assert sim_ctx.app.getVideoServerCapture() is None
     sim_ctx.step()
     assert sim_ctx.sim.getTimeStamp() > 0.0
@@ -81,6 +82,14 @@ def test_reset_sim_and_capture_time_without_graphics(sim_ctx):
     assert sim_ctx.sim.getTimeStamp() == pytest.approx(0.0)
     sim_ctx.step()
     assert sim_ctx.sim.getTimeStamp() == pytest.approx(sim_ctx.dt)
+
+
+@pytest.mark.parametrize("render_interval", [0, 3])
+def test_wrapped_simulation_context_preserves_render_interval(sim_ctx, render_interval):
+    context = SimulationContext.create_from_agx_env(
+        sim_ctx.sim, sim_ctx.app, sim_ctx.root, render_interval=render_interval
+    )
+    assert context.render_interval == render_interval
 
 
 @pytest.fixture
@@ -156,10 +165,41 @@ def test_hydra_override_sets_simulation_thread_count(monkeypatch, tmp_path, rest
     assert resolved_thread_counts == [2]
 
 
-@pytest.mark.parametrize("value", [None, 0, -1, True, False, 1.0, 1.5, "2"])
-def test_simulation_rejects_invalid_thread_count(value, restore_thread_count):
-    original = agx.getNumThreads()
-    with pytest.raises(ValueError, match="num_threads must be a positive integer"):
-        SimulationContext(SimulationCfg(headless=True, render_interval=0, num_threads=cast(int, value)), agx_args=None)
-    assert agx.getNumThreads() == original
-    assert SimulationContext._singleton is None
+@pytest.mark.parametrize("value", [0, -1])
+def test_simulation_cfg_rejects_invalid_thread_count(value):
+    with pytest.raises(ValueError, match="num_threads"):
+        SimulationCfg(num_threads=value).validate()
+
+
+@pytest.mark.parametrize("value", [1, 2, 8])
+def test_simulation_cfg_accepts_positive_thread_count(value):
+    SimulationCfg(num_threads=value).validate()
+
+
+@pytest.mark.parametrize("value", [-1, -10])
+def test_simulation_cfg_rejects_negative_render_interval(value):
+    with pytest.raises(ValueError, match="render_interval"):
+        SimulationCfg(render_interval=value).validate()
+
+
+@pytest.mark.parametrize("value", [0, 1])
+def test_simulation_cfg_accepts_render_interval(value):
+    SimulationCfg(render_interval=value).validate()
+
+
+@pytest.mark.parametrize("value", [0.0, -1.0, float("inf"), float("-inf"), float("nan")])
+def test_simulation_cfg_rejects_invalid_dt(value):
+    with pytest.raises(ValueError, match="dt"):
+        SimulationCfg(dt=value).validate()
+
+
+def test_simulation_cfg_accepts_positive_dt():
+    SimulationCfg(dt=0.001).validate()
+
+
+def test_context_validates_mutated_config_before_applying_to_agx(monkeypatch):
+    cfg = SimulationCfg()
+    cfg.num_threads = 0
+    monkeypatch.setattr(agx, "setNumThreads", lambda _: pytest.fail("AGX was configured"))
+    with pytest.raises(ValueError, match="num_threads"):
+        SimulationContext(cfg, agx_args=None)

@@ -4,6 +4,7 @@
 
 from agxcave.agxenvs.utils.configclass import ConfigBase, MISSING, configclass
 from agxcave.agxenvs.assets.mesh_object import MeshObject
+from agxcave.agxenvs.assets.asset_base import AssetBase
 from agxcave.agxenvs.relaxation_cfg import DISABLED_RELAXATION_CFG, RelaxationCfg
 
 
@@ -14,7 +15,7 @@ class AssetBaseCfg(ConfigBase):
     """
 
     # must point to your Python class that spawns it
-    class_type: type = MISSING
+    class_type: type[AssetBase] = MISSING
 
     name: str | None = None
     relaxation: RelaxationCfg = DISABLED_RELAXATION_CFG
@@ -49,7 +50,7 @@ class MeshObjectCfg(AssetBaseCfg):
     material_name: str = "MeshObjectMaterial"
     """AGX material name used for contact-material lookup."""
 
-    class_type: type = MeshObject
+    class_type: type[MeshObject] = MeshObject
     """Points the spawner to our MeshObject class."""
 
     color: tuple[float, float, float] = (0.7, 0.7, 0.7)

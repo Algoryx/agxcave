@@ -12,8 +12,9 @@ Comes with [stable-baselines3](https://pypi.org/project/stable-baselines3/) and 
 
 ## AGX Compatibility matrix
 
-AGXCave Version | Recommended AGX Version
-----------------|------------------------
+AGXCave Version | Recommended AGX Versions
+----------------|-------------------------
+0.1.26          | 2.42.3.1
 0.1.23 - 0.1.25 | 2.42.3.0
 0.1.18 - 0.1.22 | 2.42.2.0
 0.1.16 - 0.1.17 | 2.42.1.1
@@ -30,7 +31,7 @@ Python 3.14.4 is the current default for Ubuntu 26.04. The now reverted incremen
 uv self update
 uv python pin 3.14.5
 uv sync --extra learn
-uv run pytest
+uv run pytest -n 5 # pytest with 5 parallell workers
 ```
 
 ## Resources
@@ -41,5 +42,6 @@ uv run pytest
 - [Safe RL training guide](docs/safe_rl.md).
 - [Imitation Learning with LeRobot](docs/lerobot_ecosystem.md)
 - [Developer Guidelines](docs/developer_guidelines.md)
+- [Observation history](docs/observation_history.md)
 - [Outline of AGXCave's high-level concepts and architecture](docs/architecture.md)
 - [Teleoperation documentation](docs/teleoperation.md)

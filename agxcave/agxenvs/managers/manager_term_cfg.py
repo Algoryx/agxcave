@@ -84,15 +84,27 @@ class CommandTermCfg(ConfigBase):
 #  Curriculum (progressive difficulty)                                          #
 # -----------------------------------------------------------------------------#
 
+CurriculumResult = dict[str, float] | None
+"""Named curriculum metrics as plain floats, or None when there are no metrics."""
+
 
 @configclass
 class CurriculumTermCfg(ManagerTermBaseCfg):
     """
     Progressive-curriculum term that can modify environment parameters online
     and return optional metrics.
+
+    ``func(env, **params)`` returns a dictionary from metric names to plain
+    floats, or ``None`` when there are no metrics. Terms convert tensor or NumPy
+    values themselves before returning. The manager treats ``None`` as an empty
+    dictionary and copies returned dictionaries during compute.
+
+    On manager reset, metrics are logged as ``Curriculum/<term>/<metric>``.
+    Empty dictionaries produce no metrics or display values. Class-based terms
+    still receive reset callbacks, including when they report no metrics.
     """
 
-    func: Callable[..., float | dict[str, float] | None] | type[ManagerTermBase] = MISSING
+    func: Callable[..., CurriculumResult] | type[ManagerTermBase] = MISSING
 
 
 # -----------------------------------------------------------------------------#
@@ -108,8 +120,16 @@ class ObservationTermCfg(ManagerTermBaseCfg):
 
     func: Callable[..., torch.Tensor] = MISSING
     noise: NoiseCfg | None = None  # simple Gaussian noise
-    # history_length: int = 0
-    # flatten_history_dim: bool = False
+    num_steps: int = 1
+    """Number of samples, including the current observation. Must be at least 1.
+
+    A value of 1 uses only the current observation, with no history stacking.
+    """
+    flatten_history: bool = True
+    """Flatten oldest-to-newest history to (1, num_steps * feature_count).
+
+    With num_steps=1, preserve the original observation shape regardless of this setting.
+    """
 
 
 @configclass
@@ -120,8 +140,6 @@ class ObservationGroupCfg(ConfigBase):
 
     concatenate_terms: bool = True
     enable_corruption: bool = False
-    # history_length: Optional[int] = None
-    # flatten_history_dim: bool = False
 
 
 # -----------------------------------------------------------------------------#

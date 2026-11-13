@@ -35,8 +35,8 @@ class HeightScannerCfg(SensorCfg):
     # offset position (length, width)
     offset: Tuple[float, float] = (0.0, 0.0)
 
-    # When to update the heightfield.
-    # "step" updates at every env step and "reset" during episode reset.
+    # The heightfield is always refreshed during reset.
+    # "step" also refreshes before each new sensor sample.
     # "reset" is cheaper and should be used when the terrain is rigid.
     update_terrain_heights_every: Literal["step", "reset"] = "step"
 

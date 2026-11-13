@@ -1,28 +1,38 @@
 from __future__ import annotations
 
+import json
 import operator
-from typing import Iterator, Sequence, TYPE_CHECKING, cast
 import random
+import struct
+from copy import deepcopy
+from typing import TYPE_CHECKING, Any, Iterator, Sequence, cast
 
-import numpy as np
-import numpy.typing as npt
 import agx
 import agxSDK
-import agxRender
-
+import numpy as np
+import numpy.typing as npt
 from agxPythonModules.utils.environment import simulation
 
 from agxcave.agxenvs.assets.rigid_body_collection import RigidBodyCollection
-from agxcave.agxenvs.assets.wood_logs.wood_log import log_info_dtype, pile_info_dtype, process_log_info
-from agxcave.agxenvs.assets.wood_logs.wood_log import Log
+from agxcave.agxenvs.assets.wood_logs.wood_log import (
+    Log,
+    log_info_dtype,
+    pile_info_dtype,
+    process_log_info,
+    process_log_properties,
+)
 
 if TYPE_CHECKING:
     from agxcave.agxenvs.assets.rigid_body_cfg import RigidBodyCfg
     from agxcave.agxenvs.assets.wood_logs.log_pile_cfg import LogPileCfg
 
 
+_PILE_FILE_MAGIC = b"AGXCPILE"
+_PILE_FILE_VERSION = 2
+
+
 class LogPile(RigidBodyCollection):
-    """Collection with the log-specific pile behaviour used by the forwarder tasks."""
+    """Collection with the log-specific pile behavior used by the forwarder tasks."""
 
     cfg: LogPileCfg
     logs: list[Log]
@@ -30,13 +40,26 @@ class LogPile(RigidBodyCollection):
     yaw: float
     position: npt.NDArray[np.float64]
     sim: agxSDK.Simulation
-    _log_material: agx.Material
 
     def __init__(self, cfg: LogPileCfg):
         self.sim = simulation()
-        super().__init__(cfg)
+        cfg.validate()
+        self._rng = np.random.default_rng(cfg.seed)
+        self._py_rng = random.Random(cfg.seed)
+        super().__init__(cfg.copy())
+
+    def _create_asset(self, cfg: RigidBodyCfg):
+        """Construct logs with the pile's local random generator."""
+        from .wood_log_cfg import WoodLogCfg
+
+        if not isinstance(cfg, WoodLogCfg):
+            raise TypeError("LogPile child assets must use WoodLogCfg.")
+        if not isinstance(cfg.class_type, type) or not issubclass(cfg.class_type, Log):
+            raise TypeError("LogPile child configs must construct Log subclasses.")
+        return cfg.class_type(cfg, rng=self._rng)
 
     def _initialize_impl(self):
+        self.cfg.validate()
         self.logs_dict = None
         self.assembly = None
 
@@ -46,13 +69,30 @@ class LogPile(RigidBodyCollection):
         self.set_position(self.cfg.position)
         self.set_yaw(self.cfg.yaw)
 
-        self.cfg.rigid_bodies = self._build_log_cfgs()
-        super()._initialize_impl()
+        self._explicit_logs = bool(self.cfg.rigid_bodies)
+        if self._explicit_logs:
+            super()._initialize_impl()
+        else:
+            # The base collection needs the generated log configs in rigid_bodies.
+            # Supply them temporarily, then restore the template config so it can
+            # be reused to generate a different number or size of logs.
+            template_cfg = self.cfg
+            self.cfg = template_cfg.replace(rigid_bodies=self._build_log_cfgs())
+            try:
+                super()._initialize_impl()
+            finally:
+                self.cfg = template_cfg
 
         self.logs = [cast(Log, asset) for asset in self.assets.values()]
-        self._log_material = agx.Material(self.cfg.wood_log_cfg.material_name)
-        self.apply_material(self._log_material)
         self.reset()
+
+    def _capture_initial_log_properties(self) -> None:
+        self._initial_log_properties = deepcopy([log.get_properties() for log in self])
+
+    @property
+    def initial_log_properties(self) -> list[dict[str, Any]]:
+        """Independent copy of log geometry, colors and world poses after reset."""
+        return deepcopy(self._initial_log_properties)
 
     def __iter__(self) -> Iterator[Log]:
         return iter(self.logs)
@@ -84,29 +124,37 @@ class LogPile(RigidBodyCollection):
         """Return a LogPile from a list of logs (spawns new logs with same properties)."""
         if not log_list:
             raise ValueError("from_list requires at least one log.")
+        return cls._from_records([process_log_properties(log.get_properties()) for log in log_list])
 
+    @classmethod
+    def _from_records(cls, records):
+        """Restore saved world poses as fixed poses in a pile at the world origin."""
         from .log_pile_cfg import LogPileCfg
 
-        base_cfg = log_list[0].cfg.copy()
-        pile_cfg = LogPileCfg(
-            wood_log_cfg=base_cfg,
-            num_logs=len(log_list),
-        )
-        pile_cfg.rigid_bodies = {}
-        for i, log in enumerate(log_list):
-            cfg = log.cfg.copy()
+        log_cfgs = {}
+        for i, (_, source_cfg, transform) in enumerate(records):
+            cfg = source_cfg.copy()
+            position = transform.getTranslate()
+            rotation = transform.getRotate()
+            cfg.pose = (
+                tuple(rotation),
+                tuple(position),
+            )
             cfg.name = f"Log_{i:05d}"
-            pile_cfg.rigid_bodies[cfg.name] = cfg
+            log_cfgs[cfg.name] = cfg
 
-        pile_obj = cls(pile_cfg)
-        for log, src in zip(pile_obj.logs, log_list):
-            log.set_properties(src.get_properties())
+        pile_obj = cls(cfg=LogPileCfg(rigid_bodies=log_cfgs, position=(0.0, 0.0, 0.0), yaw=0.0))
+        for i, (_, _, transform) in enumerate(records):
+            log = cast(Log, pile_obj.assets[f"Log_{i:05d}"])
+            log.set_pose(transform)
+        pile_obj._capture_initial_log_properties()
         return pile_obj
 
     def _build_log_cfgs(self) -> dict[str, RigidBodyCfg]:
         cfgs: dict[str, RigidBodyCfg] = {}
         x, y, z = self.position
         dz = 0.0
+        assert self.cfg.wood_log_cfg is not None
         for i in range(self.cfg.num_logs):
             log_cfg = self.cfg.wood_log_cfg.copy()
             log_cfg.name = f"Log_{i:05d}"
@@ -121,73 +169,46 @@ class LogPile(RigidBodyCollection):
     def from_file(cls, filename):
         """Return a Pile, from a file with saved pile information"""
         # Load pile info, as a dict and a list of (class, kwargs) tuples
-        pile_info_dict, log_class_and_kwargs_list = load_pile_info(filename)
-
-        from .log_pile_cfg import LogPileCfg
+        _, log_class_and_kwargs_list = load_pile_info(filename)
 
         if not log_class_and_kwargs_list:
             raise ValueError("No logs found in file.")
-
-        first_cfg = log_class_and_kwargs_list[0][1].copy()
-        pile_cfg = LogPileCfg(
-            wood_log_cfg=first_cfg,
-            num_logs=len(log_class_and_kwargs_list),
-        )
-        pile_cfg.rigid_bodies = {}
-        for i, (_, log_cfg, _) in enumerate(log_class_and_kwargs_list):
-            cfg = log_cfg.copy()
-            cfg.name = f"Log_{i:05d}"
-            pile_cfg.rigid_bodies[cfg.name] = cfg
-
-        pile_obj = cls(pile_cfg)
-        for log, (_, _, transform) in zip(pile_obj.logs, log_class_and_kwargs_list):
-            log.body.setTransform(transform)
-
-        return pile_obj
+        return cls._from_records(log_class_and_kwargs_list)
 
     def _create_visual(self):
         # Visuals are created by each rigid body asset.
         pass
 
-    def save(self, filename, info_dict={}):
+    def save(self, filename, info_dict=None):
         """
-        Save pile to file
+        Save a versioned pile file, including sampled segmented-log bends.
+
+        New files use version 2 with nested segmented-log settings. ``load_pile_info``
+        and ``from_file`` also accept the original fixed-record binary format.
 
         Args:
           filename: (str) filename (path) to save to
           info_dict: dict with additional information to save to header
             can be used to store e.g. 'grip_position', and 'grip_direction'
         """
-        # Write header, with number of logs and grip pose
+        # Version 2: magic, little-endian uint32 version, then a UTF-8 JSON
+        # payload. Variable-length bend arrays are stored without float32 loss.
+        header = np.zeros((1,), dtype=pile_info_dtype)
+        header["pile_type_int"] = PILE_TYPES[type(self)]
+        header["terrain_type_int"] = 0
+        for name, value in (info_dict or {}).items():
+            header[name] = value
+        header["num_logs"] = len(self)
+        field_names = cast(tuple[str, ...], pile_info_dtype.names)
+        payload = {
+            "header": {name: header[name][0].tolist() for name in field_names},
+            "logs": [log.get_properties() for log in self],
+        }
+        encoded = json.dumps(payload, allow_nan=False).encode("utf-8")
         with open(filename, "wb") as f:
-            f.seek(0, 0)
-            header = np.zeros((1,), dtype=pile_info_dtype)
-            header["pile_type_int"] = PILE_TYPES[type(self)]
-            header["terrain_type_int"] = 0  # not used for now
-            header["num_logs"] = len(self)
-
-            # Write some extra information to the header
-            # (not 100% sure I can do this dynamically)
-            for name, value in info_dict.items():
-                header[name] = value
-            # header['grip_position'] = grip_pose[0]
-            # header['grip_direction'] = grip_pose[1]
-
-            header.tofile(f)
-            f.close()
-
-        # Write log data
-        with open(filename, "ab") as f:
-            f.seek(0, 2)  # seek end of file
-            data = np.zeros((1,), dtype=log_info_dtype)
-            for log in self:
-                # Get log properties
-                properties = log.get_properties()
-                # Take log properties from dict to array
-                for key, value in properties.items():
-                    data[key] = value
-                f.write(data.tobytes())
-            f.close()
+            f.write(_PILE_FILE_MAGIC)
+            f.write(struct.pack("<I", _PILE_FILE_VERSION))
+            f.write(encoded)
 
     def activate(self):
         """Make all logs dynamic"""
@@ -212,16 +233,6 @@ class LogPile(RigidBodyCollection):
         self.remove_log(log)
         other_pile.add_log(log)
 
-    def apply_material(self, material):
-        for log in self:
-            for geom in log.body.getGeometries():
-                geom.setMaterial(material)
-
-    def get_material(self, name: str) -> agx.Material:
-        if name != self._log_material.getName():
-            raise KeyError(name)
-        return self._log_material
-
     def set_position(self, position: Sequence[float] | npt.NDArray[np.float64]):
         # Make sure position is 3-vector...
         self.position = np.array(position).astype(np.float64)
@@ -243,7 +254,7 @@ class LogPile(RigidBodyCollection):
         for log in self:
             log.body.setPosition(log.body.getPosition() + agx.Vec3(*delta_position))
 
-    def rotate(self, yaw=0):
+    def rotate(self, yaw: float = 0.0):
         # Construct rotation matrix
         rotation_matrix = agx.Quat(agx.EulerAngles(0, 0, yaw, agx.EulerConvention.XYZs))
 
@@ -260,28 +271,44 @@ class LogPile(RigidBodyCollection):
             initial_rot = log.body.getRotation()
             new_rot = initial_rot * rotation_matrix
             log.body.setRotation(new_rot)
+        self.set_yaw(self.yaw + yaw)
 
     def reset(self):
+        """Reapply fixed pile-relative poses and resample the remaining logs."""
         # Take current position and yaw
         x, y, z = self.position
         yaw = self.yaw
         # Use dz as a 'counter' for stacking logs on each other
         dz = 0
-        # Shuffle log order
-        random.shuffle(self.logs)
+        # Preserve explicit mapping order; only generated placements are shuffled.
+        if not self._explicit_logs:
+            self._py_rng.shuffle(self.logs)
+        generated_logs = []
+        pile_rotation = agx.Quat(yaw, agx.Vec3.Z_AXIS())
         for log in self:
             log.reset()
+            local_pose = log.get_configured_pose()
+            if local_pose is None:
+                generated_logs.append(log)
+            else:
+                position = agx.Vec3(x, y, z) + pile_rotation * local_pose.getTranslate()
+                rotation = local_pose.getRotate() * pile_rotation
+                log.set_pose(agx.AffineMatrix4x4(rotation, position))
+        if self._explicit_logs:
+            self._py_rng.shuffle(generated_logs)
+        for log in generated_logs:
             # Add half-diameter
             dz += log.diameter / 2
             # Generate random x- and y- displacements
-            dx, dy = 2 * (np.random.rand(2) - 0.5) * self.sigma_pos
+            dx, dy = self._rng.uniform(-self.sigma_pos, self.sigma_pos, size=2)
             # Set position
             log.body.setPosition(agx.Vec3(x + dx, y + dy, z + dz))
             # Set rotation
-            random_deviation = 2 * (np.random.rand() - 0.5) * self.sigma_rot
+            random_deviation = self._rng.uniform(-self.sigma_rot, self.sigma_rot)
             log.body.setRotation(agx.EulerAngles(yaw + random_deviation, 0, 0, agx.EulerConvention.ZYXr))
             # Add second diameter of log to counter, to prepare for next layer
             dz += log.diameter / 2
+        self._capture_initial_log_properties()
 
     def get_mean_speed(self):
         """Return mean speed of all logs"""
@@ -330,6 +357,7 @@ PILES = {
 PILE_TYPES = {
     SingleLogPile: 0,
     MultiLogPile: 1,
+    LogPile: 2,
 }
 
 # Compatibility aliases for the previous public log-pile names. These remain
@@ -344,10 +372,33 @@ PILE_TYPES_INV = {v: k for k, v in PILE_TYPES.items()}
 
 
 def load_pile_info(filename):
-    # Open filen get header and load log-information
+    """Read versioned pile files or the original fixed-record binary format."""
     with open(filename, "rb") as f:
+        if f.read(len(_PILE_FILE_MAGIC)) == _PILE_FILE_MAGIC:
+            version_bytes = f.read(4)
+            if len(version_bytes) != 4:
+                raise ValueError("Truncated log pile file version.")
+            version = struct.unpack("<I", version_bytes)[0]
+            if version != _PILE_FILE_VERSION:
+                raise ValueError(f"Unsupported log pile file version: {version}.")
+            payload = json.load(f)
+            file_header = payload["header"]
+            if file_header["num_logs"] != len(payload["logs"]):
+                raise ValueError("Log pile header count does not match its records.")
+            pile_info = {
+                "pile_type_int": file_header["pile_type_int"],
+                "pile_type": PILE_TYPES_INV[file_header["pile_type_int"]],
+                "terrain_type_int": file_header["terrain_type_int"],
+                "grip_position": np.asarray(file_header["grip_position"], dtype=np.float32),
+                "grip_direction": np.asarray(file_header["grip_direction"], dtype=np.float32),
+            }
+            return pile_info, [process_log_properties(record) for record in payload["logs"]]
+
+        f.seek(0)
         # Open header, and read number of logs
         header: npt.NDArray[np.void] = np.fromfile(f, pile_info_dtype, count=1)
+        if len(header) != 1:
+            raise ValueError("Truncated legacy log pile header.")
         pile_type_int = header["pile_type_int"][0]
         terrain_type_int = header["terrain_type_int"][0]
         num_logs = header["num_logs"][0]
@@ -355,6 +406,8 @@ def load_pile_info(filename):
         grip_direction = header["grip_direction"][0]
 
         log_info = np.fromfile(f, count=num_logs, dtype=log_info_dtype)
+        if len(log_info) != num_logs:
+            raise ValueError("Truncated legacy log pile records.")
 
     pile_info_dict = {
         "pile_type_int": pile_type_int,
@@ -371,39 +424,3 @@ def load_pile_info(filename):
         log_class_and_kwargs_list.append((log_class, log_cfg, log_transform))
 
     return pile_info_dict, log_class_and_kwargs_list
-
-
-def build_scene():
-    # pylint: disable=import-outside-toplevel
-
-    from agxPythonModules.utils.environment import application
-    from agxcave.agxenvs.assets.wood_logs.wood_log import SquareLog
-    from agxcave.agxenvs.assets.wood_logs.log_pile_cfg import LogPileCfg, WoodLogCfg
-
-    from agxcave.agxenvs.assets.KomatsuForwarder.forwarder_895 import Forwarder895
-    from agxcave.agxenvs.assets.KomatsuForwarder.forwarder_895_cfg import KOMATSU_FORWARDER_CFG
-
-    # Read and set up forwarder from OpenPLX-file
-    vehicle = Forwarder895(KOMATSU_FORWARDER_CFG)
-    vehicle.reset()
-
-    # Read and set up pile of logs
-    pile_cfg = LogPileCfg(num_logs=5, wood_log_cfg=WoodLogCfg(class_type=SquareLog, diameter=0.4, length=5.5))
-    log_pile = LogPile(pile_cfg)
-    log_pile.reset()
-
-    # Fix near and far plane of camera to remove some flickering
-    camera_data = application().getCameraData()
-    camera_data.nearClippingPlane = 0.1
-    camera_data.farClippingPlane = 5000
-    application().applyCameraData(camera_data)
-
-    application().getSceneDecorator().setBackgroundColor(agxRender.Color_LightSkyBlue().asVec4f())
-
-
-if __name__ == "__main__":
-    # pylint: disable=import-outside-toplevel
-
-    from agxPythonModules.utils.environment import init_app
-
-    init = init_app(name="__main__", scenes=[(build_scene, "1")], autoStepping=True)

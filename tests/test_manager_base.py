@@ -60,7 +60,7 @@ def test_instantiates_class_term_with_cfg_and_env(manager: _Manager):
 def test_missing_params_raise_value_error(manager: _Manager):
     term_cfg = ManagerTermBaseCfg(func=_function_term)
 
-    with pytest.raises(ValueError, match="missing params"):
+    with pytest.raises(ValueError, match="Term 'term'.*missing a required argument: 'scale'"):
         manager._resolve_common_term_cfg("term", term_cfg)
 
 

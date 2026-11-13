@@ -6,11 +6,9 @@
 
 from __future__ import annotations
 
-import importlib
 import logging
 import shutil
 import tempfile
-from dataclasses import fields
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, Literal
 
@@ -24,7 +22,6 @@ from lerobot.utils.constants import ACTION, DEFAULT_FEATURES, OBS_STR
 if TYPE_CHECKING:
     from agxcave.agxenvs.managers.action_manager import ActionManager
     from agxcave.agxenvs.managers.observation_manager import ObservationManager
-    from agxcave.agxrl.lerobot.collectors import ControlMode
 
 
 logger = logging.getLogger(__name__)
@@ -62,6 +59,13 @@ def get_features_from_env(
     for group, terms in obs_mgr.active_terms.items():
         term_shapes = obs_mgr.group_obs_term_dim[group]
         concat = obs_mgr.group_obs_concatenate[group]
+        if any(steps > 1 for steps in obs_mgr.group_obs_history_length[group].values()) and (
+            not concat or len(obs_mgr.group_obs_dim[group]) != 1
+        ):
+            raise NotImplementedError(
+                f"LeRobot dataset features require flattened, concatenated observation history in group '{group}'. "
+                "Stacked history and historical image/dictionary encoding are not supported."
+            )
 
         # handle the case where one group has sever terms but all terms should be concatenated
         if concat:
@@ -79,10 +83,10 @@ def get_features_from_env(
             # go through the names of the terms
             for term, shp in zip(terms, term_shapes):
                 # handle the case of rgb image
-                if len(shp) == 3:
+                if len(shp) == 4:
                     features[f"observation.{group}.{term}"] = {
                         "dtype": image_type,
-                        "shape": shp,
+                        "shape": shp[1:],
                         "names": ["channel", "height", "width"],
                     }
 
@@ -129,8 +133,8 @@ def prepare_obs_for_lerobot(obs: dict, features: dict) -> dict:
         if isinstance(obs_val, dict):
             for kk, vv in obs_val.items():
                 # For images, LeRobot expects top-level keys like "rgb" or "cam_wrist".
-                # It also assumes we have HWC and not CHW
-                lerobot_obs[kk] = vv.permute(1, 2, 0).contiguous().numpy()
+                # Remove the singleton batch dimension and convert CHW to HWC.
+                lerobot_obs[kk] = vv[0].permute(1, 2, 0).contiguous().numpy()
         else:
             lerobot_key = f"observation.{obs_key}"
             feature_dict = features[lerobot_key]
@@ -168,84 +172,6 @@ def ensure_output_path(root: Path, repo_id: str, *, on_exist: WriteMode = "error
     else:
         logger.info("Dataset directory will be created at first write: %s", out)
     return out
-
-
-def keep_only_max_steps_termination(cfg, max_steps: int | None):
-    terms = getattr(cfg, "terminations", None)
-    if terms is None:
-        raise TypeError("cfg.terminations must be a dataclass instance")
-
-    disabled = []
-    for f in fields(terms):
-        name = f.name
-        if name != "max_steps":
-            setattr(terms, name, None)
-            disabled.append(name)
-
-    if max_steps is not None:
-        ms = getattr(terms, "max_steps", None)
-        if ms is None:
-            raise ValueError("max_steps termination is missing or None, cannot overrride it.")
-
-        if not hasattr(ms, "params") or "limit" not in ms.params:
-            raise TypeError("max_steps must have a params dict containing the key 'limit'.")
-
-        ms.params["limit"] = max_steps
-        logger.info("Set max_steps limit to %s", max_steps)
-
-    logger.info(f"Disabled terminations (keeping only max_steps): {', '.join(disabled)}")
-
-    return cfg
-
-
-def apply_teleoperation(cfg, task, teleop_device):
-    teleop_entry = gym.spec(task).kwargs.get("teleoperation_cfg_entry_point")
-    if not teleop_entry:
-        raise RuntimeError(f"No teleoperation config for task: {task}")
-
-    teleop_mod = importlib.import_module(teleop_entry)
-    fn = getattr(teleop_mod, "create_env_cfg_with_teleoperation", None)
-    if fn is None:
-        raise RuntimeError("Teleoperation module missing 'create_env_cfg_with_teleoperation'")
-
-    cfg = fn(cfg, teleop_device)
-    return cfg
-
-
-def create_env(
-    task: str,
-    control: ControlMode,
-    teleop_device: str | None = None,
-    headless: bool = False,
-    render_interval: int = 1,
-    agx_args: list[str] | None = None,
-    clear_screen_text: bool = True,
-    keep_only_max_steps: bool = True,
-    max_steps: int | None = None,
-) -> gym.Env:
-    """
-    Create a ManagerBasedEnv with teleoperation enabled (keyboard/joystick).
-    Assumes the task registers a teleoperation config entry point.
-    """
-    from agxcave.agxenvs.utils.parse_cfg import parse_env_cfg
-
-    logger.info("Creating environment: %s", task)
-    cfg = parse_env_cfg(task, device="cpu", headless=headless, render_interval=render_interval)
-
-    if control == "human":
-        if teleop_device is None:
-            raise ValueError("teleop_device must be provided when control='human'")
-        cfg = apply_teleoperation(cfg, task, teleop_device)
-    if clear_screen_text:
-        # reduce overhead
-        cfg.scene.scene_decorator.actions_to_screen = False
-        cfg.scene.scene_decorator.observations_to_screen = False
-        cfg.scene.scene_decorator.rewards_to_screen = False
-
-    if keep_only_max_steps:
-        cfg = keep_only_max_steps_termination(cfg, max_steps)
-
-    return gym.make(task, cfg=cfg, agx_args=agx_args if agx_args is not None else [])
 
 
 def create_or_open_dataset(

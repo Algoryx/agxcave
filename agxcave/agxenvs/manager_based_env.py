@@ -58,10 +58,6 @@ class ManagerBasedEnv(gym.Env):
         # Build the scene under that same sim & app
         self.scene = InteractiveScene(cfg.scene, sim_ctx=self._sim_ctx)
 
-        self.viewer = None
-        if self.cfg.sim.render_interval > 0 and self.cfg.scene.viewer is not None:
-            self.viewer = Viewer(self.cfg.scene.viewer)
-
         # ────────────────────────────────────────────────────────────────────
         # 1) Instantiate all managers (most are optional)
         # ────────────────────────────────────────────────────────────────────
@@ -172,6 +168,10 @@ class ManagerBasedEnv(gym.Env):
             self.event_manager.apply(mode="reset")
 
         relaxation_result = self.scene.post_reset_relaxation()
+        # Reset setup may have queried sensors before the physical state settled.
+        # Initial observations and manager baselines must sample the settled state.
+        for sensor in self.scene.sensors.values():
+            sensor.reset()
         self.extras["log"].update(
             {
                 "ResetRelaxation/steps": relaxation_result.steps,
@@ -179,10 +179,9 @@ class ManagerBasedEnv(gym.Env):
             }
         )
 
-        # Follow IsaacLab's manager order after establishing the settled scene.
+        # Reset manager bookkeeping after establishing the settled scene.
         # Event bookkeeping resets stateful event terms without reapplying events.
         for manager in (
-            self.observation_manager,
             self.action_manager,
             self.reward_manager,
             self.cost_manager,
@@ -200,15 +199,18 @@ class ManagerBasedEnv(gym.Env):
             if teleopt_info:
                 self.extras["log"].update(teleopt_info)
             if self.scene.scene_decorator is not None:
-                self.scene.update(StepContext(info=teleopt_info.get("keybind_info")))
+                self.scene.update_overlay(StepContext(info=teleopt_info.get("keybind_info")))
 
-        # Reset callbacks retain the completed episode's counters. Initial
-        # observations and dt=0 reward/cost evaluation start at episode step zero.
+        # Bookkeeping resets above retain the completed episode's counters.
+        # Observation history initialization and dt=0 reward/cost evaluation start at step zero.
         self.step_count = 0
         self.episode_length_buf = torch.zeros((), device=self.device, dtype=torch.long)
 
-        # Compute initial observation and reward/cost (dt=0.0 indicates "instantaneous" reset)
-        self.obs_buf = self.observation_manager.compute()
+        # Fill observation history after other managers and episode counters reset.
+        # Read the initialized result without appending the first sample twice.
+        self.extras["log"].update(self.observation_manager.reset())
+        self.obs_buf = self.observation_manager.observations
+        # dt=0.0 indicates "instantaneous" reset for reward/cost evaluation.
         if self.reward_manager:
             self.reward = self.reward_manager.compute(dt=0.0)
         if self.cost_manager:
@@ -241,9 +243,11 @@ class ManagerBasedEnv(gym.Env):
             )
             # Advance one physics step of the simulation
             self._sim_ctx.step(render=do_render)
+            for sensor in self.scene.sensors.values():
+                sensor.update(self._sim_ctx.dt)
             info["action_source"] = action_source
             if self.scene.scene_decorator is not None:
-                self.scene.update(StepContext(info=info.get("keybind_info")))
+                self.scene.update_overlay(StepContext(info=info.get("keybind_info")))
             return self._last_obs, 0.0, False, False, info
 
         # Process action if provided, from keyboard or from agent
@@ -261,9 +265,12 @@ class ManagerBasedEnv(gym.Env):
             # Advance one physics step (with optional OSG draw)
             self._sim_ctx.step(render=do_render)
 
+            for sensor in self.scene.sensors.values():
+                sensor.update(self._sim_ctx.dt)
+
             # Update HUD only when we actually render
             if do_render and self.scene.scene_decorator is not None:
-                self.scene.update(
+                self.scene.update_overlay(
                     StepContext(
                         actions=self.action_manager.get_active_iterable_terms(),
                         observations=self.observation_manager.get_active_iterable_terms(),
@@ -317,16 +324,8 @@ class ManagerBasedEnv(gym.Env):
         # Add curriculum state to extras for monitoring
         if self.curriculum_manager is not None:
             for term_name, term_state in self.curriculum_manager._curriculum_state.items():
-                if term_state is not None:
-                    if isinstance(term_state, dict):
-                        for key, value in term_state.items():
-                            if isinstance(value, torch.Tensor):
-                                value = value.item()
-                            self.extras[f"Curriculum/{term_name}/{key}"] = value
-                    else:
-                        if isinstance(term_state, torch.Tensor):
-                            term_state = term_state.item()
-                        self.extras[f"Curriculum/{term_name}"] = term_state
+                for key, value in term_state.items():
+                    self.extras[f"Curriculum/{term_name}/{key}"] = value
 
         # Update total step count for curriculum learning
         self.total_step_count += 1
@@ -355,6 +354,11 @@ class ManagerBasedEnv(gym.Env):
     # ────────────────────────────────────────────────────────────────────────────
 
     @property
+    def viewer(self) -> Viewer | None:
+        """Camera controller owned by the scene, if rendering is enabled."""
+        return self.scene.viewer
+
+    @property
     def physics_dt(self) -> float:
         return self.cfg.sim.dt
 
@@ -375,8 +379,6 @@ class ManagerBasedEnv(gym.Env):
 
     def close(self):
 
-        if self.viewer is not None:
-            self.viewer.close()
         self.scene.close()
 
         self._sim_ctx.close()

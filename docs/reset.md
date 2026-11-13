@@ -198,6 +198,12 @@ for each requested joint, places the assembly in an `agxSDK.Collection`, calls
 `agxModel.ReconfigureRequest.computeTransforms(...)`, applies the result with
 `applyTransforms(...)`, and optionally rebinds constraints.
 
+`ReconfigureRequest` does not support wires and only partially supports tracks.
+PowerLine components, including drivetrains and hydraulics, require explicit
+handling to keep their internal state consistent with reconfigured body poses.
+Assets using these subsystems must provide that handling; see the
+[official AGX reconfiguration documentation](https://www.algoryx.se/documentation/complete/agx/tags/latest/doc/UserManual/source/agxmodel.html#reconfigure-request).
+
 ## Scene-Owned Reset Relaxation
 
 Reset relaxation means stepping AGX immediately around reset so contacts,
@@ -357,8 +363,12 @@ Current asset behavior:
 - `Articulation` provides a reset that restores cached AGX body transforms,
   hinge rotational history, assembly pose, and controller state. Subclasses can
   extend this behavior.
-- `LogPile` randomizes child log order and positions on reset. Individual logs
-  only clear velocities.
+- `LogPile` resamples generated log placements on reset. An explicit
+  `rigid_bodies` mapping preserves insertion order and reapplies each entry's
+  optional fixed pose relative to the pile's `position` and `yaw`. Entries without
+  a pose are shuffled for placement and stacked independently of fixed logs.
+  Individual logs only clear velocities. Piles restored from files or copied from
+  logs keep their saved world poses on reset.
 - `MeshObject.reset()` is a no-op, so the scene reset does not restore its pose.
   Tasks that need a mesh object reset,
   such as the rock-capturing stone, use a reset event like

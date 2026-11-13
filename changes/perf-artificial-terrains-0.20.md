@@ -1,0 +1,1 @@
+  - Require artificial_terrains >= 0.20, which installs Numba to enable OpenSimplex's accelerated terrain generation.

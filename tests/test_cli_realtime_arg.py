@@ -30,30 +30,42 @@ def test_realtime_arg_accepts_enabled_and_disabled_values():
 
 def test_realtime_arg_rejects_other_values():
     with pytest.raises(SystemExit):
-        parse_realtime_args(["--realtime", "2"])
+        parse_realtime_args(["--realtime", "-1"])
+
+
+def test_realtime_factor_arg():
+    assert parse_realtime_args(["--realtime", "0.5"]).realtime == 0.5
+    assert parse_realtime_args(["--realtime", "2"]).realtime == 2.0
+
+
+@pytest.mark.parametrize("value", ["-1", "nan", "inf", "invalid"])
+def test_realtime_factor_arg_rejects_invalid_values(value):
+    with pytest.raises(SystemExit):
+        parse_realtime_args(["--realtime", value])
 
 
 def test_realtime_from_args_defaults_to_not_headless():
     args = argparse.Namespace(realtime=None, headless=False)
 
-    assert realtime_from_args(args) is True
+    assert realtime_from_args(args) == 1.0
 
 
 def test_realtime_from_args_defaults_to_not_realtime_when_headless():
     args = argparse.Namespace(realtime=None, headless=True)
 
-    assert realtime_from_args(args) is False
+    assert realtime_from_args(args) == 0.0
 
 
 def test_realtime_from_args_defaults_to_not_headless_when_args_are_missing():
     args = argparse.Namespace()
 
-    assert realtime_from_args(args) is True
+    assert realtime_from_args(args) == 1.0
 
 
 def test_realtime_from_args_respects_explicit_values():
-    assert realtime_from_args(argparse.Namespace(realtime=1, headless=True)) is True
-    assert realtime_from_args(argparse.Namespace(realtime=0, headless=False)) is False
+    assert realtime_from_args(argparse.Namespace(realtime=1, headless=True)) == 1.0
+    assert realtime_from_args(argparse.Namespace(realtime=0, headless=False)) == 0.0
+    assert realtime_from_args(argparse.Namespace(realtime=0.5, headless=True)) == 0.5
 
 
 def test_rcs_arg_is_false_when_omitted():

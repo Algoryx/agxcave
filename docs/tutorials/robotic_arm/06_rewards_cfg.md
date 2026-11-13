@@ -24,7 +24,7 @@ from agxcave.agxenvs.assets import Articulation, RigidBody
 def object_is_lifted(
     env: ManagerBasedEnv, minimal_height: float, object_cfg: SceneEntityCfg = SceneEntityCfg("cube")
 ) -> torch.Tensor:
-    cube: RigidBody = env.scene.assets[object_cfg.name]
+    cube: RigidBody = env.scene.rigid_bodies[object_cfg.name]
     cube_z = cube.body.getPosition().z()
 
     is_lifted = 1.0 if cube_z > minimal_height else 0.0
@@ -37,8 +37,8 @@ def object_ee_distance(
     object_cfg: SceneEntityCfg = SceneEntityCfg("cube"),
     robot_cfg: SceneEntityCfg = SceneEntityCfg("robot"),
 ) -> torch.Tensor:
-    robot: Articulation = env.scene.assets[robot_cfg.name]
-    cube: RigidBody = env.scene.assets[object_cfg.name]
+    robot: Articulation = env.scene.articulations[robot_cfg.name]
+    cube: RigidBody = env.scene.rigid_bodies[object_cfg.name]
     ee_pos = robot.get_observer_frame(robot.cfg.ee_frame_name).getPosition()
     cube_pos = cube.body.getPosition()
 
@@ -75,7 +75,7 @@ def joint_vel_l2(
         "panda_joint7",
     ),
 ) -> torch.Tensor:
-    robot: Articulation = env.scene.assets[asset_cfg.name]
+    robot: Articulation = env.scene.articulations[asset_cfg.name]
 
     # Fetch all velocities using the joint interface dictionary
     vel_dict = robot.joint_interface.velocities(joint_names)
@@ -93,7 +93,7 @@ def object_goal_distance(
     object_cfg: SceneEntityCfg = SceneEntityCfg("cube"),
 ) -> torch.Tensor:
     """Reward the agent for moving the object to the commanded goal position."""
-    cube: RigidBody = env.scene.assets[object_cfg.name]
+    cube: RigidBody = env.scene.rigid_bodies[object_cfg.name]
 
     # 1. Read command goal for this environment
     command = env.command_manager.get_command(command_name).float()
@@ -117,7 +117,7 @@ def object_goal_tracking_lifted(
     object_cfg: SceneEntityCfg = SceneEntityCfg("cube"),
 ) -> torch.Tensor:
     """Reward moving the object to the goal, but only if it is currently lifted."""
-    cube: RigidBody = env.scene.assets[object_cfg.name]
+    cube: RigidBody = env.scene.rigid_bodies[object_cfg.name]
 
     # 1. Get positions
     command = env.command_manager.get_command(command_name).float()

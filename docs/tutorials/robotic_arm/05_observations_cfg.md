@@ -28,8 +28,8 @@ def object_position_in_robot_root_frame(
     object_cfg: SceneEntityCfg = SceneEntityCfg(name="cube"),
 ) -> torch.Tensor:
     """The position of the cube relative to the robot's base frame."""
-    robot: Articulation = env.scene.assets[robot_cfg.name]
-    cube: RigidBody = env.scene.assets[object_cfg.name]
+    robot: Articulation = env.scene.articulations[robot_cfg.name]
+    cube: RigidBody = env.scene.rigid_bodies[object_cfg.name]
 
     # Get world position of the cube
     cube_pos_w = cube.body.getPosition()
@@ -50,7 +50,7 @@ def goal_position_in_robot_root_frame(
     command_name: str = "object_goal",
 ) -> torch.Tensor:
     """The position of the current goal relative to the robot's base frame."""
-    robot: Articulation = env.scene.assets[robot_cfg.name]
+    robot: Articulation = env.scene.articulations[robot_cfg.name]
 
     command = env.command_manager.get_command(command_name).float()
 

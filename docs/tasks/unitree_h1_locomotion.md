@@ -27,15 +27,15 @@ If you are using an already activated virtual environment rather than `uv`, omit
 Training outputs are written below:
 
 ```text
-logs/sb3/unitree_h1_locomotion/<timestamp>/
+agxcave_outputs/sb3/UnitreeH1-Locomotion-v0/unitree_h1_locomotion/<timestamp>/
 ```
 
-The final checkpoint is `final_model.zip`; intermediate checkpoints use the form `model_checkpoint_<steps>_steps.zip`. New runs also save their resolved `agent.yaml` and `env.yaml` beside the model so playback can restore the training configuration. If observation normalization is enabled, the matching final statistics are saved as `vec_normalize.pkl`.
+The final checkpoint is `final_model.zip`; intermediate checkpoints use the form `model_checkpoint_<steps>_steps.zip`. New runs also save their resolved `agent.yaml` and `env.yaml` beside the model so playback can restore the training configuration. If observation normalization is enabled, the matching final statistics are saved as `vec_normalize.pkl`. Hydra metadata lives in `.hydra/` and TensorBoard events in `tensorboard/` inside the same run directory.
 
 Open TensorBoard with:
 
 ```powershell
-uv run tensorboard --logdir logs/sb3/unitree_h1_locomotion
+uv run tensorboard --logdir agxcave_outputs/sb3/UnitreeH1-Locomotion-v0/unitree_h1_locomotion
 ```
 
 Monitor episode length, reward terms, PPO diagnostics, and command-range curriculum progress. A high aggregate reward is not sufficient by itself: validate the policy in interactive play.
@@ -48,7 +48,7 @@ Play the bundled reference policy while setting its velocity command from the ke
 uv run agxcave play sb3 agxcave/UnitreeH1-Locomotion-v0 pretrained/agxcave/UnitreeH1-Locomotion-v0/sb3/final_model.zip --command-device keyboard
 ```
 
-To play a local model, replace the pretrained path with its explicit `.zip` path, for example `logs/sb3/unitree_h1_locomotion/<timestamp>/final_model.zip`. `--deterministic` is the default; use `--no-deterministic` only when stochastic actions are intentional.
+To play a local model, replace the pretrained path with its explicit `.zip` path, for example `agxcave_outputs/sb3/UnitreeH1-Locomotion-v0/unitree_h1_locomotion/<timestamp>/final_model.zip`. `--deterministic` is the default; use `--no-deterministic` only when stochastic actions are intentional.
 
 `--command-device keyboard` enables the task's configured velocity-command interface. It is an optional mode of the regular `agxcave play` command, not a separate H1 CLI.
 

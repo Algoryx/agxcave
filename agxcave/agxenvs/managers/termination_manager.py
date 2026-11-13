@@ -151,7 +151,7 @@ class TerminationManager(ManagerBase):
                 raise TypeError(f"Term '{name}': time_out must be bool, got {type(term_cfg.time_out)}.")
 
             # b) register & resolve common kwargs (noise etc.)
-            self._resolve_common_term_cfg(name, term_cfg, min_argc=1)
+            self._resolve_common_term_cfg(name, term_cfg)
 
             # c) store
             self._term_names.append(name)

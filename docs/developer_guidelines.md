@@ -7,9 +7,19 @@ Before committing to code review, please make sure
 - There are no linting and formatting issues from ruff
 - There are fewer pyright errors than on main - see [pyright](###pyright) below
 - No more `# type: ignore` or other ignores are introduced, and if one is then there is a comment explaining the reason - use very rarely!
-- There is a high-level description in [releaselog.md](../releaselog.md) explaining what this MR adds
+- There is a high-level description of what this MR adds in its own Markdown file under `changes/`, following [Releaselog entries](#releaselog-entries) below
 
 We also encourage asking Codex, Claude or other LLM to perform code review before human code review takes place.
+
+## Releaselog entries
+
+Do not edit `releaselog.md` directly for merge requests. Each MR must add its own Markdown file under `changes/`, with a unique filename based on the branch name. Replace `/` with `-`: for example, branch `fix/interactive-scene` uses `changes/fix-interactive-scene.md`. Add a distinguishing suffix if needed to keep the filename unique.
+
+The file must contain the entry exactly as it should appear in `releaselog.md`, including the two leading spaces before top-level list bullets and the indentation of any nested bullets or continuation lines. Do not add a heading or wrap the entry in a code fence. For example, the file contents could be:
+
+```markdown
+  - Fix interactive scene updates.
+```
 
 ## Running tests, linting and formatting
 
@@ -26,6 +36,16 @@ pytest
 ruff check
 ruff format
 ```
+
+### Pytest commandline parameters
+
+```bash
+uv run pytest -n 5 --dist=loadscope
+```
+
+Pytest uses five worker processes by default from `pyproject.toml`. Override this with
+`-n N` for a different worker count, or `-n 0` to run serially.
+`--dist=loadscope` groups test functions by module and test methods by class.
 
 ### pyright
 ```bash

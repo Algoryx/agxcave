@@ -7,14 +7,14 @@ import numpy as np
 
 import agx
 import agxOSG
+import agxPowerLine
 import agxSDK
 
 from agxPythonModules.utils.environment import root
 from agxPythonModules.tools.read_file import SimulationFile
 
-from agxcave.agxenvs.assets.articulation import Articulation
+from agxcave.agxenvs.assets.articulation import Articulation, powerline_shaft_transforms, reset_powerline
 from agxcave.agxenvs.assets.KomatsuForwarder.wheel_bogie import WheelBogie
-from agxcave.agxenvs.assets.inertial_measurement_unit import InertialMeasurementUnit
 from agxcave.agxenvs.assets.KomatsuForwarder.engine_control import EngineControl
 
 
@@ -29,7 +29,7 @@ class Forwarder895(Articulation):
     Create a komatsu forwarder from a given plx-file. This class will set up:
     - Signals for controlling the forwarder (forward speed and steering speed)
     - A special EngineControl class is added as a listener to control the toque of the engine
-    - An IMU in the front of the vehicle
+    - A reference frame in the front of the vehicle
     - Planetary Gears at the wheel bogies for correct behaviour of them
     - TwoBodyTires are set up for all wheels
     """
@@ -47,21 +47,8 @@ class Forwarder895(Articulation):
         positions = ["fl", "fr", "rl", "rr"]
         self.bogies = [WheelBogie(p, model_path, self._assembly) for p in positions]
 
-        # Transform of front_frame is a bit twisted for some reason, this is the transform needed to
-        # get the observer frame straight.
-        # fmt:off
-        transform = agx.AffineMatrix4x4(
-            0.997841,    0.0631858, -0.0179085, 0.0,
-           -0.00855103, -0.145365,  -0.989341,  0.0,
-           -0.0651156,   0.987358,  -0.144511,  0.0,
-            0.0,          0.0,        0.0,       1.0,
-        )
-        # fmt: on
-        self.observer = agx.ObserverFrame("front_frame_observer", self.get_rigid_body("FrontFrame"), transform)
-        self.sim.add(self.observer)
-        self.imu = InertialMeasurementUnit(self.observer, agx.EulerAngles(0, 0, -np.pi / 2, agx.EulerConvention.ZYXr))
-
-        self.engine_control = EngineControl(self.joint_interface.signals, self.imu)
+        self.observer = self.get_observer_frame("FrontFrame.front_frame_observer")
+        self.engine_control = EngineControl(self.joint_interface.signals, self.observer)
         self.sim.add(self.engine_control)
 
         self.rear_frame = self.get_rigid_body("RearFrame")
@@ -70,8 +57,16 @@ class Forwarder895(Articulation):
         self.remove_load()
         self._refresh_cached_members()
 
-    def reset(self):
-        super().reset()
+        # The drivetrain and grapple shafts, and their start transforms to restore on reset
+        powerline = agxPowerLine.PowerLine.find(self.sim, "OpenPlxPowerLine")
+        if powerline is None:
+            raise RuntimeError("Could not find: OpenPlxPowerLine")
+        self._powerline: agxPowerLine.PowerLine = powerline
+        self._shaft_transforms = powerline_shaft_transforms(powerline, exclude=self._bodies)
+
+    def _reset_internal_state(self) -> None:
+        # The grapple's coupled drivetrain holds the claws at an angle, so restore the shafts' rotation too
+        reset_powerline(self._powerline, self._shaft_transforms)
 
     def close(self) -> None:
         self.engine_control.close()

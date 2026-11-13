@@ -128,7 +128,7 @@ class EventManager(ManagerBase):
             if term_cfg.mode != "reset":
                 raise ValueError(f"Event term '{name}' has mode '{term_cfg.mode}', but only 'reset' is allowed.")
 
-            self._resolve_common_term_cfg(name, term_cfg, min_argc=1)
+            self._resolve_common_term_cfg(name, term_cfg)
 
             self._term_names.append(name)
             self._term_cfgs.append(term_cfg)

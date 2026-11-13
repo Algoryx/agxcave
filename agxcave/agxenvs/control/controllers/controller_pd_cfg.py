@@ -1,7 +1,9 @@
+import math
+
 from agxcave.agxenvs.utils.configclass import configclass
 
-from .controller_base_cfg import JointControllerBaseCfg
 from . import controller_pd
+from .controller_base_cfg import JointControllerBaseCfg
 
 
 @configclass
@@ -13,7 +15,7 @@ class IdealPDJointControllerCfg(JointControllerBaseCfg):
 
 @configclass
 class ImplicitJointControllerCfg(JointControllerBaseCfg):
-    """Configuration for an implicit constriant based controller."""
+    """Configuration for an implicit constraint based controller."""
 
     class_type: type = controller_pd.ImplicitJointController
     locked_at_zero_speed: bool = False
@@ -23,9 +25,27 @@ class ImplicitJointControllerCfg(JointControllerBaseCfg):
     Motor1D actuator; False also supports position (LockController) actuators.
     """
 
-    velocity_limit: float | None = None
-    """Positive float indicating the max allowed speed in the joints.
-    If None, no limit is applied."""
+    velocity_deadband: tuple[float, float] = (0.0, 0.0)
+    """Finite (lower, upper) velocity interval containing zero (rad/s or m/s).
+
+    Commands inside this inclusive interval become zero before velocity
+    limiting and coordinate conversion. Commands outside it are unchanged.
+    """
+
+    effort_deadband: tuple[float, float] = (0.0, 0.0)
+    """Finite (lower, upper) effort interval containing zero (Nm or N).
+
+    Commands inside this inclusive interval become zero before coordinate
+    conversion. Commands outside it are unchanged.
+    """
+
+    velocity_limits: tuple[float | None, float | None] = (None, None)
+    """Inclusive (lower, upper) joint velocity bounds (rad/s or m/s).
+
+    Specified bounds must be finite and contain zero: lower <= 0 <= upper.
+    None leaves the corresponding side unbounded. Limits apply before
+    coordinate conversion.
+    """
 
     velocity_limit_stiffness: float | None = None
     """Stiffness of constraint enforcing the velocity limit.
@@ -34,9 +54,27 @@ class ImplicitJointControllerCfg(JointControllerBaseCfg):
     If the controller is velocity based, the stiffness will be be the same as the actuator constraint.
     """
 
-    def __post_init__(self):
-        if self.velocity_limit is not None and self.velocity_limit <= 0.0:
-            raise ValueError("velocity_limit must be positive when specified")
+    def validate(self) -> None:
+        super().validate()
+        if (
+            len(self.velocity_deadband) != 2
+            or not all(math.isfinite(value) for value in self.velocity_deadband)
+            or not self.velocity_deadband[0] <= 0.0 <= self.velocity_deadband[1]
+        ):
+            raise ValueError("velocity_deadband must be a finite (lower, upper) interval containing zero")
+        if (
+            len(self.effort_deadband) != 2
+            or not all(math.isfinite(value) for value in self.effort_deadband)
+            or not self.effort_deadband[0] <= 0.0 <= self.effort_deadband[1]
+        ):
+            raise ValueError("effort_deadband must be a finite (lower, upper) interval containing zero")
+        if len(self.velocity_limits) != 2:
+            raise ValueError("velocity_limits must be a (lower, upper) interval")
+        lower, upper = self.velocity_limits
+        if lower is not None and (not math.isfinite(lower) or lower > 0.0):
+            raise ValueError("velocity_limits lower bound must be finite and nonpositive when specified")
+        if upper is not None and (not math.isfinite(upper) or upper < 0.0):
+            raise ValueError("velocity_limits upper bound must be finite and nonnegative when specified")
         if self.velocity_limit_stiffness is not None and self.velocity_limit_stiffness <= 0.0:
             raise ValueError("velocity_limit_stiffness must be positive when specified")
 
@@ -47,8 +85,10 @@ class DelayedImplicitJointControllerCfg(ImplicitJointControllerCfg):
 
     class_type: type = controller_pd.DelayedImplicitJointController
 
-    min_delay: int = 0
-    """Minimum number of simulation steps to delay commands."""
+    delay: int = 0
+    """Number of simulation steps to delay commands."""
 
-    max_delay: int = 0
-    """Maximum number of simulation steps to delay commands."""
+    def validate(self) -> None:
+        super().validate()
+        if self.delay < 0:
+            raise ValueError("delay must be non-negative")
