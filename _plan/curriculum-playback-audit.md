@@ -2,18 +2,115 @@
 
 ## Goal
 
-Provide a shared task-owned playback configuration contract and integrate policy
-playback callers. Task owners will choose their profiles in subsequent changes.
+Provide a shared task-owned playback configuration contract, integrate policy
+playback callers, and add task profiles as their owners choose evaluation values.
 
-Status: framework-only implementation authorized on 2026-11-13 after the team's
-discussion. Working on `feature/task-owned-play-mode`, based on fetched main
+Status: shared infrastructure committed as `26d52f93`; H1 profile authorized on
+2026-11-13 and implemented as the next change. Working on
+`feature/task-owned-play-mode`, based on fetched main
 `10d9e449`, in the existing curriculum worktree. The two planning documents were
 carried across without data loss. After confirming that they were its only unique
 changes, the prior audit branch was deleted locally and remotely at user request.
 The November 13 scope below supersedes the earlier proposed task migration.
 External task-provider packages are outside this audit.
 
-## Implementation scope agreed on 2026-11-13
+## H1 follow-up and current task inventory (2026-11-13)
+
+General configuration clarification, 2026-11-13: Nikia confirmed the hook must
+support every configured task field, including different train/play terrain
+sizes. Audited all callers: they already invoke the full configuration object's
+method before environment construction and pass that modified object onward.
+No field allowlist, curriculum-only filtering, or runtime API redesign is needed.
+Updated the base docstring and playback guide to state the full contract and show
+a terrain-size example. Extended the existing shared tests with a real nested
+RigidTerrainCfg to cover terrain resizing, saved settings, explicit overrides,
+training isolation, video copies and the LeRobot/SafeRL construction boundaries.
+No additional test functions or parameterized cases, no new H1 terrain defaults,
+and no automatic shared noise/scene-size defaults are introduced by this
+clarification. Focused playback/H1 tests: 54 passed, one expected skip in 20.64 s.
+Scoped Ruff check/format, Pyright (zero diagnostics on the two changed Python
+files), and `git diff --check` passed. Construction boundaries were intercepted;
+no full task simulation or terrain allocation was performed.
+
+After committing the framework change, Nikia requested H1 settings and an
+investigation of the other tasks. Nikia explicitly selected 0.54872 seconds for
+H1 playback, with the full forward range [-1, 2] m/s and advancement disabled.
+The loaded lateral/yaw ranges and command timing survive. Random phase on reset
+and the phase-provider term remain active. See [h1-play-mode.md](h1-play-mode.md)
+for the implementation and checks. Other task behavior is unchanged.
+
+### Inventory method and limits
+
+Loaded all 27 registered task configs on committed framework baseline `26d52f93`
+without constructing environments. Inspected active curriculum/event terms,
+commands, inheritance, and the implementations that consume those values.
+20 configs have active curricula; 7 do not. Absence of event terms does not imply
+absence of randomness: commands, terrain recipes, and asset reset code can sample
+independently. No built-in task config currently enables observation corruption
+or configures observation-term noise. Policy exploration noise in agent settings
+is a different mechanism.
+
+The table groups all 27 registrations. Numeric values describe current training
+configurations, not proposed defaults or recovered checkpoint state.
+
+| Family (registrations) | Curriculum / fresh playback before an owner profile | Other sampling / randomization | Owner decision |
+| --- | --- | --- | --- |
+| H1 (1) | Period starts at 0.64 s and decays to 0.54872; forward range expands from [-0.5, 0.5] to [-1, 2] m/s | Velocity resampling and random reset phase; no configured randomization events | Implemented approved fixed period/range, advancement disabled |
+| Excavator Reach (3) | Reach and Reach-3d schedule smoothness weight -0.01 -> -0.1 after 100k local steps, energy -0.001 -> -0.01 after 150k; Reach-Easy removes curricula | Joint reset sampling and position-command sampling; Easy narrows goals | Choose playback scoring weights and whether to retain joint/goal sampling; preserve Easy's disabled terms |
+| Rock Capturing (4) | Base, Vision, and Easy-v1 have attachment/rock position curricula plus reward schedules; Easy-v0 removes curricula | Attachment joints and rock reset pose; initial rock Y [4, 4], nominal target [2.5, 6.5] m | Choose explicit reset distributions and scoring, after addressing the separate range-propagation defect below |
+| Trenching with difficulty (5) | Base, Easy, Test, Vision, Vision-Easy start at configured difficulty 0.0; a 10-outcome history can change it by 0.1 within [0, 1] | Terrain generation plus, depending on variant, soil properties, tool friction and attachment pose | Earlier preference: freeze configured difficulty. Still requires progression control and a decision about each randomizer |
+| Trenching-Basic-Flat (1) | No active curriculum | No event randomizers; configured flat terrain | No curriculum fix needed; owner can add a profile for another concrete need |
+| Lift Cube (4) | Franka and three GoFa variants schedule action-rate/joint-velocity penalties -0.0001 -> -0.1 after 625k local steps | Cube reset X [0.4, 0.6], Y [-0.25, 0.25], Z fixed 0.055 m; goal-command sampling | Choose scoring weights; keep or select cube/goal distributions |
+| WARA (5) | Two Challenge and three Lift-Part-Easy variants retain the same two -0.0001 -> -0.1 penalty schedules at 625k | Challenge randomizes part-G position and absolute mass 0.8-1.2 kg; Easy randomizes part-F pose, including yaw, without the mass event | Choose scoring and retain/disable mass and pose randomization separately; Easy does not mean curriculum-free |
+| Forwarder (4) | Two Navigation and two Grasping registrations have no active curriculum | Grasping log piles use local RNG on reset, X/Y displacement up to 0.1 m, zero configured yaw deviation; navigation terrain is configured flat deformable or a deterministic rigid heightfield | No curriculum fix needed; owner can choose repeatable/fixed log arrangements through asset config |
+
+### Variant details and risks
+
+- Reach registrations: `Excavator-Reach-v0`, `Excavator-Reach-3d-v0`, and
+  `Excavator-Reach-Easy-v0`. Reward-only schedules affect reported scoring;
+  these weights are not policy observations. Starting playback's local step
+  counter at zero therefore has different consequences from H1's phase mismatch.
+- Rock registrations: `Rock-Capturing-v0`, `Rock-Capturing-Vision-v0`,
+  `Rock-Capturing-Easy-v0`, `Rock-Capturing-Easy-v1`. Smooth-movement reward weight
+  is 0.2 -> 2.0 and energy is -0.5 -> -0.1 after 150k local steps. Attachment
+  progression runs from 40k to 200k, rock position from 150k to 300k. Both position
+  terms mutate `env.cfg.events`, while EventManager consumes a deep copy. The
+  nominal final distributions cannot be assumed to have reached training resets.
+  This remains a source-traced separate defect, not a runtime-verified fix here.
+- Trenching registrations: `Trenching-v0`, `Trenching-Easy-v0`,
+  `Trenching-Test-v0`, `Trenching-Vision-v0`, `Trenching-Vision-Easy-v0`.
+  Difficulty feeds terrain generation and termination thresholds: retain its
+  provider when freezing progression. Current subclass updates terrain inputs
+  before scene reset. Base/Easy/Vision randomize cohesion 0-100 Pa, friction angle
+  10-50 degrees, tool friction 0.1-1.0 and attachment distance 2-4.5 m. Test disables
+  the soil/tool friction events; Vision-Easy disables all three and uses a flat
+  terrain recipe. Do not re-enable them in an inherited profile. The recipe's
+  initial 0.2 parameter is superseded by the curriculum's configured 0.0 on reset.
+- Cube registrations: `Lift-Cube-Franka-v0`, `Lift-Cube-GoFa-v0`,
+  `Lift-Cube-GoFa-Task-Space-Position-v0`, `Lift-Cube-GoFa-Task-Space-Pose-v0`.
+- WARA registrations: `Wara-Challenge-Joint-Space-v0`,
+  `Wara-Challenge-Task-Space-v0`, `Wara-Lift-Part-Easy-Joint-Space-v0`,
+  `Wara-Lift-Part-Easy-Task-Space-v0`, `Wara-Lift-Part-Easy-Policy-v0`.
+  Challenge resets part G within table-centred +/-0.12 m X and +/-0.06 m Y;
+  Easy resets part F within X [0.5, 1.0], Y [-0.25, 0.25], Z 0.15 m and yaw +/-pi.
+  The mass event sets kilograms directly, not a multiplier on nominal mass.
+- Forwarder registrations: `Forwarder-Navigation-v0`,
+  `Forwarder-Navigation-RigidTerrain-v0`, `Forwarder-Grasping-v0`,
+  `Forwarder-Grasping-Boom-Tip-Control-v0`. LogPileCfg.seed defaults to None;
+  a fixed seed gives a repeatable sequence, not identical placement every reset.
+  Explicit poses or zero displacement select different evaluation conditions.
+
+### Owner rollout
+
+Each owner can add `play_mode()` on their own config independently. They should
+choose progression, scoring, command/reset distributions and domain randomization
+separately, preserve inherited disabled terms, and test actual consumed values.
+Keep unrelated saved settings intact; caller precedence already permits explicit
+overrides. New tasks inherit the no-op until they deliberately define a profile.
+There is no requirement to supply every value at the command line or implement
+backend-specific profiles. See [playback_settings.md](../docs/playback_settings.md).
+
+## Initial framework implementation scope (2026-11-13, commit 26d52f93)
 
 ### Decisions
 
@@ -104,25 +201,36 @@ External task-provider packages are outside this audit.
   registry contains 27 built-in task configurations, not the audit's historical
   count of 26. The focused batch includes 113 pre-existing cases and 46 additions.
 
-### Proposed MR description
+## Current proposed MR description
 
 Title: Add task-owned playback settings across learning backends
 
-Policy playback previously had no shared task-config hook for selecting evaluation
-curriculum and randomization settings. Add `ManagerBasedEnvCfg.play_mode()` and
+Policy playback previously had no shared task-config hook for selecting playback
+settings across the full environment configuration, including terrain size,
+assets, observations, simulation, curricula, commands and randomization.
+Add `ManagerBasedEnvCfg.play_mode()` and
 invoke it before construction in SB3 PPO/SAC, sync/async LeRobot, SafeRL playback,
 and SB3 evaluation videos. The base hook is a no-op; task owners can add their
-profiles independently, with all existing task settings retained in this MR.
+profiles independently.
+
+Add H1's chosen evaluation profile: a fixed 0.54872-second gait period and forward
+commands from -1 to 2 m/s, with curriculum advancement disabled. Expose the starting
+period through the existing curriculum parameters, preserving the 0.64-second
+training default and gait-phase/command sampling. Other task settings remain
+unchanged; their curricula and randomization are inventoried for owner follow-up.
 
 SB3 preserves saved YAML as the baseline and applies explicit playback overrides
 after the task profile. LeRobot opts in only for policy playback, preserving
 collection and dataset replay defaults. Video evaluation applies the profile to
 an independent copy of the resolved run config, preserving unrelated run settings.
 
-Validation: 159 focused tests passed; scoped Ruff/format and whitespace checks pass.
-Project-wide Pyright matches the same three pre-existing main diagnostics.
-No AGX rollout/training/video run was performed. Checkpoint-state restoration and
-task-specific curriculum/randomization choices are outside this framework MR.
+Validation: the initial framework batch passed 159 cases. The H1 follow-up batch
+passed 54 with one expected skip of H1 in the base-no-op compatibility test;
+H1 has its own assertions. Scoped Ruff/format and whitespace checks pass.
+Project-wide Pyright matches the same three existing diagnostics, with no new
+errors. All 11 gait cases also passed after the final type annotation adjustment.
+No AGX rollout/training/video run was performed. Checkpoint-state restoration is
+outside this MR; profiles select evaluation conditions, not inferred model state.
 
 ## Revalidation and proposal: 2026-11-12
 

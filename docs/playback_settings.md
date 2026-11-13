@@ -2,16 +2,24 @@
 
 Environment configurations inherit `ManagerBasedEnvCfg.play_mode()`. A policy
 playback caller invokes this method before constructing the environment. A task
-can override it to select its playback curriculum, commands, rewards, reset
-distributions, and domain randomization settings.
+can override it to adjust any part of its environment configuration: terrain
+size, assets, sensors, observations, actions, rewards, simulation settings,
+curricula, commands, reset distributions, or domain randomization.
 
-The base method does nothing. Existing built-in tasks retain their configuration
+The hook belongs to the configuration class (`ManagerBasedEnvCfg`, in
+`manager_based_env_cfg.py`). It changes the inputs used to construct the runtime
+`ManagerBasedEnv`; it does not resize or rebuild an already-running environment.
+Training and playback can therefore share one config class, with their differences
+declared in its `play_mode()` method. Separate train/play config files are not
+required.
+
+The base method does nothing. Tasks inheriting it retain their configuration
 and curriculum progression until their owners define a profile. This shared
 infrastructure does not choose an initial or final curriculum stage, freeze all
 curricula, or disable randomization automatically.
 
 Ordinary users can run the same `agxcave play` command. They do not need to supply
-all curriculum settings; a task's method provides its defaults. Explicit playback
+all playback settings; a task's method provides its defaults. Explicit playback
 overrides can change those defaults where the caller supports them.
 
 ## Implementing a task profile
@@ -20,20 +28,31 @@ Override `play_mode()` on the owning environment config, modify that instance in
 place, and call `super().play_mode()`. The method returns `None`. The configuration
 has been loaded, but there is no runtime environment or manager state to inspect.
 
-For example, a locomotion task whose command config already exposes a curriculum
-switch can freeze its configured gait/command progression while keeping the gait
-phase provider and ordinary velocity-command sampling:
+For example, a locomotion task can use a smaller terrain for playback and freeze
+curriculum progression in the same method. With a rigid-terrain config whose
+training grid is 201 by 201, this example selects a 101-by-101 playback grid:
 
 ```python
 def play_mode(self) -> None:
     super().play_mode()
+    self.scene.terrain.num_elements_x = 101
+    self.scene.terrain.num_elements_y = 101
     self.commands.base_velocity.curriculum = False
 ```
 
-This example does not select a gait period or enlarge command ranges. Those are
-separate task-owner choices. If a curriculum currently hard-codes a starting
-value, expose it through that curriculum's configuration before selecting it in
-the profile. The shared hook does not make hard-coded runtime values configurable.
+Training still uses the configured 201-by-201 grid because it does not call this
+method. Playback uses the changed grid when constructing the terrain. This is an
+illustration, not H1's selected terrain size; the current H1 profile below changes
+only its gait period and forward-command settings.
+
+The method can also modify or replace configured assets, sensors, observation
+groups, reward terms, or other task fields. Fields it leaves untouched retain the
+loaded run settings. Explicit overrides can still change the playback grid, for
+example `--hydra-override env.scene.terrain.num_elements_x=151` in SB3 playback.
+
+Values must be exposed in configuration to be selected here. If a curriculum or
+another runtime object hard-codes a value, expose it through its owning config
+before selecting it in the profile.
 
 Task owners should:
 
@@ -50,6 +69,31 @@ Task owners should:
 - Preserve inherited easier variants, disabled terms, and per-instance isolation.
   Test the effective runtime behavior as well as the config values when adding a
   task-specific profile.
+
+## H1 playback profile
+
+`UnitreeH1-Locomotion-v0` defines these playback defaults:
+
+| Setting | Training starts with | Playback |
+| --- | --- | --- |
+| Gait period | 0.64 s | 0.54872 s |
+| Forward velocity commands | -0.5 to 0.5 m/s | -1 to 2 m/s |
+| Curriculum advancement | Enabled | Disabled |
+
+The profile preserves the configured lateral/yaw ranges (registered defaults:
+±0.5 m/s and ±1 rad/s), command resampling interval (default: 10 s), and random
+gait phase on reset. The `vel_prog` term remains active as the gait-phase provider.
+H1 currently configures no observation noise or randomization events to disable.
+Other tasks still inherit the base no-op until their owners add profiles.
+
+These are evaluation conditions, including for an intermediate checkpoint. To
+evaluate SB3 playback at another known gait period, for example, add
+`--hydra-override env.curriculums.vel_prog.params.initial_cycle_time=0.6` to the
+play command. To narrow forward commands, add
+`--hydra-override "env.commands.base_velocity.ranges.lin_vel_x=[-0.5,0.5]"`.
+The gait period must be finite and greater than zero. Explicit overrides apply
+after the profile, so they can also deliberately re-enable progression with
+`--hydra-override env.commands.base_velocity.curriculum=true`.
 
 ## Configuration precedence
 

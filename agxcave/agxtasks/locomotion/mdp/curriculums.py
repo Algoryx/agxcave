@@ -1,3 +1,5 @@
+from typing import cast
+
 import numpy as np
 
 from agxcave.agxenvs.manager_based_env import ManagerBasedEnv
@@ -8,7 +10,11 @@ from .commands.velocity_command import UniformVelocityCommand
 
 
 class WalkingCurriculum(ManagerTermBase):
-    """Expands velocity ranges and speeds up the gait cycle as the robot learns."""
+    """Expands velocity ranges and speeds up the gait cycle as the robot learns.
+
+    ``cfg.params["initial_cycle_time"]`` selects the starting gait period in
+    seconds; omitted values retain the 0.64-second training default.
+    """
 
     def __init__(self, cfg: CurriculumTermCfg, env: ManagerBasedEnv):
         super().__init__(cfg, env)
@@ -20,7 +26,9 @@ class WalkingCurriculum(ManagerTermBase):
         self.min_lin_vel = -1.0
         self.min_cycle_time = 0.54872
         self.base_cycle_time = 0.64
-        self.cycle_time = self.base_cycle_time
+        self.cycle_time = cast(float, cfg.params.get("initial_cycle_time", self.base_cycle_time))
+        if not np.isfinite(self.cycle_time) or self.cycle_time <= 0.0:
+            raise ValueError("initial_cycle_time must be finite and greater than zero.")
         self.gait_phase_offset = 0.0
 
     def reset(self) -> None:

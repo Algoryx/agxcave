@@ -35,8 +35,11 @@ class ManagerBasedEnvCfg(ConfigBase):
 
         Playback callers invoke this after loading the environment configuration
         and before explicit playback overrides and environment construction.
-        Override this method in a task config to select curriculum and domain
-        randomization settings. Call ``super().play_mode()`` in overrides.
+        Override this method in a task config to adjust any configuration fields,
+        including scene/terrain size, assets, observations, simulation settings,
+        curricula, commands, rewards, and randomization. This runs before runtime
+        objects exist, so construction uses the modified configuration.
+        Call ``super().play_mode()`` in overrides.
 
         The default is a no-op: it neither freezes curricula nor changes noise,
         resets, or command sampling. A profile does not restore checkpoint state.

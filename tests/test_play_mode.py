@@ -25,6 +25,7 @@ from agxcave.agxenvs.manager_based_env_cfg import TerminationsCfg
 from agxcave.agxenvs.managers import TerminationTermCfg
 from agxcave.agxenvs.mdp import time_out
 from agxcave.agxenvs.scene import InteractiveSceneCfg
+from agxcave.agxenvs.terrains.terrain_model_cfg import RigidTerrainCfg
 from agxcave.agxenvs.utils.configclass import configclass
 from agxcave.agxenvs.utils.hydra_utils import hydra_task_config
 from agxcave.agxenvs.utils.parse_cfg import parse_env_cfg
@@ -38,11 +39,16 @@ TASK = "PlayModeContractTest-v0"
 
 
 @configclass
+class PlaybackSceneCfg(InteractiveSceneCfg):
+    terrain: RigidTerrainCfg = RigidTerrainCfg(num_elements_x=201, num_elements_y=201, element_size=0.2)
+
+
+@configclass
 class PlaybackEnvCfg(ManagerBasedEnvCfg):
     """Synthetic task profile; no built-in task settings are chosen by these tests."""
 
     decimation: int = 1
-    scene: InteractiveSceneCfg = InteractiveSceneCfg()
+    scene: PlaybackSceneCfg = PlaybackSceneCfg()
     actions: object = {}
     observations: object = {}
     rewards: object = {}
@@ -62,6 +68,8 @@ class PlaybackEnvCfg(ManagerBasedEnvCfg):
         self.observed_marker = self.marker
         self.marker = "playback"
         self.seed = 99
+        self.scene.terrain.num_elements_x = 51
+        self.scene.terrain.num_elements_y = 51
         self.sim.headless = False
         self.sim.render_interval = 7
         self.terminations.max_steps.params["limit"] = 20
@@ -101,12 +109,14 @@ def test_general_config_loading_does_not_apply_play_mode(registered_task):
     first = parse_env_cfg(registered_task)
     assert isinstance(first, PlaybackEnvCfg)
     first.play_mode()
+    assert first.scene.terrain.num_elements_x == first.scene.terrain.num_elements_y == 51
     second = parse_env_cfg(registered_task)
     assert isinstance(second, PlaybackEnvCfg)
     assert second.marker == "registered"
     assert second.profile_calls == 0
     assert second.seed == 0
     assert second.terminations.max_steps.params["limit"] == 10
+    assert second.scene.terrain.num_elements_x == second.scene.terrain.num_elements_y == 201
 
 
 def test_hydra_keeps_task_subclass_without_implicitly_applying_profile(registered_task, tmp_path, monkeypatch):
@@ -116,6 +126,7 @@ def test_hydra_keeps_task_subclass_without_implicitly_applying_profile(registere
         [
             "test",
             "env.marker=hydra",
+            "env.scene.terrain.num_elements_x=301",
             f"hydra.run.dir={tmp_path}",
             "hydra.output_subdir=null",
             "hydra.job.chdir=false",
@@ -128,7 +139,9 @@ def test_hydra_keeps_task_subclass_without_implicitly_applying_profile(registere
         assert isinstance(cfg, PlaybackEnvCfg)
         assert cfg.marker == "hydra"
         assert cfg.profile_calls == 0
+        assert cfg.scene.terrain.num_elements_x == 301
         cfg.play_mode()
+        assert cfg.scene.terrain.num_elements_x == 51
         received.append(cfg)
 
     try:
@@ -151,7 +164,15 @@ def test_sb3_loads_task_profile_before_explicit_overrides(
     model_path.touch()
     if saved_config:
         (tmp_path / "env.yaml").write_text(
-            yaml.safe_dump({"marker": "saved", "sim": {"dt": 0.031}, "seed": 7}), encoding="utf-8"
+            yaml.safe_dump(
+                {
+                    "marker": "saved",
+                    "sim": {"dt": 0.031},
+                    "seed": 7,
+                    "scene": {"terrain": {"num_elements_x": 401, "element_size": 0.3}},
+                }
+            ),
+            encoding="utf-8",
         )
     cfg = parse_env_cfg(registered_task)
     arguments = [
@@ -172,6 +193,8 @@ def test_sb3_loads_task_profile_before_explicit_overrides(
             "env.seed=11",
             "--hydra-override",
             "env.sim.render_interval=4",
+            "--hydra-override",
+            "env.scene.terrain.num_elements_x=101",
         ]
     args = configure_parser(argparse.ArgumentParser()).parse_args(arguments)
     args.agx_args = []
@@ -194,6 +217,9 @@ def test_sb3_loads_task_profile_before_explicit_overrides(
     assert cfg.sim.dt == (0.031 if saved_config else 0.02)
     assert cfg.sim.headless is True
     assert cfg.sim.render_interval == 2
+    assert cfg.scene.terrain.num_elements_x == (101 if explicit_overrides else 51)
+    assert cfg.scene.terrain.num_elements_y == 51
+    assert cfg.scene.terrain.element_size == (0.3 if saved_config else 0.2)
 
 
 @pytest.mark.parametrize("control", ["random", "policy"])
@@ -218,6 +244,8 @@ def test_lerobot_only_applies_profile_when_explicitly_requested(registered_task,
     assert cfg.sim.headless is True
     assert cfg.sim.render_interval == 0
     assert cfg.terminations.max_steps.params["limit"] == 3
+    expected_size = 51 if play_mode else 201
+    assert cfg.scene.terrain.num_elements_x == cfg.scene.terrain.num_elements_y == expected_size
 
 
 class OneStepEnv(gym.Env):
@@ -245,6 +273,7 @@ def test_video_evaluation_uses_independent_run_config(registered_task, tmp_path,
     cfg.sim.dt = 0.037
     cfg.sim.headless = True
     cfg.sim.render_interval = 0
+    cfg.scene.terrain.element_size = 0.4
     captured = []
 
     def make_env(task, *, cfg, **kwargs):
@@ -283,11 +312,16 @@ def test_video_evaluation_uses_independent_run_config(registered_task, tmp_path,
         assert evaluation_cfg.sim.dt == 0.037
         assert evaluation_cfg.sim.headless is False
         assert evaluation_cfg.sim.render_interval == 7
+        assert evaluation_cfg.scene.terrain is not cfg.scene.terrain
+        assert evaluation_cfg.scene.terrain.num_elements_x == evaluation_cfg.scene.terrain.num_elements_y == 51
+        assert evaluation_cfg.scene.terrain.element_size == 0.4
     assert cfg.marker == "run override"
     assert cfg.profile_calls == 0
     assert cfg.sim.dt == 0.037
     assert cfg.sim.headless is True
     assert cfg.sim.render_interval == 0
+    assert cfg.scene.terrain.num_elements_x == cfg.scene.terrain.num_elements_y == 201
+    assert cfg.scene.terrain.element_size == 0.4
 
 
 def test_saferl_applies_profile_before_hydra_and_cli_overrides(registered_task, tmp_path, monkeypatch):
@@ -303,7 +337,13 @@ def test_saferl_applies_profile_before_hydra_and_cli_overrides(registered_task, 
     monkeypatch.setattr(
         HydraConfig,
         "get",
-        staticmethod(lambda: SimpleNamespace(overrides=SimpleNamespace(task=["env.marker=user", "env.seed=11"]))),
+        staticmethod(
+            lambda: SimpleNamespace(
+                overrides=SimpleNamespace(
+                    task=["env.marker=user", "env.seed=11", "env.scene.terrain.num_elements_x=101"]
+                )
+            )
+        ),
     )
     captured = []
 
@@ -323,3 +363,5 @@ def test_saferl_applies_profile_before_hydra_and_cli_overrides(registered_task, 
     assert cfg.marker == "user"
     assert cfg.seed == 11
     assert cfg.sim.headless is True
+    assert cfg.scene.terrain.num_elements_x == 101
+    assert cfg.scene.terrain.num_elements_y == 51
