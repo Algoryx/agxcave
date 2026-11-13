@@ -68,19 +68,13 @@ def test_wara_parts_have_physical_finishes_and_keep_existing_color_maps(asset):
             assert material.hasTexturePath(agxCollide.RenderMaterial.DIFFUSE_TEXTURE) or material.hasTextureData(
                 agxCollide.RenderMaterial.DIFFUSE_TEXTURE
             )
-    if folder in ("box_a", "box_a_001", "box_b", "box_b.001"):
-        for material in mapped.values():
-            color = material.getDiffuseColor()
-            assert (color.x(), color.y(), color.z()) == pytest.approx((0.0, 0.00202864, 0.419714))
-            assert not material.hasTexturePath(agxCollide.RenderMaterial.DIFFUSE_TEXTURE)
-            assert not material.hasTextureData(agxCollide.RenderMaterial.DIFFUSE_TEXTURE)
     if folder in ("part_d.001", "part_g.001"):
         # Mixed metal/rubber assemblies keep their authored UV masks; generic
         # whole-surface normal maps cannot follow those material boundaries.
         for material in mapped.values():
             for texture in (agxCollide.RenderMaterial.ROUGHNESS_TEXTURE, agxCollide.RenderMaterial.METALLIC_TEXTURE):
                 assert material.hasTexturePath(texture) or material.hasTextureData(texture)
-    if folder == "gray_screen":
+    if folder in ("box_a", "box_a_001", "box_b", "box_b.001", "gray_screen"):
         for material in mapped.values():
             assert material.hasTextureData(agxCollide.RenderMaterial.DIFFUSE_TEXTURE)
         for geometry in result.toAgxVisualsMapper().getAddedVisualGeometries():
