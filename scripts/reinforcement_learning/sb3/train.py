@@ -198,7 +198,14 @@ def main(env_cfg, agent_cfg):
     if args_cli.headless:
         env_cfg.sim.headless = True
 
-    num_envs = args_cli.num_envs or agent_cfg["num_envs"]
+    num_envs = (
+        args_cli.num_envs if args_cli.num_envs is not None else agent_cfg.get("num_envs", agent_cfg.get("num-envs"))
+    )
+    if not isinstance(num_envs, int) or num_envs < 1:
+        raise ValueError(
+            f"Invalid number of parallel environments: {num_envs!r}. "
+            "Set a positive integer using --num-envs or agent.num_envs in the config file."
+        )
     device = args_cli.device if args_cli.device != "cpu" else agent_cfg["device"]
     save_freq = (args_cli.save_freq or agent_cfg.get("save_freq", 0)) * num_envs
     total_timesteps = args_cli.total_timesteps or agent_cfg.get(
