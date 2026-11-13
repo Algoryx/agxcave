@@ -491,7 +491,7 @@ class EpisodeStatsWrapper(gym.ObservationWrapper):
         """Extract and flatten the policy observation."""
         policy_obs = observation["policy"]
         if torch.is_tensor(policy_obs):
-            policy_obs = policy_obs.squeeze(0).cpu().numpy()
+            policy_obs = policy_obs.detach().cpu().numpy().reshape(self.observation_space.shape)
         return policy_obs
 
     def step(self, action):

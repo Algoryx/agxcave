@@ -337,12 +337,13 @@ class WaraChallengeSceneCfg(InteractiveSceneCfg):
         ),
         friction_model=FrictionModelCfg(),
     )
+    # Boxes grip the rough pallet timber; the part slides on the boxes' smooth plastic.
     container_table_cm = ContactMaterialCfg(
         entity1=AssetMaterialRef(asset_name="box_table_right", material_name="ContainerMaterial"),
         entity2=AssetMaterialRef(asset_name="table", material_name="TableMaterial"),
         parameters=ContactMaterialParametersCfg(
             restitution=0.0,
-            friction_coefficient=0.5,
+            friction_coefficient=0.8,
         ),
         friction_model=FrictionModelCfg(),
     )
@@ -361,7 +362,7 @@ class WaraChallengeSceneCfg(InteractiveSceneCfg):
         parameters=ContactMaterialParametersCfg(
             youngs_modulus=RIGID_CONTACT_YOUNGS_MODULUS,
             restitution=0.0,
-            friction_coefficient=1.0,
+            friction_coefficient=0.3,
         ),
         friction_model=FrictionModelCfg(),
     )

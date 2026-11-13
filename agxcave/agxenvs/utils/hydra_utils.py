@@ -9,7 +9,7 @@
 import functools
 from collections.abc import Callable
 from enum import Enum
-from typing import Any, Concatenate, cast
+from typing import Any, Concatenate, cast, overload
 
 try:
     import hydra
@@ -22,12 +22,21 @@ import numpy as np
 import gymnasium as gym
 
 from agxcave.agxenvs import ManagerBasedEnvCfg
+from agxcave.agxenvs.utils.configclass import ConfigBase
 from agxcave.agxenvs.utils.dict import replace_slices_with_strings, replace_strings_with_slices
 from agxcave.agxenvs.utils.parse_cfg import _resolve_entry_point
 
 
 # Your existing helper functions (convert_numpy_types_minimal, etc.) are fine and remain unchanged.
-def convert_numpy_types_minimal(data):
+@overload
+def convert_numpy_types_minimal[K](data: dict[K, Any]) -> dict[K, Any]: ...
+
+
+@overload
+def convert_numpy_types_minimal(data: object) -> object: ...
+
+
+def convert_numpy_types_minimal(data: Any) -> Any:
     if isinstance(data, dict):
         return {k: convert_numpy_types_minimal(v) for k, v in data.items()}
     elif isinstance(data, (list, tuple)):
@@ -107,13 +116,15 @@ def _store_task_config(task_name: str, cfg_dict: dict):
         ConfigStore.instance().store(name=task_name, node=cfg_dict)
 
 
-def register_task_to_hydra(task_name: str, agent_cfg_entry_point: str) -> tuple[ManagerBasedEnvCfg, dict]:
+def register_task_to_hydra(
+    task_name: str, agent_cfg_entry_point: str
+) -> tuple[ManagerBasedEnvCfg, ConfigBase | dict[str, Any] | None]:
     spec = gym.spec(task_name)
     env_cfg_entry = spec.kwargs.get("env_cfg_entry_point")
     if env_cfg_entry is None:
         raise ValueError(f"Gym spec '{task_name}' does not define 'env_cfg_entry_point' in kwargs.")
     env_cfg = _resolve_entry_point(env_cfg_entry)
-    agent_cfg = None
+    agent_cfg: ConfigBase | dict[str, Any] | None = None
     if agent_cfg_entry_point:
         agent_cfg_entry = spec.kwargs.get(agent_cfg_entry_point)
         if agent_cfg_entry:

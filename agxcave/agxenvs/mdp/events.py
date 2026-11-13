@@ -133,28 +133,6 @@ def randomize_rock_density(
     rock.updateMassProperties()
 
 
-def randomize_excavator_configuration(
-    env,
-    excavator_cfg: SceneEntityCfg,
-) -> None:
-    """
-    Compute a new excavator placement based on the current rock CM, then set it.
-    Assumes env._generate_excavator_configuration(rock_cm: agx.Vec3) → (x, y, z).
-    """
-    # Look up both rock and excavator
-    rock = env.scene.assets[excavator_cfg.rock_cfg.name]  # or pass rock_cfg separately
-    excavator = env.scene.assets[excavator_cfg.name]
-
-    # 1) Get rock’s CM position
-    rock_cm = rock.getCmPosition()
-
-    # 2) Ask env to generate (x,y,z) for excavator
-    new_xyz = env._generate_excavator_configuration(rock_cm)
-    pos = agx.Vec3(new_xyz[0], new_xyz[1], new_xyz[2])
-    excavator.setCmPosition(pos)
-    excavator.setVelocity(agx.Vec3(0, 0, 0))
-
-
 def merge_scene_prop(env: ManagerBasedEnv, asset_cfg: SceneEntityCfg):
     asset = env.scene.assets[asset_cfg.name]
     if isinstance(asset, Articulation):

@@ -10,8 +10,9 @@ from agxPythonModules.agxRender.environment import simulation
 from agxcave.agxenvs.assets.asset_base import AssetBase
 
 if TYPE_CHECKING:
-    from .rigid_body_collection_cfg import RigidBodyCollectionCfg
     from .rigid_body import RigidBody
+    from .rigid_body_cfg import RigidBodyCfg
+    from .rigid_body_collection_cfg import RigidBodyCollectionCfg
 
 logger = logging.getLogger(__name__)
 
@@ -35,7 +36,7 @@ class RigidBodyCollection(AssetBase):
             cfg = body_cfg.copy()
             if cfg.name is None:
                 cfg.name = name
-            asset = cfg.class_type(cfg)
+            asset = self._create_asset(cfg)
             self.assets[name] = asset
             self.bodies[name] = asset.body
             self._assembly.add(asset.body)
@@ -43,6 +44,10 @@ class RigidBodyCollection(AssetBase):
         simulation().add(self._assembly)
         # TODO Remove
         self._body = None
+
+    def _create_asset(self, cfg: RigidBodyCfg) -> RigidBody:
+        """Construct one configured child asset. Subclasses may provide runtime context."""
+        return cfg.class_type(cfg)
 
     def _create_visual(self) -> None:
         # Visuals are created by each rigid body asset itself.
