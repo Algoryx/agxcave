@@ -5,8 +5,10 @@ const blue_box is Visuals.Materials.Material:
 	with Visuals.Materials.SurfaceFeatures.BaseColor
 	with Visuals.Materials.SurfaceFeatures.Roughness
 	with Visuals.Materials.SurfaceFeatures.Metallic
-	base_color_tint: { 0, 0.00202864, 0.419714, 1.0}
-	roughness: 0.5
+	base_color_map: BluePlasticAlbedo
+	base_color_tint: {1.0, 1.0, 1.0, 1.0}
+	# Matte moulded plastic: the real boxes show no mirror-like reflections.
+	roughness: 0.6
 	metallic: 0
 
 trait box_aBody:
