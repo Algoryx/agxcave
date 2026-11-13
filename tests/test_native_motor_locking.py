@@ -33,7 +33,7 @@ def test_configured_motor_flag_is_authoritative(configured, native, delayed):
     motor = joint.motor_actuator
     motor.setLockedAtZeroSpeed(native)
     cfg = (
-        DelayedImplicitJointControllerCfg(locked_at_zero_speed=configured, min_delay=2, max_delay=2)
+        DelayedImplicitJointControllerCfg(locked_at_zero_speed=configured, delay=2)
         if delayed
         else ImplicitJointControllerCfg(locked_at_zero_speed=configured)
     )
@@ -51,7 +51,7 @@ def test_configured_motor_flag_is_authoritative(configured, native, delayed):
         if isinstance(controller, DelayedImplicitJointController):
             assert len(controller._target_history) == 3
             assert all(target.velocity == 0.0 for target in controller._target_history)
-            assert controller._delay_steps == 2
+            assert controller.cfg.delay == 2
     assert body is not None
 
 
@@ -68,7 +68,7 @@ def test_motor_parameters_survive_construction_and_reset(configured):
         locked_at_zero_speed=configured,
         stiffness=2e6,
         damping=convertSpookDampingToDampingCoefficient(0.07, 2e6),
-        velocity_limit=0.5,
+        velocity_limits=(-0.5, 0.5),
     )
     controller = ImplicitJointController(cfg, joint, "slide_input", CommandMode.VELOCITY)
     for _ in range(3):
@@ -79,7 +79,7 @@ def test_motor_parameters_survive_construction_and_reset(configured):
         assert joint.range_limit == (-0.2, 0.3)
         assert motor.getElasticity() == pytest.approx(2e6)
         assert motor.getDamping() == pytest.approx(0.07)
-        assert cfg.velocity_limit == 0.5
+        assert cfg.velocity_limits == (-0.5, 0.5)
         controller.reset()
     assert body is not None
 
