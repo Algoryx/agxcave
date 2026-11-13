@@ -1,0 +1,1 @@
+  - Document asset authoring policy: maximize OpenPLX usage, minimize new Python code, and subclass Articulation for robot assets only when absolutely necessary. Require agents to read the policy and discuss exceptions with the person requesting the work before implementation.

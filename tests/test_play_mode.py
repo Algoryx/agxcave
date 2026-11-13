@@ -283,13 +283,16 @@ def test_video_evaluation_uses_independent_run_config(registered_task, tmp_path,
         return OneStepEnv()
 
     monkeypatch.setattr(gym, "make", make_env)
-    monkeypatch.setattr(wrappers, "EpisodeStatsWrapper", lambda env: env)
+    monkeypatch.setattr(wrappers, "EpisodeStatsWrapper", lambda env, **kwargs: env)
     monkeypatch.setattr(subprocess, "run", lambda *args, **kwargs: SimpleNamespace(returncode=1))
     monkeypatch.setattr(time, "sleep", lambda seconds: None)
     callback = VideoEvalCallback(registered_task, cfg, eval_freq=1, save_path=str(tmp_path), verbose=0)
     callback.model = cast(
         BaseAlgorithm,
-        SimpleNamespace(env=None, predict=lambda obs, **kwargs: (np.zeros((1, 1), dtype=np.float32), None)),
+        SimpleNamespace(
+            get_vec_normalize_env=lambda: None,
+            predict=lambda obs, **kwargs: (np.zeros((1, 1), dtype=np.float32), None),
+        ),
     )
 
     if record_video:

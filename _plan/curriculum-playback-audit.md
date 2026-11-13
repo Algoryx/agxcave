@@ -15,6 +15,22 @@ changes, the prior audit branch was deleted locally and remotely at user request
 The November 13 scope below supersedes the earlier proposed task migration.
 External task-provider packages are outside this audit.
 
+## Merge with origin/main eaad6c10
+
+Resolved the two callback conflicts by retaining `_create_eval_cfg()` in both
+evaluation paths. The helper deep-copies the training configuration, applies
+`play_mode()` and enables rendering. Retained main's observation-group/policy
+forwarding and dictionary/VecNormalize handling, including
+`get_vec_normalize_env()`, `norm_obs_keys` and reward-only normalization.
+Use main's `copy.deepcopy` import style without a duplicate import.
+
+Updated the branch's video-test doubles to implement the combined callback
+interface, and main's new callback fixtures to use real ManagerBasedEnvCfg
+instances with the inherited no-op hook. No tests removed or runtime adapters
+added. Focused callback/playback/CLI/H1 batch: 171 passed, one expected skip in
+24.85 s. Scoped Ruff/format, Pyright (zero diagnostics), and whitespace checks
+passed. Merge completion remains with the user.
+
 ## Review follow-up on 9471d178 (2026-11-13)
 
 ### Findings and decisions

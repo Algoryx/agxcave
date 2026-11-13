@@ -66,8 +66,8 @@ class ImplicitJointController(JointControllerBase):
         if cfg.damping is not None:
             self.joint.actuator_damping = cfg.damping
 
-        if cfg.locked_at_zero_speed:
-            self.joint.actuator_locked_at_zero_speed = True
+        if self.joint.has_motor_actuator or cfg.locked_at_zero_speed:
+            self.joint.actuator_locked_at_zero_speed = cfg.locked_at_zero_speed
 
         if (
             any(bound is not None for bound in cfg.velocity_limits)
