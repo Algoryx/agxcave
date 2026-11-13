@@ -459,6 +459,8 @@ Images must be at least **36 × 36 pixels**. Supported formats are:
 
 Mixing float and `uint8` images in the same dictionary policy is not currently supported.
 
+With SB3's default feature extractor, float images cannot be combined with non-image 3D observation tensors: SB3 treats every 3D tensor as an image. Vector observations can be combined with float images.
+
 **RGB images**
 
 Float camera terms must declare their bounds using `clip`. For example, `camera_rgb` returns values in `[0, 1]`, but its observation space remains unbounded unless you set `clip=(0.0, 1.0)`:
