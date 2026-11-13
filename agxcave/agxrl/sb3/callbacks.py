@@ -34,9 +34,10 @@ class VecNormalizeCheckpointCallback(BaseCallback):
             self.model.save(model_path)
 
             # Save VecNormalize statistics if used
-            if isinstance(self.model.env, VecNormalize):
+            vec_normalize = self.model.get_vec_normalize_env()
+            if vec_normalize is not None:
                 vec_normalize_path = f"{self.save_path}/vec_normalize_{self.num_timesteps}_steps.pkl"
-                self.model.env.save(vec_normalize_path)
+                vec_normalize.save(vec_normalize_path)
                 if self.verbose > 0:
                     logger.info(f"Saved model checkpoint: {model_path}.zip")
                     logger.info(f"Saved VecNormalize stats: {vec_normalize_path}")
@@ -149,18 +150,20 @@ class VideoEvalCallback(BaseCallback):
             self.eval_env = DummyVecEnv([lambda: wrapped_env])
 
             # Apply same normalization as training environment if needed
-            if isinstance(self.model.env, VecNormalize):
+            vec_normalize = self.model.get_vec_normalize_env()
+            if vec_normalize is not None:
                 self.eval_env = VecNormalize(
                     self.eval_env,
                     training=False,
-                    norm_obs=self.model.env.norm_obs,
+                    norm_obs=vec_normalize.norm_obs,
                     norm_reward=False,
-                    clip_obs=self.model.env.clip_obs,
-                    gamma=self.model.env.gamma,
-                    norm_obs_keys=self.model.env.norm_obs_keys,
+                    clip_obs=vec_normalize.clip_obs,
+                    gamma=vec_normalize.gamma,
+                    norm_obs_keys=vec_normalize.norm_obs_keys,
                 )
-                self.eval_env.obs_rms = self.model.env.obs_rms
-                self.eval_env.ret_rms = self.model.env.ret_rms
+                if vec_normalize.norm_obs:
+                    self.eval_env.obs_rms = vec_normalize.obs_rms
+                self.eval_env.ret_rms = vec_normalize.ret_rms
                 self.eval_env.training = False
                 self.eval_env.norm_reward = False
 
@@ -230,18 +233,20 @@ class VideoEvalCallback(BaseCallback):
             logger.info("Environment created successfully for video recording")
 
             # Apply same normalization as training environment if needed
-            if isinstance(self.model.env, VecNormalize):
+            vec_normalize = self.model.get_vec_normalize_env()
+            if vec_normalize is not None:
                 temp_eval_env = VecNormalize(
                     temp_eval_env,
                     training=False,
-                    norm_obs=self.model.env.norm_obs,
+                    norm_obs=vec_normalize.norm_obs,
                     norm_reward=False,
-                    clip_obs=self.model.env.clip_obs,
-                    gamma=self.model.env.gamma,
-                    norm_obs_keys=self.model.env.norm_obs_keys,
+                    clip_obs=vec_normalize.clip_obs,
+                    gamma=vec_normalize.gamma,
+                    norm_obs_keys=vec_normalize.norm_obs_keys,
                 )
-                temp_eval_env.obs_rms = self.model.env.obs_rms
-                temp_eval_env.ret_rms = self.model.env.ret_rms
+                if vec_normalize.norm_obs:
+                    temp_eval_env.obs_rms = vec_normalize.obs_rms
+                temp_eval_env.ret_rms = vec_normalize.ret_rms
                 temp_eval_env.training = False
                 temp_eval_env.norm_reward = False
 

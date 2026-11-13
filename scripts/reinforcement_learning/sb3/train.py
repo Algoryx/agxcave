@@ -63,9 +63,10 @@ class SimpleCheckpointCallback(BaseCallback):
         if self.num_timesteps - self.last_save >= self.save_freq:
             model_path = f"{self.save_path}/model_checkpoint_{self.num_timesteps}_steps"
             self.model.save(model_path)
-            if isinstance(self.model.env, VecNormalize):
+            vec_normalize = self.model.get_vec_normalize_env()
+            if vec_normalize is not None:
                 vec_normalize_path = f"{self.save_path}/vec_normalize_{self.num_timesteps}_steps.pkl"
-                self.model.env.save(vec_normalize_path)
+                vec_normalize.save(vec_normalize_path)
                 print(f"Saved VecNormalize stats: {vec_normalize_path}")
             self.last_save = self.num_timesteps
             print(f"✅ SAVED CHECKPOINT: {model_path}.zip")
