@@ -11,6 +11,14 @@ Before committing to code review, please make sure
 
 We also encourage asking Codex, Claude or other LLM to perform code review before human code review takes place.
 
+## Asset authoring
+
+For all new assets, define as much of the model and behavior as possible in the corresponding `.openplx` files. Reuse existing Python configuration interfaces and introduce as little new Python code as possible.
+
+For robot assets, use the existing `Articulation` configured through `ArticulationCfg`. Only subclass `Articulation` when absolutely necessary because the required behavior cannot be expressed through OpenPLX and the existing configuration interfaces.
+
+The `Articulation` requirement applies only to robot assets. All other assets follow the OpenPLX and minimal Python policy above using their existing configuration interfaces.
+
 ## Releaselog entries
 
 Do not edit `releaselog.md` directly for merge requests. Each MR must add its own Markdown file under `changes/`, with a unique filename based on the branch name. Replace `/` with `-`: for example, branch `fix/interactive-scene` uses `changes/fix-interactive-scene.md`. Add a distinguishing suffix if needed to keep the filename unique.

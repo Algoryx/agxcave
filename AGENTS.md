@@ -30,6 +30,11 @@ AGXCave is a Python package for AGX Dynamics-based robotics simulation and learn
 - Create tests for all new features
 - Never remove tests without asking
 
+## Asset authoring
+
+- Before adding an asset, read and follow [Asset authoring](docs/developer_guidelines.md#asset-authoring), which defines the asset authoring policy.
+- If an exception to that policy appears necessary, stop, explain the limitation and alternatives, and wait for direction from the person requesting the work before implementing it. Adding configuration through existing interfaces does not require a pause.
+
 ## Configuration Ownership
 
 - When adding a field to `XXXCfg`, handle the corresponding behavior in `XXX` or a clearly named base class that owns that config contract.
