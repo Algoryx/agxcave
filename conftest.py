@@ -179,6 +179,7 @@ def reset_env():
 
     class Observation:
         def reset(self):
+            self.observations = {"policy": torch.zeros(1)}
             return {}
 
         def compute(self):

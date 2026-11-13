@@ -4,8 +4,10 @@ import sys
 import types
 import weakref
 from pathlib import Path
+from typing import cast
 
 import gymnasium as gym
+import numpy as np
 import pytest
 import torch
 
@@ -69,6 +71,166 @@ class DummyEnv(gym.Env):
         if self.advances:
             self.sim.timestamp += self.sim.dt
         return self.step_count, 1.0, False, False, {}
+
+
+def test_selected_observation_groups(wrappers_module):
+    class SelectedEnv(gym.Env):
+        action_space = gym.spaces.Discrete(1)
+        observation_space = gym.spaces.Dict(
+            {
+                "state": gym.spaces.Box(-1, 1, (2,), dtype=np.float32),
+                "images": gym.spaces.Dict({"front": gym.spaces.Box(0, 1, (3, 40, 40), dtype=np.float32)}),
+            }
+        )
+
+        def reset(self, *, seed=None, options=None):
+            return {"state": torch.zeros(1, 2), "images": {"front": torch.ones(3, 40, 40)}}, {}
+
+        def step(self, action):
+            return self.reset()[0], 0.0, False, True, {}
+
+    from stable_baselines3.common.vec_env import DummyVecEnv
+
+    vec = DummyVecEnv(
+        [lambda: wrappers_module.module.EpisodeStatsWrapper(SelectedEnv(), obs_groups={"policy": ["state", "images"]})]
+    )
+    obs = cast(dict[str, np.ndarray], vec.reset())
+    assert set(obs) == {"state", "images__front"}
+    assert vec.observation_space.contains({k: v[0] for k, v in obs.items()})
+    from stable_baselines3 import PPO
+    from stable_baselines3.common.torch_layers import CombinedExtractor, NatureCNN
+
+    model = PPO("MultiInputPolicy", vec, n_steps=2, batch_size=2, policy_kwargs={"normalize_images": False})
+    extractor = cast(CombinedExtractor, model.policy.features_extractor)
+    assert isinstance(extractor.extractors["images__front"], NatureCNN)
+    model.predict(obs)
+    _, _, _, info = vec.step(np.array([0]))
+    assert vec.observation_space.contains(info[0]["terminal_observation"])
+    vec.close()
+    env = wrappers_module.module.EpisodeStatsWrapper(SelectedEnv(), obs_groups={"policy": ["state"]})
+    assert isinstance(env.observation_space, gym.spaces.Box)
+    assert env.observation_space.contains(env.reset()[0])
+    env.close()
+
+
+def test_batched_term_spaces_are_unbatched_without_squeezing_images(wrappers_module):
+    class TermEnv(gym.Env):
+        action_space = gym.spaces.Discrete(1)
+        observation_space = gym.spaces.Dict(
+            {
+                "policy": gym.spaces.Dict(
+                    {
+                        "pair": gym.spaces.Box(
+                            np.array([[-2, -1]], dtype=np.float32), np.array([[2, 3]], dtype=np.float32)
+                        ),
+                        "single": gym.spaces.Box(-1, 1, (1, 1), dtype=np.float32),
+                        "depth": gym.spaces.Box(0, 1, (1, 40, 40), dtype=np.float32),
+                    }
+                ),
+                "critic": gym.spaces.Box(-1, 1, (1,), dtype=np.float32),
+            }
+        )
+
+        def reset(self, *, seed=None, options=None):
+            return {
+                "policy": {
+                    "pair": torch.tensor([[1.0, 2.0]]),
+                    "single": torch.tensor([[0.5]]),
+                    "depth": torch.ones(1, 40, 40),
+                },
+                "critic": torch.tensor([0.0]),
+            }, {}
+
+    env = wrappers_module.module.EpisodeStatsWrapper(TermEnv())
+    obs, _ = env.reset()
+    assert env.observation_space["policy__pair"].shape == (2,)
+    np.testing.assert_array_equal(env.observation_space["policy__pair"].low, [-2, -1])
+    assert env.observation_space["policy__single"].shape == (1,)
+    assert env.observation_space["policy__depth"].shape == (1, 40, 40)
+    assert set(obs) == {"policy__pair", "policy__single", "policy__depth"}
+    assert env.observation_space.contains(obs)
+    env.close()
+
+
+@pytest.mark.parametrize("mapping", [{}, {"policy": []}, {"policy": ["x", "x"]}, {"policy": "x"}])
+def test_invalid_observation_mapping(wrappers_module, mapping):
+    with pytest.raises(ValueError):
+        wrappers_module.module.resolve_obs_groups(mapping)
+
+
+def test_observation_group_key_collision_and_missing_group(wrappers_module):
+    class CollisionEnv(gym.Env):
+        action_space = gym.spaces.Discrete(1)
+        observation_space = gym.spaces.Dict(
+            {
+                "images": gym.spaces.Dict({"front": gym.spaces.Box(0, 1, (3, 40, 40))}),
+                "images__front": gym.spaces.Box(-1, 1, (2,)),
+            }
+        )
+
+    with pytest.raises(ValueError, match="colliding"):
+        wrappers_module.module.EpisodeStatsWrapper(CollisionEnv(), obs_groups={"policy": ["images", "images__front"]})
+    with pytest.raises(ValueError, match="not found"):
+        wrappers_module.module.EpisodeStatsWrapper(CollisionEnv(), obs_groups={"policy": ["missing"]})
+
+
+@pytest.mark.parametrize("algorithm", ["PPO", "SAC"])
+def test_multi_input_policy_trains_with_image_and_vector(wrappers_module, algorithm):
+    from stable_baselines3 import PPO, SAC
+    from stable_baselines3.common.monitor import Monitor
+    from stable_baselines3.common.torch_layers import CombinedExtractor, NatureCNN
+    from stable_baselines3.common.vec_env import DummyVecEnv, VecNormalize
+
+    class PolicyEnv(gym.Env):
+        action_space = gym.spaces.Box(-1, 1, (1,), dtype=np.float32)
+        observation_space = gym.spaces.Dict(
+            {
+                "policy": gym.spaces.Dict(
+                    {
+                        "state": gym.spaces.Box(-np.inf, np.inf, (2,), dtype=np.float32),
+                        "camera": gym.spaces.Box(0, 1, (3, 40, 40), dtype=np.float32),
+                    }
+                )
+            }
+        )
+
+        def reset(self, *, seed=None, options=None):
+            super().reset(seed=seed)
+            return {"policy": {"state": torch.zeros(1, 2), "camera": torch.ones(3, 40, 40)}}, {}
+
+        def step(self, action):
+            obs, _ = self.reset()
+            return obs, 0.0, False, True, {}
+
+    vec = DummyVecEnv([lambda: wrappers_module.module.EpisodeStatsWrapper(Monitor(PolicyEnv()))])
+    vec = VecNormalize(vec, norm_obs_keys=["policy__state"], norm_reward=False)
+    if algorithm == "PPO":
+        model = PPO(
+            "MultiInputPolicy",
+            vec,
+            policy_kwargs={"normalize_images": False},
+            device="cpu",
+            n_steps=2,
+            batch_size=2,
+            n_epochs=1,
+        )
+        extractor = cast(CombinedExtractor, model.policy.features_extractor)
+        model.learn(total_timesteps=2)
+    else:
+        sac = SAC(
+            "MultiInputPolicy",
+            vec,
+            policy_kwargs={"normalize_images": False},
+            device="cpu",
+            learning_starts=0,
+            buffer_size=10,
+            batch_size=2,
+        )
+        extractor = cast(CombinedExtractor, sac.policy.actor.features_extractor)
+        sac.learn(total_timesteps=2)
+    assert isinstance(extractor.extractors["policy__camera"], NatureCNN)
+    assert cast(dict[str, np.ndarray], vec.reset())["policy__camera"].max() == 1.0
+    vec.close()
 
 
 class CommandDummyEnv(DummyEnv):
@@ -739,3 +901,144 @@ def test_joystick_camera_listener_updates_on_every_jittered_60hz_frame(wrappers_
 
     # Frames slightly under 1/60 s apart are applied; a back-to-back redraw is skipped.
     assert [update["dt"] for update in camera_updates] == pytest.approx([0.0165, 0.017, 0.0165])
+
+
+@pytest.mark.parametrize("dtype", [np.float32, np.uint8])
+def test_raw_image_space_and_values_preserve_dtype(wrappers_module, dtype):
+    value = 127.5 if dtype == np.float32 else 127
+
+    class ImageEnv(gym.Env):
+        action_space = gym.spaces.Discrete(1)
+        observation_space = gym.spaces.Dict(
+            {"policy": gym.spaces.Dict({"rgb": gym.spaces.Box(0, 255, (3, 40, 40), dtype=dtype)})}
+        )
+
+        def reset(self, *, seed=None, options=None):
+            return {"policy": {"rgb": np.full((3, 40, 40), value, dtype=dtype)}}, {}
+
+        def step(self, action):
+            return self.reset()[0], 0.0, False, False, {}
+
+    env = wrappers_module.module.EpisodeStatsWrapper(ImageEnv())
+    for obs in (env.reset()[0], env.step(0)[0]):
+        assert env.observation_space.contains(obs)
+        assert env.observation_space["policy__rgb"].dtype == dtype
+        assert obs["policy__rgb"].dtype == dtype
+        assert np.all(obs["policy__rgb"] == value)
+    env.close()
+
+
+def test_rejects_unbounded_and_mixed_images():
+    from agxcave.cli.train_impl import _configure_observation_policy
+
+    float_rgb = gym.spaces.Dict({"policy__rgb": gym.spaces.Box(0, 255, (3, 40, 40), dtype=np.float32)})
+    with pytest.raises(ValueError, match=r"uint8 bounds \[0, 255\]"):
+        _configure_observation_policy(
+            {"policy": "MultiInputPolicy"}, types.SimpleNamespace(observation_space=float_rgb)
+        )
+
+    spaces: dict[str, gym.Space] = {"depth": gym.spaces.Box(-np.inf, np.inf, (1, 40, 40), dtype=np.float32)}
+    with pytest.raises(ValueError, match="Image observation 'depth'.*float bounds"):
+        _configure_observation_policy(
+            {"policy": "MultiInputPolicy"}, types.SimpleNamespace(observation_space=gym.spaces.Dict(spaces))
+        )
+    spaces = {
+        "rgb": gym.spaces.Box(0, 255, (3, 40, 40), dtype=np.uint8),
+        "depth": gym.spaces.Box(-1, 1, (1, 40, 40), dtype=np.float32),
+    }
+    with pytest.raises(ValueError, match="both uint8 and float"):
+        _configure_observation_policy(
+            {"policy": "MultiInputPolicy"}, types.SimpleNamespace(observation_space=gym.spaces.Dict(spaces))
+        )
+
+
+@pytest.mark.parametrize("dtype,channels", [(np.float32, 1), (np.float32, 3), (np.uint8, 3)])
+def test_single_image_policy_train_save_load(wrappers_module, tmp_path, dtype, channels):
+    from stable_baselines3 import PPO
+    from stable_baselines3.common.monitor import Monitor
+    from stable_baselines3.common.vec_env import DummyVecEnv, VecNormalize
+
+    high = 255 if dtype == np.uint8 else 1
+
+    class ImageEnv(gym.Env):
+        action_space = gym.spaces.Discrete(2)
+        observation_space = gym.spaces.Dict(
+            {"images": gym.spaces.Dict({"camera": gym.spaces.Box(0, high, (channels, 40, 40), dtype=dtype)})}
+        )
+
+        def reset(self, *, seed=None, options=None):
+            super().reset(seed=seed)
+            return {"images": {"camera": np.full((channels, 40, 40), high, dtype=dtype)}}, {}
+
+        def step(self, action):
+            return self.reset()[0], 0.0, False, True, {}
+
+    vec = DummyVecEnv(
+        [
+            lambda: wrappers_module.module.EpisodeStatsWrapper(
+                Monitor(ImageEnv()), obs_groups={"policy": ["images"]}, policy="CnnPolicy"
+            )
+        ]
+    )
+    vec = VecNormalize(vec, norm_obs=False, norm_reward=False)
+    obs = cast(np.ndarray, vec.reset())
+    assert vec.observation_space.contains(obs[0])
+    assert obs.dtype == dtype and np.all(obs == high)
+    model = PPO(
+        "CnnPolicy",
+        env=vec,
+        n_steps=2,
+        batch_size=2,
+        n_epochs=1,
+        device="cpu",
+        policy_kwargs={"normalize_images": dtype == np.uint8},
+    )
+    model.learn(total_timesteps=2)
+    path = tmp_path / "model"
+    model.save(path)
+    loaded = PPO.load(path, env=vec, device="cpu")
+    loaded.predict(vec.reset())
+    loaded.learn(total_timesteps=2)
+    _, _, _, info = vec.step(np.array([0]))
+    assert vec.observation_space.contains(info[0]["terminal_observation"])
+    assert np.all(info[0]["terminal_observation"] == high)
+    vec.close()
+
+
+def test_single_input_group_contract(wrappers_module):
+    class Env(gym.Env):
+        action_space = gym.spaces.Discrete(1)
+        observation_space = gym.spaces.Dict(
+            {
+                "state": gym.spaces.Dict({"position": gym.spaces.Box(-1, 1, (1, 2), dtype=np.float32)}),
+                "images": gym.spaces.Dict(
+                    {"front": gym.spaces.Box(0, 1, (3, 40, 40)), "back": gym.spaces.Box(0, 1, (3, 40, 40))}
+                ),
+            }
+        )
+
+        def reset(self, *, seed=None, options=None):
+            return {"state": {"position": np.array([[0.2, 0.3]], dtype=np.float32)}}, {}
+
+    env = wrappers_module.module.EpisodeStatsWrapper(Env(), obs_groups={"policy": ["state"]}, policy="MlpPolicy")
+    assert env.observation_space.shape == (2,)
+    assert env.observation_space.contains(env.reset()[0])
+    multi = wrappers_module.module.EpisodeStatsWrapper(
+        Env(), obs_groups={"policy": ["state"]}, policy="MultiInputPolicy"
+    )
+    assert isinstance(multi.observation_space, gym.spaces.Dict)
+    assert multi.observation_space.contains(multi.reset()[0])
+    with pytest.raises(ValueError, match="exactly one term"):
+        wrappers_module.module.EpisodeStatsWrapper(Env(), obs_groups={"policy": ["images"]}, policy="CnnPolicy")
+    with pytest.raises(ValueError, match="exactly one observation group"):
+        wrappers_module.module.EpisodeStatsWrapper(
+            Env(), obs_groups={"policy": ["state", "images"]}, policy="MlpPolicy"
+        )
+
+
+def test_cnn_rejects_incompatible_spaces():
+    from agxcave.cli.train_impl import _configure_observation_policy
+
+    for space in (gym.spaces.Box(-1, 1, (4,)), gym.spaces.Box(0, 255, (3, 40, 40), dtype=np.float32)):
+        with pytest.raises(ValueError):
+            _configure_observation_policy({"policy": "CnnPolicy"}, types.SimpleNamespace(observation_space=space))

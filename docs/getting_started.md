@@ -123,6 +123,7 @@ This CLI is installed with the package and provides a single entry point for lis
 ```bash
 agxcave list-tasks
 agxcave random-agent <task>
+agxcave zero-agent <task>
 agxcave train <task> ...
 agxcave play {sb3|lerobot} <task> <model-path> ...
 ```
@@ -135,7 +136,7 @@ To print all AGXCave tasks registered with Gymnasium:
 agxcave list-tasks
 ```
 
-### Run a random agent
+### Run a simple agent
 
 Use the `random-agent` subcommand to sample random actions in an environment:
 
@@ -148,6 +149,12 @@ Run headless:
 ```bash
 agxcave random-agent agxcave/Rock-Capturing-v0 --num-episodes 3 --headless
 ```
+
+To run an agent that sends an all-zero action:
+```bash
+agxcave zero-agent agxcave/Rock-Capturing-v0
+```
+
 
 ### Play pretrained policies
 
@@ -352,12 +359,6 @@ To list all tasks registered under AGXCave run:
 python scripts/list_tasks.py
 ```
 
-AGXCave tasks can be launched in two ways:
-
-1. Teleoperation (interactive): control the agent with keyboard/gamepad.
-2. Random agent (baseline): run episodes with a random policy.
-
-
 ### Examples
 Run teleoperation while capturing video:
 
@@ -369,21 +370,14 @@ python scripts/teleoperation_agent.py \
     --video
 ```
 
-Run the random agent headless:
-```bash
-agxcave random-agent agxcave/Rock-Capturing-v0 \
-    --num-episodes 3 \
-    --headless
-```
-
 #### Special flag
 - `--`: Everything after this is forwarded to AGX arguments. See `agxViewer --help` for available options.
 
-### Reinforcement Learning
+## Reinforcement Learning
 
 We've integrated `stable-baselines3` support into our package, enabling you to train RL agents using popular algorithms like PPO, SAC, and DQN.
 
-#### Training a Model
+### Training a Model
 
 Train an RL agent on the Rock-Capturing environment:
 
@@ -397,10 +391,7 @@ python scripts/reinforcement_learning/sb3/train.py \
   --save-freq 1000
 ```
 
-
-**Configuration Parameters**
-
-**Basic Settings**
+#### Basic Settings
 
 - `--task`: Task name (e.g., `agxcave/Rock-Capturing-v0`)
 - `--headless`: Run without graphics for faster training
@@ -408,20 +399,92 @@ python scripts/reinforcement_learning/sb3/train.py \
 - `--device`: Compute device (`cpu`, `cuda`, or `auto`)
 - `--save-freq`: Save checkpoints every N × num_envs steps
 
-**Logging Options**
+#### Logging Options
 
 - `--logger`: Choose your logging backend:
     - `wandb`: Weights \& Biases (**recommended** for experiment tracking)
     - `tensorboard`: TensorBoard logging
     - `none`: Disable logging
 
-**Advanced Options**
+### Advanced options
 
-- Configure `normalize_obs` in the SB3 agent config to control `VecNormalize`.
+#### Choose observations and a policy
+
+In the task’s SB3 agent YAML, set `policy` to the desired policy and `obs_groups.policy` to the observation groups it should use. If `obs_groups` is omitted, the policy uses the `policy` observation group.
+
+Choose a policy that matches the selected observations:
+
+| Policy | Required observations |
+|---|---|
+| `MlpPolicy` | A single vector `Box` observation, from either a concatenated group or a non-concatenated group containing one vector term. |
+| `CnnPolicy` | A single image `Box` observation from a non-concatenated group containing one image term. |
+| `MultiInputPolicy` | A dictionary of observations assembled from one or more groups. |
+
+For dictionary observations, terms in non-concatenated groups become keys such as `images__rgb`, even when the group contains only one term.
+
+For example, to use `CnnPolicy`, configure a dedicated `images` group with `concatenate_terms=False` and a single camera term, then select it in the agent config:
+
+```yaml
+policy: CnnPolicy
+obs_groups:
+  policy: [images]
+```
+
+If the desired term shares a non-concatenated group with other terms, place it in a dedicated group before using it with `MlpPolicy` or `CnnPolicy`.
+
+#### Configure the policy network
+
+Use the optional `policy_kwargs` mapping to pass additional settings to SB3. For example, to configure an MLP with two hidden layers of 256 units and Tanh activation:
+
+```yaml
+policy_kwargs:
+  net_arch: [256, 256]
+  activation_fn: nn.Tanh
+```
+
+#### Configure image observations
+
+Images must be at least **36 × 36 pixels**. Supported formats are:
+
+| Format | Bounds | Scaling |
+|---|---|---|
+| Channel-first float images | `[0, 1]` or `[-1, 1]` | The adapter disables SB3 image scaling. |
+| Raw `uint8` images | `[0, 255]` | SB3 scales the images. |
+
+Mixing float and `uint8` images in the same dictionary policy is not currently supported.
+
+With SB3's default feature extractor, float images cannot be combined with non-image 3D observation tensors: SB3 treats every 3D tensor as an image. Vector observations can be combined with float images.
+
+**RGB images**
+
+Float camera terms must declare their bounds using `clip`. For example, `camera_rgb` returns values in `[0, 1]`, but its observation space remains unbounded unless you set `clip=(0.0, 1.0)`:
+
+```python
+rgb = ObservationTermCfg(
+    func=mdp.camera_rgb,
+    params={"camera_cfg": SceneEntityCfg(name="camera")},
+    clip=(0.0, 1.0),
+)
+```
+
+Raw `camera_rgb_raw` terms do not need `clip`: their bounds are inferred from the `uint8` dtype.
+
+**Depth images**
+
+For depth observations, configure `max_depth` and an appropriate `invalid_value` before clipping. These settings normalize metric depths and handle non-finite values.
+
+**Observation and reward normalization**
+
+Set `normalize_obs` in the SB3 agent config to enable `VecNormalize`. For a single image observation, it leaves the image unchanged but can still normalize rewards.
+For dictionary observations, image and boolean keys are excluded from observation normalization by default. Set `norm_obs_keys` to explicitly choose which keys to normalize. 
+
+> **Note**: Boolean values concatenated into another observation are normalized with that observation.
+
+Training and playback with camera observations require a working rendering environment.
 
 > **Note**: Video logging during training is not currently supported.
 
-#### Evaluating a Trained Model
+### Evaluating a Trained Model
 
 Evaluate your trained policy:
 
@@ -451,7 +514,7 @@ python scripts/reinforcement_learning/sb3/play.py \
 > **Note**: For the `agxcave` CLI, normalization is controlled by `agent.normalize_obs` in the SB3 agent config, and training saves the resolved config in the run directory.
 
 
-### Safe Reinforcement Learning
+## Safe Reinforcement Learning
 
 AGXCave supports Safe RL training using constrained optimization algorithms (PPO-Lagrangian and SAC-Lagrangian). See the dedicated [Safe RL guide](safe_rl.md) for full details on training and evaluation.
 

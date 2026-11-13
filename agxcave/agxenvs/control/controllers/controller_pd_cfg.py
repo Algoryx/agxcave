@@ -19,6 +19,11 @@ class ImplicitJointControllerCfg(JointControllerBaseCfg):
 
     class_type: type = controller_pd.ImplicitJointController
     locked_at_zero_speed: bool = False
+    """Motor spring locking applied at construction and reset.
+
+    Both True and False override the native model setting. True requires a
+    Motor1D actuator; False also supports position (LockController) actuators.
+    """
 
     velocity_deadband: tuple[float, float] = (0.0, 0.0)
     """Finite (lower, upper) velocity interval containing zero (rad/s or m/s).

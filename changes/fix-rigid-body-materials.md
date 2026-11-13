@@ -1,0 +1,1 @@
+  - Reuse registered rigid-body materials by name so contact-material settings apply consistently across assets.

@@ -1,5 +1,11 @@
 # Developer Guidelines
 
+## File headers
+
+Do not add personal author names, email addresses, or optional "inspired by" comment blocks. Remove these blocks when editing existing files. Use a concise module docstring where it helps explain the module's purpose.
+
+Preserve copyright and license notices belonging to copied or adapted third-party code. If provenance is unclear, investigate before removing those notices.
+
 ## Code Review prerequisites
 
 Before committing to code review, please make sure
@@ -10,6 +16,14 @@ Before committing to code review, please make sure
 - There is a high-level description of what this MR adds in its own Markdown file under `changes/`, following [Releaselog entries](#releaselog-entries) below
 
 We also encourage asking Codex, Claude or other LLM to perform code review before human code review takes place.
+
+## Asset authoring
+
+For all new assets, define as much of the model and behavior as possible in the corresponding `.openplx` files. Reuse existing Python configuration interfaces and introduce as little new Python code as possible.
+
+For robot assets, use the existing `Articulation` configured through `ArticulationCfg`. Only subclass `Articulation` when absolutely necessary because the required behavior cannot be expressed through OpenPLX and the existing configuration interfaces.
+
+The `Articulation` requirement applies only to robot assets. All other assets follow the OpenPLX and minimal Python policy above using their existing configuration interfaces.
 
 ## Releaselog entries
 

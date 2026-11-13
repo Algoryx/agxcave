@@ -2,6 +2,7 @@ from dataclasses import fields
 from typing import Self, assert_type
 
 import pytest
+import torch
 
 pytest.importorskip("agx")
 
@@ -128,6 +129,20 @@ def test_config_base_does_not_add_fields_or_serialized_keys():
         "mapping": {"left": [3]},
         "nested": {"labels": ["original"]},
     }
+
+
+def test_class_to_dict_preserves_nested_tensors():
+    tensor = torch.tensor([1.0, 2.0])
+
+    result = class_to_dict({"direct": tensor, "nested": [{"tensor": tensor}]})
+
+    assert result["direct"] is tensor
+    assert result["nested"][0]["tensor"] is tensor
+
+
+def test_class_to_dict_rejects_top_level_tensor():
+    with pytest.raises(ValueError, match="Converting Tensor could not produce a dictionary."):
+        class_to_dict(torch.tensor([1.0]))
 
 
 def test_decorator_preserves_an_explicit_copy_override():
