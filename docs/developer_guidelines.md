@@ -1,5 +1,11 @@
 # Developer Guidelines
 
+## File headers
+
+Do not add personal author names, email addresses, or optional "inspired by" comment blocks. Remove these blocks when editing existing files. Use a concise module docstring where it helps explain the module's purpose.
+
+Preserve copyright and license notices belonging to copied or adapted third-party code. If provenance is unclear, investigate before removing those notices.
+
 ## Code Review prerequisites
 
 Before committing to code review, please make sure
