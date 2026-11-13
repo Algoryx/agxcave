@@ -39,7 +39,7 @@ def main():
     zero_agent_parser.set_defaults(func=zero_agent_cli.run)
 
     play_parser = subparsers.add_parser("play", help="Play back a trained policy")
-    play_parser = play_cli.configure_parser(play_parser)
+    play_cli.configure_parser(play_parser)
 
     play_async_parser = subparsers.add_parser("play-async", help="Play back a trained policy with async inference")
     play_async_cli.configure_parser(play_async_parser)
