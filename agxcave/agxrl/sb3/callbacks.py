@@ -5,14 +5,15 @@
 
 """Custom callbacks for SB3 training."""
 
+import copy
 import logging
 import os
 from itertools import compress
 
-import numpy as np
 import gymnasium as gym
+import numpy as np
 from stable_baselines3.common.callbacks import BaseCallback
-from stable_baselines3.common.vec_env import VecNormalize, DummyVecEnv
+from stable_baselines3.common.vec_env import DummyVecEnv, VecNormalize
 
 logger = logging.getLogger(__name__)
 
@@ -33,9 +34,10 @@ class VecNormalizeCheckpointCallback(BaseCallback):
             self.model.save(model_path)
 
             # Save VecNormalize statistics if used
-            if isinstance(self.model.env, VecNormalize):
+            vec_normalize = self.model.get_vec_normalize_env()
+            if vec_normalize is not None:
                 vec_normalize_path = f"{self.save_path}/vec_normalize_{self.num_timesteps}_steps.pkl"
-                self.model.env.save(vec_normalize_path)
+                vec_normalize.save(vec_normalize_path)
                 if self.verbose > 0:
                     logger.info(f"Saved model checkpoint: {model_path}.zip")
                     logger.info(f"Saved VecNormalize stats: {vec_normalize_path}")
@@ -96,10 +98,14 @@ class VideoEvalCallback(BaseCallback):
         deterministic: bool = True,
         verbose: int = 1,
         force_headless: bool = False,
+        obs_groups: dict | None = None,
+        policy: str | None = None,
     ):
         super().__init__(verbose)
         self.task_name = task_name
         self.env_cfg = env_cfg
+        self.obs_groups = obs_groups
+        self.policy = policy
         self.eval_freq = eval_freq
         self.save_path = save_path
         self.n_eval_episodes = n_eval_episodes
@@ -132,29 +138,32 @@ class VideoEvalCallback(BaseCallback):
             return  # Already created
 
         try:
-            # Import required modules
-            from agxcave.agxenvs.utils.parse_cfg import parse_env_cfg
             from agxcave.agxrl.sb3.wrappers import EpisodeStatsWrapper
 
             # Create evaluation environment with GUI for video recording
-            cfg = parse_env_cfg(self.task_name, device="cpu", headless=False)
+            cfg = copy.deepcopy(self.env_cfg)
+            cfg.sim.headless = False
+            cfg.sim.render_interval = max(1, cfg.sim.render_interval)
             # Note: We'll set video capture per evaluation, not here
             base_env = gym.make(self.task_name, cfg=cfg, render_mode="human")
-            wrapped_env = EpisodeStatsWrapper(base_env)
+            wrapped_env = EpisodeStatsWrapper(base_env, obs_groups=self.obs_groups, policy=self.policy)
             self.eval_env = DummyVecEnv([lambda: wrapped_env])
 
             # Apply same normalization as training environment if needed
-            if isinstance(self.model.env, VecNormalize):
+            vec_normalize = self.model.get_vec_normalize_env()
+            if vec_normalize is not None:
                 self.eval_env = VecNormalize(
                     self.eval_env,
                     training=False,
-                    norm_obs=True,
+                    norm_obs=vec_normalize.norm_obs,
                     norm_reward=False,
-                    clip_obs=self.model.env.clip_obs,
-                    gamma=self.model.env.gamma,
+                    clip_obs=vec_normalize.clip_obs,
+                    gamma=vec_normalize.gamma,
+                    norm_obs_keys=vec_normalize.norm_obs_keys,
                 )
-                self.eval_env.obs_rms = self.model.env.obs_rms
-                self.eval_env.ret_rms = self.model.env.ret_rms
+                if vec_normalize.norm_obs:
+                    self.eval_env.obs_rms = vec_normalize.obs_rms
+                self.eval_env.ret_rms = vec_normalize.ret_rms
                 self.eval_env.training = False
                 self.eval_env.norm_reward = False
 
@@ -210,30 +219,34 @@ class VideoEvalCallback(BaseCallback):
             agx_args = ["--captureVideo", "1", "--videoName", video_path]
 
             # Import required modules
-            from agxcave.agxenvs.utils.parse_cfg import parse_env_cfg
             from agxcave.agxrl.sb3.wrappers import EpisodeStatsWrapper
 
             # Create temporary evaluation environment with video recording
-            cfg = parse_env_cfg(self.task_name, device="cpu", headless=False)
+            cfg = copy.deepcopy(self.env_cfg)
+            cfg.sim.headless = False
+            cfg.sim.render_interval = max(1, cfg.sim.render_interval)
             logger.info(f"Creating environment with video capture: {video_path}")
             logger.info(f"AGX args: {agx_args}")
             base_env = gym.make(self.task_name, cfg=cfg, render_mode="human", agx_args=agx_args)
-            wrapped_env = EpisodeStatsWrapper(base_env)
+            wrapped_env = EpisodeStatsWrapper(base_env, obs_groups=self.obs_groups, policy=self.policy)
             temp_eval_env = DummyVecEnv([lambda: wrapped_env])
             logger.info("Environment created successfully for video recording")
 
             # Apply same normalization as training environment if needed
-            if isinstance(self.model.env, VecNormalize):
+            vec_normalize = self.model.get_vec_normalize_env()
+            if vec_normalize is not None:
                 temp_eval_env = VecNormalize(
                     temp_eval_env,
                     training=False,
-                    norm_obs=True,
+                    norm_obs=vec_normalize.norm_obs,
                     norm_reward=False,
-                    clip_obs=self.model.env.clip_obs,
-                    gamma=self.model.env.gamma,
+                    clip_obs=vec_normalize.clip_obs,
+                    gamma=vec_normalize.gamma,
+                    norm_obs_keys=vec_normalize.norm_obs_keys,
                 )
-                temp_eval_env.obs_rms = self.model.env.obs_rms
-                temp_eval_env.ret_rms = self.model.env.ret_rms
+                if vec_normalize.norm_obs:
+                    temp_eval_env.obs_rms = vec_normalize.obs_rms
+                temp_eval_env.ret_rms = vec_normalize.ret_rms
                 temp_eval_env.training = False
                 temp_eval_env.norm_reward = False
 

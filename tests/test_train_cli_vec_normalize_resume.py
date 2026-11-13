@@ -65,7 +65,7 @@ def test_resume_loads_vec_normalize_onto_the_raw_vec_env(monkeypatch):
     monkeypatch.setattr(train_impl, "setup_training_directory", lambda: "agxcave_outputs/sb3/resume-test")
     monkeypatch.setattr(train_impl, "_save_resolved_configs", lambda *args: None)
     monkeypatch.setattr(train_impl, "expected_vec_normalize_path", lambda _checkpoint: "vec_normalize_1_steps.pkl")
-    monkeypatch.setattr(train_impl.os.path, "isfile", lambda _path: True)
+    monkeypatch.setattr(train_impl.os.path, "isfile", lambda path: str(path).endswith("vec_normalize_1_steps.pkl"))
 
     # Setup: a normalized checkpoint is present, without creating any files.
     env_cfg = SimpleNamespace(

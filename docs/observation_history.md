@@ -49,10 +49,40 @@ different history lengths with stacked outputs. Gymnasium spaces reflect the
 resulting shapes. Both concatenated and dictionary term spaces omit the leading
 singleton batch axis and describe one sample.
 
-Built-in camera observations also include a batch dimension: RGB returns
-`(1, 3, H, W)` and depth returns `(1, 1, H, W)`. With `T` history steps, stacked
-camera history is `(1, T, C, H, W)` and flattened history is
-`(1, T * C * H * W)`.
+## Image observations
+
+Keep camera terms in a non-concatenated group so each camera remains separate.
+For example, with a sensor named `camera`:
+
+```python
+from agxcave.agxenvs.managers import ObservationGroupCfg, ObservationTermCfg
+from agxcave.agxenvs.managers.scene_entity_cfg import SceneEntityCfg
+from agxcave.agxenvs.mdp.observations import camera_rgb
+from agxcave.agxenvs.utils.configclass import configclass
+
+@configclass
+class ImageObservations(ObservationGroupCfg):
+    rgb: ObservationTermCfg = ObservationTermCfg(
+        func=camera_rgb,
+        params={"camera_cfg": SceneEntityCfg(name="camera")},
+        clip=(0.0, 1.0),
+        num_steps=3,
+        flatten_history=False,
+    )
+
+    def __post_init__(self):
+        self.concatenate_terms = False
+```
+
+Built-in camera observations include a batch dimension: RGB returns
+`(1, 3, H, W)` and depth returns `(1, 1, H, W)`. With `T` history steps,
+`flatten_history=False` returns `(1, T, C, H, W)`, ordered oldest to newest.
+With `flatten_history=True`, it returns a vector `(1, T * C * H * W)`.
+On reset, the first image is repeated to fill the history.
+
+The manager does not merge the history and channel dimensions. See
+[Policy inputs and data collection](#policy-inputs-and-data-collection) for how consumers
+handle image history.
 
 ## Initialization, reset, and sampling
 
@@ -82,13 +112,17 @@ compute once for each desired observation update, and use cached reads otherwise
 There are no runtime checks for changing tensor shape, dtype, or device; terms
 must keep their configured output contract.
 
-## Controller support
+## Policy inputs and data collection
 
-SB3 and SafeRL tensor wrappers flatten stacked policy outputs to their declared
-policy spaces. LeRobot dataset conversion supports flattened, concatenated
-history; stacked history and historical image/dictionary encoding are rejected.
-Single-step image observations retain their existing behavior.
+Support for observation history depends on the policy wrapper or dataset collector:
 
-History settings are saved with the normal environment configuration. Policies
-must be trained and played with matching observation settings; enabling history
-changes the input expected by an existing checkpoint.
+| Consumer | Vector history | Image history | Note |
+| --- | --- | --- | --- |
+| SB3 | Supported; the wrapper flattens stacked vectors. | Not supported by image policies. | `MultiInputPolicy` flattens image history without passing it through a CNN, even when `flatten_history=False`. |
+| SafeRL | Supported; the wrapper flattens stacked tensors. | No image-specific policy support. | Image tensors are flattened; non-concatenated groups are unsupported. |
+| LeRobot collection | Requires `flatten_history=True` and `concatenate_terms=True`. | History is unsupported; single images with `num_steps=1` are supported. | Set `num_steps=1` for state and image terms, then use `delta_timestamps` to assemble temporal inputs when loading the dataset. |
+
+
+History settings are saved in the environment configuration. Use the same
+settings for training and playback: changing them changes the input shape
+expected by a checkpoint.
