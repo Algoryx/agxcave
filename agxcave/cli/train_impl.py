@@ -304,7 +304,14 @@ def _run_sb3_training(env_cfg, agent_cfg, args_cli):
         env_cfg.sim.headless = True
     env_cfg.sim.render_interval = args_cli.render_interval
 
-    num_envs = args_cli.num_envs or agent_cfg.get("num_envs", agent_cfg.get("num-envs"))
+    num_envs = (
+        args_cli.num_envs if args_cli.num_envs is not None else agent_cfg.get("num_envs", agent_cfg.get("num-envs"))
+    )
+    if not isinstance(num_envs, int) or num_envs < 1:
+        raise ValueError(
+            f"Invalid number of parallel environments: {num_envs!r}. "
+            "Set a positive integer using --num-envs or agent.num_envs in the config file."
+        )
     device = args_cli.device or agent_cfg["device"]
     save_freq = (args_cli.save_freq or agent_cfg.get("save_freq", 0)) * num_envs
 
