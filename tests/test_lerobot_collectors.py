@@ -1,7 +1,9 @@
 from typing import cast
+from types import SimpleNamespace
 
 import gymnasium as gym
 import numpy as np
+import pytest
 import torch
 from lerobot.datasets.lerobot_dataset import LeRobotDataset
 from lerobot.utils.feature_utils import dataset_to_policy_features
@@ -57,7 +59,7 @@ class FakeEnv:
         self.unwrapped = self
         self.action_manager = FakeActionManager(acceptance)
         self.teleoperation_manager = None
-        self.observation_manager = None
+        self.observation_manager: SimpleNamespace | None = None
         self._obs = {"state": torch.tensor([[10.0, 0.0]])}
         self._steps = 0
 
@@ -82,6 +84,7 @@ class FakeObservationManager:
         self.group_obs_term_dim = {"state": [(1,)]}
         self.group_obs_concatenate = {"state": True}
         self.group_obs_dim = {"state": (1,)}
+        self.group_obs_history_length = {"state": {"position": 1}}
 
 
 class FakeFeatureActionManager:
@@ -98,6 +101,16 @@ class FakeFeatureEnv:
         self.observation_manager = FakeObservationManager()
         self.action_manager = FakeFeatureActionManager(acceptance)
         self.action_space = gym.spaces.Box(low=-1.0, high=1.0, shape=(3,), dtype=np.float32)
+
+
+def test_collection_rejects_mixed_nonconcatenated_group():
+    env = FakeFeatureEnv(None)
+    env.observation_manager.active_terms = {"policy": ["state", "camera"]}
+    env.observation_manager.group_obs_term_dim = {"policy": [(1, 2), (1, 3, 64, 64)]}
+    env.observation_manager.group_obs_concatenate = {"policy": False}
+    env.observation_manager.group_obs_history_length = {"policy": {"state": 1, "camera": 1}}
+    with pytest.raises(ValueError, match="policy.*state"):
+        get_features_from_env(env)
 
 
 def test_collect_episode_records_observation_before_action_step():
@@ -214,3 +227,45 @@ def test_standard_collection_features_omit_acceptance_annotation():
     features = get_features_from_env(FakeFeatureEnv(None))
 
     assert ACTION_ACCEPTANCE_ANNOTATION not in features
+
+
+def test_policy_reset_callback_runs_before_first_action_of_each_episode():
+    events: list[str] = []
+
+    def reset_policy() -> None:
+        events.append("reset")
+
+    def policy(obs: object) -> np.ndarray:
+        events.append("action")
+        return np.array([3.0], dtype=np.float32)
+
+    collector = LeRobotCollector(
+        cast(gym.Env, FakeEnv()),
+        cast(LeRobotDataset, FakeDataset()),
+        FEATURES,
+        task_name="lift cube",
+        control="policy",
+        policy=policy,
+        policy_reset=reset_policy,
+    )
+    collector.collect_episode()
+    collector.collect_episode()
+    assert events == ["reset", "action", "reset", "action"]
+
+
+@pytest.mark.parametrize("action_source", ["none", "teleop"])
+def test_human_collection_computes_only_when_environment_skips_observations(action_source):
+    calls = []
+
+    class HumanEnv(FakeEnv):
+        def step(self, action):
+            assert action is None
+            return self._obs, 0.0, True, False, {"action_source": action_source}
+
+    env = HumanEnv()
+    env.observation_manager = SimpleNamespace(compute=lambda: calls.append("compute") or env._obs)
+    collector = LeRobotCollector(
+        cast(gym.Env, env), cast(LeRobotDataset, FakeDataset()), FEATURES, task_name="lift cube", control="human"
+    )
+    assert collector.collect_episode() == 1
+    assert calls == (["compute"] if action_source == "none" else [])

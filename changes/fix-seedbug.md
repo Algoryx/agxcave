@@ -1,0 +1,1 @@
+  - Bugfix: SB3 environments were silently ignoring the seed: `create_sb3_env` now seeds the unwrapped `ManagerBasedEnv` with `seed + rank` and raises a `TypeError` for other environment types.

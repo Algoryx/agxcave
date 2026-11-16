@@ -15,6 +15,19 @@ SchunkEGU60WARA is SchunkEGU60Assembly:
     # Prevent overlapping fingers.
     finger_joint_1_range.start: 0.011
 
+    # The WARA gripper is mounted turned 90 deg about the flange axis (the wrist
+    # camera in the recordings). ee_frame (the TCP) keeps its pose relative to
+    # the flange: the recorded TCP poses match it.
+    gripper_house.connector.main_axis: Math.Vec3.X_AXIS()
+    gripper_house.connector.normal: Math.Vec3.Y_AXIS()
+    gripper_house.ee_frame.normal: Math.Vec3.X_AXIS()
+
+    # The WARA gripper housing and fingers are black.
+    slide_block_1.visual_slide_block_1.material_override: WaraGripperBlack
+    slide_block_2.visual_slide_block_2.material_override: WaraGripperBlack
+    connector_block_1.visual_connector_block_1.material_override: WaraGripperBlack
+    connector_block_2.visual_connector_block_2.material_override: WaraGripperBlack
+
     # Aim the camera's view axis through ee_frame (the TCP).
     camera_mount_hinge_angle_deg is Real: -7.0
     realsense_d405_size is Math.Vec3: {0.042, 0.042, 0.023}
@@ -130,6 +143,14 @@ trait GripperOutputSignals:
 
 const GripperMaterial is Physics.Geometries.Material:
     unique_name: "SchunkEGU60.GripperMaterial"
+
+const WaraGripperBlack is Visuals.Materials.Material:
+    with Visuals.Materials.SurfaceFeatures.BaseColor
+    with Visuals.Materials.SurfaceFeatures.Roughness
+    with Visuals.Materials.SurfaceFeatures.Metallic
+    base_color_tint: {0.025, 0.026, 0.028, 1.0}
+    roughness: 0.5
+    metallic: 0.0
 
 const CameraMountBlack is Visuals.Materials.Material:
     with Visuals.Materials.SurfaceFeatures.BaseColor

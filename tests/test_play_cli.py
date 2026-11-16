@@ -176,7 +176,7 @@ def test_joystick_play_reports_only_completed_episodes_after_early_exit(monkeypa
         "JoystickCommandControlWrapper",
         lambda wrapped, cfg: joystick_command_wrappers.append(cfg) or wrapped,
     )
-    monkeypatch.setattr(play_sb3_impl, "EpisodeStatsWrapper", lambda wrapped: wrapped)
+    monkeypatch.setattr(play_sb3_impl, "EpisodeStatsWrapper", lambda wrapped, **kwargs: wrapped)
     monkeypatch.setattr(play_sb3_impl, "KeyBoardListenerWrapper", lambda wrapped: wrapped)
     monkeypatch.setattr(
         play_sb3_impl, "JoystickPlayControlWrapper", lambda wrapped, cfg: joystick_play_wrappers.append(cfg) or wrapped
@@ -876,7 +876,7 @@ def test_play_loads_vec_normalize_only_when_configured(monkeypatch, tmp_path, no
     monkeypatch.setattr(play_sb3_impl, "_resolve_model_path", lambda _path: str(model_path))
     monkeypatch.setattr(play_sb3_impl, "_load_play_agent_cfg", lambda *_args: {"normalize_obs": normalize_obs})
     monkeypatch.setattr(play_sb3_impl.gym, "make", lambda *_args, **_kwargs: object())
-    monkeypatch.setattr(play_sb3_impl, "EpisodeStatsWrapper", lambda wrapped_env: wrapped_env)
+    monkeypatch.setattr(play_sb3_impl, "EpisodeStatsWrapper", lambda wrapped_env, **kwargs: wrapped_env)
     monkeypatch.setattr(play_sb3_impl, "KeyBoardListenerWrapper", lambda wrapped_env: wrapped_env)
     monkeypatch.setattr(play_sb3_impl, "optional_realtime_wrapper", lambda wrapped_env, **_kwargs: wrapped_env)
     monkeypatch.setattr(play_sb3_impl, "realtime_from_args", lambda _args: False)
@@ -980,7 +980,7 @@ def test_play_passes_saved_environment_config_to_gym_before_playback_overrides(
         return SimpleNamespace(get_wrapper_attr=lambda _name: app)
 
     monkeypatch.setattr(play_sb3_impl.gym, "make", make_env)
-    monkeypatch.setattr(play_sb3_impl, "EpisodeStatsWrapper", lambda wrapped_env: wrapped_env)
+    monkeypatch.setattr(play_sb3_impl, "EpisodeStatsWrapper", lambda wrapped_env, **kwargs: wrapped_env)
     monkeypatch.setattr(
         play_sb3_impl, "KeyBoardListenerWrapper", lambda wrapped_env: keyboard_calls.append(True) or wrapped_env
     )

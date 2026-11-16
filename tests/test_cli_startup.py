@@ -17,6 +17,7 @@ import pytest
         ("cli", ["--help"], "list-tasks"),
         ("cli", ["train", "--help"], "--num-envs"),
         ("cli", ["random-agent", "--help"], "--num-episodes"),
+        ("cli", ["zero-agent", "--help"], "--num-episodes"),
         ("cli", ["play", "sb3", "--help"], "--deterministic"),
         ("cli", ["play", "lerobot", "--help"], "--task-prompt"),
         ("cli", ["play-async", "--help"], "lerobot"),
@@ -48,7 +49,7 @@ def test_playback_help_does_not_import_lerobot(entry_point: str, arguments: list
                     or fullname == "agxcave.cli.play_async.play_lerobot_async_impl"
                     or fullname == "agxcave.cli.play_async.serve_lerobot_async_impl"
                     or fullname == "agxcave.cli.train_impl"
-                    or fullname == "agxcave.cli.random_agent_impl"
+                    or fullname == "agxcave.cli.agent_impl"
                     or fullname == "agxcave.cli.play.play_sb3_impl"
                 ):
                     raise ImportError(f"Unexpected LeRobot startup import: {fullname}")
@@ -178,7 +179,8 @@ def test_async_policy_server_starts_without_agx():
     "arguments, module_name, entry_point",
     [
         (["train", "agxcave/task"], "agxcave.cli.train_impl", "main"),
-        (["random-agent", "agxcave/task"], "agxcave.cli.random_agent_impl", "main"),
+        (["random-agent", "agxcave/task"], "agxcave.cli.agent_impl", "run_agent"),
+        (["zero-agent", "agxcave/task"], "agxcave.cli.agent_impl", "run_agent"),
         (["play", "sb3", "agxcave/task", "model.zip"], "agxcave.cli.play.play_sb3_impl", "run"),
     ],
 )

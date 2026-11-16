@@ -8,6 +8,8 @@
 import gymnasium as gym
 from stable_baselines3.common.monitor import Monitor
 
+from agxcave.agxenvs import ManagerBasedEnv
+
 from .wrappers import EpisodeStatsWrapper
 from .profiler_helper import enable_child_profiler
 
@@ -19,6 +21,8 @@ def create_sb3_env(
     seed: int | None = None,
     profile: bool = False,
     agx_args: list[str] | None = None,
+    obs_groups: dict | None = None,
+    policy: str | None = None,
 ):
     """Create environment factory function for subprocess vectorization.
 
@@ -38,16 +42,16 @@ def create_sb3_env(
         # Wrap with Monitor for SB3 episode statistics
         env = Monitor(env)
 
-        env = EpisodeStatsWrapper(env)
+        env = EpisodeStatsWrapper(env, obs_groups=obs_groups, policy=policy)
 
         if profile:
             enable_child_profiler("profiles/sb3")
 
         if seed is not None:
-            try:
-                env.seed(seed + rank)
-            except (AttributeError, NotImplementedError):
-                pass
+            base_env = env.unwrapped
+            if not isinstance(base_env, ManagerBasedEnv):
+                raise TypeError(f"Expected ManagerBasedEnv for task {task_name}, got {type(base_env).__name__}")
+            base_env.seed(seed + rank)
 
         return env
 

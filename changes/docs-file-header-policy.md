@@ -1,0 +1,1 @@
+  - Document the file-header policy for contributors and coding agents.

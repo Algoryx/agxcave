@@ -1,0 +1,1 @@
+  - Respect both values of implicit-controller zero-speed motor locking at construction and reset, overriding native model settings while preserving position-actuator support.
