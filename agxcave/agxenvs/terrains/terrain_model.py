@@ -159,6 +159,7 @@ class DeformableTerrain(TerrainBase):
     cfg: DeformableTerrainCfg
 
     def __init__(self, cfg: DeformableTerrainCfg) -> None:
+        cfg.validate()
         super().__init__(cfg)
 
         self.terrain = agxTerrain.Terrain(
@@ -167,6 +168,7 @@ class DeformableTerrain(TerrainBase):
             cfg.element_size,
             cfg.max_depth,
         )
+        self.terrain.getProperties().setSoilParticleSizeScaling(cfg.soil_particle_size_scaling)
         self.terrain.setName(cfg.name)
         self.sim.add(self.terrain)
 

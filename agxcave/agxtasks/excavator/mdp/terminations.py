@@ -6,6 +6,10 @@ from agxcave.agxenvs.managers.scene_entity_cfg import SceneEntityCfg
 from agxcave.agxenvs.utils.agx_utils import vec3_to_tensor
 
 
+# Equivalent to the historical bucket cylinder extension threshold of 0.30 m.
+BUCKET_CURL_ANGLE_AT_0_30_M_EXTENSION_RAD = -0.6796499
+
+
 def stone_position_reached(env, object_cfg, threshold: float = 0.5):
     """Task completion when stone reaches target position."""
     # Get stone (object) position
@@ -79,6 +83,7 @@ def full_bucket_termination(
     angle_target=None,
     angle_threshold=None,
     angle_threshold_range=None,
+    bucket_curl_angle_threshold: float = BUCKET_CURL_ANGLE_AT_0_30_M_EXTENSION_RAD,
 ):
     """T1: Full bucket"""
     if terminal_bucket_height_range is not None:
@@ -110,8 +115,8 @@ def full_bucket_termination(
     # IV: Closed enough
     # Vet inte exakt hur stängd som de menar i artikeln.
     # Tog ett värde som såg rimligt och enkelt ut.
-    bucket_curl = robot.get_bucket_curl()
-    condition_4 = bucket_curl > 0.30
+    bucket_curl_angle = robot.get_bucket_curl()
+    condition_4 = bucket_curl_angle < bucket_curl_angle_threshold
 
     condition_5 = True
     if speed_target is not None and speed_threshold is not None:
@@ -140,6 +145,7 @@ def partially_filled_bucket_termination(
     terminal_bucket_height_range=(1.4, 2.0),
     terminal_fill_ratio_range=(0.25, 0.5),
     pullup_zone_width=1.0,
+    bucket_curl_angle_threshold: float = BUCKET_CURL_ANGLE_AT_0_30_M_EXTENSION_RAD,
 ):
     """T2: Partially filled bucket"""
     if terminal_bucket_height_range is not None:
@@ -169,8 +175,8 @@ def partially_filled_bucket_termination(
     # IV: Closed enough
     # Vet inte exakt hur stängd som de menar i artikeln.
     # Tog ett värde som såg rimligt och enkelt ut.
-    bucket_curl = robot.get_bucket_curl()
-    condition_4 = bucket_curl > 0.30
+    bucket_curl_angle = robot.get_bucket_curl()
+    condition_4 = bucket_curl_angle < bucket_curl_angle_threshold
 
     # extra condition, any content in shovel
     condition_6 = shovel_fraction > 0.01

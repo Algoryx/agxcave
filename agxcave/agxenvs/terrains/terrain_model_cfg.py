@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from math import isfinite
 from typing import Literal
 from agxcave.agxenvs.utils.configclass import ConfigBase, MISSING, configclass
 from .heightfield_recipes_cfg import FlatCfg
@@ -42,6 +43,12 @@ class DeformableTerrainCfg(TerrainBaseCfg):
 
     # ------- terrain model -----
     terrain_material: TerrainMaterialLib = "dirt_1"
+    soil_particle_size_scaling: float = 1.0
+    """Positive finite multiplier of AGX's target soil-particle radius.
+
+    Values below 1.0 target smaller particles without changing terrain grid
+    spacing. The default preserves AGX's unscaled particle sizing.
+    """
 
     # ----- rendering -----
     visual_roughness: float = 1.0
@@ -53,6 +60,8 @@ class DeformableTerrainCfg(TerrainBaseCfg):
     debug_render_particles: bool = False
 
     def validate(self) -> None:
+        if not isfinite(self.soil_particle_size_scaling) or self.soil_particle_size_scaling <= 0.0:
+            raise ValueError("DeformableTerrainCfg.soil_particle_size_scaling must be positive and finite.")
         if not 0.0 <= self.visual_roughness <= 1.0:
             raise ValueError("DeformableTerrainCfg.visual_roughness must be between 0 and 1.")
         if len(self.visual_specular_color) != 3 or any(
