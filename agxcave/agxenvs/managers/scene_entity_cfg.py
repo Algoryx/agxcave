@@ -1,6 +1,3 @@
-# Karam Daaboul | daaboul@fzi.de
-# Inspired by IsaacLab: https://github.com/isaac-sim/IsaacLab
-
 from __future__ import annotations
 
 from dataclasses import field
@@ -14,7 +11,7 @@ if TYPE_CHECKING:
 
 @configclass
 class SceneEntityCfg(ConfigBase):
-    """Reference to a top-level asset or sensor registered in a scene."""
+    """Reference to a top-level asset, sensor or frame registered in a scene."""
 
     name: str = MISSING
 
@@ -24,18 +21,19 @@ class SceneEntityCfg(ConfigBase):
     # public API
     # ================================================================== #
     def resolve(self, scene: InteractiveScene) -> None:
-        """Validate the name against the common asset and sensor registries."""
+        """Validate the name against the asset, sensor and frame registries."""
         if self._resolved:
             return
 
         sensors = scene.sensors
-        if self.name not in scene.assets and self.name not in sensors:
+        if self.name not in scene.assets and self.name not in sensors and self.name not in scene.frames:
             available_assets = list(scene.assets.keys())
             available_sensors = list(sensors.keys())
             raise ValueError(
                 f"Scene has no entity '{self.name}'. "
                 f"Available assets: {available_assets}, "
-                f"Available sensors: {available_sensors}"
+                f"Available sensors: {available_sensors}, "
+                f"Available frames: {list(scene.frames)}"
             )
 
         self._resolved = True

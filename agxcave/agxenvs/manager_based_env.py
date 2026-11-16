@@ -379,6 +379,8 @@ class ManagerBasedEnv(gym.Env):
 
     def close(self):
 
+        if self.command_manager is not None:
+            self.command_manager.close()
         self.scene.close()
 
         self._sim_ctx.close()

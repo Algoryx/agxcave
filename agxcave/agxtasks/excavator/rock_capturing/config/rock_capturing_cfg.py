@@ -1,6 +1,3 @@
-# Karam Daaboul | daaboul@fzi.de
-# Viktor Wiberg | viktor.wiberg@algoryx.com
-
 from agxcave.agxenvs.utils.configclass import ConfigBase, configclass
 from agxcave.agxenvs import ManagerBasedEnvCfg
 from agxcave.agxenvs.managers import RewardTermCfg
@@ -14,7 +11,7 @@ from agxcave.agxtasks.excavator.mdp.actions.excavator_action_cfg import (
 from agxcave.agxenvs.managers.scene_entity_cfg import SceneEntityCfg
 from agxcave.agxenvs.assets import MeshObjectCfg
 from agxcave.agxenvs.sim import SimulationCfg
-from agxcave.agxenvs.scene import InteractiveSceneCfg, ResetRelaxationCfg, SceneDecoratorCfg
+from agxcave.agxenvs.scene import FrameCfg, InteractiveSceneCfg, ResetRelaxationCfg, SceneDecoratorCfg
 from agxcave.agxenvs.common import ViewerCfg
 from agxcave.agxenvs.sensors import IdealIMUCfg
 from agxcave.agxenvs.assets.KomatsuExcavator.komatsu_excavator_cfg import (
@@ -67,8 +64,7 @@ class SceneCfg(InteractiveSceneCfg):
     track_terrain_cm = TRACK_TERRAIN_CFG
     stone_terrain_cm = STONE_TERRAIN_CFG
     stone_particle_cm = STONE_PARTICLE_CFG
-    # Target position
-    target_position = (0.2, 4.0, 2.0)
+    target = FrameCfg(pos=(0.2, 4.0, 2.0), debug_vis=True)
 
 
 @configclass

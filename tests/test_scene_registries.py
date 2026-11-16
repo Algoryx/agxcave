@@ -1,12 +1,13 @@
 from collections import Counter
 from dataclasses import fields
 from pathlib import Path
+from typing import cast
 
 import pytest
 
 pytest.importorskip("agx")
 
-from agxcave.agxenvs import ManagerBasedEnvCfg
+from agxcave.agxenvs import ManagerBasedEnv, ManagerBasedEnvCfg
 from agxcave.agxenvs.assets import (
     Articulation,
     ArticulationCfg,
@@ -21,7 +22,7 @@ from agxcave.agxenvs.assets import (
 from agxcave.agxenvs.assets.asset_base import AssetBase
 from agxcave.agxenvs.assets.Franka.franka import FRANKA_PANDA_CFG
 from agxcave.agxenvs.managers.scene_entity_cfg import SceneEntityCfg
-from agxcave.agxenvs.scene import InteractiveScene, InteractiveSceneCfg
+from agxcave.agxenvs.scene import FrameCfg, InteractiveScene, InteractiveSceneCfg
 from agxcave.agxenvs.scene.materials.contact_material_cfg import (
     AssetMaterialRef,
     ContactMaterialCfg,
@@ -119,6 +120,7 @@ def registry_scene(sim_ctx):
 
     @configclass
     class SceneCfg(InteractiveSceneCfg):
+        target: FrameCfg = FrameCfg()
         robot: ArticulationCfg = FRANKA_PANDA_CFG
         box: BoxRigidBodyCfg = BoxRigidBodyCfg()
         collection: RigidBodyCollectionCfg = RigidBodyCollectionCfg(
@@ -176,13 +178,14 @@ def test_scene_registry_views_are_read_only(registry_scene):
         scene.mesh_objects,
         scene.sensors,
         scene.contact_materials,
+        scene.frames,
     ):
         name = next(iter(registry))
         with pytest.raises(TypeError):
             registry[name] = registry[name]
         with pytest.raises(TypeError):
             del registry[name]
-    for name, value in (("articulations", {}), ("terrain", None), ("target_frame", None), ("contact_materials", {})):
+    for name, value in (("articulations", {}), ("terrain", None), ("frames", {}), ("contact_materials", {})):
         with pytest.raises(AttributeError):
             setattr(scene, name, value)
 
@@ -191,26 +194,22 @@ def test_runtime_reaching_target_reuses_scene_owned_frame(registry_scene):
     from types import SimpleNamespace
 
     scene = registry_scene
-    env = SimpleNamespace(scene=scene)
-    assert scene.target_frame is None
+    env = cast(ManagerBasedEnv, SimpleNamespace(scene=scene))
+    frame = scene.frames["target"]
 
     sample_reach_target_pos(env, position_range={"x": (1.0, 1.0), "y": (2.0, 2.0), "z": (3.0, 3.0)})
-    frame = scene.target_frame
-    assert frame is not None
-    assert frame.getName() == "reach_target_frame"
-    assert tuple(frame.getPosition()) == pytest.approx((1.0, 2.0, 3.0))
-    assert scene.get_target_frame() is frame
+    assert frame.observer_frame.getName() == "target"
+    assert tuple(frame.get_position()) == pytest.approx((1.0, 2.0, 3.0))
 
     sample_reach_target_pos(env, position_range={"x": (4.0, 4.0), "y": (5.0, 5.0), "z": (6.0, 6.0)})
 
-    assert scene.target_frame is frame
-    assert scene.get_or_create_target_frame() is frame
-    assert tuple(frame.getPosition()) == pytest.approx((4.0, 5.0, 6.0))
+    assert scene.frames["target"] is frame
+    assert tuple(frame.get_position()) == pytest.approx((4.0, 5.0, 6.0))
 
 
 def test_scene_entity_references_resolve_all_asset_categories_and_sensors(registry_scene):
     scene = registry_scene
-    for name in (*scene.assets, *scene.sensors):
+    for name in (*scene.assets, *scene.sensors, *scene.frames):
         entity = SceneEntityCfg(name=name)
         entity.resolve(scene)
         assert entity._resolved
@@ -225,6 +224,7 @@ def test_scene_lifecycle_visits_each_asset_once_including_collection_members(reg
     participants = dict(scene.assets)
     participants["member"] = scene.rigid_body_collections["collection"].assets["member"]
     participants["sensor"] = scene.sensors["sensor"]
+    participants["target"] = scene.frames["target"]
     for name, participant in participants.items():
         for method in ("reset", "close"):
             original = getattr(participant, method)
@@ -240,7 +240,7 @@ def test_scene_lifecycle_visits_each_asset_once_including_collection_members(reg
     scene.reset()
     scene.close()
 
-    expected = [(method, name) for method in ("reset", "close") for name in (*scene.assets, "sensor")]
+    expected = [(method, name) for method in ("reset", "close") for name in (*scene.assets, "target", "sensor")]
     # Members are reset by their collection, never registered again in the scene.
     expected.append(("reset", "member"))
     assert Counter(calls) == Counter(expected)

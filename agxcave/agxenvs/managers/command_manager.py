@@ -1,6 +1,3 @@
-# Karam Daaboul | daaboul@fzi.de
-# Inspired by IsaacLab: https://github.com/isaac-sim/IsaacLab
-
 from __future__ import annotations
 
 from typing import TYPE_CHECKING, Dict, Any
@@ -91,6 +88,9 @@ class CommandTerm(ManagerTermBase):
 
     def set_debug_vis(self, debug_vis: bool):
         pass  # ← base class now does nothing
+
+    def close(self) -> None:
+        """Release term-owned resources before scene/simulation teardown."""
 
     # ------------------------------------------------------------------
     # Helpers for sub‑classes
@@ -204,6 +204,11 @@ class CommandManager(ManagerBase):
     def set_debug_vis(self, on: bool):
         for term in self._terms.values():
             term.set_debug_vis(on)
+
+    def close(self) -> None:
+        """Close private command visuals while the simulation is still alive."""
+        for term in self._terms.values():
+            term.close()
 
     # ------------------------------------------------------------------
     # Internal – build terms

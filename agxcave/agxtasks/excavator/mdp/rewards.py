@@ -1,5 +1,3 @@
-# Karam Daaboul | daaboul@fzi.de
-
 from __future__ import annotations
 
 from typing import Sequence, cast
@@ -802,15 +800,16 @@ def stone_goal_tracking(
     robot_cfg: SceneEntityCfg,
     std: float = 0.3,
     min_height: float = 1.0,
+    target_cfg: SceneEntityCfg = SceneEntityCfg(name="target"),
 ) -> torch.Tensor:
     """Gated goal-tracking: ``(stone_z > min_height) * (1 - tanh(d / std))``.
 
-    The target position is read from ``env.scene.cfg.target_position``.
+    The target position is read from the live configured scene frame.
     """
     stone = env.scene.mesh_objects[stone_cfg.name]
     stone_pos = vec3_to_tensor(stone.get_position(), env.device)
 
-    target = torch.tensor(env.scene.cfg.target_position, device=env.device, dtype=torch.float32)
+    target = vec3_to_tensor(env.scene.frames[target_cfg.name].get_position(), env.device)
     dist = torch.norm(stone_pos - target)
     tracking = 1.0 - torch.tanh(dist / std)
 

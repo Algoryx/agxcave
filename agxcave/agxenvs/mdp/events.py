@@ -1,6 +1,3 @@
-# Karam Daaboul | daaboul@fzi.de
-# Viktor Wiberg | viktor.wiberg@algoryx.com
-# Inspired by IsaacLab: https://github.com/isaac-sim/IsaacLab
 from __future__ import annotations
 
 import random
@@ -435,25 +432,21 @@ def sample_parameter(
 
 
 def sample_reach_target_pos(
-    env,
+    env: ManagerBasedEnv,
     position_range: dict[str, tuple[float, float]] | None = None,
-    target_attr: str = "reach_target_pos",
+    frame_cfg: SceneEntityCfg = SceneEntityCfg(name="target"),
 ) -> None:
+    """Sample the position of an existing configured frame, retaining orientation.
+
+    Call after scene.reset(); the live frame is the sole source of goal state.
+    Missing frame names raise KeyError instead of implicitly creating a target.
     """
-    Sample a random 3-D reaching target and store it as env.<target_attr>.
-    Call this at episode reset to generate a new goal each episode.
-    """
+    frame = env.scene.frames[frame_cfg.name]
     pr = position_range or {}
     x = random.uniform(*pr.get("x", (0.0, 0.0)))
     y = random.uniform(*pr.get("y", (4.0, 6.0)))
     z = random.uniform(*pr.get("z", (1.0, 3.0)))
-    setattr(env, target_attr, [x, y, z])
-
-    target_frame = env.scene.get_or_create_target_frame("reach_target_frame")
-
-    transform = agx.AffineMatrix4x4()
-    transform.setTranslate(agx.Vec3(x, y, z))
-    target_frame.setTransform(transform)
+    frame.set_position((x, y, z))
 
 
 def update_terrain_difficulty(

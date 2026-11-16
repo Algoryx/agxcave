@@ -5,7 +5,7 @@ import logging
 import pytest
 from agxcave.agxenvs.utils.configclass import MISSING, configclass
 from agxcave.agxenvs.scene.gravity_cfg import UniformGravityFieldCfg
-from agxcave.agxenvs.scene import InteractiveSceneCfg, InteractiveScene
+from agxcave.agxenvs.scene import Frame, FrameCfg, InteractiveSceneCfg, InteractiveScene
 from agxcave.agxenvs.scene.scene_decorator import SceneDecorator
 from agxcave.agxenvs.scene.scene_decorator_cfg import SceneDecoratorCfg
 from agxcave.agxenvs.relaxation_cfg import RelaxationCfg, ResetRelaxationCfg
@@ -118,14 +118,18 @@ def test_interactive_scene_rejects_unsupported_entry(sim_ctx):
 
 
 @pytest.mark.parametrize("position", [None, (1.0, 2.0, 3.0)])
-def test_interactive_scene_accepts_optional_target_position(sim_ctx, position):
-    scene = InteractiveScene(InteractiveSceneCfg(target_position=position), sim_ctx)
+def test_interactive_scene_accepts_optional_frame(sim_ctx, position):
+    @configclass
+    class SceneCfg(InteractiveSceneCfg):
+        target: FrameCfg | None = None if position is None else FrameCfg(pos=position)
+
+    scene = InteractiveScene(SceneCfg(), sim_ctx)
     try:
         if position is None:
-            assert scene.target_frame is None
+            assert scene.frames == {}
         else:
-            assert scene.target_frame is not None
-            assert tuple(scene.target_frame.getPosition()) == pytest.approx(position)
+            assert isinstance(scene.frames["target"], Frame)
+            assert tuple(scene.frames["target"].get_position()) == pytest.approx(position)
     finally:
         scene.close()
 
@@ -164,7 +168,9 @@ def test_interactive_scene_defers_sensor_construction(sim_ctx):
 
 @pytest.mark.parametrize("render_interval", [0, 1, 4])
 @pytest.mark.parametrize("viewer_enabled", [False, True])
-def test_interactive_scene_builds_target_frame_before_sensors(sim_ctx, monkeypatch, render_interval, viewer_enabled):
+def test_interactive_scene_builds_configured_frame_before_sensors(
+    sim_ctx, monkeypatch, render_interval, viewer_enabled
+):
     calls: list[str] = []
     monkeypatch.setattr(sim_ctx, "_render_interval", render_interval)
 
@@ -195,7 +201,7 @@ def test_interactive_scene_builds_target_frame_before_sensors(sim_ctx, monkeypat
 
     class RecordingSensor(Sensor):
         def _initialize_impl(self):
-            assert scene.target_frame is not None
+            assert isinstance(scene.frames["target"], Frame)
             assert "box" in scene.rigid_bodies
             assert "contact" in scene.contact_materials
             calls.append("sensor")
@@ -207,10 +213,10 @@ def test_interactive_scene_builds_target_frame_before_sensors(sim_ctx, monkeypat
         def data(self):
             return None
 
-    class RecordingScene(InteractiveScene):
-        def _create_target_frame_if_configured(self):
-            calls.append("target_frame")
-            super()._create_target_frame_if_configured()
+    class RecordingFrame(Frame):
+        def __init__(self, cfg):
+            calls.append("frame")
+            super().__init__(cfg)
 
     @configclass
     class SceneCfg(InteractiveSceneCfg):
@@ -225,15 +231,15 @@ def test_interactive_scene_builds_target_frame_before_sensors(sim_ctx, monkeypat
             parameters=ContactMaterialParametersCfg(restitution=0.25),
         )
         box: BoxRigidBodyCfg = BoxRigidBodyCfg(class_type=RecordingBody)
-        target_position: tuple[float, float, float] = (1.0, 2.0, 3.0)
+        target: FrameCfg = FrameCfg(class_type=RecordingFrame, pos=(1.0, 2.0, 3.0))
 
-    scene = RecordingScene.__new__(RecordingScene)
+    scene = InteractiveScene.__new__(InteractiveScene)
     cfg = SceneCfg()
     if not viewer_enabled:
         cfg.viewer = None
     scene.__init__(cfg, sim_ctx)
     try:
-        expected = ["decorator", "target_frame", "entities", "contact_materials", "sensor"]
+        expected = ["decorator", "entities", "frame", "contact_materials", "sensor"]
         if render_interval > 0 and viewer_enabled:
             expected.append("viewer")
             assert isinstance(scene.viewer, RecordingViewer)
@@ -247,12 +253,15 @@ def test_interactive_scene_builds_target_frame_before_sensors(sim_ctx, monkeypat
         scene.close()
 
 
-def test_interactive_scene_reset_only_calls_asset_reset():
+def test_interactive_scene_reset_orders_assets_frames_and_sensors():
     reset_calls: list[str] = []
 
     class Resettable:
+        def __init__(self, name):
+            self.name = name
+
         def reset(self):
-            reset_calls.append("asset")
+            reset_calls.append(self.name)
 
     class ResettableSensor:
         def reset(self):
@@ -260,12 +269,14 @@ def test_interactive_scene_reset_only_calls_asset_reset():
 
     scene = InteractiveScene.__new__(InteractiveScene)
     scene._terrain = None
-    scene._assets = {"asset": cast(AssetBase, Resettable())}
+    scene._assets = {"asset": cast(AssetBase, Resettable("asset"))}
     scene._sensors = {"sensor": cast(Sensor, ResettableSensor())}
+    frame = Resettable("frame")
+    scene._frames = {"frame": cast(Frame, frame)}
 
     scene.reset()
 
-    assert reset_calls == ["asset", "sensor"]
+    assert reset_calls == ["asset", "frame", "sensor"]
 
 
 def test_interactive_scene_rejects_second_terrain(sim_ctx):
@@ -308,13 +319,14 @@ def test_interactive_scene_close_continues_close_callchain():
     scene._sensors = {"sensor": Closable("sensor")}
     scene._terrain = Closable("terrain")
     scene._contact_materials = {"contact": object()}
-    scene._target_frame = "target_frame"
+    scene._frames = {"frame": Closable("frame")}
 
     scene.close()
 
     assert calls == [
         "viewer.close",
         "sensor.close",
+        "frame.close",
         "asset.close",
         "terrain.close",
     ]

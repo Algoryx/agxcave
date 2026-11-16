@@ -1,0 +1,168 @@
+"""Native frame ownership, reset semantics, and authoritative goal consumers."""
+
+import math
+from pathlib import Path
+from types import SimpleNamespace
+from typing import cast
+
+import agx
+import agxOSG
+import pytest
+import torch
+
+from agxcave.agxenvs import ManagerBasedEnv
+from agxcave.agxenvs.assets import MeshObjectCfg
+from agxcave.agxenvs.managers.command_manager import CommandManager
+from agxcave.agxenvs.managers.scene_entity_cfg import SceneEntityCfg
+from agxcave.agxenvs.mdp.commands.commands_cfg import UniformPositionCommandCfg
+from agxcave.agxenvs.mdp.events import sample_reach_target_pos
+from agxcave.agxenvs.scene import Frame, FrameCfg, InteractiveScene, InteractiveSceneCfg
+from agxcave.agxenvs.scene import frame as frame_module
+from agxcave.agxenvs.utils.configclass import configclass
+from agxcave.agxtasks.excavator.mdp.rewards import stone_goal_tracking
+from agxcave.agxtasks.excavator.mdp.terminations import stone_position_reached
+
+
+@configclass
+class _FramesSceneCfg(InteractiveSceneCfg):
+    target: FrameCfg = FrameCfg(pos=(1.0, 2.0, 3.0), rot=(0.0, 0.0, math.sqrt(0.5), math.sqrt(0.5)))
+    other: FrameCfg = FrameCfg(pos=(4.0, 5.0, 6.0))
+
+
+def test_multiple_frames_reset_before_events_and_remove_from_simulation(sim_ctx):
+    scene = InteractiveScene(_FramesSceneCfg(), sim_ctx)
+    env = cast(ManagerBasedEnv, SimpleNamespace(scene=scene))
+    target = scene.frames["target"]
+    native = target.observer_frame
+    try:
+        assert list(scene.frames) == ["target", "other"]
+        assert native.getName() == "target"
+        assert sim_ctx.sim.getObserverFrame("target") == native
+        assert native != scene.frames["other"].observer_frame
+        for _ in range(3):
+            native.setTransform(agx.AffineMatrix4x4())
+            scene.reset()
+            assert tuple(target.get_position()) == pytest.approx((1.0, 2.0, 3.0))
+            # Verify rotation by its effect on a vector, avoiding quaternion sign ambiguity.
+            assert tuple(native.getTransform().transformVector(agx.Vec3.X_AXIS())) == pytest.approx((0.0, 1.0, 0.0))
+        # Reset events establish the final goal without changing its orientation or other frames.
+        sample_reach_target_pos(env, {"x": (7.0, 7.0), "y": (8.0, 8.0), "z": (9.0, 9.0)})
+        assert tuple(target.get_position()) == pytest.approx((7.0, 8.0, 9.0))
+        assert tuple(scene.frames["other"].get_position()) == pytest.approx((4.0, 5.0, 6.0))
+        assert tuple(native.getTransform().transformVector(agx.Vec3.X_AXIS())) == pytest.approx((0.0, 1.0, 0.0))
+        with pytest.raises(KeyError, match="missing"):
+            sample_reach_target_pos(env, frame_cfg=SceneEntityCfg(name="missing"))
+        assert not hasattr(env, "reach_target_pos")
+    finally:
+        scene.close()
+    scene.close()
+    assert sim_ctx.sim.getObserverFrame("target") is None
+    assert sim_ctx.sim.getObserverFrame("other") is None
+    with pytest.raises(RuntimeError, match="closed"):
+        target.get_position()
+
+
+@pytest.mark.parametrize("has_root", [False, True])
+def test_frame_visual_toggle_and_cleanup_use_native_objects(sim_ctx, monkeypatch, has_root):
+    root = agxOSG.osg.Group() if has_root else None
+    monkeypatch.setattr(frame_module, "root", lambda: root)
+    frame = Frame(FrameCfg(name="visual_frame", debug_vis=True))
+    try:
+        for _ in range(3):
+            if root is not None:
+                assert root.getNumChildren() == 1
+            frame.set_debug_vis(True)
+            frame.set_debug_vis(False)
+            if root is not None:
+                assert root.getNumChildren() == 0
+            frame.set_position((3.0, 2.0, 1.0))
+            assert tuple(frame.get_position()) == pytest.approx((3.0, 2.0, 1.0))
+            frame.set_debug_vis(True)
+    finally:
+        frame.close()
+    frame.close()
+    frame.set_debug_vis(True)
+    assert sim_ctx.sim.getObserverFrame("visual_frame") is None
+    if root is not None:
+        assert root.getNumChildren() == 0
+
+
+@pytest.mark.parametrize(
+    "settings, message",
+    [
+        ({"pos": (float("nan"), 0.0, 0.0)}, "pos"),
+        ({"pos": (1.0, 2.0)}, "pos"),
+        ({"rot": (0.0, 0.0, 0.0, 0.0)}, "unit quaternion"),
+        ({"rot": (0.0, 0.0, float("inf"), 1.0)}, "finite quaternion"),
+        ({"visual_scale": 0.0}, "visual_scale"),
+    ],
+)
+def test_frame_validates_config_at_consumption(monkeypatch, settings, message):
+    def unexpected_simulation():
+        pytest.fail("Invalid frame configuration must be rejected before accessing the simulation.")
+
+    monkeypatch.setattr(frame_module, "simulation", unexpected_simulation)
+    cfg = FrameCfg()
+    for name, value in settings.items():
+        setattr(cfg, name, value)
+    with pytest.raises(ValueError, match=message):
+        Frame(cfg)
+
+
+def test_stone_consumers_follow_live_named_target_and_preserve_distance_math(sim_ctx):
+    @configclass
+    class StoneSceneCfg(_FramesSceneCfg):
+        stone: MeshObjectCfg = MeshObjectCfg(
+            mesh_file=str(Path(__file__).resolve().parents[1] / "agxcave/agxenvs/assets/convex_stones/convex_rock2.obj")
+        )
+
+    scene = InteractiveScene(StoneSceneCfg(), sim_ctx)
+    scene.mesh_objects["stone"].set_position(7.0, 8.0, 9.0)
+    env = SimpleNamespace(scene=scene, device="cpu", extras={})
+    stone_cfg = SceneEntityCfg(name="stone")
+    try:
+        scene.frames["other"].set_position((7.0, 8.0, 9.0))
+        target_cfg = SceneEntityCfg(name="other")
+        assert stone_goal_tracking(env, stone_cfg, SceneEntityCfg(name="robot"), target_cfg=target_cfg).item() == 1.0
+        assert stone_position_reached(env, stone_cfg, target_cfg=target_cfg).item()
+        scene.frames["other"].set_position((8.0, 8.0, 9.0))
+        reward = stone_goal_tracking(env, stone_cfg, SceneEntityCfg(name="robot"), target_cfg=target_cfg)
+        assert reward.item() == pytest.approx(1.0 - math.tanh(1.0 / 0.3), abs=1e-7)
+        # Termination intentionally measures YZ only, while reward uses XYZ.
+        assert stone_position_reached(env, stone_cfg, target_cfg=target_cfg).item()
+        scene.frames["other"].set_position((7.0, 9.0, 9.0))
+        assert not stone_position_reached(env, stone_cfg, target_cfg=target_cfg).item()
+    finally:
+        scene.close()
+
+
+def test_command_markers_are_private_and_closed_by_manager(sim_ctx, monkeypatch):
+    root = agxOSG.osg.Group()
+    monkeypatch.setattr(frame_module, "root", lambda: root)
+    measured = Frame(FrameCfg(name="ee_frame"))
+    scene = InteractiveScene(_FramesSceneCfg(), sim_ctx)
+    env = cast(ManagerBasedEnv, SimpleNamespace(scene=scene, device="cpu"))
+    cfg = UniformPositionCommandCfg(frame_name="ee_frame", position_range={}, debug_vis=True)
+    manager = CommandManager({"first": cfg, "second": cfg.copy()}, env)
+    try:
+        marker_names = [f"command_goal_{id(manager.get_term(name)):x}" for name in manager.active_terms]
+        markers = [sim_ctx.sim.getObserverFrame(name) for name in marker_names]
+        assert all(marker is not None for marker in markers)
+        assert markers[0] != markers[1]
+        assert root.getNumChildren() == 2
+        manager.set_debug_vis(False)
+        assert root.getNumChildren() == 0
+        manager.set_override("first", torch.tensor([10.0, 11.0, 12.0]))
+        assert tuple(markers[0].getPosition()) == pytest.approx((10.0, 11.0, 12.0))
+        assert tuple(scene.frames["target"].get_position()) == pytest.approx((1.0, 2.0, 3.0))
+        manager.set_debug_vis(True)
+        manager.set_debug_vis(True)
+        assert root.getNumChildren() == 2
+    finally:
+        manager.close()
+        manager.close()
+        measured.close()
+        scene.close()
+    assert root.getNumChildren() == 0
+    for name in marker_names:
+        assert sim_ctx.sim.getObserverFrame(name) is None
