@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 import logging
-from typing import List, TYPE_CHECKING, Dict
+from typing import List, TYPE_CHECKING, Dict, override
 
 import agx
 import agxIO
@@ -54,6 +54,7 @@ class Articulation(AssetBase):
     def model_name(self) -> str:
         return self.cfg.plx_cfg.model_name
 
+    @override
     def _initialize_impl(self):
         cfg = self.cfg
         self._register_asset_file_paths()  # Let's agx find textures in added path
@@ -135,12 +136,15 @@ class Articulation(AssetBase):
             raise RuntimeError(f"Observer frame {self.model_name}.{name!s} not found in assembly.")
         return observer
 
+    @override
     def get_material(self, name: str) -> agx.Material:
         return self._materials[name]
 
+    @override
     def _create_visual(self):
         pass
 
+    @override
     def reset(self):
         reset_bodies(self._bodies, self._body_transforms)
         reset_hinge_angle_history(self._constraints)
@@ -163,6 +167,12 @@ class Articulation(AssetBase):
         self.joint_interface.close()
         super().close()
 
+    @override
+    def prepare_reset_relaxation(self) -> None:
+        if self.cfg.lock_motors_during_relaxation:
+            self._set_locked_at_zero_speed(True)
+
+    @override
     def reset_relaxation_status(self) -> ResetRelaxationStatus:
         body_cfgs = self.cfg.relaxation.bodies or (RelaxedBodyCfg(body=self.cfg.reference_body_name),)
         return velocity_status_for_bodies(
@@ -170,6 +180,11 @@ class Articulation(AssetBase):
             body_cfgs=body_cfgs,
             bodies=tuple(self.get_rigid_body(body_cfg.body) for body_cfg in body_cfgs),
         )
+
+    @override
+    def finalize_reset_relaxation(self) -> None:
+        if self.cfg.lock_motors_during_relaxation:
+            self._set_locked_at_zero_speed(False)
 
     def set_root_pose(
         self,
