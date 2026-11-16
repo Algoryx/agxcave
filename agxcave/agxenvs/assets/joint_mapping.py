@@ -3,7 +3,7 @@ from __future__ import annotations
 import csv
 from abc import ABC, abstractmethod
 from pathlib import Path
-from typing import TYPE_CHECKING, cast
+from typing import TYPE_CHECKING, override
 
 import numpy as np
 from numpy.polynomial import polynomial as poly
@@ -53,9 +53,11 @@ class PolynomialJointMapping(JointMapping):
         self._position = poly.Polynomial(cfg.coefficients)
         self._derivative = self._position.deriv()
 
+    @override
     def position(self, target: float) -> float:
         return float(self._position(target))
 
+    @override
     def velocity(self, current_position: float, target: float) -> float:
         return float(self._derivative(current_position) * target)
 
@@ -78,6 +80,23 @@ class LookupTableJointMapping(JointMapping):
         self._input_positions = input_positions
         self._output_positions = output_positions
         self._derivatives = derivatives
+
+    @override
+    def position(self, target: float) -> float:
+        return self.cfg.output_scale * self._interpolate(target, self._output_positions) + self.cfg.output_offset
+
+    @override
+    def velocity(self, current_position: float, target: float) -> float:
+        return self.cfg.output_scale * self._interpolate(current_position, self._derivatives) * target
+
+    def _interpolate(self, position: float, values: NDArray[np.float64]) -> float:
+        lower, upper = self._input_positions.item(0), self._input_positions.item(-1)
+        if position < lower or position > upper:
+            if self.cfg.out_of_range == "error":
+                raise ValueError(f"Position {position} is outside [{lower}, {upper}]")
+            else:
+                position = np.clip(position, lower, upper)
+        return np.interp(position, self._input_positions, values)
 
     def _validate_file_structure(self, header: list[str], rows: list[list[str]]) -> None:
         """Require unambiguous selected headers and at least two complete rows."""
@@ -114,21 +133,6 @@ class LookupTableJointMapping(JointMapping):
         """Reject duplicate or descending input positions."""
         if np.any(input_positions[1:] <= input_positions[:-1]):
             raise ValueError(f"Invalid CSV file {self.cfg.csv_path}: input positions must be strictly increasing.")
-
-    def position(self, target: float) -> float:
-        return self.cfg.output_scale * self._interpolate(target, self._output_positions) + self.cfg.output_offset
-
-    def velocity(self, current_position: float, target: float) -> float:
-        return self.cfg.output_scale * self._interpolate(current_position, self._derivatives) * target
-
-    def _interpolate(self, position: float, values: NDArray[np.float64]) -> float:
-        lower, upper = self._input_positions.item(0), self._input_positions.item(-1)
-        if position < lower or position > upper:
-            if self.cfg.out_of_range == "error":
-                raise ValueError(f"Position {position} is outside [{lower}, {upper}]")
-            else:
-                position = np.clip(position, lower, upper)
-        return np.interp(position, self._input_positions, values)
 
 
 class AnalyticalJointMapping(JointMapping):
