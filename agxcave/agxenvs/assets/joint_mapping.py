@@ -122,7 +122,7 @@ class LookupTableJointMapping(JointMapping):
         return self.cfg.output_scale * self._interpolate(current_position, self._derivatives) * target
 
     def _interpolate(self, position: float, values: NDArray[np.float64]) -> float:
-        lower, upper = cast(float, self._input_positions[0]), cast(float, self._input_positions[-1])
+        lower, upper = self._input_positions.item(0), self._input_positions.item(-1)
         if position < lower or position > upper:
             if self.cfg.out_of_range == "error":
                 raise ValueError(f"Position {position} is outside [{lower}, {upper}]")
