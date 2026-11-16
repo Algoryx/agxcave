@@ -54,12 +54,16 @@ ruff format
 ### Pytest commandline parameters
 
 ```bash
-uv run pytest -n 5 --dist=loadscope
+uv run pytest
 ```
 
-Pytest uses five worker processes by default from `pyproject.toml`. Override this with
-`-n N` for a different worker count, or `-n 0` to run serially.
-`--dist=loadscope` groups test functions by module and test methods by class.
+Pytest uses the default `load` scheduler with five worker processes and
+`--maxschedchunk=1` from `pyproject.toml`, so expensive tests can be distributed
+between workers in smaller batches. Override the worker count with `-n N` for a
+different worker count, or `-n 0` to run serially.
+
+The optional `--dist=loadscope` scheduler groups test functions by module and test
+methods by class; `--maxschedchunk` has no effect with this scheduler.
 
 ### pyright
 ```bash
