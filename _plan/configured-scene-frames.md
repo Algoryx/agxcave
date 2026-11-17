@@ -180,3 +180,19 @@ with default and explicit scale both reported 0 errors / 0 warnings. The probe
 confirms osg.MatrixTransform is inferred, rather than falling back to Any.
 Repository Ruff check, format check (474 files) and git diff --check passed.
 No new permanent tests, commits, pushes or replies posted.
+
+## MR !322 review comment 6 (17 November 2026)
+- [x] Remove the explicit pos/rot tuple-length and finite-component checks
+  highlighted in FrameCfg.validate(). Typed tuples and native constructors
+  handle the pose argument shape; no extra adapters or validation added.
+- [x] Retain the separate unit-quaternion and finite positive visual-scale
+  constraints, which were outside the highlighted lines.
+- [x] Update the existing five-case validation matrix to those constraints:
+  zero, non-unit and non-finite quaternion; zero and non-finite visual scale.
+  No test functions removed; eight new functions / fourteen cases remain.
+- [x] Run focused tests, Ruff and Pyright and record results.
+
+Review comment 6 verification: 41 passed across test_scene_frames,
+test_scene_frame_loading and test_interactive_scene. Repository Ruff check,
+format check (474 files) and git diff --check passed. Project-wide Pyright:
+0 errors, 0 warnings. No commits, pushes or replies posted.

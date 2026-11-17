@@ -120,11 +120,11 @@ def test_frame_visual_toggle_detaches_axes_and_keeps_native_observer(sim_ctx, de
 @pytest.mark.parametrize(
     "settings, message",
     [
-        ({"pos": (float("nan"), 0.0, 0.0)}, "pos"),
-        ({"pos": (1.0, 2.0)}, "pos"),
         ({"rot": (0.0, 0.0, 0.0, 0.0)}, "unit quaternion"),
-        ({"rot": (0.0, 0.0, float("inf"), 1.0)}, "finite quaternion"),
+        ({"rot": (1.0, 1.0, 1.0, 1.0)}, "unit quaternion"),
+        ({"rot": (0.0, 0.0, float("inf"), 1.0)}, "unit quaternion"),
         ({"visual_scale": 0.0}, "visual_scale"),
+        ({"visual_scale": float("inf")}, "visual_scale"),
     ],
 )
 def test_frame_validates_config_at_consumption(monkeypatch, settings, message):
