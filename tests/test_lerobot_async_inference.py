@@ -1,5 +1,6 @@
 import logging
 import threading
+from pathlib import Path
 from queue import Queue
 from types import SimpleNamespace
 from typing import cast
@@ -15,6 +16,30 @@ from agxcave.agxrl.lerobot.async_inference import (
     _reset_server_policy_for_episode,
     prepare_raw_observation,
 )
+
+
+def test_async_logs_use_isolated_directory_after_working_directory_changes(monkeypatch, tmp_path):
+    from lerobot.async_inference.helpers import get_logger
+
+    root_logger = logging.getLogger()
+    original_handlers = root_logger.handlers[:]
+    original_level = root_logger.level
+    monkeypatch.chdir(tmp_path)
+    try:
+        logger = get_logger("test_async_isolation")
+        logger.warning("isolated async log message")
+        file_handlers = [handler for handler in root_logger.handlers if isinstance(handler, logging.FileHandler)]
+        assert len(file_handlers) == 1
+        handler = file_handlers[0]
+        handler.flush()
+        log_path = Path(handler.baseFilename)
+        assert log_path.is_absolute()
+        assert not log_path.is_relative_to(tmp_path)
+        assert not (tmp_path / "logs").exists()
+        assert "isolated async log message" in log_path.read_text(encoding="utf-8")
+    finally:
+        root_logger.handlers[:] = original_handlers
+        root_logger.setLevel(original_level)
 
 
 def test_prepare_raw_observation_preserves_grouped_vector_features():

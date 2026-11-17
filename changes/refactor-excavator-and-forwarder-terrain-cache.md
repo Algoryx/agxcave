@@ -1,0 +1,3 @@
+  - Prevent races between parallel pytest workers
+    - Isolate terrain caches in temporary directories during tests.
+    - Isolate LeRobot test logs between pytest processes and run the async server startup test in a temporary directory.
