@@ -164,3 +164,19 @@ test_interactive_scene, test_scene_registries, test_uniform_position_command and
 test_agx_math. Repository Ruff check, format check (474 files) and git diff --check
 passed. Project-wide Pyright: 0 errors, 0 warnings. No commits, pushes or replies
 posted; the user handles publication.
+
+## MR !322 review comment 5 (17 November 2026)
+- [x] Confirm the installed SDK's agxOSG/utils.h declares the ObserverFrame
+  createVisual overload as returning osg::MatrixTransform*, with scale=1.
+- [x] Add that precise overload to typings/agxOSG.pyi; retain the existing
+  fallback for other createVisual overloads without expanding their scope.
+- [x] Remove the now-unnecessary cast and explanatory SWIG comment from Frame.
+- [x] Verify native visualization tests, inferred return types for calls with
+  and without scale, repository Ruff and project-wide Pyright.
+
+Review comment 5 verification: 15 native frame/position-command tests passed.
+Project-wide Pyright and a separate temporary assert_type probe for createVisual
+with default and explicit scale both reported 0 errors / 0 warnings. The probe
+confirms osg.MatrixTransform is inferred, rather than falling back to Any.
+Repository Ruff check, format check (474 files) and git diff --check passed.
+No new permanent tests, commits, pushes or replies posted.
