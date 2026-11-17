@@ -8,6 +8,8 @@ import agx
 import agxOSG
 from agxPythonModules.utils.environment import simulation, root
 
+from agxcave.agxenvs.utils.agx_math import AgxPose
+
 if TYPE_CHECKING:
     from .frame_cfg import FrameCfg
 
@@ -32,9 +34,18 @@ class Frame:
         """Update the live world position while retaining orientation."""
         self.observer_frame.setPosition(agx.Vec3(*pos))
 
+    def get_pose(self) -> AgxPose:
+        """Return the world-space pose as (rotation, position)."""
+        return self.observer_frame.getRotation(), self.observer_frame.getPosition()
+
+    def set_pose(self, pose: AgxPose) -> None:
+        """Set the world-space pose from (rotation, position)."""
+        rotation, position = pose
+        self.observer_frame.setTransform(agx.AffineMatrix4x4(rotation, position))
+
     def reset(self) -> None:
         """Restore the configured pose; scene reset events run afterward."""
-        self.observer_frame.setTransform(agx.AffineMatrix4x4(agx.Quat(*self.cfg.rot), agx.Vec3(*self.cfg.pos)))
+        self.set_pose((agx.Quat(*self.cfg.rot), agx.Vec3(*self.cfg.pos)))
 
     def set_debug_vis(self, enabled: bool) -> None:
         """Show/hide axes without changing the live frame or creating it implicitly."""

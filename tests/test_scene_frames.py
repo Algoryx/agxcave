@@ -19,6 +19,7 @@ from agxcave.agxenvs.mdp.events import sample_reach_target_pos
 from agxcave.agxenvs.scene import Frame, FrameCfg, InteractiveScene, InteractiveSceneCfg
 from agxcave.agxenvs.scene import frame as frame_module
 from agxcave.agxenvs.sim import SimulationCfg, SimulationContext
+from agxcave.agxenvs.utils import agx_math
 from agxcave.agxenvs.utils.configclass import configclass
 from agxcave.agxtasks.excavator.mdp.rewards import stone_goal_tracking
 from agxcave.agxtasks.excavator.mdp.terminations import stone_position_reached
@@ -28,6 +29,32 @@ from agxcave.agxtasks.excavator.mdp.terminations import stone_position_reached
 class _FramesSceneCfg(InteractiveSceneCfg):
     target: FrameCfg = FrameCfg(pos=(1.0, 2.0, 3.0), rot=(0.0, 0.0, math.sqrt(0.5), math.sqrt(0.5)))
     other: FrameCfg = FrameCfg(pos=(4.0, 5.0, 6.0))
+
+
+def test_frame_pose_accessors_update_world_pose_and_reset(sim_ctx):
+    cfg = _FramesSceneCfg().target
+    frame = Frame(cfg)
+    expected_pose: agx_math.AgxPose = (agx_math.quat_from(0.2, -0.4, 0.6), agx.Vec3(4.0, 5.0, 6.0))
+    frame.set_pose(expected_pose)
+
+    rotation, position = frame.get_pose()
+    assert tuple(position) == pytest.approx((4.0, 5.0, 6.0))
+    assert tuple(frame.get_position()) == pytest.approx((4.0, 5.0, 6.0))
+    for axis in (agx.Vec3.X_AXIS(), agx.Vec3.Y_AXIS(), agx.Vec3.Z_AXIS()):
+        assert tuple(rotation * axis) == pytest.approx(tuple(expected_pose[0] * axis))
+        assert tuple(frame.observer_frame.getTransform().transformVector(axis)) == pytest.approx(
+            tuple(expected_pose[0] * axis)
+        )
+
+    frame.set_position((7.0, 8.0, 9.0))
+    rotation, position = frame.get_pose()
+    assert tuple(position) == pytest.approx((7.0, 8.0, 9.0))
+    assert tuple(rotation * agx.Vec3.X_AXIS()) == pytest.approx(tuple(expected_pose[0] * agx.Vec3.X_AXIS()))
+
+    frame.reset()
+    rotation, position = frame.get_pose()
+    assert tuple(position) == pytest.approx(cfg.pos)
+    assert tuple(rotation * agx.Vec3.X_AXIS()) == pytest.approx((0.0, 1.0, 0.0))
 
 
 def test_multiple_frames_reset_before_events_and_follow_simulation_lifetime():

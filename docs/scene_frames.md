@@ -24,9 +24,14 @@ Use distinct native names from observer frames authored in robot models.
 target = env.scene.frames["target"]
 target.set_position((0.5, 4.0, 2.5))  # retains orientation
 position = target.get_position()  # agx.Vec3
+pose = target.get_pose()  # (agx.Quat, agx.Vec3)
+target.set_pose(pose)
 observer = target.observer_frame  # native AGX pose/transform APIs
 target.set_debug_vis(False)
 ```
+
+`get_pose()` and `set_pose()` use `agx_math.AgxPose`: `(rotation, position)` in
+world coordinates, with `agx.Quat` and `agx.Vec3` respectively.
 
 Use `SceneEntityCfg(name="target")` for manager term references. Frames are built
 in the existing CREATE phase, before contact materials, sensors and managers.

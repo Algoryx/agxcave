@@ -149,3 +149,18 @@ test_simulation_context and test_uniform_position_command. The frame visual test
 uses the real scene root while rendering is disabled. Repository Ruff check,
 format check (474 files), and git diff --check passed. Project-wide Pyright:
 0 errors, 0 warnings. No commits, pushes or replies posted.
+
+## MR !322 review comment 4 (17 November 2026)
+- [x] Add Frame.get_pose() / set_pose() using the existing AgxPose type:
+  (agx.Quat rotation, agx.Vec3 position), both in world coordinates.
+- [x] Use set_pose() to restore the configured pose in reset().
+- [x] Add one native test for nontrivial pose round-trip, native transform,
+  position-only movement retaining orientation, and reset; document the API.
+  This adds one focused case: eight new functions / fourteen cases in total.
+- [x] Run focused tests, Ruff and Pyright and record results.
+
+Review comment 4 verification: 82 passed across test_scene_frames,
+test_interactive_scene, test_scene_registries, test_uniform_position_command and
+test_agx_math. Repository Ruff check, format check (474 files) and git diff --check
+passed. Project-wide Pyright: 0 errors, 0 warnings. No commits, pushes or replies
+posted; the user handles publication.
