@@ -1,17 +1,15 @@
 from __future__ import annotations
 
+from pathlib import Path
 from types import SimpleNamespace
 from typing import TYPE_CHECKING, cast
 
 import pytest
 
-try:
-    from agxcave.agxenvs.control.joint_interface import JointInterface
-except Exception:
-    pytest.skip(
-        "AGX Dynamics bindings are required to import JointInterface.",
-        allow_module_level=True,
-    )
+pytest.importorskip("agx")
+
+from agxcave.agxenvs.assets import LookupTableJointMappingCfg, PolynomialJointMappingCfg
+from agxcave.agxenvs.control.joint_interface import JointInterface
 
 if TYPE_CHECKING:
     from agxcave.agxenvs.assets import Articulation
@@ -19,6 +17,16 @@ if TYPE_CHECKING:
     from agxcave.agxenvs.control.controllers import JointControllerBase
     from agxcave.agxenvs.control.joint import Joint
     from agxcave.agxenvs.control.signals import Signals
+
+
+def _make_mapping(mapping_type: str, tmp_path: Path) -> JointMapping:
+    if mapping_type == "polynomial":
+        polynomial_cfg = PolynomialJointMappingCfg(actuator_joint="cylinder", coefficients=(1.0, 2.0))
+        return polynomial_cfg.class_type(polynomial_cfg)
+    path = tmp_path / "mapping.csv"
+    path.write_text("joint_position,actuator_position,derivative\n0,1,2\n2,5,-4\n5,14,-1\n", encoding="utf-8")
+    cfg = LookupTableJointMappingCfg(actuator_joint="cylinder", csv_path=path)
+    return cfg.class_type(cfg)
 
 
 def test_joint_interface_close_continues_callchain_and_deletes_refs():
@@ -39,9 +47,12 @@ def test_joint_interface_close_continues_callchain_and_deletes_refs():
         interface._articulation
 
 
-def test_joint_interface_maps_position_and_velocity_targets():
-    from agxcave.agxenvs.assets import PolynomialJointMapping, PolynomialJointMappingCfg
-
+@pytest.mark.parametrize(
+    "mapping_type,expected_position,expected_velocity", [("polynomial", 9.0, 12.0), ("lookup_table", 11.0, -18.0)]
+)
+def test_joint_interface_maps_position_and_velocity_targets(
+    tmp_path: Path, mapping_type: str, expected_position: float, expected_velocity: float
+):
     class Controller:
         def __init__(self) -> None:
             self.targets: list[dict[str, float]] = []
@@ -52,14 +63,7 @@ def test_joint_interface_maps_position_and_velocity_targets():
     interface = JointInterface.__new__(JointInterface)
     interface._joint_mappings = cast(
         "dict[str, JointMapping]",
-        {
-            "hinge": PolynomialJointMapping(
-                PolynomialJointMappingCfg(
-                    actuator_joint="cylinder",
-                    coefficients=(1.0, 2.0),
-                )
-            )
-        },
+        {"hinge": _make_mapping(mapping_type, tmp_path)},
     )
     interface._joints = cast("dict[str, Joint]", {"hinge": SimpleNamespace(position=3.0)})
     cylinder_controller = Controller()
@@ -72,7 +76,7 @@ def test_joint_interface_maps_position_and_velocity_targets():
     interface.set_position_target({"hinge": 4.0, "direct": 5.0})
     interface.set_velocity_target({"hinge": 6.0, "direct": 7.0})
 
-    assert cylinder_controller.targets == [{"position": 9.0}, {"velocity": 12.0}]
+    assert cylinder_controller.targets == [{"position": expected_position}, {"velocity": expected_velocity}]
     assert direct_controller.targets == [{"position": 5.0}, {"velocity": 7.0}]
 
 
@@ -80,17 +84,12 @@ def test_joint_interface_maps_position_and_velocity_targets():
     "setter",
     [JointInterface.set_position_target, JointInterface.set_velocity_target],
 )
-def test_joint_interface_rejects_multiple_commands_for_mapped_actuator(setter):
-    from agxcave.agxenvs.assets import PolynomialJointMapping, PolynomialJointMappingCfg
-
+@pytest.mark.parametrize("mapping_type", ["polynomial", "lookup_table"])
+def test_joint_interface_rejects_multiple_commands_for_mapped_actuator(setter, mapping_type: str, tmp_path: Path):
     interface = JointInterface.__new__(JointInterface)
     interface._joint_mappings = cast(
         "dict[str, JointMapping]",
-        {
-            "hinge": PolynomialJointMapping(
-                PolynomialJointMappingCfg(actuator_joint="cylinder", coefficients=(0.0, 1.0))
-            )
-        },
+        {"hinge": _make_mapping(mapping_type, tmp_path)},
     )
     interface._joints = cast("dict[str, Joint]", {"hinge": SimpleNamespace(position=0.0)})
     interface._controllers = cast(

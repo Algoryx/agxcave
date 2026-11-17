@@ -1,0 +1,1 @@
+  - Add configurable CSV lookup mappings for joint position and velocity commands, with named columns, output scaling and offsets, and explicit out-of-range handling.
