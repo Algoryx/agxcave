@@ -312,6 +312,9 @@ def test_interactive_scene_close_continues_close_callchain():
         def close(self):
             calls.append(f"{self.name}.close")
 
+        def set_debug_vis(self, enabled):
+            calls.append(f"{self.name}.debug_vis:{enabled}")
+
     scene: Any = InteractiveScene.__new__(InteractiveScene)
     scene._viewer = Closable("viewer")
     scene._sim_ctx = SimpleNamespace(sim=Sim())
@@ -326,7 +329,7 @@ def test_interactive_scene_close_continues_close_callchain():
     assert calls == [
         "viewer.close",
         "sensor.close",
-        "frame.close",
+        "frame.debug_vis:False",
         "asset.close",
         "terrain.close",
     ]

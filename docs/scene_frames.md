@@ -42,11 +42,14 @@ terminations should read the live runtime frame, rather than its initial config.
 Rock capturing uses `target` for both stone consumers, retaining their existing
 XYZ reward distance and YZ termination distance.
 
-`Frame.close()` detaches its visual and removes its observer from the simulation;
-repeated close calls are safe. Scene close closes sensors before frames.
+Frames live for the lifetime of their simulation. Scene close hides their axes;
+`SimulationContext.close()` removes native observer frames through
+`Simulation.cleanup(CLEANUP_ALL)`. There is no independent `Frame.close()` or
+closed-frame state; do not use frames after their simulation has shut down.
 Command tensors remain owned by command terms. Position commands use private
 Frame markers outside the scene registry. Debug visibility can be toggled without
-altering commands; command-manager close releases markers before scene teardown.
+altering commands. Environment teardown hides command markers through the
+existing visibility API, then simulation cleanup removes their native observers.
 
 ## Migration from scene target_position (issue 133)
 

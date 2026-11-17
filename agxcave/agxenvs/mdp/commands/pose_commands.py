@@ -101,8 +101,3 @@ class UniformPositionCommand(CommandTerm):
         if self._marker_frame is not None and self._command is not None:
             x, y, z = self._command.tolist()
             self._marker_frame.set_position((x, y, z))
-
-    def close(self) -> None:
-        if self._marker_frame is not None:
-            self._marker_frame.close()
-            self._marker_frame = None

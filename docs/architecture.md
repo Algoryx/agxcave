@@ -143,12 +143,11 @@ AGXCave therefore uses a close callchain on teardown with entrypoints at Manager
 
 ```
 ManagerBasedEnv.close()
-  command_manager.close()
-    command_term.close()
+  command_manager.set_debug_vis(False)
   scene.close()
     viewer.close()
     sensor.close()
-    frame.close()
+    frame.set_debug_vis(False)
     asset.close()
       Forwarder895.close()
         EngineControl.close()

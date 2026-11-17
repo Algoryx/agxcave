@@ -10,7 +10,7 @@ keeping command goals owned by command terms. User owns commits and publication.
 - [x] Explain ownership, pose, typed access, lifecycle and explicit YAML migration.
 - [x] Add FrameCfg / Frame and phased scene registration; remove singleton API.
 - [x] Update reset events and stone consumers; migrate rock-capturing variants.
-- [x] Reuse Frame for private command markers and add explicit command cleanup.
+- [x] Reuse Frame for private command markers and hide visuals during teardown.
 - [x] Update existing coverage and add native pose/lifecycle, command ownership,
   consumer consistency and migrated saved-config loading tests.
 - [x] Document migration and add branch release fragment; run focused checks and
@@ -22,7 +22,7 @@ Use process-scoped installed AGX setup for native checks. Run scoped Ruff,
 focused pytest and relevant broader coverage. No training or visible viewer runs.
 Use native observer frames and OSG nodes for ownership checks. Test multiple
 frames, nonidentity orientation, reset-before-event order, missing names,
-visualization-independent updates, idempotent cleanup, command isolation,
+visualization-independent updates, simulation-owned cleanup, command isolation,
 reward/termination live-target agreement, and migrated YAML through loaders.
 
 ## Decisions
@@ -32,8 +32,9 @@ reward/termination live-target agreement, and migrated YAML through loaders.
   mapping. SceneEntityCfg accepts frame references.
 - Reset restores configured poses before sensors; reset events then update an
   existing named frame, preserving orientation. No duplicate env goal attribute.
-- Frame owns native observer and visual teardown. Commands own private markers;
-  command manager closes them before scene/simulation teardown.
+- Native observer lifetime matches the simulation; SimulationContext.close()
+  removes observers with CLEANUP_ALL. Scene/command teardown hides visuals through
+  set_debug_vis(False), without an independent Frame.close() or closed state.
 - Stone consumers share live frame `target`; preserve reward 3-D distance and
   termination YZ distance, gates and thresholds.
 - Saved YAML migration is explicit/documented: remove null target_position;
@@ -83,7 +84,7 @@ Replace singleton scene targets with configured frames (issue 133)
 Scene targets could disagree after runtime updates because stone rewards read
 initial config while termination read a runtime singleton. Introduce named
 FrameCfg / Frame entities with world pose, optional axes, typed registry access
-and explicit reset/close lifecycle. Both stone consumers now read the same live
+and documented reset and simulation-owned observer lifetime. Both stone consumers read the same live
 frame; command tensors retain ownership of command goals and private visuals.
 
 Migrate rock-capturing configs and reset sampling. This removes target_position,
@@ -111,3 +112,25 @@ and test_command_overrides. All 7 new functions / 13 cases retained. Repository
 Ruff check, format check (473 files), and git diff --check passed. Project-wide
 Pyright remains at 1 existing error / 0 warnings. Only test_scene_frames.py and
 this plan changed during cleanup; production behavior is unchanged.
+
+## MR !322 review comment 1 (17 November 2026)
+Viktor identified that environment teardown already removes observer frames.
+No supported workflow requires disposing a frame independently of its simulation.
+- [x] Remove Frame.close(), optional native-frame state and closed-state guards.
+- [x] Remove command-specific close plumbing; use existing visibility APIs to
+  detach axes during scene/environment teardown. Simulation cleanup owns native
+  observer removal, including command markers.
+- [x] Adapt existing tests to simulation lifetime and normal context teardown;
+  preserve all seven new test functions / thirteen cases.
+- [x] Update lifecycle documentation. Historical validation above describes the
+  original implementation; this section records the revised teardown contract.
+- [x] Run focused native checks, Ruff and Pyright; record results before handoff.
+
+Review comment 1 verification: 113 passed in the focused scene, command,
+environment and SimulationContext suite. Two headless task smoke tests passed
+(Rock-Capturing-Easy-v0 and Excavator-Reach-3d-v0), including reset, five steps and
+normal environment close. The only pytest warning was the existing deprecated
+Rock-Capturing-Easy-v0 version. Repository Ruff check and format check passed
+(474 files); git diff --check passed. Project-wide Pyright: 0 errors, 0 warnings;
+updated pyright-status.txt. All seven new test functions / thirteen cases remain.
+No commits, pushes or review replies posted; the user handles publication.

@@ -287,7 +287,7 @@ class InteractiveScene:
             sensor.reset()
 
     def close(self) -> None:
-        """Close the camera controller, sensors, frames, assets, then terrain.
+        """Close the camera controller and sensors, hide frames, then close assets and terrain.
 
         Simulation teardown handles remaining AGX objects. If a close() call
         raises, subsequent objects are not closed.
@@ -298,7 +298,7 @@ class InteractiveScene:
             sensor.close()
 
         for frame in self.frames.values():
-            frame.close()
+            frame.set_debug_vis(False)
 
         for asset in self.assets.values():
             asset.close()

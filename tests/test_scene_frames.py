@@ -18,6 +18,7 @@ from agxcave.agxenvs.mdp.commands.commands_cfg import UniformPositionCommandCfg
 from agxcave.agxenvs.mdp.events import sample_reach_target_pos
 from agxcave.agxenvs.scene import Frame, FrameCfg, InteractiveScene, InteractiveSceneCfg
 from agxcave.agxenvs.scene import frame as frame_module
+from agxcave.agxenvs.sim import SimulationCfg, SimulationContext
 from agxcave.agxenvs.utils.configclass import configclass
 from agxcave.agxtasks.excavator.mdp.rewards import stone_goal_tracking
 from agxcave.agxtasks.excavator.mdp.terminations import stone_position_reached
@@ -29,41 +30,46 @@ class _FramesSceneCfg(InteractiveSceneCfg):
     other: FrameCfg = FrameCfg(pos=(4.0, 5.0, 6.0))
 
 
-def test_multiple_frames_reset_before_events_and_remove_from_simulation(sim_ctx):
-    scene = InteractiveScene(_FramesSceneCfg(), sim_ctx)
-    env = cast(ManagerBasedEnv, SimpleNamespace(scene=scene))
-    target = scene.frames["target"]
-    native = target.observer_frame
+def test_multiple_frames_reset_before_events_and_follow_simulation_lifetime():
+    sim_ctx = SimulationContext(SimulationCfg(headless=True, render_interval=0), agx_args=None)
+    sim = sim_ctx.sim
     try:
-        assert list(scene.frames) == ["target", "other"]
-        assert native.getName() == "target"
-        assert sim_ctx.sim.getObserverFrame("target") == native
-        assert native != scene.frames["other"].observer_frame
-        for _ in range(3):
-            native.setTransform(agx.AffineMatrix4x4())
-            scene.reset()
-            assert tuple(target.get_position()) == pytest.approx((1.0, 2.0, 3.0))
-            # Verify rotation by its effect on a vector, avoiding quaternion sign ambiguity.
+        scene = InteractiveScene(_FramesSceneCfg(), sim_ctx)
+        try:
+            env = cast(ManagerBasedEnv, SimpleNamespace(scene=scene))
+            target = scene.frames["target"]
+            native = target.observer_frame
+            assert list(scene.frames) == ["target", "other"]
+            assert native.getName() == "target"
+            assert sim.getObserverFrame("target") == native
+            assert native != scene.frames["other"].observer_frame
+            for _ in range(3):
+                native.setTransform(agx.AffineMatrix4x4())
+                scene.reset()
+                assert tuple(target.get_position()) == pytest.approx((1.0, 2.0, 3.0))
+                # Verify rotation by its effect on a vector, avoiding quaternion sign ambiguity.
+                assert tuple(native.getTransform().transformVector(agx.Vec3.X_AXIS())) == pytest.approx((0.0, 1.0, 0.0))
+            # Reset events establish the final goal without changing its orientation or other frames.
+            sample_reach_target_pos(env, {"x": (7.0, 7.0), "y": (8.0, 8.0), "z": (9.0, 9.0)})
+            assert tuple(target.get_position()) == pytest.approx((7.0, 8.0, 9.0))
+            assert tuple(scene.frames["other"].get_position()) == pytest.approx((4.0, 5.0, 6.0))
             assert tuple(native.getTransform().transformVector(agx.Vec3.X_AXIS())) == pytest.approx((0.0, 1.0, 0.0))
-        # Reset events establish the final goal without changing its orientation or other frames.
-        sample_reach_target_pos(env, {"x": (7.0, 7.0), "y": (8.0, 8.0), "z": (9.0, 9.0)})
-        assert tuple(target.get_position()) == pytest.approx((7.0, 8.0, 9.0))
-        assert tuple(scene.frames["other"].get_position()) == pytest.approx((4.0, 5.0, 6.0))
-        assert tuple(native.getTransform().transformVector(agx.Vec3.X_AXIS())) == pytest.approx((0.0, 1.0, 0.0))
-        with pytest.raises(KeyError, match="missing"):
-            sample_reach_target_pos(env, frame_cfg=SceneEntityCfg(name="missing"))
-        assert not hasattr(env, "reach_target_pos")
+            with pytest.raises(KeyError, match="missing"):
+                sample_reach_target_pos(env, frame_cfg=SceneEntityCfg(name="missing"))
+            assert not hasattr(env, "reach_target_pos")
+        finally:
+            scene.close()
+        # Scene teardown hides visuals; native observers live until SimulationContext.close().
+        assert sim.getObserverFrame("target") == native
+        assert sim.getObserverFrame("other") is not None
     finally:
-        scene.close()
-    scene.close()
-    assert sim_ctx.sim.getObserverFrame("target") is None
-    assert sim_ctx.sim.getObserverFrame("other") is None
-    with pytest.raises(RuntimeError, match="closed"):
-        target.get_position()
+        sim_ctx.close()
+    assert sim.getObserverFrame("target") is None
+    assert sim.getObserverFrame("other") is None
 
 
 @pytest.mark.parametrize("has_root", [False, True])
-def test_frame_visual_toggle_and_cleanup_use_native_objects(sim_ctx, monkeypatch, has_root):
+def test_frame_visual_toggle_detaches_axes_and_keeps_native_observer(sim_ctx, monkeypatch, has_root):
     root = agxOSG.osg.Group() if has_root else None
     monkeypatch.setattr(frame_module, "root", lambda: root)
     frame = Frame(FrameCfg(name="visual_frame", debug_vis=True))
@@ -79,10 +85,9 @@ def test_frame_visual_toggle_and_cleanup_use_native_objects(sim_ctx, monkeypatch
             assert tuple(frame.get_position()) == pytest.approx((3.0, 2.0, 1.0))
             frame.set_debug_vis(True)
     finally:
-        frame.close()
-    frame.close()
-    frame.set_debug_vis(True)
-    assert sim_ctx.sim.getObserverFrame("visual_frame") is None
+        frame.set_debug_vis(False)
+    frame.set_debug_vis(False)
+    assert sim_ctx.sim.getObserverFrame("visual_frame") == frame.observer_frame
     if root is not None:
         assert root.getNumChildren() == 0
 
@@ -136,7 +141,7 @@ def test_stone_consumers_follow_live_named_target_and_preserve_distance_math(sim
         scene.close()
 
 
-def test_command_markers_are_private_and_closed_by_manager(sim_ctx, monkeypatch):
+def test_command_markers_are_private_and_hidden_for_teardown(sim_ctx, monkeypatch):
     root = agxOSG.osg.Group()
     monkeypatch.setattr(frame_module, "root", lambda: root)
     measured = Frame(FrameCfg(name="ee_frame"))
@@ -159,10 +164,9 @@ def test_command_markers_are_private_and_closed_by_manager(sim_ctx, monkeypatch)
         manager.set_debug_vis(True)
         assert root.getNumChildren() == 2
     finally:
-        manager.close()
-        manager.close()
-        measured.close()
+        manager.set_debug_vis(False)
         scene.close()
     assert root.getNumChildren() == 0
+    assert sim_ctx.sim.getObserverFrame("ee_frame") == measured.observer_frame
     for name in marker_names:
-        assert sim_ctx.sim.getObserverFrame(name) is None
+        assert sim_ctx.sim.getObserverFrame(name) is not None

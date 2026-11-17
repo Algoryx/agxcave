@@ -89,9 +89,6 @@ class CommandTerm(ManagerTermBase):
     def set_debug_vis(self, debug_vis: bool):
         pass  # ← base class now does nothing
 
-    def close(self) -> None:
-        """Release term-owned resources before scene/simulation teardown."""
-
     # ------------------------------------------------------------------
     # Helpers for sub‑classes
     # ------------------------------------------------------------------
@@ -204,11 +201,6 @@ class CommandManager(ManagerBase):
     def set_debug_vis(self, on: bool):
         for term in self._terms.values():
             term.set_debug_vis(on)
-
-    def close(self) -> None:
-        """Close private command visuals while the simulation is still alive."""
-        for term in self._terms.values():
-            term.close()
 
     # ------------------------------------------------------------------
     # Internal – build terms

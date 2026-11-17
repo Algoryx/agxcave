@@ -58,10 +58,10 @@ def test_manager_based_env_close_continues_close_callchain():
     ):
         setattr(env, attr, object())
 
-    env.command_manager = SimpleNamespace(close=lambda: calls.append("command.close"))
+    env.command_manager = SimpleNamespace(set_debug_vis=lambda enabled: calls.append(f"command.debug_vis:{enabled}"))
     ManagerBasedEnv.close(env)
 
-    assert calls == ["command.close", "viewer.close", "scene.close", "sim_ctx.close"]
+    assert calls == ["command.debug_vis:False", "viewer.close", "scene.close", "sim_ctx.close"]
 
 
 def test_viewer_close_releases_orbit_target_references():

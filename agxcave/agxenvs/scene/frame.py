@@ -1,4 +1,4 @@
-"""Ownership and lifecycle of an AGX observer frame and optional axes visual."""
+"""AGX observer frame that lives until simulation teardown, with optional axes."""
 
 from __future__ import annotations
 
@@ -13,23 +13,17 @@ if TYPE_CHECKING:
 
 
 class Frame:
+    """A configured observer frame valid for the lifetime of its simulation."""
+
     def __init__(self, cfg: FrameCfg) -> None:
         cfg.validate()
         self.cfg = cfg
-        self._sim = simulation()
         self._root = root()
-        self._observer_frame: agx.ObserverFrame | None = agx.ObserverFrame(cfg.name)
+        self.observer_frame: agx.ObserverFrame = agx.ObserverFrame(cfg.name)
         self._visual: agxOSG.osg.Group | None = None
         self.reset()
-        self._sim.add(self.observer_frame)
+        simulation().add(self.observer_frame)
         self.set_debug_vis(cfg.debug_vis)
-
-    @property
-    def observer_frame(self) -> agx.ObserverFrame:
-        """Native frame, available until close()."""
-        if self._observer_frame is None:
-            raise RuntimeError("Frame is closed.")
-        return self._observer_frame
 
     def get_position(self) -> agx.Vec3:
         return self.observer_frame.getPosition()
@@ -44,8 +38,6 @@ class Frame:
 
     def set_debug_vis(self, enabled: bool) -> None:
         """Show/hide axes without changing the live frame or creating it implicitly."""
-        if self._observer_frame is None:
-            return
         if enabled and self._root is not None and self._visual is None:
             # The ObserverFrame overload returns an OSG Group; the SWIG annotation
             # describes a different createVisual overload.
@@ -55,11 +47,3 @@ class Frame:
         elif not enabled and self._visual is not None and self._root is not None:
             self._root.removeChild(self._visual)
             self._visual = None
-
-    def close(self) -> None:
-        """Detach axes and remove the observer before simulation teardown; safe to repeat."""
-        self.set_debug_vis(False)
-        if self._observer_frame is not None:
-            self._sim.remove(self._observer_frame)
-            self._observer_frame = None
-        self._root = None

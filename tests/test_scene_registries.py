@@ -226,21 +226,22 @@ def test_scene_lifecycle_visits_each_asset_once_including_collection_members(reg
     participants["sensor"] = scene.sensors["sensor"]
     participants["target"] = scene.frames["target"]
     for name, participant in participants.items():
-        for method in ("reset", "close"):
+        for method in ("reset", "set_debug_vis") if name == "target" else ("reset", "close"):
             original = getattr(participant, method)
 
-            def record(name=name, method=method, original=original):
+            def record(*args, name=name, method=method, original=original):
                 calls.append((method, name))
                 # The fixture performs real cleanup once after patches are restored.
                 if method == "reset":
-                    return original()
+                    return original(*args)
 
             monkeypatch.setattr(participant, method, record)
 
     scene.reset()
     scene.close()
 
-    expected = [(method, name) for method in ("reset", "close") for name in (*scene.assets, "target", "sensor")]
+    expected = [(method, name) for method in ("reset", "close") for name in (*scene.assets, "sensor")]
+    expected.extend([("reset", "target"), ("set_debug_vis", "target")])
     # Members are reset by their collection, never registered again in the scene.
     expected.append(("reset", "member"))
     assert Counter(calls) == Counter(expected)
