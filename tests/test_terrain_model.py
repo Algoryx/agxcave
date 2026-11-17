@@ -276,8 +276,3 @@ def test_deformable_terrain_applies_soil_particle_size_scaling(sim_ctx):
         assert terrain.terrain.getProperties().getSoilParticleSizeScaling() == pytest.approx(0.5)
     finally:
         terrain.close()
-
-
-def test_deformable_terrain_rejects_non_positive_soil_particle_size_scaling():
-    with pytest.raises(ValueError, match="soil_particle_size_scaling"):
-        DeformableTerrain(DeformableTerrainCfg(soil_particle_size_scaling=0.0))

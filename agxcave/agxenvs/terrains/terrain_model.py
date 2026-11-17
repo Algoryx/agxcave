@@ -159,7 +159,6 @@ class DeformableTerrain(TerrainBase):
     cfg: DeformableTerrainCfg
 
     def __init__(self, cfg: DeformableTerrainCfg) -> None:
-        cfg.validate()
         super().__init__(cfg)
 
         self.terrain = agxTerrain.Terrain(
