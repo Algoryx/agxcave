@@ -1,0 +1,4 @@
+  - `agxcave play sb3`, `random-agent` and `zero-agent` work without extras: plain `stable-baselines3` is now a core dependency, and importing the SB3 wrappers no longer loads SB3 training code.
+    - Split the `learn` extra into `sb3`, `lerobot` and `saferl`; `learn` still installs all of them.
+    - `train`, `play lerobot` and `play-async lerobot` exit with an install hint when their extra is missing.
+    - Move `pdbpp` from the runtime dependencies to the `dev` group, so installing `agxcave` no longer replaces the standard `pdb` debugger.

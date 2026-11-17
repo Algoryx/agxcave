@@ -1,0 +1,61 @@
+# Play without extras
+
+## Goal
+
+Implement [_spec/play-without-extras.md](../_spec/play-without-extras.md):
+`play sb3`, `zero-agent` and `random-agent` work with a plain install, and
+training/LeRobot commands give an install hint when their extra is missing.
+
+Status: A, B, C, D implemented and verified.
+
+## Implementation Steps
+
+1. `pyproject.toml`: add `stable-baselines3>=2.7.0` to core; split
+   `learn` into `sb3`, `lerobot`, `saferl`, and keep
+   `learn = ["agxcave[sb3,lerobot,saferl]"]`. Relock. Core grows from 64 to 68
+   packages (`stable-baselines3`, `pandas`, `pytz`, `tzdata`); no version changes.
+2. `agxcave/agxrl/sb3/__init__.py`: lazy exports via module `__getattr__`,
+   with `TYPE_CHECKING` imports for Pyright.
+3. `agxcave/cli/optional_dependencies.py`: `require_extra(extra, feature, *modules)`
+   checks with `importlib.util.find_spec` (no backend import) and exits with an
+   install hint.
+4. Call it before the lazy backend imports in `play_lerobot_cli.run`,
+   `play_async_cli.run_client`/`run_server`, and `train_cli.run`
+   (`tqdm`, `rich` for the SB3 progress bar, plus the chosen `--logger`).
+5. Tests in `tests/test_play_without_extras.py`.
+6. Docs: optional-extras table in `docs/getting_started.md`; `lerobot` extra in
+   `docs/lerobot_ecosystem.md`; `saferl` extra in `docs/safe_rl.md`.
+   Developer/CI instructions keep `--extra learn`.
+7. Release note: `changes/feature-play-without-extras.md`.
+8. Move `pdbpp` from core `dependencies` to the `dev` group and relock. A
+   plain install no longer replaces the stdlib `pdb`; repo development
+   (`uv sync` includes `dev`) still gets it.
+
+## Verification
+
+- `uv run ruff check` and `uv run ruff format`: clean.
+- With AGX 2.42.3.1 sourced: `tests/test_play_without_extras.py` and
+  `tests/test_cli_startup.py` pass (27 tests). The wrapper-isolation test fails
+  against the old eager `__init__`, so it guards the regression.
+- Fresh venv from `uv sync --frozen --no-dev` (no extras):
+  - `agxcave play sb3 agxcave/Lift-Cube-Franka-v0 pretrained/.../final_model.zip --headless --render-interval 0 --num-episodes 1`
+    completes (mean reward 13.1, 249 steps).
+  - `agxcave zero-agent agxcave/Lift-Cube-Franka-v0 --headless --num-episodes 1` completes.
+  - `play lerobot` and `train` exit with the install hint.
+
+## Decisions
+
+- Lazy `agxrl.sb3` exports instead of moving the wrappers to `agxenvs`
+  (smaller change; see spec).
+- `learn` stays as an aggregate, so CI, `AGENTS.md` setup, the release steps
+  and downstream `agxcave[learn]` dependencies keep working unchanged.
+- No separate no-extras CI job; the fresh-process import test hides
+  extra-only packages instead.
+
+## Known limitations
+
+- `find_spec("wandb")` is true when running from the repo root, because the
+  `wandb/` log directory is found as a namespace package. `train --logger wandb`
+  without the extra then fails on import instead of with the hint.
+- The `saferl` extra on its own has not been tested; it may rely on packages
+  previously provided by the other `learn` extras.
