@@ -114,12 +114,23 @@ same `A'` and `B'` that are already on the new main.
 ```bash
 git fetch origin
 git switch my-feature
+
+# Save the original branch: the migration below rewrites it
+git branch backup/my-feature my-feature
+
 git lfs migrate import --include='*.agx' --include-ref=refs/heads/my-feature
 
-# Must print the SHA of B' (a commit on origin/main). If it prints nothing, use option 2.
+# Must print the SHA of B' (a commit on origin/main). If it prints nothing, fall back to option 2.
 git merge-base my-feature origin/main
 
 git rebase origin/main
+```
+
+To fall back to option 2 (if the merge base is missing or the rebase fails), restore the original branch first:
+
+```bash
+git rebase --abort                          # only if a rebase is in progress
+git reset --hard backup/my-feature
 ```
 
 ### Option 2: rebase from the old branch point and resolve .agx files manually
@@ -146,9 +157,52 @@ git add --renormalize .
 git commit -m "Move .agx files to LFS"
 ```
 
-### Verify (both options)
+### Option 3: copy the branch changes onto new main as one commit
+
+Use this if option 2 gives too many conflicts, for example when the branch contains merges from main.
+
+Caveats:
+
+- The branch history is lost: all changes end up in a single commit on a new branch, authored by whoever runs these steps.
+  `git blame` and `git log` on the new branch show that commit, not the original ones.
+- An open merge request for `my-feature` must be replaced by a new one for `my-feature-lfs`.
+- Keep `my-feature` (do not delete it) as the reference for the original history.
+
+First merge `oldmain` into the branch, so that conflicts are resolved in the old history and the difference to
+`oldmain` contains only the changes of the branch:
 
 ```bash
-# Must report no .agx files stored outside LFS
+git fetch origin
+git switch my-feature
+git merge origin/oldmain
+# Resolve any conflicts and commit the merge
+```
+
+Then create a new branch from new main and copy the changes onto it. Non-`.agx` files are applied as a patch, so
+changes made on main after the migration are kept; `.agx` files are copied and stored as LFS pointers by
+`git add --renormalize`:
+
+```bash
+git switch -c my-feature-lfs origin/main
+
+# Apply all changes except .agx files; resolve any conflicts it reports
+git diff --binary origin/oldmain my-feature -- . ':(exclude)*.agx' | git apply --3way --index
+
+# Copy .agx files the branch added or modified, and delete the ones it removed
+git diff --no-renames --name-only -z --diff-filter=AM origin/oldmain my-feature -- '*.agx' \
+  | xargs -0 -r git checkout my-feature --
+git diff --no-renames --name-only -z --diff-filter=D origin/oldmain my-feature -- '*.agx' \
+  | xargs -0 -r git rm --
+
+git add --renormalize .
+git commit -m "Changes from my-feature, copied onto LFS-migrated main"
+```
+
+Review the result with `git diff origin/main my-feature-lfs` before pushing it.
+
+### Verify (all options)
+
+```bash
+# Must report no .agx files stored outside LFS (use my-feature-lfs for option 3)
 git lfs fsck --pointers my-feature
 ```
