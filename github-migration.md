@@ -12,43 +12,44 @@
 ## Do the migration - bring all .agx files into LFS
 
 ```bash
-# Branches to migrate, main first
-BRANCHES="main feature/f1 feature/f2"
+# Branches to migrate, main first (an array, so this works in both bash and zsh)
+BRANCHES=(main feature/f1 feature/f2)
 
 # Make sure every branch to migrate exists locally and matches origin
 git fetch origin
-for b in $BRANCHES; do
+for b in "${BRANCHES[@]}"; do
   git switch "$b"
   git reset --hard "origin/$b"
 done
 
-# Backup main to oldmain for future reference
+# Backup main to oldmain on origin. Do not create a local oldmain before the
+# rewrite: git lfs migrate would rewrite it too, since it points at the same commit as main.
 git switch main
-git branch oldmain
-git rev-parse oldmain > /tmp/oldmain-sha
-git push origin oldmain
+git rev-parse main > /tmp/oldmain-sha
+git push origin "$(cat /tmp/oldmain-sha):refs/heads/oldmain"
 
 # Fetch all existing LFS objects
-git lfs fetch --all origin $BRANCHES
+git lfs fetch --all origin "${BRANCHES[@]}"
 
-INCLUDE_REFS=""
-for b in $BRANCHES; do INCLUDE_REFS="$INCLUDE_REFS --include-ref=refs/heads/$b"; done
-git lfs migrate import --include='*.agx' $INCLUDE_REFS
+INCLUDE_REFS=()
+for b in "${BRANCHES[@]}"; do INCLUDE_REFS+=("--include-ref=refs/heads/$b"); done
+git lfs migrate import --include='*.agx' "${INCLUDE_REFS[@]}"
 
-# Verify oldmain untouched - must print "oldmain untouched"
+# Create local oldmain from the saved SHA, then verify - must print "oldmain untouched"
+git branch oldmain "$(cat /tmp/oldmain-sha)"
 test "$(git rev-parse oldmain)" = "$(cat /tmp/oldmain-sha)" && echo "oldmain untouched"
 
 # Verify the rewrite: .agx files are LFS pointers on every migrated branch
 grep agx .gitattributes
-for b in $BRANCHES; do
+for b in "${BRANCHES[@]}"; do
   echo "== $b"
   git lfs ls-files "$b" | grep '\.agx$'
   git lfs fsck --pointers "$b"
 done
 
 # Upload LFS objects, then publish exactly the rewritten branches.
-git lfs push --all origin $BRANCHES
-for b in $BRANCHES; do
+git lfs push --all origin "${BRANCHES[@]}"
+for b in "${BRANCHES[@]}"; do
   git push --force-with-lease origin "$b:refs/heads/$b"
 done
 ```
