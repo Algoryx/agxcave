@@ -8,7 +8,11 @@ def require_extra(extra: str, feature: str, *modules: str) -> None:
 
     Uses ``find_spec`` so the check does not import the (often heavy) backend.
     """
-    missing = [module for module in modules if find_spec(module) is None]
+    missing = []
+    for module in modules:
+        spec = find_spec(module)
+        if spec is None or spec.loader is None:
+            missing.append(module)
     if missing:
         raise SystemExit(
             f"{feature} requires the '{extra}' extra (missing: {', '.join(missing)}).\n"

@@ -17,8 +17,8 @@ Status: A, B, C, D implemented and verified.
 2. `agxcave/agxrl/sb3/__init__.py`: lazy exports via module `__getattr__`,
    with `TYPE_CHECKING` imports for Pyright.
 3. `agxcave/cli/optional_dependencies.py`: `require_extra(extra, feature, *modules)`
-   checks with `importlib.util.find_spec` (no backend import) and exits with an
-   install hint.
+   checks with `importlib.util.find_spec` (no backend import), rejects namespace-only
+   packages such as a local `wandb/` log directory, and exits with an install hint.
 4. Call it before the lazy backend imports in `play_lerobot_cli.run`,
    `play_async_cli.run_client`/`run_server`, and `train_cli.run`
    (`tqdm`, `rich` for the SB3 progress bar, plus the chosen `--logger`).
@@ -34,6 +34,8 @@ Status: A, B, C, D implemented and verified.
 ## Verification
 
 - `uv run ruff check` and `uv run ruff format`: clean.
+- The no-site-packages reproduction (`python3 -S`) now reports the `sb3` install
+  hint even when a local `wandb/` directory exists; installed W&B is accepted.
 - With AGX 2.42.3.1 sourced: `tests/test_play_without_extras.py` and
   `tests/test_cli_startup.py` pass (27 tests). The wrapper-isolation test fails
   against the old eager `__init__`, so it guards the regression.
@@ -54,8 +56,5 @@ Status: A, B, C, D implemented and verified.
 
 ## Known limitations
 
-- `find_spec("wandb")` is true when running from the repo root, because the
-  `wandb/` log directory is found as a namespace package. `train --logger wandb`
-  without the extra then fails on import instead of with the hint.
 - The `saferl` extra on its own has not been tested; it may rely on packages
   previously provided by the other `learn` extras.

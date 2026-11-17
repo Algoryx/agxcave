@@ -39,6 +39,8 @@ Status: A, B, C, D implemented (see `_plan/play-without-extras.md`).
 **C. Clear errors**
 - `play lerobot`, `play-async lerobot`, and `train` exit with a message naming
   the extra to install when its backend package is missing.
+- Treat namespace-only package specs as missing, since a local `wandb/` log
+  directory can otherwise masquerade as the W&B package.
 
 **D. `pdbpp` to the `dev` group (approved)**
 - Not imported or referenced anywhere in the repo; added 2025-08-11 together

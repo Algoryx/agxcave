@@ -3,6 +3,7 @@
 import argparse
 import subprocess
 import sys
+from importlib.machinery import PathFinder
 from textwrap import dedent
 
 import pytest
@@ -40,6 +41,15 @@ def test_require_extra_names_missing_modules_and_install_command(monkeypatch: py
     assert "missing: tensorboard" in message
     assert "uv sync --extra sb3" in message
     assert "numpy" not in message
+
+
+def test_require_extra_rejects_namespace_only_package(monkeypatch: pytest.MonkeyPatch, tmp_path):
+    # A local wandb/ log directory is discoverable even when W&B is not installed.
+    (tmp_path / "wandb").mkdir()
+    monkeypatch.setattr(optional_dependencies, "find_spec", lambda name: PathFinder.find_spec(name, [str(tmp_path)]))
+
+    with pytest.raises(SystemExit, match="'sb3' extra \\(missing: wandb\\)"):
+        require_extra("sb3", "Training", "wandb")
 
 
 @pytest.mark.parametrize(
