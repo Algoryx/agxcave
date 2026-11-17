@@ -93,9 +93,12 @@ learn = [
 lerobot = [
     { name = "lerobot", extra = ["async", "dataset", "diffusion", "eo1", "molmoact2", "multi-task-dit", "peft", "pi", "robometer", "sarm", "smolvla", "topreward", "viz", "vla-jepa", "wallx", "xvla"] },
     { name = "lerobot", extra = ["groot"], marker = "python_full_version < '3.14'" },
+    { name = "wandb" },
 ]
 saferl = [
     { name = "safe-rl-lib" },
+    { name = "tensorboard" },
+    { name = "wandb" },
 ]
 sb3 = [
     { name = "stable-baselines3", extra = ["extra"] },
@@ -132,9 +135,12 @@ requires-dist = [
     { name = "scipy", specifier = ">=1.11.2,<1.17.0" },
     { name = "stable-baselines3", specifier = ">=2.7.0" },
     { name = "stable-baselines3", extras = ["extra"], marker = "extra == 'sb3'", specifier = ">=2.7.0" },
+    { name = "tensorboard", marker = "extra == 'saferl'", specifier = ">=2.9.1" },
     { name = "tensorboard", marker = "extra == 'sb3'", specifier = ">=2.9.1" },
     { name = "torch", specifier = ">=2.5.1" },
     { name = "tqdm", marker = "extra == 'sb3'", specifier = ">=4.67.1" },
+    { name = "wandb", marker = "extra == 'lerobot'" },
+    { name = "wandb", marker = "extra == 'saferl'" },
     { name = "wandb", marker = "extra == 'sb3'" },
     { name = "warp-lang", specifier = ">=1.7.2" },
 ]

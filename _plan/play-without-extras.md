@@ -30,6 +30,10 @@ Status: A, B, C, D implemented and verified.
 8. Move `pdbpp` from core `dependencies` to the `dev` group and relock. A
    plain install no longer replaces the stdlib `pdb`; repo development
    (`uv sync` includes `dev`) still gets it.
+9. Give each extra the loggers its framework imports: `wandb` in `lerobot`
+   (LeRobot imports it lazily for `wandb.enable=true`); `tensorboard` and
+   `wandb` in `saferl` (`safe_rl` logs via `torch.utils.tensorboard` or W&B).
+   Relocked; no version changes.
 
 ## Verification
 
@@ -44,6 +48,10 @@ Status: A, B, C, D implemented and verified.
     completes (mean reward 13.1, 249 steps).
   - `agxcave zero-agent agxcave/Lift-Cube-Franka-v0 --headless --num-episodes 1` completes.
   - `play lerobot` and `train` exit with the install hint.
+- Fresh venv with only `--extra saferl`: `agxcave.agxrl.saferl`,
+  `safe_rl.runners`, `safe_rl.utils.logger`, `safe_rl.utils.wandb_utils` and
+  `torch.utils.tensorboard.SummaryWriter` import. A short training run could not
+  be used as a check (see Known limitations).
 
 ## Decisions
 
@@ -56,5 +64,10 @@ Status: A, B, C, D implemented and verified.
 
 ## Known limitations
 
-- The `saferl` extra on its own has not been tested; it may rely on packages
-  previously provided by the other `learn` extras.
+- `scripts/reinforcement_learning/saferl/train.py` (unchanged by this branch)
+  fails with the full `learn` venv as well: it parses arguments at module level and forces the `spawn` start
+  method, so each environment worker re-runs the parser and exits on the missing
+  `--task`. Out of scope here; end-to-end SafeRL training is therefore unverified.
+- `scripts/reinforcement_learning/saferl/train_original.py` imports `rsl_rl`,
+  which no extra (before or after this change) installs.
+- `--logger neptune` (SafeRL) needs `neptune`, which no extra installs.

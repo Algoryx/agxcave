@@ -68,8 +68,8 @@ Running tasks, `random-agent`, `zero-agent` and `agxcave play sb3` (including th
 Extra     | Needed for
 ----------|-----------------------------------------------------------------------
 `sb3`     | `agxcave train` (TensorBoard/W&B logging, progress bar)
-`lerobot` | LeRobot datasets, training, `agxcave play lerobot` and `play-async`
-`saferl`  | Safe RL scripts
+`lerobot` | LeRobot datasets, training (optional W&B logging), `agxcave play lerobot` and `play-async`
+`saferl`  | Safe RL scripts (TensorBoard/W&B logging)
 `learn`   | All of the above; use this for development and running the tests
 
 Combine extras with `uv sync --extra sb3 --extra lerobot` or `pip install -e ".[sb3,lerobot]"`.

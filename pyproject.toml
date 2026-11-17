@@ -42,10 +42,15 @@ lerobot = [
     "lerobot[async,dataset,diffusion,eo1,molmoact2,multi_task_dit,peft,pi,robometer,sarm,smolvla,topreward,viz,vla_jepa,wallx,xvla]==0.6.1",
     # Features supported through Python 3.13
     "lerobot[groot]==0.6.1; python_version < '3.14'",
+    # Optional W&B logging with `--logger wandb
+    "wandb",
 ]
 # Safe RL training and playback scripts
 saferl = [
     "safe-rl-lib @ git+https://github.com/karamdaaboul/safe_rl.git",
+    # safe_rl logs through torch.utils.tensorboard by default, or optionally with W&B with `--logger wandb`
+    "tensorboard>=2.9.1",
+    "wandb",
 ]
 # All learning frameworks
 learn = ["agxcave[sb3,lerobot,saferl]"]

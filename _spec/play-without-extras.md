@@ -31,8 +31,10 @@ Status: A, B, C, D implemented (see `_plan/play-without-extras.md`).
 
 **B. Extras per framework**
 - `sb3`: `stable-baselines3[extra]`, `tensorboard`, `tqdm`, `wandb`.
-- `lerobot`: the existing `lerobot[...]` pins.
-- `saferl`: `safe-rl-lib`.
+- `lerobot`: the existing `lerobot[...]` pins, plus `wandb` (LeRobot does not
+  depend on it, but imports it when training with `wandb.enable=true`).
+- `saferl`: `safe-rl-lib`, `tensorboard` (its default logger uses
+  `torch.utils.tensorboard`), `wandb` (`--logger wandb`).
 - `learn`: alias for `agxcave[sb3,lerobot,saferl]`, so existing installs, docs
   and CI keep working.
 
