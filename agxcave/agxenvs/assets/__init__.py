@@ -28,5 +28,5 @@ from .brick_wall.brick_wall_cfg import BrickWallCfg
 from .brick_wall.brick_wall import BrickWall
 from .kinematic_chain_cfg import KinematicChainCfg
 from .kinematic_chain import KinematicChain
-from .joint_mapping import JointMapping, PolynomialJointMapping
-from .joint_mapping_cfg import JointMappingCfg, PolynomialJointMappingCfg
+from .joint_mapping import JointMapping, LookupTableJointMapping, PolynomialJointMapping
+from .joint_mapping_cfg import JointMappingCfg, LookupTableJointMappingCfg, PolynomialJointMappingCfg
