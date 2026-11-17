@@ -134,3 +134,18 @@ Rock-Capturing-Easy-v0 version. Repository Ruff check and format check passed
 (474 files); git diff --check passed. Project-wide Pyright: 0 errors, 0 warnings;
 updated pyright-status.txt. All seven new test functions / thirteen cases remain.
 No commits, pushes or review replies posted; the user handles publication.
+
+## MR !322 review comment 3 (17 November 2026)
+- [x] Confirm root() returns an OSG Group and SimulationContext creates a scene
+  root even in headless mode with render_interval=0.
+- [x] Remove the unnecessary root-is-not-None guards in Frame.set_debug_vis().
+- [x] Use the real headless scene root in the existing visual-toggle test;
+  replace the artificial absent-root cases with initial debug_vis off/on cases.
+  Keep all seven test functions / thirteen cases.
+- [x] Run focused tests, Ruff and Pyright and record results.
+
+Review comment 3 verification: 38 passed in test_scene_frames,
+test_simulation_context and test_uniform_position_command. The frame visual test
+uses the real scene root while rendering is disabled. Repository Ruff check,
+format check (474 files), and git diff --check passed. Project-wide Pyright:
+0 errors, 0 warnings. No commits, pushes or replies posted.

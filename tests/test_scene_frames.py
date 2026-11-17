@@ -68,19 +68,18 @@ def test_multiple_frames_reset_before_events_and_follow_simulation_lifetime():
     assert sim.getObserverFrame("other") is None
 
 
-@pytest.mark.parametrize("has_root", [False, True])
-def test_frame_visual_toggle_detaches_axes_and_keeps_native_observer(sim_ctx, monkeypatch, has_root):
-    root = agxOSG.osg.Group() if has_root else None
-    monkeypatch.setattr(frame_module, "root", lambda: root)
-    frame = Frame(FrameCfg(name="visual_frame", debug_vis=True))
+@pytest.mark.parametrize("debug_vis", [False, True])
+def test_frame_visual_toggle_detaches_axes_and_keeps_native_observer(sim_ctx, debug_vis):
+    root = sim_ctx.root
+    initial_children = root.getNumChildren()
+    frame = Frame(FrameCfg(name="visual_frame", debug_vis=debug_vis))
     try:
+        assert root.getNumChildren() == initial_children + int(debug_vis)
         for _ in range(3):
-            if root is not None:
-                assert root.getNumChildren() == 1
             frame.set_debug_vis(True)
+            assert root.getNumChildren() == initial_children + 1
             frame.set_debug_vis(False)
-            if root is not None:
-                assert root.getNumChildren() == 0
+            assert root.getNumChildren() == initial_children
             frame.set_position((3.0, 2.0, 1.0))
             assert tuple(frame.get_position()) == pytest.approx((3.0, 2.0, 1.0))
             frame.set_debug_vis(True)
@@ -88,8 +87,7 @@ def test_frame_visual_toggle_detaches_axes_and_keeps_native_observer(sim_ctx, mo
         frame.set_debug_vis(False)
     frame.set_debug_vis(False)
     assert sim_ctx.sim.getObserverFrame("visual_frame") == frame.observer_frame
-    if root is not None:
-        assert root.getNumChildren() == 0
+    assert root.getNumChildren() == initial_children
 
 
 @pytest.mark.parametrize(

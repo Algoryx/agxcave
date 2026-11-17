@@ -18,7 +18,7 @@ class Frame:
     def __init__(self, cfg: FrameCfg) -> None:
         cfg.validate()
         self.cfg = cfg
-        self._root = root()
+        self._root: agxOSG.osg.Group = root()
         self.observer_frame: agx.ObserverFrame = agx.ObserverFrame(cfg.name)
         self._visual: agxOSG.osg.Group | None = None
         self.reset()
@@ -38,12 +38,12 @@ class Frame:
 
     def set_debug_vis(self, enabled: bool) -> None:
         """Show/hide axes without changing the live frame or creating it implicitly."""
-        if enabled and self._root is not None and self._visual is None:
+        if enabled and self._visual is None:
             # The ObserverFrame overload returns an OSG Group; the SWIG annotation
             # describes a different createVisual overload.
             self._visual = cast(
                 agxOSG.osg.Group, agxOSG.createVisual(self.observer_frame, self._root, self.cfg.visual_scale)
             )
-        elif not enabled and self._visual is not None and self._root is not None:
+        elif not enabled and self._visual is not None:
             self._root.removeChild(self._visual)
             self._visual = None
