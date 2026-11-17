@@ -1,0 +1,193 @@
+name: CI
+
+# Run once per pull request update and once when changes land on main.
+# Pushes to other branches don't run CI on their own: a push to a branch with an
+# open pull request would otherwise run CI twice, and Actions minutes are limited.
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  # Builds the CI image when .github/docker/ has changed. The tag is a hash of
+  # that folder, so an unchanged Dockerfile reuses the image that already exists.
+  image:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    outputs:
+      image: ${{ steps.tag.outputs.image }}
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v7
+
+      - name: Compute image tag
+        id: tag
+        run: |
+          hash=$(echo "${{ hashFiles('.github/docker/**') }}" | cut -c1-16)
+          echo "image=ghcr.io/${GITHUB_REPOSITORY,,}/ci:$hash" >> "$GITHUB_OUTPUT"
+
+      - name: Log in to GitHub Container Registry
+        uses: docker/login-action@v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Check if image exists
+        id: exists
+        run: |
+          if docker manifest inspect "${{ steps.tag.outputs.image }}" > /dev/null 2>&1; then
+            echo "exists=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "exists=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Log in to AGX registry
+        if: steps.exists.outputs.exists == 'false'
+        uses: docker/login-action@v4
+        with:
+          registry: registry.algoryx.se
+          username: ${{ secrets.AGX_REGISTRY_USER }}
+          password: ${{ secrets.AGX_REGISTRY_TOKEN }}
+
+      - name: Build and push
+        if: steps.exists.outputs.exists == 'false'
+        uses: docker/build-push-action@v7
+        with:
+          context: .github/docker
+          push: true
+          tags: ${{ steps.tag.outputs.image }}
+
+  checks:
+    needs: image
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: read
+    container:
+      image: ${{ needs.image.outputs.image }}
+      credentials:
+        username: ${{ github.actor }}
+        password: ${{ secrets.GITHUB_TOKEN }}
+    env:
+      # GitHub replaces the image's entrypoint which sources AGX's setup
+      BASH_ENV: /opt/Algoryx/AGX/setup_env.bash
+      # Never download a Python: .venv must use the image's Python, which the
+      # AGX Python bindings are built for (see `uv sync --python` below).
+      UV_PYTHON_DOWNLOADS: never
+      # Keep the cache next to .venv (same filesystem) so uv hardlinks packages
+      # instead of storing every package twice.
+      UV_CACHE_DIR: .uv-cache
+      # `uv run` must not re-sync, or it would replace CPU torch with CUDA torch.
+      UV_NO_SYNC: "1"
+    defaults:
+      run:
+        shell: bash
+    steps:
+      # To save LFS bandwidth, LFS objects (git, agx) are cached and only downloaded when they change.
+      - name: Check out repository (without LFS files)
+        uses: actions/checkout@v7
+        env:
+          GIT_LFS_SKIP_SMUDGE: "1"
+
+      - name: Compute LFS cache key
+        id: lfs
+        run: |
+          # The workspace is owned by the runner user, not root in the container.
+          git config --global --add safe.directory "$GITHUB_WORKSPACE"
+          hash=$(git lfs ls-files --long | cut -d' ' -f1 | sort | sha256sum | cut -c1-16)
+          echo "key=lfs-$hash" >> "$GITHUB_OUTPUT"
+
+      - name: Restore LFS cache
+        uses: actions/cache@v6
+        with:
+          path: .git/lfs/objects
+          key: ${{ steps.lfs.outputs.key }}
+          restore-keys: lfs-
+
+      - name: Fetch missing LFS files
+        run: git lfs pull
+
+      - name: Restore uv cache
+        uses: actions/cache@v6
+        with:
+          path: .uv-cache
+          key: uv-${{ hashFiles('uv.lock') }}
+          restore-keys: uv-
+
+      # CI has no GPU: install the locked packages, but swap CUDA torch for the
+      # CPU build of the same version to save several GB of disk.
+      - name: Install dependencies (CPU-only torch)
+        id: sync
+        run: |
+          gpu_packages="torch torchvision triton $(grep -oE '^name = "nvidia-[^"]+"' uv.lock | cut -d'"' -f2 | sort -u)"
+          skip_args=""
+          for p in $gpu_packages; do skip_args="$skip_args --no-install-package $p"; done
+          uv sync --locked --extra learn --python /usr/bin/python3 $skip_args
+
+          torch_pins=$(uv export --locked --extra learn --no-hashes --format requirements-txt \
+            | grep -E '^(torch|torchvision)==' | cut -d' ' -f1)
+          uv pip install --no-deps --index-url https://download.pytorch.org/whl/cpu $torch_pins
+          uv run python -c "import torch, torchvision; print('torch', torch.__version__, 'cuda:', torch.cuda.is_available())"
+
+      - name: Ruff check
+        if: ${{ !cancelled() && steps.sync.outcome == 'success' }}
+        run: uv run ruff check --output-format=github
+
+      - name: Ruff format check
+        if: ${{ !cancelled() && steps.sync.outcome == 'success' }}
+        run: uv run ruff format --check
+
+      - name: Pyright (no more errors than pyright-status.txt)
+        if: ${{ !cancelled() && steps.sync.outcome == 'success' }}
+        run: |
+          uv run pyright > pyright.txt || true
+          cat pyright.txt
+          current=$(tail -1 pyright.txt | awk '{print $1}')
+          allowed=$(awk '{print $1}' pyright-status.txt)
+          echo "pyright errors: $current, allowed: $allowed"
+          [ "$current" -le "$allowed" ]
+
+      - name: Install AGX license
+        if: ${{ !cancelled() && steps.sync.outcome == 'success' }}
+        env:
+          AGX_LICENSE: ${{ secrets.AGX_LICENSE }}
+        run: printf '%s\n' "$AGX_LICENSE" > "$AGX_DIR/agx.lic"
+
+      # Memory builds up over a long test session and the runner (~7 GB RAM)
+      # kills the worker. Run the test files in several groups, each in a fresh
+      # pytest process, so memory is released between groups. All groups run
+      # even if one fails; the step fails if any group failed.
+      - name: Pytest (in groups)
+        if: ${{ !cancelled() && steps.sync.outcome == 'success' }}
+        env:
+          GROUPS: 4
+        run: |
+          mapfile -t files < <(find tests \( -name 'test_*.py' -o -name '*_test.py' \) | sort)
+          per_group=$(( (${#files[@]} + GROUPS - 1) / GROUPS ))
+          status=0
+          for (( i = 0; i < ${#files[@]}; i += per_group )); do
+            group=("${files[@]:i:per_group}")
+            echo "::group::pytest ${group[0]} .. ${group[-1]} (${#group[@]} files)"
+            if ! uv run pytest -n auto "${group[@]}"; then
+              status=1
+              failed+=("${group[0]} .. ${group[-1]}")
+            fi
+            echo "::endgroup::"
+          done
+          for f in "${failed[@]}"; do echo "::error::pytest failed in group $f"; done
+          exit $status
+
+      - name: Remove AGX license
+        if: ${{ always() }}
+        run: rm -f "$AGX_DIR/agx.lic"
+
+      - name: Shrink uv cache before saving
+        if: ${{ !cancelled() }}
+        run: uv cache prune --ci
