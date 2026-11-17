@@ -30,5 +30,5 @@ agxcave/agxrl/sb3/wrappers.py
 agxcave/agxtasks/excavator/rock_capturing/config/agents/saferl_ppo_cfg.py
 
 
-For the full license text, see license/bsd-3.txt
+For the full license text, see licenses/bsd-3.txt
 
