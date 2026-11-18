@@ -38,10 +38,14 @@ class KeyboardScalarActionMapping(ScalarActionMapping):
     def reset(self) -> None:
         self._value = 0.0
         self._was_pressed = False
+        self._held: dict[bool, bool] = {True: False, False: False}
 
     @property
     @override
     def values(self) -> Sequence[float]:
+        if self.cfg.hold:
+            direction = float(self._held[True]) - float(self._held[False])
+            return (direction * self.cfg.increment * self._context.scaling,)
         return (self._value,)
 
     @property
@@ -74,6 +78,9 @@ class KeyboardScalarActionMapping(ScalarActionMapping):
         )
 
     def _key_callback(self, event: KeyboardCallback.Data, should_increase: bool) -> None:
+        if self.cfg.hold:
+            self._held[should_increase] = bool(event.down)
+            return
         if event.down:
             if not self._was_pressed:
                 direction = +1.0 if should_increase else -1.0
