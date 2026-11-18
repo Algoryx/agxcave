@@ -21,6 +21,8 @@
     - `reset_hinge_angle_history` clears the turn count of every rotational 1-DOF constraint, not only of hinges. This covers the ranges and actuators that OpenPLX creates as separate constraints.
     - `reset_powerline` can restore shaft transforms recorded with the new `powerline_shaft_transforms`.
     - Add `Articulation._reset_internal_state()`, called by `reset()` before the joint controllers are reset. `Forwarder895` uses it to restore its powerline shafts' rotation and zero their velocity, which its reset did not do before.
+  - Share reset relaxation motor locking through `ArticulationCfg.lock_motors_during_relaxation`, enabled by default for the Komatsu excavator and forwarder, and disabled by default for other articulations.
+  - Move the forwarder's wheel motor limits and rolling resistance into OpenPLX. Each wheel hinge now uses its own tire radius when calculating rolling resistance.
   - Add abstract property `ActionTerm.raw_actions`, required by `last_action()`.
   - Add per-term observation history configured with `num_steps` and `flatten_history`, using bounded deque buffers, oldest-to-newest outputs, and first-sample filling on reset. Update observation spaces, policy wrappers, and LeRobot collection for history outputs.
   - Materials:
@@ -50,6 +52,7 @@
       - `train`, `play lerobot` and `play-async lerobot` exit with an install hint when their extra is missing.
       - Move `pdbpp` from the runtime dependencies to the `dev` group, so installing `agxcave` no longer replaces the standard `pdb` debugger.
     - Add a `zero-agent` CLI command that runs episodes with zero-valued actions.
+    - Add `play_mode()` for task-specific playback settings. H1 playback now uses a fixed gait period and the full forward velocity range.
     - Update the random agent:
       - Breaking change: Remove `scripts/random_agent.py`; use `agxcave random-agent <task>` instead.
       - Remove the SB3 episode statistics wrapper from the CLI, so random-agent tasks no longer require a `policy` observation group.

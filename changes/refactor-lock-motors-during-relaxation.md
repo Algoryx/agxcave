@@ -1,1 +1,0 @@
-  - Share reset relaxation motor locking through `ArticulationCfg.lock_motors_during_relaxation`, enabled by default for the Komatsu excavator and forwarder, and disabled by default for other articulations.

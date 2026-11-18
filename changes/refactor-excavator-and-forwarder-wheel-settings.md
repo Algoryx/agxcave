@@ -1,1 +1,0 @@
-  - Move the forwarder's wheel motor limits and rolling resistance into OpenPLX. Each wheel hinge now uses its own tire radius when calculating rolling resistance.
