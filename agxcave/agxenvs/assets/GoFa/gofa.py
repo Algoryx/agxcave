@@ -1,5 +1,5 @@
 from pathlib import Path
-from typing import Literal, Sequence
+from typing import Literal, Mapping, Sequence
 
 from agxcave.agxenvs.assets import ArticulationCfg, KinematicChainCfg
 from agxcave.agxenvs.assets.openplx_load_cfg import OpenPLXArticulationCfg, Physics3DReadMode
@@ -38,6 +38,9 @@ GOFA_DEFAULT_JOINT_POSITIONS = {
     "joint_6": 1.5707963267948966,
 }
 GOFA_ARM_JOINTS = tuple(GOFA_DEFAULT_JOINT_POSITIONS.keys())
+# The WARA gripper is mounted turned 90 deg about the flange: joint_6 0 (not pi/2) keeps its wrist camera
+# on the side facing forward (+x, towards the WARA boxes), as before the gripper was turned.
+GOFA_WARA_DEFAULT_JOINT_POSITIONS = {**GOFA_DEFAULT_JOINT_POSITIONS, "joint_6": 0.0}
 
 GOFA_BUNDLE_DEPENDENCY_PATHS = (
     Path(__file__).resolve().parents[1] / "grippers/schunk_EGP_C",
@@ -78,6 +81,7 @@ def make_gofa_with_gripper_cfg(
     tool_default_position: float,
     joint_velocity_limits: Sequence[float | None] = (None,) * 6,
     tool_velocity_limit: float | None = None,
+    arm_default_positions: Mapping[str, float] = GOFA_DEFAULT_JOINT_POSITIONS,
 ) -> ArticulationCfg:
     return ArticulationCfg(
         reference_body_name="base_link",
@@ -96,7 +100,7 @@ def make_gofa_with_gripper_cfg(
         ),
         init_state=ArticulationCfg.InitialStateCfg(
             joint_pos={
-                **GOFA_DEFAULT_JOINT_POSITIONS,
+                **arm_default_positions,
                 tool_joint_name: tool_default_position,
             }
         ),
@@ -224,6 +228,7 @@ GOFA_12_WARA_SCHUNK_EGU_60_CFG = make_gofa_with_gripper_cfg(
     tool_default_position=0.06,
     joint_velocity_limits=_GOFA_12_joint_velocity_limits,
     tool_velocity_limit=0.110,
+    arm_default_positions=GOFA_WARA_DEFAULT_JOINT_POSITIONS,
 )
 """ABB GoFa CRB 15000-12 with position control and the WARA-specific Schunk EGU 60 fingers."""
 
@@ -236,6 +241,7 @@ GOFA_12_WARA_SCHUNK_EGU_60_VEL_CTRL_CFG = make_gofa_with_gripper_cfg(
     tool_default_position=0.06,
     joint_velocity_limits=_GOFA_12_joint_velocity_limits,
     tool_velocity_limit=0.110,
+    arm_default_positions=GOFA_WARA_DEFAULT_JOINT_POSITIONS,
 )
 """ABB GoFa CRB 15000-12 with velocity control and the WARA-specific Schunk EGU 60 fingers."""
 
@@ -248,5 +254,6 @@ GOFA_12_WARA_SCHUNK_EGU_60_TORQUE_CTRL_CFG = make_gofa_with_gripper_cfg(
     tool_default_position=0.06,
     joint_velocity_limits=_GOFA_12_joint_velocity_limits,
     tool_velocity_limit=0.110,
+    arm_default_positions=GOFA_WARA_DEFAULT_JOINT_POSITIONS,
 )
 """ABB GoFa CRB 15000-12 with torque control and the WARA-specific Schunk EGU 60 fingers."""
