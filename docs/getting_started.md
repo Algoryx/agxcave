@@ -296,9 +296,17 @@ policy's configuration. During play, the CLI restores both model-directory files
 playback-only settings such as opening a viewer unless `--headless` is supplied. Visible playback and video enable
 frame rendering when the saved render interval is zero. Positive configured intervals are preserved unless
 `--render-interval` overrides them. Command-device control preserves the resolved task configuration.
-This keeps saved observation, action, scene, and physics settings
-intact even if task defaults later change. For legacy runs without either file, play reports the fallback and uses the
-registered task configuration instead.
+Saved observation, action, scene, and physics settings remain the baseline even
+if task defaults later change; a task's playback profile and explicit overrides
+can adjust selected fields. For legacy runs without either file, play reports the
+fallback and uses the registered task configuration instead.
+
+Task configurations can define playback-specific settings through `play_mode()`.
+Playback applies this profile after restoring `env.yaml` and before explicit Hydra
+overrides. The base profile is a no-op; task owners can adjust any environment
+configuration fields, including terrain, observations, curricula and randomization.
+See [Task-owned playback settings](playback_settings.md)
+for the contract, caller scope, and checkpoint-state limitations.
 
 Asset paths bundled with AGXCave are stored in `env.yaml` as portable `agxcave://` paths and resolve against the
 installed package when playing. Paths to external user assets remain absolute.
@@ -495,7 +503,9 @@ For dictionary observations, image and boolean keys are excluded from observatio
 
 Training and playback with camera observations require a working rendering environment.
 
-> **Note**: Video logging during training is not currently supported.
+Training-video evaluation uses the task's playback profile on an independent copy
+of the run configuration. See [task-owned playback settings](playback_settings.md)
+for the evaluation behavior and workflow boundaries.
 
 ### Evaluating a Trained Model
 
@@ -508,6 +518,12 @@ python scripts/reinforcement_learning/sb3/play.py \
   --checkpoint 1120000 \
   --video
 ```
+
+This script restores `env.yaml` when available, applies the task's `play_mode()`
+settings, then reapplies explicit Hydra overrides before constructing the
+environment. Append overrides as positional arguments, such as
+`env.scene.terrain.num_elements_x=101`; Hydra's `+env...` and `++env...` forms
+retain their precedence too. See [task-owned playback settings](playback_settings.md).
 
 
 **Evaluation Parameters**

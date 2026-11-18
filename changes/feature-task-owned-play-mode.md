@@ -1,0 +1,1 @@
+  - Add `play_mode()` for task-specific playback settings. H1 playback now uses a fixed gait period and the full forward velocity range.
