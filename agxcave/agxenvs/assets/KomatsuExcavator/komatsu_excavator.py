@@ -38,12 +38,6 @@ class KomatsuExcavator(Articulation):
     def reset(self):
         super().reset()
 
-    def prepare_reset_relaxation(self) -> None:
-        self._set_locked_at_zero_speed(True)
-
-    def finalize_reset_relaxation(self) -> None:
-        self._set_locked_at_zero_speed(False)
-
     def apply_vehicle_command(self, cmd: dict[str, float]) -> None:
         speed = cmd.get("speed", 0.0)
         steering = cmd.get("steering", 0.0)

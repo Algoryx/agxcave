@@ -3,7 +3,6 @@ import subprocess
 import sys
 from collections.abc import Generator
 from pathlib import Path
-from types import SimpleNamespace
 from typing import cast
 
 import gymnasium as gym
@@ -14,6 +13,8 @@ from stable_baselines3.common.monitor import Monitor
 from stable_baselines3.common.running_mean_std import RunningMeanStd
 from stable_baselines3.common.vec_env import DummyVecEnv, VecNormalize, VecTransposeImage
 
+from agxcave.agxenvs import ManagerBasedEnvCfg
+from agxcave.agxenvs.sim import SimulationCfg
 from agxcave.agxrl.sb3.callbacks import VecNormalizeCheckpointCallback, VideoEvalCallback
 from agxcave.agxrl.sb3.wrappers import EpisodeStatsWrapper
 from agxcave.cli.train_impl import SimpleCheckpointCallback
@@ -116,7 +117,7 @@ def test_image_evaluation_uses_training_normalization(
     image_model: tuple[PPO, VecNormalize], monkeypatch: pytest.MonkeyPatch, tmp_path: Path, record: bool
 ):
     model, normalizer = image_model
-    cfg = SimpleNamespace(sim=SimpleNamespace(headless=True, render_interval=0))
+    cfg = ManagerBasedEnvCfg(sim=SimulationCfg(headless=True, render_interval=0))
     callback = VideoEvalCallback(
         "task", cfg, eval_freq=1, save_path=str(tmp_path), policy="MultiInputPolicy", verbose=0
     )
@@ -172,7 +173,7 @@ def test_video_evaluation_enables_rendering_without_changing_training_cfg(
     class CapturedConfig(BaseException):
         pass
 
-    cfg = SimpleNamespace(sim=SimpleNamespace(headless=True, render_interval=interval))
+    cfg = ManagerBasedEnvCfg(sim=SimulationCfg(headless=True, render_interval=interval))
     callback = VideoEvalCallback("task", cfg, eval_freq=1, save_path=str(tmp_path), verbose=0)
     captured = []
 

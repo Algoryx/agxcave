@@ -1,4 +1,4 @@
-# Copyright (c) 2025, AGX Cave Project Developers.
+# Copyright (c) 2025, AGXCave Project Developers.
 # All rights reserved.
 #
 # SPDX-License-Identifier: BSD-3-Clause

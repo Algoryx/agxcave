@@ -59,6 +59,7 @@ def run_client(args: argparse.Namespace) -> None:
             render_interval=args.render_interval if args.render_interval is not None else 1,
             capture_eval_video=args.video,
             captured_eval_video_path=_video_path(pretrained_path, args.task_prompt) if args.video else None,
+            apply_play_mode=True,
         ),
         actions_per_chunk=args.n_action_steps,
         task=args.task_prompt,

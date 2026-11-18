@@ -1,12 +1,13 @@
 [project]
 name = "agxcave"
-version = "0.1.26"
+version = "0.1.27"
 description = "AGX-based simulation tools for the XsCave project"
 authors = [
     { name = "Karam Daaboul", email = "daaboul@fzi.de" },
     { name = "Viktor Wiberg", email = "viktor.wiberg@algoryx.com" },
 ]
 readme = "README.md"
+license = { text = "BSD-3-Clause" }
 requires-python = ">=3.12"
 dependencies = [
     "gymnasium>=1.1.1",

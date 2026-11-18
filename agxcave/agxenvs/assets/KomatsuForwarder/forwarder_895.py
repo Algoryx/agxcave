@@ -1,22 +1,20 @@
 from __future__ import annotations
 
-import os
 import logging
-from typing import TYPE_CHECKING, List
-import numpy as np
+import os
+from typing import TYPE_CHECKING
 
 import agx
 import agxOSG
 import agxPowerLine
 import agxSDK
-
+import numpy as np
 from agxPythonModules.utils.environment import root
 from agxPythonModules.tools.read_file import SimulationFile
 
 from agxcave.agxenvs.assets.articulation import Articulation, powerline_shaft_transforms, reset_powerline
 from agxcave.agxenvs.assets.KomatsuForwarder.wheel_bogie import WheelBogie
 from agxcave.agxenvs.assets.KomatsuForwarder.engine_control import EngineControl
-
 
 if TYPE_CHECKING:
     from agxcave.agxenvs.assets.KomatsuForwarder.forwarder_895_cfg import KomatsuForwarderCfg
@@ -72,12 +70,6 @@ class Forwarder895(Articulation):
         self.engine_control.close()
         super().close()
 
-    def prepare_reset_relaxation(self) -> None:
-        self._set_locked_at_zero_speed(True)
-
-    def finalize_reset_relaxation(self) -> None:
-        self._set_locked_at_zero_speed(False)
-
     def apply_vehicle_command(self, cmd: dict[str, float]) -> None:
         speed = cmd.get("speed", 0.0)
         steering = cmd.get("steering", 0.0)
@@ -96,7 +88,7 @@ class Forwarder895(Articulation):
         # steering
         self.joint_interface.signals.send("articulation_hinge_velocity_input", -steering)
 
-    def setup_load(self) -> List[agx.RigidBody]:
+    def setup_load(self) -> tuple[agx.RigidBody, ...]:
         # Read file with load bodies, needs to be read into temp-simulation to not overwrite things
         # in current simulation
         temp_sim = agxSDK.Simulation()
@@ -105,15 +97,21 @@ class Forwarder895(Articulation):
         load_dir = os.path.join(os.path.dirname(__file__), "Load.agx")
         if not data.load(load_dir, parent=load_assembly):
             raise FileNotFoundError(f"Unable to load load model: {load_dir}")
-
         del data
         del temp_sim
         self._assembly.add(load_assembly)
-        loads = [self.sim.getRigidBody("LoadBottom"), self.sim.getRigidBody("LoadTop")]
+
+        load_bottom = self.sim.getRigidBody("LoadBottom")
+        load_top = self.sim.getRigidBody("LoadTop")
+        if load_bottom is None:
+            raise RuntimeError(f"Bottom load missing from {load_dir}")
+        if load_top is None:
+            raise RuntimeError(f"Top load missing from {load_dir}")
+        loads = (load_bottom, load_top)
         for load in loads:
             self._assembly.add(agx.LockJoint(load, self.rear_frame))
 
-        return loads  # type: ignore
+        return loads
 
     def add_load(self, half_load=False, visual=True):
         """

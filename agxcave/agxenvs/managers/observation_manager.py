@@ -238,7 +238,7 @@ class ObservationManager(ManagerBase):
 
             for term_name, term_cfg in term_items:
                 # Skip group settings, disabled terms, and configuration methods.
-                if term_name in {"enable_corruption", "concatenate_terms"}:
+                if term_name in {"enable_corruption", "concatenate_terms", "num_steps", "flatten_history"}:
                     continue
                 if term_cfg is None or callable(term_cfg):
                     continue
@@ -246,6 +246,12 @@ class ObservationManager(ManagerBase):
                     raise TypeError(
                         f"Term '{group_name}/{term_name}' is not ObservationTermCfg (got {type(term_cfg)})."
                     )
+
+                # Group overrides resolve on the manager's copied config before validation.
+                if group_cfg.num_steps is not None:
+                    term_cfg.num_steps = group_cfg.num_steps
+                if group_cfg.flatten_history is not None:
+                    term_cfg.flatten_history = group_cfg.flatten_history
 
                 try:
                     term_cfg.validate()

@@ -1,3 +1,0 @@
-  - Update the random agent:
-    - Breaking change: Remove `scripts/random_agent.py`; use `agxcave random-agent <task>` instead.
-    - Remove the SB3 episode statistics wrapper from the CLI, so random-agent tasks no longer require a `policy` observation group.

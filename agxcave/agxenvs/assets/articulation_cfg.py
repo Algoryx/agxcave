@@ -40,6 +40,12 @@ class ArticulationCfg(AssetBaseCfg):
 
     relaxation: RelaxationCfg = RelaxationCfg()
 
+    lock_motors_during_relaxation: bool = False
+    """Enable locked-at-zero-speed on hinge and prismatic motors during reset relaxation.
+
+    Reset finalization disables locked-at-zero-speed on these motors.
+    """
+
     plx_cfg: OpenPLXArticulationCfg = MISSING
 
     reference_body_name: str = MISSING

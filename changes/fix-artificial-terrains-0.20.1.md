@@ -1,1 +1,0 @@
-  - Require artificial-terrains 0.20.1 or newer to prevent preset discovery from advancing NumPy's global random state on first use.

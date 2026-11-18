@@ -1,2 +1,0 @@
-  - Fix trenching bucket curl limits: `get_bucket_curl()` returns the hinge angle (rad), but the full and partially filled bucket terminations and the bucket curling reward compared it with cylinder extension limits (m). The limits are now angles (`bucket_curl_angle_threshold` on the terminations), so a curled bucket ends the episode again.
-  - Add `soil_particle_size_scaling` to `DeformableTerrainCfg` (default 1.0); Trenching uses 0.5. Policies trained before this change are not directly comparable.

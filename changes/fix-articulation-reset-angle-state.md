@@ -1,4 +1,0 @@
-  - Fix reset leaving stale angle state in articulations, which could make the forwarder's grapple fail reset relaxation after a wild episode.
-    - `reset_hinge_angle_history` clears the turn count of every rotational 1-DOF constraint, not only of hinges. This covers the ranges and actuators that OpenPLX creates as separate constraints.
-    - `reset_powerline` can restore shaft transforms recorded with the new `powerline_shaft_transforms`.
-    - Add `Articulation._reset_internal_state()`, called by `reset()` before the joint controllers are reset. `Forwarder895` uses it to restore its powerline shafts' rotation and zero their velocity, which its reset did not do before.

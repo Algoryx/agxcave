@@ -1,1 +1,0 @@
-  - Support observation group selection, image policies and dictionary policies in SB3 PPO and SAC, including observation clipping and RGB and depth processing.

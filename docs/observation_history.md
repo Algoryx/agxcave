@@ -19,14 +19,40 @@ class PolicyObservations(ObservationGroupCfg):
 ```
 
 `num_steps` is a sample count including the current observation. Its default of
-`1` preserves the term's original shape. Settings apply per term; there is no
-group history override. The group still controls `concatenate_terms` and
-`enable_corruption` as usual.
+`1` preserves the term's original shape. The group also controls
+`concatenate_terms` and `enable_corruption` as usual.
 
 For action-driven environment steps, observations are sampled once after the
 decimated physics steps and sensor updates. With a 0.02 s control interval, six
 samples span 0.1 s from oldest to current after startup. Changing the timestep
 does not automatically change `num_steps`.
+
+## Group overrides
+
+Set `num_steps` or `flatten_history` on a group to override that setting on every
+active term, including terms with an explicit value:
+
+```python
+@configclass
+class PolicyObservations(ObservationGroupCfg):
+    num_steps: int | None = 4
+    flatten_history: bool | None = False
+    position: ObservationTermCfg = ObservationTermCfg(
+        func=robot_joint_positions,
+        params={"asset_cfg": SceneEntityCfg(name="robot")},
+        num_steps=2,  # The group overrides this with 4.
+    )
+```
+
+The settings override independently. Both default to `None`, which preserves
+each term's setting. For example, setting only the group length preserves each
+term's flattening choice. `flatten_history=False` explicitly selects stacked
+history; `num_steps=1` selects only the current observation. Resolved lengths
+below one are rejected.
+
+Overrides apply to the manager's copied term configurations. The caller's
+configuration remains unchanged. Each term still owns its history, and group
+concatenation retains its existing order; no history is stacked after concatenation.
 
 ## Output layout
 
