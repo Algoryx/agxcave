@@ -47,7 +47,7 @@ def add_play_args(parser):
 
 
 parser = argparse.ArgumentParser(
-    description="Evaluate trained SB3 agent in AGX Cave environments. If no checkpoint is specified, uses final model."
+    description="Evaluate trained SB3 agent in AGXCave environments. If no checkpoint is specified, uses final model."
 )
 add_play_args(parser)
 _, original_argv = get_task_and_clean_args()

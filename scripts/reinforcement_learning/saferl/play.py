@@ -1,4 +1,4 @@
-"""Evaluate a trained Safe-RL agent in AGX Cave environments."""
+"""Evaluate a trained Safe-RL agent in AGXCave environments."""
 
 import argparse
 import os
