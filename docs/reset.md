@@ -185,8 +185,9 @@ include:
 - `randomize_terrain_bulk_properties`: writes sampled terrain material
   parameters to the AGX terrain material.
 - `randomize_contact_material_parameters`: updates a scene contact material.
-- `sample_reach_target_pos`: updates an `agx.ObserverFrame` target with
-  `setTransform(...)`, creating and adding it to the simulation if needed.
+- `sample_reach_target_pos`: updates an existing configured scene frame's
+  position through `frame_cfg`, preserving its orientation. Declare the frame
+  with `FrameCfg` first; see [scene frames and migration](scene_frames.md).
 
 `EventManager` runs reset terms in configured term order. Reset events must not
 step the simulation; reset-time stepping is owned by
